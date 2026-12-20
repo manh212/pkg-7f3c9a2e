@@ -5,18 +5,18 @@
     <string name="title_pref_auto_update_check">Se etter oppdateringer automatisk</string>
     <string name="summary_pref_auto_update_check">Ser etter oppdateringer én gang om dagen og viser et varsel når et nytt bygg er tilgjengelig</string>
     <string name="title_pref_dev_builds">Utviklingsversjoner</string>
-    <string name="update_notification_title">SandFly-oppdatering tilgjengelig</string>
+    <string name="update_notification_title">Meridian-oppdatering tilgjengelig</string>
     <string name="update_notification_text">Build <xliff:g id="build" example="97">%1$d</xliff:g>. Trykk for å installere.</string>
-    <string name="update_dialog_title">SandFly build <xliff:g id="build" example="97">%1$d</xliff:g> er tilgjengelig</string>
+    <string name="update_dialog_title">Meridian build <xliff:g id="build" example="97">%1$d</xliff:g> er tilgjengelig</string>
     <string name="update_dialog_install">Installer</string>
     <string name="update_checking">Ser etter oppdateringer</string>
-    <string name="update_up_to_date">SandFly er oppdatert</string>
+    <string name="update_up_to_date">Meridian er oppdatert</string>
     <string name="update_check_failed">Kunne ikke se etter oppdateringer</string>
     <string name="update_downloading">Laster ned oppdatering</string>
     <string name="update_already_downloading">Oppdateringen lastes allerede ned</string>
-    <string name="update_ready_title">SandFly-oppdatering lastet ned</string>
+    <string name="update_ready_title">Meridian-oppdatering lastet ned</string>
     <string name="update_ready_text">Trykk for å installere.</string>
     <string name="update_install_failed">Kunne ikke installere oppdateringen</string>
     <string name="update_install_canceled">Oppdatering avbrutt</string>
-    <string name="update_allow_install">Tillat SandFly å installere apper, og prøv deretter oppdateringen på nytt</string>
+    <string name="update_allow_install">Tillat Meridian å installere apper, og prøv deretter oppdateringen på nytt</string>
 </resources>

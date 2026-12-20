@@ -37,7 +37,7 @@
     <string name="notification_private_format_message">Diucapkan sebagai pengganti isi notifikasi pribadi. Placeholder: {app}, {category}, dan {time}.</string>
     <string name="notification_category_voice">Suara</string>
     <string name="notification_voice_title">Suara</string>
-    <string name="notification_voice_sandfly">Suara SandFly</string>
+    <string name="notification_voice_sandfly">Suara Meridian</string>
     <string name="notification_detect_language_title">Deteksi bahasa</string>
     <string name="notification_detect_language_summary">Mengucapkan setiap notifikasi dalam bahasa penulisannya. Memerlukan “Ganti bahasa secara otomatis” di Text-to-speech.</string>
     <string name="notification_sound_before_title">Suara sebelum notifikasi</string>
@@ -117,7 +117,7 @@
     <string name="notification_summary_newest_first_title">Yang terbaru dulu</string>
     <string name="notification_summary_name_title">Nama Anda</string>
     <string name="notification_summary_gap_title">Jeda di antara notifikasi</string>
-    <string name="notification_summary_needs_sandfly">Aktifkan SandFly untuk membaca notifikasi</string>
+    <string name="notification_summary_needs_sandfly">Aktifkan Meridian untuk membaca notifikasi</string>
     <string name="notification_summary_no_access">Akses notifikasi nonaktif</string>
     <string name="notification_summary_morning">Selamat pagi.</string>
     <string name="notification_summary_afternoon">Selamat siang.</string>
@@ -246,7 +246,7 @@
     <string name="notification_time_end">Sampai</string>
     <string name="notification_time_days">Hari</string>
     <string name="notification_time_range"><xliff:g id="start" example="22:00">%1$s</xliff:g> hingga <xliff:g id="end" example="07:00">%2$s</xliff:g></string>
-    <string name="notification_permission_needed">SandFly memerlukan izin itu untuk kondisi ini</string>
+    <string name="notification_permission_needed">Meridian memerlukan izin itu untuk kondisi ini</string>
     <string name="notification_cond_bluetooth"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> terhubung</string>
     <string name="notification_cond_bluetooth_not"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> tidak terhubung</string>
     <string name="notification_cond_bluetooth_any">Perangkat audio Bluetooth terhubung</string>
@@ -291,13 +291,13 @@
     <string name="notification_action_always_read">bacakan bahkan saat jam tenang dan waktu lain ketika notifikasi tidak dibacakan</string>
     <string name="notification_action_voice">bacakan dengan profil suara</string>
     <string name="notification_action_voice_value">bacakan dengan <xliff:g id="profile" example="DECtalk">%1$s</xliff:g></string>
-    <string name="notification_action_voice_sandfly">bacakan dengan suara SandFly</string>
+    <string name="notification_action_voice_sandfly">bacakan dengan suara Meridian</string>
     <string name="notification_voice_removed">Profil suara yang dihapus</string>
     <string name="notification_action_format_value">gunakan format ucapan <xliff:g id="format" example="{app}: {title}">%1$s</xliff:g></string>
     <string name="notification_action_max_words_value">bacakan hingga <xliff:g id="words" example="10 words">%1$s</xliff:g></string>
     <string name="notification_off">Nonaktif</string>
     <string name="notification_on">Aktif</string>
-    <string name="notification_never_again">Hingga SandFly dimulai ulang</string>
+    <string name="notification_never_again">Hingga Meridian dimulai ulang</string>
     <string name="notification_percent"><xliff:g id="percent" example="100">%1$d</xliff:g>%%</string>
     <string name="notification_speech_tile_label">Pembacaan notifikasi</string>
     <string name="notification_speech_now_on">Pembacaan notifikasi diaktifkan</string>
@@ -308,8 +308,8 @@
     <string name="shortcut_read_last_notification">Baca lagi notifikasi terakhir</string>
     <string name="shortcut_stop_notification">Hentikan pembacaan notifikasi</string>
     <string name="notification_test_posting">Notifikasi uji akan muncul dalam 5 detik</string>
-    <string name="notification_test_not_allowed">Izinkan SandFly menampilkan notifikasi terlebih dahulu</string>
-    <string name="notification_test_content_title">Tes SandFly</string>
+    <string name="notification_test_not_allowed">Izinkan Meridian menampilkan notifikasi terlebih dahulu</string>
+    <string name="notification_test_content_title">Tes Meridian</string>
     <string name="notification_test_content_text">Ini notifikasi percobaan yang dibacakan sesuai setelan notifikasi Anda. 123456</string>
     <string name="notification_automation_on">Aktifkan pembacaan notifikasi</string>
     <string name="notification_automation_off">Nonaktifkan pembacaan notifikasi</string>

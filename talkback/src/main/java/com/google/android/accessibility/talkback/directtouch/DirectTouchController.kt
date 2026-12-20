@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -65,13 +65,13 @@ import com.google.android.accessibility.utils.output.ThemeVibrations
 
 /**
  * Gives games direct touch. While an app the user turned on is in front, touches go straight to it.
- * Touch goes back to Backtalk as soon as a dialog, another app, the notification shade or a text
- * field needs the screen reader, or the screen turns off. The keyboard stays with Backtalk without
+ * Touch goes back to Meridian as soon as a dialog, another app, the notification shade or a text
+ * field needs the screen reader, or the screen turns off. The keyboard stays with Meridian without
  * ending direct touch, because its window is cut out of the passthrough region unless direct typing
  * is on for the app. A keyboard that is itself in the list, such as a self-voicing braille keyboard,
  * takes touches directly in every app, whether or not direct touch is on.
  *
- * Everything comes from Backtalk's own window, screen and display monitors, so there is no tree
+ * Everything comes from Meridian's own window, screen and display monitors, so there is no tree
  * scan. Turning direct touch off takes effect at once. Turning it on waits [DEBOUNCE_MS] so that a
  * burst of window changes settles first. All callbacks arrive on the main thread.
  */
@@ -169,7 +169,7 @@ class DirectTouchController(
   }
 
   /**
-   * Raw events, before Backtalk drops any. Watches for window changes, on or off, and for a text
+   * Raw events, before Meridian drops any. Watches for window changes, on or off, and for a text
    * field taking focus.
    */
   fun onRawAccessibilityEvent(event: AccessibilityEvent) {
@@ -210,7 +210,7 @@ class DirectTouchController(
     }
     if (DirectTouchRegions.reassertsRegion(event.eventType)) {
       // Look again once things settle, like the original did after every window change. The active
-      // window moves without Backtalk's window interpreter reporting it, for instance back to the
+      // window moves without Meridian's window interpreter reporting it, for instance back to the
       // game when a finger lifts off the navigation bar, and nothing else would turn direct touch
       // back on. While on, this also sends the region again after another service clears it.
       handler.removeCallbacks(recheck)
@@ -268,7 +268,7 @@ class DirectTouchController(
   }
 
   /**
-   * Stops sending the region while Backtalk is paused, when explore by touch is off and the region
+   * Stops sending the region while Meridian is paused, when explore by touch is off and the region
    * does nothing. On resume, sends it again for the current screen.
    */
   fun setPaused(paused: Boolean) {
@@ -353,7 +353,7 @@ class DirectTouchController(
   /**
    * Whether the navigation bar buttons take touches directly, so that a single tap presses them
    * and holding Home holds it, as with lift to activate on the navigation bar. Lifting to activate
-   * a button Backtalk focused does not work on every phone, but touches that go straight to the
+   * a button Meridian focused does not work on every phone, but touches that go straight to the
    * navigation bar do.
    */
   private fun isNavBarDirect(): Boolean =
@@ -362,7 +362,7 @@ class DirectTouchController(
 
   /**
    * Says the navigation bar button that a tap pressed, such as Back or Home, when the navigation
-   * bar takes touches directly. Backtalk never sees those touches, so without this a tap on the
+   * bar takes touches directly. Meridian never sees those touches, so without this a tap on the
    * bar would act without a word. The app that draws the bar reports the press, sometimes twice.
    */
   private fun speakNavBarButton(event: AccessibilityEvent) {
@@ -798,7 +798,7 @@ class DirectTouchController(
 
   /**
    * Vibrates directly. The switch in the direct touch settings is an explicit choice, so it does not
-   * depend on Backtalk's vibration feedback setting, which drops every Feedback.vibration when off.
+   * depend on Meridian's vibration feedback setting, which drops every Feedback.vibration when off.
    */
   private fun vibrate(pattern: LongArray) {
     val vibrator = service.getSystemService(Vibrator::class.java)

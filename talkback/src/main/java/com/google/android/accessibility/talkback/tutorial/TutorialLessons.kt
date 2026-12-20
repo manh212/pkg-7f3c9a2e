@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -53,7 +53,7 @@ internal sealed interface TutorialInput {
   data object WindowFocusReturned : TutorialInput
 }
 
-/** What a step check can ask about SandFly's state. */
+/** What a step check can ask about Meridian's state. */
 internal interface StepContext {
   /**
    * Whether [action] is the command in [key]: a command value such as R.string.shortcut_value_next,
@@ -1065,7 +1065,7 @@ internal object TutorialLessons {
       R.string.keycombo_shortcut_other_report_issue,
     )
 
-  /** Actions that a lesson takes in the same way, as they turn speech or SandFly off. */
+  /** Actions that a lesson takes in the same way, as they turn speech or Meridian off. */
   val SILENCING_ACTIONS =
     listOf(R.string.shortcut_value_toggle_voice_feedback, R.string.shortcut_value_pause_backtalk)
 

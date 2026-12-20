@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -41,7 +41,7 @@ import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 
 /**
- * Tests the "Use voice profile" commands, one per voice profile, ported from SandFly
+ * Tests the "Use voice profile" commands, one per voice profile, ported from Meridian
  * commit 1554d5238: the command values in {@link VoiceProfileNames}, their names in
  * {@link Commands}, and the "Voice profiles" command group, which only shows while at
  * least one profile exists.

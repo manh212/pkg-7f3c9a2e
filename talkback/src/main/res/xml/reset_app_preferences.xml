@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="@string/pref_reset_gesture_settings_key"
+      android:title="@string/reset_gesture_settings_title" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="pref_reset_navigation_settings"
+      android:title="@string/title_pref_reset_navigation_settings" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="pref_reset_commands_shortcuts"
+      android:title="@string/title_pref_reset_commands_shortcuts" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="pref_reset_speech_audio_settings"
+      android:title="@string/title_pref_reset_speech_audio_settings" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="pref_menu_controls_reset"
+      android:title="@string/menu_controls_reset_title" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="@string/pref_reset_latency_settings_key"
+      android:title="@string/title_pref_reset_responsiveness" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="pref_reset_application"
+      android:title="@string/title_pref_reset_application" />
+</PreferenceScreen>

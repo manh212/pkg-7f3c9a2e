@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <resources xmlns:tools="http://schemas.android.com/tools" xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
-  <string name="talkback_service_description">SandFly күйүп турганда, экрандагы текст окулат. Бул функциянын азиздерге жана көздөрү начар көргөн адамдарга пайдасы тиет.\n\nSandFly менен чабыттоо:\n• Экрандагы нерселерди оңго же солго сүрүп, текстти окутуңуз\n• Экрандагы нерсени иштетүү үчүн аны эки жолу таптап коюңуз\n• Сыдыруу үчүн эки манжаңыз менен сүйрөңүз\n\nSandFly\'ти өчүрүү:\n• Которуштургучту таптаңыз. Контурду көрөсүз. Которуштургучту эки жолу таптаңыз.\n• Ырастоо билдирүүсүнөн \"Жарайт\" баскычын таптаңыз. Андан соң \"Жарайт\" баскычын эки жолу таптап коюңуз.</string>
-  <string name="talkback_service_html_description"><![CDATA[SandFly күйгүзүлсө, ал экрандагы текстти окуп бергендиктен, түзмөгүңүздү экранын карабай колдоносуз. SandFly экрандагы нерсе жакшы көрүнбөгөн жагдайлар же көрүүсү начар адамдар үчүн арналган.<br><br><b>SandFly\'ти кантип колдонуу керек</b><br>• Нерселердин биринен экинчисине өтүү үчүн экранды оңго же солго сүрүңүз<br>• Экрандагы нерсени иштетүү үчүн аны эки жолу таптап коюңуз<br>• Сыдыруу үчүн 2 манжаңыз менен сүйрөңүз<br><b>SandFly\'ти кантип өчүрүү керек</b><br>1. Параметрлерде <b>SandFly\'ти колдонуу</b> дегенди басыңыз. Контур көрүнөт. Аны эки жолу басыңыз.<br>2. Ырастоо билдирүүсүнөн <b>Токтотуу</b> дегенди басыңыз. Контур көрүнөт. Аны эки жолу басыңыз.]]></string>
+  <string name="talkback_service_description">Meridian күйүп турганда, экрандагы текст окулат. Бул функциянын азиздерге жана көздөрү начар көргөн адамдарга пайдасы тиет.\n\nMeridian менен чабыттоо:\n• Экрандагы нерселерди оңго же солго сүрүп, текстти окутуңуз\n• Экрандагы нерсени иштетүү үчүн аны эки жолу таптап коюңуз\n• Сыдыруу үчүн эки манжаңыз менен сүйрөңүз\n\nMeridian\'ти өчүрүү:\n• Которуштургучту таптаңыз. Контурду көрөсүз. Которуштургучту эки жолу таптаңыз.\n• Ырастоо билдирүүсүнөн \"Жарайт\" баскычын таптаңыз. Андан соң \"Жарайт\" баскычын эки жолу таптап коюңуз.</string>
+  <string name="talkback_service_html_description"><![CDATA[Meridian күйгүзүлсө, ал экрандагы текстти окуп бергендиктен, түзмөгүңүздү экранын карабай колдоносуз. Meridian экрандагы нерсе жакшы көрүнбөгөн жагдайлар же көрүүсү начар адамдар үчүн арналган.<br><br><b>Meridian\'ти кантип колдонуу керек</b><br>• Нерселердин биринен экинчисине өтүү үчүн экранды оңго же солго сүрүңүз<br>• Экрандагы нерсени иштетүү үчүн аны эки жолу таптап коюңуз<br>• Сыдыруу үчүн 2 манжаңыз менен сүйрөңүз<br><b>Meridian\'ти кантип өчүрүү керек</b><br>1. Параметрлерде <b>Meridian\'ти колдонуу</b> дегенди басыңыз. Контур көрүнөт. Аны эки жолу басыңыз.<br>2. Ырастоо билдирүүсүнөн <b>Токтотуу</b> дегенди басыңыз. Контур көрүнөт. Аны эки жолу басыңыз.]]></string>
   <string name="talkback_service_summary">Үн чыгарып айтылган нерселерди угуу үчүн экрандагыны окугучту колдонуңуз</string>
-  <string name="talkback_preferences_title">SandFly параметрлери</string>
+  <string name="talkback_preferences_title">Meridian параметрлери</string>
   <string name="tts_preferences_title">Кеп синтезатору</string>
   <string name="language_options">Тилдер</string>
   <string name="spoken_language">Колдонулуучу тилдер</string>
@@ -13,7 +13,7 @@
   <string name="label_manager_summary_title">Жеке энбелгилерди башкаруу</string>
   <string name="label_manager_package_title">%1$s жарлыктарын башкаруу</string>
   <string name="manage_label">Энбелгини башкаруу</string>
-  <string name="label_manager_no_packages_message">Азырынча жеке энбелгилер жок\n\n<b>Жеке энбелгини кантип түзүү керек</b>\nЭнбелги түзүү үчүн белгиленбеген сүрөттү тандап, SandFly менюcунан энбелги кошуңуз</string>
+  <string name="label_manager_no_packages_message">Азырынча жеке энбелгилер жок\n\n<b>Жеке энбелгини кантип түзүү керек</b>\nЭнбелги түзүү үчүн белгиленбеген сүрөттү тандап, Meridian менюcунан энбелги кошуңуз</string>
   <string name="label_manager_timestamp_text">Акыркы жолу өзгөргөн %1$s</string>
   <string name="search_mode_cancel">Издөө жокко чыгарылды.</string>
   <string name="notification_type_status_started">Башталды</string>
@@ -69,7 +69,7 @@
   <string name="summary_pref_allow_frequent_content_change_announcement">Канчалык жүктөлүп алынганын, унааңыз менен кайда баратканыңызды жана башка көптөгөн нерселерди угуп турасыз. Өчүрүп койсоңуз, укпай каласыз.</string>
   <string name="title_pref_explore_by_touch">Тийип изилдөө</string>
   <string name="title_pref_category_controls">Башкаруу элементтери</string>
-  <string name="title_pref_category_reduce_latency_summary">Бул жөндөөлөр SandFly экранга тийгенден кийин тезирээк жооп бериши үчүн</string>
+  <string name="title_pref_category_reduce_latency_summary">Бул жөндөөлөр Meridian экранга тийгенден кийин тезирээк жооп бериши үчүн</string>
   <string name="reset_latency_settings_title">Бардык кечигүү параметрлерин баштапкы абалга келтирүү</string>
   <string name="title_pref_single_tap">Иштетүү үчүн бир жолу басуу</string>
   <string name="summary_pref_single_tap">Тандалган нерсени иштетүү үчүн бир жолу таптаңыз. Эки жолу таптоого караганда ылдамыраак чабыттоо</string>
@@ -77,7 +77,7 @@
   <string name="pref_punctuation_title">Тыныш белгилери менен символдор айтылат</string>
   <string name="title_pref_category_manage_gestures">Жаңсоолор</string>
   <string name="title_pref_manage_labels">Жеке энбелгилер</string>
-  <string name="title_pref_category_context_menu">SandFly менюсу</string>
+  <string name="title_pref_category_context_menu">Meridian менюсу</string>
   <string name="title_pref_category_selector_menu">Окууну башкаруу элементтери</string>
   <string name="title_pref_category_navigation_menu">Чабыттоо параметрлерин түзөтүү</string>
   <string name="title_pref_manage_keyboard_shortcuts">Ыкчам баскычтар</string>
@@ -87,7 +87,7 @@
   <string name="title_pref_show_tos">Тейлөө шарттары</string>
   <string name="title_pref_show_privacy_policy">Купуялык эрежелери</string>
   <string name="title_pref_category_fingerprint_touch_shortcuts">Манжа изинин жаңсоолору</string>
-  <string name="title_pref_category_tutorial">SandFly үйрөткүчү</string>
+  <string name="title_pref_category_tutorial">Meridian үйрөткүчү</string>
   <string name="title_pref_category_help_no_tutorial">Жардам</string>
   <string name="title_pref_advanced_settings">Кеңири параметрлер</string>
   <string name="reset_gesture_settings_title">Жаңсоо параметрлерин кайра коюу</string>
@@ -105,7 +105,7 @@
   <string name="pref_verbosity_preset_change">Кепти дааналатуу деңгээли: %1$s.</string>
   <string name="pref_gesture_set_entry_0">0</string>
   <string name="pref_gesture_set_entry_1">1</string>
-  <string name="keycombo_keymap_changes_instruction_title">SandFly баскычтар жайгашуусун жаңыртыңыз</string>
+  <string name="keycombo_keymap_changes_instruction_title">Meridian баскычтар жайгашуусун жаңыртыңыз</string>
   <string name="keycombo_keymap_changes_activity_content">Ыкчам баскычтарды колдоно берүү үчүн Параметрлерге өтүп, классикалык конфигурациядан демейки айкалыш конфигурациясына которулуңуз.
       &lt;br&gt;&lt;br&gt;&lt;b&gt;Демейки айкалыш конфигурациясы эмнеси менен айырмаланат?&lt;/b&gt;
       &lt;br&gt;&lt;br&gt;&lt;ul&gt;&lt;li&gt;Анда өтүү жана Интернетте өтүү аракеттери көбүрөөк болот.&lt;/li&gt;
@@ -116,9 +116,9 @@
   <string name="keycombo_new_keymap_notification_dialog_negative_button">Параметрлер</string>
   <string name="keycombo_new_keymap_notification_dialog_neutral_button">Кеңири маалымат</string>
   <string name="keycombo_new_keymap_notification_dialog_title_for_classic_keymap">Баскычтардын классикалык айкалыш конфигурациясы иштебей калат</string>
-  <string name="keycombo_new_keymap_notification_dialog_message_for_classic_keymap">Азыр SandFly баскычтарынын демейки айкалыш конфигурациясын колдонуп жатасыз. Көптөгөн жаңы буйруктар камтылган жаңы жакшыртылган конфигурация бар. Жардам борборунан кеңири маалымат алып же Параметрлерден баскычтардын жаңы айкалыш конфигурациясына которулуңуз.</string>
+  <string name="keycombo_new_keymap_notification_dialog_message_for_classic_keymap">Азыр Meridian баскычтарынын демейки айкалыш конфигурациясын колдонуп жатасыз. Көптөгөн жаңы буйруктар камтылган жаңы жакшыртылган конфигурация бар. Жардам борборунан кеңири маалымат алып же Параметрлерден баскычтардын жаңы айкалыш конфигурациясына которулуңуз.</string>
   <string name="keycombo_new_keymap_notification_dialog_title_for_default_keymap">Баскычтардын жаңы айкалыш конфигурациясы жеткиликтүү</string>
-  <string name="keycombo_new_keymap_notification_dialog_message_for_default_keymap">SandFly баскычтарынын жакшыртылган айкалыш конфигурациясында көптөгөн жаңы буйруктар бар. Жардам борборунан кеңири маалымат алып же Параметрлерден баскычтардын жаңы айкалыш конфигурациясына которулуңуз.</string>
+  <string name="keycombo_new_keymap_notification_dialog_message_for_default_keymap">Meridian баскычтарынын жакшыртылган айкалыш конфигурациясында көптөгөн жаңы буйруктар бар. Жардам борборунан кеңири маалымат алып же Параметрлерден баскычтардын жаңы айкалыш конфигурациясына которулуңуз.</string>
   <string name="keycombo_warning_content_description">Өзгөртүүчү баскыч жөнүндө кеңири маалымат</string>
   <string name="keycombo_menu_category_select_keymap">Баскычтардын жайгашуусу</string>
   <string name="keycombo_menu_select_keymap">Баскычтардын жайгашуусун тандоо</string>
@@ -126,7 +126,7 @@
   <string name="keycombo_menu_view_system_keyboard_shortcuts">Тутумдун ыкчам баскычтарын көрүү</string>
   <string name="keycombo_menu_choose_trigger_modifier">Өзгөрткүч баскычын тандаңыз</string>
   <string name="keycombo_menu_alert_title_trigger_modifier">%1$s өзгөртүү баскычы катары колдонулсунбу?</string>
-  <string name="keycombo_menu_alert_message_trigger_modifier">SandFly учурда <xliff:g id="current_trigger_modifier" example="Alt">%1$s</xliff:g> дегенди өзгөртүү баскычы катары колдонот.</string>
+  <string name="keycombo_menu_alert_message_trigger_modifier">Meridian учурда <xliff:g id="current_trigger_modifier" example="Alt">%1$s</xliff:g> дегенди өзгөртүү баскычы катары колдонот.</string>
   <string name="keycombo_menu_alert_button_trigger_modifier">%1$s аккаунтун колдонуңуз</string>
   <string name="keycombo_menu_announce_new_trigger_modifier">Өзгөрткүч баскычы %1$s болуп өзгөртүлдү.</string>
   <string name="keycombo_menu_announce_active_keymap">%1$s азыр иштеп жатат.</string>
@@ -182,12 +182,12 @@
   <string name="keycombo_menu_other_show_link_list">Шилтемелер тизмеси көрүнсүн</string>
   <string name="keycombo_menu_other_show_control_list">Башкаруу элементтер тизмеси көрүнсүн</string>
   <string name="keycombo_menu_other_show_table_list">Жадыбалдар тизмесин көрүнсүн</string>
-  <string name="keycombo_menu_other_talkback_context_menu">SandFly менюну көрсөтүү</string>
+  <string name="keycombo_menu_other_talkback_context_menu">Meridian менюну көрсөтүү</string>
   <string name="keycombo_menu_other_custom_actions">Аракеттерди көрсөтүү</string>
   <string name="keycombo_menu_other_language_options">Орнотулган тилдерди көрсөтүү</string>
   <string name="keycombo_menu_other_copy_last_spoken_phrase">Акыркы айтылган сүйлөмдү көчүрүү</string>
   <string name="keycombo_menu_other_open_tts_settings">Кеп синтезаторунун параметрлерин ачыңыз</string>
-  <string name="keycombo_menu_other_open_talkback_settings">SandFly параметрлерин ачуу</string>
+  <string name="keycombo_menu_other_open_talkback_settings">Meridian параметрлерин ачуу</string>
   <string name="keycombo_menu_other_cycle_typing_echo">Терүү жаңырыгынын мерчими</string>
   <string name="keycombo_menu_other_show_keyboard_shortcuts_dialog">Ыкчам баскычтардын тизмесин айтып бер</string>
   <string name="keycombo_menu_category_web">Интернетте чабыттоо аракеттери</string>
@@ -286,7 +286,7 @@
   <string name="pref_node_desc_order_title">Элементтин чоо-жайынын тартиби</string>
   <string name="pref_time_feedback_format_title">Убакыт форматы</string>
   <string name="title_pref_latency_reduction">Кечигүүнү азайтуу</string>
-  <string name="talkback_latency_reduction_summary">SandFly экранга тийгенден кийин тезирээк жооп берет</string>
+  <string name="talkback_latency_reduction_summary">Meridian экранга тийгенден кийин тезирээк жооп берет</string>
   <string name="summary_pref_intonation">Өчүрүлгөн тамгаларды бийик үн менен айтуу</string>
   <string name="title_pref_speech_footer">Атайын мүмкүнчүлүктөрдүн үнүн каалаган экранда өзгөртүү үчүн экранда 1 манжаңызды кармап туруп, үндү көтөрүү же басаңдатуу баскычын басыңыз.</string>
   <string name="title_pref_vibration">Дирилдөө</string>
@@ -308,11 +308,11 @@
   <string name="title_pref_log_overlay">Мүчүлүштүктөрдү оңдоо таржымалын башка терезелердин үстүндө көрсөтүү</string>
   <string name="title_pref_typing_confirmation">Терүү ыкмасы</string>
   <string name="title_pref_typing_long_tap_duration">Терүүдө коё бербей басып туруу узактыгы</string>
-  <string name="message_pref_touch_explore_latency">Кечигүү канчалык кыска болсо, баскычтопко тийгенден кийин SandFly ошончолук тезирээк сүйлөйт.\n\nКечигүүнү тандаңыз</string>
+  <string name="message_pref_touch_explore_latency">Кечигүү канчалык кыска болсо, баскычтопко тийгенден кийин Meridian ошончолук тезирээк сүйлөйт.\n\nКечигүүнү тандаңыз</string>
   <string name="title_pref_auto_image_captioning">Автоматтык учкай маалыматтар</string>
   <string name="title_pref_gemini_settings">Gemini параметрлери</string>
   <string name="title_pref_gemini_enabled">Gemini үн буйруктары</string>
-  <string name="title_pref_category_automatic_description_summary">SandFly менюсунан \\"Сүрөт тууралуу учкай маалымат\\" баскычын басып, жасалма интеллекттин жардамы менен сүрөттөр тууралуу толук маалыматты уга аласыз.\n\nОшондой эле сүрөткө же сүрөтчөгө өткөндө учкай маалыматты автоматтык түрдө ала аласыз. Автоматтык сүрөттөмөлөр Интернет байланышы жок иштейт.</string>
+  <string name="title_pref_category_automatic_description_summary">Meridian менюсунан \\"Сүрөт тууралуу учкай маалымат\\" баскычын басып, жасалма интеллекттин жардамы менен сүрөттөр тууралуу толук маалыматты уга аласыз.\n\nОшондой эле сүрөткө же сүрөтчөгө өткөндө учкай маалыматты автоматтык түрдө ала аласыз. Автоматтык сүрөттөмөлөр Интернет байланышы жок иштейт.</string>
   <string name="title_pref_icon_detection">Сүрөтчөлөр тууралуу автоматтык учкай маалыматтар</string>
   <string name="title_pref_image_description">Сүрөттөр тууралуу автоматтык учкай маалыматтар</string>
   <string name="title_pref_text_recognition">Сүрөттөрдөгү текст тууралуу автоматтык учкай маалыматтар</string>
@@ -344,8 +344,8 @@
   <string name="summary_pref_gemini_support_disabled">Gemini өчүрүлдү</string>
   <string name="screen_dimmed">Экран жашырылды</string>
   <string name="screen_brightness_restored">Экран көрсөтүлүүдө</string>
-  <string name="screen_dimming_exit_instruction_line1">SandFly атайын мүмкүнчүлүктөр кызматы экранды жашырды</string>
-  <string name="screen_dimming_exit_instruction_line2">Муну өзгөртүү үчүн <xliff:g id="gesture" example="tap with 3 fingers">%1$s</xliff:g> менен SandFly менюсун ачып, \"<xliff:g id="menu item" example="show screen">%2$s</xliff:g>\" объектин тандап, эки жолу таптаңыз.</string>
+  <string name="screen_dimming_exit_instruction_line1">Meridian атайын мүмкүнчүлүктөр кызматы экранды жашырды</string>
+  <string name="screen_dimming_exit_instruction_line2">Муну өзгөртүү үчүн <xliff:g id="gesture" example="tap with 3 fingers">%1$s</xliff:g> менен Meridian менюсун ачып, \"<xliff:g id="menu item" example="show screen">%2$s</xliff:g>\" объектин тандап, эки жолу таптаңыз.</string>
   <string name="shortcut_title_basic_navigation">Өтүү аракеттери</string>
   <string name="shortcut_title_system_actions">Системанын аракеттери</string>
   <string name="shortcut_title_reading_control">Окуу</string>
@@ -373,7 +373,7 @@
   <string name="shortcut_notifications">Билдирмелер</string>
   <string name="shortcut_quick_settings">Ыкчам параметрлер</string>
   <string name="shortcut_show_custom_actions">Ыңгайлаштырылган аракеттерди көрсөтүү</string>
-  <string name="shortcut_talkback_breakout">SandFly менюсун ачуу</string>
+  <string name="shortcut_talkback_breakout">Meridian менюсун ачуу</string>
   <string name="shortcut_pause_or_resume_feedback">Кепти тындыруу же улантуу</string>
   <string name="shortcut_toggle_voice_feedback">Кепти күйгүзүү же өчүрүү</string>
   <string name="shortcut_read_from_top">Башынан окуу</string>
@@ -387,10 +387,10 @@
   <string name="shortcut_perform_click_action">Иштетүү</string>
   <string name="shortcut_perform_double_click_action">Эки жолу чыкылдатуу</string>
   <string name="shortcut_perform_long_click_action">Кое бербей басып туруу</string>
-  <string name="talkback_menu_title">SandFly менюсу</string>
+  <string name="talkback_menu_title">Meridian менюсу</string>
   <string name="talkback_menu_close_button_text">@string/close_string</string>
   <string name="talkback_menu_more_options_text">Тууралап бүткөндөн же түзмөктүн кулпусун ачкандан кийин көбүрөөк меню параметрлери жеткиликтүү болот</string>
-  <string name="talkback_menu_title_content_description">SandFly менюсу. SandFly менюсундагы параметрлерди карап чыгуу үчүн оңго сүрүңүз.\n\nҮйрөткүчкө кайтуу үчүн экрандын четинен 2 манжаңыз менен солго же оңго сүрүңүз.</string>
+  <string name="talkback_menu_title_content_description">Meridian менюсу. Meridian менюсундагы параметрлерди карап чыгуу үчүн оңго сүрүңүз.\n\nҮйрөткүчкө кайтуу үчүн экрандын четинен 2 манжаңыз менен солго же оңго сүрүңүз.</string>
   <string name="shortcut_show_language_options">Колдонулуучу тилди өзгөртүү</string>
   <string name="shortcut_select_next_setting">Окууну башкаруучу кийинки элемент</string>
   <string name="shortcut_select_previous_setting">Окууну башкаруучу мурунку элемент</string>
@@ -464,7 +464,7 @@
   <string name="title_show_screen_search">Экранда издөө</string>
   <string name="title_show_voice_commands">Үн буйруктары</string>
   <string name="title_show_keyboard_shortcuts">Ыкчам баскычтар</string>
-  <string name="talkback_show_talkback_settings">SandFly параметрлери</string>
+  <string name="talkback_show_talkback_settings">Meridian параметрлери</string>
   <string name="title_granularity_default">Демейки чабыттоо</string>
   <string name="title_action_dismiss">Этибарга албоо</string>
   <string name="title_action_expand">Жайып көрсөтүү</string>
@@ -482,15 +482,15 @@
   <string name="summary_granularity">Символдор, сөздөр, саптар ж.б. боюнча окулат</string>
   <string name="summary_read_from_top">Экрандагы бардык нерселер башынан баштап окулат</string>
   <string name="summary_read_from_current">Экрандагы тандалган нерседен баштап баары окулат</string>
-  <string name="summary_copy_last_spoken_phrase">SandFly айткан акыркы фразаны текстти чаптоо үчүн алмашуу буферине көчүрүү</string>
-  <string name="summary_spell_last_spoken_phrase">SandFly айткан акыркы сүйлөм тамгалап айтылат</string>
-  <string name="summary_repeat_last_spoken_phrase">SandFly айткан акыркы сүйлөм кайталанат</string>
+  <string name="summary_copy_last_spoken_phrase">Meridian айткан акыркы фразаны текстти чаптоо үчүн алмашуу буферине көчүрүү</string>
+  <string name="summary_spell_last_spoken_phrase">Meridian айткан акыркы сүйлөм тамгалап айтылат</string>
+  <string name="summary_repeat_last_spoken_phrase">Meridian айткан акыркы сүйлөм кайталанат</string>
   <string name="summary_perform_screen_search">Экранда изделе турган текстти киргизесиз</string>
-  <string name="summary_voice_commands">SandFly функциясын оозеки башкарасыз</string>
+  <string name="summary_voice_commands">Meridian функциясын оозеки башкарасыз</string>
   <string name="summary_show_hide_screen">Экраныңызды жашырасыз. Жаныңыздагы адамдарга андагы нерселер көрүнбөй калат. Баса, аны кайра кадимки абалга кайтарганды унутпаңыз.</string>
   <string name="summary_control_speak_time">Экранды күйгүзгөнүңүздө убакыт айтылып же айтылбай турганын өзгөртүңүз</string>
   <string name="summary_show_keyboard_shortcuts_preferences">Ыкчам баскычтардын тизмесин ач</string>
-  <string name="summary_talkback_preferences">SandFly параметрлерин ачуу</string>
+  <string name="summary_talkback_preferences">Meridian параметрлерин ачуу</string>
   <string name="summary_system_actions">Бардык колдонмолорго жана ыкчам параметрлерге өтүү</string>
   <string name="summary_tts_settings">Кеп синтезаторунун параметрлерин ачасыз</string>
   <string name="not_editable">Түзөтүүгө болбойт</string>
@@ -530,21 +530,21 @@
   <string name="summary_row">Жадыбалда бир саптан экинчисине өтөсүз</string>
   <string name="summary_column">Жадыбалда бир мамычадан экинчисине өтөсүз</string>
   <string name="summary_granularity_default">Ар бир нерсе бирден окулат</string>
-  <string name="summary_speech_rate">SandFly\'тин кеп ылдамдыгын өзгөртөсүз</string>
+  <string name="summary_speech_rate">Meridian\'тин кеп ылдамдыгын өзгөртөсүз</string>
   <string name="summary_selector_menu_verbosity">Баскычтар, кеңештер жана башка нерселер окулат</string>
   <string name="summary_selector_menu_punctuation">Тыныш белгилеринин жана символдордун айтылып же айтылбасын тандайсыз</string>
   <string name="summary_language">Кеп синтезаторундагы жеткиликтүү тилдердин бирине өзгөртөсүз</string>
   <string name="summary_sound_feedback">Менюнун бөлүмдөрүнө өткөндө сигнал угулуп, аракет ырасталат</string>
   <string name="summary_vibration_feedback">Бир нерсе тандалганда түзмөк дирилдейт. Колдонмолордун же системанын ишиндеги дирилдөөлөргө таасирин тийгизбейт.</string>
   <string name="summary_hide_screen">Экраныңызды башкаларга көрсөтпөө үчүн жашырып коюңуз</string>
-  <string name="summary_audio_ducking">SandFly сүйлөгөндө башка добуштар акырындайт</string>
+  <string name="summary_audio_ducking">Meridian сүйлөгөндө башка добуштар акырындайт</string>
   <string name="summary_support_scroll_seq">Алдыга же артка сыдыруу</string>
   <string name="summary_support_change_a11y_volume">Атайын мүмкүнчүлүктөрдүн үнүнүн катуулугун жогорулатуу же төмөндөтүү</string>
   <string name="summary_screen_overview">Экранды аракет баскычтары менен Кыскача маалымат билдириңиз</string>
   <string name="summary_screen_overview_no_actions">Экрандагы контенттин корутундусун угуу</string>
   <string name="summary_image_caption">Тандалган сүрөттөгү текстти жана сүрөтчөлөрдү айтуу</string>
   <string name="summary_typo_suggestions">Курсор ката жазылган сөздө болгондо көрүнөт</string>
-  <string name="summary_cache_keyboard_keys">SandFly сиз терип жатканда кечиктирүүнү азайтуу үчүн, кеп боюнча дайындарды алдын ала жүктөйт</string>
+  <string name="summary_cache_keyboard_keys">Meridian сиз терип жатканда кечиктирүүнү азайтуу үчүн, кеп боюнча дайындарды алдын ала жүктөйт</string>
   <string name="summary_cache_keyboard_keys_disabled">Бул функцияны колдонуу үчүн, Google Кеп синтезаторун колдонуңуз</string>
   <string name="title_pref_shortcut_up">Өйдө сүрүү</string>
   <string name="title_pref_shortcut_up_xr">Экинчи алаканды өзүңүздү көздөй буруп, эки манжаны бириктирип, өйдө сүрүп коюу</string>
@@ -644,7 +644,7 @@
   <string name="label_dialog_text">Бул элемент үчүн энбелги катары колдонулуучу текстти киргизиңиз\nИчки аталышы: %1$s</string>
   <string name="label_dialog_edit_hint">Энбелгинин тексти</string>
   <string name="label_import">Жеке энбелгилерди өткөрүп алуу</string>
-  <string name="label_import_dialog_title">Жеке энбелгилерди SandFly\'ке өткөрүп алуу</string>
+  <string name="label_import_dialog_title">Жеке энбелгилерди Meridian\'ке өткөрүп алуу</string>
   <string name="label_import_dialog_message">Дал келбестик болуп калса, учурдагы энбелгилерди өзгөртүп коюуну же өткөрүп жиберүүнү тандаңыз</string>
   <string name="label_import_dialog_skip">Өткөрүп жиберүү</string>
   <string name="label_import_dialog_override">Өзгөртүп коюу</string>
@@ -657,7 +657,7 @@
   <string name="label_choose_app_to_import">Энбелгилерди өткөрүп алуу үчүн колдонмо тандаңыз:</string>
   <string name="label_choose_app_to_export">Энбелгилерди экспорттоо үчүн колдонмо тандаңыз:</string>
   <string name="dialog_title_dim_screen">Экран жашырылсынбы?</string>
-  <string name="dialog_message_dim_screen">Купуялыгыңызды жакшыраак коргоо үчүн экран өчүрүлөт. Бирок экрандын кайра күйгүзүлгөнү тууралуу билдирүүлөр же SandFly сыяктуу атайын мүмкүнчүлүктөрдүн менюлары жана башка айрым нерселер көрсөтүлө бериши мүмкүн.</string>
+  <string name="dialog_message_dim_screen">Купуялыгыңызды жакшыраак коргоо үчүн экран өчүрүлөт. Бирок экрандын кайра күйгүзүлгөнү тууралуу билдирүүлөр же Meridian сыяктуу атайын мүмкүнчүлүктөрдүн менюлары жана башка айрым нерселер көрсөтүлө бериши мүмкүн.</string>
   <string name="button_disable_all_events">Баары өчүрүлсүн</string>
   <string name="button_enable_all_events">Баары иштетилсин</string>
   <string name="dialog_title_disable_exploration">Тийип изилдөө мүмкүнчүлүгү өчүрүлсүнбү?</string>
@@ -674,7 +674,7 @@
   <string name="dialog_title_diagnosis_mode">Мүчүлүштүктөрдү аныктоо режими иштетилсинби?</string>
   <string name="dialog_message_diagnosis_mode">Мүчүлүштүктөрдү аныктоо режими мүчүлүштүктөрдү оңдоого жардам берет.  Мүчүлүштүктөрдү аныктоо режими экрандагыны системанын таржымалына 4 манжа менен тартып алуу жаңсоосун өзгөртөт.  Экранда жеке маалымат көрүнүп турушу мүмкүн. \n\n Мүчүлүштүктөрдү аныктоо режимин иштетесизби?</string>
   <string name="title_request_phone_permission">Телефонго кирүүгө уруксат бересизби?</string>
-  <string name="message_request_phone_permission">Телефон аркылуу сүйлөшүп жатканыңызда SandFly билдирмелердин санын азайтат</string>
+  <string name="message_request_phone_permission">Телефон аркылуу сүйлөшүп жатканыңызда Meridian билдирмелердин санын азайтат</string>
   <string name="continue_button">Улантуу</string>
   <string name="links">Шилтемелер</string>
   <string name="start_of_page">Мурунку %1$s жок</string>
@@ -729,7 +729,7 @@
   <string name="title_pref_selector_audio_focus">Колдонмолордун үнүн басаңдатуу</string>
   <string name="title_pref_support_scroll_seq">Сыдыруу</string>
   <string name="title_pref_a11y_volume">Атайын мүмкүнчүлүктөрдүн үнүнүн катуулугу</string>
-  <string name="message_pref_touch_focus_latency">Кечигүү канчалык кыска болсо, экранга тийгенден кийин SandFly ошончолук тезирээк сүйлөйт</string>
+  <string name="message_pref_touch_focus_latency">Кечигүү канчалык кыска болсо, экранга тийгенден кийин Meridian ошончолук тезирээк сүйлөйт</string>
   <string name="message_pref_typing_method_prefix">Текстти терип жатканда кечигүүнү азайтуу үчүн \"Баскычты тандоо үчүн манжа менен коё бербей басып, андан кийин алып коюу\" параметрин тандаңыз</string>
   <string name="title_pref_talkback_speech_rate">Кеп ылдамдыгы</string>
   <string name="title_pref_selector_adjustable_widget_slider">Сыдырманы тууралоо</string>
@@ -758,13 +758,13 @@
   <string name="msg_matches_found">{matches,plural, =0{Бул экранда эч нерсе дал келген жок}=1{# дал келди}other{# дал келди}}</string>
   <string name="msg_no_matches">Бул экранда эч нерсе дал келген жок</string>
   <string name="dialog_title_continuous_reading_mode">Үзгүлтүксүз окуу функциясы кантип иштейт</string>
-  <string name="dialog_message_continuous_reading_mode">\"Жогорку жактан окууну\" же \"Тандалган нерседен баштап окууну\" тандагандан кийин, текст окулуп жаткан учурда мурунку же кийинки элементке дагы деле өтө аласыз. Бул оңой артка кайтууга же кийинкиге өткөрүп жиберүүгө мүмкүнчүлүк берет.\n\nSandFly сүйлөп жатканда үндүн катуулугун тууралоо үчүн үнүн катуулатуу же үнүн акырындатуу баскычын басыңыз.</string>
+  <string name="dialog_message_continuous_reading_mode">\"Жогорку жактан окууну\" же \"Тандалган нерседен баштап окууну\" тандагандан кийин, текст окулуп жаткан учурда мурунку же кийинки элементке дагы деле өтө аласыз. Бул оңой артка кайтууга же кийинкиге өткөрүп жиберүүгө мүмкүнчүлүк берет.\n\nMeridian сүйлөп жатканда үндүн катуулугун тууралоо үчүн үнүн катуулатуу же үнүн акырындатуу баскычын басыңыз.</string>
   <string name="always_show_this_message_label">Бул билдирүү ар дайым көрүнсүн</string>
-  <string name="dialog_title_voice_commands">SandFly\'ти көзөмөлдөө үчүн үн буйруктарын колдонуңуз</string>
-  <string name="dialog_message_voice_commands">Бул буйруктарды айтып көрүңүз:\n\n• Көчүр\n• Тандалган нерседен баштап оку\n• [Сактоо] деген сөздү тап\n• [Тезирээк] сүйлө\n• SandFly параметрлери\n\nБардык үн буйруктарын көрүү үчүн \"<xliff:g example="help" id="voice_help_cmd">%1$s</xliff:g>\" деп айтыңыз</string>
+  <string name="dialog_title_voice_commands">Meridian\'ти көзөмөлдөө үчүн үн буйруктарын колдонуңуз</string>
+  <string name="dialog_message_voice_commands">Бул буйруктарды айтып көрүңүз:\n\n• Көчүр\n• Тандалган нерседен баштап оку\n• [Сактоо] деген сөздү тап\n• [Тезирээк] сүйлө\n• Meridian параметрлери\n\nБардык үн буйруктарын көрүү үчүн \"<xliff:g example="help" id="voice_help_cmd">%1$s</xliff:g>\" деп айтыңыз</string>
   <string name="start_voice_command">Үн буйруктарын колдонуу</string>
-  <string name="dialog_title_pass_through_mode">SandFly жаңсоолорунун ордуна системанын жаңсоолорун колдонуу</string>
-  <string name="dialog_message_pass_through_mode">Коңгуроо угулганда, SandFly колдоого албаган тутум жаңсоосун колдоно аласыз. Бул өтмө жаңсоо катары белгилөө.</string>
+  <string name="dialog_title_pass_through_mode">Meridian жаңсоолорунун ордуна системанын жаңсоолорун колдонуу</string>
+  <string name="dialog_message_pass_through_mode">Коңгуроо угулганда, Meridian колдоого албаган тутум жаңсоосун колдоно аласыз. Бул өтмө жаңсоо катары белгилөө.</string>
   <string name="dialog_title_voice_input_download">Оозеки киргизүү үчүн Gboard\'ду жаңыртыңыз</string>
   <string name="dialog_message_voice_input_download">Gboard иштеп жатканда 2 манжа менен эки жолу басып, оозеки киргизүүнү күйгүзө аласыз. Бул жаңсоону колдонуу үчүн Gboard\'ду эң акыркы версиясына жаңыртыңыз.</string>
   <string name="label_update_gboard">Google Play\'де жаңыртуу</string>
@@ -777,7 +777,7 @@
   <string name="screen_search_hint_type_search_controls">Издөө кызматынын көзөмөлдөө каражаттары</string>
   <string name="screen_search_hint_type_search_tables">Таблицаларды издөө</string>
   <string name="talkback_notification_channel_name">@string/talkback_label</string>
-  <string name="talkback_notification_channel_description">SandFly функциясынын билдирме каналы</string>
+  <string name="talkback_notification_channel_description">Meridian функциясынын билдирме каналы</string>
   <string name="speech_pitch_maximum">Эң жогорку сүйлөө тону</string>
   <string name="speech_pitch_minimum">Эң төмөнкү сүйлөө тону</string>
   <string name="reset_speech_rate_and_pitch">Кептин ылдамдыгын жана тонун баштапкы абалга келтирүү</string>
@@ -791,12 +791,12 @@
   <string name="adjust_granularity_hint">%2$s боюнча окуу үчүн %1$s</string>
   <string name="adjust_typo_hint">Сунуштарды көрүү үчүн %1$s.</string>
   <string name="use_action_hint">Аракетти аткаруу үчүн эки жолу басыңыз</string>
-  <string name="no_adjust_setting_gesture">Аны колдонуу үчүн SandFly параметрлерине өтүп, \"<xliff:g example="selected setting next action">%1$s</xliff:g>\" үчүн жаңсоо кошуңуз</string>
-  <string name="no_navigate_typo_gesture">Бул жаңсоону колдонуу үчүн SandFly параметрлерине өтүп, орфографиялык текшерүү жаңсоосун кошуңуз</string>
+  <string name="no_adjust_setting_gesture">Аны колдонуу үчүн Meridian параметрлерине өтүп, \"<xliff:g example="selected setting next action">%1$s</xliff:g>\" үчүн жаңсоо кошуңуз</string>
+  <string name="no_navigate_typo_gesture">Бул жаңсоону колдонуу үчүн Meridian параметрлерине өтүп, орфографиялык текшерүү жаңсоосун кошуңуз</string>
   <string name="use_spelling_suggestion_hint">Текстти алмаштыруу үчүн эки жолу басыңыз</string>
   <string name="screen_search_keyword_hint">ачкыч сөз: %1$s</string>
-  <string name="screen_search_no_keyword_hint">Азырынча ачкыч сөз жок. Жаңыдан издөө үчүн 3 манжаңыз менен коё бербей басып туруп же SandFly менюсунан экранда издөөнү ачыңыз.</string>
-  <string name="screen_search_no_keyword_hint_pre_r">Азырынча ачкыч сөз жок. Жаңыдан издөө үчүн солго, анан ылдый сүрүп же SandFly менюсунан экранда издөөнү ачыңыз.</string>
+  <string name="screen_search_no_keyword_hint">Азырынча ачкыч сөз жок. Жаңыдан издөө үчүн 3 манжаңыз менен коё бербей басып туруп же Meridian менюсунан экранда издөөнү ачыңыз.</string>
+  <string name="screen_search_no_keyword_hint_pre_r">Азырынча ачкыч сөз жок. Жаңыдан издөө үчүн солго, анан ылдый сүрүп же Meridian менюсунан экранда издөөнү ачыңыз.</string>
   <string name="suggestions_window_available">Сунуштар жеткиликтүү</string>
   <string name="suggestions_window_available_with_gesture">Сунуштар жеткиликтүү. Мүмкүнчүлүк алуу үчүн %1$s</string>
   <string name="heads_up_window_available">Билдирме жеткиликтүү</string>
@@ -810,25 +810,25 @@
   <string name="training_finish_button">Бүтүрүү</string>
   <string name="training_navigate_up">Жогору өтүү</string>
   <string name="training_tip">Кеңеш</string>
-  <string name="tv_training_overview_step_title">SandFly кантип иштейт</string>
-  <string name="tv_training_overview_step_summary">SandFly — Google TalkBack негизиндеги экрандан окугуч. Ал экрандагы текстти үн чыгарып окуйт жана үн менен жооп берет, ошондуктан түзмөктү экранды карабай колдоно аласыз.\n\nSandFly күйүк болгондо, экранда тандалган нерсе үн чыгарып айтылат, кээде кошумча маалымат же контекст менен.\n\nУлантуу үчүн «Тандоо» баскычын басыңыз. «Тандоо» баскычы багыт тактасынын ортосунда жайгашкан, ал — пульттун жогору жагындагы чоң, тегерек баскыч.</string>
+  <string name="tv_training_overview_step_title">Meridian кантип иштейт</string>
+  <string name="tv_training_overview_step_summary">Meridian — Google TalkBack негизиндеги экрандан окугуч. Ал экрандагы текстти үн чыгарып окуйт жана үн менен жооп берет, ошондуктан түзмөктү экранды карабай колдоно аласыз.\n\nMeridian күйүк болгондо, экранда тандалган нерсе үн чыгарып айтылат, кээде кошумча маалымат же контекст менен.\n\nУлантуу үчүн «Тандоо» баскычын басыңыз. «Тандоо» баскычы багыт тактасынын ортосунда жайгашкан, ал — пульттун жогору жагындагы чоң, тегерек баскыч.</string>
   <string name="tv_training_remote_step_title">Пультту колдонуу</string>
   <string name="tv_training_remote_step_summary">Пульттун жогору жагындагы тегерек баскычты колдонуп, экрандагы элементтерге өтүңүз. Элементти тандоо үчүн пульттун жогору жагындагы баскычтын ортосун басыңыз.\n\nСол жактагы экинчи сапта Артка баскычы бар. Оң жакта Үн жардамчысынын баскычы жайгашкан.\n\nСол жактагы үчүнчү сапта башкы бет баскычы бар. Оңдо үнүн басуу баскычы бар.\n\nСол жактагы төртүнчү сапта YouTube ыкчам баскычы жайгашкан. Оңдо Netflix ыкчам баскычы бар.\n\nЭң төмөнкү сапта эки кичинекей баскыч бар. Солдогу кубат баскычы. Оңдогу баскыч сыналгынын киргизүү менюсун ачат.\n\nҮндү катуулатуу/акырындатуу баскычтары пульттун оң капталында жайгашкан.\n\nУлантуу үчүн Тандоо баскычын басыңыз.</string>
-  <string name="tv_training_shortcut_step_title">SandFly ыкчам баскычы</string>
-  <string name="tv_training_shortcut_step_summary">SandFly ыкчам баскычын колдонуу үчүн ылдый жана артка баскычтарын чогуу басып, 3 секунд коё бербей туруңуз. Ушуну менен SandFly функциясы күйүп же өчөт.\n\nБул ыкчам баскычты сыналгынын параметрлеринен да колдоно аласыз.\n\nУлантуу үчүн Тандоо баскычын басыңыз.</string>
-  <string name="new_feature_in_talkback_title">SandFly версиясындагы жаңы функциялар</string>
+  <string name="tv_training_shortcut_step_title">Meridian ыкчам баскычы</string>
+  <string name="tv_training_shortcut_step_summary">Meridian ыкчам баскычын колдонуу үчүн ылдый жана артка баскычтарын чогуу басып, 3 секунд коё бербей туруңуз. Ушуну менен Meridian функциясы күйүп же өчөт.\n\nБул ыкчам баскычты сыналгынын параметрлеринен да колдоно аласыз.\n\nУлантуу үчүн Тандоо баскычын басыңыз.</string>
+  <string name="new_feature_in_talkback_title">Meridian версиясындагы жаңы функциялар</string>
   <string name="exit_tutorial_title">Көрүп бүттүңүзбү?</string>
-  <string name="exit_tutorial_content">Бул үйрөткүчтү каалаган убакта SandFly параметрлеринен көрө аласыз.</string>
-  <string name="exit_onboarding_content">Жаңы функцияларды каалаган убакта SandFly параметрлеринен карап чыга аласыз.</string>
+  <string name="exit_tutorial_content">Бул үйрөткүчтү каалаган убакта Meridian параметрлеринен көрө аласыз.</string>
+  <string name="exit_onboarding_content">Жаңы функцияларды каалаган убакта Meridian параметрлеринен карап чыга аласыз.</string>
   <string name="keep_reviewing_tutorial_button">Көрө берем</string>
-  <string name="welcome_to_updated_talkback_title">Жаңырган SandFly\'ке кош келиңиз</string>
+  <string name="welcome_to_updated_talkback_title">Жаңырган Meridian\'ке кош келиңиз</string>
   <string name="navigation_heading">Чабыттоо</string>
   <string name="setting_selector_heading">Окууну башкаруу элементтери</string>
   <string name="new_shortcut_gesture_pause_or_play_media_text">Видео же музыка колдонмосунда медианы тындыруу же ойнотуу үчүн 2 манжаңыз менен эки жолу басыңыз. Азыр байкап көрүңүз.</string>
   <string name="new_shortcut_gesture_pause_or_play_media_subtext">Башка колдонмолордо бул жаңсоо телефон чалууларга жооп берүү же бүтүрүү үчүн колдонулуп, айрым колдонмолордо иштебеши мүмкүн.</string>
   <string name="new_shortcut_gesture_pause_media_announcement">Медиа тындырылды же ойнотулду. Адатта, бул жаңсоо учурдагы видеону же музыканы тындырат же ойнотот. Улантуу үчүн экранды оңго сүрүңүз.</string>
-  <string name="new_shortcut_gesture_stop_speech_text">SandFly\'ти убактылуу тындыруу үчүн 2 манжаңыз менен таптап коюңуз.</string>
-  <string name="new_shortcut_gesture_stop_speech_announcement">SandFly токтотулду. Адатта, бул SandFly учурда айтып жаткан сүйлөмдү токтотот. Улантуу үчүн экранды оңго сүрүңүз.</string>
+  <string name="new_shortcut_gesture_stop_speech_text">Meridian\'ти убактылуу тындыруу үчүн 2 манжаңыз менен таптап коюңуз.</string>
+  <string name="new_shortcut_gesture_stop_speech_announcement">Meridian токтотулду. Адатта, бул Meridian учурда айтып жаткан сүйлөмдү токтотот. Улантуу үчүн экранды оңго сүрүңүз.</string>
   <string name="new_shortcut_gesture_copy_text_text">Текстти көчүрүү үчүн 3 манжаңыз менен эки жолу таптап коюңуз.</string>
   <string name="new_shortcut_gesture_copy_text_announcement">Текст көчүрүлдү. Адатта бул сиз тандаган текстти көчүрөт. Улантуу үчүн экранды оңго сүрүңүз.</string>
   <string name="new_shortcut_gesture_paste_text_text">Текстти чаптоо үчүн 3 манжаңыз менен үч жолу таптап коюңуз.</string>
@@ -838,27 +838,27 @@
   <string name="new_shortcut_gesture_selection_mode_text">Текст тандоо режимин күйгүзүү же өчүрүү үчүн 2 манжаңыз менен үч жолу таптап, коё бербей басып туруңуз.</string>
   <string name="new_shortcut_gesture_selection_mode_on_announcement">Тандоо режими өчүк же күйүк. Адатта, киргизүү талаасында турганыңызда текстти тандоо режимин иштетет же токтотот. Улантуу үчүн экранды оңго сүрүңүз.</string>
   <string name="new_shortcut_gesture_reading_menu_text">Окууну башкаруу элементтерин колдонуу үчүн экранды 3 манжаңыз менен солго же оңго сүрүңүз. Ошондой эле, экранды 3 манжаңыз менен өйдө же ылдый сүрсөңүз болот.</string>
-  <string name="new_shortcut_gesture_note">Эскертүү: Айрым жаңсоолорду ыңгайлаштыргансыз, андыктан бул маалымат так эмес болушу мүмкүн. Жаңсоолордун тизмесин көрүү үчүн SandFly параметрлерине өтүңүз.</string>
-  <string name="welcome_to_android11_text">SandFly\'ти тезирээк жана оңоюраак колдонуу үчүн жаңы жаңсоолор кошулду.\n\nБул экранда жаңы жаңсоолорду байкап көрсөңүз болот. Бул маалыматты SandFly параметрлеринен каалаган убакта карап чыга аласыз.</string>
-  <string name="new_gesture_notification_title">SandFly\'теги жаңы жаңсоолор</string>
-  <string name="new_gesture_notification_content">SandFly\'ти жаңы жаңсоолор менен кантип тезирээк колдонуу керектигин билип алуу үчүн таптаңыз.</string>
+  <string name="new_shortcut_gesture_note">Эскертүү: Айрым жаңсоолорду ыңгайлаштыргансыз, андыктан бул маалымат так эмес болушу мүмкүн. Жаңсоолордун тизмесин көрүү үчүн Meridian параметрлерине өтүңүз.</string>
+  <string name="welcome_to_android11_text">Meridian\'ти тезирээк жана оңоюраак колдонуу үчүн жаңы жаңсоолор кошулду.\n\nБул экранда жаңы жаңсоолорду байкап көрсөңүз болот. Бул маалыматты Meridian параметрлеринен каалаган убакта карап чыга аласыз.</string>
+  <string name="new_gesture_notification_title">Meridian\'теги жаңы жаңсоолор</string>
+  <string name="new_gesture_notification_content">Meridian\'ти жаңы жаңсоолор менен кантип тезирээк колдонуу керектигин билип алуу үчүн таптаңыз.</string>
   <string name="dump_node_tree_description">Түйүн дарагы таржымалдарда көрсөтүлдү.</string>
   <string name="report_gesture_description">Бул жерде акыркы жаңсоолор көрсөтүлгөн. Туура эмес жаңсоолорду белгилеп, кайсы вариант туура болорун кабарлап коюңуз.</string>
-  <string name="update_welcome_talkback_16.1">SandFly\'тин бул жаңыртуусунда \"Экранды сүрөттөп берүү\" функциясы көбүрөөк тилде иштейт жана кызматты ыңгайлуу колдонуу үчүн анын сапаты жакшырды.\n\nБул өзгөртүүлөр тууралуу кийинки бир нече экранда көбүрөөк маалымат аласыз.\n\nБул маалыматты кийинчерээк SandFly параметрлери &gt; SandFly\'теги жаңы функциялардан көрсөңүз болот.</string>
-  <string name="update_welcome_talkback_16.1_tts">SandFly\'тин бул жаңыртуусунда \"Экранды сүрөттөп берүү\" функциясы көбүрөөк тилде иштейт жана кызматты ыңгайлуу колдонуу үчүн анын сапаты жакшырды.\n\nБул өзгөртүүлөр тууралуу кийинки бир нече экранда көбүрөөк маалымат аласыз.\n\nБул маалыматты кийинчерээк SandFly параметрлерине, андан соң SandFly\'теги жаңы функцияларга өтүп, көрсөңүз болот.</string>
+  <string name="update_welcome_talkback_16.1">Meridian\'тин бул жаңыртуусунда \"Экранды сүрөттөп берүү\" функциясы көбүрөөк тилде иштейт жана кызматты ыңгайлуу колдонуу үчүн анын сапаты жакшырды.\n\nБул өзгөртүүлөр тууралуу кийинки бир нече экранда көбүрөөк маалымат аласыз.\n\nБул маалыматты кийинчерээк Meridian параметрлери &gt; Meridian\'теги жаңы функциялардан көрсөңүз болот.</string>
+  <string name="update_welcome_talkback_16.1_tts">Meridian\'тин бул жаңыртуусунда \"Экранды сүрөттөп берүү\" функциясы көбүрөөк тилде иштейт жана кызматты ыңгайлуу колдонуу үчүн анын сапаты жакшырды.\n\nБул өзгөртүүлөр тууралуу кийинки бир нече экранда көбүрөөк маалымат аласыз.\n\nБул маалыматты кийинчерээк Meridian параметрлерине, андан соң Meridian\'теги жаңы функцияларга өтүп, көрсөңүз болот.</string>
   <string name="shortcut_for_dictation_title">Айтып терүү үчүн ыкчам баскыч</string>
   <string name="shortcut_for_dictation_content">Gboard\'ду колдонуп жатканда айтып терүүнү баштоо же токтотуу үчүн эки манжа менен эки жолу таптап койсоңуз болот.
 &lt;br&gt;
 &lt;br&gt;Google Play аркылуу &lt;a href=\"https://play.google.com/store/apps/details?id=com.google.android.inputmethod.latin\"&gt;Gboard\'ду жаңыртканыңызды текшериңиз&lt;/a&gt;.</string>
   <string name="shortcut_for_dictation_content_without_google_play">Gboard экранда көрсөтүлсө, сиз мындан ары айтып киргизүүнү күйгүзүү үчүн эки манжа менен эки жолу таптап, ошол эле жаңсоо аркылуу кайра токтото аласыз.</string>
   <string name="announcing_text_formatting_title">Тексттин форматын айтуу</string>
-  <string name="announcing_text_formatting_header">SandFly функциясы жоон жана жантык арип же тексттин түсү сыяктуу форматтагы өзгөрүүлөрдү айтып бере алат. Баштоо үчүн:</string>
-  <string name="announcing_text_formatting_option1">Форматтоосу бар элементке өтүп, SandFly менюсун ачып, \"Тексттин форматын сүрөттөп берүү\" дегенди тандаңыз же</string>
+  <string name="announcing_text_formatting_header">Meridian функциясы жоон жана жантык арип же тексттин түсү сыяктуу форматтагы өзгөрүүлөрдү айтып бере алат. Баштоо үчүн:</string>
+  <string name="announcing_text_formatting_option1">Форматтоосу бар элементке өтүп, Meridian менюсун ачып, \"Тексттин форматын сүрөттөп берүү\" дегенди тандаңыз же</string>
   <string name="announcing_text_formatting_option2">Формат өзгөргөнүн айтууну күйгүзүп же өчүрө турган текстти форматтоо үчүн окууну башкаруу параметрин кошуңуз.</string>
   <string name="announcing_text_formatting_middle">Аны колдонууга даяр болгонуңузда, бул жердеги форматталган тексттин мисалын караңыз:</string>
   <string name="announcing_text_formatting_tail">Эгер форматталган тексттин кандайча айтыларын өзгөрткүңүз келсе, %1$s бөлүмүнө өтүңүз.</string>
-  <string name="text_formatting_options_settings_path">SandFly параметрлери &gt; Кепти дааналатуу &gt; Текстти форматтоо параметрлери</string>
-  <string name="text_formatting_options_settings_path_tts">SandFly параметрлери, андан соң Кепти дааналатуу жана Текстти форматтоо параметрлери</string>
+  <string name="text_formatting_options_settings_path">Meridian параметрлери &gt; Кепти дааналатуу &gt; Текстти форматтоо параметрлери</string>
+  <string name="text_formatting_options_settings_path_tts">Meridian параметрлери, андан соң Кепти дааналатуу жана Текстти форматтоо параметрлери</string>
   <string name="announcing_text_formatiing_sample">Бул текст &lt;b&gt;жоон&lt;/b&gt;, ишенимдүү көрүнөт
 &lt;br&gt;Ал эми мунун &lt;u&gt;алды сызылган&lt;/u&gt;, күбүр-шыбыр сөздөй&lt;br&gt;
 &lt;br&gt;&lt;span style=\"background-color:#f08080;\"&gt;Розалар кызыл&lt;/span&gt;, накта классика,
@@ -869,33 +869,33 @@
 &lt;br&gt;
 &lt;br&gt;Түстөр чачырап, кооз көрүнүш берет,
 &lt;br&gt;&lt;font color=\"#db372d\"&gt;Кыпкызылдан&lt;/font&gt; &lt;font color=\"#128937\"&gt;жашылдын&lt;/font&gt; жумшак термелүүсүнө чейин.</string>
-  <string name="update_welcome_talkback_16.2">SandFly\'тин бул жаңыртуусунда физикалык баскычтоптор үчүн жаңы \"Жакшыртылган баскычтардын айкалыш конфигурациясы\" киргизилди, текстти форматтоо жөнүндө кулактандыруулар колдоого алынды жана параметрлердин жайгашуусу кайра иштелип чыкты. Ошондой эле SandFly\'ти колдонууну жеңилдеткен башка жакшыртуулар да бар.\n\nБул өзгөртүүлөр тууралуу кеңири маалыматты кийинки экрандарда аласыз.\n\nБул маалыматты кийинчерээк SandFly параметрлери &gt; SandFly\'теги жаңы функциялар бөлүмүнөн карап чыга аласыз.</string>
-  <string name="update_welcome_talkback_16.2_tts">SandFly\'тин бул жаңыртуусунда физикалык баскычтоптор үчүн жаңы \"Жакшыртылган баскычтардын айкалыш конфигурациясы\", текстти форматтоо жөнүндө кулактандырууларды колдоо жана параметрлердин кайра иштелип чыккан жайгашуусу, ошондой эле SandFly\'ти колдонууну жеңилдеткен башка жакшыртуулар сунушталат.\n\nБул өзгөрүүлөр тууралуу кеңири маалыматты кийинки экрандарда аласыз.\n\nБул маалыматты кийинчерээк SandFly параметрлерине өтүп, SandFly\'теги жаңы функциялар бөлүмүнөн карап чыга аласыз.</string>
+  <string name="update_welcome_talkback_16.2">Meridian\'тин бул жаңыртуусунда физикалык баскычтоптор үчүн жаңы \"Жакшыртылган баскычтардын айкалыш конфигурациясы\" киргизилди, текстти форматтоо жөнүндө кулактандыруулар колдоого алынды жана параметрлердин жайгашуусу кайра иштелип чыкты. Ошондой эле Meridian\'ти колдонууну жеңилдеткен башка жакшыртуулар да бар.\n\nБул өзгөртүүлөр тууралуу кеңири маалыматты кийинки экрандарда аласыз.\n\nБул маалыматты кийинчерээк Meridian параметрлери &gt; Meridian\'теги жаңы функциялар бөлүмүнөн карап чыга аласыз.</string>
+  <string name="update_welcome_talkback_16.2_tts">Meridian\'тин бул жаңыртуусунда физикалык баскычтоптор үчүн жаңы \"Жакшыртылган баскычтардын айкалыш конфигурациясы\", текстти форматтоо жөнүндө кулактандырууларды колдоо жана параметрлердин кайра иштелип чыккан жайгашуусу, ошондой эле Meridian\'ти колдонууну жеңилдеткен башка жакшыртуулар сунушталат.\n\nБул өзгөрүүлөр тууралуу кеңири маалыматты кийинки экрандарда аласыз.\n\nБул маалыматты кийинчерээк Meridian параметрлерине өтүп, Meridian\'теги жаңы функциялар бөлүмүнөн карап чыга аласыз.</string>
   <string name="new_settings_layout_title">Параметрлердин жаңы калыбы</string>
   <string name="new_settings_layout_text">Функцияларды оңой табуу үчүн параметрлердин топтору жаңыртылды. Баскычтоптун параметрлери сыяктуу жаңы параметрлердин категориялары да жеткиликтүү.</string>
   <string name="split_tap_everywhere_title">Бардык жерде эки манжа менен териңиз</string>
   <string name="split_tap_everywhere_text">Эми элементтерди иштетүү үчүн эки манжа менен тере аласыз. Баскычтоптон тышкары жерлерде да иштейт. Аны колдонуу үчүн экранды бир манжаңыз менен жылдырып, андан кийин манжаңызды көтөрбөстөн, учурда тандалган нерсени иштетүү үчүн экранды башка манжаңыз менен таптаңыз.</string>
   <string name="keyboard_enhanced_keymap_title">Баскычтоп: Жакшыртылган баскычтардын айкалыш конфигурациясы</string>
-  <string name="keyboard_enhanced_keymap_text">SandFly азыр физикалык баскычтоптор үчүн ар кандай жаңы буйруктарды жана жарлыктарды камтыган \"Жакшыртылган баскыч картасы\" бар. Бул өркүндөтүүгө физикалык клавиатурага таянган SandFly колдонуучулары үчүн натыйжалуураак веб навигациясы, навигацияны жана өз ара аракеттенүү үчүн \"карап чыгуу режими\" камтылган. <xliff:g id="settings_path">%1$s</xliff:g> ичинде \"Жакшыртылган баскыч картасына\" которула аласыз.\n\nЭгер сиз Брайль дисплейин колдонсоңуз, Брайль дисплейиңизден түз мазмунду кыдыруу үчүн жаңы серептөө режиминин жарлыктарын да колдоно аласыз. Кээ бир Брайл дисплей жарлыктары бул өзгөртүүгө ылайыкташтырылган. Брайл дисплейинин жарлыктарынын тизмесин <xliff:g id="braille_display_settings_path">%2$s</xliff:g> ичинде көрө аласыз.</string>
-  <string name="keyboard_shortcuts_link">SandFly параметрлери &gt; Ыкчам баскычтар</string>
-  <string name="keyboard_shortcuts_link_tts">SandFly параметрлери, андан соң Ыкчам баскычтар</string>
+  <string name="keyboard_enhanced_keymap_text">Meridian азыр физикалык баскычтоптор үчүн ар кандай жаңы буйруктарды жана жарлыктарды камтыган \"Жакшыртылган баскыч картасы\" бар. Бул өркүндөтүүгө физикалык клавиатурага таянган Meridian колдонуучулары үчүн натыйжалуураак веб навигациясы, навигацияны жана өз ара аракеттенүү үчүн \"карап чыгуу режими\" камтылган. <xliff:g id="settings_path">%1$s</xliff:g> ичинде \"Жакшыртылган баскыч картасына\" которула аласыз.\n\nЭгер сиз Брайль дисплейин колдонсоңуз, Брайль дисплейиңизден түз мазмунду кыдыруу үчүн жаңы серептөө режиминин жарлыктарын да колдоно аласыз. Кээ бир Брайл дисплей жарлыктары бул өзгөртүүгө ылайыкташтырылган. Брайл дисплейинин жарлыктарынын тизмесин <xliff:g id="braille_display_settings_path">%2$s</xliff:g> ичинде көрө аласыз.</string>
+  <string name="keyboard_shortcuts_link">Meridian параметрлери &gt; Ыкчам баскычтар</string>
+  <string name="keyboard_shortcuts_link_tts">Meridian параметрлери, андан соң Ыкчам баскычтар</string>
   <string name="keyboard_smart_browse_mode_title">Баскычтоп: Акылдуу кароо режими</string>
-  <string name="keyboard_smart_browse_mode_text">SandFly\'тин акылдуу кароо режими Интернетти карап жатканда физикалык баскычтоп менен терүүгө жардам берүү үчүн түзөтүү талаасындагы кароо режимин өчүрөт. Андан кийин Интернетте түзөтүлбөгөн талаага өткөндө, ал кайра күйөт, ошондо үзгүлтүксүз серептей берсеңиз болот. \"Акылдуу кароо режимин\" <xliff:g id="settings_path">%1$s</xliff:g> бөлүмүнөн күйгүзүп же өчүрө аласыз.</string>
-  <string name="advanced_settings_link">SandFly параметрлери &gt; Өркүндөтүлгөн параметрлер</string>
-  <string name="advanced_settings_link_tts">SandFly параметрлери, андан соң Өркүндөтүлгөн параметрлер</string>
+  <string name="keyboard_smart_browse_mode_text">Meridian\'тин акылдуу кароо режими Интернетти карап жатканда физикалык баскычтоп менен терүүгө жардам берүү үчүн түзөтүү талаасындагы кароо режимин өчүрөт. Андан кийин Интернетте түзөтүлбөгөн талаага өткөндө, ал кайра күйөт, ошондо үзгүлтүксүз серептей берсеңиз болот. \"Акылдуу кароо режимин\" <xliff:g id="settings_path">%1$s</xliff:g> бөлүмүнөн күйгүзүп же өчүрө аласыз.</string>
+  <string name="advanced_settings_link">Meridian параметрлери &gt; Өркүндөтүлгөн параметрлер</string>
+  <string name="advanced_settings_link_tts">Meridian параметрлери, андан соң Өркүндөтүлгөн параметрлер</string>
   <string name="keyboard_tutorial_title">Баскычтоп боюнча үйрөткүч</string>
-  <string name="keyboard_tutorial_text">Эми SandFly\'те физикалык баскычтопту колдонуп жатканда Жакшыртылган баскычтардын айкалыш конфигурациясы үчүн ыкчам баскычтарды жана буйруктарды үйрөнүүгө жардам берген Баскычтоп боюнча үйрөткүч бар. Үйрөткүчкө кирүү үчүн төмөнкүгө өтүңүз: <xliff:g id="settings_path">%1$s</xliff:g>.</string>
-  <string name="tutorial_link">SandFly параметрлери &gt; SandFly үйрөткүчү</string>
-  <string name="tutorial_link_tts">SandFly параметрлери, андан соң SandFly үйрөткүчү</string>
+  <string name="keyboard_tutorial_text">Эми Meridian\'те физикалык баскычтопту колдонуп жатканда Жакшыртылган баскычтардын айкалыш конфигурациясы үчүн ыкчам баскычтарды жана буйруктарды үйрөнүүгө жардам берген Баскычтоп боюнча үйрөткүч бар. Үйрөткүчкө кирүү үчүн төмөнкүгө өтүңүз: <xliff:g id="settings_path">%1$s</xliff:g>.</string>
+  <string name="tutorial_link">Meridian параметрлери &gt; Meridian үйрөткүчү</string>
+  <string name="tutorial_link_tts">Meridian параметрлери, андан соң Meridian үйрөткүчү</string>
   <string name="tutorial_entry_point_title">Үйрөткүч</string>
-  <string name="welcome_to_talkback_title">SandFly кызматына кош келиңиз!</string>
-  <string name="talkback_is_on">SandFly күйүк</string>
-  <string name="talkback_turn_off_description">SandFly экраныңыздагы нерселерди үн чыгарып окуп, түзмөгүңүздөгү өтүү ыкмаңызды өзгөртөт. Аны өчүрүү үчүн “SandFly функциясын өчүрүү” дегенди 2 жолу басыңыз.</string>
-  <string name="turn_off_talkback">SandFly өчүрүү</string>
+  <string name="welcome_to_talkback_title">Meridian кызматына кош келиңиз!</string>
+  <string name="talkback_is_on">Meridian күйүк</string>
+  <string name="talkback_turn_off_description">Meridian экраныңыздагы нерселерди үн чыгарып окуп, түзмөгүңүздөгү өтүү ыкмаңызды өзгөртөт. Аны өчүрүү үчүн “Meridian функциясын өчүрүү” дегенди 2 жолу басыңыз.</string>
+  <string name="turn_off_talkback">Meridian өчүрүү</string>
   <string name="tap_again_to_turn_off">Өчүрүү үчүн кайра таптап коюңуз</string>
-  <string name="talkback_turn_off_description_pointer_and_touch">SandFly экраныңыздагы нерселерди үн чыгарып окуп, түзмөгүңүздөгү өтүү ыкмаңызды өзгөртөт. Аны өчүрүү үчүн \"SandFly\'ти өчүрүү\" дегенди тандап же аны 2 жолу таптаңыз.</string>
-  <string name="welcome_to_talkback_text">SandFly экрандагы текстти окуп бергендиктен, түзмөгүңүздү экранын карабай колдоносуз. Бул функция көздөрү начар көргөн адамдарга арналган. \n\nЭгер үн баскычтарыңыздын жардамы менен SandFly\'ти тез күйгүзүп же өчүргүңүз келсе, SandFly параметрлеринен &gt; SandFly ыкчам баскычын тууралап алсаңыз болот.\n\nSandFly күйгүзүлсө, экрандагы тандалган элемент үн чыгарылып окулат.\n\nЭкранды оңго сүрсөңүз кийинки элемент, ал эми солго сүрсөңүз мурунку элемент окулат.\n\nКийинки баскычты табуу үчүн азыр оңго сүрүңүз.</string>
-  <string name="welcome_to_talkback_text_tts">SandFly экрандагы текстти окуп бергендиктен, түзмөгүңүздү экранын карабай колдоносуз. Бул функция көздөрү начар көргөн адамдарга арналган. \n\nЭгер үн баскычтарыңыздын жардамы менен SandFly\'ти тез күйгүзүп же өчүргүңүз келсе, SandFly параметрлериндеги \"SandFly ыкчам баскычы\" бөлүмүнө өтүп, ыкчам баскычты тууралап алсаңыз болот.\n\nSandFly күйгүзүлсө, экрандагы тандалган элемент үн чыгарылып окулат.\n\nЭкранды оңго сүргөндө кийинки элемент, ал эми солго сүргөндө мурунку элемент окулат.\n\nКийинки баскычты табуу үчүн оңго сүрүңүз.</string>
+  <string name="talkback_turn_off_description_pointer_and_touch">Meridian экраныңыздагы нерселерди үн чыгарып окуп, түзмөгүңүздөгү өтүү ыкмаңызды өзгөртөт. Аны өчүрүү үчүн \"Meridian\'ти өчүрүү\" дегенди тандап же аны 2 жолу таптаңыз.</string>
+  <string name="welcome_to_talkback_text">Meridian экрандагы текстти окуп бергендиктен, түзмөгүңүздү экранын карабай колдоносуз. Бул функция көздөрү начар көргөн адамдарга арналган. \n\nЭгер үн баскычтарыңыздын жардамы менен Meridian\'ти тез күйгүзүп же өчүргүңүз келсе, Meridian параметрлеринен &gt; Meridian ыкчам баскычын тууралап алсаңыз болот.\n\nMeridian күйгүзүлсө, экрандагы тандалган элемент үн чыгарылып окулат.\n\nЭкранды оңго сүрсөңүз кийинки элемент, ал эми солго сүрсөңүз мурунку элемент окулат.\n\nКийинки баскычты табуу үчүн азыр оңго сүрүңүз.</string>
+  <string name="welcome_to_talkback_text_tts">Meridian экрандагы текстти окуп бергендиктен, түзмөгүңүздү экранын карабай колдоносуз. Бул функция көздөрү начар көргөн адамдарга арналган. \n\nЭгер үн баскычтарыңыздын жардамы менен Meridian\'ти тез күйгүзүп же өчүргүңүз келсе, Meridian параметрлериндеги \"Meridian ыкчам баскычы\" бөлүмүнө өтүп, ыкчам баскычты тууралап алсаңыз болот.\n\nMeridian күйгүзүлсө, экрандагы тандалган элемент үн чыгарылып окулат.\n\nЭкранды оңго сүргөндө кийинки элемент, ал эми солго сүргөндө мурунку элемент окулат.\n\nКийинки баскычты табуу үчүн оңго сүрүңүз.</string>
   <string name="welcome_to_talkback_page_idle_announcement">Кийинки баскычты табуу үчүн оңго сүрүңүз</string>
   <string name="explore_by_touch_title">Изилдөө үчүн манжаңыз менен экранды сүрүңүз</string>
   <string name="explore_by_touch_text">Керектүү нерсеге өтүү үчүн аны тапканга чейин экранды манжаңыз менен жай сүрүңүз.\n\nЭкранга тийип, \"Кийинки\" деген баскычты тандамайынча төмөнкү сол бурчка жылыңыз.</string>
@@ -904,7 +904,7 @@
   <string name="scrolling_item_text">2 манжаңыз менен экранды өйдө же ылдый cүрүп, баракты сыдырып көрүңүз</string>
   <string name="scrolling_text_completed">Азаматсыз! Экрандын ылдый жагына чейин сыдырдыңыз.\n\n\"Кийинки\" баскычын табуу үчүн солго сүрүңүз.</string>
   <string name="system_gestures_title">Тутум жаңсоолоруна 1 манжа кошуңуз</string>
-  <string name="system_gestures_text">SandFly\'ти колдонуп жатканда 1 манжанын ордуна 2 манжаңыз менен ылдыйдан өйдө сүрүп, башкы экранга өтө аласыз.\n\nБул жаңсоолорду үйрөткүчтүн аягына чыккандан кийин жасап көрүңүз.</string>
+  <string name="system_gestures_text">Meridian\'ти колдонуп жатканда 1 манжанын ордуна 2 манжаңыз менен ылдыйдан өйдө сүрүп, башкы экранга өтө аласыз.\n\nБул жаңсоолорду үйрөткүчтүн аягына чыккандан кийин жасап көрүңүз.</string>
   <string name="system_gestures_home_text">Башкы экранга өтүү үчүн экранды ылдыйдан жогору карай 2 манжа менен сүрүңүз.</string>
   <string name="system_gestures_overview_screen_text">Акыркы колдонмолорду көрүү үчүн экранды 2 манжаңыз менен ылдый жагынан өйдө карай сүрүп, коё бербей басып туруңуз. Андан соң коё бериңиз. Жалпы маалымат экранына өтөсүз.</string>
   <string name="system_gestures_back_text">Артка кайтуу үчүн экранды 2 манжаңыз менен сол же оң кырынан ортосуна сүрүңүз.</string>
@@ -912,18 +912,18 @@
   <string name="system_gestures_open_notifications_text_for_3_button_navigation">Билдирмелерди ачуу үчүн экранды 2 манжаңыз менен өйдө жагынан ылдый карай сүрүңүз. Андан соң, билдирмелерди жабуу үчүн экранды 2 манжаңыз менен өйдө сүрүп коюңуз.\n\nАны азыр аткарып көрүңүз.</string>
   <string name="system_gestures_accessibility_shortcut_text">Атайын мүмкүнчүлүктөр ыкчам баскычын ачуу үчүн экранды 3 манжаңыз менен ылдый жагынан өйдө сүрүңүз.</string>
   <string name="adjusting_volume_title">Үндү катуулатуу/акырындатуу</string>
-  <string name="adjusting_volume_head">Атайын мүмкүнчүлүктөргө арналган SandFly кебинин үнүнүн катуулугу мультимедиянын үнүнө байланышпайт.\n\nSandFly кебинин үнүн катуулатуу үчүн:</string>
+  <string name="adjusting_volume_head">Атайын мүмкүнчүлүктөргө арналган Meridian кебинин үнүнүн катуулугу мультимедиянын үнүнө байланышпайт.\n\nMeridian кебинин үнүн катуулатуу үчүн:</string>
   <string name="adjusting_volume_first_instruction">Экранда 1 манжаңызды кармап туруңуз</string>
   <string name="adjusting_volume_second_instruction">Кармап туруп, түзмөгүңүздүн капталындагы үнүн катуулатуу же үнүн акырындатуу баскычын басыңыз</string>
   <string name="adjusting_volume_tail">Атайын мүмкүнчүлүктөрдүн үнүн бир нече секунддан кийин угасыз.\n\nАтайын мүмкүнчүлүктөрдүн үнүн азыр тууралап көрүңүз.</string>
   <string name="menus_title">Менюларды жана башкаруу элементтерин колдонуңуз</string>
-  <string name="menus_talkback_menu_text">SandFly менюсунда эң көп колдонулган параметрлер менен башкаруу элементтери камтылган.\n\nSandFly менюсун ачуу үчүн экранды 3 манжаңыз менен таптап коюңуз.</string>
-  <string name="menus_talkback_menu_text_pre_r">SandFly менюсунда эң көп колдонулган параметрлер менен башкаруу элементтери камтылган.\n\nSandFly менюсун ачуу үчүн экранды ылдый жана оңго сүрүңүз.</string>
-  <string name="menus_selector_text">Жаңсоолор менен параметрлерди ыкчам өзгөртөсүз. Мисалы, символдор боюнча окуу режиминен сөздөр боюнча окуу режимине которулуп же SandFly\'тин кеп ылдамдыгын өзгөртө аласыз.\n\nОкууну башкарган элементтерди тез өзгөртүү үчүн экранды 3 манжаңыз менен солго же оңго сүрүңүз.\n\nSandFly параметрлерине кийинчерээк кирип, SandFly менюсу менен окууну башкаруу элементтерин өзгөртүп алсаңыз болот.</string>
-  <string name="menus_selector_text_pre_r">Жаңсоолор менен параметрлерди ыкчам өзгөртөсүз. Мисалы, символдор боюнча окуу режиминен сөздөр боюнча окуу режимине которулуп же SandFly\'тин кеп ылдамдыгын өзгөртө аласыз.\n\nОкууну башкарган элементти ыкчам өзгөртүү үчүн алгач ылдый, анан өйдө сүрүп коюңуз.\n\nSandFly параметрлерине кийинчерээк кирип, SandFly менюсу менен окууну башкаруу элементтерин өзгөртүп алсаңыз болот.</string>
+  <string name="menus_talkback_menu_text">Meridian менюсунда эң көп колдонулган параметрлер менен башкаруу элементтери камтылган.\n\nMeridian менюсун ачуу үчүн экранды 3 манжаңыз менен таптап коюңуз.</string>
+  <string name="menus_talkback_menu_text_pre_r">Meridian менюсунда эң көп колдонулган параметрлер менен башкаруу элементтери камтылган.\n\nMeridian менюсун ачуу үчүн экранды ылдый жана оңго сүрүңүз.</string>
+  <string name="menus_selector_text">Жаңсоолор менен параметрлерди ыкчам өзгөртөсүз. Мисалы, символдор боюнча окуу режиминен сөздөр боюнча окуу режимине которулуп же Meridian\'тин кеп ылдамдыгын өзгөртө аласыз.\n\nОкууну башкарган элементтерди тез өзгөртүү үчүн экранды 3 манжаңыз менен солго же оңго сүрүңүз.\n\nMeridian параметрлерине кийинчерээк кирип, Meridian менюсу менен окууну башкаруу элементтерин өзгөртүп алсаңыз болот.</string>
+  <string name="menus_selector_text_pre_r">Жаңсоолор менен параметрлерди ыкчам өзгөртөсүз. Мисалы, символдор боюнча окуу режиминен сөздөр боюнча окуу режимине которулуп же Meridian\'тин кеп ылдамдыгын өзгөртө аласыз.\n\nОкууну башкарган элементти ыкчам өзгөртүү үчүн алгач ылдый, анан өйдө сүрүп коюңуз.\n\nMeridian параметрлерине кийинчерээк кирип, Meridian менюсу менен окууну башкаруу элементтерин өзгөртүп алсаңыз болот.</string>
   <string name="all_set_title">Бүттү!</string>
-  <string name="all_set_text">SandFly кызматын колдоно берсеңиз болот.\n\nБашка темалар менен таанышууну улантып же бул маалыматты каалаган убакта SandFly параметрлеринен карап чыксаңыз болот.</string>
-  <string name="talkback_tutorial_text">Тема тандоо үчүн экранды оңго сүрүңүз. Алгач SandFly\'ти күйгүзүп алыңыз.</string>
+  <string name="all_set_text">Meridian кызматын колдоно берсеңиз болот.\n\nБашка темалар менен таанышууну улантып же бул маалыматты каалаган убакта Meridian параметрлеринен карап чыксаңыз болот.</string>
+  <string name="talkback_tutorial_text">Тема тандоо үчүн экранды оңго сүрүңүз. Алгач Meridian\'ти күйгүзүп алыңыз.</string>
   <string name="basic_navigation_link_text">Чабытоо негиздери</string>
   <string name="basic_navigation_link_subtext">Бир нерседен экинчисине өтүү, сыдыруу, меню менен иштөө жана башка көптөгөн нерселер</string>
   <string name="text_editing_link_text">Текстти түзөтүү</string>
@@ -933,14 +933,14 @@
   <string name="image_description_link_text">Сүрөттүн түшүндүрмөсү</string>
   <string name="image_description_link_subtext">Сүрөттөрдүн түшүндүрмөлөрүн алып көрүү</string>
   <string name="voice_commands_link_text">Үн буйруктары</string>
-  <string name="voice_commands_link_subtext">SandFly функциясын оозеки башкарасыз</string>
+  <string name="voice_commands_link_subtext">Meridian функциясын оозеки башкарасыз</string>
   <string name="screen_search_link_text">Экрандан табуу</string>
   <string name="screen_search_link_subtext">Экрандагы нерселерди издөө</string>
   <string name="additional_tips_link_text">Күнүмдүк иштер</string>
   <string name="additional_tips_link_subtext">Чалганды, билдирүү жөнөткөндү жана башкаларды үйрөнүү</string>
   <string name="practice_gestures_link_text">Жаңсоолорду үйрөнүү</string>
   <string name="practice_gestures_link_subtext">Жаңсоолор менен таанышып, аларды колдонгонду үйрөнүңүз</string>
-  <string name="choose_tutorial_title">SandFly менен кантип аракеттешкиңиз келерин тандаңыз</string>
+  <string name="choose_tutorial_title">Meridian менен кантип аракеттешкиңиз келерин тандаңыз</string>
   <string name="touch_tutorial_button">Тийүү боюнча үйрөткүч</string>
   <string name="keyboard_tutorial_button">Баскычтоп боюнча үйрөткүч</string>
   <string name="using_text_boxes_title">Текст саптарын колдонуу</string>
@@ -951,21 +951,21 @@
   <string name="basic_typing_text_text">Текст жазылуучу жерге өткөндө баскычтоп экрандын ылдый жагында ачылат.</string>
   <string name="typing_text_text">Баскычтопту манжаңыз менен сүрүп, керектүү тамга угулганда манжаңызды алыңыз.\n\nТөмөнкү текст кутучасын иштетип, аты-жөнүңүздү жазып көрүңүз.</string>
   <string name="other_ways_to_type_title">Терүүнүн башка жолдору</string>
-  <string name="other_ways_to_type_text">SandFly\'те терүүнүн башка жолдору да бар. Мисалы, тамганы терүү үчүн аны эки жолу бассаңыз болот.</string>
-  <string name="basic_other_ways_to_type_text">SandFly’да терүүнүн башка жолдору да бар. Мисалы, тамганы эки жолу таптап киргизсеңиз болот. Муну кийин SandFly параметрлери &gt; Экрандагы баскычтоп &gt; Терүү ыкмасы бөлүмүнөн өзгөртө аласыз.</string>
-  <string name="basic_other_ways_to_type_text_tts">SandFly’да терүүнүн башка жолдору да бар. Мисалы, тамганы эки жолу таптап киргизсеңиз болот. Муну кийин SandFly параметрлери, андан кийин Экрандагы баскычтоп, андан кийин Терүү ыкмасы бөлүмүнөн өзгөртө аласыз.</string>
+  <string name="other_ways_to_type_text">Meridian\'те терүүнүн башка жолдору да бар. Мисалы, тамганы терүү үчүн аны эки жолу бассаңыз болот.</string>
+  <string name="basic_other_ways_to_type_text">Meridian’да терүүнүн башка жолдору да бар. Мисалы, тамганы эки жолу таптап киргизсеңиз болот. Муну кийин Meridian параметрлери &gt; Экрандагы баскычтоп &gt; Терүү ыкмасы бөлүмүнөн өзгөртө аласыз.</string>
+  <string name="basic_other_ways_to_type_text_tts">Meridian’да терүүнүн башка жолдору да бар. Мисалы, тамганы эки жолу таптап киргизсеңиз болот. Муну кийин Meridian параметрлери, андан кийин Экрандагы баскычтоп, андан кийин Терүү ыкмасы бөлүмүнөн өзгөртө аласыз.</string>
   <string name="change_typing_preference_text">Терүү жолун өзгөртүү</string>
   <string name="moving_cursor_title">Курсорду жылдыруу</string>
   <string name="moving_cursor_text">Текст кутучасын иштеткенден кийин бир тамгадан экинчисине өтүү үчүн экранды өйдө же ылдый сүрүңүз.\n\nТөмөнкү текст кутучасында машыгып көрүңүз.</string>
-  <string name="edit_box_text">SandFly кызматына кош келиңиз!</string>
+  <string name="edit_box_text">Meridian кызматына кош келиңиз!</string>
   <string name="selecting_text_title">Текст тандоо</string>
   <string name="selecting_text_text">Текст кутучасындагы текстти тандоо үчүн керектүү тексттин башына курсорду жылдырыңыз.\n\nТандап баштоо үчүн 2 манжаңыз менен эки жолу басып, коё бербей туруңуз. Андан соң курсорду тексттин аягына жылдырыңыз. Тандоо режиминен чыгуу үчүн 2 манжаңыз менен эки жолу басып, коё бербей туруңуз.\n\nТөмөнкү текст кутучасынан \"Кош келиңиз\" деген сөздү тандап көрүңүз.</string>
-  <string name="selecting_text_text_pre_r">Текст кутусундагы текстти тандоо үчүн керектүү тексттин башына курсорду жылдырыңыз.\n\nSandFly менюсун ачуу үчүн экранды ылдый, анан оңго сүрүңүз. Аракеттерди эки жолу басып, тандоо режимине кириңиз. Андан соң курсорду тексттин аягына жылдырыңыз.\n\nSandFly менюсун кайра ачып, аракеттерди эки жолу басып, тандоо режиминен чыгыңыз.\n\nТөмөнкү текст кутусунан \"Кош келиңиз\" деген сөздү тандап көрүңүз.</string>
+  <string name="selecting_text_text_pre_r">Текст кутусундагы текстти тандоо үчүн керектүү тексттин башына курсорду жылдырыңыз.\n\nMeridian менюсун ачуу үчүн экранды ылдый, анан оңго сүрүңүз. Аракеттерди эки жолу басып, тандоо режимине кириңиз. Андан соң курсорду тексттин аягына жылдырыңыз.\n\nMeridian менюсун кайра ачып, аракеттерди эки жолу басып, тандоо режиминен чыгыңыз.\n\nТөмөнкү текст кутусунан \"Кош келиңиз\" деген сөздү тандап көрүңүз.</string>
   <string name="copy_cut_paste_title">Көчүрүү, кесүү жана чаптоо</string>
   <string name="copy_text">Текстти тандагандан кийин, аны 3 манжаңыз менен эки жолу басып, көчүрүңүз.\n\nТөмөндөгү текст кутучасындагы сөздү көчүрүп көрүңүз.</string>
   <string name="cut_paste_text">Текстти кесүү үчүн 3 манжаңыз менен үч жолу таптап, коё бербей басып туруңуз.\n\nТекстти чаптоо үчүн 3 манжаңыз менен үч жолу басыңыз.\n\nКөчүрүлгөн сөздү төмөнкү текст кутучасына коюп көрүңүз.</string>
-  <string name="copy_text_pre_r">Текстти көчүргөндөн кийин аны SandFly менюсуна чаптай аласыз. SandFly менюсун ачуу үчүн экранды ылдый, анан оңго сүрүңүз. Аракеттерди эки жолу басып, көчүрүңүз.\n\nТөмөнкү кутучадагы сөздү көчүрүп көрүңүз.</string>
-  <string name="cut_paste_text_pre_r">Текстти кесүү же чаптоо үчүн SandFly менюсун ачып, аракеттерди эки жолу басыңыз.\n\nКөчүрүлгөн сөздү төмөнкү текст кутучасына коюп көрүңүз.</string>
+  <string name="copy_text_pre_r">Текстти көчүргөндөн кийин аны Meridian менюсуна чаптай аласыз. Meridian менюсун ачуу үчүн экранды ылдый, анан оңго сүрүңүз. Аракеттерди эки жолу басып, көчүрүңүз.\n\nТөмөнкү кутучадагы сөздү көчүрүп көрүңүз.</string>
+  <string name="cut_paste_text_pre_r">Текстти кесүү же чаптоо үчүн Meridian менюсун ачып, аракеттерди эки жолу басыңыз.\n\nКөчүрүлгөн сөздү төмөнкү текст кутучасына коюп көрүңүз.</string>
   <string name="edit_box_hint_paste_text">Текстти бул жерге чаптаңыз</string>
   <string name="typo_correction_title">Түзөтүү</string>
   <string name="typo_correction_text">Пруфридинг функциясы аркылуу текст кутусундагы орфографиялык же грамматикалык каталарды текшере аласыз.\n\nАны колдонуп көрүү үчүн орфографиялык каталар бар төмөнкү текст кутусуна өтүңүз. Андан соң \"Пруфридингди\" тапканга чейин 3 манжаңыз менен оңго сүрүңүз.</string>
@@ -1008,9 +1008,9 @@
   <string name="container_item_subtext_pre_r">Кийинки контейнерге өтүү үчүн ылдый сүрүңүз</string>
   <string name="container_item_exit_subtext_pre_r">Бул контейнерден чыгуу үчүн ылдый сүрүңүз</string>
   <string name="voice_commands_title">Үн буйруктары</string>
-  <string name="voice_commands_text">Убакытты үнөмдөгүңүз келсе, SandFly\'ти оозеки башкара аласыз.\n\nМисалы, үн буйруктары аркылуу чабыттоону тууралап, кийинки аталышка өтүп, текстти көчүрмөлөй аласыз.\n\nЭкранды оңго, андан кийин өйдө сүрүп көрүңүз.</string>
+  <string name="voice_commands_text">Убакытты үнөмдөгүңүз келсе, Meridian\'ти оозеки башкара аласыз.\n\nМисалы, үн буйруктары аркылуу чабыттоону тууралап, кийинки аталышка өтүп, текстти көчүрмөлөй аласыз.\n\nЭкранды оңго, андан кийин өйдө сүрүп көрүңүз.</string>
   <string name="using_screen_search_title">Экранда издөө функциясын колдонуу</string>
-  <string name="using_screen_search_text">Экранда издөө функциясы аркылуу экрандан керектүү нерселерди издей аласыз.\n\nАны колдонуп көрүү үчүн 3 манжаңыз менен таптап туруп SandFly менюсун ачып, менюдан \"экранда издөө\" дегенди табыңыз. Экрандан нерселерди издөө үчүн аларда камтылган ачкыч сөздү (мисалы, \"кийинки\") териңиз.\n\n\"Кийинки\" сөзү боюнча Кийинки баскычын таба аласыз.</string>
+  <string name="using_screen_search_text">Экранда издөө функциясы аркылуу экрандан керектүү нерселерди издей аласыз.\n\nАны колдонуп көрүү үчүн 3 манжаңыз менен таптап туруп Meridian менюсун ачып, менюдан \"экранда издөө\" дегенди табыңыз. Экрандан нерселерди издөө үчүн аларда камтылган ачкыч сөздү (мисалы, \"кийинки\") териңиз.\n\n\"Кийинки\" сөзү боюнча Кийинки баскычын таба аласыз.</string>
   <string name="screen_search_navigation_title">Экранда издөө менен элементтерге өтүңүз</string>
   <string name="screen_search_navigation_text">Табылган нерсени тандагандан кийин экранда издөө функциясы аркылуу табылган нерселердин арасында тез которула аласыз.\n\nАл үчүн экранды 3 манжаңыз менен солго же оңго сүрүп, окууну башкаруу параметрлерин колдонуңуз. Андан соң \"экранда издөө\" деп аталган элементти табыңыз.\n\nЭми аны колдонуп көрүңүз. Төмөндө \"аракет\" сөзүн камтыган 3 баскыч бар. Экранда издөө аркылуу \"аракет\" сөзүн издеп, ал баскычтардын арасында которулуңуз.</string>
   <string name="screen_search_action_button_1_text">1-аракет</string>
@@ -1023,40 +1023,40 @@
   <string name="sending_messages_text">Билдирүү жөнөтүү үчүн башкы экрандагы жазышуу колдонмосуна өтүңүз</string>
   <string name="sending_message_tips">Ошондой эле Google Жардамчыдан байланыштардагы кимдир бирөөгө же бир номерге билдирүү жөнөтүүсүн сурана аласыз</string>
   <string name="checking_notifications_title">Билдирмелер текшерилүүдө</string>
-  <string name="checking_notifications_text_head">SandFly жаңы билдирме келгенде кабарлап турат.</string>
+  <string name="checking_notifications_text_head">Meridian жаңы билдирме келгенде кабарлап турат.</string>
   <string name="checking_notifications_step_one">Билдирмени көрүү үчүн алгач 4 манжаңыз менен ылдый сүрүңүз.</string>
   <string name="checking_notifications_step_two">Андан кийин билдирмедеги элементтерге өтүү үчүн солго же оңго сүрүңүз.</string>
   <string name="checking_notifications_text_tail">Параметрлер &gt; Билдирмелер бөлүмүнө өтүп, кайсы колдонмолордо билдирмелер күйгүзүлгөнүн текшере аласыз.</string>
   <string name="checking_notifications_text_tail_tts">Параметрлер, андан соң Билдирмелер бөлүмүнө өтүп, кайсы колдонмолордо билдирмелер күйгүзүлгөнүн текшере аласыз.</string>
   <string name="checking_notifications_tips">Билдирмелердин таржымалын көрүү үчүн 2 манжаңыз менен экрандын жогору жагынан төмөн карай сүрүңүз</string>
   <string name="image_description_playground_title">Сүрөттөрдүн түшүндүрмөлөрүн алып көрүү</string>
-  <string name="image_description_playground_content_one">Сүрөттү басып, SandFly менюсун ачып, \"Сүрөттүн түшүндүрмөсүн угуу\" параметрин тандаңыз.\n\nТөмөндө сүрөт берилди. Анын түшүндүрмөсүн угуп көрүңүз.</string>
-  <string name="image_description_playground_content_two">Сүрөттөрдү сүрөттөө жөндөөлөрүн каалаган убакта SandFly параметрлери &gt; Автоматтык учкай маалыматтар бөлүмүнөн өзгөртө аласыз.</string>
-  <string name="image_description_playground_content_two_tts">Сүрөттөрдү сүрөттөө жөндөөлөрүн каалаган убакта SandFly параметрлеринен, андан кийин Автоматтык учкай маалыматтар бөлүмүнөн өзгөртө аласыз.</string>
-  <string name="image_description_sample_image_content_description">Үлгү сүрөт; SandFly менюсун ачуу үчүн 3 манжаңыз менен таптап, түшүндүрмөсүн угуу үчүн \"Сүрөттүн түшүндүрмөсүн угуу\" параметрин тандаңыз.</string>
+  <string name="image_description_playground_content_one">Сүрөттү басып, Meridian менюсун ачып, \"Сүрөттүн түшүндүрмөсүн угуу\" параметрин тандаңыз.\n\nТөмөндө сүрөт берилди. Анын түшүндүрмөсүн угуп көрүңүз.</string>
+  <string name="image_description_playground_content_two">Сүрөттөрдү сүрөттөө жөндөөлөрүн каалаган убакта Meridian параметрлери &gt; Автоматтык учкай маалыматтар бөлүмүнөн өзгөртө аласыз.</string>
+  <string name="image_description_playground_content_two_tts">Сүрөттөрдү сүрөттөө жөндөөлөрүн каалаган убакта Meridian параметрлеринен, андан кийин Автоматтык учкай маалыматтар бөлүмүнөн өзгөртө аласыз.</string>
+  <string name="image_description_sample_image_content_description">Үлгү сүрөт; Meridian менюсун ачуу үчүн 3 манжаңыз менен таптап, түшүндүрмөсүн угуу үчүн \"Сүрөттүн түшүндүрмөсүн угуу\" параметрин тандаңыз.</string>
   <string name="practice_gestures_title">Жаңсоолорду үйрөнүү</string>
   <string name="practice_keyboard_gestures_title">Ыкчам баскычтарды үйрөнүү</string>
   <string name="pref_gesture_set_key_title">Жаңсоолордун топтому</string>
-  <string name="practice_gestures_text">Ушул экрандан SandFly\'тин каалаган жаңсоосун жасап көрүп, анын кандай аракетти аткара турганын билсеңиз болот.\n\nЭкранды эки манжаңыз менен басыңыз. Эки, үч же төрт манжаңыз менен бир, эки же үч жолу басып, үйрөнүп көрүңүз.\n\nОшондой эле эки, үч же төрт манжаңызды экрандан көтөрбөй сүрүп көрсөңүз болот.</string>
-  <string name="practice_gestures_text_pre_r">Ушул экрандан SandFly\'тин каалаган жаңсоосун жасап көрүп, анын кандай аракетти аткара турганын билсеңиз болот.\n\nЭкранды тик бурч болгудай кылып сүрүңүз. Мисалы, манжаңызды экрандан көтөрбөй туруп ылдый, андан соң оңго сүрүңүз.</string>
-  <string name="practice_keyboard_gestures_text">Кандай аракет аткарарын угуу үчүн кадимки баскычтоптогу баскычты же баскычтардын айкалышын басыңыз. Чыгуу үчүн Ctrl + W же Escape баскычын басыңыз.\n\nSandFly жаңсоолорун бул жерден үйрөнсөңүз да болот.</string>
+  <string name="practice_gestures_text">Ушул экрандан Meridian\'тин каалаган жаңсоосун жасап көрүп, анын кандай аракетти аткара турганын билсеңиз болот.\n\nЭкранды эки манжаңыз менен басыңыз. Эки, үч же төрт манжаңыз менен бир, эки же үч жолу басып, үйрөнүп көрүңүз.\n\nОшондой эле эки, үч же төрт манжаңызды экрандан көтөрбөй сүрүп көрсөңүз болот.</string>
+  <string name="practice_gestures_text_pre_r">Ушул экрандан Meridian\'тин каалаган жаңсоосун жасап көрүп, анын кандай аракетти аткара турганын билсеңиз болот.\n\nЭкранды тик бурч болгудай кылып сүрүңүз. Мисалы, манжаңызды экрандан көтөрбөй туруп ылдый, андан соң оңго сүрүңүз.</string>
+  <string name="practice_keyboard_gestures_text">Кандай аракет аткарарын угуу үчүн кадимки баскычтоптогу баскычты же баскычтардын айкалышын басыңыз. Чыгуу үчүн Ctrl + W же Escape баскычын басыңыз.\n\nMeridian жаңсоолорун бул жерден үйрөнсөңүз да болот.</string>
   <string name="button_1">1-баскыч</string>
   <string name="button_2">2-баскыч</string>
   <string name="button_3">3-баскыч</string>
   <string name="button_4">4-баскыч</string>
   <string name="activated_view">%1$s иштетилди</string>
-  <string name="talkback_inactive_title">SandFly өчүк</string>
-  <string name="talkback_inactive_warning_message">Бул үйрөткүч SandFly күйгүзүлсө, жакшы иштейт. Муну параметрлерден өзгөртө аласыз.\n\nЭгер SandFly\'ти күйгүзбөсөңүз, үйрөткүчтүн айрым бөлүмдөрү ойдогудай иштебеши мүмкүн.</string>
+  <string name="talkback_inactive_title">Meridian өчүк</string>
+  <string name="talkback_inactive_warning_message">Бул үйрөткүч Meridian күйгүзүлсө, жакшы иштейт. Муну параметрлерден өзгөртө аласыз.\n\nЭгер Meridian\'ти күйгүзбөсөңүз, үйрөткүчтүн айрым бөлүмдөрү ойдогудай иштебеши мүмкүн.</string>
   <string name="do_not_show_again_check_box">Экинчи көрүнбөсүн</string>
   <string name="talkback_inactive_warning_positive_button">Баары бир улантуу</string>
   <string name="talkback_inactive_go_to_settings_button">Параметрлерге өтүү</string>
   <string name="talkback_inactive_stay_in_tutorial_button">Үйрөткүчтө калуу</string>
   <string name="talkback_inactive_exit_tutorial_button">Үйрөткүчтөн чыгуу</string>
   <string name="talkback_inactive_not_now_button">Азыр эмес</string>
-  <string name="talkback_inactive_message_practice_gestures">Жаңсоолорду колдонуп көрүү үчүн адегенде SandFly функциясын күйгүзүңүз</string>
-  <string name="talkback_inactive_message_image_description">Сүрөттөрдүн түшүндүрмөлөрүн угуу үчүн адегенде SandFly функциясын күйгүзүңүз</string>
+  <string name="talkback_inactive_message_practice_gestures">Жаңсоолорду колдонуп көрүү үчүн адегенде Meridian функциясын күйгүзүңүз</string>
+  <string name="talkback_inactive_message_image_description">Сүрөттөрдүн түшүндүрмөлөрүн угуу үчүн адегенде Meridian функциясын күйгүзүңүз</string>
   <string name="talkback_inactive_close_tutorial_button">Үйрөткүчтү жабуу</string>
-  <string name="wear_new_feature_page_title">Жаңырган SandFly\'ке кош келиңиз</string>
+  <string name="wear_new_feature_page_title">Жаңырган Meridian\'ке кош келиңиз</string>
   <string name="wear_new_feature_page_content">Кээ бир мүчүлүштүктөрдү оңдоолорду жана фокуска киргизилген өзгөртүүлөрдү байкайсыз</string>
   <string name="wear_new_feature_page_button_content_description">Бүттү</string>
   <string name="watch_remote_intent_success_confirmation_text">Саатыңызда ачылды</string>
@@ -1132,7 +1132,7 @@
   <string name="confirm_download_all_image_captioning_message">Колдоого алынган колдонмолордогу сүрөткө же сүрөтчөгө өткөндө, анын кыскача түшүндүрмөсүн угасыз</string>
   <string name="confirm_download_checkbox_text">Экинчи көрүнбөсүн</string>
   <string name="confirm_download_positive_button_text">Жүктөп алуу</string>
-  <string name="confirm_download_negative_button_hint">SandFly сүрөттөрдөгү текстти дагы деле окуп бере алат</string>
+  <string name="confirm_download_negative_button_hint">Meridian сүрөттөрдөгү текстти дагы деле окуп бере алат</string>
   <string name="downloading_icon_detection_hint">Сүрөтчөлөрдүн автоматтык түшүндүрмөлөрү жүктөлүп алынууда</string>
   <string name="download_icon_detection_successful_hint">Сүрөтчөнүн учкай маалыматтары жүктөлүп алынды</string>
   <string name="download_icon_detection_failed_hint">Сүрөтчөлөрдүн автоматтык түшүндүрмөлөрү жүктөлүп алынбай жатат</string>
@@ -1154,14 +1154,14 @@
   <string name="delete_icon_detection_dialog_title">Сүрөтчөлөрдүн автоматтык түшүндүрмөлөрүн өчүрөсүзбү?</string>
   <string name="delete_image_description_dialog_title">Сүрөттөрдүн автоматтык түшүндүрмөлөрүн өчүрөсүзбү?</string>
   <string name="delete_all_image_captioning_dialog_title">Сүрөттөр менен сүрөтчөлөрдүн автоматтык түшүндүрмөлөрүн өчүрөсүзбү?</string>
-  <string name="delete_dialog_message">Учкай маалыматтарды дагы бир жолу алуу үчүн бул функцияны SandFly параметрлеринен жүктөп алыңыз.</string>
-  <string name="delete_all_dialog_message">Ушуну менен сүрөтчөлөр менен сүрөттөрдүн автоматтык түшүндүрмөлөрү өчүрүлөт.\n\nКийинчерээк түшүндүрмөлөрдү кайрадан угуу үчүн SandFly параметрлеринен бул функцияларды жүктөп алсаңыз болот.</string>
+  <string name="delete_dialog_message">Учкай маалыматтарды дагы бир жолу алуу үчүн бул функцияны Meridian параметрлеринен жүктөп алыңыз.</string>
+  <string name="delete_all_dialog_message">Ушуну менен сүрөтчөлөр менен сүрөттөрдүн автоматтык түшүндүрмөлөрү өчүрүлөт.\n\nКийинчерээк түшүндүрмөлөрдү кайрадан угуу үчүн Meridian параметрлеринен бул функцияларды жүктөп алсаңыз болот.</string>
   <string name="delete_dialog_positive_button_text">Өчүрүү</string>
   <string name="delete_dialog_negative_button_text">Жок</string>
   <string name="delete_icon_description_hint">Сүрөтчөлөрдүн автоматтык түшүндүрмөлөрү өчүрүлдү</string>
   <string name="delete_image_description_hint">Сүрөттөрдүн автоматтык түшүндүрмөлөрү өчүрүлдү</string>
   <string name="delete_all_image_captioning_hint">Сүрөттөр менен сүрөтчөлөрдүн автоматтык түшүндүрмөлөрү өчүрүлдү</string>
-  <string name="gemini_enable_dialog_title">Gemini\'ды SandFly\'те колдонуу</string>
+  <string name="gemini_enable_dialog_title">Gemini\'ды Meridian\'те колдонуу</string>
   <string name="gemini_disable_dialog_message">Экрандагыны Gemini менен түшүнүү</string>
   <string name="disable_gemini_dialog_subtext">Экрандагыны Gemini менен түшүнүү үчүн күйгүзүңүз</string>
   <string name="gemini_error_message">Бир жерден ката кетти. Кайталап көрүңүз.</string>
@@ -1221,14 +1221,14 @@
   <string name="browse_mode_off_hint">Кароо режими өчүк</string>
   <string name="browse_mode_double_trigger_modifier">%1$s %1$s</string>
   <string name="title_smart_browse_mode">Акылдуу кароо режими</string>
-  <string name="summary_smart_browse_mode">Сиз карап турган нерсенин негизинде кароо режимин автоматтык түрдө күйгүзүп же өчүрөт. Бул киргизилүүчү маалыматты SandFly\'теги маалымат менен шайкештирет.</string>
+  <string name="summary_smart_browse_mode">Сиз карап турган нерсенин негизинде кароо режимин автоматтык түрдө күйгүзүп же өчүрөт. Бул киргизилүүчү маалыматты Meridian\'теги маалымат менен шайкештирет.</string>
   <string name="typing_echo_change_visual_feedback">Аппараттык баскычтардын үнү: %1$s</string>
-  <string name="talkback_turn_off_title">SandFly өчүрүлсүнбү?</string>
+  <string name="talkback_turn_off_title">Meridian өчүрүлсүнбү?</string>
   <string name="talkback_turn_off_button">Өчүрүү</string>
   <string name="talkback_keep_on_button">Кала берсин</string>
   <string name="talkback_speech_bubble_label">@string/talkback_label</string>
   <string name="close_string">Жабуу</string>
-  <string name="talkback_label">SandFly</string>
+  <string name="talkback_label">Meridian</string>
     <string name="title_pref_tts_engine">Текстти үнгө айландыруу механизми</string>
     <string name="title_pref_system_tts_settings">Системанын текстти сүйлөөгө орнотуулары</string>
     <string name="title_selector_vertical_navigation">Вертикалдуу навигация</string>
@@ -1237,7 +1237,7 @@
     <string name="summary_selector_switch_tts_engine">Орнотулган сүйлөө кыймылдаткычтарынын ортосунда которулуу</string>
     <string name="title_selector_voice_profile">Үн профили</string>
     <string name="title_pref_voice_profiles">Үн профилдери</string>
-    <string name="voice_profile_default">SandFly демейки</string>
+    <string name="voice_profile_default">Meridian демейки</string>
     <string name="voice_profile_in_use">Колдонууда: <xliff:g id="name" example="Reading">%1$s</xliff:g></string>
     <string name="spoken_language_unavailable_with_profile">Үн профилин колдонууда оозеки тил жеткиликсиз</string>
     <string name="speech_engine_unavailable_with_profile">Үн профилин колдонууда кеп кыймылдаткычы жеткиликсиз</string>
@@ -1280,10 +1280,10 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="battery_optimization_notification_title">Батареяны оптималдаштыруу SandFly\'ды токтотушу мүмкүн</string>
-    <string name="battery_optimization_notification_text">Бул телефондо экран өчкөндөн кийин батареяны үнөмдөгүч SandFly’ды токтотуп коюшу мүмкүн, анда ал кайра иштетилмейинче эч нерсе айтпайт. Батареяны оптималдаштырууну ачуу үчүн таптап, «Бардык колдонмолор» дегенди тандап, SandFly’ды таап, «Оптималдаштырбоо» дегенди тандаңыз.</string>
+    <string name="battery_optimization_notification_title">Батареяны оптималдаштыруу Meridian\'ды токтотушу мүмкүн</string>
+    <string name="battery_optimization_notification_text">Бул телефондо экран өчкөндөн кийин батареяны үнөмдөгүч Meridian’ды токтотуп коюшу мүмкүн, анда ал кайра иштетилмейинче эч нерсе айтпайт. Батареяны оптималдаштырууну ачуу үчүн таптап, «Бардык колдонмолор» дегенди тандап, Meridian’ды таап, «Оптималдаштырбоо» дегенди тандаңыз.</string>
     <string name="title_pref_mute_speech_while_recording">Жазып жатканда тынч</string>
-    <string name="summary_pref_mute_speech_while_recording">Колдонмо кулакчынсыз жаздырып жатканда, SandFly жаңсоолоруңузга, баскычтарга жана терүүңүзгө жооп катары гана сүйлөйт, ал эми эскертмелер сыяктуу нерселер жаздырылбашы үчүн аларды айтпайт.</string>
+    <string name="summary_pref_mute_speech_while_recording">Колдонмо кулакчынсыз жаздырып жатканда, Meridian жаңсоолоруңузга, баскычтарга жана терүүңүзгө жооп катары гана сүйлөйт, ал эми эскертмелер сыяктуу нерселер жаздырылбашы үчүн аларды айтпайт.</string>
     <string name="title_pref_switch_languages">Тилди автоматтык түрдө которуу</string>
     <string name="title_pref_switch_dialects">Диалекти автоматтык түрдө которуу</string>
     <string name="category_collapsed">Жыйыштырылган бөлүм</string>
@@ -1295,7 +1295,7 @@
     <string name="template_battery_level_unknown">Батарея деңгээли белгисиз</string>
     <string name="value_charger_connected">Заряддоочу туташтырылган</string>
     <string name="title_pref_screen_announcements">Экранды күйгүзүү жана өчүрүү</string>
-    <string name="summary_pref_screen_announcements">Экран өчкөндө же күйгөндө жана телефон кулпусу ачылганда SandFly эмне айта турганын тандаңыз</string>
+    <string name="summary_pref_screen_announcements">Экран өчкөндө же күйгөндө жана телефон кулпусу ачылганда Meridian эмне айта турганын тандаңыз</string>
     <string name="title_screen_announcements_screen_off">Экран өчкөндө</string>
     <string name="title_screen_announcements_screen_on">Экран күйгөндө</string>
     <string name="title_screen_announcements_unlock">Телефондун кулпусу ачылганда</string>
@@ -1310,7 +1310,7 @@
     <string name="title_pref_navigation">Чабыттоо</string>
     <string name="title_pref_category_more">Дагы</string>
     <string name="title_pref_reserve_vibration_watch_gestures">Vibration Watch үчүн жаңсоолорду камдоо</string>
-    <string name="summary_pref_reserve_vibration_watch_gestures">SandFly эки манжа менен бир жолу жана эки жолу таптоолорду иштетпей калат, ошондо Samsung Vibration Watch аларды колдоно алат. Vibration Watch’ту саатыңыздын атайын мүмкүнчүлүктөр жөндөөлөрүнөн иштетиңиз.</string>
+    <string name="summary_pref_reserve_vibration_watch_gestures">Meridian эки манжа менен бир жолу жана эки жолу таптоолорду иштетпей калат, ошондо Samsung Vibration Watch аларды колдоно алат. Vibration Watch’ту саатыңыздын атайын мүмкүнчүлүктөр жөндөөлөрүнөн иштетиңиз.</string>
     <string name="shortcut_reserved_for_vibration_watch">Өркүндөтүлгөн жөндөөлөрдөгү Vibration Watch үчүн сакталган</string>
     <string name="title_pref_speakerphone_away_from_ear">Телефон кулактан алыс болгондо динамик</string>
     <string name="summary_pref_speakerphone_away_from_ear">Чалуу учурунда телефонду кулактан алыстатканда динамикке, кайра кулакка тосканда сүйлөшүү динамигине өтөт.</string>
@@ -1324,10 +1324,10 @@
     <string name="phonetic_letters_mode_instead_of_letter">Тамганын ордуна, мисалы «Алма»</string>
     <string name="title_pref_emoji_speech">Эмодзи</string>
     <string name="emoji_speech_engine">Кеп кыймылдаткычы окуйт</string>
-    <string name="emoji_speech_names">SandFly окуйт</string>
+    <string name="emoji_speech_names">Meridian окуйт</string>
     <string name="emoji_speech_none">Жок</string>
     <string name="summary_selector_menu_emoji">Быйтыкчаларды окуу ыкмасын өзгөртүү</string>
-    <string name="emoji_speech_state">Эмодзи: <xliff:g example="Read by SandFly" id="state">%1$s</xliff:g></string>
+    <string name="emoji_speech_state">Эмодзи: <xliff:g example="Read by Meridian" id="state">%1$s</xliff:g></string>
     <string name="title_pref_emoji_repeat_count">Кайталанган эмодзилерди саноо</string>
     <string name="emoji_repeat_count_off">Өчүк</string>
     <string name="emoji_repeat_count_2">2 же андан көп</string>
@@ -1346,11 +1346,11 @@
     <string name="summary_pref_speak_volume_changes">Үн баскычтары басылгандан кийин жаңы үндүн катуулугун айтат</string>
     <string name="title_pref_speak_notifications">Билдирмелерди окуу</string>
     <string name="summary_pref_speak_notifications">Жаңы билдирмелерди келгенде үн чыгарып окуйт. Кирүүчү чалуулар ар дайым окулат.</string>
-    <string name="title_pref_notification_list">SandFly билдирмелер тизмесин колдонуу</string>
+    <string name="title_pref_notification_list">Meridian билдирмелер тизмесин колдонуу</string>
     <string name="title_pref_notification_parts">Билдирменин чоо-жайы</string>
     <string name="title_pref_play_installer">Google Play\'ден орнотулган көрүнөт</string>
-    <string name="summary_pref_play_installer">Башка колдонмолорго SandFly Google Play’ден орнотулганын билдирет. Кээ бир колдонмолор, мисалы, кээ бир банк колдонмолору, башка жерден орнотулган атайын мүмкүнчүлүктөр кызматтарын өчүрөт. Shizuku керек жана колдонмолорго SandFly кайдан орнотулганы тууралуу берилген маалыматты гана өзгөртөт.</string>
-    <string name="summary_pref_play_installer_pending">Күйүк, бирок Google Play орнотуучу катары жазыла элек. SandFly аны Shizuku жеткиликтүү болгондо орнотот.</string>
+    <string name="summary_pref_play_installer">Башка колдонмолорго Meridian Google Play’ден орнотулганын билдирет. Кээ бир колдонмолор, мисалы, кээ бир банк колдонмолору, башка жерден орнотулган атайын мүмкүнчүлүктөр кызматтарын өчүрөт. Shizuku керек жана колдонмолорго Meridian кайдан орнотулганы тууралуу берилген маалыматты гана өзгөртөт.</string>
+    <string name="summary_pref_play_installer_pending">Күйүк, бирок Google Play орнотуучу катары жазыла элек. Meridian аны Shizuku жеткиликтүү болгондо орнотот.</string>
     <string name="notification_part_title">Аталышы</string>
     <string name="notification_part_text">Текст</string>
     <string name="notification_part_app">Колдонмонун аты</string>
@@ -1376,7 +1376,7 @@
         <item quantity="one">%d эскертме</item>
         <item quantity="other">%d эскертмелер</item>
     </plurals>
-    <string name="title_pref_quick_settings">SandFly\'дын тез жөндөөлөрүн колдонуу</string>
+    <string name="title_pref_quick_settings">Meridian\'дын тез жөндөөлөрүн колдонуу</string>
     <string name="title_pref_quick_settings_items">Ыкчам орнотуулар панели</string>
     <string name="quick_settings_title">Ыкчам орнотуулар</string>
     <string name="quick_settings_wifi">Wi-Fi</string>
@@ -1463,7 +1463,7 @@
     <string name="keycombo_menu_other_toggle_browse_mode_extra">Серептөө режимин күйгүзүү же өчүрүү үчүн дагы бир жарлык</string>
     <string name="title_pref_vibration_strength">Вибрация күчү</string>
     <string name="title_pref_audio_output_device">Аудио чыгаруу аспабы</string>
-    <string name="dialog_title_audio_output_device">SandFly үнүн ойнотуучу жерди тандаңыз</string>
+    <string name="dialog_title_audio_output_device">Meridian үнүн ойнотуучу жерди тандаңыз</string>
     <string name="value_audio_output_device_default">Системанын демейкиси</string>
     <string name="value_audio_output_device_speaker">Телефон динамиги</string>
     <string name="value_audio_output_device_bluetooth_or_wired">Туташкан Bluetooth же зымдуу түзмөк</string>
@@ -1476,9 +1476,9 @@
     <string name="title_pref_speaker_devices">Бул түзмөктөр менен телефон динамиги</string>
     <string name="summary_pref_speaker_devices_none">Жок</string>
     <string name="summary_pref_speaker_devices_no_devices">Азырынча Bluetooth же зымдуу түзмөктөр туташа элек</string>
-    <string name="pref_reduce_window_delay_summary">SandFly анимациялар өчүк болгондо жаңы экрандарды тезирээк окуйт. Бул бүт телефон үчүн анимацияларды өчүрөт.</string>
+    <string name="pref_reduce_window_delay_summary">Meridian анимациялар өчүк болгондо жаңы экрандарды тезирээк окуйт. Бул бүт телефон үчүн анимацияларды өчүрөт.</string>
     <string name="dialog_message_detailed_ai_description">Тандалган сүрөттөр сүрөттөмө алуу үчүн Google’дун Gemini API’сине жөнөтүлөт. «Түзмөктөгү AI» күйгүзүлгөндө, алар ордуна бул телефондо сүрөттөлөт жана жөнөтүлбөйт.\n\nАкысыз API ачкычы менен Google алган маалыматты сактап, өнүмдөрүн жакшыртуу үчүн колдонуп, аны адамдарга карап чыгууга бериши мүмкүн. Генеративдик AI сыноо абалында, ошондуктан ката кетирет. <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g> колдонулат.</string>
-    <string name="dialog_message_detailed_ai_promotion">Сүрөттөрдүн толук сүрөттөмөлөрүн генеративдик AI түзөт. Тандалган сүрөттөр сүрөттөмө алуу үчүн Google’дун Gemini API’сине жөнөтүлөт. «Түзмөктөгү AI» күйгүзүлгөндө, алар ордуна бул телефондо сүрөттөлөт жана жөнөтүлбөйт.\n\nАкысыз API ачкычы менен Google алган маалыматты сактап, өнүмдөрүн жакшыртуу үчүн колдонуп, аны адамдарга карап чыгууга бериши мүмкүн. Генеративдик AI сыноо абалында, ошондуктан ката кетирет. Сүрөттөрдүн толук сүрөттөмөлөрүн каалаган убакта SandFly параметрлеринен өчүрө аласыз.\n\n<xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g> колдонулат.</string>
+    <string name="dialog_message_detailed_ai_promotion">Сүрөттөрдүн толук сүрөттөмөлөрүн генеративдик AI түзөт. Тандалган сүрөттөр сүрөттөмө алуу үчүн Google’дун Gemini API’сине жөнөтүлөт. «Түзмөктөгү AI» күйгүзүлгөндө, алар ордуна бул телефондо сүрөттөлөт жана жөнөтүлбөйт.\n\nАкысыз API ачкычы менен Google алган маалыматты сактап, өнүмдөрүн жакшыртуу үчүн колдонуп, аны адамдарга карап чыгууга бериши мүмкүн. Генеративдик AI сыноо абалында, ошондуктан ката кетирет. Сүрөттөрдүн толук сүрөттөмөлөрүн каалаган убакта Meridian параметрлеринен өчүрө аласыз.\n\n<xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g> колдонулат.</string>
     <string name="dialog_message_screen_overview_promotion">Экрандын скриншоту сүрөттөмө алуу үчүн Google’дун Gemini API’сине жөнөтүлөт, бул бир нече секундга созулат. «Түзмөктөгү AI» күйгүзүлгөндө, ал ордуна бул телефондо сүрөттөлөт жана жөнөтүлбөйт.\n\nАкысыз API ачкычы менен Google алган маалыматты сактап, өнүмдөрүн жакшыртуу үчүн колдонуп, аны адамдарга карап чыгууга бериши мүмкүн. Генеративдик AI сыноо абалында, ошондуктан ката кетирет. <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g> колдонулат.</string>
     <string name="shortcut_title_open_app">Колдонмону ачуу</string>
     <string name="shortcut_open_app"><xliff:g id="app_name" example="Gmail">%1$s</xliff:g> ачуу</string>
@@ -1512,7 +1512,7 @@
     <string name="value_rotor_step_45">45 градус</string>
     <string name="value_rotor_step_60">60 градус</string>
     <string name="title_pref_low_latency_audio">Кечигүүсү аз аудио</string>
-    <string name="summary_pref_low_latency_audio">SandFly’дын үндөрүн жана кебин телефондун эң ылдам аудио жолу аркылуу ойнотот, ошондо аларды тезирээк угасыз. Кеп же үндөр үзүлүп же туура эмес угулса, өчүрүңүз.</string>
+    <string name="summary_pref_low_latency_audio">Meridian’дын үндөрүн жана кебин телефондун эң ылдам аудио жолу аркылуу ойнотот, ошондо аларды тезирээк угасыз. Кеп же үндөр үзүлүп же туура эмес угулса, өчүрүңүз.</string>
     <string name="value_focus_delay_200ms_default">0,2 секунд (демейки)</string>
     <string name="value_focus_delay_300ms">0,3 секунд</string>
     <string name="title_pref_lift_to_activate">Жандыруу үчүн көтөрүңүз</string>
@@ -1524,12 +1524,12 @@
     <string name="title_pref_wrap_around">Циклдик өтүү</string>
     <string name="summary_pref_wrap_around">Акыркы нерседен ары сүрсөңүз биринчисине, биринчисинен ары сүрсөңүз акыркысына өтөт. Өчүк болсо, анын ордуна аягында үн ойнотулат.</string>
     <string name="title_pref_fix_stuck_touch_exploration">Капталган тийүү изилдөөсүн оңдоо</string>
-    <string name="summary_pref_fix_stuck_touch_exploration_no_dump">DUMP уруксатысыз SandFly тийүү менен изилдөө тыгылып калышы мүмкүн деп гана айта алат. Аны оңдоо үчүн төмөнкүнү иштетиңиз: adb shell pm grant <xliff:g id="package" example="fyi.quin.backtalk">%1$s</xliff:g> android.permission.DUMP</string>
+    <string name="summary_pref_fix_stuck_touch_exploration_no_dump">DUMP уруксатысыз Meridian тийүү менен изилдөө тыгылып калышы мүмкүн деп гана айта алат. Аны оңдоо үчүн төмөнкүнү иштетиңиз: adb shell pm grant <xliff:g id="package" example="fyi.quin.backtalk">%1$s</xliff:g> android.permission.DUMP</string>
     <string name="stuck_touch_exploration_fixing">Сенсордук изилдөөнү оңдоо</string>
     <string name="stuck_touch_exploration_fixed">Тийип изилдөө оңдолду</string>
     <string name="stuck_touch_exploration_not_fixed">«Тийип изилдөө» дагы эле тыгылып турат. Оңдоо үчүн телефонду өчүрүп күйгүзүңүз.</string>
     <string name="stuck_touch_exploration_restart">«Тийип изилдөө» тыгылып калышы мүмкүн. Оңдоо үчүн телефонду өчүрүп күйгүзүңүз.</string>
-    <string name="stuck_touch_exploration_grant_dump">«Тийип изилдөө» тыгылып калышы мүмкүн. Оңдоо үчүн телефонду өчүрүп күйгүзүңүз же SandFly оңдой алышы үчүн ага ADB аркылуу DUMP уруксатын бериңиз.</string>
+    <string name="stuck_touch_exploration_grant_dump">«Тийип изилдөө» тыгылып калышы мүмкүн. Оңдоо үчүн телефонду өчүрүп күйгүзүңүз же Meridian оңдой алышы үчүн ага ADB аркылуу DUMP уруксатын бериңиз.</string>
     <string name="title_pref_window_names">Терезе аттары</string>
     <string name="window_names_always">Ар дайым</string>
     <string name="window_names_until_first_item">Ар дайым, биринчи элемент үзөт</string>
@@ -1565,7 +1565,7 @@
     <string name="template_list_position"><xliff:g id="count" example="3">%2$d</xliff:g> ичинен <xliff:g id="position" example="2">%1$d</xliff:g>-орун</string>
     <string name="template_item_details_order_picked_up"><xliff:g id="detail" example="Name">%1$s</xliff:g> көтөрүлдү. <xliff:g id="position" example="Position 1 of 3">%2$s</xliff:g></string>
     <string name="template_item_details_order_dropped"><xliff:g id="detail" example="Name">%1$s</xliff:g> коюлду. <xliff:g id="position" example="Position 2 of 3">%2$s</xliff:g></string>
-    <string name="item_details_order_footer">SandFly буюмдун чоо-жайын ушул тартипте айтат. Аны өзгөртүү үчүн деталга тийип, кармап туруңуз, андан кийин аны өйдө же ылдый сүйрөңүз. SandFly күйгүзүлгөндө, эки жолу таптап, кармап туруңуз, анан сүйрөңүз. Сиз ошондой эле өйдө жана ылдый жылдыруу аракеттерин колдоно аласыз.</string>
+    <string name="item_details_order_footer">Meridian буюмдун чоо-жайын ушул тартипте айтат. Аны өзгөртүү үчүн деталга тийип, кармап туруңуз, андан кийин аны өйдө же ылдый сүйрөңүз. Meridian күйгүзүлгөндө, эки жолу таптап, кармап туруңуз, анан сүйрөңүз. Сиз ошондой эле өйдө жана ылдый жылдыруу аракеттерин колдоно аласыз.</string>
     <string name="title_pref_speak_items_before_scroll">Элементтерди көрүнүшкө жылганга чейин айтуу</string>
     <string name="gemini_error_api_key">Gemini API ачкычын кабыл алган жок. Автоматтык сүрөттөмөлөр жөндөөлөрүндөгү ачкычты текшериңиз.</string>
     <string name="gemini_error_quota">Gemini API ачкычыңыздын колдонуу чегине жеттиңиз. Кийинчерээк кайра аракет кылыңыз.</string>
@@ -1605,5 +1605,5 @@
     <string name="settings_export_done">Жөндөөлөр экспорттолду. API ачкычтары камтылган эмес</string>
     <string name="settings_export_failed">Жөндөөлөрдү экспорттоо мүмкүн болбоду</string>
     <string name="settings_import_done">Орнотуулар импорттолду</string>
-    <string name="settings_import_failed">Бул файл SandFly же Backtalk жөндөө файлы эмес же окуу мүмкүн эмес</string>
+    <string name="settings_import_failed">Бул файл Meridian же Backtalk жөндөө файлы эмес же окуу мүмкүн эмес</string>
 </resources>

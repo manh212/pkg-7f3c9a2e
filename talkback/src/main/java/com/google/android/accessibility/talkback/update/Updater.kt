@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -75,7 +75,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Automatic checks run when the service starts, and then about once a day while it runs, or once an
  * hour with development builds, which are tried as soon as they are pushed.
  *
- * SandFly installs Meridian next to itself. The accessibility settings for Meridian then
+ * Meridian installs Meridian next to itself. The accessibility settings for Meridian then
  * open, so the user can turn it on.
  */
 object Updater {
@@ -714,7 +714,7 @@ object Updater {
 
   /**
    * Downloads the APK and opens the system install prompt. A build of this app updates it, and
-   * SandFly installs as a new app. Anything else is refused.
+   * Meridian installs as a new app. Anything else is refused.
    */
   @JvmStatic
   fun install(context: Context, downloadUrl: String) {

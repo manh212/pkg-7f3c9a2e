@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -25,7 +25,7 @@ import com.google.android.accessibility.talkback.notifications.NotificationCodeF
  * Settings > Settings profiles: New settings profile, and the profiles, with those in
  * use marked. Each profile opens its own screen, [SettingsProfileFragment].
  *
- * Ported from SandFly (commits fcfc203fd, 2637fe9a2, f3d355b66). Export/import of profiles to a
+ * Ported from Meridian (commits fcfc203fd, 2637fe9a2, f3d355b66). Export/import of profiles to a
  * file is a separate feature and is not built here, so this screen has no import/export actions.
  */
 class SettingsProfilesFragment : NotificationCodeFragment(R.string.title_pref_settings_profiles) {

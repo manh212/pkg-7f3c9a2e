@@ -3,8 +3,8 @@
     <string name="title_pref_sound_themes">Hangtémák</string>
     <string name="summary_pref_sound_themes">Hang- és rezgéskészletek, saját hangok egyes hangok helyett, „Vezérlőhangok és -rezgések” és 3D hang.</string>
     <string name="sound_themes_installed_category">Telepített témák</string>
-    <string name="sound_theme_backtalk">SandFly</string>
-    <string name="sound_theme_backtalk_description">A SandFly saját hangjai és rezgései, valamint az Ön saját hangjai.</string>
+    <string name="sound_theme_backtalk">Meridian</string>
+    <string name="sound_theme_backtalk_description">A Meridian saját hangjai és rezgései, valamint az Ön saját hangjai.</string>
     <string name="sound_theme_in_use">Használatban</string>
     <string name="sound_theme_by">Készítő: <xliff:g id="author" example="Bryan Smart">%1$s</xliff:g></string>
     <string name="sound_theme_license">Licenc: <xliff:g id="license" example="GPL-2.0">%1$s</xliff:g></string>
@@ -28,16 +28,16 @@
         <item quantity="one">A téma elmentve, <xliff:g id="count" example="1">%d</xliff:g> hanggal.</item>
         <item quantity="other">A téma elmentve, <xliff:g id="count" example="13">%d</xliff:g> hanggal.</item>
     </plurals>
-    <string name="sound_theme_export_failed">A SandFly nem tudta menteni a témafájlt.</string>
+    <string name="sound_theme_export_failed">A Meridian nem tudta menteni a témafájlt.</string>
     <string name="sound_theme_no_picker">Az eszközön nincs fájlok kiválasztására alkalmas alkalmazás.</string>
     <string name="sound_theme_settings_category"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> beállításai</string>
     <string name="title_pref_theme_sounds">Hangok</string>
     <string name="summary_pref_theme_sounds">A téma bármely hangjának cseréje saját hangfájlra.</string>
     <string name="sound_themes_install_category">Téma telepítése</string>
     <string name="title_pref_sound_theme_install_file">Fájlból</string>
-    <string name="summary_pref_sound_theme_install_file">A témafájl egy ZIP-fájl. Más alkalmazásból is megnyithatja vagy megoszthatja a SandFly-jal.</string>
+    <string name="summary_pref_sound_theme_install_file">A témafájl egy ZIP-fájl. Más alkalmazásból is megnyithatja vagy megoszthatja a Meridian-jal.</string>
     <string name="title_pref_sound_theme_install_link">Linkről</string>
-    <string name="summary_pref_sound_theme_install_link">Link egy témafájlra vagy egy témát tartalmazó GitHub-tárolóra. A böngészőből is megoszthat linket a SandFly-jal.</string>
+    <string name="summary_pref_sound_theme_install_link">Link egy témafájlra vagy egy témát tartalmazó GitHub-tárolóra. A böngészőből is megoszthat linket a Meridian-jal.</string>
     <string name="title_pref_sound_theme_install_source">Egy forrásból</string>
     <string name="summary_pref_sound_theme_install_source">Témafájlok a GitHub, GitLab, Codeberg, Gitea vagy Bitbucket tárolójában.</string>
     <string name="sound_theme_sources">Hangtéma források</string>
@@ -56,15 +56,15 @@
     <string name="sound_theme_installed"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> telepítve.</string>
     <string name="sound_theme_installed_in_use"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> telepítve. Mostantól használatban van.</string>
     <string name="sound_theme_install_nothing">Nincs telepíthető hangtéma.</string>
-    <string name="sound_theme_install_not_a_theme">Ez nem a SandFly által használható hangtéma: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>.</string>
-    <string name="sound_theme_install_failed">A SandFly nem tudta telepíteni a hangtémát. <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
+    <string name="sound_theme_install_not_a_theme">Ez nem a Meridian által használható hangtéma: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>.</string>
+    <string name="sound_theme_install_failed">A Meridian nem tudta telepíteni a hangtémát. <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
     <string name="sound_theme_install_https_only">A hangtémákra mutató linkeknek https-sel kell kezdődniük.</string>
     <string name="title_pref_theme_sounds_of"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> hangjai</string>
-    <string name="title_pref_theme_sounds_reset">A SandFly hangjai mindenhez</string>
-    <string name="theme_sounds_reset_confirm">Eltávolítja a téma összes hangját, és a SandFly saját hangjait használja?</string>
+    <string name="title_pref_theme_sounds_reset">A Meridian hangjai mindenhez</string>
+    <string name="theme_sounds_reset_confirm">Eltávolítja a téma összes hangját, és a Meridian saját hangjait használja?</string>
     <string name="theme_sounds_reset_button">Eltávolítás</string>
     <string name="theme_sounds_category">Hangok</string>
-    <string name="theme_sound_summary_default">A SandFly hangja</string>
+    <string name="theme_sound_summary_default">A Meridian hangja</string>
     <string name="theme_sound_summary_custom">A téma hangja</string>
     <string name="theme_sound_summary_none">Nincs hang. A fókusz hangja szól.</string>
     <string name="theme_sound_summary_android_keyboard">Az Android billentyűzethangja</string>
@@ -75,9 +75,9 @@
     <string name="theme_sound_none">Nincs hang</string>
     <string name="theme_sound_summary_no_sound">Nincs hang</string>
     <string name="theme_sound_action_set_none">Beállítás: nincs hang</string>
-    <string name="theme_sound_use_default">A SandFly hangjának használata</string>
+    <string name="theme_sound_use_default">A Meridian hangjának használata</string>
     <string name="theme_sound_remove">A hang eltávolítása</string>
     <string name="theme_sound_too_large">A fájl túl nagy. Egy hang legfeljebb 5 MB lehet.</string>
-    <string name="theme_sound_not_audio">A SandFly nem tudja lejátszani ezt a fájlt. Válasszon WAV, OGG, MP3 vagy FLAC formátumú hangot.</string>
-    <string name="theme_sound_failed">A SandFly nem tudta beolvasni ezt a fájlt.</string>
+    <string name="theme_sound_not_audio">A Meridian nem tudja lejátszani ezt a fájlt. Válasszon WAV, OGG, MP3 vagy FLAC formátumú hangot.</string>
+    <string name="theme_sound_failed">A Meridian nem tudta beolvasni ezt a fájlt.</string>
 </resources>

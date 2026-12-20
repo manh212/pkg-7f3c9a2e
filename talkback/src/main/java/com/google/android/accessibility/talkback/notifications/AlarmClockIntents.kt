@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -42,7 +42,7 @@ object AlarmClockIntents {
   private const val REQUEST_SPOKEN_SUMMARY = 4103
   private const val REQUEST_COUNTDOWN_ALARM = 4104
 
-  /** The full broadcast action of one alarm, in SandFly's package. */
+  /** The full broadcast action of one alarm, in Meridian's package. */
   fun action(context: Context, suffix: String): String = context.packageName + suffix
 
   /** The pending intent an exact alarm fires, carrying only its [suffix] action. */

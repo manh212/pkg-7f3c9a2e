@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
   <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
-      android:defaultValue="true"
+      android:defaultValue="false"
       android:key="pref_back_tap_enabled"
       android:title="@string/pref_back_tap_enabled_title" />
   <ListPreference

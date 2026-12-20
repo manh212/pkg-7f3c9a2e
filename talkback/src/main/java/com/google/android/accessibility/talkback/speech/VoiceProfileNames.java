@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -24,12 +24,12 @@ import com.google.android.accessibility.utils.output.VoiceProfiles;
 import java.util.Map;
 import java.util.function.IntFunction;
 
-/** The names of voice profiles, with Backtalk default's and numbered names from resources. */
+/** The names of voice profiles, with Meridian default's and numbered names from resources. */
 public final class VoiceProfileNames {
 
   private VoiceProfileNames() {}
 
-  /** Returns Backtalk default's name, which no profile can have. */
+  /** Returns Meridian default's name, which no profile can have. */
   public static String defaultName(Context context) {
     return context.getString(R.string.voice_profile_default);
   }
@@ -42,7 +42,7 @@ public final class VoiceProfileNames {
     return VoiceProfiles.names(prefs, defaultName(context), numberedName(context));
   }
 
-  /** Returns the name of profile {@code id}, or Backtalk default's for an empty ID. */
+  /** Returns the name of profile {@code id}, or Meridian default's for an empty ID. */
   public static String nameOf(Context context, SharedPreferences prefs, String id) {
     if (id.isEmpty()) {
       return defaultName(context);
@@ -64,7 +64,7 @@ public final class VoiceProfileNames {
   /** How a command that changes to a voice profile starts, before the profile's ID. */
   private static final String COMMAND_PREFIX = "VOICE_PROFILE:";
 
-  /** Returns the command that changes to profile {@code id}, or to Backtalk default's for "". */
+  /** Returns the command that changes to profile {@code id}, or to Meridian default's for "". */
   public static String commandOf(String id) {
     return COMMAND_PREFIX + id;
   }

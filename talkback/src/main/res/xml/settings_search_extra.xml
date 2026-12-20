@@ -16,10 +16,6 @@
     <item title="@string/pref_direct_touch_haptics" />
     <item title="@string/direct_touch_apps_category" />
   </screen>
-  <screen fragment="com.google.android.accessibility.talkback.directtouch.DirectTouchFragment" title="@string/title_pref_direct_touch_backup" backup_only="true">
-    <item title="@string/pref_direct_touch_backup" />
-    <item title="@string/pref_direct_touch_restore" />
-  </screen>
   <screen fragment="com.google.android.accessibility.talkback.individualfeedback.IndividualFeedbackFragment" title="@string/title_pref_individual_feedback">
     <item title="@string/individual_feedback_sounds_category" />
     <item title="@string/individual_feedback_vibrations_category" />

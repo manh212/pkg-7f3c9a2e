@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -132,7 +132,7 @@ object PdfViewSwipe {
   /**
    * Sends [line], from [swipeLine], once the gesture that asked for it has ended. The finger rests
    * at the end before lifting, so that the view stops where the swipe took it instead of flinging
-   * on. Returns false when SandFly can't send touches.
+   * on. Returns false when Meridian can't send touches.
    */
   @JvmStatic
   fun send(service: AccessibilityService, line: FloatArray): Boolean {

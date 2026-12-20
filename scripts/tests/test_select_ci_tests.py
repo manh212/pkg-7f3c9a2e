@@ -486,3 +486,77 @@ class OptimizationAndShardingTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ExtendedSelectorCoverageTests(unittest.TestCase):
+    def test_script_source_change_enables_planner_tests_without_full_module(self):
+        files = {
+            "settings.gradle": "include ':talkback'",
+            "talkback/build.gradle": "",
+            "talkback/src/test/java/com/google/android/accessibility/talkback/appstore/PluginTaskRouterTest.kt":
+                "package com.google.android.accessibility.talkback.appstore\nimport org.junit.Test\nclass PluginTaskRouterTest { @Test fun ok() {} }",
+            "talkback/src/test/java/com/google/android/accessibility/talkback/timer/AlarmFormTest.kt":
+                "package com.google.android.accessibility.talkback.timer\nimport org.junit.Test\nclass AlarmFormTest { @Test fun ok() {} }",
+        }
+        plan = selector.plan_tests(["scripts/dex_references.py"], files)
+        self.assertTrue(plan["planner_tests"])
+        self.assertEqual(plan["commands"][0]["scope"], "classes")
+        self.assertEqual(
+            plan["commands"][0]["classes"],
+            ["com.google.android.accessibility.talkback.appstore.PluginTaskRouterTest"],
+        )
+
+    def test_report_worker_and_firebase_skip_android_build(self):
+        files = {
+            "settings.gradle": "include ':talkback'",
+            "talkback/build.gradle": "",
+            "talkback/src/test/java/com/google/android/accessibility/talkback/timer/AlarmFormTest.kt":
+                "package com.google.android.accessibility.talkback.timer\nimport org.junit.Test\nclass AlarmFormTest { @Test fun ok() {} }",
+        }
+        for path in ("tools/report-worker/src/report.js", "activation/firebase/database.rules.json"):
+            plan = selector.plan_tests([path], files)
+            self.assertFalse(plan["application"])
+            self.assertFalse(plan["validation"])
+            self.assertEqual(plan["commands"], [])
+
+    def test_kotlin_top_level_function_matches_referencing_test(self):
+        files = {
+            "settings.gradle": "include ':utils'",
+            "utils/build.gradle": "",
+            "utils/src/main/java/com/google/android/accessibility/utils/SpeechHelpers.kt":
+                "package com.google.android.accessibility.utils\nfun formatSpeechWindow(ms: Long): String = ms.toString()",
+            "utils/src/test/java/com/google/android/accessibility/utils/WindowFormatTest.kt":
+                "package com.google.android.accessibility.utils\nimport org.junit.Test\nclass WindowFormatTest { @Test fun ok() { formatSpeechWindow(10) } }",
+            "utils/src/test/java/com/google/android/accessibility/utils/OtherTest.kt":
+                "package com.google.android.accessibility.utils\nimport org.junit.Test\nclass OtherTest { @Test fun ok() {} }",
+        }
+        plan = selector.plan_tests(
+            ["utils/src/main/java/com/google/android/accessibility/utils/SpeechHelpers.kt"],
+            files,
+        )
+        self.assertEqual(plan["commands"][0]["scope"], "classes")
+        self.assertEqual(
+            plan["commands"][0]["classes"],
+            ["com.google.android.accessibility.utils.WindowFormatTest"],
+        )
+
+    def test_newly_registered_feature_packages_are_targeted(self):
+        files = {
+            "settings.gradle": "include ':talkback'",
+            "talkback/build.gradle": "",
+            "talkback/src/main/java/com/google/android/accessibility/talkback/assistantvoice/VoiceEngine.kt":
+                "package com.google.android.accessibility.talkback.assistantvoice\nclass VoiceEngine",
+            "talkback/src/test/java/com/google/android/accessibility/talkback/assistantvoice/VoiceEngineTest.kt":
+                "package com.google.android.accessibility.talkback.assistantvoice\nimport org.junit.Test\nclass VoiceEngineTest { @Test fun ok() {} }",
+            "talkback/src/test/java/com/google/android/accessibility/talkback/timer/AlarmFormTest.kt":
+                "package com.google.android.accessibility.talkback.timer\nimport org.junit.Test\nclass AlarmFormTest { @Test fun ok() {} }",
+        }
+        plan = selector.plan_tests(
+            ["talkback/src/main/java/com/google/android/accessibility/talkback/assistantvoice/VoiceEngine.kt"],
+            files,
+        )
+        self.assertEqual(plan["commands"][0]["scope"], "classes")
+        self.assertEqual(
+            plan["commands"][0]["classes"],
+            ["com.google.android.accessibility.talkback.assistantvoice.VoiceEngineTest"],
+        )

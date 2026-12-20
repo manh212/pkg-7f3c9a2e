@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -50,14 +50,14 @@ import com.google.android.accessibility.utils.output.SpeechController.SpeakOptio
 import com.google.android.libraries.accessibility.utils.log.LogUtils
 
 /**
- * Pauses Backtalk, like TalkBack's suspend before Android 8. While paused, explore by touch is off,
- * so the screen works as if no screen reader is on, and Backtalk drops accessibility events,
+ * Pauses Meridian, like TalkBack's suspend before Android 8. While paused, explore by touch is off,
+ * so the screen works as if no screen reader is on, and Meridian drops accessibility events,
  * gestures and all its feedback. The service stays bound, so resuming is instant.
  *
- * Backtalk resumes from the ongoing notification, the pause keyboard shortcut, three quick presses
+ * Meridian resumes from the ongoing notification, the pause keyboard shortcut, three quick presses
  * of volume down, or, depending on a setting, when the screen turns on or the lock screen shows.
  *
- * The pause lives only in memory. If the service restarts while paused, Backtalk starts unpaused,
+ * The pause lives only in memory. If the service restarts while paused, Meridian starts unpaused,
  * because a screen reader stuck paused after a crash would leave the user with no way back.
  *
  * Everything runs on the main thread.
@@ -69,9 +69,9 @@ class PauseController(
   private val host: Host,
 ) {
 
-  /** What the service does when Backtalk pauses or resumes. */
+  /** What the service does when Meridian pauses or resumes. */
   interface Host {
-    /** Stops reading, menus and queued feedback, before Backtalk says it is pausing. */
+    /** Stops reading, menus and queued feedback, before Meridian says it is pausing. */
     fun stopForPause()
 
     /** Turns explore by touch and the parts that depend on it off, or back on. */
@@ -86,8 +86,8 @@ class PauseController(
   private var receiverRegistered = false
 
   // A key-up goes where its key-down went, even when the pause changes in between. Keys held when
-  // Backtalk paused get their key-ups sent to the key combo manager, which saw their key-downs.
-  // Keys held when Backtalk resumed pass to the app, which saw theirs.
+  // Meridian paused get their key-ups sent to the key combo manager, which saw their key-downs.
+  // Keys held when Meridian resumed pass to the app, which saw theirs.
   private val heldKeys = mutableSetOf<Int>()
   private val keyUpsForKeyCombos = mutableSetOf<Int>()
   private val keyUpsToPass = mutableSetOf<Int>()
@@ -165,7 +165,7 @@ class PauseController(
     keyUpsToPass.remove(keyUpToConsume)
     unregisterReceiver()
     notificationManager?.cancel(R.id.notification_backtalk_paused)
-    // The screen changed without Backtalk seeing it.
+    // The screen changed without Meridian seeing it.
     TraversalTreeCache.clear("resume")
     host.onPausedChanged(false)
     announce(R.raw.reader_resumed, R.string.backtalk_resumed)
@@ -180,11 +180,11 @@ class PauseController(
   }
 
   /**
-   * Sees every key event before the rest of Backtalk. Returns true to consume the event, false to
-   * pass it to the app, or null to let Backtalk handle it as usual.
+   * Sees every key event before the rest of Meridian. Returns true to consume the event, false to
+   * pass it to the app, or null to let Meridian handle it as usual.
    *
    * While paused, keys pass to the app, so volume keys still change the volume. Three quick
-   * presses of volume down, or the pause keyboard shortcut, resume Backtalk.
+   * presses of volume down, or the pause keyboard shortcut, resume Meridian.
    */
   fun onKeyEvent(event: KeyEvent): Boolean? {
     // While paused, keys don't reach the key combo manager, which knows whether Insert is held.
@@ -351,9 +351,9 @@ class PauseController(
         intent,
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
       )
-    // A channel of its own, of low importance, puts it in the Silent section, apart from Backtalk's
+    // A channel of its own, of low importance, puts it in the Silent section, apart from Meridian's
     // other notifications. Android groups notifications from one app in a section, and a tap on
-    // this one in a collapsed group does nothing, while paused Backtalk can't help find the group.
+    // this one in a collapsed group does nothing, while paused Meridian can't help find the group.
     notificationManager?.createNotificationChannel(
       NotificationChannel(
         NOTIFICATION_CHANNEL,
@@ -388,7 +388,7 @@ class PauseController(
 
     @Volatile private var pausedNow = false
 
-    /** Whether Backtalk is paused. Backtalk drops events, gestures and feedback while it is. */
+    /** Whether Meridian is paused. Meridian drops events, gestures and feedback while it is. */
     @JvmStatic fun isPaused(): Boolean = pausedNow
   }
 }

@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -22,7 +22,7 @@ import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.dialog.FirstTimeUseDialog
 
 /**
- * Asks before pausing Backtalk and says how to resume. It has an "Always show this warning" check
+ * Asks before pausing Meridian and says how to resume. It has an "Always show this warning" check
  * box, like the dialog before hiding the screen.
  */
 class PauseDialog(context: Context, private val onConfirm: () -> Unit) :

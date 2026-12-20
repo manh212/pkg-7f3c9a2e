@@ -51,7 +51,7 @@
     <string name="on_device_ai_import_done">Model nainštalovaný</string>
     <string name="on_device_ai_import_failed">Tento súbor nie je podporovaným súborom modelu Gemma 4.</string>
     <string name="pref_on_device_ai_timeout">Časový limit na odpovede</string>
-    <string name="pref_on_device_ai_timeout_summary">%1$s. Po tomto čase SandFly prestane čakať. „Opísať obrazovku“ trvá dlhšie ako „Opísať obrázok“.</string>
+    <string name="pref_on_device_ai_timeout_summary">%1$s. Po tomto čase Meridian prestane čakať. „Opísať obrazovku“ trvá dlhšie ako „Opísať obrázok“.</string>
     <string name="on_device_ai_choose_timeout">Časový limit na odpovede</string>
     <plurals name="on_device_ai_timeout_minutes">
         <item quantity="one">%1$d minúta</item>

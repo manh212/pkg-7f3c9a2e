@@ -37,7 +37,7 @@
     <string name="notification_private_format_message">Privát értesítés tartalma helyett hangzik el. Helyőrzők: {app}, {category} és {time}.</string>
     <string name="notification_category_voice">Hang</string>
     <string name="notification_voice_title">Hang</string>
-    <string name="notification_voice_sandfly">SandFly hangja</string>
+    <string name="notification_voice_sandfly">Meridian hangja</string>
     <string name="notification_detect_language_title">Nyelv észlelése</string>
     <string name="notification_detect_language_summary">Minden értesítést azon a nyelven olvas fel, amelyen íródott. Ehhez a(z) Szövegfelolvasás „Nyelv automatikus váltása” beállítása szükséges.</string>
     <string name="notification_sound_before_title">Hang az értesítések előtt</string>
@@ -117,7 +117,7 @@
     <string name="notification_summary_newest_first_title">Először a legújabb</string>
     <string name="notification_summary_name_title">A neved</string>
     <string name="notification_summary_gap_title">Szünet az értesítések között</string>
-    <string name="notification_summary_needs_sandfly">Az értesítések felolvasásához kapcsolja be a SandFly-t</string>
+    <string name="notification_summary_needs_sandfly">Az értesítések felolvasásához kapcsolja be a Meridian-t</string>
     <string name="notification_summary_no_access">Az értesítésekhez való hozzáférés ki van kapcsolva</string>
     <string name="notification_summary_morning">Jó reggelt.</string>
     <string name="notification_summary_afternoon">Jó napot.</string>
@@ -246,7 +246,7 @@
     <string name="notification_time_end">-ig</string>
     <string name="notification_time_days">Napok</string>
     <string name="notification_time_range"><xliff:g id="start" example="22:00">%1$s</xliff:g> - <xliff:g id="end" example="07:00">%2$s</xliff:g></string>
-    <string name="notification_permission_needed">A SandFly-nek szüksége van erre az engedélyre ehhez a feltételhez</string>
+    <string name="notification_permission_needed">A Meridian-nek szüksége van erre az engedélyre ehhez a feltételhez</string>
     <string name="notification_cond_bluetooth"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> csatlakozik</string>
     <string name="notification_cond_bluetooth_not"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> nincs csatlakoztatva</string>
     <string name="notification_cond_bluetooth_any">Bluetooth audioeszköz van csatlakoztatva</string>
@@ -291,13 +291,13 @@
     <string name="notification_action_always_read">felolvasás csendes órákban és más olyan időszakokban is, amikor egyébként nincs felolvasás</string>
     <string name="notification_action_voice">felolvasás hangprofillal</string>
     <string name="notification_action_voice_value">felolvasás ezzel: <xliff:g id="profile" example="DECtalk">%1$s</xliff:g></string>
-    <string name="notification_action_voice_sandfly">felolvasás a SandFly hangján</string>
+    <string name="notification_action_voice_sandfly">felolvasás a Meridian hangján</string>
     <string name="notification_voice_removed">Eltávolított hangprofil</string>
     <string name="notification_action_format_value">beszédformátum használata: <xliff:g id="format" example="{app}: {title}">%1$s</xliff:g></string>
     <string name="notification_action_max_words_value">legfeljebb <xliff:g id="words" example="10 words">%1$s</xliff:g> felolvasása</string>
     <string name="notification_off">Ki</string>
     <string name="notification_on">Be</string>
-    <string name="notification_never_again">Amíg a SandFly újra nem indul</string>
+    <string name="notification_never_again">Amíg a Meridian újra nem indul</string>
     <string name="notification_percent"><xliff:g id="percent" example="100">%1$d</xliff:g>%%</string>
     <string name="notification_speech_tile_label">Értesítések hangos felolvasása</string>
     <string name="notification_speech_now_on">Az értesítések hangos felolvasása engedélyezve van</string>
@@ -308,8 +308,8 @@
     <string name="shortcut_read_last_notification">Utolsó értesítés újbóli felolvasása</string>
     <string name="shortcut_stop_notification">Értesítés felolvasásának leállítása</string>
     <string name="notification_test_posting">5 másodperc múlva tesztértesítés érkezik</string>
-    <string name="notification_test_not_allowed">Előbb engedélyezze, hogy a SandFly értesítéseket jelenítsen meg</string>
-    <string name="notification_test_content_title">SandFly-teszt</string>
+    <string name="notification_test_not_allowed">Előbb engedélyezze, hogy a Meridian értesítéseket jelenítsen meg</string>
+    <string name="notification_test_content_title">Meridian-teszt</string>
     <string name="notification_test_content_text">Ez egy tesztértesítés, amelyet az értesítési beállításai szerint olvas fel. 123456</string>
     <string name="notification_automation_on">Értesítések felolvasásának bekapcsolása</string>
     <string name="notification_automation_off">Értesítések felolvasásának kikapcsolása</string>

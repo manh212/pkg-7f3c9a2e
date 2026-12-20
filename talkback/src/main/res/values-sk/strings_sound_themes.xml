@@ -3,8 +3,8 @@
     <string name="title_pref_sound_themes">Zvukové motívy</string>
     <string name="summary_pref_sound_themes">Sady zvukov a vibrácií, vlastné zvuky namiesto jednotlivých zvukov, „Zvuky a vibrácie ovládacích prvkov“ a 3D zvuk.</string>
     <string name="sound_themes_installed_category">Nainštalované témy</string>
-    <string name="sound_theme_backtalk">SandFly</string>
-    <string name="sound_theme_backtalk_description">Vlastné zvuky a vibrácie SandFly a všetky vaše vlastné zvuky.</string>
+    <string name="sound_theme_backtalk">Meridian</string>
+    <string name="sound_theme_backtalk_description">Vlastné zvuky a vibrácie Meridian a všetky vaše vlastné zvuky.</string>
     <string name="sound_theme_in_use">Používa sa</string>
     <string name="sound_theme_by">Autor: <xliff:g id="author" example="Bryan Smart">%1$s</xliff:g></string>
     <string name="sound_theme_license">Licencia: <xliff:g id="license" example="GPL-2.0">%1$s</xliff:g></string>
@@ -34,16 +34,16 @@
         <item quantity="many">Téma bola uložená s <xliff:g id="count" example="13">%d</xliff:g> zvuku.</item>
         <item quantity="other">Téma bola uložená s <xliff:g id="count" example="13">%d</xliff:g> zvukmi.</item>
     </plurals>
-    <string name="sound_theme_export_failed">SandFly nemohol uložiť súbor témy.</string>
+    <string name="sound_theme_export_failed">Meridian nemohol uložiť súbor témy.</string>
     <string name="sound_theme_no_picker">Na tomto zariadení nie je žiadna aplikácia na výber súborov.</string>
     <string name="sound_theme_settings_category">Nastavenia <xliff:g id="theme" example="Unspoken">%1$s</xliff:g></string>
     <string name="title_pref_theme_sounds">Zvuky</string>
     <string name="summary_pref_theme_sounds">Nahraďte akýkoľvek zvuk tejto témy vlastným zvukovým súborom.</string>
     <string name="sound_themes_install_category">Nainštalovať tému</string>
     <string name="title_pref_sound_theme_install_file">Zo súboru</string>
-    <string name="summary_pref_sound_theme_install_file">Súbor témy je súbor ZIP. Môžete ho tiež otvoriť v SandFly alebo ho zdieľať do SandFly z inej aplikácie.</string>
+    <string name="summary_pref_sound_theme_install_file">Súbor témy je súbor ZIP. Môžete ho tiež otvoriť v Meridian alebo ho zdieľať do Meridian z inej aplikácie.</string>
     <string name="title_pref_sound_theme_install_link">Z odkazu</string>
-    <string name="summary_pref_sound_theme_install_link">Odkaz na súbor témy alebo na úložisko GitHub s témou. Odkaz môžete do SandFly zdieľať aj z prehliadača.</string>
+    <string name="summary_pref_sound_theme_install_link">Odkaz na súbor témy alebo na úložisko GitHub s témou. Odkaz môžete do Meridian zdieľať aj z prehliadača.</string>
     <string name="title_pref_sound_theme_install_source">Zo zdroja</string>
     <string name="summary_pref_sound_theme_install_source">Súbory tém v úložisku na GitHub, GitLab, Codeberg, Gitea alebo Bitbucket.</string>
     <string name="sound_theme_sources">Zdroje zvukových tém</string>
@@ -62,15 +62,15 @@
     <string name="sound_theme_installed">Téma <xliff:g id="theme" example="Unspoken">%1$s</xliff:g> je nainštalovaná.</string>
     <string name="sound_theme_installed_in_use">Téma <xliff:g id="theme" example="Unspoken">%1$s</xliff:g> je nainštalovaná a práve sa používa.</string>
     <string name="sound_theme_install_nothing">Nie je k dispozícii žiadna zvuková téma na inštaláciu.</string>
-    <string name="sound_theme_install_not_a_theme">Toto nie je zvuková téma, ktorú môže SandFly používať: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>.</string>
-    <string name="sound_theme_install_failed">SandFly nemohol nainštalovať zvukovú tému. <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
+    <string name="sound_theme_install_not_a_theme">Toto nie je zvuková téma, ktorú môže Meridian používať: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>.</string>
+    <string name="sound_theme_install_failed">Meridian nemohol nainštalovať zvukovú tému. <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
     <string name="sound_theme_install_https_only">Odkazy na zvukové motívy musia začínať https.</string>
     <string name="title_pref_theme_sounds_of">Zvuky témy <xliff:g id="theme" example="Unspoken">%1$s</xliff:g></string>
-    <string name="title_pref_theme_sounds_reset">Použiť zvuky SandFly pre všetko</string>
-    <string name="theme_sounds_reset_confirm">Odstrániť všetky zvuky tejto témy a použiť vlastné zvuky SandFly?</string>
+    <string name="title_pref_theme_sounds_reset">Použiť zvuky Meridian pre všetko</string>
+    <string name="theme_sounds_reset_confirm">Odstrániť všetky zvuky tejto témy a použiť vlastné zvuky Meridian?</string>
     <string name="theme_sounds_reset_button">Odstrániť</string>
     <string name="theme_sounds_category">Zvuky</string>
-    <string name="theme_sound_summary_default">Zvuk SandFly</string>
+    <string name="theme_sound_summary_default">Zvuk Meridian</string>
     <string name="theme_sound_summary_custom">Zvuk témy</string>
     <string name="theme_sound_summary_none">Žiadny zvuk. Prehrá sa zvuk zamerania.</string>
     <string name="theme_sound_summary_android_keyboard">Zvuk klávesnice Android</string>
@@ -81,9 +81,9 @@
     <string name="theme_sound_none">Žiadny zvuk</string>
     <string name="theme_sound_summary_no_sound">Žiadny zvuk</string>
     <string name="theme_sound_action_set_none">Nastaviť bez zvuku</string>
-    <string name="theme_sound_use_default">Použiť zvuk SandFly</string>
+    <string name="theme_sound_use_default">Použiť zvuk Meridian</string>
     <string name="theme_sound_remove">Odstrániť zvuk</string>
     <string name="theme_sound_too_large">Tento súbor je príliš veľký. Zvuk môže mať až 5 MB.</string>
-    <string name="theme_sound_not_audio">SandFly nemôže prehrať tento súbor. Vyberte zvuk WAV, OGG, MP3 alebo FLAC.</string>
-    <string name="theme_sound_failed">SandFly nemohol prečítať tento súbor.</string>
+    <string name="theme_sound_not_audio">Meridian nemôže prehrať tento súbor. Vyberte zvuk WAV, OGG, MP3 alebo FLAC.</string>
+    <string name="theme_sound_failed">Meridian nemohol prečítať tento súbor.</string>
 </resources>

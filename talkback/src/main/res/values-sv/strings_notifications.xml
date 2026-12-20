@@ -37,7 +37,7 @@
     <string name="notification_private_format_message">Sägs i stället för innehållet i en privat avisering. Platshållare: {app}, {category} och {time}.</string>
     <string name="notification_category_voice">Röst</string>
     <string name="notification_voice_title">Röst</string>
-    <string name="notification_voice_sandfly">SandFlys röst</string>
+    <string name="notification_voice_sandfly">Meridians röst</string>
     <string name="notification_detect_language_title">Upptäck språk</string>
     <string name="notification_detect_language_summary">Läser upp varje avisering på det språk den är skriven på. Kräver ”Byt språk automatiskt” under Text till tal.</string>
     <string name="notification_sound_before_title">Ljud före aviseringar</string>
@@ -117,7 +117,7 @@
     <string name="notification_summary_newest_first_title">Nyaste först</string>
     <string name="notification_summary_name_title">Ditt namn</string>
     <string name="notification_summary_gap_title">Paus mellan aviseringar</string>
-    <string name="notification_summary_needs_sandfly">Slå på SandFly för att läsa aviseringar</string>
+    <string name="notification_summary_needs_sandfly">Slå på Meridian för att läsa aviseringar</string>
     <string name="notification_summary_no_access">Aviseringsåtkomst är avstängd</string>
     <string name="notification_summary_morning">God morgon.</string>
     <string name="notification_summary_afternoon">God eftermiddag.</string>
@@ -246,7 +246,7 @@
     <string name="notification_time_end">Till</string>
     <string name="notification_time_days">Dagar</string>
     <string name="notification_time_range"><xliff:g id="start" example="22:00">%1$s</xliff:g> till <xliff:g id="end" example="07:00">%2$s</xliff:g></string>
-    <string name="notification_permission_needed">SandFly behöver den behörigheten för det här villkoret</string>
+    <string name="notification_permission_needed">Meridian behöver den behörigheten för det här villkoret</string>
     <string name="notification_cond_bluetooth"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> är ansluten</string>
     <string name="notification_cond_bluetooth_not"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> är inte ansluten</string>
     <string name="notification_cond_bluetooth_any">En Bluetooth-ljudenhet är ansluten</string>
@@ -291,13 +291,13 @@
     <string name="notification_action_always_read">läs även under tysta timmar och andra tider då aviseringar inte läses</string>
     <string name="notification_action_voice">läs med en röstprofil</string>
     <string name="notification_action_voice_value">läs med <xliff:g id="profile" example="DECtalk">%1$s</xliff:g></string>
-    <string name="notification_action_voice_sandfly">läs med SandFlys röst</string>
+    <string name="notification_action_voice_sandfly">läs med Meridians röst</string>
     <string name="notification_voice_removed">Borttagen röstprofil</string>
     <string name="notification_action_format_value">använd talformatet <xliff:g id="format" example="{app}: {title}">%1$s</xliff:g></string>
     <string name="notification_action_max_words_value">läs upp till <xliff:g id="words" example="10 words">%1$s</xliff:g></string>
     <string name="notification_off">Av</string>
     <string name="notification_on">På</string>
-    <string name="notification_never_again">Tills SandFly startar om</string>
+    <string name="notification_never_again">Tills Meridian startar om</string>
     <string name="notification_percent"><xliff:g id="percent" example="100">%1$d</xliff:g>%%</string>
     <string name="notification_speech_tile_label">Uppläsning av aviseringar</string>
     <string name="notification_speech_now_on">Högläsning av aviseringar aktiverat</string>
@@ -308,8 +308,8 @@
     <string name="shortcut_read_last_notification">Läs den senaste aviseringen igen</string>
     <string name="shortcut_stop_notification">Stoppa uppläsningen av aviseringen</string>
     <string name="notification_test_posting">En testavisering visas om 5 sekunder</string>
-    <string name="notification_test_not_allowed">Tillåt först SandFly att visa aviseringar</string>
-    <string name="notification_test_content_title">SandFly-test</string>
+    <string name="notification_test_not_allowed">Tillåt först Meridian att visa aviseringar</string>
+    <string name="notification_test_content_title">Meridian-test</string>
     <string name="notification_test_content_text">Det här är en testavisering som läses upp med dina aviseringsinställningar. 123456</string>
     <string name="notification_automation_on">Slå på uppläsning av aviseringar</string>
     <string name="notification_automation_off">Stäng av uppläsning av aviseringar</string>

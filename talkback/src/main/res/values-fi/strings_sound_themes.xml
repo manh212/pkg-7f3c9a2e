@@ -3,8 +3,8 @@
     <string name="title_pref_sound_themes">Ääniteemat</string>
     <string name="summary_pref_sound_themes">Asenna ja valitse äänien ja värinöiden sarjoja, korvaa yksittäisiä ääniä omillasi ja ota käyttöön säädinäänet ja ‑värinät sekä 3D-ääni.</string>
     <string name="sound_themes_installed_category">Asennetut teemat</string>
-    <string name="sound_theme_backtalk">SandFly</string>
-    <string name="sound_theme_backtalk_description">SandFlyn omat äänet ja värinät sekä omat äänesi.</string>
+    <string name="sound_theme_backtalk">Meridian</string>
+    <string name="sound_theme_backtalk_description">Meridiann omat äänet ja värinät sekä omat äänesi.</string>
     <string name="sound_theme_in_use">Käytössä</string>
     <string name="sound_theme_by">Tekijä: <xliff:g id="author" example="Bryan Smart">%1$s</xliff:g></string>
     <string name="sound_theme_license">Lisenssi: <xliff:g id="license" example="GPL-2.0">%1$s</xliff:g></string>
@@ -28,16 +28,16 @@
         <item quantity="one">Teema tallennettu, <xliff:g id="count" example="1">%d</xliff:g> ääni.</item>
         <item quantity="other">Teema tallennettu, <xliff:g id="count" example="13">%d</xliff:g> ääntä.</item>
     </plurals>
-    <string name="sound_theme_export_failed">SandFly ei voinut tallentaa teematiedostoa.</string>
+    <string name="sound_theme_export_failed">Meridian ei voinut tallentaa teematiedostoa.</string>
     <string name="sound_theme_no_picker">Laitteessa ei ole sovellusta tiedostojen valitsemiseen.</string>
     <string name="sound_theme_settings_category">Teeman <xliff:g id="theme" example="Unspoken">%1$s</xliff:g> asetukset</string>
     <string name="title_pref_theme_sounds">Äänet</string>
     <string name="summary_pref_theme_sounds">Korvaa mikä tahansa tämän teeman ääni omalla äänitiedostolla.</string>
     <string name="sound_themes_install_category">Asenna teema</string>
     <string name="title_pref_sound_theme_install_file">Tiedostosta</string>
-    <string name="summary_pref_sound_theme_install_file">Teematiedosto on ZIP-tiedosto. Voit myös avata sen SandFlyssa tai jakaa sen SandFlyhin toisesta sovelluksesta.</string>
+    <string name="summary_pref_sound_theme_install_file">Teematiedosto on ZIP-tiedosto. Voit myös avata sen Meridianssa tai jakaa sen Meridianhin toisesta sovelluksesta.</string>
     <string name="title_pref_sound_theme_install_link">Linkistä</string>
-    <string name="summary_pref_sound_theme_install_link">Linkki teematiedostoon tai GitHub-tietovarastoon, jossa on teema. Voit myös jakaa linkin SandFlyhin selaimesta.</string>
+    <string name="summary_pref_sound_theme_install_link">Linkki teematiedostoon tai GitHub-tietovarastoon, jossa on teema. Voit myös jakaa linkin Meridianhin selaimesta.</string>
     <string name="sound_theme_link_message">Kirjoita tai liitä linkki teematiedostoon tai GitHub-tietovarastoon, jossa on teema.</string>
     <string name="sound_theme_link_hint">https://</string>
     <string name="sound_theme_install_label">Asenna ääniteema</string>
@@ -50,15 +50,15 @@
     <string name="sound_theme_installed"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> asennettu.</string>
     <string name="sound_theme_installed_in_use"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> asennettu. Se on nyt käytössä.</string>
     <string name="sound_theme_install_nothing">Asennettavaa ääniteemaa ei ole.</string>
-    <string name="sound_theme_install_not_a_theme">Tämä ei ole ääniteema, jota SandFly voi käyttää: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>.</string>
-    <string name="sound_theme_install_failed">SandFly ei voinut asentaa ääniteemaa. <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
+    <string name="sound_theme_install_not_a_theme">Tämä ei ole ääniteema, jota Meridian voi käyttää: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>.</string>
+    <string name="sound_theme_install_failed">Meridian ei voinut asentaa ääniteemaa. <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
     <string name="sound_theme_install_https_only">Ääniteemojen linkkien on alettava merkeillä https.</string>
     <string name="title_pref_theme_sounds_of">Teeman <xliff:g id="theme" example="Unspoken">%1$s</xliff:g> äänet</string>
-    <string name="title_pref_theme_sounds_reset">Käytä kaikille SandFlyn ääniä</string>
-    <string name="theme_sounds_reset_confirm">Poistetaanko kaikki tämän teeman äänet ja käytetäänkö SandFlyn omia?</string>
+    <string name="title_pref_theme_sounds_reset">Käytä kaikille Meridiann ääniä</string>
+    <string name="theme_sounds_reset_confirm">Poistetaanko kaikki tämän teeman äänet ja käytetäänkö Meridiann omia?</string>
     <string name="theme_sounds_reset_button">Poista</string>
     <string name="theme_sounds_category">Äänet</string>
-    <string name="theme_sound_summary_default">SandFlyn ääni</string>
+    <string name="theme_sound_summary_default">Meridiann ääni</string>
     <string name="theme_sound_summary_custom">Teeman ääni</string>
     <string name="theme_sound_summary_none">Ei ääntä. Valinnan ääni toistetaan.</string>
     <string name="theme_sound_summary_android_keyboard">Androidin näppäimistön ääni</string>
@@ -69,11 +69,11 @@
     <string name="theme_sound_none">Ei ääntä</string>
     <string name="theme_sound_summary_no_sound">Ei ääntä</string>
     <string name="theme_sound_action_set_none">Aseta äänettömäksi</string>
-    <string name="theme_sound_use_default">Käytä SandFlyn ääntä</string>
+    <string name="theme_sound_use_default">Käytä Meridiann ääntä</string>
     <string name="theme_sound_remove">Poista ääni</string>
     <string name="theme_sound_too_large">Tiedosto on liian suuri. Äänen enimmäiskoko on 5 Mt.</string>
-    <string name="theme_sound_not_audio">SandFly ei voi toistaa tiedostoa. Valitse WAV-, OGG-, MP3- tai FLAC-ääni.</string>
-    <string name="theme_sound_failed">SandFly ei voinut lukea tiedostoa.</string>
+    <string name="theme_sound_not_audio">Meridian ei voi toistaa tiedostoa. Valitse WAV-, OGG-, MP3- tai FLAC-ääni.</string>
+    <string name="theme_sound_failed">Meridian ei voinut lukea tiedostoa.</string>
     <string name="title_pref_sound_theme_install_source">Lähteestä</string>
     <string name="summary_pref_sound_theme_install_source">Teematiedostot palvelun GitHub, GitLab, Codeberg, Gitea tai Bitbucket repositoriossa.</string>
     <string name="sound_theme_sources">Ääniteemalähteet</string>

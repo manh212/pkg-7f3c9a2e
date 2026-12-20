@@ -8,7 +8,7 @@
     <string name="theme_create_name_required">Sisestage nimi.</string>
     <string name="theme_create_duplicate">Selle nimega teema on juba olemas. Valige muu nimi.</string>
     <string name="theme_create_save">Salvesta</string>
-    <string name="theme_create_save_failed">SandFly ei saanud teemat salvestada.</string>
+    <string name="theme_create_save_failed">Meridian ei saanud teemat salvestada.</string>
     <string name="theme_create_discard_title">Kas loobuda sellest teemast?</string>
     <string name="theme_create_discard">Loobu</string>
     <string name="theme_create_keep_editing">Jätka muutmist</string>

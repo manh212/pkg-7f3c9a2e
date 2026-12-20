@@ -8,8 +8,8 @@ scripts/settings_key_contract_expected.txt:
 
   * a key in the expected list but no longer reachable fails the check -- this is how a
     settings item silently dropped by an upstream sync or a restructure gets caught;
-  * a reachable key missing from the expected list is only reported, so newly added
-    items stay visible; add them to the expected list in the same change.
+  * a reachable key missing from the expected list also fails the check, so newly added
+    items must be reviewed and added to the expected list in the same change.
 
 Screens built entirely in code contribute only their entry key (their inner items are
 not declared in XML). Fragment-to-XML mapping is derived by scanning fragment sources
@@ -242,12 +242,17 @@ def main():
                 expected.add(line)
     missing = sorted(expected - keys)
     extra = sorted(keys - expected)
-    for key in extra:
-        print(f"note: reachable but not in the contract list: {key}")
+    if extra:
+        for key in extra:
+            print(f"UNDECLARED in contract list: {key}")
     if missing:
         for key in missing:
             print(f"MISSING from the settings tree: {key}")
-        print(f"settings key contract FAILED: {len(missing)} key(s) unreachable")
+    if missing or extra:
+        print(
+            f"settings key contract FAILED: {len(missing)} unreachable, {len(extra)} undeclared. "
+            "Run 'python3 scripts/check_settings_key_contract.py --generate' if the additions are intentional."
+        )
         return 1
     print(f"settings key contract OK: {len(expected)} keys reachable from the main screen")
     return 0

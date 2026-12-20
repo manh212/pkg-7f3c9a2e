@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -50,7 +50,7 @@ public class TouchActivationFragment extends TalkbackBaseFragment {
 
   /**
    * Single tap needs explore by touch, which is set in the developer settings, so it can't be a
-   * dependency in the XML. Without Backtalk running, explore by touch is off, so the setting the
+   * dependency in the XML. Without Meridian running, explore by touch is off, so the setting the
    * user asked for counts instead.
    */
   private void updateSingleTap() {

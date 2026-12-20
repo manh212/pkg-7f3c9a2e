@@ -37,7 +37,7 @@
     <string name="notification_private_format_message">Хувийн мэдэгдлийн агуулгын оронд хэлнэ. Орлуулагч: {app}, {category} болон {time}.</string>
     <string name="notification_category_voice">Дуу хоолой</string>
     <string name="notification_voice_title">Дуу хоолой</string>
-    <string name="notification_voice_sandfly">SandFly-ийн хоолой</string>
+    <string name="notification_voice_sandfly">Meridian-ийн хоолой</string>
     <string name="notification_detect_language_title">Хэл илрүүлэх</string>
     <string name="notification_detect_language_summary">Мэдэгдэл бүрийг бичигдсэн хэлээр нь хэлнэ. «Бичвэрийг ярианд хувиргах» хэсгийн «Хэлийг автоматаар солих» шаардлагатай.</string>
     <string name="notification_sound_before_title">Мэдэгдлийн өмнөх дуу</string>
@@ -117,7 +117,7 @@
     <string name="notification_summary_newest_first_title">Хамгийн шинэ нь эхлээд</string>
     <string name="notification_summary_name_title">Таны нэр</string>
     <string name="notification_summary_gap_title">Мэдэгдлийн хоорондох завсарлага</string>
-    <string name="notification_summary_needs_sandfly">Мэдэгдэл уншихын тулд SandFly-г асаана уу</string>
+    <string name="notification_summary_needs_sandfly">Мэдэгдэл уншихын тулд Meridian-г асаана уу</string>
     <string name="notification_summary_no_access">Мэдэгдлийн хандалт идэвхгүй байна</string>
     <string name="notification_summary_morning">Өглөөний мэнд.</string>
     <string name="notification_summary_afternoon">Өдрийн мэнд.</string>
@@ -246,7 +246,7 @@
     <string name="notification_time_end">Хүртэл</string>
     <string name="notification_time_days">Өдөр</string>
     <string name="notification_time_range"><xliff:g id="start" example="22:00">%1$s</xliff:g>-с <xliff:g id="end" example="07:00">%2$s</xliff:g> хүртэл</string>
-    <string name="notification_permission_needed">SandFly-д энэ нөхцөлд тэр зөвшөөрөл хэрэгтэй</string>
+    <string name="notification_permission_needed">Meridian-д энэ нөхцөлд тэр зөвшөөрөл хэрэгтэй</string>
     <string name="notification_cond_bluetooth"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> холбогдсон байна</string>
     <string name="notification_cond_bluetooth_not"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> холбогдоогүй байна</string>
     <string name="notification_cond_bluetooth_any">Bluetooth аудио төхөөрөмж холбогдсон байна</string>
@@ -291,13 +291,13 @@
     <string name="notification_action_always_read">чимээгүй цаг болон мэдэгдэл уншдаггүй бусад үед ч унших</string>
     <string name="notification_action_voice">дуу хоолойн профайлаар унших</string>
     <string name="notification_action_voice_value"><xliff:g id="profile" example="DECtalk">%1$s</xliff:g> профайлаар унших</string>
-    <string name="notification_action_voice_sandfly">SandFly-ийн хоолойгоор унших</string>
+    <string name="notification_action_voice_sandfly">Meridian-ийн хоолойгоор унших</string>
     <string name="notification_voice_removed">Устгагдсан дуут профайл</string>
     <string name="notification_action_format_value"><xliff:g id="format" example="{app}: {title}">%1$s</xliff:g> ярианы формат ашиглах</string>
     <string name="notification_action_max_words_value"><xliff:g id="words" example="10 words">%1$s</xliff:g> хүртэл унших</string>
     <string name="notification_off">Унтраалттай</string>
     <string name="notification_on">Асаалттай</string>
-    <string name="notification_never_again">SandFly дахин эхлүүлэх хүртэл</string>
+    <string name="notification_never_again">Meridian дахин эхлүүлэх хүртэл</string>
     <string name="notification_percent"><xliff:g id="percent" example="100">%1$d</xliff:g>%%</string>
     <string name="notification_speech_tile_label">Мэдэгдэлийг чангаар унших</string>
     <string name="notification_speech_now_on">Мэдэгдэлүүдийг чангаар уншихыг идэвхжүүлсэн</string>
@@ -308,8 +308,8 @@
     <string name="shortcut_read_last_notification">Сүүлийн мэдэгдлийг дахин унших</string>
     <string name="shortcut_stop_notification">Мэдэгдэл уншихыг зогсоох</string>
     <string name="notification_test_posting">5 секундын дараа туршилтын мэдэгдэл ирнэ</string>
-    <string name="notification_test_not_allowed">Эхлээд SandFly-д мэдэгдэл харуулахыг зөвшөөрнө үү</string>
-    <string name="notification_test_content_title">SandFly тест</string>
+    <string name="notification_test_not_allowed">Эхлээд Meridian-д мэдэгдэл харуулахыг зөвшөөрнө үү</string>
+    <string name="notification_test_content_title">Meridian тест</string>
     <string name="notification_test_content_text">Энэ нь таны мэдэгдлийн тохиргооны дагуу уншигдах туршилтын мэдэгдэл юм. 123456</string>
     <string name="notification_automation_on">Мэдэгдэл уншихыг асаах</string>
     <string name="notification_automation_off">Мэдэгдэл уншихыг унтраах</string>

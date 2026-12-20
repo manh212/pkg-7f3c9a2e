@@ -15,7 +15,7 @@ import com.google.android.libraries.accessibility.utils.log.LogUtils
 /**
  * Moves the playing media back or forward.
  *
- * The playing app's media session is used when SandFly may see it, which it may while its
+ * The playing app's media session is used when Meridian may see it, which it may while its
  * notification access is on: the position moves [STEP_MS] if the app can seek, or the app's own
  * rewind or fast forward runs. Otherwise the rewind or fast forward media key is sent.
  */
@@ -82,7 +82,7 @@ object MediaSeek {
     return if (duration == null) moved else moved.coerceAtMost(duration)
   }
 
-  /** The session of the app playing media, or the most recent one, if SandFly may see them. */
+  /** The session of the app playing media, or the most recent one, if Meridian may see them. */
   private fun activeController(context: Context): MediaController? {
     val manager = context.getSystemService(MediaSessionManager::class.java) ?: return null
     val sessions =

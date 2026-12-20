@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -39,7 +39,7 @@ class OffScreenTextTest {
 
   @Test
   fun rowWithItsTitleCutOffAtTheListEdgeHasTextOffScreen() {
-    // Xiaomi Settings (SandFly#155): a clickable row with no text of its own, its title cut off
+    // Xiaomi Settings (Meridian#155): a clickable row with no text of its own, its title cut off
     // by the list's bottom padding behind the navigation bar.
     val row = node()
     node(row)

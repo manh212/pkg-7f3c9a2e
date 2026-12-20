@@ -284,7 +284,7 @@ public class AccessibilityNodeInfoUtils {
           ROLE_SCROLL_VIEW,
           ROLE_HORIZONTAL_SCROLL_VIEW,
           ROLE_WEB_VIEW,
-          // SandFly: areas of an app, so container navigation stops at its bars too.
+          // Meridian: areas of an app, so container navigation stops at its bars too.
           ROLE_TAB_BAR,
           ROLE_NAVIGATION,
           ROLE_SEARCH);
@@ -3118,7 +3118,7 @@ public class AccessibilityNodeInfoUtils {
   /**
    * Checks if the app keeps a selection in {@code node} that can be read from it: editable text,
    * or selectable text that is not web content. Chrome marks text on web pages selectable, but the
-   * item does not show a selection made by moving through it, so Backtalk keeps that selection.
+   * item does not show a selection made by moving through it, so Meridian keeps that selection.
    */
   public static boolean keepsAppSelection(@Nullable AccessibilityNodeInfoCompat node) {
     if (node == null) {

@@ -37,7 +37,7 @@
     <string name="notification_private_format_message">代替私人通知的內容讀出。佔位符：{app}、{category} 和 {time}。</string>
     <string name="notification_category_voice">語音</string>
     <string name="notification_voice_title">語音</string>
-    <string name="notification_voice_sandfly">SandFly的語音</string>
+    <string name="notification_voice_sandfly">Meridian的語音</string>
     <string name="notification_detect_language_title">偵測語言</string>
     <string name="notification_detect_language_summary">以通知所用的語言讀出每則通知。需要在「文字轉語音」中開啟「自動切換語言」。</string>
     <string name="notification_sound_before_title">通知前的提示音</string>
@@ -117,7 +117,7 @@
     <string name="notification_summary_newest_first_title">最新的優先</string>
     <string name="notification_summary_name_title">你的名字</string>
     <string name="notification_summary_gap_title">通知間隔</string>
-    <string name="notification_summary_needs_sandfly">開啟 SandFly 即可朗讀通知</string>
+    <string name="notification_summary_needs_sandfly">開啟 Meridian 即可朗讀通知</string>
     <string name="notification_summary_no_access">通知存取權已關閉</string>
     <string name="notification_summary_morning">早安。</string>
     <string name="notification_summary_afternoon">午安。</string>
@@ -246,7 +246,7 @@
     <string name="notification_time_end">直到</string>
     <string name="notification_time_days">星期</string>
     <string name="notification_time_range"><xliff:g id="start" example="22:00">%1$s</xliff:g> 至 <xliff:g id="end" example="07:00">%2$s</xliff:g></string>
-    <string name="notification_permission_needed">SandFly 需要此權限才能判斷該條件</string>
+    <string name="notification_permission_needed">Meridian 需要此權限才能判斷該條件</string>
     <string name="notification_cond_bluetooth"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g>已連接</string>
     <string name="notification_cond_bluetooth_not"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> 未連接</string>
     <string name="notification_cond_bluetooth_any">已連接 Bluetooth 音訊裝置</string>
@@ -291,13 +291,13 @@
     <string name="notification_action_always_read">即使在安靜時間或其他通常不朗讀通知的時段也朗讀</string>
     <string name="notification_action_voice">使用語音設定檔朗讀</string>
     <string name="notification_action_voice_value">使用 <xliff:g id="profile" example="DECtalk">%1$s</xliff:g> 朗讀</string>
-    <string name="notification_action_voice_sandfly">使用 SandFly 的語音朗讀</string>
+    <string name="notification_action_voice_sandfly">使用 Meridian 的語音朗讀</string>
     <string name="notification_voice_removed">已刪除的語音設定檔</string>
     <string name="notification_action_format_value">使用語音格式 <xliff:g id="format" example="{app}: {title}">%1$s</xliff:g></string>
     <string name="notification_action_max_words_value">朗讀至 <xliff:g id="words" example="10 words">%1$s</xliff:g></string>
     <string name="notification_off">關閉</string>
     <string name="notification_on">開啟</string>
-    <string name="notification_never_again">直到SandFly重新啟動</string>
+    <string name="notification_never_again">直到Meridian重新啟動</string>
     <string name="notification_percent"><xliff:g id="percent" example="100">%1$d</xliff:g>%%</string>
     <string name="notification_speech_tile_label">通知朗讀</string>
     <string name="notification_speech_now_on">通知朗讀已開啟</string>
@@ -308,8 +308,8 @@
     <string name="shortcut_read_last_notification">再次朗讀上一則通知</string>
     <string name="shortcut_stop_notification">停止朗讀通知</string>
     <string name="notification_test_posting">5 秒後將發出測試通知</string>
-    <string name="notification_test_not_allowed">請先允許 SandFly 顯示通知</string>
-    <string name="notification_test_content_title">SandFly測試</string>
+    <string name="notification_test_not_allowed">請先允許 Meridian 顯示通知</string>
+    <string name="notification_test_content_title">Meridian測試</string>
     <string name="notification_test_content_text">這是一則測試通知，會按照你的通知設定讀出。123456</string>
     <string name="notification_automation_on">開啟通知朗讀</string>
     <string name="notification_automation_off">關閉通知朗讀</string>

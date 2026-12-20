@@ -5,7 +5,7 @@
     <string name="direct_touch_tile_label">ডাইরেক্ট টাচ</string>
     <string name="title_pref_direct_touch">ডাইরেক্ট টাচ</string>
     <string name="pref_direct_touch_master">ডাইরেক্ট টাচ</string>
-    <string name="pref_direct_touch_master_summary">নিচে বেছে নেওয়া অ্যাপে টাচ সরাসরি পাঠায়, এবং ডায়ালগ, টেক্সট ফিল্ড, কীবোর্ড ও সিস্টেম স্ক্রিনের জন্য টাচ আবার SandFly-কে দেয়।</string>
+    <string name="pref_direct_touch_master_summary">নিচে বেছে নেওয়া অ্যাপে টাচ সরাসরি পাঠায়, এবং ডায়ালগ, টেক্সট ফিল্ড, কীবোর্ড ও সিস্টেম স্ক্রিনের জন্য টাচ আবার Meridian-কে দেয়।</string>
     <string name="pref_direct_touch_speech">ডাইরেক্ট টাচ পরিবর্তন হলে বলুন</string>
     <string name="pref_direct_touch_haptics">ডাইরেক্ট টাচ পরিবর্তন হলে ভাইব্রেট করুন</string>
     <string name="pref_direct_touch_backup">সেটিংস ব্যাক-আপ নিন</string>

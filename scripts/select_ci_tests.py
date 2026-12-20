@@ -20,7 +20,9 @@ FEATURES = {
     "actor.helper": {"actor.helper", "actor"},
     "actor.search": {"actor.search", "actor"},
     "actor.voicecommands": {"actor.voicecommands"},
+    "aitts": {"aitts"},
     "analytics": {"analytics"},
+    "assistantvoice": {"assistantvoice"},
     "appstore": {"appstore", "commands"},
     "audio": {"audio"},
     "backup": {"backup"},
@@ -39,6 +41,7 @@ FEATURES = {
     "eventprocessor": {"eventprocessor"},
     "feedbackpolicy": {"feedbackpolicy"},
     "flags": {"flags"},
+    "floatingkeys": {"floatingkeys"},
     "focusmanagement": {"focusmanagement"},
     "gesture": {"gesture"},
     "granularediting": {"granularediting", "texteditor"},
@@ -53,6 +56,7 @@ FEATURES = {
     "labeling": {"labeling"},
     "licensing": {"licensing"},
     "liveaudio": {"liveaudio"},
+    "livescreencontrol": {"livescreencontrol"},
     "logging": {"logging"},
     "menurules": {"menurules"},
     "migration": {"migration"},
@@ -101,18 +105,29 @@ PLANNER_FILES = {
     "scripts/tests/test_select_ci_tests.py",
     ".github/workflows/build.yml",
 }
+SCRIPT_TEST_TRIGGERS = PLANNER_FILES | {
+    "scripts/dex_references.py",
+    "scripts/check_store_compatibility.py",
+    "scripts/check_plugin_host_abi.py",
+    "scripts/export_plugin_host_stubs.py",
+    "scripts/pre-push-check.sh",
+}
 # Scripts outside Gradle modules that only touch a specific subsystem (or APK packaging checks)
 # rather than global build/test infrastructure.
 TARGETED_SCRIPTS = {
     "scripts/export_plugin_host_stubs.py": {"appstore"},
     "scripts/check_plugin_host_abi.py": {"appstore"},
+    "scripts/check_store_compatibility.py": {"appstore"},
+    "scripts/dex_references.py": {"appstore"},
     "scripts/check_activation_obfuscation.py": {"licensing", "update"},
     "scripts/check_settings_key_contract.py": {"preference"},
-    "scripts/pre-push-check.sh": {"licensing"},
+    "scripts/pre-push-check.sh": {"preference"},
 }
 # Independent subprojects with their own Gradle build and dedicated CI workflows.
 STANDALONE_PREFIXES = (
     "tools/sandfly-license-issuer/",
+    "tools/report-worker/",
+    "activation/firebase/",
 )
 RESOURCE_FEATURE_HINTS = {
     "vnspeak": {"appstore"},
@@ -191,9 +206,17 @@ def source_info(path, text):
         "test_source": source_set.startswith("test"),
         "test": source_set.startswith("test") and bool(re.search(r"@(?:org\.junit\.)?Test\b", text)),
         "tokens": set(IDENTIFIER.findall(text)),
-        "symbols": {Path(path).stem} | set(re.findall(
-            r"^(?:(?:public|private|internal|abstract|open|final|data|sealed|enum|annotation)\s+)*"
+        "symbols": ({Path(path).stem} | set(re.findall(
+            r"^\s*(?:(?:public|private|protected|internal|abstract|open|final|data|sealed|enum|annotation|static|inner)\s+)*"
             r"(?:class|interface|object|record)\s+(\w+)", text, re.MULTILINE,
+        )) | (
+            {
+                name for name in re.findall(
+                    r"^(?:(?:public|internal|inline|suspend|operator|infix|tailrec)\s+)*fun\s+(?:<[^>]+>\s+)?(?:[\w.]+\.)?(\w+)\s*\(",
+                    text, re.MULTILINE,
+                )
+                if len(name) >= 5 and name not in {"equals", "hashCode", "toString", "invoke", "close", "reset", "clear", "start"}
+            } if path.endswith(".kt") else set()
         )),
     }
 
@@ -443,7 +466,7 @@ def plan_tests(changed, files, previous=None, force_all=None):
     return {
         "application": bool(force_all or any(not test_only_change(path) for path in relevant)),
         "validation": bool(relevant or force_all),
-        "planner_tests": bool(set(changed) & PLANNER_FILES) or any(path.startswith("scripts/tests/") for path in changed),
+        "planner_tests": bool(set(changed) & SCRIPT_TEST_TRIGGERS) or any(path.startswith("scripts/tests/") for path in changed),
         "changed": sorted(changed),
         "reasons": reasons or ["Documentation or standalone tool only; no application tests, build or release"],
         "commands": commands,

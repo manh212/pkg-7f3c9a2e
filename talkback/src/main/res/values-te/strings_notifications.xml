@@ -37,7 +37,7 @@
     <string name="notification_private_format_message">ప్రైవేట్ నోటిఫికేషన్ కంటెంట్‌కు బదులుగా చెప్పబడుతుంది. ప్లేస్‌హోల్డర్‌లు: {app}, {category}, {time}.</string>
     <string name="notification_category_voice">వాయిస్</string>
     <string name="notification_voice_title">వాయిస్</string>
-    <string name="notification_voice_sandfly">SandFly వాయిస్</string>
+    <string name="notification_voice_sandfly">Meridian వాయిస్</string>
     <string name="notification_detect_language_title">భాషను గుర్తించండి</string>
     <string name="notification_detect_language_summary">ప్రతి నోటిఫికేషన్‌ను అది రాసిన భాషలో చెబుతుంది. టెక్స్ట్-టు-స్పీచ్లో “స్వయంచాలకంగా భాషను మార్చండి” అవసరం.</string>
     <string name="notification_sound_before_title">నోటిఫికేషన్‌ల ముందు ధ్వని</string>
@@ -117,7 +117,7 @@
     <string name="notification_summary_newest_first_title">కొత్తవి ముందు</string>
     <string name="notification_summary_name_title">మీ పేరు</string>
     <string name="notification_summary_gap_title">నోటిఫికేషన్‌ల మధ్య విరామం</string>
-    <string name="notification_summary_needs_sandfly">నోటిఫికేషన్‌లను చదవడానికి SandFlyని ఆన్ చేయండి</string>
+    <string name="notification_summary_needs_sandfly">నోటిఫికేషన్‌లను చదవడానికి Meridianని ఆన్ చేయండి</string>
     <string name="notification_summary_no_access">నోటిఫికేషన్ యాక్సెస్ ఆఫ్ చేయబడింది</string>
     <string name="notification_summary_morning">శుభోదయం.</string>
     <string name="notification_summary_afternoon">శుభ మధ్యాహ్నం.</string>
@@ -246,7 +246,7 @@
     <string name="notification_time_end">వరకు</string>
     <string name="notification_time_days">రోజులు</string>
     <string name="notification_time_range"><xliff:g id="start" example="22:00">%1$s</xliff:g> నుండి <xliff:g id="end" example="07:00">%2$s</xliff:g> వరకు</string>
-    <string name="notification_permission_needed">ఈ షరతు కోసం SandFlyకి ఆ అనుమతి అవసరం</string>
+    <string name="notification_permission_needed">ఈ షరతు కోసం Meridianకి ఆ అనుమతి అవసరం</string>
     <string name="notification_cond_bluetooth"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> కనెక్ట్ చేయబడింది</string>
     <string name="notification_cond_bluetooth_not"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> కనెక్ట్ చేయబడలేదు</string>
     <string name="notification_cond_bluetooth_any">Bluetooth ఆడియో పరికరం కనెక్ట్ చేయబడింది</string>
@@ -291,13 +291,13 @@
     <string name="notification_action_always_read">నిశ్శబ్ద గంటల్లో, నోటిఫికేషన్‌లు చదవని ఇతర సమయాల్లో కూడా చదవండి</string>
     <string name="notification_action_voice">వాయిస్ ప్రొఫైల్‌తో చదవండి</string>
     <string name="notification_action_voice_value"><xliff:g id="profile" example="DECtalk">%1$s</xliff:g>తో చదవండి</string>
-    <string name="notification_action_voice_sandfly">SandFly వాయిస్‌తో చదవండి</string>
+    <string name="notification_action_voice_sandfly">Meridian వాయిస్‌తో చదవండి</string>
     <string name="notification_voice_removed">తీసివేయబడిన వాయిస్ ప్రొఫైల్</string>
     <string name="notification_action_format_value">స్పీచ్ ఫార్మాట్ <xliff:g id="format" example="{app}: {title}">%1$s</xliff:g>ను ఉపయోగించండి</string>
     <string name="notification_action_max_words_value"><xliff:g id="words" example="10 words">%1$s</xliff:g> వరకు చదవండి</string>
     <string name="notification_off">ఆఫ్‌లో ఉంది</string>
     <string name="notification_on">ఆన్‌లో ఉంది</string>
-    <string name="notification_never_again">SandFly పునఃప్రారంభించే వరకు</string>
+    <string name="notification_never_again">Meridian పునఃప్రారంభించే వరకు</string>
     <string name="notification_percent"><xliff:g id="percent" example="100">%1$d</xliff:g>%%</string>
     <string name="notification_speech_tile_label">నోటిఫికేషన్‌లను బిగ్గరగా చదవడం</string>
     <string name="notification_speech_now_on">నోటిఫికేషన్‌లను బిగ్గరగా చదవడం ప్రారంభించబడింది</string>
@@ -308,8 +308,8 @@
     <string name="shortcut_read_last_notification">చివరి నోటిఫికేషన్‌ని మళ్లీ చదవండి</string>
     <string name="shortcut_stop_notification">నోటిఫికేషన్ చదవడం ఆపివేయండి</string>
     <string name="notification_test_posting">5 సెకన్లలో పరీక్ష నోటిఫికేషన్ వస్తుంది</string>
-    <string name="notification_test_not_allowed">ముందుగా నోటిఫికేషన్‌లను చూపడానికి SandFlyని అనుమతించండి</string>
-    <string name="notification_test_content_title">SandFly పరీక్ష</string>
+    <string name="notification_test_not_allowed">ముందుగా నోటిఫికేషన్‌లను చూపడానికి Meridianని అనుమతించండి</string>
+    <string name="notification_test_content_title">Meridian పరీక్ష</string>
     <string name="notification_test_content_text">ఇది మీ నోటిఫికేషన్ సెట్టింగ్‌ల ప్రకారం చదవబడే టెస్ట్ నోటిఫికేషన్. 123456</string>
     <string name="notification_automation_on">నోటిఫికేషన్‌లను చదవడం ఆన్ చేయండి</string>
     <string name="notification_automation_off">నోటిఫికేషన్‌లను చదవడం ఆఫ్ చేయండి</string>

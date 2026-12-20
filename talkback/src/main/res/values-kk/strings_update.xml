@@ -5,18 +5,18 @@
     <string name="title_pref_auto_update_check">Жаңартуларды автоматты түрде тексеру</string>
     <string name="summary_pref_auto_update_check">Күніне бір рет тексеріп, жаңа нұсқа шыққанда хабарландыру көрсетеді</string>
     <string name="title_pref_dev_builds">Әзірлеу нұсқалары</string>
-    <string name="update_notification_title">SandFly жаңартуы қолжетімді</string>
+    <string name="update_notification_title">Meridian жаңартуы қолжетімді</string>
     <string name="update_notification_text">Құрастыру <xliff:g id="build" example="97">%1$d</xliff:g>. Орнату үшін түртіңіз.</string>
-    <string name="update_dialog_title">SandFly-дың <xliff:g id="build" example="97">%1$d</xliff:g> құрастыруы қолжетімді</string>
+    <string name="update_dialog_title">Meridian-дың <xliff:g id="build" example="97">%1$d</xliff:g> құрастыруы қолжетімді</string>
     <string name="update_dialog_install">Орнату</string>
     <string name="update_checking">Жаңартулар тексерілуде</string>
-    <string name="update_up_to_date">SandFly-дың соңғы нұсқасы орнатылған</string>
+    <string name="update_up_to_date">Meridian-дың соңғы нұсқасы орнатылған</string>
     <string name="update_check_failed">Жаңартуларды тексеру мүмкін болмады</string>
     <string name="update_downloading">Жаңарту жүктеп алынуда</string>
     <string name="update_already_downloading">Жаңарту әлдеқашан жүктеп алынуда</string>
-    <string name="update_ready_title">SandFly жаңартуы жүктеп алынды</string>
+    <string name="update_ready_title">Meridian жаңартуы жүктеп алынды</string>
     <string name="update_ready_text">Орнату үшін түртіңіз.</string>
     <string name="update_install_failed">Жаңартуды орнату мүмкін болмады</string>
     <string name="update_install_canceled">Жаңарту тоқтатылды</string>
-    <string name="update_allow_install">SandFly-ға қолданба орнатуға рұқсат беріп, жаңартуды қайталап көріңіз</string>
+    <string name="update_allow_install">Meridian-ға қолданба орнатуға рұқсат беріп, жаңартуды қайталап көріңіз</string>
 </resources>

@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -545,7 +545,7 @@ class WebScrollFocusTest {
 
   @Test
   fun recoveryFocus_keepsTheFlingAUserScroll() {
-    // Times from the capture in SandFly#37: the recovery focused an item during the fling.
+    // Times from the capture in Meridian#37: the recovery focused an item during the fling.
     val touchStart = 83851810L
     val touchEnd = 83851991L
     val focus = 83852158L

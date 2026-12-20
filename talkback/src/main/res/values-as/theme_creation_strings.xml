@@ -8,7 +8,7 @@
     <string name="theme_create_name_required">এটা নাম লিখক।</string>
     <string name="theme_create_duplicate">এই নামৰ এটা থীম ইতিমধ্যে আছে। অন্য এটা নাম বাছনি কৰক।</string>
     <string name="theme_create_save">ছেভ কৰক</string>
-    <string name="theme_create_save_failed">SandFlyএ থীমটো ছেভ কৰিব পৰা নাই।</string>
+    <string name="theme_create_save_failed">Meridianএ থীমটো ছেভ কৰিব পৰা নাই।</string>
     <string name="theme_create_discard_title">এই থীমটো বাতিল কৰিবনে?</string>
     <string name="theme_create_discard">বাতিল কৰক</string>
     <string name="theme_create_keep_editing">সম্পাদনা কৰি থাকক</string>

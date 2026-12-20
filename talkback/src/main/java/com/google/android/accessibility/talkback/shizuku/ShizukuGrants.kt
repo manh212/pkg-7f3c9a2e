@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -43,7 +43,7 @@ import rikka.shizuku.Shizuku
 /**
  * Grants the permissions that some settings need, which Android only gives through adb, with
  * Shizuku when it is installed and running. The first time, Shizuku asks the user to allow
- * SandFly. Without Shizuku, the settings keep their adb commands.
+ * Meridian. Without Shizuku, the settings keep their adb commands.
  *
  * Everything here runs on the main thread, except the grant itself.
  */
@@ -51,10 +51,10 @@ object ShizukuGrants {
   private const val TAG = "ShizukuGrants"
   private const val REQUEST_CODE = 0x5F17
   private const val CONNECT_TIMEOUT_MS = 15_000L
-  /** Whether SandFly has asked Shizuku for access by itself at start, which it does only once. */
+  /** Whether Meridian has asked Shizuku for access by itself at start, which it does only once. */
   private const val PREF_ASKED_AT_START = "shizuku_asked_at_start"
 
-  /** The permissions that SandFly can grant itself through Shizuku. */
+  /** The permissions that Meridian can grant itself through Shizuku. */
   enum class Grant {
     /** Lets "Fix stuck touch exploration" find and cancel the stuck touch. */
     DUMP,
@@ -94,7 +94,7 @@ object ShizukuGrants {
   }
 
   /**
-   * Whether SandFly may dump system services that show app usage, as `dumpsys activity` does:
+   * Whether Meridian may dump system services that show app usage, as `dumpsys activity` does:
    * Android checks the permission, and then that the user hasn't turned usage access off.
    */
   @Suppress("DEPRECATION") // unsafeCheckOpNoThrow needs Android 10.
@@ -169,8 +169,8 @@ object ShizukuGrants {
     }
 
   /**
-   * Grants [grant] through Shizuku, asking the user to allow SandFly in Shizuku first if needed.
-   * [onDone] gets whether SandFly has the permission afterwards, and false at once without
+   * Grants [grant] through Shizuku, asking the user to allow Meridian in Shizuku first if needed.
+   * [onDone] gets whether Meridian has the permission afterwards, and false at once without
    * Shizuku, or when the user told Shizuku not to ask again.
    */
   fun request(context: Context, grant: Grant, onDone: (Boolean) -> Unit) {
@@ -198,7 +198,7 @@ object ShizukuGrants {
   }
 
   /**
-   * Called when the service starts. When Shizuku is or becomes ready, SandFly asks the user to
+   * Called when the service starts. When Shizuku is or becomes ready, Meridian asks the user to
    * allow it in Shizuku, once, if Shizuku doesn't already, and then grants itself what the
    * features that are on need and it doesn't have.
    */
@@ -236,7 +236,7 @@ object ShizukuGrants {
   }
 
   /**
-   * The permissions that the features the user has on need and SandFly doesn't have: DUMP for
+   * The permissions that the features the user has on need and Meridian doesn't have: DUMP for
    * touch exploration fixes, and DUMP and usage access for the quick settings panel's tiles.
    */
   private fun wantedAtStart(context: Context, prefs: SharedPreferences): List<Grant> {
@@ -278,7 +278,7 @@ object ShizukuGrants {
       false
     }
 
-  /** Calls [onResult] with whether Shizuku allows SandFly, asking the user first if needed. */
+  /** Calls [onResult] with whether Shizuku allows Meridian, asking the user first if needed. */
   fun withShizukuPermission(onResult: (Boolean) -> Unit) {
     try {
       when {

@@ -8,7 +8,7 @@
     <string name="theme_create_name_required">نامی وارد کنید.</string>
     <string name="theme_create_duplicate">طرحی با این نام از قبل وجود دارد. نام دیگری انتخاب کنید.</string>
     <string name="theme_create_save">ذخیره</string>
-    <string name="theme_create_save_failed">‏SandFly نتوانست طرح را ذخیره کند.</string>
+    <string name="theme_create_save_failed">‏Meridian نتوانست طرح را ذخیره کند.</string>
     <string name="theme_create_discard_title">این طرح کنار گذاشته شود؟</string>
     <string name="theme_create_discard">کنار گذاشتن</string>
     <string name="theme_create_keep_editing">ادامه ویرایش</string>

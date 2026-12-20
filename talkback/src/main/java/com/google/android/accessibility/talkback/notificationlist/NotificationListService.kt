@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -40,7 +40,7 @@ import com.google.android.accessibility.utils.SharedPreferencesUtils
 
 /**
  * Receives the notifications for [NotificationList]. Android binds it while the user has given
- * Backtalk notification access. It unbinds itself while the list is turned off, and the list binds
+ * Meridian notification access. It unbinds itself while the list is turned off, and the list binds
  * it again when it opens.
  */
 class NotificationListService : NotificationListenerService() {
@@ -245,9 +245,9 @@ class NotificationListService : NotificationListenerService() {
     private const val MAX_POSTED_KEYS = 500
 
     /**
-     * Whether the listener is needed: for SandFly's notification list, or to stop reading a
-     * notification that goes away. Only while SandFly is on: a bound listener keeps SandFly's
-     * process running, and with it, the audio and speech engine it held, after SandFly is turned
+     * Whether the listener is needed: for Meridian's notification list, or to stop reading a
+     * notification that goes away. Only while Meridian is on: a bound listener keeps Meridian's
+     * process running, and with it, the audio and speech engine it held, after Meridian is turned
      * off, which can leave another screen reader turned on then silent.
      */
     fun isNeeded(context: Context): Boolean =
@@ -263,13 +263,13 @@ class NotificationListService : NotificationListenerService() {
               it.getBoolean(SpokenSchedules.KEY_SUMMARY_DAILY, false)
           })
 
-    /** Connects the listener when SandFly starts, if it is needed. */
+    /** Connects the listener when Meridian starts, if it is needed. */
     @JvmStatic
     fun onSandFlyStarted(context: Context) {
       if (instance == null && isNeeded(context)) rebind(context)
     }
 
-    /** Disconnects the listener when SandFly stops. */
+    /** Disconnects the listener when Meridian stops. */
     @JvmStatic
     fun onSandFlyStopped() {
       rebindHandler.removeCallbacksAndMessages(null)
@@ -286,7 +286,7 @@ class NotificationListService : NotificationListenerService() {
       instance?.checkLater() ?: rebind(context)
     }
 
-    /** Whether the user gave SandFly notification access. */
+    /** Whether the user gave Meridian notification access. */
     fun isAccessGranted(context: Context): Boolean = NotificationList.isAccessGranted(context)
 
     fun rebind(context: Context) {

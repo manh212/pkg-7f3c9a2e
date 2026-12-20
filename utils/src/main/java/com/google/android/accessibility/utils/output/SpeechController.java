@@ -141,9 +141,9 @@ public interface SpeechController {
   int UTTERANCE_GROUP_SCREEN_MAGNIFICATION = 4;
   int UTTERANCE_GROUP_CONTENT_CHANGE = 5;
   int UTTERANCE_GROUP_CONTENT_HINTS = 6;
-  // Backtalk: speech that other apps ask for, so that it can be replaced or stopped on its own.
+  // Meridian: speech that other apps ask for, so that it can be replaced or stopped on its own.
   int UTTERANCE_GROUP_OTHER_APPS = 7;
-  // SandFly: notifications being read, so that a shake or a newer notification can stop them.
+  // Meridian: notifications being read, so that a shake or a newer notification can stop them.
   int UTTERANCE_GROUP_NOTIFICATIONS = 8;
   // Camera descriptions can be stopped without cutting off the newly focused screen.
   int UTTERANCE_GROUP_LIVE_RECOGNITION = 9;

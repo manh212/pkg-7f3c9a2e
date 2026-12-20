@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -93,9 +93,9 @@ class ThemeFeedback(
 }
 
 /**
- * Sound themes: sets of sounds, vibrations and settings that replace Backtalk's own. Backtalk's
- * own sounds are the Backtalk theme, which is always there. Any theme can have sounds of the
- * person's own, so the Backtalk theme is where single sounds are replaced without installing
+ * Sound themes: sets of sounds, vibrations and settings that replace Meridian's own. Meridian's
+ * own sounds are the Meridian theme, which is always there. Any theme can have sounds of the
+ * person's own, so the Meridian theme is where single sounds are replaced without installing
  * anything.
  *
  * Each theme is a folder in the app's device protected storage, so it plays before the first
@@ -158,7 +158,7 @@ object SoundThemes {
   // ---------------------------------------------------------------------------------------------
   // Installed themes
 
-  /** The installed themes, Backtalk's first and then by name. */
+  /** The installed themes, Meridian's first and then by name. */
   @JvmStatic
   fun installed(context: Context): List<SoundTheme> {
     removeOrphanDraftPreferences(context)
@@ -191,7 +191,7 @@ object SoundThemes {
 
   /**
    * The installed themes as the settings backup carries them: each theme's files, with
-   * its id. Backtalk's own theme rides along only when the user changed it — its
+   * its id. Meridian's own theme rides along only when the user changed it — its
    * directory only exists then. The theme in use rides the settings file's preferences.
    */
   fun backupJson(context: Context): String {
@@ -207,7 +207,7 @@ object SoundThemes {
    * Replaces the installed themes with the ones in a settings backup. Every theme is
    * read first, so a bad backup changes nothing.
    */
-  fun restoreBackup(context: Context, json: String): Boolean {
+  fun restoreBackup(context: Context, json: String, merge: Boolean = false): Boolean {
     val wanted = LinkedHashMap<String, List<Pair<String, ByteArray>>>()
     try {
       val themes = JSONArray(json)
@@ -224,8 +224,10 @@ object SoundThemes {
       return false
     }
     val directory = themesDirectory(context)
-    for (dir in directory.listFiles().orEmpty().filter { it.isDirectory && !isDraft(it.name) }) {
-      if (dir.name !in wanted) dir.deleteRecursively()
+    if (!merge) {
+      for (dir in directory.listFiles().orEmpty().filter { it.isDirectory && !isDraft(it.name) }) {
+        if (dir.name !in wanted) dir.deleteRecursively()
+      }
     }
     for ((id, files) in wanted) {
       if (!FileTreeBackup.write(File(directory, id), files)) return false
@@ -233,7 +235,7 @@ object SoundThemes {
     return true
   }
 
-  /** The theme in use, or Backtalk's if the one in use is gone. */
+  /** The theme in use, or Meridian's if the one in use is gone. */
   @JvmStatic
   fun active(context: Context, prefs: SharedPreferences): SoundTheme {
     migrateDefault(context, prefs)
@@ -263,7 +265,7 @@ object SoundThemes {
 
   /**
    * The theme whose sounds and settings [prefs] change: the theme in use, or a draft. A draft that
-   * is gone is never replaced by Backtalk's theme, so that its changes cannot go there.
+   * is gone is never replaced by Meridian's theme, so that its changes cannot go there.
    */
   @Throws(IOException::class)
   private fun edited(context: Context, prefs: SharedPreferences): SoundTheme {
@@ -317,7 +319,7 @@ object SoundThemes {
     theme.defaults?.takeUnless { theme.isBuiltIn && OriginalFeatureSounds.preserveDefault(item.key) }
       ?.listFiles()?.firstOrNull { keyOfFile(it.name) == item.key }
 
-  /** The custom sound of [item] in the theme in use, or null if it plays Backtalk's sound. */
+  /** The custom sound of [item] in the theme in use, or null if it plays Meridian's sound. */
   @JvmStatic
   fun soundFile(context: Context, prefs: SharedPreferences, item: FeedbackItem): File? {
     val theme = edited(context, prefs)
@@ -477,7 +479,7 @@ object SoundThemes {
     storage.deleteSharedPreferences(name)
   }
 
-  /** Removes the theme [id], and puts Backtalk's theme in use if it was in use. */
+  /** Removes the theme [id], and puts Meridian's theme in use if it was in use. */
   @JvmStatic
   fun delete(context: Context, prefs: SharedPreferences, id: String) {
     if (BuiltInSoundThemes.contains(id)) return
@@ -520,7 +522,7 @@ object SoundThemes {
     changed(prefs)
   }
 
-  /** Makes [item] play Backtalk's sound again in the theme in use. */
+  /** Makes [item] play Meridian's sound again in the theme in use. */
   fun removeSound(context: Context, prefs: SharedPreferences, item: FeedbackItem) {
     val theme = edited(context, prefs)
     soundFiles(theme)[item.key]?.takeIf { it.parentFile == theme.directory }?.delete()
@@ -530,7 +532,7 @@ object SoundThemes {
     changed(prefs)
   }
 
-  /** Makes every item play Backtalk's sound again in the theme in use. */
+  /** Makes every item play Meridian's sound again in the theme in use. */
   fun removeAllSounds(context: Context, prefs: SharedPreferences) {
     val theme = edited(context, prefs)
     soundFiles(theme).values.filter { it.parentFile == theme.directory }.forEach { it.delete() }
@@ -735,7 +737,7 @@ object SoundThemes {
 
   /**
    * The folder name of a theme, from its name, so that a theme of the same name replaces it. It is
-   * never Backtalk's own.
+   * never Meridian's own.
    */
   @JvmStatic
   fun idFor(name: String): String {

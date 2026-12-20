@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -179,7 +179,7 @@ object VolumeKeyManager {
     press.screenOff = isScreenOff(service)
     press.touching = service.wasTouchInteracting(eventTime, service.isTouchInteracting())
     press.speechVolume = service.shouldAdjustSpeechVolumeWhileSpeaking()
-    press.managed = prefs.getBoolean(KEY_MANAGED, false)
+    press.managed = prefs.getBoolean(KEY_MANAGED, true)
     val state = stateOf(press)
     // Multi-press is on exactly when a multi-press action is assigned for this
     // key in this state; there is no separate multi-press switch.
@@ -495,7 +495,7 @@ object VolumeKeyManager {
     val screenOff = isScreenOff(service)
     val screenTransitionedFromOff = press.screenOff && !screenOff
     val stateMatches = screenTransitionedFromOff || (locked == press.locked && screenOff == press.screenOff)
-    return prefs.getBoolean(KEY_MANAGED, false) != press.managed ||
+    return prefs.getBoolean(KEY_MANAGED, true) != press.managed ||
       (!screenTransitionedFromOff && anyMultiAssigned(prefs, press.isUp, stateOf(locked, screenOff)) != press.multi) ||
       (service.isPhoneCallActive() && !isRingingCallAnsweredBy(service, press.isUp)) ||
       isAlarmRinging(service) ||
@@ -573,7 +573,7 @@ object VolumeKeyManager {
   fun hasCommand(service: TalkBackService, isUp: Boolean, command: String): Boolean {
     val prefs = SharedPreferencesUtils.getSharedPreferences(service)
     val state = stateOf(isKeyguardLocked(service), isScreenOff(service))
-    if (prefs.getBoolean(KEY_MANAGED, false)) {
+    if (prefs.getBoolean(KEY_MANAGED, true)) {
       if (prefs.getString(pressKey(isUp, state), ACTION_UNASSIGNED) == command ||
         prefs.getString(shortHoldKey(isUp, state), ACTION_UNASSIGNED) == command ||
         prefs.getString(longHoldKey(isUp, state), ACTION_UNASSIGNED) == command) {

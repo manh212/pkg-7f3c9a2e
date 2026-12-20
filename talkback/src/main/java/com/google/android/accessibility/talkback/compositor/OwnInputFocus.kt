@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -20,7 +20,7 @@ import android.os.SystemClock
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 
 /**
- * The item SandFly gave input focus to after moving its own focus there and speaking it, as Tab
+ * The item Meridian gave input focus to after moving its own focus there and speaking it, as Tab
  * does: the app's input focus event for it would say it again. Main thread.
  */
 object OwnInputFocus {
@@ -30,7 +30,7 @@ object OwnInputFocus {
   private var node: AccessibilityNodeInfoCompat? = null
   private var time = 0L
 
-  /** Notes that SandFly is about to give [node] input focus, having already spoken it. */
+  /** Notes that Meridian is about to give [node] input focus, having already spoken it. */
   @JvmStatic
   fun note(node: AccessibilityNodeInfoCompat) {
     this.node = node
@@ -38,7 +38,7 @@ object OwnInputFocus {
   }
 
   /**
-   * Whether [source], the item of an input focus event, is the one SandFly gave input focus to
+   * Whether [source], the item of an input focus event, is the one Meridian gave input focus to
    * just before. Answers true once.
    */
   @JvmStatic

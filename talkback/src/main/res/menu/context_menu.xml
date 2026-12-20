@@ -35,42 +35,42 @@
       android:title="@string/title_favorites" />
   <item
       android:id="@+id/clipboard_history"
-      android:orderInCategory="15"
+      android:orderInCategory="16"
       android:title="@string/title_clipboard_history" />
   <item
       android:id="@+id/verbosity"
-      android:orderInCategory="13"
+      android:orderInCategory="17"
       android:title="@string/title_pref_group_speech" />
   <item
       android:id="@+id/audio_ducking"
-      android:orderInCategory="16"
+      android:orderInCategory="20"
       android:title="@string/title_pref_use_audio_focus" />
   <item
       android:id="@+id/sound_feedback"
-      android:orderInCategory="17"
+      android:orderInCategory="21"
       android:title="@string/title_pref_soundback" />
   <item
       android:id="@+id/vibration_feedback"
-      android:orderInCategory="18"
+      android:orderInCategory="22"
       android:title="@string/title_pref_vibration" />
   <item
       android:id="@+id/screen_search"
-      android:orderInCategory="19"
+      android:orderInCategory="25"
       android:title="@string/title_show_screen_search" />
   <item
       android:id="@+id/voice_commands"
-      android:orderInCategory="21"
+      android:orderInCategory="28"
       android:title="@string/title_show_voice_commands" />
   <item
       android:id="@+id/show_keyboard_shortcuts"
-      android:orderInCategory="22"
+      android:orderInCategory="29"
       android:title="@string/title_show_keyboard_shortcuts" />
   <item
-      android:id="@+id/talkback_settings"
-      android:orderInCategory="23"
-      android:title="@string/talkback_show_talkback_settings" />
-  <item
       android:id="@+id/tts_settings"
-      android:orderInCategory="24"
+      android:orderInCategory="98"
       android:title="@string/tts_preferences_title" />
+  <item
+      android:id="@+id/talkback_settings"
+      android:orderInCategory="99"
+      android:title="@string/talkback_show_talkback_settings" />
 </menu>

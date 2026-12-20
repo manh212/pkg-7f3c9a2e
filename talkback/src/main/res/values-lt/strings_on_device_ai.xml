@@ -51,7 +51,7 @@
     <string name="on_device_ai_import_done">Modelis įdiegtas</string>
     <string name="on_device_ai_import_failed">Šis failas nėra palaikomas Gemma 4 modelio failas.</string>
     <string name="pref_on_device_ai_timeout">Atsakymų laiko riba</string>
-    <string name="pref_on_device_ai_timeout_summary">%1$s. Po tiek laiko SandFly nustoja laukti. „Aprašykite ekraną“ trunka ilgiau nei „Vaizdo apibūdinimas“.</string>
+    <string name="pref_on_device_ai_timeout_summary">%1$s. Po tiek laiko Meridian nustoja laukti. „Aprašykite ekraną“ trunka ilgiau nei „Vaizdo apibūdinimas“.</string>
     <string name="on_device_ai_choose_timeout">Atsakymų laiko riba</string>
     <plurals name="on_device_ai_timeout_minutes">
         <item quantity="one">%1$d minutė</item>

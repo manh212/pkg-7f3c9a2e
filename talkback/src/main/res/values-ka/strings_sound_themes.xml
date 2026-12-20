@@ -3,8 +3,8 @@
     <string name="title_pref_sound_themes">ხმოვანი თემები</string>
     <string name="summary_pref_sound_themes">ხმებისა და ვიბრაციების ნაკრებები, ცალკეული ხმების ჩანაცვლება საკუთარით, „მართვის ელემენტების ხმები და ვიბრაციები“ და 3D აუდიო.</string>
     <string name="sound_themes_installed_category">დაინსტალირებული თემები</string>
-    <string name="sound_theme_backtalk">SandFly</string>
-    <string name="sound_theme_backtalk_description">SandFly-ის ხმები და ვიბრაციები, ასევე თქვენი საკუთარი ხმები.</string>
+    <string name="sound_theme_backtalk">Meridian</string>
+    <string name="sound_theme_backtalk_description">Meridian-ის ხმები და ვიბრაციები, ასევე თქვენი საკუთარი ხმები.</string>
     <string name="sound_theme_in_use">გამოიყენება</string>
     <string name="sound_theme_by">ავტორი: <xliff:g id="author" example="Bryan Smart">%1$s</xliff:g></string>
     <string name="sound_theme_license">ლიცენზია: <xliff:g id="license" example="GPL-2.0">%1$s</xliff:g></string>
@@ -28,16 +28,16 @@
         <item quantity="one">შენახულია თემა <xliff:g id="count" example="1">%d</xliff:g> ხმით.</item>
         <item quantity="other">შენახულია თემა <xliff:g id="count" example="13">%d</xliff:g> ხმით.</item>
     </plurals>
-    <string name="sound_theme_export_failed">SandFly თემის ფაილის შენახვა ვერ მოხერხდა.</string>
+    <string name="sound_theme_export_failed">Meridian თემის ფაილის შენახვა ვერ მოხერხდა.</string>
     <string name="sound_theme_no_picker">ამ მოწყობილობაზე ფაილების ასარჩევად აპი არ არის.</string>
     <string name="sound_theme_settings_category"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g>-ის პარამეტრები</string>
     <string name="title_pref_theme_sounds">ხმები</string>
     <string name="summary_pref_theme_sounds">შეცვალეთ ამ თემის ნებისმიერი ხმა თქვენი საკუთარი ხმის ფაილით.</string>
     <string name="sound_themes_install_category">თემის ინსტალაცია</string>
     <string name="title_pref_sound_theme_install_file">ფაილიდან</string>
-    <string name="summary_pref_sound_theme_install_file">თემის ფაილი ZIP ფაილია. მისი გახსნა SandFly-ით ან SandFly-ისთვის გაზიარება სხვა აპიდანაც შეგიძლიათ.</string>
+    <string name="summary_pref_sound_theme_install_file">თემის ფაილი ZIP ფაილია. მისი გახსნა Meridian-ით ან Meridian-ისთვის გაზიარება სხვა აპიდანაც შეგიძლიათ.</string>
     <string name="title_pref_sound_theme_install_link">ლინკიდან</string>
-    <string name="summary_pref_sound_theme_install_link">ბმული თემის ფაილზე ან GitHub-ის საცავზე, რომელშიც თემაა. ბმულის SandFly-ისთვის გაზიარება ბრაუზერიდანაც შეგიძლიათ.</string>
+    <string name="summary_pref_sound_theme_install_link">ბმული თემის ფაილზე ან GitHub-ის საცავზე, რომელშიც თემაა. ბმულის Meridian-ისთვის გაზიარება ბრაუზერიდანაც შეგიძლიათ.</string>
     <string name="title_pref_sound_theme_install_source">წყაროდან</string>
     <string name="summary_pref_sound_theme_install_source">თემის ფაილები საცავში GitHub, GitLab, Codeberg, Gitea ან Bitbucket-ზე.</string>
     <string name="sound_theme_sources">ხმის თემის წყაროები</string>
@@ -56,15 +56,15 @@
     <string name="sound_theme_installed"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> დაინსტალირდა.</string>
     <string name="sound_theme_installed_in_use"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> დაყენდა და ახლა გამოიყენება.</string>
     <string name="sound_theme_install_nothing">არ არის დასაყენებელი ხმის თემა.</string>
-    <string name="sound_theme_install_not_a_theme">ეს არ არის ხმის თემა, რომელსაც SandFly გამოიყენებს: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>.</string>
-    <string name="sound_theme_install_failed">SandFly ხმის თემის დაყენება ვერ მოხერხდა. <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
+    <string name="sound_theme_install_not_a_theme">ეს არ არის ხმის თემა, რომელსაც Meridian გამოიყენებს: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>.</string>
+    <string name="sound_theme_install_failed">Meridian ხმის თემის დაყენება ვერ მოხერხდა. <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
     <string name="sound_theme_install_https_only">ხმოვანი თემების ბმულები უნდა დაიწყოს https-ით.</string>
     <string name="title_pref_theme_sounds_of"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> ხმები</string>
-    <string name="title_pref_theme_sounds_reset">SandFly-ის ხმების გამოყენება ყველაფრისთვის</string>
-    <string name="theme_sounds_reset_confirm">წაიშალოს ამ თემის ყველა ხმა და გამოყენებულ იქნეს SandFly-ის საკუთარი ხმები?</string>
+    <string name="title_pref_theme_sounds_reset">Meridian-ის ხმების გამოყენება ყველაფრისთვის</string>
+    <string name="theme_sounds_reset_confirm">წაიშალოს ამ თემის ყველა ხმა და გამოყენებულ იქნეს Meridian-ის საკუთარი ხმები?</string>
     <string name="theme_sounds_reset_button">ამოღება</string>
     <string name="theme_sounds_category">ხმები</string>
-    <string name="theme_sound_summary_default">SandFly-ის ხმა</string>
+    <string name="theme_sound_summary_default">Meridian-ის ხმა</string>
     <string name="theme_sound_summary_custom">თემის ხმა</string>
     <string name="theme_sound_summary_none">ხმა არ არის. ისმის ფოკუსის ხმა.</string>
     <string name="theme_sound_summary_android_keyboard">Android კლავიატურის ხმა</string>
@@ -75,9 +75,9 @@
     <string name="theme_sound_none">ხმის გარეშე</string>
     <string name="theme_sound_summary_no_sound">ხმის გარეშე</string>
     <string name="theme_sound_action_set_none">უხმოდ დაყენება</string>
-    <string name="theme_sound_use_default">SandFly-ის ხმის გამოყენება</string>
+    <string name="theme_sound_use_default">Meridian-ის ხმის გამოყენება</string>
     <string name="theme_sound_remove">ხმის ამოღება</string>
     <string name="theme_sound_too_large">ეს ფაილი ძალიან დიდია. ხმა შეიძლება იყოს 5 მბ-მდე.</string>
-    <string name="theme_sound_not_audio">SandFly ამ ფაილს ვერ უკრავს. აირჩიეთ WAV, OGG, MP3 ან FLAC ხმა.</string>
-    <string name="theme_sound_failed">SandFly-მ ვერ წაიკითხა ეს ფაილი.</string>
+    <string name="theme_sound_not_audio">Meridian ამ ფაილს ვერ უკრავს. აირჩიეთ WAV, OGG, MP3 ან FLAC ხმა.</string>
+    <string name="theme_sound_failed">Meridian-მ ვერ წაიკითხა ეს ფაილი.</string>
 </resources>

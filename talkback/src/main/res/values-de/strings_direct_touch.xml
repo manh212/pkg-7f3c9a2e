@@ -5,7 +5,7 @@
     <string name="direct_touch_tile_label">Direkte Berührung</string>
     <string name="title_pref_direct_touch">Direkte Berührung</string>
     <string name="pref_direct_touch_master">Direkte Berührung</string>
-    <string name="pref_direct_touch_master_summary">Berührungen direkt an die unten ausgewählten Apps weitergeben und bei Dialogfeldern, Textfeldern, der Tastatur und Systembildschirmen wieder an SandFly übergeben.</string>
+    <string name="pref_direct_touch_master_summary">Berührungen direkt an die unten ausgewählten Apps weitergeben und bei Dialogfeldern, Textfeldern, der Tastatur und Systembildschirmen wieder an Meridian übergeben.</string>
     <string name="pref_direct_touch_speech">Ansagen, wenn sich die direkte Berührung ändert</string>
     <string name="pref_direct_touch_haptics">Vibrieren, wenn sich die direkte Berührung ändert</string>
     <string name="pref_direct_touch_backup">Einstellungen sichern</string>

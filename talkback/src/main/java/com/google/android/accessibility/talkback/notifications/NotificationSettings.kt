@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -50,7 +50,7 @@ enum class QueueBehavior {
   }
 }
 
-/** What happens to a notification that arrives while SandFly is reading something else. */
+/** What happens to a notification that arrives while Meridian is reading something else. */
 enum class BusyBehavior {
   NOW,
   AFTER,
@@ -80,7 +80,7 @@ enum class HeadphoneMode {
   ONLY_WITHOUT;
 
   companion object {
-    fun of(name: String?): HeadphoneMode = entries.firstOrNull { it.name == name } ?: ONLY_WITHOUT
+    fun of(name: String?): HeadphoneMode = entries.firstOrNull { it.name == name } ?: ALWAYS
   }
 }
 
@@ -128,7 +128,7 @@ data class AppSettings(
   /** Speech format for the app, or empty for the general one. */
   val format: String = "",
   /**
-   * The ID of the voice profile the app's notifications are read with, empty for SandFly's voice,
+   * The ID of the voice profile the app's notifications are read with, empty for Meridian's voice,
    * or null for the general voice.
    */
   val voiceProfile: String? = null,
@@ -255,7 +255,7 @@ data class Replacement(
 
 /**
  * Every setting for reading notifications, read once for each notification. Defaults keep
- * SandFly reading notifications as it always has: the type, title and text, of every app.
+ * Meridian reading notifications as it always has: the type, title and text, of every app.
  */
 data class NotificationSettings(
   val enabled: Boolean = true,
@@ -263,7 +263,7 @@ data class NotificationSettings(
   val format: String = DEFAULT_FORMAT,
   val privateFormat: String = DEFAULT_PRIVATE_FORMAT,
   val detectLanguage: Boolean = false,
-  /** The voice profile notifications are read with, or empty for SandFly's own voice. */
+  /** The voice profile notifications are read with, or empty for Meridian's own voice. */
   val voiceProfile: String = "",
   val audioStream: String = "",
   val soundBefore: Boolean = true,
@@ -283,7 +283,7 @@ data class NotificationSettings(
   val removeEmoji: Boolean = false,
   val lowercase: Boolean = false,
   val separateDigits: Boolean = true,
-  val minDigits: Int = 3,
+  val minDigits: Int = 4,
   val digitSeparator: String = " ",
   val urls: UrlHandling = UrlHandling.DOMAIN,
   val urlText: String = "",
@@ -293,13 +293,13 @@ data class NotificationSettings(
   val maxSeconds: Int = 0,
   val skipEmpty: Boolean = false,
   // Kinds of notifications.
-  val skipOngoing: Boolean = false,
+  val skipOngoing: Boolean = true,
   val skipForegroundService: Boolean = false,
   val skipLowPriority: Boolean = false,
   val skipSystem: Boolean = false,
   val skipMedia: Boolean = true,
   val skipGroupSummaries: Boolean = false,
-  val skipProgress: Boolean = false,
+  val skipProgress: Boolean = true,
   // Repeats.
   val repeatSeconds: Int = 0,
   val numbersAlike: Boolean = false,
@@ -310,7 +310,7 @@ data class NotificationSettings(
   val whenScreenOn: Boolean = true,
   val whenScreenOff: Boolean = false,
   val whenLocked: Boolean = true,
-  val headphones: HeadphoneMode = HeadphoneMode.ONLY_WITHOUT,
+  val headphones: HeadphoneMode = HeadphoneMode.ALWAYS,
   val honourSilent: Boolean = false,
   val honourVibrate: Boolean = false,
   val media: MediaBehavior = MediaBehavior.READ,
@@ -349,7 +349,7 @@ data class NotificationSettings(
     const val DEFAULT_FORMAT = "{category}, {title}, {text}"
     const val DEFAULT_PRIVATE_FORMAT = "{app}"
 
-    /** The keys of the settings, all in SandFly's default preferences. */
+    /** The keys of the settings, all in Meridian's default preferences. */
     object Keys {
       const val ENABLED = "pref_speak_notifications"
       const val FORMAT = "pref_notification_format"
@@ -505,7 +505,7 @@ data class NotificationSettings(
      * read gives [default].
      */
     /**
-     * Whether notifications are read while the screen is off. SandFly drops every other event
+     * Whether notifications are read while the screen is off. Meridian drops every other event
      * then, and these too when this is off.
      */
     @JvmStatic

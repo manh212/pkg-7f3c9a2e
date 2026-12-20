@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -103,18 +103,20 @@ public final class SelectorGroupManager {
     SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(context);
     if (!prefs.getBoolean(context.getString(INITIALIZED_KEY_RES), false)) {
       List<Group> groups = defaultGroups(context, prefs);
-      String currentItem = selectedItemId(context, prefs);
-      String currentGroup = groupContaining(groups, currentItem);
-      if (currentGroup == null) {
-        currentGroup = firstEnabledId(groups);
-      }
+      String currentGroup = firstEnabledId(groups);
+      String firstItem =
+          groups.isEmpty() || groups.get(0).items.isEmpty()
+              ? selectedItemId(context, prefs)
+              : groups.get(0).items.get(0);
       prefs.edit()
           .putString(context.getString(GROUPS_KEY_RES), serialize(groups))
           .putString(context.getString(CURRENT_GROUP_KEY_RES), currentGroup)
           .putBoolean(context.getString(INITIALIZED_KEY_RES), true)
+          .putBoolean("pref_clipboard_history_control_added", true)
+          .putBoolean("pref_gesture_profile_control_added", true)
           .apply();
-      if (!TextUtils.isEmpty(currentItem)) {
-        rememberItem(context, currentGroup, currentItem);
+      if (!TextUtils.isEmpty(firstItem)) {
+        rememberItem(context, currentGroup, firstItem);
       }
       resetThreeFingerGestures(context, prefs);
     } else {
@@ -395,18 +397,20 @@ public final class SelectorGroupManager {
   public static void resetGroups(Context context) {
     SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(context);
     List<Group> groups = defaultGroups(context, prefs);
-    String currentItem = selectedItemId(context, prefs);
-    String currentGroup = groupContaining(groups, currentItem);
-    if (currentGroup == null) {
-      currentGroup = firstEnabledId(groups);
-    }
+    String currentGroup = firstEnabledId(groups);
+    String firstItem =
+        groups.isEmpty() || groups.get(0).items.isEmpty()
+            ? selectedItemId(context, prefs)
+            : groups.get(0).items.get(0);
     prefs.edit()
         .putString(context.getString(GROUPS_KEY_RES), serialize(groups))
         .putString(context.getString(CURRENT_GROUP_KEY_RES), currentGroup)
+        .putBoolean("pref_clipboard_history_control_added", true)
+        .putBoolean("pref_gesture_profile_control_added", true)
         .remove(context.getString(LAST_ITEMS_KEY_RES))
         .apply();
-    if (!TextUtils.isEmpty(currentItem)) {
-      rememberItem(context, currentGroup, currentItem);
+    if (!TextUtils.isEmpty(firstItem)) {
+      rememberItem(context, currentGroup, firstItem);
     }
   }
 
@@ -511,38 +515,43 @@ public final class SelectorGroupManager {
 
   private static List<Group> defaultGroups(Context context, SharedPreferences prefs) {
     ArrayList<String> reading = new ArrayList<>();
-    ArrayList<String> web = new ArrayList<>();
+    addDefaultSetting(reading, context, SelectorController.Setting.GRANULARITY_CHARACTERS);
+    addDefaultSetting(reading, context, SelectorController.Setting.GRANULARITY_WORDS);
+    addDefaultSetting(reading, context, SelectorController.Setting.GRANULARITY_LINES);
+    addDefaultSetting(reading, context, SelectorController.Setting.GRANULARITY_HEADINGS);
+    addDefaultSetting(reading, context, SelectorController.Setting.GRANULARITY_LINKS);
+    addDefaultSetting(reading, context, SelectorController.Setting.GRANULARITY_CONTROLS);
+    addDefaultSetting(reading, context, SelectorController.Setting.ACTIONS);
+
     ArrayList<String> special = new ArrayList<>();
-    ArrayList<String> userItems = new ArrayList<>();
-    for (SelectorController.Setting setting : orderedSettings(context, prefs)) {
-      if (setting == SelectorController.Setting.VERBOSITY) {
-        continue;
-      }
-      String id = itemId(context, setting);
-      if (isWebSetting(setting)) {
-        web.add(id);
-      } else if (isSpecialSetting(setting)) {
-        special.add(id);
-      } else {
-        reading.add(id);
-      }
-      if (prefs.getBoolean(id, context.getResources().getBoolean(setting.defaultValueResId))) {
-        userItems.add(id);
-      }
-    }
-    for (ScriptReadingControl control : Scripts.readingControls()) {
-      userItems.add(SCRIPT_ITEM_PREFIX + control.getKey());
-    }
+    addDefaultSetting(special, context, SelectorController.Setting.SPEECH_RATE);
+    addDefaultSetting(special, context, SelectorController.Setting.SPEECH_VOLUME);
+    addDefaultSetting(special, context, SelectorController.Setting.LANGUAGE);
+    addDefaultSetting(special, context, SelectorController.Setting.SWITCH_VOICE_PROFILE);
+    addDefaultSetting(special, context, SelectorController.Setting.COPY_MODE);
+    addDefaultSetting(special, context, SelectorController.Setting.SOUND_MODE);
+
+    ArrayList<String> web = new ArrayList<>();
+    addDefaultSetting(web, context, SelectorController.Setting.GRANULARITY_HEADINGS);
+    addDefaultSetting(web, context, SelectorController.Setting.GRANULARITY_LINKS);
+    addDefaultSetting(web, context, SelectorController.Setting.GRANULARITY_WEB_EDITFIELDS);
+    addDefaultSetting(web, context, SelectorController.Setting.GRANULARITY_WEB_BUTTONS);
+    addDefaultSetting(web, context, SelectorController.Setting.GRANULARITY_WEB_LANDMARKS);
+
     ArrayList<Group> groups = new ArrayList<>();
     groups.add(new Group(GROUP_READING, context.getString(R.string.selector_group_reading), true, reading));
-    groups.add(new Group(GROUP_WEB, context.getString(R.string.selector_group_web), true, web));
     groups.add(new Group(GROUP_SPECIAL, context.getString(R.string.selector_group_special), true, special));
-    if (!userItems.isEmpty()) {
-      groups.add(
-          new Group(USER_GROUP_ID, context.getString(R.string.selector_group_user), true, userItems));
-    }
+    groups.add(new Group(GROUP_WEB, context.getString(R.string.selector_group_web), true, web));
     groups.removeIf(group -> group.items.isEmpty());
     return groups;
+  }
+
+  private static void addDefaultSetting(
+      List<String> target, Context context, SelectorController.Setting setting) {
+    String id = itemId(context, setting);
+    if (!TextUtils.isEmpty(id) && !target.contains(id)) {
+      target.add(id);
+    }
   }
 
   private static List<SelectorController.Setting> orderedSettings(
@@ -684,7 +693,7 @@ public final class SelectorGroupManager {
   }
 
   /**
-   * One-shot append of the Clipboard history reading control (SandFly 0.6.0 #10) to existing
+   * One-shot append of the Clipboard history reading control (Meridian 0.6.0 #10) to existing
    * installs' selector groups. Fresh installs get the control through defaultGroups(), but
    * groups already initialized never pick up a new setting otherwise. Same shape as
    * appendGestureProfileControl: a once-only flag, a contains check, and the control added to

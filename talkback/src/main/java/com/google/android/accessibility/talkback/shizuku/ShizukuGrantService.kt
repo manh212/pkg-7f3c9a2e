@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -41,7 +41,7 @@ import kotlin.system.exitProcess
  * runs only the commands in [ShizukuGrants.Grant], for a package name that it checks, and in
  * [ShizukuCommand], with an argument that it checks.
  *
- * Shizuku gives it a [Context] of SandFly's package, from which it makes one of the shell's, for
+ * Shizuku gives it a [Context] of Meridian's package, from which it makes one of the shell's, for
  * the calls to Android that have no shell command. Android's own shell commands use hidden APIs
  * in the same kind of process, so they are open to it too.
  */
@@ -139,7 +139,7 @@ class ShizukuGrantService(private val context: Context?) : IShizukuGrants.Stub()
   private var tethering: Any? = null
 
   /**
-   * A TetheringManager that calls as the shell. Android's own would name SandFly's package, which
+   * A TetheringManager that calls as the shell. Android's own would name Meridian's package, which
    * the tethering service refuses from the shell's user ID, so this one gets a context that names
    * the shell's package.
    */
@@ -240,14 +240,14 @@ class ShizukuGrantService(private val context: Context?) : IShizukuGrants.Stub()
     try {
       watcher.onClipText(text)
     } catch (e: Exception) {
-      // SandFly has stopped.
+      // Meridian has stopped.
       watchClipboard(null)
     }
   }
 
   /**
    * A ClipboardManager that calls as the shell, which may read the clipboard in the background.
-   * Android's own would name SandFly's package, which the clipboard service refuses from the
+   * Android's own would name Meridian's package, which the clipboard service refuses from the
    * shell's user ID. Its listeners run on a thread of their own.
    */
   private fun shellClipboard(): ClipboardManager? {
@@ -287,7 +287,7 @@ class ShizukuGrantService(private val context: Context?) : IShizukuGrants.Stub()
     }
     // No -p (inherit from the installed package): the caller gives the complete APKs, and
     // inheriting fails a version upgrade because the inherited files are the old version's.
-    // Only for SandFly's own user: pm installs for every user by default, which would add SandFly
+    // Only for Meridian's own user: pm installs for every user by default, which would add Meridian
     // to a work profile, private space and other users.
     val user = (Binder.getCallingUid() / PER_USER_RANGE).toString()
     val create = shell(listOf("pm", "install-create", "-r", "--user", user, "-i", installer), null)

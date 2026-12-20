@@ -8,7 +8,7 @@
     <string name="theme_create_name_required">একটি নাম লিখুন।</string>
     <string name="theme_create_duplicate">এই নামে একটি থিম আগে থেকেই আছে। অন্য নাম বেছে নিন।</string>
     <string name="theme_create_save">সেভ করুন</string>
-    <string name="theme_create_save_failed">SandFly থিম সেভ করতে পারেনি।</string>
+    <string name="theme_create_save_failed">Meridian থিম সেভ করতে পারেনি।</string>
     <string name="theme_create_discard_title">এই থিম বাতিল করবেন?</string>
     <string name="theme_create_discard">বাতিল করুন</string>
     <string name="theme_create_keep_editing">এডিট করা চালিয়ে যান</string>

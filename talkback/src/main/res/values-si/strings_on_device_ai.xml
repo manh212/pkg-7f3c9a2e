@@ -49,7 +49,7 @@
     <string name="on_device_ai_import_done">ආකෘතිය ස්ථාපනය කර ඇත</string>
     <string name="on_device_ai_import_failed">එම ගොනුව සහය දක්වන Gemma 4 මාදිලි ගොනුවක් නොවේ.</string>
     <string name="pref_on_device_ai_timeout">පිළිතුරු සඳහා කාල සීමාව</string>
-    <string name="pref_on_device_ai_timeout_summary">%1$s. මෙපමණ කාලයකට පසු SandFly බලා සිටීම නවත්වයි. “තිරය ​​විස්තර කරන්න” සඳහා “රූපය විස්තර කරන්න” ට වඩා වැඩි කාලයක් ගතවේ.</string>
+    <string name="pref_on_device_ai_timeout_summary">%1$s. මෙපමණ කාලයකට පසු Meridian බලා සිටීම නවත්වයි. “තිරය ​​විස්තර කරන්න” සඳහා “රූපය විස්තර කරන්න” ට වඩා වැඩි කාලයක් ගතවේ.</string>
     <string name="on_device_ai_choose_timeout">පිළිතුරු සඳහා කාල සීමාව</string>
     <plurals name="on_device_ai_timeout_minutes">
         <item quantity="one">%1$d විනාඩි</item>

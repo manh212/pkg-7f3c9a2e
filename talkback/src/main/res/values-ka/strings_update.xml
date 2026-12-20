@@ -5,18 +5,18 @@
     <string name="title_pref_auto_update_check">განახლებების ავტომატური შემოწმება</string>
     <string name="summary_pref_auto_update_check">ამოწმებს დღეში ერთხელ და აჩვენებს შეტყობინებას, როცა ახალი ვერსია ხელმისაწვდომია</string>
     <string name="title_pref_dev_builds">განვითარების ვერსიები</string>
-    <string name="update_notification_title">ხელმისაწვდომია SandFly-ის განახლება</string>
+    <string name="update_notification_title">ხელმისაწვდომია Meridian-ის განახლება</string>
     <string name="update_notification_text">Build <xliff:g id="build" example="97">%1$d</xliff:g>. შეეხეთ დასაყენებლად.</string>
-    <string name="update_dialog_title">ხელმისაწვდომია SandFly-ის build <xliff:g id="build" example="97">%1$d</xliff:g></string>
+    <string name="update_dialog_title">ხელმისაწვდომია Meridian-ის build <xliff:g id="build" example="97">%1$d</xliff:g></string>
     <string name="update_dialog_install">ინსტალაცია</string>
     <string name="update_checking">მიმდინარეობს განახლებების შემოწმება</string>
-    <string name="update_up_to_date">SandFly განახლებულია</string>
+    <string name="update_up_to_date">Meridian განახლებულია</string>
     <string name="update_check_failed">განახლებების შემოწმება ვერ მოხერხდა</string>
     <string name="update_downloading">მიმდინარეობს განახლების ჩამოტვირთვა</string>
     <string name="update_already_downloading">განახლება უკვე იტვირთება</string>
-    <string name="update_ready_title">ჩამოტვირთულია SandFly განახლება</string>
+    <string name="update_ready_title">ჩამოტვირთულია Meridian განახლება</string>
     <string name="update_ready_text">შეეხეთ დასაყენებლად.</string>
     <string name="update_install_failed">განახლების დაყენება ვერ მოხერხდა</string>
     <string name="update_install_canceled">განახლება გაუქმდა</string>
-    <string name="update_allow_install">მიეცით SandFly აპების ინსტალაციის უფლება, შემდეგ ხელახლა სცადეთ განახლება</string>
+    <string name="update_allow_install">მიეცით Meridian აპების ინსტალაციის უფლება, შემდეგ ხელახლა სცადეთ განახლება</string>
 </resources>

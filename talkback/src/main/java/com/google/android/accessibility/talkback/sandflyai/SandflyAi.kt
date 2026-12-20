@@ -21,23 +21,23 @@ interface SandflyAiFeatures {
     /** Runs the agent command: starts a task, or stops the running one. */
     fun startAgent(service: TalkBackService)
 
-    /** The title of SandFly AI's settings screen in the main settings. */
+    /** The title of Meridian AI's settings screen in the main settings. */
     fun settingsTitle(context: Context): String
 
-    /** The class name of the fragment of SandFly AI's settings screen. */
+    /** The class name of the fragment of Meridian AI's settings screen. */
     val settingsFragment: String
 
     /** Handles a sandfly://ai/... link. Returns false when the link isn't one it knows. */
     fun handleLink(context: Context, uri: Uri): Boolean
 
-    /** SandFly Pro's other commands for command lists: value to label. */
+    /** Meridian Pro's other commands for command lists: value to label. */
     fun commands(context: Context): Map<String, String>
 
     /** Runs the command [value] from [commands]. Returns false for any other value. */
     fun runCommand(service: TalkBackService, value: String): Boolean
 
     /**
-     * The SandFly menu item for the command [value] from [commands]: its title and what it does,
+     * The Meridian menu item for the command [value] from [commands]: its title and what it does,
      * run after the menu closes. Null leaves it out of the menu.
      */
     fun menuItem(service: TalkBackService, value: String): Pair<CharSequence, Runnable>?
@@ -46,7 +46,7 @@ interface SandflyAiFeatures {
 object SandflyAi {
     private const val TAG = "SandflyAi"
 
-    /** SandFly Pro's commands that have SandFly menu items. */
+    /** Meridian Pro's commands that have Meridian menu items. */
     const val COMMAND_RECOGNIZE_SCREEN = "SFPRO_RECOGNIZE_SCREEN"
     const val COMMAND_SCREEN_RECOGNITION_IN_APP = "SFPRO_SCREEN_RECOGNITION_IN_APP"
     private const val ENTRY = "io.github.aaron_gh.sandfly.ai.SandflyAiEntry"

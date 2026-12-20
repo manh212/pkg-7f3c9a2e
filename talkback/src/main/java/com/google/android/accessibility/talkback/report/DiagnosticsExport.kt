@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -74,7 +74,7 @@ object DiagnosticsExport {
 
   /** The other named preference files read on the cold start, besides the default file. */
   private val OTHER_NAMED_PREFS =
-    listOf("braille_keyboard", "braille_display", MigrationFiles.STATE_PREFS)
+    listOf("braille_keyboard", MigrationFiles.STATE_PREFS)
   private const val LOG_LINES = 10_000
   private const val LOG_MAX_CHARS_COPY = 100_000
   internal const val EXPORT_BYTES = 20 * 1024 * 1024

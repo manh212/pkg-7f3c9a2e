@@ -3,8 +3,8 @@
     <string name="title_pref_sound_themes">Звучне теме</string>
     <string name="summary_pref_sound_themes">Скупови звукова и вибрација, сопствени звуци уместо појединачних звукова, „Звукови и вибрације контрола” и 3D звук.</string>
     <string name="sound_themes_installed_category">Инсталиране теме</string>
-    <string name="sound_theme_backtalk">SandFly</string>
-    <string name="sound_theme_backtalk_description">Звуци и вибрације SandFly-а и сви ваши звуци.</string>
+    <string name="sound_theme_backtalk">Meridian</string>
+    <string name="sound_theme_backtalk_description">Звуци и вибрације Meridian-а и сви ваши звуци.</string>
     <string name="sound_theme_in_use">У употреби</string>
     <string name="sound_theme_by">Аутор: <xliff:g id="author" example="Bryan Smart">%1$s</xliff:g></string>
     <string name="sound_theme_license">Лиценца: <xliff:g id="license" example="GPL-2.0">%1$s</xliff:g></string>
@@ -31,16 +31,16 @@
         <item quantity="few">Тема је сачувана, са <xliff:g id="count" example="13">%d</xliff:g> звука.</item>
         <item quantity="other">Тема је сачувана, са <xliff:g id="count" example="13">%d</xliff:g> звукова.</item>
     </plurals>
-    <string name="sound_theme_export_failed">SandFly није могао да сачува датотеку теме.</string>
+    <string name="sound_theme_export_failed">Meridian није могао да сачува датотеку теме.</string>
     <string name="sound_theme_no_picker">На овом уређају нема апликације за одабир датотека.</string>
     <string name="sound_theme_settings_category">Подешавања теме <xliff:g id="theme" example="Unspoken">%1$s</xliff:g></string>
     <string name="title_pref_theme_sounds">Звукови</string>
     <string name="summary_pref_theme_sounds">Замените било који звук ове теме сопственом звучном датотеком.</string>
     <string name="sound_themes_install_category">Инсталирај тему</string>
     <string name="title_pref_sound_theme_install_file">Из датотеке</string>
-    <string name="summary_pref_sound_theme_install_file">Датотека теме је ZIP датотека. Можете и да је отворите помоћу SandFly-а или да је из друге апликације делите са SandFly-ем.</string>
+    <string name="summary_pref_sound_theme_install_file">Датотека теме је ZIP датотека. Можете и да је отворите помоћу Meridian-а или да је из друге апликације делите са Meridian-ем.</string>
     <string name="title_pref_sound_theme_install_link">Са везе</string>
-    <string name="summary_pref_sound_theme_install_link">Веза до датотеке теме или до GitHub спремишта које садржи тему. Везу можете и да делите са SandFly-ем из прегледача.</string>
+    <string name="summary_pref_sound_theme_install_link">Веза до датотеке теме или до GitHub спремишта које садржи тему. Везу можете и да делите са Meridian-ем из прегледача.</string>
     <string name="title_pref_sound_theme_install_source">Из извора</string>
     <string name="summary_pref_sound_theme_install_source">Датотеке тема у спремишту на GitHub-у, GitLab-у, Codeberg-у, Gitea-и или Bitbucket-у.</string>
     <string name="sound_theme_sources">Извори звучних тема</string>
@@ -59,15 +59,15 @@
     <string name="sound_theme_installed">Тема <xliff:g id="theme" example="Unspoken">%1$s</xliff:g> је инсталирана.</string>
     <string name="sound_theme_installed_in_use">Тема <xliff:g id="theme" example="Unspoken">%1$s</xliff:g> је инсталирана и сада се користи.</string>
     <string name="sound_theme_install_nothing">Не постоји звучна тема за инсталирање.</string>
-    <string name="sound_theme_install_not_a_theme">Ово није звучна тема коју SandFly може да користи: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>.</string>
-    <string name="sound_theme_install_failed">SandFly није могао да инсталира звучну тему. <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
+    <string name="sound_theme_install_not_a_theme">Ово није звучна тема коју Meridian може да користи: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>.</string>
+    <string name="sound_theme_install_failed">Meridian није могао да инсталира звучну тему. <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
     <string name="sound_theme_install_https_only">Везе до звучних тема морају да почињу са https.</string>
     <string name="title_pref_theme_sounds_of">Звуци теме <xliff:g id="theme" example="Unspoken">%1$s</xliff:g></string>
-    <string name="title_pref_theme_sounds_reset">Користи звукове SandFly-а за све</string>
-    <string name="theme_sounds_reset_confirm">Уклонити све звукове ове теме и користити звукове SandFly-а?</string>
+    <string name="title_pref_theme_sounds_reset">Користи звукове Meridian-а за све</string>
+    <string name="theme_sounds_reset_confirm">Уклонити све звукове ове теме и користити звукове Meridian-а?</string>
     <string name="theme_sounds_reset_button">Уклони</string>
     <string name="theme_sounds_category">Звукови</string>
-    <string name="theme_sound_summary_default">Звук SandFly</string>
+    <string name="theme_sound_summary_default">Звук Meridian</string>
     <string name="theme_sound_summary_custom">Звук теме</string>
     <string name="theme_sound_summary_none">Нема звука. Звук фокуса се репродукује.</string>
     <string name="theme_sound_summary_android_keyboard">Звук тастатуре Android</string>
@@ -78,9 +78,9 @@
     <string name="theme_sound_none">Без звука</string>
     <string name="theme_sound_summary_no_sound">Без звука</string>
     <string name="theme_sound_action_set_none">Подеси без звука</string>
-    <string name="theme_sound_use_default">Користи звук SandFly</string>
+    <string name="theme_sound_use_default">Користи звук Meridian</string>
     <string name="theme_sound_remove">Уклони звук</string>
     <string name="theme_sound_too_large">Та датотека је превелика. Звук може имати највише 5 MB.</string>
-    <string name="theme_sound_not_audio">SandFly не може да пусти ту датотеку. Изаберите WAV, OGG, MP3 или FLAC звук.</string>
-    <string name="theme_sound_failed">SandFly није могао да прочита ту датотеку.</string>
+    <string name="theme_sound_not_audio">Meridian не може да пусти ту датотеку. Изаберите WAV, OGG, MP3 или FLAC звук.</string>
+    <string name="theme_sound_failed">Meridian није могао да прочита ту датотеку.</string>
 </resources>

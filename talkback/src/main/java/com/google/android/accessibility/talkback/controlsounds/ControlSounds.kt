@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -31,7 +31,7 @@ import com.google.android.libraries.accessibility.utils.device.ScreenUtils
 /**
  * Control sounds, as in the Unspoken add-on for NVDA: each kind of control has its own sound,
  * played from where the control is on the screen, in place of the focus sound. The kinds of
- * control are Unspoken's. Backtalk has no sounds of its own for them: each plays the custom sound
+ * control are Unspoken's. Meridian has no sounds of its own for them: each plays the custom sound
  * the user chose for it, and a control without one plays the usual focus sound.
  */
 object ControlSounds {

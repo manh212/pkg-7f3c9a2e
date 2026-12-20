@@ -8,7 +8,7 @@
     <string name="theme_create_name_required">Sláðu inn nafn.</string>
     <string name="theme_create_duplicate">Þema með þessu nafni er þegar til. Veldu annað nafn.</string>
     <string name="theme_create_save">Vista</string>
-    <string name="theme_create_save_failed">SandFly gat ekki vistað þemað.</string>
+    <string name="theme_create_save_failed">Meridian gat ekki vistað þemað.</string>
     <string name="theme_create_discard_title">Fleygja þessu þema?</string>
     <string name="theme_create_discard">Henda</string>
     <string name="theme_create_keep_editing">Haltu áfram að breyta</string>

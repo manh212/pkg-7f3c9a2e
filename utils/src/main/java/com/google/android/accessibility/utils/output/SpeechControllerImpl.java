@@ -127,8 +127,8 @@ public class SpeechControllerImpl implements SpeechController {
   }
 
   /**
-   * Backtalk: marks speech from a script or another app, which sets its own rate and pitch and is
-   * said as given, without Backtalk's speech filter.
+   * Meridian: marks speech from a script or another app, which sets its own rate and pitch and is
+   * said as given, without Meridian's speech filter.
    */
   public static final String SPEECH_PARAM_FROM_SCRIPT = "backtalk.fromScript";
 
@@ -138,7 +138,7 @@ public class SpeechControllerImpl implements SpeechController {
     speechFilter = filter;
   }
 
-  // SandFly: the speech dictionary, which says text the user chose differently.
+  // Meridian: the speech dictionary, which says text the user chose differently.
   private static volatile @Nullable SpeechFilter dictionaryFilter;
 
   public static void setDictionaryFilter(@Nullable SpeechFilter filter) {
@@ -146,7 +146,7 @@ public class SpeechControllerImpl implements SpeechController {
   }
 
   /**
-   * SandFly: takes speech to change it before it is spoken, such as Automatic translation, which
+   * Meridian: takes speech to change it before it is spoken, such as Automatic translation, which
    * translates it. Called on the main thread for each utterance, in order.
    */
   public interface SpeechHold {
@@ -2580,9 +2580,9 @@ public class SpeechControllerImpl implements SpeechController {
   }
 
   /**
-   * Backtalk: stops the speech in {@code utteranceGroup}, whether queued or speaking, and leaves
+   * Meridian: stops the speech in {@code utteranceGroup}, whether queued or speaking, and leaves
    * all other speech as it is, so that speech another app asked for can be stopped without
-   * stopping Backtalk's own.
+   * stopping Meridian's own.
    */
   public void stopUtteranceGroup(@UtteranceGroup int utteranceGroup) {
     if (!mHandler.getLooper().isCurrentThread()) {

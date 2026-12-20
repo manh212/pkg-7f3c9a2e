@@ -3,8 +3,8 @@
     <string name="title_pref_sound_themes">聲音主題</string>
     <string name="summary_pref_sound_themes">音效和震動組合、以自己的音效取代個別音效、「控制項音效和震動」和 3D 音訊。</string>
     <string name="sound_themes_installed_category">已安裝的主題</string>
-    <string name="sound_theme_backtalk">SandFly</string>
-    <string name="sound_theme_backtalk_description">SandFly 內建的音效和震動，以及你自己的音效。</string>
+    <string name="sound_theme_backtalk">Meridian</string>
+    <string name="sound_theme_backtalk_description">Meridian 內建的音效和震動，以及你自己的音效。</string>
     <string name="sound_theme_in_use">使用中</string>
     <string name="sound_theme_by">作者：<xliff:g id="author" example="Bryan Smart">%1$s</xliff:g></string>
     <string name="sound_theme_license">授權：<xliff:g id="license" example="GPL-2.0">%1$s</xliff:g></string>
@@ -28,16 +28,16 @@
         <item quantity="one">已儲存主題，包含 <xliff:g id="count" example="1">%d</xliff:g> 個音效。</item>
         <item quantity="other">已儲存主題，包含 <xliff:g id="count" example="13">%d</xliff:g> 個音效。</item>
     </plurals>
-    <string name="sound_theme_export_failed">SandFly 無法儲存主題檔案。</string>
+    <string name="sound_theme_export_failed">Meridian 無法儲存主題檔案。</string>
     <string name="sound_theme_no_picker">這部裝置上沒有可選擇檔案的應用程式。</string>
     <string name="sound_theme_settings_category"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g>的設定</string>
     <string name="title_pref_theme_sounds">音效</string>
     <string name="summary_pref_theme_sounds">以你自己的音效檔案取代這個主題的任何音效。</string>
     <string name="sound_themes_install_category">安裝主題</string>
     <string name="title_pref_sound_theme_install_file">從檔案</string>
-    <string name="summary_pref_sound_theme_install_file">主題檔案是 ZIP 檔案。你也可以從其他應用程式用 SandFly 開啟主題檔案，或分享到 SandFly。</string>
+    <string name="summary_pref_sound_theme_install_file">主題檔案是 ZIP 檔案。你也可以從其他應用程式用 Meridian 開啟主題檔案，或分享到 Meridian。</string>
     <string name="title_pref_sound_theme_install_link">從連結</string>
-    <string name="summary_pref_sound_theme_install_link">主題檔案的連結，或包含主題的 GitHub 存放區連結。你也可以從瀏覽器將連結分享到 SandFly。</string>
+    <string name="summary_pref_sound_theme_install_link">主題檔案的連結，或包含主題的 GitHub 存放區連結。你也可以從瀏覽器將連結分享到 Meridian。</string>
     <string name="title_pref_sound_theme_install_source">從來源</string>
     <string name="summary_pref_sound_theme_install_source">GitHub、GitLab、Codeberg、Gitea 或 Bitbucket 存放區中的主題檔案。</string>
     <string name="sound_theme_sources">聲音主題來源</string>
@@ -56,15 +56,15 @@
     <string name="sound_theme_installed">已安裝<xliff:g id="theme" example="Unspoken">%1$s</xliff:g>。</string>
     <string name="sound_theme_installed_in_use">已安裝 <xliff:g id="theme" example="Unspoken">%1$s</xliff:g>。現在正在使用中。</string>
     <string name="sound_theme_install_nothing">沒有要安裝的聲音主題。</string>
-    <string name="sound_theme_install_not_a_theme">這不是 SandFly 可使用的音效主題：<xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>。</string>
-    <string name="sound_theme_install_failed">SandFly 無法安裝聲音主題。<xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
+    <string name="sound_theme_install_not_a_theme">這不是 Meridian 可使用的音效主題：<xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>。</string>
+    <string name="sound_theme_install_failed">Meridian 無法安裝聲音主題。<xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
     <string name="sound_theme_install_https_only">聲音主題的連結必須以 https 開頭。</string>
     <string name="title_pref_theme_sounds_of"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g>的聲音</string>
-    <string name="title_pref_theme_sounds_reset">全部使用 SandFly 的聲音</string>
-    <string name="theme_sounds_reset_confirm">要移除這個主題的所有音效，改用 SandFly 內建的音效嗎？</string>
+    <string name="title_pref_theme_sounds_reset">全部使用 Meridian 的聲音</string>
+    <string name="theme_sounds_reset_confirm">要移除這個主題的所有音效，改用 Meridian 內建的音效嗎？</string>
     <string name="theme_sounds_reset_button">移除</string>
     <string name="theme_sounds_category">音效</string>
-    <string name="theme_sound_summary_default">SandFly的聲音</string>
+    <string name="theme_sound_summary_default">Meridian的聲音</string>
     <string name="theme_sound_summary_custom">主題音效</string>
     <string name="theme_sound_summary_none">沒有聲音。會播放焦點音效。</string>
     <string name="theme_sound_summary_android_keyboard">Android的鍵盤聲</string>
@@ -75,9 +75,9 @@
     <string name="theme_sound_none">無音效</string>
     <string name="theme_sound_summary_no_sound">無音效</string>
     <string name="theme_sound_action_set_none">設定為無聲音</string>
-    <string name="theme_sound_use_default">使用SandFly的聲音</string>
+    <string name="theme_sound_use_default">使用Meridian的聲音</string>
     <string name="theme_sound_remove">移除音效</string>
     <string name="theme_sound_too_large">這個檔案太大。音效大小上限為 5 MB。</string>
-    <string name="theme_sound_not_audio">SandFly 無法播放這個檔案。請選擇 WAV、OGG、MP3 或 FLAC 音效。</string>
-    <string name="theme_sound_failed">SandFly 無法讀取該檔案。</string>
+    <string name="theme_sound_not_audio">Meridian 無法播放這個檔案。請選擇 WAV、OGG、MP3 或 FLAC 音效。</string>
+    <string name="theme_sound_failed">Meridian 無法讀取該檔案。</string>
 </resources>

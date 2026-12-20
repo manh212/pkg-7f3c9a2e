@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -17,7 +17,13 @@
 package com.google.android.accessibility.talkback.backup
 
 import android.content.ActivityNotFoundException
+import android.Manifest
+import android.content.ContentProviderOperation
 import android.content.ContentValues
+import android.content.pm.PackageManager
+import android.provider.CallLog
+import android.provider.ContactsContract
+import androidx.core.content.ContextCompat
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -50,8 +56,14 @@ import com.google.android.accessibility.talkback.timer.CountdownAlarm
 import com.google.android.accessibility.talkback.timer.TimerKeepAliveService
 import com.google.android.accessibility.talkback.timer.TimerSounds
 import com.google.android.accessibility.talkback.utils.VerbosityPreferences
+import com.google.android.accessibility.talkback.appstore.KeyboardCatalog
+import com.google.android.accessibility.talkback.appstore.KeyboardModule
 import com.google.android.accessibility.talkback.appstore.KeyboardSoundFiles
+import com.google.android.accessibility.talkback.appstore.KeyboardStore
+import com.google.android.accessibility.talkback.appstore.PluginManager
+import com.google.android.accessibility.talkback.appstore.LauncherRuntimeBridge
 import com.google.android.accessibility.talkback.appstore.PluginStateCleaner
+import com.google.android.accessibility.talkback.directtouch.DirectTouchSettings
 import com.google.android.accessibility.utils.FormFactorUtils
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 import com.google.android.accessibility.utils.labeling.LabelsTable
@@ -70,7 +82,7 @@ import org.json.JSONObject
 /**
  * Exports Meridian's settings to a file and imports them from one, so that a phone can be set up
  * like another. The file holds every preference file, in device-protected and in
- * credential-protected storage, except the updater's state, the state of the move from Backtalk
+ * credential-protected storage, except the updater's state, the state of the move from Meridian
  * Aaron, and API keys.
  *
  * Custom labels, the clipboard history and favorites, the timer and key sounds with their
@@ -87,7 +99,7 @@ import org.json.JSONObject
  * only that item from a file, even when the file holds more. The full backup and
  * restore above stay exactly as they are.
  *
- * A settings file exported from Backtalk can be imported too.
+ * A settings file exported from Meridian can be imported too.
  *
  * A settings profile holds settings of the main, braille keyboard and braille display preference
  * files, without the state that only this phone has, such as whether a tutorial was shown: see
@@ -108,9 +120,16 @@ object SettingsBackup {
   private const val SOUND_THEMES_KEY = "soundThemes"
   private const val SCRIPTS_KEY = "scripts"
   private const val SETTINGS_PROFILES_KEY = "settingsProfiles"
+  private const val INSTALLED_PLUGINS_KEY = "installedPlugins"
+  private const val SMS_MESSAGES_KEY = "smsMessages"
+  private const val PHONE_CALL_LOGS_KEY = "phoneCallLogs"
+  private const val PHONE_CONTACTS_KEY = "phoneContacts"
   private const val FILE_NAME = "meridian-settings.json"
+  private const val PRIVATE_FILE_NAME = "meridian-settings-private.json"
+  private const val INCLUDES_SECRETS_KEY = "includesSecrets"
   private const val INITIAL_SETTINGS_FILE = "initial-settings.json"
   private const val BUNDLED_DEFAULTS_APPLIED = "bundled_defaults_applied"
+  private const val LEGACY_GESTURE_DEFAULTS_PRESERVED = "legacy_gesture_defaults_preserved"
   private const val EVENT_PROCESSING_LEVEL_RESET = "event_processing_level_reset"
   private const val USAGE_HINTS_RESET = "usage_hints_reset_2"
   private const val SMALL_AUDIO_BUFFER_RESET = "small_audio_buffer_default_off_applied"
@@ -161,12 +180,12 @@ object SettingsBackup {
    * The preference files, besides the default one, that a settings profile holds. Other files keep
    * installed scripts, script sources, sound theme drafts and other content, not settings.
    */
-  private val PROFILE_FILES = setOf("braille_keyboard", "braille_display")
+  private val PROFILE_FILES = setOf("braille_keyboard")
 
   /**
    * Settings that stay as they are when a settings profile is applied: the state of first runs,
    * tutorials, migrations, downloads and counters, which describe this phone and not a profile.
-   * SandFly's speech-control answers are not listed here: Meridian has no such feature.
+   * Meridian's speech-control answers are not listed here: Meridian has no such feature.
    */
   private val PROFILE_STATE_KEYS =
     setOf(
@@ -208,20 +227,23 @@ object SettingsBackup {
   /** Files of libraries, such as Google Play services and WebView, which hold their own state. */
   private val LIBRARY_PREFIXES = listOf("com.google.", "androidx.", "WebView", "Firebase")
 
-  /** Sets up Export settings and Import settings in the main settings screen. */
+  /** Sets up the combined Backup & Restore All row (and legacy export/import rows if present). */
   @JvmStatic
   fun setUpPreferences(fragment: PreferenceFragmentCompat) {
+    val allRow =
+      fragment.findPreference<Preference>(fragment.getString(R.string.pref_backup_restore_all_key))
     val export =
       fragment.findPreference<Preference>(fragment.getString(R.string.pref_export_settings_key))
     val import =
       fragment.findPreference<Preference>(fragment.getString(R.string.pref_import_settings_key))
-    if (export == null || import == null) {
+    if (allRow == null && (export == null || import == null)) {
       return
     }
     // Watches have no file picker.
     if (FormFactorUtils.isAndroidWear()) {
-      export.parent?.removePreference(export)
-      import.parent?.removePreference(import)
+      allRow?.parent?.removePreference(allRow)
+      export?.parent?.removePreference(export)
+      import?.parent?.removePreference(import)
       return
     }
     val create =
@@ -233,7 +255,22 @@ object SettingsBackup {
           write(
             context,
             it,
-            { export(context) },
+            { export(context, includeSecrets = false) },
+            R.string.settings_export_done,
+            R.string.settings_export_failed,
+          )
+        }
+      }
+    val createPrivate =
+      fragment.registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+      ) { uri ->
+        uri?.let {
+          val context = fragment.requireContext().applicationContext
+          write(
+            context,
+            it,
+            { export(context, includeSecrets = true) },
             R.string.settings_export_done,
             R.string.settings_export_failed,
           )
@@ -241,58 +278,341 @@ object SettingsBackup {
       }
     val open =
       fragment.registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let {
-          val context = fragment.requireContext().applicationContext
-          read(
-            context,
-            it,
-            { readContext, json -> import(readContext, json) },
-            R.string.settings_import_done,
-            R.string.settings_import_failed,
-          )
-        }
+        uri?.let { readAndPromptFullRestore(fragment, it) }
       }
     val getContent =
       fragment.registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        uri?.let {
-          val context = fragment.requireContext().applicationContext
-          read(
-            context,
-            it,
-            { readContext, json -> import(readContext, json) },
-            R.string.settings_import_done,
-            R.string.settings_import_failed,
-          )
+        uri?.let { readAndPromptFullRestore(fragment, it) }
+      }
+    val promptFullExport: () -> Unit = {
+      val uiContext = fragment.requireContext()
+      A11yAlertDialogWrapper.materialDialogBuilder(uiContext, fragment.parentFragmentManager)
+        .setTitle(R.string.backup_include_secrets_title)
+        .setMessage(R.string.backup_include_secrets_message)
+        .setPositiveButton(R.string.backup_include_secrets_yes) { _, _ ->
+          try {
+            createPrivate.launch(PRIVATE_FILE_NAME)
+          } catch (_: ActivityNotFoundException) {
+            exportWithFallback(
+              fragment,
+              PRIVATE_FILE_NAME,
+              { context -> export(context, includeSecrets = true) },
+              R.string.settings_export_done,
+              R.string.settings_export_failed,
+            )
+          }
         }
-      }
-    export.setOnPreferenceClickListener {
-      try {
-        create.launch(FILE_NAME)
-      } catch (_: ActivityNotFoundException) {
-        exportWithFallback(
-          fragment,
-          FILE_NAME,
-          { context -> export(context) },
-          R.string.settings_export_done,
-          R.string.settings_export_failed,
-        )
-      }
-      true
+        .setNeutralButton(R.string.backup_include_secrets_no) { _, _ ->
+          try {
+            create.launch(FILE_NAME)
+          } catch (_: ActivityNotFoundException) {
+            exportWithFallback(
+              fragment,
+              FILE_NAME,
+              { context -> export(context, includeSecrets = false) },
+              R.string.settings_export_done,
+              R.string.settings_export_failed,
+            )
+          }
+        }
+        .setNegativeButton(android.R.string.cancel, null)
+        .create()
+        .show()
     }
-    import.setOnPreferenceClickListener {
+    val launchFullImport: () -> Unit = {
       try {
         open.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
       } catch (_: ActivityNotFoundException) {
-        importWithFallback(
-          fragment,
-          getContent,
-          { readContext, json -> import(readContext, json) },
-          R.string.settings_import_done,
-          R.string.settings_import_failed,
-        )
+        importFullWithFallback(fragment, getContent)
       }
+    }
+    allRow?.setOnPreferenceClickListener {
+      val uiContext = fragment.requireContext()
+      A11yAlertDialogWrapper.materialDialogBuilder(uiContext, fragment.parentFragmentManager)
+        .setTitle(R.string.title_pref_backup_restore_all)
+        .setMessage(R.string.backup_restore_all_dialog_message)
+        .setPositiveButton(R.string.title_pref_backup_settings) { _, _ -> promptFullExport() }
+        .setNeutralButton(R.string.title_pref_restore_settings) { _, _ -> launchFullImport() }
+        .setNegativeButton(android.R.string.cancel, null)
+        .create()
+        .show()
       true
     }
+    export?.setOnPreferenceClickListener {
+      promptFullExport()
+      true
+    }
+    import?.setOnPreferenceClickListener {
+      launchFullImport()
+      true
+    }
+  }
+
+  private fun importFullWithFallback(
+    fragment: PreferenceFragmentCompat,
+    getContentLauncher: ActivityResultLauncher<String>,
+  ) {
+    try {
+      getContentLauncher.launch("*/*")
+      return
+    } catch (_: ActivityNotFoundException) {
+      // No system/third-party file picker; fall back to in-app backup chooser.
+    }
+    val appContext = fragment.requireContext().applicationContext
+    ioExecutor.execute {
+      val files = listLocalBackups(appContext)
+      mainHandler.post {
+        if (!fragment.isAdded) return@post
+        val uiContext = fragment.requireContext()
+        if (files.isEmpty()) {
+          A11yAlertDialogWrapper.materialDialogBuilder(uiContext, fragment.parentFragmentManager)
+            .setTitle(R.string.backup_fallback_choose_title)
+            .setMessage(R.string.backup_fallback_no_files)
+            .setPositiveButton(android.R.string.ok, null)
+            .create()
+            .show()
+          return@post
+        }
+        val labels = files.map { "${it.displayName} (${it.subtitle})" }.toTypedArray()
+        androidx.appcompat.app.AlertDialog.Builder(uiContext)
+          .setTitle(R.string.backup_fallback_choose_title)
+          .setItems(labels) { _, which -> readAndPromptFullRestore(fragment, files[which].uri) }
+          .setNegativeButton(android.R.string.cancel, null)
+          .create()
+          .show()
+      }
+    }
+  }
+
+  private fun readAndPromptFullRestore(fragment: PreferenceFragmentCompat, uri: Uri) {
+    val appContext = fragment.requireContext().applicationContext
+    ioExecutor.execute {
+      val json =
+        try {
+          val bytes =
+            appContext.contentResolver.openInputStream(uri)?.use { input ->
+              val buffer = ByteArray(MAX_BYTES + 1)
+              var length = 0
+              while (length < buffer.size) {
+                val count = input.read(buffer, length, buffer.size - length)
+                if (count < 0) break
+                length += count
+              }
+              if (length > MAX_BYTES) throw IOException("The file is too large")
+              buffer.copyOf(length)
+            }
+          bytes?.decodeToString()
+        } catch (e: Throwable) {
+          LogUtils.e(TAG, "Failed to read backup: %s", e)
+          null
+        }
+      mainHandler.post {
+        if (json == null) {
+          toast(appContext, R.string.settings_import_failed)
+          return@post
+        }
+        val sections = inspectBackupSections(json)
+        if (sections.isEmpty()) {
+          toast(appContext, R.string.settings_import_failed)
+          return@post
+        }
+        if (!fragment.isAdded) {
+          executeSelectedRestore(
+            fragment,
+            appContext,
+            json,
+            sections.toSet(),
+            includeSecrets = false,
+            mergeListItems = false,
+          )
+          return@post
+        }
+        if (sections.size > 1) {
+          val uiContext = fragment.requireContext()
+          val labels = sections.map { uiContext.getString(it.titleRes) }.toTypedArray()
+          val checked = BooleanArray(sections.size) { true }
+          androidx.appcompat.app.AlertDialog.Builder(uiContext)
+            .setTitle(R.string.backup_select_sections_title)
+            .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
+              checked[which] = isChecked
+            }
+            .setPositiveButton(R.string.backup_select_sections_confirm) { _, _ ->
+              val chosen = sections.filterIndexed { index, _ -> checked[index] }.toSet()
+              if (chosen.isEmpty()) {
+                toast(appContext, R.string.backup_select_sections_empty)
+              } else {
+                promptMergeAndSecretsThenRestore(fragment, json, chosen)
+              }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+            .show()
+        } else {
+          promptMergeAndSecretsThenRestore(fragment, json, sections.toSet())
+        }
+      }
+    }
+  }
+
+  private fun promptMergeAndSecretsThenRestore(
+    fragment: PreferenceFragmentCompat,
+    json: String,
+    selected: Set<BackupItem>,
+  ) {
+    val appContext = fragment.requireContext().applicationContext
+    val hasMergeableList = selected.any { it.supportsMerge }
+    if (hasMergeableList && fragment.isAdded) {
+      val uiContext = fragment.requireContext()
+      A11yAlertDialogWrapper.materialDialogBuilder(uiContext, fragment.parentFragmentManager)
+        .setTitle(R.string.backup_merge_mode_title)
+        .setMessage(R.string.backup_merge_mode_message)
+        .setPositiveButton(R.string.backup_merge_mode_merge) { _, _ ->
+          promptSecretsThenRestore(fragment, json, selected, mergeListItems = true)
+        }
+        .setNeutralButton(R.string.backup_merge_mode_replace) { _, _ ->
+          promptSecretsThenRestore(fragment, json, selected, mergeListItems = false)
+        }
+        .setNegativeButton(android.R.string.cancel, null)
+        .create()
+        .show()
+    } else {
+      promptSecretsThenRestore(fragment, json, selected, mergeListItems = false)
+    }
+  }
+
+  private fun promptSecretsThenRestore(
+    fragment: PreferenceFragmentCompat,
+    json: String,
+    selected: Set<BackupItem>,
+    mergeListItems: Boolean,
+  ) {
+    val appContext = fragment.requireContext().applicationContext
+    val shouldAskSecrets =
+      (BackupItem.SETTINGS in selected || BackupItem.API_KEYS in selected) && containsSecrets(json)
+    if (shouldAskSecrets && fragment.isAdded) {
+      val uiContext = fragment.requireContext()
+      A11yAlertDialogWrapper.materialDialogBuilder(uiContext, fragment.parentFragmentManager)
+        .setTitle(R.string.backup_restore_secrets_title)
+        .setMessage(R.string.backup_restore_secrets_message)
+        .setPositiveButton(R.string.backup_restore_secrets_yes) { _, _ ->
+          executeSelectedRestore(
+            fragment,
+            appContext,
+            json,
+            selected,
+            includeSecrets = true,
+            mergeListItems = mergeListItems,
+          )
+        }
+        .setNeutralButton(R.string.backup_restore_secrets_no) { _, _ ->
+          executeSelectedRestore(
+            fragment,
+            appContext,
+            json,
+            selected,
+            includeSecrets = false,
+            mergeListItems = mergeListItems,
+          )
+        }
+        .setNegativeButton(android.R.string.cancel, null)
+        .create()
+        .show()
+    } else {
+      executeSelectedRestore(
+        fragment,
+        appContext,
+        json,
+        selected,
+        includeSecrets = false,
+        mergeListItems = mergeListItems,
+      )
+    }
+  }
+
+  private fun executeSelectedRestore(
+    fragment: PreferenceFragmentCompat,
+    appContext: Context,
+    json: String,
+    selected: Set<BackupItem>,
+    includeSecrets: Boolean,
+    mergeListItems: Boolean,
+  ) {
+    ioExecutor.execute {
+      val imported =
+        try {
+          importSelected(
+            appContext,
+            json,
+            selected,
+            includeSecrets = includeSecrets,
+            mergeListItems = mergeListItems,
+          )
+        } catch (e: Throwable) {
+          LogUtils.e(TAG, "Failed to restore selected backup sections: %s", e)
+          false
+        }
+      val missingPlugins =
+        if (imported && BackupItem.INSTALLED_PLUGINS in selected) {
+          findMissingPluginsInBackup(appContext, json)
+        } else {
+          emptyList()
+        }
+      mainHandler.post {
+        toast(
+          appContext,
+          if (imported) R.string.settings_import_done else R.string.settings_import_failed,
+        )
+        if (missingPlugins.isNotEmpty() && fragment.isAdded) {
+          promptReinstallMissingPlugins(fragment, missingPlugins, json)
+        }
+      }
+    }
+  }
+
+  internal fun promptReinstallMissingPlugins(
+    fragment: PreferenceFragmentCompat,
+    missingPlugins: List<Pair<String, String>>,
+    backupJson: String?,
+  ) {
+    if (!fragment.isAdded || missingPlugins.isEmpty()) return
+    val uiContext = fragment.requireContext()
+    val appContext = uiContext.applicationContext
+    val displayList = missingPlugins.joinToString("\n") { "• ${it.second}" }
+    val message =
+      uiContext.getString(
+        R.string.backup_reinstall_plugins_message,
+        missingPlugins.size,
+        displayList,
+      )
+    A11yAlertDialogWrapper.materialDialogBuilder(uiContext, fragment.parentFragmentManager)
+      .setTitle(R.string.backup_reinstall_plugins_title)
+      .setMessage(message)
+      .setPositiveButton(R.string.backup_reinstall_plugins_yes) { _, _ ->
+        toast(
+          appContext,
+          R.string.backup_reinstall_plugins_started,
+          missingPlugins.size.toString(),
+        )
+        ioExecutor.execute {
+          val (installedCount, totalCount) =
+            reinstallMissingPlugins(appContext, missingPlugins.map { it.first }, backupJson)
+          mainHandler.post {
+            Toast.makeText(
+                appContext,
+                appContext.getString(
+                  R.string.backup_reinstall_plugins_done,
+                  installedCount,
+                  totalCount,
+                ),
+                Toast.LENGTH_LONG,
+              )
+              .show()
+          }
+        }
+      }
+      .setNegativeButton(R.string.backup_reinstall_plugins_no, null)
+      .create()
+      .show()
   }
 
   /**
@@ -634,48 +954,199 @@ object SettingsBackup {
   }
 
   /** Reads one backup item from the file the user picked, for [BackupItems]. */
-  internal fun readItem(context: Context, uri: Uri, item: BackupItem) {
-    val appContext = context.applicationContext
-    read(
-      appContext,
-      uri,
-      { readContext, json -> importItem(readContext, json, item) },
-      R.string.backup_item_import_done,
-      R.string.backup_item_import_failed,
-      appContext.getString(item.titleRes),
-    )
+  internal fun readItem(
+    fragment: PreferenceFragmentCompat,
+    uri: Uri,
+    item: BackupItem,
+    merge: Boolean = false,
+  ) {
+    val appContext = fragment.requireContext().applicationContext
+    if (item != BackupItem.INSTALLED_PLUGINS) {
+      read(
+        appContext,
+        uri,
+        { readContext, json -> importItem(readContext, json, item, merge = merge) },
+        R.string.backup_item_import_done,
+        R.string.backup_item_import_failed,
+        appContext.getString(item.titleRes),
+      )
+      return
+    }
+    ioExecutor.execute {
+      val json =
+        try {
+          val bytes =
+            appContext.contentResolver.openInputStream(uri)?.use { input ->
+              val buffer = ByteArray(MAX_BYTES + 1)
+              var length = 0
+              while (length < buffer.size) {
+                val count = input.read(buffer, length, buffer.size - length)
+                if (count < 0) break
+                length += count
+              }
+              if (length > MAX_BYTES) throw IOException("The file is too large")
+              buffer.copyOf(length)
+            }
+          bytes?.decodeToString()
+        } catch (e: Throwable) {
+          LogUtils.e(TAG, "Failed to read backup: %s", e)
+          null
+        }
+      val valid = json != null && importItem(appContext, json, item, merge = merge)
+      val missing = if (valid && json != null) findMissingPluginsInBackup(appContext, json) else emptyList()
+      mainHandler.post {
+        if (!valid) {
+          toast(
+            appContext,
+            R.string.backup_item_import_failed,
+            appContext.getString(item.titleRes),
+          )
+        } else if (missing.isEmpty()) {
+          toast(appContext, R.string.backup_reinstall_plugins_all_installed)
+        } else if (fragment.isAdded) {
+          promptReinstallMissingPlugins(fragment, missing, json)
+        }
+      }
+    }
   }
 
-  /** Returns every exported setting as JSON, with the settings that profiles replace as without them. */
-  fun export(context: Context): String {
+  /** Returns every exported setting as JSON, optionally including secret API keys. */
+  @JvmOverloads
+  fun export(context: Context, includeSecrets: Boolean = false): String {
     val root =
-      JSONObject().put("format", FORMAT).put("version", VERSION).put("files", exportFiles(context))
+      JSONObject()
+        .put("format", FORMAT)
+        .put("version", VERSION)
+        .put("files", exportFiles(context, includeSecrets = includeSecrets))
+    if (includeSecrets) {
+      root.put(INCLUDES_SECRETS_KEY, true)
+    }
     for (item in BackupItem.entries) {
-      if (item != BackupItem.SETTINGS) putSection(root, context, item)
+      if (!item.isPrefSubset && item != BackupItem.SETTINGS) putSection(root, context, item)
+    }
+    if (PluginManager.isInstalled(context, "meridian_sms")) {
+      backupSmsMessagesJson(context)?.let { root.put(SMS_MESSAGES_KEY, it) }
+    }
+    if (PluginManager.isInstalled(context, "meridian_phone")) {
+      backupCallLogsJson(context)?.let { root.put(PHONE_CALL_LOGS_KEY, it) }
+      backupContactsJson(context)?.let { root.put(PHONE_CONTACTS_KEY, it) }
     }
     return root.toString(2)
   }
 
   /**
    * Returns only [item] as JSON, in the same format as [export]: the settings file's
-   * format and version, the preference files for [BackupItem.SETTINGS] and an empty
-   * "files" object otherwise, and only that item's own section. A file written by
-   * this is read by [import] and by [importItem] alike: [import] restores whatever
-   * the file holds and leaves the rest alone, and [importItem] restores only [item].
+   * format and version, the preference files for [BackupItem.SETTINGS] or a filtered
+   * subset of preference keys for preference-subset items, or an empty "files" object
+   * with only that item's own section.
    */
   fun exportItem(context: Context, item: BackupItem): String {
     val root = JSONObject().put("format", FORMAT).put("version", VERSION)
-    if (item == BackupItem.SETTINGS) {
-      root.put("files", exportFiles(context))
-    } else {
-      root.put("files", JSONObject())
-      putSection(root, context, item)
+    when {
+      item == BackupItem.SETTINGS -> {
+        root.put("files", exportFiles(context, includeSecrets = false))
+      }
+      item.isPrefSubset -> {
+        root.put(
+          "files",
+          exportFiles(
+            context,
+            includeSecrets = item.containsSecrets,
+            keyFilter = { file, key -> matchesPrefSubset(item, file, key) },
+          ),
+        )
+        if (item.containsSecrets) {
+          root.put(INCLUDES_SECRETS_KEY, true)
+        }
+        if (item == BackupItem.PLUGIN_SMS) {
+          backupSmsMessagesJson(context)?.let { root.put(SMS_MESSAGES_KEY, it) }
+        } else if (item == BackupItem.PLUGIN_PHONE) {
+          backupCallLogsJson(context)?.let { root.put(PHONE_CALL_LOGS_KEY, it) }
+          backupContactsJson(context)?.let { root.put(PHONE_CONTACTS_KEY, it) }
+        }
+      }
+      else -> {
+        root.put("files", JSONObject())
+        putSection(root, context, item)
+      }
     }
     return root.toString(2)
   }
 
+  /** Whether [json] contains secret API keys (marked via includesSecrets or matching secret key names). */
+  fun containsSecrets(json: String): Boolean {
+    val root =
+      try {
+        JSONObject(json)
+      } catch (_: JSONException) {
+        return false
+      }
+    if (root.optBoolean(INCLUDES_SECRETS_KEY, false)) return true
+    val files = root.optJSONObject("files") ?: return false
+    for (storage in files.keys()) {
+      val storageFiles = files.optJSONObject(storage) ?: continue
+      for (file in storageFiles.keys()) {
+        val values = storageFiles.optJSONObject(file) ?: continue
+        for (key in values.keys()) {
+          if (isSecretKey(key)) return true
+        }
+      }
+    }
+    return false
+  }
+
+  /** Returns the top-level restorable sections present in [json], or empty if invalid. */
+  fun inspectBackupSections(json: String): List<BackupItem> {
+    val root =
+      try {
+        JSONObject(json)
+      } catch (_: JSONException) {
+        return emptyList()
+      }
+    if (isBacktalkFile(root)) {
+      return if (root.optInt("format") == BACKTALK_FORMAT) listOf(BackupItem.SETTINGS) else emptyList()
+    }
+    val format = root.optString("format")
+    if ((format != FORMAT && format != LEGACY_FORMAT) || root.optInt("version") > VERSION) {
+      return emptyList()
+    }
+    val present = ArrayList<BackupItem>()
+    val files = root.optJSONObject("files")
+    if (files != null && hasAnyPrefEntries(files)) {
+      present += BackupItem.SETTINGS
+    }
+    for (item in BackupItem.entries) {
+      val sectionKey = sectionKeyFor(item) ?: continue
+      if (root.has(sectionKey) && !root.isNull(sectionKey) && root.optJSONArray(sectionKey) != null) {
+        present += item
+      }
+    }
+    if (root.optJSONArray(SMS_MESSAGES_KEY) != null) {
+      present += BackupItem.PLUGIN_SMS
+    }
+    if (root.optJSONArray(PHONE_CALL_LOGS_KEY) != null || root.optJSONArray(PHONE_CONTACTS_KEY) != null) {
+      present += BackupItem.PLUGIN_PHONE
+    }
+    return present
+  }
+
+  private fun hasAnyPrefEntries(files: JSONObject): Boolean {
+    for (storage in files.keys()) {
+      val storageFiles = files.optJSONObject(storage) ?: continue
+      for (file in storageFiles.keys()) {
+        val values = storageFiles.optJSONObject(file) ?: continue
+        if (values.length() > 0) return true
+      }
+    }
+    return false
+  }
+
   /** Every preference file as the backup carries it, in device and credential storage. */
-  private fun exportFiles(context: Context): JSONObject {
+  private fun exportFiles(
+    context: Context,
+    includeSecrets: Boolean = false,
+    keyFilter: ((String, String) -> Boolean)? = null,
+  ): JSONObject {
     val base = SettingsProfiles.baseValues(context)
     val files = JSONObject()
     for ((storage, storageContext) in storages(context)) {
@@ -687,7 +1158,8 @@ object SettingsBackup {
         val values = JSONObject()
         val all = prefs.all
         for ((key, value) in all) {
-          if (isLeftOut(context, name, key, forProfile = false)) continue
+          if (isLeftOut(context, name, key, forProfile = false, includeSecrets = includeSecrets)) continue
+          if (keyFilter != null && !keyFilter(exported, key)) continue
           val profileKey = profileKey(exported, key)
           val kept = if (profileKey in replaced) replaced[profileKey] else value
           encode(kept)?.let { values.put(key, it) }
@@ -695,19 +1167,136 @@ object SettingsBackup {
         for ((profileKey, value) in replaced) {
           val (file, key) = splitProfileKey(profileKey) ?: continue
           if (file != exported || key in all) continue
+          if (isLeftOut(context, name, key, forProfile = false, includeSecrets = includeSecrets)) continue
+          if (keyFilter != null && !keyFilter(exported, key)) continue
           encode(value)?.let { values.put(key, it) }
         }
-        storageFiles.put(exported, values)
+        if (keyFilter == null || values.length() > 0) {
+          storageFiles.put(exported, values)
+        }
       }
-      files.put(storage, storageFiles)
+      if (keyFilter == null || storageFiles.length() > 0) {
+        files.put(storage, storageFiles)
+      }
     }
     return files
   }
 
+  /** Matches preference keys belonging to a preference-subset [BackupItem]. */
+  @VisibleForTesting
+  internal fun matchesPrefSubset(item: BackupItem, exportedFile: String, key: String): Boolean =
+    when (item) {
+      BackupItem.API_KEYS -> isSecretKey(key)
+      BackupItem.GESTURES ->
+        key.startsWith("pref_shortcut_") ||
+          key.startsWith("pref_extended_") ||
+          key.startsWith("pref_edge_") ||
+          key.startsWith("pref_back_tap_") ||
+          (key.startsWith("pref_gesture_") &&
+            key != "pref_gesture_profiles" &&
+            key != "pref_gesture_profile") ||
+          key.startsWith("pref_app_gestures") ||
+          key.startsWith("pref_smart_context_") ||
+          key.startsWith("pref_two_finger_rotation") ||
+          key.startsWith("pref_reverse_swipe_gestures") ||
+          key == "pref_multiple_gesture_set_key"
+      BackupItem.GESTURE_PROFILES ->
+        key == "pref_gesture_profiles" ||
+          key == "pref_gesture_profile" ||
+          key.startsWith("gesture_profile_row:")
+      BackupItem.VOICE_PROFILES ->
+        key.startsWith("pref_voice_profile") ||
+          key.startsWith("pref_translation_bilingual_") ||
+          key == "pref_notification_voice_profile" ||
+          key == "pref_call_voice_profile" ||
+          key == "pref_timer_voice_profile" ||
+          key == "pref_countdown_alarm_voice_profile"
+      BackupItem.SPEECH_DICTIONARY -> key == "pref_speech_dictionary"
+      BackupItem.KEYBOARD_SHORTCUTS ->
+        key.startsWith("new_key_combo_model|") ||
+          key.startsWith("default_key_combo_model|") ||
+          key.startsWith("pref_key_combo_") ||
+          key.startsWith("pref_custom_keymap_") ||
+          key.startsWith("pref_keymap") ||
+          key.startsWith("pref_select_keymap")
+      BackupItem.NOTIFICATION_RULES ->
+        key.startsWith("pref_notification_") && key != "pref_notification_voice_profile"
+      BackupItem.VOICE_COMMANDS -> key.startsWith("pref_voice_command_")
+      BackupItem.CUSTOM_MENUS ->
+        key == "pref_custom_menus" ||
+          key == "pref_sandfly_menu_order" ||
+          key == "pref_reading_controls_order" ||
+          key == "pref_quick_settings_key" ||
+          key.startsWith("pref_show_context_menu_") ||
+          key.startsWith("pref_show_navigation_menu_") ||
+          key.startsWith("pref_selector_") ||
+          key.startsWith("pref_custom_menu")
+      BackupItem.DIRECT_TOUCH ->
+        key.startsWith("pref_direct_touch_") || key == "pref_speak_nav_bar_buttons"
+      BackupItem.BRAILLE_KEYBOARD ->
+        exportedFile == "braille_keyboard" ||
+          exportedFile == BRAILLE_PREFS ||
+          exportedFile == "BrailleGrade2Custom" ||
+          exportedFile == "BrailleGrade2RowEdits" ||
+          exportedFile == "BrailleMusicTable" ||
+          exportedFile == "braille_speed_test" ||
+          key.startsWith("pref_brailleime_")
+      BackupItem.VIETNAMESE_KEYBOARD -> key.startsWith("pref_vietnamese_keyboard_")
+      BackupItem.PLUGIN_LAUNCHER ->
+        exportedFile == "meridian_launcher" ||
+          exportedFile == LauncherRuntimeBridge.SETTINGS ||
+          exportedFile == "meridian_launcher_badge_seen_v1"
+      BackupItem.PLUGIN_VNSPEAK -> exportedFile == "vnspeak_voice"
+      BackupItem.PLUGIN_RADIO -> exportedFile == "RadioAppPrefs"
+      BackupItem.PLUGIN_MUSIC ->
+        exportedFile == "meridian_music" ||
+          exportedFile == "music_room_speaker_layout_v1" ||
+          exportedFile == "soundstage_3d_prefs" ||
+          exportedFile == "spatial_music_transport"
+      BackupItem.PLUGIN_PHONE ->
+        exportedFile in setOf(
+          "phone",
+          "blocked",
+          "call_timer",
+          "caller_notes",
+          "contact_alerts",
+          "fake_calls",
+          "speed_dial",
+          "settings",
+        )
+      BackupItem.PLUGIN_RECORDER ->
+        exportedFile == "recorder" || exportedFile == "edit_numbers"
+      BackupItem.PLUGIN_DOCBAO ->
+        exportedFile == "docbao" ||
+          exportedFile.startsWith("docbao_") ||
+          exportedFile == "reader" ||
+          exportedFile == "hot_alarm"
+      BackupItem.PLUGIN_LYRICS -> exportedFile == "meridian_lyrics_review"
+      BackupItem.PLUGIN_STUDIO -> exportedFile == "studio"
+      BackupItem.PLUGIN_CALCULATOR -> exportedFile == "calculator"
+      BackupItem.PLUGIN_SMS -> exportedFile == "tin_nhan"
+      BackupItem.PLUGIN_FILE_MANAGER -> exportedFile == "file_manager"
+      else -> false
+    }
+
+  private fun sectionKeyFor(item: BackupItem): String? =
+    when (item) {
+      BackupItem.EDITOR_DOCUMENTS -> DOCUMENTS_KEY
+      BackupItem.CUSTOM_LABELS -> LABELS_KEY
+      BackupItem.CLIPBOARD_HISTORY -> CLIPBOARD_HISTORY_KEY
+      BackupItem.FAVORITE_TEXTS -> FAVORITES_KEY
+      BackupItem.TIMER_SOUNDS -> TIMER_SOUNDS_KEY
+      BackupItem.KEY_SOUNDS -> KEY_SOUNDS_KEY
+      BackupItem.SOUND_THEMES -> SOUND_THEMES_KEY
+      BackupItem.SCRIPTS -> SCRIPTS_KEY
+      BackupItem.SETTINGS_PROFILES -> SETTINGS_PROFILES_KEY
+      BackupItem.INSTALLED_PLUGINS -> INSTALLED_PLUGINS_KEY
+      else -> null
+    }
+
   /** Adds [item]'s own section to [root], or nothing when the item cannot be read. */
   private fun putSection(root: JSONObject, context: Context, item: BackupItem) {
     when (item) {
-      BackupItem.SETTINGS -> return
       BackupItem.EDITOR_DOCUMENTS ->
         EditorDocuments.backupJson(context)?.let { root.put(DOCUMENTS_KEY, JSONArray(it)) }
       BackupItem.CUSTOM_LABELS ->
@@ -725,7 +1314,140 @@ object SettingsBackup {
       BackupItem.SCRIPTS -> root.put(SCRIPTS_KEY, JSONArray(backupScriptsJson(context)))
       BackupItem.SETTINGS_PROFILES ->
         root.put(SETTINGS_PROFILES_KEY, JSONArray(SettingsProfiles.backupJson(context)))
+      BackupItem.INSTALLED_PLUGINS ->
+        root.put(INSTALLED_PLUGINS_KEY, JSONArray(backupInstalledPluginsJson(context)))
+      else -> return
     }
+  }
+
+  /** Returns installed plugin IDs and display names as a JSON array for backup. */
+  fun backupInstalledPluginsJson(context: Context): String {
+    PluginManager.init(context)
+    val manifestsById =
+      try {
+        PluginManager.listInstalledPlugins(context).associateBy { it.id }
+      } catch (_: Throwable) {
+        emptyMap()
+      }
+    val ids =
+      try {
+        PluginManager.installedPluginIds(context).sorted()
+      } catch (_: Throwable) {
+        emptyList()
+      }
+    val seen = HashSet<String>()
+    val array = JSONArray()
+    for (module in KeyboardModule.values()) {
+      if (module.isInstalled(context) && seen.add(module.splitName)) {
+        val name =
+          try {
+            context.getString(module.titleRes)
+          } catch (_: Throwable) {
+            module.splitName
+          }
+        array.put(JSONObject().put("id", module.splitName).put("name", name))
+      }
+    }
+    for (id in ids) {
+      if (!seen.add(id)) continue
+      val name = manifestsById[id]?.name?.takeIf { it.isNotBlank() } ?: id
+      array.put(JSONObject().put("id", id).put("name", name))
+    }
+    return array.toString()
+  }
+
+  /**
+   * Returns `(pluginId, displayName)` pairs for plugins listed in [json]'s `installedPlugins`
+   * section that are not yet installed on this device.
+   */
+  fun findMissingPluginsInBackup(context: Context, json: String): List<Pair<String, String>> {
+    val root =
+      try {
+        JSONObject(json)
+      } catch (_: JSONException) {
+        return emptyList()
+      }
+    val array = root.optJSONArray(INSTALLED_PLUGINS_KEY) ?: return emptyList()
+    PluginManager.init(context)
+    val missing = ArrayList<Pair<String, String>>()
+    val seen = HashSet<String>()
+    for (i in 0 until array.length()) {
+      val entry = array.opt(i) ?: continue
+      val (id, name) =
+        when (entry) {
+          is JSONObject -> {
+            val pid = entry.optString("id", "").trim()
+            val pname = entry.optString("name", "").trim().ifEmpty { pid }
+            pid to pname
+          }
+          is String -> {
+            val pid = entry.trim()
+            pid to pid
+          }
+          else -> continue
+        }
+      if (id.isEmpty() || !seen.add(id)) continue
+      val kbModule = KeyboardModule.values().firstOrNull { it.splitName == id }
+      val installed = kbModule?.isInstalled(context) ?: PluginManager.isInstalled(context, id)
+      if (!installed) {
+        missing += id to name
+      }
+    }
+    return missing
+  }
+
+  /**
+   * Downloads and installs missing plugins from the Meridian plugin store and re-applies any
+   * preference files from [backupJson] that belong to newly installed plugins.
+   */
+  private fun reinstallMissingPlugins(
+    context: Context,
+    pluginIds: List<String>,
+    backupJson: String?,
+  ): Pair<Int, Int> {
+    if (pluginIds.isEmpty()) return 0 to 0
+    val catalog =
+      try {
+        KeyboardCatalog(context).fetchAll()
+      } catch (e: Throwable) {
+        LogUtils.e(TAG, "Failed to fetch plugin catalog for backup restore: %s", e)
+        return 0 to pluginIds.size
+      }
+    var installed = 0
+    for (id in pluginIds) {
+      val release = catalog[id] ?: continue
+      try {
+        KeyboardStore.installPluginBlocking(context, release)
+        installed++
+      } catch (e: Throwable) {
+        LogUtils.e(TAG, "Failed to reinstall plugin %s from backup: %s", id, e)
+      }
+    }
+    if (installed > 0 && backupJson != null) {
+      // Re-apply only preference files for newly installed plugins without re-running list/data sections.
+      try {
+        val root = JSONObject(backupJson)
+        val files = root.optJSONObject("files")
+        if (files != null && files.length() > 0) {
+          val prefsOnly =
+            JSONObject()
+              .put("format", FORMAT)
+              .put("version", VERSION)
+              .put("files", files)
+              .toString()
+          importSettings(
+            context,
+            prefsOnly,
+            replaceMissing = false,
+            includeSecrets = false,
+            mergeListItems = false,
+          )
+        }
+      } catch (e: Throwable) {
+        LogUtils.w(TAG, "Failed to re-apply plugin settings after reinstall: %s", e)
+      }
+    }
+    return installed to pluginIds.size
   }
 
   /** The key of a setting in a settings profile: the exported name of its file, "/" and its key. */
@@ -826,31 +1548,167 @@ object SettingsBackup {
 
   /**
    * Replaces the settings in each preference file of [json] with the file's. Files that [json]
-   * doesn't hold, API keys and the updater's state are kept. Returns false if [json] is not a
-   * Meridian settings file, and then changes nothing.
+   * doesn't hold and the updater's state are kept; API keys are kept unless [includeSecrets] is
+   * true.
    */
-  fun import(context: Context, json: String): Boolean =
+  @JvmOverloads
+  fun import(
+    context: Context,
+    json: String,
+    includeSecrets: Boolean = false,
+    mergeListItems: Boolean = false,
+  ): Boolean {
     // The imported settings are the settings without profiles, which are then applied to them.
-    SettingsProfiles.replacingSettings(context) { importSettings(context, json, replaceMissing = true) }
+    return SettingsProfiles.replacingSettings(context) {
+      importSettings(
+        context,
+        json,
+        replaceMissing = true,
+        includeSecrets = includeSecrets,
+        mergeListItems = mergeListItems,
+      )
+    }
+  }
+
+  /**
+   * Restores only the selected [items] from [json], leaving unselected sections untouched.
+   */
+  @JvmOverloads
+  fun importSelected(
+    context: Context,
+    json: String,
+    items: Set<BackupItem>,
+    includeSecrets: Boolean = false,
+    mergeListItems: Boolean = false,
+  ): Boolean {
+    if (items.isEmpty()) return false
+    val root =
+      try {
+        JSONObject(json)
+      } catch (_: JSONException) {
+        return false
+      }
+    if (isBacktalkFile(root)) {
+      if (BackupItem.SETTINGS !in items) return false
+      return SettingsProfiles.replacingSettings(context) {
+        importBacktalk(backtalkStores(context), root, context)
+      }
+    }
+    val format = root.optString("format")
+    if ((format != FORMAT && format != LEGACY_FORMAT) || root.optInt("version") > VERSION) {
+      return false
+    }
+    val filtered = JSONObject().put("format", FORMAT).put("version", VERSION)
+    val restoreSettings = BackupItem.SETTINGS in items
+    if (restoreSettings) {
+      val files = root.optJSONObject("files") ?: JSONObject()
+      filtered.put("files", files)
+      if (includeSecrets && root.optBoolean(INCLUDES_SECRETS_KEY, false)) {
+        filtered.put(INCLUDES_SECRETS_KEY, true)
+      }
+    } else {
+      filtered.put("files", JSONObject())
+    }
+    var addedAny = restoreSettings
+    for (item in items) {
+      val sectionKey = sectionKeyFor(item) ?: continue
+      val section = root.optJSONArray(sectionKey) ?: continue
+      filtered.put(sectionKey, section)
+      addedAny = true
+    }
+    if (BackupItem.PLUGIN_SMS in items || restoreSettings) {
+      root.optJSONArray(SMS_MESSAGES_KEY)?.let {
+        filtered.put(SMS_MESSAGES_KEY, it)
+        addedAny = true
+      }
+    }
+    if (BackupItem.PLUGIN_PHONE in items || restoreSettings) {
+      root.optJSONArray(PHONE_CALL_LOGS_KEY)?.let {
+        filtered.put(PHONE_CALL_LOGS_KEY, it)
+        addedAny = true
+      }
+      root.optJSONArray(PHONE_CONTACTS_KEY)?.let {
+        filtered.put(PHONE_CONTACTS_KEY, it)
+        addedAny = true
+      }
+    }
+    if (!addedAny) return false
+    return if (restoreSettings) {
+      SettingsProfiles.replacingSettings(context) {
+        importSettings(
+          context,
+          filtered.toString(),
+          replaceMissing = true,
+          includeSecrets = includeSecrets,
+          mergeListItems = mergeListItems,
+        )
+      }
+    } else {
+      importSettings(
+        context,
+        filtered.toString(),
+        replaceMissing = true,
+        reapplyProfiles = true,
+        includeSecrets = includeSecrets,
+        mergeListItems = mergeListItems,
+      )
+    }
+  }
 
   /**
    * Restores only [item] from [json], and leaves every other item alone — even when
    * the file holds more than [item], as a full backup does. Returns false when [json]
    * is not a Meridian settings file, or holds nothing of [item], and then changes
-   * nothing. A file exported from Backtalk holds settings only, without the sections
-   * a single item is picked from, so it goes through the full [import] instead.
+   * nothing.
    */
-  fun importItem(context: Context, json: String, item: BackupItem): Boolean {
+  @JvmOverloads
+  fun importItem(
+    context: Context,
+    json: String,
+    item: BackupItem,
+    merge: Boolean = false,
+  ): Boolean {
     val root =
       try {
         JSONObject(json)
-      } catch (e: JSONException) {
+      } catch (_: JSONException) {
         return false
       }
     if (isBacktalkFile(root)) return false
+    if (
+      item == BackupItem.DIRECT_TOUCH &&
+        !root.has("format") &&
+        root.optInt("version") == 1 &&
+        root.optJSONArray("apps") != null
+    ) {
+      return DirectTouchSettings.importJson(SharedPreferencesUtils.getSharedPreferences(context), json)
+    }
+    if (
+      item == BackupItem.PLUGIN_SMS &&
+        !root.has("format") &&
+        root.optJSONArray("messages") != null
+    ) {
+      return restoreSmsMessagesJson(context, root.optJSONArray("messages")!!)
+    }
     val format = root.optString("format")
     if ((format != FORMAT && format != LEGACY_FORMAT) || root.optInt("version") > VERSION) {
       return false
+    }
+    if (item.isPrefSubset) {
+      val prefsOk = importPrefSubsetItem(context, root, item, merge = merge)
+      if (item == BackupItem.PLUGIN_SMS) {
+        val smsArray = root.optJSONArray(SMS_MESSAGES_KEY)
+        val smsOk = smsArray != null && restoreSmsMessagesJson(context, smsArray)
+        return prefsOk || smsOk
+      }
+      if (item == BackupItem.PLUGIN_PHONE) {
+        val callsArray = root.optJSONArray(PHONE_CALL_LOGS_KEY)
+        val contactsArray = root.optJSONArray(PHONE_CONTACTS_KEY)
+        val callsOk = callsArray != null && restoreCallLogsJson(context, callsArray)
+        val contactsOk = contactsArray != null && restoreContactsJson(context, contactsArray)
+        return prefsOk || callsOk || contactsOk
+      }
+      return prefsOk
     }
     val single = JSONObject().put("format", FORMAT).put("version", VERSION)
     try {
@@ -864,33 +1722,90 @@ object SettingsBackup {
         single.put("files", JSONObject())
         if (!putItemSection(single, root, item)) return false
       }
-    } catch (e: JSONException) {
+    } catch (_: JSONException) {
       return false
     }
     return if (item == BackupItem.SETTINGS) {
       SettingsProfiles.replacingSettings(context) {
-        importSettings(context, single.toString(), replaceMissing = true)
+        importSettings(
+          context,
+          single.toString(),
+          replaceMissing = true,
+          includeSecrets = false,
+          mergeListItems = merge,
+        )
       }
     } else {
-      importSettings(context, single.toString(), replaceMissing = true, reapplyProfiles = true)
+      importSettings(
+        context,
+        single.toString(),
+        replaceMissing = true,
+        reapplyProfiles = true,
+        includeSecrets = false,
+        mergeListItems = merge,
+      )
     }
+  }
+
+  /** Restores only the matching preference keys for a preference-subset [BackupItem]. */
+  private fun importPrefSubsetItem(
+    context: Context,
+    root: JSONObject,
+    item: BackupItem,
+    merge: Boolean,
+  ): Boolean {
+    val files = root.optJSONObject("files") ?: return false
+    val edits = mutableListOf<Pair<SharedPreferences, Map<String, Any>>>()
+    var matchedCount = 0
+    for ((storage, storageContext) in storages(context)) {
+      val storageFiles = files.optJSONObject(storage) ?: continue
+      for (file in storageFiles.keys()) {
+        val name = importedName(context, file) ?: continue
+        if (PluginStateCleaner.isSkippedBackupPrefsFile(context, name)) continue
+        val values = storageFiles.optJSONObject(file) ?: return false
+        val prefs = storageContext.getSharedPreferences(name, Context.MODE_PRIVATE)
+        val decoded = mutableMapOf<String, Any>()
+        for (key in values.keys()) {
+          if (!matchesPrefSubset(item, file, key)) continue
+          if (isLeftOut(context, name, key, forProfile = false, includeSecrets = item.containsSecrets)) continue
+          val value = decode(values.optJSONObject(key)) ?: return false
+          matchedCount++
+          if (fits(context, prefs, key, value)) {
+            decoded[key] =
+              if (item == BackupItem.SPEECH_DICTIONARY && merge && key == "pref_speech_dictionary" && value is String) {
+                mergeSpeechDictionaryJson(prefs.getString(key, null), value)
+              } else {
+                value
+              }
+          }
+        }
+        if (decoded.isNotEmpty()) {
+          edits += prefs to decoded
+        }
+      }
+    }
+    if (matchedCount == 0) return false
+    for ((prefs, values) in edits) {
+      val editor = prefs.edit()
+      for ((key, value) in values) {
+        @Suppress("UNCHECKED_CAST")
+        when (value) {
+          is Boolean -> editor.putBoolean(key, value)
+          is Int -> editor.putInt(key, value)
+          is Long -> editor.putLong(key, value)
+          is Float -> editor.putFloat(key, value)
+          is String -> editor.putString(key, value)
+          is Set<*> -> editor.putStringSet(key, value as Set<String>)
+        }
+      }
+      if (!editor.commit()) return false
+    }
+    return true
   }
 
   /** Copies [item]'s section from [root] into [single]; false when [root] holds none. */
   private fun putItemSection(single: JSONObject, root: JSONObject, item: BackupItem): Boolean {
-    val key =
-      when (item) {
-        BackupItem.SETTINGS -> return true
-        BackupItem.EDITOR_DOCUMENTS -> DOCUMENTS_KEY
-        BackupItem.CUSTOM_LABELS -> LABELS_KEY
-        BackupItem.CLIPBOARD_HISTORY -> CLIPBOARD_HISTORY_KEY
-        BackupItem.FAVORITE_TEXTS -> FAVORITES_KEY
-        BackupItem.TIMER_SOUNDS -> TIMER_SOUNDS_KEY
-        BackupItem.KEY_SOUNDS -> KEY_SOUNDS_KEY
-        BackupItem.SOUND_THEMES -> SOUND_THEMES_KEY
-        BackupItem.SCRIPTS -> SCRIPTS_KEY
-        BackupItem.SETTINGS_PROFILES -> SETTINGS_PROFILES_KEY
-      }
+    val key = sectionKeyFor(item) ?: return true
     val section = root.optJSONArray(key) ?: return false
     single.put(key, section)
     return true
@@ -901,6 +1816,8 @@ object SettingsBackup {
     json: String,
     replaceMissing: Boolean,
     reapplyProfiles: Boolean = false,
+    includeSecrets: Boolean = false,
+    mergeListItems: Boolean = false,
   ): Boolean {
     var documents: JSONArray? = null
     var labels: JSONArray? = null
@@ -911,6 +1828,10 @@ object SettingsBackup {
     var soundThemes: JSONArray? = null
     var scripts: JSONArray? = null
     var settingsProfiles: JSONArray? = null
+    var installedPlugins: JSONArray? = null
+    var smsMessages: JSONArray? = null
+    var phoneCallLogs: JSONArray? = null
+    var phoneContacts: JSONArray? = null
     val files =
       try {
         val root = JSONObject(json)
@@ -946,6 +1867,18 @@ object SettingsBackup {
         if (root.has(SETTINGS_PROFILES_KEY) && !root.isNull(SETTINGS_PROFILES_KEY)) {
           settingsProfiles = root.optJSONArray(SETTINGS_PROFILES_KEY) ?: return false
         }
+        if (root.has(INSTALLED_PLUGINS_KEY) && !root.isNull(INSTALLED_PLUGINS_KEY)) {
+          installedPlugins = root.optJSONArray(INSTALLED_PLUGINS_KEY) ?: return false
+        }
+        if (root.has(SMS_MESSAGES_KEY) && !root.isNull(SMS_MESSAGES_KEY)) {
+          smsMessages = root.optJSONArray(SMS_MESSAGES_KEY) ?: return false
+        }
+        if (root.has(PHONE_CALL_LOGS_KEY) && !root.isNull(PHONE_CALL_LOGS_KEY)) {
+          phoneCallLogs = root.optJSONArray(PHONE_CALL_LOGS_KEY) ?: return false
+        }
+        if (root.has(PHONE_CONTACTS_KEY) && !root.isNull(PHONE_CONTACTS_KEY)) {
+          phoneContacts = root.optJSONArray(PHONE_CONTACTS_KEY) ?: return false
+        }
         root.getJSONObject("files")
       } catch (e: JSONException) {
         return false
@@ -960,10 +1893,16 @@ object SettingsBackup {
         val prefs = storageContext.getSharedPreferences(name, Context.MODE_PRIVATE)
         val decoded = mutableMapOf<String, Any>()
         for (key in values.keys()) {
-          if (isLeftOut(context, name, key, forProfile = false)) continue
+          if (isLeftOut(context, name, key, forProfile = false, includeSecrets = includeSecrets)) continue
           val value = decode(values.optJSONObject(key)) ?: return false
           // A value that doesn't fit keeps the phone's own.
-          decoded[key] = if (fits(context, prefs, key, value)) value else prefs.all[key] ?: continue
+          val candidate =
+            if (mergeListItems && key == "pref_speech_dictionary" && value is String) {
+              mergeSpeechDictionaryJson(prefs.getString(key, null), value)
+            } else {
+              value
+            }
+          decoded[key] = if (fits(context, prefs, key, candidate)) candidate else prefs.all[key] ?: continue
         }
         if (name == BRAILLE_PREFS) {
           for (key in BRAILLE_PHONE_KEYS) {
@@ -1003,17 +1942,29 @@ object SettingsBackup {
     if (settingsProfiles != null && !SettingsProfiles.validateBackup(settingsProfiles)) {
       return false
     }
+    if (installedPlugins != null && !validateInstalledPluginsBackup(installedPlugins)) {
+      return false
+    }
     if (documents != null && !EditorDocuments.restoreBackup(context, documents.toString())) {
       return false
     }
-    if (labels != null && !CustomLabelsBackup.restoreBackup(context, labels.toString())) {
-      return false
+    if (labels != null) {
+      val payload =
+        if (mergeListItems) mergeLabelsJson(CustomLabelsBackup.backupJson(context), labels)
+        else labels.toString()
+      if (!CustomLabelsBackup.restoreBackup(context, payload)) return false
     }
-    if (clipboardHistory != null && !ClipboardHistory.restoreBackup(context, clipboardHistory.toString())) {
-      return false
+    if (clipboardHistory != null) {
+      val payload =
+        if (mergeListItems) mergeStringArraysJson(clipboardHistory, ClipboardHistory.backupJson(context))
+        else clipboardHistory.toString()
+      if (!ClipboardHistory.restoreBackup(context, payload)) return false
     }
-    if (favorites != null && !FavoriteTexts.restoreBackup(context, favorites.toString())) {
-      return false
+    if (favorites != null) {
+      val payload =
+        if (mergeListItems) mergeStringArraysJson(FavoriteTexts.backupJson(context), favorites)
+        else favorites.toString()
+      if (!FavoriteTexts.restoreBackup(context, payload)) return false
     }
     if (timerSounds != null && !TimerSounds.restoreBackup(context, timerSounds.toString())) {
       return false
@@ -1021,10 +1972,10 @@ object SettingsBackup {
     if (keySounds != null && !KeyboardSoundFiles.restoreBackup(context, keySounds.toString())) {
       return false
     }
-    if (soundThemes != null && !SoundThemes.restoreBackup(context, soundThemes.toString())) {
+    if (soundThemes != null && !SoundThemes.restoreBackup(context, soundThemes.toString(), merge = mergeListItems)) {
       return false
     }
-    if (parsedScripts != null && !writeScriptsBackup(context, parsedScripts)) {
+    if (parsedScripts != null && !writeScriptsBackup(context, parsedScripts, merge = mergeListItems)) {
       return false
     }
     if (
@@ -1036,7 +1987,12 @@ object SettingsBackup {
     for ((prefs, values) in edits) {
       val editor = prefs.edit()
       for (key in prefs.all.keys) {
-        if (replaceMissing && key !in values && !isLeftOut(context, null, key, forProfile = false)) {
+        // Never wipe existing secret keys that were absent from a backup file.
+        if (
+          replaceMissing &&
+            key !in values &&
+            !isLeftOut(context, null, key, forProfile = false, includeSecrets = false)
+        ) {
           editor.remove(key)
         }
       }
@@ -1054,8 +2010,99 @@ object SettingsBackup {
       }
       if (!editor.commit()) return false
     }
+    if (smsMessages != null) {
+      restoreSmsMessagesJson(context, smsMessages)
+    }
+    if (phoneCallLogs != null) {
+      restoreCallLogsJson(context, phoneCallLogs)
+    }
+    if (phoneContacts != null) {
+      restoreContactsJson(context, phoneContacts)
+    }
     PluginStateCleaner.pruneUninstalled(context)
     return true
+  }
+
+  private fun mergeLabelsJson(existingJson: String?, incoming: JSONArray): String {
+    val byKey = LinkedHashMap<String, JSONObject>()
+    fun labelKey(obj: JSONObject): String =
+      listOf(
+        obj.optString(LabelsTable.KEY_PACKAGE_NAME),
+        obj.optString(LabelsTable.KEY_PACKAGE_SIGNATURE),
+        obj.optString(LabelsTable.KEY_VIEW_NAME),
+        obj.optString(LabelsTable.KEY_LOCALE),
+      ).joinToString("|")
+    if (!existingJson.isNullOrBlank()) {
+      try {
+        val existing = JSONArray(existingJson)
+        for (i in 0 until existing.length()) {
+          val obj = existing.optJSONObject(i) ?: continue
+          byKey[labelKey(obj)] = obj
+        }
+      } catch (_: JSONException) {}
+    }
+    for (i in 0 until incoming.length()) {
+      val obj = incoming.optJSONObject(i) ?: continue
+      byKey[labelKey(obj)] = obj
+    }
+    val merged = JSONArray()
+    for (obj in byKey.values) merged.put(obj)
+    return merged.toString()
+  }
+
+  private fun mergeStringArraysJson(first: JSONArray, secondJson: String?): String {
+    val seen = LinkedHashSet<String>()
+    for (i in 0 until first.length()) {
+      val value = first.optString(i, "")
+      if (value.isNotEmpty()) seen.add(value)
+    }
+    if (!secondJson.isNullOrBlank()) {
+      try {
+        val second = JSONArray(secondJson)
+        for (i in 0 until second.length()) {
+          val value = second.optString(i, "")
+          if (value.isNotEmpty()) seen.add(value)
+        }
+      } catch (_: JSONException) {}
+    }
+    return JSONArray(seen.toList()).toString()
+  }
+
+  private fun mergeStringArraysJson(firstJson: String?, second: JSONArray): String {
+    val seen = LinkedHashSet<String>()
+    if (!firstJson.isNullOrBlank()) {
+      try {
+        val first = JSONArray(firstJson)
+        for (i in 0 until first.length()) {
+          val value = first.optString(i, "")
+          if (value.isNotEmpty()) seen.add(value)
+        }
+      } catch (_: JSONException) {}
+    }
+    for (i in 0 until second.length()) {
+      val value = second.optString(i, "")
+      if (value.isNotEmpty()) seen.add(value)
+    }
+    return JSONArray(seen.toList()).toString()
+  }
+
+  private fun mergeSpeechDictionaryJson(existingJson: String?, incomingJson: String): String {
+    val merged = JSONArray()
+    val seen = HashSet<String>()
+    fun appendFrom(raw: String?) {
+      if (raw.isNullOrBlank()) return
+      try {
+        val array = JSONArray(raw)
+        for (i in 0 until array.length()) {
+          val item = array.opt(i) ?: continue
+          val signature = item.toString()
+          if (seen.add(signature)) merged.put(item)
+        }
+      } catch (_: JSONException) {}
+    }
+    appendFrom(existingJson)
+    appendFrom(incomingJson)
+    return merged.toString()
   }
 
   /**
@@ -1065,6 +2112,18 @@ object SettingsBackup {
    * read is skipped when the scripts load. The scripts list in memory stays as it was
    * until the app restarts, like the script index the preferences already restore.
    */
+  private fun validateInstalledPluginsBackup(plugins: JSONArray): Boolean {
+    for (i in 0 until plugins.length()) {
+      val entry = plugins.opt(i) ?: return false
+      when (entry) {
+        is String -> if (entry.isBlank()) return false
+        is JSONObject -> if (entry.optString("id", "").isBlank()) return false
+        else -> return false
+      }
+    }
+    return true
+  }
+
   private fun validateDocumentsBackup(documents: JSONArray): Boolean {
     for (i in 0 until documents.length()) {
       if (documents.optJSONObject(i) == null) return false
@@ -1157,13 +2216,16 @@ object SettingsBackup {
   private fun writeScriptsBackup(
     context: Context,
     wanted: LinkedHashMap<String, List<Pair<String, ByteArray>>>,
+    merge: Boolean = false,
   ): Boolean {
     val scriptsDir = File(context.filesDir, MigrationFiles.SCRIPTS_DIR)
-    for (dir in scriptsDir
-      .listFiles()
-      .orEmpty()
-      .filter { it.isDirectory && MigrationFiles.isSafeScriptId(it.name) }) {
-      if (dir.name !in wanted) dir.deleteRecursively()
+    if (!merge) {
+      for (dir in scriptsDir
+        .listFiles()
+        .orEmpty()
+        .filter { it.isDirectory && MigrationFiles.isSafeScriptId(it.name) }) {
+        if (dir.name !in wanted) dir.deleteRecursively()
+      }
     }
     for ((id, files) in wanted) {
       if (!FileTreeBackup.write(File(scriptsDir, id), files)) return false
@@ -1182,7 +2244,10 @@ object SettingsBackup {
 
     val statePrefs =
       SharedPreferencesUtils.getSharedPreferences(context, MigrationFiles.STATE_PREFS)
-    if (statePrefs.getBoolean(BUNDLED_DEFAULTS_APPLIED, false)) return
+    if (statePrefs.getBoolean(BUNDLED_DEFAULTS_APPLIED, false)) {
+      preserveLegacyGestureDefaultsIfNeeded(context, statePrefs)
+      return
+    }
 
     val currentSettings = readInitialSettings(context, INITIAL_SETTINGS_FILE) ?: return
     if (!importSettings(context, currentSettings, replaceMissing = false)) {
@@ -1193,11 +2258,55 @@ object SettingsBackup {
       !statePrefs
         .edit()
         .putBoolean(BUNDLED_DEFAULTS_APPLIED, true)
+        .putBoolean(LEGACY_GESTURE_DEFAULTS_PRESERVED, true)
         .remove("initial_settings_applied")
         .remove("initial_settings_snapshot")
         .commit()
     ) {
       LogUtils.e(TAG, "Cannot record that the bundled initial settings were applied")
+    }
+  }
+
+
+  /**
+   * Preserves previous uncustomized gesture defaults once for existing installs upgrading to the
+   * unified Meridian default gesture map, without overwriting any user-configured gestures. Fresh
+   * installs and explicit gesture resets use the new defaults in donottranslate.xml.
+   */
+  private fun preserveLegacyGestureDefaultsIfNeeded(
+    context: Context,
+    statePrefs: SharedPreferences,
+  ) {
+    if (statePrefs.getBoolean(LEGACY_GESTURE_DEFAULTS_PRESERVED, false)) return
+    val prefs = SharedPreferencesUtils.getSharedPreferences(context)
+    val legacyDefaults =
+      mapOf(
+        "pref_shortcut_up_and_right" to "TALKBACK_BREAKOUT",
+        "pref_shortcut_two_finger_double_tap_and_hold" to "UNASSIGNED",
+        "pref_shortcut_three_finger_triple_tap_and_hold" to "PASTE",
+        "pref_shortcut_three_finger_swipe_up" to "SELECT_PREVIOUS_SETTING",
+        "pref_shortcut_three_finger_swipe_down" to "SELECT_NEXT_SETTING",
+        "pref_shortcut_four_finger_single_tap" to "BACK",
+        "pref_shortcut_four_finger_double_tap" to "HOME",
+        "pref_shortcut_four_finger_swipe_up" to "PREVIOUS_WINDOW",
+        "pref_shortcut_four_finger_swipe_down" to "NEXT_WINDOW",
+        "pref_shortcut_four_finger_swipe_left" to "PREV_CONTAINER",
+        "pref_shortcut_four_finger_swipe_right" to "NEXT_CONTAINER",
+      )
+    val editor = prefs.edit()
+    var modified = false
+    for ((key, value) in legacyDefaults) {
+      if (!prefs.contains(key)) {
+        editor.putString(key, value)
+        modified = true
+      }
+    }
+    if (modified && !editor.commit()) {
+      LogUtils.e(TAG, "Cannot preserve legacy gesture defaults for existing install")
+      return
+    }
+    if (!statePrefs.edit().putBoolean(LEGACY_GESTURE_DEFAULTS_PRESERVED, true).commit()) {
+      LogUtils.e(TAG, "Cannot record that legacy gesture defaults were preserved")
     }
   }
 
@@ -1273,10 +2382,10 @@ object SettingsBackup {
       null
     }
 
-  /** Backtalk's settings file: format 1, with a preference file for each store. */
+  /** Meridian's settings file: format 1, with a preference file for each store. */
   private const val BACKTALK_FORMAT = 1
 
-  /** Settings that Backtalk leaves out of its file, by part of their key: state and secrets. */
+  /** Settings that Meridian leaves out of its file, by part of their key: state and secrets. */
   private val BACKTALK_SKIPPED_FRAGMENTS =
     listOf(
       "api_key",
@@ -1289,7 +2398,7 @@ object SettingsBackup {
       "opt_in_count",
     )
 
-  /** Settings that are state of Backtalk's on its phone, not settings to bring over. */
+  /** Settings that are state of Meridian's on its phone, not settings to bring over. */
   private val BACKTALK_SKIPPED_KEYS =
     setOf(
       "pref_developer_version_code",
@@ -1300,16 +2409,15 @@ object SettingsBackup {
   private fun isBacktalkFile(root: JSONObject) =
     root.opt("format") is Int && root.optJSONObject("stores") != null
 
-  /** Meridian's preference files for the stores in Backtalk's file, by their names there. */
+  /** Meridian's preference files for the stores in Meridian's file, by their names there. */
   private fun backtalkStores(context: Context): Map<String, SharedPreferences> =
     mapOf(
       "main" to SharedPreferencesUtils.getSharedPreferences(context),
       "braille_keyboard" to SharedPreferencesUtils.getSharedPreferences(context, "braille_keyboard"),
-      "braille_display" to SharedPreferencesUtils.getSharedPreferences(context, "braille_display"),
     )
 
   /**
-   * Sets the settings in a file exported from Backtalk, [root], in [stores]. Settings that the file
+   * Sets the settings in a file exported from Meridian, [root], in [stores]. Settings that the file
    * doesn't hold, such as Meridian's own, are kept. Returns false if the file can't be read, and then
    * changes nothing.
    */
@@ -1356,7 +2464,7 @@ object SettingsBackup {
       key !in MigrationFiles.SKIPPED_PREF_KEYS &&
       BACKTALK_SKIPPED_FRAGMENTS.none { key.contains(it) }
 
-  /** Reads one setting of Backtalk's file: its type in "t" and its value in "v". */
+  /** Reads one setting of Meridian's file: its type in "t" and its value in "v". */
   private fun decodeBacktalk(json: JSONObject?): Any? {
     json ?: return null
     return try {
@@ -1445,8 +2553,14 @@ object SettingsBackup {
    * Whether [key] of the preference file [name], or of any file for null, is left out of the file
    * or profile, and kept as it is when one is imported or applied.
    */
-  private fun isLeftOut(context: Context, name: String?, key: String, forProfile: Boolean) =
-    isSecretKey(key) || isSkipped(context, name, key) || isBraillePhoneKey(name, key) ||
+  private fun isLeftOut(
+    context: Context,
+    name: String?,
+    key: String,
+    forProfile: Boolean,
+    includeSecrets: Boolean = false,
+  ) =
+    (!includeSecrets && isSecretKey(key)) || isSkipped(context, name, key) || isBraillePhoneKey(name, key) ||
       (forProfile && isKeptOutOfProfiles(key))
 
   /**
@@ -1512,5 +2626,287 @@ object SettingsBackup {
         .show()
     }
   }
+  private fun hasPermission(context: Context, permission: String): Boolean =
+    ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+
+  private fun normalizePhoneKey(raw: String?): String {
+    if (raw.isNullOrBlank()) return ""
+    val digits = buildString {
+      for (ch in raw) if (ch.isDigit()) append(ch)
+    }
+    return if (digits.startsWith("84") && digits.length >= 10) "0" + digits.substring(2) else digits
+  }
+
+  /** Exports non-draft SMS messages from the system SMS provider when READ_SMS is granted. */
+  private fun backupSmsMessagesJson(context: Context): JSONArray? {
+    if (!hasPermission(context, Manifest.permission.READ_SMS)) return null
+    val uri = Uri.parse("content://sms")
+    val cols = arrayOf("address", "body", "date", "type", "read")
+    val array = JSONArray()
+    return try {
+      context.contentResolver.query(uri, cols, "type != 3", null, "date ASC")?.use { cursor ->
+        while (cursor.moveToNext()) {
+          val obj =
+            JSONObject()
+              .put("address", cursor.getString(0) ?: "")
+              .put("body", cursor.getString(1) ?: "")
+              .put("date", cursor.getLong(2))
+              .put("type", cursor.getInt(3))
+              .put("read", cursor.getInt(4))
+          array.put(obj)
+        }
+      }
+      array
+    } catch (e: Throwable) {
+      LogUtils.w(TAG, "Skipping SMS backup: %s", e.message)
+      null
+    }
+  }
+
+  /** Restores non-duplicate SMS messages into content://sms (requires default SMS role on Android). */
+  private fun restoreSmsMessagesJson(context: Context, messages: JSONArray): Boolean {
+    val uri = Uri.parse("content://sms")
+    val existing = HashSet<String>()
+    try {
+      if (hasPermission(context, Manifest.permission.READ_SMS)) {
+        context.contentResolver.query(uri, arrayOf("address", "date", "body"), null, null, null)?.use { cursor ->
+          while (cursor.moveToNext()) {
+            val key =
+              normalizePhoneKey(cursor.getString(0)) +
+                "|" +
+                cursor.getLong(1) +
+                "|" +
+                (cursor.getString(2) ?: "")
+            existing.add(key)
+          }
+        }
+      }
+      for (i in 0 until messages.length()) {
+        val obj = messages.optJSONObject(i) ?: continue
+        val address = obj.optString("address", "")
+        val body = obj.optString("body", "")
+        val date = obj.optLong("date", 0L)
+        val key = normalizePhoneKey(address) + "|" + date + "|" + body
+        if (!existing.add(key)) continue
+        val rawType = obj.optInt("type", 1)
+        val type = if (rawType == 4 || rawType == 6) 5 else rawType
+        val values =
+          ContentValues().apply {
+            put("address", address)
+            put("body", body)
+            put("date", date)
+            put("type", type)
+            put("read", obj.optInt("read", 1))
+          }
+        context.contentResolver.insert(uri, values)
+      }
+      return true
+    } catch (e: Throwable) {
+      LogUtils.w(TAG, "Skipping SMS restore: %s", e.message)
+      return false
+    }
+  }
+
+  /** Exports call log entries when READ_CALL_LOG is granted. */
+  private fun backupCallLogsJson(context: Context): JSONArray? {
+    if (!hasPermission(context, Manifest.permission.READ_CALL_LOG)) return null
+    val cols =
+      arrayOf(
+        CallLog.Calls.NUMBER,
+        CallLog.Calls.DATE,
+        CallLog.Calls.DURATION,
+        CallLog.Calls.TYPE,
+        CallLog.Calls.CACHED_NAME,
+      )
+    val array = JSONArray()
+    return try {
+      context.contentResolver
+        .query(CallLog.Calls.CONTENT_URI, cols, null, null, CallLog.Calls.DATE + " DESC")
+        ?.use { cursor ->
+          while (cursor.moveToNext()) {
+            val obj =
+              JSONObject()
+                .put("number", cursor.getString(0) ?: "")
+                .put("date", cursor.getLong(1))
+                .put("duration", cursor.getLong(2))
+                .put("type", cursor.getInt(3))
+                .put("name", cursor.getString(4) ?: "")
+            array.put(obj)
+          }
+        }
+      array
+    } catch (e: Throwable) {
+      LogUtils.w(TAG, "Skipping call log backup: %s", e.message)
+      null
+    }
+  }
+
+  /** Restores non-duplicate call log entries when WRITE_CALL_LOG is granted. */
+  private fun restoreCallLogsJson(context: Context, calls: JSONArray): Boolean {
+    if (!hasPermission(context, Manifest.permission.WRITE_CALL_LOG)) return false
+    val existing = HashSet<String>()
+    return try {
+      if (hasPermission(context, Manifest.permission.READ_CALL_LOG)) {
+        context.contentResolver
+          .query(
+            CallLog.Calls.CONTENT_URI,
+            arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.DATE, CallLog.Calls.TYPE),
+            null,
+            null,
+            null,
+          )
+          ?.use { cursor ->
+            while (cursor.moveToNext()) {
+              existing.add(
+                normalizePhoneKey(cursor.getString(0)) +
+                  "|" +
+                  cursor.getLong(1) +
+                  "|" +
+                  cursor.getInt(2)
+              )
+            }
+          }
+      }
+      for (i in 0 until calls.length()) {
+        val obj = calls.optJSONObject(i) ?: continue
+        val number = obj.optString("number", "")
+        val date = obj.optLong("date", 0L)
+        val type = obj.optInt("type", CallLog.Calls.INCOMING_TYPE)
+        val key = normalizePhoneKey(number) + "|" + date + "|" + type
+        if (!existing.add(key)) continue
+        val values =
+          ContentValues().apply {
+            put(CallLog.Calls.NUMBER, number)
+            put(CallLog.Calls.DATE, date)
+            put(CallLog.Calls.DURATION, obj.optLong("duration", 0L))
+            put(CallLog.Calls.TYPE, type)
+            val name = obj.optString("name", "")
+            if (name.isNotEmpty()) put(CallLog.Calls.CACHED_NAME, name)
+          }
+        context.contentResolver.insert(CallLog.Calls.CONTENT_URI, values)
+      }
+      true
+    } catch (e: Throwable) {
+      LogUtils.w(TAG, "Skipping call log restore: %s", e.message)
+      false
+    }
+  }
+
+  /** Exports phone contacts when READ_CONTACTS is granted. */
+  private fun backupContactsJson(context: Context): JSONArray? {
+    if (!hasPermission(context, Manifest.permission.READ_CONTACTS)) return null
+    val byId = LinkedHashMap<Long, Pair<String, LinkedHashSet<String>>>()
+    val cols =
+      arrayOf(
+        ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
+        ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+        ContactsContract.CommonDataKinds.Phone.NUMBER,
+      )
+    return try {
+      context.contentResolver
+        .query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI, cols, null, null, null)
+        ?.use { cursor ->
+          while (cursor.moveToNext()) {
+            val id = cursor.getLong(0)
+            val name = cursor.getString(1) ?: ""
+            val number = cursor.getString(2)?.trim() ?: ""
+            if (number.isEmpty()) continue
+            val entry = byId.getOrPut(id) { name to LinkedHashSet() }
+            entry.second.add(number)
+          }
+        }
+      val array = JSONArray()
+      for ((name, numbers) in byId.values) {
+        val nums = JSONArray()
+        for (n in numbers) nums.put(n)
+        array.put(JSONObject().put("name", name).put("numbers", nums))
+      }
+      array
+    } catch (e: Throwable) {
+      LogUtils.w(TAG, "Skipping contacts backup: %s", e.message)
+      null
+    }
+  }
+
+  /** Restores non-duplicate phone contacts when WRITE_CONTACTS is granted. */
+  private fun restoreContactsJson(context: Context, contacts: JSONArray): Boolean {
+    if (!hasPermission(context, Manifest.permission.WRITE_CONTACTS)) return false
+    val existingNumbers = HashSet<String>()
+    return try {
+      if (hasPermission(context, Manifest.permission.READ_CONTACTS)) {
+        context.contentResolver
+          .query(
+            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+            arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER),
+            null,
+            null,
+            null,
+          )
+          ?.use { cursor ->
+            while (cursor.moveToNext()) {
+              val key = normalizePhoneKey(cursor.getString(0))
+              if (key.isNotEmpty()) existingNumbers.add(key)
+            }
+          }
+      }
+      for (i in 0 until contacts.length()) {
+        val obj = contacts.optJSONObject(i) ?: continue
+        val name = obj.optString("name", "").trim()
+        val numsArr = obj.optJSONArray("numbers") ?: continue
+        val toAdd = ArrayList<String>()
+        for (j in 0 until numsArr.length()) {
+          val n = numsArr.optString(j, "").trim()
+          val key = normalizePhoneKey(n)
+          if (n.isNotEmpty() && (key.isEmpty() || key !in existingNumbers)) {
+            toAdd.add(n)
+          }
+        }
+        if (toAdd.isEmpty()) continue
+        val ops = ArrayList<ContentProviderOperation>()
+        ops.add(
+          ContentProviderOperation.newInsert(ContactsContract.RawContacts.CONTENT_URI)
+            .withValue(ContactsContract.RawContacts.ACCOUNT_TYPE, null)
+            .withValue(ContactsContract.RawContacts.ACCOUNT_NAME, null)
+            .build()
+        )
+        if (name.isNotEmpty()) {
+          ops.add(
+            ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
+              .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0)
+              .withValue(
+                ContactsContract.Data.MIMETYPE,
+                ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE,
+              )
+              .withValue(ContactsContract.CommonDataKinds.StructuredName.DISPLAY_NAME, name)
+              .build()
+          )
+        }
+        for (n in toAdd) {
+          ops.add(
+            ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
+              .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0)
+              .withValue(
+                ContactsContract.Data.MIMETYPE,
+                ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE,
+              )
+              .withValue(ContactsContract.CommonDataKinds.Phone.NUMBER, n)
+              .withValue(
+                ContactsContract.CommonDataKinds.Phone.TYPE,
+                ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE,
+              )
+              .build()
+          )
+          val key = normalizePhoneKey(n)
+          if (key.isNotEmpty()) existingNumbers.add(key)
+        }
+        context.contentResolver.applyBatch(ContactsContract.AUTHORITY, ops)
+      }
+      true
+    } catch (e: Throwable) {
+      LogUtils.w(TAG, "Skipping contacts restore: %s", e.message)
+      false
+    }
+  }
+
 }
 

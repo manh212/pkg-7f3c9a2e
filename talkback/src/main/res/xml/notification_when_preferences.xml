@@ -13,7 +13,7 @@
       android:key="pref_notification_locked"
       android:title="@string/notification_locked_title" />
   <ListPreference
-      android:defaultValue="ONLY_WITHOUT"
+      android:defaultValue="ALWAYS"
       android:entries="@array/notification_headphones_entries"
       android:entryValues="@array/notification_headphones_values"
       android:key="pref_notification_headphones"

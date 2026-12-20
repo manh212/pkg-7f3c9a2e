@@ -5,18 +5,18 @@
     <string name="title_pref_auto_update_check">Awtomatikong tingnan kung may update</string>
     <string name="summary_pref_auto_update_check">Tumingin isang beses sa isang araw at magpakita ng notification kapag may bagong build</string>
     <string name="title_pref_dev_builds">Mga development build</string>
-    <string name="update_notification_title">May available na update ng SandFly</string>
+    <string name="update_notification_title">May available na update ng Meridian</string>
     <string name="update_notification_text">Build <xliff:g id="build" example="97">%1$d</xliff:g>. I-tap para i-install.</string>
-    <string name="update_dialog_title">Available ang SandFly build <xliff:g id="build" example="97">%1$d</xliff:g></string>
+    <string name="update_dialog_title">Available ang Meridian build <xliff:g id="build" example="97">%1$d</xliff:g></string>
     <string name="update_dialog_install">I-install</string>
     <string name="update_checking">Tinitingnan kung may update</string>
-    <string name="update_up_to_date">Napapanahon ang SandFly</string>
+    <string name="update_up_to_date">Napapanahon ang Meridian</string>
     <string name="update_check_failed">Hindi matingnan kung may update</string>
     <string name="update_downloading">Dina-download ang update</string>
     <string name="update_install_failed">Hindi ma-install ang update</string>
     <string name="update_install_canceled">Kinansela ang update</string>
-    <string name="update_allow_install">Payagan ang SandFly na mag-install ng mga app, pagkatapos ay subukan ulit ang update</string>
+    <string name="update_allow_install">Payagan ang Meridian na mag-install ng mga app, pagkatapos ay subukan ulit ang update</string>
     <string name="update_already_downloading">Nagda-download na ang update</string>
-    <string name="update_ready_title">Na-download ang update ng SandFly</string>
+    <string name="update_ready_title">Na-download ang update ng Meridian</string>
     <string name="update_ready_text">I-tap para i-install.</string>
 </resources>

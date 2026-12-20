@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -37,7 +37,7 @@ public final class VoiceProfileMenuProcessor {
   private VoiceProfileMenuProcessor() {}
 
   /**
-   * Returns an item for Backtalk default and each voice profile, in the order of the Voice profiles
+   * Returns an item for Meridian default and each voice profile, in the order of the Voice profiles
    * screen, or none when there are no profiles to choose between.
    */
   private static List<ContextMenuItem> getMenuItems(
@@ -93,7 +93,7 @@ public final class VoiceProfileMenuProcessor {
   }
 
   /**
-   * Fills the submenu in the Backtalk menu.
+   * Fills the submenu in the Meridian menu.
    *
    * @return {@code false} if there are no profiles to choose between.
    */

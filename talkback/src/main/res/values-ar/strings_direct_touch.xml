@@ -5,7 +5,7 @@
     <string name="direct_touch_tile_label">اللمس المباشر</string>
     <string name="title_pref_direct_touch">اللمس المباشر</string>
     <string name="pref_direct_touch_master">اللمس المباشر</string>
-    <string name="pref_direct_touch_master_summary">تمرير اللمسات مباشرةً إلى التطبيقات التي تختارها أدناه، وإعادتها إلى SandFly في مربّعات الحوار وحقول النص ولوحة المفاتيح وشاشات النظام.</string>
+    <string name="pref_direct_touch_master_summary">تمرير اللمسات مباشرةً إلى التطبيقات التي تختارها أدناه، وإعادتها إلى Meridian في مربّعات الحوار وحقول النص ولوحة المفاتيح وشاشات النظام.</string>
     <string name="pref_direct_touch_speech">النطق عند تغيُّر اللمس المباشر</string>
     <string name="pref_direct_touch_haptics">الاهتزاز عند تغيُّر اللمس المباشر</string>
     <string name="pref_direct_touch_backup">الاحتفاظ بنسخة احتياطية من الإعدادات</string>

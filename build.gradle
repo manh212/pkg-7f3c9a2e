@@ -14,9 +14,9 @@ dependencies {
     implementation project(':talkback')
 }
 
-// SandFly's signing key: SANDFLY_KEYSTORE, or ~/.android/sandfly-release.jks, with its password in
+// Meridian's signing key: SANDFLY_KEYSTORE, or ~/.android/sandfly-release.jks, with its password in
 // SANDFLY_KEY_PASSWORD, or on a Mac in the Keychain item "SandFly Android signing key". Without
-// them, builds are signed with the debug key, and cannot update or be updated by SandFly's builds.
+// them, builds are signed with the debug key, and cannot update or be updated by Meridian's builds.
 def sandflyKeystore = file(System.getenv("SANDFLY_KEYSTORE") ?: "${System.getProperty("user.home")}/.android/sandfly-release.jks")
 def sandflyKeyPassword = System.getenv("SANDFLY_KEY_PASSWORD") ?: ""
 if (sandflyKeyPassword.isEmpty() && sandflyKeystore.isFile() && new File("/usr/bin/security").canExecute()) {
@@ -69,16 +69,17 @@ android {
         release {
             vcsInfo.include false
             minifyEnabled = true
+            shrinkResources = true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'meridian-activation-r8.pro'
         }
-        // The published builds are debug builds, signed with SandFly's key. Android runs a
+        // The published builds are debug builds, signed with Meridian's key. Android runs a
         // debuggable app without compiling it, which makes navigation several times slower on
         // a watch, so they are not debuggable. Debug logging in the libraries stays on.
         debug {
             vcsInfo.include false
             debuggable = false
             minifyEnabled = true
-            shrinkResources = false
+            shrinkResources = true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'meridian-activation-r8.pro'
             if (signWithSandflyKey) {
                 signingConfig = signingConfigs.sandfly

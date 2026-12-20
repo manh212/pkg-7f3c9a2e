@@ -21,7 +21,7 @@ import org.robolectric.annotation.Implements;
 import org.robolectric.shadow.api.Shadow;
 
 /**
- * The touch-passed-to-app state ported from SandFly (commit c4929e605) is the only thing {@link
+ * The touch-passed-to-app state ported from Meridian (commit c4929e605) is the only thing {@link
  * TouchInteractionMonitor} tracks: the framework reports the touch as delegating while the user
  * holds a control, and the flag clears as soon as the touch leaves that state.
  */

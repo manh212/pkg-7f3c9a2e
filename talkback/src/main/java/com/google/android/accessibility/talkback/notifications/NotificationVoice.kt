@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -39,13 +39,13 @@ import java.util.Locale
 
 /**
  * A speech engine of its own for notifications, set up from one of the user's voice profiles, so
- * that notifications are read in another engine or voice than SandFly's. It plays on the
- * accessibility stream, as SandFly's speech does.
+ * that notifications are read in another engine or voice than Meridian's. It plays on the
+ * accessibility stream, as Meridian's speech does.
  *
  * The engine is connected only while there is something to say, and released [IDLE_MS] after, as
  * an engine kept connected while idle can be stopped by Android or the engine itself, and the
  * connection doesn't come back. Text the engine fails, or takes without starting to say it, is said
- * in SandFly's voice instead, and text it stops saying without reporting it is ended.
+ * in Meridian's voice instead, and text it stops saying without reporting it is ended.
  */
 class NotificationVoice(
   private val context: Context,
@@ -361,7 +361,7 @@ class NotificationVoice(
   }
 
   /**
-   * Sets the profile's voice as SandFly's own speech does: its voice, else its language, else the
+   * Sets the profile's voice as Meridian's own speech does: its voice, else its language, else the
    * engine's default voice. Each is tried in turn, since a listed voice can still fail to be set.
    */
   private fun applyVoice() {
@@ -544,7 +544,7 @@ class NotificationVoice(
     } else if (request.locale != null) {
       applyVoice()
     }
-    // As SandFly's own speech does, the profile's rate and pitch are multiples of Android's
+    // As Meridian's own speech does, the profile's rate and pitch are multiples of Android's
     // default text-to-speech rate and pitch, which an engine connection of its own doesn't apply.
     val resolver = context.contentResolver
     val defaultRate = Settings.Secure.getInt(resolver, Settings.Secure.TTS_DEFAULT_RATE, 100) / 100f
@@ -657,7 +657,7 @@ class NotificationVoice(
     const val WAIT_FOR_SPEECH_MS = 100L
     /** How long the engine stays connected after the last text. */
     const val IDLE_MS = 10_000L
-    /** How long the engine has to start before the text is said in SandFly's voice. */
+    /** How long the engine has to start before the text is said in Meridian's voice. */
     const val INIT_TIMEOUT_MS = 10_000L
     const val START_TIMEOUT_MS = 5_000L
     const val BUSY_START_TIMEOUT_MS = 20_000L

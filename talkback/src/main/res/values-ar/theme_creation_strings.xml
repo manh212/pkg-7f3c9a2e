@@ -8,7 +8,7 @@
     <string name="theme_create_name_required">أدخِل اسمًا.</string>
     <string name="theme_create_duplicate">يتوفّر مظهر بهذا الاسم من قبل. اختَر اسمًا آخر.</string>
     <string name="theme_create_save">حفظ</string>
-    <string name="theme_create_save_failed">تعذّر على SandFly حفظ المظهر.</string>
+    <string name="theme_create_save_failed">تعذّر على Meridian حفظ المظهر.</string>
     <string name="theme_create_discard_title">هل تريد تجاهل هذا المظهر؟</string>
     <string name="theme_create_discard">تجاهل</string>
     <string name="theme_create_keep_editing">مواصلة التعديل</string>

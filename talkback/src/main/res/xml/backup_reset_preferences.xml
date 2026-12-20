@@ -1,61 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
-  <PreferenceCategory android:title="@string/backup_reset_backup_category">
-    <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-        android:key="@string/pref_export_settings_key"
-        android:title="@string/title_pref_backup_settings" />
-    <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-        android:key="@string/pref_import_settings_key"
-        android:title="@string/title_pref_restore_settings" />
-    <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-        android:fragment="com.google.android.accessibility.talkback.directtouch.DirectTouchFragment"
-        android:key="pref_direct_touch_backup"
-        android:title="@string/title_pref_direct_touch_backup" />
-  </PreferenceCategory>
-  <PreferenceCategory android:title="@string/backup_item_category">
-    <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-        android:key="@string/pref_backup_item_settings_key"
-        android:title="@string/backup_item_settings" />
-    <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-        android:key="@string/pref_backup_item_custom_labels_key"
-        android:title="@string/backup_item_custom_labels" />
-    <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-        android:key="@string/pref_backup_item_clipboard_history_key"
-        android:title="@string/backup_item_clipboard_history" />
-    <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-        android:key="@string/pref_backup_item_favorite_texts_key"
-        android:title="@string/backup_item_favorite_texts" />
-    <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-        android:key="@string/pref_backup_item_timer_sounds_key"
-        android:title="@string/backup_item_timer_sounds" />
-    <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-        android:key="@string/pref_backup_item_key_sounds_key"
-        android:title="@string/backup_item_key_sounds" />
-    <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-        android:key="@string/pref_backup_item_sound_themes_key"
-        android:title="@string/backup_item_sound_themes" />
-    <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-        android:key="@string/pref_backup_item_scripts_key"
-        android:title="@string/backup_item_scripts" />
-    <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-        android:key="@string/pref_backup_item_editor_documents_key"
-        android:title="@string/backup_item_editor_documents" />
-    <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-        android:key="@string/pref_backup_item_settings_profiles_key"
-        android:title="@string/backup_item_settings_profiles" />
-  </PreferenceCategory>
-  <PreferenceCategory android:title="@string/backup_reset_reset_category">
-    <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-        android:title="@string/title_pref_reset_responsiveness"
-        android:key="@string/pref_reset_latency_settings_key" />
-    <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-        android:key="pref_menu_controls_reset"
-        android:title="@string/menu_controls_reset_title" />
-    <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-        android:key="@string/pref_reset_gesture_settings_key"
-        android:title="@string/reset_gesture_settings_title" />
-    <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-        android:key="pref_reset_application"
-        android:title="@string/title_pref_reset_application" />
-  </PreferenceCategory>
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="@string/pref_backup_restore_all_key"
+      android:title="@string/title_pref_backup_restore_all" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="@string/pref_backup_items_screen_key"
+      android:title="@string/backup_item_category"
+      android:fragment="com.google.android.accessibility.talkback.preference.base.BackupItemsFragment" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="@string/pref_reset_app_screen_key"
+      android:title="@string/backup_reset_reset_category"
+      android:fragment="com.google.android.accessibility.talkback.preference.base.ResetAppFragment" />
 </PreferenceScreen>

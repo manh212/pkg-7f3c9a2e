@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <resources xmlns:tools="http://schemas.android.com/tools" xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
-  <string name="talkback_service_description">Als SandFly aanstaat, krijg je gesproken feedback zodat je je apparaat kunt gebruiken zonder naar het scherm te kijken. Dit kan nuttig zijn voor mensen die blind of slechtziend zijn.\n\nZo navigeer je met SandFly:\n• Swipe naar links of rechts om van het ene naar het andere item te gaan.\n• Dubbeltik om een item te activeren.\n• Sleep met 2 vingers om te scrollen.\n\nZo zet je SandFly uit:\n• Tik op de schakelaar. Je ziet een omtrek. Dubbeltik op de schakelaar.\n• Tik in het bevestigingsbericht op OK. Dubbeltik daarna op OK.</string>
-  <string name="talkback_service_html_description"><![CDATA[Als SandFly aanstaat, krijg je gesproken feedback zodat je je apparaat kunt gebruiken zonder naar het scherm te kijken. SandFly is bedoeld voor situaties waarin mensen het scherm niet goed kunnen zien.<br><br><b>SandFly gebruiken</b><br>• Swipe naar links of rechts om van het ene naar het andere item te gaan.<br>• Dubbeltik om een item te activeren.<br>• Sleep met 2 vingers om te scrollen.<br><b>SandFly uitzetten</b><br>1. Tik in Instellingen op <b>SandFly gebruiken</b>. Er verschijnt een omtrek. Dubbeltik erop.<br>2. Tik in het bevestigingsbericht op <b>Stoppen</b>. Er verschijnt een omtrek. Dubbeltik erop.]]></string>
+  <string name="talkback_service_description">Als Meridian aanstaat, krijg je gesproken feedback zodat je je apparaat kunt gebruiken zonder naar het scherm te kijken. Dit kan nuttig zijn voor mensen die blind of slechtziend zijn.\n\nZo navigeer je met Meridian:\n• Swipe naar links of rechts om van het ene naar het andere item te gaan.\n• Dubbeltik om een item te activeren.\n• Sleep met 2 vingers om te scrollen.\n\nZo zet je Meridian uit:\n• Tik op de schakelaar. Je ziet een omtrek. Dubbeltik op de schakelaar.\n• Tik in het bevestigingsbericht op OK. Dubbeltik daarna op OK.</string>
+  <string name="talkback_service_html_description"><![CDATA[Als Meridian aanstaat, krijg je gesproken feedback zodat je je apparaat kunt gebruiken zonder naar het scherm te kijken. Meridian is bedoeld voor situaties waarin mensen het scherm niet goed kunnen zien.<br><br><b>Meridian gebruiken</b><br>• Swipe naar links of rechts om van het ene naar het andere item te gaan.<br>• Dubbeltik om een item te activeren.<br>• Sleep met 2 vingers om te scrollen.<br><b>Meridian uitzetten</b><br>1. Tik in Instellingen op <b>Meridian gebruiken</b>. Er verschijnt een omtrek. Dubbeltik erop.<br>2. Tik in het bevestigingsbericht op <b>Stoppen</b>. Er verschijnt een omtrek. Dubbeltik erop.]]></string>
   <string name="talkback_service_summary">Gebruik een schermlezer om items hardop te laten voorlezen</string>
-  <string name="talkback_preferences_title">Instellingen voor SandFly</string>
+  <string name="talkback_preferences_title">Instellingen voor Meridian</string>
   <string name="tts_preferences_title">Tekst-naar-spraak</string>
   <string name="language_options">Talen</string>
   <string name="spoken_language">Gesproken taal</string>
@@ -13,7 +13,7 @@
   <string name="label_manager_summary_title">Aangepaste labels beheren</string>
   <string name="label_manager_package_title">Labels beheren voor %1$s</string>
   <string name="manage_label">Label beheren</string>
-  <string name="label_manager_no_packages_message">Er zijn momenteel geen aangepaste labels.\n\n<b>Een aangepast label maken</b>\nGa naar een afbeelding zonder label en voeg een label toe via het SandFly-menu.</string>
+  <string name="label_manager_no_packages_message">Er zijn momenteel geen aangepaste labels.\n\n<b>Een aangepast label maken</b>\nGa naar een afbeelding zonder label en voeg een label toe via het Meridian-menu.</string>
   <string name="label_manager_timestamp_text">Laatst gewijzigd: %1$s</string>
   <string name="search_mode_cancel">Zoeken geannuleerd.</string>
   <string name="notification_type_status_started">Gestart</string>
@@ -69,7 +69,7 @@
   <string name="summary_pref_allow_frequent_content_change_announcement">Biedt onder andere updates tijdens het downloaden en het volgen van routebeschrijvingen. Als dit uitstaat, krijg je nog steeds minder frequente updates.</string>
   <string name="title_pref_explore_by_touch">Verkennen via aanraking</string>
   <string name="title_pref_category_controls">Bedieningselementen</string>
-  <string name="title_pref_category_reduce_latency_summary">Deze instellingen zorgen ervoor dat SandFly sneller reageert nadat u het scherm aanraakt</string>
+  <string name="title_pref_category_reduce_latency_summary">Deze instellingen zorgen ervoor dat Meridian sneller reageert nadat u het scherm aanraakt</string>
   <string name="reset_latency_settings_title">Alle instellingen voor vertraging resetten</string>
   <string name="title_pref_single_tap">Tik 1 keer om te activeren</string>
   <string name="summary_pref_single_tap">Tik één keer op een gefocust item om het te activeren. Snellere navigatie dan dubbeltikken.</string>
@@ -77,7 +77,7 @@
   <string name="pref_punctuation_title">Interpunctie en symbolen uitspreken</string>
   <string name="title_pref_category_manage_gestures">Gebaren</string>
   <string name="title_pref_manage_labels">Aangepaste labels</string>
-  <string name="title_pref_category_context_menu">SandFly-menu</string>
+  <string name="title_pref_category_context_menu">Meridian-menu</string>
   <string name="title_pref_category_selector_menu">Leesinstellingen</string>
   <string name="title_pref_category_navigation_menu">Navigatie-opties bewerken</string>
   <string name="title_pref_manage_keyboard_shortcuts">Sneltoetsen</string>
@@ -87,7 +87,7 @@
   <string name="title_pref_show_tos">Servicevoorwaarden</string>
   <string name="title_pref_show_privacy_policy">Privacybeleid</string>
   <string name="title_pref_category_fingerprint_touch_shortcuts">Vingerafdrukgebaren</string>
-  <string name="title_pref_category_tutorial">SandFly-tutorial</string>
+  <string name="title_pref_category_tutorial">Meridian-tutorial</string>
   <string name="title_pref_category_help_no_tutorial">Hulp</string>
   <string name="title_pref_advanced_settings">Geavanceerde instellingen</string>
   <string name="reset_gesture_settings_title">Instellingen voor gebaren resetten</string>
@@ -105,7 +105,7 @@
   <string name="pref_verbosity_preset_change">Voorinstellling voor uitgebreidheidsniveau %1$s is nu actief.</string>
   <string name="pref_gesture_set_entry_0">0</string>
   <string name="pref_gesture_set_entry_1">1</string>
-  <string name="keycombo_keymap_changes_instruction_title">Je SandFly-keymap updaten</string>
+  <string name="keycombo_keymap_changes_instruction_title">Je Meridian-keymap updaten</string>
   <string name="keycombo_keymap_changes_activity_content">Als je sneltoetsen wilt blijven gebruiken, ga je naar Instellingen en schakel je over van de klassieke naar de standaard keymap.
       &lt;br&gt;&lt;br&gt;&lt;b&gt;Wat is het verschil met de standaard keymap?&lt;/b&gt;
 &lt;br&gt;&lt;br&gt;&lt;ul&gt;&lt;li&gt;Er zijn meer navigatie- en webnavigatie-acties.&lt;/li&gt;
@@ -116,9 +116,9 @@
   <string name="keycombo_new_keymap_notification_dialog_negative_button">Instellingen</string>
   <string name="keycombo_new_keymap_notification_dialog_neutral_button">Meer informatie</string>
   <string name="keycombo_new_keymap_notification_dialog_title_for_classic_keymap">Klassieke keymap wordt niet meer ondersteund</string>
-  <string name="keycombo_new_keymap_notification_dialog_message_for_classic_keymap">Je gebruikt nu de SandFly-keymap. Er is een betere keymap met veel nieuwe opdrachten. Vind meer informatie in het Helpcentrum of gebruik de nieuwe keymap via Instellingen.</string>
+  <string name="keycombo_new_keymap_notification_dialog_message_for_classic_keymap">Je gebruikt nu de Meridian-keymap. Er is een betere keymap met veel nieuwe opdrachten. Vind meer informatie in het Helpcentrum of gebruik de nieuwe keymap via Instellingen.</string>
   <string name="keycombo_new_keymap_notification_dialog_title_for_default_keymap">Nieuwe keymap beschikbaar</string>
-  <string name="keycombo_new_keymap_notification_dialog_message_for_default_keymap">De nieuwe, verbeterde SandFly-keymap voegt veel nieuwe opdrachten toe. Vind meer informatie in het Helpcentrum of gebruik de nieuwe keymap via Instellingen.</string>
+  <string name="keycombo_new_keymap_notification_dialog_message_for_default_keymap">De nieuwe, verbeterde Meridian-keymap voegt veel nieuwe opdrachten toe. Vind meer informatie in het Helpcentrum of gebruik de nieuwe keymap via Instellingen.</string>
   <string name="keycombo_warning_content_description">Meer informatie over de functietoets</string>
   <string name="keycombo_menu_category_select_keymap">Keymap</string>
   <string name="keycombo_menu_select_keymap">Een keymap kiezen</string>
@@ -126,7 +126,7 @@
   <string name="keycombo_menu_view_system_keyboard_shortcuts">Sneltoetsen van het systeem bekijken</string>
   <string name="keycombo_menu_choose_trigger_modifier">Functietoets kiezen</string>
   <string name="keycombo_menu_alert_title_trigger_modifier">%1$s gebruiken als functietoets?</string>
-  <string name="keycombo_menu_alert_message_trigger_modifier">SandFly gebruikt op dit moment <xliff:g id="current_trigger_modifier" example="Alt">%1$s</xliff:g> als functietoets.</string>
+  <string name="keycombo_menu_alert_message_trigger_modifier">Meridian gebruikt op dit moment <xliff:g id="current_trigger_modifier" example="Alt">%1$s</xliff:g> als functietoets.</string>
   <string name="keycombo_menu_alert_button_trigger_modifier">%1$s gebruiken</string>
   <string name="keycombo_menu_announce_new_trigger_modifier">Functietoets is gewijzigd in %1$s.</string>
   <string name="keycombo_menu_announce_active_keymap">%1$s is nu actief.</string>
@@ -182,12 +182,12 @@
   <string name="keycombo_menu_other_show_link_list">Lijst met links tonen</string>
   <string name="keycombo_menu_other_show_control_list">Lijst met bedieningselementen tonen</string>
   <string name="keycombo_menu_other_show_table_list">Lijst met tabellen tonen</string>
-  <string name="keycombo_menu_other_talkback_context_menu">Toon het SandFly-menu</string>
+  <string name="keycombo_menu_other_talkback_context_menu">Toon het Meridian-menu</string>
   <string name="keycombo_menu_other_custom_actions">Acties tonen</string>
   <string name="keycombo_menu_other_language_options">Geïnstalleerde talen tonen</string>
   <string name="keycombo_menu_other_copy_last_spoken_phrase">Laatst uitgesproken woordgroep kopiëren</string>
   <string name="keycombo_menu_other_open_tts_settings">Instellingen voor tekst-naar-spraak openen</string>
-  <string name="keycombo_menu_other_open_talkback_settings">SandFly-instellingen openen</string>
+  <string name="keycombo_menu_other_open_talkback_settings">Meridian-instellingen openen</string>
   <string name="keycombo_menu_other_cycle_typing_echo">Typecho doorlopen</string>
   <string name="keycombo_menu_other_show_keyboard_shortcuts_dialog">Lijst met sneltoetsen tonen</string>
   <string name="keycombo_menu_category_web">Webnavigatie-acties</string>
@@ -286,7 +286,7 @@
   <string name="pref_node_desc_order_title">Volgorde van itemgegevens</string>
   <string name="pref_time_feedback_format_title">Tijdnotatie</string>
   <string name="title_pref_latency_reduction">Vertraging verkorten</string>
-  <string name="talkback_latency_reduction_summary">Zorg ervoor dat SandFly sneller reageert nadat u het scherm hebt aangeraakt</string>
+  <string name="talkback_latency_reduction_summary">Zorg ervoor dat Meridian sneller reageert nadat u het scherm hebt aangeraakt</string>
   <string name="summary_pref_intonation">Verwijderde letters uitspreken op een hogere toonhoogte</string>
   <string name="title_pref_speech_footer">Om het toegankelijkheidsvolume vanuit elk scherm te wijzigen, houdt u 1 vinger op het scherm en drukt u op de toets Volume omhoog of Volume omlaag.</string>
   <string name="title_pref_vibration">Trilfeedback</string>
@@ -308,11 +308,11 @@
   <string name="title_pref_log_overlay">Overlay met foutopsporingslogboek aanzetten</string>
   <string name="title_pref_typing_confirmation">Typemethode</string>
   <string name="title_pref_typing_long_tap_duration">Vertraging voor tikken en vasthouden tijdens het typen</string>
-  <string name="message_pref_touch_explore_latency">Een kortere vertraging zorgt ervoor dat SandFly eerder spreekt nadat u het toetsenbord hebt aangeraakt.\n\nKies een vertraging</string>
+  <string name="message_pref_touch_explore_latency">Een kortere vertraging zorgt ervoor dat Meridian eerder spreekt nadat u het toetsenbord hebt aangeraakt.\n\nKies een vertraging</string>
   <string name="title_pref_auto_image_captioning">Automatische beschrijvingen</string>
   <string name="title_pref_gemini_settings">Gemini-instellingen</string>
   <string name="title_pref_gemini_enabled">Gemini-spraakopdrachten</string>
-  <string name="title_pref_category_automatic_description_summary">Krijg gedetailleerde AI-afbeeldingsbeschrijvingen als je Afbeelding beschrijven selecteert in het SandFly-menu.\n\nJe kunt ook automatische beschrijvingen krijgen als je de focus op een afbeelding of icoon plaatst. Automatische beschrijvingen werken zonder internetverbinding.</string>
+  <string name="title_pref_category_automatic_description_summary">Krijg gedetailleerde AI-afbeeldingsbeschrijvingen als je Afbeelding beschrijven selecteert in het Meridian-menu.\n\nJe kunt ook automatische beschrijvingen krijgen als je de focus op een afbeelding of icoon plaatst. Automatische beschrijvingen werken zonder internetverbinding.</string>
   <string name="title_pref_icon_detection">Automatische icoonbeschrijvingen</string>
   <string name="title_pref_image_description">Automatische afbeeldingsbeschrijvingen</string>
   <string name="title_pref_text_recognition">Automatische beschrijvingen voor tekst in afbeeldingen</string>
@@ -344,8 +344,8 @@
   <string name="summary_pref_gemini_support_disabled">Gemini staat uit</string>
   <string name="screen_dimmed">Scherm is verborgen</string>
   <string name="screen_brightness_restored">Scherm wordt getoond</string>
-  <string name="screen_dimming_exit_instruction_line1">De SandFly-toegankelijkheidsservice heeft het scherm verborgen</string>
-  <string name="screen_dimming_exit_instruction_line2">Als je dit wilt wijzigen, <xliff:g id="gesture" example="tap with 3 fingers">%1$s</xliff:g> om het SandFly-menu te openen, selecteer <xliff:g id="menu item" example="show screen">%2$s</xliff:g> en dubbeltik.</string>
+  <string name="screen_dimming_exit_instruction_line1">De Meridian-toegankelijkheidsservice heeft het scherm verborgen</string>
+  <string name="screen_dimming_exit_instruction_line2">Als je dit wilt wijzigen, <xliff:g id="gesture" example="tap with 3 fingers">%1$s</xliff:g> om het Meridian-menu te openen, selecteer <xliff:g id="menu item" example="show screen">%2$s</xliff:g> en dubbeltik.</string>
   <string name="shortcut_title_basic_navigation">Basisnavigatie</string>
   <string name="shortcut_title_system_actions">Systeemacties</string>
   <string name="shortcut_title_reading_control">Lezen</string>
@@ -373,7 +373,7 @@
   <string name="shortcut_notifications">Meldingen</string>
   <string name="shortcut_quick_settings">Snelle instellingen</string>
   <string name="shortcut_show_custom_actions">Aangepaste acties tonen</string>
-  <string name="shortcut_talkback_breakout">SandFly-menu openen</string>
+  <string name="shortcut_talkback_breakout">Meridian-menu openen</string>
   <string name="shortcut_pause_or_resume_feedback">Spraak pauzeren of hervatten</string>
   <string name="shortcut_toggle_voice_feedback">Spraak aan- of uitzetten</string>
   <string name="shortcut_read_from_top">Lezen vanaf het begin</string>
@@ -387,10 +387,10 @@
   <string name="shortcut_perform_click_action">Activeren</string>
   <string name="shortcut_perform_double_click_action">Dubbelklikken</string>
   <string name="shortcut_perform_long_click_action">Tikken en vasthouden</string>
-  <string name="talkback_menu_title">SandFly-menu</string>
+  <string name="talkback_menu_title">Meridian-menu</string>
   <string name="talkback_menu_close_button_text">@string/close_string</string>
   <string name="talkback_menu_more_options_text">Er zijn meer menuopties beschikbaar nadat je het instellen hebt afgerond of je apparaat hebt ontgrendeld</string>
-  <string name="talkback_menu_title_content_description">SandFly-menu. Swipe naar rechts om de opties in het SandFly-menu te verkennen.\n\nAls je wilt teruggaan naar de tutorial, swipe je met 2 vingers naar links of rechts vanaf de rand van het scherm.</string>
+  <string name="talkback_menu_title_content_description">Meridian-menu. Swipe naar rechts om de opties in het Meridian-menu te verkennen.\n\nAls je wilt teruggaan naar de tutorial, swipe je met 2 vingers naar links of rechts vanaf de rand van het scherm.</string>
   <string name="shortcut_show_language_options">Gesproken taal wijzigen</string>
   <string name="shortcut_select_next_setting">Volgende leesoptie</string>
   <string name="shortcut_select_previous_setting">Vorige leesoptie</string>
@@ -464,7 +464,7 @@
   <string name="title_show_screen_search">Schermzoeken</string>
   <string name="title_show_voice_commands">Spraakopdrachten</string>
   <string name="title_show_keyboard_shortcuts">Sneltoetsen</string>
-  <string name="talkback_show_talkback_settings">Instellingen voor SandFly</string>
+  <string name="talkback_show_talkback_settings">Instellingen voor Meridian</string>
   <string name="title_granularity_default">Standaardnavigatie</string>
   <string name="title_action_dismiss">Sluiten</string>
   <string name="title_action_expand">Uitvouwen</string>
@@ -482,15 +482,15 @@
   <string name="summary_granularity">Lezen per teken, woord, regel en meer</string>
   <string name="summary_read_from_top">Alle items op het scherm vanaf boven lezen</string>
   <string name="summary_read_from_current">Alle items op het scherm lezen vanaf het item waarop is gefocust</string>
-  <string name="summary_copy_last_spoken_phrase">De laatste door SandFly uitgesproken woordgroep kopiëren naar het klembord zodat je de tekst kunt plakken</string>
-  <string name="summary_spell_last_spoken_phrase">Elke letter spellen van de laatste door SandFly uitgesproken woordgroep</string>
-  <string name="summary_repeat_last_spoken_phrase">De laatste door SandFly uitgesproken woordgroep opnieuw beluisteren</string>
+  <string name="summary_copy_last_spoken_phrase">De laatste door Meridian uitgesproken woordgroep kopiëren naar het klembord zodat je de tekst kunt plakken</string>
+  <string name="summary_spell_last_spoken_phrase">Elke letter spellen van de laatste door Meridian uitgesproken woordgroep</string>
+  <string name="summary_repeat_last_spoken_phrase">De laatste door Meridian uitgesproken woordgroep opnieuw beluisteren</string>
   <string name="summary_perform_screen_search">Een zoekterm opgeven om die tekst op het scherm te vinden</string>
-  <string name="summary_voice_commands">SandFly bedienen met je stem</string>
+  <string name="summary_voice_commands">Meridian bedienen met je stem</string>
   <string name="summary_show_hide_screen">Scherm verbergen zodat anderen het niet kunnen bekijken in openbare ruimtes. Zet het daarna terug naar normale status.</string>
   <string name="summary_control_speak_time">Wijzig of de tijd wordt uitgesproken als je het scherm aanzet</string>
   <string name="summary_show_keyboard_shortcuts_preferences">De lijst met sneltoetsen openen</string>
-  <string name="summary_talkback_preferences">SandFly-instellingen openen</string>
+  <string name="summary_talkback_preferences">Meridian-instellingen openen</string>
   <string name="summary_system_actions">Ga naar Alle apps en Snelle instellingen</string>
   <string name="summary_tts_settings">Tekst-naar-­spraak-instellingen openen</string>
   <string name="not_editable">Niet bewerkbaar</string>
@@ -530,21 +530,21 @@
   <string name="summary_row">Springen tussen rijen in een tabel</string>
   <string name="summary_column">Springen tussen kolommen in een tabel</string>
   <string name="summary_granularity_default">Eén item tegelijk lezen</string>
-  <string name="summary_speech_rate">Wijzigen hoe snel SandFly spreekt</string>
+  <string name="summary_speech_rate">Wijzigen hoe snel Meridian spreekt</string>
   <string name="summary_selector_menu_verbosity">Wijzig of onder meer toetsen en gebruikstips worden voorgelezen</string>
   <string name="summary_selector_menu_punctuation">Aanpassen of interpunctie en symbolen worden voorgelezen</string>
   <string name="summary_language">Wijzig gesproken taal van beschikbare talen voor tekst-naar-spraak</string>
   <string name="summary_sound_feedback">Geluidseffecten horen terwijl je navigeert, zoals een pieptoon om een actie te bevestigen</string>
   <string name="summary_vibration_feedback">Trillingen voelen voor acties zoals een item selecteren. Dit is niet van invloed op trillingen van apps of het systeem.</string>
   <string name="summary_hide_screen">Verberg het scherm zodat je scherm niet zichtbaar is voor anderen</string>
-  <string name="summary_audio_ducking">Het volume van andere audio verlagen als SandFly spreekt</string>
+  <string name="summary_audio_ducking">Het volume van andere audio verlagen als Meridian spreekt</string>
   <string name="summary_support_scroll_seq">Vooruit- of terugscrollen</string>
   <string name="summary_support_change_a11y_volume">Toegankelijkheidsvolume verhogen of verlagen</string>
   <string name="summary_screen_overview">Het scherm samenvatten met actieknoppen</string>
   <string name="summary_screen_overview_no_actions">Luister naar een samenvatting van de content op het scherm</string>
   <string name="summary_image_caption">Tekst en iconen binnen een geselecteerde afbeelding uitspreken</string>
   <string name="summary_typo_suggestions">Wordt getoond als de cursor op een typfout staat</string>
-  <string name="summary_cache_keyboard_keys">SandFly laadt aankondigingen vooraf om de vertraging tijdens het typen te verminderen</string>
+  <string name="summary_cache_keyboard_keys">Meridian laadt aankondigingen vooraf om de vertraging tijdens het typen te verminderen</string>
   <string name="summary_cache_keyboard_keys_disabled">Gebruik Google Tekst-naar-spraak om deze functie te gebruiken</string>
   <string name="title_pref_shortcut_up">Omhoog swipen</string>
   <string name="title_pref_shortcut_up_xr">Secundaire handpalm naar binnen, knijpen en omhoog swipen</string>
@@ -644,7 +644,7 @@
   <string name="label_dialog_text">Geef de tekst op die moet worden gebruikt als label voor dit element\nInterne weergavenaam: %1$s</string>
   <string name="label_dialog_edit_hint">Labeltekst</string>
   <string name="label_import">Aangepaste labels importeren</string>
-  <string name="label_import_dialog_title">Aangepaste labels importeren in SandFly</string>
+  <string name="label_import_dialog_title">Aangepaste labels importeren in Meridian</string>
   <string name="label_import_dialog_message">Kies of je bestaande labels wilt overschrijven of overslaan in geval van een conflict</string>
   <string name="label_import_dialog_skip">Overslaan</string>
   <string name="label_import_dialog_override">Overschrijven</string>
@@ -657,7 +657,7 @@
   <string name="label_choose_app_to_import">Kies een app om labels te importeren:</string>
   <string name="label_choose_app_to_export">Kies een app om labels te exporteren:</string>
   <string name="dialog_title_dim_screen">Scherm verbergen?</string>
-  <string name="dialog_message_dim_screen">Hiermee wordt het scherm uitgezet voor meer privacy. Er kan nog steeds bepaalde content worden getoond, zoals berichten om het scherm weer aan te zetten of menu\'s voor toegankelijkheidsfuncties zoals SandFly.</string>
+  <string name="dialog_message_dim_screen">Hiermee wordt het scherm uitgezet voor meer privacy. Er kan nog steeds bepaalde content worden getoond, zoals berichten om het scherm weer aan te zetten of menu\'s voor toegankelijkheidsfuncties zoals Meridian.</string>
   <string name="button_disable_all_events">Alles uitzetten</string>
   <string name="button_enable_all_events">Alles aanzetten</string>
   <string name="dialog_title_disable_exploration">Verkennen via aanraking uitzetten?</string>
@@ -674,7 +674,7 @@
   <string name="dialog_title_diagnosis_mode">Diagnosemodus aanzetten?</string>
   <string name="dialog_message_diagnosis_mode">De diagnosemodus helpt bij foutopsporing.  De diagnosemodus overschrijft tikken met 4 vingers om de schermcontent vast te leggen in systeemlogboeken.  De schermcontent kan persoonlijke informatie bevatten. \n\n Wil je de diagnosemodus aanzetten?</string>
   <string name="title_request_phone_permission">Toegang geven tot telefoon?</string>
-  <string name="message_request_phone_permission">Zo kan SandFly mededelingen beperken terwijl je belt</string>
+  <string name="message_request_phone_permission">Zo kan Meridian mededelingen beperken terwijl je belt</string>
   <string name="continue_button">Doorgaan</string>
   <string name="links">Links</string>
   <string name="start_of_page">Geen vorige %1$s</string>
@@ -729,7 +729,7 @@
   <string name="title_pref_selector_audio_focus">Audiovolume verlagen</string>
   <string name="title_pref_support_scroll_seq">Scrollen</string>
   <string name="title_pref_a11y_volume">Toegankelijkheidsvolume</string>
-  <string name="message_pref_touch_focus_latency">Een kortere vertraging zorgt ervoor dat SandFly sneller spreekt nadat u het scherm hebt aangeraakt</string>
+  <string name="message_pref_touch_focus_latency">Een kortere vertraging zorgt ervoor dat Meridian sneller spreekt nadat u het scherm hebt aangeraakt</string>
   <string name="message_pref_typing_method_prefix">Kies \'Houd je vinger op een toets om te selecteren en haal dan je vinger van het scherm\' voor de minste vertraging bij het typen</string>
   <string name="title_pref_talkback_speech_rate">Spreeksnelheid</string>
   <string name="title_pref_selector_adjustable_widget_slider">Schuifregelaar aanpassen</string>
@@ -758,13 +758,13 @@
   <string name="msg_matches_found">{matches,plural, =0{Geen overeenkomsten op dit scherm}=1{# overeenkomst}other{# overeenkomsten}}</string>
   <string name="msg_no_matches">Geen overeenkomsten op dit scherm</string>
   <string name="dialog_title_continuous_reading_mode">Hoe doorlopend lezen werkt</string>
-  <string name="dialog_message_continuous_reading_mode">Nadat je Lezen vanaf boven of Lezen vanaf item waarop is gefocust hebt geselecteerd, kun je nog steeds naar het volgende of vorige item navigeren terwijl de tekst wordt voorgelezen. Zo kun je makkelijk terug- of verdergaan.\n\nAls je het volume wilt aanpassen terwijl SandFly spreekt, druk je op de knop Volume omhoog of Volume omlaag.</string>
+  <string name="dialog_message_continuous_reading_mode">Nadat je Lezen vanaf boven of Lezen vanaf item waarop is gefocust hebt geselecteerd, kun je nog steeds naar het volgende of vorige item navigeren terwijl de tekst wordt voorgelezen. Zo kun je makkelijk terug- of verdergaan.\n\nAls je het volume wilt aanpassen terwijl Meridian spreekt, druk je op de knop Volume omhoog of Volume omlaag.</string>
   <string name="always_show_this_message_label">Dit bericht altijd tonen</string>
-  <string name="dialog_title_voice_commands">Bedien SandFly met spraakopdrachten</string>
-  <string name="dialog_message_voice_commands">Hier zijn voorbeelden van wat je kunt proberen:\n\n• Kopieer\n• Lees vanaf item waarop is gefocust\n• Zoek [Opslaan]\n• Spreek [sneller]\n• SandFly-instellingen\n\nZeg \'<xliff:g example="help" id="voice_help_cmd">%1$s</xliff:g>\' voor een lijst van alle spraakopdrachten</string>
+  <string name="dialog_title_voice_commands">Bedien Meridian met spraakopdrachten</string>
+  <string name="dialog_message_voice_commands">Hier zijn voorbeelden van wat je kunt proberen:\n\n• Kopieer\n• Lees vanaf item waarop is gefocust\n• Zoek [Opslaan]\n• Spreek [sneller]\n• Meridian-instellingen\n\nZeg \'<xliff:g example="help" id="voice_help_cmd">%1$s</xliff:g>\' voor een lijst van alle spraakopdrachten</string>
   <string name="start_voice_command">Spraakopdrachten gebruiken</string>
-  <string name="dialog_title_pass_through_mode">SandFly-gebaren overslaan om systeemgebaren te gebruiken</string>
-  <string name="dialog_message_pass_through_mode">Als je een bel hoort, kun je een systeemgebaar gebruiken dat niet wordt ondersteund door SandFly. Dit wordt een SandFly-onderbrekingsgebaar genoemd.</string>
+  <string name="dialog_title_pass_through_mode">Meridian-gebaren overslaan om systeemgebaren te gebruiken</string>
+  <string name="dialog_message_pass_through_mode">Als je een bel hoort, kun je een systeemgebaar gebruiken dat niet wordt ondersteund door Meridian. Dit wordt een Meridian-onderbrekingsgebaar genoemd.</string>
   <string name="dialog_title_voice_input_download">Gboard updaten om spraakinvoer te gebruiken</string>
   <string name="dialog_message_voice_input_download">Dubbeltikken met 2 vingers kan nu spraakinvoer aanzetten als Gboard actief is. Update Gboard naar de nieuwste versie om dit gebaar te gebruiken.</string>
   <string name="label_update_gboard">Updaten in Google Play</string>
@@ -777,7 +777,7 @@
   <string name="screen_search_hint_type_search_controls">Bedieningselementen zoeken</string>
   <string name="screen_search_hint_type_search_tables">Tabellen zoeken</string>
   <string name="talkback_notification_channel_name">@string/talkback_label</string>
-  <string name="talkback_notification_channel_description">Het meldingskanaal van SandFly</string>
+  <string name="talkback_notification_channel_description">Het meldingskanaal van Meridian</string>
   <string name="speech_pitch_maximum">Hoogste toonhoogte voor spraak</string>
   <string name="speech_pitch_minimum">Laagste toonhoogte voor spraak</string>
   <string name="reset_speech_rate_and_pitch">Spreeksnelheid en toonhoogte resetten</string>
@@ -791,12 +791,12 @@
   <string name="adjust_granularity_hint">%1$s om te lezen per %2$s</string>
   <string name="adjust_typo_hint">%1$s voor suggesties.</string>
   <string name="use_action_hint">Dubbeltik om de actie uit te voeren</string>
-  <string name="no_adjust_setting_gesture">Als je dit wilt gebruiken, ga je naar de SandFly-instellingen en voeg je een gebaar toe voor \'<xliff:g example="selected setting next action">%1$s</xliff:g>\'</string>
-  <string name="no_navigate_typo_gesture">Als je dit wilt gebruiken, ga je naar de SandFly-instellingen en voeg je een gebaar toe voor spellingcontrole</string>
+  <string name="no_adjust_setting_gesture">Als je dit wilt gebruiken, ga je naar de Meridian-instellingen en voeg je een gebaar toe voor \'<xliff:g example="selected setting next action">%1$s</xliff:g>\'</string>
+  <string name="no_navigate_typo_gesture">Als je dit wilt gebruiken, ga je naar de Meridian-instellingen en voeg je een gebaar toe voor spellingcontrole</string>
   <string name="use_spelling_suggestion_hint">Dubbeltik om de tekst te vervangen</string>
   <string name="screen_search_keyword_hint">zoekwoord is %1$s</string>
-  <string name="screen_search_no_keyword_hint">Nog geen zoekwoord. Als je een nieuwe zoekopdracht wilt starten, tik je met 3 vingers en houd je vast of open je schermzoeken via het SandFly-menu.</string>
-  <string name="screen_search_no_keyword_hint_pre_r">Nog geen zoekwoord. Als je een nieuwe zoekopdracht wilt starten swipe je naar links en dan omlaag of open je schermzoeken via het SandFly-menu.</string>
+  <string name="screen_search_no_keyword_hint">Nog geen zoekwoord. Als je een nieuwe zoekopdracht wilt starten, tik je met 3 vingers en houd je vast of open je schermzoeken via het Meridian-menu.</string>
+  <string name="screen_search_no_keyword_hint_pre_r">Nog geen zoekwoord. Als je een nieuwe zoekopdracht wilt starten swipe je naar links en dan omlaag of open je schermzoeken via het Meridian-menu.</string>
   <string name="suggestions_window_available">Suggesties beschikbaar</string>
   <string name="suggestions_window_available_with_gesture">Suggesties beschikbaar. Zo open je ze: %1$s</string>
   <string name="heads_up_window_available">Melding beschikbaar</string>
@@ -810,25 +810,25 @@
   <string name="training_finish_button">Afronden</string>
   <string name="training_navigate_up">Omhoog navigeren</string>
   <string name="training_tip">Tip</string>
-  <string name="tv_training_overview_step_title">Hoe SandFly werkt</string>
-  <string name="tv_training_overview_step_summary">SandFly is een schermlezer gebaseerd op TalkBack van Google. Het leest de tekst op het scherm voor en geeft gesproken feedback, zodat je je apparaat kunt gebruiken zonder naar het scherm te kijken.\n\nAls SandFly aan staat, wordt een geselecteerd item op het scherm uitgesproken, soms met extra informatie of context.\n\nDruk op Selecteren om door te gaan. De knop Selecteren zit in het midden van de richtingstoetsen, de grote ronde knop bovenaan je afstandsbediening.</string>
+  <string name="tv_training_overview_step_title">Hoe Meridian werkt</string>
+  <string name="tv_training_overview_step_summary">Meridian is een schermlezer gebaseerd op TalkBack van Google. Het leest de tekst op het scherm voor en geeft gesproken feedback, zodat je je apparaat kunt gebruiken zonder naar het scherm te kijken.\n\nAls Meridian aan staat, wordt een geselecteerd item op het scherm uitgesproken, soms met extra informatie of context.\n\nDruk op Selecteren om door te gaan. De knop Selecteren zit in het midden van de richtingstoetsen, de grote ronde knop bovenaan je afstandsbediening.</string>
   <string name="tv_training_remote_step_title">Je afstandsbediening gebruiken</string>
   <string name="tv_training_remote_step_summary">Beweeg de cursor over het scherm met de ronde richtingsknop bovenaan de afstandsbediening. Als je iets wilt selecteren, druk je in het midden van de richtingsknop bovenaan de afstandsbediening.\n\nIn de 2e rij aan de linkerkant vind je de terugknop. Aan de rechterkant zit de knop voor de Spraakassistent.\n\nIn de 3e rij aan de linkerkant heb je de homeknop. Aan de rechterkant zit de knop Dempen.\n\nIn de 4e rij heb je aan de linkerkant de YouTube-sneltoets. Aan de rechterkant zit de Netflix-sneltoets.\n\nIn de onderste rij staan 2 kleine knoppen. De knop aan de linkerkant is de aan/uit-knop. Met de knop aan de rechterkant open je het invoermenu van de tv.\n\nDe volumeknoppen zitten aan de rechterkant van de afstandsbediening.\n\nDruk op Selecteren om door te gaan.</string>
-  <string name="tv_training_shortcut_step_title">Snelkoppeling voor SandFly</string>
-  <string name="tv_training_shortcut_step_summary">Als je de snelkoppeling voor SandFly wilt openen, druk je 3 seconden lang tegelijk op de knop Omlaag en de knop Terug. Je zet SandFly dan aan of uit.\n\nJe vindt deze sneltoets ook in de instellingen van je tv.\n\nDruk op Selecteren om door te gaan.</string>
-  <string name="new_feature_in_talkback_title">Nieuwe functies in SandFly</string>
+  <string name="tv_training_shortcut_step_title">Snelkoppeling voor Meridian</string>
+  <string name="tv_training_shortcut_step_summary">Als je de snelkoppeling voor Meridian wilt openen, druk je 3 seconden lang tegelijk op de knop Omlaag en de knop Terug. Je zet Meridian dan aan of uit.\n\nJe vindt deze sneltoets ook in de instellingen van je tv.\n\nDruk op Selecteren om door te gaan.</string>
+  <string name="new_feature_in_talkback_title">Nieuwe functies in Meridian</string>
   <string name="exit_tutorial_title">Klaar met het doornemen van de tutorial?</string>
-  <string name="exit_tutorial_content">Je kunt de tutorial altijd openen via de SandFly-instellingen.</string>
-  <string name="exit_onboarding_content">Je kunt altijd terugkomen om nieuwe functies te ontdekken via de SandFly-instellingen.</string>
+  <string name="exit_tutorial_content">Je kunt de tutorial altijd openen via de Meridian-instellingen.</string>
+  <string name="exit_onboarding_content">Je kunt altijd terugkomen om nieuwe functies te ontdekken via de Meridian-instellingen.</string>
   <string name="keep_reviewing_tutorial_button">Doorgaan met doornemen</string>
-  <string name="welcome_to_updated_talkback_title">Welkom bij het geüpdatete SandFly</string>
+  <string name="welcome_to_updated_talkback_title">Welkom bij het geüpdatete Meridian</string>
   <string name="navigation_heading">Navigatie</string>
   <string name="setting_selector_heading">Leesopties</string>
   <string name="new_shortcut_gesture_pause_or_play_media_text">Als je media in een muziek- of video-app wilt onderbreken of afspelen, dubbeltik je met 2 vingers. Probeer het nu.</string>
   <string name="new_shortcut_gesture_pause_or_play_media_subtext">Andere apps kunnen dit gebaar gebruiken voor handelingen als een telefoongesprek beantwoorden of beëindigen. Dit gebaar wordt mogelijk niet ondersteund door alle apps.</string>
   <string name="new_shortcut_gesture_pause_media_announcement">Media is gepauzeerd of wordt afgespeeld. Meestal kun je hiermee de huidige video of muziek pauzeren of afspelen. Swipe naar rechts om door te gaan.</string>
-  <string name="new_shortcut_gesture_stop_speech_text">Als je wilt dat SandFly tijdelijk stopt met praten, tik je met 2 vingers.</string>
-  <string name="new_shortcut_gesture_stop_speech_announcement">SandFly-spraak gestopt. Hiermee wordt doorgaans de laatste zin gestopt die SandFly uitspreekt. Swipe naar rechts om door te gaan.</string>
+  <string name="new_shortcut_gesture_stop_speech_text">Als je wilt dat Meridian tijdelijk stopt met praten, tik je met 2 vingers.</string>
+  <string name="new_shortcut_gesture_stop_speech_announcement">Meridian-spraak gestopt. Hiermee wordt doorgaans de laatste zin gestopt die Meridian uitspreekt. Swipe naar rechts om door te gaan.</string>
   <string name="new_shortcut_gesture_copy_text_text">Dubbeltik met 3 vingers om tekst te kopiëren.</string>
   <string name="new_shortcut_gesture_copy_text_announcement">Tekst gekopieerd. Hiermee wordt doorgaans de geselecteerde tekst gekopieerd. Swipe naar rechts om door te gaan.</string>
   <string name="new_shortcut_gesture_paste_text_text">Tik 3 keer met 3 vingers om tekst te plakken.</string>
@@ -838,27 +838,27 @@
   <string name="new_shortcut_gesture_selection_mode_text">Dubbeltik met 2 vingers en houd vast om de tekstselectiemodus te starten of te beëindigen.</string>
   <string name="new_shortcut_gesture_selection_mode_on_announcement">Selectiemodus aan of uit. Hiermee wordt meestal de tekstselectiemodus gestart of gestopt als je in een tekstinvoerveld zit. Swipe naar rechts om door te gaan.</string>
   <string name="new_shortcut_gesture_reading_menu_text">Swipe met 3 vingers naar links of rechts om de leesopties te gebruiken. Je kunt ook met 3 vingers omhoog of omlaag swipen.</string>
-  <string name="new_shortcut_gesture_note">Opmerking: Je hebt sommige gebaren aangepast, dus deze informatie klopt misschien niet voor jou. Ga naar de SandFly-instellingen om je gebaren te bekijken.</string>
-  <string name="welcome_to_android11_text">Er zijn nieuwe gebaren toegevoegd zodat je SandFly sneller en makkelijker kunt gebruiken.\n\nOp dit scherm kun je de nieuwe gebaren uitproberen. Je kunt deze informatie ook altijd bekijken in de SandFly-instellingen.</string>
-  <string name="new_gesture_notification_title">Nieuwe gebaren in SandFly</string>
-  <string name="new_gesture_notification_content">Tik voor meer informatie over hoe je SandFly sneller gebruikt met nieuwe gebaren.</string>
+  <string name="new_shortcut_gesture_note">Opmerking: Je hebt sommige gebaren aangepast, dus deze informatie klopt misschien niet voor jou. Ga naar de Meridian-instellingen om je gebaren te bekijken.</string>
+  <string name="welcome_to_android11_text">Er zijn nieuwe gebaren toegevoegd zodat je Meridian sneller en makkelijker kunt gebruiken.\n\nOp dit scherm kun je de nieuwe gebaren uitproberen. Je kunt deze informatie ook altijd bekijken in de Meridian-instellingen.</string>
+  <string name="new_gesture_notification_title">Nieuwe gebaren in Meridian</string>
+  <string name="new_gesture_notification_content">Tik voor meer informatie over hoe je Meridian sneller gebruikt met nieuwe gebaren.</string>
   <string name="dump_node_tree_description">Nodestructuur is afgedrukt naar logboeken.</string>
   <string name="report_gesture_description">Hier zijn recent uitgevoerde gebaren. Laat ons weten welk gebaar niet klopt en wat je had verwacht.</string>
-  <string name="update_welcome_talkback_16.1">Deze SandFly-update introduceert ondersteuning voor Scherm beschrijven in meer talen en andere kwaliteitsverbeteringen die SandFly gebruiksvriendelijker maken.\n\nJe krijgt meer informatie over deze wijzigingen in de volgende schermen.\n\nJe kunt deze informatie later doornemen via Instellingen voor SandFly &gt; Nieuwe functies in SandFly.</string>
-  <string name="update_welcome_talkback_16.1_tts">Deze SandFly-update introduceert ondersteuning voor Scherm beschrijven in meer talen en andere kwaliteitsverbeteringen die SandFly gebruiksvriendelijker maken.\n\nJe krijgt meer informatie over deze wijzigingen in de volgende schermen.\n\nJe kunt deze informatie later doornemen via Instellingen voor SandFly en dan Nieuwe functies in SandFly.</string>
+  <string name="update_welcome_talkback_16.1">Deze Meridian-update introduceert ondersteuning voor Scherm beschrijven in meer talen en andere kwaliteitsverbeteringen die Meridian gebruiksvriendelijker maken.\n\nJe krijgt meer informatie over deze wijzigingen in de volgende schermen.\n\nJe kunt deze informatie later doornemen via Instellingen voor Meridian &gt; Nieuwe functies in Meridian.</string>
+  <string name="update_welcome_talkback_16.1_tts">Deze Meridian-update introduceert ondersteuning voor Scherm beschrijven in meer talen en andere kwaliteitsverbeteringen die Meridian gebruiksvriendelijker maken.\n\nJe krijgt meer informatie over deze wijzigingen in de volgende schermen.\n\nJe kunt deze informatie later doornemen via Instellingen voor Meridian en dan Nieuwe functies in Meridian.</string>
   <string name="shortcut_for_dictation_title">Snelkoppeling voor spraakgestuurd typen</string>
   <string name="shortcut_for_dictation_content">Terwijl je Gboard gebruikt, kun je nu dubbeltikken met 2 vingers om spraakgestuurd typen te starten of te stoppen.
 &lt;br&gt;
 &lt;br&gt;Zorg dat je de nieuwste versie van &lt;a href=\"https://play.google.com/store/apps/details?id=com.google.android.inputmethod.latin\"&gt;Gboard van Google Play&lt;/a&gt; hebt.</string>
   <string name="shortcut_for_dictation_content_without_google_play">Als Gboard op het scherm staat, kun je nu dubbeltikken met 2 vingers om dicteren te starten en daarna dubbeltikken met 2 vingers om te stoppen.</string>
   <string name="announcing_text_formatting_title">Tekstopmaak aankondigen</string>
-  <string name="announcing_text_formatting_header">SandFly kan nu wijzigingen in tekstopmaak aankondigen, zoals vet, cursief en tekstkleur. Zo ga je te werk:</string>
-  <string name="announcing_text_formatting_option1">Plaats de focus op het item met opmaak, open het SandFly-menu en selecteer Tekstopmaak beschrijven, of</string>
+  <string name="announcing_text_formatting_header">Meridian kan nu wijzigingen in tekstopmaak aankondigen, zoals vet, cursief en tekstkleur. Zo ga je te werk:</string>
+  <string name="announcing_text_formatting_option1">Plaats de focus op het item met opmaak, open het Meridian-menu en selecteer Tekstopmaak beschrijven, of</string>
   <string name="announcing_text_formatting_option2">Voeg een leesinstelling voor tekstopmaak toe waarmee je de aankondiging van opmaakwijzigingen aan- of uitzet.</string>
   <string name="announcing_text_formatting_middle">Als je het wilt proberen, vind je hier een voorbeeld van opgemaakte tekst:</string>
   <string name="announcing_text_formatting_tail">Als je wilt wijzigen hoe opgemaakte tekst wordt aangekondigd, ga je naar %1$s.</string>
-  <string name="text_formatting_options_settings_path">Instellingen voor SandFly &gt; Uitgebreidheidsniveau &gt; Opties voor tekstopmaak</string>
-  <string name="text_formatting_options_settings_path_tts">Instellingen voor SandFly, dan Uitgebreidheidsniveau en dan Opties voor tekstopmaak</string>
+  <string name="text_formatting_options_settings_path">Instellingen voor Meridian &gt; Uitgebreidheidsniveau &gt; Opties voor tekstopmaak</string>
+  <string name="text_formatting_options_settings_path_tts">Instellingen voor Meridian, dan Uitgebreidheidsniveau en dan Opties voor tekstopmaak</string>
   <string name="announcing_text_formatiing_sample">Deze tekst is &lt;b&gt;vet&lt;/b&gt;, een zelfverzekerde schreeuw,
 &lt;br&gt;Terwijl deze &lt;u&gt;onderstreept&lt;/u&gt; is, een zachte fluistering.&lt;br&gt;
 &lt;br&gt;&lt;span style=\"background-color:#f08080;\"&gt;Rozen zijn rood&lt;/span&gt;, dat weet iedereen,
@@ -869,33 +869,33 @@
 &lt;br&gt;
 &lt;br&gt;De kleuren spatten soms fel van het scherm,
 &lt;br&gt;Van &lt;font color=\"#db372d\"&gt;knalrood&lt;/font&gt; tot &lt;font color=\"#128937\"&gt;diepgroen&lt;/font&gt;, de hele zwerm.</string>
-  <string name="update_welcome_talkback_16.2">Deze SandFly-update introduceert een nieuwe verbeterde keymap voor fysieke toetsenborden, ondersteuning voor aankondigingen van tekstopmaak en een vernieuwde indeling van instellingen, samen met andere verbeteringen om SandFly gebruiksvriendelijker te maken.\n\nJe krijgt meer informatie over deze wijzigingen in de volgende schermen.\n\nJe kunt deze informatie later doornemen via Instellingen voor SandFly &gt; Nieuwe functies in SandFly.</string>
-  <string name="update_welcome_talkback_16.2_tts">Deze SandFly-update introduceert een nieuwe verbeterde keymap voor fysieke toetsenborden, ondersteuning voor aankondigingen over tekstopmaak en een vernieuwde indeling van instellingen, samen met andere verbeteringen om SandFly gebruiksvriendelijker te maken.\n\nJe krijgt meer informatie over deze wijzigingen in de volgende schermen.\n\nJe kunt deze informatie later doornemen via Instellingen voor SandFly en dan Nieuwe functies in SandFly.</string>
+  <string name="update_welcome_talkback_16.2">Deze Meridian-update introduceert een nieuwe verbeterde keymap voor fysieke toetsenborden, ondersteuning voor aankondigingen van tekstopmaak en een vernieuwde indeling van instellingen, samen met andere verbeteringen om Meridian gebruiksvriendelijker te maken.\n\nJe krijgt meer informatie over deze wijzigingen in de volgende schermen.\n\nJe kunt deze informatie later doornemen via Instellingen voor Meridian &gt; Nieuwe functies in Meridian.</string>
+  <string name="update_welcome_talkback_16.2_tts">Deze Meridian-update introduceert een nieuwe verbeterde keymap voor fysieke toetsenborden, ondersteuning voor aankondigingen over tekstopmaak en een vernieuwde indeling van instellingen, samen met andere verbeteringen om Meridian gebruiksvriendelijker te maken.\n\nJe krijgt meer informatie over deze wijzigingen in de volgende schermen.\n\nJe kunt deze informatie later doornemen via Instellingen voor Meridian en dan Nieuwe functies in Meridian.</string>
   <string name="new_settings_layout_title">Nieuwe indeling van instellingen</string>
   <string name="new_settings_layout_text">Er is een update uitgevoerd voor de instellingengroepen, zodat functies makkelijker te vinden zijn. Er zijn ook nieuwe categorieën voor instellingen beschikbaar, zoals toetsenbordinstellingen.</string>
   <string name="split_tap_everywhere_title">Gesplitst tikken overal beschikbaar</string>
   <string name="split_tap_everywhere_text">Je kunt gesplitst tikken nu overal gebruiken om items te activeren, zelfs buiten het toetsenbord. Als je deze functie wilt gebruiken, verken je het scherm met één vinger. Tik daarna met een andere vinger op het scherm zonder de eerste vinger op te tillen om het item te activeren dat op dat moment de focus heeft.</string>
   <string name="keyboard_enhanced_keymap_title">Toetsenbord: verbeterde keymap</string>
-  <string name="keyboard_enhanced_keymap_text">SandFly heeft nu een \"Verbeterde toetsenbordindeling\" voor fysieke toetsenborden, met een verscheidenheid aan nieuwe opdrachten en snelkoppelingen. Deze verbetering omvat een \"browsemodus\" voor efficiëntere webnavigatie, waardoor de navigatie en interactie worden gestroomlijnd voor SandFly gebruikers die afhankelijk zijn van fysieke toetsenborden. U kunt overschakelen naar de \"Verbeterde toetsenbordindeling\" in <xliff:g id="settings_path">%1$s</xliff:g>.\n\nAls u een brailleleesregel gebruikt, kunt u ook nieuwe snelkoppelingen voor de bladermodus gebruiken om rechtstreeks vanuit uw brailleleesregel door de inhoud te bladeren. Sommige brailleleesregelsnelkoppelingen zijn gewijzigd om aan deze wijziging tegemoet te komen. U kunt een lijst met alle sneltoetsen voor de brailleleesregel bekijken in <xliff:g id="braille_display_settings_path">%2$s</xliff:g>.</string>
-  <string name="keyboard_shortcuts_link">Instellingen voor SandFly &gt; Sneltoetsen</string>
-  <string name="keyboard_shortcuts_link_tts">Instellingen voor SandFly en dan Sneltoetsen</string>
+  <string name="keyboard_enhanced_keymap_text">Meridian heeft nu een \"Verbeterde toetsenbordindeling\" voor fysieke toetsenborden, met een verscheidenheid aan nieuwe opdrachten en snelkoppelingen. Deze verbetering omvat een \"browsemodus\" voor efficiëntere webnavigatie, waardoor de navigatie en interactie worden gestroomlijnd voor Meridian gebruikers die afhankelijk zijn van fysieke toetsenborden. U kunt overschakelen naar de \"Verbeterde toetsenbordindeling\" in <xliff:g id="settings_path">%1$s</xliff:g>.\n\nAls u een brailleleesregel gebruikt, kunt u ook nieuwe snelkoppelingen voor de bladermodus gebruiken om rechtstreeks vanuit uw brailleleesregel door de inhoud te bladeren. Sommige brailleleesregelsnelkoppelingen zijn gewijzigd om aan deze wijziging tegemoet te komen. U kunt een lijst met alle sneltoetsen voor de brailleleesregel bekijken in <xliff:g id="braille_display_settings_path">%2$s</xliff:g>.</string>
+  <string name="keyboard_shortcuts_link">Instellingen voor Meridian &gt; Sneltoetsen</string>
+  <string name="keyboard_shortcuts_link_tts">Instellingen voor Meridian en dan Sneltoetsen</string>
   <string name="keyboard_smart_browse_mode_title">Toetsenbord: slimme browsemodus</string>
-  <string name="keyboard_smart_browse_mode_text">De slimme browsemodus van SandFly zet de browsemodus uit in een bewerkingsveld, zodat je met een fysiek toetsenbord kunt typen als je op het web browst. Daarna wordt de functie weer aangezet als je naar een niet-bewerkingsveld op het web gaat, zodat je efficiënt kunt blijven browsen. Je kunt de slimme browsemodus aan- of uitzetten in <xliff:g id="settings_path">%1$s</xliff:g>.</string>
-  <string name="advanced_settings_link">Instellingen voor SandFly &gt; Geavanceerde instellingen</string>
-  <string name="advanced_settings_link_tts">SandFly-instellingen en dan Geavanceerde instellingen</string>
+  <string name="keyboard_smart_browse_mode_text">De slimme browsemodus van Meridian zet de browsemodus uit in een bewerkingsveld, zodat je met een fysiek toetsenbord kunt typen als je op het web browst. Daarna wordt de functie weer aangezet als je naar een niet-bewerkingsveld op het web gaat, zodat je efficiënt kunt blijven browsen. Je kunt de slimme browsemodus aan- of uitzetten in <xliff:g id="settings_path">%1$s</xliff:g>.</string>
+  <string name="advanced_settings_link">Instellingen voor Meridian &gt; Geavanceerde instellingen</string>
+  <string name="advanced_settings_link_tts">Meridian-instellingen en dan Geavanceerde instellingen</string>
   <string name="keyboard_tutorial_title">Tutorial over toetsenbordbediening</string>
-  <string name="keyboard_tutorial_text">SandFly bevat nu een tutorial over toetsenbordbediening waarmee je de sneltoetsen en opdrachten voor de verbeterde keymap kunt leren als je een fysiek toetsenbord gebruikt. Ga naar <xliff:g id="settings_path">%1$s</xliff:g> om de tutorial te openen.</string>
-  <string name="tutorial_link">SandFly-instellingen &gt; SandFly-tutorial</string>
-  <string name="tutorial_link_tts">SandFly-instellingen en dan SandFly-tutorial</string>
+  <string name="keyboard_tutorial_text">Meridian bevat nu een tutorial over toetsenbordbediening waarmee je de sneltoetsen en opdrachten voor de verbeterde keymap kunt leren als je een fysiek toetsenbord gebruikt. Ga naar <xliff:g id="settings_path">%1$s</xliff:g> om de tutorial te openen.</string>
+  <string name="tutorial_link">Meridian-instellingen &gt; Meridian-tutorial</string>
+  <string name="tutorial_link_tts">Meridian-instellingen en dan Meridian-tutorial</string>
   <string name="tutorial_entry_point_title">Tutorial</string>
-  <string name="welcome_to_talkback_title">Welkom bij SandFly</string>
-  <string name="talkback_is_on">SandFly staat aan</string>
-  <string name="talkback_turn_off_description">SandFly leest de content op je scherm voor en wijzigt hoe de navigatie werkt op je apparaat. Als je de functie wilt uitzetten, tik je 2 keer op SandFly uitzetten.</string>
-  <string name="turn_off_talkback">SandFly uitzetten</string>
+  <string name="welcome_to_talkback_title">Welkom bij Meridian</string>
+  <string name="talkback_is_on">Meridian staat aan</string>
+  <string name="talkback_turn_off_description">Meridian leest de content op je scherm voor en wijzigt hoe de navigatie werkt op je apparaat. Als je de functie wilt uitzetten, tik je 2 keer op Meridian uitzetten.</string>
+  <string name="turn_off_talkback">Meridian uitzetten</string>
   <string name="tap_again_to_turn_off">Tik nog een keer om uit te zetten</string>
-  <string name="talkback_turn_off_description_pointer_and_touch">SandFly leest de content op je scherm voor en wijzigt hoe de navigatie op je apparaat werkt. Als je de functie wilt uitzetten, selecteer je SandFly uitzetten of tik je er 2 keer op.</string>
-  <string name="welcome_to_talkback_text">SandFly biedt gesproken feedback zodat je je apparaat kunt gebruiken zonder naar het scherm te kijken. SandFly kan nuttig zijn voor mensen die het scherm moeilijk kunnen zien. \n\nAls je SandFly snel wil aan- of uitzetten met je volumeknoppen, kun je een snelkoppeling instellen in Instellingen voor SandFly &gt; Snelkoppeling voor SandFly.\n\nAls SandFly aanstaat, wordt het gefocuste item op het scherm voorgelezen.\n\nSwipe naar rechts voor het volgende item en naar links voor het vorige item.\n\nSwipe nu naar rechts om de knop Volgende te vinden.</string>
-  <string name="welcome_to_talkback_text_tts">SandFly biedt gesproken feedback zodat je je apparaat kunt gebruiken zonder naar het scherm te kijken. SandFly kan nuttig zijn voor mensen die het scherm moeilijk kunnen zien. \n\nAls je SandFly snel wil aan- of uitzetten met je volumeknoppen, kun je een snelkoppeling instellen in Instellingen voor SandFly en dan Snelkoppeling voor SandFly.\n\nAls SandFly aanstaat, wordt het gefocuste item op het scherm voorgelezen.\n\nSwipe naar rechts voor het volgende item en naar links voor het vorige item.\n\nSwipe nu om de knop Volgende te vinden.</string>
+  <string name="talkback_turn_off_description_pointer_and_touch">Meridian leest de content op je scherm voor en wijzigt hoe de navigatie op je apparaat werkt. Als je de functie wilt uitzetten, selecteer je Meridian uitzetten of tik je er 2 keer op.</string>
+  <string name="welcome_to_talkback_text">Meridian biedt gesproken feedback zodat je je apparaat kunt gebruiken zonder naar het scherm te kijken. Meridian kan nuttig zijn voor mensen die het scherm moeilijk kunnen zien. \n\nAls je Meridian snel wil aan- of uitzetten met je volumeknoppen, kun je een snelkoppeling instellen in Instellingen voor Meridian &gt; Snelkoppeling voor Meridian.\n\nAls Meridian aanstaat, wordt het gefocuste item op het scherm voorgelezen.\n\nSwipe naar rechts voor het volgende item en naar links voor het vorige item.\n\nSwipe nu naar rechts om de knop Volgende te vinden.</string>
+  <string name="welcome_to_talkback_text_tts">Meridian biedt gesproken feedback zodat je je apparaat kunt gebruiken zonder naar het scherm te kijken. Meridian kan nuttig zijn voor mensen die het scherm moeilijk kunnen zien. \n\nAls je Meridian snel wil aan- of uitzetten met je volumeknoppen, kun je een snelkoppeling instellen in Instellingen voor Meridian en dan Snelkoppeling voor Meridian.\n\nAls Meridian aanstaat, wordt het gefocuste item op het scherm voorgelezen.\n\nSwipe naar rechts voor het volgende item en naar links voor het vorige item.\n\nSwipe nu om de knop Volgende te vinden.</string>
   <string name="welcome_to_talkback_page_idle_announcement">Swipe nu naar rechts om de volgende knop te vinden</string>
   <string name="explore_by_touch_title">Sleep met je vinger om te verkennen</string>
   <string name="explore_by_touch_text">Je kunt ook focussen op een item door met je vinger over het scherm te slepen.\n\nProbeer dit nu door het scherm aan te raken en met je vinger naar de hoek linksonder te slepen totdat je de knop Volgende vindt.</string>
@@ -904,7 +904,7 @@
   <string name="scrolling_item_text">Probeer te scrollen door met 2 vingers omhoog of omlaag te swipen</string>
   <string name="scrolling_text_completed">Goed gedaan! Je bent tot onderaan het scherm gescrolld.\n\nSwipe naar rechts om de knop Volgende te vinden.</string>
   <string name="system_gestures_title">1 vinger toevoegen aan systeemgebaren</string>
-  <string name="system_gestures_text">Dit betekent dat je tijdens het gebruik van SandFly naar het startscherm kunt gaan door met 2 vingers vanaf de onderkant omhoog te swipen in plaats van met 1.\n\nAls je deze gebaren nu probeert, wordt de tutorial gesloten. Je kunt beter wachten tot je klaar bent met de tutorial.</string>
+  <string name="system_gestures_text">Dit betekent dat je tijdens het gebruik van Meridian naar het startscherm kunt gaan door met 2 vingers vanaf de onderkant omhoog te swipen in plaats van met 1.\n\nAls je deze gebaren nu probeert, wordt de tutorial gesloten. Je kunt beter wachten tot je klaar bent met de tutorial.</string>
   <string name="system_gestures_home_text">Swipe met 2 vingers vanaf de onderkant van je scherm omhoog om naar je startscherm te gaan.</string>
   <string name="system_gestures_overview_screen_text">Swipe met 2 vingers omhoog vanaf de onderkant van het scherm en houd vast om naar je recente apps te gaan. Laat het scherm daarna los. Je gaat nu naar het scherm Overzicht.</string>
   <string name="system_gestures_back_text">Als je wilt teruggaan, swipe je met 2 vingers vanaf de linker- of rechterrand naar het midden van het scherm.</string>
@@ -912,18 +912,18 @@
   <string name="system_gestures_open_notifications_text_for_3_button_navigation">Swipe met 2 vingers omlaag vanaf de bovenkant van het scherm om meldingen te openen. Je kunt dan meldingen sluiten door met 2 vingers omhoog te swipen.\n\nProbeer het nu.</string>
   <string name="system_gestures_accessibility_shortcut_text">Swipe met 3 vingers omhoog vanaf de onderkant van het scherm om de snelkoppeling voor toegankelijkheid te openen.</string>
   <string name="adjusting_volume_title">Het volume aanpassen</string>
-  <string name="adjusting_volume_head">Het volume voor SandFly-spraak wordt het toegankelijkheidsvolume genoemd. Dit is iets anders dan het mediavolume en wordt afzonderlijk ingesteld.\n\nZo pas je het toegankelijkheidsvolume aan:</string>
+  <string name="adjusting_volume_head">Het volume voor Meridian-spraak wordt het toegankelijkheidsvolume genoemd. Dit is iets anders dan het mediavolume en wordt afzonderlijk ingesteld.\n\nZo pas je het toegankelijkheidsvolume aan:</string>
   <string name="adjusting_volume_first_instruction">Houd 1 vinger op het scherm</string>
   <string name="adjusting_volume_second_instruction">Terwijl je je vinger op het scherm houdt, druk je op de knop Volume omhoog of Volume omlaag aan de zijkant van je apparaat</string>
   <string name="adjusting_volume_tail">Je hoort na een paar seconden het nieuwe toegankelijkheidsvolume.\n\nProbeer het toegankelijkheidsvolume nu aan te passen.</string>
   <string name="menus_title">Menu\'s en bedieningselementen gebruiken</string>
-  <string name="menus_talkback_menu_text">Het SandFly-menu bevat vaak gebruikte instellingen en bedieningsopties.\n\nOpen het SandFly-menu nu door met 3 vingers op het scherm te tikken.</string>
-  <string name="menus_talkback_menu_text_pre_r">Het SandFly-menu bevat vaakgebruikte instellingen en bedieningsopties.\n\nOpen het SandFly-menu nu door omlaag en dan naar rechts te swipen.</string>
-  <string name="menus_selector_text">Met deze snelkoppelingen kun je snel instellingen wijzigen, zoals schakelen van tekens naar woorden in je navigatie of de spreeksnelheid van SandFly aanpassen.\n\nAls je snel de leesopties wilt wijzigen, swipe je met 3 vingers naar links of naar rechts.\n\nJe kunt het SandFly-menu en je leesopties later aanpassen via de SandFly-instellingen.</string>
-  <string name="menus_selector_text_pre_r">Met deze snelle acties kun je snel instellingen wijzigen, zoals schakelen van tekens naar woorden in je navigatie of de spreeksnelheid van SandFly aanpassen.\n\nAls je snel de leesopties wilt wijzigen, swipe je omlaag en dan omhoog.\n\nJe kunt het SandFly-menu en je leesopties later aanpassen via de SandFly-instellingen.</string>
+  <string name="menus_talkback_menu_text">Het Meridian-menu bevat vaak gebruikte instellingen en bedieningsopties.\n\nOpen het Meridian-menu nu door met 3 vingers op het scherm te tikken.</string>
+  <string name="menus_talkback_menu_text_pre_r">Het Meridian-menu bevat vaakgebruikte instellingen en bedieningsopties.\n\nOpen het Meridian-menu nu door omlaag en dan naar rechts te swipen.</string>
+  <string name="menus_selector_text">Met deze snelkoppelingen kun je snel instellingen wijzigen, zoals schakelen van tekens naar woorden in je navigatie of de spreeksnelheid van Meridian aanpassen.\n\nAls je snel de leesopties wilt wijzigen, swipe je met 3 vingers naar links of naar rechts.\n\nJe kunt het Meridian-menu en je leesopties later aanpassen via de Meridian-instellingen.</string>
+  <string name="menus_selector_text_pre_r">Met deze snelle acties kun je snel instellingen wijzigen, zoals schakelen van tekens naar woorden in je navigatie of de spreeksnelheid van Meridian aanpassen.\n\nAls je snel de leesopties wilt wijzigen, swipe je omlaag en dan omhoog.\n\nJe kunt het Meridian-menu en je leesopties later aanpassen via de Meridian-instellingen.</string>
   <string name="all_set_title">Dat was het!</string>
-  <string name="all_set_text">Je bent klaar om SandFly te gebruiken.\n\nJe kunt nu meer te weten komen over andere onderwerpen of deze informatie later nog eens teruglezen via de SandFly-instellingen.</string>
-  <string name="talkback_tutorial_text">Swipe naar rechts om een onderwerp te selecteren. Voor de beste gebruikerservaring zet je SandFly aan voordat je aan de slag gaat.</string>
+  <string name="all_set_text">Je bent klaar om Meridian te gebruiken.\n\nJe kunt nu meer te weten komen over andere onderwerpen of deze informatie later nog eens teruglezen via de Meridian-instellingen.</string>
+  <string name="talkback_tutorial_text">Swipe naar rechts om een onderwerp te selecteren. Voor de beste gebruikerservaring zet je Meridian aan voordat je aan de slag gaat.</string>
   <string name="basic_navigation_link_text">Basisnavigatie</string>
   <string name="basic_navigation_link_subtext">Navigeer door items, scroll, gebruik menu\'s en meer</string>
   <string name="text_editing_link_text">Tekstverwerking</string>
@@ -933,14 +933,14 @@
   <string name="image_description_link_text">Afbeeldingsbeschrijvingen</string>
   <string name="image_description_link_subtext">Probeer beschrijvingen van afbeeldingen te krijgen</string>
   <string name="voice_commands_link_text">Spraakopdrachten</string>
-  <string name="voice_commands_link_subtext">Bedien SandFly met je stem</string>
+  <string name="voice_commands_link_subtext">Bedien Meridian met je stem</string>
   <string name="screen_search_link_text">Zoeken op het scherm</string>
   <string name="screen_search_link_subtext">Zoek naar specifieke items op het scherm</string>
   <string name="additional_tips_link_text">Dagelijkse taken</string>
   <string name="additional_tips_link_subtext">Meer informatie over onder andere bellen en berichten sturen</string>
   <string name="practice_gestures_link_text">Gebaren oefenen</string>
   <string name="practice_gestures_link_subtext">Probeer verschillende gebaren om te zien wat je ermee kunt doen</string>
-  <string name="choose_tutorial_title">Kiezen hoe je wilt communiceren met SandFly</string>
+  <string name="choose_tutorial_title">Kiezen hoe je wilt communiceren met Meridian</string>
   <string name="touch_tutorial_button">Tutorial over aanraakbediening</string>
   <string name="keyboard_tutorial_button">Tutorial over toetsenbordbediening</string>
   <string name="using_text_boxes_title">Tekstvakken gebruiken</string>
@@ -951,21 +951,21 @@
   <string name="basic_typing_text_text">Wanneer je in een tekstvak staat, wordt er onderaan je scherm een toetsenbord geopend.</string>
   <string name="typing_text_text">Beweeg je vinger over het toetsenbord. Als je de letter hoort die je wilt typen, til je je vinger op.\n\nProbeer het onderstaande tekstvak te activeren en je naam te typen.</string>
   <string name="other_ways_to_type_title">Andere manieren om te typen</string>
-  <string name="other_ways_to_type_text">Er zijn andere manieren om te typen in SandFly. Je kunt bijvoorbeeld dubbeltikken om een letter in te voeren.</string>
-  <string name="basic_other_ways_to_type_text">Er zijn andere manieren om te typen in SandFly. Je kunt bijvoorbeeld dubbeltikken om een letter in te voeren. Je kunt dit later wijzigen via Instellingen voor SandFly &gt; Schermtoetsenbord &gt; Typemethode.</string>
-  <string name="basic_other_ways_to_type_text_tts">Er zijn andere manieren om te typen in SandFly. Je kunt bijvoorbeeld dubbeltikken om een letter in te voeren. Je kunt dit later wijzigen via Instellingen voor SandFly, dan Schermtoetsenbord en dan Typemethode.</string>
+  <string name="other_ways_to_type_text">Er zijn andere manieren om te typen in Meridian. Je kunt bijvoorbeeld dubbeltikken om een letter in te voeren.</string>
+  <string name="basic_other_ways_to_type_text">Er zijn andere manieren om te typen in Meridian. Je kunt bijvoorbeeld dubbeltikken om een letter in te voeren. Je kunt dit later wijzigen via Instellingen voor Meridian &gt; Schermtoetsenbord &gt; Typemethode.</string>
+  <string name="basic_other_ways_to_type_text_tts">Er zijn andere manieren om te typen in Meridian. Je kunt bijvoorbeeld dubbeltikken om een letter in te voeren. Je kunt dit later wijzigen via Instellingen voor Meridian, dan Schermtoetsenbord en dan Typemethode.</string>
   <string name="change_typing_preference_text">Voorkeur voor typen wijzigen</string>
   <string name="moving_cursor_title">De cursor verplaatsen</string>
   <string name="moving_cursor_text">Als je een tekstvak hebt geactiveerd, kun je de cursor tussen letters verplaatsen door omhoog of omlaag te swipen.\n\nProbeer dit in het onderstaande tekstvak.</string>
-  <string name="edit_box_text">Welkom bij SandFly</string>
+  <string name="edit_box_text">Welkom bij Meridian</string>
   <string name="selecting_text_title">Tekst selecteren</string>
   <string name="selecting_text_text">Plaats de cursor in een tekstvak aan het begin van de tekst die je wilt selecteren.\n\nDubbeltik met 2 vingers en houd ze op het scherm om de selectie te starten. Verplaats de cursor daarna naar het eind van de tekst. Dubbeltik nog een keer met 2 vingers en houd vast om de selectie te voltooien.\n\nProbeer het woord Welkom te selecteren in het onderstaande tekstvak.</string>
-  <string name="selecting_text_text_pre_r">Plaats de cursor in een tekstvak aan het begin van de tekst die je wilt selecteren.\n\nSwipe omlaag en dan naar rechts om het SandFly-menu te openen. Dubbeltik op de acties en start dan de selectiemodus. Verplaats de cursor naar het eind van de tekst.\n\nOpen opnieuw het SandFly-menu en dubbeltik op de acties om de selectie af te ronden.\n\nProbeer het woord Welkom te selecteren in het onderstaande tekstvak.</string>
+  <string name="selecting_text_text_pre_r">Plaats de cursor in een tekstvak aan het begin van de tekst die je wilt selecteren.\n\nSwipe omlaag en dan naar rechts om het Meridian-menu te openen. Dubbeltik op de acties en start dan de selectiemodus. Verplaats de cursor naar het eind van de tekst.\n\nOpen opnieuw het Meridian-menu en dubbeltik op de acties om de selectie af te ronden.\n\nProbeer het woord Welkom te selecteren in het onderstaande tekstvak.</string>
   <string name="copy_cut_paste_title">Kopiëren, knippen en plakken</string>
   <string name="copy_text">Als je tekst hebt geselecteerd, kopieer je deze door met 3 vingers te dubbeltikken.\n\nProbeer een woord in het onderstaande tekstvak te kopiëren.</string>
   <string name="cut_paste_text">Dubbeltik met 3 vingers en houd vast om tekst te knippen.\n\nTik 3 keer met 3 vingers om tekst te plakken.\n\nProbeer een woord in het onderstaande tekstvak te plakken.</string>
-  <string name="copy_text_pre_r">Nadat je tekst hebt geselecteerd, kun je deze kopiëren via het SandFly-menu. Swipe omlaag en daarna naar rechts om het SandFly-menu te openen. Dubbeltik op de acties en kopieer de tekst.\n\nProbeer een woord in het onderstaande tekstvak te kopiëren.</string>
-  <string name="cut_paste_text_pre_r">Als je tekst wilt knippen of plakken, open je het SandFly-menu en dubbeltik je op de acties.\n\nProbeer een woord in het onderstaande tekstvak te plakken.</string>
+  <string name="copy_text_pre_r">Nadat je tekst hebt geselecteerd, kun je deze kopiëren via het Meridian-menu. Swipe omlaag en daarna naar rechts om het Meridian-menu te openen. Dubbeltik op de acties en kopieer de tekst.\n\nProbeer een woord in het onderstaande tekstvak te kopiëren.</string>
+  <string name="cut_paste_text_pre_r">Als je tekst wilt knippen of plakken, open je het Meridian-menu en dubbeltik je op de acties.\n\nProbeer een woord in het onderstaande tekstvak te plakken.</string>
   <string name="edit_box_hint_paste_text">Plak hier tekst</string>
   <string name="typo_correction_title">Proeflezen</string>
   <string name="typo_correction_text">Gebruik Proeflezen om de spelling of grammatica in een tekstvak te controleren.\n\nAls je dit wilt proberen, plaats je de focus op het tekstvak hieronder, dat spelfouten bevat. Swipe daarna met 3 vingers naar rechts totdat je Proeflezen vindt.</string>
@@ -1008,9 +1008,9 @@
   <string name="container_item_subtext_pre_r">Swipe omlaag om naar de volgende container te gaan</string>
   <string name="container_item_exit_subtext_pre_r">Swipe omlaag om deze container te verlaten</string>
   <string name="voice_commands_title">Spraakopdrachten</string>
-  <string name="voice_commands_text">Je kunt SandFly nu snel bedienen met je stem.\n\nGeef bijvoorbeeld opdracht om de navigatie te wijzigen, naar het volgende kopje te gaan, tekst te kopiëren en meer.\n\nSwipe naar rechts en dan omhoog om dit nu te proberen.</string>
+  <string name="voice_commands_text">Je kunt Meridian nu snel bedienen met je stem.\n\nGeef bijvoorbeeld opdracht om de navigatie te wijzigen, naar het volgende kopje te gaan, tekst te kopiëren en meer.\n\nSwipe naar rechts en dan omhoog om dit nu te proberen.</string>
   <string name="using_screen_search_title">Schermzoeken gebruiken</string>
-  <string name="using_screen_search_text">Met de functie Schermzoeken kun je op het scherm naar specifieke content zoeken.\n\nAls je dit wilt proberen, open je het SandFly-menu door met 3 vingers te tikken en zoek je in het menu naar Schermzoeken. Typ een zoekwoord, zoals \'volgende\', om items met die tekst op het scherm te vinden.\n\nProbeer nu te zoeken naar \'volgende\' om de knop Volgende te vinden.</string>
+  <string name="using_screen_search_text">Met de functie Schermzoeken kun je op het scherm naar specifieke content zoeken.\n\nAls je dit wilt proberen, open je het Meridian-menu door met 3 vingers te tikken en zoek je in het menu naar Schermzoeken. Typ een zoekwoord, zoals \'volgende\', om items met die tekst op het scherm te vinden.\n\nProbeer nu te zoeken naar \'volgende\' om de knop Volgende te vinden.</string>
   <string name="screen_search_navigation_title">Navigeren met schermzoeken</string>
   <string name="screen_search_navigation_text">Nadat je een resultaat hebt geselecteerd, kun je snel tussen verschillende zoekresultaten van schermzoeken springen.\n\nGebruik hiervoor de leesinstellingen door met 3 vingers naar links of rechts te swipen en het item Schermzoeken te vinden.\n\nProbeer het nu. Hieronder staat een lijst met 3 knoppen, die allemaal het woord \'actie\' bevatten. Zoek naar \'actie\' met schermzoeken en navigeer daarna via schermzoeken om van knop naar knop te gaan.</string>
   <string name="screen_search_action_button_1_text">Actie 1</string>
@@ -1023,40 +1023,40 @@
   <string name="sending_messages_text">Ga naar je startscherm en zoek een berichten-app om een bericht te sturen</string>
   <string name="sending_message_tips">Je kunt ook de Google Assistent vragen een bericht naar een contact of nummer te sturen</string>
   <string name="checking_notifications_title">Meldingen checken</string>
-  <string name="checking_notifications_text_head">SandFly kondigt het aan als je een nieuwe melding krijgt.</string>
+  <string name="checking_notifications_text_head">Meridian kondigt het aan als je een nieuwe melding krijgt.</string>
   <string name="checking_notifications_step_one">Swipe eerst met 4 vingers omlaag om toegang te krijgen tot de melding.</string>
   <string name="checking_notifications_step_two">Swipe dan naar links of rechts om binnen de melding te navigeren.</string>
   <string name="checking_notifications_text_tail">Je kunt checken voor welke apps meldingen aanstaan door naar Instellingen &gt; Meldingen te gaan.</string>
   <string name="checking_notifications_text_tail_tts">Je kunt checken voor welke apps meldingen aanstaan door naar Instellingen en dan naar Meldingen te gaan.</string>
   <string name="checking_notifications_tips">Als je je meldingsgeschiedenis wilt checken, swipe je met 2 vingers omlaag vanaf de bovenkant van het scherm</string>
   <string name="image_description_playground_title">Probeer beschrijvingen van afbeeldingen te krijgen</string>
-  <string name="image_description_playground_content_one">Als je de focus op een afbeelding plaatst, open je het SandFly-menu en selecteer je Afbeelding beschrijven.\n\nHieronder staat één foto. Probeer een beschrijving te krijgen.</string>
-  <string name="image_description_playground_content_two">Je kunt de instellingen voor afbeeldingsbeschrijvingen op elk moment wijzigen via Instellingen voor SandFly &gt; Automatische beschrijvingen.</string>
-  <string name="image_description_playground_content_two_tts">Je kunt de instellingen voor afbeeldingsbeschrijvingen op elk moment wijzigen via Instellingen voor SandFly en dan Automatische beschrijvingen.</string>
-  <string name="image_description_sample_image_content_description">Voorbeeldafbeelding. Tik met 3 vingers om het SandFly-menu te openen en selecteer Afbeelding beschrijven om een beschrijving te horen.</string>
+  <string name="image_description_playground_content_one">Als je de focus op een afbeelding plaatst, open je het Meridian-menu en selecteer je Afbeelding beschrijven.\n\nHieronder staat één foto. Probeer een beschrijving te krijgen.</string>
+  <string name="image_description_playground_content_two">Je kunt de instellingen voor afbeeldingsbeschrijvingen op elk moment wijzigen via Instellingen voor Meridian &gt; Automatische beschrijvingen.</string>
+  <string name="image_description_playground_content_two_tts">Je kunt de instellingen voor afbeeldingsbeschrijvingen op elk moment wijzigen via Instellingen voor Meridian en dan Automatische beschrijvingen.</string>
+  <string name="image_description_sample_image_content_description">Voorbeeldafbeelding. Tik met 3 vingers om het Meridian-menu te openen en selecteer Afbeelding beschrijven om een beschrijving te horen.</string>
   <string name="practice_gestures_title">Gebaren oefenen</string>
   <string name="practice_keyboard_gestures_title">Sneltoetsen oefenen</string>
   <string name="pref_gesture_set_key_title">Gebarenreeks</string>
-  <string name="practice_gestures_text">Probeer een SandFly-gebaar op dit scherm om te horen wat het gebaar doet.\n\nTik met 2 vingers op het scherm. Blijf oefenen door 1, 2 of 3 keer te tikken met 2, 3 of 4 vingers.\n\nJe kunt ook met 2, 3 of 4 vingers dubbeltikken op het scherm en dit vasthouden.</string>
-  <string name="practice_gestures_text_pre_r">Probeer een SandFly-gebaar op dit scherm om te horen wat het gebaar doet.\n\nProbeer een gebaar waarbij je met 2 swipes een rechte hoek maakt. Swipe bijvoorbeeld omlaag en dan naar rechts, zonder je vinger van het scherm te halen.</string>
-  <string name="practice_keyboard_gestures_text">Druk op een toets of toetsencombinatie op het fysieke toetsenbord om te horen wat deze doet. Druk op Ctrl + W of Escape om af te sluiten.\n\nJe kunt hier ook SandFly-gebaren oefenen.</string>
+  <string name="practice_gestures_text">Probeer een Meridian-gebaar op dit scherm om te horen wat het gebaar doet.\n\nTik met 2 vingers op het scherm. Blijf oefenen door 1, 2 of 3 keer te tikken met 2, 3 of 4 vingers.\n\nJe kunt ook met 2, 3 of 4 vingers dubbeltikken op het scherm en dit vasthouden.</string>
+  <string name="practice_gestures_text_pre_r">Probeer een Meridian-gebaar op dit scherm om te horen wat het gebaar doet.\n\nProbeer een gebaar waarbij je met 2 swipes een rechte hoek maakt. Swipe bijvoorbeeld omlaag en dan naar rechts, zonder je vinger van het scherm te halen.</string>
+  <string name="practice_keyboard_gestures_text">Druk op een toets of toetsencombinatie op het fysieke toetsenbord om te horen wat deze doet. Druk op Ctrl + W of Escape om af te sluiten.\n\nJe kunt hier ook Meridian-gebaren oefenen.</string>
   <string name="button_1">Knop 1</string>
   <string name="button_2">Knop 2</string>
   <string name="button_3">Knop 3</string>
   <string name="button_4">Knop 4</string>
   <string name="activated_view">%1$s geactiveerd</string>
-  <string name="talkback_inactive_title">SandFly staat uit</string>
-  <string name="talkback_inactive_warning_message">Deze tutorial werkt het best als je SandFly hebt aanstaan. Je kunt dit wijzigen via Instellingen.\n\nAls je doorgaat terwijl SandFly uitstaat, werkt een deel van de tutorial misschien niet zoals bedoeld.</string>
+  <string name="talkback_inactive_title">Meridian staat uit</string>
+  <string name="talkback_inactive_warning_message">Deze tutorial werkt het best als je Meridian hebt aanstaan. Je kunt dit wijzigen via Instellingen.\n\nAls je doorgaat terwijl Meridian uitstaat, werkt een deel van de tutorial misschien niet zoals bedoeld.</string>
   <string name="do_not_show_again_check_box">Dit niet meer tonen</string>
   <string name="talkback_inactive_warning_positive_button">Toch doorgaan</string>
   <string name="talkback_inactive_go_to_settings_button">Naar Instellingen</string>
   <string name="talkback_inactive_stay_in_tutorial_button">In tutorial blijven</string>
   <string name="talkback_inactive_exit_tutorial_button">Tutorial afsluiten</string>
   <string name="talkback_inactive_not_now_button">Niet nu</string>
-  <string name="talkback_inactive_message_practice_gestures">Als je gebaren wilt oefenen, zet je eerst SandFly aan</string>
-  <string name="talkback_inactive_message_image_description">Als je beschrijvingen van afbeeldingen wilt krijgen, moet je SandFly eerst aanzetten</string>
+  <string name="talkback_inactive_message_practice_gestures">Als je gebaren wilt oefenen, zet je eerst Meridian aan</string>
+  <string name="talkback_inactive_message_image_description">Als je beschrijvingen van afbeeldingen wilt krijgen, moet je Meridian eerst aanzetten</string>
   <string name="talkback_inactive_close_tutorial_button">Tutorial sluiten</string>
-  <string name="wear_new_feature_page_title">Welkom bij het geüpdatete SandFly</string>
+  <string name="wear_new_feature_page_title">Welkom bij het geüpdatete Meridian</string>
   <string name="wear_new_feature_page_content">Er zijn enkele bugfixes en wijzigingen in hoe de focus wordt verplaatst</string>
   <string name="wear_new_feature_page_button_content_description">Afronden</string>
   <string name="watch_remote_intent_success_confirmation_text">Geopend op je telefoon</string>
@@ -1132,7 +1132,7 @@
   <string name="confirm_download_all_image_captioning_message">Je hoort een korte beschrijving als je in ondersteunde apps de focus op een afbeelding of icoon plaatst</string>
   <string name="confirm_download_checkbox_text">Dit niet meer tonen</string>
   <string name="confirm_download_positive_button_text">Downloaden</string>
-  <string name="confirm_download_negative_button_hint">SandFly kan tekst in afbeeldingen nog steeds beschrijven</string>
+  <string name="confirm_download_negative_button_hint">Meridian kan tekst in afbeeldingen nog steeds beschrijven</string>
   <string name="downloading_icon_detection_hint">Automatische icoonbeschrijvingen downloaden</string>
   <string name="download_icon_detection_successful_hint">Icoonbeschrijvingen gedownload</string>
   <string name="download_icon_detection_failed_hint">Kan automatische icoonbeschrijvingen niet downloaden</string>
@@ -1154,14 +1154,14 @@
   <string name="delete_icon_detection_dialog_title">Automatische icoonbeschrijvingen verwijderen?</string>
   <string name="delete_image_description_dialog_title">Automatische afbeeldingsbeschrijvingen verwijderen?</string>
   <string name="delete_all_image_captioning_dialog_title">Automatische afbeeldings- en icoonbeschrijvingen verwijderen?</string>
-  <string name="delete_dialog_message">Als je later opnieuw beschrijvingen wilt, kun je deze functie downloaden via de SandFly-instellingen</string>
-  <string name="delete_all_dialog_message">Hierdoor worden automatische beschrijvingen voor zowel iconen als afbeeldingen verwijderd.\n\nAls je later weer beschrijvingen wilt, kun je deze functies downloaden via de SandFly-instellingen.</string>
+  <string name="delete_dialog_message">Als je later opnieuw beschrijvingen wilt, kun je deze functie downloaden via de Meridian-instellingen</string>
+  <string name="delete_all_dialog_message">Hierdoor worden automatische beschrijvingen voor zowel iconen als afbeeldingen verwijderd.\n\nAls je later weer beschrijvingen wilt, kun je deze functies downloaden via de Meridian-instellingen.</string>
   <string name="delete_dialog_positive_button_text">Verwijderen</string>
   <string name="delete_dialog_negative_button_text">Annuleren</string>
   <string name="delete_icon_description_hint">Automatische icoonbeschrijvingen verwijderd</string>
   <string name="delete_image_description_hint">Automatische afbeeldingsbeschrijvingen verwijderd</string>
   <string name="delete_all_image_captioning_hint">Automatische afbeeldings- en icoonbeschrijvingen verwijderd</string>
-  <string name="gemini_enable_dialog_title">Gemini gebruiken in SandFly</string>
+  <string name="gemini_enable_dialog_title">Gemini gebruiken in Meridian</string>
   <string name="gemini_disable_dialog_message">Scherminterpretatie met Gemini</string>
   <string name="disable_gemini_dialog_subtext">Zet dit aan om scherminterpretatie met Gemini te activeren</string>
   <string name="gemini_error_message">Er is iets misgegaan. Probeer het opnieuw.</string>
@@ -1221,14 +1221,14 @@
   <string name="browse_mode_off_hint">Browsemodus uit</string>
   <string name="browse_mode_double_trigger_modifier">%1$s %1$s</string>
   <string name="title_smart_browse_mode">Slimme browsemodus</string>
-  <string name="summary_smart_browse_mode">Deze optie zet de browsemodus automatisch aan of uit op basis van het item waar je op staat. Hiermee wordt de invoerfocus gesynchroniseerd met de SandFly-focus.</string>
+  <string name="summary_smart_browse_mode">Deze optie zet de browsemodus automatisch aan of uit op basis van het item waar je op staat. Hiermee wordt de invoerfocus gesynchroniseerd met de Meridian-focus.</string>
   <string name="typing_echo_change_visual_feedback">Echo voor fysiek toetsenbord: %1$s</string>
-  <string name="talkback_turn_off_title">SandFly uitzetten?</string>
+  <string name="talkback_turn_off_title">Meridian uitzetten?</string>
   <string name="talkback_turn_off_button">Uitzetten</string>
   <string name="talkback_keep_on_button">Aan laten</string>
   <string name="talkback_speech_bubble_label">@string/talkback_label</string>
   <string name="close_string">Sluiten</string>
-  <string name="talkback_label">SandFly</string>
+  <string name="talkback_label">Meridian</string>
     <string name="title_pref_tts_engine">Tekst-naar-spraak-engine</string>
     <string name="title_pref_system_tts_settings">Tekst-naar-spraak-instellingen van systeem</string>
     <string name="title_selector_vertical_navigation">Verticale navigatie</string>
@@ -1237,7 +1237,7 @@
     <string name="summary_selector_switch_tts_engine">Schakelen tussen geïnstalleerde spraakengines</string>
     <string name="title_selector_voice_profile">Stemprofiel</string>
     <string name="title_pref_voice_profiles">Stemprofielen</string>
-    <string name="voice_profile_default">SandFly-standaard</string>
+    <string name="voice_profile_default">Meridian-standaard</string>
     <string name="voice_profile_in_use">In gebruik: <xliff:g id="name" example="Reading">%1$s</xliff:g></string>
     <string name="spoken_language_unavailable_with_profile">Gesproken taal is niet beschikbaar tijdens gebruik van een stemprofiel</string>
     <string name="speech_engine_unavailable_with_profile">Spraakengine niet beschikbaar tijdens gebruik van een stemprofiel</string>
@@ -1280,10 +1280,10 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="battery_optimization_notification_title">Batterijoptimalisatie kan SandFly stoppen</string>
-    <string name="battery_optimization_notification_text">Op deze telefoon kan de batterijbesparing SandFly stoppen nadat het scherm is uitgeschakeld, zodat het stil blijft totdat het opnieuw wordt opgestart. Tik om batterijoptimalisatie te openen, kies Alle apps, zoek SandFly en kies Niet optimaliseren.</string>
+    <string name="battery_optimization_notification_title">Batterijoptimalisatie kan Meridian stoppen</string>
+    <string name="battery_optimization_notification_text">Op deze telefoon kan de batterijbesparing Meridian stoppen nadat het scherm is uitgeschakeld, zodat het stil blijft totdat het opnieuw wordt opgestart. Tik om batterijoptimalisatie te openen, kies Alle apps, zoek Meridian en kies Niet optimaliseren.</string>
     <string name="title_pref_mute_speech_while_recording">Stil tijdens het opnemen</string>
-    <string name="summary_pref_mute_speech_while_recording">Terwijl een app opneemt zonder dat er een koptelefoon is aangesloten, spreekt SandFly alleen als reactie op jouw gebaren, toetsen en typen, en blijft hij stil bij zaken als meldingen, zodat deze niet worden opgenomen.</string>
+    <string name="summary_pref_mute_speech_while_recording">Terwijl een app opneemt zonder dat er een koptelefoon is aangesloten, spreekt Meridian alleen als reactie op jouw gebaren, toetsen en typen, en blijft hij stil bij zaken als meldingen, zodat deze niet worden opgenomen.</string>
     <string name="title_pref_switch_languages">Automatisch van taal wisselen</string>
     <string name="title_pref_switch_dialects">Automatisch van dialect wisselen</string>
     <string name="category_collapsed">Samengevouwen sectie</string>
@@ -1295,7 +1295,7 @@
     <string name="template_battery_level_unknown">Batterijniveau onbekend</string>
     <string name="value_charger_connected">Oplader aangesloten</string>
     <string name="title_pref_screen_announcements">Scherm aan en uit</string>
-    <string name="summary_pref_screen_announcements">Kies wat SandFly zegt wanneer het scherm wordt in- of uitgeschakeld en wanneer de telefoon wordt ontgrendeld</string>
+    <string name="summary_pref_screen_announcements">Kies wat Meridian zegt wanneer het scherm wordt in- of uitgeschakeld en wanneer de telefoon wordt ontgrendeld</string>
     <string name="title_screen_announcements_screen_off">Wanneer het scherm wordt uitgeschakeld</string>
     <string name="title_screen_announcements_screen_on">Wanneer het scherm wordt ingeschakeld</string>
     <string name="title_screen_announcements_unlock">Wanneer de telefoon wordt ontgrendeld</string>
@@ -1310,7 +1310,7 @@
     <string name="title_pref_navigation">Navigatie</string>
     <string name="title_pref_category_more">Meer</string>
     <string name="title_pref_reserve_vibration_watch_gestures">Gebaren reserveren voor Vibration Watch</string>
-    <string name="summary_pref_reserve_vibration_watch_gestures">SandFly verwerkt geen enkele en dubbele tikken met twee vingers meer, zodat Samsung Vibration Watch ze kan gebruiken. Zet Vibration Watch aan in de toegankelijkheidsinstellingen van je horloge.</string>
+    <string name="summary_pref_reserve_vibration_watch_gestures">Meridian verwerkt geen enkele en dubbele tikken met twee vingers meer, zodat Samsung Vibration Watch ze kan gebruiken. Zet Vibration Watch aan in de toegankelijkheidsinstellingen van je horloge.</string>
     <string name="shortcut_reserved_for_vibration_watch">Gereserveerd voor Vibration Watch in Geavanceerde instellingen</string>
     <string name="title_pref_speakerphone_away_from_ear">Luidspreker wanneer de telefoon niet bij je oor is</string>
     <string name="summary_pref_speakerphone_away_from_ear">Schakelt tijdens een gesprek over naar de luidspreker als u de telefoon van uw oor haalt, en terug naar het oorstuk als u hem weer omhoog houdt.</string>
@@ -1324,10 +1324,10 @@
     <string name="phonetic_letters_mode_instead_of_letter">In plaats van de letter, zoals ‘Hendrik’</string>
     <string name="title_pref_emoji_speech">Emoji</string>
     <string name="emoji_speech_engine">Gelezen door spraakengine</string>
-    <string name="emoji_speech_names">Voorgelezen door SandFly</string>
+    <string name="emoji_speech_names">Voorgelezen door Meridian</string>
     <string name="emoji_speech_none">Geen</string>
     <string name="summary_selector_menu_emoji">Wijzigen hoe emoji worden gelezen</string>
-    <string name="emoji_speech_state">Emoji: <xliff:g example="Read by SandFly" id="state">%1$s</xliff:g></string>
+    <string name="emoji_speech_state">Emoji: <xliff:g example="Read by Meridian" id="state">%1$s</xliff:g></string>
     <string name="title_pref_emoji_repeat_count">Tel herhaalde emoji</string>
     <string name="emoji_repeat_count_off">Uit</string>
     <string name="emoji_repeat_count_2">2 of meer</string>
@@ -1346,11 +1346,11 @@
     <string name="summary_pref_speak_volume_changes">Zegt het nieuwe volume na het indrukken van de volumeknoppen</string>
     <string name="title_pref_speak_notifications">Meldingen uitspreken</string>
     <string name="summary_pref_speak_notifications">Leest nieuwe meldingen voor wanneer ze binnenkomen. Inkomende oproepen worden altijd voorgelezen.</string>
-    <string name="title_pref_notification_list">Meldingenlijst van SandFly gebruiken</string>
+    <string name="title_pref_notification_list">Meldingenlijst van Meridian gebruiken</string>
     <string name="title_pref_notification_parts">Meldingsdetails</string>
     <string name="title_pref_play_installer">Weergeven als geïnstalleerd via Google Play</string>
-    <string name="summary_pref_play_installer">Laat andere apps weten dat SandFly via Google Play is geïnstalleerd. Sommige apps, zoals bepaalde bank-apps, zetten toegankelijkheidsservices uit die ergens anders vandaan zijn geïnstalleerd. Vereist Shizuku en wijzigt alleen wat apps te horen krijgen over waar SandFly vandaan komt.</string>
-    <string name="summary_pref_play_installer_pending">Aan, maar Google Play is nog niet geregistreerd als installatiebron. SandFly stelt dit in zodra Shizuku beschikbaar is.</string>
+    <string name="summary_pref_play_installer">Laat andere apps weten dat Meridian via Google Play is geïnstalleerd. Sommige apps, zoals bepaalde bank-apps, zetten toegankelijkheidsservices uit die ergens anders vandaan zijn geïnstalleerd. Vereist Shizuku en wijzigt alleen wat apps te horen krijgen over waar Meridian vandaan komt.</string>
+    <string name="summary_pref_play_installer_pending">Aan, maar Google Play is nog niet geregistreerd als installatiebron. Meridian stelt dit in zodra Shizuku beschikbaar is.</string>
     <string name="notification_part_title">Titel</string>
     <string name="notification_part_text">Tekst</string>
     <string name="notification_part_app">App-naam</string>
@@ -1376,7 +1376,7 @@
         <item quantity="one">%d melding</item>
         <item quantity="other">%d meldingen</item>
     </plurals>
-    <string name="title_pref_quick_settings">Snelle instellingen van SandFly gebruiken</string>
+    <string name="title_pref_quick_settings">Snelle instellingen van Meridian gebruiken</string>
     <string name="title_pref_quick_settings_items">Paneel voor snelle instellingen</string>
     <string name="quick_settings_title">Snelle instellingen</string>
     <string name="quick_settings_wifi">Wi-Fi</string>
@@ -1463,7 +1463,7 @@
     <string name="keycombo_menu_other_toggle_browse_mode_extra">Nog een snelkoppeling om de bladermodus in of uit te schakelen</string>
     <string name="title_pref_vibration_strength">Trillingssterkte</string>
     <string name="title_pref_audio_output_device">Audio-uitvoerapparaat</string>
-    <string name="dialog_title_audio_output_device">Kies waar SandFly-geluid wordt afgespeeld</string>
+    <string name="dialog_title_audio_output_device">Kies waar Meridian-geluid wordt afgespeeld</string>
     <string name="value_audio_output_device_default">Systeemstandaard</string>
     <string name="value_audio_output_device_speaker">Telefoonluidspreker</string>
     <string name="value_audio_output_device_bluetooth_or_wired">Verbonden Bluetooth- of bekabeld apparaat</string>
@@ -1476,9 +1476,9 @@
     <string name="title_pref_speaker_devices">Telefoonluidspreker bij deze apparaten</string>
     <string name="summary_pref_speaker_devices_none">Geen</string>
     <string name="summary_pref_speaker_devices_no_devices">Nog geen Bluetooth- of bekabelde apparaten verbonden</string>
-    <string name="pref_reduce_window_delay_summary">SandFly leest nieuwe schermen sneller wanneer animaties zijn uitgeschakeld. Hierdoor worden animaties voor de hele telefoon uitgeschakeld.</string>
+    <string name="pref_reduce_window_delay_summary">Meridian leest nieuwe schermen sneller wanneer animaties zijn uitgeschakeld. Hierdoor worden animaties voor de hele telefoon uitgeschakeld.</string>
     <string name="dialog_message_detailed_ai_description">Geselecteerde afbeeldingen worden naar de Gemini API van Google gestuurd om te worden beschreven. Als AI op het apparaat aanstaat, worden ze in plaats daarvan op deze telefoon beschreven en niet verstuurd.\n\nMet een gratis API-sleutel kan Google bewaren wat het ontvangt, het gebruiken om zijn producten te verbeteren en het door mensen laten beoordelen. Generatieve AI is experimenteel en maakt dus fouten. De <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g> zijn van toepassing.</string>
-    <string name="dialog_message_detailed_ai_promotion">Gedetailleerde afbeeldingsbeschrijvingen worden gemaakt met generatieve AI. Geselecteerde afbeeldingen worden naar de Gemini API van Google gestuurd om te worden beschreven. Als AI op het apparaat aanstaat, worden ze in plaats daarvan op deze telefoon beschreven en niet verstuurd.\n\nMet een gratis API-sleutel kan Google bewaren wat het ontvangt, het gebruiken om zijn producten te verbeteren en het door mensen laten beoordelen. Generatieve AI is experimenteel en maakt dus fouten. Je kunt gedetailleerde afbeeldingsbeschrijvingen op elk moment uitzetten in Instellingen voor SandFly.\n\nDe <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g> zijn van toepassing.</string>
+    <string name="dialog_message_detailed_ai_promotion">Gedetailleerde afbeeldingsbeschrijvingen worden gemaakt met generatieve AI. Geselecteerde afbeeldingen worden naar de Gemini API van Google gestuurd om te worden beschreven. Als AI op het apparaat aanstaat, worden ze in plaats daarvan op deze telefoon beschreven en niet verstuurd.\n\nMet een gratis API-sleutel kan Google bewaren wat het ontvangt, het gebruiken om zijn producten te verbeteren en het door mensen laten beoordelen. Generatieve AI is experimenteel en maakt dus fouten. Je kunt gedetailleerde afbeeldingsbeschrijvingen op elk moment uitzetten in Instellingen voor Meridian.\n\nDe <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g> zijn van toepassing.</string>
     <string name="dialog_message_screen_overview_promotion">Er wordt een screenshot van het scherm naar de Gemini API van Google gestuurd om te worden beschreven. Dat duurt enkele seconden. Als AI op het apparaat aanstaat, wordt het in plaats daarvan op deze telefoon beschreven en niet verstuurd.\n\nMet een gratis API-sleutel kan Google bewaren wat het ontvangt, het gebruiken om zijn producten te verbeteren en het door mensen laten beoordelen. Generatieve AI is experimenteel en maakt dus fouten. De <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g> zijn van toepassing.</string>
     <string name="shortcut_title_open_app">App openen</string>
     <string name="shortcut_open_app"><xliff:g id="app_name" example="Gmail">%1$s</xliff:g> openen</string>
@@ -1512,7 +1512,7 @@
     <string name="value_rotor_step_45">45 graden</string>
     <string name="value_rotor_step_60">60 graden</string>
     <string name="title_pref_low_latency_audio">Audio met lage latentie</string>
-    <string name="summary_pref_low_latency_audio">Speelt de geluiden en spraak van SandFly af via het snelste audiopad van de telefoon, zodat je ze eerder hoort. Zet dit uit als spraak of geluiden haperen of verkeerd klinken.</string>
+    <string name="summary_pref_low_latency_audio">Speelt de geluiden en spraak van Meridian af via het snelste audiopad van de telefoon, zodat je ze eerder hoort. Zet dit uit als spraak of geluiden haperen of verkeerd klinken.</string>
     <string name="value_focus_delay_200ms_default">0,2 seconden (standaard)</string>
     <string name="value_focus_delay_300ms">0,3 seconden</string>
     <string name="title_pref_lift_to_activate">Optillen om te activeren</string>
@@ -1524,12 +1524,12 @@
     <string name="title_pref_wrap_around">Rondgaan</string>
     <string name="summary_pref_wrap_around">Als je voorbij het laatste item veegt, ga je naar het eerste, en voorbij het eerste naar het laatste. Als deze optie uit staat, klinkt er aan het einde een geluid.</string>
     <string name="title_pref_fix_stuck_touch_exploration">Vastgelopen aanraakverkenning repareren</string>
-    <string name="summary_pref_fix_stuck_touch_exploration_no_dump">Zonder de toestemming DUMP kan SandFly alleen zeggen dat verkenning via aanraking mogelijk vastloopt. Om het probleem te laten oplossen, voer je het volgende uit: adb shell pm grant <xliff:g id="package" example="fyi.quin.backtalk">%1$s</xliff:g> android.permission.DUMP</string>
+    <string name="summary_pref_fix_stuck_touch_exploration_no_dump">Zonder de toestemming DUMP kan Meridian alleen zeggen dat verkenning via aanraking mogelijk vastloopt. Om het probleem te laten oplossen, voer je het volgende uit: adb shell pm grant <xliff:g id="package" example="fyi.quin.backtalk">%1$s</xliff:g> android.permission.DUMP</string>
     <string name="stuck_touch_exploration_fixing">Aanraakverkenning repareren</string>
     <string name="stuck_touch_exploration_fixed">Aanraakverkenning opgelost</string>
     <string name="stuck_touch_exploration_not_fixed">Aanraakverkenning loopt nog steeds vast. Start de telefoon opnieuw op om het probleem te verhelpen.</string>
     <string name="stuck_touch_exploration_restart">Aanraakverkenning loopt mogelijk vast. Start de telefoon opnieuw op om het probleem te verhelpen.</string>
-    <string name="stuck_touch_exploration_grant_dump">Verkennen via aanraking loopt mogelijk vast. Start de telefoon opnieuw op om dit op te lossen, of geef SandFly via ADB de DUMP-machtiging zodat SandFly het kan oplossen.</string>
+    <string name="stuck_touch_exploration_grant_dump">Verkennen via aanraking loopt mogelijk vast. Start de telefoon opnieuw op om dit op te lossen, of geef Meridian via ADB de DUMP-machtiging zodat Meridian het kan oplossen.</string>
     <string name="title_pref_window_names">Vensternamen</string>
     <string name="window_names_always">Altijd</string>
     <string name="window_names_until_first_item">Altijd, onderbroken door het eerste item</string>
@@ -1565,7 +1565,7 @@
     <string name="template_list_position">Positie <xliff:g id="position" example="2">%1$d</xliff:g> van <xliff:g id="count" example="3">%2$d</xliff:g></string>
     <string name="template_item_details_order_picked_up"><xliff:g id="detail" example="Name">%1$s</xliff:g> opgepakt. <xliff:g id="position" example="Position 1 of 3">%2$s</xliff:g></string>
     <string name="template_item_details_order_dropped"><xliff:g id="detail" example="Name">%1$s</xliff:g> neergezet. <xliff:g id="position" example="Position 2 of 3">%2$s</xliff:g></string>
-    <string name="item_details_order_footer">SandFly zegt de details van een item in deze volgorde. Als u dit wilt wijzigen, houdt u uw vinger op een detail en sleept u het vervolgens omhoog of omlaag. Terwijl SandFly is ingeschakeld, dubbeltikt u, houdt u vast en sleept u vervolgens. U kunt ook de acties Omhoog en Omlaag gebruiken.</string>
+    <string name="item_details_order_footer">Meridian zegt de details van een item in deze volgorde. Als u dit wilt wijzigen, houdt u uw vinger op een detail en sleept u het vervolgens omhoog of omlaag. Terwijl Meridian is ingeschakeld, dubbeltikt u, houdt u vast en sleept u vervolgens. U kunt ook de acties Omhoog en Omlaag gebruiken.</string>
     <string name="title_pref_speak_items_before_scroll">Items uitspreken voordat ze in beeld scrollen</string>
     <string name="gemini_error_api_key">Gemini heeft de API-sleutel niet geaccepteerd. Controleer de sleutel in Instellingen voor automatische beschrijvingen.</string>
     <string name="gemini_error_quota">De gebruikslimiet voor uw Gemini API-sleutel is bereikt. Probeer het later opnieuw.</string>
@@ -1605,5 +1605,5 @@
     <string name="settings_export_done">Instellingen geëxporteerd. API-sleutels zijn niet inbegrepen</string>
     <string name="settings_export_failed">Instellingen konden niet worden geëxporteerd</string>
     <string name="settings_import_done">Instellingen geïmporteerd</string>
-    <string name="settings_import_failed">Dit bestand is geen SandFly- of Backtalk-instellingenbestand, of het kon niet worden gelezen</string>
+    <string name="settings_import_failed">Dit bestand is geen Meridian- of Backtalk-instellingenbestand, of het kon niet worden gelezen</string>
 </resources>

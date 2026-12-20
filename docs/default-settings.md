@@ -1,7 +1,7 @@
 # Bundled default settings
 
 `talkback/src/main/assets/initial-settings.json` is the single bundled settings
-profile. Its settings match the supplied SandFly settings export; personal data,
+profile. Its settings match the supplied Meridian settings export; personal data,
 histories, account details, script state and device bookkeeping are excluded.
 
 On the first main-process start with the replacement logic, apply every bundled

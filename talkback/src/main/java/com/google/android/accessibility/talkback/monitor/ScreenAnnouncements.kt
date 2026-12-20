@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -20,8 +20,8 @@ import android.content.SharedPreferences
 import com.google.android.accessibility.talkback.status.StatusItem
 
 /**
- * What Backtalk says when the screen turns off or on and when the phone is unlocked. The time
- * when the screen turns on keeps its own older setting, which the Backtalk menu and gestures also
+ * What Meridian says when the screen turns off or on and when the phone is unlocked. The time
+ * when the screen turns on keeps its own older setting, which the Meridian menu and gestures also
  * change. The keys are also in res/xml/screen_announcement_preferences.xml.
  */
 object ScreenAnnouncementSettings {
@@ -44,7 +44,7 @@ object ScreenAnnouncementSettings {
       StatusItem.AIRPLANE_MODE to "pref_screen_on_airplane_mode",
     )
 
-  /** Each setting's default, which is what Backtalk said before these settings existed. */
+  /** Each setting's default, which is what Meridian said before these settings existed. */
   val DEFAULTS: Map<String, Boolean> =
     mapOf(
       SAY_SCREEN_OFF to true,

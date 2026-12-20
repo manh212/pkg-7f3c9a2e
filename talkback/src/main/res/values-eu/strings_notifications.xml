@@ -37,7 +37,7 @@
     <string name="notification_private_format_message">Jakinarazpen pribatu baten edukiaren ordez esaten da. Leku-markak: {app}, {category} eta {time}.</string>
     <string name="notification_category_voice">Ahotsa</string>
     <string name="notification_voice_title">Ahotsa</string>
-    <string name="notification_voice_sandfly">SandFlyren ahotsa</string>
+    <string name="notification_voice_sandfly">Meridianren ahotsa</string>
     <string name="notification_detect_language_title">Hizkuntza detektatu</string>
     <string name="notification_detect_language_summary">Jakinarazpen bakoitza idatzita dagoen hizkuntzan irakurtzen du. «Aldatu hizkuntza automatikoki» behar du Testua ahots bihurtzea atalean.</string>
     <string name="notification_sound_before_title">Soinua jakinarazpenen aurretik</string>
@@ -117,7 +117,7 @@
     <string name="notification_summary_newest_first_title">Berriena lehenik</string>
     <string name="notification_summary_name_title">Zure izena</string>
     <string name="notification_summary_gap_title">Pausa jakinarazpenen artean</string>
-    <string name="notification_summary_needs_sandfly">Aktibatu SandFly jakinarazpenak irakurtzeko</string>
+    <string name="notification_summary_needs_sandfly">Aktibatu Meridian jakinarazpenak irakurtzeko</string>
     <string name="notification_summary_no_access">Jakinarazpenetarako sarbidea desaktibatuta dago</string>
     <string name="notification_summary_morning">Egun on.</string>
     <string name="notification_summary_afternoon">Arratsalde on.</string>
@@ -246,7 +246,7 @@
     <string name="notification_time_end">Arte</string>
     <string name="notification_time_days">Egunak</string>
     <string name="notification_time_range"><xliff:g id="start" example="22:00">%1$s</xliff:g>-tik <xliff:g id="end" example="07:00">%2$s</xliff:g></string>
-    <string name="notification_permission_needed">SandFly baimen hori behar du baldintza honetarako</string>
+    <string name="notification_permission_needed">Meridian baimen hori behar du baldintza honetarako</string>
     <string name="notification_cond_bluetooth"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> konektatuta dago</string>
     <string name="notification_cond_bluetooth_not"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> ez dago konektatuta</string>
     <string name="notification_cond_bluetooth_any">Bluetooth audio-gailu bat konektatuta dago</string>
@@ -291,13 +291,13 @@
     <string name="notification_action_always_read">irakurri ordu lasaietan eta jakinarazpenak irakurtzen ez diren beste uneetan ere</string>
     <string name="notification_action_voice">irakurri ahots-profil batekin</string>
     <string name="notification_action_voice_value">irakurri <xliff:g id="profile" example="DECtalk">%1$s</xliff:g> profilarekin</string>
-    <string name="notification_action_voice_sandfly">irakurri SandFly-ren ahotsarekin</string>
+    <string name="notification_action_voice_sandfly">irakurri Meridian-ren ahotsarekin</string>
     <string name="notification_voice_removed">Kendutako ahots-profila</string>
     <string name="notification_action_format_value">erabili <xliff:g id="format" example="{app}: {title}">%1$s</xliff:g> hizketa-formatua</string>
     <string name="notification_action_max_words_value">irakurri <xliff:g id="words" example="10 words">%1$s</xliff:g> arte</string>
     <string name="notification_off">Desaktibatuta</string>
     <string name="notification_on">Aktibatuta</string>
-    <string name="notification_never_again">SandFly berrabiarazi arte</string>
+    <string name="notification_never_again">Meridian berrabiarazi arte</string>
     <string name="notification_percent"><xliff:g id="percent" example="100">%1$d</xliff:g>%%</string>
     <string name="notification_speech_tile_label">Jakinarazpenak ozen irakurtzea</string>
     <string name="notification_speech_now_on">Jakinarazpenak ozen irakurtzeko gaituta dago</string>
@@ -308,8 +308,8 @@
     <string name="shortcut_read_last_notification">Irakurri berriro azken jakinarazpena</string>
     <string name="shortcut_stop_notification">Utzi jakinarazpena irakurtzeari</string>
     <string name="notification_test_posting">Proba-jakinarazpen bat agertuko da 5 segundo barru</string>
-    <string name="notification_test_not_allowed">Lehenik, baimendu SandFly-ri jakinarazpenak erakustea</string>
-    <string name="notification_test_content_title">SandFly proba</string>
+    <string name="notification_test_not_allowed">Lehenik, baimendu Meridian-ri jakinarazpenak erakustea</string>
+    <string name="notification_test_content_title">Meridian proba</string>
     <string name="notification_test_content_text">Hau probako jakinarazpen bat da, zure jakinarazpen-ezarpenen arabera irakurria. 123456</string>
     <string name="notification_automation_on">Aktibatu jakinarazpenak ozen irakurtzea</string>
     <string name="notification_automation_off">Desaktibatu jakinarazpenak ozen irakurtzea</string>

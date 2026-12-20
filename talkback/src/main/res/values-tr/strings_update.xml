@@ -5,18 +5,18 @@
     <string name="title_pref_auto_update_check">Güncellemeleri otomatik olarak kontrol et</string>
     <string name="summary_pref_auto_update_check">Günde bir kez denetler ve yeni bir derleme olduğunda bildirim gösterir</string>
     <string name="title_pref_dev_builds">Geliştirme sürümleri</string>
-    <string name="update_notification_title">SandFly güncellemesi mevcut</string>
+    <string name="update_notification_title">Meridian güncellemesi mevcut</string>
     <string name="update_notification_text">Derleme <xliff:g id="build" example="97">%1$d</xliff:g>. Yüklemek için dokunun.</string>
-    <string name="update_dialog_title">SandFly\'ın <xliff:g id="build" example="97">%1$d</xliff:g> derlemesi kullanılabilir</string>
+    <string name="update_dialog_title">Meridian\'ın <xliff:g id="build" example="97">%1$d</xliff:g> derlemesi kullanılabilir</string>
     <string name="update_dialog_install">Yükle</string>
     <string name="update_checking">Güncellemeler kontrol ediliyor</string>
-    <string name="update_up_to_date">SandFly güncel</string>
+    <string name="update_up_to_date">Meridian güncel</string>
     <string name="update_check_failed">Güncellemeler kontrol edilemedi</string>
     <string name="update_downloading">Güncelleme indiriliyor</string>
     <string name="update_already_downloading">Güncelleme zaten indiriliyor</string>
-    <string name="update_ready_title">SandFly güncellemesi indirildi</string>
+    <string name="update_ready_title">Meridian güncellemesi indirildi</string>
     <string name="update_ready_text">Yüklemek için dokunun.</string>
     <string name="update_install_failed">Güncelleme yüklenemedi</string>
     <string name="update_install_canceled">Güncelleme iptal edildi</string>
-    <string name="update_allow_install">SandFly\'nin uygulamaları yüklemesine izin verin, ardından güncellemeyi tekrar deneyin</string>
+    <string name="update_allow_install">Meridian\'nin uygulamaları yüklemesine izin verin, ardından güncellemeyi tekrar deneyin</string>
 </resources>

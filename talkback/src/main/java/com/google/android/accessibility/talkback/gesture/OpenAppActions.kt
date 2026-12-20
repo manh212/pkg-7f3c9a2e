@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -56,7 +56,7 @@ object OpenAppActions {
     val packageManager = context.packageManager
     return packageManager
       .queryIntentActivities(homeScreenIntent(), /* flags= */ 0)
-      // SandFly has a launcher icon of its own, which opens its settings; leave it out of the list.
+      // Meridian has a launcher icon of its own, which opens its settings; leave it out of the list.
       .filterNot { it.activityInfo.packageName == context.packageName }
       .map {
         App(

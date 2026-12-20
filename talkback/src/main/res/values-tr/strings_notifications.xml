@@ -37,7 +37,7 @@
     <string name="notification_private_format_message">Özel bir bildirimin içeriği yerine söylenir. Yer tutucular: {app}, {category} ve {time}.</string>
     <string name="notification_category_voice">Ses</string>
     <string name="notification_voice_title">Ses</string>
-    <string name="notification_voice_sandfly">SandFly\'in sesi</string>
+    <string name="notification_voice_sandfly">Meridian\'in sesi</string>
     <string name="notification_detect_language_title">Dili algıla</string>
     <string name="notification_detect_language_summary">Her bildirimi yazıldığı dilde söyler. Metin okuma bölümünde “Dili otomatik olarak değiştir” gerekir.</string>
     <string name="notification_sound_before_title">Bildirimlerden önce ses</string>
@@ -117,7 +117,7 @@
     <string name="notification_summary_newest_first_title">Önce en yeni</string>
     <string name="notification_summary_name_title">Adınız</string>
     <string name="notification_summary_gap_title">Bildirimler arası duraklama</string>
-    <string name="notification_summary_needs_sandfly">Bildirimleri okumak için SandFly\'ı açın</string>
+    <string name="notification_summary_needs_sandfly">Bildirimleri okumak için Meridian\'ı açın</string>
     <string name="notification_summary_no_access">Bildirim erişimi kapalı</string>
     <string name="notification_summary_morning">Günaydın.</string>
     <string name="notification_summary_afternoon">Tünaydın.</string>
@@ -246,7 +246,7 @@
     <string name="notification_time_end">Bitiş</string>
     <string name="notification_time_days">Günler</string>
     <string name="notification_time_range"><xliff:g id="start" example="22:00">%1$s</xliff:g> ila <xliff:g id="end" example="07:00">%2$s</xliff:g></string>
-    <string name="notification_permission_needed">SandFly\'ın bu koşul için bu izne ihtiyacı var</string>
+    <string name="notification_permission_needed">Meridian\'ın bu koşul için bu izne ihtiyacı var</string>
     <string name="notification_cond_bluetooth"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> bağlı</string>
     <string name="notification_cond_bluetooth_not"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> bağlı değil</string>
     <string name="notification_cond_bluetooth_any">Bir Bluetooth ses cihazı bağlı</string>
@@ -291,13 +291,13 @@
     <string name="notification_action_always_read">sessiz saatlerde ve bildirimlerin okunmadığı diğer zamanlarda da oku</string>
     <string name="notification_action_voice">bir ses profiliyle oku</string>
     <string name="notification_action_voice_value"><xliff:g id="profile" example="DECtalk">%1$s</xliff:g> ile oku</string>
-    <string name="notification_action_voice_sandfly">SandFly\'ın sesiyle oku</string>
+    <string name="notification_action_voice_sandfly">Meridian\'ın sesiyle oku</string>
     <string name="notification_voice_removed">Kaldırılan ses profili</string>
     <string name="notification_action_format_value"><xliff:g id="format" example="{app}: {title}">%1$s</xliff:g> konuşma biçimini kullan</string>
     <string name="notification_action_max_words_value">en fazla <xliff:g id="words" example="10 words">%1$s</xliff:g> oku</string>
     <string name="notification_off">Kapalı</string>
     <string name="notification_on">Açık</string>
-    <string name="notification_never_again">SandFly yeniden başlatılana kadar</string>
+    <string name="notification_never_again">Meridian yeniden başlatılana kadar</string>
     <string name="notification_percent"><xliff:g id="percent" example="100">%1$d</xliff:g>%%</string>
     <string name="notification_speech_tile_label">Bildirimleri yüksek sesle okuma</string>
     <string name="notification_speech_now_on">Bildirimlerin yüksek sesle okunması etkinleştirildi</string>
@@ -308,8 +308,8 @@
     <string name="shortcut_read_last_notification">Son bildirimi yeniden oku</string>
     <string name="shortcut_stop_notification">Bildirim okumayı durdur</string>
     <string name="notification_test_posting">5 saniye içinde bir test bildirimi gelecek</string>
-    <string name="notification_test_not_allowed">Önce SandFly\'ın bildirim göstermesine izin verin</string>
-    <string name="notification_test_content_title">SandFly testi</string>
+    <string name="notification_test_not_allowed">Önce Meridian\'ın bildirim göstermesine izin verin</string>
+    <string name="notification_test_content_title">Meridian testi</string>
     <string name="notification_test_content_text">Bu, bildirim ayarlarınıza göre okunan bir test bildirimidir. 123456</string>
     <string name="notification_automation_on">Bildirim okumayı aç</string>
     <string name="notification_automation_off">Bildirim okumayı kapat</string>

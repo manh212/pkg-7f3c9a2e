@@ -5,18 +5,18 @@
     <string name="title_pref_auto_update_check">अद्यतनांसाठी स्वयंचलितपणे तपासा</string>
     <string name="summary_pref_auto_update_check">दिवसातून एकदा तपासते आणि नवीन बिल्ड उपलब्ध असताना सूचना दाखवते</string>
     <string name="title_pref_dev_builds">डेव्हलपमेंट बिल्ड</string>
-    <string name="update_notification_title">SandFly अपडेट उपलब्ध</string>
+    <string name="update_notification_title">Meridian अपडेट उपलब्ध</string>
     <string name="update_notification_text">बिल्ड <xliff:g id="build" example="97">%1$d</xliff:g>. स्थापित करण्यासाठी टॅप करा.</string>
-    <string name="update_dialog_title">SandFly बिल्ड <xliff:g id="build" example="97">%1$d</xliff:g> उपलब्ध आहे</string>
+    <string name="update_dialog_title">Meridian बिल्ड <xliff:g id="build" example="97">%1$d</xliff:g> उपलब्ध आहे</string>
     <string name="update_dialog_install">इंस्टॉल करा</string>
     <string name="update_checking">अद्यतनांसाठी तपासत आहे</string>
-    <string name="update_up_to_date">SandFly अद्ययावत आहे</string>
+    <string name="update_up_to_date">Meridian अद्ययावत आहे</string>
     <string name="update_check_failed">अपडेट तपासता आले नाहीत</string>
     <string name="update_downloading">अपडेट डाउनलोड करत आहे</string>
     <string name="update_already_downloading">अपडेट आधीच डाउनलोड होत आहे</string>
-    <string name="update_ready_title">SandFly अपडेट डाउनलोड केले</string>
+    <string name="update_ready_title">Meridian अपडेट डाउनलोड केले</string>
     <string name="update_ready_text">स्थापित करण्यासाठी टॅप करा.</string>
     <string name="update_install_failed">अपडेट इंस्टॉल करता आले नाही</string>
     <string name="update_install_canceled">अपडेट रद्द केले</string>
-    <string name="update_allow_install">SandFly ला ॲप्स इंस्टॉल करण्याची अनुमती द्या, त्यानंतर पुन्हा अपडेट करण्याचा प्रयत्न करा</string>
+    <string name="update_allow_install">Meridian ला ॲप्स इंस्टॉल करण्याची अनुमती द्या, त्यानंतर पुन्हा अपडेट करण्याचा प्रयत्न करा</string>
 </resources>

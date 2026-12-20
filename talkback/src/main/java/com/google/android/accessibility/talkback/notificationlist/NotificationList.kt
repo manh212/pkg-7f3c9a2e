@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -56,7 +56,7 @@ object NotificationList {
         context.resources.getBoolean(R.bool.pref_notification_list_default),
       )
 
-  /** Whether the user has given Backtalk notification access. */
+  /** Whether the user has given Meridian notification access. */
   fun isAccessGranted(context: Context): Boolean =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
       context

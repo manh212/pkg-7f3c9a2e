@@ -12,11 +12,12 @@ import {
 } from '../src/thread.js';
 import { issueBody, logComment, parseReport } from '../src/report.js';
 
+const log = typeof print === 'function' ? print : console.log;
 let failures = 0;
 function check(name, condition) {
   if (!condition) {
     failures++;
-    print(`FAIL ${name}`);
+    log(`FAIL ${name}`);
   }
 }
 function throws(name, f, field) {
@@ -67,4 +68,7 @@ const thread = threadOf(token, { state: 'open', updated_at: 'u' }, [
 ]);
 check('thread messages', thread.messages.length === 1 && thread.messages[0].id === 2);
 
-print(failures === 0 ? 'All thread tests passed' : `${failures} failed`);
+log(failures === 0 ? 'All thread tests passed' : `${failures} failed`);
+if (failures && typeof process !== 'undefined') {
+  process.exitCode = 1;
+}

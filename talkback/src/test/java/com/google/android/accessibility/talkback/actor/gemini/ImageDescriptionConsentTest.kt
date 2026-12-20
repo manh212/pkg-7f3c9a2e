@@ -37,7 +37,8 @@ class ImageDescriptionConsentTest {
   }
 
   @Test
-  fun missingConsentBlocksTheImageBeforeCallingThePerformer() {
+  fun declinedConsentBlocksTheImageBeforeCallingThePerformer() {
+    prefs.edit().putBoolean(key, false).apply()
     assertFalse(GeminiFunctionUtils.hasOnlineImageDescriptionConsent(context, prefs))
     assertTrue(GeminiFunctionUtils.shouldAskForOnlineImageDescriptionConsent(context, prefs))
     assertBlockedWithoutNetworkDispatch()
@@ -45,11 +46,10 @@ class ImageDescriptionConsentTest {
 
   @Test
   fun aDismissedOrDeclinedPromptDoesNotRepeatAndDoesNotGrantConsent() {
+    prefs.edit().putBoolean(key, false).apply()
     GeminiFunctionUtils.recordOnlineImageDescriptionPromptShown(context, prefs)
     assertFalse(GeminiFunctionUtils.shouldAskForOnlineImageDescriptionConsent(context, prefs))
     assertFalse(GeminiFunctionUtils.hasOnlineImageDescriptionConsent(context, prefs))
-    prefs.edit().putBoolean(key, false).apply()
-    assertFalse(GeminiFunctionUtils.shouldAskForOnlineImageDescriptionConsent(context, prefs))
     assertBlockedWithoutNetworkDispatch()
   }
 

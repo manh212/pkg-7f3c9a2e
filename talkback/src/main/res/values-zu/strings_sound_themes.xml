@@ -3,8 +3,8 @@
     <string name="title_pref_sound_themes">Amatimu omsindo</string>
     <string name="summary_pref_sound_themes">Amasethi emisindo nokudlidliza, imisindo yakho esikhundleni semisindo ethile, “Imisindo nokudlidliza kwezilawuli” nomsindo we-3D.</string>
     <string name="sound_themes_installed_category">Amatimu afakiwe</string>
-    <string name="sound_theme_backtalk">SandFly</string>
-    <string name="sound_theme_backtalk_description">Imisindo nokudlidliza kwe-SandFly, kanye nanoma yimiphi imisindo yakho.</string>
+    <string name="sound_theme_backtalk">Meridian</string>
+    <string name="sound_theme_backtalk_description">Imisindo nokudlidliza kwe-Meridian, kanye nanoma yimiphi imisindo yakho.</string>
     <string name="sound_theme_in_use">Iyasetshenziswa</string>
     <string name="sound_theme_by">Kwenziwe ngu-<xliff:g id="author" example="Bryan Smart">%1$s</xliff:g></string>
     <string name="sound_theme_license">Ilayisensi: <xliff:g id="license" example="GPL-2.0">%1$s</xliff:g></string>
@@ -28,16 +28,16 @@
         <item quantity="one">Ilondolozwe itimu, ngomsindo ongu-<xliff:g id="count" example="1">%d</xliff:g>.</item>
         <item quantity="other">Ilondolozwe itimu, ngemisindo engu-<xliff:g id="count" example="13">%d</xliff:g>.</item>
     </plurals>
-    <string name="sound_theme_export_failed">SandFly ayikwazanga ukulondoloza ifayela letimu.</string>
+    <string name="sound_theme_export_failed">Meridian ayikwazanga ukulondoloza ifayela letimu.</string>
     <string name="sound_theme_no_picker">Alukho uhlelo lokusebenza kule divayisi ongakhetha ngalo amafayela.</string>
     <string name="sound_theme_settings_category">Izilungiselelo ze-<xliff:g id="theme" example="Unspoken">%1$s</xliff:g></string>
     <string name="title_pref_theme_sounds">Imisindo</string>
     <string name="summary_pref_theme_sounds">Shintshanisa noma yimuphi umsindo wale timu ngefayela lakho lomsindo.</string>
     <string name="sound_themes_install_category">Faka itimu</string>
     <string name="title_pref_sound_theme_install_file">Kusuka kufayela</string>
-    <string name="summary_pref_sound_theme_install_file">Ifayela letimu yifayela le-ZIP. Ungaphinda uvule ifayela nge-SandFly, noma wabelane ngalo ne-SandFly kusuka kolunye uhlelo lokusebenza.</string>
+    <string name="summary_pref_sound_theme_install_file">Ifayela letimu yifayela le-ZIP. Ungaphinda uvule ifayela nge-Meridian, noma wabelane ngalo ne-Meridian kusuka kolunye uhlelo lokusebenza.</string>
     <string name="title_pref_sound_theme_install_link">Kusuka kusixhumanisi</string>
-    <string name="summary_pref_sound_theme_install_link">Isixhumanisi sefayela letimu, noma senqolobane ye-GitHub enetimu. Ungaphinda wabelane ngesixhumanisi ne-SandFly kusuka esipheqululini.</string>
+    <string name="summary_pref_sound_theme_install_link">Isixhumanisi sefayela letimu, noma senqolobane ye-GitHub enetimu. Ungaphinda wabelane ngesixhumanisi ne-Meridian kusuka esipheqululini.</string>
     <string name="title_pref_sound_theme_install_source">Kusuka emthonjeni</string>
     <string name="summary_pref_sound_theme_install_source">Amafayela etimu asenqolobaneni ku-GitHub, GitLab, Codeberg, Gitea noma Bitbucket.</string>
     <string name="sound_theme_sources">Imithombo yetimu yomsindo</string>
@@ -56,15 +56,15 @@
     <string name="sound_theme_installed">I-<xliff:g id="theme" example="Unspoken">%1$s</xliff:g> ifakiwe.</string>
     <string name="sound_theme_installed_in_use">I-<xliff:g id="theme" example="Unspoken">%1$s</xliff:g> ifakiwe. Iyasetshenziswa manje.</string>
     <string name="sound_theme_install_nothing">Ayikho itimu yomsindo engafakwa.</string>
-    <string name="sound_theme_install_not_a_theme">Lena akuyona itimu yomsindo i-SandFly engayisebenzisa: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>.</string>
-    <string name="sound_theme_install_failed">SandFly ayikwazanga ukufaka itimu yomsindo. <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
+    <string name="sound_theme_install_not_a_theme">Lena akuyona itimu yomsindo i-Meridian engayisebenzisa: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>.</string>
+    <string name="sound_theme_install_failed">Meridian ayikwazanga ukufaka itimu yomsindo. <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
     <string name="sound_theme_install_https_only">Izixhumanisi zamatimu omsindo kufanele ziqale ngo-https.</string>
     <string name="title_pref_theme_sounds_of">Imisindo ye-<xliff:g id="theme" example="Unspoken">%1$s</xliff:g></string>
-    <string name="title_pref_theme_sounds_reset">Sebenzisa imisindo ye-SandFly kukho konke</string>
-    <string name="theme_sounds_reset_confirm">Susa yonke imisindo yale timu bese usebenzisa imisindo ye-SandFly?</string>
+    <string name="title_pref_theme_sounds_reset">Sebenzisa imisindo ye-Meridian kukho konke</string>
+    <string name="theme_sounds_reset_confirm">Susa yonke imisindo yale timu bese usebenzisa imisindo ye-Meridian?</string>
     <string name="theme_sounds_reset_button">Susa</string>
     <string name="theme_sounds_category">Imisindo</string>
-    <string name="theme_sound_summary_default">Umsindo we-SandFly</string>
+    <string name="theme_sound_summary_default">Umsindo we-Meridian</string>
     <string name="theme_sound_summary_custom">Umsindo wetimu</string>
     <string name="theme_sound_summary_none">Awukho umsindo. Umsindo wokugxila uyadlala.</string>
     <string name="theme_sound_summary_android_keyboard">Umsindo wekhibhodi ye-Android</string>
@@ -75,9 +75,9 @@
     <string name="theme_sound_none">Awukho umsindo</string>
     <string name="theme_sound_summary_no_sound">Awukho umsindo</string>
     <string name="theme_sound_action_set_none">Setha ukuthi kungabi nomsindo</string>
-    <string name="theme_sound_use_default">Sebenzisa umsindo we-SandFly</string>
+    <string name="theme_sound_use_default">Sebenzisa umsindo we-Meridian</string>
     <string name="theme_sound_remove">Susa umsindo</string>
     <string name="theme_sound_too_large">Lelo fayela likhulu kakhulu. Umsindo ungafika ku-5 MB.</string>
-    <string name="theme_sound_not_audio">SandFly ayikwazi ukudlala lelo fayela. Khetha umsindo we-WAV, OGG, MP3 noma FLAC.</string>
-    <string name="theme_sound_failed">SandFly ayikwazanga ukufunda lelo fayela.</string>
+    <string name="theme_sound_not_audio">Meridian ayikwazi ukudlala lelo fayela. Khetha umsindo we-WAV, OGG, MP3 noma FLAC.</string>
+    <string name="theme_sound_failed">Meridian ayikwazanga ukufunda lelo fayela.</string>
 </resources>

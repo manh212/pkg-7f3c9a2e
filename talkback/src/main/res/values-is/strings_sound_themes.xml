@@ -3,8 +3,8 @@
     <string name="title_pref_sound_themes">Hljóðþemu</string>
     <string name="summary_pref_sound_themes">Hljóð- og titringssöfn, eigin hljóð í stað stakra hljóða, „Stýringarhljóð og -titringur“ og þrívíddarhljóð.</string>
     <string name="sound_themes_installed_category">Uppsett þemu</string>
-    <string name="sound_theme_backtalk">SandFly</string>
-    <string name="sound_theme_backtalk_description">Hljóð og titringur SandFly ásamt þínum eigin hljóðum.</string>
+    <string name="sound_theme_backtalk">Meridian</string>
+    <string name="sound_theme_backtalk_description">Hljóð og titringur Meridian ásamt þínum eigin hljóðum.</string>
     <string name="sound_theme_in_use">Í notkun</string>
     <string name="sound_theme_by">Höfundur: <xliff:g id="author" example="Bryan Smart">%1$s</xliff:g></string>
     <string name="sound_theme_license">Leyfi: <xliff:g id="license" example="GPL-2.0">%1$s</xliff:g></string>
@@ -28,16 +28,16 @@
         <item quantity="one">Vistaði þemað, með <xliff:g id="count" example="1">%d</xliff:g> hljóði.</item>
         <item quantity="other">Vistaði þemað, með <xliff:g id="count" example="13">%d</xliff:g> hljóðum.</item>
     </plurals>
-    <string name="sound_theme_export_failed">SandFly gat ekki vistað þemaskrána.</string>
+    <string name="sound_theme_export_failed">Meridian gat ekki vistað þemaskrána.</string>
     <string name="sound_theme_no_picker">Ekkert forrit í þessu tæki getur valið skrár.</string>
     <string name="sound_theme_settings_category">Stillingar fyrir <xliff:g id="theme" example="Unspoken">%1$s</xliff:g></string>
     <string name="title_pref_theme_sounds">Hljóð</string>
     <string name="summary_pref_theme_sounds">Skiptu hvaða hljóði sem er í þessu þema út fyrir þína eigin hljóðskrá.</string>
     <string name="sound_themes_install_category">Setja upp þema</string>
     <string name="title_pref_sound_theme_install_file">Úr skrá</string>
-    <string name="summary_pref_sound_theme_install_file">Þemaskrá er ZIP-skrá. Þú getur líka opnað hana eða deilt henni með SandFly úr öðru forriti.</string>
+    <string name="summary_pref_sound_theme_install_file">Þemaskrá er ZIP-skrá. Þú getur líka opnað hana eða deilt henni með Meridian úr öðru forriti.</string>
     <string name="title_pref_sound_theme_install_link">Úr tengli</string>
-    <string name="summary_pref_sound_theme_install_link">Tengill á þemaskrá eða á GitHub-geymslu sem inniheldur þema. Þú getur líka deilt tengli með SandFly úr vafranum.</string>
+    <string name="summary_pref_sound_theme_install_link">Tengill á þemaskrá eða á GitHub-geymslu sem inniheldur þema. Þú getur líka deilt tengli með Meridian úr vafranum.</string>
     <string name="title_pref_sound_theme_install_source">Frá heimild</string>
     <string name="summary_pref_sound_theme_install_source">Þemaskrár í geymslu á GitHub, GitLab, Codeberg, Gitea eða Bitbucket.</string>
     <string name="sound_theme_sources">Uppsprettur hljóðþema</string>
@@ -56,15 +56,15 @@
     <string name="sound_theme_installed"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> var sett upp.</string>
     <string name="sound_theme_installed_in_use"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> var sett upp og er nú í notkun.</string>
     <string name="sound_theme_install_nothing">Ekkert hljóðþema til að setja upp.</string>
-    <string name="sound_theme_install_not_a_theme">Þetta er ekki hljóðþema sem SandFly getur notað: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>.</string>
-    <string name="sound_theme_install_failed">SandFly gat ekki sett upp hljóðþemað. <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
+    <string name="sound_theme_install_not_a_theme">Þetta er ekki hljóðþema sem Meridian getur notað: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>.</string>
+    <string name="sound_theme_install_failed">Meridian gat ekki sett upp hljóðþemað. <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
     <string name="sound_theme_install_https_only">Tenglar á hljóðþemu verða að byrja á https.</string>
     <string name="title_pref_theme_sounds_of">Hljóð í <xliff:g id="theme" example="Unspoken">%1$s</xliff:g></string>
-    <string name="title_pref_theme_sounds_reset">Nota hljóð SandFly fyrir allt</string>
-    <string name="theme_sounds_reset_confirm">Fjarlægja öll hljóð þessa þema og nota hljóð SandFly?</string>
+    <string name="title_pref_theme_sounds_reset">Nota hljóð Meridian fyrir allt</string>
+    <string name="theme_sounds_reset_confirm">Fjarlægja öll hljóð þessa þema og nota hljóð Meridian?</string>
     <string name="theme_sounds_reset_button">Fjarlægja</string>
     <string name="theme_sounds_category">Hljóð</string>
-    <string name="theme_sound_summary_default">Hljóð SandFly</string>
+    <string name="theme_sound_summary_default">Hljóð Meridian</string>
     <string name="theme_sound_summary_custom">Hljóð þemans</string>
     <string name="theme_sound_summary_none">Ekkert hljóð. Fókushljóðið er spilað.</string>
     <string name="theme_sound_summary_android_keyboard">Lyklaborðshljóð Android</string>
@@ -75,9 +75,9 @@
     <string name="theme_sound_none">Ekkert hljóð</string>
     <string name="theme_sound_summary_no_sound">Ekkert hljóð</string>
     <string name="theme_sound_action_set_none">Stilla á ekkert hljóð</string>
-    <string name="theme_sound_use_default">Nota hljóð SandFly</string>
+    <string name="theme_sound_use_default">Nota hljóð Meridian</string>
     <string name="theme_sound_remove">Fjarlægja hljóðið</string>
     <string name="theme_sound_too_large">Skráin er of stór. Hljóð má vera allt að 5 MB.</string>
-    <string name="theme_sound_not_audio">SandFly getur ekki spilað þessa skrá. Veldu WAV-, OGG-, MP3- eða FLAC-hljóð.</string>
-    <string name="theme_sound_failed">SandFly gat ekki lesið skrána.</string>
+    <string name="theme_sound_not_audio">Meridian getur ekki spilað þessa skrá. Veldu WAV-, OGG-, MP3- eða FLAC-hljóð.</string>
+    <string name="theme_sound_failed">Meridian gat ekki lesið skrána.</string>
 </resources>

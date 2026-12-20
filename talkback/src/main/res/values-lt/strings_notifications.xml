@@ -37,7 +37,7 @@
     <string name="notification_private_format_message">Pasakoma vietoj privataus pranešimo turinio. Vietos žymos: {app}, {category} ir {time}.</string>
     <string name="notification_category_voice">Balsas</string>
     <string name="notification_voice_title">Balsas</string>
-    <string name="notification_voice_sandfly">SandFly balsas</string>
+    <string name="notification_voice_sandfly">Meridian balsas</string>
     <string name="notification_detect_language_title">Aptikti kalbą</string>
     <string name="notification_detect_language_summary">Kiekvieną pranešimą perskaito ta kalba, kuria jis parašytas. Reikia nustatymo „Automatiškai perjungti kalbą“ skiltyje „Tekstas į kalbą“.</string>
     <string name="notification_sound_before_title">Garsas prieš pranešimus</string>
@@ -117,7 +117,7 @@
     <string name="notification_summary_newest_first_title">Pirmiausia naujausi</string>
     <string name="notification_summary_name_title">Jūsų vardas</string>
     <string name="notification_summary_gap_title">Pertrauka tarp pranešimų</string>
-    <string name="notification_summary_needs_sandfly">Įjunkite SandFly, kad skaitytumėte pranešimus</string>
+    <string name="notification_summary_needs_sandfly">Įjunkite Meridian, kad skaitytumėte pranešimus</string>
     <string name="notification_summary_no_access">Prieiga prie pranešimų išjungta</string>
     <string name="notification_summary_morning">Labas rytas.</string>
     <string name="notification_summary_afternoon">Laba diena.</string>
@@ -246,7 +246,7 @@
     <string name="notification_time_end">Iki</string>
     <string name="notification_time_days">Dienos</string>
     <string name="notification_time_range"><xliff:g id="start" example="22:00">%1$s</xliff:g> iki <xliff:g id="end" example="07:00">%2$s</xliff:g></string>
-    <string name="notification_permission_needed">SandFly reikia šio leidimo šiai sąlygai</string>
+    <string name="notification_permission_needed">Meridian reikia šio leidimo šiai sąlygai</string>
     <string name="notification_cond_bluetooth"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> yra prijungtas</string>
     <string name="notification_cond_bluetooth_not"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> neprijungtas</string>
     <string name="notification_cond_bluetooth_any">Prijungtas Bluetooth garso įrenginys</string>
@@ -291,13 +291,13 @@
     <string name="notification_action_always_read">skaityti net ramiomis valandomis ir kitu metu, kai pranešimai neskaitomi</string>
     <string name="notification_action_voice">skaityti balso profiliu</string>
     <string name="notification_action_voice_value">skaityti profiliu <xliff:g id="profile" example="DECtalk">%1$s</xliff:g></string>
-    <string name="notification_action_voice_sandfly">skaityti SandFly balsu</string>
+    <string name="notification_action_voice_sandfly">skaityti Meridian balsu</string>
     <string name="notification_voice_removed">Pašalintas balso profilis</string>
     <string name="notification_action_format_value">naudoti kalbos formatą <xliff:g id="format" example="{app}: {title}">%1$s</xliff:g></string>
     <string name="notification_action_max_words_value">skaityti iki <xliff:g id="words" example="10 words">%1$s</xliff:g></string>
     <string name="notification_off">Išjungta</string>
     <string name="notification_on">Įjungta</string>
-    <string name="notification_never_again">Kol SandFly bus paleistas iš naujo</string>
+    <string name="notification_never_again">Kol Meridian bus paleistas iš naujo</string>
     <string name="notification_percent"><xliff:g id="percent" example="100">%1$d</xliff:g>%%</string>
     <string name="notification_speech_tile_label">Pranešimų skaitymas garsiai</string>
     <string name="notification_speech_now_on">Įgalintas pranešimų skaitymas garsiai</string>
@@ -308,8 +308,8 @@
     <string name="shortcut_read_last_notification">Dar kartą perskaityti paskutinį pranešimą</string>
     <string name="shortcut_stop_notification">Sustabdyti pranešimo skaitymą</string>
     <string name="notification_test_posting">Po 5 sekundžių bus parodytas bandomasis pranešimas</string>
-    <string name="notification_test_not_allowed">Pirmiausia leiskite SandFly rodyti pranešimus</string>
-    <string name="notification_test_content_title">SandFly testas</string>
+    <string name="notification_test_not_allowed">Pirmiausia leiskite Meridian rodyti pranešimus</string>
+    <string name="notification_test_content_title">Meridian testas</string>
     <string name="notification_test_content_text">Tai bandomasis pranešimas, perskaitomas pagal jūsų pranešimų nustatymus. 123456</string>
     <string name="notification_automation_on">Įjungti pranešimų skaitymą</string>
     <string name="notification_automation_off">Išjungti pranešimų skaitymą</string>

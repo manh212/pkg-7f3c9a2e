@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -42,12 +42,12 @@ import com.google.android.accessibility.talkback.utils.ClipboardUtils
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 /**
- * The permissions SandFly stands on, checked and asked for in the open: enabling a feature
+ * The permissions Meridian stands on, checked and asked for in the open: enabling a feature
  * checks what it needs right then, and the initial setup walks through all of them one by one.
  * On Android 12+, exact spoken alarms need special access unless the system exempts the app.
  * Initial setup checks that access separately from Android battery optimization exemptions;
  * phone-maker background restrictions, such as Xiaomi's, are another independent setting.
- * The rest are what the features stand on: reading notifications, posting SandFly's own, the
+ * The rest are what the features stand on: reading notifications, posting Meridian's own, the
  * microphone dictation listens with, the phone state that following calls reads, installing
  * the updates the updater downloads, and writing the system settings the brightness control
  * changes.
@@ -60,7 +60,7 @@ object TimerPermissionChecks {
     UNKNOWN,
   }
 
-  /** Whether the phone leaves SandFly alone while it rests, as the system itself reports it. */
+  /** Whether the phone leaves Meridian alone while it rests, as the system itself reports it. */
   fun batteryStatus(context: Context): Status {
     val power = context.getSystemService(PowerManager::class.java) ?: return Status.UNKNOWN
     return if (power.isIgnoringBatteryOptimizations(context.packageName)) Status.GRANTED
@@ -74,11 +74,11 @@ object TimerPermissionChecks {
     return if (alarms.canScheduleExactAlarms()) Status.GRANTED else Status.MISSING
   }
 
-  /** Whether SandFly may read notifications, which the daily summary is read from. */
+  /** Whether Meridian may read notifications, which the daily summary is read from. */
   fun notificationAccessStatus(context: Context): Status =
     if (NotificationListService.isAccessGranted(context)) Status.GRANTED else Status.MISSING
 
-  /** Whether SandFly's own notifications are allowed. */
+  /** Whether Meridian's own notifications are allowed. */
   fun appNotificationsStatus(context: Context): Status =
     if (NotificationManagerCompat.from(context).areNotificationsEnabled()) Status.GRANTED
     else Status.MISSING
@@ -91,14 +91,14 @@ object TimerPermissionChecks {
     else Status.MISSING
   }
 
-  /** Whether SandFly's screen reader service is switched on. */
+  /** Whether Meridian's screen reader service is switched on. */
   fun serviceStatus(context: Context): Status {
     val enabled =
       Settings.Secure.getString(
         context.contentResolver,
         Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
       ) ?: return Status.MISSING
-    // The setting lists the switched-on services as package/class pairs; SandFly has the one.
+    // The setting lists the switched-on services as package/class pairs; Meridian has the one.
     return if (enabled.split(':').any { it.startsWith(context.packageName + "/") }) {
       Status.GRANTED
     } else {
@@ -107,8 +107,8 @@ object TimerPermissionChecks {
   }
 
   /**
-   * Asks the system to exempt SandFly from battery optimization, at once when it can, and by
-   * the list of apps when the direct ask is not there. Does nothing while SandFly is exempt.
+   * Asks the system to exempt Meridian from battery optimization, at once when it can, and by
+   * the list of apps when the direct ask is not there. Does nothing while Meridian is exempt.
    */
   fun promptForBatteryExemption(context: Context) {
     if (batteryStatus(context) != Status.MISSING) return
@@ -220,7 +220,7 @@ object TimerPermissionChecks {
   fun hasMicrophone(context: Context): Boolean =
     context.packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE)
 
-  /** Whether SandFly may listen, which dictation stands on. */
+  /** Whether Meridian may listen, which dictation stands on. */
   fun microphoneStatus(context: Context): Status =
     if (
       ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
@@ -240,7 +240,7 @@ object TimerPermissionChecks {
   fun hasTelephony(context: Context): Boolean =
     context.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)
 
-  /** Whether SandFly may read the phone state, which following calls stands on. */
+  /** Whether Meridian may read the phone state, which following calls stands on. */
   fun phoneStateStatus(context: Context): Status =
     if (
       ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE) ==
@@ -257,7 +257,7 @@ object TimerPermissionChecks {
   }
 
   /**
-   * Whether what the updater downloads can be installed, by the updater's own test: SandFly
+   * Whether what the updater downloads can be installed, by the updater's own test: Meridian
    * may install packages itself, or the install goes through Shizuku and needs no such leave.
    */
   fun installStatus(context: Context): Status =
@@ -267,7 +267,7 @@ object TimerPermissionChecks {
       Status.MISSING
     }
 
-  /** Opens the system's page for letting SandFly install the apps it downloads. */
+  /** Opens the system's page for letting Meridian install the apps it downloads. */
   fun openInstallSettings(context: Context) {
     try {
       context.startActivity(
@@ -282,11 +282,11 @@ object TimerPermissionChecks {
     }
   }
 
-  /** Whether SandFly may change system settings, which the brightness control writes with. */
+  /** Whether Meridian may change system settings, which the brightness control writes with. */
   fun brightnessStatus(context: Context): Status =
     if (ScreenBrightness.canWrite(context)) Status.GRANTED else Status.MISSING
 
-  /** Opens the system's page for letting SandFly change system settings. */
+  /** Opens the system's page for letting Meridian change system settings. */
   fun openBrightnessSettings(context: Context) {
     try {
       ScreenBrightness.requestWritePermission(context)
@@ -307,7 +307,7 @@ object TimerPermissionChecks {
     }
   }
 
-  /** Opens the system's notification settings for SandFly itself. */
+  /** Opens the system's notification settings for Meridian itself. */
   fun openAppNotificationSettings(context: Context) {
     try {
       context.startActivity(

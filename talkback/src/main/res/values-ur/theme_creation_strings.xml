@@ -8,7 +8,7 @@
     <string name="theme_create_name_required">ایک نام درج کریں۔</string>
     <string name="theme_create_duplicate">اس نام کے ساتھ ایک تھیم پہلے سے موجود ہے۔ دوسرا نام منتخب کریں۔</string>
     <string name="theme_create_save">محفوظ کریں</string>
-    <string name="theme_create_save_failed">SandFly تھیم کو محفوظ نہیں کر سکا۔</string>
+    <string name="theme_create_save_failed">Meridian تھیم کو محفوظ نہیں کر سکا۔</string>
     <string name="theme_create_discard_title">اس تھیم کو مسترد کریں؟</string>
     <string name="theme_create_discard">رد کر دیں</string>
     <string name="theme_create_keep_editing">ترمیم کرتے رہیں</string>

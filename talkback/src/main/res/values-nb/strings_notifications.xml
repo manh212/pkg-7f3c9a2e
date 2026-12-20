@@ -37,7 +37,7 @@
     <string name="notification_private_format_message">Sies i stedet for innholdet i et privat varsel. Plassholdere: {app}, {category} og {time}.</string>
     <string name="notification_category_voice">Stemme</string>
     <string name="notification_voice_title">Stemme</string>
-    <string name="notification_voice_sandfly">SandFly sin stemme</string>
+    <string name="notification_voice_sandfly">Meridian sin stemme</string>
     <string name="notification_detect_language_title">Oppdag språk</string>
     <string name="notification_detect_language_summary">Leser opp hvert varsel på språket det er skrevet på. Krever «Bytt språk automatisk» under Tekst til tale.</string>
     <string name="notification_sound_before_title">Lyd før varsler</string>
@@ -117,7 +117,7 @@
     <string name="notification_summary_newest_first_title">Nyeste først</string>
     <string name="notification_summary_name_title">Navnet ditt</string>
     <string name="notification_summary_gap_title">Pause mellom varsler</string>
-    <string name="notification_summary_needs_sandfly">Slå på SandFly for å lese varsler</string>
+    <string name="notification_summary_needs_sandfly">Slå på Meridian for å lese varsler</string>
     <string name="notification_summary_no_access">Varslingstilgang er av</string>
     <string name="notification_summary_morning">God morgen.</string>
     <string name="notification_summary_afternoon">God ettermiddag.</string>
@@ -246,7 +246,7 @@
     <string name="notification_time_end">Til</string>
     <string name="notification_time_days">Dager</string>
     <string name="notification_time_range"><xliff:g id="start" example="22:00">%1$s</xliff:g> til <xliff:g id="end" example="07:00">%2$s</xliff:g></string>
-    <string name="notification_permission_needed">SandFly trenger den tillatelsen for denne betingelsen</string>
+    <string name="notification_permission_needed">Meridian trenger den tillatelsen for denne betingelsen</string>
     <string name="notification_cond_bluetooth"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> er tilkoblet</string>
     <string name="notification_cond_bluetooth_not"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> er ikke tilkoblet</string>
     <string name="notification_cond_bluetooth_any">En Bluetooth-lydenhet er tilkoblet</string>
@@ -291,13 +291,13 @@
     <string name="notification_action_always_read">les også i stille timer og andre tider da varsler ikke leses</string>
     <string name="notification_action_voice">les med en stemmeprofil</string>
     <string name="notification_action_voice_value">les med <xliff:g id="profile" example="DECtalk">%1$s</xliff:g></string>
-    <string name="notification_action_voice_sandfly">les med SandFlys stemme</string>
+    <string name="notification_action_voice_sandfly">les med Meridians stemme</string>
     <string name="notification_voice_removed">Fjernet stemmeprofil</string>
     <string name="notification_action_format_value">bruk taleformatet <xliff:g id="format" example="{app}: {title}">%1$s</xliff:g></string>
     <string name="notification_action_max_words_value">les opptil <xliff:g id="words" example="10 words">%1$s</xliff:g></string>
     <string name="notification_off">Av</string>
     <string name="notification_on">På</string>
-    <string name="notification_never_again">Inntil SandFly starter på nytt</string>
+    <string name="notification_never_again">Inntil Meridian starter på nytt</string>
     <string name="notification_percent"><xliff:g id="percent" example="100">%1$d</xliff:g>%%</string>
     <string name="notification_speech_tile_label">Lese varsler høyt</string>
     <string name="notification_speech_now_on">Høytlesing av varsler aktivert</string>
@@ -308,8 +308,8 @@
     <string name="shortcut_read_last_notification">Les siste varsel på nytt</string>
     <string name="shortcut_stop_notification">Stopp opplesingen av varselet</string>
     <string name="notification_test_posting">Et testvarsel kommer om 5 sekunder</string>
-    <string name="notification_test_not_allowed">Tillat først SandFly å vise varsler</string>
-    <string name="notification_test_content_title">SandFly-test</string>
+    <string name="notification_test_not_allowed">Tillat først Meridian å vise varsler</string>
+    <string name="notification_test_content_title">Meridian-test</string>
     <string name="notification_test_content_text">Dette er et testvarsel som leses opp med varslingsinnstillingene dine. 123456</string>
     <string name="notification_automation_on">Slå på høytlesing av varsler</string>
     <string name="notification_automation_off">Slå av høytlesing av varsler</string>

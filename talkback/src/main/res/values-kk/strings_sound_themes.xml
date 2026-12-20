@@ -3,8 +3,8 @@
     <string name="title_pref_sound_themes">Дыбыстық тақырыптар</string>
     <string name="summary_pref_sound_themes">Дыбыстар мен діріл жинақтары, жеке дыбыстарды өз дыбысыңызбен ауыстыру, «Басқару элементтерінің дыбыстары мен дірілдері» және 3D аудио.</string>
     <string name="sound_themes_installed_category">Орнатылған тақырыптар</string>
-    <string name="sound_theme_backtalk">SandFly</string>
-    <string name="sound_theme_backtalk_description">SandFly-дың өз дыбыстары мен дірілдері және өзіңіздің дыбыстарыңыз.</string>
+    <string name="sound_theme_backtalk">Meridian</string>
+    <string name="sound_theme_backtalk_description">Meridian-дың өз дыбыстары мен дірілдері және өзіңіздің дыбыстарыңыз.</string>
     <string name="sound_theme_in_use">Қолдануда</string>
     <string name="sound_theme_by">Авторы: <xliff:g id="author" example="Bryan Smart">%1$s</xliff:g></string>
     <string name="sound_theme_license">Лицензия: <xliff:g id="license" example="GPL-2.0">%1$s</xliff:g></string>
@@ -28,16 +28,16 @@
         <item quantity="one"><xliff:g id="count" example="1">%d</xliff:g> дыбыспен тақырып сақталды.</item>
         <item quantity="other"><xliff:g id="count" example="13">%d</xliff:g> дыбысы бар тақырып сақталды.</item>
     </plurals>
-    <string name="sound_theme_export_failed">SandFly тақырып файлын сақтай алмады.</string>
+    <string name="sound_theme_export_failed">Meridian тақырып файлын сақтай алмады.</string>
     <string name="sound_theme_no_picker">Бұл құрылғыда файлдарды таңдауға арналған қолданба жоқ.</string>
     <string name="sound_theme_settings_category"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> параметрлері</string>
     <string name="title_pref_theme_sounds">Дыбыстар</string>
     <string name="summary_pref_theme_sounds">Осы тақырыптың кез келген дыбысын өзіңіздің дыбыстық файлыңызбен ауыстырыңыз.</string>
     <string name="sound_themes_install_category">Тақырыпты орнату</string>
     <string name="title_pref_sound_theme_install_file">Файлдан</string>
-    <string name="summary_pref_sound_theme_install_file">Тақырып файлы — ZIP файлы. Оны басқа қолданбадан SandFly арқылы ашуға не SandFly-ға бөлісуге де болады.</string>
+    <string name="summary_pref_sound_theme_install_file">Тақырып файлы — ZIP файлы. Оны басқа қолданбадан Meridian арқылы ашуға не Meridian-ға бөлісуге де болады.</string>
     <string name="title_pref_sound_theme_install_link">Сілтемеден</string>
-    <string name="summary_pref_sound_theme_install_link">Тақырып файлына не тақырыбы бар GitHub репозиторийіне сілтеме. Сілтемені браузерден SandFly-ға бөлісуге де болады.</string>
+    <string name="summary_pref_sound_theme_install_link">Тақырып файлына не тақырыбы бар GitHub репозиторийіне сілтеме. Сілтемені браузерден Meridian-ға бөлісуге де болады.</string>
     <string name="title_pref_sound_theme_install_source">Көзден</string>
     <string name="summary_pref_sound_theme_install_source">GitHub, GitLab, Codeberg, Gitea немесе Bitbucket репозиторийіндегі тақырып файлдары.</string>
     <string name="sound_theme_sources">Дыбыстық тақырып көздері</string>
@@ -56,15 +56,15 @@
     <string name="sound_theme_installed"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> орнатылды.</string>
     <string name="sound_theme_installed_in_use"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> орнатылды. Ол қазір қолданыста.</string>
     <string name="sound_theme_install_nothing">Орнатылатын дыбыс тақырыбы жоқ.</string>
-    <string name="sound_theme_install_not_a_theme">Бұл SandFly пайдалана алатын дыбыс тақырыбы емес: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>.</string>
-    <string name="sound_theme_install_failed">SandFly дыбыс тақырыбын орнату мүмкін болмады. <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
+    <string name="sound_theme_install_not_a_theme">Бұл Meridian пайдалана алатын дыбыс тақырыбы емес: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>.</string>
+    <string name="sound_theme_install_failed">Meridian дыбыс тақырыбын орнату мүмкін болмады. <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
     <string name="sound_theme_install_https_only">Дыбыстық тақырыптарға сілтемелер https-тен басталуы керек.</string>
     <string name="title_pref_theme_sounds_of"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> дыбыстары</string>
-    <string name="title_pref_theme_sounds_reset">Барлығына SandFly дыбыстарын пайдалану</string>
-    <string name="theme_sounds_reset_confirm">Осы тақырыптың барлық дыбысы өшіріліп, SandFly-дың өз дыбыстары қолданылсын ба?</string>
+    <string name="title_pref_theme_sounds_reset">Барлығына Meridian дыбыстарын пайдалану</string>
+    <string name="theme_sounds_reset_confirm">Осы тақырыптың барлық дыбысы өшіріліп, Meridian-дың өз дыбыстары қолданылсын ба?</string>
     <string name="theme_sounds_reset_button">Жою</string>
     <string name="theme_sounds_category">Дыбыстар</string>
-    <string name="theme_sound_summary_default">SandFly дыбысы</string>
+    <string name="theme_sound_summary_default">Meridian дыбысы</string>
     <string name="theme_sound_summary_custom">Тақырып дыбысы</string>
     <string name="theme_sound_summary_none">Дыбыс жоқ. Фокус дыбысы ойнатылады.</string>
     <string name="theme_sound_summary_android_keyboard">Android пернетақта дыбысы</string>
@@ -75,9 +75,9 @@
     <string name="theme_sound_none">Дыбыссыз</string>
     <string name="theme_sound_summary_no_sound">Дыбыссыз</string>
     <string name="theme_sound_action_set_none">Дыбыссыз ету</string>
-    <string name="theme_sound_use_default">SandFly дыбысын пайдалану</string>
+    <string name="theme_sound_use_default">Meridian дыбысын пайдалану</string>
     <string name="theme_sound_remove">Дыбысты алып тастау</string>
     <string name="theme_sound_too_large">Бұл файл тым үлкен. Дыбыс 5 МБ дейін болуы мүмкін.</string>
-    <string name="theme_sound_not_audio">SandFly бұл файлды ойната алмайды. WAV, OGG, MP3 немесе FLAC дыбысын таңдаңыз.</string>
-    <string name="theme_sound_failed">SandFly бұл файлды оқи алмады.</string>
+    <string name="theme_sound_not_audio">Meridian бұл файлды ойната алмайды. WAV, OGG, MP3 немесе FLAC дыбысын таңдаңыз.</string>
+    <string name="theme_sound_failed">Meridian бұл файлды оқи алмады.</string>
 </resources>

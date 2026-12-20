@@ -5,7 +5,7 @@
     <string name="direct_touch_tile_label">Direct touch</string>
     <string name="title_pref_direct_touch">Direct touch</string>
     <string name="pref_direct_touch_master">Direct touch</string>
-    <string name="pref_direct_touch_master_summary">Ipasa nang direkta ang mga pagpindot sa mga app na pipiliin mo sa ibaba, at ibalik ang mga ito sa SandFly para sa mga dialog, text field, keyboard at screen ng system.</string>
+    <string name="pref_direct_touch_master_summary">Ipasa nang direkta ang mga pagpindot sa mga app na pipiliin mo sa ibaba, at ibalik ang mga ito sa Meridian para sa mga dialog, text field, keyboard at screen ng system.</string>
     <string name="pref_direct_touch_speech">Magsalita kapag nagbago ang direct touch</string>
     <string name="pref_direct_touch_haptics">Mag-vibrate kapag nagbago ang direct touch</string>
     <string name="pref_direct_touch_backup">I-back up ang mga setting</string>

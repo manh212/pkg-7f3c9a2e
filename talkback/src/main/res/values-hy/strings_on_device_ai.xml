@@ -49,7 +49,7 @@
     <string name="on_device_ai_import_done">Մոդելը տեղադրվեց</string>
     <string name="on_device_ai_import_failed">Այդ ֆայլը Gemma 4 մոդելի աջակցվող ֆայլ չէ։</string>
     <string name="pref_on_device_ai_timeout">Պատասխանների ժամանակի սահմանափակում</string>
-    <string name="pref_on_device_ai_timeout_summary">%1$s։ Այսքան ժամանակ անց SandFly-ը դադարում է սպասել։ «Նկարագրիր էկրանը»-ն ավելի երկար է տևում, քան «Նկարագրել պատկերը»-ն։</string>
+    <string name="pref_on_device_ai_timeout_summary">%1$s։ Այսքան ժամանակ անց Meridian-ը դադարում է սպասել։ «Նկարագրիր էկրանը»-ն ավելի երկար է տևում, քան «Նկարագրել պատկերը»-ն։</string>
     <string name="on_device_ai_choose_timeout">Պատասխանների ժամանակի սահմանափակում</string>
     <plurals name="on_device_ai_timeout_minutes">
         <item quantity="one">%1$d րոպե</item>

@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -46,7 +46,7 @@ object ThemeVibrations {
     val pattern = patterns[name] ?: return false
     if (pattern.isEmpty()) return true
     // Starting a vibration waits for the system, so it is done off the caller's thread, in order
-    // with Backtalk's other vibrations.
+    // with Meridian's other vibrations.
     FeedbackController.VIBRATION_EXECUTOR.execute {
       try {
         if (!vibrator.hasVibrator()) return@execute

@@ -5,18 +5,18 @@
     <string name="title_pref_auto_update_check">Güncəlləmələri avtomatik yoxla</string>
     <string name="summary_pref_auto_update_check">Gündə bir dəfə yoxlayın və yeni versiya olduqda bildiriş göstərin</string>
     <string name="title_pref_dev_builds">İnkişaf versiyaları</string>
-    <string name="update_notification_title">SandFly güncəlləməsi əlçatandır</string>
+    <string name="update_notification_title">Meridian güncəlləməsi əlçatandır</string>
     <string name="update_notification_text">Build <xliff:g id="build" example="97">%1$d</xliff:g>. Quraşdırmaq üçün toxunun.</string>
-    <string name="update_dialog_title">SandFly build <xliff:g id="build" example="97">%1$d</xliff:g> əlçatandır</string>
+    <string name="update_dialog_title">Meridian build <xliff:g id="build" example="97">%1$d</xliff:g> əlçatandır</string>
     <string name="update_dialog_install">Quraşdır</string>
     <string name="update_checking">Güncəlləmələr yoxlanılır</string>
-    <string name="update_up_to_date">SandFly güncəldir</string>
+    <string name="update_up_to_date">Meridian güncəldir</string>
     <string name="update_check_failed">Güncəlləmələri yoxlamaq mümkün olmadı</string>
     <string name="update_downloading">Güncəlləmə endirilir</string>
     <string name="update_install_failed">Güncəlləməni quraşdırmaq mümkün olmadı</string>
     <string name="update_install_canceled">Güncəlləmə ləğv edildi</string>
-    <string name="update_allow_install">SandFly-a tətbiq quraşdırmağa icazə verin, sonra güncəlləməni yenidən cəhd edin</string>
+    <string name="update_allow_install">Meridian-a tətbiq quraşdırmağa icazə verin, sonra güncəlləməni yenidən cəhd edin</string>
     <string name="update_already_downloading">Güncəlləmə artıq endirilir</string>
-    <string name="update_ready_title">SandFly yeniləməsi endirildi</string>
+    <string name="update_ready_title">Meridian yeniləməsi endirildi</string>
     <string name="update_ready_text">Quraşdırmaq üçün toxunun.</string>
 </resources>

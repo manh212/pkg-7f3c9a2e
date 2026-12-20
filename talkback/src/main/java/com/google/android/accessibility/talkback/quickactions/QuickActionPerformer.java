@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -70,13 +70,13 @@ import org.checkerframework.checker.nullness.qual.Nullable;
  */
 public final class QuickActionPerformer {
 
-  /** Cycle the profile in use, wrapping through Backtalk default and every profile. */
+  /** Cycle the profile in use, wrapping through Meridian default and every profile. */
   public static final String PERFORMER_VOICE_PROFILE = "voice_profile";
 
-  /** Focus the rate slider on Backtalk default's profile page. */
+  /** Focus the rate slider on Meridian default's profile page. */
   public static final String PERFORMER_RATE_SLIDER = "rate_slider";
 
-  /** Focus the volume slider on Backtalk default's profile page. */
+  /** Focus the volume slider on Meridian default's profile page. */
   public static final String PERFORMER_VOLUME_SLIDER = "volume_slider";
 
   /** Focus the sound feedback volume slider on the Sound feedback screen. */

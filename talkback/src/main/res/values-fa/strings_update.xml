@@ -5,18 +5,18 @@
     <string name="title_pref_auto_update_check">بررسی خودکار به‌روزرسانی‌ها</string>
     <string name="summary_pref_auto_update_check">روزی یک بار بررسی می‌شود و وقتی ساخت جدیدی دردسترس باشد، اعلانی نشان داده می‌شود</string>
     <string name="title_pref_dev_builds">ساخت‌های توسعه</string>
-    <string name="update_notification_title">‏به‌روزرسانی SandFly دردسترس است</string>
+    <string name="update_notification_title">‏به‌روزرسانی Meridian دردسترس است</string>
     <string name="update_notification_text">‏ساخت <xliff:g id="build" example="97">%1$d</xliff:g>. برای نصب تک‌ضرب بزنید.</string>
-    <string name="update_dialog_title">‏ساخت <xliff:g id="build" example="97">%1$d</xliff:g> ‏SandFly دردسترس است</string>
+    <string name="update_dialog_title">‏ساخت <xliff:g id="build" example="97">%1$d</xliff:g> ‏Meridian دردسترس است</string>
     <string name="update_dialog_install">نصب</string>
     <string name="update_checking">درحال بررسی به‌روزرسانی‌ها</string>
-    <string name="update_up_to_date">‏SandFly به‌روز است</string>
+    <string name="update_up_to_date">‏Meridian به‌روز است</string>
     <string name="update_check_failed">به‌روزرسانی‌ها بررسی نشد</string>
     <string name="update_downloading">درحال بارگیری به‌روزرسانی</string>
     <string name="update_install_failed">به‌روزرسانی نصب نشد</string>
     <string name="update_install_canceled">به‌روزرسانی لغو شد</string>
-    <string name="update_allow_install">‏به SandFly اجازه نصب برنامه بدهید، سپس دوباره به‌روزرسانی را امتحان کنید</string>
+    <string name="update_allow_install">‏به Meridian اجازه نصب برنامه بدهید، سپس دوباره به‌روزرسانی را امتحان کنید</string>
     <string name="update_already_downloading">به‌روزرسانی هم‌اکنون در حال بارگیری است</string>
-    <string name="update_ready_title">به‌روزرسانی SandFly بارگیری شد</string>
+    <string name="update_ready_title">به‌روزرسانی Meridian بارگیری شد</string>
     <string name="update_ready_text">برای نصب ضربه بزنید.</string>
 </resources>

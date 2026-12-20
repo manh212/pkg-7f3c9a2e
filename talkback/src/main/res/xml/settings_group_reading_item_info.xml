@@ -20,7 +20,7 @@
         android:key="@string/pref_speak_roles_key"
         android:title="@string/pref_speak_roles_title" />
     <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
-        android:defaultValue="off"
+        android:defaultValue="sound"
         android:entries="@array/progress_bar_feedback_entries"
         android:entryValues="@array/progress_bar_feedback_values"
         android:key="pref_progress_bar_feedback"

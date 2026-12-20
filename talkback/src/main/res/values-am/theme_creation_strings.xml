@@ -8,7 +8,7 @@
     <string name="theme_create_name_required">ስም ያስገቡ።</string>
     <string name="theme_create_duplicate">ይህ ስም ያለው ገጽታ አስቀድሞ አለ። ሌላ ስም ይምረጡ።</string>
     <string name="theme_create_save">አስቀምጥ</string>
-    <string name="theme_create_save_failed">SandFly ገጽታውን ማስቀመጥ አልቻለም።</string>
+    <string name="theme_create_save_failed">Meridian ገጽታውን ማስቀመጥ አልቻለም።</string>
     <string name="theme_create_discard_title">ይህ ገጽታ ይጣል?</string>
     <string name="theme_create_discard">ጣል</string>
     <string name="theme_create_keep_editing">ማርትዕን ቀጥል</string>

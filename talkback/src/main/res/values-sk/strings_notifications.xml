@@ -37,7 +37,7 @@
     <string name="notification_private_format_message">Vysloví sa namiesto obsahu súkromného upozornenia. Zástupné symboly: {app}, {category} a {time}.</string>
     <string name="notification_category_voice">Hlas</string>
     <string name="notification_voice_title">Hlas</string>
-    <string name="notification_voice_sandfly">Hlas SandFly</string>
+    <string name="notification_voice_sandfly">Hlas Meridian</string>
     <string name="notification_detect_language_title">Rozpoznať jazyk</string>
     <string name="notification_detect_language_summary">Každé upozornenie prečíta v jazyku, v ktorom je napísané. Vyžaduje „Automaticky prepínať jazyk“ v sekcii Prevod textu na reč.</string>
     <string name="notification_sound_before_title">Zvuk pred upozorneniami</string>
@@ -117,7 +117,7 @@
     <string name="notification_summary_newest_first_title">Najnovšie ako prvé</string>
     <string name="notification_summary_name_title">Vaše meno</string>
     <string name="notification_summary_gap_title">Pauza medzi upozorneniami</string>
-    <string name="notification_summary_needs_sandfly">Ak chcete čítať upozornenia, zapnite SandFly</string>
+    <string name="notification_summary_needs_sandfly">Ak chcete čítať upozornenia, zapnite Meridian</string>
     <string name="notification_summary_no_access">Prístup k upozorneniam je vypnutý</string>
     <string name="notification_summary_morning">Dobré ráno.</string>
     <string name="notification_summary_afternoon">Dobré popoludnie.</string>
@@ -246,7 +246,7 @@
     <string name="notification_time_end">Do</string>
     <string name="notification_time_days">Dni</string>
     <string name="notification_time_range"><xliff:g id="start" example="22:00">%1$s</xliff:g> až <xliff:g id="end" example="07:00">%2$s</xliff:g></string>
-    <string name="notification_permission_needed">SandFly potrebuje toto povolenie pre túto podmienku</string>
+    <string name="notification_permission_needed">Meridian potrebuje toto povolenie pre túto podmienku</string>
     <string name="notification_cond_bluetooth"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> je pripojený</string>
     <string name="notification_cond_bluetooth_not"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> nie je pripojený</string>
     <string name="notification_cond_bluetooth_any">Je pripojené zvukové zariadenie Bluetooth</string>
@@ -291,13 +291,13 @@
     <string name="notification_action_always_read">čítať aj počas tichých hodín a v iných časoch, keď sa upozornenia nečítajú</string>
     <string name="notification_action_voice">čítať hlasovým profilom</string>
     <string name="notification_action_voice_value">čítať profilom <xliff:g id="profile" example="DECtalk">%1$s</xliff:g></string>
-    <string name="notification_action_voice_sandfly">čítať hlasom SandFly</string>
+    <string name="notification_action_voice_sandfly">čítať hlasom Meridian</string>
     <string name="notification_voice_removed">Odstránený hlasový profil</string>
     <string name="notification_action_format_value">použiť formát reči <xliff:g id="format" example="{app}: {title}">%1$s</xliff:g></string>
     <string name="notification_action_max_words_value">čítať do <xliff:g id="words" example="10 words">%1$s</xliff:g></string>
     <string name="notification_off">Vypnuté</string>
     <string name="notification_on">Zapnuté</string>
-    <string name="notification_never_again">Kým sa reštartuje SandFly</string>
+    <string name="notification_never_again">Kým sa reštartuje Meridian</string>
     <string name="notification_percent"><xliff:g id="percent" example="100">%1$d</xliff:g>%%</string>
     <string name="notification_speech_tile_label">Čítanie upozornení nahlas</string>
     <string name="notification_speech_now_on">Čítanie upozornení nahlas je povolené</string>
@@ -308,8 +308,8 @@
     <string name="shortcut_read_last_notification">Znova prečítať posledné upozornenie</string>
     <string name="shortcut_stop_notification">Zastaviť čítanie upozornenia</string>
     <string name="notification_test_posting">Testovacie upozornenie príde o 5 sekúnd</string>
-    <string name="notification_test_not_allowed">Najprv povoľte SandFly zobrazovať upozornenia</string>
-    <string name="notification_test_content_title">SandFly test</string>
+    <string name="notification_test_not_allowed">Najprv povoľte Meridian zobrazovať upozornenia</string>
+    <string name="notification_test_content_title">Meridian test</string>
     <string name="notification_test_content_text">Toto je testovacie upozornenie prečítané podľa vašich nastavení upozornení. 123456</string>
     <string name="notification_automation_on">Zapnúť čítanie upozornení</string>
     <string name="notification_automation_off">Vypnúť čítanie upozornení</string>

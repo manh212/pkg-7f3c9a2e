@@ -4,10 +4,6 @@
   "files": {
     "device": {
       "default": {
-        "pref_voice_profile_1_pitch": {
-          "type": "string",
-          "value": "1.0"
-        },
         "new_key_combo_model|keycombo_shortcut_navigate_previous_word|key_combo_code": {
           "type": "long",
           "value": 17592186044437
@@ -15,14 +11,6 @@
         "new_key_combo_model|keycombo_shortcut_global_toggle_key_combo_pass_through_once|key_combo_code": {
           "type": "long",
           "value": 4294967407
-        },
-        "pref_voice_profile_1_engine": {
-          "type": "string",
-          "value": "com.google.android.tts"
-        },
-        "pref_dictation_rambler_live": {
-          "type": "boolean",
-          "value": true
         },
         "pref_show_context_menu_favorites": {
           "type": "boolean",
@@ -48,10 +36,6 @@
           "type": "boolean",
           "value": true
         },
-        "pref_echo_braille_keyboard": {
-          "type": "string",
-          "value": "0"
-        },
         "new_key_combo_model|keycombo_shortcut_navigate_next_line|key_combo_code": {
           "type": "long",
           "value": 20
@@ -68,10 +52,6 @@
           "type": "boolean",
           "value": true
         },
-        "pref_voice_profile_1_phrases": {
-          "type": "boolean",
-          "value": false
-        },
         "pref_reverse_swipe_gestures": {
           "type": "boolean",
           "value": false
@@ -83,10 +63,6 @@
         "new_key_combo_model|keycombo_shortcut_other_language_options|trigger_modifier_used": {
           "type": "boolean",
           "value": true
-        },
-        "pref_voice_profile_1_volume": {
-          "type": "string",
-          "value": "100"
         },
         "new_key_combo_model|keycombo_shortcut_global_cycle_punctuation_verbosity|trigger_modifier_used": {
           "type": "boolean",
@@ -100,29 +76,13 @@
           "type": "boolean",
           "value": false
         },
-        "pref_echo_physical_keyboard": {
-          "type": "string",
-          "value": "0"
-        },
-        "pref_read_from_top_menu_setting_key": {
-          "type": "boolean",
-          "value": false
-        },
         "new_key_combo_model|keycombo_shortcut_other_translate_last_spoken_phrase|key_combo_code": {
           "type": "long",
           "value": 0
         },
-        "pref_split_control_speech": {
-          "type": "boolean",
-          "value": false
-        },
         "pref_spell_last_spoken_phrase_menu_setting_key": {
           "type": "boolean",
           "value": false
-        },
-        "pref_volume_keys_managed": {
-          "type": "boolean",
-          "value": true
         },
         "pref_prepare_wider_key": {
           "type": "boolean",
@@ -139,14 +99,6 @@
         "pref_select_keymap": {
           "type": "string",
           "value": "new_keymap"
-        },
-        "pref_echo_braille_display": {
-          "type": "string",
-          "value": "0"
-        },
-        "pref_latency_trace": {
-          "type": "boolean",
-          "value": false
         },
         "pref_performance_stats_reflect": {
           "type": "boolean",
@@ -180,17 +132,9 @@
           "type": "long",
           "value": 17600775979030
         },
-        "pref_speakerphone_away_from_ear": {
-          "type": "boolean",
-          "value": false
-        },
         "new_key_combo_model|keycombo_shortcut_navigate_previous_heading_2|trigger_modifier_used": {
           "type": "boolean",
           "value": false
-        },
-        "pref_shortcut_three_finger_double_tap_and_hold": {
-          "type": "string",
-          "value": "COPY_LAST_SPOKEN_UTTERANCE"
         },
         "pref_language_menu_setting_key": {
           "type": "boolean",
@@ -200,17 +144,9 @@
           "type": "boolean",
           "value": true
         },
-        "pref_notification_during_calls": {
-          "type": "boolean",
-          "value": false
-        },
         "new_key_combo_model|keycombo_shortcut_perform_long_click|key_combo_code": {
           "type": "long",
           "value": 4294967358
-        },
-        "pref_notification_screen_off": {
-          "type": "boolean",
-          "value": false
         },
         "new_key_combo_model|keycombo_shortcut_navigate_previous_heading_4|key_combo_code": {
           "type": "long",
@@ -240,10 +176,6 @@
           "type": "boolean",
           "value": false
         },
-        "pref_ai_other_model": {
-          "type": "string",
-          "value": "agy-gemini-3.8-flash-low"
-        },
         "new_key_combo_model|keycombo_shortcut_other_custom_actions|trigger_modifier_used": {
           "type": "boolean",
           "value": true
@@ -252,10 +184,6 @@
           "type": "boolean",
           "value": false
         },
-        "pref_log_level": {
-          "type": "string",
-          "value": "6"
-        },
         "new_key_combo_model|keycombo_shortcut_navigate_next_word|key_combo_code": {
           "type": "long",
           "value": 17592186044438
@@ -263,10 +191,6 @@
         "new_key_combo_model|keycombo_shortcut_navigate_next_aria_landmark|key_combo_code": {
           "type": "long",
           "value": 32
-        },
-        "pref_on_device_ai_provider": {
-          "type": "string",
-          "value": "cloud"
         },
         "pref_emoji_repeat_count": {
           "type": "string",
@@ -304,14 +228,6 @@
           "type": "string",
           "value": "trigger_modifier_meta"
         },
-        "pref_notification_shake_strength": {
-          "type": "string",
-          "value": "2"
-        },
-        "pref_speak_container_element_positions_key": {
-          "type": "boolean",
-          "value": true
-        },
         "pref_vibration_feedback_menu_setting_key": {
           "type": "boolean",
           "value": false
@@ -325,10 +241,6 @@
           "value": false
         },
         "new_key_combo_model|keycombo_shortcut_other_toggle_selection|trigger_modifier_used": {
-          "type": "boolean",
-          "value": true
-        },
-        "pref_latency_audio_keep_warm": {
           "type": "boolean",
           "value": true
         },
@@ -360,10 +272,6 @@
           "type": "boolean",
           "value": true
         },
-        "pref_notification_max_words": {
-          "type": "string",
-          "value": "0"
-        },
         "pref_problem_report_device": {
           "type": "boolean",
           "value": true
@@ -380,14 +288,6 @@
           "type": "boolean",
           "value": true
         },
-        "pref_latency_stall_capture": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_task_assistant_local_model": {
-          "type": "string",
-          "value": "e2b"
-        },
         "pref_control_sounds_speak_roles": {
           "type": "boolean",
           "value": false
@@ -400,10 +300,6 @@
           "type": "string",
           "value": ""
         },
-        "pref_timer_audio_stream": {
-          "type": "string",
-          "value": "accessibility"
-        },
         "new_key_combo_model|keycombo_shortcut_other_show_tutorial|key_combo_code": {
           "type": "long",
           "value": 4294967303
@@ -411,14 +307,6 @@
         "new_key_combo_model|keycombo_shortcut_other_read_from_cursor_item|key_combo_code": {
           "type": "long",
           "value": 17592186044462
-        },
-        "pref_interrupt_typing": {
-          "type": "string",
-          "value": "always"
-        },
-        "pref_vibration_strength": {
-          "type": "int",
-          "value": 100
         },
         "pref_show_context_menu_take_screenshot": {
           "type": "boolean",
@@ -428,10 +316,6 @@
           "type": "boolean",
           "value": false
         },
-        "pref_latency_light_logging": {
-          "type": "boolean",
-          "value": true
-        },
         "pref_selector_granularity_checkboxes_key": {
           "type": "boolean",
           "value": false
@@ -440,31 +324,11 @@
           "type": "boolean",
           "value": true
         },
-        "pref_notification_headphones": {
-          "type": "string",
-          "value": "ONLY_WITHOUT"
-        },
         "new_key_combo_model|keycombo_shortcut_navigate_next_focusable_item|key_combo_code": {
           "type": "long",
           "value": 0
         },
-        "pref_notification_dismiss_stops": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_cache_keyboard_keys": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_notification_honour_silent": {
-          "type": "boolean",
-          "value": false
-        },
         "pref_formatting_inline_key": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_notification_skip_prefix": {
           "type": "boolean",
           "value": false
         },
@@ -472,23 +336,11 @@
           "type": "long",
           "value": 48
         },
-        "pref_inspect_item_menu_setting_key": {
-          "type": "boolean",
-          "value": true
-        },
         "new_key_combo_model|keycombo_shortcut_other_toggle_browse_mode_extra|trigger_modifier_used": {
           "type": "boolean",
           "value": true
         },
-        "pref_notification_separate_digits": {
-          "type": "boolean",
-          "value": true
-        },
         "pref_selector_granularity_row_column_key": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_show_context_menu_task_assistant": {
           "type": "boolean",
           "value": false
         },
@@ -528,10 +380,6 @@
           "type": "boolean",
           "value": false
         },
-        "pref_event_processing_level": {
-          "type": "string",
-          "value": "low"
-        },
         "pref_selector_granularity_h2_key": {
           "type": "boolean",
           "value": false
@@ -543,10 +391,6 @@
         "new_key_combo_model|keycombo_shortcut_navigate_previous_link|trigger_modifier_used": {
           "type": "boolean",
           "value": false
-        },
-        "Chỉnh sửa chi tiết": {
-          "type": "boolean",
-          "value": true
         },
         "new_key_combo_model|keycombo_shortcut_other_open_tts_settings|trigger_modifier_used": {
           "type": "boolean",
@@ -580,10 +424,6 @@
           "type": "boolean",
           "value": false
         },
-        "pref_show_dim_screen_confirmation_dialog": {
-          "type": "boolean",
-          "value": false
-        },
         "new_key_combo_model|keycombo_shortcut_navigate_previous_window|key_combo_code": {
           "type": "long",
           "value": 17600775979027
@@ -612,17 +452,9 @@
           "type": "boolean",
           "value": true
         },
-        "pref_shortcut_left_and_right": {
-          "type": "string",
-          "value": "TRANSLATE_LAST_SPOKEN_PHRASE"
-        },
         "pref_recognize_screen_menu_setting_key": {
           "type": "boolean",
           "value": true
-        },
-        "pref_log_overlay_reflect": {
-          "type": "boolean",
-          "value": false
         },
         "new_key_combo_model|keycombo_shortcut_global_play_pause_media|key_combo_code": {
           "type": "long",
@@ -640,14 +472,6 @@
           "type": "boolean",
           "value": false
         },
-        "pref_notification_sound_before": {
-          "type": "boolean",
-          "value": true
-        },
-        "pref_dictation_recognition": {
-          "type": "string",
-          "value": "android"
-        },
         "new_key_combo_model|keycombo_shortcut_global_adjust_reading_setting_next|key_combo_code": {
           "type": "long",
           "value": 4294967316
@@ -664,10 +488,6 @@
           "type": "long",
           "value": 46
         },
-        "pref_shortcut_left_and_down": {
-          "type": "string",
-          "value": "HOME"
-        },
         "pref_selector_hide_screen_key": {
           "type": "boolean",
           "value": false
@@ -679,10 +499,6 @@
         "new_key_combo_model|keycombo_shortcut_navigate_next_column_bounds|trigger_modifier_used": {
           "type": "boolean",
           "value": false
-        },
-        "pref_individual_muted_vibrations": {
-          "type": "set",
-          "value": []
         },
         "pref_window_names": {
           "type": "string",
@@ -716,23 +532,7 @@
           "type": "long",
           "value": 3014693
         },
-        "pref_latency_input_priority": {
-          "type": "boolean",
-          "value": true
-        },
-        "Ẩn hoặc hiện màn hình": {
-          "type": "boolean",
-          "value": true
-        },
         "pref_selector_granularity_h4_key": {
-          "type": "boolean",
-          "value": false
-        },
-        "Đọc từ mục được đặt tiêu điểm": {
-          "type": "boolean",
-          "value": true
-        },
-        "pref_notification_summary_daily": {
           "type": "boolean",
           "value": false
         },
@@ -744,10 +544,6 @@
           "type": "long",
           "value": 22
         },
-        "pref_latency_audio_resample": {
-          "type": "boolean",
-          "value": true
-        },
         "pref_selector_emoji_key": {
           "type": "boolean",
           "value": false
@@ -755,10 +551,6 @@
         "pref_show_context_menu_lock_screen": {
           "type": "boolean",
           "value": false
-        },
-        "pref_ai_label_suggestion_key": {
-          "type": "boolean",
-          "value": true
         },
         "new_key_combo_model|keycombo_shortcut_navigate_up|trigger_modifier_used": {
           "type": "boolean",
@@ -771,10 +563,6 @@
         "pref_mute_speech_while_recording": {
           "type": "boolean",
           "value": false
-        },
-        "pref_notification_skip_media": {
-          "type": "boolean",
-          "value": true
         },
         "new_key_combo_model|keycombo_shortcut_navigate_next_heading|key_combo_code": {
           "type": "long",
@@ -796,25 +584,13 @@
           "type": "boolean",
           "value": false
         },
-        "pref_notification_repeat_minutes": {
-          "type": "string",
-          "value": "0"
-        },
         "new_key_combo_model|keycombo_shortcut_navigate_previous_unvisited_link|trigger_modifier_used": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_notification_quiet_hours": {
           "type": "boolean",
           "value": false
         },
         "new_key_combo_model|keycombo_shortcut_navigate_next_column|trigger_modifier_used": {
           "type": "boolean",
           "value": false
-        },
-        "pref_latency_early_controls": {
-          "type": "boolean",
-          "value": true
         },
         "pref_show_navigation_menu_granularity_default_setting_key": {
           "type": "boolean",
@@ -836,14 +612,6 @@
           "type": "boolean",
           "value": false
         },
-        "pref_notification_prefix_memory": {
-          "type": "string",
-          "value": "60"
-        },
-        "pref_typing_long_press_duration": {
-          "type": "string",
-          "value": "3000"
-        },
         "new_key_combo_model|keycombo_shortcut_other_show_table_list|key_combo_code": {
           "type": "long",
           "value": 17592186044464
@@ -863,14 +631,6 @@
         "pref_performance_stats": {
           "type": "boolean",
           "value": true
-        },
-        "pref_notification_lowercase": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_timer_voice_profile": {
-          "type": "string",
-          "value": ""
         },
         "pref_individual_screen_off_split": {
           "type": "boolean",
@@ -900,14 +660,6 @@
           "type": "boolean",
           "value": false
         },
-        "pref_notification_media": {
-          "type": "string",
-          "value": "READ"
-        },
-        "pref_prepare_adjacent_speech": {
-          "type": "boolean",
-          "value": true
-        },
         "new_key_combo_model|keycombo_shortcut_global_hide_or_show_screen|trigger_modifier_used": {
           "type": "boolean",
           "value": true
@@ -919,10 +671,6 @@
         "new_key_combo_model|keycombo_shortcut_navigate_next_focusable_item|trigger_modifier_used": {
           "type": "boolean",
           "value": true
-        },
-        "pref_tts_settings_menu_setting_key": {
-          "type": "boolean",
-          "value": false
         },
         "pref_direct_input_tap_delay": {
           "type": "int",
@@ -948,14 +696,6 @@
           "type": "boolean",
           "value": true
         },
-        "pref_subtitle_bottom": {
-          "type": "int",
-          "value": 20
-        },
-        "pref_vibration": {
-          "type": "boolean",
-          "value": false
-        },
         "new_key_combo_model|keycombo_shortcut_global_notifications|trigger_modifier_used": {
           "type": "boolean",
           "value": true
@@ -972,17 +712,9 @@
           "type": "boolean",
           "value": false
         },
-        "pref_shortcut_three_finger_double_tap": {
-          "type": "string",
-          "value": "READ_FROM_CURRENT"
-        },
         "pref_lists_navigation_menu_setting_key": {
           "type": "boolean",
           "value": false
-        },
-        "pref_notification_locked": {
-          "type": "boolean",
-          "value": true
         },
         "pref_focusables_navigation_menu_setting_key": {
           "type": "boolean",
@@ -1000,10 +732,6 @@
           "type": "boolean",
           "value": false
         },
-        "pref_offline_translation_target_language": {
-          "type": "string",
-          "value": "vi"
-        },
         "new_key_combo_model|keycombo_shortcut_navigate_next_window|trigger_modifier_used": {
           "type": "boolean",
           "value": true
@@ -1017,10 +745,6 @@
           "value": true
         },
         "pref_copy_screen_tree_menu_setting_key": {
-          "type": "boolean",
-          "value": true
-        },
-        "pref_copy_item_details_menu_setting_key": {
           "type": "boolean",
           "value": true
         },
@@ -1048,18 +772,6 @@
           "type": "boolean",
           "value": true
         },
-        "pref_sound_theme_changed": {
-          "type": "long",
-          "value": 1793169774748
-        },
-        "pref_task_assistant_model": {
-          "type": "string",
-          "value": "agy-gemini-3.8-flash-low"
-        },
-        "pref_gesture_set_key": {
-          "type": "string",
-          "value": "0"
-        },
         "new_key_combo_model|keycombo_shortcut_navigate_previous_row|key_combo_code": {
           "type": "long",
           "value": 17600775979027
@@ -1069,10 +781,6 @@
           "value": false
         },
         "pref_selector_punctuation_key": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_notification_volume_keys_stop": {
           "type": "boolean",
           "value": false
         },
@@ -1092,18 +800,6 @@
           "type": "boolean",
           "value": false
         },
-        "Paste": {
-          "type": "boolean",
-          "value": true
-        },
-        "pref_resume_talkback": {
-          "type": "string",
-          "value": "SCREEN_ON"
-        },
-        "pref_shortcut_right_and_up": {
-          "type": "string",
-          "value": "PASTE"
-        },
         "new_key_combo_model|keycombo_shortcut_global_speech_volume_decrease|key_combo_code": {
           "type": "long",
           "value": 25
@@ -1113,10 +809,6 @@
           "value": false
         },
         "new_key_combo_model|keycombo_shortcut_other_read_link_url|trigger_modifier_used": {
-          "type": "boolean",
-          "value": true
-        },
-        "Sao chép tiêu điểm hiện tại": {
           "type": "boolean",
           "value": true
         },
@@ -1144,10 +836,6 @@
           "type": "long",
           "value": 17600775979039
         },
-        "pref_notification_skip_empty": {
-          "type": "boolean",
-          "value": false
-        },
         "new_key_combo_model|keycombo_shortcut_global_scroll_forward_reading_menu|trigger_modifier_used": {
           "type": "boolean",
           "value": true
@@ -1156,31 +844,11 @@
           "type": "long",
           "value": 17592186044448
         },
-        "pref_task_assistant_model_other": {
-          "type": "string",
-          "value": "agy-gemini-3.8-flash-low"
-        },
-        "pref_shortcut_four_finger_double_tap_and_hold": {
-          "type": "string",
-          "value": "UNASSIGNED"
-        },
-        "pref_shortcut_right_and_down": {
-          "type": "string",
-          "value": "COPY_FOCUSED"
-        },
         "pref_show_context_menu_media_next": {
           "type": "boolean",
           "value": false
         },
         "new_key_combo_model|keycombo_shortcut_global_speech_pitch_increase|trigger_modifier_used": {
-          "type": "boolean",
-          "value": true
-        },
-        "pref_notification_skip_system": {
-          "type": "boolean",
-          "value": false
-        },
-        "Dịch tự động": {
           "type": "boolean",
           "value": true
         },
@@ -1195,10 +863,6 @@
         "pref_selector_keyboard_echo_on_screen_key": {
           "type": "boolean",
           "value": false
-        },
-        "pref_latency_fast_scroll": {
-          "type": "boolean",
-          "value": true
         },
         "pref_summarize_view_menu_setting_key": {
           "type": "boolean",
@@ -1220,10 +884,6 @@
           "type": "boolean",
           "value": false
         },
-        "pref_stopwatch_started_at": {
-          "type": "long",
-          "value": 0
-        },
         "new_key_combo_model|keycombo_shortcut_global_toggle_key_combo_pass_through_once|trigger_modifier_used": {
           "type": "boolean",
           "value": true
@@ -1240,28 +900,9 @@
           "type": "boolean",
           "value": true
         },
-        "pref_debug_log": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_tts_engine": {
-          "type": "string",
-          "value": "com.google.android.tts.vnm"
-        },
         "pref_keyboard_echo_braille_keyboard_menu_setting_key": {
           "type": "boolean",
           "value": false
-        },
-        "pref_notification_touch": {
-          "type": "string",
-          "value": "AFTER_TOUCH"
-        },
-        "pref_individual_muted_sounds": {
-          "type": "set",
-          "value": [
-            "screen_on",
-            "screen_off"
-          ]
         },
         "new_key_combo_model|keycombo_shortcut_other_report_issue|key_combo_code": {
           "type": "long",
@@ -1270,10 +911,6 @@
         "new_key_combo_model|keycombo_shortcut_global_previous_voice_profile|trigger_modifier_used": {
           "type": "boolean",
           "value": true
-        },
-        "pref_notification_urls": {
-          "type": "string",
-          "value": "DOMAIN"
         },
         "new_key_combo_model|keycombo_shortcut_global_show_learn_mode_page|key_combo_code": {
           "type": "long",
@@ -1285,7 +922,7 @@
         },
         "pref_speech_rate_seekbar_key_int": {
           "type": "int",
-          "value": 211
+          "value": 100
         },
         "new_key_combo_model|keycombo_shortcut_global_refocus_current_node|trigger_modifier_used": {
           "type": "boolean",
@@ -1331,14 +968,6 @@
           "type": "boolean",
           "value": false
         },
-        "pref_latency_cached_text": {
-          "type": "boolean",
-          "value": true
-        },
-        "pref_wrap_around_key": {
-          "type": "boolean",
-          "value": true
-        },
         "pref_show_context_menu_touch_exploration": {
           "type": "boolean",
           "value": false
@@ -1371,10 +1000,6 @@
           "type": "boolean",
           "value": true
         },
-        "pref_keyboard_echo_braille_display_menu_setting_key": {
-          "type": "boolean",
-          "value": false
-        },
         "new_key_combo_model|keycombo_shortcut_navigate_next_heading_4|trigger_modifier_used": {
           "type": "boolean",
           "value": false
@@ -1403,10 +1028,6 @@
           "type": "boolean",
           "value": true
         },
-        "pref_notification_list": {
-          "type": "boolean",
-          "value": true
-        },
         "pref_h4_navigation_menu_setting_key": {
           "type": "boolean",
           "value": false
@@ -1415,17 +1036,9 @@
           "type": "boolean",
           "value": true
         },
-        "pref_voice_profile_next_id": {
-          "type": "string",
-          "value": "2"
-        },
         "new_key_combo_model|keycombo_shortcut_other_toggle_selection|key_combo_code": {
           "type": "long",
           "value": 4294967343
-        },
-        "pref_voice_profile_1_voice": {
-          "type": "string",
-          "value": ""
         },
         "new_key_combo_model|keycombo_shortcut_navigate_previous_checkbox|trigger_modifier_used": {
           "type": "boolean",
@@ -1439,10 +1052,6 @@
           "type": "boolean",
           "value": false
         },
-        "pref_notification_skip_progress": {
-          "type": "boolean",
-          "value": false
-        },
         "new_key_combo_model|keycombo_shortcut_other_open_talkback_settings|trigger_modifier_used": {
           "type": "boolean",
           "value": true
@@ -1451,17 +1060,9 @@
           "type": "boolean",
           "value": false
         },
-        "pref_stopwatch_vibration": {
-          "type": "boolean",
-          "value": true
-        },
         "new_key_combo_model|keycombo_shortcut_navigate_previous_heading_3|trigger_modifier_used": {
           "type": "boolean",
           "value": false
-        },
-        "pref_latency_live_edge_reuse": {
-          "type": "boolean",
-          "value": true
         },
         "pref_verbosity_preset_key": {
           "type": "string",
@@ -1483,10 +1084,6 @@
           "type": "boolean",
           "value": true
         },
-        "Sao chép thêm": {
-          "type": "boolean",
-          "value": true
-        },
         "pref_show_context_menu_focus_screenshot": {
           "type": "boolean",
           "value": false
@@ -1500,10 +1097,6 @@
           "value": 4294967336
         },
         "pref_show_context_menu_subtitle_find_again": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_selector_keyboard_echo_braille_display_key": {
           "type": "boolean",
           "value": false
         },
@@ -1523,23 +1116,15 @@
           "type": "boolean",
           "value": true
         },
-        "pref_use_audio_focus": {
-          "type": "boolean",
-          "value": false
-        },
         "pref_rate_volume": {
           "type": "string",
-          "value": "2.1090908"
+          "value": "1.0"
         },
         "new_key_combo_model|keycombo_shortcut_navigate_next_edit_field|trigger_modifier_used": {
           "type": "boolean",
           "value": false
         },
         "pref_selector_keyboard_echo_physical_key": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_translate_last_spoken_phrase_menu_setting_key": {
           "type": "boolean",
           "value": false
         },
@@ -1551,19 +1136,11 @@
           "type": "long",
           "value": 4294967320
         },
-        "pref_notification_max_seconds": {
-          "type": "string",
-          "value": "0"
-        },
         "new_key_combo_model|keycombo_shortcut_global_back|trigger_modifier_used": {
           "type": "boolean",
           "value": true
         },
         "pref_touch_order_build_key": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_notification_skip_low_priority": {
           "type": "boolean",
           "value": false
         },
@@ -1579,18 +1156,6 @@
           "type": "boolean",
           "value": true
         },
-        "pref_subtitle_right": {
-          "type": "int",
-          "value": 100
-        },
-        "pref_shortcut_three_finger_triple_tap": {
-          "type": "string",
-          "value": "READ_LAST_NOTIFICATION"
-        },
-        "pref_notification_dnd": {
-          "type": "string",
-          "value": "ALLOWED"
-        },
         "new_key_combo_model|keycombo_shortcut_navigate_previous_character|key_combo_code": {
           "type": "long",
           "value": 21
@@ -1603,33 +1168,13 @@
           "type": "boolean",
           "value": false
         },
-        "pref_notification_delay": {
-          "type": "string",
-          "value": "0"
-        },
         "new_key_combo_model|keycombo_shortcut_global_scroll_backward_reading_menu|key_combo_code": {
           "type": "long",
           "value": 4294967317
         },
-        "pref_notification_honour_vibrate": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_dictation_ai_service": {
-          "type": "string",
-          "value": "same"
-        },
         "new_key_combo_model|keycombo_shortcut_other_toggle_braille_contracted_mode|trigger_modifier_used": {
           "type": "boolean",
           "value": true
-        },
-        "pref_tree_debug_reflect": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_shortcut_three_finger_single_tap_and_hold": {
-          "type": "string",
-          "value": "SHOW_HIDE SCREEN"
         },
         "pref_phonetic_letters_mode": {
           "type": "string",
@@ -1655,21 +1200,9 @@
           "type": "boolean",
           "value": false
         },
-        "pref_dim_when_talkback_enabled_key": {
-          "type": "boolean",
-          "value": true
-        },
-        "pref_notification_watch_dismiss_stops": {
-          "type": "boolean",
-          "value": true
-        },
         "pref_emoji_speech": {
           "type": "string",
           "value": "names"
-        },
-        "pref_volume_up_hold_action": {
-          "type": "string",
-          "value": "PAUSE_FEEDBACK"
         },
         "new_key_combo_model|keycombo_shortcut_other_open_talkback_settings|key_combo_code": {
           "type": "long",
@@ -1683,33 +1216,13 @@
           "type": "boolean",
           "value": true
         },
-        "pref_latency_pcm_second": {
-          "type": "boolean",
-          "value": true
-        },
-        "pref_shortcut_two_finger_triple_tap_and_hold": {
-          "type": "string",
-          "value": "COPY_MORE"
-        },
         "new_key_combo_model|keycombo_shortcut_global_refocus_current_node|key_combo_code": {
           "type": "long",
           "value": 3014702
         },
-        "pref_latency_immediate_speech": {
-          "type": "boolean",
-          "value": true
-        },
         "pref_selector_granularity_controls_key": {
           "type": "boolean",
           "value": true
-        },
-        "pref_notification_min_digits": {
-          "type": "string",
-          "value": "3"
-        },
-        "pref_task_assistant_ai": {
-          "type": "string",
-          "value": "other"
         },
         "pref_show_context_menu_text_statistics": {
           "type": "boolean",
@@ -1738,10 +1251,6 @@
         "pref_lean_order_builder_key": {
           "type": "boolean",
           "value": false
-        },
-        "Dịch câu vừa nói cuối cùng": {
-          "type": "boolean",
-          "value": true
         },
         "new_key_combo_model|keycombo_shortcut_other_show_tutorial|trigger_modifier_used": {
           "type": "boolean",
@@ -1791,14 +1300,6 @@
           "type": "set",
           "value": []
         },
-        "pref_soundback_volume": {
-          "type": "string",
-          "value": "53"
-        },
-        "pref_latency_scoped_cache": {
-          "type": "boolean",
-          "value": true
-        },
         "pref_paragraphs_navigation_menu_setting_key": {
           "type": "boolean",
           "value": true
@@ -1818,18 +1319,6 @@
         "pref_visited_links_navigation_menu_setting_key": {
           "type": "boolean",
           "value": false
-        },
-        "pref_notification_skip_foreground": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_notification_wave_to_stop": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_latency_nonblocking_prefetch": {
-          "type": "boolean",
-          "value": true
         },
         "pref_punctuation_verbosity": {
           "type": "string",
@@ -1863,17 +1352,9 @@
           "type": "long",
           "value": 9
         },
-        "pref_order_cache": {
-          "type": "boolean",
-          "value": true
-        },
         "pref_image_caption_menu_setting_key": {
           "type": "boolean",
           "value": true
-        },
-        "pref_show_continuous_reading_mode_dialog": {
-          "type": "boolean",
-          "value": false
         },
         "pref_selector_granularity_search_key": {
           "type": "boolean",
@@ -1882,10 +1363,6 @@
         "new_key_combo_model|keycombo_shortcut_navigate_previous_column|key_combo_code": {
           "type": "long",
           "value": 17600775979029
-        },
-        "pref_typing_confirmation": {
-          "type": "string",
-          "value": "6"
         },
         "pref_selector_granularity_typo_key": {
           "type": "boolean",
@@ -1903,17 +1380,9 @@
           "type": "boolean",
           "value": false
         },
-        "pref_subtitle_interval": {
-          "type": "string",
-          "value": "750"
-        },
         "new_key_combo_model|keycombo_shortcut_navigate_previous_heading|key_combo_code": {
           "type": "long",
           "value": 4294967332
-        },
-        "pref_detailed_image_description_key": {
-          "type": "boolean",
-          "value": true
         },
         "pref_selector_granularity_column_key": {
           "type": "boolean",
@@ -1931,25 +1400,9 @@
           "type": "long",
           "value": 73
         },
-        "pref_speak_notifications": {
-          "type": "boolean",
-          "value": true
-        },
-        "pref_problem_report_log": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_task_assistant_model_gemini": {
-          "type": "string",
-          "value": "gemini-3.5-flash-lite"
-        },
         "pref_selector_granularity_focusables_key": {
           "type": "boolean",
           "value": false
-        },
-        "pref_current_selector_setting_key": {
-          "type": "string",
-          "value": "GRANULARITY_HEADINGS"
         },
         "pref_selector_change_touch_focus_latency_key": {
           "type": "boolean",
@@ -1959,25 +1412,13 @@
           "type": "boolean",
           "value": false
         },
-        "pref_notification_screen_on": {
-          "type": "boolean",
-          "value": true
-        },
         "pref_switch_dialects": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_update_save_downloads": {
           "type": "boolean",
           "value": false
         },
         "pref_individual_edge_gesture_positions": {
           "type": "boolean",
           "value": true
-        },
-        "pref_voice_profile_1_name": {
-          "type": "string",
-          "value": "Ul"
         },
         "pref_editfields_navigation_menu_setting_key": {
           "type": "boolean",
@@ -1987,27 +1428,15 @@
           "type": "boolean",
           "value": false
         },
-        "pref_a11y_volume": {
-          "type": "int",
-          "value": 6
-        },
         "pref_fast_navigator_key": {
           "type": "boolean",
           "value": false
-        },
-        "pref_low_latency_audio": {
-          "type": "boolean",
-          "value": true
         },
         "new_key_combo_model|keycombo_shortcut_navigate_next_list|key_combo_code": {
           "type": "long",
           "value": 40
         },
         "pref_selector_text_formatting_inline_key": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_auto_icon_detection_key": {
           "type": "boolean",
           "value": false
         },
@@ -2027,18 +1456,6 @@
           "type": "string",
           "value": "0"
         },
-        "Đọc lại thông báo gần nhất": {
-          "type": "boolean",
-          "value": true
-        },
-        "pref_echo_on_screen_keyboard": {
-          "type": "string",
-          "value": "3"
-        },
-        "pref_task_assistant_service": {
-          "type": "string",
-          "value": "other"
-        },
         "pref_small_audio_buffer_key": {
           "type": "boolean",
           "value": false
@@ -2046,10 +1463,6 @@
         "new_key_combo_model|keycombo_shortcut_global_scroll_forward_reading_menu|key_combo_code": {
           "type": "long",
           "value": 4294967318
-        },
-        "pref_voice_profile_ids": {
-          "type": "string",
-          "value": "1"
         },
         "new_key_combo_model|keycombo_shortcut_global_speech_pitch_decrease|trigger_modifier_used": {
           "type": "boolean",
@@ -2075,29 +1488,9 @@
           "type": "boolean",
           "value": true
         },
-        "pref_soundback": {
-          "type": "boolean",
-          "value": true
-        },
-        "pref_notification_summary_gap": {
-          "type": "string",
-          "value": "2"
-        },
-        "pref_ai_dictation": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_latency_pcm_adjacent": {
-          "type": "boolean",
-          "value": true
-        },
         "new_key_combo_model|keycombo_shortcut_global_toggle_voice_feedback|key_combo_code": {
           "type": "long",
           "value": 164
-        },
-        "pref_notification_cooldown": {
-          "type": "string",
-          "value": "0"
         },
         "pref_lines_navigation_menu_setting_key": {
           "type": "boolean",
@@ -2120,14 +1513,6 @@
           "value": 4294967304
         },
         "pref_selector_speech_stream_key": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_auto_update_check": {
-          "type": "boolean",
-          "value": true
-        },
-        "pref_notification_automation_allowed": {
           "type": "boolean",
           "value": false
         },
@@ -2159,25 +1544,13 @@
           "type": "boolean",
           "value": false
         },
-        "pref_subtitle_speech": {
-          "type": "string",
-          "value": "finish"
-        },
         "pref_settle_order_build_key": {
           "type": "boolean",
           "value": false
         },
-        "pref_offline_translation_source_language": {
-          "type": "string",
-          "value": "en"
-        },
         "new_key_combo_model|keycombo_shortcut_navigate_next_heading_4|key_combo_code": {
           "type": "long",
           "value": 11
-        },
-        "pref_notification_skip_group_summaries": {
-          "type": "boolean",
-          "value": false
         },
         "new_key_combo_model|keycombo_shortcut_other_show_keyboard_shortcuts_dialog|trigger_modifier_used": {
           "type": "boolean",
@@ -2187,25 +1560,9 @@
           "type": "long",
           "value": 34
         },
-        "pref_shortcut_two_finger_single_tap": {
-          "type": "string",
-          "value": "UNASSIGNED"
-        },
         "pref_h3_navigation_menu_setting_key": {
           "type": "boolean",
           "value": false
-        },
-        "pref_latency_toast_filter": {
-          "type": "boolean",
-          "value": true
-        },
-        "pref_explore_by_touch_reflect": {
-          "type": "boolean",
-          "value": true
-        },
-        "pref_verbosity_preset_value_custom_pref_a11y_hints": {
-          "type": "string",
-          "value": "off"
         },
         "new_key_combo_model|keycombo_shortcut_navigate_next_radio|trigger_modifier_used": {
           "type": "boolean",
@@ -2227,14 +1584,6 @@
           "type": "string",
           "value": "40"
         },
-        "pref_live_recognition_consent_gcli.ggchan.dev": {
-          "type": "boolean",
-          "value": true
-        },
-        "pref_notification_remove_emoji": {
-          "type": "boolean",
-          "value": false
-        },
         "pref_graphics_navigation_menu_setting_key": {
           "type": "boolean",
           "value": false
@@ -2243,10 +1592,6 @@
           "type": "long",
           "value": 17592186044436
         },
-        "pref_echo_recognized_text_speech_key": {
-          "type": "boolean",
-          "value": false
-        },
         "pref_use_accessibility_stream": {
           "type": "boolean",
           "value": true
@@ -2254,18 +1599,6 @@
         "pref_selector_granularity_graphics_key": {
           "type": "boolean",
           "value": false
-        },
-        "Sao chép cụm từ được nói gần đây nhất": {
-          "type": "boolean",
-          "value": true
-        },
-        "pref_subtitle_region": {
-          "type": "string",
-          "value": "auto"
-        },
-        "pref_notification_queue": {
-          "type": "string",
-          "value": "QUEUE"
         },
         "pref_selector_granularity_unvisited_links_key": {
           "type": "boolean",
@@ -2291,29 +1624,9 @@
           "type": "long",
           "value": 17605070946325
         },
-        "pref_notification_parts_disabled": {
-          "type": "string",
-          "value": "PLAYBACK"
-        },
         "new_key_combo_model|keycombo_shortcut_navigate_next_row_bounds|key_combo_code": {
           "type": "long",
           "value": 17605070946326
-        },
-        "pref_gemini_repeat_opt_in_pop_key": {
-          "type": "int",
-          "value": 2
-        },
-        "pref_dictation_auto_stop_ms": {
-          "type": "string",
-          "value": "0"
-        },
-        "pref_multiple_gesture_set_key": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_allow_frequent_content_change_announcement_key": {
-          "type": "boolean",
-          "value": true
         },
         "pref_quick_settings": {
           "type": "boolean",
@@ -2324,10 +1637,6 @@
           "value": false
         },
         "pref_speech_pipeline_chain_key": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_mute_screen_reader_sounds_in_silent": {
           "type": "boolean",
           "value": false
         },
@@ -2379,15 +1688,7 @@
           "type": "boolean",
           "value": false
         },
-        "pref_notification_skip_in_car": {
-          "type": "boolean",
-          "value": false
-        },
         "pref_serve_stale_order_key": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_auto_text_recognition_key": {
           "type": "boolean",
           "value": false
         },
@@ -2398,10 +1699,6 @@
         "new_key_combo_model|keycombo_shortcut_navigate_next_list_item|key_combo_code": {
           "type": "long",
           "value": 37
-        },
-        "pref_verbosity_preset_value_custom_pref_speak_container_element_positions_key": {
-          "type": "boolean",
-          "value": false
         },
         "pref_default_keymap_trigger_modifier": {
           "type": "string",
@@ -2431,10 +1728,6 @@
           "type": "long",
           "value": 0
         },
-        "pref_notification_repeat_seconds": {
-          "type": "string",
-          "value": "0"
-        },
         "pref_on_device_ai_ignore_memory_limits": {
           "type": "boolean",
           "value": true
@@ -2446,10 +1739,6 @@
         "new_key_combo_model|keycombo_shortcut_other_show_landmark_list|trigger_modifier_used": {
           "type": "boolean",
           "value": true
-        },
-        "pref_ai_provider": {
-          "type": "string",
-          "value": "gemini"
         },
         "pref_voice_commands_menu_setting_key": {
           "type": "boolean",
@@ -2463,10 +1752,6 @@
           "type": "boolean",
           "value": false
         },
-        "In thống kê hiệu suất": {
-          "type": "boolean",
-          "value": true
-        },
         "pref_selector_granularity_key": {
           "type": "boolean",
           "value": false
@@ -2478,14 +1763,6 @@
         "new_key_combo_model|keycombo_shortcut_navigate_previous_list|trigger_modifier_used": {
           "type": "boolean",
           "value": false
-        },
-        "pref_pause_backtalk_menu_setting_key": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_element_ids_key": {
-          "type": "boolean",
-          "value": true
         },
         "pref_radios_navigation_menu_setting_key": {
           "type": "boolean",
@@ -2507,10 +1784,6 @@
           "type": "boolean",
           "value": false
         },
-        "pref_notification_numbers_alike": {
-          "type": "boolean",
-          "value": false
-        },
         "pref_selector_granularity_lists_key": {
           "type": "boolean",
           "value": false
@@ -2518,10 +1791,6 @@
         "new_key_combo_model|keycombo_shortcut_other_toggle_braille_on_screen_overlay|key_combo_code": {
           "type": "long",
           "value": 17596481011755
-        },
-        "pref_reduce_window_delay_key": {
-          "type": "boolean",
-          "value": true
         },
         "pref_browse_mode_per_app": {
           "type": "boolean",
@@ -2531,37 +1800,13 @@
           "type": "long",
           "value": 0
         },
-        "pref_notification_shake_to_stop": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_voice_profile_1_language": {
-          "type": "string",
-          "value": ""
-        },
-        "pref_subtitle_top": {
-          "type": "int",
-          "value": 0
-        },
         "new_key_combo_model|keycombo_shortcut_other_toggle_search|trigger_modifier_used": {
           "type": "boolean",
           "value": true
         },
-        "pref_audio_output_device": {
-          "type": "string",
-          "value": "default"
-        },
         "new_key_combo_model|keycombo_shortcut_navigate_next_default|key_combo_code": {
           "type": "long",
           "value": 22
-        },
-        "pref_notification_clock_interval": {
-          "type": "string",
-          "value": "0"
-        },
-        "pref_braille_dispaly_settings_menu_setting_key": {
-          "type": "boolean",
-          "value": false
         },
         "new_key_combo_model|keycombo_shortcut_other_read_link_url|key_combo_code": {
           "type": "long",
@@ -2574,10 +1819,6 @@
         "pref_selector_granularity_h6_key": {
           "type": "boolean",
           "value": false
-        },
-        "pref_shortcut_four_finger_triple_tap": {
-          "type": "string",
-          "value": "UNASSIGNED"
         },
         "new_key_combo_model|keycombo_shortcut_other_toggle_search|key_combo_code": {
           "type": "long",
@@ -2611,10 +1852,6 @@
           "type": "long",
           "value": 4294967326
         },
-        "pref_disable_latency_pinned": {
-          "type": "boolean",
-          "value": false
-        },
         "pref_show_context_menu_subtitles": {
           "type": "boolean",
           "value": false
@@ -2639,14 +1876,6 @@
           "type": "boolean",
           "value": false
         },
-        "pref_verbosity_preset_value_custom_pref_intonation": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_prepare_second_ahead_speech": {
-          "type": "boolean",
-          "value": false
-        },
         "pref_h2_navigation_menu_setting_key": {
           "type": "boolean",
           "value": false
@@ -2667,10 +1896,6 @@
           "type": "boolean",
           "value": true
         },
-        "pref_notification_max_sentences": {
-          "type": "string",
-          "value": "0"
-        },
         "new_key_combo_model|keycombo_shortcut_navigate_previous_unvisited_link|key_combo_code": {
           "type": "long",
           "value": 4294967345
@@ -2678,10 +1903,6 @@
         "pref_words_navigation_menu_setting_key": {
           "type": "boolean",
           "value": true
-        },
-        "pref_notification_pitch": {
-          "type": "string",
-          "value": "100"
         },
         "new_key_combo_model|keycombo_shortcut_navigate_next_heading_6|key_combo_code": {
           "type": "long",
@@ -2711,25 +1932,9 @@
           "type": "long",
           "value": 4294967344
         },
-        "Bắt đầu hoặc kết thúc phương thức nhập bằng giọng nói": {
-          "type": "boolean",
-          "value": true
-        },
         "new_key_combo_model|keycombo_shortcut_navigate_next_default|trigger_modifier_used": {
           "type": "boolean",
           "value": true
-        },
-        "pref_reserve_vibration_watch_gestures": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_notification_summary_newest_first": {
-          "type": "boolean",
-          "value": true
-        },
-        "pref_clipboard_history_menu_setting_key": {
-          "type": "boolean",
-          "value": false
         },
         "pref_repeat_last_spoken_phrase_menu_setting_key": {
           "type": "boolean",
@@ -2739,31 +1944,11 @@
           "type": "long",
           "value": 4294967328
         },
-        "pref_stopwatch_interval_minutes": {
-          "type": "string",
-          "value": "10"
-        },
-        "pref_stopwatch_sound": {
-          "type": "boolean",
-          "value": true
-        },
         "new_key_combo_model|keycombo_shortcut_global_cycle_punctuation_verbosity|key_combo_code": {
           "type": "long",
           "value": 17592186044460
         },
         "new_key_combo_model|keycombo_shortcut_global_home|trigger_modifier_used": {
-          "type": "boolean",
-          "value": true
-        },
-        "pref_notification_rate": {
-          "type": "string",
-          "value": "100"
-        },
-        "Nhập bằng giọng nói": {
-          "type": "boolean",
-          "value": true
-        },
-        "pref_latency_fresh_prepared": {
           "type": "boolean",
           "value": true
         },
@@ -2779,17 +1964,9 @@
           "type": "boolean",
           "value": false
         },
-        "pref_notification_app_cancel_stops": {
-          "type": "boolean",
-          "value": false
-        },
         "new_key_combo_model|keycombo_shortcut_other_show_heading_list|key_combo_code": {
           "type": "long",
           "value": 17592186044452
-        },
-        "pref_subtitle_engine": {
-          "type": "string",
-          "value": "tesseract"
         },
         "new_key_combo_model|keycombo_shortcut_navigate_previous_heading_6|key_combo_code": {
           "type": "long",
@@ -2804,14 +1981,6 @@
           "value": false
         },
         "pref_show_context_menu_auto_translate": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_notification_voice_profile": {
-          "type": "string",
-          "value": ""
-        },
-        "pref_fix_stuck_touch_exploration": {
           "type": "boolean",
           "value": false
         },
@@ -2831,23 +2000,11 @@
           "type": "string",
           "value": "200"
         },
-        "pref_notification_skip_ongoing": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_find_on_screen_menu_setting_key": {
-          "type": "boolean",
-          "value": false
-        },
         "pref_volume_keys_move_cursor": {
           "type": "boolean",
           "value": true
         },
         "pref_window_focus_interrupt_key": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_notification_detect_language": {
           "type": "boolean",
           "value": false
         },
@@ -2859,25 +2016,9 @@
           "type": "boolean",
           "value": false
         },
-        "pref_shortcut_up_and_left": {
-          "type": "string",
-          "value": "DICTATE"
-        },
-        "pref_voice_profile_1_rate": {
-          "type": "string",
-          "value": "2.32"
-        },
         "new_key_combo_model|keycombo_shortcut_global_announce_current_title|key_combo_code": {
           "type": "long",
           "value": 3014704
-        },
-        "pref_task_assistant_mode": {
-          "type": "string",
-          "value": "cloud"
-        },
-        "Màn hình chính": {
-          "type": "boolean",
-          "value": true
         },
         "pref_speak_nav_bar_buttons": {
           "type": "boolean",
@@ -2891,25 +2032,13 @@
           "type": "boolean",
           "value": true
         },
-        "pref_disable_latency_extras": {
-          "type": "boolean",
-          "value": false
-        },
         "pref_row_column_navigation_menu_setting_key": {
           "type": "boolean",
           "value": true
         },
-        "pref_shortcut_three_finger_single_tap": {
-          "type": "string",
-          "value": "AUTO_TRANSLATE"
-        },
         "pref_volume_keys_adjust_sliders_key": {
           "type": "boolean",
           "value": true
-        },
-        "pref_notification_volume": {
-          "type": "string",
-          "value": "100"
         },
         "pref_buttons_navigation_menu_setting_key": {
           "type": "boolean",
@@ -2927,37 +2056,17 @@
           "type": "boolean",
           "value": true
         },
-        "pref_notification_pocket_mode": {
-          "type": "boolean",
-          "value": true
-        },
         "new_key_combo_model|keycombo_shortcut_navigate_next_combobox|key_combo_code": {
           "type": "long",
           "value": 31
-        },
-        "pref_interrupt_enter": {
-          "type": "boolean",
-          "value": true
-        },
-        "pref_show_context_menu_clipboard_history": {
-          "type": "boolean",
-          "value": true
         },
         "new_key_combo_model|keycombo_shortcut_global_announce_battery_state|key_combo_code": {
           "type": "long",
           "value": 3014686
         },
-        "pref_tts_overlay": {
-          "type": "boolean",
-          "value": false
-        },
         "new_key_combo_model|keycombo_shortcut_navigate_previous_link|key_combo_code": {
           "type": "long",
           "value": 4294967335
-        },
-        "pref_latency_async_order": {
-          "type": "boolean",
-          "value": true
         },
         "pref_show_context_menu_monitor_focus": {
           "type": "boolean",
@@ -2966,10 +2075,6 @@
         "pref_selector_auto_translation_key": {
           "type": "boolean",
           "value": false
-        },
-        "pref_verbosity_preset_value_custom_pref_phonetic_letters_mode": {
-          "type": "string",
-          "value": "off"
         },
         "new_key_combo_model|keycombo_shortcut_other_read_from_top|key_combo_code": {
           "type": "long",
@@ -3010,14 +2115,6 @@
         "new_key_combo_model|keycombo_shortcut_global_pause_backtalk|key_combo_code": {
           "type": "long",
           "value": 0
-        },
-        "pref_notification_max_characters": {
-          "type": "string",
-          "value": "0"
-        },
-        "pref_shortcut_right_and_left": {
-          "type": "string",
-          "value": "PAUSE_FEEDBACK"
         },
         "new_key_combo_model|keycombo_shortcut_other_announce_row_header|trigger_modifier_used": {
           "type": "boolean",
@@ -3071,111 +2168,11 @@
           "type": "string",
           "value": "always"
         },
-        "pref_call_announce": {
-          "type": "boolean",
-          "value": true
-        },
-        "pref_call_duration": {
-          "type": "boolean",
-          "value": true
-        },
-        "pref_call_duration_interval": {
-          "type": "string",
-          "value": "0"
-        },
-        "pref_call_during_dnd": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_call_limit_enabled": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_call_limit_minutes": {
-          "type": "string",
-          "value": "10"
-        },
-        "pref_call_limit_scope": {
-          "type": "string",
-          "value": "OUTGOING"
-        },
-        "pref_call_quiet_hours": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_call_repeats": {
-          "type": "string",
-          "value": "3"
-        },
-        "pref_call_voice_profile": {
-          "type": "string",
-          "value": ""
-        },
-        "pref_countdown_alarm_audio_stream": {
-          "type": "string",
-          "value": "accessibility"
-        },
-        "pref_countdown_alarm_repeats": {
-          "type": "string",
-          "value": "3"
-        },
-        "pref_countdown_alarm_sound": {
-          "type": "boolean",
-          "value": true
-        },
-        "pref_countdown_alarm_vibration": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_countdown_alarm_voice_profile": {
-          "type": "string",
-          "value": ""
-        },
-        "pref_dictation_online_ai_emoji": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_dictation_online_route": {
-          "type": "string",
-          "value": "gemini"
-        },
-        "pref_dictation_speech_threshold": {
-          "type": "int",
-          "value": 12
-        },
-        "pref_dictation_translation_source": {
-          "type": "string",
-          "value": "vi"
-        },
-        "pref_dictation_translation_target": {
-          "type": "string",
-          "value": "en"
-        },
         "pref_explore_by_touch": {
           "type": "boolean",
           "value": true
         },
-        "pref_full_screen_monitor_manual": {
-          "type": "boolean",
-          "value": false
-        },
         "pref_keep_screen_on_while_speaking": {
-          "type": "boolean",
-          "value": true
-        },
-        "pref_latency_fast_single_finger_swipe": {
-          "type": "boolean",
-          "value": true
-        },
-        "pref_latency_fast_window_transitions": {
-          "type": "boolean",
-          "value": true
-        },
-        "pref_latency_reset_session": {
-          "type": "boolean",
-          "value": true
-        },
-        "pref_latency_simulated_double_tap": {
           "type": "boolean",
           "value": true
         },
@@ -3183,33 +2180,13 @@
           "type": "int",
           "value": 100
         },
-        "pref_latency_touch_speech_with_rotation": {
-          "type": "boolean",
-          "value": true
-        },
         "pref_navigation_mode": {
           "type": "string",
           "value": "1"
         },
-        "pref_notification_while_reading": {
-          "type": "string",
-          "value": "AFTER"
-        },
         "pref_pitch_volume": {
           "type": "string",
           "value": "1.0"
-        },
-        "pref_sandfly_menu_order": {
-          "type": "string",
-          "value": "pref_custom_action_menu_setting_key,pref_labeling_menu_setting_key,pref_show_context_menu_edit_spoken_text,pref_image_caption_menu_setting_key,pref_summarize_view_menu_setting_key,pref_read_from_current_menu_setting_key,pref_copy_last_spoken_phrase_menu_setting_key,pref_show_context_menu_speech_history,pref_show_context_menu_favorites,pref_dim_or_brighten_menu_setting_key,pref_talkback_settings_menu_setting_key,pref_inspect_item_menu_setting_key,pref_copy_item_details_menu_setting_key,pref_copy_screen_tree_menu_setting_key,pref_show_context_menu_subtitle_find_again,pref_show_context_menu_subtitles,pref_show_context_menu_screen_recognition,pref_show_context_menu_task_assistant,pref_show_context_menu_focus_screenshot,pref_show_context_menu_copy_full_screen,pref_show_context_menu_copy_more,pref_show_context_menu_auto_translate,pref_show_context_menu_monitor_focus,pref_show_context_menu_touch_exploration,pref_show_context_menu_take_screenshot,pref_show_context_menu_direct_tap,pref_show_context_menu_clear_all_text,pref_show_context_menu_copy_focused,pref_show_context_menu_media_next,pref_show_context_menu_media_previous,pref_show_context_menu_lock_screen,pref_show_context_menu_text_statistics,pref_show_context_menu_typo_suggestions_setting_key,pref_page_navigation_menu_setting_key,pref_recognize_screen_menu_setting_key,pref_screen_recognition_app_menu_setting_key,pref_granularity_menu_setting_key,pref_read_from_top_menu_setting_key,pref_spell_last_spoken_phrase_menu_setting_key,pref_repeat_last_spoken_phrase_menu_setting_key,pref_translate_last_spoken_phrase_menu_setting_key,pref_text_formatting_menu_setting_key,pref_keyboard_echo_on_screen_menu_setting_key,pref_keyboard_echo_physical_menu_setting_key,pref_verbosity_menu_setting_key,pref_language_menu_setting_key,pref_emoji_menu_setting_key,pref_voice_profile_menu_setting_key,pref_audio_ducking_menu_setting_key,pref_sound_feedback_menu_setting_key,pref_vibration_feedback_menu_setting_key,pref_find_on_screen_menu_setting_key,pref_voice_commands_menu_setting_key,pref_pause_backtalk_menu_setting_key,pref_turn_off_menu_setting_key,pref_show_keyboard_shortcuts_menu_setting_key,pref_clipboard_history_menu_setting_key,pref_tts_settings_menu_setting_key,pref_system_action_menu_setting_key,pref_control_telling_time_menu_setting_key"
-        },
-        "pref_selector_navigation_groups": {
-          "type": "string",
-          "value": "[{\"id\":\"reading\",\"name\":\"Điều khiển đọc\",\"enabled\":true,\"items\":[\"pref_selector_granularity_typo_key\",\"pref_selector_clipboard_history_key\",\"pref_selector_granularity_row_column_key\",\"pref_selector_granularity_row_key\",\"pref_selector_granularity_column_key\",\"pref_selector_granularity_paragraphs_key\",\"pref_selector_granularity_windows_key\",\"pref_selector_granularity_containers_key\",\"pref_selector_granularity_search_key\",\"pref_selector_granularity_key\",\"pref_selector_speech_rate_key\",\"pref_selector_punctuation_key\",\"pref_selector_emoji_key\",\"pref_selector_keyboard_echo_on_screen_key\",\"pref_selector_keyboard_echo_physical_key\",\"pref_selector_text_formatting_inline_key\",\"pref_selector_language_key\",\"pref_selector_switch_tts_engine_key\",\"pref_selector_speech_stream_key\",\"pref_selector_voice_profile_key\",\"pref_selector_smart_context_key\"]},{\"id\":\"web\",\"name\":\"Điều hướng Web\",\"enabled\":true,\"items\":[\"pref_selector_granularity_landmarks_key\",\"pref_selector_granularity_buttons_key\",\"pref_selector_granularity_checkboxes_key\",\"pref_selector_granularity_editfields_key\",\"pref_selector_granularity_focusables_key\",\"pref_selector_granularity_h1_key\",\"pref_selector_granularity_h2_key\",\"pref_selector_granularity_h3_key\",\"pref_selector_granularity_h4_key\",\"pref_selector_granularity_h5_key\",\"pref_selector_granularity_h6_key\",\"pref_selector_granularity_graphics_key\",\"pref_selector_granularity_lists_key\",\"pref_selector_granularity_listitems_key\",\"pref_selector_granularity_tables_key\",\"pref_selector_granularity_comboboxes_key\",\"pref_selector_granularity_visited_links_key\",\"pref_selector_granularity_unvisited_links_key\",\"pref_selector_granularity_radios_key\"]},{\"id\":\"special\",\"name\":\"Tính năng đặc biệt\",\"enabled\":true,\"items\":[\"pref_selector_hide_screen_key\",\"pref_selector_audio_focus_key\",\"pref_selector_scroll_seq_key\",\"pref_selector_change_a11y_volume_key\",\"pref_selector_sound_mode_key\",\"pref_selector_auto_translation_key\",\"pref_selector_change_brightness_key\",\"pref_selector_change_lift_to_activate_key\",\"pref_selector_wrap_around_key\",\"pref_selector_control_telling_time\"]},{\"id\":\"user\",\"name\":\"Nhóm Người dùng\",\"enabled\":true,\"items\":[\"pref_selector_actions_key\",\"pref_selector_granularity_characters_key\",\"pref_selector_granularity_words_key\",\"pref_selector_granularity_lines_key\",\"pref_selector_granularity_headings_key\",\"pref_selector_granularity_controls_key\",\"pref_selector_granularity_links_key\",\"pref_selector_vertical_navigation_key\",\"pref_selector_copy_mode\",\"pref_selector_sound_mode_key\"]}]"
-        },
-        "pref_selector_smart_context_key": {
-          "type": "boolean",
-          "value": true
         },
         "pref_speech_compressor": {
           "type": "string",
@@ -3223,165 +2200,9 @@
           "type": "boolean",
           "value": false
         },
-        "pref_stopwatch_interval_slider": {
-          "type": "int",
-          "value": 10
-        },
-        "pref_subtitle_gemini_channel": {
-          "type": "string",
-          "value": "media"
-        },
-        "pref_subtitle_gemini_voice": {
-          "type": "string",
-          "value": "gemini"
-        },
-        "pref_translation_auto": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_translation_bilingual": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_translation_bilingual_order": {
-          "type": "string",
-          "value": "original"
-        },
-        "pref_translation_bilingual_original_profile": {
-          "type": "string",
-          "value": ""
-        },
-        "pref_translation_bilingual_stream": {
-          "type": "string",
-          "value": ""
-        },
-        "pref_translation_bilingual_swap_profiles": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_translation_bilingual_translated_profile": {
-          "type": "string",
-          "value": ""
-        },
-        "pref_translation_copy": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_translation_notifications": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_translation_say_source": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_translation_service": {
-          "type": "string",
-          "value": "on_device"
-        },
-        "pref_translation_target_voice": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_translation_wifi_only": {
-          "type": "boolean",
-          "value": false
-        },
         "pref_turn_off_menu_setting_key": {
           "type": "boolean",
           "value": false
-        },
-        "pref_verbosity_preset_value_custom_pref_speak_roles_key": {
-          "type": "boolean",
-          "value": true
-        },
-        "pref_vietnamese_keyboard_auto_capitalize": {
-          "type": "boolean",
-          "value": true
-        },
-        "pref_vietnamese_keyboard_bottom_spacing": {
-          "type": "int",
-          "value": 56
-        },
-        "pref_vietnamese_keyboard_double_space_period": {
-          "type": "boolean",
-          "value": true
-        },
-        "pref_vietnamese_keyboard_double_tap": {
-          "type": "int",
-          "value": 150
-        },
-        "pref_vietnamese_keyboard_key_sound": {
-          "type": "boolean",
-          "value": true
-        },
-        "pref_vietnamese_keyboard_key_sound_delete": {
-          "type": "string",
-          "value": "focus4"
-        },
-        "pref_vietnamese_keyboard_key_sound_enter": {
-          "type": "string",
-          "value": "r7"
-        },
-        "pref_vietnamese_keyboard_key_sound_normal": {
-          "type": "string",
-          "value": "focus2"
-        },
-        "pref_vietnamese_keyboard_key_sound_space": {
-          "type": "string",
-          "value": "focus3"
-        },
-        "pref_vietnamese_keyboard_layout": {
-          "type": "string",
-          "value": "phone"
-        },
-        "pref_vietnamese_keyboard_mic_enabled": {
-          "type": "boolean",
-          "value": true
-        },
-        "pref_vietnamese_keyboard_own_voice": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_vietnamese_keyboard_quick_telex": {
-          "type": "boolean",
-          "value": true
-        },
-        "pref_vietnamese_keyboard_show_language": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_vietnamese_keyboard_show_number_row": {
-          "type": "boolean",
-          "value": true
-        },
-        "pref_vietnamese_keyboard_show_picker": {
-          "type": "boolean",
-          "value": true
-        },
-        "pref_vietnamese_keyboard_show_symbols_row": {
-          "type": "boolean",
-          "value": true
-        },
-        "pref_vietnamese_keyboard_size_landscape": {
-          "type": "int",
-          "value": 100
-        },
-        "pref_vietnamese_keyboard_size_portrait": {
-          "type": "int",
-          "value": 65
-        },
-        "pref_vietnamese_keyboard_tap_hold": {
-          "type": "int",
-          "value": 290
-        },
-        "pref_vietnamese_keyboard_vibrate_on_key": {
-          "type": "boolean",
-          "value": false
-        },
-        "pref_vietnamese_keyboard_vibration_level": {
-          "type": "int",
-          "value": 100
         },
         "pref_volume_keys_adjust_speech_while_speaking": {
           "type": "boolean",

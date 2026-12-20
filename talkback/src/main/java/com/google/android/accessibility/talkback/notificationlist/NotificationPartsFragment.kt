@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -31,7 +31,7 @@ import com.google.android.accessibility.talkback.preference.base.setMoveActions
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 
 /**
- * Chooses which parts of a notification Backtalk's notification list speaks, and their order. Each
+ * Chooses which parts of a notification Meridian's notification list speaks, and their order. Each
  * part has Move up and Move down accessibility actions, which screen reader users reach from the
  * actions menu.
  */

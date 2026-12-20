@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -28,10 +28,10 @@ import com.google.android.accessibility.talkback.update.Updater
 import com.google.android.libraries.accessibility.utils.log.LogUtils
 
 /**
- * Ends SandFly's process once its screen reader is turned off and nothing else of SandFly is in
- * use: no SandFly screen or keyboard showing, and no download running. A process
+ * Ends Meridian's process once its screen reader is turned off and nothing else of Meridian is in
+ * use: no Meridian screen or keyboard showing, and no download running. A process
  * left running after the turn-off kept another screen reader turned on after it silent on some
- * phones, until SandFly was force stopped.
+ * phones, until Meridian was force stopped.
  */
 object ExitAfterTurnOff {
   private const val TAG = "ExitAfterTurnOff"
@@ -94,8 +94,8 @@ object ExitAfterTurnOff {
       later()
       return
     }
-    // A SandFly screen, the SandFly keyboard while it shows, or a download in the foreground. Checked
-    // again when a SandFly screen closes.
+    // A Meridian screen, the Meridian keyboard while it shows, or a download in the foreground. Checked
+    // again when a Meridian screen closes.
     val state = ActivityManager.RunningAppProcessInfo()
     ActivityManager.getMyMemoryState(state)
     if (state.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_PERCEPTIBLE) return

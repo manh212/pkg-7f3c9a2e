@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -29,7 +29,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Ported from SandFly's SettingsProfileStoreTest (commits fcfc203fd, c417d29d7, 2637fe9a2),
+ * Ported from Meridian's SettingsProfileStoreTest (commits fcfc203fd, c417d29d7, 2637fe9a2),
  * without the version-1 conversion test: version-1 profiles never shipped in Meridian.
  *
  * Runs under Robolectric: writing settings touches SettingsBackup, whose setup uses the

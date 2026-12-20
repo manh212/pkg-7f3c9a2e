@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -63,7 +63,7 @@ import com.google.android.accessibility.talkback.gesture.OpenAppActions
 import com.google.android.accessibility.talkback.keyboard.ArrowKeyNav
 import com.google.android.accessibility.talkback.keyboard.KeyCombo
 import com.google.android.accessibility.talkback.keyboard.KeyComboModel
-import com.google.android.accessibility.talkback.keyboard.SandFlyKey
+import com.google.android.accessibility.talkback.keyboard.MeridianKey
 import com.google.android.accessibility.talkback.keyboard.TalkBackPhysicalKeyboardShortcut
 import com.google.android.accessibility.talkback.selector.SelectorController
 import com.google.android.accessibility.utils.Performance.EVENT_ID_UNTRACKED
@@ -73,7 +73,7 @@ import com.google.android.accessibility.utils.output.SpeechController
 import com.google.android.accessibility.utils.widget.KeyboardSafeEditText
 
 /**
- * SandFly's tutorial: lessons in chapters, each with an instruction and practice items. Each step
+ * Meridian's tutorial: lessons in chapters, each with an instruction and practice items. Each step
  * waits until the user has done what it says, with their own gestures, then says the next one.
  * Gestures that would leave the tutorial are taken in the steps that teach them, and said instead.
  * The keyboard tutorial does the same with the user's keyboard shortcuts and its own lessons. The
@@ -337,7 +337,7 @@ class TutorialActivity : AppCompatActivity() {
       lostWindowFocus = true
     } else if (!shown) {
       shown = true
-      // In case SandFly restored focus to another item.
+      // In case Meridian restored focus to another item.
       handler.postDelayed({ if (lessonText != null) heading?.let { focus(it) } }, FIRST_FOCUS_MS)
     } else if (lostWindowFocus) {
       lostWindowFocus = false
@@ -386,7 +386,7 @@ class TutorialActivity : AppCompatActivity() {
     nextButton.setText(R.string.sandfly_tutorial_skip_step)
     lessonText = introText + "\n" + showInstruction()
     scroll.scrollTo(0, 0)
-    // When the window opens, SandFly focuses its first item, the heading, itself.
+    // When the window opens, Meridian focuses its first item, the heading, itself.
     if (hasWindowFocus()) heading.post { focus(heading) }
     this.heading = heading
   }
@@ -444,7 +444,7 @@ class TutorialActivity : AppCompatActivity() {
       completeLesson(lesson)
       return
     }
-    // SandFly reads the instruction again itself when it has focus and changes.
+    // Meridian reads the instruction again itself when it has focus and changes.
     val focused = instructionFocused
     val text = showInstruction()
     if (say && !focused) speakLater(text)
@@ -463,7 +463,7 @@ class TutorialActivity : AppCompatActivity() {
     speakLater(completionText()) {
       // Unless the user went on with gestures meanwhile.
       if (lastActionTime == since && lessonDone) focus(nextButton)
-      // Changed after focus has moved, so that SandFly doesn't read it again.
+      // Changed after focus has moved, so that Meridian doesn't read it again.
       if (lessonDone) showInstruction()
     }
   }
@@ -553,7 +553,7 @@ class TutorialActivity : AppCompatActivity() {
     val model = manager.keyComboModel ?: return null
     val value = commandValue(action)
     if (value == getString(R.string.shortcut_value_toggle_browse_mode)) {
-      // Browse mode turns on and off with the SandFly key pressed twice, or with its own shortcut
+      // Browse mode turns on and off with the Meridian key pressed twice, or with its own shortcut
       // where the keymap has no double press.
       if (!manager.isBrowseModeSupported) return null
       val twice = model.getKeyComboForKey(getString(R.string.keycombo_shortcut_other_toggle_browse_mode))
@@ -602,19 +602,19 @@ class TutorialActivity : AppCompatActivity() {
   /** The introduction of [lesson], with the key that keyboard shortcuts use where it names it. */
   private fun introOf(lesson: TutorialLesson): String {
     if (!lesson.introNamesKey) return getString(lesson.intro)
-    val key = CommandBindings.keyComboManager(this).sandFlyKey ?: SandFlyKey.META
+    val key = CommandBindings.keyComboManager(this).sandFlyKey ?: MeridianKey.META
     return getString(
       lesson.intro,
       getString(key.nameRes),
       getString(
         when (key) {
-          SandFlyKey.CAPS_LOCK -> R.string.scheme_caps_location
-          SandFlyKey.META -> R.string.sandfly_keyboard_tutorial_action_key_location
-          SandFlyKey.ALT -> R.string.sandfly_keyboard_tutorial_alt_key_location
-          SandFlyKey.CTRL_ALT -> R.string.sandfly_keyboard_tutorial_ctrl_alt_key_location
-          SandFlyKey.CTRL_META -> R.string.sandfly_keyboard_tutorial_ctrl_meta_key_location
-          SandFlyKey.INSERT -> R.string.sandfly_keyboard_tutorial_insert_key_location
-          SandFlyKey.NUMPAD_INSERT -> R.string.sandfly_keyboard_tutorial_numpad_insert_key_location
+          MeridianKey.CAPS_LOCK -> R.string.scheme_caps_location
+          MeridianKey.META -> R.string.sandfly_keyboard_tutorial_action_key_location
+          MeridianKey.ALT -> R.string.sandfly_keyboard_tutorial_alt_key_location
+          MeridianKey.CTRL_ALT -> R.string.sandfly_keyboard_tutorial_ctrl_alt_key_location
+          MeridianKey.CTRL_META -> R.string.sandfly_keyboard_tutorial_ctrl_meta_key_location
+          MeridianKey.INSERT -> R.string.sandfly_keyboard_tutorial_insert_key_location
+          MeridianKey.NUMPAD_INSERT -> R.string.sandfly_keyboard_tutorial_numpad_insert_key_location
         }
       ),
     )
@@ -1038,7 +1038,7 @@ class TutorialActivity : AppCompatActivity() {
 
   // Speech
 
-  /** Says [text] after what SandFly says about the gesture or focus that led to it. */
+  /** Says [text] after what Meridian says about the gesture or focus that led to it. */
   private fun speakLater(text: CharSequence, then: (() -> Unit)? = null) {
     val say = { speak(text, SpeechController.QUEUE_MODE_QUEUE, then) }
     if (reading) afterReading = say else handler.postDelayed(say, speechDelay)
@@ -1063,7 +1063,7 @@ class TutorialActivity : AppCompatActivity() {
       @Suppress("DEPRECATION") window.decorView.announceForAccessibility(text)
       return
     }
-    // Forced, as speech the user asks for is: SandFly drops other speech while audio plays.
+    // Forced, as speech the user asks for is: Meridian drops other speech while audio plays.
     val options =
       SpeechController.SpeakOptions.create()
         .setQueueMode(queueMode)
@@ -1129,7 +1129,7 @@ class TutorialActivity : AppCompatActivity() {
       accessibilityDelegate = Watch("")
     }
 
-  // The tutorial moves focus as a screen reader does: it is part of SandFly.
+  // The tutorial moves focus as a screen reader does: it is part of Meridian.
   @SuppressLint("AccessibilityFocus")
   private fun focus(view: View) {
     view.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
@@ -1165,7 +1165,7 @@ class TutorialActivity : AppCompatActivity() {
     /** How long a gesture counts as the one that moved focus. */
     private const val RECENT_ACTION_MS = 3000L
 
-    /** Lets SandFly start saying the result of a gesture before the tutorial adds to it. */
+    /** Lets Meridian start saying the result of a gesture before the tutorial adds to it. */
     private const val SPEECH_DELAY_MS = 300L
     private const val GESTURE_SPEECH_DELAY_MS = 1000L
 
@@ -1173,7 +1173,7 @@ class TutorialActivity : AppCompatActivity() {
     private const val REPEAT_MS = 25_000L
     private const val MAX_REPEATS = 3
 
-    /** How long SandFly has to focus the first item of the window when it opens. */
+    /** How long Meridian has to focus the first item of the window when it opens. */
     private const val FIRST_FOCUS_MS = 2500L
 
     /** One-finger swipes, double tap, and double tap and hold. */

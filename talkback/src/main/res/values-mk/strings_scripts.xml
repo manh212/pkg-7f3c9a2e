@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools" xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="title_pref_scripts">Скрипти</string>
-    <string name="summary_pref_scripts">Менување на работата на SandFly во апликациите</string>
+    <string name="summary_pref_scripts">Менување на работата на Meridian во апликациите</string>
     <string name="script_import">Увези скрипта</string>
-    <string name="script_install_label">Инсталирај скрипта за SandFly</string>
+    <string name="script_install_label">Инсталирај скрипта за Meridian</string>
     <string name="script_import_nothing">Нема датотека со скрипта за инсталирање.</string>
     <string name="script_import_cannot_open">Датотеката не можеше да се отвори.</string>
     <string name="script_import_repository">Оваа врска води до цело складиште. Отворете ја скриптата што ја сакате, а потоа споделете ја нејзината врска.</string>
@@ -40,7 +40,7 @@
     <string name="script_permission_sensitive"><xliff:g id="permission">%1$s</xliff:g>. Дозволете само за доверливи скрипти.</string>
     <string name="script_permission_screen">Читање на екранот</string>
     <string name="script_permission_actions">Кликање, лизгање, пишување и поместување на фокусот</string>
-    <string name="script_permission_speech">Примање и менување на говорот на SandFly</string>
+    <string name="script_permission_speech">Примање и менување на говорот на Meridian</string>
     <string name="script_permission_passwords">Читање на полињата за лозинка</string>
     <string name="script_permission_input">Додавање гестови, копчиња, ставки од менито и контроли за читање</string>
     <string name="script_permission_network">Користење на интернетот</string>
@@ -49,7 +49,7 @@
     <string name="script_permission_notifications">Читање и менување на изговорените известувања</string>
     <string name="script_permission_events">Гледање на целата активност во секоја апликација, вклучително и пишувањето</string>
     <string name="script_permission_dialogs">Прикажување дијалози над која било апликација</string>
-    <string name="script_permission_java">Извршување Java код со целиот пристап на SandFly, во секоја апликација</string>
+    <string name="script_permission_java">Извршување Java код со целиот пристап на Meridian, во секоја апликација</string>
     <string name="script_dialog_title"><xliff:g id="script">%1$s</xliff:g>: <xliff:g id="title">%2$s</xliff:g></string>
     <string name="script_enabled">Вклучи</string>
     <string name="script_permissions_title">Дозволи</string>
@@ -64,7 +64,7 @@
     <string name="script_move_down">Стартувај подоцна</string>
     <string name="script_order_summary">Редослед за скриптите што го менуваат истиот говор. Скриптите за апликации се извршуваат први.</string>
     <string name="script_log">Дневник</string>
-    <string name="script_log_summary">Излез и грешки од стартувањето на SandFly</string>
+    <string name="script_log_summary">Излез и грешки од стартувањето на Meridian</string>
     <string name="script_clear_storage">Исчисти ги зачуваните податоци</string>
     <string name="script_storage_cleared">Зачуваните податоци се исчистени</string>
     <string name="script_remove">Отстрани</string>
@@ -76,9 +76,9 @@
     <string name="script_log_copy">Копирај дневник</string>
     <string name="script_log_copied">Дневникот е копиран</string>
     <string name="script_log_entry"><xliff:g id="time">%1$s</xliff:g>, <xliff:g id="level">%2$s</xliff:g></string>
-    <string name="script_api_too_old">Потребен е API за скрипти <xliff:g id="needed">%1$d</xliff:g> или понов. Овој SandFly има <xliff:g id="current">%2$d</xliff:g>, па некои делови можеби нема да работат.</string>
-    <string name="script_api_untested">Тестирано до API за скрипти <xliff:g id="tested">%1$d</xliff:g>. Овој SandFly има <xliff:g id="current">%2$d</xliff:g>, па скриптата можеби нема да работи како што се очекува.</string>
-    <string name="script_state_incompatible">Може да не работи со оваа верзија на SandFly</string>
+    <string name="script_api_too_old">Потребен е API за скрипти <xliff:g id="needed">%1$d</xliff:g> или понов. Овој Meridian има <xliff:g id="current">%2$d</xliff:g>, па некои делови можеби нема да работат.</string>
+    <string name="script_api_untested">Тестирано до API за скрипти <xliff:g id="tested">%1$d</xliff:g>. Овој Meridian има <xliff:g id="current">%2$d</xliff:g>, па скриптата можеби нема да работи како што се очекува.</string>
+    <string name="script_state_incompatible">Може да не работи со оваа верзија на Meridian</string>
     <string name="script_api_range">API за скрипти <xliff:g id="min">%1$d</xliff:g> до <xliff:g id="tested">%2$d</xliff:g></string>
     <string name="script_compatibility_title">Компатибилност</string>
     <string name="script_install_anyway">Сепак инсталирај</string>
@@ -99,13 +99,13 @@
     <string name="summary_copy_screen_tree_menu">Копирање на сите ставки на екранот како JSON, за пишување скрипти</string>
     <string name="script_inspect_clip_label">Детали за ставката</string>
     <string name="summary_inspect_item_menu">Изговарање и копирање детали за последната фокусирана ставка, за пишување скрипти</string>
-    <string name="script_keys_backtalk_modifier">Модификаторско копче на SandFly</string>
+    <string name="script_keys_backtalk_modifier">Модификаторско копче на Meridian</string>
     <string name="script_keys_then"><xliff:g id="first">%1$s</xliff:g>, потоа <xliff:g id="second">%2$s</xliff:g></string>
     <string name="script_commands_category">Наредби</string>
-    <string name="script_commands_summary">Движењата и копчињата на скрипта што работи имаат предност пред оние на SandFly. Исклучете го во скриптата за да го задржите она на SandFly.</string>
+    <string name="script_commands_summary">Движењата и копчињата на скрипта што работи имаат предност пред оние на Meridian. Исклучете го во скриптата за да го задржите она на Meridian.</string>
     <string name="script_binding_gesture">Гест: <xliff:g id="gesture">%1$s</xliff:g></string>
     <string name="script_binding_keys">Копчиња: <xliff:g id="keys">%1$s</xliff:g></string>
-    <string name="script_binding_menu">Мени на SandFly</string>
+    <string name="script_binding_menu">Мени на Meridian</string>
     <string name="script_binding_control">Контроли за читање</string>
     <string name="script_binding_none">Нема</string>
     <string name="script_binding_turn_on">Вклучи</string>
@@ -113,7 +113,7 @@
     <string name="script_binding_restore">Врати ги стандардните вредности</string>
     <string name="script_binding_restored">Стандардните вредности се обновени</string>
     <string name="script_binding_perform">Изведете гест или притиснете копчиња</string>
-    <string name="script_binding_perform_summary">Доделување на следното движење или копчиња притиснати со модификаторското копче на SandFly</string>
+    <string name="script_binding_perform_summary">Доделување на следното движење или копчиња притиснати со модификаторското копче на Meridian</string>
     <string name="script_binding_perform_message">Направете гест или притиснете ги копчињата.</string>
     <string name="script_binding_assign_title">Да се додели <xliff:g id="binding">%1$s</xliff:g> на <xliff:g id="command">%2$s</xliff:g>?</string>
     <string name="script_binding_assign">Додели</string>

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <resources xmlns:tools="http://schemas.android.com/tools" xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
-  <string name="talkback_service_description">SandFly aktibatuta dagoenean, ahozko argibideak ematen ditu gailua pantailari begiratu gabe erabili ahal izan dezazun. Besteak beste, itsuak diren edo ikusmen-arazoak dituzten erabiltzaileentzat da lagungarria.\n\nSandFly-en bidez nabigatzeko:\n• Pasatu hatza eskuinera edo ezkerrera elementu batetik bestera joateko.\n• Sakatu birritan elementu bat hura aktibatzeko.\n• Arrastatu bi hatz gora edo behera egiteko.\n\nSandFly desaktibatzeko:\n• Sakatu etengailua. Ingerada bat agertuko da. Sakatu birritan etengailua.\n• Berrespen-mezuan, sakatu Ados. Ondoren, sakatu birritan Ados.</string>
-  <string name="talkback_service_html_description"><![CDATA[SandFly aktibatuta dagoenean, ahozko argibideak ematen ditu, gailua pantailari begiratu gabe erabili ahal izan dezazun. Pantaila ikusteko zailtasuna duten pertsonentzat da aproposa SandFly, baita pantaila ikusi ezin den egoeretan edonork erabiltzeko ere.<br><br><b>SandFly erabiltzeko argibideak</b><br>• Pasatu hatza eskuinera edo ezkerrera elementu batetik bestera joateko.<br>• Sakatu birritan elementu bat hura aktibatzeko.<br>• Arrastatu 2 hatz gora eta behera egiteko.<br><b>SandFly desaktibatzeko argibideak</b><br>1. Ezarpenetan, sakatu <b>Erabili SandFly</b>. Ingerada bat agertuko da. Saka ezazu birritan.<br>2. Berrespen-mezuan, sakatu <b>Gelditu</b>. Ingerada bat agertuko da. Saka ezazu birritan.]]></string>
+  <string name="talkback_service_description">Meridian aktibatuta dagoenean, ahozko argibideak ematen ditu gailua pantailari begiratu gabe erabili ahal izan dezazun. Besteak beste, itsuak diren edo ikusmen-arazoak dituzten erabiltzaileentzat da lagungarria.\n\nMeridian-en bidez nabigatzeko:\n• Pasatu hatza eskuinera edo ezkerrera elementu batetik bestera joateko.\n• Sakatu birritan elementu bat hura aktibatzeko.\n• Arrastatu bi hatz gora edo behera egiteko.\n\nMeridian desaktibatzeko:\n• Sakatu etengailua. Ingerada bat agertuko da. Sakatu birritan etengailua.\n• Berrespen-mezuan, sakatu Ados. Ondoren, sakatu birritan Ados.</string>
+  <string name="talkback_service_html_description"><![CDATA[Meridian aktibatuta dagoenean, ahozko argibideak ematen ditu, gailua pantailari begiratu gabe erabili ahal izan dezazun. Pantaila ikusteko zailtasuna duten pertsonentzat da aproposa Meridian, baita pantaila ikusi ezin den egoeretan edonork erabiltzeko ere.<br><br><b>Meridian erabiltzeko argibideak</b><br>• Pasatu hatza eskuinera edo ezkerrera elementu batetik bestera joateko.<br>• Sakatu birritan elementu bat hura aktibatzeko.<br>• Arrastatu 2 hatz gora eta behera egiteko.<br><b>Meridian desaktibatzeko argibideak</b><br>1. Ezarpenetan, sakatu <b>Erabili Meridian</b>. Ingerada bat agertuko da. Saka ezazu birritan.<br>2. Berrespen-mezuan, sakatu <b>Gelditu</b>. Ingerada bat agertuko da. Saka ezazu birritan.]]></string>
   <string name="talkback_service_summary">Erabili pantaila-irakurgailu bat elementuak ozen irakurrita entzuteko</string>
-  <string name="talkback_preferences_title">SandFly-en ezarpenak</string>
+  <string name="talkback_preferences_title">Meridian-en ezarpenak</string>
   <string name="tts_preferences_title">Testua ahots bihurtzea</string>
   <string name="language_options">Hizkuntzak</string>
   <string name="spoken_language">Hitz egiteko hizkuntza</string>
@@ -13,7 +13,7 @@
   <string name="label_manager_summary_title">Kudeatu etiketa pertsonalizatuak</string>
   <string name="label_manager_package_title">Kudeatu %1$s aplikazioaren etiketak</string>
   <string name="manage_label">Kudeatu etiketa</string>
-  <string name="label_manager_no_packages_message">Ez dago etiketa pertsonalizaturik.\n\n<b>Nola sortzen dira etiketa pertsonalizatuak?</b>\nJoan etiketarik ez duen irudi batera, eta gehi iezaiozu etiketa bat SandFly-en menuko aukera erabilita.</string>
+  <string name="label_manager_no_packages_message">Ez dago etiketa pertsonalizaturik.\n\n<b>Nola sortzen dira etiketa pertsonalizatuak?</b>\nJoan etiketarik ez duen irudi batera, eta gehi iezaiozu etiketa bat Meridian-en menuko aukera erabilita.</string>
   <string name="label_manager_timestamp_text">Azken aldatze-data: %1$s</string>
   <string name="search_mode_cancel">Bilaketa bertan behera utzi da.</string>
   <string name="notification_type_status_started">Hasi egin da</string>
@@ -69,7 +69,7 @@
   <string name="summary_pref_allow_frequent_content_change_announcement">Besteak beste, deskargatzen, gidatzeko jarraibideak erabiltzen eta antzeko ekintzetan ari garenean. Ezarpena desaktibatuta egon arren, garapenen berri izaten jarraituko duzu, baina ez horren maiz.</string>
   <string name="title_pref_explore_by_touch">Arakatu sakatuta</string>
   <string name="title_pref_category_controls">Kontrolatzeko aukerak</string>
-  <string name="title_pref_category_reduce_latency_summary">Ezarpen hauen bidez, SandFly-ek bizkorrago erantzuten du pantaila ukitu ondoren</string>
+  <string name="title_pref_category_reduce_latency_summary">Ezarpen hauen bidez, Meridian-ek bizkorrago erantzuten du pantaila ukitu ondoren</string>
   <string name="reset_latency_settings_title">Berrezarri atzerapen-ezarpen guztiak</string>
   <string name="title_pref_single_tap">Aktibatzeko, sakatu behin</string>
   <string name="summary_pref_single_tap">Fokuratutako elementua aktibatzeko, saka ezazu behin. Birritan sakatuta baino bizkorrago nabigatzen da horrela.</string>
@@ -77,7 +77,7 @@
   <string name="pref_punctuation_title">Irakurri ozen puntuazio-zeinu eta ikurren izenak</string>
   <string name="title_pref_category_manage_gestures">Keinuak</string>
   <string name="title_pref_manage_labels">Etiketa pertsonalizatuak</string>
-  <string name="title_pref_category_context_menu">SandFly-en menua</string>
+  <string name="title_pref_category_context_menu">Meridian-en menua</string>
   <string name="title_pref_category_selector_menu">Irakurketa kontrolatzeko aukerak</string>
   <string name="title_pref_category_navigation_menu">Editatu nabigazio-aukerak</string>
   <string name="title_pref_manage_keyboard_shortcuts">Lasterbideak</string>
@@ -87,7 +87,7 @@
   <string name="title_pref_show_tos">Zerbitzu-baldintzak</string>
   <string name="title_pref_show_privacy_policy">Pribatutasun-gidalerroak</string>
   <string name="title_pref_category_fingerprint_touch_shortcuts">Hatz-marken keinuak</string>
-  <string name="title_pref_category_tutorial">SandFly-en tutoriala</string>
+  <string name="title_pref_category_tutorial">Meridian-en tutoriala</string>
   <string name="title_pref_category_help_no_tutorial">Laguntza</string>
   <string name="title_pref_advanced_settings">Ezarpen aurreratuak</string>
   <string name="reset_gesture_settings_title">Berrezarri keinuen ezarpenak</string>
@@ -105,7 +105,7 @@
   <string name="pref_verbosity_preset_change">%1$s da aktibo dagoen adierazgarritasun-maila.</string>
   <string name="pref_gesture_set_entry_0">0</string>
   <string name="pref_gesture_set_entry_1">1</string>
-  <string name="keycombo_keymap_changes_instruction_title">Eguneratu SandFly-en teklen mapa</string>
+  <string name="keycombo_keymap_changes_instruction_title">Eguneratu Meridian-en teklen mapa</string>
   <string name="keycombo_keymap_changes_activity_content">Lasterbideak erabiltzen jarraitzeko, joan Ezarpenak atalera eta aldatu teklen mapa klasikotik lehenetsira.
       &lt;br&gt;&lt;br&gt;&lt;b&gt;Zergatik da desberdina teklen mapa lehenetsia?&lt;/b&gt;
       &lt;br&gt;&lt;br&gt;&lt;ul&gt;&lt;li&gt;Gailuan eta sarean nabigatzeko ekintza gehiago daude.&lt;/li&gt;
@@ -116,9 +116,9 @@
   <string name="keycombo_new_keymap_notification_dialog_negative_button">Ezarpenak</string>
   <string name="keycombo_new_keymap_notification_dialog_neutral_button">Lortu informazio gehiago</string>
   <string name="keycombo_new_keymap_notification_dialog_title_for_classic_keymap">Teklen mapa klasikoa ez da onartzen jada</string>
-  <string name="keycombo_new_keymap_notification_dialog_message_for_classic_keymap">SandFly-en teklen mapa lehenetsia darabilzu. Agindu berri asko dituen teklen mapa berri hobetu bat dago ere. Lortu informazio gehiago laguntza-zentroan edo aldatu teklen mapa berrira Ezarpenak atalean.</string>
+  <string name="keycombo_new_keymap_notification_dialog_message_for_classic_keymap">Meridian-en teklen mapa lehenetsia darabilzu. Agindu berri asko dituen teklen mapa berri hobetu bat dago ere. Lortu informazio gehiago laguntza-zentroan edo aldatu teklen mapa berrira Ezarpenak atalean.</string>
   <string name="keycombo_new_keymap_notification_dialog_title_for_default_keymap">Teklen mapa berri bat dago</string>
-  <string name="keycombo_new_keymap_notification_dialog_message_for_default_keymap">SandFly-en teklen mapa hobetu berriak agindu berri asko dakartza. Lortu informazio gehiago laguntza-zentroan edo aldatu teklen mapa berrira Ezarpenak atalean.</string>
+  <string name="keycombo_new_keymap_notification_dialog_message_for_default_keymap">Meridian-en teklen mapa hobetu berriak agindu berri asko dakartza. Lortu informazio gehiago laguntza-zentroan edo aldatu teklen mapa berrira Ezarpenak atalean.</string>
   <string name="keycombo_warning_content_description">Tekla aldatzaileari buruzko informazio gehiago</string>
   <string name="keycombo_menu_category_select_keymap">Teklen mapa</string>
   <string name="keycombo_menu_select_keymap">Aukeratu teklen mapa bat</string>
@@ -126,7 +126,7 @@
   <string name="keycombo_menu_view_system_keyboard_shortcuts">Ikusi sistemaren lasterbideak</string>
   <string name="keycombo_menu_choose_trigger_modifier">Aukeratu tekla aldatzailea</string>
   <string name="keycombo_menu_alert_title_trigger_modifier">%1$s erabili nahi duzu tekla aldatzaile gisa?</string>
-  <string name="keycombo_menu_alert_message_trigger_modifier">SandFly-ek <xliff:g id="current_trigger_modifier" example="Alt">%1$s</xliff:g> erabiltzen du tekla aldatzaile gisa.</string>
+  <string name="keycombo_menu_alert_message_trigger_modifier">Meridian-ek <xliff:g id="current_trigger_modifier" example="Alt">%1$s</xliff:g> erabiltzen du tekla aldatzaile gisa.</string>
   <string name="keycombo_menu_alert_button_trigger_modifier">Erabili %1$s</string>
   <string name="keycombo_menu_announce_new_trigger_modifier">%1$s izendatu da tekla aldatzaile.</string>
   <string name="keycombo_menu_announce_active_keymap">Aktibo dago %1$s.</string>
@@ -182,12 +182,12 @@
   <string name="keycombo_menu_other_show_link_list">Erakutsi esteken zerrenda</string>
   <string name="keycombo_menu_other_show_control_list">Erakutsi kontrolatzeko aukeren zerrenda</string>
   <string name="keycombo_menu_other_show_table_list">Erakutsi taulen zerrenda</string>
-  <string name="keycombo_menu_other_talkback_context_menu">Erakutsi SandFly-en menua</string>
+  <string name="keycombo_menu_other_talkback_context_menu">Erakutsi Meridian-en menua</string>
   <string name="keycombo_menu_other_custom_actions">Erakutsi ekintzak</string>
   <string name="keycombo_menu_other_language_options">Erakutsi instalatutako hizkuntzak</string>
   <string name="keycombo_menu_other_copy_last_spoken_phrase">Kopiatu esandako azken esaldia</string>
   <string name="keycombo_menu_other_open_tts_settings">Ireki testua ahots bihurtzeko eginbidearen ezarpenak</string>
-  <string name="keycombo_menu_other_open_talkback_settings">Ireki SandFly-en ezarpenak</string>
+  <string name="keycombo_menu_other_open_talkback_settings">Ireki Meridian-en ezarpenak</string>
   <string name="keycombo_menu_other_cycle_typing_echo">Aldatu idazketa-oihartzuna</string>
   <string name="keycombo_menu_other_show_keyboard_shortcuts_dialog">Erakutsi lasterbideen zerrenda</string>
   <string name="keycombo_menu_category_web">Webguneetan nabigatzeko ekintzak</string>
@@ -286,7 +286,7 @@
   <string name="pref_node_desc_order_title">Elementuaren xehetasunen ordena</string>
   <string name="pref_time_feedback_format_title">Orduaren formatua</string>
   <string name="title_pref_latency_reduction">Murriztu atzerapena</string>
-  <string name="talkback_latency_reduction_summary">Egin SandFly-ek bizkorrago erantzutea pantaila ukitu ondoren</string>
+  <string name="talkback_latency_reduction_summary">Egin Meridian-ek bizkorrago erantzutea pantaila ukitu ondoren</string>
   <string name="summary_pref_intonation">Irakurri ozen ezabatutako hizkiak ahots-tonu altuago bat erabilita</string>
   <string name="title_pref_speech_footer">Erabilerraztasun-eginbideen bolumena edozein pantailatatik aldatzeko, eduki hatz bat pantailan sakatuta eta sakatu bolumena igotzeko edo jaisteko botoia.</string>
   <string name="title_pref_vibration">Dardara bidezko erantzunak</string>
@@ -308,11 +308,11 @@
   <string name="title_pref_log_overlay">Gaitu arazketa-erregistroak gainjartzeko aukera</string>
   <string name="title_pref_typing_confirmation">Idazteko aukera hobetsia</string>
   <string name="title_pref_typing_long_tap_duration">Idazterakoan, sakatuta edukitzeko keinuak daukan atzerapena</string>
-  <string name="message_pref_touch_explore_latency">Atzerapena laburragoa bada, SandFly-ek lehenago hitz egiten du teklatua ukitu ondoren.\n\nAukeratu atzerapen bat</string>
+  <string name="message_pref_touch_explore_latency">Atzerapena laburragoa bada, Meridian-ek lehenago hitz egiten du teklatua ukitu ondoren.\n\nAukeratu atzerapen bat</string>
   <string name="title_pref_auto_image_captioning">Azalpen automatikoak</string>
   <string name="title_pref_gemini_settings">Gemini-ren ezarpenak</string>
   <string name="title_pref_gemini_enabled">Gemini-ren ahozko aginduak</string>
-  <string name="title_pref_category_automatic_description_summary">Lortu irudien AA bidezko azalpen xehatuak SandFly-en menuan \\"Azaldu irudi hau\\" hautatuta.\n\nHalaber, irudi edo ikono bat fokuratuta lor ditzakezu azalpen automatikoak. Azalpen automatikoek ez dute Interneteko konexiorik behar.</string>
+  <string name="title_pref_category_automatic_description_summary">Lortu irudien AA bidezko azalpen xehatuak Meridian-en menuan \\"Azaldu irudi hau\\" hautatuta.\n\nHalaber, irudi edo ikono bat fokuratuta lor ditzakezu azalpen automatikoak. Azalpen automatikoek ez dute Interneteko konexiorik behar.</string>
   <string name="title_pref_icon_detection">Ikonoen azalpen automatikoak</string>
   <string name="title_pref_image_description">Irudien azalpen automatikoak</string>
   <string name="title_pref_text_recognition">Irudietako testuaren azalpen automatikoak</string>
@@ -344,8 +344,8 @@
   <string name="summary_pref_gemini_support_disabled">Gemini desgaituta dago</string>
   <string name="screen_dimmed">Pantaila ezkutatu da</string>
   <string name="screen_brightness_restored">Pantaila ikusgai dago</string>
-  <string name="screen_dimming_exit_instruction_line1">SandFly erabilerraztasun-zerbitzuak pantaila ezkutatu du</string>
-  <string name="screen_dimming_exit_instruction_line2">Hori aldatzeko, <xliff:g id="gesture" example="tap with 3 fingers">%1$s</xliff:g> SandFly-en menua irekitzeko, hautatu \"<xliff:g id="menu item" example="show screen">%2$s</xliff:g>\" eta sakatu birritan.</string>
+  <string name="screen_dimming_exit_instruction_line1">Meridian erabilerraztasun-zerbitzuak pantaila ezkutatu du</string>
+  <string name="screen_dimming_exit_instruction_line2">Hori aldatzeko, <xliff:g id="gesture" example="tap with 3 fingers">%1$s</xliff:g> Meridian-en menua irekitzeko, hautatu \"<xliff:g id="menu item" example="show screen">%2$s</xliff:g>\" eta sakatu birritan.</string>
   <string name="shortcut_title_basic_navigation">Oinarrizko nabigazioa</string>
   <string name="shortcut_title_system_actions">Sistemaren ekintzak</string>
   <string name="shortcut_title_reading_control">Irakurketa</string>
@@ -373,7 +373,7 @@
   <string name="shortcut_notifications">Jakinarazpenak</string>
   <string name="shortcut_quick_settings">Ezarpen bizkorrak</string>
   <string name="shortcut_show_custom_actions">Erakutsi ekintza pertsonalizatuak</string>
-  <string name="shortcut_talkback_breakout">Ireki SandFly-en menua</string>
+  <string name="shortcut_talkback_breakout">Ireki Meridian-en menua</string>
   <string name="shortcut_pause_or_resume_feedback">Pausatu hizketa edo berrekin iezaiozu</string>
   <string name="shortcut_toggle_voice_feedback">Aktibatu edo desaktibatu hizketa</string>
   <string name="shortcut_read_from_top">Irakurri goitik hasita</string>
@@ -387,10 +387,10 @@
   <string name="shortcut_perform_click_action">Aktibatu</string>
   <string name="shortcut_perform_double_click_action">Egin klik bikoitza</string>
   <string name="shortcut_perform_long_click_action">Eduki sakatuta</string>
-  <string name="talkback_menu_title">SandFly-en menua</string>
+  <string name="talkback_menu_title">Meridian-en menua</string>
   <string name="talkback_menu_close_button_text">@string/close_string</string>
   <string name="talkback_menu_more_options_text">Gailua konfiguratu edo desblokeatu ondoren, aukera gehiago egongo dira menuan</string>
-  <string name="talkback_menu_title_content_description">SandFly-en menua. Pasatu hatza eskuinera SandFly-en menuko aukerak arakatzeko.\n\nTutorialera itzultzeko, pasatu 2 hatz ezkerrera edo eskuinera pantailaren ertzetik.</string>
+  <string name="talkback_menu_title_content_description">Meridian-en menua. Pasatu hatza eskuinera Meridian-en menuko aukerak arakatzeko.\n\nTutorialera itzultzeko, pasatu 2 hatz ezkerrera edo eskuinera pantailaren ertzetik.</string>
   <string name="shortcut_show_language_options">Aldatu hitz egiteko hizkuntza</string>
   <string name="shortcut_select_next_setting">Irakurketa kontrolatzeko hurrengo aukera</string>
   <string name="shortcut_select_previous_setting">Irakurketa kontrolatzeko aurreko aukera</string>
@@ -464,7 +464,7 @@
   <string name="title_show_screen_search">Bilaketa zuzena</string>
   <string name="title_show_voice_commands">Ahozko aginduak</string>
   <string name="title_show_keyboard_shortcuts">Lasterbideak</string>
-  <string name="talkback_show_talkback_settings">SandFly-en ezarpenak</string>
+  <string name="talkback_show_talkback_settings">Meridian-en ezarpenak</string>
   <string name="title_granularity_default">Nabigazio lehenetsia</string>
   <string name="title_action_dismiss">Baztertu</string>
   <string name="title_action_expand">Zabaldu</string>
@@ -482,15 +482,15 @@
   <string name="summary_granularity">Irakurri karakterez karaktere, hitzez hitz, lerroz lerro eta beste</string>
   <string name="summary_read_from_top">Goitik hasita, irakurri pantailako elementu guztiak</string>
   <string name="summary_read_from_current">Fokuratutako elementutik hasita, irakurri pantailako elementu guztiak</string>
-  <string name="summary_copy_last_spoken_phrase">Kopiatu arbelean SandFly-ek esan duen azken esaldia, testua itsatsi ahal izateko</string>
-  <string name="summary_spell_last_spoken_phrase">Irakurri SandFly-ek esan duen azken esaldia letraz letra</string>
-  <string name="summary_repeat_last_spoken_phrase">Entzun berriro SandFly-ek esan duen azken esaldia</string>
+  <string name="summary_copy_last_spoken_phrase">Kopiatu arbelean Meridian-ek esan duen azken esaldia, testua itsatsi ahal izateko</string>
+  <string name="summary_spell_last_spoken_phrase">Irakurri Meridian-ek esan duen azken esaldia letraz letra</string>
+  <string name="summary_repeat_last_spoken_phrase">Entzun berriro Meridian-ek esan duen azken esaldia</string>
   <string name="summary_perform_screen_search">Idatzi bilaketa-hitz bat testu hori pantailan bilatzeko</string>
-  <string name="summary_voice_commands">Kontrolatu SandFly ahotsarekin</string>
+  <string name="summary_voice_commands">Kontrolatu Meridian ahotsarekin</string>
   <string name="summary_show_hide_screen">Ezkutatu pantaila, toki publikoetan gainerakoek ez dezaten ikusi. Pantaila ezkutatu eta gero, bueltatu egoera normalera.</string>
   <string name="summary_control_speak_time">Aldatu ordua ozen irakurriko den ala ez pantaila pizten duzunean</string>
   <string name="summary_show_keyboard_shortcuts_preferences">Ireki lasterbideen zerrenda</string>
-  <string name="summary_talkback_preferences">Ireki SandFly-en ezarpenak</string>
+  <string name="summary_talkback_preferences">Ireki Meridian-en ezarpenak</string>
   <string name="summary_system_actions">Joan aplikazio guztien aukerara, eta, ondoren, Ezarpen bizkorretara</string>
   <string name="summary_tts_settings">Ireki testua ahots bihurtzeko eginbidearen ezarpenak</string>
   <string name="not_editable">Ezin da editatu</string>
@@ -530,21 +530,21 @@
   <string name="summary_row">Saltatu errenkada batetik bestera taula batean</string>
   <string name="summary_column">Saltatu zutabe batetik bestera taula batean</string>
   <string name="summary_granularity_default">Irakurri elementu bat aldiko</string>
-  <string name="summary_speech_rate">Aldatu SandFly-ek zer abiaduratan hitz egingo duen</string>
+  <string name="summary_speech_rate">Aldatu Meridian-ek zer abiaduratan hitz egingo duen</string>
   <string name="summary_selector_menu_verbosity">Aldatu teklak, erabilera-aholkuak eta abar ozen irakurtzeko aukera</string>
   <string name="summary_selector_menu_punctuation">Aldatu puntuazioa eta ikurrak ozen esatea nahi den edo ez</string>
   <string name="summary_language">Aldatu hitz egiteko hizkuntza testua ahots bihurtzeko eginbidearen hizkuntzetako batera</string>
   <string name="summary_sound_feedback">Entzun soinu-efektuak nabigatzen ari zarela; esaterako, bip bat ekintza bat berresten duzunean</string>
   <string name="summary_vibration_feedback">Sentitu dardarak elementu bat hautatzen eta antzeko ekintzak egiten dituzunean. Ez du eraginik aplikazioek edo sistemak sortutako dardaretan.</string>
   <string name="summary_hide_screen">Ezkutatu pantaila, besteek ikus ez dezaten</string>
-  <string name="summary_audio_ducking">Jaitsi erreproduzitzen ari diren beste audio batzuen bolumena SandFly-ek hitz egiten duenean</string>
+  <string name="summary_audio_ducking">Jaitsi erreproduzitzen ari diren beste audio batzuen bolumena Meridian-ek hitz egiten duenean</string>
   <string name="summary_support_scroll_seq">Egin aurrera edo atzera</string>
   <string name="summary_support_change_a11y_volume">Igo edo jaitsi erabilerraztasun-eginbideen bolumena</string>
   <string name="summary_screen_overview">Laburbildu pantaila ekintza-botoiekin</string>
   <string name="summary_screen_overview_no_actions">Entzun pantailako edukiaren laburpena</string>
   <string name="summary_image_caption">Irakurri ozen hautatutako irudiko testua eta ikonoak</string>
   <string name="summary_typo_suggestions">Kurtsorea akats ortografiko batean dagoenean agertzen da</string>
-  <string name="summary_cache_keyboard_keys">SandFly-ek aurrez kargatzen ditu iragarpenak, idaztean atzerapen gutxiago egon dadin</string>
+  <string name="summary_cache_keyboard_keys">Meridian-ek aurrez kargatzen ditu iragarpenak, idaztean atzerapen gutxiago egon dadin</string>
   <string name="summary_cache_keyboard_keys_disabled">Eginbide hau erabiltzeko, erabili Google-ren Testua ahots bihurtzea</string>
   <string name="title_pref_shortcut_up">Pasatu hatza gora</string>
   <string name="title_pref_shortcut_up_xr">Biratu bigarren mailako esku-ahurra zuganantz, atximurkatu eta pasatu hatza gora</string>
@@ -644,7 +644,7 @@
   <string name="label_dialog_text">Idatzi elementu honen etiketa gisa erabili beharreko testua.\nIkuspegiaren barneko izena: %1$s</string>
   <string name="label_dialog_edit_hint">Etiketako testua</string>
   <string name="label_import">Inportatu etiketa pertsonalizatuak</string>
-  <string name="label_import_dialog_title">Inportatu etiketa pertsonalizatuak SandFly-era</string>
+  <string name="label_import_dialog_title">Inportatu etiketa pertsonalizatuak Meridian-era</string>
   <string name="label_import_dialog_message">Gatazkak daudenean, aukeratu lehendik dauden etiketak ordeztu ala saltatu egin nahi dituzun</string>
   <string name="label_import_dialog_skip">Saltatu</string>
   <string name="label_import_dialog_override">Ordeztu</string>
@@ -657,7 +657,7 @@
   <string name="label_choose_app_to_import">Aukeratu etiketak inportatzeko erabili nahi duzun aplikazioa:</string>
   <string name="label_choose_app_to_export">Aukeratu etiketak esportatzeko erabili nahi duzun aplikazioa:</string>
   <string name="dialog_title_dim_screen">Pantaila ezkutatu nahi duzu?</string>
-  <string name="dialog_message_dim_screen">Pantaila itzali egingo da pribatutasuna hobetzeko. Hala ere, baliteke eduki batzuk ikusgai egotea; adibidez, pantaila berriro pizteko mezuak edo SandFly eta beste erabilerraztasun-eginbide batzuk erabiltzeko menuak.</string>
+  <string name="dialog_message_dim_screen">Pantaila itzali egingo da pribatutasuna hobetzeko. Hala ere, baliteke eduki batzuk ikusgai egotea; adibidez, pantaila berriro pizteko mezuak edo Meridian eta beste erabilerraztasun-eginbide batzuk erabiltzeko menuak.</string>
   <string name="button_disable_all_events">Desgaitu guztiak</string>
   <string name="button_enable_all_events">Gaitu guztiak</string>
   <string name="dialog_title_disable_exploration">\"Arakatu ukituta\" desgaitu?</string>
@@ -674,7 +674,7 @@
   <string name="dialog_title_diagnosis_mode">Diagnostikoen modua gaitu nahi duzu?</string>
   <string name="dialog_message_diagnosis_mode">Diagnostikoen moduarekin, arazketa ahalbidetzen da.  Diagnostikoen moduak lau hatzekin sakatzeko keinua ordezten du, pantailako edukia kapturatu eta sistemaren erregistroetan gehitzeko.  Baliteke pantailako edukian informazio pertsonala egotea. \n\n Diagnostikoen modua gaitu nahi duzu?</string>
   <string name="title_request_phone_permission">Telefonoa erabiltzeko baimena eman nahi duzu?</string>
-  <string name="message_request_phone_permission">Horrela, SandFly-ek iragarpenak murriztuko ditu deiak abian dituzunean</string>
+  <string name="message_request_phone_permission">Horrela, Meridian-ek iragarpenak murriztuko ditu deiak abian dituzunean</string>
   <string name="continue_button">Egin aurrera</string>
   <string name="links">Estekak</string>
   <string name="start_of_page">Hau da lehen %1$s</string>
@@ -729,7 +729,7 @@
   <string name="title_pref_selector_audio_focus">Atzeko planoko bolumena jaistea</string>
   <string name="title_pref_support_scroll_seq">Egin gora eta behera</string>
   <string name="title_pref_a11y_volume">Erabilerraztasun-eginbideen bolumena</string>
-  <string name="message_pref_touch_focus_latency">Atzerapena laburragoa bada, SandFly-ek lehenago hitz egiten du pantaila ukitu ondoren</string>
+  <string name="message_pref_touch_focus_latency">Atzerapena laburragoa bada, Meridian-ek lehenago hitz egiten du pantaila ukitu ondoren</string>
   <string name="message_pref_typing_method_prefix">Idaztean ahalik eta atzerapen txikiena izateko, aukeratu \"Tekla bat hautatzeko, eduki sakatuta hatza eta, gero, jaso ezazu\"</string>
   <string name="title_pref_talkback_speech_rate">Hizketaren abiadura</string>
   <string name="title_pref_selector_adjustable_widget_slider">Doitu graduatzailea</string>
@@ -758,13 +758,13 @@
   <string name="msg_matches_found">{matches,plural, =0{Ez da aurkitu emaitzarik pantaila honetan}=1{# emaitza}other{# emaitza}}</string>
   <string name="msg_no_matches">Ez da aurkitu emaitzarik pantaila honetan</string>
   <string name="dialog_title_continuous_reading_mode">Nola funtzionatzen du guztia ozen irakurtzeko moduak?</string>
-  <string name="dialog_message_continuous_reading_mode">\"Irakurri hasieratik\" edo \"Irakurri fokuratutako elementutik hasita\" hautatu ondoren, aurreko edo hurrengo elementura joateko aukera izango duzu testua irakurri bitartean. Horrela, erraz egin dezakezu aurrera eta atzera.\n\nSandFly hitz egiten ari den bitartean bolumena doitzeko, sakatu bolumena igotzeko edo jaisteko botoiak.</string>
+  <string name="dialog_message_continuous_reading_mode">\"Irakurri hasieratik\" edo \"Irakurri fokuratutako elementutik hasita\" hautatu ondoren, aurreko edo hurrengo elementura joateko aukera izango duzu testua irakurri bitartean. Horrela, erraz egin dezakezu aurrera eta atzera.\n\nMeridian hitz egiten ari den bitartean bolumena doitzeko, sakatu bolumena igotzeko edo jaisteko botoiak.</string>
   <string name="always_show_this_message_label">Erakutsi beti mezu hau</string>
-  <string name="dialog_title_voice_commands">Erabili ahozko aginduak SandFly kontrolatzeko</string>
-  <string name="dialog_message_voice_commands">Hona hemen eman ditzakezun zenbait agindu:\n\n• Kopiatu.\n• Irakurri fokuratutako elementutik hasita.\n• Bilatu [gorde].\n• Hitz egin [bizkorrago].\n• SandFly-en ezarpenak.\n\nEsan \"<xliff:g example="help" id="voice_help_cmd">%1$s</xliff:g>\" ahozko agindu guztien zerrenda ikusteko.</string>
+  <string name="dialog_title_voice_commands">Erabili ahozko aginduak Meridian kontrolatzeko</string>
+  <string name="dialog_message_voice_commands">Hona hemen eman ditzakezun zenbait agindu:\n\n• Kopiatu.\n• Irakurri fokuratutako elementutik hasita.\n• Bilatu [gorde].\n• Hitz egin [bizkorrago].\n• Meridian-en ezarpenak.\n\nEsan \"<xliff:g example="help" id="voice_help_cmd">%1$s</xliff:g>\" ahozko agindu guztien zerrenda ikusteko.</string>
   <string name="start_voice_command">Erabili ahozko aginduak</string>
-  <string name="dialog_title_pass_through_mode">Saltatu SandFly-en keinuak eta erabili sistemako keinuak</string>
-  <string name="dialog_message_pass_through_mode">Txirrin-hotsa entzutean, SandFly-ek onartzen ez dituen sistemaren keinuak erabil ditzakezu. Halakoei \"ordezko keinu\" deritze.</string>
+  <string name="dialog_title_pass_through_mode">Saltatu Meridian-en keinuak eta erabili sistemako keinuak</string>
+  <string name="dialog_message_pass_through_mode">Txirrin-hotsa entzutean, Meridian-ek onartzen ez dituen sistemaren keinuak erabil ditzakezu. Halakoei \"ordezko keinu\" deritze.</string>
   <string name="dialog_title_voice_input_download">Ahozko idazketa erabiltzeko, eguneratu Gboard</string>
   <string name="dialog_message_voice_input_download">Orain, 2 hatzekin birritan sakatzeak ahozko idazketa aktiba dezake Gboard aktibo badago. Keinu hori erabiltzeko, eguneratu Gboard azken bertsiora.</string>
   <string name="label_update_gboard">Eguneratu Google Play-n</string>
@@ -777,7 +777,7 @@
   <string name="screen_search_hint_type_search_controls">Bilatu kontrolatzeko aukeretan</string>
   <string name="screen_search_hint_type_search_tables">Bilatu tauletan</string>
   <string name="talkback_notification_channel_name">@string/talkback_label</string>
-  <string name="talkback_notification_channel_description">SandFly-en jakinarazpenen kanala</string>
+  <string name="talkback_notification_channel_description">Meridian-en jakinarazpenen kanala</string>
   <string name="speech_pitch_maximum">Hizkeraren tonu altuena</string>
   <string name="speech_pitch_minimum">Hizkeraren tonu baxuena</string>
   <string name="reset_speech_rate_and_pitch">Berrezarri hizketaren abiadura eta tonua</string>
@@ -791,12 +791,12 @@
   <string name="adjust_granularity_hint">%1$s %2$s banaka irakurtzeko</string>
   <string name="adjust_typo_hint">%1$s iradokizunak ikusteko.</string>
   <string name="use_action_hint">Sakatu birritan ekintza gauzatzeko</string>
-  <string name="no_adjust_setting_gesture">Erabiltzeko, joan SandFly-en ezarpenetara eta gehitu keinu bat \"<xliff:g example="selected setting next action">%1$s</xliff:g>\" ekintzarako</string>
-  <string name="no_navigate_typo_gesture">Hau erabiltzeko, joan SandFly-en ezarpenetara eta gehitu ortografia zuzentzeko keinu bat</string>
+  <string name="no_adjust_setting_gesture">Erabiltzeko, joan Meridian-en ezarpenetara eta gehitu keinu bat \"<xliff:g example="selected setting next action">%1$s</xliff:g>\" ekintzarako</string>
+  <string name="no_navigate_typo_gesture">Hau erabiltzeko, joan Meridian-en ezarpenetara eta gehitu ortografia zuzentzeko keinu bat</string>
   <string name="use_spelling_suggestion_hint">Sakatu birritan testua ordezteko</string>
   <string name="screen_search_keyword_hint">gako-hitza %1$s da</string>
-  <string name="screen_search_no_keyword_hint">Ez dago gako-hitzik oraindik. Beste bilaketa bat egiteko, eduki 3 hatz sakatuta edo ireki bilaketa zuzena SandFly-en menutik.</string>
-  <string name="screen_search_no_keyword_hint_pre_r">Ez dago gako-hitzik oraindik. Beste bilaketa bat egiteko, pasatu hatza ezkerrera eta, jarraian, behera, edo ireki bilaketa zuzena SandFly-en menutik.</string>
+  <string name="screen_search_no_keyword_hint">Ez dago gako-hitzik oraindik. Beste bilaketa bat egiteko, eduki 3 hatz sakatuta edo ireki bilaketa zuzena Meridian-en menutik.</string>
+  <string name="screen_search_no_keyword_hint_pre_r">Ez dago gako-hitzik oraindik. Beste bilaketa bat egiteko, pasatu hatza ezkerrera eta, jarraian, behera, edo ireki bilaketa zuzena Meridian-en menutik.</string>
   <string name="suggestions_window_available">Iradokizunak daude</string>
   <string name="suggestions_window_available_with_gesture">Iradokizunak daude. Haiek atzitzeko, %1$s</string>
   <string name="heads_up_window_available">Jakinarazpen bat daukazu</string>
@@ -810,25 +810,25 @@
   <string name="training_finish_button">Amaitu</string>
   <string name="training_navigate_up">Joan gora</string>
   <string name="training_tip">Aholkua</string>
-  <string name="tv_training_overview_step_title">Nola funtzionatzen du SandFly-ek?</string>
-  <string name="tv_training_overview_step_summary">Google-ren TalkBack-en oinarritutako pantaila-irakurgailua da SandFly. Pantailan agertzen den testua ozen irakurtzen du eta ahozko argibideak ematen ditu gailua pantailari begiratu gabe erabili ahal izan dezazun.\n\nSandFly aktibatuta badago, pantailan hautatutako elementuak ozen esango ditu; batzuetan, informazio osagarri edo testuinguru eta guzti.\n\nAurrera egiteko, sakatu Hautatu. Urruneko kontrolagailuaren goialdean dago hautatzeko botoia, norabide-gezien botoi zirkular handiaren erdian.</string>
+  <string name="tv_training_overview_step_title">Nola funtzionatzen du Meridian-ek?</string>
+  <string name="tv_training_overview_step_summary">Google-ren TalkBack-en oinarritutako pantaila-irakurgailua da Meridian. Pantailan agertzen den testua ozen irakurtzen du eta ahozko argibideak ematen ditu gailua pantailari begiratu gabe erabili ahal izan dezazun.\n\nMeridian aktibatuta badago, pantailan hautatutako elementuak ozen esango ditu; batzuetan, informazio osagarri edo testuinguru eta guzti.\n\nAurrera egiteko, sakatu Hautatu. Urruneko kontrolagailuaren goialdean dago hautatzeko botoia, norabide-gezien botoi zirkular handiaren erdian.</string>
   <string name="tv_training_remote_step_title">Urruneko kontrolagailua erabiltzea</string>
   <string name="tv_training_remote_step_summary">Pantailan zehar mugitzeko, erabili urruneko kontrolagailuaren goialdean dagoen norabide-gezien biribila. Zerbait hautatzeko, sakatu norabide-gezien erdiko botoia.\n\nBigarren errenkadan, atzera egiteko botoia aurkituko duzu ezkerraldean. Eskuinekoa, berriz, Laguntzailea zerbitzuaren botoia da.\n\nHirugarren errenkadan, orri nagusira joateko botoia dago ezkerrean. Audioa desaktibatzeko botoia, aldiz, eskuinean.\n\nLaugarren errenkadan, YouTube-ren lasterbidea dago ezkerrean. Eskuinean, berriz, Netflix-ena dago.\n\nAzkeneko errenkadan, bi botoi txiki daude. Ezkerrekoa etengailua da. Eskuinekoak, berriz, telebistaren sarrera-menua irekitzen du.\n\nBolumen-botoiak kontrolagailuaren eskuineko alboan daude.\n\nAurrera egiteko, sakatu Hautatu.</string>
-  <string name="tv_training_shortcut_step_title">SandFly-en lasterbidea</string>
-  <string name="tv_training_shortcut_step_summary">SandFly-en lasterbidea atzitzeko, sakatu behera eta atzera egiteko botoiak aldi berean, eta eduki itzazu sakatuta 3 segundoz. Horrela, SandFly aktibatu edo desaktibatuko da.\n\nLasterbidea atzitzeko, joan telebistaren ezarpenetara.\n\nAurrera egiteko, sakatu Hautatu.</string>
-  <string name="new_feature_in_talkback_title">SandFly-en eginbide berriak</string>
+  <string name="tv_training_shortcut_step_title">Meridian-en lasterbidea</string>
+  <string name="tv_training_shortcut_step_summary">Meridian-en lasterbidea atzitzeko, sakatu behera eta atzera egiteko botoiak aldi berean, eta eduki itzazu sakatuta 3 segundoz. Horrela, Meridian aktibatu edo desaktibatuko da.\n\nLasterbidea atzitzeko, joan telebistaren ezarpenetara.\n\nAurrera egiteko, sakatu Hautatu.</string>
+  <string name="new_feature_in_talkback_title">Meridian-en eginbide berriak</string>
   <string name="exit_tutorial_title">Tutoriala berrikusten amaitu duzu?</string>
-  <string name="exit_tutorial_content">Tutorialera itzultzeko, joan SandFly-en ezarpenetara.</string>
-  <string name="exit_onboarding_content">Eginbide berriak berrikusteko, joan SandFly-en ezarpenetara.</string>
+  <string name="exit_tutorial_content">Tutorialera itzultzeko, joan Meridian-en ezarpenetara.</string>
+  <string name="exit_onboarding_content">Eginbide berriak berrikusteko, joan Meridian-en ezarpenetara.</string>
   <string name="keep_reviewing_tutorial_button">Jarraitu tutoriala berrikusten</string>
-  <string name="welcome_to_updated_talkback_title">Ongi etorri SandFly-en bertsio eguneratura</string>
+  <string name="welcome_to_updated_talkback_title">Ongi etorri Meridian-en bertsio eguneratura</string>
   <string name="navigation_heading">Nabigazioa</string>
   <string name="setting_selector_heading">Irakurketa kontrolatzeko aukerak</string>
   <string name="new_shortcut_gesture_pause_or_play_media_text">Bideo- edo musika-aplikazio batean multimedia-edukia pausatzeko edo erreproduzitzeko, sakatu birritan bi hatzekin. Proba ezazu.</string>
   <string name="new_shortcut_gesture_pause_or_play_media_subtext">Baliteke beste aplikazio batzuek beste ekintza batzuk gauzatzeko erabiltzea keinu hau, hala nola telefono-dei bati erantzuteko edo hura amaitzeko. Baliteke aplikazio guztiek keinu hau ez onartzea.</string>
   <string name="new_shortcut_gesture_pause_media_announcement">Multimedia-edukia pausatu edo erreproduzitu. Normalean, oraingo bideoa edo musika pausatu edo erreproduzituko du horrek. Aurrera egiteko, pasatu hatza eskuinera.</string>
-  <string name="new_shortcut_gesture_stop_speech_text">SandFly aldi baterako isilarazteko, sakatu bi hatzekin.</string>
-  <string name="new_shortcut_gesture_stop_speech_announcement">Gelditu da SandFly-en hizketa. Normalean, SandFly esaten ari den esaldia gelditu egingo da. Aurrera egiteko, pasatu hatza eskuinera.</string>
+  <string name="new_shortcut_gesture_stop_speech_text">Meridian aldi baterako isilarazteko, sakatu bi hatzekin.</string>
+  <string name="new_shortcut_gesture_stop_speech_announcement">Gelditu da Meridian-en hizketa. Normalean, Meridian esaten ari den esaldia gelditu egingo da. Aurrera egiteko, pasatu hatza eskuinera.</string>
   <string name="new_shortcut_gesture_copy_text_text">Testua kopiatzeko, sakatu birritan hiru hatzekin.</string>
   <string name="new_shortcut_gesture_copy_text_announcement">Kopiatu da testua. Normalean, hautatu duzun testua kopiatuko du horrek. Aurrera egiteko, pasatu hatza eskuinera.</string>
   <string name="new_shortcut_gesture_paste_text_text">Testua itsasteko, sakatu hirutan 3 hatzekin.</string>
@@ -838,27 +838,27 @@
   <string name="new_shortcut_gesture_selection_mode_text">Testu-hautapen modua hasteko edo amaitzeko, sakatu birritan eta eduki sakatuta 2 hatzekin.</string>
   <string name="new_shortcut_gesture_selection_mode_on_announcement">Hautapen modua aktibatu edo desaktibatu. Normalean, hautapen modua amaituko du horrek idazketa-eremu batean zaudenean. Aurrera egiteko, pasatu hatza eskuinera.</string>
   <string name="new_shortcut_gesture_reading_menu_text">Irakurketa kontrolatzeko aukerak erabiltzeko, pasatu 3 hatz ezkerretik eskuinera edo eskuinetik ezkerrera. Halaber, gora edo behera pasa ditzakezu 3 hatzak.</string>
-  <string name="new_shortcut_gesture_note">Oharra: keinu batzuk pertsonalizatu egin dituzu; ondorioz, baliteke informazio hau guztiz zehatza ez izatea. Zure keinuak berrikusteko, joan SandFly-en ezarpenetara.</string>
-  <string name="welcome_to_android11_text">Keinu berriak gehitu dira, SandFly arinagoa eta erabiltzeko errazagoa izan dadin.\n\nPantaila honetan proba ditzakezu keinu berriak. Informazio hori berrikusi nahi baduzu, joan SandFly-en ezarpenetara.</string>
-  <string name="new_gesture_notification_title">SandFly eginbidearen keinu berriak</string>
-  <string name="new_gesture_notification_content">Sakatu hau SandFly keinu berriekin azkarrago erabiltzeko argibideak lortzeko.</string>
+  <string name="new_shortcut_gesture_note">Oharra: keinu batzuk pertsonalizatu egin dituzu; ondorioz, baliteke informazio hau guztiz zehatza ez izatea. Zure keinuak berrikusteko, joan Meridian-en ezarpenetara.</string>
+  <string name="welcome_to_android11_text">Keinu berriak gehitu dira, Meridian arinagoa eta erabiltzeko errazagoa izan dadin.\n\nPantaila honetan proba ditzakezu keinu berriak. Informazio hori berrikusi nahi baduzu, joan Meridian-en ezarpenetara.</string>
+  <string name="new_gesture_notification_title">Meridian eginbidearen keinu berriak</string>
+  <string name="new_gesture_notification_content">Sakatu hau Meridian keinu berriekin azkarrago erabiltzeko argibideak lortzeko.</string>
   <string name="dump_node_tree_description">Nodo-zuhaitza erregistrotan antolatuta inprimatu da.</string>
   <string name="report_gesture_description">Hona hemen berriki egindako keinuak. Adierazi zein dagoen oker eta zein izan beharko litzateke zuzena.</string>
-  <string name="update_welcome_talkback_16.1">SandFly-en eguneratze honekin, pantaila azaltzeko eginbiderako hizkuntza gehiago gehitu dira, baita SandFly-en erabilera errazten duten beste kalitate-hobekuntza batzuk ere.\n\nHurrengo pantailetan lortuko duzu aldaketa horiei buruzko informazio gehiago.\n\nOndoren informazioa berrikusi nahi baduzu, joan SandFly-en ezarpenak &gt; SandFly-en eginbide berriak atalera.</string>
-  <string name="update_welcome_talkback_16.1_tts">SandFly-en eguneratze honekin, pantaila azaltzeko eginbiderako hizkuntza gehiago gehitu dira, baita SandFly-en erabilera errazten duten beste kalitate-hobekuntza batzuk ere.\n\nHurrengo pantailetan lortuko duzu aldaketa horiei buruzko informazio gehiago.\n\nOndoren informazioa berrikusi nahi baduzu, joan SandFly-en ezarpenetako SandFly-en eginbide berriak atalera.</string>
+  <string name="update_welcome_talkback_16.1">Meridian-en eguneratze honekin, pantaila azaltzeko eginbiderako hizkuntza gehiago gehitu dira, baita Meridian-en erabilera errazten duten beste kalitate-hobekuntza batzuk ere.\n\nHurrengo pantailetan lortuko duzu aldaketa horiei buruzko informazio gehiago.\n\nOndoren informazioa berrikusi nahi baduzu, joan Meridian-en ezarpenak &gt; Meridian-en eginbide berriak atalera.</string>
+  <string name="update_welcome_talkback_16.1_tts">Meridian-en eguneratze honekin, pantaila azaltzeko eginbiderako hizkuntza gehiago gehitu dira, baita Meridian-en erabilera errazten duten beste kalitate-hobekuntza batzuk ere.\n\nHurrengo pantailetan lortuko duzu aldaketa horiei buruzko informazio gehiago.\n\nOndoren informazioa berrikusi nahi baduzu, joan Meridian-en ezarpenetako Meridian-en eginbide berriak atalera.</string>
   <string name="shortcut_for_dictation_title">Ahozko idazketarako lasterbidea</string>
   <string name="shortcut_for_dictation_content">Gboard erabiltzen ari zarela, 2 hatzekin birritan sakatuta ahozko idazketa abiarazi edo geldiaraz dezakezu.
 &lt;br&gt;
 &lt;br&gt;Ziurtatu &lt;a href=\"https://play.google.com/store/apps/details?id=com.google.android.inputmethod.latin\"&gt;Gboard-en Google Play-ko&lt;/a&gt; azken bertsioa daukazula instalatuta.</string>
   <string name="shortcut_for_dictation_content_without_google_play">Gboard pantailan dagoenean, 2 hatzekin birritan sakatuta diktaketa abiaraziko da, eta gauza bera berriro eginda, gelditu egingo da.</string>
   <string name="announcing_text_formatting_title">Testu-formatua iragartzea</string>
-  <string name="announcing_text_formatting_header">SandFly-ek testu-formatuan dauden aldaketak iragar ditzake; adibidez, letra lodiak eta etzanak, eta testuaren kolorea. Hasteko:</string>
-  <string name="announcing_text_formatting_option1">Fokuratu formatua duen elementua, ireki SandFly-en menua eta hautatu \"Deskribatu testuaren formatua\".</string>
+  <string name="announcing_text_formatting_header">Meridian-ek testu-formatuan dauden aldaketak iragar ditzake; adibidez, letra lodiak eta etzanak, eta testuaren kolorea. Hasteko:</string>
+  <string name="announcing_text_formatting_option1">Fokuratu formatua duen elementua, ireki Meridian-en menua eta hautatu \"Deskribatu testuaren formatua\".</string>
   <string name="announcing_text_formatting_option2">Bestela, gehitu testu-formatuen irakurketa kontrolatzeko aukera bat, formatu-aldaketen iragarpena aktibatu edo desaktibatzeko.</string>
   <string name="announcing_text_formatting_middle">Probatzeko prest zaudenean, hona hemen testu formatudunaren adibide bat:</string>
   <string name="announcing_text_formatting_tail">Testu formatuduna iragartzeko modua aldatu nahi baduzu, joan %1$s atalera.</string>
-  <string name="text_formatting_options_settings_path">SandFly-en ezarpenak &gt; Adierazgarritasuna &gt; Testuaren formatu-aukerak</string>
-  <string name="text_formatting_options_settings_path_tts">SandFly-en ezarpenak, Adierazgarritasuna, Testuaren formatu-aukerak</string>
+  <string name="text_formatting_options_settings_path">Meridian-en ezarpenak &gt; Adierazgarritasuna &gt; Testuaren formatu-aukerak</string>
+  <string name="text_formatting_options_settings_path_tts">Meridian-en ezarpenak, Adierazgarritasuna, Testuaren formatu-aukerak</string>
   <string name="announcing_text_formatiing_sample">Testu hau letra &lt;b&gt;lodiz&lt;/b&gt; dago, garrasi sendoa.
 &lt;br&gt;Hau, berriz, &lt;u&gt;azpimarratuta&lt;/u&gt; dago, xuxurla hutsa.&lt;br&gt;
 &lt;br&gt;&lt;span style=\"background-color:#f08080;\"&gt;Arrosak gorriak dira&lt;/span&gt;, ohiko moduan.
@@ -869,33 +869,33 @@
 &lt;br&gt;
 &lt;br&gt;Koloreek zipriztin distiratsuak egiten dituzte.
 &lt;br&gt;Dela &lt;font color=\"#db372d\"&gt;gorri bizia&lt;/font&gt;, dela &lt;font color=\"#128937\"&gt;berdearen&lt;/font&gt; kulunka leuna.</string>
-  <string name="update_welcome_talkback_16.2">SandFly-en eguneratze honekin, teklatu fisikoetarako teklen mapa hobetu berri bat gehitu da, eta, aurrerantzean, testuaren formatu-iragarpenak onartuko dira. Horrez gain, ezarpenen diseinua aldatu da, eta SandFly erabiltzea errazteko beste hobekuntza batzuk egin.\n\nHurrengo pantailetan, aldaketei buruzko informazio gehiago lortuko duzu.\n\nInformazio hori geroago berrikusi nahi baduzu, joan SandFly-en ezarpenak &gt; SandFly-en eginbide berriak atalera.</string>
-  <string name="update_welcome_talkback_16.2_tts">SandFly-en eguneratze honekin, teklatu fisikoetarako teklen mapa hobetu berri bat gehitu da, eta, aurrerantzean, testuaren formatu-iragarpenak onartuko dira. Horrez gain, ezarpenen diseinua aldatu da, eta SandFly erabiltzea errazteko beste hobekuntza batzuk egin.\n\nHurrengo pantailetan, aldaketei buruzko informazio gehiago lortuko duzu.\n\nInformazio hori geroago berrikusi nahi baduzu, joan SandFly-en ezarpenak atalera eta sakatu SandFly-en eginbide berriak.</string>
+  <string name="update_welcome_talkback_16.2">Meridian-en eguneratze honekin, teklatu fisikoetarako teklen mapa hobetu berri bat gehitu da, eta, aurrerantzean, testuaren formatu-iragarpenak onartuko dira. Horrez gain, ezarpenen diseinua aldatu da, eta Meridian erabiltzea errazteko beste hobekuntza batzuk egin.\n\nHurrengo pantailetan, aldaketei buruzko informazio gehiago lortuko duzu.\n\nInformazio hori geroago berrikusi nahi baduzu, joan Meridian-en ezarpenak &gt; Meridian-en eginbide berriak atalera.</string>
+  <string name="update_welcome_talkback_16.2_tts">Meridian-en eguneratze honekin, teklatu fisikoetarako teklen mapa hobetu berri bat gehitu da, eta, aurrerantzean, testuaren formatu-iragarpenak onartuko dira. Horrez gain, ezarpenen diseinua aldatu da, eta Meridian erabiltzea errazteko beste hobekuntza batzuk egin.\n\nHurrengo pantailetan, aldaketei buruzko informazio gehiago lortuko duzu.\n\nInformazio hori geroago berrikusi nahi baduzu, joan Meridian-en ezarpenak atalera eta sakatu Meridian-en eginbide berriak.</string>
   <string name="new_settings_layout_title">Ezarpenen diseinu berria</string>
   <string name="new_settings_layout_text">Ezarpenen taldeak eguneratu dira, eginbideak errazago aurkitzeko. Ezarpen-kategoria berri batzuk ere badaude, hala nola teklatuaren ezarpenak.</string>
   <string name="split_tap_everywhere_title">Sakatu 2 fasetan edonon</string>
   <string name="split_tap_everywhere_text">Orain, 2 fasetan sakatzeko eginbidea edonon erabil dezakezu elementuak aktibatzeko, baita teklatutik kanpo ere. Hura erabiltzeko, arakatu pantaila hatz batekin. Gero, hatz hori jaso gabe, sakatu pantaila beste hatz batekin fokuratutako elementua aktibatzeko.</string>
   <string name="keyboard_enhanced_keymap_title">Teklatua: teklen mapa hobetua</string>
-  <string name="keyboard_enhanced_keymap_text">Orain, SandFly-ek \"teklen mapa hobetu\" bat dauka teklatu fisikoetarako, askotariko agindu eta lasterbide berriekin. Hobekuntza horrek sarean modu efizienteagoan nabigatzeko \"arakatze modua\" dakar, eta, horri esker, nabigatzea eta interakzioan jardutea errazagoa da teklatu fisikoak erabili behar dituzten SandFly-en erabiltzaileentzat. \"Teklen mapa hobetua\" erabiltzeko, joan <xliff:g id="settings_path">%1$s</xliff:g> atalera.\n\nBraille-pantaila bat erabiltzen baduzu, arakatze moduko lasterbide berriak ere erabil ditzakezu zuzenean braille-pantailatik nabigatzeko edukian zehar. Braille-pantailaren lasterbide batzuk aldatu egin dira, aldaketa horretara egokitzeko. Braille-pantailaren lasterbide guztien zerrenda ikusteko, joan hona: <xliff:g id="braille_display_settings_path">%2$s</xliff:g>.</string>
-  <string name="keyboard_shortcuts_link">SandFly-en ezarpenak &gt; Lasterbideak</string>
-  <string name="keyboard_shortcuts_link_tts">SandFly-en ezarpenak, Lasterbideak</string>
+  <string name="keyboard_enhanced_keymap_text">Orain, Meridian-ek \"teklen mapa hobetu\" bat dauka teklatu fisikoetarako, askotariko agindu eta lasterbide berriekin. Hobekuntza horrek sarean modu efizienteagoan nabigatzeko \"arakatze modua\" dakar, eta, horri esker, nabigatzea eta interakzioan jardutea errazagoa da teklatu fisikoak erabili behar dituzten Meridian-en erabiltzaileentzat. \"Teklen mapa hobetua\" erabiltzeko, joan <xliff:g id="settings_path">%1$s</xliff:g> atalera.\n\nBraille-pantaila bat erabiltzen baduzu, arakatze moduko lasterbide berriak ere erabil ditzakezu zuzenean braille-pantailatik nabigatzeko edukian zehar. Braille-pantailaren lasterbide batzuk aldatu egin dira, aldaketa horretara egokitzeko. Braille-pantailaren lasterbide guztien zerrenda ikusteko, joan hona: <xliff:g id="braille_display_settings_path">%2$s</xliff:g>.</string>
+  <string name="keyboard_shortcuts_link">Meridian-en ezarpenak &gt; Lasterbideak</string>
+  <string name="keyboard_shortcuts_link_tts">Meridian-en ezarpenak, Lasterbideak</string>
   <string name="keyboard_smart_browse_mode_title">Teklatua: arakatze modu adimenduna</string>
-  <string name="keyboard_smart_browse_mode_text">SandFly-en arakatze modu adimendunak arakatze modua desaktibatzen du editatzeko eremuetan, sarean nabigatzean errazagoa izan dadin teklatu fisikoarekin idaztea. Webguneko eremu editaezin batera joaten zarenean, berriro aktibatzen du, eraginkortasunez arakatzen jarraitu ahal izan dezazun. \"Arakatze modu adimenduna\" aktibatu edo desaktibatzeko, joan <xliff:g id="settings_path">%1$s</xliff:g> atalera.</string>
-  <string name="advanced_settings_link">SandFly-en ezarpenak &gt; Ezarpen aurreratuak</string>
-  <string name="advanced_settings_link_tts">SandFly-en ezarpenak, Ezarpen aurreratuak</string>
+  <string name="keyboard_smart_browse_mode_text">Meridian-en arakatze modu adimendunak arakatze modua desaktibatzen du editatzeko eremuetan, sarean nabigatzean errazagoa izan dadin teklatu fisikoarekin idaztea. Webguneko eremu editaezin batera joaten zarenean, berriro aktibatzen du, eraginkortasunez arakatzen jarraitu ahal izan dezazun. \"Arakatze modu adimenduna\" aktibatu edo desaktibatzeko, joan <xliff:g id="settings_path">%1$s</xliff:g> atalera.</string>
+  <string name="advanced_settings_link">Meridian-en ezarpenak &gt; Ezarpen aurreratuak</string>
+  <string name="advanced_settings_link_tts">Meridian-en ezarpenak, Ezarpen aurreratuak</string>
   <string name="keyboard_tutorial_title">Teklatuari buruzko tutoriala</string>
-  <string name="keyboard_tutorial_text">Orain, teklatu fisiko bat erabiltzean teklen mapa hobetuaren lasterbideak eta aginduak erabiltzen ikasteko tutorial bat dakar SandFly-ek. Tutoriala atzitzeko, joan hona: <xliff:g id="settings_path">%1$s</xliff:g>.</string>
-  <string name="tutorial_link">SandFly-en ezarpenak &gt; SandFly-en tutoriala</string>
-  <string name="tutorial_link_tts">SandFly-en ezarpenak, SandFly-en tutoriala</string>
+  <string name="keyboard_tutorial_text">Orain, teklatu fisiko bat erabiltzean teklen mapa hobetuaren lasterbideak eta aginduak erabiltzen ikasteko tutorial bat dakar Meridian-ek. Tutoriala atzitzeko, joan hona: <xliff:g id="settings_path">%1$s</xliff:g>.</string>
+  <string name="tutorial_link">Meridian-en ezarpenak &gt; Meridian-en tutoriala</string>
+  <string name="tutorial_link_tts">Meridian-en ezarpenak, Meridian-en tutoriala</string>
   <string name="tutorial_entry_point_title">Tutoriala</string>
-  <string name="welcome_to_talkback_title">Ongi etorri SandFly-era</string>
-  <string name="talkback_is_on">SandFly aktibatuta dago</string>
-  <string name="talkback_turn_off_description">SandFly-ek zure pantailako edukia ozen irakurtzen du, eta gailuan nabigatzeko modua aldatzen. Hura desaktibatzeko, sakatu \"Desaktibatu SandFly\" 2 aldiz.</string>
-  <string name="turn_off_talkback">Desaktibatu SandFly</string>
+  <string name="welcome_to_talkback_title">Ongi etorri Meridian-era</string>
+  <string name="talkback_is_on">Meridian aktibatuta dago</string>
+  <string name="talkback_turn_off_description">Meridian-ek zure pantailako edukia ozen irakurtzen du, eta gailuan nabigatzeko modua aldatzen. Hura desaktibatzeko, sakatu \"Desaktibatu Meridian\" 2 aldiz.</string>
+  <string name="turn_off_talkback">Desaktibatu Meridian</string>
   <string name="tap_again_to_turn_off">Desaktibatzeko, sakatu berriro</string>
-  <string name="talkback_turn_off_description_pointer_and_touch">SandFly-ek zure pantailako edukia ozen irakurtzen du, eta gailuan nabigatzeko modua aldatzen. Desaktibatzeko, hautatu \"Desaktibatu SandFly\" edo saka ezazu 2 aldiz.</string>
-  <string name="welcome_to_talkback_text">SandFly-ek ahozko argibideak ematen ditu, gailua pantailari begiratu gabe erabili ahal izan dezazun. Pantaila ikusteko zailtasuna duten pertsonentzat da lagungarria SandFly. \n\nBolumen-botoien bidez SandFly bizkor aktibatu edo desaktibatu nahi baduzu, lasterbide bat konfigura dezakezu SandFly-en ezarpenak &gt; SandFly-en lasterbidea atalean.\n\nSandFly aktibatuta dagoenean, pantailan fokuratutako elementua ozen irakurtzen da.\n\nHatza eskuinera pasatuz gero, hurrengo elementura joango zara; ezkerrera pasatuz gero, ordea, aurrekora.\n\nPasatu hatza eskuinera Hurrengoa botoia aurkitzeko.</string>
-  <string name="welcome_to_talkback_text_tts">SandFly-ek ahozko argibideak ematen ditu, gailua pantailari begiratu gabe erabili ahal izan dezazun. Pantaila ikusteko zailtasuna duten pertsonentzat da lagungarria SandFly. \n\nBolumen-botoien bidez SandFly bizkor aktibatu edo desaktibatu nahi baduzu, lasterbide bat konfigura dezakezu SandFly-en ezarpenetako SandFly-en lasterbidea atalean.\n\nSandFly aktibatuta dagoenean, pantailan fokuratutako elementua ozen irakurtzen da.\n\nHatza eskuinera pasatuz gero, hurrengo elementura joango zara; ezkerrera pasatuz gero, ordea, aurrekora.\n\nPasatu hatza eskuinera Hurrengoa botoia aurkitzeko.</string>
+  <string name="talkback_turn_off_description_pointer_and_touch">Meridian-ek zure pantailako edukia ozen irakurtzen du, eta gailuan nabigatzeko modua aldatzen. Desaktibatzeko, hautatu \"Desaktibatu Meridian\" edo saka ezazu 2 aldiz.</string>
+  <string name="welcome_to_talkback_text">Meridian-ek ahozko argibideak ematen ditu, gailua pantailari begiratu gabe erabili ahal izan dezazun. Pantaila ikusteko zailtasuna duten pertsonentzat da lagungarria Meridian. \n\nBolumen-botoien bidez Meridian bizkor aktibatu edo desaktibatu nahi baduzu, lasterbide bat konfigura dezakezu Meridian-en ezarpenak &gt; Meridian-en lasterbidea atalean.\n\nMeridian aktibatuta dagoenean, pantailan fokuratutako elementua ozen irakurtzen da.\n\nHatza eskuinera pasatuz gero, hurrengo elementura joango zara; ezkerrera pasatuz gero, ordea, aurrekora.\n\nPasatu hatza eskuinera Hurrengoa botoia aurkitzeko.</string>
+  <string name="welcome_to_talkback_text_tts">Meridian-ek ahozko argibideak ematen ditu, gailua pantailari begiratu gabe erabili ahal izan dezazun. Pantaila ikusteko zailtasuna duten pertsonentzat da lagungarria Meridian. \n\nBolumen-botoien bidez Meridian bizkor aktibatu edo desaktibatu nahi baduzu, lasterbide bat konfigura dezakezu Meridian-en ezarpenetako Meridian-en lasterbidea atalean.\n\nMeridian aktibatuta dagoenean, pantailan fokuratutako elementua ozen irakurtzen da.\n\nHatza eskuinera pasatuz gero, hurrengo elementura joango zara; ezkerrera pasatuz gero, ordea, aurrekora.\n\nPasatu hatza eskuinera Hurrengoa botoia aurkitzeko.</string>
   <string name="welcome_to_talkback_page_idle_announcement">Orain, pasatu hatza eskuinera hurrengo botoia aurkitzeko</string>
   <string name="explore_by_touch_title">Arakatzeko, arrastatu hatza</string>
   <string name="explore_by_touch_text">Halaber, pantailako elementu bat fokuratzeko, arrastatu hatza pantailan.\n\nEgin proba orain; horretarako, sakatu pantaila eta arrastatu hatza beheko ezkerreko izkinara Hurrengoa botoia aurkitu arte.</string>
@@ -904,7 +904,7 @@
   <string name="scrolling_item_text">Gora/Behera egiteko, pasatu 2 hatz gora edo behera</string>
   <string name="scrolling_text_completed">Bikain! Pantailaren behealderaino joan zara.\n\nHurrengo botoia ikusteko, pasatu hatza eskuinera.</string>
   <string name="system_gestures_title">Gehitu hatz bat sistemaren keinuetan</string>
-  <string name="system_gestures_text">Hala, SandFly erabiltzean, pantailaren behealdetik gora 2 hatz pasatuta joan zaitezke orri nagusira, bakarra erabili beharrean.\n\nKeinu horiek orain egiten badituzu, tutoriala itxiko da. Hobe duzu tutoriala amaitu arte itxarotea.</string>
+  <string name="system_gestures_text">Hala, Meridian erabiltzean, pantailaren behealdetik gora 2 hatz pasatuta joan zaitezke orri nagusira, bakarra erabili beharrean.\n\nKeinu horiek orain egiten badituzu, tutoriala itxiko da. Hobe duzu tutoriala amaitu arte itxarotea.</string>
   <string name="system_gestures_home_text">Orri nagusira joateko, pasatu 2 hatz pantailaren behealdetik gora.</string>
   <string name="system_gestures_overview_screen_text">Azkenaldian erabilitako aplikazioetara joateko, pasatu 2 hatz pantailaren behealdetik gora eta eduki pantaila sakatuta. Ondoren, altxatu hatzak. Horrela, Ikuspegi orokorra pantailara joango zara.</string>
   <string name="system_gestures_back_text">Atzera egiteko, pasatu 2 hatz ezkerreko edo eskuineko ertzetik pantailaren erdialdera.</string>
@@ -912,18 +912,18 @@
   <string name="system_gestures_open_notifications_text_for_3_button_navigation">Jakinarazpenak irekitzeko, pasatu 2 hatz pantailaren goialdetik behera. Ondoren, pasatu 2 hatz gora jakinarazpenak ixteko.\n\nProba ezazu.</string>
   <string name="system_gestures_accessibility_shortcut_text">Erabilerraztasun-lasterbidea irekitzeko, pasatu 3 hatz pantailaren behealdetik gora.</string>
   <string name="adjusting_volume_title">Doitu bolumena</string>
-  <string name="adjusting_volume_head">SandFly-en hizketaren bolumenari \"erabilerraztasun-eginbideen bolumen\" deritzo. Multimedia-edukiaren bolumenetik bereiz doitzen da.\n\nErabilerraztasun-eginbideen bolumena doitzeko, egin urrats hauek:</string>
+  <string name="adjusting_volume_head">Meridian-en hizketaren bolumenari \"erabilerraztasun-eginbideen bolumen\" deritzo. Multimedia-edukiaren bolumenetik bereiz doitzen da.\n\nErabilerraztasun-eginbideen bolumena doitzeko, egin urrats hauek:</string>
   <string name="adjusting_volume_first_instruction">Eduki hatz bat pantailan sakatuta.</string>
   <string name="adjusting_volume_second_instruction">Sakatuta daukazula, sakatu gailuaren alde batean dagoen bolumena igotzeko edo jaisteko botoia.</string>
   <string name="adjusting_volume_tail">Segundo batzuk igarotzean entzungo duzu erabilerraztasun-eginbideen bolumen berria.\n\nDoitu erabilerraztasun-eginbideen bolumena orain.</string>
   <string name="menus_title">Erabili menuak eta kontrolatzeko aukerak</string>
-  <string name="menus_talkback_menu_text">Agian baliagarriak izango zaizkizun ezarpenak eta kontrolatzeko aukerak daude SandFly-en menuan.\n\nIreki SandFly-en menua pantaila 3 hatzekin sakatuta.</string>
-  <string name="menus_talkback_menu_text_pre_r">Agian baliagarriak izango zaizkizun ezarpenak eta kontrolatzeko aukerak daude SandFly-en menuan.\n\nIreki SandFly-en menua hatza behera eta, gero, eskuinera pasatuta.</string>
-  <string name="menus_selector_text">Lasterbide hauei esker, bizkor alda ditzakezu ezarpenak; esaterako, karakteretik karakterera beharrean hitz batetik bestera nabigatzea, SandFly-en hizketaren abiadura azkartzea edo mantsotzea, eta abar.\n\nIrakurketa kontrolatzeko aukerak bizkor aldatzearren, pasatu 3 hatz ezkerrera edo eskuinera.\n\nSandFly-en ezarpenetan pertsonaliza ditzakezu SandFly-en menua eta irakurketa kontrolatzeko aukerak.</string>
-  <string name="menus_selector_text_pre_r">Lasterbide hauei esker, bizkor alda ditzakezu ezarpenak; esaterako, karakteretik karakterera beharrean hitz batetik bestera nabigatzea, SandFly-en hizketaren abiadura azkartzea edo mantsotzea, eta abar.\n\nIrakurketa kontrolatzeko aukerak bizkor aldatzearren, pasatu hatza behera eta, gero, gora berriro.\n\nSandFly-en ezarpenetan pertsonaliza ditzakezu SandFly-en menua eta irakurketa kontrolatzeko aukerak.</string>
+  <string name="menus_talkback_menu_text">Agian baliagarriak izango zaizkizun ezarpenak eta kontrolatzeko aukerak daude Meridian-en menuan.\n\nIreki Meridian-en menua pantaila 3 hatzekin sakatuta.</string>
+  <string name="menus_talkback_menu_text_pre_r">Agian baliagarriak izango zaizkizun ezarpenak eta kontrolatzeko aukerak daude Meridian-en menuan.\n\nIreki Meridian-en menua hatza behera eta, gero, eskuinera pasatuta.</string>
+  <string name="menus_selector_text">Lasterbide hauei esker, bizkor alda ditzakezu ezarpenak; esaterako, karakteretik karakterera beharrean hitz batetik bestera nabigatzea, Meridian-en hizketaren abiadura azkartzea edo mantsotzea, eta abar.\n\nIrakurketa kontrolatzeko aukerak bizkor aldatzearren, pasatu 3 hatz ezkerrera edo eskuinera.\n\nMeridian-en ezarpenetan pertsonaliza ditzakezu Meridian-en menua eta irakurketa kontrolatzeko aukerak.</string>
+  <string name="menus_selector_text_pre_r">Lasterbide hauei esker, bizkor alda ditzakezu ezarpenak; esaterako, karakteretik karakterera beharrean hitz batetik bestera nabigatzea, Meridian-en hizketaren abiadura azkartzea edo mantsotzea, eta abar.\n\nIrakurketa kontrolatzeko aukerak bizkor aldatzearren, pasatu hatza behera eta, gero, gora berriro.\n\nMeridian-en ezarpenetan pertsonaliza ditzakezu Meridian-en menua eta irakurketa kontrolatzeko aukerak.</string>
   <string name="all_set_title">Dena prest!</string>
-  <string name="all_set_text">SandFly erabiltzeko prest zaude.\n\nJarraitu beste gai batzuei buruz ikasten edo, informazio hau berrikusi nahi baduzu, joan SandFly-en ezarpenetara.</string>
-  <string name="talkback_tutorial_text">Pasatu hatza eskuinera gai bat hautatzeko. Zerbitzurik onena jasotzeko, aktibatu SandFly hasi aurretik.</string>
+  <string name="all_set_text">Meridian erabiltzeko prest zaude.\n\nJarraitu beste gai batzuei buruz ikasten edo, informazio hau berrikusi nahi baduzu, joan Meridian-en ezarpenetara.</string>
+  <string name="talkback_tutorial_text">Pasatu hatza eskuinera gai bat hautatzeko. Zerbitzurik onena jasotzeko, aktibatu Meridian hasi aurretik.</string>
   <string name="basic_navigation_link_text">Oinarrizko nabigazioa</string>
   <string name="basic_navigation_link_subtext">Joan elementu batetik bestera, egin gora edo behera, erabili menuak eta beste</string>
   <string name="text_editing_link_text">Testua editatzea</string>
@@ -933,14 +933,14 @@
   <string name="image_description_link_text">Irudi-azalpenak</string>
   <string name="image_description_link_subtext">Saiatu irudien azalpenak eskuratzen</string>
   <string name="voice_commands_link_text">Ahozko aginduak</string>
-  <string name="voice_commands_link_subtext">Kontrolatu SandFly ahotsarekin</string>
+  <string name="voice_commands_link_subtext">Kontrolatu Meridian ahotsarekin</string>
   <string name="screen_search_link_text">Bilatu pantailan</string>
   <string name="screen_search_link_subtext">Bilatu pantailako elementu jakinak</string>
   <string name="additional_tips_link_text">Eguneroko zereginak</string>
   <string name="additional_tips_link_subtext">Lortu deiak egiteko, mezuak bidaltzeko eta beste gauza batzuk egiteko argibideak</string>
   <string name="practice_gestures_link_text">Praktikatu keinuak</string>
   <string name="practice_gestures_link_subtext">Probatu hainbat keinu eta ikusi haietako bakoitzak zer egiten duen</string>
-  <string name="choose_tutorial_title">Aukeratu nola erabili nahi duzun SandFly</string>
+  <string name="choose_tutorial_title">Aukeratu nola erabili nahi duzun Meridian</string>
   <string name="touch_tutorial_button">Ukipenari buruzko tutoriala</string>
   <string name="keyboard_tutorial_button">Teklatuari buruzko tutoriala</string>
   <string name="using_text_boxes_title">Testu-koadroak erabiltzea</string>
@@ -951,21 +951,21 @@
   <string name="basic_typing_text_text">Testu-koadro batean zaudenean, teklatu bat irekiko da pantailaren behealdean.</string>
   <string name="typing_text_text">Mugitu hatza teklatuan. Idatzi nahi duzun hizkia entzuten duzunean, jaso hatza.\n\nProbatzeko, aktibatu beheko testu-koadroa eta idatzi zure izena.</string>
   <string name="other_ways_to_type_title">Idazteko beste modu batzuk</string>
-  <string name="other_ways_to_type_text">SandFly-en idazteko beste modu batzuk daude. Adibidez, birritan saka dezakezu letra bat idazteko.</string>
-  <string name="basic_other_ways_to_type_text">SandFly-en idazteko beste modu batzuk daude. Adibidez, birritan saka dezakezu letra bat idazteko. Aukera hori geroago aldatzeko, joan SandFly-en ezarpenak &gt; Pantailako teklatua &gt; Idazteko aukera hobetsia atalera.</string>
-  <string name="basic_other_ways_to_type_text_tts">SandFly-en idazteko beste modu batzuk daude. Adibidez, birritan saka dezakezu letra bat idazteko. Aukera hori geroago aldatzeko, joan SandFly-en ezarpenak, Pantailako teklatua eta Idazteko aukera hobetsia atalera.</string>
+  <string name="other_ways_to_type_text">Meridian-en idazteko beste modu batzuk daude. Adibidez, birritan saka dezakezu letra bat idazteko.</string>
+  <string name="basic_other_ways_to_type_text">Meridian-en idazteko beste modu batzuk daude. Adibidez, birritan saka dezakezu letra bat idazteko. Aukera hori geroago aldatzeko, joan Meridian-en ezarpenak &gt; Pantailako teklatua &gt; Idazteko aukera hobetsia atalera.</string>
+  <string name="basic_other_ways_to_type_text_tts">Meridian-en idazteko beste modu batzuk daude. Adibidez, birritan saka dezakezu letra bat idazteko. Aukera hori geroago aldatzeko, joan Meridian-en ezarpenak, Pantailako teklatua eta Idazteko aukera hobetsia atalera.</string>
   <string name="change_typing_preference_text">Aldatu idazteko hobepenak</string>
   <string name="moving_cursor_title">Kurtsorea mugitzea</string>
   <string name="moving_cursor_text">Testu-koadro bat aktibatu ondoren, hatza gora edo behera pasa dezakezu kurtsorea hizkien artean mugitzeko.\n\nEgin keinu hori beheko testu-koadroan.</string>
-  <string name="edit_box_text">Ongi etorri SandFly-era</string>
+  <string name="edit_box_text">Ongi etorri Meridian-era</string>
   <string name="selecting_text_title">Testua hautatzea</string>
   <string name="selecting_text_text">Testu-koadroan, eraman kurtsorea hautatu nahi duzun testuaren hasierara.\n\nSaka ezazu birritan eta eduki ezazu 2 hatzekin sakatuta hautapen modua abiarazteko. Ondoren, eraman kurtsorea testuaren amaierara. Sakatu testu-koadroa berriro birritan eta eduki ezazu 2 hatzekin sakatuta hautapen modua amaitzeko.\n\nProbatzeko, hautatu beheko testu-koadroan dagoen \"Ongi\" hitza.</string>
-  <string name="selecting_text_text_pre_r">Testu-koadroan, eraman kurtsorea hautatu nahi duzun testuaren hasierara.\n\nPasatu hatza behera eta gero eskuinera SandFly-en menua irekitzeko. Sakatu birritan ekintzak eta abiarazi hautapen modua. Eraman kurtsorea testuaren amaierara.\n\nIreki SandFly-en menua berriro eta sakatu birritan ekintzak hautapen modutik irteteko.\n\nHautatu beheko testu-koadroan dagoen \"Ongi\" hitza.</string>
+  <string name="selecting_text_text_pre_r">Testu-koadroan, eraman kurtsorea hautatu nahi duzun testuaren hasierara.\n\nPasatu hatza behera eta gero eskuinera Meridian-en menua irekitzeko. Sakatu birritan ekintzak eta abiarazi hautapen modua. Eraman kurtsorea testuaren amaierara.\n\nIreki Meridian-en menua berriro eta sakatu birritan ekintzak hautapen modutik irteteko.\n\nHautatu beheko testu-koadroan dagoen \"Ongi\" hitza.</string>
   <string name="copy_cut_paste_title">Kopiatu, ebaki eta itsatsi</string>
   <string name="copy_text">Testua hautatu ondoren, kopia ezazu 3 hatzekin birritan sakatuta.\n\nProbatzeko, kopiatu beheko testu-koadroko hitz bat.</string>
   <string name="cut_paste_text">Testua ebakitzeko, saka ezazu birritan eta eduki ezazu sakatuta 3 hatzekin.\n\nTestua itsasteko, saka ezazu hirutan 3 hatzekin.\n\nProbatzeko, itsatsi hitza beheko testu-koadroan.</string>
-  <string name="copy_text_pre_r">Testua hautatu ondoren, SandFly-en menuan kopia dezakezu. Pasatu hatza behera eta, ondoren, eskuinera SandFly-en menua irekitzeko. Sakatu birritan Ekintzak eta, ondoren, Kopiatu.\n\nProbatzeko, kopiatu beheko testu-koadroko hitz bat.</string>
-  <string name="cut_paste_text_pre_r">Testua kopiatu eta itsasteko, ireki SandFly-en menua eta sakatu birritan Ekintzak.\n\nItsatsi hitza beheko testu-koadroan.</string>
+  <string name="copy_text_pre_r">Testua hautatu ondoren, Meridian-en menuan kopia dezakezu. Pasatu hatza behera eta, ondoren, eskuinera Meridian-en menua irekitzeko. Sakatu birritan Ekintzak eta, ondoren, Kopiatu.\n\nProbatzeko, kopiatu beheko testu-koadroko hitz bat.</string>
+  <string name="cut_paste_text_pre_r">Testua kopiatu eta itsasteko, ireki Meridian-en menua eta sakatu birritan Ekintzak.\n\nItsatsi hitza beheko testu-koadroan.</string>
   <string name="edit_box_hint_paste_text">Itsatsi testua hemen</string>
   <string name="typo_correction_title">Berrikuspena</string>
   <string name="typo_correction_text">Testu-koadro bateko edukiaren ortografia edo gramatika egiaztatzeko, berrikuspena erabil dezakezu.\n\nEginbidea probatzeko, fokuratu ortografia-akatsak dituen beheko testu-koadroa. Ondoren, pasatu 3 hatz eskuinera, \"Berrikuspena\" aurkitzen duzun arte.</string>
@@ -1008,9 +1008,9 @@
   <string name="container_item_subtext_pre_r">Hurrengo edukiontzira joateko, pasatu hatz bat behera</string>
   <string name="container_item_exit_subtext_pre_r">Edukiontzi honetatik irteteko, pasatu hatz bat behera</string>
   <string name="voice_commands_title">Ahozko aginduak</string>
-  <string name="voice_commands_text">SandFly bizkor kontrolatzeko erabil dezakezu ahotsa.\n\nAdibidez, esan agindu bat nabigazioa aldatzeko, hurrengo goiburura joateko, testua kopiatzeko eta beste.\n\nProbatzeko, pasatu hatza eskuinera eta, ondoren, gora.</string>
+  <string name="voice_commands_text">Meridian bizkor kontrolatzeko erabil dezakezu ahotsa.\n\nAdibidez, esan agindu bat nabigazioa aldatzeko, hurrengo goiburura joateko, testua kopiatzeko eta beste.\n\nProbatzeko, pasatu hatza eskuinera eta, ondoren, gora.</string>
   <string name="using_screen_search_title">Bilaketa zuzena erabiltzea</string>
-  <string name="using_screen_search_text">Bilaketa zuzena eginbideari esker, pantailan elementu jakinak bila ditzakezu.\n\nProbatzeko, ireki SandFly-en menua 3 hatzekin sakatuta, eta bilatu \"Bilaketa zuzena\" menuan. Idatzi gako-hitz bat, hala nola \"hurrengoa\", testu hori daukaten pantailako elementuak bilatzeko.\n\nBilatu \"hurrengoa\" orain, botoi hori aurkitzeko.</string>
+  <string name="using_screen_search_text">Bilaketa zuzena eginbideari esker, pantailan elementu jakinak bila ditzakezu.\n\nProbatzeko, ireki Meridian-en menua 3 hatzekin sakatuta, eta bilatu \"Bilaketa zuzena\" menuan. Idatzi gako-hitz bat, hala nola \"hurrengoa\", testu hori daukaten pantailako elementuak bilatzeko.\n\nBilatu \"hurrengoa\" orain, botoi hori aurkitzeko.</string>
   <string name="screen_search_navigation_title">Nabigatu bilaketa zuzenaren bidez</string>
   <string name="screen_search_navigation_text">Bilaketa zuzenaren bilaketa-emaitza batetik bestera bizkor mugi zaitezke emaitza bat hautatu ondoren.\n\nHorretarako, erabili irakurketa kontrolatzeko aukerak, 3 hatz ezkerrera edo eskuinera pasatuta, eta bilatu \"Bilaketa zuzena\" izeneko elementua.\n\nProba dezagun. Behean 3 botoiko zerrenda bat dago, eta guztietan \"ekintza\" hitza agertzen da. Bilatu \"ekintza\" bilaketa zuzena erabilita eta, ondoren, nabigatu emaitzen artean.</string>
   <string name="screen_search_action_button_1_text">Ekintza 1</string>
@@ -1023,40 +1023,40 @@
   <string name="sending_messages_text">Mezu bat bidaltzeko, joan orri nagusira eta bilatu mezularitza-aplikazio bat</string>
   <string name="sending_message_tips">Bestela, Google-ren Laguntzailea zerbitzuari kontaktu bati edo zenbaki batera mezu bat bidaltzeko eska diezaiokezu</string>
   <string name="checking_notifications_title">Jakinarazpenak egiaztatzen</string>
-  <string name="checking_notifications_text_head">SandFly-ek iragarpen bat egingo du jakinarazpen bat jasotzen duzun bakoitzean.</string>
+  <string name="checking_notifications_text_head">Meridian-ek iragarpen bat egingo du jakinarazpen bat jasotzen duzun bakoitzean.</string>
   <string name="checking_notifications_step_one">Lehenik, pasatu 4 hatz beherantz jakinarazpenean sartzeko.</string>
   <string name="checking_notifications_step_two">Ondoren, pasatu hatza ezkerrera edo eskuinera jakinarazpenean nabigatzeko.</string>
   <string name="checking_notifications_text_tail">Jakinarazpenak aktibatuta dauzkaten aplikazioak ikusteko, joan Ezarpenak &gt; Jakinarazpenak atalera.</string>
   <string name="checking_notifications_text_tail_tts">Jakinarazpenak aktibatuta dauzkaten aplikazioak ikusteko, joan Ezarpenak atalera, eta sakatu Jakinarazpenak.</string>
   <string name="checking_notifications_tips">Jakinarazpenen historia ikusteko, pasatu 2 hatz pantailaren goialdetik beherantz</string>
   <string name="image_description_playground_title">Lortu irudien azalpenak</string>
-  <string name="image_description_playground_content_one">Irudi bat fokuratuta daukazula, ireki SandFly-en menua eta hautatu \"Azaldu irudia\".\n\nArgazki bat dago behean. Lortu haren azalpena.</string>
-  <string name="image_description_playground_content_two">Irudien azalpenen ezarpenak aldatzeko, joan SandFly-en ezarpenak &gt; Azalpen automatikoak atalera.</string>
-  <string name="image_description_playground_content_two_tts">Irudien azalpenen ezarpenak aldatzeko, joan SandFly-en ezarpenetako Azalpen automatikoak atalera.</string>
-  <string name="image_description_sample_image_content_description">Probako irudia. Sakatu 3 hatzekin SandFly-en menua irekitzeko eta hautatu \"Azaldu irudia\" azalpen bat entzuteko.</string>
+  <string name="image_description_playground_content_one">Irudi bat fokuratuta daukazula, ireki Meridian-en menua eta hautatu \"Azaldu irudia\".\n\nArgazki bat dago behean. Lortu haren azalpena.</string>
+  <string name="image_description_playground_content_two">Irudien azalpenen ezarpenak aldatzeko, joan Meridian-en ezarpenak &gt; Azalpen automatikoak atalera.</string>
+  <string name="image_description_playground_content_two_tts">Irudien azalpenen ezarpenak aldatzeko, joan Meridian-en ezarpenetako Azalpen automatikoak atalera.</string>
+  <string name="image_description_sample_image_content_description">Probako irudia. Sakatu 3 hatzekin Meridian-en menua irekitzeko eta hautatu \"Azaldu irudia\" azalpen bat entzuteko.</string>
   <string name="practice_gestures_title">Praktikatu keinuak</string>
   <string name="practice_keyboard_gestures_title">Praktikatu lasterbideak</string>
   <string name="pref_gesture_set_key_title">Keinu multzoa</string>
-  <string name="practice_gestures_text">Probatu SandFly-en edozein keinu pantaila honetan, keinu horrek zer egiten duen entzuteko.\n\nSakatu pantaila bi hatzekin. Jarraitu praktikatzen: bi, hiru edo lau hatz erabilita, sakatu pantaila behin, birritan edo hirutan.\n\nProbatu, baita ere, zer gertatzen den pantaila bi, hiru edo lau hatzekin birritan sakatu, eta sakatuta edukiz gero.</string>
-  <string name="practice_gestures_text_pre_r">Probatu SandFly-en edozein keinu pantaila honetan, keinu horrek zer egiten duen entzuteko.\n\nProbatu hatzarekin ondoz ondoko bi mugimendu eginda angelu zuzen bat sortzen duen edozein keinu. Adibidez, pasatu hatza behera eta gero eskuinera, hatza jaso gabe.</string>
-  <string name="practice_keyboard_gestures_text">Sakatu teklatu fisikoko tekla bat edo tekla-konbinazio bat zer egiten duen entzuteko. Irteteko, sakatu Ktrl + W edo Ihes.\n\nSandFly-en keinuak ere praktika ditzakezu hemen.</string>
+  <string name="practice_gestures_text">Probatu Meridian-en edozein keinu pantaila honetan, keinu horrek zer egiten duen entzuteko.\n\nSakatu pantaila bi hatzekin. Jarraitu praktikatzen: bi, hiru edo lau hatz erabilita, sakatu pantaila behin, birritan edo hirutan.\n\nProbatu, baita ere, zer gertatzen den pantaila bi, hiru edo lau hatzekin birritan sakatu, eta sakatuta edukiz gero.</string>
+  <string name="practice_gestures_text_pre_r">Probatu Meridian-en edozein keinu pantaila honetan, keinu horrek zer egiten duen entzuteko.\n\nProbatu hatzarekin ondoz ondoko bi mugimendu eginda angelu zuzen bat sortzen duen edozein keinu. Adibidez, pasatu hatza behera eta gero eskuinera, hatza jaso gabe.</string>
+  <string name="practice_keyboard_gestures_text">Sakatu teklatu fisikoko tekla bat edo tekla-konbinazio bat zer egiten duen entzuteko. Irteteko, sakatu Ktrl + W edo Ihes.\n\nMeridian-en keinuak ere praktika ditzakezu hemen.</string>
   <string name="button_1">1. botoia</string>
   <string name="button_2">2. botoia</string>
   <string name="button_3">3. botoia</string>
   <string name="button_4">4. botoia</string>
   <string name="activated_view">Aktibatu da %1$s</string>
-  <string name="talkback_inactive_title">SandFly desaktibatuta dago</string>
-  <string name="talkback_inactive_warning_message">Tutorialak SandFly aktibatuta dagoenean funtzionatzen du hoberen. Aldaketa hori egiteko, joan ezarpenetara.\n\nSandFly desaktibatuta dagoela aurrera egin nahi baduzu, baliteke tutorialaren zati batzuek ongi ez funtzionatzea.</string>
+  <string name="talkback_inactive_title">Meridian desaktibatuta dago</string>
+  <string name="talkback_inactive_warning_message">Tutorialak Meridian aktibatuta dagoenean funtzionatzen du hoberen. Aldaketa hori egiteko, joan ezarpenetara.\n\nMeridian desaktibatuta dagoela aurrera egin nahi baduzu, baliteke tutorialaren zati batzuek ongi ez funtzionatzea.</string>
   <string name="do_not_show_again_check_box">Ez erakutsi berriro</string>
   <string name="talkback_inactive_warning_positive_button">Egin aurrera halere</string>
   <string name="talkback_inactive_go_to_settings_button">Joan Ezarpenak atalera</string>
   <string name="talkback_inactive_stay_in_tutorial_button">Gelditu tutorialean</string>
   <string name="talkback_inactive_exit_tutorial_button">Irten tutorialetik</string>
   <string name="talkback_inactive_not_now_button">Orain ez</string>
-  <string name="talkback_inactive_message_practice_gestures">Keinuak praktikatzeko, aktibatu SandFly</string>
-  <string name="talkback_inactive_message_image_description">Irudien azalpenak eskuratzen saiatzeko, aktibatu SandFly</string>
+  <string name="talkback_inactive_message_practice_gestures">Keinuak praktikatzeko, aktibatu Meridian</string>
+  <string name="talkback_inactive_message_image_description">Irudien azalpenak eskuratzen saiatzeko, aktibatu Meridian</string>
   <string name="talkback_inactive_close_tutorial_button">Itxi tutoriala</string>
-  <string name="wear_new_feature_page_title">Ongi etorri SandFly-en bertsio eguneratura</string>
+  <string name="wear_new_feature_page_title">Ongi etorri Meridian-en bertsio eguneratura</string>
   <string name="wear_new_feature_page_content">Akats batzuk konpondu ditugu, eta fokua mugitzeko modua aldatu</string>
   <string name="wear_new_feature_page_button_content_description">Amaitu</string>
   <string name="watch_remote_intent_success_confirmation_text">Ireki da telefonoan</string>
@@ -1132,7 +1132,7 @@
   <string name="confirm_download_all_image_captioning_message">Azalpen labur bat entzungo duzu aplikazio bateragarrietan irudi edo ikono bat fokuratzean</string>
   <string name="confirm_download_checkbox_text">Ez erakutsi berriro</string>
   <string name="confirm_download_positive_button_text">Deskargatu</string>
-  <string name="confirm_download_negative_button_hint">SandFly-ek irudietako testua azaltzen jarrai dezake</string>
+  <string name="confirm_download_negative_button_hint">Meridian-ek irudietako testua azaltzen jarrai dezake</string>
   <string name="downloading_icon_detection_hint">Ikonoen azalpen automatikoak deskargatzen</string>
   <string name="download_icon_detection_successful_hint">Deskargatu dira ikonoen azalpenak</string>
   <string name="download_icon_detection_failed_hint">Ikonoen azalpen automatikoak ezin dira deskargatu</string>
@@ -1154,14 +1154,14 @@
   <string name="delete_icon_detection_dialog_title">Ikonoen azalpen automatikoak ezabatu nahi dituzu?</string>
   <string name="delete_image_description_dialog_title">Irudien azalpen automatikoak ezabatu nahi dituzu?</string>
   <string name="delete_all_image_captioning_dialog_title">Irudi eta ikonoen azalpen automatikoak ezabatu nahi dituzu?</string>
-  <string name="delete_dialog_message">Azalpenak berriro lortzeko, deskargatu eginbide hori SandFly-en ezarpenetik</string>
-  <string name="delete_all_dialog_message">Ikono eta irudien azalpen automatikoak ezabatuko dira.\n\nGeroago azalpenak berriro lortu nahi badituzu, deskargatu eginbide horiek SandFly-en ezarpenetan.</string>
+  <string name="delete_dialog_message">Azalpenak berriro lortzeko, deskargatu eginbide hori Meridian-en ezarpenetik</string>
+  <string name="delete_all_dialog_message">Ikono eta irudien azalpen automatikoak ezabatuko dira.\n\nGeroago azalpenak berriro lortu nahi badituzu, deskargatu eginbide horiek Meridian-en ezarpenetan.</string>
   <string name="delete_dialog_positive_button_text">Ezabatu</string>
   <string name="delete_dialog_negative_button_text">Utzi</string>
   <string name="delete_icon_description_hint">Ezabatu dira ikonoen azalpen automatikoak</string>
   <string name="delete_image_description_hint">Ezabatu dira irudien azalpen automatikoak</string>
   <string name="delete_all_image_captioning_hint">Ezabatu dira irudi eta ikonoen azalpen automatikoak</string>
-  <string name="gemini_enable_dialog_title">Erabili Gemini SandFly-en</string>
+  <string name="gemini_enable_dialog_title">Erabili Gemini Meridian-en</string>
   <string name="gemini_disable_dialog_message">Gemini bidez pantaila ulertzea</string>
   <string name="disable_gemini_dialog_subtext">Aktiba ezazu Gemini bidez pantaila ulertzeko aukera gaitzeko</string>
   <string name="gemini_error_message">Arazoren bat izan da. Saiatu berriro.</string>
@@ -1221,21 +1221,21 @@
   <string name="browse_mode_off_hint">Arakatze modua desaktibatuta</string>
   <string name="browse_mode_double_trigger_modifier">%1$s %1$s</string>
   <string name="title_smart_browse_mode">Arakatze modu adimenduna</string>
-  <string name="summary_smart_browse_mode">Arakatze modua automatikoki aktibatzen edo desaktibatzen da, fokuratuta daukazun elementuaren arabera. Horrela, idatzitakoaren fokuratzea eta SandFly-en fokuratzea sinkronizatu egiten dira.</string>
+  <string name="summary_smart_browse_mode">Arakatze modua automatikoki aktibatzen edo desaktibatzen da, fokuratuta daukazun elementuaren arabera. Horrela, idatzitakoaren fokuratzea eta Meridian-en fokuratzea sinkronizatu egiten dira.</string>
   <string name="typing_echo_change_visual_feedback">Tekla fisiko bakoitza entzuteko aukera: %1$s</string>
-  <string name="talkback_turn_off_title">SandFly desaktibatu nahi duzu?</string>
+  <string name="talkback_turn_off_title">Meridian desaktibatu nahi duzu?</string>
   <string name="talkback_turn_off_button">Desaktibatu</string>
   <string name="talkback_keep_on_button">Mantendu aktibatuta</string>
   <string name="talkback_speech_bubble_label">@string/talkback_label</string>
   <string name="close_string">Itxi</string>
-  <string name="talkback_label">SandFly</string>
+  <string name="talkback_label">Meridian</string>
     <string name="title_pref_tts_engine">Testua ahots bihurtzeko motorra</string>
     <string name="title_pref_system_tts_settings">Sistemaren testua ahots bihurtzeko ezarpenak</string>
     <string name="title_selector_switch_tts_engine">Hizketa-motorra</string>
     <string name="summary_selector_switch_tts_engine">Aldatu instalatutako hizketa-motor batetik bestera</string>
     <string name="title_selector_voice_profile">Ahots-profila</string>
     <string name="title_pref_voice_profiles">Ahots-profilak</string>
-    <string name="voice_profile_default">SandFly-en lehenetsia</string>
+    <string name="voice_profile_default">Meridian-en lehenetsia</string>
     <string name="voice_profile_in_use">Erabiltzen ari dena: <xliff:g id="name" example="Reading">%1$s</xliff:g></string>
     <string name="spoken_language_unavailable_with_profile">Hitz egiteko hizkuntza ez dago erabilgarri ahots-profil bat erabili bitartean</string>
     <string name="speech_engine_unavailable_with_profile">Hizketa-motorra ez dago erabilgarri ahots-profil bat erabili bitartean</string>
@@ -1266,10 +1266,10 @@
     <string name="voice_profile_delete">Ezabatu</string>
     <string name="summary_pref_tts_engine_default">Sistemaren lehenetsia</string>
     <string name="title_pref_speech_pitch">Hizketaren tonua</string>
-    <string name="battery_optimization_notification_title">Bateria-optimizazioak SandFly geldi dezake</string>
-    <string name="battery_optimization_notification_text">Telefono honetan, bateria-aurreztaileak SandFly geldi dezake pantaila itzali ondoren, eta, beraz, ez du hitz egingo berrabiarazi arte. Sakatu bateria-optimizazioa irekitzeko, aukeratu Aplikazio guztiak, bilatu SandFly eta aukeratu Ez optimizatu.</string>
+    <string name="battery_optimization_notification_title">Bateria-optimizazioak Meridian geldi dezake</string>
+    <string name="battery_optimization_notification_text">Telefono honetan, bateria-aurreztaileak Meridian geldi dezake pantaila itzali ondoren, eta, beraz, ez du hitz egingo berrabiarazi arte. Sakatu bateria-optimizazioa irekitzeko, aukeratu Aplikazio guztiak, bilatu Meridian eta aukeratu Ez optimizatu.</string>
     <string name="title_pref_mute_speech_while_recording">Isilik grabatu bitartean</string>
-    <string name="summary_pref_mute_speech_while_recording">Aplikazio batek entzungailurik konektatu gabe grabatzen duen bitartean, SandFly-ek zure keinu, tekla eta idazketei erantzuteko soilik hitz egiten du, eta isilik geratzen da jakinarazpenak eta antzekoak iristean, graba ez daitezen.</string>
+    <string name="summary_pref_mute_speech_while_recording">Aplikazio batek entzungailurik konektatu gabe grabatzen duen bitartean, Meridian-ek zure keinu, tekla eta idazketei erantzuteko soilik hitz egiten du, eta isilik geratzen da jakinarazpenak eta antzekoak iristean, graba ez daitezen.</string>
     <string name="title_pref_switch_languages">Aldatu hizkuntza automatikoki</string>
     <string name="title_pref_switch_dialects">Aldatu dialektoa automatikoki</string>
     <string name="category_collapsed">Tolestuta</string>
@@ -1281,7 +1281,7 @@
     <string name="template_battery_level_unknown">Bateria-maila ezezaguna</string>
     <string name="value_charger_connected">Kargagailua konektatuta</string>
     <string name="title_pref_screen_announcements">Pantaila piztea eta itzaltzea</string>
-    <string name="summary_pref_screen_announcements">Aukeratu SandFly-ek zer esaten duen pantaila itzali edo piztean eta telefonoa desblokeatzean</string>
+    <string name="summary_pref_screen_announcements">Aukeratu Meridian-ek zer esaten duen pantaila itzali edo piztean eta telefonoa desblokeatzean</string>
     <string name="title_screen_announcements_screen_off">Pantaila itzaltzean</string>
     <string name="title_screen_announcements_screen_on">Pantaila piztean</string>
     <string name="title_screen_announcements_unlock">Telefonoa desblokeatzean</string>
@@ -1296,7 +1296,7 @@
     <string name="title_pref_navigation">Nabigazioa</string>
     <string name="title_pref_category_more">Gehiago</string>
     <string name="title_pref_reserve_vibration_watch_gestures">Gorde keinuak Vibration Watch-erako</string>
-    <string name="summary_pref_reserve_vibration_watch_gestures">SandFly-ek ez ditu kudeatuko bi hatzekin behin eta birritan sakatzeko keinuak, Samsung Vibration Watch-ek erabil ditzan. Gaitu Vibration Watch erlojuaren erabilerraztasun-ezarpenetan.</string>
+    <string name="summary_pref_reserve_vibration_watch_gestures">Meridian-ek ez ditu kudeatuko bi hatzekin behin eta birritan sakatzeko keinuak, Samsung Vibration Watch-ek erabil ditzan. Gaitu Vibration Watch erlojuaren erabilerraztasun-ezarpenetan.</string>
     <string name="shortcut_reserved_for_vibration_watch">Vibration Watch-erako gordeta Ezarpen aurreratuak atalean</string>
     <string name="title_pref_speakerphone_away_from_ear">Bozgorailua belarritik urruntzean</string>
     <string name="summary_pref_speakerphone_away_from_ear">Dei batean, bozgorailura aldatzen da telefonoa belarritik urruntzen duzunean, eta entzungailura itzultzen da berriro belarrira hurbiltzen duzunean.</string>
@@ -1310,10 +1310,10 @@
     <string name="phonetic_letters_mode_instead_of_letter">Hizkiaren ordez; adibidez, \"hotel\"</string>
     <string name="title_pref_emoji_speech">Emojiak</string>
     <string name="emoji_speech_engine">Hizketa-motorrak irakurrita</string>
-    <string name="emoji_speech_names">SandFly-ek irakurrita</string>
+    <string name="emoji_speech_names">Meridian-ek irakurrita</string>
     <string name="emoji_speech_none">Bat ere ez</string>
     <string name="summary_selector_menu_emoji">Aldatu emojiak irakurtzeko modua</string>
-    <string name="emoji_speech_state">Emojiak: <xliff:g example="Read by SandFly" id="state">%1$s</xliff:g></string>
+    <string name="emoji_speech_state">Emojiak: <xliff:g example="Read by Meridian" id="state">%1$s</xliff:g></string>
     <string name="title_pref_emoji_repeat_count">Zenbatu errepikatutako emojiak</string>
     <string name="emoji_repeat_count_off">Desaktibatuta</string>
     <string name="emoji_repeat_count_2">2 edo gehiago</string>
@@ -1332,7 +1332,7 @@
     <string name="summary_pref_speak_volume_changes">Esan bolumen berria bolumen-botoiak sakatu ondoren</string>
     <string name="title_pref_speak_notifications">Irakurri ozen jakinarazpenak</string>
     <string name="summary_pref_speak_notifications">Irakurri ozen jakinarazpen berriak iristen direnean. Sarrerako deiak beti irakurtzen dira.</string>
-    <string name="title_pref_notification_list">Erabili SandFly-en jakinarazpen-zerrenda</string>
+    <string name="title_pref_notification_list">Erabili Meridian-en jakinarazpen-zerrenda</string>
     <string name="title_pref_notification_parts">Jakinarazpenen xehetasunak</string>
     <string name="notification_part_title">Izenburua</string>
     <string name="notification_part_text">Testua</string>
@@ -1359,7 +1359,7 @@
     </plurals>
     <string name="edge_gestures_title">Ertzak</string>
     <string name="title_pref_audio_output_device">Audio-irteerako gailua</string>
-    <string name="dialog_title_audio_output_device">Aukeratu non erreproduzitu SandFly-en audioa</string>
+    <string name="dialog_title_audio_output_device">Aukeratu non erreproduzitu Meridian-en audioa</string>
     <string name="value_audio_output_device_default">Sistemaren lehenetsia</string>
     <string name="value_audio_output_device_speaker">Telefonoaren bozgorailua</string>
     <string name="value_audio_output_device_bluetooth_or_wired">Konektatutako Bluetooth edo kable bidezko gailua</string>
@@ -1372,9 +1372,9 @@
     <string name="title_pref_speaker_devices">Telefonoaren bozgorailua gailu hauekin</string>
     <string name="summary_pref_speaker_devices_none">Bat ere ez</string>
     <string name="summary_pref_speaker_devices_no_devices">Ez da Bluetooth edo kable bidezko gailurik konektatu oraindik</string>
-    <string name="pref_reduce_window_delay_summary">SandFly-ek bizkorrago irakurtzen ditu pantaila berriak animazioak desaktibatuta daudenean. Telefono osoko animazioak desaktibatzen ditu honek.</string>
+    <string name="pref_reduce_window_delay_summary">Meridian-ek bizkorrago irakurtzen ditu pantaila berriak animazioak desaktibatuta daudenean. Telefono osoko animazioak desaktibatzen ditu honek.</string>
     <string name="dialog_message_detailed_ai_description">Hautatutako irudiak Google-ren Gemini API-ra bidaltzen dira azal daitezen. Gailuko AA aktibatuta badago, telefono honetan azaltzen dira eta ez dira bidaltzen.\n\nDoako API gako batekin, Google-k jasotzen duena gorde dezake, bere produktuak hobetzeko erabil dezake eta pertsonek berrikus dezakete. AA generatiboa esperimentala da; beraz, akatsak egingo ditu. <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g> aplikatzen dira.</string>
-    <string name="dialog_message_detailed_ai_promotion">Irudien azalpen xehatuek AA generatiboa erabiltzen dute. Hautatutako irudiak Google-ren Gemini API-ra bidaltzen dira azal daitezen. Gailuko AA aktibatuta badago, telefono honetan azaltzen dira eta ez dira bidaltzen.\n\nDoako API gako batekin, Google-k jasotzen duena gorde dezake, bere produktuak hobetzeko erabil dezake eta pertsonek berrikus dezakete. AA generatiboa esperimentala da; beraz, akatsak egingo ditu. Irudien azalpen xehatuak edonoiz desaktiba ditzakezu SandFly-en ezarpenetan.\n\n<xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g> aplikatzen dira.</string>
+    <string name="dialog_message_detailed_ai_promotion">Irudien azalpen xehatuek AA generatiboa erabiltzen dute. Hautatutako irudiak Google-ren Gemini API-ra bidaltzen dira azal daitezen. Gailuko AA aktibatuta badago, telefono honetan azaltzen dira eta ez dira bidaltzen.\n\nDoako API gako batekin, Google-k jasotzen duena gorde dezake, bere produktuak hobetzeko erabil dezake eta pertsonek berrikus dezakete. AA generatiboa esperimentala da; beraz, akatsak egingo ditu. Irudien azalpen xehatuak edonoiz desaktiba ditzakezu Meridian-en ezarpenetan.\n\n<xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g> aplikatzen dira.</string>
     <string name="dialog_message_screen_overview_promotion">Pantailaren argazki bat Google-ren Gemini API-ra bidaltzen da azal dadin, eta zenbait segundo behar ditu. Gailuko AA aktibatuta badago, telefono honetan azaltzen da eta ez da bidaltzen.\n\nDoako API gako batekin, Google-k jasotzen duena gorde dezake, bere produktuak hobetzeko erabil dezake eta pertsonek berrikus dezakete. AA generatiboa esperimentala da; beraz, akatsak egingo ditu. <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g> aplikatzen dira.</string>
     <string name="shortcut_title_open_app">Ireki aplikazioa</string>
     <string name="shortcut_open_app">Ireki <xliff:g id="app_name" example="Gmail">%1$s</xliff:g></string>
@@ -1393,7 +1393,7 @@
     <string name="value_rotor_step_45">45 gradu</string>
     <string name="value_rotor_step_60">60 gradu</string>
     <string name="title_pref_low_latency_audio">Latentzia txikiko audioa</string>
-    <string name="summary_pref_low_latency_audio">Erreproduzitu SandFly-en soinuak eta hizketa telefonoaren audio-bide bizkorrenetik, lehenago entzuteko. Hizketa edo soinuak eteten badira edo gaizki entzuten badira, desaktibatu.</string>
+    <string name="summary_pref_low_latency_audio">Erreproduzitu Meridian-en soinuak eta hizketa telefonoaren audio-bide bizkorrenetik, lehenago entzuteko. Hizketa edo soinuak eteten badira edo gaizki entzuten badira, desaktibatu.</string>
     <string name="value_focus_delay_200ms_default">0,2 segundo (lehenetsia)</string>
     <string name="value_focus_delay_300ms">0,3 segundo</string>
     <string name="title_pref_lift_to_activate">Aktibatzeko, altxatu</string>
@@ -1405,12 +1405,12 @@
     <string name="title_pref_wrap_around">Nabigazio ziklikoa</string>
     <string name="summary_pref_wrap_around">Azken elementutik aurrera eginez gero, lehenengora joaten da, eta lehenengotik atzera eginez gero, azkenera. Desaktibatuta dagoenean, soinu bat erreproduzitzen da amaieran.</string>
     <string name="title_pref_fix_stuck_touch_exploration">Konpondu blokeatutako ukipen bidezko arakatzea</string>
-    <string name="summary_pref_fix_stuck_touch_exploration_no_dump">DUMP baimenik gabe, SandFly-ek ukipen bidezko arakatzea blokeatuta egon daitekeela esan dezake soilik. Konpon dezan, exekutatu hau: adb shell pm grant <xliff:g id="package" example="fyi.quin.backtalk">%1$s</xliff:g> android.permission.DUMP</string>
+    <string name="summary_pref_fix_stuck_touch_exploration_no_dump">DUMP baimenik gabe, Meridian-ek ukipen bidezko arakatzea blokeatuta egon daitekeela esan dezake soilik. Konpon dezan, exekutatu hau: adb shell pm grant <xliff:g id="package" example="fyi.quin.backtalk">%1$s</xliff:g> android.permission.DUMP</string>
     <string name="stuck_touch_exploration_fixing">Ukipen bidezko arakatzea konpontzen</string>
     <string name="stuck_touch_exploration_fixed">Konpondu da ukipen bidezko arakatzea</string>
     <string name="stuck_touch_exploration_not_fixed">Ukipen bidezko arakatzea blokeatuta dago oraindik. Konpontzeko, berrabiarazi telefonoa.</string>
     <string name="stuck_touch_exploration_restart">Baliteke ukipen bidezko arakatzea blokeatuta egotea. Konpontzeko, berrabiarazi telefonoa.</string>
-    <string name="stuck_touch_exploration_grant_dump">Baliteke ukipen bidezko arakatzea blokeatuta egotea. Konpontzeko, berrabiarazi telefonoa, edo eman DUMP baimena SandFly-i ADB bidez, hark konpon dezan.</string>
+    <string name="stuck_touch_exploration_grant_dump">Baliteke ukipen bidezko arakatzea blokeatuta egotea. Konpontzeko, berrabiarazi telefonoa, edo eman DUMP baimena Meridian-i ADB bidez, hark konpon dezan.</string>
     <string name="title_pref_window_names">Leihoen izenak</string>
     <string name="window_names_always">Beti</string>
     <string name="window_names_until_first_item">Beti, lehen elementuak etenda</string>
@@ -1441,7 +1441,7 @@
     <string name="template_list_position"><xliff:g id="position" example="2">%1$d</xliff:g>/<xliff:g id="count" example="3">%2$d</xliff:g> posizioa</string>
     <string name="template_item_details_order_picked_up"><xliff:g id="detail" example="Name">%1$s</xliff:g> hartu da. <xliff:g id="position" example="Position 1 of 3">%2$s</xliff:g></string>
     <string name="template_item_details_order_dropped"><xliff:g id="detail" example="Name">%1$s</xliff:g> utzi da. <xliff:g id="position" example="Position 2 of 3">%2$s</xliff:g></string>
-    <string name="item_details_order_footer">SandFly-ek ordena honetan esaten ditu elementuen xehetasunak. Aldatzeko, eduki sakatuta xehetasun bat eta arrastatu gora edo behera. SandFly aktibatuta dagoela, sakatu birritan eta eduki sakatuta, eta arrastatu. Eraman gora eta Eraman behera ekintzak ere erabil ditzakezu.</string>
+    <string name="item_details_order_footer">Meridian-ek ordena honetan esaten ditu elementuen xehetasunak. Aldatzeko, eduki sakatuta xehetasun bat eta arrastatu gora edo behera. Meridian aktibatuta dagoela, sakatu birritan eta eduki sakatuta, eta arrastatu. Eraman gora eta Eraman behera ekintzak ere erabil ditzakezu.</string>
     <string name="title_pref_speak_items_before_scroll">Irakurri ozen elementuak ikusgai egon aurretik</string>
     <string name="gemini_error_api_key">Gemini-k ez du onartu API gakoa. Egiaztatu gakoa Azalpen automatikoak ataleko ezarpenetan.</string>
     <string name="gemini_error_quota">Gemini-ren API gakoaren erabilera-mugara iritsi zara. Saiatu berriro geroago.</string>
@@ -1465,11 +1465,11 @@
         <item>@string/speech_stream_call</item>
     </string-array>
     <string name="title_pref_play_installer">Agertu Google Play-tik instalatuta</string>
-    <string name="summary_pref_play_installer">Beste aplikazioei jakinarazten die SandFly Google Play-tik instalatu dela. Aplikazio batzuek (adibidez, banku-aplikazio batzuek) beste edozein iturburutatik instalatutako erabilerraztasun-zerbitzuak desaktibatzen dituzte. Shizuku behar du, eta SandFly-ren jatorriari buruz aplikazioei esaten zaiena soilik aldatzen du.</string>
-    <string name="summary_pref_play_installer_pending">Aktibatuta, baina Google Play ez dago oraindik instalatzaile gisa erregistratuta. SandFly-k ezartzen du Shizuku erabilgarri dagoenean.</string>
+    <string name="summary_pref_play_installer">Beste aplikazioei jakinarazten die Meridian Google Play-tik instalatu dela. Aplikazio batzuek (adibidez, banku-aplikazio batzuek) beste edozein iturburutatik instalatutako erabilerraztasun-zerbitzuak desaktibatzen dituzte. Shizuku behar du, eta Meridian-ren jatorriari buruz aplikazioei esaten zaiena soilik aldatzen du.</string>
+    <string name="summary_pref_play_installer_pending">Aktibatuta, baina Google Play ez dago oraindik instalatzaile gisa erregistratuta. Meridian-k ezartzen du Shizuku erabilgarri dagoenean.</string>
     <string name="notification_list_show_all">Erakutsi guztiak</string>
     <string name="notification_list_show_less">Erakutsi gutxiago</string>
-    <string name="title_pref_quick_settings">Erabili SandFly-ren ezarpen azkarrak</string>
+    <string name="title_pref_quick_settings">Erabili Meridian-ren ezarpen azkarrak</string>
     <string name="title_pref_quick_settings_items">Ezarpen bizkorreko panela</string>
     <string name="quick_settings_title">Ezarpen bizkorrak</string>
     <string name="quick_settings_wifi">Wifia</string>
@@ -1605,5 +1605,5 @@
     <string name="settings_export_done">Ezarpenak esportatu dira. API gakoak ez dira sartzen</string>
     <string name="settings_export_failed">Ezin izan dira ezarpenak esportatu</string>
     <string name="settings_import_done">Ezarpenak inportatu dira</string>
-    <string name="settings_import_failed">Fitxategi hau ez da SandFly edo Backtalk ezarpen fitxategi bat, edo ezin izan da irakurri</string>
+    <string name="settings_import_failed">Fitxategi hau ez da Meridian edo Backtalk ezarpen fitxategi bat, edo ezin izan da irakurri</string>
 </resources>

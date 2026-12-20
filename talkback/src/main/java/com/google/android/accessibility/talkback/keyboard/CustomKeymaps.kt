@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -20,7 +20,7 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 
-/** A keymap the user made: any shortcuts, with or without the SandFly key. */
+/** A keymap the user made: any shortcuts, with or without the Meridian key. */
 data class CustomKeymap(
   val id: String,
   val name: String,
@@ -41,16 +41,16 @@ data class CustomKeymap(
   val originalPersisterPrefix: String
     get() = PREFIX + id + "_original"
 
-  /** Where its SandFly key, which can be any, is saved. */
+  /** Where its Meridian key, which can be any, is saved. */
   val sandFlyKeyPref: String
     get() = SANDFLY_KEY + id
 
-  /** The SandFly key chosen for this keymap, or Meta. */
-  fun sandFlyKey(context: Context): SandFlyKey =
-    if (fixedKeys) SandFlyKey.CAPS_LOCK else SandFlyKey.fromValue(
+  /** The Meridian key chosen for this keymap, or Meta. */
+  fun sandFlyKey(context: Context): MeridianKey =
+    if (fixedKeys) MeridianKey.CAPS_LOCK else MeridianKey.fromValue(
       context,
       SharedPreferencesUtils.getSharedPreferences(context).getString(sandFlyKeyPref, null),
-    ) ?: SandFlyKey.META
+    ) ?: MeridianKey.META
 
   companion object {
     const val VALUE_PREFIX = "custom_keymap:"
@@ -106,7 +106,7 @@ object CustomKeymaps {
     context: Context,
     name: String,
     usesSequences: Boolean,
-    sandFlyKey: SandFlyKey,
+    sandFlyKey: MeridianKey,
     shortcuts: Map<String, KeyCombo>,
     arrowsNavigate: Boolean = false,
     fixedKeys: Boolean = false,
@@ -133,7 +133,7 @@ object CustomKeymaps {
 
   @JvmStatic
   fun createBlank(context: Context, name: String): CustomKeymap =
-    create(context, name, false, SandFlyKey.CAPS_LOCK, emptyMap(), fixedKeys = true)
+    create(context, name, false, MeridianKey.CAPS_LOCK, emptyMap(), fixedKeys = true)
 
   @JvmStatic
   fun rename(context: Context, keymap: CustomKeymap, name: String) {

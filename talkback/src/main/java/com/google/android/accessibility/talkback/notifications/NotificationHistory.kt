@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -20,7 +20,7 @@ import androidx.annotation.MainThread
 
 /**
  * The notifications that arrived lately, read or not, with why each was not read. It is kept in
- * memory only, so it is gone when SandFly stops, and holds at most [MAX] notifications.
+ * memory only, so it is gone when Meridian stops, and holds at most [MAX] notifications.
  */
 object NotificationHistory {
   const val MAX = 100

@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -50,7 +50,7 @@ import java.util.TimeZone
 /**
  * Speech at set times: the time, every so often, and a summary of the notifications once a day.
  * The alarms are set again after each one and when the settings change. A day's summary whose alarm is
- * lost — SandFly restarting across it, for one — is read when the engine next runs that day,
+ * lost — Meridian restarting across it, for one — is read when the engine next runs that day,
  * once, instead of being dropped.
  */
 class SpokenSchedules(

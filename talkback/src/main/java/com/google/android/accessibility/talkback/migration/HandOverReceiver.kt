@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -24,7 +24,7 @@ import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.libraries.accessibility.utils.log.LogUtils
 
 /**
- * Turns SandFly off when Meridian says it is on, so two screen readers never speak at once.
+ * Turns Meridian off when Meridian says it is on, so two screen readers never speak at once.
  *
  * Any app can send the broadcast, so it only acts when Meridian, signed with its own key, is
  * installed and is an enabled accessibility service.

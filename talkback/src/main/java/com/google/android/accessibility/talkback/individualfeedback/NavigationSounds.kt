@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -19,9 +19,9 @@ package com.google.android.accessibility.talkback.individualfeedback
 import com.google.android.accessibility.talkback.R
 
 /**
- * Sounds for reading controls, edge gestures, the insertion point and grid rows. SandFly has no
+ * Sounds for reading controls, edge gestures, the insertion point and grid rows. Meridian has no
  * sounds of its own for them: each plays only the sound a sound theme gives it. The edge gesture
- * middle and top have SandFly vibrations; the others vibrate only with a theme's vibration.
+ * middle and top have Meridian vibrations; the others vibrate only with a theme's vibration.
  */
 object NavigationSounds {
   /** The ID that stands for each sound, by the name of its theme sound and sound switch. */
@@ -38,7 +38,7 @@ object NavigationSounds {
       "column_wrap_back" to R.id.column_wrap_back,
     )
 
-  /** The sounds with a SandFly vibration, by sound name, with the vibration's resource name. */
+  /** The sounds with a Meridian vibration, by sound name, with the vibration's resource name. */
   val PATTERNS: Map<String, String> =
     SOUNDS.keys.associateWith { "${it}_pattern" }
 

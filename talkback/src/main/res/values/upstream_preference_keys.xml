@@ -291,7 +291,7 @@
   <bool name="pref_selector_typing_focus_latency_default">false</bool>
   <bool name="pref_selector_touch_focus_latency_default">false</bool>
   <bool name="pref_show_context_menu_send_feedback_default">true</bool>
-  <bool name="pref_show_context_menu_clipboard_history_default">false</bool>
+  <bool name="pref_show_context_menu_clipboard_history_default">true</bool>
   <bool name="pref_show_context_menu_recognize_screen_default">true</bool>
   <bool name="pref_show_context_menu_screen_recognition_app_default">true</bool>
   <bool name="pref_show_context_menu_braille_display_settings_default">false</bool>

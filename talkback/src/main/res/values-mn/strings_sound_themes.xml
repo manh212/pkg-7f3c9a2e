@@ -3,8 +3,8 @@
     <string name="title_pref_sound_themes">Дууны загварууд</string>
     <string name="summary_pref_sound_themes">Дуу, чичиргээний багц, тусдаа дууг өөрийн дуугаар солих, «Удирдлагын дуу ба чичиргээ» болон 3D аудио.</string>
     <string name="sound_themes_installed_category">Суулгасан загварууд</string>
-    <string name="sound_theme_backtalk">SandFly</string>
-    <string name="sound_theme_backtalk_description">SandFly-н өөрийн дуу, чичиргээ болон таны өөрийн дуунууд.</string>
+    <string name="sound_theme_backtalk">Meridian</string>
+    <string name="sound_theme_backtalk_description">Meridian-н өөрийн дуу, чичиргээ болон таны өөрийн дуунууд.</string>
     <string name="sound_theme_in_use">Ашиглаж байна</string>
     <string name="sound_theme_by">Зохиогч: <xliff:g id="author" example="Bryan Smart">%1$s</xliff:g></string>
     <string name="sound_theme_license">Лиценз: <xliff:g id="license" example="GPL-2.0">%1$s</xliff:g></string>
@@ -28,16 +28,16 @@
         <item quantity="one">Загварыг <xliff:g id="count" example="1">%d</xliff:g> дуугаар хадгалсан.</item>
         <item quantity="other">Загварыг <xliff:g id="count" example="13">%d</xliff:g> дуутай хадгалсан.</item>
     </plurals>
-    <string name="sound_theme_export_failed">SandFly сэдвийн файлыг хадгалж чадсангүй.</string>
+    <string name="sound_theme_export_failed">Meridian сэдвийн файлыг хадгалж чадсангүй.</string>
     <string name="sound_theme_no_picker">Энэ төхөөрөмж дээр файл сонгох програм байхгүй байна.</string>
     <string name="sound_theme_settings_category"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g>-ийн тохиргоо</string>
     <string name="title_pref_theme_sounds">Дуунууд</string>
     <string name="summary_pref_theme_sounds">Энэ загварын дууг өөрийн дууны файлаар солино уу.</string>
     <string name="sound_themes_install_category">Загвар суулгах</string>
     <string name="title_pref_sound_theme_install_file">Файлаас</string>
-    <string name="summary_pref_sound_theme_install_file">Загварын файл нь ZIP файл. Үүнийг өөр аппаас SandFly-р нээх эсвэл SandFly руу хуваалцаж бас болно.</string>
+    <string name="summary_pref_sound_theme_install_file">Загварын файл нь ZIP файл. Үүнийг өөр аппаас Meridian-р нээх эсвэл Meridian руу хуваалцаж бас болно.</string>
     <string name="title_pref_sound_theme_install_link">Холбоосоос</string>
-    <string name="summary_pref_sound_theme_install_link">Загварын файл эсвэл загвар агуулсан GitHub репозиторын холбоос. Хөтчөөс SandFly руу холбоос хуваалцаж бас болно.</string>
+    <string name="summary_pref_sound_theme_install_link">Загварын файл эсвэл загвар агуулсан GitHub репозиторын холбоос. Хөтчөөс Meridian руу холбоос хуваалцаж бас болно.</string>
     <string name="title_pref_sound_theme_install_source">Эх сурвалжаас</string>
     <string name="summary_pref_sound_theme_install_source">GitHub, GitLab, Codeberg, Gitea эсвэл Bitbucket дээрх репозитор дахь загвар файлууд.</string>
     <string name="sound_theme_sources">Дууны загварын эх сурвалж</string>
@@ -56,15 +56,15 @@
     <string name="sound_theme_installed"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> суулгасан.</string>
     <string name="sound_theme_installed_in_use"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g>-г суулгалаа. Одоо ашиглагдаж байна.</string>
     <string name="sound_theme_install_nothing">Суулгах дууны сэдэв алга.</string>
-    <string name="sound_theme_install_not_a_theme">Энэ нь SandFly ашиглаж чадах дууны загвар биш: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>.</string>
-    <string name="sound_theme_install_failed">SandFly дууны сэдвийг суулгаж чадсангүй. <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
+    <string name="sound_theme_install_not_a_theme">Энэ нь Meridian ашиглаж чадах дууны загвар биш: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>.</string>
+    <string name="sound_theme_install_failed">Meridian дууны сэдвийг суулгаж чадсангүй. <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
     <string name="sound_theme_install_https_only">Дууны сэдвүүдийн холбоос https-ээр эхлэх ёстой.</string>
     <string name="title_pref_theme_sounds_of"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g>-ын дуунууд</string>
-    <string name="title_pref_theme_sounds_reset">Бүгдэд SandFly-ийн дууг ашиглах</string>
-    <string name="theme_sounds_reset_confirm">Энэ загварын бүх дууг устгаад SandFly-ийн өөрийнх нь дууг ашиглах уу?</string>
+    <string name="title_pref_theme_sounds_reset">Бүгдэд Meridian-ийн дууг ашиглах</string>
+    <string name="theme_sounds_reset_confirm">Энэ загварын бүх дууг устгаад Meridian-ийн өөрийнх нь дууг ашиглах уу?</string>
     <string name="theme_sounds_reset_button">Устгах</string>
     <string name="theme_sounds_category">Дуунууд</string>
-    <string name="theme_sound_summary_default">SandFly-ийн дуу</string>
+    <string name="theme_sound_summary_default">Meridian-ийн дуу</string>
     <string name="theme_sound_summary_custom">Загварын дуу</string>
     <string name="theme_sound_summary_none">Дуугүй. Фокусын дуу тоглуулагдана.</string>
     <string name="theme_sound_summary_android_keyboard">Android-ийн гарны дуу</string>
@@ -75,9 +75,9 @@
     <string name="theme_sound_none">Дуугүй</string>
     <string name="theme_sound_summary_no_sound">Дуугүй</string>
     <string name="theme_sound_action_set_none">Дуугүй болгох</string>
-    <string name="theme_sound_use_default">SandFly-ийн дууг ашиглах</string>
+    <string name="theme_sound_use_default">Meridian-ийн дууг ашиглах</string>
     <string name="theme_sound_remove">Дууг арилгах</string>
     <string name="theme_sound_too_large">Энэ файл хэтэрхий том байна. Дууны хэмжээ 5 МБ хүртэл байж болно.</string>
-    <string name="theme_sound_not_audio">SandFly энэ файлыг тоглуулж чадахгүй. WAV, OGG, MP3 эсвэл FLAC дуу сонгоно уу.</string>
-    <string name="theme_sound_failed">SandFly тэр файлыг уншиж чадсангүй.</string>
+    <string name="theme_sound_not_audio">Meridian энэ файлыг тоглуулж чадахгүй. WAV, OGG, MP3 эсвэл FLAC дуу сонгоно уу.</string>
+    <string name="theme_sound_failed">Meridian тэр файлыг уншиж чадсангүй.</string>
 </resources>

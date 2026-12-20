@@ -8,7 +8,7 @@
     <string name="theme_create_name_required">Voer ’n naam in.</string>
     <string name="theme_create_duplicate">’n Tema met hierdie naam bestaan reeds. Kies ’n ander naam.</string>
     <string name="theme_create_save">Stoor</string>
-    <string name="theme_create_save_failed">SandFly kon nie die tema stoor nie.</string>
+    <string name="theme_create_save_failed">Meridian kon nie die tema stoor nie.</string>
     <string name="theme_create_discard_title">Gooi hierdie tema weg?</string>
     <string name="theme_create_discard">Gooi weg</string>
     <string name="theme_create_keep_editing">Hou aan redigeer</string>

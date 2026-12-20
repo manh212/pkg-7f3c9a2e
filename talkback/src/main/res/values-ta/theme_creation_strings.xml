@@ -8,7 +8,7 @@
     <string name="theme_create_name_required">ஒரு பெயரை உள்ளிடவும்.</string>
     <string name="theme_create_duplicate">இந்தப் பெயரில் ஒரு தீம் ஏற்கனவே உள்ளது. மற்றொரு பெயரைத் தேர்ந்தெடுக்கவும்.</string>
     <string name="theme_create_save">சேமி</string>
-    <string name="theme_create_save_failed">SandFly ஆல் தீம் சேமிக்க முடியவில்லை.</string>
+    <string name="theme_create_save_failed">Meridian ஆல் தீம் சேமிக்க முடியவில்லை.</string>
     <string name="theme_create_discard_title">இந்தத் தீமினை நிராகரிக்கவா?</string>
     <string name="theme_create_discard">நிராகரி</string>
     <string name="theme_create_keep_editing">தொடர்ந்து திருத்து</string>

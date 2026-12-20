@@ -5,18 +5,18 @@
     <string name="title_pref_auto_update_check">Automatiškai tikrinti, ar nėra naujinimų</string>
     <string name="summary_pref_auto_update_check">Tikrina kartą per dieną ir rodo pranešimą, kai yra nauja versija</string>
     <string name="title_pref_dev_builds">Kūrimo versijos</string>
-    <string name="update_notification_title">Yra SandFly naujinimas</string>
+    <string name="update_notification_title">Yra Meridian naujinimas</string>
     <string name="update_notification_text">Darinys <xliff:g id="build" example="97">%1$d</xliff:g>. Bakstelėkite, kad įdiegtumėte.</string>
-    <string name="update_dialog_title">Pasiekiamas SandFly darinys <xliff:g id="build" example="97">%1$d</xliff:g></string>
+    <string name="update_dialog_title">Pasiekiamas Meridian darinys <xliff:g id="build" example="97">%1$d</xliff:g></string>
     <string name="update_dialog_install">Įdiegti</string>
     <string name="update_checking">Tikrinama, ar yra naujinių</string>
-    <string name="update_up_to_date">SandFly yra atnaujinta</string>
+    <string name="update_up_to_date">Meridian yra atnaujinta</string>
     <string name="update_check_failed">Nepavyko patikrinti, ar yra naujinimų</string>
     <string name="update_downloading">Atsisiunčiamas naujinimas</string>
     <string name="update_already_downloading">Atnaujinimas jau atsisiunčiamas</string>
-    <string name="update_ready_title">SandFly naujinimas atsisiųstas</string>
+    <string name="update_ready_title">Meridian naujinimas atsisiųstas</string>
     <string name="update_ready_text">Bakstelėkite, kad įdiegtumėte.</string>
     <string name="update_install_failed">Nepavyko įdiegti naujinimo</string>
     <string name="update_install_canceled">Atnaujinimas atšauktas</string>
-    <string name="update_allow_install">Leiskite SandFly įdiegti programas, tada bandykite atnaujinti dar kartą</string>
+    <string name="update_allow_install">Leiskite Meridian įdiegti programas, tada bandykite atnaujinti dar kartą</string>
 </resources>

@@ -70,7 +70,7 @@ final class ScreenElementsNavigator {
         // A view the elements cover is passed over, also a WebView, which would otherwise take the
         // swipe into its own web navigation.
         @Nullable AccessibilityNodeInfoCompat past = ScreenElements.pastCoveredHost(anchor, forward);
-        // At the window's edge, the swipe goes on as SandFly's own: to the next window, or around.
+        // At the window's edge, the swipe goes on as Meridian's own: to the next window, or around.
         return past == null ? null : callback.focusNode(past, navigationAction, eventId);
       }
       if (!forward) {

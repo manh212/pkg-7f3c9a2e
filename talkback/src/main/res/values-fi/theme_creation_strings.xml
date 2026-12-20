@@ -8,7 +8,7 @@
     <string name="theme_create_name_required">Anna nimi.</string>
     <string name="theme_create_duplicate">Samanniminen teema on jo olemassa. Valitse toinen nimi.</string>
     <string name="theme_create_save">Tallenna</string>
-    <string name="theme_create_save_failed">SandFly ei voinut tallentaa teemaa.</string>
+    <string name="theme_create_save_failed">Meridian ei voinut tallentaa teemaa.</string>
     <string name="theme_create_discard_title">Hylätäänkö tämä teema?</string>
     <string name="theme_create_discard">Hylkää</string>
     <string name="theme_create_keep_editing">Jatka muokkaamista</string>

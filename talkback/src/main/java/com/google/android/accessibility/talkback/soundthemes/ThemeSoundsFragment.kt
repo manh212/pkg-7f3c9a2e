@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -55,7 +55,7 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 /**
- * A row for each of Backtalk's sounds in the theme in use, where the user can choose a sound file
+ * A row for each of Meridian's sounds in the theme in use, where the user can choose a sound file
  * to play in its place. Files are copied in on a background thread.
  */
 class ThemeSoundsFragment : TalkbackBaseFragment() {
@@ -110,7 +110,7 @@ class ThemeSoundsFragment : TalkbackBaseFragment() {
       }
     } ?: SharedPreferencesUtils.getSharedPreferences(context)
     choosingFor = savedInstanceState?.getString(STATE_CHOOSING_FOR)
-    // Like every settings screen, so that nothing is ever saved outside Backtalk's settings.
+    // Like every settings screen, so that nothing is ever saved outside Meridian's settings.
     preferenceManager.setStorageDeviceProtected()
     draftId?.let { preferenceManager.sharedPreferencesName = SoundThemes.draftPreferencesName(it) }
     val screen = preferenceManager.createPreferenceScreen(context)

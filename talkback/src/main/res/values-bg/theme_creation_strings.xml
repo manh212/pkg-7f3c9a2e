@@ -8,7 +8,7 @@
     <string name="theme_create_name_required">Въведете име.</string>
     <string name="theme_create_duplicate">Вече има тема с това име. Изберете друго име.</string>
     <string name="theme_create_save">Запазване</string>
-    <string name="theme_create_save_failed">SandFly не можа да запази темата.</string>
+    <string name="theme_create_save_failed">Meridian не можа да запази темата.</string>
     <string name="theme_create_discard_title">Да се отхвърли ли тази тема?</string>
     <string name="theme_create_discard">Отхвърляне</string>
     <string name="theme_create_keep_editing">Продължаване на редактирането</string>

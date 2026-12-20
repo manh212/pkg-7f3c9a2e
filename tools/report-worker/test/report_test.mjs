@@ -3,11 +3,12 @@
 
 import { issueBody, labels, logComment, parseReport } from '../src/report.js';
 
+const log = typeof print === 'function' ? print : console.log;
 let failures = 0;
 function check(name, condition) {
   if (!condition) {
     failures++;
-    print(`FAIL ${name}`);
+    log(`FAIL ${name}`);
   }
 }
 function rejects(name, json, field) {
@@ -75,4 +76,7 @@ rejects('long log', { ...valid, log: 'x'.repeat(60001) }, 'log');
 rejects('array report', [], 'report');
 rejects('null report', null, 'report');
 
-print(failures ? `${failures} failed` : 'All passed');
+log(failures ? `${failures} failed` : 'All passed');
+if (failures && typeof process !== 'undefined') {
+  process.exitCode = 1;
+}

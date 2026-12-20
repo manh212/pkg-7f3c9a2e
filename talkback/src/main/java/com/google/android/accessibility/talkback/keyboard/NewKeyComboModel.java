@@ -31,7 +31,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 
-/** The key combo model of the SandFly and VoiceOver keymaps. */
+/** The key combo model of the Meridian and VoiceOver keymaps. */
 public class NewKeyComboModel implements KeyComboModel {
   public static final String PREF_KEY_PREFIX = "new_key_combo_model";
 
@@ -45,8 +45,8 @@ public class NewKeyComboModel implements KeyComboModel {
   @Nullable private final CustomKeymap customKeymap;
   // A custom keymap's shortcuts as it was made, which are its defaults.
   @Nullable private final KeyComboPersister originalPersister;
-  private final SandFlyKey sandFlyKey;
-  // Default shortcuts as pressed with the chosen SandFly key, by key, and the ones given out.
+  private final MeridianKey sandFlyKey;
+  // Default shortcuts as pressed with the chosen Meridian key, by key, and the ones given out.
   private final Map<String, KeyCombo> defaultKeyCombos = new HashMap<>();
   private final Set<KeyCombo> givenDefaultKeyCombos = new HashSet<>();
   // Shortcuts saved before this model was made.
@@ -60,7 +60,7 @@ public class NewKeyComboModel implements KeyComboModel {
     this(context, keymap, /* customKeymap= */ null);
   }
 
-  /** Makes the model of [customKeymap], which any SandFly key can be used with. */
+  /** Makes the model of [customKeymap], which any Meridian key can be used with. */
   public NewKeyComboModel(Context context, CustomKeymap customKeymap) {
     this(context, Keymap.SANDFLY, customKeymap);
   }
@@ -100,11 +100,11 @@ public class NewKeyComboModel implements KeyComboModel {
   }
 
   /** Returns the key keymap shortcuts are pressed with. */
-  public SandFlyKey getSandFlyKey() {
+  public MeridianKey getSandFlyKey() {
     return sandFlyKey;
   }
 
-  /** Returns the built-in keymap, or the SandFly keymap for a custom one. */
+  /** Returns the built-in keymap, or the Meridian keymap for a custom one. */
   public Keymap getKeymap() {
     return keymap;
   }
@@ -119,14 +119,14 @@ public class NewKeyComboModel implements KeyComboModel {
     return customKeymap != null ? customKeymap.getArrowsNavigate() : keymap.getArrowsNavigate();
   }
 
-  /** Returns whether SandFly key + R or O starts a shortcut of two keys one after the other. */
+  /** Returns whether Meridian key + R or O starts a shortcut of two keys one after the other. */
   public boolean usesSequences() {
     return customKeymap != null ? customKeymap.getUsesSequences() : keymap.getUsesSequences();
   }
 
   @Override
   public void notifyTriggerModifierChanged() {
-    // KeyComboManager makes a new model for a new SandFly key, whose shortcuts are kept apart.
+    // KeyComboManager makes a new model for a new Meridian key, whose shortcuts are kept apart.
   }
 
   @Override
@@ -176,7 +176,7 @@ public class NewKeyComboModel implements KeyComboModel {
     return adaptedDefaultKeyCombo(key);
   }
 
-  /** Returns the default shortcut of [key] as pressed with the chosen SandFly key. */
+  /** Returns the default shortcut of [key] as pressed with the chosen Meridian key. */
   private KeyCombo adaptedDefaultKeyCombo(String key) {
     // A custom keymap's defaults are its shortcuts as it was made, pressed as they were.
     if (originalPersister != null) {
@@ -188,11 +188,11 @@ public class NewKeyComboModel implements KeyComboModel {
       return new KeyCombo(
           NO_MODIFIER, NO_PREFIX_KEY_CODE, KeyEvent.KEYCODE_Q, /* triggerModifierUsed= */ true);
     }
-    return SandFlyKey.adapt(keyCombo, keymap.getNativeKey(), sandFlyKey);
+    return MeridianKey.adapt(keyCombo, keymap.getNativeKey(), sandFlyKey);
   }
 
   /**
-   * Returns the default shortcut of [key] as pressed with the chosen SandFly key. Where two
+   * Returns the default shortcut of [key] as pressed with the chosen Meridian key. Where two
    * defaults become the same keys with it, the first keeps them and the later one is unassigned.
    */
   private KeyCombo giveDefaultKeyCombo(String key) {
@@ -210,7 +210,7 @@ public class NewKeyComboModel implements KeyComboModel {
     return keyCombo;
   }
 
-  /** Returns the default shortcut of [key] as written for the keymap's own SandFly key. */
+  /** Returns the default shortcut of [key] as written for the keymap's own Meridian key. */
   private KeyCombo getNativeDefaultKeyCombo(String key) {
     if (key.equals(context.getString(R.string.keycombo_shortcut_other_toggle_browse_mode_extra))) {
       return KeyCombo.sandFlyKeyPressedTwice();
@@ -1302,7 +1302,7 @@ public class NewKeyComboModel implements KeyComboModel {
     }
 
     int keyCode = keyCombo.getKeyCode();
-    // Do not allow a key combo which consists of only modifiers, or of only the SandFly key.
+    // Do not allow a key combo which consists of only modifiers, or of only the Meridian key.
     if (KeyEvent.isModifierKey(keyCode)
         || keyCode == KeyEvent.KEYCODE_UNKNOWN
         || (sandFlyKey.isHeldKey() && keyCode == sandFlyKey.getKeyCode())) {
@@ -1314,7 +1314,7 @@ public class NewKeyComboModel implements KeyComboModel {
       return false;
     }
 
-    // A custom keymap takes any keys; the others' shortcuts are pressed with the SandFly key.
+    // A custom keymap takes any keys; the others' shortcuts are pressed with the Meridian key.
     return customKeymap != null || keyCombo.isTriggerModifierUsed();
   }
 

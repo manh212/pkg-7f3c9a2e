@@ -50,7 +50,7 @@
     <string name="on_device_ai_import_done">Модел инсталиран</string>
     <string name="on_device_ai_import_failed">Та датотека није подржана датотека модела Gemma 4.</string>
     <string name="pref_on_device_ai_timeout">Временско ограничење за одговоре</string>
-    <string name="pref_on_device_ai_timeout_summary">%1$s. После оволико времена SandFly престаје да чека. „Опиши екран” траје дуже од „Опиши слику”.</string>
+    <string name="pref_on_device_ai_timeout_summary">%1$s. После оволико времена Meridian престаје да чека. „Опиши екран” траје дуже од „Опиши слику”.</string>
     <string name="on_device_ai_choose_timeout">Временско ограничење за одговоре</string>
     <plurals name="on_device_ai_timeout_minutes">
         <item quantity="one">%1$d минут</item>

@@ -30,6 +30,35 @@
     <string name="pref_backup_item_sound_themes_key" translatable="false">pref_backup_item_sound_themes</string>
     <string name="pref_backup_item_scripts_key" translatable="false">pref_backup_item_scripts</string>
     <string name="pref_backup_item_settings_profiles_key" translatable="false">pref_backup_item_settings_profiles</string>
+    <string name="pref_backup_restore_all_key" translatable="false">pref_backup_restore_all</string>
+    <string name="pref_backup_items_screen_key" translatable="false">pref_backup_items_screen</string>
+    <string name="pref_reset_app_screen_key" translatable="false">pref_reset_app_screen</string>
+    <string name="pref_backup_item_gesture_profiles_key" translatable="false">pref_backup_item_gesture_profiles</string>
+    <string name="pref_backup_item_api_keys_key" translatable="false">pref_backup_item_api_keys</string>
+    <string name="pref_backup_item_gestures_key" translatable="false">pref_backup_item_gestures</string>
+    <string name="pref_backup_item_voice_profiles_key" translatable="false">pref_backup_item_voice_profiles</string>
+    <string name="pref_backup_item_speech_dictionary_key" translatable="false">pref_backup_item_speech_dictionary</string>
+    <string name="pref_backup_item_keyboard_shortcuts_key" translatable="false">pref_backup_item_keyboard_shortcuts</string>
+    <string name="pref_backup_item_notification_rules_key" translatable="false">pref_backup_item_notification_rules</string>
+    <string name="pref_backup_item_voice_commands_key" translatable="false">pref_backup_item_voice_commands</string>
+    <string name="pref_backup_item_custom_menus_key" translatable="false">pref_backup_item_custom_menus</string>
+    <string name="pref_backup_item_direct_touch_key" translatable="false">pref_backup_item_direct_touch</string>
+    <string name="pref_backup_item_braille_display_key" translatable="false">pref_backup_item_braille_display</string>
+    <string name="pref_backup_item_braille_keyboard_key" translatable="false">pref_backup_item_braille_keyboard</string>
+    <string name="pref_backup_item_vietnamese_keyboard_key" translatable="false">pref_backup_item_vietnamese_keyboard</string>
+    <string name="pref_backup_item_plugin_launcher_key" translatable="false">pref_backup_item_plugin_launcher</string>
+    <string name="pref_backup_item_plugin_vnspeak_key" translatable="false">pref_backup_item_plugin_vnspeak</string>
+    <string name="pref_backup_item_plugin_radio_key" translatable="false">pref_backup_item_plugin_radio</string>
+    <string name="pref_backup_item_plugin_music_key" translatable="false">pref_backup_item_plugin_music</string>
+    <string name="pref_backup_item_installed_plugins_key" translatable="false">pref_backup_item_installed_plugins</string>
+    <string name="pref_backup_item_plugin_phone_key" translatable="false">pref_backup_item_plugin_phone</string>
+    <string name="pref_backup_item_plugin_sms_key" translatable="false">pref_backup_item_plugin_sms</string>
+    <string name="pref_backup_item_plugin_file_manager_key" translatable="false">pref_backup_item_plugin_file_manager</string>
+    <string name="pref_backup_item_plugin_recorder_key" translatable="false">pref_backup_item_plugin_recorder</string>
+    <string name="pref_backup_item_plugin_docbao_key" translatable="false">pref_backup_item_plugin_docbao</string>
+    <string name="pref_backup_item_plugin_lyrics_key" translatable="false">pref_backup_item_plugin_lyrics</string>
+    <string name="pref_backup_item_plugin_studio_key" translatable="false">pref_backup_item_plugin_studio</string>
+    <string name="pref_backup_item_plugin_calculator_key" translatable="false">pref_backup_item_plugin_calculator</string>
     <string name="pref_notification_list_key">pref_notification_list</string>
     <string name="pref_notification_parts_key">pref_notification_parts</string>
     <string name="pref_play_installer_key">pref_play_installer</string>
@@ -126,7 +155,6 @@
     <string name="pref_echo_recognized_text_speech_key">pref_echo_recognized_text_speech_key</string>
     <string name="pref_tree_debug_key">pref_tree_debug</string>
     <string name="pref_reduce_window_delay_key">pref_reduce_window_delay_key</string>
-    <string name="pref_scripts_key" translatable="false">pref_scripts_key</string>
     <string name="pref_auto_enter_table_navigation_key">pref_auto_enter_table_navigation_key</string>
     <string name="pref_tree_debug_reflect_key">pref_tree_debug_reflect</string>
     <string name="pref_performance_stats_key">pref_performance_stats</string>
@@ -987,6 +1015,7 @@
     </string-array>
 
     <string name="typing_type_lift_to_type" translatable="false">1</string>
+    <string name="typing_type_lift_to_type_for_any_key" translatable="false">2</string>
     <string name="typing_type_direct_silent" translatable="false">6</string>
 
     <!-- Typing type preference values -->
@@ -1221,6 +1250,9 @@
   <string name="shortcut_value_unsupported">UNSUPPORTED</string>
   <!-- Assignable shortcuts -->
   <string name="shortcut_value_unassigned">UNASSIGNED</string>
+    <string name="shortcut_value_live_screen_control" translatable="false">EXTENDED_LIVE_SCREEN_CONTROL</string>
+    <string name="shortcut_value_live_recognition_open" translatable="false">EXTENDED_LIVE_RECOGNITION_OPEN</string>
+    <string name="shortcut_value_open_notification_list" translatable="false">EXTENDED_OPEN_NOTIFICATION_LIST</string>
   <string name="shortcut_value_previous">PREVIOUS</string>
   <string name="shortcut_value_next">NEXT</string>
   <string name="shortcut_value_move_to_item_below" translatable="false">MOVE_TO_ITEM_BELOW</string>
@@ -1508,22 +1540,22 @@
     <bool name="pref_notification_list_default">true</bool>
     <bool name="pref_quick_settings_default">false</bool>
     <bool name="pref_cache_keyboard_keys_default">false</bool>
-    <bool name="pref_vibration_default">false</bool>
+    <bool name="pref_vibration_default">true</bool>
     <bool name="pref_soundback_default">true</bool>
     <bool name="pref_use_audio_focus_default">false</bool>
-    <string name="pref_soundback_volume_default">53</string>
+    <string name="pref_soundback_volume_default">60</string>
     <bool name="pref_intonation_default">false</bool>
     <string name="pref_keyboard_echo_default" translatable="false">0</string>
-    <string name="pref_keyboard_echo_on_screen_default" translatable="false">3</string>
+    <string name="pref_keyboard_echo_on_screen_default" translatable="false">0</string>
     <string name="pref_interrupt_typing_default" translatable="false">@string/value_interrupt_typing_always</string>
     <bool name="pref_interrupt_enter_default">true</bool>
     <string name="pref_capital_letters_default">1</string>
     <bool name="pref_punctuation_default">false</bool>
     <string name="pref_punctuation_verbosity_default">2</string>
     <bool name="pref_count_repeated_symbols_default">true</bool>
-    <string name="pref_node_desc_order_default">pref_node_desc_order_value_state_name_role_pos</string>
+    <string name="pref_node_desc_order_default">pref_node_desc_order_value_name_state_role_pos</string>
     <string name="pref_time_feedback_format_default">pref_time_feedback_format_values_undefined</string>
-    <bool name="pref_speak_element_ids_default">true</bool>
+    <bool name="pref_speak_element_ids_default">false</bool>
     <bool name="pref_speak_notifications_default">true</bool>
     <bool name="pref_speak_volume_changes_default">true</bool>
     <bool name="pref_diagnosis_mode_default">false</bool>
@@ -1531,7 +1563,7 @@
     <bool name="pref_multiple_gesture_set_default">false</bool>
     <bool name="pref_echo_recognized_text_default">false</bool>
     <bool name="pref_reduce_window_delay_default">true</bool>
-    <bool name="pref_wrap_around_default">true</bool>
+    <bool name="pref_wrap_around_default">false</bool>
     <bool name="pref_auto_switch_page_default">false</bool>
     <bool name="pref_collapse_list_item_actions_default">true</bool>
     <bool name="pref_focus_content_filter_default">true</bool>
@@ -1548,16 +1580,16 @@
     <bool name="pref_performance_stats_default">true</bool>
     <bool name="pref_log_overlay_default">false</bool>
     <bool name="pref_web_scripts_default">true</bool>
-    <string name="pref_typing_confirmation_default">@string/typing_type_direct_silent</string>
+    <string name="pref_typing_confirmation_default">@string/typing_type_lift_to_type_for_any_key</string>
     <string name="pref_typing_long_press_duration_default">@string/typing_long_press_default</string>
     <bool name="pref_phonetic_letters_default">true</bool>
     <string name="pref_a11y_hints_default" translatable="false">actions</string>
-    <bool name="pref_speak_container_element_positions_default">true</bool>
+    <bool name="pref_speak_container_element_positions_default">false</bool>
     <bool name="pref_table_speak_row_column_numbers_default">true</bool>
     <bool name="pref_tell_time_default">true</bool>
     <bool name="pref_speak_roles_default">true</bool>
     <bool name="pref_speak_system_window_titles_default">true</bool>
-    <bool name="pref_allow_frequent_content_change_announcement_default">true</bool>
+    <bool name="pref_allow_frequent_content_change_announcement_default">false</bool>
     <bool name="pref_explore_by_touch_default">true</bool>
     <bool name="pref_single_tap_default">false</bool>
     <bool name="pref_dim_when_talkback_enabled_default">true</bool>
@@ -1569,7 +1601,7 @@
     <bool name="pref_auto_image_description_unlabelled_only_default">false</bool>
     <bool name="pref_auto_on_device_image_description_unlabelled_only_default">true</bool>
     <bool name="pref_auto_text_recognition_unlabelled_only_default">true</bool>
-    <bool name="pref_detailed_image_description_default">false</bool>
+    <bool name="pref_detailed_image_description_default">true</bool>
     <bool name="pref_ai_label_suggestion_default">true</bool>
     <bool name="pref_opt_in_screen_overview_default">false</bool>
     <bool name="pref_auto_on_device_image_description_default">false</bool>
@@ -1649,13 +1681,13 @@
     <bool name="pref_show_context_menu_page_navigation_default">false</bool>
     <bool name="pref_show_context_menu_labeling_default">true</bool>
     <bool name="pref_show_context_menu_granularity_default">false</bool>
-    <bool name="pref_show_context_menu_read_from_top_default">false</bool>
+    <bool name="pref_show_context_menu_read_from_top_default">true</bool>
     <bool name="pref_show_context_menu_read_from_current_default">true</bool>
     <bool name="pref_show_context_menu_copy_last_spoken_phrase_default">true</bool>
     <bool name="pref_show_context_menu_spell_last_spoken_phrase_default">false</bool>
     <bool name="pref_show_context_menu_repeat_last_spoken_phrase_default">false</bool>
-    <bool name="pref_show_context_menu_translate_last_spoken_phrase_default">false</bool>
-    <bool name="pref_show_context_menu_find_on_screen_default">false</bool>
+    <bool name="pref_show_context_menu_translate_last_spoken_phrase_default">true</bool>
+    <bool name="pref_show_context_menu_find_on_screen_default">true</bool>
     <bool name="pref_show_context_menu_voice_commands_default">false</bool>
     <bool name="pref_show_context_menu_dim_or_brighten_default">true</bool>
     <bool name="pref_show_context_menu_control_telling_time_default">false</bool>
@@ -1668,7 +1700,7 @@
     <bool name="pref_show_context_menu_show_keyboard_shortcuts_default">false</bool>
     <bool name="pref_show_context_menu_talkback_settings_default">true</bool>
     <bool name="pref_show_context_menu_system_action_default">false</bool>
-    <bool name="pref_show_context_menu_tts_settings_default">false</bool>
+    <bool name="pref_show_context_menu_tts_settings_default">true</bool>
     <bool name="pref_show_context_menu_image_caption_default">true</bool>
     <bool name="pref_show_context_menu_summarize_view_default">true</bool>
     <bool name="pref_show_context_menu_typo_suggestions_default">false</bool>
@@ -1721,17 +1753,17 @@
     <string name="pref_shortcut_left_default">@string/shortcut_value_previous</string>
     <string name="pref_shortcut_down_default">@string/shortcut_value_selected_setting_next_action</string>
     <string name="pref_shortcut_right_default">@string/shortcut_value_next</string>
-    <string name="pref_shortcut_left_and_right_default">@string/shortcut_value_scroll_back</string>
-    <string name="pref_shortcut_right_and_left_default">@string/shortcut_value_scroll_forward</string>
+    <string name="pref_shortcut_left_and_right_default">@string/shortcut_value_translate_last_spoken_phrase</string>
+    <string name="pref_shortcut_right_and_left_default">@string/shortcut_value_quick_settings</string>
     <string name="pref_shortcut_up_and_down_default">@string/shortcut_value_select_previous_setting</string>
     <string name="pref_shortcut_down_and_up_default">@string/shortcut_value_select_next_setting</string>
-    <string name="pref_shortcut_up_and_left_default">@string/shortcut_value_home</string>
-    <string name="pref_shortcut_up_and_right_default">@string/shortcut_value_talkback_breakout</string>
+    <string name="pref_shortcut_up_and_left_default">@string/shortcut_value_dictate</string>
+    <string name="pref_shortcut_up_and_right_default">@string/shortcut_value_voice_commands</string>
     <string name="pref_shortcut_down_and_left_default">@string/shortcut_value_back</string>
     <string name="pref_shortcut_down_and_right_default">@string/shortcut_value_talkback_breakout</string>
-    <string name="pref_shortcut_right_and_down_default">@string/shortcut_value_notifications</string>
-    <string name="pref_shortcut_right_and_up_default">@string/shortcut_value_voice_commands</string>
-    <string name="pref_shortcut_left_and_down_default">@string/shortcut_value_screen_search</string>
+    <string name="pref_shortcut_right_and_down_default">@string/shortcut_value_copy_focused</string>
+    <string name="pref_shortcut_right_and_up_default">@string/shortcut_value_paste</string>
+    <string name="pref_shortcut_left_and_down_default">@string/shortcut_value_home</string>
     <string name="pref_shortcut_left_and_up_default">@string/shortcut_value_overview</string>
 
     <string name="pref_shortcut_1finger_2tap_default">@string/shortcut_value_action_setting_activate_current_action</string>
@@ -1740,30 +1772,30 @@
     <string name="pref_shortcut_2finger_1tap_default">@string/shortcut_value_pause_or_resume_feedback</string>
     <string name="pref_shortcut_2finger_2tap_default">@string/shortcut_value_media_control</string>
     <string name="pref_shortcut_2finger_3tap_default">@string/shortcut_value_announce_status</string>
-    <string name="pref_shortcut_3finger_1tap_default">@string/shortcut_value_talkback_breakout</string>
-    <string name="pref_shortcut_3finger_2tap_default">@string/shortcut_value_toggle_voice_feedback</string>
-    <string name="pref_shortcut_3finger_3tap_default">@string/shortcut_value_copy_last_spoken_phrase</string>
+    <string name="pref_shortcut_3finger_1tap_default">@string/shortcut_value_auto_translate</string>
+    <string name="pref_shortcut_3finger_2tap_default">@string/shortcut_value_read_from_current</string>
+    <string name="pref_shortcut_3finger_3tap_default">@string/shortcut_value_read_last_notification</string>
     <string name="pref_shortcut_2finger_swipe_up_default">@string/shortcut_value_scroll_up</string>
     <string name="pref_shortcut_2finger_swipe_down_default">@string/shortcut_value_scroll_down</string>
     <string name="pref_shortcut_2finger_swipe_left_default">@string/shortcut_value_scroll_left</string>
     <string name="pref_shortcut_2finger_swipe_right_default">@string/shortcut_value_scroll_right</string>
-    <string name="pref_shortcut_3finger_swipe_up_default">@string/shortcut_value_select_previous_setting</string>
-    <string name="pref_shortcut_3finger_swipe_down_default">@string/shortcut_value_select_next_setting</string>
+    <string name="pref_shortcut_3finger_swipe_up_default">@string/shortcut_value_speech_rate_increase</string>
+    <string name="pref_shortcut_3finger_swipe_down_default">@string/shortcut_value_speech_rate_decrease</string>
     <string name="pref_shortcut_3finger_swipe_left_default">@string/shortcut_value_select_previous_group</string>
     <string name="pref_shortcut_3finger_swipe_right_default">@string/shortcut_value_select_next_group</string>
-    <string name="pref_shortcut_4finger_swipe_up_default">@string/shortcut_value_previous_window</string>
-    <string name="pref_shortcut_4finger_swipe_down_default">@string/shortcut_value_next_window</string>
-    <string name="pref_shortcut_4finger_swipe_left_default">@string/shortcut_value_prev_container</string>
-    <string name="pref_shortcut_4finger_swipe_right_default">@string/shortcut_value_next_container</string>
-    <string name="pref_shortcut_4finger_1tap_default">@string/shortcut_value_back</string>
-    <string name="pref_shortcut_4finger_2tap_default">@string/shortcut_value_home</string>
-    <string name="pref_shortcut_4finger_3tap_default">@string/shortcut_value_overview</string>
-    <string name="pref_shortcut_3finger_1tap_hold_default">@string/shortcut_value_pass_through_next_gesture</string>
-    <string name="pref_shortcut_2finger_2tap_hold_default">@string/shortcut_value_unassigned</string>
-    <string name="pref_shortcut_3finger_2tap_hold_default">@string/shortcut_value_cut</string>
-    <string name="pref_shortcut_4finger_2tap_hold_default">@string/shortcut_value_notifications</string>
-    <string name="pref_shortcut_2finger_3tap_hold_default">@string/shortcut_value_unassigned</string>
-    <string name="pref_shortcut_3finger_3tap_hold_default">@string/shortcut_value_paste</string>
+    <string name="pref_shortcut_4finger_swipe_up_default">@string/shortcut_value_media_previous</string>
+    <string name="pref_shortcut_4finger_swipe_down_default">@string/shortcut_value_media_next</string>
+    <string name="pref_shortcut_4finger_swipe_left_default">@string/shortcut_value_clipboard_history</string>
+    <string name="pref_shortcut_4finger_swipe_right_default">@string/shortcut_value_favorites</string>
+    <string name="pref_shortcut_4finger_1tap_default">@string/shortcut_value_live_recognition_open</string>
+    <string name="pref_shortcut_4finger_2tap_default">@string/shortcut_value_describe_image</string>
+    <string name="pref_shortcut_4finger_3tap_default">@string/shortcut_value_pause_backtalk</string>
+    <string name="pref_shortcut_3finger_1tap_hold_default">@string/shortcut_value_show_hide_screen</string>
+    <string name="pref_shortcut_2finger_2tap_hold_default">@string/shortcut_value_live_screen_control</string>
+    <string name="pref_shortcut_3finger_2tap_hold_default">@string/shortcut_value_copy_last_spoken_phrase</string>
+    <string name="pref_shortcut_4finger_2tap_hold_default">@string/shortcut_value_open_notification_list</string>
+    <string name="pref_shortcut_2finger_3tap_hold_default">@string/shortcut_value_copy_more</string>
+    <string name="pref_shortcut_3finger_3tap_hold_default">@string/shortcut_value_screen_recognition</string>
 
     <!-- Fingerprint gesture shortcut default values -->
     <string name="pref_shortcut_fingerprint_up_default">@string/shortcut_value_select_previous_setting</string>
@@ -2009,7 +2041,7 @@
   <string name="shortcut_value_pause_backtalk" translatable="false">PAUSE_BACKTALK</string>
   <string name="pref_show_pause_confirmation_dialog">pref_show_pause_confirmation_dialog</string>
   <string name="pref_show_context_menu_pause_backtalk_setting_key" translatable="false">pref_pause_backtalk_menu_setting_key</string>
-  <bool name="pref_show_context_menu_pause_backtalk_default">false</bool>
+  <bool name="pref_show_context_menu_pause_backtalk_default">true</bool>
   <string name="shortcut_value_turn_off_sandfly" translatable="false">TURN_OFF_SANDFLY</string>
   <string name="pref_show_context_menu_turn_off_setting_key" translatable="false">pref_turn_off_menu_setting_key</string>
   <bool name="pref_show_context_menu_turn_off_default">false</bool>
@@ -2035,10 +2067,10 @@
   <item type="id" name="pause_backtalk" />
   <item type="id" name="notification_backtalk_paused" />
   <string name="pref_show_context_menu_inspect_item_setting_key" translatable="false">pref_inspect_item_menu_setting_key</string>
-  <bool name="pref_show_context_menu_inspect_item_default">true</bool>
+  <bool name="pref_show_context_menu_inspect_item_default">false</bool>
   <item type="id" name="inspect_item" />
   <string name="pref_show_context_menu_copy_item_details_setting_key" translatable="false">pref_copy_item_details_menu_setting_key</string>
-  <bool name="pref_show_context_menu_copy_item_details_default">true</bool>
+  <bool name="pref_show_context_menu_copy_item_details_default">false</bool>
   <item type="id" name="copy_item_details" />
   <string name="pref_show_context_menu_copy_screen_tree_setting_key" translatable="false">pref_copy_screen_tree_menu_setting_key</string>
   <bool name="pref_show_context_menu_copy_screen_tree_default">true</bool>

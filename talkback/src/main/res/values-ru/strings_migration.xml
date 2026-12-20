@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <string name="update_move_title">Backtalk Aaron теперь называется SandFly</string>
-  <string name="update_move_notification_text">Установите SandFly. Настройки и персональные ярлыки будут скопированы в него. Нажмите, чтобы установить.</string>
-  <string name="update_move_dialog_message">Backtalk Aaron теперь отдельная программа чтения с экрана, SandFly, и больше не обновляется. Установите SandFly; настройки и персональные ярлыки будут скопированы в него. Затем включите SandFly, и Backtalk Aaron отключится.</string>
-  <string name="update_move_installing">Установка SandFly. Настройки и персональные ярлыки будут скопированы в него.</string>
-  <string name="update_move_turn_on">Включите SandFly. После этого Backtalk Aaron отключится.</string>
+  <string name="update_move_title">Backtalk Aaron теперь называется Meridian</string>
+  <string name="update_move_notification_text">Установите Meridian. Настройки и персональные ярлыки будут скопированы в него. Нажмите, чтобы установить.</string>
+  <string name="update_move_dialog_message">Backtalk Aaron теперь отдельная программа чтения с экрана, Meridian, и больше не обновляется. Установите Meridian; настройки и персональные ярлыки будут скопированы в него. Затем включите Meridian, и Backtalk Aaron отключится.</string>
+  <string name="update_move_installing">Установка Meridian. Настройки и персональные ярлыки будут скопированы в него.</string>
+  <string name="update_move_turn_on">Включите Meridian. После этого Backtalk Aaron отключится.</string>
   <string name="update_wrong_package">Загруженный файл не является сборкой этого приложения, поэтому он не установлен</string>
   <string name="migration_moved_title">Настройки скопированы из Backtalk Aaron</string>
   <string name="migration_moved_text">Нажмите, чтобы удалить Backtalk Aaron.</string>

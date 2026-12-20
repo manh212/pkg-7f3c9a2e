@@ -5,7 +5,7 @@
     <string name="direct_touch_tile_label">Direct touch</string>
     <string name="title_pref_direct_touch">Direct touch</string>
     <string name="pref_direct_touch_master">Direct touch</string>
-    <string name="pref_direct_touch_master_summary">Pass touches straight to the apps you choose below, and give them back to SandFly for dialogs, text fields, the keyboard and system screens.</string>
+    <string name="pref_direct_touch_master_summary">Pass touches straight to the apps you choose below, and give them back to Meridian for dialogs, text fields, the keyboard and system screens.</string>
     <string name="pref_direct_touch_speech">Speak when direct touch changes</string>
     <string name="pref_direct_touch_haptics">Vibrate when direct touch changes</string>
     <string name="pref_direct_touch_backup">Back up settings</string>

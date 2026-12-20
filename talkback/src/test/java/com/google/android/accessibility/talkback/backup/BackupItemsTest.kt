@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -372,5 +372,163 @@ class BackupItemsTest {
 
     store.delete(added.id)
     SettingsProfiles.reset()
+  }
+
+  @Test
+  fun fullBackupWithIncludeSecretsExportsAndConditionallyRestoresApiKeys() {
+    prefs.edit().clear()
+      .putString("pref_gemini_api_key", "gemini-val-123")
+      .putString("a_string", "val-1")
+      .commit()
+
+    val safeJson = SettingsBackup.export(context, includeSecrets = false)
+    assertFalse(SettingsBackup.containsSecrets(safeJson))
+    assertFalse(safeJson.contains("gemini-val-123"))
+
+    val privateJson = SettingsBackup.export(context, includeSecrets = true)
+    assertTrue(SettingsBackup.containsSecrets(privateJson))
+    assertTrue(privateJson.contains("gemini-val-123"))
+
+    prefs.edit().clear()
+      .putString("pref_gemini_api_key", "local-val")
+      .putString("a_string", "val-2")
+      .commit()
+
+    assertTrue(SettingsBackup.import(context, privateJson, includeSecrets = false))
+    assertEquals("local-val", prefs.getString("pref_gemini_api_key", null))
+    assertEquals("val-1", prefs.getString("a_string", null))
+
+    assertTrue(SettingsBackup.import(context, privateJson, includeSecrets = true))
+    assertEquals("gemini-val-123", prefs.getString("pref_gemini_api_key", null))
+  }
+
+  @Test
+  fun prefSubsetItemsRoundTripIndependently() {
+    prefs.edit().clear()
+      .putString("pref_gemini_api_key", "gemini-val-xyz")
+      .putString("pref_shortcut_up_and_right", "VOICE_COMMANDS")
+      .putString("pref_voice_profile_active", "prof1")
+      .putString("pref_speech_dictionary", """[{"pattern":"AI","replacement":"A I"}]""")
+      .putString("pref_keymap", "classic")
+      .putString("pref_notification_rules", "rule1")
+      .putString("pref_voice_command_phrases", "phrase1")
+      .putString("pref_custom_menus", "menu1")
+      .putBoolean("pref_direct_touch_enabled", true)
+      .putString("unrelated_key", "stay")
+      .commit()
+
+    val apiJson = SettingsBackup.exportItem(context, BackupItem.API_KEYS)
+    assertTrue(SettingsBackup.containsSecrets(apiJson))
+    assertTrue(apiJson.contains("gemini-val-xyz"))
+    assertFalse(apiJson.contains("unrelated_key"))
+
+    val gesturesJson = SettingsBackup.exportItem(context, BackupItem.GESTURES)
+    assertTrue(gesturesJson.contains("VOICE_COMMANDS"))
+    assertFalse(gesturesJson.contains("gemini-val-xyz"))
+    assertFalse(gesturesJson.contains("unrelated_key"))
+
+    prefs.edit()
+      .putString("pref_shortcut_up_and_right", "HOME")
+      .putString("unrelated_key", "modified")
+      .commit()
+    assertTrue(SettingsBackup.importItem(context, gesturesJson, BackupItem.GESTURES))
+    assertEquals("VOICE_COMMANDS", prefs.getString("pref_shortcut_up_and_right", null))
+    assertEquals("modified", prefs.getString("unrelated_key", null))
+  }
+
+  @Test
+  fun inspectAndImportSelectedRestoresOnlyChosenSections() {
+    prefs.edit().clear().putString("a_string", "from-backup").commit()
+    ClipboardHistory.init(context.filesDir)
+    FavoriteTexts.init(context.filesDir)
+    ClipboardHistory.clear()
+    FavoriteTexts.clear()
+    ClipboardHistory.record("clip-backup")
+    assertTrue(FavoriteTexts.add("fav-backup"))
+
+    val full = SettingsBackup.export(context)
+    val sections = SettingsBackup.inspectBackupSections(full)
+    assertTrue(BackupItem.SETTINGS in sections)
+    assertTrue(BackupItem.CLIPBOARD_HISTORY in sections)
+    assertTrue(BackupItem.FAVORITE_TEXTS in sections)
+
+    prefs.edit().putString("a_string", "current").commit()
+    ClipboardHistory.clear()
+    FavoriteTexts.clear()
+    assertTrue(
+      SettingsBackup.importSelected(
+        context,
+        full,
+        setOf(BackupItem.FAVORITE_TEXTS),
+      )
+    )
+    assertEquals("current", prefs.getString("a_string", null))
+    assertTrue(ClipboardHistory.getEntries().isEmpty())
+    assertEquals(listOf("fav-backup"), FavoriteTexts.getEntries())
+    ClipboardHistory.clear()
+    FavoriteTexts.clear()
+  }
+
+  @Test
+  fun mergeModePreservesExistingListItemsAndDictionaryEntries() {
+    FavoriteTexts.init(context.filesDir)
+    FavoriteTexts.clear()
+    assertTrue(FavoriteTexts.add("fav-from-backup"))
+    val favJson = SettingsBackup.exportItem(context, BackupItem.FAVORITE_TEXTS)
+
+    FavoriteTexts.clear()
+    assertTrue(FavoriteTexts.add("fav-existing"))
+    assertTrue(SettingsBackup.importItem(context, favJson, BackupItem.FAVORITE_TEXTS, merge = true))
+    assertEquals(listOf("fav-existing", "fav-from-backup"), FavoriteTexts.getEntries())
+
+    prefs.edit().clear()
+      .putString("pref_speech_dictionary", """[{"pattern":"A","replacement":"Alpha"}]""")
+      .commit()
+    val dictJson = SettingsBackup.exportItem(context, BackupItem.SPEECH_DICTIONARY)
+    prefs.edit()
+      .putString("pref_speech_dictionary", """[{"pattern":"B","replacement":"Beta"}]""")
+      .commit()
+    assertTrue(SettingsBackup.importItem(context, dictJson, BackupItem.SPEECH_DICTIONARY, merge = true))
+    val mergedDict = prefs.getString("pref_speech_dictionary", "")!!
+    assertTrue(mergedDict.contains("Beta"))
+    assertTrue(mergedDict.contains("Alpha"))
+    FavoriteTexts.clear()
+  }
+
+  @Test
+  fun gestureProfilesItemRoundTripsIndependently() {
+    prefs.edit().clear()
+      .putString("pref_gesture_profiles", """[{"id":"p1","name":"Game"}]""")
+      .putString("pref_gesture_profile", "p1")
+      .putString("pref_shortcut_up_and_right", "VOICE_COMMANDS")
+      .commit()
+
+    val json = SettingsBackup.exportItem(context, BackupItem.GESTURE_PROFILES)
+    assertTrue(json.contains("Game"))
+    assertFalse(json.contains("VOICE_COMMANDS"))
+
+    prefs.edit()
+      .putString("pref_gesture_profiles", "[]")
+      .putString("pref_gesture_profile", "default")
+      .putString("pref_shortcut_up_and_right", "HOME")
+      .commit()
+    assertTrue(SettingsBackup.importItem(context, json, BackupItem.GESTURE_PROFILES))
+    assertTrue(prefs.getString("pref_gesture_profiles", "")!!.contains("Game"))
+    assertEquals("p1", prefs.getString("pref_gesture_profile", null))
+    assertEquals("HOME", prefs.getString("pref_shortcut_up_and_right", null))
+  }
+
+  @Test
+  fun findMissingPluginsInBackupDetectsUninstalledStoreApps() {
+    val json =
+      """{"format":"meridian-settings","version":1,"files":{},"installedPlugins":[{"id":"meridian_music","name":"Meridian Music"},{"id":"meridian_phone","name":"Điện thoại Meridian"}]}"""
+    val sections = SettingsBackup.inspectBackupSections(json)
+    assertTrue(BackupItem.INSTALLED_PLUGINS in sections)
+    val missing = SettingsBackup.findMissingPluginsInBackup(context, json)
+    assertEquals(
+      listOf("meridian_music" to "Meridian Music", "meridian_phone" to "Điện thoại Meridian"),
+      missing,
+    )
+    assertTrue(SettingsBackup.importItem(context, json, BackupItem.INSTALLED_PLUGINS))
   }
 }

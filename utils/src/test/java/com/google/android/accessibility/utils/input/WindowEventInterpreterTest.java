@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -72,7 +72,7 @@ import org.robolectric.util.ReflectionHelpers.ClassParameter;
  * Feeds the window interpreter the window events of common screen changes, with the windows the
  * system would list at each moment, and records every interpretation that reaches its listeners.
  * Each test pins down all that a listener can read, so that changes to how the interpreter looks up
- * windows can show that what it tells the rest of Backtalk stays the same.
+ * windows can show that what it tells the rest of Meridian stays the same.
  *
  * <p>The main looper is paused, so time passes only when a test waits, and the 10 ms checks of a
  * window change run one by one.

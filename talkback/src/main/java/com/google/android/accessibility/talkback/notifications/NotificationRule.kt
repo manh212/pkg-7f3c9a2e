@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -169,7 +169,7 @@ data class RuleAction(val type: Type, val value: String = "", val number: Int = 
     PRIORITY,
     /** It is read even while notifications would be quiet, as in quiet hours. */
     ALWAYS_READ,
-    /** It is read with the voice profile whose ID is [value], or SandFly's voice when empty. */
+    /** It is read with the voice profile whose ID is [value], or Meridian's voice when empty. */
     VOICE,
     AUDIO_STREAM,
   }

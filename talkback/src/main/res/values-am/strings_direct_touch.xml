@@ -5,7 +5,7 @@
     <string name="direct_touch_tile_label">ቀጥተኛ ንክኪ</string>
     <string name="title_pref_direct_touch">ቀጥተኛ ንክኪ</string>
     <string name="pref_direct_touch_master">ቀጥተኛ ንክኪ</string>
-    <string name="pref_direct_touch_master_summary">ንክኪዎችን ከታች ለሚመርጧቸው መተግበሪያዎች በቀጥታ አሳልፍ፣ እና ለመገናኛዎች፣ ለጽሑፍ መስኮች፣ ለቁልፍ ሰሌዳው እና ለስርዓት ማያ ገፆች ወደ SandFly መልስ።</string>
+    <string name="pref_direct_touch_master_summary">ንክኪዎችን ከታች ለሚመርጧቸው መተግበሪያዎች በቀጥታ አሳልፍ፣ እና ለመገናኛዎች፣ ለጽሑፍ መስኮች፣ ለቁልፍ ሰሌዳው እና ለስርዓት ማያ ገፆች ወደ Meridian መልስ።</string>
     <string name="pref_direct_touch_speech">ቀጥተኛ ንክኪ ሲቀየር ተናገር</string>
     <string name="pref_direct_touch_haptics">ቀጥተኛ ንክኪ ሲቀየር ንዘር</string>
     <string name="pref_direct_touch_backup">ቅንብሮችን ምትኬ አስቀምጥ</string>

@@ -362,7 +362,7 @@ public class RingerModeAndScreenMonitor extends SameThreadBroadcastReceiver
     televisionNavigationController = service.getTelevisionNavigationController();
 
     audioManager = (AudioManager) service.getSystemService(Service.AUDIO_SERVICE);
-    // Otherwise the ringer mode stays normal until it changes after Backtalk starts.
+    // Otherwise the ringer mode stays normal until it changes after Meridian starts.
     ringerMode = audioManager.getRingerMode();
     this.statusReader = statusReader;
     // noinspection deprecation

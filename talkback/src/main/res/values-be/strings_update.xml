@@ -5,18 +5,18 @@
     <string name="title_pref_auto_update_check">Аўтаматычна правяраць абнаўленні</string>
     <string name="summary_pref_auto_update_check">Праверка раз на дзень і апавяшчэнне пры наяўнасці новай зборкі</string>
     <string name="title_pref_dev_builds">Тэставыя зборкі</string>
-    <string name="update_notification_title">Даступна абнаўленне SandFly</string>
+    <string name="update_notification_title">Даступна абнаўленне Meridian</string>
     <string name="update_notification_text">Зборка <xliff:g id="build" example="97">%1$d</xliff:g>. Націсніце, каб усталяваць.</string>
-    <string name="update_dialog_title">Даступна зборка SandFly <xliff:g id="build" example="97">%1$d</xliff:g></string>
+    <string name="update_dialog_title">Даступна зборка Meridian <xliff:g id="build" example="97">%1$d</xliff:g></string>
     <string name="update_dialog_install">Усталяваць</string>
     <string name="update_checking">Праверка абнаўленняў</string>
-    <string name="update_up_to_date">Усталявана апошняя версія SandFly</string>
+    <string name="update_up_to_date">Усталявана апошняя версія Meridian</string>
     <string name="update_check_failed">Не ўдалося праверыць абнаўленні</string>
     <string name="update_downloading">Спампоўванне абнаўлення</string>
     <string name="update_install_failed">Не ўдалося ўсталяваць абнаўленне</string>
     <string name="update_install_canceled">Абнаўленне скасавана</string>
-    <string name="update_allow_install">Дазвольце SandFly усталёўваць праграмы, а потым паўтарыце абнаўленне</string>
+    <string name="update_allow_install">Дазвольце Meridian усталёўваць праграмы, а потым паўтарыце абнаўленне</string>
     <string name="update_already_downloading">Абнаўленне ўжо спампоўваецца</string>
-    <string name="update_ready_title">Спампавана абнаўленне SandFly</string>
+    <string name="update_ready_title">Спампавана абнаўленне Meridian</string>
     <string name="update_ready_text">Націсніце, каб усталяваць.</string>
 </resources>

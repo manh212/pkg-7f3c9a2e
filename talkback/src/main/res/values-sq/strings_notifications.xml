@@ -37,7 +37,7 @@
     <string name="notification_private_format_message">Thuhet në vend të përmbajtjes së një njoftimi privat. Vendmbajtësit: {app}, {category} dhe {time}.</string>
     <string name="notification_category_voice">Zëri</string>
     <string name="notification_voice_title">Zëri</string>
-    <string name="notification_voice_sandfly">Zëri i SandFly</string>
+    <string name="notification_voice_sandfly">Zëri i Meridian</string>
     <string name="notification_detect_language_title">Zbulo gjuhën</string>
     <string name="notification_detect_language_summary">Thotë çdo njoftim në gjuhën në të cilën është shkruar. Kërkon “Ndërro gjuhën automatikisht” te Tekst në ligjërim.</string>
     <string name="notification_sound_before_title">Tingulli përpara njoftimeve</string>
@@ -117,7 +117,7 @@
     <string name="notification_summary_newest_first_title">Më të rejat e para</string>
     <string name="notification_summary_name_title">Emri juaj</string>
     <string name="notification_summary_gap_title">Pauzë ndërmjet njoftimeve</string>
-    <string name="notification_summary_needs_sandfly">Aktivizo SandFly për të lexuar njoftimet</string>
+    <string name="notification_summary_needs_sandfly">Aktivizo Meridian për të lexuar njoftimet</string>
     <string name="notification_summary_no_access">Qasja te njoftimet është joaktive</string>
     <string name="notification_summary_morning">Mirëmëngjes.</string>
     <string name="notification_summary_afternoon">Mirëdita.</string>
@@ -246,7 +246,7 @@
     <string name="notification_time_end">Deri</string>
     <string name="notification_time_days">Ditët</string>
     <string name="notification_time_range"><xliff:g id="start" example="22:00">%1$s</xliff:g> deri në <xliff:g id="end" example="07:00">%2$s</xliff:g></string>
-    <string name="notification_permission_needed">SandFly ka nevojë për atë leje për këtë kusht</string>
+    <string name="notification_permission_needed">Meridian ka nevojë për atë leje për këtë kusht</string>
     <string name="notification_cond_bluetooth"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> është i lidhur</string>
     <string name="notification_cond_bluetooth_not"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> nuk është i lidhur</string>
     <string name="notification_cond_bluetooth_any">Është lidhur një pajisje audio Bluetooth</string>
@@ -291,13 +291,13 @@
     <string name="notification_action_always_read">lexo edhe gjatë orëve të qeta dhe në kohë të tjera kur njoftimet nuk lexohen</string>
     <string name="notification_action_voice">lexo me një profil zanor</string>
     <string name="notification_action_voice_value">lexo me <xliff:g id="profile" example="DECtalk">%1$s</xliff:g></string>
-    <string name="notification_action_voice_sandfly">lexo me zërin e SandFly</string>
+    <string name="notification_action_voice_sandfly">lexo me zërin e Meridian</string>
     <string name="notification_voice_removed">Profil zëri i hequr</string>
     <string name="notification_action_format_value">përdor formatin e të folurit <xliff:g id="format" example="{app}: {title}">%1$s</xliff:g></string>
     <string name="notification_action_max_words_value">lexo deri në <xliff:g id="words" example="10 words">%1$s</xliff:g></string>
     <string name="notification_off">Joaktive</string>
     <string name="notification_on">Aktive</string>
-    <string name="notification_never_again">Derisa të rifillojë SandFly</string>
+    <string name="notification_never_again">Derisa të rifillojë Meridian</string>
     <string name="notification_percent"><xliff:g id="percent" example="100">%1$d</xliff:g>%%</string>
     <string name="notification_speech_tile_label">Leximi i njoftimeve me zë të lartë</string>
     <string name="notification_speech_now_on">Leximi i njoftimeve me zë të lartë është aktivizuar</string>
@@ -308,8 +308,8 @@
     <string name="shortcut_read_last_notification">Lexo sërish njoftimin e fundit</string>
     <string name="shortcut_stop_notification">Ndalo leximin e njoftimit</string>
     <string name="notification_test_posting">Një njoftim testimi vjen pas 5 sekondash</string>
-    <string name="notification_test_not_allowed">Fillimisht lejo SandFly të shfaqë njoftime</string>
-    <string name="notification_test_content_title">Test SandFly</string>
+    <string name="notification_test_not_allowed">Fillimisht lejo Meridian të shfaqë njoftime</string>
+    <string name="notification_test_content_title">Test Meridian</string>
     <string name="notification_test_content_text">Ky është një njoftim prove, i lexuar sipas cilësimeve të njoftimeve. 123456</string>
     <string name="notification_automation_on">Aktivizo leximin e njoftimeve</string>
     <string name="notification_automation_off">Çaktivizo leximin e njoftimeve</string>

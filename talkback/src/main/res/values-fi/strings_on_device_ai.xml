@@ -49,7 +49,7 @@
     <string name="on_device_ai_import_done">Malli asennettu</string>
     <string name="on_device_ai_import_failed">Tiedosto ei ole tuettu Gemma 4 ‑mallitiedosto.</string>
     <string name="pref_on_device_ai_timeout">Vastausten aikaraja</string>
-    <string name="pref_on_device_ai_timeout_summary">%1$s. SandFly lopettaa odottamisen tämän ajan jälkeen. Kuvaile näyttöä kestää kauemmin kuin Kuvaile kuvaa.</string>
+    <string name="pref_on_device_ai_timeout_summary">%1$s. Meridian lopettaa odottamisen tämän ajan jälkeen. Kuvaile näyttöä kestää kauemmin kuin Kuvaile kuvaa.</string>
     <string name="on_device_ai_choose_timeout">Vastausten aikaraja</string>
     <plurals name="on_device_ai_timeout_minutes">
         <item quantity="one">%1$d minuutti</item>

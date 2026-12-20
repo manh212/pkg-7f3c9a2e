@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <resources xmlns:tools="http://schemas.android.com/tools" xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
-  <string name="talkback_service_description">Kapag naka-on ang SandFly, nagbibigay ito ng pasalitang feedback para magamit mo ang iyong device nang hindi tumitingin sa screen. Posibleng maging kapaki-pakinabang ito sa mga taong bulag o malabo ang paningin.\n\nPara mag-navigate gamit ang SandFly:\n• Mag-swipe pakanan o pakaliwa para magpalipat-lipat sa bawat item\n• Mag-double tap para i-activate ang isang item\n• I-drag ang dalawang daliri para mag-scroll\n\nPara i-off ang SandFly:\n• I-tap ang switch. Makakakita ka ng outline. I-double tap ang switch.\n• Sa mensahe ng pagkumpirma, i-tap ang OK. Pagkatapos ay i-double tap ang OK.</string>
-  <string name="talkback_service_html_description"><![CDATA[Kapag naka-on ang SandFly, nagbibigay ito ng pasalitang feedback para magamit mo ang iyong device nang hindi tumitingin sa screen. Ang SandFly ay para sa mga sitwasyon kung saan mahirap makita ang screen o para sa mga taong nahihirapang makita ang screen.<br><br><b>Paano gamitin ang SandFly</b><br>• Mag-swipe pakanan o pakaliwa para magpalipat-lipat sa mga item<br>• Mag-double tap para mag-activate ng item<br>• Mag-drag ng 2 daliri para mag-scroll<br><b>Paano i-off ang SandFly</b><br>1. Sa Mga Setting, i-tap ang <b>Gamitin ang SandFly</b>. Magkakaroon ng outline. I-double tap ito.<br>2. Sa mensahe ng kumpirmasyon, i-tap ang <b>Ihinto</b>. Magkakaroon ng outline. I-double tap ito.]]></string>
+  <string name="talkback_service_description">Kapag naka-on ang Meridian, nagbibigay ito ng pasalitang feedback para magamit mo ang iyong device nang hindi tumitingin sa screen. Posibleng maging kapaki-pakinabang ito sa mga taong bulag o malabo ang paningin.\n\nPara mag-navigate gamit ang Meridian:\n• Mag-swipe pakanan o pakaliwa para magpalipat-lipat sa bawat item\n• Mag-double tap para i-activate ang isang item\n• I-drag ang dalawang daliri para mag-scroll\n\nPara i-off ang Meridian:\n• I-tap ang switch. Makakakita ka ng outline. I-double tap ang switch.\n• Sa mensahe ng pagkumpirma, i-tap ang OK. Pagkatapos ay i-double tap ang OK.</string>
+  <string name="talkback_service_html_description"><![CDATA[Kapag naka-on ang Meridian, nagbibigay ito ng pasalitang feedback para magamit mo ang iyong device nang hindi tumitingin sa screen. Ang Meridian ay para sa mga sitwasyon kung saan mahirap makita ang screen o para sa mga taong nahihirapang makita ang screen.<br><br><b>Paano gamitin ang Meridian</b><br>• Mag-swipe pakanan o pakaliwa para magpalipat-lipat sa mga item<br>• Mag-double tap para mag-activate ng item<br>• Mag-drag ng 2 daliri para mag-scroll<br><b>Paano i-off ang Meridian</b><br>1. Sa Mga Setting, i-tap ang <b>Gamitin ang Meridian</b>. Magkakaroon ng outline. I-double tap ito.<br>2. Sa mensahe ng kumpirmasyon, i-tap ang <b>Ihinto</b>. Magkakaroon ng outline. I-double tap ito.]]></string>
   <string name="talkback_service_summary">Gumamit ng screen reader para marinig na binigikas nang malakas ang mga item</string>
-  <string name="talkback_preferences_title">Mga setting ng SandFly</string>
+  <string name="talkback_preferences_title">Mga setting ng Meridian</string>
   <string name="tts_preferences_title">Text-to-speech</string>
   <string name="language_options">Mga Wika</string>
   <string name="spoken_language">Sinasalitang wika</string>
@@ -13,7 +13,7 @@
   <string name="label_manager_summary_title">Pamahalaan ang mga custom na label</string>
   <string name="label_manager_package_title">Pamahalaan ang mga Label para sa %1$s</string>
   <string name="manage_label">Pamahalaan ang label</string>
-  <string name="label_manager_no_packages_message">Walang custom na label sa kasalukuyan\n\n<b>Paano gumawa ng custom na label</b>\nMag-navigate sa isang larawang walang label at magdagdag ng label mula sa menu ng SandFly</string>
+  <string name="label_manager_no_packages_message">Walang custom na label sa kasalukuyan\n\n<b>Paano gumawa ng custom na label</b>\nMag-navigate sa isang larawang walang label at magdagdag ng label mula sa menu ng Meridian</string>
   <string name="label_manager_timestamp_text">Huling binago noong %1$s</string>
   <string name="search_mode_cancel">Kinansela ang paghahanap.</string>
   <string name="notification_type_status_started">Nagsimula</string>
@@ -69,7 +69,7 @@
   <string name="summary_pref_allow_frequent_content_change_announcement">Kasama ang mga update habang nagda-download, pagsunod sa mga direksyon sa pagmamaneho, at higit pa. Kapag naka-off, makakatanggap ka pa rin ng hindi na ganoon kadalas na mga update.</string>
   <string name="title_pref_explore_by_touch">Explore by touch</string>
   <string name="title_pref_category_controls">Mga Kontrol</string>
-  <string name="title_pref_category_reduce_latency_summary">Pinapabilis ng mga setting na ito ang pagtugon ng SandFly pagkatapos mong pindutin ang screen</string>
+  <string name="title_pref_category_reduce_latency_summary">Pinapabilis ng mga setting na ito ang pagtugon ng Meridian pagkatapos mong pindutin ang screen</string>
   <string name="reset_latency_settings_title">I-reset ang lahat ng setting ng pagkaantala</string>
   <string name="title_pref_single_tap">I-tap nang isang beses para i-activate</string>
   <string name="summary_pref_single_tap">Mag-tap nang isang beses sa naka-focus na item para i-activate. Mas mabilis na pag-navigate kaysa sa pag-double-tap.</string>
@@ -77,7 +77,7 @@
   <string name="pref_punctuation_title">Banggitin ang mga punctuation at simbolo</string>
   <string name="title_pref_category_manage_gestures">Mga Galaw</string>
   <string name="title_pref_manage_labels">Mga custom na label</string>
-  <string name="title_pref_category_context_menu">Menu ng SandFly</string>
+  <string name="title_pref_category_context_menu">Menu ng Meridian</string>
   <string name="title_pref_category_selector_menu">Mga kontrol sa pagbabasa</string>
   <string name="title_pref_category_navigation_menu">I-edit ang mga opsyon sa pag-navigate</string>
   <string name="title_pref_manage_keyboard_shortcuts">Mga keyboard shortcut</string>
@@ -87,7 +87,7 @@
   <string name="title_pref_show_tos">Mga Tuntunin ng Serbisyo</string>
   <string name="title_pref_show_privacy_policy">Patakaran sa privacy</string>
   <string name="title_pref_category_fingerprint_touch_shortcuts">Mga galaw gamit ang fingerprint</string>
-  <string name="title_pref_category_tutorial">Tutorial sa SandFly</string>
+  <string name="title_pref_category_tutorial">Tutorial sa Meridian</string>
   <string name="title_pref_category_help_no_tutorial">Tulong</string>
   <string name="title_pref_advanced_settings">Mga advanced na setting</string>
   <string name="reset_gesture_settings_title">I-reset ang mga setting ng galaw</string>
@@ -105,7 +105,7 @@
   <string name="pref_verbosity_preset_change">Aktibo na ang %1$s verbosity.</string>
   <string name="pref_gesture_set_entry_0">0</string>
   <string name="pref_gesture_set_entry_1">1</string>
-  <string name="keycombo_keymap_changes_instruction_title">I-update ang keymap ng SandFly mo</string>
+  <string name="keycombo_keymap_changes_instruction_title">I-update ang keymap ng Meridian mo</string>
   <string name="keycombo_keymap_changes_activity_content">Para patuloy na gamitin ang mga keyboard shortcut, pumunta sa Mga Setting at lumipat sa default na keymap mula sa classic na keymap.
       &lt;br&gt;&lt;br&gt;&lt;b&gt;Ano ang pinagkaiba ng default na keymap?&lt;/b&gt;
       &lt;br&gt;&lt;br&gt;&lt;ul&gt;&lt;li&gt;May higit pang pagkilos para sa pag-navigate at pag-navigate sa web.&lt;/li&gt;
@@ -116,9 +116,9 @@
   <string name="keycombo_new_keymap_notification_dialog_negative_button">Mga Setting</string>
   <string name="keycombo_new_keymap_notification_dialog_neutral_button">Matuto pa</string>
   <string name="keycombo_new_keymap_notification_dialog_title_for_classic_keymap">Hindi na sinusuportahan ang classic na keymap</string>
-  <string name="keycombo_new_keymap_notification_dialog_message_for_classic_keymap">Ginagamit mo na ngayon ang default na keymap ng SandFly. Mayroon ding bagong pinahusay na keymap na may maraming bagong command. Matuto pa sa help center o lumipat sa bagong keymap sa Mga Setting.</string>
+  <string name="keycombo_new_keymap_notification_dialog_message_for_classic_keymap">Ginagamit mo na ngayon ang default na keymap ng Meridian. Mayroon ding bagong pinahusay na keymap na may maraming bagong command. Matuto pa sa help center o lumipat sa bagong keymap sa Mga Setting.</string>
   <string name="keycombo_new_keymap_notification_dialog_title_for_default_keymap">May available na bagong keymap</string>
-  <string name="keycombo_new_keymap_notification_dialog_message_for_default_keymap">Nagdagdag ng maraming bagong command ang bagong pinahusay na keymap ng SandFly. Matuto pa sa help center o lumipat sa bagong keymap sa Mga Setting.</string>
+  <string name="keycombo_new_keymap_notification_dialog_message_for_default_keymap">Nagdagdag ng maraming bagong command ang bagong pinahusay na keymap ng Meridian. Matuto pa sa help center o lumipat sa bagong keymap sa Mga Setting.</string>
   <string name="keycombo_warning_content_description">Higit pang impormasyon tungkol sa iyong modifier key</string>
   <string name="keycombo_menu_category_select_keymap">Keymap</string>
   <string name="keycombo_menu_select_keymap">Pumili ng keymap</string>
@@ -126,7 +126,7 @@
   <string name="keycombo_menu_view_system_keyboard_shortcuts">Tingnan ang mga keyboard shortcut ng system</string>
   <string name="keycombo_menu_choose_trigger_modifier">Pumili ng modifier key</string>
   <string name="keycombo_menu_alert_title_trigger_modifier">Gamitin ang %1$s bilang iyong modifier key?</string>
-  <string name="keycombo_menu_alert_message_trigger_modifier">Kasalukuyang ginagamit ng SandFly ang <xliff:g id="current_trigger_modifier" example="Alt">%1$s</xliff:g> bilang modifier key.</string>
+  <string name="keycombo_menu_alert_message_trigger_modifier">Kasalukuyang ginagamit ng Meridian ang <xliff:g id="current_trigger_modifier" example="Alt">%1$s</xliff:g> bilang modifier key.</string>
   <string name="keycombo_menu_alert_button_trigger_modifier">Gamitin ang %1$s</string>
   <string name="keycombo_menu_announce_new_trigger_modifier">Ginawang %1$s ang modifier key.</string>
   <string name="keycombo_menu_announce_active_keymap">Aktibo na ang %1$s.</string>
@@ -182,12 +182,12 @@
   <string name="keycombo_menu_other_show_link_list">Ipakita ang listahan ng mga link</string>
   <string name="keycombo_menu_other_show_control_list">Ipakita ang listahan ng mga kontrol</string>
   <string name="keycombo_menu_other_show_table_list">Ipakita ang listahan ng mga talahanayan</string>
-  <string name="keycombo_menu_other_talkback_context_menu">Ipakita ang menu ng SandFly</string>
+  <string name="keycombo_menu_other_talkback_context_menu">Ipakita ang menu ng Meridian</string>
   <string name="keycombo_menu_other_custom_actions">Ipakita ang mga pagkilos</string>
   <string name="keycombo_menu_other_language_options">Ipakita ang mga naka-install na wika</string>
   <string name="keycombo_menu_other_copy_last_spoken_phrase">Kopyahin ang huling sinabing parirala</string>
   <string name="keycombo_menu_other_open_tts_settings">Buksan ang mga setting ng text-to-speech</string>
-  <string name="keycombo_menu_other_open_talkback_settings">Buksan ang mga setting ng SandFly</string>
+  <string name="keycombo_menu_other_open_talkback_settings">Buksan ang mga setting ng Meridian</string>
   <string name="keycombo_menu_other_cycle_typing_echo">Echo ng cycle na pag-type</string>
   <string name="keycombo_menu_other_show_keyboard_shortcuts_dialog">Ipakita ang listahan ng mga keyboard shortcut</string>
   <string name="keycombo_menu_category_web">Mga pagkilos para sa pag-navigate sa web</string>
@@ -286,7 +286,7 @@
   <string name="pref_node_desc_order_title">Pagkakasunud-sunod ng mga detalye ng item</string>
   <string name="pref_time_feedback_format_title">Format ng oras</string>
   <string name="title_pref_latency_reduction">Bawasan ang pagkaantala</string>
-  <string name="talkback_latency_reduction_summary">Pabilisin ang pagtugon ng SandFly pagkatapos mong pindutin ang screen</string>
+  <string name="talkback_latency_reduction_summary">Pabilisin ang pagtugon ng Meridian pagkatapos mong pindutin ang screen</string>
   <string name="summary_pref_intonation">Bigkasin ang mga na-delete na titik sa boses na may mas mataas na pitch</string>
   <string name="title_pref_speech_footer">Para baguhin ang volume ng accessibility mula sa anumang screen, pindutin nang matagal ang screen gamit ang 1 daliri at pindutin ang pataas na volume o pababang volume key.</string>
   <string name="title_pref_vibration">Feedback ng pag-vibrate</string>
@@ -308,11 +308,11 @@
   <string name="title_pref_log_overlay">I-enable ang overlay ng log ng pag-debug</string>
   <string name="title_pref_typing_confirmation">Paraan ng pag-type</string>
   <string name="title_pref_typing_long_tap_duration">Pagkaantala ng pagpindot nang matagal kapag nagta-type</string>
-  <string name="message_pref_touch_explore_latency">Sa mas maikling pagkaantala, mas maagang nagsasalita ang SandFly pagkatapos mong pindutin ang keyboard.\n\nPumili ng pagkaantala</string>
+  <string name="message_pref_touch_explore_latency">Sa mas maikling pagkaantala, mas maagang nagsasalita ang Meridian pagkatapos mong pindutin ang keyboard.\n\nPumili ng pagkaantala</string>
   <string name="title_pref_auto_image_captioning">Mga awtomatikong paglalarawan</string>
   <string name="title_pref_gemini_settings">Mga setting ng Gemini</string>
   <string name="title_pref_gemini_enabled">Mga command gamit ang boses ng Gemini</string>
-  <string name="title_pref_category_automatic_description_summary">Makakuha ng detalyadong paglalarawan ng imaheng gawa ng AI kapag pinili mo ang “Ilarawan ang larawan” mula sa menu ng SandFly.\n\nPuwede ka ring makakuha ng mga awtomatikong paglalarawan kapag nag-focus ka sa isang larawan o icon. Gumagana ang mga awtomatikong paglalarawan nang walang koneksyon sa internet.</string>
+  <string name="title_pref_category_automatic_description_summary">Makakuha ng detalyadong paglalarawan ng imaheng gawa ng AI kapag pinili mo ang “Ilarawan ang larawan” mula sa menu ng Meridian.\n\nPuwede ka ring makakuha ng mga awtomatikong paglalarawan kapag nag-focus ka sa isang larawan o icon. Gumagana ang mga awtomatikong paglalarawan nang walang koneksyon sa internet.</string>
   <string name="title_pref_icon_detection">Mga awtomatikong paglalarawan ng icon</string>
   <string name="title_pref_image_description">Mga awtomatikong paglalarawan ng larawan</string>
   <string name="title_pref_text_recognition">Mga awtomatikong paglalarawan para sa text sa mga larawan</string>
@@ -344,8 +344,8 @@
   <string name="summary_pref_gemini_support_disabled">Naka-disable ang Gemini</string>
   <string name="screen_dimmed">Itinago ang screen</string>
   <string name="screen_brightness_restored">Ipinapakita ang screen</string>
-  <string name="screen_dimming_exit_instruction_line1">Itinago ng serbisyo sa accessibility na SandFly ang screen</string>
-  <string name="screen_dimming_exit_instruction_line2">Para baguhin ito, <xliff:g id="gesture" example="tap with 3 fingers">%1$s</xliff:g> para buksan ang menu ng SandFly, piliin ang \"<xliff:g id="menu item" example="show screen">%2$s</xliff:g>\", pagkatapos ay mag-double tap.</string>
+  <string name="screen_dimming_exit_instruction_line1">Itinago ng serbisyo sa accessibility na Meridian ang screen</string>
+  <string name="screen_dimming_exit_instruction_line2">Para baguhin ito, <xliff:g id="gesture" example="tap with 3 fingers">%1$s</xliff:g> para buksan ang menu ng Meridian, piliin ang \"<xliff:g id="menu item" example="show screen">%2$s</xliff:g>\", pagkatapos ay mag-double tap.</string>
   <string name="shortcut_title_basic_navigation">Basic na Navigation</string>
   <string name="shortcut_title_system_actions">Mga pagkilos ng system</string>
   <string name="shortcut_title_reading_control">Pagbabasa</string>
@@ -373,7 +373,7 @@
   <string name="shortcut_notifications">Mga Notification</string>
   <string name="shortcut_quick_settings">Mga Mabilisang Setting</string>
   <string name="shortcut_show_custom_actions">Ipakita ang mga custom na pagkilos</string>
-  <string name="shortcut_talkback_breakout">Buksan ang menu ng SandFly</string>
+  <string name="shortcut_talkback_breakout">Buksan ang menu ng Meridian</string>
   <string name="shortcut_pause_or_resume_feedback">I-pause o ipagpatuloy ang pagsasalita</string>
   <string name="shortcut_toggle_voice_feedback">I-on o i-off ang pagsasalita</string>
   <string name="shortcut_read_from_top">Basahin mula sa itaas</string>
@@ -387,10 +387,10 @@
   <string name="shortcut_perform_click_action">I-activate</string>
   <string name="shortcut_perform_double_click_action">Mag-double click</string>
   <string name="shortcut_perform_long_click_action">Pindutin nang matagal</string>
-  <string name="talkback_menu_title">Menu ng SandFly</string>
+  <string name="talkback_menu_title">Menu ng Meridian</string>
   <string name="talkback_menu_close_button_text">@string/close_string</string>
   <string name="talkback_menu_more_options_text">Higit pang opsyon pagka-set up/unlock</string>
-  <string name="talkback_menu_title_content_description">Menu ng SandFly. Mag-swipe pakanan para mag-explore ng mga opsyon sa menu ng SandFly.\n\nPara bumalik sa tutorial, gumamit ng 2 daliri para mag-swipe pakaliwa o pakanan mula sa gilid ng screen mo.</string>
+  <string name="talkback_menu_title_content_description">Menu ng Meridian. Mag-swipe pakanan para mag-explore ng mga opsyon sa menu ng Meridian.\n\nPara bumalik sa tutorial, gumamit ng 2 daliri para mag-swipe pakaliwa o pakanan mula sa gilid ng screen mo.</string>
   <string name="shortcut_show_language_options">Palitan ang wika ng pananalita</string>
   <string name="shortcut_select_next_setting">Susunod na kontrol sa pagbabasa</string>
   <string name="shortcut_select_previous_setting">Nakaraang kontrol sa pagbabasa</string>
@@ -464,7 +464,7 @@
   <string name="title_show_screen_search">Paghahanap sa screen</string>
   <string name="title_show_voice_commands">Mga command gamit ang boses</string>
   <string name="title_show_keyboard_shortcuts">Mga keyboard shortcut</string>
-  <string name="talkback_show_talkback_settings">Mga setting ng SandFly</string>
+  <string name="talkback_show_talkback_settings">Mga setting ng Meridian</string>
   <string name="title_granularity_default">Default na pag-navigate</string>
   <string name="title_action_dismiss">I-dismiss</string>
   <string name="title_action_expand">Palawakin</string>
@@ -482,15 +482,15 @@
   <string name="summary_granularity">Magbasa ayon sa character, salita, linya, at higit pa</string>
   <string name="summary_read_from_top">Simula sa itaas, basahin ang lahat ng item sa screen</string>
   <string name="summary_read_from_current">Simula sa naka-focus na item, basahin ang lahat ng item sa screen</string>
-  <string name="summary_copy_last_spoken_phrase">Kopyahin sa clipboard ang huling pariralang sinabi ng SandFly para ma-paste mo ang text</string>
-  <string name="summary_spell_last_spoken_phrase">Baybayin ang bawat titik ng huling pariralang sinabi ng SandFly</string>
-  <string name="summary_repeat_last_spoken_phrase">Pakinggan ulit ang huling pariralang sinabi ng SandFly</string>
+  <string name="summary_copy_last_spoken_phrase">Kopyahin sa clipboard ang huling pariralang sinabi ng Meridian para ma-paste mo ang text</string>
+  <string name="summary_spell_last_spoken_phrase">Baybayin ang bawat titik ng huling pariralang sinabi ng Meridian</string>
+  <string name="summary_repeat_last_spoken_phrase">Pakinggan ulit ang huling pariralang sinabi ng Meridian</string>
   <string name="summary_perform_screen_search">Maglagay ng termino para sa paghahanap para makita ang text na iyon sa screen</string>
-  <string name="summary_voice_commands">Kontrolin ang SandFly gamit ang iyong boses</string>
+  <string name="summary_voice_commands">Kontrolin ang Meridian gamit ang iyong boses</string>
   <string name="summary_show_hide_screen">Itago ang display para hindi nakikita ng iba ang iyong screen sa mga pampublikong lugar. Pagkatapos itago ang iyong screen, ibalik ito sa normal na status.</string>
   <string name="summary_control_speak_time">Baguhin kung sasabihin nang malakas ang oras kapag na-on mo ang screen</string>
   <string name="summary_show_keyboard_shortcuts_preferences">Buksan ang listahan ng mga keyboard shortcut</string>
-  <string name="summary_talkback_preferences">Buksan ang mga setting ng SandFly</string>
+  <string name="summary_talkback_preferences">Buksan ang mga setting ng Meridian</string>
   <string name="summary_system_actions">Pumunta sa lahat ng app at Mga Mabilisang Setting</string>
   <string name="summary_tts_settings">Buksan ang mga setting ng text-to-speech</string>
   <string name="not_editable">Hindi nae-edit</string>
@@ -530,21 +530,21 @@
   <string name="summary_row">Magpalipat-lipat sa mga row sa talahanayan</string>
   <string name="summary_column">Magpalipat-lipat sa mga column sa talahanayan</string>
   <string name="summary_granularity_default">Magbasa ng isang item sa bawat pagkakataon</string>
-  <string name="summary_speech_rate">Baguhin kung gaano kabilis nagsasalita ang SandFly</string>
+  <string name="summary_speech_rate">Baguhin kung gaano kabilis nagsasalita ang Meridian</string>
   <string name="summary_selector_menu_verbosity">Baguhin kung babasahin ang mga susi, hint sa paggamit, at higit pa</string>
   <string name="summary_selector_menu_punctuation">Baguhin kung babasahin nang malakas ang bantas at mga simbolo</string>
   <string name="summary_language">Baguhin sa available na text-to-speech na wika ang sinasalitang wika</string>
   <string name="summary_sound_feedback">Makarinig ng mga sound effect habang nagna-navigate ka, gaya ng beep para kumpirmahin ang isang pagkilos</string>
   <string name="summary_vibration_feedback">Makaramdam ng mga pag-vibrate para sa mga pagkilos tulad ng pagpili ng item. Hindi nito maaapektuhan ang mga pag-vibrate mula sa mga app o sa system.</string>
   <string name="summary_hide_screen">Itago ang display para hindi makita ng iba ang iyong screen</string>
-  <string name="summary_audio_ducking">Hinaan ang volume ng iba pang audio na nagpe-play kapag nagsasalita ang SandFly</string>
+  <string name="summary_audio_ducking">Hinaan ang volume ng iba pang audio na nagpe-play kapag nagsasalita ang Meridian</string>
   <string name="summary_support_scroll_seq">Mag-scroll paabante o paatras</string>
   <string name="summary_support_change_a11y_volume">Dagdagan o bawasan ang dami ng accessibility</string>
   <string name="summary_screen_overview">Ibuod ang screen gamit ang mga action button</string>
   <string name="summary_screen_overview_no_actions">Makinig ng buod ng content sa screen</string>
   <string name="summary_image_caption">Bigkasin ang text at mga icon sa loob ng napiling larawan</string>
   <string name="summary_typo_suggestions">Ipinapakita kapag nakatapat ang cursor sa typo</string>
-  <string name="summary_cache_keyboard_keys">Nagpe-preload ang SandFly ng mga anunsyo para mabawasan ang pagkaantala kapag nagta-type ka</string>
+  <string name="summary_cache_keyboard_keys">Nagpe-preload ang Meridian ng mga anunsyo para mabawasan ang pagkaantala kapag nagta-type ka</string>
   <string name="summary_cache_keyboard_keys_disabled">Gamitin ang Google Text-to-Speech para magamit ang feature na ito</string>
   <string name="title_pref_shortcut_up">Mag-swipe pataas</string>
   <string name="title_pref_shortcut_up_xr">I-pinch gamit ang isang daliri at i-swipe up</string>
@@ -644,7 +644,7 @@
   <string name="label_dialog_text">Ilagay ang text na gagamitin bilang label para sa element na ito\nPangalan ng internal na view: %1$s</string>
   <string name="label_dialog_edit_hint">Text ng label</string>
   <string name="label_import">Mag-import ng mga custom na label</string>
-  <string name="label_import_dialog_title">Mag-import ng mga custom na label sa SandFly</string>
+  <string name="label_import_dialog_title">Mag-import ng mga custom na label sa Meridian</string>
   <string name="label_import_dialog_message">Piliin kung gusto mong i-override o laktawan ang mga kasalukuyang label kung sakaling magkaproblema</string>
   <string name="label_import_dialog_skip">Laktawan</string>
   <string name="label_import_dialog_override">I-override</string>
@@ -657,7 +657,7 @@
   <string name="label_choose_app_to_import">Pumili ng application upang i-import ang mga label:</string>
   <string name="label_choose_app_to_export">Piliin ang application kung saan ie-export ang mga label:</string>
   <string name="dialog_title_dim_screen">Itago ang screen?</string>
-  <string name="dialog_message_dim_screen">Ino-off nito ang display para mapahusay ang privacy. Posibleng ipakita pa rin ang ilang content, tulad ng mga mensahe para sa pag-on ulit ng display, o mga menu para sa mga feature ng accessibility tulad ng SandFly.</string>
+  <string name="dialog_message_dim_screen">Ino-off nito ang display para mapahusay ang privacy. Posibleng ipakita pa rin ang ilang content, tulad ng mga mensahe para sa pag-on ulit ng display, o mga menu para sa mga feature ng accessibility tulad ng Meridian.</string>
   <string name="button_disable_all_events">I-disable lahat</string>
   <string name="button_enable_all_events">I-enable lahat</string>
   <string name="dialog_title_disable_exploration">Idi-disable ang Explore by touch?</string>
@@ -674,7 +674,7 @@
   <string name="dialog_title_diagnosis_mode">I-enable ang diagnosis mode?</string>
   <string name="dialog_message_diagnosis_mode">Nakakatulong ang diagnosis mode sa pag-debug.  Ino-override ng diagnosis mode ang tap ng galaw gamit ang 4 na daliri, para i-capture ang mga content ng screen sa mga log ng system.  Puwedeng kasama sa mga content ng screen ang personal na impormasyon. \n\n Gusto mo bang i-enable ang diagnosis mode?</string>
   <string name="title_request_phone_permission">Payagan ang access sa phone?</string>
-  <string name="message_request_phone_permission">Nakakatulong ito sa SandFly na bawasan ang mga anunsyo habang nasa tawag ka</string>
+  <string name="message_request_phone_permission">Nakakatulong ito sa Meridian na bawasan ang mga anunsyo habang nasa tawag ka</string>
   <string name="continue_button">Magpatuloy</string>
   <string name="links">Mga Link</string>
   <string name="start_of_page">Walang nakaraang %1$s</string>
@@ -729,7 +729,7 @@
   <string name="title_pref_selector_audio_focus">Pag-duck ng audio</string>
   <string name="title_pref_support_scroll_seq">Mag-scroll</string>
   <string name="title_pref_a11y_volume">Volume ng Accessibility</string>
-  <string name="message_pref_touch_focus_latency">Sa mas maikling pagkaantala, mas maagang nagsasalita ang SandFly pagkatapos mong pindutin ang screen</string>
+  <string name="message_pref_touch_focus_latency">Sa mas maikling pagkaantala, mas maagang nagsasalita ang Meridian pagkatapos mong pindutin ang screen</string>
   <string name="message_pref_typing_method_prefix">Para sa pinakamaikling pagkaantala kapag nagta-type, piliin ang \"I-hold ang daliri para pumili ng anumang key, pagkatapos ay iangat\"</string>
   <string name="title_pref_talkback_speech_rate">Bilis ng pagsasalita</string>
   <string name="title_pref_selector_adjustable_widget_slider">I-adjust ang slider</string>
@@ -758,13 +758,13 @@
   <string name="msg_matches_found">{matches,plural, =0{Walang tugma sa screen na ito}=1{# tugma}one{# tugma}other{# na tugma}}</string>
   <string name="msg_no_matches">Walang pagtutugma sa screen na ito</string>
   <string name="dialog_title_continuous_reading_mode">Paano gumagana ang tuloy-tuloy na pagbabasa</string>
-  <string name="dialog_message_continuous_reading_mode">Pagkatapos piliin ang \"Basahin mula sa itaas\" o \"Basahin mula sa naka-focus na item,\" puwede ka pa ring mag-navigate sa nakaraan o susunod na item habang binabasa ang text. Nagbibigay-daan ito sa iyong bumalik o lumaktaw nang walang kahirap-hirap.\n\nPara i-adjust ang volume habang nagsasalita ang SandFly, pindutin ang key ng pataas na volume o pababang volume.</string>
+  <string name="dialog_message_continuous_reading_mode">Pagkatapos piliin ang \"Basahin mula sa itaas\" o \"Basahin mula sa naka-focus na item,\" puwede ka pa ring mag-navigate sa nakaraan o susunod na item habang binabasa ang text. Nagbibigay-daan ito sa iyong bumalik o lumaktaw nang walang kahirap-hirap.\n\nPara i-adjust ang volume habang nagsasalita ang Meridian, pindutin ang key ng pataas na volume o pababang volume.</string>
   <string name="always_show_this_message_label">Palaging ipakita ang mensaheng ito</string>
-  <string name="dialog_title_voice_commands">Gumamit ng mga command gamit ang boses para kontrolin ang SandFly</string>
-  <string name="dialog_message_voice_commands">Narito ang ilang bagay na puwede mong sabihin:\n\n• Kopyahin\n• Basahin mula sa naka-focus na item\n• Hanapin ang [naka-save]\n• Magsalita nang [mas mabilis]\n• Mga setting ng SandFly\n\nSabihin ang \"<xliff:g example="help" id="voice_help_cmd">%1$s</xliff:g>\" para sa listahan ng lahat ng command gamit ang boses</string>
+  <string name="dialog_title_voice_commands">Gumamit ng mga command gamit ang boses para kontrolin ang Meridian</string>
+  <string name="dialog_message_voice_commands">Narito ang ilang bagay na puwede mong sabihin:\n\n• Kopyahin\n• Basahin mula sa naka-focus na item\n• Hanapin ang [naka-save]\n• Magsalita nang [mas mabilis]\n• Mga setting ng Meridian\n\nSabihin ang \"<xliff:g example="help" id="voice_help_cmd">%1$s</xliff:g>\" para sa listahan ng lahat ng command gamit ang boses</string>
   <string name="start_voice_command">Gumamit ng mga command gamit ang boses</string>
-  <string name="dialog_title_pass_through_mode">Huwag gamitin ang mga galaw sa SandFly para magamit ang mga galaw sa system</string>
-  <string name="dialog_message_pass_through_mode">Kapag nakarinig ka ng chime, puwede kang gumamit ng galaw sa system na hindi sinusuportahan ng SandFly. Kilala ito bilang galaw na pag-pass through.</string>
+  <string name="dialog_title_pass_through_mode">Huwag gamitin ang mga galaw sa Meridian para magamit ang mga galaw sa system</string>
+  <string name="dialog_message_pass_through_mode">Kapag nakarinig ka ng chime, puwede kang gumamit ng galaw sa system na hindi sinusuportahan ng Meridian. Kilala ito bilang galaw na pag-pass through.</string>
   <string name="dialog_title_voice_input_download">I-update ang Gboard para magamit ang pag-input gamit ang boses</string>
   <string name="dialog_message_voice_input_download">Puwede nang i-on ng pag-double tap gamit ang dalawang daliri ang pag-input gamit ang boses sa tuwing aktibo ang Gboard. Para magamit ang galaw na ito, i-update ang Gboard sa pinakabagong bersyon</string>
   <string name="label_update_gboard">I-update sa Google Play</string>
@@ -777,7 +777,7 @@
   <string name="screen_search_hint_type_search_controls">Mga kontrol sa paghahanap</string>
   <string name="screen_search_hint_type_search_tables">Maghanap ng mga talahanayan</string>
   <string name="talkback_notification_channel_name">@string/talkback_label</string>
-  <string name="talkback_notification_channel_description">Ang Channel ng Notification ng SandFly</string>
+  <string name="talkback_notification_channel_description">Ang Channel ng Notification ng Meridian</string>
   <string name="speech_pitch_maximum">Pinakamataas na pitch ng pagsasalita</string>
   <string name="speech_pitch_minimum">Pinakamababang pitch ng pagsasalita</string>
   <string name="reset_speech_rate_and_pitch">I-reset ang bilis at pitch ng pagsasalita</string>
@@ -791,12 +791,12 @@
   <string name="adjust_granularity_hint">%1$s para magbasa ayon sa %2$s</string>
   <string name="adjust_typo_hint">%1$s para sa mga suhestyon.</string>
   <string name="use_action_hint">Mag-double tap para gawin ang pagkilos</string>
-  <string name="no_adjust_setting_gesture">Para magamit ito, pumunta sa mga setting ng SandFly at magdagdag ng galaw para sa \'<xliff:g example="selected setting next action">%1$s</xliff:g>\'</string>
-  <string name="no_navigate_typo_gesture">Para magamit ito, pumunta sa mga setting ng SandFly at magdagdag ng galaw para sa pang-check ng pagbabaybay</string>
+  <string name="no_adjust_setting_gesture">Para magamit ito, pumunta sa mga setting ng Meridian at magdagdag ng galaw para sa \'<xliff:g example="selected setting next action">%1$s</xliff:g>\'</string>
+  <string name="no_navigate_typo_gesture">Para magamit ito, pumunta sa mga setting ng Meridian at magdagdag ng galaw para sa pang-check ng pagbabaybay</string>
   <string name="use_spelling_suggestion_hint">Mag-double tap para palitan ang text</string>
   <string name="screen_search_keyword_hint">ang keyword ay %1$s</string>
-  <string name="screen_search_no_keyword_hint">Wala pang keyword. Para magsimula ng bagong paghahanap, mag-tap at mag-hold gamit ang 3 daliri o buksan ang paghahanap sa screen sa menu ng SandFly.</string>
-  <string name="screen_search_no_keyword_hint_pre_r">Wala pang keyword. Para magsimula ng bagong paghahanap, mag-swipe pakaliwa at pagkatapos ay pababa o buksan ang paghahanap sa screen sa menu ng SandFly.</string>
+  <string name="screen_search_no_keyword_hint">Wala pang keyword. Para magsimula ng bagong paghahanap, mag-tap at mag-hold gamit ang 3 daliri o buksan ang paghahanap sa screen sa menu ng Meridian.</string>
+  <string name="screen_search_no_keyword_hint_pre_r">Wala pang keyword. Para magsimula ng bagong paghahanap, mag-swipe pakaliwa at pagkatapos ay pababa o buksan ang paghahanap sa screen sa menu ng Meridian.</string>
   <string name="suggestions_window_available">May mga available na suhestyon</string>
   <string name="suggestions_window_available_with_gesture">May mga available na suhestyon. Para i-access ang mga ito, %1$s</string>
   <string name="heads_up_window_available">May notification</string>
@@ -810,25 +810,25 @@
   <string name="training_finish_button">Tapusin</string>
   <string name="training_navigate_up">Mag-navigate pataas</string>
   <string name="training_tip">Tip</string>
-  <string name="tv_training_overview_step_title">Paano gumagana ang SandFly</string>
-  <string name="tv_training_overview_step_summary">Ang SandFly ay isang screen reader na batay sa TalkBack ng Google. Binabasa nito nang malakas ang text sa screen at nagbibigay ito sa iyo ng pasalitang feedback, para puwede mong gamitin ang iyong device nang hindi tumitingin sa screen.\n\nKapag naka-on ang SandFly, binibigkas nang malakas ang isang napiling item sa screen, at kung minsan ay may dagdag na impormasyon o konteksto.\n\nPindutin ang Select para magpatuloy. Makikita ang Select button sa gitna ng directional pad. Ito ang malaking bilog na button sa itaas ng iyong remote.</string>
+  <string name="tv_training_overview_step_title">Paano gumagana ang Meridian</string>
+  <string name="tv_training_overview_step_summary">Ang Meridian ay isang screen reader na batay sa TalkBack ng Google. Binabasa nito nang malakas ang text sa screen at nagbibigay ito sa iyo ng pasalitang feedback, para puwede mong gamitin ang iyong device nang hindi tumitingin sa screen.\n\nKapag naka-on ang Meridian, binibigkas nang malakas ang isang napiling item sa screen, at kung minsan ay may dagdag na impormasyon o konteksto.\n\nPindutin ang Select para magpatuloy. Makikita ang Select button sa gitna ng directional pad. Ito ang malaking bilog na button sa itaas ng iyong remote.</string>
   <string name="tv_training_remote_step_title">Gamit ang iyong remote</string>
   <string name="tv_training_remote_step_summary">Gumalaw-galaw sa screen gamit ang bilog na directional button sa itaas ng iyong remote. Para pumili, pindutin ang gitna ng directional button sa itaas ng iyong remote.\n\nSa ikalawang row sa kaliwa, naroon ang button na bumalik. Sa kanan, naroon ang button ng voice Assistant.\n\nSa ikatlong row sa kaliwa, naroon ang button ng home. Nasa kanan ang button na i-mute.\n\nSa ikaapat na row sa kaliwa, naroon ang shortcut ng YouTube. Nasa kanan ang shortcut ng Netflix.\n\nSa ibabang row, may dalawang maliit na button. Ang button sa kaliwa ang power button. Ang button sa kanan ang magbubukas sa input menu ng iyong TV.\n\nMakikita ang mga button ng volume sa kanang bahagi ng remote.\n\nPindutin ang Select para magpatuloy.</string>
-  <string name="tv_training_shortcut_step_title">shortcut ng SandFly</string>
-  <string name="tv_training_shortcut_step_summary">Para ma-access ang shortcut ng SandFly, pindutin nang sabay ang button na pababa at bumalik at i-hold ang mga ito nang 3 segundo. Io-on o io-off nito ang SandFly.\n\nPuwede mo ring i-access ang shortcut na ito sa mga setting ng iyong TV.\n\nPindutin ang Select para magpatuloy.</string>
-  <string name="new_feature_in_talkback_title">Mga bagong feature sa SandFly</string>
+  <string name="tv_training_shortcut_step_title">shortcut ng Meridian</string>
+  <string name="tv_training_shortcut_step_summary">Para ma-access ang shortcut ng Meridian, pindutin nang sabay ang button na pababa at bumalik at i-hold ang mga ito nang 3 segundo. Io-on o io-off nito ang Meridian.\n\nPuwede mo ring i-access ang shortcut na ito sa mga setting ng iyong TV.\n\nPindutin ang Select para magpatuloy.</string>
+  <string name="new_feature_in_talkback_title">Mga bagong feature sa Meridian</string>
   <string name="exit_tutorial_title">Tapos na sa pagsusuri?</string>
-  <string name="exit_tutorial_content">Puwede kang bumalik sa tutorial anumang oras sa mga setting ng SandFly.</string>
-  <string name="exit_onboarding_content">Puwede kang bumalik para suriin ang mga bagong feature anumang oras sa mga setting ng SandFly.</string>
+  <string name="exit_tutorial_content">Puwede kang bumalik sa tutorial anumang oras sa mga setting ng Meridian.</string>
+  <string name="exit_onboarding_content">Puwede kang bumalik para suriin ang mga bagong feature anumang oras sa mga setting ng Meridian.</string>
   <string name="keep_reviewing_tutorial_button">Ituloy ang pagsusuri</string>
-  <string name="welcome_to_updated_talkback_title">Welcome sa na-update na SandFly</string>
+  <string name="welcome_to_updated_talkback_title">Welcome sa na-update na Meridian</string>
   <string name="navigation_heading">Navigation</string>
   <string name="setting_selector_heading">Mga kontrol sa pagbabasa</string>
   <string name="new_shortcut_gesture_pause_or_play_media_text">Para mag-pause o mag-play ng media sa isang app ng video o musika, mag-double tap gamit ang 2 daliri. Subukan ito ngayon.</string>
   <string name="new_shortcut_gesture_pause_or_play_media_subtext">Puwedeng gamitin ng ibang app ang galaw na ito para sa mga bagay gaya ng pagsagot o pagtapos ng tawag sa telepono. Baka hindi sinusuportahan ng lahat ng app ang galaw na ito.</string>
   <string name="new_shortcut_gesture_pause_media_announcement">Na-pause o nagpe-play ang media. Karaniwan nitong ipo-pause o ipe-play ang kasalukuyang video o musika. Mag-swipe pakanan para magpatuloy.</string>
-  <string name="new_shortcut_gesture_stop_speech_text">Para pansamantalang pigilang magsalita ang SandFly, mag-tap gamit ang 2 daliri.</string>
-  <string name="new_shortcut_gesture_stop_speech_announcement">Inihinto ang pagsasalita ng SandFly. Karaniwang ihihinto nito ang kasalukuyang parirala na sinasabi ng SandFly. Mag-swipe pakanan para magpatuloy.</string>
+  <string name="new_shortcut_gesture_stop_speech_text">Para pansamantalang pigilang magsalita ang Meridian, mag-tap gamit ang 2 daliri.</string>
+  <string name="new_shortcut_gesture_stop_speech_announcement">Inihinto ang pagsasalita ng Meridian. Karaniwang ihihinto nito ang kasalukuyang parirala na sinasabi ng Meridian. Mag-swipe pakanan para magpatuloy.</string>
   <string name="new_shortcut_gesture_copy_text_text">Para kumopya ng text, mag-double tap gamit ang 3 daliri.</string>
   <string name="new_shortcut_gesture_copy_text_announcement">Nakopya ang text. Karaniwang kokopyahin nito ang napili mong text. Mag-swipe pakanan para magpatuloy.</string>
   <string name="new_shortcut_gesture_paste_text_text">Para mag-paste ng text, mag-triple tap gamit ang 3 daliri.</string>
@@ -838,27 +838,27 @@
   <string name="new_shortcut_gesture_selection_mode_text">Para simulan o tapusin ang text selection mode, mag-double tap at mag-hold gamit ang 2 daliri.</string>
   <string name="new_shortcut_gesture_selection_mode_on_announcement">Naka-on o naka-off ang selection mode. Karaniwan nitong sinisimulan o tinatapos ang text selection mode kapag nasa field ng input ka. Mag-swipe pakanan para magpatuloy.</string>
   <string name="new_shortcut_gesture_reading_menu_text">Para gamitin ang mga kontrol sa pagbabasa, mag-swipe pakaliwa o pakanan gamit ang 3 daliri. Puwede ka ring mag-swipe pataas o pababa gamit ang 3 daliri.</string>
-  <string name="new_shortcut_gesture_note">Tandaan: Na-customize mo ang ilan sa iyong mga galaw, kaya baka hindi tumpak ang impormasyong ito. Para suriin ang iyong mga galaw, pumunta sa mga setting ng SandFly.</string>
-  <string name="welcome_to_android11_text">May mga bagong galaw na idinagdag para gawing mas mabilis at mas madaling gamitin ang SandFly.\n\nSa screen na ito, puwede mong subukan ang mga bagong galaw. Puwede mong suriin ang impormasyong ito sa mga setting ng SandFly anumang oras.</string>
-  <string name="new_gesture_notification_title">Mga bagong galaw sa SandFly</string>
-  <string name="new_gesture_notification_content">Mag-tap para malaman kung paano mas mabilis na magamit ang SandFly gamit ang mga bagong galaw.</string>
+  <string name="new_shortcut_gesture_note">Tandaan: Na-customize mo ang ilan sa iyong mga galaw, kaya baka hindi tumpak ang impormasyong ito. Para suriin ang iyong mga galaw, pumunta sa mga setting ng Meridian.</string>
+  <string name="welcome_to_android11_text">May mga bagong galaw na idinagdag para gawing mas mabilis at mas madaling gamitin ang Meridian.\n\nSa screen na ito, puwede mong subukan ang mga bagong galaw. Puwede mong suriin ang impormasyong ito sa mga setting ng Meridian anumang oras.</string>
+  <string name="new_gesture_notification_title">Mga bagong galaw sa Meridian</string>
+  <string name="new_gesture_notification_content">Mag-tap para malaman kung paano mas mabilis na magamit ang Meridian gamit ang mga bagong galaw.</string>
   <string name="dump_node_tree_description">Na-print ang node tree sa mga log.</string>
   <string name="report_gesture_description">Narito ang mga galaw na isinagawa kamakailan, pakiulat kung anong galaw ang mali at kung ano ang inaasahan.</string>
-  <string name="update_welcome_talkback_16.1">Nagpapakilala ang update na ito sa SandFly ng suporta para sa Ilarawan ang screen sa mas maraming wika at iba pang pagpapahusay sa kalidad na nagpapadali sa paggamit ng SandFly.\n\nMatututo ka pa tungkol sa mga pagbabagong ito sa mga susunod na screen.\n\nPuwede mong suriin ang impormasyong ito sa ibang pagkakataon sa Mga setting ng SandFly &gt; Mga bagong feature sa SandFly.</string>
-  <string name="update_welcome_talkback_16.1_tts">Nagpapakilala ang update na ito sa SandFly ng suporta para sa Ilarawan ang screen sa mas maraming wika at iba pang pagpapahusay sa kalidad na nagpapadali sa paggamit ng SandFly.\n\nMatututo ka pa tungkol sa mga pagbabagong ito sa mga susunod na screen.\n\nPuwede mong suriin ang impormasyong ito sa ibang pagkakataon sa Mga setting ng SandFly, pagkatapos ay Mga bagong feature sa SandFly.</string>
+  <string name="update_welcome_talkback_16.1">Nagpapakilala ang update na ito sa Meridian ng suporta para sa Ilarawan ang screen sa mas maraming wika at iba pang pagpapahusay sa kalidad na nagpapadali sa paggamit ng Meridian.\n\nMatututo ka pa tungkol sa mga pagbabagong ito sa mga susunod na screen.\n\nPuwede mong suriin ang impormasyong ito sa ibang pagkakataon sa Mga setting ng Meridian &gt; Mga bagong feature sa Meridian.</string>
+  <string name="update_welcome_talkback_16.1_tts">Nagpapakilala ang update na ito sa Meridian ng suporta para sa Ilarawan ang screen sa mas maraming wika at iba pang pagpapahusay sa kalidad na nagpapadali sa paggamit ng Meridian.\n\nMatututo ka pa tungkol sa mga pagbabagong ito sa mga susunod na screen.\n\nPuwede mong suriin ang impormasyong ito sa ibang pagkakataon sa Mga setting ng Meridian, pagkatapos ay Mga bagong feature sa Meridian.</string>
   <string name="shortcut_for_dictation_title">Shortcut para sa voice typing</string>
   <string name="shortcut_for_dictation_content">Habang ginagamit ang Gboard, puwede ka nang mag-double tap gamit ang dalawang daliri para simulan o ihinto ang voice typing.
 &lt;br&gt;
 &lt;br&gt;Siguraduhing mayroon kang pinakabagong bersyon ng &lt;a href=\"https://play.google.com/store/apps/details?id=com.google.android.inputmethod.latin\"&gt;Gboard mula sa Google Play&lt;/a&gt;.</string>
   <string name="shortcut_for_dictation_content_without_google_play">Kapag nasa screen ang Gboard, puwede ka na ngayong gumamit ng pag-double tap gamit ang dalawang daliri para simulan ang dictation gamit ang boses, pagkatapos ay pag-double tap gamit ang dalawang daliri para huminto.</string>
   <string name="announcing_text_formatting_title">Pag-anunsyo ng pag-format ng text</string>
-  <string name="announcing_text_formatting_header">Puwede nang mag-anunsyo ang SandFly ng mga pagbabago sa pag-format ng text, tulad ng bold, mga italic, at kulay ng text. Para magsimula:</string>
-  <string name="announcing_text_formatting_option1">Mag-focus sa naka-format na item, buksan ang menu ng SandFly, at piliin ang \"Ilarawan ang pag-format ng text,\" o</string>
+  <string name="announcing_text_formatting_header">Puwede nang mag-anunsyo ang Meridian ng mga pagbabago sa pag-format ng text, tulad ng bold, mga italic, at kulay ng text. Para magsimula:</string>
+  <string name="announcing_text_formatting_option1">Mag-focus sa naka-format na item, buksan ang menu ng Meridian, at piliin ang \"Ilarawan ang pag-format ng text,\" o</string>
   <string name="announcing_text_formatting_option2">Magdagdag ng kontrol sa pagbabasa para sa pag-format ng text na mag-o-on o mag-o-off sa anunsyo ng mga pagbabago sa pag-format.</string>
   <string name="announcing_text_formatting_middle">Kapag handa ka nang subukan ito, narito ang isang halimbawa ng naka-format na text:</string>
   <string name="announcing_text_formatting_tail">Kung gusto mong baguhin kung paano iaanunsyo ang naka-format na text, puwede kang pumunta sa %1$s.</string>
-  <string name="text_formatting_options_settings_path">Mga setting ng SandFly &gt; Verbosity &gt; Mga opsyon sa pag-format ng text</string>
-  <string name="text_formatting_options_settings_path_tts">Mga setting ng SandFly pagkatapos ay Verbosity pagkatapos ay Mga opsyon sa pag-format ng text</string>
+  <string name="text_formatting_options_settings_path">Mga setting ng Meridian &gt; Verbosity &gt; Mga opsyon sa pag-format ng text</string>
+  <string name="text_formatting_options_settings_path_tts">Mga setting ng Meridian pagkatapos ay Verbosity pagkatapos ay Mga opsyon sa pag-format ng text</string>
   <string name="announcing_text_formatiing_sample">&lt;b&gt;Naka-bold&lt;/b&gt; ang text na ito, isang may kumpiyansang sigaw,
 &lt;br&gt;Habang &lt;u&gt;naka-underline&lt;/u&gt; naman ito, isang siguradong bulong.&lt;br&gt;
 &lt;br&gt;&lt;span style=\"background-color:#f08080;\"&gt;Pula ang mga rosas&lt;/span&gt;, klasiko at totoo,
@@ -869,33 +869,33 @@
 &lt;br&gt;
 &lt;br&gt;Sumasabog ang mga kulay, matingkad pagmasdan,
 &lt;br&gt;Mula sa &lt;font color=\"#db372d\"&gt;nag-aapoy na pula&lt;/font&gt; hanggang sa mahinahong pag-indayog ng &lt;font color=\"#128937\"&gt;luntian&lt;/font&gt;.</string>
-  <string name="update_welcome_talkback_16.2">Nagsisimula ang update na ito sa SandFly ng bagong \"Pinahusay na keymap\" para sa mga pisikal na keyboard, suporta para sa mga anunsyo sa pag-format ng text, at isang na-redesign na layout ng mga setting, kasama ng iba pang pagpapahusay para gawing mas madaling gamitin ang SandFly.\n\nMatututo ka pa tungkol sa mga pagbabagong ito sa susunod na ilang screen.\n\nPuwede mong suriin ang impormasyong ito sa ibang pagkakataon sa mga setting ng SandFly &gt; Mga bagong feature sa SandFly.</string>
-  <string name="update_welcome_talkback_16.2_tts">Nagsisimula ang update na ito sa SandFly ng bagong \"Pinahusay na keymap\" para sa mga pisikal na keyboard, suporta para sa mga anunsyo sa pag-format ng text, at isang na-redesign na layout ng mga setting, kasama ng iba pang pagpapahusay para gawing mas madaling gamitin ang SandFly.\n\nMatututo ka pa tungkol sa mga pagbabagong ito sa susunod na ilang screen.\n\nPuwede mong suriin ang impormasyong ito sa ibang pagkakataon sa mga setting ng SandFly, pagkatapos ay Mga bagong feature sa SandFly.</string>
+  <string name="update_welcome_talkback_16.2">Nagsisimula ang update na ito sa Meridian ng bagong \"Pinahusay na keymap\" para sa mga pisikal na keyboard, suporta para sa mga anunsyo sa pag-format ng text, at isang na-redesign na layout ng mga setting, kasama ng iba pang pagpapahusay para gawing mas madaling gamitin ang Meridian.\n\nMatututo ka pa tungkol sa mga pagbabagong ito sa susunod na ilang screen.\n\nPuwede mong suriin ang impormasyong ito sa ibang pagkakataon sa mga setting ng Meridian &gt; Mga bagong feature sa Meridian.</string>
+  <string name="update_welcome_talkback_16.2_tts">Nagsisimula ang update na ito sa Meridian ng bagong \"Pinahusay na keymap\" para sa mga pisikal na keyboard, suporta para sa mga anunsyo sa pag-format ng text, at isang na-redesign na layout ng mga setting, kasama ng iba pang pagpapahusay para gawing mas madaling gamitin ang Meridian.\n\nMatututo ka pa tungkol sa mga pagbabagong ito sa susunod na ilang screen.\n\nPuwede mong suriin ang impormasyong ito sa ibang pagkakataon sa mga setting ng Meridian, pagkatapos ay Mga bagong feature sa Meridian.</string>
   <string name="new_settings_layout_title">Bagong layout ng mga setting</string>
   <string name="new_settings_layout_text">Na-update ang mga grupo ng mga setting para gawing mas madaling mahanap ang mga feature. Mayroon ding mga bagong kategorya ng mga setting, gaya ng mga setting ng keyboard.</string>
   <string name="split_tap_everywhere_title">Split-tap kahit saan</string>
   <string name="split_tap_everywhere_text">Puwede mo nang gamitin ang split-tap kahit saan para mag-activate ng mga item, kahit sa labas ng keyboard. Para magamit ito, i-explore ang screen gamit ang isang daliri, pagkatapos ay nang hindi inaangat ang unang daliri, mag-tap sa screen gamit ang isa pang daliri para i-activate ang kasalukuyang naka-focus na item.</string>
   <string name="keyboard_enhanced_keymap_title">Keyboard: Pinahusay na keymap</string>
-  <string name="keyboard_enhanced_keymap_text">Mayroon na ngayong \"Pinahusay na keymap\" ang SandFly para sa mga pisikal na keyboard, na may iba\'t ibang bagong command at shortcut. Kasama sa pagpapahusay na ito ang \"browse mode\" para sa mas mahusay na pag-navigate sa web, na nagpapasimple sa pag-navigate at pakikipag-interact para sa mga user ng SandFly na umaasa sa mga pisikal na keyboard. Puwede kang lumipat sa \"Pinahusay na keymap\" sa <xliff:g id="settings_path">%1$s</xliff:g>.\n\nKung gumagamit ka ng Braille display, puwede ka ring gumamit ng mga bagong shortcut sa browse mode para direktang mag-navigate sa content mula sa iyong Braille display. Binago ang ilang shortcut ng Braille display para magbigay-daan sa pagbabagong ito. Makakakita ka ng listahan ng lahat ng shortcut ng Braille display sa <xliff:g id="braille_display_settings_path">%2$s</xliff:g>.</string>
-  <string name="keyboard_shortcuts_link">Mga setting ng SandFly &gt; Mga keyboard shortcut</string>
-  <string name="keyboard_shortcuts_link_tts">Mga setting ng SandFly pagkatapos ay Mga keyboard shortcut</string>
+  <string name="keyboard_enhanced_keymap_text">Mayroon na ngayong \"Pinahusay na keymap\" ang Meridian para sa mga pisikal na keyboard, na may iba\'t ibang bagong command at shortcut. Kasama sa pagpapahusay na ito ang \"browse mode\" para sa mas mahusay na pag-navigate sa web, na nagpapasimple sa pag-navigate at pakikipag-interact para sa mga user ng Meridian na umaasa sa mga pisikal na keyboard. Puwede kang lumipat sa \"Pinahusay na keymap\" sa <xliff:g id="settings_path">%1$s</xliff:g>.\n\nKung gumagamit ka ng Braille display, puwede ka ring gumamit ng mga bagong shortcut sa browse mode para direktang mag-navigate sa content mula sa iyong Braille display. Binago ang ilang shortcut ng Braille display para magbigay-daan sa pagbabagong ito. Makakakita ka ng listahan ng lahat ng shortcut ng Braille display sa <xliff:g id="braille_display_settings_path">%2$s</xliff:g>.</string>
+  <string name="keyboard_shortcuts_link">Mga setting ng Meridian &gt; Mga keyboard shortcut</string>
+  <string name="keyboard_shortcuts_link_tts">Mga setting ng Meridian pagkatapos ay Mga keyboard shortcut</string>
   <string name="keyboard_smart_browse_mode_title">Keyboard: Smart browse mode</string>
-  <string name="keyboard_smart_browse_mode_text">Ino-off ng smart browse mode ng SandFly ang browse mode sa isang field ng pag-edit para tulungan kang mag-type gamit ang isang pisikal na keyboard kapag nagba-browse ka sa web. Pagkatapos, io-on ulit nito ito kapag lumipat ka sa isang field sa web na hindi pang-edit para patuloy kang makapag-browse nang efficient. Puwede mong i-on o i-off ang \"Smart browse mode\" sa <xliff:g id="settings_path">%1$s</xliff:g>.</string>
-  <string name="advanced_settings_link">Mga setting ng SandFly &gt; Mga advanced na setting</string>
-  <string name="advanced_settings_link_tts">Mga setting ng SandFly pagkatapos ay Mga advanced na setting</string>
+  <string name="keyboard_smart_browse_mode_text">Ino-off ng smart browse mode ng Meridian ang browse mode sa isang field ng pag-edit para tulungan kang mag-type gamit ang isang pisikal na keyboard kapag nagba-browse ka sa web. Pagkatapos, io-on ulit nito ito kapag lumipat ka sa isang field sa web na hindi pang-edit para patuloy kang makapag-browse nang efficient. Puwede mong i-on o i-off ang \"Smart browse mode\" sa <xliff:g id="settings_path">%1$s</xliff:g>.</string>
+  <string name="advanced_settings_link">Mga setting ng Meridian &gt; Mga advanced na setting</string>
+  <string name="advanced_settings_link_tts">Mga setting ng Meridian pagkatapos ay Mga advanced na setting</string>
   <string name="keyboard_tutorial_title">Tutorial sa keyboard</string>
-  <string name="keyboard_tutorial_text">Mayroon na ngayong Tutorial sa Keyboard ang SandFly na idinisenyo para tulungan kang matutunan ang mga keyboard shortcut at command para sa Pinahusay na keymap kapag gumagamit ng pisikal na keyboard. Para i-access ang tutorial, mag-navigate papunta sa: <xliff:g id="settings_path">%1$s</xliff:g>.</string>
-  <string name="tutorial_link">Mga setting ng SandFly &gt; Tutorial sa SandFly</string>
-  <string name="tutorial_link_tts">Mga setting ng SandFly pagkatapos ay tutorial sa SandFly</string>
+  <string name="keyboard_tutorial_text">Mayroon na ngayong Tutorial sa Keyboard ang Meridian na idinisenyo para tulungan kang matutunan ang mga keyboard shortcut at command para sa Pinahusay na keymap kapag gumagamit ng pisikal na keyboard. Para i-access ang tutorial, mag-navigate papunta sa: <xliff:g id="settings_path">%1$s</xliff:g>.</string>
+  <string name="tutorial_link">Mga setting ng Meridian &gt; Tutorial sa Meridian</string>
+  <string name="tutorial_link_tts">Mga setting ng Meridian pagkatapos ay tutorial sa Meridian</string>
   <string name="tutorial_entry_point_title">Tutorial</string>
-  <string name="welcome_to_talkback_title">Welcome sa SandFly</string>
-  <string name="talkback_is_on">Naka-on ang SandFly</string>
-  <string name="talkback_turn_off_description">Binabasa nang malakas ng SandFly ang content sa iyong screen at binabago nito kung paano gumagana ang navigation sa device mo. Para i-on ito, i-tap ang “I-off ang SandFly” nang 2 beses.</string>
-  <string name="turn_off_talkback">I-off ang SandFly</string>
+  <string name="welcome_to_talkback_title">Welcome sa Meridian</string>
+  <string name="talkback_is_on">Naka-on ang Meridian</string>
+  <string name="talkback_turn_off_description">Binabasa nang malakas ng Meridian ang content sa iyong screen at binabago nito kung paano gumagana ang navigation sa device mo. Para i-on ito, i-tap ang “I-off ang Meridian” nang 2 beses.</string>
+  <string name="turn_off_talkback">I-off ang Meridian</string>
   <string name="tap_again_to_turn_off">Mag-tap ulit para i-off</string>
-  <string name="talkback_turn_off_description_pointer_and_touch">Binabasa nang malakas ng SandFly ang content sa iyong screen at binabago nito kung paano gumagana ang navigation sa device mo. Para i-off ito, piliin ang \"I-off ang SandFly\" o i-tap ito nang 2 beses.</string>
-  <string name="welcome_to_talkback_text">Nagbibigay ang SandFly ng pasalitang feedback para magamit mo ang iyong device nang hindi tumitingin sa screen. Makakatulong ang SandFly sa mga taong nahihirapang makita ang screen. \n\nKung gusto mong mabilis na i-on o i-off ang SandFly gamit ang mga volume key, puwede kang mag-set up ng shortcut sa Mga setting ng SandFly &gt; Shortcut ng SandFly.\n\nKapag naka-on ang SandFly, bibigkasin nang malakas ang naka-focus na item sa screen.\n\nKapag nag-swipe pakanan, lilipat ito sa susunod na item, at kapag nag-swipe pakaliwa, lilipat ito sa nakaraang item.\n\nMag-swipe pakanan ngayon para makita ang susunod na button.</string>
-  <string name="welcome_to_talkback_text_tts">Nagbibigay ang SandFly ng pasalitang feedback para magamit mo ang iyong device nang hindi tumitingin sa screen. Makakatulong ang SandFly sa mga taong nahihirapang makita ang screen. \n\nKung gusto mong mabilis na i-on o i-off ang SandFly gamit ang mga volume key, puwede kang mag-set up ng shortcut sa mga setting ng SandFly, pagkatapos ay shortcut ng SandFly.\n\nKapag naka-on ang SandFly, bibigkasin nang malakas ang naka-focus na item sa screen.\n\nKapag nag-swipe pakanan, lilipat ito sa susunod na item, at kapag nag-swipe pakaliwa, lilipat ito sa nakaraang item.\n\nMag-swipe pakanan ngayon para makita ang susunod na button.</string>
+  <string name="talkback_turn_off_description_pointer_and_touch">Binabasa nang malakas ng Meridian ang content sa iyong screen at binabago nito kung paano gumagana ang navigation sa device mo. Para i-off ito, piliin ang \"I-off ang Meridian\" o i-tap ito nang 2 beses.</string>
+  <string name="welcome_to_talkback_text">Nagbibigay ang Meridian ng pasalitang feedback para magamit mo ang iyong device nang hindi tumitingin sa screen. Makakatulong ang Meridian sa mga taong nahihirapang makita ang screen. \n\nKung gusto mong mabilis na i-on o i-off ang Meridian gamit ang mga volume key, puwede kang mag-set up ng shortcut sa Mga setting ng Meridian &gt; Shortcut ng Meridian.\n\nKapag naka-on ang Meridian, bibigkasin nang malakas ang naka-focus na item sa screen.\n\nKapag nag-swipe pakanan, lilipat ito sa susunod na item, at kapag nag-swipe pakaliwa, lilipat ito sa nakaraang item.\n\nMag-swipe pakanan ngayon para makita ang susunod na button.</string>
+  <string name="welcome_to_talkback_text_tts">Nagbibigay ang Meridian ng pasalitang feedback para magamit mo ang iyong device nang hindi tumitingin sa screen. Makakatulong ang Meridian sa mga taong nahihirapang makita ang screen. \n\nKung gusto mong mabilis na i-on o i-off ang Meridian gamit ang mga volume key, puwede kang mag-set up ng shortcut sa mga setting ng Meridian, pagkatapos ay shortcut ng Meridian.\n\nKapag naka-on ang Meridian, bibigkasin nang malakas ang naka-focus na item sa screen.\n\nKapag nag-swipe pakanan, lilipat ito sa susunod na item, at kapag nag-swipe pakaliwa, lilipat ito sa nakaraang item.\n\nMag-swipe pakanan ngayon para makita ang susunod na button.</string>
   <string name="welcome_to_talkback_page_idle_announcement">Mag-swipe ngayon para hanapin ang button na susunod</string>
   <string name="explore_by_touch_title">I-drag ang iyong daliri para mag-explore</string>
   <string name="explore_by_touch_text">Puwede ka ring mag-focus sa isang item sa pamamagitan ng pag-drag ng iyong daliri sa screen.\n\nSubukan ito ngayon sa pamamagitan ng pagpindot sa screen at pag-drag papunta sa kaliwang sulok sa ibaba hanggang sa mahanap mo ang susunod na button.</string>
@@ -904,7 +904,7 @@
   <string name="scrolling_item_text">Subukang mag-scroll sa pamamagitan ng pag-swipe pataas o pababa gamit ang 2 daliri</string>
   <string name="scrolling_text_completed">Magaling! Nag-scroll ka papunta sa ibaba ng screen.\n\nMag-swipe pakanan para mahanap ang button ng susunod.</string>
   <string name="system_gestures_title">Magdagdag ng 1 daliri sa mga galaw sa system</string>
-  <string name="system_gestures_text">Nangangahulugan ito na kapag gumagamit ng SandFly, puwede kang pumunta sa home screen sa pamamagitan ng pag-swipe pataas mula sa ibaba gamit ang 2 daliri sa halip na 1.\n\nIsasara ang tutorial kapag sinubukan ngayon ang mga galaw na ito. Mainam kung maghihintay ka hanggang sa matapos mo ang tutorial.</string>
+  <string name="system_gestures_text">Nangangahulugan ito na kapag gumagamit ng Meridian, puwede kang pumunta sa home screen sa pamamagitan ng pag-swipe pataas mula sa ibaba gamit ang 2 daliri sa halip na 1.\n\nIsasara ang tutorial kapag sinubukan ngayon ang mga galaw na ito. Mainam kung maghihintay ka hanggang sa matapos mo ang tutorial.</string>
   <string name="system_gestures_home_text">Para pumunta sa iyong home screen, mag-swipe pataas mula sa ibaba ng screen mo gamit ang 2 daliri.</string>
   <string name="system_gestures_overview_screen_text">Para pumunta sa iyong mga kamakailang app, mag-swipe pataas mula sa ibaba ng screen mo gamit ang 2 daliri at mag-hold. Pagkatapos, bitawan ito. Dadalhin ka nito sa screen ng pangkalahatang-ideya.</string>
   <string name="system_gestures_back_text">Para bumalik, magsimula sa kaliwa o kanang gilid at mag-swipe papunta sa gitna ng iyong screen gamit ang 2 daliri.</string>
@@ -912,18 +912,18 @@
   <string name="system_gestures_open_notifications_text_for_3_button_navigation">Para buksan ang mga notification, mag-swipe pababa mula sa itaas ng screen gamit ang 2 daliri. Pagkatapos, puwede mong isara ang mga notification sa pamamagitan ng pag-swipe ulit pataas gamit ang 2 daliri.\n\nSubukan ito ngayon.</string>
   <string name="system_gestures_accessibility_shortcut_text">Para buksan ang iyong shortcut sa accessibility, mag-swipe pataas mula sa ibaba ng screen gamit ang 3 daliri.</string>
   <string name="adjusting_volume_title">I-adjust ang volume</string>
-  <string name="adjusting_volume_head">Ang volume para sa pagsasalita ng SandFly ay tinatawag na volume ng accessibility. Ina-adjust ito nang hiwalay sa volume ng media.\n\nPara i-adjust ang volume ng accessibility:</string>
+  <string name="adjusting_volume_head">Ang volume para sa pagsasalita ng Meridian ay tinatawag na volume ng accessibility. Ina-adjust ito nang hiwalay sa volume ng media.\n\nPara i-adjust ang volume ng accessibility:</string>
   <string name="adjusting_volume_first_instruction">Pumindot nang matagal gamit ang 1 daliri sa screen</string>
   <string name="adjusting_volume_second_instruction">Habang nakapindot, pindutin ang key na pataas na volume o pababang volume sa gilid ng iyong device</string>
   <string name="adjusting_volume_tail">Maririnig mo ang bagong volume ng accessibility pagkalipas ng ilang segundo.\n\nSubukang i-adjust ngayon ang volume ng accessibility.</string>
   <string name="menus_title">Gumamit ng mga menu at kontrol</string>
-  <string name="menus_talkback_menu_text">Kasama sa menu ng SandFly ang mga setting at kontrol na posibleng madalas mong kailanganin.\n\nBuksan ang menu ng SandFly ngayon sa pamamagitan ng pag-tap sa screen gamit ang 3 daliri.</string>
-  <string name="menus_talkback_menu_text_pre_r">Kasama sa menu ng SandFly ang mga setting at kontrol na posibleng madalas mong kailanganin.\n\nBuksan ang menu ng SandFly ngayon sa pamamagitan ng pag-swipe pababa pagkatapos ay pakanan.</string>
-  <string name="menus_selector_text">Matutulungan ka ng mga shortcut na ito na mabilisang baguhin ang mga setting, tulad ng kung gagawin mong mga salita ang iyong navigation mula sa mga character o kung babaguhin mo ang bilis ng pagsasalita ng SandFly.\n\nPara mabilisang baguhin ang iyong mga kontrol sa pagbabasa, mag-swipe pakaliwa gamit ang 3 daliri o mag-swipe pakanan gamit ang 3 daliri.\n\nPuwede mong i-customize ang menu ng SandFly at ang iyong mga kontrol sa pagbabasa sa ibang pagkakataon sa mga setting ng SandFly.</string>
-  <string name="menus_selector_text_pre_r">Matutulungan ka ng mga shortcut na ito na mabilisang baguhin ang mga setting, tulad ng kung gagawin mong mga salita ang iyong navigation mula sa mga character o kung babaguhin mo ang bilis ng pagsasalita ng SandFly.\n\nPara mabilisang baguhin ang iyong mga kontrol sa pagbabasa, mag-swipe pababa at pagkatapos ay pataas ulit.\n\nPuwede mong i-customize ang menu ng SandFly at ang iyong mga kontrol sa pagbabasa sa ibang pagkakataon sa mga setting ng SandFly.</string>
+  <string name="menus_talkback_menu_text">Kasama sa menu ng Meridian ang mga setting at kontrol na posibleng madalas mong kailanganin.\n\nBuksan ang menu ng Meridian ngayon sa pamamagitan ng pag-tap sa screen gamit ang 3 daliri.</string>
+  <string name="menus_talkback_menu_text_pre_r">Kasama sa menu ng Meridian ang mga setting at kontrol na posibleng madalas mong kailanganin.\n\nBuksan ang menu ng Meridian ngayon sa pamamagitan ng pag-swipe pababa pagkatapos ay pakanan.</string>
+  <string name="menus_selector_text">Matutulungan ka ng mga shortcut na ito na mabilisang baguhin ang mga setting, tulad ng kung gagawin mong mga salita ang iyong navigation mula sa mga character o kung babaguhin mo ang bilis ng pagsasalita ng Meridian.\n\nPara mabilisang baguhin ang iyong mga kontrol sa pagbabasa, mag-swipe pakaliwa gamit ang 3 daliri o mag-swipe pakanan gamit ang 3 daliri.\n\nPuwede mong i-customize ang menu ng Meridian at ang iyong mga kontrol sa pagbabasa sa ibang pagkakataon sa mga setting ng Meridian.</string>
+  <string name="menus_selector_text_pre_r">Matutulungan ka ng mga shortcut na ito na mabilisang baguhin ang mga setting, tulad ng kung gagawin mong mga salita ang iyong navigation mula sa mga character o kung babaguhin mo ang bilis ng pagsasalita ng Meridian.\n\nPara mabilisang baguhin ang iyong mga kontrol sa pagbabasa, mag-swipe pababa at pagkatapos ay pataas ulit.\n\nPuwede mong i-customize ang menu ng Meridian at ang iyong mga kontrol sa pagbabasa sa ibang pagkakataon sa mga setting ng Meridian.</string>
   <string name="all_set_title">Handa na ang lahat!</string>
-  <string name="all_set_text">Handa ka nang gamitin ang SandFly.\n\nMatuto pa tungkol sa ibang paksa ngayon, o suriin ang impormasyong ito anumang oras sa mga setting ng SandFly.</string>
-  <string name="talkback_tutorial_text">Mag-swipe pakanan para pumili ng paksa. Para sa pinakamagandang experience, i-on ang SandFly bago magsimula.</string>
+  <string name="all_set_text">Handa ka nang gamitin ang Meridian.\n\nMatuto pa tungkol sa ibang paksa ngayon, o suriin ang impormasyong ito anumang oras sa mga setting ng Meridian.</string>
+  <string name="talkback_tutorial_text">Mag-swipe pakanan para pumili ng paksa. Para sa pinakamagandang experience, i-on ang Meridian bago magsimula.</string>
   <string name="basic_navigation_link_text">Basic na navigation</string>
   <string name="basic_navigation_link_subtext">Magpalipat-lipat sa mga item, mag-scroll, gumamit ng mga menu, at higit pa</string>
   <string name="text_editing_link_text">Pag-edit ng text</string>
@@ -933,14 +933,14 @@
   <string name="image_description_link_text">Mga paglalarawan ng larawan</string>
   <string name="image_description_link_subtext">Subukang makakuha ng mga paglalarawan ng mga larawan</string>
   <string name="voice_commands_link_text">Mga command gamit ang boses</string>
-  <string name="voice_commands_link_subtext">Kontrolin ang SandFly gamit ang iyong boses</string>
+  <string name="voice_commands_link_subtext">Kontrolin ang Meridian gamit ang iyong boses</string>
   <string name="screen_search_link_text">Hanapin sa screen</string>
   <string name="screen_search_link_subtext">Maghanap ng mga partikular na item sa screen</string>
   <string name="additional_tips_link_text">Mga pang-araw-araw na gawain</string>
   <string name="additional_tips_link_subtext">Alamin kung paano tumawag, magpadala ng mga mensahe, at higit pa</string>
   <string name="practice_gestures_link_text">Mag-ensayo ng mga galaw</string>
   <string name="practice_gestures_link_subtext">Sumubok ng iba\'t ibang galaw para matutunan ang ginagawa ng mga ito</string>
-  <string name="choose_tutorial_title">Piliin kung paano mo gustong makipag-interact sa SandFly</string>
+  <string name="choose_tutorial_title">Piliin kung paano mo gustong makipag-interact sa Meridian</string>
   <string name="touch_tutorial_button">Tutorial sa pagpindot</string>
   <string name="keyboard_tutorial_button">Tutorial sa keyboard</string>
   <string name="using_text_boxes_title">Paggamit ng mga text box</string>
@@ -951,21 +951,21 @@
   <string name="basic_typing_text_text">Kapag nasa text box ka, may magbubukas na keyboard sa ibaba ng iyong screen.</string>
   <string name="typing_text_text">Igalaw ang iyong daliri sa keyboard. Kapag narinig mo ang titik na gusto mong i-type, iangat ang iyong daliri.\n\nSubukang i-activate ang text box sa ibaba at i-type ang pangalan mo.</string>
   <string name="other_ways_to_type_title">Iba pang paraan ng pag-type</string>
-  <string name="other_ways_to_type_text">May iba pang paraan ng pag-type sa SandFly. Halimbawa, puwede kang mag-double tap para maglagay ng titik.</string>
-  <string name="basic_other_ways_to_type_text">May iba pang paraan ng pag-type sa SandFly. Halimbawa, puwede kang mag-double tap para maglagay ng titik. Puwede mo itong baguhin sa ibang pagkakataon sa mga setting ng SandFly &gt; On-screen na keyboard &gt; Paraan ng pag-type.</string>
-  <string name="basic_other_ways_to_type_text_tts">May iba pang paraan ng pag-type sa SandFly. Halimbawa, puwede kang mag-double tap para maglagay ng titik. Puwede mo itong baguhin sa ibang pagkakataon sa mga setting ng SandFly, pagkatapos ay sa On-screen na keyboard, pagkatapos ay sa Paraan ng pag-type.</string>
+  <string name="other_ways_to_type_text">May iba pang paraan ng pag-type sa Meridian. Halimbawa, puwede kang mag-double tap para maglagay ng titik.</string>
+  <string name="basic_other_ways_to_type_text">May iba pang paraan ng pag-type sa Meridian. Halimbawa, puwede kang mag-double tap para maglagay ng titik. Puwede mo itong baguhin sa ibang pagkakataon sa mga setting ng Meridian &gt; On-screen na keyboard &gt; Paraan ng pag-type.</string>
+  <string name="basic_other_ways_to_type_text_tts">May iba pang paraan ng pag-type sa Meridian. Halimbawa, puwede kang mag-double tap para maglagay ng titik. Puwede mo itong baguhin sa ibang pagkakataon sa mga setting ng Meridian, pagkatapos ay sa On-screen na keyboard, pagkatapos ay sa Paraan ng pag-type.</string>
   <string name="change_typing_preference_text">Baguhin ang preference sa pag-type</string>
   <string name="moving_cursor_title">Paggalaw sa cursor</string>
   <string name="moving_cursor_text">Kapag nag-activate ka ng text box, puwede mong ilipat ang cursor sa pagitan ng mga titik sa pamamagitan ng pag-swipe pataas o pababa.\n\nSubukan ito sa text box sa ibaba.</string>
-  <string name="edit_box_text">Welcome sa SandFly</string>
+  <string name="edit_box_text">Welcome sa Meridian</string>
   <string name="selecting_text_title">Pagpili ng text</string>
   <string name="selecting_text_text">Sa text box, ilipat ang cursor sa umpisa ng text na gusto mong piliin.\n\nMag-double tap at mag-hold gamit ang 2 daliri para simulan ang selection mode. Pagkatapos, igalaw ang cursor papunta sa dulo ng text. Mag-double tap at mag-hold ulit gamit ang 2 daliri para ihinto ang selection mode.\n\nSubukang piliin ang salitang \"Welcome\" sa text box sa ibaba.</string>
-  <string name="selecting_text_text_pre_r">Sa text box, ilipat ang cursor sa umpisa ng text na gusto mong piliin.\n\nMag-swipe pababa at pagkatapos ay pakanan para buksan ang menu ng SandFly. I-double tap ang mga pagkilos at pagkatapos ay simulan ang selection mode. Igalaw ang cursor papunta sa dulo ng text.\n\nBuksan ulit ang menu ng SandFly, pagkatapos ay i-double tap ang mga pagkilos para ihinto ang selection mode.\n\nSubukang piliin ang salitang \"Welcome\" sa text box sa ibaba.</string>
+  <string name="selecting_text_text_pre_r">Sa text box, ilipat ang cursor sa umpisa ng text na gusto mong piliin.\n\nMag-swipe pababa at pagkatapos ay pakanan para buksan ang menu ng Meridian. I-double tap ang mga pagkilos at pagkatapos ay simulan ang selection mode. Igalaw ang cursor papunta sa dulo ng text.\n\nBuksan ulit ang menu ng Meridian, pagkatapos ay i-double tap ang mga pagkilos para ihinto ang selection mode.\n\nSubukang piliin ang salitang \"Welcome\" sa text box sa ibaba.</string>
   <string name="copy_cut_paste_title">Kumopya, mag-cut, at mag-paste</string>
   <string name="copy_text">Pagkatapos piliin ang text, kopyahin ito sa pamamagitan ng pag-double tap gamit ang 3 daliri.\n\nSubukang kumopya ng salita sa text box sa ibaba.</string>
   <string name="cut_paste_text">Para mag-cut ng text, mag-double tap at mag-hold gamit ang 3 daliri.\n\nPara mag-paste ng text, mag-triple tap gamit ang 3 daliri.\n\nSubukang mag-paste ng salita sa text box sa ibaba.</string>
-  <string name="copy_text_pre_r">Pagkatapos mong pumili ng text, puwede mo itong kopyahin sa menu ng SandFly. Mag-swipe pababa at pagkatapos ay pakanan para buksan ang menu ng SandFly. I-double tap ang mga pagkilos at pagkatapos ay kumopya.\n\nSubukang kumopya ng salita sa text box sa ibaba.</string>
-  <string name="cut_paste_text_pre_r">Para mag-cut o mag-paste ng text, buksan ang menu ng SandFly at i-double tap ang mga pagkilos.\n\nSubukang mag-paste ng salita sa text box sa ibaba.</string>
+  <string name="copy_text_pre_r">Pagkatapos mong pumili ng text, puwede mo itong kopyahin sa menu ng Meridian. Mag-swipe pababa at pagkatapos ay pakanan para buksan ang menu ng Meridian. I-double tap ang mga pagkilos at pagkatapos ay kumopya.\n\nSubukang kumopya ng salita sa text box sa ibaba.</string>
+  <string name="cut_paste_text_pre_r">Para mag-cut o mag-paste ng text, buksan ang menu ng Meridian at i-double tap ang mga pagkilos.\n\nSubukang mag-paste ng salita sa text box sa ibaba.</string>
   <string name="edit_box_hint_paste_text">I-paste dito ang text</string>
   <string name="typo_correction_title">Pag-proofread</string>
   <string name="typo_correction_text">Puwede kang gumamit ng pag-proofread para suriin ang spelling o grammar sa loob ng text box.\n\nPara subukan ito, mag-focus sa text box na naglalaman ng mga maling spelling sa ibaba. Pagkatapos, mag-swipe pakanan gamit ang 3 daliri hanggang sa makita mo ang \"I-proofread.\"</string>
@@ -1008,9 +1008,9 @@
   <string name="container_item_subtext_pre_r">Para pumunta sa susunod na container, mag-swipe pababa</string>
   <string name="container_item_exit_subtext_pre_r">Para lumabas sa container na ito, mag-swipe pababa</string>
   <string name="voice_commands_title">Mga command gamit ang boses</string>
-  <string name="voice_commands_text">Puwede mong gamitin ang iyong boses para kontrolin nang mabilisan ang SandFly.\n\nHalimbawa, magsabi ng command para baguhin ang navigation, pumunta sa susunod na heading, kumopya ng text, at higit pa.\n\nPara subukan ito ngayon, mag-swipe pakanan at pagkatapos ay pataas.</string>
+  <string name="voice_commands_text">Puwede mong gamitin ang iyong boses para kontrolin nang mabilisan ang Meridian.\n\nHalimbawa, magsabi ng command para baguhin ang navigation, pumunta sa susunod na heading, kumopya ng text, at higit pa.\n\nPara subukan ito ngayon, mag-swipe pakanan at pagkatapos ay pataas.</string>
   <string name="using_screen_search_title">Gamit ang paghahanap sa screen</string>
-  <string name="using_screen_search_text">Nagbibigay-daan sa iyo ang feature na paghahanap sa screen na maghanap ng partikular na content sa screen.\n\nPara subukan ito, buksan ang menu ng SandFly sa pamamagitan ng pag-tap gamit ang 3 daliri, at hanapin ang “paghahanap sa screen” sa menu. Mag-type ng keyword tulad ng “susunod” para maghanap ng mga item na may text na iyon sa screen.\n\nSubukang hanapin ang “susunod” ngayon para mahanap ang button na susunod.</string>
+  <string name="using_screen_search_text">Nagbibigay-daan sa iyo ang feature na paghahanap sa screen na maghanap ng partikular na content sa screen.\n\nPara subukan ito, buksan ang menu ng Meridian sa pamamagitan ng pag-tap gamit ang 3 daliri, at hanapin ang “paghahanap sa screen” sa menu. Mag-type ng keyword tulad ng “susunod” para maghanap ng mga item na may text na iyon sa screen.\n\nSubukang hanapin ang “susunod” ngayon para mahanap ang button na susunod.</string>
   <string name="screen_search_navigation_title">Mag-navigate gamit ang paghahanap sa screen</string>
   <string name="screen_search_navigation_text">Mabilis kang makakalipat sa iba\'t ibang resulta ng paghahanap mula sa paghahanap sa screen pagkatapos mong pumili ng resulta.\n\nPara gawin ito, gumamit ng mga kontrol sa pagbabasa sa pamamagitan ng pag-swipe pakaliwa o pakanan gamit ang 3 daliri, at hanapin ang item na tinatawag na paghahanap sa screen.\n\nSubukan natin ito ngayon. Nasa ibaba ang listahan ng 3 button, naglalalman ang lahat ng ito ng text na “pagkilos.” Hanapin ang “pagkilos” gamit ang paghahanap sa screen, pagkatapos ay mag-navigate gamit ang paghahanap sa screen para magpalipat-lipat sa mga ito.</string>
   <string name="screen_search_action_button_1_text">Pagkilos 1</string>
@@ -1023,40 +1023,40 @@
   <string name="sending_messages_text">Para magpadala ng mensahe, pumunta sa iyong home screen at maghanap ng app sa pagmemensahe</string>
   <string name="sending_message_tips">Puwede mo ring hilingin sa Google Assistant na magpadala ng mensahe sa isang contact o numero</string>
   <string name="checking_notifications_title">Sinusuri ang mga notification</string>
-  <string name="checking_notifications_text_head">Mag-aanunsyo ang SandFly kapag nakatanggap ka ng bagong notification.</string>
+  <string name="checking_notifications_text_head">Mag-aanunsyo ang Meridian kapag nakatanggap ka ng bagong notification.</string>
   <string name="checking_notifications_step_one">Una, mag-swipe pababa gamit ang 4 na daliri para ma-access ang notification.</string>
   <string name="checking_notifications_step_two">Pagkatapos, mag-swipe pakaliwa o pakanan para mag-navigate sa loob ng notification.</string>
   <string name="checking_notifications_text_tail">Puwede mong tingnan kung sa aling mga app naka-on ang mga notification sa Mga Setting &gt; Mga Notification.</string>
   <string name="checking_notifications_text_tail_tts">Puwede mong tingnan kung sa aling mga app naka-on ang mga notification sa Mga Setting, pagkatapos, Mga Notification.</string>
   <string name="checking_notifications_tips">Para tingnan ang iyong history ng notification, mag-swipe pababa gamit ang 2 daliri mula sa itaas ng screen mo</string>
   <string name="image_description_playground_title">Subukang makakuha ng mga paglalarawan ng larawan</string>
-  <string name="image_description_playground_content_one">Kapag naka-focus ka sa isang larawan, buksan ang menu ng SandFly at piliin ang “Ilarawan ang larawan.”\n\nMay isang larawan sa ibaba. Subukang makakuha ng paglalarawan para rito.</string>
-  <string name="image_description_playground_content_two">Puwede mong baguhin ang mga setting ng paglalarawan ng larawan anumang oras sa mga setting ng SandFly &gt; Mga awtomatikong paglalarawan.</string>
-  <string name="image_description_playground_content_two_tts">Puwede mong baguhin ang mga setting ng paglalarawan ng larawan anumang oras sa mga setting ng SandFly, pagkatapos ay Mga awtomatikong paglalarawan.</string>
-  <string name="image_description_sample_image_content_description">Sample na larawan; mag-tap gamit ang 3 daliri para mabuksan ang menu ng SandFly at piliin ang \"Ilarawan ang larawan\" para marinig ang paglalarawan.</string>
+  <string name="image_description_playground_content_one">Kapag naka-focus ka sa isang larawan, buksan ang menu ng Meridian at piliin ang “Ilarawan ang larawan.”\n\nMay isang larawan sa ibaba. Subukang makakuha ng paglalarawan para rito.</string>
+  <string name="image_description_playground_content_two">Puwede mong baguhin ang mga setting ng paglalarawan ng larawan anumang oras sa mga setting ng Meridian &gt; Mga awtomatikong paglalarawan.</string>
+  <string name="image_description_playground_content_two_tts">Puwede mong baguhin ang mga setting ng paglalarawan ng larawan anumang oras sa mga setting ng Meridian, pagkatapos ay Mga awtomatikong paglalarawan.</string>
+  <string name="image_description_sample_image_content_description">Sample na larawan; mag-tap gamit ang 3 daliri para mabuksan ang menu ng Meridian at piliin ang \"Ilarawan ang larawan\" para marinig ang paglalarawan.</string>
   <string name="practice_gestures_title">Mag-ensayo ng mga galaw</string>
   <string name="practice_keyboard_gestures_title">Magsanay sa mga keyboard shortcut</string>
   <string name="pref_gesture_set_key_title">Hanay ng galaw</string>
-  <string name="practice_gestures_text">Subukan ang anumang galaw sa SandFly sa screen na ito para malaman ang gamit ng galaw na iyon.\n\nI-tap ang screen gamit ang 2 daliri. Magsanay pa sa pamamagitan ng pag-tap nang isa, dalawa, o tatlong beses gamit ang 2, 3, o 4 na daliri.\n\nPuwede ka ring mag-double tap at mag-hold gamit ang 2, 3, o 4 na daliri.</string>
-  <string name="practice_gestures_text_pre_r">Subukan ang anumang galaw sa SandFly sa screen na ito para malaman ang gamit ng galaw na iyon.\n\nSubukan ang anumang galaw kung saan bumubuo ng right angle ang dalawang pag-swipe. Halimbawa, mag-swipe pababa at pagkatapos ay pakanan, nang hindi inaangat ang iyong daliri sa pagitan nito.</string>
-  <string name="practice_keyboard_gestures_text">Pindutin ang pisikal na keyboard key o kumbinasyon ng key para marinig kung ano ang magagawa nito. Pindutin ang Ctrl + W, o Escape para lumabas.\n\nPuwede ka ring magsanay ng mga galaw sa SandFly dito.</string>
+  <string name="practice_gestures_text">Subukan ang anumang galaw sa Meridian sa screen na ito para malaman ang gamit ng galaw na iyon.\n\nI-tap ang screen gamit ang 2 daliri. Magsanay pa sa pamamagitan ng pag-tap nang isa, dalawa, o tatlong beses gamit ang 2, 3, o 4 na daliri.\n\nPuwede ka ring mag-double tap at mag-hold gamit ang 2, 3, o 4 na daliri.</string>
+  <string name="practice_gestures_text_pre_r">Subukan ang anumang galaw sa Meridian sa screen na ito para malaman ang gamit ng galaw na iyon.\n\nSubukan ang anumang galaw kung saan bumubuo ng right angle ang dalawang pag-swipe. Halimbawa, mag-swipe pababa at pagkatapos ay pakanan, nang hindi inaangat ang iyong daliri sa pagitan nito.</string>
+  <string name="practice_keyboard_gestures_text">Pindutin ang pisikal na keyboard key o kumbinasyon ng key para marinig kung ano ang magagawa nito. Pindutin ang Ctrl + W, o Escape para lumabas.\n\nPuwede ka ring magsanay ng mga galaw sa Meridian dito.</string>
   <string name="button_1">Button 1</string>
   <string name="button_2">Button 2</string>
   <string name="button_3">Button 3</string>
   <string name="button_4">Button 4</string>
   <string name="activated_view">Na-activate ang %1$s</string>
-  <string name="talkback_inactive_title">Naka-off ang SandFly</string>
-  <string name="talkback_inactive_warning_message">Pinakamahusay na gumagana ang tutorial na ito kapag naka-on ang SandFly. Magagawa mo ang pagbabagong ito sa Mga Setting.\n\nKung magpapatuloy ka sa pag-off ng SandFly, posibleng hindi gumana ang ilang bahagi ng tutorial ayon sa nilalayon.</string>
+  <string name="talkback_inactive_title">Naka-off ang Meridian</string>
+  <string name="talkback_inactive_warning_message">Pinakamahusay na gumagana ang tutorial na ito kapag naka-on ang Meridian. Magagawa mo ang pagbabagong ito sa Mga Setting.\n\nKung magpapatuloy ka sa pag-off ng Meridian, posibleng hindi gumana ang ilang bahagi ng tutorial ayon sa nilalayon.</string>
   <string name="do_not_show_again_check_box">Huwag na itong ipakita ulit</string>
   <string name="talkback_inactive_warning_positive_button">Magpatuloy pa rin</string>
   <string name="talkback_inactive_go_to_settings_button">Pumunta sa Mga Setting</string>
   <string name="talkback_inactive_stay_in_tutorial_button">Manatili sa tutorial</string>
   <string name="talkback_inactive_exit_tutorial_button">Umalis sa tutorial</string>
   <string name="talkback_inactive_not_now_button">Hindi ngayon</string>
-  <string name="talkback_inactive_message_practice_gestures">Para magsanay sa mga galaw, i-on muna ang SandFly</string>
-  <string name="talkback_inactive_message_image_description">Para subukang makakuha ng mga paglalarawan ng larawan, i-on muna ang SandFly</string>
+  <string name="talkback_inactive_message_practice_gestures">Para magsanay sa mga galaw, i-on muna ang Meridian</string>
+  <string name="talkback_inactive_message_image_description">Para subukang makakuha ng mga paglalarawan ng larawan, i-on muna ang Meridian</string>
   <string name="talkback_inactive_close_tutorial_button">Isara ang tutorial</string>
-  <string name="wear_new_feature_page_title">Welcome sa na-update na SandFly</string>
+  <string name="wear_new_feature_page_title">Welcome sa na-update na Meridian</string>
   <string name="wear_new_feature_page_content">Mapapansin mo ang ilang pag-aayos ng bug at pagbabago sa kung paano gumagalaw ang focus</string>
   <string name="wear_new_feature_page_button_content_description">Tapusin</string>
   <string name="watch_remote_intent_success_confirmation_text">Binuksan sa iyong telepono</string>
@@ -1132,7 +1132,7 @@
   <string name="confirm_download_all_image_captioning_message">Makakarinig ka ng maikling paglalarawan kapag nag-focus ka sa isang larawan o icon sa mga sinusuportahang app</string>
   <string name="confirm_download_checkbox_text">Huwag na itong ipakita ulit</string>
   <string name="confirm_download_positive_button_text">I-download</string>
-  <string name="confirm_download_negative_button_hint">Mailalarawan pa rin ng SandFly ang text sa mga larawan</string>
+  <string name="confirm_download_negative_button_hint">Mailalarawan pa rin ng Meridian ang text sa mga larawan</string>
   <string name="downloading_icon_detection_hint">Nagda-download ng mga awtomatikong paglalarawan ng icon</string>
   <string name="download_icon_detection_successful_hint">Na-download ang mga paglalarawan ng icon</string>
   <string name="download_icon_detection_failed_hint">Hindi ma-download ang mga awtomatikong paglalarawan ng icon</string>
@@ -1154,14 +1154,14 @@
   <string name="delete_icon_detection_dialog_title">I-delete ang mga awtomatikong paglalarawan ng icon?</string>
   <string name="delete_image_description_dialog_title">I-delete ang mga awtomatikong paglalarawan ng larawan?</string>
   <string name="delete_all_image_captioning_dialog_title">I-delete ang mga awtomatikong paglalarawan ng larawan at icon?</string>
-  <string name="delete_dialog_message">Para makakuha ulit ng mga paglalarawan sa ibang pagkakataon, puwede mong i-download ang feature na ito mula sa mga setting ng SandFly</string>
-  <string name="delete_all_dialog_message">Ide-delete nito ang mga awtomatikong paglalarawan para sa mga icon at larawan.\n\nPara makakuha ulit ng mga paglalarawan sa ibang pagkakataon, puwede mong i-download ang mga feature na ito mula sa mga setting ng SandFly.</string>
+  <string name="delete_dialog_message">Para makakuha ulit ng mga paglalarawan sa ibang pagkakataon, puwede mong i-download ang feature na ito mula sa mga setting ng Meridian</string>
+  <string name="delete_all_dialog_message">Ide-delete nito ang mga awtomatikong paglalarawan para sa mga icon at larawan.\n\nPara makakuha ulit ng mga paglalarawan sa ibang pagkakataon, puwede mong i-download ang mga feature na ito mula sa mga setting ng Meridian.</string>
   <string name="delete_dialog_positive_button_text">I-delete</string>
   <string name="delete_dialog_negative_button_text">Kanselahin</string>
   <string name="delete_icon_description_hint">Na-delete ang mga awtomatikong paglalarawan ng icon</string>
   <string name="delete_image_description_hint">Na-delete ang mga awtomatikong paglalarawan ng larawan</string>
   <string name="delete_all_image_captioning_hint">Na-delete ang mga awtomatikong paglalarawan ng larawan at icon</string>
-  <string name="gemini_enable_dialog_title">Gamitin ang Gemini sa SandFly</string>
+  <string name="gemini_enable_dialog_title">Gamitin ang Gemini sa Meridian</string>
   <string name="gemini_disable_dialog_message">Pag-unawa sa screen gamit ang Gemini</string>
   <string name="disable_gemini_dialog_subtext">I-on para i-enable ang pag-unawa sa screen gamit ang Gemini</string>
   <string name="gemini_error_message">Nagkaproblema. Subukan ulit.</string>
@@ -1221,21 +1221,21 @@
   <string name="browse_mode_off_hint">I-off ang browse mode</string>
   <string name="browse_mode_double_trigger_modifier">%1$s %1$s</string>
   <string name="title_smart_browse_mode">Smart browse mode</string>
-  <string name="summary_smart_browse_mode">Awtomatikong ino-on o ino-off ang browse mode batay sa item kung nasaan ka. Sini-sync nito ang focus ng pag-input sa focus ng SandFly.</string>
+  <string name="summary_smart_browse_mode">Awtomatikong ino-on o ino-off ang browse mode batay sa item kung nasaan ka. Sini-sync nito ang focus ng pag-input sa focus ng Meridian.</string>
   <string name="typing_echo_change_visual_feedback">Echo ng pisikal na keyboard: %1$s</string>
-  <string name="talkback_turn_off_title">I-off ang SandFly?</string>
+  <string name="talkback_turn_off_title">I-off ang Meridian?</string>
   <string name="talkback_turn_off_button">I-off</string>
   <string name="talkback_keep_on_button">Panatilihing naka-on</string>
   <string name="talkback_speech_bubble_label">@string/talkback_label</string>
   <string name="close_string">Isara</string>
-  <string name="talkback_label">SandFly</string>
+  <string name="talkback_label">Meridian</string>
     <string name="title_pref_tts_engine">Text-to-speech engine</string>
     <string name="title_pref_system_tts_settings">Mga setting ng text-to-speech ng system</string>
     <string name="title_selector_switch_tts_engine">Speech engine</string>
     <string name="summary_selector_switch_tts_engine">Lumipat sa pagitan ng mga naka-install na speech engine</string>
     <string name="title_selector_voice_profile">Profile ng boses</string>
     <string name="title_pref_voice_profiles">Mga profile ng boses</string>
-    <string name="voice_profile_default">Default ng SandFly</string>
+    <string name="voice_profile_default">Default ng Meridian</string>
     <string name="voice_profile_in_use">Ginagamit: <xliff:g id="name" example="Reading">%1$s</xliff:g></string>
     <string name="spoken_language_unavailable_with_profile">Hindi available ang sinasalitang wika habang gumagamit ng profile ng boses</string>
     <string name="speech_engine_unavailable_with_profile">Hindi available ang speech engine habang gumagamit ng profile ng boses</string>
@@ -1266,10 +1266,10 @@
     <string name="voice_profile_delete">I-delete</string>
     <string name="summary_pref_tts_engine_default">Default ng system</string>
     <string name="title_pref_speech_pitch">Pitch ng pagsasalita</string>
-    <string name="battery_optimization_notification_title">Puwedeng ihinto ng pag-optimize ng baterya ang SandFly</string>
-    <string name="battery_optimization_notification_text">Sa teleponong ito, puwedeng ihinto ng battery saver ang SandFly pagkatapos ma-off ang screen, kaya hindi ito magsasalita hanggang ma-restart ito. I-tap para buksan ang pag-optimize ng baterya, piliin ang Lahat ng app, hanapin ang SandFly at piliin ang Huwag i-optimize.</string>
+    <string name="battery_optimization_notification_title">Puwedeng ihinto ng pag-optimize ng baterya ang Meridian</string>
+    <string name="battery_optimization_notification_text">Sa teleponong ito, puwedeng ihinto ng battery saver ang Meridian pagkatapos ma-off ang screen, kaya hindi ito magsasalita hanggang ma-restart ito. I-tap para buksan ang pag-optimize ng baterya, piliin ang Lahat ng app, hanapin ang Meridian at piliin ang Huwag i-optimize.</string>
     <string name="title_pref_mute_speech_while_recording">Tahimik habang nagre-record</string>
-    <string name="summary_pref_mute_speech_while_recording">Habang nagre-record ang isang app nang walang nakakonektang headphones, nagsasalita lang ang SandFly bilang tugon sa iyong mga galaw, key at pag-type, at hindi nagsasalita para sa mga bagay gaya ng mga notification, para hindi ma-record ang mga ito.</string>
+    <string name="summary_pref_mute_speech_while_recording">Habang nagre-record ang isang app nang walang nakakonektang headphones, nagsasalita lang ang Meridian bilang tugon sa iyong mga galaw, key at pag-type, at hindi nagsasalita para sa mga bagay gaya ng mga notification, para hindi ma-record ang mga ito.</string>
     <string name="title_pref_switch_languages">Awtomatikong magpalit ng wika</string>
     <string name="title_pref_switch_dialects">Awtomatikong magpalit ng dialect</string>
     <string name="category_collapsed">Naka-collapse</string>
@@ -1281,7 +1281,7 @@
     <string name="template_battery_level_unknown">Hindi alam ang antas ng baterya</string>
     <string name="value_charger_connected">Nakakonekta ang charger</string>
     <string name="title_pref_screen_announcements">Pag-on at pag-off ng screen</string>
-    <string name="summary_pref_screen_announcements">Piliin kung ano ang sasabihin ng SandFly kapag na-off o na-on ang screen, at kapag na-unlock ang telepono</string>
+    <string name="summary_pref_screen_announcements">Piliin kung ano ang sasabihin ng Meridian kapag na-off o na-on ang screen, at kapag na-unlock ang telepono</string>
     <string name="title_screen_announcements_screen_off">Kapag na-off ang screen</string>
     <string name="title_screen_announcements_screen_on">Kapag na-on ang screen</string>
     <string name="title_screen_announcements_unlock">Kapag na-unlock ang telepono</string>
@@ -1296,7 +1296,7 @@
     <string name="title_pref_navigation">Navigation</string>
     <string name="title_pref_category_more">Higit pa</string>
     <string name="title_pref_reserve_vibration_watch_gestures">Ireserba ang mga galaw para sa Vibration Watch</string>
-    <string name="summary_pref_reserve_vibration_watch_gestures">Hindi na pinapangasiwaan ng SandFly ang single tap at double tap gamit ang dalawang daliri para magamit ng Samsung Vibration Watch ang mga ito. I-enable ang Vibration Watch sa mga setting ng accessibility ng iyong relo.</string>
+    <string name="summary_pref_reserve_vibration_watch_gestures">Hindi na pinapangasiwaan ng Meridian ang single tap at double tap gamit ang dalawang daliri para magamit ng Samsung Vibration Watch ang mga ito. I-enable ang Vibration Watch sa mga setting ng accessibility ng iyong relo.</string>
     <string name="shortcut_reserved_for_vibration_watch">Nakareserba para sa Vibration Watch sa Mga advanced na setting</string>
     <string name="title_pref_speakerphone_away_from_ear">Speaker kapag malayo sa iyong tainga</string>
     <string name="summary_pref_speakerphone_away_from_ear">Habang may tawag, lumilipat sa speaker kapag inilayo mo ang telepono sa iyong tainga, at bumabalik sa earpiece kapag itinapat mo ulit ito.</string>
@@ -1310,10 +1310,10 @@
     <string name="phonetic_letters_mode_instead_of_letter">Kapalit ng letra, gaya ng \"hotel\"</string>
     <string name="title_pref_emoji_speech">Emoji</string>
     <string name="emoji_speech_engine">Binabasa ng speech engine</string>
-    <string name="emoji_speech_names">Binabasa ng SandFly</string>
+    <string name="emoji_speech_names">Binabasa ng Meridian</string>
     <string name="emoji_speech_none">Wala</string>
     <string name="summary_selector_menu_emoji">Baguhin kung paano binabasa ang mga emoji</string>
-    <string name="emoji_speech_state">Emoji: <xliff:g example="Read by SandFly" id="state">%1$s</xliff:g></string>
+    <string name="emoji_speech_state">Emoji: <xliff:g example="Read by Meridian" id="state">%1$s</xliff:g></string>
     <string name="title_pref_emoji_repeat_count">Bilangin ang mga umuulit na emoji</string>
     <string name="emoji_repeat_count_off">Naka-off</string>
     <string name="emoji_repeat_count_2">2 o higit pa</string>
@@ -1332,7 +1332,7 @@
     <string name="summary_pref_speak_volume_changes">Sabihin ang bagong volume pagkatapos mong pindutin ang mga volume key</string>
     <string name="title_pref_speak_notifications">Bigkasin ang mga notification</string>
     <string name="summary_pref_speak_notifications">Basahin nang malakas ang mga bagong notification pagdating ng mga ito. Palaging binabasa ang mga papasok na tawag.</string>
-    <string name="title_pref_notification_list">Gamitin ang listahan ng notification ng SandFly</string>
+    <string name="title_pref_notification_list">Gamitin ang listahan ng notification ng Meridian</string>
     <string name="title_pref_notification_parts">Mga detalye ng notification</string>
     <string name="notification_part_title">Pamagat</string>
     <string name="notification_part_text">Text</string>
@@ -1359,7 +1359,7 @@
     </plurals>
     <string name="edge_gestures_title">Mga gilid</string>
     <string name="title_pref_audio_output_device">Device ng audio output</string>
-    <string name="dialog_title_audio_output_device">Piliin kung saan ipe-play ang tunog ng SandFly</string>
+    <string name="dialog_title_audio_output_device">Piliin kung saan ipe-play ang tunog ng Meridian</string>
     <string name="value_audio_output_device_default">Default ng system</string>
     <string name="value_audio_output_device_speaker">Speaker ng telepono</string>
     <string name="value_audio_output_device_bluetooth_or_wired">Nakakonektang Bluetooth o wired na device</string>
@@ -1372,9 +1372,9 @@
     <string name="title_pref_speaker_devices">Speaker ng telepono sa mga device na ito</string>
     <string name="summary_pref_speaker_devices_none">Wala</string>
     <string name="summary_pref_speaker_devices_no_devices">Wala pang nakakonektang Bluetooth o wired na device</string>
-    <string name="pref_reduce_window_delay_summary">Mas mabilis binabasa ng SandFly ang mga bagong screen kapag naka-off ang mga animation. Ino-off nito ang mga animation para sa buong telepono.</string>
+    <string name="pref_reduce_window_delay_summary">Mas mabilis binabasa ng Meridian ang mga bagong screen kapag naka-off ang mga animation. Ino-off nito ang mga animation para sa buong telepono.</string>
     <string name="dialog_message_detailed_ai_description">Ipinapadala sa Gemini API ng Google ang mga napiling larawan para mailarawan. Kapag naka-on ang On-device na AI, sa teleponong ito na inilalarawan ang mga ito at hindi ipinapadala.\n\nKapag libreng API key ang gamit, puwedeng itago ng Google ang natatanggap nito, gamitin ito para pahusayin ang mga produkto nito, at ipasuri ito sa mga tao. Pang-eksperimento ang Generative AI, kaya magkakamali ito. Nalalapat ang <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g>.</string>
-    <string name="dialog_message_detailed_ai_promotion">Pinapagana ng generative AI ang mga detalyadong paglalarawan ng larawan. Ipinapadala sa Gemini API ng Google ang mga napiling larawan para mailarawan. Kapag naka-on ang On-device na AI, sa teleponong ito na inilalarawan ang mga ito at hindi ipinapadala.\n\nKapag libreng API key ang gamit, puwedeng itago ng Google ang natatanggap nito, gamitin ito para pahusayin ang mga produkto nito, at ipasuri ito sa mga tao. Pang-eksperimento ang Generative AI, kaya magkakamali ito. Puwede mong i-off ang mga detalyadong paglalarawan ng larawan anumang oras sa mga setting ng SandFly.\n\nNalalapat ang <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g>.</string>
+    <string name="dialog_message_detailed_ai_promotion">Pinapagana ng generative AI ang mga detalyadong paglalarawan ng larawan. Ipinapadala sa Gemini API ng Google ang mga napiling larawan para mailarawan. Kapag naka-on ang On-device na AI, sa teleponong ito na inilalarawan ang mga ito at hindi ipinapadala.\n\nKapag libreng API key ang gamit, puwedeng itago ng Google ang natatanggap nito, gamitin ito para pahusayin ang mga produkto nito, at ipasuri ito sa mga tao. Pang-eksperimento ang Generative AI, kaya magkakamali ito. Puwede mong i-off ang mga detalyadong paglalarawan ng larawan anumang oras sa mga setting ng Meridian.\n\nNalalapat ang <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g>.</string>
     <string name="dialog_message_screen_overview_promotion">Ipinapadala sa Gemini API ng Google ang isang screenshot ng screen para mailarawan, na tumatagal nang ilang segundo. Kapag naka-on ang On-device na AI, sa teleponong ito na ito inilalarawan at hindi ipinapadala.\n\nKapag libreng API key ang gamit, puwedeng itago ng Google ang natatanggap nito, gamitin ito para pahusayin ang mga produkto nito, at ipasuri ito sa mga tao. Pang-eksperimento ang Generative AI, kaya magkakamali ito. Nalalapat ang <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g>.</string>
     <string name="shortcut_title_open_app">Magbukas ng app</string>
     <string name="shortcut_open_app">Buksan ang <xliff:g id="app_name" example="Gmail">%1$s</xliff:g></string>
@@ -1393,7 +1393,7 @@
     <string name="value_rotor_step_45">45 digri</string>
     <string name="value_rotor_step_60">60 digri</string>
     <string name="title_pref_low_latency_audio">Low-latency na audio</string>
-    <string name="summary_pref_low_latency_audio">I-play ang mga tunog at pagsasalita ng SandFly sa pinakamabilis na audio path ng telepono, para mas maaga mong marinig ang mga ito. I-off ito kung napuputol o mali ang tunog ng pagsasalita o mga tunog.</string>
+    <string name="summary_pref_low_latency_audio">I-play ang mga tunog at pagsasalita ng Meridian sa pinakamabilis na audio path ng telepono, para mas maaga mong marinig ang mga ito. I-off ito kung napuputol o mali ang tunog ng pagsasalita o mga tunog.</string>
     <string name="value_focus_delay_200ms_default">0.2 segundo (default)</string>
     <string name="value_focus_delay_300ms">0.3 segundo</string>
     <string name="title_pref_lift_to_activate">Iangat para i-activate</string>
@@ -1405,12 +1405,12 @@
     <string name="title_pref_wrap_around">Bumalik sa simula</string>
     <string name="summary_pref_wrap_around">Kapag nag-swipe lampas sa huling item, pupunta sa una, at kapag lampas sa una, pupunta sa huli. Kapag naka-off, may tunog na magpe-play sa dulo.</string>
     <string name="title_pref_fix_stuck_touch_exploration">Ayusin ang na-stuck na pag-explore ng pagpindot</string>
-    <string name="summary_pref_fix_stuck_touch_exploration_no_dump">Kung walang pahintulot na DUMP, masasabi lang ng SandFly na posibleng na-stuck ang pag-explore ng pagpindot. Para maayos nito ito, patakbuhin ang: adb shell pm grant <xliff:g id="package" example="fyi.quin.backtalk">%1$s</xliff:g> android.permission.DUMP</string>
+    <string name="summary_pref_fix_stuck_touch_exploration_no_dump">Kung walang pahintulot na DUMP, masasabi lang ng Meridian na posibleng na-stuck ang pag-explore ng pagpindot. Para maayos nito ito, patakbuhin ang: adb shell pm grant <xliff:g id="package" example="fyi.quin.backtalk">%1$s</xliff:g> android.permission.DUMP</string>
     <string name="stuck_touch_exploration_fixing">Inaayos ang pag-explore ng pagpindot</string>
     <string name="stuck_touch_exploration_fixed">Naayos ang pag-explore ng pagpindot</string>
     <string name="stuck_touch_exploration_not_fixed">Na-stuck pa rin ang pag-explore ng pagpindot. I-restart ang telepono para maayos ito.</string>
     <string name="stuck_touch_exploration_restart">Posibleng na-stuck ang pag-explore ng pagpindot. I-restart ang telepono para maayos ito.</string>
-    <string name="stuck_touch_exploration_grant_dump">Posibleng na-stuck ang pag-explore ng pagpindot. I-restart ang telepono para maayos ito, o ibigay sa SandFly ang pahintulot na DUMP gamit ang ADB para maayos nito ito.</string>
+    <string name="stuck_touch_exploration_grant_dump">Posibleng na-stuck ang pag-explore ng pagpindot. I-restart ang telepono para maayos ito, o ibigay sa Meridian ang pahintulot na DUMP gamit ang ADB para maayos nito ito.</string>
     <string name="title_pref_window_names">Mga pangalan ng window</string>
     <string name="window_names_always">Palagi</string>
     <string name="window_names_until_first_item">Palagi, pinuputol ng unang item</string>
@@ -1441,7 +1441,7 @@
     <string name="template_list_position">Posisyon <xliff:g id="position" example="2">%1$d</xliff:g> sa <xliff:g id="count" example="3">%2$d</xliff:g></string>
     <string name="template_item_details_order_picked_up">Hinawakan ang <xliff:g id="detail" example="Name">%1$s</xliff:g>. <xliff:g id="position" example="Position 1 of 3">%2$s</xliff:g></string>
     <string name="template_item_details_order_dropped">Binitawan ang <xliff:g id="detail" example="Name">%1$s</xliff:g>. <xliff:g id="position" example="Position 2 of 3">%2$s</xliff:g></string>
-    <string name="item_details_order_footer">Sinasabi ng SandFly ang mga detalye ng isang item sa ganitong pagkakasunud-sunod. Para baguhin ito, pindutin nang matagal ang isang detalye, pagkatapos ay i-drag ito pataas o pababa. Kapag naka-on ang SandFly, mag-double tap at i-hold, pagkatapos ay mag-drag. Puwede mo ring gamitin ang mga aksyong Ilipat pataas at Ilipat pababa.</string>
+    <string name="item_details_order_footer">Sinasabi ng Meridian ang mga detalye ng isang item sa ganitong pagkakasunud-sunod. Para baguhin ito, pindutin nang matagal ang isang detalye, pagkatapos ay i-drag ito pataas o pababa. Kapag naka-on ang Meridian, mag-double tap at i-hold, pagkatapos ay mag-drag. Puwede mo ring gamitin ang mga aksyong Ilipat pataas at Ilipat pababa.</string>
     <string name="title_pref_speak_items_before_scroll">Bigkasin ang mga item bago mag-scroll ang mga ito sa view</string>
     <string name="gemini_error_api_key">Hindi tinanggap ng Gemini ang API key. Suriin ang key sa mga setting ng Mga awtomatikong paglalarawan.</string>
     <string name="gemini_error_quota">Naabot na ang limitasyon sa paggamit ng iyong Gemini API key. Subukan ulit mamaya.</string>
@@ -1465,11 +1465,11 @@
         <item>@string/speech_stream_call</item>
     </string-array>
     <string name="title_pref_play_installer">Lumitaw na naka-install mula sa Google Play</string>
-    <string name="summary_pref_play_installer">Sinasabi sa ibang app na na-install ang SandFly mula sa Google Play. Ino-off ng ilang app, gaya ng ilang banking app, ang mga serbisyo sa accessibility na na-install mula sa ibang pinagmulan. Kailangan ng Shizuku, at binabago lang nito ang sinasabi sa mga app tungkol sa pinagmulan ng SandFly.</string>
-    <string name="summary_pref_play_installer_pending">Naka-on, ngunit ang Google Play ay hindi pa naitala bilang installer. Itinatakda ito ng SandFly kapag available na ang Shizuku.</string>
+    <string name="summary_pref_play_installer">Sinasabi sa ibang app na na-install ang Meridian mula sa Google Play. Ino-off ng ilang app, gaya ng ilang banking app, ang mga serbisyo sa accessibility na na-install mula sa ibang pinagmulan. Kailangan ng Shizuku, at binabago lang nito ang sinasabi sa mga app tungkol sa pinagmulan ng Meridian.</string>
+    <string name="summary_pref_play_installer_pending">Naka-on, ngunit ang Google Play ay hindi pa naitala bilang installer. Itinatakda ito ng Meridian kapag available na ang Shizuku.</string>
     <string name="notification_list_show_all">Ipakita ang lahat</string>
     <string name="notification_list_show_less">Magpakita ng mas kaunti</string>
-    <string name="title_pref_quick_settings">Gamitin ang mga mabilisang setting ng SandFly</string>
+    <string name="title_pref_quick_settings">Gamitin ang mga mabilisang setting ng Meridian</string>
     <string name="title_pref_quick_settings_items">Panel ng Mga Mabilisang Setting</string>
     <string name="quick_settings_title">Mga Mabilisang Setting</string>
     <string name="quick_settings_wifi">Wi-Fi</string>
@@ -1605,5 +1605,5 @@
     <string name="settings_export_done">Na-export ang mga setting. Hindi kasama ang mga API key</string>
     <string name="settings_export_failed">Hindi ma-export ang mga setting</string>
     <string name="settings_import_done">Na-import ang mga setting</string>
-    <string name="settings_import_failed">Ang file na ito ay hindi SandFly o Backtalk settings file, o hindi mabasa</string>
+    <string name="settings_import_failed">Ang file na ito ay hindi Meridian o Backtalk settings file, o hindi mabasa</string>
 </resources>

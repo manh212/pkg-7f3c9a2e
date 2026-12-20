@@ -8,7 +8,7 @@
     <string name="theme_create_name_required">Weka jina.</string>
     <string name="theme_create_duplicate">Mandhari yenye jina hili tayari yapo. Chagua jina lingine.</string>
     <string name="theme_create_save">Hifadhi</string>
-    <string name="theme_create_save_failed">SandFly haikuweza kuhifadhi mandhari.</string>
+    <string name="theme_create_save_failed">Meridian haikuweza kuhifadhi mandhari.</string>
     <string name="theme_create_discard_title">Ungependa kutupa mandhari haya?</string>
     <string name="theme_create_discard">Tupa</string>
     <string name="theme_create_keep_editing">Endelea kuhariri</string>

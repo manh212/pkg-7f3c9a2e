@@ -5,7 +5,7 @@
     <string name="direct_touch_tile_label">Otsepuudutus</string>
     <string name="title_pref_direct_touch">Otsepuudutus</string>
     <string name="pref_direct_touch_master">Otsepuudutus</string>
-    <string name="pref_direct_touch_master_summary">Puudutused edastatakse otse allpool valitud rakendustele ning dialoogide, tekstiväljade, klaviatuuri ja süsteemikuvade puhul antakse need tagasi SandFlyile.</string>
+    <string name="pref_direct_touch_master_summary">Puudutused edastatakse otse allpool valitud rakendustele ning dialoogide, tekstiväljade, klaviatuuri ja süsteemikuvade puhul antakse need tagasi Meridianile.</string>
     <string name="pref_direct_touch_speech">Ütle, kui otsepuudutus muutub</string>
     <string name="pref_direct_touch_haptics">Vibreeri, kui otsepuudutus muutub</string>
     <string name="pref_direct_touch_backup">Varunda seaded</string>

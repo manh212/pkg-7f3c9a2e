@@ -8,7 +8,7 @@
     <string name="theme_create_name_required">Introduce un nombre.</string>
     <string name="theme_create_duplicate">Ya existe un tema con este nombre. Elige otro nombre.</string>
     <string name="theme_create_save">Guardar</string>
-    <string name="theme_create_save_failed">SandFly no ha podido guardar el tema.</string>
+    <string name="theme_create_save_failed">Meridian no ha podido guardar el tema.</string>
     <string name="theme_create_discard_title">¿Descartar este tema?</string>
     <string name="theme_create_discard">Descartar</string>
     <string name="theme_create_keep_editing">Seguir editando</string>

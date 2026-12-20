@@ -8,7 +8,7 @@
     <string name="theme_create_name_required">Įveskite pavadinimą.</string>
     <string name="theme_create_duplicate">Tema tokiu pavadinimu jau yra. Pasirinkite kitą pavadinimą.</string>
     <string name="theme_create_save">Išsaugoti</string>
-    <string name="theme_create_save_failed">SandFly nepavyko išsaugoti temos.</string>
+    <string name="theme_create_save_failed">Meridian nepavyko išsaugoti temos.</string>
     <string name="theme_create_discard_title">Atmesti šią temą?</string>
     <string name="theme_create_discard">Atmesti</string>
     <string name="theme_create_keep_editing">Tęsti redagavimą</string>

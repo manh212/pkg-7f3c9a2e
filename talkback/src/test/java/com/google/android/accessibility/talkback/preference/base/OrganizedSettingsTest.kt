@@ -322,18 +322,6 @@ class OrganizedSettingsTest {
     assertFalse(directTouchTitles.contains(activity.getString(R.string.pref_direct_touch_backup)))
     assertFalse(directTouchTitles.contains(activity.getString(R.string.pref_direct_touch_restore)))
 
-    val backupOnly = DirectTouchFragment().apply {
-      arguments = Bundle().apply { putBoolean(DirectTouchFragment.ARG_BACKUP_ONLY, true) }
-    }
-    open(backupOnly)
-    assertEquals(
-      listOf(
-        activity.getString(R.string.pref_direct_touch_backup),
-        activity.getString(R.string.pref_direct_touch_restore),
-      ),
-      (0 until backupOnly.preferenceScreen.preferenceCount)
-        .map { backupOnly.preferenceScreen.getPreference(it).title.toString() },
-    )
     val touch = TouchActivationFragment()
     open(touch)
     val touchStopsKey = activity.getString(R.string.pref_touch_stops_speech_key)
@@ -357,17 +345,35 @@ class OrganizedSettingsTest {
     assertTrue(advanced.findPreference<Preference>(activity.getString(R.string.pref_reset_latency_settings_key)) == null)
     val fragment = BackupResetFragment()
     open(fragment)
+    assertEquals(3, fragment.preferenceScreen.preferenceCount)
+    val allRow = requireNotNull(fragment.findPreference<Preference>(activity.getString(R.string.pref_backup_restore_all_key)))
+    assertTrue(allRow.onPreferenceClickListener != null)
+    val itemsRow = requireNotNull(fragment.findPreference<Preference>(activity.getString(R.string.pref_backup_items_screen_key)))
+    assertEquals(BackupItemsFragment::class.java.name, itemsRow.fragment)
+    val resetSectionRow = requireNotNull(fragment.findPreference<Preference>(activity.getString(R.string.pref_reset_app_screen_key)))
+    assertEquals(ResetAppFragment::class.java.name, resetSectionRow.fragment)
+
+    val itemsFragment = BackupItemsFragment()
+    open(itemsFragment)
+    val settingsItemRow = requireNotNull(itemsFragment.findPreference<Preference>(activity.getString(R.string.pref_backup_item_settings_key)))
+    assertTrue(settingsItemRow.onPreferenceClickListener != null)
+
+    val resetFragment = ResetAppFragment()
+    open(resetFragment)
     for (key in listOf(
-      activity.getString(R.string.pref_export_settings_key),
-      activity.getString(R.string.pref_import_settings_key),
+      activity.getString(R.string.pref_reset_gesture_settings_key),
+      "pref_reset_navigation_settings",
+      "pref_reset_commands_shortcuts",
+      "pref_reset_speech_audio_settings",
+      "pref_menu_controls_reset",
       activity.getString(R.string.pref_reset_latency_settings_key),
       "pref_reset_application",
     )) {
-      val row = requireNotNull(fragment.findPreference<Preference>(key))
+      val row = requireNotNull(resetFragment.findPreference<Preference>(key))
       assertTrue(row.onPreferenceClickListener != null)
     }
     prefs.edit().putString("saved_setting", "kept").commit()
-    val reset = requireNotNull(fragment.findPreference<Preference>("pref_reset_application"))
+    val reset = requireNotNull(resetFragment.findPreference<Preference>("pref_reset_application"))
     assertTrue(requireNotNull(reset.onPreferenceClickListener).onPreferenceClick(reset))
     val dialog = requireNotNull(ShadowDialog.getLatestDialog())
     assertTrue(dialog.isShowing)
@@ -504,7 +510,7 @@ class OrganizedSettingsTest {
       fragment.findPreference<SeekBarPreference>("pref_voice_profile__rate_seekbar"))
     assertTrue(rate.callChangeListener(125))
     assertEquals("1.25", prefs.getString(rateKey, null))
-    // Backtalk's default follows the language of what is read, so it has no fixed language
+    // Meridian's default follows the language of what is read, so it has no fixed language
     // or voice, and it can't be deleted.
     assertTrue(
       fragment.findPreference<Preference>(VoiceProfiles.key("", VoiceProfiles.LANGUAGE)) == null)

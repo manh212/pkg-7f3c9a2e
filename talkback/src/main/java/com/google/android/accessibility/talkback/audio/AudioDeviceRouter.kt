@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -115,7 +115,7 @@ class AudioDeviceRouter @JvmOverloads constructor(
   private var keepAliveTrack: AudioTrack? = null
 
   private var speakerphoneSetByUs = false
-  // Outputs that move Backtalk's audio to the phone speaker while connected, and whether one is.
+  // Outputs that move Meridian's audio to the phone speaker while connected, and whether one is.
   @Volatile private var speakerDevices: Set<String> = emptySet()
   @Volatile private var speakerDeviceConnected = false
   // Whether this router asked for a communication device. Clearing one it never set still makes
@@ -495,7 +495,7 @@ class AudioDeviceRouter @JvmOverloads constructor(
   }
 
   /**
-   * Tells speech and sounds whether Backtalk routes them, while the keep-alive track plays. Only
+   * Tells speech and sounds whether Meridian routes them, while the keep-alive track plays. Only
    * accessibility audio follows the route, so they use the accessibility stream then, and the
    * user's choice of stream otherwise.
    */
@@ -768,7 +768,7 @@ class AudioDeviceRouter @JvmOverloads constructor(
     if (findExternalDevice(am) != null) findSpeakerDevice(am) else null
 
   /**
-   * Notes whether an output chosen to move Backtalk's audio to the phone speaker is connected.
+   * Notes whether an output chosen to move Meridian's audio to the phone speaker is connected.
    * Returns true when that changed.
    */
   private fun updateSpeakerDeviceConnected(): Boolean {

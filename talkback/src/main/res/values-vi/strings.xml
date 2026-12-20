@@ -1811,7 +1811,7 @@
     <string name="title_pref_dictation_recognition">Nhận dạng giọng nói</string>
     <string name="title_pref_whisper_models">Mô hình Whisper</string>
     <string name="meridian_intro_title">Giới thiệu về Meridian</string>
-    <string name="meridian_intro">Meridian là trình đọc màn hình nhanh, nhẹ, do người Việt phát triển. Ứng dụng đọc to nội dung trên màn hình, hỗ trợ khám phá bằng cách chạm và có thể giao một số tác vụ cho trí tuệ nhân tạo. Meridian có tham khảo mã nguồn từ các trình đọc màn hình Google TalkBack, BackTalk và SandFly.</string>
+    <string name="meridian_intro">Meridian là trình đọc màn hình nhanh, mượt, nhẹ do người Việt phát triển. Ứng dụng đọc to nội dung trên màn hình, hỗ trợ khám phá bằng cách chạm, nhập liệu nhanh và các trợ lý trí tuệ nhân tạo.\n\nChúng tôi có tham khảo và xin cảm ơn các công nghệ sau:\n- Google TalkBack, BackTalk và SandFly\n- MoneyVision (Nguyen Quang Toan)\n- Silero VAD (Silero Team)\n- Unicode CLDR và dữ liệu Emoji (Unicode, Inc.)</string>
     <string name="meridian_contact_title">Liên hệ nhà phát triển</string>
     <string name="first_run_tutorial_question">Bạn có cần hướng dẫn không?</string>
     <string name="first_run_tutorial_yes">Có</string>
@@ -1838,6 +1838,9 @@
     <string name="message_developer_settings_notice">Đây là khu vực dành cho nhà phát triển. Các tính năng ở đây có thể chưa ổn định, gây lỗi hoặc làm tăng độ trễ và khiến Meridian phản hồi chậm hơn. Chỉ tiếp tục nếu bạn muốn thử nghiệm.</string>
     <string name="action_developer_settings_not_now">Không đồng ý</string>
     <string name="action_developer_settings_continue">Đồng ý và tiếp tục</string>
+    <string name="developer_settings_unlocked">Đã mở khóa cài đặt nhà phát triển</string>
+    <string name="developer_settings_already_unlocked">Cài đặt nhà phát triển đã được mở khóa</string>
+    <string name="developer_settings_unlock_steps_remaining">Nhấn thêm %1$d lần nữa để mở khóa cài đặt nhà phát triển</string>
     <string name="title_selector_repeat_translate">Nhắc lại và dịch lời đọc</string>
   <string name="typo_correction_typo_example">Chào mừng đên Meridian.</string>
   <string name="clipboard_history_copy">Sao chép</string>
@@ -1845,7 +1848,7 @@
   <string name="shortcut_select_previous_group">Nhóm điều khiển đọc trước</string>
   <string name="selector_group_reading">Điều khiển đọc</string>
   <string name="selector_group_web">Điều hướng Web</string>
-  <string name="selector_group_special">Tính năng đặc biệt</string>
+  <string name="selector_group_special">Giọng nói và tiện ích nhanh</string>
   <string name="selector_group_user">Nhóm Người dùng</string>
   <string name="selector_group_adjustable_widget">Điều chỉnh tiện ích</string>
   <string name="selector_group_telling_time">Thời gian</string>
@@ -1970,4 +1973,5 @@
   <string name="title_pref_live_screen_control_assistant">Trợ lý điều khiển điện thoại</string>
   <string name="title_pref_camera_assistant">Trợ lý camera</string>
   <string name="open_camera_assistant">Mở trợ lý camera</string>
+  <string name="typing_fast_tip_note">Để gõ được nhanh nhất có thể, hãy chọn bàn phím tiếng Việt ở trong Kho ứng dụng và chọn chế độ Telex hoặc VNI.</string>
 </resources>

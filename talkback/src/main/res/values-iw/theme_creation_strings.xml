@@ -8,7 +8,7 @@
     <string name="theme_create_name_required">יש להזין שם.</string>
     <string name="theme_create_duplicate">כבר קיימת ערכת נושא בשם הזה. יש לבחור שם אחר.</string>
     <string name="theme_create_save">שמירה</string>
-    <string name="theme_create_save_failed">SandFly לא הצליח לשמור את ערכת הנושא.</string>
+    <string name="theme_create_save_failed">Meridian לא הצליח לשמור את ערכת הנושא.</string>
     <string name="theme_create_discard_title">למחוק את ערכת הנושא הזו?</string>
     <string name="theme_create_discard">ביטול</string>
     <string name="theme_create_keep_editing">המשך עריכה</string>

@@ -1,0 +1,8 @@
+{
+  "name": "meridian-report-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node test/report_test.mjs && node test/thread_test.mjs"
+  }
+}

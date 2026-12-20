@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -197,7 +197,7 @@ object IndividualFeedbackSettings {
       FeedbackItem("asst_ai_error_pattern", R.string.individual_sound_assistant_ai_error),
       FeedbackItem("complete_pattern", R.string.individual_sound_complete),
       FeedbackItem("window_state_pattern", R.string.individual_vibration_window_state),
-      // Of the navigation sounds, only the edge gesture middle and top have SandFly
+      // Of the navigation sounds, only the edge gesture middle and top have Meridian
       // vibrations. The others vibrate only with a sound theme's vibration.
       FeedbackItem(
         "next_reading_control_pattern",

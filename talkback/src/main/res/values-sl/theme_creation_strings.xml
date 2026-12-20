@@ -8,7 +8,7 @@
     <string name="theme_create_name_required">Vnesite ime.</string>
     <string name="theme_create_duplicate">Tema s tem imenom že obstaja. Izberite drugo ime.</string>
     <string name="theme_create_save">Shrani</string>
-    <string name="theme_create_save_failed">SandFly ni mogel shraniti teme.</string>
+    <string name="theme_create_save_failed">Meridian ni mogel shraniti teme.</string>
     <string name="theme_create_discard_title">Želite zavreči to temo?</string>
     <string name="theme_create_discard">Zavrzi</string>
     <string name="theme_create_keep_editing">Nadaljuj z urejanjem</string>

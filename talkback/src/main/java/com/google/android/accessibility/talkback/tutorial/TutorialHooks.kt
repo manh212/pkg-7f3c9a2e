@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -20,7 +20,7 @@ import android.view.KeyEvent
 import com.google.android.accessibility.talkback.Pipeline
 
 /**
- * What the service tells the SandFly tutorial, which runs in the service's process: each gesture
+ * What the service tells the Meridian tutorial, which runs in the service's process: each gesture
  * or keyboard shortcut with its command, Android's own keyboard shortcuts, browse mode, and when
  * continuous reading starts and stops. All calls are on the main thread.
  */
@@ -61,7 +61,7 @@ object TutorialHooks {
   val SYSTEM_KEY_CODES =
     setOf(KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_H, KeyEvent.KEYCODE_TAB, KeyEvent.KEYCODE_N)
 
-  /** SandFly's feedback, or null while SandFly is off. */
+  /** Meridian's feedback, or null while Meridian is off. */
   @JvmStatic @Volatile var feedback: Pipeline.FeedbackReturner? = null
 
   /** The tutorial while it is on screen. */

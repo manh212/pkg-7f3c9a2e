@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <resources xmlns:tools="http://schemas.android.com/tools" xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
-  <string name="talkback_service_description">SandFly açık olduğunda, cihazınızı ekrana bakmadan kullanabilmeniz için size sesli geri bildirimler sağlar. Bu özellik, görme engelli veya gözleri az gören kullanıcılar için yararlı olabilir.\n\nSandFly\'i kullanarak gezinirken:\n• Öğeler arasında hareket etmek için sağa veya sola kaydırın\n• Bir öğeyi etkinleştirmek için iki kez dokunun\n• Kaydırmak için iki parmağınızı sürükleyin\n\nSandFly\'i kapatmak için:\n• Anahtara dokunun. Bir dış çizgi görürsünüz. Anahtara iki kez dokunun.\n• Onay mesajında Tamam\'a dokunun. Ardından, Tamam\'a iki kez dokunun.</string>
-  <string name="talkback_service_html_description"><![CDATA[SandFly açık olduğunda, cihazınızı ekrana bakmadan kullanabilmeniz için sözlü geri bildirim sağlar. SandFly, ekranın zor görüldüğü durumlar veya ekranı görmekte zorluk yaşayan kullanıcılar için tasarlanmıştır.<br><br><b>SandFly nasıl kullanılır?</b><br>• Öğeler arasında gezinmek için sağa veya sola kaydırın<br>• Bir öğeyi etkinleştirmek için iki kez dokunun<br>• Kaydırmak için iki parmağınızı sürükleyin<br><b>SandFly nasıl kapatılır?</b><br>1. Ayarlar\'da <b>SandFly özelliğini kullan</b>\'a dokunun. Bir dış çizgi gösterilir. Bu çizgiye iki kez dokunun.<br>2. Onay mesajında <b>Durdur</b>\'a dokunun. Bir dış çizgi görürsünüz. Bu çizgiye iki kez dokunun.]]></string>
+  <string name="talkback_service_description">Meridian açık olduğunda, cihazınızı ekrana bakmadan kullanabilmeniz için size sesli geri bildirimler sağlar. Bu özellik, görme engelli veya gözleri az gören kullanıcılar için yararlı olabilir.\n\nMeridian\'i kullanarak gezinirken:\n• Öğeler arasında hareket etmek için sağa veya sola kaydırın\n• Bir öğeyi etkinleştirmek için iki kez dokunun\n• Kaydırmak için iki parmağınızı sürükleyin\n\nMeridian\'i kapatmak için:\n• Anahtara dokunun. Bir dış çizgi görürsünüz. Anahtara iki kez dokunun.\n• Onay mesajında Tamam\'a dokunun. Ardından, Tamam\'a iki kez dokunun.</string>
+  <string name="talkback_service_html_description"><![CDATA[Meridian açık olduğunda, cihazınızı ekrana bakmadan kullanabilmeniz için sözlü geri bildirim sağlar. Meridian, ekranın zor görüldüğü durumlar veya ekranı görmekte zorluk yaşayan kullanıcılar için tasarlanmıştır.<br><br><b>Meridian nasıl kullanılır?</b><br>• Öğeler arasında gezinmek için sağa veya sola kaydırın<br>• Bir öğeyi etkinleştirmek için iki kez dokunun<br>• Kaydırmak için iki parmağınızı sürükleyin<br><b>Meridian nasıl kapatılır?</b><br>1. Ayarlar\'da <b>Meridian özelliğini kullan</b>\'a dokunun. Bir dış çizgi gösterilir. Bu çizgiye iki kez dokunun.<br>2. Onay mesajında <b>Durdur</b>\'a dokunun. Bir dış çizgi görürsünüz. Bu çizgiye iki kez dokunun.]]></string>
   <string name="talkback_service_summary">Öğelerin sesli okunmasını duymak için ekran okuyucu kullanın</string>
-  <string name="talkback_preferences_title">SandFly ayarları</string>
+  <string name="talkback_preferences_title">Meridian ayarları</string>
   <string name="tts_preferences_title">Metin okuma</string>
   <string name="language_options">Diller</string>
   <string name="spoken_language">Konuşma dili</string>
@@ -13,7 +13,7 @@
   <string name="label_manager_summary_title">Özel etiketleri yönetin</string>
   <string name="label_manager_package_title">%1$s için Etiketleri Yönetin</string>
   <string name="manage_label">Etiketi yönet</string>
-  <string name="label_manager_no_packages_message">Şu anda özel etiket yok\n\n<b>Özel etiket nasıl oluşturulur?</b>\nEtiketsiz bir resme gidip SandFly menüsünden etiket ekleyin</string>
+  <string name="label_manager_no_packages_message">Şu anda özel etiket yok\n\n<b>Özel etiket nasıl oluşturulur?</b>\nEtiketsiz bir resme gidip Meridian menüsünden etiket ekleyin</string>
   <string name="label_manager_timestamp_text">Son değiştirildiği tarih: %1$s</string>
   <string name="search_mode_cancel">Arama iptal edildi.</string>
   <string name="notification_type_status_started">Başladı</string>
@@ -69,7 +69,7 @@
   <string name="summary_pref_allow_frequent_content_change_announcement">İndirme, arabayla yol tarifini takip etme ve benzeri işlemler sırasında yapılan güncellemeleri içerir. Bu ayar kapatıldığında daha az sıklıkta da olsa güncellemeleri almaya devam edersiniz.</string>
   <string name="title_pref_explore_by_touch">Dokunarak keşfet</string>
   <string name="title_pref_category_controls">Kontroller</string>
-  <string name="title_pref_category_reduce_latency_summary">Bu ayarlar, ekrana dokunduktan sonra SandFly\'nin daha hızlı yanıt vermesini sağlar</string>
+  <string name="title_pref_category_reduce_latency_summary">Bu ayarlar, ekrana dokunduktan sonra Meridian\'nin daha hızlı yanıt vermesini sağlar</string>
   <string name="reset_latency_settings_title">Tüm gecikme ayarlarını sıfırla</string>
   <string name="title_pref_single_tap">Etkinleştirmek için bir kez dokunun</string>
   <string name="summary_pref_single_tap">Etkinleştirmek için, odaklanılan öğeye bir kez dokunun. İki kez dokunmaya göre daha hızlı gezinme.</string>
@@ -77,7 +77,7 @@
   <string name="pref_punctuation_title">Noktalamaları ve sembolleri sesli oku</string>
   <string name="title_pref_category_manage_gestures">Hareketler</string>
   <string name="title_pref_manage_labels">Özel etiketler</string>
-  <string name="title_pref_category_context_menu">SandFly menüsü</string>
+  <string name="title_pref_category_context_menu">Meridian menüsü</string>
   <string name="title_pref_category_selector_menu">Okuma kontrolleri</string>
   <string name="title_pref_category_navigation_menu">Gezinme seçeneklerini düzenle</string>
   <string name="title_pref_manage_keyboard_shortcuts">Klavye kısayolları</string>
@@ -87,7 +87,7 @@
   <string name="title_pref_show_tos">Hizmet Şartları</string>
   <string name="title_pref_show_privacy_policy">Gizlilik politikası</string>
   <string name="title_pref_category_fingerprint_touch_shortcuts">Parmak izi hareketleri</string>
-  <string name="title_pref_category_tutorial">SandFly eğitimi</string>
+  <string name="title_pref_category_tutorial">Meridian eğitimi</string>
   <string name="title_pref_category_help_no_tutorial">Yardım</string>
   <string name="title_pref_advanced_settings">Gelişmiş ayarlar</string>
   <string name="reset_gesture_settings_title">Hareket ayarlarını sıfırlama</string>
@@ -105,7 +105,7 @@
   <string name="pref_verbosity_preset_change">%1$s ayrıntı düzeyi şimdi etkin.</string>
   <string name="pref_gesture_set_entry_0">0</string>
   <string name="pref_gesture_set_entry_1">1</string>
-  <string name="keycombo_keymap_changes_instruction_title">SandFly tuş eşlemenizi güncelleyin</string>
+  <string name="keycombo_keymap_changes_instruction_title">Meridian tuş eşlemenizi güncelleyin</string>
   <string name="keycombo_keymap_changes_activity_content">Klavye kısayollarını kullanmaya devam etmek için Ayarlar\'a gidip klasik tuş eşlemeden varsayılan tuş eşlemeye geçin.
       &lt;br&gt;&lt;br&gt;&lt;b&gt;Varsayılan tuş eşlemenin farkı nedir?&lt;/b&gt;
       &lt;br&gt;&lt;br&gt;&lt;ul&gt;&lt;li&gt;Daha fazla gezinme ve web\'de gezinme işlemi sunar.&lt;/li&gt;
@@ -116,9 +116,9 @@
   <string name="keycombo_new_keymap_notification_dialog_negative_button">Ayarlar</string>
   <string name="keycombo_new_keymap_notification_dialog_neutral_button">Daha fazla bilgi</string>
   <string name="keycombo_new_keymap_notification_dialog_title_for_classic_keymap">Klasik tuş eşleme artık desteklenmiyor</string>
-  <string name="keycombo_new_keymap_notification_dialog_message_for_classic_keymap">Artık varsayılan SandFly tuş eşlemesini kullanıyorsunuz. Yeni komutlar içeren yeni ve gelişmiş bir tuş eşleme de mevcut. Bilgi için Yardım Merkezi\'ne gidin veya Ayarlar\'dan yeni tuş eşlemeye geçin.</string>
+  <string name="keycombo_new_keymap_notification_dialog_message_for_classic_keymap">Artık varsayılan Meridian tuş eşlemesini kullanıyorsunuz. Yeni komutlar içeren yeni ve gelişmiş bir tuş eşleme de mevcut. Bilgi için Yardım Merkezi\'ne gidin veya Ayarlar\'dan yeni tuş eşlemeye geçin.</string>
   <string name="keycombo_new_keymap_notification_dialog_title_for_default_keymap">Yeni tuş eşleme mevcut</string>
-  <string name="keycombo_new_keymap_notification_dialog_message_for_default_keymap">Yeni SandFly gelişmiş tuş eşleme birçok yeni komut içeriyor. Bilgi için Yardım Merkezi\'ne gidin veya Ayarlar\'dan yeni tuş eşlemeye geçin.</string>
+  <string name="keycombo_new_keymap_notification_dialog_message_for_default_keymap">Yeni Meridian gelişmiş tuş eşleme birçok yeni komut içeriyor. Bilgi için Yardım Merkezi\'ne gidin veya Ayarlar\'dan yeni tuş eşlemeye geçin.</string>
   <string name="keycombo_warning_content_description">Değiştirici tuşunuzla ilgili daha fazla bilgi</string>
   <string name="keycombo_menu_category_select_keymap">Tuş eşleme</string>
   <string name="keycombo_menu_select_keymap">Tuş eşleme seç</string>
@@ -126,7 +126,7 @@
   <string name="keycombo_menu_view_system_keyboard_shortcuts">Sistem klavye kısayollarını göster</string>
   <string name="keycombo_menu_choose_trigger_modifier">Değiştirici tuşu seçin</string>
   <string name="keycombo_menu_alert_title_trigger_modifier">Değiştirici tuşunuz olarak %1$s tuşu kullanılsın mı?</string>
-  <string name="keycombo_menu_alert_message_trigger_modifier">SandFly şu anda değiştirici tuş olarak <xliff:g id="current_trigger_modifier" example="Alt">%1$s</xliff:g> tuşunu kullanıyor.</string>
+  <string name="keycombo_menu_alert_message_trigger_modifier">Meridian şu anda değiştirici tuş olarak <xliff:g id="current_trigger_modifier" example="Alt">%1$s</xliff:g> tuşunu kullanıyor.</string>
   <string name="keycombo_menu_alert_button_trigger_modifier">%1$s hareketini kullanın</string>
   <string name="keycombo_menu_announce_new_trigger_modifier">Değiştirici tuş, %1$s yapıldı.</string>
   <string name="keycombo_menu_announce_active_keymap">%1$s şu anda aktif.</string>
@@ -182,12 +182,12 @@
   <string name="keycombo_menu_other_show_link_list">Bağlantı listesini göster</string>
   <string name="keycombo_menu_other_show_control_list">Kontrol listesini göster</string>
   <string name="keycombo_menu_other_show_table_list">Tablo listesini göster</string>
-  <string name="keycombo_menu_other_talkback_context_menu">SandFly menüsünü göster</string>
+  <string name="keycombo_menu_other_talkback_context_menu">Meridian menüsünü göster</string>
   <string name="keycombo_menu_other_custom_actions">Eylemleri göster</string>
   <string name="keycombo_menu_other_language_options">Yüklü dilleri göster</string>
   <string name="keycombo_menu_other_copy_last_spoken_phrase">Son söylenen ifadeyi kopyala</string>
   <string name="keycombo_menu_other_open_tts_settings">Metin okuma ayarlarını aç</string>
-  <string name="keycombo_menu_other_open_talkback_settings">SandFly ayarlarını aç</string>
+  <string name="keycombo_menu_other_open_talkback_settings">Meridian ayarlarını aç</string>
   <string name="keycombo_menu_other_cycle_typing_echo">Yazma yankısı seviyeleri rasında geçiş yap</string>
   <string name="keycombo_menu_other_show_keyboard_shortcuts_dialog">Klavye kısayolları listesini göster</string>
   <string name="keycombo_menu_category_web">Web\'de gezinme işlemleri</string>
@@ -286,7 +286,7 @@
   <string name="pref_node_desc_order_title">Öğe ayrıntılarının sırası</string>
   <string name="pref_time_feedback_format_title">Saat biçimi</string>
   <string name="title_pref_latency_reduction">Gecikmeyi azalt</string>
-  <string name="talkback_latency_reduction_summary">Ekrana dokunduktan sonra SandFly\'nin daha hızlı yanıt vermesini sağlayın</string>
+  <string name="talkback_latency_reduction_summary">Ekrana dokunduktan sonra Meridian\'nin daha hızlı yanıt vermesini sağlayın</string>
   <string name="summary_pref_intonation">Silinen harfleri daha ince bir sesle oku</string>
   <string name="title_pref_speech_footer">Erişilebilirlik ses düzeyini herhangi bir ekrandan değiştirmek için 1 parmağınızı ekranda basılı tutun ve ses açma veya ses kısma tuşuna basın.</string>
   <string name="title_pref_vibration">Titreşimli geri bildirim</string>
@@ -308,11 +308,11 @@
   <string name="title_pref_log_overlay">Hata ayıklama günlüğü yer paylaşımını etkinleştir</string>
   <string name="title_pref_typing_confirmation">Yazma yöntemi</string>
   <string name="title_pref_typing_long_tap_duration">Yazı yazarken dokunup basılı tutma gecikmesi</string>
-  <string name="message_pref_touch_explore_latency">Daha kısa bir gecikme, klavyeye dokunduktan sonra SandFly\'nin daha erken konuşmasını sağlar.\n\nBir gecikme seçin</string>
+  <string name="message_pref_touch_explore_latency">Daha kısa bir gecikme, klavyeye dokunduktan sonra Meridian\'nin daha erken konuşmasını sağlar.\n\nBir gecikme seçin</string>
   <string name="title_pref_auto_image_captioning">Otomatik açıklamalar</string>
   <string name="title_pref_gemini_settings">Gemini ayarları</string>
   <string name="title_pref_gemini_enabled">Gemini sesli komutlar</string>
-  <string name="title_pref_category_automatic_description_summary">SandFly menüsündeki \\"Resmi açıkla\\" seçeneğini kullanarak yapay zeka destekli ayrıntılı resim açıklamaları alabilirsiniz.\n\nBir resme veya simgeye odaklandığınızda da otomatik açıklamalar alabilirsiniz. Otomatik açıklamalar, internet bağlantısı olmadan çalışır.</string>
+  <string name="title_pref_category_automatic_description_summary">Meridian menüsündeki \\"Resmi açıkla\\" seçeneğini kullanarak yapay zeka destekli ayrıntılı resim açıklamaları alabilirsiniz.\n\nBir resme veya simgeye odaklandığınızda da otomatik açıklamalar alabilirsiniz. Otomatik açıklamalar, internet bağlantısı olmadan çalışır.</string>
   <string name="title_pref_icon_detection">Otomatik simge açıklamaları</string>
   <string name="title_pref_image_description">Otomatik resim açıklamaları</string>
   <string name="title_pref_text_recognition">Resimlerdeki metinlerle ilgili otomatik açıklamalar</string>
@@ -344,8 +344,8 @@
   <string name="summary_pref_gemini_support_disabled">Gemini devre dışı bırakıldı</string>
   <string name="screen_dimmed">Ekran gizlendi</string>
   <string name="screen_brightness_restored">Ekran gösteriliyor</string>
-  <string name="screen_dimming_exit_instruction_line1">SandFly erişilebilirlik hizmeti ekranı gizledi</string>
-  <string name="screen_dimming_exit_instruction_line2">Bunu değiştirmek için SandFly menüsünü açmak üzere \"<xliff:g id="gesture" example="tap with 3 fingers">%1$s</xliff:g> hareketini yapın, ardından \"<xliff:g id="menu item" example="show screen">%2$s</xliff:g>\" öğesini seçin ve iki kez dokunun.</string>
+  <string name="screen_dimming_exit_instruction_line1">Meridian erişilebilirlik hizmeti ekranı gizledi</string>
+  <string name="screen_dimming_exit_instruction_line2">Bunu değiştirmek için Meridian menüsünü açmak üzere \"<xliff:g id="gesture" example="tap with 3 fingers">%1$s</xliff:g> hareketini yapın, ardından \"<xliff:g id="menu item" example="show screen">%2$s</xliff:g>\" öğesini seçin ve iki kez dokunun.</string>
   <string name="shortcut_title_basic_navigation">Temel Gezinme</string>
   <string name="shortcut_title_system_actions">Sistem işlemleri</string>
   <string name="shortcut_title_reading_control">Okuma</string>
@@ -373,7 +373,7 @@
   <string name="shortcut_notifications">Bildirimler</string>
   <string name="shortcut_quick_settings">Hızlı Ayarlar</string>
   <string name="shortcut_show_custom_actions">Özel işlemleri göster</string>
-  <string name="shortcut_talkback_breakout">SandFly menüsünü aç</string>
+  <string name="shortcut_talkback_breakout">Meridian menüsünü aç</string>
   <string name="shortcut_pause_or_resume_feedback">Konuşmayı duraklat veya devam ettir</string>
   <string name="shortcut_toggle_voice_feedback">Sesi etkinleştir veya devre dışı bırak</string>
   <string name="shortcut_read_from_top">Ekranın başından başlayarak oku</string>
@@ -387,10 +387,10 @@
   <string name="shortcut_perform_click_action">Etkinleştir</string>
   <string name="shortcut_perform_double_click_action">Çift tıklama</string>
   <string name="shortcut_perform_long_click_action">Dokunup basılı tut</string>
-  <string name="talkback_menu_title">SandFly menüsü</string>
+  <string name="talkback_menu_title">Meridian menüsü</string>
   <string name="talkback_menu_close_button_text">@string/close_string</string>
   <string name="talkback_menu_more_options_text">Kurulumu tamamladıktan veya cihazınızın kilidini açtıktan sonra daha fazla menü seçeneği sunulur</string>
-  <string name="talkback_menu_title_content_description">SandFly menüsü. SandFly menüsündeki seçenekleri keşfetmek için sağa kaydırın.\n\nEğitime geri dönmek için 2 parmağınızı kullanarak ekranınızın kenarından sola veya sağa doğru kaydırın.</string>
+  <string name="talkback_menu_title_content_description">Meridian menüsü. Meridian menüsündeki seçenekleri keşfetmek için sağa kaydırın.\n\nEğitime geri dönmek için 2 parmağınızı kullanarak ekranınızın kenarından sola veya sağa doğru kaydırın.</string>
   <string name="shortcut_show_language_options">Konuşma dilini değiştir</string>
   <string name="shortcut_select_next_setting">Sonraki okuma kontrolü</string>
   <string name="shortcut_select_previous_setting">Önceki okuma kontrolü</string>
@@ -464,7 +464,7 @@
   <string name="title_show_screen_search">Ekranda ara</string>
   <string name="title_show_voice_commands">Sesli komutlar</string>
   <string name="title_show_keyboard_shortcuts">Klavye kısayolları</string>
-  <string name="talkback_show_talkback_settings">SandFly ayarları</string>
+  <string name="talkback_show_talkback_settings">Meridian ayarları</string>
   <string name="title_granularity_default">Varsayılan gezinme</string>
   <string name="title_action_dismiss">Kapat</string>
   <string name="title_action_expand">Genişlet</string>
@@ -482,15 +482,15 @@
   <string name="summary_granularity">Karakter, kelime, satır veya diğer ölçütlere göre okur</string>
   <string name="summary_read_from_top">En yukarıdan başlayarak ekrandaki tüm öğeleri okur</string>
   <string name="summary_read_from_current">Odaklanan öğeden başlayarak ekrandaki tüm öğeleri okur</string>
-  <string name="summary_copy_last_spoken_phrase">Metni yapıştırabilmeniz için SandFly\'in söylediği son ifadeyi panoya kopyalar</string>
-  <string name="summary_spell_last_spoken_phrase">SandFly\'in söylediği son ifadeyi harf harf kodlar</string>
-  <string name="summary_repeat_last_spoken_phrase">SandFly\'in söylediği son ifadeyi tekrar dinletir</string>
+  <string name="summary_copy_last_spoken_phrase">Metni yapıştırabilmeniz için Meridian\'in söylediği son ifadeyi panoya kopyalar</string>
+  <string name="summary_spell_last_spoken_phrase">Meridian\'in söylediği son ifadeyi harf harf kodlar</string>
+  <string name="summary_repeat_last_spoken_phrase">Meridian\'in söylediği son ifadeyi tekrar dinletir</string>
   <string name="summary_perform_screen_search">Bir metni ekranda bulabilmek için o metni arama terimi olarak girin</string>
-  <string name="summary_voice_commands">SandFly\'i sesinizle kontrol edin.</string>
+  <string name="summary_voice_commands">Meridian\'i sesinizle kontrol edin.</string>
   <string name="summary_show_hide_screen">Herkese açık yerlerde başkalarının ekranınızı görememesi için ekranı gizler. Ekranınızı gizledikten sonra normal durumuna döndürür.</string>
   <string name="summary_control_speak_time">Ekranı açtığınızda saatin söylenip söylenmeyeceği ayarını değiştirin</string>
   <string name="summary_show_keyboard_shortcuts_preferences">Klavye kısayolları listesini açar</string>
-  <string name="summary_talkback_preferences">SandFly ayarlarını açar</string>
+  <string name="summary_talkback_preferences">Meridian ayarlarını açar</string>
   <string name="summary_system_actions">Tüm uygulamalara ve Hızlı Ayarlar\'a gidin</string>
   <string name="summary_tts_settings">Metin okuma ayarlarını açar</string>
   <string name="not_editable">Düzenlenemez</string>
@@ -530,21 +530,21 @@
   <string name="summary_row">Tablodaki satırlar arasında geçiş yapın</string>
   <string name="summary_column">Tablodaki sütunlar arasında geçiş yapın</string>
   <string name="summary_granularity_default">Tek seferde bir öğe okur</string>
-  <string name="summary_speech_rate">SandFly\'in konuşma hızını değiştirir</string>
+  <string name="summary_speech_rate">Meridian\'in konuşma hızını değiştirir</string>
   <string name="summary_selector_menu_verbosity">Tuş, kullanım ipucu vb.nin sesli okunup okunmayacağını belirleyin</string>
   <string name="summary_selector_menu_punctuation">Noktalama işaretleri ve sembollerin sesli okunup okunmayacağını belirleyin</string>
   <string name="summary_language">Konuşma dilini, mevcut metin okuma dillerinden birine ayarlayın</string>
   <string name="summary_sound_feedback">Gezinmeniz sırasında, bir işlemi onaylayan bip sesi gibi ses efektlerini duymanızı sağlar</string>
   <string name="summary_vibration_feedback">Öğe seçmek gibi işlemler için titreşimleri hissetmenizi sağlar. Uygulama veya sistem kaynaklı titreşimleri etkilemez.</string>
   <string name="summary_hide_screen">Başkalarının görmemesi için ekranı gizleyin</string>
-  <string name="summary_audio_ducking">SandFly konuştuğunda çalan diğer seslerin seviyesini kısar</string>
+  <string name="summary_audio_ducking">Meridian konuştuğunda çalan diğer seslerin seviyesini kısar</string>
   <string name="summary_support_scroll_seq">İleri veya geri kaydırır</string>
   <string name="summary_support_change_a11y_volume">Erişilebilirlik ses düzeyini artırın veya azaltın</string>
   <string name="summary_screen_overview">İşlem düğmeleriyle ekranı özetle</string>
   <string name="summary_screen_overview_no_actions">Ekrandaki içeriğin özetini dinleyin</string>
   <string name="summary_image_caption">Seçilen resimdeki metin ve simgeler sesli okunur</string>
   <string name="summary_typo_suggestions">İmleç bir yazım hatasının üzerindeyken gösterilir</string>
-  <string name="summary_cache_keyboard_keys">SandFly, yazarken gecikmeyi azaltmak için duyuruları önceden yükler</string>
+  <string name="summary_cache_keyboard_keys">Meridian, yazarken gecikmeyi azaltmak için duyuruları önceden yükler</string>
   <string name="summary_cache_keyboard_keys_disabled">Bu özelliği kullanmak için Google Metin Okuma özelliğini kullanın</string>
   <string name="title_pref_shortcut_up">Yukarı kaydırma</string>
   <string name="title_pref_shortcut_up_xr">İkincil elin avuç içini içe doğru çevirme, kıstırma ve yukarı kaydırma</string>
@@ -644,7 +644,7 @@
   <string name="label_dialog_text">Bu öğe için etiket olarak kullanılacak metni girin\nDahili görünüm adı: %1$s</string>
   <string name="label_dialog_edit_hint">Etiket metni</string>
   <string name="label_import">Özel etiketleri içe aktar</string>
-  <string name="label_import_dialog_title">Özel etiketleri SandFly\'a aktar</string>
+  <string name="label_import_dialog_title">Özel etiketleri Meridian\'a aktar</string>
   <string name="label_import_dialog_message">Çakışma durumunda mevcut etiketlerin geçersiz kılınmasını mı yoksa atlanmasını mı istediğinizi seçin</string>
   <string name="label_import_dialog_skip">Atla</string>
   <string name="label_import_dialog_override">Geçersiz kıl</string>
@@ -657,7 +657,7 @@
   <string name="label_choose_app_to_import">Etiketleri içe aktaracak uygulamayı seçin:</string>
   <string name="label_choose_app_to_export">Etiketleri dışa aktarmak için uygulama seçin:</string>
   <string name="dialog_title_dim_screen">Ekran gizlensin mi?</string>
-  <string name="dialog_message_dim_screen">Bu seçenek, daha fazla gizlilik sağlamak için ekranı kapatır. Ekranı tekrar açmayla ilgili mesajlar veya SandFly benzeri erişilebilirlik özelliklerine ait menüler gibi bazı içerikler yine de gösterilebilir.</string>
+  <string name="dialog_message_dim_screen">Bu seçenek, daha fazla gizlilik sağlamak için ekranı kapatır. Ekranı tekrar açmayla ilgili mesajlar veya Meridian benzeri erişilebilirlik özelliklerine ait menüler gibi bazı içerikler yine de gösterilebilir.</string>
   <string name="button_disable_all_events">Tümünü devre dışı bırak</string>
   <string name="button_enable_all_events">Tümünü etkinleştir</string>
   <string name="dialog_title_disable_exploration">Dokunarak Keşfetme özelliği devre dışı bırakılsın mı?</string>
@@ -674,7 +674,7 @@
   <string name="dialog_title_diagnosis_mode">Teşhis modu etkinleştirilsin mi?</string>
   <string name="dialog_message_diagnosis_mode">Teşhis modu, hata ayıklamaya yardımcı olur.  Teşhis modu, ekran içeriklerinin sistem günlüklerine kaydedilebilmesi için 4 parmakla dokunma hareketini geçersiz kılar.  Ekran içeriklerinde kişisel bilgi bulunabilir. \n\n Teşhis modunu etkinleştirmek istiyor musunuz?</string>
   <string name="title_request_phone_permission">Telefon erişimine izin verilsin mi?</string>
-  <string name="message_request_phone_permission">Bu izin, SandFly\'in telefon görüşmeleriniz esnasında duyuruları azaltmasına yardımcı olur</string>
+  <string name="message_request_phone_permission">Bu izin, Meridian\'in telefon görüşmeleriniz esnasında duyuruları azaltmasına yardımcı olur</string>
   <string name="continue_button">Devam</string>
   <string name="links">Bağlantılar</string>
   <string name="start_of_page">Öncesinde başka %1$s yok</string>
@@ -729,7 +729,7 @@
   <string name="title_pref_selector_audio_focus">Sesi kısma</string>
   <string name="title_pref_support_scroll_seq">Kaydır</string>
   <string name="title_pref_a11y_volume">Erişilebilirlik ses düzeyi</string>
-  <string name="message_pref_touch_focus_latency">Daha kısa bir gecikme, ekrana dokunduktan sonra SandFly\'nin daha erken konuşmasını sağlar</string>
+  <string name="message_pref_touch_focus_latency">Daha kısa bir gecikme, ekrana dokunduktan sonra Meridian\'nin daha erken konuşmasını sağlar</string>
   <string name="message_pref_typing_method_prefix">Yazarken gecikmenin en az olmasını sağlamak üzere \"Herhangi bir tuşu seçmek için önce basılı tutup sonra parmağınızı kaldırın\" seçeneğini belirleyin.</string>
   <string name="title_pref_talkback_speech_rate">Konuşma hızı</string>
   <string name="title_pref_selector_adjustable_widget_slider">Kaydırma çubuğunu ayarla</string>
@@ -758,13 +758,13 @@
   <string name="msg_matches_found">{matches,plural, =0{Bu ekranda eşleşme yok}=1{# eşleşme}other{# eşleşme}}</string>
   <string name="msg_no_matches">Bu ekranda eşleşme yok</string>
   <string name="dialog_title_continuous_reading_mode">Kesintisiz okumanın işleyiş şekli</string>
-  <string name="dialog_message_continuous_reading_mode">\"Baştan başlayarak oku\" veya \"Odaklanan öğeden oku\" seçeneğini belirledikten sonra metin okunurken önceki ya da sonraki öğeye gidebilirsiniz. Bu şekilde kolaylıkla geri veya ileri atlayabilirsiniz.\n\nSandFly\'in konuşma ses düzeyini ayarlamak için sesi artırma veya sesi azaltma tuşuna basın.</string>
+  <string name="dialog_message_continuous_reading_mode">\"Baştan başlayarak oku\" veya \"Odaklanan öğeden oku\" seçeneğini belirledikten sonra metin okunurken önceki ya da sonraki öğeye gidebilirsiniz. Bu şekilde kolaylıkla geri veya ileri atlayabilirsiniz.\n\nMeridian\'in konuşma ses düzeyini ayarlamak için sesi artırma veya sesi azaltma tuşuna basın.</string>
   <string name="always_show_this_message_label">Bu mesajı her zaman göster</string>
-  <string name="dialog_title_voice_commands">SandFly\'i kontrol etmek için sesli komutları kullanın</string>
-  <string name="dialog_message_voice_commands">Söyleyebileceğiniz bazı komutlar:\n\n• Kopyala\n• Odaklanan öğeden itibaren oku\n• Bul [kaydet]\n• [Daha hızlı] konuş\n• SandFly ayarları\n\nTüm sesli komutların listesi için \"<xliff:g example="help" id="voice_help_cmd">%1$s</xliff:g>\" deyin</string>
+  <string name="dialog_title_voice_commands">Meridian\'i kontrol etmek için sesli komutları kullanın</string>
+  <string name="dialog_message_voice_commands">Söyleyebileceğiniz bazı komutlar:\n\n• Kopyala\n• Odaklanan öğeden itibaren oku\n• Bul [kaydet]\n• [Daha hızlı] konuş\n• Meridian ayarları\n\nTüm sesli komutların listesi için \"<xliff:g example="help" id="voice_help_cmd">%1$s</xliff:g>\" deyin</string>
   <string name="start_voice_command">Sesli komutları kullan</string>
-  <string name="dialog_title_pass_through_mode">Sistem hareketlerini kullanmak için SandFly hareketlerini atlayın</string>
-  <string name="dialog_message_pass_through_mode">Zil sesi duyduğunuzda SandFly tarafından desteklenmeyen sistem hareketini kullanabilirsiniz. Bu, geçiş hareketi olarak bilinir.</string>
+  <string name="dialog_title_pass_through_mode">Sistem hareketlerini kullanmak için Meridian hareketlerini atlayın</string>
+  <string name="dialog_message_pass_through_mode">Zil sesi duyduğunuzda Meridian tarafından desteklenmeyen sistem hareketini kullanabilirsiniz. Bu, geçiş hareketi olarak bilinir.</string>
   <string name="dialog_title_voice_input_download">Ses girişini kullanmak için Gboard\'u güncelleyin</string>
   <string name="dialog_message_voice_input_download">Gboard her etkin olduğunda iki parmağınızla iki kez dokunarak ses girişini açabilirsiniz. Bu hareketi kullanmak için Gboard\'u en yeni sürüme güncelleyin.</string>
   <string name="label_update_gboard">Google Play\'den güncelleyin</string>
@@ -777,7 +777,7 @@
   <string name="screen_search_hint_type_search_controls">Kontrollerde ara</string>
   <string name="screen_search_hint_type_search_tables">Tablolarda ara</string>
   <string name="talkback_notification_channel_name">@string/talkback_label</string>
-  <string name="talkback_notification_channel_description">SandFly\'in Bildirim Kanalı</string>
+  <string name="talkback_notification_channel_description">Meridian\'in Bildirim Kanalı</string>
   <string name="speech_pitch_maximum">En yüksek ses tonu</string>
   <string name="speech_pitch_minimum">En düşük ses tonu</string>
   <string name="reset_speech_rate_and_pitch">Konuşma hızını ve ses tonunu sıfırlayın</string>
@@ -791,12 +791,12 @@
   <string name="adjust_granularity_hint">%2$s bazında okumak için %1$s hareketini yapın</string>
   <string name="adjust_typo_hint">Öneriler için %1$s.</string>
   <string name="use_action_hint">İşlemi gerçekleştirmek için iki kez dokunun</string>
-  <string name="no_adjust_setting_gesture">Bunu kullanmak için SandFly ayarlarına gidip \"<xliff:g example="selected setting next action">%1$s</xliff:g>\" seçeneğine hareket ekleyin</string>
-  <string name="no_navigate_typo_gesture">Bunu kullanmak için SandFly ayarlarına gidip yazım denetimine özel bir hareket ekleyin</string>
+  <string name="no_adjust_setting_gesture">Bunu kullanmak için Meridian ayarlarına gidip \"<xliff:g example="selected setting next action">%1$s</xliff:g>\" seçeneğine hareket ekleyin</string>
+  <string name="no_navigate_typo_gesture">Bunu kullanmak için Meridian ayarlarına gidip yazım denetimine özel bir hareket ekleyin</string>
   <string name="use_spelling_suggestion_hint">Metni değiştirmek için iki kez dokunun</string>
   <string name="screen_search_keyword_hint">anahtar kelime %1$s</string>
-  <string name="screen_search_no_keyword_hint">Henüz anahtar kelime yok. Yeni bir arama başlatmak için 3 parmağınızla dokunup basılı tutun veya SandFly menüsünden ekranda ara özelliğini açın.</string>
-  <string name="screen_search_no_keyword_hint_pre_r">Henüz anahtar kelime yok. Yeni bir arama başlatmak için sola, ardından aşağı kaydırın veya SandFly menüsünden ekranda ara özelliğini açın.</string>
+  <string name="screen_search_no_keyword_hint">Henüz anahtar kelime yok. Yeni bir arama başlatmak için 3 parmağınızla dokunup basılı tutun veya Meridian menüsünden ekranda ara özelliğini açın.</string>
+  <string name="screen_search_no_keyword_hint_pre_r">Henüz anahtar kelime yok. Yeni bir arama başlatmak için sola, ardından aşağı kaydırın veya Meridian menüsünden ekranda ara özelliğini açın.</string>
   <string name="suggestions_window_available">Öneri mevcut</string>
   <string name="suggestions_window_available_with_gesture">Öneri mevcut. Erişmek için %1$s</string>
   <string name="heads_up_window_available">Bildirim mevcut</string>
@@ -810,25 +810,25 @@
   <string name="training_finish_button">Son</string>
   <string name="training_navigate_up">Yukarı git</string>
   <string name="training_tip">İpucu</string>
-  <string name="tv_training_overview_step_title">SandFly nasıl çalışır?</string>
-  <string name="tv_training_overview_step_summary">SandFly, Google\'nin TalkBack\'sini temel alan bir ekran okuyucudur. Ekrandaki metni yüksek sesle okur ve sesli geri bildirimde bulunur, böylece cihazınızı ekrana bakmadan kullanabilirsiniz.\n\nSandFly açıkken, bazen ek bilgi veya bağlam eklenerek ekrandaki seçilen öğe yüksek sesle söylenir.\n\nDevam etmek için Seç\'e basın. Seç düğmesi, uzaktan kumandanızın üst kısmındaki büyük, dairesel düğme olan yön tuşlarının ortasında bulunur.</string>
+  <string name="tv_training_overview_step_title">Meridian nasıl çalışır?</string>
+  <string name="tv_training_overview_step_summary">Meridian, Google\'nin TalkBack\'sini temel alan bir ekran okuyucudur. Ekrandaki metni yüksek sesle okur ve sesli geri bildirimde bulunur, böylece cihazınızı ekrana bakmadan kullanabilirsiniz.\n\nMeridian açıkken, bazen ek bilgi veya bağlam eklenerek ekrandaki seçilen öğe yüksek sesle söylenir.\n\nDevam etmek için Seç\'e basın. Seç düğmesi, uzaktan kumandanızın üst kısmındaki büyük, dairesel düğme olan yön tuşlarının ortasında bulunur.</string>
   <string name="tv_training_remote_step_title">Uzaktan kumandanızı kullanma</string>
   <string name="tv_training_remote_step_summary">Uzaktan kumandanızın üst tarafındaki yuvarlak biçimli yön tuşlarını kullanarak ekranda gezinin. Seçmek için uzaktan kumandanızın üst tarafındaki yön tuşlarının ortasına basın.\n\nİkinci satırın sol tarafında geri düğmesi bulunur. Sesli Asistan düğmesi sağdadır.\n\nÜçüncü satırın sol tarafında ana sayfa düğmesi bulunur. Mikrofonu kapatma düğmesi sağdadır.\n\nDördüncü satırın sol tarafında YouTube kısayolu bulunur. Netflix kısayolu sağdadır.\n\nAlt satırda iki küçük düğme bulunur. Soldaki, güç düğmesidir. Sağdaki, televizyonunuzun giriş menüsünü açar.\n\nSes düğmeleri uzaktan kumandanın sağ tarafındadır.\n\nDevam etmek için seç düğmesine basın.</string>
-  <string name="tv_training_shortcut_step_title">SandFly kısayolu</string>
-  <string name="tv_training_shortcut_step_summary">SandFly kısayoluna erişmek için aşağı ve geri düğmelerini aynı anda 3 saniye basılı tutun. Bunu yaptığınızda SandFly açılır veya kapanır.\n\nBu kısayola televizyonunuzun ayarlarından da erişebilirsiniz.\n\nDevam etmek için seç düğmesine basın.</string>
-  <string name="new_feature_in_talkback_title">SandFly\'teki yeni özellikler</string>
+  <string name="tv_training_shortcut_step_title">Meridian kısayolu</string>
+  <string name="tv_training_shortcut_step_summary">Meridian kısayoluna erişmek için aşağı ve geri düğmelerini aynı anda 3 saniye basılı tutun. Bunu yaptığınızda Meridian açılır veya kapanır.\n\nBu kısayola televizyonunuzun ayarlarından da erişebilirsiniz.\n\nDevam etmek için seç düğmesine basın.</string>
+  <string name="new_feature_in_talkback_title">Meridian\'teki yeni özellikler</string>
   <string name="exit_tutorial_title">İncelemeyi bitirdiniz mi?</string>
-  <string name="exit_tutorial_content">Eğiticiye istediğiniz zaman SandFly ayarlarından geri dönebilirsiniz.</string>
-  <string name="exit_onboarding_content">Yeni özellikleri incelemek için dilediğiniz zaman SandFly ayarlarına geri dönebilirsiniz.</string>
+  <string name="exit_tutorial_content">Eğiticiye istediğiniz zaman Meridian ayarlarından geri dönebilirsiniz.</string>
+  <string name="exit_onboarding_content">Yeni özellikleri incelemek için dilediğiniz zaman Meridian ayarlarına geri dönebilirsiniz.</string>
   <string name="keep_reviewing_tutorial_button">İncelemeye devam et</string>
-  <string name="welcome_to_updated_talkback_title">Güncellenen SandFly\'e hoş geldiniz</string>
+  <string name="welcome_to_updated_talkback_title">Güncellenen Meridian\'e hoş geldiniz</string>
   <string name="navigation_heading">Gezinme</string>
   <string name="setting_selector_heading">Okuma kontrolleri</string>
   <string name="new_shortcut_gesture_pause_or_play_media_text">Bir video veya müzik uygulamasında medyayı duraklatmak veya çalmak için 2 parmağınızla ekrana iki kez dokunun. Şimdi deneyin.</string>
   <string name="new_shortcut_gesture_pause_or_play_media_subtext">Diğer uygulamalar, sesli aramayı cevaplama veya sonlandırma gibi işlemler için bu hareketi kullanabilir. Bu hareketi tüm uygulamalar desteklemeyebilir.</string>
   <string name="new_shortcut_gesture_pause_media_announcement">Medya duraklatıldı veya oynatılıyor. Genellikle bu işlem, mevcut videoyu oynatır veya müziği çalar ya da duraklatır. Devam etmek için sağa kaydırın.</string>
-  <string name="new_shortcut_gesture_stop_speech_text">SandFly\'in konuşmasını geçici olarak duraklatmak için 2 parmağınızla dokunun.</string>
-  <string name="new_shortcut_gesture_stop_speech_announcement">SandFly konuşması duraklatıldı. Genellikle bu işlem, SandFly\'in söylediği ifadenin duraklatılmasını sağlar. Devam etmek için sağa kaydırın.</string>
+  <string name="new_shortcut_gesture_stop_speech_text">Meridian\'in konuşmasını geçici olarak duraklatmak için 2 parmağınızla dokunun.</string>
+  <string name="new_shortcut_gesture_stop_speech_announcement">Meridian konuşması duraklatıldı. Genellikle bu işlem, Meridian\'in söylediği ifadenin duraklatılmasını sağlar. Devam etmek için sağa kaydırın.</string>
   <string name="new_shortcut_gesture_copy_text_text">Metni kopyalamak için 3 parmağınızla ekrana iki kez dokunun.</string>
   <string name="new_shortcut_gesture_copy_text_announcement">Metin kopyalandı. Genellikle bu işlem, seçtiğiniz metni kopyalar. Devam etmek için sağa kaydırın.</string>
   <string name="new_shortcut_gesture_paste_text_text">Metni yapıştırmak için 3 parmakla ekrana üç kez dokunun.</string>
@@ -838,27 +838,27 @@
   <string name="new_shortcut_gesture_selection_mode_text">Metin seçimini başlatmak veya sonlandırmak için 2 parmağınızla ekrana dokunun ve basılı tutun.</string>
   <string name="new_shortcut_gesture_selection_mode_on_announcement">Seçim modu kapalı. Genellikle bu işlem, giriş alanında olduğunuzda metin seçim modunu başlatır veya durdurur. Devam etmek için sağa kaydırın.</string>
   <string name="new_shortcut_gesture_reading_menu_text">Okuma kontrollerini kullanmak için 3 parmakla sola veya sağa kaydırın. Ayrıca 3 parmakla yukarı veya aşağı da kaydırabilirsiniz.</string>
-  <string name="new_shortcut_gesture_note">Not: Bazı hareketlerinizi özelleştirdiğiniz için bu bilgiler doğru olmayabilir. Hareketlerinizi gözden geçirmek için SandFly ayarlarına gidin.</string>
-  <string name="welcome_to_android11_text">SandFly\'in daha hızlı ve daha kolay kullanılabilmesi için yeni hareketler eklendi.\n\nYeni hareketleri bu ekranda deneyebilirsiniz. Bu bilgileri istediğiniz zaman SandFly ayarlarında inceleyebilirsiniz.</string>
-  <string name="new_gesture_notification_title">SandFly\'teki yeni hareketler</string>
-  <string name="new_gesture_notification_content">Yeni hareketlerle SandFly\'i nasıl daha hızlı kullanabileceğinizi öğrenmek için .dokununun</string>
+  <string name="new_shortcut_gesture_note">Not: Bazı hareketlerinizi özelleştirdiğiniz için bu bilgiler doğru olmayabilir. Hareketlerinizi gözden geçirmek için Meridian ayarlarına gidin.</string>
+  <string name="welcome_to_android11_text">Meridian\'in daha hızlı ve daha kolay kullanılabilmesi için yeni hareketler eklendi.\n\nYeni hareketleri bu ekranda deneyebilirsiniz. Bu bilgileri istediğiniz zaman Meridian ayarlarında inceleyebilirsiniz.</string>
+  <string name="new_gesture_notification_title">Meridian\'teki yeni hareketler</string>
+  <string name="new_gesture_notification_content">Yeni hareketlerle Meridian\'i nasıl daha hızlı kullanabileceğinizi öğrenmek için .dokununun</string>
   <string name="dump_node_tree_description">Düğüm ağacı günlüklere yazdırıldı.</string>
   <string name="report_gesture_description">Son gerçekleştirilen hareketler aşağıda verilmiştir. Lütfen hangi hareketin yanlış olduğunu ve hareketten ne beklendiğini bildirin.</string>
-  <string name="update_welcome_talkback_16.1">Bu SandFly güncellemesiyle birlikte, \"Ekranı açıklama\" özelliği artık daha fazla dilde destekleniyor, ayrıca SandFly\'in kullanımını kolaylaştıran diğer kalite iyileştirmeleri de sunuluyor.\n\nSonraki birkaç ekranda bu değişiklikler hakkında daha fazla bilgi bulabilirsiniz.\n\nBu bilgileri daha sonra SandFly ayarları &gt; SandFly\'teki yeni özellikler bölümüne giderek tekrar inceleyebilirsiniz.</string>
-  <string name="update_welcome_talkback_16.1_tts">Bu SandFly güncellemesiyle birlikte, \"Ekranı açıklama\" özelliği artık daha fazla dilde destekleniyor, ayrıca SandFly\'in kullanımını kolaylaştıran diğer kalite iyileştirmeleri de sunuluyor.\n\nSonraki birkaç ekranda bu değişiklikler hakkında daha fazla bilgi bulabilirsiniz.\n\nBu bilgileri daha sonra SandFly ayarlarından SandFly\'teki yeni özellikler bölümüne giderek tekrar inceleyebilirsiniz.</string>
+  <string name="update_welcome_talkback_16.1">Bu Meridian güncellemesiyle birlikte, \"Ekranı açıklama\" özelliği artık daha fazla dilde destekleniyor, ayrıca Meridian\'in kullanımını kolaylaştıran diğer kalite iyileştirmeleri de sunuluyor.\n\nSonraki birkaç ekranda bu değişiklikler hakkında daha fazla bilgi bulabilirsiniz.\n\nBu bilgileri daha sonra Meridian ayarları &gt; Meridian\'teki yeni özellikler bölümüne giderek tekrar inceleyebilirsiniz.</string>
+  <string name="update_welcome_talkback_16.1_tts">Bu Meridian güncellemesiyle birlikte, \"Ekranı açıklama\" özelliği artık daha fazla dilde destekleniyor, ayrıca Meridian\'in kullanımını kolaylaştıran diğer kalite iyileştirmeleri de sunuluyor.\n\nSonraki birkaç ekranda bu değişiklikler hakkında daha fazla bilgi bulabilirsiniz.\n\nBu bilgileri daha sonra Meridian ayarlarından Meridian\'teki yeni özellikler bölümüne giderek tekrar inceleyebilirsiniz.</string>
   <string name="shortcut_for_dictation_title">Sesle yazma kısayolu</string>
   <string name="shortcut_for_dictation_content">Gboard\'u kullanırken artık iki parmağınızla iki kez dokunarak sesle yazmayı başlatabilir veya durdurabilirsiniz.
 &lt;br&gt;
 &lt;br&gt;&lt;a href=\"https://play.google.com/store/apps/details?id=com.google.android.inputmethod.latin\"&gt;Google Play\'den Gboard\'un&lt;/a&gt; en yeni sürümünü yüklediğinizden emin olun.</string>
   <string name="shortcut_for_dictation_content_without_google_play">Gboard ekrandayken artık iki parmağınızla iki kez dokunarak sesle yazmayı başlatabilir ve ardından iki parmağınızla iki kez dokunarak durdurabilirsiniz.</string>
   <string name="announcing_text_formatting_title">Metin biçimlendirmesini duyurma</string>
-  <string name="announcing_text_formatting_header">SandFly artık kalın, italik ve metin rengi gibi metin biçimlendirme değişikliklerini duyurabilir. Başlamak için:</string>
-  <string name="announcing_text_formatting_option1">Biçimlendirme içeren öğeye odaklanın, SandFly menüsünü açın ve \"Metin biçimlendirmesini açıkla\"yı seçin veya</string>
+  <string name="announcing_text_formatting_header">Meridian artık kalın, italik ve metin rengi gibi metin biçimlendirme değişikliklerini duyurabilir. Başlamak için:</string>
+  <string name="announcing_text_formatting_option1">Biçimlendirme içeren öğeye odaklanın, Meridian menüsünü açın ve \"Metin biçimlendirmesini açıkla\"yı seçin veya</string>
   <string name="announcing_text_formatting_option2">Biçimlendirme değişikliklerinin duyurulmasını etkinleştirecek veya devre dışı bırakacak metin biçimlendirme için okuma kontrolü ekleyin.</string>
   <string name="announcing_text_formatting_middle">Denemeye hazır olduğunuzda biçimlendirilmiş metin örneğini aşağıda bulabilirsiniz:</string>
   <string name="announcing_text_formatting_tail">Biçimlendirilmiş metnin duyurulma şeklini değiştirmek istiyorsanız %1$s bölümüne gidebilirsiniz.</string>
-  <string name="text_formatting_options_settings_path">SandFly ayarları &gt; Ayrıntı düzeyi &gt; Metin biçimlendirme seçenekleri</string>
-  <string name="text_formatting_options_settings_path_tts">SandFly ayarlarındaki Ayrıntı düzeyi, ardından Metin biçimlendirme seçenekleri</string>
+  <string name="text_formatting_options_settings_path">Meridian ayarları &gt; Ayrıntı düzeyi &gt; Metin biçimlendirme seçenekleri</string>
+  <string name="text_formatting_options_settings_path_tts">Meridian ayarlarındaki Ayrıntı düzeyi, ardından Metin biçimlendirme seçenekleri</string>
   <string name="announcing_text_formatiing_sample">Bu metin &lt;b&gt;kalın&lt;/b&gt; harflerle ve kendinden emin bir tonla yazılmış.
 &lt;br&gt;Bu metin ise &lt;u&gt;altı çizili&lt;/u&gt; olarak ve fısıldar gibi yazılmış.&lt;br&gt;
 &lt;br&gt;&lt;span style=\"background-color:#f08080;\"&gt;Güller kırmızıdır&lt;/span&gt;, tam bir klasiktir ama sevilir,
@@ -869,33 +869,33 @@
 &lt;br&gt;
 &lt;br&gt;Çeşit çeşit renkler şölen havası verir,
 &lt;br&gt;&lt;font color=\"#db372d\"&gt;Ateş kırmızısından&lt;/font&gt; &lt;font color=\"#128937\"&gt;koyu yeşile&lt;/font&gt; kadar değişiklik gösterir.</string>
-  <string name="update_welcome_talkback_16.2">Bu SandFly güncellemesiyle birlikte, fiziksel klavyeler için yeni \"Gelişmiş tuş eşleme\", metin biçimlendirme duyuruları desteği ve yeniden tasarlanmış ayarlar düzeni gibi özelliklerin yanı sıra SandFly\'in kullanımını kolaylaştıran diğer iyileştirmeler de sunuluyor.\n\nSonraki birkaç ekranda bu değişiklikler hakkında daha fazla bilgi bulabilirsiniz.\n\nBu bilgileri daha sonra SandFly ayarları &gt; SandFly\'teki yeni özellikler bölümüne giderek tekrar inceleyebilirsiniz.</string>
-  <string name="update_welcome_talkback_16.2_tts">Bu SandFly güncellemesiyle birlikte, fiziksel klavyeler için yeni \"Gelişmiş tuş eşleme\", metin biçimlendirme duyuruları desteği ve yeniden tasarlanmış ayarlar düzeni gibi özelliklerin yanı sıra SandFly\'in kullanımını kolaylaştıran diğer iyileştirmeler de sunuluyor.\n\nSonraki birkaç ekranda bu değişiklikler hakkında daha fazla bilgi bulabilirsiniz.\n\nBu bilgileri daha sonra SandFly ayarlarında SandFly\'teki yeni özellikler bölümüne giderek tekrar inceleyebilirsiniz.</string>
+  <string name="update_welcome_talkback_16.2">Bu Meridian güncellemesiyle birlikte, fiziksel klavyeler için yeni \"Gelişmiş tuş eşleme\", metin biçimlendirme duyuruları desteği ve yeniden tasarlanmış ayarlar düzeni gibi özelliklerin yanı sıra Meridian\'in kullanımını kolaylaştıran diğer iyileştirmeler de sunuluyor.\n\nSonraki birkaç ekranda bu değişiklikler hakkında daha fazla bilgi bulabilirsiniz.\n\nBu bilgileri daha sonra Meridian ayarları &gt; Meridian\'teki yeni özellikler bölümüne giderek tekrar inceleyebilirsiniz.</string>
+  <string name="update_welcome_talkback_16.2_tts">Bu Meridian güncellemesiyle birlikte, fiziksel klavyeler için yeni \"Gelişmiş tuş eşleme\", metin biçimlendirme duyuruları desteği ve yeniden tasarlanmış ayarlar düzeni gibi özelliklerin yanı sıra Meridian\'in kullanımını kolaylaştıran diğer iyileştirmeler de sunuluyor.\n\nSonraki birkaç ekranda bu değişiklikler hakkında daha fazla bilgi bulabilirsiniz.\n\nBu bilgileri daha sonra Meridian ayarlarında Meridian\'teki yeni özellikler bölümüne giderek tekrar inceleyebilirsiniz.</string>
   <string name="new_settings_layout_title">Yeni ayarlar düzeni</string>
   <string name="new_settings_layout_text">Ayar grupları, özelliklerin daha kolay bulunabileceği şekilde güncellendi. Ayrıca, klavye ayarları gibi yeni ayar kategorileri de sunuldu.</string>
   <string name="split_tap_everywhere_title">Bölünmüş dokunma özelliğini istediğiniz yerde kullanın</string>
   <string name="split_tap_everywhere_text">Artık klavye dışında bile öğeleri etkinleştirmek için bölünmüş dokunma özelliğini istediğiniz yerde kullanabilirsiniz. Bu özelliği kullanmak için bir parmağınızla ekranda gezinin. Ardından ilk parmağınızı kaldırmadan başka bir parmağınızla ekrana dokunarak o anda odaklanılan öğeyi etkinleştirin.</string>
   <string name="keyboard_enhanced_keymap_title">Klavye: Gelişmiş tuş eşleme</string>
-  <string name="keyboard_enhanced_keymap_text">SandFly artık fiziksel klavyeler için çeşitli yeni komutlar ve kısayollar içeren bir \"Gelişmiş tuş haritasına\" sahip. Bu geliştirme, fiziksel klavye kullanan SandFly kullanıcılar için daha verimli web navigasyonu, kolaylaştırılmış navigasyon ve etkileşim için bir \"gözatma modu\" içerir. <xliff:g id="settings_path">%1$s</xliff:g>\'de \"Gelişmiş tuş haritasına\" geçebilirsiniz.\n\nBraille ekranı kullanıyorsanız, Braille ekranınızdan doğrudan içerikte geçiş yapmak için yeni göz atma modu kısayollarını da kullanabilirsiniz. Bu değişikliğe uyum sağlamak için bazı Braille ekran kısayolları değiştirildi. Tüm Braille ekran kısayollarının listesini <xliff:g id="braille_display_settings_path">%2$s</xliff:g>\'de görebilirsiniz.</string>
-  <string name="keyboard_shortcuts_link">SandFly ayarları &gt; Klavye kısayolları</string>
-  <string name="keyboard_shortcuts_link_tts">SandFly ayarlarındaki Klavye kısayolları</string>
+  <string name="keyboard_enhanced_keymap_text">Meridian artık fiziksel klavyeler için çeşitli yeni komutlar ve kısayollar içeren bir \"Gelişmiş tuş haritasına\" sahip. Bu geliştirme, fiziksel klavye kullanan Meridian kullanıcılar için daha verimli web navigasyonu, kolaylaştırılmış navigasyon ve etkileşim için bir \"gözatma modu\" içerir. <xliff:g id="settings_path">%1$s</xliff:g>\'de \"Gelişmiş tuş haritasına\" geçebilirsiniz.\n\nBraille ekranı kullanıyorsanız, Braille ekranınızdan doğrudan içerikte geçiş yapmak için yeni göz atma modu kısayollarını da kullanabilirsiniz. Bu değişikliğe uyum sağlamak için bazı Braille ekran kısayolları değiştirildi. Tüm Braille ekran kısayollarının listesini <xliff:g id="braille_display_settings_path">%2$s</xliff:g>\'de görebilirsiniz.</string>
+  <string name="keyboard_shortcuts_link">Meridian ayarları &gt; Klavye kısayolları</string>
+  <string name="keyboard_shortcuts_link_tts">Meridian ayarlarındaki Klavye kısayolları</string>
   <string name="keyboard_smart_browse_mode_title">Klavye: Akıllı tarayıcı modu</string>
-  <string name="keyboard_smart_browse_mode_text">SandFly akıllı tarayıcı modu, web\'de gezinirken fiziksel klavye ile yazmanıza yardımcı olmak için düzenleme alanında tarayıcı modunu devre dışı bırakır. Ardından, web\'de düzenleme yapılmayan bir alana geçtiğinizde verimli şekilde göz atmaya devam edebilmeniz için tekrar etkinleştirilir. \"Akıllı tarayıcı modu\"nu etkinleştirmek veya devre dışı bırakmak için <xliff:g id="settings_path">%1$s</xliff:g> bölümüne gidebilirsiniz.</string>
-  <string name="advanced_settings_link">SandFly ayarları &gt; Gelişmiş ayarlar</string>
-  <string name="advanced_settings_link_tts">SandFly ayarları ve ardından Gelişmiş ayarlar</string>
+  <string name="keyboard_smart_browse_mode_text">Meridian akıllı tarayıcı modu, web\'de gezinirken fiziksel klavye ile yazmanıza yardımcı olmak için düzenleme alanında tarayıcı modunu devre dışı bırakır. Ardından, web\'de düzenleme yapılmayan bir alana geçtiğinizde verimli şekilde göz atmaya devam edebilmeniz için tekrar etkinleştirilir. \"Akıllı tarayıcı modu\"nu etkinleştirmek veya devre dışı bırakmak için <xliff:g id="settings_path">%1$s</xliff:g> bölümüne gidebilirsiniz.</string>
+  <string name="advanced_settings_link">Meridian ayarları &gt; Gelişmiş ayarlar</string>
+  <string name="advanced_settings_link_tts">Meridian ayarları ve ardından Gelişmiş ayarlar</string>
   <string name="keyboard_tutorial_title">Klavye eğitimi</string>
-  <string name="keyboard_tutorial_text">SandFly\'te artık fiziksel klavye kullanırken \"Gelişmiş tuş eşleme\" özelliğinin klavye kısayollarını ve komutlarını öğrenmenize yardımcı olmak için tasarlanmış bir Klavye Eğitimi bulunuyor. Eğitime erişmek için <xliff:g id="settings_path">%1$s</xliff:g> bölümüne gidin.</string>
-  <string name="tutorial_link">SandFly ayarları &gt; SandFly eğitimi</string>
-  <string name="tutorial_link_tts">SandFly ayarları ve ardından SandFly eğitimi</string>
+  <string name="keyboard_tutorial_text">Meridian\'te artık fiziksel klavye kullanırken \"Gelişmiş tuş eşleme\" özelliğinin klavye kısayollarını ve komutlarını öğrenmenize yardımcı olmak için tasarlanmış bir Klavye Eğitimi bulunuyor. Eğitime erişmek için <xliff:g id="settings_path">%1$s</xliff:g> bölümüne gidin.</string>
+  <string name="tutorial_link">Meridian ayarları &gt; Meridian eğitimi</string>
+  <string name="tutorial_link_tts">Meridian ayarları ve ardından Meridian eğitimi</string>
   <string name="tutorial_entry_point_title">Eğitim</string>
-  <string name="welcome_to_talkback_title">SandFly\'e hoş geldiniz</string>
-  <string name="talkback_is_on">SandFly açık</string>
-  <string name="talkback_turn_off_description">SandFly, ekranınızdaki içeriği sesli okur ve cihazınızda gezinme şeklinizi değiştirir. Bu özelliği kapatmak için \"SandFly\'i kapat\" seçeneğine 2 kere dokunun.</string>
-  <string name="turn_off_talkback">SandFly\'i kapat</string>
+  <string name="welcome_to_talkback_title">Meridian\'e hoş geldiniz</string>
+  <string name="talkback_is_on">Meridian açık</string>
+  <string name="talkback_turn_off_description">Meridian, ekranınızdaki içeriği sesli okur ve cihazınızda gezinme şeklinizi değiştirir. Bu özelliği kapatmak için \"Meridian\'i kapat\" seçeneğine 2 kere dokunun.</string>
+  <string name="turn_off_talkback">Meridian\'i kapat</string>
   <string name="tap_again_to_turn_off">Devre dışı bırakmak için tekrar dokunun</string>
-  <string name="talkback_turn_off_description_pointer_and_touch">SandFly, ekranınızdaki içeriği sesli okur ve cihazınızda gezinme şeklinizi değiştirir. Bu özelliği kapatmak için \"SandFly\'i kapat\"ı seçin veya 2 kez dokunun.</string>
-  <string name="welcome_to_talkback_text">SandFly, cihazınızı ekrana bakmadan kullanabilmeniz için sözlü geri bildirim sağlar. SandFly, ekranı görmekte zorluk yaşayan kullanıcılar için faydalı olabilir. \n\nSes seviyesi tuşlarını kullanarak SandFly\'i hızlıca açmak veya kapatmak istiyorsanız SandFly ayarları &gt; SandFly kısayolu bölümünden kısayol oluşturabilirsiniz.\n\nSandFly açıkken ekranda odaklanılan öğe sesli olarak söylenir.\n\nSağa kaydırmak sonraki öğeye, sola kaydırmak önceki öğeye gitmenizi sağlar.\n\nSonraki düğmesini bulmak için şimdi sağa kaydırın.</string>
-  <string name="welcome_to_talkback_text_tts">SandFly, cihazınızı ekrana bakmadan kullanabilmeniz için sözlü geri bildirim sağlar. SandFly, ekranı görmekte zorluk yaşayan kullanıcılar için faydalı olabilir. \n\nSes seviyesi tuşlarını kullanarak SandFly\'i hızlıca açmak veya kapatmak istiyorsanız SandFly ayarlarında kısayol oluşturabilirsiniz.\n\nSandFly açıkken ekranda odaklanılan öğe sesli olarak söylenir.\n\nSağa kaydırmak sonraki öğeye, sola kaydırmak önceki öğeye gitmenizi sağlar.\n\nSonraki düğmesini bulmak için şimdi sağa kaydırın.</string>
+  <string name="talkback_turn_off_description_pointer_and_touch">Meridian, ekranınızdaki içeriği sesli okur ve cihazınızda gezinme şeklinizi değiştirir. Bu özelliği kapatmak için \"Meridian\'i kapat\"ı seçin veya 2 kez dokunun.</string>
+  <string name="welcome_to_talkback_text">Meridian, cihazınızı ekrana bakmadan kullanabilmeniz için sözlü geri bildirim sağlar. Meridian, ekranı görmekte zorluk yaşayan kullanıcılar için faydalı olabilir. \n\nSes seviyesi tuşlarını kullanarak Meridian\'i hızlıca açmak veya kapatmak istiyorsanız Meridian ayarları &gt; Meridian kısayolu bölümünden kısayol oluşturabilirsiniz.\n\nMeridian açıkken ekranda odaklanılan öğe sesli olarak söylenir.\n\nSağa kaydırmak sonraki öğeye, sola kaydırmak önceki öğeye gitmenizi sağlar.\n\nSonraki düğmesini bulmak için şimdi sağa kaydırın.</string>
+  <string name="welcome_to_talkback_text_tts">Meridian, cihazınızı ekrana bakmadan kullanabilmeniz için sözlü geri bildirim sağlar. Meridian, ekranı görmekte zorluk yaşayan kullanıcılar için faydalı olabilir. \n\nSes seviyesi tuşlarını kullanarak Meridian\'i hızlıca açmak veya kapatmak istiyorsanız Meridian ayarlarında kısayol oluşturabilirsiniz.\n\nMeridian açıkken ekranda odaklanılan öğe sesli olarak söylenir.\n\nSağa kaydırmak sonraki öğeye, sola kaydırmak önceki öğeye gitmenizi sağlar.\n\nSonraki düğmesini bulmak için şimdi sağa kaydırın.</string>
   <string name="welcome_to_talkback_page_idle_announcement">Hemen sağa kaydırarak Sonraki düğmesini bulun</string>
   <string name="explore_by_touch_title">Keşfetmek için parmağınızı sürükleyin</string>
   <string name="explore_by_touch_text">Parmağınızı ekran boyunca sürükleyerek de bir öğeye odaklanabilirsiniz.\n\nBu hareketi şimdi ekrana dokunup \"Sonraki\" düğmesini bulana kadar parmağınızı sol alt köşeye doğru sürükleyerek deneyin.</string>
@@ -904,7 +904,7 @@
   <string name="scrolling_item_text">İki parmağınızla yukarı veya aşağı kaydırmayı deneyin</string>
   <string name="scrolling_text_completed">Tebrikler! Ekranın en altına kadar kaydırdınız.\n\nSonraki düğmesini bulmak için sağa kaydırın.</string>
   <string name="system_gestures_title">Sistem hareketlerine bir parmağınızı ekleyin</string>
-  <string name="system_gestures_text">Bu durumda SandFly\'i kullanırken bir parmağınız yerine iki parmağınızı kullanarak ekranın alt kısmından yukarı doğru kaydırıp ana ekrana gidebilirsiniz.\n\nBu hareketleri denemeye başladığınızda eğitim kapatılır. Dolayısıyla, eğiticiyi tamamlayana kadar beklemeniz önerilir.</string>
+  <string name="system_gestures_text">Bu durumda Meridian\'i kullanırken bir parmağınız yerine iki parmağınızı kullanarak ekranın alt kısmından yukarı doğru kaydırıp ana ekrana gidebilirsiniz.\n\nBu hareketleri denemeye başladığınızda eğitim kapatılır. Dolayısıyla, eğiticiyi tamamlayana kadar beklemeniz önerilir.</string>
   <string name="system_gestures_home_text">Ana ekrana gitmek için iki parmağınızla ekranınızın altından yukarı doğru kaydırın.</string>
   <string name="system_gestures_overview_screen_text">En son kullandığınız uygulamalara gitmek için iki parmağınızla ekranınızın alt kısmından yukarıya kaydırıp basılı tutun. Sonra bırakın. Bu, sizi genel bakış ekranına götürür.</string>
   <string name="system_gestures_back_text">Geri gitmek için iki parmağınızla ekranınızın sol veya sağ kenarından başlayıp ortaya kaydırın.</string>
@@ -912,18 +912,18 @@
   <string name="system_gestures_open_notifications_text_for_3_button_navigation">Bildirimleri açmak için iki parmağınızla ekranın üstünden aşağıya kaydırın. Ardından, iki parmağınızla tekrar yukarıya kaydırarak bildirimleri kapatabilirsiniz.\n\nŞimdi deneyin.</string>
   <string name="system_gestures_accessibility_shortcut_text">Erişilebilirlik kısayolunu açmak için üç parmağınızla ekranının alt kısmından yukarıya kaydırın.</string>
   <string name="adjusting_volume_title">Ses düzeyini ayarlayın</string>
-  <string name="adjusting_volume_head">SandFly konuşmasının ses düzeyine, erişilebilirlik ses düzeyi denir. Bu ses düzeyi, medya ses düzeyinden ayrı bir şekilde ayarlanır.\n\nErişilebilirlik ses düzeyini ayarlamak için:</string>
+  <string name="adjusting_volume_head">Meridian konuşmasının ses düzeyine, erişilebilirlik ses düzeyi denir. Bu ses düzeyi, medya ses düzeyinden ayrı bir şekilde ayarlanır.\n\nErişilebilirlik ses düzeyini ayarlamak için:</string>
   <string name="adjusting_volume_first_instruction">Bir parmağınızı ekranda tutun</string>
   <string name="adjusting_volume_second_instruction">Parmağınızı ekranda tutarken cihazınızın yan tarafındaki sesi artırma veya sesi azaltma tuşuna basın</string>
   <string name="adjusting_volume_tail">Birkaç saniye sonra yeni erişilebilirlik ses düzeyini duyarsınız.\n\nErişilebilirlik ses düzeyini şimdi ayarlamayı deneyin.</string>
   <string name="menus_title">Menüleri ve kontrolleri kullanın</string>
-  <string name="menus_talkback_menu_text">SandFly menüsünde sık ihtiyaç duyabileceğiniz ayarlar ve kontroller yer alır.\n\nŞimdi 3 parmağınızla ekrana dokunarak SandFly menüsünü açın.</string>
-  <string name="menus_talkback_menu_text_pre_r">SandFly menüsünde sık ihtiyaç duyabileceğiniz ayarlar ve kontroller yer alır.\n\nŞimdi aşağıya, ardından sağa kaydırarak SandFly menüsünü açın.</string>
-  <string name="menus_selector_text">Bu kısayollar, gezinme tercihinizi karakter yerine kelime bazında yapmak veya SandFly\'in konuşma hızını değiştirmek gibi ayarları hızlıca değiştirmenize yardımcı olabilir.\n\nOkuma kontrollerinizi hızlıca değiştirmek için 3 parmağınızla sola veya sağa kaydırın.\n\nSandFly menüsünü ve okuma kontrollerinizi daha sonra SandFly ayarlarında özelleştirebilirsiniz.</string>
-  <string name="menus_selector_text_pre_r">Bu kısayollar, gezinme tercihinizi karakter yerine kelime bazında yapmak veya SandFly\'in konuşma hızını değiştirmek gibi ayarları hızlıca değiştirmenize yardımcı olabilir.\n\nOkuma kontrollerinizi hızlıca değiştirmek için aşağıya, sonra tekrar yukarıya kaydırın.\n\nSandFly menüsünü ve okuma kontrollerinizi daha sonra SandFly ayarlarında özelleştirebilirsiniz.</string>
+  <string name="menus_talkback_menu_text">Meridian menüsünde sık ihtiyaç duyabileceğiniz ayarlar ve kontroller yer alır.\n\nŞimdi 3 parmağınızla ekrana dokunarak Meridian menüsünü açın.</string>
+  <string name="menus_talkback_menu_text_pre_r">Meridian menüsünde sık ihtiyaç duyabileceğiniz ayarlar ve kontroller yer alır.\n\nŞimdi aşağıya, ardından sağa kaydırarak Meridian menüsünü açın.</string>
+  <string name="menus_selector_text">Bu kısayollar, gezinme tercihinizi karakter yerine kelime bazında yapmak veya Meridian\'in konuşma hızını değiştirmek gibi ayarları hızlıca değiştirmenize yardımcı olabilir.\n\nOkuma kontrollerinizi hızlıca değiştirmek için 3 parmağınızla sola veya sağa kaydırın.\n\nMeridian menüsünü ve okuma kontrollerinizi daha sonra Meridian ayarlarında özelleştirebilirsiniz.</string>
+  <string name="menus_selector_text_pre_r">Bu kısayollar, gezinme tercihinizi karakter yerine kelime bazında yapmak veya Meridian\'in konuşma hızını değiştirmek gibi ayarları hızlıca değiştirmenize yardımcı olabilir.\n\nOkuma kontrollerinizi hızlıca değiştirmek için aşağıya, sonra tekrar yukarıya kaydırın.\n\nMeridian menüsünü ve okuma kontrollerinizi daha sonra Meridian ayarlarında özelleştirebilirsiniz.</string>
   <string name="all_set_title">Hepsi bu kadar.</string>
-  <string name="all_set_text">SandFly\'i kullanmaya hazırsınız.\n\nDiğer konularla ilgili bilgi almaya devam edebilir veya bu bilgileri SandFly ayarlarında istediğiniz zaman inceleyebilirsiniz.</string>
-  <string name="talkback_tutorial_text">Konu seçmek için sağa kaydırın. En iyi deneyim için başlamadan önce SandFly\'i açın.</string>
+  <string name="all_set_text">Meridian\'i kullanmaya hazırsınız.\n\nDiğer konularla ilgili bilgi almaya devam edebilir veya bu bilgileri Meridian ayarlarında istediğiniz zaman inceleyebilirsiniz.</string>
+  <string name="talkback_tutorial_text">Konu seçmek için sağa kaydırın. En iyi deneyim için başlamadan önce Meridian\'i açın.</string>
   <string name="basic_navigation_link_text">Temel gezinme</string>
   <string name="basic_navigation_link_subtext">Öğeler arasında geçiş yapın, kaydırın, menüleri kullanın ve daha fazlasını yapın</string>
   <string name="text_editing_link_text">Metin düzenleme</string>
@@ -933,14 +933,14 @@
   <string name="image_description_link_text">Resim açıklamaları</string>
   <string name="image_description_link_subtext">Resimlerin açıklamalarını almayı deneyin.</string>
   <string name="voice_commands_link_text">Sesli komutlar</string>
-  <string name="voice_commands_link_subtext">SandFly\'i sesinizle kontrol edin.</string>
+  <string name="voice_commands_link_subtext">Meridian\'i sesinizle kontrol edin.</string>
   <string name="screen_search_link_text">Ekranda bul</string>
   <string name="screen_search_link_subtext">Ekranda belirli öğeleri arayın.</string>
   <string name="additional_tips_link_text">Günlük görevler</string>
   <string name="additional_tips_link_subtext">Telefon araması yapmayı, mesaj göndermeyi ve diğer işlemleri nasıl yapacağınızı öğrenin</string>
   <string name="practice_gestures_link_text">Hareketler için alıştırma yapma</string>
   <string name="practice_gestures_link_subtext">Neler yaptıklarını öğrenmek için farklı hareketleri deneyin</string>
-  <string name="choose_tutorial_title">SandFly ile nasıl etkileşim kurmak istediğinizi seçin</string>
+  <string name="choose_tutorial_title">Meridian ile nasıl etkileşim kurmak istediğinizi seçin</string>
   <string name="touch_tutorial_button">Dokunma eğitimi</string>
   <string name="keyboard_tutorial_button">Klavye eğitimi</string>
   <string name="using_text_boxes_title">Metin kutularını kullanma</string>
@@ -951,21 +951,21 @@
   <string name="basic_typing_text_text">Metin kutusundayken ekranınızın alt kısmında bir klavye açılır.</string>
   <string name="typing_text_text">Parmağınızı klavye üzerinde hareket ettirin. Yazmak istediğiniz harfi duyduğunuzda parmağınızı kaldırın.\n\nAşağıdaki metin kutusunu etkinleştirip adınızı yazmayı deneyin.</string>
   <string name="other_ways_to_type_title">Diğer yazma yöntemleri</string>
-  <string name="other_ways_to_type_text">SandFly\'te yazmanın başka yolları da vardır. Örneğin, bir harf girmek için iki kez dokunabilirsiniz.</string>
-  <string name="basic_other_ways_to_type_text">SandFly\'da yazmanın başka yolları da var. Örneğin, bir harf girmek için iki kez dokunabilirsiniz. Bunu daha sonra SandFly ayarları &gt; Dokunmatik klavye &gt; Yazma yöntemi bölümünden değiştirebilirsiniz.</string>
-  <string name="basic_other_ways_to_type_text_tts">SandFly\'da yazmanın başka yolları da var. Örneğin, bir harf girmek için iki kez dokunabilirsiniz. Bunu daha sonra SandFly ayarları, ardından Dokunmatik klavye, ardından Yazma yöntemi bölümünden değiştirebilirsiniz.</string>
+  <string name="other_ways_to_type_text">Meridian\'te yazmanın başka yolları da vardır. Örneğin, bir harf girmek için iki kez dokunabilirsiniz.</string>
+  <string name="basic_other_ways_to_type_text">Meridian\'da yazmanın başka yolları da var. Örneğin, bir harf girmek için iki kez dokunabilirsiniz. Bunu daha sonra Meridian ayarları &gt; Dokunmatik klavye &gt; Yazma yöntemi bölümünden değiştirebilirsiniz.</string>
+  <string name="basic_other_ways_to_type_text_tts">Meridian\'da yazmanın başka yolları da var. Örneğin, bir harf girmek için iki kez dokunabilirsiniz. Bunu daha sonra Meridian ayarları, ardından Dokunmatik klavye, ardından Yazma yöntemi bölümünden değiştirebilirsiniz.</string>
   <string name="change_typing_preference_text">Yazma tercihini değiştirin</string>
   <string name="moving_cursor_title">İmleci hareket ettirme</string>
   <string name="moving_cursor_text">Bir metin kutusunu etkinleştirdiğinizde aşağı veya yukarı kaydırarak imleci harfler arasında hareket ettirebilirsiniz.\n\nAşağıdaki metin kutusunda deneyin.</string>
-  <string name="edit_box_text">SandFly\'e hoş geldiniz</string>
+  <string name="edit_box_text">Meridian\'e hoş geldiniz</string>
   <string name="selecting_text_title">Metin seçme</string>
   <string name="selecting_text_text">İmleci, metin kutusunda seçmek istediğiniz metnin başladığı yere taşıyın.\n\nSeçim modunu başlatmak için 2 parmakla iki kez dokunun ve basılı tutun. Ardından imleci metnin sonuna taşıyın. Seçim modunu bitirmek için tekrar 2 parmakla iki kez dokunup basılı tutun.\n\nAşağıdaki metin kutusunda \"Hoş geldiniz\" kelimesini seçmeyi deneyin.</string>
-  <string name="selecting_text_text_pre_r">İmleci, metin kutusunda seçmek istediğiniz metnin başladığı yere taşıyın.\n\nSandFly menüsünü açmak için parmağınızı aşağı, ardından sağa kaydırın. İşlemlere iki kez dokunun, ardından seçim modunu başlatın. İmleci metnin sonuna taşıyın.\n\nSandFly menüsünü tekrar açın, ardından seçim modunu sonlandırmak için düzenleme seçeneklerine iki kez dokunun.\n\nAşağıdaki metin kutusunda \"Hoş geldiniz\" kelimesini seçmeyi deneyin.</string>
+  <string name="selecting_text_text_pre_r">İmleci, metin kutusunda seçmek istediğiniz metnin başladığı yere taşıyın.\n\nMeridian menüsünü açmak için parmağınızı aşağı, ardından sağa kaydırın. İşlemlere iki kez dokunun, ardından seçim modunu başlatın. İmleci metnin sonuna taşıyın.\n\nMeridian menüsünü tekrar açın, ardından seçim modunu sonlandırmak için düzenleme seçeneklerine iki kez dokunun.\n\nAşağıdaki metin kutusunda \"Hoş geldiniz\" kelimesini seçmeyi deneyin.</string>
   <string name="copy_cut_paste_title">Kopyalama, kesme ve yapıştırma</string>
   <string name="copy_text">Metni seçtikten sonra 3 parmakla iki kez dokunarak kopyalayın.\n\nAşağıdaki metin kutusunda bir kelimeyi kopyalamayı deneyin.</string>
   <string name="cut_paste_text">Metni kesmek için 3 parmakla iki kez dokunup basılı tutun.\n\nMetni yapıştırmak için 3 parmakla üç kez dokunun.\n\nAşağıdaki metin kutusuna bir kelimeyi yapıştırmayı deneyin.</string>
-  <string name="copy_text_pre_r">Metni seçtikten sonra SandFly menüsünde kopyalayabilirsiniz. SandFly menüsünü açmak için parmağınızı aşağı, ardından sağa kaydırın. İşlemlere iki kez dokunun, ardından kopyalayın.\n\nAşağıdaki metin kutusunda kelime kopyalamayı deneyin.</string>
-  <string name="cut_paste_text_pre_r">Metni kesmek veya yapıştırmak için SandFly menüsünü açıp işlemlere iki kez dokunun.\n\nAşağıdaki metin kutusuna bir kelime yapıştırmayı deneyin.</string>
+  <string name="copy_text_pre_r">Metni seçtikten sonra Meridian menüsünde kopyalayabilirsiniz. Meridian menüsünü açmak için parmağınızı aşağı, ardından sağa kaydırın. İşlemlere iki kez dokunun, ardından kopyalayın.\n\nAşağıdaki metin kutusunda kelime kopyalamayı deneyin.</string>
+  <string name="cut_paste_text_pre_r">Metni kesmek veya yapıştırmak için Meridian menüsünü açıp işlemlere iki kez dokunun.\n\nAşağıdaki metin kutusuna bir kelime yapıştırmayı deneyin.</string>
   <string name="edit_box_hint_paste_text">Metni buraya yapıştırın</string>
   <string name="typo_correction_title">Gözden geçirme</string>
   <string name="typo_correction_text">Gözden geçirme özelliğini kullanarak metin kutusunda yazım ve dil bilgisi denetimi yapabilirsiniz.\n\nBu özelliği denemek için yazım hataları içeren aşağıdaki metin kutusuna odaklanın. Ardından, \"Gözden geçirme\" özelliğini görene kadar üç parmağınızla sağa kaydırın.</string>
@@ -1008,9 +1008,9 @@
   <string name="container_item_subtext_pre_r">Sonraki kapsayıcıya geçmek için aşağı kaydırın</string>
   <string name="container_item_exit_subtext_pre_r">Bu kapsayıcıdan çıkmak için aşağı kaydırın</string>
   <string name="voice_commands_title">Sesli komutlar</string>
-  <string name="voice_commands_text">SandFly\'i hızlı bir şekilde kontrol etmek için sesinizi kullanabilirsiniz.\n\nÖrneğin, gezinmeyi değiştirmek, sonraki başlığa geçmek, metin kopyalamak ve daha fazlasını yapmak için bir komut söyleyebilirsiniz.\n\nŞimdi denemek için parmağınızı sağa, ardından yukarı kaydırın.</string>
+  <string name="voice_commands_text">Meridian\'i hızlı bir şekilde kontrol etmek için sesinizi kullanabilirsiniz.\n\nÖrneğin, gezinmeyi değiştirmek, sonraki başlığa geçmek, metin kopyalamak ve daha fazlasını yapmak için bir komut söyleyebilirsiniz.\n\nŞimdi denemek için parmağınızı sağa, ardından yukarı kaydırın.</string>
   <string name="using_screen_search_title">\"Ekranda ara\" özelliğini kullanma</string>
-  <string name="using_screen_search_text">\"Ekranda ara\" özelliği, ekranda belirli içerikleri aramanıza olanak tanır.\n\nBu özelliği denemek için 3 parmağınızla dokunarak SandFly menüsünü açıp \"Ekranda ara\"yı bulun. \"Sonraki\" gibi bir anahtar kelime yazın ve ekranda bu kelimeyi içeren öğeleri bulun.\n\nSonraki düğmesini bulmak için \"sonraki\" kelimesini aramayı deneyin.</string>
+  <string name="using_screen_search_text">\"Ekranda ara\" özelliği, ekranda belirli içerikleri aramanıza olanak tanır.\n\nBu özelliği denemek için 3 parmağınızla dokunarak Meridian menüsünü açıp \"Ekranda ara\"yı bulun. \"Sonraki\" gibi bir anahtar kelime yazın ve ekranda bu kelimeyi içeren öğeleri bulun.\n\nSonraki düğmesini bulmak için \"sonraki\" kelimesini aramayı deneyin.</string>
   <string name="screen_search_navigation_title">\"Ekranda ara\" özelliğini kullanarak gezinin</string>
   <string name="screen_search_navigation_text">Bir sonucu seçtikten sonra \"Ekranda ara\" özelliğini kullanarak farklı arama sonuçları arasında hızlıca geçiş yapabilirsiniz.\n\nBunun için 3 parmağınızla sola veya sağa kaydırarak okuma kontrollerini kullanın ve \"Ekranda ara\" öğesini bulun.\n\nŞimdi deneyelim. Aşağıda, her biri \"işlem\" ifadesini içeren 3 düğme bulunuyor. \"Ekranda ara\" özelliğini kullanarak \"işlem\" ifadesini arayın, ardından yine bu özelliği kullanarak düğmeler arasında geçiş yapın.</string>
   <string name="screen_search_action_button_1_text">1. İşlem</string>
@@ -1023,40 +1023,40 @@
   <string name="sending_messages_text">Mesaj göndermek için ana ekranınıza gidin ve bir mesajlaşma uygulaması bulun</string>
   <string name="sending_message_tips">Google Asistan\'dan bir kişiye veya numaraya mesaj göndermesini de isteyebilirsiniz</string>
   <string name="checking_notifications_title">Bildirimleri kontrol etme</string>
-  <string name="checking_notifications_text_head">SandFly, yeni bir bildirim aldığınızda bunu duyurur.</string>
+  <string name="checking_notifications_text_head">Meridian, yeni bir bildirim aldığınızda bunu duyurur.</string>
   <string name="checking_notifications_step_one">Bildirime erişmek için önce dört parmağınızla aşağı doğru kaydırın.</string>
   <string name="checking_notifications_step_two">Ardından, bildirimde gezinmek için sola veya sağa kaydırın.</string>
   <string name="checking_notifications_text_tail">Bildirimleri açık olan uygulamalara göz atmak için Ayarlar &gt; Bildirimler bölümüne gidebilirsiniz.</string>
   <string name="checking_notifications_text_tail_tts">Bildirimleri açık olan uygulamalara göz atmak için Ayarlar\'daki Bildirimler\'e gidebilirsiniz.</string>
   <string name="checking_notifications_tips">Bildirim geçmişinize göz atmak için iki parmağınızla ekranınızın üst kısmından aşağı doğru kaydırın</string>
   <string name="image_description_playground_title">Resim açıklamaları almayı deneyin</string>
-  <string name="image_description_playground_content_one">Bir resme odaklandığınızda SandFly menüsünü açıp \"Resmi açıkla\"yı seçin.\n\nAşağıda bir fotoğraf bulunmaktadır. Bu fotoğrafın açıklamasını almayı deneyin.</string>
-  <string name="image_description_playground_content_two">Görsel açıklaması ayarlarını istediğiniz zaman SandFly ayarları &gt; Otomatik açıklamalar bölümünden değiştirebilirsiniz.</string>
-  <string name="image_description_playground_content_two_tts">Görüntü açıklaması ayarlarını istediğiniz zaman SandFly ayarlarından, ardından Otomatik açıklamalar bölümünden değiştirebilirsiniz.</string>
-  <string name="image_description_sample_image_content_description">Örnek resim; SandFly menüsünü açmak için 3 parmakla dokunun, ardından açıklamayı dinlemek için \"Resmi açıkla\"yı seçin.</string>
+  <string name="image_description_playground_content_one">Bir resme odaklandığınızda Meridian menüsünü açıp \"Resmi açıkla\"yı seçin.\n\nAşağıda bir fotoğraf bulunmaktadır. Bu fotoğrafın açıklamasını almayı deneyin.</string>
+  <string name="image_description_playground_content_two">Görsel açıklaması ayarlarını istediğiniz zaman Meridian ayarları &gt; Otomatik açıklamalar bölümünden değiştirebilirsiniz.</string>
+  <string name="image_description_playground_content_two_tts">Görüntü açıklaması ayarlarını istediğiniz zaman Meridian ayarlarından, ardından Otomatik açıklamalar bölümünden değiştirebilirsiniz.</string>
+  <string name="image_description_sample_image_content_description">Örnek resim; Meridian menüsünü açmak için 3 parmakla dokunun, ardından açıklamayı dinlemek için \"Resmi açıkla\"yı seçin.</string>
   <string name="practice_gestures_title">Hareketler için alıştırma yapma</string>
   <string name="practice_keyboard_gestures_title">Klavye kısayollarını deneyin</string>
   <string name="pref_gesture_set_key_title">Hareket grubu</string>
-  <string name="practice_gestures_text">Bu ekranda herhangi bir SandFly hareketini deneyerek hareketin ne yaptığını duyabilirsiniz.\n\nEkrana 2 parmakla dokunun. 2, 3 veya 4 parmakla bir, iki veya üç kere dokunarak alıştırma yapmaya devam edin.\n\n2, 3 veya 4 parmakla iki kez dokunup basılı da tutabilirsiniz.</string>
-  <string name="practice_gestures_text_pre_r">Bu ekranda herhangi bir SandFly hareketini deneyerek hareketin ne yaptığını duyabilirsiniz.\n\nİki kaydırma hareketinin dik açı oluşturduğu herhangi bir hareketi deneyebilirsiniz. Örneğin, parmağınızı kaldırmadan aşağı, ardından sağa kaydırın.</string>
-  <string name="practice_keyboard_gestures_text">Fiziksel klavyede bir tuşa veya tuş kombinasyonuna basarak ne işe yaradığını dinleyin. Çıkmak için Ctrl + W tuşlarına veya Escape tuşuna basın.\n\nSandFly hareketlerini burada da deneyebilirsiniz.</string>
+  <string name="practice_gestures_text">Bu ekranda herhangi bir Meridian hareketini deneyerek hareketin ne yaptığını duyabilirsiniz.\n\nEkrana 2 parmakla dokunun. 2, 3 veya 4 parmakla bir, iki veya üç kere dokunarak alıştırma yapmaya devam edin.\n\n2, 3 veya 4 parmakla iki kez dokunup basılı da tutabilirsiniz.</string>
+  <string name="practice_gestures_text_pre_r">Bu ekranda herhangi bir Meridian hareketini deneyerek hareketin ne yaptığını duyabilirsiniz.\n\nİki kaydırma hareketinin dik açı oluşturduğu herhangi bir hareketi deneyebilirsiniz. Örneğin, parmağınızı kaldırmadan aşağı, ardından sağa kaydırın.</string>
+  <string name="practice_keyboard_gestures_text">Fiziksel klavyede bir tuşa veya tuş kombinasyonuna basarak ne işe yaradığını dinleyin. Çıkmak için Ctrl + W tuşlarına veya Escape tuşuna basın.\n\nMeridian hareketlerini burada da deneyebilirsiniz.</string>
   <string name="button_1">Düğme 1</string>
   <string name="button_2">Düğme 2</string>
   <string name="button_3">Düğme 3</string>
   <string name="button_4">Düğme 4</string>
   <string name="activated_view">%1$s etkinleştirildi</string>
-  <string name="talkback_inactive_title">SandFly kapalı</string>
-  <string name="talkback_inactive_warning_message">Bu eğitici içerik SandFly etkin olduğunda daha iyi çalışır. Bu değişikliği Ayarlar\'da yapabilirsiniz.\n\nSandFly kapalı olarak devam ederseniz eğitici içeriğin bazı kısımları beklendiği şekilde çalışmayabilir.</string>
+  <string name="talkback_inactive_title">Meridian kapalı</string>
+  <string name="talkback_inactive_warning_message">Bu eğitici içerik Meridian etkin olduğunda daha iyi çalışır. Bu değişikliği Ayarlar\'da yapabilirsiniz.\n\nMeridian kapalı olarak devam ederseniz eğitici içeriğin bazı kısımları beklendiği şekilde çalışmayabilir.</string>
   <string name="do_not_show_again_check_box">Bunu bir daha gösterme</string>
   <string name="talkback_inactive_warning_positive_button">Yine de devam et</string>
   <string name="talkback_inactive_go_to_settings_button">Ayarlar\'a git</string>
   <string name="talkback_inactive_stay_in_tutorial_button">Eğitimde kal</string>
   <string name="talkback_inactive_exit_tutorial_button">Eğitimden çık</string>
   <string name="talkback_inactive_not_now_button">Şimdi değil</string>
-  <string name="talkback_inactive_message_practice_gestures">Hareketlerle ilgili alıştırma yapmak için önce SandFly\'i etkinleştirin.</string>
-  <string name="talkback_inactive_message_image_description">Resim açıklamalarını almayı denemek için önce SandFly\'i açın</string>
+  <string name="talkback_inactive_message_practice_gestures">Hareketlerle ilgili alıştırma yapmak için önce Meridian\'i etkinleştirin.</string>
+  <string name="talkback_inactive_message_image_description">Resim açıklamalarını almayı denemek için önce Meridian\'i açın</string>
   <string name="talkback_inactive_close_tutorial_button">Eğitimi kapat</string>
-  <string name="wear_new_feature_page_title">Güncellenen SandFly\'e hoş geldiniz</string>
+  <string name="wear_new_feature_page_title">Güncellenen Meridian\'e hoş geldiniz</string>
   <string name="wear_new_feature_page_content">Bazı hata düzeltmeleri yapıldığını ve odağın taşınma şeklinde değişiklik olduğunu göreceksiniz</string>
   <string name="wear_new_feature_page_button_content_description">Son</string>
   <string name="watch_remote_intent_success_confirmation_text">Telefonunuzda açıldı</string>
@@ -1132,7 +1132,7 @@
   <string name="confirm_download_all_image_captioning_message">Desteklenen uygulamalarda bir resme veya simgeye odaklandığınızda kısa açıklamasını duyarsınız</string>
   <string name="confirm_download_checkbox_text">Bunu bir daha gösterme</string>
   <string name="confirm_download_positive_button_text">İndir</string>
-  <string name="confirm_download_negative_button_hint">SandFly yine de resimlerdeki metni açıklamaya devam edebilir</string>
+  <string name="confirm_download_negative_button_hint">Meridian yine de resimlerdeki metni açıklamaya devam edebilir</string>
   <string name="downloading_icon_detection_hint">Otomatik simge açıklamaları indiriliyor</string>
   <string name="download_icon_detection_successful_hint">Simge açıklamaları indirildi</string>
   <string name="download_icon_detection_failed_hint">Otomatik simge açıklamaları indirilemiyor</string>
@@ -1154,14 +1154,14 @@
   <string name="delete_icon_detection_dialog_title">Otomatik simge açıklamaları silinsin mi?</string>
   <string name="delete_image_description_dialog_title">Otomatik resim açıklamaları silinsin mi?</string>
   <string name="delete_all_image_captioning_dialog_title">Otomatik resim ve simge açıklamaları silinsin mi?</string>
-  <string name="delete_dialog_message">Açıklamaları daha sonra tekrar almak için SandFly ayarlarından bu özelliği indirebilirsiniz.</string>
-  <string name="delete_all_dialog_message">Bu işlem hem simgelerin hem de resimlerin otomatik açıklamalarını siler.\n\nAçıklamaları daha sonra tekrar almak için SandFly ayarlarından bu özellikleri indirebilirsiniz.</string>
+  <string name="delete_dialog_message">Açıklamaları daha sonra tekrar almak için Meridian ayarlarından bu özelliği indirebilirsiniz.</string>
+  <string name="delete_all_dialog_message">Bu işlem hem simgelerin hem de resimlerin otomatik açıklamalarını siler.\n\nAçıklamaları daha sonra tekrar almak için Meridian ayarlarından bu özellikleri indirebilirsiniz.</string>
   <string name="delete_dialog_positive_button_text">Sil</string>
   <string name="delete_dialog_negative_button_text">İptal</string>
   <string name="delete_icon_description_hint">Otomatik simge açıklamaları silindi</string>
   <string name="delete_image_description_hint">Otomatik resim açıklamaları silindi</string>
   <string name="delete_all_image_captioning_hint">Otomatik resim ve simge açıklamaları silindi</string>
-  <string name="gemini_enable_dialog_title">SandFly\'te Gemini\'ı kullanın</string>
+  <string name="gemini_enable_dialog_title">Meridian\'te Gemini\'ı kullanın</string>
   <string name="gemini_disable_dialog_message">Gemini ile ekrandakileri anlama</string>
   <string name="disable_gemini_dialog_subtext">Gemini ile ekrandakileri anlamak için bu özelliği etkinleştirin</string>
   <string name="gemini_error_message">Bir hata oluştu. Tekrar deneyin.</string>
@@ -1221,14 +1221,14 @@
   <string name="browse_mode_off_hint">Tarayıcı modu kapalı</string>
   <string name="browse_mode_double_trigger_modifier">%1$s %1$s</string>
   <string name="title_smart_browse_mode">Akıllı tarayıcı modu</string>
-  <string name="summary_smart_browse_mode">Tarayıcı modunu, bulunduğunuz öğeye göre otomatik olarak açar veya kapatır. Bu işlem, giriş odağını SandFly odağıyla senkronize eder.</string>
+  <string name="summary_smart_browse_mode">Tarayıcı modunu, bulunduğunuz öğeye göre otomatik olarak açar veya kapatır. Bu işlem, giriş odağını Meridian odağıyla senkronize eder.</string>
   <string name="typing_echo_change_visual_feedback">Fiziksel klavye yankısı: %1$s</string>
-  <string name="talkback_turn_off_title">SandFly kapatılsın mı?</string>
+  <string name="talkback_turn_off_title">Meridian kapatılsın mı?</string>
   <string name="talkback_turn_off_button">Kapat</string>
   <string name="talkback_keep_on_button">Açık tut</string>
   <string name="talkback_speech_bubble_label">@string/talkback_label</string>
   <string name="close_string">Kapat</string>
-  <string name="talkback_label">SandFly</string>
+  <string name="talkback_label">Meridian</string>
     <string name="title_pref_tts_engine">Metinden konuşmaya motoru</string>
     <string name="title_pref_system_tts_settings">Sistem metin-konuşma ayarları</string>
     <string name="title_selector_vertical_navigation">Dikey gezinme</string>
@@ -1237,7 +1237,7 @@
     <string name="summary_selector_switch_tts_engine">Kurulu konuşma motorları arasında geçiş yap</string>
     <string name="title_selector_voice_profile">Ses profili</string>
     <string name="title_pref_voice_profiles">Ses profilleri</string>
-    <string name="voice_profile_default">SandFly varsayılanı</string>
+    <string name="voice_profile_default">Meridian varsayılanı</string>
     <string name="voice_profile_in_use">Kullanımda: <xliff:g id="name" example="Reading">%1$s</xliff:g></string>
     <string name="spoken_language_unavailable_with_profile">Ses profili kullanılırken konuşulan dil kullanılamıyor</string>
     <string name="speech_engine_unavailable_with_profile">Ses profili kullanılırken konuşma motoru kullanılamıyor</string>
@@ -1280,10 +1280,10 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="battery_optimization_notification_title">Pil optimizasyonu SandFly\'ı durdurabilir</string>
-    <string name="battery_optimization_notification_text">Bu telefonda pil tasarrufu, ekran kapandıktan sonra SandFly\'ı durdurabilir; SandFly yeniden başlatılana kadar konuşmaz. Pil optimizasyonunu açmak için dokunun, Tüm uygulamalar\'ı seçin, SandFly\'ı bulun ve Optimize etme\'yi seçin.</string>
+    <string name="battery_optimization_notification_title">Pil optimizasyonu Meridian\'ı durdurabilir</string>
+    <string name="battery_optimization_notification_text">Bu telefonda pil tasarrufu, ekran kapandıktan sonra Meridian\'ı durdurabilir; Meridian yeniden başlatılana kadar konuşmaz. Pil optimizasyonunu açmak için dokunun, Tüm uygulamalar\'ı seçin, Meridian\'ı bulun ve Optimize etme\'yi seçin.</string>
     <string name="title_pref_mute_speech_while_recording">Kayıt sırasında sessiz</string>
-    <string name="summary_pref_mute_speech_while_recording">Bir uygulama, kulaklık bağlı olmadan kayıt yaparken, SandFly yalnızca hareketlerinize, tuşlarınıza ve yazmanıza yanıt olarak konuşur ve bildirimler gibi şeyler için sessiz kalır, böylece kaydedilmez.</string>
+    <string name="summary_pref_mute_speech_while_recording">Bir uygulama, kulaklık bağlı olmadan kayıt yaparken, Meridian yalnızca hareketlerinize, tuşlarınıza ve yazmanıza yanıt olarak konuşur ve bildirimler gibi şeyler için sessiz kalır, böylece kaydedilmez.</string>
     <string name="title_pref_switch_languages">Dili otomatik olarak değiştir</string>
     <string name="title_pref_switch_dialects">Lehçeyi otomatik olarak değiştir</string>
     <string name="category_collapsed">Daraltılmış bölüm</string>
@@ -1295,7 +1295,7 @@
     <string name="template_battery_level_unknown">Pil seviyesi bilinmiyor</string>
     <string name="value_charger_connected">Şarj cihazı bağlı</string>
     <string name="title_pref_screen_announcements">Ekran açık ve kapalı</string>
-    <string name="summary_pref_screen_announcements">Ekran kapatıldığında veya açıldığında ve telefonun kilidi açıldığında SandFly\'nin ne söyleyeceğini seçin</string>
+    <string name="summary_pref_screen_announcements">Ekran kapatıldığında veya açıldığında ve telefonun kilidi açıldığında Meridian\'nin ne söyleyeceğini seçin</string>
     <string name="title_screen_announcements_screen_off">Ekran kapandığında</string>
     <string name="title_screen_announcements_screen_on">Ekran açıldığında</string>
     <string name="title_screen_announcements_unlock">Telefonun kilidi açıldığında</string>
@@ -1310,7 +1310,7 @@
     <string name="title_pref_navigation">Gezinme</string>
     <string name="title_pref_category_more">Diğer</string>
     <string name="title_pref_reserve_vibration_watch_gestures">Hareketleri Vibration Watch için ayır</string>
-    <string name="summary_pref_reserve_vibration_watch_gestures">SandFly, Samsung Vibration Watch\'un kullanabilmesi için iki parmakla tek ve çift dokunmaları işlemeyi bırakır. Saatinizin erişilebilirlik ayarlarında Vibration Watch\'u etkinleştirin.</string>
+    <string name="summary_pref_reserve_vibration_watch_gestures">Meridian, Samsung Vibration Watch\'un kullanabilmesi için iki parmakla tek ve çift dokunmaları işlemeyi bırakır. Saatinizin erişilebilirlik ayarlarında Vibration Watch\'u etkinleştirin.</string>
     <string name="shortcut_reserved_for_vibration_watch">Gelişmiş Ayarlar\'da Vibration Watch için ayrılmıştır</string>
     <string name="title_pref_speakerphone_away_from_ear">Kulaktan uzaktayken hoparlör</string>
     <string name="summary_pref_speakerphone_away_from_ear">Arama sırasında, telefonu kulağınızdan uzaklaştırdığınızda hoparlöre, tekrar kaldırdığınızda ise kulaklığa geçer.</string>
@@ -1324,10 +1324,10 @@
     <string name="phonetic_letters_mode_instead_of_letter">Harf yerine, örneğin “Hasan”</string>
     <string name="title_pref_emoji_speech">Emoji</string>
     <string name="emoji_speech_engine">Konuşma motoru okur</string>
-    <string name="emoji_speech_names">SandFly okur</string>
+    <string name="emoji_speech_names">Meridian okur</string>
     <string name="emoji_speech_none">Yok</string>
     <string name="summary_selector_menu_emoji">Emojilerin okunma şeklini değiştirme</string>
-    <string name="emoji_speech_state">Emoji: <xliff:g example="Read by SandFly" id="state">%1$s</xliff:g></string>
+    <string name="emoji_speech_state">Emoji: <xliff:g example="Read by Meridian" id="state">%1$s</xliff:g></string>
     <string name="title_pref_emoji_repeat_count">Tekrarlanan emojileri say</string>
     <string name="emoji_repeat_count_off">Kapalı</string>
     <string name="emoji_repeat_count_2">2 veya daha fazla</string>
@@ -1346,11 +1346,11 @@
     <string name="summary_pref_speak_volume_changes">Ses tuşlarına basıldıktan sonra yeni ses seviyesini söyler</string>
     <string name="title_pref_speak_notifications">Bildirimleri sesli olarak söyle</string>
     <string name="summary_pref_speak_notifications">Yeni bildirimleri geldiklerinde sesli okur. Gelen aramalar her zaman okunur.</string>
-    <string name="title_pref_notification_list">SandFly\'ın bildirim listesini kullan</string>
+    <string name="title_pref_notification_list">Meridian\'ın bildirim listesini kullan</string>
     <string name="title_pref_notification_parts">Bildirim ayrıntıları</string>
     <string name="title_pref_play_installer">Google Play\'den yüklenmiş olarak görün</string>
-    <string name="summary_pref_play_installer">Diğer uygulamalara SandFly\'ın Google Play\'den yüklendiğini bildirir. Bazı bankacılık uygulamaları gibi bazı uygulamalar, başka bir kaynaktan yüklenen erişilebilirlik hizmetlerini kapatır. Shizuku gerektirir ve yalnızca uygulamalara SandFly\'ın kaynağı hakkında verilen bilgiyi değiştirir.</string>
-    <string name="summary_pref_play_installer_pending">Açık, ancak Google Play henüz yükleyici olarak kaydedilmedi. SandFly, Shizuku mevcut olduğunda bunu ayarlar.</string>
+    <string name="summary_pref_play_installer">Diğer uygulamalara Meridian\'ın Google Play\'den yüklendiğini bildirir. Bazı bankacılık uygulamaları gibi bazı uygulamalar, başka bir kaynaktan yüklenen erişilebilirlik hizmetlerini kapatır. Shizuku gerektirir ve yalnızca uygulamalara Meridian\'ın kaynağı hakkında verilen bilgiyi değiştirir.</string>
+    <string name="summary_pref_play_installer_pending">Açık, ancak Google Play henüz yükleyici olarak kaydedilmedi. Meridian, Shizuku mevcut olduğunda bunu ayarlar.</string>
     <string name="notification_part_title">Başlık</string>
     <string name="notification_part_text">Metin</string>
     <string name="notification_part_app">Uygulama adı</string>
@@ -1376,7 +1376,7 @@
         <item quantity="one">%d bildirim</item>
         <item quantity="other">%d bildirim</item>
     </plurals>
-    <string name="title_pref_quick_settings">SandFly\'ın hızlı ayarlarını kullan</string>
+    <string name="title_pref_quick_settings">Meridian\'ın hızlı ayarlarını kullan</string>
     <string name="title_pref_quick_settings_items">Hızlı ayarlar paneli</string>
     <string name="quick_settings_title">Hızlı ayarlar</string>
     <string name="quick_settings_wifi">Wi-Fi</string>
@@ -1463,7 +1463,7 @@
     <string name="keycombo_menu_other_toggle_browse_mode_extra">Göz atma modunu açmak veya kapatmak için başka bir kısayol</string>
     <string name="title_pref_vibration_strength">Titreşim gücü</string>
     <string name="title_pref_audio_output_device">Ses çıkış cihazı</string>
-    <string name="dialog_title_audio_output_device">SandFly sesinin nerede çalınacağını seçin</string>
+    <string name="dialog_title_audio_output_device">Meridian sesinin nerede çalınacağını seçin</string>
     <string name="value_audio_output_device_default">Sistem varsayılanı</string>
     <string name="value_audio_output_device_speaker">Telefon hoparlörü</string>
     <string name="value_audio_output_device_bluetooth_or_wired">Bağlı Bluetooth veya kablolu cihaz</string>
@@ -1476,9 +1476,9 @@
     <string name="title_pref_speaker_devices">Bu cihazlarla telefon hoparlörü</string>
     <string name="summary_pref_speaker_devices_none">Yok</string>
     <string name="summary_pref_speaker_devices_no_devices">Henüz Bluetooth veya kablolu cihaz bağlı değil</string>
-    <string name="pref_reduce_window_delay_summary">SandFly animasyonlar kapalıyken yeni ekranları daha hızlı okur. Bu, telefonun tamamı için animasyonları kapatır.</string>
+    <string name="pref_reduce_window_delay_summary">Meridian animasyonlar kapalıyken yeni ekranları daha hızlı okur. Bu, telefonun tamamı için animasyonları kapatır.</string>
     <string name="dialog_message_detailed_ai_description">Seçilen görseller açıklanmak üzere Google\'ın Gemini API\'sine gönderilir. Cihaz içi yapay zeka açıkken bunun yerine bu telefonda açıklanır ve gönderilmez.\n\nÜcretsiz bir API anahtarıyla Google aldıklarını saklayabilir, ürünlerini geliştirmek için kullanabilir ve insanlara inceletebilir. Üretken yapay zeka deneysel olduğundan hata yapacaktır. <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g> geçerlidir.</string>
-    <string name="dialog_message_detailed_ai_promotion">Ayrıntılı görsel açıklamaları üretken yapay zeka ile oluşturulur. Seçilen görseller açıklanmak üzere Google\'ın Gemini API\'sine gönderilir. Cihaz içi yapay zeka açıkken bunun yerine bu telefonda açıklanır ve gönderilmez.\n\nÜcretsiz bir API anahtarıyla Google aldıklarını saklayabilir, ürünlerini geliştirmek için kullanabilir ve insanlara inceletebilir. Üretken yapay zeka deneysel olduğundan hata yapacaktır. Ayrıntılı görsel açıklamalarını istediğiniz zaman SandFly ayarlarından kapatabilirsiniz.\n\n<xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g> geçerlidir.</string>
+    <string name="dialog_message_detailed_ai_promotion">Ayrıntılı görsel açıklamaları üretken yapay zeka ile oluşturulur. Seçilen görseller açıklanmak üzere Google\'ın Gemini API\'sine gönderilir. Cihaz içi yapay zeka açıkken bunun yerine bu telefonda açıklanır ve gönderilmez.\n\nÜcretsiz bir API anahtarıyla Google aldıklarını saklayabilir, ürünlerini geliştirmek için kullanabilir ve insanlara inceletebilir. Üretken yapay zeka deneysel olduğundan hata yapacaktır. Ayrıntılı görsel açıklamalarını istediğiniz zaman Meridian ayarlarından kapatabilirsiniz.\n\n<xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g> geçerlidir.</string>
     <string name="dialog_message_screen_overview_promotion">Ekranın bir ekran görüntüsü açıklanmak üzere Google\'ın Gemini API\'sine gönderilir ve bu birkaç saniye sürer. Cihaz içi yapay zeka açıkken bunun yerine bu telefonda açıklanır ve gönderilmez.\n\nÜcretsiz bir API anahtarıyla Google aldıklarını saklayabilir, ürünlerini geliştirmek için kullanabilir ve insanlara inceletebilir. Üretken yapay zeka deneysel olduğundan hata yapacaktır. <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g> geçerlidir.</string>
     <string name="shortcut_title_open_app">Uygulamayı aç</string>
     <string name="shortcut_open_app"><xliff:g id="app_name" example="Gmail">%1$s</xliff:g> uygulamasını aç</string>
@@ -1512,7 +1512,7 @@
     <string name="value_rotor_step_45">45 derece</string>
     <string name="value_rotor_step_60">60 derece</string>
     <string name="title_pref_low_latency_audio">Düşük gecikmeli ses</string>
-    <string name="summary_pref_low_latency_audio">SandFly\'ın seslerini ve konuşmasını telefonun en hızlı ses yolundan çalar, böylece onları daha erken duyarsınız. Konuşma veya sesler kesilirse ya da yanlış duyulursa kapatın.</string>
+    <string name="summary_pref_low_latency_audio">Meridian\'ın seslerini ve konuşmasını telefonun en hızlı ses yolundan çalar, böylece onları daha erken duyarsınız. Konuşma veya sesler kesilirse ya da yanlış duyulursa kapatın.</string>
     <string name="value_focus_delay_200ms_default">0,2 saniye (varsayılan)</string>
     <string name="value_focus_delay_300ms">0,3 saniye</string>
     <string name="title_pref_lift_to_activate">Etkinleştirmek için parmağı kaldır</string>
@@ -1524,12 +1524,12 @@
     <string name="title_pref_wrap_around">Başa dön</string>
     <string name="summary_pref_wrap_around">Son öğeyi geçmek ilk öğeye, ilk öğeyi geçmek ise son öğeye gider. Kapalıyken bunun yerine sonunda bir ses çalınır.</string>
     <string name="title_pref_fix_stuck_touch_exploration">Takılan dokunarak keşfetmeyi düzelt</string>
-    <string name="summary_pref_fix_stuck_touch_exploration_no_dump">DUMP izni olmadan, SandFly yalnızca dokunarak keşfetmenin takılıp kalabileceğini söyleyebilir. Düzeltmesine izin vermek için şunu çalıştırın: adb shell pm grant <xliff:g id="package" example="fyi.quin.backtalk">%1$s</xliff:g> android.permission.DUMP</string>
+    <string name="summary_pref_fix_stuck_touch_exploration_no_dump">DUMP izni olmadan, Meridian yalnızca dokunarak keşfetmenin takılıp kalabileceğini söyleyebilir. Düzeltmesine izin vermek için şunu çalıştırın: adb shell pm grant <xliff:g id="package" example="fyi.quin.backtalk">%1$s</xliff:g> android.permission.DUMP</string>
     <string name="stuck_touch_exploration_fixing">Dokunarak keşfetmeyi düzeltme</string>
     <string name="stuck_touch_exploration_fixed">Dokunarak keşfetme düzeltildi</string>
     <string name="stuck_touch_exploration_not_fixed">Dokunarak keşfetme hâlâ takılıp kalıyor. Sorunu düzeltmek için telefonu yeniden başlatın.</string>
     <string name="stuck_touch_exploration_restart">Dokunarak keşfetme işlemi sıkışmış olabilir. Sorunu düzeltmek için telefonu yeniden başlatın.</string>
-    <string name="stuck_touch_exploration_grant_dump">Dokunarak keşfetme işlemi sıkışmış olabilir. Sorunu düzeltmek için telefonu yeniden başlatın veya düzeltebilmesi için SandFly\'ye ADB ile DUMP iznini verin.</string>
+    <string name="stuck_touch_exploration_grant_dump">Dokunarak keşfetme işlemi sıkışmış olabilir. Sorunu düzeltmek için telefonu yeniden başlatın veya düzeltebilmesi için Meridian\'ye ADB ile DUMP iznini verin.</string>
     <string name="title_pref_window_names">Pencere adları</string>
     <string name="window_names_always">Her zaman</string>
     <string name="window_names_until_first_item">Her zaman, ilk öğede kesilir</string>
@@ -1565,7 +1565,7 @@
     <string name="template_list_position">Konum <xliff:g id="position" example="2">%1$d</xliff:g> / <xliff:g id="count" example="3">%2$d</xliff:g></string>
     <string name="template_item_details_order_picked_up"><xliff:g id="detail" example="Name">%1$s</xliff:g> alındı. <xliff:g id="position" example="Position 1 of 3">%2$s</xliff:g></string>
     <string name="template_item_details_order_dropped"><xliff:g id="detail" example="Name">%1$s</xliff:g> bırakıldı. <xliff:g id="position" example="Position 2 of 3">%2$s</xliff:g></string>
-    <string name="item_details_order_footer">SandFly bir öğenin ayrıntılarını bu sırayla söyler. Sırayı değiştirmek için bir ayrıntıya dokunup basılı tutun, ardından yukarı veya aşağı sürükleyin. SandFly açıkken iki kez dokunup basılı tutun, ardından sürükleyin. Yukarı taşı ve Aşağı taşı işlemlerini de kullanabilirsiniz.</string>
+    <string name="item_details_order_footer">Meridian bir öğenin ayrıntılarını bu sırayla söyler. Sırayı değiştirmek için bir ayrıntıya dokunup basılı tutun, ardından yukarı veya aşağı sürükleyin. Meridian açıkken iki kez dokunup basılı tutun, ardından sürükleyin. Yukarı taşı ve Aşağı taşı işlemlerini de kullanabilirsiniz.</string>
     <string name="title_pref_speak_items_before_scroll">Öğeleri görünüme kaydırılmadan önce söyle</string>
     <string name="gemini_error_api_key">Gemini API anahtarını kabul etmedi. Otomatik açıklama ayarlarındaki anahtarı kontrol edin.</string>
     <string name="gemini_error_quota">Gemini API anahtarınızın kullanım sınırına ulaşıldı. Daha sonra tekrar deneyin.</string>
@@ -1605,5 +1605,5 @@
     <string name="settings_export_done">Ayarlar dışa aktarıldı. API anahtarları dahil değildir</string>
     <string name="settings_export_failed">Ayarlar dışa aktarılamadı</string>
     <string name="settings_import_done">Ayarlar içe aktarıldı</string>
-    <string name="settings_import_failed">Bu dosya bir SandFly veya Backtalk ayar dosyası değil ya da okunamıyor</string>
+    <string name="settings_import_failed">Bu dosya bir Meridian veya Backtalk ayar dosyası değil ya da okunamıyor</string>
 </resources>

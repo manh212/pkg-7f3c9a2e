@@ -5,7 +5,7 @@
     <string name="direct_touch_tile_label">Direkte aanraking</string>
     <string name="title_pref_direct_touch">Direkte aanraking</string>
     <string name="pref_direct_touch_master">Direkte aanraking</string>
-    <string name="pref_direct_touch_master_summary">Stuur aanrakings direk na die apps wat jy hieronder kies, en gee dit terug aan SandFly vir dialoogkassies, teksvelde, die sleutelbord en stelselskerms.</string>
+    <string name="pref_direct_touch_master_summary">Stuur aanrakings direk na die apps wat jy hieronder kies, en gee dit terug aan Meridian vir dialoogkassies, teksvelde, die sleutelbord en stelselskerms.</string>
     <string name="pref_direct_touch_speech">Praat wanneer direkte aanraking verander</string>
     <string name="pref_direct_touch_haptics">Vibreer wanneer direkte aanraking verander</string>
     <string name="pref_direct_touch_backup">Rugsteun instellings</string>

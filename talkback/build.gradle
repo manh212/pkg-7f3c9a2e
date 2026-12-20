@@ -9,14 +9,8 @@ dependencies {
     implementation project(':utils')
     implementation project(':materialflags')
     implementation project(':materialpreference')
-    // Scripts run in Lua 5.4 through LuaJava.
-    phoneImplementation libs.luajava
-    phoneImplementation libs.luajava.lua54
     phoneImplementation project(':luamemory')
     phoneImplementation project(':meridian-spatial')
-    // The Lua 5.4 library for each Android ABI, and for the computer that runs the unit tests.
-    phoneRuntimeOnly "party.iroiro.luajava:android:${libs.versions.luajava.get()}:lua54@aar"
-    testPhoneRuntimeOnly "party.iroiro.luajava:lua54-platform:${libs.versions.luajava.get()}:natives-desktop"
     implementation "androidx.media3:media3-common:1.9.0"
     implementation libs.onnxruntime.android
     implementation "cn.enaium.webrtc.aec3:webrtc-aec3-kmp-android:1.0.3"

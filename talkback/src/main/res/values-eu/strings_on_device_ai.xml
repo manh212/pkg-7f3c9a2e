@@ -49,7 +49,7 @@
     <string name="on_device_ai_import_done">Instalatu da eredua</string>
     <string name="on_device_ai_import_failed">Fitxategi hori ez da Gemma 4 eredu-fitxategi bateragarria.</string>
     <string name="pref_on_device_ai_timeout">Erantzunen denbora-muga</string>
-    <string name="pref_on_device_ai_timeout_summary">%1$s. Denbora hori igarotakoan, SandFly-ek itxaroteari uzten dio. \"Azaldu pantaila\" aukerak \"Azaldu irudia\" aukerak baino denbora gehiago behar du.</string>
+    <string name="pref_on_device_ai_timeout_summary">%1$s. Denbora hori igarotakoan, Meridian-ek itxaroteari uzten dio. \"Azaldu pantaila\" aukerak \"Azaldu irudia\" aukerak baino denbora gehiago behar du.</string>
     <string name="on_device_ai_choose_timeout">Erantzunen denbora-muga</string>
     <plurals name="on_device_ai_timeout_minutes">
         <item quantity="one">%1$d minutu</item>

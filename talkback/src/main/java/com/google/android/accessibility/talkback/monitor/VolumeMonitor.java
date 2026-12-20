@@ -90,7 +90,7 @@ public class VolumeMonitor extends SameThreadBroadcastReceiver {
   private final MediaVolumeEvents mediaWrites = new MediaVolumeEvents();
   private final SparseIntArray selfAdjustments = new SparseIntArray(10);
 
-  /** When SandFly's own volume changes stop being ignored, by stream. */
+  /** When Meridian's own volume changes stop being ignored, by stream. */
   private final SparseLongArray selfAdjustedUntil = new SparseLongArray(10);
 
   private static final long SELF_ADJUSTMENT_MS = 1000;
@@ -177,7 +177,7 @@ public class VolumeMonitor extends SameThreadBroadcastReceiver {
   }
 
   /**
-   * Keeps changes of {@code streamType} for a moment from being announced, because SandFly is
+   * Keeps changes of {@code streamType} for a moment from being announced, because Meridian is
    * making one and has said the new volume already. Android can report one change more than once,
    * for the streams that share a volume.
    */

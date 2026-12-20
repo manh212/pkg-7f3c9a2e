@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -20,7 +20,7 @@ import com.google.android.accessibility.talkback.R
 
 /**
  * The default shortcuts of the VoiceOver keymap: VoiceOver's keyboard commands on iPhone, with the
- * SandFly key as the VO key (Ctrl + Alt) and Meta as Command. In browse mode, single keys move as
+ * Meridian key as the VO key (Ctrl + Alt) and Meta as Command. In browse mode, single keys move as
  * VoiceOver's single-key Quick Nav does.
  */
 object VoiceOverKeymap : KeymapDefaults() {
@@ -125,7 +125,7 @@ object VoiceOverKeymap : KeymapDefaults() {
       put(R.string.keycombo_shortcut_global_show_learn_mode_page, vo(NONE, KeyEvent.KEYCODE_K))
       put(R.string.keycombo_shortcut_other_show_tutorial, vo(SHIFT, KeyEvent.KEYCODE_K))
 
-      // Two keys one after the other, as in the SandFly keymap.
+      // Two keys one after the other, as in the Meridian keymap.
       put(R.string.keycombo_shortcut_other_read_current_url, sequence(KeyEvent.KEYCODE_R, KeyEvent.KEYCODE_U))
       put(R.string.keycombo_shortcut_global_screen_overview, sequence(KeyEvent.KEYCODE_R, KeyEvent.KEYCODE_S))
       put(R.string.keycombo_shortcut_global_describe_image, sequence(KeyEvent.KEYCODE_R, KeyEvent.KEYCODE_I))

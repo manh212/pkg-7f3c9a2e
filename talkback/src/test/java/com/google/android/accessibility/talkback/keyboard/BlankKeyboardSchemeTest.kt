@@ -28,11 +28,11 @@ class BlankKeyboardSchemeTest {
     val scheme = CustomKeymaps.createBlank(context, "Trống")
     val model = NewKeyComboModel(context, scheme)
     assertTrue(scheme.fixedKeys)
-    assertEquals(SandFlyKey.CAPS_LOCK, model.sandFlyKey)
+    assertEquals(MeridianKey.CAPS_LOCK, model.sandFlyKey)
     assertTrue(model.keyComboMap.values.all { it.keyComboCode == 0L })
     SharedPreferencesUtils.getSharedPreferences(context).edit()
-      .putString(scheme.sandFlyKeyPref, context.getString(SandFlyKey.META.valueRes)).commit()
-    assertEquals(SandFlyKey.CAPS_LOCK, scheme.sandFlyKey(context))
+      .putString(scheme.sandFlyKeyPref, context.getString(MeridianKey.META.valueRes)).commit()
+    assertEquals(MeridianKey.CAPS_LOCK, scheme.sandFlyKey(context))
   }
 
   @Test fun assignmentsSurviveReloadAndCanBeRemoved() {
@@ -61,10 +61,10 @@ class BlankKeyboardSchemeTest {
   @Test fun legacyCustomSchemeRetainsItsAssignmentsAndModifier() {
     val key = context.getString(R.string.keycombo_shortcut_perform_click)
     val combo = KeyCombo(0, 0, KeyEvent.KEYCODE_F2, false)
-    val legacy = CustomKeymaps.create(context, "Cũ", false, SandFlyKey.INSERT, mapOf(key to combo))
+    val legacy = CustomKeymaps.create(context, "Cũ", false, MeridianKey.INSERT, mapOf(key to combo))
     val loaded = CustomKeymaps.of(context, legacy.value)!!
     assertFalse(loaded.fixedKeys)
-    assertEquals(SandFlyKey.INSERT, loaded.sandFlyKey(context))
+    assertEquals(MeridianKey.INSERT, loaded.sandFlyKey(context))
     assertEquals(combo, NewKeyComboModel(context, loaded).getKeyComboForKey(key))
   }
 }

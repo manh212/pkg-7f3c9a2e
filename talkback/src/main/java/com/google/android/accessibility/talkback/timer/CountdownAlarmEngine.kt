@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -461,7 +461,7 @@ class CountdownAlarmEngine(
     val doVibrate = when (profile) {
       CountdownAlarm.PROFILE_VIBRATE_ONLY, CountdownAlarm.PROFILE_LOUD -> true
       CountdownAlarm.PROFILE_SPEECH_ONLY -> false
-      else -> prefs.getBoolean(CountdownAlarm.KEY_VIBRATION, false)
+      else -> prefs.getBoolean(CountdownAlarm.KEY_VIBRATION, true)
     }
     if (playAlarmSound) playSound(R.raw.countdown_finished)
     if (doVibrate) vibrate(if (profile == CountdownAlarm.PROFILE_LOUD) 5 else RING_PULSES)

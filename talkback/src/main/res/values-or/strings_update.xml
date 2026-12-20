@@ -5,18 +5,18 @@
     <string name="title_pref_auto_update_check">ଅଦ୍ୟତନଗୁଡ଼ିକ ପାଇଁ ସ୍ୱୟଂଚାଳିତ ଭାବରେ ଯାଞ୍ଚ କରନ୍ତୁ</string>
     <string name="summary_pref_auto_update_check">ଦିନରେ ଥରେ ଯାଞ୍ଚ କରେ ଏବଂ ନୂଆ ବିଲ୍ଡ ଉପଲବ୍ଧ ହେଲେ ବିଜ୍ଞପ୍ତି ଦେଖାଏ</string>
     <string name="title_pref_dev_builds">ଡେଭଲପମେଣ୍ଟ ବିଲ୍ଡ</string>
-    <string name="update_notification_title">SandFly ଅଦ୍ୟତନ ଉପଲବ୍ଧ</string>
+    <string name="update_notification_title">Meridian ଅଦ୍ୟତନ ଉପଲବ୍ଧ</string>
     <string name="update_notification_text">ବିଲ୍ଡ <xliff:g id="build" example="97">%1$d</xliff:g>। ସଂସ୍ଥାପନ କରିବାକୁ ଟ୍ୟାପ୍ କରନ୍ତୁ।</string>
-    <string name="update_dialog_title">SandFly ବିଲ୍ଡ <xliff:g id="build" example="97">%1$d</xliff:g> ଉପଲବ୍ଧ</string>
+    <string name="update_dialog_title">Meridian ବିଲ୍ଡ <xliff:g id="build" example="97">%1$d</xliff:g> ଉପଲବ୍ଧ</string>
     <string name="update_dialog_install">ସଂସ୍ଥାପନ କରନ୍ତୁ</string>
     <string name="update_checking">ଅଦ୍ୟତନ ପାଇଁ ଯାଞ୍ଚ କରୁଛି</string>
-    <string name="update_up_to_date">SandFly ଅପ୍ ଟୁ ଡେଟ୍ ଅଟେ</string>
+    <string name="update_up_to_date">Meridian ଅପ୍ ଟୁ ଡେଟ୍ ଅଟେ</string>
     <string name="update_check_failed">ଅଦ୍ୟତନ ପାଇଁ ଯାଞ୍ଚ ହୋଇପାରିଲା ନାହିଁ</string>
     <string name="update_downloading">ଅଦ୍ୟତନ ଡାଉନଲୋଡ୍ କରୁଛି</string>
     <string name="update_already_downloading">ଅପଡେଟ୍ ପୂର୍ବରୁ ଡାଉନଲୋଡ୍ ହେଉଛି</string>
-    <string name="update_ready_title">SandFly ଅଦ୍ୟତନ ଡାଉନଲୋଡ୍ ହୋଇଛି</string>
+    <string name="update_ready_title">Meridian ଅଦ୍ୟତନ ଡାଉନଲୋଡ୍ ହୋଇଛି</string>
     <string name="update_ready_text">ସଂସ୍ଥାପନ କରିବାକୁ ଟ୍ୟାପ୍ କରନ୍ତୁ।</string>
     <string name="update_install_failed">ଅଦ୍ୟତନ ସଂସ୍ଥାପନ ହୋଇପାରିଲା ନାହିଁ</string>
     <string name="update_install_canceled">ଅଦ୍ୟତନ ବାତିଲ ହୋଇଛି</string>
-    <string name="update_allow_install">SandFlyକୁ ଆପ୍ ଇନଷ୍ଟଲ୍ କରିବାକୁ ଅନୁମତି ଦିଅନ୍ତୁ, ତାପରେ ପୁଣି ଅପଡେଟ୍ ଚେଷ୍ଟା କରନ୍ତୁ</string>
+    <string name="update_allow_install">Meridianକୁ ଆପ୍ ଇନଷ୍ଟଲ୍ କରିବାକୁ ଅନୁମତି ଦିଅନ୍ତୁ, ତାପରେ ପୁଣି ଅପଡେଟ୍ ଚେଷ୍ଟା କରନ୍ତୁ</string>
 </resources>

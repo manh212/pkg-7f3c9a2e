@@ -49,7 +49,7 @@
     <string name="on_device_ai_import_done">Modeli u instalua</string>
     <string name="on_device_ai_import_failed">Ai skedar nuk është një skedar modeli Gemma 4 i mbështetur.</string>
     <string name="pref_on_device_ai_timeout">Afati kohor për përgjigjet</string>
-    <string name="pref_on_device_ai_timeout_summary">%1$s. Pas kësaj kohe SandFly ndalon së prituri. “Përshkruaj ekranin” zgjat më shumë se “Përshkruaj imazhin”.</string>
+    <string name="pref_on_device_ai_timeout_summary">%1$s. Pas kësaj kohe Meridian ndalon së prituri. “Përshkruaj ekranin” zgjat më shumë se “Përshkruaj imazhin”.</string>
     <string name="on_device_ai_choose_timeout">Afati kohor për përgjigjet</string>
     <plurals name="on_device_ai_timeout_minutes">
         <item quantity="one">%1$d minutë</item>

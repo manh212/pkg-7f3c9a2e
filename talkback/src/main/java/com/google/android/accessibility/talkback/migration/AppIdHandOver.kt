@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -34,7 +34,7 @@ import com.google.android.accessibility.utils.SharedPreferencesUtils
 import com.google.android.libraries.accessibility.utils.log.LogUtils
 
 /**
- * Takes over from SandFly when Meridian turns on.
+ * Takes over from Meridian when Meridian turns on.
  *
  * The old app is told to turn itself off. If the user granted WRITE_SECURE_SETTINGS with adb, the
  * old screen reader also leaves the enabled services, and the accessibility shortcuts move to

@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -99,7 +99,27 @@ public class SelectorGroupManagerTest {
   }
 
   @Test
-  public void speechChannelCanBeAddedToTheUserGroupWithItsSpokenName() {
+  public void defaultGroupsUseThreeBeginnerFriendlyGroupsWithReadingDefault() {
+    SelectorGroupManager.ensureInitialized(context);
+    List<SelectorGroupManager.Group> groups = SelectorGroupManager.getGroups(context);
+    assertEquals(3, groups.size());
+    assertEquals("reading", groups.get(0).id);
+    assertEquals("special", groups.get(1).id);
+    assertEquals("web", groups.get(2).id);
+    assertEquals("reading", SelectorGroupManager.currentGroupId(context));
+    assertEquals(
+        SelectorGroupManager.itemId(context, SelectorController.Setting.GRANULARITY_CHARACTERS),
+        groups.get(0).items.get(0));
+    assertEquals(
+        SelectorGroupManager.itemId(context, SelectorController.Setting.ACTIONS),
+        groups.get(0).items.get(groups.get(0).items.size() - 1));
+    assertEquals(7, groups.get(0).items.size());
+    assertEquals(6, groups.get(1).items.size());
+    assertEquals(5, groups.get(2).items.size());
+  }
+
+  @Test
+  public void speechChannelCanBeAddedToReadingGroupWithItsSpokenName() {
     SelectorGroupManager.ensureInitialized(context);
     String speechChannel =
         SelectorGroupManager.itemId(context, SelectorController.Setting.SPEECH_STREAM);
@@ -111,14 +131,11 @@ public class SelectorGroupManagerTest {
             .orElseThrow()
             .title.toString());
 
-    assertTrue(SelectorGroupManager.addItem(context, SelectorGroupManager.USER_GROUP_ID,
-        speechChannel));
+    assertTrue(SelectorGroupManager.addItem(context, "special", speechChannel));
     List<SelectorGroupManager.Group> groups = SelectorGroupManager.getGroups(context);
     assertTrue(groups.stream()
-        .anyMatch(group -> group.id.equals(SelectorGroupManager.USER_GROUP_ID)
+        .anyMatch(group -> group.id.equals("special")
             && group.items.contains(speechChannel)));
-    assertTrue(groups.stream()
-        .anyMatch(group -> group.id.equals("reading") && group.items.contains(speechChannel)));
   }
 
   @Test
@@ -136,25 +153,10 @@ public class SelectorGroupManagerTest {
             .findFirst()
             .orElseThrow()
             .title.toString());
-    assertTrue(SelectorGroupManager.addItem(context, SelectorGroupManager.USER_GROUP_ID,
-        speechVolume));
-    assertTrue(SelectorGroupManager.addItem(context, SelectorGroupManager.USER_GROUP_ID,
-        speechChannel));
+    assertTrue(SelectorGroupManager.addItem(context, "special", speechChannel));
     assertTrue(SelectorGroupManager.getGroups(context).stream()
-        .anyMatch(group -> group.id.equals(SelectorGroupManager.USER_GROUP_ID)
+        .anyMatch(group -> group.id.equals("special")
             && group.items.containsAll(List.of(speechVolume, speechChannel))));
-  }
-
-  @Test
-  public void defaultGroupsCanShareControlsAlreadyEnabledByTheUser() {
-    String speechChannel =
-        SelectorGroupManager.itemId(context, SelectorController.Setting.SPEECH_STREAM);
-    prefs.edit().putBoolean(speechChannel, true).commit();
-    SelectorGroupManager.ensureInitialized(context);
-
-    assertEquals(2L, SelectorGroupManager.getGroups(context).stream()
-        .filter(group -> group.items.contains(speechChannel))
-        .count());
   }
 
   @Test

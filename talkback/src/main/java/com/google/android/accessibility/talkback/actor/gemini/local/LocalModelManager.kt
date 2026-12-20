@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -166,7 +166,7 @@ class LocalModelManager private constructor(context: Context) {
   }
 
   private fun downloadNow(model: LocalModel, resumedFrom: Long) {
-    // Anything that escapes would stop SandFly and leave the model downloading for good.
+    // Anything that escapes would stop Meridian and leave the model downloading for good.
     try {
       var lastReportTime = SystemClock.elapsedRealtime()
       var lastReportBytes = resumedFrom

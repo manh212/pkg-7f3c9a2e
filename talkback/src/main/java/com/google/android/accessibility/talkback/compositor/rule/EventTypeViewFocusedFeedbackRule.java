@@ -98,7 +98,7 @@ public final class EventTypeViewFocusedFeedbackRule {
     if (willTakeAccessibilityFocus(eventOptions.sourceNode)) {
       return "";
     }
-    // SandFly spoke the item as it moved its own focus there, then gave it input focus, as Tab does.
+    // Meridian spoke the item as it moved its own focus there, then gave it input focus, as Tab does.
     if (OwnInputFocus.take(eventOptions.sourceNode)) {
       return "";
     }

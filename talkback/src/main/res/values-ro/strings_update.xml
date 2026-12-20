@@ -5,18 +5,18 @@
     <string name="title_pref_auto_update_check">Verifică automat actualizările</string>
     <string name="summary_pref_auto_update_check">Verifică o dată pe zi și afișează o notificare când este disponibilă o versiune nouă</string>
     <string name="title_pref_dev_builds">Versiuni de dezvoltare</string>
-    <string name="update_notification_title">Actualizare SandFly disponibilă</string>
+    <string name="update_notification_title">Actualizare Meridian disponibilă</string>
     <string name="update_notification_text">Build <xliff:g id="build" example="97">%1$d</xliff:g>. Atinge pentru a instala.</string>
-    <string name="update_dialog_title">Este disponibil build-ul SandFly <xliff:g id="build" example="97">%1$d</xliff:g></string>
+    <string name="update_dialog_title">Este disponibil build-ul Meridian <xliff:g id="build" example="97">%1$d</xliff:g></string>
     <string name="update_dialog_install">Instalează</string>
     <string name="update_checking">Se verifică actualizări</string>
-    <string name="update_up_to_date">SandFly este la zi</string>
+    <string name="update_up_to_date">Meridian este la zi</string>
     <string name="update_check_failed">Nu s-au putut verifica actualizări</string>
     <string name="update_downloading">Se descarcă actualizarea</string>
     <string name="update_already_downloading">Actualizarea se descarcă deja</string>
-    <string name="update_ready_title">Actualizare SandFly descărcată</string>
+    <string name="update_ready_title">Actualizare Meridian descărcată</string>
     <string name="update_ready_text">Atingeți pentru a instala.</string>
     <string name="update_install_failed">Actualizarea nu a putut fi instalată</string>
     <string name="update_install_canceled">Actualizare anulată</string>
-    <string name="update_allow_install">Permiteți SandFly să instaleze aplicații, apoi încercați din nou actualizarea</string>
+    <string name="update_allow_install">Permiteți Meridian să instaleze aplicații, apoi încercați din nou actualizarea</string>
 </resources>

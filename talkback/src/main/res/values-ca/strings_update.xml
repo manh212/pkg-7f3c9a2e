@@ -5,18 +5,18 @@
     <string name="title_pref_auto_update_check">Cerca actualitzacions automàticament</string>
     <string name="summary_pref_auto_update_check">Cerca un cop al dia i mostra una notificació quan hi ha una compilació nova disponible</string>
     <string name="title_pref_dev_builds">Compilacions de desenvolupament</string>
-    <string name="update_notification_title">Hi ha una actualització de SandFly disponible</string>
+    <string name="update_notification_title">Hi ha una actualització de Meridian disponible</string>
     <string name="update_notification_text">Compilació <xliff:g id="build" example="97">%1$d</xliff:g>. Toca per instal·lar.</string>
-    <string name="update_dialog_title">La compilació <xliff:g id="build" example="97">%1$d</xliff:g> de SandFly està disponible</string>
+    <string name="update_dialog_title">La compilació <xliff:g id="build" example="97">%1$d</xliff:g> de Meridian està disponible</string>
     <string name="update_dialog_install">Instal·la</string>
     <string name="update_checking">S\'estan cercant actualitzacions</string>
-    <string name="update_up_to_date">SandFly està actualitzat</string>
+    <string name="update_up_to_date">Meridian està actualitzat</string>
     <string name="update_check_failed">No s\'han pogut cercar actualitzacions</string>
     <string name="update_downloading">S\'està baixant l\'actualització</string>
     <string name="update_install_failed">No s\'ha pogut instal·lar l\'actualització</string>
     <string name="update_install_canceled">S\'ha cancel·lat l\'actualització</string>
-    <string name="update_allow_install">Permet que SandFly instal·li aplicacions i torna a provar l\'actualització</string>
+    <string name="update_allow_install">Permet que Meridian instal·li aplicacions i torna a provar l\'actualització</string>
     <string name="update_already_downloading">L\'actualització ja s\'està baixant</string>
-    <string name="update_ready_title">S\'ha baixat l\'actualització de SandFly</string>
+    <string name="update_ready_title">S\'ha baixat l\'actualització de Meridian</string>
     <string name="update_ready_text">Toqueu per instal·lar.</string>
 </resources>

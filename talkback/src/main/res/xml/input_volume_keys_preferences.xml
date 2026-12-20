@@ -2,7 +2,7 @@
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
   <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
-      android:defaultValue="false"
+      android:defaultValue="true"
       android:key="pref_volume_keys_managed"
       android:title="@string/volume_keys_managed_title" />
   <com.google.android.accessibility.material.preference.AccessibilitySeekBarPreference

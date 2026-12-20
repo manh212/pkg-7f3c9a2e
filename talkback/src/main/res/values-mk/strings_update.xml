@@ -5,18 +5,18 @@
     <string name="title_pref_auto_update_check">Автоматска проверка за ажурирања</string>
     <string name="summary_pref_auto_update_check">Проверува еднаш дневно и прикажува известување кога е достапна нова верзија</string>
     <string name="title_pref_dev_builds">Развојни верзии</string>
-    <string name="update_notification_title">Достапно е ажурирање SandFly</string>
+    <string name="update_notification_title">Достапно е ажурирање Meridian</string>
     <string name="update_notification_text">Изградба <xliff:g id="build" example="97">%1$d</xliff:g>. Допрете за да инсталирате.</string>
-    <string name="update_dialog_title">Достапна е изградба <xliff:g id="build" example="97">%1$d</xliff:g> на SandFly</string>
+    <string name="update_dialog_title">Достапна е изградба <xliff:g id="build" example="97">%1$d</xliff:g> на Meridian</string>
     <string name="update_dialog_install">Инсталирај</string>
     <string name="update_checking">Се проверува за ажурирања</string>
-    <string name="update_up_to_date">SandFly е ажуриран</string>
+    <string name="update_up_to_date">Meridian е ажуриран</string>
     <string name="update_check_failed">Не може да се провери дали има ажурирања</string>
     <string name="update_downloading">Се презема ажурирање</string>
     <string name="update_already_downloading">Ажурирањето веќе се презема</string>
-    <string name="update_ready_title">Ажурирањето на SandFly е преземено</string>
+    <string name="update_ready_title">Ажурирањето на Meridian е преземено</string>
     <string name="update_ready_text">Допрете за да инсталирате.</string>
     <string name="update_install_failed">Не може да се инсталира ажурирањето</string>
     <string name="update_install_canceled">Ажурирањето е откажано</string>
-    <string name="update_allow_install">Дозволете SandFly да инсталира апликации, а потоа обидете се со ажурирањето повторно</string>
+    <string name="update_allow_install">Дозволете Meridian да инсталира апликации, а потоа обидете се со ажурирањето повторно</string>
 </resources>

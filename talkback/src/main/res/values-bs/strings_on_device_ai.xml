@@ -50,7 +50,7 @@
     <string name="on_device_ai_import_done">Model je instaliran</string>
     <string name="on_device_ai_import_failed">Taj fajl nije podržani fajl modela Gemma 4.</string>
     <string name="pref_on_device_ai_timeout">Vremensko ograničenje za odgovore</string>
-    <string name="pref_on_device_ai_timeout_summary">%1$s. SandFly prestaje čekati nakon ovog vremena. Opisivanje ekrana traje duže od opisa slike.</string>
+    <string name="pref_on_device_ai_timeout_summary">%1$s. Meridian prestaje čekati nakon ovog vremena. Opisivanje ekrana traje duže od opisa slike.</string>
     <string name="on_device_ai_choose_timeout">Vremensko ograničenje za odgovore</string>
     <plurals name="on_device_ai_timeout_minutes">
         <item quantity="one">%1$d minuta</item>

@@ -49,7 +49,7 @@
     <string name="on_device_ai_import_done">Modell telepítve</string>
     <string name="on_device_ai_import_failed">Ez a fájl nem támogatott Gemma 4 modellfájl.</string>
     <string name="pref_on_device_ai_timeout">Válaszok időkorlátja</string>
-    <string name="pref_on_device_ai_timeout_summary">%1$s. A SandFly ennyi idő után abbahagyja a várakozást. A(z) „Képernyő leírása” tovább tart, mint a(z) „Képleírás”.</string>
+    <string name="pref_on_device_ai_timeout_summary">%1$s. A Meridian ennyi idő után abbahagyja a várakozást. A(z) „Képernyő leírása” tovább tart, mint a(z) „Képleírás”.</string>
     <string name="on_device_ai_choose_timeout">Válaszok időkorlátja</string>
     <plurals name="on_device_ai_timeout_minutes">
         <item quantity="one">%1$d perc</item>

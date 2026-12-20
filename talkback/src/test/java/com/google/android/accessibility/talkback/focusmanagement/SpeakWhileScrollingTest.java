@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -40,7 +40,7 @@ import org.robolectric.annotation.Config;
  * Checks the pure functions behind speaking the next item while a list scrolls: whether the list
  * still moves, whether its followed part has slowed down, whether it has stopped, whether it
  * scrolls a page in one scroll event, which item is past the pivot's, and which nodes take focus.
- * Mirrors the speak-while-scrolling cases of SandFly's JumpToNextRowTest, ScrollsSidewaysTest and
+ * Mirrors the speak-while-scrolling cases of Meridian's JumpToNextRowTest, ScrollsSidewaysTest and
  * ListRowOrderTest.
  */
 @RunWith(RobolectricTestRunner.class)

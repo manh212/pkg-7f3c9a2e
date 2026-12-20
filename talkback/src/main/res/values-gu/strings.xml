@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <resources xmlns:tools="http://schemas.android.com/tools" xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
-  <string name="talkback_service_description">SandFly ચાલુ હોય ત્યારે, તે બોલાયેલો પ્રતિસાદ પ્રદાન કરે છે, જેથી તમે સ્ક્રીન પર નજર કર્યા વગર તમારા ડિવાઇસનો ઉપયોગ કરી શકો. આ દૃષ્ટિહીન અથવા ઓછી દૃષ્ટિવાળા લોકોને સહાયરૂપ થઈ શકે છે. \n\nSandFlyનો ઉપયોગ કરીને નૅવિગેટ કરવા માટે:\n•  આઇટમમાં આગળ-પાછળ જવા માટે જમણે અથવા ડાબે સ્વાઇપ કરો\n•  આઇટમ સક્રિય કરવા બે વાર ટૅપ કરો\n•  સ્ક્રોલ કરવા માટે બે આંગળીઓ વડે ખેંચો\n\nSandFly બંધ કરવા માટે:\n• સ્વિચ પર ટૅપ કરો. તમને કોઈ આઉટલાઇન દેખાશે. સ્વિચ પર બે વાર ટૅપ કરો. \n•  કન્ફર્મેશનના મેસેજ પર, ઓકે પર ટૅપ કરો. પછી ઓકે પર બે વાર ટૅપ કરો.</string>
-  <string name="talkback_service_html_description"><![CDATA[SandFlyની સુવિધા ચાલુ હોય, ત્યારે તે બોલાયેલો પ્રતિસાદ આપે છે, જેથી તમે તમારી સ્ક્રીન પર નજર કર્યા વિના તમારા ડિવાઇસનો ઉપયોગ કરી શકો. સ્ક્રીન જોવામાં સમસ્યા થતી હોય તેવી પરિસ્થિતિઓ અથવા તેવા લોકો માટે SandFly બનાવવામાં આવ્યું છે.<br><br><b>SandFlyનો ઉપયોગ કરવાની રીત</b><br>• એક આઇટમ પરથી બીજી આઇટમ પર જવા માટે જમણે અથવા ડાબે સ્વાઇપ કરો<br>• આઇટમને સક્રિય કરવા માટે બે વાર ટૅપ કરો<br>• સ્ક્રોલ કરવા માટે 2 આંગળી વડે ખેંચો<br><b>SandFlyને બંધ કરવાની રીત</b><br>1. સેટિંગમાં જઈને, <b>SandFlyનો ઉપયોગ કરો</b> પર ટૅપ કરો. ત્યાં આઉટલાઇન હશે. તેના પર બે વાર ટૅપ કરો.<br>2. કન્ફર્મેશનના મેસેજ પર, <b>બંધ કરો</b> પર ટૅપ કરો. ત્યાં આઉટલાઇન હશે. તેના પર બે વાર ટૅપ કરો.]]></string>
+  <string name="talkback_service_description">Meridian ચાલુ હોય ત્યારે, તે બોલાયેલો પ્રતિસાદ પ્રદાન કરે છે, જેથી તમે સ્ક્રીન પર નજર કર્યા વગર તમારા ડિવાઇસનો ઉપયોગ કરી શકો. આ દૃષ્ટિહીન અથવા ઓછી દૃષ્ટિવાળા લોકોને સહાયરૂપ થઈ શકે છે. \n\nMeridianનો ઉપયોગ કરીને નૅવિગેટ કરવા માટે:\n•  આઇટમમાં આગળ-પાછળ જવા માટે જમણે અથવા ડાબે સ્વાઇપ કરો\n•  આઇટમ સક્રિય કરવા બે વાર ટૅપ કરો\n•  સ્ક્રોલ કરવા માટે બે આંગળીઓ વડે ખેંચો\n\nMeridian બંધ કરવા માટે:\n• સ્વિચ પર ટૅપ કરો. તમને કોઈ આઉટલાઇન દેખાશે. સ્વિચ પર બે વાર ટૅપ કરો. \n•  કન્ફર્મેશનના મેસેજ પર, ઓકે પર ટૅપ કરો. પછી ઓકે પર બે વાર ટૅપ કરો.</string>
+  <string name="talkback_service_html_description"><![CDATA[Meridianની સુવિધા ચાલુ હોય, ત્યારે તે બોલાયેલો પ્રતિસાદ આપે છે, જેથી તમે તમારી સ્ક્રીન પર નજર કર્યા વિના તમારા ડિવાઇસનો ઉપયોગ કરી શકો. સ્ક્રીન જોવામાં સમસ્યા થતી હોય તેવી પરિસ્થિતિઓ અથવા તેવા લોકો માટે Meridian બનાવવામાં આવ્યું છે.<br><br><b>Meridianનો ઉપયોગ કરવાની રીત</b><br>• એક આઇટમ પરથી બીજી આઇટમ પર જવા માટે જમણે અથવા ડાબે સ્વાઇપ કરો<br>• આઇટમને સક્રિય કરવા માટે બે વાર ટૅપ કરો<br>• સ્ક્રોલ કરવા માટે 2 આંગળી વડે ખેંચો<br><b>Meridianને બંધ કરવાની રીત</b><br>1. સેટિંગમાં જઈને, <b>Meridianનો ઉપયોગ કરો</b> પર ટૅપ કરો. ત્યાં આઉટલાઇન હશે. તેના પર બે વાર ટૅપ કરો.<br>2. કન્ફર્મેશનના મેસેજ પર, <b>બંધ કરો</b> પર ટૅપ કરો. ત્યાં આઉટલાઇન હશે. તેના પર બે વાર ટૅપ કરો.]]></string>
   <string name="talkback_service_summary">મોટેથી બોલાતી આઇટમને સાંભળવા માટે સ્ક્રીન રીડરનો ઉપયોગ કરો</string>
-  <string name="talkback_preferences_title">SandFlyના સેટિંગ</string>
+  <string name="talkback_preferences_title">Meridianના સેટિંગ</string>
   <string name="tts_preferences_title">ટેક્સ્ટ ટૂ સ્પીચ</string>
   <string name="language_options">ભાષાઓ</string>
   <string name="spoken_language">બોલવામાં આવતી ભાષા</string>
@@ -13,7 +13,7 @@
   <string name="label_manager_summary_title">કસ્ટમ લેબલ મેનેજ કરો</string>
   <string name="label_manager_package_title">%1$s માટે લેબલ મેનેજ કરો</string>
   <string name="manage_label">લેબલ મેનેજ કરો</string>
-  <string name="label_manager_no_packages_message">હાલમાં કોઈ કસ્ટમ લેબલ નથી\n\n<b>કસ્ટમ લેબલ કેવી રીતે બનાવવું</b>\nનૅવિગેટ કરીને લેબલ વિનાની કોઈ છબી પર જાઓ અને SandFly મેનૂમાંથી કોઈ લેબલ ઉમેરો</string>
+  <string name="label_manager_no_packages_message">હાલમાં કોઈ કસ્ટમ લેબલ નથી\n\n<b>કસ્ટમ લેબલ કેવી રીતે બનાવવું</b>\nનૅવિગેટ કરીને લેબલ વિનાની કોઈ છબી પર જાઓ અને Meridian મેનૂમાંથી કોઈ લેબલ ઉમેરો</string>
   <string name="label_manager_timestamp_text">છેલ્લે સંશોધિત %1$s</string>
   <string name="search_mode_cancel">શોધ રદ કરી.</string>
   <string name="notification_type_status_started">પ્રારંભ કર્યુ</string>
@@ -69,7 +69,7 @@
   <string name="summary_pref_allow_frequent_content_change_announcement">ડ્રાઇવિંગના દિશાનિર્દેશો ડાઉનલોડ કરતી વખતે, તેનું પાલન કરતી વખતે અને વધુ કાર્યો કરતી વખતે અપડેટ શામેલ કરે છે. જ્યારે બંધ હોય, ત્યારે પણ તમને ઓછી વખત મોકલવામાં આવતી અપડેટ પ્રાપ્ત થશે.</string>
   <string name="title_pref_explore_by_touch">સ્પર્શ કરીને શોધખોળ કરો</string>
   <string name="title_pref_category_controls">નિયંત્રણો</string>
-  <string name="title_pref_category_reduce_latency_summary">આ સેટિંગ સ્ક્રીનને ટચ કર્યા પછી SandFlyને ઝડપથી પ્રતિસાદ આપતું બનાવે છે</string>
+  <string name="title_pref_category_reduce_latency_summary">આ સેટિંગ સ્ક્રીનને ટચ કર્યા પછી Meridianને ઝડપથી પ્રતિસાદ આપતું બનાવે છે</string>
   <string name="reset_latency_settings_title">વિલંબ માટેના બધા સેટિંગ રીસેટ કરો</string>
   <string name="title_pref_single_tap">સક્રિય કરવા માટે એક વાર ટૅપ કરો</string>
   <string name="summary_pref_single_tap">સક્રિય કરવા માટે ફોકસ કરેલી આઇટમ પર એકવાર ટૅપ કરો. બે વાર ટૅપિંગની સરખામણીમાં ઝડપી નૅવિગેશન.</string>
@@ -77,7 +77,7 @@
   <string name="pref_punctuation_title">વિરામચિહ્ન અને પ્રતીકો બોલો</string>
   <string name="title_pref_category_manage_gestures">સંકેતો</string>
   <string name="title_pref_manage_labels">કસ્ટમ લેબલ</string>
-  <string name="title_pref_category_context_menu">SandFly મેનુ</string>
+  <string name="title_pref_category_context_menu">Meridian મેનુ</string>
   <string name="title_pref_category_selector_menu">વાંચનના નિયંત્રણો</string>
   <string name="title_pref_category_navigation_menu">નૅવિગેટશનના વિકલ્પોમાં ફેરફાર કરો</string>
   <string name="title_pref_manage_keyboard_shortcuts">કીબોર્ડ શૉર્ટકટ</string>
@@ -87,7 +87,7 @@
   <string name="title_pref_show_tos">સેવાની શરતો</string>
   <string name="title_pref_show_privacy_policy">પ્રાઇવસી પૉલિસી</string>
   <string name="title_pref_category_fingerprint_touch_shortcuts">ફિંગરપ્રિન્ટ સંકેતો</string>
-  <string name="title_pref_category_tutorial">SandFly ટ્યૂટૉરિઅલ</string>
+  <string name="title_pref_category_tutorial">Meridian ટ્યૂટૉરિઅલ</string>
   <string name="title_pref_category_help_no_tutorial">સહાય</string>
   <string name="title_pref_advanced_settings">વિગતવાર સેટિંગ</string>
   <string name="reset_gesture_settings_title">સંકેત માટેના સેટિંગને રીસેટ કરો</string>
@@ -105,7 +105,7 @@
   <string name="pref_verbosity_preset_change">%1$s શબ્દબહુલતા હવે સક્રિય છે.</string>
   <string name="pref_gesture_set_entry_0">0</string>
   <string name="pref_gesture_set_entry_1">1</string>
-  <string name="keycombo_keymap_changes_instruction_title">તમારો SandFly કીમૅપ અપડેટ કરો</string>
+  <string name="keycombo_keymap_changes_instruction_title">તમારો Meridian કીમૅપ અપડેટ કરો</string>
   <string name="keycombo_keymap_changes_activity_content">કીબોર્ડ શૉર્ટકટનો ઉપયોગ કરવાનું ચાલુ રાખવા માટે, સેટિંગમાં જઈને ક્લાસિક કીમૅપ પરથી ડિફૉલ્ટ કીમૅપ પર સ્વિચ કરો.
       &lt;br&gt;&lt;br&gt;&lt;b&gt;ડિફૉલ્ટ કીમૅપમાં જુદું શું છે?&lt;/b&gt;
       &lt;br&gt;&lt;br&gt;&lt;ul&gt;&lt;li&gt;તેમાં નૅવિગેશન અને વેબ નૅવિગેશન માટેની વધુ ક્રિયાઓ છે.&lt;/li&gt;
@@ -116,9 +116,9 @@
   <string name="keycombo_new_keymap_notification_dialog_negative_button">સેટિંગ</string>
   <string name="keycombo_new_keymap_notification_dialog_neutral_button">વધુ જાણો</string>
   <string name="keycombo_new_keymap_notification_dialog_title_for_classic_keymap">હવે ક્લાસિક કીમૅપને સપોર્ટ આપવામાં આવતો નથી</string>
-  <string name="keycombo_new_keymap_notification_dialog_message_for_classic_keymap">તમે હવે SandFly ડિફૉલ્ટ કીમૅપનો ઉપયોગ કરી રહ્યાં છો. બહેતર બનાવેલો નવો કીમૅપ પણ છે જેમાં ઘણા નવા આદેશો છે. મદદ કેન્દ્રમાં વધુ જાણો અથવા સેટિંગમાં નવા કીમૅપ પર સ્વિચ કરો.</string>
+  <string name="keycombo_new_keymap_notification_dialog_message_for_classic_keymap">તમે હવે Meridian ડિફૉલ્ટ કીમૅપનો ઉપયોગ કરી રહ્યાં છો. બહેતર બનાવેલો નવો કીમૅપ પણ છે જેમાં ઘણા નવા આદેશો છે. મદદ કેન્દ્રમાં વધુ જાણો અથવા સેટિંગમાં નવા કીમૅપ પર સ્વિચ કરો.</string>
   <string name="keycombo_new_keymap_notification_dialog_title_for_default_keymap">નવો કીમૅપ ઉપલબ્ધ છે</string>
-  <string name="keycombo_new_keymap_notification_dialog_message_for_default_keymap">બહેતર બનાવેલો નવો SandFly કીમૅપ ઘણા નવા આદેશો ઉમેરે છે. મદદ કેન્દ્રમાં વધુ જાણો અથવા સેટિંગમાં નવા કીમૅપ પર સ્વિચ કરો.</string>
+  <string name="keycombo_new_keymap_notification_dialog_message_for_default_keymap">બહેતર બનાવેલો નવો Meridian કીમૅપ ઘણા નવા આદેશો ઉમેરે છે. મદદ કેન્દ્રમાં વધુ જાણો અથવા સેટિંગમાં નવા કીમૅપ પર સ્વિચ કરો.</string>
   <string name="keycombo_warning_content_description">તમારી મૉડિફાયર કી વિશે વધુ માહિતી</string>
   <string name="keycombo_menu_category_select_keymap">કીમૅપ</string>
   <string name="keycombo_menu_select_keymap">એક કીમૅપ પસંદ કરો</string>
@@ -126,7 +126,7 @@
   <string name="keycombo_menu_view_system_keyboard_shortcuts">સિસ્ટમના કીબોર્ડ શૉર્ટકટ જુઓ</string>
   <string name="keycombo_menu_choose_trigger_modifier">મૉડિફાયર કી પસંદ કરો</string>
   <string name="keycombo_menu_alert_title_trigger_modifier">%1$sનો તમારી મૉડિફાયર કી તરીકે ઉપયોગ કરવો છે?</string>
-  <string name="keycombo_menu_alert_message_trigger_modifier">SandFly હાલમાં <xliff:g id="current_trigger_modifier" example="Alt">%1$s</xliff:g>નો મૉડિફાયર કી તરીકે ઉપયોગ કરે છે.</string>
+  <string name="keycombo_menu_alert_message_trigger_modifier">Meridian હાલમાં <xliff:g id="current_trigger_modifier" example="Alt">%1$s</xliff:g>નો મૉડિફાયર કી તરીકે ઉપયોગ કરે છે.</string>
   <string name="keycombo_menu_alert_button_trigger_modifier">%1$sનો ઉપયોગ કરો</string>
   <string name="keycombo_menu_announce_new_trigger_modifier">સંશોધક કીને %1$s પર બદલવામાં આવી છે.</string>
   <string name="keycombo_menu_announce_active_keymap">%1$s હવે સક્રિય છે.</string>
@@ -182,12 +182,12 @@
   <string name="keycombo_menu_other_show_link_list">લિંકની સૂચિ બતાવો</string>
   <string name="keycombo_menu_other_show_control_list">નિયંત્રણોની સૂચિ બતાવો</string>
   <string name="keycombo_menu_other_show_table_list">ટેબલની સૂચિ બતાવો</string>
-  <string name="keycombo_menu_other_talkback_context_menu">SandFly મેનુ બતાવો</string>
+  <string name="keycombo_menu_other_talkback_context_menu">Meridian મેનુ બતાવો</string>
   <string name="keycombo_menu_other_custom_actions">ક્રિયાઓ બતાવો</string>
   <string name="keycombo_menu_other_language_options">ઇન્સ્ટૉલ કરેલ ભાષાઓ બતાવો</string>
   <string name="keycombo_menu_other_copy_last_spoken_phrase">છેલ્લે બોલવામાં આવેલો શબ્દસમૂહ કૉપિ કરો</string>
   <string name="keycombo_menu_other_open_tts_settings">ટેક્સ્ટ ટૂ સ્પીચ સેટિંગ ખોલો</string>
-  <string name="keycombo_menu_other_open_talkback_settings">SandFly સેટિંગ ખોલો</string>
+  <string name="keycombo_menu_other_open_talkback_settings">Meridian સેટિંગ ખોલો</string>
   <string name="keycombo_menu_other_cycle_typing_echo">લખાણ પડઘાની સાઇકલ</string>
   <string name="keycombo_menu_other_show_keyboard_shortcuts_dialog">કીબોર્ડ શૉર્ટકટની સૂચિ બતાવો</string>
   <string name="keycombo_menu_category_web">વેબ નૅવિગેશન ક્રિયાઓ</string>
@@ -286,7 +286,7 @@
   <string name="pref_node_desc_order_title">આઇટમ વિગતોનો ક્રમ</string>
   <string name="pref_time_feedback_format_title">સમયનું ફૉર્મેટ</string>
   <string name="title_pref_latency_reduction">વિલંબ ઘટાડો</string>
-  <string name="talkback_latency_reduction_summary">સ્ક્રીનને ટચ કર્યા પછી SandFly ઝડપથી પ્રતિસાદ આપે તેવું કરો</string>
+  <string name="talkback_latency_reduction_summary">સ્ક્રીનને ટચ કર્યા પછી Meridian ઝડપથી પ્રતિસાદ આપે તેવું કરો</string>
   <string name="summary_pref_intonation">ડિલીટ કરવામાં આવેલા અક્ષરો ઊંચા તીવ્રતાવાળા અવાજમાં બોલો</string>
   <string name="title_pref_speech_footer">કોઈપણ સ્ક્રીનમાંથી ઍક્સેસિબિલિટી વોલ્યુમ બદલવા માટે, સ્ક્રીન પર 1 આંગળી પકડી રાખો અને વોલ્યુમ અપ અથવા વોલ્યુમ ડાઉન કી દબાવો.</string>
   <string name="title_pref_vibration">વાઇબ્રેશન ફીડબેક</string>
@@ -308,11 +308,11 @@
   <string name="title_pref_log_overlay">ડિબગ લૉગ ઓવરલેની સુવિધા ચાલુ કરો</string>
   <string name="title_pref_typing_confirmation">ટાઇપિંગ પદ્ધતિ</string>
   <string name="title_pref_typing_long_tap_duration">ટાઇપ કરતી વખતે આટલો સમય ટચ કરીને થોડીવાર દબાવી રાખો</string>
-  <string name="message_pref_touch_explore_latency">ટૂંકા વિલંબથી તમે કીબોર્ડને સ્પર્શ કરો તે પછી SandFly વહેલા બોલે છે.\n\nવિલંબ પસંદ કરો</string>
+  <string name="message_pref_touch_explore_latency">ટૂંકા વિલંબથી તમે કીબોર્ડને સ્પર્શ કરો તે પછી Meridian વહેલા બોલે છે.\n\nવિલંબ પસંદ કરો</string>
   <string name="title_pref_auto_image_captioning">ઑટોમૅટિક વર્ણનો</string>
   <string name="title_pref_gemini_settings">Geminiના સેટિંગ</string>
   <string name="title_pref_gemini_enabled">Gemini વૉઇસ આદેશો</string>
-  <string name="title_pref_category_automatic_description_summary">તમે SandFly મેનૂમાં જઈને \“છબીનું વર્ણન કરો\” પસંદ કરો, પછી AI છબીના વિગતવાર વર્ણનો મેળવો.\n\nજ્યારે તમે કોઈ છબી કે આઇકન પર ફોકસ કરો છો, ત્યારે તમને ઑટોમૅટિક વર્ણનોની સુવિધા પણ મળી શકે છે. કોઈ ઇન્ટરનેટ કનેક્શન વિના પણ ઑટોમૅટિક વર્ણનોની સુવિધા કામ કરે છે.</string>
+  <string name="title_pref_category_automatic_description_summary">તમે Meridian મેનૂમાં જઈને \“છબીનું વર્ણન કરો\” પસંદ કરો, પછી AI છબીના વિગતવાર વર્ણનો મેળવો.\n\nજ્યારે તમે કોઈ છબી કે આઇકન પર ફોકસ કરો છો, ત્યારે તમને ઑટોમૅટિક વર્ણનોની સુવિધા પણ મળી શકે છે. કોઈ ઇન્ટરનેટ કનેક્શન વિના પણ ઑટોમૅટિક વર્ણનોની સુવિધા કામ કરે છે.</string>
   <string name="title_pref_icon_detection">આઇકનના ઑટોમૅટિક વર્ણનો</string>
   <string name="title_pref_image_description">છબીના ઑટોમૅટિક વર્ણનો</string>
   <string name="title_pref_text_recognition">છબીઓમાંની ટેક્સ્ટ માટેના ઑટોમૅટિક વર્ણનો</string>
@@ -344,8 +344,8 @@
   <string name="summary_pref_gemini_support_disabled">Gemini બંધ છે</string>
   <string name="screen_dimmed">સ્ક્રીન છુપાવી</string>
   <string name="screen_brightness_restored">સ્ક્રીન બતાવી રહ્યાં છીએ</string>
-  <string name="screen_dimming_exit_instruction_line1">SandFly ઍક્સેસિબિલિટી સેવાએ સ્ક્રીનને છુપાવી છે</string>
-  <string name="screen_dimming_exit_instruction_line2">આને બદલવા માટે, SandFly મેનૂ ખોલવા માટે <xliff:g id="gesture" example="tap with 3 fingers">%1$s</xliff:g>, \"<xliff:g id="menu item" example="show screen">%2$s</xliff:g>\" પસંદ કરો, પછી બે વાર ટૅપ કરો.</string>
+  <string name="screen_dimming_exit_instruction_line1">Meridian ઍક્સેસિબિલિટી સેવાએ સ્ક્રીનને છુપાવી છે</string>
+  <string name="screen_dimming_exit_instruction_line2">આને બદલવા માટે, Meridian મેનૂ ખોલવા માટે <xliff:g id="gesture" example="tap with 3 fingers">%1$s</xliff:g>, \"<xliff:g id="menu item" example="show screen">%2$s</xliff:g>\" પસંદ કરો, પછી બે વાર ટૅપ કરો.</string>
   <string name="shortcut_title_basic_navigation">મૂળભૂત નૅવિગેશન</string>
   <string name="shortcut_title_system_actions">સિસ્ટમની ઍક્શન</string>
   <string name="shortcut_title_reading_control">વાંચન</string>
@@ -373,7 +373,7 @@
   <string name="shortcut_notifications">નોટિફિકેશન</string>
   <string name="shortcut_quick_settings">ઝડપી સેટિંગ</string>
   <string name="shortcut_show_custom_actions">કસ્ટમ ક્રિયાઓ બતાવો</string>
-  <string name="shortcut_talkback_breakout">SandFly મેનૂ ખોલો</string>
+  <string name="shortcut_talkback_breakout">Meridian મેનૂ ખોલો</string>
   <string name="shortcut_pause_or_resume_feedback">સ્પીચને થોભાવો અથવા તેને ફરી શરૂ કરો</string>
   <string name="shortcut_toggle_voice_feedback">સ્પીચ ચાલુ અથવા બંધ કરો</string>
   <string name="shortcut_read_from_top">ટોચથી વાંચો</string>
@@ -387,10 +387,10 @@
   <string name="shortcut_perform_click_action">સક્રિય કરો</string>
   <string name="shortcut_perform_double_click_action">બે વાર ક્લિક કરો</string>
   <string name="shortcut_perform_long_click_action">ટચ કરીને થોડીવાર દબાવી રાખો</string>
-  <string name="talkback_menu_title">SandFly મેનૂ</string>
+  <string name="talkback_menu_title">Meridian મેનૂ</string>
   <string name="talkback_menu_close_button_text">@string/close_string</string>
   <string name="talkback_menu_more_options_text">સેટઅપ પૂર્ણ કર્યા પછી અથવા તમારા ડિવાઇસને અનલૉક કર્યા પછી, મેનૂના વધુ વિકલ્પો ઉપલબ્ધ થશે</string>
-  <string name="talkback_menu_title_content_description">SandFly મેનૂ. SandFly મેનૂમાં વિકલ્પોની શોધખોળ કરવા માટે જમણે સ્વાઇપ કરો.\n\nટ્યૂટૉરિઅલ પર પાછા ફરવા માટે, તમારી સ્ક્રીનની કિનારીએથી ડાબે અથવા જમણે સ્વાઇપ કરવા માટે 2 આંગળીઓનો ઉપયોગ કરો.</string>
+  <string name="talkback_menu_title_content_description">Meridian મેનૂ. Meridian મેનૂમાં વિકલ્પોની શોધખોળ કરવા માટે જમણે સ્વાઇપ કરો.\n\nટ્યૂટૉરિઅલ પર પાછા ફરવા માટે, તમારી સ્ક્રીનની કિનારીએથી ડાબે અથવા જમણે સ્વાઇપ કરવા માટે 2 આંગળીઓનો ઉપયોગ કરો.</string>
   <string name="shortcut_show_language_options">બોલાયેલી ભાષા બદલો</string>
   <string name="shortcut_select_next_setting">વાંચનનું આગલું નિયંત્રણ</string>
   <string name="shortcut_select_previous_setting">વાંચનનું પાછલું નિયંત્રણ</string>
@@ -464,7 +464,7 @@
   <string name="title_show_screen_search">સ્ક્રીન પર શોધો</string>
   <string name="title_show_voice_commands">વૉઇસ આદેશો</string>
   <string name="title_show_keyboard_shortcuts">કીબોર્ડ શૉર્ટકટ</string>
-  <string name="talkback_show_talkback_settings">SandFlyના સેટિંગ</string>
+  <string name="talkback_show_talkback_settings">Meridianના સેટિંગ</string>
   <string name="title_granularity_default">ડિફૉલ્ટ નૅવિગેશન</string>
   <string name="title_action_dismiss">છોડી દો</string>
   <string name="title_action_expand">વિસ્તાર કરો</string>
@@ -482,15 +482,15 @@
   <string name="summary_granularity">અક્ષર, શબ્દ લાઇન તથા અન્ય વિકલ્પો અનુસાર વાંચો</string>
   <string name="summary_read_from_top">ઉપરથી શરૂ કરીને, સ્ક્રીન પરની બધી આઇટમ વાંચો</string>
   <string name="summary_read_from_current">ફોકસ કરેલી આઇટમથી શરૂ કરીને, સ્ક્રીન પરની બધી આઇટમ વાંચો</string>
-  <string name="summary_copy_last_spoken_phrase">SandFly દ્વારા બોલવામાં આવેલો છેલ્લો શબ્દસમૂહ ક્લિપબોર્ડ પર કૉપિ કરો, જેથી તમે ટેક્સ્ટ પેસ્ટ કરી શકો</string>
-  <string name="summary_spell_last_spoken_phrase">SandFly દ્વારા બોલવામાં આવેલા છેલ્લા શબ્દસમૂહના દરેક અક્ષરો લખો</string>
-  <string name="summary_repeat_last_spoken_phrase">SandFly દ્વારા બોલવામાં આવેલા છેલ્લા શબ્દસમૂહને ફરીથી સાંભળો</string>
+  <string name="summary_copy_last_spoken_phrase">Meridian દ્વારા બોલવામાં આવેલો છેલ્લો શબ્દસમૂહ ક્લિપબોર્ડ પર કૉપિ કરો, જેથી તમે ટેક્સ્ટ પેસ્ટ કરી શકો</string>
+  <string name="summary_spell_last_spoken_phrase">Meridian દ્વારા બોલવામાં આવેલા છેલ્લા શબ્દસમૂહના દરેક અક્ષરો લખો</string>
+  <string name="summary_repeat_last_spoken_phrase">Meridian દ્વારા બોલવામાં આવેલા છેલ્લા શબ્દસમૂહને ફરીથી સાંભળો</string>
   <string name="summary_perform_screen_search">સ્ક્રીન પર જોઈતી ટેક્સ્ટ શોધવા માટે કોઈ શોધ શબ્દ દાખલ કરો</string>
-  <string name="summary_voice_commands">તમારા વૉઇસ વડે SandFlyનું નિયંત્રણ કરો</string>
+  <string name="summary_voice_commands">તમારા વૉઇસ વડે Meridianનું નિયંત્રણ કરો</string>
   <string name="summary_show_hide_screen">તમે સાર્વજનિક સ્થાનો પર હો ત્યારે તમારી સ્ક્રીન અન્ય લોકો જોઈ ન શકે તે માટે ડિસ્પ્લે છુપાવો. સ્ક્રીનને છુપાવ્યા પછી, તેને સામાન્ય સ્થિતિમાં પાછી લાવો.</string>
   <string name="summary_control_speak_time">જ્યારે તમે સ્ક્રીન ચાલુ કરો ત્યારે સમય મોટેથી બોલીને જણાવવામાં આવે કે નહીં તે બદલો</string>
   <string name="summary_show_keyboard_shortcuts_preferences">કીબોર્ડ શૉર્ટકટની સૂચિ ખોલો</string>
-  <string name="summary_talkback_preferences">SandFlyના સેટિંગ ખોલો</string>
+  <string name="summary_talkback_preferences">Meridianના સેટિંગ ખોલો</string>
   <string name="summary_system_actions">\'બધી ઍપ\' અને \'ઝડપી સેટિંગ\' પર જાઓ</string>
   <string name="summary_tts_settings">ટેક્સ્ટ ટૂ સ્પીચ સેટિંગ ખોલો</string>
   <string name="not_editable">ફેરફાર કરી શકાતો નથી</string>
@@ -530,21 +530,21 @@
   <string name="summary_row">ટેબલમાં એક પંક્તિ પરથી બીજી પર જાઓ</string>
   <string name="summary_column">ટેબલમાં એક કૉલમ પરથી બીજા પર જાઓ</string>
   <string name="summary_granularity_default">એક સમયે માત્ર એક આઇટમ વાંચો</string>
-  <string name="summary_speech_rate">SandFlyની બોલવાની ઝડપ બદલો</string>
+  <string name="summary_speech_rate">Meridianની બોલવાની ઝડપ બદલો</string>
   <string name="summary_selector_menu_verbosity">કી, વપરાશ માટેની હિન્ટ વગેરેને મોટેથી વાંચવામાં આવે કે નહીં તે બદલો</string>
   <string name="summary_selector_menu_punctuation">વિરામચિહ્ન અને પ્રતીકો મોટેથી વાંચવામાં આવે કે નહીં તે બદલો</string>
   <string name="summary_language">ઉપલબ્ધ ટેક્સ્ટ ટૂ સ્પીચ ભાષાઓમાંથી બોલાતી ભાષા બદલો</string>
   <string name="summary_sound_feedback">તમે નૅવિગેટ કરો એ વખતે સાઉન્ડ ઇફેક્ટ સાંભળો, જેમ કે કોઈ ક્રિયા કન્ફર્મ કરવા માટે બીપ</string>
   <string name="summary_vibration_feedback">કોઈ આઇટમ પસંદ કરવા જેવી ક્રિયાઓ માટે વાઇબ્રેશન અનુભવો. આને કારણે ઍપ કે સિસ્ટમમાંથી આવતા વાઇબ્રેશન પર અસર થતી નથી.</string>
   <string name="summary_hide_screen">ડિસ્પ્લેને છુપાવો જેથી તમારી સ્ક્રીન અન્ય લોકોને ન દેખાય</string>
-  <string name="summary_audio_ducking">SandFly બોલે, ત્યારે ડિવાઇસમાં વાગી રહેલા અન્ય ઑડિયોનું વૉલ્યૂમ ઓછું કરો</string>
+  <string name="summary_audio_ducking">Meridian બોલે, ત્યારે ડિવાઇસમાં વાગી રહેલા અન્ય ઑડિયોનું વૉલ્યૂમ ઓછું કરો</string>
   <string name="summary_support_scroll_seq">આગળ અથવા પાછળ સ્ક્રોલ કરો</string>
   <string name="summary_support_change_a11y_volume">ઍક્સેસિબિલિટીનું વૉલ્યૂમ વધારો કે ઘટાડો</string>
   <string name="summary_screen_overview">ક્રિયા બટન વડે સ્ક્રીનનો સારાંશ આપો</string>
   <string name="summary_screen_overview_no_actions">સ્ક્રીન પરના કન્ટેન્ટનો સારાંશ સાંભળો</string>
   <string name="summary_image_caption">પસંદ કરેલી છબીમાંની ટેક્સ્ટ અને આઇકન બોલો</string>
   <string name="summary_typo_suggestions">જ્યારે કર્સર કોઈ ખોટી જોડણીવાળા શબ્દ પર હોય, ત્યારે જોડણીનું સૂચન બતાવે છે</string>
-  <string name="summary_cache_keyboard_keys">જ્યારે તમે ટાઇપ કરો છો ત્યારે વિલંબ ઘટાડવા માટે SandFly ઘોષણાઓને પહેલેથી લોડ કરે છે</string>
+  <string name="summary_cache_keyboard_keys">જ્યારે તમે ટાઇપ કરો છો ત્યારે વિલંબ ઘટાડવા માટે Meridian ઘોષણાઓને પહેલેથી લોડ કરે છે</string>
   <string name="summary_cache_keyboard_keys_disabled">આ સુવિધાનો ઉપયોગ કરવા માટે, Google ટેક્સ્ટ ટૂ સ્પીચનો ઉપયોગ કરો</string>
   <string name="title_pref_shortcut_up">ઉપર સ્વાઇપ કરો</string>
   <string name="title_pref_shortcut_up_xr">બીજી હથેળીને અંદરની તરફ વાળો, પિન્ચ કરો અને ઉપરની તરફ સ્વાઇપ કરો</string>
@@ -644,7 +644,7 @@
   <string name="label_dialog_text">આ ઘટક માટે લેબલ તરીકે ઉપયોગમાં લેવાની ટેક્સ્ટ દાખલ કરો\nઆંતરિક દૃશ્ય નામ: %1$s</string>
   <string name="label_dialog_edit_hint">લેબલ ટેક્સ્ટ</string>
   <string name="label_import">કસ્ટમ લેબલ્સ આયાત કરો</string>
-  <string name="label_import_dialog_title">SandFly પર કસ્ટમ લેબલ આયાત કરો</string>
+  <string name="label_import_dialog_title">Meridian પર કસ્ટમ લેબલ આયાત કરો</string>
   <string name="label_import_dialog_message">વિસંગતિની સ્થિતિમાં તમે અસ્તિત્વમાંના લેબલોને ઓવરરાઇડ કરવા કે છોડવા માગો છો તે પસંદ કરો</string>
   <string name="label_import_dialog_skip">છોડો</string>
   <string name="label_import_dialog_override">ઓવરરાઇડ કરો</string>
@@ -657,7 +657,7 @@
   <string name="label_choose_app_to_import">લેબલોની આયાત કરવા માટે ઍપ્લિકેશન પસંદ કરો:</string>
   <string name="label_choose_app_to_export">લેબલ્સને નિકાસ કરવા માટે ઍપ્લિકેશન પસંદ કરો:</string>
   <string name="dialog_title_dim_screen">સ્ક્રીન છુપાવીએ?</string>
-  <string name="dialog_message_dim_screen">આ પ્રાઇવસીને બહેતર બનાવવા માટે ડિસ્પ્લેને બંધ કરે છે. ડિસ્પ્લેને ફરીથી ચાલુ કરવા માટેના મેસેજ અથવા SandFly જેવી ઍક્સેસિબિલિટી સુવિધાઓ માટેના મેનૂ જેવું અમુક કન્ટેન્ટ હજી પણ બતાવવામાં આવી શકે છે.</string>
+  <string name="dialog_message_dim_screen">આ પ્રાઇવસીને બહેતર બનાવવા માટે ડિસ્પ્લેને બંધ કરે છે. ડિસ્પ્લેને ફરીથી ચાલુ કરવા માટેના મેસેજ અથવા Meridian જેવી ઍક્સેસિબિલિટી સુવિધાઓ માટેના મેનૂ જેવું અમુક કન્ટેન્ટ હજી પણ બતાવવામાં આવી શકે છે.</string>
   <string name="button_disable_all_events">બધીને અક્ષમ કરો</string>
   <string name="button_enable_all_events">બધીને સક્ષમ કરો</string>
   <string name="dialog_title_disable_exploration">સ્પર્શ કરીને શોધખોળ કરવું અક્ષમ કરીએ?</string>
@@ -674,7 +674,7 @@
   <string name="dialog_title_diagnosis_mode">શું નિદાન સંબંધિત મોડ ચાલુ કરીએ?</string>
   <string name="dialog_message_diagnosis_mode">નિદાન સંબંધિત મોડ ડિબગીંગમાં સહાય કરે છે.  સ્ક્રીન પરના કન્ટેન્ટને સિસ્ટમ લૉગ પર કૅપ્ચર કરવા માટે, નિદાન સંબંધિત મોડ 4 આંગળી વડે કરેલા સંકેત આધારિત ટૅપને ઓવરરાઇડ કરે છે.  સ્ક્રીન પરના કન્ટેન્ટમાં વ્યક્તિગત માહિતી શામેલ હોઈ શકે છે. \n\n શું તમે નિદાન સંબંધિત મોડ ચાલુ કરવા માગો છો?</string>
   <string name="title_request_phone_permission">ફોનના ઍક્સેસની મંજૂરી આપીએ?</string>
-  <string name="message_request_phone_permission">જ્યારે તમે કોઈ કૉલ પર હો, ત્યારે આ SandFlyને ઘોષણાઓ ઓછી કરવામાં સહાય કરે છે</string>
+  <string name="message_request_phone_permission">જ્યારે તમે કોઈ કૉલ પર હો, ત્યારે આ Meridianને ઘોષણાઓ ઓછી કરવામાં સહાય કરે છે</string>
   <string name="continue_button">આગળ વધો</string>
   <string name="links">લિંક</string>
   <string name="start_of_page">પાછળની કોઈ %1$s નથી</string>
@@ -729,7 +729,7 @@
   <string name="title_pref_selector_audio_focus">ઑડિયો ઘટાડવો</string>
   <string name="title_pref_support_scroll_seq">સ્ક્રોલ કરો</string>
   <string name="title_pref_a11y_volume">ઍક્સેસિબિલિટી વૉલ્યૂમ</string>
-  <string name="message_pref_touch_focus_latency">વિલંબ ઓછો હોય, તો તમે સ્ક્રીનને ટચ કરો તે પછી SandFly વહેલું બોલે છે</string>
+  <string name="message_pref_touch_focus_latency">વિલંબ ઓછો હોય, તો તમે સ્ક્રીનને ટચ કરો તે પછી Meridian વહેલું બોલે છે</string>
   <string name="message_pref_typing_method_prefix">ટાઇપ કરતી વખતે ઓછામાં ઓછા વિલંબ માટે, \"કોઈપણ કી પસંદ કરવા માટે તેને આંગળીથી દબાવી રાખો, પછી ઉપાડી લો\" પસંદ કરો</string>
   <string name="title_pref_talkback_speech_rate">સ્પીચ રેટ</string>
   <string name="title_pref_selector_adjustable_widget_slider">સ્લાઇડરની ગોઠવણી કરો</string>
@@ -758,13 +758,13 @@
   <string name="msg_matches_found">{matches,plural, =0{આ સ્ક્રીન પર કોઈ મેળ ઉપલબ્ધ નથી}=1{# મેળ}one{# મેળ}other{# મેળ}}</string>
   <string name="msg_no_matches">આ સ્ક્રીન પર કોઈ મેળ ઉપલબ્ધ નથી</string>
   <string name="dialog_title_continuous_reading_mode">\'વાંચન સતત ચાલુ રાખો\' સુવિધાની કામ કરવાની રીત</string>
-  <string name="dialog_message_continuous_reading_mode">\"ઉપરથી વાંચો\" કે \"ફોકસ કરેલી આઇટમમાંથી વાંચો\"માંથી કોઈ એકને પસંદ કરીને ટેક્સ્ટ વાંચવામાં આવી રહી હોય એ દરમિયાન તમે આગલી કે પાછલી આઇટમ પર હજી પણ નૅવિગેટ કરી શકો છો. આ સુવિધા વડે તમે સરળતાથી પાછળ જઈ શકો છો કે છોડીને આગળ વધી શકો છો.\n\nSandFlyના બોલવા દરમિયાન વૉલ્યૂમમાં વધઘટ કરવા માટે, વૉલ્યૂમ વધારવાની કે વૉલ્યૂમ ઘટાડવાની કી દબાવો.</string>
+  <string name="dialog_message_continuous_reading_mode">\"ઉપરથી વાંચો\" કે \"ફોકસ કરેલી આઇટમમાંથી વાંચો\"માંથી કોઈ એકને પસંદ કરીને ટેક્સ્ટ વાંચવામાં આવી રહી હોય એ દરમિયાન તમે આગલી કે પાછલી આઇટમ પર હજી પણ નૅવિગેટ કરી શકો છો. આ સુવિધા વડે તમે સરળતાથી પાછળ જઈ શકો છો કે છોડીને આગળ વધી શકો છો.\n\nMeridianના બોલવા દરમિયાન વૉલ્યૂમમાં વધઘટ કરવા માટે, વૉલ્યૂમ વધારવાની કે વૉલ્યૂમ ઘટાડવાની કી દબાવો.</string>
   <string name="always_show_this_message_label">આ મેસેજ હંમેશાં બતાવો</string>
-  <string name="dialog_title_voice_commands">SandFlyને નિયંત્રિત કરવા માટે વૉઇસ આદેશોનો ઉપયોગ કરો</string>
-  <string name="dialog_message_voice_commands">તમે કહી શકો એવા કેટલાંક વાક્યો અહીં આપ્યા છે:\n\n• કૉપિ કરો\n• ફોકસ કરેલી આઇટમમાંથી વાંચો\n• શોધો [સાચવો]\n• બોલો [વધુ ઝડપથી]\n• SandFlyના સેટિંગ\n\nબધા વૉઇસ આદેશોની સૂચિ જોવા માટે \"<xliff:g example="help" id="voice_help_cmd">%1$s</xliff:g>\" કહો</string>
+  <string name="dialog_title_voice_commands">Meridianને નિયંત્રિત કરવા માટે વૉઇસ આદેશોનો ઉપયોગ કરો</string>
+  <string name="dialog_message_voice_commands">તમે કહી શકો એવા કેટલાંક વાક્યો અહીં આપ્યા છે:\n\n• કૉપિ કરો\n• ફોકસ કરેલી આઇટમમાંથી વાંચો\n• શોધો [સાચવો]\n• બોલો [વધુ ઝડપથી]\n• Meridianના સેટિંગ\n\nબધા વૉઇસ આદેશોની સૂચિ જોવા માટે \"<xliff:g example="help" id="voice_help_cmd">%1$s</xliff:g>\" કહો</string>
   <string name="start_voice_command">વૉઇસ આદેશોનો ઉપયોગ કરો</string>
-  <string name="dialog_title_pass_through_mode">સિસ્ટમના સંકેતોનો ઉપયોગ કરવા માટે SandFlyના સંકેતો છોડો</string>
-  <string name="dialog_message_pass_through_mode">જ્યારે તમને કોઈ ઘંટડી સંભળાય, ત્યારે તમે SandFly દ્વારા સપોર્ટ આપવામાં આવતો ન હોય તેવા કોઈ સિસ્ટમ સંકેતનો ઉપયોગ કરી શકો છો. આને \'પાસ-થ્રૂ સંકેત\' કહેવામાં આવે છે.</string>
+  <string name="dialog_title_pass_through_mode">સિસ્ટમના સંકેતોનો ઉપયોગ કરવા માટે Meridianના સંકેતો છોડો</string>
+  <string name="dialog_message_pass_through_mode">જ્યારે તમને કોઈ ઘંટડી સંભળાય, ત્યારે તમે Meridian દ્વારા સપોર્ટ આપવામાં આવતો ન હોય તેવા કોઈ સિસ્ટમ સંકેતનો ઉપયોગ કરી શકો છો. આને \'પાસ-થ્રૂ સંકેત\' કહેવામાં આવે છે.</string>
   <string name="dialog_title_voice_input_download">વૉઇસ ઇનપુટનો ઉપયોગ કરવા માટે, Gboard અપડેટ કરો</string>
   <string name="dialog_message_voice_input_download">હવે જ્યારે પણ Gboard સક્રિય હોય, ત્યારે 2 આંગળી વડે બે વાર ટૅપ કરવાથી વૉઇસ ઇનપુટ ચાલુ થઈ શકે છે. આ સંકેતનો ઉપયોગ કરવા માટે, Gboardને લેટેસ્ટ વર્ઝન પર અપડેટ કરો.</string>
   <string name="label_update_gboard">Google Playમાં અપડેટ કરો</string>
@@ -777,7 +777,7 @@
   <string name="screen_search_hint_type_search_controls">નિયંત્રણોમાં શોધો</string>
   <string name="screen_search_hint_type_search_tables">ટેબલમાં શોધો</string>
   <string name="talkback_notification_channel_name">@string/talkback_label</string>
-  <string name="talkback_notification_channel_description">SandFly ની સૂચના ચેનલ</string>
+  <string name="talkback_notification_channel_description">Meridian ની સૂચના ચેનલ</string>
   <string name="speech_pitch_maximum">ઉચ્ચતમ સ્પીચની પિચ</string>
   <string name="speech_pitch_minimum">ન્યૂનતમ સ્પીચની પિચ</string>
   <string name="reset_speech_rate_and_pitch">સ્પીચ રેટ અને પિચ રીસેટ કરો</string>
@@ -791,12 +791,12 @@
   <string name="adjust_granularity_hint">એક સમયે એક જ %2$s વાંચવા માટે %1$s</string>
   <string name="adjust_typo_hint">સૂચનો માટે %1$s.</string>
   <string name="use_action_hint">ક્રિયા કરવા માટે બે વાર ટૅપ કરો</string>
-  <string name="no_adjust_setting_gesture">આનો ઉપયોગ કરવા માટે, SandFlyના સેટિંગ પર જાઓ અને \'<xliff:g example="selected setting next action">%1$s</xliff:g>\' માટે સંકેત ઉમેરો</string>
-  <string name="no_navigate_typo_gesture">આનો ઉપયોગ કરવા માટે, SandFly સેટિંગ પર જાઓ અને જોડણીની તપાસ માટે સંકેત ઉમેરો</string>
+  <string name="no_adjust_setting_gesture">આનો ઉપયોગ કરવા માટે, Meridianના સેટિંગ પર જાઓ અને \'<xliff:g example="selected setting next action">%1$s</xliff:g>\' માટે સંકેત ઉમેરો</string>
+  <string name="no_navigate_typo_gesture">આનો ઉપયોગ કરવા માટે, Meridian સેટિંગ પર જાઓ અને જોડણીની તપાસ માટે સંકેત ઉમેરો</string>
   <string name="use_spelling_suggestion_hint">ટેક્સ્ટ બદલવા માટે બે વાર ટૅપ કરો</string>
   <string name="screen_search_keyword_hint">કીવર્ડ %1$s છે</string>
-  <string name="screen_search_no_keyword_hint">હજી સુધી કોઈ કીવર્ડ નથી. કોઈ નવી શોધ શરૂ કરવા માટે, 3 આંગળી વડે ટૅપ કરીને દબાવી રાખો અથવા SandFly મેનૂમાંથી \'સ્ક્રીન પર શોધો\' સુવિધા ખોલો.</string>
-  <string name="screen_search_no_keyword_hint_pre_r">હજી સુધી કોઈ કીવર્ડ નથી. કોઈ નવી શોધ શરૂ કરવા માટે, પહેલાં ડાબી બાજુ પછી નીચેની બાજુ સ્વાઇપ કરો અથવા SandFly મેનૂમાંથી \'સ્ક્રીન પર શોધો\' સુવિધા ખોલો.</string>
+  <string name="screen_search_no_keyword_hint">હજી સુધી કોઈ કીવર્ડ નથી. કોઈ નવી શોધ શરૂ કરવા માટે, 3 આંગળી વડે ટૅપ કરીને દબાવી રાખો અથવા Meridian મેનૂમાંથી \'સ્ક્રીન પર શોધો\' સુવિધા ખોલો.</string>
+  <string name="screen_search_no_keyword_hint_pre_r">હજી સુધી કોઈ કીવર્ડ નથી. કોઈ નવી શોધ શરૂ કરવા માટે, પહેલાં ડાબી બાજુ પછી નીચેની બાજુ સ્વાઇપ કરો અથવા Meridian મેનૂમાંથી \'સ્ક્રીન પર શોધો\' સુવિધા ખોલો.</string>
   <string name="suggestions_window_available">સૂચનો ઉપલબ્ધ છે</string>
   <string name="suggestions_window_available_with_gesture">સૂચનો ઉપલબ્ધ છે. ઍક્સેસ કરવા માટે, %1$s</string>
   <string name="heads_up_window_available">નોટિફિકેશન ઉપલબ્ધ છે</string>
@@ -810,25 +810,25 @@
   <string name="training_finish_button">સમાપ્ત કરો</string>
   <string name="training_navigate_up">ઉપર નૅવિગેટ કરો</string>
   <string name="training_tip">ટિપ</string>
-  <string name="tv_training_overview_step_title">SandFlyની કાર્ય કરવાની રીત</string>
-  <string name="tv_training_overview_step_summary">SandFly એ Googleના TalkBack પર આધારિત સ્ક્રીન રીડર છે. તે સ્ક્રીન પરનું ટેક્સ્ટ મોટેથી વાંચે છે અને બોલીને પ્રતિસાદ આપે છે, જેથી તમે સ્ક્રીન જોયા વિના તમારા ડિવાઇસનો ઉપયોગ કરી શકો.\n\nSandFly ચાલુ હોય ત્યારે, સ્ક્રીન પર પસંદ કરેલી આઇટમ મોટેથી બોલવામાં આવે છે, ક્યારેક વધારાની માહિતી અથવા સંદર્ભ સાથે.\n\nચાલુ રાખવા માટે પસંદ કરો દબાવો. પસંદ કરો બટન દિશા પૅડની મધ્યમાં છે, જે તમારા રિમોટની ઉપરના ભાગમાં આવેલું મોટું, ગોળ બટન છે.</string>
+  <string name="tv_training_overview_step_title">Meridianની કાર્ય કરવાની રીત</string>
+  <string name="tv_training_overview_step_summary">Meridian એ Googleના TalkBack પર આધારિત સ્ક્રીન રીડર છે. તે સ્ક્રીન પરનું ટેક્સ્ટ મોટેથી વાંચે છે અને બોલીને પ્રતિસાદ આપે છે, જેથી તમે સ્ક્રીન જોયા વિના તમારા ડિવાઇસનો ઉપયોગ કરી શકો.\n\nMeridian ચાલુ હોય ત્યારે, સ્ક્રીન પર પસંદ કરેલી આઇટમ મોટેથી બોલવામાં આવે છે, ક્યારેક વધારાની માહિતી અથવા સંદર્ભ સાથે.\n\nચાલુ રાખવા માટે પસંદ કરો દબાવો. પસંદ કરો બટન દિશા પૅડની મધ્યમાં છે, જે તમારા રિમોટની ઉપરના ભાગમાં આવેલું મોટું, ગોળ બટન છે.</string>
   <string name="tv_training_remote_step_title">તમારા રિમોટનો ઉપયોગ કરવા વિશે</string>
   <string name="tv_training_remote_step_summary">તમારા રિમોટની સૌથી ઉપર આવેલા ગોળાકાર ડિરેક્શનલ બટનનો ઉપયોગ કરીને સ્ક્રીનની આસપાસ ખસેડો. કંઈક પસંદ કરવા માટે, તમારા રિમોટની સૌથી ઉપર આવેલા ડિરેક્શનલ બટનની મધ્યમાં દબાવો.\n\nડાબી બાજુની બીજી પંક્તિમાં, તમને પાછળ જવા માટેનું બટન મળશે. વૉઇસથી Assistantની સુવિધા આપતું બટન રિમોટની જમણી બાજુએ મળશે.\n\nડાબી બાજુની ત્રીજી પંક્તિમાં, તમને હોમ બટન મળશે. મ્યૂટ બટન રિમોટની જમણી બાજુએ છે.\n\nડાબી બાજુની ચોથી પંક્તિમાં, તમને YouTubeનો શૉર્ટકટ મળશે. Netflix માટેનો શૉર્ટકટ રિમોટની જમણી બાજુએ છે.\n\nનીચેની પંક્તિમાં, બે નાના બટન છે. ડાબી બાજુએ આવેલું બટન, એ પાવર બટન છે. જમણી બાજુનું બટન ટીવીનું ઇનપુટ મેનૂ ખોલશે.\n\nવૉલ્યૂમ બટન રિમોટની જમણી બાજુએ આવેલા છે.\n\nચાલુ રાખવા માટે \'પસંદ કરો\' દબાવો.</string>
-  <string name="tv_training_shortcut_step_title">SandFlyનો શૉર્ટકટ</string>
-  <string name="tv_training_shortcut_step_summary">SandFlyનો શૉર્ટકટ ઍક્સેસ કરવા માટે, \'નીચે જાઓ\' અને \'પાછળ જાઓ\' બટનને એક સાથે દબાવો અને 3 સેકન્ડ માટે પકડી રાખો. આમ કરવાથી SandFly ચાલુ થશે અથવા તો બંધ થશે.\n\nતમે તમારા ટીવીના સેટિંગમાં જઈને પણ આ શૉર્ટકટ ઍક્સેસ કરી શકો છો.\n\nચાલુ રાખવા માટે \'પસંદ કરો\' દબાવો.</string>
-  <string name="new_feature_in_talkback_title">SandFlyમાં નવી સુવિધાઓ</string>
+  <string name="tv_training_shortcut_step_title">Meridianનો શૉર્ટકટ</string>
+  <string name="tv_training_shortcut_step_summary">Meridianનો શૉર્ટકટ ઍક્સેસ કરવા માટે, \'નીચે જાઓ\' અને \'પાછળ જાઓ\' બટનને એક સાથે દબાવો અને 3 સેકન્ડ માટે પકડી રાખો. આમ કરવાથી Meridian ચાલુ થશે અથવા તો બંધ થશે.\n\nતમે તમારા ટીવીના સેટિંગમાં જઈને પણ આ શૉર્ટકટ ઍક્સેસ કરી શકો છો.\n\nચાલુ રાખવા માટે \'પસંદ કરો\' દબાવો.</string>
+  <string name="new_feature_in_talkback_title">Meridianમાં નવી સુવિધાઓ</string>
   <string name="exit_tutorial_title">રિવ્યૂ કરવાનું સમાપ્ત થઈ ગયું?</string>
-  <string name="exit_tutorial_content">તમે SandFlyના સેટિંગમાં ગમે ત્યારે ટ્યૂટૉરિઅલ પર પાછા આવી શકો છો.</string>
-  <string name="exit_onboarding_content">તમે કોઈપણ સમયે નવી સુવિધાઓનો રિવ્યૂ કરવા માટે, SandFlyના સેટિંગમાં પાછા ફરી શકો છો.</string>
+  <string name="exit_tutorial_content">તમે Meridianના સેટિંગમાં ગમે ત્યારે ટ્યૂટૉરિઅલ પર પાછા આવી શકો છો.</string>
+  <string name="exit_onboarding_content">તમે કોઈપણ સમયે નવી સુવિધાઓનો રિવ્યૂ કરવા માટે, Meridianના સેટિંગમાં પાછા ફરી શકો છો.</string>
   <string name="keep_reviewing_tutorial_button">રિવ્યૂ કરવાનું ચાલુ રાખો</string>
-  <string name="welcome_to_updated_talkback_title">અપડેટ થયેલા SandFlyમાં આપનું સ્વાગત છે</string>
+  <string name="welcome_to_updated_talkback_title">અપડેટ થયેલા Meridianમાં આપનું સ્વાગત છે</string>
   <string name="navigation_heading">નૅવિગેશન</string>
   <string name="setting_selector_heading">વાંચનના નિયંત્રણો</string>
   <string name="new_shortcut_gesture_pause_or_play_media_text">વીડિયો અથવા મ્યુઝિકની ઍપમાં મીડિયા ચલાવવા કે થોભાવવા માટે, 2 આંગળી વડે બે વાર ટૅપ કરો. હમણાં જ અજમાવી જુઓ.</string>
   <string name="new_shortcut_gesture_pause_or_play_media_subtext">અન્ય ઍપ આ સંકેતનો ઉપયોગ ફોન કૉલનો જવાબ આપવા કે કૉલ સમાપ્ત કરવા જેવી વસ્તુઓ માટે કરી શકે છે. આ સંકેતની સુવિધા બધી ઍપમાં નથી હોતી.</string>
   <string name="new_shortcut_gesture_pause_media_announcement">મીડિયા થોભાવ્યું છે અથવા ચાલી રહ્યું છે. સામાન્ય રીતે, આ હાલનો વીડિયો અથવા મ્યુઝિક થોભાવશે અથવા ચલાવશે. ચાલુ રાખવા માટે જમણી બાજુ સ્વાઇપ કરો.</string>
-  <string name="new_shortcut_gesture_stop_speech_text">SandFlyને હંગામીરૂપે વાત કરવાથી રોકવા માટે, 2 આંગળી વડે ટૅપ કરો.</string>
-  <string name="new_shortcut_gesture_stop_speech_announcement">SandFly નું બોલવાનું બંધ થયું. સામાન્ય રીતે, આનાથી SandFly હાલમાં જે વાક્ય બોલી રહ્યું હોય તે બંધ થાય છે. ચાલુ રાખવા માટે જમણે સ્વાઇપ કરો.</string>
+  <string name="new_shortcut_gesture_stop_speech_text">Meridianને હંગામીરૂપે વાત કરવાથી રોકવા માટે, 2 આંગળી વડે ટૅપ કરો.</string>
+  <string name="new_shortcut_gesture_stop_speech_announcement">Meridian નું બોલવાનું બંધ થયું. સામાન્ય રીતે, આનાથી Meridian હાલમાં જે વાક્ય બોલી રહ્યું હોય તે બંધ થાય છે. ચાલુ રાખવા માટે જમણે સ્વાઇપ કરો.</string>
   <string name="new_shortcut_gesture_copy_text_text">ટેક્સ્ટ કૉપિ કરવા માટે, 3 આંગળી વડે બે વાર ટૅપ કરો.</string>
   <string name="new_shortcut_gesture_copy_text_announcement">ટેક્સ્ટ કૉપિ કરી. સામાન્ય રીતે, આ તમે પસંદ કરેલી ટેક્સ્ટને કૉપિ કરશે. ચાલુ રાખવા માટે જમણી બાજુ સ્વાઇપ કરો.</string>
   <string name="new_shortcut_gesture_paste_text_text">ટેક્સ્ટ પેસ્ટ કરવા માટે, 3 આંગળી વડે ત્રણ વાર ટૅપ કરો.</string>
@@ -838,27 +838,27 @@
   <string name="new_shortcut_gesture_selection_mode_text">ટેક્સ્ટ પસંદગી મોડ શરૂ અથવા બંધ કરવા માટે, 2 આંગળી વડે બે વાર ટૅપ કરીને દબાવી રાખો.</string>
   <string name="new_shortcut_gesture_selection_mode_on_announcement">પસંદગી મોડ ચાલુ અથવા બંધ છે. સામાન્ય રીતે, આ જ્યારે તમે ઇનપુટ ફીલ્ડની અંદર હો, ત્યારે ટેક્સ્ટ પસંદગી મોડ ચાલુ અથવા બંધ કરશે. ચાલુ રાખવા માટે જમણી બાજુ સ્વાઇપ કરો.</string>
   <string name="new_shortcut_gesture_reading_menu_text">વાંચનના નિયંત્રણોનો ઉપયોગ કરવા માટે, 3 આંગળી વડે ડાબે અથવા જમણે સ્વાઇપ કરો. તમે 3 આંગળી વડે ઉપર અથવા નીચે પણ સ્વાઇપ કરી શકો છો.</string>
-  <string name="new_shortcut_gesture_note">નોંધ: તમે તમારા સંકેતોમાંથી કેટલાક સંકેતોને કસ્ટમાઇઝ કર્યા છે, જેથી આ માહિતી કદાચ સચોટ ન પણ હોય. તમારા સંકેતો જોવા માટે, SandFlyના સેટિંગ પર જાઓ.</string>
-  <string name="welcome_to_android11_text">SandFlyનો ઝડપથી અને સરળતાથી ઉપયોગ કરવા માટે, નવા સંકેતો ઉમેરવામાં આવ્યા છે.\n\nઆ સ્ક્રીન પર, તમે નવા સંકેતો અજમાવી શકો છો. તમે SandFlyના સેટિંગમાં આ માહિતીનો રિવ્યૂ કરી શકો છો.</string>
-  <string name="new_gesture_notification_title">SandFly માં નવા હાવભાવ</string>
-  <string name="new_gesture_notification_content">નવા હાવભાવ સાથે SandFly નો ઝડપથી ઉપયોગ કેવી રીતે કરવો તે જાણવા માટે ટૅપ કરો.</string>
+  <string name="new_shortcut_gesture_note">નોંધ: તમે તમારા સંકેતોમાંથી કેટલાક સંકેતોને કસ્ટમાઇઝ કર્યા છે, જેથી આ માહિતી કદાચ સચોટ ન પણ હોય. તમારા સંકેતો જોવા માટે, Meridianના સેટિંગ પર જાઓ.</string>
+  <string name="welcome_to_android11_text">Meridianનો ઝડપથી અને સરળતાથી ઉપયોગ કરવા માટે, નવા સંકેતો ઉમેરવામાં આવ્યા છે.\n\nઆ સ્ક્રીન પર, તમે નવા સંકેતો અજમાવી શકો છો. તમે Meridianના સેટિંગમાં આ માહિતીનો રિવ્યૂ કરી શકો છો.</string>
+  <string name="new_gesture_notification_title">Meridian માં નવા હાવભાવ</string>
+  <string name="new_gesture_notification_content">નવા હાવભાવ સાથે Meridian નો ઝડપથી ઉપયોગ કેવી રીતે કરવો તે જાણવા માટે ટૅપ કરો.</string>
   <string name="dump_node_tree_description">નોડ ટ્રી લૉગ પર પ્રિન્ટ કરવામાં આવ્યું છે.</string>
   <string name="report_gesture_description">અહીં તાજેતરમાં કરાયેલા સંકેતો આપવામાં આવ્યા છે, કૃપા કરીને કયા સંકેત અયોગ્ય છે અને શું અપેક્ષિત છે તે જણાવો.</string>
-  <string name="update_welcome_talkback_16.1">SandFly સંબંધિત આ અપડેટ \'સ્ક્રીનનું વર્ણન કરો\' માટે વધુ ભાષાઓમાં સપોર્ટ અને ક્વૉલિટી સંબંધિત અન્ય સુધારણાઓ રજૂ કરે છે જે SandFlyનો ઉપયોગ કરવાનું સરળ બનાવે છે.\n\nઆગામી કેટલીક સ્ક્રીન પર તમે આ ફેરફારો વિશે વધુ જાણી શકશો.\n\nતમે પછીથી SandFlyના સેટિંગ &gt; SandFlyની નવી સુવિધાઓમાં જઈને આ માહિતીનો રિવ્યૂ કરી શકો છો.</string>
-  <string name="update_welcome_talkback_16.1_tts">SandFly સંબંધિત આ અપડેટ \'સ્ક્રીનનું વર્ણન કરો\' માટે વધુ ભાષાઓમાં સપોર્ટ અને ક્વૉલિટી સંબંધિત અન્ય સુધારણાઓ રજૂ કરે છે જે SandFlyનો ઉપયોગ કરવાનું સરળ બનાવે છે.\n\nઆગામી કેટલીક સ્ક્રીન પર તમે આ ફેરફારો વિશે વધુ જાણી શકશો.\n\nતમે પછીથી SandFlyના સેટિંગ અને ત્યારબાદ SandFlyની નવી સુવિધાઓમાં જઈને આ માહિતીનો રિવ્યૂ કરી શકો છો.</string>
+  <string name="update_welcome_talkback_16.1">Meridian સંબંધિત આ અપડેટ \'સ્ક્રીનનું વર્ણન કરો\' માટે વધુ ભાષાઓમાં સપોર્ટ અને ક્વૉલિટી સંબંધિત અન્ય સુધારણાઓ રજૂ કરે છે જે Meridianનો ઉપયોગ કરવાનું સરળ બનાવે છે.\n\nઆગામી કેટલીક સ્ક્રીન પર તમે આ ફેરફારો વિશે વધુ જાણી શકશો.\n\nતમે પછીથી Meridianના સેટિંગ &gt; Meridianની નવી સુવિધાઓમાં જઈને આ માહિતીનો રિવ્યૂ કરી શકો છો.</string>
+  <string name="update_welcome_talkback_16.1_tts">Meridian સંબંધિત આ અપડેટ \'સ્ક્રીનનું વર્ણન કરો\' માટે વધુ ભાષાઓમાં સપોર્ટ અને ક્વૉલિટી સંબંધિત અન્ય સુધારણાઓ રજૂ કરે છે જે Meridianનો ઉપયોગ કરવાનું સરળ બનાવે છે.\n\nઆગામી કેટલીક સ્ક્રીન પર તમે આ ફેરફારો વિશે વધુ જાણી શકશો.\n\nતમે પછીથી Meridianના સેટિંગ અને ત્યારબાદ Meridianની નવી સુવિધાઓમાં જઈને આ માહિતીનો રિવ્યૂ કરી શકો છો.</string>
   <string name="shortcut_for_dictation_title">વૉઇસ ટાઇપિંગ માટે શૉર્ટકટ</string>
   <string name="shortcut_for_dictation_content">Gboardનો ઉપયોગ કરતી વખતે, હવે તમે વૉઇસ ટાઇપિંગ શરૂ કરવા અથવા રોકવા માટે બે આંગળી વડે બે વાર ટૅપ કરી શકો છો.
 &lt;br&gt;
 &lt;br&gt;ખાતરી કરો કે તમારી પાસે &lt;a href=\"https://play.google.com/store/apps/details?id=com.google.android.inputmethod.latin\"&gt;Google Playના Gboard&lt;/a&gt;નું લેટેસ્ટ વર્ઝન હોય.</string>
   <string name="shortcut_for_dictation_content_without_google_play">જ્યારે Gboard સ્ક્રીન પર હોય, ત્યારે હવે તમે વૉઇસ ડિક્ટેશન શરૂ કરવા માટે બે આંગળી વડે બે વાર ટૅપ કરી શકો છો, પછી તેને રોકવા માટે બે આંગળી વડે બે વાર ટૅપ કરી શકો છો.</string>
   <string name="announcing_text_formatting_title">ટેક્સ્ટ ફૉર્મેટિંગની ઘોષણા કરવી</string>
-  <string name="announcing_text_formatting_header">હવે SandFly ટેક્સ્ટના ફૉર્મેટિંગમાં ફેરફારો જેમ કે બોલ્ડ, ઇટાલિક અને ટેક્સ્ટના રંગમાં ફેરફારોની ઘોષણા કરી શકશે. શરૂ કરવા માટે:</string>
-  <string name="announcing_text_formatting_option1">ફૉર્મેટિંગવાળી આઇટમ પર ફોકસ કરો, SandFly મેનૂ ખોલો અને \"ટેક્સ્ટ ફૉર્મેટિંગનું વર્ણન કરો\" પસંદ કરો અથવા</string>
+  <string name="announcing_text_formatting_header">હવે Meridian ટેક્સ્ટના ફૉર્મેટિંગમાં ફેરફારો જેમ કે બોલ્ડ, ઇટાલિક અને ટેક્સ્ટના રંગમાં ફેરફારોની ઘોષણા કરી શકશે. શરૂ કરવા માટે:</string>
+  <string name="announcing_text_formatting_option1">ફૉર્મેટિંગવાળી આઇટમ પર ફોકસ કરો, Meridian મેનૂ ખોલો અને \"ટેક્સ્ટ ફૉર્મેટિંગનું વર્ણન કરો\" પસંદ કરો અથવા</string>
   <string name="announcing_text_formatting_option2">ટેક્સ્ટ ફૉર્મેટિંગ માટે વાંચનનું નિયંત્રણ ઉમેરો, જે ફૉર્મેટિંગમાં ફેરફારોની ઘોષણા ચાલુ કે બંધ કરશે.</string>
   <string name="announcing_text_formatting_middle">જ્યારે તમે તેને અજમાવવા માટે તૈયાર હો, ત્યારે ફૉર્મેટ કરેલી ટેક્સ્ટનું ઉદાહરણ અહીં આપ્યું છે:</string>
   <string name="announcing_text_formatting_tail">જો તમે ફૉર્મેટ કરેલી ટેક્સ્ટની ઘોષણા કરવાની રીત બદલવા માગતા હો, તો તમે %1$s પર જઈ શકો છો.</string>
-  <string name="text_formatting_options_settings_path">SandFlyના સેટિંગ &gt; શબ્દબહુલતા &gt; ટેક્સ્ટ ફૉર્મેટિંગના વિકલ્પો</string>
-  <string name="text_formatting_options_settings_path_tts">SandFlyના સેટિંગ પછી શબ્દબહુલતા પછી ટેક્સ્ટ ફૉર્મેટિંગના વિકલ્પો</string>
+  <string name="text_formatting_options_settings_path">Meridianના સેટિંગ &gt; શબ્દબહુલતા &gt; ટેક્સ્ટ ફૉર્મેટિંગના વિકલ્પો</string>
+  <string name="text_formatting_options_settings_path_tts">Meridianના સેટિંગ પછી શબ્દબહુલતા પછી ટેક્સ્ટ ફૉર્મેટિંગના વિકલ્પો</string>
   <string name="announcing_text_formatiing_sample">આ ટેક્સ્ટ &lt;b&gt;bold&lt;/b&gt;માં છે, જે આત્મવિશ્વાસપૂર્ણ શાઉટ છે,
 &lt;br&gt;જ્યારે આ છે &lt;u&gt;underlined&lt;/u&gt;, એક ગણગણાટ, સંકોચ વિના.&lt;br&gt;
 &lt;br&gt;&lt;span style=\"background-color:#f08080;\"&gt;ગુલાબ તો લાલ છે&lt;/span&gt;, એક ક્લાસિક છે, સાચે જ,
@@ -869,33 +869,33 @@
 &lt;br&gt;
 &lt;br&gt;રંગો એક જીવંતપણું, આગવો દેખાવ ભરી દે છે,
 &lt;br&gt;&lt;font color=\"#db372d\"&gt;ભડકા જેવા લાલ&lt;/font&gt;થી માંડીને &lt;font color=\"#128937\"&gt;લીલાછમ લીલા&lt;/font&gt; રંગના સૌમ્ય સ્પર્શ સુધી.</string>
-  <string name="update_welcome_talkback_16.2">SandFlyની આ અપડેટમાં ભૌતિક કીબોર્ડ માટે નવું \"બહેતર કીમૅપ\", ટેક્સ્ટ ફૉર્મેટિંગની ઘોષણાઓ માટે સપોર્ટ અને સેટિંગનો ફરીથી ડિઝાઇન કરેલો લેઆઉટ રજૂ કરવામાં આવ્યો છે, આ ઉપરાંત SandFlyનો ઉપયોગ કરવાનું સરળ બનાવવા માટે અન્ય સુધારણાઓ પણ કરવામાં આવી છે.\n\nઆગલી કેટલીક સ્ક્રીનમાં આ ફેરફારો વિશે તમે વધુ જાણશો.\n\nતમે પછીથી SandFly સેટિંગ &gt; નવી સુવિધાઓમાંથી આ માહિતીનો રિવ્યૂ કરી શકશો.</string>
-  <string name="update_welcome_talkback_16.2_tts">SandFlyની આ અપડેટમાં શારીરિક કીબોર્ડ માટે નવું \"વધારેલું કીમૅપ\", ટેક્સ્ટ ફૉર્મેટિંગની ઘોષણાઓ માટે સપોર્ટ અને સેટિંગના લેઆઉટને ફરીથી ડિઝાઇન કરવાની સુવિધા રજૂ કરવામાં આવી છે, આ ઉપરાંત SandFlyનો ઉપયોગ કરવાનું સરળ બનાવવા માટે અન્ય સુધારણાઓ પણ કરવામાં આવી છે.\n\nઆગલી કેટલીક સ્ક્રીનમાં આ ફેરફારો વિશે તમે વધુ જાણશો.\n\nતમે પછીથી SandFly સેટિંગ પછી નવી સુવિધાઓમાંથી આ માહિતીનો રિવ્યૂ કરી શકશો.</string>
+  <string name="update_welcome_talkback_16.2">Meridianની આ અપડેટમાં ભૌતિક કીબોર્ડ માટે નવું \"બહેતર કીમૅપ\", ટેક્સ્ટ ફૉર્મેટિંગની ઘોષણાઓ માટે સપોર્ટ અને સેટિંગનો ફરીથી ડિઝાઇન કરેલો લેઆઉટ રજૂ કરવામાં આવ્યો છે, આ ઉપરાંત Meridianનો ઉપયોગ કરવાનું સરળ બનાવવા માટે અન્ય સુધારણાઓ પણ કરવામાં આવી છે.\n\nઆગલી કેટલીક સ્ક્રીનમાં આ ફેરફારો વિશે તમે વધુ જાણશો.\n\nતમે પછીથી Meridian સેટિંગ &gt; નવી સુવિધાઓમાંથી આ માહિતીનો રિવ્યૂ કરી શકશો.</string>
+  <string name="update_welcome_talkback_16.2_tts">Meridianની આ અપડેટમાં શારીરિક કીબોર્ડ માટે નવું \"વધારેલું કીમૅપ\", ટેક્સ્ટ ફૉર્મેટિંગની ઘોષણાઓ માટે સપોર્ટ અને સેટિંગના લેઆઉટને ફરીથી ડિઝાઇન કરવાની સુવિધા રજૂ કરવામાં આવી છે, આ ઉપરાંત Meridianનો ઉપયોગ કરવાનું સરળ બનાવવા માટે અન્ય સુધારણાઓ પણ કરવામાં આવી છે.\n\nઆગલી કેટલીક સ્ક્રીનમાં આ ફેરફારો વિશે તમે વધુ જાણશો.\n\nતમે પછીથી Meridian સેટિંગ પછી નવી સુવિધાઓમાંથી આ માહિતીનો રિવ્યૂ કરી શકશો.</string>
   <string name="new_settings_layout_title">સેટિંગનો નવો લેઆઉટ</string>
   <string name="new_settings_layout_text">સુવિધાઓ શોધવાનું સરળ બનાવવા માટે સેટિંગ ગ્રૂપ અપડેટ કરવામાં આવ્યા છે. સેટિંગની નવી કૅટેગરી પણ ઉપલબ્ધ છે, જેમ કે કીબોર્ડ સેટિંગ.</string>
   <string name="split_tap_everywhere_title">દરેક જગ્યાએ સ્પ્લિટ-ટૅપ</string>
   <string name="split_tap_everywhere_text">હવે તમે કીબોર્ડની બહાર પણ, આઇટમ સક્રિય કરવા માટે દરેક જગ્યાએ સ્પ્લિટ ટૅપનો ઉપયોગ કરી શકો છો. તેનો ઉપયોગ કરવા માટે, એક આંગળી વડે સ્ક્રીન પર શોધખોળ કરો, પછી પહેલી આંગળી ઉઠાવ્યા વિના, હાલમાં ફોકસ કરેલી આઇટમને સક્રિય કરવા માટે બીજી આંગળી વડે સ્ક્રીન પર ટૅપ કરો.</string>
   <string name="keyboard_enhanced_keymap_title">કીબોર્ડ: બહેતર કીમૅપ</string>
-  <string name="keyboard_enhanced_keymap_text">SandFly માં હવે ભૌતિક કીબોર્ડ માટે “બહેતર બનાવેલો કીમૅપ” છે, જેમાં ઘણા નવા આદેશો અને શૉર્ટકટ છે. તેમાં “બ્રાઉઝ મોડ” પણ છે, જે ભૌતિક કીબોર્ડ વાપરતા SandFly વપરાશકર્તાઓ માટે વેબ નેવિગેશન અને ક્રિયાપ્રતિક્રિયાને વધુ ઝડપી અને સરળ બનાવે છે. તમે <xliff:g id="settings_path">%1$s</xliff:g> માં “બહેતર બનાવેલો કીમૅપ” પર સ્વિચ કરી શકો છો.\n\nજો તમે બ્રેઇલ ડિસ્પ્લે વાપરતા હો, તો તમે તમારા બ્રેઇલ ડિસ્પ્લેથી સીધા જ કન્ટેન્ટમાં આગળ વધવા માટે બ્રાઉઝ મોડના નવા શૉર્ટકટ પણ વાપરી શકો છો. આ ફેરફાર માટે બ્રેઇલ ડિસ્પ્લેના કેટલાક શૉર્ટકટ બદલવામાં આવ્યા છે. તમે બ્રેઇલ ડિસ્પ્લેના બધા શૉર્ટકટની સૂચિ <xliff:g id="braille_display_settings_path">%2$s</xliff:g> માં જોઈ શકો છો.</string>
-  <string name="keyboard_shortcuts_link">SandFlyના સેટિંગ &gt; કીબોર્ડ શૉર્ટકટ</string>
-  <string name="keyboard_shortcuts_link_tts">SandFlyના સેટિંગ પછી કીબોર્ડ શૉર્ટકટ</string>
+  <string name="keyboard_enhanced_keymap_text">Meridian માં હવે ભૌતિક કીબોર્ડ માટે “બહેતર બનાવેલો કીમૅપ” છે, જેમાં ઘણા નવા આદેશો અને શૉર્ટકટ છે. તેમાં “બ્રાઉઝ મોડ” પણ છે, જે ભૌતિક કીબોર્ડ વાપરતા Meridian વપરાશકર્તાઓ માટે વેબ નેવિગેશન અને ક્રિયાપ્રતિક્રિયાને વધુ ઝડપી અને સરળ બનાવે છે. તમે <xliff:g id="settings_path">%1$s</xliff:g> માં “બહેતર બનાવેલો કીમૅપ” પર સ્વિચ કરી શકો છો.\n\nજો તમે બ્રેઇલ ડિસ્પ્લે વાપરતા હો, તો તમે તમારા બ્રેઇલ ડિસ્પ્લેથી સીધા જ કન્ટેન્ટમાં આગળ વધવા માટે બ્રાઉઝ મોડના નવા શૉર્ટકટ પણ વાપરી શકો છો. આ ફેરફાર માટે બ્રેઇલ ડિસ્પ્લેના કેટલાક શૉર્ટકટ બદલવામાં આવ્યા છે. તમે બ્રેઇલ ડિસ્પ્લેના બધા શૉર્ટકટની સૂચિ <xliff:g id="braille_display_settings_path">%2$s</xliff:g> માં જોઈ શકો છો.</string>
+  <string name="keyboard_shortcuts_link">Meridianના સેટિંગ &gt; કીબોર્ડ શૉર્ટકટ</string>
+  <string name="keyboard_shortcuts_link_tts">Meridianના સેટિંગ પછી કીબોર્ડ શૉર્ટકટ</string>
   <string name="keyboard_smart_browse_mode_title">કીબોર્ડ: સ્માર્ટ બ્રાઉઝ મોડ</string>
-  <string name="keyboard_smart_browse_mode_text">SandFlyનો સ્માર્ટ બ્રાઉઝ મોડ ફેરફાર કરવાના ફીલ્ડ પર બ્રાઉઝ મોડ બંધ કરે છે, જેથી જ્યારે તમે વેબ બ્રાઉઝ કરો ત્યારે તમને ભૌતિક કીબોર્ડ વડે ટાઇપ કરવામાં મદદ મળે. પછી જ્યારે તમે સીધા વેબ પર ફેરફાર ન કરી શકાય તેવા કોઈ ફીલ્ડ પર જાઓ, ત્યારે તે તેને ફરીથી ચાલુ કરે છે, જેથી તમે કાર્યક્ષમ રીતે બ્રાઉઝ કરવાનું ચાલુ રાખી શકો. તમે <xliff:g id="settings_path">%1$s</xliff:g>માં જઈને \"સ્માર્ટ બ્રાઉઝ મોડ\" ચાલુ કે બંધ કરી શકો છો.</string>
-  <string name="advanced_settings_link">SandFlyના સેટિંગ &gt; અડ્વાન્સડ સેટિંગ</string>
-  <string name="advanced_settings_link_tts">SandFlyના સેટિંગ પછી અડ્વાન્સડ સેટિંગ</string>
+  <string name="keyboard_smart_browse_mode_text">Meridianનો સ્માર્ટ બ્રાઉઝ મોડ ફેરફાર કરવાના ફીલ્ડ પર બ્રાઉઝ મોડ બંધ કરે છે, જેથી જ્યારે તમે વેબ બ્રાઉઝ કરો ત્યારે તમને ભૌતિક કીબોર્ડ વડે ટાઇપ કરવામાં મદદ મળે. પછી જ્યારે તમે સીધા વેબ પર ફેરફાર ન કરી શકાય તેવા કોઈ ફીલ્ડ પર જાઓ, ત્યારે તે તેને ફરીથી ચાલુ કરે છે, જેથી તમે કાર્યક્ષમ રીતે બ્રાઉઝ કરવાનું ચાલુ રાખી શકો. તમે <xliff:g id="settings_path">%1$s</xliff:g>માં જઈને \"સ્માર્ટ બ્રાઉઝ મોડ\" ચાલુ કે બંધ કરી શકો છો.</string>
+  <string name="advanced_settings_link">Meridianના સેટિંગ &gt; અડ્વાન્સડ સેટિંગ</string>
+  <string name="advanced_settings_link_tts">Meridianના સેટિંગ પછી અડ્વાન્સડ સેટિંગ</string>
   <string name="keyboard_tutorial_title">કીબોર્ડ ટ્યૂટૉરિઅલ</string>
-  <string name="keyboard_tutorial_text">SandFlyમાં હવે કીબોર્ડ ટ્યૂટૉરિઅલ શામેલ છે, જે ભૌતિક કીબોર્ડનો ઉપયોગ કરતી વખતે બહેતર કીમૅપ માટે કીબોર્ડ શૉર્ટકટ અને આદેશો શીખવામાં તમારી મદદ કરવા માટે ડિઝાઇન કરવામાં આવ્યું છે. ટ્યૂટૉરિઅલ ઍક્સેસ કરવા માટે, આના પર નૅવિગેટ કરો: <xliff:g id="settings_path">%1$s</xliff:g>.</string>
-  <string name="tutorial_link">SandFlyના સેટિંગ &gt; SandFly ટ્યૂટૉરિઅલ</string>
-  <string name="tutorial_link_tts">SandFlyના સેટિંગ પછી SandFly ટ્યૂટૉરિઅલ</string>
+  <string name="keyboard_tutorial_text">Meridianમાં હવે કીબોર્ડ ટ્યૂટૉરિઅલ શામેલ છે, જે ભૌતિક કીબોર્ડનો ઉપયોગ કરતી વખતે બહેતર કીમૅપ માટે કીબોર્ડ શૉર્ટકટ અને આદેશો શીખવામાં તમારી મદદ કરવા માટે ડિઝાઇન કરવામાં આવ્યું છે. ટ્યૂટૉરિઅલ ઍક્સેસ કરવા માટે, આના પર નૅવિગેટ કરો: <xliff:g id="settings_path">%1$s</xliff:g>.</string>
+  <string name="tutorial_link">Meridianના સેટિંગ &gt; Meridian ટ્યૂટૉરિઅલ</string>
+  <string name="tutorial_link_tts">Meridianના સેટિંગ પછી Meridian ટ્યૂટૉરિઅલ</string>
   <string name="tutorial_entry_point_title">ટ્યૂટૉરિઅલ</string>
-  <string name="welcome_to_talkback_title">SandFlyમાં આપનું સ્વાગત છે</string>
-  <string name="talkback_is_on">SandFly ચાલુ છે</string>
-  <string name="talkback_turn_off_description">SandFly તમારી સ્ક્રીન પરના કન્ટેન્ટને મોટેથી વાંચે છે અને તમારા ડિવાઇસ પર નૅવિગેશનની કામ કરવાની રીતને બદલે છે. તેને બંધ કરવા માટે, \"SandFly બંધ કરો\" પર 2 વાર ટૅપ કરો.</string>
-  <string name="turn_off_talkback">SandFly બંધ કરો</string>
+  <string name="welcome_to_talkback_title">Meridianમાં આપનું સ્વાગત છે</string>
+  <string name="talkback_is_on">Meridian ચાલુ છે</string>
+  <string name="talkback_turn_off_description">Meridian તમારી સ્ક્રીન પરના કન્ટેન્ટને મોટેથી વાંચે છે અને તમારા ડિવાઇસ પર નૅવિગેશનની કામ કરવાની રીતને બદલે છે. તેને બંધ કરવા માટે, \"Meridian બંધ કરો\" પર 2 વાર ટૅપ કરો.</string>
+  <string name="turn_off_talkback">Meridian બંધ કરો</string>
   <string name="tap_again_to_turn_off">બંધ કરવા માટે, ફરીથી ટૅપ કરો</string>
-  <string name="talkback_turn_off_description_pointer_and_touch">SandFly તમારી સ્ક્રીન પરના કન્ટેન્ટને મોટેથી વાંચે છે અને તમારા ડિવાઇસ પર નૅવિગેશનની કામ કરવાની રીતને બદલે છે. તેને બંધ કરવા માટે, \"SandFly બંધ કરો\" અથવા તેના પર 2 વાર ટૅપ કરો.</string>
-  <string name="welcome_to_talkback_text">SandFly બોલાયેલો પ્રતિસાદ આપે છે, જેથી તમે તમારી સ્ક્રીન પર નજર કર્યા વિના તમારા ડિવાઇસનો ઉપયોગ કરી શકો. જે લોકોને સ્ક્રીન જોવામાં મુશ્કેલી આવતી હોય, તેવા લોકો માટે SandFly મદદરૂપી થઈ શકે છે. \n\nજો તમે તમારી વૉલ્યૂમ કીનો ઉપયોગ કરીને SandFlyને ઝડપથી ચાલુ અથવા બંધ કરવા માગતા હો, તો તમે SandFlyના સેટિંગ &gt; SandFly શૉર્ટકટમાં જાઈને શૉર્ટકટનું સેટઅપ કરી શકો છો.\n\nજ્યારે SandFly ચાલુ હોય, ત્યારે સ્ક્રીન પર ફોકસ કરેલી આઇટમ વિશે મોટેથી બોલવામાં આવે છે.\n\nસ્ક્રીન પર જમણી બાજુ સ્વાઇપ કરવાથી આગળની આઇટમ પર જવાય છે અને ડાબી બાજુ સ્વાઇપ કરવાથી પાછલી આઇટમ પર જવાય છે.\n\nહવે \'આગળ\' બટન શોધવા માટે જમણી બાજુ સ્વાઇપ કરો.</string>
-  <string name="welcome_to_talkback_text_tts">SandFly બોલાયેલો પ્રતિસાદ આપે છે, જેથી તમે તમારી સ્ક્રીન પર નજર કર્યા વિના તમારા ડિવાઇસનો ઉપયોગ કરી શકો. જે લોકોને સ્ક્રીન જોવામાં મુશ્કેલી આવતી હોય, તેવા લોકો માટે SandFly સહાયરૂપ થઈ શકે છે. \n\nજો તમે તમારી વૉલ્યૂમ કીનો ઉપયોગ કરીને SandFlyને ઝડપથી ચાલુ અથવા બંધ કરવા માગતા હો, તો તમે SandFlyમાં સેટિંગ પછી SandFly શૉર્ટકટના શૉર્ટકટને સેટઅપ કરી શકો છો.\n\nજ્યારે SandFly ચાલુ હોય, ત્યારે સ્ક્રીન પર ફોકસ કરેલી આઇટમ વિશે મોટેથી બોલવામાં આવે છે.\n\nસ્ક્રીન પર જમણી બાજુ સ્વાઇપ કરવાથી આગળની આઇટમ પર જવાય છે અને ડાબી બાજુ સ્વાઇપ કરવાથી પાછલી આઇટમ પર જવાય છે.\n\nહવે \'આગળ\' બટન શોધવા માટે જમણી બાજુ સ્વાઇપ કરો.</string>
+  <string name="talkback_turn_off_description_pointer_and_touch">Meridian તમારી સ્ક્રીન પરના કન્ટેન્ટને મોટેથી વાંચે છે અને તમારા ડિવાઇસ પર નૅવિગેશનની કામ કરવાની રીતને બદલે છે. તેને બંધ કરવા માટે, \"Meridian બંધ કરો\" અથવા તેના પર 2 વાર ટૅપ કરો.</string>
+  <string name="welcome_to_talkback_text">Meridian બોલાયેલો પ્રતિસાદ આપે છે, જેથી તમે તમારી સ્ક્રીન પર નજર કર્યા વિના તમારા ડિવાઇસનો ઉપયોગ કરી શકો. જે લોકોને સ્ક્રીન જોવામાં મુશ્કેલી આવતી હોય, તેવા લોકો માટે Meridian મદદરૂપી થઈ શકે છે. \n\nજો તમે તમારી વૉલ્યૂમ કીનો ઉપયોગ કરીને Meridianને ઝડપથી ચાલુ અથવા બંધ કરવા માગતા હો, તો તમે Meridianના સેટિંગ &gt; Meridian શૉર્ટકટમાં જાઈને શૉર્ટકટનું સેટઅપ કરી શકો છો.\n\nજ્યારે Meridian ચાલુ હોય, ત્યારે સ્ક્રીન પર ફોકસ કરેલી આઇટમ વિશે મોટેથી બોલવામાં આવે છે.\n\nસ્ક્રીન પર જમણી બાજુ સ્વાઇપ કરવાથી આગળની આઇટમ પર જવાય છે અને ડાબી બાજુ સ્વાઇપ કરવાથી પાછલી આઇટમ પર જવાય છે.\n\nહવે \'આગળ\' બટન શોધવા માટે જમણી બાજુ સ્વાઇપ કરો.</string>
+  <string name="welcome_to_talkback_text_tts">Meridian બોલાયેલો પ્રતિસાદ આપે છે, જેથી તમે તમારી સ્ક્રીન પર નજર કર્યા વિના તમારા ડિવાઇસનો ઉપયોગ કરી શકો. જે લોકોને સ્ક્રીન જોવામાં મુશ્કેલી આવતી હોય, તેવા લોકો માટે Meridian સહાયરૂપ થઈ શકે છે. \n\nજો તમે તમારી વૉલ્યૂમ કીનો ઉપયોગ કરીને Meridianને ઝડપથી ચાલુ અથવા બંધ કરવા માગતા હો, તો તમે Meridianમાં સેટિંગ પછી Meridian શૉર્ટકટના શૉર્ટકટને સેટઅપ કરી શકો છો.\n\nજ્યારે Meridian ચાલુ હોય, ત્યારે સ્ક્રીન પર ફોકસ કરેલી આઇટમ વિશે મોટેથી બોલવામાં આવે છે.\n\nસ્ક્રીન પર જમણી બાજુ સ્વાઇપ કરવાથી આગળની આઇટમ પર જવાય છે અને ડાબી બાજુ સ્વાઇપ કરવાથી પાછલી આઇટમ પર જવાય છે.\n\nહવે \'આગળ\' બટન શોધવા માટે જમણી બાજુ સ્વાઇપ કરો.</string>
   <string name="welcome_to_talkback_page_idle_announcement">\'આગળ\' બટન શોધવા માટે, જમણે સ્વાઇપ કરો</string>
   <string name="explore_by_touch_title">શોધખોળ કરવા માટે, તમારી આંગળી ખેંચો</string>
   <string name="explore_by_touch_text">તમે તમારી આંગળીને સ્ક્રીન પર ખેંચીને કોઈ આઇટમ પર ફોકસ પણ કરી શકો છો.\n\nસ્ક્રીનને ટચ કરીને અને તમને \"આગળ\" બટન ન મળે ત્યાં સુધી તમારી આંગળીને નીચેના ડાબા ખૂણા તરફ ખેંચીને હમણાં આ અજમાવી જુઓ.</string>
@@ -904,7 +904,7 @@
   <string name="scrolling_item_text">2 આંગળી વડે ઉપર કે નીચેની તરફ સ્વાઇપ કરીને સ્ક્રોલ કરવાનો પ્રયાસ કરો</string>
   <string name="scrolling_text_completed">ખૂબ સરસ કામ! તમે સ્ક્રીનની સૌથી નીચે સુધી સ્ક્રોલ કર્યું છે.\n\nઆગલું બટન શોધવા માટે જમણી તરફ સ્વાઇપ કરો.</string>
   <string name="system_gestures_title">સિસ્ટમના સંકેતો માટે 1 આંગળી ઉમેરો</string>
-  <string name="system_gestures_text">આનો અર્થ છે કે SandFlyનો ઉપયોગ કરતી વખતે, 1 આંગળીને બદલે 2 આંગળીના ઉપયોગથી સૌથી નીચેથી ઉપરની તરફ સ્વાઇપ કરીને તમે હોમ સ્ક્રીન પર જઈ શકો છો.\n\nઆ સંકેતોને અજમાવવાથી ટ્યૂટૉરિઅલ બંધ થઈ જશે. ટ્યૂટૉરિઅલ પૂર્ણ થાય ન ત્યાં સુધી તમે રાહ જોઈ શકો છો.</string>
+  <string name="system_gestures_text">આનો અર્થ છે કે Meridianનો ઉપયોગ કરતી વખતે, 1 આંગળીને બદલે 2 આંગળીના ઉપયોગથી સૌથી નીચેથી ઉપરની તરફ સ્વાઇપ કરીને તમે હોમ સ્ક્રીન પર જઈ શકો છો.\n\nઆ સંકેતોને અજમાવવાથી ટ્યૂટૉરિઅલ બંધ થઈ જશે. ટ્યૂટૉરિઅલ પૂર્ણ થાય ન ત્યાં સુધી તમે રાહ જોઈ શકો છો.</string>
   <string name="system_gestures_home_text">તમારી હોમ સ્ક્રીન પર જવા માટે, તમારી સ્ક્રીનની સૌથી નીચેથી ઉપરની તરફ 2 આંગળી વડે સ્વાઇપ કરો.</string>
   <string name="system_gestures_overview_screen_text">તમારી તાજેતરની ઍપ પર જવા માટે, તમારી સ્ક્રીનની સૌથી નીચેથી ઉપરની તરફ 2 આંગળી વડે સ્વાઇપ કરીને દબાવી રાખો. પછી રિલીઝ કરો. આ તમને ઓવરવ્યૂ સ્ક્રીન પર લઈ જાય છે.</string>
   <string name="system_gestures_back_text">પાછા જવા માટે, ડાબી કે જમણી કિનારીથી શરૂ કરો અને 2 આંગળી વડે તમારી સ્ક્રીનના મધ્ય ભાગ તરફ સ્વાઇપ કરો.</string>
@@ -912,18 +912,18 @@
   <string name="system_gestures_open_notifications_text_for_3_button_navigation">નોટિફિકેશન ખોલવા માટે, 2 આંગળી વડે સ્ક્રીનની ઉપરની બાજુથી નીચેની તરફ સ્વાઇપ કરો. પછી તમે 2 આંગળી વડે પાછા ઉપરની તરફ સ્વાઇપ કરીને નોટિફિકેશન બંધ કરી શકો છો.\n\nઆ હમણાં જ અજમાવી જુઓ.</string>
   <string name="system_gestures_accessibility_shortcut_text">તમારો ઍક્સેસિબિલિટી શૉર્ટકટ ખોલવા માટે, 3 આંગળી વડે સ્ક્રીનના નીચેના ભાગથી ઉપરની તરફ સ્વાઇપ કરો.</string>
   <string name="adjusting_volume_title">વૉલ્યૂમમાં વધઘટ કરો</string>
-  <string name="adjusting_volume_head">SandFly સ્પીચના વૉલ્યૂમને ઍક્સેસિબિલિટી વૉલ્યૂમ કહેવામાં આવે છે. મીડિયા વૉલ્યૂમથી અલગ રીતે તેમાં વધઘટ કરવામાં આવે છે.\n\nઍક્સેસિબિલિટી વૉલ્યૂમમાં વધઘટ કરવા માટે:</string>
+  <string name="adjusting_volume_head">Meridian સ્પીચના વૉલ્યૂમને ઍક્સેસિબિલિટી વૉલ્યૂમ કહેવામાં આવે છે. મીડિયા વૉલ્યૂમથી અલગ રીતે તેમાં વધઘટ કરવામાં આવે છે.\n\nઍક્સેસિબિલિટી વૉલ્યૂમમાં વધઘટ કરવા માટે:</string>
   <string name="adjusting_volume_first_instruction">સ્ક્રીન પર 1 આંગળી દબાવી રાખો</string>
   <string name="adjusting_volume_second_instruction">દબાવેલું હોય, ત્યારે તમારા ડિવાઇસની બાજુમાંથી વૉલ્યૂમ વધારવાની કે વૉલ્યૂમ ઘટાડવાની કી દબાવો</string>
   <string name="adjusting_volume_tail">ઍક્સેસિબિલિટી સંબંધિત નવું વૉલ્યૂમ થોડી સેકન્ડ પછી તમને સાંભળવા મળશે.\n\nહમણાં ઍક્સેસિબિલિટી વૉલ્યૂમમાં વધઘટ કરવાનું અજમાવી જુઓ.</string>
   <string name="menus_title">મેનૂ અને નિયંત્રણોનો ઉપયોગ કરો</string>
-  <string name="menus_talkback_menu_text">SandFly મેનૂમાં સેટિંગ અને નિયંત્રણો શામેલ છે, જેની તમને વારંવાર જરૂર પડી શકે છે.\n\n3 આંગળી વડે સ્ક્રીન પર ટૅપ કરીને હવે SandFly મેનૂ ખોલો.</string>
-  <string name="menus_talkback_menu_text_pre_r">SandFly મેનૂમાં સેટિંગ અને નિયંત્રણો શામેલ છે, જેની તમને વારંવાર જરૂર પડી શકે છે.\n\nપહેલા નીચે અને પછી જમણે સ્વાઇપ કરીને હવે SandFly મેનૂ ખોલો.</string>
-  <string name="menus_selector_text">આ શૉર્ટકટ તમને સેટિંગમાં ઝડપથી ફેરફાર કરવામાં સહાય કરી શકે છે, જેમ કે તમારા નૅવિગેશનને અક્ષરો પરથી શબ્દો પર સ્વિચ કરવામાં અથવા SandFlyના સ્પીચ રેટમાં ફેરફાર કરવામાં.\n\nતમારા વાંચન નિયંત્રણોમાં ઝડપથી ફેરફાર કરવા માટે, 3 આંગળી વડે ડાબે અથવા 3 આંગળી વડે જમણે સ્વાઇપ કરો.\n\nતમે પછીથી SandFly સેટિંગમાં જઈને SandFly મેનૂ અને તમારા વાંચનના નિયંત્રણોને કસ્ટમાઇઝ કરી શકો છો.</string>
-  <string name="menus_selector_text_pre_r">આ શૉર્ટકટ તમને સેટિંગમાં ઝડપથી ફેરફાર કરવામાં સહાય કરી શકે છે, જેમ કે તમારા નૅવિગેશનને અક્ષરો પરથી શબ્દો પર સ્વિચ કરવામાં અથવા SandFlyના સ્પીચ રેટમાં ફેરફાર કરવામાં.\n\nતમારા વાંચન નિયંત્રણોમાં ઝડપથી ફેરફાર કરવા માટે, નીચે પછી પાછા ઉપર સ્વાઇપ કરો.\n\nતમે પછીથી SandFly સેટિંગમાં જઈને SandFly મેનૂ અને તમારા વાંચનના નિયંત્રણોને કસ્ટમાઇઝ કરી શકો છો.</string>
+  <string name="menus_talkback_menu_text">Meridian મેનૂમાં સેટિંગ અને નિયંત્રણો શામેલ છે, જેની તમને વારંવાર જરૂર પડી શકે છે.\n\n3 આંગળી વડે સ્ક્રીન પર ટૅપ કરીને હવે Meridian મેનૂ ખોલો.</string>
+  <string name="menus_talkback_menu_text_pre_r">Meridian મેનૂમાં સેટિંગ અને નિયંત્રણો શામેલ છે, જેની તમને વારંવાર જરૂર પડી શકે છે.\n\nપહેલા નીચે અને પછી જમણે સ્વાઇપ કરીને હવે Meridian મેનૂ ખોલો.</string>
+  <string name="menus_selector_text">આ શૉર્ટકટ તમને સેટિંગમાં ઝડપથી ફેરફાર કરવામાં સહાય કરી શકે છે, જેમ કે તમારા નૅવિગેશનને અક્ષરો પરથી શબ્દો પર સ્વિચ કરવામાં અથવા Meridianના સ્પીચ રેટમાં ફેરફાર કરવામાં.\n\nતમારા વાંચન નિયંત્રણોમાં ઝડપથી ફેરફાર કરવા માટે, 3 આંગળી વડે ડાબે અથવા 3 આંગળી વડે જમણે સ્વાઇપ કરો.\n\nતમે પછીથી Meridian સેટિંગમાં જઈને Meridian મેનૂ અને તમારા વાંચનના નિયંત્રણોને કસ્ટમાઇઝ કરી શકો છો.</string>
+  <string name="menus_selector_text_pre_r">આ શૉર્ટકટ તમને સેટિંગમાં ઝડપથી ફેરફાર કરવામાં સહાય કરી શકે છે, જેમ કે તમારા નૅવિગેશનને અક્ષરો પરથી શબ્દો પર સ્વિચ કરવામાં અથવા Meridianના સ્પીચ રેટમાં ફેરફાર કરવામાં.\n\nતમારા વાંચન નિયંત્રણોમાં ઝડપથી ફેરફાર કરવા માટે, નીચે પછી પાછા ઉપર સ્વાઇપ કરો.\n\nતમે પછીથી Meridian સેટિંગમાં જઈને Meridian મેનૂ અને તમારા વાંચનના નિયંત્રણોને કસ્ટમાઇઝ કરી શકો છો.</string>
   <string name="all_set_title">બધું સેટ થઈ ગયું!</string>
-  <string name="all_set_text">તમે SandFlyનો ઉપયોગ કરવા માટે તૈયાર છો.\n\nહવે અન્ય વિષયો અંગે જાણકારી મેળવતા રહો અથવા કોઈપણ સમયે SandFly સેટિંગમાં જઈને આ માહિતીનો રિવ્યૂ કરો.</string>
-  <string name="talkback_tutorial_text">કોઈ વિષય પસંદ કરવા માટે જમણી બાજુએ સ્વાઇપ કરો. શ્રેષ્ઠ અનુભવ માટે, શરૂઆત કરતા પહેલાં SandFly સુવિધા ચાલુ કરો.</string>
+  <string name="all_set_text">તમે Meridianનો ઉપયોગ કરવા માટે તૈયાર છો.\n\nહવે અન્ય વિષયો અંગે જાણકારી મેળવતા રહો અથવા કોઈપણ સમયે Meridian સેટિંગમાં જઈને આ માહિતીનો રિવ્યૂ કરો.</string>
+  <string name="talkback_tutorial_text">કોઈ વિષય પસંદ કરવા માટે જમણી બાજુએ સ્વાઇપ કરો. શ્રેષ્ઠ અનુભવ માટે, શરૂઆત કરતા પહેલાં Meridian સુવિધા ચાલુ કરો.</string>
   <string name="basic_navigation_link_text">મૂળભૂત નૅવિગેશન</string>
   <string name="basic_navigation_link_subtext">એક આઇટમ પરથી બીજી આઇટમ પર જાઓ, સ્ક્રોલ કરો, મેનૂનો ઉપયોગ કરો અને બીજું ઘણું</string>
   <string name="text_editing_link_text">ટેક્સ્ટ એડિટિંગ</string>
@@ -933,14 +933,14 @@
   <string name="image_description_link_text">છબીના વર્ણનો</string>
   <string name="image_description_link_subtext">છબીઓના વર્ણનો મેળવવાનો પ્રયાસ કરો</string>
   <string name="voice_commands_link_text">વૉઇસ આદેશો</string>
-  <string name="voice_commands_link_subtext">તમારા વૉઇસ વડે SandFlyનું નિયંત્રણ કરો</string>
+  <string name="voice_commands_link_subtext">તમારા વૉઇસ વડે Meridianનું નિયંત્રણ કરો</string>
   <string name="screen_search_link_text">સ્ક્રીન પર શોધો</string>
   <string name="screen_search_link_subtext">સ્ક્રીન પર ચોક્કસ આઇટમ માટે શોધો</string>
   <string name="additional_tips_link_text">દરરોજના ટાસ્ક</string>
   <string name="additional_tips_link_subtext">કૉલ કરવાની, મેસેજ મોકલવાની અને બીજું ઘણું કરવાની રીત જાણો</string>
   <string name="practice_gestures_link_text">સંકેતોનો ઉપયોગ કરો</string>
   <string name="practice_gestures_link_subtext">વિવિધ સંકેતો શું કાર્ય કરે છે તે જાણવા માટે તેને અજમાવી જુઓ</string>
-  <string name="choose_tutorial_title">તમને કેવી રીતે SandFly સાથે ક્રિયાપ્રતિક્રિયા કરવાનું ગમશે તે પસંદ કરો</string>
+  <string name="choose_tutorial_title">તમને કેવી રીતે Meridian સાથે ક્રિયાપ્રતિક્રિયા કરવાનું ગમશે તે પસંદ કરો</string>
   <string name="touch_tutorial_button">ટચ ટ્યૂટૉરિઅલ</string>
   <string name="keyboard_tutorial_button">કીબોર્ડ ટ્યૂટૉરિઅલ</string>
   <string name="using_text_boxes_title">ટેક્સ્ટ બૉક્સનો ઉપયોગ કરવા વિશે</string>
@@ -951,21 +951,21 @@
   <string name="basic_typing_text_text">જ્યારે તમે ટેક્સ્ટ બૉક્સમાં હો, ત્યારે તમારી સ્ક્રીનની સૌથી નીચેની બાજુએ કીબોર્ડ ખુલશે.</string>
   <string name="typing_text_text">તમારી આંગળીને સમગ્ર કીબોર્ડ પર ફેરવો. જ્યારે તમે ટાઇપ કરવા માગતા હોય તે અક્ષર તમને સંભળાય, ત્યારે તમારી આંગળી ઉઠાવી લો.\n\nનીચે આપેલા ટેક્સ્ટ બૉક્સને સક્રિય કરવાનો પ્રયાસ કરો અને તમારું નામ ટાઇપ કરો.</string>
   <string name="other_ways_to_type_title">ટાઇપ કરવાની અન્ય રીતો</string>
-  <string name="other_ways_to_type_text">SandFlyમાં ટાઇપ કરવાની અન્ય રીતો છે. ઉદાહરણ તરીકે, અક્ષર ટાઇપ કરવા માટે તમે \"બે વાર ટૅપ કરો\" સુવિધાનો ઉપયોગ કરી શકો છો.</string>
-  <string name="basic_other_ways_to_type_text">SandFly માં ટાઇપ કરવાની અન્ય રીતો પણ છે. ઉદાહરણ તરીકે, તમે અક્ષર દાખલ કરવા માટે બે વાર ટૅપ કરી શકો છો. તમે આને પછીથી SandFlyના સેટિંગ &gt; ઑન-સ્ક્રીન કીબોર્ડ &gt; ટાઇપિંગ પદ્ધતિમાં બદલી શકો છો.</string>
-  <string name="basic_other_ways_to_type_text_tts">SandFly માં ટાઇપ કરવાની અન્ય રીતો પણ છે. ઉદાહરણ તરીકે, તમે અક્ષર દાખલ કરવા માટે બે વાર ટૅપ કરી શકો છો. તમે આને પછીથી SandFlyના સેટિંગ, પછી ઑન-સ્ક્રીન કીબોર્ડ, પછી ટાઇપિંગ પદ્ધતિમાં બદલી શકો છો.</string>
+  <string name="other_ways_to_type_text">Meridianમાં ટાઇપ કરવાની અન્ય રીતો છે. ઉદાહરણ તરીકે, અક્ષર ટાઇપ કરવા માટે તમે \"બે વાર ટૅપ કરો\" સુવિધાનો ઉપયોગ કરી શકો છો.</string>
+  <string name="basic_other_ways_to_type_text">Meridian માં ટાઇપ કરવાની અન્ય રીતો પણ છે. ઉદાહરણ તરીકે, તમે અક્ષર દાખલ કરવા માટે બે વાર ટૅપ કરી શકો છો. તમે આને પછીથી Meridianના સેટિંગ &gt; ઑન-સ્ક્રીન કીબોર્ડ &gt; ટાઇપિંગ પદ્ધતિમાં બદલી શકો છો.</string>
+  <string name="basic_other_ways_to_type_text_tts">Meridian માં ટાઇપ કરવાની અન્ય રીતો પણ છે. ઉદાહરણ તરીકે, તમે અક્ષર દાખલ કરવા માટે બે વાર ટૅપ કરી શકો છો. તમે આને પછીથી Meridianના સેટિંગ, પછી ઑન-સ્ક્રીન કીબોર્ડ, પછી ટાઇપિંગ પદ્ધતિમાં બદલી શકો છો.</string>
   <string name="change_typing_preference_text">ટાઇપિંગની પસંદગી બદલો</string>
   <string name="moving_cursor_title">કર્સર ખસેડવું</string>
   <string name="moving_cursor_text">જ્યારે તમે ટેક્સ્ટ બૉક્સને સક્રિય કરેલું હોય, ત્યારે તમે કર્સરને ઉપર અથવા નીચે સ્વાઇપ કરીને એક અક્ષર પરથી બીજા અક્ષર પર ખસેડી શકો છો.\n\nનીચે આપેલા ટેક્સ્ટ બૉક્સમાં તેને અજમાવી જુઓ.</string>
-  <string name="edit_box_text">SandFlyમાં આપનું સ્વાગત છે</string>
+  <string name="edit_box_text">Meridianમાં આપનું સ્વાગત છે</string>
   <string name="selecting_text_title">ટેક્સ્ટ પસંદ કરવા વિશે</string>
   <string name="selecting_text_text">કોઈ ટેક્સ્ટ બૉક્સમાં, તમને પસંદ કરવી હોય તે ટેક્સ્ટની શરૂઆતમાં કર્સર લઈ જાઓ.\n\nપસંદગી મોડ શરૂ કરવા માટે 2 આંગળી વડે બે વાર ટૅપ કરીને દબાવી રાખો. પછી કર્સરને ટેક્સ્ટની સમાપ્તિ પર લઈ જાઓ. પસંદગી મોડ સમાપ્ત કરવા માટે ફરીથી 2 આંગળી વડે બે વાર ટૅપ કરીને દબાવી રાખો.\n\nનીચે આપેલા ટેક્સ્ટ બૉક્સમાં \"સ્વાગત\" શબ્દ પસંદ કરવાનો પ્રયાસ કરો.</string>
-  <string name="selecting_text_text_pre_r">કોઈ ટેક્સ્ટ બૉક્સમાં, તમને પસંદ કરવી હોય તે ટેક્સ્ટની શરૂઆતમાં કર્સરને લઈ જાઓ.\n\nSandFly મેનૂ ખોલવા માટે નીચે અને પછી જમણી બાજુએ સ્વાઇપ કરો. ક્રિયાઓ પર બે વાર ટૅપ કરો અને પછી પસંદગી મોડ શરૂ કરો. કર્સરને ટેક્સ્ટના અંતે ખસેડો.\n\nSandFly મેનૂ ફરી ખોલો અને પછી પસંદગી મોડ સમાપ્ત કરવા માટે, ક્રિયાઓ પર બે વાર ટૅપ કરો.\n\nનીચે આપેલા ટેક્સ્ટ બૉક્સમાં \"સ્વાગત\" શબ્દ પસંદ કરવાનો પ્રયાસ કરો.</string>
+  <string name="selecting_text_text_pre_r">કોઈ ટેક્સ્ટ બૉક્સમાં, તમને પસંદ કરવી હોય તે ટેક્સ્ટની શરૂઆતમાં કર્સરને લઈ જાઓ.\n\nMeridian મેનૂ ખોલવા માટે નીચે અને પછી જમણી બાજુએ સ્વાઇપ કરો. ક્રિયાઓ પર બે વાર ટૅપ કરો અને પછી પસંદગી મોડ શરૂ કરો. કર્સરને ટેક્સ્ટના અંતે ખસેડો.\n\nMeridian મેનૂ ફરી ખોલો અને પછી પસંદગી મોડ સમાપ્ત કરવા માટે, ક્રિયાઓ પર બે વાર ટૅપ કરો.\n\nનીચે આપેલા ટેક્સ્ટ બૉક્સમાં \"સ્વાગત\" શબ્દ પસંદ કરવાનો પ્રયાસ કરો.</string>
   <string name="copy_cut_paste_title">કૉપિ કરો, કટ કરો અને પેસ્ટ કરો</string>
   <string name="copy_text">ટેક્સ્ટ પસંદ કર્યા પછી, 3 આંગળી વડે બે વાર ટૅપ કરીને તેને કૉપિ કરો.\n\nનીચેના ટેક્સ્ટ બૉક્સમાં આપેલા શબ્દને કૉપિ કરવાનો પ્રયાસ કરો.</string>
   <string name="cut_paste_text">ટેક્સ્ટ કટ કરવા માટે, 3 આંગળી વડે બે વાર ટૅપ કરીને દબાવી રાખો.\n\nટેક્સ્ટ પેસ્ટ કરવા માટે, 3 આંગળી વડે ત્રણ વખત ટૅપ કરો.\n\nનીચેના ટેક્સ્ટ બૉક્સમાં એક શબ્દ પેસ્ટ કરો.</string>
-  <string name="copy_text_pre_r">ટેક્સ્ટ પસંદ કર્યા પછી, તમે તેને SandFly મેનૂમાં કૉપિ કરી શકો છો. SandFly મેનૂ ખોલવા માટે નીચે અને પછી જમણી બાજુએ સ્વાઇપ કરો. ક્રિયાઓ પર બે વાર ટૅપ કરો અને પછી તેને કૉપિ કરો.\n\nનીચે આપેલા ટેક્સ્ટ બૉક્સમાં કોઈ શબ્દ કૉપિ કરવાનો પ્રયાસ કરો.</string>
-  <string name="cut_paste_text_pre_r">ટેક્સ્ટ કટ અથવા પેસ્ટ કરવા માટે, SandFly મેનૂ ખોલો અને ક્રિયાઓ પર બે વાર ટૅપ કરો.\n\nનીચે આપેલા ટેક્સ્ટ બૉક્સમાં કોઈ શબ્દ પેસ્ટ કરવાનો પ્રયાસ કરો.</string>
+  <string name="copy_text_pre_r">ટેક્સ્ટ પસંદ કર્યા પછી, તમે તેને Meridian મેનૂમાં કૉપિ કરી શકો છો. Meridian મેનૂ ખોલવા માટે નીચે અને પછી જમણી બાજુએ સ્વાઇપ કરો. ક્રિયાઓ પર બે વાર ટૅપ કરો અને પછી તેને કૉપિ કરો.\n\nનીચે આપેલા ટેક્સ્ટ બૉક્સમાં કોઈ શબ્દ કૉપિ કરવાનો પ્રયાસ કરો.</string>
+  <string name="cut_paste_text_pre_r">ટેક્સ્ટ કટ અથવા પેસ્ટ કરવા માટે, Meridian મેનૂ ખોલો અને ક્રિયાઓ પર બે વાર ટૅપ કરો.\n\nનીચે આપેલા ટેક્સ્ટ બૉક્સમાં કોઈ શબ્દ પેસ્ટ કરવાનો પ્રયાસ કરો.</string>
   <string name="edit_box_hint_paste_text">ટેક્સ્ટ અહીં પેસ્ટ કરો</string>
   <string name="typo_correction_title">પ્રૂફરીડિંગ</string>
   <string name="typo_correction_text">તમે ટેક્સ્ટ બૉક્સમાં જોડણી કે વ્યાકરણ ચેક કરવા માટે પ્રૂફરીડિંગનો ઉપયોગ કરી શકો છો.\n\nતેને અજમાવવા માટે, નીચે આપેલા ટેક્સ્ટ બૉક્સ પર ફોકસ કરો, જેમાં જોડણીની ભૂલો શામેલ છે. પછી, તમને \"પ્રૂફરીડ\" મળે નહીં ત્યાં સુધી 3 આંગળી વડે જમણી તરફ સ્વાઇપ કરો.</string>
@@ -1008,9 +1008,9 @@
   <string name="container_item_subtext_pre_r">આગલા કન્ટેનર પર જવા માટે, નીચે સ્વાઇપ કરો</string>
   <string name="container_item_exit_subtext_pre_r">આ કન્ટેનરમાંથી બહાર નીકળવા માટે, નીચે સ્વાઇપ કરો</string>
   <string name="voice_commands_title">વૉઇસ આદેશો</string>
-  <string name="voice_commands_text">SandFlyને ઝડપથી નિયંત્રિત કરવા માટે, તમે તમારા વૉઇસનો ઉપયોગ કરી શકો છો.\n\nઉદાહરણ તરીકે નૅવિગેશન બદલવા, આગલા મથાળા પર જવા, ટેક્સ્ટ કૉપિ કરવા અને અન્ય કાર્યો કરવા માટે કોઈ આદેશ બોલો.\n\nઆને હમણાં જ અજમાવી જોવા માટે જમણી બાજુએ પછી ઉપર સ્વાઇપ કરો.</string>
+  <string name="voice_commands_text">Meridianને ઝડપથી નિયંત્રિત કરવા માટે, તમે તમારા વૉઇસનો ઉપયોગ કરી શકો છો.\n\nઉદાહરણ તરીકે નૅવિગેશન બદલવા, આગલા મથાળા પર જવા, ટેક્સ્ટ કૉપિ કરવા અને અન્ય કાર્યો કરવા માટે કોઈ આદેશ બોલો.\n\nઆને હમણાં જ અજમાવી જોવા માટે જમણી બાજુએ પછી ઉપર સ્વાઇપ કરો.</string>
   <string name="using_screen_search_title">\"સ્ક્રીન પર શોધો\" સુવિધાનો ઉપયોગ કરવો</string>
-  <string name="using_screen_search_text">\'સ્ક્રીન પર શોધો\' સુવિધા તમને સ્ક્રીન પર ચોક્કસ કન્ટેન્ટ શોધવાની સુવિધા આપે છે.\n\nતેને અજમાવવા માટે, 3 આંગળીઓ વડે ટૅપ કરીને SandFly મેનૂ ખોલો અને મેનૂમાં \"સ્ક્રીન પર શોધો\" સુવિધા શોધો. સ્ક્રીન પર તે ટેક્સ્ટ સાથેની આઇટમ શોધવા માટે કીવર્ડમાં લખો, જેમ કે “આગળ”.\n\nઆગળનું બટન શોધવા માટે હવે \"આગળ\" માટે શોધવાનો પ્રયાસ કરો.</string>
+  <string name="using_screen_search_text">\'સ્ક્રીન પર શોધો\' સુવિધા તમને સ્ક્રીન પર ચોક્કસ કન્ટેન્ટ શોધવાની સુવિધા આપે છે.\n\nતેને અજમાવવા માટે, 3 આંગળીઓ વડે ટૅપ કરીને Meridian મેનૂ ખોલો અને મેનૂમાં \"સ્ક્રીન પર શોધો\" સુવિધા શોધો. સ્ક્રીન પર તે ટેક્સ્ટ સાથેની આઇટમ શોધવા માટે કીવર્ડમાં લખો, જેમ કે “આગળ”.\n\nઆગળનું બટન શોધવા માટે હવે \"આગળ\" માટે શોધવાનો પ્રયાસ કરો.</string>
   <string name="screen_search_navigation_title">\"સ્ક્રીન પર શોધો\" સુવિધા દ્વારા નૅવિગેટ કરો</string>
   <string name="screen_search_navigation_text">તમે પરિણામ પસંદ કરી લો પછી \"સ્ક્રીન પર શોધો\" સુવિધામાંથી વિવિધ શોધ પરિણામોની વચ્ચે એક પરિણામથી બીજા પરિણામ પર ઝડપથી જઈ શકો છો.\n\nઆમ કરવા માટે, 3 આંગળીઓ વડે ડાબે અથવા જમણે સ્વાઇપ કરીને વાંચનના નિયંત્રણોનો ઉપયોગ કરો અને \"સ્ક્રીન પર શોધો\" નામની આઇટમ શોધો.\n\nચાલો તેને હમણાં જ અજમાવીએ. નીચે 3 બટનની સૂચિ છે, જે બધામાં \"ઍક્શન\" ટેક્સ્ટ શામેલ છે. \"સ્ક્રીન પર શોધો\" સુવિધાનો ઉપયોગ કરીને \"ઍક્શન\" માટે શોધો, તેમની વચ્ચે એકથી બીજા ઉપર જવા માટે \"સ્ક્રીન પર શોધો\" સુવિધા દ્વારા નૅવિગેટ કરો.</string>
   <string name="screen_search_action_button_1_text">ઍક્શન 1</string>
@@ -1023,40 +1023,40 @@
   <string name="sending_messages_text">મેસેજ મોકલવા માટે, તમારી હોમ સ્ક્રીન પર જાઓ અને મેસેજિંગ ઍપ શોધો</string>
   <string name="sending_message_tips">તમે Google Assistantને કોઈ સંપર્ક કે નંબર પર મેસેજ મોકલવા પણ કહી શકો છો</string>
   <string name="checking_notifications_title">નોટિફિકેશન ચેક કરવી</string>
-  <string name="checking_notifications_text_head">તમને જ્યારે કોઈ નવું નોટિફિકેશન મળશે ત્યારે SandFly તેની ઘોષણા કરશે.</string>
+  <string name="checking_notifications_text_head">તમને જ્યારે કોઈ નવું નોટિફિકેશન મળશે ત્યારે Meridian તેની ઘોષણા કરશે.</string>
   <string name="checking_notifications_step_one">સૌથી પહેલા, નોટિફિકેશનની સુવિધાના ઍક્સેસ માટે 4 આંગળી વડે નીચેની તરફ સ્વાઇપ કરો.</string>
   <string name="checking_notifications_step_two">પછી, એક નોટિફિકેશન પરથી બીજા નોટિફિકેશન પર નૅવિગેટ કરવા માટે ડાબી અથવા જમણી બાજુએ સ્વાઇપ કરો.</string>
   <string name="checking_notifications_text_tail">તમે સેટિંગ &gt; નોટિફિકેશન પર જઈને એ ચેક કરી શકો છો કે કઈ ઍપ માટે નોટિફિકેશન મેળવવાની સુવિધા ચાલુ છે.</string>
   <string name="checking_notifications_text_tail_tts">તમે પહેલા સેટિંગ અને પછી નોટિફિકેશન પર જઈને એ ચેક કરી શકો છો કે કઈ ઍપ માટે નોટિફિકેશન મેળવવાની સુવિધા ચાલુ છે.</string>
   <string name="checking_notifications_tips">તમારો નોટિફિકેશન ઇતિહાસ ચેક કરવા માટે, તમારી સ્ક્રીનની સૌથી ઉપરથી 2 આંગળી વડે નીચેની તરફ સ્વાઇપ કરો</string>
   <string name="image_description_playground_title">છબીના વર્ણનો મેળવવાનો પ્રયાસ કરો</string>
-  <string name="image_description_playground_content_one">જ્યારે તમે કોઈ છબી પર ફોકસ કર્યું હોય, ત્યારે SandFly મેનૂ ખોલો અને “છબીનું વર્ણન કરો” પસંદ કરો.\n\nનીચે એક ફોટો છે. તેની માટે વર્ણન મેળવવાનો પ્રયાસ કરી જુઓ.</string>
-  <string name="image_description_playground_content_two">તમે ગમે ત્યારે SandFlyના સેટિંગ &gt; ઑટોમૅટિક વર્ણનોમાં છબી વર્ણનના સેટિંગ બદલી શકો છો.</string>
-  <string name="image_description_playground_content_two_tts">તમે SandFly સેટિંગ્સ પછી સ્વચાલિત વર્ણનોમાં કોઈપણ સમયે છબી વર્ણન સેટિંગ્સ બદલી શકો છો.</string>
-  <string name="image_description_sample_image_content_description">નમૂના માટેની છબી; SandFly મેનૂ ખોલવા માટે 3 આંગળી વડે ટૅપ કરો અને વર્ણન સાંભળવા માટે \"છબીનું વર્ણન કરો\" પસંદ કરો.</string>
+  <string name="image_description_playground_content_one">જ્યારે તમે કોઈ છબી પર ફોકસ કર્યું હોય, ત્યારે Meridian મેનૂ ખોલો અને “છબીનું વર્ણન કરો” પસંદ કરો.\n\nનીચે એક ફોટો છે. તેની માટે વર્ણન મેળવવાનો પ્રયાસ કરી જુઓ.</string>
+  <string name="image_description_playground_content_two">તમે ગમે ત્યારે Meridianના સેટિંગ &gt; ઑટોમૅટિક વર્ણનોમાં છબી વર્ણનના સેટિંગ બદલી શકો છો.</string>
+  <string name="image_description_playground_content_two_tts">તમે Meridian સેટિંગ્સ પછી સ્વચાલિત વર્ણનોમાં કોઈપણ સમયે છબી વર્ણન સેટિંગ્સ બદલી શકો છો.</string>
+  <string name="image_description_sample_image_content_description">નમૂના માટેની છબી; Meridian મેનૂ ખોલવા માટે 3 આંગળી વડે ટૅપ કરો અને વર્ણન સાંભળવા માટે \"છબીનું વર્ણન કરો\" પસંદ કરો.</string>
   <string name="practice_gestures_title">સંકેતોનો ઉપયોગ કરો</string>
   <string name="practice_keyboard_gestures_title">કીબોર્ડ શૉર્ટકટનો અભ્યાસ કરો</string>
   <string name="pref_gesture_set_key_title">સંકેતના સેટ</string>
-  <string name="practice_gestures_text">આ સ્ક્રીન પરનો કોઈપણ SandFly સંકેત શું કામ કરે છે તે સાંભળવા માટે તેને અજમાવી જુઓ.\n\n2 આંગળી વડે સ્ક્રીન પર ટૅપ કરો. 2, 3, અથવા 4 આંગળી વડે એક વાર, બે વાર અથવા ત્રણ વાર ટૅપ કરવાનું ચાલુ રાખો.\n\nતમે 2, 3 અથવા 4 આંગળી વડે બે વાર ટૅપ કરીને દબાવી પણ રાખી શકો છો.</string>
-  <string name="practice_gestures_text_pre_r">આ સ્ક્રીન પરનો કોઈપણ SandFly સંકેત શું કામ કરે છે તે સાંભળવા માટે તેને અજમાવી જુઓ.\n\nબે વાર સ્વાઇપ કરવાથી યોગ્ય ખૂણો બનાવતો કોઈપણ સંકેત અજમાવી જુઓ. ઉદાહરણ તરીકે, નીચે અને પછી જમણી બાજુએ સ્વાઇપ કરો, આ દરમિયાન તમારી આંગળી ઉઠાવશો નહીં.</string>
-  <string name="practice_keyboard_gestures_text">વાસ્તવિક કીબોર્ડની કી અથવા કી કૉમ્બિનેશનને દબાવો અને જુઓ કે તે શું કાર્ય કરે છે. બહાર નીકળવા માટે Ctrl + W અથવા Escape દબાવો.\n\nતમે અહીં SandFly સંકેતોનો અભ્યાસ પણ કરી શકો છો.</string>
+  <string name="practice_gestures_text">આ સ્ક્રીન પરનો કોઈપણ Meridian સંકેત શું કામ કરે છે તે સાંભળવા માટે તેને અજમાવી જુઓ.\n\n2 આંગળી વડે સ્ક્રીન પર ટૅપ કરો. 2, 3, અથવા 4 આંગળી વડે એક વાર, બે વાર અથવા ત્રણ વાર ટૅપ કરવાનું ચાલુ રાખો.\n\nતમે 2, 3 અથવા 4 આંગળી વડે બે વાર ટૅપ કરીને દબાવી પણ રાખી શકો છો.</string>
+  <string name="practice_gestures_text_pre_r">આ સ્ક્રીન પરનો કોઈપણ Meridian સંકેત શું કામ કરે છે તે સાંભળવા માટે તેને અજમાવી જુઓ.\n\nબે વાર સ્વાઇપ કરવાથી યોગ્ય ખૂણો બનાવતો કોઈપણ સંકેત અજમાવી જુઓ. ઉદાહરણ તરીકે, નીચે અને પછી જમણી બાજુએ સ્વાઇપ કરો, આ દરમિયાન તમારી આંગળી ઉઠાવશો નહીં.</string>
+  <string name="practice_keyboard_gestures_text">વાસ્તવિક કીબોર્ડની કી અથવા કી કૉમ્બિનેશનને દબાવો અને જુઓ કે તે શું કાર્ય કરે છે. બહાર નીકળવા માટે Ctrl + W અથવા Escape દબાવો.\n\nતમે અહીં Meridian સંકેતોનો અભ્યાસ પણ કરી શકો છો.</string>
   <string name="button_1">બટન 1</string>
   <string name="button_2">બટન 2</string>
   <string name="button_3">બટન 3</string>
   <string name="button_4">બટન 4</string>
   <string name="activated_view">%1$s સક્રિય કરી</string>
-  <string name="talkback_inactive_title">SandFly સુવિધા બંધ છે</string>
-  <string name="talkback_inactive_warning_message">આ ટ્યૂટૉરિઅલ SandFly ચાલુ હોય ત્યારે સૌથી સારી રીતે કામ કરે છે. તમે સેટિંગમાં આ ફેરફાર કરી શકો છો.\n\nજો તમે SandFly બંધ રાખીને આગળ વધશો, તો અમુક ટ્યૂટૉરિઅલ ધાર્યા પ્રમાણે કદાચ કામ ન પણ કરે.</string>
+  <string name="talkback_inactive_title">Meridian સુવિધા બંધ છે</string>
+  <string name="talkback_inactive_warning_message">આ ટ્યૂટૉરિઅલ Meridian ચાલુ હોય ત્યારે સૌથી સારી રીતે કામ કરે છે. તમે સેટિંગમાં આ ફેરફાર કરી શકો છો.\n\nજો તમે Meridian બંધ રાખીને આગળ વધશો, તો અમુક ટ્યૂટૉરિઅલ ધાર્યા પ્રમાણે કદાચ કામ ન પણ કરે.</string>
   <string name="do_not_show_again_check_box">આ ફરીથી બતાવશો નહીં</string>
   <string name="talkback_inactive_warning_positive_button">તેમ છતાં આગળ વધો</string>
   <string name="talkback_inactive_go_to_settings_button">સેટિંગ પર જાઓ</string>
   <string name="talkback_inactive_stay_in_tutorial_button">ટ્યૂટૉરિઅલ ચાલુ રાખો</string>
   <string name="talkback_inactive_exit_tutorial_button">ટ્યૂટૉરિઅલમાંથી બહાર નીકળો</string>
   <string name="talkback_inactive_not_now_button">હમણાં નહીં</string>
-  <string name="talkback_inactive_message_practice_gestures">સંકેતોનો અભ્યાસ કરવા માટે, પહેલા SandFly ચાલુ કરો</string>
-  <string name="talkback_inactive_message_image_description">છબીના વર્ણનો મેળવવાનો પ્રયાસ કરવા માટે, પહેલા SandFly ચાલુ કરો</string>
+  <string name="talkback_inactive_message_practice_gestures">સંકેતોનો અભ્યાસ કરવા માટે, પહેલા Meridian ચાલુ કરો</string>
+  <string name="talkback_inactive_message_image_description">છબીના વર્ણનો મેળવવાનો પ્રયાસ કરવા માટે, પહેલા Meridian ચાલુ કરો</string>
   <string name="talkback_inactive_close_tutorial_button">ટ્યૂટૉરિઅલ બંધ કરો</string>
-  <string name="wear_new_feature_page_title">અપડેટ થયેલા SandFlyમાં આપનું સ્વાગત છે</string>
+  <string name="wear_new_feature_page_title">અપડેટ થયેલા Meridianમાં આપનું સ્વાગત છે</string>
   <string name="wear_new_feature_page_content">તમને કેટલાક ખામીના સુધારા અને ફોકસની હિલચાલમાં ફેરફાર જોવા મળશે</string>
   <string name="wear_new_feature_page_button_content_description">સમાપ્ત કરો</string>
   <string name="watch_remote_intent_success_confirmation_text">તમારા ફોન પર ખોલી</string>
@@ -1132,7 +1132,7 @@
   <string name="confirm_download_all_image_captioning_message">સપોર્ટેડ ઍપમાં જ્યારે તમે કોઈ છબી કે આઇકન પર ફોકસ કરશો, ત્યારે તમને કોઈ સંક્ષિપ્ત વર્ણન સાંભળવા મળશે</string>
   <string name="confirm_download_checkbox_text">આ ફરીથી બતાવશો નહીં</string>
   <string name="confirm_download_positive_button_text">ડાઉનલોડ કરો</string>
-  <string name="confirm_download_negative_button_hint">SandFly હજી પણ છબીઓમાંની ટેક્સ્ટનું વર્ણન કરી શકે છે</string>
+  <string name="confirm_download_negative_button_hint">Meridian હજી પણ છબીઓમાંની ટેક્સ્ટનું વર્ણન કરી શકે છે</string>
   <string name="downloading_icon_detection_hint">આઇકનના ઑટોમૅટિક વર્ણનો ડાઉનલોડ કરી રહ્યાં છીએ</string>
   <string name="download_icon_detection_successful_hint">આઇકન વર્ણનો ડાઉનલોડ કર્યા</string>
   <string name="download_icon_detection_failed_hint">આઇકનના ઑટોમૅટિક વર્ણનો ડાઉનલોડ કરી શકાતા નથી</string>
@@ -1154,14 +1154,14 @@
   <string name="delete_icon_detection_dialog_title">શું આઇકનના ઑટોમૅટિક વર્ણનો ડિલીટ કરીએ?</string>
   <string name="delete_image_description_dialog_title">શું છબીના ઑટોમૅટિક વર્ણનો ડિલીટ કરીએ?</string>
   <string name="delete_all_image_captioning_dialog_title">શું છબીના અને આઇકનના ઑટોમૅટિક વર્ણનો ડિલીટ કરીએ?</string>
-  <string name="delete_dialog_message">પછીથી વર્ણનો ફરી મેળવવા માટે, તમે SandFly સેટિંગમાંથી આ સુવિધા ડાઉનલોડ કરી શકો છો</string>
-  <string name="delete_all_dialog_message">આમ કરવાથી આઇકન અને છબીઓ બન્નેના ઑટોમૅટિક વર્ણનો ડિલીટ થાય છે.\n\nથોડા સમય પછી ફરીથી વર્ણનો મેળવવા માટે, તમે આ સુવિધાઓ SandFly સેટિંગમાંથી ડાઉનલોડ કરી શકો છો.</string>
+  <string name="delete_dialog_message">પછીથી વર્ણનો ફરી મેળવવા માટે, તમે Meridian સેટિંગમાંથી આ સુવિધા ડાઉનલોડ કરી શકો છો</string>
+  <string name="delete_all_dialog_message">આમ કરવાથી આઇકન અને છબીઓ બન્નેના ઑટોમૅટિક વર્ણનો ડિલીટ થાય છે.\n\nથોડા સમય પછી ફરીથી વર્ણનો મેળવવા માટે, તમે આ સુવિધાઓ Meridian સેટિંગમાંથી ડાઉનલોડ કરી શકો છો.</string>
   <string name="delete_dialog_positive_button_text">ડિલીટ કરો</string>
   <string name="delete_dialog_negative_button_text">રદ કરો</string>
   <string name="delete_icon_description_hint">આઇકનના ઑટોમૅટિક વર્ણનો ડિલીટ કર્યા</string>
   <string name="delete_image_description_hint">છબીના ઑટોમૅટિક વર્ણનો ડિલીટ કર્યા</string>
   <string name="delete_all_image_captioning_hint">છબી અને આઇકનના ઑટોમૅટિક વર્ણનો ડિલીટ કર્યા</string>
-  <string name="gemini_enable_dialog_title">SandFlyમાં Geminiનો ઉપયોગ કરો</string>
+  <string name="gemini_enable_dialog_title">Meridianમાં Geminiનો ઉપયોગ કરો</string>
   <string name="gemini_disable_dialog_message">Gemini વડે સ્ક્રીન સમજવી</string>
   <string name="disable_gemini_dialog_subtext">Gemini વડે સ્ક્રીન સમજવાની સુવિધા ચાલુ કરવા માટે ચાલુ કરો</string>
   <string name="gemini_error_message">કંઈક ખોટું થયું. ફરી પ્રયત્ન કરો.</string>
@@ -1221,14 +1221,14 @@
   <string name="browse_mode_off_hint">બ્રાઉઝ મોડ બંધ છે</string>
   <string name="browse_mode_double_trigger_modifier">%1$s %1$s</string>
   <string name="title_smart_browse_mode">સ્માર્ટ બ્રાઉઝ મોડ</string>
-  <string name="summary_smart_browse_mode">તમે જે આઇટમ પર છો તેના આધારે બ્રાઉઝ મોડ ઑટોમૅટિક રીતે ચાલુ કે બંધ થાય છે. આ ઇનપુટ ફોકસને SandFly ફોકસ સાથે સિંક કરે છે.</string>
+  <string name="summary_smart_browse_mode">તમે જે આઇટમ પર છો તેના આધારે બ્રાઉઝ મોડ ઑટોમૅટિક રીતે ચાલુ કે બંધ થાય છે. આ ઇનપુટ ફોકસને Meridian ફોકસ સાથે સિંક કરે છે.</string>
   <string name="typing_echo_change_visual_feedback">વાસ્તવિક કીબોર્ડનો પડઘો: %1$s</string>
-  <string name="talkback_turn_off_title">શું SandFly બંધ કરીએ?</string>
+  <string name="talkback_turn_off_title">શું Meridian બંધ કરીએ?</string>
   <string name="talkback_turn_off_button">બંધ કરો</string>
   <string name="talkback_keep_on_button">ચાલુ રાખો</string>
   <string name="talkback_speech_bubble_label">@string/talkback_label</string>
   <string name="close_string">બંધ કરો</string>
-  <string name="talkback_label">SandFly</string>
+  <string name="talkback_label">Meridian</string>
     <string name="title_pref_tts_engine">ટેક્સ્ટ ટૂ સ્પીચ એન્જિન</string>
     <string name="title_pref_system_tts_settings">સિસ્ટમના ટેક્સ્ટ ટૂ સ્પીચ સેટિંગ</string>
     <string name="title_selector_vertical_navigation">વર્ટિકલ નેવિગેશન</string>
@@ -1237,7 +1237,7 @@
     <string name="summary_selector_switch_tts_engine">ઇન્સ્ટૉલ કરેલા સ્પીચ એન્જિન વચ્ચે સ્વિચ કરો</string>
     <string name="title_selector_voice_profile">વૉઇસ પ્રોફાઇલ</string>
     <string name="title_pref_voice_profiles">વૉઇસ પ્રોફાઇલ</string>
-    <string name="voice_profile_default">SandFly ડિફૉલ્ટ</string>
+    <string name="voice_profile_default">Meridian ડિફૉલ્ટ</string>
     <string name="voice_profile_in_use">ઉપયોગમાં છે: <xliff:g id="name" example="Reading">%1$s</xliff:g></string>
     <string name="spoken_language_unavailable_with_profile">વૉઇસ પ્રોફાઇલનો ઉપયોગ કરતી વખતે બોલવામાં આવતી ભાષા ઉપલબ્ધ નથી</string>
     <string name="speech_engine_unavailable_with_profile">વૉઇસ પ્રોફાઇલનો ઉપયોગ કરતી વખતે સ્પીચ એન્જિન ઉપલબ્ધ નથી</string>
@@ -1280,10 +1280,10 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="battery_optimization_notification_title">બૅટરી ઑપ્ટિમાઇઝેશન SandFlyને બંધ કરી શકે છે</string>
-    <string name="battery_optimization_notification_text">આ ફોન પર, સ્ક્રીન બંધ થયા પછી બૅટરી સેવર SandFlyને બંધ કરી શકે છે, તેથી ફરી શરૂ ન થાય ત્યાં સુધી તે કંઈ બોલતું નથી. બૅટરી ઑપ્ટિમાઇઝેશન ખોલવા માટે ટૅપ કરો, \'બધી ઍપ\' પસંદ કરો, SandFly શોધો અને \'ઑપ્ટિમાઇઝ કરશો નહીં\' પસંદ કરો.</string>
+    <string name="battery_optimization_notification_title">બૅટરી ઑપ્ટિમાઇઝેશન Meridianને બંધ કરી શકે છે</string>
+    <string name="battery_optimization_notification_text">આ ફોન પર, સ્ક્રીન બંધ થયા પછી બૅટરી સેવર Meridianને બંધ કરી શકે છે, તેથી ફરી શરૂ ન થાય ત્યાં સુધી તે કંઈ બોલતું નથી. બૅટરી ઑપ્ટિમાઇઝેશન ખોલવા માટે ટૅપ કરો, \'બધી ઍપ\' પસંદ કરો, Meridian શોધો અને \'ઑપ્ટિમાઇઝ કરશો નહીં\' પસંદ કરો.</string>
     <string name="title_pref_mute_speech_while_recording">રેકોર્ડિંગ દરમિયાન શાંત</string>
-    <string name="summary_pref_mute_speech_while_recording">હેડફોન કનેક્ટ કર્યા વિના કોઈ ઍપ રેકોર્ડ કરે ત્યારે, SandFly માત્ર તમારા સંકેતો, કી અને ટાઇપિંગના પ્રતિસાદમાં બોલે છે અને નોટિફિકેશન જેવી બાબતો માટે શાંત રહે છે, જેથી તે રેકોર્ડ ન થાય.</string>
+    <string name="summary_pref_mute_speech_while_recording">હેડફોન કનેક્ટ કર્યા વિના કોઈ ઍપ રેકોર્ડ કરે ત્યારે, Meridian માત્ર તમારા સંકેતો, કી અને ટાઇપિંગના પ્રતિસાદમાં બોલે છે અને નોટિફિકેશન જેવી બાબતો માટે શાંત રહે છે, જેથી તે રેકોર્ડ ન થાય.</string>
     <string name="title_pref_switch_languages">ભાષા ઑટોમૅટિક રીતે બદલો</string>
     <string name="title_pref_switch_dialects">બોલી ઑટોમૅટિક રીતે બદલો</string>
     <string name="category_collapsed">સંકુચિત કર્યું</string>
@@ -1295,7 +1295,7 @@
     <string name="template_battery_level_unknown">બૅટરી સ્તર અજ્ઞાત</string>
     <string name="value_charger_connected">ચાર્જર કનેક્ટ કરેલું છે</string>
     <string name="title_pref_screen_announcements">સ્ક્રીન ચાલુ અને બંધ</string>
-    <string name="summary_pref_screen_announcements">સ્ક્રીન બંધ કે ચાલુ થાય ત્યારે અને ફોન અનલૉક થાય ત્યારે SandFly શું બોલે તે પસંદ કરો</string>
+    <string name="summary_pref_screen_announcements">સ્ક્રીન બંધ કે ચાલુ થાય ત્યારે અને ફોન અનલૉક થાય ત્યારે Meridian શું બોલે તે પસંદ કરો</string>
     <string name="title_screen_announcements_screen_off">સ્ક્રીન બંધ થાય ત્યારે</string>
     <string name="title_screen_announcements_screen_on">સ્ક્રીન ચાલુ થાય ત્યારે</string>
     <string name="title_screen_announcements_unlock">ફોન અનલૉક થાય ત્યારે</string>
@@ -1310,7 +1310,7 @@
     <string name="title_pref_navigation">નૅવિગેશન</string>
     <string name="title_pref_category_more">વધુ</string>
     <string name="title_pref_reserve_vibration_watch_gestures">Vibration Watch માટે સંકેતો અનામત રાખો</string>
-    <string name="summary_pref_reserve_vibration_watch_gestures">SandFly બે આંગળી વડે એક વાર અને બે વાર ટૅપ કરવાના સંકેતો હૅન્ડલ કરવાનું બંધ કરે છે, જેથી Samsung Vibration Watch તેનો ઉપયોગ કરી શકે. તમારી વૉચના ઍક્સેસિબિલિટી સેટિંગમાં Vibration Watch ચાલુ કરો.</string>
+    <string name="summary_pref_reserve_vibration_watch_gestures">Meridian બે આંગળી વડે એક વાર અને બે વાર ટૅપ કરવાના સંકેતો હૅન્ડલ કરવાનું બંધ કરે છે, જેથી Samsung Vibration Watch તેનો ઉપયોગ કરી શકે. તમારી વૉચના ઍક્સેસિબિલિટી સેટિંગમાં Vibration Watch ચાલુ કરો.</string>
     <string name="shortcut_reserved_for_vibration_watch">વિગતવાર સેટિંગમાં Vibration Watch માટે અનામત રાખેલું છે</string>
     <string name="title_pref_speakerphone_away_from_ear">કાનથી દૂર હોય ત્યારે સ્પીકર</string>
     <string name="summary_pref_speakerphone_away_from_ear">કૉલ દરમિયાન, તમે ફોનને કાનથી દૂર લઈ જાઓ ત્યારે સ્પીકર પર સ્વિચ કરે છે અને તમે તેને ફરી કાન પાસે લાવો ત્યારે ઇયરપીસ પર પાછું સ્વિચ કરે છે.</string>
@@ -1324,10 +1324,10 @@
     <string name="phonetic_letters_mode_instead_of_letter">અક્ષરને બદલે, જેમ કે \"હરણ\"</string>
     <string name="title_pref_emoji_speech">ઇમોજી</string>
     <string name="emoji_speech_engine">સ્પીચ એન્જિન દ્વારા વાંચવામાં આવે</string>
-    <string name="emoji_speech_names">SandFly દ્વારા વાંચવામાં આવે</string>
+    <string name="emoji_speech_names">Meridian દ્વારા વાંચવામાં આવે</string>
     <string name="emoji_speech_none">કોઈ નહીં</string>
     <string name="summary_selector_menu_emoji">ઇમોજી કેવી રીતે વંચાય તે બદલો</string>
-    <string name="emoji_speech_state">ઇમોજી: <xliff:g example="Read by SandFly" id="state">%1$s</xliff:g></string>
+    <string name="emoji_speech_state">ઇમોજી: <xliff:g example="Read by Meridian" id="state">%1$s</xliff:g></string>
     <string name="title_pref_emoji_repeat_count">રિપીટ થતા ઇમોજીની ગણતરી કરો</string>
     <string name="emoji_repeat_count_off">બંધ</string>
     <string name="emoji_repeat_count_2">2 કે વધુ</string>
@@ -1346,11 +1346,11 @@
     <string name="summary_pref_speak_volume_changes">વૉલ્યૂમ કી દબાવ્યા પછી નવું વૉલ્યૂમ બોલે છે</string>
     <string name="title_pref_speak_notifications">નોટિફિકેશન બોલો</string>
     <string name="summary_pref_speak_notifications">નવા નોટિફિકેશન આવે ત્યારે મોટેથી વાંચે છે. આવનારા કૉલ હંમેશાં વાંચવામાં આવે છે.</string>
-    <string name="title_pref_notification_list">SandFlyની નોટિફિકેશન સૂચિનો ઉપયોગ કરો</string>
+    <string name="title_pref_notification_list">Meridianની નોટિફિકેશન સૂચિનો ઉપયોગ કરો</string>
     <string name="title_pref_notification_parts">નોટિફિકેશનની વિગતો</string>
     <string name="title_pref_play_installer">Google Play પરથી ઇન્સ્ટોલ કરેલું દેખાય છે</string>
-    <string name="summary_pref_play_installer">અન્ય ઍપને જણાવે છે કે SandFly Google Play પરથી ઇન્સ્ટૉલ થયું છે. કેટલીક ઍપ, જેમ કે કેટલીક બેંકિંગ ઍપ, બીજે ક્યાંયથી ઇન્સ્ટૉલ થયેલી ઍક્સેસિબિલિટી સેવાઓ બંધ કરી દે છે. Shizuku જરૂરી છે, અને SandFly ક્યાંથી આવ્યું તે વિશે ઍપને જે જણાવવામાં આવે છે માત્ર તે જ બદલાય છે.</string>
-    <string name="summary_pref_play_installer_pending">ચાલુ છે, પરંતુ Google Play હજુ સુધી ઇન્સ્ટોલર તરીકે રેકોર્ડ કરવામાં આવ્યું નથી. જ્યારે Shizuku ઉપલબ્ધ હોય ત્યારે SandFly તેને સેટ કરે છે.</string>
+    <string name="summary_pref_play_installer">અન્ય ઍપને જણાવે છે કે Meridian Google Play પરથી ઇન્સ્ટૉલ થયું છે. કેટલીક ઍપ, જેમ કે કેટલીક બેંકિંગ ઍપ, બીજે ક્યાંયથી ઇન્સ્ટૉલ થયેલી ઍક્સેસિબિલિટી સેવાઓ બંધ કરી દે છે. Shizuku જરૂરી છે, અને Meridian ક્યાંથી આવ્યું તે વિશે ઍપને જે જણાવવામાં આવે છે માત્ર તે જ બદલાય છે.</string>
+    <string name="summary_pref_play_installer_pending">ચાલુ છે, પરંતુ Google Play હજુ સુધી ઇન્સ્ટોલર તરીકે રેકોર્ડ કરવામાં આવ્યું નથી. જ્યારે Shizuku ઉપલબ્ધ હોય ત્યારે Meridian તેને સેટ કરે છે.</string>
     <string name="notification_part_title">શીર્ષક</string>
     <string name="notification_part_text">ટેક્સ્ટ</string>
     <string name="notification_part_app">ઍપનું નામ</string>
@@ -1376,7 +1376,7 @@
         <item quantity="one">%d સૂચના</item>
         <item quantity="other">%d સૂચનાઓ</item>
     </plurals>
-    <string name="title_pref_quick_settings">SandFly ના ઝડપી સેટિંગ્સનો ઉપયોગ કરો</string>
+    <string name="title_pref_quick_settings">Meridian ના ઝડપી સેટિંગ્સનો ઉપયોગ કરો</string>
     <string name="title_pref_quick_settings_items">ઝડપી સેટિંગ્સ પેનલ</string>
     <string name="quick_settings_title">ઝડપી સેટિંગ્સ</string>
     <string name="quick_settings_wifi">Wi-Fi</string>
@@ -1463,7 +1463,7 @@
     <string name="keycombo_menu_other_toggle_browse_mode_extra">બ્રાઉઝ મોડ ચાલુ અથવા બંધ કરવા માટેનો બીજો શોર્ટકટ</string>
     <string name="title_pref_vibration_strength">કંપન શક્તિ</string>
     <string name="title_pref_audio_output_device">ઑડિયો આઉટપુટ ડિવાઇસ</string>
-    <string name="dialog_title_audio_output_device">SandFlyનો અવાજ ક્યાં વગાડવો તે પસંદ કરો</string>
+    <string name="dialog_title_audio_output_device">Meridianનો અવાજ ક્યાં વગાડવો તે પસંદ કરો</string>
     <string name="value_audio_output_device_default">સિસ્ટમ ડિફૉલ્ટ</string>
     <string name="value_audio_output_device_speaker">ફોન સ્પીકર</string>
     <string name="value_audio_output_device_bluetooth_or_wired">કનેક્ટ કરેલું બ્લૂટૂથ અથવા વાયરવાળું ડિવાઇસ</string>
@@ -1476,9 +1476,9 @@
     <string name="title_pref_speaker_devices">આ ડિવાઇસ સાથે ફોન સ્પીકર</string>
     <string name="summary_pref_speaker_devices_none">કોઈ નહીં</string>
     <string name="summary_pref_speaker_devices_no_devices">હજી સુધી કોઈ બ્લૂટૂથ અથવા વાયરવાળું ડિવાઇસ કનેક્ટ થયું નથી</string>
-    <string name="pref_reduce_window_delay_summary">ઍનિમેશન બંધ હોય ત્યારે SandFly નવી સ્ક્રીન વધુ ઝડપથી વાંચે છે. આ આખા ફોન માટે ઍનિમેશન બંધ કરે છે.</string>
+    <string name="pref_reduce_window_delay_summary">ઍનિમેશન બંધ હોય ત્યારે Meridian નવી સ્ક્રીન વધુ ઝડપથી વાંચે છે. આ આખા ફોન માટે ઍનિમેશન બંધ કરે છે.</string>
     <string name="dialog_message_detailed_ai_description">પસંદ કરેલી છબીઓનું વર્ણન કરવા માટે તેમને Googleના Gemini API પર મોકલવામાં આવે છે. ‘ડિવાઇસ પરનું AI’ ચાલુ હોય ત્યારે, તેનું વર્ણન તેના બદલે આ ફોન પર જ થાય છે અને તે મોકલવામાં આવતી નથી.\n\nમફત API કી સાથે, Google જે મેળવે છે તે રાખી શકે છે, તેનો ઉપયોગ તેના પ્રોડક્ટ સુધારવા માટે કરી શકે છે અને લોકો પાસે તેની સમીક્ષા કરાવી શકે છે. જનરેટિવ AI પ્રાયોગિક છે, તેથી તે ભૂલો કરશે. <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g> લાગુ પડે છે.</string>
-    <string name="dialog_message_detailed_ai_promotion">વિગતવાર છબી વર્ણનો જનરેટિવ AI દ્વારા બનાવવામાં આવે છે. પસંદ કરેલી છબીઓનું વર્ણન કરવા માટે તેમને Googleના Gemini API પર મોકલવામાં આવે છે. ‘ડિવાઇસ પરનું AI’ ચાલુ હોય ત્યારે, તેનું વર્ણન તેના બદલે આ ફોન પર જ થાય છે અને તે મોકલવામાં આવતી નથી.\n\nમફત API કી સાથે, Google જે મેળવે છે તે રાખી શકે છે, તેનો ઉપયોગ તેના પ્રોડક્ટ સુધારવા માટે કરી શકે છે અને લોકો પાસે તેની સમીક્ષા કરાવી શકે છે. જનરેટિવ AI પ્રાયોગિક છે, તેથી તે ભૂલો કરશે. તમે SandFlyના સેટિંગમાં કોઈપણ સમયે વિગતવાર છબી વર્ણનો બંધ કરી શકો છો.\n\n<xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g> લાગુ પડે છે.</string>
+    <string name="dialog_message_detailed_ai_promotion">વિગતવાર છબી વર્ણનો જનરેટિવ AI દ્વારા બનાવવામાં આવે છે. પસંદ કરેલી છબીઓનું વર્ણન કરવા માટે તેમને Googleના Gemini API પર મોકલવામાં આવે છે. ‘ડિવાઇસ પરનું AI’ ચાલુ હોય ત્યારે, તેનું વર્ણન તેના બદલે આ ફોન પર જ થાય છે અને તે મોકલવામાં આવતી નથી.\n\nમફત API કી સાથે, Google જે મેળવે છે તે રાખી શકે છે, તેનો ઉપયોગ તેના પ્રોડક્ટ સુધારવા માટે કરી શકે છે અને લોકો પાસે તેની સમીક્ષા કરાવી શકે છે. જનરેટિવ AI પ્રાયોગિક છે, તેથી તે ભૂલો કરશે. તમે Meridianના સેટિંગમાં કોઈપણ સમયે વિગતવાર છબી વર્ણનો બંધ કરી શકો છો.\n\n<xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g> લાગુ પડે છે.</string>
     <string name="dialog_message_screen_overview_promotion">સ્ક્રીનનું વર્ણન કરવા માટે તેનો સ્ક્રીનશૉટ Googleના Gemini API પર મોકલવામાં આવે છે, જેમાં થોડી સેકન્ડ લાગે છે. ‘ડિવાઇસ પરનું AI’ ચાલુ હોય ત્યારે, તેનું વર્ણન તેના બદલે આ ફોન પર જ થાય છે અને તે મોકલવામાં આવતો નથી.\n\nમફત API કી સાથે, Google જે મેળવે છે તે રાખી શકે છે, તેનો ઉપયોગ તેના પ્રોડક્ટ સુધારવા માટે કરી શકે છે અને લોકો પાસે તેની સમીક્ષા કરાવી શકે છે. જનરેટિવ AI પ્રાયોગિક છે, તેથી તે ભૂલો કરશે. <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g> લાગુ પડે છે.</string>
     <string name="shortcut_title_open_app">એપ્લિકેશન ખોલો</string>
     <string name="shortcut_open_app"><xliff:g id="app_name" example="Gmail">%1$s</xliff:g> ખોલો</string>
@@ -1512,7 +1512,7 @@
     <string name="value_rotor_step_45">45 ડિગ્રી</string>
     <string name="value_rotor_step_60">60 ડિગ્રી</string>
     <string name="title_pref_low_latency_audio">ઓછી વિલંબિત ઑડિયો</string>
-    <string name="summary_pref_low_latency_audio">SandFly ના અવાજો અને વાણી ફોનના સૌથી ઝડપી ઑડિયો માર્ગથી વગાડે છે, જેથી તમને તે વહેલા સંભળાય. જો વાણી કે અવાજો તૂટક થાય અથવા ખોટા સંભળાય, તો તેને બંધ કરો.</string>
+    <string name="summary_pref_low_latency_audio">Meridian ના અવાજો અને વાણી ફોનના સૌથી ઝડપી ઑડિયો માર્ગથી વગાડે છે, જેથી તમને તે વહેલા સંભળાય. જો વાણી કે અવાજો તૂટક થાય અથવા ખોટા સંભળાય, તો તેને બંધ કરો.</string>
     <string name="value_focus_delay_200ms_default">0.2 સેકન્ડ (ડિફૉલ્ટ)</string>
     <string name="value_focus_delay_300ms">0.3 સેકન્ડ</string>
     <string name="title_pref_lift_to_activate">આંગળી ઉઠાવીને સક્રિય કરો</string>
@@ -1524,12 +1524,12 @@
     <string name="title_pref_wrap_around">શરૂઆતમાં પાછા જાઓ</string>
     <string name="summary_pref_wrap_around">છેલ્લી આઇટમથી આગળ સ્વાઇપ કરવાથી પહેલી પર જાય છે, અને પહેલીથી પાછળ સ્વાઇપ કરવાથી છેલ્લી પર જાય છે. બંધ હોય ત્યારે, તેના બદલે અંતે અવાજ વાગે છે.</string>
     <string name="title_pref_fix_stuck_touch_exploration">અટવાયેલા ટચ એક્સપ્લોરેશનને ઠીક કરો</string>
-    <string name="summary_pref_fix_stuck_touch_exploration_no_dump">DUMP પરવાનગી વિના, SandFly માત્ર એટલું જ કહી શકે છે કે ટચ એક્સપ્લોરેશન અટકી શકે છે. તેને ઠીક કરવા દેવા માટે, ચલાવો: adb shell pm grant <xliff:g id="package" example="fyi.quin.backtalk">%1$s</xliff:g> android.permission.DUMP</string>
+    <string name="summary_pref_fix_stuck_touch_exploration_no_dump">DUMP પરવાનગી વિના, Meridian માત્ર એટલું જ કહી શકે છે કે ટચ એક્સપ્લોરેશન અટકી શકે છે. તેને ઠીક કરવા દેવા માટે, ચલાવો: adb shell pm grant <xliff:g id="package" example="fyi.quin.backtalk">%1$s</xliff:g> android.permission.DUMP</string>
     <string name="stuck_touch_exploration_fixing">ટચ એક્સપ્લોરેશન ઠીક કરી રહ્યાં છીએ</string>
     <string name="stuck_touch_exploration_fixed">ટચ એક્સપ્લોરેશન ઠીક કર્યું</string>
     <string name="stuck_touch_exploration_not_fixed">સ્પર્શની શોધખોળ હજુ અટકેલી છે. તેને ઠીક કરવા માટે ફોનને રીસ્ટાર્ટ કરો.</string>
     <string name="stuck_touch_exploration_restart">સ્પર્શ કરીને શોધખોળ અટકી ગઈ હોઈ શકે છે. તેને ઠીક કરવા માટે ફોન રીસ્ટાર્ટ કરો.</string>
-    <string name="stuck_touch_exploration_grant_dump">સ્પર્શ કરીને શોધખોળ અટકી ગઈ હોઈ શકે છે. તેને ઠીક કરવા માટે ફોન રીસ્ટાર્ટ કરો, અથવા SandFly તેને ઠીક કરી શકે તે માટે ADB વડે SandFlyને DUMP પરવાનગી આપો.</string>
+    <string name="stuck_touch_exploration_grant_dump">સ્પર્શ કરીને શોધખોળ અટકી ગઈ હોઈ શકે છે. તેને ઠીક કરવા માટે ફોન રીસ્ટાર્ટ કરો, અથવા Meridian તેને ઠીક કરી શકે તે માટે ADB વડે Meridianને DUMP પરવાનગી આપો.</string>
     <string name="title_pref_window_names">વિન્ડો નામો</string>
     <string name="window_names_always">હંમેશા</string>
     <string name="window_names_until_first_item">હંમેશા, પ્રથમ આઇટમ આવતાં બંધ</string>
@@ -1565,7 +1565,7 @@
     <string name="template_list_position"><xliff:g id="count" example="3">%2$d</xliff:g> માંથી <xliff:g id="position" example="2">%1$d</xliff:g> સ્થિતિ</string>
     <string name="template_item_details_order_picked_up"><xliff:g id="detail" example="Name">%1$s</xliff:g> ઉપાડ્યું. <xliff:g id="position" example="Position 1 of 3">%2$s</xliff:g></string>
     <string name="template_item_details_order_dropped"><xliff:g id="detail" example="Name">%1$s</xliff:g> મૂક્યું. <xliff:g id="position" example="Position 2 of 3">%2$s</xliff:g></string>
-    <string name="item_details_order_footer">SandFly આ ક્રમમાં આઇટમની વિગતો કહે છે. તેને બદલવા માટે, વિગતને ટચ કરો અને પકડી રાખો, પછી તેને ઉપર અથવા નીચે ખેંચો. SandFly ચાલુ રાખીને, બે વાર ટેપ કરો અને પકડી રાખો, પછી ખેંચો. તમે ઉપર ખસેડો અને નીચે ખસેડો ક્રિયાઓનો પણ ઉપયોગ કરી શકો છો.</string>
+    <string name="item_details_order_footer">Meridian આ ક્રમમાં આઇટમની વિગતો કહે છે. તેને બદલવા માટે, વિગતને ટચ કરો અને પકડી રાખો, પછી તેને ઉપર અથવા નીચે ખેંચો. Meridian ચાલુ રાખીને, બે વાર ટેપ કરો અને પકડી રાખો, પછી ખેંચો. તમે ઉપર ખસેડો અને નીચે ખસેડો ક્રિયાઓનો પણ ઉપયોગ કરી શકો છો.</string>
     <string name="title_pref_speak_items_before_scroll">આઇટમ્સ દૃશ્યમાં સ્ક્રોલ થાય તે પહેલાં બોલો</string>
     <string name="gemini_error_api_key">Gemini એ API કી સ્વીકારી નથી. સ્વચાલિત વર્ણન સેટિંગ્સમાં કી તપાસો.</string>
     <string name="gemini_error_quota">તમારી Gemini API કી માટેની વપરાશ મર્યાદા પહોંચી ગઈ છે. પછીથી ફરી પ્રયાસ કરો.</string>
@@ -1605,5 +1605,5 @@
     <string name="settings_export_done">સેટિંગ એક્સપોર્ટ કરી. API કી શામેલ નથી</string>
     <string name="settings_export_failed">સેટિંગ એક્સપોર્ટ કરી શકાયા નહીં</string>
     <string name="settings_import_done">સેટિંગ્સ આયાત કરી</string>
-    <string name="settings_import_failed">આ ફાઇલ SandFly અથવા Backtalk સેટિંગ્સ ફાઇલ નથી, અથવા વાંચી શકાતી નથી</string>
+    <string name="settings_import_failed">આ ફાઇલ Meridian અથવા Backtalk સેટિંગ્સ ફાઇલ નથી, અથવા વાંચી શકાતી નથી</string>
 </resources>

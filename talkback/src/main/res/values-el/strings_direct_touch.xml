@@ -5,7 +5,7 @@
     <string name="direct_touch_tile_label">Άμεση αφή</string>
     <string name="title_pref_direct_touch">Άμεση αφή</string>
     <string name="pref_direct_touch_master">Άμεση αφή</string>
-    <string name="pref_direct_touch_master_summary">Απευθείας μεταβίβαση των αγγιγμάτων στις εφαρμογές που επιλέγετε παρακάτω και επιστροφή τους στο SandFly για παράθυρα διαλόγου, πεδία κειμένου, το πληκτρολόγιο και οθόνες συστήματος.</string>
+    <string name="pref_direct_touch_master_summary">Απευθείας μεταβίβαση των αγγιγμάτων στις εφαρμογές που επιλέγετε παρακάτω και επιστροφή τους στο Meridian για παράθυρα διαλόγου, πεδία κειμένου, το πληκτρολόγιο και οθόνες συστήματος.</string>
     <string name="pref_direct_touch_speech">Εκφώνηση κατά την αλλαγή άμεσης αφής</string>
     <string name="pref_direct_touch_haptics">Δόνηση κατά την αλλαγή άμεσης αφής</string>
     <string name="pref_direct_touch_backup">Αντίγραφο ασφαλείας ρυθμίσεων</string>

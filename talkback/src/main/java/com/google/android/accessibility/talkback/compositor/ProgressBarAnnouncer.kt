@@ -253,7 +253,7 @@ class ProgressBarAnnouncer(
     private const val SPEECH_INTERVAL_MS = 4_000L
     private const val MAX_SPEECH_AGE_MS = 20_000L
 
-    private fun mode(prefs: SharedPreferences) = when (prefs.getString(KEY, "off")) {
+    private fun mode(prefs: SharedPreferences) = when (prefs.getString(KEY, "sound")) {
       "sound" -> Mode.SOUND
       "both" -> Mode.BOTH
       "speech" -> Mode.SPEECH

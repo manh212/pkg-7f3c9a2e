@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -215,17 +215,16 @@ class TimerSettingsStructureTest {
     assertEquals(
       listOf(
         "pref_category_group_advanced_key",
+        "pref_developer_version_code",
         "pref_category_developer",
         "pref_meridian_wallpaper",
         "pref_resume_talkback",
         "pref_backup_reset_screen",
-        "pref_scripts_key",
         "pref_manage_labels",
       ),
       rows.map { it.first },
     )
     assertTrue(rows.first { it.first == "pref_backup_reset_screen" }.second?.contains("BackupResetFragment") == true)
-    assertTrue(rows.first { it.first == "pref_scripts_key" }.second?.contains("ScriptsFragment") == true)
   }
 
   /** The android:key of the parser's current tag, resolving @string references to their value. */

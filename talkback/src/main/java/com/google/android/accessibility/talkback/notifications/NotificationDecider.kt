@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -71,7 +71,7 @@ data class Decision(
   /** [text] before a start shared with the app's last notification was left out. */
   val fullText: String = text,
   /**
-   * The ID of the voice profile to read it with, empty for SandFly's voice, or null for the voice
+   * The ID of the voice profile to read it with, empty for Meridian's voice, or null for the voice
    * chosen for every notification.
    */
   val voiceProfile: String? = null,

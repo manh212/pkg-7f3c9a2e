@@ -7,7 +7,23 @@ on:
       - '.github/workflows/standalone-tests.yml'
       - 'meridian-spatial/test-host-cpp.sh'
       - 'meridian-spatial/src/main/cpp/**'
+      - 'luamemory/src/main/cpp/**'
+      - 'tools/sandfly-license-issuer/app/src/**'
+      - 'tools/sandfly-license-issuer/app/build.gradle'
       - 'tools/sandfly-license-issuer/app/protocol-tests/**'
+      - 'tools/report-worker/**'
+      - 'activation/firebase/**'
+  pull_request:
+    branches: [master]
+    paths:
+      - '.github/workflows/standalone-tests.yml'
+      - 'meridian-spatial/test-host-cpp.sh'
+      - 'meridian-spatial/src/main/cpp/**'
+      - 'luamemory/src/main/cpp/**'
+      - 'tools/sandfly-license-issuer/app/src/**'
+      - 'tools/sandfly-license-issuer/app/build.gradle'
+      - 'tools/sandfly-license-issuer/app/protocol-tests/**'
+      - 'tools/report-worker/**'
       - 'activation/firebase/**'
 
 permissions:
@@ -36,6 +52,34 @@ jobs:
             -I"$ebur" -I"$fft/include/pffft" tests/analyzer_test.cpp ebur128.o pffft.o pffft_common.o \
             -lm -o "$RUNNER_TEMP/analyzer-test"
           "$RUNNER_TEMP/analyzer-test"
+
+  luamemory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Run Lua memory budget C host tests
+        run: sh luamemory/test-host-c.sh "$RUNNER_TEMP"
+
+  report-worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run report worker unit tests
+        working-directory: tools/report-worker
+        run: npm test
 
   protocols:
     runs-on: ubuntu-latest

@@ -908,7 +908,7 @@ public class DirectionNavigationActor implements UserInputEventListener, EventFi
     if (node != null
         && !AccessibilityNodeInfoUtils.keepsAppSelection(node)
         && !node.isPassword()) {
-      // The app keeps no selection in this text, so Backtalk keeps it.
+      // The app keeps no selection in this text, so Meridian keeps it.
       cursorGranularityManager.getCopySelection().start();
     }
   }

@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -20,7 +20,7 @@ import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.preference.base.TalkbackBaseFragment
 
 /**
- * Volume key settings: whether SandFly manages the volume keys itself, and one sub-screen per
+ * Volume key settings: whether Meridian manages the volume keys itself, and one sub-screen per
  * key with the actions of a press, of pressing the key 2, 3 or 4 times quickly, of a short
  * hold and of a long hold, separately for when the screen is on, when the screen is locked,
  * and when the screen is off.

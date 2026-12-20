@@ -37,7 +37,7 @@
     <string name="notification_private_format_message">Word gesê in plaas van ’n private kennisgewing se inhoud. Plekhouers: {app}, {category} en {time}.</string>
     <string name="notification_category_voice">Stem</string>
     <string name="notification_voice_title">Stem</string>
-    <string name="notification_voice_sandfly">SandFly se stem</string>
+    <string name="notification_voice_sandfly">Meridian se stem</string>
     <string name="notification_detect_language_title">Bespeur taal</string>
     <string name="notification_detect_language_summary">Sê elke kennisgewing in die taal waarin dit geskryf is. Benodig “Wissel taal outomaties” in Teks-na-spraak.</string>
     <string name="notification_sound_before_title">Klank voor kennisgewings</string>
@@ -117,7 +117,7 @@
     <string name="notification_summary_newest_first_title">Nuutste eerste</string>
     <string name="notification_summary_name_title">Jou naam</string>
     <string name="notification_summary_gap_title">Pouse tussen kennisgewings</string>
-    <string name="notification_summary_needs_sandfly">Skakel SandFly aan om kennisgewings te lees</string>
+    <string name="notification_summary_needs_sandfly">Skakel Meridian aan om kennisgewings te lees</string>
     <string name="notification_summary_no_access">Kennisgewingtoegang is af</string>
     <string name="notification_summary_morning">Goeie môre.</string>
     <string name="notification_summary_afternoon">Goeie middag.</string>
@@ -246,7 +246,7 @@
     <string name="notification_time_end">Tot</string>
     <string name="notification_time_days">Dae</string>
     <string name="notification_time_range"><xliff:g id="start" example="22:00">%1$s</xliff:g> tot <xliff:g id="end" example="07:00">%2$s</xliff:g></string>
-    <string name="notification_permission_needed">SandFly benodig daardie toestemming vir hierdie voorwaarde</string>
+    <string name="notification_permission_needed">Meridian benodig daardie toestemming vir hierdie voorwaarde</string>
     <string name="notification_cond_bluetooth"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> is gekoppel</string>
     <string name="notification_cond_bluetooth_not"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> is nie gekoppel nie</string>
     <string name="notification_cond_bluetooth_any">\'n Bluetooth oudiotoestel is gekoppel</string>
@@ -291,13 +291,13 @@
     <string name="notification_action_always_read">lees selfs tydens stil ure en ander tye wanneer kennisgewings nie gelees word nie</string>
     <string name="notification_action_voice">lees met \'n stemprofiel</string>
     <string name="notification_action_voice_value">lees met <xliff:g id="profile" example="DECtalk">%1$s</xliff:g></string>
-    <string name="notification_action_voice_sandfly">lees met SandFly se stem</string>
+    <string name="notification_action_voice_sandfly">lees met Meridian se stem</string>
     <string name="notification_voice_removed">Verwyderde stemprofiel</string>
     <string name="notification_action_format_value">gebruik die spraakformaat <xliff:g id="format" example="{app}: {title}">%1$s</xliff:g></string>
     <string name="notification_action_max_words_value">lees tot <xliff:g id="words" example="10 words">%1$s</xliff:g></string>
     <string name="notification_off">Af</string>
     <string name="notification_on">Aan</string>
-    <string name="notification_never_again">Totdat SandFly herbegin</string>
+    <string name="notification_never_again">Totdat Meridian herbegin</string>
     <string name="notification_percent"><xliff:g id="percent" example="100">%1$d</xliff:g>%%</string>
     <string name="notification_speech_tile_label">Kennisgewings voorlees</string>
     <string name="notification_speech_now_on">Voorlees van kennisgewings aangeskakel</string>
@@ -308,8 +308,8 @@
     <string name="shortcut_read_last_notification">Lees die laaste kennisgewing weer</string>
     <string name="shortcut_stop_notification">Hou op om die kennisgewing te lees</string>
     <string name="notification_test_posting">\'n Toetskennisgewing volg binne 5 sekondes</string>
-    <string name="notification_test_not_allowed">Laat SandFly eers toe om kennisgewings te wys</string>
-    <string name="notification_test_content_title">SandFly toets</string>
+    <string name="notification_test_not_allowed">Laat Meridian eers toe om kennisgewings te wys</string>
+    <string name="notification_test_content_title">Meridian toets</string>
     <string name="notification_test_content_text">Dit is ’n toetskennisgewing wat volgens jou kennisgewinginstellings gelees word. 123456</string>
     <string name="notification_automation_on">Skakel kennisgewings voorlees aan</string>
     <string name="notification_automation_off">Skakel kennisgewings voorlees af</string>

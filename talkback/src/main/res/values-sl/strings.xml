@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <resources xmlns:tools="http://schemas.android.com/tools" xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
-  <string name="talkback_service_description">Ko je funkcija SandFly vklopljena, zagotavlja glasovni odziv, da lahko napravo uporabljate, ne da bi gledali na njen zaslon. To je v pomoč slepim in slabovidnim osebam.\n\nS funkcijo SandFly krmarite tako:\n• S prstom povlecite v desno ali levo za pomikanje med elementi.\n• Dvakrat se dotaknite za aktiviranje elementa.\n• Vlecite z dvema prstoma za pomikanje po vsebini.\n\nSandFly izklopite tako:\n• Dotaknite se stikala. Prikazala se bo obroba. Dvakrat se dotaknite stikala.\n• V oknu s potrditvenim sporočilom se dotaknite »V redu«. Nato se dvakrat dotaknite »V redu«.</string>
-  <string name="talkback_service_html_description"><![CDATA[Ko je funkcija SandFly vklopljena, omogoča glasovni odziv naprave, da jo lahko uporabljate, ne da bi vam bilo treba gledati v zaslon. Funkcija SandFly je namenjena za situacije ali osebe, pri katerih prihaja do težav pri razločevanju vsebine zaslona.<br><br><b>Kako uporabljate funkcijo SandFly</b><br>• S prstom povlecite v desno ali levo za pomikanje med elementi<br>• Dvakrat se dotaknite za aktiviranje elementa<br>• Vlecite z dvema prstoma za pomikanje po vsebini<br><b>Uporaba funkcije SandFly</b><br>1. V nastavitvah se dotaknite <b>Uporabi SandFly</b>. Prikazala se bo obroba. Dvakrat se je dotaknite.<br>2. V potrditvenem sporočilu se dotaknite <b>Ustavi</b>. Prikazala se bo obroba. Dvakrat se je dotaknite.]]></string>
+  <string name="talkback_service_description">Ko je funkcija Meridian vklopljena, zagotavlja glasovni odziv, da lahko napravo uporabljate, ne da bi gledali na njen zaslon. To je v pomoč slepim in slabovidnim osebam.\n\nS funkcijo Meridian krmarite tako:\n• S prstom povlecite v desno ali levo za pomikanje med elementi.\n• Dvakrat se dotaknite za aktiviranje elementa.\n• Vlecite z dvema prstoma za pomikanje po vsebini.\n\nMeridian izklopite tako:\n• Dotaknite se stikala. Prikazala se bo obroba. Dvakrat se dotaknite stikala.\n• V oknu s potrditvenim sporočilom se dotaknite »V redu«. Nato se dvakrat dotaknite »V redu«.</string>
+  <string name="talkback_service_html_description"><![CDATA[Ko je funkcija Meridian vklopljena, omogoča glasovni odziv naprave, da jo lahko uporabljate, ne da bi vam bilo treba gledati v zaslon. Funkcija Meridian je namenjena za situacije ali osebe, pri katerih prihaja do težav pri razločevanju vsebine zaslona.<br><br><b>Kako uporabljate funkcijo Meridian</b><br>• S prstom povlecite v desno ali levo za pomikanje med elementi<br>• Dvakrat se dotaknite za aktiviranje elementa<br>• Vlecite z dvema prstoma za pomikanje po vsebini<br><b>Uporaba funkcije Meridian</b><br>1. V nastavitvah se dotaknite <b>Uporabi Meridian</b>. Prikazala se bo obroba. Dvakrat se je dotaknite.<br>2. V potrditvenem sporočilu se dotaknite <b>Ustavi</b>. Prikazala se bo obroba. Dvakrat se je dotaknite.]]></string>
   <string name="talkback_service_summary">Uporaba bralnika zaslona za poslušanje izgovorjenih elementov na zaslonu</string>
-  <string name="talkback_preferences_title">Nastavitve funkcije SandFly</string>
+  <string name="talkback_preferences_title">Nastavitve funkcije Meridian</string>
   <string name="tts_preferences_title">Pretvorba besedila v govor</string>
   <string name="language_options">Jeziki</string>
   <string name="spoken_language">Govorjeni jezik</string>
@@ -13,7 +13,7 @@
   <string name="label_manager_summary_title">Upravljanje oznak po meri</string>
   <string name="label_manager_package_title">Upravljanje oznak za %1$s</string>
   <string name="manage_label">Upravljanje oznake</string>
-  <string name="label_manager_no_packages_message">Trenutno ni oznak po meri.\n\n<b>Kako ustvarite oznako po meri</b>\nPomaknite se do neoznačene slike in v meniju funkcije SandFly dodajte oznako.</string>
+  <string name="label_manager_no_packages_message">Trenutno ni oznak po meri.\n\n<b>Kako ustvarite oznako po meri</b>\nPomaknite se do neoznačene slike in v meniju funkcije Meridian dodajte oznako.</string>
   <string name="label_manager_timestamp_text">Zadnja sprememba: %1$s</string>
   <string name="search_mode_cancel">Iskanje preklicano.</string>
   <string name="notification_type_status_started">Začetek</string>
@@ -69,7 +69,7 @@
   <string name="summary_pref_allow_frequent_content_change_announcement">Vključuje obvestila med prenašanjem, sledenjem navodilom za vožnjo in drugim. Ko je to izklopljeno, boste še vedno prejemali obvestila, vendar manj pogosto.</string>
   <string name="title_pref_explore_by_touch">Raziskovanje z dotikom</string>
   <string name="title_pref_category_controls">Kontrolniki</string>
-  <string name="title_pref_category_reduce_latency_summary">Te nastavitve pospešijo odziv SandFly po dotiku zaslona.</string>
+  <string name="title_pref_category_reduce_latency_summary">Te nastavitve pospešijo odziv Meridian po dotiku zaslona.</string>
   <string name="reset_latency_settings_title">Ponastavitev vseh nastavitev zakasnitve</string>
   <string name="title_pref_single_tap">Enkratni dotik za aktiviranje</string>
   <string name="summary_pref_single_tap">Za aktiviranje se enkrat dotaknite elementa v fokusu. Hitrejše premikanje kot z dvakratnim dotikom.</string>
@@ -77,7 +77,7 @@
   <string name="pref_punctuation_title">Izgovarjanje ločil in simbolov</string>
   <string name="title_pref_category_manage_gestures">Poteze</string>
   <string name="title_pref_manage_labels">Oznake po meri</string>
-  <string name="title_pref_category_context_menu">Meni SandFly</string>
+  <string name="title_pref_category_context_menu">Meni Meridian</string>
   <string name="title_pref_category_selector_menu">Kontrolniki za branje</string>
   <string name="title_pref_category_navigation_menu">Urejanje možnosti pomikanja</string>
   <string name="title_pref_manage_keyboard_shortcuts">Bližnjične tipke</string>
@@ -87,7 +87,7 @@
   <string name="title_pref_show_tos">Pogoji storitve</string>
   <string name="title_pref_show_privacy_policy">Pravilnik o zasebnosti</string>
   <string name="title_pref_category_fingerprint_touch_shortcuts">Poteze po tipalu prstnih odtisov</string>
-  <string name="title_pref_category_tutorial">Vadnica za SandFly</string>
+  <string name="title_pref_category_tutorial">Vadnica za Meridian</string>
   <string name="title_pref_category_help_no_tutorial">Pomoč</string>
   <string name="title_pref_advanced_settings">Dodatne nastavitve</string>
   <string name="reset_gesture_settings_title">Ponastavitev potez</string>
@@ -105,7 +105,7 @@
   <string name="pref_verbosity_preset_change">Prednastavitev %1$s za izgovarjanje je zdaj aktivna.</string>
   <string name="pref_gesture_set_entry_0">0</string>
   <string name="pref_gesture_set_entry_1">1</string>
-  <string name="keycombo_keymap_changes_instruction_title">Posodobitev razporeditev tipk za SandFly</string>
+  <string name="keycombo_keymap_changes_instruction_title">Posodobitev razporeditev tipk za Meridian</string>
   <string name="keycombo_keymap_changes_activity_content">Če želite še naprej uporabljati bližnjične tipke, v nastavitvah s klasične razporeditve tipk preklopite na privzeto.
       &lt;br&gt;&lt;br&gt;&lt;b&gt;Kaj je drugačnega pri privzeti razporeditvi tipk?&lt;/b&gt;
       &lt;br&gt;&lt;br&gt;&lt;ul&gt;&lt;li&gt;Več dejanj pomikanja in spletnega pomikanja.&lt;/li&gt;
@@ -116,9 +116,9 @@
   <string name="keycombo_new_keymap_notification_dialog_negative_button">Nastavitve</string>
   <string name="keycombo_new_keymap_notification_dialog_neutral_button">Več o tem</string>
   <string name="keycombo_new_keymap_notification_dialog_title_for_classic_keymap">Klasična razporeditev tipk ni več podprta</string>
-  <string name="keycombo_new_keymap_notification_dialog_message_for_classic_keymap">Zdaj uporabljate privzeto razporeditev tipk za SandFly. Na voljo je tudi nova izboljšana razporeditev tipk, ki ima številne nove ukaze. Preberite več o tem v centru za pomoč ali v nastavitvah preklopite na novo razporeditev tipk.</string>
+  <string name="keycombo_new_keymap_notification_dialog_message_for_classic_keymap">Zdaj uporabljate privzeto razporeditev tipk za Meridian. Na voljo je tudi nova izboljšana razporeditev tipk, ki ima številne nove ukaze. Preberite več o tem v centru za pomoč ali v nastavitvah preklopite na novo razporeditev tipk.</string>
   <string name="keycombo_new_keymap_notification_dialog_title_for_default_keymap">Na voljo je nova razporeditev tipk</string>
-  <string name="keycombo_new_keymap_notification_dialog_message_for_default_keymap">Nova izboljšana razporeditev tipk za SandFly ima dodane številne nove ukaze. Preberite več o tem v centru za pomoč ali v nastavitvah preklopite na novo razporeditev tipk.</string>
+  <string name="keycombo_new_keymap_notification_dialog_message_for_default_keymap">Nova izboljšana razporeditev tipk za Meridian ima dodane številne nove ukaze. Preberite več o tem v centru za pomoč ali v nastavitvah preklopite na novo razporeditev tipk.</string>
   <string name="keycombo_warning_content_description">Več informacij o modifikatorski tipki</string>
   <string name="keycombo_menu_category_select_keymap">Razporeditev tipk</string>
   <string name="keycombo_menu_select_keymap">Izbira razporeditve tipk</string>
@@ -126,7 +126,7 @@
   <string name="keycombo_menu_view_system_keyboard_shortcuts">Ogled sistemskih bližnjičnih tipk</string>
   <string name="keycombo_menu_choose_trigger_modifier">Izbira modifikatorske tipke</string>
   <string name="keycombo_menu_alert_title_trigger_modifier">Želite uporabiti tipko %1$s kot modifikatorsko tipko?</string>
-  <string name="keycombo_menu_alert_message_trigger_modifier">SandFly trenutno uporablja tipko <xliff:g id="current_trigger_modifier" example="Alt">%1$s</xliff:g> kot modifikatorsko tipko.</string>
+  <string name="keycombo_menu_alert_message_trigger_modifier">Meridian trenutno uporablja tipko <xliff:g id="current_trigger_modifier" example="Alt">%1$s</xliff:g> kot modifikatorsko tipko.</string>
   <string name="keycombo_menu_alert_button_trigger_modifier">Uporabi tipko %1$s</string>
   <string name="keycombo_menu_announce_new_trigger_modifier">Modifikatorska tipka je spremenjena v %1$s.</string>
   <string name="keycombo_menu_announce_active_keymap">%1$s je zdaj aktivno.</string>
@@ -182,12 +182,12 @@
   <string name="keycombo_menu_other_show_link_list">Prikaz seznama povezav</string>
   <string name="keycombo_menu_other_show_control_list">Prikaz seznama kontrolnikov</string>
   <string name="keycombo_menu_other_show_table_list">Prikaz seznama tabel</string>
-  <string name="keycombo_menu_other_talkback_context_menu">Prikaži meni SandFly</string>
+  <string name="keycombo_menu_other_talkback_context_menu">Prikaži meni Meridian</string>
   <string name="keycombo_menu_other_custom_actions">Prikaz dejanj</string>
   <string name="keycombo_menu_other_language_options">Prikaz nameščenih jezikov</string>
   <string name="keycombo_menu_other_copy_last_spoken_phrase">Kopiranje nazadnje izgovorjene besedne zveze</string>
   <string name="keycombo_menu_other_open_tts_settings">Odpiranje nastavitev pretvorbe besedila v govor</string>
-  <string name="keycombo_menu_other_open_talkback_settings">Odpiranje nastavitev SandFlya</string>
+  <string name="keycombo_menu_other_open_talkback_settings">Odpiranje nastavitev Meridiana</string>
   <string name="keycombo_menu_other_cycle_typing_echo">Kroženje med možnostmi odmeva vnosa</string>
   <string name="keycombo_menu_other_show_keyboard_shortcuts_dialog">Prikaz seznama bližnjičnih tipk</string>
   <string name="keycombo_menu_category_web">Dejanja pri spletnem krmarjenju</string>
@@ -286,7 +286,7 @@
   <string name="pref_node_desc_order_title">Vrstni red podrobnosti artikla</string>
   <string name="pref_time_feedback_format_title">Oblika zapisa ure</string>
   <string name="title_pref_latency_reduction">Skrajšanje zakasnitve</string>
-  <string name="talkback_latency_reduction_summary">Naj se SandFly hitreje odzove, ko se dotaknete zaslona</string>
+  <string name="talkback_latency_reduction_summary">Naj se Meridian hitreje odzove, ko se dotaknete zaslona</string>
   <string name="summary_pref_intonation">Izgovarjanje izbrisanih črk z višjim glasom</string>
   <string name="title_pref_speech_footer">Če želite spremeniti glasnost dostopnosti s katerega koli zaslona, držite 1 prst na zaslonu in pritisnite tipko za povečanje ali zmanjšanje glasnosti.</string>
   <string name="title_pref_vibration">Odziv z vibriranjem</string>
@@ -308,11 +308,11 @@
   <string name="title_pref_log_overlay">Omogoči polprosojen prikaz dnevnikov odpravljanja napak</string>
   <string name="title_pref_typing_confirmation">Metoda tipkanja</string>
   <string name="title_pref_typing_long_tap_duration">Zakasnitev dotika in pridržanja pri tipkanju</string>
-  <string name="message_pref_touch_explore_latency">Krajša zakasnitev povzroči, da SandFly govori prej, ko se dotaknete tipkovnice.\n\nIzberite zakasnitev</string>
+  <string name="message_pref_touch_explore_latency">Krajša zakasnitev povzroči, da Meridian govori prej, ko se dotaknete tipkovnice.\n\nIzberite zakasnitev</string>
   <string name="title_pref_auto_image_captioning">Samodejni opisi</string>
   <string name="title_pref_gemini_settings">Nastavitve Geminija</string>
   <string name="title_pref_gemini_enabled">Glasovni ukazi Gemini</string>
-  <string name="title_pref_category_automatic_description_summary">Ko v meniju funkcije SandFly izberete »Opis slike«, si lahko ogledate podrobne opise slik, generirane z umetno inteligenco.\n\nKo fokus premaknete na sliko ali ikono, si lahko ogledate tudi samodejne opise. Samodejni opisi delujejo brez internetne povezave.</string>
+  <string name="title_pref_category_automatic_description_summary">Ko v meniju funkcije Meridian izberete »Opis slike«, si lahko ogledate podrobne opise slik, generirane z umetno inteligenco.\n\nKo fokus premaknete na sliko ali ikono, si lahko ogledate tudi samodejne opise. Samodejni opisi delujejo brez internetne povezave.</string>
   <string name="title_pref_icon_detection">Samodejni opisi ikon</string>
   <string name="title_pref_image_description">Samodejni opisi slik</string>
   <string name="title_pref_text_recognition">Samodejni opisi za besedilo na slikah</string>
@@ -344,8 +344,8 @@
   <string name="summary_pref_gemini_support_disabled">Gemini je onemogočen</string>
   <string name="screen_dimmed">Zaslon je zatemnjen</string>
   <string name="screen_brightness_restored">Zaslon je znova osvetljen</string>
-  <string name="screen_dimming_exit_instruction_line1">Storitev za dostopnost SandFly je skrila zaslon</string>
-  <string name="screen_dimming_exit_instruction_line2">Če želite to spremeniti, naredite potezo »<xliff:g id="gesture" example="tap with 3 fingers">%1$s</xliff:g>«, da odprete meni SandFly, izberite »<xliff:g id="menu item" example="show screen">%2$s</xliff:g>«, nato pa se dvakrat dotaknite.</string>
+  <string name="screen_dimming_exit_instruction_line1">Storitev za dostopnost Meridian je skrila zaslon</string>
+  <string name="screen_dimming_exit_instruction_line2">Če želite to spremeniti, naredite potezo »<xliff:g id="gesture" example="tap with 3 fingers">%1$s</xliff:g>«, da odprete meni Meridian, izberite »<xliff:g id="menu item" example="show screen">%2$s</xliff:g>«, nato pa se dvakrat dotaknite.</string>
   <string name="shortcut_title_basic_navigation">Osnovno pomikanje</string>
   <string name="shortcut_title_system_actions">Dejanja sistema</string>
   <string name="shortcut_title_reading_control">Branje</string>
@@ -373,7 +373,7 @@
   <string name="shortcut_notifications">Obvestila</string>
   <string name="shortcut_quick_settings">Hitre nastavitve</string>
   <string name="shortcut_show_custom_actions">Prikaži dejanja po meri</string>
-  <string name="shortcut_talkback_breakout">Odpri meni SandFly</string>
+  <string name="shortcut_talkback_breakout">Odpri meni Meridian</string>
   <string name="shortcut_pause_or_resume_feedback">Začasna zaustavitev ali nadaljevanje govora</string>
   <string name="shortcut_toggle_voice_feedback">Vklop ali izklop govora</string>
   <string name="shortcut_read_from_top">Branje od vrha</string>
@@ -387,10 +387,10 @@
   <string name="shortcut_perform_click_action">Aktiviraj</string>
   <string name="shortcut_perform_double_click_action">Dvoklik</string>
   <string name="shortcut_perform_long_click_action">Dotik in pridržanje</string>
-  <string name="talkback_menu_title">Meni funkcije SandFly</string>
+  <string name="talkback_menu_title">Meni funkcije Meridian</string>
   <string name="talkback_menu_close_button_text">@string/close_string</string>
   <string name="talkback_menu_more_options_text">Več možnosti menija je na voljo po končani nastavitvi ali odklepanju naprave</string>
-  <string name="talkback_menu_title_content_description">Meni funkcije SandFly. Če želite raziskati možnosti menija funkcije SandFly, povlecite v desno.\n\nČe se želite vrniti v vadnico, z dvema prstoma povlecite v levo ali desno z roba zaslona.</string>
+  <string name="talkback_menu_title_content_description">Meni funkcije Meridian. Če želite raziskati možnosti menija funkcije Meridian, povlecite v desno.\n\nČe se želite vrniti v vadnico, z dvema prstoma povlecite v levo ali desno z roba zaslona.</string>
   <string name="shortcut_show_language_options">Spremeni govorjeni jezik</string>
   <string name="shortcut_select_next_setting">Naslednji kontrolnik za branje</string>
   <string name="shortcut_select_previous_setting">Prejšnji kontrolnik za branje</string>
@@ -464,7 +464,7 @@
   <string name="title_show_screen_search">Iskanje po zaslonu</string>
   <string name="title_show_voice_commands">Glasovni ukazi</string>
   <string name="title_show_keyboard_shortcuts">Bližnjične tipke</string>
-  <string name="talkback_show_talkback_settings">Nastavitve funkcije SandFly</string>
+  <string name="talkback_show_talkback_settings">Nastavitve funkcije Meridian</string>
   <string name="title_granularity_default">Privzeto pomikanje</string>
   <string name="title_action_dismiss">Opusti</string>
   <string name="title_action_expand">Razširi</string>
@@ -482,15 +482,15 @@
   <string name="summary_granularity">Branje po znakih, besedah, vrsticah in drugem</string>
   <string name="summary_read_from_top">Branje vseh elementov na zaslonu od vrha navzdol</string>
   <string name="summary_read_from_current">Branje vseh elementov na zaslonu od elementa v fokusu</string>
-  <string name="summary_copy_last_spoken_phrase">Kopiranje zadnje fraze, ki jo je izgovorila funkcija SandFly, v odložišče, da boste lahko prilepili besedilo</string>
-  <string name="summary_spell_last_spoken_phrase">Črkovanje zadnje fraze, ki jo je izgovorila funkcija SandFly</string>
-  <string name="summary_repeat_last_spoken_phrase">Ponovitev zadnje fraze, ki jo je izgovorila funkcija SandFly</string>
+  <string name="summary_copy_last_spoken_phrase">Kopiranje zadnje fraze, ki jo je izgovorila funkcija Meridian, v odložišče, da boste lahko prilepili besedilo</string>
+  <string name="summary_spell_last_spoken_phrase">Črkovanje zadnje fraze, ki jo je izgovorila funkcija Meridian</string>
+  <string name="summary_repeat_last_spoken_phrase">Ponovitev zadnje fraze, ki jo je izgovorila funkcija Meridian</string>
   <string name="summary_perform_screen_search">Vnos iskalne poizvedbe za iskanje besedila na zaslonu</string>
-  <string name="summary_voice_commands">Funkcijo SandFly upravljajte z glasom</string>
+  <string name="summary_voice_commands">Funkcijo Meridian upravljajte z glasom</string>
   <string name="summary_show_hide_screen">Skrivanje prikaza na zaslonu pred drugimi osebami, ko ste na javnih mestih. Ko skrivanje ni več potrebno, prikaz povrnite v normalno stanje.</string>
   <string name="summary_control_speak_time">Nastavite, ali naj bo ura izgovorjena, ko vklopite zaslon, ali ne.</string>
   <string name="summary_show_keyboard_shortcuts_preferences">Odpiranje seznama bližnjičnih tipk</string>
-  <string name="summary_talkback_preferences">Odpiranje nastavitev funkcije SandFly</string>
+  <string name="summary_talkback_preferences">Odpiranje nastavitev funkcije Meridian</string>
   <string name="summary_system_actions">Prikaz vseh aplikacij in hitrih nastavitev</string>
   <string name="summary_tts_settings">Odpiranje nastavitev pretvorbe besedila v govor</string>
   <string name="not_editable">Ni mogoče urejati</string>
@@ -530,21 +530,21 @@
   <string name="summary_row">Skakanje po vrsticah v tabeli</string>
   <string name="summary_column">Skakanje po stolpcih v tabeli</string>
   <string name="summary_granularity_default">Branje posameznih elementov</string>
-  <string name="summary_speech_rate">Spreminjanje hitrosti govora funkcije SandFly</string>
+  <string name="summary_speech_rate">Spreminjanje hitrosti govora funkcije Meridian</string>
   <string name="summary_selector_menu_verbosity">Sprememba, ali so tipke, nasveti za uporabo in drugo prebrani na glas ali ne</string>
   <string name="summary_selector_menu_punctuation">Spreminjanje, ali naj bodo ločila in simboli prebrani na glas</string>
   <string name="summary_language">Sprememba govorjenega jezika na seznamu razpoložljivih jezikov za pretvorbo besedila v govor</string>
   <string name="summary_sound_feedback">Predvajanje zvočnih učinkov med uporabo naprave, na primer piska, ki potrdi dejanje</string>
   <string name="summary_vibration_feedback">Vibriranje ob dejanjih, kot je izbira elementa. Ne vpliva na vibriranje, ki ga sproži aplikacija ali sistem.</string>
   <string name="summary_hide_screen">Skrivanje prikaza, da zaslon ni viden drugim</string>
-  <string name="summary_audio_ducking">Zmanjšanje glasnosti drugega zvoka, ki se predvaja med govorom funkcije SandFly</string>
+  <string name="summary_audio_ducking">Zmanjšanje glasnosti drugega zvoka, ki se predvaja med govorom funkcije Meridian</string>
   <string name="summary_support_scroll_seq">Pomikanje naprej ali nazaj</string>
   <string name="summary_support_change_a11y_volume">Povečanje ali zmanjšanje glasnosti funkcij dostopnosti</string>
   <string name="summary_screen_overview">Povzetek vsebine zaslona z gumbi za dejanja</string>
   <string name="summary_screen_overview_no_actions">Poslušanje povzetka vsebine zaslona</string>
   <string name="summary_image_caption">Izgovorjeni so besedilo in ikone na izbrani sliki.</string>
   <string name="summary_typo_suggestions">Prikazano, ko je kazalec na tipkarski napaki</string>
-  <string name="summary_cache_keyboard_keys">Funkcija SandFly vnaprej naloži obvestila za krajšo zakasnitev pri tipkanju</string>
+  <string name="summary_cache_keyboard_keys">Funkcija Meridian vnaprej naloži obvestila za krajšo zakasnitev pri tipkanju</string>
   <string name="summary_cache_keyboard_keys_disabled">Če želite uporabljati to funkcijo, uporabite storitev Google Pretvorba besedila v govor</string>
   <string name="title_pref_shortcut_up">Vlečenje navzgor</string>
   <string name="title_pref_shortcut_up_xr">Dlan druge roke navznoter, primik prstov in vlečenje navzgor</string>
@@ -644,7 +644,7 @@
   <string name="label_dialog_text">Vnesite besedilo, ki bo uporabljeno kot oznaka za ta element.\nInterno ime pogleda: %1$s</string>
   <string name="label_dialog_edit_hint">Besedilo oznake</string>
   <string name="label_import">Uvoz oznak po meri</string>
-  <string name="label_import_dialog_title">Uvoz oznak po meri v SandFly</string>
+  <string name="label_import_dialog_title">Uvoz oznak po meri v Meridian</string>
   <string name="label_import_dialog_message">Izberite, ali želite v primeru spora obstoječe oznake preglasiti ali preskočiti</string>
   <string name="label_import_dialog_skip">Preskok</string>
   <string name="label_import_dialog_override">Preglasitev</string>
@@ -657,7 +657,7 @@
   <string name="label_choose_app_to_import">Izberite aplikacijo za uvoz oznak:</string>
   <string name="label_choose_app_to_export">Izberite aplikacijo za izvoz oznak:</string>
   <string name="dialog_title_dim_screen">Želite zatemniti zaslon?</string>
-  <string name="dialog_message_dim_screen">S tem izklopite prikaz in si tako zagotovite več zasebnosti. Morda bo še vedno prikazane nekaj vsebine, na primer sporočila za vnovični vklop zaslona ali meniji za funkcije dostopnosti, kot je SandFly.</string>
+  <string name="dialog_message_dim_screen">S tem izklopite prikaz in si tako zagotovite več zasebnosti. Morda bo še vedno prikazane nekaj vsebine, na primer sporočila za vnovični vklop zaslona ali meniji za funkcije dostopnosti, kot je Meridian.</string>
   <string name="button_disable_all_events">Onemogoči vse</string>
   <string name="button_enable_all_events">Omogoči vse</string>
   <string name="dialog_title_disable_exploration">Želite onemogočiti Raziskovanje z dotikom?</string>
@@ -674,7 +674,7 @@
   <string name="dialog_title_diagnosis_mode">Želite omogočiti diagnostični način?</string>
   <string name="dialog_message_diagnosis_mode">Diagnostični način olajša odpravljanje napak.  Diagnostični način preglasi potezo z dotikom s štirimi prsti, da zajame vsebino zaslona v sistemske dnevnike.  Vsebina zaslona lahko vključuje osebne podatke. \n\n Ali želite omogočiti diagnostični način?</string>
   <string name="title_request_phone_permission">Ali dovolite dostop do telefona?</string>
-  <string name="message_request_phone_permission">S tem boste zmanjšali število obvestil funkcije SandFly med opravljanjem telefonskega klica.</string>
+  <string name="message_request_phone_permission">S tem boste zmanjšali število obvestil funkcije Meridian med opravljanjem telefonskega klica.</string>
   <string name="continue_button">Naprej</string>
   <string name="links">Povezave</string>
   <string name="start_of_page">Ni prejšnjega elementa »%1$s«</string>
@@ -729,7 +729,7 @@
   <string name="title_pref_selector_audio_focus">Utišanje drugih zvokov</string>
   <string name="title_pref_support_scroll_seq">Drseče pomikanje</string>
   <string name="title_pref_a11y_volume">Glasnost za dostopnost</string>
-  <string name="message_pref_touch_focus_latency">Zaradi krajšega zamika SandFly govori prej, ko se dotaknete zaslona</string>
+  <string name="message_pref_touch_focus_latency">Zaradi krajšega zamika Meridian govori prej, ko se dotaknete zaslona</string>
   <string name="message_pref_typing_method_prefix">Če želite pri tipkanju najmanjšo zakasnitev, izberite »Pridržanje prsta za izbiro poljubne tipke in nato dvig prsta«</string>
   <string name="title_pref_talkback_speech_rate">Hitrost govora</string>
   <string name="title_pref_selector_adjustable_widget_slider">Prilagajanje drsnika</string>
@@ -758,13 +758,13 @@
   <string name="msg_matches_found">{matches,plural, =0{Na tem zaslonu ni ujemanj}=1{# ujemanje}one{# ujemanje}two{# ujemanji}few{# ujemanja}other{# ujemanj}}</string>
   <string name="msg_no_matches">Na tem zaslonu ni ujemanj</string>
   <string name="dialog_title_continuous_reading_mode">Kako deluje neprekinjeno branje</string>
-  <string name="dialog_message_continuous_reading_mode">Potem ko izberete »Branje od vrha« ali »Branje od elementa v fokusu«, se lahko še vedno pomaknete na prejšnji ali naslednji element, medtem ko SandFly bere besedilo. Tako se lahko brez težav pomaknete nazaj ali preskočite naprej.\n\nČe želite prilagoditi glasnost med glasnim branjem funkcije SandFly, pritisnite gumb za povečanje ali zmanjšanje glasnosti.</string>
+  <string name="dialog_message_continuous_reading_mode">Potem ko izberete »Branje od vrha« ali »Branje od elementa v fokusu«, se lahko še vedno pomaknete na prejšnji ali naslednji element, medtem ko Meridian bere besedilo. Tako se lahko brez težav pomaknete nazaj ali preskočite naprej.\n\nČe želite prilagoditi glasnost med glasnim branjem funkcije Meridian, pritisnite gumb za povečanje ali zmanjšanje glasnosti.</string>
   <string name="always_show_this_message_label">Vedno pokaži to sporočilo</string>
-  <string name="dialog_title_voice_commands">Uporaba glasovnih ukazov za upravljanje funkcije SandFly</string>
-  <string name="dialog_message_voice_commands">Tukaj je nekaj stvari, ki jih lahko izgovorite:\n\n• Kopiraj\n• Beri od izbranega elementa\n• Najdi [shrani]\n• Govori [hitreje]\n• Nastavitve SandFly\n\nIzgovorite »<xliff:g example="help" id="voice_help_cmd">%1$s</xliff:g>« za seznam vseh glasovnih ukazov</string>
+  <string name="dialog_title_voice_commands">Uporaba glasovnih ukazov za upravljanje funkcije Meridian</string>
+  <string name="dialog_message_voice_commands">Tukaj je nekaj stvari, ki jih lahko izgovorite:\n\n• Kopiraj\n• Beri od izbranega elementa\n• Najdi [shrani]\n• Govori [hitreje]\n• Nastavitve Meridian\n\nIzgovorite »<xliff:g example="help" id="voice_help_cmd">%1$s</xliff:g>« za seznam vseh glasovnih ukazov</string>
   <string name="start_voice_command">Uporabljaj glasovne ukaze</string>
-  <string name="dialog_title_pass_through_mode">Preskok potez funkcije SandFly in uporaba potez sistema</string>
-  <string name="dialog_message_pass_through_mode">Ko zaslišite zvončkljanje, lahko uporabite sistemsko potezo, ki je funkcija SandFly ne podpira. To se imenuje preskok na sistemsko potezo.</string>
+  <string name="dialog_title_pass_through_mode">Preskok potez funkcije Meridian in uporaba potez sistema</string>
+  <string name="dialog_message_pass_through_mode">Ko zaslišite zvončkljanje, lahko uporabite sistemsko potezo, ki je funkcija Meridian ne podpira. To se imenuje preskok na sistemsko potezo.</string>
   <string name="dialog_title_voice_input_download">Posodobite Gboard, če želite uporabljati glasovni vnos</string>
   <string name="dialog_message_voice_input_download">Z dvakratnim dotikom z dvema prstoma lahko zdaj vklopite glasovni vnos, ko je Gboard aktiven. Če želite uporabljati to potezo, posodobite Gboard na najnovejšo različico.</string>
   <string name="label_update_gboard">Posodobi v Googlu Play</string>
@@ -777,7 +777,7 @@
   <string name="screen_search_hint_type_search_controls">Iskanje po kontrolnikih</string>
   <string name="screen_search_hint_type_search_tables">Iskanje po tabelah</string>
   <string name="talkback_notification_channel_name">@string/talkback_label</string>
-  <string name="talkback_notification_channel_description">Kanal za obveščanje za SandFly</string>
+  <string name="talkback_notification_channel_description">Kanal za obveščanje za Meridian</string>
   <string name="speech_pitch_maximum">Najvišji ton govora</string>
   <string name="speech_pitch_minimum">Najnižji ton govora</string>
   <string name="reset_speech_rate_and_pitch">Ponastavitev hitrosti in višine tona govora</string>
@@ -791,12 +791,12 @@
   <string name="adjust_granularity_hint">Za branje po »%2$s« uporabite potezo »%1$s«</string>
   <string name="adjust_typo_hint">%1$s za predloge.</string>
   <string name="use_action_hint">Dvakrat se dotaknite za izvedbo dejanja.</string>
-  <string name="no_adjust_setting_gesture">Če želite to uporabiti, pojdite na nastavitve SandFly in dodajte potezo za \'<xliff:g example="selected setting next action">%1$s</xliff:g>\'</string>
-  <string name="no_navigate_typo_gesture">Če želite to uporabljati, odprite nastavitve za SandFly in dodajte potezo za preverjanje črkovanja.</string>
+  <string name="no_adjust_setting_gesture">Če želite to uporabiti, pojdite na nastavitve Meridian in dodajte potezo za \'<xliff:g example="selected setting next action">%1$s</xliff:g>\'</string>
+  <string name="no_navigate_typo_gesture">Če želite to uporabljati, odprite nastavitve za Meridian in dodajte potezo za preverjanje črkovanja.</string>
   <string name="use_spelling_suggestion_hint">Za zamenjavo besedila se dvakrat dotaknite</string>
   <string name="screen_search_keyword_hint">ključna beseda je %1$s</string>
-  <string name="screen_search_no_keyword_hint">Še nobene ključne besede ni. Če želite začeti novo iskanje, se s tremi prsti dotaknite in pridržite zaslon ali pa v meniju funkcije SandFly odprite pregled zaslona.</string>
-  <string name="screen_search_no_keyword_hint_pre_r">Še nobene ključne besede ni. Če želite začeti novo iskanje, povlecite levo in nato navzdol ali pa v meniju funkcije SandFly odprite pregled zaslona.</string>
+  <string name="screen_search_no_keyword_hint">Še nobene ključne besede ni. Če želite začeti novo iskanje, se s tremi prsti dotaknite in pridržite zaslon ali pa v meniju funkcije Meridian odprite pregled zaslona.</string>
+  <string name="screen_search_no_keyword_hint_pre_r">Še nobene ključne besede ni. Če želite začeti novo iskanje, povlecite levo in nato navzdol ali pa v meniju funkcije Meridian odprite pregled zaslona.</string>
   <string name="suggestions_window_available">Na voljo so predlogi.</string>
   <string name="suggestions_window_available_with_gesture">Na voljo so predlogi. Do tega dostopate tako: %1$s</string>
   <string name="heads_up_window_available">Na voljo je obvestilo</string>
@@ -810,25 +810,25 @@
   <string name="training_finish_button">Dokončaj</string>
   <string name="training_navigate_up">Pomik navzgor</string>
   <string name="training_tip">Namig</string>
-  <string name="tv_training_overview_step_title">Kako deluje SandFly</string>
-  <string name="tv_training_overview_step_summary">SandFly je bralnik zaslona, ki temelji na Googlovem TalkBacku. Na glas bere besedilo na zaslonu in daje govorne povratne informacije, tako da lahko napravo uporabljate, ne da bi gledali zaslon.\n\nKo je SandFly vklopljen, se izbrani element na zaslonu izgovori na glas, včasih z dodatnimi informacijami ali kontekstom.\n\nZa nadaljevanje pritisnite Izberi. Gumb Izberi je na sredini smerne tipke, ki je velik okrogel gumb na vrhu daljinskega upravljalnika.</string>
+  <string name="tv_training_overview_step_title">Kako deluje Meridian</string>
+  <string name="tv_training_overview_step_summary">Meridian je bralnik zaslona, ki temelji na Googlovem TalkBacku. Na glas bere besedilo na zaslonu in daje govorne povratne informacije, tako da lahko napravo uporabljate, ne da bi gledali zaslon.\n\nKo je Meridian vklopljen, se izbrani element na zaslonu izgovori na glas, včasih z dodatnimi informacijami ali kontekstom.\n\nZa nadaljevanje pritisnite Izberi. Gumb Izberi je na sredini smerne tipke, ki je velik okrogel gumb na vrhu daljinskega upravljalnika.</string>
   <string name="tv_training_remote_step_title">Uporaba daljinskega upravljalnika</string>
   <string name="tv_training_remote_step_summary">Po zaslonu se premikate s smernim gumbom v obliki kroga, ki je na vrhu daljinskega upravljalnika. Za izbiro pritisnite sredino smernega gumba na vrhu daljinskega upravljalnika.\n\nV drugi vrstici na levi je gumb za vrnitev. Na desni je gumb za glasovnega pomočnika.\n\nV tretji vrstici na levi je gumb za začetni zaslon. Na desni je gumb za izklop zvoka.\n\nV četrti vrstici na levi je bližnjica za YouTube. Na desni je bližnjica za Netflix.\n\nV spodnji vrstici sta dva majhna gumba. Levi gumb je gumb za vklop. Z desnim gumbom odprete meni za vnos v televizorju.\n\nGumba za glasnost sta na desni strani daljinskega upravljalnika.\n\nČe želite nadaljevati, pritisnite gumb za izbiro.</string>
-  <string name="tv_training_shortcut_step_title">Bližnjica za SandFly</string>
-  <string name="tv_training_shortcut_step_summary">Za dostop do bližnjice za SandFly hkrati pritisnite in tri sekunde pridržite gumb za pomik navzdol in gumb za vrnitev. S tem boste vklopili ali izklopili SandFly.\n\nDo te bližnjice lahko dostopate tudi v nastavitvah televizorja.\n\nČe želite nadaljevati, pritisnite gumb za izbiro.</string>
-  <string name="new_feature_in_talkback_title">Novosti funkcije SandFly</string>
+  <string name="tv_training_shortcut_step_title">Bližnjica za Meridian</string>
+  <string name="tv_training_shortcut_step_summary">Za dostop do bližnjice za Meridian hkrati pritisnite in tri sekunde pridržite gumb za pomik navzdol in gumb za vrnitev. S tem boste vklopili ali izklopili Meridian.\n\nDo te bližnjice lahko dostopate tudi v nastavitvah televizorja.\n\nČe želite nadaljevati, pritisnite gumb za izbiro.</string>
+  <string name="new_feature_in_talkback_title">Novosti funkcije Meridian</string>
   <string name="exit_tutorial_title">Ste končali ogled?</string>
-  <string name="exit_tutorial_content">Vadnico lahko kadar koli znova zaženete v nastavitvah za SandFly.</string>
-  <string name="exit_onboarding_content">Nove funkcije si lahko kadar koli znova ogledate v nastavitvah funkcije SandFly.</string>
+  <string name="exit_tutorial_content">Vadnico lahko kadar koli znova zaženete v nastavitvah za Meridian.</string>
+  <string name="exit_onboarding_content">Nove funkcije si lahko kadar koli znova ogledate v nastavitvah funkcije Meridian.</string>
   <string name="keep_reviewing_tutorial_button">Nadaljuj ogled</string>
-  <string name="welcome_to_updated_talkback_title">Pozdravljeni v posodobljeni funkciji SandFly</string>
+  <string name="welcome_to_updated_talkback_title">Pozdravljeni v posodobljeni funkciji Meridian</string>
   <string name="navigation_heading">Pomikanje</string>
   <string name="setting_selector_heading">Kontrolniki za branje</string>
   <string name="new_shortcut_gesture_pause_or_play_media_text">Če želite začasno zaustaviti ali predvajati predstavnost v aplikaciji za predvajanje videoposnetkov ali glasbe, se dvakrat dotaknite z dvema prstoma. Preizkusite.</string>
   <string name="new_shortcut_gesture_pause_or_play_media_subtext">V drugih aplikacijah se ta poteza morda uporablja za sprejem ali končanje telefonskega klica. Ta poteza v nekaterih aplikacijah morda ni podprta.</string>
   <string name="new_shortcut_gesture_pause_media_announcement">Predstavnost je začasno zaustavljena ali se predvaja. Običajno se s tem začasno zaustavi ali sproži predvajanje trenutnega videoposnetka ali skladbe. Povlecite v desno za nadaljevanje.</string>
-  <string name="new_shortcut_gesture_stop_speech_text">Če želite začasno zaustaviti govor funkcije SandFly, se dotaknite z dvema prstoma.</string>
-  <string name="new_shortcut_gesture_stop_speech_announcement">Govor funkcije SandFly je zaustavljen. Običajno se s tem prekine trenutni stavek, ki ga SandFly izgovarja. Povlecite v desno za nadaljevanje.</string>
+  <string name="new_shortcut_gesture_stop_speech_text">Če želite začasno zaustaviti govor funkcije Meridian, se dotaknite z dvema prstoma.</string>
+  <string name="new_shortcut_gesture_stop_speech_announcement">Govor funkcije Meridian je zaustavljen. Običajno se s tem prekine trenutni stavek, ki ga Meridian izgovarja. Povlecite v desno za nadaljevanje.</string>
   <string name="new_shortcut_gesture_copy_text_text">Če želite kopirati besedilo, se dvakrat dotaknite s tremi prsti.</string>
   <string name="new_shortcut_gesture_copy_text_announcement">Besedilo je kopirano. Običajno se s tem kopira besedilo, ki ste ga izbrali. Povlecite v desno za nadaljevanje.</string>
   <string name="new_shortcut_gesture_paste_text_text">Če želite prilepiti besedilo, se trikrat dotaknite s tremi prsti.</string>
@@ -838,27 +838,27 @@
   <string name="new_shortcut_gesture_selection_mode_text">Če želite začeti ali končati način za izbiro besedila, se dotaknite in pridržite z dvema prstoma.</string>
   <string name="new_shortcut_gesture_selection_mode_on_announcement">Način za izbiro je vklopljen ali izklopljen. Običajno se s tem zažene ali konča način za izbiro besedila, ko ste v polju za vnos. Povlecite v desno za nadaljevanje.</string>
   <string name="new_shortcut_gesture_reading_menu_text">Meni s kontrolniki za branje odprete tako, da s tremi prsti povlečete v levo ali desno. Prav tako lahko s tremi prsti povlečete navzgor ali navzdol.</string>
-  <string name="new_shortcut_gesture_note">Opomba: Ker ste prilagodili nekatere poteze, te informacije morda niso točne. Če želite pregledati svoje poteze, odprite nastavitve funkcije SandFly.</string>
-  <string name="welcome_to_android11_text">Dodali smo nove poteze, da je uporaba funkcije SandFly hitrejša in preprostejša.\n\nNa tem zaslonu lahko preizkusite nove poteze. Te informacije si lahko kadar koli ogledate v nastavitvah za SandFly.</string>
-  <string name="new_gesture_notification_title">Nove poteze v funkciji SandFly</string>
-  <string name="new_gesture_notification_content">Če želite izvedeti, kako z novimi potezami hitreje uporabljati funkcijo SandFly, se dotaknite.</string>
+  <string name="new_shortcut_gesture_note">Opomba: Ker ste prilagodili nekatere poteze, te informacije morda niso točne. Če želite pregledati svoje poteze, odprite nastavitve funkcije Meridian.</string>
+  <string name="welcome_to_android11_text">Dodali smo nove poteze, da je uporaba funkcije Meridian hitrejša in preprostejša.\n\nNa tem zaslonu lahko preizkusite nove poteze. Te informacije si lahko kadar koli ogledate v nastavitvah za Meridian.</string>
+  <string name="new_gesture_notification_title">Nove poteze v funkciji Meridian</string>
+  <string name="new_gesture_notification_content">Če želite izvedeti, kako z novimi potezami hitreje uporabljati funkcijo Meridian, se dotaknite.</string>
   <string name="dump_node_tree_description">Drevo vozlišč je bilo zabeleženo v dnevnike.</string>
   <string name="report_gesture_description">Tukaj so navedene nedavno izvedene poteze. Sporočite, katera poteza je napačna in kaj je bilo pričakovano.</string>
-  <string name="update_welcome_talkback_16.1">Ta posodobitev funkcije SandFly prinaša podporo za funkcijo Opis vsebine zaslona v več jezikih in druge izboljšave kakovosti, ki olajšajo uporabo.\n\nNa naslednjih nekaj zaslonih boste izvedeli več o teh spremembah.\n\nTe informacije si lahko ogledate tudi pozneje v meniju »Nastavitve funkcije SandFly« &gt; »Novosti funkcije SandFly«.</string>
-  <string name="update_welcome_talkback_16.1_tts">Ta posodobitev funkcije SandFly prinaša podporo za funkcijo Opis vsebine zaslona v več jezikih in druge izboljšave kakovosti, ki olajšajo uporabo.\n\nNa naslednjih nekaj zaslonih boste izvedeli več o teh spremembah.\n\nTe informacije si lahko ogledate tudi pozneje v meniju »Nastavitve funkcije SandFly« in nato »Novosti funkcije SandFly«.</string>
+  <string name="update_welcome_talkback_16.1">Ta posodobitev funkcije Meridian prinaša podporo za funkcijo Opis vsebine zaslona v več jezikih in druge izboljšave kakovosti, ki olajšajo uporabo.\n\nNa naslednjih nekaj zaslonih boste izvedeli več o teh spremembah.\n\nTe informacije si lahko ogledate tudi pozneje v meniju »Nastavitve funkcije Meridian« &gt; »Novosti funkcije Meridian«.</string>
+  <string name="update_welcome_talkback_16.1_tts">Ta posodobitev funkcije Meridian prinaša podporo za funkcijo Opis vsebine zaslona v več jezikih in druge izboljšave kakovosti, ki olajšajo uporabo.\n\nNa naslednjih nekaj zaslonih boste izvedeli več o teh spremembah.\n\nTe informacije si lahko ogledate tudi pozneje v meniju »Nastavitve funkcije Meridian« in nato »Novosti funkcije Meridian«.</string>
   <string name="shortcut_for_dictation_title">Bližnjica za glasovno tipkanje</string>
   <string name="shortcut_for_dictation_content">Med uporabo tipkovnice Gboard lahko zdaj z dvakratnim dotikom z dvema prstoma začnete ali ustavite glasovno tipkanje.
 &lt;br&gt;
 &lt;br&gt;Poskrbite, da imate najnovejšo različico &lt;a href=\"https://play.google.com/store/apps/details?id=com.google.android.inputmethod.latin\"&gt;tipkovnice Gboard iz Googla Play&lt;/a&gt;.</string>
   <string name="shortcut_for_dictation_content_without_google_play">Ko je na zaslonu prikazana tipkovnica Gboard, lahko z dvakratnim dotikom z dvema prstoma začnete glasovni narek in ga nato z dvakratnim dotikom z dvema prstoma tudi ustavite.</string>
   <string name="announcing_text_formatting_title">Najava oblikovanja besedila</string>
-  <string name="announcing_text_formatting_header">SandFly lahko zdaj najavi spremembe oblikovanja besedila, na primer krepko in ležečo pisavo ter barvo besedila. Začnete tako:</string>
-  <string name="announcing_text_formatting_option1">Fokus premaknite na element z oblikovanjem, odprite meni funkcije SandFly in izberite »Opis oblikovanja besedila« ali</string>
+  <string name="announcing_text_formatting_header">Meridian lahko zdaj najavi spremembe oblikovanja besedila, na primer krepko in ležečo pisavo ter barvo besedila. Začnete tako:</string>
+  <string name="announcing_text_formatting_option1">Fokus premaknite na element z oblikovanjem, odprite meni funkcije Meridian in izberite »Opis oblikovanja besedila« ali</string>
   <string name="announcing_text_formatting_option2">Dodajte kontrolnik za branje za oblikovanje besedila, ki vklopi ali izklopi najavo sprememb oblikovanja.</string>
   <string name="announcing_text_formatting_middle">Ko boste pripravljeni na preizkus, je tukaj primer oblikovanega besedila:</string>
   <string name="announcing_text_formatting_tail">Če želite spremeniti način najave oblikovanega besedila, lahko odprete %1$s.</string>
-  <string name="text_formatting_options_settings_path">»Nastavitve funkcije SandFly« &gt; »Raven podrobnosti« &gt; »Možnosti oblikovanja besedila«</string>
-  <string name="text_formatting_options_settings_path_tts">»Nastavitve funkcije SandFly«, nato »Raven podrobnosti« in nato »Možnosti oblikovanja besedila«</string>
+  <string name="text_formatting_options_settings_path">»Nastavitve funkcije Meridian« &gt; »Raven podrobnosti« &gt; »Možnosti oblikovanja besedila«</string>
+  <string name="text_formatting_options_settings_path_tts">»Nastavitve funkcije Meridian«, nato »Raven podrobnosti« in nato »Možnosti oblikovanja besedila«</string>
   <string name="announcing_text_formatiing_sample">To besedilo je &lt;b&gt;krepko&lt;/b&gt;, samozavestno,
 &lt;br&gt;to pa je &lt;u&gt;podčrtano&lt;/u&gt;, mirno.&lt;br&gt;
 &lt;br&gt;&lt;span style=\"background-color:#f08080;\"&gt;Vrtnice so rdeče&lt;/span&gt;, klasika,
@@ -869,33 +869,33 @@
 &lt;br&gt;
 &lt;br&gt;Barve lahko popestrijo, živahno prikazujejo,
 &lt;br&gt;od &lt;font color=\"#db372d\"&gt;ognjene rdeče&lt;/font&gt; do &lt;font color=\"#128937\"&gt;zelenečih odtenkov&lt;/font&gt;.</string>
-  <string name="update_welcome_talkback_16.2">Ta posodobitev funkcije SandFly uvaja novo možnost »Izboljšana razporeditev tipk« za fizične tipkovnice, podporo za najavo oblikovanja besedila, preoblikovano postavitev nastavitev in druge izboljšave, ki olajšajo uporabo funkcije SandFly.\n\nNa naslednjih nekaj zaslonih boste izvedeli več o teh spremembah.\n\nTe informacije si lahko ogledate tudi pozneje v meniju »Nastavitve funkcije SandFly« &gt; »Novosti funkcije SandFly«.</string>
-  <string name="update_welcome_talkback_16.2_tts">Ta posodobitev funkcije SandFly uvaja novo možnost »Izboljšana razporeditev tipk« za fizične tipkovnice, podporo za najavo oblikovanja besedila, preoblikovano postavitev nastavitev in druge izboljšave, ki olajšajo uporabo funkcije SandFly.\n\nNa naslednjih nekaj zaslonih boste izvedeli več o teh spremembah.\n\nTe informacije si lahko ogledate tudi pozneje v meniju »Nastavitve funkcije SandFly« in nato »Novosti funkcije SandFly«.</string>
+  <string name="update_welcome_talkback_16.2">Ta posodobitev funkcije Meridian uvaja novo možnost »Izboljšana razporeditev tipk« za fizične tipkovnice, podporo za najavo oblikovanja besedila, preoblikovano postavitev nastavitev in druge izboljšave, ki olajšajo uporabo funkcije Meridian.\n\nNa naslednjih nekaj zaslonih boste izvedeli več o teh spremembah.\n\nTe informacije si lahko ogledate tudi pozneje v meniju »Nastavitve funkcije Meridian« &gt; »Novosti funkcije Meridian«.</string>
+  <string name="update_welcome_talkback_16.2_tts">Ta posodobitev funkcije Meridian uvaja novo možnost »Izboljšana razporeditev tipk« za fizične tipkovnice, podporo za najavo oblikovanja besedila, preoblikovano postavitev nastavitev in druge izboljšave, ki olajšajo uporabo funkcije Meridian.\n\nNa naslednjih nekaj zaslonih boste izvedeli več o teh spremembah.\n\nTe informacije si lahko ogledate tudi pozneje v meniju »Nastavitve funkcije Meridian« in nato »Novosti funkcije Meridian«.</string>
   <string name="new_settings_layout_title">Nova postavitev nastavitev</string>
   <string name="new_settings_layout_text">Skupine nastavitev so bile posodobljene, da boste lažje našli funkcije. Na voljo so tudi nove kategorije nastavitev, kot so nastavitve tipkovnice.</string>
   <string name="split_tap_everywhere_title">Deljeni dotik povsod</string>
   <string name="split_tap_everywhere_text">Deljeni dotik lahko zdaj povsod uporabljate za aktiviranje elementov, tudi zunaj tipkovnice. Če ga želite uporabiti, z enim prstom raziskujte zaslon, nato pa se z drugim prstom dotaknite zaslona, ne da bi dvignili prvega, da aktivirate trenutni element v fokusu.</string>
   <string name="keyboard_enhanced_keymap_title">Tipkovnica: Izboljšana razporeditev tipk</string>
-  <string name="keyboard_enhanced_keymap_text">SandFly ima zdaj »Izboljšano razporeditev tipk« za fizične tipkovnice z vrsto novih ukazov in bližnjic. Vključuje »Brskalni način« za učinkovitejše premikanje po spletu ter enostavnejše krmarjenje in interakcijo za uporabnike SandFly, ki uporabljajo fizične tipkovnice. Na »Izboljšano razporeditev tipk« lahko preklopite v <xliff:g id="settings_path">%1$s</xliff:g>.\n\nČe uporabljate Braillov zaslon, lahko z novimi bližnjicami brskalnega načina vsebino pregledujete neposredno z Braillovega zaslona. Nekatere bližnjice Braillovega zaslona so bile zaradi tega spremenjene. Seznam vseh bližnjic Braillovega zaslona si lahko ogledate v <xliff:g id="braille_display_settings_path">%2$s</xliff:g>.</string>
-  <string name="keyboard_shortcuts_link">»Nastavitve funkcije SandFly« &gt; »Bližnjične tipke«</string>
-  <string name="keyboard_shortcuts_link_tts">»Nastavitve funkcije SandFly« in nato »Bližnjične tipke«</string>
+  <string name="keyboard_enhanced_keymap_text">Meridian ima zdaj »Izboljšano razporeditev tipk« za fizične tipkovnice z vrsto novih ukazov in bližnjic. Vključuje »Brskalni način« za učinkovitejše premikanje po spletu ter enostavnejše krmarjenje in interakcijo za uporabnike Meridian, ki uporabljajo fizične tipkovnice. Na »Izboljšano razporeditev tipk« lahko preklopite v <xliff:g id="settings_path">%1$s</xliff:g>.\n\nČe uporabljate Braillov zaslon, lahko z novimi bližnjicami brskalnega načina vsebino pregledujete neposredno z Braillovega zaslona. Nekatere bližnjice Braillovega zaslona so bile zaradi tega spremenjene. Seznam vseh bližnjic Braillovega zaslona si lahko ogledate v <xliff:g id="braille_display_settings_path">%2$s</xliff:g>.</string>
+  <string name="keyboard_shortcuts_link">»Nastavitve funkcije Meridian« &gt; »Bližnjične tipke«</string>
+  <string name="keyboard_shortcuts_link_tts">»Nastavitve funkcije Meridian« in nato »Bližnjične tipke«</string>
   <string name="keyboard_smart_browse_mode_title">Tipkovnica: Pametni brskalni način</string>
-  <string name="keyboard_smart_browse_mode_text">Pametni brskalni način funkcije SandFly izklopi brskalni način v polju za urejanje, da vam pomaga tipkati s fizično tipkovnico med brskanjem po spletu. Ko v spletu preklopite na polje, ki ne omogoča urejanja, se nato znova vklopi brskalni način, da lahko učinkovito nadaljujete brskanje. »Pametni brskalni način« lahko vklopite ali izklopite v meniju <xliff:g id="settings_path">%1$s</xliff:g>.</string>
-  <string name="advanced_settings_link">»Nastavitve funkcije SandFly« &gt; »Dodatne nastavitve«</string>
-  <string name="advanced_settings_link_tts">»Nastavitve funkcije SandFly« in nato »Dodatne nastavitve«</string>
+  <string name="keyboard_smart_browse_mode_text">Pametni brskalni način funkcije Meridian izklopi brskalni način v polju za urejanje, da vam pomaga tipkati s fizično tipkovnico med brskanjem po spletu. Ko v spletu preklopite na polje, ki ne omogoča urejanja, se nato znova vklopi brskalni način, da lahko učinkovito nadaljujete brskanje. »Pametni brskalni način« lahko vklopite ali izklopite v meniju <xliff:g id="settings_path">%1$s</xliff:g>.</string>
+  <string name="advanced_settings_link">»Nastavitve funkcije Meridian« &gt; »Dodatne nastavitve«</string>
+  <string name="advanced_settings_link_tts">»Nastavitve funkcije Meridian« in nato »Dodatne nastavitve«</string>
   <string name="keyboard_tutorial_title">Vadnica za uporabo s tipkovnico</string>
-  <string name="keyboard_tutorial_text">SandFly zdaj vključuje vadnico za uporabo s tipkovnico, ki vam pomaga pri učenju bližnjičnih tipk in ukazov za izboljšano razporeditev tipk pri uporabi fizične tipkovnice. Če želite dostopati do vadnice, se pomaknite v meni <xliff:g id="settings_path">%1$s</xliff:g>.</string>
-  <string name="tutorial_link">»Nastavitve funkcije SandFly« &gt; »Vadnica za SandFly«</string>
-  <string name="tutorial_link_tts">»Nastavitve funkcije SandFly« in nato »Vadnica za SandFly«</string>
+  <string name="keyboard_tutorial_text">Meridian zdaj vključuje vadnico za uporabo s tipkovnico, ki vam pomaga pri učenju bližnjičnih tipk in ukazov za izboljšano razporeditev tipk pri uporabi fizične tipkovnice. Če želite dostopati do vadnice, se pomaknite v meni <xliff:g id="settings_path">%1$s</xliff:g>.</string>
+  <string name="tutorial_link">»Nastavitve funkcije Meridian« &gt; »Vadnica za Meridian«</string>
+  <string name="tutorial_link_tts">»Nastavitve funkcije Meridian« in nato »Vadnica za Meridian«</string>
   <string name="tutorial_entry_point_title">Vadnica</string>
-  <string name="welcome_to_talkback_title">Dobrodošli v funkciji SandFly</string>
-  <string name="talkback_is_on">SandFly je vklopljen</string>
-  <string name="talkback_turn_off_description">Funkcija SandFly na glas bere vsebino na vašem zaslonu in spremeni delovanje premikanja v napravi. Če jo želite izklopiti, se dvakrat dotaknite »Izklopi SandFly«.</string>
-  <string name="turn_off_talkback">Izklopi SandFly</string>
+  <string name="welcome_to_talkback_title">Dobrodošli v funkciji Meridian</string>
+  <string name="talkback_is_on">Meridian je vklopljen</string>
+  <string name="talkback_turn_off_description">Funkcija Meridian na glas bere vsebino na vašem zaslonu in spremeni delovanje premikanja v napravi. Če jo želite izklopiti, se dvakrat dotaknite »Izklopi Meridian«.</string>
+  <string name="turn_off_talkback">Izklopi Meridian</string>
   <string name="tap_again_to_turn_off">Dotaknite se znova za izklop</string>
-  <string name="talkback_turn_off_description_pointer_and_touch">Funkcija SandFly na glas bere vsebino na vašem zaslonu in spremeni delovanje premikanja v napravi. Če želite funkcijo izklopiti, izberite »Izklopi SandFly« ali pa se je dvakrat dotaknite.</string>
-  <string name="welcome_to_talkback_text">Funkcija SandFly posreduje glasovni odziv, da lahko napravo uporabljate, ne da bi gledali na njen zaslon. Funkcija SandFly je lahko uporabna za osebe s težavami pri razločevanju vsebine zaslona. \n\nČe želite funkcijo SandFly hitro vklopiti ali izklopiti z gumboma za glasnost, lahko nastavite bližnjico v nastavitvah funkcije SandFly &gt; »Bližnjica za SandFly«.\n\nKo je funkcija SandFly vklopljena, je izgovorjen element na zaslonu, ki je v fokusu.\n\nČe povlečete v desno, bo fokus premaknjen na naslednji element, če povlečete v levo, pa na prejšnji element.\n\nPovlecite v desno zdaj, da boste našli gumb za naprej.</string>
-  <string name="welcome_to_talkback_text_tts">Funkcija SandFly posreduje glasovni odziv, da lahko napravo uporabljate, ne da bi gledali na njen zaslon. Funkcija SandFly je lahko uporabna za osebe s težavami pri razločevanju vsebine zaslona. \n\nČe želite funkcijo SandFly hitro vklopiti ali izklopiti z gumboma za glasnost, lahko nastavite bližnjico v meniju »Nastavitve funkcije SandFly« &gt; »Bližnjica za SandFly«.\n\nKo je funkcija SandFly vklopljena, je izgovorjen element na zaslonu, ki je v fokusu.\n\nČe povlečete v desno, bo fokus premaknjen na naslednji element, če povlečete v levo, pa na prejšnji element.\n\nPovlecite v desno zdaj, da najdete gumb za naprej.</string>
+  <string name="talkback_turn_off_description_pointer_and_touch">Funkcija Meridian na glas bere vsebino na vašem zaslonu in spremeni delovanje premikanja v napravi. Če želite funkcijo izklopiti, izberite »Izklopi Meridian« ali pa se je dvakrat dotaknite.</string>
+  <string name="welcome_to_talkback_text">Funkcija Meridian posreduje glasovni odziv, da lahko napravo uporabljate, ne da bi gledali na njen zaslon. Funkcija Meridian je lahko uporabna za osebe s težavami pri razločevanju vsebine zaslona. \n\nČe želite funkcijo Meridian hitro vklopiti ali izklopiti z gumboma za glasnost, lahko nastavite bližnjico v nastavitvah funkcije Meridian &gt; »Bližnjica za Meridian«.\n\nKo je funkcija Meridian vklopljena, je izgovorjen element na zaslonu, ki je v fokusu.\n\nČe povlečete v desno, bo fokus premaknjen na naslednji element, če povlečete v levo, pa na prejšnji element.\n\nPovlecite v desno zdaj, da boste našli gumb za naprej.</string>
+  <string name="welcome_to_talkback_text_tts">Funkcija Meridian posreduje glasovni odziv, da lahko napravo uporabljate, ne da bi gledali na njen zaslon. Funkcija Meridian je lahko uporabna za osebe s težavami pri razločevanju vsebine zaslona. \n\nČe želite funkcijo Meridian hitro vklopiti ali izklopiti z gumboma za glasnost, lahko nastavite bližnjico v meniju »Nastavitve funkcije Meridian« &gt; »Bližnjica za Meridian«.\n\nKo je funkcija Meridian vklopljena, je izgovorjen element na zaslonu, ki je v fokusu.\n\nČe povlečete v desno, bo fokus premaknjen na naslednji element, če povlečete v levo, pa na prejšnji element.\n\nPovlecite v desno zdaj, da najdete gumb za naprej.</string>
   <string name="welcome_to_talkback_page_idle_announcement">Povlecite v desno zdaj, da najdete gumb za naprej.</string>
   <string name="explore_by_touch_title">Raziskovanje z vlečenjem prsta</string>
   <string name="explore_by_touch_text">Fokus lahko premaknete na element tudi tako, da vlečete prst po zaslonu.\n\nPreizkusite to zdaj. Dotaknite se zaslona in vlecite proti spodnjemu levemu kotu, dokler ne najdete gumba »Naprej«.</string>
@@ -904,7 +904,7 @@
   <string name="scrolling_item_text">Poskusite se pomikati tako, da z dvema prstoma povlečete navzgor ali navzdol</string>
   <string name="scrolling_text_completed">Odlično! Pomaknili ste se do dna zaslona.\n\nPovlecite v desno, da najdete gumb za naprej.</string>
   <string name="system_gestures_title">Dodaten prst pri sistemskih potezah</string>
-  <string name="system_gestures_text">To pomeni, da se pri uporabi funkcije SandFly lahko pomaknete na začetni zaslon tako, da z dna zaslona povlečete navzgor z dvema prstoma namesto z enim.\n\nČe te poteze preizkusite zdaj, se bo vadnica zaprla. Priporočamo, da s tem počakate, dokler ne dokončate vadnice.</string>
+  <string name="system_gestures_text">To pomeni, da se pri uporabi funkcije Meridian lahko pomaknete na začetni zaslon tako, da z dna zaslona povlečete navzgor z dvema prstoma namesto z enim.\n\nČe te poteze preizkusite zdaj, se bo vadnica zaprla. Priporočamo, da s tem počakate, dokler ne dokončate vadnice.</string>
   <string name="system_gestures_home_text">Če se želite pomakniti na začetni zaslon, z dvema prstoma povlecite z dna zaslona navzgor.</string>
   <string name="system_gestures_overview_screen_text">Če se želite pomakniti na nedavne aplikacije, z dvema prstoma povlecite z dna zaslona navzgor in pridržite. Nato spustite. Tako boste prišli na zaslon pregleda.</string>
   <string name="system_gestures_back_text">Če se želite vrniti, z dvema prstoma povlecite z levega ali desnega roba proti sredini zaslona.</string>
@@ -912,18 +912,18 @@
   <string name="system_gestures_open_notifications_text_for_3_button_navigation">Če želite odpreti obvestila, z dvema prstoma povlecite z vrha zaslona navzdol. Nato lahko zaprete obvestila tako, da z dvema prstoma povlečete nazaj navzgor.\n\nPreizkusite to zdaj.</string>
   <string name="system_gestures_accessibility_shortcut_text">Če želite odpreti bližnjico za dostopnost, s tremi prsti povlecite z dna zaslona navzgor.</string>
   <string name="adjusting_volume_title">Prilagajanje glasnosti</string>
-  <string name="adjusting_volume_head">Glasnost za govor funkcije SandFly se imenuje glasnost za funkcije dostopnosti. Prilagodite jo ločeno od glasnosti predstavnosti.\n\nČe želite prilagoditi glasnost za funkcije dostopnosti:</string>
+  <string name="adjusting_volume_head">Glasnost za govor funkcije Meridian se imenuje glasnost za funkcije dostopnosti. Prilagodite jo ločeno od glasnosti predstavnosti.\n\nČe želite prilagoditi glasnost za funkcije dostopnosti:</string>
   <string name="adjusting_volume_first_instruction">Na zaslonu pridržite en prst.</string>
   <string name="adjusting_volume_second_instruction">Med držanjem prsta na zaslonu pritisnite tipko za povečanje ali zmanjšanje glasnosti ob strani naprave.</string>
   <string name="adjusting_volume_tail">Po nekaj sekundah boste zaslišali zvok pri novi glasnosti za funkcije dostopnosti.\n\nZdaj poskusite prilagoditi glasnost za funkcije dostopnosti.</string>
   <string name="menus_title">Uporaba menijev in kontrolnikov</string>
-  <string name="menus_talkback_menu_text">Meni funkcije SandFly vsebuje nastavitve in kontrolnike, ki jih boste morda pogosto potrebovali.\n\nOdprite meni funkcije SandFly zdaj tako, da se zaslona dotaknete s tremi prsti.</string>
-  <string name="menus_talkback_menu_text_pre_r">Meni funkcije SandFly vsebuje nastavitve in kontrolnike, ki jih boste morda pogosto potrebovali.\n\nOdprite meni funkcije SandFly zdaj tako, da povlečete navzdol in nato v desno.</string>
-  <string name="menus_selector_text">S temi bližnjicami lahko hitro spremenite nastavitve, na primer preklopite s pomikanja po znakih na pomikanje po besedah ali spremenite hitrost govora funkcije SandFly.\n\nČe želite hitro spremeniti kontrolnike za branje, s tremi prsti povlecite v levo ali v desno.\n\nMeni funkcije SandFly in kontrolnike za branje lahko pozneje prilagodite v nastavitvah funkcije SandFly.</string>
-  <string name="menus_selector_text_pre_r">S tema bližnjicama lahko hitro spreminjate nastavitve, na primer preklopite s pomikanja po znakih na pomikanje po besedah ali spremenite hitrost govora funkcije SandFly.\n\nČe želite hitro spremeniti kontrolnike za branje, povlecite navzdol in nato nazaj navzgor.\n\nMeni funkcije SandFly in kontrolnike za branje lahko pozneje prilagodite v nastavitvah funkcije SandFly.</string>
+  <string name="menus_talkback_menu_text">Meni funkcije Meridian vsebuje nastavitve in kontrolnike, ki jih boste morda pogosto potrebovali.\n\nOdprite meni funkcije Meridian zdaj tako, da se zaslona dotaknete s tremi prsti.</string>
+  <string name="menus_talkback_menu_text_pre_r">Meni funkcije Meridian vsebuje nastavitve in kontrolnike, ki jih boste morda pogosto potrebovali.\n\nOdprite meni funkcije Meridian zdaj tako, da povlečete navzdol in nato v desno.</string>
+  <string name="menus_selector_text">S temi bližnjicami lahko hitro spremenite nastavitve, na primer preklopite s pomikanja po znakih na pomikanje po besedah ali spremenite hitrost govora funkcije Meridian.\n\nČe želite hitro spremeniti kontrolnike za branje, s tremi prsti povlecite v levo ali v desno.\n\nMeni funkcije Meridian in kontrolnike za branje lahko pozneje prilagodite v nastavitvah funkcije Meridian.</string>
+  <string name="menus_selector_text_pre_r">S tema bližnjicama lahko hitro spreminjate nastavitve, na primer preklopite s pomikanja po znakih na pomikanje po besedah ali spremenite hitrost govora funkcije Meridian.\n\nČe želite hitro spremeniti kontrolnike za branje, povlecite navzdol in nato nazaj navzgor.\n\nMeni funkcije Meridian in kontrolnike za branje lahko pozneje prilagodite v nastavitvah funkcije Meridian.</string>
   <string name="all_set_title">Vse je pripravljeno.</string>
-  <string name="all_set_text">Pripravljeni ste na uporabo funkcije SandFly.\n\nZdaj lahko nadaljujete raziskovanje drugih tem ali pa te informacije kadar koli pregledate v nastavitvah funkcije SandFly.</string>
-  <string name="talkback_tutorial_text">Za izbiro teme povlecite v desno. Za najboljšo izkušnjo vklopite funkcijo SandFly, preden začnete.</string>
+  <string name="all_set_text">Pripravljeni ste na uporabo funkcije Meridian.\n\nZdaj lahko nadaljujete raziskovanje drugih tem ali pa te informacije kadar koli pregledate v nastavitvah funkcije Meridian.</string>
+  <string name="talkback_tutorial_text">Za izbiro teme povlecite v desno. Za najboljšo izkušnjo vklopite funkcijo Meridian, preden začnete.</string>
   <string name="basic_navigation_link_text">Osnovno pomikanje</string>
   <string name="basic_navigation_link_subtext">Premikanje po posameznih elementih, drseče pomikanje, uporaba menijev in drugo.</string>
   <string name="text_editing_link_text">Urejanje besedila</string>
@@ -933,14 +933,14 @@
   <string name="image_description_link_text">Opisi slik</string>
   <string name="image_description_link_subtext">Poskusite pridobiti opise slik.</string>
   <string name="voice_commands_link_text">Glasovni ukazi</string>
-  <string name="voice_commands_link_subtext">Glasovno upravljanje funkcije SandFly.</string>
+  <string name="voice_commands_link_subtext">Glasovno upravljanje funkcije Meridian.</string>
   <string name="screen_search_link_text">Iskanje na zaslonu</string>
   <string name="screen_search_link_subtext">Iskanje elementov na zaslonu.</string>
   <string name="additional_tips_link_text">Vsakdanja opravila</string>
   <string name="additional_tips_link_subtext">Več o opravljanju klicev, pošiljanju sporočil in drugem.</string>
   <string name="practice_gestures_link_text">Vadba uporabe potez</string>
   <string name="practice_gestures_link_subtext">Preizkusite različne poteze, da se naučite, katero dejanje izvedejo.</string>
-  <string name="choose_tutorial_title">Izberite, kako želite uporabljati funkcijo SandFly</string>
+  <string name="choose_tutorial_title">Izberite, kako želite uporabljati funkcijo Meridian</string>
   <string name="touch_tutorial_button">Vadnica za uporabo z dotiki</string>
   <string name="keyboard_tutorial_button">Vadnica za uporabo s tipkovnico</string>
   <string name="using_text_boxes_title">Uporaba besedilnih polj</string>
@@ -951,21 +951,21 @@
   <string name="basic_typing_text_text">Ko ste v besedilnem polju, se na dnu zaslona odpre tipkovnica.</string>
   <string name="typing_text_text">Prst premaknite po tipkovnici. Ko zaslišite črko, ki jo želite vnesti, dvignite prst.\n\nPoskusite aktivirati spodnje besedilno polje in vnesti svoje ime.</string>
   <string name="other_ways_to_type_title">Drugi načini tipkanja</string>
-  <string name="other_ways_to_type_text">V funkciji SandFly lahko tipkate tudi na druge načine. Črko lahko na primer vnesete z dvakratnim dotikom.</string>
-  <string name="basic_other_ways_to_type_text">V SandFly lahko tipkate tudi na druge načine. Črko lahko na primer vnesete z dvojnim dotikom. To lahko pozneje spremenite v Nastavitve funkcije SandFly &gt; Zaslonska tipkovnica &gt; Metoda tipkanja.</string>
-  <string name="basic_other_ways_to_type_text_tts">V SandFly lahko tipkate tudi na druge načine. Črko lahko na primer vnesete z dvojnim dotikom. To lahko pozneje spremenite v Nastavitvah funkcije SandFly, nato Zaslonska tipkovnica in nato Metoda tipkanja.</string>
+  <string name="other_ways_to_type_text">V funkciji Meridian lahko tipkate tudi na druge načine. Črko lahko na primer vnesete z dvakratnim dotikom.</string>
+  <string name="basic_other_ways_to_type_text">V Meridian lahko tipkate tudi na druge načine. Črko lahko na primer vnesete z dvojnim dotikom. To lahko pozneje spremenite v Nastavitve funkcije Meridian &gt; Zaslonska tipkovnica &gt; Metoda tipkanja.</string>
+  <string name="basic_other_ways_to_type_text_tts">V Meridian lahko tipkate tudi na druge načine. Črko lahko na primer vnesete z dvojnim dotikom. To lahko pozneje spremenite v Nastavitvah funkcije Meridian, nato Zaslonska tipkovnica in nato Metoda tipkanja.</string>
   <string name="change_typing_preference_text">Spremeni nastavitev tipkanja</string>
   <string name="moving_cursor_title">Premikanje kazalca</string>
   <string name="moving_cursor_text">Ko aktivirate besedilno polje, lahko kazalec med črkami premikate tako, da povlečete navzgor ali navzdol.\n\nPreizkusite v spodnjem besedilnem polju.</string>
-  <string name="edit_box_text">Dobrodošli v funkciji SandFly</string>
+  <string name="edit_box_text">Dobrodošli v funkciji Meridian</string>
   <string name="selecting_text_title">Izbira besedila</string>
   <string name="selecting_text_text">V besedilnem polju premaknite kazalec na začetek besedila, ki ga želite izbrati.\n\nZ dvema prstoma se dvakrat dotaknite in pridržite, da začnete način za izbiro. Nato kazalec premaknite na konec besedila. Znova se z dvema prstoma dvakrat dotaknite in pridržite, da končate način za izbiro.\n\nPoskusite izbrati besedo »Dobrodošli« v spodnjem besedilnem polju.</string>
-  <string name="selecting_text_text_pre_r">V besedilnem polju premaknite kazalec na začetek besedila, ki ga želite izbrati.\n\nPovlecite navzdol in nato v desno, da odprete meni funkcije SandFly. Dvakrat se dotaknite dejanj in nato začnite način za izbiro. Kazalec premaknite na konec besedila.\n\nZnova odprite meni funkcije SandFly, nato pa se dvakrat dotaknite dejanj, da končate način za izbiro.\n\nPoskusite izbrati besedo »Dobrodošli« v spodnjem besedilnem polju.</string>
+  <string name="selecting_text_text_pre_r">V besedilnem polju premaknite kazalec na začetek besedila, ki ga želite izbrati.\n\nPovlecite navzdol in nato v desno, da odprete meni funkcije Meridian. Dvakrat se dotaknite dejanj in nato začnite način za izbiro. Kazalec premaknite na konec besedila.\n\nZnova odprite meni funkcije Meridian, nato pa se dvakrat dotaknite dejanj, da končate način za izbiro.\n\nPoskusite izbrati besedo »Dobrodošli« v spodnjem besedilnem polju.</string>
   <string name="copy_cut_paste_title">Kopiranje, izrezovanje in lepljenje</string>
   <string name="copy_text">Ko besedilo izberete, ga kopirate tako, da se dvakrat dotaknete s tremi prsti.\n\nPoskusite kopirati besedo v spodnjem besedilnem polju.</string>
   <string name="cut_paste_text">Če želite izrezati besedilo, se dvakrat dotaknite in pridržite s tremi prsti.\n\nČe želite prilepiti besedilo, se trikrat dotaknite s tremi prsti.\n\nPoskusite prilepiti besedo v spodnje besedilno polje.</string>
-  <string name="copy_text_pre_r">Ko besedilo izberete, ga lahko kopirate v meniju funkcije SandFly. Povlecite navzdol in nato v desno, da odprete meni funkcije SandFly. Dvakrat se dotaknite »Dejanja« in nato »Kopiraj«.\n\nPoskusite kopirati besedo v spodnjem besedilnem polju.</string>
-  <string name="cut_paste_text_pre_r">Če želite izrezati ali prilepiti besedilo, odprite meni funkcije SandFly in se dvakrat dotaknite »Dejanja«.\n\nPoskusite prilepiti besedo v spodnje besedilno polje.</string>
+  <string name="copy_text_pre_r">Ko besedilo izberete, ga lahko kopirate v meniju funkcije Meridian. Povlecite navzdol in nato v desno, da odprete meni funkcije Meridian. Dvakrat se dotaknite »Dejanja« in nato »Kopiraj«.\n\nPoskusite kopirati besedo v spodnjem besedilnem polju.</string>
+  <string name="cut_paste_text_pre_r">Če želite izrezati ali prilepiti besedilo, odprite meni funkcije Meridian in se dvakrat dotaknite »Dejanja«.\n\nPoskusite prilepiti besedo v spodnje besedilno polje.</string>
   <string name="edit_box_hint_paste_text">Tukaj prilepite besedilo.</string>
   <string name="typo_correction_title">Lektoriranje</string>
   <string name="typo_correction_text">Z lektoriranjem lahko preverite črkovanje ali slovnico v besedilnem polju.\n\nČe ga želite preizkusiti, premaknite fokus na spodnje besedilno polje, ki vsebuje črkovalne napake. Nato s tremi prsti povlecite desno, da se pomaknete do možnosti »Lektoriranje«.</string>
@@ -1008,9 +1008,9 @@
   <string name="container_item_subtext_pre_r">Če se želite pomakniti na naslednji vsebnik, povlecite navzdol</string>
   <string name="container_item_exit_subtext_pre_r">Če želite zapustiti ta vsebnik, povlecite navzdol</string>
   <string name="voice_commands_title">Glasovni ukazi</string>
-  <string name="voice_commands_text">Z glasom lahko hitro upravljate funkcijo SandFly.\n\nPrimer: Izgovorite ukaz, da spremenite nastavitev pomikanja, skočite na naslednji naslov, kopirate besedilo in izvedete druga dejanja.\n\nČe želite to preizkusiti zdaj, povlecite v desno in nato navzgor.</string>
+  <string name="voice_commands_text">Z glasom lahko hitro upravljate funkcijo Meridian.\n\nPrimer: Izgovorite ukaz, da spremenite nastavitev pomikanja, skočite na naslednji naslov, kopirate besedilo in izvedete druga dejanja.\n\nČe želite to preizkusiti zdaj, povlecite v desno in nato navzgor.</string>
   <string name="using_screen_search_title">Uporaba pregleda zaslona</string>
-  <string name="using_screen_search_text">Funkcija pregleda zaslona vam omogoča, da na zaslonu poiščete določeno vsebino.\n\nČe želite preizkusiti to funkcijo, odprite meni funkcije SandFly tako, da se s tremi prsti dotaknete zaslona, in v meniju poiščite možnost »Pregled zaslona«. Vnesite ključno besedo, na primer »naprej«, da najdete elemente s tem besedilom na zaslonu.\n\nZdaj poskusite poiskati »naprej«, da najdete gumb za naprej.</string>
+  <string name="using_screen_search_text">Funkcija pregleda zaslona vam omogoča, da na zaslonu poiščete določeno vsebino.\n\nČe želite preizkusiti to funkcijo, odprite meni funkcije Meridian tako, da se s tremi prsti dotaknete zaslona, in v meniju poiščite možnost »Pregled zaslona«. Vnesite ključno besedo, na primer »naprej«, da najdete elemente s tem besedilom na zaslonu.\n\nZdaj poskusite poiskati »naprej«, da najdete gumb za naprej.</string>
   <string name="screen_search_navigation_title">Krmarjenje s pregledom zaslona</string>
   <string name="screen_search_navigation_text">Ko izberete rezultat, se lahko hitro pomikate med različnimi rezultati iskanja v sklopu pregleda zaslona.\n\nTo storite z uporabo kontrolnikov za branje tako, da s tremi prsti povlečete v levo ali desno, in poiščite možnost, imenovano »Pregled zaslona«.\n\nPa poskusimo. Spodaj je seznam treh gumbov, ki vsi vsebujejo besedilo »dejanje«. S funkcijo pregleda zaslona poiščite ključno besedo »dejanje« in se nato pomikajte med rezultati v sklopu pregleda zaslona.</string>
   <string name="screen_search_action_button_1_text">1. dejanje</string>
@@ -1023,40 +1023,40 @@
   <string name="sending_messages_text">Če želite poslati sporočilo, na začetnem zaslonu poiščite aplikacijo za sporočanje.</string>
   <string name="sending_message_tips">Lahko pa tudi naročite Pomočniku Google, da pošlje sporočilo stiku ali na izbrano številko.</string>
   <string name="checking_notifications_title">Preverjanje obvestil</string>
-  <string name="checking_notifications_text_head">Funkcija SandFly bo najavila prejem novega obvestila.</string>
+  <string name="checking_notifications_text_head">Funkcija Meridian bo najavila prejem novega obvestila.</string>
   <string name="checking_notifications_step_one">Najprej s štirimi prsti povlecite navzdol, da odprete obvestilo.</string>
   <string name="checking_notifications_step_two">Nato povlecite v levo ali desno za pomikanje znotraj obvestila.</string>
   <string name="checking_notifications_text_tail">Odprite »Nastavitve« &gt; »Obvestila«, če želite preveriti, za katere aplikacije so vklopljena obvestila.</string>
   <string name="checking_notifications_text_tail_tts">Odprite »Nastavitve« in nato »Obvestila«, če želite preveriti, za katere aplikacije so vklopljena obvestila.</string>
   <string name="checking_notifications_tips">Če želite preveriti zgodovino obvestil, z vrha zaslona povlecite navzdol z dvema prstoma</string>
   <string name="image_description_playground_title">Poskusite pridobiti opise slik</string>
-  <string name="image_description_playground_content_one">Ko je fokus na sliki, odprite meni funkcije SandFly in izberite »Opis slike«.\n\nSpodaj je fotografija. Poskusite pridobiti njen opis.</string>
-  <string name="image_description_playground_content_two">Nastavitve opisa slike lahko kadar koli spremenite v nastavitvah SandFly &gt; Samodejni opisi.</string>
-  <string name="image_description_playground_content_two_tts">Nastavitve opisa slike lahko kadar koli spremenite v nastavitvah SandFly in nato Samodejni opisi.</string>
-  <string name="image_description_sample_image_content_description">Vzorčna slika: Če želite slišati opis, se dotaknite s tremi prsti, da odprete meni funkcije SandFly, in izberite »Opis slike«.</string>
+  <string name="image_description_playground_content_one">Ko je fokus na sliki, odprite meni funkcije Meridian in izberite »Opis slike«.\n\nSpodaj je fotografija. Poskusite pridobiti njen opis.</string>
+  <string name="image_description_playground_content_two">Nastavitve opisa slike lahko kadar koli spremenite v nastavitvah Meridian &gt; Samodejni opisi.</string>
+  <string name="image_description_playground_content_two_tts">Nastavitve opisa slike lahko kadar koli spremenite v nastavitvah Meridian in nato Samodejni opisi.</string>
+  <string name="image_description_sample_image_content_description">Vzorčna slika: Če želite slišati opis, se dotaknite s tremi prsti, da odprete meni funkcije Meridian, in izberite »Opis slike«.</string>
   <string name="practice_gestures_title">Vadba uporabe potez</string>
   <string name="practice_keyboard_gestures_title">Vaja uporabe bližnjičnih tipk</string>
   <string name="pref_gesture_set_key_title">Nabor potez</string>
-  <string name="practice_gestures_text">Preizkusite poljubno potezo funkcije SandFly na tem zaslonu, da boste slišali, katero dejanje izvede ta poteza.\n\nZ dvema prstoma se dotaknite zaslona. Še naprej vadite tako, da se z dvema, tremi ali štirimi prsti dotaknete enkrat, dvakrat ali trikrat.\n\nLahko se tudi dotaknete z dvema, tremi ali štirimi prsti in pridržite.</string>
-  <string name="practice_gestures_text_pre_r">Preizkusite poljubno potezo funkcije SandFly na tem zaslonu, da boste slišali, katero dejanje izvede ta poteza.\n\nPreizkusite poljubno potezo, pri kateri vlečenje v dveh delih tvori pravi kot. Primer: Povlecite navzdol in nato v desno, ne da bi vmes dvignili prst.</string>
-  <string name="practice_keyboard_gestures_text">Pritisnite tipko ali kombinacijo tipk na fizični tipkovnici, če želite slišati, kaj naredi. Pritisnite Ctrl + W ali Esc, če želite zapreti.\n\nTukaj lahko vadite tudi poteze funkcije SandFly.</string>
+  <string name="practice_gestures_text">Preizkusite poljubno potezo funkcije Meridian na tem zaslonu, da boste slišali, katero dejanje izvede ta poteza.\n\nZ dvema prstoma se dotaknite zaslona. Še naprej vadite tako, da se z dvema, tremi ali štirimi prsti dotaknete enkrat, dvakrat ali trikrat.\n\nLahko se tudi dotaknete z dvema, tremi ali štirimi prsti in pridržite.</string>
+  <string name="practice_gestures_text_pre_r">Preizkusite poljubno potezo funkcije Meridian na tem zaslonu, da boste slišali, katero dejanje izvede ta poteza.\n\nPreizkusite poljubno potezo, pri kateri vlečenje v dveh delih tvori pravi kot. Primer: Povlecite navzdol in nato v desno, ne da bi vmes dvignili prst.</string>
+  <string name="practice_keyboard_gestures_text">Pritisnite tipko ali kombinacijo tipk na fizični tipkovnici, če želite slišati, kaj naredi. Pritisnite Ctrl + W ali Esc, če želite zapreti.\n\nTukaj lahko vadite tudi poteze funkcije Meridian.</string>
   <string name="button_1">Gumb 1</string>
   <string name="button_2">Gumb 2</string>
   <string name="button_3">Gumb 3</string>
   <string name="button_4">Gumb 4</string>
   <string name="activated_view">Aktivirano: %1$s</string>
-  <string name="talkback_inactive_title">Funkcija SandFly je izklopljena</string>
-  <string name="talkback_inactive_warning_message">Ta vadnica najbolje deluje, če je vklopljena funkcija SandFly. To lahko spremenite v nastavitvah.\n\nČe nadaljujete z izklopljeno funkcijo SandFly, deli vadnice morda ne bodo delovali, kot je predvideno.</string>
+  <string name="talkback_inactive_title">Funkcija Meridian je izklopljena</string>
+  <string name="talkback_inactive_warning_message">Ta vadnica najbolje deluje, če je vklopljena funkcija Meridian. To lahko spremenite v nastavitvah.\n\nČe nadaljujete z izklopljeno funkcijo Meridian, deli vadnice morda ne bodo delovali, kot je predvideno.</string>
   <string name="do_not_show_again_check_box">Tega ne kaži več</string>
   <string name="talkback_inactive_warning_positive_button">Vseeno nadaljuj</string>
   <string name="talkback_inactive_go_to_settings_button">Odpri nastavitve</string>
   <string name="talkback_inactive_stay_in_tutorial_button">Ostani v vadnici</string>
   <string name="talkback_inactive_exit_tutorial_button">Zapri vadnico</string>
   <string name="talkback_inactive_not_now_button">Ne zdaj</string>
-  <string name="talkback_inactive_message_practice_gestures">Če želite vaditi poteze, najprej vklopite funkcijo SandFly</string>
-  <string name="talkback_inactive_message_image_description">Če želite poskusiti pridobiti opise slik, najprej vklopite funkcijo SandFly</string>
+  <string name="talkback_inactive_message_practice_gestures">Če želite vaditi poteze, najprej vklopite funkcijo Meridian</string>
+  <string name="talkback_inactive_message_image_description">Če želite poskusiti pridobiti opise slik, najprej vklopite funkcijo Meridian</string>
   <string name="talkback_inactive_close_tutorial_button">Zapri vadnico</string>
-  <string name="wear_new_feature_page_title">Pozdravljeni v posodobljeni funkciji SandFly</string>
+  <string name="wear_new_feature_page_title">Pozdravljeni v posodobljeni funkciji Meridian</string>
   <string name="wear_new_feature_page_content">Opazili boste nekaj popravkov napak in sprememb pri premikanju fokusa</string>
   <string name="wear_new_feature_page_button_content_description">Dokončaj</string>
   <string name="watch_remote_intent_success_confirmation_text">Odprto v telefonu</string>
@@ -1132,7 +1132,7 @@
   <string name="confirm_download_all_image_captioning_message">Ko v podprtih aplikacijah fokus premaknete na sliko ali ikono, slišite kratek opis</string>
   <string name="confirm_download_checkbox_text">Tega ne kaži več</string>
   <string name="confirm_download_positive_button_text">Prenesi</string>
-  <string name="confirm_download_negative_button_hint">SandFly lahko še vedno opiše besedilo na slikah.</string>
+  <string name="confirm_download_negative_button_hint">Meridian lahko še vedno opiše besedilo na slikah.</string>
   <string name="downloading_icon_detection_hint">Prenašanje samodejnih opisov ikon</string>
   <string name="download_icon_detection_successful_hint">Opisi ikon so preneseni</string>
   <string name="download_icon_detection_failed_hint">Samodejnih opisov ikon ni mogoče prenesti</string>
@@ -1154,14 +1154,14 @@
   <string name="delete_icon_detection_dialog_title">Želite izbrisati samodejne opise ikon?</string>
   <string name="delete_image_description_dialog_title">Želite izbrisati samodejne opise slik?</string>
   <string name="delete_all_image_captioning_dialog_title">Želite izbrisati samodejne opise slik in ikon?</string>
-  <string name="delete_dialog_message">Če želite pozneje znova prejemati opise, lahko to funkcijo prenesete prek nastavitev za SandFly.</string>
-  <string name="delete_all_dialog_message">S tem izbrišete samodejne opise ikon in slik.\n\nČe želite pozneje znova prejemati opise, lahko te funkcije prenesete prek nastavitev funkcije SandFly.</string>
+  <string name="delete_dialog_message">Če želite pozneje znova prejemati opise, lahko to funkcijo prenesete prek nastavitev za Meridian.</string>
+  <string name="delete_all_dialog_message">S tem izbrišete samodejne opise ikon in slik.\n\nČe želite pozneje znova prejemati opise, lahko te funkcije prenesete prek nastavitev funkcije Meridian.</string>
   <string name="delete_dialog_positive_button_text">Izbriši</string>
   <string name="delete_dialog_negative_button_text">Prekliči</string>
   <string name="delete_icon_description_hint">Samodejni opisi ikon so izbrisani</string>
   <string name="delete_image_description_hint">Samodejni opisi slik so izbrisani</string>
   <string name="delete_all_image_captioning_hint">Samodejni opisi slik in ikon so izbrisani</string>
-  <string name="gemini_enable_dialog_title">Uporaba Geminija v funkciji SandFly</string>
+  <string name="gemini_enable_dialog_title">Uporaba Geminija v funkciji Meridian</string>
   <string name="gemini_disable_dialog_message">Razumevanje zaslona z Geminijem</string>
   <string name="disable_gemini_dialog_subtext">Vklopite, če želite omogočiti razumevanje zaslona z Geminijem</string>
   <string name="gemini_error_message">Prišlo je do napake. Poskusite znova.</string>
@@ -1221,14 +1221,14 @@
   <string name="browse_mode_off_hint">Brskalni način je izklopljen</string>
   <string name="browse_mode_double_trigger_modifier">%1$s %1$s</string>
   <string name="title_smart_browse_mode">Pametni brskalni način</string>
-  <string name="summary_smart_browse_mode">Samodejno vklopi ali izklopi brskalni način glede na element, na katerem ste. S tem se fokus vnosa sinhronizira s fokusom funkcije SandFly.</string>
+  <string name="summary_smart_browse_mode">Samodejno vklopi ali izklopi brskalni način glede na element, na katerem ste. S tem se fokus vnosa sinhronizira s fokusom funkcije Meridian.</string>
   <string name="typing_echo_change_visual_feedback">Odmev fizične tipkovnice: %1$s</string>
-  <string name="talkback_turn_off_title">Želite izklopiti funkcijo SandFly?</string>
+  <string name="talkback_turn_off_title">Želite izklopiti funkcijo Meridian?</string>
   <string name="talkback_turn_off_button">Izklopi</string>
   <string name="talkback_keep_on_button">Pusti vklopljeno</string>
   <string name="talkback_speech_bubble_label">@string/talkback_label</string>
   <string name="close_string">Zapri</string>
-  <string name="talkback_label">SandFly</string>
+  <string name="talkback_label">Meridian</string>
     <string name="title_pref_tts_engine">Mehanizem za pretvorbo besedila v govor</string>
     <string name="title_pref_system_tts_settings">Sistemske nastavitve pretvorbe besedila v govor</string>
     <string name="title_selector_vertical_navigation">Vertikalna navigacija</string>
@@ -1237,7 +1237,7 @@
     <string name="summary_selector_switch_tts_engine">Preklapljanje med nameščenimi govornimi mehanizmi</string>
     <string name="title_selector_voice_profile">Glasovni profil</string>
     <string name="title_pref_voice_profiles">Glasovni profili</string>
-    <string name="voice_profile_default">Privzeto za SandFly</string>
+    <string name="voice_profile_default">Privzeto za Meridian</string>
     <string name="voice_profile_in_use">V uporabi: <xliff:g id="name" example="Reading">%1$s</xliff:g></string>
     <string name="spoken_language_unavailable_with_profile">Med uporabo glasovnega profila govorni jezik ni na voljo</string>
     <string name="speech_engine_unavailable_with_profile">Govorni mehanizem med uporabo glasovnega profila ni na voljo</string>
@@ -1280,10 +1280,10 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="battery_optimization_notification_title">Optimizacija baterije lahko ustavi SandFly</string>
-    <string name="battery_optimization_notification_text">Na tem telefonu lahko varčevanje z energijo baterije po izklopu zaslona ustavi SandFly, ki nato molči, dokler ga znova ne zaženete. Dotaknite se, da odprete optimizacijo baterije, izberite Vse aplikacije, poiščite SandFly in izberite Ne optimiziraj.</string>
+    <string name="battery_optimization_notification_title">Optimizacija baterije lahko ustavi Meridian</string>
+    <string name="battery_optimization_notification_text">Na tem telefonu lahko varčevanje z energijo baterije po izklopu zaslona ustavi Meridian, ki nato molči, dokler ga znova ne zaženete. Dotaknite se, da odprete optimizacijo baterije, izberite Vse aplikacije, poiščite Meridian in izberite Ne optimiziraj.</string>
     <string name="title_pref_mute_speech_while_recording">Tiho med snemanjem</string>
-    <string name="summary_pref_mute_speech_while_recording">Medtem ko aplikacija snema brez priključenih slušalk, SandFly govori samo kot odgovor na vaše kretnje, tipke in tipkanje ter ostane tiho za stvari, kot so obvestila, tako da se ne snemajo.</string>
+    <string name="summary_pref_mute_speech_while_recording">Medtem ko aplikacija snema brez priključenih slušalk, Meridian govori samo kot odgovor na vaše kretnje, tipke in tipkanje ter ostane tiho za stvari, kot so obvestila, tako da se ne snemajo.</string>
     <string name="title_pref_switch_languages">Samodejno preklopi jezik</string>
     <string name="title_pref_switch_dialects">Samodejno preklopi narečje</string>
     <string name="category_collapsed">Strnjen razdelek</string>
@@ -1295,7 +1295,7 @@
     <string name="template_battery_level_unknown">Nivo baterije ni znan</string>
     <string name="value_charger_connected">Polnilnik priključen</string>
     <string name="title_pref_screen_announcements">Vklop in izklop zaslona</string>
-    <string name="summary_pref_screen_announcements">Izberite, kaj SandFly pove, ko se zaslon izklopi ali vklopi in ko je telefon odklenjen</string>
+    <string name="summary_pref_screen_announcements">Izberite, kaj Meridian pove, ko se zaslon izklopi ali vklopi in ko je telefon odklenjen</string>
     <string name="title_screen_announcements_screen_off">Ko se zaslon izklopi</string>
     <string name="title_screen_announcements_screen_on">Ko se zaslon vklopi</string>
     <string name="title_screen_announcements_unlock">Ko se telefon odklene</string>
@@ -1310,7 +1310,7 @@
     <string name="title_pref_navigation">Pomikanje</string>
     <string name="title_pref_category_more">Več</string>
     <string name="title_pref_reserve_vibration_watch_gestures">Rezerviraj poteze za Vibration Watch</string>
-    <string name="summary_pref_reserve_vibration_watch_gestures">SandFly ne obdeluje več enojnih in dvojnih dotikov z dvema prstoma, da jih lahko uporablja Samsung Vibration Watch. Omogočite Vibration Watch v nastavitvah dostopnosti ure.</string>
+    <string name="summary_pref_reserve_vibration_watch_gestures">Meridian ne obdeluje več enojnih in dvojnih dotikov z dvema prstoma, da jih lahko uporablja Samsung Vibration Watch. Omogočite Vibration Watch v nastavitvah dostopnosti ure.</string>
     <string name="shortcut_reserved_for_vibration_watch">Rezervirano za Vibration Watch v naprednih nastavitvah</string>
     <string name="title_pref_speakerphone_away_from_ear">Zvočnik, ko je telefon stran od ušesa</string>
     <string name="summary_pref_speakerphone_away_from_ear">Med klicem preklopi na zvočnik, ko telefon odmaknete od ušesa, in nazaj na slušalko, ko ga ponovno dvignete.</string>
@@ -1324,10 +1324,10 @@
     <string name="phonetic_letters_mode_instead_of_letter">Namesto črke, npr. »Helena«</string>
     <string name="title_pref_emoji_speech">Emoji</string>
     <string name="emoji_speech_engine">Prebere govorni mehanizem</string>
-    <string name="emoji_speech_names">Bere SandFly</string>
+    <string name="emoji_speech_names">Bere Meridian</string>
     <string name="emoji_speech_none">Brez</string>
     <string name="summary_selector_menu_emoji">Spremeni način branja emojijev</string>
-    <string name="emoji_speech_state">Emoji: <xliff:g example="Read by SandFly" id="state">%1$s</xliff:g></string>
+    <string name="emoji_speech_state">Emoji: <xliff:g example="Read by Meridian" id="state">%1$s</xliff:g></string>
     <string name="title_pref_emoji_repeat_count">Štetje ponovljenih čustvenčkov</string>
     <string name="emoji_repeat_count_off">Izklopljeno</string>
     <string name="emoji_repeat_count_2">2 ali več</string>
@@ -1346,11 +1346,11 @@
     <string name="summary_pref_speak_volume_changes">Po pritisku tipk za glasnost izgovori novo glasnost</string>
     <string name="title_pref_speak_notifications">Izgovarjaj obvestila</string>
     <string name="summary_pref_speak_notifications">Branje novih obvestil na glas, ko prispejo. Dohodni klici se vedno preberejo.</string>
-    <string name="title_pref_notification_list">Uporabi seznam obvestil SandFly</string>
+    <string name="title_pref_notification_list">Uporabi seznam obvestil Meridian</string>
     <string name="title_pref_notification_parts">Podrobnosti obvestil</string>
     <string name="title_pref_play_installer">Prikaži kot nameščeno iz Google Play</string>
-    <string name="summary_pref_play_installer">Drugim aplikacijam sporoči, da je bil SandFly nameščen iz Googla Play. Nekatere aplikacije, na primer nekatere bančne aplikacije, izklopijo storitve za dostopnost, nameščene iz katerega koli drugega vira. Potreben je Shizuku; spremeni se samo to, kar aplikacije izvejo o izvoru aplikacije SandFly.</string>
-    <string name="summary_pref_play_installer_pending">Vklopljeno, vendar Google Play še ni zabeležen kot namestitveni program. SandFly nastavi, ko je na voljo Shizuku.</string>
+    <string name="summary_pref_play_installer">Drugim aplikacijam sporoči, da je bil Meridian nameščen iz Googla Play. Nekatere aplikacije, na primer nekatere bančne aplikacije, izklopijo storitve za dostopnost, nameščene iz katerega koli drugega vira. Potreben je Shizuku; spremeni se samo to, kar aplikacije izvejo o izvoru aplikacije Meridian.</string>
+    <string name="summary_pref_play_installer_pending">Vklopljeno, vendar Google Play še ni zabeležen kot namestitveni program. Meridian nastavi, ko je na voljo Shizuku.</string>
     <string name="notification_part_title">Naslov</string>
     <string name="notification_part_text">Besedilo</string>
     <string name="notification_part_app">Ime aplikacije</string>
@@ -1378,7 +1378,7 @@
         <item quantity="few">%d obvestila</item>
         <item quantity="other">%d obvestil</item>
     </plurals>
-    <string name="title_pref_quick_settings">Uporabi hitre nastavitve SandFly</string>
+    <string name="title_pref_quick_settings">Uporabi hitre nastavitve Meridian</string>
     <string name="title_pref_quick_settings_items">Plošča za hitre nastavitve</string>
     <string name="quick_settings_title">Hitre nastavitve</string>
     <string name="quick_settings_wifi">Wi-Fi</string>
@@ -1471,7 +1471,7 @@
     <string name="keycombo_menu_other_toggle_browse_mode_extra">Še ena bližnjica za vklop ali izklop načina brskanja</string>
     <string name="title_pref_vibration_strength">Moč vibracij</string>
     <string name="title_pref_audio_output_device">Avdio izhodna naprava</string>
-    <string name="dialog_title_audio_output_device">Izberite, kje želite predvajati zvok SandFly</string>
+    <string name="dialog_title_audio_output_device">Izberite, kje želite predvajati zvok Meridian</string>
     <string name="value_audio_output_device_default">Sistemsko privzeto</string>
     <string name="value_audio_output_device_speaker">Telefonski zvočnik</string>
     <string name="value_audio_output_device_bluetooth_or_wired">Povezana naprava Bluetooth ali žična naprava</string>
@@ -1484,9 +1484,9 @@
     <string name="title_pref_speaker_devices">Telefonski zvočnik s temi napravami</string>
     <string name="summary_pref_speaker_devices_none">Brez</string>
     <string name="summary_pref_speaker_devices_no_devices">Nobena Bluetooth ali žična naprava še ni povezana</string>
-    <string name="pref_reduce_window_delay_summary">SandFly hitreje bere nove zaslone, ko so animacije izklopljene. To izklopi animacije za celoten telefon.</string>
+    <string name="pref_reduce_window_delay_summary">Meridian hitreje bere nove zaslone, ko so animacije izklopljene. To izklopi animacije za celoten telefon.</string>
     <string name="dialog_message_detailed_ai_description">Izbrane slike se za opis pošljejo Googlovemu vmesniku Gemini API. Ko je vklopljena možnost AI v napravi, se namesto tega opišejo v tem telefonu in se ne pošljejo.\n\nPri brezplačnem ključu API lahko Google prejeto shrani, uporabi za izboljšanje svojih izdelkov in da v pregled ljudem. Generativna AI je preizkusna, zato bo delala napake. Veljajo <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g>.</string>
-    <string name="dialog_message_detailed_ai_promotion">Podrobne opise slik ustvarja generativna AI. Izbrane slike se za opis pošljejo Googlovemu vmesniku Gemini API. Ko je vklopljena možnost AI v napravi, se namesto tega opišejo v tem telefonu in se ne pošljejo.\n\nPri brezplačnem ključu API lahko Google prejeto shrani, uporabi za izboljšanje svojih izdelkov in da v pregled ljudem. Generativna AI je preizkusna, zato bo delala napake. Podrobne opise slik lahko kadar koli izklopite v nastavitvah funkcije SandFly.\n\nVeljajo <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g>.</string>
+    <string name="dialog_message_detailed_ai_promotion">Podrobne opise slik ustvarja generativna AI. Izbrane slike se za opis pošljejo Googlovemu vmesniku Gemini API. Ko je vklopljena možnost AI v napravi, se namesto tega opišejo v tem telefonu in se ne pošljejo.\n\nPri brezplačnem ključu API lahko Google prejeto shrani, uporabi za izboljšanje svojih izdelkov in da v pregled ljudem. Generativna AI je preizkusna, zato bo delala napake. Podrobne opise slik lahko kadar koli izklopite v nastavitvah funkcije Meridian.\n\nVeljajo <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g>.</string>
     <string name="dialog_message_screen_overview_promotion">Posnetek zaslona se za opis pošlje Googlovemu vmesniku Gemini API, kar traja nekaj sekund. Ko je vklopljena možnost AI v napravi, se namesto tega opiše v tem telefonu in se ne pošlje.\n\nPri brezplačnem ključu API lahko Google prejeto shrani, uporabi za izboljšanje svojih izdelkov in da v pregled ljudem. Generativna AI je preizkusna, zato bo delala napake. Veljajo <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g>.</string>
     <string name="shortcut_title_open_app">Odpri aplikacijo</string>
     <string name="shortcut_open_app">Odpri <xliff:g id="app_name" example="Gmail">%1$s</xliff:g></string>
@@ -1520,7 +1520,7 @@
     <string name="value_rotor_step_45">45 stopinj</string>
     <string name="value_rotor_step_60">60 stopinj</string>
     <string name="title_pref_low_latency_audio">Zvok z nizko zakasnitvijo</string>
-    <string name="summary_pref_low_latency_audio">Predvaja zvoke in govor SandFly po najhitrejši zvočni poti telefona, da jih slišite prej. Izklopite, če se govor ali zvoki prekinjajo ali zvenijo napačno.</string>
+    <string name="summary_pref_low_latency_audio">Predvaja zvoke in govor Meridian po najhitrejši zvočni poti telefona, da jih slišite prej. Izklopite, če se govor ali zvoki prekinjajo ali zvenijo napačno.</string>
     <string name="value_focus_delay_200ms_default">0,2 sekunde (privzeto)</string>
     <string name="value_focus_delay_300ms">0,3 sekunde</string>
     <string name="title_pref_lift_to_activate">Dvignite za aktiviranje</string>
@@ -1532,12 +1532,12 @@
     <string name="title_pref_wrap_around">Krožno premikanje</string>
     <string name="summary_pref_wrap_around">Če povlečete mimo zadnjega elementa, pridete do prvega, mimo prvega pa do zadnjega. Ko je izklopljen, se na koncu predvaja zvok.</string>
     <string name="title_pref_fix_stuck_touch_exploration">Odpravi zataknjeno raziskovanje z dotikom</string>
-    <string name="summary_pref_fix_stuck_touch_exploration_no_dump">Brez dovoljenja DUMP lahko SandFly samo pove, da je raziskovanje z dotikom morda obstalo. Če ga želite popraviti, zaženite: adb shell pm grant <xliff:g id="package" example="fyi.quin.backtalk">%1$s</xliff:g> android.permission.DUMP</string>
+    <string name="summary_pref_fix_stuck_touch_exploration_no_dump">Brez dovoljenja DUMP lahko Meridian samo pove, da je raziskovanje z dotikom morda obstalo. Če ga želite popraviti, zaženite: adb shell pm grant <xliff:g id="package" example="fyi.quin.backtalk">%1$s</xliff:g> android.permission.DUMP</string>
     <string name="stuck_touch_exploration_fixing">Popravljanje raziskovanja z dotikom</string>
     <string name="stuck_touch_exploration_fixed">Raziskovanje z dotikom popravljeno</string>
     <string name="stuck_touch_exploration_not_fixed">Raziskovanje z dotikom je še vedno zataknjeno. Znova zaženite telefon, da ga popravite.</string>
     <string name="stuck_touch_exploration_restart">Raziskovanje z dotikom se lahko zatakne. Znova zaženite telefon, da ga popravite.</string>
-    <string name="stuck_touch_exploration_grant_dump">Raziskovanje z dotikom se lahko zatakne. Znova zaženite telefon, da ga popravite, ali dodelite SandFly dovoljenje DUMP z ADB, da ga lahko popravi.</string>
+    <string name="stuck_touch_exploration_grant_dump">Raziskovanje z dotikom se lahko zatakne. Znova zaženite telefon, da ga popravite, ali dodelite Meridian dovoljenje DUMP z ADB, da ga lahko popravi.</string>
     <string name="title_pref_window_names">Imena oken</string>
     <string name="window_names_always">Vedno</string>
     <string name="window_names_until_first_item">Vedno, prekine ga prvi element</string>
@@ -1573,7 +1573,7 @@
     <string name="template_list_position">Položaj <xliff:g id="position" example="2">%1$d</xliff:g> od <xliff:g id="count" example="3">%2$d</xliff:g></string>
     <string name="template_item_details_order_picked_up">Dvignjeno: <xliff:g id="detail" example="Name">%1$s</xliff:g>. <xliff:g id="position" example="Position 1 of 3">%2$s</xliff:g></string>
     <string name="template_item_details_order_dropped">Spuščeno: <xliff:g id="detail" example="Name">%1$s</xliff:g>. <xliff:g id="position" example="Position 2 of 3">%2$s</xliff:g></string>
-    <string name="item_details_order_footer">SandFly pove podrobnosti o predmetu v tem vrstnem redu. Če ga želite spremeniti, se dotaknite podrobnosti in jo pridržite, nato pa jo povlecite navzgor ali navzdol. Ko je SandFly vklopljen, se dvakrat dotaknite in pridržite ter nato povlecite. Uporabite lahko tudi dejanji Premakni gor in Premakni navzdol.</string>
+    <string name="item_details_order_footer">Meridian pove podrobnosti o predmetu v tem vrstnem redu. Če ga želite spremeniti, se dotaknite podrobnosti in jo pridržite, nato pa jo povlecite navzgor ali navzdol. Ko je Meridian vklopljen, se dvakrat dotaknite in pridržite ter nato povlecite. Uporabite lahko tudi dejanji Premakni gor in Premakni navzdol.</string>
     <string name="title_pref_speak_items_before_scroll">Izgovori elemente, preden se pomaknejo v pogled</string>
     <string name="gemini_error_api_key">Gemini ni sprejel ključa API. Preverite ključ v nastavitvah samodejnih opisov.</string>
     <string name="gemini_error_quota">Omejitev uporabe za vaš ključ API Gemini je bila dosežena. Poskusite znova pozneje.</string>
@@ -1613,5 +1613,5 @@
     <string name="settings_export_done">Nastavitve izvožene. Ključi API niso vključeni</string>
     <string name="settings_export_failed">Nastavitev ni bilo mogoče izvoziti</string>
     <string name="settings_import_done">Nastavitve so uvožene</string>
-    <string name="settings_import_failed">Ta datoteka ni datoteka z nastavitvami SandFly ali Backtalk ali je ni bilo mogoče prebrati</string>
+    <string name="settings_import_failed">Ta datoteka ni datoteka z nastavitvami Meridian ali Backtalk ali je ni bilo mogoče prebrati</string>
 </resources>

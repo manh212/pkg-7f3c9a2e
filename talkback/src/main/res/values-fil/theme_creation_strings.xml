@@ -8,7 +8,7 @@
     <string name="theme_create_name_required">Maglagay ng pangalan.</string>
     <string name="theme_create_duplicate">May tema nang may ganitong pangalan. Pumili ng ibang pangalan.</string>
     <string name="theme_create_save">I-save</string>
-    <string name="theme_create_save_failed">Hindi ma-save ng SandFly ang tema.</string>
+    <string name="theme_create_save_failed">Hindi ma-save ng Meridian ang tema.</string>
     <string name="theme_create_discard_title">I-discard ang temang ito?</string>
     <string name="theme_create_discard">I-discard</string>
     <string name="theme_create_keep_editing">Ituloy ang pag-edit</string>

@@ -3,8 +3,8 @@
     <string name="title_pref_sound_themes">サウンドテーマ</string>
     <string name="summary_pref_sound_themes">サウンドと振動のセット、個別のサウンドの置き換え、[コントロールの音と振動]、3D オーディオ。</string>
     <string name="sound_themes_installed_category">インストール済みのテーマ</string>
-    <string name="sound_theme_backtalk">SandFly</string>
-    <string name="sound_theme_backtalk_description">SandFly 独自のサウンドと振動、および自分で追加したサウンド。</string>
+    <string name="sound_theme_backtalk">Meridian</string>
+    <string name="sound_theme_backtalk_description">Meridian 独自のサウンドと振動、および自分で追加したサウンド。</string>
     <string name="sound_theme_in_use">使用中</string>
     <string name="sound_theme_by">作成: <xliff:g id="author" example="Bryan Smart">%1$s</xliff:g></string>
     <string name="sound_theme_license">ライセンス: <xliff:g id="license" example="GPL-2.0">%1$s</xliff:g></string>
@@ -28,16 +28,16 @@
         <item quantity="one">テーマを保存しました（サウンド <xliff:g id="count" example="1">%d</xliff:g> 個）。</item>
         <item quantity="other">テーマを保存しました（サウンド <xliff:g id="count" example="13">%d</xliff:g> 個）。</item>
     </plurals>
-    <string name="sound_theme_export_failed">SandFly はテーマファイルを保存できませんでした。</string>
+    <string name="sound_theme_export_failed">Meridian はテーマファイルを保存できませんでした。</string>
     <string name="sound_theme_no_picker">このデバイスにはファイルを選択できるアプリがありません。</string>
     <string name="sound_theme_settings_category"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g>の設定</string>
     <string name="title_pref_theme_sounds">サウンド</string>
     <string name="summary_pref_theme_sounds">このテーマの任意のサウンドを、自分のサウンド ファイルに置き換えます。</string>
     <string name="sound_themes_install_category">テーマをインストール</string>
     <string name="title_pref_sound_theme_install_file">ファイルから</string>
-    <string name="summary_pref_sound_theme_install_file">テーマ ファイルは ZIP ファイルです。別のアプリから SandFly で開くか、SandFly に共有することもできます。</string>
+    <string name="summary_pref_sound_theme_install_file">テーマ ファイルは ZIP ファイルです。別のアプリから Meridian で開くか、Meridian に共有することもできます。</string>
     <string name="title_pref_sound_theme_install_link">リンクから</string>
-    <string name="summary_pref_sound_theme_install_link">テーマ ファイル、またはテーマを含む GitHub リポジトリへのリンクです。ブラウザから SandFly にリンクを共有することもできます。</string>
+    <string name="summary_pref_sound_theme_install_link">テーマ ファイル、またはテーマを含む GitHub リポジトリへのリンクです。ブラウザから Meridian にリンクを共有することもできます。</string>
     <string name="title_pref_sound_theme_install_source">ソースから</string>
     <string name="summary_pref_sound_theme_install_source">GitHub、GitLab、Codeberg、Gitea、または Bitbucket のリポジトリ内のテーマ ファイル。</string>
     <string name="sound_theme_sources">サウンドテーマのソース</string>
@@ -56,15 +56,15 @@
     <string name="sound_theme_installed"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> をインストールしました。</string>
     <string name="sound_theme_installed_in_use"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> がインストールされました。現在使用中です。</string>
     <string name="sound_theme_install_nothing">インストールするサウンドテーマがありません。</string>
-    <string name="sound_theme_install_not_a_theme">SandFly で使用できるサウンド テーマではありません: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>。</string>
-    <string name="sound_theme_install_failed">SandFly はサウンドテーマをインストールできませんでした。<xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
+    <string name="sound_theme_install_not_a_theme">Meridian で使用できるサウンド テーマではありません: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>。</string>
+    <string name="sound_theme_install_failed">Meridian はサウンドテーマをインストールできませんでした。<xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
     <string name="sound_theme_install_https_only">サウンドテーマへのリンクは https で始まる必要があります。</string>
     <string name="title_pref_theme_sounds_of"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> のサウンド</string>
-    <string name="title_pref_theme_sounds_reset">すべてに SandFly のサウンドを使用</string>
-    <string name="theme_sounds_reset_confirm">このテーマのサウンドをすべて削除して、SandFly 独自のサウンドを使用しますか?</string>
+    <string name="title_pref_theme_sounds_reset">すべてに Meridian のサウンドを使用</string>
+    <string name="theme_sounds_reset_confirm">このテーマのサウンドをすべて削除して、Meridian 独自のサウンドを使用しますか?</string>
     <string name="theme_sounds_reset_button">削除</string>
     <string name="theme_sounds_category">サウンド</string>
-    <string name="theme_sound_summary_default">SandFlyの音</string>
+    <string name="theme_sound_summary_default">Meridianの音</string>
     <string name="theme_sound_summary_custom">テーマサウンド</string>
     <string name="theme_sound_summary_none">サウンドなし。フォーカス音が鳴ります。</string>
     <string name="theme_sound_summary_android_keyboard">Androidのキーボード音</string>
@@ -75,9 +75,9 @@
     <string name="theme_sound_none">音なし</string>
     <string name="theme_sound_summary_no_sound">音なし</string>
     <string name="theme_sound_action_set_none">無音に設定</string>
-    <string name="theme_sound_use_default">SandFly のサウンドを使用</string>
+    <string name="theme_sound_use_default">Meridian のサウンドを使用</string>
     <string name="theme_sound_remove">音を削除</string>
     <string name="theme_sound_too_large">ファイルが大きすぎます。サウンドの上限は 5 MB です。</string>
-    <string name="theme_sound_not_audio">SandFly ではそのファイルを再生できません。WAV、OGG、MP3、FLAC のいずれかのサウンドを選択してください。</string>
-    <string name="theme_sound_failed">SandFly はそのファイルを読み取れませんでした。</string>
+    <string name="theme_sound_not_audio">Meridian ではそのファイルを再生できません。WAV、OGG、MP3、FLAC のいずれかのサウンドを選択してください。</string>
+    <string name="theme_sound_failed">Meridian はそのファイルを読み取れませんでした。</string>
 </resources>

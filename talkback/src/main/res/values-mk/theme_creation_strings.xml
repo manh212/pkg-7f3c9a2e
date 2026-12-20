@@ -8,7 +8,7 @@
     <string name="theme_create_name_required">Внесете име.</string>
     <string name="theme_create_duplicate">Веќе постои тема со ова име. Изберете друго име.</string>
     <string name="theme_create_save">Зачувај</string>
-    <string name="theme_create_save_failed">SandFly не можеше да ја зачува темата.</string>
+    <string name="theme_create_save_failed">Meridian не можеше да ја зачува темата.</string>
     <string name="theme_create_discard_title">Да се отфрли оваа тема?</string>
     <string name="theme_create_discard">Отфрли</string>
     <string name="theme_create_keep_editing">Продолжи со уредување</string>

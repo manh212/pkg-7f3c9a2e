@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -144,7 +144,7 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
     prefs = SharedPreferencesUtils.getSharedPreferences(context);
     Bundle args = getArguments();
     id = (args == null) ? "" : args.getString(ARG_PROFILE_ID, "");
-    // Backtalk's settings are in device protected storage. Without this, the profile would be
+    // Meridian's settings are in device protected storage. Without this, the profile would be
     // saved to a second settings file, which the service moves over the real one when it starts,
     // losing every other setting.
     getPreferenceManager().setStorageDeviceProtected();
@@ -157,7 +157,7 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
     addName(context, screen);
     addEngine(context, screen);
     if (!isDefault()) {
-      // Backtalk's default follows the language of what is read, so it has no fixed language
+      // Meridian's default follows the language of what is read, so it has no fixed language
       // or voice of its own.
       languagePref =
           addList(
@@ -249,14 +249,16 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
         });
     screen.addPreference(cloneVoicePref);
 
-    ListPreference stream = addList(
-        context,
-        screen,
-        isDefault() ? getString(R.string.pref_speech_stream_key) : VoiceProfiles.key(id, VoiceProfiles.STREAM),
-        R.string.title_pref_speech_stream);
-    stream.setEntries(isDefault() ? R.array.pref_speech_stream_entries : R.array.feature_speech_stream_entries);
-    stream.setEntryValues(isDefault() ? R.array.pref_speech_stream_values : R.array.feature_speech_stream_values);
-    stream.setValue(isDefault() ? FailoverTextToSpeech.chosenSpeechStream(prefs) : VoiceProfiles.stream(prefs, id));
+    if (!isDefault()) {
+      ListPreference stream = addList(
+          context,
+          screen,
+          VoiceProfiles.key(id, VoiceProfiles.STREAM),
+          R.string.title_pref_speech_stream);
+      stream.setEntries(R.array.feature_speech_stream_entries);
+      stream.setEntryValues(R.array.feature_speech_stream_values);
+      stream.setValue(VoiceProfiles.stream(prefs, id));
+    }
 
     addSeekBar(
         new AccessibilitySeekBarPreference(context),
@@ -317,13 +319,13 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
     }
   }
 
-  /** Whether this page is Backtalk's default, which has no profile of its own. */
+  /** Whether this page is Meridian's default, which has no profile of its own. */
   private boolean isDefault() {
     return id.isEmpty();
   }
 
   /**
-   * The preference holding {@code field} of this profile. Backtalk's default has no profile of
+   * The preference holding {@code field} of this profile. Meridian's default has no profile of
    * its own, so its volume, rate, pitch, phrases and engine are the text-to-speech settings.
    */
   private String settingKey(String field) {
@@ -428,7 +430,7 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
             getString(movedResId, VoiceProfileNames.nameOf(requireContext(), prefs, neighbour)));
   }
 
-  /** Nothing moves above Backtalk default or below the last profile. */
+  /** Nothing moves above Meridian default or below the last profile. */
   private void updateMoves() {
     if (moveUp == null || moveDown == null) {
       return;
@@ -450,7 +452,7 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
     name.setPersistent(false);
     name.setIconSpaceReserved(false);
     if (!isDefault()) {
-      // Backtalk's default has a fixed name.
+      // Meridian's default has a fixed name.
       name.setOnPreferenceClickListener(
           preference -> {
             askForName(preference);

@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -76,7 +76,7 @@ class SettingsExportProvider : ContentProvider() {
     return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
   }
 
-  /** Refuses every app but Meridian, and refuses everyone when this app is not SandFly. */
+  /** Refuses every app but Meridian, and refuses everyone when this app is not Meridian. */
   private fun checkCaller(context: Context) {
     val caller = callingPackage
     if (

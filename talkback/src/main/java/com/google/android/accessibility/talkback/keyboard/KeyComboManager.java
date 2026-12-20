@@ -154,7 +154,7 @@ public class KeyComboManager
     return KeyCombo.computeKeyComboCode(modifier, getConvertedKeyCode(keyEvent));
   }
 
-  /** Returns keyComboCode that represents [keyEvent], with the SandFly key while it's held. */
+  /** Returns keyComboCode that represents [keyEvent], with the Meridian key while it's held. */
   public long getKeyComboCodeWithSandFlyKey(KeyEvent keyEvent) {
     return KeyCombo.computeKeyComboCode(modifiersOf(keyEvent), getConvertedKeyCode(keyEvent));
   }
@@ -229,7 +229,7 @@ public class KeyComboManager
   private TalkBackAnalytics analytics;
   private int hardwareKeyboardStatus = HARDKEYBOARDHIDDEN_UNDEFINED;
   private A11yAlertDialogWrapper updateModifierKeysDialog;
-  // Whether a SandFly key that Android doesn't treat as a modifier, such as Insert, is down.
+  // Whether a Meridian key that Android doesn't treat as a modifier, such as Insert, is down.
   private boolean sandFlyKeyHeld;
   private KeyComboPassThroughState keyComboPassThroughState = KeyComboPassThroughState.INACTIVE;
   private ScheduledExecutorService scheduler;
@@ -357,7 +357,7 @@ public class KeyComboManager
     setMatchKeyCombo(matchKeyCombo);
     arrowKeyNavKeyHandler.reset();
     if (keyComboMapper != null) keyComboMapper.getScreenReview().resetKeys();
-    // The up event of a held SandFly key may be lost the same way.
+    // The up event of a held Meridian key may be lost the same way.
     sandFlyKeyHeld = false;
     serviceState = newState;
   }
@@ -384,7 +384,7 @@ public class KeyComboManager
 
     if (handleTextSelectionKey(event)) return true;
 
-    // Arrow keys pressed with a held SandFly key are SandFly key shortcuts, not arrow key
+    // Arrow keys pressed with a held Meridian key are Meridian key shortcuts, not arrow key
     // navigation; the held key itself is a modifier to arrow key navigation.
     ScreenReview review = keyComboMapper == null ? null : keyComboMapper.getScreenReview();
     if (review != null
@@ -578,8 +578,8 @@ public class KeyComboManager
     if (keyCombo.getKeyComboCode() == KeyComboModel.KEY_COMBO_CODE_UNASSIGNED) {
       return context.getString(R.string.keycombo_unassigned);
     }
-    // Browse mode's toggle is written as the SandFly key's Meta key with no key after it.
-    @Nullable SandFlyKey sandFlyKey = getSandFlyKey();
+    // Browse mode's toggle is written as the Meridian key's Meta key with no key after it.
+    @Nullable MeridianKey sandFlyKey = getSandFlyKey();
     if (sandFlyKey != null
         && keyCombo.isTriggerModifierUsed()
         && keyCombo.getPrefixKeyCode() == KeyEvent.KEYCODE_META_RIGHT
@@ -594,9 +594,9 @@ public class KeyComboManager
             && (keyCombo.getPrefixKeyCode() != KeyComboModel.NO_PREFIX_KEY_CODE);
 
     StringBuilder assignedShortcut = new StringBuilder();
-    // Append the SandFly key if key combo code contains it.
+    // Append the Meridian key if key combo code contains it.
     if (keyCombo.isTriggerModifierUsed()) {
-      // The SandFly key looked up above.
+      // The Meridian key looked up above.
       if (sandFlyKey != null) {
         assignedShortcut.append(context.getString(sandFlyKey.getNameRes()));
       } else {
@@ -633,7 +633,7 @@ public class KeyComboManager
   public void onConfigurationChanged(Configuration newConfig) {
     if (newConfig.hardKeyboardHidden != hardwareKeyboardStatus) {
       hardwareKeyboardStatus = newConfig.hardKeyboardHidden;
-      // A keyboard that went away can't send the up event of a held SandFly key.
+      // A keyboard that went away can't send the up event of a held Meridian key.
       sandFlyKeyHeld = false;
       if (serviceState == SERVICE_STATE_ACTIVE) {
         if (hardwareKeyboardStatus == KEYBOARDHIDDEN_YES) {
@@ -669,7 +669,7 @@ public class KeyComboManager
 
   /** Returns the user facing name of the given modifier. */
   public String getTriggerKeyUserFacingName(int modifier) {
-    @Nullable SandFlyKey sandFlyKey = getSandFlyKey();
+    @Nullable MeridianKey sandFlyKey = getSandFlyKey();
     if (sandFlyKey != null && sandFlyKey.getModifiers() == modifier) {
       return context.getString(sandFlyKey.getNameRes());
     }
@@ -751,7 +751,7 @@ public class KeyComboManager
   /**
    * When focus moves to another app, sets browse mode as the user last left it there, if
    * Remember browse mode in each app is on. In an app where the user hasn't turned it on or off,
-   * browse mode is off, unless smart browse mode turns it on in web content. Focus in SandFly's
+   * browse mode is off, unless smart browse mode turns it on in web content. Focus in Meridian's
    * own windows, the keyboard or the system's windows leaves it as it is.
    */
   private void applyRememberedBrowseMode(AccessibilityEvent event) {
@@ -843,7 +843,7 @@ public class KeyComboManager
    */
   /**
    * Returns the commands whose shortcuts work only in browse mode: the ones browse mode has, and
-   * ones the keymap gives keys without the SandFly key, such as Orca's Alt + Shift + H.
+   * ones the keymap gives keys without the Meridian key, such as Orca's Alt + Shift + H.
    */
   public ImmutableSet<String> getBrowseModeOnlyCommands() {
     ImmutableSet.Builder<String> commands = ImmutableSet.<String>builder().addAll(browseModeOnlyCommands);
@@ -861,7 +861,7 @@ public class KeyComboManager
 
 
   /**
-   * Saves the SandFly keymap for new users and for users of the classic keymap, and keeps the
+   * Saves the Meridian keymap for new users and for users of the classic keymap, and keeps the
    * removed Default keymap as a custom keymap for the users who chose it.
    */
   private void initializeDefaultPreferenceValues() {
@@ -1004,8 +1004,8 @@ public class KeyComboManager
     if (keyCode <= 0 || KeyEvent.isModifierKey(keyCode)) {
       return;
     }
-    // A held SandFly key is named with the SandFly key.
-    @Nullable SandFlyKey sandFlyKey = getSandFlyKey();
+    // A held Meridian key is named with the Meridian key.
+    @Nullable MeridianKey sandFlyKey = getSandFlyKey();
     if (sandFlyKey != null && sandFlyKey.isHeldKey() && keyCode == sandFlyKey.getKeyCode()) {
       return;
     }
@@ -1080,9 +1080,9 @@ public class KeyComboManager
       }
     }
 
-    // A held SandFly key is SandFly's alone. Pressed twice, it turns browse mode on or off, as
+    // A held Meridian key is Meridian's alone. Pressed twice, it turns browse mode on or off, as
     // Meta does.
-    @Nullable SandFlyKey sandFlyKey = getSandFlyKey();
+    @Nullable MeridianKey sandFlyKey = getSandFlyKey();
     if (sandFlyKey != null && sandFlyKey.isKey(event)) {
       if (event.getRepeatCount() == 0) {
         currentKeyCombo =
@@ -1121,7 +1121,7 @@ public class KeyComboManager
     int modifiers = modifiersOf(event);
     boolean pressedTriggerModifier =
         hasModifier && ((triggerModifier & modifiers) == triggerModifier);
-    // Only a pressed SandFly key leaves the modifiers, so Ctrl alone stays Ctrl where the SandFly key
+    // Only a pressed Meridian key leaves the modifiers, so Ctrl alone stays Ctrl where the Meridian key
     // is Ctrl + Alt.
     int otherModifiers = modifiers & ~(pressedTriggerModifier ? triggerModifier : 0);
     boolean startedSequenceKeyCombo =
@@ -1152,7 +1152,7 @@ public class KeyComboManager
     boolean triggerModifierNotPressedWhenNeeded =
         hasModifier && !pressedTriggerModifier && !startedSequenceKeyCombo && !enabledBrowseMode;
     if (triggerModifierNotPressedWhenNeeded) {
-      // A custom keymap's shortcuts without the SandFly key work anywhere. Modifier keys pressed on
+      // A custom keymap's shortcuts without the Meridian key work anywhere. Modifier keys pressed on
       // their own always go to the app.
       if (isCustomKeymap() && !arrowsNavigate() && !KeyEvent.isModifierKey(event.getKeyCode())) {
         KeyCombo plainKeyCombo =
@@ -1459,21 +1459,21 @@ public class KeyComboManager
     keyComboPassThroughState = nextState;
   }
 
-  /** Returns the SandFly key of the keymap. */
-  public @Nullable SandFlyKey getSandFlyKey() {
+  /** Returns the Meridian key of the keymap. */
+  public @Nullable MeridianKey getSandFlyKey() {
     return keyComboModel instanceof NewKeyComboModel model ? model.getSandFlyKey() : null;
   }
 
   /**
    * Keeps the removed Default keymap, with its shortcuts, changed or not, as a custom keymap named
-   * Custom, and its modifier, Alt or Meta, as the SandFly key. Returns the custom keymap.
+   * Custom, and its modifier, Alt or Meta, as the Meridian key. Returns the custom keymap.
    */
   private CustomKeymap keepDefaultKeymapAsCustomKeymap() {
-    SandFlyKey sandFlyKey =
+    MeridianKey sandFlyKey =
         "trigger_modifier_meta"
                 .equals(sharedPreferences.getString("pref_default_keymap_trigger_modifier", null))
-            ? SandFlyKey.META
-            : SandFlyKey.ALT;
+            ? MeridianKey.META
+            : MeridianKey.ALT;
     KeyComboPersister from = new KeyComboPersister(context, "default_key_combo_model");
     Map<String, KeyCombo> shortcuts = new HashMap<>();
     for (String key : from.keysStartingWith("")) {
@@ -1492,7 +1492,7 @@ public class KeyComboManager
     return keyComboModel instanceof NewKeyComboModel model && model.getCustomKeymap() != null;
   }
 
-  /** Returns whether the keymap turns browse mode on and off with the SandFly key pressed twice. */
+  /** Returns whether the keymap turns browse mode on and off with the Meridian key pressed twice. */
   private boolean arrowsNavigate() {
     return keyComboModel instanceof NewKeyComboModel model && model.arrowsNavigate();
   }
@@ -1503,20 +1503,20 @@ public class KeyComboManager
         .isSandFlyKeyPressedTwice();
   }
 
-  /** Returns whether [event] presses or releases the SandFly key where it's a held key. */
+  /** Returns whether [event] presses or releases the Meridian key where it's a held key. */
   private boolean isHeldSandFlyKey(KeyEvent event) {
-    @Nullable SandFlyKey sandFlyKey = getSandFlyKey();
+    @Nullable MeridianKey sandFlyKey = getSandFlyKey();
     return sandFlyKey != null
         && sandFlyKey.isHeldKey()
         && event.getKeyCode() == sandFlyKey.getKeyCode();
   }
 
   /**
-   * Notes whether a held SandFly key, such as Insert, is down. Callers that see key events before
+   * Notes whether a held Meridian key, such as Insert, is down. Callers that see key events before
    * this manager, such as the pause controller, call it too.
    */
   public void trackSandFlyKey(KeyEvent event) {
-    @Nullable SandFlyKey sandFlyKey = getSandFlyKey();
+    @Nullable MeridianKey sandFlyKey = getSandFlyKey();
     if (sandFlyKey == null || event.getKeyCode() != sandFlyKey.getKeyCode()) {
       return;
     }
@@ -1527,13 +1527,13 @@ public class KeyComboManager
     }
   }
 
-  /** Returns the modifiers of [event], with the SandFly key's bit while a held SandFly key is down. */
+  /** Returns the modifiers of [event], with the Meridian key's bit while a held Meridian key is down. */
   public int modifiersOf(KeyEvent event) {
     int modifiers = event.getModifiers() & KEY_EVENT_MODIFIER_MASK;
     return sandFlyKeyHeld ? modifiers | KeyComboModel.HELD_KEY_MODIFIER : modifiers;
   }
 
-  /** Returns whether the SandFly key is down while [event] happens. */
+  /** Returns whether the Meridian key is down while [event] happens. */
   public boolean isSandFlyKeyPressed(KeyEvent event) {
     int triggerModifier = keyComboModel.getTriggerModifier();
     return triggerModifier != KeyComboModel.NO_MODIFIER
@@ -1541,7 +1541,7 @@ public class KeyComboManager
   }
 
   private boolean isAnyModifierKeyPressed(KeyEvent event) {
-    // Check if any of the modifiers, a held SandFly key among them, are set.
+    // Check if any of the modifiers, a held Meridian key among them, are set.
     return modifiersOf(event) != 0;
   }
 
@@ -1605,7 +1605,7 @@ public class KeyComboManager
     // key (meta key) once.
     if (isBrowseModeSupported()
         && maxKeysDown == 1
-        && getSandFlyKey() == SandFlyKey.META
+        && getSandFlyKey() == MeridianKey.META
         && isMetaKey(event.getKeyCode())
         && !isEqualToLastKeyComboAndDurationLessThanThreshold()) {
       // Schedule to open search app if it's not already scheduled.

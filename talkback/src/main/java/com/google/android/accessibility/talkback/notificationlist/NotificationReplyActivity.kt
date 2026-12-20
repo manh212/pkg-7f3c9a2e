@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -34,7 +34,7 @@ import com.google.android.accessibility.talkback.R
 
 /**
  * Asks for the text of a reply to a notification and sends it. It runs in a process of its own: a
- * keyboard asks the text field about its text as it types, and a field in Backtalk's main process
+ * keyboard asks the text field about its text as it types, and a field in Meridian's main process
  * answers on the main thread, which also asks the keyboard about its keys. Each waited for the other
  * until both timed out, so typing stalled.
  */

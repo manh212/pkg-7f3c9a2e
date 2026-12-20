@@ -37,7 +37,7 @@
     <string name="notification_private_format_message">Lesið upp í stað efnis einkatilkynningar. Staðgenglar: {app}, {category} og {time}.</string>
     <string name="notification_category_voice">Rödd</string>
     <string name="notification_voice_title">Rödd</string>
-    <string name="notification_voice_sandfly">Rödd SandFly</string>
+    <string name="notification_voice_sandfly">Rödd Meridian</string>
     <string name="notification_detect_language_title">Greina tungumál</string>
     <string name="notification_detect_language_summary">Les hverja tilkynningu á tungumálinu sem hún er skrifuð á. Krefst „Skipta sjálfkrafa um tungumál“ í Upplestur.</string>
     <string name="notification_sound_before_title">Hljóð fyrir tilkynningar</string>
@@ -117,7 +117,7 @@
     <string name="notification_summary_newest_first_title">Nýjasta fyrst</string>
     <string name="notification_summary_name_title">Nafnið þitt</string>
     <string name="notification_summary_gap_title">Hlé á milli tilkynninga</string>
-    <string name="notification_summary_needs_sandfly">Kveiktu á SandFly til að lesa tilkynningar</string>
+    <string name="notification_summary_needs_sandfly">Kveiktu á Meridian til að lesa tilkynningar</string>
     <string name="notification_summary_no_access">Slökkt er á tilkynningaaðgangi</string>
     <string name="notification_summary_morning">Góðan daginn.</string>
     <string name="notification_summary_afternoon">Góðan daginn.</string>
@@ -246,7 +246,7 @@
     <string name="notification_time_end">Til</string>
     <string name="notification_time_days">Dagar</string>
     <string name="notification_time_range"><xliff:g id="start" example="22:00">%1$s</xliff:g> til <xliff:g id="end" example="07:00">%2$s</xliff:g></string>
-    <string name="notification_permission_needed">SandFly þarf þessa heimild fyrir þetta skilyrði</string>
+    <string name="notification_permission_needed">Meridian þarf þessa heimild fyrir þetta skilyrði</string>
     <string name="notification_cond_bluetooth"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> er tengdur</string>
     <string name="notification_cond_bluetooth_not"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> er ekki tengt</string>
     <string name="notification_cond_bluetooth_any">Bluetooth hljóðtæki er tengt</string>
@@ -291,13 +291,13 @@
     <string name="notification_action_always_read">lesa líka á kyrrðarstundum og öðrum tímum þegar tilkynningar eru ekki lesnar</string>
     <string name="notification_action_voice">lesa með raddsniði</string>
     <string name="notification_action_voice_value">lesa með <xliff:g id="profile" example="DECtalk">%1$s</xliff:g></string>
-    <string name="notification_action_voice_sandfly">lesa með rödd SandFly</string>
+    <string name="notification_action_voice_sandfly">lesa með rödd Meridian</string>
     <string name="notification_voice_removed">Fjarlægt raddsnið</string>
     <string name="notification_action_format_value">nota talsniðið <xliff:g id="format" example="{app}: {title}">%1$s</xliff:g></string>
     <string name="notification_action_max_words_value">lesa allt að <xliff:g id="words" example="10 words">%1$s</xliff:g></string>
     <string name="notification_off">Slökkt</string>
     <string name="notification_on">Kveikt</string>
-    <string name="notification_never_again">Þar til SandFly endurræsir</string>
+    <string name="notification_never_again">Þar til Meridian endurræsir</string>
     <string name="notification_percent"><xliff:g id="percent" example="100">%1$d</xliff:g>%%</string>
     <string name="notification_speech_tile_label">Að lesa tilkynningar upphátt</string>
     <string name="notification_speech_now_on">Lestur tilkynninga upphátt virkt</string>
@@ -308,8 +308,8 @@
     <string name="shortcut_read_last_notification">Lestu síðustu tilkynninguna aftur</string>
     <string name="shortcut_stop_notification">Stöðva upplestur tilkynningarinnar</string>
     <string name="notification_test_posting">Prufutilkynning birtist eftir 5 sekúndur</string>
-    <string name="notification_test_not_allowed">Leyfðu SandFly fyrst að sýna tilkynningar</string>
-    <string name="notification_test_content_title">SandFly-próf</string>
+    <string name="notification_test_not_allowed">Leyfðu Meridian fyrst að sýna tilkynningar</string>
+    <string name="notification_test_content_title">Meridian-próf</string>
     <string name="notification_test_content_text">Þetta er prófunartilkynning sem er lesin upp með tilkynningastillingunum þínum. 123456</string>
     <string name="notification_automation_on">Kveikja á upplestri tilkynninga</string>
     <string name="notification_automation_off">Slökkva á upplestri tilkynninga</string>

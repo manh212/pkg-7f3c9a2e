@@ -8,7 +8,7 @@
     <string name="theme_create_name_required">Faka igama.</string>
     <string name="theme_create_duplicate">Itimu enaleli gama isivele ikhona. Khetha elinye igama.</string>
     <string name="theme_create_save">Londoloza</string>
-    <string name="theme_create_save_failed">SandFly ayikwazanga ukulondoloza itimu.</string>
+    <string name="theme_create_save_failed">Meridian ayikwazanga ukulondoloza itimu.</string>
     <string name="theme_create_discard_title">Lahla le timu?</string>
     <string name="theme_create_discard">Lahla</string>
     <string name="theme_create_keep_editing">Qhubeka nokuhlela</string>

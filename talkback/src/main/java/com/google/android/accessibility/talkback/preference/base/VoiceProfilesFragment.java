@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -59,12 +59,12 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 import com.google.android.accessibility.utils.widget.KeyboardSafeEditText;
 
 /**
- * The voice profiles: the one in use, then Backtalk default and each profile in the order the
+ * The voice profiles: the one in use, then Meridian default and each profile in the order the
  * reading control goes through them, then a way to add one. A profile opens its settings when
- * tapped, Backtalk default included: its volume, rate, pitch and adjustment are the
+ * tapped, Meridian default included: its volume, rate, pitch and adjustment are the
  * text-to-speech settings. A profile can be moved, renamed and deleted with actions from a
  * screen reader, or renamed and deleted from the menu that a long press shows. Holding a
- * profile and dragging it moves it. Nothing moves above Backtalk default.
+ * profile and dragging it moves it. Nothing moves above Meridian default.
  *
  * <p>Watches draw settings rows with Compose, so there the rows are ordinary preferences, without
  * dragging or actions, and a profile moves up and down from its own settings.
@@ -76,7 +76,7 @@ public class VoiceProfilesFragment extends TalkbackBaseFragment {
   private Map<String, String> names = Map.of();
   private AccessibilitySuiteListPreference inUse;
 
-  /** Shows the profile in use when a gesture, keyboard shortcut or the Backtalk menu switches it. */
+  /** Shows the profile in use when a gesture, keyboard shortcut or the Meridian menu switches it. */
   private final SharedPreferences.OnSharedPreferenceChangeListener activeListener =
       (sharedPrefs, key) -> {
         if (VoiceProfiles.PREF_ACTIVE.equals(key) && inUse != null) {
@@ -95,7 +95,7 @@ public class VoiceProfilesFragment extends TalkbackBaseFragment {
   public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
     Context context = requireContext();
     prefs = SharedPreferencesUtils.getSharedPreferences(context);
-    // Backtalk's settings are in device protected storage. Without this, the profile in use would
+    // Meridian's settings are in device protected storage. Without this, the profile in use would
     // be saved to a second settings file, which the service moves over the real one when it
     // starts, losing every other setting.
     getPreferenceManager().setStorageDeviceProtected();
@@ -162,7 +162,7 @@ public class VoiceProfilesFragment extends TalkbackBaseFragment {
     }
   }
 
-  /** Lists Backtalk default, the profiles and the add row as preferences, on a watch. */
+  /** Lists Meridian default, the profiles and the add row as preferences, on a watch. */
   private void addWatchRows() {
     Context context = requireContext();
     PreferenceScreen screen = getPreferenceScreen();
@@ -207,7 +207,7 @@ public class VoiceProfilesFragment extends TalkbackBaseFragment {
     return row;
   }
 
-  /** Lists Backtalk default and the profiles, in order, as the profiles to choose from. */
+  /** Lists Meridian default and the profiles, in order, as the profiles to choose from. */
   private void updateInUse() {
     List<String> ids = VoiceProfiles.ids(prefs);
     CharSequence[] entries = new CharSequence[ids.size() + 1];
@@ -224,7 +224,7 @@ public class VoiceProfilesFragment extends TalkbackBaseFragment {
     inUse.setValue(VoiceProfiles.activeId(prefs));
   }
 
-  /** Returns the name of profile {@code id}, or Backtalk default's for an empty ID. */
+  /** Returns the name of profile {@code id}, or Meridian default's for an empty ID. */
   private String nameOf(String id) {
     if (id.isEmpty()) {
       return getString(R.string.voice_profile_default);
@@ -332,7 +332,7 @@ public class VoiceProfilesFragment extends TalkbackBaseFragment {
     return entered.isEmpty() && adding ? suggested : entered;
   }
 
-  /** Adds a profile that sounds like Backtalk's default to begin with, and opens its settings. */
+  /** Adds a profile that sounds like Meridian's default to begin with, and opens its settings. */
   private void add(String name) {
     Context context = requireContext();
     String engine = FailoverTextToSpeech.getSelectedEngine(context);
@@ -397,15 +397,15 @@ public class VoiceProfilesFragment extends TalkbackBaseFragment {
       }
     }
 
-    /** Whether this row is a profile, rather than Backtalk default or the add row. */
+    /** Whether this row is a profile, rather than Meridian default or the add row. */
     boolean isProfile() {
       return id != null && !id.isEmpty();
     }
   }
 
-  /** Backtalk default, then the profiles, then the add row. */
+  /** Meridian default, then the profiles, then the add row. */
   private final class ProfilesAdapter extends RecyclerView.Adapter<RowHolder> {
-    /** Backtalk default's ID, which is empty, then the profiles' IDs. */
+    /** Meridian default's ID, which is empty, then the profiles' IDs. */
     private final List<String> rows = new ArrayList<>();
 
     void reload() {
@@ -504,7 +504,7 @@ public class VoiceProfilesFragment extends TalkbackBaseFragment {
       if (!holder.isProfile() || position == RecyclerView.NO_POSITION) {
         return;
       }
-      // Nothing moves above Backtalk default.
+      // Nothing moves above Meridian default.
       if (position > 1) {
         holder.actionIds.add(
             ViewCompat.addAccessibilityAction(

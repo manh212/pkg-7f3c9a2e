@@ -37,7 +37,7 @@
     <string name="notification_private_format_message">비공개 알림의 내용 대신 읽습니다. 자리 표시자: {app}, {category}, {time}.</string>
     <string name="notification_category_voice">음성</string>
     <string name="notification_voice_title">음성</string>
-    <string name="notification_voice_sandfly">SandFly 목소리</string>
+    <string name="notification_voice_sandfly">Meridian 목소리</string>
     <string name="notification_detect_language_title">언어 감지</string>
     <string name="notification_detect_language_summary">각 알림을 작성된 언어로 읽습니다. TTS(텍스트 음성 변환)의 \'자동으로 언어 전환\'이(가) 필요합니다.</string>
     <string name="notification_sound_before_title">알림 전 소리</string>
@@ -117,7 +117,7 @@
     <string name="notification_summary_newest_first_title">최신순</string>
     <string name="notification_summary_name_title">이름</string>
     <string name="notification_summary_gap_title">알림 간 일시중지</string>
-    <string name="notification_summary_needs_sandfly">알림을 읽으려면 SandFly를 켜세요</string>
+    <string name="notification_summary_needs_sandfly">알림을 읽으려면 Meridian를 켜세요</string>
     <string name="notification_summary_no_access">알림 액세스가 꺼져 있습니다</string>
     <string name="notification_summary_morning">좋은 아침입니다.</string>
     <string name="notification_summary_afternoon">안녕하세요.</string>
@@ -246,7 +246,7 @@
     <string name="notification_time_end">까지</string>
     <string name="notification_time_days">요일</string>
     <string name="notification_time_range"><xliff:g id="start" example="22:00">%1$s</xliff:g> ~ <xliff:g id="end" example="07:00">%2$s</xliff:g></string>
-    <string name="notification_permission_needed">SandFly는 이 조건에 그 권한이 필요합니다</string>
+    <string name="notification_permission_needed">Meridian는 이 조건에 그 권한이 필요합니다</string>
     <string name="notification_cond_bluetooth"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> 연결됨</string>
     <string name="notification_cond_bluetooth_not"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> 연결되지 않음</string>
     <string name="notification_cond_bluetooth_any">Bluetooth 오디오 장치가 연결되어 있습니다</string>
@@ -291,13 +291,13 @@
     <string name="notification_action_always_read">조용한 시간 및 알림을 읽지 않는 기타 시간에도 읽기</string>
     <string name="notification_action_voice">음성 프로필로 읽기</string>
     <string name="notification_action_voice_value"><xliff:g id="profile" example="DECtalk">%1$s</xliff:g>(으)로 읽기</string>
-    <string name="notification_action_voice_sandfly">SandFly 음성으로 읽기</string>
+    <string name="notification_action_voice_sandfly">Meridian 음성으로 읽기</string>
     <string name="notification_voice_removed">삭제된 음성 프로필</string>
     <string name="notification_action_format_value">음성 형식 <xliff:g id="format" example="{app}: {title}">%1$s</xliff:g> 사용</string>
     <string name="notification_action_max_words_value">최대 <xliff:g id="words" example="10 words">%1$s</xliff:g>까지 읽기</string>
     <string name="notification_off">사용 안함</string>
     <string name="notification_on">사용</string>
-    <string name="notification_never_again">SandFly가 다시 시작될 때까지</string>
+    <string name="notification_never_again">Meridian가 다시 시작될 때까지</string>
     <string name="notification_percent"><xliff:g id="percent" example="100">%1$d</xliff:g>%%</string>
     <string name="notification_speech_tile_label">알림을 소리내어 읽기</string>
     <string name="notification_speech_now_on">알림 읽기 켜짐</string>
@@ -308,8 +308,8 @@
     <string name="shortcut_read_last_notification">마지막 알림 다시 읽기</string>
     <string name="shortcut_stop_notification">알림 읽기 중지</string>
     <string name="notification_test_posting">5초 후에 테스트 알림이 표시됩니다</string>
-    <string name="notification_test_not_allowed">SandFly가 알림을 표시하도록 먼저 허용하세요</string>
-    <string name="notification_test_content_title">SandFly 테스트</string>
+    <string name="notification_test_not_allowed">Meridian가 알림을 표시하도록 먼저 허용하세요</string>
+    <string name="notification_test_content_title">Meridian 테스트</string>
     <string name="notification_test_content_text">알림 설정에 따라 읽히는 테스트 알림입니다. 123456</string>
     <string name="notification_automation_on">알림 읽기 켜기</string>
     <string name="notification_automation_off">알림 읽기 끄기</string>

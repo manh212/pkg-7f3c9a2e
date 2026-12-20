@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -31,13 +31,13 @@ import java.security.MessageDigest
  * named here.
  */
 object AppIdMove {
-  /** The app ID of SandFly. */
+  /** The app ID of Meridian. */
   const val OLD_PACKAGE = "io.github.aaron_gh.sandfly"
 
   /** The app ID of Meridian. */
   const val NEW_PACKAGE = "io.github.aaron_gh.meridian"
 
-  /** SHA-256 of the certificate that SandFly is signed with. */
+  /** SHA-256 of the certificate that Meridian is signed with. */
   const val OLD_CERT_SHA256 = "7fde506fa8d1652fb21f1bc8f9fd98666f7a92187636340f4b95672d4068f3f8"
 
   /** SHA-256 of the certificate that Meridian is signed with. */

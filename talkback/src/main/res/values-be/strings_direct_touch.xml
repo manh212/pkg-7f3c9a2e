@@ -5,7 +5,7 @@
     <string name="direct_touch_tile_label">Прамы дотык</string>
     <string name="title_pref_direct_touch">Прамы дотык</string>
     <string name="pref_direct_touch_master">Прамы дотык</string>
-    <string name="pref_direct_touch_master_summary">Дотыкі перадаюцца непасрэдна ў выбраныя ніжэй праграмы і вяртаюцца SandFly для дыялогавых вокнаў, тэкставых палёў, клавіятуры і сістэмных экранаў.</string>
+    <string name="pref_direct_touch_master_summary">Дотыкі перадаюцца непасрэдна ў выбраныя ніжэй праграмы і вяртаюцца Meridian для дыялогавых вокнаў, тэкставых палёў, клавіятуры і сістэмных экранаў.</string>
     <string name="pref_direct_touch_speech">Агучваць змяненне прамога дотыку</string>
     <string name="pref_direct_touch_haptics">Вібрацыя пры змяненні прамога дотыку</string>
     <string name="pref_direct_touch_backup">Рэзервовае капіраванне налад</string>

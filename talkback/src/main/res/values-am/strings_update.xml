@@ -5,18 +5,18 @@
     <string name="title_pref_auto_update_check">ዝማኔዎችን በራስ-ሰር ፈትሽ</string>
     <string name="summary_pref_auto_update_check">በቀን አንድ ጊዜ ፈትሽ እና አዲስ ግንብ ሲገኝ ማሳወቂያ አሳይ</string>
     <string name="title_pref_dev_builds">የሙከራ ስሪቶች</string>
-    <string name="update_notification_title">የSandFly ዝማኔ ይገኛል</string>
+    <string name="update_notification_title">የMeridian ዝማኔ ይገኛል</string>
     <string name="update_notification_text">ግንባታ <xliff:g id="build" example="97">%1$d</xliff:g>። ለመጫን መታ ያድርጉ።</string>
-    <string name="update_dialog_title">SandFly ግንባታ <xliff:g id="build" example="97">%1$d</xliff:g> ይገኛል</string>
+    <string name="update_dialog_title">Meridian ግንባታ <xliff:g id="build" example="97">%1$d</xliff:g> ይገኛል</string>
     <string name="update_dialog_install">ጫን</string>
     <string name="update_checking">ዝማኔዎችን በመፈተሽ ላይ</string>
-    <string name="update_up_to_date">SandFly የተዘመነ ነው</string>
+    <string name="update_up_to_date">Meridian የተዘመነ ነው</string>
     <string name="update_check_failed">ዝማኔዎችን መፈተሽ አልተቻለም</string>
     <string name="update_downloading">ዝማኔን በማውረድ ላይ</string>
     <string name="update_install_failed">ዝማኔውን መጫን አልተቻለም</string>
     <string name="update_install_canceled">ዝማኔ ተሰርዟል</string>
-    <string name="update_allow_install">SandFly መተግበሪያዎችን እንዲጭን ይፍቀዱ፣ ከዚያ ዝማኔውን እንደገና ይሞክሩ</string>
+    <string name="update_allow_install">Meridian መተግበሪያዎችን እንዲጭን ይፍቀዱ፣ ከዚያ ዝማኔውን እንደገና ይሞክሩ</string>
     <string name="update_already_downloading">ዝማኔው አስቀድሞ እየወረደ ነው</string>
-    <string name="update_ready_title">SandFly ዝማኔ ወርዷል</string>
+    <string name="update_ready_title">Meridian ዝማኔ ወርዷል</string>
     <string name="update_ready_text">ለመጫን መታ ያድርጉ።</string>
 </resources>

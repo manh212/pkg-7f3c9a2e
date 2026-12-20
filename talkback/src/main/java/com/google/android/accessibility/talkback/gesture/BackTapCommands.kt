@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -56,7 +56,7 @@ class BackTapCommands(
   private var sensorListener: SensorEventListener? = null
 
   fun reload(prefs: SharedPreferences) {
-    val enabled = prefs.getBoolean(PREF_BACK_TAP_ENABLED, true)
+    val enabled = prefs.getBoolean(PREF_BACK_TAP_ENABLED, false)
     val gestureSet = gestureSet(prefs)
     tripleUsed = enabled && isUsed(prefs, tripleKey, gestureSet)
     used = enabled && (tripleUsed || isUsed(prefs, doubleKey, gestureSet))

@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -167,7 +167,7 @@ class ListEdgeScroller(
         AccessibilityNodeInfoUtils.supportsAction(current, action) &&
         pipeline.returnFeedback(
           eventId,
-          // Recorded as Backtalk's own scroll, so focus doesn't follow it as it would a user's, and
+          // Recorded as Meridian's own scroll, so focus doesn't follow it as it would a user's, and
           // the item focused at the end is spoken rather than how far the list scrolled.
           Feedback.scroll(
             current,

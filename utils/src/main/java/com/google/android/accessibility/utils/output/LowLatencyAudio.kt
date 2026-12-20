@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -51,7 +51,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 
 /**
- * Plays Backtalk's sounds and speech on one low-latency audio track at the device's own sample
+ * Plays Meridian's sounds and speech on one low-latency audio track at the device's own sample
  * rate, so that Android can give it its fast path, which reaches the speaker tens of milliseconds
  * sooner than ordinary tracks. Short sounds are mixed together, and speech streams play one after
  * another, as they arrive from the engine.
@@ -314,7 +314,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
 
     /**
      * The engine's audio has been digital silence for [SILENT_MS], as if it applied the zero volume
-     * Backtalk gives it itself, so the stream plays nothing.
+     * Meridian gives it itself, so the stream plays nothing.
      */
     fun onSilent(id: String)
 
@@ -398,7 +398,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       synchronized(lock) {
         lastActivity = SystemClock.uptimeMillis()
         if (built == null) {
-          // An engine can claim any format. One Backtalk cannot play is said the usual way.
+          // An engine can claim any format. One Meridian cannot play is said the usual way.
           LogUtils.w(TAG, "Speech %s has unsupported format %d Hz %d ch %d", id, rate, channels, encoding)
           if (streams.remove(this)) abandon(playerFailed = false)
           return

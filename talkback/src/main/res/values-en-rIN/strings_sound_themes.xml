@@ -3,8 +3,8 @@
     <string name="title_pref_sound_themes">Sound themes</string>
     <string name="summary_pref_sound_themes">Install and choose sets of sounds and vibrations, replace single sounds with your own, and turn on control sounds and vibrations and 3D audio.</string>
     <string name="sound_themes_installed_category">Installed themes</string>
-    <string name="sound_theme_backtalk">SandFly</string>
-    <string name="sound_theme_backtalk_description">SandFly\'s own sounds and vibrations, and any sounds of your own.</string>
+    <string name="sound_theme_backtalk">Meridian</string>
+    <string name="sound_theme_backtalk_description">Meridian\'s own sounds and vibrations, and any sounds of your own.</string>
     <string name="sound_theme_in_use">In use</string>
     <string name="sound_theme_by">By <xliff:g id="author" example="Bryan Smart">%1$s</xliff:g></string>
     <string name="sound_theme_license">Licence: <xliff:g id="license" example="GPL-2.0">%1$s</xliff:g></string>
@@ -28,16 +28,16 @@
         <item quantity="one">Saved the theme, with <xliff:g id="count" example="1">%d</xliff:g> sound.</item>
         <item quantity="other">Saved the theme, with <xliff:g id="count" example="13">%d</xliff:g> sounds.</item>
     </plurals>
-    <string name="sound_theme_export_failed">SandFly couldn\'t save the theme file.</string>
+    <string name="sound_theme_export_failed">Meridian couldn\'t save the theme file.</string>
     <string name="sound_theme_no_picker">There is no app on this device to choose files with.</string>
     <string name="sound_theme_settings_category">Settings of <xliff:g id="theme" example="Unspoken">%1$s</xliff:g></string>
     <string name="title_pref_theme_sounds">Sounds</string>
     <string name="summary_pref_theme_sounds">Replace any sound of this theme with a sound file of your own.</string>
     <string name="sound_themes_install_category">Install a theme</string>
     <string name="title_pref_sound_theme_install_file">From a file</string>
-    <string name="summary_pref_sound_theme_install_file">A theme file is a ZIP file. You can also open one, or share it, with SandFly from another app.</string>
+    <string name="summary_pref_sound_theme_install_file">A theme file is a ZIP file. You can also open one, or share it, with Meridian from another app.</string>
     <string name="title_pref_sound_theme_install_link">From a link</string>
-    <string name="summary_pref_sound_theme_install_link">A link to a theme file, or to a GitHub repository with a theme in it. You can also share a link with SandFly from your browser.</string>
+    <string name="summary_pref_sound_theme_install_link">A link to a theme file, or to a GitHub repository with a theme in it. You can also share a link with Meridian from your browser.</string>
     <string name="sound_theme_link_message">Enter or paste a link to a theme file, or to a GitHub repository with a theme in it.</string>
     <string name="sound_theme_link_hint">https://</string>
     <string name="sound_theme_install_label">Install sound theme</string>
@@ -50,15 +50,15 @@
     <string name="sound_theme_installed">Installed <xliff:g id="theme" example="Unspoken">%1$s</xliff:g>.</string>
     <string name="sound_theme_installed_in_use">Installed <xliff:g id="theme" example="Unspoken">%1$s</xliff:g>. It is in use now.</string>
     <string name="sound_theme_install_nothing">There is no sound theme to install.</string>
-    <string name="sound_theme_install_not_a_theme">This is not a sound theme SandFly can use: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>.</string>
-    <string name="sound_theme_install_failed">SandFly couldn\'t install the sound theme. <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
+    <string name="sound_theme_install_not_a_theme">This is not a sound theme Meridian can use: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>.</string>
+    <string name="sound_theme_install_failed">Meridian couldn\'t install the sound theme. <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
     <string name="sound_theme_install_https_only">Links to sound themes must start with https.</string>
     <string name="title_pref_theme_sounds_of">Sounds of <xliff:g id="theme" example="Unspoken">%1$s</xliff:g></string>
-    <string name="title_pref_theme_sounds_reset">Use SandFly\'s sounds for all</string>
-    <string name="theme_sounds_reset_confirm">Remove all the sounds of this theme and use SandFly\'s own?</string>
+    <string name="title_pref_theme_sounds_reset">Use Meridian\'s sounds for all</string>
+    <string name="theme_sounds_reset_confirm">Remove all the sounds of this theme and use Meridian\'s own?</string>
     <string name="theme_sounds_reset_button">Remove</string>
     <string name="theme_sounds_category">Sounds</string>
-    <string name="theme_sound_summary_default">SandFly\'s sound</string>
+    <string name="theme_sound_summary_default">Meridian\'s sound</string>
     <string name="theme_sound_summary_custom">Theme sound</string>
     <string name="theme_sound_summary_none">No sound. The focus sound plays.</string>
     <string name="theme_sound_summary_android_keyboard">Android\'s keyboard sound</string>
@@ -69,11 +69,11 @@
     <string name="theme_sound_none">No sound</string>
     <string name="theme_sound_summary_no_sound">No sound</string>
     <string name="theme_sound_action_set_none">Set to no sound</string>
-    <string name="theme_sound_use_default">Use SandFly\'s sound</string>
+    <string name="theme_sound_use_default">Use Meridian\'s sound</string>
     <string name="theme_sound_remove">Remove the sound</string>
     <string name="theme_sound_too_large">That file is too large. A sound can be up to 5 MB.</string>
-    <string name="theme_sound_not_audio">SandFly can\'t play that file. Choose a WAV, OGG, MP3 or FLAC sound.</string>
-    <string name="theme_sound_failed">SandFly couldn\'t read that file.</string>
+    <string name="theme_sound_not_audio">Meridian can\'t play that file. Choose a WAV, OGG, MP3 or FLAC sound.</string>
+    <string name="theme_sound_failed">Meridian couldn\'t read that file.</string>
     <string name="title_pref_sound_theme_install_source">From a source</string>
     <string name="summary_pref_sound_theme_install_source">Theme files in a repository on GitHub, GitLab, Codeberg, Gitea or Bitbucket.</string>
     <string name="sound_theme_sources">Sound theme sources</string>

@@ -37,7 +37,7 @@
     <string name="notification_private_format_message">يُنطق بدلاً من محتوى الإشعار الخاص. العناصر النائبة: {app} و{category} و{time}.</string>
     <string name="notification_category_voice">الصوت</string>
     <string name="notification_voice_title">الصوت</string>
-    <string name="notification_voice_sandfly">صوت SandFly</string>
+    <string name="notification_voice_sandfly">صوت Meridian</string>
     <string name="notification_detect_language_title">كشف اللغة</string>
     <string name="notification_detect_language_summary">ينطق كل إشعار باللغة المكتوب بها. يتطلّب «تبديل اللغة تلقائيًا» في تحويل النص إلى كلام.</string>
     <string name="notification_sound_before_title">الصوت قبل الإخطارات</string>
@@ -117,7 +117,7 @@
     <string name="notification_summary_newest_first_title">الأحدث أولاً</string>
     <string name="notification_summary_name_title">اسمك</string>
     <string name="notification_summary_gap_title">وقفة بين الإخطارات</string>
-    <string name="notification_summary_needs_sandfly">قم بتشغيل SandFly لقراءة الإشعارات</string>
+    <string name="notification_summary_needs_sandfly">قم بتشغيل Meridian لقراءة الإشعارات</string>
     <string name="notification_summary_no_access">الوصول إلى الإشعارات غير مفعَّل</string>
     <string name="notification_summary_morning">صباح الخير.</string>
     <string name="notification_summary_afternoon">مساء الخير.</string>
@@ -246,7 +246,7 @@
     <string name="notification_time_end">حتى</string>
     <string name="notification_time_days">أيام</string>
     <string name="notification_time_range"><xliff:g id="start" example="22:00">%1$s</xliff:g> إلى <xliff:g id="end" example="07:00">%2$s</xliff:g></string>
-    <string name="notification_permission_needed">SandFly يحتاج إلى هذا الإذن لهذا الشرط</string>
+    <string name="notification_permission_needed">Meridian يحتاج إلى هذا الإذن لهذا الشرط</string>
     <string name="notification_cond_bluetooth"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> متصل</string>
     <string name="notification_cond_bluetooth_not"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> غير متصل</string>
     <string name="notification_cond_bluetooth_any">تم توصيل جهاز صوت Bluetooth</string>
@@ -291,13 +291,13 @@
     <string name="notification_action_always_read">القراءة حتى في الساعات الهادئة والأوقات الأخرى التي لا تُقرأ فيها الإشعارات</string>
     <string name="notification_action_voice">القراءة بملف تعريف صوتي</string>
     <string name="notification_action_voice_value">القراءة باستخدام <xliff:g id="profile" example="DECtalk">%1$s</xliff:g></string>
-    <string name="notification_action_voice_sandfly">القراءة بصوت SandFly</string>
+    <string name="notification_action_voice_sandfly">القراءة بصوت Meridian</string>
     <string name="notification_voice_removed">ملف صوتي محذوف</string>
     <string name="notification_action_format_value">استخدام تنسيق الكلام <xliff:g id="format" example="{app}: {title}">%1$s</xliff:g></string>
     <string name="notification_action_max_words_value">القراءة حتى <xliff:g id="words" example="10 words">%1$s</xliff:g></string>
     <string name="notification_off">غير مفعَّل</string>
     <string name="notification_on">مفعَّل</string>
-    <string name="notification_never_again">حتى يتم إعادة تشغيل SandFly</string>
+    <string name="notification_never_again">حتى يتم إعادة تشغيل Meridian</string>
     <string name="notification_percent"><xliff:g id="percent" example="100">%1$d</xliff:g>%%</string>
     <string name="notification_speech_tile_label">قراءة الإخطارات بصوت عال</string>
     <string name="notification_speech_now_on">تم تفعيل قراءة الإشعارات</string>
@@ -308,8 +308,8 @@
     <string name="shortcut_read_last_notification">إعادة قراءة آخر إشعار</string>
     <string name="shortcut_stop_notification">إيقاف قراءة الإشعار</string>
     <string name="notification_test_posting">سيظهر إشعار تجريبي بعد 5 ثوانٍ</string>
-    <string name="notification_test_not_allowed">اسمح أولاً لـ SandFly بإظهار الإشعارات</string>
-    <string name="notification_test_content_title">اختبار SandFly</string>
+    <string name="notification_test_not_allowed">اسمح أولاً لـ Meridian بإظهار الإشعارات</string>
+    <string name="notification_test_content_title">اختبار Meridian</string>
     <string name="notification_test_content_text">هذا إشعار تجريبي يُقرأ وفق إعدادات الإشعارات لديك. 123456</string>
     <string name="notification_automation_on">تفعيل قراءة الإشعارات</string>
     <string name="notification_automation_off">إيقاف قراءة الإشعارات</string>

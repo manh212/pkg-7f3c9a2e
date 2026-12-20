@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -30,7 +30,7 @@ import android.os.ParcelFileDescriptor
 import java.util.concurrent.TimeUnit
 import rikka.shizuku.Shizuku
 
-/** A command that SandFly's quick settings run as the shell user, through Shizuku. */
+/** A command that Meridian's quick settings run as the shell user, through Shizuku. */
 enum class ShizukuCommand {
   WIFI,
   BLUETOOTH,
@@ -151,7 +151,7 @@ object ShizukuShell {
     failPending()
   }
 
-  /** Whether Shizuku runs and allows SandFly, so that commands run without asking the user. */
+  /** Whether Shizuku runs and allows Meridian, so that commands run without asking the user. */
   fun isAllowed(): Boolean = ShizukuGrants.isReady() && ShizukuGrants.hasShizukuPermission()
 
   fun keyboardAvailable(context: Context, onResult: (Boolean) -> Unit) {
@@ -170,7 +170,7 @@ object ShizukuShell {
     call(context, { it.injectKeyboardEvents(events) }) { onResult(it == true) }
   }
 
-  /** Starts the service if Shizuku already allows SandFly, and keeps it until [release]. */
+  /** Starts the service if Shizuku already allows Meridian, and keeps it until [release]. */
   fun hold(context: Context) {
     holders++
     if (isAllowed()) {
@@ -205,7 +205,7 @@ object ShizukuShell {
   }
 
   /**
-   * Runs [command] with [argument], asking the user to allow SandFly in Shizuku first if needed.
+   * Runs [command] with [argument], asking the user to allow Meridian in Shizuku first if needed.
    * [onDone] gets whether it worked, and false at once without Shizuku.
    */
   fun run(context: Context, command: ShizukuCommand, argument: String, onDone: (Boolean) -> Unit) {
@@ -277,7 +277,7 @@ object ShizukuShell {
 
   /**
    * Reads whether [command]'s switch is on, without asking the user anything: [onResult] gets
-   * null at once unless Shizuku already allows SandFly, and when it can't be read.
+   * null at once unless Shizuku already allows Meridian, and when it can't be read.
    */
   fun state(context: Context, command: ShizukuCommand, onResult: (Boolean?) -> Unit) {
     if (!isAllowed()) {

@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -69,7 +69,7 @@ final class KeyboardTutorialKeys {
           .put(
               R.string.keyboard_tutorial_system_navigation_page_text,
               // Home, Recents, Back and Notifications are named by their system keys, which have no
-              // Backtalk shortcut on the default keymap.
+              // Meridian shortcut on the default keymap.
               ImmutableList.of(
                   R.string.keycombo_shortcut_navigate_previous_window,
                   R.string.keycombo_shortcut_navigate_next_window))

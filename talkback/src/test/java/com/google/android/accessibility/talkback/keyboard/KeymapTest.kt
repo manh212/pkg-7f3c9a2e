@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -54,7 +54,7 @@ class KeymapTest {
     assertEquals(Keymap.VOICEOVER, Keymap.of(context, "voiceover_keymap"))
   }
 
-  private fun choose(keymap: Keymap, sandFlyKey: SandFlyKey) {
+  private fun choose(keymap: Keymap, sandFlyKey: MeridianKey) {
     SharedPreferencesUtils.getSharedPreferences(context)
       .edit()
       .putString(keymap.sandFlyKeyPref, context.getString(sandFlyKey.valueRes))
@@ -63,10 +63,10 @@ class KeymapTest {
 
   @Test
   fun eachKeymapUsesItsOwnKeyUntilAnotherIsChosen() {
-    assertEquals(SandFlyKey.META, NewKeyComboModel(context, Keymap.SANDFLY).sandFlyKey)
-    assertEquals(SandFlyKey.CTRL_ALT, NewKeyComboModel(context, Keymap.VOICEOVER).sandFlyKey)
+    assertEquals(MeridianKey.META, NewKeyComboModel(context, Keymap.SANDFLY).sandFlyKey)
+    assertEquals(MeridianKey.CTRL_ALT, NewKeyComboModel(context, Keymap.VOICEOVER).sandFlyKey)
     val nvda = NewKeyComboModel(context, Keymap.NVDA)
-    assertEquals(SandFlyKey.INSERT, nvda.sandFlyKey)
+    assertEquals(MeridianKey.INSERT, nvda.sandFlyKey)
     // NVDA's Insert + Shift + Right.
     assertEquals(
       KeyCombo(0, 0, KeyEvent.KEYCODE_DPAD_DOWN, false),
@@ -77,22 +77,22 @@ class KeymapTest {
   @Test
   fun keymapsOfferTheirOwnKeys() {
     assertEquals(
-      listOf(SandFlyKey.CTRL_ALT, SandFlyKey.INSERT, SandFlyKey.NUMPAD_INSERT),
+      listOf(MeridianKey.CTRL_ALT, MeridianKey.INSERT, MeridianKey.NUMPAD_INSERT),
       Keymap.VOICEOVER.sandFlyKeys,
     )
     assertEquals(
-      listOf(SandFlyKey.META, SandFlyKey.INSERT, SandFlyKey.NUMPAD_INSERT),
+      listOf(MeridianKey.META, MeridianKey.INSERT, MeridianKey.NUMPAD_INSERT),
       Keymap.SANDFLY.sandFlyKeys,
     )
     for (keymap in listOf(Keymap.NVDA, Keymap.JAWS, Keymap.ORCA)) {
-      assertFalse(SandFlyKey.CTRL_ALT in keymap.sandFlyKeys)
-      assertFalse(SandFlyKey.CTRL_META in keymap.sandFlyKeys)
+      assertFalse(MeridianKey.CTRL_ALT in keymap.sandFlyKeys)
+      assertFalse(MeridianKey.CTRL_META in keymap.sandFlyKeys)
     }
   }
 
   @Test
   fun voiceOverCommandShortcutsWithInsert() {
-    choose(Keymap.VOICEOVER, SandFlyKey.INSERT)
+    choose(Keymap.VOICEOVER, MeridianKey.INSERT)
     val model = NewKeyComboModel(context, Keymap.VOICEOVER)
     // VO + Command + Right is Insert + Meta + Right.
     assertEquals(
@@ -105,9 +105,9 @@ class KeymapTest {
 
   @Test
   fun chosenSandFlyKeyIsUsed() {
-    choose(Keymap.SANDFLY, SandFlyKey.INSERT)
+    choose(Keymap.SANDFLY, MeridianKey.INSERT)
     val model = NewKeyComboModel(context, Keymap.SANDFLY)
-    assertEquals(SandFlyKey.INSERT, model.sandFlyKey)
+    assertEquals(MeridianKey.INSERT, model.sandFlyKey)
     assertEquals(KeyComboModel.HELD_KEY_MODIFIER, model.triggerModifier)
     // Insert alone can't be a shortcut.
     assertFalse(model.isEligibleKeyCombo(KeyCombo(0, 0, KeyEvent.KEYCODE_INSERT, true)))
@@ -115,7 +115,7 @@ class KeymapTest {
   }
 
   /** The defaults of [keymap] with [sandFlyKey], unassigned ones left out. */
-  private fun defaults(keymap: Keymap, sandFlyKey: SandFlyKey): Map<String, KeyCombo> {
+  private fun defaults(keymap: Keymap, sandFlyKey: MeridianKey): Map<String, KeyCombo> {
     choose(keymap, sandFlyKey)
     val model = NewKeyComboModel(context, keymap)
     return model.keyComboMap.keys
@@ -161,7 +161,7 @@ class KeymapTest {
     val voiceOver = NewKeyComboModel(context, Keymap.VOICEOVER)
     assertFalse(voiceOver.getKeyComboForKey(key).isSandFlyKeyPressedTwice)
     assertEquals(KeyEvent.KEYCODE_Q, voiceOver.getKeyComboForKey(key).keyCode)
-    choose(Keymap.VOICEOVER, SandFlyKey.INSERT)
+    choose(Keymap.VOICEOVER, MeridianKey.INSERT)
     assertTrue(NewKeyComboModel(context, Keymap.VOICEOVER).getKeyComboForKey(key).isSandFlyKeyPressedTwice)
   }
 
@@ -170,9 +170,9 @@ class KeymapTest {
     val numLockOff = KeyEvent(0, 0, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_NUMPAD_0, 0, 0)
     val numLockOn =
       KeyEvent(0, 0, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_NUMPAD_0, 0, KeyEvent.META_NUM_LOCK_ON)
-    assertTrue(SandFlyKey.NUMPAD_INSERT.isKey(numLockOff))
-    assertFalse(SandFlyKey.NUMPAD_INSERT.isKey(numLockOn))
-    assertFalse(SandFlyKey.META.isKey(numLockOff))
+    assertTrue(MeridianKey.NUMPAD_INSERT.isKey(numLockOff))
+    assertFalse(MeridianKey.NUMPAD_INSERT.isKey(numLockOn))
+    assertFalse(MeridianKey.META.isKey(numLockOff))
   }
 
   @Test

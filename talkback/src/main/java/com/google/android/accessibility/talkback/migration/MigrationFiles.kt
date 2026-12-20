@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -99,7 +99,7 @@ object MigrationFiles {
 
   /**
    * Keys of the default preferences that are not carried over: the updater's own state. The app
-   * version is carried over, so the new app treats the old settings as an update of Backtalk, and
+   * version is carried over, so the new app treats the old settings as an update of Meridian, and
    * not as a first start.
    */
   val SKIPPED_PREF_KEYS =

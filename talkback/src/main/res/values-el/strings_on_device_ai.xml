@@ -49,7 +49,7 @@
     <string name="on_device_ai_import_done">Το μοντέλο εγκαταστάθηκε</string>
     <string name="on_device_ai_import_failed">Αυτό το αρχείο δεν είναι υποστηριζόμενο αρχείο μοντέλου Gemma 4.</string>
     <string name="pref_on_device_ai_timeout">Χρονικό όριο απαντήσεων</string>
-    <string name="pref_on_device_ai_timeout_summary">%1$s. Μετά από αυτόν τον χρόνο, το SandFly σταματά την αναμονή. Η περιγραφή οθόνης διαρκεί περισσότερο από την περιγραφή εικόνας.</string>
+    <string name="pref_on_device_ai_timeout_summary">%1$s. Μετά από αυτόν τον χρόνο, το Meridian σταματά την αναμονή. Η περιγραφή οθόνης διαρκεί περισσότερο από την περιγραφή εικόνας.</string>
     <string name="on_device_ai_choose_timeout">Χρονικό όριο απαντήσεων</string>
     <plurals name="on_device_ai_timeout_minutes">
         <item quantity="one">%1$d λεπτό</item>

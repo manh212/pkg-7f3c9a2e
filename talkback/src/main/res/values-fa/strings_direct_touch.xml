@@ -5,7 +5,7 @@
     <string name="direct_touch_tile_label">لمس مستقیم</string>
     <string name="title_pref_direct_touch">لمس مستقیم</string>
     <string name="pref_direct_touch_master">لمس مستقیم</string>
-    <string name="pref_direct_touch_master_summary">‏لمس‌ها مستقیماً به برنامه‌هایی که در زیر انتخاب می‌کنید ارسال می‌شوند و برای کادرهای گفتگو، فیلدهای نوشتاری، صفحه‌کلید و صفحه‌های سیستم به SandFly برمی‌گردند.</string>
+    <string name="pref_direct_touch_master_summary">‏لمس‌ها مستقیماً به برنامه‌هایی که در زیر انتخاب می‌کنید ارسال می‌شوند و برای کادرهای گفتگو، فیلدهای نوشتاری، صفحه‌کلید و صفحه‌های سیستم به Meridian برمی‌گردند.</string>
     <string name="pref_direct_touch_speech">خواندن تغییرات لمس مستقیم</string>
     <string name="pref_direct_touch_haptics">لرزش هنگام تغییر لمس مستقیم</string>
     <string name="pref_direct_touch_backup">پشتیبان‌گیری از تنظیمات</string>

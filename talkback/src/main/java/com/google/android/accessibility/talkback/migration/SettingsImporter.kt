@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -27,11 +27,11 @@ import java.io.File
 import java.io.IOException
 
 /**
- * Copies the settings and custom labels of SandFly on Meridian's first start.
+ * Copies the settings and custom labels of Meridian on Meridian's first start.
  *
  * It runs from the Application, before anything loads the preferences or the labels database, so
- * no stale copy of them is cached. The files come from [SettingsExportProvider] in SandFly,
- * which must be signed with SandFly's key.
+ * no stale copy of them is cached. The files come from [SettingsExportProvider] in Meridian,
+ * which must be signed with Meridian's key.
  */
 object SettingsImporter {
   private const val TAG = "SettingsImporter"
@@ -69,7 +69,7 @@ object SettingsImporter {
     state.edit().putInt(KEY_ATTEMPTS, attempts).putBoolean(KEY_DONE, done).commit()
   }
 
-  /** Returns true if SandFly is installed, signed with its own key. */
+  /** Returns true if Meridian is installed, signed with its own key. */
   @JvmStatic
   fun isOldAppInstalled(context: Context): Boolean =
     AppIdMove.isSignedBy(context.packageManager, AppIdMove.OLD_PACKAGE, AppIdMove.OLD_CERT_SHA256)

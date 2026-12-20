@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -32,7 +32,7 @@ import org.json.JSONObject
 
 /** A stable release or development build that is newer than the running one. */
 data class UpdateInfo(
-  /** The build number, which counts the commits since SandFly began numbering its builds. */
+  /** The build number, which counts the commits since Meridian began numbering its builds. */
   val build: Int,
   /** Where to download the APK. */
   val downloadUrl: String,
@@ -41,7 +41,7 @@ data class UpdateInfo(
    * of the commits that are newer than the running build, newest first.
    */
   val changes: List<String>,
-  /** True if the build is SandFly, which installs as a new app. */
+  /** True if the build is Meridian, which installs as a new app. */
   val move: Boolean = false,
 )
 
@@ -51,7 +51,7 @@ data class UpdateInfo(
  *
  * Stable releases are the latest release, and development builds the rolling "dev" pre-release.
  * Whichever has the higher build number is offered, so a development build is offered the next
- * stable release. SandFly first checks Meridian's latest release, and offers it as a move
+ * stable release. Meridian first checks Meridian's latest release, and offers it as a move
  * whenever there is one.
  *
  * CI writes the release notes as a line "build: <build number>". A development build's notes go on
@@ -73,14 +73,14 @@ object UpdateChecker {
   /** The rolling pre-release of development builds. */
   private val DEV_RELEASE_URL = RELEASES_URL + "tags/dev"
 
-  /** Meridian's latest stable release, which SandFly moves to. */
+  /** Meridian's latest stable release, which Meridian moves to. */
   private val MOVE_RELEASE_URL = STABLE_RELEASE_URL
 
   /** The phone build. */
   @VisibleForTesting const val PHONE_APK_NAME = "meridian.apk"
   /** The watch build, so that a watch never installs the phone app. */
   @VisibleForTesting const val WATCH_APK_NAME = "meridian-wear.apk"
-  /** Meridian's phone and watch builds, for the move from SandFly. */
+  /** Meridian's phone and watch builds, for the move from Meridian. */
   @VisibleForTesting const val MOVE_PHONE_APK_NAME = PHONE_APK_NAME
   @VisibleForTesting const val MOVE_WATCH_APK_NAME = WATCH_APK_NAME
   private const val SHORT_HASH_LENGTH = 7
@@ -143,7 +143,7 @@ object UpdateChecker {
 
   /**
    * Returns Meridian's latest release, whatever its build number, since Meridian is always the way
-   * forward. Returns null if there is none yet or it cannot be read, so SandFly still gets
+   * forward. Returns null if there is none yet or it cannot be read, so Meridian still gets
    * updates of its own.
    */
   @WorkerThread
@@ -185,7 +185,7 @@ object UpdateChecker {
     }
   }
 
-  /** Parses a SandFly release as a move, which is offered whatever its build. */
+  /** Parses a Meridian release as a move, which is offered whatever its build. */
   @VisibleForTesting
   fun parseMove(
     json: String,

@@ -47,7 +47,7 @@ import com.google.android.accessibility.talkback.keyboard.KeyComboManager;
 import com.google.android.accessibility.talkback.keyboard.KeyComboModel;
 import com.google.android.accessibility.talkback.keyboard.Keymap;
 import com.google.android.accessibility.talkback.keyboard.NewKeyComboModel;
-import com.google.android.accessibility.talkback.keyboard.SandFlyKey;
+import com.google.android.accessibility.talkback.keyboard.MeridianKey;
 import com.google.android.accessibility.talkback.keyboard.TalkBackPhysicalKeyboardShortcut;
 import com.google.android.accessibility.talkback.preference.PreferencesActivityUtils;
 import com.google.android.accessibility.talkback.preference.TalkBackPreferenceFilter;
@@ -97,7 +97,7 @@ public class TalkBackKeyboardShortcutPreferenceFragment extends TalkbackBaseFrag
         if (TextUtils.equals(key, getString(R.string.pref_select_keymap_key))
             || TextUtils.equals(
                 key, getKeyComboManager().getKeyComboModel().getPreferenceKeyForTriggerModifier())) {
-          // Refreshes key combo model after keymap or SandFly key changes.
+          // Refreshes key combo model after keymap or Meridian key changes.
           KeyComboManager keyComboManager = getKeyComboManager();
           keyComboManager.refreshKeyComboModel();
           keymap = getKeymap();
@@ -272,7 +272,7 @@ public class TalkBackKeyboardShortcutPreferenceFragment extends TalkbackBaseFrag
     talkBackPreferenceFilter.filterPreferences(getPreferenceScreen());
 
     updateSelectKeymapPreferenceWithAvailableKeymaps();
-    // The keymap's actions come after its other settings, which the SandFly key goes between.
+    // The keymap's actions come after its other settings, which the Meridian key goes between.
     addCustomKeymapActions();
     if (getKeyComboManager().isFixedKeyboardScheme()) {
       showFixedSchemePreferences();
@@ -318,7 +318,7 @@ public class TalkBackKeyboardShortcutPreferenceFragment extends TalkbackBaseFrag
   }
 
   /**
-   * Adds Choose SandFly key for the keymap in use, after Choose a keymap: each keymap has its own,
+   * Adds Choose Meridian key for the keymap in use, after Choose a keymap: each keymap has its own,
    * offering the keys that keep all of its shortcuts, and a custom keymap any key.
    */
   private void addSandFlyKeyPreference() {
@@ -329,13 +329,13 @@ public class TalkBackKeyboardShortcutPreferenceFragment extends TalkbackBaseFrag
     }
     @Nullable CustomKeymap custom = CustomKeymaps.of(context, keymap);
     Keymap builtIn = Keymap.of(context, keymap);
-    List<SandFlyKey> sandFlyKeys =
-        custom != null ? new ArrayList<>(Arrays.asList(SandFlyKey.values())) : builtIn.getSandFlyKeys();
-    if (custom != null) sandFlyKeys.remove(SandFlyKey.CAPS_LOCK);
-    SandFlyKey used = custom != null ? custom.sandFlyKey(context) : builtIn.sandFlyKey(context);
+    List<MeridianKey> sandFlyKeys =
+        custom != null ? new ArrayList<>(Arrays.asList(MeridianKey.values())) : builtIn.getSandFlyKeys();
+    if (custom != null) sandFlyKeys.remove(MeridianKey.CAPS_LOCK);
+    MeridianKey used = custom != null ? custom.sandFlyKey(context) : builtIn.sandFlyKey(context);
     List<CharSequence> entries = new ArrayList<>();
     List<CharSequence> entryValues = new ArrayList<>();
-    for (SandFlyKey sandFlyKey : sandFlyKeys) {
+    for (MeridianKey sandFlyKey : sandFlyKeys) {
       entries.add(getString(sandFlyKey.getNameRes()));
       entryValues.add(getString(sandFlyKey.getValueRes()));
     }
@@ -494,7 +494,7 @@ public class TalkBackKeyboardShortcutPreferenceFragment extends TalkbackBaseFrag
     resetKeymapPreference = null;
   }
 
-  /** Forgets [custom] and uses the SandFly keymap where it was in use. */
+  /** Forgets [custom] and uses the Meridian keymap where it was in use. */
   private void deleteKeymap(CustomKeymap custom) {
     CustomKeymaps.delete(getContext(), custom);
     prefs

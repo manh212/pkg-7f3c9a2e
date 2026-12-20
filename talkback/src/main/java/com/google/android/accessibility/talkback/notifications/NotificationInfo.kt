@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -22,7 +22,7 @@ import android.os.Bundle
 import android.os.Parcelable
 
 /**
- * What SandFly reads from a notification: its app and texts, and the facts the filters look at.
+ * What Meridian reads from a notification: its app and texts, and the facts the filters look at.
  * Texts are plain strings, cut to [MAX_TEXT], since apps can post far more than anyone hears.
  */
 data class NotificationInfo(

@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -26,7 +26,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
-/** Which text the app keeps a readable selection in, and which Backtalk selects for copying. */
+/** Which text the app keeps a readable selection in, and which Meridian selects for copying. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34)
 public class KeepsAppSelectionTest {

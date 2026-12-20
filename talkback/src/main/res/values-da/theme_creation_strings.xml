@@ -8,7 +8,7 @@
     <string name="theme_create_name_required">Angiv et navn.</string>
     <string name="theme_create_duplicate">Der findes allerede et tema med dette navn. Vælg et andet navn.</string>
     <string name="theme_create_save">Gem</string>
-    <string name="theme_create_save_failed">SandFly kunne ikke gemme temaet.</string>
+    <string name="theme_create_save_failed">Meridian kunne ikke gemme temaet.</string>
     <string name="theme_create_discard_title">Vil du kassere dette tema?</string>
     <string name="theme_create_discard">Kassér</string>
     <string name="theme_create_keep_editing">Fortsæt redigering</string>

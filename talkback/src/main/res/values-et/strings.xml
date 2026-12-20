@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <resources xmlns:tools="http://schemas.android.com/tools" xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
-  <string name="talkback_service_description">Kui SandFly on sees, annab see teile suulist tagasisidet, et seadet saaks kasutada ilma ekraanikuva vaatamata. See on abiks pimedatele ja vaegnägijatele.\n\nSandFlyi abil navigeerimiseks toimige järgmiselt.\n• Üksuste vahel liikumiseks pühkige paremale või vasakule.\n• Üksuse aktiveerimiseks topeltpuudutage.\n• Kerimiseks lohistage kahe sõrmega.\n\nSandFlyi väljalülitamiseks toimige järgmiselt.\n• Puudutage lülitit. Näete kontuuri. Topeltpuudutage lülitit.\n• Puudutage kinnitussõnumis nuppu OK. Seejärel topeltpuudutage nuppu OK.</string>
-  <string name="talkback_service_html_description"><![CDATA[Kui SandFly on sisse lülitatud, annab see teile suulist tagasisidet, et saaksite seadet kasutada ilma ekraanikuva vaatamata. SandFly on mõeldud olukordadeks, kui ekraanikuva on keeruline vaadata, või inimestele, kelle jaoks ekraani kasutamine on keeruline.<br><br><b>Kuidas SandFlyi kasutada?</b><br>• Üksuste vahel liikumiseks pühkige paremale või vasakule.<br>• Üksuse aktiveerimiseks topeltpuudutage.<br>• Kerimiseks lohistage kahe sõrmega.<br><b>Kuidas SandFly välja lülitada?</b><br>1. Puudutage seadetes valikut <b>Kasuta funktsiooni SandFly</b>. Näete piirjoont. Topeltpuudutage seda.<br>2. Puudutage kinnitussõnumis nuppu <b>Peata</b>. Näete piirjoont. Topeltpuudutage seda.]]></string>
+  <string name="talkback_service_description">Kui Meridian on sees, annab see teile suulist tagasisidet, et seadet saaks kasutada ilma ekraanikuva vaatamata. See on abiks pimedatele ja vaegnägijatele.\n\nMeridiani abil navigeerimiseks toimige järgmiselt.\n• Üksuste vahel liikumiseks pühkige paremale või vasakule.\n• Üksuse aktiveerimiseks topeltpuudutage.\n• Kerimiseks lohistage kahe sõrmega.\n\nMeridiani väljalülitamiseks toimige järgmiselt.\n• Puudutage lülitit. Näete kontuuri. Topeltpuudutage lülitit.\n• Puudutage kinnitussõnumis nuppu OK. Seejärel topeltpuudutage nuppu OK.</string>
+  <string name="talkback_service_html_description"><![CDATA[Kui Meridian on sisse lülitatud, annab see teile suulist tagasisidet, et saaksite seadet kasutada ilma ekraanikuva vaatamata. Meridian on mõeldud olukordadeks, kui ekraanikuva on keeruline vaadata, või inimestele, kelle jaoks ekraani kasutamine on keeruline.<br><br><b>Kuidas Meridiani kasutada?</b><br>• Üksuste vahel liikumiseks pühkige paremale või vasakule.<br>• Üksuse aktiveerimiseks topeltpuudutage.<br>• Kerimiseks lohistage kahe sõrmega.<br><b>Kuidas Meridian välja lülitada?</b><br>1. Puudutage seadetes valikut <b>Kasuta funktsiooni Meridian</b>. Näete piirjoont. Topeltpuudutage seda.<br>2. Puudutage kinnitussõnumis nuppu <b>Peata</b>. Näete piirjoont. Topeltpuudutage seda.]]></string>
   <string name="talkback_service_summary">Ekraanilugeja kasutamine valjult etteloetavate üksuste kuulamiseks.</string>
-  <string name="talkback_preferences_title">SandFlyi seaded</string>
+  <string name="talkback_preferences_title">Meridiani seaded</string>
   <string name="tts_preferences_title">Kõnesüntees</string>
   <string name="language_options">Keeled</string>
   <string name="spoken_language">Hääle keel</string>
@@ -13,7 +13,7 @@
   <string name="label_manager_summary_title">Kohandatud siltide haldamine</string>
   <string name="label_manager_package_title">Rakenduse %1$s siltide haldamine</string>
   <string name="manage_label">Sildi haldamine</string>
-  <string name="label_manager_no_packages_message">Praegu pole ühtegi kohandatud silti.\n\n<b>Kuidas kohandatud silti luua?</b>\nNavigeerige sildita pildi juurde ja lisage silt SandFlyi menüü kaudu.</string>
+  <string name="label_manager_no_packages_message">Praegu pole ühtegi kohandatud silti.\n\n<b>Kuidas kohandatud silti luua?</b>\nNavigeerige sildita pildi juurde ja lisage silt Meridiani menüü kaudu.</string>
   <string name="label_manager_timestamp_text">Viimati muudetud: %1$s</string>
   <string name="search_mode_cancel">Otsing tühistati.</string>
   <string name="notification_type_status_started">Alanud</string>
@@ -69,7 +69,7 @@
   <string name="summary_pref_allow_frequent_content_change_announcement">Hõlmab värskendusi allalaadimise, sõidujuhiste järgimise jm ajal. Kui see on välja lülitatud, esitatakse siiski värskendusi, kuid harvem.</string>
   <string name="title_pref_explore_by_touch">Puudutusega uurimine</string>
   <string name="title_pref_category_controls">Juhtelemendid</string>
-  <string name="title_pref_category_reduce_latency_summary">Need seaded muudavad SandFly reageerimise pärast ekraani puudutamist kiiremaks</string>
+  <string name="title_pref_category_reduce_latency_summary">Need seaded muudavad Meridian reageerimise pärast ekraani puudutamist kiiremaks</string>
   <string name="reset_latency_settings_title">Lähtesta kõik viivituse seaded</string>
   <string name="title_pref_single_tap">Üks puudutus aktiveerimiseks</string>
   <string name="summary_pref_single_tap">Aktiveerimiseks puudutage esile tõstetud üksust ühe korra. Kiirem navigeerimine võrreldes topeltpuudutusega.</string>
@@ -77,7 +77,7 @@
   <string name="pref_punctuation_title">Loe ette kirjavahemärgid ja sümbolid</string>
   <string name="title_pref_category_manage_gestures">Liigutused</string>
   <string name="title_pref_manage_labels">Kohandatud sildid</string>
-  <string name="title_pref_category_context_menu">SandFlyi menüü</string>
+  <string name="title_pref_category_context_menu">Meridiani menüü</string>
   <string name="title_pref_category_selector_menu">Lugemise juhtelemendid</string>
   <string name="title_pref_category_navigation_menu">Navigeerimisvalikute muutmine</string>
   <string name="title_pref_manage_keyboard_shortcuts">Klaviatuuri otseteed</string>
@@ -87,7 +87,7 @@
   <string name="title_pref_show_tos">Teenusetingimused</string>
   <string name="title_pref_show_privacy_policy">Privaatsuseeskirjad</string>
   <string name="title_pref_category_fingerprint_touch_shortcuts">Sõrmejälje liigutused</string>
-  <string name="title_pref_category_tutorial">SandFlyi õpetused</string>
+  <string name="title_pref_category_tutorial">Meridiani õpetused</string>
   <string name="title_pref_category_help_no_tutorial">Abi</string>
   <string name="title_pref_advanced_settings">Täpsemad seaded</string>
   <string name="reset_gesture_settings_title">Liigutuste lähtestamise seaded</string>
@@ -105,7 +105,7 @@
   <string name="pref_verbosity_preset_change">Eelseadistuse %1$s paljusõnalisus on nüüd aktiivne.</string>
   <string name="pref_gesture_set_entry_0">0</string>
   <string name="pref_gesture_set_entry_1">1</string>
-  <string name="keycombo_keymap_changes_instruction_title">Värskendage SandFlyi klahvitabelit</string>
+  <string name="keycombo_keymap_changes_instruction_title">Värskendage Meridiani klahvitabelit</string>
   <string name="keycombo_keymap_changes_activity_content">Klaviatuuri otseteede kasutamise jätkamiseks avage seaded ja aktiveerige klassikalise klahvikaardi asemel vaikeklahvikaart.
       &lt;br&gt;&lt;br&gt;&lt;b&gt;Mille poolest erineb vaikeklahvikaart?&lt;/b&gt;
       &lt;br&gt;&lt;br&gt;&lt;ul&gt;&lt;li&gt;See hõlmab rohkem navigeerimise ja veebis navigeerimise toiminguid.&lt;/li&gt;
@@ -116,9 +116,9 @@
   <string name="keycombo_new_keymap_notification_dialog_negative_button">Seaded</string>
   <string name="keycombo_new_keymap_notification_dialog_neutral_button">Lisateave</string>
   <string name="keycombo_new_keymap_notification_dialog_title_for_classic_keymap">Klassikalist klahvitabelit enam ei toetata</string>
-  <string name="keycombo_new_keymap_notification_dialog_message_for_classic_keymap">Kasutate nüüd SandFlyi vaikeklahvitabelit. Olemas on ka uus täiustatud klahvitabel, millel on palju uusi käske. Vaadake lisateavet abikeskusest või lülituge uuele klahvitabelile seadetes.</string>
+  <string name="keycombo_new_keymap_notification_dialog_message_for_classic_keymap">Kasutate nüüd Meridiani vaikeklahvitabelit. Olemas on ka uus täiustatud klahvitabel, millel on palju uusi käske. Vaadake lisateavet abikeskusest või lülituge uuele klahvitabelile seadetes.</string>
   <string name="keycombo_new_keymap_notification_dialog_title_for_default_keymap">Saadaval on uus klahvitabel</string>
-  <string name="keycombo_new_keymap_notification_dialog_message_for_default_keymap">Uue SandFlyi täiustatud klahvitabeliga lisandub palju uusi käske. Vaadake lisateavet abikeskusest või lülituge uuele klahvitabelile seadetes.</string>
+  <string name="keycombo_new_keymap_notification_dialog_message_for_default_keymap">Uue Meridiani täiustatud klahvitabeliga lisandub palju uusi käske. Vaadake lisateavet abikeskusest või lülituge uuele klahvitabelile seadetes.</string>
   <string name="keycombo_warning_content_description">Lisateave muuteklahvi kohta</string>
   <string name="keycombo_menu_category_select_keymap">Klahvitabel</string>
   <string name="keycombo_menu_select_keymap">Klahvitabeli valimine</string>
@@ -126,7 +126,7 @@
   <string name="keycombo_menu_view_system_keyboard_shortcuts">Kuva süsteemi klaviatuuri otseteed</string>
   <string name="keycombo_menu_choose_trigger_modifier">Muuteklahvi valimine</string>
   <string name="keycombo_menu_alert_title_trigger_modifier">Kas kasutada teie muuteklahvina klahvi %1$s?</string>
-  <string name="keycombo_menu_alert_message_trigger_modifier">SandFly kasutab praegu muuteklahvina klahvi <xliff:g id="current_trigger_modifier" example="Alt">%1$s</xliff:g>.</string>
+  <string name="keycombo_menu_alert_message_trigger_modifier">Meridian kasutab praegu muuteklahvina klahvi <xliff:g id="current_trigger_modifier" example="Alt">%1$s</xliff:g>.</string>
   <string name="keycombo_menu_alert_button_trigger_modifier">Kasuta klahvi %1$s</string>
   <string name="keycombo_menu_announce_new_trigger_modifier">Muuteklahviks määrati %1$s.</string>
   <string name="keycombo_menu_announce_active_keymap">Üksus %1$s on nüüd aktiivne.</string>
@@ -182,12 +182,12 @@
   <string name="keycombo_menu_other_show_link_list">Kuva linkide loend</string>
   <string name="keycombo_menu_other_show_control_list">Kuva juhtelementide loend</string>
   <string name="keycombo_menu_other_show_table_list">Kuva tabelite loend</string>
-  <string name="keycombo_menu_other_talkback_context_menu">Kuva SandFlyi menüü</string>
+  <string name="keycombo_menu_other_talkback_context_menu">Kuva Meridiani menüü</string>
   <string name="keycombo_menu_other_custom_actions">Kuva toimingud</string>
   <string name="keycombo_menu_other_language_options">Kuva installitud keeled</string>
   <string name="keycombo_menu_other_copy_last_spoken_phrase">Viimasena öeldud fraasi kopeerimine</string>
   <string name="keycombo_menu_other_open_tts_settings">Kõnesünteesi seadete avamine</string>
-  <string name="keycombo_menu_other_open_talkback_settings">SandFlyi seadete avamine</string>
+  <string name="keycombo_menu_other_open_talkback_settings">Meridiani seadete avamine</string>
   <string name="keycombo_menu_other_cycle_typing_echo">Teksti sisestamise kaja tsükkel</string>
   <string name="keycombo_menu_other_show_keyboard_shortcuts_dialog">Kuva klaviatuuri otseteede loend</string>
   <string name="keycombo_menu_category_web">Veebis navigeerimise toimingud</string>
@@ -286,7 +286,7 @@
   <string name="pref_node_desc_order_title">Üksuse üksikasjade järjestus</string>
   <string name="pref_time_feedback_format_title">Ajavorming</string>
   <string name="title_pref_latency_reduction">Viivituse vähendamine</string>
-  <string name="talkback_latency_reduction_summary">SandFly reageerimise kiirendamine pärast ekraani puudutamist</string>
+  <string name="talkback_latency_reduction_summary">Meridian reageerimise kiirendamine pärast ekraani puudutamist</string>
   <string name="summary_pref_intonation">Kustutatud tähed loetakse ette kõrgema tooniga</string>
   <string name="title_pref_speech_footer">Juurdepääsufunktsioonide helitugevuse muutmiseks mis tahes ekraanil hoidke ühte sõrme ekraanil ja vajutage helitugevuse suurendamise või vähendamise nuppu.</string>
   <string name="title_pref_vibration">Vibreerimisega tagasiside</string>
@@ -308,11 +308,11 @@
   <string name="title_pref_log_overlay">Silumise logi ülekatte lubamine</string>
   <string name="title_pref_typing_confirmation">Sisestusviis</string>
   <string name="title_pref_typing_long_tap_duration">Pikalt puudutamise kestus sisestamisel</string>
-  <string name="message_pref_touch_explore_latency">Lühema viivituse korral esitab SandFly kõne pärast klaviatuuri puudutamist kiiremini.\n\nValige viivitus</string>
+  <string name="message_pref_touch_explore_latency">Lühema viivituse korral esitab Meridian kõne pärast klaviatuuri puudutamist kiiremini.\n\nValige viivitus</string>
   <string name="title_pref_auto_image_captioning">Automaatsed kirjeldused</string>
   <string name="title_pref_gemini_settings">Gemini seaded</string>
   <string name="title_pref_gemini_enabled">Gemini häälkäsklused</string>
-  <string name="title_pref_category_automatic_description_summary">AI üksikasjalike pildikirjelduste kuulamiseks tehke SandFlyi menüüs valik „Pildi kirjeldamine“.\n\nSamuti võite kuulata automaatseid kirjeldusi, kui tõstate esile pildi või ikooni. Automaatsed kirjeldused toimivad ilma internetiühenduseta.</string>
+  <string name="title_pref_category_automatic_description_summary">AI üksikasjalike pildikirjelduste kuulamiseks tehke Meridiani menüüs valik „Pildi kirjeldamine“.\n\nSamuti võite kuulata automaatseid kirjeldusi, kui tõstate esile pildi või ikooni. Automaatsed kirjeldused toimivad ilma internetiühenduseta.</string>
   <string name="title_pref_icon_detection">Automaatsed ikoonikirjeldused</string>
   <string name="title_pref_image_description">Automaatsed pildikirjeldused</string>
   <string name="title_pref_text_recognition">Automaatsed kirjeldused piltide teksti jaoks</string>
@@ -344,8 +344,8 @@
   <string name="summary_pref_gemini_support_disabled">Gemini on keelatud</string>
   <string name="screen_dimmed">Ekraanikuva on peidetud</string>
   <string name="screen_brightness_restored">Ekraanikuva on nähtav</string>
-  <string name="screen_dimming_exit_instruction_line1">SandFlyi juurdepääsetavuse teenus on ekraanikuva peitnud</string>
-  <string name="screen_dimming_exit_instruction_line2">Selle muutmiseks tehke liigutus <xliff:g id="gesture" example="tap with 3 fingers">%1$s</xliff:g>, et avada SandFlyi menüü, valige „<xliff:g id="menu item" example="show screen">%2$s</xliff:g>” ja seejärel topeltpuudutage.</string>
+  <string name="screen_dimming_exit_instruction_line1">Meridiani juurdepääsetavuse teenus on ekraanikuva peitnud</string>
+  <string name="screen_dimming_exit_instruction_line2">Selle muutmiseks tehke liigutus <xliff:g id="gesture" example="tap with 3 fingers">%1$s</xliff:g>, et avada Meridiani menüü, valige „<xliff:g id="menu item" example="show screen">%2$s</xliff:g>” ja seejärel topeltpuudutage.</string>
   <string name="shortcut_title_basic_navigation">Põhinavigeerimine</string>
   <string name="shortcut_title_system_actions">Süsteemitoimingud</string>
   <string name="shortcut_title_reading_control">Lugemine</string>
@@ -373,7 +373,7 @@
   <string name="shortcut_notifications">Märguanded</string>
   <string name="shortcut_quick_settings">Kiirseaded</string>
   <string name="shortcut_show_custom_actions">Kohandatud toimingute kuvamine</string>
-  <string name="shortcut_talkback_breakout">SandFlyi menüü avamine</string>
+  <string name="shortcut_talkback_breakout">Meridiani menüü avamine</string>
   <string name="shortcut_pause_or_resume_feedback">Kõne peatamine või jätkamine</string>
   <string name="shortcut_toggle_voice_feedback">Kõne sisse- või väljalülitamine</string>
   <string name="shortcut_read_from_top">Lugemine ülalt alates</string>
@@ -387,10 +387,10 @@
   <string name="shortcut_perform_click_action">Aktiveeri</string>
   <string name="shortcut_perform_double_click_action">Topeltklikk</string>
   <string name="shortcut_perform_long_click_action">Pikalt puudutamine</string>
-  <string name="talkback_menu_title">SandFlyi menüü</string>
+  <string name="talkback_menu_title">Meridiani menüü</string>
   <string name="talkback_menu_close_button_text">@string/close_string</string>
   <string name="talkback_menu_more_options_text">Rohkem menüüvalikuid on saadaval pärast seadistuse lõpetamist või seadme avamist.</string>
-  <string name="talkback_menu_title_content_description">SandFlyi menüü. SandFlyi menüü valikute vaatamiseks pühkige paremale.\n\nÕpetusse naasmiseks pühkige kahe sõrmega ekraani servast vasakule või paremale.</string>
+  <string name="talkback_menu_title_content_description">Meridiani menüü. Meridiani menüü valikute vaatamiseks pühkige paremale.\n\nÕpetusse naasmiseks pühkige kahe sõrmega ekraani servast vasakule või paremale.</string>
   <string name="shortcut_show_language_options">Kõneldava keele muutmine</string>
   <string name="shortcut_select_next_setting">Järgmine juhtelement</string>
   <string name="shortcut_select_previous_setting">Eelmine juhtelement</string>
@@ -464,7 +464,7 @@
   <string name="title_show_screen_search">Ekraaniotsing</string>
   <string name="title_show_voice_commands">Häälkäsklused</string>
   <string name="title_show_keyboard_shortcuts">Klaviatuuri otseteed</string>
-  <string name="talkback_show_talkback_settings">SandFlyi seaded</string>
+  <string name="talkback_show_talkback_settings">Meridiani seaded</string>
   <string name="title_granularity_default">Vaikenavigeerimine</string>
   <string name="title_action_dismiss">Loobu</string>
   <string name="title_action_expand">Laienda</string>
@@ -482,15 +482,15 @@
   <string name="summary_granularity">Tähemärgi, sõna, rea või muu haaval lugemine</string>
   <string name="summary_read_from_top">Kõigi ekraanil kuvatud üksuste lugemine alates ülalt</string>
   <string name="summary_read_from_current">Kõigi ekraanil kuvatud üksuste lugemine alates esiletõstetust.</string>
-  <string name="summary_copy_last_spoken_phrase">SandFlyi viimati kõneldud fraasi kopeerimine lõikelauale, et saaksite teksti kleepida</string>
-  <string name="summary_spell_last_spoken_phrase">SandFlyi viimati kõneldud fraasi tähthaaval lugemine</string>
-  <string name="summary_repeat_last_spoken_phrase">SandFlyi viimati kõneldud fraasi uuesti kuulamine</string>
+  <string name="summary_copy_last_spoken_phrase">Meridiani viimati kõneldud fraasi kopeerimine lõikelauale, et saaksite teksti kleepida</string>
+  <string name="summary_spell_last_spoken_phrase">Meridiani viimati kõneldud fraasi tähthaaval lugemine</string>
+  <string name="summary_repeat_last_spoken_phrase">Meridiani viimati kõneldud fraasi uuesti kuulamine</string>
   <string name="summary_perform_screen_search">Otsingutermini sisestamine, et leida tekst ekraanikuvalt</string>
-  <string name="summary_voice_commands">Juhtige SandFlyi oma hääle abil</string>
+  <string name="summary_voice_commands">Juhtige Meridiani oma hääle abil</string>
   <string name="summary_show_hide_screen">Ekraanikuva peitmine, et see poleks avalikes kohtades teistele nähtav. Pärast ekraanikuva peitmist lülitage see tavaolekusse.</string>
   <string name="summary_control_speak_time">Muutke, kas ekraani sisselülitamisel öeldakse aeg</string>
   <string name="summary_show_keyboard_shortcuts_preferences">Klaviatuuri otseteede loendi avamine</string>
-  <string name="summary_talkback_preferences">SandFlyi seadete avamine</string>
+  <string name="summary_talkback_preferences">Meridiani seadete avamine</string>
   <string name="summary_system_actions">Tehke valikud Kõik rakendused &gt; Kiirseaded</string>
   <string name="summary_tts_settings">Kõnesünteesi seadete avamine</string>
   <string name="not_editable">Pole muudetav</string>
@@ -530,21 +530,21 @@
   <string name="summary_row">Liikumine tabeli ridade vahel</string>
   <string name="summary_column">Liikumine tabeli veergude vahel</string>
   <string name="summary_granularity_default">Korraga ühe üksuse lugemine</string>
-  <string name="summary_speech_rate">SandFly kõnelemiskiiruse muutmine</string>
+  <string name="summary_speech_rate">Meridian kõnelemiskiiruse muutmine</string>
   <string name="summary_selector_menu_verbosity">Võtmete, kasutusvihjete ja muu ettelugemise lubamine või keelamine</string>
   <string name="summary_selector_menu_punctuation">Muutke seda, kas kirjavahemärgid ja sümbolid loetakse ette</string>
   <string name="summary_language">Kõnesünteesi jaoks saadaolevate keelte hulgast muu keele valimine</string>
   <string name="summary_sound_feedback">Heliefektid navigeerimisel, näiteks toimingute kinnitamise piiksud</string>
   <string name="summary_vibration_feedback">Seadme vibreerimine toimingute puhul, näiteks üksuse valimisel. Ei mõjuta rakendustest või süsteemist pärit vibreerimist.</string>
   <string name="summary_hide_screen">Ekraanikuva peitmine, et see poleks teistele nähtav</string>
-  <string name="summary_audio_ducking">SandFlyi rääkimise ajal muude esitatava helide helitugevuse vähendamine</string>
+  <string name="summary_audio_ducking">Meridiani rääkimise ajal muude esitatava helide helitugevuse vähendamine</string>
   <string name="summary_support_scroll_seq">Kerige edasi või tagasi</string>
   <string name="summary_support_change_a11y_volume">Saate suurendada või vähendada juurdepääsufunktsioonide helitugevust</string>
   <string name="summary_screen_overview">Toimingunuppude abil ekraanikuvast kokkuvõtte tegemine</string>
   <string name="summary_screen_overview_no_actions">Kuulete ekraanil kuvatava sisu kokkuvõtet</string>
   <string name="summary_image_caption">Valitud pildi teksti ettelugemine ja ikoonide kirjeldamine</string>
   <string name="summary_typo_suggestions">Näitab, kui kursor asub kirjaveal</string>
-  <string name="summary_cache_keyboard_keys">SandFly eellaadib teadaanded, et vähendada sisestamisel tekkivat viivitust.</string>
+  <string name="summary_cache_keyboard_keys">Meridian eellaadib teadaanded, et vähendada sisestamisel tekkivat viivitust.</string>
   <string name="summary_cache_keyboard_keys_disabled">Kasutage selle funktsiooni jaoks Google\'i kõnesünteesi.</string>
   <string name="title_pref_shortcut_up">Üles pühkimine</string>
   <string name="title_pref_shortcut_up_xr">Teisene peopesa sissepoole, liigutage sõrmed kokku ja pühkige üles</string>
@@ -644,7 +644,7 @@
   <string name="label_dialog_text">Sisestage tekst, mida kasutatakse selle elemendi puhul sildina.\nKuva sisemine nimi: %1$s</string>
   <string name="label_dialog_edit_hint">Sildi tekst</string>
   <string name="label_import">Impordi kohandatud sildid</string>
-  <string name="label_import_dialog_title">Impordi kohandatud sildid SandFlyi</string>
+  <string name="label_import_dialog_title">Impordi kohandatud sildid Meridiani</string>
   <string name="label_import_dialog_message">Valige, kas soovite konflikti puhul olemasolevad sildid alistada või vahele jätta</string>
   <string name="label_import_dialog_skip">Jäta vahele</string>
   <string name="label_import_dialog_override">Alista</string>
@@ -657,7 +657,7 @@
   <string name="label_choose_app_to_import">Valige siltide importimiseks rakendus:</string>
   <string name="label_choose_app_to_export">Valige siltide eksportimiseks rakendus:</string>
   <string name="dialog_title_dim_screen">Kas peita ekraanikuva?</string>
-  <string name="dialog_message_dim_screen">See lülitab privaatsuse suurendamiseks ekraanikuva välja. Osa sisust võidakse endiselt kuvada, nt ekraani tagasi sisse lülitamise teated või juurdepääsufunktsioonide (nt SandFly) menüüd.</string>
+  <string name="dialog_message_dim_screen">See lülitab privaatsuse suurendamiseks ekraanikuva välja. Osa sisust võidakse endiselt kuvada, nt ekraani tagasi sisse lülitamise teated või juurdepääsufunktsioonide (nt Meridian) menüüd.</string>
   <string name="button_disable_all_events">Keela kõik</string>
   <string name="button_enable_all_events">Luba kõik</string>
   <string name="dialog_title_disable_exploration">Kas keelata funktsioon Puudutusega uurimine?</string>
@@ -674,7 +674,7 @@
   <string name="dialog_title_diagnosis_mode">Kas soovite lubada diagnoosirežiimi?</string>
   <string name="dialog_message_diagnosis_mode">Diagnoosirežiim aitab silumisega.  Diagnoosirežiim alistab nelja sõrmega puudutamise liigutuse, et jäädvustada ekraanikuva sisu süsteemilogidesse.  Ekraanikuva sisu võib sisaldada isiklikku teavet. \n\n Kas soovite diagnoosirežiimi lubada?</string>
   <string name="title_request_phone_permission">Kas lubada juurdepääs telefonile?</string>
-  <string name="message_request_phone_permission">See aitab SandFlyil vähendada teavituste hulka, kui teil on kõne pooleli</string>
+  <string name="message_request_phone_permission">See aitab Meridianil vähendada teavituste hulka, kui teil on kõne pooleli</string>
   <string name="continue_button">Jätka</string>
   <string name="links">Lingid</string>
   <string name="start_of_page">Eelmist üksust %1$s ei ole</string>
@@ -729,7 +729,7 @@
   <string name="title_pref_selector_audio_focus">Heli vaigistamine</string>
   <string name="title_pref_support_scroll_seq">Kerimine</string>
   <string name="title_pref_a11y_volume">Juurdepääsufunktsioonide helitugevus</string>
-  <string name="message_pref_touch_focus_latency">Lühema viivituse korral esitab SandFly kõne pärast ekraani puudutamist kiiremini</string>
+  <string name="message_pref_touch_focus_latency">Lühema viivituse korral esitab Meridian kõne pärast ekraani puudutamist kiiremini</string>
   <string name="message_pref_typing_method_prefix">Sisestamisel võimalikult lühikeseks viiteks tehke valik „Hoidke sõrme klahvi valimiseks, seejärel tõstke“.</string>
   <string name="title_pref_talkback_speech_rate">Kõne kiirus</string>
   <string name="title_pref_selector_adjustable_widget_slider">Kohandage liugurit</string>
@@ -758,13 +758,13 @@
   <string name="msg_matches_found">{matches,plural, =0{Sellel ekraanikuval pole ühtegi vastet}=1{# vaste}other{# vastet}}</string>
   <string name="msg_no_matches">Sellel ekraanikuval pole ühtegi vastet</string>
   <string name="dialog_title_continuous_reading_mode">Pideva lugemise tööpõhimõtted</string>
-  <string name="dialog_message_continuous_reading_mode">Pärast valiku „Lugemine alates ülalt” või „Lugemine alates esiletõstetud üksusest” tegemist saate teksti lugemise ajal siiski eelmise või järgmise üksuse juurde navigeerida. See võimaldab teil hõlpsalt tagasi minna või teksti vahele jätta.\n\nHelitugevuse kohandamiseks SandFlyi kõne ajal vajutage helitugevuse suurendamise või vähendamise klahvi.</string>
+  <string name="dialog_message_continuous_reading_mode">Pärast valiku „Lugemine alates ülalt” või „Lugemine alates esiletõstetud üksusest” tegemist saate teksti lugemise ajal siiski eelmise või järgmise üksuse juurde navigeerida. See võimaldab teil hõlpsalt tagasi minna või teksti vahele jätta.\n\nHelitugevuse kohandamiseks Meridiani kõne ajal vajutage helitugevuse suurendamise või vähendamise klahvi.</string>
   <string name="always_show_this_message_label">Kuva see sõnum alati</string>
-  <string name="dialog_title_voice_commands">SandFlyi juhtimiseks häälkäskluste kasutamine</string>
-  <string name="dialog_message_voice_commands">Siin on mõned käsklused, mida võite öelda.\n\n• Kopeeri\n• Loe esiletõstetud üksusest\n• Leia [salvestis]\n• Räägi [kiiremini]\n• SandFlyi seaded\n\nÖelge „<xliff:g example="help" id="voice_help_cmd">%1$s</xliff:g>”, et näha kõigi häälkäskluste loendit.</string>
+  <string name="dialog_title_voice_commands">Meridiani juhtimiseks häälkäskluste kasutamine</string>
+  <string name="dialog_message_voice_commands">Siin on mõned käsklused, mida võite öelda.\n\n• Kopeeri\n• Loe esiletõstetud üksusest\n• Leia [salvestis]\n• Räägi [kiiremini]\n• Meridiani seaded\n\nÖelge „<xliff:g example="help" id="voice_help_cmd">%1$s</xliff:g>”, et näha kõigi häälkäskluste loendit.</string>
   <string name="start_voice_command">Häälkäskluste kasutamine</string>
-  <string name="dialog_title_pass_through_mode">Süsteemiliigutuste kasutamiseks SandFlyi liigutuste vahelejätmine</string>
-  <string name="dialog_message_pass_through_mode">Kui kuulete kellahelinat, saate kasutada süsteemiliigutusi, mida SandFly ei toeta. Seda nimetatakse liigutuse vahelejätmiseks.</string>
+  <string name="dialog_title_pass_through_mode">Süsteemiliigutuste kasutamiseks Meridiani liigutuste vahelejätmine</string>
+  <string name="dialog_message_pass_through_mode">Kui kuulete kellahelinat, saate kasutada süsteemiliigutusi, mida Meridian ei toeta. Seda nimetatakse liigutuse vahelejätmiseks.</string>
   <string name="dialog_title_voice_input_download">Häälsisendi kasutamiseks värskendage Gboardi</string>
   <string name="dialog_message_voice_input_download">Kahe sõrmega topeltpuudutusega saab nüüd häälsisendi sisse lülitada alati, kui Gboard on aktiivne. Selle liigutuse kasutamiseks värskendage Gboard uusimale versioonile.</string>
   <string name="label_update_gboard">Värskendage Google Plays</string>
@@ -777,7 +777,7 @@
   <string name="screen_search_hint_type_search_controls">Otsi juhtelementidest</string>
   <string name="screen_search_hint_type_search_tables">Otsi tabelitest</string>
   <string name="talkback_notification_channel_name">@string/talkback_label</string>
-  <string name="talkback_notification_channel_description">SandFlyi märguannete kanal</string>
+  <string name="talkback_notification_channel_description">Meridiani märguannete kanal</string>
   <string name="speech_pitch_maximum">Suurim kõne helikõrgus</string>
   <string name="speech_pitch_minimum">Väikseim kõne helikõrgus</string>
   <string name="reset_speech_rate_and_pitch">Rääkimiskiirus ja hääle kõrgus lähtestati</string>
@@ -791,12 +791,12 @@
   <string name="adjust_granularity_hint">%1$s, et lugeda %2$s</string>
   <string name="adjust_typo_hint">%1$s, et kuvada soovitused.</string>
   <string name="use_action_hint">Topeltpuudutage toimingu tegemiseks</string>
-  <string name="no_adjust_setting_gesture">Selle kasutamiseks avage SandFlyi seaded ja lisage liigutus „<xliff:g example="selected setting next action">%1$s</xliff:g>“</string>
-  <string name="no_navigate_typo_gesture">Selle kasutamiseks avage SandFlyi seaded ja lisage õigekirjakontrolli jaoks liigutus</string>
+  <string name="no_adjust_setting_gesture">Selle kasutamiseks avage Meridiani seaded ja lisage liigutus „<xliff:g example="selected setting next action">%1$s</xliff:g>“</string>
+  <string name="no_navigate_typo_gesture">Selle kasutamiseks avage Meridiani seaded ja lisage õigekirjakontrolli jaoks liigutus</string>
   <string name="use_spelling_suggestion_hint">Teksti asendamiseks topeltpuudutage</string>
   <string name="screen_search_keyword_hint">märksõna on %1$s</string>
-  <string name="screen_search_no_keyword_hint">Märksõna pole veel. Uue otsingu alustamiseks puudutage pikalt kolme sõrmega või avage SandFlyi menüüst ekraaniotsing.</string>
-  <string name="screen_search_no_keyword_hint_pre_r">Märksõna pole veel. Uue otsingu alustamiseks tõmmake sõrmega vasakule ja siis alla või avage SandFlyi menüüst ekraaniotsing.</string>
+  <string name="screen_search_no_keyword_hint">Märksõna pole veel. Uue otsingu alustamiseks puudutage pikalt kolme sõrmega või avage Meridiani menüüst ekraaniotsing.</string>
+  <string name="screen_search_no_keyword_hint_pre_r">Märksõna pole veel. Uue otsingu alustamiseks tõmmake sõrmega vasakule ja siis alla või avage Meridiani menüüst ekraaniotsing.</string>
   <string name="suggestions_window_available">Soovitused on saadaval</string>
   <string name="suggestions_window_available_with_gesture">Soovitused on saadaval. Juurdepääsu saamiseks tehke järgmist: %1$s.</string>
   <string name="heads_up_window_available">Märguanne on saadaval</string>
@@ -810,25 +810,25 @@
   <string name="training_finish_button">Lõpeta</string>
   <string name="training_navigate_up">Liigu üles</string>
   <string name="training_tip">Nõuanne</string>
-  <string name="tv_training_overview_step_title">SandFlyi tööpõhimõte</string>
-  <string name="tv_training_overview_step_summary">SandFly on Google\'i TalkBackil põhinev ekraanilugeja. See loeb ekraanil kuvatud teksti valjult ette ja pakub suulist tagasisidet, et saaksite oma seadet kasutada ilma ekraanikuva vaatamata.\n\nKui SandFly on sisse lülitatud, loetakse ekraanikuval valitud üksus valjult ette ja vahel lisatakse sellele ka täiendavat teavet või konteksti.\n\nJätkamiseks vajutage nuppu Vali. Nupp Vali asub suunaklahvistiku keskel. See on suur ümmargune nupp teie puldi ülaosas.</string>
+  <string name="tv_training_overview_step_title">Meridiani tööpõhimõte</string>
+  <string name="tv_training_overview_step_summary">Meridian on Google\'i TalkBackil põhinev ekraanilugeja. See loeb ekraanil kuvatud teksti valjult ette ja pakub suulist tagasisidet, et saaksite oma seadet kasutada ilma ekraanikuva vaatamata.\n\nKui Meridian on sisse lülitatud, loetakse ekraanikuval valitud üksus valjult ette ja vahel lisatakse sellele ka täiendavat teavet või konteksti.\n\nJätkamiseks vajutage nuppu Vali. Nupp Vali asub suunaklahvistiku keskel. See on suur ümmargune nupp teie puldi ülaosas.</string>
   <string name="tv_training_remote_step_title">Puldi kasutamine</string>
   <string name="tv_training_remote_step_summary">Liikuge ekraanikuval ringi ümmarguse suunanupuga, mis asub puldi ülaosas. Valimiseks vajutage puldi ülaosas oleva suunanupu keskosa.\n\nTeise rea vasakult poolelt leiate tagasinupu. Paremal on häälabi nupp.\n\nKolmanda rea vasakult poolt leiate avakuvanupu. Paremal on vaigistamisnupp.\n\nNeljanda rea vasakult poolt leiate YouTube\'i otsetee. Paremal on Netflixi otsetee.\n\nAlumises reas on kaks väikest nuppu. Vasakpoolne nupp on toitenupp. Parempoolne nupp avab teleri sisendi menüü.\n\nHelitugevuse nupud asuvad puldi paremal küljel.\n\nJätkamiseks vajutage nuppu Vali.</string>
-  <string name="tv_training_shortcut_step_title">SandFlyi otsetee</string>
-  <string name="tv_training_shortcut_step_summary">SandFlyi otseteele juurdepääsemiseks vajutage korraga alla- ja tagasinuppu ning hoidke neid kolm sekundit all. See lülitab SandFlyi sisse või välja.\n\nPääsete sellele otseteele juurde ka oma teleri seadetes.\n\nJätkamiseks vajutage nuppu Vali.</string>
-  <string name="new_feature_in_talkback_title">SandFlyi uued funktsioonid</string>
+  <string name="tv_training_shortcut_step_title">Meridiani otsetee</string>
+  <string name="tv_training_shortcut_step_summary">Meridiani otseteele juurdepääsemiseks vajutage korraga alla- ja tagasinuppu ning hoidke neid kolm sekundit all. See lülitab Meridiani sisse või välja.\n\nPääsete sellele otseteele juurde ka oma teleri seadetes.\n\nJätkamiseks vajutage nuppu Vali.</string>
+  <string name="new_feature_in_talkback_title">Meridiani uued funktsioonid</string>
   <string name="exit_tutorial_title">Kas olete õpetuste ülevaatamise lõpetanud?</string>
-  <string name="exit_tutorial_content">SandFlyi seadetes saate nende õpetuste juurde alati tagasi tulla.</string>
-  <string name="exit_onboarding_content">Saate SandFlyi seadetes uued funktsioonid alati uuesti üle vaadata.</string>
+  <string name="exit_tutorial_content">Meridiani seadetes saate nende õpetuste juurde alati tagasi tulla.</string>
+  <string name="exit_onboarding_content">Saate Meridiani seadetes uued funktsioonid alati uuesti üle vaadata.</string>
   <string name="keep_reviewing_tutorial_button">Ülevaatusega jätkamine</string>
-  <string name="welcome_to_updated_talkback_title">Tere tulemast värskendatud SandFlyi!</string>
+  <string name="welcome_to_updated_talkback_title">Tere tulemast värskendatud Meridiani!</string>
   <string name="navigation_heading">Navigeerimine</string>
   <string name="setting_selector_heading">Lugemise juhtelemendid</string>
   <string name="new_shortcut_gesture_pause_or_play_media_text">Video- või muusikarakenduses meedia peatamiseks või esitamiseks topeltpuudutage kahe sõrmega. Proovige kohe.</string>
   <string name="new_shortcut_gesture_pause_or_play_media_subtext">Muud rakendused võivad seda liigutust kasutada näiteks telefonikõnele vastamiseks või selle lõpetamiseks. Seda liigutust ei pruugita kõigis rakendustes toetada.</string>
   <string name="new_shortcut_gesture_pause_media_announcement">Meedia on peatatud või seda esitatakse. Tavaliselt peatab see praeguse video või muusika või esitab seda. Jätkamiseks pühkige paremale.</string>
-  <string name="new_shortcut_gesture_stop_speech_text">SandFlyi kõne ajutiselt peatamiseks puudutage kahe sõrmega.</string>
-  <string name="new_shortcut_gesture_stop_speech_announcement">SandFlyi kõne peatati. Tavaliselt peatab see SandFlyi kõneldava praeguse fraasi. Jätkamiseks pühkige paremale.</string>
+  <string name="new_shortcut_gesture_stop_speech_text">Meridiani kõne ajutiselt peatamiseks puudutage kahe sõrmega.</string>
+  <string name="new_shortcut_gesture_stop_speech_announcement">Meridiani kõne peatati. Tavaliselt peatab see Meridiani kõneldava praeguse fraasi. Jätkamiseks pühkige paremale.</string>
   <string name="new_shortcut_gesture_copy_text_text">Teksti kopeerimiseks topeltpuudutage kolme sõrmega.</string>
   <string name="new_shortcut_gesture_copy_text_announcement">Tekst on kopeeritud. Tavaliselt kopeeritakse valitud tekst. Jätkamiseks pühkige paremale.</string>
   <string name="new_shortcut_gesture_paste_text_text">Teksti kleepimiseks puudutage kolme sõrmega kolm korda.</string>
@@ -838,27 +838,27 @@
   <string name="new_shortcut_gesture_selection_mode_text">Teksti valikurežiimi käivitamiseks või peatamiseks topeltpuudutage ja hoidke kahe sõrmega.</string>
   <string name="new_shortcut_gesture_selection_mode_on_announcement">Valikurežiim on sisse või välja lülitatud. Tavaliselt käivitab või peatab see tekstivaliku režiimi, kui sisestusväli on aktiveeritud. Jätkamiseks pühkige paremale.</string>
   <string name="new_shortcut_gesture_reading_menu_text">Lugemise juhtelementide kasutamiseks pühkige kolme sõrmega vasakule või paremale. Võite ka pühkida kolme sõrmega üles või alla.</string>
-  <string name="new_shortcut_gesture_note">Märkus. Olete mõnda liigutust kohandanud, seega ei pruugi see teave olla täpne. Oma liigutuste nägemiseks avage SandFlyi seaded.</string>
-  <string name="welcome_to_android11_text">Lisati uued liigutused, et muuta SandFlyi kasutamine kiiremaks ja lihtsamaks.\n\nSellel ekraanikuval saate uusi liigutusi proovida. Selle teabe saate SandFlyi seadetes alati uuesti üle vaadata.</string>
-  <string name="new_gesture_notification_title">Uued liigutused SandFlyis</string>
-  <string name="new_gesture_notification_content">Puudutage, et vaadata, kuidas SandFlyi uute liigutuste abil kiiremini kasutada.</string>
+  <string name="new_shortcut_gesture_note">Märkus. Olete mõnda liigutust kohandanud, seega ei pruugi see teave olla täpne. Oma liigutuste nägemiseks avage Meridiani seaded.</string>
+  <string name="welcome_to_android11_text">Lisati uued liigutused, et muuta Meridiani kasutamine kiiremaks ja lihtsamaks.\n\nSellel ekraanikuval saate uusi liigutusi proovida. Selle teabe saate Meridiani seadetes alati uuesti üle vaadata.</string>
+  <string name="new_gesture_notification_title">Uued liigutused Meridianis</string>
+  <string name="new_gesture_notification_content">Puudutage, et vaadata, kuidas Meridiani uute liigutuste abil kiiremini kasutada.</string>
   <string name="dump_node_tree_description">Sõlmepuu on logidesse prinditud.</string>
   <string name="report_gesture_description">Siin on hiljuti tehtud liigutused. Teavitage, milline liigutus on vale ja mida liigutuselt ootate.</string>
-  <string name="update_welcome_talkback_16.1">See SandFlyi värskendus hõlmab rohkemates keeltes ekraani kirjeldamise tuge ja muid kvaliteeditäiustusi, mis hõlbustavad SandFlyi kasutamist.\n\nJärgmistel kuvadel saate nende muudatuste kohta lisateavet.\n\nKui soovite selle teabe hiljem üle vaadata, leiate selle menüüst SandFlyi seaded &gt; SandFlyi uued funktsioonid.</string>
-  <string name="update_welcome_talkback_16.1_tts">See SandFlyi värskendus hõlmab rohkemates keeltes ekraani kirjeldamise tuge ja muid kvaliteeditäiustusi, mis hõlbustavad SandFlyi kasutamist.\n\nJärgmistel kuvadel saate nende muudatuste kohta lisateavet.\n\nKui soovite selle teabe hiljem üle vaadata, avage menüü SandFlyi seaded ja tehke valik SandFlyi uued funktsioonid.</string>
+  <string name="update_welcome_talkback_16.1">See Meridiani värskendus hõlmab rohkemates keeltes ekraani kirjeldamise tuge ja muid kvaliteeditäiustusi, mis hõlbustavad Meridiani kasutamist.\n\nJärgmistel kuvadel saate nende muudatuste kohta lisateavet.\n\nKui soovite selle teabe hiljem üle vaadata, leiate selle menüüst Meridiani seaded &gt; Meridiani uued funktsioonid.</string>
+  <string name="update_welcome_talkback_16.1_tts">See Meridiani värskendus hõlmab rohkemates keeltes ekraani kirjeldamise tuge ja muid kvaliteeditäiustusi, mis hõlbustavad Meridiani kasutamist.\n\nJärgmistel kuvadel saate nende muudatuste kohta lisateavet.\n\nKui soovite selle teabe hiljem üle vaadata, avage menüü Meridiani seaded ja tehke valik Meridiani uued funktsioonid.</string>
   <string name="shortcut_for_dictation_title">Häälsisestuse otsetee</string>
   <string name="shortcut_for_dictation_content">Gboardi kasutades saate nüüd kasutada kahe sõrmega topeltpuudutust, et käivitada või peatada häälsisestus.
 &lt;br&gt;
 &lt;br&gt;Veenduge, et teil oleks installitud &lt;a href=\"https://play.google.com/store/apps/details?id=com.google.android.inputmethod.latin\"&gt;Google Playst Gboardi&lt;/a&gt; uusim versioon.</string>
   <string name="shortcut_for_dictation_content_without_google_play">Kui ekraanil on kuvatud Gboard, saate nüüd kasutada kahe sõrmega topeltpuudutust, et käivitada hääldikteerimine, ja seejärel kahe sõrmega topeltpuudutust, et funktsioon peatada.</string>
   <string name="announcing_text_formatting_title">Tekstivormingu teadaanded</string>
-  <string name="announcing_text_formatting_header">SandFly saab nüüd teada anda tekstivormingu muudatustest, nagu paks, kursiiv ja teksti värv. Alustamiseks tehke järgmist.</string>
-  <string name="announcing_text_formatting_option1">Võite vormindatud üksuse esile tõsta, avada SandFlyi menüü ja teha valiku „Tekstivormingu kirjeldamine“.</string>
+  <string name="announcing_text_formatting_header">Meridian saab nüüd teada anda tekstivormingu muudatustest, nagu paks, kursiiv ja teksti värv. Alustamiseks tehke järgmist.</string>
+  <string name="announcing_text_formatting_option1">Võite vormindatud üksuse esile tõsta, avada Meridiani menüü ja teha valiku „Tekstivormingu kirjeldamine“.</string>
   <string name="announcing_text_formatting_option2">Samuti võite lisada tekstivormingu lugemise juhtelemendi, mis lülitab vormingumuudatuste teadaanded sisse või välja.</string>
   <string name="announcing_text_formatting_middle">Kui olete valmis seda proovima, leiate vormindatud näidisteksti siit:</string>
   <string name="announcing_text_formatting_tail">Kui soovite muuta vormindatud teksti ettelugemise viisi, avage %1$s.</string>
-  <string name="text_formatting_options_settings_path">SandFlyi seaded &gt; Paljusõnalisus &gt; Teksti vorminduse valikud</string>
-  <string name="text_formatting_options_settings_path_tts">SandFlyi seaded, seejärel Paljusõnalisus ja siis Teksti vorminduse valikud</string>
+  <string name="text_formatting_options_settings_path">Meridiani seaded &gt; Paljusõnalisus &gt; Teksti vorminduse valikud</string>
+  <string name="text_formatting_options_settings_path_tts">Meridiani seaded, seejärel Paljusõnalisus ja siis Teksti vorminduse valikud</string>
   <string name="announcing_text_formatiing_sample">See tekst on &lt;b&gt;paksus kirjas&lt;/b&gt;, enesekindel hüüatus.
 &lt;br&gt;Samas see on &lt;u&gt;allajoonitud&lt;/u&gt;, sosin, ilma mingi kahtluseta.&lt;br&gt;
 &lt;br&gt;&lt;span style=\"background-color:#f08080;\"&gt;Roosid on punased&lt;/span&gt;, klassika, see on tõsi.
@@ -869,33 +869,33 @@
 &lt;br&gt;
 &lt;br&gt;Värvid võivad pritsida, ergas kuva.
 &lt;br&gt; &lt;font color=\"#db372d\"&gt;Tulipunasest&lt;/font&gt; &lt;font color=\"#128937\"&gt;haljendava roheluse&lt;/font&gt; kerge õõtsumiseni.</string>
-  <string name="update_welcome_talkback_16.2">See SandFlyi värskendus lisab füüsiliste klaviatuuride jaoks uue täiustatud klahvitabeli, tekstivormingu teadaannete toe ja ümberkujundatud seadete paigutuse ning muid täiustusi, mis muudavad SandFlyi kasutamise lihtsamaks.\n\nJärgmistel kuvadel saate nende muudatuste kohta lisateavet.\n\nKui soovite selle teabe hiljem üle vaadata, tehke valikud SandFlyi seaded &gt; SandFlyi uued funktsioonid.</string>
-  <string name="update_welcome_talkback_16.2_tts">See SandFlyi värskendus lisab füüsiliste klaviatuuride jaoks uue täiustatud klahvitabeli, tekstivormingu teadaannete toe ja ümberkujundatud seadete paigutuse ning muid täiustusi, mis muudavad SandFlyi kasutamise lihtsamaks.\n\nJärgmistel kuvadel saate nende muudatuste kohta lisateavet.\n\nKui soovite selle teabe hiljem üle vaadata, valige SandFlyi seaded ja siis SandFlyi uued funktsioonid.</string>
+  <string name="update_welcome_talkback_16.2">See Meridiani värskendus lisab füüsiliste klaviatuuride jaoks uue täiustatud klahvitabeli, tekstivormingu teadaannete toe ja ümberkujundatud seadete paigutuse ning muid täiustusi, mis muudavad Meridiani kasutamise lihtsamaks.\n\nJärgmistel kuvadel saate nende muudatuste kohta lisateavet.\n\nKui soovite selle teabe hiljem üle vaadata, tehke valikud Meridiani seaded &gt; Meridiani uued funktsioonid.</string>
+  <string name="update_welcome_talkback_16.2_tts">See Meridiani värskendus lisab füüsiliste klaviatuuride jaoks uue täiustatud klahvitabeli, tekstivormingu teadaannete toe ja ümberkujundatud seadete paigutuse ning muid täiustusi, mis muudavad Meridiani kasutamise lihtsamaks.\n\nJärgmistel kuvadel saate nende muudatuste kohta lisateavet.\n\nKui soovite selle teabe hiljem üle vaadata, valige Meridiani seaded ja siis Meridiani uued funktsioonid.</string>
   <string name="new_settings_layout_title">Uus seadete paigutus</string>
   <string name="new_settings_layout_text">Seadete gruppe on värskendatud, et funktsioone oleks lihtsam leida. Saadaval on ka uued seadete kategooriad, näiteks klaviatuuriseaded.</string>
   <string name="split_tap_everywhere_title">Kõikjal jagatud puudutuse kasutamine</string>
   <string name="split_tap_everywhere_text">Nüüd saate jagatud puudutuse abil üksuseid aktiveerida kõikjal, isegi väljaspool klaviatuuri. Selle kasutamiseks uurige ekraani ühe sõrmega, seejärel puudutage esiletõstetud üksuse aktiveerimiseks ekraani teise sõrmega, ilma et tõstaksite esimese sõrme sellelt ära.</string>
   <string name="keyboard_enhanced_keymap_title">Klaviatuur: täiustatud klahvitabel</string>
-  <string name="keyboard_enhanced_keymap_text">SandFlyil on nüüd füüsiliste klaviatuuride jaoks mitmesuguste uute käskude ja otseteedega täiustatud klahvitabel. See täiustus hõlmab tõhusamaks veebis navigeerimiseks sirvimisrežiimi, mis kiirendab navigeerimist ja interaktsioone SandFlyi kasutajate jaoks, kes kasutavad füüsilisi klaviatuure. Täiustatud klahvitabeli saate aktiveerida menüüs <xliff:g id="settings_path">%1$s</xliff:g>.\n\nKui kasutate Braille ekraani, võite kasutada ka uusi sirvimisrežiimi otseteid, et navigeerida sisus otse Braille ekraanilt. Selle muudatuse tõttu muudeti mõnda Braille ekraani otseteed. Braille ekraani kõigi otseteede loendi leiate menüüst <xliff:g id="braille_display_settings_path">%2$s</xliff:g>.</string>
-  <string name="keyboard_shortcuts_link">SandFlyi seaded &gt; Klaviatuuri otseteed</string>
-  <string name="keyboard_shortcuts_link_tts">SandFlyi seaded, seejärel Klaviatuuri otseteed</string>
+  <string name="keyboard_enhanced_keymap_text">Meridianil on nüüd füüsiliste klaviatuuride jaoks mitmesuguste uute käskude ja otseteedega täiustatud klahvitabel. See täiustus hõlmab tõhusamaks veebis navigeerimiseks sirvimisrežiimi, mis kiirendab navigeerimist ja interaktsioone Meridiani kasutajate jaoks, kes kasutavad füüsilisi klaviatuure. Täiustatud klahvitabeli saate aktiveerida menüüs <xliff:g id="settings_path">%1$s</xliff:g>.\n\nKui kasutate Braille ekraani, võite kasutada ka uusi sirvimisrežiimi otseteid, et navigeerida sisus otse Braille ekraanilt. Selle muudatuse tõttu muudeti mõnda Braille ekraani otseteed. Braille ekraani kõigi otseteede loendi leiate menüüst <xliff:g id="braille_display_settings_path">%2$s</xliff:g>.</string>
+  <string name="keyboard_shortcuts_link">Meridiani seaded &gt; Klaviatuuri otseteed</string>
+  <string name="keyboard_shortcuts_link_tts">Meridiani seaded, seejärel Klaviatuuri otseteed</string>
   <string name="keyboard_smart_browse_mode_title">Klaviatuur: nutikas sirvimisrežiim</string>
-  <string name="keyboard_smart_browse_mode_text">SandFlyi nutikas sirvimisrežiim lülitab muudetaval väljal sirvimisrežiimi välja, et aidata teil veebi sirvimise ajal füüsilise klaviatuuri abil teksti sisestada. Kui liigute veebis mittemuudetavale väljale, lülitab see sirvimisrežiimi uuesti sisse, et saaksite hõlpsasti edasi sirvida. Funktsiooni „Nutikas sirvimisrežiim“ saate sisse või välja lülitada menüüs <xliff:g id="settings_path">%1$s</xliff:g>.</string>
-  <string name="advanced_settings_link">SandFlyi seaded &gt; Täpsemad seaded</string>
-  <string name="advanced_settings_link_tts">SandFlyi seaded, seejärel Täpsemad seaded</string>
+  <string name="keyboard_smart_browse_mode_text">Meridiani nutikas sirvimisrežiim lülitab muudetaval väljal sirvimisrežiimi välja, et aidata teil veebi sirvimise ajal füüsilise klaviatuuri abil teksti sisestada. Kui liigute veebis mittemuudetavale väljale, lülitab see sirvimisrežiimi uuesti sisse, et saaksite hõlpsasti edasi sirvida. Funktsiooni „Nutikas sirvimisrežiim“ saate sisse või välja lülitada menüüs <xliff:g id="settings_path">%1$s</xliff:g>.</string>
+  <string name="advanced_settings_link">Meridiani seaded &gt; Täpsemad seaded</string>
+  <string name="advanced_settings_link_tts">Meridiani seaded, seejärel Täpsemad seaded</string>
   <string name="keyboard_tutorial_title">Klaviatuuriõpetused</string>
-  <string name="keyboard_tutorial_text">SandFly hõlmab nüüd klaviatuuriõpetusi, mis on loodud selleks, et aidata teil füüsilise klaviatuuri kasutamisel selgeks õppida täiustatud klahvitabeli klaviatuuri otseteed ja käsud. Õpetuste avamiseks tehke järgmised valikud: <xliff:g id="settings_path">%1$s</xliff:g>.</string>
-  <string name="tutorial_link">SandFlyi seaded &gt; SandFlyi õpetused</string>
-  <string name="tutorial_link_tts">SandFlyi seaded ja siis SandFlyi õpetused</string>
+  <string name="keyboard_tutorial_text">Meridian hõlmab nüüd klaviatuuriõpetusi, mis on loodud selleks, et aidata teil füüsilise klaviatuuri kasutamisel selgeks õppida täiustatud klahvitabeli klaviatuuri otseteed ja käsud. Õpetuste avamiseks tehke järgmised valikud: <xliff:g id="settings_path">%1$s</xliff:g>.</string>
+  <string name="tutorial_link">Meridiani seaded &gt; Meridiani õpetused</string>
+  <string name="tutorial_link_tts">Meridiani seaded ja siis Meridiani õpetused</string>
   <string name="tutorial_entry_point_title">Õpetused</string>
-  <string name="welcome_to_talkback_title">Tere tulemast SandFlyi</string>
-  <string name="talkback_is_on">SandFly on sisse lülitatud</string>
-  <string name="talkback_turn_off_description">SandFly loeb teie ekraani sisu ette ja muudab seda, kuidas navigeerimine teie seadmes toimib. Selle väljalülitamiseks puudutage kaks korda nuppu „Lülita SandFly välja“.</string>
-  <string name="turn_off_talkback">Lülita SandFly välja</string>
+  <string name="welcome_to_talkback_title">Tere tulemast Meridiani</string>
+  <string name="talkback_is_on">Meridian on sisse lülitatud</string>
+  <string name="talkback_turn_off_description">Meridian loeb teie ekraani sisu ette ja muudab seda, kuidas navigeerimine teie seadmes toimib. Selle väljalülitamiseks puudutage kaks korda nuppu „Lülita Meridian välja“.</string>
+  <string name="turn_off_talkback">Lülita Meridian välja</string>
   <string name="tap_again_to_turn_off">Väljalülitamiseks puudutage uuesti</string>
-  <string name="talkback_turn_off_description_pointer_and_touch">SandFly loeb teie ekraani sisu ette ja muudab seda, kuidas navigeerimine teie seadmes toimib. Selle väljalülitamiseks valige käsk „Lülita SandFly välja“ või puudutage seda kaks korda.</string>
-  <string name="welcome_to_talkback_text">SandFly annab suulist tagasisidet, et saaksite seadet kasutada ilma ekraanikuva vaatamata. SandFly on abiks kehva nägemisvõimega inimestele. \n\nKui soovite SandFlyi kiiresti helitugevuse klahvide abil sisse või välja lülitada, saate seadistada otsetee jaotises SandFlyi seaded &gt; SandFlyi otsetee.\n\nKui SandFly on sisse lülitatud, öeldakse ekraanil esile tõstetud üksus kuuldavalt.\n\nParemale pühkimisega liigute järgmisele üksusele ja vasakule pühkimisega eelmisele üksusele.\n\nPühkige nüüd paremale, et leida nupp Järgmine.</string>
-  <string name="welcome_to_talkback_text_tts">SandFly annab suulist tagasisidet, et saaksite seadet kasutada ilma ekraanikuva vaatamata. SandFly on abiks kehva nägemisvõimega inimestele. \n\nKui soovite SandFlyi kiiresti helitugevuse klahvide abil sisse või välja lülitada, saate seadistada otsetee. Selleks valige SandFlyi seaded, seejärel SandFlyi otsetee.\n\nKui SandFly on sisse lülitatud, öeldakse ekraanil esile tõstetud üksus kuuldavalt.\n\nParemale pühkimisega liigute järgmisele üksusele ja vasakule pühkimisega eelmisele üksusele.\n\nPühkige nüüd paremale, et leida nupp Järgmine.</string>
+  <string name="talkback_turn_off_description_pointer_and_touch">Meridian loeb teie ekraani sisu ette ja muudab seda, kuidas navigeerimine teie seadmes toimib. Selle väljalülitamiseks valige käsk „Lülita Meridian välja“ või puudutage seda kaks korda.</string>
+  <string name="welcome_to_talkback_text">Meridian annab suulist tagasisidet, et saaksite seadet kasutada ilma ekraanikuva vaatamata. Meridian on abiks kehva nägemisvõimega inimestele. \n\nKui soovite Meridiani kiiresti helitugevuse klahvide abil sisse või välja lülitada, saate seadistada otsetee jaotises Meridiani seaded &gt; Meridiani otsetee.\n\nKui Meridian on sisse lülitatud, öeldakse ekraanil esile tõstetud üksus kuuldavalt.\n\nParemale pühkimisega liigute järgmisele üksusele ja vasakule pühkimisega eelmisele üksusele.\n\nPühkige nüüd paremale, et leida nupp Järgmine.</string>
+  <string name="welcome_to_talkback_text_tts">Meridian annab suulist tagasisidet, et saaksite seadet kasutada ilma ekraanikuva vaatamata. Meridian on abiks kehva nägemisvõimega inimestele. \n\nKui soovite Meridiani kiiresti helitugevuse klahvide abil sisse või välja lülitada, saate seadistada otsetee. Selleks valige Meridiani seaded, seejärel Meridiani otsetee.\n\nKui Meridian on sisse lülitatud, öeldakse ekraanil esile tõstetud üksus kuuldavalt.\n\nParemale pühkimisega liigute järgmisele üksusele ja vasakule pühkimisega eelmisele üksusele.\n\nPühkige nüüd paremale, et leida nupp Järgmine.</string>
   <string name="welcome_to_talkback_page_idle_announcement">Järgmise nupu leidmiseks pühkige nüüd paremale.</string>
   <string name="explore_by_touch_title">Avastamine sõrme lohistamise abil</string>
   <string name="explore_by_touch_text">Saate üksuse esile tõsta ka nii, et lohistate sõrme üle ekraani.\n\nProovige seda kohe – puudutage ekraani ja lohistage sõrme vasaku alanurga poole, kuni leiate nupu „Järgmine“.</string>
@@ -904,7 +904,7 @@
   <string name="scrolling_item_text">Proovige kerimiseks pühkida kahe sõrmega üles või alla</string>
   <string name="scrolling_text_completed">Väga hea! Kerisite ekraanikuva allossa.\n\nJärgmisele lehele liikumise nupu leidmiseks pühkige paremale.</string>
   <string name="system_gestures_title">Süsteemiliigutustesse ühe sõrme lisamine</string>
-  <string name="system_gestures_text">See tähendab seda, et saate SandFlyi kasutamisel avada avakuva pühkides alt üles ühe sõrme asemel kahe sõrmega.\n\nNende liigutuste kohe proovimine sulgeb õpetused. Soovitame teil enne õpetused läbida.</string>
+  <string name="system_gestures_text">See tähendab seda, et saate Meridiani kasutamisel avada avakuva pühkides alt üles ühe sõrme asemel kahe sõrmega.\n\nNende liigutuste kohe proovimine sulgeb õpetused. Soovitame teil enne õpetused läbida.</string>
   <string name="system_gestures_home_text">Avakuvale liikumiseks pühkige kahe sõrmega ekraanikuva allosast üles.</string>
   <string name="system_gestures_overview_screen_text">Hiljutiste rakenduste vaatamiseks pühkige kahe sõrmega ekraani allosast üles ja hoidke sõrmi ekraanil. Seejärel tõstke sõrmed ekraanilt. See liigutus viib teid ülevaatekuvale.</string>
   <string name="system_gestures_back_text">Tagasi liikumiseks alustage vasakust või paremast servast ja pühkige kahe sõrmega ekraani keskele.</string>
@@ -912,18 +912,18 @@
   <string name="system_gestures_open_notifications_text_for_3_button_navigation">Märguannete vaatamiseks pühkige ekraani ülaosast kahe sõrmega alla. Seejärel saate märguanded sulgeda, pühkides kahe sõrmega uuesti üles.\n\nProovige seda kohe.</string>
   <string name="system_gestures_accessibility_shortcut_text">Juurdepääsetavuse otsetee avamiseks pühkige ekraani alaosast üles kolme sõrmega.</string>
   <string name="adjusting_volume_title">Helitugevuse kohandamine</string>
-  <string name="adjusting_volume_head">SandFlyi kõne helitugevust nimetatakse juurdepääsetavuse helitugevuseks. Seda reguleeritakse meedia helitugevusest eraldi.\n\nJuurdepääsetavuse helitugevuse reguleerimiseks tehke järgmist.</string>
+  <string name="adjusting_volume_head">Meridiani kõne helitugevust nimetatakse juurdepääsetavuse helitugevuseks. Seda reguleeritakse meedia helitugevusest eraldi.\n\nJuurdepääsetavuse helitugevuse reguleerimiseks tehke järgmist.</string>
   <string name="adjusting_volume_first_instruction">Hoidke ühte sõrme ekraanil</string>
   <string name="adjusting_volume_second_instruction">Vajutage samal ajal seadme küljel olevat helitugevuse suurendamise või vähendamise nuppu</string>
   <string name="adjusting_volume_tail">Mõne sekundi pärast kuulete uut juurdepääsetavuse helitugevust.\n\nProovige nüüd juurdepääsetavuse helitugevust reguleerida.</string>
   <string name="menus_title">Menüüde ja juhtelementide kasutamine</string>
-  <string name="menus_talkback_menu_text">SandFlyi menüüs leiate seaded ja juhtnupud, mida teil võib tihti vaja minna.\n\nPuudutage nüüd ekraani kolme sõrmega, et avada SandFlyi menüü.</string>
-  <string name="menus_talkback_menu_text_pre_r">SandFlyi menüüst leiate seaded ja juhtelemendid, mida teil võib sageli vaja minna.\n\nSandFlyi menüü avamiseks pühkide alla ja siis paremale.</string>
-  <string name="menus_selector_text">Need otseteed aitavad teil kiirelt seadeid muuta, näiteks lülitada navigeerimist tähemärkidelt sõnadele või muuta SandFlyi kõne kiirust.\n\nKiirelt lugemise juhtelementide muutmiseks pühkige kolme sõrmega vasakule või paremale.\n\nSandFlyi menüüd ja lugemise juhtelemente saate SandFlyi seadetes hiljem kohandada.</string>
-  <string name="menus_selector_text_pre_r">Need otseteed aitavad teil kiirelt seadeid muuta, näiteks lülitada navigeerimist tähemärkidelt sõnadele või muuta SandFlyi kõne kiirust.\n\nKiirelt lugemise juhtelementide muutmiseks pühkige alla ja siis uuesti üles.\n\nSandFlyi menüüd ja lugemise juhtelemente saate SandFlyi seadetes hiljem kohandada.</string>
+  <string name="menus_talkback_menu_text">Meridiani menüüs leiate seaded ja juhtnupud, mida teil võib tihti vaja minna.\n\nPuudutage nüüd ekraani kolme sõrmega, et avada Meridiani menüü.</string>
+  <string name="menus_talkback_menu_text_pre_r">Meridiani menüüst leiate seaded ja juhtelemendid, mida teil võib sageli vaja minna.\n\nMeridiani menüü avamiseks pühkide alla ja siis paremale.</string>
+  <string name="menus_selector_text">Need otseteed aitavad teil kiirelt seadeid muuta, näiteks lülitada navigeerimist tähemärkidelt sõnadele või muuta Meridiani kõne kiirust.\n\nKiirelt lugemise juhtelementide muutmiseks pühkige kolme sõrmega vasakule või paremale.\n\nMeridiani menüüd ja lugemise juhtelemente saate Meridiani seadetes hiljem kohandada.</string>
+  <string name="menus_selector_text_pre_r">Need otseteed aitavad teil kiirelt seadeid muuta, näiteks lülitada navigeerimist tähemärkidelt sõnadele või muuta Meridiani kõne kiirust.\n\nKiirelt lugemise juhtelementide muutmiseks pühkige alla ja siis uuesti üles.\n\nMeridiani menüüd ja lugemise juhtelemente saate Meridiani seadetes hiljem kohandada.</string>
   <string name="all_set_title">Ongi kõik!</string>
-  <string name="all_set_text">Olete valmis SandFlyi kasutama.\n\nVõite praegu muude teemadega tutvumist jätkata, samuti saate SandFlyi seadete kaudu selle teabe igal ajal uuesti üle vaadata.</string>
-  <string name="talkback_tutorial_text">Teema valimiseks pühkige paremale. Parima kasutuskogemuse saamiseks lülitage enne alustamist sisse SandFly.</string>
+  <string name="all_set_text">Olete valmis Meridiani kasutama.\n\nVõite praegu muude teemadega tutvumist jätkata, samuti saate Meridiani seadete kaudu selle teabe igal ajal uuesti üle vaadata.</string>
+  <string name="talkback_tutorial_text">Teema valimiseks pühkige paremale. Parima kasutuskogemuse saamiseks lülitage enne alustamist sisse Meridian.</string>
   <string name="basic_navigation_link_text">Navigeerimise põhitõed</string>
   <string name="basic_navigation_link_subtext">Üksuste vahel liikumine, kerimine, menüüde kasutamine jms</string>
   <string name="text_editing_link_text">Teksti redigeerimine</string>
@@ -933,14 +933,14 @@
   <string name="image_description_link_text">Pildikirjeldused</string>
   <string name="image_description_link_subtext">Proovige hankida piltide kirjeldused</string>
   <string name="voice_commands_link_text">Häälkäsklused</string>
-  <string name="voice_commands_link_subtext">SandFlyi juhtimine hääle abil</string>
+  <string name="voice_commands_link_subtext">Meridiani juhtimine hääle abil</string>
   <string name="screen_search_link_text">Ekraanil otsimine</string>
   <string name="screen_search_link_subtext">Ekraanil konkreetsete üksuste otsimine</string>
   <string name="additional_tips_link_text">Igapäevased ülesanded</string>
   <string name="additional_tips_link_subtext">Helistamise, sõnumite saatmise jm õpetused</string>
   <string name="practice_gestures_link_text">Liigutuste harjutamine</string>
   <string name="practice_gestures_link_subtext">Eri liigutuste proovimine nende tundmaõppimiseks</string>
-  <string name="choose_tutorial_title">Valige, kuidas soovite SandFlyiga suhelda</string>
+  <string name="choose_tutorial_title">Valige, kuidas soovite Meridianiga suhelda</string>
   <string name="touch_tutorial_button">Puutetoimingute õpetus</string>
   <string name="keyboard_tutorial_button">Klaviatuuritoimingute õpetus</string>
   <string name="using_text_boxes_title">Tekstikastide kasutamine</string>
@@ -951,21 +951,21 @@
   <string name="basic_typing_text_text">Kui olete tekstikastis, avaneb ekraani allservas klaviatuur.</string>
   <string name="typing_text_text">Liigutage sõrme klaviatuuril. Kui kuulete tähte, mille soovite sisestada, tõstke sõrm ekraanilt.\n\nProovige aktiveerida allolev tekstikast ja sisestada oma nimi.</string>
   <string name="other_ways_to_type_title">Muud sisestusviisid</string>
-  <string name="other_ways_to_type_text">SandFlyis saab kasutada muid sisestusviise. Näiteks saate tähe sisestada topeltpuudutusega.</string>
-  <string name="basic_other_ways_to_type_text">SandFlyis saab kasutada muid sisestusviise. Näiteks saate tähe sisestada topeltpuudutusega. Saate seda hiljem muuta, kui teete valikud SandFlyi seaded &gt; Ekraanil kuvatav klaviatuur &gt; Sisestusviis.</string>
-  <string name="basic_other_ways_to_type_text_tts">SandFlyis saab kasutada muid sisestusviise. Näiteks saate tähe sisestada topeltpuudutusega. Saate seda hiljem muuta, kui teete valiku SandFlyi seaded, seejärel valiku Ekraanil kuvatav klaviatuur ja lõpuks valiku Sisestusviis.</string>
+  <string name="other_ways_to_type_text">Meridianis saab kasutada muid sisestusviise. Näiteks saate tähe sisestada topeltpuudutusega.</string>
+  <string name="basic_other_ways_to_type_text">Meridianis saab kasutada muid sisestusviise. Näiteks saate tähe sisestada topeltpuudutusega. Saate seda hiljem muuta, kui teete valikud Meridiani seaded &gt; Ekraanil kuvatav klaviatuur &gt; Sisestusviis.</string>
+  <string name="basic_other_ways_to_type_text_tts">Meridianis saab kasutada muid sisestusviise. Näiteks saate tähe sisestada topeltpuudutusega. Saate seda hiljem muuta, kui teete valiku Meridiani seaded, seejärel valiku Ekraanil kuvatav klaviatuur ja lõpuks valiku Sisestusviis.</string>
   <string name="change_typing_preference_text">Muuda sisestuseelistust</string>
   <string name="moving_cursor_title">Kursori liigutamine</string>
   <string name="moving_cursor_text">Kui olete aktiveerinud tekstikasti, saate kursorit tähtede vahel liigutada, pühkides üles või alla.\n\nProovige seda allolevas tekstikastis.</string>
-  <string name="edit_box_text">Tere tulemast SandFlyi</string>
+  <string name="edit_box_text">Tere tulemast Meridiani</string>
   <string name="selecting_text_title">Teksti valimine</string>
   <string name="selecting_text_text">Teisaldage kursor tekstikastis valitava teksti algusesse.\n\nValimisrežiimi aktiveerimiseks topeltpuudutage ja hoidke kahe sõrmega all. Seejärel teisaldage kursor teksti lõppu. Valimisrežiimist väljumiseks topeltpuudutage ja hoidke kahe sõrmega veel kord.\n\nProovige allolevas tekstikastis valida tekst „Tere tulemast“.</string>
-  <string name="selecting_text_text_pre_r">Teisaldage kursor tekstikastis valitava teksti algusesse.\n\nSandFlyi menüü avamiseks pühkige alla ja siis paremale. Topeltpuudutage toiminguid ja seejärel aktiveerige valimisrežiim. Teisaldage kursor teksti lõppu.\n\nAvage uuesti SandFlyi menüü ja seejärel topeltpuudutage toiminguid, et valimisrežiimist väljuda.\n\nProovige allolevas tekstikastis valida tekst „Tere tulemast“.</string>
+  <string name="selecting_text_text_pre_r">Teisaldage kursor tekstikastis valitava teksti algusesse.\n\nMeridiani menüü avamiseks pühkige alla ja siis paremale. Topeltpuudutage toiminguid ja seejärel aktiveerige valimisrežiim. Teisaldage kursor teksti lõppu.\n\nAvage uuesti Meridiani menüü ja seejärel topeltpuudutage toiminguid, et valimisrežiimist väljuda.\n\nProovige allolevas tekstikastis valida tekst „Tere tulemast“.</string>
   <string name="copy_cut_paste_title">Kopeerimine, lõikamine ja kleepimine</string>
   <string name="copy_text">Pärast teksti valimist kopeerige see, puudutades kolme sõrmega.\n\nProovige kopeerida sõna allolevasse tekstikasti.</string>
   <string name="cut_paste_text">Teksti lõikamiseks topeltpuudutage ja hoidke kolme sõrmega.\n\nTeksti kleepimiseks puudutage kolme sõrmega kolm korda.\n\nProovige kleepida sõna allolevasse tekstikasti.</string>
-  <string name="copy_text_pre_r">Pärast teksti valimist saate selle kopeerida SandFlyi menüü kaudu. Pühkige alla ja seejärel paremale, et avada SandFlyi menüü. Topeltpuudutage toiminguid ja seejärel käsku Kopeeri.\n\nProovige kopeerida sõna allolevasse tekstikasti.</string>
-  <string name="cut_paste_text_pre_r">Teksti lõikamiseks või kleepimiseks avage SandFlyi menüü ja topeltpuudutage toiminguid.\n\nProovige kleepida sõna allolevasse tekstikasti.</string>
+  <string name="copy_text_pre_r">Pärast teksti valimist saate selle kopeerida Meridiani menüü kaudu. Pühkige alla ja seejärel paremale, et avada Meridiani menüü. Topeltpuudutage toiminguid ja seejärel käsku Kopeeri.\n\nProovige kopeerida sõna allolevasse tekstikasti.</string>
+  <string name="cut_paste_text_pre_r">Teksti lõikamiseks või kleepimiseks avage Meridiani menüü ja topeltpuudutage toiminguid.\n\nProovige kleepida sõna allolevasse tekstikasti.</string>
   <string name="edit_box_hint_paste_text">Kleepige tekst siia</string>
   <string name="typo_correction_title">Korrektuur</string>
   <string name="typo_correction_text">Saate kasutada korrektorit, et tekstikastis õigekirja või grammatikat kontrollida.\n\nSelle proovimiseks tõstke esile allolev tekstikast, kus on õigekirjavigu. Seejärel pühkige kolme sõrmega paremale, kuni leiate valiku „Korrektor”.</string>
@@ -1008,9 +1008,9 @@
   <string name="container_item_subtext_pre_r">Järgmisse konteinerisse liikumiseks pühkige alla</string>
   <string name="container_item_exit_subtext_pre_r">Sellest konteinerist väljumiseks pühkige alla</string>
   <string name="voice_commands_title">Häälkäsklused</string>
-  <string name="voice_commands_text">SandFlyi saab hääle abil kiiresti juhtida.\n\nNäiteks võite öelda käskluse, et muuta navigeerimist, liikuda järgmise pealkirja juurde, kopeerida teksti ja teha muudki.\n\nSelleks et seda kohe proovida, pühkige paremale ja seejärel üles.</string>
+  <string name="voice_commands_text">Meridiani saab hääle abil kiiresti juhtida.\n\nNäiteks võite öelda käskluse, et muuta navigeerimist, liikuda järgmise pealkirja juurde, kopeerida teksti ja teha muudki.\n\nSelleks et seda kohe proovida, pühkige paremale ja seejärel üles.</string>
   <string name="using_screen_search_title">Ekraaniotsingu kasutamine</string>
-  <string name="using_screen_search_text">Ekraaniotsingu funktsioon võimaldab teil otsida ekraanil konkreetset sisu.\n\nProovimiseks avage SandFlyi menüü, puudutades kolme sõrmega ekraani, ja leidke menüüs valik „Ekraaniotsing“. Sisestage märksõna, nt „järgmine“, et leida ekraanil sellenimelisi üksusi.\n\nProovige nüüd otsida sõna „järgmine“, et leida nupp Järgmine.</string>
+  <string name="using_screen_search_text">Ekraaniotsingu funktsioon võimaldab teil otsida ekraanil konkreetset sisu.\n\nProovimiseks avage Meridiani menüü, puudutades kolme sõrmega ekraani, ja leidke menüüs valik „Ekraaniotsing“. Sisestage märksõna, nt „järgmine“, et leida ekraanil sellenimelisi üksusi.\n\nProovige nüüd otsida sõna „järgmine“, et leida nupp Järgmine.</string>
   <string name="screen_search_navigation_title">Ekraaniotsingu abil navigeerimine</string>
   <string name="screen_search_navigation_text">Pärast otsingutulemuse valimist saate ekraaniotsingu kaudu kiiresti eri otsingutulemuste vahel liikuda.\n\nSelleks kasutage lugemise juhtelemente, pühkides kolme sõrmega vasakule või paremale, ja leidke üksus nimega „Ekraaniotsing“.\n\nProovime seda kohe. All on loend kolme nupuga, mis kõik sisaldavad sõna „toiming“. Otsige ekraaniotsingu abil sõna „toiming“, seejärel navigeerige ekraaniotsingu abil, et tulemuste vahel liikuda.</string>
   <string name="screen_search_action_button_1_text">1. toiming</string>
@@ -1023,40 +1023,40 @@
   <string name="sending_messages_text">Sõnumi saatmiseks minge avakuvale ja leidke sõnumsiderakendus</string>
   <string name="sending_message_tips">Võite ka paluda Google\'i assistendil saata sõnum kontaktile või numbrile.</string>
   <string name="checking_notifications_title">Märguannete vaatamine</string>
-  <string name="checking_notifications_text_head">Kui saate uue märguande, annab SandFly sellest teada.</string>
+  <string name="checking_notifications_text_head">Kui saate uue märguande, annab Meridian sellest teada.</string>
   <string name="checking_notifications_step_one">Kõigepealt tõmmake märguande vaatamiseks nelja sõrmega allapoole.</string>
   <string name="checking_notifications_step_two">Seejärel tõmmake märguandes navigeerimiseks sõrmega vasakule või paremale.</string>
   <string name="checking_notifications_text_tail">Saate kontrollida, millistes rakendustes on märguanded sisse lülitatud, tehes valikud Seaded &gt; Märguanded.</string>
   <string name="checking_notifications_text_tail_tts">Saate kontrollida, millistes rakendustes on märguanded sisse lülitatud, tehes valiku Seaded ja seejärel Märguanded.</string>
   <string name="checking_notifications_tips">Märguannete ajaloo vaatamiseks tõmmake kahe sõrmega ekraani ülaservast alla</string>
   <string name="image_description_playground_title">Proovige hankida pildikirjeldused</string>
-  <string name="image_description_playground_content_one">Kui pilt on esile tõstetud, avage SandFlyi menüü ja tehke valik „Kirjelda pilti“.\n\nAllpool on üks foto. Proovige hankida selle kirjeldus.</string>
-  <string name="image_description_playground_content_two">Pildikirjelduse seadeid saate igal ajal muuta menüüs SandFlyi seaded &gt; Automaatsed kirjeldused.</string>
-  <string name="image_description_playground_content_two_tts">Pildikirjelduse seadeid saate igal ajal muuta, valides „SandFlyi seaded“ ning seejärel „Automaatsed kirjeldused“.</string>
-  <string name="image_description_sample_image_content_description">Näidispilt; puudutage kolme sõrmega ekraani, et avada SandFlyi menüü, ja tehke kirjelduse kuulamiseks valik „Pildi kirjeldamine“.</string>
+  <string name="image_description_playground_content_one">Kui pilt on esile tõstetud, avage Meridiani menüü ja tehke valik „Kirjelda pilti“.\n\nAllpool on üks foto. Proovige hankida selle kirjeldus.</string>
+  <string name="image_description_playground_content_two">Pildikirjelduse seadeid saate igal ajal muuta menüüs Meridiani seaded &gt; Automaatsed kirjeldused.</string>
+  <string name="image_description_playground_content_two_tts">Pildikirjelduse seadeid saate igal ajal muuta, valides „Meridiani seaded“ ning seejärel „Automaatsed kirjeldused“.</string>
+  <string name="image_description_sample_image_content_description">Näidispilt; puudutage kolme sõrmega ekraani, et avada Meridiani menüü, ja tehke kirjelduse kuulamiseks valik „Pildi kirjeldamine“.</string>
   <string name="practice_gestures_title">Liigutuste harjutamine</string>
   <string name="practice_keyboard_gestures_title">Klaviatuuri otseteede harjutamine</string>
   <string name="pref_gesture_set_key_title">Liigutuste komplekt</string>
-  <string name="practice_gestures_text">Proovige sellel kuval mis tahes SandFlyi liigutust, et kuulda, mida see teeb.\n\nPuudutage ekraani kahe sõrmega. Jätkake harjutamist, puudutades kahe, kolme või nelja sõrmega üks, kaks või kolm korda.\n\nSamuti võite kahe, kolme või nelja sõrmega topeltpuudutada ja hoida.</string>
-  <string name="practice_gestures_text_pre_r">Proovige sellel kuval mis tahes SandFlyi liigutust, et kuulda, mida see teeb.\n\nProovige mis tahes liigutust, kus kaks pühkimisliigutust moodustavad täisnurga. Näiteks pühkige alla ja seejärel paremale, ilma et vahepeal sõrme ekraanilt tõstaksite.</string>
-  <string name="practice_keyboard_gestures_text">Vajutage füüsilise klaviatuuri klahvi või klahvikombinatsiooni, et kuulda, mida see teeb. Väljumiseks vajutage kombinatsiooni Ctrl + W või paoklahvi.\n\nSiin saate harjutada ka SandFlyi liigutusi.</string>
+  <string name="practice_gestures_text">Proovige sellel kuval mis tahes Meridiani liigutust, et kuulda, mida see teeb.\n\nPuudutage ekraani kahe sõrmega. Jätkake harjutamist, puudutades kahe, kolme või nelja sõrmega üks, kaks või kolm korda.\n\nSamuti võite kahe, kolme või nelja sõrmega topeltpuudutada ja hoida.</string>
+  <string name="practice_gestures_text_pre_r">Proovige sellel kuval mis tahes Meridiani liigutust, et kuulda, mida see teeb.\n\nProovige mis tahes liigutust, kus kaks pühkimisliigutust moodustavad täisnurga. Näiteks pühkige alla ja seejärel paremale, ilma et vahepeal sõrme ekraanilt tõstaksite.</string>
+  <string name="practice_keyboard_gestures_text">Vajutage füüsilise klaviatuuri klahvi või klahvikombinatsiooni, et kuulda, mida see teeb. Väljumiseks vajutage kombinatsiooni Ctrl + W või paoklahvi.\n\nSiin saate harjutada ka Meridiani liigutusi.</string>
   <string name="button_1">1. nupp</string>
   <string name="button_2">2. nupp</string>
   <string name="button_3">3. nupp</string>
   <string name="button_4">4. nupp</string>
   <string name="activated_view">Aktiveeriti %1$s</string>
-  <string name="talkback_inactive_title">SandFly on välja lülitatud</string>
-  <string name="talkback_inactive_warning_message">Need õpetused töötavad kõige paremini siis, kui SandFly on sisse lülitatud. Saate seda muuta menüüs Seaded.\n\nKui jätkate nii, et SandFly on välja lülitatud, ei pruugi osa õpetustest toimida nii nagu peaks.</string>
+  <string name="talkback_inactive_title">Meridian on välja lülitatud</string>
+  <string name="talkback_inactive_warning_message">Need õpetused töötavad kõige paremini siis, kui Meridian on sisse lülitatud. Saate seda muuta menüüs Seaded.\n\nKui jätkate nii, et Meridian on välja lülitatud, ei pruugi osa õpetustest toimida nii nagu peaks.</string>
   <string name="do_not_show_again_check_box">Ära seda enam näita</string>
   <string name="talkback_inactive_warning_positive_button">Jätka ikkagi</string>
   <string name="talkback_inactive_go_to_settings_button">Ava seaded</string>
   <string name="talkback_inactive_stay_in_tutorial_button">Jää õpetusse</string>
   <string name="talkback_inactive_exit_tutorial_button">Välju õpetusest</string>
   <string name="talkback_inactive_not_now_button">Mitte praegu</string>
-  <string name="talkback_inactive_message_practice_gestures">Liigutuste harjutamiseks lülitage esmalt SandFly sisse</string>
-  <string name="talkback_inactive_message_image_description">Pildikirjelduste hankimise proovimiseks lülitage esmalt SandFly sisse</string>
+  <string name="talkback_inactive_message_practice_gestures">Liigutuste harjutamiseks lülitage esmalt Meridian sisse</string>
+  <string name="talkback_inactive_message_image_description">Pildikirjelduste hankimise proovimiseks lülitage esmalt Meridian sisse</string>
   <string name="talkback_inactive_close_tutorial_button">Sule õpetus</string>
-  <string name="wear_new_feature_page_title">Tere tulemast värskendatud SandFlyi!</string>
+  <string name="wear_new_feature_page_title">Tere tulemast värskendatud Meridiani!</string>
   <string name="wear_new_feature_page_content">Märkate mõningaid veaparandusi ja muudatusi teie fookuse liikumises</string>
   <string name="wear_new_feature_page_button_content_description">Lõpeta</string>
   <string name="watch_remote_intent_success_confirmation_text">Avatud teie telefonis</string>
@@ -1132,7 +1132,7 @@
   <string name="confirm_download_all_image_captioning_message">Toetatud rakendustes pildile või ikoonile fokuseerides kuulete lühikirjeldust</string>
   <string name="confirm_download_checkbox_text">Ära seda enam näita</string>
   <string name="confirm_download_positive_button_text">Laadi alla</string>
-  <string name="confirm_download_negative_button_hint">SandFly saab siiski kirjeldada piltidel olevat teksti</string>
+  <string name="confirm_download_negative_button_hint">Meridian saab siiski kirjeldada piltidel olevat teksti</string>
   <string name="downloading_icon_detection_hint">Automaatsete ikoonikirjelduste allalaadimine</string>
   <string name="download_icon_detection_successful_hint">Ikoonide kirjeldused on alla laaditud</string>
   <string name="download_icon_detection_failed_hint">Automaatseid ikoonikirjeldusi ei saa alla laadida</string>
@@ -1154,14 +1154,14 @@
   <string name="delete_icon_detection_dialog_title">Kas kustutada automaatsed ikoonikirjeldused?</string>
   <string name="delete_image_description_dialog_title">Kas kustutada automaatsed pildikirjeldused?</string>
   <string name="delete_all_image_captioning_dialog_title">Kas kustutada automaatsed pildi- ja ikoonikirjeldused?</string>
-  <string name="delete_dialog_message">Selleks et hiljem uuesti kirjeldusi saada, võite selle funktsiooni SandFlyi seadete kaudu alla laadida</string>
-  <string name="delete_all_dialog_message">See kustutab nii automaatsed ikooni- kui ka pildikirjeldused.\n\nKui soovite kirjeldusi hiljem uuesti hankida, saate need funktsioonid SandFlyi seadetest alla laadida.</string>
+  <string name="delete_dialog_message">Selleks et hiljem uuesti kirjeldusi saada, võite selle funktsiooni Meridiani seadete kaudu alla laadida</string>
+  <string name="delete_all_dialog_message">See kustutab nii automaatsed ikooni- kui ka pildikirjeldused.\n\nKui soovite kirjeldusi hiljem uuesti hankida, saate need funktsioonid Meridiani seadetest alla laadida.</string>
   <string name="delete_dialog_positive_button_text">Kustuta</string>
   <string name="delete_dialog_negative_button_text">Tühista</string>
   <string name="delete_icon_description_hint">Automaatsed ikoonikirjeldused on kustutatud</string>
   <string name="delete_image_description_hint">Automaatsed pildikirjeldused on kustutatud</string>
   <string name="delete_all_image_captioning_hint">Automaatsed pildi- ja ikoonikirjeldused on kustutatud</string>
-  <string name="gemini_enable_dialog_title">Gemini kasutamine funktsioonis SandFly</string>
+  <string name="gemini_enable_dialog_title">Gemini kasutamine funktsioonis Meridian</string>
   <string name="gemini_disable_dialog_message">Ekraani mõistmine Geminiga</string>
   <string name="disable_gemini_dialog_subtext">Lülitage sisse, et võimaldada Gemini abil ekraani mõistmine</string>
   <string name="gemini_error_message">Midagi läks valesti. Proovige uuesti.</string>
@@ -1221,21 +1221,21 @@
   <string name="browse_mode_off_hint">Sirvimisrežiim on välja lülitatud</string>
   <string name="browse_mode_double_trigger_modifier">%1$s %1$s</string>
   <string name="title_smart_browse_mode">Nutikas sirvimisrežiim</string>
-  <string name="summary_smart_browse_mode">Lülitab parasjagu aktiivse üksuse alusel sirvimisrežiimi automaatselt sisse või välja. See sünkroonib sisendfookuse SandFlyi fookusega.</string>
+  <string name="summary_smart_browse_mode">Lülitab parasjagu aktiivse üksuse alusel sirvimisrežiimi automaatselt sisse või välja. See sünkroonib sisendfookuse Meridiani fookusega.</string>
   <string name="typing_echo_change_visual_feedback">Füüsilise klaviatuuri kaja: %1$s</string>
-  <string name="talkback_turn_off_title">Kas lülitada SandFly välja?</string>
+  <string name="talkback_turn_off_title">Kas lülitada Meridian välja?</string>
   <string name="talkback_turn_off_button">Lülita välja</string>
   <string name="talkback_keep_on_button">Hoia sisselülitatuna</string>
   <string name="talkback_speech_bubble_label">@string/talkback_label</string>
   <string name="close_string">Sule</string>
-  <string name="talkback_label">SandFly</string>
+  <string name="talkback_label">Meridian</string>
     <string name="title_pref_tts_engine">Kõnesünteesi mootor</string>
     <string name="title_pref_system_tts_settings">Süsteemi kõnesünteesi seaded</string>
     <string name="title_selector_switch_tts_engine">Kõnemootor</string>
     <string name="summary_selector_switch_tts_engine">Installitud kõnemootorite vahetamine</string>
     <string name="title_selector_voice_profile">Hääleprofiil</string>
     <string name="title_pref_voice_profiles">Hääleprofiilid</string>
-    <string name="voice_profile_default">SandFlyi vaikeseade</string>
+    <string name="voice_profile_default">Meridiani vaikeseade</string>
     <string name="voice_profile_in_use">Kasutusel: <xliff:g id="name" example="Reading">%1$s</xliff:g></string>
     <string name="spoken_language_unavailable_with_profile">Kõnekeel pole hääleprofiili kasutamise ajal saadaval</string>
     <string name="speech_engine_unavailable_with_profile">Kõnemootor pole hääleprofiili kasutamise ajal saadaval</string>
@@ -1266,10 +1266,10 @@
     <string name="voice_profile_delete">Kustuta</string>
     <string name="summary_pref_tts_engine_default">Süsteemi vaikeseade</string>
     <string name="title_pref_speech_pitch">Kõne helikõrgus</string>
-    <string name="battery_optimization_notification_title">Aku optimeerimine võib SandFly peatada</string>
-    <string name="battery_optimization_notification_text">Selles telefonis võib akusäästja SandFly pärast ekraani väljalülitumist peatada ja kõne puudub kuni taaskäivitamiseni. Puudutage aku optimeerimise avamiseks, valige Kõik rakendused, leidke SandFly ja valige Ära optimeeri.</string>
+    <string name="battery_optimization_notification_title">Aku optimeerimine võib Meridian peatada</string>
+    <string name="battery_optimization_notification_text">Selles telefonis võib akusäästja Meridian pärast ekraani väljalülitumist peatada ja kõne puudub kuni taaskäivitamiseni. Puudutage aku optimeerimise avamiseks, valige Kõik rakendused, leidke Meridian ja valige Ära optimeeri.</string>
     <string name="title_pref_mute_speech_while_recording">Vaikne salvestamise ajal</string>
-    <string name="summary_pref_mute_speech_while_recording">Kui rakendus salvestab ilma ühendatud kõrvaklappideta, esitab SandFly kõnet ainult teie liigutuste, klahvide ja sisestamise korral ning ei loe ette näiteks märguandeid, et neid ei salvestataks.</string>
+    <string name="summary_pref_mute_speech_while_recording">Kui rakendus salvestab ilma ühendatud kõrvaklappideta, esitab Meridian kõnet ainult teie liigutuste, klahvide ja sisestamise korral ning ei loe ette näiteks märguandeid, et neid ei salvestataks.</string>
     <string name="title_pref_switch_languages">Vaheta keelt automaatselt</string>
     <string name="title_pref_switch_dialects">Vaheta murret automaatselt</string>
     <string name="category_collapsed">Ahendatud</string>
@@ -1281,7 +1281,7 @@
     <string name="template_battery_level_unknown">Aku laetuse tase on teadmata</string>
     <string name="value_charger_connected">Laadija on ühendatud</string>
     <string name="title_pref_screen_announcements">Ekraan sees ja väljas</string>
-    <string name="summary_pref_screen_announcements">Valige, mida SandFly ütleb, kui ekraan lülitub välja või sisse ja kui telefon avatakse</string>
+    <string name="summary_pref_screen_announcements">Valige, mida Meridian ütleb, kui ekraan lülitub välja või sisse ja kui telefon avatakse</string>
     <string name="title_screen_announcements_screen_off">Kui ekraan lülitub välja</string>
     <string name="title_screen_announcements_screen_on">Kui ekraan lülitub sisse</string>
     <string name="title_screen_announcements_unlock">Kui telefon avatakse</string>
@@ -1296,7 +1296,7 @@
     <string name="title_pref_navigation">Navigeerimine</string>
     <string name="title_pref_category_more">Rohkem</string>
     <string name="title_pref_reserve_vibration_watch_gestures">Reserveeri liigutused funktsioonile Vibration Watch</string>
-    <string name="summary_pref_reserve_vibration_watch_gestures">SandFly lõpetab kahe sõrmega puudutuste ja topeltpuudutuste töötlemise, et Samsung Vibration Watch saaks neid kasutada. Lubage Vibration Watch kella juurdepääsetavuse seadetes.</string>
+    <string name="summary_pref_reserve_vibration_watch_gestures">Meridian lõpetab kahe sõrmega puudutuste ja topeltpuudutuste töötlemise, et Samsung Vibration Watch saaks neid kasutada. Lubage Vibration Watch kella juurdepääsetavuse seadetes.</string>
     <string name="shortcut_reserved_for_vibration_watch">Reserveeritud funktsioonile Vibration Watch jaotises Täpsemad seaded</string>
     <string name="title_pref_speakerphone_away_from_ear">Kõlar, kui telefon pole kõrva ääres</string>
     <string name="summary_pref_speakerphone_away_from_ear">Kõne ajal lülitub kõlarile, kui viite telefoni kõrvast eemale, ja tagasi kuularile, kui tõstate selle uuesti kõrva äärde.</string>
@@ -1310,10 +1310,10 @@
     <string name="phonetic_letters_mode_instead_of_letter">Tähe asemel, nt „hotell“</string>
     <string name="title_pref_emoji_speech">Emotikonid</string>
     <string name="emoji_speech_engine">Loeb kõnemootor</string>
-    <string name="emoji_speech_names">Loeb SandFly</string>
+    <string name="emoji_speech_names">Loeb Meridian</string>
     <string name="emoji_speech_none">Puudub</string>
     <string name="summary_selector_menu_emoji">Emotikonide ettelugemise viisi muutmine</string>
-    <string name="emoji_speech_state">Emotikonid: <xliff:g example="Read by SandFly" id="state">%1$s</xliff:g></string>
+    <string name="emoji_speech_state">Emotikonid: <xliff:g example="Read by Meridian" id="state">%1$s</xliff:g></string>
     <string name="title_pref_emoji_repeat_count">Loenda korduvaid emotikone</string>
     <string name="emoji_repeat_count_off">Väljas</string>
     <string name="emoji_repeat_count_2">2 või rohkem</string>
@@ -1332,7 +1332,7 @@
     <string name="summary_pref_speak_volume_changes">Pärast helitugevuse klahvide vajutamist öeldakse uus helitugevus</string>
     <string name="title_pref_speak_notifications">Loe ette märguanded</string>
     <string name="summary_pref_speak_notifications">Uued märguanded loetakse saabumisel ette. Sissetulevad kõned loetakse alati ette.</string>
-    <string name="title_pref_notification_list">Kasuta SandFlyi märguannete loendit</string>
+    <string name="title_pref_notification_list">Kasuta Meridiani märguannete loendit</string>
     <string name="title_pref_notification_parts">Märguande üksikasjad</string>
     <string name="notification_part_title">Pealkiri</string>
     <string name="notification_part_text">Tekst</string>
@@ -1359,7 +1359,7 @@
     </plurals>
     <string name="edge_gestures_title">Servad</string>
     <string name="title_pref_audio_output_device">Heliväljundseade</string>
-    <string name="dialog_title_audio_output_device">SandFlyi heli väljundi valimine</string>
+    <string name="dialog_title_audio_output_device">Meridiani heli väljundi valimine</string>
     <string name="value_audio_output_device_default">Süsteemi vaikeseade</string>
     <string name="value_audio_output_device_speaker">Telefoni kõlar</string>
     <string name="value_audio_output_device_bluetooth_or_wired">Ühendatud Bluetooth- või juhtmega seade</string>
@@ -1372,9 +1372,9 @@
     <string name="title_pref_speaker_devices">Telefoni kõlar nende seadmetega</string>
     <string name="summary_pref_speaker_devices_none">Puudub</string>
     <string name="summary_pref_speaker_devices_no_devices">Ühtegi Bluetooth- ega juhtmega seadet pole veel ühendatud</string>
-    <string name="pref_reduce_window_delay_summary">SandFly loeb uusi kuvasid kiiremini, kui animatsioonid on väljas. See lülitab animatsioonid välja kogu telefonis.</string>
+    <string name="pref_reduce_window_delay_summary">Meridian loeb uusi kuvasid kiiremini, kui animatsioonid on väljas. See lülitab animatsioonid välja kogu telefonis.</string>
     <string name="dialog_message_detailed_ai_description">Valitud pildid saadetakse kirjeldamiseks Google\'i Gemini API-le. Kui seadmesisene AI on sisse lülitatud, kirjeldatakse neid hoopis selles telefonis ja neid ei saadeta.\n\nTasuta API võtme korral võib Google saadud andmed säilitada, kasutada neid oma toodete täiustamiseks ja lasta inimestel neid üle vaadata. Generatiivne AI on katsejärgus, mistõttu teeb see vigu. Kehtivad dokumendi <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g> tingimused.</string>
-    <string name="dialog_message_detailed_ai_promotion">Üksikasjalikud pildikirjeldused põhinevad generatiivsel AI-l. Valitud pildid saadetakse kirjeldamiseks Google\'i Gemini API-le. Kui seadmesisene AI on sisse lülitatud, kirjeldatakse neid hoopis selles telefonis ja neid ei saadeta.\n\nTasuta API võtme korral võib Google saadud andmed säilitada, kasutada neid oma toodete täiustamiseks ja lasta inimestel neid üle vaadata. Generatiivne AI on katsejärgus, mistõttu teeb see vigu. Üksikasjalikud pildikirjeldused saate igal ajal SandFlyi seadetes välja lülitada.\n\nKehtivad dokumendi <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g> tingimused.</string>
+    <string name="dialog_message_detailed_ai_promotion">Üksikasjalikud pildikirjeldused põhinevad generatiivsel AI-l. Valitud pildid saadetakse kirjeldamiseks Google\'i Gemini API-le. Kui seadmesisene AI on sisse lülitatud, kirjeldatakse neid hoopis selles telefonis ja neid ei saadeta.\n\nTasuta API võtme korral võib Google saadud andmed säilitada, kasutada neid oma toodete täiustamiseks ja lasta inimestel neid üle vaadata. Generatiivne AI on katsejärgus, mistõttu teeb see vigu. Üksikasjalikud pildikirjeldused saate igal ajal Meridiani seadetes välja lülitada.\n\nKehtivad dokumendi <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g> tingimused.</string>
     <string name="dialog_message_screen_overview_promotion">Ekraanipilt saadetakse kirjeldamiseks Google\'i Gemini API-le, mis võtab mitu sekundit. Kui seadmesisene AI on sisse lülitatud, kirjeldatakse seda hoopis selles telefonis ja seda ei saadeta.\n\nTasuta API võtme korral võib Google saadud andmed säilitada, kasutada neid oma toodete täiustamiseks ja lasta inimestel neid üle vaadata. Generatiivne AI on katsejärgus, mistõttu teeb see vigu. Kehtivad dokumendi <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g> tingimused.</string>
     <string name="shortcut_title_open_app">Rakenduse avamine</string>
     <string name="shortcut_open_app">Ava <xliff:g id="app_name" example="Gmail">%1$s</xliff:g></string>
@@ -1393,7 +1393,7 @@
     <string name="value_rotor_step_45">45 kraadi</string>
     <string name="value_rotor_step_60">60 kraadi</string>
     <string name="title_pref_low_latency_audio">Madala latentsusega heli</string>
-    <string name="summary_pref_low_latency_audio">SandFlyi helid ja kõne esitatakse telefoni kiireima heliteekonna kaudu, et need kõlaksid varem. Lülitage see välja, kui kõne või helid katkevad või kõlavad valesti.</string>
+    <string name="summary_pref_low_latency_audio">Meridiani helid ja kõne esitatakse telefoni kiireima heliteekonna kaudu, et need kõlaksid varem. Lülitage see välja, kui kõne või helid katkevad või kõlavad valesti.</string>
     <string name="value_focus_delay_200ms_default">0,2 sekundit (vaikeseade)</string>
     <string name="value_focus_delay_300ms">0,3 sekundit</string>
     <string name="title_pref_lift_to_activate">Aktiveerimine tõstmisega</string>
@@ -1405,12 +1405,12 @@
     <string name="title_pref_wrap_around">Ringiga liikumine</string>
     <string name="summary_pref_wrap_around">Viimasest üksusest edasi pühkimisel liigutakse esimesele ja esimesest tagasi pühkimisel viimasele. Kui see on väljas, esitatakse lõpus hoopis heli.</string>
     <string name="title_pref_fix_stuck_touch_exploration">Paranda kinni jäänud puudutusega uurimine</string>
-    <string name="summary_pref_fix_stuck_touch_exploration_no_dump">Ilma DUMP-loata saab SandFly ainult öelda, et puudutusega uurimine võib olla kinni jäänud. Paranduse lubamiseks käitage: adb shell pm grant <xliff:g id="package" example="fyi.quin.backtalk">%1$s</xliff:g> android.permission.DUMP</string>
+    <string name="summary_pref_fix_stuck_touch_exploration_no_dump">Ilma DUMP-loata saab Meridian ainult öelda, et puudutusega uurimine võib olla kinni jäänud. Paranduse lubamiseks käitage: adb shell pm grant <xliff:g id="package" example="fyi.quin.backtalk">%1$s</xliff:g> android.permission.DUMP</string>
     <string name="stuck_touch_exploration_fixing">Puudutusega uurimise parandamine</string>
     <string name="stuck_touch_exploration_fixed">Puudutusega uurimine on parandatud</string>
     <string name="stuck_touch_exploration_not_fixed">Puudutusega uurimine on endiselt kinni. Parandamiseks taaskäivitage telefon.</string>
     <string name="stuck_touch_exploration_restart">Puudutusega uurimine võib olla kinni jäänud. Parandamiseks taaskäivitage telefon.</string>
-    <string name="stuck_touch_exploration_grant_dump">Puudutusega uurimine võib olla kinni jäänud. Parandamiseks taaskäivitage telefon või andke SandFlyile ADB kaudu DUMP-luba, et see saaks probleemi parandada.</string>
+    <string name="stuck_touch_exploration_grant_dump">Puudutusega uurimine võib olla kinni jäänud. Parandamiseks taaskäivitage telefon või andke Meridianile ADB kaudu DUMP-luba, et see saaks probleemi parandada.</string>
     <string name="title_pref_window_names">Akende nimed</string>
     <string name="window_names_always">Alati</string>
     <string name="window_names_until_first_item">Alati, katkestatakse esimese üksusega</string>
@@ -1441,7 +1441,7 @@
     <string name="template_list_position">Asukoht <xliff:g id="position" example="2">%1$d</xliff:g> / <xliff:g id="count" example="3">%2$d</xliff:g></string>
     <string name="template_item_details_order_picked_up">Võeti üles: <xliff:g id="detail" example="Name">%1$s</xliff:g>. <xliff:g id="position" example="Position 1 of 3">%2$s</xliff:g></string>
     <string name="template_item_details_order_dropped">Asetati: <xliff:g id="detail" example="Name">%1$s</xliff:g>. <xliff:g id="position" example="Position 2 of 3">%2$s</xliff:g></string>
-    <string name="item_details_order_footer">SandFly ütleb üksuse üksikasjad selles järjekorras. Muutmiseks puudutage üksikasja pikalt ja lohistage see üles või alla. Kui SandFly on sees, topeltpuudutage ja hoidke, seejärel lohistage. Võite kasutada ka toiminguid Teisalda üles ja Teisalda alla.</string>
+    <string name="item_details_order_footer">Meridian ütleb üksuse üksikasjad selles järjekorras. Muutmiseks puudutage üksikasja pikalt ja lohistage see üles või alla. Kui Meridian on sees, topeltpuudutage ja hoidke, seejärel lohistage. Võite kasutada ka toiminguid Teisalda üles ja Teisalda alla.</string>
     <string name="title_pref_speak_items_before_scroll">Loe üksused ette enne, kui need kuvale keritakse</string>
     <string name="gemini_error_api_key">Gemini ei aktsepteerinud API võtit. Kontrollige võtit automaatsete kirjelduste seadetes.</string>
     <string name="gemini_error_quota">Teie Gemini API võtme kasutuslimiit on täis. Proovige hiljem uuesti.</string>
@@ -1465,11 +1465,11 @@
         <item>@string/speech_stream_call</item>
     </string-array>
     <string name="title_pref_play_installer">Paista Google Playst installituna</string>
-    <string name="summary_pref_play_installer">Teatab teistele rakendustele, et SandFly installiti Google Playst. Mõned rakendused, näiteks mõned pangarakendused, lülitavad välja mujalt installitud juurdepääsetavusteenused. Vajab Shizukut ja muudab ainult seda, mida rakendustele SandFly päritolu kohta öeldakse.</string>
-    <string name="summary_pref_play_installer_pending">Sees, kuid Google Playd pole veel installijana registreeritud. SandFly määrab selle, kui Shizuku on saadaval.</string>
+    <string name="summary_pref_play_installer">Teatab teistele rakendustele, et Meridian installiti Google Playst. Mõned rakendused, näiteks mõned pangarakendused, lülitavad välja mujalt installitud juurdepääsetavusteenused. Vajab Shizukut ja muudab ainult seda, mida rakendustele Meridian päritolu kohta öeldakse.</string>
+    <string name="summary_pref_play_installer_pending">Sees, kuid Google Playd pole veel installijana registreeritud. Meridian määrab selle, kui Shizuku on saadaval.</string>
     <string name="notification_list_show_all">Näita kõiki</string>
     <string name="notification_list_show_less">Näita vähem</string>
-    <string name="title_pref_quick_settings">Kasuta SandFly kiirseadeid</string>
+    <string name="title_pref_quick_settings">Kasuta Meridian kiirseadeid</string>
     <string name="title_pref_quick_settings_items">Kiirseadete paneel</string>
     <string name="quick_settings_title">Kiirseaded</string>
     <string name="quick_settings_wifi">WiFi</string>
@@ -1605,5 +1605,5 @@
     <string name="settings_export_done">Seaded eksporditi. API võtmed ei ole kaasas</string>
     <string name="settings_export_failed">Seadeid ei saanud eksportida</string>
     <string name="settings_import_done">Seaded imporditud</string>
-    <string name="settings_import_failed">See fail ei ole SandFly või Backtalk seadete fail või seda ei saa lugeda</string>
+    <string name="settings_import_failed">See fail ei ole Meridian või Backtalk seadete fail või seda ei saa lugeda</string>
 </resources>

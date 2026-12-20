@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -724,7 +724,7 @@ class NotificationAppFragment : NotificationCodeFragment(R.string.notification_a
         rebuild()
       }
     }
-    // Null is the voice of every notification, empty SandFly's voice.
+    // Null is the voice of every notification, empty Meridian's voice.
     val voiceNames = voiceProfileNames(context)
     val voiceIds = listOf<String?>(null, "") + voiceNames.keys
     fun voiceText(id: String?) =
@@ -909,7 +909,7 @@ class NotificationWordsFragment : NotificationCodeFragment(R.string.notification
 }
 
 /**
- * Notifications > History: the notifications that arrived since SandFly started, whether each
+ * Notifications > History: the notifications that arrived since Meridian started, whether each
  * was read, and settings made from one.
  */
 class NotificationHistoryFragment : NotificationCodeFragment(R.string.notification_history_title) {

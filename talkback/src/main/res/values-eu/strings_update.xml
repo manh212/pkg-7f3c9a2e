@@ -5,18 +5,18 @@
     <string name="title_pref_auto_update_check">Bilatu eguneratzeak automatikoki</string>
     <string name="summary_pref_auto_update_check">Bilatu egunean behin eta erakutsi jakinarazpen bat konpilazio berri bat dagoenean</string>
     <string name="title_pref_dev_builds">Garapen-konpilazioak</string>
-    <string name="update_notification_title">SandFly-en eguneratze bat dago</string>
+    <string name="update_notification_title">Meridian-en eguneratze bat dago</string>
     <string name="update_notification_text"><xliff:g id="build" example="97">%1$d</xliff:g>. konpilazioa. Sakatu instalatzeko.</string>
-    <string name="update_dialog_title">SandFly-en <xliff:g id="build" example="97">%1$d</xliff:g>. konpilazioa erabilgarri dago</string>
+    <string name="update_dialog_title">Meridian-en <xliff:g id="build" example="97">%1$d</xliff:g>. konpilazioa erabilgarri dago</string>
     <string name="update_dialog_install">Instalatu</string>
     <string name="update_checking">Eguneratzeak bilatzen</string>
-    <string name="update_up_to_date">SandFly eguneratuta dago</string>
+    <string name="update_up_to_date">Meridian eguneratuta dago</string>
     <string name="update_check_failed">Ezin izan da bilatu eguneratzerik</string>
     <string name="update_downloading">Eguneratzea deskargatzen</string>
     <string name="update_install_failed">Ezin izan da instalatu eguneratzea</string>
     <string name="update_install_canceled">Bertan behera utzi da eguneratzea</string>
-    <string name="update_allow_install">Eman aplikazioak instalatzeko baimena SandFly-i eta saiatu berriro eguneratzen</string>
+    <string name="update_allow_install">Eman aplikazioak instalatzeko baimena Meridian-i eta saiatu berriro eguneratzen</string>
     <string name="update_already_downloading">Eguneraketa deskargatzen ari da dagoeneko</string>
-    <string name="update_ready_title">SandFly-en eguneratzea deskargatu da</string>
+    <string name="update_ready_title">Meridian-en eguneratzea deskargatu da</string>
     <string name="update_ready_text">Sakatu instalatzeko.</string>
 </resources>

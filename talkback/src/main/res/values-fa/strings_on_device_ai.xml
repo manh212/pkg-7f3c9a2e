@@ -49,7 +49,7 @@
     <string name="on_device_ai_import_done">مدل نصب شد</string>
     <string name="on_device_ai_import_failed">‏این فایل، فایل مدل Gemma 4 پشتیبانی‌شده‌ای نیست.</string>
     <string name="pref_on_device_ai_timeout">محدودیت زمانی پاسخ‌ها</string>
-    <string name="pref_on_device_ai_timeout_summary">‏%1$s. SandFly پس‌از این مدت دیگر منتظر نمی‌ماند. «توصیف صفحه» بیشتر از «شرح تصویر» طول می‌کشد.</string>
+    <string name="pref_on_device_ai_timeout_summary">‏%1$s. Meridian پس‌از این مدت دیگر منتظر نمی‌ماند. «توصیف صفحه» بیشتر از «شرح تصویر» طول می‌کشد.</string>
     <string name="on_device_ai_choose_timeout">محدودیت زمانی پاسخ‌ها</string>
     <plurals name="on_device_ai_timeout_minutes">
         <item quantity="one">‏%1$d دقیقه</item>

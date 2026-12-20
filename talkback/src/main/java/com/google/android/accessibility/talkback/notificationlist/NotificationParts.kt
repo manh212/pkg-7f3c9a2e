@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -20,7 +20,7 @@ import android.content.SharedPreferences
 import androidx.annotation.StringRes
 import com.google.android.accessibility.talkback.R
 
-/** A part of a notification that Backtalk's notification list speaks. */
+/** A part of a notification that Meridian's notification list speaks. */
 enum class NotificationPart(@StringRes val title: Int) {
   TITLE(R.string.notification_part_title),
   TEXT(R.string.notification_part_text),

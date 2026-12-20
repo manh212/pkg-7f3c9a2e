@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -57,8 +57,8 @@ import com.google.android.accessibility.talkback.speechdictionary.SpeechDictiona
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 
 /**
- * Backtalk's own list of notifications, opened by the Notifications action instead of the
- * system's shade. The list is Backtalk's, so moving through it does not wait for the system's
+ * Meridian's own list of notifications, opened by the Notifications action instead of the
+ * system's shade. The list is Meridian's, so moving through it does not wait for the system's
  * notification shade, which on some phones redraws all the time.
  *
  * Double tapping a notification opens it. Dismissing one is an accessibility action.
@@ -522,7 +522,7 @@ class NotificationListActivity : AppCompatActivity(), NotificationList.Listener 
         .keepButtonCase()
       return
     }
-    // The text field is in its own process, so that the keyboard and Backtalk don't wait for
+    // The text field is in its own process, so that the keyboard and Meridian don't wait for
     // each other.
     startActivity(NotificationReplyActivity.intent(this, action))
   }

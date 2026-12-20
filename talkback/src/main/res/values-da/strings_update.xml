@@ -5,18 +5,18 @@
     <string name="title_pref_auto_update_check">Søg automatisk efter opdateringer</string>
     <string name="summary_pref_auto_update_check">Søg én gang om dagen, og vis en notifikation, når en ny build er tilgængelig</string>
     <string name="title_pref_dev_builds">Udviklerbuilds</string>
-    <string name="update_notification_title">SandFly-opdatering er tilgængelig</string>
+    <string name="update_notification_title">Meridian-opdatering er tilgængelig</string>
     <string name="update_notification_text">Build <xliff:g id="build" example="97">%1$d</xliff:g>. Tryk for at installere.</string>
-    <string name="update_dialog_title">SandFly build <xliff:g id="build" example="97">%1$d</xliff:g> er tilgængelig</string>
+    <string name="update_dialog_title">Meridian build <xliff:g id="build" example="97">%1$d</xliff:g> er tilgængelig</string>
     <string name="update_dialog_install">Installer</string>
     <string name="update_checking">Søger efter opdateringer</string>
-    <string name="update_up_to_date">SandFly er opdateret</string>
+    <string name="update_up_to_date">Meridian er opdateret</string>
     <string name="update_check_failed">Der kunne ikke søges efter opdateringer</string>
     <string name="update_downloading">Downloader opdatering</string>
     <string name="update_install_failed">Opdateringen kunne ikke installeres</string>
     <string name="update_install_canceled">Opdateringen er annulleret</string>
-    <string name="update_allow_install">Tillad, at SandFly installerer apps, og prøv derefter opdateringen igen</string>
+    <string name="update_allow_install">Tillad, at Meridian installerer apps, og prøv derefter opdateringen igen</string>
     <string name="update_already_downloading">Opdateringen downloades allerede</string>
-    <string name="update_ready_title">SandFly-opdatering downloadet</string>
+    <string name="update_ready_title">Meridian-opdatering downloadet</string>
     <string name="update_ready_text">Tryk for at installere.</string>
 </resources>

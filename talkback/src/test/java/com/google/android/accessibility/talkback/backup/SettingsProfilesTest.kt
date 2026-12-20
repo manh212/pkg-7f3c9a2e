@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -33,7 +33,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /**
- * Ported from SandFly's SettingsProfilesTest (commits fcfc203fd, c417d29d7, 2637fe9a2, 3efcc5a2f),
+ * Ported from Meridian's SettingsProfilesTest (commits fcfc203fd, c417d29d7, 2637fe9a2, 3efcc5a2f),
  * adapted for Meridian: the screen-on battery key migration and the version-1 conversion never
  * existed in Meridian, and Meridian has no speech-control keys, so those tests are replaced by
  * one over Meridian's own phone-state keys.

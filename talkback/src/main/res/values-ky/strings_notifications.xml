@@ -37,7 +37,7 @@
     <string name="notification_private_format_message">Жеке билдирменин мазмунунун ордуна айтылат. Толтургучтар: {app}, {category} жана {time}.</string>
     <string name="notification_category_voice">Үн</string>
     <string name="notification_voice_title">Үн</string>
-    <string name="notification_voice_sandfly">SandFly\'дын үнү</string>
+    <string name="notification_voice_sandfly">Meridian\'дын үнү</string>
     <string name="notification_detect_language_title">Тилди аныктоо</string>
     <string name="notification_detect_language_summary">Ар бир билдирмени ал жазылган тилде айтат. «Кеп синтезатору» бөлүмүндөгү «Тилди автоматтык түрдө которуу» керек.</string>
     <string name="notification_sound_before_title">Эскертмелер алдында үн</string>
@@ -117,7 +117,7 @@
     <string name="notification_summary_newest_first_title">Адегенде эң жаңысы</string>
     <string name="notification_summary_name_title">Сиздин атыңыз</string>
     <string name="notification_summary_gap_title">Эскертмелердин ортосунда тыныгуу</string>
-    <string name="notification_summary_needs_sandfly">Эскертмелерди окуу үчүн SandFly күйгүзүңүз</string>
+    <string name="notification_summary_needs_sandfly">Эскертмелерди окуу үчүн Meridian күйгүзүңүз</string>
     <string name="notification_summary_no_access">Билдирмелерге мүмкүнчүлүк өчүк</string>
     <string name="notification_summary_morning">Кайырлы таң.</string>
     <string name="notification_summary_afternoon">Кайырдуу күн.</string>
@@ -246,7 +246,7 @@
     <string name="notification_time_end">Чейин</string>
     <string name="notification_time_days">Күндөр</string>
     <string name="notification_time_range"><xliff:g id="start" example="22:00">%1$s</xliff:g> - <xliff:g id="end" example="07:00">%2$s</xliff:g></string>
-    <string name="notification_permission_needed">SandFly’га бул шарт үчүн ошол уруксат керек</string>
+    <string name="notification_permission_needed">Meridian’га бул шарт үчүн ошол уруксат керек</string>
     <string name="notification_cond_bluetooth"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> туташкан</string>
     <string name="notification_cond_bluetooth_not"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> туташкан эмес</string>
     <string name="notification_cond_bluetooth_any">Bluetooth аудио түзмөгү туташкан</string>
@@ -291,13 +291,13 @@
     <string name="notification_action_always_read">тынч сааттарда жана эскертмелер окулбаган башка убакта да окуу</string>
     <string name="notification_action_voice">үн профили менен окуу</string>
     <string name="notification_action_voice_value"><xliff:g id="profile" example="DECtalk">%1$s</xliff:g> менен окуу</string>
-    <string name="notification_action_voice_sandfly">SandFly үнү менен окуу</string>
+    <string name="notification_action_voice_sandfly">Meridian үнү менен окуу</string>
     <string name="notification_voice_removed">Өчүрүлгөн үн профили</string>
     <string name="notification_action_format_value"><xliff:g id="format" example="{app}: {title}">%1$s</xliff:g> сүйлөө форматын колдонуу</string>
     <string name="notification_action_max_words_value"><xliff:g id="words" example="10 words">%1$s</xliff:g> чейин окуу</string>
     <string name="notification_off">Өчүк</string>
     <string name="notification_on">Күйүк</string>
-    <string name="notification_never_again">SandFly кайра иштетилгенге чейин</string>
+    <string name="notification_never_again">Meridian кайра иштетилгенге чейин</string>
     <string name="notification_percent"><xliff:g id="percent" example="100">%1$d</xliff:g>%%</string>
     <string name="notification_speech_tile_label">Билдирмелерди үн чыгарып окуу</string>
     <string name="notification_speech_now_on">Билдирмелерди үн чыгарып окуу иштетилди</string>
@@ -308,8 +308,8 @@
     <string name="shortcut_read_last_notification">Акыркы билдирмени кайра окуу</string>
     <string name="shortcut_stop_notification">Билдирмени окууну токтотуу</string>
     <string name="notification_test_posting">5 секунддан кийин сыноо билдирмеси келет</string>
-    <string name="notification_test_not_allowed">Алгач SandFlyга эскертмелерди көрсөтүүгө уруксат бериңиз</string>
-    <string name="notification_test_content_title">SandFly тест</string>
+    <string name="notification_test_not_allowed">Алгач Meridianга эскертмелерди көрсөтүүгө уруксат бериңиз</string>
+    <string name="notification_test_content_title">Meridian тест</string>
     <string name="notification_test_content_text">Бул билдирме жөндөөлөрүңүзгө ылайык окулган сыноо билдирмеси. 123456</string>
     <string name="notification_automation_on">Билдирмелерди окууну күйгүзүү</string>
     <string name="notification_automation_off">Билдирмелерди окууну өчүрүү</string>

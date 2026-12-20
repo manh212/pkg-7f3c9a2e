@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -209,7 +209,7 @@ final class FrameworkTextSegments {
 
   /**
    * Whether words in {@code text} are found by dictionary in some locales, as in Chinese, Japanese
-   * and Thai, so that the app's locale can split them differently from SandFly's.
+   * and Thai, so that the app's locale can split them differently from Meridian's.
    */
   static boolean hasDictionaryWords(String text) {
     for (int i = 0; i < text.length(); ) {

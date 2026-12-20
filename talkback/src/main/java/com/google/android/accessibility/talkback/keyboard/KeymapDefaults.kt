@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -41,21 +41,21 @@ abstract class KeymapDefaults {
     const val ALT = KeyEvent.META_ALT_ON
     const val META = KeyEvent.META_META_ON
 
-    /** A shortcut pressed with the SandFly key. */
+    /** A shortcut pressed with the Meridian key. */
     fun sandFly(modifiers: Int, keyCode: Int) =
       KeyCombo(modifiers, KeyComboModel.NO_PREFIX_KEY_CODE, keyCode, /* triggerModifierUsed= */ true)
 
-    /** A SandFly key shortcut pressed as two keys one after the other, like SandFly + R, then U. */
+    /** A Meridian key shortcut pressed as two keys one after the other, like Meridian + R, then U. */
     fun sequence(prefixKeyCode: Int, keyCode: Int) =
       KeyCombo(NONE, prefixKeyCode, keyCode, /* triggerModifierUsed= */ true)
 
-    /** A key that works without the SandFly key in browse mode. */
+    /** A key that works without the Meridian key in browse mode. */
     fun browse(modifiers: Int, keyCode: Int) =
       KeyCombo(modifiers, KeyComboModel.NO_PREFIX_KEY_CODE, keyCode, /* triggerModifierUsed= */ false)
 
     fun plain(modifiers: Int, keyCode: Int) = browse(modifiers, keyCode)
 
-    /** Puts the SandFly key with the volume keys for speech volume, with Shift pitch, Ctrl rate. */
+    /** Puts the Meridian key with the volume keys for speech volume, with Shift pitch, Ctrl rate. */
     fun MutableMap<Int, KeyCombo>.putSpeechKeys() {
       put(
         R.string.keycombo_shortcut_global_speech_volume_increase,

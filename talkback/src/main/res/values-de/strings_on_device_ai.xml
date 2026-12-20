@@ -49,7 +49,7 @@
     <string name="on_device_ai_import_done">Modell installiert</string>
     <string name="on_device_ai_import_failed">Diese Datei ist keine unterstützte Gemma 4-Modelldatei.</string>
     <string name="pref_on_device_ai_timeout">Zeitlimit für Antworten</string>
-    <string name="pref_on_device_ai_timeout_summary">%1$s. Danach wartet SandFly nicht mehr. „Bildschirminhalt beschreiben“ dauert länger als „Bild beschreiben“.</string>
+    <string name="pref_on_device_ai_timeout_summary">%1$s. Danach wartet Meridian nicht mehr. „Bildschirminhalt beschreiben“ dauert länger als „Bild beschreiben“.</string>
     <string name="on_device_ai_choose_timeout">Zeitlimit für Antworten</string>
     <plurals name="on_device_ai_timeout_minutes">
         <item quantity="one">%1$d Minute</item>

@@ -8,7 +8,7 @@
     <string name="theme_create_name_required">请输入名称。</string>
     <string name="theme_create_duplicate">已存在同名主题。请选择其他名称。</string>
     <string name="theme_create_save">保存</string>
-    <string name="theme_create_save_failed">SandFly 无法保存主题。</string>
+    <string name="theme_create_save_failed">Meridian 无法保存主题。</string>
     <string name="theme_create_discard_title">放弃这个主题？</string>
     <string name="theme_create_discard">丢弃</string>
     <string name="theme_create_keep_editing">继续编辑</string>

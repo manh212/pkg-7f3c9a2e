@@ -8,7 +8,7 @@
     <string name="theme_create_name_required">Masukkan nama.</string>
     <string name="theme_create_duplicate">Tema dengan nama ini sudah ada. Pilih nama lain.</string>
     <string name="theme_create_save">Simpan</string>
-    <string name="theme_create_save_failed">SandFly tidak dapat menyimpan tema.</string>
+    <string name="theme_create_save_failed">Meridian tidak dapat menyimpan tema.</string>
     <string name="theme_create_discard_title">Hapus tema ini?</string>
     <string name="theme_create_discard">Buang</string>
     <string name="theme_create_keep_editing">Lanjutkan mengedit</string>

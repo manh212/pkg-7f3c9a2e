@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -51,7 +51,7 @@ import com.google.android.accessibility.utils.widget.KeyboardSafeEditText
 /**
  * The installed sound themes, with the one in use, the settings of the theme in use, and ways to
  * install more. Themes are installed by [SoundThemeInstallActivity], which also opens theme files
- * shared with Backtalk from other apps.
+ * shared with Meridian from other apps.
  */
 class SoundThemesFragment : TalkbackBaseFragment() {
   private lateinit var prefs: SharedPreferences
@@ -86,7 +86,7 @@ class SoundThemesFragment : TalkbackBaseFragment() {
     val context = requireContext()
     prefs = SharedPreferencesUtils.getSharedPreferences(context)
     exporting = savedInstanceState?.getString(STATE_EXPORTING)
-    // The control sounds and 3D audio switches save to Backtalk's settings, which are in device
+    // The control sounds and 3D audio switches save to Meridian's settings, which are in device
     // protected storage. Without this they would save to a second settings file in credential
     // protected storage, which the service moves over the real one when it starts, losing every
     // other setting.
@@ -367,7 +367,7 @@ class SoundThemesFragment : TalkbackBaseFragment() {
     @JvmField
     val PACK_TYPES = arrayOf(MIME_ZIP, "application/x-zip-compressed", "application/octet-stream")
 
-    /** The name to show for [theme]: Backtalk's own is translated. */
+    /** The name to show for [theme]: Meridian's own is translated. */
     @JvmStatic
     fun nameOf(context: Context, theme: SoundTheme): String =
       theme.manifest.name

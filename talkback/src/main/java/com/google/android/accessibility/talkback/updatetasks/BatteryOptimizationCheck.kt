@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -34,9 +34,9 @@ import com.google.android.accessibility.utils.preference.BasePreferencesActivity
 import java.util.Locale
 
 /**
- * Tells the user, once, when battery optimization could stop Backtalk. Android leaves accessibility
- * services running, but some phone makers' own battery savers stop them anyway, so Backtalk falls
- * silent after the phone sleeps until it's restarted. Only on those phones, and only while Backtalk
+ * Tells the user, once, when battery optimization could stop Meridian. Android leaves accessibility
+ * services running, but some phone makers' own battery savers stop them anyway, so Meridian falls
+ * silent after the phone sleeps until it's restarted. Only on those phones, and only while Meridian
  * isn't exempt, a notification directs the user to Initial setup to check that access.
  */
 object BatteryOptimizationCheck {

@@ -8,7 +8,7 @@
     <string name="theme_create_name_required">Εισαγάγετε ένα όνομα.</string>
     <string name="theme_create_duplicate">Υπάρχει ήδη θέμα με αυτό το όνομα. Επιλέξτε άλλο όνομα.</string>
     <string name="theme_create_save">Αποθήκευση</string>
-    <string name="theme_create_save_failed">Το SandFly δεν μπόρεσε να αποθηκεύσει το θέμα.</string>
+    <string name="theme_create_save_failed">Το Meridian δεν μπόρεσε να αποθηκεύσει το θέμα.</string>
     <string name="theme_create_discard_title">Απόρριψη αυτού του θέματος;</string>
     <string name="theme_create_discard">Απόρριψη</string>
     <string name="theme_create_keep_editing">Συνέχεια επεξεργασίας</string>

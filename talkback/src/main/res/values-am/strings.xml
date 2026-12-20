@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <resources xmlns:tools="http://schemas.android.com/tools" xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
-  <string name="talkback_service_description">SandFly ሲበራ ማያ ገጹን ሳይመለከቱ መሣሪያዎን መጠቀም እንዲችሉ የቃል ግብረመልስን ያቀርባል። ይህ ዓይነ ስውር ለሆኑ ወይም ዝቅተኛ-ዕይታ ላላቸው ሰዎች አጋዥ ሊሆን ይችላል።\n\nSandFlyን በመጠቀም ለማሰስ፦\n•  በንጥሎች መካከል ለማንቀሳቀስ ወደ ቀኝ ወይም ወደ ግራ ያንሸራትቱ\n•  አንድን ንጥል ለማግበር ሁለቴ መታ ያድርጉ\n•  ለመሸብለል በሁለት ጣቶች ይጎትቱ\n\nSandFlyን ለማጥፋት፦\n•  ማብሪያ ማጥፊያውን መታ ያድርጉት። የሆነ ቅርጽ ያያሉ። ማብሪያ ማጥፊያውን ሁለቴ መታ ያድርጉት።\n•  በማረጋገጫ መልዕክቱ ላይ እሺ የሚለውን መታ ያድርጉ። ከዚያ እሺ የሚለውን ሁለቴ መታ ያድርጉት።</string>
-  <string name="talkback_service_html_description"><![CDATA[SandFly ሲበራ ማያ ገፅን ሳይመለከቱ መሣሪያዎን መጠቀም እንዲችሉ የቃል ግብረመልስን ያቀርባል። SandFly ማያ ገፁን ለመመልከት አስቸጋሪ ለሚሆንባቸው ሁኔታዎች ወይም ሰዎች የታለመ ነው።<br><br><b>እንዴት SandFlyን መጠቀም እንደሚቻል</b><br>• በንጥሎች መካከል ለማንቀሳቀስ ወደ ቀኝ ወይም ወደ ግራ ያንሸራትቱ<br>• አንድን ንጥል ለማግበር ሁለቴ መታ ያድርጉ<br>• ለመሸብለል 2 ጣቶችን ይጎትቱ<br><b>እንዴት SandFlyን ማጥፋት እንደሚቻል</b><br>1. በቅንብሮች ውስጥ <b>SandFlyን ተጠቀም</b> የሚለውን መታ ያድርጉ። የሆነ ቅርጽ ይኖራል። ሁለቴ መታ ያድርጉት።<br>2. በማረጋገጫ መልዕክቱ ላይ <b>አቁም</b> የሚለውን መታ ያድርጉ። የሆነ ቅርጽ ይኖራል። ሁለቴ መታ ያድርጉት።]]></string>
+  <string name="talkback_service_description">Meridian ሲበራ ማያ ገጹን ሳይመለከቱ መሣሪያዎን መጠቀም እንዲችሉ የቃል ግብረመልስን ያቀርባል። ይህ ዓይነ ስውር ለሆኑ ወይም ዝቅተኛ-ዕይታ ላላቸው ሰዎች አጋዥ ሊሆን ይችላል።\n\nMeridianን በመጠቀም ለማሰስ፦\n•  በንጥሎች መካከል ለማንቀሳቀስ ወደ ቀኝ ወይም ወደ ግራ ያንሸራትቱ\n•  አንድን ንጥል ለማግበር ሁለቴ መታ ያድርጉ\n•  ለመሸብለል በሁለት ጣቶች ይጎትቱ\n\nMeridianን ለማጥፋት፦\n•  ማብሪያ ማጥፊያውን መታ ያድርጉት። የሆነ ቅርጽ ያያሉ። ማብሪያ ማጥፊያውን ሁለቴ መታ ያድርጉት።\n•  በማረጋገጫ መልዕክቱ ላይ እሺ የሚለውን መታ ያድርጉ። ከዚያ እሺ የሚለውን ሁለቴ መታ ያድርጉት።</string>
+  <string name="talkback_service_html_description"><![CDATA[Meridian ሲበራ ማያ ገፅን ሳይመለከቱ መሣሪያዎን መጠቀም እንዲችሉ የቃል ግብረመልስን ያቀርባል። Meridian ማያ ገፁን ለመመልከት አስቸጋሪ ለሚሆንባቸው ሁኔታዎች ወይም ሰዎች የታለመ ነው።<br><br><b>እንዴት Meridianን መጠቀም እንደሚቻል</b><br>• በንጥሎች መካከል ለማንቀሳቀስ ወደ ቀኝ ወይም ወደ ግራ ያንሸራትቱ<br>• አንድን ንጥል ለማግበር ሁለቴ መታ ያድርጉ<br>• ለመሸብለል 2 ጣቶችን ይጎትቱ<br><b>እንዴት Meridianን ማጥፋት እንደሚቻል</b><br>1. በቅንብሮች ውስጥ <b>Meridianን ተጠቀም</b> የሚለውን መታ ያድርጉ። የሆነ ቅርጽ ይኖራል። ሁለቴ መታ ያድርጉት።<br>2. በማረጋገጫ መልዕክቱ ላይ <b>አቁም</b> የሚለውን መታ ያድርጉ። የሆነ ቅርጽ ይኖራል። ሁለቴ መታ ያድርጉት።]]></string>
   <string name="talkback_service_summary">ንጥሎች በቃል ሲነበቡ ለመስማት ማያ ገፅ አንባቢ ይጠቀሙ</string>
-  <string name="talkback_preferences_title">የSandFly ቅንብሮች</string>
+  <string name="talkback_preferences_title">የMeridian ቅንብሮች</string>
   <string name="tts_preferences_title">ከጽሑፍ ወደ ንግግር</string>
   <string name="language_options">ቋንቋዎች</string>
   <string name="spoken_language">የተነገረ ቋንቋ</string>
@@ -13,7 +13,7 @@
   <string name="label_manager_summary_title">ብጁ መሰየሚያዎችን ያአቀናብሩ</string>
   <string name="label_manager_package_title">የ%1$s መለያዎችን ያቀናብሩ</string>
   <string name="manage_label">መሰየሚያን ያቀናብሩ</string>
-  <string name="label_manager_no_packages_message">በአሁኑ ወቅት ምንም ብጁ መሰየሚያዎች የሉም\n\n<b>ብጁ መሰየሚያዎችን እንዴት መፍጠር እንደሚቻል</b>\nወደ ያልተሰየመ ምስል ያስሱ እና ከSandFly ምናሌ መሰየሚያ ያክሉ</string>
+  <string name="label_manager_no_packages_message">በአሁኑ ወቅት ምንም ብጁ መሰየሚያዎች የሉም\n\n<b>ብጁ መሰየሚያዎችን እንዴት መፍጠር እንደሚቻል</b>\nወደ ያልተሰየመ ምስል ያስሱ እና ከMeridian ምናሌ መሰየሚያ ያክሉ</string>
   <string name="label_manager_timestamp_text">ለመጨረሻ ጊዜ የተቀየረው በ%1$s</string>
   <string name="search_mode_cancel">ፍለጋ ተሰርዟል።</string>
   <string name="notification_type_status_started">ተጀምሯል</string>
@@ -69,7 +69,7 @@
   <string name="summary_pref_allow_frequent_content_change_announcement">በማውረድ፣ የማሽከርከሪያ አቅጣጫዎችን በመከተል ላይ እና በሌሎችም ላይ ሳሉ ያሉ ዝማኔዎችን ያካትታል። ሲጠፋ አሁንም ያነሰ ተደጋጋሚነት ያላቸው ዝማኔዎችን ያገኛሉ።</string>
   <string name="title_pref_explore_by_touch">በመንካት አስስ</string>
   <string name="title_pref_category_controls">መቆጣጠሪያዎች</string>
-  <string name="title_pref_category_reduce_latency_summary">እነዚህ ቅንብሮች ማያ ገፁን ከነኩ በኋላ SandFly በፍጥነት ምላሽ እንዲሰጥ ያደርጋሉ</string>
+  <string name="title_pref_category_reduce_latency_summary">እነዚህ ቅንብሮች ማያ ገፁን ከነኩ በኋላ Meridian በፍጥነት ምላሽ እንዲሰጥ ያደርጋሉ</string>
   <string name="reset_latency_settings_title">ሁሉንም የመዘግየት ቅንብሮች ዳግም አስጀምር</string>
   <string name="title_pref_single_tap">ለማግበር አንዴ መታ ያድርጉ</string>
   <string name="summary_pref_single_tap">አንድ የተተኮረበትን ንጥል ለማግበር አንድ ጊዜ መታ ያድርጉ። ከሁለቴ መታ ማድረግ የበለጠ ፈጣን አሰሳ።</string>
@@ -77,7 +77,7 @@
   <string name="pref_punctuation_title">ሥርዓተ ነጥብን እና ምልክቶችን ተናገር</string>
   <string name="title_pref_category_manage_gestures">የጣት ሸርተቴዎች</string>
   <string name="title_pref_manage_labels">ብጁ መሰየሚያዎች</string>
-  <string name="title_pref_category_context_menu">የSandFly ምናሌ</string>
+  <string name="title_pref_category_context_menu">የMeridian ምናሌ</string>
   <string name="title_pref_category_selector_menu">የንባብ መቆጣጠሪያዎች</string>
   <string name="title_pref_category_navigation_menu">የዳሰሳ አማራጮችን አርትዕ</string>
   <string name="title_pref_manage_keyboard_shortcuts">የቁልፍ ሰሌዳ አቋራጮች</string>
@@ -87,7 +87,7 @@
   <string name="title_pref_show_tos">የአገልግሎት ውል</string>
   <string name="title_pref_show_privacy_policy">የግላዊነት መመሪያ</string>
   <string name="title_pref_category_fingerprint_touch_shortcuts">የጣት አሻራ ምልክቶች</string>
-  <string name="title_pref_category_tutorial">SandFly አጋዥ ስልጠና</string>
+  <string name="title_pref_category_tutorial">Meridian አጋዥ ስልጠና</string>
   <string name="title_pref_category_help_no_tutorial">እገዛ</string>
   <string name="title_pref_advanced_settings">የላቁ ቅንብሮች</string>
   <string name="reset_gesture_settings_title">የእጅ ምልክት ቅንብሮችን ዳግም አስጀምር</string>
@@ -105,7 +105,7 @@
   <string name="pref_verbosity_preset_change">የ%1$s ብዙ ቃል አሁን ገቢር ነው።</string>
   <string name="pref_gesture_set_entry_0">0</string>
   <string name="pref_gesture_set_entry_1">1</string>
-  <string name="keycombo_keymap_changes_instruction_title">የእርስዎን SandFly የቁልፍ ካርታ ያዘምኑ</string>
+  <string name="keycombo_keymap_changes_instruction_title">የእርስዎን Meridian የቁልፍ ካርታ ያዘምኑ</string>
   <string name="keycombo_keymap_changes_activity_content">የቁልፍ ሰሌዳ አቋራጮችን መጠቀም ለመቀጠል ወደ ቅንብሮች ይሂዱ እና ከታወቀው የቁልፍ ካርታ ወደ ነባሪው የቁልፍ ካርታ ይቀይሩ።
       &lt;br&gt;&lt;br&gt;&lt;b&gt;ነባሪው የቁልፍ ካርታ ለየት የሚያደርገው ነገር ምንድነው?&lt;/b&gt;
       &lt;br&gt;&lt;br&gt;&lt;ul&gt;&lt;li&gt;ተጨማሪ የአሰሳ እና የድር አሰሳ እርምጃዎች አሉ።&lt;/li&gt;
@@ -116,9 +116,9 @@
   <string name="keycombo_new_keymap_notification_dialog_negative_button">ቅንብሮች</string>
   <string name="keycombo_new_keymap_notification_dialog_neutral_button">የበለጠ ይወቁ</string>
   <string name="keycombo_new_keymap_notification_dialog_title_for_classic_keymap">የታወቀ የቁልፍ ካርታ ከእንግዲህ አይደገፍም</string>
-  <string name="keycombo_new_keymap_notification_dialog_message_for_classic_keymap">አሁን የSandFly ነባሪ የቁልፍ ካርታን በመጠቀም ላይ ነዎት። እንዲሁም በርካታ አዲስ ትዕዛዞች ያሉት አዲስ የተሻሻለ የቁልፍ ካርታ አለ። የእገዛ ማዕከል ውስጥ የበለጠ ይወቁ ወይም ቅንብሮች ውስጥ ወደ አዲስ የቁልፍ ካርታ ይቀይሩ።</string>
+  <string name="keycombo_new_keymap_notification_dialog_message_for_classic_keymap">አሁን የMeridian ነባሪ የቁልፍ ካርታን በመጠቀም ላይ ነዎት። እንዲሁም በርካታ አዲስ ትዕዛዞች ያሉት አዲስ የተሻሻለ የቁልፍ ካርታ አለ። የእገዛ ማዕከል ውስጥ የበለጠ ይወቁ ወይም ቅንብሮች ውስጥ ወደ አዲስ የቁልፍ ካርታ ይቀይሩ።</string>
   <string name="keycombo_new_keymap_notification_dialog_title_for_default_keymap">የቁልፍ ካርታ ይገኛል</string>
-  <string name="keycombo_new_keymap_notification_dialog_message_for_default_keymap">አዲሱ SandFly የተሻሻለ የቁልፍ ካርታ በርካታ አዲስ ትዕዛዞችን ያክላል። የእገዛ ማዕከል ውስጥ የበለጠ ይወቁ ወይም ቅንብሮች ውስጥ ወደ አዲስ የቁልፍ ካርታ ይቀይሩ።</string>
+  <string name="keycombo_new_keymap_notification_dialog_message_for_default_keymap">አዲሱ Meridian የተሻሻለ የቁልፍ ካርታ በርካታ አዲስ ትዕዛዞችን ያክላል። የእገዛ ማዕከል ውስጥ የበለጠ ይወቁ ወይም ቅንብሮች ውስጥ ወደ አዲስ የቁልፍ ካርታ ይቀይሩ።</string>
   <string name="keycombo_warning_content_description">ስለ የአሻሻይ ቁልፍዎ ተጨማሪ መረጃ</string>
   <string name="keycombo_menu_category_select_keymap">የቁልፍ ካርታ</string>
   <string name="keycombo_menu_select_keymap">የቁልፍ ካርታን ይምረጡ</string>
@@ -126,7 +126,7 @@
   <string name="keycombo_menu_view_system_keyboard_shortcuts">የሥርዓት የቁልፍ ሰሌዳ አቋራጮችን አሳይ</string>
   <string name="keycombo_menu_choose_trigger_modifier">ቀያሪ ቁልፍ ይምረጡ</string>
   <string name="keycombo_menu_alert_title_trigger_modifier">%1$s እንደ የአሻሻይ ቁልፍዎ ጥቅል ላይ ይዋል?</string>
-  <string name="keycombo_menu_alert_message_trigger_modifier">SandFly በአሁኑ ጊዜ <xliff:g id="current_trigger_modifier" example="Alt">%1$s</xliff:g> እንደ የአሻሻይ ቁልፍ ይጠቀማል።</string>
+  <string name="keycombo_menu_alert_message_trigger_modifier">Meridian በአሁኑ ጊዜ <xliff:g id="current_trigger_modifier" example="Alt">%1$s</xliff:g> እንደ የአሻሻይ ቁልፍ ይጠቀማል።</string>
   <string name="keycombo_menu_alert_button_trigger_modifier">%1$s ተጠቀም</string>
   <string name="keycombo_menu_announce_new_trigger_modifier">ቀያሪ ቁልፉ ወደ %1$s ተቀይሯል።</string>
   <string name="keycombo_menu_announce_active_keymap">%1$s አሁን ገቢር ነው።</string>
@@ -182,12 +182,12 @@
   <string name="keycombo_menu_other_show_link_list">የአገናኞች ዝርዝር አሳይ</string>
   <string name="keycombo_menu_other_show_control_list">የመቆጣጠሪያ ዝርዝር አሳይ</string>
   <string name="keycombo_menu_other_show_table_list">የሠንጠረዦች ዝርዝር አሳይ</string>
-  <string name="keycombo_menu_other_talkback_context_menu">የSandFly ምናሌን አሳይ</string>
+  <string name="keycombo_menu_other_talkback_context_menu">የMeridian ምናሌን አሳይ</string>
   <string name="keycombo_menu_other_custom_actions">እርምጃዎችን አሳይ</string>
   <string name="keycombo_menu_other_language_options">የተጫኑ ቋንቋዎችን አሳይ</string>
   <string name="keycombo_menu_other_copy_last_spoken_phrase">መጨረሻ የተነገረውን ሐረግ ቅዳ</string>
   <string name="keycombo_menu_other_open_tts_settings">የጽሑፍ-ወደ-ንግግር ቅንብሮችን ይክፈቱ</string>
-  <string name="keycombo_menu_other_open_talkback_settings">የSandFly ቅንብሮችን ይክፈቱ</string>
+  <string name="keycombo_menu_other_open_talkback_settings">የMeridian ቅንብሮችን ይክፈቱ</string>
   <string name="keycombo_menu_other_cycle_typing_echo">የዑደት ትየባ ማሚቶ</string>
   <string name="keycombo_menu_other_show_keyboard_shortcuts_dialog">የቁልፍ ሰሌዳ አቋራጭ ዝርዝርን አሳይ</string>
   <string name="keycombo_menu_category_web">የድር አሰሳ እርምጃዎች</string>
@@ -286,7 +286,7 @@
   <string name="pref_node_desc_order_title">የንጥል ዝርዝሮች ቅደም-ተከተል</string>
   <string name="pref_time_feedback_format_title">የጊዜ ቅርጸት</string>
   <string name="title_pref_latency_reduction">መዘግየትን ቀንስ</string>
-  <string name="talkback_latency_reduction_summary">ማያ ገፁን ከነኩ በኋላ SandFly በፍጥነት ምላሽ እንዲሰጥ ያድርጉ</string>
+  <string name="talkback_latency_reduction_summary">ማያ ገፁን ከነኩ በኋላ Meridian በፍጥነት ምላሽ እንዲሰጥ ያድርጉ</string>
   <string name="summary_pref_intonation">ቀጠን ባለ ድምፅ የተሰረዙ ፊደላትን ተናገር</string>
   <string name="title_pref_speech_footer">ከማንኛውም ማያ ገፅ የተደራሽነት ድምፅ መጠንን ለመቀየር በማያ ገፁ ላይ 1 ጣት ይያዙ እና ድምፅ ጨምር ወይም ድምፅ ቀንስ ቁልፍ ይጫኑ።</string>
   <string name="title_pref_vibration">የንዝረት ግብረመልስ</string>
@@ -308,11 +308,11 @@
   <string name="title_pref_log_overlay">የስህተት ማረም ምዝግብ ማስታወሻ ተደራቢን ያንቁ</string>
   <string name="title_pref_typing_confirmation">የመተየብ ዘዴ</string>
   <string name="title_pref_typing_long_tap_duration">በሚተይቡበት ጊዜ መዘግየትን ይንኩ እና ይያዙ</string>
-  <string name="message_pref_touch_explore_latency">አጭር መዘግየት SandFly የቁልፍ ሰሌዳውን ከነኩ በኋላ ቶሎ እንዲናገር ያደርጋል።\n\nመዘግየት ይምረጡ</string>
+  <string name="message_pref_touch_explore_latency">አጭር መዘግየት Meridian የቁልፍ ሰሌዳውን ከነኩ በኋላ ቶሎ እንዲናገር ያደርጋል።\n\nመዘግየት ይምረጡ</string>
   <string name="title_pref_auto_image_captioning">ራስ-ሰር መግለጫዎች</string>
   <string name="title_pref_gemini_settings">የGemini ቅንብሮች</string>
   <string name="title_pref_gemini_enabled">የGemini የድምፅ ትዕዛዞች</string>
-  <string name="title_pref_category_automatic_description_summary">ከSandFly ምናሌ \«ምስልን ግለጽ» የሚለውን ሲመርጡ ዝርዝር የሰው ሠራሽ አስተውሎት ምስል መግለጫዎችን ያግኙ።\n\nnእንዲሁም በምስል ወይም አዶ ላይ ትኩረት ሲያደርጉ ራስ ሰር መግለጫዎችን ማግኘት ይችላሉ። ራስ ሰር መግለጫዎች ከበይነመረብ ግንኙነት ውጪ ይሠራሉ።</string>
+  <string name="title_pref_category_automatic_description_summary">ከMeridian ምናሌ \«ምስልን ግለጽ» የሚለውን ሲመርጡ ዝርዝር የሰው ሠራሽ አስተውሎት ምስል መግለጫዎችን ያግኙ።\n\nnእንዲሁም በምስል ወይም አዶ ላይ ትኩረት ሲያደርጉ ራስ ሰር መግለጫዎችን ማግኘት ይችላሉ። ራስ ሰር መግለጫዎች ከበይነመረብ ግንኙነት ውጪ ይሠራሉ።</string>
   <string name="title_pref_icon_detection">ራስ-ሰር የአዶ መግለጫዎች</string>
   <string name="title_pref_image_description">ራስ-ሰር የምስል መግለጫዎች</string>
   <string name="title_pref_text_recognition">ራስ-ሰር መግለጫዎች ለጽሁፍ በምስሎች ውስጥ</string>
@@ -344,8 +344,8 @@
   <string name="summary_pref_gemini_support_disabled">Gemini ተሰናክሏል</string>
   <string name="screen_dimmed">የተደበቀ ማያ ገፅ</string>
   <string name="screen_brightness_restored">ማያ ገፅ በማሳየት ላይ</string>
-  <string name="screen_dimming_exit_instruction_line1">የSandFly ተደራሽነት አገልግሎት ማያ ገጹን ደብቆታል</string>
-  <string name="screen_dimming_exit_instruction_line2">ይህን ለመለወጥ፣ የSandFly ምናሌን ለመክፈት <xliff:g id="gesture" example="tap with 3 fingers">%1$s</xliff:g>፣ «<xliff:g id="menu item" example="show screen">%2$s</xliff:g>»ን ይምረጡ ከዚያም ሁለቴ መታ ያድርጉ።</string>
+  <string name="screen_dimming_exit_instruction_line1">የMeridian ተደራሽነት አገልግሎት ማያ ገጹን ደብቆታል</string>
+  <string name="screen_dimming_exit_instruction_line2">ይህን ለመለወጥ፣ የMeridian ምናሌን ለመክፈት <xliff:g id="gesture" example="tap with 3 fingers">%1$s</xliff:g>፣ «<xliff:g id="menu item" example="show screen">%2$s</xliff:g>»ን ይምረጡ ከዚያም ሁለቴ መታ ያድርጉ።</string>
   <string name="shortcut_title_basic_navigation">መሠረታዊ ዳሰሳ</string>
   <string name="shortcut_title_system_actions">የሥርዓት እርምጃዎች</string>
   <string name="shortcut_title_reading_control">ንባብ</string>
@@ -373,7 +373,7 @@
   <string name="shortcut_notifications">ማሳወቂያዎች</string>
   <string name="shortcut_quick_settings">ፈጣን ቅንብሮች</string>
   <string name="shortcut_show_custom_actions">ብጁ እርምጃዎችን አሳይ</string>
-  <string name="shortcut_talkback_breakout">የSandFly ምናሌን ይክፈቱ</string>
+  <string name="shortcut_talkback_breakout">የMeridian ምናሌን ይክፈቱ</string>
   <string name="shortcut_pause_or_resume_feedback">ንግግሩን ባለበት ያቁም ወይም ከቆመበት ያስቀጥሉ</string>
   <string name="shortcut_toggle_voice_feedback">ንግግርን ያብሩ ወይም ያጥፉ</string>
   <string name="shortcut_read_from_top">ከላይ ጀምሮ አንብብ</string>
@@ -387,10 +387,10 @@
   <string name="shortcut_perform_click_action">ያግብሩ</string>
   <string name="shortcut_perform_double_click_action">ድርብ ጠቅ አድርግ</string>
   <string name="shortcut_perform_long_click_action">ይንኩ እና ይያዙ</string>
-  <string name="talkback_menu_title">የSandFly ምናሌ</string>
+  <string name="talkback_menu_title">የMeridian ምናሌ</string>
   <string name="talkback_menu_close_button_text">@string/close_string</string>
   <string name="talkback_menu_more_options_text">ውቅረትን ከጨረሱ ወይም መሣሪያዎን ከከፈቱ በኋላ ተጨማሪ የምናሌ አማራጮች ይገኛሉ</string>
-  <string name="talkback_menu_title_content_description">የSandFly ምናሌ። በSandFly ምናሌ ውስጥ አማራጮችን ለመዳሰስ ወደ ቀኝ ያንሸራትቱ።\n\nወደ አጋዥ ሥልጠናው ለመመለስ፣ ማያ ገጽዎ ጠርዝ ወደ ግራ ወይም ወደ ቀኝ ለማንሸራተት 2 ጣቶችን ይጠቀሙ።</string>
+  <string name="talkback_menu_title_content_description">የMeridian ምናሌ። በMeridian ምናሌ ውስጥ አማራጮችን ለመዳሰስ ወደ ቀኝ ያንሸራትቱ።\n\nወደ አጋዥ ሥልጠናው ለመመለስ፣ ማያ ገጽዎ ጠርዝ ወደ ግራ ወይም ወደ ቀኝ ለማንሸራተት 2 ጣቶችን ይጠቀሙ።</string>
   <string name="shortcut_show_language_options">የሚነገረውን ቋንቋ ይቀይሩ</string>
   <string name="shortcut_select_next_setting">ቀጣይ የንባብ ቁጥጥር</string>
   <string name="shortcut_select_previous_setting">ቀዳሚ የንባብ ቁጥጥር</string>
@@ -464,7 +464,7 @@
   <string name="title_show_screen_search">የማያ ገፅ ፍለጋ</string>
   <string name="title_show_voice_commands">የድምፅ ትዕዛዞች</string>
   <string name="title_show_keyboard_shortcuts">የቁልፍ ሰሌዳ አቋራጮች</string>
-  <string name="talkback_show_talkback_settings">የSandFly ቅንብሮች</string>
+  <string name="talkback_show_talkback_settings">የMeridian ቅንብሮች</string>
   <string name="title_granularity_default">ነባሪ ዳሰሳ</string>
   <string name="title_action_dismiss">አስወግድ</string>
   <string name="title_action_expand">ዘርጋ</string>
@@ -482,15 +482,15 @@
   <string name="summary_granularity">በቁምፊ፣ በቃል፣ በመስመሮች እና በሌሎች አንብብ</string>
   <string name="summary_read_from_top">ከላይ ጀምሮ በማያ ገጹ ላይ ያሉትን ሁሉም ንጥሎች አንብብ</string>
   <string name="summary_read_from_current">ትኩረት ከተሰጠው ንጥል ጀምሮ በማያ ገጹ ላይ ያሉትን ሁሉም ንጥሎች አንብብ</string>
-  <string name="summary_copy_last_spoken_phrase">ጽሑፉን መለጠፍ እንዲችሉ SandFly ለቅንጥብ ሰሌዳው የተናገረውን የመጨረሻ ሐረግ ይቅዱ</string>
-  <string name="summary_spell_last_spoken_phrase">SandFly የተናገረውን የመጨረሻው ሐረግ እያንዳንዱ ፊደል ይጻፉ</string>
-  <string name="summary_repeat_last_spoken_phrase">SandFly የተናገረውን የመጨረሻ ሐረግ እንደገና ይስሙ</string>
+  <string name="summary_copy_last_spoken_phrase">ጽሑፉን መለጠፍ እንዲችሉ Meridian ለቅንጥብ ሰሌዳው የተናገረውን የመጨረሻ ሐረግ ይቅዱ</string>
+  <string name="summary_spell_last_spoken_phrase">Meridian የተናገረውን የመጨረሻው ሐረግ እያንዳንዱ ፊደል ይጻፉ</string>
+  <string name="summary_repeat_last_spoken_phrase">Meridian የተናገረውን የመጨረሻ ሐረግ እንደገና ይስሙ</string>
   <string name="summary_perform_screen_search">ይህን ጽሁፍ በማያ ገጹ ላይ ለማግኘት የፍለጋ ቃል ያስገቡ</string>
-  <string name="summary_voice_commands">SandFlyን በድምጽዎ ይቆጣጠሩ</string>
+  <string name="summary_voice_commands">Meridianን በድምጽዎ ይቆጣጠሩ</string>
   <string name="summary_show_hide_screen">በይፋዊ ቦታዎች ላይ ማያ ገጽዎን ለሌሎች እንዳይታይ ለማድረግ ማሳያውን ይደብቁ። ማያ ገጽዎን ከደበቁት በኋላ ወደ መደበኛ ሁኔታ ይመልሱት።</string>
   <string name="summary_control_speak_time">ማያ ገፁን ሲያበሩ ጊዜው ጮክ ተብሎ ይነገር እንደሆነ ይለውጡ</string>
   <string name="summary_show_keyboard_shortcuts_preferences">የቁልፍ ሰሌዳ አቋራጭ ዝርዝርን ክፈት</string>
-  <string name="summary_talkback_preferences">የSandFly ቅንብሮችን ይክፈቱ</string>
+  <string name="summary_talkback_preferences">የMeridian ቅንብሮችን ይክፈቱ</string>
   <string name="summary_system_actions">ወደ ሁሉም መተግበሪያዎች እና ፈጣን ቅንብሮች ይሂዱ</string>
   <string name="summary_tts_settings">የጽሑፍ-ወደ-ንግግር ቅንብሮችን ይክፈቱ</string>
   <string name="not_editable">አርትዖት ሊደረግበት አይችልም</string>
@@ -530,21 +530,21 @@
   <string name="summary_row">በሰንጠረዥ ውስጥ በረድፎች መካከል ይዝለሉ</string>
   <string name="summary_column">በሰንጠረዥ ውስጥ በዓምዶች መካከል ይዝለሉ</string>
   <string name="summary_granularity_default">በአንድ ጊዜ አንድ ንጥል ያንብቡ</string>
-  <string name="summary_speech_rate">SandFly በምን ያህል ፍጥነት እንደሚናገር ይለውጡ</string>
+  <string name="summary_speech_rate">Meridian በምን ያህል ፍጥነት እንደሚናገር ይለውጡ</string>
   <string name="summary_selector_menu_verbosity">ቁልፎች፣ የአጠቃቀም ማሸንቀጦች እና ሌሎችም ጮክ ተብለው እንደሚነበቡ ይለውጡ</string>
   <string name="summary_selector_menu_punctuation">ስርዓተ-ነጥብ እና ምልክቶች ጮክ ብለው የሚነበቡ መሆናቸውን ይቀይሩ</string>
   <string name="summary_language">የንግግር ቋንቋን ከሚገኝ ከጽሑፍ ወደ ንግግር ቋንቋዎች ይለውጡ</string>
   <string name="summary_sound_feedback">እርስዎ ዳሰሳ እያደረጉ እንደ እርምጃን ለማረጋገጥ ቢፕ የሚል ድምፅ ያሉ ድምጾችን ያዳምጡ</string>
   <string name="summary_vibration_feedback">እንደ ንጥልን መምረጥ ላሉ እርምጃዎች ንዝረቶች ይሰማዎት። ከመተግበሪያዎች ወይም ከሥርዓቱ በሚመጡ ንዝረቶች ላይ ተጽዕኖ አይኖረውም።</string>
   <string name="summary_hide_screen">ማያ ገፅዎን ለሌሎች እንዳይታይ ለማድረግ ማሳያውን ይደብቁ</string>
-  <string name="summary_audio_ducking">SandFly ሲናገር ሌሎች የሚጫወቱ የኦዲዮዎች ድምፅ መጠንን ይቀንሱ</string>
+  <string name="summary_audio_ducking">Meridian ሲናገር ሌሎች የሚጫወቱ የኦዲዮዎች ድምፅ መጠንን ይቀንሱ</string>
   <string name="summary_support_scroll_seq">ወደ ፊት ወይም ወደኋላ ይሸብልሉ</string>
   <string name="summary_support_change_a11y_volume">የተደራሽነት መጠን ይጨምሩ ወይም ይቀንሱ</string>
   <string name="summary_screen_overview">ማያ ገፁን በድርጊት አዝራሮች አጠቃልል</string>
   <string name="summary_screen_overview_no_actions">በማያ ገፁ ላይ የይዘቱን ማጠቃለያ ይስሙ</string>
   <string name="summary_image_caption">በተመረጠው ምስል ውስጥ ጽሁፍ እና አዶዎችን ይናገሩ</string>
   <string name="summary_typo_suggestions">ጠቋሚው በስርዓት ሆሄ ግድፈት ላይ ሲሆን ያሳያል</string>
-  <string name="summary_cache_keyboard_keys">ሲተይቡ መዘግየትን ለመቀነስ SandFly ማስታወቂያዎችን አስቀድሞ ይጭናል</string>
+  <string name="summary_cache_keyboard_keys">ሲተይቡ መዘግየትን ለመቀነስ Meridian ማስታወቂያዎችን አስቀድሞ ይጭናል</string>
   <string name="summary_cache_keyboard_keys_disabled">ይህን ባህሪ ለመጠቀም Google ጽሑፍ-ወደ-ንግግርን ይጠቀሙ</string>
   <string name="title_pref_shortcut_up">ወደ ላይ ያንሸራትቱ</string>
   <string name="title_pref_shortcut_up_xr">ሁለተኛ መዳፍ ወደ ውስጥ፣ ይቆንጥጡ እና ወደላይ ያንሸራትቱ</string>
@@ -644,7 +644,7 @@
   <string name="label_dialog_text">ለዚህ የውስጣዊ ዕይታ ስም\nእንደ ስያሜ ጥቅም ላይ የሚውለውን ጽሁፍ ያስገቡ፦ %1$s</string>
   <string name="label_dialog_edit_hint">የመሰየሚያ ጽሁፍ</string>
   <string name="label_import">ብጁ መሰየሚያዎችን ያስመጡ</string>
-  <string name="label_import_dialog_title">ብጁ መሰየሚያዎችን ወደ SandFly አስመጣ</string>
+  <string name="label_import_dialog_title">ብጁ መሰየሚያዎችን ወደ Meridian አስመጣ</string>
   <string name="label_import_dialog_message">ግጭት በሚፈጠርበት ጊዜ አሁን ያሉ መሰየሚያዎችን መሻር ወይም መዝለል ይፈልጉ እንደሆነ ይምረጡ</string>
   <string name="label_import_dialog_skip">ዝለል</string>
   <string name="label_import_dialog_override">ሻር</string>
@@ -657,7 +657,7 @@
   <string name="label_choose_app_to_import">መሰየሚያዎችን የሚያስመጡበት መተግበሪያ ይምረጡ፦</string>
   <string name="label_choose_app_to_export">መሰየሚያዎችን ወደ ውጭ የሚልኩበት መተግበሪያ ይምረጡ፦</string>
   <string name="dialog_title_dim_screen">ማያ ገፅ ይደብቁ</string>
-  <string name="dialog_message_dim_screen">ይህ ግላዊነትን ለማሻሻል ማሳያውን ያጠፋል። እንደ ማሳያውን መልሶ ለማብራት ያሉ መልዕክቶች ወይም እንደ SandFly ላሉ የተደራሽነት ባህሪያት ምናሌዎች ያለ አንዳንድ ይዘት አሁንም ድረስ ሊታይ ይችላል።</string>
+  <string name="dialog_message_dim_screen">ይህ ግላዊነትን ለማሻሻል ማሳያውን ያጠፋል። እንደ ማሳያውን መልሶ ለማብራት ያሉ መልዕክቶች ወይም እንደ Meridian ላሉ የተደራሽነት ባህሪያት ምናሌዎች ያለ አንዳንድ ይዘት አሁንም ድረስ ሊታይ ይችላል።</string>
   <string name="button_disable_all_events">ሁሉንም አሰናክል</string>
   <string name="button_enable_all_events">ሁሉንም አንቃ</string>
   <string name="dialog_title_disable_exploration">በንኪኪ ማስስ ይሰናከል?</string>
@@ -674,7 +674,7 @@
   <string name="dialog_title_diagnosis_mode">የምርመራ ሁነታ ይንቃ?</string>
   <string name="dialog_message_diagnosis_mode">የምርመራ ሁነታ ስህተት ማረምን ይረዳል።  የምርመራ ሁነታ የማያ ገፅ ይዘቶችን ወደ የስርዓት ምዝግብ ማስታወሻዎች ለመቅረጽ በ4 ጣቶች መታ የማድረግ የእጅ ምልክትን ይሽራል።  የማያ ገፅ ይዘቶች የግል መረጃን ሊያካትቱ ይችላሉ። \n\n የምርመራ ሁነታን ማንቃት ይፈልጋሉ?</string>
   <string name="title_request_phone_permission">የስልክ መዳረሻ ይፈቀድ?</string>
-  <string name="message_request_phone_permission">ይህ ጥሪ ላይ በሚሆኑበት ጊዜ SandFly ማስታወቂያዎችን እንዲቀንስ ይረዳዋል</string>
+  <string name="message_request_phone_permission">ይህ ጥሪ ላይ በሚሆኑበት ጊዜ Meridian ማስታወቂያዎችን እንዲቀንስ ይረዳዋል</string>
   <string name="continue_button">ቀጥል</string>
   <string name="links">አገናኞች</string>
   <string name="start_of_page">ቀዳሚ %1$s የለም</string>
@@ -729,7 +729,7 @@
   <string name="title_pref_selector_audio_focus">ኦዲዮን ማፈን</string>
   <string name="title_pref_support_scroll_seq">ሸብልል</string>
   <string name="title_pref_a11y_volume">የተደራሽነት መጠን</string>
-  <string name="message_pref_touch_focus_latency">አጭር መዘግየት SandFly ማያ ገፁን ከነኩ በኋላ ቶሎ እንዲናገር ያደርጋል</string>
+  <string name="message_pref_touch_focus_latency">አጭር መዘግየት Meridian ማያ ገፁን ከነኩ በኋላ ቶሎ እንዲናገር ያደርጋል</string>
   <string name="message_pref_typing_method_prefix">በሚተይቡበት ጊዜ ለዝቅተኛው መዘግየት፣ «ማንኛውንም ቁልፍ ለመምረጥ ጣትዎን ይያዙ እና ከዚያም ያንሱ» የሚለውን ይምረጡ</string>
   <string name="title_pref_talkback_speech_rate">የንግግር ፍጥነት</string>
   <string name="title_pref_selector_adjustable_widget_slider">ተንሸራታቹን አስተካክል</string>
@@ -758,13 +758,13 @@
   <string name="msg_matches_found">{matches,plural, =0{በዚህ ማያ ገፅ ላይ ምንም ተዛማጆች የሉም}=1{# ተዛማጅ}one{# ተዛማጅ}other{# ተዛማጆች}}</string>
   <string name="msg_no_matches">በዚህ ማያ ገፅ ላይ ምንም ተዛማጆች የሉም</string>
   <string name="dialog_title_continuous_reading_mode">ቀጣይነት ያለው ንባብ እንዴት እንደሚሰራ</string>
-  <string name="dialog_message_continuous_reading_mode">«ከላይ አንብብ» ወይም «ከተተኮረው ንጥል ጀምሮ አንብብ» ከመረጡ በኋላ አሁንም ጽሑፉ እየተነበበ ሳለ ወደ ቀዳሚው ወይም ቀጣዩ ንጥል መሄድ ይችላሉ። ይህ በቀላሉ ወደኋላ እንዲመለሱ ወይም ወደፊት እንዲዘልሉ ያስችልዎታል።\n\nSandFly በሚናገርበት ጊዜ የድምጹን መጠን ለማስተካከል ድምፅ ጨምር ወይም ድምፅ ቀንስ የሚለውን ቁልፍ ይጫኑ።</string>
+  <string name="dialog_message_continuous_reading_mode">«ከላይ አንብብ» ወይም «ከተተኮረው ንጥል ጀምሮ አንብብ» ከመረጡ በኋላ አሁንም ጽሑፉ እየተነበበ ሳለ ወደ ቀዳሚው ወይም ቀጣዩ ንጥል መሄድ ይችላሉ። ይህ በቀላሉ ወደኋላ እንዲመለሱ ወይም ወደፊት እንዲዘልሉ ያስችልዎታል።\n\nMeridian በሚናገርበት ጊዜ የድምጹን መጠን ለማስተካከል ድምፅ ጨምር ወይም ድምፅ ቀንስ የሚለውን ቁልፍ ይጫኑ።</string>
   <string name="always_show_this_message_label">ይህን መልዕክት ሁልጊዜ አሳይ</string>
-  <string name="dialog_title_voice_commands">SandFlyን ለመቆጣጠር የድምፅ ትዕዛዞችን ይጠቀሙ</string>
-  <string name="dialog_message_voice_commands">ሊሏቸው የሚችሏቸው አንዳንድ ነገሮች እነሆ፦\n\n• ቅዳ\n• ትኩረት ከተሰጠው ንጥል ጀምሮ አንብብ\n• [አስቀምጥ]ን ያግኙ\n• [በፍጥነት] ተናገር\n• የSandFly ቅንብሮች\n\nለሁሉም የድምፅ ትዕዛዞች ዝርዝር «<xliff:g id="voice_help_cmd" example="help">%1$s</xliff:g>» ይበሉ</string>
+  <string name="dialog_title_voice_commands">Meridianን ለመቆጣጠር የድምፅ ትዕዛዞችን ይጠቀሙ</string>
+  <string name="dialog_message_voice_commands">ሊሏቸው የሚችሏቸው አንዳንድ ነገሮች እነሆ፦\n\n• ቅዳ\n• ትኩረት ከተሰጠው ንጥል ጀምሮ አንብብ\n• [አስቀምጥ]ን ያግኙ\n• [በፍጥነት] ተናገር\n• የMeridian ቅንብሮች\n\nለሁሉም የድምፅ ትዕዛዞች ዝርዝር «<xliff:g id="voice_help_cmd" example="help">%1$s</xliff:g>» ይበሉ</string>
   <string name="start_voice_command">የድምፅ ትዕዛዞችን ይጠቀሙ</string>
-  <string name="dialog_title_pass_through_mode">የሥርዓቱን ምልክቶች ለመጠቀም የSandFly ምልክቶችን ይዝለሉ</string>
-  <string name="dialog_message_pass_through_mode">ቃጭል ሲሰሙ በSandFly የማይደገፍ የስርዓት ምልክትን መጠቀም ይችላሉ። ይህ በምልክት ማለፍ በመባል ይታወቃል።</string>
+  <string name="dialog_title_pass_through_mode">የሥርዓቱን ምልክቶች ለመጠቀም የMeridian ምልክቶችን ይዝለሉ</string>
+  <string name="dialog_message_pass_through_mode">ቃጭል ሲሰሙ በMeridian የማይደገፍ የስርዓት ምልክትን መጠቀም ይችላሉ። ይህ በምልክት ማለፍ በመባል ይታወቃል።</string>
   <string name="dialog_title_voice_input_download">የድምፅ ግቤት ለመጠቀም Gboard ያዘምኑ</string>
   <string name="dialog_message_voice_input_download">በ2-ጣት ሁለቴ መታ ማድረግ አሁን Gboard ገቢር በሚሆንበት ጊዜ የድምፅ ግቤትን ማብራት ይችላል። ይህን ምልክት ለመጠቀም Gboardን ወደ የቅርብ ጊዜ ሥሪት ያዘምኑ።</string>
   <string name="label_update_gboard">Google Play ውስጥ ያዘምኑ</string>
@@ -777,7 +777,7 @@
   <string name="screen_search_hint_type_search_controls">የፍለጋ መቆጣጠሪያዎች</string>
   <string name="screen_search_hint_type_search_tables">ሠንጠረዦችን ይፈልጉ</string>
   <string name="talkback_notification_channel_name">@string/talkback_label</string>
-  <string name="talkback_notification_channel_description">የSandFly የማሳወቂያ ሰርጥ</string>
+  <string name="talkback_notification_channel_description">የMeridian የማሳወቂያ ሰርጥ</string>
   <string name="speech_pitch_maximum">በጣም ከፍተኛ የንግግር መጠቆሚያ</string>
   <string name="speech_pitch_minimum">በጣም ዝቅተኛ የንግግር መጠቆሚያ</string>
   <string name="reset_speech_rate_and_pitch">የንግግር መጠን እና መጠቆሚያን ዳግም አስጀምር</string>
@@ -791,12 +791,12 @@
   <string name="adjust_granularity_hint">%1$s በ%2$s ለማንበብ</string>
   <string name="adjust_typo_hint">ለአስተያያት ጥቆማዎች %1$s።</string>
   <string name="use_action_hint">እርምጃውን ለማከናወን ሁለቴ መታ ያድርጉ</string>
-  <string name="no_adjust_setting_gesture">ይህንን ለመጠቀም፣ ወደ SandFly ቅንብሮች ይሂዱ እና ምልክትን ለ«<xliff:g example="selected setting next action">%1$s</xliff:g>» ያክሉ</string>
-  <string name="no_navigate_typo_gesture">ይህን ለመጠቀም ወደ SandFly ቅንብሮች ይሂዱ እና ለፊደል ማረም ምልክት ያክሉ</string>
+  <string name="no_adjust_setting_gesture">ይህንን ለመጠቀም፣ ወደ Meridian ቅንብሮች ይሂዱ እና ምልክትን ለ«<xliff:g example="selected setting next action">%1$s</xliff:g>» ያክሉ</string>
+  <string name="no_navigate_typo_gesture">ይህን ለመጠቀም ወደ Meridian ቅንብሮች ይሂዱ እና ለፊደል ማረም ምልክት ያክሉ</string>
   <string name="use_spelling_suggestion_hint">ጽሑፍን ለመተካት ሁለቴ መታ ያድርጉ</string>
   <string name="screen_search_keyword_hint">ቁልፍ ቃል %1$s ነው</string>
-  <string name="screen_search_no_keyword_hint">እስካሁን ምንም ቁልፍ ቃል የለም። አዲስ ፍለጋ ለመጀመር በ3 ጣቶች መታ አድርገው ይያዙ ወይም ከSandFly ምናሌ የቀጥታ ፍለጋ ይክፈቱ።</string>
-  <string name="screen_search_no_keyword_hint_pre_r">እስካሁን ምንም ቁልፍ ቃል የለም። አዲስ ፍለጋ ለመጀመር ወደ ግራ ያንሸራትቱ ከዚያ ወደታች ወይም ከSandFly ምናሌ የቀጥታ ፍለጋ ይክፈቱ።</string>
+  <string name="screen_search_no_keyword_hint">እስካሁን ምንም ቁልፍ ቃል የለም። አዲስ ፍለጋ ለመጀመር በ3 ጣቶች መታ አድርገው ይያዙ ወይም ከMeridian ምናሌ የቀጥታ ፍለጋ ይክፈቱ።</string>
+  <string name="screen_search_no_keyword_hint_pre_r">እስካሁን ምንም ቁልፍ ቃል የለም። አዲስ ፍለጋ ለመጀመር ወደ ግራ ያንሸራትቱ ከዚያ ወደታች ወይም ከMeridian ምናሌ የቀጥታ ፍለጋ ይክፈቱ።</string>
   <string name="suggestions_window_available">የአስተያየት ጥቆማዎች ይገኛሉ</string>
   <string name="suggestions_window_available_with_gesture">የአስተያየት ጥቆማዎች ይገኛሉ። %1$s ዘንድ ለመድረስ</string>
   <string name="heads_up_window_available">ማሳወቂያ ይገኛል</string>
@@ -810,25 +810,25 @@
   <string name="training_finish_button">ጨርስ</string>
   <string name="training_navigate_up">ወደ ላይ አስስ</string>
   <string name="training_tip">ጠቃሚ ምክር</string>
-  <string name="tv_training_overview_step_title">SandFly እንዴት እንደሚሠራ</string>
-  <string name="tv_training_overview_step_summary">SandFly በGoogle TalkBack ላይ የተመሠረተ የማያ ገጽ አንባቢ ነው። ማያ ገፁን ሳይመለከቱ መሣሪያዎን መጠቀም እንዲችሉ የማያ ገፁ ላይ ያለውን ጽሁፍ ጮክ ብሎ ያነብባል እና ለእርስዎ የቃል ግብረመልስ ይሰጥዎታል።\n\nSandFly ሲበራ በማያ ገፁ ላይ የተመረጠ ንጥል አንዳንድ ጊዜ ተጨማሪ መረጃ ወይም ዓውድ ታክሎበት ጮክ ተብሎ ይነገራል።\n\nለመቀጠል ምረጥን ይጫኑ። የምረጥ አዝራሩ የሚገኘው በአቅጣጫዊ ሰሌዳው መሃል ላይ ነው፣ ይህም በርቀት መቆጣጠሪያዎ አናት ላይ ያለው ትልቁ ክብ አዝራር ነው።</string>
+  <string name="tv_training_overview_step_title">Meridian እንዴት እንደሚሠራ</string>
+  <string name="tv_training_overview_step_summary">Meridian በGoogle TalkBack ላይ የተመሠረተ የማያ ገጽ አንባቢ ነው። ማያ ገፁን ሳይመለከቱ መሣሪያዎን መጠቀም እንዲችሉ የማያ ገፁ ላይ ያለውን ጽሁፍ ጮክ ብሎ ያነብባል እና ለእርስዎ የቃል ግብረመልስ ይሰጥዎታል።\n\nMeridian ሲበራ በማያ ገፁ ላይ የተመረጠ ንጥል አንዳንድ ጊዜ ተጨማሪ መረጃ ወይም ዓውድ ታክሎበት ጮክ ተብሎ ይነገራል።\n\nለመቀጠል ምረጥን ይጫኑ። የምረጥ አዝራሩ የሚገኘው በአቅጣጫዊ ሰሌዳው መሃል ላይ ነው፣ ይህም በርቀት መቆጣጠሪያዎ አናት ላይ ያለው ትልቁ ክብ አዝራር ነው።</string>
   <string name="tv_training_remote_step_title">የርቀት መቆጣጠሪያዎን መጠቀም</string>
   <string name="tv_training_remote_step_summary">በርቀት መቆጣጠሪያዎ አናት ላይ የሚገኘውን ባለክብ ቅርጽ የአቅጣጫ አዝራርን በመጠቀም በማያ ገጹ ዙሪያ ይንቀሳቀሱ። ለመምረጥ በርቀት መቆጣጠሪያዎ አናት ላይ የሚገኘውን የአቅጣጫ አዝራሩን መሃል ይጫኑ።\n\nበስተግራ በኩል ሁለተኛው ረድፍ ውስጥ የተመለስ አዝራሩን ያገኛሉ። በስተቀኝ በኩል የድምፅ ረዳት አዝራሩን ያገኛሉ።\n\nበስተግራ በኩል ሦስተኛው ረድፍ ውስጥ የመነሻ አዝራሩን ያገኛሉ። በስተቀኝ በኩል ያለው የድምፀ-ከል አዝራር ነው።\n\nበስተግራ በኩል አራተኛው ረድፍ ውስጥ የYouTube አቋራጭን ያገኛሉ። በስተቀኝ በኩል ያለው የNetflix አቋራጭ ነው።\n\nበታችኛው ረድፍ ውስጥ ሁለት ትናንሽ አዝራሮች አሉ። የግራ አዝራሩ የማብሪያ/ማጥፊያ ቁልፍ ነው። የቀኙ የቲቪዎን የግብዓት ምናሌ ይከፍታል።\n\nየድምፅ አዝራሮቹ የሚገኙት በርቀት መቆጣጠሪያው በስተቀኝ በኩል ነው።\n\nለመቀጠል ምረጥን ይጫኑ።</string>
-  <string name="tv_training_shortcut_step_title">የSandFly አቋራጭ</string>
-  <string name="tv_training_shortcut_step_summary">የSandFly አቋራጩን ለመድረስ የታች እና የተመለስ አዝራሮቹን በአንድ ላይ ይጫኑ እና ለ3 ሰከንዶች ይያዟቸው። ይህ SandFly እንዲጠፋ ወይም እንዲበራ ያደርገዋል።\n\nእንዲሁም ይህን አቋራጭ በቲቪ ቅንብሮችዎ ውስጥ መድረስ ይችላሉ።\n\nለመቀጠል ምረጥን ይጫኑ።</string>
-  <string name="new_feature_in_talkback_title">በSandFly ውስጥ አዲስ ባህሪዎች</string>
+  <string name="tv_training_shortcut_step_title">የMeridian አቋራጭ</string>
+  <string name="tv_training_shortcut_step_summary">የMeridian አቋራጩን ለመድረስ የታች እና የተመለስ አዝራሮቹን በአንድ ላይ ይጫኑ እና ለ3 ሰከንዶች ይያዟቸው። ይህ Meridian እንዲጠፋ ወይም እንዲበራ ያደርገዋል።\n\nእንዲሁም ይህን አቋራጭ በቲቪ ቅንብሮችዎ ውስጥ መድረስ ይችላሉ።\n\nለመቀጠል ምረጥን ይጫኑ።</string>
+  <string name="new_feature_in_talkback_title">በMeridian ውስጥ አዲስ ባህሪዎች</string>
   <string name="exit_tutorial_title">ግምግመው ጨርሰዋል?</string>
-  <string name="exit_tutorial_content">SandFly ቅንብሮች ውስጥ በማንኛውም ጊዜ ወደ አጋዥ ሥልጠና መመለስ ይችላሉ።</string>
-  <string name="exit_onboarding_content">በማንኛውም ጊዜ አዳዲስ ባህሪያትን በSandFly ቅንብሮች ውስጥ ለመገምገም መመለስ ይችላሉ።</string>
+  <string name="exit_tutorial_content">Meridian ቅንብሮች ውስጥ በማንኛውም ጊዜ ወደ አጋዥ ሥልጠና መመለስ ይችላሉ።</string>
+  <string name="exit_onboarding_content">በማንኛውም ጊዜ አዳዲስ ባህሪያትን በMeridian ቅንብሮች ውስጥ ለመገምገም መመለስ ይችላሉ።</string>
   <string name="keep_reviewing_tutorial_button">መገምገሙን ቀጥል</string>
-  <string name="welcome_to_updated_talkback_title">ወደ ተሻሻለው SandFly እንኳን በደህና መጡ</string>
+  <string name="welcome_to_updated_talkback_title">ወደ ተሻሻለው Meridian እንኳን በደህና መጡ</string>
   <string name="navigation_heading">አሰሳ</string>
   <string name="setting_selector_heading">የንባብ መቆጣጠሪያዎች</string>
   <string name="new_shortcut_gesture_pause_or_play_media_text">በቪዲዮ ወይም በሙዚቃ መተግበሪያ ውስጥ ሚዲያውን ባለበት ለማቆም ወይም ለማጫወት፣ በ2 ጣቶች ሁለቴ መታ ያድርጉ። አሁኑኑ ይሞክሩት።</string>
   <string name="new_shortcut_gesture_pause_or_play_media_subtext">ሌሎች መተግበሪያዎች የስልክ ጥሪን እንደመመልስ ወይም እንደ መጨረስ ላሉት ነገሮች ይህን ምልክት ሊጠቀሙበት ይችላሉ። ይህ ምልክት በሁሉም መተግበሪያዎች ላይደገፍ ይችላል።</string>
   <string name="new_shortcut_gesture_pause_media_announcement">ሚዲያ ባለበት ቆሟል ወይም እየተጫወተ ነው። ብዙውን ጊዜ ይህ የአሁኑን ቪዲዮ ወይም ሙዚቃ ባለበት ያቆማል ወይም ያጫውታል። ለመቀጠል ወደቀኝ ያንሸራትቱ።</string>
-  <string name="new_shortcut_gesture_stop_speech_text">SandFly ለጊዜው ከመናገር ለማቆም፣ በ2 ጣቶች መታ ያድርጉ።</string>
-  <string name="new_shortcut_gesture_stop_speech_announcement">የSandFly ንግግር ቆሟል። ብዙውን ጊዜ ይህ SandFly እየተናገረ ያለውን የአሁኑን ሐረግ ያቆማል። ለመቀጠል ወደቀኝ ያንሸራትቱ።</string>
+  <string name="new_shortcut_gesture_stop_speech_text">Meridian ለጊዜው ከመናገር ለማቆም፣ በ2 ጣቶች መታ ያድርጉ።</string>
+  <string name="new_shortcut_gesture_stop_speech_announcement">የMeridian ንግግር ቆሟል። ብዙውን ጊዜ ይህ Meridian እየተናገረ ያለውን የአሁኑን ሐረግ ያቆማል። ለመቀጠል ወደቀኝ ያንሸራትቱ።</string>
   <string name="new_shortcut_gesture_copy_text_text">ጽሑፍን ለመቅዳት፣ በ3 ጣቶች ሁለቴ መታ ያድርጉ።</string>
   <string name="new_shortcut_gesture_copy_text_announcement">የተቀዳ ጽሁፍ። ብዙውን ጊዜ ይህ እርስዎ የመረጡትን ጽሁፍ ይቀዳል። ለመቀጠል ወደቀኝ ያንሸራትቱ።</string>
   <string name="new_shortcut_gesture_paste_text_text">ጽሑፍን ለመለጠፍ፣ በ3 ጣቶች ሦስት ጊዜ መታ ያድርጉ።</string>
@@ -838,27 +838,27 @@
   <string name="new_shortcut_gesture_selection_mode_text">የጽሑፍ ምርጫ ሁነታን ለመጀመር ወይም ለማጠናቀቅ፣ ሁለቴ መታ ያድርጉ እና በ2 ጣቶች ይያዙ።</string>
   <string name="new_shortcut_gesture_selection_mode_on_announcement">የምርጫ ሁነታ በርቷል ወይም ጠፍቷል። ብዙውን ጊዜ ይህ በግብዓት መስክ ውስጥ ሲሆኑ የጽሑፍ መምረጫ ሁነታን ይጀምራል ወይም ያቆማል። ለመቀጠል ወደቀኝ ያንሸራትቱ።</string>
   <string name="new_shortcut_gesture_reading_menu_text">የንባብ ምናሌውን ለመጠቀም በ3 ጣቶች ወደ ግራ ወይም ወደ ቀኝ ያንሸራትቱ። እንዲሁም በ3 ጣቶች ወደ ላይ ወይም ወደ ታች ማንሸራተት ይችላሉ።</string>
-  <string name="new_shortcut_gesture_note">ማስታወሻ፦ አንዳንድ ምልክቶችዎን ብጁ አድርገዋል፣ ስለዚህ ይህ መረጃ ትክክል ላይሆን ይችላል። የእርስዎን ምልክቶች ለመገምገም፣ ወደ SandFly ቅንብሮች ይሂዱ።</string>
-  <string name="welcome_to_android11_text">SandFlyን መጠቀም ይበልጥ ፈጣን እና ቀላል ለማድረግ አዲስ የእጅ ምልክቶች ታክለዋል።\n\nበዚህ ማያ ገፅ ላይ አዲሶቹን የእጅ ምልክቶች መሞከር ይችላሉ። ይህንን መረጃ በSandFly ቅንብሮች ውስጥ በማንኛውም ጊዜ መገምገም ይችላሉ።</string>
-  <string name="new_gesture_notification_title">አዳዲስ ምልክቶች በSandFly ውስጥ</string>
-  <string name="new_gesture_notification_content">በአዲስ የእጅ ምልክቶች አማካኝነት SandFlyን እንዴት በበለጠ ፍጥነት መጠቀም እንደሚችሉ ለማወቅ መታ ያድርጉ።</string>
+  <string name="new_shortcut_gesture_note">ማስታወሻ፦ አንዳንድ ምልክቶችዎን ብጁ አድርገዋል፣ ስለዚህ ይህ መረጃ ትክክል ላይሆን ይችላል። የእርስዎን ምልክቶች ለመገምገም፣ ወደ Meridian ቅንብሮች ይሂዱ።</string>
+  <string name="welcome_to_android11_text">Meridianን መጠቀም ይበልጥ ፈጣን እና ቀላል ለማድረግ አዲስ የእጅ ምልክቶች ታክለዋል።\n\nበዚህ ማያ ገፅ ላይ አዲሶቹን የእጅ ምልክቶች መሞከር ይችላሉ። ይህንን መረጃ በMeridian ቅንብሮች ውስጥ በማንኛውም ጊዜ መገምገም ይችላሉ።</string>
+  <string name="new_gesture_notification_title">አዳዲስ ምልክቶች በMeridian ውስጥ</string>
+  <string name="new_gesture_notification_content">በአዲስ የእጅ ምልክቶች አማካኝነት Meridianን እንዴት በበለጠ ፍጥነት መጠቀም እንደሚችሉ ለማወቅ መታ ያድርጉ።</string>
   <string name="dump_node_tree_description">የዛፍ አንጓ ዛፍ በምዝግብ ማስታወሻዎች ላይ ታትሟል።</string>
   <string name="report_gesture_description">በቅርብ ጊዜ የተከናወኑ ምልክቶች እነሆ፣ እባክዎ የትኛው ምልክት የተሳሳተ እንደሆነ እና ምን እንደሚጠበቅ ሪፖርት ያድርጉ።</string>
-  <string name="update_welcome_talkback_16.1">ይህ የSandFly ዝማኔ ለመግለጫ ማያ ገፅ በተጨማሪ ቋንቋዎች እና SandFlyን ለአጠቃቀም ቀላል ለሚያደርጉት ሌሎች የጥራት ማሻሻያዎች ድጋፍን ያስተዋውቃል።\n\nበቀጣዮቹ ጥቂት ማያ ገፆች ስለእነዚህ ለውጦች የበለጠ ያውቃሉ።\n\nይህን መረጃ በኋላ ላይ SandFly ቅንብሮች &gt; SandFly ውስጥ አዳዲስ ባህሪያት ውስጥ ሊገመግሟቸው ይችላሉ።</string>
-  <string name="update_welcome_talkback_16.1_tts">ይህ የSandFly ዝማኔ ለመግለጫ ማያ ገፅ በተጨማሪ ቋንቋዎች እና SandFlyን ለአጠቃቀም ቀላል ለሚያደርጉት ሌሎች የጥራት ማሻሻያዎች ድጋፍን ያስተዋውቃል።\n\nበቀጣዮቹ ጥቂት ማያ ገፆች ስለነዚህ ለውጦች የበለጠ ያውቃሉ።\n\nይህን መረጃ በኋላ ላይ SandFly ቅንብሮች ከዚያም SandFly ውስጥ አዳዲስ ባህሪያት ውስጥ ሊገመግሟቸው ይችላሉ።</string>
+  <string name="update_welcome_talkback_16.1">ይህ የMeridian ዝማኔ ለመግለጫ ማያ ገፅ በተጨማሪ ቋንቋዎች እና Meridianን ለአጠቃቀም ቀላል ለሚያደርጉት ሌሎች የጥራት ማሻሻያዎች ድጋፍን ያስተዋውቃል።\n\nበቀጣዮቹ ጥቂት ማያ ገፆች ስለእነዚህ ለውጦች የበለጠ ያውቃሉ።\n\nይህን መረጃ በኋላ ላይ Meridian ቅንብሮች &gt; Meridian ውስጥ አዳዲስ ባህሪያት ውስጥ ሊገመግሟቸው ይችላሉ።</string>
+  <string name="update_welcome_talkback_16.1_tts">ይህ የMeridian ዝማኔ ለመግለጫ ማያ ገፅ በተጨማሪ ቋንቋዎች እና Meridianን ለአጠቃቀም ቀላል ለሚያደርጉት ሌሎች የጥራት ማሻሻያዎች ድጋፍን ያስተዋውቃል።\n\nበቀጣዮቹ ጥቂት ማያ ገፆች ስለነዚህ ለውጦች የበለጠ ያውቃሉ።\n\nይህን መረጃ በኋላ ላይ Meridian ቅንብሮች ከዚያም Meridian ውስጥ አዳዲስ ባህሪያት ውስጥ ሊገመግሟቸው ይችላሉ።</string>
   <string name="shortcut_for_dictation_title">ለድምፅ ትየባ አቋራጭ</string>
   <string name="shortcut_for_dictation_content">Gboard እየተጠቀሙ ሳለ፣ አሁን የድምፅ ትየባን ለመጀመር ወይም ለማቆም የሁለት ጣት ሁለቴ መታ ማድረግን መጠቀም ይችላሉ።
 &lt;br&gt;
 &lt;br&gt;ከGoogle Play ላይ &lt;a href=\"https://play.google.com/store/apps/details?id=com.google.android.inputmethod.latin\"&gt;የGboard&lt;/a&gt; የቅርብ ጊዜ ሥሪት እንዳለዎ ያረጋግጡ።</string>
   <string name="shortcut_for_dictation_content_without_google_play">Gboard ማያ ገፅ ላይ ሲሆን፣ አሁን በቃል ማስጻፍ ለማስጀመር የሁለት ጣት ሁለቴ መታ ማድረግን ከዚያም ለማቆም የሁለት ጣት ሁለቴ መታ ማድረግን መጠቀም ይችላሉ።</string>
   <string name="announcing_text_formatting_title">የጽሑፍ ቅርጸትን በማስተዋወቅ ላይ</string>
-  <string name="announcing_text_formatting_header">SandFly አሁን እንደ ደማቅ፣ ሰያፍ እና የጽሑፍ ቀለም ባሉ የጽሑፍ ቅርጸቶች ላይ ለውጦችን ማወጅ ይችላል። ለመጀመር፦</string>
-  <string name="announcing_text_formatting_option1">ቅርጸት ባለው ንጥል ላይ ያተኩሩ፣ የSandFly ምናሌን ይክፈቱ እና «የጽሑፍ ቅርጸትን ግለጽ» የሚለውን ይምረጡ ወይም</string>
+  <string name="announcing_text_formatting_header">Meridian አሁን እንደ ደማቅ፣ ሰያፍ እና የጽሑፍ ቀለም ባሉ የጽሑፍ ቅርጸቶች ላይ ለውጦችን ማወጅ ይችላል። ለመጀመር፦</string>
+  <string name="announcing_text_formatting_option1">ቅርጸት ባለው ንጥል ላይ ያተኩሩ፣ የMeridian ምናሌን ይክፈቱ እና «የጽሑፍ ቅርጸትን ግለጽ» የሚለውን ይምረጡ ወይም</string>
   <string name="announcing_text_formatting_option2">የቅርጸት ለውጦችን ማስታወቂያ ለሚያበራ ወይም ለሚያጠፋ የጽሑፍ ቅርጸት የንባብ መቆጣጠሪያ ያክሉ።</string>
   <string name="announcing_text_formatting_middle">ለመሞከር ዝግጁ ሲሆኑ ቅርጸት የተሠራለት ጽሑፍ ምሳሌ እነሆ፦</string>
   <string name="announcing_text_formatting_tail">ቅርጸት የተሠራለት ጽሑፍ እንዴት እንደሚተዋወቅ መለወጥ ከፈለጉ ወደ %1$s መሄድ ይችላሉ።</string>
-  <string name="text_formatting_options_settings_path">የSandFly ቅንብሮች &gt; የቃላት አጠቃቀም &gt; የጽሑፍ ቅርጸት አማራጮች</string>
-  <string name="text_formatting_options_settings_path_tts">የSandFly ቅንብሮች ከዚያም የቃላት አጠቃቀም ከዚያም የጽሑፍ ቅርጸት አማራጮች</string>
+  <string name="text_formatting_options_settings_path">የMeridian ቅንብሮች &gt; የቃላት አጠቃቀም &gt; የጽሑፍ ቅርጸት አማራጮች</string>
+  <string name="text_formatting_options_settings_path_tts">የMeridian ቅንብሮች ከዚያም የቃላት አጠቃቀም ከዚያም የጽሑፍ ቅርጸት አማራጮች</string>
   <string name="announcing_text_formatiing_sample">ይህ ጽሑፍ &lt;b&gt;ደማቅ&lt;/b&gt; ነው፣ በራስ መተማመን ያለው ጩኸት፣
 &lt;br&gt;ይህ ደግሞ &lt;u&gt;የተሰመረ&lt;/u&gt; ነው፣ ሹክሹክታ ነው አያጠራጥርም።&lt;br&gt;
 &lt;br&gt;&lt;span style=\"background-color:#f08080;\"&gt;ጽጌረዳዎች ቀይ ናቸው&lt;/span&gt;ታዋቂ፣ እውነት ነው፣
@@ -869,33 +869,33 @@
 &lt;br&gt;
 &lt;br&gt;ቀለማት ሊፈናጠቁ ይችላሉ፣ ያሸበረቀ ዕይታ፣
 &lt;br&gt;&lt;font color=\"#db372d\"&gt;ከጠንካራ ቀይ&lt;/font&gt; እስከ &lt;font color=\"#128937\"&gt;ደማቅ አረንጓዴዎች&lt;/font&gt; የተረጋጋ ውዝዋዜ።</string>
-  <string name="update_welcome_talkback_16.2">ይህ የSandFly ዝማኔ ለተጨባጭ የቁልፍ ሰሌዳዎች አዲስ «የተሻሻለ የቁልፍ ካርታ»፣ ለጽሑፍ ቅርጸት ማስታወቂያዎች ድጋፍ እና እንደገና የተነደፈ የቅንብሮች አቀማመጥን፣ SandFlyን ለመጠቀም ቀላል ለማድረግ ከሌሎች ማሻሻያዎች ጋር ያስተዋውቃል።\n\nበሚቀጥሉት ጥቂት ማያ ገጾች ላይ ስለ እነዚህ ለውጦች የበለጠ ያውቃሉ።\n\nይህን መረጃ በኋላ SandFly ቅንብሮች &gt; SandFly ውስጥ ያሉ አዳዲስ ባህሪያት ውስጥ መገምገም ይችላሉ።</string>
-  <string name="update_welcome_talkback_16.2_tts">ይህ የSandFly ዝማኔ ለተጨባጭ የቁልፍ ሰሌዳዎች አዲስ «የተሻሻለ የቁልፍ ካርታ»፣ የጽሑፍ ቅርጸት ማስታወቂያዎች ድጋፍ እና እንደገና የተነደፈ የቅንብሮች አቀማመጥን ከሌሎች ማሻሻያዎች ጋር SandFlyን ለመጠቀም ቀላል ያደርገዋል።\n\nበሚቀጥሉት ጥቂት ማያ ገጾች ላይ ስለ እነዚህ ለውጦች የበለጠ ያውቃሉ።\n\nይህን መረጃ በኋላ SandFly ቅንብሮች ከዚያ SandFly ውስጥ ያሉ አዲስ ባህሪያት ውስጥ መገምገም ይችላሉ።</string>
+  <string name="update_welcome_talkback_16.2">ይህ የMeridian ዝማኔ ለተጨባጭ የቁልፍ ሰሌዳዎች አዲስ «የተሻሻለ የቁልፍ ካርታ»፣ ለጽሑፍ ቅርጸት ማስታወቂያዎች ድጋፍ እና እንደገና የተነደፈ የቅንብሮች አቀማመጥን፣ Meridianን ለመጠቀም ቀላል ለማድረግ ከሌሎች ማሻሻያዎች ጋር ያስተዋውቃል።\n\nበሚቀጥሉት ጥቂት ማያ ገጾች ላይ ስለ እነዚህ ለውጦች የበለጠ ያውቃሉ።\n\nይህን መረጃ በኋላ Meridian ቅንብሮች &gt; Meridian ውስጥ ያሉ አዳዲስ ባህሪያት ውስጥ መገምገም ይችላሉ።</string>
+  <string name="update_welcome_talkback_16.2_tts">ይህ የMeridian ዝማኔ ለተጨባጭ የቁልፍ ሰሌዳዎች አዲስ «የተሻሻለ የቁልፍ ካርታ»፣ የጽሑፍ ቅርጸት ማስታወቂያዎች ድጋፍ እና እንደገና የተነደፈ የቅንብሮች አቀማመጥን ከሌሎች ማሻሻያዎች ጋር Meridianን ለመጠቀም ቀላል ያደርገዋል።\n\nበሚቀጥሉት ጥቂት ማያ ገጾች ላይ ስለ እነዚህ ለውጦች የበለጠ ያውቃሉ።\n\nይህን መረጃ በኋላ Meridian ቅንብሮች ከዚያ Meridian ውስጥ ያሉ አዲስ ባህሪያት ውስጥ መገምገም ይችላሉ።</string>
   <string name="new_settings_layout_title">አዲስ የቅንብሮች አቀማመጥ</string>
   <string name="new_settings_layout_text">ባህሪያትን ለማግኘት ቀላል ለማድረግ የቅንብሮች ቡድኖች ተዘምነዋል። እንዲሁም እንደ የቁልፍ ሰሌዳ ቅንብሮች ያሉ አዳዲስ የቅንብሮች ምድቦች ይገኛሉ።</string>
   <string name="split_tap_everywhere_title">በሁሉም ቦታ በሁለት መታ ያድርጉ</string>
   <string name="split_tap_everywhere_text">አሁን ንጥሎችን ለማግበር በሁሉም ቦታ የመከፋፈያ መታ ማድረጊያን መጠቀም ይችላሉ፣ ከቁልፍ ሰሌዳው ውጭም ጭምር። እሱን ለመጠቀም ማያ ገጹን በአንድ ጣት ያስሱ፣ ከዚያም የመጀመሪያውን ጣት ሳያነሱ በአሁኑ ጊዜ ትኩረት የተደረገበትን ንጥል ለማግበር በሌላ ጣት ማያ ገጹን መታ ያድርጉ።</string>
   <string name="keyboard_enhanced_keymap_title">የቁልፍ ሰሌዳ፦ የተሻሻለ የቁልፍ ካርታ</string>
-  <string name="keyboard_enhanced_keymap_text">SandFly አሁን ለአካላዊ የቁልፍ ሰሌዳዎች ከተለያዩ አዳዲስ ትዕዛዞች እና አቋራጮች ጋር «የተሻሻለ የቁልፍ ካርታ» አለው፣ ይህ ማሻሻያ በአካላዊ የቁልፍ ሰሌዳዎች ላይ ለሚተማመኑ የSandFly ተጠቃሚዎች አሰሳ እና መስተጋብርን ምቹ በማድረግ ለበለጠ ቀልጣፋ የድር አሰሳ «የአሰሳ ሁነታን» ያካትታል። <xliff:g id="settings_path">%1$s</xliff:g> ውስጥ ወደ «የተሻሻለ የቁልፍ ካርታ» መቀየር ይችላሉ።\n\nእንዲሁም የብሬይል ማሳያ የሚጠቀሙ ከሆነ ከብሬይል ማሳያዎ በቀጥታ በይዘት ውስጥ ለመጓዝ አዳዲስ የአሰሳ ሁነታ አቋራጮችን መጠቀም ይችላሉ። ይህን ለውጥ ለማስተናገድ አንዳንድ የብሬይል ማሳያ አቋራጮች ተለውጠዋል። <xliff:g id="braille_display_settings_path">%2$s</xliff:g> ውስጥ የሁሉም የብሬይል ማሳያ አቋራጮች ዝርዝር ማየት ይችላሉ።</string>
-  <string name="keyboard_shortcuts_link">የSandFly ቅንብሮች &gt; የቁልፍ ሰሌዳ አቋራጮች</string>
-  <string name="keyboard_shortcuts_link_tts">የSandFly ቅንብሮች ከዚያም የቁልፍ ሰሌዳ አቋራጮች</string>
+  <string name="keyboard_enhanced_keymap_text">Meridian አሁን ለአካላዊ የቁልፍ ሰሌዳዎች ከተለያዩ አዳዲስ ትዕዛዞች እና አቋራጮች ጋር «የተሻሻለ የቁልፍ ካርታ» አለው፣ ይህ ማሻሻያ በአካላዊ የቁልፍ ሰሌዳዎች ላይ ለሚተማመኑ የMeridian ተጠቃሚዎች አሰሳ እና መስተጋብርን ምቹ በማድረግ ለበለጠ ቀልጣፋ የድር አሰሳ «የአሰሳ ሁነታን» ያካትታል። <xliff:g id="settings_path">%1$s</xliff:g> ውስጥ ወደ «የተሻሻለ የቁልፍ ካርታ» መቀየር ይችላሉ።\n\nእንዲሁም የብሬይል ማሳያ የሚጠቀሙ ከሆነ ከብሬይል ማሳያዎ በቀጥታ በይዘት ውስጥ ለመጓዝ አዳዲስ የአሰሳ ሁነታ አቋራጮችን መጠቀም ይችላሉ። ይህን ለውጥ ለማስተናገድ አንዳንድ የብሬይል ማሳያ አቋራጮች ተለውጠዋል። <xliff:g id="braille_display_settings_path">%2$s</xliff:g> ውስጥ የሁሉም የብሬይል ማሳያ አቋራጮች ዝርዝር ማየት ይችላሉ።</string>
+  <string name="keyboard_shortcuts_link">የMeridian ቅንብሮች &gt; የቁልፍ ሰሌዳ አቋራጮች</string>
+  <string name="keyboard_shortcuts_link_tts">የMeridian ቅንብሮች ከዚያም የቁልፍ ሰሌዳ አቋራጮች</string>
   <string name="keyboard_smart_browse_mode_title">የቁልፍ ሰሌዳ፦ ዘመናዊ የአሰሳ ሁነታ</string>
-  <string name="keyboard_smart_browse_mode_text">የSandFly ዘመናዊ የአሰሳ ሁነታ ድሩን ሲያስሱ በአካላዊ የቁልፍ ሰሌዳ እንዲተይቡ ለማገዝ በአርትዖት መስክ ላይ የአሰሳ ሁነታን ያጠፋል። ከዚያም በድር ላይ ወደ አርትዖት ያልሆነ መስክ ሲዘሉ በብቃት ማሰስዎን መቀጠል እንዲችሉ መልሶ ያበራዋል። <xliff:g id="settings_path">%1$s</xliff:g> ውስጥ «ዘመናዊ የአሰሳ ሁነታ»ን ማብራት ወይም ማጥፋት ይችላሉ።</string>
-  <string name="advanced_settings_link">የSandFly ቅንብሮች &gt; የላቁ ቅንብሮች</string>
-  <string name="advanced_settings_link_tts">የSandFly ቅንብሮች ከዚያም የላቁ ቅንብሮች</string>
+  <string name="keyboard_smart_browse_mode_text">የMeridian ዘመናዊ የአሰሳ ሁነታ ድሩን ሲያስሱ በአካላዊ የቁልፍ ሰሌዳ እንዲተይቡ ለማገዝ በአርትዖት መስክ ላይ የአሰሳ ሁነታን ያጠፋል። ከዚያም በድር ላይ ወደ አርትዖት ያልሆነ መስክ ሲዘሉ በብቃት ማሰስዎን መቀጠል እንዲችሉ መልሶ ያበራዋል። <xliff:g id="settings_path">%1$s</xliff:g> ውስጥ «ዘመናዊ የአሰሳ ሁነታ»ን ማብራት ወይም ማጥፋት ይችላሉ።</string>
+  <string name="advanced_settings_link">የMeridian ቅንብሮች &gt; የላቁ ቅንብሮች</string>
+  <string name="advanced_settings_link_tts">የMeridian ቅንብሮች ከዚያም የላቁ ቅንብሮች</string>
   <string name="keyboard_tutorial_title">የቁልፍ ሰሌዳ አጋዥ ሥልጠና</string>
-  <string name="keyboard_tutorial_text">SandFly አሁን አካላዊ ቁልፍ ሰሌዳ ሲጠቀሙ ለተሻሻለው የቁልፍ ካርታ የቁልፍ ሰሌዳ አቋራጮችን እና ትዕዛዞችን እንዲማሩ ለማገዝ የተነደፈ የቁልፍ ሰሌዳ አጋዥ ሥልጠናን ያካትታል። አጋዥ ሥልጠናውን ለመድረስ ወደሚከተለው ያስሱ፦ <xliff:g id="settings_path">%1$s</xliff:g>።</string>
-  <string name="tutorial_link">የSandFly ቅንብሮች &gt; የSandFly አጋዥ ሥልጠና</string>
-  <string name="tutorial_link_tts">የSandFly ቅንብሮች ከዚያም የSandFly አጋዥ ሥልጠና</string>
+  <string name="keyboard_tutorial_text">Meridian አሁን አካላዊ ቁልፍ ሰሌዳ ሲጠቀሙ ለተሻሻለው የቁልፍ ካርታ የቁልፍ ሰሌዳ አቋራጮችን እና ትዕዛዞችን እንዲማሩ ለማገዝ የተነደፈ የቁልፍ ሰሌዳ አጋዥ ሥልጠናን ያካትታል። አጋዥ ሥልጠናውን ለመድረስ ወደሚከተለው ያስሱ፦ <xliff:g id="settings_path">%1$s</xliff:g>።</string>
+  <string name="tutorial_link">የMeridian ቅንብሮች &gt; የMeridian አጋዥ ሥልጠና</string>
+  <string name="tutorial_link_tts">የMeridian ቅንብሮች ከዚያም የMeridian አጋዥ ሥልጠና</string>
   <string name="tutorial_entry_point_title">አጋዥ ሥልጠና</string>
-  <string name="welcome_to_talkback_title">እንኳን ወደ SandFly በደህና መጡ</string>
-  <string name="talkback_is_on">SandFly በርቷል</string>
-  <string name="talkback_turn_off_description">SandFly በማያ ገፅዎ ላይ ያለ ይዘትን ጮክ ብሎ ያነባል እና አሰሳ በመሣሪያዎ ላይ የሚሠራበትን መንገድ ይለውጣል። እሱን ለማጥፋት «SandFly አጥፋ» የሚለው ላይ ለ2 ጊዜያት መታ ያድርጉ።</string>
-  <string name="turn_off_talkback">SandFly አጥፋ</string>
+  <string name="welcome_to_talkback_title">እንኳን ወደ Meridian በደህና መጡ</string>
+  <string name="talkback_is_on">Meridian በርቷል</string>
+  <string name="talkback_turn_off_description">Meridian በማያ ገፅዎ ላይ ያለ ይዘትን ጮክ ብሎ ያነባል እና አሰሳ በመሣሪያዎ ላይ የሚሠራበትን መንገድ ይለውጣል። እሱን ለማጥፋት «Meridian አጥፋ» የሚለው ላይ ለ2 ጊዜያት መታ ያድርጉ።</string>
+  <string name="turn_off_talkback">Meridian አጥፋ</string>
   <string name="tap_again_to_turn_off">ለማጥፋት እንደገና መታ ያድርጉ</string>
-  <string name="talkback_turn_off_description_pointer_and_touch">SandFly በማያ ገፅዎ ላይ ያለ ይዘትን ጮክ ብሎ ያነባል እና አሰሳ በመሣሪያዎ ላይ የሚሠራበትን መንገድ ይለውጣል። እሱን ለማጥፋት «SandFly ያጥፉ» የሚለውን ይምረጡ ወይም 2 ጊዜ መታ ያድርጉት።</string>
-  <string name="welcome_to_talkback_text">ተሽከርካሪው ሲበራ ማያ ገፁን ሳይመለከቱ መሣሪያዎን መጠቀም እንዲችሉ የቃል ግብረመልስን ያቀርባል። SandFly ማያ ገፁን ማየት ለሚቸገሩ ሰዎች አጋዥ ሊሆን ይችላል። \n\nየድምፅ መጠን ቁልፎችዎን ተጠቅመው SandFlyን በፍጥነት ማብራት ወይም ማጥፋት ከፈለጉ በSandFly ቅንብሮች &gt; SandFly አቋራጭ ውስጥ አቋራጭ ማዋቀር ይችላሉ።\n\nSandFly ሲበራ በማያ ገፁ ላይ ያለው ትኩረት የተደረገበት ንጥል ጮክ ተብሎ ይጠራል።\n\nወደ ቀኝ ማንሸራተት ወደ ቀጣዩ ንጥል ይወስዳል እና ወደ ግራ ማንሸራተት ወደ ቀዳሚው ንጥል ይወስዳል።\n\nየቀጣይ አዝራሩን ለማግኘት አሁን ያንሸራትቱ።</string>
-  <string name="welcome_to_talkback_text_tts">SandFly ማያ ገጹን ሳይመለከቱ መሣሪያዎን መጠቀም እንዲችሉ የቃል ግብረመልስን ያቀርባል። SandFly ማያ ገጹን ለማየት ለሚቸገሩ ሰዎች አጋዥ ሊሆን ይችላል። \n\nየድምጽ መጠን ቁልፎችዎን ተጠቅመው SandFlyን በፍጥነት ማብራት ወይም ማጥፋት ከፈለጉ በSandFly ቅንብሮች፣ ከዚያ በSandFly አቋራጭ ውስጥ አቋራጭን ማዋቀር ይችላሉ።\n\nSandFly ሲበራ በማያ ገጹ ላይ ያለው ትኩረት የተደረገበት ንጥል ጮክ ተብሎ ይጠራል።\n\nወደ ቀኝ ማንሸራተት ወደ ቀጣዩ ንጥል ይወስዳል እና ወደ ግራ ማንሸራተት ወደ ቀዳሚው ንጥል ይወስዳል።\n\nቀጣዩን አዝራር ለማግኘት አሁን ያንሸራትቱ።</string>
+  <string name="talkback_turn_off_description_pointer_and_touch">Meridian በማያ ገፅዎ ላይ ያለ ይዘትን ጮክ ብሎ ያነባል እና አሰሳ በመሣሪያዎ ላይ የሚሠራበትን መንገድ ይለውጣል። እሱን ለማጥፋት «Meridian ያጥፉ» የሚለውን ይምረጡ ወይም 2 ጊዜ መታ ያድርጉት።</string>
+  <string name="welcome_to_talkback_text">ተሽከርካሪው ሲበራ ማያ ገፁን ሳይመለከቱ መሣሪያዎን መጠቀም እንዲችሉ የቃል ግብረመልስን ያቀርባል። Meridian ማያ ገፁን ማየት ለሚቸገሩ ሰዎች አጋዥ ሊሆን ይችላል። \n\nየድምፅ መጠን ቁልፎችዎን ተጠቅመው Meridianን በፍጥነት ማብራት ወይም ማጥፋት ከፈለጉ በMeridian ቅንብሮች &gt; Meridian አቋራጭ ውስጥ አቋራጭ ማዋቀር ይችላሉ።\n\nMeridian ሲበራ በማያ ገፁ ላይ ያለው ትኩረት የተደረገበት ንጥል ጮክ ተብሎ ይጠራል።\n\nወደ ቀኝ ማንሸራተት ወደ ቀጣዩ ንጥል ይወስዳል እና ወደ ግራ ማንሸራተት ወደ ቀዳሚው ንጥል ይወስዳል።\n\nየቀጣይ አዝራሩን ለማግኘት አሁን ያንሸራትቱ።</string>
+  <string name="welcome_to_talkback_text_tts">Meridian ማያ ገጹን ሳይመለከቱ መሣሪያዎን መጠቀም እንዲችሉ የቃል ግብረመልስን ያቀርባል። Meridian ማያ ገጹን ለማየት ለሚቸገሩ ሰዎች አጋዥ ሊሆን ይችላል። \n\nየድምጽ መጠን ቁልፎችዎን ተጠቅመው Meridianን በፍጥነት ማብራት ወይም ማጥፋት ከፈለጉ በMeridian ቅንብሮች፣ ከዚያ በMeridian አቋራጭ ውስጥ አቋራጭን ማዋቀር ይችላሉ።\n\nMeridian ሲበራ በማያ ገጹ ላይ ያለው ትኩረት የተደረገበት ንጥል ጮክ ተብሎ ይጠራል።\n\nወደ ቀኝ ማንሸራተት ወደ ቀጣዩ ንጥል ይወስዳል እና ወደ ግራ ማንሸራተት ወደ ቀዳሚው ንጥል ይወስዳል።\n\nቀጣዩን አዝራር ለማግኘት አሁን ያንሸራትቱ።</string>
   <string name="welcome_to_talkback_page_idle_announcement">ቀጣዩን አዝራር ለማግኘት አሁን ወደ ቀኝ ያንሸራትቱ</string>
   <string name="explore_by_touch_title">ለማሰስ ጣትዎን ይጎትቱ</string>
   <string name="explore_by_touch_text">እንዲሁም ጣትዎን በመላው ማያ ገጹ ላይ በመጎተት አንድ ንጥል ላይ ማተኮር ይችላሉ።\n\nአሁን ማያ ገጹን ነክተው ቀጣይ አዝራሩን እስኪያገኙ ድረስ ወደ ታች ግራ ጥግ በመጎተት ይሞክሩት።</string>
@@ -904,7 +904,7 @@
   <string name="scrolling_item_text">በ2 ጣቶች ወደ ላይ ወይም ወደ ታች በማንሸራተት ለመሸብለል ይሞክሩ</string>
   <string name="scrolling_text_completed">ጥሩ ሠርተዋል! ወደ ማያ ገጹ ግርጌ ሸብልለዋል።\n\nየሚቀጥለውን አዝራር ለማግኘት ወደ ቀኝ ያንሸራትቱ።</string>
   <string name="system_gestures_title">በሥርዓት ምልክቶች ላይ 1 ጣት ያክሉ</string>
-  <string name="system_gestures_text">ይህ ማለት SandFlyን ሲጠቀሙ ከ1 ይልቅ በ2 ጣቶች ከታች ወደ ላይ በማንሸራተት ወደ መነሻ ማያ ገጽ መሄድ ይችላሉ ማለት ነው።\n\nእነዚህን ምልክቶች አሁን መሞከር አጋዥ ሥልጠናውን ይዘጋል። አጋዥ ሥልጠናውን እስኪያጠናቅቁ ድረስ መጠበቅ ይፈልጉ ይሆናል።</string>
+  <string name="system_gestures_text">ይህ ማለት Meridianን ሲጠቀሙ ከ1 ይልቅ በ2 ጣቶች ከታች ወደ ላይ በማንሸራተት ወደ መነሻ ማያ ገጽ መሄድ ይችላሉ ማለት ነው።\n\nእነዚህን ምልክቶች አሁን መሞከር አጋዥ ሥልጠናውን ይዘጋል። አጋዥ ሥልጠናውን እስኪያጠናቅቁ ድረስ መጠበቅ ይፈልጉ ይሆናል።</string>
   <string name="system_gestures_home_text">ወደ መነሻ ማያ ገጽ ለመሄድ፣ በ2 ጣቶች ከማያ ገጽዎ የታችኛው ክፍል ወደ ላይ ያንሸራትቱ።</string>
   <string name="system_gestures_overview_screen_text">ወደ የእርስዎ የቅርብ ጊዜ መተግበሪያዎች ለመሄድ በ2 ጣቶች ከማያ ገጽዎ ታችኛው ክፍል ወደ ላይ አንሸራትተው ይያዙ። ከዚያ ይልቀቁ። ይህ እርስዎን ወደ የአጠቃላይ ዕይታ ማያ ገጹ ይወስደዎታል።</string>
   <string name="system_gestures_back_text">ለመመለስ በግራ ወይም ቀኝ ጠርዝ ላይ ይጀምሩና ከዚያ በ2 ጣቶች ወደ የማያ ገጹ መሃል ያንሸራትቱ።</string>
@@ -912,18 +912,18 @@
   <string name="system_gestures_open_notifications_text_for_3_button_navigation">ማሳወቂያዎችን ለመክፈት በ2 ጣቶች ከማያ ገጹ አናት ወደ ታች ያንሸራትቱ። ከዚያ በ2 ጣቶች ምትኬን በማንሸራተት ማሳወቂያዎችን መዝጋት ይችላሉ።\n\nአሁን ይሞክሩት።</string>
   <string name="system_gestures_accessibility_shortcut_text">የተደራሽነት አቋራጭዎን ለመክፈት በ3 ጣቶች ከማያ ገጹ ስር ወደ ላይ ያንሸራትቱ።</string>
   <string name="adjusting_volume_title">የድምፅ መጠንን ያስተካክሉ</string>
-  <string name="adjusting_volume_head">የSandFly ንግግር የድምጽ መጠን የተደራሽነት የድምጽ መጠን ይባላል። ከሚዲያው የድምፅ መጠን ተለይቶ ለብቻ ይስተካከላል።\n\nየተደራሽነት የድምፅ መጠኑን ለማስተካከል፦</string>
+  <string name="adjusting_volume_head">የMeridian ንግግር የድምጽ መጠን የተደራሽነት የድምጽ መጠን ይባላል። ከሚዲያው የድምፅ መጠን ተለይቶ ለብቻ ይስተካከላል።\n\nየተደራሽነት የድምፅ መጠኑን ለማስተካከል፦</string>
   <string name="adjusting_volume_first_instruction">በማያ ገጹ ላይ 1 ጣትን ይያዙ</string>
   <string name="adjusting_volume_second_instruction">በሚይዙበት ጊዜ በመሣሪያዎ ጎን ላይ ድምፅ ጨምር ወይም ድምፅ ቀንስ የሚለውን ቁልፍ ይጫኑ</string>
   <string name="adjusting_volume_tail">አዲሱን የተደራሽነት የድምፅ መጠን ከጥቂት ሰከንዶች በኋላ ይሰማሉ።\n\nየተደራሽነት የድምፅ መጠኑን አሁን ለማስተካከል ይሞክሩ።</string>
   <string name="menus_title">ምናሌዎችን እና መቆጣጠሪያዎችን ይጠቀሙ</string>
-  <string name="menus_talkback_menu_text">የSandFly ምናሌው እርስዎ በብዛት ሊያስፈልጉዎት የሚችሉ ቅንብሮችን እና መቆጣጠሪያዎችን ያካትታል።\n\nበ3 ጣቶች ማያ ገጹን መታ በማድረግ የSandFly ምናሌውን አሁን ይክፈቱ።</string>
-  <string name="menus_talkback_menu_text_pre_r">የSandFly ምናሌው እርስዎ በብዛት ሊያስፈልጉዎት የሚችሉ ቅንብሮችን እና መቆጣጠሪያዎችን ያካትታል።\n\nወደ ታች ከዚያ ወደ ቀኝ በማንሸራተት የSandFly ምናሌውን አሁን ይክፈቱ።</string>
-  <string name="menus_selector_text">እነዚህ አቋራጮች እንደ አሰሳዎን ከቁምፊዎች ወደ ቃላት መቀየር ወይም የ«SandFly» የንግግር ፍጥነትን መለዋወጥ ያሉ ቅንብሮችን በፍጥነት እንዲለውጡ ሊረዱዎት ይችላሉ።\n\nየንባብ መቆጣጠሪያዎን በፍጥነት ለመቀየር በ3 ጣቶች ወደ ግራ ያንሸራትቱ ወይም በ3 ጣቶች ወደ ቀኝ ያንሸራትቱ።\n\nየ«SandFly» ምናሌን እና የንባብ መቆጣጠሪያዎችዎን በSandFly ቅንብሮች ውስጥ በኋላ ላይ ማበጀት ይችላሉ።</string>
-  <string name="menus_selector_text_pre_r">እነዚህ አቋራጮች እንደ አሰሳዎን ከቁምፊዎች ወደ ቃላት መቀየር ወይም የ«SandFly» የንግግር ፍጥነትን መለዋወጥ ያሉ ቅንብሮችን በፍጥነት እንዲለውጡ ሊረዱዎት ይችላሉ።\n\nየንባብ መቆጣጠሪያዎችዎን በፍጥነት ለመቀየር ወደ ታች ያንሸራትቱ እና ከዚያ ምትኬ ያስቀምጡ።\n\nየ«SandFly» ምናሌን እና የንባብ መቆጣጠሪያዎችዎን በSandFly ቅንብሮች ውስጥ በኋላ ላይ ማበጀት ይችላሉ።</string>
+  <string name="menus_talkback_menu_text">የMeridian ምናሌው እርስዎ በብዛት ሊያስፈልጉዎት የሚችሉ ቅንብሮችን እና መቆጣጠሪያዎችን ያካትታል።\n\nበ3 ጣቶች ማያ ገጹን መታ በማድረግ የMeridian ምናሌውን አሁን ይክፈቱ።</string>
+  <string name="menus_talkback_menu_text_pre_r">የMeridian ምናሌው እርስዎ በብዛት ሊያስፈልጉዎት የሚችሉ ቅንብሮችን እና መቆጣጠሪያዎችን ያካትታል።\n\nወደ ታች ከዚያ ወደ ቀኝ በማንሸራተት የMeridian ምናሌውን አሁን ይክፈቱ።</string>
+  <string name="menus_selector_text">እነዚህ አቋራጮች እንደ አሰሳዎን ከቁምፊዎች ወደ ቃላት መቀየር ወይም የ«Meridian» የንግግር ፍጥነትን መለዋወጥ ያሉ ቅንብሮችን በፍጥነት እንዲለውጡ ሊረዱዎት ይችላሉ።\n\nየንባብ መቆጣጠሪያዎን በፍጥነት ለመቀየር በ3 ጣቶች ወደ ግራ ያንሸራትቱ ወይም በ3 ጣቶች ወደ ቀኝ ያንሸራትቱ።\n\nየ«Meridian» ምናሌን እና የንባብ መቆጣጠሪያዎችዎን በMeridian ቅንብሮች ውስጥ በኋላ ላይ ማበጀት ይችላሉ።</string>
+  <string name="menus_selector_text_pre_r">እነዚህ አቋራጮች እንደ አሰሳዎን ከቁምፊዎች ወደ ቃላት መቀየር ወይም የ«Meridian» የንግግር ፍጥነትን መለዋወጥ ያሉ ቅንብሮችን በፍጥነት እንዲለውጡ ሊረዱዎት ይችላሉ።\n\nየንባብ መቆጣጠሪያዎችዎን በፍጥነት ለመቀየር ወደ ታች ያንሸራትቱ እና ከዚያ ምትኬ ያስቀምጡ።\n\nየ«Meridian» ምናሌን እና የንባብ መቆጣጠሪያዎችዎን በMeridian ቅንብሮች ውስጥ በኋላ ላይ ማበጀት ይችላሉ።</string>
   <string name="all_set_title">ሁሉም ዝግጁ!</string>
-  <string name="all_set_text">SandFlyን ለመጠቀም ዝግጁ ነዎት።\n\nስለሌሎች ርዕሰ ጉዳዮች አሁን ማወቅዎን ይቀጥሉ ወይም በSandFly ቅንብሮች ውስጥ ይህን መረጃ በማንኛውም ጊዜ ይገምግሙት።</string>
-  <string name="talkback_tutorial_text">አንድ ርዕሰ ጉዳይ ለመምረጥ ወደ ቀኝ ያንሸራትቱ። ምርጥ ተሞክሮን ለማግኘት ከመጀመርዎ በፊት SandFlyን ያብሩ።</string>
+  <string name="all_set_text">Meridianን ለመጠቀም ዝግጁ ነዎት።\n\nስለሌሎች ርዕሰ ጉዳዮች አሁን ማወቅዎን ይቀጥሉ ወይም በMeridian ቅንብሮች ውስጥ ይህን መረጃ በማንኛውም ጊዜ ይገምግሙት።</string>
+  <string name="talkback_tutorial_text">አንድ ርዕሰ ጉዳይ ለመምረጥ ወደ ቀኝ ያንሸራትቱ። ምርጥ ተሞክሮን ለማግኘት ከመጀመርዎ በፊት Meridianን ያብሩ።</string>
   <string name="basic_navigation_link_text">መሠረታዊ ዳሰሳ</string>
   <string name="basic_navigation_link_subtext">በንጥሎች መካከል ይንቀሳቅሱ፣ ይሸብልሉ፣ ምናሌዎችን ይጠቀሙ እና ተጨማሪ ያድርጉ</string>
   <string name="text_editing_link_text">የጽሑፍ አርትዖት</string>
@@ -933,14 +933,14 @@
   <string name="image_description_link_text">የምስል መግለጫዎች</string>
   <string name="image_description_link_subtext">የምስል መግለጫዎችን ለማግኘት ይሞክሩ</string>
   <string name="voice_commands_link_text">የድምፅ ትዕዛዞች</string>
-  <string name="voice_commands_link_subtext">SandFlyን በድምጽዎ ይቆጣጠሩ</string>
+  <string name="voice_commands_link_subtext">Meridianን በድምጽዎ ይቆጣጠሩ</string>
   <string name="screen_search_link_text">በማያ ገፅ ላይ ያግኙ</string>
   <string name="screen_search_link_subtext">በማያ ገፅ ላይ የተወሰኑ ንጥሎችን ይፈልጉ</string>
   <string name="additional_tips_link_text">የየቀኑ ተግባሮች</string>
   <string name="additional_tips_link_subtext">እንዴት ጥሪዎችን እንደሚያደርጉ፣ መልዕክቶችን እንደሚልኩ እና ሌሎችም ይወቁ</string>
   <string name="practice_gestures_link_text">የልምምድ እጅ ምልክቶች</string>
   <string name="practice_gestures_link_subtext">ምን እንደሚያደርጉ ለመረዳት የተለዩ የእጅ ምልክቶችን ይሞክሩ</string>
-  <string name="choose_tutorial_title">ከSandFly ጋር እንዴት መስተጋብር መፍጠር እንደሚፈልጉ ይምረጡ</string>
+  <string name="choose_tutorial_title">ከMeridian ጋር እንዴት መስተጋብር መፍጠር እንደሚፈልጉ ይምረጡ</string>
   <string name="touch_tutorial_button">የመንካት አጋዥ ሥልጠና</string>
   <string name="keyboard_tutorial_button">የቁልፍ ሰሌዳ አጋዥ ሥልጠና</string>
   <string name="using_text_boxes_title">የጽሑፍ ሳጥኖችን መጠቀም</string>
@@ -951,21 +951,21 @@
   <string name="basic_typing_text_text">የጽሑፍ ሣጥን ውስጥ ሲሆኑ ከማያ ገጽዎ ታች ላይ የቁልፍ ሰሌዳ ይከፈታል።</string>
   <string name="typing_text_text">የእርስዎን ጣት በቁልፍ ሰሌዳው ዙሪያ ያንቀሳቅሱት። መተየብ የሚፈልጉትን ፊደል ሲሰሙ ጣትዎን ያንሱ።\n\nከታች የጽሑፍ ሣጥኑን ለማግበር ይሞክሩና ስምዎን ይተይቡ።</string>
   <string name="other_ways_to_type_title">ለመተየብ ሌሎች መንገዶች</string>
-  <string name="other_ways_to_type_text">SandFly ውስጥ ለመተየብ ሌሎች መንገዶች አሉ። ለምሳሌ፣ ፊደል ለማስገባት ሁለቴ መታ ማድረግን መጠቀም ይችላሉ።</string>
-  <string name="basic_other_ways_to_type_text">SandFly ውስጥ ለመተየብ ሌሎች መንገዶች አሉ። ለምሳሌ፣ ፊደል ለማስገባት ሁለቴ መታ ማድረግን መጠቀም ይችላሉ። ይህን በኋላ ላይ SandFly ቅንብሮች &gt; ታይታ የቁልፍ ሰሌዳ &gt; የመተየብ ዘዴ ውስጥ መለወጥ ይችላሉ።</string>
-  <string name="basic_other_ways_to_type_text_tts">SandFly ውስጥ ለመተየብ ሌሎች መንገዶች አሉ። ለምሳሌ፣ ፊደል ለማስገባት ሁለቴ መታ ማድረግን መጠቀም ይችላሉ። ይህን በኋላ ላይ በSandFly ቅንብሮች ከዚያም ታይታ የቁልፍ ሰሌዳ ከዚያም የመተየብ ዘዴ ውስጥ መለወጥ ይችላሉ።</string>
+  <string name="other_ways_to_type_text">Meridian ውስጥ ለመተየብ ሌሎች መንገዶች አሉ። ለምሳሌ፣ ፊደል ለማስገባት ሁለቴ መታ ማድረግን መጠቀም ይችላሉ።</string>
+  <string name="basic_other_ways_to_type_text">Meridian ውስጥ ለመተየብ ሌሎች መንገዶች አሉ። ለምሳሌ፣ ፊደል ለማስገባት ሁለቴ መታ ማድረግን መጠቀም ይችላሉ። ይህን በኋላ ላይ Meridian ቅንብሮች &gt; ታይታ የቁልፍ ሰሌዳ &gt; የመተየብ ዘዴ ውስጥ መለወጥ ይችላሉ።</string>
+  <string name="basic_other_ways_to_type_text_tts">Meridian ውስጥ ለመተየብ ሌሎች መንገዶች አሉ። ለምሳሌ፣ ፊደል ለማስገባት ሁለቴ መታ ማድረግን መጠቀም ይችላሉ። ይህን በኋላ ላይ በMeridian ቅንብሮች ከዚያም ታይታ የቁልፍ ሰሌዳ ከዚያም የመተየብ ዘዴ ውስጥ መለወጥ ይችላሉ።</string>
   <string name="change_typing_preference_text">የትየባ ምርጫን ይለውጡ</string>
   <string name="moving_cursor_title">ጠቋሚውን ማንቀሳቀስ</string>
   <string name="moving_cursor_text">አንድን የጽሁፍ ሳጥን በሚያነቁ ጊዜ፣ ወደ ላይ ወይም ወደ ታች በማንሸራተት ጠቋሚውን በፊደሎች መካከል ማንቀሳቀስ ይችላሉ።\n\nከታች ባለው የጽሁፍ ሳጥን ውስጥ ይሞክሩት።</string>
-  <string name="edit_box_text">እንኳን ወደ SandFly በደህና መጡ</string>
+  <string name="edit_box_text">እንኳን ወደ Meridian በደህና መጡ</string>
   <string name="selecting_text_title">ጽሑፍን መምረጥ</string>
   <string name="selecting_text_text">በአንድ የጽሑፍ ሳጥን ውስጥ ጠቋሚውን መምረጥ ወደሚፈልጉት የጽሑፍ መጀመሪያ ይውሰዱት።\n\nየምርጫ ሁነታን ለመጀመር ሁለቴ መታ አድርገው በ2 ጣቶች ይያዙ። ከዚያ ጠቋሚውን ወደ የጽሑፉ መጨረሻ ይውሰዱት። የምርጫን ሁነታ ለመጨረስ እንደገና ሁለቴ መታ አድርገው በ2 ጣቶች ይያዙ።\n\nከታች ባለው የጽሑፍ ሣጥን ውስጥ «እንኳን በደህና መጡ» የሚለውን ቃል ለመምረጥ ይሞክሩ።</string>
-  <string name="selecting_text_text_pre_r">በአንድ የጽሑፍ ሳጥን ውስጥ ጠቋሚውን መምረጥ ወደሚፈልጉት የጽሑፍ መጀመሪያ ይውሰዱት።\n\nየSandFly ምናሌን ለመክፈት ወደ ታች ከዚያ ወደ ቀኝ ያንሸራትቱ። እርምጃዎችን ሁለቴ መታ ያድርጉ እና ከዚያ የምርጫ ሁነታን ያስጀምሩ። ጠቋሚውን ወደ ጽሑፉ መጨረሻ ያንቀሳቅሱት።\n\nእንደገና የSandFly ምናሌውን ይከፈቱ፣ ከዚያ የመምረጥ ሁነታን ለማጠናቀቅ እርምጃዎችንን ሁለቴ መታ ያድርጉ።\n\nከታች ባለው የጽሑፍ ሣጥን ውስጥ «እንኳን በደህና መጡ» የሚለውን ቃል ለመምረጥ ይሞክሩ።</string>
+  <string name="selecting_text_text_pre_r">በአንድ የጽሑፍ ሳጥን ውስጥ ጠቋሚውን መምረጥ ወደሚፈልጉት የጽሑፍ መጀመሪያ ይውሰዱት።\n\nየMeridian ምናሌን ለመክፈት ወደ ታች ከዚያ ወደ ቀኝ ያንሸራትቱ። እርምጃዎችን ሁለቴ መታ ያድርጉ እና ከዚያ የምርጫ ሁነታን ያስጀምሩ። ጠቋሚውን ወደ ጽሑፉ መጨረሻ ያንቀሳቅሱት።\n\nእንደገና የMeridian ምናሌውን ይከፈቱ፣ ከዚያ የመምረጥ ሁነታን ለማጠናቀቅ እርምጃዎችንን ሁለቴ መታ ያድርጉ።\n\nከታች ባለው የጽሑፍ ሣጥን ውስጥ «እንኳን በደህና መጡ» የሚለውን ቃል ለመምረጥ ይሞክሩ።</string>
   <string name="copy_cut_paste_title">ይቅዱ፣ ይቁረጡ እና ይለጥፉ</string>
   <string name="copy_text">ጽሁፍ ከመረጡ በኋላ በ3 ጣቶች ሁለቴ መታ በማድረግ ይቅዱት።\n\nአንድ ቃል ከዚህ በታች ባለው የጽሁፍ ሣጥን ውስጥ ለመቅዳት ይሞክሩ።</string>
   <string name="cut_paste_text">ጽሑፍን ለመቁረጥ፣ በ3 ጣቶች ሁለቴ መታ ያድርጉ እና ይያዙ።\n\nጽሑፍ ለመለጠፍ፣ በ3 ጣቶች ሦስቴ መታ ያድርጉ።\n\nአንድ ቃል ከዚህ በታች ባለው የጽሑፍ ሣጥን ውስጥ ለመቅዳት ይሞክሩ።</string>
-  <string name="copy_text_pre_r">ጽሁፍ ከመረጡ በኋላ በSandFly ምናሌው ውስጥ ሊቀዱት ይችላሉ። የSandFly ምናሌውን ለመክፈት ወደ ታች ያንሸራትቱ እና ወደ ቀኝ ያንሸራትቱ። ድርጊቶችን ሁለቴ መታ ያድርጉና ከዚያ ይቅዱ።\n\nከታች ባለው የጽሁፍ ሳጥን ውስጥ አንድ ቃል ለመቅዳት ይሞክሩ።</string>
-  <string name="cut_paste_text_pre_r">ጽሑፍን ለመቁረጥ ወይም ለመለጠፍ የSandFly ምናሌውን ይክፈቱ እና ድርጊቶችን ሁለቴ መታ ያድርጉ።\n\nአንድ ቃል ከዚህ በታች ባለው የጽሑፍ ሣጥን ውስጥ ለመቅዳት ይሞክሩ።</string>
+  <string name="copy_text_pre_r">ጽሁፍ ከመረጡ በኋላ በMeridian ምናሌው ውስጥ ሊቀዱት ይችላሉ። የMeridian ምናሌውን ለመክፈት ወደ ታች ያንሸራትቱ እና ወደ ቀኝ ያንሸራትቱ። ድርጊቶችን ሁለቴ መታ ያድርጉና ከዚያ ይቅዱ።\n\nከታች ባለው የጽሁፍ ሳጥን ውስጥ አንድ ቃል ለመቅዳት ይሞክሩ።</string>
+  <string name="cut_paste_text_pre_r">ጽሑፍን ለመቁረጥ ወይም ለመለጠፍ የMeridian ምናሌውን ይክፈቱ እና ድርጊቶችን ሁለቴ መታ ያድርጉ።\n\nአንድ ቃል ከዚህ በታች ባለው የጽሑፍ ሣጥን ውስጥ ለመቅዳት ይሞክሩ።</string>
   <string name="edit_box_hint_paste_text">ጽሁፍ እዚህ ይለጥፉ</string>
   <string name="typo_correction_title">የእርማት ንባብ</string>
   <string name="typo_correction_text">በጽሑፍ ሣጥን ውስጥ የፊደል አጻጻፍ ወይም ሰዋሰውን ለመፈተሽ ማረምን መጠቀም ይችላሉ።\n\nእሱን ለመሞከር ከዚህ በታች ባለው የጽሑፍ ሳጥን ላይ ያተኩሩ፣ እሱም የፊደል አጻጻፍ ስህተቶችን ይይዛል። ከዚያ፣ «አርም» የሚለውን እስኪያገኙ ድረስ በ3 ጣቶች ወደ ቀኝ ያንሸራትቱ።</string>
@@ -1008,9 +1008,9 @@
   <string name="container_item_subtext_pre_r">ወደ ቀጣዩ መያዣ ለመሄድ ወደ ታች ያንሸራትቱ</string>
   <string name="container_item_exit_subtext_pre_r">ከዚህ መያዣ ለመውጣት ወደ ታች ያንሸራትቱ</string>
   <string name="voice_commands_title">የድምፅ ትዕዛዞች</string>
-  <string name="voice_commands_text">በፍጥነት SandFlyን ለመቆጣጠር የእርስዎን ድምፅ መጠቀም ይችላሉ።\n\nለምሳሌ፣ ዳሰሳን ለመለወጥ ትዕዛዝ ይናገሩ፣ ወደ ቀጣዩ ርዕስ ይዝለሉ፣ ጽሁፍ ይቅዱ እና ተጨማሪ ያድርጉ።\n\nአሁኑኑ ለመሞከር ወደ ቀኝ ከዚያ ወደ ላይ ያንሸራትቱ።</string>
+  <string name="voice_commands_text">በፍጥነት Meridianን ለመቆጣጠር የእርስዎን ድምፅ መጠቀም ይችላሉ።\n\nለምሳሌ፣ ዳሰሳን ለመለወጥ ትዕዛዝ ይናገሩ፣ ወደ ቀጣዩ ርዕስ ይዝለሉ፣ ጽሁፍ ይቅዱ እና ተጨማሪ ያድርጉ።\n\nአሁኑኑ ለመሞከር ወደ ቀኝ ከዚያ ወደ ላይ ያንሸራትቱ።</string>
   <string name="using_screen_search_title">የቀጥታ ፍለጋን በመጠቀም ላይ</string>
-  <string name="using_screen_search_text">የቀጥታ ፍለጋ ባህሪው በማያ ገፅ ላይ የተወሰነ ይዘት እንዲፈልጉ ይፈቅድልዎታል።\n\nእሱን ለመሞከር፣ በ3 ጣቶች መታ በማድረግ የSandFly ምናሌን ይክፈቱ እና በምናሌው ውስጥ «የቀጥታ ፍለጋ» የሚለውን ያግኙ። ያን ጽሑፍ በማያ ገፁ ላይ ለማግኘት እንደ «ቀጣይ» ያለ ቁልፍ ቃል ይተይቡ።\n\nየሚቀጥለውን አዝራር ለማግኘት አሁን «ቀጣይ» የሚለውን ለመፈለግ ይሞክሩ።</string>
+  <string name="using_screen_search_text">የቀጥታ ፍለጋ ባህሪው በማያ ገፅ ላይ የተወሰነ ይዘት እንዲፈልጉ ይፈቅድልዎታል።\n\nእሱን ለመሞከር፣ በ3 ጣቶች መታ በማድረግ የMeridian ምናሌን ይክፈቱ እና በምናሌው ውስጥ «የቀጥታ ፍለጋ» የሚለውን ያግኙ። ያን ጽሑፍ በማያ ገፁ ላይ ለማግኘት እንደ «ቀጣይ» ያለ ቁልፍ ቃል ይተይቡ።\n\nየሚቀጥለውን አዝራር ለማግኘት አሁን «ቀጣይ» የሚለውን ለመፈለግ ይሞክሩ።</string>
   <string name="screen_search_navigation_title">በቀጥታ ፍለጋ ያስሱ</string>
   <string name="screen_search_navigation_text">ውጤት ከመረጡ በኋላ ከቀጥታ ፍለጋ በተለያዩ የፍለጋ ውጤቶች መካከል በፍጥነት መንቀሳቀስ ይችላሉ።\n\nይህን ለማድረግ በ3 ጣቶች ወደ ግራ ወይም ቀኝ በማንሸራተት የንባብ መቆጣጠሪያዎችን ይጠቀሙ እና የቀጥታ ፍለጋ የሚባለውን ንጥል ያግኙ።\n\nአሁን ይሞክሩት። ከታች ያሉት የ3 አዝራሮች ዝርዝር ነው፣ ሁሉም «እርምጃ» የሚለውን ጽሑፍ ይይዛሉ። የቀጥታ ፍለጋን በመጠቀም «እርምጃ»ን ይፈልጉ፣ ከዚያም በእነሱ መካከል ለመንቀሳቀስ በቀጥታ ፍለጋ ያስሱ።</string>
   <string name="screen_search_action_button_1_text">እርምጃ 1</string>
@@ -1023,40 +1023,40 @@
   <string name="sending_messages_text">መልዕክት ለመላክ ወደ መነሻ ማያ ገጽዎ ይሂዱ እና የመልዕክት መላኪያ መተግበሪያ ያግኙ</string>
   <string name="sending_message_tips">እንዲሁም Google ረዳት ወደ አንድ ዕውቂያ ወይም ቁጥር መልዕክት እንዲልክ መጠየቅ ይችላሉ</string>
   <string name="checking_notifications_title">ማሳወቂያዎችን መፈተሽ</string>
-  <string name="checking_notifications_text_head">አዲስ ማሳወቂያ ሲደርስዎት SandFly ይናገራል።</string>
+  <string name="checking_notifications_text_head">አዲስ ማሳወቂያ ሲደርስዎት Meridian ይናገራል።</string>
   <string name="checking_notifications_step_one">መጀመሪያ ማሳወቂያውን ለመድረስ በ4 ጣቶች ወደ ታች ያንሸራትቱ።</string>
   <string name="checking_notifications_step_two">ከዚያ በማሳወቂያው ውስጥ ለመዳሰስ ወደ ግራ ወይም ቀኝ ያንሸራትቱ።</string>
   <string name="checking_notifications_text_tail">በቅንብሮች &gt; ማሳወቂያዎች ውስጥ የትኛዎቹ መተግበሪያዎች ማሳወቂያ እንደበራላቸው ማጣራት ይችላሉ።</string>
   <string name="checking_notifications_text_tail_tts">በቅንብሮች ከዚያ ማሳወቂያዎች ውስጥ የትኛዎቹ መተግበሪያዎች ማሳወቂያ እንደበራላቸው ማጣራት ይችላሉ።</string>
   <string name="checking_notifications_tips">የማሳወቂያ ታሪክዎን ለመፈተሽ በማያ ገጽዎ አናት ላይ በ2 ጣቶች ወደ ታች ያንሸራትቱ</string>
   <string name="image_description_playground_title">የምስል መግለጫዎችን ለማግኘት ይሞክሩ</string>
-  <string name="image_description_playground_content_one">በአንድ ምስል ላይ በሚያተኩሩበት ጊዜ SandFly ምናሌን ይክፈቱ እና «ምስልን ግለፅ» የሚለውን ይምረጡ።\n\nከታች አንድ ፎቶ አለ። ለእሱ መግለጫ ለማግኘት ይሞክሩ።</string>
-  <string name="image_description_playground_content_two">በማንኛውም ጊዜ SandFly ቅንብሮች &gt; ራስ-ሰር መግለጫዎች ውስጥ የምስል መግለጫ ቅንብሮችን መለወጥ ይችላሉ።</string>
-  <string name="image_description_playground_content_two_tts">በማንኛውም ጊዜ SandFly ቅንብሮች ከዚያም ራስ-ሰር መግለጫዎች ውስጥ የምስል መግለጫ ቅንብሮችን መለወጥ ይችላሉ።</string>
-  <string name="image_description_sample_image_content_description">የናሙና ምስል፤ SandFly ምናሌን ለመክፈት በ3 ጣቶች መታ ያድርጉ እና መግለጫ ለማዳመጥ «ምስልን ግለጽ» የሚለውን ይምረጡ።</string>
+  <string name="image_description_playground_content_one">በአንድ ምስል ላይ በሚያተኩሩበት ጊዜ Meridian ምናሌን ይክፈቱ እና «ምስልን ግለፅ» የሚለውን ይምረጡ።\n\nከታች አንድ ፎቶ አለ። ለእሱ መግለጫ ለማግኘት ይሞክሩ።</string>
+  <string name="image_description_playground_content_two">በማንኛውም ጊዜ Meridian ቅንብሮች &gt; ራስ-ሰር መግለጫዎች ውስጥ የምስል መግለጫ ቅንብሮችን መለወጥ ይችላሉ።</string>
+  <string name="image_description_playground_content_two_tts">በማንኛውም ጊዜ Meridian ቅንብሮች ከዚያም ራስ-ሰር መግለጫዎች ውስጥ የምስል መግለጫ ቅንብሮችን መለወጥ ይችላሉ።</string>
+  <string name="image_description_sample_image_content_description">የናሙና ምስል፤ Meridian ምናሌን ለመክፈት በ3 ጣቶች መታ ያድርጉ እና መግለጫ ለማዳመጥ «ምስልን ግለጽ» የሚለውን ይምረጡ።</string>
   <string name="practice_gestures_title">የልምምድ እጅ ምልክቶች</string>
   <string name="practice_keyboard_gestures_title">የቁልፍ ሰሌዳ አቋራጮችን ይለማመዱ</string>
   <string name="pref_gesture_set_key_title">የምልክት ስብስብ</string>
-  <string name="practice_gestures_text">የእጅ ምልክቶች ምን እንደሚያደርጉ ለማዳመጥ በዚህ ማያ ገፅ ላይ ማንኛውም የSandFly እጅ ምልክትን ይሞክሩ።\n\nማያ ገጹን በ2 ጣቶች መታ ያድርጉት። በ2፣ በ3 ወይም በ4 ጣቶች አንድ ጊዜ፣ ሁለት ጊዜ ወይም ሦስት ጊዜ መታ በማድረግ መለማመድዎን ይቀጥሉ።\n\nበተጨማሪ ሁለቴ መታ ማድረግ እና በ2፣ በ3 ወይም በ4 ጣቶች መያዝ ይችላሉ።</string>
-  <string name="practice_gestures_text_pre_r">የእጅ ምልክቶች ምን እንደሚያደርጉ ለማዳመጥ በዚህ ማያ ገፅ ላይ ማንኛውም የSandFly እጅ ምልክትን ይሞክሩ።\n\nሁለት በጣት ጠረግ ማድረጎች ቀጥ ያለ ማዕዘን የሚፈጥር ማንኛውም የእጅ ምልክትን ይሞክሩ። ለምሳሌ፣ መሃል ላይ ጣትዎን ሳያነሱ ወደ ታች ከዚያ ወደ ቀኝ ያንሸራትቱ።</string>
-  <string name="practice_keyboard_gestures_text">የሚያደርገውን ለመስማት የአካላዊ ቁልፍ ሰሌዳ ቁልፍ ወይም የቁልፍ ጥምርን ይጫኑ። ለመውጣት Ctrl + W ወይም ዝለልን ይጫኑ።\n\nእንዲሁም የSandFly ምልክቶችን እዚህ መለማመድ ይችላሉ።</string>
+  <string name="practice_gestures_text">የእጅ ምልክቶች ምን እንደሚያደርጉ ለማዳመጥ በዚህ ማያ ገፅ ላይ ማንኛውም የMeridian እጅ ምልክትን ይሞክሩ።\n\nማያ ገጹን በ2 ጣቶች መታ ያድርጉት። በ2፣ በ3 ወይም በ4 ጣቶች አንድ ጊዜ፣ ሁለት ጊዜ ወይም ሦስት ጊዜ መታ በማድረግ መለማመድዎን ይቀጥሉ።\n\nበተጨማሪ ሁለቴ መታ ማድረግ እና በ2፣ በ3 ወይም በ4 ጣቶች መያዝ ይችላሉ።</string>
+  <string name="practice_gestures_text_pre_r">የእጅ ምልክቶች ምን እንደሚያደርጉ ለማዳመጥ በዚህ ማያ ገፅ ላይ ማንኛውም የMeridian እጅ ምልክትን ይሞክሩ።\n\nሁለት በጣት ጠረግ ማድረጎች ቀጥ ያለ ማዕዘን የሚፈጥር ማንኛውም የእጅ ምልክትን ይሞክሩ። ለምሳሌ፣ መሃል ላይ ጣትዎን ሳያነሱ ወደ ታች ከዚያ ወደ ቀኝ ያንሸራትቱ።</string>
+  <string name="practice_keyboard_gestures_text">የሚያደርገውን ለመስማት የአካላዊ ቁልፍ ሰሌዳ ቁልፍ ወይም የቁልፍ ጥምርን ይጫኑ። ለመውጣት Ctrl + W ወይም ዝለልን ይጫኑ።\n\nእንዲሁም የMeridian ምልክቶችን እዚህ መለማመድ ይችላሉ።</string>
   <string name="button_1">አዘራር 1</string>
   <string name="button_2">አዘራር 2</string>
   <string name="button_3">አዝራር 3</string>
   <string name="button_4">አዝራር 4</string>
   <string name="activated_view">ገባሪ ሆኗል %1$s</string>
-  <string name="talkback_inactive_title">SandFly ጠፍቷል</string>
-  <string name="talkback_inactive_warning_message">ይህ አጋዥ ሥልጠና SandFly ሲበራ በተሻለ ሁኔታ ይሰራል። ይህን ለውጥ በቅንብሮች ውስጥ ማድረግ ይችላሉ።\n\nSandFly ጠፍቶ ከቀጠሉ የተወሰነ የአጋዥ ሥልጠናው ክፍል እንደታሰበው ላይሠራ ይችላል።</string>
+  <string name="talkback_inactive_title">Meridian ጠፍቷል</string>
+  <string name="talkback_inactive_warning_message">ይህ አጋዥ ሥልጠና Meridian ሲበራ በተሻለ ሁኔታ ይሰራል። ይህን ለውጥ በቅንብሮች ውስጥ ማድረግ ይችላሉ።\n\nMeridian ጠፍቶ ከቀጠሉ የተወሰነ የአጋዥ ሥልጠናው ክፍል እንደታሰበው ላይሠራ ይችላል።</string>
   <string name="do_not_show_again_check_box">ይህን በድጋሚ አታሳይ</string>
   <string name="talkback_inactive_warning_positive_button">ቢሆንም ቀጥል</string>
   <string name="talkback_inactive_go_to_settings_button">ወደ ቅንብሮች ሂድ</string>
   <string name="talkback_inactive_stay_in_tutorial_button">አጋዥ ሥልጠና ውስጥ ቆይ</string>
   <string name="talkback_inactive_exit_tutorial_button">ከአጋዥ ሥልጠና ውጣ</string>
   <string name="talkback_inactive_not_now_button">አሁን አይደለም</string>
-  <string name="talkback_inactive_message_practice_gestures">ምልክቶችን ለመለማመድ በመጀመሪያ SandFly ያብሩ</string>
-  <string name="talkback_inactive_message_image_description">የምስል መግለጫዎችን ለማግኘት ለመሞከር መጀመሪያ SandFly ያብሩ</string>
+  <string name="talkback_inactive_message_practice_gestures">ምልክቶችን ለመለማመድ በመጀመሪያ Meridian ያብሩ</string>
+  <string name="talkback_inactive_message_image_description">የምስል መግለጫዎችን ለማግኘት ለመሞከር መጀመሪያ Meridian ያብሩ</string>
   <string name="talkback_inactive_close_tutorial_button">አጋዥ ሥልጠናን ዝጋ</string>
-  <string name="wear_new_feature_page_title">እንኳን ወደ የተሻሻለው SandFly በደህና መጡ</string>
+  <string name="wear_new_feature_page_title">እንኳን ወደ የተሻሻለው Meridian በደህና መጡ</string>
   <string name="wear_new_feature_page_content">አንዳንድ የሳንካ ጥገናዎችን እና ትኩረቱ እንዴት እንደሚንቀሳቀስ ላይ ለውጦችን ያስተውላሉ</string>
   <string name="wear_new_feature_page_button_content_description">ጨርስ</string>
   <string name="watch_remote_intent_success_confirmation_text">በስልክዎ ላይ ተከፍቷል</string>
@@ -1132,7 +1132,7 @@
   <string name="confirm_download_all_image_captioning_message">በሚደገፉ መተግበሪያዎች ውስጥ ምስል ወይም አዶ ላይ ሲያተኩሩ አጭር መግለጫ ይሰማሉ</string>
   <string name="confirm_download_checkbox_text">ይህን በድጋሚ አታሳይ</string>
   <string name="confirm_download_positive_button_text">አውርድ</string>
-  <string name="confirm_download_negative_button_hint">SandFly አሁንም በምስሎች ውስጥ ጽሁፍን መግለጽ ይችላል</string>
+  <string name="confirm_download_negative_button_hint">Meridian አሁንም በምስሎች ውስጥ ጽሁፍን መግለጽ ይችላል</string>
   <string name="downloading_icon_detection_hint">ራስ-ሰር የአዶ መግለጫዎችን በማውረድ ላይ</string>
   <string name="download_icon_detection_successful_hint">የአዶ መግለጫዎች ወርደዋል</string>
   <string name="download_icon_detection_failed_hint">ራስ-ሰር የአዶ መግለጫዎችን ማውረድ አልተቻለም</string>
@@ -1154,14 +1154,14 @@
   <string name="delete_icon_detection_dialog_title">ራስ-ሰር የአዶ መግለጫዎች ይሰረዙ?</string>
   <string name="delete_image_description_dialog_title">ራስ-ሰር የምስል መግለጫዎች ይሰረዙ?</string>
   <string name="delete_all_image_captioning_dialog_title">ራስ-ሰር የምስል እና አዶ መግለጫዎች ይሰረዙ?</string>
-  <string name="delete_dialog_message">በኋላ ላይ መግለጫዎችን በድጋሚ ለማግኘት ይህን ባህሪ ከSandFly ቅንብሮች ማውረድ ይችላሉ</string>
-  <string name="delete_all_dialog_message">ይህ ለሁለቱም አዶዎች እና ምስሎች የራስ-ሰር መግለጫዎችን ይሰርዛል።\n\nበኋላ ላይ መገለጫዎችን እንደገና ለማግኘት እነዚህን ባህሪያት ከSandFly ቅንብሮች ማወረድ ይችላሉ።</string>
+  <string name="delete_dialog_message">በኋላ ላይ መግለጫዎችን በድጋሚ ለማግኘት ይህን ባህሪ ከMeridian ቅንብሮች ማውረድ ይችላሉ</string>
+  <string name="delete_all_dialog_message">ይህ ለሁለቱም አዶዎች እና ምስሎች የራስ-ሰር መግለጫዎችን ይሰርዛል።\n\nበኋላ ላይ መገለጫዎችን እንደገና ለማግኘት እነዚህን ባህሪያት ከMeridian ቅንብሮች ማወረድ ይችላሉ።</string>
   <string name="delete_dialog_positive_button_text">ሰርዝ</string>
   <string name="delete_dialog_negative_button_text">ይቅር</string>
   <string name="delete_icon_description_hint">ራስ-ሰር የአዶ መግለጫዎች ተሰርዘዋል</string>
   <string name="delete_image_description_hint">ራስ-ሰር የምስል መግለጫዎች ተሰርዘዋል</string>
   <string name="delete_all_image_captioning_hint">ራስ-ሰር የምስል እና አዶ መግለጫዎች ተሰርዘዋል</string>
-  <string name="gemini_enable_dialog_title">በSandFly ውስጥ Geminiን ይጠቀሙ</string>
+  <string name="gemini_enable_dialog_title">በMeridian ውስጥ Geminiን ይጠቀሙ</string>
   <string name="gemini_disable_dialog_message">ከGemini ጋር የማያ ገጹን መረዳት</string>
   <string name="disable_gemini_dialog_subtext">ከGemini ጋር የማያ ገጹን መረዳትን ለማንቃት ያብሩ</string>
   <string name="gemini_error_message">የሆነ ስህተት ተከስቷል። እንደገና ይሞክሩ።</string>
@@ -1221,21 +1221,21 @@
   <string name="browse_mode_off_hint">የአሰሳ ሁነታ ጠፍቷል</string>
   <string name="browse_mode_double_trigger_modifier">%1$s %1$s</string>
   <string name="title_smart_browse_mode">ዘመናዊ የአሰሳ ሁነታ</string>
-  <string name="summary_smart_browse_mode">ባሉበት ንጥል መሰረት በራስ-ሰር የአሰሳ ሁነታን ያበራል ወይም ያጠፋል። ይህ የግብዓት ትኩረትን በSandFly ትኩረት ያሰምራል።</string>
+  <string name="summary_smart_browse_mode">ባሉበት ንጥል መሰረት በራስ-ሰር የአሰሳ ሁነታን ያበራል ወይም ያጠፋል። ይህ የግብዓት ትኩረትን በMeridian ትኩረት ያሰምራል።</string>
   <string name="typing_echo_change_visual_feedback">አካላዊ የቁልፍ ሰሌዳ ማሚቶ፦ %1$s</string>
-  <string name="talkback_turn_off_title">SandFly ይጥፋ?</string>
+  <string name="talkback_turn_off_title">Meridian ይጥፋ?</string>
   <string name="talkback_turn_off_button">አጥፋ</string>
   <string name="talkback_keep_on_button">እንደበራ አቆይ</string>
   <string name="talkback_speech_bubble_label">@string/talkback_label</string>
   <string name="close_string">ዝጋ</string>
-  <string name="talkback_label">SandFly</string>
+  <string name="talkback_label">Meridian</string>
     <string name="title_pref_tts_engine">የጽሑፍ-ወደ-ንግግር ሞተር</string>
     <string name="title_pref_system_tts_settings">የስርዓት ጽሑፍ-ወደ-ንግግር ቅንብሮች</string>
     <string name="title_selector_switch_tts_engine">የንግግር ሞተር</string>
     <string name="summary_selector_switch_tts_engine">በተጫኑ የንግግር ሞተሮች መካከል ቀይር</string>
     <string name="title_selector_voice_profile">የድምፅ መገለጫ</string>
     <string name="title_pref_voice_profiles">የድምፅ መገለጫዎች</string>
-    <string name="voice_profile_default">SandFly ነባሪ</string>
+    <string name="voice_profile_default">Meridian ነባሪ</string>
     <string name="voice_profile_in_use">ጥቅም ላይ ያለ፦ <xliff:g id="name" example="Reading">%1$s</xliff:g></string>
     <string name="spoken_language_unavailable_with_profile">የድምፅ መገለጫ ጥቅም ላይ ሳለ የተነገረ ቋንቋ አይገኝም</string>
     <string name="speech_engine_unavailable_with_profile">የድምፅ መገለጫ ጥቅም ላይ ሳለ የንግግር ሞተር አይገኝም</string>
@@ -1266,10 +1266,10 @@
     <string name="voice_profile_delete">ሰርዝ</string>
     <string name="summary_pref_tts_engine_default">የስርዓት ነባሪ</string>
     <string name="title_pref_speech_pitch">የንግግር ቅጥነት</string>
-    <string name="battery_optimization_notification_title">የባትሪ ማትባት SandFlyን ሊያቆም ይችላል</string>
-    <string name="battery_optimization_notification_text">በዚህ ስልክ ላይ የባትሪ ኃይል ቆጣቢው ማያ ገፁ ከጠፋ በኋላ SandFlyን ሊያቆም ይችላል፣ ስለዚህ ዳግም እስኪጀመር ድረስ አይናገርም። የባትሪ ማትባትን ለመክፈት መታ ያድርጉ፣ ሁሉም መተግበሪያዎች የሚለውን ይምረጡ፣ SandFlyን ያግኙ እና አታትባ የሚለውን ይምረጡ።</string>
+    <string name="battery_optimization_notification_title">የባትሪ ማትባት Meridianን ሊያቆም ይችላል</string>
+    <string name="battery_optimization_notification_text">በዚህ ስልክ ላይ የባትሪ ኃይል ቆጣቢው ማያ ገፁ ከጠፋ በኋላ Meridianን ሊያቆም ይችላል፣ ስለዚህ ዳግም እስኪጀመር ድረስ አይናገርም። የባትሪ ማትባትን ለመክፈት መታ ያድርጉ፣ ሁሉም መተግበሪያዎች የሚለውን ይምረጡ፣ Meridianን ያግኙ እና አታትባ የሚለውን ይምረጡ።</string>
     <string name="title_pref_mute_speech_while_recording">በመቅዳት ጊዜ ፀጥታ</string>
-    <string name="summary_pref_mute_speech_while_recording">አንድ መተግበሪያ የጆሮ ማዳመጫዎች ሳይገናኙ በሚቀዳበት ጊዜ፣ SandFly ለእጅ ምልክቶችዎ፣ ቁልፎችዎ እና መተየብዎ ምላሽ ብቻ ይናገራል፣ እና እንዳይቀዱ እንደ ማሳወቂያዎች ላሉ ነገሮች ፀጥ ይላል።</string>
+    <string name="summary_pref_mute_speech_while_recording">አንድ መተግበሪያ የጆሮ ማዳመጫዎች ሳይገናኙ በሚቀዳበት ጊዜ፣ Meridian ለእጅ ምልክቶችዎ፣ ቁልፎችዎ እና መተየብዎ ምላሽ ብቻ ይናገራል፣ እና እንዳይቀዱ እንደ ማሳወቂያዎች ላሉ ነገሮች ፀጥ ይላል።</string>
     <string name="title_pref_switch_languages">ቋንቋን በራስ-ሰር ቀይር</string>
     <string name="title_pref_switch_dialects">ዘዬን በራስ-ሰር ቀይር</string>
     <string name="category_collapsed">ተሰብስቧል</string>
@@ -1281,7 +1281,7 @@
     <string name="template_battery_level_unknown">የባትሪ ደረጃ አይታወቅም</string>
     <string name="value_charger_connected">ኃይል መሙያ ተገናኝቷል</string>
     <string name="title_pref_screen_announcements">ማያ ገፅ ማብራት እና ማጥፋት</string>
-    <string name="summary_pref_screen_announcements">ማያ ገፁ ሲጠፋ ወይም ሲበራ፣ እና ስልኩ ሲከፈት SandFly የሚናገረውን ይምረጡ</string>
+    <string name="summary_pref_screen_announcements">ማያ ገፁ ሲጠፋ ወይም ሲበራ፣ እና ስልኩ ሲከፈት Meridian የሚናገረውን ይምረጡ</string>
     <string name="title_screen_announcements_screen_off">ማያ ገፁ ሲጠፋ</string>
     <string name="title_screen_announcements_screen_on">ማያ ገፁ ሲበራ</string>
     <string name="title_screen_announcements_unlock">ስልኩ ሲከፈት</string>
@@ -1296,7 +1296,7 @@
     <string name="title_pref_navigation">አሰሳ</string>
     <string name="title_pref_category_more">ተጨማሪ</string>
     <string name="title_pref_reserve_vibration_watch_gestures">የእጅ ምልክቶችን ለVibration Watch አስቀምጥ</string>
-    <string name="summary_pref_reserve_vibration_watch_gestures">Samsung Vibration Watch እንዲጠቀምባቸው SandFly የሁለት ጣት ነጠላ እና ድርብ መታ ማድረጎችን እንዳያስተናግድ ያደርጋል። በሰዓትዎ የተደራሽነት ቅንብሮች ውስጥ Vibration Watchን ያንቁ።</string>
+    <string name="summary_pref_reserve_vibration_watch_gestures">Samsung Vibration Watch እንዲጠቀምባቸው Meridian የሁለት ጣት ነጠላ እና ድርብ መታ ማድረጎችን እንዳያስተናግድ ያደርጋል። በሰዓትዎ የተደራሽነት ቅንብሮች ውስጥ Vibration Watchን ያንቁ።</string>
     <string name="shortcut_reserved_for_vibration_watch">በላቁ ቅንብሮች ውስጥ ለVibration Watch ተይዟል</string>
     <string name="title_pref_speakerphone_away_from_ear">ከጆሮዎ ሲርቅ የድምፅ ማጉያ</string>
     <string name="summary_pref_speakerphone_away_from_ear">በጥሪ ጊዜ ስልኩን ከጆሮዎ ሲያርቁ ወደ ድምፅ ማጉያ ይቀይራል፣ እና እንደገና ሲያስጠጉት ወደ የጆሮ ማዳመጫው ይመለሳል።</string>
@@ -1310,10 +1310,10 @@
     <string name="phonetic_letters_mode_instead_of_letter">በፊደሉ ምትክ፣ እንደ «hotel»</string>
     <string name="title_pref_emoji_speech">ስሜት ገላጭ ምስሎች</string>
     <string name="emoji_speech_engine">በንግግር ሞተሩ ይነበባል</string>
-    <string name="emoji_speech_names">በSandFly ይነበባል</string>
+    <string name="emoji_speech_names">በMeridian ይነበባል</string>
     <string name="emoji_speech_none">ምንም</string>
     <string name="summary_selector_menu_emoji">ስሜት ገላጭ ምስሎች እንዴት እንደሚነበቡ ይቀይሩ</string>
-    <string name="emoji_speech_state">ስሜት ገላጭ ምስሎች፦ <xliff:g id="state" example="Read by SandFly">%1$s</xliff:g></string>
+    <string name="emoji_speech_state">ስሜት ገላጭ ምስሎች፦ <xliff:g id="state" example="Read by Meridian">%1$s</xliff:g></string>
     <string name="title_pref_emoji_repeat_count">የተደጋገሙ ስሜት ገላጭ ምስሎችን ቁጠር</string>
     <string name="emoji_repeat_count_off">ጠፍቷል</string>
     <string name="emoji_repeat_count_2">2 ወይም ከዚያ በላይ</string>
@@ -1332,7 +1332,7 @@
     <string name="summary_pref_speak_volume_changes">የድምፅ መጠን ቁልፎችን ከተጫኑ በኋላ አዲሱን የድምፅ መጠን ተናገር</string>
     <string name="title_pref_speak_notifications">ማሳወቂያዎችን ተናገር</string>
     <string name="summary_pref_speak_notifications">አዲስ ማሳወቂያዎች ሲደርሱ ጮክ ብሎ አንብብ። ገቢ ጥሪዎች ሁልጊዜ ይነበባሉ።</string>
-    <string name="title_pref_notification_list">የSandFly ማሳወቂያ ዝርዝርን ተጠቀም</string>
+    <string name="title_pref_notification_list">የMeridian ማሳወቂያ ዝርዝርን ተጠቀም</string>
     <string name="title_pref_notification_parts">የማሳወቂያ ዝርዝሮች</string>
     <string name="notification_part_title">ርዕስ</string>
     <string name="notification_part_text">ጽሑፍ</string>
@@ -1359,7 +1359,7 @@
     </plurals>
     <string name="edge_gestures_title">ጠርዞች</string>
     <string name="title_pref_audio_output_device">የኦዲዮ ውጽዓት መሣሪያ</string>
-    <string name="dialog_title_audio_output_device">የSandFly ድምፅ የሚጫወትበትን ይምረጡ</string>
+    <string name="dialog_title_audio_output_device">የMeridian ድምፅ የሚጫወትበትን ይምረጡ</string>
     <string name="value_audio_output_device_default">የስርዓት ነባሪ</string>
     <string name="value_audio_output_device_speaker">የስልክ ድምፅ ማጉያ</string>
     <string name="value_audio_output_device_bluetooth_or_wired">የተገናኘ የብሉቱዝ ወይም ባለገመድ መሣሪያ</string>
@@ -1372,9 +1372,9 @@
     <string name="title_pref_speaker_devices">የስልክ ድምፅ ማጉያ ከእነዚህ መሣሪያዎች ጋር</string>
     <string name="summary_pref_speaker_devices_none">ምንም</string>
     <string name="summary_pref_speaker_devices_no_devices">እስካሁን ምንም የብሉቱዝ ወይም ባለገመድ መሣሪያዎች አልተገናኙም</string>
-    <string name="pref_reduce_window_delay_summary">እነማዎች ሲጠፉ SandFly አዲስ ማያ ገፆችን በፍጥነት ያነባል። ይህ ለመላው ስልክ እነማዎችን ያጠፋል።</string>
+    <string name="pref_reduce_window_delay_summary">እነማዎች ሲጠፉ Meridian አዲስ ማያ ገፆችን በፍጥነት ያነባል። ይህ ለመላው ስልክ እነማዎችን ያጠፋል።</string>
     <string name="dialog_message_detailed_ai_description">የተመረጡ ምስሎች እንዲገለጹ ወደ Google Gemini API ይላካሉ። በመሣሪያ ላይ ያለ ሰው ሠራሽ አስተውሎት ሲበራ በምትኩ በዚህ ስልክ ላይ ይገለጻሉ እና አይላኩም።\n\nነፃ የAPI ቁልፍ ሲኖር Google የሚቀበለውን ሊያስቀምጥ፣ ምርቶቹን ለማሻሻል ሊጠቀምበት እና ሰዎች እንዲገመግሙት ሊያደርግ ይችላል። አመንጪ ሰው ሠራሽ አስተውሎት የሙከራ ነው፣ ስለዚህ ስህተቶች ይሠራል። <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g> ተፈጻሚ ይሆናል።</string>
-    <string name="dialog_message_detailed_ai_promotion">ዝርዝር የምስል መግለጫዎች በአመንጪ ሰው ሠራሽ አስተውሎት የሚሠሩ ናቸው። የተመረጡ ምስሎች እንዲገለጹ ወደ Google Gemini API ይላካሉ። በመሣሪያ ላይ ያለ ሰው ሠራሽ አስተውሎት ሲበራ በምትኩ በዚህ ስልክ ላይ ይገለጻሉ እና አይላኩም።\n\nነፃ የAPI ቁልፍ ሲኖር Google የሚቀበለውን ሊያስቀምጥ፣ ምርቶቹን ለማሻሻል ሊጠቀምበት እና ሰዎች እንዲገመግሙት ሊያደርግ ይችላል። አመንጪ ሰው ሠራሽ አስተውሎት የሙከራ ነው፣ ስለዚህ ስህተቶች ይሠራል። ዝርዝር የምስል መግለጫዎችን በማንኛውም ጊዜ በSandFly ቅንብሮች ውስጥ ማጥፋት ይችላሉ።\n\n<xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g> ተፈጻሚ ይሆናል።</string>
+    <string name="dialog_message_detailed_ai_promotion">ዝርዝር የምስል መግለጫዎች በአመንጪ ሰው ሠራሽ አስተውሎት የሚሠሩ ናቸው። የተመረጡ ምስሎች እንዲገለጹ ወደ Google Gemini API ይላካሉ። በመሣሪያ ላይ ያለ ሰው ሠራሽ አስተውሎት ሲበራ በምትኩ በዚህ ስልክ ላይ ይገለጻሉ እና አይላኩም።\n\nነፃ የAPI ቁልፍ ሲኖር Google የሚቀበለውን ሊያስቀምጥ፣ ምርቶቹን ለማሻሻል ሊጠቀምበት እና ሰዎች እንዲገመግሙት ሊያደርግ ይችላል። አመንጪ ሰው ሠራሽ አስተውሎት የሙከራ ነው፣ ስለዚህ ስህተቶች ይሠራል። ዝርዝር የምስል መግለጫዎችን በማንኛውም ጊዜ በMeridian ቅንብሮች ውስጥ ማጥፋት ይችላሉ።\n\n<xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g> ተፈጻሚ ይሆናል።</string>
     <string name="dialog_message_screen_overview_promotion">የማያ ገፁ ቅጽበታዊ ገጽ እይታ እንዲገለጽ ወደ Google Gemini API ይላካል፣ ይህም በርካታ ሰከንዶችን ይወስዳል። በመሣሪያ ላይ ያለ ሰው ሠራሽ አስተውሎት ሲበራ በምትኩ በዚህ ስልክ ላይ ይገለጻል እና አይላክም።\n\nነፃ የAPI ቁልፍ ሲኖር Google የሚቀበለውን ሊያስቀምጥ፣ ምርቶቹን ለማሻሻል ሊጠቀምበት እና ሰዎች እንዲገመግሙት ሊያደርግ ይችላል። አመንጪ ሰው ሠራሽ አስተውሎት የሙከራ ነው፣ ስለዚህ ስህተቶች ይሠራል። <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g> ተፈጻሚ ይሆናል።</string>
     <string name="shortcut_title_open_app">መተግበሪያ ክፈት</string>
     <string name="shortcut_open_app"><xliff:g id="app_name" example="Gmail">%1$s</xliff:g>ን ክፈት</string>
@@ -1393,7 +1393,7 @@
     <string name="value_rotor_step_45">45 ዲግሪ</string>
     <string name="value_rotor_step_60">60 ዲግሪ</string>
     <string name="title_pref_low_latency_audio">ዝቅተኛ መዘግየት ያለው ኦዲዮ</string>
-    <string name="summary_pref_low_latency_audio">የSandFly ድምፆችን እና ንግግርን ቶሎ እንዲሰሙ በስልኩ ፈጣኑ የኦዲዮ መንገድ አጫውት። ንግግር ወይም ድምፆች ከተቆራረጡ ወይም የተሳሳቱ ከሆኑ ያጥፉት።</string>
+    <string name="summary_pref_low_latency_audio">የMeridian ድምፆችን እና ንግግርን ቶሎ እንዲሰሙ በስልኩ ፈጣኑ የኦዲዮ መንገድ አጫውት። ንግግር ወይም ድምፆች ከተቆራረጡ ወይም የተሳሳቱ ከሆኑ ያጥፉት።</string>
     <string name="value_focus_delay_200ms_default">0.2 ሰከንዶች (ነባሪ)</string>
     <string name="value_focus_delay_300ms">0.3 ሰከንዶች</string>
     <string name="title_pref_lift_to_activate">ለማግበር ማንሳት</string>
@@ -1405,12 +1405,12 @@
     <string name="title_pref_wrap_around">ወደ መጀመሪያ ተመለስ</string>
     <string name="summary_pref_wrap_around">ከመጨረሻው ንጥል አልፎ ማንሸራተት ወደ መጀመሪያው ይሄዳል፣ ከመጀመሪያው አልፎ ደግሞ ወደ መጨረሻው። ሲጠፋ በምትኩ መጨረሻ ላይ ድምፅ ይጫወታል።</string>
     <string name="title_pref_fix_stuck_touch_exploration">የተጣበቀ በንክኪ ማሰስን አስተካክል</string>
-    <string name="summary_pref_fix_stuck_touch_exploration_no_dump">ያለ DUMP ፈቃድ SandFly በንክኪ ማሰስ ተጣብቆ ሊሆን እንደሚችል ብቻ መናገር ይችላል። እንዲያስተካክለው ለመፍቀድ ይህን ያሂዱ፦ adb shell pm grant <xliff:g id="package" example="fyi.quin.backtalk">%1$s</xliff:g> android.permission.DUMP</string>
+    <string name="summary_pref_fix_stuck_touch_exploration_no_dump">ያለ DUMP ፈቃድ Meridian በንክኪ ማሰስ ተጣብቆ ሊሆን እንደሚችል ብቻ መናገር ይችላል። እንዲያስተካክለው ለመፍቀድ ይህን ያሂዱ፦ adb shell pm grant <xliff:g id="package" example="fyi.quin.backtalk">%1$s</xliff:g> android.permission.DUMP</string>
     <string name="stuck_touch_exploration_fixing">በንክኪ ማሰስን በማስተካከል ላይ</string>
     <string name="stuck_touch_exploration_fixed">በንክኪ ማሰስ ተስተካክሏል</string>
     <string name="stuck_touch_exploration_not_fixed">በንክኪ ማሰስ አሁንም ተጣብቋል። ለማስተካከል ስልኩን ዳግም ያስጀምሩ።</string>
     <string name="stuck_touch_exploration_restart">በንክኪ ማሰስ ተጣብቆ ሊሆን ይችላል። ለማስተካከል ስልኩን ዳግም ያስጀምሩ።</string>
-    <string name="stuck_touch_exploration_grant_dump">በንክኪ ማሰስ ተጣብቆ ሊሆን ይችላል። ለማስተካከል ስልኩን ዳግም ያስጀምሩ፣ ወይም SandFly እንዲያስተካክለው በADB የDUMP ፈቃድ ይስጡት።</string>
+    <string name="stuck_touch_exploration_grant_dump">በንክኪ ማሰስ ተጣብቆ ሊሆን ይችላል። ለማስተካከል ስልኩን ዳግም ያስጀምሩ፣ ወይም Meridian እንዲያስተካክለው በADB የDUMP ፈቃድ ይስጡት።</string>
     <string name="title_pref_window_names">የመስኮት ስሞች</string>
     <string name="window_names_always">ሁልጊዜ</string>
     <string name="window_names_until_first_item">ሁልጊዜ፣ በመጀመሪያው ንጥል ይቋረጣል</string>
@@ -1441,7 +1441,7 @@
     <string name="template_list_position">ቦታ <xliff:g id="position" example="2">%1$d</xliff:g> ከ<xliff:g id="count" example="3">%2$d</xliff:g></string>
     <string name="template_item_details_order_picked_up"><xliff:g id="detail" example="Name">%1$s</xliff:g> ተነስቷል። <xliff:g id="position" example="Position 1 of 3">%2$s</xliff:g></string>
     <string name="template_item_details_order_dropped"><xliff:g id="detail" example="Name">%1$s</xliff:g> ተቀምጧል። <xliff:g id="position" example="Position 2 of 3">%2$s</xliff:g></string>
-    <string name="item_details_order_footer">SandFly የንጥል ዝርዝሮችን በዚህ ቅደም ተከተል ይናገራል። ለመቀየር አንድ ዝርዝርን ነክተው ይያዙ፣ ከዚያ ወደ ላይ ወይም ወደ ታች ይጎትቱት። SandFly በርቶ ሳለ ሁለቴ መታ አድርገው ይያዙ፣ ከዚያ ይጎትቱ። እንዲሁም ወደ ላይ ውሰድ እና ወደ ታች ውሰድ እርምጃዎችን መጠቀም ይችላሉ።</string>
+    <string name="item_details_order_footer">Meridian የንጥል ዝርዝሮችን በዚህ ቅደም ተከተል ይናገራል። ለመቀየር አንድ ዝርዝርን ነክተው ይያዙ፣ ከዚያ ወደ ላይ ወይም ወደ ታች ይጎትቱት። Meridian በርቶ ሳለ ሁለቴ መታ አድርገው ይያዙ፣ ከዚያ ይጎትቱ። እንዲሁም ወደ ላይ ውሰድ እና ወደ ታች ውሰድ እርምጃዎችን መጠቀም ይችላሉ።</string>
     <string name="title_pref_speak_items_before_scroll">ንጥሎችን ወደ እይታ ከመሸብለላቸው በፊት ተናገር</string>
     <string name="gemini_error_api_key">Gemini የAPI ቁልፉን አልተቀበለም። በራስ-ሰር መግለጫዎች ቅንብሮች ውስጥ ቁልፉን ይፈትሹ።</string>
     <string name="gemini_error_quota">የGemini API ቁልፍዎ የአጠቃቀም ገደብ ደርሷል። ቆይተው እንደገና ይሞክሩ።</string>
@@ -1465,11 +1465,11 @@
         <item>@string/speech_stream_call</item>
     </string-array>
     <string name="title_pref_play_installer">ከGoogle Play እንደተጫነ አሳይ</string>
-    <string name="summary_pref_play_installer">SandFly በGoogle Play እንደተጫነ ለሌሎች መተግበሪያዎች ይገልጻል። አንዳንድ መተግበሪያዎች፣ ለምሳሌ አንዳንድ የባንክ መተግበሪያዎች፣ ከሌላ ቦታ የተጫኑ የተደራሽነት አገልግሎቶችን ያጠፋሉ። Shizuku ያስፈልገዋል፣ እና የሚቀይረው መተግበሪያዎች SandFly ከየት እንደመጣ የሚነገራቸውን ብቻ ነው።</string>
-    <string name="summary_pref_play_installer_pending">በርቷል፣ ግን Google Play ገና እንደ ጫኝ አልተመዘገበም። SandFly Shizuku ሲገኝ ያስቀምጣል።</string>
+    <string name="summary_pref_play_installer">Meridian በGoogle Play እንደተጫነ ለሌሎች መተግበሪያዎች ይገልጻል። አንዳንድ መተግበሪያዎች፣ ለምሳሌ አንዳንድ የባንክ መተግበሪያዎች፣ ከሌላ ቦታ የተጫኑ የተደራሽነት አገልግሎቶችን ያጠፋሉ። Shizuku ያስፈልገዋል፣ እና የሚቀይረው መተግበሪያዎች Meridian ከየት እንደመጣ የሚነገራቸውን ብቻ ነው።</string>
+    <string name="summary_pref_play_installer_pending">በርቷል፣ ግን Google Play ገና እንደ ጫኝ አልተመዘገበም። Meridian Shizuku ሲገኝ ያስቀምጣል።</string>
     <string name="notification_list_show_all">ሁሉንም አሳይ</string>
     <string name="notification_list_show_less">ያነሰ አሳይ</string>
-    <string name="title_pref_quick_settings">የSandFly ፈጣን መቼቶች ተጠቀም</string>
+    <string name="title_pref_quick_settings">የMeridian ፈጣን መቼቶች ተጠቀም</string>
     <string name="title_pref_quick_settings_items">ፈጣን ቅንብሮች ፓነል</string>
     <string name="quick_settings_title">ፈጣን ቅንብሮች</string>
     <string name="quick_settings_wifi">Wi-Fi</string>
@@ -1605,5 +1605,5 @@
     <string name="settings_export_done">ቅንብሮች ወደ ውጭ ተልከዋል። የኤፒአይ ቁልፎች አልተካተቱም</string>
     <string name="settings_export_failed">ቅንብሮችን ወደ ውጭ መላክ አልተቻለም</string>
     <string name="settings_import_done">ቅንብሮች ገብተዋል</string>
-    <string name="settings_import_failed">ይህ ፋይል SandFly ወይም Backtalk የቅንብር ፋይል አይደለም፣ ወይም ሊነበብ አይችልም</string>
+    <string name="settings_import_failed">ይህ ፋይል Meridian ወይም Backtalk የቅንብር ፋይል አይደለም፣ ወይም ሊነበብ አይችልም</string>
 </resources>

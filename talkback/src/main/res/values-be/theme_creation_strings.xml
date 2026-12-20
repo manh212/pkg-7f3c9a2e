@@ -8,7 +8,7 @@
     <string name="theme_create_name_required">Увядзіце назву.</string>
     <string name="theme_create_duplicate">Тэма з такой назвай ужо існуе. Выберыце іншую назву.</string>
     <string name="theme_create_save">Захаваць</string>
-    <string name="theme_create_save_failed">SandFly не ўдалося захаваць тэму.</string>
+    <string name="theme_create_save_failed">Meridian не ўдалося захаваць тэму.</string>
     <string name="theme_create_discard_title">Адхіліць гэту тэму?</string>
     <string name="theme_create_discard">Адхіліць</string>
     <string name="theme_create_keep_editing">Працягнуць рэдагаванне</string>

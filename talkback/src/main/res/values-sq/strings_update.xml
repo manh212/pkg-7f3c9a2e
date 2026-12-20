@@ -5,18 +5,18 @@
     <string name="title_pref_auto_update_check">Kontrollo automatikisht për përditësime</string>
     <string name="summary_pref_auto_update_check">Kontrollon një herë në ditë dhe shfaq një njoftim kur del një version i ri</string>
     <string name="title_pref_dev_builds">Versionet e zhvillimit</string>
-    <string name="update_notification_title">Ofrohet përditësim SandFly</string>
+    <string name="update_notification_title">Ofrohet përditësim Meridian</string>
     <string name="update_notification_text">Ndërtimi <xliff:g id="build" example="97">%1$d</xliff:g>. Trokit për ta instaluar.</string>
-    <string name="update_dialog_title">Ndërtimi <xliff:g id="build" example="97">%1$d</xliff:g> i SandFly është i disponueshëm</string>
+    <string name="update_dialog_title">Ndërtimi <xliff:g id="build" example="97">%1$d</xliff:g> i Meridian është i disponueshëm</string>
     <string name="update_dialog_install">Instalo</string>
     <string name="update_checking">Po kontrollon për përditësime</string>
-    <string name="update_up_to_date">SandFly është i përditësuar</string>
+    <string name="update_up_to_date">Meridian është i përditësuar</string>
     <string name="update_check_failed">Nuk mund të kontrollohej për përditësime</string>
     <string name="update_downloading">Përditësimi po shkarkohet</string>
     <string name="update_already_downloading">Përditësimi tashmë po shkarkohet</string>
-    <string name="update_ready_title">Përditësimi SandFly u shkarkua</string>
+    <string name="update_ready_title">Përditësimi Meridian u shkarkua</string>
     <string name="update_ready_text">Trokit për ta instaluar.</string>
     <string name="update_install_failed">Përditësimi nuk mund të instalohej</string>
     <string name="update_install_canceled">Përditësimi u anulua</string>
-    <string name="update_allow_install">Lejo që SandFly të instalojë aplikacione, më pas provo sërish përditësimin</string>
+    <string name="update_allow_install">Lejo që Meridian të instalojë aplikacione, më pas provo sërish përditësimin</string>
 </resources>

@@ -3,20 +3,20 @@
     <string name="title_pref_check_for_updates">Zkontrolovat aktualizace</string>
     <string name="title_pref_auto_update_check">Automaticky kontrolovat aktualizace</string>
     <string name="summary_pref_auto_update_check">Kontrolovat jednou denně a při dostupnosti nového sestavení zobrazit oznámení</string>
-    <string name="update_notification_title">Je k dispozici aktualizace SandFly</string>
+    <string name="update_notification_title">Je k dispozici aktualizace Meridian</string>
     <string name="update_notification_text">Sestavení <xliff:g id="build" example="97">%1$d</xliff:g>. Klepnutím nainstalujete.</string>
-    <string name="update_dialog_title">Je k dispozici sestavení SandFly <xliff:g id="build" example="97">%1$d</xliff:g></string>
+    <string name="update_dialog_title">Je k dispozici sestavení Meridian <xliff:g id="build" example="97">%1$d</xliff:g></string>
     <string name="update_dialog_install">Nainstalovat</string>
     <string name="update_checking">Kontrola aktualizací</string>
-    <string name="update_up_to_date">SandFly je aktuální</string>
+    <string name="update_up_to_date">Meridian je aktuální</string>
     <string name="update_check_failed">Aktualizace se nepodařilo zkontrolovat</string>
     <string name="update_downloading">Stahování aktualizace</string>
     <string name="update_install_failed">Aktualizaci se nepodařilo nainstalovat</string>
     <string name="update_install_canceled">Aktualizace zrušena</string>
-    <string name="update_allow_install">Povolte SandFly instalovat aplikace a potom aktualizaci zkuste znovu</string>
+    <string name="update_allow_install">Povolte Meridian instalovat aplikace a potom aktualizaci zkuste znovu</string>
     <string name="summary_pref_check_for_updates_version">Verze <xliff:g id="version" example="0.1.0">%1$s</xliff:g>, sestavení <xliff:g id="build" example="96">%2$d</xliff:g></string>
     <string name="title_pref_dev_builds">Vývojová sestavení</string>
     <string name="update_already_downloading">Aktualizace se již stahuje</string>
-    <string name="update_ready_title">Aktualizace SandFly stažena</string>
+    <string name="update_ready_title">Aktualizace Meridian stažena</string>
     <string name="update_ready_text">Klepnutím nainstalujte.</string>
 </resources>

@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -102,7 +102,7 @@ class FrameworkTextMovesTest {
       setTextSelection(start, end)
     }
 
-  /** A text view whose selection SandFly cleared as it locked navigation to it. */
+  /** A text view whose selection Meridian cleared as it locked navigation to it. */
   private fun clearedTextView(nodeText: String) =
     textView(nodeText).also { moves.onSelectionCleared(listOf(it)) }
 

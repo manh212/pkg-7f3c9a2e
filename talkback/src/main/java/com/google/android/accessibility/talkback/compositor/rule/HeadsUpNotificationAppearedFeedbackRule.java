@@ -68,7 +68,7 @@ public final class HeadsUpNotificationAppearedFeedbackRule {
                   context, AccessibilityEventUtils.extractNotification(eventOptions.eventObject));
           // Disable the hint if usage hints or notification speech are disabled.
           // Disable the hint for calls since calls have the media control hint.
-          // While the device is locked, SandFly reads the notification from its notification
+          // While the device is locked, Meridian reads the notification from its notification
           // listener, and the hint would come before it.
           if (!globalVariables.getUsageHintEnabled()
               || !globalVariables.getSpeakNotifications()

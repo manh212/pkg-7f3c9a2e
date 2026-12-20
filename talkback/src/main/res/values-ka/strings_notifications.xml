@@ -37,7 +37,7 @@
     <string name="notification_private_format_message">ითქმის პირადი შეტყობინების შინაარსის ნაცვლად. ჩანაცვლების ადგილები: {app}, {category} და {time}.</string>
     <string name="notification_category_voice">ხმა</string>
     <string name="notification_voice_title">ხმა</string>
-    <string name="notification_voice_sandfly">SandFly ხმა</string>
+    <string name="notification_voice_sandfly">Meridian ხმა</string>
     <string name="notification_detect_language_title">ენის ამოცნობა</string>
     <string name="notification_detect_language_summary">თითოეულ შეტყობინებას კითხულობს იმ ენაზე, რომელზეც დაწერილია. საჭიროა „ენის შეცვლა ავტომატურად“ განყოფილებაში „ტექსტის გახმოვანება“.</string>
     <string name="notification_sound_before_title">ხმა შეტყობინებების წინ</string>
@@ -117,7 +117,7 @@
     <string name="notification_summary_newest_first_title">ჯერ უახლესი</string>
     <string name="notification_summary_name_title">თქვენი სახელი</string>
     <string name="notification_summary_gap_title">პაუზა შეტყობინებებს შორის</string>
-    <string name="notification_summary_needs_sandfly">ჩართეთ SandFly შეტყობინებების წასაკითხად</string>
+    <string name="notification_summary_needs_sandfly">ჩართეთ Meridian შეტყობინებების წასაკითხად</string>
     <string name="notification_summary_no_access">შეტყობინებებზე წვდომა გამორთულია</string>
     <string name="notification_summary_morning">დილა მშვიდობისა.</string>
     <string name="notification_summary_afternoon">შუადღე მშვიდობისა.</string>
@@ -246,7 +246,7 @@
     <string name="notification_time_end">-მდე</string>
     <string name="notification_time_days">დღეები</string>
     <string name="notification_time_range"><xliff:g id="start" example="22:00">%1$s</xliff:g>-დან <xliff:g id="end" example="07:00">%2$s</xliff:g>-მდე</string>
-    <string name="notification_permission_needed">SandFly-ს ამ პირობისთვის ეს ნებართვა სჭირდება</string>
+    <string name="notification_permission_needed">Meridian-ს ამ პირობისთვის ეს ნებართვა სჭირდება</string>
     <string name="notification_cond_bluetooth"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> დაკავშირებულია</string>
     <string name="notification_cond_bluetooth_not"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> არ არის დაკავშირებული</string>
     <string name="notification_cond_bluetooth_any">დაკავშირებულია Bluetooth აუდიო მოწყობილობა</string>
@@ -291,13 +291,13 @@
     <string name="notification_action_always_read">წაკითხვა მშვიდ საათებშიც და სხვა დროს, როცა შეტყობინებები არ იკითხება</string>
     <string name="notification_action_voice">ხმოვანი პროფილით წაკითხვა</string>
     <string name="notification_action_voice_value"><xliff:g id="profile" example="DECtalk">%1$s</xliff:g>-ით წაკითხვა</string>
-    <string name="notification_action_voice_sandfly">SandFly-ის ხმით წაკითხვა</string>
+    <string name="notification_action_voice_sandfly">Meridian-ის ხმით წაკითხვა</string>
     <string name="notification_voice_removed">ამოღებულია ხმოვანი პროფილი</string>
     <string name="notification_action_format_value">მეტყველების ფორმატის გამოყენება: <xliff:g id="format" example="{app}: {title}">%1$s</xliff:g></string>
     <string name="notification_action_max_words_value">წაკითხვა <xliff:g id="words" example="10 words">%1$s</xliff:g>-მდე</string>
     <string name="notification_off">გამორთული</string>
     <string name="notification_on">ჩართული</string>
-    <string name="notification_never_again">SandFly გადატვირთვამდე</string>
+    <string name="notification_never_again">Meridian გადატვირთვამდე</string>
     <string name="notification_percent"><xliff:g id="percent" example="100">%1$d</xliff:g>%%</string>
     <string name="notification_speech_tile_label">შეტყობინებების ხმამაღლა კითხვა</string>
     <string name="notification_speech_now_on">შეტყობინებების ხმამაღლა კითხვა ჩართულია</string>
@@ -308,8 +308,8 @@
     <string name="shortcut_read_last_notification">ბოლო შეტყობინების ხელახლა წაკითხვა</string>
     <string name="shortcut_stop_notification">შეტყობინების წაკითხვის შეწყვეტა</string>
     <string name="notification_test_posting">სატესტო შეტყობინება 5 წამში გამოჩნდება</string>
-    <string name="notification_test_not_allowed">ჯერ მიეცით SandFly-ს შეტყობინებების ჩვენების ნებართვა</string>
-    <string name="notification_test_content_title">SandFly ტესტი</string>
+    <string name="notification_test_not_allowed">ჯერ მიეცით Meridian-ს შეტყობინებების ჩვენების ნებართვა</string>
+    <string name="notification_test_content_title">Meridian ტესტი</string>
     <string name="notification_test_content_text">ეს არის სატესტო შეტყობინება, რომელიც იკითხება თქვენი შეტყობინებების პარამეტრებით. 123456</string>
     <string name="notification_automation_on">შეტყობინებების წაკითხვის ჩართვა</string>
     <string name="notification_automation_off">შეტყობინებების წაკითხვის გამორთვა</string>

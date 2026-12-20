@@ -5,7 +5,7 @@
     <string name="direct_touch_tile_label">Közvetlen érintés</string>
     <string name="title_pref_direct_touch">Közvetlen érintés</string>
     <string name="pref_direct_touch_master">Közvetlen érintés</string>
-    <string name="pref_direct_touch_master_summary">Az érintéseket közvetlenül továbbítja az alább kiválasztott alkalmazásoknak, a párbeszédablakokhoz, szövegmezőkhöz, a billentyűzethez és a rendszerképernyőkhöz pedig visszairányítja őket a SandFly-hez.</string>
+    <string name="pref_direct_touch_master_summary">Az érintéseket közvetlenül továbbítja az alább kiválasztott alkalmazásoknak, a párbeszédablakokhoz, szövegmezőkhöz, a billentyűzethez és a rendszerképernyőkhöz pedig visszairányítja őket a Meridian-hez.</string>
     <string name="pref_direct_touch_speech">Kimondás, amikor a közvetlen érintés megváltozik</string>
     <string name="pref_direct_touch_haptics">Rezgés, amikor a közvetlen érintés megváltozik</string>
     <string name="pref_direct_touch_backup">Beállítások biztonsági mentése</string>

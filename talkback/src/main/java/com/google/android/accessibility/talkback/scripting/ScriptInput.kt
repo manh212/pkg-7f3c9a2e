@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -28,8 +28,8 @@ import com.google.android.accessibility.utils.gestures.GestureManifold
 @SuppressLint("InlinedApi")
 object ScriptInput {
   /**
-   * Keys that run a command. [plain] keys are pressed without the SandFly modifier. Only the first
-   * keys of two after each other can be plain; the second never includes the SandFly modifier.
+   * Keys that run a command. [plain] keys are pressed without the Meridian modifier. Only the first
+   * keys of two after each other can be plain; the second never includes the Meridian modifier.
    */
   data class Keys(
     val modifiers: Int,

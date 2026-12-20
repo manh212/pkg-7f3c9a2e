@@ -8,7 +8,7 @@
     <string name="theme_create_name_required">Nom kiriting.</string>
     <string name="theme_create_duplicate">Bunday nomli mavzu allaqachon mavjud. Boshqa nom tanlang.</string>
     <string name="theme_create_save">Saqlash</string>
-    <string name="theme_create_save_failed">SandFly mavzuni saqlay olmadi.</string>
+    <string name="theme_create_save_failed">Meridian mavzuni saqlay olmadi.</string>
     <string name="theme_create_discard_title">Bu mavzu bekor qilinsinmi?</string>
     <string name="theme_create_discard">Bekor qilish</string>
     <string name="theme_create_keep_editing">Tahrirlashda davom etish</string>

@@ -71,7 +71,7 @@ public final class ClipboardUtils {
       }
       if (TextUtils.isEmpty(previousText)) {
         // Android may hide the primary clip from an accessibility service. Use the last copy
-        // captured by SandFly so appending does not silently replace the clipboard with new text.
+        // captured by Meridian so appending does not silently replace the clipboard with new text.
         previousText = latestHistoryText();
       }
     } catch (RuntimeException e) {

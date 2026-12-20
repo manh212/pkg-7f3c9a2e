@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -145,7 +145,7 @@ object KeymapDefaultsUpdate {
   }
 
   @JvmStatic
-  fun update(context: Context, keymap: Keymap, sandFlyKey: SandFlyKey, persisterPrefix: String) {
+  fun update(context: Context, keymap: Keymap, sandFlyKey: MeridianKey, persisterPrefix: String) {
     val prefs = SharedPreferencesUtils.getSharedPreferences(context)
     val versionKey = persisterPrefix + "_defaults_version"
     val saved = prefs.getInt(versionKey, 1)
@@ -160,7 +160,7 @@ object KeymapDefaultsUpdate {
 
         if (
           keyCombo.keyComboCode != KeyComboModel.KEY_COMBO_CODE_UNASSIGNED.toLong() &&
-            keyCombo == SandFlyKey.adapt(oldDefault, keymap.nativeKey, sandFlyKey)
+            keyCombo == MeridianKey.adapt(oldDefault, keymap.nativeKey, sandFlyKey)
         ) {
           persister.remove(key)
         }

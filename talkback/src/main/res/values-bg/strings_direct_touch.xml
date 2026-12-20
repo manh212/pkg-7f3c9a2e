@@ -5,7 +5,7 @@
     <string name="direct_touch_tile_label">Директно докосване</string>
     <string name="title_pref_direct_touch">Директно докосване</string>
     <string name="pref_direct_touch_master">Директно докосване</string>
-    <string name="pref_direct_touch_master_summary">Докосванията се предават директно на избраните по-долу приложения и се връщат към SandFly за диалогови прозорци, текстови полета, клавиатурата и системните екрани.</string>
+    <string name="pref_direct_touch_master_summary">Докосванията се предават директно на избраните по-долу приложения и се връщат към Meridian за диалогови прозорци, текстови полета, клавиатурата и системните екрани.</string>
     <string name="pref_direct_touch_speech">Изговаряне при промяна на директното докосване</string>
     <string name="pref_direct_touch_haptics">Вибриране при промяна на директното докосване</string>
     <string name="pref_direct_touch_backup">Резервно копие на настройките</string>

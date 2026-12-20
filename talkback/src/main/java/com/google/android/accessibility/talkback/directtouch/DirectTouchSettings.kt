@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -23,7 +23,7 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /**
- * Settings for direct touch: which apps get raw touch, and how Backtalk reports changes. Apps that
+ * Settings for direct touch: which apps get raw touch, and how Meridian reports changes. Apps that
  * declare [CAPABILITY_KEY] are turned on the first time they are seen, and after that the user's
  * choice is kept.
  */

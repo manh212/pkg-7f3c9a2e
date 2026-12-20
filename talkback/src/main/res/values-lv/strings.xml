@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <resources xmlns:tools="http://schemas.android.com/tools" xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
-  <string name="talkback_service_description">Kad funkcija SandFly ir ieslēgta, tiek atskaņoti balss komentāri, tādējādi varat izmantot ierīci, neskatoties tās ekrānā. Šī funkcija var noderēt neredzīgiem un vājredzīgiem lietotājiem.\n\nFunkcijas SandFly izmantošana navigācijai\n• Lai pārietu starp vienumiem, velciet pa labi vai pa kreisi.\n• Lai aktivizētu vienumu, veiciet dubultskārienu.\n• Lai ritinātu, velciet ar diviem pirkstiem.\n\nFunkcijas SandFly izslēgšana\n• Pieskarieties slēdzim. Tiks parādīta kontūra. Veiciet dubultskārienu uz slēdža.\n• Apstiprinājuma ziņojumā pieskarieties vienumam Labi. Pēc tam veiciet dubultskārienu uz vienuma Labi.</string>
-  <string name="talkback_service_html_description"><![CDATA[Kad funkcija SandFly ir ieslēgta, tiek atskaņoti balss komentāri, tādējādi varat izmantot ierīci, neskatoties tās ekrānā. Funkcija SandFly ir paredzēta lietošanai situācijās, kad ir grūti saskatīt ekrāna saturu, un lietotājiem ar redzes traucējumiem.<br><br><b>Funkcijas SandFly izmantošana</b><br>• Lai pārietu starp vienumiem, velciet pa labi vai pa kreisi<br>• Lai aktivizētu vienumu, veiciet dubultskārienu.<br>• Lai ritinātu, velciet ar diviem pirkstiem.<br><b>Funkcijas SandFly izslēgšana</b><br>1. Iestatījumos pieskarieties vienumam <b>Izmantot SandFly</b>. Tiks parādīta kontūra. Veiciet dubultskārienu uz tās.<br>2. Apstiprinājuma ziņojumā pieskarieties vienumam <b>Apturēt</b>. Tiks parādīta kontūra. Veiciet dubultskārienu uz tās.]]></string>
+  <string name="talkback_service_description">Kad funkcija Meridian ir ieslēgta, tiek atskaņoti balss komentāri, tādējādi varat izmantot ierīci, neskatoties tās ekrānā. Šī funkcija var noderēt neredzīgiem un vājredzīgiem lietotājiem.\n\nFunkcijas Meridian izmantošana navigācijai\n• Lai pārietu starp vienumiem, velciet pa labi vai pa kreisi.\n• Lai aktivizētu vienumu, veiciet dubultskārienu.\n• Lai ritinātu, velciet ar diviem pirkstiem.\n\nFunkcijas Meridian izslēgšana\n• Pieskarieties slēdzim. Tiks parādīta kontūra. Veiciet dubultskārienu uz slēdža.\n• Apstiprinājuma ziņojumā pieskarieties vienumam Labi. Pēc tam veiciet dubultskārienu uz vienuma Labi.</string>
+  <string name="talkback_service_html_description"><![CDATA[Kad funkcija Meridian ir ieslēgta, tiek atskaņoti balss komentāri, tādējādi varat izmantot ierīci, neskatoties tās ekrānā. Funkcija Meridian ir paredzēta lietošanai situācijās, kad ir grūti saskatīt ekrāna saturu, un lietotājiem ar redzes traucējumiem.<br><br><b>Funkcijas Meridian izmantošana</b><br>• Lai pārietu starp vienumiem, velciet pa labi vai pa kreisi<br>• Lai aktivizētu vienumu, veiciet dubultskārienu.<br>• Lai ritinātu, velciet ar diviem pirkstiem.<br><b>Funkcijas Meridian izslēgšana</b><br>1. Iestatījumos pieskarieties vienumam <b>Izmantot Meridian</b>. Tiks parādīta kontūra. Veiciet dubultskārienu uz tās.<br>2. Apstiprinājuma ziņojumā pieskarieties vienumam <b>Apturēt</b>. Tiks parādīta kontūra. Veiciet dubultskārienu uz tās.]]></string>
   <string name="talkback_service_summary">Izmantojiet ekrāna lasītāju, lai klausītos skaļi nolasītus vienumus</string>
-  <string name="talkback_preferences_title">SandFly iestatījumi</string>
+  <string name="talkback_preferences_title">Meridian iestatījumi</string>
   <string name="tts_preferences_title">Teksta pārvēršana runā</string>
   <string name="language_options">Valodas</string>
   <string name="spoken_language">Runas valoda</string>
@@ -13,7 +13,7 @@
   <string name="label_manager_summary_title">Pārvaldīt pielāgotās iezīmes</string>
   <string name="label_manager_package_title">Lietojumprogrammas %1$s iezīmju pārvaldība</string>
   <string name="manage_label">Iezīmju pārvaldība</string>
-  <string name="label_manager_no_packages_message">Pašlaik nav nevienas pielāgotas iezīmes.\n\n<b>Pielāgotas iezīmes izveide</b>\nAtveriet attēlu bez iezīmes un pievienojiet iezīmi no SandFly izvēlnes.</string>
+  <string name="label_manager_no_packages_message">Pašlaik nav nevienas pielāgotas iezīmes.\n\n<b>Pielāgotas iezīmes izveide</b>\nAtveriet attēlu bez iezīmes un pievienojiet iezīmi no Meridian izvēlnes.</string>
   <string name="label_manager_timestamp_text">Pēdējoreiz mainīta: %1$s</string>
   <string name="search_mode_cancel">Meklēšana ir atcelta.</string>
   <string name="notification_type_status_started">Sācies</string>
@@ -69,7 +69,7 @@
   <string name="summary_pref_allow_frequent_content_change_announcement">Ietver paziņojumus par lejupielādi, braukšanas norāžu ievērošanu un citu informāciju. Ja šī funkcija būs izslēgta, paziņojumus saņemsiet retāk.</string>
   <string name="title_pref_explore_by_touch">Pārlūkot pieskaroties</string>
   <string name="title_pref_category_controls">Vadīklas</string>
-  <string name="title_pref_category_reduce_latency_summary">Šie iestatījumi ļauj SandFly reaģēt ātrāk pēc pieskaršanās ekrānam</string>
+  <string name="title_pref_category_reduce_latency_summary">Šie iestatījumi ļauj Meridian reaģēt ātrāk pēc pieskaršanās ekrānam</string>
   <string name="reset_latency_settings_title">Atiestatīt visus aizkaves iestatījumus</string>
   <string name="title_pref_single_tap">Aktivizēt ar vienu pieskārienu</string>
   <string name="summary_pref_single_tap">Fokusētu vienumu varat aktivizēt, tam vienreiz pieskaroties. Šāda pārvietošanās ir ātrāka par dubultskārienu.</string>
@@ -77,7 +77,7 @@
   <string name="pref_punctuation_title">Izrunāt pieturzīmes un simbolus</string>
   <string name="title_pref_category_manage_gestures">Žesti</string>
   <string name="title_pref_manage_labels">Pielāgotās iezīmes</string>
-  <string name="title_pref_category_context_menu">SandFly izvēlne</string>
+  <string name="title_pref_category_context_menu">Meridian izvēlne</string>
   <string name="title_pref_category_selector_menu">Lasīšanas vadīklas</string>
   <string name="title_pref_category_navigation_menu">Rediģēt navigācijas opcijas</string>
   <string name="title_pref_manage_keyboard_shortcuts">Īsinājumtaustiņi</string>
@@ -87,7 +87,7 @@
   <string name="title_pref_show_tos">Pakalpojumu sniegšanas noteikumi</string>
   <string name="title_pref_show_privacy_policy">Konfidencialitātes politika</string>
   <string name="title_pref_category_fingerprint_touch_shortcuts">Pirksta nospieduma žesti</string>
-  <string name="title_pref_category_tutorial">SandFly pamācība</string>
+  <string name="title_pref_category_tutorial">Meridian pamācība</string>
   <string name="title_pref_category_help_no_tutorial">Palīdzība</string>
   <string name="title_pref_advanced_settings">Papildu iestatījumi</string>
   <string name="reset_gesture_settings_title">Atiestatīt žestu iestatījumus</string>
@@ -105,7 +105,7 @@
   <string name="pref_verbosity_preset_change">Tagad ir aktīva %1$s detalizētība.</string>
   <string name="pref_gesture_set_entry_0">0</string>
   <string name="pref_gesture_set_entry_1">1</string>
-  <string name="keycombo_keymap_changes_instruction_title">Atjauniniet SandFly taustiņu piesaisti</string>
+  <string name="keycombo_keymap_changes_instruction_title">Atjauniniet Meridian taustiņu piesaisti</string>
   <string name="keycombo_keymap_changes_activity_content">Lai turpinātu īsinājumtaustiņu izmantošanu, iestatījumos klasiskās taustiņu piesaistes vietā izvēlieties noklusējuma taustiņu piesaisti.
       &lt;br&gt;&lt;br&gt;&lt;b&gt;Kā atšķiras noklusējuma taustiņu piesaiste?&lt;/b&gt;
       &lt;br&gt;&lt;br&gt;&lt;ul&gt;&lt;li&gt;Tā ietver vairāk navigācijas vadīklu un tīmekļa navigācijas darbību.&lt;/li&gt;
@@ -116,9 +116,9 @@
   <string name="keycombo_new_keymap_notification_dialog_negative_button">Iestatījumi</string>
   <string name="keycombo_new_keymap_notification_dialog_neutral_button">Uzzināt vairāk</string>
   <string name="keycombo_new_keymap_notification_dialog_title_for_classic_keymap">Klasiskā taustiņu piesaiste vairs netiek atbalstīta</string>
-  <string name="keycombo_new_keymap_notification_dialog_message_for_classic_keymap">Tagad tiek izmantota SandFly noklusējuma taustiņu piesaiste. Ir pieejama arī jauna uzlabota taustiņu piesaiste, kurā ir daudz jaunu komandu. Uzziniet vairāk palīdzības centrā vai pārslēdzieties uz jauno taustiņu piesaisti sadaļā Iestatījumi.</string>
+  <string name="keycombo_new_keymap_notification_dialog_message_for_classic_keymap">Tagad tiek izmantota Meridian noklusējuma taustiņu piesaiste. Ir pieejama arī jauna uzlabota taustiņu piesaiste, kurā ir daudz jaunu komandu. Uzziniet vairāk palīdzības centrā vai pārslēdzieties uz jauno taustiņu piesaisti sadaļā Iestatījumi.</string>
   <string name="keycombo_new_keymap_notification_dialog_title_for_default_keymap">Pieejama jauna taustiņu piesaiste</string>
-  <string name="keycombo_new_keymap_notification_dialog_message_for_default_keymap">Jaunajā uzlabotajā SandFly taustiņu piesaistes versijā ir daudz jaunu komandu. Uzziniet vairāk palīdzības centrā vai pārslēdzieties uz jauno taustiņu piesaisti sadaļā Iestatījumi.</string>
+  <string name="keycombo_new_keymap_notification_dialog_message_for_default_keymap">Jaunajā uzlabotajā Meridian taustiņu piesaistes versijā ir daudz jaunu komandu. Uzziniet vairāk palīdzības centrā vai pārslēdzieties uz jauno taustiņu piesaisti sadaļā Iestatījumi.</string>
   <string name="keycombo_warning_content_description">Plašāka informācija par modificētājtaustiņu</string>
   <string name="keycombo_menu_category_select_keymap">Taustiņu piesaiste</string>
   <string name="keycombo_menu_select_keymap">Izvēlēties taustiņu piesaisti</string>
@@ -126,7 +126,7 @@
   <string name="keycombo_menu_view_system_keyboard_shortcuts">Skatīt sistēmas īsinājumtaustiņus</string>
   <string name="keycombo_menu_choose_trigger_modifier">Izvēlēties modificētājtaustiņu</string>
   <string name="keycombo_menu_alert_title_trigger_modifier">Vai izmantot taustiņu %1$s kā modificētājtaustiņu?</string>
-  <string name="keycombo_menu_alert_message_trigger_modifier">SandFly pašlaik izmanto taustiņu <xliff:g id="current_trigger_modifier" example="Alt">%1$s</xliff:g> kā modificētājtaustiņu.</string>
+  <string name="keycombo_menu_alert_message_trigger_modifier">Meridian pašlaik izmanto taustiņu <xliff:g id="current_trigger_modifier" example="Alt">%1$s</xliff:g> kā modificētājtaustiņu.</string>
   <string name="keycombo_menu_alert_button_trigger_modifier">Izmantot taustiņu %1$s</string>
   <string name="keycombo_menu_announce_new_trigger_modifier">Modificētājtaustiņš ir atiestatīts uz šādu: %1$s.</string>
   <string name="keycombo_menu_announce_active_keymap">Taustiņu piesaiste %1$s ir aktīva.</string>
@@ -182,12 +182,12 @@
   <string name="keycombo_menu_other_show_link_list">Rādīt saišu sarakstu</string>
   <string name="keycombo_menu_other_show_control_list">Rādīt vadīklu sarakstu</string>
   <string name="keycombo_menu_other_show_table_list">Rādīt tabulu sarakstu</string>
-  <string name="keycombo_menu_other_talkback_context_menu">Rādīt SandFly izvēlni</string>
+  <string name="keycombo_menu_other_talkback_context_menu">Rādīt Meridian izvēlni</string>
   <string name="keycombo_menu_other_custom_actions">Parādīt darbības</string>
   <string name="keycombo_menu_other_language_options">Rādīt instalētās valodas</string>
   <string name="keycombo_menu_other_copy_last_spoken_phrase">Kopēt pēdējo izrunāto frāzi</string>
   <string name="keycombo_menu_other_open_tts_settings">Atvērt iestatījumus teksta pārvēršanai runā</string>
-  <string name="keycombo_menu_other_open_talkback_settings">Atvērt SandFly iestatījumus</string>
+  <string name="keycombo_menu_other_open_talkback_settings">Atvērt Meridian iestatījumus</string>
   <string name="keycombo_menu_other_cycle_typing_echo">Cikliska rakstīšanas atbalss</string>
   <string name="keycombo_menu_other_show_keyboard_shortcuts_dialog">Rādīt īsinājumtaustiņu sarakstu</string>
   <string name="keycombo_menu_category_web">Tīmekļa navigācijas darbības</string>
@@ -286,7 +286,7 @@
   <string name="pref_node_desc_order_title">Vienuma informācijas secība</string>
   <string name="pref_time_feedback_format_title">Laika formāts</string>
   <string name="title_pref_latency_reduction">Samazināt aizkavi</string>
-  <string name="talkback_latency_reduction_summary">Ļaujiet SandFly reaģēt ātrāk pēc pieskaršanās ekrānam</string>
+  <string name="talkback_latency_reduction_summary">Ļaujiet Meridian reaģēt ātrāk pēc pieskaršanās ekrānam</string>
   <string name="summary_pref_intonation">Izrunāt dzēstos burtus paaugstinātā balss tonī</string>
   <string name="title_pref_speech_footer">Lai mainītu pieejamības skaļumu jebkurā ekrānā, turiet vienu pirkstu uz ekrāna un nospiediet skaļuma palielināšanas vai samazināšanas taustiņu.</string>
   <string name="title_pref_vibration">Vibrācija</string>
@@ -308,11 +308,11 @@
   <string name="title_pref_log_overlay">Iespējot atkļūdošanas žurnāla pārklājumu</string>
   <string name="title_pref_typing_confirmation">Rakstīšanas metode</string>
   <string name="title_pref_typing_long_tap_duration">Pieskaršanās un turēšanas aizkave rakstīšanas laikā</string>
-  <string name="message_pref_touch_explore_latency">Īsāka aizkave liek SandFly runāt ātrāk pēc pieskaršanās tastatūrai.\n\nIzvēlieties aizkavi</string>
+  <string name="message_pref_touch_explore_latency">Īsāka aizkave liek Meridian runāt ātrāk pēc pieskaršanās tastatūrai.\n\nIzvēlieties aizkavi</string>
   <string name="title_pref_auto_image_captioning">Automātiskie apraksti</string>
   <string name="title_pref_gemini_settings">Gemini iestatījumi</string>
   <string name="title_pref_gemini_enabled">Gemini balss komandas</string>
-  <string name="title_pref_category_automatic_description_summary">Saņemiet detalizētus MI attēlu aprakstus, SandFly izvēlnē atlasot vienumu “Aprakstīt attēlu”.\n\nVarat arī saņemt automātiskus aprakstus, izceļot attēlu vai ikonu. Automātiskie apraksti darbojas bez interneta savienojuma.</string>
+  <string name="title_pref_category_automatic_description_summary">Saņemiet detalizētus MI attēlu aprakstus, Meridian izvēlnē atlasot vienumu “Aprakstīt attēlu”.\n\nVarat arī saņemt automātiskus aprakstus, izceļot attēlu vai ikonu. Automātiskie apraksti darbojas bez interneta savienojuma.</string>
   <string name="title_pref_icon_detection">Automātiski ikonu apraksti</string>
   <string name="title_pref_image_description">Automātiski attēlu apraksti</string>
   <string name="title_pref_text_recognition">Automātiski apraksti tekstam attēlos</string>
@@ -344,8 +344,8 @@
   <string name="summary_pref_gemini_support_disabled">Gemini ir atspējots</string>
   <string name="screen_dimmed">Ekrāns paslēpts</string>
   <string name="screen_brightness_restored">Ekrāns tiek rādīts</string>
-  <string name="screen_dimming_exit_instruction_line1">SandFly pieejamības pakalpojumā tika paslēpts ekrāns.</string>
-  <string name="screen_dimming_exit_instruction_line2">Lai to mainītu, izmantojiet šādu žestu: <xliff:g id="gesture" example="tap with 3 fingers">%1$s</xliff:g>. Pēc tam atvērtajā SandFly izvēlnē atlasiet “<xliff:g id="menu item" example="show screen">%2$s</xliff:g>” un veiciet dubultskārienu.</string>
+  <string name="screen_dimming_exit_instruction_line1">Meridian pieejamības pakalpojumā tika paslēpts ekrāns.</string>
+  <string name="screen_dimming_exit_instruction_line2">Lai to mainītu, izmantojiet šādu žestu: <xliff:g id="gesture" example="tap with 3 fingers">%1$s</xliff:g>. Pēc tam atvērtajā Meridian izvēlnē atlasiet “<xliff:g id="menu item" example="show screen">%2$s</xliff:g>” un veiciet dubultskārienu.</string>
   <string name="shortcut_title_basic_navigation">Navigācijas pamatiespējas</string>
   <string name="shortcut_title_system_actions">Sistēmas darbības</string>
   <string name="shortcut_title_reading_control">Lasīšana</string>
@@ -373,7 +373,7 @@
   <string name="shortcut_notifications">Paziņojumi</string>
   <string name="shortcut_quick_settings">Ātrie iestatījumi</string>
   <string name="shortcut_show_custom_actions">Rādīt pielāgotās darbības</string>
-  <string name="shortcut_talkback_breakout">Atvērt SandFly izvēlni</string>
+  <string name="shortcut_talkback_breakout">Atvērt Meridian izvēlni</string>
   <string name="shortcut_pause_or_resume_feedback">Apturēt vai atsākt balss komentārus</string>
   <string name="shortcut_toggle_voice_feedback">Ieslēgt vai izslēgt runu</string>
   <string name="shortcut_read_from_top">Lasīt no sākuma</string>
@@ -387,10 +387,10 @@
   <string name="shortcut_perform_click_action">Aktivizēt</string>
   <string name="shortcut_perform_double_click_action">Veikt dubultklikšķi</string>
   <string name="shortcut_perform_long_click_action">Pieskarties un turēt</string>
-  <string name="talkback_menu_title">SandFly izvēlne</string>
+  <string name="talkback_menu_title">Meridian izvēlne</string>
   <string name="talkback_menu_close_button_text">@string/close_string</string>
   <string name="talkback_menu_more_options_text">Pēc iestatīšanas vai ierīces atbloķēšanas būs pieejamas citas izvēlnes opcijas.</string>
-  <string name="talkback_menu_title_content_description">SandFly izvēlne. Velciet pa labi, lai izpētītu iespējas SandFly izvēlnē.\n\nLai atgrieztos pie pamācības, velciet ar diviem pirkstiem pa kreisi vai pa labi no ekrāna malas.</string>
+  <string name="talkback_menu_title_content_description">Meridian izvēlne. Velciet pa labi, lai izpētītu iespējas Meridian izvēlnē.\n\nLai atgrieztos pie pamācības, velciet ar diviem pirkstiem pa kreisi vai pa labi no ekrāna malas.</string>
   <string name="shortcut_show_language_options">Mainīt atskaņoto valodu</string>
   <string name="shortcut_select_next_setting">Nākamā lasīšanas vadīkla</string>
   <string name="shortcut_select_previous_setting">Iepriekšējā lasīšanas vadīkla</string>
@@ -464,7 +464,7 @@
   <string name="title_show_screen_search">Meklēšana ekrānā</string>
   <string name="title_show_voice_commands">Balss komandas</string>
   <string name="title_show_keyboard_shortcuts">Īsinājumtaustiņi</string>
-  <string name="talkback_show_talkback_settings">SandFly iestatījumi</string>
+  <string name="talkback_show_talkback_settings">Meridian iestatījumi</string>
   <string name="title_granularity_default">Noklusējuma navigācija</string>
   <string name="title_action_dismiss">Nerādīt</string>
   <string name="title_action_expand">Izvērst</string>
@@ -482,15 +482,15 @@
   <string name="summary_granularity">Lasīt pa rakstzīmēm, vārdiem, rindām un citām vienībām</string>
   <string name="summary_read_from_top">Lasīt visus ekrānā esošos vienumus, sākot no augšdaļas</string>
   <string name="summary_read_from_current">Lasīt visus ekrānā esošos vienumus, sākot ar izcelto vienumu</string>
-  <string name="summary_copy_last_spoken_phrase">Kopēt pēdējo SandFly izrunāto frāzi starpliktuvē, lai varētu ielīmēt tekstu</string>
-  <string name="summary_spell_last_spoken_phrase">Nosaukt katru burtu pēdējā SandFly izrunātajā frāzē</string>
-  <string name="summary_repeat_last_spoken_phrase">Vēlreiz noklausīties pēdējo SandFly izrunāto frāzi</string>
+  <string name="summary_copy_last_spoken_phrase">Kopēt pēdējo Meridian izrunāto frāzi starpliktuvē, lai varētu ielīmēt tekstu</string>
+  <string name="summary_spell_last_spoken_phrase">Nosaukt katru burtu pēdējā Meridian izrunātajā frāzē</string>
+  <string name="summary_repeat_last_spoken_phrase">Vēlreiz noklausīties pēdējo Meridian izrunāto frāzi</string>
   <string name="summary_perform_screen_search">Ievadīt meklēšanas vaicājumu, lai ekrānā meklētu attiecīgo tekstu</string>
-  <string name="summary_voice_commands">Kontrolējiet SandFly ar balsi</string>
+  <string name="summary_voice_commands">Kontrolējiet Meridian ar balsi</string>
   <string name="summary_show_hide_screen">Paslēpt displeju, lai jūsu ekrāns nebūtu redzams citiem, kad atrodaties publiskās vietās. Pēc ekrāna paslēpšanas atjaunot tā parasto stāvokli.</string>
   <string name="summary_control_speak_time">Mainiet to, vai tiek skaļi pateikts laiks, kad ieslēdzat ekrānu.</string>
   <string name="summary_show_keyboard_shortcuts_preferences">Atvērt īsinājumtaustiņu sarakstu</string>
-  <string name="summary_talkback_preferences">Atvērt SandFly iestatījumus</string>
+  <string name="summary_talkback_preferences">Atvērt Meridian iestatījumus</string>
   <string name="summary_system_actions">Pāriet uz sadaļu “Visas lietotnes” un izvēlni “Ātrie iestatījumi”</string>
   <string name="summary_tts_settings">Atvērt iestatījumus teksta pārvēršanai runā</string>
   <string name="not_editable">Nevar rediģēt</string>
@@ -530,21 +530,21 @@
   <string name="summary_row">Pāriet starp rindām tabulā</string>
   <string name="summary_column">Pāriet starp kolonnām tabulā</string>
   <string name="summary_granularity_default">Lasīt pa vienam vienumam</string>
-  <string name="summary_speech_rate">Mainīt funkcijas SandFly runas ātrumu</string>
+  <string name="summary_speech_rate">Mainīt funkcijas Meridian runas ātrumu</string>
   <string name="summary_selector_menu_verbosity">Mainiet to, vai skaļi jāizrunā taustiņi, lietošanas norādes u. c.</string>
   <string name="summary_selector_menu_punctuation">Mainiet to, vai pieturzīmes un simboli tiek skaļi izrunāti.</string>
   <string name="summary_language">Izvēlieties vienu no pieejamajām teksta pārveidošanas runā valodām.</string>
   <string name="summary_sound_feedback">Iespējojiet skaņas efektus navigācijas laikā, piemēram, pīkstienu, kas apstiprina darbību.</string>
   <string name="summary_vibration_feedback">Jūtiet vibrācijas, veicot darbības, piemēram, atlasot vienumu. Šis iestatījums neietekmē lietotņu un sistēmas radītās vibrācijas.</string>
   <string name="summary_hide_screen">Paslēpiet displeju, lai jūsu ekrāns nebūtu redzams citām personām.</string>
-  <string name="summary_audio_ducking">Samazināt cita atskaņotā audio satura skaļumu, kad tiek lasīts teksts funkcijā SandFly</string>
+  <string name="summary_audio_ducking">Samazināt cita atskaņotā audio satura skaļumu, kad tiek lasīts teksts funkcijā Meridian</string>
   <string name="summary_support_scroll_seq">Ritināšana uz priekšu vai atpakaļ</string>
   <string name="summary_support_change_a11y_volume">Palieliniet vai samaziniet pieejamības paziņojumu skaļumu.</string>
   <string name="summary_screen_overview">Izveidot ekrāna apkopojumu ar darbību pogām</string>
   <string name="summary_screen_overview_no_actions">Klausieties ekrānā redzamā satura kopsavilkumu</string>
   <string name="summary_image_caption">Nosaukt tekstu un ikonas atlasītajā attēlā</string>
   <string name="summary_typo_suggestions">Tiek rādīts, kad kursors atrodas uz pareizrakstības kļūdas</string>
-  <string name="summary_cache_keyboard_keys">Lai samazinātu aizkavi rakstīšanas laikā, SandFly iepriekš ielādē paziņojumus.</string>
+  <string name="summary_cache_keyboard_keys">Lai samazinātu aizkavi rakstīšanas laikā, Meridian iepriekš ielādē paziņojumus.</string>
   <string name="summary_cache_keyboard_keys_disabled">Lai varētu lietot šo funkciju, izmantojiet Google teksta-runas lietotni</string>
   <string name="title_pref_shortcut_up">Vilkt augšup</string>
   <string name="title_pref_shortcut_up_xr">Nevadošās rokas plauksta pret sevi — savilkt pirkstus un vilkt augšup</string>
@@ -644,7 +644,7 @@
   <string name="label_dialog_text">Ievadiet tekstu, kas tiks izmantots kā šī elementa apzīmējums.\nIekšējā skata nosaukums: %1$s</string>
   <string name="label_dialog_edit_hint">Iezīmes teksts</string>
   <string name="label_import">Importēt pielāgotās iezīmes</string>
-  <string name="label_import_dialog_title">Pielāgotu iezīmju importēšana lietotnē SandFly</string>
+  <string name="label_import_dialog_title">Pielāgotu iezīmju importēšana lietotnē Meridian</string>
   <string name="label_import_dialog_message">Izvēlieties, vai konflikta gadījumā vēlaties ignorēt vai izlaist esošās iezīmes.</string>
   <string name="label_import_dialog_skip">Izlaist</string>
   <string name="label_import_dialog_override">Ignorēt</string>
@@ -657,7 +657,7 @@
   <string name="label_choose_app_to_import">Izvēlieties lietojumprogrammu iezīmju importēšanai:</string>
   <string name="label_choose_app_to_export">Izvēlieties lietojumprogrammu iezīmju eksportēšanai:</string>
   <string name="dialog_title_dim_screen">Vai paslēpt ekrānu?</string>
-  <string name="dialog_message_dim_screen">Displejs tiks izslēgts, lai uzlabotu konfidencialitāti. Joprojām var tikt rādīts noteikts saturs, piemēram, ziņojumi par ekrāna atkārtotu ieslēgšanu vai izvēlnes, kas saistītas ar tādām pieejamības funkcijām kā SandFly.</string>
+  <string name="dialog_message_dim_screen">Displejs tiks izslēgts, lai uzlabotu konfidencialitāti. Joprojām var tikt rādīts noteikts saturs, piemēram, ziņojumi par ekrāna atkārtotu ieslēgšanu vai izvēlnes, kas saistītas ar tādām pieejamības funkcijām kā Meridian.</string>
   <string name="button_disable_all_events">Atspējot visu</string>
   <string name="button_enable_all_events">Iespējot visu</string>
   <string name="dialog_title_disable_exploration">Vai atspējot funkciju “Pārlūkot pieskaroties”?</string>
@@ -674,7 +674,7 @@
   <string name="dialog_title_diagnosis_mode">Vai iespējot diagnostikas režīmu?</string>
   <string name="dialog_message_diagnosis_mode">Diagnostikas režīms atvieglo atkļūdošanu.  Lai tvertu ekrāna saturu sistēmas žurnālos, diagnostikas režīmā pieskaršanās ar četriem pirkstiem tiek ignorēta kā žests.  Ekrāna saturā var būt personas informācija. \n\n Vai vēlaties iespējot diagnostikas režīmu?</string>
   <string name="title_request_phone_permission">Vai atļaut piekļuvi tālrunim?</string>
-  <string name="message_request_phone_permission">Tādējādi funkcija SandFly var samazināt zvana laikā atskaņoto paziņojumu skaitu</string>
+  <string name="message_request_phone_permission">Tādējādi funkcija Meridian var samazināt zvana laikā atskaņoto paziņojumu skaitu</string>
   <string name="continue_button">Turpināt</string>
   <string name="links">Saites</string>
   <string name="start_of_page">Iepriekš nav citu šāda veida vienumu: %1$s</string>
@@ -729,7 +729,7 @@
   <string name="title_pref_selector_audio_focus">Audio klusināšana</string>
   <string name="title_pref_support_scroll_seq">Ritināšana</string>
   <string name="title_pref_a11y_volume">Pieejamības paziņojumu skaļums</string>
-  <string name="message_pref_touch_focus_latency">Īsāka aizkave liek SandFly runāt ātrāk pēc pieskaršanās ekrānam</string>
+  <string name="message_pref_touch_focus_latency">Īsāka aizkave liek Meridian runāt ātrāk pēc pieskaršanās ekrānam</string>
   <string name="message_pref_typing_method_prefix">Lai iestatītu visīsāko rakstīšanas aizkavi, izvēlieties opciju “Turiet pirkstu, lai atlasītu jebkuru taustiņu, un pēc tam atlaidiet”.</string>
   <string name="title_pref_talkback_speech_rate">Runas ātrums</string>
   <string name="title_pref_selector_adjustable_widget_slider">Pielāgot slīdni</string>
@@ -758,13 +758,13 @@
   <string name="msg_matches_found">{matches,plural, =0{Šajā ekrānā nav atbilstību}=1{# atbilstība}zero{# atbilstību}one{# atbilstība}other{# atbilstības}}</string>
   <string name="msg_no_matches">Šajā ekrānā nav atbilstību</string>
   <string name="dialog_title_continuous_reading_mode">Kā darbojas nepārtrauktā lasīšana</string>
-  <string name="dialog_message_continuous_reading_mode">Pēc opcijas “Lasīt no sākuma” vai “Lasīt, sākot ar izcelto vienumu” atlases jūs joprojām varat pāriet uz iepriekšējo vai nākamo vienumu, kamēr tiek lasīts teksts. Tā varat ērti atgriezties vai pāriet uz priekšu.\n\nLai regulētu skaļumu SandFly komentāru atskaņošanas laikā, nospiediet skaļuma palielināšanas vai samazināšanas pogu.</string>
+  <string name="dialog_message_continuous_reading_mode">Pēc opcijas “Lasīt no sākuma” vai “Lasīt, sākot ar izcelto vienumu” atlases jūs joprojām varat pāriet uz iepriekšējo vai nākamo vienumu, kamēr tiek lasīts teksts. Tā varat ērti atgriezties vai pāriet uz priekšu.\n\nLai regulētu skaļumu Meridian komentāru atskaņošanas laikā, nospiediet skaļuma palielināšanas vai samazināšanas pogu.</string>
   <string name="always_show_this_message_label">Vienmēr rādīt šo ziņojumu</string>
-  <string name="dialog_title_voice_commands">Balss komandu izmantošana SandFly vadībai</string>
-  <string name="dialog_message_voice_commands">Tālāk ir sniegti daži balss komandu ieteikumi.\n\n• Kopēt\n• Lasīt, sākot ar izcelto vienumu\n• Atrast [saglabāto]\n• Runāt [ātrāk]\n• SandFly iestatījumi\n\nSakiet “<xliff:g example="help" id="voice_help_cmd">%1$s</xliff:g>”, lai skatītu visu balss komandu sarakstu.</string>
+  <string name="dialog_title_voice_commands">Balss komandu izmantošana Meridian vadībai</string>
+  <string name="dialog_message_voice_commands">Tālāk ir sniegti daži balss komandu ieteikumi.\n\n• Kopēt\n• Lasīt, sākot ar izcelto vienumu\n• Atrast [saglabāto]\n• Runāt [ātrāk]\n• Meridian iestatījumi\n\nSakiet “<xliff:g example="help" id="voice_help_cmd">%1$s</xliff:g>”, lai skatītu visu balss komandu sarakstu.</string>
   <string name="start_voice_command">Izmantot balss komandas</string>
-  <string name="dialog_title_pass_through_mode">SandFly žestu izlaišana, lai izmantotu sistēmas žestus</string>
-  <string name="dialog_message_pass_through_mode">Kad izdzirdat signālu, varat izmantot sistēmas žestu, kas netiek atbalstīts funkcijā SandFly. To dēvē par pāriešanas sistēmas žestu.</string>
+  <string name="dialog_title_pass_through_mode">Meridian žestu izlaišana, lai izmantotu sistēmas žestus</string>
+  <string name="dialog_message_pass_through_mode">Kad izdzirdat signālu, varat izmantot sistēmas žestu, kas netiek atbalstīts funkcijā Meridian. To dēvē par pāriešanas sistēmas žestu.</string>
   <string name="dialog_title_voice_input_download">Atjauniniet lietotni Gboard, lai varētu izmantot balss ievadi</string>
   <string name="dialog_message_voice_input_download">Tagad varat ieslēgt balss ievadi, veicot dubultskārienu ar diviem pirkstiem, kad ir aktīva lietotne Gboard. Lai varētu izmantot šo žestu, atjauniniet lietotni Gboard uz jaunāko versiju.</string>
   <string name="label_update_gboard">Atjaunināt pakalpojumā Google Play</string>
@@ -777,7 +777,7 @@
   <string name="screen_search_hint_type_search_controls">Meklēt vadīklās</string>
   <string name="screen_search_hint_type_search_tables">Meklēt tabulās</string>
   <string name="talkback_notification_channel_name">@string/talkback_label</string>
-  <string name="talkback_notification_channel_description">SandFly paziņojumu kanāls</string>
+  <string name="talkback_notification_channel_description">Meridian paziņojumu kanāls</string>
   <string name="speech_pitch_maximum">Augstākais runas skaņas augstums</string>
   <string name="speech_pitch_minimum">Zemākais runas skaņas augstums</string>
   <string name="reset_speech_rate_and_pitch">Atiestatīt runas ātrumu un toni</string>
@@ -791,12 +791,12 @@
   <string name="adjust_granularity_hint">%1$s, lai lasītu ar šādu precizitāti: %2$s</string>
   <string name="adjust_typo_hint">%1$s, lai skatītu ieteikumus.</string>
   <string name="use_action_hint">Veiciet dubultklikšķi, lai veiktu darbību.</string>
-  <string name="no_adjust_setting_gesture">Lai to izmantotu, pārejiet uz SandFly iestatījumiem un pievienojiet žestu darbībai “<xliff:g example="selected setting next action">%1$s</xliff:g>”.</string>
-  <string name="no_navigate_typo_gesture">Lai to izmantotu, pārejiet uz SandFly iestatījumiem un pievienojiet žestu pareizrakstības pārbaudei</string>
+  <string name="no_adjust_setting_gesture">Lai to izmantotu, pārejiet uz Meridian iestatījumiem un pievienojiet žestu darbībai “<xliff:g example="selected setting next action">%1$s</xliff:g>”.</string>
+  <string name="no_navigate_typo_gesture">Lai to izmantotu, pārejiet uz Meridian iestatījumiem un pievienojiet žestu pareizrakstības pārbaudei</string>
   <string name="use_spelling_suggestion_hint">Veiciet dubultskārienu, lai aizstātu tekstu</string>
   <string name="screen_search_keyword_hint">atslēgvārds ir %1$s</string>
-  <string name="screen_search_no_keyword_hint">Vēl nav neviena atslēgvārda. Lai sāktu jaunu meklēšanu, pieskarieties un turiet ar trim pirkstiem vai SandFly izvēlnē atveriet meklēšanu ekrānā.</string>
-  <string name="screen_search_no_keyword_hint_pre_r">Vēl nav neviena atslēgvārda. Lai sāktu jaunu meklēšanu, velciet pa kreisi un pēc tam lejup vai SandFly izvēlnē atveriet meklēšanu ekrānā.</string>
+  <string name="screen_search_no_keyword_hint">Vēl nav neviena atslēgvārda. Lai sāktu jaunu meklēšanu, pieskarieties un turiet ar trim pirkstiem vai Meridian izvēlnē atveriet meklēšanu ekrānā.</string>
+  <string name="screen_search_no_keyword_hint_pre_r">Vēl nav neviena atslēgvārda. Lai sāktu jaunu meklēšanu, velciet pa kreisi un pēc tam lejup vai Meridian izvēlnē atveriet meklēšanu ekrānā.</string>
   <string name="suggestions_window_available">Ir pieejami ieteikumi</string>
   <string name="suggestions_window_available_with_gesture">Ir pieejami ieteikumi. Lai tiem piekļūtu: %1$s.</string>
   <string name="heads_up_window_available">Pieejams paziņojums</string>
@@ -810,25 +810,25 @@
   <string name="training_finish_button">Pabeigt</string>
   <string name="training_navigate_up">Pārvietoties augšup</string>
   <string name="training_tip">Padoms</string>
-  <string name="tv_training_overview_step_title">Kā darbojas SandFly</string>
-  <string name="tv_training_overview_step_summary">SandFly ir ekrāna lasītājs, kura pamatā ir Google TalkBack. Tas skaļi nolasa ekrānā redzamo tekstu un sniedz balss atsauksmes, lai jūs varētu izmantot ierīci, neskatoties ekrānā.\n\nKad SandFly ir ieslēgts, ekrānā atlasītais vienums tiek nolasīts skaļi, dažreiz ar papildu informāciju vai kontekstu.\n\nLai turpinātu, nospiediet pogu Atlasīt. Poga Atlasīt atrodas virziena taustiņu centrā — tā ir lielā, apaļā poga tālvadības pults augšdaļā.</string>
+  <string name="tv_training_overview_step_title">Kā darbojas Meridian</string>
+  <string name="tv_training_overview_step_summary">Meridian ir ekrāna lasītājs, kura pamatā ir Google TalkBack. Tas skaļi nolasa ekrānā redzamo tekstu un sniedz balss atsauksmes, lai jūs varētu izmantot ierīci, neskatoties ekrānā.\n\nKad Meridian ir ieslēgts, ekrānā atlasītais vienums tiek nolasīts skaļi, dažreiz ar papildu informāciju vai kontekstu.\n\nLai turpinātu, nospiediet pogu Atlasīt. Poga Atlasīt atrodas virziena taustiņu centrā — tā ir lielā, apaļā poga tālvadības pults augšdaļā.</string>
   <string name="tv_training_remote_step_title">Tālvadības ierīces izmantošana</string>
   <string name="tv_training_remote_step_summary">Ekrānā varat pārvietoties, izmantojot apļveida virzienu pogu tālvadības ierīces augšdaļā. Lai atlasītu, nospiediet tālvadības ierīces augšdaļā esošās virzienu pogas vidusdaļu.\n\nOtrajā rindā kreisajā pusē atrodas poga Atpakaļ. Labajā pusē atrodas Asistenta balss komandu poga.\n\nTrešajā rindā kreisajā pusē atrodas poga Sākums. Labajā pusē atrodas skaņas izslēgšanas poga.\n\nCeturtajā rindā kreisajā pusē atrodas YouTube saīsnes poga. Labajā pusē atrodas Netflix saīsnes poga.\n\nApakšējā rindā atrodas divas nelielas pogas. Kreisā poga ir barošanas poga. Ar labo pogu varat atvērt televizora ievades izvēlni.\n\nSkaļuma pogas atrodas tālvadības ierīces labajā pusē.\n\nLai turpinātu, nospiediet atlasīšanas pogu.</string>
-  <string name="tv_training_shortcut_step_title">SandFly saīsne</string>
-  <string name="tv_training_shortcut_step_summary">Lai piekļūtu SandFly saīsnei, vienlaikus nospiediet lejupvērstās bultiņas pogu un pogu Atpakaļ un turiet tās trīs sekundes. Tādējādi tiks ieslēgta vai izslēgta funkcija SandFly.\n\nVarat arī piekļūt šai saīsnei televizora iestatījumos.\n\nLai turpinātu, nospiediet atlasīšanas pogu.</string>
-  <string name="new_feature_in_talkback_title">Jaunas SandFly funkcijas</string>
+  <string name="tv_training_shortcut_step_title">Meridian saīsne</string>
+  <string name="tv_training_shortcut_step_summary">Lai piekļūtu Meridian saīsnei, vienlaikus nospiediet lejupvērstās bultiņas pogu un pogu Atpakaļ un turiet tās trīs sekundes. Tādējādi tiks ieslēgta vai izslēgta funkcija Meridian.\n\nVarat arī piekļūt šai saīsnei televizora iestatījumos.\n\nLai turpinātu, nospiediet atlasīšanas pogu.</string>
+  <string name="new_feature_in_talkback_title">Jaunas Meridian funkcijas</string>
   <string name="exit_tutorial_title">Vai esat pabeidzis pārskatīšanu?</string>
-  <string name="exit_tutorial_content">SandFly iestatījumos varat jebkurā laikā atgriezties pie pamācības.</string>
-  <string name="exit_onboarding_content">Varat jebkurā laikā atgriezties SandFly iestatījumos un pārskatīt jaunās funkcijas.</string>
+  <string name="exit_tutorial_content">Meridian iestatījumos varat jebkurā laikā atgriezties pie pamācības.</string>
+  <string name="exit_onboarding_content">Varat jebkurā laikā atgriezties Meridian iestatījumos un pārskatīt jaunās funkcijas.</string>
   <string name="keep_reviewing_tutorial_button">Turpināt pārskatīšanu</string>
-  <string name="welcome_to_updated_talkback_title">Laipni lūdzam atjauninātajā SandFly versijā!</string>
+  <string name="welcome_to_updated_talkback_title">Laipni lūdzam atjauninātajā Meridian versijā!</string>
   <string name="navigation_heading">Navigācija</string>
   <string name="setting_selector_heading">Lasīšanas vadīklas</string>
   <string name="new_shortcut_gesture_pause_or_play_media_text">Lai video vai mūzikas lietotnē atskaņotu multivides saturu vai apturētu atskaņošanu, veiciet dubultskārienu ar diviem pirkstiem. Izmēģiniet tūlīt!</string>
   <string name="new_shortcut_gesture_pause_or_play_media_subtext">Citās lietotnēs šo žestu var izmantot citādām funkcijām, piemēram, lai atbildētu uz zvanu vai lai to beigtu. Dažās lietotnēs šis žests var netikt atbalstīts.</string>
   <string name="new_shortcut_gesture_pause_media_announcement">Multivides satura atskaņošana ir apturēta, vai tas tiek atskaņots. Parasti ar šo žestu tiek apturēta vai sākta tobrīd atlasītā videoklipa vai mūzikas atskaņošana. Lai turpinātu, velciet pa labi.</string>
-  <string name="new_shortcut_gesture_stop_speech_text">Lai īslaicīgi pārtrauktu SandFly runu, pieskarieties ar diviem pirkstiem.</string>
-  <string name="new_shortcut_gesture_stop_speech_announcement">SandFly runa apturēta. Ar šo žestu parasti tiks pārtraukta tobrīd izrunātās SandFly frāzes atskaņošana. Lai turpinātu, velciet pa labi.</string>
+  <string name="new_shortcut_gesture_stop_speech_text">Lai īslaicīgi pārtrauktu Meridian runu, pieskarieties ar diviem pirkstiem.</string>
+  <string name="new_shortcut_gesture_stop_speech_announcement">Meridian runa apturēta. Ar šo žestu parasti tiks pārtraukta tobrīd izrunātās Meridian frāzes atskaņošana. Lai turpinātu, velciet pa labi.</string>
   <string name="new_shortcut_gesture_copy_text_text">Lai kopētu tekstu, veiciet dubultskārienu ar trim pirkstiem.</string>
   <string name="new_shortcut_gesture_copy_text_announcement">Teksts nokopēts. Parasti, izmantojot šo žestu, tiek nokopēts atlasītais teksts. Lai turpinātu, velciet pa labi.</string>
   <string name="new_shortcut_gesture_paste_text_text">Lai ielīmētu tekstu, trīsreiz pieskarieties ar trīs pirkstiem.</string>
@@ -838,27 +838,27 @@
   <string name="new_shortcut_gesture_selection_mode_text">Lai ieslēgtu vai izslēgtu teksta atlases režīmu, ar diviem pirkstiem veiciet dubultskārienu un turiet.</string>
   <string name="new_shortcut_gesture_selection_mode_on_announcement">Atlases režīms ir ieslēgts vai izslēgts. Parasti, ja ekrānā ir atvērts ievades lauks, ar šo žestu tiek palaists vai apturēts teksta atlases režīms. Lai turpinātu, velciet pa labi.</string>
   <string name="new_shortcut_gesture_reading_menu_text">Lai izmantotu lasīšanas vadīklas, velciet ar trim pirkstiem pa kreisi vai pa labi. Varat arī ar vilkt trim pirkstiem augšup vai lejup.</string>
-  <string name="new_shortcut_gesture_note">Piezīme. Tā kā jūs esat pielāgojis dažus žestus, šī informācija var būt neprecīza. Lai skatītu savus žestus, pārejiet uz SandFly iestatījumiem.</string>
-  <string name="welcome_to_android11_text">Ātrākai un ērtākai SandFly lietošanai ir pievienoti jauni žesti.\n\nŠajā ekrānā varat izmēģināt jaunos žestus. Šo informāciju varat jebkurā laikā pārskatīt SandFly iestatījumos.</string>
-  <string name="new_gesture_notification_title">Jauni žesti funkcijā SandFly</string>
-  <string name="new_gesture_notification_content">Pieskarieties, lai uzzinātu, kā izmantot funkciju SandFly ātrāk ar jauniem žestiem.</string>
+  <string name="new_shortcut_gesture_note">Piezīme. Tā kā jūs esat pielāgojis dažus žestus, šī informācija var būt neprecīza. Lai skatītu savus žestus, pārejiet uz Meridian iestatījumiem.</string>
+  <string name="welcome_to_android11_text">Ātrākai un ērtākai Meridian lietošanai ir pievienoti jauni žesti.\n\nŠajā ekrānā varat izmēģināt jaunos žestus. Šo informāciju varat jebkurā laikā pārskatīt Meridian iestatījumos.</string>
+  <string name="new_gesture_notification_title">Jauni žesti funkcijā Meridian</string>
+  <string name="new_gesture_notification_content">Pieskarieties, lai uzzinātu, kā izmantot funkciju Meridian ātrāk ar jauniem žestiem.</string>
   <string name="dump_node_tree_description">Mezglu koks ir reģistrēts žurnālos.</string>
   <string name="report_gesture_description">Šeit tiek rādīti nesen izmantotie žesti. Lūdzu, ziņojiet par nepareizo žestu un norādiet pareizo žestu.</string>
-  <string name="update_welcome_talkback_16.1">Šajā SandFly atjauninājumā ir ieviests atbalsts funkcijai “Aprakstīt ekrānā redzamo saturu” papildu valodās un citi kvalitātes uzlabojumi, kas atvieglo SandFly lietošanu.\n\nNākamajos ekrānos uzzināsiet vairāk par šīm izmaiņām.\n\nVēlāk varēsiet pārskatīt šo informāciju funkcijas SandFly sadaļā SandFly iestatījumi &gt; Jaunas funkcijas.</string>
-  <string name="update_welcome_talkback_16.1_tts">Šajā SandFly atjauninājumā ir ieviests atbalsts funkcijai “Aprakstīt ekrānā redzamo saturu” papildu valodās un citi kvalitātes uzlabojumi, kas atvieglo SandFly lietošanu.\n\nNākamajos ekrānos uzzināsiet vairāk par šīm izmaiņām.\n\nVēlāk varēsiet pārskatīt šo informāciju, funkcijā SandFly pārejot uz sadaļu “SandFly iestatījumi” un pēc tam — uz sadaļu “Jaunas funkcijas”.</string>
+  <string name="update_welcome_talkback_16.1">Šajā Meridian atjauninājumā ir ieviests atbalsts funkcijai “Aprakstīt ekrānā redzamo saturu” papildu valodās un citi kvalitātes uzlabojumi, kas atvieglo Meridian lietošanu.\n\nNākamajos ekrānos uzzināsiet vairāk par šīm izmaiņām.\n\nVēlāk varēsiet pārskatīt šo informāciju funkcijas Meridian sadaļā Meridian iestatījumi &gt; Jaunas funkcijas.</string>
+  <string name="update_welcome_talkback_16.1_tts">Šajā Meridian atjauninājumā ir ieviests atbalsts funkcijai “Aprakstīt ekrānā redzamo saturu” papildu valodās un citi kvalitātes uzlabojumi, kas atvieglo Meridian lietošanu.\n\nNākamajos ekrānos uzzināsiet vairāk par šīm izmaiņām.\n\nVēlāk varēsiet pārskatīt šo informāciju, funkcijā Meridian pārejot uz sadaļu “Meridian iestatījumi” un pēc tam — uz sadaļu “Jaunas funkcijas”.</string>
   <string name="shortcut_for_dictation_title">Saīsne rakstīšanai ar balsi</string>
   <string name="shortcut_for_dictation_content">Tagad, izmantojot lietotni Gboard, varat veikt dubultskārienu ar diviem pirkstiem, lai sāktu vai apturētu rakstīšanu ar balsi.
 &lt;br&gt;
 &lt;br&gt;Noteikti izmantojiet lietotnes &lt;a href=\"https://play.google.com/store/apps/details?id=com.google.android.inputmethod.latin\"&gt;Gboard jaunāko versiju no pakalpojuma Google Play&lt;/a&gt;.</string>
   <string name="shortcut_for_dictation_content_without_google_play">Kad ekrānā ir redzama lietotne Gboard, varat veikt dubultskārienu ar diviem pirkstiem, lai sāktu balss diktēšanu, un pēc tam veikt dubultskārienu ar diviem pirkstiem, lai to apturētu.</string>
   <string name="announcing_text_formatting_title">Paziņošana par teksta formatējumu</string>
-  <string name="announcing_text_formatting_header">Tagad funkcija SandFly var paziņot par teksta formatējuma izmaiņām, piemēram, treknrakstu, slīprakstu un teksta krāsu. Lai sāktu darbu, veiciet tālāk norādītās darbības.</string>
-  <string name="announcing_text_formatting_option1">Fokusējiet vienumu ar formatējumu, atveriet SandFly izvēlni un atlasiet vienumu “Aprakstīt teksta formatējumu”.</string>
+  <string name="announcing_text_formatting_header">Tagad funkcija Meridian var paziņot par teksta formatējuma izmaiņām, piemēram, treknrakstu, slīprakstu un teksta krāsu. Lai sāktu darbu, veiciet tālāk norādītās darbības.</string>
+  <string name="announcing_text_formatting_option1">Fokusējiet vienumu ar formatējumu, atveriet Meridian izvēlni un atlasiet vienumu “Aprakstīt teksta formatējumu”.</string>
   <string name="announcing_text_formatting_option2">Varat arī pievienot teksta formatējuma lasīšanas vadīklu, kas ieslēgs vai izslēgs paziņojumu par formatējuma izmaiņām.</string>
   <string name="announcing_text_formatting_middle">Kad būsiet gatavs to izmēģināt, tālāk ir sniegts formatēta teksta piemērs.</string>
   <string name="announcing_text_formatting_tail">Ja vēlaties mainīt veidu, kā tiek paziņots par formatētu tekstu, varat pāriet uz: %1$s.</string>
-  <string name="text_formatting_options_settings_path">SandFly iestatījumi &gt; Detalizētība &gt; Teksta formatēšanas iespējas</string>
-  <string name="text_formatting_options_settings_path_tts">SandFly iestatījumi, pēc tam — Detalizētība un visbeidzot — Teksta formatēšanas iespējas</string>
+  <string name="text_formatting_options_settings_path">Meridian iestatījumi &gt; Detalizētība &gt; Teksta formatēšanas iespējas</string>
+  <string name="text_formatting_options_settings_path_tts">Meridian iestatījumi, pēc tam — Detalizētība un visbeidzot — Teksta formatēšanas iespējas</string>
   <string name="announcing_text_formatiing_sample">Šis &lt;b&gt;treknraksta&lt;/b&gt; teksts ir kliedziens skaļš,
 &lt;br&gt;Bet šis ir &lt;u&gt;pasvītrots&lt;/u&gt;, kluss čuksts.&lt;br&gt;
 &lt;br&gt;&lt;span style=\"background-color:#f08080;\"&gt;Rozes ir sārtas&lt;/span&gt; un klasiskas,
@@ -870,33 +870,33 @@
 &lt;br&gt;
 &lt;br&gt;Krāsas var izplūst košā virpulī,
 &lt;br&gt;No &lt;font color=\"#db372d\"&gt;spilgti sarkanās&lt;/font&gt; degsmes līdz &lt;font color=\"#128937\"&gt;zāles zaļajai&lt;/font&gt; veldzei.</string>
-  <string name="update_welcome_talkback_16.2">Šajā SandFly atjauninājumā ir ieviesta jauna uzlabota taustiņu piesaiste fiziskām tastatūrām — atbalsts paziņojumiem par teksta formatēšanu un pārveidots iestatījumu izkārtojums, kā arī citi uzlabojumi, kas atvieglo SandFly lietošanu.\n\nNākamajos ekrānos uzzināsiet vairāk par šīm izmaiņām.\n\nVēlāk varēsiet skatīt šo informāciju funkcijas SandFly sadaļā SandFly iestatījumi &gt; Jaunas funkcijas.</string>
-  <string name="update_welcome_talkback_16.2_tts">Šajā SandFly atjauninājumā ir ieviesta jauna uzlabota taustiņu piesaiste fiziskām tastatūrām — atbalsts paziņojumiem par teksta formatēšanu un pārveidots iestatījumu izkārtojums, kā arī citi uzlabojumi, kas atvieglo SandFly lietošanu.\n\nNākamajos ekrānos uzzināsiet vairāk par šīm izmaiņām.\n\nVēlāk varēsiet skatīt šo informāciju, pārejot uz sadaļu “SandFly iestatījumi” un pēc tam — uz “Jaunas funkcijas”.</string>
+  <string name="update_welcome_talkback_16.2">Šajā Meridian atjauninājumā ir ieviesta jauna uzlabota taustiņu piesaiste fiziskām tastatūrām — atbalsts paziņojumiem par teksta formatēšanu un pārveidots iestatījumu izkārtojums, kā arī citi uzlabojumi, kas atvieglo Meridian lietošanu.\n\nNākamajos ekrānos uzzināsiet vairāk par šīm izmaiņām.\n\nVēlāk varēsiet skatīt šo informāciju funkcijas Meridian sadaļā Meridian iestatījumi &gt; Jaunas funkcijas.</string>
+  <string name="update_welcome_talkback_16.2_tts">Šajā Meridian atjauninājumā ir ieviesta jauna uzlabota taustiņu piesaiste fiziskām tastatūrām — atbalsts paziņojumiem par teksta formatēšanu un pārveidots iestatījumu izkārtojums, kā arī citi uzlabojumi, kas atvieglo Meridian lietošanu.\n\nNākamajos ekrānos uzzināsiet vairāk par šīm izmaiņām.\n\nVēlāk varēsiet skatīt šo informāciju, pārejot uz sadaļu “Meridian iestatījumi” un pēc tam — uz “Jaunas funkcijas”.</string>
   <string name="new_settings_layout_title">Jauns iestatījumu izkārtojums</string>
   <string name="new_settings_layout_text">Iestatījumu grupas ir atjauninātas, lai atvieglotu funkciju atrašanu. Ir pieejamas arī jaunas iestatījumu kategorijas, piemēram, tastatūras iestatījumi.</string>
   <string name="split_tap_everywhere_title">Dalītais pieskāriens visur</string>
   <string name="split_tap_everywhere_text">Tagad dalīto pieskārienu var izmantot visur, lai aktivizētu vienumus, pat ārpus tastatūras. Lai to izmantotu, ar vienu pirkstu pārlūkojiet ekrānu un pēc tam, neatlaižot šo pirkstu, pieskarieties ekrānam ar citu pirkstu, lai aktivizētu pašlaik atlasīto vienumu.</string>
   <string name="keyboard_enhanced_keymap_title">Tastatūra: uzlabota taustiņu piesaiste</string>
-  <string name="keyboard_enhanced_keymap_text">SandFly tagad ir “Uzlabota tastatūras karte” fiziskajām tastatūrām, kas ietver dažādas jaunas komandas un īsinājumtaustiņus. Šis uzlabojums ietver \"pārlūkošanas režīmu\" efektīvākai tīmekļa navigācijai, racionalizētai navigācijai un mijiedarbībai SandFly lietotājiem, kuri paļaujas uz fiziskām tastatūrām. Varat pārslēgties uz “Uzlaboto taustiņu karti” sadaļā <xliff:g id="settings_path">%1$s</xliff:g>.\n\nJa izmantojat Braila displeju, varat arī izmantot jaunus pārlūkošanas režīma īsceļus, lai pārvietotos pa saturu tieši no Braila displeja. Daži Braila displeja īsceļi tika mainīti, lai pielāgotos šīm izmaiņām. Visu Braila displeja īsceļu sarakstu varat skatīt <xliff:g id="braille_display_settings_path">%2$s</xliff:g>.</string>
-  <string name="keyboard_shortcuts_link">SandFly iestatījumi &gt; Īsinājumtaustiņi</string>
-  <string name="keyboard_shortcuts_link_tts">SandFly iestatījumi un pēc tam — Īsinājumtaustiņi</string>
+  <string name="keyboard_enhanced_keymap_text">Meridian tagad ir “Uzlabota tastatūras karte” fiziskajām tastatūrām, kas ietver dažādas jaunas komandas un īsinājumtaustiņus. Šis uzlabojums ietver \"pārlūkošanas režīmu\" efektīvākai tīmekļa navigācijai, racionalizētai navigācijai un mijiedarbībai Meridian lietotājiem, kuri paļaujas uz fiziskām tastatūrām. Varat pārslēgties uz “Uzlaboto taustiņu karti” sadaļā <xliff:g id="settings_path">%1$s</xliff:g>.\n\nJa izmantojat Braila displeju, varat arī izmantot jaunus pārlūkošanas režīma īsceļus, lai pārvietotos pa saturu tieši no Braila displeja. Daži Braila displeja īsceļi tika mainīti, lai pielāgotos šīm izmaiņām. Visu Braila displeja īsceļu sarakstu varat skatīt <xliff:g id="braille_display_settings_path">%2$s</xliff:g>.</string>
+  <string name="keyboard_shortcuts_link">Meridian iestatījumi &gt; Īsinājumtaustiņi</string>
+  <string name="keyboard_shortcuts_link_tts">Meridian iestatījumi un pēc tam — Īsinājumtaustiņi</string>
   <string name="keyboard_smart_browse_mode_title">Tastatūra: viedais pārlūkošanas režīms</string>
-  <string name="keyboard_smart_browse_mode_text">SandFly viedajā pārlūkošanas režīmā rediģēšanas laukā tiek izslēgts pārlūkošanas režīms, lai palīdzētu jums rakstīt, izmantojot fizisku tastatūru, kad pārlūkojat tīmekli. Pēc tam, kad tīmeklī pārejat uz lauku, kas nav rediģēšanas lauks, šis režīms tiek atkal ieslēgts, lai jūs varētu efektīvi turpināt pārlūkošanu. Iestatījumu “Viedais pārlūkošanas režīms” var ieslēgt vai izslēgt sadaļā <xliff:g id="settings_path">%1$s</xliff:g>.</string>
-  <string name="advanced_settings_link">SandFly iestatījumi &gt; Papildu iestatījumi</string>
-  <string name="advanced_settings_link_tts">SandFly iestatījumi un pēc tam — Papildu iestatījumi</string>
+  <string name="keyboard_smart_browse_mode_text">Meridian viedajā pārlūkošanas režīmā rediģēšanas laukā tiek izslēgts pārlūkošanas režīms, lai palīdzētu jums rakstīt, izmantojot fizisku tastatūru, kad pārlūkojat tīmekli. Pēc tam, kad tīmeklī pārejat uz lauku, kas nav rediģēšanas lauks, šis režīms tiek atkal ieslēgts, lai jūs varētu efektīvi turpināt pārlūkošanu. Iestatījumu “Viedais pārlūkošanas režīms” var ieslēgt vai izslēgt sadaļā <xliff:g id="settings_path">%1$s</xliff:g>.</string>
+  <string name="advanced_settings_link">Meridian iestatījumi &gt; Papildu iestatījumi</string>
+  <string name="advanced_settings_link_tts">Meridian iestatījumi un pēc tam — Papildu iestatījumi</string>
   <string name="keyboard_tutorial_title">Pamācība par tastatūras izmantošanu</string>
-  <string name="keyboard_tutorial_text">Tagad funkcijā SandFly ir iekļauta pamācība par tastatūras izmantošanu, kas paredzēta, lai palīdzētu jums apgūt uzlabotās taustiņu piesaistes īsinājumtaustiņus un komandas, kad izmantojat fizisku tastatūru. Lai piekļūtu pamācībai, pārejiet uz sadaļu <xliff:g id="settings_path">%1$s</xliff:g>.</string>
-  <string name="tutorial_link">SandFly iestatījumi &gt; SandFly pamācība</string>
-  <string name="tutorial_link_tts">SandFly iestatījumi un pēc tam — SandFly pamācība</string>
+  <string name="keyboard_tutorial_text">Tagad funkcijā Meridian ir iekļauta pamācība par tastatūras izmantošanu, kas paredzēta, lai palīdzētu jums apgūt uzlabotās taustiņu piesaistes īsinājumtaustiņus un komandas, kad izmantojat fizisku tastatūru. Lai piekļūtu pamācībai, pārejiet uz sadaļu <xliff:g id="settings_path">%1$s</xliff:g>.</string>
+  <string name="tutorial_link">Meridian iestatījumi &gt; Meridian pamācība</string>
+  <string name="tutorial_link_tts">Meridian iestatījumi un pēc tam — Meridian pamācība</string>
   <string name="tutorial_entry_point_title">Mācības</string>
-  <string name="welcome_to_talkback_title">Laipni lūdzam funkcijā SandFly</string>
-  <string name="talkback_is_on">Funkcija SandFly ir ieslēgta</string>
-  <string name="talkback_turn_off_description">SandFly skaļi izlasa ekrānā esošo saturu un maina navigācijas darbību jūsu ierīcē. Lai to izslēgtu, divas reizes pieskarieties vienumam “Izslēgt SandFly”.</string>
-  <string name="turn_off_talkback">Izslēgt SandFly</string>
+  <string name="welcome_to_talkback_title">Laipni lūdzam funkcijā Meridian</string>
+  <string name="talkback_is_on">Funkcija Meridian ir ieslēgta</string>
+  <string name="talkback_turn_off_description">Meridian skaļi izlasa ekrānā esošo saturu un maina navigācijas darbību jūsu ierīcē. Lai to izslēgtu, divas reizes pieskarieties vienumam “Izslēgt Meridian”.</string>
+  <string name="turn_off_talkback">Izslēgt Meridian</string>
   <string name="tap_again_to_turn_off">Pieskarieties vēlreiz, lai izslēgtu</string>
-  <string name="talkback_turn_off_description_pointer_and_touch">SandFly skaļi izlasa ekrānā esošo saturu un maina navigācijas darbību jūsu ierīcē. Lai to izslēgtu, atlasiet vienumu “Izslēgt SandFly” vai divas reizes pieskarieties tam.</string>
-  <string name="welcome_to_talkback_text">Funkcija SandFly nodrošina balss komentārus — tādējādi varat izmantot ierīci, neskatoties tās ekrānā. Funkcija SandFly var būt noderīga lietotājiem ar redzes traucējumiem. \n\nJa vēlaties ātri ieslēgt vai izslēgt funkciju SandFly, izmantojot skaļuma pogas, varat iestatīt saīsni: SandFly iestatījumi &gt; SandFly saīsne.\n\nKad funkcija SandFly ir ieslēgta, ekrānā izceltais vienums tiek izrunāts.\n\nJa vilksiet pa labi, tiks izcelts nākamais vienums; ja vilksiet pa kreisi, tiks izcelts iepriekšējais vienums.\n\nTagad velciet pa labi, lai atrastu pogu Tālāk.</string>
-  <string name="welcome_to_talkback_text_tts">Funkcija SandFly nodrošina balss komentārus — tādējādi varat izmantot ierīci, neskatoties tās ekrānā. Funkcija SandFly var būt noderīga lietotājiem ar redzes traucējumiem. \n\nJa vēlaties ātri ieslēgt vai izslēgt funkciju SandFly, izmantojot skaļuma pogas, varat atlasīt vienumu “SandFly saīsne” sadaļā “SandFly iestatījumi”, lai iestatītu saīsni.\n\nKad funkcija SandFly ir ieslēgta, ekrānā izceltais vienums tiek izrunāts.\n\nJa vilksiet pa labi, tiks izcelts nākamais vienums; ja vilksiet pa kreisi, tiks izcelts iepriekšējais vienums.\n\nTagad velciet pa labi, lai atrastu pogu “Tālāk”.</string>
+  <string name="talkback_turn_off_description_pointer_and_touch">Meridian skaļi izlasa ekrānā esošo saturu un maina navigācijas darbību jūsu ierīcē. Lai to izslēgtu, atlasiet vienumu “Izslēgt Meridian” vai divas reizes pieskarieties tam.</string>
+  <string name="welcome_to_talkback_text">Funkcija Meridian nodrošina balss komentārus — tādējādi varat izmantot ierīci, neskatoties tās ekrānā. Funkcija Meridian var būt noderīga lietotājiem ar redzes traucējumiem. \n\nJa vēlaties ātri ieslēgt vai izslēgt funkciju Meridian, izmantojot skaļuma pogas, varat iestatīt saīsni: Meridian iestatījumi &gt; Meridian saīsne.\n\nKad funkcija Meridian ir ieslēgta, ekrānā izceltais vienums tiek izrunāts.\n\nJa vilksiet pa labi, tiks izcelts nākamais vienums; ja vilksiet pa kreisi, tiks izcelts iepriekšējais vienums.\n\nTagad velciet pa labi, lai atrastu pogu Tālāk.</string>
+  <string name="welcome_to_talkback_text_tts">Funkcija Meridian nodrošina balss komentārus — tādējādi varat izmantot ierīci, neskatoties tās ekrānā. Funkcija Meridian var būt noderīga lietotājiem ar redzes traucējumiem. \n\nJa vēlaties ātri ieslēgt vai izslēgt funkciju Meridian, izmantojot skaļuma pogas, varat atlasīt vienumu “Meridian saīsne” sadaļā “Meridian iestatījumi”, lai iestatītu saīsni.\n\nKad funkcija Meridian ir ieslēgta, ekrānā izceltais vienums tiek izrunāts.\n\nJa vilksiet pa labi, tiks izcelts nākamais vienums; ja vilksiet pa kreisi, tiks izcelts iepriekšējais vienums.\n\nTagad velciet pa labi, lai atrastu pogu “Tālāk”.</string>
   <string name="welcome_to_talkback_page_idle_announcement">Tagad velciet pa labi, lai atrastu pogu “Tālāk”.</string>
   <string name="explore_by_touch_title">Vilkšana ar pirkstu, lai izpētītu</string>
   <string name="explore_by_touch_text">Varat arī izcelt kādu vienumu, ekrānā velkot ar pirkstu.\n\nIzmēģiniet tūlīt: pieskarieties ekrānam un velciet uz apakšējo kreiso stūri, līdz atradīsiet pogu Tālāk.</string>
@@ -905,7 +905,7 @@
   <string name="scrolling_item_text">Mēģiniet ritināt, ar diviem pirkstiem velkot augšup vai lejup</string>
   <string name="scrolling_text_completed">Lieliski! Jūs esat aizritinājis līdz ekrāna apakšdaļai.\n\nVelciet pa labi, lai atrastu pogu “Tālāk”.</string>
   <string name="system_gestures_title">Vēl viena pirksta pievienošana sistēmas žestiem</string>
-  <string name="system_gestures_text">Tas nozīmē, ka SandFly izmantošanas laikā varat pāriet uz sākuma ekrānu, velkot augšup no apakšdaļas ar diviem pirkstiem, nevis ar vienu.\n\nJa izmēģināsiet šos žestus tagad, pamācība tiks aizvērta. Ieteicams tos izmēģināt pēc pamācības pabeigšanas.</string>
+  <string name="system_gestures_text">Tas nozīmē, ka Meridian izmantošanas laikā varat pāriet uz sākuma ekrānu, velkot augšup no apakšdaļas ar diviem pirkstiem, nevis ar vienu.\n\nJa izmēģināsiet šos žestus tagad, pamācība tiks aizvērta. Ieteicams tos izmēģināt pēc pamācības pabeigšanas.</string>
   <string name="system_gestures_home_text">Lai pārietu uz sākuma ekrānu, velciet no ekrāna apakšdaļas augšup ar diviem pirkstiem.</string>
   <string name="system_gestures_overview_screen_text">Lai pārietu uz nesen izmantotajām lietotnēm, velciet augšup no ekrāna apakšdaļas ar diviem pirkstiem un turiet. Pēc tam atlaidiet. Tādējādi jūs pāriesiet uz pārskata ekrānu.</string>
   <string name="system_gestures_back_text">Lai pārietu atpakaļ, velciet no ekrāna kreisās vai labās malas uz vidu ar diviem pirkstiem.</string>
@@ -913,18 +913,18 @@
   <string name="system_gestures_open_notifications_text_for_3_button_navigation">Lai atvērtu paziņojumu paneli, velciet lejup no ekrāna augšdaļas ar diviem pirkstiem. Paziņojumu paneli varat aizvērt, velkot augšup ar diviem pirkstiem.\n\nIzmēģiniet tūlīt!</string>
   <string name="system_gestures_accessibility_shortcut_text">Lai atvērtu pieejamības saīsni, velciet augšup no ekrāna apakšdaļas ar trim pirkstiem.</string>
   <string name="adjusting_volume_title">Skaļuma pielāgošana</string>
-  <string name="adjusting_volume_head">SandFly runas skaļums tiek dēvēts par pieejamības skaļumu. Tas tiek pielāgots atsevišķi no multivides skaļuma.\n\nLai pielāgotu pieejamības skaļumu, veiciet tālāk norādītās darbības.</string>
+  <string name="adjusting_volume_head">Meridian runas skaļums tiek dēvēts par pieejamības skaļumu. Tas tiek pielāgots atsevišķi no multivides skaļuma.\n\nLai pielāgotu pieejamības skaļumu, veiciet tālāk norādītās darbības.</string>
   <string name="adjusting_volume_first_instruction">Turiet vienu pirkstu uz ekrāna.</string>
   <string name="adjusting_volume_second_instruction">Turot pirkstu uz ekrāna, nospiediet skaļuma palielināšanas vai samazināšanas pogu ierīces sānos.</string>
   <string name="adjusting_volume_tail">Pēc dažām sekundēm dzirdēsiet jauno pieejamības skaļumu.\n\nIzmēģiniet pieejamības skaļuma pielāgošanu tūlīt!</string>
   <string name="menus_title">Izvēļņu un vadīklu izmantošana</string>
-  <string name="menus_talkback_menu_text">SandFly izvēlnē ir iestatījumi un vadīklas, kas bieži var noderēt.\n\nTagad atveriet SandFly izvēlni, pieskaroties ekrānam ar trim pirkstiem.</string>
-  <string name="menus_talkback_menu_text_pre_r">SandFly izvēlnē ir iestatījumi un vadīklas, kas bieži var noderēt.\n\nTagad atveriet SandFly izvēlni, vispirms velkot lejup un pēc tam — pa labi.</string>
-  <string name="menus_selector_text">Izmantojot šīs saīsnes, varat ātri mainīt iestatījumus, piemēram, navigācijai rakstzīmju vietā izmantot vārdus vai mainīt SandFly runas ātrumu.\n\nLai ātri mainītu lasīšanas vadīklas, ar trim pirkstiem velciet pa kreisi vai pa labi.\n\nVēlāk varat pielāgot SandFly izvēlni un lasīšanas vadīklas SandFly iestatījumos.</string>
-  <string name="menus_selector_text_pre_r">Izmantojot šīs saīsnes, varat ātri mainīt iestatījumus, piemēram, navigācijai rakstzīmju vietā izmantot vārdus vai mainīt SandFly runas ātrumu.\n\nLai ātri mainītu lasīšanas vadīklas, velciet lejup un pēc tam — augšup.\n\nVēlāk varat pielāgot SandFly izvēlni un lasīšanas vadīklas SandFly iestatījumos.</string>
+  <string name="menus_talkback_menu_text">Meridian izvēlnē ir iestatījumi un vadīklas, kas bieži var noderēt.\n\nTagad atveriet Meridian izvēlni, pieskaroties ekrānam ar trim pirkstiem.</string>
+  <string name="menus_talkback_menu_text_pre_r">Meridian izvēlnē ir iestatījumi un vadīklas, kas bieži var noderēt.\n\nTagad atveriet Meridian izvēlni, vispirms velkot lejup un pēc tam — pa labi.</string>
+  <string name="menus_selector_text">Izmantojot šīs saīsnes, varat ātri mainīt iestatījumus, piemēram, navigācijai rakstzīmju vietā izmantot vārdus vai mainīt Meridian runas ātrumu.\n\nLai ātri mainītu lasīšanas vadīklas, ar trim pirkstiem velciet pa kreisi vai pa labi.\n\nVēlāk varat pielāgot Meridian izvēlni un lasīšanas vadīklas Meridian iestatījumos.</string>
+  <string name="menus_selector_text_pre_r">Izmantojot šīs saīsnes, varat ātri mainīt iestatījumus, piemēram, navigācijai rakstzīmju vietā izmantot vārdus vai mainīt Meridian runas ātrumu.\n\nLai ātri mainītu lasīšanas vadīklas, velciet lejup un pēc tam — augšup.\n\nVēlāk varat pielāgot Meridian izvēlni un lasīšanas vadīklas Meridian iestatījumos.</string>
   <string name="all_set_title">Gatavs!</string>
-  <string name="all_set_text">Jūs esat gatavs izmantot funkciju SandFly.\n\nVarat tagad turpināt apgūt citas tēmas vai jebkurā laikā pārskatīt šo informāciju, atverot SandFly iestatījumus.</string>
-  <string name="talkback_tutorial_text">Lai atlasītu tēmu, velciet pa labi. Lai nodrošinātu vislabāko pieredzi, ieslēdziet funkciju SandFly, pirms uzsākt darbu.</string>
+  <string name="all_set_text">Jūs esat gatavs izmantot funkciju Meridian.\n\nVarat tagad turpināt apgūt citas tēmas vai jebkurā laikā pārskatīt šo informāciju, atverot Meridian iestatījumus.</string>
+  <string name="talkback_tutorial_text">Lai atlasītu tēmu, velciet pa labi. Lai nodrošinātu vislabāko pieredzi, ieslēdziet funkciju Meridian, pirms uzsākt darbu.</string>
   <string name="basic_navigation_link_text">Navigācijas pamatiespējas</string>
   <string name="basic_navigation_link_subtext">Pārvietojieties starp vienumiem, ritiniet, izmantojiet izvēlnes un veiciet citas darbības.</string>
   <string name="text_editing_link_text">Teksta rediģēšana</string>
@@ -934,14 +934,14 @@
   <string name="image_description_link_text">Attēlu apraksti</string>
   <string name="image_description_link_subtext">Mēģiniet iegūt attēlu aprakstus.</string>
   <string name="voice_commands_link_text">Balss komandas</string>
-  <string name="voice_commands_link_subtext">Kontrolējiet SandFly ar balsi.</string>
+  <string name="voice_commands_link_subtext">Kontrolējiet Meridian ar balsi.</string>
   <string name="screen_search_link_text">Meklēšana ekrānā</string>
   <string name="screen_search_link_subtext">Meklējiet konkrētus vienumus ekrānā.</string>
   <string name="additional_tips_link_text">Ikdienas uzdevumi</string>
   <string name="additional_tips_link_subtext">Uzziniet, kā veikt zvanus, sūtīt ziņojumus un izpildīt citas darbības.</string>
   <string name="practice_gestures_link_text">Žestu izmēģināšana</string>
   <string name="practice_gestures_link_subtext">Izmēģiniet dažādus žestus, lai noskaidrotu to darbību.</string>
-  <string name="choose_tutorial_title">Izvēlieties, kā mijiedarboties ar funkciju SandFly</string>
+  <string name="choose_tutorial_title">Izvēlieties, kā mijiedarboties ar funkciju Meridian</string>
   <string name="touch_tutorial_button">Pamācība par skārienu izmantošanu</string>
   <string name="keyboard_tutorial_button">Pamācība par tastatūras izmantošanu</string>
   <string name="using_text_boxes_title">Tekstlodziņu lietošana</string>
@@ -952,21 +952,21 @@
   <string name="basic_typing_text_text">Kad pāriesiet uz tekstlodziņu, ekrāna apakšdaļā tiks parādīta tastatūra.</string>
   <string name="typing_text_text">Velciet pirkstu pāri tastatūrai. Kad dzirdat burtu, ko vēlaties rakstīt, atlaidiet pirkstu.\n\nIzmēģiniet tālāk redzamā tekstlodziņa aktivizēšanu un uzrakstiet savu vārdu.</string>
   <string name="other_ways_to_type_title">Citi rakstīšanas veidi</string>
-  <string name="other_ways_to_type_text">Ir arī citi veidi, kā rakstīt funkcijā SandFly. Piemēram, varat veikt dubultskārienu, lai ievadītu burtu.</string>
-  <string name="basic_other_ways_to_type_text">SandFly var rakstīt arī citos veidos. Piemēram, burtu var ievadīt ar dubultskārienu. To vēlāk var mainīt sadaļā SandFly iestatījumi &gt; Ekrāna tastatūra &gt; Rakstīšanas metode.</string>
-  <string name="basic_other_ways_to_type_text_tts">SandFly var rakstīt arī citos veidos. Piemēram, burtu var ievadīt ar dubultskārienu. To vēlāk var mainīt sadaļā SandFly iestatījumi, pēc tam Ekrāna tastatūra, pēc tam Rakstīšanas metode.</string>
+  <string name="other_ways_to_type_text">Ir arī citi veidi, kā rakstīt funkcijā Meridian. Piemēram, varat veikt dubultskārienu, lai ievadītu burtu.</string>
+  <string name="basic_other_ways_to_type_text">Meridian var rakstīt arī citos veidos. Piemēram, burtu var ievadīt ar dubultskārienu. To vēlāk var mainīt sadaļā Meridian iestatījumi &gt; Ekrāna tastatūra &gt; Rakstīšanas metode.</string>
+  <string name="basic_other_ways_to_type_text_tts">Meridian var rakstīt arī citos veidos. Piemēram, burtu var ievadīt ar dubultskārienu. To vēlāk var mainīt sadaļā Meridian iestatījumi, pēc tam Ekrāna tastatūra, pēc tam Rakstīšanas metode.</string>
   <string name="change_typing_preference_text">Mainīt rakstīšanas preferenci</string>
   <string name="moving_cursor_title">Kursora pārvietošana</string>
   <string name="moving_cursor_text">Kad esat aktivizējis tekstlodziņu, varat pārvietot kursoru starp burtiem, velkot augšup vai lejup.\n\nIzmēģiniet to tālāk esošajā tekstlodziņā.</string>
-  <string name="edit_box_text">Laipni lūdzam funkcijā SandFly</string>
+  <string name="edit_box_text">Laipni lūdzam funkcijā Meridian</string>
   <string name="selecting_text_title">Teksta atlasīšana</string>
   <string name="selecting_text_text">Tekstlodziņā pārvietojiet kursoru uz atlasāmā teksta sākumu.\n\nAr diviem pirkstiem veiciet dubultskārienu un turiet, lai ieslēgtu atlases režīmu. Pēc tam pārvietojiet kursoru uz teksta beigām. Vēlreiz ar diviem pirkstiem veiciet dubultskārienu un turiet, lai izslēgtu atlases režīmu.\n\nIzmēģiniet tālāk redzamajā tekstlodziņā atlasīt vārdu “Laipni”.</string>
-  <string name="selecting_text_text_pre_r">Tekstlodziņā pārvietojiet kursoru uz atlasāmā teksta sākumu.\n\nVelciet lejup un pēc tam — pa labi, lai atvērtu SandFly izvēlni. Veiciet dubultskārienu uz darbībām un pēc tam ieslēdziet atlases režīmu. Pārvietojiet kursoru uz teksta beigām.\n\nVēlreiz atveriet SandFly izvēlni un pēc tam veiciet dubultskārienu uz darbībām, lai izslēgtu atlases režīmu.\n\nIzmēģiniet tālāk redzamajā tekstlodziņā atlasīt vārdu “Laipni”.</string>
+  <string name="selecting_text_text_pre_r">Tekstlodziņā pārvietojiet kursoru uz atlasāmā teksta sākumu.\n\nVelciet lejup un pēc tam — pa labi, lai atvērtu Meridian izvēlni. Veiciet dubultskārienu uz darbībām un pēc tam ieslēdziet atlases režīmu. Pārvietojiet kursoru uz teksta beigām.\n\nVēlreiz atveriet Meridian izvēlni un pēc tam veiciet dubultskārienu uz darbībām, lai izslēgtu atlases režīmu.\n\nIzmēģiniet tālāk redzamajā tekstlodziņā atlasīt vārdu “Laipni”.</string>
   <string name="copy_cut_paste_title">Kopēšana, izgriešana un ielīmēšana</string>
   <string name="copy_text">Kad teksts ir atlasīts, nokopējiet to, ar trim pirkstiem veicot dubultskārienu.\n\nIzmēģiniet nokopēt kādu vārdu tālāk redzamajā tekstlodziņā.</string>
   <string name="cut_paste_text">Lai izgrieztu tekstu, ar trim pirkstiem veiciet dubultskārienu un turiet.n\n\Lai ielīmētu tekstu, ar trim pirkstiem trīsreiz pieskarieties.\n\nIzmēģiniet ielīmēt kādu vārdu tālāk redzamajā tekstlodziņā.</string>
-  <string name="copy_text_pre_r">Kad teksts ir atlasīts, varat to kopēt SandFly izvēlnē. Velciet lejup un pēc tam — pa labi, lai atvērtu SandFly izvēlni. Veiciet dubultskārienu vienumam “Darbības” un pēc tam nokopējiet tekstu.\n\nMēģiniet nokopēt kādu vārdu tālāk redzamajā tekstlodziņā.</string>
-  <string name="cut_paste_text_pre_r">Lai izgrieztu vai ielīmētu tekstu, atveriet SandFly izvēlni un veiciet dubultskārienu vienumam “Darbības”.\n\nMēģiniet ielīmēt kādu vārdu tālāk redzamajā tekstlodziņā.</string>
+  <string name="copy_text_pre_r">Kad teksts ir atlasīts, varat to kopēt Meridian izvēlnē. Velciet lejup un pēc tam — pa labi, lai atvērtu Meridian izvēlni. Veiciet dubultskārienu vienumam “Darbības” un pēc tam nokopējiet tekstu.\n\nMēģiniet nokopēt kādu vārdu tālāk redzamajā tekstlodziņā.</string>
+  <string name="cut_paste_text_pre_r">Lai izgrieztu vai ielīmētu tekstu, atveriet Meridian izvēlni un veiciet dubultskārienu vienumam “Darbības”.\n\nMēģiniet ielīmēt kādu vārdu tālāk redzamajā tekstlodziņā.</string>
   <string name="edit_box_hint_paste_text">Šeit ielīmējiet tekstu</string>
   <string name="typo_correction_title">Pareizrakstības pārbaude</string>
   <string name="typo_correction_text">Varat izmantot pareizrakstības pārbaudi, lai noskaidrotu, vai tekstlodziņā nav pareizrakstības vai gramatikas kļūdu.\n\nLai to izmēģinātu, pārvietojiet fokusu uz tālāk redzamo tekstlodziņu, kurā ir pareizrakstības kļūdas. Pēc tam ar trim pirkstiem velciet pa labi, līdz atrodat vienumu Pareizrakstības pārbaude.</string>
@@ -1009,9 +1009,9 @@
   <string name="container_item_subtext_pre_r">Lai pārietu uz nākamo konteineru, velciet lejup.</string>
   <string name="container_item_exit_subtext_pre_r">Lai izietu no šī konteinera, velciet lejup.</string>
   <string name="voice_commands_title">Balss komandas</string>
-  <string name="voice_commands_text">Ar balss komandām varat ātri kontrolēt SandFly darbības.\n\nVarat izrunāt komandu, lai, piemēram, mainītu navigācijas režīmu, pārietu uz nākamo virsrakstu, kopētu tekstu un veiktu citas darbības.\n\nLai to izmēģinātu, velciet pa labi un pēc tam — augšup.</string>
+  <string name="voice_commands_text">Ar balss komandām varat ātri kontrolēt Meridian darbības.\n\nVarat izrunāt komandu, lai, piemēram, mainītu navigācijas režīmu, pārietu uz nākamo virsrakstu, kopētu tekstu un veiktu citas darbības.\n\nLai to izmēģinātu, velciet pa labi un pēc tam — augšup.</string>
   <string name="using_screen_search_title">Tiek izmantota meklēšana ekrānā</string>
-  <string name="using_screen_search_text">Izmantojot meklēšanas ekrānā funkciju, varat atrast konkrētu saturu ekrānā.\n\nLai to izmēģinātu, atveriet SandFly izvēlni, pieskaroties ar trim pirkstiem, un izvēlnē atrodiet vienumu “Meklēšana ekrānā”. Ievadiet atslēgvārdu, piemēram, “tālāk”, lai ekrānā meklētu vienumus ar šo tekstu.\n\nTagad mēģiniet meklēt “tālāk”, lai atrastu pogu “Tālāk”.</string>
+  <string name="using_screen_search_text">Izmantojot meklēšanas ekrānā funkciju, varat atrast konkrētu saturu ekrānā.\n\nLai to izmēģinātu, atveriet Meridian izvēlni, pieskaroties ar trim pirkstiem, un izvēlnē atrodiet vienumu “Meklēšana ekrānā”. Ievadiet atslēgvārdu, piemēram, “tālāk”, lai ekrānā meklētu vienumus ar šo tekstu.\n\nTagad mēģiniet meklēt “tālāk”, lai atrastu pogu “Tālāk”.</string>
   <string name="screen_search_navigation_title">Pārvietošanās, izmantojot meklēšanu ekrānā</string>
   <string name="screen_search_navigation_text">Kad pēc meklēšanas ekrānā esat atlasījis vienu rezultātu, varat ātri pārvietoties pa pārējiem meklēšanas rezultātiem.\n\nLai to paveiktu, izmantojiet lasīšanas vadīklas, ar trim pirkstiem velkot pa kreisi vai pa labi, un atrodiet vienumu “meklēšana ekrānā”.\n\nIzmēģināsim to tūlīt. Tālāk ir norādīts trīs pogu saraksts, un katrā pogas nosaukumā ir ietverts teksts “darbība”. Meklējiet vārdu “darbība”, izmantojot meklēšanu ekrānā, un pēc tam pārvietojieties pa rezultātiem.</string>
   <string name="screen_search_action_button_1_text">1. darbība</string>
@@ -1024,40 +1024,40 @@
   <string name="sending_messages_text">Lai sūtītu ziņojumu, pārejiet uz sākuma ekrānu un atrodiet ziņojumapmaiņas lietotni.</string>
   <string name="sending_message_tips">Varat arī lūgt Google asistentam nosūtīt ziņojumu kontaktpersonai vai uz kādu numuru.</string>
   <string name="checking_notifications_title">Paziņojumu pārbaudīšana</string>
-  <string name="checking_notifications_text_head">Kad saņemsiet jaunu paziņojumu, SandFly jūs informēs.</string>
+  <string name="checking_notifications_text_head">Kad saņemsiet jaunu paziņojumu, Meridian jūs informēs.</string>
   <string name="checking_notifications_step_one">Vispirms ar četriem pirkstiem velciet lejup, lai piekļūtu paziņojumam.</string>
   <string name="checking_notifications_step_two">Pēc tam velciet pa kreisi vai pa labi, lai pārvietotos paziņojumā.</string>
   <string name="checking_notifications_text_tail">Sadaļā “Iestatījumi” &gt; “Paziņojumi” varat pārbaudīt, kurām lietotnēm ir ieslēgti paziņojumi.</string>
   <string name="checking_notifications_text_tail_tts">Varat pārbaudīt, kurām lietotnēm ir ieslēgti paziņojumi, pārejot uz sadaļu “Iestatījumi” un pēc tam — “Paziņojumi”.</string>
   <string name="checking_notifications_tips">Lai pārbaudītu paziņojumu vēsturi, no ekrāna augšdaļas ar diviem pirkstiem velciet lejup.</string>
   <string name="image_description_playground_title">Mēģiniet iegūt attēlu aprakstus</string>
-  <string name="image_description_playground_content_one">Kad ir izcelts attēls, atveriet SandFly izvēlni un atlasiet vienumu “Aprakstīt attēlu”.\n\nTālāk ir sniegts viens fotoattēls. Mēģiniet iegūt tā aprakstu.</string>
-  <string name="image_description_playground_content_two">Jebkurā laikā varat mainīt attēla apraksta iestatījumus sadaļā SandFly iestatījumi &gt; Automātiskie apraksti.</string>
-  <string name="image_description_playground_content_two_tts">Jebkurā laikā varat mainīt attēla apraksta iestatījumus sadaļā SandFly iestatījumi un pēc tam — Automātiskie apraksti.</string>
-  <string name="image_description_sample_image_content_description">Attēla paraugs; pieskarieties ar trim pirkstiem, lai atvērtu SandFly izvēlni, un atlasiet vienumu “Aprakstīt attēlu”, lai klausītos aprakstu.</string>
+  <string name="image_description_playground_content_one">Kad ir izcelts attēls, atveriet Meridian izvēlni un atlasiet vienumu “Aprakstīt attēlu”.\n\nTālāk ir sniegts viens fotoattēls. Mēģiniet iegūt tā aprakstu.</string>
+  <string name="image_description_playground_content_two">Jebkurā laikā varat mainīt attēla apraksta iestatījumus sadaļā Meridian iestatījumi &gt; Automātiskie apraksti.</string>
+  <string name="image_description_playground_content_two_tts">Jebkurā laikā varat mainīt attēla apraksta iestatījumus sadaļā Meridian iestatījumi un pēc tam — Automātiskie apraksti.</string>
+  <string name="image_description_sample_image_content_description">Attēla paraugs; pieskarieties ar trim pirkstiem, lai atvērtu Meridian izvēlni, un atlasiet vienumu “Aprakstīt attēlu”, lai klausītos aprakstu.</string>
   <string name="practice_gestures_title">Žestu izmēģināšana</string>
   <string name="practice_keyboard_gestures_title">Trenēties izmantot īsinājumtaustiņus</string>
   <string name="pref_gesture_set_key_title">Žestu kopa</string>
-  <string name="practice_gestures_text">Izmēģiniet jebkuru SandFly žestu šajā ekrānā, lai dzirdētu, kādai darbībai attiecīgais žests ir paredzēts.\n\nPieskarieties ekrānam ar diviem pirkstiem. Izmēģiniet vienreiz, divreiz vai trīsreiz pieskarties ekrānam ar diviem, trim vai četriem pirkstiem.\n\nVarat arī veikt dubultskārienu un turēt ar diviem, trim vai četriem pirkstiem.</string>
-  <string name="practice_gestures_text_pre_r">Izmēģiniet jebkuru SandFly žestu šajā ekrānā, lai dzirdētu, kādai darbībai attiecīgais žests ir paredzēts.\n\nIzmēģiniet jebkuru žestu, kuram atbilst divdaļīga vilkšana taisnā leņķī. Piemēram, velciet lejup un pēc tam — pa labi, neatlaižot pirkstu starp abām vilkšanas reizēm.</string>
-  <string name="practice_keyboard_gestures_text">Nospiediet fiziskās tastatūras taustiņu vai taustiņu kombināciju, lai uzzinātu, kāda ir tā funkcija. Lai izietu, nospiediet taustiņu kombināciju Ctrl+W vai taustiņu Escape.\n\nŠeit varat arī izmēģināt SandFly žestus.</string>
+  <string name="practice_gestures_text">Izmēģiniet jebkuru Meridian žestu šajā ekrānā, lai dzirdētu, kādai darbībai attiecīgais žests ir paredzēts.\n\nPieskarieties ekrānam ar diviem pirkstiem. Izmēģiniet vienreiz, divreiz vai trīsreiz pieskarties ekrānam ar diviem, trim vai četriem pirkstiem.\n\nVarat arī veikt dubultskārienu un turēt ar diviem, trim vai četriem pirkstiem.</string>
+  <string name="practice_gestures_text_pre_r">Izmēģiniet jebkuru Meridian žestu šajā ekrānā, lai dzirdētu, kādai darbībai attiecīgais žests ir paredzēts.\n\nIzmēģiniet jebkuru žestu, kuram atbilst divdaļīga vilkšana taisnā leņķī. Piemēram, velciet lejup un pēc tam — pa labi, neatlaižot pirkstu starp abām vilkšanas reizēm.</string>
+  <string name="practice_keyboard_gestures_text">Nospiediet fiziskās tastatūras taustiņu vai taustiņu kombināciju, lai uzzinātu, kāda ir tā funkcija. Lai izietu, nospiediet taustiņu kombināciju Ctrl+W vai taustiņu Escape.\n\nŠeit varat arī izmēģināt Meridian žestus.</string>
   <string name="button_1">1. poga</string>
   <string name="button_2">2. poga</string>
   <string name="button_3">3. poga</string>
   <string name="button_4">4. poga</string>
   <string name="activated_view">Aktivizēts: %1$s</string>
-  <string name="talkback_inactive_title">Funkcija SandFly ir izslēgta</string>
-  <string name="talkback_inactive_warning_message">Šīs mācības darbojas vislabāk, ja ir ieslēgta funkcija SandFly. Varat veikt šīs izmaiņas iestatījumos.\n\nJa turpināsiet, neieslēdzot funkciju SandFly, iespējams, daļa no mācībām nedarbosies tā, kā paredzēts.</string>
+  <string name="talkback_inactive_title">Funkcija Meridian ir izslēgta</string>
+  <string name="talkback_inactive_warning_message">Šīs mācības darbojas vislabāk, ja ir ieslēgta funkcija Meridian. Varat veikt šīs izmaiņas iestatījumos.\n\nJa turpināsiet, neieslēdzot funkciju Meridian, iespējams, daļa no mācībām nedarbosies tā, kā paredzēts.</string>
   <string name="do_not_show_again_check_box">Turpmāk vairs nerādīt</string>
   <string name="talkback_inactive_warning_positive_button">Tik un tā turpināt</string>
   <string name="talkback_inactive_go_to_settings_button">Pāriet uz iestatījumiem</string>
   <string name="talkback_inactive_stay_in_tutorial_button">Palikt pamācībā</string>
   <string name="talkback_inactive_exit_tutorial_button">Aizvērt pamācību</string>
   <string name="talkback_inactive_not_now_button">Ne tagad</string>
-  <string name="talkback_inactive_message_practice_gestures">Lai izmēģinātu žestus, vispirms ieslēdziet funkciju SandFly.</string>
-  <string name="talkback_inactive_message_image_description">Lai izmēģinātu attēlu aprakstu iegūšanu, vispirms ieslēdziet funkciju SandFly.</string>
+  <string name="talkback_inactive_message_practice_gestures">Lai izmēģinātu žestus, vispirms ieslēdziet funkciju Meridian.</string>
+  <string name="talkback_inactive_message_image_description">Lai izmēģinātu attēlu aprakstu iegūšanu, vispirms ieslēdziet funkciju Meridian.</string>
   <string name="talkback_inactive_close_tutorial_button">Aizvērt pamācību</string>
-  <string name="wear_new_feature_page_title">Laipni lūdzam atjauninātajā SandFly versijā!</string>
+  <string name="wear_new_feature_page_title">Laipni lūdzam atjauninātajā Meridian versijā!</string>
   <string name="wear_new_feature_page_content">Kā manīsiet, ir izlabotas dažas kļūdas un mainīts fokusa pārvietošanas veids.</string>
   <string name="wear_new_feature_page_button_content_description">Pabeigt</string>
   <string name="watch_remote_intent_success_confirmation_text">Atvērts jūsu tālrunī</string>
@@ -1133,7 +1133,7 @@
   <string name="confirm_download_all_image_captioning_message">Izceļot attēlu vai ikonu atbalstītajās lietotnēs, tiks atskaņots īss apraksts.</string>
   <string name="confirm_download_checkbox_text">Turpmāk vairs nerādīt</string>
   <string name="confirm_download_positive_button_text">Lejupielādēt</string>
-  <string name="confirm_download_negative_button_hint">SandFly joprojām var aprakstīt attēlos ietverto tekstu</string>
+  <string name="confirm_download_negative_button_hint">Meridian joprojām var aprakstīt attēlos ietverto tekstu</string>
   <string name="downloading_icon_detection_hint">Notiek automātisko ikonu aprakstu lejupielāde…</string>
   <string name="download_icon_detection_successful_hint">Ikonu apraksti ir lejupielādēti</string>
   <string name="download_icon_detection_failed_hint">Nevar lejupielādēt automātiskos ikonu aprakstus.</string>
@@ -1155,14 +1155,14 @@
   <string name="delete_icon_detection_dialog_title">Vai dzēst automātiskos ikonu aprakstus?</string>
   <string name="delete_image_description_dialog_title">Vai dzēst automātiskos attēlu aprakstus?</string>
   <string name="delete_all_image_captioning_dialog_title">Vai dzēst automātiskos attēlu un ikonu aprakstus?</string>
-  <string name="delete_dialog_message">Lai vēlāk atkal iegūtu aprakstus, varēsiet lejupielādēt šo funkciju SandFly iestatījumos.</string>
-  <string name="delete_all_dialog_message">Tiks dzēsti automātiskie apraksti gan ikonām, gan attēliem.\n\nLai vēlāk atkal iegūtu aprakstus, varat lejupielādēt šīs funkcijas SandFly iestatījumos.</string>
+  <string name="delete_dialog_message">Lai vēlāk atkal iegūtu aprakstus, varēsiet lejupielādēt šo funkciju Meridian iestatījumos.</string>
+  <string name="delete_all_dialog_message">Tiks dzēsti automātiskie apraksti gan ikonām, gan attēliem.\n\nLai vēlāk atkal iegūtu aprakstus, varat lejupielādēt šīs funkcijas Meridian iestatījumos.</string>
   <string name="delete_dialog_positive_button_text">Dzēst</string>
   <string name="delete_dialog_negative_button_text">Atcelt</string>
   <string name="delete_icon_description_hint">Automātiskie ikonu apraksti ir izdzēsti.</string>
   <string name="delete_image_description_hint">Automātiskie attēlu apraksti ir izdzēsti.</string>
   <string name="delete_all_image_captioning_hint">Automātiskie attēlu un ikonu apraksti ir izdzēsti.</string>
-  <string name="gemini_enable_dialog_title">Gemini izmantošana funkcijā SandFly</string>
+  <string name="gemini_enable_dialog_title">Gemini izmantošana funkcijā Meridian</string>
   <string name="gemini_disable_dialog_message">Ekrāna elementu izskaidrošana, izmantojot Gemini</string>
   <string name="disable_gemini_dialog_subtext">Ieslēdziet, lai iespējotu ekrāna elementu izskaidrošanu, izmantojot Gemini.</string>
   <string name="gemini_error_message">Radās problēma. Mēģiniet vēlreiz.</string>
@@ -1222,14 +1222,14 @@
   <string name="browse_mode_off_hint">Pārlūkošanas režīms ir izslēgts</string>
   <string name="browse_mode_double_trigger_modifier">%1$s %1$s</string>
   <string name="title_smart_browse_mode">Viedais pārlūkošanas režīms</string>
-  <string name="summary_smart_browse_mode">Pārlūkošanas režīms tiek automātiski ieslēgts vai izslēgts atkarībā no tā, kurš vienums ir atlasīts. Tādējādi tiek sinhronizēts ievades fokuss un SandFly fokuss.</string>
+  <string name="summary_smart_browse_mode">Pārlūkošanas režīms tiek automātiski ieslēgts vai izslēgts atkarībā no tā, kurš vienums ir atlasīts. Tādējādi tiek sinhronizēts ievades fokuss un Meridian fokuss.</string>
   <string name="typing_echo_change_visual_feedback">Fiziskās tastatūras atbalss: %1$s</string>
-  <string name="talkback_turn_off_title">Vai izslēgt funkciju SandFly?</string>
+  <string name="talkback_turn_off_title">Vai izslēgt funkciju Meridian?</string>
   <string name="talkback_turn_off_button">Izslēgt</string>
   <string name="talkback_keep_on_button">Atstāt ieslēgtu</string>
   <string name="talkback_speech_bubble_label">@string/talkback_label</string>
   <string name="close_string">Aizvērt</string>
-  <string name="talkback_label">SandFly</string>
+  <string name="talkback_label">Meridian</string>
     <string name="title_pref_tts_engine">Teksta pārvēršanas runā programma</string>
     <string name="title_pref_system_tts_settings">Sistēmas teksta pārvēršanas runā iestatījumi</string>
     <string name="title_selector_vertical_navigation">Vertikālā navigācija</string>
@@ -1238,7 +1238,7 @@
     <string name="summary_selector_switch_tts_engine">Pārslēgties starp instalētajiem runas dzinējiem</string>
     <string name="title_selector_voice_profile">Balss profils</string>
     <string name="title_pref_voice_profiles">Balss profili</string>
-    <string name="voice_profile_default">SandFly noklusējums</string>
+    <string name="voice_profile_default">Meridian noklusējums</string>
     <string name="voice_profile_in_use">Lietošanā: <xliff:g id="name" example="Reading">%1$s</xliff:g></string>
     <string name="spoken_language_unavailable_with_profile">Lietojot balss profilu, runas valoda nav pieejama</string>
     <string name="speech_engine_unavailable_with_profile">Balss profila izmantošanas laikā runas programma nav pieejama</string>
@@ -1281,10 +1281,10 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="battery_optimization_notification_title">Akumulatora optimizācija var apturēt SandFly</string>
-    <string name="battery_optimization_notification_text">Šajā tālrunī akumulatora jaudas taupīšanas režīms var apturēt SandFly pēc ekrāna izslēgšanas, tāpēc tas apklust, līdz tiek restartēts. Pieskarieties, lai atvērtu akumulatora optimizāciju, izvēlieties Visas lietotnes, atrodiet SandFly un izvēlieties Neoptimizēt.</string>
+    <string name="battery_optimization_notification_title">Akumulatora optimizācija var apturēt Meridian</string>
+    <string name="battery_optimization_notification_text">Šajā tālrunī akumulatora jaudas taupīšanas režīms var apturēt Meridian pēc ekrāna izslēgšanas, tāpēc tas apklust, līdz tiek restartēts. Pieskarieties, lai atvērtu akumulatora optimizāciju, izvēlieties Visas lietotnes, atrodiet Meridian un izvēlieties Neoptimizēt.</string>
     <string name="title_pref_mute_speech_while_recording">Kluss ierakstīšanas laikā</string>
-    <string name="summary_pref_mute_speech_while_recording">Kamēr lietotne ieraksta bez pievienotām austiņām, SandFly runā tikai, reaģējot uz jūsu žestiem, taustiņiem un rakstīšanu, un nenolasa, piemēram, paziņojumus, lai tie netiktu ierakstīti.</string>
+    <string name="summary_pref_mute_speech_while_recording">Kamēr lietotne ieraksta bez pievienotām austiņām, Meridian runā tikai, reaģējot uz jūsu žestiem, taustiņiem un rakstīšanu, un nenolasa, piemēram, paziņojumus, lai tie netiktu ierakstīti.</string>
     <string name="title_pref_switch_languages">Automātiski pārslēgt valodu</string>
     <string name="title_pref_switch_dialects">Automātiski pārslēgt dialektu</string>
     <string name="category_collapsed">Sakļauta sadaļa</string>
@@ -1296,7 +1296,7 @@
     <string name="template_battery_level_unknown">Akumulatora līmenis nav zināms</string>
     <string name="value_charger_connected">Pieslēgts lādētājs</string>
     <string name="title_pref_screen_announcements">Ekrāns ieslēgts un izslēgts</string>
-    <string name="summary_pref_screen_announcements">Izvēlieties, ko SandFly saka, kad ekrāns izslēdzas vai ieslēdzas un kad tālrunis ir atbloķēts</string>
+    <string name="summary_pref_screen_announcements">Izvēlieties, ko Meridian saka, kad ekrāns izslēdzas vai ieslēdzas un kad tālrunis ir atbloķēts</string>
     <string name="title_screen_announcements_screen_off">Kad ekrāns izslēdzas</string>
     <string name="title_screen_announcements_screen_on">Kad ekrāns ieslēdzas</string>
     <string name="title_screen_announcements_unlock">Kad tālrunis tiek atbloķēts</string>
@@ -1311,7 +1311,7 @@
     <string name="title_pref_navigation">Navigācija</string>
     <string name="title_pref_category_more">Vairāk</string>
     <string name="title_pref_reserve_vibration_watch_gestures">Rezervēt žestus Vibration Watch</string>
-    <string name="summary_pref_reserve_vibration_watch_gestures">SandFly vairs neapstrādā viena un dubultā pieskāriena žestus ar diviem pirkstiem, lai tos varētu izmantot Samsung Vibration Watch. Iespējojiet Vibration Watch pulksteņa pieejamības iestatījumos.</string>
+    <string name="summary_pref_reserve_vibration_watch_gestures">Meridian vairs neapstrādā viena un dubultā pieskāriena žestus ar diviem pirkstiem, lai tos varētu izmantot Samsung Vibration Watch. Iespējojiet Vibration Watch pulksteņa pieejamības iestatījumos.</string>
     <string name="shortcut_reserved_for_vibration_watch">Papildu iestatījumos rezervēts Vibration Watch</string>
     <string name="title_pref_speakerphone_away_from_ear">Skaļrunis, atrodoties prom no auss</string>
     <string name="summary_pref_speakerphone_away_from_ear">Zvana laikā pārslēdz uz skaļruni, kad attālināt tālruni no auss, un atpakaļ uz klausuli, kad to atkal pieliekat pie auss.</string>
@@ -1325,10 +1325,10 @@
     <string name="phonetic_letters_mode_instead_of_letter">Burta vietā, piemēram, „Hugo“</string>
     <string name="title_pref_emoji_speech">Emocijzīme</string>
     <string name="emoji_speech_engine">Lasa runas dzinējs</string>
-    <string name="emoji_speech_names">Lasa SandFly</string>
+    <string name="emoji_speech_names">Lasa Meridian</string>
     <string name="emoji_speech_none">Nav</string>
     <string name="summary_selector_menu_emoji">Mainīt emocijzīmju lasīšanas veidu</string>
-    <string name="emoji_speech_state">Emocijzīme: <xliff:g example="Read by SandFly" id="state">%1$s</xliff:g></string>
+    <string name="emoji_speech_state">Emocijzīme: <xliff:g example="Read by Meridian" id="state">%1$s</xliff:g></string>
     <string name="title_pref_emoji_repeat_count">Skaitīt atkārtotās emocijzīmes</string>
     <string name="emoji_repeat_count_off">Izslēgts</string>
     <string name="emoji_repeat_count_2">2 vai vairāk</string>
@@ -1347,11 +1347,11 @@
     <string name="summary_pref_speak_volume_changes">Pēc skaļuma pogu nospiešanas izrunāt jauno skaļumu</string>
     <string name="title_pref_speak_notifications">Izrunāt paziņojumus</string>
     <string name="summary_pref_speak_notifications">Nolasīt jaunus paziņojumus skaļi, kad tie tiek saņemti. Ienākošie zvani vienmēr tiek nolasīti.</string>
-    <string name="title_pref_notification_list">Izmantot SandFly paziņojumu sarakstu</string>
+    <string name="title_pref_notification_list">Izmantot Meridian paziņojumu sarakstu</string>
     <string name="title_pref_notification_parts">Paziņojuma informācija</string>
     <string name="title_pref_play_installer">Rādīt kā instalētu no Google Play</string>
-    <string name="summary_pref_play_installer">Paziņo citām lietotnēm, ka SandFly ir instalēts no Google Play. Dažas lietotnes, piemēram, dažas bankas lietotnes, izslēdz pieejamības pakalpojumus, kas instalēti no citiem avotiem. Nepieciešams Shizuku; tiek mainīts tikai tas, ko lietotnes uzzina par SandFly izcelsmi.</string>
-    <string name="summary_pref_play_installer_pending">Ieslēgts, bet Google Play vēl nav reģistrēts kā instalētājs. SandFly to iestata, kad ir pieejams Shizuku.</string>
+    <string name="summary_pref_play_installer">Paziņo citām lietotnēm, ka Meridian ir instalēts no Google Play. Dažas lietotnes, piemēram, dažas bankas lietotnes, izslēdz pieejamības pakalpojumus, kas instalēti no citiem avotiem. Nepieciešams Shizuku; tiek mainīts tikai tas, ko lietotnes uzzina par Meridian izcelsmi.</string>
+    <string name="summary_pref_play_installer_pending">Ieslēgts, bet Google Play vēl nav reģistrēts kā instalētājs. Meridian to iestata, kad ir pieejams Shizuku.</string>
     <string name="notification_part_title">Nosaukums</string>
     <string name="notification_part_text">Teksts</string>
     <string name="notification_part_app">Lietotnes nosaukums</string>
@@ -1378,7 +1378,7 @@
         <item quantity="one">%d paziņojums</item>
         <item quantity="other">%d paziņojumi</item>
     </plurals>
-    <string name="title_pref_quick_settings">Izmantot SandFly ātros iestatījumus</string>
+    <string name="title_pref_quick_settings">Izmantot Meridian ātros iestatījumus</string>
     <string name="title_pref_quick_settings_items">Ātro iestatījumu panelis</string>
     <string name="quick_settings_title">Ātrie iestatījumi</string>
     <string name="quick_settings_wifi">Wi-Fi</string>
@@ -1468,7 +1468,7 @@
     <string name="keycombo_menu_other_toggle_browse_mode_extra">Vēl viens īsceļš, lai ieslēgtu vai izslēgtu pārlūkošanas režīmu</string>
     <string name="title_pref_vibration_strength">Vibrācijas spēks</string>
     <string name="title_pref_audio_output_device">Audio izvades ierīce</string>
-    <string name="dialog_title_audio_output_device">Izvēlieties, kur atskaņot SandFly skaņu</string>
+    <string name="dialog_title_audio_output_device">Izvēlieties, kur atskaņot Meridian skaņu</string>
     <string name="value_audio_output_device_default">Sistēmas noklusējums</string>
     <string name="value_audio_output_device_speaker">Tālruņa skaļrunis</string>
     <string name="value_audio_output_device_bluetooth_or_wired">Pievienota Bluetooth vai vadu ierīce</string>
@@ -1481,9 +1481,9 @@
     <string name="title_pref_speaker_devices">Tālruņa skaļrunis ar šīm ierīcēm</string>
     <string name="summary_pref_speaker_devices_none">Nav</string>
     <string name="summary_pref_speaker_devices_no_devices">Vēl nav pievienota neviena Bluetooth vai vadu ierīce</string>
-    <string name="pref_reduce_window_delay_summary">SandFly nolasa jaunus ekrānus ātrāk, ja animācijas ir izslēgtas. Tas izslēdz animācijas visam tālrunim.</string>
+    <string name="pref_reduce_window_delay_summary">Meridian nolasa jaunus ekrānus ātrāk, ja animācijas ir izslēgtas. Tas izslēdz animācijas visam tālrunim.</string>
     <string name="dialog_message_detailed_ai_description">Atlasītie attēli tiek nosūtīti uz Google Gemini API, lai tos aprakstītu. Ja ir ieslēgts “Ierīces AI”, tie tiek aprakstīti šajā tālrunī un netiek sūtīti.\n\nIzmantojot bezmaksas API atslēgu, Google var paturēt saņemto, izmantot to savu produktu uzlabošanai un ļaut cilvēkiem to pārskatīt. Ģeneratīvais AI ir eksperimentāls, tāpēc tas kļūdīsies. Ir spēkā <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g>.</string>
-    <string name="dialog_message_detailed_ai_promotion">Detalizētos attēlu aprakstus veido ģeneratīvais AI. Atlasītie attēli tiek nosūtīti uz Google Gemini API, lai tos aprakstītu. Ja ir ieslēgts “Ierīces AI”, tie tiek aprakstīti šajā tālrunī un netiek sūtīti.\n\nIzmantojot bezmaksas API atslēgu, Google var paturēt saņemto, izmantot to savu produktu uzlabošanai un ļaut cilvēkiem to pārskatīt. Ģeneratīvais AI ir eksperimentāls, tāpēc tas kļūdīsies. Detalizētos attēlu aprakstus jebkurā laikā var izslēgt SandFly iestatījumos.\n\nIr spēkā <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g>.</string>
+    <string name="dialog_message_detailed_ai_promotion">Detalizētos attēlu aprakstus veido ģeneratīvais AI. Atlasītie attēli tiek nosūtīti uz Google Gemini API, lai tos aprakstītu. Ja ir ieslēgts “Ierīces AI”, tie tiek aprakstīti šajā tālrunī un netiek sūtīti.\n\nIzmantojot bezmaksas API atslēgu, Google var paturēt saņemto, izmantot to savu produktu uzlabošanai un ļaut cilvēkiem to pārskatīt. Ģeneratīvais AI ir eksperimentāls, tāpēc tas kļūdīsies. Detalizētos attēlu aprakstus jebkurā laikā var izslēgt Meridian iestatījumos.\n\nIr spēkā <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g>.</string>
     <string name="dialog_message_screen_overview_promotion">Ekrānuzņēmums tiek nosūtīts uz Google Gemini API, lai to aprakstītu, un tas aizņem dažas sekundes. Ja ir ieslēgts “Ierīces AI”, tas tiek aprakstīts šajā tālrunī un netiek sūtīts.\n\nIzmantojot bezmaksas API atslēgu, Google var paturēt saņemto, izmantot to savu produktu uzlabošanai un ļaut cilvēkiem to pārskatīt. Ģeneratīvais AI ir eksperimentāls, tāpēc tas kļūdīsies. Ir spēkā <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g>.</string>
     <string name="shortcut_title_open_app">Atvērt lietotni</string>
     <string name="shortcut_open_app">Atvērt <xliff:g id="app_name" example="Gmail">%1$s</xliff:g></string>
@@ -1517,7 +1517,7 @@
     <string name="value_rotor_step_45">45 grādi</string>
     <string name="value_rotor_step_60">60 grādi</string>
     <string name="title_pref_low_latency_audio">Zema latentuma audio</string>
-    <string name="summary_pref_low_latency_audio">Atskaņo SandFly skaņas un runu pa tālruņa ātrāko audio ceļu, lai tās dzirdētu ātrāk. Izslēdziet, ja runa vai skaņas raustās vai skan nepareizi.</string>
+    <string name="summary_pref_low_latency_audio">Atskaņo Meridian skaņas un runu pa tālruņa ātrāko audio ceļu, lai tās dzirdētu ātrāk. Izslēdziet, ja runa vai skaņas raustās vai skan nepareizi.</string>
     <string name="value_focus_delay_200ms_default">0,2 sekundes (noklusējums)</string>
     <string name="value_focus_delay_300ms">0,3 sekundes</string>
     <string name="title_pref_lift_to_activate">Paceliet, lai aktivizētu</string>
@@ -1529,12 +1529,12 @@
     <string name="title_pref_wrap_around">Cikliska pārvietošanās</string>
     <string name="summary_pref_wrap_around">Velkot garām pēdējam vienumam, tiek pāriets uz pirmo, bet garām pirmajam — uz pēdējo. Kad tas ir izslēgts, beigās tiek atskaņota skaņa.</string>
     <string name="title_pref_fix_stuck_touch_exploration">Labot iestrēgušu izpēti pieskaroties</string>
-    <string name="summary_pref_fix_stuck_touch_exploration_no_dump">Bez DUMP atļaujas SandFly var tikai teikt, ka izpēte pieskaroties var būt iestrēgusi. Lai to labotu, palaidiet: adb shell pm grant <xliff:g id="package" example="fyi.quin.backtalk">%1$s</xliff:g> android.permission.DUMP</string>
+    <string name="summary_pref_fix_stuck_touch_exploration_no_dump">Bez DUMP atļaujas Meridian var tikai teikt, ka izpēte pieskaroties var būt iestrēgusi. Lai to labotu, palaidiet: adb shell pm grant <xliff:g id="package" example="fyi.quin.backtalk">%1$s</xliff:g> android.permission.DUMP</string>
     <string name="stuck_touch_exploration_fixing">Pieskāriena izpētes labošana</string>
     <string name="stuck_touch_exploration_fixed">Izpēte ar pieskārienu ir labota</string>
     <string name="stuck_touch_exploration_not_fixed">Pieskaršanās izpēte joprojām ir iestrēgusi. Restartējiet tālruni, lai to labotu.</string>
     <string name="stuck_touch_exploration_restart">Izpēte ar pieskārienu var būt iestrēgusi. Restartējiet tālruni, lai to labotu.</string>
-    <string name="stuck_touch_exploration_grant_dump">Izpēte ar pieskārienu var būt iestrēgusi. Restartējiet tālruni, lai to labotu, vai piešķiriet SandFly atļauju DUMP ar ADB, lai tas varētu to labot.</string>
+    <string name="stuck_touch_exploration_grant_dump">Izpēte ar pieskārienu var būt iestrēgusi. Restartējiet tālruni, lai to labotu, vai piešķiriet Meridian atļauju DUMP ar ADB, lai tas varētu to labot.</string>
     <string name="title_pref_window_names">Logu nosaukumi</string>
     <string name="window_names_always">Vienmēr</string>
     <string name="window_names_until_first_item">Vienmēr, pārtrauc pirmais vienums</string>
@@ -1570,7 +1570,7 @@
     <string name="template_list_position">Pozīcija <xliff:g id="position" example="2">%1$d</xliff:g> no <xliff:g id="count" example="3">%2$d</xliff:g></string>
     <string name="template_item_details_order_picked_up">Paņemts: <xliff:g id="detail" example="Name">%1$s</xliff:g>. <xliff:g id="position" example="Position 1 of 3">%2$s</xliff:g></string>
     <string name="template_item_details_order_dropped">Nomests: <xliff:g id="detail" example="Name">%1$s</xliff:g>. <xliff:g id="position" example="Position 2 of 3">%2$s</xliff:g></string>
-    <string name="item_details_order_footer">SandFly nosauc vienuma informāciju šādā secībā. Lai to mainītu, pieskarieties informācijas daļai un turiet, pēc tam velciet to uz augšu vai uz leju. Kad SandFly ir ieslēgts, veiciet dubultskārienu un turiet, pēc tam velciet. Varat izmantot arī darbības “Pārvietot uz augšu” un “Pārvietot uz leju”.</string>
+    <string name="item_details_order_footer">Meridian nosauc vienuma informāciju šādā secībā. Lai to mainītu, pieskarieties informācijas daļai un turiet, pēc tam velciet to uz augšu vai uz leju. Kad Meridian ir ieslēgts, veiciet dubultskārienu un turiet, pēc tam velciet. Varat izmantot arī darbības “Pārvietot uz augšu” un “Pārvietot uz leju”.</string>
     <string name="title_pref_speak_items_before_scroll">Izrunāt vienumus, pirms tie tiek ritināti skatā</string>
     <string name="gemini_error_api_key">Gemini nepieņēma API atslēgu. Pārbaudiet atslēgu sadaļā Automātiskie apraksti.</string>
     <string name="gemini_error_quota">Ir sasniegts jūsu Gemini API atslēgas lietošanas ierobežojums. Vēlāk mēģiniet vēlreiz.</string>
@@ -1610,5 +1610,5 @@
     <string name="settings_export_done">Iestatījumi eksportēti. API atslēgas nav iekļautas</string>
     <string name="settings_export_failed">Iestatījumus nevarēja eksportēt</string>
     <string name="settings_import_done">Iestatījumi importēti</string>
-    <string name="settings_import_failed">Šis fails nav SandFly vai Backtalk iestatījumu fails, vai arī to nevarēja nolasīt</string>
+    <string name="settings_import_failed">Šis fails nav Meridian vai Backtalk iestatījumu fails, vai arī to nevarēja nolasīt</string>
 </resources>

@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -145,7 +145,7 @@ class ObjectNavigation(
       speak(R.string.no_focusable_item, eventId)
       return
     }
-    // SandFly focus first, which speaks the item before it asks the app for anything, then input
+    // Meridian focus first, which speaks the item before it asks the app for anything, then input
     // focus, which waits for the app and whose event says nothing more.
     focus(target, eventId, direction)
     OwnInputFocus.note(target)
@@ -154,7 +154,7 @@ class ObjectNavigation(
   }
 
   /**
-   * Moves SandFly focus to [node]. With a search [direction], the move is a navigation in that
+   * Moves Meridian focus to [node]. With a search [direction], the move is a navigation in that
    * direction, which speaks the item before the focus action. No input mode: keyboard navigation
    * would give the item input focus before speaking it, which the caller does after.
    */

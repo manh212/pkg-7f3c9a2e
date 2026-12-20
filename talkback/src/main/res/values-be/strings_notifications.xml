@@ -37,7 +37,7 @@
     <string name="notification_private_format_message">Агучваецца замест змесціва прыватнага апавяшчэння. Запаўняльнікі: {app}, {category} і {time}.</string>
     <string name="notification_category_voice">Голас</string>
     <string name="notification_voice_title">Голас</string>
-    <string name="notification_voice_sandfly">Голас SandFly</string>
+    <string name="notification_voice_sandfly">Голас Meridian</string>
     <string name="notification_detect_language_title">Вызначыць мову</string>
     <string name="notification_detect_language_summary">Кожнае апавяшчэнне чытаецца на мове, на якой яно напісана. Патрабуецца «Аўтаматычна пераключаць мову» у раздзеле «Сінтэз маўлення».</string>
     <string name="notification_sound_before_title">Гук перад апавяшчэннямі</string>
@@ -117,7 +117,7 @@
     <string name="notification_summary_newest_first_title">Спачатку самае новае</string>
     <string name="notification_summary_name_title">Ваша імя</string>
     <string name="notification_summary_gap_title">Паўза паміж апавяшчэннямі</string>
-    <string name="notification_summary_needs_sandfly">Каб прачытаць апавяшчэнні, уключыце SandFly</string>
+    <string name="notification_summary_needs_sandfly">Каб прачытаць апавяшчэнні, уключыце Meridian</string>
     <string name="notification_summary_no_access">Доступ да апавяшчэнняў выключаны</string>
     <string name="notification_summary_morning">Добрай раніцы.</string>
     <string name="notification_summary_afternoon">Добры дзень.</string>
@@ -246,7 +246,7 @@
     <string name="notification_time_end">Да</string>
     <string name="notification_time_days">Дні</string>
     <string name="notification_time_range"><xliff:g id="start" example="22:00">%1$s</xliff:g> да <xliff:g id="end" example="07:00">%2$s</xliff:g></string>
-    <string name="notification_permission_needed">SandFly патрэбны гэты дазвол для гэтай умовы</string>
+    <string name="notification_permission_needed">Meridian патрэбны гэты дазвол для гэтай умовы</string>
     <string name="notification_cond_bluetooth"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> падключаны</string>
     <string name="notification_cond_bluetooth_not"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> не падлучаны</string>
     <string name="notification_cond_bluetooth_any">Падключана гукавая прылада Bluetooth</string>
@@ -291,13 +291,13 @@
     <string name="notification_action_always_read">чытаць нават у ціхія гадзіны і ў іншы час, калі апавяшчэнні не чытаюцца</string>
     <string name="notification_action_voice">чытаць з галасавым профілем</string>
     <string name="notification_action_voice_value">чытаць з профілем <xliff:g id="profile" example="DECtalk">%1$s</xliff:g></string>
-    <string name="notification_action_voice_sandfly">чытаць голасам SandFly</string>
+    <string name="notification_action_voice_sandfly">чытаць голасам Meridian</string>
     <string name="notification_voice_removed">Выдалены галасавы профіль</string>
     <string name="notification_action_format_value">выкарыстоўваць фармат маўлення <xliff:g id="format" example="{app}: {title}">%1$s</xliff:g></string>
     <string name="notification_action_max_words_value">чытаць да <xliff:g id="words" example="10 words">%1$s</xliff:g></string>
     <string name="notification_off">Выключаны</string>
     <string name="notification_on">Уключаны</string>
-    <string name="notification_never_again">Да перазапуску SandFly</string>
+    <string name="notification_never_again">Да перазапуску Meridian</string>
     <string name="notification_percent"><xliff:g id="percent" example="100">%1$d</xliff:g>%%</string>
     <string name="notification_speech_tile_label">Чытанне апавяшчэнняў услых</string>
     <string name="notification_speech_now_on">Чытанне апавяшчэнняў услых уключана</string>
@@ -308,8 +308,8 @@
     <string name="shortcut_read_last_notification">Прачытаць апошняе апавяшчэнне яшчэ раз</string>
     <string name="shortcut_stop_notification">Спыніць чытанне апавяшчэння</string>
     <string name="notification_test_posting">Тэставае апавяшчэнне з’явіцца праз 5 секунд</string>
-    <string name="notification_test_not_allowed">Спачатку дазвольце SandFly паказваць апавяшчэнні</string>
-    <string name="notification_test_content_title">Тэст SandFly</string>
+    <string name="notification_test_not_allowed">Спачатку дазвольце Meridian паказваць апавяшчэнні</string>
+    <string name="notification_test_content_title">Тэст Meridian</string>
     <string name="notification_test_content_text">Гэта тэставае апавяшчэнне, якое чытаецца паводле вашых налад апавяшчэнняў. 123456</string>
     <string name="notification_automation_on">Уключыць чытанне апавяшчэнняў</string>
     <string name="notification_automation_off">Выключыць чытанне апавяшчэнняў</string>

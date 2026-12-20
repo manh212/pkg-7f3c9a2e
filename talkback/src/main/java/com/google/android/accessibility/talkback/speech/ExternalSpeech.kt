@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -24,8 +24,8 @@ import com.google.android.accessibility.utils.output.SpeechController.SpeakOptio
 import com.google.android.accessibility.utils.output.SpeechControllerImpl
 
 /**
- * Speech options for text that a script asks SandFly to say. It keeps its own rate and pitch, is
- * said as given, without SandFly's speech filter, and is said over media.
+ * Speech options for text that a script asks Meridian to say. It keeps its own rate and pitch, is
+ * said as given, without Meridian's speech filter, and is said over media.
  */
 object ExternalSpeech {
   @JvmStatic

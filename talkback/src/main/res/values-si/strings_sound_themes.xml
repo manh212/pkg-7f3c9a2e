@@ -3,8 +3,8 @@
     <string name="title_pref_sound_themes">ශබ්ද තේමාවන්</string>
     <string name="summary_pref_sound_themes">ශබ්ද සහ කම්පන කට්ටල, තනි ශබ්ද වෙනුවට ඔබේම ශබ්ද, “පාලක ශබ්ද සහ කම්පන” සහ 3D ශ්‍රව්‍ය.</string>
     <string name="sound_themes_installed_category">ස්ථාපිත තේමාවන්</string>
-    <string name="sound_theme_backtalk">SandFly</string>
-    <string name="sound_theme_backtalk_description">SandFlyගේම ශබ්ද සහ කම්පන, සහ ඔබේම ඕනෑම ශබ්දයක්.</string>
+    <string name="sound_theme_backtalk">Meridian</string>
+    <string name="sound_theme_backtalk_description">Meridianගේම ශබ්ද සහ කම්පන, සහ ඔබේම ඕනෑම ශබ්දයක්.</string>
     <string name="sound_theme_in_use">භාවිතයේ පවතී</string>
     <string name="sound_theme_by"><xliff:g id="author" example="Bryan Smart">%1$s</xliff:g> විසින්</string>
     <string name="sound_theme_license">බලපත්‍රය: <xliff:g id="license" example="GPL-2.0">%1$s</xliff:g></string>
@@ -28,16 +28,16 @@
         <item quantity="one"><xliff:g id="count" example="1">%d</xliff:g> ශබ්දය සමඟ තේමාව සුරකින ලදී.</item>
         <item quantity="other"><xliff:g id="count" example="13">%d</xliff:g> ශබ්ද සමඟ තේමාව සුරකින ලදී.</item>
     </plurals>
-    <string name="sound_theme_export_failed">SandFly තේමා ගොනුව සුරැකීමට නොහැකි විය.</string>
+    <string name="sound_theme_export_failed">Meridian තේමා ගොනුව සුරැකීමට නොහැකි විය.</string>
     <string name="sound_theme_no_picker">මෙම උපාංගයේ ගොනු තේරීමට යෙදුමක් නොමැත.</string>
     <string name="sound_theme_settings_category"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> හි සැකසීම්</string>
     <string name="title_pref_theme_sounds">ශබ්ද</string>
     <string name="summary_pref_theme_sounds">මෙම තේමාවේ ඕනෑම ශබ්දයක් ඔබේම ශබ්ද ගොනුවක් සමඟ ප්‍රතිස්ථාපනය කරන්න.</string>
     <string name="sound_themes_install_category">තේමාවක් ස්ථාපනය කරන්න</string>
     <string name="title_pref_sound_theme_install_file">ගොනුවකින්</string>
-    <string name="summary_pref_sound_theme_install_file">තේමා ගොනුවක් යනු ZIP ගොනුවකි. වෙනත් යෙදුමකින් එය SandFly සමඟ විවෘත කිරීමට හෝ SandFly වෙත බෙදා ගැනීමට ද හැක.</string>
+    <string name="summary_pref_sound_theme_install_file">තේමා ගොනුවක් යනු ZIP ගොනුවකි. වෙනත් යෙදුමකින් එය Meridian සමඟ විවෘත කිරීමට හෝ Meridian වෙත බෙදා ගැනීමට ද හැක.</string>
     <string name="title_pref_sound_theme_install_link">ලින්ක් එකකින්</string>
-    <string name="summary_pref_sound_theme_install_link">තේමා ගොනුවකට හෝ තේමාවක් ඇති GitHub ගබඩාවකට සබැඳියක්. ඔබේ බ්‍රවුසරයෙන් SandFly වෙත සබැඳියක් බෙදා ගැනීමට ද හැක.</string>
+    <string name="summary_pref_sound_theme_install_link">තේමා ගොනුවකට හෝ තේමාවක් ඇති GitHub ගබඩාවකට සබැඳියක්. ඔබේ බ්‍රවුසරයෙන් Meridian වෙත සබැඳියක් බෙදා ගැනීමට ද හැක.</string>
     <string name="title_pref_sound_theme_install_source">මූලාශ්‍රයකින්</string>
     <string name="summary_pref_sound_theme_install_source">GitHub, GitLab, Codeberg, Gitea හෝ Bitbucket මත ගබඩාවක තේමා ගොනු.</string>
     <string name="sound_theme_sources">ශබ්ද තේමා මූලාශ්‍ර</string>
@@ -56,15 +56,15 @@
     <string name="sound_theme_installed"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> ස්ථාපනය කර ඇත.</string>
     <string name="sound_theme_installed_in_use"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> ස්ථාපනය කර ඇත. එය දැන් භාවිතයේ පවතී.</string>
     <string name="sound_theme_install_nothing">ස්ථාපනය කිරීමට ශබ්ද තේමාවක් නොමැත.</string>
-    <string name="sound_theme_install_not_a_theme">මෙය SandFly භාවිතා කළ හැකි ශබ්ද තේමාවක් නොවේ: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>.</string>
-    <string name="sound_theme_install_failed">SandFly හට ශබ්ද තේමාව ස්ථාපනය කිරීමට නොහැකි විය. <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
+    <string name="sound_theme_install_not_a_theme">මෙය Meridian භාවිතා කළ හැකි ශබ්ද තේමාවක් නොවේ: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>.</string>
+    <string name="sound_theme_install_failed">Meridian හට ශබ්ද තේමාව ස්ථාපනය කිරීමට නොහැකි විය. <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
     <string name="sound_theme_install_https_only">ශබ්ද තේමා වෙත සබැඳි https වලින් ආරම්භ විය යුතුය.</string>
     <string name="title_pref_theme_sounds_of"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> ශබ්ද</string>
-    <string name="title_pref_theme_sounds_reset">සියල්ලට SandFly ශබ්ද භාවිතා කරන්න</string>
-    <string name="theme_sounds_reset_confirm">මෙම තේමාවේ සියලුම ශබ්ද ඉවත් කර SandFly ගේම භාවිතා කරන්නද?</string>
+    <string name="title_pref_theme_sounds_reset">සියල්ලට Meridian ශබ්ද භාවිතා කරන්න</string>
+    <string name="theme_sounds_reset_confirm">මෙම තේමාවේ සියලුම ශබ්ද ඉවත් කර Meridian ගේම භාවිතා කරන්නද?</string>
     <string name="theme_sounds_reset_button">ඉවත් කරන්න</string>
     <string name="theme_sounds_category">ශබ්ද</string>
-    <string name="theme_sound_summary_default">SandFly හි ශබ්දය</string>
+    <string name="theme_sound_summary_default">Meridian හි ශබ්දය</string>
     <string name="theme_sound_summary_custom">තේමා ශබ්දය</string>
     <string name="theme_sound_summary_none">ශබ්දයක් නැත. ෆෝකස් ශබ්දය වාදනය වේ.</string>
     <string name="theme_sound_summary_android_keyboard">Android හි යතුරුපුවරු ශබ්දය</string>
@@ -75,9 +75,9 @@
     <string name="theme_sound_none">ශබ්දයක් නැත</string>
     <string name="theme_sound_summary_no_sound">ශබ්දයක් නැත</string>
     <string name="theme_sound_action_set_none">ශබ්දයක් නැති ලෙස සකසන්න</string>
-    <string name="theme_sound_use_default">SandFly හි ශබ්දය භාවිතා කරන්න</string>
+    <string name="theme_sound_use_default">Meridian හි ශබ්දය භාවිතා කරන්න</string>
     <string name="theme_sound_remove">ශබ්දය ඉවත් කරන්න</string>
     <string name="theme_sound_too_large">එම ගොනුව ඉතා විශාලයි. ශබ්දයක් 5 MB දක්වා විය හැකිය.</string>
-    <string name="theme_sound_not_audio">SandFly හට එම ගොනුව වාදනය කළ නොහැක. WAV, OGG, MP3 හෝ FLAC ශබ්දයක් තෝරන්න.</string>
-    <string name="theme_sound_failed">SandFly හට එම ගොනුව කියවිය නොහැකි විය.</string>
+    <string name="theme_sound_not_audio">Meridian හට එම ගොනුව වාදනය කළ නොහැක. WAV, OGG, MP3 හෝ FLAC ශබ්දයක් තෝරන්න.</string>
+    <string name="theme_sound_failed">Meridian හට එම ගොනුව කියවිය නොහැකි විය.</string>
 </resources>

@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -29,7 +29,7 @@ class SoundVibrationsTest {
   private val patterns: Map<String, Pattern> = loadPatterns()
   private val vibrationNames = IndividualFeedbackSettings.VIBRATIONS.flatMap { it.resourceNames }
 
-  // Switches of vibrations that only themes give, which Backtalk has no pattern for.
+  // Switches of vibrations that only themes give, which Meridian has no pattern for.
   private val patternNames =
     vibrationNames - (SoundVibrations.THEME_ONLY_SWITCHES.values - SoundVibrations.PATTERNS.values)
 

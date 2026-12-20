@@ -5,7 +5,7 @@
     <string name="direct_touch_tile_label">প্ৰত্যক্ষ স্পৰ্শ</string>
     <string name="title_pref_direct_touch">প্ৰত্যক্ষ স্পৰ্শ</string>
     <string name="pref_direct_touch_master">প্ৰত্যক্ষ স্পৰ্শ</string>
-    <string name="pref_direct_touch_master_summary">তলত বাছনি কৰা এপলৈ স্পৰ্শ পোনপটীয়াকৈ পঠিয়াওক, আৰু ডায়েলগ, পাঠৰ ক্ষেত্ৰ, কীব’ৰ্ড আৰু ছিষ্টেম স্ক্ৰীনৰ বাবে SandFlyলৈ ঘূৰাই দিয়ক।</string>
+    <string name="pref_direct_touch_master_summary">তলত বাছনি কৰা এপলৈ স্পৰ্শ পোনপটীয়াকৈ পঠিয়াওক, আৰু ডায়েলগ, পাঠৰ ক্ষেত্ৰ, কীব’ৰ্ড আৰু ছিষ্টেম স্ক্ৰীনৰ বাবে Meridianলৈ ঘূৰাই দিয়ক।</string>
     <string name="pref_direct_touch_speech">প্ৰত্যক্ষ স্পৰ্শ সলনি হ’লে কওক</string>
     <string name="pref_direct_touch_haptics">প্ৰত্যক্ষ স্পৰ্শ সলনি হ’লে কম্পন কৰক</string>
     <string name="pref_direct_touch_backup">ছেটিঙৰ বেকআপ লওক</string>

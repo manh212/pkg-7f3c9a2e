@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -27,7 +27,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Keeps the stack trace of SandFly's last crash, so that a problem report sent after it can include
+ * Keeps the stack trace of Meridian's last crash, so that a problem report sent after it can include
  * it: the report's log is only of the process that sends it, which starts after the crash.
  */
 object CrashLog {

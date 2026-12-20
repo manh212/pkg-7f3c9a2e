@@ -3,8 +3,8 @@
     <string name="title_pref_sound_themes">Tema suara</string>
     <string name="summary_pref_sound_themes">Kumpulan suara dan getaran, suara Anda sendiri sebagai pengganti suara tertentu, Suara dan getaran kontrol, dan audio 3D.</string>
     <string name="sound_themes_installed_category">Tema terinstal</string>
-    <string name="sound_theme_backtalk">SandFly</string>
-    <string name="sound_theme_backtalk_description">Suara dan getaran bawaan SandFly, serta suara Anda sendiri.</string>
+    <string name="sound_theme_backtalk">Meridian</string>
+    <string name="sound_theme_backtalk_description">Suara dan getaran bawaan Meridian, serta suara Anda sendiri.</string>
     <string name="sound_theme_in_use">Digunakan</string>
     <string name="sound_theme_by">Oleh <xliff:g id="author" example="Bryan Smart">%1$s</xliff:g></string>
     <string name="sound_theme_license">Lisensi: <xliff:g id="license" example="GPL-2.0">%1$s</xliff:g></string>
@@ -28,16 +28,16 @@
         <item quantity="one">Tema disimpan dengan <xliff:g id="count" example="1">%d</xliff:g> suara.</item>
         <item quantity="other">Tema disimpan dengan <xliff:g id="count" example="13">%d</xliff:g> suara.</item>
     </plurals>
-    <string name="sound_theme_export_failed">SandFly tidak dapat menyimpan file tema.</string>
+    <string name="sound_theme_export_failed">Meridian tidak dapat menyimpan file tema.</string>
     <string name="sound_theme_no_picker">Tidak ada aplikasi di perangkat ini untuk memilih file.</string>
     <string name="sound_theme_settings_category">Setelan <xliff:g id="theme" example="Unspoken">%1$s</xliff:g></string>
     <string name="title_pref_theme_sounds">Suara</string>
     <string name="summary_pref_theme_sounds">Ganti suara apa pun dari tema ini dengan file suara Anda sendiri.</string>
     <string name="sound_themes_install_category">Instal tema</string>
     <string name="title_pref_sound_theme_install_file">Dari file</string>
-    <string name="summary_pref_sound_theme_install_file">File tema adalah file ZIP. Anda juga dapat membukanya dengan SandFly atau membagikannya ke SandFly dari aplikasi lain.</string>
+    <string name="summary_pref_sound_theme_install_file">File tema adalah file ZIP. Anda juga dapat membukanya dengan Meridian atau membagikannya ke Meridian dari aplikasi lain.</string>
     <string name="title_pref_sound_theme_install_link">Dari link</string>
-    <string name="summary_pref_sound_theme_install_link">Link ke file tema, atau ke repositori GitHub yang berisi tema. Anda juga dapat membagikan link ke SandFly dari browser.</string>
+    <string name="summary_pref_sound_theme_install_link">Link ke file tema, atau ke repositori GitHub yang berisi tema. Anda juga dapat membagikan link ke Meridian dari browser.</string>
     <string name="title_pref_sound_theme_install_source">Dari sebuah sumber</string>
     <string name="summary_pref_sound_theme_install_source">File tema dalam repositori di GitHub, GitLab, Codeberg, Gitea atau Bitbucket.</string>
     <string name="sound_theme_sources">Sumber tema suara</string>
@@ -56,15 +56,15 @@
     <string name="sound_theme_installed"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> diinstal.</string>
     <string name="sound_theme_installed_in_use"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> diinstal dan sekarang digunakan.</string>
     <string name="sound_theme_install_nothing">Tidak ada tema suara untuk diinstal.</string>
-    <string name="sound_theme_install_not_a_theme">Ini bukan tema suara yang dapat digunakan SandFly: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>.</string>
-    <string name="sound_theme_install_failed">SandFly tidak dapat menginstal tema suara. <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
+    <string name="sound_theme_install_not_a_theme">Ini bukan tema suara yang dapat digunakan Meridian: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>.</string>
+    <string name="sound_theme_install_failed">Meridian tidak dapat menginstal tema suara. <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
     <string name="sound_theme_install_https_only">Link ke tema suara harus diawali dengan https.</string>
     <string name="title_pref_theme_sounds_of">Suara <xliff:g id="theme" example="Unspoken">%1$s</xliff:g></string>
-    <string name="title_pref_theme_sounds_reset">Gunakan suara SandFly untuk semua</string>
-    <string name="theme_sounds_reset_confirm">Hapus semua suara tema ini dan gunakan suara bawaan SandFly?</string>
+    <string name="title_pref_theme_sounds_reset">Gunakan suara Meridian untuk semua</string>
+    <string name="theme_sounds_reset_confirm">Hapus semua suara tema ini dan gunakan suara bawaan Meridian?</string>
     <string name="theme_sounds_reset_button">Hapus</string>
     <string name="theme_sounds_category">Suara</string>
-    <string name="theme_sound_summary_default">Suara SandFly</string>
+    <string name="theme_sound_summary_default">Suara Meridian</string>
     <string name="theme_sound_summary_custom">Suara tema</string>
     <string name="theme_sound_summary_none">Tidak ada suara. Suara fokus diputar.</string>
     <string name="theme_sound_summary_android_keyboard">Suara keyboard Android</string>
@@ -75,9 +75,9 @@
     <string name="theme_sound_none">Tanpa suara</string>
     <string name="theme_sound_summary_no_sound">Tanpa suara</string>
     <string name="theme_sound_action_set_none">Setel ke tanpa suara</string>
-    <string name="theme_sound_use_default">Gunakan suara SandFly</string>
+    <string name="theme_sound_use_default">Gunakan suara Meridian</string>
     <string name="theme_sound_remove">Hapus suara</string>
     <string name="theme_sound_too_large">File terlalu besar. Ukuran suara maksimal 5 MB.</string>
-    <string name="theme_sound_not_audio">SandFly tidak dapat memutar file tersebut. Pilih suara WAV, OGG, MP3, atau FLAC.</string>
-    <string name="theme_sound_failed">SandFly tidak dapat membaca file tersebut.</string>
+    <string name="theme_sound_not_audio">Meridian tidak dapat memutar file tersebut. Pilih suara WAV, OGG, MP3, atau FLAC.</string>
+    <string name="theme_sound_failed">Meridian tidak dapat membaca file tersebut.</string>
 </resources>

@@ -49,7 +49,7 @@
     <string name="on_device_ai_import_done">मॉडल इंस्टॉल किया गया</string>
     <string name="on_device_ai_import_failed">यह फ़ाइल, Gemma 4 मॉडल की ऐसी फ़ाइल नहीं है जो काम करती हो.</string>
     <string name="pref_on_device_ai_timeout">जवाब के लिए समय सीमा</string>
-    <string name="pref_on_device_ai_timeout_summary">%1$s. इतने समय के बाद SandFly इंतज़ार करना बंद कर देता है. \'स्क्रीन के बारे में जानकारी सुनें\' में \'इमेज के बारे में जानकारी सुनें\' से ज़्यादा समय लगता है.</string>
+    <string name="pref_on_device_ai_timeout_summary">%1$s. इतने समय के बाद Meridian इंतज़ार करना बंद कर देता है. \'स्क्रीन के बारे में जानकारी सुनें\' में \'इमेज के बारे में जानकारी सुनें\' से ज़्यादा समय लगता है.</string>
     <string name="on_device_ai_choose_timeout">जवाब के लिए समय सीमा</string>
     <plurals name="on_device_ai_timeout_minutes">
         <item quantity="one">%1$d मिनट</item>

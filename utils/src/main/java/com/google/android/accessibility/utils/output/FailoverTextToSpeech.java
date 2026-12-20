@@ -401,7 +401,7 @@ public class FailoverTextToSpeech {
       List.of(STREAM_VALUE_ACCESSIBILITY, STREAM_VALUE_MEDIA, STREAM_VALUE_RING, STREAM_VALUE_CALL);
 
   /**
-   * Set while Backtalk routes its audio to a chosen device, which only accessibility audio follows.
+   * Set while Meridian routes its audio to a chosen device, which only accessibility audio follows.
    * Not a user setting.
    */
   public static final String PREF_ROUTE_FORCED_KEY = "pref_audio_route_forced";
@@ -571,7 +571,7 @@ public class FailoverTextToSpeech {
 
   /**
    * How far into its text a resumed utterance's held speech carried on, by utterance ID, for recent
-   * utterances. Backtalk resumes with the rest of the text, so word positions in the held speech
+   * utterances. Meridian resumes with the rest of the text, so word positions in the held speech
    * are reported from there.
    */
   private final Map<String, Integer> resumeOffsets = recentMap();
@@ -615,7 +615,7 @@ public class FailoverTextToSpeech {
 
   /**
    * Low-latency utterances being said again the usual way, by ID. The engine can still report on
-   * the silent first try, which must not reach Backtalk as the utterance's progress, or Backtalk
+   * the silent first try, which must not reach Meridian as the utterance's progress, or Meridian
    * would take it as done before it is heard. So the second try has its own ID, {@link
    * #RESPOKEN_ID_PREFIX} and the utterance's, and reports on the first try are dropped.
    */
@@ -918,7 +918,7 @@ public class FailoverTextToSpeech {
   /** The volume speech and sounds use now, one of {@link #STREAM_VALUES}. */
   public static String speechStream(Context context) {
     SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(context);
-    // Only accessibility audio follows a device that Backtalk routes to. While it routes nowhere,
+    // Only accessibility audio follows a device that Meridian routes to. While it routes nowhere,
     // as with the phone speaker chosen and nothing else connected, the user's choice stands.
     if (prefs.getBoolean(PREF_ROUTE_FORCED_KEY, false)) {
       return STREAM_VALUE_ACCESSIBILITY;
@@ -2016,7 +2016,7 @@ public class FailoverTextToSpeech {
         mLastUtteranceLocale = null;
         missingVoice = null;
         if (profile == null) {
-          // Backtalk default sets only a language, which can fail, so start from the engine's own
+          // Meridian default sets only a language, which can fail, so start from the engine's own
           // voice rather than keep the profile's.
           try {
             Voice engineDefault = tts.getDefaultVoice();
@@ -2502,7 +2502,7 @@ public class FailoverTextToSpeech {
 
   /**
    * Speaks text with the engine, through {@link LowLatencyAudio} if the setting is on and it can.
-   * Then the engine synthesizes the speech and Backtalk plays it, so that it reaches the speaker
+   * Then the engine synthesizes the speech and Meridian plays it, so that it reaches the speaker
    * sooner than the engine's own playback.
    */
   private boolean hasActiveLowLatencyStream() {
@@ -2663,7 +2663,7 @@ public class FailoverTextToSpeech {
             return true;
           });
     }
-    // The engine speaks as usual but at no volume, and Backtalk plays the copy of its audio that
+    // The engine speaks as usual but at no volume, and Meridian plays the copy of its audio that
     // Android gives it. As the engine is still playing audio, Android and phone makers' battery
     // savers keep it running, which they do not do for an engine only making audio for an app.
     Bundle silent = new Bundle(bundle);
@@ -2716,7 +2716,7 @@ public class FailoverTextToSpeech {
 
   /**
    * Notes the time if the audio mode changed since it was last seen. A change that happened while
-   * Backtalk wasn't looking counts from now.
+   * Meridian wasn't looking counts from now.
    */
   private void checkAudioMode() {
     int mode = audioManager.getMode();
@@ -2847,7 +2847,7 @@ public class FailoverTextToSpeech {
 
   /**
    * Carries on held speech from exactly where it stopped, if {@code utteranceId} is the held
-   * utterance and {@code text} is the rest of its text, as Backtalk resumes it. Returns whether it
+   * utterance and {@code text} is the rest of its text, as Meridian resumes it. Returns whether it
    * did.
    */
   private boolean resumeHeldSpeech(@Nullable String utteranceId, CharSequence text) {
@@ -2860,7 +2860,7 @@ public class FailoverTextToSpeech {
       return false;
     }
     int offset = fullText.length() - text.length();
-    // Word positions are reported from the start of the rest of the text, which Backtalk now holds.
+    // Word positions are reported from the start of the rest of the text, which Meridian now holds.
     // Pieces are already moved by the offset of any earlier resume.
     @Nullable Integer earlier = resumeOffsets.put(held, offset);
     int moved = offset - (earlier == null ? 0 : earlier);
@@ -3086,7 +3086,7 @@ public class FailoverTextToSpeech {
 
         @Override
         public void onNoAudio(String id) {
-          // The engine may play its own audio rather than give it to Backtalk, so it was heard
+          // The engine may play its own audio rather than give it to Meridian, so it was heard
           // already. But an utterance with nothing to say (such as a pause or bare punctuation) has
           // no audio either, so ignore non-alphanumeric utterances and only count real silent ones.
           startedLowLatencyUtterances.remove(id);

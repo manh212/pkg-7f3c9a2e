@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -16,18 +16,14 @@
 
 package com.google.android.accessibility.talkback.directtouch
 
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
-import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.View
 import android.view.inputmethod.InputMethodManager
-import android.widget.Toast
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
 import androidx.core.view.accessibility.AccessibilityViewCommand
@@ -36,42 +32,15 @@ import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceViewHolder
 import com.google.android.accessibility.talkback.R
-import com.google.android.accessibility.talkback.backup.SettingsBackup
 import com.google.android.accessibility.talkback.preference.base.TalkbackBaseFragment
 import com.google.android.accessibility.utils.SharedPreferencesUtils
-import java.io.InputStream
 import java.util.concurrent.Executors
 
 class DirectTouchFragment : TalkbackBaseFragment() {
   private lateinit var prefs: SharedPreferences
   private var appsCategory: PreferenceCategory? = null
-  private val backupOnly: Boolean by lazy {
-    arguments?.getBoolean(ARG_BACKUP_ONLY, false) == true
-  }
-
-  private val createBackup =
-    registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-      if (uri != null) {
-        writeBackup(uri)
-      }
-    }
-
-  private val openBackup =
-    registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-      if (uri != null) {
-        readBackup(uri)
-      }
-    }
-
-  private val getBackupContent =
-    registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-      if (uri != null) {
-        readBackup(uri)
-      }
-    }
-
   public override fun getTitle(): CharSequence =
-    getText(if (backupOnly) R.string.title_pref_direct_touch_backup else R.string.title_pref_direct_touch)
+    getText(R.string.title_pref_direct_touch)
 
   override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
     prefs = SharedPreferencesUtils.getSharedPreferences(requireContext())
@@ -81,85 +50,42 @@ class DirectTouchFragment : TalkbackBaseFragment() {
   private fun buildScreen() {
     val context = requireContext()
     val screen = preferenceManager.createPreferenceScreen(context)
-    if (!backupOnly) {
-      screen.addPreference(
-        switchPreference(
-          context,
-          DirectTouchSettings.PREF_MASTER,
-          R.string.pref_direct_touch_master,
-          R.string.pref_direct_touch_master_summary,
-          DirectTouchSettings.isMasterEnabled(prefs),
-        )
+    screen.addPreference(
+      switchPreference(
+        context,
+        DirectTouchSettings.PREF_MASTER,
+        R.string.pref_direct_touch_master,
+        R.string.pref_direct_touch_master_summary,
+        DirectTouchSettings.isMasterEnabled(prefs),
       )
-      screen.addPreference(
-        switchPreference(
-          context,
-          DirectTouchSettings.PREF_SPEECH,
-          R.string.pref_direct_touch_speech,
-          null,
-          DirectTouchSettings.isSpeechEnabled(prefs),
-        )
+    )
+    screen.addPreference(
+      switchPreference(
+        context,
+        DirectTouchSettings.PREF_SPEECH,
+        R.string.pref_direct_touch_speech,
+        null,
+        DirectTouchSettings.isSpeechEnabled(prefs),
       )
-      screen.addPreference(
-        switchPreference(
-          context,
-          DirectTouchSettings.PREF_HAPTICS,
-          R.string.pref_direct_touch_haptics,
-          null,
-          DirectTouchSettings.isHapticsEnabled(prefs),
-        )
+    )
+    screen.addPreference(
+      switchPreference(
+        context,
+        DirectTouchSettings.PREF_HAPTICS,
+        R.string.pref_direct_touch_haptics,
+        null,
+        DirectTouchSettings.isHapticsEnabled(prefs),
       )
-    }
-    if (backupOnly) {
-      screen.addPreference(
-        actionPreference(context, R.string.pref_direct_touch_backup) {
-          try {
-            createBackup.launch(BACKUP_FILE_NAME)
-          } catch (_: ActivityNotFoundException) {
-            SettingsBackup.exportWithFallback(
-              this,
-              BACKUP_FILE_NAME,
-              { appContext ->
-                DirectTouchSettings.exportJson(SharedPreferencesUtils.getSharedPreferences(appContext))
-              },
-              R.string.direct_touch_backup_done,
-              R.string.direct_touch_backup_failed,
-            )
-          }
-        }
-      )
-      screen.addPreference(
-        actionPreference(context, R.string.pref_direct_touch_restore) {
-          try {
-            openBackup.launch(arrayOf("application/json", "text/plain"))
-          } catch (_: ActivityNotFoundException) {
-            SettingsBackup.importWithFallback(
-              this,
-              getBackupContent,
-              { appContext, json ->
-                DirectTouchSettings.importJson(
-                  SharedPreferencesUtils.getSharedPreferences(appContext),
-                  json,
-                )
-              },
-              R.string.direct_touch_restore_done,
-              R.string.direct_touch_restore_failed,
-            )
-          }
-        }
-      )
-    }
-    if (!backupOnly) {
-      val category =
-        PreferenceCategory(context).apply {
-          setTitle(R.string.direct_touch_apps_category)
-          isIconSpaceReserved = false
-        }
-      screen.addPreference(category)
-      appsCategory = category
-    }
+    )
+    val category =
+      PreferenceCategory(context).apply {
+        setTitle(R.string.direct_touch_apps_category)
+        isIconSpaceReserved = false
+      }
+    screen.addPreference(category)
+    appsCategory = category
     preferenceScreen = screen
-    if (!backupOnly) loadApps(context)
+    loadApps(context)
   }
 
   private fun switchPreference(
@@ -223,63 +149,6 @@ class DirectTouchFragment : TalkbackBaseFragment() {
     }
   }
 
-  // The file can be on a cloud provider, and the settings screen shares its main thread with the
-  // screen reader.
-  private fun writeBackup(uri: Uri) {
-    val context = requireContext().applicationContext
-    val json = DirectTouchSettings.exportJson(prefs)
-    executor.execute {
-      val written =
-        try {
-          context.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray()) } != null
-        } catch (_: Exception) {
-          false
-        }
-      main.post {
-        if (isAdded) {
-          toast(if (written) R.string.direct_touch_backup_done else R.string.direct_touch_backup_failed)
-        }
-      }
-    }
-  }
-
-  private fun readBackup(uri: Uri) {
-    val context = requireContext().applicationContext
-    executor.execute {
-      val json =
-        try {
-          context.contentResolver.openInputStream(uri)?.use(::readLimited)?.decodeToString()
-        } catch (_: Exception) {
-          null
-        }
-      main.post {
-        if (!isAdded) return@post
-        if (json != null && DirectTouchSettings.importJson(prefs, json)) {
-          toast(R.string.direct_touch_restore_done)
-          buildScreen()
-        } else {
-          toast(R.string.direct_touch_restore_failed)
-        }
-      }
-    }
-  }
-
-  /** Up to [MAX_BACKUP_BYTES] of [input], or null for a file larger than any backup. */
-  private fun readLimited(input: InputStream): ByteArray? {
-    val buffer = ByteArray(MAX_BACKUP_BYTES + 1)
-    var length = 0
-    while (length < buffer.size) {
-      val count = input.read(buffer, length, buffer.size - length)
-      if (count < 0) break
-      length += count
-    }
-    return if (length > MAX_BACKUP_BYTES) null else buffer.copyOf(length)
-  }
-
-  private fun toast(message: Int) {
-    Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
-  }
-
   private inner class AppPreference(context: Context, private val entry: AppEntry) :
     CheckBoxPreference(context) {
     init {
@@ -331,15 +200,11 @@ class DirectTouchFragment : TalkbackBaseFragment() {
   }
 
   companion object {
-    const val ARG_BACKUP_ONLY = "backup_only"
-    const val BACKUP_FILE_NAME = "meridian-direct-touch.json"
-    const val MAX_BACKUP_BYTES = 5 * 1024 * 1024
     val ACTION_TYPING = R.id.accessibility_custom_action_0
     val executor =
       Executors.newSingleThreadExecutor { runnable ->
-        Thread(runnable, "direct-touch-backup").apply { isDaemon = true }
+        Thread(runnable, "direct-touch-apps").apply { isDaemon = true }
       }
     val mainHandler = Handler(Looper.getMainLooper())
-    val main = Handler(Looper.getMainLooper())
   }
 }

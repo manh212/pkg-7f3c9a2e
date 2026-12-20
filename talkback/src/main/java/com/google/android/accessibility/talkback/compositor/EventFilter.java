@@ -576,7 +576,7 @@ public class EventFilter {
   }
 
   /**
-   * Told when Backtalk has set accessibility focus on {@code node}, before the app's focus event
+   * Told when Meridian has set accessibility focus on {@code node}, before the app's focus event
    * for it arrives. Speaks the focus at once if it can, see {@link #speakFocusEarly}; otherwise
    * makes sure the app's event for it is spoken.
    *
@@ -888,8 +888,8 @@ public class EventFilter {
       }
       compositor.handleEvent(event, node, eventId, eventInterpreted, feedback);
     } catch (RuntimeException e) {
-      // Something on the way to speech needed more than a Backtalk-made event has. Leave the
-      // focus to be spoken from the app's event rather than stop Backtalk.
+      // Something on the way to speech needed more than a Meridian-made event has. Leave the
+      // focus to be spoken from the app's event rather than stop Meridian.
       LogUtils.e(TAG, "Cannot speak focus early: %s", e);
       earlyFocusSpeech.addStateUpdated(node, actionTime);
       onFocusMoved(node);
@@ -1866,7 +1866,7 @@ public class EventFilter {
   }
 
   /**
-   * Speaks a text selection or traversal event that SandFly made for {@code node} before the app
+   * Speaks a text selection or traversal event that Meridian made for {@code node} before the app
    * makes the move it describes, as {@link #accept} speaks the app's event.
    */
   public void speakTextEvent(

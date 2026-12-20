@@ -3,8 +3,8 @@
     <string name="title_pref_sound_themes">Гукавыя тэмы</string>
     <string name="summary_pref_sound_themes">Усталёўка і выбар набораў гукаў і вібрацый, замена асобных гукаў сваімі, уключэнне гукаў і вібрацый элементаў кіравання і 3D-гуку.</string>
     <string name="sound_themes_installed_category">Усталяваныя тэмы</string>
-    <string name="sound_theme_backtalk">SandFly</string>
-    <string name="sound_theme_backtalk_description">Уласныя гукі і вібрацыі SandFly, а таксама вашы гукі.</string>
+    <string name="sound_theme_backtalk">Meridian</string>
+    <string name="sound_theme_backtalk_description">Уласныя гукі і вібрацыі Meridian, а таксама вашы гукі.</string>
     <string name="sound_theme_in_use">Выкарыстоўваецца</string>
     <string name="sound_theme_by">Аўтар: <xliff:g id="author" example="Bryan Smart">%1$s</xliff:g></string>
     <string name="sound_theme_license">Ліцэнзія: <xliff:g id="license" example="GPL-2.0">%1$s</xliff:g></string>
@@ -34,16 +34,16 @@
         <item quantity="many">Тэма захавана, у ёй <xliff:g id="count" example="13">%d</xliff:g> гукаў.</item>
         <item quantity="other">Тэма захавана, у ёй <xliff:g id="count" example="13">%d</xliff:g> гуку.</item>
     </plurals>
-    <string name="sound_theme_export_failed">SandFly не ўдалося захаваць файл тэмы.</string>
+    <string name="sound_theme_export_failed">Meridian не ўдалося захаваць файл тэмы.</string>
     <string name="sound_theme_no_picker">На гэтай прыладзе няма праграмы для выбару файлаў.</string>
     <string name="sound_theme_settings_category">Налады тэмы <xliff:g id="theme" example="Unspoken">%1$s</xliff:g></string>
     <string name="title_pref_theme_sounds">Гукі</string>
     <string name="summary_pref_theme_sounds">Замена любога гуку гэтай тэмы сваім гукавым файлам.</string>
     <string name="sound_themes_install_category">Усталяваць тэму</string>
     <string name="title_pref_sound_theme_install_file">З файла</string>
-    <string name="summary_pref_sound_theme_install_file">Файл тэмы – гэта файл ZIP. Яго таксама можна адкрыць у SandFly або абагуліць з SandFly з іншай праграмы.</string>
+    <string name="summary_pref_sound_theme_install_file">Файл тэмы – гэта файл ZIP. Яго таксама можна адкрыць у Meridian або абагуліць з Meridian з іншай праграмы.</string>
     <string name="title_pref_sound_theme_install_link">Па спасылцы</string>
-    <string name="summary_pref_sound_theme_install_link">Спасылка на файл тэмы або на рэпазіторый GitHub з тэмай. Спасылку таксама можна абагуліць з SandFly з браўзера.</string>
+    <string name="summary_pref_sound_theme_install_link">Спасылка на файл тэмы або на рэпазіторый GitHub з тэмай. Спасылку таксама можна абагуліць з Meridian з браўзера.</string>
     <string name="sound_theme_link_message">Увядзіце або ўстаўце спасылку на файл тэмы або на рэпазіторый GitHub з тэмай.</string>
     <string name="sound_theme_link_hint">https://</string>
     <string name="sound_theme_install_label">Усталяваць гукавую тэму</string>
@@ -56,15 +56,15 @@
     <string name="sound_theme_installed">Усталявана: <xliff:g id="theme" example="Unspoken">%1$s</xliff:g>.</string>
     <string name="sound_theme_installed_in_use">Усталявана: <xliff:g id="theme" example="Unspoken">%1$s</xliff:g>. Тэма цяпер выкарыстоўваецца.</string>
     <string name="sound_theme_install_nothing">Няма гукавой тэмы для ўсталёўкі.</string>
-    <string name="sound_theme_install_not_a_theme">Гэта не гукавая тэма, якую можа выкарыстоўваць SandFly: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>.</string>
-    <string name="sound_theme_install_failed">SandFly не ўдалося ўсталяваць гукавую тэму. <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
+    <string name="sound_theme_install_not_a_theme">Гэта не гукавая тэма, якую можа выкарыстоўваць Meridian: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>.</string>
+    <string name="sound_theme_install_failed">Meridian не ўдалося ўсталяваць гукавую тэму. <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
     <string name="sound_theme_install_https_only">Спасылкі на гукавыя тэмы павінны пачынацца з https.</string>
     <string name="title_pref_theme_sounds_of">Гукі тэмы <xliff:g id="theme" example="Unspoken">%1$s</xliff:g></string>
-    <string name="title_pref_theme_sounds_reset">Гукі SandFly для ўсіх падзей</string>
-    <string name="theme_sounds_reset_confirm">Выдаліць усе гукі гэтай тэмы і выкарыстоўваць гукі SandFly?</string>
+    <string name="title_pref_theme_sounds_reset">Гукі Meridian для ўсіх падзей</string>
+    <string name="theme_sounds_reset_confirm">Выдаліць усе гукі гэтай тэмы і выкарыстоўваць гукі Meridian?</string>
     <string name="theme_sounds_reset_button">Выдаліць</string>
     <string name="theme_sounds_category">Гукі</string>
-    <string name="theme_sound_summary_default">Гук SandFly</string>
+    <string name="theme_sound_summary_default">Гук Meridian</string>
     <string name="theme_sound_summary_custom">Гук тэмы</string>
     <string name="theme_sound_summary_none">Няма гуку. Прайграецца гук фокуса.</string>
     <string name="theme_sound_summary_android_keyboard">Гук клавіятуры Android</string>
@@ -75,11 +75,11 @@
     <string name="theme_sound_none">Без гуку</string>
     <string name="theme_sound_summary_no_sound">Без гуку</string>
     <string name="theme_sound_action_set_none">Задаць \"Без гуку\"</string>
-    <string name="theme_sound_use_default">Выкарыстоўваць гук SandFly</string>
+    <string name="theme_sound_use_default">Выкарыстоўваць гук Meridian</string>
     <string name="theme_sound_remove">Выдаліць гук</string>
     <string name="theme_sound_too_large">Файл занадта вялікі. Максімальны памер гуку – 5 МБ.</string>
-    <string name="theme_sound_not_audio">SandFly не можа прайграць гэты файл. Выберыце гук у фармаце WAV, OGG, MP3 або FLAC.</string>
-    <string name="theme_sound_failed">SandFly не ўдалося прачытаць гэты файл.</string>
+    <string name="theme_sound_not_audio">Meridian не можа прайграць гэты файл. Выберыце гук у фармаце WAV, OGG, MP3 або FLAC.</string>
+    <string name="theme_sound_failed">Meridian не ўдалося прачытаць гэты файл.</string>
     <string name="title_pref_sound_theme_install_source">З крыніцы</string>
     <string name="summary_pref_sound_theme_install_source">Файлы тэм у рэпазітары на GitHub, GitLab, Codeberg, Gitea або Bitbucket.</string>
     <string name="sound_theme_sources">Крыніцы гукавых тэм</string>

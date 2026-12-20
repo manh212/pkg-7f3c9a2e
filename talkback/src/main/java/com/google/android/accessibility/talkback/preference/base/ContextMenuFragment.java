@@ -108,7 +108,7 @@ public class ContextMenuFragment extends ItemListFragment {
     updateNavigationOptions(screen);
   }
 
-  /** Gives a SandFly Pro item the name of its command, or hides it in builds without SandFly Pro. */
+  /** Gives a Meridian Pro item the name of its command, or hides it in builds without Meridian Pro. */
   private void titleSandflyProItem(PreferenceScreen screen, int keyResId, String command) {
     Preference preference = screen.findPreference(getString(keyResId));
     if (preference == null) {

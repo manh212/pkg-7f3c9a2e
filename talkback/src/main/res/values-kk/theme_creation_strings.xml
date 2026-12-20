@@ -8,7 +8,7 @@
     <string name="theme_create_name_required">Атауын енгізіңіз.</string>
     <string name="theme_create_duplicate">Бұл атаумен тақырып бұрыннан бар. Басқа атау таңдаңыз.</string>
     <string name="theme_create_save">Сақтау</string>
-    <string name="theme_create_save_failed">SandFly тақырыпты сақтай алмады.</string>
+    <string name="theme_create_save_failed">Meridian тақырыпты сақтай алмады.</string>
     <string name="theme_create_discard_title">Бұл тақырыпты жою керек пе?</string>
     <string name="theme_create_discard">Жою</string>
     <string name="theme_create_keep_editing">Өңдеуді жалғастыру</string>

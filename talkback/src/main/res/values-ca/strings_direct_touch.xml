@@ -5,7 +5,7 @@
     <string name="direct_touch_tile_label">Tacte directe</string>
     <string name="title_pref_direct_touch">Tacte directe</string>
     <string name="pref_direct_touch_master">Tacte directe</string>
-    <string name="pref_direct_touch_master_summary">Envia els tocs directament a les aplicacions que triïs a continuació, i els retorna a SandFly per als diàlegs, els camps de text, el teclat i les pantalles del sistema.</string>
+    <string name="pref_direct_touch_master_summary">Envia els tocs directament a les aplicacions que triïs a continuació, i els retorna a Meridian per als diàlegs, els camps de text, el teclat i les pantalles del sistema.</string>
     <string name="pref_direct_touch_speech">Enuncia els canvis del tacte directe</string>
     <string name="pref_direct_touch_haptics">Vibra quan canvia el tacte directe</string>
     <string name="pref_direct_touch_backup">Fes una còpia de seguretat</string>

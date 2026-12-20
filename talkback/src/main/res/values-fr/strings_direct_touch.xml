@@ -5,7 +5,7 @@
     <string name="direct_touch_tile_label">Toucher direct</string>
     <string name="title_pref_direct_touch">Toucher direct</string>
     <string name="pref_direct_touch_master">Toucher direct</string>
-    <string name="pref_direct_touch_master_summary">Transmettre les appuis directement aux applications choisies ci-dessous, et les rendre à SandFly pour les boîtes de dialogue, les champs de texte, le clavier et les écrans système.</string>
+    <string name="pref_direct_touch_master_summary">Transmettre les appuis directement aux applications choisies ci-dessous, et les rendre à Meridian pour les boîtes de dialogue, les champs de texte, le clavier et les écrans système.</string>
     <string name="pref_direct_touch_speech">Énoncer les changements du toucher direct</string>
     <string name="pref_direct_touch_haptics">Vibrer lors des changements du toucher direct</string>
     <string name="pref_direct_touch_backup">Sauvegarder les paramètres</string>

@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -50,10 +50,10 @@ import org.robolectric.util.ReflectionHelpers
  * instead of returning to Android's cached focus when that cache is missing or still on the
  * old node.
  *
- * Meridian port note (SandFly 7f98f6a02): only the native-focus continuation tests are staged
- * here. SandFly's settle-check tests (missingPivot_waitsOnTheFocusedPivotAndSearchesFromItsPlace,
+ * Meridian port note (Meridian 7f98f6a02): only the native-focus continuation tests are staged
+ * here. Meridian's settle-check tests (missingPivot_waitsOnTheFocusedPivotAndSearchesFromItsPlace,
  * pivotInOrder_movedSinceLastRead_waitsForTheList,
- * aSlowedListStillWaitsForItsEdgeWhenThePivotHasLeft) exercise SandFly's
+ * aSlowedListStillWaitsForItsEdgeWhenThePivotHasLeft) exercise Meridian's
  * isMissingFromListOrder/focusEdgeNodeWhenSettled settle paths, which Meridian's divergent
  * settle method does not have, and the defer tests
  * (nextSwipeWaitsWhileTheRemovedPivotsEdgeIsSettling,

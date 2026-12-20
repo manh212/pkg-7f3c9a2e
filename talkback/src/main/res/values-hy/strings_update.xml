@@ -5,18 +5,18 @@
     <string name="title_pref_auto_update_check">Ավտոմատ ստուգել թարմացումները</string>
     <string name="summary_pref_auto_update_check">Ստուգում է օրը մեկ անգամ և ծանուցում է ցուցադրում, երբ նոր տարբերակ է հասանելի</string>
     <string name="title_pref_dev_builds">Մշակման տարբերակներ</string>
-    <string name="update_notification_title">SandFly թարմացումը հասանելի է</string>
+    <string name="update_notification_title">Meridian թարմացումը հասանելի է</string>
     <string name="update_notification_text">Կառուցում <xliff:g id="build" example="97">%1$d</xliff:g>։ Հպեք՝ տեղադրելու համար։</string>
-    <string name="update_dialog_title">Հասանելի է SandFly-ի <xliff:g id="build" example="97">%1$d</xliff:g> կառուցումը</string>
+    <string name="update_dialog_title">Հասանելի է Meridian-ի <xliff:g id="build" example="97">%1$d</xliff:g> կառուցումը</string>
     <string name="update_dialog_install">Տեղադրել</string>
     <string name="update_checking">Թարմացումների ստուգում</string>
-    <string name="update_up_to_date">SandFly արդիական է</string>
+    <string name="update_up_to_date">Meridian արդիական է</string>
     <string name="update_check_failed">Չհաջողվեց ստուգել թարմացումների առկայությունը</string>
     <string name="update_downloading">Թարմացումը ներբեռնվում է</string>
     <string name="update_already_downloading">Թարմացումն արդեն ներբեռնվում է</string>
-    <string name="update_ready_title">SandFly թարմացումը ներբեռնվել է</string>
+    <string name="update_ready_title">Meridian թարմացումը ներբեռնվել է</string>
     <string name="update_ready_text">Հպեք՝ տեղադրելու համար:</string>
     <string name="update_install_failed">Չհաջողվեց տեղադրել թարմացումը</string>
     <string name="update_install_canceled">Թարմացումը չեղարկվել է</string>
-    <string name="update_allow_install">Թույլ տվեք SandFly-ին տեղադրել հավելվածներ, ապա նորից փորձեք թարմացումը</string>
+    <string name="update_allow_install">Թույլ տվեք Meridian-ին տեղադրել հավելվածներ, ապա նորից փորձեք թարմացումը</string>
 </resources>

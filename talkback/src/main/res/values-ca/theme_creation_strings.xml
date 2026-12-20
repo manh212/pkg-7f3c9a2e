@@ -8,7 +8,7 @@
     <string name="theme_create_name_required">Introdueix un nom.</string>
     <string name="theme_create_duplicate">Ja hi ha un tema amb aquest nom. Tria un altre nom.</string>
     <string name="theme_create_save">Desa</string>
-    <string name="theme_create_save_failed">SandFly no ha pogut desar el tema.</string>
+    <string name="theme_create_save_failed">Meridian no ha pogut desar el tema.</string>
     <string name="theme_create_discard_title">Vols descartar aquest tema?</string>
     <string name="theme_create_discard">Descarta</string>
     <string name="theme_create_keep_editing">Continua editant</string>

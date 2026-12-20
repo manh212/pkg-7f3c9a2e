@@ -49,7 +49,7 @@
     <string name="on_device_ai_import_done">Model geïnstalleer</string>
     <string name="on_device_ai_import_failed">Daardie lêer is nie ’n gesteunde Gemma 4-modellêer nie.</string>
     <string name="pref_on_device_ai_timeout">Tydlimiet vir antwoorde</string>
-    <string name="pref_on_device_ai_timeout_summary">%1$s. SandFly hou op wag ná hierdie tyd. Beskryf skerm neem langer as Beskryf prent.</string>
+    <string name="pref_on_device_ai_timeout_summary">%1$s. Meridian hou op wag ná hierdie tyd. Beskryf skerm neem langer as Beskryf prent.</string>
     <string name="on_device_ai_choose_timeout">Tydlimiet vir antwoorde</string>
     <plurals name="on_device_ai_timeout_minutes">
         <item quantity="one">%1$d minuut</item>

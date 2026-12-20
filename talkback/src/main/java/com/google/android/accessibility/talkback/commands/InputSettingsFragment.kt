@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -53,18 +53,27 @@ class InputSettingsFragment : TalkBackPreferenceFragment(R.xml.input_settings_pr
     val onLabel = getString(R.string.value_on)
     val offLabel = getString(R.string.value_off)
 
+    val multipleGestureSets =
+      prefs.getBoolean(
+        getString(R.string.pref_multiple_gesture_set_key),
+        resources.getBoolean(R.bool.pref_multiple_gesture_set_default),
+      )
     findPreference<Preference>("pref_input_gestures_screen")?.summary =
-      gestureSetLabel(context, prefs.getString(getString(R.string.pref_gesture_set_key), null))
+      if (multipleGestureSets) {
+        gestureSetLabel(context, prefs.getString(getString(R.string.pref_gesture_set_key), null))
+      } else {
+        null
+      }
 
     val edgeEnabled = prefs.getBoolean("pref_edge_gestures_enabled", false)
     findPreference<Preference>("pref_input_edge_screen")?.summary =
       if (edgeEnabled) onLabel else offLabel
 
-    val backTapEnabled = prefs.getBoolean("pref_back_tap_enabled", true)
+    val backTapEnabled = prefs.getBoolean("pref_back_tap_enabled", false)
     findPreference<Preference>("pref_input_back_tap_screen")?.summary =
       if (backTapEnabled) onLabel else offLabel
 
-    val volManaged = prefs.getBoolean("pref_volume_keys_managed", false)
+    val volManaged = prefs.getBoolean("pref_volume_keys_managed", true)
     findPreference<Preference>("pref_input_volume_screen")?.summary =
       if (volManaged) onLabel else offLabel
 

@@ -3,8 +3,8 @@
     <string name="title_pref_sound_themes">Temat e zërit</string>
     <string name="summary_pref_sound_themes">Grupe tingujsh dhe dridhjesh, tingujt tuaj në vend të tingujve të veçantë, “Tingujt dhe dridhjet e elementeve të kontrollit” dhe audio 3D.</string>
     <string name="sound_themes_installed_category">Temat e instaluara</string>
-    <string name="sound_theme_backtalk">SandFly</string>
-    <string name="sound_theme_backtalk_description">Tingujt dhe dridhjet e veta të SandFly dhe çdo tingull tuajin.</string>
+    <string name="sound_theme_backtalk">Meridian</string>
+    <string name="sound_theme_backtalk_description">Tingujt dhe dridhjet e veta të Meridian dhe çdo tingull tuajin.</string>
     <string name="sound_theme_in_use">Në përdorim</string>
     <string name="sound_theme_by">Nga <xliff:g id="author" example="Bryan Smart">%1$s</xliff:g></string>
     <string name="sound_theme_license">Licenca: <xliff:g id="license" example="GPL-2.0">%1$s</xliff:g></string>
@@ -28,16 +28,16 @@
         <item quantity="one">Tema u ruajt me <xliff:g id="count" example="1">%d</xliff:g> tingull.</item>
         <item quantity="other">Tema u ruajt me <xliff:g id="count" example="13">%d</xliff:g> tinguj.</item>
     </plurals>
-    <string name="sound_theme_export_failed">SandFly nuk mund ta ruante skedarin e temës.</string>
+    <string name="sound_theme_export_failed">Meridian nuk mund ta ruante skedarin e temës.</string>
     <string name="sound_theme_no_picker">Nuk ka asnjë aplikacion në këtë pajisje për të zgjedhur skedarët.</string>
     <string name="sound_theme_settings_category">Cilësimet e <xliff:g id="theme" example="Unspoken">%1$s</xliff:g></string>
     <string name="title_pref_theme_sounds">Tingujt</string>
     <string name="summary_pref_theme_sounds">Zëvendësoni çdo tingull të kësaj teme me një skedar zanor tuajin.</string>
     <string name="sound_themes_install_category">Instalo një temë</string>
     <string name="title_pref_sound_theme_install_file">Nga një skedar</string>
-    <string name="summary_pref_sound_theme_install_file">Një skedar teme është një skedar ZIP. Mund ta hapni edhe me SandFly ose ta ndani me SandFly nga një aplikacion tjetër.</string>
+    <string name="summary_pref_sound_theme_install_file">Një skedar teme është një skedar ZIP. Mund ta hapni edhe me Meridian ose ta ndani me Meridian nga një aplikacion tjetër.</string>
     <string name="title_pref_sound_theme_install_link">Nga një lidhje</string>
-    <string name="summary_pref_sound_theme_install_link">Një lidhje për një skedar teme ose për një depo GitHub që përmban një temë. Mund të ndani edhe një lidhje me SandFly nga shfletuesi.</string>
+    <string name="summary_pref_sound_theme_install_link">Një lidhje për një skedar teme ose për një depo GitHub që përmban një temë. Mund të ndani edhe një lidhje me Meridian nga shfletuesi.</string>
     <string name="title_pref_sound_theme_install_source">Nga një burim</string>
     <string name="summary_pref_sound_theme_install_source">Skedarët e temave në një depo në GitHub, GitLab, Codeberg, Gitea ose Bitbucket.</string>
     <string name="sound_theme_sources">Burimet e temave të zërit</string>
@@ -56,15 +56,15 @@
     <string name="sound_theme_installed"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> u instalua.</string>
     <string name="sound_theme_installed_in_use"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> u instalua. Tani është në përdorim.</string>
     <string name="sound_theme_install_nothing">Nuk ka asnjë temë zëri për t\'u instaluar.</string>
-    <string name="sound_theme_install_not_a_theme">Kjo nuk është një temë tingujsh që SandFly mund ta përdorë: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>.</string>
-    <string name="sound_theme_install_failed">SandFly nuk mund ta instalonte temën e zërit. <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
+    <string name="sound_theme_install_not_a_theme">Kjo nuk është një temë tingujsh që Meridian mund ta përdorë: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>.</string>
+    <string name="sound_theme_install_failed">Meridian nuk mund ta instalonte temën e zërit. <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
     <string name="sound_theme_install_https_only">Lidhjet për temat e zërit duhet të fillojnë me https.</string>
     <string name="title_pref_theme_sounds_of">Tingujt e <xliff:g id="theme" example="Unspoken">%1$s</xliff:g></string>
-    <string name="title_pref_theme_sounds_reset">Përdor tingujt e SandFly për të gjitha</string>
-    <string name="theme_sounds_reset_confirm">Të hiqen të gjithë tingujt e kësaj teme dhe të përdoren tingujt e SandFly?</string>
+    <string name="title_pref_theme_sounds_reset">Përdor tingujt e Meridian për të gjitha</string>
+    <string name="theme_sounds_reset_confirm">Të hiqen të gjithë tingujt e kësaj teme dhe të përdoren tingujt e Meridian?</string>
     <string name="theme_sounds_reset_button">Hiq</string>
     <string name="theme_sounds_category">Tingujt</string>
-    <string name="theme_sound_summary_default">Tingulli i SandFly</string>
+    <string name="theme_sound_summary_default">Tingulli i Meridian</string>
     <string name="theme_sound_summary_custom">Tingulli i temës</string>
     <string name="theme_sound_summary_none">Asnjë zë. Luhet tingulli i fokusit.</string>
     <string name="theme_sound_summary_android_keyboard">Tingulli i tastierës së Android</string>
@@ -75,9 +75,9 @@
     <string name="theme_sound_none">Pa tingull</string>
     <string name="theme_sound_summary_no_sound">Pa tingull</string>
     <string name="theme_sound_action_set_none">Cakto pa zë</string>
-    <string name="theme_sound_use_default">Përdor tingullin e SandFly</string>
+    <string name="theme_sound_use_default">Përdor tingullin e Meridian</string>
     <string name="theme_sound_remove">Hiq tingullin</string>
     <string name="theme_sound_too_large">Ai skedar është shumë i madh. Një tingull mund të jetë deri në 5 MB.</string>
-    <string name="theme_sound_not_audio">SandFly nuk mund ta luajë atë skedar. Zgjidhni një tingull WAV, OGG, MP3 ose FLAC.</string>
-    <string name="theme_sound_failed">SandFly nuk mund ta lexonte atë skedar.</string>
+    <string name="theme_sound_not_audio">Meridian nuk mund ta luajë atë skedar. Zgjidhni një tingull WAV, OGG, MP3 ose FLAC.</string>
+    <string name="theme_sound_failed">Meridian nuk mund ta lexonte atë skedar.</string>
 </resources>

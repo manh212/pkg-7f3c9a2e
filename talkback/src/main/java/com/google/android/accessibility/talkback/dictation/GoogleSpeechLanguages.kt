@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -114,7 +114,7 @@ object GoogleSpeechLanguages {
 
   /**
    * Opens Speech Recognition & Synthesis's screen that downloads Meridian's language. Android
-   * blocks that screen when the app opens it itself, from the background, so SandFly opens it.
+   * blocks that screen when the app opens it itself, from the background, so Meridian opens it.
    */
   fun download(context: Context) {
     if (Looper.myLooper() != Looper.getMainLooper()) {

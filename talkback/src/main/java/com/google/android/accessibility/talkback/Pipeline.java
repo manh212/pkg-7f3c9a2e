@@ -363,7 +363,7 @@ public class Pipeline implements AccessibilityEventListener, AccessibilityEventI
   /** Execute feedback returned by feedback-mappers. Returns success flag. */
   boolean execute(Feedback feedback) {
     if (feedbackBlocked()) {
-      // Paused Backtalk gives no feedback and takes no actions.
+      // Paused Meridian gives no feedback and takes no actions.
       return false;
     }
 

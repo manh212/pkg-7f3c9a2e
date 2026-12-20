@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -28,7 +28,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowSystemClock
 import org.robolectric.util.ReflectionHelpers
 
-/** Which input focus events count as the answer to SandFly's own input focus move. */
+/** Which input focus events count as the answer to Meridian's own input focus move. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class OwnInputFocusTest {

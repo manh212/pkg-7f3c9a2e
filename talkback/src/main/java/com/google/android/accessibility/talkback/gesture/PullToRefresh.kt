@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -39,7 +39,7 @@ import com.google.android.accessibility.utils.input.ScrollEventInterpreter.Scrol
 import com.google.android.accessibility.utils.output.ScrollActionRecord
 
 /**
- * Refreshes a list as pulling it down from its top does: SandFly scrolls the list to its top and
+ * Refreshes a list as pulling it down from its top does: Meridian scrolls the list to its top and
  * sends a downward swipe to it, which apps take as a pull to refresh.
  */
 class PullToRefresh(
@@ -144,7 +144,7 @@ class PullToRefresh(
   }
 
   private fun pull(eventId: EventId?, list: AccessibilityNodeInfoCompat): Boolean {
-    // SandFly can send the swipe to the app as it is only where it recognizes gestures itself.
+    // Meridian can send the swipe to the app as it is only where it recognizes gestures itself.
     if (!SyntheticTouches.isAvailable()) return false
     val bounds = Rect()
     list.refresh()
@@ -185,7 +185,7 @@ class PullToRefresh(
       gestureBuilder.addStroke(GestureDescription.StrokeDescription(path, 0, duration))
     }
     val gesture = gestureBuilder.build()
-    // Touch exploration would take the swipe as a SandFly gesture, so touch passes through to the
+    // Touch exploration would take the swipe as a Meridian gesture, so touch passes through to the
     // app where the fingers start, which decides, until they end. Elsewhere the user's touches are
     // still explored.
     val passThroughRegion = Region()

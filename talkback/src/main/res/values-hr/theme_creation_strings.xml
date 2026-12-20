@@ -8,7 +8,7 @@
     <string name="theme_create_name_required">Unesite naziv.</string>
     <string name="theme_create_duplicate">Tema s ovim imenom već postoji. Odaberite drugo ime.</string>
     <string name="theme_create_save">Spremi</string>
-    <string name="theme_create_save_failed">SandFly nije mogao spremiti temu.</string>
+    <string name="theme_create_save_failed">Meridian nije mogao spremiti temu.</string>
     <string name="theme_create_discard_title">Odbaciti ovu temu?</string>
     <string name="theme_create_discard">Odbaci</string>
     <string name="theme_create_keep_editing">Nastavi uređivati</string>

@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -38,7 +38,6 @@ import com.google.android.accessibility.talkback.preference.base.SearchMatcher
 import com.google.android.accessibility.talkback.sandflyai.SandflyAi
 import com.google.android.accessibility.talkback.selector.SelectorController.Setting
 import com.google.android.accessibility.talkback.scripting.ScriptCommands
-import com.google.android.accessibility.talkback.scripting.ScriptHostFactory
 import com.google.android.accessibility.talkback.speech.VoiceProfileNames
 import com.google.android.accessibility.talkback.utils.TalkbackFeatureSupport
 import com.google.android.accessibility.utils.FeatureSupport
@@ -310,7 +309,7 @@ object Commands {
 
   private fun scriptCommandLabel(context: Context, value: String): String? =
     if (ScriptCommands.isCommand(value)) {
-      ScriptHostFactory.commands(context, all = true).firstOrNull { it.value == value }?.label
+      null
     } else {
       null
     }
@@ -1055,7 +1054,7 @@ object Commands {
         menuAction("screen_recognition_app_menu")
         gesture(R.string.shortcut_value_subtitles, R.string.subtitle_toggle)
         gesture(R.string.shortcut_value_subtitle_find_again, R.string.subtitle_find_again)
-        // SandFly Pro's screen recognition commands, named by the module.
+        // Meridian Pro's screen recognition commands, named by the module.
         SandflyAi.features?.let {
           for ((value, label) in it.commands(context)) {
             commands.add(Command(value, label, null))
@@ -1080,7 +1079,7 @@ object Commands {
           R.string.shortcut_talkback_breakout,
           Key.SHOW_GLOBAL_CONTEXT_MENU,
         )
-        // SandFly AI names its own command, so its label is only in builds that include it.
+        // Meridian AI names its own command, so its label is only in builds that include it.
         SandflyAi.features?.let {
           val value = context.getString(R.string.shortcut_value_ai_agent)
           commands.add(Command(value, it.agentCommandLabel(context), null))
@@ -1296,13 +1295,7 @@ object Commands {
         )
       }
 
-    private fun scripts() =
-      category(R.string.title_pref_scripts) {
-        menuAction("script_command")
-        for (entry in ScriptHostFactory.commands(context, all = false)) {
-          commands.add(Command(entry.value, entry.label, keyboardAction = null))
-        }
-      }
+    private fun scripts() = Unit
 
     private fun gestureProfiles() =
       category(R.string.title_pref_gesture_profiles) {

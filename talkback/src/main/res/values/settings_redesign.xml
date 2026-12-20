@@ -44,9 +44,9 @@
   <string name="title_pref_notification_list_settings" translatable="false">Danh sách thông báo</string>
   <string name="notification_filter_title" translatable="false">Lọc thông báo trùng</string>
   <string name="title_pref_direct_touch_backup" translatable="false">Sao lưu và khôi phục chạm trực tiếp</string>
-  <string name="backup_reset_backup_category" translatable="false">Sao lưu</string>
-  <string name="backup_reset_reset_category" translatable="false">Đặt lại</string>
-  <string name="backup_item_category" translatable="false">Sao lưu từng mục</string>
+  <string name="backup_reset_backup_category" translatable="false">Sao lưu và khôi phục tất cả</string>
+  <string name="backup_reset_reset_category" translatable="false">Đặt lại ứng dụng</string>
+  <string name="backup_item_category" translatable="false">Sao lưu hoặc khôi phục riêng lẻ từng mục</string>
   <string name="backup_item_settings" translatable="false">Cài đặt</string>
   <string name="backup_item_editor_documents" translatable="false">Tài liệu soạn thảo</string>
   <string name="backup_item_custom_labels" translatable="false">Nhãn tùy chỉnh</string>
@@ -80,4 +80,70 @@
     <item>screen</item>
     <item>camera</item>
   </string-array>
+  <string name="backup_item_settings_summary" translatable="false">Chỉ sao lưu cài đặt (không gồm khóa API, an toàn để chia sẻ)</string>
+  <string name="backup_item_api_keys" translatable="false">Khóa API (riêng tư)</string>
+  <string name="backup_item_api_keys_summary" translatable="false">Cảnh báo: Chứa khóa bí mật, không chia sẻ tệp này</string>
+  <string name="backup_item_gestures" translatable="false">Cử chỉ</string>
+  <string name="backup_item_voice_profiles" translatable="false">Hồ sơ giọng nói</string>
+  <string name="backup_item_speech_dictionary" translatable="false">Từ điển phát âm</string>
+  <string name="backup_item_keyboard_shortcuts" translatable="false">Phím tắt bàn phím</string>
+  <string name="backup_item_notification_rules" translatable="false">Quy tắc thông báo</string>
+  <string name="backup_item_voice_commands" translatable="false">Lệnh giọng nói</string>
+  <string name="backup_item_custom_menus" translatable="false">Menu tùy chỉnh và điều khiển đọc</string>
+  <string name="backup_item_direct_touch" translatable="false">Cài đặt chạm trực tiếp</string>
+  <string name="backup_item_braille_display" translatable="false">Màn hình chữ nổi</string>
+  <string name="backup_item_braille_keyboard" translatable="false">Bàn phím chữ nổi</string>
+  <string name="backup_item_vietnamese_keyboard" translatable="false">Bàn phím tiếng Việt</string>
+  <string name="backup_item_plugin_launcher" translatable="false">Trình khởi chạy Meridian</string>
+  <string name="backup_item_plugin_vnspeak" translatable="false">Giọng đọc VNSpeak</string>
+  <string name="backup_item_plugin_radio" translatable="false">Radio Meridian</string>
+  <string name="backup_item_plugin_music" translatable="false">Nhạc Meridian</string>
+  <string name="backup_item_installed_plugins" translatable="false">Danh sách ứng dụng và plugin đã cài</string>
+  <string name="backup_item_plugin_phone" translatable="false">Điện thoại Meridian (cài đặt, cuộc gọi và danh bạ)</string>
+  <string name="backup_item_plugin_sms" translatable="false">Tin nhắn Meridian (cài đặt và tin nhắn SMS)</string>
+  <string name="backup_item_plugin_file_manager" translatable="false">Quản lý tệp Meridian</string>
+  <string name="backup_item_plugin_recorder" translatable="false">Ghi âm cuộc gọi (Meridian Recorder)</string>
+  <string name="backup_item_plugin_docbao" translatable="false">Đọc Báo</string>
+  <string name="backup_item_plugin_lyrics" translatable="false">Nhắc lời Meridian</string>
+  <string name="backup_item_plugin_studio" translatable="false">Meridian Studio</string>
+  <string name="backup_item_plugin_calculator" translatable="false">Máy tính Casio</string>
+  <string name="backup_reinstall_plugins_title" translatable="false">Cài đặt lại ứng dụng từ bản sao lưu?</string>
+  <string name="backup_reinstall_plugins_message" translatable="false">Bản sao lưu có %1$d ứng dụng/plugin chưa được cài trên máy này:\n%2$s\n\nBạn có muốn tự động tải và cài đặt lại từ kho ứng dụng ngay bây giờ không?</string>
+  <string name="backup_reinstall_plugins_yes" translatable="false">Có, tải và cài đặt ngay</string>
+  <string name="backup_reinstall_plugins_no" translatable="false">Không, để sau</string>
+  <string name="backup_reinstall_plugins_started" translatable="false">Đang tải và cài đặt lại %1$s ứng dụng từ kho ứng dụng…</string>
+  <string name="backup_reinstall_plugins_done" translatable="false">Đã cài đặt lại %1$d/%2$d ứng dụng từ kho ứng dụng</string>
+  <string name="backup_reinstall_plugins_all_installed" translatable="false">Tất cả ứng dụng trong bản sao lưu đều đã được cài trên máy này</string>
+  <string name="backup_include_secrets_title" translatable="false">Bạn có muốn sao lưu khóa API không?</string>
+  <string name="backup_include_secrets_message" translatable="false">Tệp sao lưu toàn bộ sẽ lưu tất cả cài đặt và dữ liệu của bạn.\n\nCảnh báo bảo mật: Nếu chọn Có, bất kỳ ai nhận được tệp này đều có thể đọc và sử dụng khóa API của bạn (như Gemini, dịch vụ AI). Nếu bạn định chia sẻ bản sao lưu cho người khác, hãy chọn Không (hoặc dùng mục "Cài đặt" ở bên dưới — mục này không gồm khóa API).</string>
+  <string name="backup_include_secrets_yes" translatable="false">Có, sao lưu cả khóa API</string>
+  <string name="backup_include_secrets_no" translatable="false">Không, bỏ qua khóa API</string>
+  <string name="backup_api_keys_export_warning_title" translatable="false">Cảnh báo sao lưu khóa API</string>
+  <string name="backup_api_keys_export_warning_message" translatable="false">Tệp này chỉ chứa các khóa API bí mật của bạn dưới dạng văn bản. Không gửi hoặc chia sẻ tệp này cho người khác. Bạn có chắc muốn tiếp tục sao lưu không?</string>
+  <string name="backup_restore_secrets_title" translatable="false">Khôi phục khóa API từ bản sao lưu?</string>
+  <string name="backup_restore_secrets_message" translatable="false">Tệp sao lưu này có chứa khóa API. Bạn có muốn khôi phục các khóa API này đè lên khóa hiện tại trên máy không?</string>
+  <string name="backup_restore_secrets_yes" translatable="false">Có, khôi phục khóa API</string>
+  <string name="backup_restore_secrets_no" translatable="false">Không, giữ khóa hiện tại</string>
+  <string name="backup_select_sections_title" translatable="false">Chọn các mục cần khôi phục</string>
+  <string name="backup_select_sections_confirm" translatable="false">Tiếp tục</string>
+  <string name="backup_select_sections_empty" translatable="false">Hãy chọn ít nhất một mục để khôi phục</string>
+  <string name="backup_merge_mode_title" translatable="false">Cách khôi phục dữ liệu danh sách</string>
+  <string name="backup_merge_mode_message" translatable="false">Bạn muốn gộp thêm mục từ bản sao lưu vào dữ liệu hiện có trên máy, hay thay thế toàn bộ dữ liệu cũ?</string>
+  <string name="backup_merge_mode_merge" translatable="false">Gộp thêm vào dữ liệu hiện có</string>
+  <string name="backup_merge_mode_replace" translatable="false">Thay thế toàn bộ</string>
+  <string name="title_pref_backup_restore_all" translatable="false">Sao lưu và khôi phục tất cả</string>
+  <string name="summary_pref_backup_restore_all" translatable="false">Sao lưu hoặc khôi phục toàn bộ cài đặt và dữ liệu của Meridian</string>
+  <string name="backup_restore_all_dialog_message" translatable="false">Chọn sao lưu toàn bộ cài đặt và dữ liệu ra một tệp, hoặc khôi phục lại từ bản sao lưu đã có.</string>
+  <string name="backup_item_gesture_profiles" translatable="false">Hồ sơ cử chỉ</string>
+  <string name="backup_item_export_named_action" translatable="false">Sao lưu %1$s</string>
+  <string name="backup_item_import_named_action" translatable="false">Khôi phục %1$s</string>
+  <string name="title_pref_reset_navigation_settings" translatable="false">Đặt lại cài đặt điều hướng và tiêu điểm</string>
+  <string name="message_reset_navigation_settings" translatable="false">Đưa các cài đặt điều hướng, chế độ vuốt, chạm để kích hoạt, ngữ cảnh thông minh và chạm trực tiếp về mặc định? Dùng mục này khi cài đặt điều hướng gây khó thao tác.</string>
+  <string name="reset_navigation_settings_done" translatable="false">Đã đặt lại cài đặt điều hướng và tiêu điểm về mặc định</string>
+  <string name="title_pref_reset_commands_shortcuts" translatable="false">Đặt lại lệnh giọng nói và phím tắt bàn phím</string>
+  <string name="message_reset_commands_shortcuts" translatable="false">Đưa toàn bộ cụm từ lệnh giọng nói tùy chỉnh và phím tắt bàn phím về mặc định?</string>
+  <string name="reset_commands_shortcuts_done" translatable="false">Đã đặt lại lệnh giọng nói và phím tắt bàn phím về mặc định</string>
+  <string name="title_pref_reset_speech_audio_settings" translatable="false">Đặt lại cài đặt giọng nói và âm thanh</string>
+  <string name="message_reset_speech_audio_settings" translatable="false">Đưa các cài đặt giọng đọc, âm thanh phản hồi, rung và bộ đệm âm thanh về mặc định? Dùng mục này khi Meridian bị mất tiếng hoặc đọc bất thường.</string>
+  <string name="reset_speech_audio_settings_done" translatable="false">Đã đặt lại cài đặt giọng nói và âm thanh về mặc định</string>
 </resources>

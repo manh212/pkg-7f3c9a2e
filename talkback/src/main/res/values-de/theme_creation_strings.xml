@@ -8,7 +8,7 @@
     <string name="theme_create_name_required">Gib einen Namen ein.</string>
     <string name="theme_create_duplicate">Es gibt bereits ein Schema mit diesem Namen. Wähle einen anderen Namen.</string>
     <string name="theme_create_save">Speichern</string>
-    <string name="theme_create_save_failed">SandFly konnte das Schema nicht speichern.</string>
+    <string name="theme_create_save_failed">Meridian konnte das Schema nicht speichern.</string>
     <string name="theme_create_discard_title">Dieses Schema verwerfen?</string>
     <string name="theme_create_discard">Verwerfen</string>
     <string name="theme_create_keep_editing">Weiter bearbeiten</string>

@@ -1,16 +1,16 @@
-# SandFly report server
+# Meridian report server
 
 A Cloudflare Worker that receives the reports from Settings > Send feedback and creates
 issues in a private GitHub repository. Reporters need no GitHub account. The GitHub token is
 stored only in the Worker.
 
-SandFly posts JSON to `https://<worker>/report`. The Worker:
+Meridian posts JSON to `https://<worker>/report`. The Worker:
 
 - accepts at most 200 KB, checks every field against the same limits as the app, and returns 400
   for a field that fails;
 - allows 2 reports a minute and 10 a day from one address, and 100 a day in total (429 when over);
 - creates the issue with the labels `bug` or `enhancement`, plus `user report`;
-- adds the SandFly log, when included, as the first comment;
+- adds the Meridian log, when included, as the first comment;
 - breaks `@name` mentions in the reporter's text so that they notify nobody.
 
 Responses: 201 sent, 400 bad field, 413 too large, 415 not JSON, 429 rate limited, 502 GitHub
@@ -18,7 +18,7 @@ error.
 
 ### Conversations
 
-Each report gets a secret token, returned as `{"sent": true, "token": "…"}`. SandFly keeps it;
+Each report gets a secret token, returned as `{"sent": true, "token": "…"}`. Meridian keeps it;
 the Worker keeps only its SHA-256 in the `THREADS` KV namespace, with the issue number. The issue
 body starts with a hidden `<!-- sandfly-report: <id> -->` line naming the report.
 
@@ -31,13 +31,13 @@ body starts with a hidden `<!-- sandfly-report: <id> -->` line naming the report
 
 Which comments the reporter sees:
 
-- Comments you write on the issue on GitHub are replies, shown in SandFly.
+- Comments you write on the issue on GitHub are replies, shown in Meridian.
 - A comment that starts with `[private]` stays on GitHub and is not shown.
 - The log comment, marked `<!-- sandfly-log -->`, is not shown.
 - Closing the issue sets the status the reporter sees: closed as completed, as not planned, or as
   a duplicate.
 
-SandFly checks for replies hourly while it runs, so a reply reaches the reporter within about an
+Meridian checks for replies hourly while it runs, so a reply reaches the reporter within about an
 hour.
 
 ## Set up

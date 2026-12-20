@@ -5,18 +5,18 @@
     <string name="title_pref_auto_update_check">Automatisch nach Updates suchen</string>
     <string name="summary_pref_auto_update_check">Einmal täglich suchen und eine Benachrichtigung anzeigen, wenn ein neuer Build verfügbar ist</string>
     <string name="title_pref_dev_builds">Entwicklungs-Builds</string>
-    <string name="update_notification_title">SandFly-Update verfügbar</string>
+    <string name="update_notification_title">Meridian-Update verfügbar</string>
     <string name="update_notification_text">Build <xliff:g id="build" example="97">%1$d</xliff:g>. Zum Installieren tippen.</string>
-    <string name="update_dialog_title">SandFly-Build <xliff:g id="build" example="97">%1$d</xliff:g> ist verfügbar</string>
+    <string name="update_dialog_title">Meridian-Build <xliff:g id="build" example="97">%1$d</xliff:g> ist verfügbar</string>
     <string name="update_dialog_install">Installieren</string>
     <string name="update_checking">Suche nach Updates</string>
-    <string name="update_up_to_date">SandFly ist auf dem neuesten Stand</string>
+    <string name="update_up_to_date">Meridian ist auf dem neuesten Stand</string>
     <string name="update_check_failed">Suche nach Updates fehlgeschlagen</string>
     <string name="update_downloading">Update wird heruntergeladen</string>
     <string name="update_install_failed">Update konnte nicht installiert werden</string>
     <string name="update_install_canceled">Update abgebrochen</string>
-    <string name="update_allow_install">Erlaube SandFly, Apps zu installieren, und versuche das Update dann noch einmal</string>
+    <string name="update_allow_install">Erlaube Meridian, Apps zu installieren, und versuche das Update dann noch einmal</string>
     <string name="update_already_downloading">Das Update wird bereits heruntergeladen</string>
-    <string name="update_ready_title">SandFly-Update heruntergeladen</string>
+    <string name="update_ready_title">Meridian-Update heruntergeladen</string>
     <string name="update_ready_text">Zum Installieren tippen.</string>
 </resources>

@@ -1,4 +1,4 @@
-/* Copyright 2026 SandFly contributors. Licensed under the Apache License, Version 2.0. */
+/* Copyright 2026 Meridian contributors. Licensed under the Apache License, Version 2.0. */
 package com.google.android.accessibility.utils
 
 import android.os.Build

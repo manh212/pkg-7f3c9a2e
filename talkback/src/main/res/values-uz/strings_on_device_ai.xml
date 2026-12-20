@@ -49,7 +49,7 @@
     <string name="on_device_ai_import_done">Model oʻrnatildi</string>
     <string name="on_device_ai_import_failed">Bu fayl qoʻllab-quvvatlanadigan Gemma 4 modeli fayli emas.</string>
     <string name="pref_on_device_ai_timeout">Javoblar uchun vaqt chegarasi</string>
-    <string name="pref_on_device_ai_timeout_summary">%1$s. Shuncha vaqtdan keyin SandFly kutishni toʻxtatadi. “Ekran sarhisobi” “Rasmga tavsif berish”dan koʻproq vaqt oladi.</string>
+    <string name="pref_on_device_ai_timeout_summary">%1$s. Shuncha vaqtdan keyin Meridian kutishni toʻxtatadi. “Ekran sarhisobi” “Rasmga tavsif berish”dan koʻproq vaqt oladi.</string>
     <string name="on_device_ai_choose_timeout">Javoblar uchun vaqt chegarasi</string>
     <plurals name="on_device_ai_timeout_minutes">
         <item quantity="one">%1$d daqiqa</item>

@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -773,7 +773,7 @@ class AiDictation(
     setDictationScreenLock(false)
   }
 
-  /** Stops recording and drops what was recorded, as when SandFly turns off. */
+  /** Stops recording and drops what was recorded, as when Meridian turns off. */
   fun cancelListening() {
     if (onText == null) return
     generation++
@@ -804,7 +804,7 @@ class AiDictation(
     live = null
     transcriber?.cancel()
     restoreSpeech()
-    // Not finish()'s chime and unsilencing, as SandFly is turning off.
+    // Not finish()'s chime and unsilencing, as Meridian is turning off.
     phase = Phase.IDLE
     editorTarget = null
     finish()

@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -114,7 +114,7 @@ internal class RamblerLive(private val apiKey: String, private val url: String =
     if (!waitForLast) main.postDelayed(complete, SETTLE_MS)
   }
 
-  /** Ends the session without a result, as when SandFly turns off. */
+  /** Ends the session without a result, as when Meridian turns off. */
   fun cancel() {
     synchronized(lock) {
       cancelled = true

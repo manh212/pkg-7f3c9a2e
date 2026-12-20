@@ -37,8 +37,8 @@ public class NodeActionPerformer {
 
   /**
    * Sends clicks on keyboard keys, one at a time and in order. A keyboard answers a click by asking
-   * the text field about its text. When the field is in one of Backtalk's own windows, such as a
-   * settings screen, it answers on Backtalk's main thread, so a click sent from the main thread
+   * the text field about its text. When the field is in one of Meridian's own windows, such as a
+   * settings screen, it answers on Meridian's main thread, so a click sent from the main thread
    * waited for the keyboard while the keyboard waited for it, until both timed out.
    */
   private static final ExecutorService keyClicks =

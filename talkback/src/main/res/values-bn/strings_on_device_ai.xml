@@ -49,7 +49,7 @@
     <string name="on_device_ai_import_done">মডেল ইনস্টল করা হয়েছে</string>
     <string name="on_device_ai_import_failed">ফাইলটি কোনও সমর্থিত Gemma 4 মডেল ফাইল নয়।</string>
     <string name="pref_on_device_ai_timeout">উত্তরের সময়সীমা</string>
-    <string name="pref_on_device_ai_timeout_summary">%1$s। এতক্ষণ পরে SandFly অপেক্ষা বন্ধ করে। \'স্ক্রিনের বিবরণ দিন\'-এ \'ছবির বিবরণ দিন\'-এর চেয়ে বেশি সময় লাগে।</string>
+    <string name="pref_on_device_ai_timeout_summary">%1$s। এতক্ষণ পরে Meridian অপেক্ষা বন্ধ করে। \'স্ক্রিনের বিবরণ দিন\'-এ \'ছবির বিবরণ দিন\'-এর চেয়ে বেশি সময় লাগে।</string>
     <string name="on_device_ai_choose_timeout">উত্তরের সময়সীমা</string>
     <plurals name="on_device_ai_timeout_minutes">
         <item quantity="one">%1$d মিনিট</item>

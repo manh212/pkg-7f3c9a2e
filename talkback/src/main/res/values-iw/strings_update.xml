@@ -5,18 +5,18 @@
     <string name="title_pref_auto_update_check">בדיקה אוטומטית של עדכונים</string>
     <string name="summary_pref_auto_update_check">בדיקה פעם ביום והצגת התראה כשגרסה חדשה זמינה</string>
     <string name="title_pref_dev_builds">גרסאות פיתוח</string>
-    <string name="update_notification_title">עדכון SandFly זמין</string>
+    <string name="update_notification_title">עדכון Meridian זמין</string>
     <string name="update_notification_text">גרסת build <xliff:g id="build" example="97">%1$d</xliff:g>. יש להקיש כדי להתקין.</string>
-    <string name="update_dialog_title">גרסת build <xliff:g id="build" example="97">%1$d</xliff:g> של SandFly זמינה</string>
+    <string name="update_dialog_title">גרסת build <xliff:g id="build" example="97">%1$d</xliff:g> של Meridian זמינה</string>
     <string name="update_dialog_install">התקנה</string>
     <string name="update_checking">מחפש עדכונים</string>
-    <string name="update_up_to_date">SandFly מעודכן</string>
+    <string name="update_up_to_date">Meridian מעודכן</string>
     <string name="update_check_failed">לא ניתן היה לחפש עדכונים</string>
     <string name="update_downloading">העדכון בהורדה</string>
     <string name="update_already_downloading">העדכון כבר בהורדה</string>
-    <string name="update_ready_title">עדכון SandFly הורד</string>
+    <string name="update_ready_title">עדכון Meridian הורד</string>
     <string name="update_ready_text">הקש כדי להתקין.</string>
     <string name="update_install_failed">לא ניתן היה להתקין את העדכון</string>
     <string name="update_install_canceled">העדכון בוטל</string>
-    <string name="update_allow_install">אפשר ל-SandFly להתקין אפליקציות, ולאחר מכן נסה את העדכון שוב</string>
+    <string name="update_allow_install">אפשר ל-Meridian להתקין אפליקציות, ולאחר מכן נסה את העדכון שוב</string>
 </resources>

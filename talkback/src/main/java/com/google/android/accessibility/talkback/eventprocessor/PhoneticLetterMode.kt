@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -22,7 +22,7 @@ import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.utils.VerbosityPreferences
 
 /**
- * How Backtalk says the phonetic word for a letter, such as "hotel" for h. This replaced an on/off
+ * How Meridian says the phonetic word for a letter, such as "hotel" for h. This replaced an on/off
  * setting, whose on is [AFTER_LETTER_DELAY].
  */
 object PhoneticLetterMode {

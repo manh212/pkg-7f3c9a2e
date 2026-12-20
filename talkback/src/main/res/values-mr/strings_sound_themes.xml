@@ -3,8 +3,8 @@
     <string name="title_pref_sound_themes">ध्वनी थीम</string>
     <string name="summary_pref_sound_themes">आवाज आणि कंपनांचे संच, एकेका आवाजाऐवजी तुमचे स्वतःचे आवाज, “नियंत्रणांचे आवाज आणि कंपने” आणि 3D ऑडिओ.</string>
     <string name="sound_themes_installed_category">स्थापित थीम</string>
-    <string name="sound_theme_backtalk">SandFly</string>
-    <string name="sound_theme_backtalk_description">SandFly चे स्वतःचे आवाज आणि कंपन आणि तुमचे स्वतःचे कोणतेही आवाज.</string>
+    <string name="sound_theme_backtalk">Meridian</string>
+    <string name="sound_theme_backtalk_description">Meridian चे स्वतःचे आवाज आणि कंपन आणि तुमचे स्वतःचे कोणतेही आवाज.</string>
     <string name="sound_theme_in_use">वापरात आहे</string>
     <string name="sound_theme_by">निर्माते: <xliff:g id="author" example="Bryan Smart">%1$s</xliff:g></string>
     <string name="sound_theme_license">परवाना: <xliff:g id="license" example="GPL-2.0">%1$s</xliff:g></string>
@@ -28,16 +28,16 @@
         <item quantity="one"><xliff:g id="count" example="1">%d</xliff:g> आवाजासह थीम सेव्ह केली.</item>
         <item quantity="other"><xliff:g id="count" example="13">%d</xliff:g> आवाजांसह थीम सेव्ह केली.</item>
     </plurals>
-    <string name="sound_theme_export_failed">SandFly ला थीम फाइल सेव्ह करता आली नाही.</string>
+    <string name="sound_theme_export_failed">Meridian ला थीम फाइल सेव्ह करता आली नाही.</string>
     <string name="sound_theme_no_picker">फाइल्स निवडण्यासाठी या डिव्हाइसवर कोणतेही ॲप नाही.</string>
     <string name="sound_theme_settings_category"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> च्या सेटिंग्ज</string>
     <string name="title_pref_theme_sounds">आवाज</string>
     <string name="summary_pref_theme_sounds">या थीमचा कोणताही आवाज तुमच्या स्वतःच्या ध्वनी फाइलने बदला.</string>
     <string name="sound_themes_install_category">थीम स्थापित करा</string>
     <string name="title_pref_sound_theme_install_file">फाईलमधून</string>
-    <string name="summary_pref_sound_theme_install_file">थीम फाइल ही ZIP फाइल असते. दुसऱ्या अ‍ॅपमधून ती SandFly मध्ये उघडू किंवा SandFly सोबत शेअरही करू शकता.</string>
+    <string name="summary_pref_sound_theme_install_file">थीम फाइल ही ZIP फाइल असते. दुसऱ्या अ‍ॅपमधून ती Meridian मध्ये उघडू किंवा Meridian सोबत शेअरही करू शकता.</string>
     <string name="title_pref_sound_theme_install_link">एका लिंकवरून</string>
-    <string name="summary_pref_sound_theme_install_link">थीम फाइलची किंवा थीम असलेल्या GitHub रिपॉझिटरीची लिंक. तुमच्या ब्राउझरमधून SandFly सोबत लिंक शेअरही करू शकता.</string>
+    <string name="summary_pref_sound_theme_install_link">थीम फाइलची किंवा थीम असलेल्या GitHub रिपॉझिटरीची लिंक. तुमच्या ब्राउझरमधून Meridian सोबत लिंक शेअरही करू शकता.</string>
     <string name="title_pref_sound_theme_install_source">एका स्त्रोताकडून</string>
     <string name="summary_pref_sound_theme_install_source">GitHub, GitLab, Codeberg, Gitea किंवा Bitbucket वरील रिपॉजिटरीमध्ये थीम फाइल्स.</string>
     <string name="sound_theme_sources">ध्वनी थीम स्रोत</string>
@@ -56,15 +56,15 @@
     <string name="sound_theme_installed"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> स्थापित केले.</string>
     <string name="sound_theme_installed_in_use"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> स्थापित केले. ते आता वापरात आहे.</string>
     <string name="sound_theme_install_nothing">स्थापित करण्यासाठी कोणतीही ध्वनी थीम नाही.</string>
-    <string name="sound_theme_install_not_a_theme">ही SandFly वापरू शकेल अशी साउंड थीम नाही: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>.</string>
-    <string name="sound_theme_install_failed">SandFly ला ध्वनी थीम स्थापित करता आली नाही. <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
+    <string name="sound_theme_install_not_a_theme">ही Meridian वापरू शकेल अशी साउंड थीम नाही: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>.</string>
+    <string name="sound_theme_install_failed">Meridian ला ध्वनी थीम स्थापित करता आली नाही. <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
     <string name="sound_theme_install_https_only">ध्वनी थीमचे दुवे https ने सुरू होणे आवश्यक आहे.</string>
     <string name="title_pref_theme_sounds_of"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> चे आवाज</string>
-    <string name="title_pref_theme_sounds_reset">सर्वांसाठी SandFly चे आवाज वापरा</string>
-    <string name="theme_sounds_reset_confirm">या थीमचे सर्व आवाज काढायचे आणि SandFly चे स्वतःचे वापरायचे?</string>
+    <string name="title_pref_theme_sounds_reset">सर्वांसाठी Meridian चे आवाज वापरा</string>
+    <string name="theme_sounds_reset_confirm">या थीमचे सर्व आवाज काढायचे आणि Meridian चे स्वतःचे वापरायचे?</string>
     <string name="theme_sounds_reset_button">काढा</string>
     <string name="theme_sounds_category">आवाज</string>
-    <string name="theme_sound_summary_default">SandFly चा आवाज</string>
+    <string name="theme_sound_summary_default">Meridian चा आवाज</string>
     <string name="theme_sound_summary_custom">थीम आवाज</string>
     <string name="theme_sound_summary_none">आवाज नाही. फोकस ध्वनी वाजतो.</string>
     <string name="theme_sound_summary_android_keyboard">Android चा कीबोर्ड आवाज</string>
@@ -75,9 +75,9 @@
     <string name="theme_sound_none">आवाज नाही</string>
     <string name="theme_sound_summary_no_sound">आवाज नाही</string>
     <string name="theme_sound_action_set_none">आवाज नाही वर सेट करा</string>
-    <string name="theme_sound_use_default">SandFly चा आवाज वापरा</string>
+    <string name="theme_sound_use_default">Meridian चा आवाज वापरा</string>
     <string name="theme_sound_remove">आवाज काढा</string>
     <string name="theme_sound_too_large">ती फाईल खूप मोठी आहे. एक आवाज 5 MB पर्यंत असू शकतो.</string>
-    <string name="theme_sound_not_audio">SandFly ती फाइल प्ले करू शकत नाही. WAV, OGG, MP3 किंवा FLAC ध्वनी निवडा.</string>
-    <string name="theme_sound_failed">SandFly ती फाइल वाचू शकली नाही.</string>
+    <string name="theme_sound_not_audio">Meridian ती फाइल प्ले करू शकत नाही. WAV, OGG, MP3 किंवा FLAC ध्वनी निवडा.</string>
+    <string name="theme_sound_failed">Meridian ती फाइल वाचू शकली नाही.</string>
 </resources>

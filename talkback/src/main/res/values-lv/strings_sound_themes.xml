@@ -3,8 +3,8 @@
     <string name="title_pref_sound_themes">Skaņu motīvi</string>
     <string name="summary_pref_sound_themes">Skaņu un vibrāciju kopas, savas skaņas atsevišķu skaņu vietā, “Vadīklu skaņas un vibrācijas” un 3D audio.</string>
     <string name="sound_themes_installed_category">Instalētie motīvi</string>
-    <string name="sound_theme_backtalk">SandFly</string>
-    <string name="sound_theme_backtalk_description">SandFly paša skaņas un vibrācijas, kā arī visas jūsu skaņas.</string>
+    <string name="sound_theme_backtalk">Meridian</string>
+    <string name="sound_theme_backtalk_description">Meridian paša skaņas un vibrācijas, kā arī visas jūsu skaņas.</string>
     <string name="sound_theme_in_use">Lietošanā</string>
     <string name="sound_theme_by">Autors: <xliff:g id="author" example="Bryan Smart">%1$s</xliff:g></string>
     <string name="sound_theme_license">Licence: <xliff:g id="license" example="GPL-2.0">%1$s</xliff:g></string>
@@ -31,16 +31,16 @@
         <item quantity="one">Saglabāja motīvu ar <xliff:g id="count" example="1">%d</xliff:g> skaņu.</item>
         <item quantity="other">Saglabāja motīvu ar <xliff:g id="count" example="13">%d</xliff:g> skaņām.</item>
     </plurals>
-    <string name="sound_theme_export_failed">SandFly nevarēja saglabāt motīva failu.</string>
+    <string name="sound_theme_export_failed">Meridian nevarēja saglabāt motīva failu.</string>
     <string name="sound_theme_no_picker">Šajā ierīcē nav nevienas lietotnes, ar kuru izvēlēties failus.</string>
     <string name="sound_theme_settings_category"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> iestatījumi</string>
     <string name="title_pref_theme_sounds">Skaņas</string>
     <string name="summary_pref_theme_sounds">Aizstājiet jebkuru šī motīva skaņu ar savu skaņas failu.</string>
     <string name="sound_themes_install_category">Instalēt motīvu</string>
     <string name="title_pref_sound_theme_install_file">No faila</string>
-    <string name="summary_pref_sound_theme_install_file">Motīva fails ir ZIP fails. To var arī atvērt ar SandFly vai kopīgot ar SandFly no citas lietotnes.</string>
+    <string name="summary_pref_sound_theme_install_file">Motīva fails ir ZIP fails. To var arī atvērt ar Meridian vai kopīgot ar Meridian no citas lietotnes.</string>
     <string name="title_pref_sound_theme_install_link">No saites</string>
-    <string name="summary_pref_sound_theme_install_link">Saite uz motīva failu vai GitHub repozitoriju ar motīvu. Saiti var arī kopīgot ar SandFly no pārlūka.</string>
+    <string name="summary_pref_sound_theme_install_link">Saite uz motīva failu vai GitHub repozitoriju ar motīvu. Saiti var arī kopīgot ar Meridian no pārlūka.</string>
     <string name="title_pref_sound_theme_install_source">No avota</string>
     <string name="summary_pref_sound_theme_install_source">Motīvu faili repozitorijā uz GitHub, GitLab, Codeberg, Gitea vai Bitbucket.</string>
     <string name="sound_theme_sources">Skaņu motīvu avoti</string>
@@ -59,15 +59,15 @@
     <string name="sound_theme_installed"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> instalēta.</string>
     <string name="sound_theme_installed_in_use">Motīvs <xliff:g id="theme" example="Unspoken">%1$s</xliff:g> ir instalēts un tiek izmantots.</string>
     <string name="sound_theme_install_nothing">Nav skaņas motīva, ko instalēt.</string>
-    <string name="sound_theme_install_not_a_theme">Šis nav skaņas motīvs, ko SandFly var izmantot: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>.</string>
-    <string name="sound_theme_install_failed">SandFly nevarēja instalēt skaņas motīvu. <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
+    <string name="sound_theme_install_not_a_theme">Šis nav skaņas motīvs, ko Meridian var izmantot: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>.</string>
+    <string name="sound_theme_install_failed">Meridian nevarēja instalēt skaņas motīvu. <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
     <string name="sound_theme_install_https_only">Saitēm uz skaņas motīviem jāsākas ar https.</string>
     <string name="title_pref_theme_sounds_of"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> skaņas</string>
-    <string name="title_pref_theme_sounds_reset">Izmantot SandFly skaņas visam</string>
-    <string name="theme_sounds_reset_confirm">Vai noņemt visas šī motīva skaņas un izmantot SandFly pašas skaņas?</string>
+    <string name="title_pref_theme_sounds_reset">Izmantot Meridian skaņas visam</string>
+    <string name="theme_sounds_reset_confirm">Vai noņemt visas šī motīva skaņas un izmantot Meridian pašas skaņas?</string>
     <string name="theme_sounds_reset_button">Noņemt</string>
     <string name="theme_sounds_category">Skaņas</string>
-    <string name="theme_sound_summary_default">SandFly skaņa</string>
+    <string name="theme_sound_summary_default">Meridian skaņa</string>
     <string name="theme_sound_summary_custom">Motīva skaņa</string>
     <string name="theme_sound_summary_none">Nav skaņas. Tiek atskaņota fokusa skaņa.</string>
     <string name="theme_sound_summary_android_keyboard">Android tastatūras skaņa</string>
@@ -78,9 +78,9 @@
     <string name="theme_sound_none">Bez skaņas</string>
     <string name="theme_sound_summary_no_sound">Bez skaņas</string>
     <string name="theme_sound_action_set_none">Iestatīt bez skaņas</string>
-    <string name="theme_sound_use_default">Izmantot SandFly skaņu</string>
+    <string name="theme_sound_use_default">Izmantot Meridian skaņu</string>
     <string name="theme_sound_remove">Noņemt skaņu</string>
     <string name="theme_sound_too_large">Šis fails ir pārāk liels. Skaņa var būt līdz 5 MB.</string>
-    <string name="theme_sound_not_audio">SandFly nevar atskaņot šo failu. Izvēlieties WAV, OGG, MP3 vai FLAC skaņu.</string>
-    <string name="theme_sound_failed">SandFly nevarēja nolasīt šo failu.</string>
+    <string name="theme_sound_not_audio">Meridian nevar atskaņot šo failu. Izvēlieties WAV, OGG, MP3 vai FLAC skaņu.</string>
+    <string name="theme_sound_failed">Meridian nevarēja nolasīt šo failu.</string>
 </resources>

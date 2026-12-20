@@ -37,7 +37,7 @@
     <string name="notification_private_format_message">Tiek izrunāts privāta paziņojuma satura vietā. Vietturi: {app}, {category} un {time}.</string>
     <string name="notification_category_voice">Balss</string>
     <string name="notification_voice_title">Balss</string>
-    <string name="notification_voice_sandfly">SandFly balss</string>
+    <string name="notification_voice_sandfly">Meridian balss</string>
     <string name="notification_detect_language_title">Noteikt valodu</string>
     <string name="notification_detect_language_summary">Katru paziņojumu nolasa tajā valodā, kurā tas ir rakstīts. Nepieciešams iestatījums “Automātiski pārslēgt valodu” sadaļā Teksta pārvēršana runā.</string>
     <string name="notification_sound_before_title">Skaņa pirms paziņojumiem</string>
@@ -117,7 +117,7 @@
     <string name="notification_summary_newest_first_title">Jaunākie vispirms</string>
     <string name="notification_summary_name_title">Jūsu vārds</string>
     <string name="notification_summary_gap_title">Pauze starp paziņojumiem</string>
-    <string name="notification_summary_needs_sandfly">Ieslēdziet SandFly, lai lasītu paziņojumus</string>
+    <string name="notification_summary_needs_sandfly">Ieslēdziet Meridian, lai lasītu paziņojumus</string>
     <string name="notification_summary_no_access">Piekļuve paziņojumiem ir izslēgta</string>
     <string name="notification_summary_morning">Labrīt.</string>
     <string name="notification_summary_afternoon">Laba pēcpusdiena.</string>
@@ -246,7 +246,7 @@
     <string name="notification_time_end">Līdz plkst</string>
     <string name="notification_time_days">Dienas</string>
     <string name="notification_time_range"><xliff:g id="start" example="22:00">%1$s</xliff:g> līdz <xliff:g id="end" example="07:00">%2$s</xliff:g></string>
-    <string name="notification_permission_needed">SandFly šim nosacījumam ir nepieciešama šī atļauja</string>
+    <string name="notification_permission_needed">Meridian šim nosacījumam ir nepieciešama šī atļauja</string>
     <string name="notification_cond_bluetooth"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> ir pievienots</string>
     <string name="notification_cond_bluetooth_not"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> nav savienots</string>
     <string name="notification_cond_bluetooth_any">Ir pievienota Bluetooth audio ierīce</string>
@@ -291,13 +291,13 @@
     <string name="notification_action_always_read">lasīt arī klusajās stundās un citos laikos, kad paziņojumi netiek lasīti</string>
     <string name="notification_action_voice">lasīt ar balss profilu</string>
     <string name="notification_action_voice_value">lasīt ar <xliff:g id="profile" example="DECtalk">%1$s</xliff:g></string>
-    <string name="notification_action_voice_sandfly">lasīt ar SandFly balsi</string>
+    <string name="notification_action_voice_sandfly">lasīt ar Meridian balsi</string>
     <string name="notification_voice_removed">Noņemts balss profils</string>
     <string name="notification_action_format_value">izmantot runas formātu <xliff:g id="format" example="{app}: {title}">%1$s</xliff:g></string>
     <string name="notification_action_max_words_value">lasīt līdz <xliff:g id="words" example="10 words">%1$s</xliff:g></string>
     <string name="notification_off">Izslēgts</string>
     <string name="notification_on">Ieslēgts</string>
-    <string name="notification_never_again">Līdz SandFly restartējas</string>
+    <string name="notification_never_again">Līdz Meridian restartējas</string>
     <string name="notification_percent"><xliff:g id="percent" example="100">%1$d</xliff:g>%%</string>
     <string name="notification_speech_tile_label">Paziņojumu lasīšana skaļi</string>
     <string name="notification_speech_now_on">Paziņojumu skaļa lasīšana ir iespējota</string>
@@ -308,8 +308,8 @@
     <string name="shortcut_read_last_notification">Vēlreiz nolasīt pēdējo paziņojumu</string>
     <string name="shortcut_stop_notification">Apturēt paziņojuma lasīšanu</string>
     <string name="notification_test_posting">Pēc 5 sekundēm tiks parādīts testa paziņojums</string>
-    <string name="notification_test_not_allowed">Vispirms ļaujiet SandFly rādīt paziņojumus</string>
-    <string name="notification_test_content_title">SandFly tests</string>
+    <string name="notification_test_not_allowed">Vispirms ļaujiet Meridian rādīt paziņojumus</string>
+    <string name="notification_test_content_title">Meridian tests</string>
     <string name="notification_test_content_text">Šis ir testa paziņojums, kas tiek nolasīts atbilstoši jūsu paziņojumu iestatījumiem. 123456</string>
     <string name="notification_automation_on">Ieslēgt paziņojumu lasīšanu</string>
     <string name="notification_automation_off">Izslēgt paziņojumu lasīšanu</string>

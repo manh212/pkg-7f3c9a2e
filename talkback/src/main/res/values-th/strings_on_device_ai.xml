@@ -49,7 +49,7 @@
     <string name="on_device_ai_import_done">ติดตั้งโมเดลแล้ว</string>
     <string name="on_device_ai_import_failed">ไฟล์นั้นไม่ใช่ไฟล์โมเดล Gemma 4 ที่รองรับ</string>
     <string name="pref_on_device_ai_timeout">การจำกัดเวลาสำหรับคำตอบ</string>
-    <string name="pref_on_device_ai_timeout_summary">%1$s SandFly จะหยุดรอหลังจากเวลานี้ “อธิบายหน้าจอ” ใช้เวลานานกว่า “อธิบายรูปภาพ”</string>
+    <string name="pref_on_device_ai_timeout_summary">%1$s Meridian จะหยุดรอหลังจากเวลานี้ “อธิบายหน้าจอ” ใช้เวลานานกว่า “อธิบายรูปภาพ”</string>
     <string name="on_device_ai_choose_timeout">การจำกัดเวลาสำหรับคำตอบ</string>
     <plurals name="on_device_ai_timeout_minutes">
         <item quantity="one">%1$d นาที</item>

@@ -49,7 +49,7 @@
     <string name="on_device_ai_import_done">ମଡେଲ୍ ସଂସ୍ଥାପିତ ହୋଇଛି</string>
     <string name="on_device_ai_import_failed">ସେହି ଫାଇଲ୍ ସମର୍ଥିତ Gemma 4 ମଡେଲ୍ ଫାଇଲ୍ ନୁହେଁ।</string>
     <string name="pref_on_device_ai_timeout">ଉତ୍ତର ପାଇଁ ସମୟ ସୀମା</string>
-    <string name="pref_on_device_ai_timeout_summary">%1$s। ଏତିକି ସମୟ ପରେ SandFly ଅପେକ୍ଷା କରିବା ବନ୍ଦ କରେ। “ସ୍କ୍ରିନର ବର୍ଣ୍ଣନା କରନ୍ତୁ” “ଇମେଜର ବର୍ଣ୍ଣନା କରନ୍ତୁ” ଠାରୁ ଅଧିକ ସମୟ ନିଏ।</string>
+    <string name="pref_on_device_ai_timeout_summary">%1$s। ଏତିକି ସମୟ ପରେ Meridian ଅପେକ୍ଷା କରିବା ବନ୍ଦ କରେ। “ସ୍କ୍ରିନର ବର୍ଣ୍ଣନା କରନ୍ତୁ” “ଇମେଜର ବର୍ଣ୍ଣନା କରନ୍ତୁ” ଠାରୁ ଅଧିକ ସମୟ ନିଏ।</string>
     <string name="on_device_ai_choose_timeout">ଉତ୍ତର ପାଇଁ ସମୟ ସୀମା</string>
     <plurals name="on_device_ai_timeout_minutes">
         <item quantity="one">%1$d ମିନିଟ୍</item>

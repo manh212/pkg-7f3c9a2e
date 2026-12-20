@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -32,7 +32,7 @@ import com.google.android.accessibility.talkback.preference.base.PreferenceCusto
  * which apps and with which keyboards, the settings it sets, and Rename, Move up, Move down and
  * Delete.
  *
- * Ported from SandFly (commits fcfc203fd, 2637fe9a2), adapted for Meridian: Meridian has no
+ * Ported from Meridian (commits fcfc203fd, 2637fe9a2), adapted for Meridian: Meridian has no
  * settings index that maps a setting key to its screen title, so the settings a profile sets are
  * shown by their key. Export of a single profile to a file is a separate feature and is not built
  * here, so this screen has no export action.

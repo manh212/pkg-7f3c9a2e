@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -23,6 +23,7 @@ import com.google.android.accessibility.talkback.appstore.MeridianLauncherIntegr
 import com.google.android.accessibility.talkback.appstore.PluginManager
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.gesture.AppGestures
+import com.google.android.accessibility.talkback.gesture.BackTapCommands
 import com.google.android.accessibility.talkback.gesture.CustomMenus
 import com.google.android.accessibility.talkback.gesture.GestureProfiles
 import com.google.android.accessibility.talkback.floatingkeys.FloatingKeySettings
@@ -228,6 +229,16 @@ object UnifiedCommandBindings {
         R.string.pref_show_context_menu_subtitle_find_again_key,
         R.bool.pref_show_context_menu_extra_hidden_default,
       ),
+      BuiltinMenuMapping(
+        R.string.shortcut_value_granular_editing,
+        R.string.pref_show_context_menu_granular_editing_key,
+        R.bool.pref_show_context_menu_extra_default,
+      ),
+      BuiltinMenuMapping(
+        R.string.shortcut_value_read_captcha,
+        R.string.pref_show_context_menu_read_captcha_key,
+        R.bool.pref_show_context_menu_extra_hidden_default,
+      ),
     )
 
   @JvmStatic
@@ -267,6 +278,117 @@ object UnifiedCommandBindings {
       context.getString(R.string.pref_use_external_keyboard_key),
       context.resources.getBoolean(R.bool.pref_use_external_keyboard_default),
     )
+
+  fun isEdgeGesturesEnabled(prefs: SharedPreferences): Boolean =
+    prefs.getBoolean(EdgeGesture.ENABLED, false)
+
+  fun isBackTapEnabled(prefs: SharedPreferences): Boolean =
+    prefs.getBoolean(BackTapCommands.PREF_BACK_TAP_ENABLED, false)
+
+  fun isVolumeKeysManaged(prefs: SharedPreferences): Boolean =
+    prefs.getBoolean(VolumeKeyManager.KEY_MANAGED, true)
+
+  data class TargetOption(val id: String, val label: String)
+
+  fun availableTargetOptions(
+    context: Context,
+    prefs: SharedPreferences,
+    allGestureSlots: List<CommandBindings.GestureSlot>,
+    command: Commands.Command? = null,
+    keyComboManager: KeyComboManager? = null,
+  ): List<TargetOption> {
+    val touchSlots = filterAvailableTouchSlots(context, prefs, allGestureSlots)
+    return buildList {
+      if (touchSlots.any { it.fingerCount == 1 }) add(TargetOption("touch:1", "Chạm — 1 ngón tay"))
+      if (touchSlots.any { it.fingerCount == 2 }) add(TargetOption("touch:2", "Chạm — 2 ngón tay"))
+      if (touchSlots.any { it.fingerCount == 3 }) add(TargetOption("touch:3", "Chạm — 3 ngón tay"))
+      if (touchSlots.any { it.fingerCount == 4 }) add(TargetOption("touch:4", "Chạm — 4 ngón tay"))
+      if (isEdgeGesturesEnabled(prefs)) {
+        add(TargetOption("edge:1:swipe", "Cạnh — 1 ngón tay (Vuốt)"))
+        add(TargetOption("edge:1:tap", "Cạnh — 1 ngón tay (Chạm)"))
+        add(TargetOption("edge:2", "Cạnh — 2 ngón tay"))
+        add(TargetOption("edge:3", "Cạnh — 3 ngón tay"))
+        add(TargetOption("edge:4", "Cạnh — 4 ngón tay"))
+      }
+      if (supportsFingerprintGestures(context)) {
+        add(TargetOption("fingerprint", context.getString(R.string.commands_target_fingerprint_gesture)))
+      }
+      if (isBackTapEnabled(prefs)) {
+        add(TargetOption("back_tap", context.getString(R.string.commands_target_back_tap)))
+      }
+      if (isVolumeKeysManaged(prefs)) {
+        add(TargetOption("volume", context.getString(R.string.commands_target_volume_key)))
+      }
+      if (activeFloatingKeySlots(context, prefs).isNotEmpty()) {
+        add(TargetOption("floating", context.getString(R.string.commands_target_floating_key)))
+      }
+      if (isExternalKeyboardEnabled(context, prefs)) {
+        val canAssignKeyboard =
+          if (command == null || keyComboManager == null) {
+            true
+          } else {
+            val keyModel = keyComboManager.keyComboModel
+            keyModel != null &&
+              CommandBindings.isCustomizable(context, CommandBindings.keyboardKey(context, keyModel, command))
+          }
+        if (canAssignKeyboard) {
+          add(TargetOption("keyboard", context.getString(R.string.commands_target_keyboard_shortcut)))
+        }
+      }
+      add(TargetOption("meridian_menu", context.getString(R.string.commands_target_meridian_menu)))
+      if (CustomMenus.menus(context).isNotEmpty()) {
+        add(TargetOption("custom_menu", context.getString(R.string.commands_target_custom_menu)))
+      }
+      if (GestureProfiles.read(prefs).isNotEmpty()) {
+        add(TargetOption("gesture_profile", context.getString(R.string.commands_target_gesture_profile)))
+      }
+      if (AppGestures.read(prefs).isNotEmpty()) {
+        add(TargetOption("app_gesture", context.getString(R.string.commands_target_app_gesture)))
+      }
+    }
+  }
+
+  fun matchesTargetFilter(
+    entry: BindingEntry,
+    targetFilterId: String,
+    allGestureSlots: List<CommandBindings.GestureSlot>,
+  ): Boolean {
+    if (targetFilterId == "all") return true
+    return when (targetFilterId) {
+      "touch:1", "touch:2", "touch:3", "touch:4" -> {
+        if (entry.kind != TargetKind.TOUCH_GESTURE) return false
+        val fingers = targetFilterId.substringAfter(':').toIntOrNull() ?: return false
+        val slot = allGestureSlots.firstOrNull { it.key == entry.slotKey }
+        slot?.fingerCount == fingers
+      }
+      "edge:1:swipe" -> {
+        if (entry.kind != TargetKind.EDGE_GESTURE) return false
+        val edge = EdgeGesture.values().firstOrNull { it.key == entry.slotKey }
+        edge != null && edge.fingers == 1 && edge.isSwipe
+      }
+      "edge:1:tap" -> {
+        if (entry.kind != TargetKind.EDGE_GESTURE) return false
+        val edge = EdgeGesture.values().firstOrNull { it.key == entry.slotKey }
+        edge != null && edge.fingers == 1 && edge.isTap
+      }
+      "edge:2", "edge:3", "edge:4" -> {
+        if (entry.kind != TargetKind.EDGE_GESTURE) return false
+        val fingers = targetFilterId.substringAfter(':').toIntOrNull() ?: return false
+        val edge = EdgeGesture.values().firstOrNull { it.key == entry.slotKey }
+        edge != null && edge.fingers == fingers
+      }
+      "fingerprint" -> entry.kind == TargetKind.FINGERPRINT_GESTURE
+      "back_tap" -> entry.kind == TargetKind.BACK_TAP
+      "volume" -> entry.kind == TargetKind.VOLUME_KEY
+      "floating" -> entry.kind == TargetKind.FLOATING_KEY
+      "keyboard" -> entry.kind == TargetKind.KEYBOARD_SHORTCUT
+      "meridian_menu" -> entry.kind == TargetKind.MERIDIAN_MENU
+      "custom_menu" -> entry.kind == TargetKind.CUSTOM_MENU
+      "gesture_profile" -> entry.kind == TargetKind.GESTURE_PROFILE
+      "app_gesture" -> entry.kind == TargetKind.APP_GESTURE
+      else -> true
+    }
+  }
 
   fun isDeveloperCommandsEnabled(context: Context, prefs: SharedPreferences): Boolean =
     prefs.getBoolean(context.getString(R.string.pref_tree_debug_key), false)
@@ -551,7 +673,10 @@ object UnifiedCommandBindings {
       index.getOrPut(cmdValue) { mutableListOf() }.add(entry)
     }
 
-    // 1. Touch, fingerprint & back-tap slots from gesture_preferences
+    // 1. Touch, fingerprint & back-tap slots from gesture_preferences (only enabled surfaces)
+    val availableTouchKeys = filterAvailableTouchSlots(context, prefs, allGestureSlots).map { it.key }.toHashSet()
+    val fingerprintEnabled = supportsFingerprintGestures(context)
+    val backTapEnabled = isBackTapEnabled(prefs)
     val baseKeyToName = HashMap<String, String>()
     for (slot in allGestureSlots) {
       val baseKey = stripGestureSetSuffix(slot.key)
@@ -559,26 +684,39 @@ object UnifiedCommandBindings {
       val value = slot.value(context, prefs)
       val kind =
         when {
-          isBackTapKey(context, slot.key) -> TargetKind.BACK_TAP
-          isFingerprintKey(context, slot.key) -> TargetKind.FINGERPRINT_GESTURE
-          else -> TargetKind.TOUCH_GESTURE
+          isBackTapKey(context, slot.key) -> {
+            if (!backTapEnabled) continue
+            TargetKind.BACK_TAP
+          }
+          isFingerprintKey(context, slot.key) -> {
+            if (!fingerprintEnabled) continue
+            TargetKind.FINGERPRINT_GESTURE
+          }
+          else -> {
+            if (slot.key !in availableTouchKeys) continue
+            TargetKind.TOUCH_GESTURE
+          }
         }
       put(value, BindingEntry(kind, slot.name.toString(), slot.key))
     }
 
-    // 2. Edge gestures
-    for (edge in EdgeGesture.values()) {
-      val value = edge.action(prefs, unassigned)
-      if (!value.isNullOrEmpty() && value != unassigned) {
-        put(value, BindingEntry(TargetKind.EDGE_GESTURE, edgeSlotLabel(context, edge), edge.key))
+    // 2. Edge gestures (only when enabled)
+    if (isEdgeGesturesEnabled(prefs)) {
+      for (edge in EdgeGesture.values()) {
+        val value = edge.action(prefs, unassigned)
+        if (!value.isNullOrEmpty() && value != unassigned) {
+          put(value, BindingEntry(TargetKind.EDGE_GESTURE, edgeSlotLabel(context, edge), edge.key))
+        }
       }
     }
 
-    // 3. Volume keys
-    for (slot in volumeSlots(context)) {
-      val value = prefs.getString(slot.key, unassigned) ?: unassigned
-      if (value.isNotEmpty() && value != unassigned) {
-        put(value, BindingEntry(TargetKind.VOLUME_KEY, slot.label, slot.key))
+    // 3. Volume keys (only when managed volume keys are enabled)
+    if (isVolumeKeysManaged(prefs)) {
+      for (slot in volumeSlots(context)) {
+        val value = prefs.getString(slot.key, unassigned) ?: unassigned
+        if (value.isNotEmpty() && value != unassigned) {
+          put(value, BindingEntry(TargetKind.VOLUME_KEY, slot.label, slot.key))
+        }
       }
     }
 
@@ -590,9 +728,9 @@ object UnifiedCommandBindings {
       }
     }
 
-    // 4. Hardware keyboard shortcuts
+    // 4. Hardware keyboard shortcuts (only when external keyboard is enabled)
     val model = keyComboManager.keyComboModel
-    if (model != null) {
+    if (isExternalKeyboardEnabled(context, prefs) && model != null) {
       for (cmd in allCommands) {
         val kbKey = CommandBindings.keyboardKey(context, model, cmd)
         val text = CommandBindings.keyboardShortcutText(keyComboManager, kbKey)

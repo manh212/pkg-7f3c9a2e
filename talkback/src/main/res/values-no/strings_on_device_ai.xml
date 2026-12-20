@@ -49,7 +49,7 @@
     <string name="on_device_ai_import_done">Modell installert</string>
     <string name="on_device_ai_import_failed">Den filen er ikke en støttet Gemma 4-modellfil.</string>
     <string name="pref_on_device_ai_timeout">Frist for svar</string>
-    <string name="pref_on_device_ai_timeout_summary">%1$s. SandFly slutter å vente etter så lang tid. «Beskriv skjermen» tar lengre tid enn «Beskriv bildet».</string>
+    <string name="pref_on_device_ai_timeout_summary">%1$s. Meridian slutter å vente etter så lang tid. «Beskriv skjermen» tar lengre tid enn «Beskriv bildet».</string>
     <string name="on_device_ai_choose_timeout">Frist for svar</string>
     <plurals name="on_device_ai_timeout_minutes">
         <item quantity="one">%1$d minutt</item>

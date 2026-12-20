@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -53,8 +53,8 @@ interface ScriptHost {
   fun onGesture(name: String, fallback: Runnable): Boolean
 
   /**
-   * Offers a key press to scripts, and returns whether a script took it. [fallback] runs SandFly's
-   * own command for keys pressed with the SandFly modifier when the script's command hands them
+   * Offers a key press to scripts, and returns whether a script took it. [fallback] runs Meridian's
+   * own command for keys pressed with the Meridian modifier when the script's command hands them
    * back. Keys pressed without it that a script hands back in time are not taken, so they go on as
    * if no script ran. [repeated] is true for key repeats of a key held down.
    */
@@ -131,7 +131,7 @@ class NodeRule(
     get() = hideInside || group
 }
 
-/** What scripts can do with the running SandFly beyond giving feedback. Called on the main thread. */
+/** What scripts can do with the running Meridian beyond giving feedback. Called on the main thread. */
 interface ScriptServices {
   /** Runs the command saved as [value], as a gesture assigned to it would. */
   fun runCommand(value: String): Boolean
@@ -140,10 +140,10 @@ interface ScriptServices {
 
   fun isSpeaking(): Boolean
 
-  /** Whether touch already passes through to apps, held by the person or another SandFly screen. */
+  /** Whether touch already passes through to apps, held by the person or another Meridian screen. */
   fun isPassThroughActive(): Boolean
 
-  /** The text of the last thing SandFly said, as Copy last spoken phrase copies it. */
+  /** The text of the last thing Meridian said, as Copy last spoken phrase copies it. */
   fun lastSpeech(): String?
 }
 

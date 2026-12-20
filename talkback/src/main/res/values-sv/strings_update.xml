@@ -5,18 +5,18 @@
     <string name="title_pref_auto_update_check">Sök automatiskt efter uppdateringar</string>
     <string name="summary_pref_auto_update_check">Söker en gång om dagen och visar en avisering när en ny version finns</string>
     <string name="title_pref_dev_builds">Utvecklingsversioner</string>
-    <string name="update_notification_title">SandFly-uppdatering tillgänglig</string>
+    <string name="update_notification_title">Meridian-uppdatering tillgänglig</string>
     <string name="update_notification_text">Build <xliff:g id="build" example="97">%1$d</xliff:g>. Tryck för att installera.</string>
-    <string name="update_dialog_title">SandFly build <xliff:g id="build" example="97">%1$d</xliff:g> är tillgänglig</string>
+    <string name="update_dialog_title">Meridian build <xliff:g id="build" example="97">%1$d</xliff:g> är tillgänglig</string>
     <string name="update_dialog_install">Installera</string>
     <string name="update_checking">Söker efter uppdateringar</string>
-    <string name="update_up_to_date">SandFly är uppdaterad</string>
+    <string name="update_up_to_date">Meridian är uppdaterad</string>
     <string name="update_check_failed">Det gick inte att söka efter uppdateringar</string>
     <string name="update_downloading">Laddar ner uppdatering</string>
     <string name="update_already_downloading">Uppdateringen laddas redan ned</string>
-    <string name="update_ready_title">SandFly-uppdatering nedladdad</string>
+    <string name="update_ready_title">Meridian-uppdatering nedladdad</string>
     <string name="update_ready_text">Tryck för att installera.</string>
     <string name="update_install_failed">Det gick inte att installera uppdateringen</string>
     <string name="update_install_canceled">Uppdateringen avbröts</string>
-    <string name="update_allow_install">Tillåt SandFly att installera appar och försök sedan uppdateringen igen</string>
+    <string name="update_allow_install">Tillåt Meridian att installera appar och försök sedan uppdateringen igen</string>
 </resources>

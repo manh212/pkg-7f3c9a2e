@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -30,7 +30,7 @@ import com.google.android.accessibility.utils.output.EmojiSpeech;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 /**
- * Moves by character over a whole emoji when Backtalk speaks emoji, in apps that move through its
+ * Moves by character over a whole emoji when Meridian speaks emoji, in apps that move through its
  * parts one at a time. Chrome moves by code point, so a skin tone, or each person in a family and
  * the joiners between them, took a move each. The first move into the emoji names it (see
  * TextEventInterpreter); this asks the app to keep moving, silently, until the cursor is past it.

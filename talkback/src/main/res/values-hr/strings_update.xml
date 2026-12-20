@@ -5,18 +5,18 @@
     <string name="title_pref_auto_update_check">Automatski provjeravaj ažuriranja</string>
     <string name="summary_pref_auto_update_check">Provjerava jednom dnevno i prikazuje obavijest kada je dostupna nova verzija</string>
     <string name="title_pref_dev_builds">Razvojne verzije</string>
-    <string name="update_notification_title">Dostupno je ažuriranje za SandFly</string>
+    <string name="update_notification_title">Dostupno je ažuriranje za Meridian</string>
     <string name="update_notification_text">Međuverzija <xliff:g id="build" example="97">%1$d</xliff:g>. Dodirnite za instalaciju.</string>
-    <string name="update_dialog_title">Dostupna je međuverzija SandFlyja <xliff:g id="build" example="97">%1$d</xliff:g></string>
+    <string name="update_dialog_title">Dostupna je međuverzija Meridianja <xliff:g id="build" example="97">%1$d</xliff:g></string>
     <string name="update_dialog_install">Instaliraj</string>
     <string name="update_checking">Provjera ažuriranja</string>
-    <string name="update_up_to_date">SandFly je ažuriran</string>
+    <string name="update_up_to_date">Meridian je ažuriran</string>
     <string name="update_check_failed">Nije moguće provjeriti ima li ažuriranja</string>
     <string name="update_downloading">Preuzimanje ažuriranja</string>
     <string name="update_already_downloading">Ažuriranje se već preuzima</string>
-    <string name="update_ready_title">Ažuriranje za SandFly preuzeto</string>
+    <string name="update_ready_title">Ažuriranje za Meridian preuzeto</string>
     <string name="update_ready_text">Dodirnite za instalaciju.</string>
     <string name="update_install_failed">Nije moguće instalirati ažuriranje</string>
     <string name="update_install_canceled">Ažuriranje otkazano</string>
-    <string name="update_allow_install">Dopustite SandFlyu da instalira aplikacije, a zatim ponovno pokušajte ažurirati</string>
+    <string name="update_allow_install">Dopustite Meridianu da instalira aplikacije, a zatim ponovno pokušajte ažurirati</string>
 </resources>

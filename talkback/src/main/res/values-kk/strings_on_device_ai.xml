@@ -49,7 +49,7 @@
     <string name="on_device_ai_import_done">Үлгі орнатылды</string>
     <string name="on_device_ai_import_failed">Бұл файл қолдау көрсетілетін Gemma 4 үлгісі файлы емес.</string>
     <string name="pref_on_device_ai_timeout">Жауаптар үшін уақыт шегі</string>
-    <string name="pref_on_device_ai_timeout_summary">%1$s. Осы уақыттан кейін SandFly күтуді тоқтатады. «Экранды сипаттаңыз» «Суретті сипаттау» әрекетінен ұзағырақ созылады.</string>
+    <string name="pref_on_device_ai_timeout_summary">%1$s. Осы уақыттан кейін Meridian күтуді тоқтатады. «Экранды сипаттаңыз» «Суретті сипаттау» әрекетінен ұзағырақ созылады.</string>
     <string name="on_device_ai_choose_timeout">Жауаптар үшін уақыт шегі</string>
     <plurals name="on_device_ai_timeout_minutes">
         <item quantity="one">%1$d минут</item>

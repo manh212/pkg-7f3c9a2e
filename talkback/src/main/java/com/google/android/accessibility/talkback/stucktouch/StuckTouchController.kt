@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -48,11 +48,11 @@ import java.util.concurrent.Executors
  * nothing.
  *
  * A touch that Android reports as touch exploration, that lasts at least [MIN_EXPLORE_MS] and
- * hovers over nothing, may be the bug. With the DUMP permission, granted with ADB, Backtalk then
+ * hovers over nothing, may be the bug. With the DUMP permission, granted with ADB, Meridian then
  * reads the pointers the dispatcher holds from `dumpsys input`. If the same ones are held twice in
  * a row, it turns explore by touch off, lifts them with [StuckPointerGesture], turns explore by
  * touch back on, and reads them again to check. Without the permission, or on phones whose
- * `dumpsys input` doesn't show those pointers, Backtalk can't tell for sure or fix it, so after
+ * `dumpsys input` doesn't show those pointers, Meridian can't tell for sure or fix it, so after
  * [MISSES_TO_ANNOUNCE] such touches in a row it says that touch exploration may be stuck.
  *
  * Everything but running `dumpsys input` happens on the main thread.
@@ -64,7 +64,7 @@ class StuckTouchController(
   private val touchExploration: TouchExploration,
 ) {
 
-  /** Explore by touch, as Backtalk turns it on and off. */
+  /** Explore by touch, as Meridian turns it on and off. */
   interface TouchExploration {
     /** Whether explore by touch is on. */
     fun isOn(): Boolean
@@ -362,7 +362,7 @@ class StuckTouchController(
     }
   }
 
-  /** Runs [action] on the main thread, unless Backtalk has shut down by then. */
+  /** Runs [action] on the main thread, unless Meridian has shut down by then. */
   private fun post(action: () -> Unit) {
     handler.post {
       if (!stopped) {
@@ -431,7 +431,7 @@ class StuckTouchController(
     /** An exploring touch at least this long, with no hover, may be the bug. */
     const val MIN_EXPLORE_MS = 300L
 
-    /** Exploring touches in a row that hover over nothing before Backtalk warns, when it can't check. */
+    /** Exploring touches in a row that hover over nothing before Meridian warns, when it can't check. */
     const val MISSES_TO_ANNOUNCE = 3
 
     private const val MIN_CHECK_INTERVAL_MS = 2_000L

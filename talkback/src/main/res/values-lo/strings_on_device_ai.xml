@@ -49,7 +49,7 @@
     <string name="on_device_ai_import_done">ຕິດຕັ້ງຕົວແບບແລ້ວ</string>
     <string name="on_device_ai_import_failed">ໄຟລ໌ນັ້ນບໍ່ແມ່ນໄຟລ໌ຮູບແບບ Gemma 4 ທີ່ຮອງຮັບ.</string>
     <string name="pref_on_device_ai_timeout">ກໍານົດເວລາສໍາລັບຄໍາຕອບ</string>
-    <string name="pref_on_device_ai_timeout_summary">%1$s. SandFly ຢຸດລໍຖ້າຫຼັງຈາກເວລານີ້. “ອະທິບາຍໜ້າຈໍ” ໃຊ້ເວລາດົນກວ່າ “ອະທິບາຍຮູບ”.</string>
+    <string name="pref_on_device_ai_timeout_summary">%1$s. Meridian ຢຸດລໍຖ້າຫຼັງຈາກເວລານີ້. “ອະທິບາຍໜ້າຈໍ” ໃຊ້ເວລາດົນກວ່າ “ອະທິບາຍຮູບ”.</string>
     <string name="on_device_ai_choose_timeout">ກໍານົດເວລາສໍາລັບຄໍາຕອບ</string>
     <plurals name="on_device_ai_timeout_minutes">
         <item quantity="one">%1$d ນາທີ</item>

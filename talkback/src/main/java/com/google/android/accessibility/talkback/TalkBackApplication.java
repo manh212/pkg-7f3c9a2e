@@ -57,7 +57,7 @@ public class TalkBackApplication extends Application {
     CrashLog.install(this);
 
     // Before anything loads the preferences, so settings from the old app ID are not overwritten.
-    // Only Backtalk's main process imports them, not the notification reply's.
+    // Only Meridian's main process imports them, not the notification reply's.
     String process = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
         ? Application.getProcessName() : null;
     if (MainProcessBootstrapProvider.isMainProcess(

@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -45,7 +45,7 @@ data class TileState(
 
 /**
  * The tiles of the system's quick settings. Android lets only SystemUI bind to apps' tiles, so
- * SandFly reads their state from SystemUI's dump, which needs the DUMP permission and usage access,
+ * Meridian reads their state from SystemUI's dump, which needs the DUMP permission and usage access,
  * and clicks them
  * through Shizuku with `cmd statusbar click-tile`. Both work only for tiles that are in the
  * system's quick settings.
@@ -173,7 +173,7 @@ object Dumpsys {
 
 /**
  * Whether the microphone and camera are blocked by their switches in the system's quick settings.
- * Android tells only system apps, so SandFly reads `dumpsys sensor_privacy`, which needs DUMP.
+ * Android tells only system apps, so Meridian reads `dumpsys sensor_privacy`, which needs DUMP.
  */
 object SensorPrivacy {
   const val MICROPHONE = 1

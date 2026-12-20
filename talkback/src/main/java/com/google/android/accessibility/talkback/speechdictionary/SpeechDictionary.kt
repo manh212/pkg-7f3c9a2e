@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -39,7 +39,7 @@ data class DictionaryEntry(val replacement: Replacement, val app: String = "", v
 /**
  * Settings > Speech > Speech dictionary: text that all speech says differently, such as a word as
  * another word, or a symbol as a space. Entries apply in order, each to the text the one before it
- * left, and those of one app only while that app's window is the last one shown. SandFly's own
+ * left, and those of one app only while that app's window is the last one shown. Meridian's own
  * windows are left as they are, so that the entries are read as written.
  *
  * The replaced text keeps the spans of the text around it, such as its language.
@@ -59,10 +59,10 @@ object SpeechDictionary {
 
   private var ownPackage: String = ""
 
-  // Whether text in SandFly's own windows is changed, as in the notification list.
+  // Whether text in Meridian's own windows is changed, as in the notification list.
   @Volatile private var appliesInOwnWindows: Boolean = false
 
-  /** Sets whether entries apply in SandFly's own windows, which the notification list needs. */
+  /** Sets whether entries apply in Meridian's own windows, which the notification list needs. */
   @JvmStatic
   fun setAppliesInOwnWindows(applies: Boolean) {
     appliesInOwnWindows = applies

@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -32,7 +32,7 @@ import org.robolectric.annotation.Config;
 /**
  * Checks the pure functions behind scrolling ahead of the focused item: whether a page leaves
  * enough of it on screen, whether a measured page can be trusted, and where the next item comes
- * after the focused one scrolled off the list. Mirrors the ScrollAhead cases of SandFly's
+ * after the focused one scrolled off the list. Mirrors the ScrollAhead cases of Meridian's
  * JumpToNextRowTest.
  */
 @RunWith(RobolectricTestRunner.class)
@@ -70,7 +70,7 @@ public final class ScrollAheadTest {
 
   @Test
   public void itemAtTheEdgeLeavesWithAPageNotMeasured() {
-    // SandFly#72: a settings row ending at the bottom of a list 2112 px tall, whose page scrolled
+    // Meridian#72: a settings row ending at the bottom of a list 2112 px tall, whose page scrolled
     // 2120 px.
     Rect list = new Rect(0, 364, 1220, 2476);
     assertFalse(

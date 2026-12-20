@@ -1,4 +1,4 @@
-/* Copyright 2026 SandFly contributors. Licensed under the Apache License, Version 2.0. */
+/* Copyright 2026 Meridian contributors. Licensed under the Apache License, Version 2.0. */
 package com.google.android.accessibility.talkback.interpreters
 
 import android.os.SystemClock
@@ -30,10 +30,10 @@ import org.robolectric.util.ReflectionHelpers.ClassParameter
 
 /** The page scrolling a newly focused card sideways must not replay the old vertical scroll.
  *
- * <p>Meridian adaptation: SandFly calls {@code onManualWebScroll} here, a split entry point that
+ * <p>Meridian adaptation: Meridian calls {@code onManualWebScroll} here, a split entry point that
  * Meridian never ported (no {@code onManualWebScroll} anywhere in the repo). Meridian's
  * {@code onManualScroll} routes web scrolls through {@code onWebScroll} internally, and for this
- * test's inputs the guards SandFly's split applies first (web content, not sideways-only, user
+ * test's inputs the guards Meridian's split applies first (web content, not sideways-only, user
  * scroll) all pass, so the entry point is equivalent.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -118,7 +118,7 @@ class ManualScrollRecoveryCompletionTest {
       ClassParameter.from(Boolean::class.javaPrimitiveType, true))
     assertEquals(if (outcome == WebFocusRecovery.FOUND) 1 else 0, focusCalls)
 
-    // Chrome can scroll a horizontal carousel to show the card SandFly just focused.
+    // Chrome can scroll a horizontal carousel to show the card Meridian just focused.
     // It is not a new user scroll, and must not send focus to a fixed page header.
     interpreter.onManualScroll(scroll(node(true), 30))
     val repeated = ReflectionHelpers.getField<ManualScrollInterpretation?>(interpreter,

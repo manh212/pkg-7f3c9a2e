@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <resources xmlns:tools="http://schemas.android.com/tools" xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
-  <string name="talkback_service_description">Cuando SandFly está activado, proporciona mensajes de voz para que puedas usar el dispositivo sin mirar a la pantalla. Puede resultar útil a personas invidentes o con baja visión.\n\nPara desplazarte por la pantalla con SandFly:\n• Desliza el dedo hacia la derecha o hacia la izquierda para pasar de un elemento a otro.\n• Toca dos veces un elemento para activarlo.\n• Arrastra dos dedos para desplazarte.\n\nPara desactivar SandFly:\n• Toca el interruptor. Aparecerá un contorno. Toca el interruptor dos veces.\n• En el mensaje de confirmación, toca Aceptar. A continuación, toca Aceptar dos veces.</string>
-  <string name="talkback_service_html_description"><![CDATA[Cuando SandFly está activado, tu dispositivo te lee mensajes de voz para que puedas usarlo sin mirar la pantalla. Esta función está pensada para usarse en situaciones en las que no se pueda mirar la pantalla o para personas a quienes les cueste verla.<br><br><b>Cómo usar SandFly</b><br>• Desliza hacia la derecha o hacia la izquierda para pasar de un elemento a otro.<br>• Toca dos veces para activar un elemento.<br>• Arrastra 2 dedos para desplazarte.<br><b>Cómo desactivar SandFly</b><br>1. En Ajustes, toca <b>Usar SandFly</b>. Aparecerá un contorno. Tócalo dos veces.<br>2. En el mensaje de confirmación, toca <b>Detener</b>. Aparecerá un contorno. Tócalo dos veces.]]></string>
+  <string name="talkback_service_description">Cuando Meridian está activado, proporciona mensajes de voz para que puedas usar el dispositivo sin mirar a la pantalla. Puede resultar útil a personas invidentes o con baja visión.\n\nPara desplazarte por la pantalla con Meridian:\n• Desliza el dedo hacia la derecha o hacia la izquierda para pasar de un elemento a otro.\n• Toca dos veces un elemento para activarlo.\n• Arrastra dos dedos para desplazarte.\n\nPara desactivar Meridian:\n• Toca el interruptor. Aparecerá un contorno. Toca el interruptor dos veces.\n• En el mensaje de confirmación, toca Aceptar. A continuación, toca Aceptar dos veces.</string>
+  <string name="talkback_service_html_description"><![CDATA[Cuando Meridian está activado, tu dispositivo te lee mensajes de voz para que puedas usarlo sin mirar la pantalla. Esta función está pensada para usarse en situaciones en las que no se pueda mirar la pantalla o para personas a quienes les cueste verla.<br><br><b>Cómo usar Meridian</b><br>• Desliza hacia la derecha o hacia la izquierda para pasar de un elemento a otro.<br>• Toca dos veces para activar un elemento.<br>• Arrastra 2 dedos para desplazarte.<br><b>Cómo desactivar Meridian</b><br>1. En Ajustes, toca <b>Usar Meridian</b>. Aparecerá un contorno. Tócalo dos veces.<br>2. En el mensaje de confirmación, toca <b>Detener</b>. Aparecerá un contorno. Tócalo dos veces.]]></string>
   <string name="talkback_service_summary">Usa un lector de pantalla para oír los elementos en voz alta</string>
-  <string name="talkback_preferences_title">Ajustes de SandFly</string>
+  <string name="talkback_preferences_title">Ajustes de Meridian</string>
   <string name="tts_preferences_title">Conversión de texto a voz</string>
   <string name="language_options">Idiomas</string>
   <string name="spoken_language">Idioma hablado</string>
@@ -13,7 +13,7 @@
   <string name="label_manager_summary_title">Gestionar etiquetas personalizadas</string>
   <string name="label_manager_package_title">Gestionar etiquetas de %1$s</string>
   <string name="manage_label">Gestionar etiqueta</string>
-  <string name="label_manager_no_packages_message">Actualmente no hay etiquetas personalizadas\n\n<b>Cómo crear una etiqueta personalizada</b>\nVe a una imagen que no tenga etiquetas y añádele una desde el menú de SandFly</string>
+  <string name="label_manager_no_packages_message">Actualmente no hay etiquetas personalizadas\n\n<b>Cómo crear una etiqueta personalizada</b>\nVe a una imagen que no tenga etiquetas y añádele una desde el menú de Meridian</string>
   <string name="label_manager_timestamp_text">Última modificación: %1$s</string>
   <string name="search_mode_cancel">Búsqueda cancelada.</string>
   <string name="notification_type_status_started">Iniciado</string>
@@ -69,7 +69,7 @@
   <string name="summary_pref_allow_frequent_content_change_announcement">Incluye actualizaciones al descargar contenido, seguir indicaciones y más. Si se desactiva, seguirás recibiendo actualizaciones menos frecuentemente.</string>
   <string name="title_pref_explore_by_touch">Exploración táctil</string>
   <string name="title_pref_category_controls">Controles</string>
-  <string name="title_pref_category_reduce_latency_summary">Estos ajustes hacen que SandFly responda más rápido después de tocar la pantalla</string>
+  <string name="title_pref_category_reduce_latency_summary">Estos ajustes hacen que Meridian responda más rápido después de tocar la pantalla</string>
   <string name="reset_latency_settings_title">Restablecer todos los ajustes de latencia</string>
   <string name="title_pref_single_tap">Activar con solo un toque</string>
   <string name="summary_pref_single_tap">Toca una vez un elemento enfocado para activarlo. Es una forma de navegar más rápida que dar dos toques.</string>
@@ -77,7 +77,7 @@
   <string name="pref_punctuation_title">Decir símbolos y signos de puntuación</string>
   <string name="title_pref_category_manage_gestures">Gestos</string>
   <string name="title_pref_manage_labels">Etiquetas personalizadas</string>
-  <string name="title_pref_category_context_menu">Menú de SandFly</string>
+  <string name="title_pref_category_context_menu">Menú de Meridian</string>
   <string name="title_pref_category_selector_menu">Controles de lectura</string>
   <string name="title_pref_category_navigation_menu">Editar opciones de navegación</string>
   <string name="title_pref_manage_keyboard_shortcuts">Combinaciones de teclas</string>
@@ -87,7 +87,7 @@
   <string name="title_pref_show_tos">Términos del Servicio</string>
   <string name="title_pref_show_privacy_policy">Política de privacidad</string>
   <string name="title_pref_category_fingerprint_touch_shortcuts">Gestos de huella digital</string>
-  <string name="title_pref_category_tutorial">Tutorial de SandFly</string>
+  <string name="title_pref_category_tutorial">Tutorial de Meridian</string>
   <string name="title_pref_category_help_no_tutorial">Ayuda</string>
   <string name="title_pref_advanced_settings">Ajustes avanzados</string>
   <string name="reset_gesture_settings_title">Borrar ajustes de gestos</string>
@@ -105,7 +105,7 @@
   <string name="pref_verbosity_preset_change">Se ha activado la verbosidad en %1$s.</string>
   <string name="pref_gesture_set_entry_0">0</string>
   <string name="pref_gesture_set_entry_1">1</string>
-  <string name="keycombo_keymap_changes_instruction_title">Actualiza el mapa de teclas de SandFly</string>
+  <string name="keycombo_keymap_changes_instruction_title">Actualiza el mapa de teclas de Meridian</string>
   <string name="keycombo_keymap_changes_activity_content">Para seguir usando combinaciones de teclas, ve a Ajustes y cambia del mapa de teclas clásico al predeterminado.
       &lt;br&gt;&lt;br&gt;&lt;b&gt;¿En qué se diferencia?&lt;/b&gt;
       &lt;br&gt;&lt;br&gt;&lt;ul&gt;&lt;li&gt;Incluye más acciones de navegación y navegación web.&lt;/li&gt;
@@ -116,9 +116,9 @@
   <string name="keycombo_new_keymap_notification_dialog_negative_button">Ajustes</string>
   <string name="keycombo_new_keymap_notification_dialog_neutral_button">Más información</string>
   <string name="keycombo_new_keymap_notification_dialog_title_for_classic_keymap">El mapa de teclas clásico ya no está disponible</string>
-  <string name="keycombo_new_keymap_notification_dialog_message_for_classic_keymap">Estás usando el mapa de teclas predeterminado de SandFly. También hay un nuevo mapa de teclas mejorado con comandos nuevos. Obtén más información en el Centro de Ayuda o cambia al nuevo mapa en Ajustes.</string>
+  <string name="keycombo_new_keymap_notification_dialog_message_for_classic_keymap">Estás usando el mapa de teclas predeterminado de Meridian. También hay un nuevo mapa de teclas mejorado con comandos nuevos. Obtén más información en el Centro de Ayuda o cambia al nuevo mapa en Ajustes.</string>
   <string name="keycombo_new_keymap_notification_dialog_title_for_default_keymap">Nuevo mapa de teclas disponible</string>
-  <string name="keycombo_new_keymap_notification_dialog_message_for_default_keymap">El nuevo mapa de teclas mejorado de SandFly incluye muchos comandos nuevos. Obtén más información en el Centro de Ayuda o cambia al nuevo mapa en Ajustes.</string>
+  <string name="keycombo_new_keymap_notification_dialog_message_for_default_keymap">El nuevo mapa de teclas mejorado de Meridian incluye muchos comandos nuevos. Obtén más información en el Centro de Ayuda o cambia al nuevo mapa en Ajustes.</string>
   <string name="keycombo_warning_content_description">Más información sobre la tecla modificadora</string>
   <string name="keycombo_menu_category_select_keymap">Mapa de teclas</string>
   <string name="keycombo_menu_select_keymap">Seleccionar un mapa de teclas</string>
@@ -126,7 +126,7 @@
   <string name="keycombo_menu_view_system_keyboard_shortcuts">Ver combinaciones de teclas del sistema</string>
   <string name="keycombo_menu_choose_trigger_modifier">Seleccionar tecla modificadora</string>
   <string name="keycombo_menu_alert_title_trigger_modifier">¿Usar %1$s como tecla modificadora?</string>
-  <string name="keycombo_menu_alert_message_trigger_modifier">SandFly está usando <xliff:g id="current_trigger_modifier" example="Alt">%1$s</xliff:g> como tecla modificadora.</string>
+  <string name="keycombo_menu_alert_message_trigger_modifier">Meridian está usando <xliff:g id="current_trigger_modifier" example="Alt">%1$s</xliff:g> como tecla modificadora.</string>
   <string name="keycombo_menu_alert_button_trigger_modifier">Usar %1$s</string>
   <string name="keycombo_menu_announce_new_trigger_modifier">Se ha cambiado la tecla modificadora a %1$s.</string>
   <string name="keycombo_menu_announce_active_keymap">%1$s ya está activo.</string>
@@ -182,12 +182,12 @@
   <string name="keycombo_menu_other_show_link_list">Mostrar la lista de enlaces</string>
   <string name="keycombo_menu_other_show_control_list">Mostrar lista de controles</string>
   <string name="keycombo_menu_other_show_table_list">Mostrar la lista de tablas</string>
-  <string name="keycombo_menu_other_talkback_context_menu">Mostrar menú de SandFly</string>
+  <string name="keycombo_menu_other_talkback_context_menu">Mostrar menú de Meridian</string>
   <string name="keycombo_menu_other_custom_actions">Mostrar acciones</string>
   <string name="keycombo_menu_other_language_options">Mostrar idiomas instalados</string>
   <string name="keycombo_menu_other_copy_last_spoken_phrase">Copiar la última frase leída</string>
   <string name="keycombo_menu_other_open_tts_settings">Abre los ajustes de la conversión de texto a voz</string>
-  <string name="keycombo_menu_other_open_talkback_settings">Abrir los ajustes de SandFly</string>
+  <string name="keycombo_menu_other_open_talkback_settings">Abrir los ajustes de Meridian</string>
   <string name="keycombo_menu_other_cycle_typing_echo">Eco del ciclo de escritura</string>
   <string name="keycombo_menu_other_show_keyboard_shortcuts_dialog">Mostrar lista de combinaciones de teclas</string>
   <string name="keycombo_menu_category_web">Acciones de navegación web</string>
@@ -286,7 +286,7 @@
   <string name="pref_node_desc_order_title">Orden de los detalles del elemento</string>
   <string name="pref_time_feedback_format_title">Formato de hora</string>
   <string name="title_pref_latency_reduction">Reducir latencia</string>
-  <string name="talkback_latency_reduction_summary">Hace que SandFly responda más rápido después de tocar la pantalla</string>
+  <string name="talkback_latency_reduction_summary">Hace que Meridian responda más rápido después de tocar la pantalla</string>
   <string name="summary_pref_intonation">Anuncia las letras eliminadas con una voz más aguda</string>
   <string name="title_pref_speech_footer">Para cambiar el volumen de accesibilidad desde cualquier pantalla, mantén 1 dedo en la pantalla y pulsa la tecla de subir o bajar volumen.</string>
   <string name="title_pref_vibration">Vibración</string>
@@ -308,11 +308,11 @@
   <string name="title_pref_log_overlay">Habilitar superposición de registros de depuración</string>
   <string name="title_pref_typing_confirmation">Método de escritura</string>
   <string name="title_pref_typing_long_tap_duration">Retraso en la acción de mantener pulsado al escribir</string>
-  <string name="message_pref_touch_explore_latency">Con una latencia más corta, SandFly habla antes después de tocar el teclado.\n\nElige una latencia</string>
+  <string name="message_pref_touch_explore_latency">Con una latencia más corta, Meridian habla antes después de tocar el teclado.\n\nElige una latencia</string>
   <string name="title_pref_auto_image_captioning">Descripciones automáticas</string>
   <string name="title_pref_gemini_settings">Ajustes de Gemini</string>
   <string name="title_pref_gemini_enabled">Comandos de voz de Gemini</string>
-  <string name="title_pref_category_automatic_description_summary">Obtén descripciones de imágenes detalladas generadas por IA al seleccionar \Describir imagen\ en el menú de SandFly.\n\nTambién puedes obtener descripciones automáticas al enfocar una imagen o un icono. Las descripciones automáticas funcionan sin conexión a Internet.</string>
+  <string name="title_pref_category_automatic_description_summary">Obtén descripciones de imágenes detalladas generadas por IA al seleccionar \Describir imagen\ en el menú de Meridian.\n\nTambién puedes obtener descripciones automáticas al enfocar una imagen o un icono. Las descripciones automáticas funcionan sin conexión a Internet.</string>
   <string name="title_pref_icon_detection">Descripciones automáticas de iconos</string>
   <string name="title_pref_image_description">Descripciones automáticas de imágenes</string>
   <string name="title_pref_text_recognition">Descripciones automáticas de texto en imágenes</string>
@@ -344,8 +344,8 @@
   <string name="summary_pref_gemini_support_disabled">Gemini está inhabilitado</string>
   <string name="screen_dimmed">Pantalla oculta</string>
   <string name="screen_brightness_restored">Se muestra la pantalla</string>
-  <string name="screen_dimming_exit_instruction_line1">El servicio de accesibilidad SandFly ha ocultado la pantalla</string>
-  <string name="screen_dimming_exit_instruction_line2">Para cambiarlo, <xliff:g id="gesture" example="tap with 3 fingers">%1$s</xliff:g> para abrir el menú de SandFly, selecciona \"<xliff:g id="menu item" example="show screen">%2$s</xliff:g>\" y, a continuación, toca dos veces.</string>
+  <string name="screen_dimming_exit_instruction_line1">El servicio de accesibilidad Meridian ha ocultado la pantalla</string>
+  <string name="screen_dimming_exit_instruction_line2">Para cambiarlo, <xliff:g id="gesture" example="tap with 3 fingers">%1$s</xliff:g> para abrir el menú de Meridian, selecciona \"<xliff:g id="menu item" example="show screen">%2$s</xliff:g>\" y, a continuación, toca dos veces.</string>
   <string name="shortcut_title_basic_navigation">Navegación básica</string>
   <string name="shortcut_title_system_actions">Acciones del sistema</string>
   <string name="shortcut_title_reading_control">Lectura</string>
@@ -373,7 +373,7 @@
   <string name="shortcut_notifications">Notificaciones</string>
   <string name="shortcut_quick_settings">Ajustes rápidos</string>
   <string name="shortcut_show_custom_actions">Mostrar acciones personalizadas</string>
-  <string name="shortcut_talkback_breakout">Abrir el menú de SandFly</string>
+  <string name="shortcut_talkback_breakout">Abrir el menú de Meridian</string>
   <string name="shortcut_pause_or_resume_feedback">Pausar o reanudar voz</string>
   <string name="shortcut_toggle_voice_feedback">Activar o desactivar la voz</string>
   <string name="shortcut_read_from_top">Leer desde la parte superior</string>
@@ -387,10 +387,10 @@
   <string name="shortcut_perform_click_action">Activar</string>
   <string name="shortcut_perform_double_click_action">Hacer doble clic</string>
   <string name="shortcut_perform_long_click_action">Mantener pulsado</string>
-  <string name="talkback_menu_title">Menú de SandFly</string>
+  <string name="talkback_menu_title">Menú de Meridian</string>
   <string name="talkback_menu_close_button_text">@string/close_string</string>
   <string name="talkback_menu_more_options_text">Verás más opciones de menú tras configurar o desbloquear el dispositivo</string>
-  <string name="talkback_menu_title_content_description">Menú de SandFly. Desliza hacia la derecha para ver las opciones del menú de SandFly.\n\nPara volver al tutorial, desliza 2 dedos hacia la izquierda o la derecha desde el borde de la pantalla.</string>
+  <string name="talkback_menu_title_content_description">Menú de Meridian. Desliza hacia la derecha para ver las opciones del menú de Meridian.\n\nPara volver al tutorial, desliza 2 dedos hacia la izquierda o la derecha desde el borde de la pantalla.</string>
   <string name="shortcut_show_language_options">Cambiar el idioma hablado</string>
   <string name="shortcut_select_next_setting">Control de lectura siguiente</string>
   <string name="shortcut_select_previous_setting">Control de lectura anterior</string>
@@ -464,7 +464,7 @@
   <string name="title_show_screen_search">Búsqueda directa</string>
   <string name="title_show_voice_commands">Comandos de voz</string>
   <string name="title_show_keyboard_shortcuts">Combinaciones de teclas</string>
-  <string name="talkback_show_talkback_settings">Ajustes de SandFly</string>
+  <string name="talkback_show_talkback_settings">Ajustes de Meridian</string>
   <string name="title_granularity_default">Navegación predeterminada</string>
   <string name="title_action_dismiss">Cerrar</string>
   <string name="title_action_expand">Mostrar</string>
@@ -482,15 +482,15 @@
   <string name="summary_granularity">Lee por caracteres, palabras, líneas y más</string>
   <string name="summary_read_from_top">Lee todos los elementos que aparecen en la pantalla empezando por la parte superior</string>
   <string name="summary_read_from_current">Lee todos los elementos que aparecen en la pantalla a partir del elemento enfocado</string>
-  <string name="summary_copy_last_spoken_phrase">Copia en el portapapeles la última frase que ha leído SandFly para que puedas pegar el texto</string>
-  <string name="summary_spell_last_spoken_phrase">Deletrea las palabras de la última frase que ha leído SandFly</string>
-  <string name="summary_repeat_last_spoken_phrase">Reproduce de nuevo la última frase que ha leído SandFly</string>
+  <string name="summary_copy_last_spoken_phrase">Copia en el portapapeles la última frase que ha leído Meridian para que puedas pegar el texto</string>
+  <string name="summary_spell_last_spoken_phrase">Deletrea las palabras de la última frase que ha leído Meridian</string>
+  <string name="summary_repeat_last_spoken_phrase">Reproduce de nuevo la última frase que ha leído Meridian</string>
   <string name="summary_perform_screen_search">Escribe un término de búsqueda para encontrar el texto en la pantalla</string>
-  <string name="summary_voice_commands">Controla SandFly con la voz</string>
+  <string name="summary_voice_commands">Controla Meridian con la voz</string>
   <string name="summary_show_hide_screen">Oculta la pantalla para que nadie pueda verla cuando estés en espacios públicos. Puedes hacer que la pantalla vuelva a su estado normal después de ocultarla.</string>
   <string name="summary_control_speak_time">Cambia si quieres que se diga la hora en voz alta cuando enciendas la pantalla</string>
   <string name="summary_show_keyboard_shortcuts_preferences">Abre la lista de combinaciones de teclas</string>
-  <string name="summary_talkback_preferences">Abre los ajustes de SandFly</string>
+  <string name="summary_talkback_preferences">Abre los ajustes de Meridian</string>
   <string name="summary_system_actions">Accede a todas las aplicaciones y a los ajustes rápidos</string>
   <string name="summary_tts_settings">Abre los ajustes de la conversión de texto a voz</string>
   <string name="not_editable">No editable</string>
@@ -530,21 +530,21 @@
   <string name="summary_row">Pasa de una fila a otra en una tabla</string>
   <string name="summary_column">Pasa de una columna a otra en una tabla</string>
   <string name="summary_granularity_default">Lee los elementos de uno en uno</string>
-  <string name="summary_speech_rate">Cambia la velocidad de lectura de SandFly</string>
+  <string name="summary_speech_rate">Cambia la velocidad de lectura de Meridian</string>
   <string name="summary_selector_menu_verbosity">Cambia si las teclas, las sugerencias y más se leen en voz alta</string>
   <string name="summary_selector_menu_punctuation">Cambia si la puntuación y los símbolos se dictan</string>
   <string name="summary_language">Cambia a un idioma de conversión de texto a voz disponible</string>
   <string name="summary_sound_feedback">Suenan efectos de sonido mientras navegas (como pitidos para confirmar acciones)</string>
   <string name="summary_vibration_feedback">Activa vibraciones para acciones como seleccionar un elemento. No afecta a las vibraciones de las aplicaciones o del sistema.</string>
   <string name="summary_hide_screen">Oculta la pantalla para que nadie pueda verla</string>
-  <string name="summary_audio_ducking">Baja el volumen del audio que se esté reproduciendo cuando SandFly hable</string>
+  <string name="summary_audio_ducking">Baja el volumen del audio que se esté reproduciendo cuando Meridian hable</string>
   <string name="summary_support_scroll_seq">Desplázate hacia adelante o hacia atrás</string>
   <string name="summary_support_change_a11y_volume">Sube o baja el volumen de accesibilidad</string>
   <string name="summary_screen_overview">Resume la pantalla con botones de acción</string>
   <string name="summary_screen_overview_no_actions">Escucha un resumen del contenido de la pantalla</string>
   <string name="summary_image_caption">Explica el texto y los iconos de una imagen seleccionada</string>
   <string name="summary_typo_suggestions">Se muestra cuando el cursor está sobre un error tipográfico</string>
-  <string name="summary_cache_keyboard_keys">SandFly precarga los anuncios para reducir la latencia al escribir</string>
+  <string name="summary_cache_keyboard_keys">Meridian precarga los anuncios para reducir la latencia al escribir</string>
   <string name="summary_cache_keyboard_keys_disabled">Usa Conversión de texto a voz de Google para usar esta función</string>
   <string name="title_pref_shortcut_up">Desliza hacia arriba</string>
   <string name="title_pref_shortcut_up_xr">Palma no dominante hacia ti, pellizcar y deslizar hacia arriba</string>
@@ -644,7 +644,7 @@
   <string name="label_dialog_text">Introduce el texto que quieras utilizar como etiqueta de este elemento\nNombre interno: %1$s</string>
   <string name="label_dialog_edit_hint">Texto de la etiqueta</string>
   <string name="label_import">Importar etiquetas personalizadas</string>
-  <string name="label_import_dialog_title">Importar etiquetas personalizadas a SandFly</string>
+  <string name="label_import_dialog_title">Importar etiquetas personalizadas a Meridian</string>
   <string name="label_import_dialog_message">Elige si quieres anular o saltar las etiquetas en caso de conflicto</string>
   <string name="label_import_dialog_skip">Saltar</string>
   <string name="label_import_dialog_override">Anular</string>
@@ -657,7 +657,7 @@
   <string name="label_choose_app_to_import">Elegir una aplicación para importar etiquetas:</string>
   <string name="label_choose_app_to_export">Selecciona una aplicación para exportar etiquetas:</string>
   <string name="dialog_title_dim_screen">¿Ocultar la pantalla?</string>
-  <string name="dialog_message_dim_screen">Se apagará la pantalla para mejorar la privacidad. Es posible que siga mostrándose parte del contenido, como mensajes para volver a encender la pantalla o menús de funciones de accesibilidad como SandFly.</string>
+  <string name="dialog_message_dim_screen">Se apagará la pantalla para mejorar la privacidad. Es posible que siga mostrándose parte del contenido, como mensajes para volver a encender la pantalla o menús de funciones de accesibilidad como Meridian.</string>
   <string name="button_disable_all_events">Inhabilitar todo</string>
   <string name="button_enable_all_events">Habilitar todo</string>
   <string name="dialog_title_disable_exploration">¿Quieres inhabilitar la exploración táctil?</string>
@@ -674,7 +674,7 @@
   <string name="dialog_title_diagnosis_mode">¿Habilitar el modo de diagnóstico?</string>
   <string name="dialog_message_diagnosis_mode">El modo de diagnóstico ayuda en la depuración.  En este modo se usa el toque con 4 dedos para capturar el contenido de la pantalla y enviarlo a los registros del sistema.  El contenido de la pantalla puede incluir información personal. \n\n ¿Quieres habilitar el modo de diagnóstico?</string>
   <string name="title_request_phone_permission">¿Permitir acceso al teléfono?</string>
-  <string name="message_request_phone_permission">Con esta opción, SandFly reduce los avisos que recibes cuando estás en una llamada</string>
+  <string name="message_request_phone_permission">Con esta opción, Meridian reduce los avisos que recibes cuando estás en una llamada</string>
   <string name="continue_button">Continuar</string>
   <string name="links">Enlaces</string>
   <string name="start_of_page">Este es el primer %1$s</string>
@@ -729,7 +729,7 @@
   <string name="title_pref_selector_audio_focus">Autosilenciado de fondo</string>
   <string name="title_pref_support_scroll_seq">Desplazarse</string>
   <string name="title_pref_a11y_volume">Volumen de accesibilidad</string>
-  <string name="message_pref_touch_focus_latency">Con una latencia más corta, SandFly habla antes después de tocar la pantalla</string>
+  <string name="message_pref_touch_focus_latency">Con una latencia más corta, Meridian habla antes después de tocar la pantalla</string>
   <string name="message_pref_typing_method_prefix">Para que haya el menor retraso al escribir, elige \"Mantener pulsada una tecla para seleccionarla y levantar el dedo\"</string>
   <string name="title_pref_talkback_speech_rate">Velocidad de la voz</string>
   <string name="title_pref_selector_adjustable_widget_slider">Ajustar control deslizante</string>
@@ -758,13 +758,13 @@
   <string name="msg_matches_found">{matches,plural, =0{No hay coincidencias en esta pantalla}=1{# coincidencia}other{# coincidencias}}</string>
   <string name="msg_no_matches">No hay coincidencias en esta pantalla</string>
   <string name="dialog_title_continuous_reading_mode">Cómo funciona la lectura continua</string>
-  <string name="dialog_message_continuous_reading_mode">Después de seleccionar Leer desde la parte superior o Leer a partir del elemento enfocado, aún puedes desplazarte al elemento anterior o siguiente mientras se lee el texto. De esta forma, puedes volver atrás o saltar contenido fácilmente.\n\nPara ajustar el volumen de SandFly mientras suena, pulsa el botón de subir o bajar volumen.</string>
+  <string name="dialog_message_continuous_reading_mode">Después de seleccionar Leer desde la parte superior o Leer a partir del elemento enfocado, aún puedes desplazarte al elemento anterior o siguiente mientras se lee el texto. De esta forma, puedes volver atrás o saltar contenido fácilmente.\n\nPara ajustar el volumen de Meridian mientras suena, pulsa el botón de subir o bajar volumen.</string>
   <string name="always_show_this_message_label">Mostrar siempre este mensaje</string>
-  <string name="dialog_title_voice_commands">Controla SandFly con comandos de voz</string>
-  <string name="dialog_message_voice_commands">Por ejemplo, puedes decir esto:\n\n• Copiar\n• Leer a partir del elemento enfocado\n• Buscar [guardar]\n• Hablar [más rápido]\n• Ajustes de SandFly\n\nDi \"<xliff:g example="help" id="voice_help_cmd">%1$s</xliff:g>\" para consultar todos los comandos de voz</string>
+  <string name="dialog_title_voice_commands">Controla Meridian con comandos de voz</string>
+  <string name="dialog_message_voice_commands">Por ejemplo, puedes decir esto:\n\n• Copiar\n• Leer a partir del elemento enfocado\n• Buscar [guardar]\n• Hablar [más rápido]\n• Ajustes de Meridian\n\nDi \"<xliff:g example="help" id="voice_help_cmd">%1$s</xliff:g>\" para consultar todos los comandos de voz</string>
   <string name="start_voice_command">Usar comandos de voz</string>
-  <string name="dialog_title_pass_through_mode">Obviar los gestos de SandFly para usar los gestos del sistema</string>
-  <string name="dialog_message_pass_through_mode">Cuando oigas un sonido, podrás utilizar un gesto de paso, que son gestos del sistema que no son compatibles con SandFly.</string>
+  <string name="dialog_title_pass_through_mode">Obviar los gestos de Meridian para usar los gestos del sistema</string>
+  <string name="dialog_message_pass_through_mode">Cuando oigas un sonido, podrás utilizar un gesto de paso, que son gestos del sistema que no son compatibles con Meridian.</string>
   <string name="dialog_title_voice_input_download">Actualiza Gboard para usar la entrada de voz</string>
   <string name="dialog_message_voice_input_download">Ahora, al tocar dos veces con dos dedos, se puede activar la entrada de voz siempre que Gboard esté activo. Para usar este gesto, actualiza Gboard a la versión más reciente.</string>
   <string name="label_update_gboard">Actualizar en Google Play</string>
@@ -777,7 +777,7 @@
   <string name="screen_search_hint_type_search_controls">Buscar en controles</string>
   <string name="screen_search_hint_type_search_tables">Buscar en tablas</string>
   <string name="talkback_notification_channel_name">@string/talkback_label</string>
-  <string name="talkback_notification_channel_description">Canal de notificación de SandFly</string>
+  <string name="talkback_notification_channel_description">Canal de notificación de Meridian</string>
   <string name="speech_pitch_maximum">Tono de voz más agudo disponible</string>
   <string name="speech_pitch_minimum">Tono de voz más grave disponible</string>
   <string name="reset_speech_rate_and_pitch">Restablecer velocidad y tono de la voz</string>
@@ -791,12 +791,12 @@
   <string name="adjust_granularity_hint">%1$s para que se lea por %2$s</string>
   <string name="adjust_typo_hint">%1$s para ver las sugerencias.</string>
   <string name="use_action_hint">Toca dos veces para realizar la acción</string>
-  <string name="no_adjust_setting_gesture">Para usarlo, ve a los ajustes de SandFly y añade el gesto de <xliff:g example="selected setting next action">%1$s</xliff:g></string>
-  <string name="no_navigate_typo_gesture">Para usar esta función, ve a los ajustes de SandFly y añade un gesto para el corrector ortográfico</string>
+  <string name="no_adjust_setting_gesture">Para usarlo, ve a los ajustes de Meridian y añade el gesto de <xliff:g example="selected setting next action">%1$s</xliff:g></string>
+  <string name="no_navigate_typo_gesture">Para usar esta función, ve a los ajustes de Meridian y añade un gesto para el corrector ortográfico</string>
   <string name="use_spelling_suggestion_hint">Toca dos veces para reemplazar el texto</string>
   <string name="screen_search_keyword_hint">la palabra clave es %1$s</string>
-  <string name="screen_search_no_keyword_hint">Aún no hay palabras clave. Para iniciar una nueva búsqueda, mantén pulsado con tres dedos o abre Búsqueda Directa desde el menú de SandFly.</string>
-  <string name="screen_search_no_keyword_hint_pre_r">Aún no hay palabras clave. Para iniciar una nueva búsqueda, desliza hacia la izquierda y luego hacia abajo, o abre Búsqueda Directa desde el menú de SandFly.</string>
+  <string name="screen_search_no_keyword_hint">Aún no hay palabras clave. Para iniciar una nueva búsqueda, mantén pulsado con tres dedos o abre Búsqueda Directa desde el menú de Meridian.</string>
+  <string name="screen_search_no_keyword_hint_pre_r">Aún no hay palabras clave. Para iniciar una nueva búsqueda, desliza hacia la izquierda y luego hacia abajo, o abre Búsqueda Directa desde el menú de Meridian.</string>
   <string name="suggestions_window_available">Hay sugerencias disponibles</string>
   <string name="suggestions_window_available_with_gesture">Hay sugerencias disponibles. Para acceder, %1$s.</string>
   <string name="heads_up_window_available">Notificación disponible</string>
@@ -810,25 +810,25 @@
   <string name="training_finish_button">Finalizar</string>
   <string name="training_navigate_up">Desplazarse hacia arriba</string>
   <string name="training_tip">Consejo</string>
-  <string name="tv_training_overview_step_title">Cómo funciona SandFly</string>
-  <string name="tv_training_overview_step_summary">SandFly es un lector de pantalla basado en TalkBack de Google. Lee en voz alta el texto de la pantalla y te ofrece mensajes de voz para que puedas usar el dispositivo sin mirarla.\n\nSi SandFly está activado, el elemento que selecciones de la pantalla se leerá en voz alta, a veces con información o contexto adicionales.\n\nPulsa Seleccionar para continuar. El botón Seleccionar está situado en el centro de la cruceta. Es el botón grande y circular de la parte superior del mando.</string>
+  <string name="tv_training_overview_step_title">Cómo funciona Meridian</string>
+  <string name="tv_training_overview_step_summary">Meridian es un lector de pantalla basado en TalkBack de Google. Lee en voz alta el texto de la pantalla y te ofrece mensajes de voz para que puedas usar el dispositivo sin mirarla.\n\nSi Meridian está activado, el elemento que selecciones de la pantalla se leerá en voz alta, a veces con información o contexto adicionales.\n\nPulsa Seleccionar para continuar. El botón Seleccionar está situado en el centro de la cruceta. Es el botón grande y circular de la parte superior del mando.</string>
   <string name="tv_training_remote_step_title">Utilizar el mando a distancia</string>
   <string name="tv_training_remote_step_summary">Muévete por la pantalla con el botón direccional en forma de círculo que se encuentra en la parte superior del mando. Para seleccionar un elemento, pulsa el centro del botón direccional, en la parte superior del mando.\n\nEn la segunda fila a la izquierda, tienes el botón para volver atrás. A la derecha está el botón del Asistente de voz.\n\nEn la tercera fila a la izquierda, tienes el botón de inicio. A la derecha está el botón Silenciar.\n\nEn la cuarta fila a la izquierda, tienes el acceso directo a YouTube. A la derecha está el acceso directo a Netflix.\n\nEn la fila de abajo del todo hay dos botones pequeños. El izquierdo es el botón de encendido. El derecho abre el menú de entrada de la televisión.\n\nLos botones de volumen se encuentran en el lado derecho del mando.\n\nPulsa Seleccionar para continuar.</string>
-  <string name="tv_training_shortcut_step_title">Acceso directo a SandFly</string>
-  <string name="tv_training_shortcut_step_summary">Para acceder al acceso directo de SandFly, pulsa el botón de dirección hacia abajo y el botón para volver atrás al mismo tiempo y mantenlos pulsados durante 3 segundos. Con esta acción se activa o desactiva SandFly.\n\nTambién puedes usar este acceso directo desde los ajustes de tu televisión.\n\nPulsa Seleccionar para continuar.</string>
-  <string name="new_feature_in_talkback_title">Funciones nuevas en SandFly</string>
+  <string name="tv_training_shortcut_step_title">Acceso directo a Meridian</string>
+  <string name="tv_training_shortcut_step_summary">Para acceder al acceso directo de Meridian, pulsa el botón de dirección hacia abajo y el botón para volver atrás al mismo tiempo y mantenlos pulsados durante 3 segundos. Con esta acción se activa o desactiva Meridian.\n\nTambién puedes usar este acceso directo desde los ajustes de tu televisión.\n\nPulsa Seleccionar para continuar.</string>
+  <string name="new_feature_in_talkback_title">Funciones nuevas en Meridian</string>
   <string name="exit_tutorial_title">¿Has terminado el tutorial?</string>
-  <string name="exit_tutorial_content">Puedes volver al tutorial cuando quieras en los ajustes de SandFly.</string>
-  <string name="exit_onboarding_content">Puedes volver a consultar las nuevas funciones cuando quieras en los ajustes de SandFly.</string>
+  <string name="exit_tutorial_content">Puedes volver al tutorial cuando quieras en los ajustes de Meridian.</string>
+  <string name="exit_onboarding_content">Puedes volver a consultar las nuevas funciones cuando quieras en los ajustes de Meridian.</string>
   <string name="keep_reviewing_tutorial_button">Continuar el tutorial</string>
-  <string name="welcome_to_updated_talkback_title">Te damos la bienvenida a la versión actualizada de SandFly</string>
+  <string name="welcome_to_updated_talkback_title">Te damos la bienvenida a la versión actualizada de Meridian</string>
   <string name="navigation_heading">Navegación</string>
   <string name="setting_selector_heading">Controles de lectura</string>
   <string name="new_shortcut_gesture_pause_or_play_media_text">Para pausar o reproducir contenido multimedia en una aplicación de vídeo o música, tócalo dos veces con dos dedos. Pruébalo ahora.</string>
   <string name="new_shortcut_gesture_pause_or_play_media_subtext">Es posible que, en otras aplicaciones, ese gesto se utilice para otras acciones, como responder o finalizar una llamada. Puede que el gesto no pueda usarse en todas las aplicaciones.</string>
   <string name="new_shortcut_gesture_pause_media_announcement">Contenido multimedia pausado o reproduciéndose. Por lo general, así puedes pausar o reanudar el vídeo o la canción que se esté reproduciendo. Desliza el dedo hacia la derecha para continuar.</string>
-  <string name="new_shortcut_gesture_stop_speech_text">Para evitar temporalmente que SandFly hable, toca la pantalla con dos dedos.</string>
-  <string name="new_shortcut_gesture_stop_speech_announcement">Voz de SandFly silenciada. Normalmente, esta acción detiene la frase que SandFly está diciendo. Desliza el dedo hacia la derecha para continuar.</string>
+  <string name="new_shortcut_gesture_stop_speech_text">Para evitar temporalmente que Meridian hable, toca la pantalla con dos dedos.</string>
+  <string name="new_shortcut_gesture_stop_speech_announcement">Voz de Meridian silenciada. Normalmente, esta acción detiene la frase que Meridian está diciendo. Desliza el dedo hacia la derecha para continuar.</string>
   <string name="new_shortcut_gesture_copy_text_text">Para copiar texto, tócalo dos veces con tres dedos.</string>
   <string name="new_shortcut_gesture_copy_text_announcement">Texto copiado. Normalmente se copia el texto seleccionado. Desliza el dedo hacia la derecha para continuar.</string>
   <string name="new_shortcut_gesture_paste_text_text">Para pegar texto, toca la pantalla tres veces con tres dedos.</string>
@@ -838,27 +838,27 @@
   <string name="new_shortcut_gesture_selection_mode_text">Para iniciar o finalizar el modo de selección de texto, toca dos veces y mantén pulsada la pantalla con dos dedos.</string>
   <string name="new_shortcut_gesture_selection_mode_on_announcement">Modo de selección activado o desactivado. Por lo general, así puedes iniciar o detener el modo de selección de texto cuando estás en un campo de entrada. Desliza el dedo hacia la derecha para continuar.</string>
   <string name="new_shortcut_gesture_reading_menu_text">Para utilizar los controles de lectura, desliza tres dedos hacia la izquierda o la derecha. También puedes deslizar tres dedos hacia arriba o abajo.</string>
-  <string name="new_shortcut_gesture_note">Nota: Como has personalizado algunos gestos, es posible que esta información no sea precisa. Puedes consultar tus gestos en los ajustes de SandFly.</string>
-  <string name="welcome_to_android11_text">Se han añadido gestos nuevos para que usar SandFly sea más fácil y rápido.\n\nPuedes probarlos en esta pantalla. Puedes consultar de nuevo esta información en cualquier momento en los ajustes de SandFly.</string>
-  <string name="new_gesture_notification_title">Gestos nuevos en SandFly</string>
-  <string name="new_gesture_notification_content">Toca esta opción para aprender a utilizar SandFly más rápido con los gestos nuevos.</string>
+  <string name="new_shortcut_gesture_note">Nota: Como has personalizado algunos gestos, es posible que esta información no sea precisa. Puedes consultar tus gestos en los ajustes de Meridian.</string>
+  <string name="welcome_to_android11_text">Se han añadido gestos nuevos para que usar Meridian sea más fácil y rápido.\n\nPuedes probarlos en esta pantalla. Puedes consultar de nuevo esta información en cualquier momento en los ajustes de Meridian.</string>
+  <string name="new_gesture_notification_title">Gestos nuevos en Meridian</string>
+  <string name="new_gesture_notification_content">Toca esta opción para aprender a utilizar Meridian más rápido con los gestos nuevos.</string>
   <string name="dump_node_tree_description">El árbol de nodos se ha incluido en los registros.</string>
   <string name="report_gesture_description">Estos son los gestos que has realizado últimamente. Indica qué gesto no funciona bien y cómo debería ser.</string>
-  <string name="update_welcome_talkback_16.1">Esta actualización de SandFly incluye compatibilidad con Describir pantalla en más idiomas y otras mejoras de calidad que facilitan el uso de SandFly.\n\nObtendrás más información sobre estos cambios en las siguientes pantallas.\n\nPuedes volver a consultar esta información cuando quieras en Ajustes de SandFly &gt; Funciones nuevas en SandFly.</string>
-  <string name="update_welcome_talkback_16.1_tts">Esta actualización de SandFly incluye compatibilidad con Describir pantalla en más idiomas y otras mejoras de calidad que facilitan el uso de SandFly.\n\nObtendrás más información sobre estos cambios en las siguientes pantallas.\n\nPuedes volver a consultar esta información cuando quieras en Ajustes de SandFly y, a continuación, Funciones nuevas en SandFly.</string>
+  <string name="update_welcome_talkback_16.1">Esta actualización de Meridian incluye compatibilidad con Describir pantalla en más idiomas y otras mejoras de calidad que facilitan el uso de Meridian.\n\nObtendrás más información sobre estos cambios en las siguientes pantallas.\n\nPuedes volver a consultar esta información cuando quieras en Ajustes de Meridian &gt; Funciones nuevas en Meridian.</string>
+  <string name="update_welcome_talkback_16.1_tts">Esta actualización de Meridian incluye compatibilidad con Describir pantalla en más idiomas y otras mejoras de calidad que facilitan el uso de Meridian.\n\nObtendrás más información sobre estos cambios en las siguientes pantallas.\n\nPuedes volver a consultar esta información cuando quieras en Ajustes de Meridian y, a continuación, Funciones nuevas en Meridian.</string>
   <string name="shortcut_for_dictation_title">Acceso directo para Escribir por voz</string>
   <string name="shortcut_for_dictation_content">Ahora, cuando uses Gboard, puedes tocar dos veces con dos dedos para iniciar o detener Escribir por voz.
 &lt;br&gt;
 &lt;br&gt;Asegúrate de tener la última versión de &lt;a href=\"https://play.google.com/store/apps/details?id=com.google.android.inputmethod.latin\"&gt;Gboard de Google Play&lt;/a&gt;.</string>
   <string name="shortcut_for_dictation_content_without_google_play">Ahora, cuando Gboard esté en pantalla, puedes tocar dos veces con dos dedos para iniciar el dictado y, después, volver a tocar dos veces con dos dedos para detenerlo.</string>
   <string name="announcing_text_formatting_title">Anunciar el formato del texto</string>
-  <string name="announcing_text_formatting_header">Ahora SandFly puede anunciar cambios en el formato del texto, como negrita, cursiva y color. Para empezar:</string>
-  <string name="announcing_text_formatting_option1">Selecciona el elemento con formato, abre el menú de SandFly y luego selecciona \"Describir formato de texto\", o bien...</string>
+  <string name="announcing_text_formatting_header">Ahora Meridian puede anunciar cambios en el formato del texto, como negrita, cursiva y color. Para empezar:</string>
+  <string name="announcing_text_formatting_option1">Selecciona el elemento con formato, abre el menú de Meridian y luego selecciona \"Describir formato de texto\", o bien...</string>
   <string name="announcing_text_formatting_option2">Añade un control de lectura para el formato de texto que active o desactive el anuncio de los cambios de formato.</string>
   <string name="announcing_text_formatting_middle">Cuando quieras probarlo, aquí tienes un ejemplo de texto con formato:</string>
   <string name="announcing_text_formatting_tail">Si quieres cambiar cómo se anuncia el texto con formato, ve a %1$s.</string>
-  <string name="text_formatting_options_settings_path">Ajustes de SandFly &gt; Verbosidad &gt; Opciones de formato del texto</string>
-  <string name="text_formatting_options_settings_path_tts">Ajustes de SandFly, Verbosidad y, a continuación, Opciones de formato del texto</string>
+  <string name="text_formatting_options_settings_path">Ajustes de Meridian &gt; Verbosidad &gt; Opciones de formato del texto</string>
+  <string name="text_formatting_options_settings_path_tts">Ajustes de Meridian, Verbosidad y, a continuación, Opciones de formato del texto</string>
   <string name="announcing_text_formatiing_sample">Este texto está en &lt;b&gt;negrita&lt;/b&gt;,
 &lt;br&gt;mientras que este está &lt;u&gt;subrayado&lt;/u&gt;.&lt;br&gt;
 &lt;br&gt;&lt;span style=\"background-color:#f08080;\"&gt;Las rosas son rojas&lt;/span&gt;, todo un clásico.
@@ -869,33 +869,33 @@
 &lt;br&gt;
 &lt;br&gt;Los colores pueden ser llamativos,
 &lt;br&gt;desde el &lt;font color=\"#db372d\"&gt;rojo vivo&lt;/font&gt; hasta el &lt;font color=\"#128937\"&gt;verde hoja&lt;/font&gt;.</string>
-  <string name="update_welcome_talkback_16.2">Esta actualización de SandFly incluye un nuevo mapa de teclas mejorado para teclados físicos, compatibilidad con anuncios de formato de texto y una distribución rediseñada de los ajustes, además de otras mejoras para que SandFly sea más fácil de usar.\n\nObtendrás más información sobre estos cambios en las pantallas siguientes.\n\nPuedes volver a consultar esta información cuando quieras en Ajustes de SandFly &gt; Funciones nuevas en SandFly.</string>
-  <string name="update_welcome_talkback_16.2_tts">Esta actualización de SandFly incluye un nuevo mapa de teclas mejorado para teclados físicos, compatibilidad con anuncios de formato de texto y una distribución rediseñada de los ajustes, además de otras mejoras para que SandFly sea más fácil de usar.\n\nObtendrás más información sobre estos cambios en las pantallas siguientes.\n\nPuedes volver a consultar esta información cuando quieras en Ajustes de SandFly y, a continuación, Funciones nuevas en SandFly.</string>
+  <string name="update_welcome_talkback_16.2">Esta actualización de Meridian incluye un nuevo mapa de teclas mejorado para teclados físicos, compatibilidad con anuncios de formato de texto y una distribución rediseñada de los ajustes, además de otras mejoras para que Meridian sea más fácil de usar.\n\nObtendrás más información sobre estos cambios en las pantallas siguientes.\n\nPuedes volver a consultar esta información cuando quieras en Ajustes de Meridian &gt; Funciones nuevas en Meridian.</string>
+  <string name="update_welcome_talkback_16.2_tts">Esta actualización de Meridian incluye un nuevo mapa de teclas mejorado para teclados físicos, compatibilidad con anuncios de formato de texto y una distribución rediseñada de los ajustes, además de otras mejoras para que Meridian sea más fácil de usar.\n\nObtendrás más información sobre estos cambios en las pantallas siguientes.\n\nPuedes volver a consultar esta información cuando quieras en Ajustes de Meridian y, a continuación, Funciones nuevas en Meridian.</string>
   <string name="new_settings_layout_title">Nueva distribución de ajustes</string>
   <string name="new_settings_layout_text">Los grupos de ajustes se han actualizado para que las funciones sean más fáciles de encontrar. También hay disponibles nuevas categorías de ajustes, como los ajustes del teclado.</string>
   <string name="split_tap_everywhere_title">Toque dividido en cualquier lugar</string>
   <string name="split_tap_everywhere_text">Ahora, puedes usar el toque dividido en cualquier lugar para activar elementos, incluso sin usar el teclado. Para usarlo, explora la pantalla con un dedo y, sin levantar el primer dedo, toca la pantalla con otro dedo para activar el elemento enfocado.</string>
   <string name="keyboard_enhanced_keymap_title">Teclado: mapa de teclas mejorado</string>
-  <string name="keyboard_enhanced_keymap_text">SandFly ahora tiene un mapa de teclas mejorado para teclados físicos, con una variedad de comandos y combinaciones de teclas nuevos. Esta mejora incluye un modo de navegación para desplazarse por la Web de forma más eficiente, lo que agiliza la navegación y la interacción a los usuarios de SandFly que dependen de teclados físicos. Puedes cambiar al mapa de teclas mejorado en <xliff:g id="settings_path">%1$s</xliff:g>.\n\nCon una pantalla braille, también puedes usar nuevas combinaciones de teclas del modo de navegación para desplazarte por el contenido directamente desde la pantalla braille. Algunas combinaciones de teclas de la pantalla braille se han modificado para adaptarse a este cambio. Puedes ver una lista de todas las combinaciones de teclas de la pantalla braille en <xliff:g id="braille_display_settings_path">%2$s</xliff:g>.</string>
-  <string name="keyboard_shortcuts_link">Ajustes de SandFly &gt; Combinaciones de teclas</string>
-  <string name="keyboard_shortcuts_link_tts">Ajustes de SandFly y, a continuación, Combinaciones de teclas</string>
+  <string name="keyboard_enhanced_keymap_text">Meridian ahora tiene un mapa de teclas mejorado para teclados físicos, con una variedad de comandos y combinaciones de teclas nuevos. Esta mejora incluye un modo de navegación para desplazarse por la Web de forma más eficiente, lo que agiliza la navegación y la interacción a los usuarios de Meridian que dependen de teclados físicos. Puedes cambiar al mapa de teclas mejorado en <xliff:g id="settings_path">%1$s</xliff:g>.\n\nCon una pantalla braille, también puedes usar nuevas combinaciones de teclas del modo de navegación para desplazarte por el contenido directamente desde la pantalla braille. Algunas combinaciones de teclas de la pantalla braille se han modificado para adaptarse a este cambio. Puedes ver una lista de todas las combinaciones de teclas de la pantalla braille en <xliff:g id="braille_display_settings_path">%2$s</xliff:g>.</string>
+  <string name="keyboard_shortcuts_link">Ajustes de Meridian &gt; Combinaciones de teclas</string>
+  <string name="keyboard_shortcuts_link_tts">Ajustes de Meridian y, a continuación, Combinaciones de teclas</string>
   <string name="keyboard_smart_browse_mode_title">Teclado: modo de navegación inteligente</string>
-  <string name="keyboard_smart_browse_mode_text">El modo de navegación inteligente de SandFly desactiva el modo de navegación en un campo de edición para ayudarte a escribir con un teclado físico cuando navegas por la Web. Después, se vuelve a activar cuando pasas a un campo que no se puede editar en la Web para que puedas seguir navegando de forma eficiente. Puedes activar o desactivar el modo de navegación inteligente en <xliff:g id="settings_path">%1$s</xliff:g>.</string>
-  <string name="advanced_settings_link">Ajustes de SandFly &gt; Ajustes avanzados</string>
-  <string name="advanced_settings_link_tts">Ajustes de SandFly y, a continuación, Ajustes avanzados</string>
+  <string name="keyboard_smart_browse_mode_text">El modo de navegación inteligente de Meridian desactiva el modo de navegación en un campo de edición para ayudarte a escribir con un teclado físico cuando navegas por la Web. Después, se vuelve a activar cuando pasas a un campo que no se puede editar en la Web para que puedas seguir navegando de forma eficiente. Puedes activar o desactivar el modo de navegación inteligente en <xliff:g id="settings_path">%1$s</xliff:g>.</string>
+  <string name="advanced_settings_link">Ajustes de Meridian &gt; Ajustes avanzados</string>
+  <string name="advanced_settings_link_tts">Ajustes de Meridian y, a continuación, Ajustes avanzados</string>
   <string name="keyboard_tutorial_title">Tutorial del teclado</string>
-  <string name="keyboard_tutorial_text">SandFly ahora incluye un tutorial del teclado, diseñado para ayudarte a aprender las combinaciones de teclas y los comandos del mapa de teclas mejorado al usar un teclado físico. Para acceder al tutorial, ve a <xliff:g id="settings_path">%1$s</xliff:g>.</string>
-  <string name="tutorial_link">Ajustes de SandFly &gt; Tutorial de SandFly</string>
-  <string name="tutorial_link_tts">Ajustes de SandFly y, a continuación, Tutorial de SandFly</string>
+  <string name="keyboard_tutorial_text">Meridian ahora incluye un tutorial del teclado, diseñado para ayudarte a aprender las combinaciones de teclas y los comandos del mapa de teclas mejorado al usar un teclado físico. Para acceder al tutorial, ve a <xliff:g id="settings_path">%1$s</xliff:g>.</string>
+  <string name="tutorial_link">Ajustes de Meridian &gt; Tutorial de Meridian</string>
+  <string name="tutorial_link_tts">Ajustes de Meridian y, a continuación, Tutorial de Meridian</string>
   <string name="tutorial_entry_point_title">Tutorial</string>
-  <string name="welcome_to_talkback_title">Te damos la bienvenida a SandFly</string>
-  <string name="talkback_is_on">SandFly está activado</string>
-  <string name="talkback_turn_off_description">SandFly lee en voz alta el contenido de la pantalla y cambia la manera de navegar por el dispositivo. Para desactivarlo, toca dos veces Desactivar SandFly.</string>
-  <string name="turn_off_talkback">Desactivar SandFly</string>
+  <string name="welcome_to_talkback_title">Te damos la bienvenida a Meridian</string>
+  <string name="talkback_is_on">Meridian está activado</string>
+  <string name="talkback_turn_off_description">Meridian lee en voz alta el contenido de la pantalla y cambia la manera de navegar por el dispositivo. Para desactivarlo, toca dos veces Desactivar Meridian.</string>
+  <string name="turn_off_talkback">Desactivar Meridian</string>
   <string name="tap_again_to_turn_off">Toca de nuevo para desactivarlo</string>
-  <string name="talkback_turn_off_description_pointer_and_touch">SandFly lee en voz alta el contenido de la pantalla y cambia la manera de navegar por el dispositivo. Para desactivarlo, selecciona Desactivar SandFly o tócalo 2 veces.</string>
-  <string name="welcome_to_talkback_text">SandFly proporciona mensajes de voz para que puedas usar tu dispositivo sin mirar la pantalla. SandFly puede ser útil para personas a quienes les cuesta ver la pantalla. \n\nSi quieres activar o desactivar SandFly rápidamente con las teclas de volumen, puedes configurar un acceso directo en Ajustes de SandFly &gt; Acceso directo a SandFly.\n\nCuando SandFly está activado, el elemento enfocado de la pantalla se lee en voz alta.\n\nSi deslizas hacia la derecha, irás al siguiente elemento, y si lo haces hacia la izquierda, volverás al anterior.\n\nDesliza el dedo hacia la derecha ahora para pasar al botón Siguiente.</string>
-  <string name="welcome_to_talkback_text_tts">SandFly proporciona mensajes de voz para que puedas usar tu dispositivo sin mirar la pantalla. SandFly puede ser útil para personas a quienes les cuesta ver la pantalla. \n\nSi quieres activar o desactivar SandFly rápidamente con las teclas de volumen, puedes configurar un acceso directo en Ajustes de SandFly y, a continuación, en Acceso directo a SandFly.\n\nCuando SandFly está activado, el elemento enfocado de la pantalla se lee en voz alta.\n\nSi deslizas hacia la derecha, irás al siguiente elemento, y si lo haces hacia la izquierda, volverás al anterior.\n\nDesliza el dedo hacia la derecha ahora para encontrar el siguiente botón.</string>
+  <string name="talkback_turn_off_description_pointer_and_touch">Meridian lee en voz alta el contenido de la pantalla y cambia la manera de navegar por el dispositivo. Para desactivarlo, selecciona Desactivar Meridian o tócalo 2 veces.</string>
+  <string name="welcome_to_talkback_text">Meridian proporciona mensajes de voz para que puedas usar tu dispositivo sin mirar la pantalla. Meridian puede ser útil para personas a quienes les cuesta ver la pantalla. \n\nSi quieres activar o desactivar Meridian rápidamente con las teclas de volumen, puedes configurar un acceso directo en Ajustes de Meridian &gt; Acceso directo a Meridian.\n\nCuando Meridian está activado, el elemento enfocado de la pantalla se lee en voz alta.\n\nSi deslizas hacia la derecha, irás al siguiente elemento, y si lo haces hacia la izquierda, volverás al anterior.\n\nDesliza el dedo hacia la derecha ahora para pasar al botón Siguiente.</string>
+  <string name="welcome_to_talkback_text_tts">Meridian proporciona mensajes de voz para que puedas usar tu dispositivo sin mirar la pantalla. Meridian puede ser útil para personas a quienes les cuesta ver la pantalla. \n\nSi quieres activar o desactivar Meridian rápidamente con las teclas de volumen, puedes configurar un acceso directo en Ajustes de Meridian y, a continuación, en Acceso directo a Meridian.\n\nCuando Meridian está activado, el elemento enfocado de la pantalla se lee en voz alta.\n\nSi deslizas hacia la derecha, irás al siguiente elemento, y si lo haces hacia la izquierda, volverás al anterior.\n\nDesliza el dedo hacia la derecha ahora para encontrar el siguiente botón.</string>
   <string name="welcome_to_talkback_page_idle_announcement">Desliza hacia la derecha ahora para encontrar el siguiente botón</string>
   <string name="explore_by_touch_title">Arrastrar el dedo para explorar</string>
   <string name="explore_by_touch_text">También puedes seleccionar un elemento arrastrando el dedo por la pantalla.\n\nPruébalo ahora tocando la pantalla y arrastrando el dedo hacia la esquina inferior izquierda hasta que encuentres el botón Siguiente.</string>
@@ -904,7 +904,7 @@
   <string name="scrolling_item_text">Prueba a desplazarte deslizando dos dedos hacia arriba o hacia abajo</string>
   <string name="scrolling_text_completed">¡Bien hecho! Te has desplazado hasta el final de la pantalla.\n\nDesliza hacia la derecha para encontrar el botón Siguiente.</string>
   <string name="system_gestures_title">Añadir un dedo a los gestos del sistema</string>
-  <string name="system_gestures_text">Al usar SandFly, puedes ir a la pantalla de inicio deslizando desde la parte inferior con dos dedos en vez de uno.\n\nSi pruebas estos gestos ahora, se cerrará el tutorial. Te recomendamos esperar a que hayas terminado el tutorial.</string>
+  <string name="system_gestures_text">Al usar Meridian, puedes ir a la pantalla de inicio deslizando desde la parte inferior con dos dedos en vez de uno.\n\nSi pruebas estos gestos ahora, se cerrará el tutorial. Te recomendamos esperar a que hayas terminado el tutorial.</string>
   <string name="system_gestures_home_text">Para ir a la pantalla de inicio, desliza hacia arriba desde la parte inferior de la pantalla con dos dedos.</string>
   <string name="system_gestures_overview_screen_text">Para ir a tus apps recientes, desliza dos dedos hacia arriba desde la parte inferior de la pantalla, mantenla pulsada y, a continuación, levanta los dedos. Con este gesto, llegarás a la pantalla de apps recientes.</string>
   <string name="system_gestures_back_text">Para volver atrás, desde el borde izquierdo o derecho, desliza dos dedos hacia el centro de la pantalla.</string>
@@ -912,18 +912,18 @@
   <string name="system_gestures_open_notifications_text_for_3_button_navigation">Para abrir las notificaciones, desliza dos dedos hacia abajo desde la parte superior de la pantalla. Después, puedes cerrar las notificaciones deslizando hacia arriba de nuevo con dos dedos.\n\nPruébalo ahora.</string>
   <string name="system_gestures_accessibility_shortcut_text">Para abrir el acceso directo de accesibilidad, desliza tres dedos hacia arriba desde la parte inferior de la pantalla.</string>
   <string name="adjusting_volume_title">Ajustar el volumen</string>
-  <string name="adjusting_volume_head">El volumen de la voz de SandFly se llama \"volumen de accesibilidad\". Se ajusta por separado del volumen multimedia.\n\nPara ajustar el volumen de accesibilidad, sigue estos pasos:</string>
+  <string name="adjusting_volume_head">El volumen de la voz de Meridian se llama \"volumen de accesibilidad\". Se ajusta por separado del volumen multimedia.\n\nPara ajustar el volumen de accesibilidad, sigue estos pasos:</string>
   <string name="adjusting_volume_first_instruction">Mantén un dedo sobre la pantalla.</string>
   <string name="adjusting_volume_second_instruction">Mientras mantienes el dedo, pulsa los botones de subir o bajar volumen situados en el lateral del dispositivo.</string>
   <string name="adjusting_volume_tail">Tras unos segundos, oirás el nuevo volumen de accesibilidad.\n\nPrueba a ajustar el volumen de accesibilidad ahora.</string>
   <string name="menus_title">Usar menús y controles</string>
-  <string name="menus_talkback_menu_text">El menú de SandFly incluye ajustes y controles que puedes necesitar a menudo.\n\nÁbrelo ahora tocando la pantalla con tres dedos.</string>
-  <string name="menus_talkback_menu_text_pre_r">El menú de SandFly incluye ajustes y controles que puedes necesitar a menudo.\n\nÁbrelo ahora deslizando el dedo hacia abajo y después hacia la derecha.</string>
-  <string name="menus_selector_text">Estos gestos te ayudan a cambiar los ajustes rápidamente; por ejemplo, puedes cambiar la navegación de caracteres a palabras, o la velocidad de la voz de SandFly.\n\nPara cambiar rápidamente los controles de lectura, desliza tres dedos hacia la izquierda o hacia la derecha.\n\nPuedes personalizar el menú de SandFly y los controles de lectura en otro momento desde los ajustes de SandFly.</string>
-  <string name="menus_selector_text_pre_r">Estos gestos te ayudan a cambiar los ajustes rápidamente. Por ejemplo, puedes cambiar la navegación de caracteres a palabras o la velocidad de la voz de SandFly.\n\nPara cambiar rápidamente los controles de lectura, desliza hacia abajo y después hacia arriba.\n\nPuedes personalizar el menú de SandFly y los controles de lectura en otro momento desde los ajustes de SandFly.</string>
+  <string name="menus_talkback_menu_text">El menú de Meridian incluye ajustes y controles que puedes necesitar a menudo.\n\nÁbrelo ahora tocando la pantalla con tres dedos.</string>
+  <string name="menus_talkback_menu_text_pre_r">El menú de Meridian incluye ajustes y controles que puedes necesitar a menudo.\n\nÁbrelo ahora deslizando el dedo hacia abajo y después hacia la derecha.</string>
+  <string name="menus_selector_text">Estos gestos te ayudan a cambiar los ajustes rápidamente; por ejemplo, puedes cambiar la navegación de caracteres a palabras, o la velocidad de la voz de Meridian.\n\nPara cambiar rápidamente los controles de lectura, desliza tres dedos hacia la izquierda o hacia la derecha.\n\nPuedes personalizar el menú de Meridian y los controles de lectura en otro momento desde los ajustes de Meridian.</string>
+  <string name="menus_selector_text_pre_r">Estos gestos te ayudan a cambiar los ajustes rápidamente. Por ejemplo, puedes cambiar la navegación de caracteres a palabras o la velocidad de la voz de Meridian.\n\nPara cambiar rápidamente los controles de lectura, desliza hacia abajo y después hacia arriba.\n\nPuedes personalizar el menú de Meridian y los controles de lectura en otro momento desde los ajustes de Meridian.</string>
   <string name="all_set_title">¡Ya está!</string>
-  <string name="all_set_text">Ya está todo listo para usar SandFly.\n\nPuedes seguir aprendiendo sobre otros temas ahora o consultar esta información cuando quieras desde los ajustes de SandFly.</string>
-  <string name="talkback_tutorial_text">Desliza hacia la derecha para seleccionar un tema. Para disfrutar de la mejor experiencia, activa SandFly antes de empezar.</string>
+  <string name="all_set_text">Ya está todo listo para usar Meridian.\n\nPuedes seguir aprendiendo sobre otros temas ahora o consultar esta información cuando quieras desde los ajustes de Meridian.</string>
+  <string name="talkback_tutorial_text">Desliza hacia la derecha para seleccionar un tema. Para disfrutar de la mejor experiencia, activa Meridian antes de empezar.</string>
   <string name="basic_navigation_link_text">Navegación básica</string>
   <string name="basic_navigation_link_subtext">Pasar de un elemento a otro, desplazarse, usar menús y más</string>
   <string name="text_editing_link_text">Edición de texto</string>
@@ -933,14 +933,14 @@
   <string name="image_description_link_text">Descripciones de imágenes</string>
   <string name="image_description_link_subtext">Obtener descripciones de imágenes</string>
   <string name="voice_commands_link_text">Comandos de voz</string>
-  <string name="voice_commands_link_subtext">Controla SandFly con la voz</string>
+  <string name="voice_commands_link_subtext">Controla Meridian con la voz</string>
   <string name="screen_search_link_text">Buscar en la pantalla</string>
   <string name="screen_search_link_subtext">Busca elementos específicos en la pantalla</string>
   <string name="additional_tips_link_text">Tareas diarias</string>
   <string name="additional_tips_link_subtext">Hacer llamadas, enviar mensajes y más</string>
   <string name="practice_gestures_link_text">Practicar gestos</string>
   <string name="practice_gestures_link_subtext">Probar varios gestos para saber qué hacen</string>
-  <string name="choose_tutorial_title">Elige cómo quieres interactuar con SandFly</string>
+  <string name="choose_tutorial_title">Elige cómo quieres interactuar con Meridian</string>
   <string name="touch_tutorial_button">Tutorial de gestos táctiles</string>
   <string name="keyboard_tutorial_button">Tutorial del teclado</string>
   <string name="using_text_boxes_title">Usar cuadros de texto</string>
@@ -951,21 +951,21 @@
   <string name="basic_typing_text_text">Cuando estés en un cuadro de texto, se abrirá un teclado en la parte inferior de la pantalla.</string>
   <string name="typing_text_text">Mueve el dedo por el teclado. Cuando oigas la letra que quieres escribir, levanta el dedo.\n\nPrueba a activar el cuadro de texto que hay a continuación y escribe tu nombre.</string>
   <string name="other_ways_to_type_title">Otras formas de escribir</string>
-  <string name="other_ways_to_type_text">Hay otras formas de escribir en SandFly. Por ejemplo, puedes tocar dos veces para introducir una letra.</string>
-  <string name="basic_other_ways_to_type_text">Hay otras formas de escribir en SandFly. Por ejemplo, puedes tocar dos veces para introducir una letra. Puedes cambiar esta opción más tarde en Ajustes de SandFly &gt; Teclado en pantalla &gt; Método de escritura.</string>
-  <string name="basic_other_ways_to_type_text_tts">Hay otras formas de escribir en SandFly. Por ejemplo, puedes tocar dos veces para introducir una letra. Puedes cambiar esta opción más adelante en Ajustes de SandFly, Teclado en pantalla y, a continuación, Método de escritura.</string>
+  <string name="other_ways_to_type_text">Hay otras formas de escribir en Meridian. Por ejemplo, puedes tocar dos veces para introducir una letra.</string>
+  <string name="basic_other_ways_to_type_text">Hay otras formas de escribir en Meridian. Por ejemplo, puedes tocar dos veces para introducir una letra. Puedes cambiar esta opción más tarde en Ajustes de Meridian &gt; Teclado en pantalla &gt; Método de escritura.</string>
+  <string name="basic_other_ways_to_type_text_tts">Hay otras formas de escribir en Meridian. Por ejemplo, puedes tocar dos veces para introducir una letra. Puedes cambiar esta opción más adelante en Ajustes de Meridian, Teclado en pantalla y, a continuación, Método de escritura.</string>
   <string name="change_typing_preference_text">Cambiar preferencia de escritura</string>
   <string name="moving_cursor_title">Mover el cursor</string>
   <string name="moving_cursor_text">Después de activar un cuadro de texto, puedes mover el cursor por las letras deslizando el dedo hacia arriba o hacia abajo.\n\nPruébalo con el cuadro de texto que hay a continuación.</string>
-  <string name="edit_box_text">Te damos la bienvenida a SandFly</string>
+  <string name="edit_box_text">Te damos la bienvenida a Meridian</string>
   <string name="selecting_text_title">Seleccionar texto</string>
   <string name="selecting_text_text">En un cuadro de texto, desplaza el cursor hasta el principio del texto que quieres seleccionar.\n\nTócalo dos veces y mantenlo pulsado con dos dedos para iniciar el modo de selección. Después, desplaza el cursor hasta el final del texto. Vuelve a tocarlo dos veces y a mantenerlo pulsado con dos dedos para salir del modo de selección.\n\nIntenta seleccionar la palabra \"bienvenida\" en el cuadro de texto que hay a continuación.</string>
-  <string name="selecting_text_text_pre_r">En un cuadro de texto, desplaza el cursor hasta el principio del texto que quieres seleccionar.\n\nDesliza el dedo hacia abajo y, luego, hacia la derecha para abrir el menú de SandFly. Toca dos veces Acciones y, luego, inicia el modo de selección. Desplaza el cursor hasta el final del texto.\n\nVuelve a abrir el menú de SandFly y toca dos veces Acciones para finalizar el modo de selección.\n\nIntenta seleccionar la palabra \"bienvenida\" en el cuadro de texto que hay a continuación.</string>
+  <string name="selecting_text_text_pre_r">En un cuadro de texto, desplaza el cursor hasta el principio del texto que quieres seleccionar.\n\nDesliza el dedo hacia abajo y, luego, hacia la derecha para abrir el menú de Meridian. Toca dos veces Acciones y, luego, inicia el modo de selección. Desplaza el cursor hasta el final del texto.\n\nVuelve a abrir el menú de Meridian y toca dos veces Acciones para finalizar el modo de selección.\n\nIntenta seleccionar la palabra \"bienvenida\" en el cuadro de texto que hay a continuación.</string>
   <string name="copy_cut_paste_title">Copiar, cortar y pegar</string>
   <string name="copy_text">Puedes copiar cualquier texto seleccionado tocándolo dos veces con tres dedos.\n\nIntenta copiar una palabra del siguiente cuadro de texto.</string>
   <string name="cut_paste_text">Para cortar texto, tócalo dos veces y mantenlo pulsado con tres dedos.\n\nPara pegar texto, toca tres veces con tres dedos.\n\nIntenta pegar una palabra en el cuadro de texto que hay a continuación.</string>
-  <string name="copy_text_pre_r">Después de seleccionar texto, puedes copiarlo en el menú de SandFly. Para abrir este menú, desliza el dedo hacia abajo y luego hacia la derecha. Toca dos veces las acciones y luego copia el texto.\n\nIntenta copiar una palabra del cuadro de texto que hay a continuación.</string>
-  <string name="cut_paste_text_pre_r">Para cortar o pegar texto, abre el menú de SandFly y toca dos veces las acciones.\n\nIntenta pegar una palabra en el cuadro de texto que hay a continuación.</string>
+  <string name="copy_text_pre_r">Después de seleccionar texto, puedes copiarlo en el menú de Meridian. Para abrir este menú, desliza el dedo hacia abajo y luego hacia la derecha. Toca dos veces las acciones y luego copia el texto.\n\nIntenta copiar una palabra del cuadro de texto que hay a continuación.</string>
+  <string name="cut_paste_text_pre_r">Para cortar o pegar texto, abre el menú de Meridian y toca dos veces las acciones.\n\nIntenta pegar una palabra en el cuadro de texto que hay a continuación.</string>
   <string name="edit_box_hint_paste_text">Pega el texto aquí</string>
   <string name="typo_correction_title">Revisión de textos</string>
   <string name="typo_correction_text">Puedes usar la revisión para comprobar la ortografía o la gramática en un cuadro de texto.\n\nPara probarlo, enfoca el cuadro de texto siguiente, que contiene errores de ortografía. A continuación, desliza tres dedos hacia la derecha hasta que aparezca \"Revisión\".</string>
@@ -1008,9 +1008,9 @@
   <string name="container_item_subtext_pre_r">Para ir al siguiente contenedor, desliza hacia abajo</string>
   <string name="container_item_exit_subtext_pre_r">Para salir de este contenedor, desliza hacia abajo</string>
   <string name="voice_commands_title">Comandos de voz</string>
-  <string name="voice_commands_text">Puedes controlar SandFly rápidamente con la voz.\n\nPor ejemplo, puedes decir un comando para cambiar la navegación, pasar al siguiente encabezado o copiar texto.\n\nPara probarlo ahora, desliza el dedo hacia la derecha y luego hacia arriba.</string>
+  <string name="voice_commands_text">Puedes controlar Meridian rápidamente con la voz.\n\nPor ejemplo, puedes decir un comando para cambiar la navegación, pasar al siguiente encabezado o copiar texto.\n\nPara probarlo ahora, desliza el dedo hacia la derecha y luego hacia arriba.</string>
   <string name="using_screen_search_title">Usar Búsqueda Directa</string>
-  <string name="using_screen_search_text">La función Búsqueda Directa te permite buscar contenido específico en la pantalla.\n\nPara probarla, abre el menú de SandFly tocando con 3 dedos y busca \"Búsqueda Directa\" en el menú. Escribe una palabra clave, como \"siguiente\", para encontrar elementos con ese texto en la pantalla.\n\nIntenta buscar \"siguiente\" ahora para encontrar el botón Siguiente.</string>
+  <string name="using_screen_search_text">La función Búsqueda Directa te permite buscar contenido específico en la pantalla.\n\nPara probarla, abre el menú de Meridian tocando con 3 dedos y busca \"Búsqueda Directa\" en el menú. Escribe una palabra clave, como \"siguiente\", para encontrar elementos con ese texto en la pantalla.\n\nIntenta buscar \"siguiente\" ahora para encontrar el botón Siguiente.</string>
   <string name="screen_search_navigation_title">Desplazarse por Búsqueda Directa</string>
   <string name="screen_search_navigation_text">Puedes moverte rápidamente entre los diferentes resultados de Búsqueda Directa después de seleccionar un resultado.\n\nPara ello, usa los controles de lectura deslizando 3 dedos hacia la izquierda o hacia la derecha y busca el elemento llamado \"Búsqueda Directa\".\n\nPruébalo ahora. Abajo hay una lista de 3 botones, todos ellos con el texto \"acción\". Busca \"acción\" con Búsqueda Directa y, a continuación, desplázate por Búsqueda Directa para ir de uno a otro.</string>
   <string name="screen_search_action_button_1_text">Acción 1</string>
@@ -1023,40 +1023,40 @@
   <string name="sending_messages_text">Para enviar un mensaje, ve a la pantalla de inicio y busca una aplicación de mensajería</string>
   <string name="sending_message_tips">También puedes pedirle al Asistente de Google que le envíe un mensaje a un contacto o a un número</string>
   <string name="checking_notifications_title">Consultar notificaciones</string>
-  <string name="checking_notifications_text_head">SandFly te avisará cuando recibas una nueva notificación.</string>
+  <string name="checking_notifications_text_head">Meridian te avisará cuando recibas una nueva notificación.</string>
   <string name="checking_notifications_step_one">Primero, desliza 4 dedos hacia abajo para acceder a la notificación.</string>
   <string name="checking_notifications_step_two">A continuación, desliza hacia la izquierda o la derecha para desplazarte por la notificación.</string>
   <string name="checking_notifications_text_tail">Puedes comprobar qué apps tienen activadas las notificaciones en Ajustes &gt; Notificaciones.</string>
   <string name="checking_notifications_text_tail_tts">Puedes comprobar qué apps tienen activadas las notificaciones si vas a Ajustes y, a continuación, a Notificaciones.</string>
   <string name="checking_notifications_tips">Para consultar tu historial de notificaciones, desliza 2 dedos hacia abajo desde la parte superior de la pantalla.</string>
   <string name="image_description_playground_title">Prueba a obtener descripciones de imágenes</string>
-  <string name="image_description_playground_content_one">Cuando enfoques una imagen, abre el menú de SandFly y selecciona Describir imagen.\n\nAbajo hay una foto. Prueba a obtener una descripción.</string>
-  <string name="image_description_playground_content_two">Puedes cambiar los ajustes de descripción de imágenes cuando quieras en Ajustes de SandFly &gt; Descripciones automáticas.</string>
-  <string name="image_description_playground_content_two_tts">Puedes cambiar los ajustes de descripción de imágenes cuando quieras en Ajustes de SandFly y, a continuación, en Descripciones automáticas.</string>
-  <string name="image_description_sample_image_content_description">Imagen de ejemplo. Toca con 3 dedos para abrir el menú de SandFly y selecciona Describir imagen para oír una descripción.</string>
+  <string name="image_description_playground_content_one">Cuando enfoques una imagen, abre el menú de Meridian y selecciona Describir imagen.\n\nAbajo hay una foto. Prueba a obtener una descripción.</string>
+  <string name="image_description_playground_content_two">Puedes cambiar los ajustes de descripción de imágenes cuando quieras en Ajustes de Meridian &gt; Descripciones automáticas.</string>
+  <string name="image_description_playground_content_two_tts">Puedes cambiar los ajustes de descripción de imágenes cuando quieras en Ajustes de Meridian y, a continuación, en Descripciones automáticas.</string>
+  <string name="image_description_sample_image_content_description">Imagen de ejemplo. Toca con 3 dedos para abrir el menú de Meridian y selecciona Describir imagen para oír una descripción.</string>
   <string name="practice_gestures_title">Practicar gestos</string>
   <string name="practice_keyboard_gestures_title">Practicar combinaciones de teclas</string>
   <string name="pref_gesture_set_key_title">Conjunto de gestos</string>
-  <string name="practice_gestures_text">Prueba cualquier gesto de SandFly en esta pantalla para oír lo que hace.\n\nToca la pantalla con dos dedos. Sigue practicando tocando una, dos o tres veces la pantalla con dos, tres o cuatro dedos.\n\nTambién puedes tocar dos veces y mantener pulsada la pantalla con dos, tres o cuatro dedos.</string>
-  <string name="practice_gestures_text_pre_r">Prueba cualquier gesto de SandFly en esta pantalla para oír lo que hace.\n\nPrueba con cualquier gesto en el que tengas que hacer un ángulo recto mientras deslizas el dedo. Por ejemplo, desliza el dedo hacia abajo y luego hacia la derecha sin levantarlo de la pantalla.</string>
-  <string name="practice_keyboard_gestures_text">Pulsa una tecla o una combinación de teclas del teclado físico para oír lo que hace. Pulsa Ctrl + W o Esc para salir.\n\nTambién puedes practicar gestos de SandFly aquí.</string>
+  <string name="practice_gestures_text">Prueba cualquier gesto de Meridian en esta pantalla para oír lo que hace.\n\nToca la pantalla con dos dedos. Sigue practicando tocando una, dos o tres veces la pantalla con dos, tres o cuatro dedos.\n\nTambién puedes tocar dos veces y mantener pulsada la pantalla con dos, tres o cuatro dedos.</string>
+  <string name="practice_gestures_text_pre_r">Prueba cualquier gesto de Meridian en esta pantalla para oír lo que hace.\n\nPrueba con cualquier gesto en el que tengas que hacer un ángulo recto mientras deslizas el dedo. Por ejemplo, desliza el dedo hacia abajo y luego hacia la derecha sin levantarlo de la pantalla.</string>
+  <string name="practice_keyboard_gestures_text">Pulsa una tecla o una combinación de teclas del teclado físico para oír lo que hace. Pulsa Ctrl + W o Esc para salir.\n\nTambién puedes practicar gestos de Meridian aquí.</string>
   <string name="button_1">Botón 1</string>
   <string name="button_2">Botón 2</string>
   <string name="button_3">Botón 3</string>
   <string name="button_4">Botón 4</string>
   <string name="activated_view">%1$s activado</string>
-  <string name="talkback_inactive_title">SandFly está desactivado</string>
-  <string name="talkback_inactive_warning_message">Este tutorial funciona mejor si tienes SandFly activado. Puedes hacer ese cambio en Ajustes.\n\nSi no activas SandFly, puede que parte del tutorial no funcione correctamente.</string>
+  <string name="talkback_inactive_title">Meridian está desactivado</string>
+  <string name="talkback_inactive_warning_message">Este tutorial funciona mejor si tienes Meridian activado. Puedes hacer ese cambio en Ajustes.\n\nSi no activas Meridian, puede que parte del tutorial no funcione correctamente.</string>
   <string name="do_not_show_again_check_box">No volver a mostrar</string>
   <string name="talkback_inactive_warning_positive_button">Continuar de todos modos</string>
   <string name="talkback_inactive_go_to_settings_button">Ir a Ajustes</string>
   <string name="talkback_inactive_stay_in_tutorial_button">Seguir en el tutorial</string>
   <string name="talkback_inactive_exit_tutorial_button">Salir del tutorial</string>
   <string name="talkback_inactive_not_now_button">Ahora no</string>
-  <string name="talkback_inactive_message_practice_gestures">Para practicar los gestos, primero debes activar SandFly</string>
-  <string name="talkback_inactive_message_image_description">Para probar a obtener descripciones de imágenes, activa primero SandFly</string>
+  <string name="talkback_inactive_message_practice_gestures">Para practicar los gestos, primero debes activar Meridian</string>
+  <string name="talkback_inactive_message_image_description">Para probar a obtener descripciones de imágenes, activa primero Meridian</string>
   <string name="talkback_inactive_close_tutorial_button">Cerrar tutorial</string>
-  <string name="wear_new_feature_page_title">Te damos la bienvenida a la versión actualizada de SandFly</string>
+  <string name="wear_new_feature_page_title">Te damos la bienvenida a la versión actualizada de Meridian</string>
   <string name="wear_new_feature_page_content">Verás algunas correcciones de errores y cambios en la forma en la que se mueve el enfoque</string>
   <string name="wear_new_feature_page_button_content_description">Finalizar</string>
   <string name="watch_remote_intent_success_confirmation_text">Se ha abierto en el teléfono</string>
@@ -1132,7 +1132,7 @@
   <string name="confirm_download_all_image_captioning_message">Oirás una descripción breve cuando enfoques una imagen o un icono en apps compatibles</string>
   <string name="confirm_download_checkbox_text">No volver a mostrar</string>
   <string name="confirm_download_positive_button_text">Descargar</string>
-  <string name="confirm_download_negative_button_hint">SandFly aún puede describir el texto en imágenes</string>
+  <string name="confirm_download_negative_button_hint">Meridian aún puede describir el texto en imágenes</string>
   <string name="downloading_icon_detection_hint">Descargando descripciones automáticas de iconos</string>
   <string name="download_icon_detection_successful_hint">Se han descargado las descripciones de los iconos</string>
   <string name="download_icon_detection_failed_hint">No se pueden descargar las descripciones automáticas de iconos</string>
@@ -1154,14 +1154,14 @@
   <string name="delete_icon_detection_dialog_title">¿Eliminar descripciones automáticas de iconos?</string>
   <string name="delete_image_description_dialog_title">¿Eliminar descripciones automáticas de imágenes?</string>
   <string name="delete_all_image_captioning_dialog_title">¿Eliminar descripciones automáticas de imágenes e iconos?</string>
-  <string name="delete_dialog_message">Si quieres recuperar las descripciones más tarde, puedes descargar esta función en los ajustes de SandFly</string>
-  <string name="delete_all_dialog_message">Se eliminarán las descripciones automáticas tanto de los iconos como de las imágenes.\n\nSi quieres recuperarlas más adelante, puedes descargar estas funciones en los ajustes de SandFly.</string>
+  <string name="delete_dialog_message">Si quieres recuperar las descripciones más tarde, puedes descargar esta función en los ajustes de Meridian</string>
+  <string name="delete_all_dialog_message">Se eliminarán las descripciones automáticas tanto de los iconos como de las imágenes.\n\nSi quieres recuperarlas más adelante, puedes descargar estas funciones en los ajustes de Meridian.</string>
   <string name="delete_dialog_positive_button_text">Eliminar</string>
   <string name="delete_dialog_negative_button_text">Cancelar</string>
   <string name="delete_icon_description_hint">Descripciones automáticas de iconos eliminadas</string>
   <string name="delete_image_description_hint">Descripciones automáticas de imágenes eliminadas</string>
   <string name="delete_all_image_captioning_hint">Descripciones automáticas de imágenes e iconos eliminadas</string>
-  <string name="gemini_enable_dialog_title">Usar Gemini en SandFly</string>
+  <string name="gemini_enable_dialog_title">Usar Gemini en Meridian</string>
   <string name="gemini_disable_dialog_message">Identificar contenido de la pantalla con Gemini</string>
   <string name="disable_gemini_dialog_subtext">Habilitar la identificación del contenido de la pantalla con Gemini</string>
   <string name="gemini_error_message">Se ha producido un error. Inténtalo de nuevo.</string>
@@ -1221,21 +1221,21 @@
   <string name="browse_mode_off_hint">Modo de navegación desactivado</string>
   <string name="browse_mode_double_trigger_modifier">%1$s %1$s</string>
   <string name="title_smart_browse_mode">Modo de navegación inteligente</string>
-  <string name="summary_smart_browse_mode">Activa o desactiva automáticamente el modo de navegación en función del elemento en el que estés. Así, se sincroniza el enfoque de entrada con el enfoque de SandFly.</string>
+  <string name="summary_smart_browse_mode">Activa o desactiva automáticamente el modo de navegación en función del elemento en el que estés. Así, se sincroniza el enfoque de entrada con el enfoque de Meridian.</string>
   <string name="typing_echo_change_visual_feedback">Eco del teclado físico: %1$s</string>
-  <string name="talkback_turn_off_title">¿Desactivar SandFly?</string>
+  <string name="talkback_turn_off_title">¿Desactivar Meridian?</string>
   <string name="talkback_turn_off_button">Desactivar</string>
   <string name="talkback_keep_on_button">Mantener activada</string>
   <string name="talkback_speech_bubble_label">@string/talkback_label</string>
   <string name="close_string">Cerrar</string>
-  <string name="talkback_label">SandFly</string>
+  <string name="talkback_label">Meridian</string>
     <string name="title_pref_tts_engine">Motor de conversión de texto a voz</string>
     <string name="title_pref_system_tts_settings">Ajustes de conversión de texto a voz del sistema</string>
     <string name="title_selector_switch_tts_engine">Motor de voz</string>
     <string name="summary_selector_switch_tts_engine">Cambia entre los motores de voz instalados</string>
     <string name="title_selector_voice_profile">Perfil de voz</string>
     <string name="title_pref_voice_profiles">Perfiles de voz</string>
-    <string name="voice_profile_default">Predeterminado de SandFly</string>
+    <string name="voice_profile_default">Predeterminado de Meridian</string>
     <string name="voice_profile_in_use">En uso: <xliff:g id="name" example="Reading">%1$s</xliff:g></string>
     <string name="spoken_language_unavailable_with_profile">Idioma hablado no disponible con un perfil de voz en uso</string>
     <string name="speech_engine_unavailable_with_profile">Motor de voz no disponible con un perfil de voz en uso</string>
@@ -1266,10 +1266,10 @@
     <string name="voice_profile_delete">Eliminar</string>
     <string name="summary_pref_tts_engine_default">Predeterminado del sistema</string>
     <string name="title_pref_speech_pitch">Tono de la voz</string>
-    <string name="battery_optimization_notification_title">La optimización de batería puede detener SandFly</string>
-    <string name="battery_optimization_notification_text">En este teléfono, el ahorro de batería puede detener SandFly cuando se apaga la pantalla, y SandFly no vuelve a hablar hasta que se reinicia. Toca para abrir la optimización de batería, elige Todas las aplicaciones, busca SandFly y elige No optimizar.</string>
+    <string name="battery_optimization_notification_title">La optimización de batería puede detener Meridian</string>
+    <string name="battery_optimization_notification_text">En este teléfono, el ahorro de batería puede detener Meridian cuando se apaga la pantalla, y Meridian no vuelve a hablar hasta que se reinicia. Toca para abrir la optimización de batería, elige Todas las aplicaciones, busca Meridian y elige No optimizar.</string>
     <string name="title_pref_mute_speech_while_recording">Silencio durante la grabación</string>
-    <string name="summary_pref_mute_speech_while_recording">Mientras una aplicación graba sin auriculares conectados, SandFly solo habla en respuesta a tus gestos, teclas y escritura, y no lee cosas como las notificaciones, para que no se graben.</string>
+    <string name="summary_pref_mute_speech_while_recording">Mientras una aplicación graba sin auriculares conectados, Meridian solo habla en respuesta a tus gestos, teclas y escritura, y no lee cosas como las notificaciones, para que no se graben.</string>
     <string name="title_pref_switch_languages">Cambiar de idioma automáticamente</string>
     <string name="title_pref_switch_dialects">Cambiar de dialecto automáticamente</string>
     <string name="category_collapsed">Contraído</string>
@@ -1281,7 +1281,7 @@
     <string name="template_battery_level_unknown">Nivel de batería desconocido</string>
     <string name="value_charger_connected">Cargador conectado</string>
     <string name="title_pref_screen_announcements">Pantalla encendida y apagada</string>
-    <string name="summary_pref_screen_announcements">Elige qué dice SandFly cuando la pantalla se apaga o se enciende, y cuando se desbloquea el teléfono</string>
+    <string name="summary_pref_screen_announcements">Elige qué dice Meridian cuando la pantalla se apaga o se enciende, y cuando se desbloquea el teléfono</string>
     <string name="title_screen_announcements_screen_off">Al apagarse la pantalla</string>
     <string name="title_screen_announcements_screen_on">Al encenderse la pantalla</string>
     <string name="title_screen_announcements_unlock">Al desbloquear el teléfono</string>
@@ -1296,7 +1296,7 @@
     <string name="title_pref_navigation">Navegación</string>
     <string name="title_pref_category_more">Más</string>
     <string name="title_pref_reserve_vibration_watch_gestures">Reservar gestos para Vibration Watch</string>
-    <string name="summary_pref_reserve_vibration_watch_gestures">SandFly deja de gestionar los toques y dobles toques con dos dedos para que Samsung Vibration Watch pueda usarlos. Activa Vibration Watch en los ajustes de accesibilidad del reloj.</string>
+    <string name="summary_pref_reserve_vibration_watch_gestures">Meridian deja de gestionar los toques y dobles toques con dos dedos para que Samsung Vibration Watch pueda usarlos. Activa Vibration Watch en los ajustes de accesibilidad del reloj.</string>
     <string name="shortcut_reserved_for_vibration_watch">Reservado para Vibration Watch en Ajustes avanzados</string>
     <string name="title_pref_speakerphone_away_from_ear">Altavoz al alejar el teléfono de la oreja</string>
     <string name="summary_pref_speakerphone_away_from_ear">Durante una llamada, cambia al altavoz cuando alejas el teléfono de la oreja, y vuelve al auricular cuando lo acercas de nuevo.</string>
@@ -1310,10 +1310,10 @@
     <string name="phonetic_letters_mode_instead_of_letter">En lugar de la letra, como \"hotel\"</string>
     <string name="title_pref_emoji_speech">Emojis</string>
     <string name="emoji_speech_engine">Leídos por el motor de voz</string>
-    <string name="emoji_speech_names">Leídos por SandFly</string>
+    <string name="emoji_speech_names">Leídos por Meridian</string>
     <string name="emoji_speech_none">Ninguno</string>
     <string name="summary_selector_menu_emoji">Cambia cómo se leen los emojis</string>
-    <string name="emoji_speech_state">Emojis: <xliff:g example="Read by SandFly" id="state">%1$s</xliff:g></string>
+    <string name="emoji_speech_state">Emojis: <xliff:g example="Read by Meridian" id="state">%1$s</xliff:g></string>
     <string name="title_pref_emoji_repeat_count">Contar emojis repetidos</string>
     <string name="emoji_repeat_count_off">Desactivado</string>
     <string name="emoji_repeat_count_2">2 o más</string>
@@ -1332,7 +1332,7 @@
     <string name="summary_pref_speak_volume_changes">Dice el nuevo volumen después de pulsar las teclas de volumen</string>
     <string name="title_pref_speak_notifications">Decir notificaciones</string>
     <string name="summary_pref_speak_notifications">Lee en voz alta las notificaciones nuevas cuando llegan. Las llamadas entrantes siempre se leen.</string>
-    <string name="title_pref_notification_list">Usar la lista de notificaciones de SandFly</string>
+    <string name="title_pref_notification_list">Usar la lista de notificaciones de Meridian</string>
     <string name="title_pref_notification_parts">Detalles de las notificaciones</string>
     <string name="notification_part_title">Título</string>
     <string name="notification_part_text">Texto</string>
@@ -1360,7 +1360,7 @@
     </plurals>
     <string name="edge_gestures_title">Bordes</string>
     <string name="title_pref_audio_output_device">Dispositivo de salida de audio</string>
-    <string name="dialog_title_audio_output_device">Dónde reproducir el sonido de SandFly</string>
+    <string name="dialog_title_audio_output_device">Dónde reproducir el sonido de Meridian</string>
     <string name="value_audio_output_device_default">Predeterminado del sistema</string>
     <string name="value_audio_output_device_speaker">Altavoz del teléfono</string>
     <string name="value_audio_output_device_bluetooth_or_wired">Dispositivo Bluetooth o con cable conectado</string>
@@ -1373,9 +1373,9 @@
     <string name="title_pref_speaker_devices">Altavoz del teléfono con estos dispositivos</string>
     <string name="summary_pref_speaker_devices_none">Ninguno</string>
     <string name="summary_pref_speaker_devices_no_devices">Todavía no se ha conectado ningún dispositivo Bluetooth o con cable</string>
-    <string name="pref_reduce_window_delay_summary">SandFly lee las pantallas nuevas más rápido con las animaciones desactivadas. Desactiva las animaciones en todo el teléfono.</string>
+    <string name="pref_reduce_window_delay_summary">Meridian lee las pantallas nuevas más rápido con las animaciones desactivadas. Desactiva las animaciones en todo el teléfono.</string>
     <string name="dialog_message_detailed_ai_description">Las imágenes seleccionadas se envían a la API de Gemini de Google para que se describan. Si la IA en el dispositivo está activada, se describen en este teléfono y no se envían.\n\nCon una clave de API gratuita, Google puede conservar lo que recibe, usarlo para mejorar sus productos y hacer que lo revisen personas. La IA generativa es experimental, por lo que cometerá errores. Se aplican los <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g>.</string>
-    <string name="dialog_message_detailed_ai_promotion">Las descripciones detalladas de imágenes se generan con IA generativa. Las imágenes seleccionadas se envían a la API de Gemini de Google para que se describan. Si la IA en el dispositivo está activada, se describen en este teléfono y no se envían.\n\nCon una clave de API gratuita, Google puede conservar lo que recibe, usarlo para mejorar sus productos y hacer que lo revisen personas. La IA generativa es experimental, por lo que cometerá errores. Puedes desactivar las descripciones detalladas de imágenes cuando quieras en los ajustes de SandFly.\n\nSe aplican los <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g>.</string>
+    <string name="dialog_message_detailed_ai_promotion">Las descripciones detalladas de imágenes se generan con IA generativa. Las imágenes seleccionadas se envían a la API de Gemini de Google para que se describan. Si la IA en el dispositivo está activada, se describen en este teléfono y no se envían.\n\nCon una clave de API gratuita, Google puede conservar lo que recibe, usarlo para mejorar sus productos y hacer que lo revisen personas. La IA generativa es experimental, por lo que cometerá errores. Puedes desactivar las descripciones detalladas de imágenes cuando quieras en los ajustes de Meridian.\n\nSe aplican los <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g>.</string>
     <string name="dialog_message_screen_overview_promotion">Se envía una captura de la pantalla a la API de Gemini de Google para que se describa, lo que tarda varios segundos. Si la IA en el dispositivo está activada, se describe en este teléfono y no se envía.\n\nCon una clave de API gratuita, Google puede conservar lo que recibe, usarlo para mejorar sus productos y hacer que lo revisen personas. La IA generativa es experimental, por lo que cometerá errores. Se aplican los <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g>.</string>
     <string name="shortcut_title_open_app">Abrir aplicación</string>
     <string name="shortcut_open_app">Abrir <xliff:g id="app_name" example="Gmail">%1$s</xliff:g></string>
@@ -1394,7 +1394,7 @@
     <string name="value_rotor_step_45">45 grados</string>
     <string name="value_rotor_step_60">60 grados</string>
     <string name="title_pref_low_latency_audio">Audio de baja latencia</string>
-    <string name="summary_pref_low_latency_audio">Reproduce los sonidos y la voz de SandFly por la ruta de audio más rápida del teléfono, para que suenen antes. Desactívalo si la voz o los sonidos se cortan o suenan mal.</string>
+    <string name="summary_pref_low_latency_audio">Reproduce los sonidos y la voz de Meridian por la ruta de audio más rápida del teléfono, para que suenen antes. Desactívalo si la voz o los sonidos se cortan o suenan mal.</string>
     <string name="value_focus_delay_200ms_default">0,2 segundos (predeterminado)</string>
     <string name="value_focus_delay_300ms">0,3 segundos</string>
     <string name="title_pref_lift_to_activate">Levantar para activar</string>
@@ -1406,12 +1406,12 @@
     <string name="title_pref_wrap_around">Navegación circular</string>
     <string name="summary_pref_wrap_around">Al deslizar más allá del último elemento se va al primero, y más allá del primero, al último. Si está desactivado, se reproduce un sonido al llegar al final.</string>
     <string name="title_pref_fix_stuck_touch_exploration">Corregir bloqueo de la exploración táctil</string>
-    <string name="summary_pref_fix_stuck_touch_exploration_no_dump">Sin el permiso DUMP, SandFly solo puede avisar de que la exploración táctil puede estar bloqueada. Para que pueda corregirlo, ejecuta: adb shell pm grant <xliff:g id="package" example="fyi.quin.backtalk">%1$s</xliff:g> android.permission.DUMP</string>
+    <string name="summary_pref_fix_stuck_touch_exploration_no_dump">Sin el permiso DUMP, Meridian solo puede avisar de que la exploración táctil puede estar bloqueada. Para que pueda corregirlo, ejecuta: adb shell pm grant <xliff:g id="package" example="fyi.quin.backtalk">%1$s</xliff:g> android.permission.DUMP</string>
     <string name="stuck_touch_exploration_fixing">Corrigiendo la exploración táctil</string>
     <string name="stuck_touch_exploration_fixed">Exploración táctil corregida</string>
     <string name="stuck_touch_exploration_not_fixed">La exploración táctil sigue bloqueada. Reinicia el teléfono para corregirlo.</string>
     <string name="stuck_touch_exploration_restart">Puede que la exploración táctil esté bloqueada. Reinicia el teléfono para corregirlo.</string>
-    <string name="stuck_touch_exploration_grant_dump">Puede que la exploración táctil esté bloqueada. Reinicia el teléfono para corregirlo o concede a SandFly el permiso DUMP con ADB para que pueda corregirlo.</string>
+    <string name="stuck_touch_exploration_grant_dump">Puede que la exploración táctil esté bloqueada. Reinicia el teléfono para corregirlo o concede a Meridian el permiso DUMP con ADB para que pueda corregirlo.</string>
     <string name="title_pref_window_names">Nombres de ventanas</string>
     <string name="window_names_always">Siempre</string>
     <string name="window_names_until_first_item">Siempre, interrumpido por el primer elemento</string>
@@ -1442,7 +1442,7 @@
     <string name="template_list_position">Posición <xliff:g id="position" example="2">%1$d</xliff:g> de <xliff:g id="count" example="3">%2$d</xliff:g></string>
     <string name="template_item_details_order_picked_up"><xliff:g id="detail" example="Name">%1$s</xliff:g> seleccionado. <xliff:g id="position" example="Position 1 of 3">%2$s</xliff:g></string>
     <string name="template_item_details_order_dropped"><xliff:g id="detail" example="Name">%1$s</xliff:g> soltado. <xliff:g id="position" example="Position 2 of 3">%2$s</xliff:g></string>
-    <string name="item_details_order_footer">SandFly dice los detalles de un elemento en este orden. Para cambiarlo, mantén pulsado un detalle y arrástralo hacia arriba o hacia abajo. Con SandFly activado, toca dos veces, mantén pulsado y arrastra. También puedes usar las acciones Subir y Bajar.</string>
+    <string name="item_details_order_footer">Meridian dice los detalles de un elemento en este orden. Para cambiarlo, mantén pulsado un detalle y arrástralo hacia arriba o hacia abajo. Con Meridian activado, toca dos veces, mantén pulsado y arrastra. También puedes usar las acciones Subir y Bajar.</string>
     <string name="title_pref_speak_items_before_scroll">Decir los elementos antes de que se muestren al desplazarse</string>
     <string name="gemini_error_api_key">Gemini no ha aceptado la clave de API. Comprueba la clave en los ajustes de Descripciones automáticas.</string>
     <string name="gemini_error_quota">Se ha alcanzado el límite de uso de tu clave de API de Gemini. Vuelve a intentarlo más tarde.</string>
@@ -1466,11 +1466,11 @@
         <item>@string/speech_stream_call</item>
     </string-array>
     <string name="title_pref_play_installer">Aparecer como instalado desde Google Play</string>
-    <string name="summary_pref_play_installer">Indica a otras aplicaciones que SandFly se instaló desde Google Play. Algunas aplicaciones, como algunas aplicaciones bancarias, desactivan los servicios de accesibilidad instalados desde cualquier otro origen. Requiere Shizuku y solo cambia lo que se indica a las aplicaciones sobre el origen de SandFly.</string>
-    <string name="summary_pref_play_installer_pending">Activado, pero Google Play aún no está registrado como instalador. SandFly lo establece cuando Shizuku está disponible.</string>
+    <string name="summary_pref_play_installer">Indica a otras aplicaciones que Meridian se instaló desde Google Play. Algunas aplicaciones, como algunas aplicaciones bancarias, desactivan los servicios de accesibilidad instalados desde cualquier otro origen. Requiere Shizuku y solo cambia lo que se indica a las aplicaciones sobre el origen de Meridian.</string>
+    <string name="summary_pref_play_installer_pending">Activado, pero Google Play aún no está registrado como instalador. Meridian lo establece cuando Shizuku está disponible.</string>
     <string name="notification_list_show_all">Mostrar todo</string>
     <string name="notification_list_show_less">Mostrar menos</string>
-    <string name="title_pref_quick_settings">Usar los ajustes rápidos de SandFly</string>
+    <string name="title_pref_quick_settings">Usar los ajustes rápidos de Meridian</string>
     <string name="title_pref_quick_settings_items">Panel de ajustes rápidos</string>
     <string name="quick_settings_title">Ajustes rápidos</string>
     <string name="quick_settings_wifi">Wi-Fi</string>
@@ -1609,5 +1609,5 @@
     <string name="settings_export_done">Ajustes exportados. No se incluyen las claves API</string>
     <string name="settings_export_failed">La configuración no se pudo exportar</string>
     <string name="settings_import_done">Configuraciones importadas</string>
-    <string name="settings_import_failed">Este archivo no es un archivo de configuración SandFly o Backtalk, o no se pudo leer</string>
+    <string name="settings_import_failed">Este archivo no es un archivo de configuración Meridian o Backtalk, o no se pudo leer</string>
 </resources>

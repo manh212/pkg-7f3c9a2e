@@ -37,7 +37,7 @@
     <string name="notification_private_format_message">Izgovara se umjesto sadržaja privatnog obavještenja. Čuvari mjesta: {app}, {category} i {time}.</string>
     <string name="notification_category_voice">Glas</string>
     <string name="notification_voice_title">Glas</string>
-    <string name="notification_voice_sandfly">SandFly-ov glas</string>
+    <string name="notification_voice_sandfly">Meridian-ov glas</string>
     <string name="notification_detect_language_title">Otkrij jezik</string>
     <string name="notification_detect_language_summary">Svako obavještenje se izgovara na jeziku na kojem je napisano. Potrebno je „Automatski mijenjaj jezik“ u odjeljku Pretvaranje teksta u govor.</string>
     <string name="notification_sound_before_title">Zvuk prije obavještenja</string>
@@ -117,7 +117,7 @@
     <string name="notification_summary_newest_first_title">Najnovije prvo</string>
     <string name="notification_summary_name_title">Vaše ime</string>
     <string name="notification_summary_gap_title">Pauza između obavještenja</string>
-    <string name="notification_summary_needs_sandfly">Uključite SandFly za čitanje obavještenja</string>
+    <string name="notification_summary_needs_sandfly">Uključite Meridian za čitanje obavještenja</string>
     <string name="notification_summary_no_access">Pristup obavještenjima je isključen</string>
     <string name="notification_summary_morning">Dobro jutro.</string>
     <string name="notification_summary_afternoon">Dobar dan.</string>
@@ -246,7 +246,7 @@
     <string name="notification_time_end">Do</string>
     <string name="notification_time_days">Dani</string>
     <string name="notification_time_range"><xliff:g id="start" example="22:00">%1$s</xliff:g> do <xliff:g id="end" example="07:00">%2$s</xliff:g></string>
-    <string name="notification_permission_needed">SandFly treba tu dozvolu za ovaj uslov</string>
+    <string name="notification_permission_needed">Meridian treba tu dozvolu za ovaj uslov</string>
     <string name="notification_cond_bluetooth"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> je povezan</string>
     <string name="notification_cond_bluetooth_not"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> nije povezan</string>
     <string name="notification_cond_bluetooth_any">Bluetooth audio uređaj je povezan</string>
@@ -291,13 +291,13 @@
     <string name="notification_action_always_read">čitati čak i tokom tihih sati i u drugim periodima kada se obavještenja ne čitaju</string>
     <string name="notification_action_voice">čitati glasovnim profilom</string>
     <string name="notification_action_voice_value">čitati profilom <xliff:g id="profile" example="DECtalk">%1$s</xliff:g></string>
-    <string name="notification_action_voice_sandfly">čitati glasom SandFlyja</string>
+    <string name="notification_action_voice_sandfly">čitati glasom Meridianja</string>
     <string name="notification_voice_removed">Uklonjen glasovni profil</string>
     <string name="notification_action_format_value">koristiti format govora <xliff:g id="format" example="{app}: {title}">%1$s</xliff:g></string>
     <string name="notification_action_max_words_value">čitati do <xliff:g id="words" example="10 words">%1$s</xliff:g></string>
     <string name="notification_off">Isključeno</string>
     <string name="notification_on">Uključeno</string>
-    <string name="notification_never_again">Dok se SandFly ponovo ne pokrene</string>
+    <string name="notification_never_again">Dok se Meridian ponovo ne pokrene</string>
     <string name="notification_percent"><xliff:g id="percent" example="100">%1$d</xliff:g>%%</string>
     <string name="notification_speech_tile_label">Čitanje obavještenja naglas</string>
     <string name="notification_speech_now_on">Omogućeno je čitanje obavještenja naglas</string>
@@ -308,8 +308,8 @@
     <string name="shortcut_read_last_notification">Ponovo pročitaj posljednje obavještenje</string>
     <string name="shortcut_stop_notification">Zaustavi čitanje obavještenja</string>
     <string name="notification_test_posting">Testno obavještenje stiže za 5 sekundi</string>
-    <string name="notification_test_not_allowed">Prvo dozvolite SandFlyju da prikazuje obavještenja</string>
-    <string name="notification_test_content_title">SandFly test</string>
+    <string name="notification_test_not_allowed">Prvo dozvolite Meridianju da prikazuje obavještenja</string>
+    <string name="notification_test_content_title">Meridian test</string>
     <string name="notification_test_content_text">Ovo je probno obavještenje, pročitano prema vašim postavkama obavještenja. 123456</string>
     <string name="notification_automation_on">Uključi čitanje obavještenja</string>
     <string name="notification_automation_off">Isključi čitanje obavještenja</string>

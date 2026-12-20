@@ -49,7 +49,7 @@
     <string name="on_device_ai_import_done">Líkan sett upp</string>
     <string name="on_device_ai_import_failed">Skráin er ekki studd Gemma 4-líkanskrá.</string>
     <string name="pref_on_device_ai_timeout">Tímamörk svara</string>
-    <string name="pref_on_device_ai_timeout_summary">%1$s. SandFly hættir að bíða eftir þennan tíma. „Lýsa skjánum“ tekur lengri tíma en „Lýsa mynd“.</string>
+    <string name="pref_on_device_ai_timeout_summary">%1$s. Meridian hættir að bíða eftir þennan tíma. „Lýsa skjánum“ tekur lengri tíma en „Lýsa mynd“.</string>
     <string name="on_device_ai_choose_timeout">Tímamörk svara</string>
     <plurals name="on_device_ai_timeout_minutes">
         <item quantity="one">%1$d mínúta</item>

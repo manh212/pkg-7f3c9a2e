@@ -8,7 +8,7 @@
     <string name="theme_create_name_required">Аталышын киргизиңиз.</string>
     <string name="theme_create_duplicate">Мындай аталыштагы тема мурунтан эле бар. Башка ат тандаңыз.</string>
     <string name="theme_create_save">Сактоо</string>
-    <string name="theme_create_save_failed">SandFly теманы сактай алган жок.</string>
+    <string name="theme_create_save_failed">Meridian теманы сактай алган жок.</string>
     <string name="theme_create_discard_title">Бул тема жок кылынсынбы?</string>
     <string name="theme_create_discard">Жок кылуу</string>
     <string name="theme_create_keep_editing">Түзөтүүнү улантуу</string>

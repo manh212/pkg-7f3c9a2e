@@ -38,7 +38,7 @@ import com.google.android.accessibility.talkback.commands.Commands;
 import com.google.android.accessibility.talkback.keyboard.KeyCombo;
 import com.google.android.accessibility.talkback.keyboard.KeyComboManager;
 import com.google.android.accessibility.talkback.keyboard.KeyComboModel;
-import com.google.android.accessibility.talkback.keyboard.SandFlyKey;
+import com.google.android.accessibility.talkback.keyboard.MeridianKey;
 import com.google.android.accessibility.talkback.preference.PreferencesActivityUtils;
 import com.google.android.accessibility.utils.Performance.EventId;
 import com.google.android.accessibility.utils.ServiceKeyEventListener;
@@ -255,7 +255,7 @@ public class KeyboardShortcutDialogPreference extends Preference
     // won't be used and must not be used in this function.
     KeyCombo keyCombo = new KeyCombo(keyComboCode, /* triggerModifierUsed= */ false);
     int triggerModifier = getTriggerModifier();
-    // The SandFly key is used only when all of it is pressed: Ctrl alone isn't Ctrl + Alt.
+    // The Meridian key is used only when all of it is pressed: Ctrl alone isn't Ctrl + Alt.
     boolean triggerModifierUsed =
         triggerModifier != KeyComboModel.NO_MODIFIER
             && (keyCombo.getModifiers() & triggerModifier) == triggerModifier;
@@ -286,17 +286,17 @@ public class KeyboardShortcutDialogPreference extends Preference
     return keyComboManager.getKeyComboModel().getTriggerModifier();
   }
 
-  /** Returns whether [event] has no modifiers, a held SandFly key such as Insert among them. */
+  /** Returns whether [event] has no modifiers, a held Meridian key such as Insert among them. */
   private boolean hasNoModifiers(KeyEvent event) {
     return keyComboManager.modifiersOf(event) == KeyComboModel.NO_MODIFIER;
   }
 
-  /** Returns whether [event] releases the SandFly key, or a key of it. */
+  /** Returns whether [event] releases the Meridian key, or a key of it. */
   private boolean isSandFlyKeyRelease(KeyEvent event) {
     if (event.getAction() != KeyEvent.ACTION_UP) {
       return false;
     }
-    @Nullable SandFlyKey sandFlyKey = keyComboManager.getSandFlyKey();
+    @Nullable MeridianKey sandFlyKey = keyComboManager.getSandFlyKey();
     if (sandFlyKey == null) {
       return false;
     }
@@ -382,7 +382,7 @@ public class KeyboardShortcutDialogPreference extends Preference
       return consume;
     }
 
-    @Nullable SandFlyKey sandFlyKey = keyComboManager.getSandFlyKey();
+    @Nullable MeridianKey sandFlyKey = keyComboManager.getSandFlyKey();
     if (canTakeSandFlyKeyPressedTwice()
         && sandFlyKey != null
         && sandFlyKey.isKey(event)
@@ -530,7 +530,7 @@ public class KeyboardShortcutDialogPreference extends Preference
     }
 
     // Let the system handle the shift + tab key event and the tab key event when sequence key infra
-    // is supported, unless a held SandFly key such as Insert makes it a shortcut.
+    // is supported, unless a held Meridian key such as Insert makes it a shortcut.
     if (supportedSequenceKeyInfra
         && (keyComboManager.modifiersOf(event) & KeyComboModel.HELD_KEY_MODIFIER) == 0) {
       if (event.getKeyCode() == KeyEvent.KEYCODE_TAB
@@ -941,7 +941,7 @@ public class KeyboardShortcutDialogPreference extends Preference
 
   /** Handles duplicate shortcut if the shortcut is already assigned to another action. */
   private boolean canTakeSandFlyKeyPressedTwice() {
-    SandFlyKey key = keyComboManager.getSandFlyKey();
+    MeridianKey key = keyComboManager.getSandFlyKey();
     return key != null && key.getCanBePressedTwice()
         && getContext().getString(R.string.keycombo_shortcut_other_toggle_browse_mode_extra).equals(getKey());
   }

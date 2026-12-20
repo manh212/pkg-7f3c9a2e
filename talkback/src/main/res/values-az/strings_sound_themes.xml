@@ -3,8 +3,8 @@
     <string name="title_pref_sound_themes">Səs temaları</string>
     <string name="summary_pref_sound_themes">Səs və vibrasiya dəstlərini quraşdırın və seçin, ayrı-ayrı səsləri öz səslərinizlə əvəz edin, idarəetmə elementi səslərini və vibrasiyalarını, həmçinin 3D audionu aktiv edin.</string>
     <string name="sound_themes_installed_category">Quraşdırılmış temalar</string>
-    <string name="sound_theme_backtalk">SandFly</string>
-    <string name="sound_theme_backtalk_description">SandFly-ın öz səsləri və vibrasiyaları, həmçinin öz səsləriniz.</string>
+    <string name="sound_theme_backtalk">Meridian</string>
+    <string name="sound_theme_backtalk_description">Meridian-ın öz səsləri və vibrasiyaları, həmçinin öz səsləriniz.</string>
     <string name="sound_theme_in_use">İstifadədədir</string>
     <string name="sound_theme_by">Müəllif: <xliff:g id="author" example="Bryan Smart">%1$s</xliff:g></string>
     <string name="sound_theme_license">Lisenziya: <xliff:g id="license" example="GPL-2.0">%1$s</xliff:g></string>
@@ -28,16 +28,16 @@
         <item quantity="one">Tema <xliff:g id="count" example="1">%d</xliff:g> səslə yadda saxlanıldı.</item>
         <item quantity="other">Tema <xliff:g id="count" example="13">%d</xliff:g> səslə yadda saxlanıldı.</item>
     </plurals>
-    <string name="sound_theme_export_failed">SandFly tema faylını yadda saxlaya bilmədi.</string>
+    <string name="sound_theme_export_failed">Meridian tema faylını yadda saxlaya bilmədi.</string>
     <string name="sound_theme_no_picker">Bu cihazda fayl seçmək üçün tətbiq yoxdur.</string>
     <string name="sound_theme_settings_category"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> ayarları</string>
     <string name="title_pref_theme_sounds">Səslər</string>
     <string name="summary_pref_theme_sounds">Bu temanın istənilən səsini öz səs faylınızla əvəz edin.</string>
     <string name="sound_themes_install_category">Tema quraşdır</string>
     <string name="title_pref_sound_theme_install_file">Fayldan</string>
-    <string name="summary_pref_sound_theme_install_file">Tema faylı ZIP faylıdır. Onu başqa tətbiqdən SandFly ilə aça və ya SandFly-a paylaşa da bilərsiniz.</string>
+    <string name="summary_pref_sound_theme_install_file">Tema faylı ZIP faylıdır. Onu başqa tətbiqdən Meridian ilə aça və ya Meridian-a paylaşa da bilərsiniz.</string>
     <string name="title_pref_sound_theme_install_link">Keçiddən</string>
-    <string name="summary_pref_sound_theme_install_link">Tema faylına və ya içində tema olan GitHub repozitoriyasına keçid. Keçidi brauzerinizdən SandFly-a da paylaşa bilərsiniz.</string>
+    <string name="summary_pref_sound_theme_install_link">Tema faylına və ya içində tema olan GitHub repozitoriyasına keçid. Keçidi brauzerinizdən Meridian-a da paylaşa bilərsiniz.</string>
     <string name="sound_theme_link_message">Tema faylına və ya içində tema olan GitHub repozitoriyasına keçid daxil edin və ya əlavə edin.</string>
     <string name="sound_theme_link_hint">https://</string>
     <string name="sound_theme_install_label">Səs temasını quraşdır</string>
@@ -50,15 +50,15 @@
     <string name="sound_theme_installed"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> quraşdırıldı.</string>
     <string name="sound_theme_installed_in_use"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> quraşdırıldı. Hazırda istifadədədir.</string>
     <string name="sound_theme_install_nothing">Quraşdırmaq üçün səs teması yoxdur.</string>
-    <string name="sound_theme_install_not_a_theme">Bu, SandFly-ın istifadə edə biləcəyi səs teması deyil: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>.</string>
-    <string name="sound_theme_install_failed">SandFly səs temasını quraşdıra bilmədi. <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
+    <string name="sound_theme_install_not_a_theme">Bu, Meridian-ın istifadə edə biləcəyi səs teması deyil: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>.</string>
+    <string name="sound_theme_install_failed">Meridian səs temasını quraşdıra bilmədi. <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
     <string name="sound_theme_install_https_only">Səs temalarına keçidlər https ilə başlamalıdır.</string>
     <string name="title_pref_theme_sounds_of"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> səsləri</string>
-    <string name="title_pref_theme_sounds_reset">Hamısı üçün SandFly səslərindən istifadə et</string>
-    <string name="theme_sounds_reset_confirm">Bu temanın bütün səsləri silinsin və SandFly-ın öz səslərindən istifadə edilsin?</string>
+    <string name="title_pref_theme_sounds_reset">Hamısı üçün Meridian səslərindən istifadə et</string>
+    <string name="theme_sounds_reset_confirm">Bu temanın bütün səsləri silinsin və Meridian-ın öz səslərindən istifadə edilsin?</string>
     <string name="theme_sounds_reset_button">Sil</string>
     <string name="theme_sounds_category">Səslər</string>
-    <string name="theme_sound_summary_default">SandFly səsi</string>
+    <string name="theme_sound_summary_default">Meridian səsi</string>
     <string name="theme_sound_summary_custom">Tema səsi</string>
     <string name="theme_sound_summary_none">Səs yoxdur. Fokus səsi oxudulur.</string>
     <string name="theme_sound_summary_android_keyboard">Android klaviatura səsi</string>
@@ -69,11 +69,11 @@
     <string name="theme_sound_none">Səssiz</string>
     <string name="theme_sound_summary_no_sound">Səssiz</string>
     <string name="theme_sound_action_set_none">Səssiz olaraq təyin et</string>
-    <string name="theme_sound_use_default">SandFly səsindən istifadə et</string>
+    <string name="theme_sound_use_default">Meridian səsindən istifadə et</string>
     <string name="theme_sound_remove">Səsi sil</string>
     <string name="theme_sound_too_large">Fayl çox böyükdür. Səs ən çox 5 MB ola bilər.</string>
-    <string name="theme_sound_not_audio">SandFly bu faylı oxuda bilmir. WAV, OGG, MP3 və ya FLAC səsi seçin.</string>
-    <string name="theme_sound_failed">SandFly bu faylı oxuya bilmədi.</string>
+    <string name="theme_sound_not_audio">Meridian bu faylı oxuda bilmir. WAV, OGG, MP3 və ya FLAC səsi seçin.</string>
+    <string name="theme_sound_failed">Meridian bu faylı oxuya bilmədi.</string>
     <string name="title_pref_sound_theme_install_source">Mənbədən</string>
     <string name="summary_pref_sound_theme_install_source">GitHub, GitLab, Codeberg, Gitea və ya Bitbucket-də repozitoriyada olan tema faylları.</string>
     <string name="sound_theme_sources">Səs teması mənbələri</string>

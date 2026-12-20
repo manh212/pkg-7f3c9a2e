@@ -146,6 +146,8 @@ class VolumeKeyManagerTest {
   }
 
   @Test fun adjustsSpeechDuringReadingAndRetainsTouchAndIdleVolumeRoutes() {
+    SharedPreferencesUtils.getSharedPreferences(service).edit()
+      .putBoolean(VolumeKeyManager.KEY_MANAGED, false).commit()
     service.reading = true
     tap(up)
     tap(down)
@@ -161,12 +163,16 @@ class VolumeKeyManagerTest {
   }
 
   @Test fun disabledMultiPressKeepsSinglePresses() {
+    SharedPreferencesUtils.getSharedPreferences(service).edit()
+      .putBoolean(VolumeKeyManager.KEY_MANAGED, false).commit()
     repeat(3) { tap(up) }
     waitForSequence()
     assertEquals(listOf("systemUp", "systemUp", "systemUp"), service.actions)
   }
 
   @Test fun unassignedMultiPressFallsBackToSinglePresses() {
+    SharedPreferencesUtils.getSharedPreferences(service).edit()
+      .putBoolean(VolumeKeyManager.KEY_MANAGED, false).commit()
     repeat(2) { tap(down) }
     waitForSequence()
     assertEquals(listOf("systemDown", "systemDown"), service.actions)

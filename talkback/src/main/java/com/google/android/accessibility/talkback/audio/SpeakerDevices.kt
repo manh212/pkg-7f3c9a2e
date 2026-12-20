@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -21,21 +21,21 @@ import android.content.SharedPreferences
 import com.google.android.accessibility.talkback.R
 
 /**
- * The Bluetooth, wired and USB outputs, such as a Bluetooth speaker, that move Backtalk's audio to
- * the phone speaker while they are connected, and the outputs Backtalk has seen connected, to choose
+ * The Bluetooth, wired and USB outputs, such as a Bluetooth speaker, that move Meridian's audio to
+ * the phone speaker while they are connected, and the outputs Meridian has seen connected, to choose
  * them from. Outputs are known by the names [AudioDeviceRouter.getDeviceDisplayName] gives them.
  */
 object SpeakerDevices {
-  /** How many outputs Backtalk remembers to offer. */
+  /** How many outputs Meridian remembers to offer. */
   private const val MAX_SEEN = 20
   private const val SEPARATOR = "\n"
 
-  /** Returns the names of the outputs chosen to move Backtalk's audio to the phone speaker. */
+  /** Returns the names of the outputs chosen to move Meridian's audio to the phone speaker. */
   @JvmStatic
   fun chosen(prefs: SharedPreferences, context: Context): Set<String> =
     prefs.getStringSet(context.getString(R.string.pref_speaker_devices_key), null) ?: emptySet()
 
-  /** Returns the outputs Backtalk has seen connected, the most recent first. */
+  /** Returns the outputs Meridian has seen connected, the most recent first. */
   @JvmStatic
   fun seen(prefs: SharedPreferences, context: Context): List<String> =
     prefs

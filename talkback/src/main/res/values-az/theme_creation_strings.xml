@@ -8,7 +8,7 @@
     <string name="theme_create_name_required">Ad daxil edin.</string>
     <string name="theme_create_duplicate">Bu adda tema artıq var. Başqa ad seçin.</string>
     <string name="theme_create_save">Yadda saxla</string>
-    <string name="theme_create_save_failed">SandFly temanı yadda saxlaya bilmədi.</string>
+    <string name="theme_create_save_failed">Meridian temanı yadda saxlaya bilmədi.</string>
     <string name="theme_create_discard_title">Bu tema ləğv edilsin?</string>
     <string name="theme_create_discard">Ləğv et</string>
     <string name="theme_create_keep_editing">Redaktəyə davam et</string>

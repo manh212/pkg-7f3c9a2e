@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -84,14 +84,14 @@ object NotificationReader {
   private const val VOLUME_KEY_PAIR_MS = 400L
   /** The most notifications set aside for a delay; older ones are dropped in a burst. */
   private const val MAX_WAITING = 20
-  /** How often, and for how long at most, another voice waits for SandFly to stop speaking. */
+  /** How often, and for how long at most, another voice waits for Meridian to stop speaking. */
   private const val QUIET_CHECK_MS = 200L
   private const val QUIET_WAIT_MS = 10_000L
   /** The most voice profiles whose engines are kept running for notifications. */
   private const val MAX_VOICES = 8
   /** How long after both volume keys go down their ups are taken. */
   private const val VOLUME_UP_WAIT_MS = 2_000L
-  /** Marks the callbacks of readouts that wait for SandFly to be quiet, to drop them on stop. */
+  /** Marks the callbacks of readouts that wait for Meridian to be quiet, to drop them on stop. */
   private val QUIET_TOKEN = Any()
   /** Marks the callbacks of notifications waiting for the listener's Do Not Disturb ranking. */
   private val DND_TOKEN = Any()
@@ -121,7 +121,7 @@ object NotificationReader {
   private var context: Context? = null
   private var feedback: Pipeline.FeedbackReturner? = null
   private var stopSpeech: Runnable? = null
-  /** Stops one notification in SandFly's speech, by its completed action. */
+  /** Stops one notification in Meridian's speech, by its completed action. */
   private var stopSpeechItem: ((SpeechController.UtteranceCompleteRunnable) -> Unit)? = null
   private var stateReader: DeviceStateReader? = null
   private var sensors: StopSensors? = null
@@ -133,7 +133,7 @@ object NotificationReader {
   private var timerVoiceKey = ""
   /** The voices of the voice profiles that notifications are read with, by profile ID. */
   private val voices = HashMap<String, NotificationVoice>()
-  /** The voice profile the last summary was read with, empty for SandFly's own voice. */
+  /** The voice profile the last summary was read with, empty for Meridian's own voice. */
   private var summaryVoiceKey = ""
   private var isSandFlySpeaking: () -> Boolean = { false }
   private var isSilenced: (Boolean, Boolean) -> Boolean = { _, _ -> false }
@@ -150,7 +150,7 @@ object NotificationReader {
   private val waiting = mutableListOf<Readout>()
   /** Notifications for another voice than the one reading, read once it has finished. */
   private val heldForVoice = mutableListOf<Readout>()
-  /** Notifications that arrived while SandFly was reading something else, read once it finishes. */
+  /** Notifications that arrived while Meridian was reading something else, read once it finishes. */
   private val heldForSpeech = mutableListOf<Readout>()
   /** Notifications that arrived while the screen was touched, read once the touch ends. */
   private val heldForTouch = mutableListOf<Readout>()
@@ -178,7 +178,7 @@ object NotificationReader {
     var done = false
     var silenced = false
     var fellBack = false
-    /** The ID of the voice profile it is read with, or empty for SandFly's voice. */
+    /** The ID of the voice profile it is read with, or empty for Meridian's voice. */
     var voiceKey = ""
     var handedAt = 0L
     var quietSince = 0L
@@ -186,7 +186,7 @@ object NotificationReader {
 
     var translationChecked = false
     var translated = false
-    /** Its completed action in SandFly's speech, which identifies it there. */
+    /** Its completed action in Meridian's speech, which identifies it there. */
     var speechAction: SpeechController.UtteranceCompleteRunnable? = null
     /** Its listener in its voice profile's engine, which identifies it there. */
     var voiceListener: NotificationVoice.Listener? = null
@@ -261,8 +261,8 @@ object NotificationReader {
     }
 
   /**
-   * Called when SandFly starts, with how to speak and how to stop notification speech, whether
-   * SandFly is speaking, and whether its speech is silenced now, such as during a call. The
+   * Called when Meridian starts, with how to speak and how to stop notification speech, whether
+   * Meridian is speaking, and whether its speech is silenced now, such as during a call. The
    * silence check counts audio playback only when its first value is false, and calls only
    * when its second value is false.
    */
@@ -332,7 +332,7 @@ object NotificationReader {
     updateVoices(SharedPreferencesUtils.getSharedPreferences(app))
   }
 
-  /** Called when SandFly stops. */
+  /** Called when Meridian stops. */
   @JvmStatic
   @MainThread
   fun detach() {
@@ -441,7 +441,7 @@ object NotificationReader {
   /**
    * Reads [notification], posted by [event]'s app, as the settings say, including what happens
    * while the screen is [touching] and while Do Not Disturb, [dnd], is on. Returns
-   * false when it is left to the screen reader's usual speech: for calls, and when SandFly isn't
+   * false when it is left to the screen reader's usual speech: for calls, and when Meridian isn't
    * running.
    */
   @JvmStatic
@@ -720,7 +720,7 @@ object NotificationReader {
   }
 
   /**
-   * Records in the history a notification that SandFly left unread before the settings were
+   * Records in the history a notification that Meridian left unread before the settings were
    * applied, such as one that arrived while Do Not Disturb was on.
    */
   @JvmStatic
@@ -749,7 +749,7 @@ object NotificationReader {
     NotificationHistory.add(NotificationHistory.Entry(info, System.currentTimeMillis(), outcome, info.content, emptyList()))
   }
 
-  /** Reads every notification in the shade. Returns false when SandFly isn't running. */
+  /** Reads every notification in the shade. Returns false when Meridian isn't running. */
   @JvmStatic
   @MainThread
   fun readSummary(): Boolean {
@@ -890,7 +890,7 @@ object NotificationReader {
 
   /**
    * Stops a summary being read in a voice profile's engine. The summary isn't a readout, and the
-   * engine isn't SandFly's speech, so nothing else stops it.
+   * engine isn't Meridian's speech, so nothing else stops it.
    */
   private fun stopSummaryInVoice() {
     val voice = voices[summaryVoiceKey]?.takeIf { it.isBusy } ?: return
@@ -989,7 +989,7 @@ object NotificationReader {
     val stream = readout.decision.audioStream ?: settings.audioStream
     val voice = voiceFor(profileId, stream)
     readout.voiceKey = if (voice == null) "" else voiceCacheKey(profileId, stream)
-    // SandFly is reading something that is not a notification. What happens then is a setting
+    // Meridian is reading something that is not a notification. What happens then is a setting
     // of its own; a priority notification does not override it.
     val waitsForReading =
       readout.automatic && !repeat && settings.busyBehavior == BusyBehavior.AFTER
@@ -1044,7 +1044,7 @@ object NotificationReader {
         if (key.isEmpty()) stopSpeech?.run() else voices[key]?.stop()
       }
     }
-    // SandFly's speech is silenced while audio plays, unless it is told otherwise.
+    // Meridian's speech is silenced while audio plays, unless it is told otherwise.
     val overMedia = settings.media != MediaBehavior.SKIP
     if (overMedia) flags = flags or FeedbackItem.FLAG_FORCE_FEEDBACK_EVEN_IF_AUDIO_PLAYBACK_ACTIVE
     val duringCalls = settings.duringCalls
@@ -1097,8 +1097,8 @@ object NotificationReader {
   }
 
   /**
-   * Hands [readout], queued, to SandFly's speech with [flags], after a chime if [sound]. While
-   * speech is silenced, such as during a call, it ends unread: SandFly's speech would drop it
+   * Hands [readout], queued, to Meridian's speech with [flags], after a chime if [sound]. While
+   * speech is silenced, such as during a call, it ends unread: Meridian's speech would drop it
    * without saying it ended, and it would hold back the notifications for other voices.
    */
   private fun speakInSandFlyVoice(readout: Readout, flags: Int, sound: Boolean) {
@@ -1128,7 +1128,7 @@ object NotificationReader {
     ))
     val speech = Feedback.speech(readout.text, options)
     if (sound) speech.sound(R.raw.notification_before)
-    // Nothing is said while SandFly is paused.
+    // Nothing is said while Meridian is paused.
     if (!feedback.returnFeedback(EVENT_ID_UNTRACKED, speech)) {
       LogUtils.d(TAG, "Not reading a notification of %s: SandFly's speech didn't take it", readout.info.packageName)
       readout.silenced = true
@@ -1139,7 +1139,7 @@ object NotificationReader {
   private fun onStarted(readout: Readout) {
     if (readout.done) return
     if (readout.cancelled) {
-      // Dismissed after it was handed to speech. SandFly's speech is starting it, so it's stopped
+      // Dismissed after it was handed to speech. Meridian's speech is starting it, so it's stopped
       // once that is done.
       if (readout.voiceKey.isEmpty()) handler.post { stopOne(readout) } else stopOne(readout)
       return
@@ -1223,7 +1223,7 @@ object NotificationReader {
   }
 
   /**
-   * Says [text] in the notification voice, or SandFly's when there is none: summaries and time
+   * Says [text] in the notification voice, or Meridian's when there is none: summaries and time
    * announcements.
    */
   /** Reads spoken-clock announcements with their own selected profile and audio stream. */
@@ -1346,7 +1346,7 @@ object NotificationReader {
   }
 
   /**
-   * The voice of the voice profile [id], or null for SandFly's: when [id] is empty or the profile is
+   * The voice of the voice profile [id], or null for Meridian's: when [id] is empty or the profile is
    * gone.
    */
   private fun voiceFor(id: String, stream: String): NotificationVoice? {
@@ -1403,7 +1403,7 @@ object NotificationReader {
     held.forEach { speak(it) }
   }
 
-  /** Reads the notifications held while SandFly was reading something else, once it finishes. */
+  /** Reads the notifications held while Meridian was reading something else, once it finishes. */
   private fun releaseHeldForSpeech() {
     if (heldForSpeech.isEmpty() || isSandFlySpeaking()) return
     val held = heldForSpeech.toList()
@@ -1412,9 +1412,9 @@ object NotificationReader {
   }
 
   /**
-   * Runs [then] once SandFly isn't speaking, so another voice doesn't talk over it, or after
+   * Runs [then] once Meridian isn't speaking, so another voice doesn't talk over it, or after
    * [QUIET_WAIT_MS] at most. With [waitForever] there is no time limit: [then] runs only once
-   * SandFly really has finished.
+   * Meridian really has finished.
    */
   private fun whenSandFlyIsQuiet(since: Long, waitForever: Boolean, then: () -> Unit) {
     if (

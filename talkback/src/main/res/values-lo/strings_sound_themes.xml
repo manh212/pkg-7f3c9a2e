@@ -3,8 +3,8 @@
     <string name="title_pref_sound_themes">ຮູບແບບສຽງ</string>
     <string name="summary_pref_sound_themes">ຊຸດສຽງ ແລະ ການສັ່ນ, ສຽງຂອງທ່ານເອງແທນສຽງແຕ່ລະອັນ, “ສຽງ ແລະ ການສັ່ນຂອງຕົວຄວບຄຸມ” ແລະ ສຽງ 3D.</string>
     <string name="sound_themes_installed_category">ຮູບແບບທີ່ຕິດຕັ້ງແລ້ວ</string>
-    <string name="sound_theme_backtalk">SandFly</string>
-    <string name="sound_theme_backtalk_description">ສຽງ ແລະ ການສັ່ນສະເທືອນຂອງ SandFly, ແລະສຽງຕ່າງໆຂອງເຈົ້າເອງ.</string>
+    <string name="sound_theme_backtalk">Meridian</string>
+    <string name="sound_theme_backtalk_description">ສຽງ ແລະ ການສັ່ນສະເທືອນຂອງ Meridian, ແລະສຽງຕ່າງໆຂອງເຈົ້າເອງ.</string>
     <string name="sound_theme_in_use">ໃຊ້ຢູ່</string>
     <string name="sound_theme_by">ໂດຍ <xliff:g id="author" example="Bryan Smart">%1$s</xliff:g></string>
     <string name="sound_theme_license">ໃບອະນຸຍາດ: <xliff:g id="license" example="GPL-2.0">%1$s</xliff:g></string>
@@ -28,16 +28,16 @@
         <item quantity="one">ບັນທຶກຮູບແບບແລ້ວ, ມີສຽງ <xliff:g id="count" example="1">%d</xliff:g> ສຽງ.</item>
         <item quantity="other">ບັນທຶກຮູບແບບແລ້ວ, ມີສຽງ <xliff:g id="count" example="13">%d</xliff:g> ສຽງ.</item>
     </plurals>
-    <string name="sound_theme_export_failed">SandFly ບໍ່ສາມາດບັນທຶກໄຟລ໌ຮູບແບບໄດ້.</string>
+    <string name="sound_theme_export_failed">Meridian ບໍ່ສາມາດບັນທຶກໄຟລ໌ຮູບແບບໄດ້.</string>
     <string name="sound_theme_no_picker">ບໍ່ມີແອັບໃນອຸປະກອນນີ້ສຳລັບເລືອກໄຟລ໌.</string>
     <string name="sound_theme_settings_category">ການຕັ້ງຄ່າ <xliff:g id="theme" example="Unspoken">%1$s</xliff:g></string>
     <string name="title_pref_theme_sounds">ສຽງ</string>
     <string name="summary_pref_theme_sounds">ແທນທີ່ສຽງໃດກໍໄດ້ຂອງຮູບແບບນີ້ດ້ວຍໄຟລ໌ສຽງຂອງທ່ານເອງ.</string>
     <string name="sound_themes_install_category">ຕິດຕັ້ງຮູບແບບສຽງ</string>
     <string name="title_pref_sound_theme_install_file">ຈາກໄຟລ໌</string>
-    <string name="summary_pref_sound_theme_install_file">ໄຟລ໌ຮູບແບບແມ່ນໄຟລ໌ ZIP. ທ່ານຍັງສາມາດເປີດມັນດ້ວຍ SandFly ຫຼື ແບ່ງປັນມັນໄປຫາ SandFly ຈາກແອັບອື່ນໄດ້.</string>
+    <string name="summary_pref_sound_theme_install_file">ໄຟລ໌ຮູບແບບແມ່ນໄຟລ໌ ZIP. ທ່ານຍັງສາມາດເປີດມັນດ້ວຍ Meridian ຫຼື ແບ່ງປັນມັນໄປຫາ Meridian ຈາກແອັບອື່ນໄດ້.</string>
     <string name="title_pref_sound_theme_install_link">ຈາກລິ້ງ</string>
-    <string name="summary_pref_sound_theme_install_link">ລິ້ງໄປຫາໄຟລ໌ຮູບແບບ ຫຼື ບ່ອນເກັບ GitHub ທີ່ມີຮູບແບບຢູ່ໃນນັ້ນ. ທ່ານຍັງແບ່ງປັນລິ້ງໄປຫາ SandFly ຈາກໂປຣແກຣມທ່ອງເວັບໄດ້.</string>
+    <string name="summary_pref_sound_theme_install_link">ລິ້ງໄປຫາໄຟລ໌ຮູບແບບ ຫຼື ບ່ອນເກັບ GitHub ທີ່ມີຮູບແບບຢູ່ໃນນັ້ນ. ທ່ານຍັງແບ່ງປັນລິ້ງໄປຫາ Meridian ຈາກໂປຣແກຣມທ່ອງເວັບໄດ້.</string>
     <string name="title_pref_sound_theme_install_source">ຈາກແຫຼ່ງ</string>
     <string name="summary_pref_sound_theme_install_source">ໄຟລ໌ຮູບແບບຢູ່ໃນບ່ອນເກັບໃນ GitHub, GitLab, Codeberg, Gitea ຫຼື Bitbucket.</string>
     <string name="sound_theme_sources">ແຫຼ່ງຮູບແບບສຽງ</string>
@@ -56,15 +56,15 @@
     <string name="sound_theme_installed">ຕິດຕັ້ງ <xliff:g id="theme" example="Unspoken">%1$s</xliff:g> ແລ້ວ.</string>
     <string name="sound_theme_installed_in_use">ຕິດຕັ້ງ <xliff:g id="theme" example="Unspoken">%1$s</xliff:g> ແລ້ວ. ຕອນນີ້ກຳລັງໃຊ້ຢູ່.</string>
     <string name="sound_theme_install_nothing">ບໍ່ມີຮູບແບບສຽງທີ່ຈະຕິດຕັ້ງ.</string>
-    <string name="sound_theme_install_not_a_theme">ນີ້ບໍ່ແມ່ນຮູບແບບສຽງທີ່ SandFly ໃຊ້ໄດ້: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>.</string>
-    <string name="sound_theme_install_failed">SandFly ບໍ່ສາມາດຕິດຕັ້ງຮູບແບບສຽງໄດ້. <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
+    <string name="sound_theme_install_not_a_theme">ນີ້ບໍ່ແມ່ນຮູບແບບສຽງທີ່ Meridian ໃຊ້ໄດ້: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>.</string>
+    <string name="sound_theme_install_failed">Meridian ບໍ່ສາມາດຕິດຕັ້ງຮູບແບບສຽງໄດ້. <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
     <string name="sound_theme_install_https_only">ລິ້ງໄປຫາຮູບແບບສຽງຕ້ອງເລີ່ມຕົ້ນດ້ວຍ https.</string>
     <string name="title_pref_theme_sounds_of">ສຽງຂອງ <xliff:g id="theme" example="Unspoken">%1$s</xliff:g></string>
-    <string name="title_pref_theme_sounds_reset">ໃຊ້ສຽງຂອງ SandFly ສຳລັບທັງໝົດ</string>
-    <string name="theme_sounds_reset_confirm">ລຶບສຽງທັງໝົດຂອງຮູບແບບນີ້ ແລະ ໃຊ້ສຽງຂອງ SandFly ເອງບໍ?</string>
+    <string name="title_pref_theme_sounds_reset">ໃຊ້ສຽງຂອງ Meridian ສຳລັບທັງໝົດ</string>
+    <string name="theme_sounds_reset_confirm">ລຶບສຽງທັງໝົດຂອງຮູບແບບນີ້ ແລະ ໃຊ້ສຽງຂອງ Meridian ເອງບໍ?</string>
     <string name="theme_sounds_reset_button">ເອົາອອກ</string>
     <string name="theme_sounds_category">ສຽງ</string>
-    <string name="theme_sound_summary_default">ສຽງຂອງ SandFly</string>
+    <string name="theme_sound_summary_default">ສຽງຂອງ Meridian</string>
     <string name="theme_sound_summary_custom">ສຽງຮູບແບບ</string>
     <string name="theme_sound_summary_none">ບໍ່ມີສຽງ. ສຽງໂຟກັສຈະຫຼິ້ນ.</string>
     <string name="theme_sound_summary_android_keyboard">ສຽງແປ້ນພິມຂອງ Android</string>
@@ -75,9 +75,9 @@
     <string name="theme_sound_none">ບໍ່ມີສຽງ</string>
     <string name="theme_sound_summary_no_sound">ບໍ່ມີສຽງ</string>
     <string name="theme_sound_action_set_none">ຕັ້ງໃຫ້ບໍ່ມີສຽງ</string>
-    <string name="theme_sound_use_default">ໃຊ້ສຽງຂອງ SandFly</string>
+    <string name="theme_sound_use_default">ໃຊ້ສຽງຂອງ Meridian</string>
     <string name="theme_sound_remove">ເອົາສຽງອອກ</string>
     <string name="theme_sound_too_large">ໄຟລ໌ນັ້ນໃຫຍ່ເກີນໄປ. ສຽງໜຶ່ງມີຂະໜາດໄດ້ສູງສຸດ 5 MB.</string>
-    <string name="theme_sound_not_audio">SandFly ບໍ່ສາມາດຫຼິ້ນໄຟລ໌ນັ້ນໄດ້. ເລືອກສຽງ WAV, OGG, MP3 ຫຼື FLAC.</string>
-    <string name="theme_sound_failed">SandFly ບໍ່ສາມາດອ່ານໄຟລ໌ນັ້ນໄດ້.</string>
+    <string name="theme_sound_not_audio">Meridian ບໍ່ສາມາດຫຼິ້ນໄຟລ໌ນັ້ນໄດ້. ເລືອກສຽງ WAV, OGG, MP3 ຫຼື FLAC.</string>
+    <string name="theme_sound_failed">Meridian ບໍ່ສາມາດອ່ານໄຟລ໌ນັ້ນໄດ້.</string>
 </resources>

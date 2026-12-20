@@ -3,8 +3,8 @@
     <string name="title_pref_sound_themes">Geluidsthema\'s</string>
     <string name="summary_pref_sound_themes">Sets met geluiden en trillingen, eigen geluiden in plaats van losse geluiden, Geluiden en trillingen van bedieningselementen en 3D-audio.</string>
     <string name="sound_themes_installed_category">Geïnstalleerde thema\'s</string>
-    <string name="sound_theme_backtalk">SandFly</string>
-    <string name="sound_theme_backtalk_description">De eigen geluiden en trillingen van SandFly, en eventuele eigen geluiden.</string>
+    <string name="sound_theme_backtalk">Meridian</string>
+    <string name="sound_theme_backtalk_description">De eigen geluiden en trillingen van Meridian, en eventuele eigen geluiden.</string>
     <string name="sound_theme_in_use">In gebruik</string>
     <string name="sound_theme_by">Door <xliff:g id="author" example="Bryan Smart">%1$s</xliff:g></string>
     <string name="sound_theme_license">Licentie: <xliff:g id="license" example="GPL-2.0">%1$s</xliff:g></string>
@@ -28,16 +28,16 @@
         <item quantity="one">Thema opgeslagen met <xliff:g id="count" example="1">%d</xliff:g> geluid.</item>
         <item quantity="other">Thema opgeslagen met <xliff:g id="count" example="13">%d</xliff:g> geluiden.</item>
     </plurals>
-    <string name="sound_theme_export_failed">SandFly kon het themabestand niet opslaan.</string>
+    <string name="sound_theme_export_failed">Meridian kon het themabestand niet opslaan.</string>
     <string name="sound_theme_no_picker">Er is geen app op dit apparaat om bestanden mee te kiezen.</string>
     <string name="sound_theme_settings_category">Instellingen van <xliff:g id="theme" example="Unspoken">%1$s</xliff:g></string>
     <string name="title_pref_theme_sounds">Geluiden</string>
     <string name="summary_pref_theme_sounds">Vervang elk geluid van dit thema door een eigen geluidsbestand.</string>
     <string name="sound_themes_install_category">Thema installeren</string>
     <string name="title_pref_sound_theme_install_file">Uit een bestand</string>
-    <string name="summary_pref_sound_theme_install_file">Een themabestand is een ZIP-bestand. Je kunt het ook vanuit een andere app openen met SandFly of delen met SandFly.</string>
+    <string name="summary_pref_sound_theme_install_file">Een themabestand is een ZIP-bestand. Je kunt het ook vanuit een andere app openen met Meridian of delen met Meridian.</string>
     <string name="title_pref_sound_theme_install_link">Van een koppeling</string>
-    <string name="summary_pref_sound_theme_install_link">Een link naar een themabestand of naar een GitHub-repository met een thema. Je kunt ook vanuit je browser een link delen met SandFly.</string>
+    <string name="summary_pref_sound_theme_install_link">Een link naar een themabestand of naar een GitHub-repository met een thema. Je kunt ook vanuit je browser een link delen met Meridian.</string>
     <string name="title_pref_sound_theme_install_source">Van een bron</string>
     <string name="summary_pref_sound_theme_install_source">Themabestanden in een repository op GitHub, GitLab, Codeberg, Gitea of Bitbucket.</string>
     <string name="sound_theme_sources">Geluidsthemabronnen</string>
@@ -56,15 +56,15 @@
     <string name="sound_theme_installed"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> geïnstalleerd.</string>
     <string name="sound_theme_installed_in_use"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> geïnstalleerd. Het wordt nu gebruikt.</string>
     <string name="sound_theme_install_nothing">Er is geen geluidsthema om te installeren.</string>
-    <string name="sound_theme_install_not_a_theme">Dit is geen geluidsthema dat SandFly kan gebruiken: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>.</string>
-    <string name="sound_theme_install_failed">SandFly kon het geluidsthema niet installeren. <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
+    <string name="sound_theme_install_not_a_theme">Dit is geen geluidsthema dat Meridian kan gebruiken: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>.</string>
+    <string name="sound_theme_install_failed">Meridian kon het geluidsthema niet installeren. <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
     <string name="sound_theme_install_https_only">Links naar geluidsthema\'s moeten beginnen met https.</string>
     <string name="title_pref_theme_sounds_of">Geluiden van <xliff:g id="theme" example="Unspoken">%1$s</xliff:g></string>
-    <string name="title_pref_theme_sounds_reset">De geluiden van SandFly voor alles gebruiken</string>
-    <string name="theme_sounds_reset_confirm">Alle geluiden van dit thema verwijderen en de eigen geluiden van SandFly gebruiken?</string>
+    <string name="title_pref_theme_sounds_reset">De geluiden van Meridian voor alles gebruiken</string>
+    <string name="theme_sounds_reset_confirm">Alle geluiden van dit thema verwijderen en de eigen geluiden van Meridian gebruiken?</string>
     <string name="theme_sounds_reset_button">Verwijderen</string>
     <string name="theme_sounds_category">Geluiden</string>
-    <string name="theme_sound_summary_default">Geluid van SandFly</string>
+    <string name="theme_sound_summary_default">Geluid van Meridian</string>
     <string name="theme_sound_summary_custom">Themageluid</string>
     <string name="theme_sound_summary_none">Geen geluid. Het focusgeluid wordt afgespeeld.</string>
     <string name="theme_sound_summary_android_keyboard">Toetsenbordgeluid van Android</string>
@@ -75,9 +75,9 @@
     <string name="theme_sound_none">Geen geluid</string>
     <string name="theme_sound_summary_no_sound">Geen geluid</string>
     <string name="theme_sound_action_set_none">Instellen op geen geluid</string>
-    <string name="theme_sound_use_default">Geluid van SandFly gebruiken</string>
+    <string name="theme_sound_use_default">Geluid van Meridian gebruiken</string>
     <string name="theme_sound_remove">Geluid verwijderen</string>
     <string name="theme_sound_too_large">Dat bestand is te groot. Een geluid kan maximaal 5 MB groot zijn.</string>
-    <string name="theme_sound_not_audio">SandFly kan dat bestand niet afspelen. Kies een WAV-, OGG-, MP3- of FLAC-geluid.</string>
-    <string name="theme_sound_failed">SandFly kon dat bestand niet lezen.</string>
+    <string name="theme_sound_not_audio">Meridian kan dat bestand niet afspelen. Kies een WAV-, OGG-, MP3- of FLAC-geluid.</string>
+    <string name="theme_sound_failed">Meridian kon dat bestand niet lezen.</string>
 </resources>

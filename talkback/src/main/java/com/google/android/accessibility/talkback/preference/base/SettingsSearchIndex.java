@@ -9,7 +9,6 @@ import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.talkback.actor.gemini.AiProvider;
 import com.google.android.accessibility.talkback.commands.Commands;
 import com.google.android.accessibility.talkback.commands.CommandsFragment;
-import com.google.android.accessibility.talkback.directtouch.DirectTouchFragment;
 import com.google.android.accessibility.talkback.gesture.CustomMenus;
 import com.google.android.accessibility.talkback.individualfeedback.FeedbackItem;
 import com.google.android.accessibility.talkback.individualfeedback.IndividualFeedbackSettings;
@@ -146,12 +145,6 @@ public final class SettingsSearchIndex {
             title = resources.getString(R.string.selector_groups_title);
           }
           Bundle arguments = new Bundle(screen.arguments);
-          if (
-              childFragment != null
-                  && childFragment.endsWith(".DirectTouchFragment")
-                  && "pref_direct_touch_backup".equals(key)) {
-            arguments.putBoolean(DirectTouchFragment.ARG_BACKUP_ONLY, true);
-          }
           boolean available = parent.available && filter.isSearchable(key);
           boolean category = xml.getName().endsWith("PreferenceCategory");
           String path = category && !title.isEmpty() ? join(parent.path, title) : parent.path;
@@ -269,9 +262,6 @@ public final class SettingsSearchIndex {
             int title = xml.getAttributeResourceValue(null, "title", 0);
             path = title == 0 ? "" : resources.getString(title);
             supplementalArguments = new Bundle();
-            if (Boolean.parseBoolean(xml.getAttributeValue(null, "backup_only"))) {
-              supplementalArguments.putBoolean(DirectTouchFragment.ARG_BACKUP_ONLY, true);
-            }
           } else if (xml.getName().equals("item")) {
             int title = xml.getAttributeResourceValue(null, "title", 0);
             String key = xml.getAttributeValue(null, "key");

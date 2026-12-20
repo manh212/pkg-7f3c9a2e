@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="@string/pref_backup_item_settings_key"
+      android:title="@string/backup_item_settings" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="@string/pref_backup_item_api_keys_key"
+      android:title="@string/backup_item_api_keys" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="@string/pref_backup_item_gestures_key"
+      android:title="@string/backup_item_gestures" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="@string/pref_backup_item_gesture_profiles_key"
+      android:title="@string/backup_item_gesture_profiles" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="@string/pref_backup_item_voice_profiles_key"
+      android:title="@string/backup_item_voice_profiles" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="@string/pref_backup_item_speech_dictionary_key"
+      android:title="@string/backup_item_speech_dictionary" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="@string/pref_backup_item_keyboard_shortcuts_key"
+      android:title="@string/backup_item_keyboard_shortcuts" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="@string/pref_backup_item_notification_rules_key"
+      android:title="@string/backup_item_notification_rules" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="@string/pref_backup_item_voice_commands_key"
+      android:title="@string/backup_item_voice_commands" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="@string/pref_backup_item_custom_menus_key"
+      android:title="@string/backup_item_custom_menus" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="@string/pref_backup_item_direct_touch_key"
+      android:title="@string/backup_item_direct_touch" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="@string/pref_backup_item_braille_keyboard_key"
+      android:title="@string/backup_item_braille_keyboard" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="@string/pref_backup_item_vietnamese_keyboard_key"
+      android:title="@string/backup_item_vietnamese_keyboard" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="@string/pref_backup_item_plugin_launcher_key"
+      android:title="@string/backup_item_plugin_launcher" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="@string/pref_backup_item_plugin_vnspeak_key"
+      android:title="@string/backup_item_plugin_vnspeak" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="@string/pref_backup_item_plugin_radio_key"
+      android:title="@string/backup_item_plugin_radio" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="@string/pref_backup_item_plugin_music_key"
+      android:title="@string/backup_item_plugin_music" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="@string/pref_backup_item_plugin_phone_key"
+      android:title="@string/backup_item_plugin_phone" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="@string/pref_backup_item_plugin_sms_key"
+      android:title="@string/backup_item_plugin_sms" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="@string/pref_backup_item_plugin_file_manager_key"
+      android:title="@string/backup_item_plugin_file_manager" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="@string/pref_backup_item_plugin_recorder_key"
+      android:title="@string/backup_item_plugin_recorder" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="@string/pref_backup_item_plugin_docbao_key"
+      android:title="@string/backup_item_plugin_docbao" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="@string/pref_backup_item_plugin_lyrics_key"
+      android:title="@string/backup_item_plugin_lyrics" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="@string/pref_backup_item_plugin_studio_key"
+      android:title="@string/backup_item_plugin_studio" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="@string/pref_backup_item_plugin_calculator_key"
+      android:title="@string/backup_item_plugin_calculator" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="@string/pref_backup_item_installed_plugins_key"
+      android:title="@string/backup_item_installed_plugins" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="@string/pref_backup_item_custom_labels_key"
+      android:title="@string/backup_item_custom_labels" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="@string/pref_backup_item_clipboard_history_key"
+      android:title="@string/backup_item_clipboard_history" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="@string/pref_backup_item_favorite_texts_key"
+      android:title="@string/backup_item_favorite_texts" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="@string/pref_backup_item_timer_sounds_key"
+      android:title="@string/backup_item_timer_sounds" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="@string/pref_backup_item_key_sounds_key"
+      android:title="@string/backup_item_key_sounds" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="@string/pref_backup_item_sound_themes_key"
+      android:title="@string/backup_item_sound_themes" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="@string/pref_backup_item_editor_documents_key"
+      android:title="@string/backup_item_editor_documents" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="@string/pref_backup_item_settings_profiles_key"
+      android:title="@string/backup_item_settings_profiles" />
+</PreferenceScreen>

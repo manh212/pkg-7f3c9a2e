@@ -5,7 +5,7 @@
     <string name="direct_touch_tile_label">Direktni dodir</string>
     <string name="title_pref_direct_touch">Direktni dodir</string>
     <string name="pref_direct_touch_master">Direktni dodir</string>
-    <string name="pref_direct_touch_master_summary">Dodiri se prosljeđuju direktno aplikacijama koje odaberete u nastavku, a vraćaju se SandFlyu za dijaloge, tekstualna polja, tastaturu i sistemske ekrane.</string>
+    <string name="pref_direct_touch_master_summary">Dodiri se prosljeđuju direktno aplikacijama koje odaberete u nastavku, a vraćaju se Meridianu za dijaloge, tekstualna polja, tastaturu i sistemske ekrane.</string>
     <string name="pref_direct_touch_speech">Izgovaraj promjene direktnog dodira</string>
     <string name="pref_direct_touch_haptics">Vibriraj pri promjeni direktnog dodira</string>
     <string name="pref_direct_touch_backup">Napravi sigurnosnu kopiju postavki</string>

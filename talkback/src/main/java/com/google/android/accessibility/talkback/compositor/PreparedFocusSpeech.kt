@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -468,7 +468,7 @@ object PreparedFocusSpeech {
         eventWindowId == NO_WINDOW_ID ||
         eventWindowId == preparedWindowId)
 
-  /** Forgets all announcements before Backtalk performs [actionId], if it can change the nodes. */
+  /** Forgets all announcements before Meridian performs [actionId], if it can change the nodes. */
   @JvmStatic
   fun onNodeAction(actionId: Int) {
     if (TraversalTreeCache.changesNodes(actionId)) {

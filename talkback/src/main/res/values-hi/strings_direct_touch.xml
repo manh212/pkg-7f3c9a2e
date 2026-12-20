@@ -5,7 +5,7 @@
     <string name="direct_touch_tile_label">डायरेक्ट टच</string>
     <string name="title_pref_direct_touch">डायरेक्ट टच</string>
     <string name="pref_direct_touch_master">डायरेक्ट टच</string>
-    <string name="pref_direct_touch_master_summary">नीचे चुने गए ऐप्लिकेशन को टच सीधे भेजें, और डायलॉग, टेक्स्ट फ़ील्ड, कीबोर्ड और सिस्टम स्क्रीन के लिए टच वापस SandFly को दें.</string>
+    <string name="pref_direct_touch_master_summary">नीचे चुने गए ऐप्लिकेशन को टच सीधे भेजें, और डायलॉग, टेक्स्ट फ़ील्ड, कीबोर्ड और सिस्टम स्क्रीन के लिए टच वापस Meridian को दें.</string>
     <string name="pref_direct_touch_speech">डायरेक्ट टच बदलने पर बोलें</string>
     <string name="pref_direct_touch_haptics">डायरेक्ट टच बदलने पर वाइब्रेट करें</string>
     <string name="pref_direct_touch_backup">सेटिंग का बैक अप लें</string>

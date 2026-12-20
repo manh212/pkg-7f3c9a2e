@@ -13,7 +13,6 @@ Download `meridian.apk` from the [development release](https://github.com/manh21
 - [Community forum](docs/forum.md)
 - [Support setup](docs/support-feedback.md)
 - [Firebase data cleanup and connection policy](docs/firebase-cleanup.md)
-- [Scripts](docs/scripting.md)
 - [Guided photo](docs/guided-photo.md)
 - [Offline Vietnamese spelling](docs/offline-vietnamese-spelling.md)
 - [Experimental standalone SODA dictation](docs/offline-soda-dictation.md)
@@ -32,13 +31,12 @@ Screen and Camera share one online voice profile and microphone pipeline. Screen
 
 Meridian is maintained by manh212 and references source code from Google TalkBack, BackTalk and SandFly. This guide documents Meridian's features and behavior. Required copyright and license notices remain with the source code.
 
-Meridian is licensed under the Apache License 2.0. See [LICENSE](LICENSE).
+Meridian is proprietary software distributed commercially by its owner; it is not released under the Apache License 2.0.
 
-Third-party assets and libraries have separate terms. The four adapted ASH recordings in Meridian Music are CC BY-NC-SA 4.0, for noncommercial use only. See the [spatial notices](meridian-spatial/SPATIAL-NOTICES.md) and [source and relink guide](meridian-spatial/SPATIAL-RELINK.md).
+Third-party open-source libraries, models, and assets remain under their respective licenses and copyright notices. See the [spatial notices](meridian-spatial/SPATIAL-NOTICES.md) and [source and relink guide](meridian-spatial/SPATIAL-RELINK.md) for LGPL components (OpenAL Soft, FFmpegKit/FFmpeg) and third-party audio asset terms (remove or replace the four CC BY-NC-SA 4.0 ASH recordings before commercial distribution).
 
 The emoji names are from the [Unicode CLDR](https://cldr.unicode.org/) and the Unicode emoji data, copyright Unicode, Inc., used under the Unicode License v3, which is in `utils/src/main/assets/emoji_names/LICENSE`.
 
-Scripts run in [Lua 5.4](https://www.lua.org/), copyright Lua.org, PUC-Rio, through [LuaJava](https://github.com/gudzpoz/luajava), copyright gudzpoz, both used under the MIT License. The license texts are in `talkback/src/phone/assets/scripting/LICENSE-luajava`, which is in the APK.
 
 Dictation recognizes speech locally with the Vietnamese Zipformer model (`sherpa-onnx-zipformer-vi-30M-int8-2026-02-09`) run via ONNX Runtime and bundled in the Offline Dictation package from [Hugging Face](https://huggingface.co/csukuangfj2/sherpa-onnx-zipformer-vi-30M-int8-2026-02-09) for use immediately after package installation, or online through Rambler live transcription and Gemini.
 

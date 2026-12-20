@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -65,7 +65,7 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 /**
- * SandFly's own quick settings panel, opened by the Quick settings action instead of the system's.
+ * Meridian's own quick settings panel, opened by the Quick settings action instead of the system's.
  * It shows the controls and app tiles the user chose, in their order, as a list of switches,
  * sliders and buttons. A long press opens the system's settings for a control or a tile.
  */
@@ -104,7 +104,7 @@ class QuickSettingsActivity : AppCompatActivity() {
   private val pending = HashMap<String, Pair<Boolean, Long>>()
 
   /**
-   * What tiles said their state was after SandFly clicked them in the system's quick settings, by
+   * What tiles said their state was after Meridian clicked them in the system's quick settings, by
    * item, kept while the panel is open, since SystemUI's dump isn't always there to say it.
    */
   private val clickedStates = HashMap<String, Pair<CharSequence?, Boolean?>>()
@@ -169,7 +169,7 @@ class QuickSettingsActivity : AppCompatActivity() {
     columns = QuickSettingsItems.columns(SharedPreferencesUtils.getSharedPreferences(this))
     rows.keys.retainAll(items.map { it.id }.toSet())
     if (!SystemTiles.canRead(this) && ShizukuShell.isAllowed()) {
-      // Shizuku already allows SandFly, so this doesn't ask the user anything.
+      // Shizuku already allows Meridian, so this doesn't ask the user anything.
       grantDumpAccess(SystemTiles.GRANTS)
     }
     refresh()
@@ -330,7 +330,7 @@ class QuickSettingsActivity : AppCompatActivity() {
         val row = textRow(item.id)
         bindText(row, title, controls.subtitle(control))
         setState(row, ROLE_SWITCH, on, on?.let { onOffText(it) }) {
-          // A state SandFly can't read, such as the microphone's without DUMP, can't be switched.
+          // A state Meridian can't read, such as the microphone's without DUMP, can't be switched.
           if (on == null) switchUnknown(item) else toggle(item, on)
         }
         setLongClick(row, controls.settingsIntent(control))
@@ -346,7 +346,7 @@ class QuickSettingsActivity : AppCompatActivity() {
           }
         }
         setState(row, ROLE_BUTTON, null, choice.current.label) {
-          // The current value may be one SandFly doesn't offer, such as Mute without access.
+          // The current value may be one Meridian doesn't offer, such as Mute without access.
           val index = choice.options.indexOfFirst { it.value == choice.current.value }
           change(choice.options[(index + 1) % choice.options.size].value)
         }
@@ -414,8 +414,8 @@ class QuickSettingsActivity : AppCompatActivity() {
     }
 
   /**
-   * A switch whose state SandFly can't read. When Shizuku runs but hasn't allowed SandFly yet,
-   * which is why it can't, SandFly asks it to, reads the switch and then switches it. Otherwise it
+   * A switch whose state Meridian can't read. When Shizuku runs but hasn't allowed Meridian yet,
+   * which is why it can't, Meridian asks it to, reads the switch and then switches it. Otherwise it
    * opens the system's settings for the switch.
    */
   private fun switchUnknown(item: QuickItem.Control) {
@@ -465,7 +465,7 @@ class QuickSettingsActivity : AppCompatActivity() {
   }
 
   /**
-   * A tile of the system's own, such as Hotspot. SandFly can only use it the way the user would,
+   * A tile of the system's own, such as Hotspot. Meridian can only use it the way the user would,
    * in the system's quick settings, so a double tap opens them, clicks it and closes them.
    */
   private fun bindSystemTile(item: QuickItem.SystemTile): View {
@@ -479,7 +479,7 @@ class QuickSettingsActivity : AppCompatActivity() {
 
   /**
    * Shows a tile's name, what it shows under its name and its state, as SystemUI's dump showed
-   * them, or what the system's quick settings said after SandFly clicked it there.
+   * them, or what the system's quick settings said after Meridian clicked it there.
    */
   private fun bindTileState(row: TextView, id: String, label: String, state: TileState?, onClick: () -> Unit) {
     val clicked = clickedStates[id]
@@ -620,7 +620,7 @@ class QuickSettingsActivity : AppCompatActivity() {
         readingTiles = false
         if (states != null && states != tileStates) {
           tileStates = states
-          // The dump says the state now, after SandFly clicked a tile in the system's panel.
+          // The dump says the state now, after Meridian clicked a tile in the system's panel.
           clickedStates.clear()
           refresh()
         }
@@ -926,7 +926,7 @@ class QuickSettingsActivity : AppCompatActivity() {
     private const val ADD_TILE_DELAY_MS = 1_000L
     private val TILE_READ_DELAYS_MS = listOf(300L, 1_500L)
 
-    /** Tiles added to the system's quick settings while SandFly runs. */
+    /** Tiles added to the system's quick settings while Meridian runs. */
     private val addedTiles = HashSet<ComponentName>()
 
     private val ACTION_IDS =

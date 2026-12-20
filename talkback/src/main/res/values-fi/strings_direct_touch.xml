@@ -5,7 +5,7 @@
     <string name="direct_touch_tile_label">Suora kosketus</string>
     <string name="title_pref_direct_touch">Suora kosketus</string>
     <string name="pref_direct_touch_master">Suora kosketus</string>
-    <string name="pref_direct_touch_master_summary">Välitä kosketukset suoraan alla valitsemillesi sovelluksille ja palauta ne SandFlylle valintaikkunoissa, tekstikentissä, näppäimistössä ja järjestelmänäytöissä.</string>
+    <string name="pref_direct_touch_master_summary">Välitä kosketukset suoraan alla valitsemillesi sovelluksille ja palauta ne Meridianlle valintaikkunoissa, tekstikentissä, näppäimistössä ja järjestelmänäytöissä.</string>
     <string name="pref_direct_touch_speech">Sano, kun suora kosketus muuttuu</string>
     <string name="pref_direct_touch_haptics">Värise, kun suora kosketus muuttuu</string>
     <string name="pref_direct_touch_backup">Varmuuskopioi asetukset</string>

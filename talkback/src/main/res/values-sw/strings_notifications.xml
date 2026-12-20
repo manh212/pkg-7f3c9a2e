@@ -37,7 +37,7 @@
     <string name="notification_private_format_message">Hutamkwa badala ya maudhui ya arifa ya faragha. Vishika nafasi: {app}, {category} na {time}.</string>
     <string name="notification_category_voice">Sauti</string>
     <string name="notification_voice_title">Sauti</string>
-    <string name="notification_voice_sandfly">Sauti ya SandFly</string>
+    <string name="notification_voice_sandfly">Sauti ya Meridian</string>
     <string name="notification_detect_language_title">Tambua lugha</string>
     <string name="notification_detect_language_summary">Hutamka kila arifa katika lugha iliyoandikwa. Inahitaji “Badilisha lugha kiotomatiki” katika Kusoma maandishi kwa sauti.</string>
     <string name="notification_sound_before_title">Sauti kabla ya arifa</string>
@@ -117,7 +117,7 @@
     <string name="notification_summary_newest_first_title">Mpya zaidi kwanza</string>
     <string name="notification_summary_name_title">Jina lako</string>
     <string name="notification_summary_gap_title">Kusita kati ya arifa</string>
-    <string name="notification_summary_needs_sandfly">Washa SandFly ili kusoma arifa</string>
+    <string name="notification_summary_needs_sandfly">Washa Meridian ili kusoma arifa</string>
     <string name="notification_summary_no_access">Ufikiaji wa arifa umezimwa</string>
     <string name="notification_summary_morning">Habari za asubuhi.</string>
     <string name="notification_summary_afternoon">Habari za mchana.</string>
@@ -246,7 +246,7 @@
     <string name="notification_time_end">Mpaka</string>
     <string name="notification_time_days">Siku</string>
     <string name="notification_time_range"><xliff:g id="start" example="22:00">%1$s</xliff:g> hadi <xliff:g id="end" example="07:00">%2$s</xliff:g></string>
-    <string name="notification_permission_needed">SandFly inahitaji ruhusa hiyo kwa sharti hili</string>
+    <string name="notification_permission_needed">Meridian inahitaji ruhusa hiyo kwa sharti hili</string>
     <string name="notification_cond_bluetooth"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> imeunganishwa</string>
     <string name="notification_cond_bluetooth_not"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> haijaunganishwa</string>
     <string name="notification_cond_bluetooth_any">Kifaa cha sauti Bluetooth kimeunganishwa</string>
@@ -291,13 +291,13 @@
     <string name="notification_action_always_read">soma hata wakati wa saa za utulivu na nyakati nyingine ambazo arifa hazisomwi</string>
     <string name="notification_action_voice">soma kwa wasifu wa sauti</string>
     <string name="notification_action_voice_value">soma kwa <xliff:g id="profile" example="DECtalk">%1$s</xliff:g></string>
-    <string name="notification_action_voice_sandfly">soma kwa sauti ya SandFly</string>
+    <string name="notification_action_voice_sandfly">soma kwa sauti ya Meridian</string>
     <string name="notification_voice_removed">Wasifu wa sauti ulioondolewa</string>
     <string name="notification_action_format_value">tumia muundo wa usemi <xliff:g id="format" example="{app}: {title}">%1$s</xliff:g></string>
     <string name="notification_action_max_words_value">soma hadi <xliff:g id="words" example="10 words">%1$s</xliff:g></string>
     <string name="notification_off">Zima</string>
     <string name="notification_on">Imewashwa</string>
-    <string name="notification_never_again">Hadi SandFly iwashwe tena</string>
+    <string name="notification_never_again">Hadi Meridian iwashwe tena</string>
     <string name="notification_percent"><xliff:g id="percent" example="100">%1$d</xliff:g>%%</string>
     <string name="notification_speech_tile_label">Kusoma arifa kwa sauti</string>
     <string name="notification_speech_now_on">Kusoma arifa kwa sauti kumewezeshwa</string>
@@ -308,8 +308,8 @@
     <string name="shortcut_read_last_notification">Soma arifa ya mwisho tena</string>
     <string name="shortcut_stop_notification">Acha kusoma arifa</string>
     <string name="notification_test_posting">Arifa ya majaribio itakuja baada ya sekunde 5</string>
-    <string name="notification_test_not_allowed">Kwanza ruhusu SandFly ionyeshe arifa</string>
-    <string name="notification_test_content_title">Jaribio la SandFly</string>
+    <string name="notification_test_not_allowed">Kwanza ruhusu Meridian ionyeshe arifa</string>
+    <string name="notification_test_content_title">Jaribio la Meridian</string>
     <string name="notification_test_content_text">Hii ni arifa ya majaribio, inayosomwa kulingana na mipangilio yako ya arifa. 123456</string>
     <string name="notification_automation_on">Washa usomaji wa arifa</string>
     <string name="notification_automation_off">Zima usomaji wa arifa</string>

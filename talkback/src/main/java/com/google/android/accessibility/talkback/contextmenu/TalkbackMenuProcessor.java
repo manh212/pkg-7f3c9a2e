@@ -100,21 +100,22 @@ public class TalkbackMenuProcessor {
   public static final int ORDER_IMAGE_CAPTION = 6;
   private static final int ORDER_NAVIGATION = 7;
   public static final int ORDER_TEXT_FORMATTING = 13;
-  private static final int ORDER_LANGUAGES = 14;
-  private static final int ORDER_EMOJI = 15;
-  // Every order up to 27 is taken, so this shares Emoji's, as ORDER_SUMMARIZE_VIEW and
-  // ORDER_IMAGE_CAPTION share theirs. The menu keeps items with the same order in the order they're
-  // added, and the menu settings sort them by title, so Emoji is added first to match.
-  private static final int ORDER_VOICE_PROFILES = 15;
+  private static final int ORDER_LANGUAGES = 18;
+  private static final int ORDER_EMOJI = 19;
+  // Shares Emoji's order; Emoji is added first to match menu settings sorting.
+  private static final int ORDER_VOICE_PROFILES = 19;
   // Shares Verbosity's order.
-  private static final int ORDER_KEYBOARD_ECHO = 13;
-  private static final int ORDER_SHOW_HIDE_SCREEN = 20;
-  private static final int ORDER_PAUSE_BACKTALK = 21;
-  private static final int ORDER_SYSTEM_ACTIONS = 24;
-  private static final int ORDER_INSPECT_ITEM = 26;
+  private static final int ORDER_KEYBOARD_ECHO = 17;
+  private static final int ORDER_GRANULAR_EDITING = 23;
+  private static final int ORDER_EDIT_SPOKEN_TEXT = 24;
+  private static final int ORDER_SHOW_HIDE_SCREEN = 26;
+  private static final int ORDER_PAUSE_BACKTALK = 27;
+  private static final int ORDER_SYSTEM_ACTIONS = 30;
+  private static final int ORDER_INSPECT_ITEM = 31;
   private static final int ORDER_COPY_ITEM_DETAILS = ORDER_INSPECT_ITEM;
   private static final int ORDER_COPY_SCREEN_TREE = ORDER_INSPECT_ITEM;
-  private static final int ORDER_TELL_TIME = 27;
+  private static final int ORDER_TELL_TIME = 32;
+  private static final int ORDER_EXTRA_ACTIONS = 33;
 
   private final TalkBackService service;
   private final ActorState actorState;
@@ -207,7 +208,7 @@ public class TalkbackMenuProcessor {
     addNewActionMenus(menu);
     // Show/hide screen
     addDimOrBrightenScreen(menu);
-    // Pause Backtalk
+    // Pause Meridian
     addPauseBacktalk(menu);
     addTurnOff(menu);
     // Tell time
@@ -354,6 +355,9 @@ public class TalkbackMenuProcessor {
     if (!showMenuItem(R.string.pref_show_context_menu_copy_focused_key, R.bool.pref_show_context_menu_extra_hidden_default)) {
       menu.removeItem(R.id.copy_focused_menu);
     }
+    if (!showMenuItem(R.string.pref_show_context_menu_granular_editing_key, R.bool.pref_show_context_menu_extra_default)) {
+      menu.removeItem(R.id.granular_editing_menu);
+    }
     if (!showMenuItem(R.string.pref_show_context_menu_edit_spoken_text_key, R.bool.pref_show_context_menu_extra_default)) {
       menu.removeItem(R.id.edit_spoken_text_menu);
     }
@@ -388,11 +392,14 @@ public class TalkbackMenuProcessor {
             service)
         || !showMenuItem(
             R.string.pref_show_context_menu_task_assistant_key,
-            R.bool.pref_show_context_menu_extra_hidden_default)) {
+            R.bool.pref_show_context_menu_extra_default)) {
       menu.removeItem(R.id.task_assistant_menu);
     }
     if (!showMenuItem(R.string.pref_show_context_menu_screen_recognition_key, R.bool.pref_show_context_menu_extra_hidden_default)) {
       menu.removeItem(R.id.screen_recognition_menu);
+    }
+    if (!showMenuItem(R.string.pref_show_context_menu_read_captcha_key, R.bool.pref_show_context_menu_extra_hidden_default)) {
+      menu.removeItem(R.id.read_captcha_menu);
     }
     if (!showMenuItem(R.string.pref_show_context_menu_subtitles_key, R.bool.pref_show_context_menu_extra_hidden_default)) {
       menu.removeItem(R.id.subtitles_menu);
@@ -484,6 +491,7 @@ public class TalkbackMenuProcessor {
     {R.string.pref_show_context_menu_media_previous_key, R.id.media_previous_menu},
     {R.string.pref_show_context_menu_media_next_key, R.id.media_next_menu},
     {R.string.pref_show_context_menu_copy_focused_key, R.id.copy_focused_menu},
+    {R.string.pref_show_context_menu_granular_editing_key, R.id.granular_editing_menu},
     {R.string.pref_show_context_menu_edit_spoken_text_key, R.id.edit_spoken_text_menu},
     {R.string.pref_show_context_menu_clear_all_text_key, R.id.clear_all_text_menu},
     {R.string.pref_show_context_menu_direct_tap_key, R.id.direct_tap_menu},
@@ -496,6 +504,7 @@ public class TalkbackMenuProcessor {
     {R.string.pref_show_context_menu_focus_screenshot_key, R.id.take_focus_screenshot_menu},
     {R.string.pref_show_context_menu_task_assistant_key, R.id.task_assistant_menu},
     {R.string.pref_show_context_menu_screen_recognition_key, R.id.screen_recognition_menu},
+    {R.string.pref_show_context_menu_read_captcha_key, R.id.read_captcha_menu},
     {R.string.pref_show_context_menu_subtitles_key, R.id.subtitles_menu},
     {R.string.pref_show_context_menu_subtitle_find_again_key, R.id.subtitle_find_again_menu},
   };
@@ -828,7 +837,7 @@ public class TalkbackMenuProcessor {
             /* itemId= */ R.id.voice_profile_menu,
             ORDER_VOICE_PROFILES,
             service.getString(R.string.title_selector_voice_profile));
-    // Shown only once there is a profile to choose besides Backtalk default.
+    // Shown only once there is a profile to choose besides Meridian default.
     if (!VoiceProfileMenuProcessor.prepareVoiceProfileSubMenu(service, pipeline, subMenu)) {
       menu.removeItem(R.id.voice_profile_menu);
     }
@@ -931,61 +940,67 @@ public class TalkbackMenuProcessor {
     addAfterMenuCloses(
         menu,
         R.id.text_statistics_menu,
-        28,
+        ORDER_EXTRA_ACTIONS,
         service.getString(R.string.shortcut_text_statistics),
         node -> service.performCatalogAction(service.getString(R.string.shortcut_value_text_statistics)));
     addAfterMenuCloses(
         menu,
         R.id.lock_screen_menu,
-        28,
+        ORDER_EXTRA_ACTIONS,
         service.getString(R.string.shortcut_lock_screen),
         node -> service.performCatalogAction(service.getString(R.string.shortcut_value_lock_screen)));
     addAfterMenuCloses(
         menu,
         R.id.media_previous_menu,
-        28,
+        ORDER_EXTRA_ACTIONS,
         service.getString(R.string.shortcut_media_previous),
         node -> service.performCatalogAction(service.getString(R.string.shortcut_value_media_previous)));
     addAfterMenuCloses(
         menu,
         R.id.media_next_menu,
-        28,
+        ORDER_EXTRA_ACTIONS,
         service.getString(R.string.shortcut_media_next),
         node -> service.performCatalogAction(service.getString(R.string.shortcut_value_media_next)));
     addAfterMenuCloses(
         menu,
         R.id.copy_focused_menu,
-        28,
+        ORDER_EXTRA_ACTIONS,
         service.getString(R.string.shortcut_copy_focused),
         node -> service.performCatalogAction(service.getString(R.string.shortcut_value_copy_focused)));
     addAfterMenuCloses(
         menu,
+        R.id.granular_editing_menu,
+        ORDER_GRANULAR_EDITING,
+        service.getString(R.string.granular_editing_title),
+        node -> service.performCatalogAction(service.getString(R.string.shortcut_value_granular_editing)));
+    addAfterMenuCloses(
+        menu,
         R.id.edit_spoken_text_menu,
-        28,
+        ORDER_EDIT_SPOKEN_TEXT,
         service.getString(R.string.shortcut_edit_spoken_text),
         node -> service.performCatalogAction(service.getString(R.string.shortcut_value_edit_spoken_text)));
     addAfterMenuCloses(
         menu,
         R.id.clear_all_text_menu,
-        28,
+        ORDER_EXTRA_ACTIONS,
         service.getString(R.string.shortcut_clear_all_text),
         node -> service.performCatalogAction(service.getString(R.string.shortcut_value_clear_all_text)));
     addAfterMenuCloses(
         menu,
         R.id.direct_tap_menu,
-        28,
+        ORDER_EXTRA_ACTIONS,
         service.getString(R.string.shortcut_direct_tap),
         node -> service.performCatalogAction(service.getString(R.string.shortcut_value_direct_tap)));
     addAfterMenuCloses(
         menu,
         R.id.take_screenshot_menu,
-        28,
+        ORDER_EXTRA_ACTIONS,
         service.getString(R.string.shortcut_take_screenshot),
         node -> service.performCatalogAction(service.getString(R.string.shortcut_value_take_screenshot)));
     addAfterMenuCloses(
         menu,
         R.id.toggle_touch_exploration_menu,
-        28,
+        ORDER_EXTRA_ACTIONS,
         service.getString(R.string.shortcut_toggle_touch_exploration),
         node ->
             service.performCatalogAction(
@@ -993,26 +1008,26 @@ public class TalkbackMenuProcessor {
     addAfterMenuCloses(
         menu,
         R.id.monitor_focus_menu,
-        28,
+        ORDER_EXTRA_ACTIONS,
         service.getString(R.string.shortcut_monitor_focus),
         node -> service.performCatalogAction(service.getString(R.string.shortcut_value_monitor_focus)));
     addAfterMenuCloses(
         menu,
         R.id.auto_translate_menu,
-        28,
+        ORDER_EXTRA_ACTIONS,
         service.getString(R.string.shortcut_auto_translate),
         node ->
             service.performCatalogAction(service.getString(R.string.shortcut_value_auto_translate)));
     addAfterMenuCloses(
         menu,
         R.id.copy_more_menu,
-        28,
+        ORDER_EXTRA_ACTIONS,
         service.getString(R.string.shortcut_copy_more),
         node -> service.performCatalogAction(service.getString(R.string.shortcut_value_copy_more)));
     addAfterMenuCloses(
         menu,
         R.id.copy_full_screen_menu,
-        28,
+        ORDER_EXTRA_ACTIONS,
         service.getString(R.string.shortcut_copy_full_screen),
         node ->
             service.performCatalogAction(
@@ -1020,7 +1035,7 @@ public class TalkbackMenuProcessor {
     addAfterMenuCloses(
         menu,
         R.id.take_focus_screenshot_menu,
-        28,
+        ORDER_EXTRA_ACTIONS,
         service.getString(R.string.shortcut_take_focus_screenshot),
         node ->
             service.performCatalogAction(
@@ -1028,7 +1043,7 @@ public class TalkbackMenuProcessor {
     addAfterMenuCloses(
         menu,
         R.id.task_assistant_menu,
-        28,
+        ORDER_EXTRA_ACTIONS,
         service.getString(R.string.task_title),
         node ->
             service.performCatalogAction(
@@ -1036,18 +1051,18 @@ public class TalkbackMenuProcessor {
     addAfterMenuCloses(
         menu,
         R.id.screen_recognition_menu,
-        28,
+        ORDER_EXTRA_ACTIONS,
         service.getString(R.string.shortcut_screen_recognition),
         node ->
             service.performCatalogAction(
                 service.getString(R.string.shortcut_value_screen_recognition)));
     addAfterMenuCloses(
-        menu, R.id.read_captcha_menu, 28, service.getString(R.string.shortcut_read_captcha),
+        menu, R.id.read_captcha_menu, ORDER_EXTRA_ACTIONS, service.getString(R.string.shortcut_read_captcha),
         node -> service.performCatalogActionOnNode(
             service.getString(R.string.shortcut_value_read_captcha), node));
-    addAfterMenuCloses(menu, R.id.subtitles_menu, 28, service.getString(R.string.subtitle_toggle),
+    addAfterMenuCloses(menu, R.id.subtitles_menu, ORDER_EXTRA_ACTIONS, service.getString(R.string.subtitle_toggle),
         node -> service.performCatalogAction(service.getString(R.string.shortcut_value_subtitles)));
-    addAfterMenuCloses(menu, R.id.subtitle_find_again_menu, 28, service.getString(R.string.subtitle_find_again),
+    addAfterMenuCloses(menu, R.id.subtitle_find_again_menu, ORDER_EXTRA_ACTIONS, service.getString(R.string.subtitle_find_again),
         node -> service.performCatalogAction(service.getString(R.string.shortcut_value_subtitle_find_again)));
   }
 

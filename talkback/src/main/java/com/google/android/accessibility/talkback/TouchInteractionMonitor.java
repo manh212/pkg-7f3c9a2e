@@ -17,9 +17,9 @@ import com.google.android.accessibility.utils.traversal.TraversalStrategy;
  * Tracks whether the framework is currently passing a touch to the app, such as the hold of a
  * double-tap and hold.
  *
- * <p>Ported from SandFly's {@code TouchInteractionMonitor} (commit c4929e605, "Leave focus alone
+ * <p>Ported from Meridian's {@code TouchInteractionMonitor} (commit c4929e605, "Leave focus alone
  * while an app records or has the touch"): only the touch-passed-to-app state is ported, not
- * SandFly's gesture machine — Meridian keeps its own touch-exploration path, and the only other
+ * Meridian's gesture machine — Meridian keeps its own touch-exploration path, and the only other
  * {@link TouchInteractionController} consumer here, the extended-gestures backend, runs only
  * while extended gestures are enabled. {@link
  * com.google.android.accessibility.talkback.actor.FocusManagerInternal} consults {@link
@@ -27,10 +27,10 @@ import com.google.android.accessibility.utils.traversal.TraversalStrategy;
  * control (a voice-message record button, for example) does not place focus elsewhere and speak
  * it into the recording.
  *
- * <p>A future full port of SandFly's {@code TouchInteractionMonitor} would merge into this class
+ * <p>A future full port of Meridian's {@code TouchInteractionMonitor} would merge into this class
  * rather than replace it: the static state and its getter are the ported contract.
  *
- * <p>One piece of SandFly's touch handling is ported here: a touch Meridian sent itself, such as
+ * <p>One piece of Meridian's touch handling is ported here: a touch Meridian sent itself, such as
  * the swipe of pull to refresh, goes to the app as it is. {@link SyntheticTouches} marks the
  * touch Meridian is about to send, and this monitor hands the next touch down to the app and
  * leaves the rest of that touch alone, so touch exploration does not take it as a gesture.

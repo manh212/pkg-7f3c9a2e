@@ -110,7 +110,7 @@ public class AccessibilityFocusMonitor {
     return getAccessibilityFocus(useInputFocusIfEmpty, /* requireEditable= */ true);
   }
 
-  /** Returns the last accessibility focus action SandFly performed, or null. */
+  /** Returns the last accessibility focus action Meridian performed, or null. */
   public @Nullable FocusActionRecord getLastFocusActionRecord() {
     return (history == null) ? null : history.getLastFocusActionRecord();
   }

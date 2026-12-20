@@ -49,7 +49,7 @@
     <string name="on_device_ai_import_done">मोडेल स्थापना गरियो</string>
     <string name="on_device_ai_import_failed">त्यो फाइल समर्थित Gemma 4 मोडेल फाइल होइन।</string>
     <string name="pref_on_device_ai_timeout">उत्तरहरूको लागि समय सीमा</string>
-    <string name="pref_on_device_ai_timeout_summary">%1$s। यति समयपछि SandFly ले पर्खन छोड्छ। “स्क्रिनमा देखिएको कुरा वर्णन गर्नुहोस्” लाई “यो फोटोका बारेमा वर्णन गर्नुहोस्” भन्दा बढी समय लाग्छ।</string>
+    <string name="pref_on_device_ai_timeout_summary">%1$s। यति समयपछि Meridian ले पर्खन छोड्छ। “स्क्रिनमा देखिएको कुरा वर्णन गर्नुहोस्” लाई “यो फोटोका बारेमा वर्णन गर्नुहोस्” भन्दा बढी समय लाग्छ।</string>
     <string name="on_device_ai_choose_timeout">उत्तरहरूको लागि समय सीमा</string>
     <plurals name="on_device_ai_timeout_minutes">
         <item quantity="one">%1$d मिनेट</item>

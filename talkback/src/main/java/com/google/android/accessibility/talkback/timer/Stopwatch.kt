@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -21,7 +21,7 @@ import android.os.SystemClock
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 
-/** The stopwatch's state and history, in preferences so they survive SandFly restarting. */
+/** The stopwatch's state and history, in preferences so they survive Meridian restarting. */
 object Stopwatch {
   const val KEY_SOUND = "pref_stopwatch_sound"
   const val KEY_VIBRATION = "pref_stopwatch_vibration"

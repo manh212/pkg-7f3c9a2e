@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -14,7 +14,7 @@
  * the License.
  */
 
-// Port of SandFly commit 98a4ec8bf (2026-11-10): the Answer call command.
+// Port of Meridian commit 98a4ec8bf (2026-11-10): the Answer call command.
 
 package com.google.android.accessibility.talkback.calls
 

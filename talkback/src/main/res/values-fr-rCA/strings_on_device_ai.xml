@@ -50,7 +50,7 @@
     <string name="on_device_ai_import_done">Modèle installé</string>
     <string name="on_device_ai_import_failed">Ce fichier n\'est pas un fichier de modèle Gemma 4 pris en charge.</string>
     <string name="pref_on_device_ai_timeout">Délai maximal des réponses</string>
-    <string name="pref_on_device_ai_timeout_summary">%1$s. SandFly cesse d\'attendre après ce délai. Décrire l\'écran prend plus de temps que Décrire l\'image.</string>
+    <string name="pref_on_device_ai_timeout_summary">%1$s. Meridian cesse d\'attendre après ce délai. Décrire l\'écran prend plus de temps que Décrire l\'image.</string>
     <string name="on_device_ai_choose_timeout">Délai maximal des réponses</string>
     <plurals name="on_device_ai_timeout_minutes">
         <item quantity="one">%1$d minute</item>

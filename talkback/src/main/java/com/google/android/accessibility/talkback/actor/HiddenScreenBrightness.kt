@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -29,7 +29,7 @@ import com.google.android.libraries.accessibility.utils.log.LogUtils
 /**
  * Sets the system screen brightness to the minimum while the screen is hidden, and restores the
  * brightness and brightness mode that were set before. The values to restore are saved in a
- * preferences file, so they are restored on the next start if SandFly stopped while the screen
+ * preferences file, so they are restored on the next start if Meridian stopped while the screen
  * was hidden.
  */
 object HiddenScreenBrightness {
@@ -42,7 +42,7 @@ object HiddenScreenBrightness {
   /** The lowest value of the system brightness slider. */
   private const val MIN_BRIGHTNESS = 1
 
-  /** Whether SandFly may modify system settings; tests replace it. */
+  /** Whether Meridian may modify system settings; tests replace it. */
   @VisibleForTesting
   internal var writePermission: (Context) -> Boolean = { Settings.System.canWrite(it) }
 
@@ -69,7 +69,7 @@ object HiddenScreenBrightness {
             Settings.System.SCREEN_BRIGHTNESS_MODE,
             Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL,
           )
-        // Saved synchronously, so the values survive SandFly being stopped right after.
+        // Saved synchronously, so the values survive Meridian being stopped right after.
         prefs.edit().putInt(KEY_BRIGHTNESS, brightness).putInt(KEY_MODE, mode).commit()
       }
       Settings.System.putInt(
@@ -88,7 +88,7 @@ object HiddenScreenBrightness {
   /**
    * Restores the saved brightness and brightness mode, if any, and removes them once restored.
    * Without permission to modify system settings they stay saved, for the next restore, such as
-   * when SandFly starts again.
+   * when Meridian starts again.
    */
   @JvmStatic
   fun restore(context: Context) {
@@ -117,7 +117,7 @@ object HiddenScreenBrightness {
   /**
    * The first time the screen is hidden without permission to modify system settings, gets it:
    * through Shizuku when it is running, and otherwise from the system's Modify system settings
-   * screen for SandFly. [onGranted] runs if Shizuku grants it. Returns true if the system screen
+   * screen for Meridian. [onGranted] runs if Shizuku grants it. Returns true if the system screen
    * was opened.
    */
   @JvmStatic

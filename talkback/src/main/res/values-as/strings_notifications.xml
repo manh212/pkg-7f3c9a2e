@@ -37,7 +37,7 @@
     <string name="notification_private_format_message">ব্যক্তিগত জাননীৰ বিষয়বস্তুৰ সলনি কোৱা হয়। স্থানধাৰী: {app}, {category} আৰু {time}।</string>
     <string name="notification_category_voice">কণ্ঠ</string>
     <string name="notification_voice_title">কণ্ঠ</string>
-    <string name="notification_voice_sandfly">SandFly ৰ মাত</string>
+    <string name="notification_voice_sandfly">Meridian ৰ মাত</string>
     <string name="notification_detect_language_title">ভাষা ধৰা পেলাওক</string>
     <string name="notification_detect_language_summary">প্ৰতিটো জাননী সেই ভাষাত কয় যিটো ভাষাত লিখা হৈছে। পাঠৰ পৰা কথনত “স্বয়ংক্ৰিয়ভাৱে ভাষা সলনি কৰক”ৰ প্ৰয়োজন।</string>
     <string name="notification_sound_before_title">জাননীৰ আগতে শব্দ</string>
@@ -117,7 +117,7 @@
     <string name="notification_summary_newest_first_title">শেহতীয়াটো প্ৰথমে</string>
     <string name="notification_summary_name_title">আপোনাৰ নাম</string>
     <string name="notification_summary_gap_title">জাননীসমূহৰ মাজৰ বিৰতি</string>
-    <string name="notification_summary_needs_sandfly">জাননীসমূহ পঢ়িবলৈ SandFly অন কৰক</string>
+    <string name="notification_summary_needs_sandfly">জাননীসমূহ পঢ়িবলৈ Meridian অন কৰক</string>
     <string name="notification_summary_no_access">জাননীৰ এক্সেছ অফ আছে</string>
     <string name="notification_summary_morning">শুভ ৰাতিপুৱা।</string>
     <string name="notification_summary_afternoon">শুভ আবেলি।</string>
@@ -246,7 +246,7 @@
     <string name="notification_time_end">শেষ</string>
     <string name="notification_time_days">দিন</string>
     <string name="notification_time_range"><xliff:g id="start" example="22:00">%1$s</xliff:g> ৰ পৰা <xliff:g id="end" example="07:00">%2$s</xliff:g> লৈ</string>
-    <string name="notification_permission_needed">এই চৰ্তৰ বাবে SandFlyক সেই অনুমতিৰ প্ৰয়োজন</string>
+    <string name="notification_permission_needed">এই চৰ্তৰ বাবে Meridianক সেই অনুমতিৰ প্ৰয়োজন</string>
     <string name="notification_cond_bluetooth"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> সংযোগ কৰা হৈছে</string>
     <string name="notification_cond_bluetooth_not"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> সংযোগ কৰা হোৱা নাই</string>
     <string name="notification_cond_bluetooth_any">এটা Bluetooth অডিঅ\' ডিভাইচ সংযোগ কৰা হৈছে</string>
@@ -291,13 +291,13 @@
     <string name="notification_action_always_read">নিস্তব্ধ ঘন্টা আৰু জাননী নপঢ়া অন্য সময়তো পঢ়ক</string>
     <string name="notification_action_voice">ভইচ প্ৰফাইলেৰে পঢ়ক</string>
     <string name="notification_action_voice_value"><xliff:g id="profile" example="DECtalk">%1$s</xliff:g>ৰে পঢ়ক</string>
-    <string name="notification_action_voice_sandfly">SandFlyৰ মাতেৰে পঢ়ক</string>
+    <string name="notification_action_voice_sandfly">Meridianৰ মাতেৰে পঢ়ক</string>
     <string name="notification_voice_removed">আঁতৰোৱা ভইচ প্ৰফাইল</string>
     <string name="notification_action_format_value">বক্তৃতা বিন্যাস <xliff:g id="format" example="{app}: {title}">%1$s</xliff:g> ব্যৱহাৰ কৰক</string>
     <string name="notification_action_max_words_value"><xliff:g id="words" example="10 words">%1$s</xliff:g>লৈকে পঢ়ক</string>
     <string name="notification_off">অফ</string>
     <string name="notification_on">অন</string>
-    <string name="notification_never_again">SandFly পুনৰাৰম্ভ নোহোৱালৈকে</string>
+    <string name="notification_never_again">Meridian পুনৰাৰম্ভ নোহোৱালৈকে</string>
     <string name="notification_percent"><xliff:g id="percent" example="100">%1$d</xliff:g>%%</string>
     <string name="notification_speech_tile_label">জাননীবোৰ উচ্চস্বৰে পঢ়া</string>
     <string name="notification_speech_now_on">জাননীসমূহ উচ্চস্বৰে পঢ়া সক্ৰিয় কৰা হৈছে</string>
@@ -308,8 +308,8 @@
     <string name="shortcut_read_last_notification">শেষৰ জাননীটো আকৌ পঢ়ক</string>
     <string name="shortcut_stop_notification">জাননী পঢ়া বন্ধ কৰক</string>
     <string name="notification_test_posting">আন ৫ ছেকেণ্ডত এটা পৰীক্ষামূলক জাননী আহিব</string>
-    <string name="notification_test_not_allowed">প্ৰথমে SandFly ক জাননী দেখুৱাবলৈ অনুমতি দিয়ক</string>
-    <string name="notification_test_content_title">SandFly পৰীক্ষা</string>
+    <string name="notification_test_not_allowed">প্ৰথমে Meridian ক জাননী দেখুৱাবলৈ অনুমতি দিয়ক</string>
+    <string name="notification_test_content_title">Meridian পৰীক্ষা</string>
     <string name="notification_test_content_text">এইটো আপোনাৰ জাননীৰ ছেটিং অনুসৰি পঢ়া এটা পৰীক্ষামূলক জাননী। 123456</string>
     <string name="notification_automation_on">জাননী পঢ়া অন কৰক</string>
     <string name="notification_automation_off">জাননী পঢ়া অফ কৰক</string>

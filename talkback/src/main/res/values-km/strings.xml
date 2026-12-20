@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <resources xmlns:tools="http://schemas.android.com/tools" xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
-  <string name="talkback_service_description">នៅពេលបើក SandFly វាផ្ដល់ការអានអេក្រង់ ដើម្បីឱ្យអ្នកអាចប្រើឧបករណ៍របស់អ្នកដោយមិនចាំបាច់មើលអេក្រង់។ កម្មវិធីនេះអាចមានប្រយោជន៍សម្រាប់ជនពិការភ្នែក ឬអ្នកខ្សោយភ្នែក។\n\nដើម្បីរុករកដោយប្រើ SandFly៖\n• អូសទៅស្ដាំ ឬឆ្វេង ដើម្បីផ្លាស់ទីរវាងធាតុ\n• ចុចពីរដង ដើម្បីបើកដំណើរការធាតុ\n• អូសម្រាមដៃពីរដើម្បីរំកិល\n\nដើម្បីបិទ SandFly៖\n• ចុចប៊ូតុងបិទបើក។ អ្នកនឹងឃើញឆ្នូតមួយ។ ចុចប៊ូតុងបិទបើកពីរដង។\n• នៅលើសារបញ្ជាក់ សូមចុច \"យល់ព្រម\"។ បន្ទាប់មក ចុច \"យល់ព្រម\" ពីរដង។</string>
-  <string name="talkback_service_html_description"><![CDATA[នៅពេលបើក SandFly មុខងារនេះផ្ដល់ការអានអេក្រង់ ដើម្បីឱ្យអ្នកអាចប្រើឧបករណ៍របស់អ្នក ដោយមិនចាំបាច់មើលអេក្រង់។ SandFly គឺសម្រាប់ប្រើនៅក្នុងស្ថានភាព ឬសម្រាប់មនុស្សដែលមានការពិបាកក្នុងការមើលអេក្រង់។<br><br><b>របៀបប្រើប្រាស់ SandFly</b><br>• អូសទៅស្ដាំ ឬឆ្វេង ដើម្បីផ្លាស់ទីរវាងធាតុ<br>• ចុចពីរដង ដើម្បីបើកដំណើរការធាតុ<br>• អូសម្រាមដៃ 2 ដើម្បីរំកិល<br><b>របៀបបិទ SandFly</b><br>1. នៅក្នុងការកំណត់ សូមចុច <b>ប្រើ SandFly</b>។ នឹងមានគ្រោងមួយ។ ចុចវាពីរដង។<br>2. នៅលើសារបញ្ជាក់ សូមចុច <b>បញ្ឈប់</b>។ នឹងមានគ្រោងមួយ។ ចុចវាពីរដង។]]></string>
+  <string name="talkback_service_description">នៅពេលបើក Meridian វាផ្ដល់ការអានអេក្រង់ ដើម្បីឱ្យអ្នកអាចប្រើឧបករណ៍របស់អ្នកដោយមិនចាំបាច់មើលអេក្រង់។ កម្មវិធីនេះអាចមានប្រយោជន៍សម្រាប់ជនពិការភ្នែក ឬអ្នកខ្សោយភ្នែក។\n\nដើម្បីរុករកដោយប្រើ Meridian៖\n• អូសទៅស្ដាំ ឬឆ្វេង ដើម្បីផ្លាស់ទីរវាងធាតុ\n• ចុចពីរដង ដើម្បីបើកដំណើរការធាតុ\n• អូសម្រាមដៃពីរដើម្បីរំកិល\n\nដើម្បីបិទ Meridian៖\n• ចុចប៊ូតុងបិទបើក។ អ្នកនឹងឃើញឆ្នូតមួយ។ ចុចប៊ូតុងបិទបើកពីរដង។\n• នៅលើសារបញ្ជាក់ សូមចុច \"យល់ព្រម\"។ បន្ទាប់មក ចុច \"យល់ព្រម\" ពីរដង។</string>
+  <string name="talkback_service_html_description"><![CDATA[នៅពេលបើក Meridian មុខងារនេះផ្ដល់ការអានអេក្រង់ ដើម្បីឱ្យអ្នកអាចប្រើឧបករណ៍របស់អ្នក ដោយមិនចាំបាច់មើលអេក្រង់។ Meridian គឺសម្រាប់ប្រើនៅក្នុងស្ថានភាព ឬសម្រាប់មនុស្សដែលមានការពិបាកក្នុងការមើលអេក្រង់។<br><br><b>របៀបប្រើប្រាស់ Meridian</b><br>• អូសទៅស្ដាំ ឬឆ្វេង ដើម្បីផ្លាស់ទីរវាងធាតុ<br>• ចុចពីរដង ដើម្បីបើកដំណើរការធាតុ<br>• អូសម្រាមដៃ 2 ដើម្បីរំកិល<br><b>របៀបបិទ Meridian</b><br>1. នៅក្នុងការកំណត់ សូមចុច <b>ប្រើ Meridian</b>។ នឹងមានគ្រោងមួយ។ ចុចវាពីរដង។<br>2. នៅលើសារបញ្ជាក់ សូមចុច <b>បញ្ឈប់</b>។ នឹងមានគ្រោងមួយ។ ចុចវាពីរដង។]]></string>
   <string name="talkback_service_summary">ប្រើកម្មវិធី​អាន​អេក្រង់ ដើម្បីស្ដាប់ឮធាតុដែលត្រូវបានអានឮៗ</string>
-  <string name="talkback_preferences_title">ការកំណត់ SandFly</string>
+  <string name="talkback_preferences_title">ការកំណត់ Meridian</string>
   <string name="tts_preferences_title">ការបំប្លែង​អត្ថបទ​ទៅជា​ការនិយាយ</string>
   <string name="language_options">ភាសា</string>
   <string name="spoken_language">ភាសានិយាយ</string>
@@ -13,7 +13,7 @@
   <string name="label_manager_summary_title">គ្រប់គ្រង​ស្លាក​ផ្ទាល់ខ្លួន</string>
   <string name="label_manager_package_title">គ្រប់គ្រង​ស្លាក​សម្រាប់ %1$s</string>
   <string name="manage_label">គ្រប់គ្រង​ស្លាក</string>
-  <string name="label_manager_no_packages_message">បច្ចុប្បន្ន មិនមានស្លាកផ្ទាល់ខ្លួនទេ\n\n<b>របៀបបង្កើតស្លាកផ្ទាល់ខ្លួន</b>\nចូលទៅកាន់រូបភាពដែលមិនបានដាក់ស្លាក រួចបញ្ចូលស្លាកពីម៉ឺនុយ SandFly</string>
+  <string name="label_manager_no_packages_message">បច្ចុប្បន្ន មិនមានស្លាកផ្ទាល់ខ្លួនទេ\n\n<b>របៀបបង្កើតស្លាកផ្ទាល់ខ្លួន</b>\nចូលទៅកាន់រូបភាពដែលមិនបានដាក់ស្លាក រួចបញ្ចូលស្លាកពីម៉ឺនុយ Meridian</string>
   <string name="label_manager_timestamp_text">បាន​កែប្រែ​ចុងក្រោយ %1$s</string>
   <string name="search_mode_cancel">បាន​បោះបង់​ការ​ស្វែងរក។</string>
   <string name="notification_type_status_started">បានចាប់ផ្តើម</string>
@@ -69,7 +69,7 @@
   <string name="summary_pref_allow_frequent_content_change_announcement">រួមបញ្ចូលព័ត៌មានថ្មីៗពេលទាញយក ទៅតាមទិសដៅ​បើកបររថយន្ត និងច្រើនទៀត។ នៅពេលបិទ អ្នកនឹងនៅតែទទួលបានព័ត៌មានថ្មីៗដែលមិនសូវញឹកញាប់។</string>
   <string name="title_pref_explore_by_touch">រក​មើល​ដោយ​ការ​ប៉ះ</string>
   <string name="title_pref_category_controls">ការបញ្ជា</string>
-  <string name="title_pref_category_reduce_latency_summary">ការកំណត់ទាំងនេះធ្វើឱ្យ SandFly ឆ្លើយតបលឿនជាងមុន បន្ទាប់ពីអ្នកប៉ះអេក្រង់</string>
+  <string name="title_pref_category_reduce_latency_summary">ការកំណត់ទាំងនេះធ្វើឱ្យ Meridian ឆ្លើយតបលឿនជាងមុន បន្ទាប់ពីអ្នកប៉ះអេក្រង់</string>
   <string name="reset_latency_settings_title">កំណត់ឡើងវិញនូវការកំណត់ការពន្យារពេលទាំងអស់</string>
   <string name="title_pref_single_tap">ចុចតែម្តង ដើម្បី​បើកដំណើរការ</string>
   <string name="summary_pref_single_tap">ចុចម្ដង​នៅលើ​ធាតុដែលបានផ្ដោត ដើម្បី​បើកដំណើរការ។ ការរុករកលឿនជាងការចុចពីរដង។</string>
@@ -77,7 +77,7 @@
   <string name="pref_punctuation_title">អាន​សញ្ញាវណ្ណយុត្ត និងនិមិត្តសញ្ញា</string>
   <string name="title_pref_category_manage_gestures">ចលនា</string>
   <string name="title_pref_manage_labels">ស្លាក​ផ្ទាល់ខ្លួន</string>
-  <string name="title_pref_category_context_menu">ម៉ឺនុយ SandFly</string>
+  <string name="title_pref_category_context_menu">ម៉ឺនុយ Meridian</string>
   <string name="title_pref_category_selector_menu">ការគ្រប់គ្រងការអាន</string>
   <string name="title_pref_category_navigation_menu">កែ​ជម្រើស​រុករក</string>
   <string name="title_pref_manage_keyboard_shortcuts">ផ្លូវកាត់​ក្ដារ​ចុច</string>
@@ -87,7 +87,7 @@
   <string name="title_pref_show_tos">លក្ខខណ្ឌ​ប្រើប្រាស់</string>
   <string name="title_pref_show_privacy_policy">គោលការណ៍​ឯកជនភាព</string>
   <string name="title_pref_category_fingerprint_touch_shortcuts">ចលនា​ស្នាម​ម្រាមដៃ</string>
-  <string name="title_pref_category_tutorial">មេរៀនអំពីមុខងារ SandFly</string>
+  <string name="title_pref_category_tutorial">មេរៀនអំពីមុខងារ Meridian</string>
   <string name="title_pref_category_help_no_tutorial">ជំនួយ</string>
   <string name="title_pref_advanced_settings">ការកំណត់​កម្រិតខ្ពស់</string>
   <string name="reset_gesture_settings_title">កំណត់​ការកំណត់ចលនា​ឡើងវិញ</string>
@@ -105,7 +105,7 @@
   <string name="pref_verbosity_preset_change">មុខងារ​បរិយាយកម្រិត %1$s ដំណើរការ​ហើយ​ឥឡូវ​នេះ។</string>
   <string name="pref_gesture_set_entry_0">0</string>
   <string name="pref_gesture_set_entry_1">1</string>
-  <string name="keycombo_keymap_changes_instruction_title">ធ្វើបច្ចុប្បន្នភាពផែនទីគ្រាប់ចុច SandFly របស់អ្នក</string>
+  <string name="keycombo_keymap_changes_instruction_title">ធ្វើបច្ចុប្បន្នភាពផែនទីគ្រាប់ចុច Meridian របស់អ្នក</string>
   <string name="keycombo_keymap_changes_activity_content">ដើម្បីបន្តប្រើផ្លូវកាត់ក្ដារចុច សូមចូលទៅកាន់ការកំណត់ រួចប្ដូរពីផែនទីគ្រាប់ចុចចាស់ទៅផែនទីគ្រាប់ចុចលំនាំដើម។
       &lt;br&gt;&lt;br&gt;&lt;b&gt;តើមានភាពខុសគ្នាអ្វីខ្លះអំពីផែនទីគ្រាប់ចុចលំនាំដើម?&lt;/b&gt;
       &lt;br&gt;&lt;br&gt;&lt;ul&gt;&lt;li&gt;មានសកម្មភាពរុករកលើបណ្ដាញ និងការរុករកច្រើនជាងមុន។&lt;/li&gt;
@@ -116,9 +116,9 @@
   <string name="keycombo_new_keymap_notification_dialog_negative_button">ការកំណត់</string>
   <string name="keycombo_new_keymap_notification_dialog_neutral_button">ស្វែងយល់បន្ថែម</string>
   <string name="keycombo_new_keymap_notification_dialog_title_for_classic_keymap">ផែនទីគ្រាប់ចុចចាស់លែងអាចប្រើបានទៀតហើយ</string>
-  <string name="keycombo_new_keymap_notification_dialog_message_for_classic_keymap">ឥឡូវ អ្នកកំពុងប្រើផែនទីគ្រាប់ចុចលំនាំដើមរបស់ SandFly។ មានផែនទីគ្រាប់ចុចថ្មីដែលបានកែលម្អដែលមានឃ្លាបញ្ជាថ្មីៗជាច្រើនផងដែរ។ ស្វែងយល់បន្ថែមក្នុងមជ្ឈមណ្ឌលជំនួយ ឬប្ដូរទៅផែនទីគ្រាប់ចុចថ្មីក្នុង \"ការកំណត់\"។</string>
+  <string name="keycombo_new_keymap_notification_dialog_message_for_classic_keymap">ឥឡូវ អ្នកកំពុងប្រើផែនទីគ្រាប់ចុចលំនាំដើមរបស់ Meridian។ មានផែនទីគ្រាប់ចុចថ្មីដែលបានកែលម្អដែលមានឃ្លាបញ្ជាថ្មីៗជាច្រើនផងដែរ។ ស្វែងយល់បន្ថែមក្នុងមជ្ឈមណ្ឌលជំនួយ ឬប្ដូរទៅផែនទីគ្រាប់ចុចថ្មីក្នុង \"ការកំណត់\"។</string>
   <string name="keycombo_new_keymap_notification_dialog_title_for_default_keymap">មានផែនទីគ្រាប់ចុចថ្មី</string>
-  <string name="keycombo_new_keymap_notification_dialog_message_for_default_keymap">ផែនទីគ្រាប់ចុចថ្មីដែលបានកែលម្អរបស់ SandFly បញ្ចូលឃ្លាបញ្ជាថ្មីៗជាច្រើន។ ស្វែងយល់បន្ថែមក្នុងមជ្ឈមណ្ឌលជំនួយ ឬប្ដូរទៅផែនទីគ្រាប់ចុចថ្មីក្នុង \"ការកំណត់\"។</string>
+  <string name="keycombo_new_keymap_notification_dialog_message_for_default_keymap">ផែនទីគ្រាប់ចុចថ្មីដែលបានកែលម្អរបស់ Meridian បញ្ចូលឃ្លាបញ្ជាថ្មីៗជាច្រើន។ ស្វែងយល់បន្ថែមក្នុងមជ្ឈមណ្ឌលជំនួយ ឬប្ដូរទៅផែនទីគ្រាប់ចុចថ្មីក្នុង \"ការកំណត់\"។</string>
   <string name="keycombo_warning_content_description">ព័ត៌មានបន្ថែមអំពីគ្រាប់ចុចកែសម្រួលរបស់អ្នក</string>
   <string name="keycombo_menu_category_select_keymap">ផែនទីគ្រាប់ចុច</string>
   <string name="keycombo_menu_select_keymap">ជ្រើសរើសផែនទីគ្រាប់ចុច</string>
@@ -126,7 +126,7 @@
   <string name="keycombo_menu_view_system_keyboard_shortcuts">មើលផ្លូវកាត់​ក្ដារ​ចុចប្រព័ន្ធ</string>
   <string name="keycombo_menu_choose_trigger_modifier">ជ្រើសរើសគ្រាប់ចុចកែសម្រួល</string>
   <string name="keycombo_menu_alert_title_trigger_modifier">ប្រើ %1$s ជាគ្រាប់ចុចកែសម្រួលរបស់អ្នកឬ?</string>
-  <string name="keycombo_menu_alert_message_trigger_modifier">បច្ចុប្បន្ន SandFly ប្រើ <xliff:g id="current_trigger_modifier" example="Alt">%1$s</xliff:g> ជាគ្រាប់ចុចកែសម្រួល។</string>
+  <string name="keycombo_menu_alert_message_trigger_modifier">បច្ចុប្បន្ន Meridian ប្រើ <xliff:g id="current_trigger_modifier" example="Alt">%1$s</xliff:g> ជាគ្រាប់ចុចកែសម្រួល។</string>
   <string name="keycombo_menu_alert_button_trigger_modifier">ប្រើ %1$s</string>
   <string name="keycombo_menu_announce_new_trigger_modifier">គ្រាប់ចុចបន្សំត្រូវបានផ្លាស់ប្តូរទៅជា %1$s</string>
   <string name="keycombo_menu_announce_active_keymap">%1$s ឥឡូវនេះសកម្ម</string>
@@ -182,12 +182,12 @@
   <string name="keycombo_menu_other_show_link_list">បង្ហាញបញ្ជីតំណ</string>
   <string name="keycombo_menu_other_show_control_list">បង្ហាញបញ្ជីគ្រប់គ្រង</string>
   <string name="keycombo_menu_other_show_table_list">បង្ហាញបញ្ជីតារាង</string>
-  <string name="keycombo_menu_other_talkback_context_menu">បង្ហាញម៉ឺនុយ SandFly</string>
+  <string name="keycombo_menu_other_talkback_context_menu">បង្ហាញម៉ឺនុយ Meridian</string>
   <string name="keycombo_menu_other_custom_actions">បង្ហាញ​សកម្មភាព</string>
   <string name="keycombo_menu_other_language_options">បង្ហាញភាសាដែលបានដំឡើង</string>
   <string name="keycombo_menu_other_copy_last_spoken_phrase">ចម្លងឃ្លានិយាយ​ចុងក្រោយ</string>
   <string name="keycombo_menu_other_open_tts_settings">បើកការកំណត់​ការបំប្លែងអត្ថបទទៅជាការនិយាយ</string>
-  <string name="keycombo_menu_other_open_talkback_settings">បើកការកំណត់ SandFly</string>
+  <string name="keycombo_menu_other_open_talkback_settings">បើកការកំណត់ Meridian</string>
   <string name="keycombo_menu_other_cycle_typing_echo">ប្ដូរការបញ្ចេញសំឡេងតាមការវាយបញ្ចូល</string>
   <string name="keycombo_menu_other_show_keyboard_shortcuts_dialog">បង្ហាញបញ្ជីផ្លូវកាត់​ក្ដារ​ចុច</string>
   <string name="keycombo_menu_category_web">សកម្មភាពរុករកអ៊ីនធឺណិត</string>
@@ -286,7 +286,7 @@
   <string name="pref_node_desc_order_title">លំដាប់នៃព័ត៌មានលម្អិត</string>
   <string name="pref_time_feedback_format_title">ទម្រង់​ម៉ោង</string>
   <string name="title_pref_latency_reduction">កាត់បន្ថយការពន្យារពេល</string>
-  <string name="talkback_latency_reduction_summary">ធ្វើឱ្យ SandFly ឆ្លើយតបលឿនជាងមុន បន្ទាប់ពីអ្នកប៉ះអេក្រង់</string>
+  <string name="talkback_latency_reduction_summary">ធ្វើឱ្យ Meridian ឆ្លើយតបលឿនជាងមុន បន្ទាប់ពីអ្នកប៉ះអេក្រង់</string>
   <string name="summary_pref_intonation">អានអក្សរដែលបានលុបនៅក្នុងកម្រិតសំឡេងខ្ពស់</string>
   <string name="title_pref_speech_footer">ដើម្បីផ្លាស់ប្តូរកម្រិតសំឡេងភាពងាយស្រួលពីអេក្រង់ណាមួយ សូមសង្កត់ម្រាមដៃ 1 នៅលើអេក្រង់ ហើយចុចគ្រាប់ចុចកម្រិតសំឡេងឡើងលើ ឬកម្រិតសំឡេងចុះក្រោម។</string>
   <string name="title_pref_vibration">ប្រតិកម្ម​ញ័រ</string>
@@ -308,11 +308,11 @@
   <string name="title_pref_log_overlay">បើក​ការត្រួតគ្នា​នៃកំណត់ហេតុ​ជួសជុល</string>
   <string name="title_pref_typing_confirmation">វិធីសាស្ត្រវាយអក្សរ</string>
   <string name="title_pref_typing_long_tap_duration">ការពន្យារពេល​ចុចឱ្យជាប់ នៅពេល​វាយបញ្ចូល</string>
-  <string name="message_pref_touch_explore_latency">ការពន្យារពេលខ្លីជាងមុនធ្វើឱ្យ SandFly និយាយលឿនជាងមុន បន្ទាប់ពីអ្នកប៉ះក្តារចុច។\n\nជ្រើសរើសការពន្យារពេល</string>
+  <string name="message_pref_touch_explore_latency">ការពន្យារពេលខ្លីជាងមុនធ្វើឱ្យ Meridian និយាយលឿនជាងមុន បន្ទាប់ពីអ្នកប៉ះក្តារចុច។\n\nជ្រើសរើសការពន្យារពេល</string>
   <string name="title_pref_auto_image_captioning">ការពណ៌នាដោយស្វ័យប្រវត្តិ</string>
   <string name="title_pref_gemini_settings">ការកំណត់ Gemini</string>
   <string name="title_pref_gemini_enabled">ការបញ្ជាជាសំឡេង Gemini</string>
-  <string name="title_pref_category_automatic_description_summary">ទទួលបានការពណ៌នារូបភាព AI លម្អិត នៅពេលអ្នកជ្រើសរើស \“ពណ៌នារូបភាព\” ពីម៉ឺនុយ SandFly។\n\nអ្នកក៏អាចទទួលបានការពណ៌នាដោយស្វ័យប្រវត្តិផងដែរ នៅពេលអ្នកផ្ដោតលើរូបភាព ឬរូបតំណាង។ ការពណ៌នាដោយស្វ័យប្រវត្តិដំណើរការដោយមិនមានការតភ្ជាប់អ៊ីនធឺណិត។</string>
+  <string name="title_pref_category_automatic_description_summary">ទទួលបានការពណ៌នារូបភាព AI លម្អិត នៅពេលអ្នកជ្រើសរើស \“ពណ៌នារូបភាព\” ពីម៉ឺនុយ Meridian។\n\nអ្នកក៏អាចទទួលបានការពណ៌នាដោយស្វ័យប្រវត្តិផងដែរ នៅពេលអ្នកផ្ដោតលើរូបភាព ឬរូបតំណាង។ ការពណ៌នាដោយស្វ័យប្រវត្តិដំណើរការដោយមិនមានការតភ្ជាប់អ៊ីនធឺណិត។</string>
   <string name="title_pref_icon_detection">ការពណ៌នារូបតំណាងដោយស្វ័យប្រវត្តិ</string>
   <string name="title_pref_image_description">ការពណ៌នារូបភាពដោយស្វ័យប្រវត្តិ</string>
   <string name="title_pref_text_recognition">ការពណ៌នាដោយស្វ័យប្រវត្តិសម្រាប់អក្សរនៅក្នុងរូបភាព</string>
@@ -344,8 +344,8 @@
   <string name="summary_pref_gemini_support_disabled">Gemini ត្រូវបានបិទ</string>
   <string name="screen_dimmed">បានលាក់អេក្រង់</string>
   <string name="screen_brightness_restored">កំពុងបង្ហាញ​អេក្រង់</string>
-  <string name="screen_dimming_exit_instruction_line1">សេវាកម្មភាពងាយស្រួល SandFly បានលាក់អេក្រង់</string>
-  <string name="screen_dimming_exit_instruction_line2">ដើម្បីផ្លាស់ប្ដូរវា, <xliff:g id="gesture" example="tap with 3 fingers">%1$s</xliff:g> ដើម្បីបើកម៉ឺនុយ SandFly, ជ្រើសរើស \"<xliff:g id="menu item" example="show screen">%2$s</xliff:g>\" បន្ទាប់មកចុចពីរដង។</string>
+  <string name="screen_dimming_exit_instruction_line1">សេវាកម្មភាពងាយស្រួល Meridian បានលាក់អេក្រង់</string>
+  <string name="screen_dimming_exit_instruction_line2">ដើម្បីផ្លាស់ប្ដូរវា, <xliff:g id="gesture" example="tap with 3 fingers">%1$s</xliff:g> ដើម្បីបើកម៉ឺនុយ Meridian, ជ្រើសរើស \"<xliff:g id="menu item" example="show screen">%2$s</xliff:g>\" បន្ទាប់មកចុចពីរដង។</string>
   <string name="shortcut_title_basic_navigation">ការរុករក​មូលដ្ឋាន</string>
   <string name="shortcut_title_system_actions">សកម្មភាព​ប្រព័ន្ធ</string>
   <string name="shortcut_title_reading_control">ការអាន</string>
@@ -373,7 +373,7 @@
   <string name="shortcut_notifications">ការ​ជូនដំណឹង</string>
   <string name="shortcut_quick_settings">ការកំណត់រហ័ស</string>
   <string name="shortcut_show_custom_actions">បង្ហាញសកម្មភាពផ្ទាល់ខ្លួន</string>
-  <string name="shortcut_talkback_breakout">បើកម៉ឺនុយ SandFly</string>
+  <string name="shortcut_talkback_breakout">បើកម៉ឺនុយ Meridian</string>
   <string name="shortcut_pause_or_resume_feedback">ផ្អាក ឬបន្ត​ការនិយាយ</string>
   <string name="shortcut_toggle_voice_feedback">បើក ឬបិទ​ការនិយាយ</string>
   <string name="shortcut_read_from_top">អាន​ពី​ខាង​លើ</string>
@@ -387,10 +387,10 @@
   <string name="shortcut_perform_click_action">បើកដំណើរការ</string>
   <string name="shortcut_perform_double_click_action">ចុចពីរដង</string>
   <string name="shortcut_perform_long_click_action">ចុចឱ្យជាប់</string>
-  <string name="talkback_menu_title">ម៉ឺនុយ SandFly</string>
+  <string name="talkback_menu_title">ម៉ឺនុយ Meridian</string>
   <string name="talkback_menu_close_button_text">@string/close_string</string>
   <string name="talkback_menu_more_options_text">មានជម្រើសម៉ឺនុយច្រើនទៀត ក្រោយពេលអ្នកបញ្ចប់ការរៀបចំ ឬដោះសោឧបករណ៍របស់អ្នក</string>
-  <string name="talkback_menu_title_content_description">ម៉ឺនុយ SandFly។ អូសទៅស្ដាំ ដើម្បីរុករកជម្រើសនៅក្នុងម៉ឺនុយ SandFly។\n\nដើម្បីត្រឡប់ទៅមេរៀនវិញ សូមប្រើម្រាមដៃ 2 ដើម្បីអូសទៅឆ្វេង ឬទៅស្ដាំពីគែមនៃអេក្រង់របស់អ្នក។</string>
+  <string name="talkback_menu_title_content_description">ម៉ឺនុយ Meridian។ អូសទៅស្ដាំ ដើម្បីរុករកជម្រើសនៅក្នុងម៉ឺនុយ Meridian។\n\nដើម្បីត្រឡប់ទៅមេរៀនវិញ សូមប្រើម្រាមដៃ 2 ដើម្បីអូសទៅឆ្វេង ឬទៅស្ដាំពីគែមនៃអេក្រង់របស់អ្នក។</string>
   <string name="shortcut_show_language_options">ប្ដូរ​ភាសា​និយាយ</string>
   <string name="shortcut_select_next_setting">ការគ្រប់គ្រងការអាន​បន្ទាប់</string>
   <string name="shortcut_select_previous_setting">ការគ្រប់គ្រងការអាន​មុន</string>
@@ -464,7 +464,7 @@
   <string name="title_show_screen_search">ស្វែងរកលើអេក្រង់</string>
   <string name="title_show_voice_commands">ការបញ្ជាដោយសំឡេង</string>
   <string name="title_show_keyboard_shortcuts">ផ្លូវកាត់​ក្ដារ​ចុច</string>
-  <string name="talkback_show_talkback_settings">ការកំណត់ SandFly</string>
+  <string name="talkback_show_talkback_settings">ការកំណត់ Meridian</string>
   <string name="title_granularity_default">ការរុករក​លំនាំដើម</string>
   <string name="title_action_dismiss">ច្រានចោល</string>
   <string name="title_action_expand">ពង្រីក</string>
@@ -482,15 +482,15 @@
   <string name="summary_granularity">អានតាមតួអក្សរ ពាក្យ ជួរ និងអ្វីៗជាច្រើនទៀត</string>
   <string name="summary_read_from_top">អានធាតុទាំងអស់​នៅលើអេក្រង់ ដោយចាប់ផ្ដើមពីខាងលើ</string>
   <string name="summary_read_from_current">អានធាតុ​ទាំងអស់នៅលើ​អេក្រង់ ដោយចាប់ផ្ដើម​ពីធាតុដែលបានផ្ដោត</string>
-  <string name="summary_copy_last_spoken_phrase">ចម្លងឃ្លាចុងក្រោយដែលមុខងារ SandFly បាននិយាយទៅក្នុងឃ្លីបបត ដើម្បីអាចឱ្យអ្នកដាក់អត្ថបទចូលបាន</string>
-  <string name="summary_spell_last_spoken_phrase">ប្រកបអក្សរនីមួយៗនៃឃ្លាចុងក្រោយដែលមុខងារ SandFly បាននិយាយ</string>
-  <string name="summary_repeat_last_spoken_phrase">ស្ដាប់ឃ្លាចុងក្រោយដែលមុខងារ SandFly បាននិយាយម្ដងទៀត</string>
+  <string name="summary_copy_last_spoken_phrase">ចម្លងឃ្លាចុងក្រោយដែលមុខងារ Meridian បាននិយាយទៅក្នុងឃ្លីបបត ដើម្បីអាចឱ្យអ្នកដាក់អត្ថបទចូលបាន</string>
+  <string name="summary_spell_last_spoken_phrase">ប្រកបអក្សរនីមួយៗនៃឃ្លាចុងក្រោយដែលមុខងារ Meridian បាននិយាយ</string>
+  <string name="summary_repeat_last_spoken_phrase">ស្ដាប់ឃ្លាចុងក្រោយដែលមុខងារ Meridian បាននិយាយម្ដងទៀត</string>
   <string name="summary_perform_screen_search">បញ្ចូល​ពាក្យស្វែងរក ដើម្បីរក​ពាក្យនោះនៅលើអេក្រង់</string>
-  <string name="summary_voice_commands">គ្រប់គ្រងមុខងារ SandFly ដោយប្រើសំឡេងរបស់អ្នក</string>
+  <string name="summary_voice_commands">គ្រប់គ្រងមុខងារ Meridian ដោយប្រើសំឡេងរបស់អ្នក</string>
   <string name="summary_show_hide_screen">លាក់ផ្ទាំងអេក្រង់ ដើម្បីកុំឱ្យអ្នកដទៃ​មើលឃើញអេក្រង់​របស់អ្នកនៅតាម​ទីសាធារណៈ។ បន្ទាប់ពីលាក់​អេក្រង់របស់អ្នក សូមត្រឡប់វាទៅ​ស្ថានភាពធម្មតាវិញ។</string>
   <string name="summary_control_speak_time">ប្ដូរថាតើប្រាប់ពេលវេលាឮៗឬអត់ ពេលអ្នកបើកអេក្រង់</string>
   <string name="summary_show_keyboard_shortcuts_preferences">បើកបញ្ជីផ្លូវកាត់​ក្ដារ​ចុច</string>
-  <string name="summary_talkback_preferences">បើកការកំណត់ SandFly</string>
+  <string name="summary_talkback_preferences">បើកការកំណត់ Meridian</string>
   <string name="summary_system_actions">ចូលទៅកាន់​ការកំណត់រហ័ស និងកម្មវិធីទាំងអស់</string>
   <string name="summary_tts_settings">បើកការកំណត់​ការបំប្លែងអត្ថបទទៅជាការនិយាយ</string>
   <string name="not_editable">មិន​អាច​កែ​បានទេ</string>
@@ -530,21 +530,21 @@
   <string name="summary_row">រំលងរវាងជួរដេកនៅក្នុងតារាង</string>
   <string name="summary_column">រំលងរវាងជួរឈរនៅក្នុងតារាង</string>
   <string name="summary_granularity_default">អាន​ធាតុមួយ​ម្ដង</string>
-  <string name="summary_speech_rate">ប្ដូរល្បឿននិយាយរបស់មុខងារ SandFly</string>
+  <string name="summary_speech_rate">ប្ដូរល្បឿននិយាយរបស់មុខងារ Meridian</string>
   <string name="summary_selector_menu_verbosity">ផ្លាស់ប្ដូរថាតើគ្រាប់ចុច គន្លឹះប្រើប្រាស់ និងច្រើនទៀតត្រូវបានអានឮៗឬអត់</string>
   <string name="summary_selector_menu_punctuation">ប្ដូរថាតើអានសញ្ញាវណ្ណយុត្ត និងនិមិត្តសញ្ញាផ្សេងៗឱ្យ​ឮឬអត់</string>
   <string name="summary_language">ផ្លាស់ប្ដូរភាសានិយាយពីភាសាដែលបំប្លែង​អត្ថបទ​ទៅជា​ការនិយាយដែលអាចប្រើបាន</string>
   <string name="summary_sound_feedback">ស្ដាប់ឮឥទ្ធិពល​សំឡេង​ដូចជាសំឡេង​ពីប នៅពេលអ្នករុករក ដើម្បីបញ្ជាក់សកម្មភាព</string>
   <string name="summary_vibration_feedback">ញ័រនៅពេលធ្វើសកម្មភាពផ្សេងៗ ដូចជាពេលជ្រើសរើសធាតុជាដើម។ មិនប៉ះពាល់ដល់ការ​ញ័រ ដែលចេញមកពីកម្មវិធី ឬប្រព័ន្ធទេ។</string>
   <string name="summary_hide_screen">លាក់ផ្ទាំងអេក្រង់ ដើម្បីកុំឱ្យអ្នកដទៃ​មើលឃើញអេក្រង់​របស់អ្នក</string>
-  <string name="summary_audio_ducking">បន្ថយកម្រិតសំឡេងផ្សេងទៀតដែលកំពុងលេង នៅពេលមុខងារ SandFly និយាយ</string>
+  <string name="summary_audio_ducking">បន្ថយកម្រិតសំឡេងផ្សេងទៀតដែលកំពុងលេង នៅពេលមុខងារ Meridian និយាយ</string>
   <string name="summary_support_scroll_seq">រំកិល​ទៅមុខ ឬ​ទៅក្រោយ</string>
   <string name="summary_support_change_a11y_volume">បង្កើន ឬបន្ថយកម្រិតសំឡេងភាពងាយស្រួល</string>
   <string name="summary_screen_overview">សង្ខេបអេក្រង់ដែលមានប៊ូតុងសកម្មភាព</string>
   <string name="summary_screen_overview_no_actions">ស្ដាប់ឮការសង្ខេបខ្លឹមសារនៅលើអេក្រង់</string>
   <string name="summary_image_caption">អានអក្សរ និងរូបតំណាងនៅក្នុងរូបភាពដែលបានជ្រើសរើសឱ្យឮ</string>
   <string name="summary_typo_suggestions">បង្ហាញពេលទស្សន៍ទ្រនិចស្ថិតនៅលើកំហុសវាយបញ្ចូល</string>
-  <string name="summary_cache_keyboard_keys">SandFly ផ្ទុកសេចក្ដីប្រកាសជាមុន ដើម្បីកាត់បន្ថយការពន្យារពេល នៅពេលអ្នកវាយបញ្ចូល</string>
+  <string name="summary_cache_keyboard_keys">Meridian ផ្ទុកសេចក្ដីប្រកាសជាមុន ដើម្បីកាត់បន្ថយការពន្យារពេល នៅពេលអ្នកវាយបញ្ចូល</string>
   <string name="summary_cache_keyboard_keys_disabled">ប្រើ Google អត្ថបទទៅជាការនិយាយ ដើម្បីប្រើមុខងារនេះ</string>
   <string name="title_pref_shortcut_up">អូសឡើងលើ</string>
   <string name="title_pref_shortcut_up_xr">បែរបាតដៃទីពីរចូល ច្បិច ហើយអូសឡើងលើ</string>
@@ -644,7 +644,7 @@
   <string name="label_dialog_text">បញ្ចូលពាក្យដែលត្រូវប្រើជាស្លាកសម្រាប់ធាតុនេះ\nឈ្មោះបង្ហាញផ្ទៃក្នុង៖ %1$s</string>
   <string name="label_dialog_edit_hint">អត្ថបទ​ស្លាក</string>
   <string name="label_import">នាំចូលស្លាកផ្ទាល់ខ្លួន</string>
-  <string name="label_import_dialog_title">នាំចូលស្លាកផ្ទាល់ខ្លួនទៅ SandFly</string>
+  <string name="label_import_dialog_title">នាំចូលស្លាកផ្ទាល់ខ្លួនទៅ Meridian</string>
   <string name="label_import_dialog_message">ជ្រើសរើសថាតើអ្នកចង់បដិសេធ ឬរំលងស្លាកដែលមានស្រាប់នៅក្នុងករណីដែលមិនត្រូវគ្នា</string>
   <string name="label_import_dialog_skip">រំលង</string>
   <string name="label_import_dialog_override">បដិសេធ</string>
@@ -657,7 +657,7 @@
   <string name="label_choose_app_to_import">ជ្រើសរើស​កម្មវិធី​ដែល​ត្រូវ​នាំចូល​ស្លាក៖</string>
   <string name="label_choose_app_to_export">ជ្រើសកម្មវិធីដើម្បីនាំចេញស្លាក៖</string>
   <string name="dialog_title_dim_screen">លាក់​អេក្រង់ឬ?</string>
-  <string name="dialog_message_dim_screen">សកម្មភាពនេះបិទផ្ទាំងអេក្រង់ ដើម្បីកែលម្អឯកជនភាព។ ខ្លឹមសារមួយចំនួននៅតែអាចបង្ហាញ ដូចជាសារសម្រាប់បើកផ្ទាំងអេក្រង់វិញ ឬម៉ឺនុយសម្រាប់មុខងារភាពងាយស្រួល ដូចជា SandFly ជាដើម។</string>
+  <string name="dialog_message_dim_screen">សកម្មភាពនេះបិទផ្ទាំងអេក្រង់ ដើម្បីកែលម្អឯកជនភាព។ ខ្លឹមសារមួយចំនួននៅតែអាចបង្ហាញ ដូចជាសារសម្រាប់បើកផ្ទាំងអេក្រង់វិញ ឬម៉ឺនុយសម្រាប់មុខងារភាពងាយស្រួល ដូចជា Meridian ជាដើម។</string>
   <string name="button_disable_all_events">បិទ​ទាំង​អស់</string>
   <string name="button_enable_all_events">បើក​ទាំង​អស់</string>
   <string name="dialog_title_disable_exploration">បិទ​ការ​​រុករក​​ដោយ​​ប៉ះ​?</string>
@@ -674,7 +674,7 @@
   <string name="dialog_title_diagnosis_mode">បើកមុខងារវិភាគឬ?</string>
   <string name="dialog_message_diagnosis_mode">មុខងារវិភាគជួយដល់ការជួសជុល។  មុខងារវិភាគលុបពីលើការចុចជាចលនាដោយប្រើម្រាមដៃ 4 ដើម្បីថតខ្លឹមសារលើអេក្រង់ទៅកំណត់ហេតុប្រព័ន្ធ។  ខ្លឹមសារលើអេក្រង់អាចរួមបញ្ចូលព័ត៌មានផ្ទាល់ខ្លួន។ \n\n តើអ្នកចង់បើកមុខងារវិភាគដែរទេ?</string>
   <string name="title_request_phone_permission">អនុញ្ញាត​ឱ្យចូលប្រើទូរសព្ទដែរទេ?</string>
-  <string name="message_request_phone_permission">ការធ្វើបែបនេះជួយ SandFly ក្នុងការកាត់បន្ថយការប្រកាស នៅពេលអ្នកកំពុងនិយាយទូរសព្ទ</string>
+  <string name="message_request_phone_permission">ការធ្វើបែបនេះជួយ Meridian ក្នុងការកាត់បន្ថយការប្រកាស នៅពេលអ្នកកំពុងនិយាយទូរសព្ទ</string>
   <string name="continue_button">បន្ត</string>
   <string name="links">តំណ</string>
   <string name="start_of_page">គ្មាន %1$s ពីមុនទេ</string>
@@ -729,7 +729,7 @@
   <string name="title_pref_selector_audio_focus">ការធ្វើឱ្យស្ងាត់​សំឡេង</string>
   <string name="title_pref_support_scroll_seq">រំកិល</string>
   <string name="title_pref_a11y_volume">កម្រិតសំឡេងភាពងាយស្រួល</string>
-  <string name="message_pref_touch_focus_latency">ការពន្យាពេលកាន់តែខ្លីធ្វើឱ្យ SandFly និយាយកាន់តែឆាប់បន្ទាប់ពីអ្នកប៉ះអេក្រង់</string>
+  <string name="message_pref_touch_focus_latency">ការពន្យាពេលកាន់តែខ្លីធ្វើឱ្យ Meridian និយាយកាន់តែឆាប់បន្ទាប់ពីអ្នកប៉ះអេក្រង់</string>
   <string name="message_pref_typing_method_prefix">ដើម្បីទទួលបានការ​ពន្យារ​ពេលទាបបំផុតនៅពេលវាយបញ្ចូល សូមជ្រើសរើស \"សង្កត់ម្រាមដៃឱ្យជាប់ ដើម្បីជ្រើសរើស​គ្រាប់ចុចណាមួយ រួច​ដកម្រាមដៃចេញ\"</string>
   <string name="title_pref_talkback_speech_rate">ល្បឿននិយាយ</string>
   <string name="title_pref_selector_adjustable_widget_slider">កែតម្រូវ​របាររំកិល</string>
@@ -758,13 +758,13 @@
   <string name="msg_matches_found">{matches,plural, =0{គ្មាន​អ្វី​ដែលត្រូវគ្នា​នៅលើ​អេក្រង់​នេះ​ទេ}=1{ត្រូវគ្នា #}other{ត្រូវគ្នា #}}</string>
   <string name="msg_no_matches">មិន​មាន​អ្វី​ដែលត្រូវគ្នា​នៅលើ​អេក្រង់​នេះ​ទេ</string>
   <string name="dialog_title_continuous_reading_mode">របៀបដែលការអានឥតឈប់ដំណើរការ</string>
-  <string name="dialog_message_continuous_reading_mode">បន្ទាប់ពីជ្រើសរើស \"អានពីខាងលើ\" ឬ \"អានពីធាតុដែលបានផ្ដោត\" អ្នកនៅតែអាចរុករកទៅធាតុមុន ឬធាតុបន្ទាប់ ពេលកំពុងអានអក្សរ។ ការធ្វើបែបនេះអាចឱ្យអ្នកត្រឡប់ក្រោយ ឬរំលងទៅមុខបានយ៉ាងងាយស្រួល។\n\nដើម្បីកែតម្រូវកម្រិតសំឡេង ពេល SandFly និយាយ សូមចុចគ្រាប់ចុចដំឡើងកម្រិតសំឡេង ឬបន្ថយកម្រិតសំឡេង។</string>
+  <string name="dialog_message_continuous_reading_mode">បន្ទាប់ពីជ្រើសរើស \"អានពីខាងលើ\" ឬ \"អានពីធាតុដែលបានផ្ដោត\" អ្នកនៅតែអាចរុករកទៅធាតុមុន ឬធាតុបន្ទាប់ ពេលកំពុងអានអក្សរ។ ការធ្វើបែបនេះអាចឱ្យអ្នកត្រឡប់ក្រោយ ឬរំលងទៅមុខបានយ៉ាងងាយស្រួល។\n\nដើម្បីកែតម្រូវកម្រិតសំឡេង ពេល Meridian និយាយ សូមចុចគ្រាប់ចុចដំឡើងកម្រិតសំឡេង ឬបន្ថយកម្រិតសំឡេង។</string>
   <string name="always_show_this_message_label">បង្ហាញ​សារនេះ​ជានិច្ច</string>
-  <string name="dialog_title_voice_commands">ប្រើឃ្លាបញ្ជាដោយសំឡេង ដើម្បីគ្រប់គ្រងមុខងារ SandFly</string>
-  <string name="dialog_message_voice_commands">ទាំងនេះជាអ្វីមួយចំនួនដែលអ្នកអាចនិយាយបាន៖\n\n• ចម្លង\n• អានពីធាតុដែលបានផ្ដោត\n• ស្វែងរក [អ្វីដែលបានរក្សាទុក]\n• និយាយ [កាន់តែលឿន]\n• ការកំណត់ SandFly\n\nនិយាយថា \"<xliff:g example="help" id="voice_help_cmd">%1$s</xliff:g>\" ដើម្បីមើលបញ្ជីឃ្លាបញ្ជាដោយសំឡេងទាំងអស់</string>
+  <string name="dialog_title_voice_commands">ប្រើឃ្លាបញ្ជាដោយសំឡេង ដើម្បីគ្រប់គ្រងមុខងារ Meridian</string>
+  <string name="dialog_message_voice_commands">ទាំងនេះជាអ្វីមួយចំនួនដែលអ្នកអាចនិយាយបាន៖\n\n• ចម្លង\n• អានពីធាតុដែលបានផ្ដោត\n• ស្វែងរក [អ្វីដែលបានរក្សាទុក]\n• និយាយ [កាន់តែលឿន]\n• ការកំណត់ Meridian\n\nនិយាយថា \"<xliff:g example="help" id="voice_help_cmd">%1$s</xliff:g>\" ដើម្បីមើលបញ្ជីឃ្លាបញ្ជាដោយសំឡេងទាំងអស់</string>
   <string name="start_voice_command">ប្រើ​ការបញ្ជាដោយ​សំឡេង</string>
-  <string name="dialog_title_pass_through_mode">រំលងកាយវិការ SandFly ដើម្បីប្រើកាយវិការប្រព័ន្ធ</string>
-  <string name="dialog_message_pass_through_mode">នៅពេលអ្នកឮសំឡេងរោទិ៍ អ្នកអាចប្រើកាយវិការប្រព័ន្ធដែលមិនត្រូវបានគាំទ្រដោយ SandFly។ នេះត្រូវបានគេស្គាល់ថាជាកាយវិការឆ្លងកាត់។</string>
+  <string name="dialog_title_pass_through_mode">រំលងកាយវិការ Meridian ដើម្បីប្រើកាយវិការប្រព័ន្ធ</string>
+  <string name="dialog_message_pass_through_mode">នៅពេលអ្នកឮសំឡេងរោទិ៍ អ្នកអាចប្រើកាយវិការប្រព័ន្ធដែលមិនត្រូវបានគាំទ្រដោយ Meridian។ នេះត្រូវបានគេស្គាល់ថាជាកាយវិការឆ្លងកាត់។</string>
   <string name="dialog_title_voice_input_download">ដំឡើងកំណែ Gboard ដើម្បីប្រើការ​បញ្ចូល​ដោយប្រើសំឡេង</string>
   <string name="dialog_message_voice_input_download">ឥឡូវនេះ ការចុចពីរដងដោយម្រាមដៃ 2 អាចបើកការ​បញ្ចូល​ដោយប្រើសំឡេងបាន រាល់ពេលដែល Gboard កំពុងដំណើរការ។ ដើម្បីប្រើចលនានេះ សូមដំឡើង Gboard ទៅកំណែចុងក្រោយបំផុត។</string>
   <string name="label_update_gboard">ដំឡើងកំណែនៅក្នុង​ Google Play</string>
@@ -777,7 +777,7 @@
   <string name="screen_search_hint_type_search_controls">ស្វែងរកការគ្រប់គ្រង</string>
   <string name="screen_search_hint_type_search_tables">ស្វែងរកតារាង</string>
   <string name="talkback_notification_channel_name">@string/talkback_label</string>
-  <string name="talkback_notification_channel_description">ឆានែលជូនដំណឹងរបស់ SandFly</string>
+  <string name="talkback_notification_channel_description">ឆានែលជូនដំណឹងរបស់ Meridian</string>
   <string name="speech_pitch_maximum">កម្រិតសំឡេងនិយាយខ្ពស់បំផុត</string>
   <string name="speech_pitch_minimum">កម្រិតសំឡេងនិយាយទាបបំផុត</string>
   <string name="reset_speech_rate_and_pitch">កំណត់ល្បឿននិយាយ និងកម្រិតសំឡេងឡើងវិញ</string>
@@ -791,12 +791,12 @@
   <string name="adjust_granularity_hint">%1$s ដើម្បីអានដោយ %2$s</string>
   <string name="adjust_typo_hint">%1$s ដើម្បីទទួលបានការណែនាំ។</string>
   <string name="use_action_hint">ចុចពីរដង ដើម្បីធ្វើសកម្មភាព</string>
-  <string name="no_adjust_setting_gesture">ដើម្បីប្រើវា សូមចូលទៅកាន់ការកំណត់ SandFly ហើយបន្ថែមកាយវិការសម្រាប់ \'<xliff:g example="selected setting next action">%1$s</xliff:g>\'</string>
-  <string name="no_navigate_typo_gesture">ដើម្បីប្រើចលនានេះ សូមចូលទៅកាន់ការកំណត់ SandFly រួចបញ្ចូលចលនាដើម្បីពិនិត្យអក្ខរាវិរុទ្ធ</string>
+  <string name="no_adjust_setting_gesture">ដើម្បីប្រើវា សូមចូលទៅកាន់ការកំណត់ Meridian ហើយបន្ថែមកាយវិការសម្រាប់ \'<xliff:g example="selected setting next action">%1$s</xliff:g>\'</string>
+  <string name="no_navigate_typo_gesture">ដើម្បីប្រើចលនានេះ សូមចូលទៅកាន់ការកំណត់ Meridian រួចបញ្ចូលចលនាដើម្បីពិនិត្យអក្ខរាវិរុទ្ធ</string>
   <string name="use_spelling_suggestion_hint">ចុចពីរដង ដើម្បីជំនួសអក្សរ</string>
   <string name="screen_search_keyword_hint">ពាក្យគន្លឹះគឺ %1$s</string>
-  <string name="screen_search_no_keyword_hint">មិនទាន់មានពាក្យគន្លឹះទេ។ ដើម្បីចាប់ផ្ដើមការស្វែងរកថ្មី សូមចុចឱ្យជាប់ដោយប្រើម្រាមដៃ 3 ឬបើកការស្វែងរកលើអេក្រង់ពីម៉ឺនុយ SandFly។</string>
-  <string name="screen_search_no_keyword_hint_pre_r">មិនទាន់មានពាក្យគន្លឹះទេ។ ដើម្បីចាប់ផ្ដើមការស្វែងរកថ្មី សូមអូសទៅឆ្វេង បន្ទាប់មកចុះក្រោម ឬបើកការស្វែងរកលើអេក្រង់ពីម៉ឺនុយ SandFly។</string>
+  <string name="screen_search_no_keyword_hint">មិនទាន់មានពាក្យគន្លឹះទេ។ ដើម្បីចាប់ផ្ដើមការស្វែងរកថ្មី សូមចុចឱ្យជាប់ដោយប្រើម្រាមដៃ 3 ឬបើកការស្វែងរកលើអេក្រង់ពីម៉ឺនុយ Meridian។</string>
+  <string name="screen_search_no_keyword_hint_pre_r">មិនទាន់មានពាក្យគន្លឹះទេ។ ដើម្បីចាប់ផ្ដើមការស្វែងរកថ្មី សូមអូសទៅឆ្វេង បន្ទាប់មកចុះក្រោម ឬបើកការស្វែងរកលើអេក្រង់ពីម៉ឺនុយ Meridian។</string>
   <string name="suggestions_window_available">មាន​ការណែនាំ</string>
   <string name="suggestions_window_available_with_gesture">មាន​ការណែនាំ។ %1$s ដើម្បី​ចូលប្រើ</string>
   <string name="heads_up_window_available">មានការជូនដំណឹង</string>
@@ -810,25 +810,25 @@
   <string name="training_finish_button">បញ្ចប់</string>
   <string name="training_navigate_up">រំកិលឡើងលើ</string>
   <string name="training_tip">គន្លឹះ</string>
-  <string name="tv_training_overview_step_title">របៀបដែល SandFly ដំណើរការ</string>
-  <string name="tv_training_overview_step_summary">SandFly គឺជាកម្មវិធីអានអេក្រង់ដែលផ្អែកលើ TalkBack របស់ Google។ វាអានអត្ថបទនៅលើអេក្រង់ឱ្យឮ និងផ្ដល់មតិកែលម្អជាសំឡេង ដូច្នេះអ្នកអាចប្រើឧបករណ៍ដោយមិនចាំបាច់មើលអេក្រង់។\n\nពេល SandFly បើក ធាតុដែលបានជ្រើសរើសនៅលើអេក្រង់ត្រូវបានអានឱ្យឮ ជួនកាលមានព័ត៌មាន ឬបរិបទបន្ថែម។\n\nចុច «ជ្រើសរើស» ដើម្បីបន្ត។ ប៊ូតុងជ្រើសរើសស្ថិតនៅកណ្ដាលបន្ទះទិសដៅ ដែលជាប៊ូតុងមូលធំនៅផ្នែកខាងលើនៃឧបករណ៍បញ្ជាពីចម្ងាយ។</string>
+  <string name="tv_training_overview_step_title">របៀបដែល Meridian ដំណើរការ</string>
+  <string name="tv_training_overview_step_summary">Meridian គឺជាកម្មវិធីអានអេក្រង់ដែលផ្អែកលើ TalkBack របស់ Google។ វាអានអត្ថបទនៅលើអេក្រង់ឱ្យឮ និងផ្ដល់មតិកែលម្អជាសំឡេង ដូច្នេះអ្នកអាចប្រើឧបករណ៍ដោយមិនចាំបាច់មើលអេក្រង់។\n\nពេល Meridian បើក ធាតុដែលបានជ្រើសរើសនៅលើអេក្រង់ត្រូវបានអានឱ្យឮ ជួនកាលមានព័ត៌មាន ឬបរិបទបន្ថែម។\n\nចុច «ជ្រើសរើស» ដើម្បីបន្ត។ ប៊ូតុងជ្រើសរើសស្ថិតនៅកណ្ដាលបន្ទះទិសដៅ ដែលជាប៊ូតុងមូលធំនៅផ្នែកខាងលើនៃឧបករណ៍បញ្ជាពីចម្ងាយ។</string>
   <string name="tv_training_remote_step_title">ការប្រើប្រាស់​ឧបករណ៍បញ្ជាពីចម្ងាយ​របស់អ្នក</string>
   <string name="tv_training_remote_step_summary">ផ្លាស់ទី​ជុំវិញអេក្រង់​ដោយប្រើ​ប៊ូតុងទិសដៅ​រាងរង្វង់​ដែលស្ថិតនៅផ្នែកខាងលើនៃ​ឧបករណ៍បញ្ជាពីចម្ងាយ​របស់អ្នក។ ដើម្បីជ្រើសរើស សូមចុច​ផ្នែកកណ្ដាលនៃប៊ូតុងទិសដៅ​ដែលស្ថិតនៅ​ផ្នែកខាងលើនៃ​ឧបករណ៍បញ្ជាពីចម្ងាយ​របស់អ្នក។\n\nនៅក្នុង​ជួរដេកទីពីរ​ខាងឆ្វេង អ្នកមាន​ប៊ូតុងថយក្រោយ។ នៅខាងស្ដាំ អ្នកមាន​ប៊ូតុង Google Assistant សំឡេង។\n\nនៅក្នុង​ជួរដេកទីបី​ខាងឆ្វេង អ្នកមាន​ប៊ូតុងដើម។ នៅខាងស្ដាំគឺជា​ប៊ូតុងបិទសំឡេង។\n\nនៅក្នុងជួរទីបួន​ខាងឆ្វេង អ្នកមាន​ផ្លូវកាត់ YouTube។ នៅខាងស្ដាំ​គឺជាផ្លូវកាត់ Netflix។\n\nនៅក្នុងជួរដេក​ខាងក្រោម មានប៊ូតុងតូចៗ​ចំនួនពីរ។ ប៊ូតុងខាងឆ្វេងគឺជា​ប៊ូតុងថាមពល។ ប៊ូតុង​ខាងស្ដាំនឹង​បើកម៉ឺនុយ​ឧបករណ៍បញ្ចូល​របស់ទូរទស្សន៍អ្នក។\n\nប៊ូតុង​កម្រិតសំឡេង​ស្ថិតនៅ​ចំហៀងខាងស្ដាំ​ឧបករណ៍បញ្ជាពីចម្ងាយ។\n\nចុច \"ជ្រើសរើស\" ដើម្បីបន្ត។</string>
-  <string name="tv_training_shortcut_step_title">ផ្លូវកាត់ SandFly</string>
-  <string name="tv_training_shortcut_step_summary">ដើម្បីចូលប្រើផ្លូវកាត់ SandFly សូមចុចប៊ូតុងចុះក្រោម និងថយក្រោយឱ្យជាប់ក្នុងពេលតែមួយរយៈពេល 3 វិនាទី។ ការធ្វើបែបនេះនឹងបើក ឬបិទ SandFly។\n\nអ្នកក៏អាចចូលប្រើផ្លូវកាត់នេះនៅក្នុងការកំណត់ទូរទស្សន៍របស់អ្នកបានផងដែរ។\n\nចុច \"ជ្រើសរើស\" ដើម្បីបន្ត។</string>
-  <string name="new_feature_in_talkback_title">មុខងារថ្មីៗនៅក្នុង SandFly</string>
+  <string name="tv_training_shortcut_step_title">ផ្លូវកាត់ Meridian</string>
+  <string name="tv_training_shortcut_step_summary">ដើម្បីចូលប្រើផ្លូវកាត់ Meridian សូមចុចប៊ូតុងចុះក្រោម និងថយក្រោយឱ្យជាប់ក្នុងពេលតែមួយរយៈពេល 3 វិនាទី។ ការធ្វើបែបនេះនឹងបើក ឬបិទ Meridian។\n\nអ្នកក៏អាចចូលប្រើផ្លូវកាត់នេះនៅក្នុងការកំណត់ទូរទស្សន៍របស់អ្នកបានផងដែរ។\n\nចុច \"ជ្រើសរើស\" ដើម្បីបន្ត។</string>
+  <string name="new_feature_in_talkback_title">មុខងារថ្មីៗនៅក្នុង Meridian</string>
   <string name="exit_tutorial_title">ពិនិត្យមើលហើយឬនៅ?</string>
-  <string name="exit_tutorial_content">អ្នកអាចត្រឡប់មកមេរៀននេះនៅពេលណាក៏បាននៅក្នុងការកំណត់ SandFly។</string>
-  <string name="exit_onboarding_content">អ្នកអាចត្រឡប់មកពិនិត្យមើលមុខងារថ្មីៗវិញបានគ្រប់ពេលនៅក្នុងការកំណត់ SandFly។</string>
+  <string name="exit_tutorial_content">អ្នកអាចត្រឡប់មកមេរៀននេះនៅពេលណាក៏បាននៅក្នុងការកំណត់ Meridian។</string>
+  <string name="exit_onboarding_content">អ្នកអាចត្រឡប់មកពិនិត្យមើលមុខងារថ្មីៗវិញបានគ្រប់ពេលនៅក្នុងការកំណត់ Meridian។</string>
   <string name="keep_reviewing_tutorial_button">បន្តពិនិត្យមើល</string>
-  <string name="welcome_to_updated_talkback_title">សូមស្វាគមន៍មកកាន់ SandFly ដែលបានដំឡើងកំណែ</string>
+  <string name="welcome_to_updated_talkback_title">សូមស្វាគមន៍មកកាន់ Meridian ដែលបានដំឡើងកំណែ</string>
   <string name="navigation_heading">ការរុករក</string>
   <string name="setting_selector_heading">ការគ្រប់គ្រង​ការអាន</string>
   <string name="new_shortcut_gesture_pause_or_play_media_text">ដើម្បីផ្អាក ឬចាក់មេឌៀនៅក្នុងកម្មវិធីតន្ត្រី ឬវីដេអូ សូមចុចពីរដងដោយប្រើម្រាមដៃ 2។ សាកល្បង​ឥឡូវ​នេះ។</string>
   <string name="new_shortcut_gesture_pause_or_play_media_subtext">កម្មវិធីផ្សេងទៀត​អាចប្រើចលនានេះសម្រាប់សកម្មភាពដូចជា ទទួល ឬបញ្ចប់ការហៅទូរសព្ទជាដើម។ ចលនានេះប្រហែលជាមិនអាចប្រើបានគ្រប់កម្មវិធីទេ។</string>
   <string name="new_shortcut_gesture_pause_media_announcement">កំពុងចាក់ ឬបានផ្អាកមេឌៀ។ ជាធម្មតា សកម្មភាពនេះនឹងផ្អាក ឬចាក់តន្ត្រី ឬវីដេអូបច្ចុប្បន្ន។ សូមអូសទៅស្ដាំ ដើម្បីបន្ត។</string>
-  <string name="new_shortcut_gesture_stop_speech_text">ដើម្បីបញ្ឈប់ SandFly ពីការនិយាយជាបណ្តោះអាសន្ន សូមចុចដោយប្រើម្រាមដៃ 2។</string>
-  <string name="new_shortcut_gesture_stop_speech_announcement">ការនិយាយរបស់ SandFly បានឈប់។ ជាធម្មតា វានឹងបញ្ឈប់ឃ្លាដែល SandFly កំពុងនិយាយ។ អូសទៅស្តាំដើម្បីបន្ត។</string>
+  <string name="new_shortcut_gesture_stop_speech_text">ដើម្បីបញ្ឈប់ Meridian ពីការនិយាយជាបណ្តោះអាសន្ន សូមចុចដោយប្រើម្រាមដៃ 2។</string>
+  <string name="new_shortcut_gesture_stop_speech_announcement">ការនិយាយរបស់ Meridian បានឈប់។ ជាធម្មតា វានឹងបញ្ឈប់ឃ្លាដែល Meridian កំពុងនិយាយ។ អូសទៅស្តាំដើម្បីបន្ត។</string>
   <string name="new_shortcut_gesture_copy_text_text">ដើម្បីចម្លងអត្ថបទ សូមចុចពីរដងដោយប្រើម្រាមដៃ 3។</string>
   <string name="new_shortcut_gesture_copy_text_announcement">បានចម្លងអត្ថបទ។ ជាធម្មតា សកម្មភាពនេះ​នឹងចម្លងអត្ថបទ​ដែលអ្នកបានជ្រើសរើស។ សូមអូសទៅស្ដាំ ដើម្បីបន្ត។</string>
   <string name="new_shortcut_gesture_paste_text_text">ដើម្បីដាក់អត្ថបទចូល សូមចុចបីដងដោយប្រើម្រាមដៃ 3។</string>
@@ -838,27 +838,27 @@
   <string name="new_shortcut_gesture_selection_mode_text">ដើម្បីចាប់ផ្តើម ឬបញ្ចប់មុខងារជ្រើសរើសអត្ថបទ សូមចុចពីរដងឱ្យជាប់ដោយប្រើម្រាមដៃ 2។</string>
   <string name="new_shortcut_gesture_selection_mode_on_announcement">មុខងារជ្រើសរើស​ត្រូវបានបើក ឬបិទ។ ជាធម្មតា សកម្មភាពនេះនឹងចាប់ផ្ដើម ឬបឈ្ឈប់មុខងារ​ជ្រើសរើសអក្សរ នៅពេលដែលអ្នកស្ថិតក្នុង​កន្លែងបញ្ចូល។ សូមអូសទៅស្ដាំ ដើម្បីបន្ត។</string>
   <string name="new_shortcut_gesture_reading_menu_text">ដើម្បីប្រើ​ការគ្រប់គ្រង​ការអាន សូមអូសទៅឆ្វេង ឬស្ដាំ​ដោយប្រើម្រាមដៃ 3។ អ្នកក៏អាច​អូសឡើងលើ ឬចុះក្រោម​ដោយប្រើម្រាមដៃ 3 បានផងដែរ។</string>
-  <string name="new_shortcut_gesture_note">ចំណាំ៖ អ្នកបានប្ដូរកាយវិការមួយចំនួនរបស់អ្នកតាមបំណង ដូច្នេះព័ត៌មាននេះប្រហែលជាមិនត្រឹមត្រូវទេ។ ដើម្បីពិនិត្យមើលកាយវិការរបស់អ្នក សូមចូលទៅកាន់ការកំណត់ SandFly។</string>
-  <string name="welcome_to_android11_text">កាយវិការថ្មីត្រូវបានបន្ថែមដើម្បីធ្វើឱ្យ SandFly លឿន និងងាយស្រួលប្រើ។\n\n នៅលើអេក្រង់នេះ អ្នកអាចសាកល្បងប្រើកាយវិការថ្មី។ អ្នកអាចពិនិត្យមើលព័ត៌មាននេះនៅក្នុងការកំណត់ SandFly នៅពេលណាក៏បាន។</string>
-  <string name="new_gesture_notification_title">កាយវិការថ្មីនៅក្នុង SandFly</string>
-  <string name="new_gesture_notification_content">ចុចដើម្បីស្វែងយល់ពីរបៀបប្រើ SandFly កាន់តែលឿនជាមួយនឹងកាយវិការថ្មី។</string>
+  <string name="new_shortcut_gesture_note">ចំណាំ៖ អ្នកបានប្ដូរកាយវិការមួយចំនួនរបស់អ្នកតាមបំណង ដូច្នេះព័ត៌មាននេះប្រហែលជាមិនត្រឹមត្រូវទេ។ ដើម្បីពិនិត្យមើលកាយវិការរបស់អ្នក សូមចូលទៅកាន់ការកំណត់ Meridian។</string>
+  <string name="welcome_to_android11_text">កាយវិការថ្មីត្រូវបានបន្ថែមដើម្បីធ្វើឱ្យ Meridian លឿន និងងាយស្រួលប្រើ។\n\n នៅលើអេក្រង់នេះ អ្នកអាចសាកល្បងប្រើកាយវិការថ្មី។ អ្នកអាចពិនិត្យមើលព័ត៌មាននេះនៅក្នុងការកំណត់ Meridian នៅពេលណាក៏បាន។</string>
+  <string name="new_gesture_notification_title">កាយវិការថ្មីនៅក្នុង Meridian</string>
+  <string name="new_gesture_notification_content">ចុចដើម្បីស្វែងយល់ពីរបៀបប្រើ Meridian កាន់តែលឿនជាមួយនឹងកាយវិការថ្មី។</string>
   <string name="dump_node_tree_description">មែកធាងណូត​ត្រូវបានបោះពុម្ព​ទៅកំណត់ហេតុ។</string>
   <string name="report_gesture_description">ទាំងនេះគឺជាចលនា​ដែលបានធ្វើឡើងថ្មីៗនេះ សូមរាយការណ៍ថា​ចលនាណាមិនត្រឹមត្រូវ ហើយគួរធ្វើចលនាដូចម្ដេច​ទើបត្រឹមត្រូវ។</string>
-  <string name="update_welcome_talkback_16.1">កំណែ SandFly ថ្មីនេះដាក់ចេញលទ្ធភាពប្រើប្រាស់ \"ពណ៌នាអេក្រង់\" ជាភាសាកាន់តែច្រើន និងការកែលម្អគុណភាពផ្សេងទៀតដែលធ្វើឱ្យ SandFly កាន់តែងាយស្រួលប្រើ។\n\nអ្នកនឹងស្វែងយល់បន្ថែមអំពីការផ្លាស់ប្ដូរទាំងនេះនៅក្នុងអេក្រង់ពីរបីបន្ទាប់ទៀត។\n\nអ្នកអាចពិនិត្យមើលព័ត៌មាននេះនៅពេលក្រោយនៅក្នុង ការកំណត់ SandFly &gt; មុខងារថ្មីៗនៅក្នុង SandFly។</string>
-  <string name="update_welcome_talkback_16.1_tts">កំណែ SandFly ថ្មីនេះដាក់ចេញលទ្ធភាពប្រើប្រាស់ \"ពណ៌នាអេក្រង់\" ជាភាសាកាន់តែច្រើន និងការកែលម្អគុណភាពផ្សេងទៀតដែលធ្វើឱ្យ SandFly កាន់តែងាយស្រួលប្រើ។\n\nអ្នកនឹងស្វែងយល់បន្ថែមអំពីការផ្លាស់ប្ដូរទាំងនេះនៅក្នុងអេក្រង់ពីរបីបន្ទាប់ទៀត។\n\nអ្នកអាចពិនិត្យមើលព័ត៌មាននេះនៅពេលក្រោយនៅក្នុង \"ការកំណត់ SandFly\" បន្ទាប់មក \"មុខងារថ្មីៗនៅក្នុង SandFly\"។</string>
+  <string name="update_welcome_talkback_16.1">កំណែ Meridian ថ្មីនេះដាក់ចេញលទ្ធភាពប្រើប្រាស់ \"ពណ៌នាអេក្រង់\" ជាភាសាកាន់តែច្រើន និងការកែលម្អគុណភាពផ្សេងទៀតដែលធ្វើឱ្យ Meridian កាន់តែងាយស្រួលប្រើ។\n\nអ្នកនឹងស្វែងយល់បន្ថែមអំពីការផ្លាស់ប្ដូរទាំងនេះនៅក្នុងអេក្រង់ពីរបីបន្ទាប់ទៀត។\n\nអ្នកអាចពិនិត្យមើលព័ត៌មាននេះនៅពេលក្រោយនៅក្នុង ការកំណត់ Meridian &gt; មុខងារថ្មីៗនៅក្នុង Meridian។</string>
+  <string name="update_welcome_talkback_16.1_tts">កំណែ Meridian ថ្មីនេះដាក់ចេញលទ្ធភាពប្រើប្រាស់ \"ពណ៌នាអេក្រង់\" ជាភាសាកាន់តែច្រើន និងការកែលម្អគុណភាពផ្សេងទៀតដែលធ្វើឱ្យ Meridian កាន់តែងាយស្រួលប្រើ។\n\nអ្នកនឹងស្វែងយល់បន្ថែមអំពីការផ្លាស់ប្ដូរទាំងនេះនៅក្នុងអេក្រង់ពីរបីបន្ទាប់ទៀត។\n\nអ្នកអាចពិនិត្យមើលព័ត៌មាននេះនៅពេលក្រោយនៅក្នុង \"ការកំណត់ Meridian\" បន្ទាប់មក \"មុខងារថ្មីៗនៅក្នុង Meridian\"។</string>
   <string name="shortcut_for_dictation_title">ផ្លូវ​កាត់សម្រាប់ការវាយបញ្ចូលដោយប្រើសំឡេង</string>
   <string name="shortcut_for_dictation_content">ឥឡូវនេះ នៅពេលកំពុងប្រើ Gboard អ្នកអាចប្រើ​ការចុចពីរដងដោយប្រើម្រាមដៃពីរ ដើម្បីចាប់ផ្ដើម ឬបញ្ឈប់ការវាយបញ្ចូលដោយប្រើសំឡេង។
 &lt;br&gt;
 &lt;br&gt;ត្រូវប្រាកដថាអ្នកមានកំណែចុងក្រោយបំផុតនៃ &lt;a href=\"https://play.google.com/store/apps/details?id=com.google.android.inputmethod.latin\"&gt;Gboard ពី Google Play&lt;/a&gt;។</string>
   <string name="shortcut_for_dictation_content_without_google_play">ឥឡូវនេះ នៅពេល Gboard នៅលើអេក្រង់ អ្នកអាចប្រើការចុចអេក្រង់ពីរដងដោយប្រើម្រាមដៃពីរ ដើម្បីចាប់ផ្ដើមការសរសេរតាមសំឡេង បន្ទាប់មកការចុចអេក្រង់ពីរដងដោយប្រើម្រាមដៃពីរ ដើម្បីឈប់។</string>
   <string name="announcing_text_formatting_title">ការប្រកាសអំពីការកំណត់ទម្រង់អក្សរ</string>
-  <string name="announcing_text_formatting_header">ឥឡូវនេះ SandFly អាចប្រកាសអំពីការផ្លាស់ប្ដូរការកំណត់ទម្រង់អក្សរដូចជា ដិត ទ្រេត និងពណ៌អក្សរបានហើយ។ ដើម្បីចាប់ផ្ដើម៖</string>
-  <string name="announcing_text_formatting_option1">ផ្ដោតលើធាតុដែលមានការកំណត់ទម្រង់, បើកម៉ឺនុយ SandFly រួចជ្រើសរើស \"ពណ៌នាអំពីការកំណត់ទម្រង់អក្សរ\" ឬ</string>
+  <string name="announcing_text_formatting_header">ឥឡូវនេះ Meridian អាចប្រកាសអំពីការផ្លាស់ប្ដូរការកំណត់ទម្រង់អក្សរដូចជា ដិត ទ្រេត និងពណ៌អក្សរបានហើយ។ ដើម្បីចាប់ផ្ដើម៖</string>
+  <string name="announcing_text_formatting_option1">ផ្ដោតលើធាតុដែលមានការកំណត់ទម្រង់, បើកម៉ឺនុយ Meridian រួចជ្រើសរើស \"ពណ៌នាអំពីការកំណត់ទម្រង់អក្សរ\" ឬ</string>
   <string name="announcing_text_formatting_option2">បញ្ចូលការគ្រប់គ្រង​ការអានសម្រាប់ការកំណត់ទម្រង់អក្សរ ដែលនឹងបើក ឬបិទការប្រកាសអំពីការផ្លាស់ប្ដូរទម្រង់។</string>
   <string name="announcing_text_formatting_middle">នៅពេលអ្នកត្រៀមរួចរាល់ក្នុងការសាកល្បងប្រើវា នេះជាឧទាហរណ៍នៃអក្សរដែលបានកំណត់ទម្រង់៖</string>
   <string name="announcing_text_formatting_tail">ប្រសិនបើអ្នកចង់ផ្លាស់ប្ដូររបៀបដែលអក្សរដែលបានកំណត់ទម្រង់ត្រូវបានប្រកាស អ្នកអាចចូលទៅកាន់ %1$s។</string>
-  <string name="text_formatting_options_settings_path">ការកំណត់ SandFly &gt; កម្រិតនិយាយ &gt; ជម្រើសកំណត់ទម្រង់អក្សរ</string>
-  <string name="text_formatting_options_settings_path_tts">\"ការកំណត់ SandFly\" រួច \"កម្រិតនិយាយ\" បន្ទាប់មក \"ជម្រើសកំណត់ទម្រង់អក្សរ\"</string>
+  <string name="text_formatting_options_settings_path">ការកំណត់ Meridian &gt; កម្រិតនិយាយ &gt; ជម្រើសកំណត់ទម្រង់អក្សរ</string>
+  <string name="text_formatting_options_settings_path_tts">\"ការកំណត់ Meridian\" រួច \"កម្រិតនិយាយ\" បន្ទាប់មក \"ជម្រើសកំណត់ទម្រង់អក្សរ\"</string>
   <string name="announcing_text_formatiing_sample">អក្សរនេះជាអក្សរ&lt;b&gt;ដិត&lt;/b&gt; ដែលបង្ហាញពីទំនុកចិត្ត
 &lt;br&gt;ចំណែកឯមួយនេះ&lt;u&gt;គូសបន្ទាត់ពីក្រោម&lt;/u&gt; ប្រាកដណាស់ វាគឺជាការខ្សឹប។&lt;br&gt;
 &lt;br&gt;&lt;span style=\"background-color:#f08080;\"&gt;ផ្កាកុលាបមានពណ៌ក្រហម&lt;/span&gt; ដែលជាពណ៌ប្រចាំត្រកូល
@@ -869,33 +869,33 @@
 &lt;br&gt;
 &lt;br&gt;ពណ៌អាចបាចសាច ដែលជាការបង្ហាញដ៏រស់រវើក
 &lt;br&gt;ចាប់ពី&lt;font color=\"#db372d\"&gt;ពណ៌ក្រហមច្រាល&lt;/font&gt;រហូតដល់&lt;font color=\"#128937\"&gt;បៃតងដូចវាលស្មៅ&lt;/font&gt;ដែលសាបរលាបពណ៌បន្តិចម្ដងៗ។</string>
-  <string name="update_welcome_talkback_16.2">កំណែ SandFly ថ្មីនេះដាក់ចេញ \"ផែនទីគ្រាប់ចុចប្រសើរជាងមុន\" ថ្មីសម្រាប់ក្ដារចុចរូបវន្ត លទ្ធភាពប្រើប្រាស់ការប្រកាសអំពីការកំណត់ទម្រង់អក្សរ និងប្លង់ការកំណត់ដែលបានរចនាឡើងវិញ រួមជាមួយការកែលម្អផ្សេងទៀត ដើម្បីធ្វើឱ្យ SandFly កាន់តែងាយស្រួលប្រើ។\n\nអ្នកនឹងស្វែងយល់បន្ថែមអំពីការផ្លាស់ប្ដូរទាំងនេះនៅក្នុងអេក្រង់ពីរបីបន្ទាប់។\n\nអ្នកអាចពិនិត្យមើលព័ត៌មាននេះនៅពេលក្រោយនៅក្នុង ការកំណត់ SandFly &gt; មុខងារថ្មីៗនៅក្នុង SandFly។</string>
-  <string name="update_welcome_talkback_16.2_tts">កំណែ SandFly ថ្មីនេះដាក់ចេញ \"ផែនទីគ្រាប់ចុចប្រសើរជាងមុន\" ថ្មីសម្រាប់ក្ដារចុចរូបវន្ត លទ្ធភាពប្រើប្រាស់ការប្រកាសអំពីការកំណត់ទម្រង់អក្សរ និងប្លង់ការកំណត់ដែលបានរចនាឡើងវិញ រួមជាមួយការកែលម្អផ្សេងទៀត ដើម្បីធ្វើឱ្យកាន់តែងាយស្រួលប្រើ SandFly។\n\nអ្នកនឹងស្វែងយល់បន្ថែមអំពីការផ្លាស់ប្ដូរទាំងនេះនៅក្នុងអេក្រង់ពីរបីបន្ទាប់។\n\nអ្នកអាចពិនិត្យមើលព័ត៌មាននេះនៅពេលក្រោយនៅក្នុង \"ការកំណត់ SandFly\" បន្ទាប់មក \"មុខងារថ្មីៗនៅក្នុង SandFly\"។</string>
+  <string name="update_welcome_talkback_16.2">កំណែ Meridian ថ្មីនេះដាក់ចេញ \"ផែនទីគ្រាប់ចុចប្រសើរជាងមុន\" ថ្មីសម្រាប់ក្ដារចុចរូបវន្ត លទ្ធភាពប្រើប្រាស់ការប្រកាសអំពីការកំណត់ទម្រង់អក្សរ និងប្លង់ការកំណត់ដែលបានរចនាឡើងវិញ រួមជាមួយការកែលម្អផ្សេងទៀត ដើម្បីធ្វើឱ្យ Meridian កាន់តែងាយស្រួលប្រើ។\n\nអ្នកនឹងស្វែងយល់បន្ថែមអំពីការផ្លាស់ប្ដូរទាំងនេះនៅក្នុងអេក្រង់ពីរបីបន្ទាប់។\n\nអ្នកអាចពិនិត្យមើលព័ត៌មាននេះនៅពេលក្រោយនៅក្នុង ការកំណត់ Meridian &gt; មុខងារថ្មីៗនៅក្នុង Meridian។</string>
+  <string name="update_welcome_talkback_16.2_tts">កំណែ Meridian ថ្មីនេះដាក់ចេញ \"ផែនទីគ្រាប់ចុចប្រសើរជាងមុន\" ថ្មីសម្រាប់ក្ដារចុចរូបវន្ត លទ្ធភាពប្រើប្រាស់ការប្រកាសអំពីការកំណត់ទម្រង់អក្សរ និងប្លង់ការកំណត់ដែលបានរចនាឡើងវិញ រួមជាមួយការកែលម្អផ្សេងទៀត ដើម្បីធ្វើឱ្យកាន់តែងាយស្រួលប្រើ Meridian។\n\nអ្នកនឹងស្វែងយល់បន្ថែមអំពីការផ្លាស់ប្ដូរទាំងនេះនៅក្នុងអេក្រង់ពីរបីបន្ទាប់។\n\nអ្នកអាចពិនិត្យមើលព័ត៌មាននេះនៅពេលក្រោយនៅក្នុង \"ការកំណត់ Meridian\" បន្ទាប់មក \"មុខងារថ្មីៗនៅក្នុង Meridian\"។</string>
   <string name="new_settings_layout_title">ប្លង់ការកំណត់ថ្មី</string>
   <string name="new_settings_layout_text">ក្រុមការកំណត់ត្រូវបានធ្វើបច្ចុប្បន្នភាព ដើម្បីធ្វើឱ្យកាន់តែងាយស្រួលរកឃើញមុខងារ។ មានប្រភេទការកំណត់ថ្មីៗ ដូចជាការកំណត់ក្ដារចុចផងដែរ។</string>
   <string name="split_tap_everywhere_title">ការចុចផ្ដាច់នៅគ្រប់ទីកន្លែង</string>
   <string name="split_tap_everywhere_text">ឥឡូវនេះ អ្នកអាចប្រើការចុចផ្ដាច់នៅគ្រប់ទីកន្លែង ដើម្បីបើកដំណើរការធាតុ សូម្បីនៅក្រៅក្ដារចុចក៏ដោយ។ ដើម្បីប្រើវា សូមរុករកអេក្រង់ដោយប្រើម្រាមដៃមួយ បន្ទាប់មកដោយមិនលើកម្រាមដៃទីមួយ សូមចុចលើអេក្រង់ដោយប្រើម្រាមដៃមួយទៀត ដើម្បីបើកដំណើរការធាតុដែលផ្ដោតលើបច្ចុប្បន្ន។</string>
   <string name="keyboard_enhanced_keymap_title">ក្ដារចុច៖ ផែនទីគ្រាប់ចុចប្រសើរជាងមុន</string>
-  <string name="keyboard_enhanced_keymap_text">SandFly ឥឡូវនេះមាន \"ផែនទីគ្រាប់ចុចដែលបានកែលម្អ\" សម្រាប់ក្តារចុចរូបវ័ន្ត ដែលបង្ហាញនូវពាក្យបញ្ជា និងផ្លូវកាត់ថ្មីៗជាច្រើន។ ការធ្វើឱ្យប្រសើរនេះរួមបញ្ចូល \"របៀបរុករក\" សម្រាប់ការរុករកគេហទំព័រដែលមានប្រសិទ្ធភាពជាងមុន ការសម្រួលការរុករក និងអន្តរកម្មសម្រាប់អ្នកប្រើប្រាស់ SandFly ដែលពឹងផ្អែកលើក្តារចុចរាងកាយ។ អ្នកអាចប្តូរទៅ \"ផែនទីគន្លឹះដែលបានកែលម្អ\" នៅក្នុង <xliff:g id="settings_path">%1$s</xliff:g>.\n\n ប្រសិនបើអ្នកប្រើការបង្ហាញអក្សរស្ទាប អ្នកក៏អាចប្រើផ្លូវកាត់នៃរបៀបរុករកថ្មីដើម្បីឆ្លងកាត់មាតិកាដោយផ្ទាល់ពីការបង្ហាញអក្សរស្ទាបរបស់អ្នក។ ផ្លូវកាត់ការបង្ហាញអក្សរស្ទាបមួយចំនួនត្រូវបានផ្លាស់ប្តូរ ដើម្បីសម្រួលដល់ការផ្លាស់ប្តូរនេះ។ អ្នកអាចមើលឃើញបញ្ជីផ្លូវកាត់បង្ហាញអក្សរស្ទាបទាំងអស់ក្នុង <xliff:g id="braille_display_settings_path">%2$s</xliff:g>។</string>
-  <string name="keyboard_shortcuts_link">ការកំណត់ SandFly &gt; ផ្លូវកាត់ក្ដារចុច</string>
-  <string name="keyboard_shortcuts_link_tts">\"ការកំណត់ SandFly\" បន្ទាប់មក \"ផ្លូវកាត់ក្ដារចុច\"</string>
+  <string name="keyboard_enhanced_keymap_text">Meridian ឥឡូវនេះមាន \"ផែនទីគ្រាប់ចុចដែលបានកែលម្អ\" សម្រាប់ក្តារចុចរូបវ័ន្ត ដែលបង្ហាញនូវពាក្យបញ្ជា និងផ្លូវកាត់ថ្មីៗជាច្រើន។ ការធ្វើឱ្យប្រសើរនេះរួមបញ្ចូល \"របៀបរុករក\" សម្រាប់ការរុករកគេហទំព័រដែលមានប្រសិទ្ធភាពជាងមុន ការសម្រួលការរុករក និងអន្តរកម្មសម្រាប់អ្នកប្រើប្រាស់ Meridian ដែលពឹងផ្អែកលើក្តារចុចរាងកាយ។ អ្នកអាចប្តូរទៅ \"ផែនទីគន្លឹះដែលបានកែលម្អ\" នៅក្នុង <xliff:g id="settings_path">%1$s</xliff:g>.\n\n ប្រសិនបើអ្នកប្រើការបង្ហាញអក្សរស្ទាប អ្នកក៏អាចប្រើផ្លូវកាត់នៃរបៀបរុករកថ្មីដើម្បីឆ្លងកាត់មាតិកាដោយផ្ទាល់ពីការបង្ហាញអក្សរស្ទាបរបស់អ្នក។ ផ្លូវកាត់ការបង្ហាញអក្សរស្ទាបមួយចំនួនត្រូវបានផ្លាស់ប្តូរ ដើម្បីសម្រួលដល់ការផ្លាស់ប្តូរនេះ។ អ្នកអាចមើលឃើញបញ្ជីផ្លូវកាត់បង្ហាញអក្សរស្ទាបទាំងអស់ក្នុង <xliff:g id="braille_display_settings_path">%2$s</xliff:g>។</string>
+  <string name="keyboard_shortcuts_link">ការកំណត់ Meridian &gt; ផ្លូវកាត់ក្ដារចុច</string>
+  <string name="keyboard_shortcuts_link_tts">\"ការកំណត់ Meridian\" បន្ទាប់មក \"ផ្លូវកាត់ក្ដារចុច\"</string>
   <string name="keyboard_smart_browse_mode_title">ក្ដារចុច៖ មុខងាររុករកឆ្លាតវៃ</string>
-  <string name="keyboard_smart_browse_mode_text">មុខងាររុករកឆ្លាតវៃរបស់ SandFly បិទមុខងាររុករកនៅលើកន្លែងកែ ដើម្បីជួយអ្នកវាយបញ្ចូលដោយប្រើក្ដារចុចរូបវន្ត នៅពេលអ្នករុករកលើវេប។ បន្ទាប់មក វាបើកមុខងារនេះវិញ នៅពេលអ្នកផ្លោះទៅកន្លែងបញ្ចូលដែលមិនមែនជាកន្លែងកែនៅលើវេប ដើម្បីឱ្យអ្នកអាចបន្តរុករកប្រកបដោយប្រសិទ្ធភាព។ អ្នកអាចបើក ឬបិទ \"មុខងាររុករកឆ្លាតវៃ\" នៅក្នុង <xliff:g id="settings_path">%1$s</xliff:g>។</string>
-  <string name="advanced_settings_link">ការកំណត់ SandFly &gt; ការកំណត់កម្រិតខ្ពស់</string>
-  <string name="advanced_settings_link_tts">\"ការកំណត់ SandFly\" បន្ទាប់មក \"ការកំណត់កម្រិតខ្ពស់\"</string>
+  <string name="keyboard_smart_browse_mode_text">មុខងាររុករកឆ្លាតវៃរបស់ Meridian បិទមុខងាររុករកនៅលើកន្លែងកែ ដើម្បីជួយអ្នកវាយបញ្ចូលដោយប្រើក្ដារចុចរូបវន្ត នៅពេលអ្នករុករកលើវេប។ បន្ទាប់មក វាបើកមុខងារនេះវិញ នៅពេលអ្នកផ្លោះទៅកន្លែងបញ្ចូលដែលមិនមែនជាកន្លែងកែនៅលើវេប ដើម្បីឱ្យអ្នកអាចបន្តរុករកប្រកបដោយប្រសិទ្ធភាព។ អ្នកអាចបើក ឬបិទ \"មុខងាររុករកឆ្លាតវៃ\" នៅក្នុង <xliff:g id="settings_path">%1$s</xliff:g>។</string>
+  <string name="advanced_settings_link">ការកំណត់ Meridian &gt; ការកំណត់កម្រិតខ្ពស់</string>
+  <string name="advanced_settings_link_tts">\"ការកំណត់ Meridian\" បន្ទាប់មក \"ការកំណត់កម្រិតខ្ពស់\"</string>
   <string name="keyboard_tutorial_title">មេរៀនអំពីក្ដារចុច</string>
-  <string name="keyboard_tutorial_text">ឥឡូវនេះ SandFly រួមបញ្ចូលមេរៀនក្ដារចុចដែលត្រូវបានរចនាឡើង ដើម្បីជួយអ្នកស្វែងយល់អំពីផ្លូវកាត់ក្ដារចុច និងឃ្លាបញ្ជាសម្រាប់ផែនទីគ្រាប់ចុចប្រសើរជាងមុន នៅពេលប្រើក្ដារចុចរូបវន្ត។ ដើម្បីចូលមើលមេរៀន សូមចូលទៅកាន់៖ <xliff:g id="settings_path">%1$s</xliff:g>។</string>
-  <string name="tutorial_link">ការកំណត់ SandFly &gt; មេរៀនអំពី SandFly</string>
-  <string name="tutorial_link_tts">\"ការកំណត់ SandFly\" បន្ទាប់មក \"មេរៀនអំពី SandFly\"</string>
+  <string name="keyboard_tutorial_text">ឥឡូវនេះ Meridian រួមបញ្ចូលមេរៀនក្ដារចុចដែលត្រូវបានរចនាឡើង ដើម្បីជួយអ្នកស្វែងយល់អំពីផ្លូវកាត់ក្ដារចុច និងឃ្លាបញ្ជាសម្រាប់ផែនទីគ្រាប់ចុចប្រសើរជាងមុន នៅពេលប្រើក្ដារចុចរូបវន្ត។ ដើម្បីចូលមើលមេរៀន សូមចូលទៅកាន់៖ <xliff:g id="settings_path">%1$s</xliff:g>។</string>
+  <string name="tutorial_link">ការកំណត់ Meridian &gt; មេរៀនអំពី Meridian</string>
+  <string name="tutorial_link_tts">\"ការកំណត់ Meridian\" បន្ទាប់មក \"មេរៀនអំពី Meridian\"</string>
   <string name="tutorial_entry_point_title">មេរៀន</string>
-  <string name="welcome_to_talkback_title">សូមស្វាគមន៍មកកាន់ SandFly</string>
-  <string name="talkback_is_on">SandFly ត្រូវបានបើក</string>
-  <string name="talkback_turn_off_description">SandFly អានខ្លឹមសារនៅលើអេក្រង់របស់អ្នកឮៗ និងប្ដូររបៀបដែលការរុករកដំណើរការនៅលើឧបករណ៍របស់អ្នក។ ដើម្បីបិទមុខងារនេះ សូមចុច “បិទ SandFly” 2 ដង។</string>
-  <string name="turn_off_talkback">បិទ SandFly</string>
+  <string name="welcome_to_talkback_title">សូមស្វាគមន៍មកកាន់ Meridian</string>
+  <string name="talkback_is_on">Meridian ត្រូវបានបើក</string>
+  <string name="talkback_turn_off_description">Meridian អានខ្លឹមសារនៅលើអេក្រង់របស់អ្នកឮៗ និងប្ដូររបៀបដែលការរុករកដំណើរការនៅលើឧបករណ៍របស់អ្នក។ ដើម្បីបិទមុខងារនេះ សូមចុច “បិទ Meridian” 2 ដង។</string>
+  <string name="turn_off_talkback">បិទ Meridian</string>
   <string name="tap_again_to_turn_off">ចុច​ម្តងទៀត​ដើម្បីបិទ</string>
-  <string name="talkback_turn_off_description_pointer_and_touch">SandFly អានខ្លឹមសារនៅលើអេក្រង់របស់អ្នកឮៗ និងប្ដូររបៀបដែលការរុករកដំណើរការនៅលើឧបករណ៍របស់អ្នក។ ដើម្បីបិទមុខងារនេះ សូមជ្រើសរើស \"បិទ SandFly\" ឬចុចមុខងារនេះ 2 ដង។</string>
-  <string name="welcome_to_talkback_text">SandFly ផ្ដល់នូវការអានអេក្រង់ ដូច្នេះអ្នកអាចប្រើប្រាស់ឧបករណ៍របស់អ្នកដោយមិនចាំបាច់មើលអេក្រង់។ SandFly អាចមានប្រយោជន៍សម្រាប់មនុស្សដែលមានការពិបាកក្នុងការមើលអេក្រង់។ \n\nប្រសិនបើអ្នកចង់បើក ឬបិទ SandFly យ៉ាងឆាប់រហ័សដោយប្រើគ្រាប់ចុចកម្រិតសំឡេងរបស់អ្នក អ្នកអាចរៀបចំផ្លូវកាត់នៅក្នុងការកំណត់ SandFly &gt; ផ្លូវកាត់ SandFly។\n\nនៅពេលបើក SandFly ធាតុដែលបានផ្ដោតនៅលើអេក្រង់ត្រូវបានអានឮៗ។\n\nការអូសទៅស្ដាំនឹងផ្លាស់ទីទៅធាតុបន្ទាប់ ហើយការអូសទៅឆ្វេងនឹងផ្លាស់ទីទៅធាតុមុន។\n\nអូសទៅស្ដាំឥឡូវនេះ ដើម្បីឃើញប៊ូតុងបន្ទាប់។</string>
-  <string name="welcome_to_talkback_text_tts">SandFly ផ្ដល់នូវការអានអេក្រង់ ដូច្នេះអ្នកអាចប្រើប្រាស់ឧបករណ៍របស់អ្នកដោយមិនចាំបាច់មើលអេក្រង់។ SandFly អាចមានប្រយោជន៍សម្រាប់មនុស្សដែលមានការពិបាកក្នុងការមើលអេក្រង់។ \n\nប្រសិនបើអ្នកចង់បើក ឬបិទ SandFly បានឆាប់រហ័សដោយប្រើគ្រាប់ចុចកម្រិតសំឡេងរបស់អ្នក នោះអ្នកអាចរៀបចំផ្លូវកាត់នៅក្នុង \"ការកំណត់ SandFly\" រួច \"ផ្លូវកាត់ SandFly\"។\n\nនៅពេលបើក SandFly ធាតុដែលបានផ្ដោតនៅលើអេក្រង់ត្រូវបានអានឮៗ។\n\nការអូសទៅស្ដាំនឹងផ្លាស់ទីទៅធាតុបន្ទាប់ ហើយការអូសទៅឆ្វេងនឹងផ្លាស់ទីទៅធាតុមុន។\n\nអូសទៅស្ដាំឥឡូវនេះ ដើម្បីឃើញប៊ូតុងបន្ទាប់។</string>
+  <string name="talkback_turn_off_description_pointer_and_touch">Meridian អានខ្លឹមសារនៅលើអេក្រង់របស់អ្នកឮៗ និងប្ដូររបៀបដែលការរុករកដំណើរការនៅលើឧបករណ៍របស់អ្នក។ ដើម្បីបិទមុខងារនេះ សូមជ្រើសរើស \"បិទ Meridian\" ឬចុចមុខងារនេះ 2 ដង។</string>
+  <string name="welcome_to_talkback_text">Meridian ផ្ដល់នូវការអានអេក្រង់ ដូច្នេះអ្នកអាចប្រើប្រាស់ឧបករណ៍របស់អ្នកដោយមិនចាំបាច់មើលអេក្រង់។ Meridian អាចមានប្រយោជន៍សម្រាប់មនុស្សដែលមានការពិបាកក្នុងការមើលអេក្រង់។ \n\nប្រសិនបើអ្នកចង់បើក ឬបិទ Meridian យ៉ាងឆាប់រហ័សដោយប្រើគ្រាប់ចុចកម្រិតសំឡេងរបស់អ្នក អ្នកអាចរៀបចំផ្លូវកាត់នៅក្នុងការកំណត់ Meridian &gt; ផ្លូវកាត់ Meridian។\n\nនៅពេលបើក Meridian ធាតុដែលបានផ្ដោតនៅលើអេក្រង់ត្រូវបានអានឮៗ។\n\nការអូសទៅស្ដាំនឹងផ្លាស់ទីទៅធាតុបន្ទាប់ ហើយការអូសទៅឆ្វេងនឹងផ្លាស់ទីទៅធាតុមុន។\n\nអូសទៅស្ដាំឥឡូវនេះ ដើម្បីឃើញប៊ូតុងបន្ទាប់។</string>
+  <string name="welcome_to_talkback_text_tts">Meridian ផ្ដល់នូវការអានអេក្រង់ ដូច្នេះអ្នកអាចប្រើប្រាស់ឧបករណ៍របស់អ្នកដោយមិនចាំបាច់មើលអេក្រង់។ Meridian អាចមានប្រយោជន៍សម្រាប់មនុស្សដែលមានការពិបាកក្នុងការមើលអេក្រង់។ \n\nប្រសិនបើអ្នកចង់បើក ឬបិទ Meridian បានឆាប់រហ័សដោយប្រើគ្រាប់ចុចកម្រិតសំឡេងរបស់អ្នក នោះអ្នកអាចរៀបចំផ្លូវកាត់នៅក្នុង \"ការកំណត់ Meridian\" រួច \"ផ្លូវកាត់ Meridian\"។\n\nនៅពេលបើក Meridian ធាតុដែលបានផ្ដោតនៅលើអេក្រង់ត្រូវបានអានឮៗ។\n\nការអូសទៅស្ដាំនឹងផ្លាស់ទីទៅធាតុបន្ទាប់ ហើយការអូសទៅឆ្វេងនឹងផ្លាស់ទីទៅធាតុមុន។\n\nអូសទៅស្ដាំឥឡូវនេះ ដើម្បីឃើញប៊ូតុងបន្ទាប់។</string>
   <string name="welcome_to_talkback_page_idle_announcement">អូសឥឡូវនេះ ដើម្បីឃើញប៊ូតុងបន្ទាប់</string>
   <string name="explore_by_touch_title">អូសម្រាមដៃរបស់អ្នក ដើម្បីរុករក</string>
   <string name="explore_by_touch_text">អ្នកក៏អាចផ្ដោតលើធាតុណាមួយបានផងដែរ ដោយអូស​ម្រាមដៃ​របស់អ្នក​កាត់អេក្រង់។\n\nសាកល្បង​ធ្វើបែបនេះឥឡូវនេះ ដោយចុចលើអេក្រង់ រួចអូសទៅជ្រុង​ខាងឆ្វេងផ្នែក​ខាងក្រោម រហូតទាល់តែអ្នក​ឃើញប៊ូតុងបន្ទាប់។</string>
@@ -904,7 +904,7 @@
   <string name="scrolling_item_text">សាកល្បងរំកិលដោយអូសឡើងលើ ឬចុះក្រោមដោយប្រើម្រាមដៃ 2</string>
   <string name="scrolling_text_completed">ធ្វើបានល្អ! អ្នកបានរំកិលទៅផ្នែកខាងក្រោមនៃអេក្រង់។\n\nអូសទៅស្ដាំ ដើម្បីឃើញប៊ូតុងបន្ទាប់។</string>
   <string name="system_gestures_title">បញ្ចូលម្រាមដៃ 1 ទៅចលនាប្រព័ន្ធ</string>
-  <string name="system_gestures_text">នេះមានន័យថា នៅពេលប្រើ SandFly អ្នកអាចទៅកាន់អេក្រង់ដើមបាន ដោយអូសឡើងលើពីផ្នែកខាងក្រោមដោយប្រើម្រាមដៃ 2 ជំនួសឱ្យម្រាមដៃ 1។\n\nការសាកល្បងប្រើចលនាទាំងនេះឥឡូវនេះនឹងបិទមេរៀន។ អ្នកប្រហែលជាចង់រង់ចាំ រហូតទាល់តែអ្នកបានបញ្ចប់មេរៀន។</string>
+  <string name="system_gestures_text">នេះមានន័យថា នៅពេលប្រើ Meridian អ្នកអាចទៅកាន់អេក្រង់ដើមបាន ដោយអូសឡើងលើពីផ្នែកខាងក្រោមដោយប្រើម្រាមដៃ 2 ជំនួសឱ្យម្រាមដៃ 1។\n\nការសាកល្បងប្រើចលនាទាំងនេះឥឡូវនេះនឹងបិទមេរៀន។ អ្នកប្រហែលជាចង់រង់ចាំ រហូតទាល់តែអ្នកបានបញ្ចប់មេរៀន។</string>
   <string name="system_gestures_home_text">ដើម្បីទៅកាន់អេក្រង់ដើមរបស់អ្នក សូមអូសឡើងលើពីផ្នែកខាងក្រោមនៃអេក្រង់របស់អ្នកដោយប្រើម្រាមដៃ 2។</string>
   <string name="system_gestures_overview_screen_text">ដើម្បីទៅកាន់​កម្មវិធីថ្មីៗ​របស់អ្នក សូមអូសឡើងលើ​ពីផ្នែកខាងក្រោម​នៃអេក្រង់​របស់អ្នក​ដោយប្រើ​ម្រាមដៃ 2 រួចសង្កត់ឱ្យជាប់​។ បន្ទាប់មក​ពន្លែង។ ការធ្វើបែបនេះ​នាំអ្នកទៅកាន់​អេក្រង់ទិដ្ឋភាពរួម។</string>
   <string name="system_gestures_back_text">ដើម្បីត្រឡប់ក្រោយ សូមអូសចាប់ពី​គែមខាងឆ្វេង ឬខាងស្ដាំទៅផ្នែកកណ្ដាល​នៃអេក្រង់របស់អ្នក​ដោយប្រើម្រាមដៃ 2។</string>
@@ -912,18 +912,18 @@
   <string name="system_gestures_open_notifications_text_for_3_button_navigation">ដើម្បីបើក​ការជូនដំណឹង សូមអូសចុះក្រោម​ពីផ្នែកខាងលើនៃ​អេក្រង់ដោយប្រើ​ម្រាមដៃ 2។ បន្ទាប់មក អ្នកអាចបិទ​ការជូនដំណឹងដោយ​អូសឡើងលើវិញ​ដោយប្រើម្រាមដៃ 2។\n\nសូមសាកល្បង​ឥឡូវនេះ។</string>
   <string name="system_gestures_accessibility_shortcut_text">ដើម្បីបើកផ្លូវកាត់​ភាពងាយស្រួល​របស់អ្នក សូមអូសឡើងលើ​ពីផ្នែកខាងក្រោម​នៃអេក្រង់ដោយប្រើ​ម្រាមដៃ 3។</string>
   <string name="adjusting_volume_title">កែតម្រូវកម្រិតសំឡេង</string>
-  <string name="adjusting_volume_head">កម្រិតសំឡេងសម្រាប់ការនិយាយរបស់ SandFly ត្រូវបានហៅថាកម្រិតសំឡេងភាពងាយស្រួល។ កម្រិតសំឡេងនេះត្រូវបានកែតម្រូវដាច់ដោយឡែកពីកម្រិតសំឡេងមេឌៀ។\n\nដើម្បីកែតម្រូវកម្រិតសំឡេងភាពងាយស្រួល៖</string>
+  <string name="adjusting_volume_head">កម្រិតសំឡេងសម្រាប់ការនិយាយរបស់ Meridian ត្រូវបានហៅថាកម្រិតសំឡេងភាពងាយស្រួល។ កម្រិតសំឡេងនេះត្រូវបានកែតម្រូវដាច់ដោយឡែកពីកម្រិតសំឡេងមេឌៀ។\n\nដើម្បីកែតម្រូវកម្រិតសំឡេងភាពងាយស្រួល៖</string>
   <string name="adjusting_volume_first_instruction">ចុចម្រាមដៃ 1 នៅលើអេក្រង់ឱ្យជាប់</string>
   <string name="adjusting_volume_second_instruction">ពេលកំពុងចុចឱ្យជាប់ សូមសង្កត់គ្រាប់ចុច​ដំឡើង​កម្រិត​សំឡេង ឬ​បន្ថយ​កម្រិត​សំឡេងនៅផ្នែកចំហៀងនៃឧបករណ៍របស់អ្នក</string>
   <string name="adjusting_volume_tail">អ្នកនឹងឮកម្រិតសំឡេងភាពងាយស្រួលថ្មី ក្រោយពេលពីរបីវិនាទី។\n\nសាកល្បងកែតម្រូវកម្រិតសំឡេងភាពងាយស្រួលឥឡូវនេះ។</string>
   <string name="menus_title">ប្រើម៉ឺនុយ និងការគ្រប់គ្រង</string>
-  <string name="menus_talkback_menu_text">ម៉ឺនុយ SandFly រួមបញ្ចូលការកំណត់ និងការគ្រប់គ្រង ដែលអ្នកអាចនឹងត្រូវការញឹកញាប់។\n\nបើកម៉ឺនុយ SandFly ឥឡូវនេះ ដោយចុចអេក្រង់ដោយប្រើម្រាមដៃ 3។</string>
-  <string name="menus_talkback_menu_text_pre_r">ម៉ឺនុយ SandFly រួមបញ្ចូលការកំណត់ និងការគ្រប់គ្រង ដែលអ្នកអាចនឹងត្រូវការញឹកញាប់។\n\nបើកម៉ឺនុយ SandFly ឥឡូវនេះ ដោយអូសចុះក្រោម រួចទៅស្ដាំ។</string>
-  <string name="menus_selector_text">ផ្លូវកាត់ទាំងនេះអាចជួយឱ្យអ្នកប្ដូរការកំណត់បានយ៉ាងរហ័សដូចជា ការប្ដូរការរុករករបស់អ្នកពីតួអក្សរទៅជាពាក្យ ឬការប្ដូរល្បឿននៃការនិយាយរបស់ SandFly ជាដើម។\n\nដើម្បីប្ដូរការគ្រប់គ្រងការអានរបស់អ្នកបានយ៉ាងរហ័ស សូមអូសទៅឆ្វេងដោយប្រើម្រាមដៃ 3 ឬអូសទៅស្ដាំដោយប្រើម្រាមដៃ 3។\n\nអ្នកអាចប្ដូរម៉ឺនុយមុខងារតបវិញ និងការគ្រប់គ្រងការអានរបស់អ្នកតាមបំណងនៅពេលក្រោយនៅក្នុងការកំណត់ SandFly។</string>
-  <string name="menus_selector_text_pre_r">ផ្លូវកាត់ទាំងនេះអាចជួយឱ្យអ្នកប្ដូរការកំណត់បានយ៉ាងរហ័សដូចជា ការប្ដូរការរុករករបស់អ្នកពីតួអក្សរទៅជាពាក្យ ឬការប្ដូរល្បឿននៃការនិយាយរបស់ SandFly ជាដើម។\n\nដើម្បីប្ដូរការគ្រប់គ្រងការអានរបស់អ្នកបានយ៉ាងរហ័ស សូមអូសចុះក្រោម រួចឡើងលើវិញ។\n\nអ្នកអាចប្ដូរម៉ឺនុយ SandFly និងការគ្រប់គ្រងការអានរបស់អ្នកតាមបំណងនៅពេលក្រោយនៅក្នុងការកំណត់ SandFly។</string>
+  <string name="menus_talkback_menu_text">ម៉ឺនុយ Meridian រួមបញ្ចូលការកំណត់ និងការគ្រប់គ្រង ដែលអ្នកអាចនឹងត្រូវការញឹកញាប់។\n\nបើកម៉ឺនុយ Meridian ឥឡូវនេះ ដោយចុចអេក្រង់ដោយប្រើម្រាមដៃ 3។</string>
+  <string name="menus_talkback_menu_text_pre_r">ម៉ឺនុយ Meridian រួមបញ្ចូលការកំណត់ និងការគ្រប់គ្រង ដែលអ្នកអាចនឹងត្រូវការញឹកញាប់។\n\nបើកម៉ឺនុយ Meridian ឥឡូវនេះ ដោយអូសចុះក្រោម រួចទៅស្ដាំ។</string>
+  <string name="menus_selector_text">ផ្លូវកាត់ទាំងនេះអាចជួយឱ្យអ្នកប្ដូរការកំណត់បានយ៉ាងរហ័សដូចជា ការប្ដូរការរុករករបស់អ្នកពីតួអក្សរទៅជាពាក្យ ឬការប្ដូរល្បឿននៃការនិយាយរបស់ Meridian ជាដើម។\n\nដើម្បីប្ដូរការគ្រប់គ្រងការអានរបស់អ្នកបានយ៉ាងរហ័ស សូមអូសទៅឆ្វេងដោយប្រើម្រាមដៃ 3 ឬអូសទៅស្ដាំដោយប្រើម្រាមដៃ 3។\n\nអ្នកអាចប្ដូរម៉ឺនុយមុខងារតបវិញ និងការគ្រប់គ្រងការអានរបស់អ្នកតាមបំណងនៅពេលក្រោយនៅក្នុងការកំណត់ Meridian។</string>
+  <string name="menus_selector_text_pre_r">ផ្លូវកាត់ទាំងនេះអាចជួយឱ្យអ្នកប្ដូរការកំណត់បានយ៉ាងរហ័សដូចជា ការប្ដូរការរុករករបស់អ្នកពីតួអក្សរទៅជាពាក្យ ឬការប្ដូរល្បឿននៃការនិយាយរបស់ Meridian ជាដើម។\n\nដើម្បីប្ដូរការគ្រប់គ្រងការអានរបស់អ្នកបានយ៉ាងរហ័ស សូមអូសចុះក្រោម រួចឡើងលើវិញ។\n\nអ្នកអាចប្ដូរម៉ឺនុយ Meridian និងការគ្រប់គ្រងការអានរបស់អ្នកតាមបំណងនៅពេលក្រោយនៅក្នុងការកំណត់ Meridian។</string>
   <string name="all_set_title">រួចហើយ!</string>
-  <string name="all_set_text">អ្នករួចរាល់ក្នុងការប្រើប្រាស់ SandFly។\n\nបន្តស្វែងយល់អំពីប្រធានបទផ្សេងទៀតឥឡូវនេះ ឬពិនិត្យមើលព័ត៌មាននេះគ្រប់ពេលនៅក្នុងការកំណត់ SandFly។</string>
-  <string name="talkback_tutorial_text">អូសទៅស្ដាំ ដើម្បីជ្រើសរើសប្រធានបទ។ ដើម្បីទទួលបានបទពិសោធល្អបំផុត សូមបើក SandFly មុនពេលចាប់ផ្ដើម។</string>
+  <string name="all_set_text">អ្នករួចរាល់ក្នុងការប្រើប្រាស់ Meridian។\n\nបន្តស្វែងយល់អំពីប្រធានបទផ្សេងទៀតឥឡូវនេះ ឬពិនិត្យមើលព័ត៌មាននេះគ្រប់ពេលនៅក្នុងការកំណត់ Meridian។</string>
+  <string name="talkback_tutorial_text">អូសទៅស្ដាំ ដើម្បីជ្រើសរើសប្រធានបទ។ ដើម្បីទទួលបានបទពិសោធល្អបំផុត សូមបើក Meridian មុនពេលចាប់ផ្ដើម។</string>
   <string name="basic_navigation_link_text">ការរុករក​មូលដ្ឋាន</string>
   <string name="basic_navigation_link_subtext">ផ្លាស់ទី​រវាង​ធាតុ រំកិល ប្រើ​ម៉ឺនុយ និង​អ្វីៗជា​ច្រើនទៀត</string>
   <string name="text_editing_link_text">ការកែ​អត្ថបទ</string>
@@ -933,14 +933,14 @@
   <string name="image_description_link_text">ការពណ៌នារូបភាព</string>
   <string name="image_description_link_subtext">សាកល្បងយកការពណ៌នារូបភាព</string>
   <string name="voice_commands_link_text">ការបញ្ជាដោយសំឡេង</string>
-  <string name="voice_commands_link_subtext">គ្រប់គ្រងមុខងារ SandFly ដោយប្រើសំឡេងរបស់អ្នក</string>
+  <string name="voice_commands_link_subtext">គ្រប់គ្រងមុខងារ Meridian ដោយប្រើសំឡេងរបស់អ្នក</string>
   <string name="screen_search_link_text">ស្វែងរកនៅលើអេក្រង់</string>
   <string name="screen_search_link_subtext">រកមើលធាតុជាក់លាក់នៅលើអេក្រង់</string>
   <string name="additional_tips_link_text">កិច្ចការប្រចាំថ្ងៃ</string>
   <string name="additional_tips_link_subtext">ស្វែងយល់អំពីរបៀបហៅទូរសព្ទ ផ្ញើសារ និងអ្វីៗជាច្រើនទៀត</string>
   <string name="practice_gestures_link_text">អនុវត្តចលនា</string>
   <string name="practice_gestures_link_subtext">សាកល្បងប្រើ​ចលនាខុសៗគ្នា ដើម្បីស្វែងយល់​ថាតើចលនាទាំងនោះ​ប្រើសម្រាប់​ធ្វើអ្វី</string>
-  <string name="choose_tutorial_title">ជ្រើសរើសរបៀបដែលអ្នកចង់ធ្វើអន្តរកម្មជាមួយ SandFly</string>
+  <string name="choose_tutorial_title">ជ្រើសរើសរបៀបដែលអ្នកចង់ធ្វើអន្តរកម្មជាមួយ Meridian</string>
   <string name="touch_tutorial_button">មេរៀនអំពីការចុច</string>
   <string name="keyboard_tutorial_button">មេរៀនអំពីក្ដារចុច</string>
   <string name="using_text_boxes_title">ការប្រើប្រអប់អត្ថបទ</string>
@@ -951,21 +951,21 @@
   <string name="basic_typing_text_text">នៅពេលអ្នកនៅក្នុងប្រអប់​អក្សរ ក្ដារចុចនឹងបើកឡើងនៅផ្នែកខាងក្រោមនៃអេក្រង់របស់អ្នក។</string>
   <string name="typing_text_text">រំកិល​ម្រាមដៃ​របស់អ្នក​លើក្ដារចុច​។ នៅពេល​អ្នក​ស្ដាប់ឮ​អក្សរដែល​អ្នកចង់​វាយបញ្ចូល សូម​ដកម្រាមដៃ​របស់អ្នក​ចេញ។\n\nសាកល្បង​បើកដំណើរការ​ប្រអប់អត្ថបទ​ខាងក្រោម រួចវាយបញ្ចូល​ឈ្មោះរបស់អ្នក​។</string>
   <string name="other_ways_to_type_title">វិធីផ្សេងៗទៀតក្នុងការវាយបញ្ចូល</string>
-  <string name="other_ways_to_type_text">មានវិធីផ្សេងៗទៀត ដើម្បីវាយបញ្ចូលនៅក្នុង SandFly។ ឧទាហរណ៍ អ្នកអាចប្រើការចុចពីរដង ដើម្បីបញ្ចូលអក្សរ។</string>
-  <string name="basic_other_ways_to_type_text">មានវិធីផ្សេងទៀតដើម្បីវាយអក្សរនៅក្នុង SandFly។ ឧទាហរណ៍ អ្នកអាចចុចពីរដងដើម្បីបញ្ចូលអក្សរ។ អ្នកអាចប្ដូរវានៅពេលក្រោយក្នុង ការកំណត់ SandFly &gt; ក្ដារចុចលើអេក្រង់ &gt; វិធីសាស្ត្រវាយអក្សរ។</string>
-  <string name="basic_other_ways_to_type_text_tts">មានវិធីផ្សេងទៀតដើម្បីវាយអក្សរនៅក្នុង SandFly។ ឧទាហរណ៍ អ្នកអាចចុចពីរដងដើម្បីបញ្ចូលអក្សរ។ អ្នកអាចប្ដូរវានៅពេលក្រោយក្នុង ការកំណត់ SandFly បន្ទាប់មក ក្ដារចុចលើអេក្រង់ បន្ទាប់មក វិធីសាស្ត្រវាយអក្សរ។</string>
+  <string name="other_ways_to_type_text">មានវិធីផ្សេងៗទៀត ដើម្បីវាយបញ្ចូលនៅក្នុង Meridian។ ឧទាហរណ៍ អ្នកអាចប្រើការចុចពីរដង ដើម្បីបញ្ចូលអក្សរ។</string>
+  <string name="basic_other_ways_to_type_text">មានវិធីផ្សេងទៀតដើម្បីវាយអក្សរនៅក្នុង Meridian។ ឧទាហរណ៍ អ្នកអាចចុចពីរដងដើម្បីបញ្ចូលអក្សរ។ អ្នកអាចប្ដូរវានៅពេលក្រោយក្នុង ការកំណត់ Meridian &gt; ក្ដារចុចលើអេក្រង់ &gt; វិធីសាស្ត្រវាយអក្សរ។</string>
+  <string name="basic_other_ways_to_type_text_tts">មានវិធីផ្សេងទៀតដើម្បីវាយអក្សរនៅក្នុង Meridian។ ឧទាហរណ៍ អ្នកអាចចុចពីរដងដើម្បីបញ្ចូលអក្សរ។ អ្នកអាចប្ដូរវានៅពេលក្រោយក្នុង ការកំណត់ Meridian បន្ទាប់មក ក្ដារចុចលើអេក្រង់ បន្ទាប់មក វិធីសាស្ត្រវាយអក្សរ។</string>
   <string name="change_typing_preference_text">ផ្លាស់ប្ដូរចំណូលចិត្តនៃការវាយបញ្ចូល</string>
   <string name="moving_cursor_title">ការរំកិល​ទស្សន៍ទ្រនិច</string>
   <string name="moving_cursor_text">នៅពេលអ្នក​បានបើកដំណើរការ​ប្រអប់​អក្សរហើយ អ្នកអាច​រំកិល​ទស្សន៍ទ្រនិច​រវាងអក្សរ​ដោយអូស​ឡើងលើ ឬចុះក្រោម។\n\nសាកល្បងធ្វើ​នៅក្នុង​ប្រអប់អក្សរ​ខាងក្រោម។</string>
-  <string name="edit_box_text">សូមស្វាគមន៍មកកាន់ SandFly</string>
+  <string name="edit_box_text">សូមស្វាគមន៍មកកាន់ Meridian</string>
   <string name="selecting_text_title">ការជ្រើសរើសអត្ថបទ</string>
   <string name="selecting_text_text">នៅក្នុងប្រអប់អត្ថបទ សូមរំកិលទស្សន៍ទ្រនិច​ទៅផ្នែកខាងដើមនៃអត្ថបទ​ដែលអ្នកចង់ជ្រើសរើស។\n\nប្រើម្រាមដៃ 2 ចុចពីរដង ហើយសង្កត់ឱ្យជាប់ ដើម្បីចាប់ផ្ដើមមុខងារជ្រើសរើស។ បន្ទាប់មក រំកិល​ទស្សន៍ទ្រនិច​ទៅផ្នែកខាងចុង​នៃអត្ថបទ​។ ចុចពីរដង ហើយសង្កត់ឱ្យជាប់​ម្ដងទៀត​ដោយប្រើម្រាមដៃ 2 ដើម្បីបញ្ឈប់​មុខងារ​ជ្រើសរើស​។\n\nសាកល្បង​ជ្រើសរើស​ពាក្យ \"ស្វាគមន៍\" នៅក្នុង​ប្រអប់អត្ថបទ​ខាងក្រោម​។</string>
-  <string name="selecting_text_text_pre_r">រំកិលទស្សន៍ទ្រនិចទៅផ្នែកចាប់ផ្ដើមនៃអក្សរដែលអ្នកចង់ជ្រើសរើស នៅក្នុងប្រអប់អក្សរ។\n\nអូសចុះក្រោម រួចអូសទៅស្ដាំ ដើម្បីបើកម៉ឺនុយមុខងារ SandFly។ ចុចពីរដងលើសកម្មភាព រួចចាប់ផ្ដើមមុខងារជ្រើសរើស។ រំកិលទស្សន៍ទ្រនិចទៅផ្នែកខាងចុងនៃអក្សរ។\n\nបើកម៉ឺនុយមុខងារ SandFly ម្ដងទៀត បន្ទាប់មកចុចពីរដងលើសកម្មភាព ដើម្បីបញ្ឈប់មុខងារជ្រើសរើស។\n\nសាកល្បងជ្រើសរើសពាក្យ \"ស្វាគមន៍\" នៅក្នុងប្រអប់អក្សរខាងក្រោម។</string>
+  <string name="selecting_text_text_pre_r">រំកិលទស្សន៍ទ្រនិចទៅផ្នែកចាប់ផ្ដើមនៃអក្សរដែលអ្នកចង់ជ្រើសរើស នៅក្នុងប្រអប់អក្សរ។\n\nអូសចុះក្រោម រួចអូសទៅស្ដាំ ដើម្បីបើកម៉ឺនុយមុខងារ Meridian។ ចុចពីរដងលើសកម្មភាព រួចចាប់ផ្ដើមមុខងារជ្រើសរើស។ រំកិលទស្សន៍ទ្រនិចទៅផ្នែកខាងចុងនៃអក្សរ។\n\nបើកម៉ឺនុយមុខងារ Meridian ម្ដងទៀត បន្ទាប់មកចុចពីរដងលើសកម្មភាព ដើម្បីបញ្ឈប់មុខងារជ្រើសរើស។\n\nសាកល្បងជ្រើសរើសពាក្យ \"ស្វាគមន៍\" នៅក្នុងប្រអប់អក្សរខាងក្រោម។</string>
   <string name="copy_cut_paste_title">ចម្លង កាត់ និងដាក់ចូល</string>
   <string name="copy_text">បន្ទាប់ពី​ជ្រើសរើស​អត្ថបទ​ហើយ សូមចម្លងវា​ដោយប្រើម្រាមដៃ 3 ចុចពីរដង។\n\nសាកល្បង​ចម្លងពាក្យណាមួយ​នៅក្នុង​ប្រអប់អត្ថបទ​ខាងក្រោម​។</string>
   <string name="cut_paste_text">ដើម្បីកាត់​អត្ថបទ សូមចុចពីរដងឱ្យជាប់​ដោយប្រើម្រាមដៃ 3។\n\nដើម្បី​ដាក់ចូល​អត្ថបទ សូមចុចបីដង​ដោយប្រើម្រាមដៃ 3។\n\nសាកល្បង​ដាក់ចូល​ពាក្យណាមួយ​នៅក្នុង​ប្រអប់អត្ថបទ​ខាងក្រោម។</string>
-  <string name="copy_text_pre_r">បន្ទាប់ពីជ្រើសរើសអត្ថបទហើយ អ្នកអាចចម្លងវានៅក្នុងម៉ឺនុយ SandFly។ អូសចុះក្រោម រួចទៅស្ដាំ ដើម្បីបើកម៉ឺនុយ SandFly។ ចុចពីរដងលើ \"សកម្មភាព\" រួច \"ចម្លង\"។\n\nសាកល្បងចម្លងពាក្យណាមួយនៅក្នុងប្រអប់អក្សរខាងក្រោម។</string>
-  <string name="cut_paste_text_pre_r">ដើម្បីកាត់ ឬដាក់ចូលអក្សរ សូមបើកម៉ឺនុយ SandFly រួចចុចពីរដងលើ \"សកម្មភាព\"។\n\nសាកល្បងដាក់ចូលពាក្យណាមួយនៅក្នុងប្រអប់អក្សរខាងក្រោម។</string>
+  <string name="copy_text_pre_r">បន្ទាប់ពីជ្រើសរើសអត្ថបទហើយ អ្នកអាចចម្លងវានៅក្នុងម៉ឺនុយ Meridian។ អូសចុះក្រោម រួចទៅស្ដាំ ដើម្បីបើកម៉ឺនុយ Meridian។ ចុចពីរដងលើ \"សកម្មភាព\" រួច \"ចម្លង\"។\n\nសាកល្បងចម្លងពាក្យណាមួយនៅក្នុងប្រអប់អក្សរខាងក្រោម។</string>
+  <string name="cut_paste_text_pre_r">ដើម្បីកាត់ ឬដាក់ចូលអក្សរ សូមបើកម៉ឺនុយ Meridian រួចចុចពីរដងលើ \"សកម្មភាព\"។\n\nសាកល្បងដាក់ចូលពាក្យណាមួយនៅក្នុងប្រអប់អក្សរខាងក្រោម។</string>
   <string name="edit_box_hint_paste_text">ដាក់អត្ថបទចូលទីនេះ</string>
   <string name="typo_correction_title">ការត្រួតពិនិត្យកំហុស</string>
   <string name="typo_correction_text">អ្នកអាចប្រើមុខងារត្រួតពិនិត្យកំហុស ដើម្បីពិនិត្យមើលអក្ខរាវិរុទ្ធ ឬវេយ្យាករណ៍នៅក្នុងប្រអប់​អក្សរ។\n\nដើម្បីសាកល្បងប្រើមុខងារនេះ សូមផ្ដោតលើប្រអប់​អក្សរខាងក្រោមដែលមានកំហុសអក្ខរាវិរុទ្ធ។ បន្ទាប់មក អូសទៅស្ដាំដោយប្រើម្រាមដៃ 3 រហូតទាល់តែអ្នកឃើញ \"ត្រួតពិនិត្យកំហុស\"។</string>
@@ -1008,9 +1008,9 @@
   <string name="container_item_subtext_pre_r">ដើម្បីចូលទៅកាន់ទម្រង់ផ្ទុកបន្ទាប់ សូមអូសចុះក្រោម</string>
   <string name="container_item_exit_subtext_pre_r">ដើម្បីចាកចេញពីទម្រង់ផ្ទុកនេះ សូមអូសចុះក្រោម</string>
   <string name="voice_commands_title">ការបញ្ជាដោយសំឡេង</string>
-  <string name="voice_commands_text">អ្នកអាចប្រើសំឡេងរបស់អ្នក ដើម្បីគ្រប់គ្រងមុខងារ SandFly បានយ៉ាងរហ័ស។\n\nឧទាហរណ៍ និយាយពាក្យបញ្ជាដើម្បីប្ដូរការរុករក រំលងទៅចំណងជើងបន្ទាប់ ចម្លងអត្ថបទ និងអ្វីៗជាច្រើនទៀត។\n\nដើម្បីសាកល្បងធ្វើឥឡូវនេះ សូមអូសទៅស្ដាំ រួចឡើងលើ។</string>
+  <string name="voice_commands_text">អ្នកអាចប្រើសំឡេងរបស់អ្នក ដើម្បីគ្រប់គ្រងមុខងារ Meridian បានយ៉ាងរហ័ស។\n\nឧទាហរណ៍ និយាយពាក្យបញ្ជាដើម្បីប្ដូរការរុករក រំលងទៅចំណងជើងបន្ទាប់ ចម្លងអត្ថបទ និងអ្វីៗជាច្រើនទៀត។\n\nដើម្បីសាកល្បងធ្វើឥឡូវនេះ សូមអូសទៅស្ដាំ រួចឡើងលើ។</string>
   <string name="using_screen_search_title">ការប្រើប្រាស់មុខងារស្វែងរក​លើ​អេក្រង់</string>
-  <string name="using_screen_search_text">មុខងារស្វែងរកលើអេក្រង់អាចឱ្យអ្នកស្វែងរកខ្លឹមសារជាក់លាក់នៅលើអេក្រង់។\n\nដើម្បីសាកល្បងប្រើមុខងារនេះ សូមបើកម៉ឺនុយ SandFly តាមរយៈការចុចដោយប្រើម្រាមដៃ 3 ហើយស្វែងរក \"ស្វែងរកលើអេក្រង់\" នៅក្នុងម៉ឺនុយ។ វាយបញ្ចូលពាក្យគន្លឹះដូចជា “បន្ទាប់” ដើម្បីស្វែងរកធាតុដែលមានអក្សរនោះនៅលើអេក្រង់។\n\nសាកល្បងស្វែងរក “បន្ទាប់” ឥឡូវនេះដើម្បីស្វែងរកប៊ូតុងបន្ទាប់។</string>
+  <string name="using_screen_search_text">មុខងារស្វែងរកលើអេក្រង់អាចឱ្យអ្នកស្វែងរកខ្លឹមសារជាក់លាក់នៅលើអេក្រង់។\n\nដើម្បីសាកល្បងប្រើមុខងារនេះ សូមបើកម៉ឺនុយ Meridian តាមរយៈការចុចដោយប្រើម្រាមដៃ 3 ហើយស្វែងរក \"ស្វែងរកលើអេក្រង់\" នៅក្នុងម៉ឺនុយ។ វាយបញ្ចូលពាក្យគន្លឹះដូចជា “បន្ទាប់” ដើម្បីស្វែងរកធាតុដែលមានអក្សរនោះនៅលើអេក្រង់។\n\nសាកល្បងស្វែងរក “បន្ទាប់” ឥឡូវនេះដើម្បីស្វែងរកប៊ូតុងបន្ទាប់។</string>
   <string name="screen_search_navigation_title">រុករកតាមរយៈមុខងារស្វែងរក​លើ​អេក្រង់</string>
   <string name="screen_search_navigation_text">អ្នកអាចផ្លាស់ទីបានយ៉ាងរហ័សរវាងលទ្ធផលស្វែងរកផ្សេងគ្នាពីមុខងារស្វែងរក​លើ​អេក្រង់ បន្ទាប់ពីអ្នកបានជ្រើសរើសលទ្ធផលមួយ។\n\nដើម្បីធ្វើដូច្នេះ សូមប្រើការគ្រប់គ្រងការអានតាមរយៈការអូសទៅឆ្វេង ឬស្ដាំដោយប្រើម្រាមដៃ 3 ហើយស្វែងរកធាតុដែលហៅថា \"ស្វែងរក​លើ​អេក្រង់\"។\n\nសូមសាកល្បងឥឡូវនេះ។ ខាងក្រោមនេះគឺជាបញ្ជីប៊ូតុងចំនួន 3 ដែលប៊ូតុងទាំងអស់នេះមានអក្សរ “សកម្មភាព”។ ស្វែងរក “សកម្មភាព” ដោយប្រើមុខងារស្វែងរក​លើ​អេក្រង់ បន្ទាប់មករុករកតាមរយៈមុខងារស្វែងរក​លើ​អេក្រង់ដើម្បីផ្លាស់ទីរវាងប៊ូតុងទាំងនោះ។</string>
   <string name="screen_search_action_button_1_text">សកម្មភាពទី 1</string>
@@ -1023,40 +1023,40 @@
   <string name="sending_messages_text">ដើម្បីផ្ញើសារ សូមចូលទៅកាន់អេក្រង់ដើមរបស់អ្នក ហើយរកមើលកម្មវិធី​ផ្ញើសារ</string>
   <string name="sending_message_tips">អ្នកក៏អាចប្រាប់ឱ្យ Google Assistant ផ្ញើសារទៅលេខ ឬទំនាក់ទំនងណាមួយបានផងដែរ</string>
   <string name="checking_notifications_title">ការពិនិត្យមើលការជូនដំណឹង</string>
-  <string name="checking_notifications_text_head">SandFly នឹងប្រកាសនៅពេលដែលអ្នកទទួលបានការជូនដំណឹងថ្មី។</string>
+  <string name="checking_notifications_text_head">Meridian នឹងប្រកាសនៅពេលដែលអ្នកទទួលបានការជូនដំណឹងថ្មី។</string>
   <string name="checking_notifications_step_one">ដំបូង អូសចុះក្រោមដោយប្រើម្រាមដៃ 4 ដើម្បីចូលប្រើការជូនដំណឹង។</string>
   <string name="checking_notifications_step_two">បន្ទាប់មក អូសទៅឆ្វេង ឬស្ដាំ ដើម្បីរុករកនៅក្នុងការជូនដំណឹង។</string>
   <string name="checking_notifications_text_tail">អ្នកអាចពិនិត្យមើលកម្មវិធីណាមួយដែលបើកការជូនដំណឹងនៅក្នុងការកំណត់ &gt; ការជូនដំណឹង។</string>
   <string name="checking_notifications_text_tail_tts">អ្នកអាចពិនិត្យមើលកម្មវិធីណាមួយដែលបើកការជូនដំណឹងនៅក្នុងការកំណត់ បន្ទាប់មកការជូនដំណឹង។</string>
   <string name="checking_notifications_tips">ដើម្បីពិនិត្យមើលប្រវត្តិនៃការជូនដំណឹងរបស់អ្នក សូមអូសពីផ្នែកខាងលើនៃអេក្រង់របស់អ្នកចុះក្រោមដោយប្រើម្រាមដៃ 2</string>
   <string name="image_description_playground_title">សាកល្បងយកការពណ៌នារូបភាព</string>
-  <string name="image_description_playground_content_one">នៅពេលអ្នកផ្ដោតលើរូបភាព សូមបើកម៉ឺនុយ SandFly រួចជ្រើសរើស “ពណ៌នារូបភាព”។\n\nមានរូបថតមួយសន្លឹកនៅខាងក្រោម។ សាកល្បងយកការពណ៌នាសម្រាប់រូបភាពនោះ។</string>
-  <string name="image_description_playground_content_two">អ្នកអាចផ្លាស់ប្តូរការកំណត់ការពិពណ៌នារូបភាពបានគ្រប់ពេលនៅក្នុងការកំណត់ SandFly &gt; ការពិពណ៌នាដោយស្វ័យប្រវត្តិ។</string>
-  <string name="image_description_playground_content_two_tts">អ្នកអាចផ្លាស់ប្តូរការកំណត់ការពិពណ៌នារូបភាពបានគ្រប់ពេលនៅក្នុងការកំណត់ SandFly បន្ទាប់មកការពិពណ៌នាដោយស្វ័យប្រវត្តិ។</string>
-  <string name="image_description_sample_image_content_description">រូបភាពគំរូ ចុចដោយប្រើម្រាមដៃ 3 ដើម្បីបើកម៉ឺនុយ SandFly រួចជ្រើសរើស \"ពណ៌នារូបភាព\" ដើម្បីស្ដាប់ឮការពណ៌នា។</string>
+  <string name="image_description_playground_content_one">នៅពេលអ្នកផ្ដោតលើរូបភាព សូមបើកម៉ឺនុយ Meridian រួចជ្រើសរើស “ពណ៌នារូបភាព”។\n\nមានរូបថតមួយសន្លឹកនៅខាងក្រោម។ សាកល្បងយកការពណ៌នាសម្រាប់រូបភាពនោះ។</string>
+  <string name="image_description_playground_content_two">អ្នកអាចផ្លាស់ប្តូរការកំណត់ការពិពណ៌នារូបភាពបានគ្រប់ពេលនៅក្នុងការកំណត់ Meridian &gt; ការពិពណ៌នាដោយស្វ័យប្រវត្តិ។</string>
+  <string name="image_description_playground_content_two_tts">អ្នកអាចផ្លាស់ប្តូរការកំណត់ការពិពណ៌នារូបភាពបានគ្រប់ពេលនៅក្នុងការកំណត់ Meridian បន្ទាប់មកការពិពណ៌នាដោយស្វ័យប្រវត្តិ។</string>
+  <string name="image_description_sample_image_content_description">រូបភាពគំរូ ចុចដោយប្រើម្រាមដៃ 3 ដើម្បីបើកម៉ឺនុយ Meridian រួចជ្រើសរើស \"ពណ៌នារូបភាព\" ដើម្បីស្ដាប់ឮការពណ៌នា។</string>
   <string name="practice_gestures_title">អនុវត្តចលនា</string>
   <string name="practice_keyboard_gestures_title">អនុវត្ដផ្លូវកាត់​ក្ដារ​ចុច</string>
   <string name="pref_gesture_set_key_title">សំណុំចលនា</string>
-  <string name="practice_gestures_text">សាកល្បងកាយវិការ SandFly ណាមួយនៅលើអេក្រង់នេះ ដើម្បីស្តាប់ថាតើកាយវិការនោះធ្វើអ្វី។\n\nប៉ះអេក្រង់ដោយប្រើម្រាមដៃ 2 ។ បន្តអនុវត្តដោយការប៉ះម្តង ពីរដង ឬបីដងដោយប្រើម្រាមដៃ 2, 3, ឬ 4 ។\n\nអ្នកក៏អាចចុចពីរដងហើយសង្កត់ដោយប្រើម្រាមដៃ 2, 3 ឬ 4 ។</string>
-  <string name="practice_gestures_text_pre_r">សាកល្បងកាយវិការ SandFly ណាមួយនៅលើអេក្រង់នេះ ដើម្បីស្តាប់ថាតើកាយវិការនោះធ្វើអ្វី។\n\nសាកល្បងកាយវិការណាមួយដែលការអូសពីរបង្កើតជាមុំកែង។ ឧទាហរណ៍ អូសចុះក្រោម ហើយបន្ទាប់មកទៅស្តាំ ដោយមិនលើកម្រាមដៃរបស់អ្នកនៅចន្លោះ។</string>
-  <string name="practice_keyboard_gestures_text">សង្កត់គ្រាប់ចុចក្ដារចុចរូបវន្ត ឬបន្សំគ្រាប់ចុច ដើម្បីស្ដាប់ឮថាវាមានមុខងារអ្វី។ សង្កត់ Ctrl + W ឬ Escape ដើម្បីចាកចេញ។\n\nអ្នកក៏អាចអនុវត្តចលនា SandFly នៅទីនេះបានផងដែរ។</string>
+  <string name="practice_gestures_text">សាកល្បងកាយវិការ Meridian ណាមួយនៅលើអេក្រង់នេះ ដើម្បីស្តាប់ថាតើកាយវិការនោះធ្វើអ្វី។\n\nប៉ះអេក្រង់ដោយប្រើម្រាមដៃ 2 ។ បន្តអនុវត្តដោយការប៉ះម្តង ពីរដង ឬបីដងដោយប្រើម្រាមដៃ 2, 3, ឬ 4 ។\n\nអ្នកក៏អាចចុចពីរដងហើយសង្កត់ដោយប្រើម្រាមដៃ 2, 3 ឬ 4 ។</string>
+  <string name="practice_gestures_text_pre_r">សាកល្បងកាយវិការ Meridian ណាមួយនៅលើអេក្រង់នេះ ដើម្បីស្តាប់ថាតើកាយវិការនោះធ្វើអ្វី។\n\nសាកល្បងកាយវិការណាមួយដែលការអូសពីរបង្កើតជាមុំកែង។ ឧទាហរណ៍ អូសចុះក្រោម ហើយបន្ទាប់មកទៅស្តាំ ដោយមិនលើកម្រាមដៃរបស់អ្នកនៅចន្លោះ។</string>
+  <string name="practice_keyboard_gestures_text">សង្កត់គ្រាប់ចុចក្ដារចុចរូបវន្ត ឬបន្សំគ្រាប់ចុច ដើម្បីស្ដាប់ឮថាវាមានមុខងារអ្វី។ សង្កត់ Ctrl + W ឬ Escape ដើម្បីចាកចេញ។\n\nអ្នកក៏អាចអនុវត្តចលនា Meridian នៅទីនេះបានផងដែរ។</string>
   <string name="button_1">ប៊ូតុង​ទី 1</string>
   <string name="button_2">ប៊ូតុងទី 2</string>
   <string name="button_3">ប៊ូតុងទី 3</string>
   <string name="button_4">ប៊ូតុងទី 4</string>
   <string name="activated_view">បានបើក​ដំណើរការ %1$s</string>
-  <string name="talkback_inactive_title">SandFly ត្រូវបានបិទ</string>
-  <string name="talkback_inactive_warning_message">មេរៀននេះដំណើរការប្រសើរបំផុតនៅពេលបើកមុខងារ SandFly។ អ្នកអាចធ្វើការផ្លាស់ប្ដូរនេះនៅក្នុងការកំណត់។\n\nប្រសិនបើអ្នកបន្តដោយមិនបើកមុខងារ SandFly ផ្នែកខ្លះនៃមេរៀនអាចនឹងមិនដំណើរការដូចការចង់បានទេ។</string>
+  <string name="talkback_inactive_title">Meridian ត្រូវបានបិទ</string>
+  <string name="talkback_inactive_warning_message">មេរៀននេះដំណើរការប្រសើរបំផុតនៅពេលបើកមុខងារ Meridian។ អ្នកអាចធ្វើការផ្លាស់ប្ដូរនេះនៅក្នុងការកំណត់។\n\nប្រសិនបើអ្នកបន្តដោយមិនបើកមុខងារ Meridian ផ្នែកខ្លះនៃមេរៀនអាចនឹងមិនដំណើរការដូចការចង់បានទេ។</string>
   <string name="do_not_show_again_check_box">កុំ​បង្ហាញ​ទៀត</string>
   <string name="talkback_inactive_warning_positive_button">មិនអីទេ បន្តចុះ</string>
   <string name="talkback_inactive_go_to_settings_button">ចូលទៅកាន់ការកំណត់</string>
   <string name="talkback_inactive_stay_in_tutorial_button">នៅបន្តមើលមេរៀន</string>
   <string name="talkback_inactive_exit_tutorial_button">ចាកចេញពី​មេរៀន</string>
   <string name="talkback_inactive_not_now_button">កុំទាន់</string>
-  <string name="talkback_inactive_message_practice_gestures">ដើម្បីអនុវត្តចលនា សូមបើកមុខងារ SandFly ជាមុនសិន</string>
-  <string name="talkback_inactive_message_image_description">ដើម្បីសាកល្បងយកការពណ៌នារូបភាព សូមបើក SandFly ជាមុនសិន</string>
+  <string name="talkback_inactive_message_practice_gestures">ដើម្បីអនុវត្តចលនា សូមបើកមុខងារ Meridian ជាមុនសិន</string>
+  <string name="talkback_inactive_message_image_description">ដើម្បីសាកល្បងយកការពណ៌នារូបភាព សូមបើក Meridian ជាមុនសិន</string>
   <string name="talkback_inactive_close_tutorial_button">បិទមេរៀន</string>
-  <string name="wear_new_feature_page_title">សូមស្វាគមន៍មកកាន់ SandFly ដែលបានដំឡើងកំណែ</string>
+  <string name="wear_new_feature_page_title">សូមស្វាគមន៍មកកាន់ Meridian ដែលបានដំឡើងកំណែ</string>
   <string name="wear_new_feature_page_content">អ្នកនឹងកត់សម្គាល់ឃើញការដោះស្រាយបញ្ហា និងការផ្លាស់ប្ដូរមួយចំនួនចំពោះរបៀបដែលការផ្ដោតផ្លាស់ទី</string>
   <string name="wear_new_feature_page_button_content_description">បញ្ចប់</string>
   <string name="watch_remote_intent_success_confirmation_text">បានបើក​នៅលើ​ទូរសព្ទ​របស់អ្នក</string>
@@ -1132,7 +1132,7 @@
   <string name="confirm_download_all_image_captioning_message">អ្នកនឹងស្ដាប់ឮការពណ៌នាសង្ខេប នៅពេលអ្នកផ្ដោតលើរូបភាព ឬរូបតំណាងនៅក្នុងកម្មវិធីដែលអាចប្រើបាន</string>
   <string name="confirm_download_checkbox_text">កុំ​បង្ហាញ​ទៀត</string>
   <string name="confirm_download_positive_button_text">ទាញយក</string>
-  <string name="confirm_download_negative_button_hint">មុខងារ SandFly នៅតែអាចពណ៌នាអត្ថបទនៅក្នុងរូបភាពបានដដែល</string>
+  <string name="confirm_download_negative_button_hint">មុខងារ Meridian នៅតែអាចពណ៌នាអត្ថបទនៅក្នុងរូបភាពបានដដែល</string>
   <string name="downloading_icon_detection_hint">កំពុងទាញយកការពណ៌នារូបតំណាងដោយស្វ័យប្រវត្តិ</string>
   <string name="download_icon_detection_successful_hint">បានទាញយកការពណ៌នារូបតំណាង</string>
   <string name="download_icon_detection_failed_hint">មិនអាចទាញយកការពណ៌នារូបតំណាងដោយស្វ័យប្រវត្តិបានទេ</string>
@@ -1154,14 +1154,14 @@
   <string name="delete_icon_detection_dialog_title">លុបការពណ៌នារូបតំណាងដោយស្វ័យប្រវត្តិឬ?</string>
   <string name="delete_image_description_dialog_title">លុបការពណ៌នារូបភាពដោយស្វ័យប្រវត្តិឬ?</string>
   <string name="delete_all_image_captioning_dialog_title">លុបការពណ៌នារូបភាព និងរូបតំណាងដោយស្វ័យប្រវត្តិឬ?</string>
-  <string name="delete_dialog_message">ដើម្បីទទួលបានការពណ៌នាម្ដងទៀតនៅពេលក្រោយ អ្នកអាចទាញយកមុខងារនេះពីការកំណត់ SandFly</string>
-  <string name="delete_all_dialog_message">សកម្មភាពនេះលុបការពណ៌នាដោយស្វ័យប្រវត្តិសម្រាប់ទាំងរូបតំណាង និងរូបភាព។\n\nដើម្បីទទួលបានការពណ៌នាម្ដងទៀតនៅពេលក្រោយ អ្នកអាចទាញយកមុខងារទាំងនេះពីការកំណត់ SandFly។</string>
+  <string name="delete_dialog_message">ដើម្បីទទួលបានការពណ៌នាម្ដងទៀតនៅពេលក្រោយ អ្នកអាចទាញយកមុខងារនេះពីការកំណត់ Meridian</string>
+  <string name="delete_all_dialog_message">សកម្មភាពនេះលុបការពណ៌នាដោយស្វ័យប្រវត្តិសម្រាប់ទាំងរូបតំណាង និងរូបភាព។\n\nដើម្បីទទួលបានការពណ៌នាម្ដងទៀតនៅពេលក្រោយ អ្នកអាចទាញយកមុខងារទាំងនេះពីការកំណត់ Meridian។</string>
   <string name="delete_dialog_positive_button_text">លុប</string>
   <string name="delete_dialog_negative_button_text">បោះបង់</string>
   <string name="delete_icon_description_hint">បានលុបការពណ៌នារូបតំណាងដោយស្វ័យប្រវត្តិ</string>
   <string name="delete_image_description_hint">បានលុបការពណ៌នារូបភាពដោយស្វ័យប្រវត្តិ</string>
   <string name="delete_all_image_captioning_hint">បានលុបការពណ៌នារូបភាព និងរូបតំណាងដោយស្វ័យប្រវត្តិ</string>
-  <string name="gemini_enable_dialog_title">ប្រើ Gemini នៅក្នុង SandFly</string>
+  <string name="gemini_enable_dialog_title">ប្រើ Gemini នៅក្នុង Meridian</string>
   <string name="gemini_disable_dialog_message">ការយល់ខ្លឹមសារលើអេក្រង់តាមរយៈ Gemini</string>
   <string name="disable_gemini_dialog_subtext">បើកការយល់ខ្លឹមសារលើអេក្រង់តាមរយៈ Gemini</string>
   <string name="gemini_error_message">មានអ្វីមួយខុសប្រក្រតី។ សូមព្យាយាមម្ដងទៀត។</string>
@@ -1221,14 +1221,14 @@
   <string name="browse_mode_off_hint">បិទមុខងាររុករក</string>
   <string name="browse_mode_double_trigger_modifier">%1$s %1$s</string>
   <string name="title_smart_browse_mode">មុខងាររុករកឆ្លាតវៃ</string>
-  <string name="summary_smart_browse_mode">បើក ឬបិទមុខងាររុករកដោយស្វ័យប្រវត្តិ ដោយផ្អែកលើធាតុដែលអ្នកស្ថិតនៅលើ។ ការកំណត់នេះធ្វើសមកាលកម្មការផ្ដោតលើធាតុចូលជាមួយកាផ្ដោតលើ SandFly។</string>
+  <string name="summary_smart_browse_mode">បើក ឬបិទមុខងាររុករកដោយស្វ័យប្រវត្តិ ដោយផ្អែកលើធាតុដែលអ្នកស្ថិតនៅលើ។ ការកំណត់នេះធ្វើសមកាលកម្មការផ្ដោតលើធាតុចូលជាមួយកាផ្ដោតលើ Meridian។</string>
   <string name="typing_echo_change_visual_feedback">ក្ដារចុចនិយាយរូបវន្ត៖ %1$s</string>
-  <string name="talkback_turn_off_title">បិទ SandFly ឬ?</string>
+  <string name="talkback_turn_off_title">បិទ Meridian ឬ?</string>
   <string name="talkback_turn_off_button">បិទ</string>
   <string name="talkback_keep_on_button">បន្តបើក</string>
   <string name="talkback_speech_bubble_label">@string/talkback_label</string>
   <string name="close_string">បិទ</string>
-  <string name="talkback_label">SandFly</string>
+  <string name="talkback_label">Meridian</string>
     <string name="title_pref_tts_engine">ម៉ាស៊ីនអត្ថបទទៅការនិយាយ</string>
     <string name="title_pref_system_tts_settings">ការកំណត់ប្រព័ន្ធអត្ថបទទៅការនិយាយ</string>
     <string name="title_selector_vertical_navigation">ការរុករកបញ្ឈរ</string>
@@ -1237,7 +1237,7 @@
     <string name="summary_selector_switch_tts_engine">ប្តូររវាងម៉ាស៊ីននិយាយដែលបានដំឡើង</string>
     <string name="title_selector_voice_profile">កម្រងព័ត៌មានសំឡេង</string>
     <string name="title_pref_voice_profiles">ទម្រង់សំឡេង</string>
-    <string name="voice_profile_default">លំនាំដើមរបស់ SandFly</string>
+    <string name="voice_profile_default">លំនាំដើមរបស់ Meridian</string>
     <string name="voice_profile_in_use">កំពុងប្រើ៖ <xliff:g id="name" example="Reading">%1$s</xliff:g></string>
     <string name="spoken_language_unavailable_with_profile">ភាសានិយាយមិនអាចប្រើបានទេ ខណៈពេលកំពុងប្រើកម្រងព័ត៌មានសំឡេង</string>
     <string name="speech_engine_unavailable_with_profile">ម៉ាស៊ីននិយាយមិនអាចប្រើបានទេ ពេលប្រើទម្រង់សំឡេង</string>
@@ -1280,10 +1280,10 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="battery_optimization_notification_title">ការបង្កើនប្រសិទ្ធភាពថ្មអាចបញ្ឈប់ SandFly</string>
-    <string name="battery_optimization_notification_text">នៅលើទូរសព្ទនេះ កម្មវិធីសន្សំសំចៃថ្មអាចបញ្ឈប់ SandFly បន្ទាប់ពីអេក្រង់បិទ ដូច្នេះវានៅស្ងៀមរហូតដល់វាចាប់ផ្តើមឡើងវិញ។ ចុចដើម្បីបើកការបង្កើនប្រសិទ្ធភាពថ្ម ជ្រើសរើសកម្មវិធីទាំងអស់ ស្វែងរក SandFly ហើយជ្រើសរើស កុំបង្កើនប្រសិទ្ធភាព។</string>
+    <string name="battery_optimization_notification_title">ការបង្កើនប្រសិទ្ធភាពថ្មអាចបញ្ឈប់ Meridian</string>
+    <string name="battery_optimization_notification_text">នៅលើទូរសព្ទនេះ កម្មវិធីសន្សំសំចៃថ្មអាចបញ្ឈប់ Meridian បន្ទាប់ពីអេក្រង់បិទ ដូច្នេះវានៅស្ងៀមរហូតដល់វាចាប់ផ្តើមឡើងវិញ។ ចុចដើម្បីបើកការបង្កើនប្រសិទ្ធភាពថ្ម ជ្រើសរើសកម្មវិធីទាំងអស់ ស្វែងរក Meridian ហើយជ្រើសរើស កុំបង្កើនប្រសិទ្ធភាព។</string>
     <string name="title_pref_mute_speech_while_recording">ស្ងាត់ពេលថត</string>
-    <string name="summary_pref_mute_speech_while_recording">ខណៈពេលដែលកម្មវិធីកំពុងថតដោយមិនបានភ្ជាប់កាស SandFly និយាយតែជាការឆ្លើយតបនឹងកាយវិការ គ្រាប់ចុច និងការវាយអក្សររបស់អ្នកប៉ុណ្ណោះ ហើយនៅស្ងៀមសម្រាប់អ្វីៗដូចជាការជូនដំណឹង ដើម្បីកុំឱ្យវាត្រូវបានថត។</string>
+    <string name="summary_pref_mute_speech_while_recording">ខណៈពេលដែលកម្មវិធីកំពុងថតដោយមិនបានភ្ជាប់កាស Meridian និយាយតែជាការឆ្លើយតបនឹងកាយវិការ គ្រាប់ចុច និងការវាយអក្សររបស់អ្នកប៉ុណ្ណោះ ហើយនៅស្ងៀមសម្រាប់អ្វីៗដូចជាការជូនដំណឹង ដើម្បីកុំឱ្យវាត្រូវបានថត។</string>
     <string name="title_pref_switch_languages">ប្តូរភាសាដោយស្វ័យប្រវត្តិ</string>
     <string name="title_pref_switch_dialects">ប្តូរគ្រាមភាសាដោយស្វ័យប្រវត្តិ</string>
     <string name="category_collapsed">ផ្នែកដែលបានបង្រួម</string>
@@ -1295,7 +1295,7 @@
     <string name="template_battery_level_unknown">កម្រិតថ្មមិនស្គាល់</string>
     <string name="value_charger_connected">បានភ្ជាប់ឆ្នាំងសាក</string>
     <string name="title_pref_screen_announcements">អេក្រង់បើកនិងបិទ</string>
-    <string name="summary_pref_screen_announcements">ជ្រើសរើសអ្វីដែល SandFly និយាយនៅពេលអេក្រង់បិទ ឬបើក និងនៅពេលដែលទូរសព្ទត្រូវបានដោះសោ</string>
+    <string name="summary_pref_screen_announcements">ជ្រើសរើសអ្វីដែល Meridian និយាយនៅពេលអេក្រង់បិទ ឬបើក និងនៅពេលដែលទូរសព្ទត្រូវបានដោះសោ</string>
     <string name="title_screen_announcements_screen_off">នៅពេលអេក្រង់បិទ</string>
     <string name="title_screen_announcements_screen_on">នៅពេលអេក្រង់បើក</string>
     <string name="title_screen_announcements_unlock">នៅពេលដែលទូរស័ព្ទត្រូវបានដោះសោ</string>
@@ -1310,7 +1310,7 @@
     <string name="title_pref_navigation">ការរុករក</string>
     <string name="title_pref_category_more">ច្រើនទៀត</string>
     <string name="title_pref_reserve_vibration_watch_gestures">បម្រុងទុកកាយវិការសម្រាប់ Vibration Watch</string>
-    <string name="summary_pref_reserve_vibration_watch_gestures">SandFly ឈប់ដោះស្រាយការប៉ះម្ដង និងប៉ះពីរដងដោយម្រាមដៃពីរ ដើម្បីឱ្យ Samsung Vibration Watch អាចប្រើវាបាន។ បើក Vibration Watch នៅក្នុងការកំណត់ភាពងាយស្រួលនៃនាឡិការបស់អ្នក។</string>
+    <string name="summary_pref_reserve_vibration_watch_gestures">Meridian ឈប់ដោះស្រាយការប៉ះម្ដង និងប៉ះពីរដងដោយម្រាមដៃពីរ ដើម្បីឱ្យ Samsung Vibration Watch អាចប្រើវាបាន។ បើក Vibration Watch នៅក្នុងការកំណត់ភាពងាយស្រួលនៃនាឡិការបស់អ្នក។</string>
     <string name="shortcut_reserved_for_vibration_watch">បានបម្រុងទុកសម្រាប់ Vibration Watch នៅក្នុងការកំណត់កម្រិតខ្ពស់</string>
     <string name="title_pref_speakerphone_away_from_ear">ឧបករណ៍បំពងសំឡេងពេលនៅឆ្ងាយពីត្រចៀករបស់អ្នក</string>
     <string name="summary_pref_speakerphone_away_from_ear">ក្នុងពេលហៅទូរសព្ទ ប្ដូរទៅឧបករណ៍បំពងសំឡេង នៅពេលអ្នកយកទូរសព្ទចេញពីត្រចៀក ហើយត្រឡប់ទៅឧបករណ៍ស្ដាប់ត្រចៀកវិញ នៅពេលអ្នកដាក់វាទៅត្រចៀកម្ដងទៀត។</string>
@@ -1324,10 +1324,10 @@
     <string name="phonetic_letters_mode_instead_of_letter">ជំនួសអក្សរ ដូចជា “កង់”</string>
     <string name="title_pref_emoji_speech">សញ្ញាអារម្មណ៍</string>
     <string name="emoji_speech_engine">ម៉ាស៊ីននិយាយអាន</string>
-    <string name="emoji_speech_names">អានដោយ SandFly</string>
+    <string name="emoji_speech_names">អានដោយ Meridian</string>
     <string name="emoji_speech_none">គ្មាន</string>
     <string name="summary_selector_menu_emoji">ផ្លាស់ប្ដូររបៀបអានរូបអារម្មណ៍</string>
-    <string name="emoji_speech_state">Emoji៖ <xliff:g example="Read by SandFly" id="state">%1$s</xliff:g></string>
+    <string name="emoji_speech_state">Emoji៖ <xliff:g example="Read by Meridian" id="state">%1$s</xliff:g></string>
     <string name="title_pref_emoji_repeat_count">រាប់ Emoji ដដែលៗ</string>
     <string name="emoji_repeat_count_off">បិទ</string>
     <string name="emoji_repeat_count_2">2 ឬច្រើនជាងនេះ</string>
@@ -1346,11 +1346,11 @@
     <string name="summary_pref_speak_volume_changes">និយាយកម្រិតសំឡេងថ្មី បន្ទាប់ពីចុចប៊ូតុងកម្រិតសំឡេង</string>
     <string name="title_pref_speak_notifications">និយាយការជូនដំណឹង</string>
     <string name="summary_pref_speak_notifications">អានការជូនដំណឹងថ្មីៗឱ្យឮ នៅពេលវាមកដល់។ ការហៅចូលតែងតែត្រូវបានអាន។</string>
-    <string name="title_pref_notification_list">ប្រើបញ្ជីជូនដំណឹងរបស់ SandFly</string>
+    <string name="title_pref_notification_list">ប្រើបញ្ជីជូនដំណឹងរបស់ Meridian</string>
     <string name="title_pref_notification_parts">ព័ត៌មានលម្អិតនៃការជូនដំណឹង</string>
     <string name="title_pref_play_installer">បង្ហាញថាបានដំឡើងពី Google Play</string>
-    <string name="summary_pref_play_installer">ប្រាប់កម្មវិធីផ្សេងទៀតថា SandFly ត្រូវបានដំឡើងពី Google Play។ កម្មវិធីខ្លះ ដូចជាកម្មវិធីធនាគារខ្លះ បិទសេវាភាពងាយស្រួលដែលបានដំឡើងពីប្រភពផ្សេង។ ត្រូវការ Shizuku ហើយផ្លាស់ប្ដូរតែព័ត៌មានដែលកម្មវិធីទទួលបានអំពីប្រភពរបស់ SandFly ប៉ុណ្ណោះ។</string>
-    <string name="summary_pref_play_installer_pending">បើក ប៉ុន្តែ Google Play មិនទាន់ត្រូវបានកត់ត្រាជាកម្មវិធីដំឡើងនៅឡើយទេ។ SandFly កំណត់វានៅពេលមាន Shizuku។</string>
+    <string name="summary_pref_play_installer">ប្រាប់កម្មវិធីផ្សេងទៀតថា Meridian ត្រូវបានដំឡើងពី Google Play។ កម្មវិធីខ្លះ ដូចជាកម្មវិធីធនាគារខ្លះ បិទសេវាភាពងាយស្រួលដែលបានដំឡើងពីប្រភពផ្សេង។ ត្រូវការ Shizuku ហើយផ្លាស់ប្ដូរតែព័ត៌មានដែលកម្មវិធីទទួលបានអំពីប្រភពរបស់ Meridian ប៉ុណ្ណោះ។</string>
+    <string name="summary_pref_play_installer_pending">បើក ប៉ុន្តែ Google Play មិនទាន់ត្រូវបានកត់ត្រាជាកម្មវិធីដំឡើងនៅឡើយទេ។ Meridian កំណត់វានៅពេលមាន Shizuku។</string>
     <string name="notification_part_title">ចំណងជើង</string>
     <string name="notification_part_text">អត្ថបទ</string>
     <string name="notification_part_app">ឈ្មោះកម្មវិធី</string>
@@ -1376,7 +1376,7 @@
         <item quantity="one">%d ការជូនដំណឹង</item>
         <item quantity="other">%d ការជូនដំណឹង</item>
     </plurals>
-    <string name="title_pref_quick_settings">ប្រើការកំណត់រហ័សរបស់ SandFly</string>
+    <string name="title_pref_quick_settings">ប្រើការកំណត់រហ័សរបស់ Meridian</string>
     <string name="title_pref_quick_settings_items">ផ្ទាំងការកំណត់រហ័ស</string>
     <string name="quick_settings_title">ការកំណត់រហ័ស</string>
     <string name="quick_settings_wifi">Wi-Fi</string>
@@ -1463,7 +1463,7 @@
     <string name="keycombo_menu_other_toggle_browse_mode_extra">ផ្លូវកាត់មួយទៀតដើម្បីបើក ឬបិទមុខងាររុករក</string>
     <string name="title_pref_vibration_strength">កម្លាំងរំញ័រ</string>
     <string name="title_pref_audio_output_device">ឧបករណ៍បញ្ចេញសំឡេង</string>
-    <string name="dialog_title_audio_output_device">ជ្រើសរើសកន្លែងដែលត្រូវចាក់សំឡេង SandFly</string>
+    <string name="dialog_title_audio_output_device">ជ្រើសរើសកន្លែងដែលត្រូវចាក់សំឡេង Meridian</string>
     <string name="value_audio_output_device_default">លំនាំដើមប្រព័ន្ធ</string>
     <string name="value_audio_output_device_speaker">ឧបករណ៍បំពងសម្លេងទូរស័ព្ទ</string>
     <string name="value_audio_output_device_bluetooth_or_wired">ឧបករណ៍ Bluetooth ឬមានខ្សែដែលបានភ្ជាប់</string>
@@ -1476,9 +1476,9 @@
     <string name="title_pref_speaker_devices">ឧបករណ៍បំពងសំឡេងទូរសព្ទ ពេលភ្ជាប់ឧបករណ៍ទាំងនេះ</string>
     <string name="summary_pref_speaker_devices_none">គ្មាន</string>
     <string name="summary_pref_speaker_devices_no_devices">មិនទាន់បានភ្ជាប់ឧបករណ៍ Bluetooth ឬមានខ្សែនៅឡើយទេ</string>
-    <string name="pref_reduce_window_delay_summary">SandFly អានអេក្រង់ថ្មីបានលឿនជាងមុន នៅពេលដែលចលនាបិទ។ វាបិទចលនាសម្រាប់ទូរស័ព្ទទាំងមូល។</string>
+    <string name="pref_reduce_window_delay_summary">Meridian អានអេក្រង់ថ្មីបានលឿនជាងមុន នៅពេលដែលចលនាបិទ។ វាបិទចលនាសម្រាប់ទូរស័ព្ទទាំងមូល។</string>
     <string name="dialog_message_detailed_ai_description">រូបភាពដែលបានជ្រើសរើសត្រូវបានផ្ញើទៅ Gemini API របស់ Google ដើម្បីពិពណ៌នា។ នៅពេលបើក AI នៅលើឧបករណ៍ រូបភាពត្រូវបានពិពណ៌នានៅលើទូរសព្ទនេះជំនួសវិញ ហើយមិនត្រូវបានផ្ញើទេ។\n\nជាមួយសោ API ឥតគិតថ្លៃ Google អាចរក្សាទុកអ្វីដែលខ្លួនទទួលបាន ប្រើវាដើម្បីកែលម្អផលិតផលរបស់ខ្លួន និងឱ្យមនុស្សពិនិត្យមើលវា។ AI ផលិតខ្លឹមសារនៅជាការពិសោធន៍ ដូច្នេះវានឹងមានកំហុស។ <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g> ត្រូវបានអនុវត្ត។</string>
-    <string name="dialog_message_detailed_ai_promotion">ការពិពណ៌នារូបភាពលម្អិតត្រូវបានបង្កើតដោយ AI ផលិតខ្លឹមសារ។ រូបភាពដែលបានជ្រើសរើសត្រូវបានផ្ញើទៅ Gemini API របស់ Google ដើម្បីពិពណ៌នា។ នៅពេលបើក AI នៅលើឧបករណ៍ រូបភាពត្រូវបានពិពណ៌នានៅលើទូរសព្ទនេះជំនួសវិញ ហើយមិនត្រូវបានផ្ញើទេ។\n\nជាមួយសោ API ឥតគិតថ្លៃ Google អាចរក្សាទុកអ្វីដែលខ្លួនទទួលបាន ប្រើវាដើម្បីកែលម្អផលិតផលរបស់ខ្លួន និងឱ្យមនុស្សពិនិត្យមើលវា។ AI ផលិតខ្លឹមសារនៅជាការពិសោធន៍ ដូច្នេះវានឹងមានកំហុស។ អ្នកអាចបិទការពិពណ៌នារូបភាពលម្អិតបានគ្រប់ពេលនៅក្នុងការកំណត់ SandFly។\n\n<xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g> ត្រូវបានអនុវត្ត។</string>
+    <string name="dialog_message_detailed_ai_promotion">ការពិពណ៌នារូបភាពលម្អិតត្រូវបានបង្កើតដោយ AI ផលិតខ្លឹមសារ។ រូបភាពដែលបានជ្រើសរើសត្រូវបានផ្ញើទៅ Gemini API របស់ Google ដើម្បីពិពណ៌នា។ នៅពេលបើក AI នៅលើឧបករណ៍ រូបភាពត្រូវបានពិពណ៌នានៅលើទូរសព្ទនេះជំនួសវិញ ហើយមិនត្រូវបានផ្ញើទេ។\n\nជាមួយសោ API ឥតគិតថ្លៃ Google អាចរក្សាទុកអ្វីដែលខ្លួនទទួលបាន ប្រើវាដើម្បីកែលម្អផលិតផលរបស់ខ្លួន និងឱ្យមនុស្សពិនិត្យមើលវា។ AI ផលិតខ្លឹមសារនៅជាការពិសោធន៍ ដូច្នេះវានឹងមានកំហុស។ អ្នកអាចបិទការពិពណ៌នារូបភាពលម្អិតបានគ្រប់ពេលនៅក្នុងការកំណត់ Meridian។\n\n<xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g> ត្រូវបានអនុវត្ត។</string>
     <string name="dialog_message_screen_overview_promotion">រូបថតអេក្រង់ត្រូវបានផ្ញើទៅ Gemini API របស់ Google ដើម្បីពិពណ៌នា ដែលចំណាយពេលពីរបីវិនាទី។ នៅពេលបើក AI នៅលើឧបករណ៍ វាត្រូវបានពិពណ៌នានៅលើទូរសព្ទនេះជំនួសវិញ ហើយមិនត្រូវបានផ្ញើទេ។\n\nជាមួយសោ API ឥតគិតថ្លៃ Google អាចរក្សាទុកអ្វីដែលខ្លួនទទួលបាន ប្រើវាដើម្បីកែលម្អផលិតផលរបស់ខ្លួន និងឱ្យមនុស្សពិនិត្យមើលវា។ AI ផលិតខ្លឹមសារនៅជាការពិសោធន៍ ដូច្នេះវានឹងមានកំហុស។ <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g> ត្រូវបានអនុវត្ត។</string>
     <string name="shortcut_title_open_app">បើកកម្មវិធី</string>
     <string name="shortcut_open_app">បើក <xliff:g id="app_name" example="Gmail">%1$s</xliff:g></string>
@@ -1512,7 +1512,7 @@
     <string name="value_rotor_step_45">45 ដឺក្រេ</string>
     <string name="value_rotor_step_60">60 ដឺក្រេ</string>
     <string name="title_pref_low_latency_audio">អូឌីយ៉ូដែលមានភាពយឺតយ៉ាវទាប</string>
-    <string name="summary_pref_low_latency_audio">ចាក់សំឡេង និងការនិយាយរបស់ SandFly តាមផ្លូវអូឌីយ៉ូលឿនបំផុតរបស់ទូរសព្ទ ដើម្បីឱ្យអ្នកឮវាឆាប់ជាងមុន។ បិទវា ប្រសិនបើការនិយាយ ឬសំឡេងដាច់ៗ ឬឮខុស។</string>
+    <string name="summary_pref_low_latency_audio">ចាក់សំឡេង និងការនិយាយរបស់ Meridian តាមផ្លូវអូឌីយ៉ូលឿនបំផុតរបស់ទូរសព្ទ ដើម្បីឱ្យអ្នកឮវាឆាប់ជាងមុន។ បិទវា ប្រសិនបើការនិយាយ ឬសំឡេងដាច់ៗ ឬឮខុស។</string>
     <string name="value_focus_delay_200ms_default">0.2 វិនាទី (លំនាំដើម)</string>
     <string name="value_focus_delay_300ms">0.3 វិនាទី</string>
     <string name="title_pref_lift_to_activate">លើកដើម្បីបើកដំណើរការ</string>
@@ -1524,12 +1524,12 @@
     <string name="title_pref_wrap_around">វិលត្រឡប់ទៅដើម</string>
     <string name="summary_pref_wrap_around">ការអូសហួសធាតុចុងក្រោយ នឹងទៅធាតុទីមួយ ហើយការអូសហួសធាតុទីមួយ នឹងទៅធាតុចុងក្រោយ។ ពេលបិទ សំឡេងមួយនឹងចាក់នៅចុងបញ្ចប់ជំនួសវិញ។</string>
     <string name="title_pref_fix_stuck_touch_exploration">ជួសជុលការរុករកដោយប៉ះដែលគាំង</string>
-    <string name="summary_pref_fix_stuck_touch_exploration_no_dump">បើគ្មានសិទ្ធិ DUMP ទេ SandFly អាចត្រឹមតែប្រាប់ថាការរុករកដោយប៉ះអាចជាប់គាំង។ ដើម្បីឱ្យ SandFly អាចដោះស្រាយបាន សូមដំណើរការ៖ adb shell pm grant <xliff:g id="package" example="fyi.quin.backtalk">%1$s</xliff:g> android.permission.DUMP</string>
+    <string name="summary_pref_fix_stuck_touch_exploration_no_dump">បើគ្មានសិទ្ធិ DUMP ទេ Meridian អាចត្រឹមតែប្រាប់ថាការរុករកដោយប៉ះអាចជាប់គាំង។ ដើម្បីឱ្យ Meridian អាចដោះស្រាយបាន សូមដំណើរការ៖ adb shell pm grant <xliff:g id="package" example="fyi.quin.backtalk">%1$s</xliff:g> android.permission.DUMP</string>
     <string name="stuck_touch_exploration_fixing">ជួសជុលការរុករកដោយប៉ះ</string>
     <string name="stuck_touch_exploration_fixed">ការរុករកប៉ះត្រូវបានជួសជុល</string>
     <string name="stuck_touch_exploration_not_fixed">ការរុករកដោយប៉ះនៅតែជាប់គាំង។ ចាប់ផ្តើមទូរស័ព្ទឡើងវិញដើម្បីជួសជុលវា។</string>
     <string name="stuck_touch_exploration_restart">ការរុករកដោយប៉ះអាចជាប់គាំង។ ចាប់ផ្តើមទូរស័ព្ទឡើងវិញដើម្បីជួសជុលវា។</string>
-    <string name="stuck_touch_exploration_grant_dump">ការរុករកដោយប៉ះអាចជាប់គាំង។ សូមចាប់ផ្ដើមទូរស័ព្ទឡើងវិញដើម្បីដោះស្រាយ ឬផ្ដល់សិទ្ធិ DUMP ដល់ SandFly តាមរយៈ ADB ដើម្បីឱ្យវាអាចដោះស្រាយបញ្ហាបាន។</string>
+    <string name="stuck_touch_exploration_grant_dump">ការរុករកដោយប៉ះអាចជាប់គាំង។ សូមចាប់ផ្ដើមទូរស័ព្ទឡើងវិញដើម្បីដោះស្រាយ ឬផ្ដល់សិទ្ធិ DUMP ដល់ Meridian តាមរយៈ ADB ដើម្បីឱ្យវាអាចដោះស្រាយបញ្ហាបាន។</string>
     <string name="title_pref_window_names">ឈ្មោះបង្អួច</string>
     <string name="window_names_always">ជានិច្ច</string>
     <string name="window_names_until_first_item">ជានិច្ច ផ្អាកដោយធាតុដំបូង</string>
@@ -1565,7 +1565,7 @@
     <string name="template_list_position">ទីតាំង <xliff:g id="position" example="2">%1$d</xliff:g> នៃ <xliff:g id="count" example="3">%2$d</xliff:g></string>
     <string name="template_item_details_order_picked_up">រើសបាន <xliff:g id="detail" example="Name">%1$s</xliff:g>។ <xliff:g id="position" example="Position 1 of 3">%2$s</xliff:g></string>
     <string name="template_item_details_order_dropped">ទម្លាក់ <xliff:g id="detail" example="Name">%1$s</xliff:g>។ <xliff:g id="position" example="Position 2 of 3">%2$s</xliff:g></string>
-    <string name="item_details_order_footer">SandFly និយាយព័ត៌មានលម្អិតរបស់ធាតុនៅក្នុងលំដាប់នេះ។ ដើម្បីផ្លាស់ប្តូរវា សូមប៉ះព័ត៌មានលម្អិតមួយឱ្យជាប់ បន្ទាប់មកអូសវាឡើងលើ ឬចុះក្រោម។ ជាមួយនឹងការបើក SandFly ចុចពីរដងឱ្យជាប់ រួចអូស។ អ្នកក៏អាចប្រើសកម្មភាពផ្លាស់ទីឡើងលើ និងផ្លាស់ទីចុះក្រោមផងដែរ។</string>
+    <string name="item_details_order_footer">Meridian និយាយព័ត៌មានលម្អិតរបស់ធាតុនៅក្នុងលំដាប់នេះ។ ដើម្បីផ្លាស់ប្តូរវា សូមប៉ះព័ត៌មានលម្អិតមួយឱ្យជាប់ បន្ទាប់មកអូសវាឡើងលើ ឬចុះក្រោម។ ជាមួយនឹងការបើក Meridian ចុចពីរដងឱ្យជាប់ រួចអូស។ អ្នកក៏អាចប្រើសកម្មភាពផ្លាស់ទីឡើងលើ និងផ្លាស់ទីចុះក្រោមផងដែរ។</string>
     <string name="title_pref_speak_items_before_scroll">និយាយធាតុមុនពេលវារំកិលចូលក្នុងទិដ្ឋភាព</string>
     <string name="gemini_error_api_key">Gemini មិនទទួលយកសោ API ទេ។ ពិនិត្យមើលសោនៅក្នុងការកំណត់ការពិពណ៌នាដោយស្វ័យប្រវត្តិ។</string>
     <string name="gemini_error_quota">ដែនកំណត់នៃការប្រើប្រាស់សម្រាប់សោ Gemini API របស់អ្នកត្រូវបានឈានដល់។ ព្យាយាមម្តងទៀតនៅពេលក្រោយ។</string>
@@ -1605,5 +1605,5 @@
     <string name="settings_export_done">បាននាំចេញការកំណត់។ សោ API មិនត្រូវបានរួមបញ្ចូលទេ</string>
     <string name="settings_export_failed">ការកំណត់មិនអាចនាំចេញបានទេ</string>
     <string name="settings_import_done">បាននាំចូលការកំណត់</string>
-    <string name="settings_import_failed">ឯកសារនេះមិនមែនជាឯកសារការកំណត់ SandFly ឬ Backtalk ឬមិនអាចអានបាន</string>
+    <string name="settings_import_failed">ឯកសារនេះមិនមែនជាឯកសារការកំណត់ Meridian ឬ Backtalk ឬមិនអាចអានបាន</string>
 </resources>

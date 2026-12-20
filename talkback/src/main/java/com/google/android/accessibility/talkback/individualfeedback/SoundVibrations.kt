@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -22,7 +22,7 @@ import com.google.android.accessibility.talkback.controlsounds.ControlSounds
 /**
  * The vibration that goes with each sound. Every sound has its own vibration, and it plays even
  * when sound feedback is off, so each action can be told apart by touch alone. The patterns are in
- * vibration_backtalk.xml.
+ * vibration_meridian.xml.
  */
 object SoundVibrations {
   /** Sounds that play without a vibration: screen on. */
@@ -33,7 +33,7 @@ object SoundVibrations {
   /**
    * The switches of vibrations that only sound themes give, by sound resource name: each kind of
    * control can have its own vibration in a theme. Without one, a control plays the focus
-   * vibration. A link shares the switch of the link vibration. Navigation sounds without a SandFly
+   * vibration. A link shares the switch of the link vibration. Navigation sounds without a Meridian
    * vibration have them too.
    */
   val THEME_ONLY_SWITCHES: Map<String, String> =

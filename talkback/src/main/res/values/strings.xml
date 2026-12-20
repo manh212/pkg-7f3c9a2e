@@ -4668,7 +4668,7 @@
     <!-- Title of the setting to perform a swipe as soon as its direction is clear. [CHAR LIMIT=40] -->
     <!-- Summary of the setting to perform a swipe as soon as its direction is clear. [CHAR_LIMIT=NONE] -->
     <string name="meridian_intro_title">About Meridian</string>
-    <string name="meridian_intro">Meridian is a fast, lightweight screen reader developed in Vietnam. It reads screen content aloud, supports touch exploration, and lets you delegate tasks to artificial intelligence. Meridian also references source code from the screen readers Google TalkBack, BackTalk, and SandFly.</string>
+    <string name="meridian_intro">Meridian is a fast, smooth, lightweight screen reader developed in Vietnam. It reads screen content aloud, supports touch exploration, fast typing, and AI assistants.\n\nWe reference and thank the following technologies:\n- Google TalkBack, BackTalk, and SandFly\n- MoneyVision (Nguyen Quang Toan)\n- Silero VAD (Silero Team)\n- Unicode CLDR and Emoji data (Unicode, Inc.)</string>
     <string name="meridian_contact_title">Contact the developer</string>
     <string name="first_run_tutorial_question">Do you need a tutorial?</string>
     <string name="first_run_tutorial_yes">Yes</string>
@@ -4695,6 +4695,9 @@
     <string name="message_developer_settings_notice">Đây là khu vực dành cho nhà phát triển. Các tính năng ở đây có thể chưa ổn định, gây lỗi hoặc làm tăng độ trễ và khiến Meridian phản hồi chậm hơn. Chỉ tiếp tục nếu bạn muốn thử nghiệm.</string>
     <string name="action_developer_settings_not_now">Không đồng ý</string>
     <string name="action_developer_settings_continue">Đồng ý và tiếp tục</string>
+    <string name="developer_settings_unlocked">Developer settings unlocked</string>
+    <string name="developer_settings_already_unlocked">Developer settings are already unlocked</string>
+    <string name="developer_settings_unlock_steps_remaining">Tap %1$d more times to unlock developer settings</string>
     <string name="title_selector_repeat_translate" tools:ignore="MissingTranslation">Nhắc lại và dịch lời đọc</string>
   <string name="clipboard_history_copy" translatable="false">Copy</string>
     <string name="shortcut_value_choose_keyboard" tools:ignore="MissingTranslation">choose_keyboard</string>
@@ -4719,4 +4722,5 @@
   <string name="title_pref_live_screen_control_assistant">Phone control assistant</string>
   <string name="title_pref_camera_assistant">Camera assistant</string>
   <string name="open_camera_assistant">Open camera assistant</string>
+  <string name="typing_fast_tip_note">For the fastest typing, choose a Vietnamese keyboard in the App Store and select Telex or VNI mode.</string>
 </resources>

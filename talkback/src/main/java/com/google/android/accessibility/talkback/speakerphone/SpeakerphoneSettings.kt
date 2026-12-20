@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -40,7 +40,7 @@ object SpeakerphoneSettings {
     "adb shell appops set ${context.packageName} MANAGE_ONGOING_CALLS allow"
 
   /**
-   * Whether Android lets Backtalk change where call audio goes. The permission exists from Android
+   * Whether Android lets Meridian change where call audio goes. The permission exists from Android
    * 12, and Android only binds [SpeakerphoneInCallService] while it is granted.
    */
   fun canControlCalls(context: Context): Boolean {

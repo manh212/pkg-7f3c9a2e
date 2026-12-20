@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -52,14 +52,14 @@ import org.checkerframework.checker.nullness.qual.Nullable;
  *
  * <p>The position is the cursor of a focused edit text, read from the node at the start of each
  * move. In other text the app keeps the position, so it is followed here: it is known after
- * SandFly clears the selection on locking navigation to the item, and after the app's traversal
+ * Meridian clears the selection on locking navigation to the item, and after the app's traversal
  * event for a move that was not spoken first. A move the app reports differently is spoken from
  * the app's event, which cuts off the first speech, and stops speaking first in that text until
  * navigation is locked to an item again.
  *
  * <p>Not spoken first: lines, which need the app's layout; web content; passwords; edit texts
  * showing a hint or holding a selection; selection mode; words in text split by dictionary, or with
- * emoji words that SandFly names; characters that are emoji.
+ * emoji words that Meridian names; characters that are emoji.
  */
 public final class FrameworkTextMoves {
 
@@ -99,14 +99,14 @@ public final class FrameworkTextMoves {
     records.clear();
   }
 
-  /** Told that SandFly cleared the selection of {@code nodes}: the app's next move starts afresh. */
+  /** Told that Meridian cleared the selection of {@code nodes}: the app's next move starts afresh. */
   void onSelectionCleared(List<AccessibilityNodeInfoCompat> nodes) {
     for (AccessibilityNodeInfoCompat node : nodes) {
       records.setNoPosition(node);
     }
   }
 
-  /** Told that SandFly moved the cursor of {@code node} other than by a move spoken here. */
+  /** Told that Meridian moved the cursor of {@code node} other than by a move spoken here. */
   void onCursorSet(AccessibilityNodeInfoCompat node) {
     records.forget(node);
   }
@@ -494,7 +494,7 @@ public final class FrameworkTextMoves {
       return place != null && place.off;
     }
 
-    /** The app has no position in {@code node}, as after SandFly clears its selection. */
+    /** The app has no position in {@code node}, as after Meridian clears its selection. */
     void setNoPosition(N node) {
       Place place = place(node);
       place.position = NO_POSITION;
@@ -591,7 +591,7 @@ public final class FrameworkTextMoves {
             place.learning = false;
           }
         } else {
-          // A move SandFly did not ask for, or an event from before the position was known.
+          // A move Meridian did not ask for, or an event from before the position was known.
           place.position = UNKNOWN;
           place.learning = false;
         }

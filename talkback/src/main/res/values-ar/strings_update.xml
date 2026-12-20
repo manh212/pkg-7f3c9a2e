@@ -5,18 +5,18 @@
     <string name="title_pref_auto_update_check">البحث عن تحديثات تلقائيًا</string>
     <string name="summary_pref_auto_update_check">البحث مرة واحدة يوميًا وعرض إشعار عند توفّر إصدار جديد</string>
     <string name="title_pref_dev_builds">بنيات التطوير</string>
-    <string name="update_notification_title">يتوفّر تحديث لـ SandFly</string>
+    <string name="update_notification_title">يتوفّر تحديث لـ Meridian</string>
     <string name="update_notification_text">رقم البنية <xliff:g id="build" example="97">%1$d</xliff:g>. انقر للتثبيت.</string>
-    <string name="update_dialog_title">يتوفّر SandFly برقم البنية <xliff:g id="build" example="97">%1$d</xliff:g></string>
+    <string name="update_dialog_title">يتوفّر Meridian برقم البنية <xliff:g id="build" example="97">%1$d</xliff:g></string>
     <string name="update_dialog_install">تثبيت</string>
     <string name="update_checking">جارٍ البحث عن تحديثات</string>
-    <string name="update_up_to_date">‏SandFly محدَّث</string>
+    <string name="update_up_to_date">‏Meridian محدَّث</string>
     <string name="update_check_failed">تعذّر البحث عن تحديثات</string>
     <string name="update_downloading">جارٍ تنزيل التحديث</string>
     <string name="update_install_failed">تعذّر تثبيت التحديث</string>
     <string name="update_install_canceled">تم إلغاء التحديث</string>
-    <string name="update_allow_install">اسمح لـ SandFly بتثبيت التطبيقات، ثم أعِد محاولة التحديث</string>
+    <string name="update_allow_install">اسمح لـ Meridian بتثبيت التطبيقات، ثم أعِد محاولة التحديث</string>
     <string name="update_already_downloading">يتم تنزيل التحديث بالفعل</string>
-    <string name="update_ready_title">تم تنزيل تحديث SandFly</string>
+    <string name="update_ready_title">تم تنزيل تحديث Meridian</string>
     <string name="update_ready_text">انقر للتثبيت.</string>
 </resources>

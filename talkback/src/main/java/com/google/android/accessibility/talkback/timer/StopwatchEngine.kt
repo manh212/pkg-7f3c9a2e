@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -39,7 +39,7 @@ import java.util.Date
  * Runs the stopwatch: at each multiple of the reminder interval it says how long the stopwatch
  * has run, with the sound and vibration the stopwatch settings choose. A reminder is a system
  * alarm clock, so it still fires on time while the phone rests. If a reminder's alarm is lost —
- * SandFly restarting across it, for one — the milestone is not dropped: the last announced
+ * Meridian restarting across it, for one — the milestone is not dropped: the last announced
  * milestone is kept, and when the engine next runs it says the newest milestone it owes, once.
  */
 class StopwatchEngine(

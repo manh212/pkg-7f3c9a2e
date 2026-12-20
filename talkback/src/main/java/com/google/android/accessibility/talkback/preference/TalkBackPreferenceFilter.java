@@ -136,8 +136,6 @@ public class TalkBackPreferenceFilter {
     CUSTOM_LABELS(
         R.string.pref_manage_labels_key,
         HIDDEN_ON_TV | HIDDEN_SETUP | HIDDEN_ON_XR),
-    // Scripts run on phones only; the watch build has no Scripts screen to open.
-    SCRIPTS(R.string.pref_scripts_key, HIDDEN_ON_WATCH),
     SINGLE_TAP_ACTIVATION(
         R.string.pref_single_tap_key, HIDDEN_ON_TV | HIDDEN_ON_XR),
     REDUCE_WINDOW_DELAY(
@@ -173,7 +171,7 @@ public class TalkBackPreferenceFilter {
     // A TV has no touchscreen for direct touch, and no gesture for the status readout.
     DIRECT_TOUCH(R.string.pref_direct_touch_key, HIDDEN_ON_WATCH | HIDDEN_ON_TV),
     STATUS_READOUT(R.string.pref_status_readout_key, HIDDEN_ON_TV),
-    // A TV has no notification shade for Backtalk's list to replace.
+    // A TV has no notification shade for Meridian's list to replace.
     NOTIFICATION_LIST(R.string.pref_notification_list_key, HIDDEN_ON_TV),
     NOTIFICATION_PARTS(R.string.pref_notification_parts_key, HIDDEN_ON_TV),
     SPEECH_VOLUME(R.string.pref_speech_volume_key, HIDE_HAS_VOLUME_KEY),

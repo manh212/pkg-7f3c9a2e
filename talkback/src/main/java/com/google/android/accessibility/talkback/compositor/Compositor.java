@@ -504,7 +504,7 @@ public class Compositor {
   }
 
   /**
-   * Handles an event made inside Backtalk for {@code sourceNode}, which the event cannot hold. If
+   * Handles an event made inside Meridian for {@code sourceNode}, which the event cannot hold. If
    * {@code preparedFeedback} is not null, it is the feedback that {@link #getFeedback} returned for
    * the same event earlier, and is used instead of working it out again.
    */
@@ -521,7 +521,7 @@ public class Compositor {
   }
 
   /**
-   * Returns the feedback for an event made inside Backtalk for {@code sourceNode}, without giving
+   * Returns the feedback for an event made inside Meridian for {@code sourceNode}, without giving
    * it, so that it can be given later by {@link #handleEvent}.
    */
   public EventFeedback getFeedback(

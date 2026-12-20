@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -218,7 +218,13 @@ class CommandsFragment : TalkbackBaseFragment() {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
               if (updatingTargetSpinner) return
               val chosen = targetFilterOptions.getOrNull(position) ?: return
-              selectedTargetFilterId = chosen.id
+              if (selectedTargetFilterId != chosen.id) {
+                selectedTargetFilterId = chosen.id
+                if (showAssignedOnly) {
+                  updateFilterSpinner()
+                  renderCommands()
+                }
+              }
             }
 
             override fun onNothingSelected(parent: AdapterView<*>?) {}
@@ -297,6 +303,7 @@ class CommandsFragment : TalkbackBaseFragment() {
 
   internal fun setShowAssignedOnlyForTest(enabled: Boolean) {
     showAssignedOnly = enabled
+    updateFilterSpinner()
     renderCommands()
   }
 
@@ -561,8 +568,15 @@ class CommandsFragment : TalkbackBaseFragment() {
   private fun updateFilterSpinner() {
     val context = context ?: return
     val spinner = groupFilterSpinner ?: return
-    fun isCounted(cmd: Commands.Command): Boolean =
-      !showAssignedOnly || bindingIndex[cmd.value].orEmpty().isNotEmpty()
+    val prefs = SharedPreferencesUtils.getSharedPreferences(context)
+    val externalKeyboardEnabled = UnifiedCommandBindings.isExternalKeyboardEnabled(context, prefs)
+    fun isCounted(cmd: Commands.Command): Boolean {
+      if (!externalKeyboardEnabled && cmd.value.startsWith(Commands.KEYBOARD_PREFIX)) return false
+      if (!showAssignedOnly) return true
+      return bindingIndex[cmd.value].orEmpty().any {
+        UnifiedCommandBindings.matchesTargetFilter(it, selectedTargetFilterId, allGestureSlots)
+      }
+    }
     val viCollator = Collator.getInstance(Locale("vi", "VN")).apply {
       strength = Collator.PRIMARY
     }
@@ -633,38 +647,10 @@ class CommandsFragment : TalkbackBaseFragment() {
     val context = context ?: return
     val spinner = targetFilterSpinner ?: return
     val prefs = SharedPreferencesUtils.getSharedPreferences(context)
-    val touchSlots = UnifiedCommandBindings.filterAvailableTouchSlots(context, prefs, allGestureSlots)
     val options = buildList {
       add(TargetFilterOption(TARGET_FILTER_ALL, "Tất cả đích gán"))
-      if (touchSlots.any { it.fingerCount == 1 }) add(TargetFilterOption("touch:1", "Chạm — 1 ngón tay"))
-      if (touchSlots.any { it.fingerCount == 2 }) add(TargetFilterOption("touch:2", "Chạm — 2 ngón tay"))
-      if (touchSlots.any { it.fingerCount == 3 }) add(TargetFilterOption("touch:3", "Chạm — 3 ngón tay"))
-      if (touchSlots.any { it.fingerCount == 4 }) add(TargetFilterOption("touch:4", "Chạm — 4 ngón tay"))
-      add(TargetFilterOption("edge:1:swipe", "Cạnh — 1 ngón tay (Vuốt)"))
-      add(TargetFilterOption("edge:1:tap", "Cạnh — 1 ngón tay (Chạm)"))
-      add(TargetFilterOption("edge:2", "Cạnh — 2 ngón tay"))
-      add(TargetFilterOption("edge:3", "Cạnh — 3 ngón tay"))
-      add(TargetFilterOption("edge:4", "Cạnh — 4 ngón tay"))
-      if (UnifiedCommandBindings.supportsFingerprintGestures(context)) {
-        add(TargetFilterOption("fingerprint", context.getString(R.string.commands_target_fingerprint_gesture)))
-      }
-      add(TargetFilterOption("back_tap", context.getString(R.string.commands_target_back_tap)))
-      add(TargetFilterOption("volume", context.getString(R.string.commands_target_volume_key)))
-      if (UnifiedCommandBindings.activeFloatingKeySlots(context, prefs).isNotEmpty()) {
-        add(TargetFilterOption("floating", context.getString(R.string.commands_target_floating_key)))
-      }
-      if (UnifiedCommandBindings.isExternalKeyboardEnabled(context, prefs)) {
-        add(TargetFilterOption("keyboard", context.getString(R.string.commands_target_keyboard_shortcut)))
-      }
-      add(TargetFilterOption("meridian_menu", context.getString(R.string.commands_target_meridian_menu)))
-      if (CustomMenus.menus(context).isNotEmpty()) {
-        add(TargetFilterOption("custom_menu", context.getString(R.string.commands_target_custom_menu)))
-      }
-      if (GestureProfiles.read(prefs).isNotEmpty()) {
-        add(TargetFilterOption("gesture_profile", context.getString(R.string.commands_target_gesture_profile)))
-      }
-      if (AppGestures.read(prefs).isNotEmpty()) {
-        add(TargetFilterOption("app_gesture", context.getString(R.string.commands_target_app_gesture)))
+      for (opt in UnifiedCommandBindings.availableTargetOptions(context, prefs, allGestureSlots)) {
+        add(TargetFilterOption(opt.id, opt.label))
       }
     }
     targetFilterOptions = options
@@ -710,11 +696,21 @@ class CommandsFragment : TalkbackBaseFragment() {
     val prefs = SharedPreferencesUtils.getSharedPreferences(context)
     val externalKeyboardEnabled = UnifiedCommandBindings.isExternalKeyboardEnabled(context, prefs)
     val q = SearchMatcher.normalize(searchQuery)
+    val filterByTarget = showAssignedOnly && selectedTargetFilterId != TARGET_FILTER_ALL
     val matchedValues = HashSet<String>(scopedCommands.size)
+    val displaySummaries = HashMap<String, CharSequence>(scopedCommands.size)
     for (cmd in scopedCommands) {
       if (!externalKeyboardEnabled && cmd.value.startsWith(Commands.KEYBOARD_PREFIX)) continue
       val bindings = bindingIndex[cmd.value].orEmpty()
-      val matchesFilter = !showAssignedOnly || bindings.isNotEmpty()
+      val relevantBindings =
+        if (filterByTarget) {
+          bindings.filter {
+            UnifiedCommandBindings.matchesTargetFilter(it, selectedTargetFilterId, allGestureSlots)
+          }
+        } else {
+          bindings
+        }
+      val matchesFilter = !showAssignedOnly || relevantBindings.isNotEmpty()
       if (!matchesFilter) continue
       val matchesQuery =
         selectedCommandValue?.let { cmd.value == it }
@@ -725,6 +721,10 @@ class CommandsFragment : TalkbackBaseFragment() {
             ))
       if (matchesQuery) {
         matchedValues.add(cmd.value)
+        displaySummaries[cmd.value] =
+          relevantBindings.joinToString(", ") { it.displayLabel }.ifEmpty {
+            getString(R.string.commands_unassigned_summary)
+          }
       }
     }
 
@@ -741,6 +741,12 @@ class CommandsFragment : TalkbackBaseFragment() {
     }
     for ((cmdValue, row) in commandRows) {
       val visible = cmdValue in matchedValues
+      if (visible) {
+        val desiredSummary = displaySummaries[cmdValue]
+        if (desiredSummary != null && row.summary != desiredSummary) {
+          row.summary = desiredSummary
+        }
+      }
       if (row.isVisible != visible) {
         row.isVisible = visible
       }
@@ -1292,55 +1298,27 @@ internal object UnifiedCommandDialogs {
     command: Commands.Command,
     onChanged: () -> Unit,
   ) {
-    val options = mutableListOf<Pair<TargetKind, String>>()
-    options.add(TargetKind.TOUCH_GESTURE to context.getString(R.string.commands_target_touch_gesture))
-    if (UnifiedCommandBindings.supportsFingerprintGestures(context)) {
-      options.add(
-        TargetKind.FINGERPRINT_GESTURE to
-          context.getString(R.string.commands_target_fingerprint_gesture)
+    val options =
+      UnifiedCommandBindings.availableTargetOptions(
+        context = context,
+        prefs = prefs,
+        allGestureSlots = allGestureSlots,
+        command = command,
+        keyComboManager = keyComboManager,
       )
-    }
-    options.add(TargetKind.EDGE_GESTURE to context.getString(R.string.commands_target_edge_gesture))
-    options.add(TargetKind.BACK_TAP to context.getString(R.string.commands_target_back_tap))
-    val keyModel = keyComboManager.keyComboModel
-    val canAssignKeyboard =
-      UnifiedCommandBindings.isExternalKeyboardEnabled(context, prefs) &&
-        keyModel != null &&
-        CommandBindings.isCustomizable(context, CommandBindings.keyboardKey(context, keyModel, command))
-    if (canAssignKeyboard) {
-      options.add(
-        TargetKind.KEYBOARD_SHORTCUT to context.getString(R.string.commands_target_keyboard_shortcut)
-      )
-    }
-    options.add(TargetKind.VOLUME_KEY to context.getString(R.string.commands_target_volume_key))
-    if (UnifiedCommandBindings.activeFloatingKeySlots(context, prefs).isNotEmpty()) {
-      options.add(TargetKind.FLOATING_KEY to context.getString(R.string.commands_target_floating_key))
-    }
-    options.add(TargetKind.MERIDIAN_MENU to context.getString(R.string.commands_target_meridian_menu))
-    if (CustomMenus.menus(context).isNotEmpty()) {
-      options.add(TargetKind.CUSTOM_MENU to context.getString(R.string.commands_target_custom_menu))
-    }
-    if (GestureProfiles.read(prefs).isNotEmpty()) {
-      options.add(
-        TargetKind.GESTURE_PROFILE to context.getString(R.string.commands_target_gesture_profile)
-      )
-    }
-    if (AppGestures.read(prefs).isNotEmpty()) {
-      options.add(TargetKind.APP_GESTURE to context.getString(R.string.commands_target_app_gesture))
-    }
 
     AlertDialog.Builder(context)
       .setTitle(context.getString(R.string.commands_choose_target_title, command.label))
-      .setItems(options.map { it.second }.toTypedArray()) { _, which ->
-        dispatchTargetAssignment(
-          fragment,
-          context,
-          prefs,
-          allGestureSlots,
-          keyComboManager,
-          command,
-          options[which].first,
-          onChanged,
+      .setItems(options.map { it.label }.toTypedArray()) { _, which ->
+        onCommandQuickAssignClicked(
+          fragment = fragment,
+          context = context,
+          prefs = prefs,
+          allGestureSlots = allGestureSlots,
+          keyComboManager = keyComboManager,
+          command = command,
+          targetFilterId = options[which].id,
+          onChanged = onChanged,
         )
       }
       .setPositiveButton(R.string.commands_action_run_now) { _, _ ->

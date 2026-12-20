@@ -51,7 +51,7 @@
     <string name="on_device_ai_import_done">Модель встановлено</string>
     <string name="on_device_ai_import_failed">Цей файл не є підтримуваним файлом моделі Gemma 4.</string>
     <string name="pref_on_device_ai_timeout">Ліміт часу для відповідей</string>
-    <string name="pref_on_device_ai_timeout_summary">%1$s. Після цього часу SandFly перестає чекати. «Описати, що на екрані» триває довше, ніж «Опис зображення».</string>
+    <string name="pref_on_device_ai_timeout_summary">%1$s. Після цього часу Meridian перестає чекати. «Описати, що на екрані» триває довше, ніж «Опис зображення».</string>
     <string name="on_device_ai_choose_timeout">Ліміт часу для відповідей</string>
     <plurals name="on_device_ai_timeout_minutes">
         <item quantity="one">%1$d хвилина</item>

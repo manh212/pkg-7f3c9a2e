@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -24,8 +24,8 @@ import com.google.android.accessibility.utils.SharedPreferencesUtils
 
 /**
  * Lets automation apps, such as Tasker or MacroDroid, turn notification speech on or off, stop a
- * notification being read, or have the notifications read. Each action is SandFly's app ID
- * followed by [ON], [OFF], [TOGGLE], [STOP] or [READ_ALL], sent as a broadcast to SandFly. Any
+ * notification being read, or have the notifications read. Each action is Meridian's app ID
+ * followed by [ON], [OFF], [TOGGLE], [STOP] or [READ_ALL], sent as a broadcast to Meridian. Any
  * app can send them, so they work only after the user allows automation apps.
  */
 class NotificationAutomationReceiver : BroadcastReceiver() {

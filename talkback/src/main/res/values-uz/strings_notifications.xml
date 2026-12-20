@@ -37,7 +37,7 @@
     <string name="notification_private_format_message">Shaxsiy bildirishnoma mazmuni oʻrniga aytiladi. Oʻrinbosarlar: {app}, {category} va {time}.</string>
     <string name="notification_category_voice">Ovoz</string>
     <string name="notification_voice_title">Ovoz</string>
-    <string name="notification_voice_sandfly">SandFlyning ovozi</string>
+    <string name="notification_voice_sandfly">Meridianning ovozi</string>
     <string name="notification_detect_language_title">Tilni aniqlash</string>
     <string name="notification_detect_language_summary">Har bir bildirishnomani u yozilgan tilda aytadi. Matndan nutqqa boʻlimida “Tilni avtomatik almashtirish” kerak.</string>
     <string name="notification_sound_before_title">Bildirishnomalardan oldin ovoz</string>
@@ -117,7 +117,7 @@
     <string name="notification_summary_newest_first_title">Avval eng yangilari</string>
     <string name="notification_summary_name_title">Sizning ismingiz</string>
     <string name="notification_summary_gap_title">Bildirishnomalar orasida pauza</string>
-    <string name="notification_summary_needs_sandfly">Bildirishnomalarni o‘qish uchun SandFly-ni yoqing</string>
+    <string name="notification_summary_needs_sandfly">Bildirishnomalarni o‘qish uchun Meridian-ni yoqing</string>
     <string name="notification_summary_no_access">Bildirishnomaga kirish o‘chirilgan</string>
     <string name="notification_summary_morning">Xayrli tong.</string>
     <string name="notification_summary_afternoon">Hayrli kun.</string>
@@ -246,7 +246,7 @@
     <string name="notification_time_end">Tugash</string>
     <string name="notification_time_days">Kunlar</string>
     <string name="notification_time_range"><xliff:g id="start" example="22:00">%1$s</xliff:g> dan <xliff:g id="end" example="07:00">%2$s</xliff:g> gacha</string>
-    <string name="notification_permission_needed">SandFly ushbu shart uchun bu ruxsatni talab qiladi</string>
+    <string name="notification_permission_needed">Meridian ushbu shart uchun bu ruxsatni talab qiladi</string>
     <string name="notification_cond_bluetooth"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> ulangan</string>
     <string name="notification_cond_bluetooth_not"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> ulanmagan</string>
     <string name="notification_cond_bluetooth_any">Bluetooth audio qurilmasi ulangan</string>
@@ -291,13 +291,13 @@
     <string name="notification_action_always_read">sokin soatlarda va bildirishnomalar oʻqilmaydigan boshqa vaqtlarda ham oʻqish</string>
     <string name="notification_action_voice">ovoz profili bilan oʻqish</string>
     <string name="notification_action_voice_value"><xliff:g id="profile" example="DECtalk">%1$s</xliff:g> bilan oʻqish</string>
-    <string name="notification_action_voice_sandfly">SandFly ovozi bilan oʻqish</string>
+    <string name="notification_action_voice_sandfly">Meridian ovozi bilan oʻqish</string>
     <string name="notification_voice_removed">Olib tashlangan ovoz profili</string>
     <string name="notification_action_format_value"><xliff:g id="format" example="{app}: {title}">%1$s</xliff:g> nutq formatidan foydalanish</string>
     <string name="notification_action_max_words_value"><xliff:g id="words" example="10 words">%1$s</xliff:g>gacha oʻqish</string>
     <string name="notification_off">Oʻchiq</string>
     <string name="notification_on">Yoniq</string>
-    <string name="notification_never_again">SandFly qayta ishga tushguncha</string>
+    <string name="notification_never_again">Meridian qayta ishga tushguncha</string>
     <string name="notification_percent"><xliff:g id="percent" example="100">%1$d</xliff:g>%%</string>
     <string name="notification_speech_tile_label">Bildirishnomalarni ovoz chiqarib o\'qish</string>
     <string name="notification_speech_now_on">Bildirishnomalarni ovoz chiqarib o‘qish yoqilgan</string>
@@ -308,8 +308,8 @@
     <string name="shortcut_read_last_notification">Oxirgi bildirishnomani qayta oʻqish</string>
     <string name="shortcut_stop_notification">Bildirishnomani oʻqishni toʻxtatish</string>
     <string name="notification_test_posting">5 soniyadan soʻng sinov bildirishnomasi keladi</string>
-    <string name="notification_test_not_allowed">Avval SandFly’ga bildirishnomalarni koʻrsatishga ruxsat bering</string>
-    <string name="notification_test_content_title">SandFly test</string>
+    <string name="notification_test_not_allowed">Avval Meridian’ga bildirishnomalarni koʻrsatishga ruxsat bering</string>
+    <string name="notification_test_content_title">Meridian test</string>
     <string name="notification_test_content_text">Bu bildirishnoma sozlamalaringiz boʻyicha oʻqiladigan sinov bildirishnomasi. 123456</string>
     <string name="notification_automation_on">Bildirishnomalarni oʻqishni yoqish</string>
     <string name="notification_automation_off">Bildirishnomalarni oʻqishni oʻchirish</string>

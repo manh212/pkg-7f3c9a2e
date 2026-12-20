@@ -28,13 +28,13 @@ public final class SystemActionPerformer {
   private static final int GLOBAL_ACTION_ACCESSIBILITY_ALL_APPS_LEGACY = 100;
 
   /**
-   * Opens the system's notification shade even when Backtalk's notification list takes the place
+   * Opens the system's notification shade even when Meridian's notification list takes the place
    * of {@link AccessibilityService#GLOBAL_ACTION_NOTIFICATIONS}. Not an Android action.
    */
   public static final int GLOBAL_ACTION_SYSTEM_NOTIFICATIONS = -4;
 
   /**
-   * Opens the system's quick settings even when SandFly's quick settings panel takes the place of
+   * Opens the system's quick settings even when Meridian's quick settings panel takes the place of
    * {@link AccessibilityService#GLOBAL_ACTION_QUICK_SETTINGS}. Not an Android action.
    */
   public static final int GLOBAL_ACTION_SYSTEM_QUICK_SETTINGS = -5;

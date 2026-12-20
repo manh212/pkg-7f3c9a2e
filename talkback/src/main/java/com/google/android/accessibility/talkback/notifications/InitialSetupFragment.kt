@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -40,7 +40,7 @@ import java.util.Locale
 
 /**
  * Initial setup: the language first, then the performance configuration, then every permission
- * SandFly stands on, one at a time. Choosing a language applies it at once and moves the walk
+ * Meridian stands on, one at a time. Choosing a language applies it at once and moves the walk
  * on by itself. A step the phone
  * already grants is passed over; dealing with a step — in the system's own dialog or settings
  * page — moves the walk on by itself when this screen comes back, so there is no button to press

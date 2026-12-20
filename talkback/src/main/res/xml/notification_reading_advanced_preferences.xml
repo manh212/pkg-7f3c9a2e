@@ -12,7 +12,7 @@
         android:summary="@string/notification_separate_digits_summary"
         android:title="@string/notification_separate_digits_title" />
     <ListPreference
-        android:defaultValue="3"
+        android:defaultValue="4"
         android:dependency="pref_notification_separate_digits"
         android:key="pref_notification_min_digits"
         android:summary="%s"

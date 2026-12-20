@@ -259,7 +259,6 @@ import com.google.android.accessibility.talkback.report.VerboseDiagnosticsLogger
 import com.google.android.accessibility.talkback.quicksettings.SystemPanelClicker;
 import com.google.android.accessibility.talkback.recognition.LiveRecognition;
 import com.google.android.accessibility.talkback.scripting.ScriptHost;
-import com.google.android.accessibility.talkback.scripting.ScriptHostFactory;
 import com.google.android.accessibility.talkback.scripting.ScriptServices;
 import com.google.android.accessibility.talkback.scripting.Scripts;
 import com.google.android.accessibility.talkback.selector.SelectorController;
@@ -1571,7 +1570,7 @@ public class TalkBackService extends AccessibilityServiceCompat
       onTouchExplorationScreenChanged(power != null && power.isInteractive());
     }
     com.google.android.accessibility.talkback.taskassistant.TaskAssistant.onAccessibilityEvent(event);
-    // Paused Backtalk drops events, except the end of a touch that started before the pause, so
+    // Paused Meridian drops events, except the end of a touch that started before the pause, so
     // that nothing still thinks a finger is down after resuming. Its feedback is dropped too.
     if (PauseController.isPaused()
         && event.getEventType() != AccessibilityEvent.TYPE_TOUCH_INTERACTION_END) {
@@ -1596,7 +1595,7 @@ public class TalkBackService extends AccessibilityServiceCompat
       markRootDirtyForDroppedEvent(event);
       return;
     }
-    // Android says that the shell pasted from the clipboard each time SandFly reads a copy through
+    // Android says that the shell pasted from the clipboard each time Meridian reads a copy through
     // Shizuku for the clipboard history.
     if (ShizukuClipboard.isReadToast(event)) {
       return;
@@ -2105,7 +2104,7 @@ public class TalkBackService extends AccessibilityServiceCompat
       }
     }
     if (pauseController != null) {
-      // While paused, keys pass to apps except the ones that resume Backtalk.
+      // While paused, keys pass to apps except the ones that resume Meridian.
       Boolean handled = pauseController.onKeyEvent(keyEvent);
       if (handled != null) {
         return handled;
@@ -2506,7 +2505,7 @@ public class TalkBackService extends AccessibilityServiceCompat
    * Changes the volume a step and says the new volume as a percent, right away: the
    * accessibility volume while a finger is on the screen, the media volume otherwise. No system
    * volume panel is shown. Used for the contextual volume actions, from a gesture or from a
-   * volume key SandFly manages.
+   * volume key Meridian manages.
    */
   public void adjustContextualVolume(boolean increase) {
     adjustContextualVolume(increase, isTouchInteracting());
@@ -2930,7 +2929,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     return geminiActor;
   }
 
-  /** Returns the controller that pauses and resumes Backtalk, or null before initialization. */
+  /** Returns the controller that pauses and resumes Meridian, or null before initialization. */
   public @Nullable PauseController getPauseController() {
     return pauseController;
   }
@@ -2989,7 +2988,7 @@ public class TalkBackService extends AccessibilityServiceCompat
 
   /**
    * Returns the mis-triggering recovery controller, or null before the service is connected.
-   * Settings screens can resume in that time, such as when they are opened as SandFly restarts.
+   * Settings screens can resume in that time, such as when they are opened as Meridian restarts.
    */
   public @Nullable TalkBackExitController getTalkBackExitController() {
     if (talkBackExitController == null) {
@@ -3281,7 +3280,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     if (SandflyAi.getFeatures() != null) {
       SandflyAi.getFeatures().onServiceConnected(this);
     }
-    // Turns Backtalk under its old app ID off, before this one says it is on.
+    // Turns Meridian under its old app ID off, before this one says it is on.
     AppIdHandOver.onServiceConnected(this, () -> {});
 
     compositor.handleEvent(Compositor.EVENT_SPOKEN_FEEDBACK_ON, talkbackOnEventId);
@@ -3381,7 +3380,7 @@ public class TalkBackService extends AccessibilityServiceCompat
   }
 
   /**
-   * Keeps the volume monitor from announcing a volume change that SandFly made and has spoken
+   * Keeps the volume monitor from announcing a volume change that Meridian made and has spoken
    * itself, such as in its quick settings panel.
    */
   public void ignoreSelfVolumeChange(int streamType) {
@@ -4799,7 +4798,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     }
 
     // The saved reading order holds nodes, which would outlive the service and could be reused,
-    // stale, when Backtalk is turned on again.
+    // stale, when Meridian is turned on again.
     ConcurrentNodeQueries.shutdown();
     AsyncTraversalOrder.cancel();
     TraversalTreeCache.setOrderClearedListener(null);
@@ -5710,7 +5709,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     }
   }
 
-  /** Turns off, or back on, what pausing Backtalk turns off besides events and feedback. */
+  /** Turns off, or back on, what pausing Meridian turns off besides events and feedback. */
   private void onPauseChanged(boolean paused) {
     com.google.android.accessibility.talkback.taskassistant.AssistantAvailability.changed(this);
     paused = paused || yieldingToOtherScreenReader;
@@ -5983,7 +5982,6 @@ public class TalkBackService extends AccessibilityServiceCompat
         .putBoolean(getString(R.string.pref_auto_image_description_key), false)
         .putBoolean(getString(R.string.pref_auto_text_recognition_key), false)
         .putBoolean(getString(R.string.pref_auto_on_devices_image_description_key), false)
-        .putBoolean(getString(R.string.pref_detailed_image_description_key), false)
         .putBoolean(marker, true)
         .apply();
   }
@@ -6464,7 +6462,7 @@ public class TalkBackService extends AccessibilityServiceCompat
 
   /**
    * Runs onUnlockedBootCompleted() as soon as the user is unlocked. BOOT_COMPLETED comes after the
-   * rest of the boot's broadcasts, many seconds later on a slow device, and until then Backtalk
+   * rest of the boot's broadcasts, many seconds later on a slow device, and until then Meridian
    * speaks with the engine it could use while locked instead of the user's own.
    */
   private void checkUnlockedBoot() {
@@ -6549,8 +6547,8 @@ public class TalkBackService extends AccessibilityServiceCompat
           return kotlin.Unit.INSTANCE;
         },
         () -> speechController.isSpeaking(),
-        // What silences SandFly's own speech silences the notification voice too, and nothing is
-        // said while SandFly is paused.
+        // What silences Meridian's own speech silences the notification voice too, and nothing is
+        // said while Meridian is paused.
         (overMedia, duringCalls) ->
             !isServiceActive()
                 || yieldingToOtherScreenReader
@@ -6611,26 +6609,11 @@ public class TalkBackService extends AccessibilityServiceCompat
       NotificationListService.onSandFlyStarted(this);
       com.google.android.accessibility.talkback.recognition.LotteryCheckReceiver.rescheduleAllPending(this);
     }
-    if (scriptHost != null || pipeline == null || !UserManagerCompat.isUserUnlocked(this)) {
-      return;
-    }
-    scriptHost =
-        ScriptHostFactory.create(
-            this,
-            pipeline.getFeedbackReturner(),
-            () -> {
-              if (pauseController != null) {
-                pauseController.resume();
-              }
-            },
-            new ScriptServicesImpl());
-    Scripts.setHost(scriptHost);
-    if (scriptHost != null) {
-      scriptHost.onPausedChanged(PauseController.isPaused());
-    }
+    // Scripts have been removed in favor of the App Store.
+    Scripts.setHost(null);
   }
 
-  /** What scripts reach in SandFly beyond feedback. */
+  /** What scripts reach in Meridian beyond feedback. */
   private class ScriptServicesImpl implements ScriptServices {
     @Override
     public boolean runCommand(String value) {

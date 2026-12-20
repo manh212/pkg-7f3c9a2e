@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -40,7 +40,7 @@ final class YouTubeCollapseScript extends CollapseScript {
   /**
    * Wording of the overflow button's description as recorded from YouTube's own live
    * trees: "Action menu for &lt;title&gt;", in Vietnamese "Trình đơn thao tác cho
-   * &lt;tiêu đề&gt;". These are YouTube's words, not SandFly strings; the match is by
+   * &lt;tiêu đề&gt;". These are YouTube's words, not Meridian strings; the match is by
    * prefix because the video title follows.
    */
   private static final String[] MENU_DESCRIPTION_PREFIXES = {

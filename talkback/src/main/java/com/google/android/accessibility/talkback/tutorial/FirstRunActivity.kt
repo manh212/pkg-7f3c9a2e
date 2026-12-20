@@ -30,25 +30,21 @@ class FirstRunActivity : AppCompatActivity() {
     continueButton = findViewById(R.id.first_run_continue)
     yesButton = findViewById(R.id.first_run_yes)
     noButton = findViewById(R.id.first_run_no)
-    continueButton.setOnClickListener { maybeShowVoicePrompt() }
+    continueButton.visibility = View.GONE
     yesButton.setOnClickListener { if (voiceStep) answerVoicePrompt(true) else acceptTutorial() }
     noButton.setOnClickListener { if (voiceStep) answerVoicePrompt(false) else declineTutorial() }
     onBackPressedDispatcher.addCallback(
       this,
       object : OnBackPressedCallback(true) {
         override fun handleOnBackPressed() {
-          if (questionStep || voiceStep) {
-            showIntro()
-          } else {
-            declineTutorial()
-          }
+          declineTutorial()
         }
       },
     )
     when {
       savedInstanceState?.getBoolean(KEY_VOICE, false) == true -> showVoicePrompt()
       savedInstanceState?.getBoolean(KEY_QUESTION, false) == true -> showQuestion()
-      else -> showIntro()
+      else -> maybeShowVoicePrompt()
     }
   }
 
@@ -56,18 +52,6 @@ class FirstRunActivity : AppCompatActivity() {
     super.onSaveInstanceState(outState)
     outState.putBoolean(KEY_QUESTION, questionStep)
     outState.putBoolean(KEY_VOICE, voiceStep)
-  }
-
-  private fun showIntro() {
-    questionStep = false
-    voiceStep = false
-    titleView.setText(R.string.meridian_intro_title)
-    messageView.setText(R.string.meridian_intro)
-    messageView.visibility = View.VISIBLE
-    continueButton.visibility = View.VISIBLE
-    yesButton.visibility = View.GONE
-    noButton.visibility = View.GONE
-    titleView.post { titleView.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null) }
   }
 
   private fun maybeShowVoicePrompt() {

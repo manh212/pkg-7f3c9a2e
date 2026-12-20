@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <resources xmlns:tools="http://schemas.android.com/tools" xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
-  <string name="talkback_service_description">開啟 SandFly 後，當中的「互動朗讀」功能可讓您在使用裝置時不必看著螢幕。對視障和低視能人士而言，這項功能相當實用。\n\n如何使用 SandFly 瀏覽畫面：\n• 向右或向左滑動即可在項目之間移動\n• 輕觸兩下即可開啟項目\n• 用兩指拖曳即可捲動畫面\n\n如何停用 SandFly：\n• 輕觸切換鈕，按鈕會隨即顯示外框。接著輕觸兩下切換鈕。\n• 輕觸確認訊息上的「確定」，然後再輕觸兩下「確定」。</string>
-  <string name="talkback_service_html_description"><![CDATA[開啟 SandFly 後，系統會提供互動朗讀內容，讓你不用看螢幕也能操作裝置。如果使用者無法正常查看或難以看清螢幕，就非常適合使用 SandFly。<br><br><b>如何使用 SandFly</b><br>• 向右或向左滑動可在項目之間移動<br>• 輕觸兩下可啟動項目<br>• 用 2 指拖曳可捲動畫面<br><b>如何關閉 SandFly</b><br>1. 在「設定」中輕觸「使用 SandFly」<b></b>，畫面上會出現外框，這時請輕觸兩下。<br>2. 輕觸確認訊息上的「停止」<b></b>，畫面上會出現外框，這時請輕觸兩下。]]></string>
+  <string name="talkback_service_description">開啟 Meridian 後，當中的「互動朗讀」功能可讓您在使用裝置時不必看著螢幕。對視障和低視能人士而言，這項功能相當實用。\n\n如何使用 Meridian 瀏覽畫面：\n• 向右或向左滑動即可在項目之間移動\n• 輕觸兩下即可開啟項目\n• 用兩指拖曳即可捲動畫面\n\n如何停用 Meridian：\n• 輕觸切換鈕，按鈕會隨即顯示外框。接著輕觸兩下切換鈕。\n• 輕觸確認訊息上的「確定」，然後再輕觸兩下「確定」。</string>
+  <string name="talkback_service_html_description"><![CDATA[開啟 Meridian 後，系統會提供互動朗讀內容，讓你不用看螢幕也能操作裝置。如果使用者無法正常查看或難以看清螢幕，就非常適合使用 Meridian。<br><br><b>如何使用 Meridian</b><br>• 向右或向左滑動可在項目之間移動<br>• 輕觸兩下可啟動項目<br>• 用 2 指拖曳可捲動畫面<br><b>如何關閉 Meridian</b><br>1. 在「設定」中輕觸「使用 Meridian」<b></b>，畫面上會出現外框，這時請輕觸兩下。<br>2. 輕觸確認訊息上的「停止」<b></b>，畫面上會出現外框，這時請輕觸兩下。]]></string>
   <string name="talkback_service_summary">使用螢幕閱讀器朗讀內容</string>
-  <string name="talkback_preferences_title">SandFly 設定</string>
+  <string name="talkback_preferences_title">Meridian 設定</string>
   <string name="tts_preferences_title">文字轉語音</string>
   <string name="language_options">語言</string>
   <string name="spoken_language">使用的語言</string>
@@ -13,7 +13,7 @@
   <string name="label_manager_summary_title">管理自訂標籤</string>
   <string name="label_manager_package_title">管理 %1$s 的標籤</string>
   <string name="manage_label">管理標籤</string>
-  <string name="label_manager_no_packages_message">目前沒有任何自訂標籤\n\n<b>如何建立自訂標籤</b>\n找出未建立標籤的圖片，然後透過 SandFly 選單新增標籤</string>
+  <string name="label_manager_no_packages_message">目前沒有任何自訂標籤\n\n<b>如何建立自訂標籤</b>\n找出未建立標籤的圖片，然後透過 Meridian 選單新增標籤</string>
   <string name="label_manager_timestamp_text">上次修改時間：%1$s</string>
   <string name="search_mode_cancel">已取消搜尋。</string>
   <string name="notification_type_status_started">開始時間</string>
@@ -69,7 +69,7 @@
   <string name="summary_pref_allow_frequent_content_change_announcement">包括下載、依照行車路線等進度。如果關閉這項功能，系統仍會朗讀進度，只是頻率較低。</string>
   <string name="title_pref_explore_by_touch">輕觸探索</string>
   <string name="title_pref_category_controls">控制項</string>
-  <string name="title_pref_category_reduce_latency_summary">這些設定可讓 SandFly 在你輕觸螢幕後更快回應</string>
+  <string name="title_pref_category_reduce_latency_summary">這些設定可讓 Meridian 在你輕觸螢幕後更快回應</string>
   <string name="reset_latency_settings_title">重設所有延遲設定</string>
   <string name="title_pref_single_tap">輕觸一下即可啟用</string>
   <string name="summary_pref_single_tap">輕觸一下焦點項目即可啟用，比輕觸兩下更快速。</string>
@@ -77,7 +77,7 @@
   <string name="pref_punctuation_title">朗讀標點和符號</string>
   <string name="title_pref_category_manage_gestures">手勢</string>
   <string name="title_pref_manage_labels">自訂標籤</string>
-  <string name="title_pref_category_context_menu">SandFly 選單</string>
+  <string name="title_pref_category_context_menu">Meridian 選單</string>
   <string name="title_pref_category_selector_menu">朗讀控制項</string>
   <string name="title_pref_category_navigation_menu">編輯導覽選項</string>
   <string name="title_pref_manage_keyboard_shortcuts">鍵盤快速鍵</string>
@@ -87,7 +87,7 @@
   <string name="title_pref_show_tos">服務條款</string>
   <string name="title_pref_show_privacy_policy">隱私權政策</string>
   <string name="title_pref_category_fingerprint_touch_shortcuts">指紋手勢</string>
-  <string name="title_pref_category_tutorial">SandFly 教學課程</string>
+  <string name="title_pref_category_tutorial">Meridian 教學課程</string>
   <string name="title_pref_category_help_no_tutorial">說明</string>
   <string name="title_pref_advanced_settings">進階設定</string>
   <string name="reset_gesture_settings_title">重設手勢設定</string>
@@ -105,7 +105,7 @@
   <string name="pref_verbosity_preset_change">已將詳細程度設為%1$s。</string>
   <string name="pref_gesture_set_entry_0">0</string>
   <string name="pref_gesture_set_entry_1">1</string>
-  <string name="keycombo_keymap_changes_instruction_title">更新 SandFly 按鍵對應配置</string>
+  <string name="keycombo_keymap_changes_instruction_title">更新 Meridian 按鍵對應配置</string>
   <string name="keycombo_keymap_changes_activity_content">如要繼續使用鍵盤快速鍵，請前往「設定」，從傳統按鍵對應配置切換至預設按鍵對應配置。
       &lt;br&gt;&lt;br&gt;&lt;b&gt;預設按鍵對應配置有何差異？&lt;/b&gt;
       &lt;br&gt;&lt;br&gt;&lt;ul&gt;&lt;li&gt;提供更多導覽和網頁導覽動作。&lt;/li&gt;
@@ -116,9 +116,9 @@
   <string name="keycombo_new_keymap_notification_dialog_negative_button">設定</string>
   <string name="keycombo_new_keymap_notification_dialog_neutral_button">瞭解詳情</string>
   <string name="keycombo_new_keymap_notification_dialog_title_for_classic_keymap">不再支援傳統按鍵對應配置</string>
-  <string name="keycombo_new_keymap_notification_dialog_message_for_classic_keymap">你現在使用的是 SandFly 預設按鍵對應配置。我們目前已推出全新強化版按鍵對應配置，可支援多個新指令。詳情請參閱說明中心，或前往「設定」直接改用全新按鍵對應配置。</string>
+  <string name="keycombo_new_keymap_notification_dialog_message_for_classic_keymap">你現在使用的是 Meridian 預設按鍵對應配置。我們目前已推出全新強化版按鍵對應配置，可支援多個新指令。詳情請參閱說明中心，或前往「設定」直接改用全新按鍵對應配置。</string>
   <string name="keycombo_new_keymap_notification_dialog_title_for_default_keymap">有新的按鍵對應配置</string>
-  <string name="keycombo_new_keymap_notification_dialog_message_for_default_keymap">全新 SandFly 強化版按鍵對應配置支援多個新指令。詳情請參閱說明中心，或前往「設定」直接改用全新按鍵對應配置。</string>
+  <string name="keycombo_new_keymap_notification_dialog_message_for_default_keymap">全新 Meridian 強化版按鍵對應配置支援多個新指令。詳情請參閱說明中心，或前往「設定」直接改用全新按鍵對應配置。</string>
   <string name="keycombo_warning_content_description">進一步瞭解輔助鍵</string>
   <string name="keycombo_menu_category_select_keymap">按鍵對應配置</string>
   <string name="keycombo_menu_select_keymap">選擇按鍵對應配置</string>
@@ -126,7 +126,7 @@
   <string name="keycombo_menu_view_system_keyboard_shortcuts">查看系統鍵盤快速鍵</string>
   <string name="keycombo_menu_choose_trigger_modifier">選擇輔助鍵</string>
   <string name="keycombo_menu_alert_title_trigger_modifier">要使用「%1$s」鍵做為輔助鍵嗎？</string>
-  <string name="keycombo_menu_alert_message_trigger_modifier">SandFly 目前使用的輔助鍵是「<xliff:g id="current_trigger_modifier" example="Alt">%1$s</xliff:g>」鍵。</string>
+  <string name="keycombo_menu_alert_message_trigger_modifier">Meridian 目前使用的輔助鍵是「<xliff:g id="current_trigger_modifier" example="Alt">%1$s</xliff:g>」鍵。</string>
   <string name="keycombo_menu_alert_button_trigger_modifier">使用「%1$s」鍵</string>
   <string name="keycombo_menu_announce_new_trigger_modifier">輔助鍵已變更為「%1$s」。</string>
   <string name="keycombo_menu_announce_active_keymap">%1$s現已啟用。</string>
@@ -182,12 +182,12 @@
   <string name="keycombo_menu_other_show_link_list">顯示連結清單</string>
   <string name="keycombo_menu_other_show_control_list">顯示控制選項清單</string>
   <string name="keycombo_menu_other_show_table_list">顯示表格清單</string>
-  <string name="keycombo_menu_other_talkback_context_menu">顯示SandFly選單</string>
+  <string name="keycombo_menu_other_talkback_context_menu">顯示Meridian選單</string>
   <string name="keycombo_menu_other_custom_actions">顯示動作</string>
   <string name="keycombo_menu_other_language_options">顯示已安裝的語言</string>
   <string name="keycombo_menu_other_copy_last_spoken_phrase">複製系統最後唸出的詞組</string>
   <string name="keycombo_menu_other_open_tts_settings">開啟文字轉語音設定</string>
-  <string name="keycombo_menu_other_open_talkback_settings">開啟 SandFly 設定</string>
+  <string name="keycombo_menu_other_open_talkback_settings">開啟 Meridian 設定</string>
   <string name="keycombo_menu_other_cycle_typing_echo">切換輸入語音</string>
   <string name="keycombo_menu_other_show_keyboard_shortcuts_dialog">顯示鍵盤快速鍵清單</string>
   <string name="keycombo_menu_category_web">網頁導覽動作</string>
@@ -286,7 +286,7 @@
   <string name="pref_node_desc_order_title">項目詳細資料的順序</string>
   <string name="pref_time_feedback_format_title">時間格式</string>
   <string name="title_pref_latency_reduction">縮短延遲時間</string>
-  <string name="talkback_latency_reduction_summary">讓 SandFly 在你輕觸螢幕後更快回應</string>
+  <string name="talkback_latency_reduction_summary">讓 Meridian 在你輕觸螢幕後更快回應</string>
   <string name="summary_pref_intonation">以較高的音調讀出刪除的字母</string>
   <string name="title_pref_speech_footer">若要從任何螢幕變更輔助功能音量，請用 1 根手指按住螢幕，然後按音量增大或音量降低鍵。</string>
   <string name="title_pref_vibration">震動回饋</string>
@@ -308,11 +308,11 @@
   <string name="title_pref_log_overlay">啟用偵錯記錄重疊顯示</string>
   <string name="title_pref_typing_confirmation">打字方法</string>
   <string name="title_pref_typing_long_tap_duration">輸入時的按住延遲時間</string>
-  <string name="message_pref_touch_explore_latency">延遲越短，SandFly 在你觸碰鍵盤後就會越快開始朗讀。\n\n選擇延遲</string>
+  <string name="message_pref_touch_explore_latency">延遲越短，Meridian 在你觸碰鍵盤後就會越快開始朗讀。\n\n選擇延遲</string>
   <string name="title_pref_auto_image_captioning">自動描述</string>
   <string name="title_pref_gemini_settings">Gemini 設定</string>
   <string name="title_pref_gemini_enabled">Gemini 語音指令</string>
-  <string name="title_pref_category_automatic_description_summary">在 SandFly 選單中選取「描述圖片」，即可取得詳細的 AI 圖片描述。\n\n將焦點移到圖片或圖示時，系統也會自動提供描述。自動描述功能不必連上網路也能使用。</string>
+  <string name="title_pref_category_automatic_description_summary">在 Meridian 選單中選取「描述圖片」，即可取得詳細的 AI 圖片描述。\n\n將焦點移到圖片或圖示時，系統也會自動提供描述。自動描述功能不必連上網路也能使用。</string>
   <string name="title_pref_icon_detection">自動描述圖示</string>
   <string name="title_pref_image_description">自動描述圖片</string>
   <string name="title_pref_text_recognition">自動描述圖片中的文字</string>
@@ -344,8 +344,8 @@
   <string name="summary_pref_gemini_support_disabled">Gemini 已停用</string>
   <string name="screen_dimmed">螢幕畫面已隱藏</string>
   <string name="screen_brightness_restored">已重新顯示螢幕畫面</string>
-  <string name="screen_dimming_exit_instruction_line1">SandFly 無障礙服務已隱藏螢幕畫面</string>
-  <string name="screen_dimming_exit_instruction_line2">如要變更這項設定，請<xliff:g id="gesture" example="tap with 3 fingers">%1$s</xliff:g>開啟 SandFly 選單，然後選取「<xliff:g id="menu item" example="show screen">%2$s</xliff:g>」，再輕觸兩下。</string>
+  <string name="screen_dimming_exit_instruction_line1">Meridian 無障礙服務已隱藏螢幕畫面</string>
+  <string name="screen_dimming_exit_instruction_line2">如要變更這項設定，請<xliff:g id="gesture" example="tap with 3 fingers">%1$s</xliff:g>開啟 Meridian 選單，然後選取「<xliff:g id="menu item" example="show screen">%2$s</xliff:g>」，再輕觸兩下。</string>
   <string name="shortcut_title_basic_navigation">基本操作</string>
   <string name="shortcut_title_system_actions">系統動作</string>
   <string name="shortcut_title_reading_control">朗讀</string>
@@ -373,7 +373,7 @@
   <string name="shortcut_notifications">通知</string>
   <string name="shortcut_quick_settings">快速設定</string>
   <string name="shortcut_show_custom_actions">顯示自訂動作</string>
-  <string name="shortcut_talkback_breakout">開啟 SandFly 選單</string>
+  <string name="shortcut_talkback_breakout">開啟 Meridian 選單</string>
   <string name="shortcut_pause_or_resume_feedback">暫停或繼續唸出內容</string>
   <string name="shortcut_toggle_voice_feedback">開啟或關閉語音功能</string>
   <string name="shortcut_read_from_top">從頂端開始朗讀</string>
@@ -387,10 +387,10 @@
   <string name="shortcut_perform_click_action">啟用</string>
   <string name="shortcut_perform_double_click_action">按兩下</string>
   <string name="shortcut_perform_long_click_action">按住</string>
-  <string name="talkback_menu_title">SandFly 選單</string>
+  <string name="talkback_menu_title">Meridian 選單</string>
   <string name="talkback_menu_close_button_text">@string/close_string</string>
   <string name="talkback_menu_more_options_text">完成設定或解鎖裝置，即可使用更多選單選項</string>
-  <string name="talkback_menu_title_content_description">SandFly 選單。向右滑動可瀏覽 SandFly 選單的選項。\n\n在螢幕邊緣用 2 指向左或向右滑動即可返回教學課程。</string>
+  <string name="talkback_menu_title_content_description">Meridian 選單。向右滑動可瀏覽 Meridian 選單的選項。\n\n在螢幕邊緣用 2 指向左或向右滑動即可返回教學課程。</string>
   <string name="shortcut_show_language_options">變更使用的語言</string>
   <string name="shortcut_select_next_setting">下一個朗讀控制項</string>
   <string name="shortcut_select_previous_setting">上一個朗讀控制項</string>
@@ -464,7 +464,7 @@
   <string name="title_show_screen_search">螢幕即時搜尋</string>
   <string name="title_show_voice_commands">語音指令</string>
   <string name="title_show_keyboard_shortcuts">鍵盤快速鍵</string>
-  <string name="talkback_show_talkback_settings">SandFly 設定</string>
+  <string name="talkback_show_talkback_settings">Meridian 設定</string>
   <string name="title_granularity_default">預設導覽</string>
   <string name="title_action_dismiss">關閉</string>
   <string name="title_action_expand">展開</string>
@@ -482,15 +482,15 @@
   <string name="summary_granularity">依字元、字詞、行和其他單位讀出文字</string>
   <string name="summary_read_from_top">從頂端開始朗讀畫面上的所有項目</string>
   <string name="summary_read_from_current">從焦點項目開始朗讀畫面上的所有項目</string>
-  <string name="summary_copy_last_spoken_phrase">將 SandFly 最後唸出的詞組複製到剪貼簿，方便你貼上文字</string>
-  <string name="summary_spell_last_spoken_phrase">拼出 SandFly 最後唸出的詞組</string>
-  <string name="summary_repeat_last_spoken_phrase">再聽一次 SandFly 最後唸出的詞組</string>
+  <string name="summary_copy_last_spoken_phrase">將 Meridian 最後唸出的詞組複製到剪貼簿，方便你貼上文字</string>
+  <string name="summary_spell_last_spoken_phrase">拼出 Meridian 最後唸出的詞組</string>
+  <string name="summary_repeat_last_spoken_phrase">再聽一次 Meridian 最後唸出的詞組</string>
   <string name="summary_perform_screen_search">輸入搜尋字詞，以便在畫面上找出該文字</string>
-  <string name="summary_voice_commands">透過語音控制 SandFly</string>
+  <string name="summary_voice_commands">透過語音控制 Meridian</string>
   <string name="summary_show_hide_screen">隱藏螢幕，讓公共場合的其他人無法看到螢幕畫面。如果已隱藏螢幕，則可將螢幕恢復成正常狀態。</string>
   <string name="summary_control_speak_time">設定開啟螢幕時是否朗讀時間</string>
   <string name="summary_show_keyboard_shortcuts_preferences">開啟鍵盤快速鍵清單</string>
-  <string name="summary_talkback_preferences">開啟 SandFly 設定</string>
+  <string name="summary_talkback_preferences">開啟 Meridian 設定</string>
   <string name="summary_system_actions">前往 [所有應用程式] 和 [快速設定]</string>
   <string name="summary_tts_settings">開啟文字轉語音設定</string>
   <string name="not_editable">無法編輯</string>
@@ -530,21 +530,21 @@
   <string name="summary_row">在表格的列之間跳轉</string>
   <string name="summary_column">在表格的欄之間跳轉</string>
   <string name="summary_granularity_default">一次朗讀一個項目</string>
-  <string name="summary_speech_rate">變更 SandFly 語速</string>
+  <string name="summary_speech_rate">變更 Meridian 語速</string>
   <string name="summary_selector_menu_verbosity">變更是否要朗讀按鍵、使用提示和其他資訊</string>
   <string name="summary_selector_menu_punctuation">變更系統是否要朗讀標點和符號</string>
   <string name="summary_language">從可用的文字轉語音語言中選擇要變更的朗讀語言</string>
   <string name="summary_sound_feedback">透過音效確認瀏覽操作，例如藉由嗶聲確認某項動作</string>
   <string name="summary_vibration_feedback">透過震動確認動作，例如選取某個項目。這項設定不會影響應用程式或系統發出的震動。</string>
   <string name="summary_hide_screen">隱藏畫面，不讓人窺視</string>
-  <string name="summary_audio_ducking">當 SandFly 朗讀時，調低正在播放的其他音訊音量</string>
+  <string name="summary_audio_ducking">當 Meridian 朗讀時，調低正在播放的其他音訊音量</string>
   <string name="summary_support_scroll_seq">向前或向後捲動</string>
   <string name="summary_support_change_a11y_volume">調高或調低無障礙工具音量</string>
   <string name="summary_screen_overview">按下動作按鈕生成畫面摘要</string>
   <string name="summary_screen_overview_no_actions">聽取畫面內容摘要</string>
   <string name="summary_image_caption">朗讀所選圖片內的文字和圖示</string>
   <string name="summary_typo_suggestions">游標移到錯字上即顯示</string>
-  <string name="summary_cache_keyboard_keys">SandFly 會預先載入朗讀內容，縮短輸入內容時的延遲時間</string>
+  <string name="summary_cache_keyboard_keys">Meridian 會預先載入朗讀內容，縮短輸入內容時的延遲時間</string>
   <string name="summary_cache_keyboard_keys_disabled">透過 Google 文字轉語音技術使用這項功能</string>
   <string name="title_pref_shortcut_up">向上滑動</string>
   <string name="title_pref_shortcut_up_xr">將非慣用手的掌心朝向自己，雙指捏住並向上滑動</string>
@@ -644,7 +644,7 @@
   <string name="label_dialog_text">請輸入這個元素的標籤文字\n內部檢視名稱：%1$s</string>
   <string name="label_dialog_edit_hint">標籤文字</string>
   <string name="label_import">匯入自訂標籤</string>
-  <string name="label_import_dialog_title">將自訂標籤匯入 SandFly</string>
+  <string name="label_import_dialog_title">將自訂標籤匯入 Meridian</string>
   <string name="label_import_dialog_message">請選擇在發生衝突的情況下，要覆寫還是略過現有標籤</string>
   <string name="label_import_dialog_skip">略過</string>
   <string name="label_import_dialog_override">覆寫</string>
@@ -657,7 +657,7 @@
   <string name="label_choose_app_to_import">選擇用於匯入標籤的應用程式：</string>
   <string name="label_choose_app_to_export">選擇應用程式以匯出標籤：</string>
   <string name="dialog_title_dim_screen">要隱藏螢幕畫面嗎？</string>
-  <string name="dialog_message_dim_screen">這麼做會關閉螢幕，可保護你的隱私。畫面仍可能會顯示某些內容，例如重新開啟螢幕的訊息或 SandFly 等無障礙功能的選單。</string>
+  <string name="dialog_message_dim_screen">這麼做會關閉螢幕，可保護你的隱私。畫面仍可能會顯示某些內容，例如重新開啟螢幕的訊息或 Meridian 等無障礙功能的選單。</string>
   <string name="button_disable_all_events">全部停用</string>
   <string name="button_enable_all_events">全部啟用</string>
   <string name="dialog_title_disable_exploration">停用輕觸探索？</string>
@@ -674,7 +674,7 @@
   <string name="dialog_title_diagnosis_mode">要啟用診斷模式嗎？</string>
   <string name="dialog_message_diagnosis_mode">開啟診斷模式可協助偵錯。為了將螢幕內容擷取到系統記錄，診斷模式會覆寫 4 指輕觸的手勢。請注意，螢幕內容可能包含個人資訊。\n\n 要啟用診斷模式嗎？</string>
   <string name="title_request_phone_permission">要授予電話存取權嗎？</string>
-  <string name="message_request_phone_permission">這可讓 SandFly 減少通話期間的通知次數</string>
+  <string name="message_request_phone_permission">這可讓 Meridian 減少通話期間的通知次數</string>
   <string name="continue_button">繼續</string>
   <string name="links">連結</string>
   <string name="start_of_page">沒有上一個%1$s</string>
@@ -729,7 +729,7 @@
   <string name="title_pref_selector_audio_focus">降低其他應用程式音量</string>
   <string name="title_pref_support_scroll_seq">捲動</string>
   <string name="title_pref_a11y_volume">無障礙工具音量</string>
-  <string name="message_pref_touch_focus_latency">延遲越短，SandFly 在你觸碰螢幕後就會越快開始朗讀</string>
+  <string name="message_pref_touch_focus_latency">延遲越短，Meridian 在你觸碰螢幕後就會越快開始朗讀</string>
   <string name="message_pref_typing_method_prefix">如要盡可能縮短輸入延遲時間，請選擇「用手指按住任何要選取的鍵，然後放開」</string>
   <string name="title_pref_talkback_speech_rate">語音速率</string>
   <string name="title_pref_selector_adjustable_widget_slider">調整滑桿</string>
@@ -758,13 +758,13 @@
   <string name="msg_matches_found">{matches,plural, =0{這個畫面上沒有相符的項目}=1{# 個相符的項目}other{# 個相符的項目}}</string>
   <string name="msg_no_matches">這個畫面未顯示相符的結果</string>
   <string name="dialog_title_continuous_reading_mode">「持續朗讀」模式的運作方式</string>
-  <string name="dialog_message_continuous_reading_mode">選取「從頂端開始朗讀」或「從焦點所在項目開始朗讀」後，還是能在系統朗讀文字內容時移到上一個或下一個項目，輕鬆返回或略過內容。\n\n如要在 SandFly 朗讀時調整音量，請按下調高音量或調低音量鍵。</string>
+  <string name="dialog_message_continuous_reading_mode">選取「從頂端開始朗讀」或「從焦點所在項目開始朗讀」後，還是能在系統朗讀文字內容時移到上一個或下一個項目，輕鬆返回或略過內容。\n\n如要在 Meridian 朗讀時調整音量，請按下調高音量或調低音量鍵。</string>
   <string name="always_show_this_message_label">一律顯示這則訊息</string>
-  <string name="dialog_title_voice_commands">使用語音指令控制 SandFly</string>
-  <string name="dialog_message_voice_commands">你可以試試以下指令：\n\n• 複製\n• 從焦點所在項目開始朗讀\n• 尋找「儲存」\n• 朗讀「加快速度」\n• SandFly 設定\n\n說出「<xliff:g example="help" id="voice_help_cmd">%1$s</xliff:g>」即可查看所有語音指令的清單</string>
+  <string name="dialog_title_voice_commands">使用語音指令控制 Meridian</string>
+  <string name="dialog_message_voice_commands">你可以試試以下指令：\n\n• 複製\n• 從焦點所在項目開始朗讀\n• 尋找「儲存」\n• 朗讀「加快速度」\n• Meridian 設定\n\n說出「<xliff:g example="help" id="voice_help_cmd">%1$s</xliff:g>」即可查看所有語音指令的清單</string>
   <string name="start_voice_command">使用語音指令</string>
-  <string name="dialog_title_pass_through_mode">略過 SandFly 手勢，使用系統手勢</string>
-  <string name="dialog_message_pass_through_mode">聽見音效後，你就可以使用 SandFly 不支援的系統手勢。這就是所謂的暫時跳出手勢。</string>
+  <string name="dialog_title_pass_through_mode">略過 Meridian 手勢，使用系統手勢</string>
+  <string name="dialog_message_pass_through_mode">聽見音效後，你就可以使用 Meridian 不支援的系統手勢。這就是所謂的暫時跳出手勢。</string>
   <string name="dialog_title_voice_input_download">更新 Gboard 即可使用語音輸入功能</string>
   <string name="dialog_message_voice_input_download">現在只要在 Gboard 啟用時用 2 指輕觸兩下，就能開啟語音輸入功能。如要使用這個手勢，請將 Gboard 更新到最新版本。</string>
   <string name="label_update_gboard">前往 Google Play 更新</string>
@@ -777,7 +777,7 @@
   <string name="screen_search_hint_type_search_controls">搜尋控制選項</string>
   <string name="screen_search_hint_type_search_tables">搜尋表格</string>
   <string name="talkback_notification_channel_name">@string/talkback_label</string>
-  <string name="talkback_notification_channel_description">SandFly 通知管道</string>
+  <string name="talkback_notification_channel_description">Meridian 通知管道</string>
   <string name="speech_pitch_maximum">最高語音音調</string>
   <string name="speech_pitch_minimum">最低語音音調</string>
   <string name="reset_speech_rate_and_pitch">重設語音速率和音調</string>
@@ -791,12 +791,12 @@
   <string name="adjust_granularity_hint">%1$s即可逐%2$s朗讀</string>
   <string name="adjust_typo_hint">%1$s即可取得建議。</string>
   <string name="use_action_hint">輕觸兩下即可執行動作</string>
-  <string name="no_adjust_setting_gesture">如要使用這項功能，請前往 SandFly 設定並新增「<xliff:g example="selected setting next action">%1$s</xliff:g>」的手勢</string>
-  <string name="no_navigate_typo_gesture">如要使用這項功能，請前往 SandFly 設定新增「拼字檢查」的手勢</string>
+  <string name="no_adjust_setting_gesture">如要使用這項功能，請前往 Meridian 設定並新增「<xliff:g example="selected setting next action">%1$s</xliff:g>」的手勢</string>
+  <string name="no_navigate_typo_gesture">如要使用這項功能，請前往 Meridian 設定新增「拼字檢查」的手勢</string>
   <string name="use_spelling_suggestion_hint">輕觸兩下即可取代文字</string>
   <string name="screen_search_keyword_hint">關鍵字為%1$s</string>
-  <string name="screen_search_no_keyword_hint">目前沒有關鍵字。如要開始新的搜尋，請用 3 指按住螢幕，或透過 SandFly 選單開啟螢幕即時搜尋。</string>
-  <string name="screen_search_no_keyword_hint_pre_r">目前沒有關鍵字。如要開始新的搜尋，請先向左再向下滑動，或透過 SandFly 選單開啟螢幕即時搜尋。</string>
+  <string name="screen_search_no_keyword_hint">目前沒有關鍵字。如要開始新的搜尋，請用 3 指按住螢幕，或透過 Meridian 選單開啟螢幕即時搜尋。</string>
+  <string name="screen_search_no_keyword_hint_pre_r">目前沒有關鍵字。如要開始新的搜尋，請先向左再向下滑動，或透過 Meridian 選單開啟螢幕即時搜尋。</string>
   <string name="suggestions_window_available">有可用的建議</string>
   <string name="suggestions_window_available_with_gesture">有可用的建議。如要存取，請%1$s</string>
   <string name="heads_up_window_available">收到通知</string>
@@ -810,25 +810,25 @@
   <string name="training_finish_button">完成</string>
   <string name="training_navigate_up">回到頂端</string>
   <string name="training_tip">提示</string>
-  <string name="tv_training_overview_step_title">SandFly 的運作方式</string>
-  <string name="tv_training_overview_step_summary">SandFly 是以 Google TalkBack 為基礎的螢幕閱讀器，會讀出螢幕上的文字並提供語音回饋，讓你不必看螢幕也能使用裝置。\n\n開啟 SandFly 後，螢幕上所選的項目會被讀出，有時會附加其他資訊或內容。\n\n按「選取」即可繼續。「選取」按鈕位於方向鍵中央，方向鍵是遙控器頂端的大型圓形按鈕。</string>
+  <string name="tv_training_overview_step_title">Meridian 的運作方式</string>
+  <string name="tv_training_overview_step_summary">Meridian 是以 Google TalkBack 為基礎的螢幕閱讀器，會讀出螢幕上的文字並提供語音回饋，讓你不必看螢幕也能使用裝置。\n\n開啟 Meridian 後，螢幕上所選的項目會被讀出，有時會附加其他資訊或內容。\n\n按「選取」即可繼續。「選取」按鈕位於方向鍵中央，方向鍵是遙控器頂端的大型圓形按鈕。</string>
   <string name="tv_training_remote_step_title">使用遙控器</string>
   <string name="tv_training_remote_step_summary">你可以使用遙控器上方的圓形方向鍵在畫面上四處移動。如要選取項目，請按下遙控器上方的方向鍵中心處。\n\n第二列的左邊按鈕是「返回」按鈕，右邊是 Google 助理語音按鈕。\n\n第三列的左邊按鈕是主畫面按鈕，右邊是靜音按鈕。\n\n第四列的左邊按鈕是 YouTube 快速鍵，右邊是 Netflix 快速鍵。\n\n最後一列有兩個小型按鈕，左邊的按鈕是電源按鈕，右邊的按鈕可開啟電視輸入來源選單。\n\n音量按鈕位於遙控器的右側。\n\n按下「選取」按鈕即可繼續操作。</string>
-  <string name="tv_training_shortcut_step_title">SandFly 捷徑</string>
-  <string name="tv_training_shortcut_step_summary">SandFly 的快速鍵操作方式是同時按住向下鍵和「返回」按鈕 3 秒，這樣就能開啟或關閉 SandFly。\n\n你也可以在電視的設定選單中設定這項功能。\n\n按下「選取」按鈕即可繼續操作。</string>
-  <string name="new_feature_in_talkback_title">SandFly 的新功能</string>
+  <string name="tv_training_shortcut_step_title">Meridian 捷徑</string>
+  <string name="tv_training_shortcut_step_summary">Meridian 的快速鍵操作方式是同時按住向下鍵和「返回」按鈕 3 秒，這樣就能開啟或關閉 Meridian。\n\n你也可以在電視的設定選單中設定這項功能。\n\n按下「選取」按鈕即可繼續操作。</string>
+  <string name="new_feature_in_talkback_title">Meridian 的新功能</string>
   <string name="exit_tutorial_title">看完了？</string>
-  <string name="exit_tutorial_content">你隨時可以從 SandFly 設定頁面中返回教學課程。</string>
-  <string name="exit_onboarding_content">你隨時可以前往 SandFly 設定回顧新功能的資訊。</string>
+  <string name="exit_tutorial_content">你隨時可以從 Meridian 設定頁面中返回教學課程。</string>
+  <string name="exit_onboarding_content">你隨時可以前往 Meridian 設定回顧新功能的資訊。</string>
   <string name="keep_reviewing_tutorial_button">繼續查看</string>
-  <string name="welcome_to_updated_talkback_title">歡迎使用新版 SandFly</string>
+  <string name="welcome_to_updated_talkback_title">歡迎使用新版 Meridian</string>
   <string name="navigation_heading">瀏覽方式</string>
   <string name="setting_selector_heading">朗讀控制項</string>
   <string name="new_shortcut_gesture_pause_or_play_media_text">如要在影片或音樂應用程式中暫停或播放媒體，請用 2 指輕觸兩下。現在就試試看吧！</string>
   <string name="new_shortcut_gesture_pause_or_play_media_subtext">在其他應用程式中，這個手勢可能是用於執行其他操作，例如接聽來電或結束通話。某些應用程式可能不支援這個手勢。</string>
   <string name="new_shortcut_gesture_pause_media_announcement">媒體已暫停或正在播放中。這麼做通常會暫停或播放目前的影片或音樂。向右滑動即可繼續。</string>
-  <string name="new_shortcut_gesture_stop_speech_text">如要讓 SandFly 暫時停止讀出內容，請用 2 指輕觸螢幕。</string>
-  <string name="new_shortcut_gesture_stop_speech_announcement">已停止讓 SandFly 讀出內容。這麼做通常會讓 SandFly 停止朗讀目前唸出的詞組。向右滑動即可繼續。</string>
+  <string name="new_shortcut_gesture_stop_speech_text">如要讓 Meridian 暫時停止讀出內容，請用 2 指輕觸螢幕。</string>
+  <string name="new_shortcut_gesture_stop_speech_announcement">已停止讓 Meridian 讀出內容。這麼做通常會讓 Meridian 停止朗讀目前唸出的詞組。向右滑動即可繼續。</string>
   <string name="new_shortcut_gesture_copy_text_text">如要複製文字，請用 3 指輕觸兩下。</string>
   <string name="new_shortcut_gesture_copy_text_announcement">已複製文字。這麼做通常會複製所選文字。向右滑動即可繼續。</string>
   <string name="new_shortcut_gesture_paste_text_text">如要貼上文字，請用 3 指輕觸三下。</string>
@@ -838,27 +838,27 @@
   <string name="new_shortcut_gesture_selection_mode_text">如要啟動或結束文字選取模式，請用 2 指輕觸兩下並按住。</string>
   <string name="new_shortcut_gesture_selection_mode_on_announcement">選取模式已啟用或停用。當焦點位在輸入欄位內時，這麼做通常會開啟或關閉文字選取模式。向右滑動即可繼續。</string>
   <string name="new_shortcut_gesture_reading_menu_text">如要使用朗讀控制項，請用 3 指向左或向右滑動，或是用 3 指向上或向下滑動。</string>
-  <string name="new_shortcut_gesture_note">注意：由於你自訂了某些手勢，因此這些資訊可能不準確。如要查看手勢，請前往 SandFly 設定。</string>
-  <string name="welcome_to_android11_text">SandFly 現在支援新的手勢，使用起來更加便捷。\n\n你可以在這個畫面中試用這些新手勢。日後也隨時可在 SandFly 設定頁面中查看這些資訊。</string>
-  <string name="new_gesture_notification_title">SandFly 的新手勢</string>
-  <string name="new_gesture_notification_content">輕觸即可瞭解如何透過新手勢讓 SandFly 使用起來更加便捷。</string>
+  <string name="new_shortcut_gesture_note">注意：由於你自訂了某些手勢，因此這些資訊可能不準確。如要查看手勢，請前往 Meridian 設定。</string>
+  <string name="welcome_to_android11_text">Meridian 現在支援新的手勢，使用起來更加便捷。\n\n你可以在這個畫面中試用這些新手勢。日後也隨時可在 Meridian 設定頁面中查看這些資訊。</string>
+  <string name="new_gesture_notification_title">Meridian 的新手勢</string>
+  <string name="new_gesture_notification_content">輕觸即可瞭解如何透過新手勢讓 Meridian 使用起來更加便捷。</string>
   <string name="dump_node_tree_description">系統已將節點樹狀結構印到記錄中。</string>
   <string name="report_gesture_description">這些是你最近做過的手勢，請回報發生錯誤的手勢和該手勢應執行的操作。</string>
-  <string name="update_welcome_talkback_16.1">本次 SandFly 更新後，「描述畫面」將支援更多語言，還有其他品質改進項目，操作更順手。\n\n在接下來的幾個畫面中，我們將進一步說明更新內容。\n\n如果之後想查看這項資訊，可以在 SandFly 中依序前往「SandFly 設定」&gt;「新功能」。</string>
-  <string name="update_welcome_talkback_16.1_tts">本次 SandFly 更新後，「描述畫面」將支援更多語言，還有其他品質改進項目，操作更順手。\n\n在接下來的幾個畫面中，我們將進一步說明更新內容。\n\n如果之後想查看這項資訊，可以在 SandFly 中依序前往「SandFly 設定」和「新功能」。</string>
+  <string name="update_welcome_talkback_16.1">本次 Meridian 更新後，「描述畫面」將支援更多語言，還有其他品質改進項目，操作更順手。\n\n在接下來的幾個畫面中，我們將進一步說明更新內容。\n\n如果之後想查看這項資訊，可以在 Meridian 中依序前往「Meridian 設定」&gt;「新功能」。</string>
+  <string name="update_welcome_talkback_16.1_tts">本次 Meridian 更新後，「描述畫面」將支援更多語言，還有其他品質改進項目，操作更順手。\n\n在接下來的幾個畫面中，我們將進一步說明更新內容。\n\n如果之後想查看這項資訊，可以在 Meridian 中依序前往「Meridian 設定」和「新功能」。</string>
   <string name="shortcut_for_dictation_title">語音輸入捷徑</string>
   <string name="shortcut_for_dictation_content">使用 Gboard 時，只要用兩指輕觸兩下，就能啟動或停止語音輸入功能。
 &lt;br&gt;
 &lt;br&gt;請確認你已透過 &lt;a href=\"https://play.google.com/store/apps/details?id=com.google.android.inputmethod.latin\"&gt;Google Play&lt;/a&gt; 安裝最新版 Gboard。</string>
   <string name="shortcut_for_dictation_content_without_google_play">畫面顯示 Gboard 時，現在只要用兩指輕觸兩下，就能啟動語音輸入功能，再用兩指輕觸兩下即可停止。</string>
   <string name="announcing_text_formatting_title">朗讀文字格式</string>
-  <string name="announcing_text_formatting_header">SandFly 現在可以朗讀文字格式設定變化，例如粗體、斜體和文字顏色。操作方式如下：</string>
-  <string name="announcing_text_formatting_option1">將焦點放在設有格式的項目，開啟 SandFly 選單，然後選取「描述文字格式」，或</string>
+  <string name="announcing_text_formatting_header">Meridian 現在可以朗讀文字格式設定變化，例如粗體、斜體和文字顏色。操作方式如下：</string>
+  <string name="announcing_text_formatting_option1">將焦點放在設有格式的項目，開啟 Meridian 選單，然後選取「描述文字格式」，或</string>
   <string name="announcing_text_formatting_option2">新增文字格式設定的朗讀控制項，控制是否要朗讀格式變更。</string>
   <string name="announcing_text_formatting_middle">試用時，請使用以下設有格式的文字範例：</string>
   <string name="announcing_text_formatting_tail">如要變更文字格式朗讀方式，請前往「%1$s」。</string>
-  <string name="text_formatting_options_settings_path">「SandFly 設定」&gt;「詳細程度」&gt;「文字格式設定選項」</string>
-  <string name="text_formatting_options_settings_path_tts">「SandFly 設定」、「詳細程度」和「文字格式設定選項」</string>
+  <string name="text_formatting_options_settings_path">「Meridian 設定」&gt;「詳細程度」&gt;「文字格式設定選項」</string>
+  <string name="text_formatting_options_settings_path_tts">「Meridian 設定」、「詳細程度」和「文字格式設定選項」</string>
   <string name="announcing_text_formatiing_sample">&lt;b&gt;粗體&lt;/b&gt;是充滿自信的呼喊，
 &lt;br&gt;&lt;u&gt;底線&lt;/u&gt;無疑是細語呢喃。&lt;br&gt;
 &lt;br&gt;&lt;span style=\"background-color:#f08080;\"&gt;玫瑰花紅&lt;/span&gt;，古今皆然；
@@ -869,33 +869,33 @@
 &lt;br&gt;
 &lt;br&gt;色彩紛呈，活力四射
 &lt;br&gt;From &lt;font color=\"#db372d\"&gt;火紅&lt;/font&gt;&lt;font color=\"#128937\"&gt;翠綠&lt;/font&gt;，輕柔流轉。</string>
-  <string name="update_welcome_talkback_16.2">本次 SandFly 更新加入實體鍵盤的全新「強化版按鍵對應配置」、支援文字格式朗讀功能、重新設計設定版面配置，以及其他改進項目，讓 SandFly 更容易使用。\n\n在接下來的幾個畫面中，我們將進一步說明更新內容。\n\n你之後可以在 SandFly 中依序前往「SandFly 設定」&gt;「新功能」查看這項資訊。</string>
-  <string name="update_welcome_talkback_16.2_tts">本次 SandFly 更新加入實體鍵盤的全新「強化版按鍵對應配置」、支援文字格式朗讀功能、重新設計設定版面配置，以及其他改進項目，讓 SandFly 更容易使用。\n\n在接下來的幾個畫面中，我們將進一步說明更新內容。\n\n你之後可以在 SandFly 中依序前往「SandFly 設定」和「新功能」查看這項資訊。</string>
+  <string name="update_welcome_talkback_16.2">本次 Meridian 更新加入實體鍵盤的全新「強化版按鍵對應配置」、支援文字格式朗讀功能、重新設計設定版面配置，以及其他改進項目，讓 Meridian 更容易使用。\n\n在接下來的幾個畫面中，我們將進一步說明更新內容。\n\n你之後可以在 Meridian 中依序前往「Meridian 設定」&gt;「新功能」查看這項資訊。</string>
+  <string name="update_welcome_talkback_16.2_tts">本次 Meridian 更新加入實體鍵盤的全新「強化版按鍵對應配置」、支援文字格式朗讀功能、重新設計設定版面配置，以及其他改進項目，讓 Meridian 更容易使用。\n\n在接下來的幾個畫面中，我們將進一步說明更新內容。\n\n你之後可以在 Meridian 中依序前往「Meridian 設定」和「新功能」查看這項資訊。</string>
   <string name="new_settings_layout_title">全新設定版面配置</string>
   <string name="new_settings_layout_text">我們更新了設定群組，方便你找到所需功能。此外，還新增設定類別，例如鍵盤設定。</string>
   <string name="split_tap_everywhere_title">處處都能多指輕觸</string>
   <string name="split_tap_everywhere_text">現在處處都能使用多指輕觸功能啟動項目，即使在鍵盤以外的地方也沒問題。使用方式：用一指瀏覽螢幕並按住不放，再用另外一指輕觸螢幕，就能啟動目前焦點所在的項目。</string>
   <string name="keyboard_enhanced_keymap_title">鍵盤：強化版按鍵對應配置</string>
-  <string name="keyboard_enhanced_keymap_text">SandFly 現在為實體鍵盤提供「強化版按鍵對應配置」，當中包含多種新指令和快速鍵。它包括「瀏覽模式」，讓使用實體鍵盤的 SandFly 使用者能更有效率地瀏覽網頁及與內容互動。你可以在 <xliff:g id="settings_path">%1$s</xliff:g> 中切換至「強化版按鍵對應配置」。\n\n如果你使用點字顯示器，也可以使用新的瀏覽模式快速鍵，直接從點字顯示器瀏覽內容。為配合這項變更，部分點字顯示器快速鍵已變更。你可以在 <xliff:g id="braille_display_settings_path">%2$s</xliff:g> 中查看所有點字顯示器快速鍵的清單。</string>
-  <string name="keyboard_shortcuts_link">「SandFly 設定」&gt;「鍵盤快速鍵」</string>
-  <string name="keyboard_shortcuts_link_tts">「SandFly 設定」和「鍵盤快速鍵」</string>
+  <string name="keyboard_enhanced_keymap_text">Meridian 現在為實體鍵盤提供「強化版按鍵對應配置」，當中包含多種新指令和快速鍵。它包括「瀏覽模式」，讓使用實體鍵盤的 Meridian 使用者能更有效率地瀏覽網頁及與內容互動。你可以在 <xliff:g id="settings_path">%1$s</xliff:g> 中切換至「強化版按鍵對應配置」。\n\n如果你使用點字顯示器，也可以使用新的瀏覽模式快速鍵，直接從點字顯示器瀏覽內容。為配合這項變更，部分點字顯示器快速鍵已變更。你可以在 <xliff:g id="braille_display_settings_path">%2$s</xliff:g> 中查看所有點字顯示器快速鍵的清單。</string>
+  <string name="keyboard_shortcuts_link">「Meridian 設定」&gt;「鍵盤快速鍵」</string>
+  <string name="keyboard_shortcuts_link_tts">「Meridian 設定」和「鍵盤快速鍵」</string>
   <string name="keyboard_smart_browse_mode_title">鍵盤：智慧瀏覽模式</string>
-  <string name="keyboard_smart_browse_mode_text">焦點移到編輯欄位時，SandFly 智慧瀏覽模式會暫時關閉，方便你在上網時使用實體鍵盤輸入內容。焦點移到網頁上的非編輯欄位時，智慧瀏覽模式就會重新開啟，讓你繼續順暢瀏覽網頁。你可以依序前往<xliff:g id="settings_path">%1$s</xliff:g>開啟或關閉「智慧瀏覽模式」。</string>
-  <string name="advanced_settings_link">「SandFly 設定」&gt;「進階設定」</string>
-  <string name="advanced_settings_link_tts">「SandFly 設定」和「進階設定」</string>
+  <string name="keyboard_smart_browse_mode_text">焦點移到編輯欄位時，Meridian 智慧瀏覽模式會暫時關閉，方便你在上網時使用實體鍵盤輸入內容。焦點移到網頁上的非編輯欄位時，智慧瀏覽模式就會重新開啟，讓你繼續順暢瀏覽網頁。你可以依序前往<xliff:g id="settings_path">%1$s</xliff:g>開啟或關閉「智慧瀏覽模式」。</string>
+  <string name="advanced_settings_link">「Meridian 設定」&gt;「進階設定」</string>
+  <string name="advanced_settings_link_tts">「Meridian 設定」和「進階設定」</string>
   <string name="keyboard_tutorial_title">鍵盤教學課程</string>
-  <string name="keyboard_tutorial_text">SandFly 現在提供鍵盤教學課程，說明如何使用實體鍵盤的強化版按鍵對應配置鍵盤快速鍵和指令。如要存取教學課程，請依序前往<xliff:g id="settings_path">%1$s</xliff:g>。</string>
-  <string name="tutorial_link">「SandFly 設定」&gt;「SandFly 教學課程」</string>
-  <string name="tutorial_link_tts">「SandFly 設定」和「SandFly 教學課程」</string>
+  <string name="keyboard_tutorial_text">Meridian 現在提供鍵盤教學課程，說明如何使用實體鍵盤的強化版按鍵對應配置鍵盤快速鍵和指令。如要存取教學課程，請依序前往<xliff:g id="settings_path">%1$s</xliff:g>。</string>
+  <string name="tutorial_link">「Meridian 設定」&gt;「Meridian 教學課程」</string>
+  <string name="tutorial_link_tts">「Meridian 設定」和「Meridian 教學課程」</string>
   <string name="tutorial_entry_point_title">教學課程</string>
-  <string name="welcome_to_talkback_title">歡迎使用 SandFly</string>
-  <string name="talkback_is_on">SandFly 已開啟</string>
-  <string name="talkback_turn_off_description">SandFly 會朗讀畫面上的內容，並改變導覽功能在裝置上的運作方式。如要關閉，請輕觸「關閉 SandFly」2 次。</string>
-  <string name="turn_off_talkback">關閉 SandFly</string>
+  <string name="welcome_to_talkback_title">歡迎使用 Meridian</string>
+  <string name="talkback_is_on">Meridian 已開啟</string>
+  <string name="talkback_turn_off_description">Meridian 會朗讀畫面上的內容，並改變導覽功能在裝置上的運作方式。如要關閉，請輕觸「關閉 Meridian」2 次。</string>
+  <string name="turn_off_talkback">關閉 Meridian</string>
   <string name="tap_again_to_turn_off">再次輕觸即可關閉</string>
-  <string name="talkback_turn_off_description_pointer_and_touch">SandFly 會朗讀畫面內容，並改變裝置操作方式。如要關閉，請選取「關閉 SandFly」或輕觸兩下。</string>
-  <string name="welcome_to_talkback_text">SandFly 的互動朗讀功能讓你不用看螢幕也能操作 Android 裝置。如果使用者無法看清螢幕，SandFly 就能派上用場。\n\n如果想使用音量鍵快速開啟或關閉 SandFly，可以依序前往「SandFly 設定」&gt;「SandFly 捷徑」。\n\n開啟 SandFly 後，系統會讀出螢幕上的焦點所在項目。\n\n向右滑動可移至下一個項目，向左滑動則可移至上一個項目。\n\n現在就向右滑動，找出下一個按鈕吧。</string>
-  <string name="welcome_to_talkback_text_tts">SandFly 提供互動朗讀功能，讓你不必看螢幕就能使用裝置。如果使用者無法看清楚螢幕，SandFly 就能派上用場。\n\n你可以依序前往「SandFly 設定」和「SandFly 捷徑」將音量鍵設為捷徑，這樣就能快速開啟或關閉 SandFly。\n\n開啟 SandFly 後，系統會讀出螢幕上的焦點所在項目。\n\n向右滑動可移至下一個項目，向左滑動則可移至上一個項目。\n\n現在就向右滑動，找出下一個按鈕吧。</string>
+  <string name="talkback_turn_off_description_pointer_and_touch">Meridian 會朗讀畫面內容，並改變裝置操作方式。如要關閉，請選取「關閉 Meridian」或輕觸兩下。</string>
+  <string name="welcome_to_talkback_text">Meridian 的互動朗讀功能讓你不用看螢幕也能操作 Android 裝置。如果使用者無法看清螢幕，Meridian 就能派上用場。\n\n如果想使用音量鍵快速開啟或關閉 Meridian，可以依序前往「Meridian 設定」&gt;「Meridian 捷徑」。\n\n開啟 Meridian 後，系統會讀出螢幕上的焦點所在項目。\n\n向右滑動可移至下一個項目，向左滑動則可移至上一個項目。\n\n現在就向右滑動，找出下一個按鈕吧。</string>
+  <string name="welcome_to_talkback_text_tts">Meridian 提供互動朗讀功能，讓你不必看螢幕就能使用裝置。如果使用者無法看清楚螢幕，Meridian 就能派上用場。\n\n你可以依序前往「Meridian 設定」和「Meridian 捷徑」將音量鍵設為捷徑，這樣就能快速開啟或關閉 Meridian。\n\n開啟 Meridian 後，系統會讀出螢幕上的焦點所在項目。\n\n向右滑動可移至下一個項目，向左滑動則可移至上一個項目。\n\n現在就向右滑動，找出下一個按鈕吧。</string>
   <string name="welcome_to_talkback_page_idle_announcement">向右滑動可移到下一個按鈕</string>
   <string name="explore_by_touch_title">拖曳手指即可瀏覽</string>
   <string name="explore_by_touch_text">你也可以將手指拖曳到螢幕對角，把焦點移至某個項目。\n\n現在就試試這項操作吧！請輕觸螢幕，然後將手指拖曳到螢幕左下角，直到找出下一個按鈕為止。</string>
@@ -904,7 +904,7 @@
   <string name="scrolling_item_text">嘗試用 2 指向上或向下滑來捲動畫面</string>
   <string name="scrolling_text_completed">做得好！你已捲動至畫面底部。\n\n向右滑動可移到下一個按鈕。</string>
   <string name="system_gestures_title">執行系統手勢時要多用 1 根手指</string>
-  <string name="system_gestures_text">舉例來說，如要在使用 SandFly 時前往主畫面，就必須用 2 指向上滑動，而不是 1 指。\n\n假如現在就嘗試這些手勢，教學課程將因此結束，建議你等到完成教學課程後再嘗試上述操作。</string>
+  <string name="system_gestures_text">舉例來說，如要在使用 Meridian 時前往主畫面，就必須用 2 指向上滑動，而不是 1 指。\n\n假如現在就嘗試這些手勢，教學課程將因此結束，建議你等到完成教學課程後再嘗試上述操作。</string>
   <string name="system_gestures_home_text">如要前往主畫面，請用 2 指從螢幕底部向上滑動。</string>
   <string name="system_gestures_overview_screen_text">如要查看最近使用的應用程式，請用 2 指從螢幕底部向上滑動並按住，然後放開。螢幕上會隨即顯示總覽畫面。</string>
   <string name="system_gestures_back_text">如要返回，請用 2 指由螢幕左側或右側往中央滑動。</string>
@@ -912,18 +912,18 @@
   <string name="system_gestures_open_notifications_text_for_3_button_navigation">如要開啟通知，請用 2 指從螢幕頂端向下滑動；如要關閉通知，再用 2 指向上滑動即可。\n\n現在就試試看吧！</string>
   <string name="system_gestures_accessibility_shortcut_text">如要開啟無障礙捷徑，請用 3 指從螢幕底部向上滑動。</string>
   <string name="adjusting_volume_title">調整音量</string>
-  <string name="adjusting_volume_head">SandFly 語音的音量稱為無障礙工具音量，不屬於媒體音量，因此必須分開調整。\n\n調整無障礙工具音量的步驟如下：</string>
+  <string name="adjusting_volume_head">Meridian 語音的音量稱為無障礙工具音量，不屬於媒體音量，因此必須分開調整。\n\n調整無障礙工具音量的步驟如下：</string>
   <string name="adjusting_volume_first_instruction">用 1 指按住螢幕</string>
   <string name="adjusting_volume_second_instruction">按住螢幕的同時，按下裝置側邊的調高音量或調低音量鍵</string>
   <string name="adjusting_volume_tail">稍待幾秒，就會聽到調整後的無障礙工具音量。\n\n現在就試著調整無障礙工具音量吧！</string>
   <string name="menus_title">使用選單和控制項</string>
-  <string name="menus_talkback_menu_text">SandFly 選單中，包含你可能時常會用到的設定和控制項。\n\n現在就用 3 指輕觸螢幕，來開啟 SandFly 選單吧！</string>
-  <string name="menus_talkback_menu_text_pre_r">SandFly 選單包含你可能常用的設定和控制項。\n\n現在就先向下再向右滑動，來開啟 SandFly 選單吧！</string>
-  <string name="menus_selector_text">這些手勢或快捷鍵可協助你快速變更設定，例如從逐字元瀏覽切換成逐字詞瀏覽，或變更 SandFly 的語音速率。\n\n如要快速變更朗讀控制項，請用 3 指向左或向右滑動。\n\n你稍後可前往 SandFly 設定頁面自訂 SandFly 選單和朗讀控制項。</string>
-  <string name="menus_selector_text_pre_r">這些手勢或快捷鍵可協助你快速變更設定，例如從逐字元瀏覽切換成逐字詞瀏覽，或變更 SandFly 的語音速率。\n\n如要快速變更朗讀控制項，請先向下再向上滑動。\n\n你稍後可前往 SandFly 設定頁面自訂 SandFly 選單和朗讀控制項。</string>
+  <string name="menus_talkback_menu_text">Meridian 選單中，包含你可能時常會用到的設定和控制項。\n\n現在就用 3 指輕觸螢幕，來開啟 Meridian 選單吧！</string>
+  <string name="menus_talkback_menu_text_pre_r">Meridian 選單包含你可能常用的設定和控制項。\n\n現在就先向下再向右滑動，來開啟 Meridian 選單吧！</string>
+  <string name="menus_selector_text">這些手勢或快捷鍵可協助你快速變更設定，例如從逐字元瀏覽切換成逐字詞瀏覽，或變更 Meridian 的語音速率。\n\n如要快速變更朗讀控制項，請用 3 指向左或向右滑動。\n\n你稍後可前往 Meridian 設定頁面自訂 Meridian 選單和朗讀控制項。</string>
+  <string name="menus_selector_text_pre_r">這些手勢或快捷鍵可協助你快速變更設定，例如從逐字元瀏覽切換成逐字詞瀏覽，或變更 Meridian 的語音速率。\n\n如要快速變更朗讀控制項，請先向下再向上滑動。\n\n你稍後可前往 Meridian 設定頁面自訂 Meridian 選單和朗讀控制項。</string>
   <string name="all_set_title">大功告成！</string>
-  <string name="all_set_text">你可以開始使用 SandFly 了。\n\n現在，你可以繼續瞭解其他主題，也可隨時前往 SandFly 設定頁面複習這些資訊。</string>
-  <string name="talkback_tutorial_text">向右滑動即可選取主題。為獲得最佳體驗，建議先開啟 SandFly 再開始操作。</string>
+  <string name="all_set_text">你可以開始使用 Meridian 了。\n\n現在，你可以繼續瞭解其他主題，也可隨時前往 Meridian 設定頁面複習這些資訊。</string>
+  <string name="talkback_tutorial_text">向右滑動即可選取主題。為獲得最佳體驗，建議先開啟 Meridian 再開始操作。</string>
   <string name="basic_navigation_link_text">基本操作</string>
   <string name="basic_navigation_link_subtext">在項目之間移動、捲動畫面、使用選單等</string>
   <string name="text_editing_link_text">文字編輯</string>
@@ -933,14 +933,14 @@
   <string name="image_description_link_text">圖片描述</string>
   <string name="image_description_link_subtext">取得圖片描述</string>
   <string name="voice_commands_link_text">語音指令</string>
-  <string name="voice_commands_link_subtext">透過語音控制 SandFly</string>
+  <string name="voice_commands_link_subtext">透過語音控制 Meridian</string>
   <string name="screen_search_link_text">尋找畫面內容</string>
   <string name="screen_search_link_subtext">尋找畫面上的特定項目</string>
   <string name="additional_tips_link_text">日常工作</string>
   <string name="additional_tips_link_subtext">瞭解如何撥打電話、傳送訊息等等</string>
   <string name="practice_gestures_link_text">練習手勢</string>
   <string name="practice_gestures_link_subtext">試試各種手勢可執行的操作</string>
-  <string name="choose_tutorial_title">選擇與 SandFly 互動的方式</string>
+  <string name="choose_tutorial_title">選擇與 Meridian 互動的方式</string>
   <string name="touch_tutorial_button">觸控教學課程</string>
   <string name="keyboard_tutorial_button">鍵盤教學課程</string>
   <string name="using_text_boxes_title">使用文字方塊</string>
@@ -951,21 +951,21 @@
   <string name="basic_typing_text_text">進入文字方塊後，鍵盤會開啟在畫面底部。</string>
   <string name="typing_text_text">請在鍵盤上移動手指，當你聽見要輸入的字母時，請放開手指。\n\n請試著在下方啟用文字方塊並輸入你的姓名。</string>
   <string name="other_ways_to_type_title">其他輸入方式</string>
-  <string name="other_ways_to_type_text">你也可以使用其他方式在 SandFly 中輸入文字。舉例來說，你可以輕觸兩下來輸入字母。</string>
-  <string name="basic_other_ways_to_type_text">使用 SandFly 時還有其他輸入方法。例如，您可以輕觸兩下輸入字母。您稍後可以在「SandFly 設定」&gt;「螢幕小鍵盤」&gt;「打字方法」中變更此設定。</string>
-  <string name="basic_other_ways_to_type_text_tts">使用 SandFly 時還有其他輸入方法。例如，您可以輕觸兩下輸入字母。您稍後可以依次前往 SandFly 設定、螢幕小鍵盤、打字方法變更此設定。</string>
+  <string name="other_ways_to_type_text">你也可以使用其他方式在 Meridian 中輸入文字。舉例來說，你可以輕觸兩下來輸入字母。</string>
+  <string name="basic_other_ways_to_type_text">使用 Meridian 時還有其他輸入方法。例如，您可以輕觸兩下輸入字母。您稍後可以在「Meridian 設定」&gt;「螢幕小鍵盤」&gt;「打字方法」中變更此設定。</string>
+  <string name="basic_other_ways_to_type_text_tts">使用 Meridian 時還有其他輸入方法。例如，您可以輕觸兩下輸入字母。您稍後可以依次前往 Meridian 設定、螢幕小鍵盤、打字方法變更此設定。</string>
   <string name="change_typing_preference_text">變更輸入偏好設定</string>
   <string name="moving_cursor_title">移動游標</string>
   <string name="moving_cursor_text">啟用文字方塊後，只要使用向上或向下滑動手勢，就能讓游標在字母之間移動。\n\n請在下方的文字方塊中試試這項操作。</string>
-  <string name="edit_box_text">歡迎使用 SandFly</string>
+  <string name="edit_box_text">歡迎使用 Meridian</string>
   <string name="selecting_text_title">選取文字</string>
   <string name="selecting_text_text">在文字方塊中，將游標移到要選取的文字開頭。\n\n用 2 指輕觸兩下並按住，就會啟動選取模式，接著將游標移到文字的結尾，然後再用 2 指輕觸兩下並按住，即可結束選取模式。\n\n請試著選取下方文字方塊中的「歡迎」二字。</string>
-  <string name="selecting_text_text_pre_r">在文字方塊中，將游標移到要選取的文字開頭。\n\n先向下再向右滑動，就會開啟 SandFly 選單，接著輕觸兩下動作，並啟動選取模式，然後將游標移到文字的結尾。\n\n再次開啟 SandFly 選單，然後輕觸兩下動作，即可結束選取模式。\n\n請試著選取下方文字方塊中的「歡迎」二字。</string>
+  <string name="selecting_text_text_pre_r">在文字方塊中，將游標移到要選取的文字開頭。\n\n先向下再向右滑動，就會開啟 Meridian 選單，接著輕觸兩下動作，並啟動選取模式，然後將游標移到文字的結尾。\n\n再次開啟 Meridian 選單，然後輕觸兩下動作，即可結束選取模式。\n\n請試著選取下方文字方塊中的「歡迎」二字。</string>
   <string name="copy_cut_paste_title">複製、剪下及貼上</string>
   <string name="copy_text">選取文字後，用 3 指輕觸兩下即可複製所選文字。\n\n請試著複製下方文字方塊中的某個字。</string>
   <string name="cut_paste_text">如要剪下文字，請用 3 指輕觸兩下並按住。\n\n用 3 指輕觸三下即可貼上文字。\n\n請試著在下方文字方塊中貼上文字。</string>
-  <string name="copy_text_pre_r">選取文字後，你可以透過 SandFly 選單複製所選文字。方法是先向下再向右滑動來開啟 SandFly 選單，然後輕觸兩下「動作」選項並複製文字。\n\n請試著複製下方文字方塊中的某個字。</string>
-  <string name="cut_paste_text_pre_r">如要剪下或貼上文字，請開啟 SandFly 選單並輕觸兩下「動作」選項。\n\n請試著在下方文字方塊中貼上文字。</string>
+  <string name="copy_text_pre_r">選取文字後，你可以透過 Meridian 選單複製所選文字。方法是先向下再向右滑動來開啟 Meridian 選單，然後輕觸兩下「動作」選項並複製文字。\n\n請試著複製下方文字方塊中的某個字。</string>
+  <string name="cut_paste_text_pre_r">如要剪下或貼上文字，請開啟 Meridian 選單並輕觸兩下「動作」選項。\n\n請試著在下方文字方塊中貼上文字。</string>
   <string name="edit_box_hint_paste_text">在這裡貼上文字</string>
   <string name="typo_correction_title">校對</string>
   <string name="typo_correction_text">你可以在文字方塊中使用校對功能檢查拼字或文法。\n\n如要試試這項功能，請將焦點移到下方含有拼寫錯誤的文字方塊中，然後用 3 指向右滑動，直到找到「校對」為止。</string>
@@ -1008,9 +1008,9 @@
   <string name="container_item_subtext_pre_r">如要前往下一個容器，請向下滑動</string>
   <string name="container_item_exit_subtext_pre_r">如要離開這個容器，請向下滑動</string>
   <string name="voice_commands_title">語音指令</string>
-  <string name="voice_commands_text">你可以使用語音快速控制 SandFly。\n\n比方說，下達語音指令來變更瀏覽方式、跳轉至下一個標題、複製文字等。\n\n如要嘗試這項操作，請先向右再向上滑動。</string>
+  <string name="voice_commands_text">你可以使用語音快速控制 Meridian。\n\n比方說，下達語音指令來變更瀏覽方式、跳轉至下一個標題、複製文字等。\n\n如要嘗試這項操作，請先向右再向上滑動。</string>
   <string name="using_screen_search_title">使用螢幕即時搜尋</string>
-  <string name="using_screen_search_text">你可以使用螢幕即時搜尋功能尋找螢幕上的特定內容。\n\n如要使用，請用 3 指輕觸螢幕開啟 SandFly 選單，然後在選單中找到「螢幕即時搜尋」。接著，輸入關鍵字 (例如「繼續」)，即可在畫面上找出含有該文字的項目。\n\n現在試著搜尋「繼續」這個字詞，找出「繼續」按鈕。</string>
+  <string name="using_screen_search_text">你可以使用螢幕即時搜尋功能尋找螢幕上的特定內容。\n\n如要使用，請用 3 指輕觸螢幕開啟 Meridian 選單，然後在選單中找到「螢幕即時搜尋」。接著，輸入關鍵字 (例如「繼續」)，即可在畫面上找出含有該文字的項目。\n\n現在試著搜尋「繼續」這個字詞，找出「繼續」按鈕。</string>
   <string name="screen_search_navigation_title">透過螢幕即時搜尋功能瀏覽</string>
   <string name="screen_search_navigation_text">選取搜尋結果後，你可以在螢幕即時搜尋中快速移到其他搜尋結果。\n\n用 3 指向左或向右滑動，透過朗讀控制項找出「螢幕即時搜尋」，即可使用這項功能。\n\n現在就來試試看吧！下方是 3 個按鈕的清單，每個按鈕都有「動作」一詞。請使用螢幕即時搜尋功能搜尋「動作」，然後在這些按鈕之間移動瀏覽焦點。</string>
   <string name="screen_search_action_button_1_text">動作 1</string>
@@ -1023,40 +1023,40 @@
   <string name="sending_messages_text">如要傳送訊息，請前往主畫面找出訊息應用程式</string>
   <string name="sending_message_tips">你也可以要求 Google 助理傳送訊息給聯絡人，或傳送到指定的手機號碼</string>
   <string name="checking_notifications_title">查看通知</string>
-  <string name="checking_notifications_text_head">當你收到新通知時，SandFly 會告知你。</string>
+  <string name="checking_notifications_text_head">當你收到新通知時，Meridian 會告知你。</string>
   <string name="checking_notifications_step_one">首先，用 4 指向下滑動開啟通知。</string>
   <string name="checking_notifications_step_two">接著，向左或向右滑動，在通知中移動焦點。</string>
   <string name="checking_notifications_text_tail">你可以依序前往「設定」&gt;「通知」，查看哪些應用程式已開啟通知功能。</string>
   <string name="checking_notifications_text_tail_tts">你可以依序前往「設定」和「通知」，查看哪些應用程式已開啟通知功能。</string>
   <string name="checking_notifications_tips">如要查看通知記錄，請用 2 指從螢幕頂端向下滑動</string>
   <string name="image_description_playground_title">取得圖片描述</string>
-  <string name="image_description_playground_content_one">焦點移到圖片上時，開啟 SandFly 選單並選取「描述圖片」。\n\n下方有一張相片，你可以聽聽看系統如何描述。</string>
-  <string name="image_description_playground_content_two">你可以隨時在「SandFly 設定」&gt;「自動描述」中變更圖片描述設定。</string>
-  <string name="image_description_playground_content_two_tts">你可以隨時依次前往 SandFly 設定、自動描述，變更圖片描述設定。</string>
-  <string name="image_description_sample_image_content_description">範例圖片；用 3 指輕觸開啟 SandFly 選單，然後選取「描述圖片」，即可聆聽圖片的描述。</string>
+  <string name="image_description_playground_content_one">焦點移到圖片上時，開啟 Meridian 選單並選取「描述圖片」。\n\n下方有一張相片，你可以聽聽看系統如何描述。</string>
+  <string name="image_description_playground_content_two">你可以隨時在「Meridian 設定」&gt;「自動描述」中變更圖片描述設定。</string>
+  <string name="image_description_playground_content_two_tts">你可以隨時依次前往 Meridian 設定、自動描述，變更圖片描述設定。</string>
+  <string name="image_description_sample_image_content_description">範例圖片；用 3 指輕觸開啟 Meridian 選單，然後選取「描述圖片」，即可聆聽圖片的描述。</string>
   <string name="practice_gestures_title">練習手勢</string>
   <string name="practice_keyboard_gestures_title">練習使用鍵盤快速鍵</string>
   <string name="pref_gesture_set_key_title">手勢組合</string>
-  <string name="practice_gestures_text">你可以在這個畫面嘗試所有 SandFly 手勢，系統會說出該手勢的用途。\n\n請用 2 指輕觸螢幕。繼續練習這項手勢，用 2、3 或 4 指輕觸螢幕一次、兩次或三次。\n\n另外，試著用 2、3 或 4 指輕觸螢幕兩下並按住。</string>
-  <string name="practice_gestures_text_pre_r">你可以在這個畫面嘗試所有 SandFly 手勢，系統會說出該手勢的用途。\n\n請試著做出滑動兩下可畫出直角軌跡的所有手勢，例如先向下再向右滑動，中途不要放開手指。</string>
-  <string name="practice_keyboard_gestures_text">按下實體鍵盤按鍵或按鍵組合，即可聽取功能說明。按下 Ctrl + W 鍵或 Esc 鍵即可結束。\n\n你也可以在這裡練習 SandFly 手勢。</string>
+  <string name="practice_gestures_text">你可以在這個畫面嘗試所有 Meridian 手勢，系統會說出該手勢的用途。\n\n請用 2 指輕觸螢幕。繼續練習這項手勢，用 2、3 或 4 指輕觸螢幕一次、兩次或三次。\n\n另外，試著用 2、3 或 4 指輕觸螢幕兩下並按住。</string>
+  <string name="practice_gestures_text_pre_r">你可以在這個畫面嘗試所有 Meridian 手勢，系統會說出該手勢的用途。\n\n請試著做出滑動兩下可畫出直角軌跡的所有手勢，例如先向下再向右滑動，中途不要放開手指。</string>
+  <string name="practice_keyboard_gestures_text">按下實體鍵盤按鍵或按鍵組合，即可聽取功能說明。按下 Ctrl + W 鍵或 Esc 鍵即可結束。\n\n你也可以在這裡練習 Meridian 手勢。</string>
   <string name="button_1">按鈕 1</string>
   <string name="button_2">按鈕 2</string>
   <string name="button_3">按鈕 3</string>
   <string name="button_4">按鈕 4</string>
   <string name="activated_view">已啟用%1$s</string>
-  <string name="talkback_inactive_title">SandFly 已關閉</string>
-  <string name="talkback_inactive_warning_message">這套教學課程在開啟 SandFly 時能夠發揮最佳效用。你可以前往「設定」進行這項變更。\n\n如果在關閉 SandFly 的狀態下繼續，部分教學課程可能無法順利運作。</string>
+  <string name="talkback_inactive_title">Meridian 已關閉</string>
+  <string name="talkback_inactive_warning_message">這套教學課程在開啟 Meridian 時能夠發揮最佳效用。你可以前往「設定」進行這項變更。\n\n如果在關閉 Meridian 的狀態下繼續，部分教學課程可能無法順利運作。</string>
   <string name="do_not_show_again_check_box">不要再顯示</string>
   <string name="talkback_inactive_warning_positive_button">仍要繼續</string>
   <string name="talkback_inactive_go_to_settings_button">前往「設定」</string>
   <string name="talkback_inactive_stay_in_tutorial_button">繼續進行教學課程</string>
   <string name="talkback_inactive_exit_tutorial_button">結束教學課程</string>
   <string name="talkback_inactive_not_now_button">暫時不要</string>
-  <string name="talkback_inactive_message_practice_gestures">如要練習手勢，請先開啟 SandFly</string>
-  <string name="talkback_inactive_message_image_description">如要取得圖片描述，請先開啟 SandFly</string>
+  <string name="talkback_inactive_message_practice_gestures">如要練習手勢，請先開啟 Meridian</string>
+  <string name="talkback_inactive_message_image_description">如要取得圖片描述，請先開啟 Meridian</string>
   <string name="talkback_inactive_close_tutorial_button">關閉教學課程</string>
-  <string name="wear_new_feature_page_title">歡迎使用新版 SandFly</string>
+  <string name="wear_new_feature_page_title">歡迎使用新版 Meridian</string>
   <string name="wear_new_feature_page_content">如你所見，部分錯誤已修正，焦點移動的方式也已更改</string>
   <string name="wear_new_feature_page_button_content_description">完成</string>
   <string name="watch_remote_intent_success_confirmation_text">已在手機上開啟</string>
@@ -1132,7 +1132,7 @@
   <string name="confirm_download_all_image_captioning_message">在支援的應用程式中，只要將焦點移到圖片/圖示上，系統就會以語音簡短描述圖片/圖示</string>
   <string name="confirm_download_checkbox_text">不要再顯示</string>
   <string name="confirm_download_positive_button_text">下載</string>
-  <string name="confirm_download_negative_button_hint">SandFly 仍可描述圖像中的文字</string>
+  <string name="confirm_download_negative_button_hint">Meridian 仍可描述圖像中的文字</string>
   <string name="downloading_icon_detection_hint">正在下載自動描述圖示模組</string>
   <string name="download_icon_detection_successful_hint">圖示說明下載完成</string>
   <string name="download_icon_detection_failed_hint">無法下載自動描述圖示模組</string>
@@ -1154,14 +1154,14 @@
   <string name="delete_icon_detection_dialog_title">要刪除自動描述圖示模組嗎？</string>
   <string name="delete_image_description_dialog_title">要刪除自動描述圖片模組嗎？</string>
   <string name="delete_all_image_captioning_dialog_title">要刪除自動描述圖片和圖示模組嗎？</string>
-  <string name="delete_dialog_message">如果之後想重新取得說明，可以從 SandFly 設定下載這項功能</string>
-  <string name="delete_all_dialog_message">這麼做會一併刪除自動描述圖示和圖片模組。\n\n如果之後想再次使用描述功能，請透過 SandFly 設定下載。</string>
+  <string name="delete_dialog_message">如果之後想重新取得說明，可以從 Meridian 設定下載這項功能</string>
+  <string name="delete_all_dialog_message">這麼做會一併刪除自動描述圖示和圖片模組。\n\n如果之後想再次使用描述功能，請透過 Meridian 設定下載。</string>
   <string name="delete_dialog_positive_button_text">刪除</string>
   <string name="delete_dialog_negative_button_text">取消</string>
   <string name="delete_icon_description_hint">自動描述圖示模組已刪除</string>
   <string name="delete_image_description_hint">自動描述圖片模組已刪除</string>
   <string name="delete_all_image_captioning_hint">自動描述圖片和圖示模組已刪除</string>
-  <string name="gemini_enable_dialog_title">在 SandFly 使用 Gemini</string>
+  <string name="gemini_enable_dialog_title">在 Meridian 使用 Gemini</string>
   <string name="gemini_disable_dialog_message">使用 Gemini 瞭解螢幕內容</string>
   <string name="disable_gemini_dialog_subtext">開啟即可使用 Gemini 瞭解螢幕內容</string>
   <string name="gemini_error_message">發生錯誤，請再試一次。</string>
@@ -1221,14 +1221,14 @@
   <string name="browse_mode_off_hint">瀏覽模式已關閉</string>
   <string name="browse_mode_double_trigger_modifier">%1$s %1$s</string>
   <string name="title_smart_browse_mode">智慧瀏覽模式</string>
-  <string name="summary_smart_browse_mode">根據目前焦點所在項目，自動開啟或關閉瀏覽模式。這項設定會同步處理輸入焦點與 SandFly 焦點。</string>
+  <string name="summary_smart_browse_mode">根據目前焦點所在項目，自動開啟或關閉瀏覽模式。這項設定會同步處理輸入焦點與 Meridian 焦點。</string>
   <string name="typing_echo_change_visual_feedback">實體鍵盤語音：%1$s</string>
-  <string name="talkback_turn_off_title">要關閉 SandFly 嗎？</string>
+  <string name="talkback_turn_off_title">要關閉 Meridian 嗎？</string>
   <string name="talkback_turn_off_button">關閉</string>
   <string name="talkback_keep_on_button">保持開啟</string>
   <string name="talkback_speech_bubble_label">@string/talkback_label</string>
   <string name="close_string">關閉</string>
-  <string name="talkback_label">SandFly</string>
+  <string name="talkback_label">Meridian</string>
     <string name="title_pref_tts_engine">文字轉語音引擎</string>
     <string name="title_pref_system_tts_settings">系統文字轉語音設定</string>
     <string name="title_selector_vertical_navigation">垂直導航</string>
@@ -1237,7 +1237,7 @@
     <string name="summary_selector_switch_tts_engine">在已安裝的語音引擎之間切換</string>
     <string name="title_selector_voice_profile">語音設定檔</string>
     <string name="title_pref_voice_profiles">語音設定檔</string>
-    <string name="voice_profile_default">SandFly 預設</string>
+    <string name="voice_profile_default">Meridian 預設</string>
     <string name="voice_profile_in_use">使用中：<xliff:g id="name" example="Reading">%1$s</xliff:g></string>
     <string name="spoken_language_unavailable_with_profile">使用語音設定檔時無法變更朗讀語言</string>
     <string name="speech_engine_unavailable_with_profile">使用語音設定檔時語音引擎不可用</string>
@@ -1280,10 +1280,10 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="battery_optimization_notification_title">電池最佳化可能會停止 SandFly</string>
-    <string name="battery_optimization_notification_text">在這支手機上，螢幕關閉後省電模式可能會停止 SandFly，導致 SandFly 在重新啟動前不會發出語音。輕觸即可開啟電池最佳化，選擇「所有應用程式」，找到 SandFly 並選擇「不要最佳化」。</string>
+    <string name="battery_optimization_notification_title">電池最佳化可能會停止 Meridian</string>
+    <string name="battery_optimization_notification_text">在這支手機上，螢幕關閉後省電模式可能會停止 Meridian，導致 Meridian 在重新啟動前不會發出語音。輕觸即可開啟電池最佳化，選擇「所有應用程式」，找到 Meridian 並選擇「不要最佳化」。</string>
     <string name="title_pref_mute_speech_while_recording">錄音時保持安靜</string>
-    <string name="summary_pref_mute_speech_while_recording">當應用程式在未連接耳機的情況下錄音時，SandFly 只會在回應你的手勢、按鍵和輸入時說話，並在通知等情況下保持靜音，以免被錄下。</string>
+    <string name="summary_pref_mute_speech_while_recording">當應用程式在未連接耳機的情況下錄音時，Meridian 只會在回應你的手勢、按鍵和輸入時說話，並在通知等情況下保持靜音，以免被錄下。</string>
     <string name="title_pref_switch_languages">自動切換語言</string>
     <string name="title_pref_switch_dialects">自動切換方言</string>
     <string name="category_collapsed">折疊部分</string>
@@ -1295,7 +1295,7 @@
     <string name="template_battery_level_unknown">電池電量未知</string>
     <string name="value_charger_connected">充電器已連接</string>
     <string name="title_pref_screen_announcements">螢幕開啟和關閉</string>
-    <string name="summary_pref_screen_announcements">選擇螢幕關閉或開啟以及手機解鎖時 SandFly 所說的內容</string>
+    <string name="summary_pref_screen_announcements">選擇螢幕關閉或開啟以及手機解鎖時 Meridian 所說的內容</string>
     <string name="title_screen_announcements_screen_off">當螢幕關閉時</string>
     <string name="title_screen_announcements_screen_on">當螢幕亮起時</string>
     <string name="title_screen_announcements_unlock">當手機解鎖時</string>
@@ -1310,7 +1310,7 @@
     <string name="title_pref_navigation">瀏覽方式</string>
     <string name="title_pref_category_more">更多</string>
     <string name="title_pref_reserve_vibration_watch_gestures">預留Vibration Watch的手勢</string>
-    <string name="summary_pref_reserve_vibration_watch_gestures">SandFly 會停止處理兩指輕觸一下和兩下，讓 Samsung Vibration Watch 可以使用這些手勢。請在手錶的無障礙設定中啟用 Vibration Watch。</string>
+    <string name="summary_pref_reserve_vibration_watch_gestures">Meridian 會停止處理兩指輕觸一下和兩下，讓 Samsung Vibration Watch 可以使用這些手勢。請在手錶的無障礙設定中啟用 Vibration Watch。</string>
     <string name="shortcut_reserved_for_vibration_watch">為進階設定中的Vibration Watch保留</string>
     <string name="title_pref_speakerphone_away_from_ear">手機離開耳邊時使用揚聲器</string>
     <string name="summary_pref_speakerphone_away_from_ear">通話期間，將手機從耳邊移開時切換至喇叭，再次貼近耳邊時切換回聽筒。</string>
@@ -1324,10 +1324,10 @@
     <string name="phonetic_letters_mode_instead_of_letter">代替字母，例如「hotel」</string>
     <string name="title_pref_emoji_speech">表情符號</string>
     <string name="emoji_speech_engine">由語音引擎朗讀</string>
-    <string name="emoji_speech_names">由 SandFly 朗讀</string>
+    <string name="emoji_speech_names">由 Meridian 朗讀</string>
     <string name="emoji_speech_none">無</string>
     <string name="summary_selector_menu_emoji">更改表情符號的朗讀方式</string>
-    <string name="emoji_speech_state">表情符號：<xliff:g example="Read by SandFly" id="state">%1$s</xliff:g></string>
+    <string name="emoji_speech_state">表情符號：<xliff:g example="Read by Meridian" id="state">%1$s</xliff:g></string>
     <string name="title_pref_emoji_repeat_count">計算重複的表情符號</string>
     <string name="emoji_repeat_count_off">關閉</string>
     <string name="emoji_repeat_count_2">2個或更多</string>
@@ -1346,11 +1346,11 @@
     <string name="summary_pref_speak_volume_changes">按下音量鍵後讀出新音量</string>
     <string name="title_pref_speak_notifications">說出通知</string>
     <string name="summary_pref_speak_notifications">收到新通知時朗讀。一律朗讀來電。</string>
-    <string name="title_pref_notification_list">使用 SandFly 的通知清單</string>
+    <string name="title_pref_notification_list">使用 Meridian 的通知清單</string>
     <string name="title_pref_notification_parts">通知詳情</string>
     <string name="title_pref_play_installer">顯示為從 Google Play 安裝</string>
-    <string name="summary_pref_play_installer">告訴其他應用程式 SandFly 是從 Google Play 安裝的。某些應用程式 (例如部分銀行應用程式) 會關閉從其他來源安裝的無障礙服務。需要 Shizuku，且只會變更其他應用程式所知的 SandFly 安裝來源。</string>
-    <string name="summary_pref_play_installer_pending">已開啟，但 Google Play 尚未記錄為安裝來源。Shizuku 可用時，SandFly 會進行設定。</string>
+    <string name="summary_pref_play_installer">告訴其他應用程式 Meridian 是從 Google Play 安裝的。某些應用程式 (例如部分銀行應用程式) 會關閉從其他來源安裝的無障礙服務。需要 Shizuku，且只會變更其他應用程式所知的 Meridian 安裝來源。</string>
+    <string name="summary_pref_play_installer_pending">已開啟，但 Google Play 尚未記錄為安裝來源。Shizuku 可用時，Meridian 會進行設定。</string>
     <string name="notification_part_title">標題</string>
     <string name="notification_part_text">文字</string>
     <string name="notification_part_app">應用程式名稱</string>
@@ -1376,7 +1376,7 @@
         <item quantity="one">%d 則通知</item>
         <item quantity="other">%d 則通知</item>
     </plurals>
-    <string name="title_pref_quick_settings">使用 SandFly 的快速設定</string>
+    <string name="title_pref_quick_settings">使用 Meridian 的快速設定</string>
     <string name="title_pref_quick_settings_items">快速設定面板</string>
     <string name="quick_settings_title">快速設定</string>
     <string name="quick_settings_wifi">Wi-Fi</string>
@@ -1463,7 +1463,7 @@
     <string name="keycombo_menu_other_toggle_browse_mode_extra">開啟或關閉瀏覽模式的另一個捷徑</string>
     <string name="title_pref_vibration_strength">振動強度</string>
     <string name="title_pref_audio_output_device">音訊輸出裝置</string>
-    <string name="dialog_title_audio_output_device">選擇播放SandFly聲音的位置</string>
+    <string name="dialog_title_audio_output_device">選擇播放Meridian聲音的位置</string>
     <string name="value_audio_output_device_default">系統預設</string>
     <string name="value_audio_output_device_speaker">手機揚聲器</string>
     <string name="value_audio_output_device_bluetooth_or_wired">已連接的藍牙或有線裝置</string>
@@ -1476,9 +1476,9 @@
     <string name="title_pref_speaker_devices">連接這些裝置時使用手機揚聲器</string>
     <string name="summary_pref_speaker_devices_none">無</string>
     <string name="summary_pref_speaker_devices_no_devices">尚未連接Bluetooth或有線設備</string>
-    <string name="pref_reduce_window_delay_summary">動畫關閉時，SandFly 可以更快地讀取新畫面。這會關閉整支手機的動畫。</string>
+    <string name="pref_reduce_window_delay_summary">動畫關閉時，Meridian 可以更快地讀取新畫面。這會關閉整支手機的動畫。</string>
     <string name="dialog_message_detailed_ai_description">所選圖片會傳送至 Google 的 Gemini API 以產生描述。開啟「裝置端 AI」後，圖片會改為在這支手機上描述，不會傳送出去。\n\n使用免費 API 金鑰時，Google 可能會保留收到的內容、用於改善其產品，並交由人員審查。生成式 AI 仍處於實驗階段，因此會出錯。適用 <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g>。</string>
-    <string name="dialog_message_detailed_ai_promotion">詳細圖片描述由生成式 AI 產生。所選圖片會傳送至 Google 的 Gemini API 以產生描述。開啟「裝置端 AI」後，圖片會改為在這支手機上描述，不會傳送出去。\n\n使用免費 API 金鑰時，Google 可能會保留收到的內容、用於改善其產品，並交由人員審查。生成式 AI 仍處於實驗階段，因此會出錯。您可以隨時在 SandFly 設定中關閉詳細圖片描述。\n\n適用 <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g>。</string>
+    <string name="dialog_message_detailed_ai_promotion">詳細圖片描述由生成式 AI 產生。所選圖片會傳送至 Google 的 Gemini API 以產生描述。開啟「裝置端 AI」後，圖片會改為在這支手機上描述，不會傳送出去。\n\n使用免費 API 金鑰時，Google 可能會保留收到的內容、用於改善其產品，並交由人員審查。生成式 AI 仍處於實驗階段，因此會出錯。您可以隨時在 Meridian 設定中關閉詳細圖片描述。\n\n適用 <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g>。</string>
     <string name="dialog_message_screen_overview_promotion">螢幕截圖會傳送至 Google 的 Gemini API 以產生描述，需要幾秒鐘。開啟「裝置端 AI」後，截圖會改為在這支手機上描述，不會傳送出去。\n\n使用免費 API 金鑰時，Google 可能會保留收到的內容、用於改善其產品，並交由人員審查。生成式 AI 仍處於實驗階段，因此會出錯。適用 <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g>。</string>
     <string name="shortcut_title_open_app">開啟應用程式</string>
     <string name="shortcut_open_app">開啟<xliff:g id="app_name" example="Gmail">%1$s</xliff:g></string>
@@ -1512,7 +1512,7 @@
     <string name="value_rotor_step_45">45度</string>
     <string name="value_rotor_step_60">60度</string>
     <string name="title_pref_low_latency_audio">低延遲音訊</string>
-    <string name="summary_pref_low_latency_audio">透過手機最快的音訊路徑播放 SandFly 的音效和語音，讓你更早聽到。如果語音或音效斷斷續續或聽起來不正常，請關閉此設定。</string>
+    <string name="summary_pref_low_latency_audio">透過手機最快的音訊路徑播放 Meridian 的音效和語音，讓你更早聽到。如果語音或音效斷斷續續或聽起來不正常，請關閉此設定。</string>
     <string name="value_focus_delay_200ms_default">0.2 秒（預設）</string>
     <string name="value_focus_delay_300ms">0.3秒</string>
     <string name="title_pref_lift_to_activate">放開手指即啟用</string>
@@ -1524,12 +1524,12 @@
     <string name="title_pref_wrap_around">循環瀏覽</string>
     <string name="summary_pref_wrap_around">滑過最後一個項目會移到第一個項目，滑過第一個項目會移到最後一個項目。關閉時，改為在盡頭播放音效。</string>
     <string name="title_pref_fix_stuck_touch_exploration">修正觸控探索停止回應的問題</string>
-    <string name="summary_pref_fix_stuck_touch_exploration_no_dump">如果沒有 DUMP 權限，SandFly 只能提示輕觸探索可能已停止回應。如要讓 SandFly 修正問題，請執行：adb shell pm grant <xliff:g id="package" example="fyi.quin.backtalk">%1$s</xliff:g> android.permission.DUMP</string>
+    <string name="summary_pref_fix_stuck_touch_exploration_no_dump">如果沒有 DUMP 權限，Meridian 只能提示輕觸探索可能已停止回應。如要讓 Meridian 修正問題，請執行：adb shell pm grant <xliff:g id="package" example="fyi.quin.backtalk">%1$s</xliff:g> android.permission.DUMP</string>
     <string name="stuck_touch_exploration_fixing">修復觸摸探索</string>
     <string name="stuck_touch_exploration_fixed">觸摸探索已修復</string>
     <string name="stuck_touch_exploration_not_fixed">輕觸探索仍然沒有回應。請重新啟動手機以修正。</string>
     <string name="stuck_touch_exploration_restart">輕觸探索可能已停止回應。請重新啟動手機以修正。</string>
-    <string name="stuck_touch_exploration_grant_dump">輕觸探索可能已停止回應。請重新啟動手機以修正，或透過 ADB 向 SandFly 授予 DUMP 權限，讓 SandFly 修正問題。</string>
+    <string name="stuck_touch_exploration_grant_dump">輕觸探索可能已停止回應。請重新啟動手機以修正，或透過 ADB 向 Meridian 授予 DUMP 權限，讓 Meridian 修正問題。</string>
     <string name="title_pref_window_names">視窗名稱</string>
     <string name="window_names_always">總是</string>
     <string name="window_names_until_first_item">一律讀出，第一個項目出現時停止</string>
@@ -1565,7 +1565,7 @@
     <string name="template_list_position">第 <xliff:g id="position" example="2">%1$d</xliff:g> 項，共 <xliff:g id="count" example="3">%2$d</xliff:g> 項</string>
     <string name="template_item_details_order_picked_up">已拿起<xliff:g id="detail" example="Name">%1$s</xliff:g>。<xliff:g id="position" example="Position 1 of 3">%2$s</xliff:g></string>
     <string name="template_item_details_order_dropped">已放下<xliff:g id="detail" example="Name">%1$s</xliff:g>。<xliff:g id="position" example="Position 2 of 3">%2$s</xliff:g></string>
-    <string name="item_details_order_footer">SandFly 會按照這個順序讀出項目的詳細資料。如要變更順序，請按住某項詳細資料，然後向上或向下拖曳。SandFly 開啟時，請輕觸兩下並按住，然後拖曳。你也可以使用「向上移動」和「向下移動」操作。</string>
+    <string name="item_details_order_footer">Meridian 會按照這個順序讀出項目的詳細資料。如要變更順序，請按住某項詳細資料，然後向上或向下拖曳。Meridian 開啟時，請輕觸兩下並按住，然後拖曳。你也可以使用「向上移動」和「向下移動」操作。</string>
     <string name="title_pref_speak_items_before_scroll">在項目捲動到畫面中之前先讀出</string>
     <string name="gemini_error_api_key">Gemini 不接受此 API 金鑰。請在自動描述設定中檢查金鑰。</string>
     <string name="gemini_error_quota">你的 Gemini API 金鑰已達到使用限制。請稍後再試。</string>
@@ -1605,5 +1605,5 @@
     <string name="settings_export_done">已匯出設定。不包括 API 金鑰</string>
     <string name="settings_export_failed">無法匯出設定</string>
     <string name="settings_import_done">已匯入設定</string>
-    <string name="settings_import_failed">該檔案不是 SandFly 或 Backtalk 設定檔，或無法讀取</string>
+    <string name="settings_import_failed">該檔案不是 Meridian 或 Backtalk 設定檔，或無法讀取</string>
 </resources>

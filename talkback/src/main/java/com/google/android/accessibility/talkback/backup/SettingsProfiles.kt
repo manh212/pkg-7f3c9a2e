@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -53,8 +53,8 @@ import org.json.JSONException
  * API keys, the updater's state and the state of this phone are not in profiles; see
  * [SettingsBackup.profileValues].
  *
- * Ported from SandFly (commits fcfc203fd, c417d29d7, 2637fe9a2, 3efcc5a2f), adapted for Meridian:
- * SandFly's version-1 profiles and its screen-on battery key migration never existed in Meridian,
+ * Ported from Meridian (commits fcfc203fd, c417d29d7, 2637fe9a2, 3efcc5a2f), adapted for Meridian:
+ * Meridian's version-1 profiles and its screen-on battery key migration never existed in Meridian,
  * so the legacy conversion and the key migration are omitted.
  */
 object SettingsProfiles {

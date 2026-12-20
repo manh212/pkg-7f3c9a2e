@@ -5,18 +5,18 @@
     <string name="title_pref_auto_update_check">Automatski proveravaj ažuriranja</string>
     <string name="summary_pref_auto_update_check">Proverava jednom dnevno i prikazuje obaveštenje kada je dostupna nova verzija</string>
     <string name="title_pref_dev_builds">Razvojne verzije</string>
-    <string name="update_notification_title">Dostupno je ažuriranje za SandFly</string>
+    <string name="update_notification_title">Dostupno je ažuriranje za Meridian</string>
     <string name="update_notification_text">Međuverzija <xliff:g id="build" example="97">%1$d</xliff:g>. Dodirnite da biste instalirali.</string>
-    <string name="update_dialog_title">Dostupna je međuverzija SandFly-a <xliff:g id="build" example="97">%1$d</xliff:g></string>
+    <string name="update_dialog_title">Dostupna je međuverzija Meridian-a <xliff:g id="build" example="97">%1$d</xliff:g></string>
     <string name="update_dialog_install">Instaliraj</string>
     <string name="update_checking">Provera ažuriranja</string>
-    <string name="update_up_to_date">SandFly je ažuriran</string>
+    <string name="update_up_to_date">Meridian je ažuriran</string>
     <string name="update_check_failed">Provera ažuriranja nije uspela</string>
     <string name="update_downloading">Preuzimanje ažuriranja</string>
     <string name="update_already_downloading">Ažuriranje se već preuzima</string>
-    <string name="update_ready_title">Ažuriranje za SandFly je preuzeto</string>
+    <string name="update_ready_title">Ažuriranje za Meridian je preuzeto</string>
     <string name="update_ready_text">Dodirnite da biste instalirali.</string>
     <string name="update_install_failed">Nije moguće instalirati ažuriranje</string>
     <string name="update_install_canceled">Ažuriranje je otkazano</string>
-    <string name="update_allow_install">Dozvolite SandFly da instalira aplikacije, a zatim pokušajte ponovo sa ažuriranjem</string>
+    <string name="update_allow_install">Dozvolite Meridian da instalira aplikacije, a zatim pokušajte ponovo sa ažuriranjem</string>
 </resources>

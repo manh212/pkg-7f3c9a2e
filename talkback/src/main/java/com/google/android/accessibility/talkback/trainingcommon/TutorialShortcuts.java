@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -29,7 +29,7 @@ import com.google.android.accessibility.talkback.keyboard.KeyComboManager;
 import com.google.android.accessibility.talkback.keyboard.KeyComboModel;
 import com.google.android.accessibility.talkback.keyboard.Keymap;
 import com.google.android.accessibility.talkback.keyboard.NewKeyComboModel;
-import com.google.android.accessibility.talkback.keyboard.SandFlyKey;
+import com.google.android.accessibility.talkback.keyboard.MeridianKey;
 import com.google.android.accessibility.utils.WindowUtils;
 import com.google.android.libraries.accessibility.utils.log.LogUtils;
 import com.google.common.collect.ImmutableSet;
@@ -83,7 +83,7 @@ public final class TutorialShortcuts {
         model instanceof NewKeyComboModel newModel
             && newModel.getKeymap() == Keymap.SANDFLY
             && newModel.getCustomKeymap() == null
-            && newModel.getSandFlyKey() == SandFlyKey.META);
+            && newModel.getSandFlyKey() == MeridianKey.META);
     for (String key : model.getKeyComboMap().keySet()) {
       KeyCombo combo = model.getKeyComboForKey(key);
       data.putString(

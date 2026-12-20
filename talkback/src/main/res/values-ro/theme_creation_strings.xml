@@ -8,7 +8,7 @@
     <string name="theme_create_name_required">Introduceți un nume.</string>
     <string name="theme_create_duplicate">Există deja o temă cu acest nume. Alegeți alt nume.</string>
     <string name="theme_create_save">Salvează</string>
-    <string name="theme_create_save_failed">SandFly nu a putut salva tema.</string>
+    <string name="theme_create_save_failed">Meridian nu a putut salva tema.</string>
     <string name="theme_create_discard_title">Renunți la această temă?</string>
     <string name="theme_create_discard">Renunță</string>
     <string name="theme_create_keep_editing">Continuă editarea</string>

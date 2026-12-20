@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools" xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
-    <string name="update_move_title">Backtalk Aaron je zdaj SandFly</string>
-    <string name="update_move_notification_text">Namestite SandFly. Vanj se kopirajo nastavitve in oznake po meri. Tapnite za namestitev.</string>
-    <string name="update_move_dialog_message">Backtalk Aaron je zdaj ločen bralnik zaslona, SandFly, in ne prejema več posodobitev. Namestite SandFly; vanj se kopirajo nastavitve in oznake po meri. Nato vklopite SandFly in Backtalk Aaron se izklopi.</string>
-    <string name="update_move_installing">Nameščanje aplikacije SandFly. Vanjo se kopirajo nastavitve in oznake po meri.</string>
-    <string name="update_move_turn_on">Vklopite SandFly. Backtalk Aaron se nato izklopi.</string>
+    <string name="update_move_title">Backtalk Aaron je zdaj Meridian</string>
+    <string name="update_move_notification_text">Namestite Meridian. Vanj se kopirajo nastavitve in oznake po meri. Tapnite za namestitev.</string>
+    <string name="update_move_dialog_message">Backtalk Aaron je zdaj ločen bralnik zaslona, Meridian, in ne prejema več posodobitev. Namestite Meridian; vanj se kopirajo nastavitve in oznake po meri. Nato vklopite Meridian in Backtalk Aaron se izklopi.</string>
+    <string name="update_move_installing">Nameščanje aplikacije Meridian. Vanjo se kopirajo nastavitve in oznake po meri.</string>
+    <string name="update_move_turn_on">Vklopite Meridian. Backtalk Aaron se nato izklopi.</string>
     <string name="update_wrong_package">Prenesena datoteka ni različica te aplikacije, zato ni bila nameščena</string>
     <string name="migration_moved_title">Nastavitve kopirane iz Backtalk Aaron</string>
     <string name="migration_moved_text">Tapnite, da odstranite Backtalk Aaron.</string>

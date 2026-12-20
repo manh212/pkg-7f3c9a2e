@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <resources xmlns:tools="http://schemas.android.com/tools" xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
-  <string name="talkback_service_description">Uma kuvulwe i-SandFly, inikeza impendulo ekhulunyiwe ukuze usebenzise idivayisi yakho ngaphandle kokubheka isikrini. Lokhu kungaba usizo kubantu abangaboni noma ababona kancane.\n\nUkuze uzulazule usebenzisa i-SandFly:\n• Swayiphela kwesokudla noma kwesokunxele ukuze uhambe phakathi kwezinto\n• Thepha kabili ukuze wenze kusebenze into\n• Hudula iminwe emibili ukuze uskrole\n\nUkuze uvale i-SandFly:\n• Thepha iswishi. Uzobona okuveziwe. Thepha kabili iswishi.\n• Kumlayezo wokuqinisekisa, thepha okuthi KULUNGILE. Bese uthepha kabili okuthi KULUNGILE.</string>
-  <string name="talkback_service_html_description"><![CDATA[Uma i-SandFly ivuliwe, inikeza impendulo ekhulunywayo ukuze usebenzise idivayisi yakho ngaphandle kokubheka isikrini. I-SandFly ihloselwe izimo noma abantu abanobunzima bokubona isikrini.<br><br><b>Ungayisebenzisa kanjani i-SandFly</b><br>• Swayipha ngakwesokudla noma kwesobunxele ukuze uhambe phakathi kwezinto<br>• Thepha kabili ukuze usebenzise into<br>• Hudula iminwe emibili ukuze uskrole<br><b>Ungayivala kanjani i-SandFly</b><br>1. KumaSethingi, thepha okuthi <b>Sebenzisa i-SandFly</b>. Kuzoba nohlaka. Thepha kabili kulo.<br>2. Kumyalezo wokuqinisekisa, thepha okuthi <b>Misa</b>.Kuzoba khona uhlaka. Thepha kabili kulo.]]></string>
+  <string name="talkback_service_description">Uma kuvulwe i-Meridian, inikeza impendulo ekhulunyiwe ukuze usebenzise idivayisi yakho ngaphandle kokubheka isikrini. Lokhu kungaba usizo kubantu abangaboni noma ababona kancane.\n\nUkuze uzulazule usebenzisa i-Meridian:\n• Swayiphela kwesokudla noma kwesokunxele ukuze uhambe phakathi kwezinto\n• Thepha kabili ukuze wenze kusebenze into\n• Hudula iminwe emibili ukuze uskrole\n\nUkuze uvale i-Meridian:\n• Thepha iswishi. Uzobona okuveziwe. Thepha kabili iswishi.\n• Kumlayezo wokuqinisekisa, thepha okuthi KULUNGILE. Bese uthepha kabili okuthi KULUNGILE.</string>
+  <string name="talkback_service_html_description"><![CDATA[Uma i-Meridian ivuliwe, inikeza impendulo ekhulunywayo ukuze usebenzise idivayisi yakho ngaphandle kokubheka isikrini. I-Meridian ihloselwe izimo noma abantu abanobunzima bokubona isikrini.<br><br><b>Ungayisebenzisa kanjani i-Meridian</b><br>• Swayipha ngakwesokudla noma kwesobunxele ukuze uhambe phakathi kwezinto<br>• Thepha kabili ukuze usebenzise into<br>• Hudula iminwe emibili ukuze uskrole<br><b>Ungayivala kanjani i-Meridian</b><br>1. KumaSethingi, thepha okuthi <b>Sebenzisa i-Meridian</b>. Kuzoba nohlaka. Thepha kabili kulo.<br>2. Kumyalezo wokuqinisekisa, thepha okuthi <b>Misa</b>.Kuzoba khona uhlaka. Thepha kabili kulo.]]></string>
   <string name="talkback_service_summary">Sebenzisa isifundi sesikrini ukuzwa izinto ezikhulunywa ngokuzwakalayo</string>
-  <string name="talkback_preferences_title">Amasethingi weSandFly</string>
+  <string name="talkback_preferences_title">Amasethingi weMeridian</string>
   <string name="tts_preferences_title">Ukuguqula-umbhalo-ube-inkulumo</string>
   <string name="language_options">Izilimi</string>
   <string name="spoken_language">Ulimi olukhulunywayo</string>
@@ -13,7 +13,7 @@
   <string name="label_manager_summary_title">Phatha amalebula angokwezifiso</string>
   <string name="label_manager_package_title">Phatha amalebula we-%1$s</string>
   <string name="manage_label">Phatha ilebula</string>
-  <string name="label_manager_no_packages_message">Okwamanje awekho amalebula angokwezifiso\n\n<b>Uyidala kanjani ilebula yangokwezifiso</b>\nZulazulela esithombeni esingalebuliwe futhi ufake ilebula ukusuka kumenyu ye-SandFly</string>
+  <string name="label_manager_no_packages_message">Okwamanje awekho amalebula angokwezifiso\n\n<b>Uyidala kanjani ilebula yangokwezifiso</b>\nZulazulela esithombeni esingalebuliwe futhi ufake ilebula ukusuka kumenyu ye-Meridian</string>
   <string name="label_manager_timestamp_text">Igcine ukulungiswa ngomhla ka-%1$s</string>
   <string name="search_mode_cancel">Ukusesha kukhanseliwe.</string>
   <string name="notification_type_status_started">Iqalile</string>
@@ -69,7 +69,7 @@
   <string name="summary_pref_allow_frequent_content_change_announcement">Kufaka phakathi izibuyekezo ngenkathi ulayisha, udawuniloda, ulandela izikhombisi-ndlela zokushayela, nokuningi. Uma kuvaliwe, usazothola izibuyekezo ezivamile.</string>
   <string name="title_pref_explore_by_touch">Hlola ngokuthinta</string>
   <string name="title_pref_category_controls">Izilawuli</string>
-  <string name="title_pref_category_reduce_latency_summary">Lawa masethingi enza i-SandFly iphendule ngokushesha ngemva kokuthinta isikrini</string>
+  <string name="title_pref_category_reduce_latency_summary">Lawa masethingi enza i-Meridian iphendule ngokushesha ngemva kokuthinta isikrini</string>
   <string name="reset_latency_settings_title">Setha kabusha wonke amasethingi okubambezeleka</string>
   <string name="title_pref_single_tap">Thepha kanye ukuze usebenzise</string>
   <string name="summary_pref_single_tap">Thepha kanye entweni okugxilwe kuyo ukuze wenze kusebenze. Ukufuna okusheshayo kunokuthepha kabili.</string>
@@ -77,7 +77,7 @@
   <string name="pref_punctuation_title">Khuluma izimpawu zokuloba nezimpawu</string>
   <string name="title_pref_category_manage_gestures">Okwenziwayo</string>
   <string name="title_pref_manage_labels">Amalebula angokwezifiso</string>
-  <string name="title_pref_category_context_menu">Imenyu ye-SandFly</string>
+  <string name="title_pref_category_context_menu">Imenyu ye-Meridian</string>
   <string name="title_pref_category_selector_menu">Izilawuli zokufunda</string>
   <string name="title_pref_category_navigation_menu">Hlela izinketho zokuzulazula</string>
   <string name="title_pref_manage_keyboard_shortcuts">Izinqamuleli zekhibhodi</string>
@@ -87,7 +87,7 @@
   <string name="title_pref_show_tos">Imigomo Yesevisi</string>
   <string name="title_pref_show_privacy_policy">Inqubomgomo yobumfihlo</string>
   <string name="title_pref_category_fingerprint_touch_shortcuts">Ukuthinta kwezigxivizo zeminwe</string>
-  <string name="title_pref_category_tutorial">Okokufundisa kwe-SandFly</string>
+  <string name="title_pref_category_tutorial">Okokufundisa kwe-Meridian</string>
   <string name="title_pref_category_help_no_tutorial">Usizo</string>
   <string name="title_pref_advanced_settings">Amasethingi athuthukisiwe</string>
   <string name="reset_gesture_settings_title">Setha kabusha amasethingi wokuthinta</string>
@@ -105,7 +105,7 @@
   <string name="pref_verbosity_preset_change">%1$s i-verbosity manje iyasebenza.</string>
   <string name="pref_gesture_set_entry_0">0</string>
   <string name="pref_gesture_set_entry_1">1</string>
-  <string name="keycombo_keymap_changes_instruction_title">Buyekeza imephu esemqoka ye-SandFly yakho</string>
+  <string name="keycombo_keymap_changes_instruction_title">Buyekeza imephu esemqoka ye-Meridian yakho</string>
   <string name="keycombo_keymap_changes_activity_content">Ukuze uqhubeke nokusebenzisa izinqamuleli zekhibhodi, iya kumaSethingi bese ushintsha okusuka kumephu esemqoka engasoze yabuna uye kumephu eyinhloko ezenzakalelayo.
       &lt;br&gt;&lt;br&gt;&lt;b&gt;Yini ehlukile ngemephu esemqoka ezenzakalelayo?&lt;/b&gt;
       &lt;br&gt;&lt;br&gt;&lt;ul&gt;&lt;li&gt;Kunokokufuna okwengeziwe kanye nezinyathelo zokufuna kuwebhu.&lt;/li&gt;
@@ -116,9 +116,9 @@
   <string name="keycombo_new_keymap_notification_dialog_negative_button">Amasethingi</string>
   <string name="keycombo_new_keymap_notification_dialog_neutral_button">Funda kabanzi</string>
   <string name="keycombo_new_keymap_notification_dialog_title_for_classic_keymap">Imephu esemqoka yakudala ayisasekeleki</string>
-  <string name="keycombo_new_keymap_notification_dialog_message_for_classic_keymap">Ususebenzisa iSandFly default keymap. Kukhona nemephu esemqoka entsha ethuthukisiwe yemiyalo emisha. Funda kabanzi esikhungweni sosizo noma ushintshele kumephu esemqoka entsha Kumasethingi.</string>
+  <string name="keycombo_new_keymap_notification_dialog_message_for_classic_keymap">Ususebenzisa iMeridian default keymap. Kukhona nemephu esemqoka entsha ethuthukisiwe yemiyalo emisha. Funda kabanzi esikhungweni sosizo noma ushintshele kumephu esemqoka entsha Kumasethingi.</string>
   <string name="keycombo_new_keymap_notification_dialog_title_for_default_keymap">Iyatholakala imephu esemqoka entsha</string>
-  <string name="keycombo_new_keymap_notification_dialog_message_for_default_keymap">Imephu esemqoka entsha ethuthukise eneSandFly inemiyalelo eminingi emisha. Funda kabanzi esikhungweni sosizo noma ushintshele kumephu esemqoka entsha Kumasethingi.</string>
+  <string name="keycombo_new_keymap_notification_dialog_message_for_default_keymap">Imephu esemqoka entsha ethuthukise eneMeridian inemiyalelo eminingi emisha. Funda kabanzi esikhungweni sosizo noma ushintshele kumephu esemqoka entsha Kumasethingi.</string>
   <string name="keycombo_warning_content_description">Ulwazi olwengeziwe mayelana nokhiye wakho wokushintsha</string>
   <string name="keycombo_menu_category_select_keymap">Imephu yokhiye</string>
   <string name="keycombo_menu_select_keymap">Khetha ukhiye wemephu</string>
@@ -126,7 +126,7 @@
   <string name="keycombo_menu_view_system_keyboard_shortcuts">Buka izinqamuleli zekhibhodi yesistimu</string>
   <string name="keycombo_menu_choose_trigger_modifier">Khetha ukhiye wokushintsha</string>
   <string name="keycombo_menu_alert_title_trigger_modifier">Sebenzisa i-%1$s njengokhiye wakho wokushintsha?</string>
-  <string name="keycombo_menu_alert_message_trigger_modifier">ISandFly okwamanje isebenzisa i-<xliff:g id="current_trigger_modifier" example="Alt">%1$s</xliff:g> njengokhiye wokushintsha.</string>
+  <string name="keycombo_menu_alert_message_trigger_modifier">IMeridian okwamanje isebenzisa i-<xliff:g id="current_trigger_modifier" example="Alt">%1$s</xliff:g> njengokhiye wokushintsha.</string>
   <string name="keycombo_menu_alert_button_trigger_modifier">Sebenzisa i-%1$s</string>
   <string name="keycombo_menu_announce_new_trigger_modifier">Ukhiye wokushintsha ushintshelwe ku-%1$s.</string>
   <string name="keycombo_menu_announce_active_keymap">I-%1$s manje iyasebenza.</string>
@@ -182,12 +182,12 @@
   <string name="keycombo_menu_other_show_link_list">Bonisa uhlu lwamalinki</string>
   <string name="keycombo_menu_other_show_control_list">Bonisa uhlu lwezilawuli</string>
   <string name="keycombo_menu_other_show_table_list">Bonisa uhlu lwamathebula</string>
-  <string name="keycombo_menu_other_talkback_context_menu">Bonisa imenyu SandFly</string>
+  <string name="keycombo_menu_other_talkback_context_menu">Bonisa imenyu Meridian</string>
   <string name="keycombo_menu_other_custom_actions">Bonisa izenzo</string>
   <string name="keycombo_menu_other_language_options">Bonisa izilimi ezifakiwe</string>
   <string name="keycombo_menu_other_copy_last_spoken_phrase">Kopisha umshwana okhulunywayo wokugcina</string>
   <string name="keycombo_menu_other_open_tts_settings">Vula amasethingi okuguqula-umbhalo-ube-inkulumo</string>
-  <string name="keycombo_menu_other_open_talkback_settings">Vula izilungiselelo ze-SandFly</string>
+  <string name="keycombo_menu_other_open_talkback_settings">Vula izilungiselelo ze-Meridian</string>
   <string name="keycombo_menu_other_cycle_typing_echo">Umsindo womjikelezo wokuthayipha</string>
   <string name="keycombo_menu_other_show_keyboard_shortcuts_dialog">Bonisa uhlu lwezinqamuleli zekhibhodi</string>
   <string name="keycombo_menu_category_web">Izenzo zokuzulazula kuwebhu</string>
@@ -286,7 +286,7 @@
   <string name="pref_node_desc_order_title">Ukuhleleka kwemininingwane yento</string>
   <string name="pref_time_feedback_format_title">Ifomethi yesikhathi</string>
   <string name="title_pref_latency_reduction">Nciphisa ukubambezeleka</string>
-  <string name="talkback_latency_reduction_summary">I-SandFly iphendula ngokushesha ngemva kokuthinta isikrini</string>
+  <string name="talkback_latency_reduction_summary">I-Meridian iphendula ngokushesha ngemva kokuthinta isikrini</string>
   <string name="summary_pref_intonation">Khuluma izinhlamvu ezisuliwe ngezwi lokuphakama okuphezulu</string>
   <string name="title_pref_speech_footer">Ukuze ushintshe ivolumu yokufinyeleleka kunoma yisiphi isikrini, bamba umunwe ongu-1 esikrinini bese ucindezela ukhiye wevolumu uye phezulu noma wehlise ivolumu.</string>
   <string name="title_pref_vibration">Impendulo yokudlidliza</string>
@@ -308,11 +308,11 @@
   <string name="title_pref_log_overlay">Nika amandla imbondela yelogu lokususa iphutha</string>
   <string name="title_pref_typing_confirmation">Indlela yokuthayipha</string>
   <string name="title_pref_typing_long_tap_duration">Thinta uphinde ubambe ukubambezela lapho uthayipha</string>
-  <string name="message_pref_touch_explore_latency">Ukubambezeleka okufushane kwenza SandFly ukhulume ngokushesha ngemva kokuthinta ikhibhodi.\n\nKhetha ukubambezeleka</string>
+  <string name="message_pref_touch_explore_latency">Ukubambezeleka okufushane kwenza Meridian ukhulume ngokushesha ngemva kokuthinta ikhibhodi.\n\nKhetha ukubambezeleka</string>
   <string name="title_pref_auto_image_captioning">Izincazelo ezizenzekelayo</string>
   <string name="title_pref_gemini_settings">Amasethingi e-Gemini</string>
   <string name="title_pref_gemini_enabled">Imiyalo yezwi ye-Gemini</string>
-  <string name="title_pref_category_automatic_description_summary">Thola izincazelo zesithombe se-AI eziningiliziwe uma ukhetha okuthi \“Chaza isithombe\” kumenyu yeSandFly.\n\nUngathola nezincazelo ezizenzakalelayo uma ugxila esithombeni noma isithonjana. Izincazelo ezizenzakalelayo zisebenza ngaphandle koxhumano lwe-inthanethi.</string>
+  <string name="title_pref_category_automatic_description_summary">Thola izincazelo zesithombe se-AI eziningiliziwe uma ukhetha okuthi \“Chaza isithombe\” kumenyu yeMeridian.\n\nUngathola nezincazelo ezizenzakalelayo uma ugxila esithombeni noma isithonjana. Izincazelo ezizenzakalelayo zisebenza ngaphandle koxhumano lwe-inthanethi.</string>
   <string name="title_pref_icon_detection">Izincazelo zesithonjana ezizenzekelayo</string>
   <string name="title_pref_image_description">Izincazelo zomfanekiso ezizenzekelayo</string>
   <string name="title_pref_text_recognition">Izincazelo ezizenzekelayo zombhalo osezithombeni</string>
@@ -344,8 +344,8 @@
   <string name="summary_pref_gemini_support_disabled">I-Gemini ikhutshaziwe</string>
   <string name="screen_dimmed">Isikrini sifihliwe</string>
   <string name="screen_brightness_restored">Ibonisa isikrini</string>
-  <string name="screen_dimming_exit_instruction_line1">Isevisi yokufinyelela kwe-SandFly ifihle isikrini</string>
-  <string name="screen_dimming_exit_instruction_line2">Ukuze ushintshe lokhu, <xliff:g id="gesture" example="tap with 3 fingers">%1$s</xliff:g> ukuvula imenyu ye-SandFly, khetha i-\"<xliff:g id="menu item" example="show screen">%2$s</xliff:g>\", bese uthepha kabili.</string>
+  <string name="screen_dimming_exit_instruction_line1">Isevisi yokufinyelela kwe-Meridian ifihle isikrini</string>
+  <string name="screen_dimming_exit_instruction_line2">Ukuze ushintshe lokhu, <xliff:g id="gesture" example="tap with 3 fingers">%1$s</xliff:g> ukuvula imenyu ye-Meridian, khetha i-\"<xliff:g id="menu item" example="show screen">%2$s</xliff:g>\", bese uthepha kabili.</string>
   <string name="shortcut_title_basic_navigation">Ukuzulazula Okuyisisekelo</string>
   <string name="shortcut_title_system_actions">Izenzo zesistimu</string>
   <string name="shortcut_title_reading_control">Ukufunda</string>
@@ -373,7 +373,7 @@
   <string name="shortcut_notifications">Izaziso</string>
   <string name="shortcut_quick_settings">Amasethingi Asheshayo</string>
   <string name="shortcut_show_custom_actions">Bonisa izenzo zangokwezifiso</string>
-  <string name="shortcut_talkback_breakout">Vula imenyu ye-SandFly</string>
+  <string name="shortcut_talkback_breakout">Vula imenyu ye-Meridian</string>
   <string name="shortcut_pause_or_resume_feedback">Phumuza noma qalisa kabusha inkulumo</string>
   <string name="shortcut_toggle_voice_feedback">Vula noma vala inkulumo</string>
   <string name="shortcut_read_from_top">Funda kusukela phezulu</string>
@@ -387,10 +387,10 @@
   <string name="shortcut_perform_click_action">Yenza kusebenze</string>
   <string name="shortcut_perform_double_click_action">Chofoza kabili</string>
   <string name="shortcut_perform_long_click_action">Thinta futhi ubambe</string>
-  <string name="talkback_menu_title">Imenyu ye-SandFly</string>
+  <string name="talkback_menu_title">Imenyu ye-Meridian</string>
   <string name="talkback_menu_close_button_text">@string/close_string</string>
   <string name="talkback_menu_more_options_text">Okukhethwayo kwemenyu okwengeziwe kuyatholakala ngemva kokusetha noma ukuvula idivayisi yakho</string>
-  <string name="talkback_menu_title_content_description">Imenyu ye-SandFly. Swayiphela kwesokudla ukuze uhlole okungakhethwa kukho kumenyu ye-SandFly.\n\nUkuze ubuyele emuva kokokufundisa, sebenzisa iminwe engu-2 ukuze uswayiphele kwesobunxele noma kwesokudla ukusuka ekugcineni kwesikrini sakho.</string>
+  <string name="talkback_menu_title_content_description">Imenyu ye-Meridian. Swayiphela kwesokudla ukuze uhlole okungakhethwa kukho kumenyu ye-Meridian.\n\nUkuze ubuyele emuva kokokufundisa, sebenzisa iminwe engu-2 ukuze uswayiphele kwesobunxele noma kwesokudla ukusuka ekugcineni kwesikrini sakho.</string>
   <string name="shortcut_show_language_options">Shintsha ulimi olukhulunyiwe</string>
   <string name="shortcut_select_next_setting">Ukulawula kokufunda okulandelayo</string>
   <string name="shortcut_select_previous_setting">Ukulawula kokufunda kwangaphambilini</string>
@@ -464,7 +464,7 @@
   <string name="title_show_screen_search">Usesho lwesikrini</string>
   <string name="title_show_voice_commands">Imiyalo yezwi</string>
   <string name="title_show_keyboard_shortcuts">Izinqamuleli zekhibhodi</string>
-  <string name="talkback_show_talkback_settings">Amasethingi weSandFly</string>
+  <string name="talkback_show_talkback_settings">Amasethingi weMeridian</string>
   <string name="title_granularity_default">Ukuzulazula okuzenzakalelayo</string>
   <string name="title_action_dismiss">Susa</string>
   <string name="title_action_expand">Nweba</string>
@@ -482,15 +482,15 @@
   <string name="summary_granularity">Funda ngohlamvu, igama, umugqa, nokuningi</string>
   <string name="summary_read_from_top">Kusukela phezulu, funda zonke izinto kusikrini</string>
   <string name="summary_read_from_current">Kusukela entweni elandelayo egxilisiwe, funda zonke izinto ezisesikrinini</string>
-  <string name="summary_copy_last_spoken_phrase">Kopisha umshwana wokugcina i-SandFly ewushilo kubhodi yokunamathisela ukuze ukwazi ukunamathisela okulandelayo</string>
-  <string name="summary_spell_last_spoken_phrase">Pela uhlamvu ngalunye lomshwana wokugcina i-SandFly ewushilo</string>
-  <string name="summary_repeat_last_spoken_phrase">Izwa umshwana wokugcina i-SandFly ewushilo futhi</string>
+  <string name="summary_copy_last_spoken_phrase">Kopisha umshwana wokugcina i-Meridian ewushilo kubhodi yokunamathisela ukuze ukwazi ukunamathisela okulandelayo</string>
+  <string name="summary_spell_last_spoken_phrase">Pela uhlamvu ngalunye lomshwana wokugcina i-Meridian ewushilo</string>
+  <string name="summary_repeat_last_spoken_phrase">Izwa umshwana wokugcina i-Meridian ewushilo futhi</string>
   <string name="summary_perform_screen_search">Faka itemu lokusesha ukuze uthole lowo mbhalo esikrinini</string>
-  <string name="summary_voice_commands">Lawula i-SandFly ngezwi lakho</string>
+  <string name="summary_voice_commands">Lawula i-Meridian ngezwi lakho</string>
   <string name="summary_show_hide_screen">Fihla isibonisi ukuze isikrini sakho singabonakali kwabanye ezindaweni zomphakathi. Ngemuva kokufihla isikrini sakho, sibuyisele esimweni esivamile.</string>
   <string name="summary_control_speak_time">Shintsha ukuthi isikhathi sikhulunyelwa phezulu yini lapho uvula isikrini</string>
   <string name="summary_show_keyboard_shortcuts_preferences">Vula uhlu lwesinqamuleli sekhibhodi</string>
-  <string name="summary_talkback_preferences">Vula amasethingi e-SandFly</string>
+  <string name="summary_talkback_preferences">Vula amasethingi e-Meridian</string>
   <string name="summary_system_actions">Iya kuwo wonke ama-app Namasethingi Asheshayo</string>
   <string name="summary_tts_settings">Vula amasethingi okuguqula-umbhalo-ube-inkulumo</string>
   <string name="not_editable">Ayihleleki</string>
@@ -530,21 +530,21 @@
   <string name="summary_row">Yeqa phakathi kwemigqa yethebula</string>
   <string name="summary_column">Yeqa phakathi kwamakholomu ethebula</string>
   <string name="summary_granularity_default">Funda into eyodwa ngesikhathi</string>
-  <string name="summary_speech_rate">Shintsha indlela i-SandFly ekhuluma ngokushesha ngayo</string>
+  <string name="summary_speech_rate">Shintsha indlela i-Meridian ekhuluma ngokushesha ngayo</string>
   <string name="summary_selector_menu_verbosity">Ushintsho oluveza ukuthi izikhiye, okubonisa okusebenzile, nokunye ukuthi kufundwa ngokuzwakalayo yini</string>
   <string name="summary_selector_menu_punctuation">Shintsha ukuthi izimpawu zolimi namasimbuli afundelwe phezulu yini</string>
   <string name="summary_language">Shintsha ulimi olukhulunywayo lungabi izilimi ezikuguqula umbhalo ube inkulumo</string>
   <string name="summary_sound_feedback">Izwa imithelela yomsindo njengoba uzulazula, njengokubhipha ukuze uqinisekise isenzo</string>
   <string name="summary_vibration_feedback">Izwa ukudlidliza kwezenzo ezifana njengokukhetha into. Akuthinti ukudlidliza okuvela kwizinhlelo zokusebenza noma isistimu.</string>
   <string name="summary_hide_screen">Fihla ukubonisa ukuze abanye bangasiboni isikrini sakho</string>
-  <string name="summary_audio_ducking">Yehlisa ivolumu yomunye umsindo odlalayo lapho i-SandFly ikhuluma</string>
+  <string name="summary_audio_ducking">Yehlisa ivolumu yomunye umsindo odlalayo lapho i-Meridian ikhuluma</string>
   <string name="summary_support_scroll_seq">Skrolela phambili noma emuva</string>
   <string name="summary_support_change_a11y_volume">Khuphula noma nciphisa ivolumu yokufinyeleleka</string>
   <string name="summary_screen_overview">Fingqa isikrini ngezinkinobho zesenzo</string>
   <string name="summary_screen_overview_no_actions">Yizwa isifinyezo sekhontenti esikrinini</string>
   <string name="summary_image_caption">Khuluma umbhalo nezithonjana ngaphakathi komfanekiso okhethiwe</string>
   <string name="summary_typo_suggestions">Ibonisa uma ngabe i-cursor iku-typo</string>
-  <string name="summary_cache_keyboard_keys">ISandFly ilayisha izaziso kusengaphambili ukunciphisa ukubambezeleka lapho uthayipha</string>
+  <string name="summary_cache_keyboard_keys">IMeridian ilayisha izaziso kusengaphambili ukunciphisa ukubambezeleka lapho uthayipha</string>
   <string name="summary_cache_keyboard_keys_disabled">Sebenzisa Ukuguqula Umbhalo Ube Yinkulumo kweGoogle ukuze usebenzenzise lesi sakhi</string>
   <string name="title_pref_shortcut_up">Swayiphela phezulu</string>
   <string name="title_pref_shortcut_up_xr">Intende yesibili phakathi, ncinza futhi uswayiphele phezulu</string>
@@ -644,7 +644,7 @@
   <string name="label_dialog_text">Faka umbhalo ozosetshenziswa njengelebula yale nto\nIgama lokubuka langaphakathi: %1$s</string>
   <string name="label_dialog_edit_hint">Thumela umbhalo onelebula</string>
   <string name="label_import">Ngenisa amalebuli wangokwezifiso</string>
-  <string name="label_import_dialog_title">Ngenisa amalebula wangokwezifiso ku-SandFly</string>
+  <string name="label_import_dialog_title">Ngenisa amalebula wangokwezifiso ku-Meridian</string>
   <string name="label_import_dialog_message">Khetha ukuthi uyafuna yini ukukhipha noma weqe amalebula akhona uma kuba khona ukushayisana</string>
   <string name="label_import_dialog_skip">Yeqa</string>
   <string name="label_import_dialog_override">Khipha</string>
@@ -657,7 +657,7 @@
   <string name="label_choose_app_to_import">Khetha uhlelo lokusebenza ozongenisa ngalo amalebula:</string>
   <string name="label_choose_app_to_export">Khetha uhlelo lokusebenza ukuze uhlole amalebuli:</string>
   <string name="dialog_title_dim_screen">Fihla isikrini?</string>
-  <string name="dialog_message_dim_screen">Lokhu kuvala isibonisi ukuthuthukisa ubumfihlo. Okunye okuqukethwe kungenzeka kuboniswe, njengemiyalezo yokuvula isibonisi, noma amamenyu ezakhi zokufinyelela njengeSandFly.</string>
+  <string name="dialog_message_dim_screen">Lokhu kuvala isibonisi ukuthuthukisa ubumfihlo. Okunye okuqukethwe kungenzeka kuboniswe, njengemiyalezo yokuvula isibonisi, noma amamenyu ezakhi zokufinyelela njengeMeridian.</string>
   <string name="button_disable_all_events">Khubaza konke</string>
   <string name="button_enable_all_events">Nika amandla konke</string>
   <string name="dialog_title_disable_exploration">Khubaza Ukuhlola ngokuthinta?</string>
@@ -674,7 +674,7 @@
   <string name="dialog_title_diagnosis_mode">Nika amandla imodi yokuxilonga?</string>
   <string name="dialog_message_diagnosis_mode">Imodi yokuxilonga isiza ukulungisa amaphutha.  Imodi yokuxilonga ikhipha ukuthepha kokuthinta ngeminwe emi-4, ukuze uthathe okuqukethwe kwesikrini kumalogu wesistimu.  Okuqukethwe kwesikrini kungase kufake phakathi ulwazi lomuntu siqu. \n\n Ingabe ufuna ukunika amandla imodi yokuxilonga?</string>
   <string name="title_request_phone_permission">Vumela ifoni ifinyelele?</string>
-  <string name="message_request_phone_permission">Lokhu kusiza i-SandFly inciphise izimemezelo uma usocingweni</string>
+  <string name="message_request_phone_permission">Lokhu kusiza i-Meridian inciphise izimemezelo uma usocingweni</string>
   <string name="continue_button">Qhubeka</string>
   <string name="links">Izixhumanisi</string>
   <string name="start_of_page">Ayikho i-%1$s yangaphambilini</string>
@@ -729,7 +729,7 @@
   <string name="title_pref_selector_audio_focus">Ukudakha komsindo</string>
   <string name="title_pref_support_scroll_seq">Skrola</string>
   <string name="title_pref_a11y_volume">Ivolumu yokufinyeleleka</string>
-  <string name="message_pref_touch_focus_latency">Ukubambezeleka okufushane kwenza SandFly ukhulume ngokushesha ngemva kokuthinta isikrini</string>
+  <string name="message_pref_touch_focus_latency">Ukubambezeleka okufushane kwenza Meridian ukhulume ngokushesha ngemva kokuthinta isikrini</string>
   <string name="message_pref_typing_method_prefix">Ukuze kube nokubambezeleka okuncane kakhulu lapho ubhala, khetha okuthi \"Cindezela umunwe ukuze ukhethe noma iyiphi inkinobho, bese uyasusa\"</string>
   <string name="title_pref_talkback_speech_rate">Isivinini senkulumo</string>
   <string name="title_pref_selector_adjustable_widget_slider">Lungisa isilayida</string>
@@ -758,13 +758,13 @@
   <string name="msg_matches_found">{matches,plural, =0{Akukho ukufana kulesi sikrini}=1{Okufanayo okungu-#}one{Okufanayo okungu-#}other{Okufanayo okungu-#}}</string>
   <string name="msg_no_matches">Akukho ukufana kulesi sikrini</string>
   <string name="dialog_title_continuous_reading_mode">Indlela ukufunda okuqhubekayo okusebenza ngayo</string>
-  <string name="dialog_message_continuous_reading_mode">Ngemva kokukhetha okuthi “Funda kusukela phezulu” noma “Funda okuvela entweni egxilisiwe”, usengaya entweni edlule noma elandelayo ngenkathi kufundwa umbhalo. Lokhu kukuvumela ukuthi ubuyele emuva noma weqe uye phambili kalula.\n\nUkuze ulungise ivolumu ngenkathi i-SandFly ikhuluma, cindezela ukhiye wokukhulisa noma wokwehlisa ivolumu.</string>
+  <string name="dialog_message_continuous_reading_mode">Ngemva kokukhetha okuthi “Funda kusukela phezulu” noma “Funda okuvela entweni egxilisiwe”, usengaya entweni edlule noma elandelayo ngenkathi kufundwa umbhalo. Lokhu kukuvumela ukuthi ubuyele emuva noma weqe uye phambili kalula.\n\nUkuze ulungise ivolumu ngenkathi i-Meridian ikhuluma, cindezela ukhiye wokukhulisa noma wokwehlisa ivolumu.</string>
   <string name="always_show_this_message_label">Njalo bonisa lo mlayezo</string>
-  <string name="dialog_title_voice_commands">Sebenzisa imiyalo yezwi ukuze ulawula i-SandFly</string>
-  <string name="dialog_message_voice_commands">Nazi ezinye izinto ongazisho:\n\n• Kopisha\n• Funda entweni elandelayo egxilisiwe\n• Thola [londoloza]\n• Khuluma [ngokushesha]\n• Amasethingi we-SandFly\n\nIthi \"<xliff:g example="help" id="voice_help_cmd">%1$s</xliff:g>\" ukuthola uhlu lwayo yonke imiyalo yezwi</string>
+  <string name="dialog_title_voice_commands">Sebenzisa imiyalo yezwi ukuze ulawula i-Meridian</string>
+  <string name="dialog_message_voice_commands">Nazi ezinye izinto ongazisho:\n\n• Kopisha\n• Funda entweni elandelayo egxilisiwe\n• Thola [londoloza]\n• Khuluma [ngokushesha]\n• Amasethingi we-Meridian\n\nIthi \"<xliff:g example="help" id="voice_help_cmd">%1$s</xliff:g>\" ukuthola uhlu lwayo yonke imiyalo yezwi</string>
   <string name="start_voice_command">Sebenzisa imiyalo yezwi</string>
-  <string name="dialog_title_pass_through_mode">Yeqa ukuthinta kwe-SandFly ukuze usebenzise ukuthinta kwesistimu</string>
-  <string name="dialog_message_pass_through_mode">Uma uzwa i-chime, ungasebenzisa ukuthinta kwesistimu okungasekelwe yi-SandFly. Lokhu kwaziwa njengokuthinta kokudlula.</string>
+  <string name="dialog_title_pass_through_mode">Yeqa ukuthinta kwe-Meridian ukuze usebenzise ukuthinta kwesistimu</string>
+  <string name="dialog_message_pass_through_mode">Uma uzwa i-chime, ungasebenzisa ukuthinta kwesistimu okungasekelwe yi-Meridian. Lokhu kwaziwa njengokuthinta kokudlula.</string>
   <string name="dialog_title_voice_input_download">Buyekeza iGboard ukuze usebenzise ukuthayipha ngezwi</string>
   <string name="dialog_message_voice_input_download">Ukuthepha kabili ngeminwe emibili manje sekungavula ukuthayipha ngezwi noma nini lapho iGboard isebenza. Ukuze usebenzise lesi senzo, buyekeza iGboard ibe uhlelo lwakamuva.</string>
   <string name="label_update_gboard">Buyekeza kuGoogle Play</string>
@@ -777,7 +777,7 @@
   <string name="screen_search_hint_type_search_controls">Sesha izilawuli</string>
   <string name="screen_search_hint_type_search_tables">Sesha amathebula</string>
   <string name="talkback_notification_channel_name">@string/talkback_label</string>
-  <string name="talkback_notification_channel_description">Ishaneli yesaziso se-SandFly</string>
+  <string name="talkback_notification_channel_description">Ishaneli yesaziso se-Meridian</string>
   <string name="speech_pitch_maximum">Ukuphakama okuphezulu kwenkulumo</string>
   <string name="speech_pitch_minimum">Ukuphakama okuphansi kwenkulumo</string>
   <string name="reset_speech_rate_and_pitch">Setha kabusha izinga lenkulumo nokuphakama</string>
@@ -791,12 +791,12 @@
   <string name="adjust_granularity_hint">%1$s ukuze ufunde nge-%2$s</string>
   <string name="adjust_typo_hint">%1$s ukuze uthole iziphakamiso.</string>
   <string name="use_action_hint">Thepha kabili ukuze wenze isenzo</string>
-  <string name="no_adjust_setting_gesture">Ukuze usebenzise lokhu, iya kumasethingi e-SandFly bese ungeze ukuthinta kwe-\'<xliff:g example="selected setting next action">%1$s</xliff:g>\'</string>
-  <string name="no_navigate_typo_gesture">Ukuze usebenzise lokhu, iya kumasethingi e-SandFly bese ungeze ukuthinta kokuhlola kokupela</string>
+  <string name="no_adjust_setting_gesture">Ukuze usebenzise lokhu, iya kumasethingi e-Meridian bese ungeze ukuthinta kwe-\'<xliff:g example="selected setting next action">%1$s</xliff:g>\'</string>
+  <string name="no_navigate_typo_gesture">Ukuze usebenzise lokhu, iya kumasethingi e-Meridian bese ungeze ukuthinta kokuhlola kokupela</string>
   <string name="use_spelling_suggestion_hint">Thepha kabili ukuze umiselele umbhalo</string>
   <string name="screen_search_keyword_hint">igama elisemqoka ngu-%1$s</string>
-  <string name="screen_search_no_keyword_hint">Alikho igama elisemqoka okwamanje. Ukuze uqale usesho olusha, thepha futhi ubambe ngeminwe engu-3 noma vula isikrinikufuna kumenyu yeSandFly.</string>
-  <string name="screen_search_no_keyword_hint_pre_r">Alikho igama elisemqoka okwamanje. Ukuze uqale usesho olusha, swayiphela kwesokunxele bese phansi noma vula isikrinikufuna kumenyu yeSandFly.</string>
+  <string name="screen_search_no_keyword_hint">Alikho igama elisemqoka okwamanje. Ukuze uqale usesho olusha, thepha futhi ubambe ngeminwe engu-3 noma vula isikrinikufuna kumenyu yeMeridian.</string>
+  <string name="screen_search_no_keyword_hint_pre_r">Alikho igama elisemqoka okwamanje. Ukuze uqale usesho olusha, swayiphela kwesokunxele bese phansi noma vula isikrinikufuna kumenyu yeMeridian.</string>
   <string name="suggestions_window_available">Iziphakamiso ziyatholakala</string>
   <string name="suggestions_window_available_with_gesture">Iziphakamiso ziyatholakala. Ukuze ufinyelele, %1$s</string>
   <string name="heads_up_window_available">Isaziso siyatholakala</string>
@@ -810,25 +810,25 @@
   <string name="training_finish_button">Qeda</string>
   <string name="training_navigate_up">Zulazulela phezulu</string>
   <string name="training_tip">Ithiphu</string>
-  <string name="tv_training_overview_step_title">Indlela i-SandFly esebenza ngayo</string>
-  <string name="tv_training_overview_step_summary">I-SandFly isifundi sesikrini esisekelwe ku-TalkBack ka-Google. Ifunda ngokuzwakalayo umbhalo osesikrinini futhi ikunikeze impendulo ekhulunywayo, ukuze ukwazi ukusebenzisa idivayisi ngaphandle kokubheka isikrini.\n\nUma i-SandFly ivuliwe, into ekhethiwe esikrinini ifundwa ngokuzwakalayo, ngezinye izikhathi kanye nolwazi noma umongo owengeziwe.\n\nCindezela u-Khetha ukuze uqhubeke. Inkinobho ethi Khetha itholakala maphakathi nephedi yokuqondisa, okuyinkinobho enkulu eyindilinga phezulu kusilawuli kude.</string>
+  <string name="tv_training_overview_step_title">Indlela i-Meridian esebenza ngayo</string>
+  <string name="tv_training_overview_step_summary">I-Meridian isifundi sesikrini esisekelwe ku-TalkBack ka-Google. Ifunda ngokuzwakalayo umbhalo osesikrinini futhi ikunikeze impendulo ekhulunywayo, ukuze ukwazi ukusebenzisa idivayisi ngaphandle kokubheka isikrini.\n\nUma i-Meridian ivuliwe, into ekhethiwe esikrinini ifundwa ngokuzwakalayo, ngezinye izikhathi kanye nolwazi noma umongo owengeziwe.\n\nCindezela u-Khetha ukuze uqhubeke. Inkinobho ethi Khetha itholakala maphakathi nephedi yokuqondisa, okuyinkinobho enkulu eyindilinga phezulu kusilawuli kude.</string>
   <string name="tv_training_remote_step_title">Usebenzisa irimothi yakho</string>
   <string name="tv_training_remote_step_summary">Hambisa esikrinini usebenzisa inkinobho yokuqondisa emise okwendingiliza phezulu kurimothi yakho. Ukuze ukhethe, chofoza maphakathi nenkinobho yokuqondisa ephezulu kurimothi yakho.\n\nEmgqeni wesibili kwesobunxele, unenkinobho yokubuyela emuva. Kwesokudla unenkinobho yeSilekeleli Sezwi.\n\nEmgqeni wesithathu kwesobunxele, unenkinobho yasekhaya. Kwesokudla kunenkinobho yokuthulisa.\n\nEmgqeni wesine kwesobunxele, unesinqamuleli se-YouTube. Kwesokudla kukhona isinqamuleli se-Netflix.\n\nEmgqeni ongezansi kunezinkinobho ezimbili ezincane. Inkinobho engakwesobunxele yinkinobho yamandla. Ngakwesokudla kuzovula imenyu yokufaka ye-TV yakho.\n\nIzinkinobho zevolumu zitholakala ngakwesokudla serimothi.\n\nChofoza okuthi Khetha ukuze uqhubeke.</string>
-  <string name="tv_training_shortcut_step_title">Isinqamuleli se-SandFly</string>
-  <string name="tv_training_shortcut_step_summary">Ukuze ufinyelele isinqamuleli se-SandFly, chofoza izinkinobho ezibheke ezansi nezasemuva ngesikhathi esifanayo futhi uzibambe phansi imizuzwana engu-3. Lokhu kuzovula noma kuvale i-SandFly.\n\nUngakwazi futhi ukufinyelela lesi sinqamuleli ngaphakathi kwamasethingi akho e-TV.\n\nChofoza okuthi Khetha ukuze uqhubeke.</string>
-  <string name="new_feature_in_talkback_title">Izakhi ezintsha ku-SandFly</string>
+  <string name="tv_training_shortcut_step_title">Isinqamuleli se-Meridian</string>
+  <string name="tv_training_shortcut_step_summary">Ukuze ufinyelele isinqamuleli se-Meridian, chofoza izinkinobho ezibheke ezansi nezasemuva ngesikhathi esifanayo futhi uzibambe phansi imizuzwana engu-3. Lokhu kuzovula noma kuvale i-Meridian.\n\nUngakwazi futhi ukufinyelela lesi sinqamuleli ngaphakathi kwamasethingi akho e-TV.\n\nChofoza okuthi Khetha ukuze uqhubeke.</string>
+  <string name="new_feature_in_talkback_title">Izakhi ezintsha ku-Meridian</string>
   <string name="exit_tutorial_title">Uqedile ukubuyekeza?</string>
-  <string name="exit_tutorial_content">Ungabuyela kokokufundisa noma nini kumasethingi e-SandFly.</string>
-  <string name="exit_onboarding_content">Ungaphinde ubuyele ukuze ubuyekeze izakhi ezintsha noma nini kumasethingi e-SandFly.</string>
+  <string name="exit_tutorial_content">Ungabuyela kokokufundisa noma nini kumasethingi e-Meridian.</string>
+  <string name="exit_onboarding_content">Ungaphinde ubuyele ukuze ubuyekeze izakhi ezintsha noma nini kumasethingi e-Meridian.</string>
   <string name="keep_reviewing_tutorial_button">Gcina ubuyekeza</string>
-  <string name="welcome_to_updated_talkback_title">Siyakwamukela ku-SandFly ebuyekeziwe</string>
+  <string name="welcome_to_updated_talkback_title">Siyakwamukela ku-Meridian ebuyekeziwe</string>
   <string name="navigation_heading">Ukuzulazula</string>
   <string name="setting_selector_heading">Izilawuli zokufunda</string>
   <string name="new_shortcut_gesture_pause_or_play_media_text">Ukuze umise kancane noma udlale imidiya kuhlelo lokusebenza levidiyo noma lomculo, thepha kabili ngeminwe emi-2. Izame manje.</string>
   <string name="new_shortcut_gesture_pause_or_play_media_subtext">Ezinye izinhlelo zokusebenza zingasebenzisa lokhu kuthinta ngezinto ezifana nokuphendula noma ukuphelisa ikholi yefoni. Lokhu kuthinta kungahle kungasekelwa yizo zonke izinhlelo zokusebenza.</string>
   <string name="new_shortcut_gesture_pause_media_announcement">Imidiya iphunyuziwe noma iyadlala. Ngokuvamile, lokhu kuzophumuza noma kudlale ividiyo noma umculo wamanje. Swayiphela kwesokudla ukuze uqhubeke.</string>
-  <string name="new_shortcut_gesture_stop_speech_text">Ukuze umise i-SandFly ekukhulumeni okwesikhashana, thepha ngeminwe emi-2.</string>
-  <string name="new_shortcut_gesture_stop_speech_announcement">Inkulumo ye-SandFly imisiwe. Ngokuvamile, lokhu kuzomisa umshwana wamanje lowo i-SandFly ewushoyo. Swayiphela kwesokudla ukuze uqhubeke.</string>
+  <string name="new_shortcut_gesture_stop_speech_text">Ukuze umise i-Meridian ekukhulumeni okwesikhashana, thepha ngeminwe emi-2.</string>
+  <string name="new_shortcut_gesture_stop_speech_announcement">Inkulumo ye-Meridian imisiwe. Ngokuvamile, lokhu kuzomisa umshwana wamanje lowo i-Meridian ewushoyo. Swayiphela kwesokudla ukuze uqhubeke.</string>
   <string name="new_shortcut_gesture_copy_text_text">Ukuze ukopishe umbhalo, thepha kabili ngeminwe emi-3.</string>
   <string name="new_shortcut_gesture_copy_text_announcement">Umbhalo ukopishiwe. Ngokuvamile, lokhu kuzokopisha umbhalo owukhethile. Swayiphela kwesokudla ukuze uqhubeke.</string>
   <string name="new_shortcut_gesture_paste_text_text">Ukuze unamathisele umbhalo, thepha kathathu ngeminwe emi-3.</string>
@@ -838,27 +838,27 @@
   <string name="new_shortcut_gesture_selection_mode_text">Ukuze uqalise noma uphelise imodi yokukhetha umbhalo, thepha kabili bese ubamba ngeminwe emi-2.</string>
   <string name="new_shortcut_gesture_selection_mode_on_announcement">Imodi yokukhetha ivuliwe noma ivaliwe. Ngokuvamile, lokhu kuzoqalisa noma kumise imodi yokukhetha umbhalo lapho ungaphakathi kwenkambu yokokufaka. Swayiphela kwesokudla ukuze uqhubeke.</string>
   <string name="new_shortcut_gesture_reading_menu_text">Ukuze usebenzise izilawuli zokufunda, swayiphela ngakwesokunxele noma ngakwesokudla ngeminwe emi-3. Futhi ungaswayiphela phezulu noma phansi ngeminwe emi-3.</string>
-  <string name="new_shortcut_gesture_note">Qaphela: Wenze ngendlela oyifisayo okunye kokuthinta kwakho, ngakho lolu lwazi kungenzeka lunganembi. Ukuze ubuyekeze ukuthinta kwakho, iya kumasethingi we-SandFly.</string>
-  <string name="welcome_to_android11_text">Ukuthinta okusha kungeziwe ukwenza i-SandFly isheshe futhi ibelula ukusebenziseka.\n\nKulesi sikrini, ungahlola ukuthinta okusha. Ungabuyekeza lolu lwazi kumasethingi e-SandFly noma kunini.</string>
-  <string name="new_gesture_notification_title">Ukuthinta okusha ku-SandFly</string>
-  <string name="new_gesture_notification_content">Thepha ukuze ufunde ukuthi uyisebenzisa kanjani i-SandFly ngokushesha ngokuthinta okusha.</string>
+  <string name="new_shortcut_gesture_note">Qaphela: Wenze ngendlela oyifisayo okunye kokuthinta kwakho, ngakho lolu lwazi kungenzeka lunganembi. Ukuze ubuyekeze ukuthinta kwakho, iya kumasethingi we-Meridian.</string>
+  <string name="welcome_to_android11_text">Ukuthinta okusha kungeziwe ukwenza i-Meridian isheshe futhi ibelula ukusebenziseka.\n\nKulesi sikrini, ungahlola ukuthinta okusha. Ungabuyekeza lolu lwazi kumasethingi e-Meridian noma kunini.</string>
+  <string name="new_gesture_notification_title">Ukuthinta okusha ku-Meridian</string>
+  <string name="new_gesture_notification_content">Thepha ukuze ufunde ukuthi uyisebenzisa kanjani i-Meridian ngokushesha ngokuthinta okusha.</string>
   <string name="dump_node_tree_description">Isihlahla se-node siphrintwe kumalogu.</string>
   <string name="report_gesture_description">Nakhu ukuthinta okwenziwe kamuva, sicela ubike ukuthi yikuphi ukuthinta okungalungile nokuthi yini elindelekile.</string>
-  <string name="update_welcome_talkback_16.1">Lesi sibuyekezo seSandFly sethula usekelo lwesikrini esithi Chaza ngezilimi ezengeziwe nokunye ukuthuthukiswa kwekhwalithi okwenza kube lula nakakhulu ukusebenzisa iSandFly.\n\nUzofunda kabanzi ngalolu shintsho ezikrinini ezimbalwa ezilandelayo.\n\nUngabuyekeza lolu lwazi ngesinye isikhathi kumaSethingi eSandFly &gt; Izakhi ezintsha kuSandFly.</string>
-  <string name="update_welcome_talkback_16.1_tts">Lesi sibuyekezo seSandFly sethula usekelo lwesikrini esithi Chaza ngezilimi ezengeziwe nokunye ukuthuthukiswa kwekhwalithi okwenza kube lula nakakhulu ukusebenzisa iSandFly.\n\nUzofunda kabanzi ngalolu shintsho ezikrinini ezimbalwa ezilandelayo.\n\nUngabuyekeza lolu lwazi ngesinye isikhathi kumasethingi eSandFly bese uya kokuthi Izakhi ezintsha kuSandFly.</string>
+  <string name="update_welcome_talkback_16.1">Lesi sibuyekezo seMeridian sethula usekelo lwesikrini esithi Chaza ngezilimi ezengeziwe nokunye ukuthuthukiswa kwekhwalithi okwenza kube lula nakakhulu ukusebenzisa iMeridian.\n\nUzofunda kabanzi ngalolu shintsho ezikrinini ezimbalwa ezilandelayo.\n\nUngabuyekeza lolu lwazi ngesinye isikhathi kumaSethingi eMeridian &gt; Izakhi ezintsha kuMeridian.</string>
+  <string name="update_welcome_talkback_16.1_tts">Lesi sibuyekezo seMeridian sethula usekelo lwesikrini esithi Chaza ngezilimi ezengeziwe nokunye ukuthuthukiswa kwekhwalithi okwenza kube lula nakakhulu ukusebenzisa iMeridian.\n\nUzofunda kabanzi ngalolu shintsho ezikrinini ezimbalwa ezilandelayo.\n\nUngabuyekeza lolu lwazi ngesinye isikhathi kumasethingi eMeridian bese uya kokuthi Izakhi ezintsha kuMeridian.</string>
   <string name="shortcut_for_dictation_title">Isinqamuleli sokuthayipha ngezwi</string>
   <string name="shortcut_for_dictation_content">Ngenkathi usebenzisa iGboard, manje ungasebenzisa ukuthepha kabili kweminwe emibili ukuze uqale noma umise ukuthayipha ngezwi.
 &lt;br&gt;
 &lt;br&gt;Qinisekisa ukuthi unohlobo lwakamuva &lt;a href=\"https://play.google.com/store/apps/details?id=com.google.android.inputmethod.latin\"&gt;lweGboard kuGoogle Play&lt;/a&gt;.</string>
   <string name="shortcut_for_dictation_content_without_google_play">Lapho iGboard isesikrinini, manje usungasebenzisa ukuthepha kabili kweminwe emibili ukuqalisa ukubizela, bese-ke kuba ukuthepha kabili kweminwe emibili ukukumisa.</string>
   <string name="announcing_text_formatting_title">Imemezela ukufometha kombhalo</string>
-  <string name="announcing_text_formatting_header">ISandFly manje ingamemezela izinguquko ekufomethweni kombhalo, njengokugqamile, ama-ithalikhi, nombala wombhalo. Ukuze uqalise:</string>
-  <string name="announcing_text_formatting_option1">Gxila entweni enokufometha, vula imenyu yeSandFly, bese ukhetha okuthi \"Chaza ukufometha umbhalo\", noma</string>
+  <string name="announcing_text_formatting_header">IMeridian manje ingamemezela izinguquko ekufomethweni kombhalo, njengokugqamile, ama-ithalikhi, nombala wombhalo. Ukuze uqalise:</string>
+  <string name="announcing_text_formatting_option1">Gxila entweni enokufometha, vula imenyu yeMeridian, bese ukhetha okuthi \"Chaza ukufometha umbhalo\", noma</string>
   <string name="announcing_text_formatting_option2">Engeza isilawuli sokufunda sokufometha umbhalo esizovula noma sivala isimemezelo sezinguquko zokufometha.</string>
   <string name="announcing_text_formatting_middle">Uma usukulungele ukuyizama, nasi isibonelo sombhalo ofomethiwe:</string>
   <string name="announcing_text_formatting_tail">Uma ufuna ukushintsha indlela umbhalo ofomethwe omemezelwa ngayo, ungaya kokuthi %1$s.</string>
-  <string name="text_formatting_options_settings_path">Amasethingi eSandFly &gt; Ukukhuluma ngokuningiliziwe &gt; Okungakhethwa kukho kokufometha umbhalo</string>
-  <string name="text_formatting_options_settings_path_tts">Amasethingi eSandFly bese kuba Ukukhuluma kakhulu bese kuba Okungakhethwa kukho kokufometha umbhalo</string>
+  <string name="text_formatting_options_settings_path">Amasethingi eMeridian &gt; Ukukhuluma ngokuningiliziwe &gt; Okungakhethwa kukho kokufometha umbhalo</string>
+  <string name="text_formatting_options_settings_path_tts">Amasethingi eMeridian bese kuba Ukukhuluma kakhulu bese kuba Okungakhethwa kukho kokufometha umbhalo</string>
   <string name="announcing_text_formatiing_sample">Lo mbhalo &lt;b&gt;bold&lt;/b&gt;, ukusimemezelo sokuzethemba,
 &lt;br&gt;Ngenkathi lokhu &lt;u&gt;kudwetshelwe&lt;/u&gt;, ukuhleba, akukho ukungabaza.&lt;br&gt;
 &lt;br&gt;&lt;span style=\"background-color:#f08080;\"&gt;Izimbali zibomvu&lt;/span&gt;, okwakudala, kuyiqiniso,
@@ -869,33 +869,33 @@
 &lt;br&gt;
 &lt;br&gt;Imibala ingachaphazeka, ibonise ngokugqamile,
 &lt;br&gt;Kusuka &lt;font color=\"#db372d\"&gt;kokubomvu okuvuthayo&lt;/font&gt; kuya font color=\"#128937\"&gt;kumbala oluhlaza okotshani&lt;/font&gt; othambile.</string>
-  <string name="update_welcome_talkback_16.2">Lesi sibuyekezo seSandFly sethula \"Imephu esemqoka ethuthukisiwe\" entsha yamakhibhodi angokoqobo, ukusekelwa kwezimemezelo zokufometha umbhalo, kanye nokuhlelwa kabusha kwamasethingi, kanye nokunye ukuthuthukiswa okwenza iSandFly ibe lula ukuyisebenzisa.\n\nUzofunda kabanzi ngalezi zinguquko ezikrinini ezimbalwa ezilandelayo.\n\nUngabuyekeza lolu lwazi kamuva kumasethingi eSandFly &gt; Izakhi ezintsha kuSandFly.</string>
-  <string name="update_welcome_talkback_16.2_tts">Lesi sibuyekezo seSandFly sethula \"Imephu esemqoka ethuthukisiwe\" entsha yamakhibhodi angokoqobo, ukusekelwa kwezimemezelo zokufometha umbhalo, kanye nokuhlelwa kabusha kwamasethingi, kanye nokunye ukuthuthukiswa okwenza iSandFly ibe lula ukuyisebenzisa.\n\nUzofunda kabanzi ngalezi zinguquko ezikrinini ezimbalwa ezilandelayo.\n\nUngabuyekeza lolu lwazi kamuva kumasethingi eSandFly bese Izakhi ezintsha kuSandFly.</string>
+  <string name="update_welcome_talkback_16.2">Lesi sibuyekezo seMeridian sethula \"Imephu esemqoka ethuthukisiwe\" entsha yamakhibhodi angokoqobo, ukusekelwa kwezimemezelo zokufometha umbhalo, kanye nokuhlelwa kabusha kwamasethingi, kanye nokunye ukuthuthukiswa okwenza iMeridian ibe lula ukuyisebenzisa.\n\nUzofunda kabanzi ngalezi zinguquko ezikrinini ezimbalwa ezilandelayo.\n\nUngabuyekeza lolu lwazi kamuva kumasethingi eMeridian &gt; Izakhi ezintsha kuMeridian.</string>
+  <string name="update_welcome_talkback_16.2_tts">Lesi sibuyekezo seMeridian sethula \"Imephu esemqoka ethuthukisiwe\" entsha yamakhibhodi angokoqobo, ukusekelwa kwezimemezelo zokufometha umbhalo, kanye nokuhlelwa kabusha kwamasethingi, kanye nokunye ukuthuthukiswa okwenza iMeridian ibe lula ukuyisebenzisa.\n\nUzofunda kabanzi ngalezi zinguquko ezikrinini ezimbalwa ezilandelayo.\n\nUngabuyekeza lolu lwazi kamuva kumasethingi eMeridian bese Izakhi ezintsha kuMeridian.</string>
   <string name="new_settings_layout_title">Uhlaka lwamasethingi amasha</string>
   <string name="new_settings_layout_text">Amaqembu amasethingi abuyekeziwe ukuze enze izakhi zitholakale kalula. Izigaba zamasethingi amasha nazo ziyatholakala, njengamasethingi ekhibhodi.</string>
   <string name="split_tap_everywhere_title">Thepha ngokuhlukanisa yonke indawo</string>
   <string name="split_tap_everywhere_text">Manje ungasebenzisa ukuthepha okuhlukanisayo yonke indawo ukuze wenze izinto zisebenze, ngisho nangaphandle kwekhibhodi. Ukuze uyisebenzise, hlola isikrini ngomunwe owodwa, bese ngaphandle kokuphakamisa umunwe wokuqala, uthephe esikrinini ngomunye umunwe ukuze wenze kusebenze into okugxilwe kuyo njengamanje.</string>
   <string name="keyboard_enhanced_keymap_title">Ikhibhodi: Imephu esemqoka ethuthukisiwe</string>
-  <string name="keyboard_enhanced_keymap_text">SandFly manje \"seinemephu engukhiye ethuthukisiwe\" yamakhibhodi aphathekayo, afaka imiyalo emisha ehlukahlukene nezinqamuleli. Lesi sithuthukisi sihlanganisa \"imodi yokudlulisa amehlo\" yokuzulazula kwewebhu okusebenza kahle kakhudlwana, ukuzulazula okuqondisayo nokusebenzisana kubasebenzisi SandFly abathembele kumakhibhodi aphathekayo. Ungashintshela kokuthi \"Imephu engukhiye ethuthukisiwe\" kokuthi <xliff:g id="settings_path">%1$s</xliff:g>.\n\nUma usebenzisa isibonisi se-Braille, ungasebenzisa futhi izinqamuleli zemodi yokuphequlula entsha ukuze unqamule okuqukethwe ngokuqondile kusibonisi sakho se-Braille. Ezinye izinqamuleli zokubonisa ze-Braille zishintshiwe ukuze zivumelane nalolu shintsho. Ungabona uhlu lwazo zonke izinqamuleli zokubonisa ze-Braille kokuthi <xliff:g id="braille_display_settings_path">%2$s</xliff:g>.</string>
-  <string name="keyboard_shortcuts_link">Amasethingi eSandFly &gt; Izinqamuleli zekhibhodi</string>
-  <string name="keyboard_shortcuts_link_tts">Amasethingi eSandFly bese kuba Izinqamuleli zekhibhodi</string>
+  <string name="keyboard_enhanced_keymap_text">Meridian manje \"seinemephu engukhiye ethuthukisiwe\" yamakhibhodi aphathekayo, afaka imiyalo emisha ehlukahlukene nezinqamuleli. Lesi sithuthukisi sihlanganisa \"imodi yokudlulisa amehlo\" yokuzulazula kwewebhu okusebenza kahle kakhudlwana, ukuzulazula okuqondisayo nokusebenzisana kubasebenzisi Meridian abathembele kumakhibhodi aphathekayo. Ungashintshela kokuthi \"Imephu engukhiye ethuthukisiwe\" kokuthi <xliff:g id="settings_path">%1$s</xliff:g>.\n\nUma usebenzisa isibonisi se-Braille, ungasebenzisa futhi izinqamuleli zemodi yokuphequlula entsha ukuze unqamule okuqukethwe ngokuqondile kusibonisi sakho se-Braille. Ezinye izinqamuleli zokubonisa ze-Braille zishintshiwe ukuze zivumelane nalolu shintsho. Ungabona uhlu lwazo zonke izinqamuleli zokubonisa ze-Braille kokuthi <xliff:g id="braille_display_settings_path">%2$s</xliff:g>.</string>
+  <string name="keyboard_shortcuts_link">Amasethingi eMeridian &gt; Izinqamuleli zekhibhodi</string>
+  <string name="keyboard_shortcuts_link_tts">Amasethingi eMeridian bese kuba Izinqamuleli zekhibhodi</string>
   <string name="keyboard_smart_browse_mode_title">Ikhibhodi: Imodi yokubhrawuza esmathi</string>
-  <string name="keyboard_smart_browse_mode_text">Imodi yokubhrawuza esmathi yeSandFly ivala imodi yokubhrawuza endaweni yokuhlela ukuze ikusize uthayiphe ngekhibhodi engokoqobo uma ubhrawuza iwebhu. Ibe isiyivula futhi uma ugxumela endaweni yokungahleli kuwebhu ukuze uqhubeke ubhrawuza ngendlela ephumelelayo. Ungavula noma uvale \"Imodi yokubhrawuza esmathi\" ku-<xliff:g id="settings_path">%1$s</xliff:g>.</string>
-  <string name="advanced_settings_link">Amasethingi eSandFly &gt; Amasethingi athuthukisiwe</string>
-  <string name="advanced_settings_link_tts">Amasethingi eSandFly bese kuba Amasethingi athuthukisiwe</string>
+  <string name="keyboard_smart_browse_mode_text">Imodi yokubhrawuza esmathi yeMeridian ivala imodi yokubhrawuza endaweni yokuhlela ukuze ikusize uthayiphe ngekhibhodi engokoqobo uma ubhrawuza iwebhu. Ibe isiyivula futhi uma ugxumela endaweni yokungahleli kuwebhu ukuze uqhubeke ubhrawuza ngendlela ephumelelayo. Ungavula noma uvale \"Imodi yokubhrawuza esmathi\" ku-<xliff:g id="settings_path">%1$s</xliff:g>.</string>
+  <string name="advanced_settings_link">Amasethingi eMeridian &gt; Amasethingi athuthukisiwe</string>
+  <string name="advanced_settings_link_tts">Amasethingi eMeridian bese kuba Amasethingi athuthukisiwe</string>
   <string name="keyboard_tutorial_title">Okokufundisa kwekhibhodi</string>
-  <string name="keyboard_tutorial_text">ISandFly manje ifaka Isifundo Sekhibhodi esiklanyelwe ukukusiza ufunde izinqamuleli zekhibhodi nemiyalo Yemephu esemqoka ethuthukisiwe uma usebenzisa ikhibhodi engokoqobo. Ukuze ufinyelele okokufundisa, funa lapha: <xliff:g id="settings_path">%1$s</xliff:g>.</string>
-  <string name="tutorial_link">Amasethingi eSandFly &gt; Okokufundisa kweSandFly</string>
-  <string name="tutorial_link_tts">Amasethingi eSandFly bese kuba okokufundisa kweSandFly</string>
+  <string name="keyboard_tutorial_text">IMeridian manje ifaka Isifundo Sekhibhodi esiklanyelwe ukukusiza ufunde izinqamuleli zekhibhodi nemiyalo Yemephu esemqoka ethuthukisiwe uma usebenzisa ikhibhodi engokoqobo. Ukuze ufinyelele okokufundisa, funa lapha: <xliff:g id="settings_path">%1$s</xliff:g>.</string>
+  <string name="tutorial_link">Amasethingi eMeridian &gt; Okokufundisa kweMeridian</string>
+  <string name="tutorial_link_tts">Amasethingi eMeridian bese kuba okokufundisa kweMeridian</string>
   <string name="tutorial_entry_point_title">Isifundo</string>
-  <string name="welcome_to_talkback_title">Siyakwamukela ku-SandFly</string>
-  <string name="talkback_is_on">I-SandFly ivuliwe</string>
-  <string name="talkback_turn_off_description">I-SandFly ifunda okuqukethwe okusesikrinini sakho phezulu futhi ishintsha indlela ukuzulazula okusebenza ngayo kudivayisi yakho. Ukuze uyivale, thepha okuthi “Vala i-SandFly” izikhathi ezingu-2.</string>
-  <string name="turn_off_talkback">Vala i-SandFly</string>
+  <string name="welcome_to_talkback_title">Siyakwamukela ku-Meridian</string>
+  <string name="talkback_is_on">I-Meridian ivuliwe</string>
+  <string name="talkback_turn_off_description">I-Meridian ifunda okuqukethwe okusesikrinini sakho phezulu futhi ishintsha indlela ukuzulazula okusebenza ngayo kudivayisi yakho. Ukuze uyivale, thepha okuthi “Vala i-Meridian” izikhathi ezingu-2.</string>
+  <string name="turn_off_talkback">Vala i-Meridian</string>
   <string name="tap_again_to_turn_off">Thepha futhi ukuze ucishe</string>
-  <string name="talkback_turn_off_description_pointer_and_touch">ISandFly ifunda okuqukethwe okusesikrinini sakho phezulu futhi ishintsha indlela ukuzulazula okusebenza ngayo kudivayisi yakho. Ukuze uyivale, khetha okuthi \"Vala iSandFly\" noma uyithephe izikhathi ezi-2.</string>
-  <string name="welcome_to_talkback_text">I-SandFly inikeza impendulo ekhulunywayo ukuze usebenzise idivayisi yakho ngaphandle kokubheka isikrini. I-SandFly ingaba wusizo kubantu abanobunzima bokubona isikrini. \n\nUma ufuna ukuvula noma ukuvala ngokushesha i-SandFly usebenzisa izinkinobho zakho zevolumu, ungasetha isinqamuleli kumasethingi we-SandFly &gt; Isinqamuleli se-SandFly.\n\nUma i-SandFly ivuliwe, into efokhasiwe kusikrini ikhulunywa ngokuzwakalayo.\n\nUkuswayiphela kwesokudla kuzoyisa entweni elandelayo, futhi ukuswayiphela kwesobunxele kuzoyisa entweni eyandulele.\n\nSwayiphela kwesokudla manje ukuze uthole inkinobho elandelayo.</string>
-  <string name="welcome_to_talkback_text_tts">I-SandFly inikeza impendulo ekhulunywayo ukuze usebenzise idivayisi yakho ngaphandle kokubheka isikrini. I-SandFly ingaba wusizo kubantu abanobunzima bokubona isikrini. \n\nUma ufuna ukuvula noma ukuvala ngokushesha i-SandFly usebenzisa izinkinobho zakho zevolumu, ungasetha isinqamuleli kumasethingi e-SandFly bese Isinqamuleli se-SandFly.\n\nUma i-SandFly ivuliwe, into ekugxiliswe kuyo esikrinini ikhulunywa ngokuzwakalayo.\n\nUkuswayiphela kwesokudla kuzoyisa entweni elandelayo, futhi ukuswayiphela kwesobunxele kuzoyisa entweni eyandulele.\n\nSwayiphela kwesokudla manje ukuze uthole inkinobho elandelayo.</string>
+  <string name="talkback_turn_off_description_pointer_and_touch">IMeridian ifunda okuqukethwe okusesikrinini sakho phezulu futhi ishintsha indlela ukuzulazula okusebenza ngayo kudivayisi yakho. Ukuze uyivale, khetha okuthi \"Vala iMeridian\" noma uyithephe izikhathi ezi-2.</string>
+  <string name="welcome_to_talkback_text">I-Meridian inikeza impendulo ekhulunywayo ukuze usebenzise idivayisi yakho ngaphandle kokubheka isikrini. I-Meridian ingaba wusizo kubantu abanobunzima bokubona isikrini. \n\nUma ufuna ukuvula noma ukuvala ngokushesha i-Meridian usebenzisa izinkinobho zakho zevolumu, ungasetha isinqamuleli kumasethingi we-Meridian &gt; Isinqamuleli se-Meridian.\n\nUma i-Meridian ivuliwe, into efokhasiwe kusikrini ikhulunywa ngokuzwakalayo.\n\nUkuswayiphela kwesokudla kuzoyisa entweni elandelayo, futhi ukuswayiphela kwesobunxele kuzoyisa entweni eyandulele.\n\nSwayiphela kwesokudla manje ukuze uthole inkinobho elandelayo.</string>
+  <string name="welcome_to_talkback_text_tts">I-Meridian inikeza impendulo ekhulunywayo ukuze usebenzise idivayisi yakho ngaphandle kokubheka isikrini. I-Meridian ingaba wusizo kubantu abanobunzima bokubona isikrini. \n\nUma ufuna ukuvula noma ukuvala ngokushesha i-Meridian usebenzisa izinkinobho zakho zevolumu, ungasetha isinqamuleli kumasethingi e-Meridian bese Isinqamuleli se-Meridian.\n\nUma i-Meridian ivuliwe, into ekugxiliswe kuyo esikrinini ikhulunywa ngokuzwakalayo.\n\nUkuswayiphela kwesokudla kuzoyisa entweni elandelayo, futhi ukuswayiphela kwesobunxele kuzoyisa entweni eyandulele.\n\nSwayiphela kwesokudla manje ukuze uthole inkinobho elandelayo.</string>
   <string name="welcome_to_talkback_page_idle_announcement">Swayiphela esandleni sokudla njengamanje ukuze uthole inkinobho elandelayo.</string>
   <string name="explore_by_touch_title">Hudula umunwe wakho ukuze uhlole</string>
   <string name="explore_by_touch_text">Ungagxila nasentweni ngokuhudula iminwe yakho ngokuvundla nesikrini.\n\nZama lokhu manje ngokuthinta isikrini bese uhudulela kwinkinobho ephansi ekhoneni elingakwesobunxele kuze kube yilapho uthola khona inkinobho elandelayo.</string>
@@ -904,7 +904,7 @@
   <string name="scrolling_item_text">Zama ukuskrola ngokuswayipha phezulu naphansi ngeminwe engu-2</string>
   <string name="scrolling_text_completed">Wenze umsebenzi omuhle! Uskrole waze wafika ezansi kwesikrini.\n\nSwayipha uye ngakwesokudla ukuze uthole inkinobho yokulandelayo.</string>
   <string name="system_gestures_title">Nezela umunwe ongu-1 kuma-gesture esistimu</string>
-  <string name="system_gestures_text">Lokhu kusho ukuthi lapho usebenzisa i-SandFly, ungaya eskrinini sasekhaya ngokuswayiphela phezulu ukusuka phansi ngeminwe engu-2 esikhundleni songu-1.\n\nUkuzama lama gesture manje kuzovala okokufundisa. Ungase ufune ukulinda kuze kube yilapho usukuqedile okokufundisa.</string>
+  <string name="system_gestures_text">Lokhu kusho ukuthi lapho usebenzisa i-Meridian, ungaya eskrinini sasekhaya ngokuswayiphela phezulu ukusuka phansi ngeminwe engu-2 esikhundleni songu-1.\n\nUkuzama lama gesture manje kuzovala okokufundisa. Ungase ufune ukulinda kuze kube yilapho usukuqedile okokufundisa.</string>
   <string name="system_gestures_home_text">Ukuze uye esikrinini sakho sasekhaya, swayiphela phezulu ukusuka phansi esikrinini sakho ngeminwe engu-2.</string>
   <string name="system_gestures_overview_screen_text">Ukuze uye kuma-app akho akamuva, swayiphela phezulu ukusuka phansi kwesikrini sakho ngeminwe engu-2 futhi ubambe. Bese uyadedela. Lokhu kukuyisa kusikrini sokubuka konke.</string>
   <string name="system_gestures_back_text">Ukuze ubuyele emuva, qala ngakwesokunxele noma ngakwesokudla sonqenqema bese uswayipha kuya maphakathi kwesikrini sakho ngeminwe engu-2.</string>
@@ -912,18 +912,18 @@
   <string name="system_gestures_open_notifications_text_for_3_button_navigation">Ukuze uvule izaziso, swayiphela phansi ukusuka phezulu kwesikrini ngeminwe engu-2. Ngemva kwalokho ungabe usuvala izaziso ngokuphinda uswayiphele phezulu ngeminwe engu-2.\n\nKuzame manje.</string>
   <string name="system_gestures_accessibility_shortcut_text">Ukuze uvule isinqamuleli sakho sokufinyeleleka, swayiphela phezulu kusuka ngezansi kwesikrini ngeminwe engu-3.</string>
   <string name="adjusting_volume_title">Lungisa ivolumu</string>
-  <string name="adjusting_volume_head">Ivolumu yenkulumo ye-SandFly ibizwa ngevolumu yokufinyeleleka. Ilungiswa ngokuhlukene nevolumu yemidiya.\n\nUkuze kulungiswe ivolumu yokufinyeleleka:</string>
+  <string name="adjusting_volume_head">Ivolumu yenkulumo ye-Meridian ibizwa ngevolumu yokufinyeleleka. Ilungiswa ngokuhlukene nevolumu yemidiya.\n\nUkuze kulungiswe ivolumu yokufinyeleleka:</string>
   <string name="adjusting_volume_first_instruction">Bamba ngomunwe ongu-1 esikrinini</string>
   <string name="adjusting_volume_second_instruction">Njengoba ubambili, nyusa ivolumu noma wehlise ivolumu ngokuchofoza ukhiye eceleni kwedivayisi yakho</string>
   <string name="adjusting_volume_tail">Uzozwa ivolumu yokufinyelela entsha ngemva kwemizuzwana embalwa.\n\nZama ukulungisa ivolumu yokufinyelela manje.</string>
   <string name="menus_title">Sebenzisa amamenyu nezilawuli</string>
-  <string name="menus_talkback_menu_text">Imenyu ye-SandFly ifaka phakathi amasethingi nezilawuli ongase uzidinge njalo.\n\nVula imenyu ye-SandFly manje ngokuthepha isikrini ngeminwe emi-3.</string>
-  <string name="menus_talkback_menu_text_pre_r">Imenyu ye-SandFly ifaka phakathi amasethingi nezilawuli ongase uzidinge njalo.\n\nVula imenyu ye-SandFly manje ngokuswayiphela phansi bese ngakwesokudla.</string>
-  <string name="menus_selector_text">Lezi zinqamuleli zingakusiza ukuba ushintshe amasethingi ngokushesha, njengokushintsha ukuzulazula kwakho kusukela ezinhlamvini ukuya emazwini noma ukushintsha izinga lenkulumo ye-SandFly.\n\nUkuze ushintshe izilawuli zakho zokufunda ngokushesha, swayiphela kwesobunxele ngeminwe emi-3 noma swayiphela kwesokudla ngeminwe emi-3.\n\nUngenza ngokwezifiso imenyu ye-SandFly kanye nezilawuli zakho zokufunda kamuva kumasethingi we-SandFly.</string>
-  <string name="menus_selector_text_pre_r">Lezi zinqamuleli zingakusiza ukuba ushintshe amasethingi ngokushesha, njengokushintsha ukuzulazula kwakho kusukela ezinhlamvini ukuya emazwini noma ukushintsha izinga lenkulumo ye-SandFly.\n\nUkuze uzishintshe ngokushesha izilawuli zakho zokufunda, swaphela phansi bese uphinde uswayiphele phezulu.\n\nUngenza imenyu ye-SandFly ngokwezifiso kanye nezilawuli zakho zokufunda kamuva kumasethingi we-SandFly.</string>
+  <string name="menus_talkback_menu_text">Imenyu ye-Meridian ifaka phakathi amasethingi nezilawuli ongase uzidinge njalo.\n\nVula imenyu ye-Meridian manje ngokuthepha isikrini ngeminwe emi-3.</string>
+  <string name="menus_talkback_menu_text_pre_r">Imenyu ye-Meridian ifaka phakathi amasethingi nezilawuli ongase uzidinge njalo.\n\nVula imenyu ye-Meridian manje ngokuswayiphela phansi bese ngakwesokudla.</string>
+  <string name="menus_selector_text">Lezi zinqamuleli zingakusiza ukuba ushintshe amasethingi ngokushesha, njengokushintsha ukuzulazula kwakho kusukela ezinhlamvini ukuya emazwini noma ukushintsha izinga lenkulumo ye-Meridian.\n\nUkuze ushintshe izilawuli zakho zokufunda ngokushesha, swayiphela kwesobunxele ngeminwe emi-3 noma swayiphela kwesokudla ngeminwe emi-3.\n\nUngenza ngokwezifiso imenyu ye-Meridian kanye nezilawuli zakho zokufunda kamuva kumasethingi we-Meridian.</string>
+  <string name="menus_selector_text_pre_r">Lezi zinqamuleli zingakusiza ukuba ushintshe amasethingi ngokushesha, njengokushintsha ukuzulazula kwakho kusukela ezinhlamvini ukuya emazwini noma ukushintsha izinga lenkulumo ye-Meridian.\n\nUkuze uzishintshe ngokushesha izilawuli zakho zokufunda, swaphela phansi bese uphinde uswayiphele phezulu.\n\nUngenza imenyu ye-Meridian ngokwezifiso kanye nezilawuli zakho zokufunda kamuva kumasethingi we-Meridian.</string>
   <string name="all_set_title">Konke kusethiwe!</string>
-  <string name="all_set_text">Ulungele ukusebenzisa i-SandFly.\n\nQhubeka nokufunda ngezinye izihloko manje, noma buyekeza lolu lwazi noma kunini kumasethingi we-SandFly.</string>
-  <string name="talkback_tutorial_text">Swayiphela ngakwesokudla ukuze ukhethe isihloko. Ukuze uthole umuzwa ohamba phambili, vula i-SandFly ngaphambi kokuqalisa.</string>
+  <string name="all_set_text">Ulungele ukusebenzisa i-Meridian.\n\nQhubeka nokufunda ngezinye izihloko manje, noma buyekeza lolu lwazi noma kunini kumasethingi we-Meridian.</string>
+  <string name="talkback_tutorial_text">Swayiphela ngakwesokudla ukuze ukhethe isihloko. Ukuze uthole umuzwa ohamba phambili, vula i-Meridian ngaphambi kokuqalisa.</string>
   <string name="basic_navigation_link_text">Ukuzulazula Okuyisisekelo</string>
   <string name="basic_navigation_link_subtext">Hambisa phakathi kwezinto, skrola, sebenzisa amamenyu, nokuningi</string>
   <string name="text_editing_link_text">Ukuhlela umbhalo</string>
@@ -933,14 +933,14 @@
   <string name="image_description_link_text">Izincazelo zesithombe</string>
   <string name="image_description_link_subtext">Zama ukuthola izincazelo zezithombe</string>
   <string name="voice_commands_link_text">Imiyalo yezwi</string>
-  <string name="voice_commands_link_subtext">Lawula i-SandFly ngezwi lakho</string>
+  <string name="voice_commands_link_subtext">Lawula i-Meridian ngezwi lakho</string>
   <string name="screen_search_link_text">Thola esikrinini</string>
   <string name="screen_search_link_subtext">Bheka izinto ezithile esikrinini</string>
   <string name="additional_tips_link_text">Imisebenzi yansuku zonke</string>
   <string name="additional_tips_link_subtext">Funda ukwenza amakholi, ukuthumela imiyalezo, nokuningi</string>
   <string name="practice_gestures_link_text">Phinda phinda ukuthinta</string>
   <string name="practice_gestures_link_subtext">Zama ukuthinta okuhlukahlukene ukuze ufunde ukuthi enzani</string>
-  <string name="choose_tutorial_title">Khetha ukuthi ungathanda ukusebenzisana kanjani neSandFly</string>
+  <string name="choose_tutorial_title">Khetha ukuthi ungathanda ukusebenzisana kanjani neMeridian</string>
   <string name="touch_tutorial_button">Okokufundisa okuthintwayo</string>
   <string name="keyboard_tutorial_button">Okokufundisa kwekhibhodi</string>
   <string name="using_text_boxes_title">Kusetshenziswa amabhokisi emibhalo</string>
@@ -951,21 +951,21 @@
   <string name="basic_typing_text_text">Uma usebhokisini lombhalo, kuzovuleka ikhibhodi ezansi kwesikrini sakho</string>
   <string name="typing_text_text">Hambisa umunwe wakho kukhibhodi Uma uzwa uhlamvu ofuna ukulithayipha, phakamisa umunwe wakho.\n\nZama ukwenza kusebenze ibhokisi lombhalo bese uthayiphe igama lakho.</string>
   <string name="other_ways_to_type_title">Ezinye izindlela zokuthayipha</string>
-  <string name="other_ways_to_type_text">Kunezinye izindlela zokuthayipha kuSandFly. Ngokwesibonelo, ungathepha kabili ukuze ufake uhlamvu.</string>
-  <string name="basic_other_ways_to_type_text">Kukhona ezinye izindlela zokuthayipha ku-SandFly. Isibonelo, ungathepha kabili ukuze ufake uhlamvu. Ungakushintsha lokhu kamuva ku-Amasethingi weSandFly &gt; Ikhibhodi esesikrinini &gt; Indlela yokuthayipha.</string>
-  <string name="basic_other_ways_to_type_text_tts">Kukhona ezinye izindlela zokuthayipha ku-SandFly. Isibonelo, ungathepha kabili ukuze ufake uhlamvu. Ungakushintsha lokhu kamuva ku-Amasethingi weSandFly, bese Ikhibhodi esesikrinini, bese Indlela yokuthayipha.</string>
+  <string name="other_ways_to_type_text">Kunezinye izindlela zokuthayipha kuMeridian. Ngokwesibonelo, ungathepha kabili ukuze ufake uhlamvu.</string>
+  <string name="basic_other_ways_to_type_text">Kukhona ezinye izindlela zokuthayipha ku-Meridian. Isibonelo, ungathepha kabili ukuze ufake uhlamvu. Ungakushintsha lokhu kamuva ku-Amasethingi weMeridian &gt; Ikhibhodi esesikrinini &gt; Indlela yokuthayipha.</string>
+  <string name="basic_other_ways_to_type_text_tts">Kukhona ezinye izindlela zokuthayipha ku-Meridian. Isibonelo, ungathepha kabili ukuze ufake uhlamvu. Ungakushintsha lokhu kamuva ku-Amasethingi weMeridian, bese Ikhibhodi esesikrinini, bese Indlela yokuthayipha.</string>
   <string name="change_typing_preference_text">Shintsha okuthandayo kokuthayipha</string>
   <string name="moving_cursor_title">Ukuhambisa i-cursor</string>
   <string name="moving_cursor_text">Uma wenze kwasebenza ibhokisi lombhalo, ungahambisa i-cursor phakathi kwezinhlamvu ngokuswayiphela phezulu noma phansi.\n\nIzame ebhokisini lombhalo ngezansi.</string>
-  <string name="edit_box_text">Siyakwamukela ku-SandFly</string>
+  <string name="edit_box_text">Siyakwamukela ku-Meridian</string>
   <string name="selecting_text_title">Ikhetha umbhalo</string>
   <string name="selecting_text_text">Ebhokisini lombhalo, hambisa i-cursor ekuqaleni kombhalo ofuna ukuwukhetha.\n\nThepha futhi ubambe kabili ngeminwe emi-2 ukuze uqalise imodi yokukhetha. Hambisa i-cursor ekugcineni kombhalo. Thepha kabili futhi ubambe ngeminwe emi-2 ukuze uqede imodi yokukhetha.\n\nZama ukukhetha igama elithi \"Siyakwamukela\" ebhokisini lombhalo ngezansi.</string>
-  <string name="selecting_text_text_pre_r">Ebhokisini lombhalo, hambisa i-cursor ekuqaleni kombhalo ofuna ukuwukhetha.\n\nSwayiphela phansi bese uya ngakwesokudla ukuze uvule imenyu ye-Talkback. Thepha kabili izenzo bese uqala imodi yokukhetha. Hambisa i-cursor ekugcineni kombhalo.\n\nVula imenyu ye-SandFly futhi, bese uthephe kabili izenzo ukuze uphelise imodi yokukhetha.\n\nZama ukukhetha igama elithi \"Siyakwamukela\" ebhokisini lombhalo ngezansi.</string>
+  <string name="selecting_text_text_pre_r">Ebhokisini lombhalo, hambisa i-cursor ekuqaleni kombhalo ofuna ukuwukhetha.\n\nSwayiphela phansi bese uya ngakwesokudla ukuze uvule imenyu ye-Talkback. Thepha kabili izenzo bese uqala imodi yokukhetha. Hambisa i-cursor ekugcineni kombhalo.\n\nVula imenyu ye-Meridian futhi, bese uthephe kabili izenzo ukuze uphelise imodi yokukhetha.\n\nZama ukukhetha igama elithi \"Siyakwamukela\" ebhokisini lombhalo ngezansi.</string>
   <string name="copy_cut_paste_title">Kopisha, sika, uphinde unamathisele</string>
   <string name="copy_text">Ngemuva kokukhetha umbhalo, ukopishe ngokuthepha kabili ngeminwe emi-3.\n\nZama ukukopisha igama ebhokisini lombhalo ngezansi.</string>
   <string name="cut_paste_text">Ukuze usike umbhalo, thepha kabili futhi ubambe ngeminwe emi-3.\n\nUkuze unamathisele umbhalo, thepha kathathu ngeminwe emi-3.\n\nZama ukunamathisela igama ebhokisini lombhalo ngezansi.</string>
-  <string name="copy_text_pre_r">Ngemuva kokukhetha umbhalo, ungawukopisha kumenyu ye-SandFly. Swayiphela phansi bese kwesokudla ukuze uvule imenyu ye-SandFly. Thepha kabili izenzo bese uyakopisha.\n\nZama ukukopishela igama ebhokisini lombhalo elingezansi.</string>
-  <string name="cut_paste_text_pre_r">Ukuze usike noma unamathisele, vula imenyu ye-SandFly bese uthephe kabili izenzo.\n\nZama ukunamathisela igama ebhokisini lombhalo ngezansi.</string>
+  <string name="copy_text_pre_r">Ngemuva kokukhetha umbhalo, ungawukopisha kumenyu ye-Meridian. Swayiphela phansi bese kwesokudla ukuze uvule imenyu ye-Meridian. Thepha kabili izenzo bese uyakopisha.\n\nZama ukukopishela igama ebhokisini lombhalo elingezansi.</string>
+  <string name="cut_paste_text_pre_r">Ukuze usike noma unamathisele, vula imenyu ye-Meridian bese uthephe kabili izenzo.\n\nZama ukunamathisela igama ebhokisini lombhalo ngezansi.</string>
   <string name="edit_box_hint_paste_text">Namathisela umbhalo lapha</string>
   <string name="typo_correction_title">Ukulungisa amaphutha okubhala</string>
   <string name="typo_correction_text">Ungasebenzisa ukulungisa amaphutha okubhala ukuhlola ukuze uhlole isipelingi noma uhlelo lolimi ngaphakathi kwebhokisi lombhalo.\n\nUkuze uzame, gxila ebhokisini lombhalo elingezansi, eliqukethe amaphutha esipelingi. Bese, swayiphela kwesokudla ngeminwe engu-3 uze uthole \"Ukulungisa Amaphutha Okubhala\".</string>
@@ -1008,9 +1008,9 @@
   <string name="container_item_subtext_pre_r">Ukuze uye kusiqukathi esilandelayo, swayiphela phansi</string>
   <string name="container_item_exit_subtext_pre_r">Ukuze uphume kulesi siqukathi, swayiphela phansi</string>
   <string name="voice_commands_title">Imiyalo yezwi</string>
-  <string name="voice_commands_text">Ungasebenzisa izwi lakho ukulawula i-SandFly ngokushesha.\n\nIsibonelo, isho umyalo ukuze ushintshe ukuzula, yeqela kusihloko esilandelayo, kopisha umbhalo, nokuningi.\n\nKuzame manje, swayiphela kwesokudla bese phezulu.</string>
+  <string name="voice_commands_text">Ungasebenzisa izwi lakho ukulawula i-Meridian ngokushesha.\n\nIsibonelo, isho umyalo ukuze ushintshe ukuzula, yeqela kusihloko esilandelayo, kopisha umbhalo, nokuningi.\n\nKuzame manje, swayiphela kwesokudla bese phezulu.</string>
   <string name="using_screen_search_title">Ukusebenzisa isikrinikufuna</string>
-  <string name="using_screen_search_text">Isakhi sesikrinikufuna sikuvumela ukuthi ubheke okuqukethwe okuthile esikrinini.\n\nUkukuzama, vula imenyu yeSandFly ngokuthepha ngeminwe emi-3, futhi uthole \"isikrinikufuna\" kumenyu. Thayipha igama elisemqoka, njengelithi “okulandelayo”, ukuze uthole izinto ezinalowo mbhalo esikrinini.\n\nZama ukusesha okuthi “okulandelayo” manje ukuze uthole inkinobho elandelayo.</string>
+  <string name="using_screen_search_text">Isakhi sesikrinikufuna sikuvumela ukuthi ubheke okuqukethwe okuthile esikrinini.\n\nUkukuzama, vula imenyu yeMeridian ngokuthepha ngeminwe emi-3, futhi uthole \"isikrinikufuna\" kumenyu. Thayipha igama elisemqoka, njengelithi “okulandelayo”, ukuze uthole izinto ezinalowo mbhalo esikrinini.\n\nZama ukusesha okuthi “okulandelayo” manje ukuze uthole inkinobho elandelayo.</string>
   <string name="screen_search_navigation_title">Funa ngesikrinikufuna</string>
   <string name="screen_search_navigation_text">Ungahamba ngokushesha phakathi kwemiphumela yosesho ehlukene kusikrinikufuna ngemva kokukhetha umphumela.\n\nUkwenza lokhu, sebenzisa izilawuli zokufunda ngokuswayiphela kwesokunxele noma kwesokudla ngeminwe emi-3, futhi uthole into ebizwa ngokuthi yisikrinikufuna.\n\nMasikuzame manje. Ngezansi kunohlu lwezinkinobho ezi-3, zonke ziqukethe umbhalo othi “isenzo”. Sesha elithi \"isenzo\" usebenzisa isikrinikufuna, bese ufuna ngesikrinikufuna ukuze uhambe phakathi kwawo.</string>
   <string name="screen_search_action_button_1_text">Isenzo 1</string>
@@ -1023,40 +1023,40 @@
   <string name="sending_messages_text">Ukuze uthumele umyalezo, iya esikrinini sakho sasekhaya futhi uthole i-app yokuthumela imiyalezo</string>
   <string name="sending_message_tips">Futhi ungacela i-Google Assistant ukuthi ithumele umyalezo koxhumana naye noma inombolo</string>
   <string name="checking_notifications_title">Ihlola izaziso</string>
-  <string name="checking_notifications_text_head">I-SandFly izomemezela uma uthola isaziso esisha.</string>
+  <string name="checking_notifications_text_head">I-Meridian izomemezela uma uthola isaziso esisha.</string>
   <string name="checking_notifications_step_one">Okokuqala, swayiphela phansi ngeminwe engu-4 ukuze ufinyelele esazisweni.</string>
   <string name="checking_notifications_step_two">Bese, uswayiphela kwesokunxele noma kwesokudla ukuze ufune ngaphakathi kwesaziso.</string>
   <string name="checking_notifications_text_tail">Ungahlola ukuthi yimaphi ama-app anezaziso ezivuliwe Kumasethingi &gt; Izaziso.</string>
   <string name="checking_notifications_text_tail_tts">Ungahlola ukuthi yimaphi ama-app anezaziso ezivuliwe Kumasethingi Nasezazisweni.</string>
   <string name="checking_notifications_tips">Ukuze uhlole umlando wakho wezaziso, swayiphela phansi ngeminwe engu-2 kusuka ngaphezulu kusikrini sakho</string>
   <string name="image_description_playground_title">Zama ukuthola izincazelo zesithombe</string>
-  <string name="image_description_playground_content_one">Uma ugxile emfanekisweni, vula imenyu yeSandFly bese ukhetha okuthi “Chaza umfanekiso”.\n\nKunesithombe esisodwa ngezansi. Zama ukuthola incazelo yaso.</string>
-  <string name="image_description_playground_content_two">Ungashintsha izilungiselelo zencazelo yesithombe noma nini ku-Amasethingi weSandFly &gt; Izincazelo ezizenzekelayo.</string>
-  <string name="image_description_playground_content_two_tts">Ungashintsha izilungiselelo zencazelo yesithombe noma nini ku-Amasethingi weSandFly, bese Izincazelo ezizenzekelayo.</string>
-  <string name="image_description_sample_image_content_description">Isampula lesithombe; thepha ngeminwe engu-3 ukuze uvule imenyu yeSandFly bese ukhetha okuthi \"Chaza isithombe\" ukuze uzwe incazelo.</string>
+  <string name="image_description_playground_content_one">Uma ugxile emfanekisweni, vula imenyu yeMeridian bese ukhetha okuthi “Chaza umfanekiso”.\n\nKunesithombe esisodwa ngezansi. Zama ukuthola incazelo yaso.</string>
+  <string name="image_description_playground_content_two">Ungashintsha izilungiselelo zencazelo yesithombe noma nini ku-Amasethingi weMeridian &gt; Izincazelo ezizenzekelayo.</string>
+  <string name="image_description_playground_content_two_tts">Ungashintsha izilungiselelo zencazelo yesithombe noma nini ku-Amasethingi weMeridian, bese Izincazelo ezizenzekelayo.</string>
+  <string name="image_description_sample_image_content_description">Isampula lesithombe; thepha ngeminwe engu-3 ukuze uvule imenyu yeMeridian bese ukhetha okuthi \"Chaza isithombe\" ukuze uzwe incazelo.</string>
   <string name="practice_gestures_title">Phinda phinda ukuthinta</string>
   <string name="practice_keyboard_gestures_title">Phrakthiza izinqamuleli zekhibhodi</string>
   <string name="pref_gesture_set_key_title">Isethi yokunyakazisa umzimba</string>
-  <string name="practice_gestures_text">Zama noma yikuphi ukuthinta kwe-SandFly kulesi sikrini ukuze uzwe ukuthi kwenza kuphi ukuthinta.\n\nThepha isikrini ngeminwe emi-2. Qhubeka nokuziqeqesha ngokuthepha kanye, kabili, noma kathathu ngeminwe emi-2, 3, noma emi-4.\n\nFuthi ungathepha kabili futhi ubambe ngeminwe emi-2, 3, noma emi-4.</string>
-  <string name="practice_gestures_text_pre_r">Zama noma yikuphi ukuthinta kwe-SandFly kulesi sikrini ukuze uzwe ukuthi kwenza kuphi ukuthinta.\n\nZama noma yikuphi ukuthinta lapho ukuswayipha okubili kwenza i-engeli engakwesokudla. Isibonelo, swayiphela phansi bese kwesokudla, ngaphandle kokuphakamisa umunwe wakho phakathi.</string>
-  <string name="practice_keyboard_gestures_text">Cindezela ukhiye wekhibhodi ophathekayo noma inhlanganisela yokhiye ukuze uzwe ukuthi yenzani. Cindezela u-Ctrl + W, noma u-Escape ukuze uphume.\n\nUngaphinda usebenzise iSandFly gesture lapha.</string>
+  <string name="practice_gestures_text">Zama noma yikuphi ukuthinta kwe-Meridian kulesi sikrini ukuze uzwe ukuthi kwenza kuphi ukuthinta.\n\nThepha isikrini ngeminwe emi-2. Qhubeka nokuziqeqesha ngokuthepha kanye, kabili, noma kathathu ngeminwe emi-2, 3, noma emi-4.\n\nFuthi ungathepha kabili futhi ubambe ngeminwe emi-2, 3, noma emi-4.</string>
+  <string name="practice_gestures_text_pre_r">Zama noma yikuphi ukuthinta kwe-Meridian kulesi sikrini ukuze uzwe ukuthi kwenza kuphi ukuthinta.\n\nZama noma yikuphi ukuthinta lapho ukuswayipha okubili kwenza i-engeli engakwesokudla. Isibonelo, swayiphela phansi bese kwesokudla, ngaphandle kokuphakamisa umunwe wakho phakathi.</string>
+  <string name="practice_keyboard_gestures_text">Cindezela ukhiye wekhibhodi ophathekayo noma inhlanganisela yokhiye ukuze uzwe ukuthi yenzani. Cindezela u-Ctrl + W, noma u-Escape ukuze uphume.\n\nUngaphinda usebenzise iMeridian gesture lapha.</string>
   <string name="button_1">Inkinobho 1</string>
   <string name="button_2">Inkinobho 2</string>
   <string name="button_3">Inkinobho 3</string>
   <string name="button_4">Inkinobho 4</string>
   <string name="activated_view">Kwenziwe kwasebenza i-%1$s</string>
-  <string name="talkback_inactive_title">i-SandFly ivaliwe</string>
-  <string name="talkback_inactive_warning_message">Lokhu kokufundisa kusebenza kahle kakhulu nge-SandFly evuliwe. Ungenza lolu shintsho Kumasethingi.\n\nUma uqhubeka nge-SandFly evaliwe, okunye kokufundisa kungenzeka kungasebenzi njengoba kuhlosiwe.</string>
+  <string name="talkback_inactive_title">i-Meridian ivaliwe</string>
+  <string name="talkback_inactive_warning_message">Lokhu kokufundisa kusebenza kahle kakhulu nge-Meridian evuliwe. Ungenza lolu shintsho Kumasethingi.\n\nUma uqhubeka nge-Meridian evaliwe, okunye kokufundisa kungenzeka kungasebenzi njengoba kuhlosiwe.</string>
   <string name="do_not_show_again_check_box">Ungakubonisi lokhu futhi</string>
   <string name="talkback_inactive_warning_positive_button">Qhubeka noma kunjalo</string>
   <string name="talkback_inactive_go_to_settings_button">Iya Kumasethingi</string>
   <string name="talkback_inactive_stay_in_tutorial_button">Hlala kokokufundisa</string>
   <string name="talkback_inactive_exit_tutorial_button">Phuma kokokufundisa</string>
   <string name="talkback_inactive_not_now_button">Hhayi manje</string>
-  <string name="talkback_inactive_message_practice_gestures">Ukuze uphrakthize ukunyakazisa umzimba, qala uvule iSandFly</string>
-  <string name="talkback_inactive_message_image_description">Ukuzama ukuthola izincazelo zesithombe, qala ngokuvula iSandFly</string>
+  <string name="talkback_inactive_message_practice_gestures">Ukuze uphrakthize ukunyakazisa umzimba, qala uvule iMeridian</string>
+  <string name="talkback_inactive_message_image_description">Ukuzama ukuthola izincazelo zesithombe, qala ngokuvula iMeridian</string>
   <string name="talkback_inactive_close_tutorial_button">Vala okokufundisa</string>
-  <string name="wear_new_feature_page_title">Siyakwamukela ku-SandFly ebuyekeziwe</string>
+  <string name="wear_new_feature_page_title">Siyakwamukela ku-Meridian ebuyekeziwe</string>
   <string name="wear_new_feature_page_content">Uzoqaphela okunye ukulungiswa kweziphazamisi kanye nezinguquko endleleni okugxilwe ngayo</string>
   <string name="wear_new_feature_page_button_content_description">Qeda</string>
   <string name="watch_remote_intent_success_confirmation_text">Ivulwe kufoni yakho</string>
@@ -1132,7 +1132,7 @@
   <string name="confirm_download_all_image_captioning_message">Uzozwa incazelo emfushane uma ugxile emfanekisweni noma esithonjaneni kuma-app asekelwayo</string>
   <string name="confirm_download_checkbox_text">Ungabonisi lokhu futhi</string>
   <string name="confirm_download_positive_button_text">Dawuniloda</string>
-  <string name="confirm_download_negative_button_hint">I-SandFly isazokwazi ukuchaza umbhalo emfanekisweni</string>
+  <string name="confirm_download_negative_button_hint">I-Meridian isazokwazi ukuchaza umbhalo emfanekisweni</string>
   <string name="downloading_icon_detection_hint">Idawuniloda izincazelo zezithonjana ezizenzekelayo</string>
   <string name="download_icon_detection_successful_hint">Incazelo yesithonjana idawunilodiwe</string>
   <string name="download_icon_detection_failed_hint">Ayikwazi ukudawuniloda izincazelo zezithonjana ezizenzekelayo</string>
@@ -1154,14 +1154,14 @@
   <string name="delete_icon_detection_dialog_title">Sula izincazelo zezithonjana ezizenzekelayo?</string>
   <string name="delete_image_description_dialog_title">Sula izincazelo zomfanekiso ezizenzekelayo?</string>
   <string name="delete_all_image_captioning_dialog_title">Sula izincazelo zomfanekiso nezithonjana ezizenzekelayo?</string>
-  <string name="delete_dialog_message">Ukuze uthole izincazelo futhi ngokuhamba kwesikhathi, ungadawuniloda lesi sakhi Kumasethingi e-SandFly</string>
-  <string name="delete_all_dialog_message">Lokhu kusula izincazelo ezizenzekelayo zazo zombili izithonjana nezithombe.\n\nUkuze uthole izincazelo futhi kamuva, ungadawuniloda lezi zakhi kumasethingi eSandFly.</string>
+  <string name="delete_dialog_message">Ukuze uthole izincazelo futhi ngokuhamba kwesikhathi, ungadawuniloda lesi sakhi Kumasethingi e-Meridian</string>
+  <string name="delete_all_dialog_message">Lokhu kusula izincazelo ezizenzekelayo zazo zombili izithonjana nezithombe.\n\nUkuze uthole izincazelo futhi kamuva, ungadawuniloda lezi zakhi kumasethingi eMeridian.</string>
   <string name="delete_dialog_positive_button_text">Sula</string>
   <string name="delete_dialog_negative_button_text">Khansela</string>
   <string name="delete_icon_description_hint">Izincazelo zezithonjana ezizenzekelayo zisuliwe</string>
   <string name="delete_image_description_hint">Izincazelo zezithombe ezizenzekelayo zisuliwe</string>
   <string name="delete_all_image_captioning_hint">Izincazelo zesithombe nezithonjana ezizenzekelayo zisuliwe</string>
-  <string name="gemini_enable_dialog_title">Sebenzisa i-Gemini ku-SandFly</string>
+  <string name="gemini_enable_dialog_title">Sebenzisa i-Gemini ku-Meridian</string>
   <string name="gemini_disable_dialog_message">Ukuqonda isikrini nge-Gemini</string>
   <string name="disable_gemini_dialog_subtext">Vula ukunika amandla ukuqonda isikrini nge-Gemini</string>
   <string name="gemini_error_message">Kukhona okungahambanga kahle. Zama futhi.</string>
@@ -1221,14 +1221,14 @@
   <string name="browse_mode_off_hint">Imodi yokubhrawuza ivaliwe</string>
   <string name="browse_mode_double_trigger_modifier">%1$s %1$s</string>
   <string name="title_smart_browse_mode">Imodi yokubhrawuza esmathi</string>
-  <string name="summary_smart_browse_mode">Ivula noma ivale ngokuzenzakalelayo imodi yokubhrawuza ngokusekelwe entweni okuyo. Lokhu kuvumelanisa ukugxila kokungenayo okunokugxila kweSandFly.</string>
+  <string name="summary_smart_browse_mode">Ivula noma ivale ngokuzenzakalelayo imodi yokubhrawuza ngokusekelwe entweni okuyo. Lokhu kuvumelanisa ukugxila kokungenayo okunokugxila kweMeridian.</string>
   <string name="typing_echo_change_visual_feedback">Imisindo yekhibhodi ebonakalayo: %1$s</string>
-  <string name="talkback_turn_off_title">Vala iSandFly?</string>
+  <string name="talkback_turn_off_title">Vala iMeridian?</string>
   <string name="talkback_turn_off_button">Vala</string>
   <string name="talkback_keep_on_button">Qhubeka</string>
   <string name="talkback_speech_bubble_label">@string/talkback_label</string>
   <string name="close_string">Vala</string>
-  <string name="talkback_label">ISandFly</string>
+  <string name="talkback_label">IMeridian</string>
     <string name="title_pref_tts_engine">Injini yombhalo-kuya-inkulumo</string>
     <string name="title_pref_system_tts_settings">Izilungiselelo zesistimu zokuguqula umbhalo ube inkulumo</string>
     <string name="title_selector_vertical_navigation">Ukuzulazula okuqondile</string>
@@ -1237,7 +1237,7 @@
     <string name="summary_selector_switch_tts_engine">Shintsha phakathi kwezinjini zokukhuluma ezifakiwe</string>
     <string name="title_selector_voice_profile">Iphrofayili yezwi</string>
     <string name="title_pref_voice_profiles">Amaphrofayili ezwi</string>
-    <string name="voice_profile_default">Okuzenzakalelayo kwe-SandFly</string>
+    <string name="voice_profile_default">Okuzenzakalelayo kwe-Meridian</string>
     <string name="voice_profile_in_use">Iyasebenza: <xliff:g id="name" example="Reading">%1$s</xliff:g></string>
     <string name="spoken_language_unavailable_with_profile">Ulimi olukhulunywayo alutholakali ngenkathi usebenzisa iphrofayela yezwi</string>
     <string name="speech_engine_unavailable_with_profile">Injini yenkulumo ayitholakali ngenkathi usebenzisa iphrofayela yezwi</string>
@@ -1280,10 +1280,10 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="battery_optimization_notification_title">Ukuthuthukisa ibhethri kungamisa SandFly</string>
-    <string name="battery_optimization_notification_text">Kule foni, isilondolozi sebhethri singamisa i-SandFly ngemva kokuthi isikrini sivaliwe, ngakho i-SandFly ithula ize iqaliswe kabusha. Thepha ukuze uvule ukulungiselelwa kwebhethri, khetha Zonke izinhlelo zokusebenza, thola i-SandFly bese ukhetha okuthi Ungalungiseleli.</string>
+    <string name="battery_optimization_notification_title">Ukuthuthukisa ibhethri kungamisa Meridian</string>
+    <string name="battery_optimization_notification_text">Kule foni, isilondolozi sebhethri singamisa i-Meridian ngemva kokuthi isikrini sivaliwe, ngakho i-Meridian ithula ize iqaliswe kabusha. Thepha ukuze uvule ukulungiselelwa kwebhethri, khetha Zonke izinhlelo zokusebenza, thola i-Meridian bese ukhetha okuthi Ungalungiseleli.</string>
     <string name="title_pref_mute_speech_while_recording">Kuthule ngenkathi uqopha</string>
-    <string name="summary_pref_mute_speech_while_recording">Ngenkathi uhlelo lokusebenza lurekhoda ngaphandle kwama-headphone axhunyiwe, SandFly ikhuluma kuphela ngokuphendula ukuthinta kwakho, okhiye nokuthayipha, futhi lihlala lithule ezintweni ezifana nezaziso, ukuze zingarekhodwa.</string>
+    <string name="summary_pref_mute_speech_while_recording">Ngenkathi uhlelo lokusebenza lurekhoda ngaphandle kwama-headphone axhunyiwe, Meridian ikhuluma kuphela ngokuphendula ukuthinta kwakho, okhiye nokuthayipha, futhi lihlala lithule ezintweni ezifana nezaziso, ukuze zingarekhodwa.</string>
     <string name="title_pref_switch_languages">Shintsha ulimi ngokuzenzakalelayo</string>
     <string name="title_pref_switch_dialects">Shintsha ulimi lwesigodi ngokuzenzakalelayo</string>
     <string name="category_collapsed">Isigaba esigoqiwe</string>
@@ -1295,7 +1295,7 @@
     <string name="template_battery_level_unknown">Ileveli yebhethri ayaziwa</string>
     <string name="value_charger_connected">Ishaja ixhunyiwe</string>
     <string name="title_pref_screen_announcements">Ukuvula nokuvala isikrini</string>
-    <string name="summary_pref_screen_announcements">Khetha ukuthi SandFly ithini uma isikrini sivaliwe noma sivuliwe, nalapho ifoni ivuliwe</string>
+    <string name="summary_pref_screen_announcements">Khetha ukuthi Meridian ithini uma isikrini sivaliwe noma sivuliwe, nalapho ifoni ivuliwe</string>
     <string name="title_screen_announcements_screen_off">Uma isikrini sivaliwe</string>
     <string name="title_screen_announcements_screen_on">Uma isikrini sivulwa</string>
     <string name="title_screen_announcements_unlock">Uma ifoni ivulwa</string>
@@ -1310,7 +1310,7 @@
     <string name="title_pref_navigation">Ukuzulazula</string>
     <string name="title_pref_category_more">Okuningi</string>
     <string name="title_pref_reserve_vibration_watch_gestures">Gcinela i-Vibration Watch ukuthinta</string>
-    <string name="summary_pref_reserve_vibration_watch_gestures">I-SandFly iyayeka ukuphatha ukuthepha okukodwa nokukabili ngeminwe emibili ukuze i-Samsung Vibration Watch ikwazi ukukusebenzisa. Vula i-Vibration Watch kumasethingi okufinyeleleka ewashi lakho.</string>
+    <string name="summary_pref_reserve_vibration_watch_gestures">I-Meridian iyayeka ukuphatha ukuthepha okukodwa nokukabili ngeminwe emibili ukuze i-Samsung Vibration Watch ikwazi ukukusebenzisa. Vula i-Vibration Watch kumasethingi okufinyeleleka ewashi lakho.</string>
     <string name="shortcut_reserved_for_vibration_watch">Kugcinelwe i-Vibration Watch ku-Izilungiselelo Ezithuthukile</string>
     <string name="title_pref_speakerphone_away_from_ear">Isikhulumi uma ukude nendlebe yakho</string>
     <string name="summary_pref_speakerphone_away_from_ear">Ngesikhathi socingo, ishintshela kusipikha lapho ususa ifoni endlebeni, bese ibuyela kusipikha sendlebe lapho uyibuyisela endlebeni.</string>
@@ -1324,10 +1324,10 @@
     <string name="phonetic_letters_mode_instead_of_letter">Esikhundleni sohlamvu, njengokuthi “ihhotela”</string>
     <string name="title_pref_emoji_speech">I-Emoji</string>
     <string name="emoji_speech_engine">Kufundwa yinjini yokukhuluma</string>
-    <string name="emoji_speech_names">Kufundwe ngu-SandFly</string>
+    <string name="emoji_speech_names">Kufundwe ngu-Meridian</string>
     <string name="emoji_speech_none">Lutho</string>
     <string name="summary_selector_menu_emoji">Shintsha indlela ama-emoji afundwa ngayo</string>
-    <string name="emoji_speech_state">I-Emoji: <xliff:g example="Read by SandFly" id="state">%1$s</xliff:g></string>
+    <string name="emoji_speech_state">I-Emoji: <xliff:g example="Read by Meridian" id="state">%1$s</xliff:g></string>
     <string name="title_pref_emoji_repeat_count">Bala i-emoji ephindiwe</string>
     <string name="emoji_repeat_count_off">Kuvaliwe</string>
     <string name="emoji_repeat_count_2">2 noma ngaphezulu</string>
@@ -1346,11 +1346,11 @@
     <string name="summary_pref_speak_volume_changes">Isho ivolumu entsha ngemva kokucindezelwa kwezinkinobho zevolumu</string>
     <string name="title_pref_speak_notifications">Khuluma izaziso</string>
     <string name="summary_pref_speak_notifications">Ifunda izaziso ezintsha ngokuzwakalayo lapho zifika. Izingcingo ezingenayo zihlala zifundwa.</string>
-    <string name="title_pref_notification_list">Sebenzisa uhlu lwezaziso luka-SandFly</string>
+    <string name="title_pref_notification_list">Sebenzisa uhlu lwezaziso luka-Meridian</string>
     <string name="title_pref_notification_parts">Imininingwane yesaziso</string>
     <string name="title_pref_play_installer">Kuvela kufakwe ku-Google Play</string>
-    <string name="summary_pref_play_installer">Itshela ezinye izinhlelo zokusebenza ukuthi i-SandFly ifakwe ku-Google Play. Ezinye izinhlelo zokusebenza, njengezinye zamabhange, zivala amasevisi okufinyeleleka afakwe kunoma yimuphi omunye umthombo. Idinga i-Shizuku, futhi ishintsha kuphela lokho izinhlelo zokusebenza ezikutshelwayo mayelana nomthombo we-SandFly.</string>
-    <string name="summary_pref_play_installer_pending">Ivuliwe, kodwa Google Play ayikarekhodwa njengesifaki. SandFly isetha uma Shizuku itholakala.</string>
+    <string name="summary_pref_play_installer">Itshela ezinye izinhlelo zokusebenza ukuthi i-Meridian ifakwe ku-Google Play. Ezinye izinhlelo zokusebenza, njengezinye zamabhange, zivala amasevisi okufinyeleleka afakwe kunoma yimuphi omunye umthombo. Idinga i-Shizuku, futhi ishintsha kuphela lokho izinhlelo zokusebenza ezikutshelwayo mayelana nomthombo we-Meridian.</string>
+    <string name="summary_pref_play_installer_pending">Ivuliwe, kodwa Google Play ayikarekhodwa njengesifaki. Meridian isetha uma Shizuku itholakala.</string>
     <string name="notification_part_title">Isihloko</string>
     <string name="notification_part_text">Umbhalo</string>
     <string name="notification_part_app">Igama lohlelo lokusebenza</string>
@@ -1376,7 +1376,7 @@
         <item quantity="one">%d isaziso</item>
         <item quantity="other">%d izaziso</item>
     </plurals>
-    <string name="title_pref_quick_settings">Sebenzisa izilungiselelo ezisheshayo ze-SandFly</string>
+    <string name="title_pref_quick_settings">Sebenzisa izilungiselelo ezisheshayo ze-Meridian</string>
     <string name="title_pref_quick_settings_items">Iphaneli yezilungiselelo ezisheshayo</string>
     <string name="quick_settings_title">Izilungiselelo ezisheshayo</string>
     <string name="quick_settings_wifi">Wi-Fi</string>
@@ -1463,7 +1463,7 @@
     <string name="keycombo_menu_other_toggle_browse_mode_extra">Esinye isinqamuleli sokuvula noma ukuvala imodi yokudlulisa amehlo</string>
     <string name="title_pref_vibration_strength">Amandla okudlidliza</string>
     <string name="title_pref_audio_output_device">Idivayisi yokukhipha umsindo</string>
-    <string name="dialog_title_audio_output_device">Khetha lapho kudlalwa khona umsindo we-SandFly</string>
+    <string name="dialog_title_audio_output_device">Khetha lapho kudlalwa khona umsindo we-Meridian</string>
     <string name="value_audio_output_device_default">Okuzenzakalelayo kwesistimu</string>
     <string name="value_audio_output_device_speaker">Isipikha sefoni</string>
     <string name="value_audio_output_device_bluetooth_or_wired">Idivayisi ye-Bluetooth noma enentambo exhunyiwe</string>
@@ -1476,9 +1476,9 @@
     <string name="title_pref_speaker_devices">Isipikha sefoni uma kuxhunywe lawa madivayisi</string>
     <string name="summary_pref_speaker_devices_none">Lutho</string>
     <string name="summary_pref_speaker_devices_no_devices">Awekho amadivayisi e-Bluetooth noma anentambo axhunyiwe okwamanje</string>
-    <string name="pref_reduce_window_delay_summary">SandFly ifunda izikrini ezintsha ngokushesha uma ukugqwayiza kuvaliwe. Lokhu kuvala ukugqwayiza kwayo yonke ifoni.</string>
+    <string name="pref_reduce_window_delay_summary">Meridian ifunda izikrini ezintsha ngokushesha uma ukugqwayiza kuvaliwe. Lokhu kuvala ukugqwayiza kwayo yonke ifoni.</string>
     <string name="dialog_message_detailed_ai_description">Izithombe ezikhethiwe zithunyelwa ku-Gemini API ye-Google ukuze zichazwe. Uma i-AI ekudivayisi ivuliwe, zichazwa kule foni esikhundleni salokho futhi azithunyelwa.\n\nNgokhiye we-API wamahhala, i-Google ingagcina ekutholayo, ikusebenzisele ukuthuthukisa imikhiqizo yayo, futhi ivumele abantu bakubuyekeze. I-AI ekhiqizayo isesesigabeni sokuhlolwa, ngakho izokwenza amaphutha. Kusebenza i-<xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g>.</string>
-    <string name="dialog_message_detailed_ai_promotion">Izincazelo zezithombe ezinemininingwane zakhiwa yi-AI ekhiqizayo. Izithombe ezikhethiwe zithunyelwa ku-Gemini API ye-Google ukuze zichazwe. Uma i-AI ekudivayisi ivuliwe, zichazwa kule foni esikhundleni salokho futhi azithunyelwa.\n\nNgokhiye we-API wamahhala, i-Google ingagcina ekutholayo, ikusebenzisele ukuthuthukisa imikhiqizo yayo, futhi ivumele abantu bakubuyekeze. I-AI ekhiqizayo isesesigabeni sokuhlolwa, ngakho izokwenza amaphutha. Ungavala izincazelo zezithombe ezinemininingwane noma nini ku-Amasethingi weSandFly.\n\nKusebenza i-<xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g>.</string>
+    <string name="dialog_message_detailed_ai_promotion">Izincazelo zezithombe ezinemininingwane zakhiwa yi-AI ekhiqizayo. Izithombe ezikhethiwe zithunyelwa ku-Gemini API ye-Google ukuze zichazwe. Uma i-AI ekudivayisi ivuliwe, zichazwa kule foni esikhundleni salokho futhi azithunyelwa.\n\nNgokhiye we-API wamahhala, i-Google ingagcina ekutholayo, ikusebenzisele ukuthuthukisa imikhiqizo yayo, futhi ivumele abantu bakubuyekeze. I-AI ekhiqizayo isesesigabeni sokuhlolwa, ngakho izokwenza amaphutha. Ungavala izincazelo zezithombe ezinemininingwane noma nini ku-Amasethingi weMeridian.\n\nKusebenza i-<xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g>.</string>
     <string name="dialog_message_screen_overview_promotion">Isithombe-skrini sithunyelwa ku-Gemini API ye-Google ukuze sichazwe, okuthatha imizuzwana embalwa. Uma i-AI ekudivayisi ivuliwe, sichazwa kule foni esikhundleni salokho futhi asithunyelwa.\n\nNgokhiye we-API wamahhala, i-Google ingagcina ekutholayo, ikusebenzisele ukuthuthukisa imikhiqizo yayo, futhi ivumele abantu bakubuyekeze. I-AI ekhiqizayo isesesigabeni sokuhlolwa, ngakho izokwenza amaphutha. Kusebenza i-<xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g>.</string>
     <string name="shortcut_title_open_app">Vula uhlelo lokusebenza</string>
     <string name="shortcut_open_app">Vula <xliff:g id="app_name" example="Gmail">%1$s</xliff:g></string>
@@ -1512,7 +1512,7 @@
     <string name="value_rotor_step_45">amadigri angu-45</string>
     <string name="value_rotor_step_60">amadigri angu-60</string>
     <string name="title_pref_low_latency_audio">Umsindo wokubambezeleka okuphansi</string>
-    <string name="summary_pref_low_latency_audio">Idlala imisindo nenkulumo ye-SandFly ngendlela yomsindo esheshayo kakhulu yefoni, ukuze uyizwe ngokushesha. Yivale uma inkulumo noma imisindo iqhekeka noma izwakala ingalungile.</string>
+    <string name="summary_pref_low_latency_audio">Idlala imisindo nenkulumo ye-Meridian ngendlela yomsindo esheshayo kakhulu yefoni, ukuze uyizwe ngokushesha. Yivale uma inkulumo noma imisindo iqhekeka noma izwakala ingalungile.</string>
     <string name="value_focus_delay_200ms_default">0.2 amasekhondi (okuzenzakalelayo)</string>
     <string name="value_focus_delay_300ms">0.3 imizuzwana</string>
     <string name="title_pref_lift_to_activate">Phakamisa ukuze uvule</string>
@@ -1524,12 +1524,12 @@
     <string name="title_pref_wrap_around">Buyela ekuqaleni</string>
     <string name="summary_pref_wrap_around">Ukuswayipha kudlule into yokugcina kuya kweyokuqala, futhi kudlule eyokuqala kuya kweyokugcina. Uma icishiwe, kudlala umsindo ekugcineni.</string>
     <string name="title_pref_fix_stuck_touch_exploration">Lungisa ukuhlola kokuthinta okubambekile</string>
-    <string name="summary_pref_fix_stuck_touch_exploration_no_dump">Ngaphandle kwemvume DUMP, SandFly ingasho kuphela ukuthi ukuhlola ukuthinta kungase kubambeke. Ukuze uyivumele ikulungise, sebenzisa: adb shell pm grant <xliff:g id="package" example="fyi.quin.backtalk">%1$s</xliff:g> android.permission.DUMP</string>
+    <string name="summary_pref_fix_stuck_touch_exploration_no_dump">Ngaphandle kwemvume DUMP, Meridian ingasho kuphela ukuthi ukuhlola ukuthinta kungase kubambeke. Ukuze uyivumele ikulungise, sebenzisa: adb shell pm grant <xliff:g id="package" example="fyi.quin.backtalk">%1$s</xliff:g> android.permission.DUMP</string>
     <string name="stuck_touch_exploration_fixing">Ilungisa ukuhlola kokuthinta</string>
     <string name="stuck_touch_exploration_fixed">Ukuhlola ukuthinta kulungisiwe</string>
     <string name="stuck_touch_exploration_not_fixed">Ukuhlola ukuthinta kusabambekile. Qala kabusha ifoni ukuze uyilungise.</string>
     <string name="stuck_touch_exploration_restart">Ukuhlola ukuthinta kungase kubambeke. Qala kabusha ifoni ukuze uyilungise.</string>
-    <string name="stuck_touch_exploration_grant_dump">Ukuhlola ukuthinta kungase kubambeke. Qala kabusha ifoni ukuze uyilungise, noma unikeze SandFly imvume DUMP nge-ADB ukuze ikwazi ukuyilungisa.</string>
+    <string name="stuck_touch_exploration_grant_dump">Ukuhlola ukuthinta kungase kubambeke. Qala kabusha ifoni ukuze uyilungise, noma unikeze Meridian imvume DUMP nge-ADB ukuze ikwazi ukuyilungisa.</string>
     <string name="title_pref_window_names">Amagama amawindi</string>
     <string name="window_names_always">Njalo</string>
     <string name="window_names_until_first_item">Njalo, kunqanyulwa into yokuqala</string>
@@ -1565,7 +1565,7 @@
     <string name="template_list_position">Isikhundla <xliff:g id="position" example="2">%1$d</xliff:g> kokungu-<xliff:g id="count" example="3">%2$d</xliff:g></string>
     <string name="template_item_details_order_picked_up">Ithathiwe <xliff:g id="detail" example="Name">%1$s</xliff:g>. <xliff:g id="position" example="Position 1 of 3">%2$s</xliff:g></string>
     <string name="template_item_details_order_dropped">Kuyekelwe <xliff:g id="detail" example="Name">%1$s</xliff:g>. <xliff:g id="position" example="Position 2 of 3">%2$s</xliff:g></string>
-    <string name="item_details_order_footer">SandFly isho imininingwane yento ngalolu hlelo. Ukuze uyishintshe, thinta futhi ubambe imininingwane, bese uyihudulela phezulu noma phansi. Ngokuvula okuthi SandFly, thepha kabili bese ubamba, bese uyahudula. Ungasebenzisa futhi izenzo zokuthi Hambisa phezulu futhi Hambisa phansi.</string>
+    <string name="item_details_order_footer">Meridian isho imininingwane yento ngalolu hlelo. Ukuze uyishintshe, thinta futhi ubambe imininingwane, bese uyihudulela phezulu noma phansi. Ngokuvula okuthi Meridian, thepha kabili bese ubamba, bese uyahudula. Ungasebenzisa futhi izenzo zokuthi Hambisa phezulu futhi Hambisa phansi.</string>
     <string name="title_pref_speak_items_before_scroll">Isho izinto ngaphambi kokuba ziskrolelwe ekubukeni</string>
     <string name="gemini_error_api_key">Gemini ayizange yamukele ukhiye we-API. Hlola ukhiye kuzilungiselelo zezincazelo ezizenzakalelayo.</string>
     <string name="gemini_error_quota">Umkhawulo wokusetshenziswa wokhiye wakho we-API Gemini ufinyelelwe. Zama futhi emuva kwesikhathi.</string>
@@ -1605,5 +1605,5 @@
     <string name="settings_export_done">Izilungiselelo zithunyelwe. Okhiye be-API abafakiwe</string>
     <string name="settings_export_failed">Izilungiselelo azikwazanga ukuthunyelwa</string>
     <string name="settings_import_done">Izilungiselelo zingenisiwe</string>
-    <string name="settings_import_failed">Leli fayela akulona ifayela lezilungiselelo le-SandFly noma le-Backtalk, noma alikwazanga ukufundwa</string>
+    <string name="settings_import_failed">Leli fayela akulona ifayela lezilungiselelo le-Meridian noma le-Backtalk, noma alikwazanga ukufundwa</string>
 </resources>

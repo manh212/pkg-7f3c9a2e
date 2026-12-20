@@ -3,8 +3,8 @@
     <string name="title_pref_sound_themes">ध्वनि थिमहरू</string>
     <string name="summary_pref_sound_themes">ध्वनि र कम्पनका सेटहरू, एक-एक ध्वनिको सट्टा आफ्नै ध्वनि, “नियन्त्रणका ध्वनि र कम्पन” र 3D अडियो।</string>
     <string name="sound_themes_installed_category">स्थापित थिमहरू</string>
-    <string name="sound_theme_backtalk">SandFly</string>
-    <string name="sound_theme_backtalk_description">SandFly को आफ्नै आवाज र कम्पनहरू, र तपाईंको आफ्नै आवाजहरू।</string>
+    <string name="sound_theme_backtalk">Meridian</string>
+    <string name="sound_theme_backtalk_description">Meridian को आफ्नै आवाज र कम्पनहरू, र तपाईंको आफ्नै आवाजहरू।</string>
     <string name="sound_theme_in_use">प्रयोगमा</string>
     <string name="sound_theme_by"><xliff:g id="author" example="Bryan Smart">%1$s</xliff:g> द्वारा</string>
     <string name="sound_theme_license">इजाजतपत्र: <xliff:g id="license" example="GPL-2.0">%1$s</xliff:g></string>
@@ -28,16 +28,16 @@
         <item quantity="one"><xliff:g id="count" example="1">%d</xliff:g> ध्वनिसहित थिम सेभ गरियो।</item>
         <item quantity="other"><xliff:g id="count" example="13">%d</xliff:g> ध्वनिसहित थिम सेभ गरियो।</item>
     </plurals>
-    <string name="sound_theme_export_failed">SandFly ले थिम फाइल सेभ गर्न सकेन।</string>
+    <string name="sound_theme_export_failed">Meridian ले थिम फाइल सेभ गर्न सकेन।</string>
     <string name="sound_theme_no_picker">यस यन्त्रमा फाइलहरू छनौट गर्न कुनै एप छैन।</string>
     <string name="sound_theme_settings_category"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> को सेटिङहरू</string>
     <string name="title_pref_theme_sounds">ध्वनिहरू</string>
     <string name="summary_pref_theme_sounds">यो थिमको कुनै पनि ध्वनिलाई आफ्नै ध्वनि फाइलले बदल्नुहोस्।</string>
     <string name="sound_themes_install_category">थिम स्थापना गर्नुहोस्</string>
     <string name="title_pref_sound_theme_install_file">फाइलबाट</string>
-    <string name="summary_pref_sound_theme_install_file">थिम फाइल ZIP फाइल हो। अर्को एपबाट यसलाई SandFly मा खोल्न वा SandFly मा सेयर गर्न पनि सक्नुहुन्छ।</string>
+    <string name="summary_pref_sound_theme_install_file">थिम फाइल ZIP फाइल हो। अर्को एपबाट यसलाई Meridian मा खोल्न वा Meridian मा सेयर गर्न पनि सक्नुहुन्छ।</string>
     <string name="title_pref_sound_theme_install_link">लिङ्कबाट</string>
-    <string name="summary_pref_sound_theme_install_link">थिम फाइलको, वा थिम भएको GitHub रिपोजिटरीको लिङ्क। ब्राउजरबाट SandFly मा लिङ्क सेयर गर्न पनि सक्नुहुन्छ।</string>
+    <string name="summary_pref_sound_theme_install_link">थिम फाइलको, वा थिम भएको GitHub रिपोजिटरीको लिङ्क। ब्राउजरबाट Meridian मा लिङ्क सेयर गर्न पनि सक्नुहुन्छ।</string>
     <string name="title_pref_sound_theme_install_source">स्रोतबाट</string>
     <string name="summary_pref_sound_theme_install_source">GitHub, GitLab, Codeberg, Gitea वा Bitbucket मा रहेको भण्डारमा थिम फाइलहरू।</string>
     <string name="sound_theme_sources">ध्वनि थिम स्रोतहरू</string>
@@ -56,15 +56,15 @@
     <string name="sound_theme_installed"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> स्थापना गरियो।</string>
     <string name="sound_theme_installed_in_use"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> स्थापना गरियो। यो अहिले प्रयोगमा छ।</string>
     <string name="sound_theme_install_nothing">स्थापना गर्न कुनै ध्वनि थिम छैन।</string>
-    <string name="sound_theme_install_not_a_theme">यो SandFly ले प्रयोग गर्न सक्ने ध्वनि थिम होइन: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>।</string>
-    <string name="sound_theme_install_failed">SandFly ले ध्वनि थिम स्थापना गर्न सकेन। <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
+    <string name="sound_theme_install_not_a_theme">यो Meridian ले प्रयोग गर्न सक्ने ध्वनि थिम होइन: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>।</string>
+    <string name="sound_theme_install_failed">Meridian ले ध्वनि थिम स्थापना गर्न सकेन। <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
     <string name="sound_theme_install_https_only">ध्वनि थिमका लिङ्कहरू https बाट सुरु हुनुपर्छ।</string>
     <string name="title_pref_theme_sounds_of"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> का ध्वनिहरू</string>
-    <string name="title_pref_theme_sounds_reset">सबैका लागि SandFly को आवाजहरू प्रयोग गर्नुहोस्</string>
-    <string name="theme_sounds_reset_confirm">यो थिमका सबै ध्वनि हटाएर SandFly का आफ्नै ध्वनि प्रयोग गर्ने हो?</string>
+    <string name="title_pref_theme_sounds_reset">सबैका लागि Meridian को आवाजहरू प्रयोग गर्नुहोस्</string>
+    <string name="theme_sounds_reset_confirm">यो थिमका सबै ध्वनि हटाएर Meridian का आफ्नै ध्वनि प्रयोग गर्ने हो?</string>
     <string name="theme_sounds_reset_button">हटाउनुहोस्</string>
     <string name="theme_sounds_category">ध्वनिहरू</string>
-    <string name="theme_sound_summary_default">SandFly को आवाज</string>
+    <string name="theme_sound_summary_default">Meridian को आवाज</string>
     <string name="theme_sound_summary_custom">थिम ध्वनि</string>
     <string name="theme_sound_summary_none">आवाज छैन। फोकस ध्वनि बज्छ।</string>
     <string name="theme_sound_summary_android_keyboard">Android को किबोर्ड ध्वनि</string>
@@ -75,9 +75,9 @@
     <string name="theme_sound_none">आवाज छैन</string>
     <string name="theme_sound_summary_no_sound">आवाज छैन</string>
     <string name="theme_sound_action_set_none">आवाज नहुने गरी सेट गर्नुहोस्</string>
-    <string name="theme_sound_use_default">SandFly को ध्वनि प्रयोग गर्नुहोस्</string>
+    <string name="theme_sound_use_default">Meridian को ध्वनि प्रयोग गर्नुहोस्</string>
     <string name="theme_sound_remove">आवाज हटाउनुहोस्</string>
     <string name="theme_sound_too_large">त्यो फाइल धेरै ठूलो छ। एउटा ध्वनि बढीमा 5 MB को हुन सक्छ।</string>
-    <string name="theme_sound_not_audio">SandFly त्यो फाइल प्ले गर्न सक्दैन। WAV, OGG, MP3 वा FLAC ध्वनि छान्नुहोस्।</string>
-    <string name="theme_sound_failed">SandFly ले त्यो फाइल पढ्न सकेन।</string>
+    <string name="theme_sound_not_audio">Meridian त्यो फाइल प्ले गर्न सक्दैन। WAV, OGG, MP3 वा FLAC ध्वनि छान्नुहोस्।</string>
+    <string name="theme_sound_failed">Meridian ले त्यो फाइल पढ्न सकेन।</string>
 </resources>

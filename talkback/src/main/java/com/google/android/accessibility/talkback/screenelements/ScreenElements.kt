@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -45,7 +45,7 @@ import com.google.android.libraries.accessibility.utils.log.LogUtils
 
 /**
  * An element that an app draws without exposing it to accessibility services, found by other
- * means, such as SandFly Pro's screen recognition.
+ * means, such as Meridian Pro's screen recognition.
  *
  * @param bounds where the element is on screen, in pixels.
  */
@@ -422,7 +422,7 @@ object ScreenElements {
 
   /**
    * Clears the elements when the screen under them changes, and tells [listener]. Called for every
-   * event before SandFly handles it.
+   * event before Meridian handles it.
    */
   @JvmStatic
   fun onAccessibilityEvent(event: AccessibilityEvent) {
@@ -444,7 +444,7 @@ object ScreenElements {
         if (showing && !hostInFront()) clear("window $hostWindowId no longer in front")
       }
       AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
-        // SandFly's own screens, such as its settings, cover the app; its menu and dialogs don't.
+        // Meridian's own screens, such as its settings, cover the app; its menu and dialogs don't.
         if (showing && !hostInFront()) {
           clear("window $hostWindowId no longer in front")
           if (pkg != own) scheduleChange(pkg, Change.WINDOW)

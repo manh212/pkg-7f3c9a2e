@@ -5,18 +5,18 @@
     <string name="title_pref_auto_update_check">अपडेट अपने-आप देखें</string>
     <string name="summary_pref_auto_update_check">दिन में एक बार देखें और नया बिल्ड उपलब्ध होने पर सूचना दिखाएं</string>
     <string name="title_pref_dev_builds">डेवलपमेंट बिल्ड</string>
-    <string name="update_notification_title">SandFly का अपडेट उपलब्ध है</string>
+    <string name="update_notification_title">Meridian का अपडेट उपलब्ध है</string>
     <string name="update_notification_text">बिल्ड <xliff:g id="build" example="97">%1$d</xliff:g>. इंस्टॉल करने के लिए टैप करें.</string>
-    <string name="update_dialog_title">SandFly का बिल्ड <xliff:g id="build" example="97">%1$d</xliff:g> उपलब्ध है</string>
+    <string name="update_dialog_title">Meridian का बिल्ड <xliff:g id="build" example="97">%1$d</xliff:g> उपलब्ध है</string>
     <string name="update_dialog_install">इंस्टॉल करें</string>
     <string name="update_checking">अपडेट देखे जा रहे हैं</string>
-    <string name="update_up_to_date">SandFly अप-टू-डेट है</string>
+    <string name="update_up_to_date">Meridian अप-टू-डेट है</string>
     <string name="update_check_failed">अपडेट नहीं देखे जा सके</string>
     <string name="update_downloading">अपडेट डाउनलोड हो रहा है</string>
     <string name="update_install_failed">अपडेट इंस्टॉल नहीं हो सका</string>
     <string name="update_install_canceled">अपडेट रद्द किया गया</string>
-    <string name="update_allow_install">SandFly को ऐप्लिकेशन इंस्टॉल करने की अनुमति दें, फिर से अपडेट करके देखें</string>
+    <string name="update_allow_install">Meridian को ऐप्लिकेशन इंस्टॉल करने की अनुमति दें, फिर से अपडेट करके देखें</string>
     <string name="update_already_downloading">अपडेट पहले से ही डाउनलोड हो रहा है</string>
-    <string name="update_ready_title">SandFly अपडेट डाउनलोड हो गया</string>
+    <string name="update_ready_title">Meridian अपडेट डाउनलोड हो गया</string>
     <string name="update_ready_text">इंस्टॉल करने के लिए टैप करें.</string>
 </resources>

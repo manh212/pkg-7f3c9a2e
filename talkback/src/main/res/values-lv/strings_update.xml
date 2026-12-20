@@ -5,18 +5,18 @@
     <string name="title_pref_auto_update_check">Automātiski pārbaudīt atjauninājumus</string>
     <string name="summary_pref_auto_update_check">Pārbauda reizi dienā un parāda paziņojumu, kad ir pieejams jauns būvējums</string>
     <string name="title_pref_dev_builds">Izstrādes versijas</string>
-    <string name="update_notification_title">SandFly ir pieejams atjauninājums</string>
+    <string name="update_notification_title">Meridian ir pieejams atjauninājums</string>
     <string name="update_notification_text">Būvējums <xliff:g id="build" example="97">%1$d</xliff:g>. Pieskarieties, lai instalētu.</string>
-    <string name="update_dialog_title">SandFly būvējums <xliff:g id="build" example="97">%1$d</xliff:g> ir pieejams</string>
+    <string name="update_dialog_title">Meridian būvējums <xliff:g id="build" example="97">%1$d</xliff:g> ir pieejams</string>
     <string name="update_dialog_install">Instalēt</string>
     <string name="update_checking">Notiek atjauninājumu pārbaude</string>
-    <string name="update_up_to_date">SandFly ir atjaunināts</string>
+    <string name="update_up_to_date">Meridian ir atjaunināts</string>
     <string name="update_check_failed">Nevarēja pārbaudīt, vai nav atjauninājumu</string>
     <string name="update_downloading">Notiek atjauninājuma lejupielāde</string>
     <string name="update_already_downloading">Atjauninājums jau tiek lejupielādēts</string>
-    <string name="update_ready_title">SandFly atjauninājums ir lejupielādēts</string>
+    <string name="update_ready_title">Meridian atjauninājums ir lejupielādēts</string>
     <string name="update_ready_text">Pieskarieties, lai instalētu.</string>
     <string name="update_install_failed">Nevarēja instalēt atjauninājumu</string>
     <string name="update_install_canceled">Atjaunināšana atcelta</string>
-    <string name="update_allow_install">Ļaujiet SandFly instalēt lietotnes, pēc tam mēģiniet atjaunināt vēlreiz</string>
+    <string name="update_allow_install">Ļaujiet Meridian instalēt lietotnes, pēc tam mēģiniet atjaunināt vēlreiz</string>
 </resources>

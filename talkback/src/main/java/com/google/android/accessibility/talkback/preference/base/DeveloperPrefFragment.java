@@ -147,14 +147,6 @@ public class DeveloperPrefFragment extends TalkbackBaseFragment {
       });
     }
 
-    final @Nullable Preference prefVersion =
-        findPreference(getString(R.string.pref_developer_version_code_key));
-    if (!shouldShowVersionInSubtitle() && (prefVersion != null) && (versionInfo != null)) {
-      prefVersion.setSummary(versionInfo);
-    } else {
-      getPreferenceScreen().removePreference(prefVersion);
-    }
-
     final @Nullable TwoStatePreference multipleGestureSetPref =
         findPreference(getString(R.string.pref_multiple_gesture_set_key));
     if (multipleGestureSetPref != null) {

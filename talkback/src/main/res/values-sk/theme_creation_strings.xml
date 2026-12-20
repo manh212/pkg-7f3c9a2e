@@ -8,7 +8,7 @@
     <string name="theme_create_name_required">Zadajte názov.</string>
     <string name="theme_create_duplicate">Téma s týmto názvom už existuje. Vyberte iný názov.</string>
     <string name="theme_create_save">Uložiť</string>
-    <string name="theme_create_save_failed">SandFly nemohol uložiť tému.</string>
+    <string name="theme_create_save_failed">Meridian nemohol uložiť tému.</string>
     <string name="theme_create_discard_title">Zahodiť túto tému?</string>
     <string name="theme_create_discard">Zahodiť</string>
     <string name="theme_create_keep_editing">Pokračovať v úpravách</string>

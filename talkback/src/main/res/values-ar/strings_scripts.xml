@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools" xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="title_pref_scripts">النصوص البرمجية</string>
-    <string name="summary_pref_scripts">تغيير طريقة عمل SandFly في التطبيقات</string>
+    <string name="summary_pref_scripts">تغيير طريقة عمل Meridian في التطبيقات</string>
     <string name="script_import">استيراد نص برمجي</string>
-    <string name="script_install_label">تثبيت نص برمجي في SandFly</string>
+    <string name="script_install_label">تثبيت نص برمجي في Meridian</string>
     <string name="script_import_nothing">لا يتوفّر ملف نص برمجي لتثبيته.</string>
     <string name="script_import_cannot_open">تعذّر فتح الملف.</string>
     <string name="script_import_repository">هذا الرابط يشير إلى مستودع كامل. افتح النص البرمجي الذي تريده، ثم شارِك الرابط الخاص به.</string>
@@ -40,7 +40,7 @@
     <string name="script_permission_sensitive"><xliff:g id="permission">%1$s</xliff:g>. لا تسمح بذلك إلا للنصوص البرمجية الموثوق بها.</string>
     <string name="script_permission_screen">قراءة الشاشة</string>
     <string name="script_permission_actions">النقر والتمرير والكتابة ونقل التركيز</string>
-    <string name="script_permission_speech">تلقّي كلام SandFly وتغييره</string>
+    <string name="script_permission_speech">تلقّي كلام Meridian وتغييره</string>
     <string name="script_permission_passwords">قراءة حقول كلمات المرور</string>
     <string name="script_permission_input">إضافة إيماءات ومفاتيح وعناصر قائمة وعناصر تحكّم في القراءة</string>
     <string name="script_permission_network">استخدام الإنترنت</string>
@@ -49,7 +49,7 @@
     <string name="script_permission_notifications">قراءة الإشعارات المنطوقة وتغييرها</string>
     <string name="script_permission_events">الاطّلاع على كل النشاط في كل التطبيقات، بما في ذلك الكتابة</string>
     <string name="script_permission_dialogs">عرض مربّعات حوار فوق أي تطبيق</string>
-    <string name="script_permission_java">تشغيل رمز Java بكل أذونات الوصول المتاحة لـ SandFly، في كل التطبيقات</string>
+    <string name="script_permission_java">تشغيل رمز Java بكل أذونات الوصول المتاحة لـ Meridian، في كل التطبيقات</string>
     <string name="script_dialog_title"><xliff:g id="script">%1$s</xliff:g>: <xliff:g id="title">%2$s</xliff:g></string>
     <string name="script_enabled">تفعيل</string>
     <string name="script_permissions_title">الأذونات</string>
@@ -64,7 +64,7 @@
     <string name="script_move_down">التشغيل في وقت لاحق</string>
     <string name="script_order_summary">ترتيب النصوص البرمجية التي تغيّر الكلام نفسه. يتم تشغيل النصوص البرمجية للتطبيقات أولاً.</string>
     <string name="script_log">السجلّ</string>
-    <string name="script_log_summary">المخرجات والأخطاء منذ بدء SandFly</string>
+    <string name="script_log_summary">المخرجات والأخطاء منذ بدء Meridian</string>
     <string name="script_clear_storage">محو البيانات المخزَّنة</string>
     <string name="script_storage_cleared">تم محو البيانات المخزَّنة</string>
     <string name="script_remove">إزالة</string>
@@ -76,9 +76,9 @@
     <string name="script_log_copy">نسخ السجلّ</string>
     <string name="script_log_copied">تم نسخ السجلّ</string>
     <string name="script_log_entry"><xliff:g id="time">%1$s</xliff:g>، <xliff:g id="level">%2$s</xliff:g></string>
-    <string name="script_api_too_old">يتطلّب الإصدار <xliff:g id="needed">%1$d</xliff:g> من واجهة برمجة النصوص البرمجية أو إصدارًا أحدث. يتضمّن SandFly هذا الإصدار <xliff:g id="current">%2$d</xliff:g>، لذا قد لا تعمل بعض الأجزاء.</string>
-    <string name="script_api_untested">تم اختباره حتى الإصدار <xliff:g id="tested">%1$d</xliff:g> من واجهة برمجة النصوص البرمجية. يتضمّن SandFly هذا الإصدار <xliff:g id="current">%2$d</xliff:g>، لذا قد لا يعمل كما هو متوقّع.</string>
-    <string name="script_state_incompatible">قد لا يعمل مع SandFly هذا</string>
+    <string name="script_api_too_old">يتطلّب الإصدار <xliff:g id="needed">%1$d</xliff:g> من واجهة برمجة النصوص البرمجية أو إصدارًا أحدث. يتضمّن Meridian هذا الإصدار <xliff:g id="current">%2$d</xliff:g>، لذا قد لا تعمل بعض الأجزاء.</string>
+    <string name="script_api_untested">تم اختباره حتى الإصدار <xliff:g id="tested">%1$d</xliff:g> من واجهة برمجة النصوص البرمجية. يتضمّن Meridian هذا الإصدار <xliff:g id="current">%2$d</xliff:g>، لذا قد لا يعمل كما هو متوقّع.</string>
+    <string name="script_state_incompatible">قد لا يعمل مع Meridian هذا</string>
     <string name="script_api_range">واجهة برمجة النصوص البرمجية من <xliff:g id="min">%1$d</xliff:g> إلى <xliff:g id="tested">%2$d</xliff:g></string>
     <string name="script_compatibility_title">التوافق</string>
     <string name="script_install_anyway">التثبيت على أي حال</string>
@@ -99,13 +99,13 @@
     <string name="summary_copy_screen_tree_menu">نسخ كل العناصر على الشاشة بتنسيق JSON، لكتابة النصوص البرمجية</string>
     <string name="script_inspect_clip_label">تفاصيل العنصر</string>
     <string name="summary_inspect_item_menu">نطق تفاصيل العنصر الذي كان محلّ التركيز ونسخها، لكتابة النصوص البرمجية</string>
-    <string name="script_keys_backtalk_modifier">مفتاح التعديل في SandFly</string>
+    <string name="script_keys_backtalk_modifier">مفتاح التعديل في Meridian</string>
     <string name="script_keys_then"><xliff:g id="first">%1$s</xliff:g>، ثم <xliff:g id="second">%2$s</xliff:g></string>
     <string name="script_commands_category">الأوامر</string>
-    <string name="script_commands_summary">لإيماءات النص البرمجي قيد التشغيل ومفاتيحه الأولوية على إيماءات SandFly ومفاتيحه. أوقِف أحدها للاحتفاظ بما يقدّمه SandFly.</string>
+    <string name="script_commands_summary">لإيماءات النص البرمجي قيد التشغيل ومفاتيحه الأولوية على إيماءات Meridian ومفاتيحه. أوقِف أحدها للاحتفاظ بما يقدّمه Meridian.</string>
     <string name="script_binding_gesture">الإيماءة: <xliff:g id="gesture">%1$s</xliff:g></string>
     <string name="script_binding_keys">المفاتيح: <xliff:g id="keys">%1$s</xliff:g></string>
-    <string name="script_binding_menu">قائمة SandFly</string>
+    <string name="script_binding_menu">قائمة Meridian</string>
     <string name="script_binding_control">عناصر التحكّم في القراءة</string>
     <string name="script_binding_none">لا شيء</string>
     <string name="script_binding_turn_on">تفعيل</string>
@@ -113,7 +113,7 @@
     <string name="script_binding_restore">استعادة الإعدادات التلقائية</string>
     <string name="script_binding_restored">تمت استعادة الإعدادات التلقائية</string>
     <string name="script_binding_perform">تنفيذ إيماءة أو الضغط على مفاتيح</string>
-    <string name="script_binding_perform_summary">تخصيص الإيماءة التالية، أو المفاتيح التي يتم الضغط عليها مع مفتاح التعديل في SandFly</string>
+    <string name="script_binding_perform_summary">تخصيص الإيماءة التالية، أو المفاتيح التي يتم الضغط عليها مع مفتاح التعديل في Meridian</string>
     <string name="script_binding_perform_message">نفِّذ الإيماءة أو اضغط على المفاتيح.</string>
     <string name="script_binding_assign_title">هل تريد تخصيص <xliff:g id="binding">%1$s</xliff:g> لـ <xliff:g id="command">%2$s</xliff:g>؟</string>
     <string name="script_binding_assign">تخصيص</string>

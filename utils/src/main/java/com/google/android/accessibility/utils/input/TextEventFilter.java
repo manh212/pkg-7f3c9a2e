@@ -101,7 +101,7 @@ public class TextEventFilter {
   private static final int PHYSICAL_KEY_TIMEOUT = 100;
 
   /**
-   * Tells whether SandFly said the cursor move or traversal that a text selection or traversal
+   * Tells whether Meridian said the cursor move or traversal that a text selection or traversal
    * event reports before the app made it.
    */
   public interface SpokenMoveFilter {
@@ -186,7 +186,7 @@ public class TextEventFilter {
   }
 
   /**
-   * Leaves out the speech of the cursor moves and traversals that {@code filter} says SandFly
+   * Leaves out the speech of the cursor moves and traversals that {@code filter} says Meridian
    * already said. Listeners still get them, marked {@link
    * TextEventInterpreter.Interpretation#spokenFirst}.
    */

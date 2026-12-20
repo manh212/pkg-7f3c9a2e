@@ -37,7 +37,7 @@
     <string name="notification_private_format_message">Sanotaan yksityisen ilmoituksen sisällön sijaan. Paikkamerkit: {app}, {category} ja {time}.</string>
     <string name="notification_category_voice">Ääni</string>
     <string name="notification_voice_title">Ääni</string>
-    <string name="notification_voice_sandfly">SandFlyn ääni</string>
+    <string name="notification_voice_sandfly">Meridiann ääni</string>
     <string name="notification_detect_language_title">Tunnista kieli</string>
     <string name="notification_detect_language_summary">Lukee jokaisen ilmoituksen sillä kielellä, jolla se on kirjoitettu. Vaatii asetuksen ”Vaihda kieltä automaattisesti” kohdassa Tekstistä puheeksi.</string>
     <string name="notification_sound_before_title">Ääni ennen ilmoituksia</string>
@@ -117,7 +117,7 @@
     <string name="notification_summary_newest_first_title">Uusin ensin</string>
     <string name="notification_summary_name_title">Sinun nimesi</string>
     <string name="notification_summary_gap_title">Tauko ilmoitusten välillä</string>
-    <string name="notification_summary_needs_sandfly">Ota SandFly käyttöön lukeaksesi ilmoituksia</string>
+    <string name="notification_summary_needs_sandfly">Ota Meridian käyttöön lukeaksesi ilmoituksia</string>
     <string name="notification_summary_no_access">Ilmoitusten käyttöoikeus on pois päältä</string>
     <string name="notification_summary_morning">Hyvää huomenta.</string>
     <string name="notification_summary_afternoon">Hyvää iltapäivää.</string>
@@ -246,7 +246,7 @@
     <string name="notification_time_end">Päättyy</string>
     <string name="notification_time_days">Päivät</string>
     <string name="notification_time_range"><xliff:g id="start" example="22:00">%1$s</xliff:g> - <xliff:g id="end" example="07:00">%2$s</xliff:g></string>
-    <string name="notification_permission_needed">SandFly tarvitsee sen luvan tätä ehtoa varten</string>
+    <string name="notification_permission_needed">Meridian tarvitsee sen luvan tätä ehtoa varten</string>
     <string name="notification_cond_bluetooth"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> on yhdistetty</string>
     <string name="notification_cond_bluetooth_not"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> ei ole yhdistetty</string>
     <string name="notification_cond_bluetooth_any">Bluetooth-äänilaite on kytketty</string>
@@ -291,13 +291,13 @@
     <string name="notification_action_always_read">lue myös hiljaisina tunteina ja muina aikoina, joina ilmoituksia ei lueta</string>
     <string name="notification_action_voice">lue ääniprofiililla</string>
     <string name="notification_action_voice_value">lue profiililla <xliff:g id="profile" example="DECtalk">%1$s</xliff:g></string>
-    <string name="notification_action_voice_sandfly">lue SandFlyn äänellä</string>
+    <string name="notification_action_voice_sandfly">lue Meridiann äänellä</string>
     <string name="notification_voice_removed">Poistettu ääniprofiili</string>
     <string name="notification_action_format_value">käytä puhemuotoa <xliff:g id="format" example="{app}: {title}">%1$s</xliff:g></string>
     <string name="notification_action_max_words_value">lue enintään <xliff:g id="words" example="10 words">%1$s</xliff:g></string>
     <string name="notification_off">Pois päältä</string>
     <string name="notification_on">Päällä</string>
-    <string name="notification_never_again">Kunnes SandFly käynnistyy uudelleen</string>
+    <string name="notification_never_again">Kunnes Meridian käynnistyy uudelleen</string>
     <string name="notification_percent"><xliff:g id="percent" example="100">%1$d</xliff:g>%%</string>
     <string name="notification_speech_tile_label">Ilmoitusten lukeminen ääneen</string>
     <string name="notification_speech_now_on">Ilmoitusten ääneen lukeminen käytössä</string>
@@ -308,8 +308,8 @@
     <string name="shortcut_read_last_notification">Lue viimeisin ilmoitus uudelleen</string>
     <string name="shortcut_stop_notification">Lopeta ilmoituksen lukeminen</string>
     <string name="notification_test_posting">Testi-ilmoitus tulee 5 sekunnin kuluttua</string>
-    <string name="notification_test_not_allowed">Salli ensin SandFlyn näyttää ilmoituksia</string>
-    <string name="notification_test_content_title">SandFly-testi</string>
+    <string name="notification_test_not_allowed">Salli ensin Meridiann näyttää ilmoituksia</string>
+    <string name="notification_test_content_title">Meridian-testi</string>
     <string name="notification_test_content_text">Tämä on testi-ilmoitus, joka luetaan ilmoitusasetustesi mukaisesti. 123456</string>
     <string name="notification_automation_on">Laita ilmoitusten lukeminen päälle</string>
     <string name="notification_automation_off">Laita ilmoitusten lukeminen pois päältä</string>

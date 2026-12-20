@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -21,7 +21,7 @@ import android.view.accessibility.AccessibilityEvent
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import com.google.android.accessibility.talkback.FocusEventSource
 
-/** What Backtalk already did for an app's focus event before it arrived. */
+/** What Meridian already did for an app's focus event before it arrived. */
 enum class EarlyFocusMatch {
   /** Nothing: the event is handled as usual. */
   NONE,
@@ -43,7 +43,7 @@ enum class EarlyFocusMatch {
 }
 
 /**
- * Remembers the nodes whose accessibility focus was spoken as soon as Backtalk focused them, so
+ * Remembers the nodes whose accessibility focus was spoken as soon as Meridian focused them, so
  * that the app's focus events for them, which come later, are not spoken again.
  *
  * Each node is remembered for one focus event, for at most [MAX_WAIT_MS].
@@ -71,7 +71,7 @@ class EarlyFocusSpeech(clock: () -> Long = SystemClock::uptimeMillis) {
     records.addStateUpdated(Target(node), actionTime)
 
   /**
-   * Forgets [node], which Backtalk has focused again without speaking it early, such as by touch,
+   * Forgets [node], which Meridian has focused again without speaking it early, such as by touch,
    * so that its next focus event is spoken.
    */
   fun forget(node: AccessibilityNodeInfoCompat) = records.forget(Target(node))
@@ -140,7 +140,7 @@ class EarlyFocusRecords<T>(maxItems: Int, maxAgeMs: Long, clock: () -> Long) {
    * Returns what was already done for the focus event of [item] (null when not looked up) sent at
    * [eventTime], and, if [consume], forgets the entry it matched.
    *
-   * The app sends its focus event while Backtalk performs the focus action, so after the action
+   * The app sends its focus event while Meridian performs the focus action, so after the action
    * started. An event sent before the latest focus action handled early started is stale: that
    * action took the focus away from its node. An [eventTime] of 0 is unknown.
    */

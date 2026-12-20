@@ -8,7 +8,7 @@
     <string name="theme_create_name_required">Zadejte název.</string>
     <string name="theme_create_duplicate">Motiv s tímto názvem už existuje. Zvolte jiný název.</string>
     <string name="theme_create_save">Uložit</string>
-    <string name="theme_create_save_failed">SandFly nemohl uložit motiv.</string>
+    <string name="theme_create_save_failed">Meridian nemohl uložit motiv.</string>
     <string name="theme_create_discard_title">Zahodit tento motiv?</string>
     <string name="theme_create_discard">Zahodit</string>
     <string name="theme_create_keep_editing">Pokračovat v úpravách</string>

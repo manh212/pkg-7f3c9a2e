@@ -3,8 +3,8 @@
     <string name="title_pref_sound_themes">साउंड थीम</string>
     <string name="summary_pref_sound_themes">आवाज़ों और वाइब्रेशन के सेट इंस्टॉल करें और चुनें, किसी एक आवाज़ को अपनी आवाज़ से बदलें, और कंट्रोल की आवाज़ें, वाइब्रेशन और 3D ऑडियो चालू करें.</string>
     <string name="sound_themes_installed_category">इंस्टॉल की गई थीम</string>
-    <string name="sound_theme_backtalk">SandFly</string>
-    <string name="sound_theme_backtalk_description">SandFly की अपनी आवाज़ें और वाइब्रेशन, और आपकी अपनी आवाज़ें.</string>
+    <string name="sound_theme_backtalk">Meridian</string>
+    <string name="sound_theme_backtalk_description">Meridian की अपनी आवाज़ें और वाइब्रेशन, और आपकी अपनी आवाज़ें.</string>
     <string name="sound_theme_in_use">इस्तेमाल में है</string>
     <string name="sound_theme_by"><xliff:g id="author" example="Bryan Smart">%1$s</xliff:g> की बनाई हुई</string>
     <string name="sound_theme_license">लाइसेंस: <xliff:g id="license" example="GPL-2.0">%1$s</xliff:g></string>
@@ -28,16 +28,16 @@
         <item quantity="one">थीम सेव की गई, <xliff:g id="count" example="1">%d</xliff:g> आवाज़ के साथ.</item>
         <item quantity="other">थीम सेव की गई, <xliff:g id="count" example="13">%d</xliff:g> आवाज़ों के साथ.</item>
     </plurals>
-    <string name="sound_theme_export_failed">SandFly थीम फ़ाइल सेव नहीं कर सका.</string>
+    <string name="sound_theme_export_failed">Meridian थीम फ़ाइल सेव नहीं कर सका.</string>
     <string name="sound_theme_no_picker">इस डिवाइस पर फ़ाइलें चुनने के लिए कोई ऐप्लिकेशन नहीं है.</string>
     <string name="sound_theme_settings_category"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> की सेटिंग</string>
     <string name="title_pref_theme_sounds">आवाज़ें</string>
     <string name="summary_pref_theme_sounds">इस थीम की किसी भी आवाज़ को अपनी साउंड फ़ाइल से बदलें.</string>
     <string name="sound_themes_install_category">थीम इंस्टॉल करें</string>
     <string name="title_pref_sound_theme_install_file">फ़ाइल से</string>
-    <string name="summary_pref_sound_theme_install_file">थीम फ़ाइल एक ZIP फ़ाइल होती है. आप किसी दूसरे ऐप्लिकेशन से भी इसे SandFly में खोल या शेयर कर सकते हैं.</string>
+    <string name="summary_pref_sound_theme_install_file">थीम फ़ाइल एक ZIP फ़ाइल होती है. आप किसी दूसरे ऐप्लिकेशन से भी इसे Meridian में खोल या शेयर कर सकते हैं.</string>
     <string name="title_pref_sound_theme_install_link">लिंक से</string>
-    <string name="summary_pref_sound_theme_install_link">थीम फ़ाइल का लिंक, या ऐसी GitHub रिपॉज़िटरी का लिंक जिसमें थीम हो. आप ब्राउज़र से भी लिंक SandFly के साथ शेयर कर सकते हैं.</string>
+    <string name="summary_pref_sound_theme_install_link">थीम फ़ाइल का लिंक, या ऐसी GitHub रिपॉज़िटरी का लिंक जिसमें थीम हो. आप ब्राउज़र से भी लिंक Meridian के साथ शेयर कर सकते हैं.</string>
     <string name="sound_theme_link_message">थीम फ़ाइल का लिंक, या ऐसी GitHub रिपॉज़िटरी का लिंक डालें या चिपकाएं जिसमें थीम हो.</string>
     <string name="sound_theme_link_hint">https://</string>
     <string name="sound_theme_install_label">साउंड थीम इंस्टॉल करें</string>
@@ -50,15 +50,15 @@
     <string name="sound_theme_installed"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> इंस्टॉल की गई.</string>
     <string name="sound_theme_installed_in_use"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> इंस्टॉल की गई. अब यह इस्तेमाल में है.</string>
     <string name="sound_theme_install_nothing">इंस्टॉल करने के लिए कोई साउंड थीम नहीं है.</string>
-    <string name="sound_theme_install_not_a_theme">यह ऐसी साउंड थीम नहीं है जिसे SandFly इस्तेमाल कर सके: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>.</string>
-    <string name="sound_theme_install_failed">SandFly साउंड थीम इंस्टॉल नहीं कर सका. <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
+    <string name="sound_theme_install_not_a_theme">यह ऐसी साउंड थीम नहीं है जिसे Meridian इस्तेमाल कर सके: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>.</string>
+    <string name="sound_theme_install_failed">Meridian साउंड थीम इंस्टॉल नहीं कर सका. <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
     <string name="sound_theme_install_https_only">साउंड थीम के लिंक https से शुरू होने चाहिए.</string>
     <string name="title_pref_theme_sounds_of"><xliff:g id="theme" example="Unspoken">%1$s</xliff:g> की आवाज़ें</string>
-    <string name="title_pref_theme_sounds_reset">सभी के लिए SandFly की आवाज़ें इस्तेमाल करें</string>
-    <string name="theme_sounds_reset_confirm">इस थीम की सभी आवाज़ें हटाकर SandFly की अपनी आवाज़ें इस्तेमाल करें?</string>
+    <string name="title_pref_theme_sounds_reset">सभी के लिए Meridian की आवाज़ें इस्तेमाल करें</string>
+    <string name="theme_sounds_reset_confirm">इस थीम की सभी आवाज़ें हटाकर Meridian की अपनी आवाज़ें इस्तेमाल करें?</string>
     <string name="theme_sounds_reset_button">हटाएं</string>
     <string name="theme_sounds_category">आवाज़ें</string>
-    <string name="theme_sound_summary_default">SandFly की आवाज़</string>
+    <string name="theme_sound_summary_default">Meridian की आवाज़</string>
     <string name="theme_sound_summary_custom">थीम की आवाज़</string>
     <string name="theme_sound_summary_none">कोई आवाज़ नहीं. फ़ोकस की आवाज़ चलती है.</string>
     <string name="theme_sound_summary_android_keyboard">Android के कीबोर्ड की आवाज़</string>
@@ -69,11 +69,11 @@
     <string name="theme_sound_none">कोई आवाज़ नहीं</string>
     <string name="theme_sound_summary_no_sound">कोई आवाज़ नहीं</string>
     <string name="theme_sound_action_set_none">कोई आवाज़ नहीं पर सेट करें</string>
-    <string name="theme_sound_use_default">SandFly की आवाज़ इस्तेमाल करें</string>
+    <string name="theme_sound_use_default">Meridian की आवाज़ इस्तेमाल करें</string>
     <string name="theme_sound_remove">आवाज़ हटाएं</string>
     <string name="theme_sound_too_large">यह फ़ाइल बहुत बड़ी है. एक आवाज़ ज़्यादा से ज़्यादा 5 MB की हो सकती है.</string>
-    <string name="theme_sound_not_audio">SandFly यह फ़ाइल नहीं चला सकता. WAV, OGG, MP3 या FLAC आवाज़ चुनें.</string>
-    <string name="theme_sound_failed">SandFly यह फ़ाइल नहीं पढ़ सका.</string>
+    <string name="theme_sound_not_audio">Meridian यह फ़ाइल नहीं चला सकता. WAV, OGG, MP3 या FLAC आवाज़ चुनें.</string>
+    <string name="theme_sound_failed">Meridian यह फ़ाइल नहीं पढ़ सका.</string>
     <string name="title_pref_sound_theme_install_source">एक स्रोत से</string>
     <string name="summary_pref_sound_theme_install_source">GitHub, GitLab, Codeberg, Gitea या Bitbucket पर किसी रिपॉज़िटरी में थीम फ़ाइलें।</string>
     <string name="sound_theme_sources">साउंड थीम के सोर्स</string>

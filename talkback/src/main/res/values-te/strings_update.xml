@@ -5,18 +5,18 @@
     <string name="title_pref_auto_update_check">నవీకరణల కోసం స్వయంచాలకంగా తనిఖీ చేయండి</string>
     <string name="summary_pref_auto_update_check">రోజుకు ఒకసారి తనిఖీ చేసి, కొత్త బిల్డ్ అందుబాటులో ఉన్నప్పుడు నోటిఫికేషన్ చూపుతుంది</string>
     <string name="title_pref_dev_builds">డెవలప్‌మెంట్ బిల్డ్‌లు</string>
-    <string name="update_notification_title">SandFly నవీకరణ అందుబాటులో ఉంది</string>
+    <string name="update_notification_title">Meridian నవీకరణ అందుబాటులో ఉంది</string>
     <string name="update_notification_text">బిల్డ్ <xliff:g id="build" example="97">%1$d</xliff:g>. ఇన్‌స్టాల్ చేయడానికి నొక్కండి.</string>
-    <string name="update_dialog_title">SandFly బిల్డ్ <xliff:g id="build" example="97">%1$d</xliff:g> అందుబాటులో ఉంది</string>
+    <string name="update_dialog_title">Meridian బిల్డ్ <xliff:g id="build" example="97">%1$d</xliff:g> అందుబాటులో ఉంది</string>
     <string name="update_dialog_install">ఇన్‌స్టాల్ చేయి</string>
     <string name="update_checking">నవీకరణల కోసం తనిఖీ చేస్తోంది</string>
-    <string name="update_up_to_date">SandFly తాజాగా ఉంది</string>
+    <string name="update_up_to_date">Meridian తాజాగా ఉంది</string>
     <string name="update_check_failed">నవీకరణల కోసం తనిఖీ చేయడం సాధ్యపడలేదు</string>
     <string name="update_downloading">నవీకరణను డౌన్‌లోడ్ చేస్తోంది</string>
     <string name="update_already_downloading">నవీకరణ ఇప్పటికే డౌన్‌లోడ్ అవుతోంది</string>
-    <string name="update_ready_title">SandFly నవీకరణ డౌన్‌లోడ్ చేయబడింది</string>
+    <string name="update_ready_title">Meridian నవీకరణ డౌన్‌లోడ్ చేయబడింది</string>
     <string name="update_ready_text">ఇన్‌స్టాల్ చేయడానికి నొక్కండి.</string>
     <string name="update_install_failed">నవీకరణను ఇన్‌స్టాల్ చేయడం సాధ్యపడలేదు</string>
     <string name="update_install_canceled">నవీకరణ రద్దు చేయబడింది</string>
-    <string name="update_allow_install">యాప్‌లను ఇన్‌స్టాల్ చేయడానికి SandFlyని అనుమతించండి, ఆపై మళ్లీ అప్‌డేట్ చేయడానికి ప్రయత్నించండి</string>
+    <string name="update_allow_install">యాప్‌లను ఇన్‌స్టాల్ చేయడానికి Meridianని అనుమతించండి, ఆపై మళ్లీ అప్‌డేట్ చేయడానికి ప్రయత్నించండి</string>
 </resources>

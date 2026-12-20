@@ -37,7 +37,7 @@
     <string name="notification_private_format_message">Se rostește în locul conținutului unei notificări private. Substituenți: {app}, {category} și {time}.</string>
     <string name="notification_category_voice">Voce</string>
     <string name="notification_voice_title">Voce</string>
-    <string name="notification_voice_sandfly">Vocea lui SandFly</string>
+    <string name="notification_voice_sandfly">Vocea lui Meridian</string>
     <string name="notification_detect_language_title">Detectează limba</string>
     <string name="notification_detect_language_summary">Citește fiecare notificare în limba în care este scrisă. Necesită „Schimbă automat limba” în Redarea vocală a textului.</string>
     <string name="notification_sound_before_title">Sunet înainte de notificări</string>
@@ -117,7 +117,7 @@
     <string name="notification_summary_newest_first_title">Cel mai nou primul</string>
     <string name="notification_summary_name_title">Numele tău</string>
     <string name="notification_summary_gap_title">Pauză între notificări</string>
-    <string name="notification_summary_needs_sandfly">Activați SandFly pentru a citi notificările</string>
+    <string name="notification_summary_needs_sandfly">Activați Meridian pentru a citi notificările</string>
     <string name="notification_summary_no_access">Accesul la notificări este dezactivat</string>
     <string name="notification_summary_morning">Bună dimineața.</string>
     <string name="notification_summary_afternoon">Bună ziua.</string>
@@ -246,7 +246,7 @@
     <string name="notification_time_end">Până la</string>
     <string name="notification_time_days">Zile</string>
     <string name="notification_time_range"><xliff:g id="start" example="22:00">%1$s</xliff:g> până la <xliff:g id="end" example="07:00">%2$s</xliff:g></string>
-    <string name="notification_permission_needed">SandFly are nevoie de această permisiune pentru această condiție</string>
+    <string name="notification_permission_needed">Meridian are nevoie de această permisiune pentru această condiție</string>
     <string name="notification_cond_bluetooth"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> este conectat</string>
     <string name="notification_cond_bluetooth_not"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> nu este conectat</string>
     <string name="notification_cond_bluetooth_any">Este conectat un dispozitiv audio Bluetooth</string>
@@ -291,13 +291,13 @@
     <string name="notification_action_always_read">citește chiar și în orele liniștite și în alte momente când notificările nu sunt citite</string>
     <string name="notification_action_voice">citește cu un profil vocal</string>
     <string name="notification_action_voice_value">citește cu <xliff:g id="profile" example="DECtalk">%1$s</xliff:g></string>
-    <string name="notification_action_voice_sandfly">citește cu vocea SandFly</string>
+    <string name="notification_action_voice_sandfly">citește cu vocea Meridian</string>
     <string name="notification_voice_removed">Profil vocal eliminat</string>
     <string name="notification_action_format_value">folosește formatul de vorbire <xliff:g id="format" example="{app}: {title}">%1$s</xliff:g></string>
     <string name="notification_action_max_words_value">citește până la <xliff:g id="words" example="10 words">%1$s</xliff:g></string>
     <string name="notification_off">Dezactivată</string>
     <string name="notification_on">Activată</string>
-    <string name="notification_never_again">Până când SandFly repornește</string>
+    <string name="notification_never_again">Până când Meridian repornește</string>
     <string name="notification_percent"><xliff:g id="percent" example="100">%1$d</xliff:g>%%</string>
     <string name="notification_speech_tile_label">Citirea notificărilor cu voce tare</string>
     <string name="notification_speech_now_on">Citirea notificărilor cu voce tare activată</string>
@@ -308,8 +308,8 @@
     <string name="shortcut_read_last_notification">Citește din nou ultima notificare</string>
     <string name="shortcut_stop_notification">Oprește citirea notificării</string>
     <string name="notification_test_posting">O notificare de test va apărea în 5 secunde</string>
-    <string name="notification_test_not_allowed">Mai întâi permiteți SandFly să afișeze notificări</string>
-    <string name="notification_test_content_title">Test SandFly</string>
+    <string name="notification_test_not_allowed">Mai întâi permiteți Meridian să afișeze notificări</string>
+    <string name="notification_test_content_title">Test Meridian</string>
     <string name="notification_test_content_text">Aceasta este o notificare de test, citită conform setărilor de notificare. 123456</string>
     <string name="notification_automation_on">Activează citirea notificărilor</string>
     <string name="notification_automation_off">Dezactivează citirea notificărilor</string>

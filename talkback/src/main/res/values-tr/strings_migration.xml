@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools" xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
-    <string name="update_move_title">Backtalk Aaron\'ın yeni adı SandFly</string>
-    <string name="update_move_notification_text">SandFly\'ı yükleyin. Ayarlar ve özel etiketler buraya kopyalanır. Yüklemek için dokunun.</string>
-    <string name="update_move_dialog_message">Backtalk Aaron artık ayrı bir ekran okuyucudur, SandFly ve artık güncelleme almaz. SandFly\'yi yükleyin; ayarlar ve özel etiketler buraya kopyalanır. Ardından SandFly\'yi açın ve Backtalk Aaron kapanır.</string>
-    <string name="update_move_installing">SandFly yükleniyor. Ayarlar ve özel etiketler buraya kopyalanır.</string>
-    <string name="update_move_turn_on">SandFly\'ı açın. Ardından Backtalk Aaron kapanır.</string>
+    <string name="update_move_title">Backtalk Aaron\'ın yeni adı Meridian</string>
+    <string name="update_move_notification_text">Meridian\'ı yükleyin. Ayarlar ve özel etiketler buraya kopyalanır. Yüklemek için dokunun.</string>
+    <string name="update_move_dialog_message">Backtalk Aaron artık ayrı bir ekran okuyucudur, Meridian ve artık güncelleme almaz. Meridian\'yi yükleyin; ayarlar ve özel etiketler buraya kopyalanır. Ardından Meridian\'yi açın ve Backtalk Aaron kapanır.</string>
+    <string name="update_move_installing">Meridian yükleniyor. Ayarlar ve özel etiketler buraya kopyalanır.</string>
+    <string name="update_move_turn_on">Meridian\'ı açın. Ardından Backtalk Aaron kapanır.</string>
     <string name="update_wrong_package">İndirilen dosya bu uygulamanın bir derlemesi olmadığından yüklenmedi</string>
     <string name="migration_moved_title">Ayarlar Backtalk Aaron\'dan kopyalandı</string>
     <string name="migration_moved_text">Backtalk Aaron\'ı kaldırmak için dokunun.</string>

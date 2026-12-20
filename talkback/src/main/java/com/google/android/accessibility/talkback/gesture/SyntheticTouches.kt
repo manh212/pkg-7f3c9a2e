@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -26,13 +26,13 @@ import com.google.android.accessibility.talkback.TouchInteractionMonitor
 import com.google.android.accessibility.utils.FeatureSupport
 
 /**
- * Touches that SandFly makes itself, such as the swipe of pull to refresh, sent to the app as they
+ * Touches that Meridian makes itself, such as the swipe of pull to refresh, sent to the app as they
  * are. Android passes them through touch exploration like the user's own, which would take a swipe
- * as a SandFly gesture; so the touch they start is handed straight to the app, which gets the
+ * as a Meridian gesture; so the touch they start is handed straight to the app, which gets the
  * swipe. Android cancels the user's own touches while they run, so no real touch passes with them.
  */
 object SyntheticTouches {
-  /** Until when, in uptime, the next touch to go down is SandFly's own. */
+  /** Until when, in uptime, the next touch to go down is Meridian's own. */
   private var expectedUntil = 0L
   private val receipt = DirectTouchReceipt()
 
@@ -58,7 +58,7 @@ object SyntheticTouches {
 
 
   /**
-   * Returns whether SandFly can send touches that reach the app as they are: only where it
+   * Returns whether Meridian can send touches that reach the app as they are: only where it
    * recognizes gestures itself, and so sees the touches and can hand them on.
    */
   @JvmStatic

@@ -37,7 +37,7 @@
     <string name="notification_private_format_message">በግል ማሳወቂያ ይዘት ምትክ ይነገራል። ቦታ ያዢዎች፦ {app}፣ {category} እና {time}።</string>
     <string name="notification_category_voice">ድምፅ</string>
     <string name="notification_voice_title">ድምፅ</string>
-    <string name="notification_voice_sandfly">SandFly ድምፅ</string>
+    <string name="notification_voice_sandfly">Meridian ድምፅ</string>
     <string name="notification_detect_language_title">ቋንቋን ፈልግ</string>
     <string name="notification_detect_language_summary">እያንዳንዱን ማሳወቂያ በተጻፈበት ቋንቋ ይናገራል። በከጽሑፍ ወደ ንግግር ውስጥ «ቋንቋን በራስ-ሰር ቀይር»ን ይፈልጋል።</string>
     <string name="notification_sound_before_title">ከማሳወቂያዎች በፊት ድምፅ</string>
@@ -117,7 +117,7 @@
     <string name="notification_summary_newest_first_title">አዲሱ መጀመሪያ</string>
     <string name="notification_summary_name_title">ስምዎ</string>
     <string name="notification_summary_gap_title">በማሳወቂያዎች መካከል ያለ ቆም</string>
-    <string name="notification_summary_needs_sandfly">ማሳወቂያዎችን ለማንበብ SandFly ያብሩ</string>
+    <string name="notification_summary_needs_sandfly">ማሳወቂያዎችን ለማንበብ Meridian ያብሩ</string>
     <string name="notification_summary_no_access">የማሳወቂያ መዳረሻ ጠፍቷል</string>
     <string name="notification_summary_morning">እንደምን አደሩ።</string>
     <string name="notification_summary_afternoon">እንደምን አረፈድክ።</string>
@@ -246,7 +246,7 @@
     <string name="notification_time_end">ድረስ</string>
     <string name="notification_time_days">ቀናት</string>
     <string name="notification_time_range">ከ<xliff:g id="start" example="22:00">%1$s</xliff:g> እስከ <xliff:g id="end" example="07:00">%2$s</xliff:g></string>
-    <string name="notification_permission_needed">SandFly ለዚህ ሁኔታ ያንን ፍቃድ ያስፈልገዋል</string>
+    <string name="notification_permission_needed">Meridian ለዚህ ሁኔታ ያንን ፍቃድ ያስፈልገዋል</string>
     <string name="notification_cond_bluetooth"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> ተገናኝቷል</string>
     <string name="notification_cond_bluetooth_not"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> አልተገናኘም</string>
     <string name="notification_cond_bluetooth_any">Bluetooth የድምጽ መሳሪያ ተገናኝቷል</string>
@@ -291,13 +291,13 @@
     <string name="notification_action_always_read">በጸጥ ያሉ ሰዓቶች እና ማሳወቂያዎች በማይነበቡባቸው ሌሎች ጊዜያትም አንብብ</string>
     <string name="notification_action_voice">በድምጽ መገለጫ አንብብ</string>
     <string name="notification_action_voice_value">በ<xliff:g id="profile" example="DECtalk">%1$s</xliff:g> አንብብ</string>
-    <string name="notification_action_voice_sandfly">በSandFly ድምፅ አንብብ</string>
+    <string name="notification_action_voice_sandfly">በMeridian ድምፅ አንብብ</string>
     <string name="notification_voice_removed">የድምጽ መገለጫ ተወግዷል</string>
     <string name="notification_action_format_value">የንግግር ቅርጸት <xliff:g id="format" example="{app}: {title}">%1$s</xliff:g> ተጠቀም</string>
     <string name="notification_action_max_words_value">እስከ <xliff:g id="words" example="10 words">%1$s</xliff:g> አንብብ</string>
     <string name="notification_off">ጠፍቷል</string>
     <string name="notification_on">በርቷል</string>
-    <string name="notification_never_again">SandFly እንደገና እስኪጀምር ድረስ</string>
+    <string name="notification_never_again">Meridian እንደገና እስኪጀምር ድረስ</string>
     <string name="notification_percent"><xliff:g id="percent" example="100">%1$d</xliff:g>%%</string>
     <string name="notification_speech_tile_label">ማሳወቂያዎችን ጮክ ብሎ ማንበብ</string>
     <string name="notification_speech_now_on">ማሳወቂያዎችን ጮክ ብሎ ማንበብ ነቅቷል</string>
@@ -308,8 +308,8 @@
     <string name="shortcut_read_last_notification">የመጨረሻውን ማሳወቂያ እንደገና አንብብ</string>
     <string name="shortcut_stop_notification">ማሳወቂያውን ማንበብ አቁም</string>
     <string name="notification_test_posting">የሙከራ ማሳወቂያ ከ5 ሰከንድ በኋላ ይመጣል</string>
-    <string name="notification_test_not_allowed">መጀመሪያ SandFly ማሳወቂያዎችን እንዲያሳይ ፍቀድ</string>
-    <string name="notification_test_content_title">SandFly ፈተና</string>
+    <string name="notification_test_not_allowed">መጀመሪያ Meridian ማሳወቂያዎችን እንዲያሳይ ፍቀድ</string>
+    <string name="notification_test_content_title">Meridian ፈተና</string>
     <string name="notification_test_content_text">ይህ በማሳወቂያ ቅንብሮችዎ መሠረት የሚነበብ የሙከራ ማሳወቂያ ነው። 123456</string>
     <string name="notification_automation_on">ማሳወቂያዎችን ጮክ ብሎ ማንበብን አብራ</string>
     <string name="notification_automation_off">ማሳወቂያዎችን ጮክ ብሎ ማንበብን አጥፋ</string>

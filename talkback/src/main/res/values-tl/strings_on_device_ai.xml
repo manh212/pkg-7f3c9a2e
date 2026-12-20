@@ -49,7 +49,7 @@
     <string name="on_device_ai_import_done">Na-install ang modelo</string>
     <string name="on_device_ai_import_failed">Hindi sinusuportahang file ng modelong Gemma 4 ang file na iyon.</string>
     <string name="pref_on_device_ai_timeout">Limitasyon sa oras para sa mga sagot</string>
-    <string name="pref_on_device_ai_timeout_summary">%1$s. Hihinto sa paghihintay ang SandFly pagkatapos nito. Mas matagal ang “Ilarawan ang screen” kaysa sa “Ilarawan ang larawan”.</string>
+    <string name="pref_on_device_ai_timeout_summary">%1$s. Hihinto sa paghihintay ang Meridian pagkatapos nito. Mas matagal ang “Ilarawan ang screen” kaysa sa “Ilarawan ang larawan”.</string>
     <string name="on_device_ai_choose_timeout">Limitasyon sa oras para sa mga sagot</string>
     <plurals name="on_device_ai_timeout_minutes">
         <item quantity="one">%1$d minuto</item>

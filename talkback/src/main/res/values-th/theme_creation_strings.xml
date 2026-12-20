@@ -8,7 +8,7 @@
     <string name="theme_create_name_required">ป้อนชื่อ</string>
     <string name="theme_create_duplicate">มีธีมที่ใช้ชื่อนี้อยู่แล้ว เลือกชื่ออื่น</string>
     <string name="theme_create_save">บันทึก</string>
-    <string name="theme_create_save_failed">SandFly ไม่สามารถบันทึกธีมได้</string>
+    <string name="theme_create_save_failed">Meridian ไม่สามารถบันทึกธีมได้</string>
     <string name="theme_create_discard_title">ยกเลิกธีมนี้ใช่ไหม</string>
     <string name="theme_create_discard">ทิ้ง</string>
     <string name="theme_create_keep_editing">แก้ไขต่อไป</string>

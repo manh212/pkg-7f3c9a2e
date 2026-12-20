@@ -538,7 +538,7 @@ public class AccessibilityFocusInterpreter
 
   /**
    * The ready ancestors of the focus, for the recovery's optional parallel ancestor check.
-   * Meridian does not port the ready-ancestor capture (SandFly 44e901fa7), so this is always
+   * Meridian does not port the ready-ancestor capture (Meridian 44e901fa7), so this is always
    * empty and the recovery takes its serial walk.
    */
   private List<AccessibilityNodeInfoCompat> readyAncestorsFor(AccessibilityNodeInfoCompat focus) {

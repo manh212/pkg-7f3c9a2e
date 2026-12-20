@@ -37,7 +37,7 @@
     <string name="notification_private_format_message">Kushiwo esikhundleni sokuqukethwe kwesaziso esiyimfihlo. Izibambi-ndawo: {app}, {category} kanye no-{time}.</string>
     <string name="notification_category_voice">Izwi</string>
     <string name="notification_voice_title">Izwi</string>
-    <string name="notification_voice_sandfly">Izwi le-SandFly</string>
+    <string name="notification_voice_sandfly">Izwi le-Meridian</string>
     <string name="notification_detect_language_title">Thola ulimi</string>
     <string name="notification_detect_language_summary">Isho isaziso ngasinye ngolimi esibhalwe ngalo. Idinga okuthi “Shintsha ulimi ngokuzenzakalelayo” ku-Ukuguqula-umbhalo-ube-inkulumo.</string>
     <string name="notification_sound_before_title">Umsindo ngaphambi kwezaziso</string>
@@ -117,7 +117,7 @@
     <string name="notification_summary_newest_first_title">Okusha kakhulu kuqala</string>
     <string name="notification_summary_name_title">Igama lakho</string>
     <string name="notification_summary_gap_title">Ikhefu phakathi kwezaziso</string>
-    <string name="notification_summary_needs_sandfly">Vula SandFly ukuze ufunde izaziso</string>
+    <string name="notification_summary_needs_sandfly">Vula Meridian ukuze ufunde izaziso</string>
     <string name="notification_summary_no_access">Ukufinyelela kwesaziso kuvaliwe</string>
     <string name="notification_summary_morning">Sawubona.</string>
     <string name="notification_summary_afternoon">Sawubona.</string>
@@ -246,7 +246,7 @@
     <string name="notification_time_end">Kuze</string>
     <string name="notification_time_days">Izinsuku</string>
     <string name="notification_time_range"><xliff:g id="start" example="22:00">%1$s</xliff:g> kuya ku-<xliff:g id="end" example="07:00">%2$s</xliff:g></string>
-    <string name="notification_permission_needed">I-SandFly idinga leyo mvume kulo mbandela</string>
+    <string name="notification_permission_needed">I-Meridian idinga leyo mvume kulo mbandela</string>
     <string name="notification_cond_bluetooth"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> ixhunyiwe</string>
     <string name="notification_cond_bluetooth_not"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> ayixhunyiwe</string>
     <string name="notification_cond_bluetooth_any">Idivayisi yomsindo ye-Bluetooth ixhunyiwe</string>
@@ -291,13 +291,13 @@
     <string name="notification_action_always_read">funda ngisho nangamahora okuthula nangezinye izikhathi lapho izaziso zingafundwa khona</string>
     <string name="notification_action_voice">funda ngephrofayela yezwi</string>
     <string name="notification_action_voice_value">funda nge-<xliff:g id="profile" example="DECtalk">%1$s</xliff:g></string>
-    <string name="notification_action_voice_sandfly">funda ngezwi le-SandFly</string>
+    <string name="notification_action_voice_sandfly">funda ngezwi le-Meridian</string>
     <string name="notification_voice_removed">Iphrofayela yezwi esusiwe</string>
     <string name="notification_action_format_value">sebenzisa ifomethi yenkulumo <xliff:g id="format" example="{app}: {title}">%1$s</xliff:g></string>
     <string name="notification_action_max_words_value">funda kufika ku-<xliff:g id="words" example="10 words">%1$s</xliff:g></string>
     <string name="notification_off">Kuvaliwe</string>
     <string name="notification_on">Kuvuliwe</string>
-    <string name="notification_never_again">Kuze SandFly iqale kabusha</string>
+    <string name="notification_never_again">Kuze Meridian iqale kabusha</string>
     <string name="notification_percent"><xliff:g id="percent" example="100">%1$d</xliff:g>%%</string>
     <string name="notification_speech_tile_label">Ukufunda izaziso</string>
     <string name="notification_speech_now_on">Ukufundwa kwezaziso kuvuliwe</string>
@@ -308,8 +308,8 @@
     <string name="shortcut_read_last_notification">Funda isaziso sokugcina futhi</string>
     <string name="shortcut_stop_notification">Yeka ukufunda isaziso</string>
     <string name="notification_test_posting">Isaziso sokuhlola sizofika emizuzwaneni emi-5</string>
-    <string name="notification_test_not_allowed">Qala uvumele i-SandFly ukuthi ibonise izaziso</string>
-    <string name="notification_test_content_title">Ukuhlola kwe-SandFly</string>
+    <string name="notification_test_not_allowed">Qala uvumele i-Meridian ukuthi ibonise izaziso</string>
+    <string name="notification_test_content_title">Ukuhlola kwe-Meridian</string>
     <string name="notification_test_content_text">Lesi isaziso sokuhlola, esifundwa nezilungiselelo zakho zezaziso. 123456</string>
     <string name="notification_automation_on">Vula ukufundwa kwezaziso</string>
     <string name="notification_automation_off">Vala ukufundwa kwezaziso</string>

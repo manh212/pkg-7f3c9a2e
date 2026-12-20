@@ -32,7 +32,7 @@
         android:key="pref_notification_skip_media"
         android:title="@string/notification_skip_media_title" />
     <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
-        android:defaultValue="false"
+        android:defaultValue="true"
         android:key="pref_notification_skip_ongoing"
         android:title="@string/notification_skip_ongoing_title" />
     <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
@@ -40,7 +40,7 @@
         android:key="pref_notification_skip_foreground"
         android:title="@string/notification_skip_foreground_title" />
     <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
-        android:defaultValue="false"
+        android:defaultValue="true"
         android:key="pref_notification_skip_progress"
         android:title="@string/notification_skip_progress_title" />
     <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference

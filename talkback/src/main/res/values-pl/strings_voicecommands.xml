@@ -49,8 +49,8 @@
   <string name="voice_commands_dictate">Dyktuj</string>
   <string name="voice_commands_write">Napisz</string>
   <string name="voice_commands_Spell">Przeliteruj</string>
-  <string name="voice_commands_talkback_settings">Ustawienia SandFly</string>
-  <string name="voice_commands_talkback_setting">Ustawienie SandFly</string>
+  <string name="voice_commands_talkback_settings">Ustawienia Meridian</string>
+  <string name="voice_commands_talkback_setting">Ustawienie Meridian</string>
   <string name="voice_commands_screen_search">Wyszukiwanie zawartości ekranu</string>
   <string name="voice_commands_search_on_screen">Szukaj na ekranie</string>
   <string name="voice_commands_copy">@android:string/copy</string>
@@ -97,7 +97,7 @@
   <string name="voice_commands_help_title">Przegląd poleceń głosowych</string>
   <string name="voice_commands_help_description">Aby używać poleceń głosowych, przesuń palcem w prawo, a następnie do góry. Lista dostępnych poleceń głosowych zostanie wyświetlona, gdy powiesz „%1$s” lub „Co mogę powiedzieć?”.</string>
   <string name="voice_commands_help_hint">By uzyskać jak najlepsze rezultaty, powiedz dokładnie to, co zobaczysz na kolejnych ekranach.</string>
-  <string name="voice_command_screen_locked_hint">Polecenia głosowe nie są dostępne, gdy ekran jest zablokowany. Aby zamiast tego użyć menu SandFly, <xliff:g id="gesture" example="Swipe right then up">%1$s</xliff:g>.</string>
+  <string name="voice_command_screen_locked_hint">Polecenia głosowe nie są dostępne, gdy ekran jest zablokowany. Aby zamiast tego użyć menu Meridian, <xliff:g id="gesture" example="Swipe right then up">%1$s</xliff:g>.</string>
   <string name="voice_commands_during_setup_hint">Polecenia głosowe nie są dostępne podczas konfiguracji.</string>
   <string name="voice_commands_help_reading_controls_title">@string/shortcut_title_reading_control</string>
   <string name="voice_commands_help_reading_controls_description">Zmienianie sposobu wyświetlania treści na ekranie</string>
@@ -128,7 +128,7 @@
   <string name="voice_commands_help_overview_description">Wyświetlanie ostatnich aplikacji</string>
   <string name="voice_commands_help_assistant_description">Otwieranie Asystenta Google</string>
   <string name="voice_commands_help_other_commands_title">Inne polecenia</string>
-  <string name="voice_commands_help_other_commands_description">Otwieranie ustawień SandFly, ukrywania ekranu, wyświetlania czynności, dodawania własnych etykiet itp.</string>
+  <string name="voice_commands_help_other_commands_description">Otwieranie ustawień Meridian, ukrywania ekranu, wyświetlania czynności, dodawania własnych etykiet itp.</string>
   <string name="voice_commands_help_label">Oznacz etykietą [prześlij]</string>
   <string name="voice_commands_help_hide_screen_description">Ukrywanie wyświetlacza, by ekran nie był widoczny dla innych osób w miejscach publicznych</string>
   <string name="voice_commands_help_show_screen_description">Przywracanie ukrytego ekranu do normalnego stanu</string>

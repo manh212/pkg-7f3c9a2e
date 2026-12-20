@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <resources xmlns:tools="http://schemas.android.com/tools" xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
-  <string name="talkback_service_description">როცა SandFly ჩართულია, ის გახმოვანებულ უკუკავშირს უზრუნველყოფს, რათა მოწყობილობის გამოყენება ეკრანის დანახვის გარეშე შეძლოთ. ეს ფუნქცია დაეხმარება ისეთ ადამიანებს, ვინც უსინათლოა ან დაბალი მხედველობის პრობლემები აწუხებთ.\n\nSandFly-ის გამოყენებით ნავიგაციის მიზნით:\n• გადაფურცლეთ მარცხნივ ან მარჯვნივ ერთეულებს შორის გადასაადგილებლად\n• ორჯერ შეეხეთ ერთეულის გასააქტიურებლად\n• გადაადგილებისთვის აშვების გარეშე ერთდროულად გაასრიალეთ ორი თითი ეკრანზე\n\nSandFly-ის გამოსართავად:\n• შეეხეთ გადამრთველს, რომლის შემდეგაც მწვანე კონტურს დაინახავთ. ორმაგად შეეხეთ გადამრთველს.\n• დადასტურების შეტყობინების გამოჩენისას შეეხეთ ვარიანტს „კარგი“. შემდეგ ორჯერ შეეხეთ „კარგი“-ს.</string>
-  <string name="talkback_service_html_description"><![CDATA[როდესაც SandFly ჩართულია, ის გაწვდით გახმოვანებულ უკუკავშირს, რათა მოწყობილობის გამოყენება ეკრანზე ყურების გარეშე შეძლოთ. SandFly განკუთვნილია ისეთი სიტუაციებისთვის, ან ისეთი ადამიანებისთვის, რომლებსაც ეკრანის ყურება უჭირთ.<br><br><b>SandFly-ის გამოყენების წესი</b><br>• გადაფურცლეთ მარჯვნივ ან მარცხნივ ერთი ერთეულიდან მეორეზე გადასასვლელად<br>• შეეხეთ ორმაგად ერთეულის გასააქტიურებლად<br>• ჩაავლეთ 2 თითით გადასაადგილებლად<br><b>SandFly-ის გამორთვის წესი</b><br>1. პარამეტრებში შეეხეთ <b>SandFly-ის გამოყენებას</b>. დაინახავთ კონტურს. ორმაგად შეეხეთ მას.<br>2. დადასტურების შეტყობინებაში შეხებით აირჩიეთ <b>გაჩერება</b>. დაინახავთ კონტურს. ორმაგად შეეხეთ მას.]]></string>
+  <string name="talkback_service_description">როცა Meridian ჩართულია, ის გახმოვანებულ უკუკავშირს უზრუნველყოფს, რათა მოწყობილობის გამოყენება ეკრანის დანახვის გარეშე შეძლოთ. ეს ფუნქცია დაეხმარება ისეთ ადამიანებს, ვინც უსინათლოა ან დაბალი მხედველობის პრობლემები აწუხებთ.\n\nMeridian-ის გამოყენებით ნავიგაციის მიზნით:\n• გადაფურცლეთ მარცხნივ ან მარჯვნივ ერთეულებს შორის გადასაადგილებლად\n• ორჯერ შეეხეთ ერთეულის გასააქტიურებლად\n• გადაადგილებისთვის აშვების გარეშე ერთდროულად გაასრიალეთ ორი თითი ეკრანზე\n\nMeridian-ის გამოსართავად:\n• შეეხეთ გადამრთველს, რომლის შემდეგაც მწვანე კონტურს დაინახავთ. ორმაგად შეეხეთ გადამრთველს.\n• დადასტურების შეტყობინების გამოჩენისას შეეხეთ ვარიანტს „კარგი“. შემდეგ ორჯერ შეეხეთ „კარგი“-ს.</string>
+  <string name="talkback_service_html_description"><![CDATA[როდესაც Meridian ჩართულია, ის გაწვდით გახმოვანებულ უკუკავშირს, რათა მოწყობილობის გამოყენება ეკრანზე ყურების გარეშე შეძლოთ. Meridian განკუთვნილია ისეთი სიტუაციებისთვის, ან ისეთი ადამიანებისთვის, რომლებსაც ეკრანის ყურება უჭირთ.<br><br><b>Meridian-ის გამოყენების წესი</b><br>• გადაფურცლეთ მარჯვნივ ან მარცხნივ ერთი ერთეულიდან მეორეზე გადასასვლელად<br>• შეეხეთ ორმაგად ერთეულის გასააქტიურებლად<br>• ჩაავლეთ 2 თითით გადასაადგილებლად<br><b>Meridian-ის გამორთვის წესი</b><br>1. პარამეტრებში შეეხეთ <b>Meridian-ის გამოყენებას</b>. დაინახავთ კონტურს. ორმაგად შეეხეთ მას.<br>2. დადასტურების შეტყობინებაში შეხებით აირჩიეთ <b>გაჩერება</b>. დაინახავთ კონტურს. ორმაგად შეეხეთ მას.]]></string>
   <string name="talkback_service_summary">გამოიყენეთ ეკრანის წამკითხველი, რომელიც საშუალებას გაძლევთ, მოისმინოთ ხმამაღლა წარმოთქმული</string>
-  <string name="talkback_preferences_title">SandFly-ის პარამეტრები</string>
+  <string name="talkback_preferences_title">Meridian-ის პარამეტრები</string>
   <string name="tts_preferences_title">ტექსტის გახმოვანება</string>
   <string name="language_options">ენები</string>
   <string name="spoken_language">გახმოვანების ენა</string>
@@ -13,7 +13,7 @@
   <string name="label_manager_summary_title">მორგებული ლეიბლების მართვა</string>
   <string name="label_manager_package_title">%1$s-ის ლეიბლების მართვა</string>
   <string name="manage_label">ლეიბლის მართვა</string>
-  <string name="label_manager_no_packages_message">ამჟამად მორგებული ლეიბლები არ არის\n\n<b>როგორ შევქმნათ მორგებული ლეიბლი</b>\nგადადით ლეიბლის არმქონე სურათზე და დაამატეთ ლეიბლი SandFly-ის მენიუდან</string>
+  <string name="label_manager_no_packages_message">ამჟამად მორგებული ლეიბლები არ არის\n\n<b>როგორ შევქმნათ მორგებული ლეიბლი</b>\nგადადით ლეიბლის არმქონე სურათზე და დაამატეთ ლეიბლი Meridian-ის მენიუდან</string>
   <string name="label_manager_timestamp_text">ბოლო ცვლილება: %1$s</string>
   <string name="search_mode_cancel">ძიება გაუქმდა.</string>
   <string name="notification_type_status_started">დაწყება</string>
@@ -69,7 +69,7 @@
   <string name="summary_pref_allow_frequent_content_change_announcement">შეიცავს განახლებებს ჩამოტვირთვისას, საავტომობილო მარშრუტებისთვის თვალის დევნებისას და ა.შ. როცა გამორთულია, ისევ მიიღებთ განახლებებს უფრო იშვიათად.</string>
   <string name="title_pref_explore_by_touch">შეხებით დათვალიერება</string>
   <string name="title_pref_category_controls">მართვის საშუალებები</string>
-  <string name="title_pref_category_reduce_latency_summary">ეს პარამეტრები აჩქარებს SandFly-ის რეაგირებას ეკრანზე შეხების შემდეგ</string>
+  <string name="title_pref_category_reduce_latency_summary">ეს პარამეტრები აჩქარებს Meridian-ის რეაგირებას ეკრანზე შეხების შემდეგ</string>
   <string name="reset_latency_settings_title">დაყოვნების ყველა პარამეტრის გადაყენება</string>
   <string name="title_pref_single_tap">ერთხელ შეეხეთ გასააქტიურებლად</string>
   <string name="summary_pref_single_tap">გასააქტიურებლად ერთხელ შეეხეთ ფოკუსში მოქცეულ ერთეულს. უფრო სწრაფი ნავიგაცია, ვიდრე ორმაგი შეხებით.</string>
@@ -77,7 +77,7 @@
   <string name="pref_punctuation_title">სასვენი ნიშნების და სიმბოლოების წარმოთქმა</string>
   <string name="title_pref_category_manage_gestures">ჟესტები</string>
   <string name="title_pref_manage_labels">მორგებული ლეიბლები</string>
-  <string name="title_pref_category_context_menu">SandFly მენიუ</string>
+  <string name="title_pref_category_context_menu">Meridian მენიუ</string>
   <string name="title_pref_category_selector_menu">კითხვის მართვა</string>
   <string name="title_pref_category_navigation_menu">ნავიგაციის ვარიანტების რედაქტირება</string>
   <string name="title_pref_manage_keyboard_shortcuts">კლავიატურის მალსახმობები</string>
@@ -87,7 +87,7 @@
   <string name="title_pref_show_tos">მომსახურების პირობები</string>
   <string name="title_pref_show_privacy_policy">კონფიდენციალურობის დებულება</string>
   <string name="title_pref_category_fingerprint_touch_shortcuts">თითის ანაბეჭდის ჟესტები</string>
-  <string name="title_pref_category_tutorial">SandFly-ის სახელმძღვანელო</string>
+  <string name="title_pref_category_tutorial">Meridian-ის სახელმძღვანელო</string>
   <string name="title_pref_category_help_no_tutorial">დახმარება</string>
   <string name="title_pref_advanced_settings">გაფართოებული პარამეტრები</string>
   <string name="reset_gesture_settings_title">ჟესტების პარამეტრების გადაყენება</string>
@@ -105,7 +105,7 @@
   <string name="pref_verbosity_preset_change">%1$s დეტალიზაცია გააქტიურდა.</string>
   <string name="pref_gesture_set_entry_0">0</string>
   <string name="pref_gesture_set_entry_1">1</string>
-  <string name="keycombo_keymap_changes_instruction_title">განაახლეთ თქვენი SandFly კლავიშთა განლაგება</string>
+  <string name="keycombo_keymap_changes_instruction_title">განაახლეთ თქვენი Meridian კლავიშთა განლაგება</string>
   <string name="keycombo_keymap_changes_activity_content">კლავიატურის მალსახმობების გამოყენების გასაგრძელებლად გადადით პარამეტრებში და გადართეთ კლასიკურიდან კლავიშთა ნაგულისხმევ განლაგებაზე.
       &lt;br&gt;&lt;br&gt;&lt;b&gt;რით განსხვავდება კლავიშთა ნაგულისხმევი განლაგება?&lt;/b&gt;
       &lt;br&gt;&lt;br&gt;&lt;ul&gt;&lt;li&gt;ნავიგაციისა და ვებში გადაადგილების მეტი მოქმედებაა.&lt;/li&gt;
@@ -116,9 +116,9 @@
   <string name="keycombo_new_keymap_notification_dialog_negative_button">პარამეტრები</string>
   <string name="keycombo_new_keymap_notification_dialog_neutral_button">შეიტყვეთ მეტი</string>
   <string name="keycombo_new_keymap_notification_dialog_title_for_classic_keymap">კლავიშთა კლასიკური განლაგება აღარ არის მხარდაჭერილი</string>
-  <string name="keycombo_new_keymap_notification_dialog_message_for_classic_keymap">ახლა იყენებთ SandFly-ის კლავიშთა ნაგულისხმევ განლაგებას. ასევე, არსებობს გაუმჯობესებული ახალი განლაგება ბევრი ახალი ბრძანებით. შეიტყვეთ მეტი დახმარების ცენტრში ან გადართეთ კლავიშთა ახალ განლაგებაზე.</string>
+  <string name="keycombo_new_keymap_notification_dialog_message_for_classic_keymap">ახლა იყენებთ Meridian-ის კლავიშთა ნაგულისხმევ განლაგებას. ასევე, არსებობს გაუმჯობესებული ახალი განლაგება ბევრი ახალი ბრძანებით. შეიტყვეთ მეტი დახმარების ცენტრში ან გადართეთ კლავიშთა ახალ განლაგებაზე.</string>
   <string name="keycombo_new_keymap_notification_dialog_title_for_default_keymap">ხელმისაწვდომია კლავიშთა ახალი განლაგება</string>
-  <string name="keycombo_new_keymap_notification_dialog_message_for_default_keymap">SandFly-ის კლავიშთა გაუმჯობესებული ახალი განლაგებით ემატა ბევრი ახალი ბრძანება. შეიტყვეთ მეტი დახმარების ცენტრში ან გადართეთ კლავიშთა ახალ განლაგებაზე.</string>
+  <string name="keycombo_new_keymap_notification_dialog_message_for_default_keymap">Meridian-ის კლავიშთა გაუმჯობესებული ახალი განლაგებით ემატა ბევრი ახალი ბრძანება. შეიტყვეთ მეტი დახმარების ცენტრში ან გადართეთ კლავიშთა ახალ განლაგებაზე.</string>
   <string name="keycombo_warning_content_description">მეტი ინფორმაცია თქვენი მოდიფიკატორი კლავიშის შესახებ</string>
   <string name="keycombo_menu_category_select_keymap">კლავიშთა განლაგება</string>
   <string name="keycombo_menu_select_keymap">განლაგების არჩევა</string>
@@ -126,7 +126,7 @@
   <string name="keycombo_menu_view_system_keyboard_shortcuts">სისტემის კლავიატურის მალსახმობების ნახვა</string>
   <string name="keycombo_menu_choose_trigger_modifier">აირჩიეთ მოდიფიკატორი კლავიში</string>
   <string name="keycombo_menu_alert_title_trigger_modifier">გსურთ %1$s-ის თქვენს მოდიფიკატორ კლავიშად გამოყენება?</string>
-  <string name="keycombo_menu_alert_message_trigger_modifier">ამჟამად SandFly მოდიფიკატორი კლავიშის სახით <xliff:g id="current_trigger_modifier" example="Alt">%1$s</xliff:g>-ს იყენებს.</string>
+  <string name="keycombo_menu_alert_message_trigger_modifier">ამჟამად Meridian მოდიფიკატორი კლავიშის სახით <xliff:g id="current_trigger_modifier" example="Alt">%1$s</xliff:g>-ს იყენებს.</string>
   <string name="keycombo_menu_alert_button_trigger_modifier">%1$s-ის გამოყენება</string>
   <string name="keycombo_menu_announce_new_trigger_modifier">მოდიფიკატორი კლავიში გახდა %1$s.</string>
   <string name="keycombo_menu_announce_active_keymap">%1$s გააქტიურდა.</string>
@@ -182,12 +182,12 @@
   <string name="keycombo_menu_other_show_link_list">ბმულების სიის ჩვენება</string>
   <string name="keycombo_menu_other_show_control_list">მართვის საშუალებების სიის ჩვენება</string>
   <string name="keycombo_menu_other_show_table_list">ცხრილების სიის ჩვენება</string>
-  <string name="keycombo_menu_other_talkback_context_menu">SandFly მენიუს ჩვენება</string>
+  <string name="keycombo_menu_other_talkback_context_menu">Meridian მენიუს ჩვენება</string>
   <string name="keycombo_menu_other_custom_actions">ქმედებების ჩვენება</string>
   <string name="keycombo_menu_other_language_options">დაინსტალირებული ენების ჩვენება</string>
   <string name="keycombo_menu_other_copy_last_spoken_phrase">ბოლო წარმოთქმული ფრაზის კოპირება</string>
   <string name="keycombo_menu_other_open_tts_settings">ტექსტის გახმოვანების პარამეტრების გახსნა</string>
-  <string name="keycombo_menu_other_open_talkback_settings">SandFly-ის პარამეტრების გახსნა</string>
+  <string name="keycombo_menu_other_open_talkback_settings">Meridian-ის პარამეტრების გახსნა</string>
   <string name="keycombo_menu_other_cycle_typing_echo">ციკლის აკრეფის ექო</string>
   <string name="keycombo_menu_other_show_keyboard_shortcuts_dialog">კლავიატურის მალსახმობების სიის ჩვენება</string>
   <string name="keycombo_menu_category_web">ვებში ნავიგაციის მოქმედებები</string>
@@ -286,7 +286,7 @@
   <string name="pref_node_desc_order_title">ელემენტის დეტალების თანმიმდევრობა</string>
   <string name="pref_time_feedback_format_title">დროის ფორმატი</string>
   <string name="title_pref_latency_reduction">დაყოვნების შემცირება</string>
-  <string name="talkback_latency_reduction_summary">SandFly უფრო სწრაფად რეაგირებს ეკრანზე შეხების შემდეგ</string>
+  <string name="talkback_latency_reduction_summary">Meridian უფრო სწრაფად რეაგირებს ეკრანზე შეხების შემდეგ</string>
   <string name="summary_pref_intonation">ამოშლილი ასობგერები უფრო მაღალი რეგისტრის ხმით</string>
   <string name="title_pref_speech_footer">მისაწვდომობის ხმის შესაცვლელად ნებისმიერ ეკრანზე, ერთი თითი დააჭირეთ ეკრანს და დააჭირეთ ხმის აწევის ან დაწევის ღილაკს.</string>
   <string name="title_pref_vibration">უკუკავშირი ვიბრაციით</string>
@@ -308,11 +308,11 @@
   <string name="title_pref_log_overlay">ხარვეზების გამართვის ჟურნალის გადაფარვის ჩართვა</string>
   <string name="title_pref_typing_confirmation">აკრეფის მეთოდი</string>
   <string name="title_pref_typing_long_tap_duration">ტექსტის აკრეფისას დაყოვნებაზე ხანგრძლივად შეხება</string>
-  <string name="message_pref_touch_explore_latency">მოკლე დაყოვნებისას SandFly კლავიატურაზე შეხების შემდეგ უფრო ადრე იწყებს საუბარს.\n\nაირჩიეთ დაყოვნება</string>
+  <string name="message_pref_touch_explore_latency">მოკლე დაყოვნებისას Meridian კლავიატურაზე შეხების შემდეგ უფრო ადრე იწყებს საუბარს.\n\nაირჩიეთ დაყოვნება</string>
   <string name="title_pref_auto_image_captioning">ავტომატური აღწერილობები</string>
   <string name="title_pref_gemini_settings">Gemini-ს პარამეტრები</string>
   <string name="title_pref_gemini_enabled">Gemini ხმოვანი ბრძანებები</string>
-  <string name="title_pref_category_automatic_description_summary">მიიღეთ სურათების დეტალური გენერაციული აღწერები, როცა SandFly-ის მენიუში ირჩევთ „აღწერე სურათი“-ს.\n\nავტომატური აღწერები შეგიძლიათ მიიღოთ სურათზე ან ხატულაზე ფოკუსირებისასაც. ავტომატური აღწერები ინტერნეტ-კავშირის გარეშეც მუშაობს.</string>
+  <string name="title_pref_category_automatic_description_summary">მიიღეთ სურათების დეტალური გენერაციული აღწერები, როცა Meridian-ის მენიუში ირჩევთ „აღწერე სურათი“-ს.\n\nავტომატური აღწერები შეგიძლიათ მიიღოთ სურათზე ან ხატულაზე ფოკუსირებისასაც. ავტომატური აღწერები ინტერნეტ-კავშირის გარეშეც მუშაობს.</string>
   <string name="title_pref_icon_detection">ხატულას ავტომატური აღწერები</string>
   <string name="title_pref_image_description">სურათის ავტომატური აღწერები</string>
   <string name="title_pref_text_recognition">სურათში არსებული ტექსტების ავტომატური აღწერები</string>
@@ -344,8 +344,8 @@
   <string name="summary_pref_gemini_support_disabled">Gemini გათიშულია</string>
   <string name="screen_dimmed">ეკრანი დამალულია</string>
   <string name="screen_brightness_restored">ეკრანი ნაჩვენებია</string>
-  <string name="screen_dimming_exit_instruction_line1">SandFly-ის მარტივი წვდომის სერვისმა ეკრანი დამალა</string>
-  <string name="screen_dimming_exit_instruction_line2">ამის შესაცვლელად საჭიროა <xliff:g id="gesture" example="tap with 3 fingers">%1$s</xliff:g>, რომ გახსნათ SandFly მენიუ, შემდეგ აირჩიეთ „<xliff:g id="menu item" example="show screen">%2$s</xliff:g>“ და ორმაგად შეეხეთ.</string>
+  <string name="screen_dimming_exit_instruction_line1">Meridian-ის მარტივი წვდომის სერვისმა ეკრანი დამალა</string>
+  <string name="screen_dimming_exit_instruction_line2">ამის შესაცვლელად საჭიროა <xliff:g id="gesture" example="tap with 3 fingers">%1$s</xliff:g>, რომ გახსნათ Meridian მენიუ, შემდეგ აირჩიეთ „<xliff:g id="menu item" example="show screen">%2$s</xliff:g>“ და ორმაგად შეეხეთ.</string>
   <string name="shortcut_title_basic_navigation">ძირითადი ნავიგაცია</string>
   <string name="shortcut_title_system_actions">სისტემის მოქმედებები</string>
   <string name="shortcut_title_reading_control">საკითხავი</string>
@@ -373,7 +373,7 @@
   <string name="shortcut_notifications">შეტყობინებები</string>
   <string name="shortcut_quick_settings">სწრაფი პარამეტრები</string>
   <string name="shortcut_show_custom_actions">მორგებული ქმედებების ჩვენება</string>
-  <string name="shortcut_talkback_breakout">SandFly-ის მენიუს გახსნა</string>
+  <string name="shortcut_talkback_breakout">Meridian-ის მენიუს გახსნა</string>
   <string name="shortcut_pause_or_resume_feedback">მეტყველების დაპაუზება ან განახლება</string>
   <string name="shortcut_toggle_voice_feedback">მეტყველების ჩართვა და გამორთვა</string>
   <string name="shortcut_read_from_top">წაკითხვა თავიდან</string>
@@ -387,10 +387,10 @@
   <string name="shortcut_perform_click_action">გააქტიურება</string>
   <string name="shortcut_perform_double_click_action">ორმაგი დაწკაპუნება</string>
   <string name="shortcut_perform_long_click_action">შეეხეთ ხანგრძლივად</string>
-  <string name="talkback_menu_title">SandFly-ის მენიუ</string>
+  <string name="talkback_menu_title">Meridian-ის მენიუ</string>
   <string name="talkback_menu_close_button_text">@string/close_string</string>
   <string name="talkback_menu_more_options_text">მეტი მენიუს ვარიანტი დაყენებისას ან განბლოკვისას</string>
-  <string name="talkback_menu_title_content_description">SandFly-ის მენიუ. გადაფურცლეთ მარჯვნივ SandFly-ის მენიუს ვარიანტების გასაცნობად.\n\nსახელმძღვანელოზე დასაბრუნებლად გამოიყენეთ 2 თითი ეკრანის კიდიდან მარცხნივ ან მარჯვნივ გადასაფურცვლად.</string>
+  <string name="talkback_menu_title_content_description">Meridian-ის მენიუ. გადაფურცლეთ მარჯვნივ Meridian-ის მენიუს ვარიანტების გასაცნობად.\n\nსახელმძღვანელოზე დასაბრუნებლად გამოიყენეთ 2 თითი ეკრანის კიდიდან მარცხნივ ან მარჯვნივ გადასაფურცვლად.</string>
   <string name="shortcut_show_language_options">გახმოვანების ენის შეცვლა</string>
   <string name="shortcut_select_next_setting">წაკითხვის მართვის შემდეგი საშუალება</string>
   <string name="shortcut_select_previous_setting">წაკითხვის მართვის წინა საშუალება</string>
@@ -464,7 +464,7 @@
   <string name="title_show_screen_search">ეკრანზე ძიება</string>
   <string name="title_show_voice_commands">ხმოვანი ბრძანებები</string>
   <string name="title_show_keyboard_shortcuts">კლავიატურის მალსახმობები</string>
-  <string name="talkback_show_talkback_settings">SandFly პარამეტრები</string>
+  <string name="talkback_show_talkback_settings">Meridian პარამეტრები</string>
   <string name="title_granularity_default">ნაგულისხმევი ნავიგაცია</string>
   <string name="title_action_dismiss">დახურვა</string>
   <string name="title_action_expand">გაშლა</string>
@@ -482,15 +482,15 @@
   <string name="summary_granularity">სიმბოლოებად, სიტყვებად, სტრიქონებად და ა.შ. წაკითხვა</string>
   <string name="summary_read_from_top">ზემოდან დაწყებული ეკრანზე ყველაფრის წაკითხვა</string>
   <string name="summary_read_from_current">ფოკუსში მოქცეული ერთეულიდან დაწყებული ეკრანზე ყველა ერთეულის წაკითხვა</string>
-  <string name="summary_copy_last_spoken_phrase">SandFly-ის მიერ წარმოთქმული ბოლო ფრაზის კოპირება გაცვლის ბუფერში, რათა ტექსტში ჩასმა შეძლოთ</string>
-  <string name="summary_spell_last_spoken_phrase">SandFly-ის მიერ წარმოთქმული ბოლო ფრაზის ყველა ასო-ბგერის დამარცვლა</string>
-  <string name="summary_repeat_last_spoken_phrase">ხელახლა მოისმინეთ SandFly-ის მიერ წარმოთქმული ბოლო ფრაზა</string>
+  <string name="summary_copy_last_spoken_phrase">Meridian-ის მიერ წარმოთქმული ბოლო ფრაზის კოპირება გაცვლის ბუფერში, რათა ტექსტში ჩასმა შეძლოთ</string>
+  <string name="summary_spell_last_spoken_phrase">Meridian-ის მიერ წარმოთქმული ბოლო ფრაზის ყველა ასო-ბგერის დამარცვლა</string>
+  <string name="summary_repeat_last_spoken_phrase">ხელახლა მოისმინეთ Meridian-ის მიერ წარმოთქმული ბოლო ფრაზა</string>
   <string name="summary_perform_screen_search">შეიყვანეთ საძიებო ტერმინი ტექსტის ეკრანზე მოსაძებნად</string>
-  <string name="summary_voice_commands">მართეთ SandFly თქვენი ხმით</string>
+  <string name="summary_voice_commands">მართეთ Meridian თქვენი ხმით</string>
   <string name="summary_show_hide_screen">გამოსახულების დამალვა, რათა ეკრანი არ იყოს სხვებისთვის საჯაროდ ხილული. დამალვის შემდეგ ეკრანი ჩვეულ მდგომარეობაში დაბრუნდება.</string>
   <string name="summary_control_speak_time">ეკრანის ჩართვისას დროის ხმამაღლა წარმოთქმის პარამეტრის შეცვლა</string>
   <string name="summary_show_keyboard_shortcuts_preferences">კლავიატურის მალსახმობების სიის გახსნა</string>
-  <string name="summary_talkback_preferences">SandFly-ის პარამეტრების გახსნა</string>
+  <string name="summary_talkback_preferences">Meridian-ის პარამეტრების გახსნა</string>
   <string name="summary_system_actions">ყველა აპზე და სწრაფ პარამეტრებზე გადასვლა</string>
   <string name="summary_tts_settings">ტექსტის გახმოვანების პარამეტრების გახსნა</string>
   <string name="not_editable">არარედაქტირებადია</string>
@@ -530,21 +530,21 @@
   <string name="summary_row">მწკრივებს შორის გადახტომა ცხრილში</string>
   <string name="summary_column">სვეტებს შორის გადახტომა ცხრილში</string>
   <string name="summary_granularity_default">ყოველ ჯერზე თითო ერთეულის წაკითხვა</string>
-  <string name="summary_speech_rate">SandFly-ის მეტყველების სიჩქარის შეცვლა</string>
+  <string name="summary_speech_rate">Meridian-ის მეტყველების სიჩქარის შეცვლა</string>
   <string name="summary_selector_menu_verbosity">შეცვალეთ კლავიშების, მინიშნებებისა და სხვ. ხმამაღლა წაკითხვის ფუნქცია</string>
   <string name="summary_selector_menu_punctuation">შეცვალეთ, თუ გსურთ პუნქტუაციისა და სიმბოლოების ხმამაღლა წაკითხვა</string>
   <string name="summary_language">შეცვალეთ გახმოვანების ენა ტექსტის გახმოვანების ხელმისაწვდომი ენებიდან</string>
   <string name="summary_sound_feedback">ნავიგაციის ხმოვანი ეფექტები, მაგალითად, სიგნალი მოქმედების დადასტურებისას</string>
   <string name="summary_vibration_feedback">ვიბრაცია ისეთი მოქმედებებისთვის, როგორიცაა ერთეულის არჩევა. არ იმოქმედებს აპებიდან ან სისტემიდან მომავალ ვიბრაციაზე.</string>
   <string name="summary_hide_screen">დამალეთ ჩვენება, რათა თქვენი ეკრანი სხვებისთვის ხელმისაწვდომი არ იყოს</string>
-  <string name="summary_audio_ducking">ხმის დაწევა სხვა აუდიოსთვის, როცა SandFly საუბრობს</string>
+  <string name="summary_audio_ducking">ხმის დაწევა სხვა აუდიოსთვის, როცა Meridian საუბრობს</string>
   <string name="summary_support_scroll_seq">წინ ან უკან გადაადგილება</string>
   <string name="summary_support_change_a11y_volume">მისაწვდომობის ხმის სიმძლავრის გაზრდა ან შემცირება</string>
   <string name="summary_screen_overview">ეკრანის შეჯამება მოქმედების ღილაკებით</string>
   <string name="summary_screen_overview_no_actions">ეკრანზე ნაჩვენები კონტენტის შეჯამების მოსმენა</string>
   <string name="summary_image_caption">ტექსტის წარმოთქმა და ხატულების ახსნა მონიშნულ სურათში</string>
   <string name="summary_typo_suggestions">აჩვენებს, როდესაც კურსორი დგას მცდაბეჭდილ სიტყვაზე</string>
-  <string name="summary_cache_keyboard_keys">SandFly წინასწარ ტვირთავს განცხადებებს აკრეფის დროს დაყოვნების შესამცირებლად</string>
+  <string name="summary_cache_keyboard_keys">Meridian წინასწარ ტვირთავს განცხადებებს აკრეფის დროს დაყოვნების შესამცირებლად</string>
   <string name="summary_cache_keyboard_keys_disabled">გამოიყენეთ Google Text-to-speech ამ ფუნქციის გამოსაყენებლად</string>
   <string name="title_pref_shortcut_up">ზემოთ გადაფურცვლა</string>
   <string name="title_pref_shortcut_up_xr">არადომ. ხელისგული თქვენკენ, თითებით მასშტაბირება და ზევით გადაფურცვლა</string>
@@ -644,7 +644,7 @@
   <string name="label_dialog_text">შეიყვანეთ ამ ელემენტის ლეიბლად გამოსაყენებელი ტექსტი\nშიდა ხედის სახელი: %1$s</string>
   <string name="label_dialog_edit_hint">ლეიბლის ტექსტი</string>
   <string name="label_import">მორგებული ლეიბლების იმპორტი</string>
-  <string name="label_import_dialog_title">მორგებული ლეიბლების SandFly-ში იმპორტი</string>
+  <string name="label_import_dialog_title">მორგებული ლეიბლების Meridian-ში იმპორტი</string>
   <string name="label_import_dialog_message">აირჩიეთ, რა გსურთ კონფლიქტის შემთხვევაში — არსებული ლეიბლების უგულებელყოფა თუ გამოტოვება</string>
   <string name="label_import_dialog_skip">გამოტოვება</string>
   <string name="label_import_dialog_override">უგულებელყოფა</string>
@@ -657,7 +657,7 @@
   <string name="label_choose_app_to_import">აირჩიეთ აპლიკაცია ლეიბლების იმპორტისთვის:</string>
   <string name="label_choose_app_to_export">აირჩიეთ აპლიკაცია ლეიბლების ექსპორტისთვის:</string>
   <string name="dialog_title_dim_screen">დაიმალოს ეკრანი?</string>
-  <string name="dialog_message_dim_screen">ეს გამორთავს ეკრანს კონფიდენციალურობის გაუმჯობესებისთვის. გარკვეული კონტენტი შეიძლება კვლავ ხილვადი იყოს, მაგალითად, შეტყობინებები ეკრანის კვლავ ჩართვის შესახებ ან მარტივი წვდომის ისეთი ფუნქციების მენიუები, როგორიცაა SandFly.</string>
+  <string name="dialog_message_dim_screen">ეს გამორთავს ეკრანს კონფიდენციალურობის გაუმჯობესებისთვის. გარკვეული კონტენტი შეიძლება კვლავ ხილვადი იყოს, მაგალითად, შეტყობინებები ეკრანის კვლავ ჩართვის შესახებ ან მარტივი წვდომის ისეთი ფუნქციების მენიუები, როგორიცაა Meridian.</string>
   <string name="button_disable_all_events">ყველას გამორთვა</string>
   <string name="button_enable_all_events">ყველას ჩართვა</string>
   <string name="dialog_title_disable_exploration">გამოირთოს შეხებით დათვალიერება?</string>
@@ -674,7 +674,7 @@
   <string name="dialog_title_diagnosis_mode">ჩართოთ დიაგნოსტიკის რეჟიმი?</string>
   <string name="dialog_message_diagnosis_mode">დიაგნოსტიკის რეჟიმი ეხმარება შეცდომების გამართვას.  დიაგნოსტიკის რეჟიმი უგულებელყოფს ჟესტიკულაციას 4 თითით, ეკრანის შიგთავსის სისტემის ჟურნალებში გადასაღებად.  ეკრანის შინაარსი შეიძლება შეიცავდეს პერსონალურ ინფორმაციას. \n\n გსურთ დიაგნოსტიკის რეჟიმის ჩართვა?</string>
   <string name="title_request_phone_permission">დაუშვებთ ტელეფონზე წვდომას?</string>
-  <string name="message_request_phone_permission">ეს ეხმარება SandFly-ს, შეამციროს განცხადებები ზარის მიმდინარეობისას</string>
+  <string name="message_request_phone_permission">ეს ეხმარება Meridian-ს, შეამციროს განცხადებები ზარის მიმდინარეობისას</string>
   <string name="continue_button">გაგრძელება</string>
   <string name="links">ბმულები</string>
   <string name="start_of_page">წინა %1$s არ არის</string>
@@ -729,7 +729,7 @@
   <string name="title_pref_selector_audio_focus">აუდიო დაკინგი</string>
   <string name="title_pref_support_scroll_seq">გადაადგილება</string>
   <string name="title_pref_a11y_volume">მისაწვდომობის ხმის სიმძლავრე</string>
-  <string name="message_pref_touch_focus_latency">მოკლე დაყოვნებისას SandFly ეკრანზე შეხების შემდეგ უფრო ადრე იწყებს საუბარს</string>
+  <string name="message_pref_touch_focus_latency">მოკლე დაყოვნებისას Meridian ეკრანზე შეხების შემდეგ უფრო ადრე იწყებს საუბარს</string>
   <string name="message_pref_typing_method_prefix">აკრეფის დროს მინიმალური დაყოვნებისთვის აირჩიეთ „გეჭიროთ თითი რომელიმე კლავიშის ასარჩევად და შემდეგ აუშვით“</string>
   <string name="title_pref_talkback_speech_rate">მეტყველების ტემპი</string>
   <string name="title_pref_selector_adjustable_widget_slider">დაარეგულირეთ სლაიდერი</string>
@@ -758,13 +758,13 @@
   <string name="msg_matches_found">{matches,plural, =0{ამ ეკრანზე დამთხვევა არ არის}=1{# დამთხვევა}other{# დამთხვევა}}</string>
   <string name="msg_no_matches">ამ ეკრანზე დამთხვევები არ არის</string>
   <string name="dialog_title_continuous_reading_mode">უწყვეტი წაკითხვის მუშაობის პრინციპი</string>
-  <string name="dialog_message_continuous_reading_mode">„თავიდან წაკითხვის“ ან „ფოკუსში მოქცეული ერთეულიდან წაკითხვის“ არჩევის შემდეგ ტექსტის კითხვისას თქვენ ისევ შეგეძლებათ წინა ან შემდეგ ერთეულზე ნავიგაცია. ამ ფუნქციის საშუალებით მარტივად დაბრუნდებით უკან ან გადახვალთ წინ.\n\nSandFly საუბრისას ხმის დასარეგულირებლად დააჭირეთ ხმის აწევის ან დაწევის ღილაკს.</string>
+  <string name="dialog_message_continuous_reading_mode">„თავიდან წაკითხვის“ ან „ფოკუსში მოქცეული ერთეულიდან წაკითხვის“ არჩევის შემდეგ ტექსტის კითხვისას თქვენ ისევ შეგეძლებათ წინა ან შემდეგ ერთეულზე ნავიგაცია. ამ ფუნქციის საშუალებით მარტივად დაბრუნდებით უკან ან გადახვალთ წინ.\n\nMeridian საუბრისას ხმის დასარეგულირებლად დააჭირეთ ხმის აწევის ან დაწევის ღილაკს.</string>
   <string name="always_show_this_message_label">ამ შეტყობინების ყოველთვის ჩვენება</string>
-  <string name="dialog_title_voice_commands">ხმოვანი ბრძანებების გამოყენება SandFly-ის სამართავად</string>
-  <string name="dialog_message_voice_commands">შეგიძლიათ თქვათ:\n\n• დააკოპირე\n• წაიკითხე ფოკუსში მოქცეული ერთეულიდან\n• იპოვე [save]\n• ილაპარაკე [faster]\n• SandFly-ის პარამეტრები\n\nთქვით „<xliff:g example="help" id="voice_help_cmd">%1$s</xliff:g>“ ხმოვანი ბრძანებების სიის სანახავად</string>
+  <string name="dialog_title_voice_commands">ხმოვანი ბრძანებების გამოყენება Meridian-ის სამართავად</string>
+  <string name="dialog_message_voice_commands">შეგიძლიათ თქვათ:\n\n• დააკოპირე\n• წაიკითხე ფოკუსში მოქცეული ერთეულიდან\n• იპოვე [save]\n• ილაპარაკე [faster]\n• Meridian-ის პარამეტრები\n\nთქვით „<xliff:g example="help" id="voice_help_cmd">%1$s</xliff:g>“ ხმოვანი ბრძანებების სიის სანახავად</string>
   <string name="start_voice_command">ხმოვანი ბრძანებების გამოყენება</string>
-  <string name="dialog_title_pass_through_mode">SandFly ჟესტების ნაცვლად სისტემის ჟესტების გამოყენება</string>
-  <string name="dialog_message_pass_through_mode">როდესაც ჟღარუნს გაიგონებთ, შეგიძლიათ, გამოიყენოთ სისტემის ჟესტი, რომელიც SandFly-ით მხარდაჭერილი არ არის. ამას ჰქვია ტრანზიტული ჟესტი.</string>
+  <string name="dialog_title_pass_through_mode">Meridian ჟესტების ნაცვლად სისტემის ჟესტების გამოყენება</string>
+  <string name="dialog_message_pass_through_mode">როდესაც ჟღარუნს გაიგონებთ, შეგიძლიათ, გამოიყენოთ სისტემის ჟესტი, რომელიც Meridian-ით მხარდაჭერილი არ არის. ამას ჰქვია ტრანზიტული ჟესტი.</string>
   <string name="dialog_title_voice_input_download">Gboard-ის განახლება ხმოვანი შეყვანის გამოსაყენებლად</string>
   <string name="dialog_message_voice_input_download">ორთითიან ორმაგ შეხებას ამჟამად ხმოვანი შეყვანის ჩართვა შეუძლია, როცა Gboard აქტიურია. ამ ჟესტის გამოსაყენებლად განაახლეთ Gboard უახლეს ვერსიაზე.</string>
   <string name="label_update_gboard">Google Play-ში განახლება</string>
@@ -777,7 +777,7 @@
   <string name="screen_search_hint_type_search_controls">მართვის ერთეულებში ძიება</string>
   <string name="screen_search_hint_type_search_tables">ცხრილებში ძიება</string>
   <string name="talkback_notification_channel_name">@string/talkback_label</string>
-  <string name="talkback_notification_channel_description">SandFly-ის შეტყობინების არხი</string>
+  <string name="talkback_notification_channel_description">Meridian-ის შეტყობინების არხი</string>
   <string name="speech_pitch_maximum">მეტყველების უმაღლესი ტონი</string>
   <string name="speech_pitch_minimum">მეტყველების უდაბლესი ტონი</string>
   <string name="reset_speech_rate_and_pitch">მეტყველების ტემპისა და ტონის გადაყენება</string>
@@ -791,12 +791,12 @@
   <string name="adjust_granularity_hint">%1$s, რომელსაც წაიკითხავს %2$s</string>
   <string name="adjust_typo_hint">%1$s შეთავაზებებისთვის.</string>
   <string name="use_action_hint">შეეხეთ ორმაგად ამ მოქმედების განსახორციელებლად</string>
-  <string name="no_adjust_setting_gesture">ამის გამოსაყენებლად გადადით SandFly-ის პარამეტრებზე და დაამატეთ ჟესტი შემდეგისთვის: <xliff:g example="selected setting next action">%1$s</xliff:g></string>
-  <string name="no_navigate_typo_gesture">ამის გამოსაყენებლად გადადით SandFly-ის პარამეტრებზე და დაამატეთ ჟესტი მართლწერის შესამოწმებლად</string>
+  <string name="no_adjust_setting_gesture">ამის გამოსაყენებლად გადადით Meridian-ის პარამეტრებზე და დაამატეთ ჟესტი შემდეგისთვის: <xliff:g example="selected setting next action">%1$s</xliff:g></string>
+  <string name="no_navigate_typo_gesture">ამის გამოსაყენებლად გადადით Meridian-ის პარამეტრებზე და დაამატეთ ჟესტი მართლწერის შესამოწმებლად</string>
   <string name="use_spelling_suggestion_hint">ორმაგად შეეხეთ ტექსტის ჩასანაცვლებლად</string>
   <string name="screen_search_keyword_hint">საკვანძო სიტყვა არის %1$s</string>
-  <string name="screen_search_no_keyword_hint">ჯერჯერობით, საკვანძო სიტყვა არ არის. ახალი ძიების დასაწყებად 3 თითის გამოყენებით ხანგრძლივად შეეხეთ ეკრანს ან SandFly-ის მენიუდან გახსენით ეკრანზე ძიება.</string>
-  <string name="screen_search_no_keyword_hint_pre_r">ჯერჯერობით, საკვანძო სიტყვა არ არის. ახალი ძიების დასაწყებად გადაფურცლეთ მარცხნივ და შემდეგ ქვემოთ ან SandFly-ის მენიუდან გახსენით ეკრანზე ძიება.</string>
+  <string name="screen_search_no_keyword_hint">ჯერჯერობით, საკვანძო სიტყვა არ არის. ახალი ძიების დასაწყებად 3 თითის გამოყენებით ხანგრძლივად შეეხეთ ეკრანს ან Meridian-ის მენიუდან გახსენით ეკრანზე ძიება.</string>
+  <string name="screen_search_no_keyword_hint_pre_r">ჯერჯერობით, საკვანძო სიტყვა არ არის. ახალი ძიების დასაწყებად გადაფურცლეთ მარცხნივ და შემდეგ ქვემოთ ან Meridian-ის მენიუდან გახსენით ეკრანზე ძიება.</string>
   <string name="suggestions_window_available">ხელმისაწვდომია შეთავაზებები</string>
   <string name="suggestions_window_available_with_gesture">ხელმისაწვდომია შეთავაზებები. წვდომისთვის %1$s</string>
   <string name="heads_up_window_available">შეტყობინება ხელმისაწვდომია</string>
@@ -810,25 +810,25 @@
   <string name="training_finish_button">დასრულება</string>
   <string name="training_navigate_up">ნავიგაცია ზემოთ</string>
   <string name="training_tip">რჩევა</string>
-  <string name="tv_training_overview_step_title">როგორ მუშაობს SandFly</string>
-  <string name="tv_training_overview_step_summary">SandFly არის ეკრანის წამკითხველი, რომელიც Google-ის TalkBack-ს ეფუძნება. ის ხმამაღლა კითხულობს ეკრანზე არსებულ ტექსტს და გაძლევთ ხმოვან უკუკავშირს, რომ მოწყობილობა ეკრანზე შეუხედავად გამოიყენოთ.\n\nროცა SandFly ჩართულია, ეკრანზე არჩეული ელემენტი ხმამაღლა წარმოითქმის, ზოგჯერ დამატებითი ინფორმაციით ან კონტექსტით.\n\nგასაგრძელებლად დააჭირეთ არჩევის ღილაკს. არჩევის ღილაკი მიმართულების ღილაკის ცენტრშია, რომელიც პულტის ზედა ნაწილში მდებარე დიდი, მრგვალი ღილაკია.</string>
+  <string name="tv_training_overview_step_title">როგორ მუშაობს Meridian</string>
+  <string name="tv_training_overview_step_summary">Meridian არის ეკრანის წამკითხველი, რომელიც Google-ის TalkBack-ს ეფუძნება. ის ხმამაღლა კითხულობს ეკრანზე არსებულ ტექსტს და გაძლევთ ხმოვან უკუკავშირს, რომ მოწყობილობა ეკრანზე შეუხედავად გამოიყენოთ.\n\nროცა Meridian ჩართულია, ეკრანზე არჩეული ელემენტი ხმამაღლა წარმოითქმის, ზოგჯერ დამატებითი ინფორმაციით ან კონტექსტით.\n\nგასაგრძელებლად დააჭირეთ არჩევის ღილაკს. არჩევის ღილაკი მიმართულების ღილაკის ცენტრშია, რომელიც პულტის ზედა ნაწილში მდებარე დიდი, მრგვალი ღილაკია.</string>
   <string name="tv_training_remote_step_title">თქვენი დისტანციური მართვის გამოყენებით</string>
   <string name="tv_training_remote_step_summary">იმოძრავეთ ეკრანის ირგვლივ თქვენი დისტანციური მართვის პულტის ზედა ნაწილში არსებული წრის ფორმის მიმართულების ღილაკის გამოყენებით. ასარჩევად დააჭირეთ მიმართულების ღილაკის ცენტრს, თქვენი დისტანციური მართვის პულტის ზედა ნაწილში.\n\nმარცხნივ მეორე რიგში გაქვთ უკანა ღილაკი. მარჯვნივ გაქვთ ხმოვანი ასისტენტის ღილაკი.\n\nმესამე რიგში, მარცხნივ გაქვთ მთავარ ეკრანზე გადასვლის ღილაკი. მარჯვნივ არის დადუმების ღილაკი.\n\nმეოთხე რიგში, მარცხნივ გაქვთ YouTube მალსახმობი. მარჯვნივ არის Netflix მალსახმობი.\n\nქვედა რიგში არის ორი პატარა ღილაკი. მარცხენა ღილაკი არის ჩართვის ღილაკი. მარჯვნივ გაიხსნება თქვენი ტელევიზორის შეყვანის მენიუ.\n\nხმის ღილაკები განთავსებულია დისტანციური მართვის პულტის მარჯვენა მხარეს.\n\nგასაგრძელებლად დააჭირეთ არჩევას.</string>
-  <string name="tv_training_shortcut_step_title">SandFly მალსახმობი</string>
-  <string name="tv_training_shortcut_step_summary">SandFly მალსახმობზე წვდომისთვის ერთდროულად დააჭირეთ ქვედა და უკანა ღილაკებს 3 წამის განმავლობაში. ეს ან ჩართავს, ან გამორთავს SandFly-ს.\n\nამ მალსახმობზე წვდომა, ასევე, შეგიძლიათ ტელევიზორის პარამეტრებიდან.\n\nგასაგრძელებლად დააჭირეთ არჩევას.</string>
-  <string name="new_feature_in_talkback_title">SandFly-ის ახალი ფუნქციები</string>
+  <string name="tv_training_shortcut_step_title">Meridian მალსახმობი</string>
+  <string name="tv_training_shortcut_step_summary">Meridian მალსახმობზე წვდომისთვის ერთდროულად დააჭირეთ ქვედა და უკანა ღილაკებს 3 წამის განმავლობაში. ეს ან ჩართავს, ან გამორთავს Meridian-ს.\n\nამ მალსახმობზე წვდომა, ასევე, შეგიძლიათ ტელევიზორის პარამეტრებიდან.\n\nგასაგრძელებლად დააჭირეთ არჩევას.</string>
+  <string name="new_feature_in_talkback_title">Meridian-ის ახალი ფუნქციები</string>
   <string name="exit_tutorial_title">დასრულდეს გადახედვა?</string>
-  <string name="exit_tutorial_content">სახელმძღვანელოზე დაბრუნებას ნებისმიერ დროს შეძლებთ SandFly-ის პარამეტრებიდან.</string>
-  <string name="exit_onboarding_content">შეგიძლიათ დაბრუნდეთ და ნებისმიერ დროს მიმოიხილოთ ახალი ფუნქციები SandFly-ის პარამეტრებში.</string>
+  <string name="exit_tutorial_content">სახელმძღვანელოზე დაბრუნებას ნებისმიერ დროს შეძლებთ Meridian-ის პარამეტრებიდან.</string>
+  <string name="exit_onboarding_content">შეგიძლიათ დაბრუნდეთ და ნებისმიერ დროს მიმოიხილოთ ახალი ფუნქციები Meridian-ის პარამეტრებში.</string>
   <string name="keep_reviewing_tutorial_button">გადახედვის გაგრძელება</string>
-  <string name="welcome_to_updated_talkback_title">წარმოგიდგენთ განახლებულ SandFly-ს</string>
+  <string name="welcome_to_updated_talkback_title">წარმოგიდგენთ განახლებულ Meridian-ს</string>
   <string name="navigation_heading">ნავიგაცია</string>
   <string name="setting_selector_heading">წაკითხვის მართვის საშუალებები</string>
   <string name="new_shortcut_gesture_pause_or_play_media_text">ვიდეო ან მუსიკალურ აპში მედია-ფაილის დასაკრავად/დასაპაუზებლად, ორმაგად შეეხეთ 2 თითით. ცადეთ ახლავე.</string>
   <string name="new_shortcut_gesture_pause_or_play_media_subtext">ამ ჟესტების გამოყენება სხვა აპებსაც შეუძლია, მაგალითად, სატელეფონო ზარის საპასუხოდ ან დასასრულებლად. ამ ჟესტს შეიძლება არ ჰქონდეს ყველა აპის მხარდაჭერა.</string>
   <string name="new_shortcut_gesture_pause_media_announcement">მედიის დაპაუზება ან დაკვრა. ჩვეულებრივ, ეს დააპაუზებს ან დაუკრავს მიმდინარე ვიდეოს ან მუსიკას. გასაგრძელებლად გადაფურცლეთ მარჯვნივ.</string>
-  <string name="new_shortcut_gesture_stop_speech_text">SandFly-ის დროებით გამოსართავად შეეხეთ ეკრანს 2 თითით.</string>
-  <string name="new_shortcut_gesture_stop_speech_announcement">SandFly-ის ლაპარაკი გამორთულია. როგორც წესი, ამ დროს SandFly-ის მიმდინარე ფრაზა წყდება. გასაგრძელებლად გადაფურცლეთ მარჯვნივ.</string>
+  <string name="new_shortcut_gesture_stop_speech_text">Meridian-ის დროებით გამოსართავად შეეხეთ ეკრანს 2 თითით.</string>
+  <string name="new_shortcut_gesture_stop_speech_announcement">Meridian-ის ლაპარაკი გამორთულია. როგორც წესი, ამ დროს Meridian-ის მიმდინარე ფრაზა წყდება. გასაგრძელებლად გადაფურცლეთ მარჯვნივ.</string>
   <string name="new_shortcut_gesture_copy_text_text">ტექსტის დასაკოპირებლად ორმაგად შეეხეთ ეკრანს 3 თითით.</string>
   <string name="new_shortcut_gesture_copy_text_announcement">ტექსტი დაკოპირდა. ჩვეულებრივ, ამით თქვენ მიერ არჩეული ტექსტი დაკოპირდება. გასაგრძელებლად გადაფურცლეთ მარჯვნივ.</string>
   <string name="new_shortcut_gesture_paste_text_text">ტექსტის ჩასასმელად სამჯერ შეეხეთ ეკრანს 3 თითით.</string>
@@ -838,27 +838,27 @@
   <string name="new_shortcut_gesture_selection_mode_text">ტექსტის არჩევის რეჟიმის ჩასართავად და გასათიშად ორმაგად ხანგრძლივად შეეხეთ ეკრანს 2 თითით.</string>
   <string name="new_shortcut_gesture_selection_mode_on_announcement">ტექსტის არჩევის რეჟიმის გამორთვა ან ჩართვა. ჩვეულებრივ, ეს გაუშვებს ან შეწყვეტს ტექსტის არჩევის რეჟიმს, როდესაც შეყვანის ველში იმყოფებით. გასაგრძელებლად გადაფურცლეთ მარჯვნივ.</string>
   <string name="new_shortcut_gesture_reading_menu_text">წაკითხვის მართვის საშუალებების გამოსაყენებლად გადაფურცლეთ მარცხნივ ან მარჯვნივ 3 თითით. ასევე, შეგიძლიათ ზემოთ ან ქვემოთ გადაფურცვლა 3 თითით.</string>
-  <string name="new_shortcut_gesture_note">შენიშვნა: თქვენ დააყენეთ ზოგიერთი ჟესტი, ამიტომ ეს ინფორმაცია შეიძლება არ იყოს ზუსტი. თქვენი ჟესტების გადასახედად გადადით SandFly-ის პარამეტრებზე.</string>
-  <string name="welcome_to_android11_text">SandFly-ის ასაჩქარებლად და მისი გამოყენების გასამარტივებლად ახალი ჟესტები დავამატეთ.\n\nამ ეკრანზე შეგიძლიათ ახალი ჟესტების შემოწმება. ამ ინფორმაციის გადახედვა ნებისმიერ დროს შეგიძლიათ SandFly-ის პარამეტრებიდან.</string>
-  <string name="new_gesture_notification_title">ახალი ჟესტები SandFly-ში</string>
-  <string name="new_gesture_notification_content">შეეხეთ და შეიყტყვეთ მეტი SandFly-ის ახალი ჟესტების გამოყენების შესახებ.</string>
+  <string name="new_shortcut_gesture_note">შენიშვნა: თქვენ დააყენეთ ზოგიერთი ჟესტი, ამიტომ ეს ინფორმაცია შეიძლება არ იყოს ზუსტი. თქვენი ჟესტების გადასახედად გადადით Meridian-ის პარამეტრებზე.</string>
+  <string name="welcome_to_android11_text">Meridian-ის ასაჩქარებლად და მისი გამოყენების გასამარტივებლად ახალი ჟესტები დავამატეთ.\n\nამ ეკრანზე შეგიძლიათ ახალი ჟესტების შემოწმება. ამ ინფორმაციის გადახედვა ნებისმიერ დროს შეგიძლიათ Meridian-ის პარამეტრებიდან.</string>
+  <string name="new_gesture_notification_title">ახალი ჟესტები Meridian-ში</string>
+  <string name="new_gesture_notification_content">შეეხეთ და შეიყტყვეთ მეტი Meridian-ის ახალი ჟესტების გამოყენების შესახებ.</string>
   <string name="dump_node_tree_description">კვანძების იერარქია დაიბეჭდა ჟურნალებში.</string>
   <string name="report_gesture_description">აქ ნაჩვენებია ახლახან შესრულებული ჟესტები. გთხოვთ, მოხსენებაში მიუთითოთ, თუ რომელი ჟესტია არასწორი და რა უნდა იყოს მის ნაცვლად.</string>
-  <string name="update_welcome_talkback_16.1">SandFly-ის ამ განახლებაში წარმოგიდგენთ ეკრანის აღწერის მხარდაჭერას კიდევ უფრო მეტ ენაზე და ხარისხის სხვა გაუმჯობესებებს, რომლებიც მის გამოყენებას ამარტივებს.\n\nამ ცვლილებების შესახებ მეტს შეიტყობთ შემდეგ ეკრანებზე.\n\nმ ინფორმაციის მოგვიანებით მიმოხილვისთვის გადადით SandFly-ის პარამეტრებში &gt; SandFly-ის ახალ ფუნქციებში.</string>
-  <string name="update_welcome_talkback_16.1_tts">SandFly-ის ამ განახლებაში წარმოგიდგენთ ეკრანის აღწერის მხარდაჭერას კიდევ უფრო მეტ ენაზე და ხარისხის სხვა გაუმჯობესებებს, რომლებიც SandFly-ის გამოყენებას ამარტივებს.\n\nამ ცვლილებების შესახებ მეტს შეიტყობთ შემდეგ ეკრანებზე.\n\nამ ინფორმაციის მოგვიანებით მიმოხილვისთვის გადადით SandFly-ის პარამეტრებში და შემდეგ SandFly-ის ახალ ფუნქციებში.</string>
+  <string name="update_welcome_talkback_16.1">Meridian-ის ამ განახლებაში წარმოგიდგენთ ეკრანის აღწერის მხარდაჭერას კიდევ უფრო მეტ ენაზე და ხარისხის სხვა გაუმჯობესებებს, რომლებიც მის გამოყენებას ამარტივებს.\n\nამ ცვლილებების შესახებ მეტს შეიტყობთ შემდეგ ეკრანებზე.\n\nმ ინფორმაციის მოგვიანებით მიმოხილვისთვის გადადით Meridian-ის პარამეტრებში &gt; Meridian-ის ახალ ფუნქციებში.</string>
+  <string name="update_welcome_talkback_16.1_tts">Meridian-ის ამ განახლებაში წარმოგიდგენთ ეკრანის აღწერის მხარდაჭერას კიდევ უფრო მეტ ენაზე და ხარისხის სხვა გაუმჯობესებებს, რომლებიც Meridian-ის გამოყენებას ამარტივებს.\n\nამ ცვლილებების შესახებ მეტს შეიტყობთ შემდეგ ეკრანებზე.\n\nამ ინფორმაციის მოგვიანებით მიმოხილვისთვის გადადით Meridian-ის პარამეტრებში და შემდეგ Meridian-ის ახალ ფუნქციებში.</string>
   <string name="shortcut_for_dictation_title">ხმოვანი აკრეფის მალსახმობი</string>
   <string name="shortcut_for_dictation_content">Gboard-ით სარგებლობისას ხმოვანი აკრეფის დასაწყებად ან გასაჩერებლად შეგიძლიათ ორმაგად შეეხოთ ეკრანს ორი თითით.
 &lt;br&gt;
 &lt;br&gt;დარწმუნდით, რომ გაქვთ &lt;a href=\"https://play.google.com/store/apps/details?id=com.google.android.inputmethod.latin\"&gt;Gboard-ის უახლესი ვერსია Google Play&lt;/a&gt;-დან.</string>
   <string name="shortcut_for_dictation_content_without_google_play">როდესაც Gboard ეკრანზეა, კარნახის დასაწყებად შეგიძლიათ, გამოიყენოთ ორი თითით ორმაგი შეხება და გასაჩერებლადაც იგივე მოქმედება.</string>
   <string name="announcing_text_formatting_title">ტექსტის დაფორმატების გამოცხადება</string>
-  <string name="announcing_text_formatting_header">SandFly-ს უკვე შეუძლია გამოაცხადოს ტექსტის დაფორმატების ცვლილებები, მაგალითად, მუქი, დახრილი და ტექსტის ფერი. დასაწყებად:</string>
-  <string name="announcing_text_formatting_option1">ფოკუსირდით დაფორმატებულ ერთეულზე, გახსენით SandFly-ის მენიუ და აირჩიეთ „ტექსტის ფორმატის აღწერა“ ან</string>
+  <string name="announcing_text_formatting_header">Meridian-ს უკვე შეუძლია გამოაცხადოს ტექსტის დაფორმატების ცვლილებები, მაგალითად, მუქი, დახრილი და ტექსტის ფერი. დასაწყებად:</string>
+  <string name="announcing_text_formatting_option1">ფოკუსირდით დაფორმატებულ ერთეულზე, გახსენით Meridian-ის მენიუ და აირჩიეთ „ტექსტის ფორმატის აღწერა“ ან</string>
   <string name="announcing_text_formatting_option2">დაამატეთ კითხვის მართვის საშუალება ტექსტის დაფორმატებისთვის, რომელიც ჩართავს ან გამორთავს განცხადებას დაფორმატების ცვლილებების შესახებ.</string>
   <string name="announcing_text_formatting_middle">როცა მზად იქნებით მოსასინჯად, იხილეთ მოცემული დაფორმატებული ტექსტის მაგალითი:</string>
   <string name="announcing_text_formatting_tail">თუ გსურთ, შეცვალოთ, როგორ გამოცხადდეს დაფორმატებული ტექსტი, შეგიძლიათ გადახვიდეთ აქ: %1$s.</string>
-  <string name="text_formatting_options_settings_path">SandFly-ის პარამეტრები &gt; დეტალიზაცია &gt; ტექსტის დაფორმატების ვარიანტები</string>
-  <string name="text_formatting_options_settings_path_tts">SandFly-ის პარამეტრები, შემდეგ დეტალიზაცია, შემდეგ ტექსტის დაფორმატების ვარიანტები</string>
+  <string name="text_formatting_options_settings_path">Meridian-ის პარამეტრები &gt; დეტალიზაცია &gt; ტექსტის დაფორმატების ვარიანტები</string>
+  <string name="text_formatting_options_settings_path_tts">Meridian-ის პარამეტრები, შემდეგ დეტალიზაცია, შემდეგ ტექსტის დაფორმატების ვარიანტები</string>
   <string name="announcing_text_formatiing_sample">ეს ტექსტი არის &lt;b&gt;მუქი&lt;/b&gt;, როგორც ღამის ცა,
 &lt;br&gt;ეს — &lt;u&gt;ხაზგასმული&lt;/u&gt;, როგორც ჩურჩული.&lt;br&gt;
 &lt;br&gt;&lt;span style=\"background-color:#f08080;\"&gt;ვარდები წითელია&lt;/span&gt;, რა თქმა უნდა, რომ ასეა,
@@ -869,33 +869,33 @@
 &lt;br&gt;
 &lt;br&gt;ფერები ათასგვარი შეიძლება იყოს,
 &lt;br&gt;როგორც &lt;font color=\"#db372d\"&gt;ცეცხლოვანი წითელი&lt;/font&gt;, ისე &lt;font color=\"#128937\"&gt;ხასხასა მწვანე&lt;/font&gt;.</string>
-  <string name="update_welcome_talkback_16.2">SandFly-ის ამ განახლებაში წარმოდგენილია ახალი „გაუმჯობესებული კლავიშთა განლაგება“ ფიზიკური კლავიატურებისთვის, ტექსტის დაფორმატების შესახებ განცხადებების მხარდაჭერა და პარამეტრების განახლებული განლაგება, ასევე, სხვა გაუმჯობესებები, რომლებიც SandFly-ის გამოყენებას უფრო მარტივს ხდის.\n\nამ ცვლილებების შესახებ მეტს შეიტყობთ მომდევნო რამდენიმე ეკრანზე.\n\nამ ინფორმაციის გადახედვას მოგვიანებით შეძლებთ შემდეგ სექციაში: SandFly-ის პარამეტრები &gt; SandFly-ის ახალი ფუნქციები.</string>
-  <string name="update_welcome_talkback_16.2_tts">SandFly-ის ამ განახლებაში წარმოდგენილია ახალი „გაუმჯობესებული კლავიშთა განლაგება“ ფიზიკური კლავიატურებისთვის, ტექსტის დაფორმატების შესახებ განცხადებების მხარდაჭერა და პარამეტრების განახლებული განლაგება, ასევე, სხვა გაუმჯობესებები, რომლებიც SandFly-ის გამოყენებას ამარტივებს.\n\nამ ცვლილებების შესახებ მეტს შეიტყობთ შემდეგ ეკრანებზე.\n\nამ ინფორმაციის მიმოხილვა მოგვიანებით შეგიძლიათ აქ: SandFly-ის პარამეტრები &gt; SandFly-ის ახალი ფუნქციები.</string>
+  <string name="update_welcome_talkback_16.2">Meridian-ის ამ განახლებაში წარმოდგენილია ახალი „გაუმჯობესებული კლავიშთა განლაგება“ ფიზიკური კლავიატურებისთვის, ტექსტის დაფორმატების შესახებ განცხადებების მხარდაჭერა და პარამეტრების განახლებული განლაგება, ასევე, სხვა გაუმჯობესებები, რომლებიც Meridian-ის გამოყენებას უფრო მარტივს ხდის.\n\nამ ცვლილებების შესახებ მეტს შეიტყობთ მომდევნო რამდენიმე ეკრანზე.\n\nამ ინფორმაციის გადახედვას მოგვიანებით შეძლებთ შემდეგ სექციაში: Meridian-ის პარამეტრები &gt; Meridian-ის ახალი ფუნქციები.</string>
+  <string name="update_welcome_talkback_16.2_tts">Meridian-ის ამ განახლებაში წარმოდგენილია ახალი „გაუმჯობესებული კლავიშთა განლაგება“ ფიზიკური კლავიატურებისთვის, ტექსტის დაფორმატების შესახებ განცხადებების მხარდაჭერა და პარამეტრების განახლებული განლაგება, ასევე, სხვა გაუმჯობესებები, რომლებიც Meridian-ის გამოყენებას ამარტივებს.\n\nამ ცვლილებების შესახებ მეტს შეიტყობთ შემდეგ ეკრანებზე.\n\nამ ინფორმაციის მიმოხილვა მოგვიანებით შეგიძლიათ აქ: Meridian-ის პარამეტრები &gt; Meridian-ის ახალი ფუნქციები.</string>
   <string name="new_settings_layout_title">პარამეტრების ახალი განლაგება</string>
   <string name="new_settings_layout_text">პარამეტრების ჯგუფები განახლდა, რათა ფუნქციების პოვნა უფრო მარტივი გახდეს. ასევე, ხელმისაწვდომია პარამეტრების ახალი კატეგორიები, როგორიცაა კლავიატურის პარამეტრები.</string>
   <string name="split_tap_everywhere_title">გაყოფილი შეხება ყველგან</string>
   <string name="split_tap_everywhere_text">უკვე შეგიძლიათ გამოიყენოთ გაყოფილი შეხება ერთეულების გასააქტიურებლად ყველგან, კლავიატურის მიღმაც კი. მის გამოსაყენებლად შეეხეთ ეკრანს ერთი თითით, შემდეგ თითის აუწევლად, შეეხეთ ეკრანს მეორე თითით, რათა გაააქტიუროთ ფოკუსში მოქცეული ერთეული.</string>
   <string name="keyboard_enhanced_keymap_title">კლავიატურა: გაუმჯობესებული კლავიშთა განლაგება</string>
-  <string name="keyboard_enhanced_keymap_text">SandFly ახლა აქვს \"გაუმჯობესებული კლავიატურა\" ფიზიკური კლავიატურებისთვის, რომელიც შეიცავს სხვადასხვა ახალ ბრძანებებს და მალსახმობებს. ეს გაუმჯობესება მოიცავს „დათვალიერების რეჟიმს“ უფრო ეფექტური ვებ ნავიგაციისთვის, ნავიგაციის გამარტივებისა და ურთიერთქმედებისთვის SandFly მომხმარებლებისთვის, რომლებიც ეყრდნობიან ფიზიკურ კლავიატურებს. შეგიძლიათ გადახვიდეთ „გაძლიერებულ კლავიშზე“ <xliff:g id="settings_path">%1$s</xliff:g>-ში.\n\nთუ ბრაილის ეკრანს იყენებთ, ასევე შეგიძლიათ გამოიყენოთ დათვალიერების რეჟიმის ახალი მალსახმობები კონტენტის პირდაპირ ბრაილის ეკრანიდან გადასასვლელად. ბრაილის ეკრანის ზოგიერთი მალსახმობი შეიცვალა ამ ცვლილების დასაკმაყოფილებლად. თქვენ შეგიძლიათ იხილოთ ბრაილის ეკრანის მალსახმობების სია <xliff:g id="braille_display_settings_path">%2$s</xliff:g>-ში.</string>
-  <string name="keyboard_shortcuts_link">SandFly-ის პარამეტრები &gt; კლავიატურის მალსახმობები</string>
-  <string name="keyboard_shortcuts_link_tts">SandFly-ის პარამეტრები, შემდეგ კლავიატურის მალსახმობები</string>
+  <string name="keyboard_enhanced_keymap_text">Meridian ახლა აქვს \"გაუმჯობესებული კლავიატურა\" ფიზიკური კლავიატურებისთვის, რომელიც შეიცავს სხვადასხვა ახალ ბრძანებებს და მალსახმობებს. ეს გაუმჯობესება მოიცავს „დათვალიერების რეჟიმს“ უფრო ეფექტური ვებ ნავიგაციისთვის, ნავიგაციის გამარტივებისა და ურთიერთქმედებისთვის Meridian მომხმარებლებისთვის, რომლებიც ეყრდნობიან ფიზიკურ კლავიატურებს. შეგიძლიათ გადახვიდეთ „გაძლიერებულ კლავიშზე“ <xliff:g id="settings_path">%1$s</xliff:g>-ში.\n\nთუ ბრაილის ეკრანს იყენებთ, ასევე შეგიძლიათ გამოიყენოთ დათვალიერების რეჟიმის ახალი მალსახმობები კონტენტის პირდაპირ ბრაილის ეკრანიდან გადასასვლელად. ბრაილის ეკრანის ზოგიერთი მალსახმობი შეიცვალა ამ ცვლილების დასაკმაყოფილებლად. თქვენ შეგიძლიათ იხილოთ ბრაილის ეკრანის მალსახმობების სია <xliff:g id="braille_display_settings_path">%2$s</xliff:g>-ში.</string>
+  <string name="keyboard_shortcuts_link">Meridian-ის პარამეტრები &gt; კლავიატურის მალსახმობები</string>
+  <string name="keyboard_shortcuts_link_tts">Meridian-ის პარამეტრები, შემდეგ კლავიატურის მალსახმობები</string>
   <string name="keyboard_smart_browse_mode_title">კლავიატურა: დათვალიერების გონიერი რეჟიმი</string>
-  <string name="keyboard_smart_browse_mode_text">SandFly-ის დათვალიერების გონიერი რეჟიმი გამორთავს დათვალიერების რეჟიმს რედაქტირების ველში, რათა დაგეხმაროთ ფიზიკური კლავიატურით აკრეფაში ვების დათვალიერებისას. შემდეგ ისევ ჩაირთვება, როცა ვებში გადახვალთ არადასარედაქტირებელ ველზე, რათა ეფექტურად განაგრძოთ დათვალიერება. „დათვალიერების გონიერი რეჟიმის“ ჩართვა ან გამორთვა შეგიძლიათ <xliff:g id="settings_path">%1$s</xliff:g>-ში.</string>
-  <string name="advanced_settings_link">SandFly-ის პარამეტრები &gt; გაფართოებული პარამეტრები</string>
-  <string name="advanced_settings_link_tts">SandFly-ის პარამეტრები, შემდეგ გაფართოებული პარამეტრები</string>
+  <string name="keyboard_smart_browse_mode_text">Meridian-ის დათვალიერების გონიერი რეჟიმი გამორთავს დათვალიერების რეჟიმს რედაქტირების ველში, რათა დაგეხმაროთ ფიზიკური კლავიატურით აკრეფაში ვების დათვალიერებისას. შემდეგ ისევ ჩაირთვება, როცა ვებში გადახვალთ არადასარედაქტირებელ ველზე, რათა ეფექტურად განაგრძოთ დათვალიერება. „დათვალიერების გონიერი რეჟიმის“ ჩართვა ან გამორთვა შეგიძლიათ <xliff:g id="settings_path">%1$s</xliff:g>-ში.</string>
+  <string name="advanced_settings_link">Meridian-ის პარამეტრები &gt; გაფართოებული პარამეტრები</string>
+  <string name="advanced_settings_link_tts">Meridian-ის პარამეტრები, შემდეგ გაფართოებული პარამეტრები</string>
   <string name="keyboard_tutorial_title">კლავიატურის სახელმძღვანელო</string>
-  <string name="keyboard_tutorial_text">SandFly-ს ახლა აქვს კლავიატურის სახელმძღვანელო, რომელიც შექმნილია იმისთვის, რომ დაგეხმაროთ კლავიატურის მალსახმობებისა და ბრძანებების სწავლაში გაუმჯობესებული კლავიშთა განლაგებისთვის ფიზიკური კლავიატურის გამოყენებისას. სახელმძღვანელოზე წვდომისთვის გადადით: <xliff:g id="settings_path">%1$s</xliff:g>.</string>
-  <string name="tutorial_link">SandFly-ის პარამეტრები &gt; SandFly-ის სახელმძღვანელო</string>
-  <string name="tutorial_link_tts">SandFly-ის პარამეტრები, შემდეგ SandFly-ის სახელმძღვანელო</string>
+  <string name="keyboard_tutorial_text">Meridian-ს ახლა აქვს კლავიატურის სახელმძღვანელო, რომელიც შექმნილია იმისთვის, რომ დაგეხმაროთ კლავიატურის მალსახმობებისა და ბრძანებების სწავლაში გაუმჯობესებული კლავიშთა განლაგებისთვის ფიზიკური კლავიატურის გამოყენებისას. სახელმძღვანელოზე წვდომისთვის გადადით: <xliff:g id="settings_path">%1$s</xliff:g>.</string>
+  <string name="tutorial_link">Meridian-ის პარამეტრები &gt; Meridian-ის სახელმძღვანელო</string>
+  <string name="tutorial_link_tts">Meridian-ის პარამეტრები, შემდეგ Meridian-ის სახელმძღვანელო</string>
   <string name="tutorial_entry_point_title">სახელმძღვანელო</string>
-  <string name="welcome_to_talkback_title">მოგესალმებით SandFly-ზე!</string>
-  <string name="talkback_is_on">SandFly ჩართულია</string>
-  <string name="talkback_turn_off_description">SandFly კითხულობს თქვენს ეკრანზე გამოტანილ კონტენტს ხმამაღლა და ცვლის ნავიგაციის მუშაობის პრინციპს თქვენს მოწყობილობაზე. მის გამოსართავად 2-ჯერ შეეხეთ „SandFly-ის გამორთვას“.</string>
-  <string name="turn_off_talkback">SandFly-ის გამორთვა</string>
+  <string name="welcome_to_talkback_title">მოგესალმებით Meridian-ზე!</string>
+  <string name="talkback_is_on">Meridian ჩართულია</string>
+  <string name="talkback_turn_off_description">Meridian კითხულობს თქვენს ეკრანზე გამოტანილ კონტენტს ხმამაღლა და ცვლის ნავიგაციის მუშაობის პრინციპს თქვენს მოწყობილობაზე. მის გამოსართავად 2-ჯერ შეეხეთ „Meridian-ის გამორთვას“.</string>
+  <string name="turn_off_talkback">Meridian-ის გამორთვა</string>
   <string name="tap_again_to_turn_off">გამოსართავად შეეხეთ ხელახლა</string>
-  <string name="talkback_turn_off_description_pointer_and_touch">SandFly კითხულობს თქვენს ეკრანზე გამოტანილ კონტენტს ხმამაღლა და ცვლის ნავიგაციის მუშაობის პრინციპს თქვენს მოწყობილობაზე. გამოსართავად აირჩიეთ „SandFly-ის გამორთვა“ ან ორჯერ შეეხეთ.</string>
-  <string name="welcome_to_talkback_text">SandFly გაწვდით გახმოვანებულ უკუკავშირს, რათა მოწყობილობის გამოყენება ეკრანის ყურების გარეშე შეძლოთ. SandFly, შესაძლოა, გამოადგეთ ადამიანებს, რომლებსაც ეკრანის ყურება უჭირთ. \n\nთუ გსურთ, სწრაფად ჩართოთ ან გამორთოთ SandFly ხმის ღილაკების გამოყენებით, დააყენეთ მალსახმობი SandFly-ის პარამეტრებში &gt; SandFly-ის მალსახმობი.\n\nროცა SandFly ჩართულია, ეკრანზე არჩეული ერთეული გახმოვანდება.\n\nმარჯვნივ გადაფურცვლით შეძლებთ მომდევნო ერთეულზე გადასვლას, მარცხნივ გადაფურცვლით კი წინა ერთეულს დაუბრუნდებით.\n\nგადაფურცლეთ მარჯვნივ ღილაკის „შემდეგ“ სანახავად.</string>
-  <string name="welcome_to_talkback_text_tts">SandFly გაწვდით გახმოვანებულ უკუკავშირს, რათა მოწყობილობის გამოყენება ეკრანის ყურების გარეშე შეძლოთ. SandFly ეხმარება მხედველობის პრობლემების მქონე ადამიანებს, რომლებსაც ეკრანის ყურება უჭირთ. \n\nთუ გსურთ, სწრაფად ჩართოთ ან გამორთოთ SandFly ხმის ღილაკების გამოყენებით, დააყენეთ მალსახმობი SandFly-ის პარამეტრებში, შემდეგ SandFly-ის მალსახმობში.\n\nროცა SandFly ჩართულია, ეკრანზე არჩეული ერთეული გახმოვანდება.\n\nმარჯვნივ გადაფურცვლით შეძლებთ მომდევნო ერთეულზე გადასვლას, მარცხნივ გადაფურცვლით კი წინა ერთეულს დაუბრუნდებით.\n\nგადაფურცლეთ მარჯვნივ ღილაკის „შემდეგ“ სანახავად.</string>
+  <string name="talkback_turn_off_description_pointer_and_touch">Meridian კითხულობს თქვენს ეკრანზე გამოტანილ კონტენტს ხმამაღლა და ცვლის ნავიგაციის მუშაობის პრინციპს თქვენს მოწყობილობაზე. გამოსართავად აირჩიეთ „Meridian-ის გამორთვა“ ან ორჯერ შეეხეთ.</string>
+  <string name="welcome_to_talkback_text">Meridian გაწვდით გახმოვანებულ უკუკავშირს, რათა მოწყობილობის გამოყენება ეკრანის ყურების გარეშე შეძლოთ. Meridian, შესაძლოა, გამოადგეთ ადამიანებს, რომლებსაც ეკრანის ყურება უჭირთ. \n\nთუ გსურთ, სწრაფად ჩართოთ ან გამორთოთ Meridian ხმის ღილაკების გამოყენებით, დააყენეთ მალსახმობი Meridian-ის პარამეტრებში &gt; Meridian-ის მალსახმობი.\n\nროცა Meridian ჩართულია, ეკრანზე არჩეული ერთეული გახმოვანდება.\n\nმარჯვნივ გადაფურცვლით შეძლებთ მომდევნო ერთეულზე გადასვლას, მარცხნივ გადაფურცვლით კი წინა ერთეულს დაუბრუნდებით.\n\nგადაფურცლეთ მარჯვნივ ღილაკის „შემდეგ“ სანახავად.</string>
+  <string name="welcome_to_talkback_text_tts">Meridian გაწვდით გახმოვანებულ უკუკავშირს, რათა მოწყობილობის გამოყენება ეკრანის ყურების გარეშე შეძლოთ. Meridian ეხმარება მხედველობის პრობლემების მქონე ადამიანებს, რომლებსაც ეკრანის ყურება უჭირთ. \n\nთუ გსურთ, სწრაფად ჩართოთ ან გამორთოთ Meridian ხმის ღილაკების გამოყენებით, დააყენეთ მალსახმობი Meridian-ის პარამეტრებში, შემდეგ Meridian-ის მალსახმობში.\n\nროცა Meridian ჩართულია, ეკრანზე არჩეული ერთეული გახმოვანდება.\n\nმარჯვნივ გადაფურცვლით შეძლებთ მომდევნო ერთეულზე გადასვლას, მარცხნივ გადაფურცვლით კი წინა ერთეულს დაუბრუნდებით.\n\nგადაფურცლეთ მარჯვნივ ღილაკის „შემდეგ“ სანახავად.</string>
   <string name="welcome_to_talkback_page_idle_announcement">გადაფურცლეთ მარჯვნივ ღილაკის „შემდეგ“ სანახავად.</string>
   <string name="explore_by_touch_title">გასაცნობად ჩაავლეთ თითი</string>
   <string name="explore_by_touch_text">შეგიძლიათ რომელიმე ერთეულის ფოკუსში მოქცევა ეკრანის თითით გადაფურცვლით.\n\nსცადეთ ახლა და შეეხეთ ეკრანს, გადაფურცლეთ ქვევით, მარცხენა კუთხის მიმართულებით და იპოვეთ ღილაკი „შემდეგ“.</string>
@@ -904,7 +904,7 @@
   <string name="scrolling_item_text">სცადეთ ზემოთ ან ქვემოთ გადაადგილება 2 თითით გადაფურცვლის მეშვეობით</string>
   <string name="scrolling_text_completed">შესანიშნავია! თქვენ გადაადგილდით ეკრანის ბოლოში.\n\nგადაფურცლეთ მარჯვნივ, რომ იპოვოთ ღილაკი „შემდეგ“.</string>
   <string name="system_gestures_title">დაამატეთ ერთი თითი სისტემის ჟესტებში</string>
-  <string name="system_gestures_text">ეს ნიშნავს, რომ SandFly-ის გამოყენებისას, მთავარ გვერდზე გადასვლელად შეგიძლიათ ეკრანი ქვემოდან ზემოთ ერთის ნაცვლად ორი თითით გადაფურცლოთ.\n\nამ ჟესტის ახლა გამოყენება სახელმძღვანელოს დასრულებას გამოიწვევს. გირჩევთ, მოიცადოთ სახელმძღვანელოს მითითებების დასრულებამდე.</string>
+  <string name="system_gestures_text">ეს ნიშნავს, რომ Meridian-ის გამოყენებისას, მთავარ გვერდზე გადასვლელად შეგიძლიათ ეკრანი ქვემოდან ზემოთ ერთის ნაცვლად ორი თითით გადაფურცლოთ.\n\nამ ჟესტის ახლა გამოყენება სახელმძღვანელოს დასრულებას გამოიწვევს. გირჩევთ, მოიცადოთ სახელმძღვანელოს მითითებების დასრულებამდე.</string>
   <string name="system_gestures_home_text">მთავარ ეკრანზე გადასასვლელად გადაფურცლეთ ეკრანის ქვემოდან ზემოთ ორი თითით.</string>
   <string name="system_gestures_overview_screen_text">ბოლოს გამოყენებულ აპებზე გადასასვლელად ეკრანის ქვედა ნაწილიდან ორი თითით ზემოთ გადაფურცლეთ და დააყოვნეთ. შემდეგ აუშვით. ამ ჟესტით მიმოხილვის ეკრანზე გადახვალთ.</string>
   <string name="system_gestures_back_text">უკან დასაბრუნებლად მარჯვენა ან მარცხენა კიდიდან გადაფურცლეთ ორი თითით ეკრანის შუა ნაწილისკენ.</string>
@@ -912,18 +912,18 @@
   <string name="system_gestures_open_notifications_text_for_3_button_navigation">შეტყობინებების სანახავად ეკრანის ზედა ნაწილიდან ქვემოთ გადაფურცლეთ ორი თითით. შეტყობინებების დახურვა შეგიძლიათ 2 თითით ისევ ზემოთ გადაფურცვლით.\n\nსცადეთ ახლავე.</string>
   <string name="system_gestures_accessibility_shortcut_text">მარტივი წვდომის მალსახმობის სანახავად ეკრანის ქვედა ნაწილიდან ზემოთ გადაფურცლეთ სამი თითით.</string>
   <string name="adjusting_volume_title">ხმის რეგულირება</string>
-  <string name="adjusting_volume_head">SandFly-ის მეტყველების ხმას ეწოდება მარტივი წვდომის ხმა. ის კორექტირდება მედიის ხმისგან დამოუკიდებლად.\n\nმარტივი წვდომის ხმის რეგულირებისთვის:</string>
+  <string name="adjusting_volume_head">Meridian-ის მეტყველების ხმას ეწოდება მარტივი წვდომის ხმა. ის კორექტირდება მედიის ხმისგან დამოუკიდებლად.\n\nმარტივი წვდომის ხმის რეგულირებისთვის:</string>
   <string name="adjusting_volume_first_instruction">დაადეთ და დააყოვნეთ ერთი თითი ეკრანზე</string>
   <string name="adjusting_volume_second_instruction">დაყოვნებასთან ერთად დააჭირეთ თქვენი მოწყობილობის გვერდზე არსებულ ხმის აწევის ან დაწევის კლავიშს</string>
   <string name="adjusting_volume_tail">რამდენიმე წამის შემდეგ გაიგებთ მარტივი წვდომის ახალ ხმას.\n\nსცადეთ მარტივი წვდომის ხმის რეგულირება ახლა.</string>
   <string name="menus_title">გამოიყენეთ მენიუები და მართვის საშუალებები</string>
-  <string name="menus_talkback_menu_text">SandFly-ის მენიუ მოიცავს პარამეტრებს და მართვის ელემენტებს, რომლებსაც ხშირად იყენებთ.\n\nგახსენით SandFly-ის მენიუ ეკრანზე სამი თითის შეხებით.</string>
-  <string name="menus_talkback_menu_text_pre_r">SandFly-ის მენიუ მოიცავს პარამეტრებს და მართვის საშუალებებს, რომლებსაც ხშირად იყენებთ.\n\nგადაფურცლეთ ქვევით და შემდეგ მარჯვნივ და გახსენით SandFly-ის მენიუ.</string>
-  <string name="menus_selector_text">ეს მალსახმობები დაგეხმარებათ, სწრაფად შეცვალოთ პარამეტრები, მაგალითად, შეძლებთ სიმბოლოებიდან ნავიგაციით სიტყვებზე გადასვლას ან SandFly-ის მეტყველების სიჩქარის შეცვლას.\n\nგადაფურცლეთ მარცხნივ ან მარჯვნივ 3 თითით წაკითხვის მართვის საშუალებების სწრაფად შესაცვლელად.\n\nSandFly-ის მენიუს და წაკითხვის მართვის საშუალებების პარამეტრების დაყენება მოგვიანებით SandFly-ის პარამეტრებიდან შეგიძლიათ.</string>
-  <string name="menus_selector_text_pre_r">ეს მალსახმობები დაგეხმარებათ, სწრაფად შეცვალოთ პარამეტრები, მაგალითად, შეძლებთ სიმბოლოებიდან ნავიგაციით სიტყვებზე გადასვლას ან SandFly-ის მეტყველების სიჩქარის შეცვლას.\n\nწაკითხვის მართვის საშუალებების სწრაფად შესაცვლელად თითით გადაფურცლეთ ჯერ ქვევით, შემდეგ კი ზევით.\n\nSandFly-ის მენიუს და წაკითხვის მართვის საშუალებების პარამეტრების დაყენება მოგვიანებით SandFly-ის პარამეტრებიდან შეგიძლიათ.</string>
+  <string name="menus_talkback_menu_text">Meridian-ის მენიუ მოიცავს პარამეტრებს და მართვის ელემენტებს, რომლებსაც ხშირად იყენებთ.\n\nგახსენით Meridian-ის მენიუ ეკრანზე სამი თითის შეხებით.</string>
+  <string name="menus_talkback_menu_text_pre_r">Meridian-ის მენიუ მოიცავს პარამეტრებს და მართვის საშუალებებს, რომლებსაც ხშირად იყენებთ.\n\nგადაფურცლეთ ქვევით და შემდეგ მარჯვნივ და გახსენით Meridian-ის მენიუ.</string>
+  <string name="menus_selector_text">ეს მალსახმობები დაგეხმარებათ, სწრაფად შეცვალოთ პარამეტრები, მაგალითად, შეძლებთ სიმბოლოებიდან ნავიგაციით სიტყვებზე გადასვლას ან Meridian-ის მეტყველების სიჩქარის შეცვლას.\n\nგადაფურცლეთ მარცხნივ ან მარჯვნივ 3 თითით წაკითხვის მართვის საშუალებების სწრაფად შესაცვლელად.\n\nMeridian-ის მენიუს და წაკითხვის მართვის საშუალებების პარამეტრების დაყენება მოგვიანებით Meridian-ის პარამეტრებიდან შეგიძლიათ.</string>
+  <string name="menus_selector_text_pre_r">ეს მალსახმობები დაგეხმარებათ, სწრაფად შეცვალოთ პარამეტრები, მაგალითად, შეძლებთ სიმბოლოებიდან ნავიგაციით სიტყვებზე გადასვლას ან Meridian-ის მეტყველების სიჩქარის შეცვლას.\n\nწაკითხვის მართვის საშუალებების სწრაფად შესაცვლელად თითით გადაფურცლეთ ჯერ ქვევით, შემდეგ კი ზევით.\n\nMeridian-ის მენიუს და წაკითხვის მართვის საშუალებების პარამეტრების დაყენება მოგვიანებით Meridian-ის პარამეტრებიდან შეგიძლიათ.</string>
   <string name="all_set_title">მზადაა!</string>
-  <string name="all_set_text">ახლა უკვე შეგიძლიათ SandFly-ის გამოყენება.\n\nშეიტყვეთ სხვა თემების შესახებ ახლა, ან გადახედეთ ამ ინფორმაციას ნებისმიერ დროს SandFly-ის პარამეტრებში.</string>
-  <string name="talkback_tutorial_text">თემის ასარჩევად მარჯვნივ გადაფურცლეთ. საუკეთესო გამოცდილების მისაღებად, დაწყებამდე ჩართეთ SandFly.</string>
+  <string name="all_set_text">ახლა უკვე შეგიძლიათ Meridian-ის გამოყენება.\n\nშეიტყვეთ სხვა თემების შესახებ ახლა, ან გადახედეთ ამ ინფორმაციას ნებისმიერ დროს Meridian-ის პარამეტრებში.</string>
+  <string name="talkback_tutorial_text">თემის ასარჩევად მარჯვნივ გადაფურცლეთ. საუკეთესო გამოცდილების მისაღებად, დაწყებამდე ჩართეთ Meridian.</string>
   <string name="basic_navigation_link_text">ძირითადი ნავიგაცია</string>
   <string name="basic_navigation_link_subtext">გადაადგილდით ერთეულებს შორის, გადაინაცვლეთ, გამოიყენეთ მენიუები და შეასრულეთ სხვა მოქმედებები</string>
   <string name="text_editing_link_text">ტექსტის რედაქტირება</string>
@@ -933,14 +933,14 @@
   <string name="image_description_link_text">სურათის აღწერები</string>
   <string name="image_description_link_subtext">ცადეთ სურათების აღწერების მიღება</string>
   <string name="voice_commands_link_text">ხმოვანი ბრძანებები</string>
-  <string name="voice_commands_link_subtext">მართეთ SandFly ხმის მეშვეობით</string>
+  <string name="voice_commands_link_subtext">მართეთ Meridian ხმის მეშვეობით</string>
   <string name="screen_search_link_text">ეკრანზე პოვნა</string>
   <string name="screen_search_link_subtext">კონკრეტული ერთეულების ძებნა ეკრანზე</string>
   <string name="additional_tips_link_text">ყოველდღიური ამოცანები</string>
   <string name="additional_tips_link_subtext">შეიტყვეთ, როგორ დარეკოთ, გაგზავნოთ შეტყობინებები და ა.შ.</string>
   <string name="practice_gestures_link_text">ჟესტების პრაქტიკა</string>
   <string name="practice_gestures_link_subtext">ცადეთ სხვადასხვა ჟესტის გამოყენება იმის გასაგებად, თუ რა ქმედებას ასრულებს ისინი</string>
-  <string name="choose_tutorial_title">აირჩიეთ, თუ როგორ გსურთ SandFly-თან ინტერაქცია</string>
+  <string name="choose_tutorial_title">აირჩიეთ, თუ როგორ გსურთ Meridian-თან ინტერაქცია</string>
   <string name="touch_tutorial_button">შეხების სახელმძღვანელო</string>
   <string name="keyboard_tutorial_button">კლავიატურის სახელმძღვანელო</string>
   <string name="using_text_boxes_title">ტექსტური არეების გამოყენება</string>
@@ -951,21 +951,21 @@
   <string name="basic_typing_text_text">როდესაც ტექსტის ველზე იქნებით, თქვენი ეკრანის ქვედა ნაწილში კლავიატურა გაიხსნება.</string>
   <string name="typing_text_text">გადაადგილდით თითით კლავიატურაზე. აუშვით თითი, როცა სასურველ ასობგერას გაიგონებთ.\n\nცადეთ ტექსტის ველის გააქტიურება და აკრიფეთ თქვენი სახელი.</string>
   <string name="other_ways_to_type_title">აკრეფის სხვა გზები</string>
-  <string name="other_ways_to_type_text">SandFly-ში აკრეფის სხვა გზებიც არსებობს. მაგალითად, ასოს შესაყვანად შეგიძლიათ ორმაგი შეხება გამოიყენოთ.</string>
-  <string name="basic_other_ways_to_type_text">SandFly-ში აკრეფის სხვა გზებიც არსებობს. მაგალითად, ასოს შესაყვანად შეგიძლიათ ორმაგი შეხება გამოიყენოთ. ამის შეცვლა მოგვიანებით შეგიძლიათ აქ: SandFly-ის პარამეტრები &gt; ეკრანული კლავიატურა &gt; აკრეფის მეთოდი.</string>
-  <string name="basic_other_ways_to_type_text_tts">SandFly-ში აკრეფის სხვა გზებიც არსებობს. მაგალითად, ასოს შესაყვანად შეგიძლიათ ორმაგი შეხება გამოიყენოთ. ამის შეცვლა მოგვიანებით შეგიძლიათ აქ: SandFly-ის პარამეტრები, შემდეგ ეკრანული კლავიატურა, შემდეგ აკრეფის მეთოდი.</string>
+  <string name="other_ways_to_type_text">Meridian-ში აკრეფის სხვა გზებიც არსებობს. მაგალითად, ასოს შესაყვანად შეგიძლიათ ორმაგი შეხება გამოიყენოთ.</string>
+  <string name="basic_other_ways_to_type_text">Meridian-ში აკრეფის სხვა გზებიც არსებობს. მაგალითად, ასოს შესაყვანად შეგიძლიათ ორმაგი შეხება გამოიყენოთ. ამის შეცვლა მოგვიანებით შეგიძლიათ აქ: Meridian-ის პარამეტრები &gt; ეკრანული კლავიატურა &gt; აკრეფის მეთოდი.</string>
+  <string name="basic_other_ways_to_type_text_tts">Meridian-ში აკრეფის სხვა გზებიც არსებობს. მაგალითად, ასოს შესაყვანად შეგიძლიათ ორმაგი შეხება გამოიყენოთ. ამის შეცვლა მოგვიანებით შეგიძლიათ აქ: Meridian-ის პარამეტრები, შემდეგ ეკრანული კლავიატურა, შემდეგ აკრეფის მეთოდი.</string>
   <string name="change_typing_preference_text">აკრეფის უპირატესი პარამეტრების შეცვლა</string>
   <string name="moving_cursor_title">კურსორის ამოძრავება</string>
   <string name="moving_cursor_text">ტექსტის ველის გააქტიურების შემდეგ, შეგიძლიათ, კურსორი ასოებს შორის გადააადგილოთ ზევით ან ქვევით გადაფურცვლით.\n\nცადეთ ეს ქვემოთ მოცემულ ტექსტის ველში.</string>
-  <string name="edit_box_text">მოგესალმებით SandFly-ზე!</string>
+  <string name="edit_box_text">მოგესალმებით Meridian-ზე!</string>
   <string name="selecting_text_title">ტექსტის არჩევა</string>
   <string name="selecting_text_text">ტექსტის ველში გადაიტანეთ კურსორი იმ ტექსტის დასაწყისში, რომლის არჩევაც გსურთ.\n\nარჩევის რეჟიმის გასაშვებად ორმაგად შეეხეთ 2 თითით და შეაყოვნეთ. შემდეგ გადაიტანეთ კურსორი ტექსტის ბოლოში. არჩევის რეჟიმის დასასრულებლად ისევ ორმაგად შეეხეთ 2 თითით და შეაყოვნეთ.\n\nაირჩიეთ სიტყვა „მოგესალმებით“ ქვემოთ მოცემულ ტექსტის ველში.</string>
-  <string name="selecting_text_text_pre_r">ტექსტის ველში გადაიტანეთ კურსორი იმ ტექსტის დასაწყისში, რომლის არჩევაც გსურთ.\n\nSandFly-ის მენიუს გასახსნელად გადაფურცლეთ ჯერ ქვემოთ, შემდეგ მარჯვნივ. ორმაგად შეეხეთ მოქმედებებს და გაუშვით არჩევის რეჟიმი. გადაიტანეთ კურსორი ტექსტის ბოლოში.\n\nისევ გახსენით SandFly-ის მენიუ, შემდეგ არჩევის რეჟიმის დასასრულებლად ორმაგად შეეხეთ მოქმედებებს.\n\nაირჩიეთ სიტყვა „მოგესალმებით“ ქვემოთ მოცემულ ტექსტის ველში.</string>
+  <string name="selecting_text_text_pre_r">ტექსტის ველში გადაიტანეთ კურსორი იმ ტექსტის დასაწყისში, რომლის არჩევაც გსურთ.\n\nMeridian-ის მენიუს გასახსნელად გადაფურცლეთ ჯერ ქვემოთ, შემდეგ მარჯვნივ. ორმაგად შეეხეთ მოქმედებებს და გაუშვით არჩევის რეჟიმი. გადაიტანეთ კურსორი ტექსტის ბოლოში.\n\nისევ გახსენით Meridian-ის მენიუ, შემდეგ არჩევის რეჟიმის დასასრულებლად ორმაგად შეეხეთ მოქმედებებს.\n\nაირჩიეთ სიტყვა „მოგესალმებით“ ქვემოთ მოცემულ ტექსტის ველში.</string>
   <string name="copy_cut_paste_title">კოპირება, ამოჭრა და ჩასმა</string>
   <string name="copy_text">ტექსტის არჩევის შემდეგ, ორმაგად შეეხეთ 3 თითით და დააკოპირეთ ის.\n\nცადეთ სიტყვის დაკოპირება ქვემოთ მოცემულ ტექსტის ველში.</string>
   <string name="cut_paste_text">ტექსტის ამოსაჭრელად ეკრანს 3 თითით ორმაგად შეეხეთ და შეაყოვნეთ.\n\nტექსტის ჩასასმელად 3 თითით სამმაგად შეეხეთ ეკრანს.\n\nცადეთ სიტყვის ჩასმა ქვემოთ მოცემულ ტექსტის ველში.</string>
-  <string name="copy_text_pre_r">ტექსტის არჩევის შემდეგ, მისი დაკოპირება შეგიძლიათ SandFly-ის მენიუში. SandFly-ის მენიუს გასახსნელად გადაფურცლეთ ჯერ ქვემოთ და შემდეგ მარჯვნივ. ორმაგად შეეხეთ მოქმედებებს და შემდეგ დააკოპირეთ.\n\nდააკოპირეთ ქვემოთ ტექსტის ველში წარმოდგენილი სიტყვა.</string>
-  <string name="cut_paste_text_pre_r">ტექსტის ამოსაჭრელად ან ჩასასმელად გახსენით SandFly-ის მენიუ და ორმაგად შეეხეთ მოქმედებებს.\n\nცადეთ სიტყვის ჩასმა ქვემოთ მოცემულ ტექსტის ველში.</string>
+  <string name="copy_text_pre_r">ტექსტის არჩევის შემდეგ, მისი დაკოპირება შეგიძლიათ Meridian-ის მენიუში. Meridian-ის მენიუს გასახსნელად გადაფურცლეთ ჯერ ქვემოთ და შემდეგ მარჯვნივ. ორმაგად შეეხეთ მოქმედებებს და შემდეგ დააკოპირეთ.\n\nდააკოპირეთ ქვემოთ ტექსტის ველში წარმოდგენილი სიტყვა.</string>
+  <string name="cut_paste_text_pre_r">ტექსტის ამოსაჭრელად ან ჩასასმელად გახსენით Meridian-ის მენიუ და ორმაგად შეეხეთ მოქმედებებს.\n\nცადეთ სიტყვის ჩასმა ქვემოთ მოცემულ ტექსტის ველში.</string>
   <string name="edit_box_hint_paste_text">ჩასვით ტექსტი აქ</string>
   <string name="typo_correction_title">კორექტურა</string>
   <string name="typo_correction_text">ტექსტის ველში მართლწერის ან გრამატიკის შესამოწმებლად შეგიძლიათ გამოიყენოთ კორექტურა.\n\nმის გამოსაცდელად, ფოკუსირდით ქვემოთ მოცემულ ტექსტის ველზე, რომელიც მართლწერის შეცდომებს შეიცავს. შემდეგ 3 თითით გადაფურცლეთ მარჯვნივ მანამ, სანამ „კორექტურას“ არ იპოვით.</string>
@@ -1008,9 +1008,9 @@
   <string name="container_item_subtext_pre_r">შემდეგ კონტეინერზე გადასასვლელად, გადაფურცლეთ ქვემოთ</string>
   <string name="container_item_exit_subtext_pre_r">ამ კონტეინერიდან გასასვლელად, გადაფურცლეთ ქვემოთ</string>
   <string name="voice_commands_title">ხმოვანი ბრძანებები</string>
-  <string name="voice_commands_text">შეგიძლიათ ხმის მეშვეობით სწრაფად მართოთ SandFly.\n\nბრძანების გამოყენება შეგიძლიათ ნავიგაციის შესაცვლელად, მომდევნო სათაურზე გადასახტომად, ტექსტის დასაკოპირებლად და ა.შ.\n\nცადეთ ახლავე, გადაფურცლეთ ჯერ მარჯვნივ და მერე ზევით.</string>
+  <string name="voice_commands_text">შეგიძლიათ ხმის მეშვეობით სწრაფად მართოთ Meridian.\n\nბრძანების გამოყენება შეგიძლიათ ნავიგაციის შესაცვლელად, მომდევნო სათაურზე გადასახტომად, ტექსტის დასაკოპირებლად და ა.შ.\n\nცადეთ ახლავე, გადაფურცლეთ ჯერ მარჯვნივ და მერე ზევით.</string>
   <string name="using_screen_search_title">ეკრანზე ძიების გამოყენებით</string>
-  <string name="using_screen_search_text">ეკრანზე ძიების ფუნქცია საშუალებას გაძლევთ, რომ ეკრანზე მოძებნოთ კონკრეტული კონტენტი.\n\nმის საცდელად გახსენით SandFly-ის მენიუ სამი თითის შეხებით და მენიუში მოძებნეთ „ეკრანზე ძიება“. აკრიფეთ საკვანძო სიტყვა, მაგალითად, „შემდეგი“, რათა იპოვოთ ერთეულები, რომლებიც შეიცავს ამ ტექსტს.\n\nახლავე ცადეთ „შემდეგის“ ძიება, რათა იპოვოთ აღნიშნული ღილაკი.</string>
+  <string name="using_screen_search_text">ეკრანზე ძიების ფუნქცია საშუალებას გაძლევთ, რომ ეკრანზე მოძებნოთ კონკრეტული კონტენტი.\n\nმის საცდელად გახსენით Meridian-ის მენიუ სამი თითის შეხებით და მენიუში მოძებნეთ „ეკრანზე ძიება“. აკრიფეთ საკვანძო სიტყვა, მაგალითად, „შემდეგი“, რათა იპოვოთ ერთეულები, რომლებიც შეიცავს ამ ტექსტს.\n\nახლავე ცადეთ „შემდეგის“ ძიება, რათა იპოვოთ აღნიშნული ღილაკი.</string>
   <string name="screen_search_navigation_title">ეკრანზე ძიებით ნავიგაცია</string>
   <string name="screen_search_navigation_text">ძიების სხვადასხვა შედეგებს შორის შეგიძლიათ სწრაფად გადახვიდეთ ეკრანზე ძიებიდან, შედეგის არჩევის შემდეგ.\n\nამის გასაკეთებლად გამოიყენეთ კითხვის მართვის საშუალებები (სამი თითით მარცხნივ ან მარჯვნივ გადაფურცვლით) და იპოვეთ ერთეული სახელად „ეკრანზე ძიება“.\n\nცადეთ ახლავე. ქვემოთ მოცემულია სამი ღილაკის სია, ყველა მათგანი შეიცავს ტექსტს „მოქმედება“. მოძებნეთ „მოქმედება“ ეკრანზე ძიების გამოყენებით და შემდეგ მოახდინეთ ნავიგაცია ეკრანზე ძიების საშუალებით, რათა გადახვიდეთ შედეგებს შორის.</string>
   <string name="screen_search_action_button_1_text">მოქმედება 1</string>
@@ -1023,40 +1023,40 @@
   <string name="sending_messages_text">შეტყობინების გასაგზავნად გადადით მთავარ ეკრანზე და მოძებნეთ შეტყობინებების აპი</string>
   <string name="sending_message_tips">ასევე, შეგიძლიათ ჰკითხოთ Google ასისტენტს, რომ გაგზავნოს შეტყობინება თქვენი კონტაქტებიდან ვინმესთან ან რომელიმე ნომერზე</string>
   <string name="checking_notifications_title">მიმდინარეობს შეტყობინებების შემოწმება</string>
-  <string name="checking_notifications_text_head">SandFly გამოაცხადებს, როცა ახალ შეტყობინებას მიიღებთ.</string>
+  <string name="checking_notifications_text_head">Meridian გამოაცხადებს, როცა ახალ შეტყობინებას მიიღებთ.</string>
   <string name="checking_notifications_step_one">პირველ რიგში, გადაფურცლეთ ქვემოთ, 4 თითით, შეტყობინებაზე წვდომისთვის.</string>
   <string name="checking_notifications_step_two">შემდეგ გადაფურცლეთ მარცხნივ ან მარჯვნივ, შეტყობინებებს შორის ნავიგაციისთვის.</string>
   <string name="checking_notifications_text_tail">შეგიძლიათ, შეამოწმოთ, რომელ აპებზეა ჩართული შეტყობინებები. შედით: პარამეტრები &gt; შეტყობინებები.</string>
   <string name="checking_notifications_text_tail_tts">შეგიძლიათ, შეამოწმოთ, რომელ აპებზეა ჩართული შეტყობინებები, ამისთვის შედით პარამეტრებში და შემდეგ შეტყობინებებში.</string>
   <string name="checking_notifications_tips">შეტყობინებების ისტორიის სანახავად გადაფურცლეთ ქვემოთ 2 თითით თქვენი ეკრანის ზემოდან</string>
   <string name="image_description_playground_title">ცადეთ სურათის აღწერების მიღება</string>
-  <string name="image_description_playground_content_one">როცა სურათი გაქვთ ფოკუსში მოქცეული, გახსენით SandFly მენიუ და აირჩიეთ „სურათის აღწერა“.\n\nქვემოთ ერთი ფოტოა. ცადეთ მისთვის აღწერის მიღება.</string>
-  <string name="image_description_playground_content_two">სურათების აღწერის პარამეტრების შეცვლა ნებისმიერ დროს შეგიძლიათ აქ: SandFly-ის პარამეტრები &gt; ავტომატური აღწერილობები.</string>
-  <string name="image_description_playground_content_two_tts">შეგიძლიათ ნებისმიერ დროს შეცვალოთ სურათის აღწერილობის პარამეტრები SandFly პარამეტრებში, შემდეგ ავტომატურ აღწერილობებში.</string>
-  <string name="image_description_sample_image_content_description">სურათის ნიმუში; სამი თითით შეეხეთ SandFly-ის მენიუს გასახსნელად და აირჩიეთ „სურათის აღწერა“ აღწერის მოსასმენად.</string>
+  <string name="image_description_playground_content_one">როცა სურათი გაქვთ ფოკუსში მოქცეული, გახსენით Meridian მენიუ და აირჩიეთ „სურათის აღწერა“.\n\nქვემოთ ერთი ფოტოა. ცადეთ მისთვის აღწერის მიღება.</string>
+  <string name="image_description_playground_content_two">სურათების აღწერის პარამეტრების შეცვლა ნებისმიერ დროს შეგიძლიათ აქ: Meridian-ის პარამეტრები &gt; ავტომატური აღწერილობები.</string>
+  <string name="image_description_playground_content_two_tts">შეგიძლიათ ნებისმიერ დროს შეცვალოთ სურათის აღწერილობის პარამეტრები Meridian პარამეტრებში, შემდეგ ავტომატურ აღწერილობებში.</string>
+  <string name="image_description_sample_image_content_description">სურათის ნიმუში; სამი თითით შეეხეთ Meridian-ის მენიუს გასახსნელად და აირჩიეთ „სურათის აღწერა“ აღწერის მოსასმენად.</string>
   <string name="practice_gestures_title">ჟესტების პრაქტიკა</string>
   <string name="practice_keyboard_gestures_title">კლავიატურის მალსახმობების გამოცდა</string>
   <string name="pref_gesture_set_key_title">ჟესტების ნაკრები</string>
-  <string name="practice_gestures_text">ცადეთ SandFly-ის ნებისმიერი ჟესტი ამ ეკრანზე და გაარკვიეთ, რა ფუნქცია აქვს თითოეულ მათგანს.\n\n2 თითით შეეხეთ ეკრანს. განაგრძეთ ვარჯიში — შეეხეთ ეკრანს ერთხელ, ორჯერ, სამჯერ 2, 3 ან 4 თითით.\n\nასევე, ეკრანს ორმაგად შეეხეთ 2, 3 ან 4 თითით და შეაყოვნეთ.</string>
-  <string name="practice_gestures_text_pre_r">ცადეთ SandFly-ის ნებისმიერი ჟესტი ამ ეკრანზე და გაარკვიეთ, რა ქმედებას ასრულებს თითოეული მათგანი.\n\nცადეთ მოძრაობა, რომლის დროსაც ორი გასმით მართ კუთხეს მოხაზავთ. მაგალითად, გადაფურცლეთ ჯერ ქვევით და შემდეგ მარჯვნივ ისე, რომ თითი არ მოაშოროთ ეკრანს.</string>
-  <string name="practice_keyboard_gestures_text">დააჭირეთ ფიზიკურ კლავიატურაზე არსებულ კლავიშს ან კლავიშების კომბინაციას, რომ გაიგოთ, რას აკეთებს ის. გასასვლელად დააჭირეთ Ctrl + W ან Escape-ს.\n\nასევე, შეგიძლიათ SandFly-ის ჟესტებში ვარჯიში აქ.</string>
+  <string name="practice_gestures_text">ცადეთ Meridian-ის ნებისმიერი ჟესტი ამ ეკრანზე და გაარკვიეთ, რა ფუნქცია აქვს თითოეულ მათგანს.\n\n2 თითით შეეხეთ ეკრანს. განაგრძეთ ვარჯიში — შეეხეთ ეკრანს ერთხელ, ორჯერ, სამჯერ 2, 3 ან 4 თითით.\n\nასევე, ეკრანს ორმაგად შეეხეთ 2, 3 ან 4 თითით და შეაყოვნეთ.</string>
+  <string name="practice_gestures_text_pre_r">ცადეთ Meridian-ის ნებისმიერი ჟესტი ამ ეკრანზე და გაარკვიეთ, რა ქმედებას ასრულებს თითოეული მათგანი.\n\nცადეთ მოძრაობა, რომლის დროსაც ორი გასმით მართ კუთხეს მოხაზავთ. მაგალითად, გადაფურცლეთ ჯერ ქვევით და შემდეგ მარჯვნივ ისე, რომ თითი არ მოაშოროთ ეკრანს.</string>
+  <string name="practice_keyboard_gestures_text">დააჭირეთ ფიზიკურ კლავიატურაზე არსებულ კლავიშს ან კლავიშების კომბინაციას, რომ გაიგოთ, რას აკეთებს ის. გასასვლელად დააჭირეთ Ctrl + W ან Escape-ს.\n\nასევე, შეგიძლიათ Meridian-ის ჟესტებში ვარჯიში აქ.</string>
   <string name="button_1">ღილაკი 1</string>
   <string name="button_2">ღილაკი 2</string>
   <string name="button_3">ღილაკი 3</string>
   <string name="button_4">ღილაკი 4</string>
   <string name="activated_view">გააქტიურებულია %1$s</string>
-  <string name="talkback_inactive_title">SandFly გამორთულია</string>
-  <string name="talkback_inactive_warning_message">სახელმძღვანელოდან საუკეთესო შედეგის მისაღებად ჩართული უნდა გქონდეთ SandFly. ამ ცვლილების შეტანა პარამეტრებიდან შეგიძლიათ.\n\nთუ გააგრძელებთ გამორთული SandFly ფუნქციით, სახელმძღვანელოს გარკვეულმა ნაწილმა შესაძლოა სათანადოდ ვერ იმუშაოს.</string>
+  <string name="talkback_inactive_title">Meridian გამორთულია</string>
+  <string name="talkback_inactive_warning_message">სახელმძღვანელოდან საუკეთესო შედეგის მისაღებად ჩართული უნდა გქონდეთ Meridian. ამ ცვლილების შეტანა პარამეტრებიდან შეგიძლიათ.\n\nთუ გააგრძელებთ გამორთული Meridian ფუნქციით, სახელმძღვანელოს გარკვეულმა ნაწილმა შესაძლოა სათანადოდ ვერ იმუშაოს.</string>
   <string name="do_not_show_again_check_box">ეს აღარ მაჩვენო</string>
   <string name="talkback_inactive_warning_positive_button">მაინც გაგრძელება</string>
   <string name="talkback_inactive_go_to_settings_button">პარამეტრებზე გადასვლა</string>
   <string name="talkback_inactive_stay_in_tutorial_button">სახელმძღვანელოზე დარჩენა</string>
   <string name="talkback_inactive_exit_tutorial_button">სახელმძღვანელოდან გასვლა</string>
   <string name="talkback_inactive_not_now_button">ახლა არა</string>
-  <string name="talkback_inactive_message_practice_gestures">ჟესტების გამოყენებაში სავარჯიშოდ ჩართეთ SandFly ფუნქცია</string>
-  <string name="talkback_inactive_message_image_description">სურათის აღწერების მისაღებად ჩართეთ SandFly</string>
+  <string name="talkback_inactive_message_practice_gestures">ჟესტების გამოყენებაში სავარჯიშოდ ჩართეთ Meridian ფუნქცია</string>
+  <string name="talkback_inactive_message_image_description">სურათის აღწერების მისაღებად ჩართეთ Meridian</string>
   <string name="talkback_inactive_close_tutorial_button">სახელმძღვანელოს დახურვა</string>
-  <string name="wear_new_feature_page_title">წარმოგიდგენთ განახლებულ SandFly-ს</string>
+  <string name="wear_new_feature_page_title">წარმოგიდგენთ განახლებულ Meridian-ს</string>
   <string name="wear_new_feature_page_content">შეცდომების აღმოფხვრებს და ფოკუსში მოქცევის მოძრაობის წესებში გარკვეული ცვლილებები შევიდა</string>
   <string name="wear_new_feature_page_button_content_description">დასრულება</string>
   <string name="watch_remote_intent_success_confirmation_text">გახსნილია თქვენს ტელეფონში</string>
@@ -1132,7 +1132,7 @@
   <string name="confirm_download_all_image_captioning_message">მოისმენთ მოკლე აღწერას, როდესაც ფოკუსში მოაქცევთ სურათს ან ხატულას მხარდაჭერილ აპებში</string>
   <string name="confirm_download_checkbox_text">აღარ მაჩვენო</string>
   <string name="confirm_download_positive_button_text">ჩამოტვირთვა</string>
-  <string name="confirm_download_negative_button_hint">SandFly-ს კვლავ შეუძლია სურათებში მოცემული ტექსტის აღწერა</string>
+  <string name="confirm_download_negative_button_hint">Meridian-ს კვლავ შეუძლია სურათებში მოცემული ტექსტის აღწერა</string>
   <string name="downloading_icon_detection_hint">მიმდინარეობს ხატულას ავტომატური აღწერის ჩამოტვირთვა</string>
   <string name="download_icon_detection_successful_hint">ხატულების აღწერილობები ჩამოტვირთულია</string>
   <string name="download_icon_detection_failed_hint">ხატულას ავტომატური აღწერის ჩამოტვირთვა ვერ ხერხდება</string>
@@ -1154,14 +1154,14 @@
   <string name="delete_icon_detection_dialog_title">გსურთ ხატულას ავტომატური აღწერის წაშლა?</string>
   <string name="delete_image_description_dialog_title">გსურთ სურათის ავტომატური აღწერის წაშლა?</string>
   <string name="delete_all_image_captioning_dialog_title">გსურთ სურათის და ხატულას ავტომატური აღწერის წაშლა?</string>
-  <string name="delete_dialog_message">აღწერილობების მოგვიანებით ხელახლა მისაღებად, ჩამოტვირთეთ ფუნქცია SandFly-ის პარამეტრებიდან</string>
-  <string name="delete_all_dialog_message">ეს წაშლის ავტომატურ აღწერას როგორც სურათების, ისე ხატულებისთვის.\n\nაღწერის ფუნქციის ხელახლა ჩამოტვირთვა მოგვიანებითაც შეგიძლიათ SandFly-ის პარამეტრებიდან.</string>
+  <string name="delete_dialog_message">აღწერილობების მოგვიანებით ხელახლა მისაღებად, ჩამოტვირთეთ ფუნქცია Meridian-ის პარამეტრებიდან</string>
+  <string name="delete_all_dialog_message">ეს წაშლის ავტომატურ აღწერას როგორც სურათების, ისე ხატულებისთვის.\n\nაღწერის ფუნქციის ხელახლა ჩამოტვირთვა მოგვიანებითაც შეგიძლიათ Meridian-ის პარამეტრებიდან.</string>
   <string name="delete_dialog_positive_button_text">წაშლა</string>
   <string name="delete_dialog_negative_button_text">გაუქმება</string>
   <string name="delete_icon_description_hint">ხატულას ავტომატური აღწერა წაიშალა</string>
   <string name="delete_image_description_hint">სურათის ავტომატური აღწერა წაიშალა</string>
   <string name="delete_all_image_captioning_hint">სურათის და ხატულას ავტომატური აღწერა წაიშალა</string>
-  <string name="gemini_enable_dialog_title">Gemini-ს გამოყენება SandFly-ში</string>
+  <string name="gemini_enable_dialog_title">Gemini-ს გამოყენება Meridian-ში</string>
   <string name="gemini_disable_dialog_message">ეკრანის აღქმა Gemini-ს მეშვეობით</string>
   <string name="disable_gemini_dialog_subtext">ჩართეთ Gemini-ს მეშვეობით ეკრანის აღქმის ჩასართავად</string>
   <string name="gemini_error_message">წარმოიქმნა შეფერხება. ცადეთ ხელახლა.</string>
@@ -1221,14 +1221,14 @@
   <string name="browse_mode_off_hint">დათვალიერების რეჟიმი გამორთულია</string>
   <string name="browse_mode_double_trigger_modifier">%1$s %1$s</string>
   <string name="title_smart_browse_mode">გონიერი დათვალიერების რეჟიმი</string>
-  <string name="summary_smart_browse_mode">ავტომატურად ჩართავს ან გამორთავს დათვალიერების რეჟიმს იმ ერთეულის მიხედვით, რომელზეც ხართ. ეს ასინქრონებს შენატანის ფოკუსს SandFly-ის ფოკუსთან.</string>
+  <string name="summary_smart_browse_mode">ავტომატურად ჩართავს ან გამორთავს დათვალიერების რეჟიმს იმ ერთეულის მიხედვით, რომელზეც ხართ. ეს ასინქრონებს შენატანის ფოკუსს Meridian-ის ფოკუსთან.</string>
   <string name="typing_echo_change_visual_feedback">ფიზიკური კლავიატურის ექო: %1$s</string>
-  <string name="talkback_turn_off_title">გამორთე SandFly?</string>
+  <string name="talkback_turn_off_title">გამორთე Meridian?</string>
   <string name="talkback_turn_off_button">გამორთვა</string>
   <string name="talkback_keep_on_button">დარჩეს ჩართული</string>
   <string name="talkback_speech_bubble_label">@string/talkback_label</string>
   <string name="close_string">დახურვა</string>
-  <string name="talkback_label">SandFly</string>
+  <string name="talkback_label">Meridian</string>
     <string name="title_pref_tts_engine">ტექსტის გახმოვანების სისტემა</string>
     <string name="title_pref_system_tts_settings">სისტემის ტექსტის გახმოვანების პარამეტრები</string>
     <string name="title_selector_vertical_navigation">ვერტიკალური ნავიგაცია</string>
@@ -1237,7 +1237,7 @@
     <string name="summary_selector_switch_tts_engine">გადართვა დაყენებულ მეტყველების ძრავებს შორის</string>
     <string name="title_selector_voice_profile">ხმის პროფილი</string>
     <string name="title_pref_voice_profiles">ხმის პროფილები</string>
-    <string name="voice_profile_default">SandFly ნაგულისხმევი</string>
+    <string name="voice_profile_default">Meridian ნაგულისხმევი</string>
     <string name="voice_profile_in_use">გამოიყენება: <xliff:g id="name" example="Reading">%1$s</xliff:g></string>
     <string name="spoken_language_unavailable_with_profile">სალაპარაკო ენა მიუწვდომელია ხმოვანი პროფილის გამოყენებისას</string>
     <string name="speech_engine_unavailable_with_profile">მეტყველების მექანიზმი მიუწვდომელია ხმოვანი პროფილის გამოყენებისას</string>
@@ -1280,10 +1280,10 @@
         <item>@string/speech_stream_ring</item>
         <item>@string/speech_stream_call</item>
     </string-array>
-    <string name="battery_optimization_notification_title">ბატარეის ოპტიმიზაციამ შეიძლება SandFly შეაჩეროს</string>
-    <string name="battery_optimization_notification_text">ამ ტელეფონზე ბატარეის დამზოგმა შეიძლება ეკრანის გამორთვის შემდეგ SandFly შეაჩეროს და ის ხელახლა გაშვებამდე აღარაფერს წაიკითხავს. შეეხეთ ბატარეის ოპტიმიზაციის გასახსნელად, აირჩიეთ „ყველა აპი“, იპოვეთ SandFly და აირჩიეთ „არ მოხდეს ოპტიმიზაცია“.</string>
+    <string name="battery_optimization_notification_title">ბატარეის ოპტიმიზაციამ შეიძლება Meridian შეაჩეროს</string>
+    <string name="battery_optimization_notification_text">ამ ტელეფონზე ბატარეის დამზოგმა შეიძლება ეკრანის გამორთვის შემდეგ Meridian შეაჩეროს და ის ხელახლა გაშვებამდე აღარაფერს წაიკითხავს. შეეხეთ ბატარეის ოპტიმიზაციის გასახსნელად, აირჩიეთ „ყველა აპი“, იპოვეთ Meridian და აირჩიეთ „არ მოხდეს ოპტიმიზაცია“.</string>
     <string name="title_pref_mute_speech_while_recording">ჩუმად ჩაწერისას</string>
-    <string name="summary_pref_mute_speech_while_recording">სანამ აპი ჩაწერს ყურსასმენების გარეშე, SandFly საუბრობს მხოლოდ თქვენი ჟესტების, კლავიშებისა და აკრეფის პასუხად და ჩუმად რჩება ისეთი რაღაცეებისთვის, როგორიცაა შეტყობინებები, რათა არ ჩაიწეროს.</string>
+    <string name="summary_pref_mute_speech_while_recording">სანამ აპი ჩაწერს ყურსასმენების გარეშე, Meridian საუბრობს მხოლოდ თქვენი ჟესტების, კლავიშებისა და აკრეფის პასუხად და ჩუმად რჩება ისეთი რაღაცეებისთვის, როგორიცაა შეტყობინებები, რათა არ ჩაიწეროს.</string>
     <string name="title_pref_switch_languages">ენის შეცვლა ავტომატურად</string>
     <string name="title_pref_switch_dialects">დიალექტის ავტომატურად შეცვლა</string>
     <string name="category_collapsed">ჩაკეცილი განყოფილება</string>
@@ -1295,7 +1295,7 @@
     <string name="template_battery_level_unknown">ბატარეის დონე უცნობია</string>
     <string name="value_charger_connected">დამტენი დაკავშირებულია</string>
     <string name="title_pref_screen_announcements">ეკრანის ჩართვა და გამორთვა</string>
-    <string name="summary_pref_screen_announcements">აირჩიეთ, რას იტყვის SandFly ეკრანის გამორთვის ან ჩართვისას და როცა ტელეფონი განბლოკილია</string>
+    <string name="summary_pref_screen_announcements">აირჩიეთ, რას იტყვის Meridian ეკრანის გამორთვის ან ჩართვისას და როცა ტელეფონი განბლოკილია</string>
     <string name="title_screen_announcements_screen_off">როცა ეკრანი გამოირთვება</string>
     <string name="title_screen_announcements_screen_on">როცა ეკრანი ჩაირთვება</string>
     <string name="title_screen_announcements_unlock">როცა ტელეფონი განიბლოკება</string>
@@ -1310,7 +1310,7 @@
     <string name="title_pref_navigation">ნავიგაცია</string>
     <string name="title_pref_category_more">მეტი</string>
     <string name="title_pref_reserve_vibration_watch_gestures">ჟესტების გამოყოფა Vibration Watch-ისთვის</string>
-    <string name="summary_pref_reserve_vibration_watch_gestures">SandFly აღარ ამუშავებს ორი თითით ერთჯერად და ორმაგ შეხებას, რომ Samsung Vibration Watch-მა შეძლოს მათი გამოყენება. ჩართეთ Vibration Watch საათის მისაწვდომობის პარამეტრებში.</string>
+    <string name="summary_pref_reserve_vibration_watch_gestures">Meridian აღარ ამუშავებს ორი თითით ერთჯერად და ორმაგ შეხებას, რომ Samsung Vibration Watch-მა შეძლოს მათი გამოყენება. ჩართეთ Vibration Watch საათის მისაწვდომობის პარამეტრებში.</string>
     <string name="shortcut_reserved_for_vibration_watch">დაჯავშნილია Vibration Watch-ისთვის გაფართოებულ პარამეტრებში</string>
     <string name="title_pref_speakerphone_away_from_ear">დინამიკი ყურს მოშორებით</string>
     <string name="summary_pref_speakerphone_away_from_ear">ზარის დროს ტელეფონის ყურიდან მოშორებისას ირთვება დინამიკი, ხოლო ყურთან კვლავ მიტანისას — საუბრის დინამიკი.</string>
@@ -1324,10 +1324,10 @@
     <string name="phonetic_letters_mode_instead_of_letter">ასოს ნაცვლად, მაგ. „ჰაერი“</string>
     <string name="title_pref_emoji_speech">Emoji</string>
     <string name="emoji_speech_engine">კითხულობს მეტყველების ძრავა</string>
-    <string name="emoji_speech_names">კითხულობს SandFly</string>
+    <string name="emoji_speech_names">კითხულობს Meridian</string>
     <string name="emoji_speech_none">არცერთი</string>
     <string name="summary_selector_menu_emoji">emoji-ს წაკითხვის წესის შეცვლა</string>
-    <string name="emoji_speech_state">Emoji: <xliff:g example="Read by SandFly" id="state">%1$s</xliff:g></string>
+    <string name="emoji_speech_state">Emoji: <xliff:g example="Read by Meridian" id="state">%1$s</xliff:g></string>
     <string name="title_pref_emoji_repeat_count">განმეორებადი emoji-ების დათვლა</string>
     <string name="emoji_repeat_count_off">გამორთული</string>
     <string name="emoji_repeat_count_2">2 ან მეტი</string>
@@ -1346,11 +1346,11 @@
     <string name="summary_pref_speak_volume_changes">ხმის ღილაკების დაჭერის შემდეგ ამბობს ხმის ახალ დონეს</string>
     <string name="title_pref_speak_notifications">შეტყობინებების წარმოთქმა</string>
     <string name="summary_pref_speak_notifications">ახალ შეტყობინებებს ხმამაღლა კითხულობს მიღებისას. შემომავალი ზარები ყოველთვის იკითხება.</string>
-    <string name="title_pref_notification_list">SandFly-ის შეტყობინებების სიის გამოყენება</string>
+    <string name="title_pref_notification_list">Meridian-ის შეტყობინებების სიის გამოყენება</string>
     <string name="title_pref_notification_parts">შეტყობინების დეტალები</string>
     <string name="title_pref_play_installer">Google Play-დან დაინსტალირებულად ჩვენება</string>
-    <string name="summary_pref_play_installer">სხვა აპებს ატყობინებს, რომ SandFly Google Play-დან არის დაინსტალირებული. ზოგიერთი აპი, მაგალითად ზოგიერთი საბანკო აპი, თიშავს სხვა წყაროდან დაინსტალირებულ მისაწვდომობის სერვისებს. საჭიროებს Shizuku-ს და ცვლის მხოლოდ იმას, რასაც აპები SandFly-ის წყაროს შესახებ იგებენ.</string>
-    <string name="summary_pref_play_installer_pending">ჩართულია, მაგრამ Google Play ჯერ არ არის ჩაწერილი, როგორც ინსტალერი. SandFly აყენებს მას, როცა Shizuku ხელმისაწვდომია.</string>
+    <string name="summary_pref_play_installer">სხვა აპებს ატყობინებს, რომ Meridian Google Play-დან არის დაინსტალირებული. ზოგიერთი აპი, მაგალითად ზოგიერთი საბანკო აპი, თიშავს სხვა წყაროდან დაინსტალირებულ მისაწვდომობის სერვისებს. საჭიროებს Shizuku-ს და ცვლის მხოლოდ იმას, რასაც აპები Meridian-ის წყაროს შესახებ იგებენ.</string>
+    <string name="summary_pref_play_installer_pending">ჩართულია, მაგრამ Google Play ჯერ არ არის ჩაწერილი, როგორც ინსტალერი. Meridian აყენებს მას, როცა Shizuku ხელმისაწვდომია.</string>
     <string name="notification_part_title">სათაური</string>
     <string name="notification_part_text">ტექსტი</string>
     <string name="notification_part_app">აპის სახელი</string>
@@ -1376,7 +1376,7 @@
         <item quantity="one">%d შეტყობინება</item>
         <item quantity="other">%d შეტყობინება</item>
     </plurals>
-    <string name="title_pref_quick_settings">SandFly-ის სწრაფი პარამეტრების გამოყენება</string>
+    <string name="title_pref_quick_settings">Meridian-ის სწრაფი პარამეტრების გამოყენება</string>
     <string name="title_pref_quick_settings_items">სწრაფი პარამეტრების პანელი</string>
     <string name="quick_settings_title">სწრაფი პარამეტრები</string>
     <string name="quick_settings_wifi">Wi-Fi</string>
@@ -1463,7 +1463,7 @@
     <string name="keycombo_menu_other_toggle_browse_mode_extra">დათვალიერების რეჟიმის ჩართვის ან გამორთვის კიდევ ერთი მალსახმობი</string>
     <string name="title_pref_vibration_strength">ვიბრაციის სიძლიერე</string>
     <string name="title_pref_audio_output_device">აუდიო გამომავალი მოწყობილობა</string>
-    <string name="dialog_title_audio_output_device">აირჩიეთ, სად დაუკრას SandFly-ის ხმა</string>
+    <string name="dialog_title_audio_output_device">აირჩიეთ, სად დაუკრას Meridian-ის ხმა</string>
     <string name="value_audio_output_device_default">სისტემის ნაგულისხმევი</string>
     <string name="value_audio_output_device_speaker">ტელეფონის სპიკერი</string>
     <string name="value_audio_output_device_bluetooth_or_wired">დაკავშირებული Bluetooth ან სადენიანი მოწყობილობა</string>
@@ -1476,9 +1476,9 @@
     <string name="title_pref_speaker_devices">ტელეფონის დინამიკი ამ მოწყობილობებით</string>
     <string name="summary_pref_speaker_devices_none">არცერთი</string>
     <string name="summary_pref_speaker_devices_no_devices">ჯერ არ არის დაკავშირებული Bluetooth ან სადენიანი მოწყობილობები</string>
-    <string name="pref_reduce_window_delay_summary">SandFly უფრო სწრაფად კითხულობს ახალ ეკრანებს, როდესაც ანიმაციები გამორთულია. ეს გამორთავს ანიმაციებს მთელი ტელეფონისთვის.</string>
+    <string name="pref_reduce_window_delay_summary">Meridian უფრო სწრაფად კითხულობს ახალ ეკრანებს, როდესაც ანიმაციები გამორთულია. ეს გამორთავს ანიმაციებს მთელი ტელეფონისთვის.</string>
     <string name="dialog_message_detailed_ai_description">არჩეული სურათები აღსაწერად იგზავნება Google-ის Gemini API-ში. როცა „მოწყობილობაზე AI“ ჩართულია, ისინი ამ ტელეფონზე აღიწერება და არ იგზავნება.\n\nუფასო API გასაღების შემთხვევაში Google-ს შეუძლია შეინახოს მიღებული მონაცემები, გამოიყენოს ისინი თავისი პროდუქტების გასაუმჯობესებლად და მისცეს ადამიანებს მათი გადახედვის საშუალება. გენერაციული AI ექსპერიმენტულია, ამიტომ შეცდომებს დაუშვებს. მოქმედებს <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g>.</string>
-    <string name="dialog_message_detailed_ai_promotion">სურათების დეტალურ აღწერებს გენერაციული AI ქმნის. არჩეული სურათები აღსაწერად იგზავნება Google-ის Gemini API-ში. როცა „მოწყობილობაზე AI“ ჩართულია, ისინი ამ ტელეფონზე აღიწერება და არ იგზავნება.\n\nუფასო API გასაღების შემთხვევაში Google-ს შეუძლია შეინახოს მიღებული მონაცემები, გამოიყენოს ისინი თავისი პროდუქტების გასაუმჯობესებლად და მისცეს ადამიანებს მათი გადახედვის საშუალება. გენერაციული AI ექსპერიმენტულია, ამიტომ შეცდომებს დაუშვებს. სურათების დეტალური აღწერების გამორთვა ნებისმიერ დროს შეგიძლიათ SandFly-ის პარამეტრებში.\n\nმოქმედებს <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g>.</string>
+    <string name="dialog_message_detailed_ai_promotion">სურათების დეტალურ აღწერებს გენერაციული AI ქმნის. არჩეული სურათები აღსაწერად იგზავნება Google-ის Gemini API-ში. როცა „მოწყობილობაზე AI“ ჩართულია, ისინი ამ ტელეფონზე აღიწერება და არ იგზავნება.\n\nუფასო API გასაღების შემთხვევაში Google-ს შეუძლია შეინახოს მიღებული მონაცემები, გამოიყენოს ისინი თავისი პროდუქტების გასაუმჯობესებლად და მისცეს ადამიანებს მათი გადახედვის საშუალება. გენერაციული AI ექსპერიმენტულია, ამიტომ შეცდომებს დაუშვებს. სურათების დეტალური აღწერების გამორთვა ნებისმიერ დროს შეგიძლიათ Meridian-ის პარამეტრებში.\n\nმოქმედებს <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g>.</string>
     <string name="dialog_message_screen_overview_promotion">ეკრანის სკრინშოტი აღსაწერად იგზავნება Google-ის Gemini API-ში, რასაც რამდენიმე წამი სჭირდება. როცა „მოწყობილობაზე AI“ ჩართულია, ის ამ ტელეფონზე აღიწერება და არ იგზავნება.\n\nუფასო API გასაღების შემთხვევაში Google-ს შეუძლია შეინახოს მიღებული მონაცემები, გამოიყენოს ისინი თავისი პროდუქტების გასაუმჯობესებლად და მისცეს ადამიანებს მათი გადახედვის საშუალება. გენერაციული AI ექსპერიმენტულია, ამიტომ შეცდომებს დაუშვებს. მოქმედებს <xliff:g id="Gemini API terms" example="Gemini API Additional Terms of Service">%1$s</xliff:g>.</string>
     <string name="shortcut_title_open_app">აპის გახსნა</string>
     <string name="shortcut_open_app">გახსნა <xliff:g id="app_name" example="Gmail">%1$s</xliff:g></string>
@@ -1512,7 +1512,7 @@
     <string name="value_rotor_step_45">45 გრადუსი</string>
     <string name="value_rotor_step_60">60 გრადუსი</string>
     <string name="title_pref_low_latency_audio">დაბალი შეყოვნების აუდიო</string>
-    <string name="summary_pref_low_latency_audio">SandFly-ის ხმებსა და მეტყველებას ტელეფონის უსწრაფესი აუდიო გზით უკრავს, რომ ისინი უფრო ადრე გაიგოთ. გამორთეთ, თუ მეტყველება ან ხმები წყდება ან არასწორად ჟღერს.</string>
+    <string name="summary_pref_low_latency_audio">Meridian-ის ხმებსა და მეტყველებას ტელეფონის უსწრაფესი აუდიო გზით უკრავს, რომ ისინი უფრო ადრე გაიგოთ. გამორთეთ, თუ მეტყველება ან ხმები წყდება ან არასწორად ჟღერს.</string>
     <string name="value_focus_delay_200ms_default">0.2 წამი (ნაგულისხმევი)</string>
     <string name="value_focus_delay_300ms">0.3 წამი</string>
     <string name="title_pref_lift_to_activate">აწიეთ გასააქტიურებლად</string>
@@ -1524,12 +1524,12 @@
     <string name="title_pref_wrap_around">ციკლური გადასვლა</string>
     <string name="summary_pref_wrap_around">ბოლო ელემენტის შემდეგ გადაფურცვლა პირველზე გადადის, ხოლო პირველის წინ — ბოლოზე. გამორთვისას ამის ნაცვლად ბოლოს ხმა ისმის.</string>
     <string name="title_pref_fix_stuck_touch_exploration">ჩარჩენილი შეხებით გამოკვლევის გასწორება</string>
-    <string name="summary_pref_fix_stuck_touch_exploration_no_dump">DUMP ნებართვის გარეშე SandFly-ს მხოლოდ იმის თქმა შეუძლია, რომ შეხებით დათვალიერება შესაძლოა შეფერხდა. გამოსასწორებლად გაუშვით: adb shell pm grant <xliff:g id="package" example="fyi.quin.backtalk">%1$s</xliff:g> android.permission.DUMP</string>
+    <string name="summary_pref_fix_stuck_touch_exploration_no_dump">DUMP ნებართვის გარეშე Meridian-ს მხოლოდ იმის თქმა შეუძლია, რომ შეხებით დათვალიერება შესაძლოა შეფერხდა. გამოსასწორებლად გაუშვით: adb shell pm grant <xliff:g id="package" example="fyi.quin.backtalk">%1$s</xliff:g> android.permission.DUMP</string>
     <string name="stuck_touch_exploration_fixing">შეხებით შესწავლის გამოსწორება</string>
     <string name="stuck_touch_exploration_fixed">შეხებით შესწავლა გამოსწორდა</string>
     <string name="stuck_touch_exploration_not_fixed">შეხებით კვლევა ჯერ კიდევ შეჩერებულია. გადატვირთეთ ტელეფონი მის გამოსასწორებლად.</string>
     <string name="stuck_touch_exploration_restart">შეხებით დათვალიერება შეიძლება შეფერხდეს. გადატვირთეთ ტელეფონი მის გამოსასწორებლად.</string>
-    <string name="stuck_touch_exploration_grant_dump">შეხებით დათვალიერება შეიძლება შეფერხდეს. გადატვირთეთ ტელეფონი მის გამოსასწორებლად, ან მიეცით SandFly DUMP ნებართვა ADB-ით, რათა შეძლოს მისი გამოსწორება.</string>
+    <string name="stuck_touch_exploration_grant_dump">შეხებით დათვალიერება შეიძლება შეფერხდეს. გადატვირთეთ ტელეფონი მის გამოსასწორებლად, ან მიეცით Meridian DUMP ნებართვა ADB-ით, რათა შეძლოს მისი გამოსწორება.</string>
     <string name="title_pref_window_names">ფანჯრების სახელები</string>
     <string name="window_names_always">ყოველთვის</string>
     <string name="window_names_until_first_item">ყოველთვის, წყდება პირველ ელემენტზე</string>
@@ -1565,7 +1565,7 @@
     <string name="template_list_position">პოზიცია <xliff:g id="position" example="2">%1$d</xliff:g> <xliff:g id="count" example="3">%2$d</xliff:g>-დან</string>
     <string name="template_item_details_order_picked_up">აღებულია: <xliff:g id="detail" example="Name">%1$s</xliff:g>. <xliff:g id="position" example="Position 1 of 3">%2$s</xliff:g></string>
     <string name="template_item_details_order_dropped">ჩაგდებულია: <xliff:g id="detail" example="Name">%1$s</xliff:g>. <xliff:g id="position" example="Position 2 of 3">%2$s</xliff:g></string>
-    <string name="item_details_order_footer">SandFly ელემენტის დეტალებს ამ თანმიმდევრობით ამბობს. შესაცვლელად ხანგრძლივად შეეხეთ დეტალს და გადაიტანეთ ზემოთ ან ქვემოთ. როცა SandFly ჩართულია, ორმაგად შეეხეთ, დააყოვნეთ და გადაიტანეთ. შეგიძლიათ ასევე გამოიყენოთ მოქმედებები „ზევით გადატანა“ და „ქვევით გადატანა“.</string>
+    <string name="item_details_order_footer">Meridian ელემენტის დეტალებს ამ თანმიმდევრობით ამბობს. შესაცვლელად ხანგრძლივად შეეხეთ დეტალს და გადაიტანეთ ზემოთ ან ქვემოთ. როცა Meridian ჩართულია, ორმაგად შეეხეთ, დააყოვნეთ და გადაიტანეთ. შეგიძლიათ ასევე გამოიყენოთ მოქმედებები „ზევით გადატანა“ და „ქვევით გადატანა“.</string>
     <string name="title_pref_speak_items_before_scroll">ელემენტების წარმოთქმა, სანამ ხედში გადაინაცვლებენ</string>
     <string name="gemini_error_api_key">Gemini-მ არ მიიღო API გასაღები. შეამოწმეთ გასაღები ავტომატური აღწერების პარამეტრებში.</string>
     <string name="gemini_error_quota">თქვენი Gemini API გასაღების გამოყენების ლიმიტი მიღწეულია. სცადეთ მოგვიანებით.</string>
@@ -1605,5 +1605,5 @@
     <string name="settings_export_done">პარამეტრები ექსპორტირებულია. API გასაღებები არ შედის</string>
     <string name="settings_export_failed">პარამეტრების ექსპორტი ვერ მოხერხდა</string>
     <string name="settings_import_done">პარამეტრები იმპორტირებულია</string>
-    <string name="settings_import_failed">ეს ფაილი არ არის SandFly ან Backtalk პარამეტრების ფაილი, ან მისი წაკითხვა შეუძლებელია</string>
+    <string name="settings_import_failed">ეს ფაილი არ არის Meridian ან Backtalk პარამეტრების ფაილი, ან მისი წაკითხვა შეუძლებელია</string>
 </resources>

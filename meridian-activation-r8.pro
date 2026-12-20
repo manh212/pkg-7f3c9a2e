@@ -55,12 +55,8 @@
     public <init>();
 }
 
-# Preserve AIDL Binder interfaces, LuaJava JFunction callbacks, Parcelable, Enum, and Gson models.
 -keep class * implements android.os.IInterface {
     *;
-}
--keepclassmembers class * implements party.iroiro.luajava.JFunction {
-    public int __call(party.iroiro.luajava.Lua);
 }
 -keepclassmembers class * implements android.os.Parcelable {
     public static final ** CREATOR;
@@ -86,8 +82,6 @@
 -keep class org.opencv.** { *; }
 -keep class org.tensorflow.lite.** { *; }
 -keep class com.k2fsa.sherpa.** { *; }
--keep class party.iroiro.luajava.** { *; }
--keep class org.luaj.** { *; }
 -keep class com.google.mlkit.** { *; }
 -keep class com.google.firebase.components.** { *; }
 -keep class com.google.firebase.encoders.** { *; }
@@ -120,8 +114,6 @@
 -dontwarn java.lang.invoke.MethodHandleProxies
 -dontwarn javax.script.ScriptEngine
 -dontwarn javax.script.ScriptEngineManager
--dontwarn org.luaj.**
--dontwarn party.iroiro.luajava.**
 -dontwarn ai.onnxruntime.**
 -dontwarn com.googlecode.tesseract.**
 -dontwarn com.googlecode.leptonica.**

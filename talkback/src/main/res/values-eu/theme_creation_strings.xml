@@ -8,7 +8,7 @@
     <string name="theme_create_name_required">Idatzi izen bat.</string>
     <string name="theme_create_duplicate">Badago izen hori duen gai bat. Aukeratu beste izen bat.</string>
     <string name="theme_create_save">Gorde</string>
-    <string name="theme_create_save_failed">SandFly-ek ezin izan du gorde gaia.</string>
+    <string name="theme_create_save_failed">Meridian-ek ezin izan du gorde gaia.</string>
     <string name="theme_create_discard_title">Gai hau baztertu nahi duzu?</string>
     <string name="theme_create_discard">Baztertu</string>
     <string name="theme_create_keep_editing">Jarraitu editatzen</string>

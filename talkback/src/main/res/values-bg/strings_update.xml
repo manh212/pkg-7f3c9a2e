@@ -5,18 +5,18 @@
     <string name="title_pref_auto_update_check">Автоматична проверка за актуализации</string>
     <string name="summary_pref_auto_update_check">Проверка веднъж дневно и показване на известие, когато е налице нова компилация</string>
     <string name="title_pref_dev_builds">Компилации за разработка</string>
-    <string name="update_notification_title">Налице е актуализация на SandFly</string>
+    <string name="update_notification_title">Налице е актуализация на Meridian</string>
     <string name="update_notification_text">Компилация <xliff:g id="build" example="97">%1$d</xliff:g>. Докоснете за инсталиране.</string>
-    <string name="update_dialog_title">Налице е компилация <xliff:g id="build" example="97">%1$d</xliff:g> на SandFly</string>
+    <string name="update_dialog_title">Налице е компилация <xliff:g id="build" example="97">%1$d</xliff:g> на Meridian</string>
     <string name="update_dialog_install">Инсталиране</string>
     <string name="update_checking">Проверява се за актуализации</string>
-    <string name="update_up_to_date">SandFly е актуален</string>
+    <string name="update_up_to_date">Meridian е актуален</string>
     <string name="update_check_failed">Проверката за актуализации не бе успешна</string>
     <string name="update_downloading">Актуализацията се изтегля</string>
     <string name="update_install_failed">Актуализацията не можа да бъде инсталирана</string>
     <string name="update_install_canceled">Актуализацията е отменена</string>
-    <string name="update_allow_install">Разрешете на SandFly да инсталира приложения, след което опитайте актуализацията отново</string>
+    <string name="update_allow_install">Разрешете на Meridian да инсталира приложения, след което опитайте актуализацията отново</string>
     <string name="update_already_downloading">Актуализацията вече се изтегля</string>
-    <string name="update_ready_title">Актуализацията на SandFly е изтеглена</string>
+    <string name="update_ready_title">Актуализацията на Meridian е изтеглена</string>
     <string name="update_ready_text">Докоснете за инсталиране.</string>
 </resources>

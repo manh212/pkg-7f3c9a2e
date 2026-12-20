@@ -37,7 +37,7 @@
     <string name="notification_private_format_message">Falado no lugar do conteúdo de uma notificação privada. Espaços reservados: {app}, {category} e {time}.</string>
     <string name="notification_category_voice">Voz</string>
     <string name="notification_voice_title">Voz</string>
-    <string name="notification_voice_sandfly">Voz do SandFly</string>
+    <string name="notification_voice_sandfly">Voz do Meridian</string>
     <string name="notification_detect_language_title">Detectar idioma</string>
     <string name="notification_detect_language_summary">Fala cada notificação no idioma em que ela está escrita. Requer “Alternar idioma automaticamente” em Conversão de texto em voz.</string>
     <string name="notification_sound_before_title">Som antes das notificações</string>
@@ -117,7 +117,7 @@
     <string name="notification_summary_newest_first_title">O mais novo primeiro</string>
     <string name="notification_summary_name_title">Seu nome</string>
     <string name="notification_summary_gap_title">Pausa entre notificações</string>
-    <string name="notification_summary_needs_sandfly">Ative SandFly para ler as notificações</string>
+    <string name="notification_summary_needs_sandfly">Ative Meridian para ler as notificações</string>
     <string name="notification_summary_no_access">O acesso às notificações está desativado</string>
     <string name="notification_summary_morning">Bom dia.</string>
     <string name="notification_summary_afternoon">Boa tarde.</string>
@@ -246,7 +246,7 @@
     <string name="notification_time_end">Até</string>
     <string name="notification_time_days">Dias</string>
     <string name="notification_time_range"><xliff:g id="start" example="22:00">%1$s</xliff:g> a <xliff:g id="end" example="07:00">%2$s</xliff:g></string>
-    <string name="notification_permission_needed">SandFly precisa dessa permissão para esta condição</string>
+    <string name="notification_permission_needed">Meridian precisa dessa permissão para esta condição</string>
     <string name="notification_cond_bluetooth"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> está conectado</string>
     <string name="notification_cond_bluetooth_not"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> não está conectado</string>
     <string name="notification_cond_bluetooth_any">Um dispositivo de áudio Bluetooth está conectado</string>
@@ -291,13 +291,13 @@
     <string name="notification_action_always_read">ler mesmo durante horas tranquilas e outros momentos em que as notificações não são lidas</string>
     <string name="notification_action_voice">ler com um perfil de voz</string>
     <string name="notification_action_voice_value">ler com <xliff:g id="profile" example="DECtalk">%1$s</xliff:g></string>
-    <string name="notification_action_voice_sandfly">ler com a voz do SandFly</string>
+    <string name="notification_action_voice_sandfly">ler com a voz do Meridian</string>
     <string name="notification_voice_removed">Perfil de voz removido</string>
     <string name="notification_action_format_value">usar o formato de fala <xliff:g id="format" example="{app}: {title}">%1$s</xliff:g></string>
     <string name="notification_action_max_words_value">ler até <xliff:g id="words" example="10 words">%1$s</xliff:g></string>
     <string name="notification_off">Desativado</string>
     <string name="notification_on">Ativado</string>
-    <string name="notification_never_again">Até o SandFly reiniciar</string>
+    <string name="notification_never_again">Até o Meridian reiniciar</string>
     <string name="notification_percent"><xliff:g id="percent" example="100">%1$d</xliff:g>%%</string>
     <string name="notification_speech_tile_label">Leitura de notificações</string>
     <string name="notification_speech_now_on">Leitura de notificações ativada</string>
@@ -308,8 +308,8 @@
     <string name="shortcut_read_last_notification">Ler novamente a última notificação</string>
     <string name="shortcut_stop_notification">Parar a leitura da notificação</string>
     <string name="notification_test_posting">Uma notificação de teste chegará em 5 segundos</string>
-    <string name="notification_test_not_allowed">Primeiro permita que o SandFly mostre notificações</string>
-    <string name="notification_test_content_title">Teste do SandFly</string>
+    <string name="notification_test_not_allowed">Primeiro permita que o Meridian mostre notificações</string>
+    <string name="notification_test_content_title">Teste do Meridian</string>
     <string name="notification_test_content_text">Esta é uma notificação de teste, lida de acordo com suas configurações de notificação. 123456</string>
     <string name="notification_automation_on">Ativar a leitura de notificações</string>
     <string name="notification_automation_off">Desativar a leitura de notificações</string>

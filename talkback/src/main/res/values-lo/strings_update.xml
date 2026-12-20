@@ -5,18 +5,18 @@
     <string name="title_pref_auto_update_check">ກວດສອບການອັບເດດໂດຍອັດຕະໂນມັດ</string>
     <string name="summary_pref_auto_update_check">ກວດສອບມື້ລະເທື່ອ ແລະ ສະແດງການແຈ້ງເຕືອນເມື່ອມີເວີຊັນໃໝ່</string>
     <string name="title_pref_dev_builds">ເວີຊັນພັດທະນາ</string>
-    <string name="update_notification_title">SandFly ມີອັບເດດ</string>
+    <string name="update_notification_title">Meridian ມີອັບເດດ</string>
     <string name="update_notification_text">ບິວ <xliff:g id="build" example="97">%1$d</xliff:g>. ແຕະເພື່ອຕິດຕັ້ງ.</string>
-    <string name="update_dialog_title">ມີ SandFly ບິວ <xliff:g id="build" example="97">%1$d</xliff:g> ແລ້ວ</string>
+    <string name="update_dialog_title">ມີ Meridian ບິວ <xliff:g id="build" example="97">%1$d</xliff:g> ແລ້ວ</string>
     <string name="update_dialog_install">ຕິດຕັ້ງ</string>
     <string name="update_checking">ກຳລັງກວດສອບການອັບເດດ</string>
-    <string name="update_up_to_date">SandFly ເປັນເວີຊັນລ່າສຸດແລ້ວ</string>
+    <string name="update_up_to_date">Meridian ເປັນເວີຊັນລ່າສຸດແລ້ວ</string>
     <string name="update_check_failed">ບໍ່ສາມາດກວດສອບການອັບເດດໄດ້</string>
     <string name="update_downloading">ກຳລັງດາວໂຫລດອັບເດດ</string>
     <string name="update_already_downloading">ການອັບເດດກຳລັງດາວໂຫຼດຢູ່ແລ້ວ</string>
-    <string name="update_ready_title">ດາວໂຫລດອັບເດດ SandFly ແລ້ວ</string>
+    <string name="update_ready_title">ດາວໂຫລດອັບເດດ Meridian ແລ້ວ</string>
     <string name="update_ready_text">ແຕະເພື່ອຕິດຕັ້ງ.</string>
     <string name="update_install_failed">ບໍ່ສາມາດຕິດຕັ້ງການອັບເດດໄດ້</string>
     <string name="update_install_canceled">ຍົກເລີກການອັບເດດແລ້ວ</string>
-    <string name="update_allow_install">ອະນຸຍາດໃຫ້ SandFly ຕິດຕັ້ງແອັບ, ຈາກນັ້ນລອງອັບເດດອີກຄັ້ງ</string>
+    <string name="update_allow_install">ອະນຸຍາດໃຫ້ Meridian ຕິດຕັ້ງແອັບ, ຈາກນັ້ນລອງອັບເດດອີກຄັ້ງ</string>
 </resources>

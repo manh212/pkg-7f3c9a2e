@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -163,7 +163,7 @@ abstract class NotificationXmlFragment(@XmlRes xml: Int, @StringRes private val 
     }
   }
 
-  /** Lists SandFly's voice and the voice profiles, by name, to read notifications with. */
+  /** Lists Meridian's voice and the voice profiles, by name, to read notifications with. */
   private fun setUpVoices(preference: ListPreference) {
     val names =
       VoiceProfiles.names(prefs, getString(R.string.voice_profile_default)) {
@@ -326,7 +326,7 @@ abstract class NotificationXmlFragment(@XmlRes xml: Int, @StringRes private val 
       return DateFormat.getTimeFormat(context).format(calendar.time)
     }
 
-    /** Opens the system setting where the user gives SandFly notification access. */
+    /** Opens the system setting where the user gives Meridian notification access. */
     fun openAccessSettings(context: Context) {
       val component = ComponentName(context, NotificationListService::class.java)
       val intents =

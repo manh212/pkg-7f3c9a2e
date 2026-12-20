@@ -37,7 +37,7 @@
     <string name="notification_private_format_message">พูดแทนเนื้อหาของการแจ้งเตือนส่วนตัว ตัวยึด: {app}, {category} และ {time}</string>
     <string name="notification_category_voice">เสียง</string>
     <string name="notification_voice_title">เสียง</string>
-    <string name="notification_voice_sandfly">เสียงของ SandFly</string>
+    <string name="notification_voice_sandfly">เสียงของ Meridian</string>
     <string name="notification_detect_language_title">ตรวจจับภาษา</string>
     <string name="notification_detect_language_summary">พูดการแจ้งเตือนแต่ละรายการด้วยภาษาที่ใช้เขียน ต้องเปิด “สลับภาษาโดยอัตโนมัติ” ใน การอ่านออกเสียงข้อความ</string>
     <string name="notification_sound_before_title">เสียงก่อนการแจ้งเตือน</string>
@@ -117,7 +117,7 @@
     <string name="notification_summary_newest_first_title">ใหม่ล่าสุดก่อน</string>
     <string name="notification_summary_name_title">ชื่อของคุณ</string>
     <string name="notification_summary_gap_title">การหยุดระหว่างการแจ้งเตือน</string>
-    <string name="notification_summary_needs_sandfly">เปิด SandFly เพื่ออ่านการแจ้งเตือน</string>
+    <string name="notification_summary_needs_sandfly">เปิด Meridian เพื่ออ่านการแจ้งเตือน</string>
     <string name="notification_summary_no_access">การเข้าถึงการแจ้งเตือนปิดอยู่</string>
     <string name="notification_summary_morning">สวัสดีตอนเช้า.</string>
     <string name="notification_summary_afternoon">สวัสดีตอนบ่าย.</string>
@@ -246,7 +246,7 @@
     <string name="notification_time_end">ถึง</string>
     <string name="notification_time_days">วัน</string>
     <string name="notification_time_range"><xliff:g id="start" example="22:00">%1$s</xliff:g> ถึง <xliff:g id="end" example="07:00">%2$s</xliff:g></string>
-    <string name="notification_permission_needed">SandFly ต้องใช้สิทธิ์นั้นสำหรับเงื่อนไขนี้</string>
+    <string name="notification_permission_needed">Meridian ต้องใช้สิทธิ์นั้นสำหรับเงื่อนไขนี้</string>
     <string name="notification_cond_bluetooth"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> เชื่อมต่อแล้ว</string>
     <string name="notification_cond_bluetooth_not"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> ไม่ได้เชื่อมต่อ</string>
     <string name="notification_cond_bluetooth_any">เชื่อมต่ออุปกรณ์เสียง Bluetooth แล้ว</string>
@@ -291,13 +291,13 @@
     <string name="notification_action_always_read">อ่านแม้ในช่วงเวลาเงียบและเวลาอื่นที่ไม่อ่านการแจ้งเตือน</string>
     <string name="notification_action_voice">อ่านด้วยโปรไฟล์เสียง</string>
     <string name="notification_action_voice_value">อ่านด้วย <xliff:g id="profile" example="DECtalk">%1$s</xliff:g></string>
-    <string name="notification_action_voice_sandfly">อ่านด้วยเสียงของ SandFly</string>
+    <string name="notification_action_voice_sandfly">อ่านด้วยเสียงของ Meridian</string>
     <string name="notification_voice_removed">โปรไฟล์เสียงที่ถูกลบออก</string>
     <string name="notification_action_format_value">ใช้รูปแบบเสียงพูด <xliff:g id="format" example="{app}: {title}">%1$s</xliff:g></string>
     <string name="notification_action_max_words_value">อ่านไม่เกิน <xliff:g id="words" example="10 words">%1$s</xliff:g></string>
     <string name="notification_off">ปิด</string>
     <string name="notification_on">เปิด</string>
-    <string name="notification_never_again">จนกระทั่ง SandFly รีสตาร์ท</string>
+    <string name="notification_never_again">จนกระทั่ง Meridian รีสตาร์ท</string>
     <string name="notification_percent"><xliff:g id="percent" example="100">%1$d</xliff:g>%%</string>
     <string name="notification_speech_tile_label">การอ่านออกเสียงการแจ้งเตือน</string>
     <string name="notification_speech_now_on">เปิดใช้งานการอ่านออกเสียงการแจ้งเตือนแล้ว</string>
@@ -308,8 +308,8 @@
     <string name="shortcut_read_last_notification">อ่านการแจ้งเตือนครั้งล่าสุดอีกครั้ง</string>
     <string name="shortcut_stop_notification">หยุดอ่านการแจ้งเตือน</string>
     <string name="notification_test_posting">การแจ้งเตือนทดสอบจะแสดงใน 5 วินาที</string>
-    <string name="notification_test_not_allowed">อนุญาตให้ SandFly แสดงการแจ้งเตือนก่อน</string>
-    <string name="notification_test_content_title">การทดสอบ SandFly</string>
+    <string name="notification_test_not_allowed">อนุญาตให้ Meridian แสดงการแจ้งเตือนก่อน</string>
+    <string name="notification_test_content_title">การทดสอบ Meridian</string>
     <string name="notification_test_content_text">นี่คือการแจ้งเตือนทดสอบ ซึ่งอ่านตามการตั้งค่าการแจ้งเตือนของคุณ 123456</string>
     <string name="notification_automation_on">เปิดการอ่านการแจ้งเตือน</string>
     <string name="notification_automation_off">ปิดการอ่านการแจ้งเตือน</string>

@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -106,12 +106,12 @@ data class MediaState(
 )
 
 /**
- * Reads and changes SandFly's own quick settings controls. Android lets apps change volumes,
+ * Reads and changes Meridian's own quick settings controls. Android lets apps change volumes,
  * brightness, the flashlight, the ringer and Do Not Disturb themselves, and with permissions that
- * SandFly gives itself through Shizuku, system and secure settings such as auto-rotate, night
+ * Meridian gives itself through Shizuku, system and secure settings such as auto-rotate, night
  * light and color inversion. Wi-Fi, Bluetooth and the other radios, battery saver, dark theme,
  * data saver and the microphone and camera switches can only be changed by the system and the
- * shell, so SandFly changes them through Shizuku, and without it opens the system's settings.
+ * shell, so Meridian changes them through Shizuku, and without it opens the system's settings.
  *
  * Everything here runs on the main thread.
  */
@@ -283,7 +283,7 @@ class QuickControls(private val context: Context) {
     try {
       mediaSessions?.addOnActiveSessionsChangedListener(sessionsListener, listenerComponent, handler)
     } catch (e: SecurityException) {
-      // Without notification access, SandFly can't see media sessions.
+      // Without notification access, Meridian can't see media sessions.
     }
   }
 
@@ -300,11 +300,11 @@ class QuickControls(private val context: Context) {
     mediaController = null
   }
 
-  /** Whether SandFly changes a switch through Shizuku. */
+  /** Whether Meridian changes a switch through Shizuku. */
   fun usesShizuku(control: QuickControl): Boolean = control in COMMANDS
 
   /**
-   * Reads the switches that only the shell can read, which needs Shizuku to allow SandFly
+   * Reads the switches that only the shell can read, which needs Shizuku to allow Meridian
    * already, then calls [onDone] if the panel is still open.
    */
   fun readShellState(onDone: () -> Unit) {
@@ -616,7 +616,7 @@ class QuickControls(private val context: Context) {
     }
 
   /**
-   * The modes SandFly can set: Vibrate needs a vibrator, and Mute needs Do Not Disturb access,
+   * The modes Meridian can set: Vibrate needs a vibrator, and Mute needs Do Not Disturb access,
    * which notification access includes.
    */
   private fun soundModes(): List<SoundMode> =
@@ -710,7 +710,7 @@ class QuickControls(private val context: Context) {
 
   /**
    * The media that plays, or played last: the playing session if there is one, and otherwise the
-   * one Android ranks first. Null when nothing has a session, and when SandFly doesn't have
+   * one Android ranks first. Null when nothing has a session, and when Meridian doesn't have
    * notification access, without which Android doesn't show sessions.
    */
   fun media(): MediaState? {
@@ -766,7 +766,7 @@ class QuickControls(private val context: Context) {
     return MediaState(title?.ifEmpty { null }, app, playing, actions, playPause)
   }
 
-  /** Whether SandFly has notification access, which media needs. */
+  /** Whether Meridian has notification access, which media needs. */
   fun hasNotificationAccess(): Boolean = NotificationList.isAccessGranted(context)
 
   /** The battery level, and whether it is charging. */
@@ -862,7 +862,7 @@ class QuickControls(private val context: Context) {
   }
 
   /**
-   * Writes a system setting, which needs the user to let SandFly modify system settings. SandFly
+   * Writes a system setting, which needs the user to let Meridian modify system settings. Meridian
    * gives itself that through Shizuku when it can, and otherwise opens the system's screen for it.
    */
   private fun writeSystem(name: String, value: Int, onFailed: () -> Unit): Change {
@@ -916,7 +916,7 @@ class QuickControls(private val context: Context) {
     }
 
   /**
-   * Writes a secure setting, which needs WRITE_SECURE_SETTINGS. SandFly grants itself that
+   * Writes a secure setting, which needs WRITE_SECURE_SETTINGS. Meridian grants itself that
    * through Shizuku when it can, and otherwise opens the system's settings for [control].
    */
   private fun writeSecure(name: String, value: Int, control: QuickControl, onFailed: () -> Unit): Change {

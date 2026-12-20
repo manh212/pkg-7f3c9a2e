@@ -639,7 +639,9 @@ public class GeminiFunctionUtils {
 
   public static boolean hasOnlineImageDescriptionConsent(
       Context context, SharedPreferences prefs) {
-    return prefs.getBoolean(context.getString(R.string.pref_detailed_image_description_key), false);
+    return prefs.getBoolean(
+        context.getString(R.string.pref_detailed_image_description_key),
+        context.getResources().getBoolean(R.bool.pref_detailed_image_description_default));
   }
 
   public static boolean shouldAskForOnlineImageDescriptionConsent(

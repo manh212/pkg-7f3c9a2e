@@ -53,7 +53,7 @@
     <string name="on_device_ai_import_done">تم تثبيت النموذج</string>
     <string name="on_device_ai_import_failed">هذا الملف ليس ملف نموذج Gemma 4 متوافقًا.</string>
     <string name="pref_on_device_ai_timeout">الحدّ الزمني للإجابات</string>
-    <string name="pref_on_device_ai_timeout_summary">%1$s. يتوقّف SandFly عن الانتظار بعد هذه المدة. تستغرق ميزة \"وصف محتوى الشاشة\" وقتًا أطول من \"وصف الصورة\".</string>
+    <string name="pref_on_device_ai_timeout_summary">%1$s. يتوقّف Meridian عن الانتظار بعد هذه المدة. تستغرق ميزة \"وصف محتوى الشاشة\" وقتًا أطول من \"وصف الصورة\".</string>
     <string name="on_device_ai_choose_timeout">الحدّ الزمني للإجابات</string>
     <plurals name="on_device_ai_timeout_minutes">
         <item quantity="zero">%1$d دقيقة</item>

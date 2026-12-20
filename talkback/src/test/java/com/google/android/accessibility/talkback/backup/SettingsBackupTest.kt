@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -493,7 +493,7 @@ class SettingsBackupTest {
     assertEquals(1.5f, prefs.getFloat("a_float", 0f))
     assertEquals(setOf("1", "2"), prefs.getStringSet("a_set", null))
     assertEquals("EN_UEB", braille.getString("code", null))
-    // SandFly's own settings and the key stay; Backtalk's state isn't brought over.
+    // Meridian's own settings and the key stay; Meridian's state isn't brought over.
     assertTrue(prefs.getBoolean("sandfly_only", false))
     assertEquals("k", prefs.getString("pref_gemini_api_key", null))
     assertFalse(prefs.contains("tutorial_shown"))

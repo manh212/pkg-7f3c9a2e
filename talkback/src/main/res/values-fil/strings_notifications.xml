@@ -37,7 +37,7 @@
     <string name="notification_private_format_message">Sinasabi bilang kapalit ng nilalaman ng pribadong notification. Mga Placeholder: {app}, {category} at {time}.</string>
     <string name="notification_category_voice">Boses</string>
     <string name="notification_voice_title">Boses</string>
-    <string name="notification_voice_sandfly">Boses ng SandFly</string>
+    <string name="notification_voice_sandfly">Boses ng Meridian</string>
     <string name="notification_detect_language_title">I-detect ang wika</string>
     <string name="notification_detect_language_summary">Binabasa ang bawat notification sa wikang ginamit dito. Kailangan ang “Awtomatikong magpalit ng wika” sa Text-to-speech.</string>
     <string name="notification_sound_before_title">Tunog bago ang mga notification</string>
@@ -117,7 +117,7 @@
     <string name="notification_summary_newest_first_title">Pinakabago muna</string>
     <string name="notification_summary_name_title">Pangalan mo</string>
     <string name="notification_summary_gap_title">Pagitan ng mga notification</string>
-    <string name="notification_summary_needs_sandfly">I-on ang SandFly para basahin ang mga notification</string>
+    <string name="notification_summary_needs_sandfly">I-on ang Meridian para basahin ang mga notification</string>
     <string name="notification_summary_no_access">Naka-off ang access sa notification</string>
     <string name="notification_summary_morning">Magandang umaga po.</string>
     <string name="notification_summary_afternoon">Magandang hapon po.</string>
@@ -246,7 +246,7 @@
     <string name="notification_time_end">Hanggang sa</string>
     <string name="notification_time_days">Mga araw</string>
     <string name="notification_time_range"><xliff:g id="start" example="22:00">%1$s</xliff:g> hanggang <xliff:g id="end" example="07:00">%2$s</xliff:g></string>
-    <string name="notification_permission_needed">Kailangan ng SandFly ang pahintulot na iyon para sa kundisyong ito</string>
+    <string name="notification_permission_needed">Kailangan ng Meridian ang pahintulot na iyon para sa kundisyong ito</string>
     <string name="notification_cond_bluetooth">Ang <xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> ay konektado</string>
     <string name="notification_cond_bluetooth_not"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> ay hindi konektado</string>
     <string name="notification_cond_bluetooth_any">Nakakonekta ang isang Bluetooth audio device</string>
@@ -291,13 +291,13 @@
     <string name="notification_action_always_read">basahin kahit sa tahimik na oras at iba pang oras na hindi binabasa ang mga notification</string>
     <string name="notification_action_voice">basahin gamit ang isang voice profile</string>
     <string name="notification_action_voice_value">basahin gamit ang <xliff:g id="profile" example="DECtalk">%1$s</xliff:g></string>
-    <string name="notification_action_voice_sandfly">basahin gamit ang boses ng SandFly</string>
+    <string name="notification_action_voice_sandfly">basahin gamit ang boses ng Meridian</string>
     <string name="notification_voice_removed">Inalis na profile ng boses</string>
     <string name="notification_action_format_value">gamitin ang format ng pagsasalita <xliff:g id="format" example="{app}: {title}">%1$s</xliff:g></string>
     <string name="notification_action_max_words_value">basahin hanggang <xliff:g id="words" example="10 words">%1$s</xliff:g></string>
     <string name="notification_off">Naka-off</string>
     <string name="notification_on">Naka-on</string>
-    <string name="notification_never_again">Hanggang mag-restart ang SandFly</string>
+    <string name="notification_never_again">Hanggang mag-restart ang Meridian</string>
     <string name="notification_percent"><xliff:g id="percent" example="100">%1$d</xliff:g>%%</string>
     <string name="notification_speech_tile_label">Pagbasa ng mga notification</string>
     <string name="notification_speech_now_on">Naka-enable ang pagbabasa ng mga notification nang malakas</string>
@@ -308,8 +308,8 @@
     <string name="shortcut_read_last_notification">Basahin muli ang huling notification</string>
     <string name="shortcut_stop_notification">Itigil ang pagbabasa ng notification</string>
     <string name="notification_test_posting">May darating na test notification sa loob ng 5 segundo</string>
-    <string name="notification_test_not_allowed">Payagan muna ang SandFly na magpakita ng mga notification</string>
-    <string name="notification_test_content_title">Pagsubok ng SandFly</string>
+    <string name="notification_test_not_allowed">Payagan muna ang Meridian na magpakita ng mga notification</string>
+    <string name="notification_test_content_title">Pagsubok ng Meridian</string>
     <string name="notification_test_content_text">Isa itong pansubok na notification na binabasa ayon sa iyong mga setting ng notification. 123456</string>
     <string name="notification_automation_on">I-on ang pagbasa ng mga notification</string>
     <string name="notification_automation_off">I-off ang pagbasa ng mga notification</string>

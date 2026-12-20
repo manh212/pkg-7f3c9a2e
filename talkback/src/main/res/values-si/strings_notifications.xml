@@ -37,7 +37,7 @@
     <string name="notification_private_format_message">පෞද්ගලික දැනුම්දීමක අන්තර්ගතය වෙනුවට කියනු ලැබේ. ස්ථාන දරන්නන්: {app}, {category} සහ {time}.</string>
     <string name="notification_category_voice">හඬ</string>
     <string name="notification_voice_title">හඬ</string>
-    <string name="notification_voice_sandfly">SandFly හඬ</string>
+    <string name="notification_voice_sandfly">Meridian හඬ</string>
     <string name="notification_detect_language_title">භාෂාව හඳුනා ගන්න</string>
     <string name="notification_detect_language_summary">සෑම දැනුම්දීමක්ම එය ලියා ඇති භාෂාවෙන් කියයි. පෙළ-සිට-කථනය තුළ “භාෂාව ස්වයංක්‍රීයව මාරු කරන්න” අවශ්‍යයි.</string>
     <string name="notification_sound_before_title">දැනුම්දීම්වලට පෙර ශබ්දය</string>
@@ -117,7 +117,7 @@
     <string name="notification_summary_newest_first_title">අලුත්ම මුලින්ම</string>
     <string name="notification_summary_name_title">ඔබේ නම</string>
     <string name="notification_summary_gap_title">දැනුම්දීම් අතර විරාමය</string>
-    <string name="notification_summary_needs_sandfly">දැනුම්දීම් කියවීමට SandFly ක්‍රියාත්මක කරන්න</string>
+    <string name="notification_summary_needs_sandfly">දැනුම්දීම් කියවීමට Meridian ක්‍රියාත්මක කරන්න</string>
     <string name="notification_summary_no_access">දැනුම්දීම් ප්‍රවේශය අක්‍රියයි</string>
     <string name="notification_summary_morning">සුභ උදෑසනක්.</string>
     <string name="notification_summary_afternoon">සුභ දහවලක්.</string>
@@ -246,7 +246,7 @@
     <string name="notification_time_end">දක්වා</string>
     <string name="notification_time_days">දින</string>
     <string name="notification_time_range"><xliff:g id="start" example="22:00">%1$s</xliff:g> සිට <xliff:g id="end" example="07:00">%2$s</xliff:g> දක්වා</string>
-    <string name="notification_permission_needed">මෙම තත්ත්වය සඳහා SandFly හට එම අවසරය අවශ්‍ය වේ</string>
+    <string name="notification_permission_needed">මෙම තත්ත්වය සඳහා Meridian හට එම අවසරය අවශ්‍ය වේ</string>
     <string name="notification_cond_bluetooth"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> සම්බන්ධයි</string>
     <string name="notification_cond_bluetooth_not"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> සම්බන්ධ වී නැත</string>
     <string name="notification_cond_bluetooth_any">Bluetooth ශ්‍රව්‍ය උපාංගයක් සම්බන්ධ කර ඇත</string>
@@ -291,13 +291,13 @@
     <string name="notification_action_always_read">නිහඬ පැය සහ දැනුම්දීම් නොකියවන වෙනත් වේලාවලදීත් කියවන්න</string>
     <string name="notification_action_voice">හඬ පැතිකඩක් සමඟ කියවන්න</string>
     <string name="notification_action_voice_value"><xliff:g id="profile" example="DECtalk">%1$s</xliff:g> සමඟ කියවන්න</string>
-    <string name="notification_action_voice_sandfly">SandFly හඬින් කියවන්න</string>
+    <string name="notification_action_voice_sandfly">Meridian හඬින් කියවන්න</string>
     <string name="notification_voice_removed">ඉවත් කළ හඬ පැතිකඩ</string>
     <string name="notification_action_format_value">කථන ආකෘතිය <xliff:g id="format" example="{app}: {title}">%1$s</xliff:g> භාවිත කරන්න</string>
     <string name="notification_action_max_words_value"><xliff:g id="words" example="10 words">%1$s</xliff:g> දක්වා කියවන්න</string>
     <string name="notification_off">ක්‍රියාවිරහිතයි</string>
     <string name="notification_on">ක්‍රියාත්මකයි</string>
-    <string name="notification_never_again">SandFly නැවත ආරම්භ වන තුරු</string>
+    <string name="notification_never_again">Meridian නැවත ආරම්භ වන තුරු</string>
     <string name="notification_percent"><xliff:g id="percent" example="100">%1$d</xliff:g>%%</string>
     <string name="notification_speech_tile_label">දැනුම්දීම් ශබ්ද නඟා කියවීම</string>
     <string name="notification_speech_now_on">ශබ්ද නඟා දැනුම්දීම් කියවීම සබල කර ඇත</string>
@@ -308,8 +308,8 @@
     <string name="shortcut_read_last_notification">අවසාන දැනුම්දීම නැවත කියවන්න</string>
     <string name="shortcut_stop_notification">දැනුම්දීම කියවීම නවත්වන්න</string>
     <string name="notification_test_posting">තත්පර 5කින් පරීක්ෂණ දැනුම්දීමක් ලැබේ</string>
-    <string name="notification_test_not_allowed">පළමුව දැනුම්දීම් පෙන්වීමට SandFly හට ඉඩ දෙන්න</string>
-    <string name="notification_test_content_title">SandFly පරීක්ෂණය</string>
+    <string name="notification_test_not_allowed">පළමුව දැනුම්දීම් පෙන්වීමට Meridian හට ඉඩ දෙන්න</string>
+    <string name="notification_test_content_title">Meridian පරීක්ෂණය</string>
     <string name="notification_test_content_text">මෙය ඔබේ දැනුම්දීම් සැකසීම් අනුව කියවන පරීක්ෂණ දැනුම්දීමකි. 123456</string>
     <string name="notification_automation_on">දැනුම්දීම් කියවීම ක්‍රියාත්මක කරන්න</string>
     <string name="notification_automation_off">දැනුම්දීම් කියවීම ක්‍රියාවිරහිත කරන්න</string>

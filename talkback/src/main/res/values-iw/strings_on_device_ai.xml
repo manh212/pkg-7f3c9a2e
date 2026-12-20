@@ -50,7 +50,7 @@
     <string name="on_device_ai_import_done">המודל הותקן</string>
     <string name="on_device_ai_import_failed">הקובץ הזה אינו קובץ מודל Gemma 4 נתמך.</string>
     <string name="pref_on_device_ai_timeout">מגבלת זמן לתשובות</string>
-    <string name="pref_on_device_ai_timeout_summary">%1$s. אחרי הזמן הזה SandFly מפסיק לחכות. ״תיאור המסך״ לוקח יותר זמן מ״תיאור תמונה״.</string>
+    <string name="pref_on_device_ai_timeout_summary">%1$s. אחרי הזמן הזה Meridian מפסיק לחכות. ״תיאור המסך״ לוקח יותר זמן מ״תיאור תמונה״.</string>
     <string name="on_device_ai_choose_timeout">מגבלת זמן לתשובות</string>
     <plurals name="on_device_ai_timeout_minutes">
         <item quantity="one">%1$d דקה</item>

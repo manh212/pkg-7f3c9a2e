@@ -37,7 +37,7 @@
     <string name="notification_private_format_message">സ്വകാര്യ അറിയിപ്പിന്റെ ഉള്ളടക്കത്തിന് പകരം പറയുന്നു. പ്ലേസ്‌ഹോൾഡറുകൾ: {app}, {category}, {time}.</string>
     <string name="notification_category_voice">ശബ്ദം</string>
     <string name="notification_voice_title">ശബ്ദം</string>
-    <string name="notification_voice_sandfly">SandFly ൻ്റെ ശബ്ദം</string>
+    <string name="notification_voice_sandfly">Meridian ൻ്റെ ശബ്ദം</string>
     <string name="notification_detect_language_title">ഭാഷ കണ്ടെത്തുക</string>
     <string name="notification_detect_language_summary">ഓരോ അറിയിപ്പും എഴുതിയ ഭാഷയിൽ പറയുന്നു. ടെക്സ്റ്റ് ടു സ്പീച്ച് എന്നതിലെ “ഭാഷ സ്വയമേവ മാറ്റുക” ആവശ്യമാണ്.</string>
     <string name="notification_sound_before_title">അറിയിപ്പുകൾക്ക് മുമ്പ് ശബ്ദം</string>
@@ -117,7 +117,7 @@
     <string name="notification_summary_newest_first_title">ഏറ്റവും പുതിയത് ആദ്യം</string>
     <string name="notification_summary_name_title">നിങ്ങളുടെ പേര്</string>
     <string name="notification_summary_gap_title">അറിയിപ്പുകൾക്കിടയിലെ ഇടവേള</string>
-    <string name="notification_summary_needs_sandfly">അറിയിപ്പുകൾ വായിക്കാൻ SandFly ഓണാക്കുക</string>
+    <string name="notification_summary_needs_sandfly">അറിയിപ്പുകൾ വായിക്കാൻ Meridian ഓണാക്കുക</string>
     <string name="notification_summary_no_access">അറിയിപ്പ് ആക്സസ് ഓഫാണ്</string>
     <string name="notification_summary_morning">സുപ്രഭാതം.</string>
     <string name="notification_summary_afternoon">ഗുഡ് ആഫ്റ്റർനൂൺ.</string>
@@ -246,7 +246,7 @@
     <string name="notification_time_end">വരെ</string>
     <string name="notification_time_days">ദിവസങ്ങൾ</string>
     <string name="notification_time_range"><xliff:g id="start" example="22:00">%1$s</xliff:g> മുതൽ <xliff:g id="end" example="07:00">%2$s</xliff:g> വരെ</string>
-    <string name="notification_permission_needed">ഈ വ്യവസ്ഥയ്ക്ക് SandFly-ക്ക് ആ അനുമതി ആവശ്യമാണ്</string>
+    <string name="notification_permission_needed">ഈ വ്യവസ്ഥയ്ക്ക് Meridian-ക്ക് ആ അനുമതി ആവശ്യമാണ്</string>
     <string name="notification_cond_bluetooth"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> ബന്ധിപ്പിച്ചിരിക്കുന്നു</string>
     <string name="notification_cond_bluetooth_not"><xliff:g id="device" example="Pixel Buds">%1$s</xliff:g> ബന്ധിപ്പിച്ചിട്ടില്ല</string>
     <string name="notification_cond_bluetooth_any">ഒരു Bluetooth ഓഡിയോ ഉപകരണം കണക്റ്റുചെയ്തിരിക്കുന്നു</string>
@@ -291,13 +291,13 @@
     <string name="notification_action_always_read">ശാന്തമായ മണിക്കൂറുകളിലും അറിയിപ്പുകൾ വായിക്കാത്ത മറ്റ് സമയങ്ങളിലും വായിക്കുക</string>
     <string name="notification_action_voice">ഒരു വോയിസ് പ്രൊഫൈൽ ഉപയോഗിച്ച് വായിക്കുക</string>
     <string name="notification_action_voice_value"><xliff:g id="profile" example="DECtalk">%1$s</xliff:g> ഉപയോഗിച്ച് വായിക്കുക</string>
-    <string name="notification_action_voice_sandfly">SandFly-യുടെ ശബ്ദത്തിൽ വായിക്കുക</string>
+    <string name="notification_action_voice_sandfly">Meridian-യുടെ ശബ്ദത്തിൽ വായിക്കുക</string>
     <string name="notification_voice_removed">വോയിസ് പ്രൊഫൈൽ നീക്കം ചെയ്തു</string>
     <string name="notification_action_format_value">സ്പീച്ച് ഫോർമാറ്റ് <xliff:g id="format" example="{app}: {title}">%1$s</xliff:g> ഉപയോഗിക്കുക</string>
     <string name="notification_action_max_words_value"><xliff:g id="words" example="10 words">%1$s</xliff:g> വരെ വായിക്കുക</string>
     <string name="notification_off">ഓഫാണ്</string>
     <string name="notification_on">ഓണാണ്</string>
-    <string name="notification_never_again">SandFly പുനരാരംഭിക്കുന്നത് വരെ</string>
+    <string name="notification_never_again">Meridian പുനരാരംഭിക്കുന്നത് വരെ</string>
     <string name="notification_percent"><xliff:g id="percent" example="100">%1$d</xliff:g>%%</string>
     <string name="notification_speech_tile_label">അറിയിപ്പുകൾ വായിക്കൽ</string>
     <string name="notification_speech_now_on">അറിയിപ്പ് വായന ഓണാണ്</string>
@@ -308,8 +308,8 @@
     <string name="shortcut_read_last_notification">അവസാന അറിയിപ്പ് വീണ്ടും വായിക്കുക</string>
     <string name="shortcut_stop_notification">അറിയിപ്പ് വായിക്കുന്നത് നിർത്തുക</string>
     <string name="notification_test_posting">5 സെക്കൻഡിനുള്ളിൽ ഒരു പരീക്ഷണ അറിയിപ്പ് വരും</string>
-    <string name="notification_test_not_allowed">ആദ്യം അറിയിപ്പുകൾ കാണിക്കാൻ SandFly-നെ അനുവദിക്കുക</string>
-    <string name="notification_test_content_title">SandFly ടെസ്റ്റ്</string>
+    <string name="notification_test_not_allowed">ആദ്യം അറിയിപ്പുകൾ കാണിക്കാൻ Meridian-നെ അനുവദിക്കുക</string>
+    <string name="notification_test_content_title">Meridian ടെസ്റ്റ്</string>
     <string name="notification_test_content_text">നിങ്ങളുടെ അറിയിപ്പ് ക്രമീകരണം അനുസരിച്ച് വായിക്കുന്ന ഒരു ടെസ്‌റ്റ് അറിയിപ്പാണിത്. 123456</string>
     <string name="notification_automation_on">അറിയിപ്പ് വായന ഓണാക്കുക</string>
     <string name="notification_automation_off">അറിയിപ്പ് വായന ഓഫാക്കുക</string>

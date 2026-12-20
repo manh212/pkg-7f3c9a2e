@@ -12,6 +12,7 @@
   <string name="pref_show_context_menu_media_next_key" translatable="false">pref_show_context_menu_media_next</string>
   <string name="pref_show_context_menu_copy_focused_key" translatable="false">pref_show_context_menu_copy_focused</string>
   <string name="pref_show_context_menu_edit_spoken_text_key" translatable="false">pref_show_context_menu_edit_spoken_text</string>
+  <string name="pref_show_context_menu_granular_editing_key" translatable="false">pref_show_context_menu_granular_editing</string>
   <string name="pref_show_context_menu_clear_all_text_key" translatable="false">pref_show_context_menu_clear_all_text</string>
   <string name="pref_show_context_menu_direct_tap_key" translatable="false">pref_show_context_menu_direct_tap</string>
   <string name="pref_show_context_menu_take_screenshot_key" translatable="false">pref_show_context_menu_take_screenshot</string>
@@ -23,4 +24,5 @@
   <string name="pref_show_context_menu_focus_screenshot_key" translatable="false">pref_show_context_menu_focus_screenshot</string>
   <string name="pref_show_context_menu_task_assistant_key" translatable="false">pref_show_context_menu_task_assistant</string>
   <string name="pref_show_context_menu_screen_recognition_key" translatable="false">pref_show_context_menu_screen_recognition</string>
+  <string name="pref_show_context_menu_read_captcha_key" translatable="false">pref_show_context_menu_read_captcha</string>
 </resources>

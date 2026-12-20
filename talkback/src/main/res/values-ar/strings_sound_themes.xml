@@ -3,8 +3,8 @@
     <string name="title_pref_sound_themes">المظاهر الصوتية</string>
     <string name="summary_pref_sound_themes">تثبيت مجموعات من الأصوات والاهتزازات واختيارها، واستبدال أصوات منفردة بأصوات من اختيارك، وتفعيل أصوات عناصر التحكّم واهتزازاتها والصوت الثلاثي الأبعاد.</string>
     <string name="sound_themes_installed_category">المظاهر المثبَّتة</string>
-    <string name="sound_theme_backtalk">SandFly</string>
-    <string name="sound_theme_backtalk_description">أصوات SandFly واهتزازاته، وأي أصوات تضيفها بنفسك.</string>
+    <string name="sound_theme_backtalk">Meridian</string>
+    <string name="sound_theme_backtalk_description">أصوات Meridian واهتزازاته، وأي أصوات تضيفها بنفسك.</string>
     <string name="sound_theme_in_use">قيد الاستخدام</string>
     <string name="sound_theme_by">من إنشاء <xliff:g id="author" example="Bryan Smart">%1$s</xliff:g></string>
     <string name="sound_theme_license">الترخيص: <xliff:g id="license" example="GPL-2.0">%1$s</xliff:g></string>
@@ -40,16 +40,16 @@
         <item quantity="many">تم حفظ المظهر، ويتضمّن <xliff:g id="count" example="13">%d</xliff:g> صوتًا.</item>
         <item quantity="other">تم حفظ المظهر، ويتضمّن <xliff:g id="count" example="13">%d</xliff:g> صوت.</item>
     </plurals>
-    <string name="sound_theme_export_failed">تعذّر على SandFly حفظ ملف المظهر.</string>
+    <string name="sound_theme_export_failed">تعذّر على Meridian حفظ ملف المظهر.</string>
     <string name="sound_theme_no_picker">لا يتوفّر على هذا الجهاز تطبيق لاختيار الملفات.</string>
     <string name="sound_theme_settings_category">إعدادات <xliff:g id="theme" example="Unspoken">%1$s</xliff:g></string>
     <string name="title_pref_theme_sounds">الأصوات</string>
     <string name="summary_pref_theme_sounds">استبدال أي صوت في هذا المظهر بملف صوتي من اختيارك.</string>
     <string name="sound_themes_install_category">تثبيت مظهر</string>
     <string name="title_pref_sound_theme_install_file">من ملف</string>
-    <string name="summary_pref_sound_theme_install_file">ملف المظهر هو ملف ZIP. يمكنك أيضًا فتحه أو مشاركته مع SandFly من تطبيق آخر.</string>
+    <string name="summary_pref_sound_theme_install_file">ملف المظهر هو ملف ZIP. يمكنك أيضًا فتحه أو مشاركته مع Meridian من تطبيق آخر.</string>
     <string name="title_pref_sound_theme_install_link">من رابط</string>
-    <string name="summary_pref_sound_theme_install_link">رابط إلى ملف مظهر، أو إلى مستودع GitHub يحتوي على مظهر. يمكنك أيضًا مشاركة رابط مع SandFly من المتصفح.</string>
+    <string name="summary_pref_sound_theme_install_link">رابط إلى ملف مظهر، أو إلى مستودع GitHub يحتوي على مظهر. يمكنك أيضًا مشاركة رابط مع Meridian من المتصفح.</string>
     <string name="sound_theme_link_message">أدخِل أو الصِق رابطًا إلى ملف مظهر، أو إلى مستودع GitHub يحتوي على مظهر.</string>
     <string name="sound_theme_link_hint">https://</string>
     <string name="sound_theme_install_label">تثبيت مظهر صوتي</string>
@@ -62,15 +62,15 @@
     <string name="sound_theme_installed">تم تثبيت <xliff:g id="theme" example="Unspoken">%1$s</xliff:g>.</string>
     <string name="sound_theme_installed_in_use">تم تثبيت <xliff:g id="theme" example="Unspoken">%1$s</xliff:g>. وهو قيد الاستخدام الآن.</string>
     <string name="sound_theme_install_nothing">لا يتوفّر مظهر صوتي لتثبيته.</string>
-    <string name="sound_theme_install_not_a_theme">هذا الملف ليس مظهرًا صوتيًا يمكن أن يستخدمه SandFly: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>.</string>
-    <string name="sound_theme_install_failed">تعذّر على SandFly تثبيت المظهر الصوتي. <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
+    <string name="sound_theme_install_not_a_theme">هذا الملف ليس مظهرًا صوتيًا يمكن أن يستخدمه Meridian: <xliff:g id="reason" example="it has no theme.json">%1$s</xliff:g>.</string>
+    <string name="sound_theme_install_failed">تعذّر على Meridian تثبيت المظهر الصوتي. <xliff:g id="reason" example="HTTP 404">%1$s</xliff:g></string>
     <string name="sound_theme_install_https_only">يجب أن تبدأ روابط المظاهر الصوتية بـ https.</string>
     <string name="title_pref_theme_sounds_of">أصوات <xliff:g id="theme" example="Unspoken">%1$s</xliff:g></string>
-    <string name="title_pref_theme_sounds_reset">استخدام أصوات SandFly للكل</string>
-    <string name="theme_sounds_reset_confirm">هل تريد إزالة كل أصوات هذا المظهر واستخدام أصوات SandFly؟</string>
+    <string name="title_pref_theme_sounds_reset">استخدام أصوات Meridian للكل</string>
+    <string name="theme_sounds_reset_confirm">هل تريد إزالة كل أصوات هذا المظهر واستخدام أصوات Meridian؟</string>
     <string name="theme_sounds_reset_button">إزالة</string>
     <string name="theme_sounds_category">الأصوات</string>
-    <string name="theme_sound_summary_default">صوت SandFly</string>
+    <string name="theme_sound_summary_default">صوت Meridian</string>
     <string name="theme_sound_summary_custom">صوت المظهر</string>
     <string name="theme_sound_summary_none">بدون صوت. يتم تشغيل صوت التركيز.</string>
     <string name="theme_sound_summary_android_keyboard">صوت لوحة مفاتيح Android</string>
@@ -81,11 +81,11 @@
     <string name="theme_sound_none">بدون صوت</string>
     <string name="theme_sound_summary_no_sound">بدون صوت</string>
     <string name="theme_sound_action_set_none">الضبط على بدون صوت</string>
-    <string name="theme_sound_use_default">استخدام صوت SandFly</string>
+    <string name="theme_sound_use_default">استخدام صوت Meridian</string>
     <string name="theme_sound_remove">إزالة الصوت</string>
     <string name="theme_sound_too_large">هذا الملف كبير جدًا. يمكن أن يصل حجم الصوت إلى 5 ميغابايت.</string>
-    <string name="theme_sound_not_audio">يتعذّر على SandFly تشغيل هذا الملف. اختَر صوتًا بتنسيق WAV أو OGG أو MP3 أو FLAC.</string>
-    <string name="theme_sound_failed">تعذّر على SandFly قراءة هذا الملف.</string>
+    <string name="theme_sound_not_audio">يتعذّر على Meridian تشغيل هذا الملف. اختَر صوتًا بتنسيق WAV أو OGG أو MP3 أو FLAC.</string>
+    <string name="theme_sound_failed">تعذّر على Meridian قراءة هذا الملف.</string>
     <string name="title_pref_sound_theme_install_source">من مصدر</string>
     <string name="summary_pref_sound_theme_install_source">ملفات السمات في مستودع على GitHub أو GitLab أو Codeberg أو Gitea أو Bitbucket.</string>
     <string name="sound_theme_sources">مصادر المظاهر الصوتية</string>

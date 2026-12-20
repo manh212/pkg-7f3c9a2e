@@ -8,7 +8,7 @@
     <string name="theme_create_name_required">ಹೆಸರನ್ನು ನಮೂದಿಸಿ.</string>
     <string name="theme_create_duplicate">ಈ ಹೆಸರಿನ ಥೀಮ್ ಈಗಾಗಲೇ ಅಸ್ತಿತ್ವದಲ್ಲಿದೆ. ಇನ್ನೊಂದು ಹೆಸರನ್ನು ಆರಿಸಿ.</string>
     <string name="theme_create_save">ಸೇವ್ ಮಾಡಿ</string>
-    <string name="theme_create_save_failed">SandFly ಗೆ ಥೀಮ್ ಅನ್ನು ಉಳಿಸಲಾಗಲಿಲ್ಲ.</string>
+    <string name="theme_create_save_failed">Meridian ಗೆ ಥೀಮ್ ಅನ್ನು ಉಳಿಸಲಾಗಲಿಲ್ಲ.</string>
     <string name="theme_create_discard_title">ಈ ಥೀಮ್ ಅನ್ನು ತ್ಯಜಿಸುವುದೇ?</string>
     <string name="theme_create_discard">ತಿರಸ್ಕರಿಸು</string>
     <string name="theme_create_keep_editing">ಸಂಪಾದನೆಯನ್ನು ಮುಂದುವರಿಸಿ</string>

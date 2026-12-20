@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 SandFly contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -430,12 +430,12 @@ public final class QuickActionSections {
             Section.INPUT,
             R.string.pref_back_tap_enabled_title,
             "pref_back_tap_enabled",
-            true),
+            false),
         QuickAction.toggle(
             Section.INPUT,
             R.string.volume_keys_managed_title,
             "pref_volume_keys_managed",
-            false),
+            true),
         QuickAction.toggle(
             Section.INPUT,
             R.string.extended_3finger_gestures_title,
@@ -521,7 +521,7 @@ public final class QuickActionSections {
             R.string.title_pref_detailed_image_description,
             // Resolved value of R.string.pref_detailed_image_description_key.
             "pref_detailed_image_description_key",
-            false,
+            true,
             QuickActionPerformer.PERFORMER_AUTO_DESCRIBE),
         QuickAction.cycleList(
             Section.RECOGNITION,

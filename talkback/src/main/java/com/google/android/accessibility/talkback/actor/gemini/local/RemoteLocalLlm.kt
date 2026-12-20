@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -40,7 +40,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * Runs [model] in [LocalModelService]'s process, so that Backtalk keeps running when Android stops
+ * Runs [model] in [LocalModelService]'s process, so that Meridian keeps running when Android stops
  * the model for lack of memory. Then [generate] throws [LocalLlmMemoryException] with a message to
  * speak, as it does when there is not enough free memory to load the model.
  *
@@ -186,7 +186,7 @@ class RemoteLocalLlm(
         if (!bound) {
           binding++
           connected = CountDownLatch(1)
-          // Not perceptible: when memory runs out, Android stops the model before Backtalk.
+          // Not perceptible: when memory runs out, Android stops the model before Meridian.
           // BIND_IMPORTANT keeps :ondeviceai alive during active inference on aggressive OEM
           // memory managers (e.g. Xiaomi HyperOS umms_pressure on 12 GB RAM devices).
           val flags = Context.BIND_AUTO_CREATE or Context.BIND_IMPORTANT

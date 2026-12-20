@@ -844,7 +844,7 @@ public class FocusProcessorForLogicalNavigation {
 
   private static final int MAX_LIST_CHILDREN_CHECKED = 30;
 
-  /** Bounds {@link #pinnedChildren}; in SandFly this also bounds the one-event-list cache. */
+  /** Bounds {@link #pinnedChildren}; in Meridian this also bounds the one-event-list cache. */
   private static final int MAX_ONE_EVENT_LISTS = 8;
 
   /** Children of lists seen pinned while their list scrolled, such as sticky headers. */
@@ -860,7 +860,7 @@ public class FocusProcessorForLogicalNavigation {
   /** Most layers between a list and the focused node of one of its items. */
   private static final int MAX_ITEM_DEPTH = 3;
 
-  /** Scrolls {@code list} ahead of the focused item, as SandFly's own silent scroll. */
+  /** Scrolls {@code list} ahead of the focused item, as Meridian's own silent scroll. */
   boolean scrollListAhead(AccessibilityNodeInfoCompat list, int scrollAction) {
     countScrollAction();
     noteScrollWindow(list.getWindowId());
@@ -1329,7 +1329,7 @@ public class FocusProcessorForLogicalNavigation {
       // Focus lost in a list that was just navigated, such as an item drawn again or scrolled away,
       // goes on from its place: a text field with input focus, such as a chat's message field,
       // would otherwise take over and every item between would be skipped.
-      // Adapted from SandFly: Meridian's getAccessibilityFocus above already falls back to input
+      // Adapted from Meridian: Meridian's getAccessibilityFocus above already falls back to input
       // focus, so the getAccessibilityFocus(true) retry is left out; only the recovery from the
       // last navigation's place is added here.
       pivot =
@@ -1473,8 +1473,8 @@ public class FocusProcessorForLogicalNavigation {
    * Returns the node to go on from when focus was lost in the active window just after navigation
    * there, from the place the last navigation started, or null.
    */
-  // NOTE: this Javadoc belongs to recoverLostListPivot below; SandFly's commit left it above
-  // goesForward, and the port keeps SandFly's layout verbatim.
+  // NOTE: this Javadoc belongs to recoverLostListPivot below; Meridian's commit left it above
+  // goesForward, and the port keeps Meridian's layout verbatim.
   /** Whether {@code navigationAction} moves forward in reading order. */
   private boolean goesForward(NavigationAction navigationAction) {
     if (navigationAction.searchDirection == TraversalStrategy.SEARCH_FOCUS_UNKNOWN) {
@@ -2093,7 +2093,7 @@ public class FocusProcessorForLogicalNavigation {
                       && AccessibilityNodeInfoUtils.shouldFocusNode(
                           n, traversalStrategy.getSpeakingNodesCache());
                 }));
-    // SandFly: the previous container is entered at its start, as the next one is, rather than at
+    // Meridian: the previous container is entered at its start, as the next one is, rather than at
     // its last item.
     // Web content keeps the old landing; stepping through a whole page would take long.
     if (target != null
@@ -2179,7 +2179,7 @@ public class FocusProcessorForLogicalNavigation {
     // Search up from start-node.
     @Nullable AccessibilityNodeInfoCompat container =
         AccessibilityNodeInfoUtils.getSelfOrMatchingAncestor(start, containerFilter);
-    // SandFly: a bar inside a bar, such as a search bar in a toolbar, is one stop: the outer bar.
+    // Meridian: a bar inside a bar, such as a search bar in a toolbar, is one stop: the outer bar.
     if (container != null && AccessibilityNodeInfoUtils.FILTER_BAR.accept(container)) {
       @Nullable AccessibilityNodeInfoCompat outer =
           AccessibilityNodeInfoUtils.getMatchingAncestor(
@@ -5390,7 +5390,7 @@ public class FocusProcessorForLogicalNavigation {
     if (shownItem != null) {
       // The item next to the pivot's, which holds nothing else to focus, has come on screen: its
       // first part is the next stop. Reading only that item rather than the whole list kept the
-      // app's own scroll from stalling SandFly for hundreds of milliseconds. The node cache can
+      // app's own scroll from stalling Meridian for hundreds of milliseconds. The node cache can
       // hold a recycled row's old parts until the scroll events reach this thread, so read the
       // item again.
       if (BuildVersionUtils.isAtLeastT()) {
@@ -5580,7 +5580,7 @@ public class FocusProcessorForLogicalNavigation {
   }
 
   /**
-   * Whether {@code node} is a focus stop of its own once it is on screen. Mirrors SandFly's
+   * Whether {@code node} is a focus stop of its own once it is on screen. Mirrors Meridian's
    * AccessibilityNodeInfoUtils.takesFocusWhenVisible, except that Meridian's NodeOverrides.grouped
    * is package-private to utils and can't be called from here.
    */
@@ -8047,7 +8047,7 @@ public class FocusProcessorForLogicalNavigation {
           LogUtils.d(
               TAG, "Pivot missing from the local tree after auto-scroll; resuming from its place.");
           searchPivot = nearest;
-          // SandFly reads previousRect and validAccessibilityFocus after this recovery; Meridian
+          // Meridian reads previousRect and validAccessibilityFocus after this recovery; Meridian
           // read them before the local tree was built, so refresh both from the recovered pivot.
           searchPivot.getBoundsInScreen(previousRect);
           validAccessibilityFocus =

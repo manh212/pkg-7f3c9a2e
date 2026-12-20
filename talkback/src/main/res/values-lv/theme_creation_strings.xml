@@ -8,7 +8,7 @@
     <string name="theme_create_name_required">Ievadiet nosaukumu.</string>
     <string name="theme_create_duplicate">Motīvs ar šādu nosaukumu jau pastāv. Izvēlieties citu nosaukumu.</string>
     <string name="theme_create_save">Saglabāt</string>
-    <string name="theme_create_save_failed">SandFly nevarēja saglabāt motīvu.</string>
+    <string name="theme_create_save_failed">Meridian nevarēja saglabāt motīvu.</string>
     <string name="theme_create_discard_title">Vai atmest šo motīvu?</string>
     <string name="theme_create_discard">Atmest</string>
     <string name="theme_create_keep_editing">Turpināt rediģēt</string>

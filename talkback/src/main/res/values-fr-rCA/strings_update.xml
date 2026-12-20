@@ -5,18 +5,18 @@
     <string name="title_pref_auto_update_check">Rechercher automatiquement des mises à jour</string>
     <string name="summary_pref_auto_update_check">Rechercher une fois par jour et afficher une notification lorsqu\'un nouveau build est disponible</string>
     <string name="title_pref_dev_builds">Builds de développement</string>
-    <string name="update_notification_title">Mise à jour de SandFly disponible</string>
+    <string name="update_notification_title">Mise à jour de Meridian disponible</string>
     <string name="update_notification_text">Build <xliff:g id="build" example="97">%1$d</xliff:g>. Touchez pour installer.</string>
-    <string name="update_dialog_title">Le build <xliff:g id="build" example="97">%1$d</xliff:g> de SandFly est disponible</string>
+    <string name="update_dialog_title">Le build <xliff:g id="build" example="97">%1$d</xliff:g> de Meridian est disponible</string>
     <string name="update_dialog_install">Installer</string>
     <string name="update_checking">Recherche de mises à jour</string>
-    <string name="update_up_to_date">SandFly est à jour</string>
+    <string name="update_up_to_date">Meridian est à jour</string>
     <string name="update_check_failed">Impossible de rechercher des mises à jour</string>
     <string name="update_downloading">Téléchargement de la mise à jour</string>
     <string name="update_install_failed">Impossible d\'installer la mise à jour</string>
     <string name="update_install_canceled">Mise à jour annulée</string>
-    <string name="update_allow_install">Autorisez SandFly à installer des applications, puis réessayez la mise à jour</string>
+    <string name="update_allow_install">Autorisez Meridian à installer des applications, puis réessayez la mise à jour</string>
     <string name="update_already_downloading">La mise à jour est déjà en cours de téléchargement</string>
-    <string name="update_ready_title">Mise à jour de SandFly téléchargée</string>
+    <string name="update_ready_title">Mise à jour de Meridian téléchargée</string>
     <string name="update_ready_text">Appuyez pour installer.</string>
 </resources>

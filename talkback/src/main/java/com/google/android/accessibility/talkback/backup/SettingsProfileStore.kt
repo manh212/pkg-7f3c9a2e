@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Backtalk contributors
+ * Copyright 2026 Meridian contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not
  * use this file except in compliance with the License. You may obtain a copy of
@@ -30,7 +30,7 @@ import org.json.JSONObject
  * with null for a setting that a profile leaves unset. The store only keeps the data;
  * [SettingsProfiles] applies it.
  *
- * Ported from SandFly (commits fcfc203fd, c417d29d7, 2637fe9a2), adapted for Meridian: SandFly's
+ * Ported from Meridian (commits fcfc203fd, c417d29d7, 2637fe9a2), adapted for Meridian: Meridian's
  * version-1 profiles (each holding every setting) never shipped in Meridian, so the legacy
  * conversion is omitted; every profile file here is version 2.
  */
