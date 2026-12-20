@@ -3,7 +3,7 @@
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
       android:fragment="com.google.android.accessibility.talkback.taskassistant.TaskAssistantFragment"
       android:key="task_assistant"
-      android:title="@string/title_pref_task_assistant" />
+      android:title="@string/title_pref_offline_assistant" />
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
       android:fragment="com.google.android.accessibility.talkback.screenrecognition.ScreenAssistantSettingsFragment"
       android:key="pref_screen_assistant_screen"

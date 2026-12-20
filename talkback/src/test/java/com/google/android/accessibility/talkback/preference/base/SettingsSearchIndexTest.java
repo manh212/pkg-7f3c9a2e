@@ -178,6 +178,13 @@ public class SettingsSearchIndexTest {
     List<SettingsSearchIndex.Entry> entries = build(context);
     assertTrue(entries.stream().anyMatch(entry -> entry.fragment.endsWith("AssistantsGroupFragment")));
     String group = context.getString(R.string.title_pref_group_assistants);
+    assertTrue(
+        SettingsSearchIndex.search(entries, "tro ly ngoai tuyen").stream()
+            .anyMatch(
+                entry ->
+                    entry.title.equals("Trợ lý ngoại tuyến")
+                        && entry.fragment.endsWith(".TaskAssistantFragment")
+                        && entry.path.endsWith(group)));
     for (String fragment :
         new String[] {
           "TaskAssistantFragment",
