@@ -46,6 +46,20 @@ class NarrationBufferTest {
     assertArrayEquals(original, received.toByteArray())
   }
 
+  @Test fun livePlaybackDropsOldestWholeSamplesAndReportsOverflows() {
+    val buffer = NarrationBuffer()
+    val capacity = 8 * 48000
+    val first = ByteArray(capacity) { it.toByte() }
+    assertFalse(buffer.offerLatest(first, 10))
+    assertTrue(buffer.offerLatest(byteArrayOf(9, 8, 7, 6), 11))
+    val block = ByteArray(capacity)
+    assertEquals(capacity, buffer.read(block, 12))
+    assertArrayEquals(first.copyOfRange(4, capacity) + byteArrayOf(9, 8, 7, 6), block)
+    assertTrue(buffer.offerLatest(byteArrayOf(1, 2) + first, 13))
+    assertEquals(capacity, buffer.read(block, 14))
+    assertArrayEquals(first, block)
+  }
+
   @Test fun overflowCannotSilentlyOverwriteQueuedSpeech() {
     val buffer = NarrationBuffer()
     val first = byteArrayOf(7, 8)

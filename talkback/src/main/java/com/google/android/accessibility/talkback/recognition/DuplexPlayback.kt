@@ -16,6 +16,22 @@ internal class NarrationBuffer {
   var size = 0
     private set
 
+  fun offerLatest(data: ByteArray, now: Long): Boolean {
+    if (offer(data, now)) return false
+    if (data.size >= pcm.size) {
+      head = 0
+      size = 0
+      check(offer(data.copyOfRange(data.size - pcm.size, data.size), now))
+    } else {
+      val excess = data.size - (pcm.size - size)
+      val skip = minOf(size, excess + excess % 2)
+      head = (head + skip) % pcm.size
+      size -= skip
+      check(offer(data, now))
+    }
+    return true
+  }
+
   fun offer(data: ByteArray, now: Long): Boolean {
     if (data.size > pcm.size - size) return false
     if (data.isEmpty()) return true
@@ -65,6 +81,7 @@ internal class DuplexPlayback(
   private val queue = NarrationBuffer()
   @Volatile private var closed = false
   private var track: AudioTrack? = null
+  private var drops = 0L
   private var volume = settings.volume.coerceIn(0, 100) / 100f
   private val worker = Thread({ play() }, "MeridianNarration")
 
@@ -77,9 +94,12 @@ internal class DuplexPlayback(
 
   fun append(data: ByteArray): Boolean = synchronized(lock) {
     if (closed) return@synchronized false
-    val accepted = queue.offer(data, SystemClock.elapsedRealtime())
+    if (queue.offerLatest(data, SystemClock.elapsedRealtime())) {
+      drops++
+      if (drops == 1L || drops % 25L == 0L) android.util.Log.w("MeridianDuplex", "playback drops=$drops")
+    }
     lock.notifyAll()
-    accepted
+    true
   }
 
   fun finish() = synchronized(lock) {

@@ -221,6 +221,10 @@ class LiveRecognitionActivity : ComponentActivity() {
         cameraMic?.isChecked = true
         armOnResume = false
       }
+      if (flashRequested) {
+        flashOn = true
+        updateFlashSwitch()
+      }
       if (resumed) toggle(mode) else initialMode = mode
     } else if (granted && flashRequested) {
       if (resumed) toggleFlash() else flashAfterResume = true
@@ -618,6 +622,7 @@ class LiveRecognitionActivity : ComponentActivity() {
     if (mode.usesCamera &&
         checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
       pendingPermission = mode
+      if (mode == RecognitionMode.CAMERA_ASSISTANT && flashOn) pendingFlashPermission = true
       armOnResume = mode == RecognitionMode.CAMERA_ASSISTANT && cameraMic?.isChecked == true
       updateSwitches()
       cameraPermission.launch(Manifest.permission.CAMERA)
