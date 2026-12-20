@@ -1288,7 +1288,6 @@ object SettingsBackup {
       BackupItem.TIMER_SOUNDS -> TIMER_SOUNDS_KEY
       BackupItem.KEY_SOUNDS -> KEY_SOUNDS_KEY
       BackupItem.SOUND_THEMES -> SOUND_THEMES_KEY
-      BackupItem.SCRIPTS -> SCRIPTS_KEY
       BackupItem.SETTINGS_PROFILES -> SETTINGS_PROFILES_KEY
       BackupItem.INSTALLED_PLUGINS -> INSTALLED_PLUGINS_KEY
       else -> null
@@ -1311,7 +1310,6 @@ object SettingsBackup {
         root.put(KEY_SOUNDS_KEY, JSONArray(KeyboardSoundFiles.backupJson(context)))
       BackupItem.SOUND_THEMES ->
         root.put(SOUND_THEMES_KEY, JSONArray(SoundThemes.backupJson(context)))
-      BackupItem.SCRIPTS -> root.put(SCRIPTS_KEY, JSONArray(backupScriptsJson(context)))
       BackupItem.SETTINGS_PROFILES ->
         root.put(SETTINGS_PROFILES_KEY, JSONArray(SettingsProfiles.backupJson(context)))
       BackupItem.INSTALLED_PLUGINS ->

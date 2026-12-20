@@ -249,11 +249,11 @@ class BackupItemsTest {
     )
     File(scriptsDir, "helper.lua").writeText("return {}")
 
-    val json = SettingsBackup.exportItem(context, BackupItem.SCRIPTS)
+    val json = SettingsBackup.export(context)
     assertTrue(json.contains("item-script"))
 
     scriptsDir.deleteRecursively()
-    assertTrue(SettingsBackup.importItem(context, json, BackupItem.SCRIPTS))
+    assertTrue(SettingsBackup.import(context, json))
     assertTrue(File(scriptsDir, "main.lua").isFile)
     assertTrue(File(scriptsDir, "main.lua").readText().contains("Item script"))
     assertEquals("return {}", File(scriptsDir, "helper.lua").readText())
