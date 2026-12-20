@@ -86,7 +86,7 @@ import org.json.JSONObject
  * Aaron, and API keys.
  *
  * Custom labels, the clipboard history and favorites, the timer and key sounds with their
- * files, the installed sound themes and the installed scripts are in it too, each as a
+ * files and the installed sound themes are in it too, each as a
  * section of their own.
  *
  * The Braille keyboard's settings are in it too, except its custom sound choices and its
@@ -118,7 +118,6 @@ object SettingsBackup {
   private const val TIMER_SOUNDS_KEY = "timerSounds"
   private const val KEY_SOUNDS_KEY = "keySounds"
   private const val SOUND_THEMES_KEY = "soundThemes"
-  private const val SCRIPTS_KEY = "scripts"
   private const val SETTINGS_PROFILES_KEY = "settingsProfiles"
   private const val INSTALLED_PLUGINS_KEY = "installedPlugins"
   private const val SMS_MESSAGES_KEY = "smsMessages"
@@ -137,16 +136,13 @@ object SettingsBackup {
   /**
    * The most a settings file can be, for export and for import. Sounds and themes ride
    * the file as base64, so a backup with every timer sound chosen at its largest is
-   * about 20 MB on its own; 32 MB covers the sounds, themes and scripts a phone
+   * about 20 MB on its own; 32 MB covers the sounds and themes a phone
    * realistically holds, with room. Larger would need the file streamed instead of held
    * whole in memory: this design holds the JSON tree, its text and its bytes at once,
    * about five times the file, and the app has no large heap. A backup past the limit
    * fails loudly on export and on import, instead of dropping files to fit it.
    */
   private const val MAX_BYTES = 32 * 1024 * 1024
-  /** A script's files, as a backup may hold them: the same limits as a script package. */
-  private const val SCRIPTS_MAX_BYTES = 5L * 1024 * 1024
-  private const val SCRIPTS_MAX_FILES = 200
   private const val PREFS_SUFFIX = ".xml"
 
   /** The default preference file, whose name holds the app ID, so a file from another ID fits. */
@@ -178,7 +174,7 @@ object SettingsBackup {
 
   /**
    * The preference files, besides the default one, that a settings profile holds. Other files keep
-   * installed scripts, script sources, sound theme drafts and other content, not settings.
+   * sound theme drafts and other content, not settings.
    */
   private val PROFILE_FILES = setOf("braille_keyboard")
 
@@ -1086,6 +1082,7 @@ object SettingsBackup {
     for (storage in files.keys()) {
       val storageFiles = files.optJSONObject(storage) ?: continue
       for (file in storageFiles.keys()) {
+        if (isScriptPrefsFile(file)) continue
         val values = storageFiles.optJSONObject(file) ?: continue
         for (key in values.keys()) {
           if (isSecretKey(key)) return true
@@ -1134,6 +1131,7 @@ object SettingsBackup {
     for (storage in files.keys()) {
       val storageFiles = files.optJSONObject(storage) ?: continue
       for (file in storageFiles.keys()) {
+        if (isScriptPrefsFile(file)) continue
         val values = storageFiles.optJSONObject(file) ?: continue
         if (values.length() > 0) return true
       }
@@ -1528,22 +1526,6 @@ object SettingsBackup {
     for (editor in edits.values) editor.commit()
   }
 
-  /** The installed scripts as the settings backup carries them: each script's files. */
-  private fun backupScriptsJson(context: Context): String {
-    val scriptsDir = File(context.filesDir, MigrationFiles.SCRIPTS_DIR)
-    val scripts = JSONArray()
-    for (dir in scriptsDir
-      .listFiles()
-      .orEmpty()
-      .filter { it.isDirectory && MigrationFiles.isSafeScriptId(it.name) }
-      .sortedBy { it.name }) {
-      FileTreeBackup.toJson(dir, SCRIPTS_MAX_BYTES, SCRIPTS_MAX_FILES)?.let { files ->
-        scripts.put(JSONObject().put("id", dir.name).put("files", files))
-      }
-    }
-    return scripts.toString()
-  }
-
   /**
    * Replaces the settings in each preference file of [json] with the file's. Files that [json]
    * doesn't hold and the updater's state are kept; API keys are kept unless [includeSecrets] is
@@ -1824,7 +1806,6 @@ object SettingsBackup {
     var timerSounds: JSONArray? = null
     var keySounds: JSONArray? = null
     var soundThemes: JSONArray? = null
-    var scripts: JSONArray? = null
     var settingsProfiles: JSONArray? = null
     var installedPlugins: JSONArray? = null
     var smsMessages: JSONArray? = null
@@ -1858,9 +1839,6 @@ object SettingsBackup {
         }
         if (root.has(SOUND_THEMES_KEY) && !root.isNull(SOUND_THEMES_KEY)) {
           soundThemes = root.optJSONArray(SOUND_THEMES_KEY) ?: return false
-        }
-        if (root.has(SCRIPTS_KEY) && !root.isNull(SCRIPTS_KEY)) {
-          scripts = root.optJSONArray(SCRIPTS_KEY) ?: return false
         }
         if (root.has(SETTINGS_PROFILES_KEY) && !root.isNull(SETTINGS_PROFILES_KEY)) {
           settingsProfiles = root.optJSONArray(SETTINGS_PROFILES_KEY) ?: return false
@@ -1931,12 +1909,6 @@ object SettingsBackup {
     if (soundThemes != null && !validateSoundThemesBackup(soundThemes)) {
       return false
     }
-    val parsedScripts =
-      if (scripts != null) {
-        parseScriptsBackup(scripts) ?: return false
-      } else {
-        null
-      }
     if (settingsProfiles != null && !SettingsProfiles.validateBackup(settingsProfiles)) {
       return false
     }
@@ -1971,9 +1943,6 @@ object SettingsBackup {
       return false
     }
     if (soundThemes != null && !SoundThemes.restoreBackup(context, soundThemes.toString(), merge = mergeListItems)) {
-      return false
-    }
-    if (parsedScripts != null && !writeScriptsBackup(context, parsedScripts, merge = mergeListItems)) {
       return false
     }
     if (
@@ -2103,13 +2072,6 @@ object SettingsBackup {
     return merged.toString()
   }
 
-  /**
-   * Replaces the installed scripts with the ones in a settings backup. Every script is
-   * read first, so a bad backup changes nothing. A script's manifest is not checked
-   * here: reading it lives in the phone flavor, and a script whose manifest cannot be
-   * read is skipped when the scripts load. The scripts list in memory stays as it was
-   * until the app restarts, like the script index the preferences already restore.
-   */
   private fun validateInstalledPluginsBackup(plugins: JSONArray): Boolean {
     for (i in 0 until plugins.length()) {
       val entry = plugins.opt(i) ?: return false
@@ -2192,41 +2154,6 @@ object SettingsBackup {
       if (FileTreeBackup.parse(entry.optJSONArray("files"), SoundThemes.MAX_THEME_BYTES, 1000) == null) {
         return false
       }
-    }
-    return true
-  }
-
-  private fun parseScriptsBackup(scripts: JSONArray): LinkedHashMap<String, List<Pair<String, ByteArray>>>? {
-    val wanted = LinkedHashMap<String, List<Pair<String, ByteArray>>>()
-    for (i in 0 until scripts.length()) {
-      val entry = scripts.optJSONObject(i) ?: return null
-      val id = entry.optString("id", "")
-      if (!MigrationFiles.isSafeScriptId(id) || wanted.containsKey(id)) return null
-      val files =
-        FileTreeBackup.parse(entry.optJSONArray("files"), SCRIPTS_MAX_BYTES, SCRIPTS_MAX_FILES)
-          ?: return null
-      if (files.none { it.first == "main.lua" }) return null
-      wanted[id] = files
-    }
-    return wanted
-  }
-
-  private fun writeScriptsBackup(
-    context: Context,
-    wanted: LinkedHashMap<String, List<Pair<String, ByteArray>>>,
-    merge: Boolean = false,
-  ): Boolean {
-    val scriptsDir = File(context.filesDir, MigrationFiles.SCRIPTS_DIR)
-    if (!merge) {
-      for (dir in scriptsDir
-        .listFiles()
-        .orEmpty()
-        .filter { it.isDirectory && MigrationFiles.isSafeScriptId(it.name) }) {
-        if (dir.name !in wanted) dir.deleteRecursively()
-      }
-    }
-    for ((id, files) in wanted) {
-      if (!FileTreeBackup.write(File(scriptsDir, id), files)) return false
     }
     return true
   }
@@ -2528,7 +2455,10 @@ object SettingsBackup {
 
   /** Whether [name] is a file that isn't exported: the move's state, or a library's. */
   private fun isOtherFile(name: String) =
-    name in SKIPPED_FILES || LIBRARY_PREFIXES.any { name.startsWith(it) }
+    name in SKIPPED_FILES || isScriptPrefsFile(name) || LIBRARY_PREFIXES.any { name.startsWith(it) }
+
+  private fun isScriptPrefsFile(name: String) =
+    name == "backtalk_scripts" || name == "script_sources" || name.startsWith("backtalk_script_")
 
   private fun defaultName(context: Context) = context.packageName + "_preferences"
 

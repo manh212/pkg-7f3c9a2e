@@ -25,13 +25,13 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /**
- * Directory trees as JSON for the settings backup: the installed sound themes' files and the
- * installed scripts' files. A tree is a JSON array of `{"path", "data"}` entries, paths relative
+ * Directory trees as JSON for the settings backup: the installed sound themes' files.
+ * A tree is a JSON array of `{"path", "data"}` entries, paths relative
  * to the tree's root, file contents base64.
  *
  * Nothing is dropped silently: [toJson] throws when a file cannot be read, and [parse]
  * returns null for any tree it cannot trust, so a bad backup fails the import instead of
- * landing half a theme or script.
+ * landing half a theme.
  */
 internal object FileTreeBackup {
   /**

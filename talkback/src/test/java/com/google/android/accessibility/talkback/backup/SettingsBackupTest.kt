@@ -40,6 +40,7 @@ import com.google.android.accessibility.talkback.utils.VerbosityPreferences
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 import com.google.android.accessibility.utils.output.LowLatencyAudio
 import java.io.File
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -655,24 +656,32 @@ class SettingsBackupTest {
   }
 
   @Test
-  fun scriptsRideTheSettingsBackup() {
-    val scriptsDir = File(File(context.filesDir, MigrationFiles.SCRIPTS_DIR), "test-script")
-    scriptsDir.mkdirs()
-    File(scriptsDir, "main.lua").writeText(
-      "local manifest = { id = \"test-script\", name = \"Test script\", version = \"1\", " +
-        "author = \"Test\", minApiVersion = 1, testedApiVersion = 1 }\n"
-    )
-    File(scriptsDir, "helper.lua").writeText("return {}")
-
-    val exported = SettingsBackup.export(context)
-    assertTrue(exported.contains("test-script"))
-
-    scriptsDir.deleteRecursively()
-    assertTrue(SettingsBackup.import(context, exported))
-    assertTrue(File(scriptsDir, "main.lua").isFile)
-    assertTrue(File(scriptsDir, "main.lua").readText().contains("Test script"))
-    assertEquals("return {}", File(scriptsDir, "helper.lua").readText())
-    scriptsDir.deleteRecursively()
+  fun fullBackupIgnoresLegacyScriptFilesAndRestoresOrdinarySettings() {
+    val scripts = File(context.filesDir, MigrationFiles.SCRIPTS_DIR)
+    val local = File(scripts, "local-script/main.lua")
+    val incoming = File(scripts, "old-script/main.lua")
+    local.parentFile!!.mkdirs()
+    local.writeText("return 1")
+    try {
+      prefs.edit().putString("a_string", "from-backup").commit()
+      val full = JSONObject(SettingsBackup.export(context))
+      assertFalse(full.has("scripts"))
+      assertFalse(full.toString().contains("local-script"))
+      val legacy = JSONArray(
+        """[{"id":"old-script","files":[{"path":"main.lua","data":"cmV0dXJuIDI="}]}]"""
+      )
+      full.put("scripts", legacy)
+      for (merge in listOf(false, true)) {
+        prefs.edit().putString("a_string", "before").commit()
+        assertTrue(SettingsBackup.import(context, full.toString(), mergeListItems = merge))
+        assertEquals("from-backup", prefs.getString("a_string", null))
+        assertEquals("return 1", local.readText())
+        assertFalse(incoming.exists())
+      }
+    } finally {
+      local.parentFile!!.deleteRecursively()
+      incoming.parentFile!!.deleteRecursively()
+    }
   }
 
   @Test

@@ -22,7 +22,6 @@ import android.net.Uri
 import com.google.android.accessibility.talkback.clipboard.ClipboardHistory
 import com.google.android.accessibility.talkback.clipboard.FavoriteTexts
 import com.google.android.accessibility.talkback.labeling.LabelProvider
-import com.google.android.accessibility.talkback.migration.MigrationFiles
 import com.google.android.accessibility.talkback.soundthemes.SoundThemeManifest
 import com.google.android.accessibility.talkback.soundthemes.SoundThemes
 import com.google.android.accessibility.talkback.texteditor.EditorDocuments
@@ -32,6 +31,7 @@ import com.google.android.accessibility.talkback.appstore.KeyboardSoundFiles
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 import com.google.android.accessibility.utils.labeling.LabelsTable
 import java.io.File
+import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -240,24 +240,39 @@ class BackupItemsTest {
   }
 
   @Test
-  fun scriptsItemRoundTrip() {
-    val scriptsDir = File(File(context.filesDir, MigrationFiles.SCRIPTS_DIR), "item-script")
-    scriptsDir.mkdirs()
-    File(scriptsDir, "main.lua").writeText(
-      "local manifest = { id = \"item-script\", name = \"Item script\", version = \"1\", " +
-        "author = \"Test\", minApiVersion = 1, testedApiVersion = 1 }\n"
-    )
-    File(scriptsDir, "helper.lua").writeText("return {}")
-
-    val json = SettingsBackup.export(context)
-    assertTrue(json.contains("item-script"))
-
-    scriptsDir.deleteRecursively()
-    assertTrue(SettingsBackup.import(context, json))
-    assertTrue(File(scriptsDir, "main.lua").isFile)
-    assertTrue(File(scriptsDir, "main.lua").readText().contains("Item script"))
-    assertEquals("return {}", File(scriptsDir, "helper.lua").readText())
-    scriptsDir.deleteRecursively()
+  fun legacyScriptStoresAreExcludedFromFullAndItemBackups() {
+    val names =
+      listOf("backtalk_scripts", "backtalk_script_updates", "backtalk_script_reader", "script_sources")
+    val stores = JSONObject()
+    for (name in names) {
+      context.getSharedPreferences(name, Context.MODE_PRIVATE)
+        .edit().putString("api_key", "local-value").commit()
+      stores.put(name, JSONObject().put("api_key", SettingsBackup.encode("old-value")))
+    }
+    val legacy = JSONObject()
+      .put("format", "sandfly-settings")
+      .put("version", 1)
+      .put("files", JSONObject().put("credential", stores))
+      .put("scripts", "obsolete")
+    assertTrue(SettingsBackup.inspectBackupSections(legacy.toString()).isEmpty())
+    assertFalse(SettingsBackup.containsSecrets(legacy.toString()))
+    val full = SettingsBackup.export(context, includeSecrets = true)
+    val item = SettingsBackup.exportItem(context, BackupItem.SETTINGS)
+    assertFalse(full.contains("local-value"))
+    for (name in names) {
+      assertFalse(full.contains(name))
+      assertFalse(item.contains(name))
+    }
+    stores.put("extra_settings", JSONObject().put("a_string", SettingsBackup.encode("restored")))
+    assertEquals(listOf(BackupItem.SETTINGS), SettingsBackup.inspectBackupSections(legacy.toString()))
+    assertTrue(SettingsBackup.importItem(context, legacy.toString(), BackupItem.SETTINGS))
+    val extra = context.getSharedPreferences("extra_settings", Context.MODE_PRIVATE)
+    assertEquals("restored", extra.getString("a_string", null))
+    assertTrue(SettingsBackup.import(context, legacy.toString(), includeSecrets = true))
+    for (name in names) {
+      val local = context.getSharedPreferences(name, Context.MODE_PRIVATE)
+      assertEquals("local-value", local.getString("api_key", null))
+    }
   }
 
   @Test
