@@ -21,6 +21,7 @@ import com.google.android.accessibility.talkback.BuildConfig
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.actor.gemini.GeminiApiKey
 import com.google.android.accessibility.talkback.assistantvoice.AssistantAudioChannelMigration
+import com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlSettings
 import com.google.android.accessibility.talkback.subtitles.GeminiVoices
 import com.google.android.accessibility.talkback.subtitles.VoicePreview
 import com.google.android.accessibility.utils.SharedPreferencesUtils
@@ -29,19 +30,43 @@ internal enum class DescriptionTarget(val prefix: String, val title: Int, val sa
   SCREEN("pref_screen_narration_", R.string.screen_assistant_settings, "Một chiếc thuyền đang đi từ trái sang phải trên màn hình."),
   CAMERA("pref_camera_narration_", R.string.camera_assistant_settings, "Trên bàn có một quyển sách bên trái và một chiếc cốc bên phải.");
 
-  fun load(prefs: SharedPreferences): DescriptionSettings {
+  fun load(prefs: SharedPreferences): DescriptionSettings = OnlineVoice.load(prefs)
+
+  fun save(prefs: SharedPreferences, settings: DescriptionSettings) = OnlineVoice.save(prefs, settings)
+}
+
+internal object OnlineVoice {
+  private const val prefix = "pref_online_voice_"
+
+  @Synchronized fun load(prefs: SharedPreferences): DescriptionSettings {
     AssistantAudioChannelMigration.ensureMigrated(prefs)
+    if (!prefs.contains(prefix + "gemini")) {
+      val legacy = if (prefs.contains("pref_screen_narration_style")) "pref_screen_narration_" else "pref_camera_narration_"
+      val control = prefs.contains(LiveScreenControlSettings.PREF_VOICE_NAME)
+      save(prefs, DescriptionSettings(
+        gemini = control || prefs.getBoolean(legacy + "gemini", true),
+        voice = if (control) LiveScreenControlSettings.voiceName(prefs) else prefs.getString(legacy + "voice", null) ?: "Kore",
+        volume = if (control) LiveScreenControlSettings.voiceVolume(prefs) else prefs.getInt(legacy + "volume", 100),
+        media = if (control) LiveScreenControlSettings.audioChannel(prefs) == LiveScreenControlSettings.CHANNEL_MEDIA
+          else prefs.getBoolean(legacy + "media", true),
+        duck = if (control) LiveScreenControlSettings.duckAudio(prefs) else prefs.getBoolean(legacy + "duck", false),
+        style = style(prefs, legacy),
+        guidance = prefs.getString(legacy + "guidance", null).orEmpty(),
+      ))
+    }
     return DescriptionSettings(
-    gemini = prefs.getBoolean(prefix + "gemini", false),
-    voice = prefs.getString(prefix + "voice", null)?.takeIf { it in GeminiVoices.names } ?: "Kore",
-    volume = prefs.getInt(prefix + "volume", 100).coerceIn(0, 100),
-    media = prefs.getBoolean(prefix + "media", true),
-    duck = prefs.getBoolean(prefix + "duck", false),
-    style = DescriptionStyle.entries.firstOrNull { it.name == prefs.getString(prefix + "style", null) }
-      ?: DescriptionStyle.BRIEF,
-    guidance = prefs.getString(prefix + "guidance", "").orEmpty().take(1000),
-  )
+      gemini = prefs.getBoolean(prefix + "gemini", true),
+      voice = prefs.getString(prefix + "voice", null)?.takeIf { it in GeminiVoices.names } ?: "Kore",
+      volume = prefs.getInt(prefix + "volume", 100).coerceIn(0, 100),
+      media = prefs.getBoolean(prefix + "media", true),
+      duck = prefs.getBoolean(prefix + "duck", false),
+      style = style(prefs, prefix),
+      guidance = prefs.getString(prefix + "guidance", null).orEmpty().take(1000),
+    )
   }
+
+  private fun style(prefs: SharedPreferences, key: String) =
+    DescriptionStyle.entries.firstOrNull { it.name == prefs.getString(key + "style", null) } ?: DescriptionStyle.BRIEF
 
   fun save(prefs: SharedPreferences, settings: DescriptionSettings) {
     prefs.edit()
@@ -171,7 +196,7 @@ internal fun showDescriptionSettings(
   }
   listOf(source, preset, channel, style).forEach { it.onItemSelectedListener = listener }
   val dialog = AlertDialog.Builder(context)
-    .setTitle(target.title)
+    .setTitle("Cài đặt trợ lý trực tuyến")
     .setView(ScrollView(context).apply { addView(column) })
     .setPositiveButton("Lưu", null)
     .setNegativeButton(android.R.string.cancel, null)

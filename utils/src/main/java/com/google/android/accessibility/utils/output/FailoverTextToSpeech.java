@@ -124,6 +124,14 @@ import org.checkerframework.checker.nullness.qual.Nullable;
  */
 @SuppressWarnings("deprecation")
 public class FailoverTextToSpeech {
+  public interface PcmObserver {
+    void render(int sampleRate, byte[] pcm);
+  }
+
+  public static final java.util.concurrent.atomic.AtomicReference<PcmObserver> assistantPcm =
+      new java.util.concurrent.atomic.AtomicReference<>();
+  private volatile int assistantSampleRate;
+
   private static final String TAG = "FailoverTextToSpeech";
 
   /** The package name for the Google TTS engine. */
@@ -3291,6 +3299,9 @@ public class FailoverTextToSpeech {
           if (isRespokenFirstTry(utteranceId)) {
             return;
           }
+          assistantSampleRate =
+              audioFormat == android.media.AudioFormat.ENCODING_PCM_16BIT && channelCount == 1
+                  ? sampleRateInHz : 0;
           String reported = reportedId(utteranceId, /* finished= */ false);
           LowLatencyAudio.@Nullable SpeechStream stream = lowLatencyStreams.get(utteranceId);
           if (stream != null) {
@@ -3309,6 +3320,10 @@ public class FailoverTextToSpeech {
             return;
           }
           String reported = reportedId(utteranceId, /* finished= */ false);
+          PcmObserver observer = assistantPcm.get();
+          if (observer != null && assistantSampleRate > 0 && audio.length > 0) {
+            observer.render(assistantSampleRate, audio);
+          }
           SpeechChunk timingChunk = toOriginal(reported);
           Performance.getInstance().onFeedbackAudioAvailable(
               timingChunk == null ? reported : timingChunk.utteranceId(), availableAt);

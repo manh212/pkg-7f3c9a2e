@@ -19,6 +19,7 @@ dependencies {
     testPhoneRuntimeOnly "party.iroiro.luajava:lua54-platform:${libs.versions.luajava.get()}:natives-desktop"
     implementation "androidx.media3:media3-common:1.9.0"
     implementation libs.onnxruntime.android
+    implementation "cn.enaium.webrtc.aec3:webrtc-aec3-kmp-android:1.0.3"
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
     implementation libs.opencv
     implementation libs.androidx.customview

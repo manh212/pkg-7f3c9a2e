@@ -90,7 +90,7 @@ class ScreenFrameCapture(
     private val logger: SessionLogger,
     private val onFrame: (ByteArray, Boolean) -> Boolean,
     private val canShare: () -> Boolean,
-    private val drawCoordinateGrid: Boolean = true,
+    @Volatile internal var drawCoordinateGrid: Boolean = true,
     private val onInvalidated: () -> Unit,
     private val onFailure: () -> Unit,
 ) {

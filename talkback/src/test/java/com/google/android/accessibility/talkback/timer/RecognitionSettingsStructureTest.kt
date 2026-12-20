@@ -31,7 +31,6 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.xmlpull.v1.XmlPullParser
 
-/** The recognition and AI section is organized into three clean groups with real dropdown controls. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class RecognitionSettingsStructureTest {
@@ -42,65 +41,44 @@ class RecognitionSettingsStructureTest {
     val rows = rowsOf(R.xml.settings_group_screen_info)
     assertEquals(
       listOf(
+        "pref_ai_services_screen",
+        "pref_settings_group_assistants_key",
         "pref_category_visual_assistants",
         "pref_live_recognition_screen",
         "pref_auto_image_captioning_key",
         "pref_category_screen_and_subtitles",
         "pref_screen_recognition_settings",
         "pref_subtitle_settings_screen",
-        "pref_category_ai_source",
-        "pref_ai_services_screen",
       ),
       rows.map { it.key },
     )
     assertEquals(
       listOf(
+        "AiServicesFragment",
+        "AssistantsGroupFragment",
         null,
         null,
         "AutomaticDescriptionsFragment",
         null,
         "ScreenRecognitionSettingsFragment",
         "SubtitleSettingsFragment",
-        null,
-        "AiServicesFragment",
       ),
       rows.map { it.fragment?.substringAfterLast('.') },
     )
   }
 
   @Test
-  fun assistantsScreen_listsAllFourAssistantsFlatWithoutCategories() {
+  fun assistantsOfferOneOnlineDropdownAndTheOfflineEntry() {
     val rows = rowsOf(R.xml.settings_group_assistants)
-    assertEquals(
-      listOf(
-        "task_assistant",
-        "pref_screen_assistant_screen",
-        "pref_live_screen_control_screen",
-        "pref_camera_assistant_screen",
-      ),
-      rows.map { it.key },
-    )
-    assertEquals(
-      listOf(
-        "TaskAssistantFragment",
-        "ScreenAssistantSettingsFragment",
-        "LiveScreenControlFragment",
-        "CameraAssistantSettingsFragment",
-      ),
-      rows.map { it.fragment?.substringAfterLast('.') },
-    )
-    assertFalse(rows.any { it.tag.endsWith("PreferenceCategory") })
-    val cameraRows = rowsOf(R.xml.camera_assistant_preferences)
-    assertEquals(
-      listOf("pref_camera_assistant_open", "pref_camera_assistant_settings"),
-      cameraRows.map { it.key },
-    )
-    val controlRows = rowsOf(R.xml.live_screen_control_preferences)
-    assertEquals(
-      listOf("pref_live_screen_control_toggle", "pref_live_screen_control_voice_settings"),
-      controlRows.map { it.key },
-    )
-    assertFalse(controlRows.any { it.tag.endsWith("PreferenceCategory") })
+    assertEquals(listOf("pref_live_screen_control_screen", "pref_offline_assistant_screen"), rows.map { it.key })
+    assertEquals(listOf("LiveScreenControlFragment", "TaskAssistantFragment"),
+      rows.map { it.fragment?.substringAfterLast('.') })
+    val online = rowsOf(R.xml.live_screen_control_preferences)
+    assertEquals("androidx.preference.DropDownPreference", online.first().tag)
+    assertEquals(listOf("screen", "camera"), context.resources.getStringArray(R.array.online_assistant_values).toList())
+    assertEquals(listOf("pref_online_assistant_mode", "pref_live_screen_control_toggle",
+      "pref_online_assistant_control", "pref_screen_assistant_mic", "pref_live_screen_control_voice_settings",
+      "pref_online_assistant_flash", "pref_online_assistant_lens"), online.map { it.key })
   }
 
   @Test
@@ -152,15 +130,7 @@ class RecognitionSettingsStructureTest {
   }
 
   @Test
-  fun screenAssistantStaysSeparateAndRecognitionUsesTheSharedDropdown() {
-    assertEquals(
-      listOf(
-        "pref_screen_assistant",
-        "pref_screen_assistant_mic",
-        "pref_screen_assistant_settings",
-      ),
-      rowsOf(R.xml.screen_assistant_preferences).map { it.key },
-    )
+  fun recognitionUsesTheSharedDropdown() {
     val recognition = rowsOf(R.xml.automatic_descriptions_preferences)
       .single { it.key == "pref_screen_recognition_method" }
     assertEquals("androidx.preference.DropDownPreference", recognition.tag)

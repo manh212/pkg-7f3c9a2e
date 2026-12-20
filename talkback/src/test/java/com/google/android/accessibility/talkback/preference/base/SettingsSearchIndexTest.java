@@ -173,11 +173,11 @@ public class SettingsSearchIndexTest {
   }
 
   @Test
-  public void allFourAssistantsAreIndexedUnderAssistantsGroup() throws Exception {
+  public void onlineAndOfflineAreIndexedUnderAssistantsGroup() throws Exception {
     Context context = RuntimeEnvironment.getApplication();
     assertTrue(
         SettingsSearchIndex.search(build(context), "tro ly ngoai tuyen").stream()
-            .noneMatch(entry -> entry.fragment.endsWith(".TaskAssistantFragment")));
+            .anyMatch(entry -> entry.fragment.endsWith(".TaskAssistantFragment")));
     AssistantPluginMetadataFixture.declareInstalled(context);
     List<SettingsSearchIndex.Entry> entries = build(context);
     assertTrue(entries.stream().anyMatch(entry -> entry.fragment.endsWith("AssistantsGroupFragment")));
@@ -192,9 +192,7 @@ public class SettingsSearchIndexTest {
     for (String fragment :
         new String[] {
           "TaskAssistantFragment",
-          "ScreenAssistantSettingsFragment",
-          "LiveScreenControlFragment",
-          "CameraAssistantSettingsFragment"
+          "LiveScreenControlFragment"
         }) {
       assertTrue(
           fragment,

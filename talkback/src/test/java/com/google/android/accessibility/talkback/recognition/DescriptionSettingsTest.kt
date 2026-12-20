@@ -14,16 +14,16 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class DescriptionSettingsTest {
-  @Test fun screenCameraAndTranslationKeepIndependentVoices() {
+  @Test fun onlineAssistantsShareOneVoiceWithoutChangingTranslation() {
     val prefs = RuntimeEnvironment.getApplication().getSharedPreferences("voices", Context.MODE_PRIVATE)
     prefs.edit().clear().putString(SubtitleSettings.PRESET, "Leda").apply()
     val screen = DescriptionSettings(gemini = true, voice = "Puck", volume = 37, media = true,
       duck = true, style = DescriptionStyle.CUSTOM, guidance = "Mô tả chuyển động")
     DescriptionTarget.SCREEN.save(prefs, screen)
-    assertEquals(DescriptionSettings(), DescriptionTarget.CAMERA.load(prefs))
+    assertEquals(screen, DescriptionTarget.CAMERA.load(prefs))
     val camera = DescriptionSettings(gemini = true, voice = "Aoede", media = false, style = DescriptionStyle.DETAILED)
     DescriptionTarget.CAMERA.save(prefs, camera)
-    assertEquals(screen, DescriptionTarget.SCREEN.load(prefs))
+    assertEquals(camera, DescriptionTarget.SCREEN.load(prefs))
     assertEquals(camera, DescriptionTarget.CAMERA.load(prefs))
     assertEquals(AudioAttributes.USAGE_MEDIA, screen.usage)
     assertEquals(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY, camera.usage)

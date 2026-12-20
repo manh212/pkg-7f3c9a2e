@@ -471,17 +471,6 @@
             tools:ignore="ExportedActivity" />
 
         <activity
-            android:name="com.google.android.accessibility.talkback.recognition.ScreenMicrophoneActivity"
-            android:exported="false"
-            android:excludeFromRecents="true"
-            android:taskAffinity=""
-            android:theme="@style/TalkBackSettings" />
-        <service
-            android:name="com.google.android.accessibility.talkback.recognition.ScreenMicrophoneService"
-            android:exported="false"
-            android:foregroundServiceType="microphone" />
-
-        <activity
             android:name="com.google.android.accessibility.talkback.recognition.LiveRecognitionActivity"
             android:exported="false"
             android:label="@string/live_recognition_title"

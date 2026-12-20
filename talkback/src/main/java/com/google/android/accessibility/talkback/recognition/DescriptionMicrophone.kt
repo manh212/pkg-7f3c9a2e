@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
-import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.NoiseSuppressor
 import android.os.Handler
@@ -15,6 +14,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 internal class DescriptionMicrophone(
   private val context: Context,
+  private val reference: AssistantPlayback,
   private val send: (String) -> Unit,
   private val failed: () -> Unit,
 ) : AutoCloseable {
@@ -29,6 +29,7 @@ internal class DescriptionMicrophone(
 
   private fun record() {
     var source: AudioRecord? = null
+    var pipeline: AssistantDuplex? = null
     var echo: AcousticEchoCanceler? = null
     var noise: NoiseSuppressor? = null
     try {
@@ -40,14 +41,18 @@ internal class DescriptionMicrophone(
       val encoding = AudioFormat.ENCODING_PCM_16BIT
       val min = AudioRecord.getMinBufferSize(16000, format, encoding)
       check(min > 0)
-      val input = AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, 16000, format, encoding, maxOf(12800, min))
+      val duplex = AssistantDuplex(context, reference)
+      pipeline = duplex
+      val input = AudioRecord(duplex.source, 16000, format, encoding, maxOf(12800, min))
       source = input
       check(input.state == AudioRecord.STATE_INITIALIZED)
-      echo = runCatching { AcousticEchoCanceler.create(input.audioSessionId) }.getOrNull()
+      if (!duplex.softwareEcho) echo = runCatching { AcousticEchoCanceler.create(input.audioSessionId) }.getOrNull()
       noise = runCatching { NoiseSuppressor.create(input.audioSessionId) }.getOrNull()
       runCatching { echo?.setEnabled(true) }
       runCatching { noise?.setEnabled(true) }
-      val buffer = ByteArray(3200)
+      val buffer = ShortArray(320)
+      val packet = java.io.ByteArrayOutputStream(3200)
+      var filled = 0
       synchronized(this) {
         if (closed) return
         recorder = input
@@ -55,11 +60,19 @@ internal class DescriptionMicrophone(
       }
       check(input.recordingState == AudioRecord.RECORDSTATE_RECORDING)
       while (!closed) {
-        val count = input.read(buffer, 0, buffer.size, AudioRecord.READ_BLOCKING)
+        val count = input.read(buffer, filled, buffer.size - filled, AudioRecord.READ_BLOCKING)
         if (closed) break
         check(count > 0)
+        filled += count
+        if (filled != buffer.size) continue
+        filled = 0
+        val wasSpeaking = duplex.speaking
+        packet.write(duplex.process(buffer, buffer.size, android.os.SystemClock.elapsedRealtime()))
+        if (packet.size() < 3200 && wasSpeaking == duplex.speaking) continue
+        val pcm = packet.toByteArray()
+        packet.reset()
         if (queued.get() >= 3) continue
-        val data = Base64.encodeToString(buffer, 0, count, Base64.NO_WRAP)
+        val data = Base64.encodeToString(pcm, Base64.NO_WRAP)
         queued.incrementAndGet()
         main.post {
           queued.decrementAndGet()
@@ -73,6 +86,7 @@ internal class DescriptionMicrophone(
         recorder = null
         if (!closed) runCatching { source?.stop() }
       }
+      pipeline?.close()
       runCatching { echo?.release() }
       runCatching { noise?.release() }
       runCatching { source?.release() }

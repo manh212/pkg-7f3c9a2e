@@ -1,262 +1,175 @@
 package com.google.android.accessibility.talkback.livescreencontrol
 
+import android.Manifest
 import android.app.AlertDialog
-import android.content.Context
-import android.content.DialogInterface
-import android.media.AudioAttributes
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.View
-import android.widget.AdapterView
-import android.widget.ArrayAdapter
-import android.widget.Button
-import android.widget.CheckBox
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.SeekBar
-import android.widget.Spinner
-import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.preference.CheckBoxPreference
+import androidx.preference.DropDownPreference
 import androidx.preference.Preference
-import androidx.preference.SwitchPreferenceCompat
-import com.google.android.accessibility.talkback.BuildConfig
 import com.google.android.accessibility.talkback.R
-import com.google.android.accessibility.talkback.TalkBackService
-import com.google.android.accessibility.talkback.actor.gemini.GeminiApiKey
 import com.google.android.accessibility.talkback.preference.base.TalkBackPreferenceFragment
-import com.google.android.accessibility.talkback.subtitles.GeminiVoices
-import com.google.android.accessibility.talkback.subtitles.VoicePreview
-import com.google.android.accessibility.utils.SharedPreferencesUtils
+import com.google.android.accessibility.talkback.recognition.DescriptionTarget
+import com.google.android.accessibility.talkback.recognition.LiveRecognitionActivity
+import com.google.android.accessibility.talkback.recognition.RecognitionMode
+import com.google.android.accessibility.talkback.recognition.showDescriptionSettings
 import kotlinx.coroutines.launch
 
-class LiveScreenControlFragment : TalkBackPreferenceFragment(R.xml.live_screen_control_preferences) {
+open class LiveScreenControlFragment : TalkBackPreferenceFragment(R.xml.live_screen_control_preferences) {
+    protected open val initialMode: String? = null
+    private lateinit var mode: DropDownPreference
+    private lateinit var toggle: Preference
+    private lateinit var microphone: CheckBoxPreference
+    private lateinit var control: CheckBoxPreference
+    private lateinit var flash: CheckBoxPreference
+    private lateinit var lens: Preference
+    private var dialog: AlertDialog? = null
+    private var front = false
+    private var wasRunning = false
+    private var awaitingStart = false
+    private val camera get() = mode.value == "camera"
+    private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (!isAdded || !::microphone.isInitialized) return@registerForActivityResult
+        microphone.isChecked = granted
+        if (!granted) Toast.makeText(requireContext(), "Chưa cấp quyền micro", Toast.LENGTH_SHORT).show()
+        applyOptions()
+    }
 
-    private var voiceDialog: AlertDialog? = null
-
-    override fun getTitle(): CharSequence = getText(R.string.title_pref_live_screen_control)
+    override fun getTitle() = "Trợ lý trực tuyến"
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         super.onCreatePreferences(savedInstanceState, rootKey)
-        val toggle = findPreference<SwitchPreferenceCompat>(LiveScreenControlSettings.PREF_TOGGLE)
-        toggle?.isPersistent = false
-        if (!LiveScreenControlSettings.isSupported()) {
-            findPreference<Preference>(LiveScreenControlSettings.PREF_VOICE_SETTINGS)?.isVisible = false
-            toggle?.apply {
-                isChecked = false
-                setOnPreferenceChangeListener { _, _ ->
-                    Toast.makeText(context, R.string.live_screen_control_requires_android_14, Toast.LENGTH_LONG).show()
-                    false
-                }
+        mode = requireNotNull(findPreference("pref_online_assistant_mode"))
+        toggle = requireNotNull(findPreference(LiveScreenControlSettings.PREF_TOGGLE))
+        control = requireNotNull(findPreference("pref_online_assistant_control"))
+        microphone = requireNotNull(findPreference("pref_screen_assistant_mic"))
+        flash = requireNotNull(findPreference("pref_online_assistant_flash"))
+        lens = requireNotNull(findPreference("pref_online_assistant_lens"))
+        if (LiveScreenControlService.isRunning()) mode.value = "screen"
+        else if (savedInstanceState == null) initialMode?.let { mode.value = it }
+        mode.summaryProvider = androidx.preference.ListPreference.SimpleSummaryProvider.getInstance()
+        mode.setOnPreferenceChangeListener { _, value ->
+            if (LiveScreenControlService.isRunning() || LiveScreenControlService.hasPendingStart()) {
+                LiveScreenControlService.stop(requireContext())
             }
-            return
+            mode.value = value.toString()
+            microphone.isChecked = false
+            control.isChecked = false
+            flash.isChecked = false
+            front = false
+            refresh()
+            true
         }
-
-        toggle?.apply {
-            setOnPreferenceChangeListener { _, newValue ->
-                val ctx = context
-                val enable = newValue == true
-                if (!enable) {
-                    LiveScreenControlService.stop(ctx)
-                    true
-                } else {
-                    if (!TalkBackService.isServiceActive()) {
-                        Toast.makeText(ctx, R.string.live_screen_control_need_service, Toast.LENGTH_SHORT).show()
-                        return@setOnPreferenceChangeListener false
-                    }
-                    val prefs = SharedPreferencesUtils.getSharedPreferences(ctx)
-                    if (GeminiApiKey.effectiveKey(prefs, BuildConfig.GEMINI_API_KEY).isBlank()) {
-                        Toast.makeText(ctx, R.string.live_screen_control_need_shared_api_key, Toast.LENGTH_LONG).show()
-                        return@setOnPreferenceChangeListener false
-                    }
-                    if (!LiveScreenControlService.hasPendingStart()) {
-                        LiveScreenControlActivity.startSession(ctx)
-                    }
-                    false
-                }
+        control.setOnPreferenceChangeListener { _, value ->
+            if (value == true && !LiveScreenControlSettings.isSupported()) {
+                Toast.makeText(requireContext(), R.string.live_screen_control_requires_android_14, Toast.LENGTH_LONG).show()
+                return@setOnPreferenceChangeListener false
             }
+            control.isChecked = value == true
+            applyOptions()
+            false
         }
-
-        findPreference<Preference>(LiveScreenControlSettings.PREF_VOICE_SETTINGS)?.setOnPreferenceClickListener {
-            if (voiceDialog == null) {
-                voiceDialog = showLiveScreenVoiceSettings(requireContext()) {
-                    voiceDialog = null
-                    updateVoiceSummary()
+        microphone.setOnPreferenceChangeListener { _, value ->
+            if (value == true && requireContext().checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                permission.launch(Manifest.permission.RECORD_AUDIO)
+            } else {
+                microphone.isChecked = value == true
+                applyOptions()
+            }
+            false
+        }
+        lens.setOnPreferenceClickListener {
+            front = !front
+            flash.isChecked = false
+            refresh()
+            true
+        }
+        toggle.setOnPreferenceClickListener {
+            when {
+                camera -> {
+                    startActivity(Intent(requireContext(), LiveRecognitionActivity::class.java)
+                        .putExtra(LiveRecognitionActivity.EXTRA_MODE, RecognitionMode.CAMERA_ASSISTANT.name)
+                        .putExtra(LiveRecognitionActivity.EXTRA_CAMERA_ASSISTANT_ONLY, true)
+                        .putExtra("assistant_front", front)
+                        .putExtra("assistant_flash", flash.isChecked)
+                        .putExtra("assistant_mic", microphone.isChecked))
+                    microphone.isChecked = false
+                    flash.isChecked = false
+                }
+                LiveScreenControlService.isRunning() || LiveScreenControlService.hasPendingStart() ->
+                    LiveScreenControlService.stop(requireContext())
+                else -> {
+                    awaitingStart = true
+                    LiveScreenControlActivity.startSession(requireContext(), control.isChecked, microphone.isChecked)
                 }
             }
             true
         }
+        findPreference<Preference>(LiveScreenControlSettings.PREF_VOICE_SETTINGS)?.setOnPreferenceClickListener {
+            if (dialog == null) {
+                val target = if (camera) DescriptionTarget.CAMERA else DescriptionTarget.SCREEN
+                dialog = showDescriptionSettings(requireContext(), target) {
+                    dialog = null
+                    LiveScreenControlService.refreshSettings()
+                }
+            }
+            true
+        }
+        refresh()
+    }
+
+    private fun applyOptions() {
+        if (!camera && LiveScreenControlService.isRunning()) {
+            LiveScreenControlService.configure(control.isChecked, microphone.isChecked)
+            refresh()
+        }
+    }
+
+    private fun refresh() {
+        val state = LiveScreenControlService.uiState.value
+        val running = !camera && LiveScreenControlService.isRunning()
+        if (running) {
+            awaitingStart = false
+            control.isChecked = state.control
+            microphone.isChecked = state.microphone
+        } else if (wasRunning || awaitingStart && !LiveScreenControlService.hasPendingStart()) {
+            awaitingStart = false
+            microphone.isChecked = false
+            control.isChecked = false
+        }
+        wasRunning = running
+        toggle.title = if (running) "Dừng trợ lý" else "Mở trợ lý"
+        toggle.summary = if (camera) null else state.lastError ?: state.status.takeIf { running }
+        control.isVisible = !camera
+        flash.isVisible = camera
+        lens.isVisible = camera
+        lens.title = if (front) "Chuyển sang camera sau" else "Chuyển sang camera trước"
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        if (!LiveScreenControlSettings.isSupported()) return
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                LiveScreenControlService.uiState.collect { state ->
-                    updateToggleUi(state)
-                }
+                LiveScreenControlService.uiState.collect { refresh() }
             }
         }
     }
 
     override fun onResume() {
         super.onResume()
-        if (!LiveScreenControlSettings.isSupported()) return
-        updateToggleUi(LiveScreenControlService.uiState.value)
-        updateVoiceSummary()
+        refresh()
     }
 
     override fun onStop() {
-        voiceDialog?.dismiss()
-        voiceDialog = null
+        dialog?.dismiss()
+        dialog = null
         super.onStop()
-    }
-
-    private fun updateToggleUi(state: LiveScreenControlService.UiState) {
-        findPreference<SwitchPreferenceCompat>(LiveScreenControlSettings.PREF_TOGGLE)?.apply {
-            isChecked = state.running
-            summary = state.lastError ?: state.status
-        }
-    }
-
-    private fun updateVoiceSummary() {
-        val ctx = context ?: return
-        val prefs = SharedPreferencesUtils.getSharedPreferences(ctx)
-        val voice = LiveScreenControlSettings.voiceName(prefs)
-        val channelLabel = if (LiveScreenControlSettings.audioChannel(prefs) == LiveScreenControlSettings.CHANNEL_MEDIA) {
-            "Nghe nhìn"
-        } else {
-            "Trợ năng"
-        }
-        val volume = LiveScreenControlSettings.voiceVolume(prefs)
-        val duckText = if (LiveScreenControlSettings.duckAudio(prefs)) " · Tự giảm âm gốc" else ""
-        findPreference<Preference>(LiveScreenControlSettings.PREF_VOICE_SETTINGS)?.summary =
-            "${GeminiVoices.label(voice)} · $channelLabel · $volume%$duckText"
-    }
-
-    private fun showLiveScreenVoiceSettings(
-        context: Context,
-        onDismiss: () -> Unit,
-    ): AlertDialog {
-        val prefs = SharedPreferencesUtils.getSharedPreferences(context)
-        val currentVoice = LiveScreenControlSettings.voiceName(prefs)
-        val currentMedia = LiveScreenControlSettings.audioChannel(prefs) == LiveScreenControlSettings.CHANNEL_MEDIA
-        val currentVolume = LiveScreenControlSettings.voiceVolume(prefs)
-        val currentDuck = LiveScreenControlSettings.duckAudio(prefs)
-        val preview = VoicePreview()
-
-        val padding = (context.resources.displayMetrics.density * 20).toInt()
-        val column = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(padding, padding / 2, padding, padding / 2)
-        }
-        fun label(parent: LinearLayout, title: String, field: View): TextView {
-            field.id = View.generateViewId()
-            val name = TextView(context).apply {
-                text = title
-                labelFor = field.id
-            }
-            parent.addView(name)
-            parent.addView(field, LinearLayout.LayoutParams(-1, -2))
-            return name
-        }
-        fun choices(parent: LinearLayout, title: String, items: List<String>, selected: Int): Spinner {
-            val spinner = Spinner(context).apply {
-                prompt = title
-                minimumHeight = (context.resources.displayMetrics.density * 48).toInt()
-                adapter = ArrayAdapter(context, android.R.layout.simple_spinner_item, items).apply {
-                    setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-                }
-                setSelection(selected.coerceAtLeast(0))
-            }
-            label(parent, title, spinner)
-            return spinner
-        }
-
-        val names = GeminiVoices.names
-        val preset = choices(column, "Giọng AI", names.map(GeminiVoices::label), names.indexOf(currentVoice))
-        val channel = choices(column, "Kênh âm thanh", listOf("Trợ năng", "Nghe nhìn"), if (currentMedia) 1 else 0)
-        val volume = SeekBar(context).apply {
-            max = 100
-            progress = currentVolume
-        }
-        val level = label(column, "Âm lượng giọng AI, $currentVolume%", volume)
-        volume.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
-                level.text = "Âm lượng giọng AI, $value%"
-                if (fromUser) preview.stop()
-            }
-            override fun onStartTrackingTouch(bar: SeekBar) = Unit
-            override fun onStopTrackingTouch(bar: SeekBar) = Unit
-        })
-        val listen = Button(context).apply {
-            text = "Nghe thử giọng AI"
-            setOnClickListener {
-                val key = GeminiApiKey.effectiveKey(prefs, BuildConfig.GEMINI_API_KEY)
-                when {
-                    key.isBlank() -> Toast.makeText(context, "Chưa thiết lập khóa dịch vụ AI", Toast.LENGTH_SHORT).show()
-                    volume.progress == 0 -> Toast.makeText(context, "Âm lượng giọng AI đang ở mức 0%", Toast.LENGTH_SHORT).show()
-                    else -> {
-                        val usage = if (channel.selectedItemPosition == 1) {
-                            AudioAttributes.USAGE_MEDIA
-                        } else {
-                            AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY
-                        }
-                        preview.play(
-                            key,
-                            names[preset.selectedItemPosition],
-                            usage,
-                            volume.progress,
-                            SAMPLE_TEXT,
-                        ) {
-                            Toast.makeText(context, "Không nghe thử được giọng này", Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                }
-            }
-        }
-        column.addView(listen)
-        val duck = CheckBox(context).apply {
-            text = "Tự giảm âm thanh gốc khi nói"
-            isChecked = currentDuck
-        }
-        column.addView(duck)
-
-        val listener = object : AdapterView.OnItemSelectedListener {
-            override fun onNothingSelected(parent: AdapterView<*>) = Unit
-            override fun onItemSelected(parent: AdapterView<*>, view: View?, position: Int, id: Long) {
-                preview.stop()
-            }
-        }
-        listOf(preset, channel).forEach { it.onItemSelectedListener = listener }
-
-        val dialog = AlertDialog.Builder(context)
-            .setTitle(R.string.live_screen_control_voice_settings_title)
-            .setView(ScrollView(context).apply { addView(column) })
-            .setPositiveButton("Lưu", null)
-            .setNegativeButton(android.R.string.cancel, null)
-            .setOnDismissListener {
-                preview.stop()
-                onDismiss()
-            }
-            .show()
-
-        dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
-            LiveScreenControlSettings.saveVoiceSettings(
-                prefs = prefs,
-                voice = names[preset.selectedItemPosition],
-                isMediaChannel = channel.selectedItemPosition == 1,
-                volume = volume.progress,
-                duck = duck.isChecked,
-            )
-            dialog.dismiss()
-        }
-        return dialog
-    }
-
-    companion object {
-        private const val SAMPLE_TEXT = "Đang ở màn hình chính, có nút Cài đặt ở giữa."
     }
 }

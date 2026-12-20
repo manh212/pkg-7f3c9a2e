@@ -7,16 +7,15 @@ import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioPlaybackCaptureConfiguration
 import android.media.AudioRecord
-import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.NoiseSuppressor
 import android.media.projection.MediaProjection
 import android.os.Process
 import android.os.SystemClock
 import com.google.android.accessibility.talkback.dictation.AudioSpeechDetector
-import com.google.android.accessibility.talkback.taskassistant.AssistantRecognition
+import com.google.android.accessibility.talkback.recognition.AssistantDuplex
+import com.google.android.accessibility.talkback.recognition.AssistantPlayback
 import com.google.android.accessibility.talkback.taskassistant.AssistantVoiceActivity
-import com.google.android.accessibility.talkback.taskassistant.SileroSpeechProbability
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.sqrt
@@ -102,6 +101,8 @@ internal class PlaybackBuffer {
 internal class SessionAudio(
     context: Context,
     private val projection: MediaProjection,
+    private val reference: AssistantPlayback,
+    private val includePlayback: Boolean,
     private val onReady: () -> Unit,
     private val onSpeech: (Long) -> Unit,
     private val send: (ByteArray) -> Unit,
@@ -149,7 +150,7 @@ internal class SessionAudio(
             source.startRecording()
             check(source.recordingState == AudioRecord.RECORDSTATE_RECORDING)
             LiveControlTrace.event("audio optional_playback=started")
-            val samples = ShortArray(800)
+            val samples = ShortArray(320)
             var filled = 0
             var lastData = 0L
             while (!closed.get()) {
@@ -186,7 +187,7 @@ internal class SessionAudio(
     private fun loop() {
         var echo: AcousticEchoCanceler? = null
         var noise: NoiseSuppressor? = null
-        var detector: MicSpeechDetector? = null
+        var pipeline: AssistantDuplex? = null
         try {
             if (closed.get()) return
             val format = AudioFormat.Builder().setSampleRate(16000)
@@ -194,29 +195,27 @@ internal class SessionAudio(
             val min = AudioRecord.getMinBufferSize(16000, format.channelMask, format.encoding)
             check(min > 0 && manager?.isMicrophoneMute == false)
             val bufferBytes = maxOf(6400, min)
+            val duplex = AssistantDuplex(app, reference)
+            pipeline = duplex
+            if (closed.get()) return
             val mic = AudioRecord.Builder().setAudioFormat(format).setBufferSizeInBytes(bufferBytes)
-                .setAudioSource(MediaRecorder.AudioSource.VOICE_COMMUNICATION).build()
+                .setAudioSource(duplex.source).build()
             input = mic
             check(mic.state == AudioRecord.STATE_INITIALIZED)
-            echo = runCatching { AcousticEchoCanceler.create(mic.audioSessionId) }.getOrNull()
+            if (!duplex.softwareEcho) echo = runCatching { AcousticEchoCanceler.create(mic.audioSessionId) }.getOrNull()
             noise = runCatching { NoiseSuppressor.create(mic.audioSessionId) }.getOrNull()
             runCatching { echo?.setEnabled(true) }
             runCatching { noise?.setEnabled(true) }
             LiveControlTrace.event("audio aec=${echo?.enabled == true} ns=${noise?.enabled == true}")
-            val voice = runCatching {
-                AssistantRecognition.voiceActivityModel(app)?.let { AssistantVoiceActivity(SileroSpeechProbability(it)) }
-            }.getOrNull()
-            LiveControlTrace.event("audio mic_detector=${if (voice == null) "adaptive" else "silero"}")
-            val speech = MicSpeechDetector(voice)
-            detector = speech
             if (closed.get()) return
             mic.startRecording()
             recordingStarted = SystemClock.elapsedRealtime()
-            val samples = ShortArray(800)
-            val empty = ShortArray(0)
+            val samples = ShortArray(320)
+            var filled = 0
+            val packet = java.io.ByteArrayOutputStream(3200)
             var ready = false
             while (!closed.get()) {
-                val count = mic.read(samples, 0, samples.size, AudioRecord.READ_BLOCKING)
+                val count = mic.read(samples, filled, samples.size - filled, AudioRecord.READ_BLOCKING)
                 if (closed.get()) break
                 check(count > 0)
                 val now = SystemClock.elapsedRealtime()
@@ -225,7 +224,7 @@ internal class SessionAudio(
                 if (!ready) {
                     ready = true
                     onReady()
-                    runCatching {
+                    if (includePlayback) runCatching {
                         Thread({
                             if (capturePlayback(format, bufferBytes) && !closed.get()) {
                                 LiveControlTrace.event("audio optional_playback=restart")
@@ -234,11 +233,28 @@ internal class SessionAudio(
                         }, "MeridianOptionalPlayback").start()
                     }.onFailure { LiveControlTrace.event("audio optional_playback=unavailable") }
                 }
-                val speaking = speech.heard(samples, count)
-                if (speaking) onSpeech(now)
-                val other = playback.take(now) ?: empty
-                val pcm = PcmMix.combine(samples, count, other, other.size, speaking || PcmMix.audible(samples, count))
-                if (!closed.get()) send(pcm)
+                filled += count
+                if (filled < samples.size) continue
+                filled = 0
+                val previous = duplex.speaking
+                val pcm = duplex.process(samples, samples.size, now)
+                if (duplex.speaking) onSpeech(now)
+                val other = playback.take(now)
+                if (other != null) {
+                    val offset = pcm.size - samples.size * 2
+                    for (i in other.indices) {
+                        val index = offset + i * 2
+                        val voice = (pcm[index].toInt() and 255) or (pcm[index + 1].toInt() shl 8)
+                        val mixed = (voice + other[i] / (if (duplex.speaking) 8 else 2)).coerceIn(-32768, 32767)
+                        pcm[index] = mixed.toByte()
+                        pcm[index + 1] = (mixed shr 8).toByte()
+                    }
+                }
+                packet.write(pcm)
+                if (packet.size() >= 3200 || previous != duplex.speaking) {
+                    if (!closed.get()) send(packet.toByteArray())
+                    packet.reset()
+                }
             }
         } catch (error: Exception) {
             if (!closed.get()) {
@@ -247,7 +263,7 @@ internal class SessionAudio(
             }
         } finally {
             closed.set(true)
-            detector?.close()
+            pipeline?.close()
             runCatching { echo?.release() }
             runCatching { noise?.release() }
             runCatching { input?.stop() }

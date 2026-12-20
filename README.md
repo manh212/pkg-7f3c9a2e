@@ -24,6 +24,10 @@ Use the [work templates](docs/work-templates.md) for feature approval, interface
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md), [agent instructions](AGENTS.md) and [interface guidelines](docs/ux-guidelines.md). They define approval, source review, direct master publication and CI requirements. GitHub Actions handles checks, relevant tests, builds, signing and dev publication. Device testing is performed by the owner.
 
+## Online voice processing
+
+The three online assistants share a microphone pipeline. It uses the [WebRTC AEC3 Android library](https://github.com/Enaium/webrtc-aec3-kmp) and the [Silero VAD model](https://github.com/snakers4/silero-vad) (Git blob f3aa68d990e039c19832edc9c04f79e473bf71b3). The model is packaged with its MIT license in talkback/src/main/assets/online-assistant. The existing ONNX runtime is shared with dictation. No offline assistant installation is needed.
+
 ## License and attribution
 
 Meridian is maintained by manh212 and references source code from Google TalkBack, BackTalk and SandFly. This guide documents Meridian's features and behavior. Required copyright and license notices remain with the source code.

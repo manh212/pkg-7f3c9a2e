@@ -18,7 +18,6 @@ package com.google.android.accessibility.talkback.preference.base;
 
 import com.google.android.accessibility.talkback.R;
 
-/** Main settings group holding the four independent Meridian assistant screens. */
 public class AssistantsGroupFragment extends TalkBackPreferenceFragment {
 
   public AssistantsGroupFragment() {

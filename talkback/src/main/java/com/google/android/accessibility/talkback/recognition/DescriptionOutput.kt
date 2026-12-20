@@ -61,6 +61,7 @@ internal class DescriptionAudio {
 }
 
 internal class DescriptionOutput(context: Context, val settings: DescriptionSettings) {
+  val reference = AssistantPlayback()
   val audio = if (settings.gemini) DescriptionAudio() else null
   private val ducking = if (settings.duck) TranslationDucking(context) else null
   private val handler = Handler(Looper.getMainLooper())
@@ -79,7 +80,7 @@ internal class DescriptionOutput(context: Context, val settings: DescriptionSett
 
   private fun createPlayback(failure: () -> Unit): DuplexPlayback {
     lateinit var playback: DuplexPlayback
-    playback = DuplexPlayback(settings, speech = { bytes ->
+    playback = DuplexPlayback(settings, onWritten = reference::written, speech = { bytes ->
       speechUntil = android.os.SystemClock.elapsedRealtime() + 320
       ducking?.pcm(bytes)
     }, failure = {
@@ -105,7 +106,7 @@ internal class DescriptionOutput(context: Context, val settings: DescriptionSett
     if (settings.gemini && settings.volume == 0) return
     if (data != null) {
       try {
-        val output = StreamingPcmPlayer(24000, 12000, 4, usage = settings.usage)
+        val output = StreamingPcmPlayer(24000, 12000, 4, usage = settings.usage, onWritten = reference::written)
         player = output
         output.setVolume(settings.volume)
         output.start()

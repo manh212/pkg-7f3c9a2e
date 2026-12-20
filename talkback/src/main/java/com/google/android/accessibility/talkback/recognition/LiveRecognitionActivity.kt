@@ -135,6 +135,8 @@ class LiveRecognitionActivity : ComponentActivity() {
   private lateinit var previewView: PreviewView
   private lateinit var status: TextView
   private lateinit var flashSwitch: CheckBox
+  private var lensButton: Button? = null
+  private var frontCamera = false
   private var flashOn = false
   private var pendingFlashPermission = false
   private var flashAfterResume = false
@@ -258,6 +260,12 @@ class LiveRecognitionActivity : ComponentActivity() {
       if (cameraAssistantOnly) R.string.title_pref_camera_assistant else R.string.live_recognition_title
     )
     initialMode = if (savedInstanceState == null) requestedMode else null
+    if (cameraAssistantOnly && savedInstanceState == null) {
+      frontCamera = intent.getBooleanExtra("assistant_front", false)
+      flashOn = intent.getBooleanExtra("assistant_flash", false)
+      armOnResume = intent.getBooleanExtra("assistant_mic", false) &&
+        checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+    }
     val density = resources.displayMetrics.density
     val column = LinearLayout(this).apply {
       orientation = LinearLayout.VERTICAL
@@ -288,6 +296,28 @@ class LiveRecognitionActivity : ComponentActivity() {
       setOnClickListener { toggleFlash() }
     }
     column.addView(flashSwitch)
+    updateFlashSwitch()
+    if (cameraAssistantOnly) {
+      column.addView(Button(this).apply {
+        lensButton = this
+        fun caption() = if (frontCamera) "Chuyển sang camera sau" else "Chuyển sang camera trước"
+        text = caption()
+        minHeight = (48 * density).toInt()
+        setOnClickListener {
+          val next = if (frontCamera) CameraSelector.DEFAULT_BACK_CAMERA else CameraSelector.DEFAULT_FRONT_CAMERA
+          if (runCatching { cameraProvider?.hasCamera(next) }.getOrNull() == false) {
+            report("Camera này không khả dụng.")
+            return@setOnClickListener
+          }
+          boundCamera?.cameraControl?.enableTorch(false)
+          flashOn = false
+          updateFlashSwitch()
+          frontCamera = !frontCamera
+          text = caption()
+          if (enabled.isNotEmpty() || boundCamera != null) reconcile()
+        }
+      })
+    }
     val displayedModes =
       if (cameraAssistantOnly) listOf(RecognitionMode.CAMERA_ASSISTANT)
       else RecognitionMode.availableEntries(this).filter { it != RecognitionMode.CAMERA_ASSISTANT }
@@ -325,7 +355,7 @@ class LiveRecognitionActivity : ComponentActivity() {
         cameraMic = microphone
         column.addView(microphone)
         column.addView(Button(this).apply {
-          setText(DescriptionTarget.CAMERA.title)
+          text = "Cài đặt trợ lý"
           textSize = 20f
           minHeight = (48 * density).toInt()
           setOnClickListener { openDescriptionSettings() }
@@ -978,10 +1008,17 @@ class LiveRecognitionActivity : ComponentActivity() {
         }
         preview = newPreview
         analysis = if (cameraRecognition) newAnalysis else null
+        val selectedCamera = if (cameraAssistantOnly && frontCamera) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
+        if (cameraAssistantOnly && !provider.hasCamera(selectedCamera)) {
+          frontCamera = !frontCamera
+          lensButton?.text = if (frontCamera) "Chuyển sang camera sau" else "Chuyển sang camera trước"
+          report("Camera đã chọn không khả dụng. Đang dùng camera còn lại.")
+        }
+        val lens = if (frontCamera) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
         val camera = if (!cameraRecognition) {
-          provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, newPreview)
+          provider.bindToLifecycle(this, lens, newPreview)
         } else {
-          provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, newPreview, newAnalysis)
+          provider.bindToLifecycle(this, lens, newPreview, newAnalysis)
         }
         boundCamera = camera
         if (flashOn) applyTorch()

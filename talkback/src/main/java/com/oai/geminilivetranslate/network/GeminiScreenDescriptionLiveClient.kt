@@ -481,7 +481,8 @@ class GeminiScreenDescriptionLiveClient(
                 )
             }
             val instruction = if (screenControlEnabled) {
-                ScreenControlProtocol.controlSystemInstruction(outputLanguage, useNativeTools = true)
+                ScreenControlProtocol.controlSystemInstruction(outputLanguage, useNativeTools = true) +
+                    customPrompt?.let { "\n$it" }.orEmpty()
             } else {
                 customPrompt?.trim()?.takeIf(String::isNotBlank)
                     ?: ScreenControlProtocol.controlSystemInstruction(outputLanguage, useNativeTools = false)

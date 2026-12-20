@@ -19,8 +19,9 @@ internal object VisualWire {
   const val MODEL = "gemini-live-duplex-1"
   const val URL = "wss://generativelanguage.googleapis.com/v1beta/interactions/live"
 
-  fun setup(screen: Boolean, settings: DescriptionSettings): String {
-    val instruction = GeminiLiveProtocol.narration("vi-VN", screen, settings, conversational = true)
+  fun setup(screen: Boolean, settings: DescriptionSettings, microphone: Boolean = false): String {
+    val instruction = GeminiLiveProtocol.narration("vi-VN", screen, settings, conversational = true) +
+      if (microphone) " Micro đang bật. Có thể trả lời câu hỏi." else " Micro đang tắt. Chỉ mô tả hình ảnh."
     val generation = JSONObject().put("thinking_level", "medium")
     if (settings.gemini) generation.put("speech_config", JSONArray().put(JSONObject().put("voice", settings.voice)))
     return JSONObject().put("event_type", "interaction.create").put("model", MODEL)
@@ -109,7 +110,7 @@ internal class VisualConversation(
       override fun onOpen(webSocket: WebSocket, response: Response) {
         main.post {
           if (closed || webSocket !== socket) return@post
-          val setup = if (interaction.isEmpty()) VisualWire.setup(screen, output.settings)
+          val setup = if (interaction.isEmpty()) VisualWire.setup(screen, output.settings, wantsMicrophone)
             else JSONObject().put("event_type", "interaction.connect").put("id", interaction).toString()
           send(setup)
         }
@@ -166,12 +167,16 @@ internal class VisualConversation(
   }
 
   fun setMicrophone(enabled: Boolean) {
+    if (wantsMicrophone != enabled && ready && !closed) {
+      send(JSONObject().put("event_type", "input.text.append")
+        .put("text", if (enabled) "Micro đang bật. Có thể trả lời câu hỏi." else "Micro đang tắt. Chỉ mô tả hình ảnh.").toString())
+    }
     wantsMicrophone = enabled
     if (!enabled) {
       input?.close()
       input = null
     } else if (!closed && ready && input == null) {
-      input = DescriptionMicrophone(context, ::audio) {
+      input = DescriptionMicrophone(context, output.reference, ::audio) {
         setMicrophone(false)
         onMicrophoneError()
       }.also { it.start() }

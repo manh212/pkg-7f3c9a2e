@@ -37,6 +37,7 @@ class StreamingPcmPlayer(
     private val logger: SessionLogger? = null,
     private val diagnosticName: String = "PcmPlayer",
     private val speechBufferMs: Long = 0L,
+    private val onWritten: ((AudioTrack, ByteArray, Int, Int) -> Unit)? = null,
 ) {
     data class PlaybackStats(
         val droppedChunks: Long,
@@ -470,6 +471,7 @@ class StreamingPcmPlayer(
                 if (epoch != null && result >= 0 && audioTrack.playState != AudioTrack.PLAYSTATE_PLAYING) {
                     audioTrack.play()
                 }
+                if (result > 0) onWritten?.invoke(audioTrack, data, offset, result)
                 result
             }
             if (written < 0) {

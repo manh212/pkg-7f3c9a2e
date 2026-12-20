@@ -7,12 +7,17 @@ import java.io.File
 import java.nio.FloatBuffer
 import java.nio.LongBuffer
 
-internal class SileroSpeechProbability(file: File) : SpeechProbability {
+internal class SileroSpeechProbability private constructor(
+  open: (OrtEnvironment, OrtSession.SessionOptions) -> OrtSession,
+) : SpeechProbability {
+  constructor(file: File) : this({ env, options -> env.createSession(file.absolutePath, options) })
+  constructor(model: ByteArray) : this({ env, options -> env.createSession(model, options) })
+
   private val environment = OrtEnvironment.getEnvironment()
   private val session = OrtSession.SessionOptions().use { options ->
     options.setIntraOpNumThreads(1)
     options.setInterOpNumThreads(1)
-    environment.createSession(file.absolutePath, options)
+    open(environment, options)
   }
   private val context = FloatArray(64)
   private val state = FloatArray(256)

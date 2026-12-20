@@ -22,7 +22,7 @@ import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.preference.Preference
 import androidx.preference.PreferenceGroupAdapter
-import androidx.preference.SwitchPreferenceCompat
+import androidx.preference.CheckBoxPreference
 import com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlFragment
 import com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlService
 import com.google.android.accessibility.talkback.preference.base.AssistantsGroupFragment
@@ -152,11 +152,13 @@ class MainScreenIntentTest {
     val group = openControlSettings()
     val control = shown() as LiveScreenControlFragment
     val toggle = requireNotNull(
-      control.findPreference<SwitchPreferenceCompat>("pref_live_screen_control_toggle")
+      control.findPreference<CheckBoxPreference>("pref_online_assistant_control")
     )
     assertTrue(toggle.isVisible)
     assertTrue(toggle.isEnabled)
-    assertEquals("Bật trợ lý điều khiển điện thoại", toggle.title.toString())
+    assertEquals("Điều khiển màn hình", toggle.title.toString())
+    assertTrue(requireNotNull(control.findPreference<Preference>("pref_live_screen_control_toggle")).isVisible)
+    assertFalse(requireNotNull(control.findPreference<CheckBoxPreference>("pref_screen_assistant_mic")).isChecked)
     assertFalse(toggle.isChecked)
     toggle.performClick()
     assertEquals(

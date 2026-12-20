@@ -59,6 +59,7 @@ internal class DuplexPlayback(
   private val settings: DescriptionSettings,
   private val speech: (Int) -> Unit,
   private val failure: () -> Unit,
+  private val onWritten: (AudioTrack, ByteArray, Int, Int) -> Unit = { _, _, _, _ -> },
 ) : AutoCloseable {
   private val lock = Object()
   private val queue = NarrationBuffer()
@@ -151,6 +152,7 @@ internal class DuplexPlayback(
       val written = output.write(block, offset, size - offset, AudioTrack.WRITE_BLOCKING)
       if (closed) return
       check(written > 0)
+      onWritten(output, block, offset, written)
       offset += written
     }
   }

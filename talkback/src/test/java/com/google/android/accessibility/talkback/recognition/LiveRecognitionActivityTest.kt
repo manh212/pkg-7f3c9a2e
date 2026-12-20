@@ -90,6 +90,8 @@ class LiveRecognitionActivityTest {
     val activity = controller.get()
     val buttons = descendants(activity.window.decorView).filterIsInstance<Button>().toList()
     val camera = RecognitionMode.CAMERA_ASSISTANT
+    assertTrue(buttons.any { it.text == "Chuyển sang camera trước" })
+    assertTrue(buttons.any { it.text == "Cài đặt trợ lý" })
     assertEquals(activity.getString(R.string.title_pref_camera_assistant), activity.title.toString())
     val toggle = buttons.filterIsInstance<CheckBox>().single { it.text == activity.getString(camera.label) }
     assertFalse(toggle.isChecked)
