@@ -80,6 +80,7 @@ object PluginStateCleaner {
     KeyboardModule.syncComponents(app)
     VnspeakIntegration.syncService(app)
     MeridianLauncherIntegration.syncLauncher(app)
+    MeridianAssistantIntegration.syncAssistant(app)
     MeridianSmsIntegration.syncSms(app)
     DocBaoShareActivity.syncComponent(app)
     MusicOpenActivity.syncComponent(app)

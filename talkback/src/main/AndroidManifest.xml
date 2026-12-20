@@ -1174,6 +1174,7 @@
         <!-- Meridian System Digital Assistant (Power button, corner swipe, headset, lock screen) -->
         <service
             android:name="com.google.android.accessibility.talkback.taskassistant.MeridianVoiceInteractionService"
+            android:enabled="false"
             android:exported="true"
             android:label="@string/title_pref_task_assistant"
             android:permission="android.permission.BIND_VOICE_INTERACTION">
@@ -1190,6 +1191,7 @@
             android:permission="android.permission.BIND_VOICE_INTERACTION" />
         <activity
             android:name="com.google.android.accessibility.talkback.taskassistant.MeridianAssistActivity"
+            android:enabled="false"
             android:excludeFromRecents="true"
             android:exported="true"
             android:label="@string/title_pref_task_assistant"

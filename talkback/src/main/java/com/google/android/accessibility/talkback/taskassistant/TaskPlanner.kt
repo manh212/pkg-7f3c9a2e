@@ -146,28 +146,55 @@ class TaskPlanner(private val context: Context) {
         .put(JSONObject().put("type", "text").put("text", prompt))
         .put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", "data:image/jpeg;base64,$encoded"))))
     }
-    val apiKey = if (gemini) GeminiApiKey.effectiveKey(prefs, BuildConfig.GEMINI_API_KEY) else provider.apiKey(prefs)
-    fun send(attempt: Int) {
+    val candidateKeys =
+      com.google.android.accessibility.talkback.actor.gemini.AiApiKeyPool.candidateKeys(
+        prefs,
+        provider,
+        if (gemini) BuildConfig.GEMINI_API_KEY else "",
+      ).ifEmpty { listOf("") }
+    fun send(attempt: Int, keyIndex: Int) {
       if (generation.get() != token || completed.get()) return
       if (!MeridianReaderGate.isEnabled(context)) { complete(Result.failure(unavailable)); return }
       val remaining = deadline - SystemClock.uptimeMillis()
       if (remaining <= 0) { timedOut.run(); return }
+      val activeKey = candidateKeys[keyIndex]
       val request = object : JsonObjectRequest(Request.Method.POST, address, body, { response ->
+        if (activeKey.isNotEmpty()) {
+          com.google.android.accessibility.talkback.actor.gemini.AiApiKeyPool.reportSuccess(
+            prefs, provider, activeKey
+          )
+        }
         complete(runCatching { TaskApiProtocol.response(response, gemini) })
       }, errorHandler@ { error ->
         val status = error.networkResponse?.statusCode
         val retryAfter = error.networkResponse?.headers?.entries
           ?.firstOrNull { it.key.equals("Retry-After", ignoreCase = true) }?.value
-        val delay = TaskRetry.delay(status, attempt, retryAfter)
         if (status == 400 && body.optJSONObject("generationConfig")?.has("thinkingConfig") == true &&
             error.networkResponse?.data?.toString(Charsets.UTF_8)?.contains("thinking", ignoreCase = true) == true) {
           body.optJSONObject("generationConfig")?.remove("thinkingConfig")
-          send(attempt)
+          send(attempt, keyIndex)
           return@errorHandler
         }
+        val keyFailureKind = when (status) {
+          401, 403 -> com.google.android.accessibility.talkback.actor.gemini.GeminiFailure.Kind.API_KEY
+          429 -> com.google.android.accessibility.talkback.actor.gemini.GeminiFailure.Kind.QUOTA
+          else -> null
+        }
+        if (keyFailureKind != null && activeKey.isNotEmpty()) {
+          val retryMs = retryAfter?.toLongOrNull()?.times(1000L)
+          com.google.android.accessibility.talkback.actor.gemini.AiApiKeyPool.reportFailure(
+            prefs, provider, activeKey, keyFailureKind, retryMs
+          )
+          if (keyIndex + 1 < candidateKeys.size && deadline - SystemClock.uptimeMillis() > 1000) {
+            LogUtils.w("TaskAssistant", "planner request=%d rotating key=%d status=%s", token, keyIndex + 1, status)
+            send(attempt, keyIndex + 1)
+            return@errorHandler
+          }
+        }
+        val delay = TaskRetry.delay(status, attempt, retryAfter)
         if (delay != null && deadline - SystemClock.uptimeMillis() > delay + 1000) {
           LogUtils.w("TaskAssistant", "planner request=%d retry=%d status=%s", token, attempt + 1, status)
-          main.postDelayed({ send(attempt + 1) }, delay)
+          main.postDelayed({ send(attempt + 1, keyIndex) }, delay)
         } else {
           val reason = status?.let(TaskAiErrors::http)
             ?: if (error is com.android.volley.TimeoutError) "AI phản hồi quá lâu. Vui lòng thử lại" else "Không kết nối được dịch vụ AI. Hãy kiểm tra kết nối mạng"
@@ -175,14 +202,14 @@ class TaskPlanner(private val context: Context) {
         }
       }) {
         override fun getHeaders(): MutableMap<String, String> = mutableMapOf(
-          if (gemini) "x-goog-api-key" to apiKey else "Authorization" to "Bearer $apiKey"
+          if (gemini) "x-goog-api-key" to activeKey else "Authorization" to "Bearer $activeKey"
         )
       }
       request.tag = tag
       request.retryPolicy = DefaultRetryPolicy(remaining.coerceAtMost(45_000).toInt(), 0, 1f)
       queue.add(request)
     }
-    send(0)
+    send(0, 0)
   }
 
   fun cancel() {

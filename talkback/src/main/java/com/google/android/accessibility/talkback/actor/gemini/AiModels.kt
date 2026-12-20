@@ -39,6 +39,39 @@ object AiModels {
    * the service can't be asked.
    */
   @Throws(IOException::class)
+  fun listWithRotation(
+    prefs: android.content.SharedPreferences,
+    provider: AiProvider,
+    address: String,
+  ): List<GeminiModel.Choice> {
+    val candidates = AiApiKeyPool.candidateKeys(prefs, provider)
+    if (candidates.isEmpty()) return list(provider, address, "")
+    var lastError: IOException? = null
+    for (key in candidates) {
+      try {
+        val result = list(provider, address, key)
+        AiApiKeyPool.reportSuccess(prefs, provider, key)
+        return result
+      } catch (e: IOException) {
+        lastError = e
+        val msg = e.message.orEmpty()
+        val kind =
+          when {
+            msg.contains("HTTP 401") || msg.contains("HTTP 403") -> GeminiFailure.Kind.API_KEY
+            msg.contains("HTTP 429") -> GeminiFailure.Kind.QUOTA
+            else -> null
+          }
+        if (kind != null) {
+          AiApiKeyPool.reportFailure(prefs, provider, key, kind)
+        } else {
+          throw e
+        }
+      }
+    }
+    throw lastError ?: IOException("No valid API key")
+  }
+
+  @Throws(IOException::class)
   fun list(provider: AiProvider, address: String, apiKey: String): List<GeminiModel.Choice> {
     val connection = URL(modelsUrl(address)).openConnection() as HttpURLConnection
     try {

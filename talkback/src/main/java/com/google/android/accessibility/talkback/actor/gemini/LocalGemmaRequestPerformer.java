@@ -95,16 +95,24 @@ public class LocalGemmaRequestPerformer extends GeminiRestRequestPerformer
     } else if (AiService.isSetUp(prefs)) {
       runner.cancel();
       super.cancelExistingRequestIfNeeded();
-      aiService.performRequest(
+      AiProvider active = AiProvider.active(prefs);
+      aiService.performRequestWithKeys(
           AiService.INSTANCE.address(prefs),
           AiService.INSTANCE.model(prefs),
-          AiService.INSTANCE.apiKey(prefs),
+          AiApiKeyPool.candidateKeys(prefs, active),
+          AiApiKeyPool.listener(prefs, active),
           postData,
           loggingFailures(callback));
     } else {
       runner.cancel();
       aiService.cancelExistingRequestIfNeeded();
-      super.performRequest(urls, apiKey, postData, callback);
+      List<String> geminiKeys = AiApiKeyPool.candidateKeys(prefs, AiProvider.GEMINI, apiKey);
+      super.performRequestWithKeys(
+          urls,
+          geminiKeys.isEmpty() ? java.util.Collections.singletonList(apiKey) : geminiKeys,
+          postData,
+          AiApiKeyPool.listener(prefs, AiProvider.GEMINI),
+          callback);
     }
   }
 

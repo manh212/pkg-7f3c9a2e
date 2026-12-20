@@ -98,4 +98,28 @@
     <string name="ai_provider_needs_address">Set the address first</string>
     <!-- First item of a service's list of models, to type a model name instead. [CHAR LIMIT=NONE] -->
     <string name="ai_provider_enter_model">Enter a model name</string>
+
+    <!-- API key manager & rotation -->
+    <string name="api_key_manager_add">Add API key</string>
+    <string name="api_key_manager_rotation_mode">Key rotation mode</string>
+    <string name="api_key_manager_list_title">Saved API keys</string>
+    <string name="api_key_manager_empty">No API keys added</string>
+    <string name="api_key_manager_default_label">Key</string>
+    <string name="api_key_label_hint">Label (optional)</string>
+    <string name="api_key_rotation_on_error">Switch on error or quota limit</string>
+    <string name="api_key_rotation_round_robin">Rotate every request</string>
+    <string name="api_key_status_active">Active</string>
+    <string name="api_key_status_ready">Ready</string>
+    <string name="api_key_status_disabled">Disabled</string>
+    <string name="api_key_status_invalid">Invalid key</string>
+    <string name="api_key_status_cooldown">Cooling down (<xliff:g id="seconds" example="45">%1$d</xliff:g>s)</string>
+    <string name="api_key_action_use">Use this key</string>
+    <string name="api_key_action_edit">Edit</string>
+    <string name="api_key_action_enable">Enable</string>
+    <string name="api_key_action_disable">Disable</string>
+    <string name="api_key_action_delete">Delete</string>
+    <string name="api_key_delete_confirm_title">Delete API key?</string>
+    <string name="api_key_delete_confirm_message">Remove <xliff:g id="name" example="Key 1 (…7x9Q)">%1$s</xliff:g>?</string>
+    <string name="api_key_save_invalid_or_duplicate">API key is empty or already exists.</string>
+    <string name="api_key_summary_count"><xliff:g id="count" example="3">%1$d</xliff:g> keys</string>
 </resources>

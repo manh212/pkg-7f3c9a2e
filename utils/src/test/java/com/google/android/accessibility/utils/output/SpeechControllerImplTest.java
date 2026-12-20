@@ -515,7 +515,8 @@ public class SpeechControllerImplTest {
   }
 
   @Test
-  public void screenOnTimeIsInterruptedImmediatelyByGesture() {
+  public void screenOnTimeAndUnlockAreNeverInterruptedByGestureTouchOrAlwaysInterrupt()
+      throws Exception {
     speechController.speak(
         "seven o'clock",
         SpeechController.QUEUE_MODE_GLOBALLY_UNINTERRUPTED,
@@ -523,9 +524,51 @@ public class SpeechControllerImplTest {
             | FeedbackItem.FLAG_EXEMPT_FROM_SPEECH_WAIT_CAP,
         null,
         Performance.EVENT_ID_UNTRACKED);
+    // Focus arrives before unlock, then unlock arrives as priority.
+    speakFocusFlush(speechController, "Weather");
+    speechController.speak(
+        "Device unlocked",
+        SpeechController.QUEUE_MODE_GLOBALLY_UNINTERRUPTED,
+        FeedbackItem.FLAG_PRIORITY_SCREEN_ON_TIME
+            | FeedbackItem.FLAG_EXEMPT_FROM_SPEECH_WAIT_CAP
+            | FeedbackItem.FLAG_SKIP_DUPLICATE,
+        null,
+        Performance.EVENT_ID_UNTRACKED);
+    // Gesture, gentle touch interrupt, and speech wait cap must not cut either priority item.
     speakGesture(speechController, "Telegram");
+    speechController.interrupt(/* stopTtsSpeechCompletely= */ false);
+    Robolectric.getForegroundThreadScheduler().advanceBy(400, TimeUnit.MILLISECONDS);
 
-    assertEquals(List.of("seven o'clock", "Telegram"), failoverTts.spokenTexts);
+    assertEquals(List.of("seven o'clock"), failoverTts.spokenTexts);
+
+    java.lang.reflect.Field field = SpeechControllerImpl.class.getDeclaredField("feedbackQueue");
+    field.setAccessible(true);
+    @SuppressWarnings("unchecked")
+    List<FeedbackItem> remaining = (List<FeedbackItem>) field.get(speechController);
+    assertEquals(1, remaining.size());
+    assertEquals("Device unlocked", remaining.get(0).getAggregateText().toString());
+  }
+
+  @Test
+  public void unlockPreemptsNormalFocusSpeechWhenTimeIsOff() throws Exception {
+    speakFocusFlush(speechController, "Weather");
+    speechController.speak(
+        "Device unlocked",
+        SpeechController.QUEUE_MODE_GLOBALLY_UNINTERRUPTED,
+        FeedbackItem.FLAG_PRIORITY_SCREEN_ON_TIME
+            | FeedbackItem.FLAG_EXEMPT_FROM_SPEECH_WAIT_CAP
+            | FeedbackItem.FLAG_SKIP_DUPLICATE,
+        null,
+        Performance.EVENT_ID_UNTRACKED);
+
+    assertEquals(List.of("Weather", "Device unlocked"), failoverTts.spokenTexts);
+
+    java.lang.reflect.Field field = SpeechControllerImpl.class.getDeclaredField("feedbackQueue");
+    field.setAccessible(true);
+    @SuppressWarnings("unchecked")
+    List<FeedbackItem> remaining = (List<FeedbackItem>) field.get(speechController);
+    assertEquals(1, remaining.size());
+    assertEquals("Weather", remaining.get(0).getAggregateText().toString());
   }
 
   @Test

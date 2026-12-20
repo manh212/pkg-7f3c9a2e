@@ -23,6 +23,7 @@ import androidx.preference.PreferenceGroup;
 import androidx.preference.PreferenceScreen;
 import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.talkback.appstore.KeyboardModule;
+import com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration;
 import com.google.android.accessibility.talkback.appstore.StoreApps;
 import com.google.android.accessibility.talkback.actor.ImageCaptioner;
 import com.google.android.accessibility.talkback.actor.gemini.GeminiConfiguration;
@@ -326,6 +327,10 @@ public class TalkBackPreferenceFilter {
   }
 
   private boolean hideKey(String key) {
+    if ("task_assistant".equals(key)
+        || TextUtils.equals(key, context.getString(R.string.pref_show_context_menu_task_assistant_key))) {
+      return !MeridianAssistantIntegration.isInstalled(context);
+    }
     if ("meridian_braille_settings".equals(key)) {
       return !KeyboardModule.BRAILLE.isSupported() || !KeyboardModule.BRAILLE.isInstalled(context);
     }

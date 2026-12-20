@@ -2,10 +2,11 @@ package com.google.android.accessibility.talkback.livescreencontrol
 
 import android.content.SharedPreferences
 import android.os.Build
+import com.google.android.accessibility.talkback.assistantvoice.AssistantAudioChannelMigration
 import com.google.android.accessibility.talkback.subtitles.GeminiVoices
 
 object LiveScreenControlSettings {
-    internal fun isSupported(sdk: Int = Build.VERSION.SDK_INT): Boolean =
+    @JvmStatic @JvmOverloads fun isSupported(sdk: Int = Build.VERSION.SDK_INT): Boolean =
         sdk >= Build.VERSION_CODES.TIRAMISU
 
     const val PREF_TOGGLE = "pref_live_screen_control_toggle"
@@ -18,8 +19,10 @@ object LiveScreenControlSettings {
     const val CHANNEL_MEDIA = "media"
     const val DEFAULT_VOICE = "Kore"
 
-    fun audioChannel(prefs: SharedPreferences): String =
-        prefs.getString(PREF_AUDIO_CHANNEL, CHANNEL_ACCESSIBILITY) ?: CHANNEL_ACCESSIBILITY
+    fun audioChannel(prefs: SharedPreferences): String {
+        AssistantAudioChannelMigration.ensureMigrated(prefs)
+        return prefs.getString(PREF_AUDIO_CHANNEL, CHANNEL_MEDIA) ?: CHANNEL_MEDIA
+    }
 
     fun voiceName(prefs: SharedPreferences): String =
         prefs.getString(PREF_VOICE_NAME, null)?.takeIf { it in GeminiVoices.names } ?: DEFAULT_VOICE

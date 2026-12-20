@@ -51,4 +51,27 @@
     <string name="ai_provider_enter_model">Nhập tên mô hình</string>
     <string name="ai_provider_none_set_up">Chưa thiết lập dịch vụ AI nào. Hãy thiết lập một dịch vụ trong phần cài đặt bên dưới.</string>
     <string name="ai_service_not_set_up">Chưa có dịch vụ AI nào được sử dụng. Hãy thiết lập hoặc chọn một dịch vụ trong phần cài đặt Mô tả tự động.</string>
+
+    <string name="api_key_manager_add">Thêm khoá API</string>
+    <string name="api_key_manager_rotation_mode">Chế độ xoay vòng khoá</string>
+    <string name="api_key_manager_list_title">Danh sách khoá API</string>
+    <string name="api_key_manager_empty">Chưa có khoá API nào</string>
+    <string name="api_key_manager_default_label">Khoá</string>
+    <string name="api_key_label_hint">Tên gợi nhớ (tuỳ chọn)</string>
+    <string name="api_key_rotation_on_error">Đổi khi lỗi hoặc hết hạn mức</string>
+    <string name="api_key_rotation_round_robin">Luân phiên mỗi yêu cầu</string>
+    <string name="api_key_status_active">Đang dùng</string>
+    <string name="api_key_status_ready">Sẵn sàng</string>
+    <string name="api_key_status_disabled">Đã tắt</string>
+    <string name="api_key_status_invalid">Khoá lỗi</string>
+    <string name="api_key_status_cooldown">Tạm nghỉ (<xliff:g id="seconds" example="45">%1$d</xliff:g> giây)</string>
+    <string name="api_key_action_use">Dùng khoá này</string>
+    <string name="api_key_action_edit">Chỉnh sửa</string>
+    <string name="api_key_action_enable">Bật khoá</string>
+    <string name="api_key_action_disable">Tắt khoá</string>
+    <string name="api_key_action_delete">Xoá</string>
+    <string name="api_key_delete_confirm_title">Xoá khoá API?</string>
+    <string name="api_key_delete_confirm_message">Bạn có chắc muốn xoá <xliff:g id="name" example="Khoá 1 (…7x9Q)">%1$s</xliff:g>?</string>
+    <string name="api_key_save_invalid_or_duplicate">Khoá API trống hoặc đã tồn tại.</string>
+    <string name="api_key_summary_count"><xliff:g id="count" example="3">%1$d</xliff:g> khoá</string>
 </resources>

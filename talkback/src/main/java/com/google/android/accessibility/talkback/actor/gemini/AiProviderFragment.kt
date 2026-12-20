@@ -57,6 +57,11 @@ class AiProviderFragment : TalkbackBaseFragment() {
     build()
   }
 
+  override fun onResume() {
+    super.onResume()
+    build()
+  }
+
   private fun build() {
     val context = requireContext()
     val screen: PreferenceScreen = preferenceManager.createPreferenceScreen(context)
@@ -71,11 +76,14 @@ class AiProviderFragment : TalkbackBaseFragment() {
       )
     }
     screen.addPreference(
-      row(
-        getString(R.string.title_pref_gemini_api_key_of, getString(provider.label)),
-        getString(if (provider.apiKey(prefs).isEmpty()) R.string.ai_provider_not_set else R.string.ai_provider_set),
-      ) {
-        askKey()
+      AccessibilitySuitePreference(context).apply {
+        key = "pref_ai_${provider.id}_api_key_manager"
+        isPersistent = false
+        isIconSpaceReserved = false
+        title = getString(R.string.title_pref_gemini_api_key_of, getString(provider.label))
+        summary = ApiKeyManagerFragment.summaryFor(context, prefs, provider)
+        fragment = ApiKeyManagerFragment::class.java.name
+        extras.putString(ApiKeyManagerFragment.ARG_PROVIDER, provider.id)
       }
     )
     // A model is chosen from the service's list, which needs its address and key.
@@ -200,15 +208,15 @@ class AiProviderFragment : TalkbackBaseFragment() {
       Toast.makeText(context, R.string.ai_provider_needs_address, Toast.LENGTH_LONG).show()
       return
     }
-    val key = provider.apiKey(prefs)
-    if (key.isEmpty() && provider != AiProvider.OTHER) {
+    val keys = AiApiKeyPool.candidateKeys(prefs, provider)
+    if (keys.isEmpty() && provider != AiProvider.OTHER) {
       Toast.makeText(context, getString(R.string.ai_provider_needs_key, getString(provider.label)), Toast.LENGTH_LONG)
         .show()
       return
     }
     Toast.makeText(context, R.string.gemini_model_loading, Toast.LENGTH_SHORT).show()
     executor.execute {
-      val result = runCatching { AiModels.list(provider, address, key) }
+      val result = runCatching { AiModels.listWithRotation(prefs, provider, address) }
       main.post {
         if (!isAdded) return@post
         result.fold(

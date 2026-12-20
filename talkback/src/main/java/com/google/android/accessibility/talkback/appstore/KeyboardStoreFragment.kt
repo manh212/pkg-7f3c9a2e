@@ -30,6 +30,7 @@ import com.google.android.accessibility.talkback.update.Updater
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
+import java.text.Normalizer
 import java.util.Locale
 
 class KeyboardStoreFragment : Fragment() {
@@ -212,12 +213,16 @@ class KeyboardStoreFragment : Fragment() {
     )
     retryButton.isEnabled = !busy
 
-    val tabEntries =
-      when (activeTab) {
-        Tab.AVAILABLE -> availableEntries
-        Tab.INSTALLED -> installedEntries
+    val sourceEntries =
+      if (searchQuery.isNotEmpty()) {
+        allEntries
+      } else {
+        when (activeTab) {
+          Tab.AVAILABLE -> availableEntries
+          Tab.INSTALLED -> installedEntries
+        }
       }
-    val filtered = filterEntries(context, tabEntries)
+    val filtered = filterEntries(context, sourceEntries)
 
     updatesToolbar.visibility = View.GONE
 
@@ -265,12 +270,54 @@ class KeyboardStoreFragment : Fragment() {
 
   private fun filterEntries(context: Context, entries: List<StoreEntry>): List<StoreEntry> {
     if (searchQuery.isEmpty()) return entries
-    val needle = searchQuery.lowercase(Locale.getDefault())
-    return entries.filter { entry ->
-      val title = displayName(context, entry).lowercase(Locale.getDefault())
-      val author = entry.release?.author.orEmpty().lowercase(Locale.getDefault())
-      val tagline = displayTagline(context, entry).lowercase(Locale.getDefault())
-      title.contains(needle) || author.contains(needle) || tagline.contains(needle)
+    val needle = normalizeSearchText(searchQuery)
+    if (needle.isEmpty()) return entries
+    return entries
+      .mapNotNull { entry ->
+        val score =
+          searchMatchRank(
+            needle = needle,
+            title = displayName(context, entry),
+            id = entry.id,
+            author = entry.release?.author.orEmpty(),
+            tagline = displayTagline(context, entry),
+            description = entry.release?.description.orEmpty(),
+          )
+        if (score >= 0) entry to score else null
+      }
+      .sortedBy { it.second }
+      .map { it.first }
+  }
+
+  companion object {
+    private val COMBINING_MARKS = Regex("\\p{InCombiningDiacriticalMarks}+")
+
+    internal fun normalizeSearchText(input: String): String {
+      val trimmed = input.trim()
+      if (trimmed.isEmpty()) return ""
+      val decomposed = Normalizer.normalize(trimmed, Normalizer.Form.NFD)
+      return COMBINING_MARKS.replace(decomposed, "")
+        .replace('đ', 'd')
+        .replace('Đ', 'd')
+        .lowercase(Locale.ROOT)
+    }
+
+    internal fun searchMatchRank(
+      needle: String,
+      title: String,
+      id: String,
+      author: String,
+      tagline: String,
+      description: String,
+    ): Int {
+      val normTitle = normalizeSearchText(title)
+      if (normTitle.startsWith(needle)) return 0
+      if (normTitle.contains(needle)) return 1
+      if (normalizeSearchText(id).contains(needle)) return 2
+      if (normalizeSearchText(tagline).contains(needle)) return 3
+      if (normalizeSearchText(author).contains(needle)) return 4
+      if (normalizeSearchText(description).contains(needle)) return 5
+      return -1
     }
   }
 

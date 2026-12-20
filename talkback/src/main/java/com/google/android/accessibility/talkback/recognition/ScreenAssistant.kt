@@ -18,6 +18,7 @@ import android.widget.Toast
 import com.google.android.accessibility.talkback.BuildConfig
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.TalkBackService
+import com.google.android.accessibility.talkback.actor.DimScreenActor
 import com.google.android.accessibility.talkback.actor.gemini.GeminiApiKey
 import com.google.android.accessibility.talkback.appstore.MeridianReaderGate
 import com.google.android.accessibility.talkback.pause.PauseController
@@ -148,7 +149,14 @@ internal object ScreenAssistant {
       LiveRecognition.speak("Mô tả màn hình trực tiếp cần Android 11 trở lên", false)
       return
     }
-    val key = GeminiApiKey.effectiveKey(SharedPreferencesUtils.getSharedPreferences(service), BuildConfig.GEMINI_API_KEY)
+    val prefs = SharedPreferencesUtils.getSharedPreferences(service)
+    if (DimScreenActor.isDimScreenEnabled(service, prefs)) {
+      val msg = "Đang bật chế độ làm tối màn hình. Hãy tắt làm tối màn hình trước khi bật trợ lý màn hình."
+      LiveRecognition.speak(msg, false)
+      Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+      return
+    }
+    val key = GeminiApiKey.effectiveKey(prefs, BuildConfig.GEMINI_API_KEY)
     if (key.isBlank()) {
       LiveRecognition.speak("Chưa thiết lập khóa dịch vụ AI", false)
       return
@@ -223,6 +231,7 @@ internal object ScreenAssistant {
     private fun allowed(): Boolean =
       TalkBackService.getInstance() === service && TalkBackService.isServiceActive() &&
         !PauseController.isPaused() && MeridianReaderGate.isEnabled(service) &&
+        !DimScreenActor.isDimScreenEnabled(service, SharedPreferencesUtils.getSharedPreferences(service)) &&
         service.getSystemService(PowerManager::class.java)?.isInteractive == true &&
         service.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == false &&
         !passwordFocused(AccessibilityNodeInfo.FOCUS_INPUT) &&

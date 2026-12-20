@@ -190,6 +190,7 @@ public class RingerModeAndScreenMonitor extends SameThreadBroadcastReceiver
   private final WakeSpeech wake = new WakeSpeech();
   private @Nullable UtteranceCompleteRunnable offSpeech;
   private @Nullable UtteranceCompleteRunnable wakeSpeech;
+  private @Nullable UtteranceCompleteRunnable unlockSpeech;
   private int transition;
   private boolean locked;
   private final Runnable recheckDisplay = () -> tryInteractiveWake(EVENT_ID_UNTRACKED);
@@ -261,6 +262,8 @@ public class RingerModeAndScreenMonitor extends SameThreadBroadcastReceiver
     lastScreenOnTimeAnnouncementUptimeMs = -1L;
     cancelAnnouncement(wakeSpeech);
     wakeSpeech = null;
+    cancelAnnouncement(unlockSpeech);
+    unlockSpeech = null;
   }
 
   private void cancelAnnouncement(@Nullable UtteranceCompleteRunnable action) {
@@ -452,11 +455,11 @@ public class RingerModeAndScreenMonitor extends SameThreadBroadcastReceiver
       }
       case Intent.ACTION_USER_PRESENT -> {
         enterInteractiveState();
-        if (wake.hasStarted()) {
-          mainHandler.removeCallbacks(recheckDisplay);
-          lastScreenOnTimeAnnouncementUptimeMs = -1L;
-        } else {
-          resetWake(true);
+        mainHandler.removeCallbacks(recheckDisplay);
+        lastScreenOnTimeAnnouncementUptimeMs = -1L;
+        if (!wake.reserved()) {
+          defaultDisplayOn = readDefaultDisplay();
+          speakForDisplayOn(eventId);
         }
         LauncherBadgeReceiver.notifyLauncher(service);
         AudioDeviceRouter router = AudioDeviceRouter.getInstance();
@@ -501,9 +504,6 @@ public class RingerModeAndScreenMonitor extends SameThreadBroadcastReceiver
 
   /** Handles when the device is unlocked. Just speaks "unlocked." */
   private void handleDeviceUnlocked(EventId eventId) {
-    if (service.getSpeechController() != null) {
-      service.getSpeechController().releaseScreenOnTimeProtection();
-    }
     if (isIdle()) {
       if (isWatch) {
         // REFERTO: Use chime instead of speech on watches, since it happens on every
@@ -515,12 +515,22 @@ public class RingerModeAndScreenMonitor extends SameThreadBroadcastReceiver
         if (ScreenAnnouncementSettings.isOn(prefs, ScreenAnnouncementSettings.SAY_UNLOCKED)) {
           ttsText.append(service.getString(R.string.value_device_unlocked));
         }
-        SpeakOptions speakOptions =
-            SpeakOptions.create()
-                .setQueueMode(
-                    SpeechController.QUEUE_MODE_QUEUE)
-                .setFlags(FeedbackItem.FLAG_SKIP_DUPLICATE);
         if (ttsText.length() > 0) {
+          int epoch = transition;
+          unlockSpeech = status -> {
+            if (epoch == transition) {
+              unlockSpeech = null;
+            }
+          };
+          SpeakOptions speakOptions =
+              SpeakOptions.create()
+                  .setQueueMode(SpeechController.QUEUE_MODE_GLOBALLY_UNINTERRUPTED)
+                  .setFlags(
+                      FeedbackItem.FLAG_SKIP_DUPLICATE
+                          | FeedbackItem.FLAG_FORCE_FEEDBACK_EVEN_IF_AUDIO_PLAYBACK_ACTIVE
+                          | FeedbackItem.FLAG_EXEMPT_FROM_SPEECH_WAIT_CAP
+                          | FeedbackItem.FLAG_PRIORITY_SCREEN_ON_TIME)
+                  .setCompletedAction(unlockSpeech);
           pipeline.returnFeedback(eventId, Feedback.speech(ttsText, speakOptions));
         }
       }

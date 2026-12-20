@@ -49,4 +49,5 @@
     <string name="live_screen_control_voice_settings_summary">Kore, nữ · Trợ năng · 100%</string>
     <string name="live_screen_control_requires_android_13">Cần Android 13 trở lên</string>
     <string name="live_screen_control_no_direct_touch">Không thể chuyển thao tác chạm trực tiếp đến ứng dụng. Hãy kiểm tra chế độ cử chỉ của Meridian.</string>
+    <string name="toggle_live_screen_control">Bật hoặc tắt trợ lý điều khiển điện thoại</string>
 </resources>

@@ -15,6 +15,8 @@ import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.media.audiofx.AcousticEchoCanceler
+import android.media.audiofx.NoiseSuppressor
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -150,6 +152,8 @@ class AssistantWakeService : Service() {
   private class WakeRecording(
     val recorder: AudioRecord,
     private val passive: PassiveMicrophoneCapture.Registration,
+    private val echo: AcousticEchoCanceler?,
+    private val noise: NoiseSuppressor?,
   ) : AutoCloseable {
     private var closed = false
 
@@ -157,6 +161,8 @@ class AssistantWakeService : Service() {
       if (closed) return
       closed = true
       try {
+        runCatching { echo?.release() }
+        runCatching { noise?.release() }
         runCatching { recorder.stop() }
         recorder.release()
       } finally {
@@ -185,9 +191,19 @@ class AssistantWakeService : Service() {
     }
     val sessionId = recorder.audioSessionId
     if (sessionId <= 0) { recorder.release(); fail("audio_session:$sessionId"); return null }
+    val echo = runCatching { AcousticEchoCanceler.create(sessionId) }.getOrNull()
+    val noise = runCatching { NoiseSuppressor.create(sessionId) }.getOrNull()
+    runCatching { echo?.setEnabled(true) }
+    runCatching { noise?.setEnabled(true) }
     val passive = PassiveMicrophoneCapture.register(sessionId, MediaRecorder.AudioSource.VOICE_RECOGNITION) { pauseForSpeech() }
-    if (passive == null) { recorder.release(); trace("paused:speech"); return null }
-    val capture = WakeRecording(recorder, passive)
+    if (passive == null) {
+      runCatching { echo?.release() }
+      runCatching { noise?.release() }
+      recorder.release()
+      trace("paused:speech")
+      return null
+    }
+    val capture = WakeRecording(recorder, passive, echo, noise)
     if (!MeridianReaderGate.isEnabled(this) || token != generation.get()) { capture.close(); return null }
     val started = runCatching { recorder.startRecording() }
     if (started.isFailure || recorder.recordingState != AudioRecord.RECORDSTATE_RECORDING) {

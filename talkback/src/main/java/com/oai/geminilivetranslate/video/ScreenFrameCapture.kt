@@ -34,19 +34,7 @@ internal class SentScreenFrame(
     fun follows(before: SentScreenFrame, completedAt: Long): Boolean =
         display == before.display && number > before.number && acquiredAt > completedAt
 
-    fun isMostlyBlack(): Boolean {
-        if (samples.isEmpty()) return false
-        var dark = 0
-        for (pixel in samples) {
-            val r = (pixel shr 16) and 255
-            val g = (pixel shr 8) and 255
-            val b = pixel and 255
-            if (r <= BLACK_CHANNEL_THRESHOLD && g <= BLACK_CHANNEL_THRESHOLD && b <= BLACK_CHANNEL_THRESHOLD) {
-                dark++
-            }
-        }
-        return dark * 100 >= samples.size * 98
-    }
+    fun isMostlyBlack(): Boolean = isMostlyBlack(samples)
 
     fun changedPixels(before: SentScreenFrame, ignoreTopRows: Int = 0): Int {
         if (display != before.display || samples.isEmpty() || samples.size != before.samples.size) return -1
@@ -79,6 +67,20 @@ internal class SentScreenFrame(
 
     companion object {
         private const val BLACK_CHANNEL_THRESHOLD = 8
+
+        fun isMostlyBlack(samples: IntArray): Boolean {
+            if (samples.isEmpty()) return false
+            var dark = 0
+            for (pixel in samples) {
+                val r = (pixel shr 16) and 255
+                val g = (pixel shr 8) and 255
+                val b = pixel and 255
+                if (r <= BLACK_CHANNEL_THRESHOLD && g <= BLACK_CHANNEL_THRESHOLD && b <= BLACK_CHANNEL_THRESHOLD) {
+                    dark++
+                }
+            }
+            return dark * 100 >= samples.size * 98
+        }
     }
 }
 
@@ -463,7 +465,7 @@ class ScreenFrameCapture(
             } finally {
                 if (preview !== cropped) preview.recycle()
             }
-            if (drawCoordinateGrid) {
+            if (drawCoordinateGrid && !SentScreenFrame.isMostlyBlack(pixels)) {
                 // Keep a clean copy so static screens can be re-encoded with updated overlays or scanned by silent OCR.
                 val rawCopy = runCatching { cropped.copy(Bitmap.Config.ARGB_8888, false) }.getOrNull()
                 if (rawCopy != null) {

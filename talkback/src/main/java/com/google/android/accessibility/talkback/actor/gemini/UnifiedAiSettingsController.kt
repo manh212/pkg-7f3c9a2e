@@ -85,12 +85,14 @@ class UnifiedAiSettingsController(private val fragment: PreferenceFragmentCompat
     modelPref = fragment.findPreference("pref_ai_offline_model")!!
     timeoutPref = fragment.findPreference("pref_ai_offline_timeout")!!
 
-    selectedMode = if (OnDeviceAiSettings.isOnDevice(prefs)) MODE_OFFLINE else MODE_ONLINE
+    val localEngineInstalled = PluginManager.isInstalled(context, FeaturePlugins.LOCAL_LLM)
+    selectedMode =
+      if (localEngineInstalled && OnDeviceAiSettings.isOnDevice(prefs)) MODE_OFFLINE else MODE_ONLINE
     selectedProvider = AiProvider.active(prefs)
 
-    // 1. First dropdown: Online / Offline
-    modePref.entries = arrayOf("Trực tuyến", "Ngoại tuyến")
-    modePref.entryValues = arrayOf(MODE_ONLINE, MODE_OFFLINE)
+    // 1. First dropdown: Online / Offline (show Offline only when local_llm plugin is installed)
+    modePref.entries = if (localEngineInstalled) arrayOf("Trực tuyến", "Ngoại tuyến") else arrayOf("Trực tuyến")
+    modePref.entryValues = if (localEngineInstalled) arrayOf(MODE_ONLINE, MODE_OFFLINE) else arrayOf(MODE_ONLINE)
     modePref.value = selectedMode
     modePref.summaryProvider = ListPreference.SimpleSummaryProvider.getInstance()
     modePref.setOnPreferenceChangeListener { _, newValue ->
@@ -212,6 +214,18 @@ class UnifiedAiSettingsController(private val fragment: PreferenceFragmentCompat
 
   fun refresh() {
     val context = fragment.context ?: return
+    val localEngineInstalled = PluginManager.isInstalled(context, FeaturePlugins.LOCAL_LLM)
+    val expectedEntries =
+      if (localEngineInstalled) arrayOf("Trực tuyến", "Ngoại tuyến") else arrayOf("Trực tuyến")
+    val expectedValues =
+      if (localEngineInstalled) arrayOf(MODE_ONLINE, MODE_OFFLINE) else arrayOf(MODE_ONLINE)
+    if (!modePref.entryValues.contentEquals(expectedValues)) {
+      modePref.entries = expectedEntries
+      modePref.entryValues = expectedValues
+    }
+    if (!localEngineInstalled && selectedMode == MODE_OFFLINE) {
+      selectedMode = MODE_ONLINE
+    }
     val isOffline = selectedMode == MODE_OFFLINE
     if (modePref.value != selectedMode) {
       modePref.value = selectedMode

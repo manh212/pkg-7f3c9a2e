@@ -1470,7 +1470,6 @@ public class TalkBackService extends AccessibilityServiceCompat
       directTouchController.onRawAccessibilityEvent(event);
     }
     if (event.getEventType() == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START) {
-      if (speechController != null) speechController.releaseScreenOnTimeProtection();
       if (voiceCommandActor != null) voiceCommandActor.onUserInteraction();
       recordingFocusGuard.onTouchStart();
       if (!com.google.android.accessibility.talkback.gesture.SyntheticTouches.isDispatching()) {
@@ -4606,6 +4605,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     // Combines the two window name switches into the Window names setting.
     WindowNamesSetting.migrate(prefs, getResources());
     migrateAutoImageCaptioningOff(prefs);
+    com.google.android.accessibility.talkback.assistantvoice.AssistantAudioChannelMigration.ensureMigrated(prefs);
     // Verbosity's switch for notifications with the screen off became the Notifications one.
     NotificationSettings.migrateScreenOff(
         prefs,

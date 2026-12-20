@@ -21,7 +21,7 @@ class DescriptionSettingsTest {
       duck = true, style = DescriptionStyle.CUSTOM, guidance = "Mô tả chuyển động")
     DescriptionTarget.SCREEN.save(prefs, screen)
     assertEquals(DescriptionSettings(), DescriptionTarget.CAMERA.load(prefs))
-    val camera = DescriptionSettings(gemini = true, voice = "Aoede", style = DescriptionStyle.DETAILED)
+    val camera = DescriptionSettings(gemini = true, voice = "Aoede", media = false, style = DescriptionStyle.DETAILED)
     DescriptionTarget.CAMERA.save(prefs, camera)
     assertEquals(screen, DescriptionTarget.SCREEN.load(prefs))
     assertEquals(camera, DescriptionTarget.CAMERA.load(prefs))

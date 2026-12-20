@@ -24,6 +24,9 @@ import com.google.android.accessibility.talkback.appstore.KeyboardIntegration
 import com.google.android.accessibility.talkback.appstore.KeyboardModule
 import com.google.android.accessibility.talkback.directtouch.DirectTouchSettings
 import com.google.android.accessibility.talkback.gesture.BackTapCommands
+import com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlActivity
+import com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlService
+import com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlSettings
 import com.google.android.accessibility.talkback.notificationlist.NotificationListActivity
 import com.google.android.accessibility.talkback.notifications.NotificationHistoryFragment
 import com.google.android.accessibility.talkback.preference.TalkBackPreferencesActivity
@@ -49,6 +52,7 @@ import java.util.function.Consumer
 object ExtendedCommandActions {
 
   const val ACTION_SCREEN_ASSISTANT = "EXTENDED_SCREEN_ASSISTANT"
+  const val ACTION_LIVE_SCREEN_CONTROL = "EXTENDED_LIVE_SCREEN_CONTROL"
   const val ACTION_LIVE_RECOGNITION_OPEN = "EXTENDED_LIVE_RECOGNITION_OPEN"
   const val PREFIX_LIVE_RECOGNITION_MODE = "EXTENDED_LIVE_RECOGNITION_MODE:"
 
@@ -122,6 +126,13 @@ object ExtendedCommandActions {
   fun labelFor(context: Context, action: String?): String? {
     if (action.isNullOrEmpty()) return null
     if (action == ACTION_SCREEN_ASSISTANT) return context.getString(R.string.toggle_screen_assistant)
+    if (action == ACTION_LIVE_SCREEN_CONTROL) {
+      return if (LiveScreenControlSettings.isSupported()) {
+        context.getString(R.string.toggle_live_screen_control)
+      } else {
+        null
+      }
+    }
     if (action == ACTION_LIVE_RECOGNITION_OPEN) {
       return context.getString(R.string.command_live_recognition_open)
     }
@@ -164,6 +175,21 @@ object ExtendedCommandActions {
     if (action.isNullOrEmpty()) return false
     if (action == ACTION_SCREEN_ASSISTANT) {
       com.google.android.accessibility.talkback.recognition.ScreenAssistant.toggle(context)
+      return true
+    }
+    if (action == ACTION_LIVE_SCREEN_CONTROL) {
+      if (!LiveScreenControlSettings.isSupported()) return false
+      if (LiveScreenControlService.isRunning() || LiveScreenControlService.hasPendingStart()) {
+        LiveScreenControlService.clearPendingStart()
+        if (LiveScreenControlService.isRunning()) {
+          context.startService(
+            Intent(context, LiveScreenControlService::class.java)
+              .setAction(LiveScreenControlService.ACTION_STOP)
+          )
+        }
+      } else {
+        LiveScreenControlActivity.startSession(context)
+      }
       return true
     }
 

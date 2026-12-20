@@ -31,17 +31,12 @@ object GeminiApiKey {
   /** Where to get a key. */
   const val GET_KEY_URL = "https://aistudio.google.com/apikey"
 
-  /** The key the user entered, or an empty string. */
-  fun userKey(prefs: SharedPreferences): String = clean(prefs.getString(PREF_KEY, null))
+  /** The active key the user entered, or an empty string. */
+  fun userKey(prefs: SharedPreferences): String = AiApiKeyPool.currentKey(prefs, AiProvider.GEMINI)
 
-  /** Saves the [key], or removes the user's key when it is blank. */
+  /** Saves the [key], or removes the user's key(s) when it is blank. */
   fun setUserKey(prefs: SharedPreferences, key: String) {
-    val cleaned = clean(key)
-    if (cleaned.isEmpty()) {
-      prefs.edit().remove(PREF_KEY).apply()
-    } else {
-      prefs.edit().putString(PREF_KEY, cleaned).apply()
-    }
+    AiApiKeyPool.setSingleKey(prefs, AiProvider.GEMINI, key)
   }
 
   @JvmStatic

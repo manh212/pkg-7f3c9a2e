@@ -39,11 +39,9 @@ object GeminiApiKeyPreference {
   @JvmOverloads
   fun setUp(fragment: PreferenceFragmentCompat, onSaved: () -> Unit = {}) {
     val preference = fragment.findPreference<Preference>(GeminiApiKey.PREF_KEY) ?: return
+    preference.fragment = ApiKeyManagerFragment::class.java.name
+    preference.extras.putString(ApiKeyManagerFragment.ARG_PROVIDER, AiProvider.GEMINI.id)
     updateSummary(preference)
-    preference.setOnPreferenceClickListener {
-      showDialog(fragment, preference, onSaved)
-      true
-    }
   }
 
   /** Shows whether the key is used, after the other AI service is set up or cleared. */
@@ -53,13 +51,7 @@ object GeminiApiKeyPreference {
 
   private fun updateSummary(preference: Preference) {
     val prefs = SharedPreferencesUtils.getSharedPreferences(preference.context)
-    preference.setSummary(
-      when {
-        GeminiApiKey.userKey(prefs).isNotEmpty() -> R.string.ai_provider_set
-        BuildConfig.GEMINI_API_KEY.isNotBlank() -> R.string.summary_pref_gemini_api_key_built_in
-        else -> R.string.ai_provider_not_set
-      }
-    )
+    preference.summary = ApiKeyManagerFragment.summaryFor(preference.context, prefs, AiProvider.GEMINI)
   }
 
   private fun showDialog(fragment: PreferenceFragmentCompat, preference: Preference, onSaved: () -> Unit) {

@@ -31,6 +31,7 @@ import androidx.core.content.ContextCompat
 import com.google.android.accessibility.talkback.BuildConfig
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.TalkBackService
+import com.google.android.accessibility.talkback.actor.DimScreenActor
 import com.google.android.accessibility.talkback.actor.gemini.GeminiApiKey
 import com.google.android.accessibility.talkback.appstore.MeridianReaderGate
 import com.google.android.accessibility.talkback.gesture.SyntheticTouches
@@ -85,6 +86,7 @@ class LiveScreenControlService : Service() {
             !PauseController.isPaused() && MeridianReaderGate.isEnabled(this) &&
             getSystemService(PowerManager::class.java)?.isInteractive == true &&
             getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == false &&
+            !DimScreenActor.isDimScreenEnabled(this, SharedPreferencesUtils.getSharedPreferences(this)) &&
             getSystemService(AudioManager::class.java)?.isMicrophoneMute == false &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
     }
@@ -196,6 +198,11 @@ class LiveScreenControlService : Service() {
         }
 
         val prefs = SharedPreferencesUtils.getSharedPreferences(this)
+        if (DimScreenActor.isDimScreenEnabled(this, prefs)) {
+            clearPendingStart()
+            failSession("dim_screen_enabled", LiveScreenControlActivity.DIM_SCREEN_BLOCKED_MESSAGE)
+            return
+        }
         val apiKey = GeminiApiKey.effectiveKey(prefs, BuildConfig.GEMINI_API_KEY)
         if (apiKey.isBlank()) {
             clearPendingStart()

@@ -20,6 +20,7 @@ import android.widget.Toast
 import com.google.android.accessibility.talkback.BuildConfig
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.actor.gemini.GeminiApiKey
+import com.google.android.accessibility.talkback.assistantvoice.AssistantAudioChannelMigration
 import com.google.android.accessibility.talkback.subtitles.GeminiVoices
 import com.google.android.accessibility.talkback.subtitles.VoicePreview
 import com.google.android.accessibility.utils.SharedPreferencesUtils
@@ -28,16 +29,19 @@ internal enum class DescriptionTarget(val prefix: String, val title: Int, val sa
   SCREEN("pref_screen_narration_", R.string.screen_assistant_settings, "Một chiếc thuyền đang đi từ trái sang phải trên màn hình."),
   CAMERA("pref_camera_narration_", R.string.camera_assistant_settings, "Trên bàn có một quyển sách bên trái và một chiếc cốc bên phải.");
 
-  fun load(prefs: SharedPreferences) = DescriptionSettings(
+  fun load(prefs: SharedPreferences): DescriptionSettings {
+    AssistantAudioChannelMigration.ensureMigrated(prefs)
+    return DescriptionSettings(
     gemini = prefs.getBoolean(prefix + "gemini", false),
     voice = prefs.getString(prefix + "voice", null)?.takeIf { it in GeminiVoices.names } ?: "Kore",
     volume = prefs.getInt(prefix + "volume", 100).coerceIn(0, 100),
-    media = prefs.getBoolean(prefix + "media", false),
+    media = prefs.getBoolean(prefix + "media", true),
     duck = prefs.getBoolean(prefix + "duck", false),
     style = DescriptionStyle.entries.firstOrNull { it.name == prefs.getString(prefix + "style", null) }
       ?: DescriptionStyle.BRIEF,
     guidance = prefs.getString(prefix + "guidance", "").orEmpty().take(1000),
   )
+  }
 
   fun save(prefs: SharedPreferences, settings: DescriptionSettings) {
     prefs.edit()
@@ -60,7 +64,7 @@ internal data class DescriptionSettings(
   val gemini: Boolean = false,
   val voice: String = "Kore",
   val volume: Int = 100,
-  val media: Boolean = false,
+  val media: Boolean = true,
   val duck: Boolean = false,
   val style: DescriptionStyle = DescriptionStyle.BRIEF,
   val guidance: String = "",

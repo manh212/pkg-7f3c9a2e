@@ -1048,6 +1048,10 @@ object Commands {
         gesture(R.string.shortcut_value_screen_recognition, R.string.shortcut_screen_recognition)
         commands.add(Command(ExtendedCommandActions.ACTION_SCREEN_ASSISTANT,
           context.getString(R.string.toggle_screen_assistant), keyboardAction = null))
+        if (com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlSettings.isSupported()) {
+          commands.add(Command(ExtendedCommandActions.ACTION_LIVE_SCREEN_CONTROL,
+            context.getString(R.string.toggle_live_screen_control), keyboardAction = null))
+        }
         menuAction("recognize_screen_menu")
         menuAction("screen_recognition_app_menu")
         gesture(R.string.shortcut_value_subtitles, R.string.subtitle_toggle)
@@ -1101,7 +1105,14 @@ object Commands {
           R.string.shortcut_previous_settings_profile,
         )
         gesture(R.string.shortcut_value_toggle_scripts, R.string.shortcut_toggle_scripts)
-        gesture(R.string.shortcut_value_task_assistant, R.string.task_title)
+        gesture(
+          R.string.shortcut_value_task_assistant,
+          R.string.task_title,
+          available =
+            com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.isInstalled(
+              context
+            ),
+        )
         gesture(R.string.shortcut_value_favorites, R.string.menu_gesture_favorites)
         menuAction("labeling_breakout_add_label")
         gesture(R.string.shortcut_value_turn_off_sandfly, R.string.turn_off_talkback)

@@ -202,6 +202,7 @@ internal class SessionAudio(
             noise = runCatching { NoiseSuppressor.create(mic.audioSessionId) }.getOrNull()
             runCatching { echo?.setEnabled(true) }
             runCatching { noise?.setEnabled(true) }
+            LiveControlTrace.event("audio aec=${echo?.enabled == true} ns=${noise?.enabled == true}")
             val voice = runCatching {
                 AssistantRecognition.voiceActivityModel(app)?.let { AssistantVoiceActivity(SileroSpeechProbability(it)) }
             }.getOrNull()

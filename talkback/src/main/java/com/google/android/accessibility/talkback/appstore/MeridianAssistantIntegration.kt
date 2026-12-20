@@ -16,8 +16,11 @@
 
 package com.google.android.accessibility.talkback.appstore
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import androidx.core.os.UserManagerCompat
 import android.content.SharedPreferences
 import android.provider.Settings
 import android.widget.ScrollView
@@ -68,8 +71,35 @@ object MeridianAssistantIntegration {
     PluginManager.isInstalled(context.applicationContext, PLUGIN_ID)
 
   @JvmStatic
+  fun syncComponents(context: Context) {
+    val app = context.applicationContext
+    if (!UserManagerCompat.isUserUnlocked(app)) return
+    val next =
+      if (PluginManager.isInstalled(app, PLUGIN_ID)) {
+        PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+      } else {
+        PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
+      }
+    val manager = app.packageManager
+    for (cls in listOf(
+      com.google.android.accessibility.talkback.taskassistant.MeridianVoiceInteractionService::class.java,
+      com.google.android.accessibility.talkback.taskassistant.MeridianAssistActivity::class.java,
+    )) {
+      val component = ComponentName(app, cls)
+      runCatching {
+        if (manager.getComponentEnabledSetting(component) != next) {
+          manager.setComponentEnabledSetting(component, next, PackageManager.DONT_KILL_APP)
+        }
+      }.onFailure {
+        LogUtils.w(TAG, "Cannot synchronize %s: %s", cls.name, it.message)
+      }
+    }
+  }
+
+  @JvmStatic
   fun syncAssistant(context: Context) {
     val app = context.applicationContext
+    syncComponents(app)
     if (!PluginManager.isInstalled(app, PLUGIN_ID)) {
       releasePlugin(app)
       cachedPlugin = null

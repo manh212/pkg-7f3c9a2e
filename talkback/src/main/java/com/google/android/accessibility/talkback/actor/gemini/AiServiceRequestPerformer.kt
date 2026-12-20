@@ -49,6 +49,17 @@ internal class AiServiceRequestPerformer(private val requestQueue: RequestQueue)
     geminiRequest: JSONObject,
     callback: GeminiRestResponseCallback,
   ) {
+    performRequestWithKeys(address, model, listOf(apiKey), null, geminiRequest, callback)
+  }
+
+  fun performRequestWithKeys(
+    address: String,
+    model: String,
+    apiKeys: List<String>,
+    keyListener: AiApiKeyPool.KeyRotationListener?,
+    geminiRequest: JSONObject,
+    callback: GeminiRestResponseCallback,
+  ) {
     val session = startSession(callback)
     if (!AiService.isValidAddress(address)) {
       finishFailure(session, GeminiFailure.other("The AI service address must start with https"))
@@ -62,6 +73,21 @@ internal class AiServiceRequestPerformer(private val requestQueue: RequestQueue)
         return
       }
     val wantsJson = AiService.wantsJson(geminiRequest)
+    val keys = if (apiKeys.isEmpty()) listOf("") else apiKeys.toList()
+    sendWithKey(session, address, chatRequest, wantsJson, keys, 0, keyListener)
+  }
+
+  private fun sendWithKey(
+    session: RequestSession,
+    address: String,
+    chatRequest: JSONObject,
+    wantsJson: Boolean,
+    apiKeys: List<String>,
+    keyIndex: Int,
+    keyListener: AiApiKeyPool.KeyRotationListener?,
+  ) {
+    if (!isActive(session)) return
+    val apiKey = apiKeys[keyIndex]
     val requestReference = AtomicReference<Request<*>?>()
     val request =
       object :
@@ -73,15 +99,27 @@ internal class AiServiceRequestPerformer(private val requestQueue: RequestQueue)
             removeRequest(session, requestReference.get())
             if (isActive(session)) {
               try {
+                if (apiKey.isNotEmpty()) keyListener?.onKeySuccess(apiKey)
                 finishResponse(session, AiService.parseChatResponse(response, wantsJson))
               } catch (e: JSONException) {
                 finishFailure(session, GeminiFailure.other("Could not read the answer: $e"))
               }
             }
           },
-          { error ->
+          errorHandler@{ error ->
             removeRequest(session, requestReference.get())
-            finishFailure(session, GeminiFailure.fromVolleyError(error).fromAiService())
+            if (!isActive(session)) return@errorHandler
+            val failure = GeminiFailure.fromVolleyError(error).fromAiService()
+            val keyError =
+              failure.kind == GeminiFailure.Kind.QUOTA || failure.kind == GeminiFailure.Kind.API_KEY
+            if (keyError && apiKey.isNotEmpty()) {
+              keyListener?.onKeyFailure(apiKey, failure)
+            }
+            if (keyError && keyIndex + 1 < apiKeys.size) {
+              sendWithKey(session, address, chatRequest, wantsJson, apiKeys, keyIndex + 1, keyListener)
+              return@errorHandler
+            }
+            finishFailure(session, failure)
           },
         ) {
         override fun getHeaders(): MutableMap<String, String> {

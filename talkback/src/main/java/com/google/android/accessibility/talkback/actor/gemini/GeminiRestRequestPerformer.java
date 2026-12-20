@@ -143,29 +143,48 @@ public class GeminiRestRequestPerformer {
       String apiKey,
       JSONObject postData,
       GeminiRestResponseCallback unloggedCallback) {
+    performRequestWithKeys(
+        urls,
+        Collections.singletonList(apiKey == null ? "" : apiKey),
+        postData,
+        /* keyListener= */ null,
+        unloggedCallback);
+  }
+
+  public void performRequestWithKeys(
+      List<String> urls,
+      List<String> apiKeys,
+      JSONObject postData,
+      AiApiKeyPool.@Nullable KeyRotationListener keyListener,
+      GeminiRestResponseCallback unloggedCallback) {
     RequestSession session = startSession(loggingFailures(unloggedCallback));
-    // Callers that pass no URLs rely on another service, which can stop being set up meanwhile,
-    // such as a SandFly Pro code that was revoked during live recognition.
     if (urls.isEmpty()) {
       finishFailure(session, GeminiFailure.other("No AI service is set up"));
       return;
     }
+    List<String> keys =
+        (apiKeys == null || apiKeys.isEmpty())
+            ? Collections.singletonList("")
+            : new ArrayList<>(apiKeys);
     send(
-        session, urls, apiKey, postData, 0, 0, SystemClock.uptimeMillis());
+        session, urls, keys, keyListener, postData, 0, 0, 0, SystemClock.uptimeMillis());
   }
 
   private void send(
       RequestSession session,
       List<String> urls,
-      String apiKey,
+      List<String> apiKeys,
+      AiApiKeyPool.@Nullable KeyRotationListener keyListener,
       JSONObject postData,
       int model,
+      int keyIndex,
       int round,
       long firstAt) {
     if (!isActive(session)) {
       return;
     }
     String url = urls.get(model);
+    String apiKey = apiKeys.get(keyIndex);
     String modelName = modelOf(url);
     boolean thinkingSetting = !modelsWithoutThinkingSetting.contains(modelName);
     JSONObject body = postData;
@@ -190,6 +209,9 @@ public class GeminiRestRequestPerformer {
               }
               try {
                 GeminiResponse result = DataFieldUtils.parseGeminiResponse(response);
+                if (keyListener != null && !TextUtils.isEmpty(apiKey)) {
+                  keyListener.onKeySuccess(apiKey);
+                }
                 if (finishSession(session)) {
                   session.callback.onResponse(result);
                 }
@@ -212,7 +234,27 @@ public class GeminiRestRequestPerformer {
                     modelName,
                     failure.getLogMessage());
                 modelsWithoutThinkingSetting.add(modelName);
-                send(session, urls, apiKey, postData, model, round, firstAt);
+                send(session, urls, apiKeys, keyListener, postData, model, keyIndex, round, firstAt);
+                return;
+              }
+              boolean keyError =
+                  kind == GeminiFailure.Kind.QUOTA || kind == GeminiFailure.Kind.API_KEY;
+              if (keyError && keyListener != null && !TextUtils.isEmpty(apiKey)) {
+                keyListener.onKeyFailure(apiKey, failure);
+              }
+              if (keyError && keyIndex + 1 < apiKeys.size() && now - firstAt < RETRY_WINDOW_MS) {
+                LogUtils.w(
+                    TAG, "%s, rotating to next API key: %s", modelName, failure.getLogMessage());
+                send(
+                    session,
+                    urls,
+                    apiKeys,
+                    keyListener,
+                    postData,
+                    model,
+                    keyIndex + 1,
+                    round,
+                    firstAt);
                 return;
               }
               boolean busy = kind == GeminiFailure.Kind.BUSY;
@@ -223,13 +265,23 @@ public class GeminiRestRequestPerformer {
               if (another && model + 1 < urls.size() && now - firstAt < RETRY_WINDOW_MS) {
                 LogUtils.w(
                     TAG, "%s, asking the next model: %s", modelName, failure.getLogMessage());
-                send(session, urls, apiKey, postData, model + 1, round, firstAt);
+                send(session, urls, apiKeys, keyListener, postData, model + 1, 0, round, firstAt);
                 return;
               }
               if (busy && round < BUSY_RETRY_DELAYS_MS.length && now - firstAt < RETRY_WINDOW_MS) {
                 LogUtils.w(TAG, "Gemini is busy, asking again: %s", failure.getLogMessage());
                 handler.postAtTime(
-                    () -> send(session, urls, apiKey, postData, 0, round + 1, firstAt),
+                    () ->
+                        send(
+                            session,
+                            urls,
+                            apiKeys,
+                            keyListener,
+                            postData,
+                            0,
+                            keyIndex,
+                            round + 1,
+                            firstAt),
                     session,
                     now + BUSY_RETRY_DELAYS_MS[round]);
                 return;

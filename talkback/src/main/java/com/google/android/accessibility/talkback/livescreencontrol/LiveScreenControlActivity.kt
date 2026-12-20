@@ -17,7 +17,9 @@ import com.google.android.accessibility.talkback.BuildConfig
 import com.google.android.accessibility.talkback.gesture.SyntheticTouches
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.TalkBackService
+import com.google.android.accessibility.talkback.actor.DimScreenActor
 import com.google.android.accessibility.talkback.actor.gemini.GeminiApiKey
+import com.google.android.accessibility.talkback.recognition.LiveRecognition
 import com.google.android.accessibility.talkback.appstore.MeridianReaderGate
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 
@@ -79,6 +81,12 @@ class LiveScreenControlActivity : ComponentActivity() {
             return
         }
         val prefs = SharedPreferencesUtils.getSharedPreferences(this)
+        if (DimScreenActor.isDimScreenEnabled(this, prefs)) {
+            LiveControlTrace.event("start blocked=dim_screen_enabled")
+            LiveRecognition.speak(DIM_SCREEN_BLOCKED_MESSAGE, false)
+            reject(DIM_SCREEN_BLOCKED_MESSAGE)
+            return
+        }
         if (GeminiApiKey.effectiveKey(prefs, BuildConfig.GEMINI_API_KEY).isBlank()) {
             LiveScreenControlService.clearPendingStart()
             Toast.makeText(this, R.string.live_screen_control_need_shared_api_key, Toast.LENGTH_LONG).show()
@@ -129,11 +137,21 @@ class LiveScreenControlActivity : ComponentActivity() {
     }
 
     companion object {
+        internal const val DIM_SCREEN_BLOCKED_MESSAGE =
+            "Đang bật chế độ làm tối màn hình. Hãy tắt làm tối màn hình trước khi bật trợ lý điều khiển điện thoại."
+
         @JvmStatic
         fun startSession(context: Context) {
             LiveControlTrace.event("start requested sdk=${Build.VERSION.SDK_INT}")
             if (!LiveScreenControlSettings.isSupported()) {
                 Toast.makeText(context, R.string.live_screen_control_requires_android_13, Toast.LENGTH_LONG).show()
+                return
+            }
+            val prefs = SharedPreferencesUtils.getSharedPreferences(context)
+            if (DimScreenActor.isDimScreenEnabled(context, prefs)) {
+                LiveControlTrace.event("start blocked=dim_screen_enabled")
+                LiveRecognition.speak(DIM_SCREEN_BLOCKED_MESSAGE, false)
+                Toast.makeText(context, DIM_SCREEN_BLOCKED_MESSAGE, Toast.LENGTH_LONG).show()
                 return
             }
             if (LiveScreenControlService.isRunning() || LiveScreenControlService.hasPendingStart()) return

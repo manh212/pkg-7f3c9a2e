@@ -553,6 +553,7 @@ public final class GestureListPreference extends AccessibilitySuiteDialogPrefere
 
   private int specialCategory(String value) {
     if (ExtendedCommandActions.ACTION_SCREEN_ASSISTANT.equals(value)
+        || ExtendedCommandActions.ACTION_LIVE_SCREEN_CONTROL.equals(value)
         || ExtendedCommandActions.ACTION_CAMERA_ASSISTANT.equals(value)) {
       return R.string.gesture_group_screen_recognition;
     }
@@ -1123,6 +1124,11 @@ public final class GestureListPreference extends AccessibilitySuiteDialogPrefere
 
     builder.add(new ActionItem(resources.getString(R.string.toggle_screen_assistant),
         ExtendedCommandActions.ACTION_SCREEN_ASSISTANT, TYPE_ACTION_ITEM));
+    if (com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlSettings
+        .isSupported()) {
+      builder.add(new ActionItem(resources.getString(R.string.toggle_live_screen_control),
+          ExtendedCommandActions.ACTION_LIVE_SCREEN_CONTROL, TYPE_ACTION_ITEM));
+    }
     builder.add(new ActionItem(resources.getString(R.string.toggle_camera_assistant),
         ExtendedCommandActions.ACTION_CAMERA_ASSISTANT, TYPE_ACTION_ITEM));
     builder.add(new ActionItem(resources.getString(R.string.shortcut_read_captcha),
@@ -1133,11 +1139,14 @@ public final class GestureListPreference extends AccessibilitySuiteDialogPrefere
     builder.add(new ActionItem(resources.getString(R.string.subtitle_find_again),
         resources.getString(R.string.shortcut_value_subtitle_find_again), TYPE_ACTION_ITEM));
 
-    builder.add(
-        new ActionItem(
-            resources.getString(R.string.task_title),
-            resources.getString(R.string.shortcut_value_task_assistant),
-            TYPE_ACTION_ITEM));
+    if (com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.isInstalled(
+        getContext())) {
+      builder.add(
+          new ActionItem(
+              resources.getString(R.string.task_title),
+              resources.getString(R.string.shortcut_value_task_assistant),
+              TYPE_ACTION_ITEM));
+    }
     builder.add(new ActionItem(resources.getString(R.string.smart_context_add),
         resources.getString(R.string.shortcut_value_smart_context_add), TYPE_ACTION_ITEM));
     builder.add(new ActionItem(resources.getString(R.string.smart_context_read_app),

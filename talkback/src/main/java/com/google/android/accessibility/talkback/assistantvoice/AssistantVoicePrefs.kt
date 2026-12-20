@@ -14,10 +14,13 @@ object AssistantVoicePrefs {
   const val PREF_STREAM = "pref_assistant_voice_stream"
 
   @JvmStatic
-  fun stream(context: Context): String =
-    SharedPreferencesUtils.getSharedPreferences(context).getString(PREF_STREAM, null)
+  fun stream(context: Context): String {
+    val prefs = SharedPreferencesUtils.getSharedPreferences(context)
+    AssistantAudioChannelMigration.ensureMigrated(prefs)
+    return prefs.getString(PREF_STREAM, null)
       ?.takeIf { it in FailoverTextToSpeech.STREAM_VALUES }
-      ?: FailoverTextToSpeech.STREAM_VALUE_ACCESSIBILITY
+      ?: FailoverTextToSpeech.STREAM_VALUE_MEDIA
+  }
 
   @JvmStatic
   fun usage(context: Context, owner: String?): Int = FailoverTextToSpeech.audioUsageForStream(

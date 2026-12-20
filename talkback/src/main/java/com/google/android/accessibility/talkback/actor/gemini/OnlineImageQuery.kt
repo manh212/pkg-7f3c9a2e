@@ -94,14 +94,21 @@ class OnlineImageQuery(context: Context) {
     if (provider == AiProvider.GEMINI) {
       servicePerformer.cancelExistingRequestIfNeeded()
       val urls = GeminiModel.chain(prefs).map { "$GEMINI_BASE_URL$it:generateContent" }
-      val apiKey = GeminiApiKey.effectiveKey(prefs, BuildConfig.GEMINI_API_KEY)
-      geminiPerformer.performRequest(urls, apiKey, request, callback)
+      val keys = AiApiKeyPool.candidateKeys(prefs, AiProvider.GEMINI, BuildConfig.GEMINI_API_KEY)
+      geminiPerformer.performRequestWithKeys(
+        urls,
+        keys,
+        request,
+        AiApiKeyPool.listener(prefs, AiProvider.GEMINI),
+        callback,
+      )
     } else {
       geminiPerformer.cancelExistingRequestIfNeeded()
-      servicePerformer.performRequest(
+      servicePerformer.performRequestWithKeys(
         provider.addressOf(prefs),
         provider.model(prefs),
-        provider.apiKey(prefs),
+        AiApiKeyPool.candidateKeys(prefs, provider),
+        AiApiKeyPool.listener(prefs, provider),
         request,
         callback,
       )

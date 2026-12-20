@@ -2052,12 +2052,6 @@ public class SpeechControllerImpl implements SpeechController {
     item.setRangeStartCallback(rangeStartCallback);
     item.setCompletedAction(completedAction);
 
-    if (item.getEventId() != null
-        && (item.getEventId().getEventType() == Performance.EVENT_TYPE_GESTURE
-            || Performance.getInstance().isNavigationEvent(item.getEventId()))) {
-      releaseScreenOnTimeProtectionFromHandlerThread();
-    }
-
     boolean currentFeedbackInterrupted = false;
     if (shouldClearQueue(item, queueMode)) {
       FeedbackItemFilter filter = getFeedbackItemFilter(item, queueMode);
@@ -2126,9 +2120,14 @@ public class SpeechControllerImpl implements SpeechController {
     if (item.hasFlag(FeedbackItem.FLAG_SCREEN_OFF)) {
       feedbackQueue.add(0, item);
     } else if (item.hasFlag(FeedbackItem.FLAG_PRIORITY_SCREEN_ON_TIME)) {
-      feedbackQueue.add(0, item);
+      int insertIndex = 0;
+      while (insertIndex < feedbackQueue.size()
+          && feedbackQueue.get(insertIndex).hasFlag(FeedbackItem.FLAG_PRIORITY_SCREEN_ON_TIME)) {
+        insertIndex++;
+      }
+      feedbackQueue.add(insertIndex, item);
       if (currentFeedbackItem != null && !currentFeedbackItem.isGloballyUninterruptible()) {
-        feedbackQueue.add(1, currentFeedbackItem);
+        feedbackQueue.add(insertIndex + 1, currentFeedbackItem);
         currentFeedbackItem = null;
         currentFragmentIterator = null;
         item.setFlushGlobalTtsQueue(true);
@@ -2485,7 +2484,9 @@ public class SpeechControllerImpl implements SpeechController {
   }
 
   public boolean holdLocalSpeechForTouch() {
-    return mHandler.getLooper().isCurrentThread() && failoverTts.holdLocalSpeechForTouch();
+    return mHandler.getLooper().isCurrentThread()
+        && !hasPriorityScreenOnTimeItem()
+        && failoverTts.holdLocalSpeechForTouch();
   }
 
   /**
@@ -2550,6 +2551,10 @@ public class SpeechControllerImpl implements SpeechController {
       if (!clearCurrentAndQueuedUtterancesThatDontIgnoreInterrupts(notifyObserver)) {
         // If there are speech items that are not removed from the speech queue, or the currently
         // speaking speech should not be interrupted, then TTS should not be stopped.
+        return;
+      }
+    } else if (!stopTtsSpeechCompletely && hasPriorityScreenOnTimeItem()) {
+      if (!clearNonPriorityScreenOnTimeUtterances(notifyObserver)) {
         return;
       }
     } else {
@@ -3331,6 +3336,56 @@ public class SpeechControllerImpl implements SpeechController {
    * @return {@code true} if speech has been cleared from the speech queue and the currently
    *     speaking speech has been interrupted
    */
+  private boolean hasPriorityScreenOnTimeItem() {
+    if (currentFeedbackItem != null
+        && currentFeedbackItem.hasFlag(FeedbackItem.FLAG_PRIORITY_SCREEN_ON_TIME)) {
+      return true;
+    }
+    for (FeedbackItem queued : feedbackQueue) {
+      if (queued.hasFlag(FeedbackItem.FLAG_PRIORITY_SCREEN_ON_TIME)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private boolean clearNonPriorityScreenOnTimeUtterances(boolean notifyObserver) {
+    ListIterator<FeedbackItem> iterator = feedbackQueue.listIterator(0);
+    while (iterator.hasNext()) {
+      FeedbackItem queued = iterator.next();
+      if (!queued.hasFlag(FeedbackItem.FLAG_PRIORITY_SCREEN_ON_TIME)) {
+        iterator.remove();
+        notifyItemInterrupted(queued);
+      }
+    }
+
+    if (currentFeedbackItem != null
+        && currentFeedbackItem.hasFlag(FeedbackItem.FLAG_PRIORITY_SCREEN_ON_TIME)) {
+      return false;
+    }
+
+    if (currentFeedbackItem != null) {
+      notifyItemInterrupted(currentFeedbackItem);
+      currentFragmentIterator = null;
+      if (!feedbackQueue.isEmpty()) {
+        feedbackQueue.get(0).setFlushGlobalTtsQueue(true);
+        speakNextItem();
+        return false;
+      }
+      final String utteranceId = currentFeedbackItem.getUtteranceId();
+      onFragmentCompleted(utteranceId, /* success= */ false, /* advance= */ true, notifyObserver);
+      currentFeedbackItem = null;
+      return true;
+    }
+
+    if (!feedbackQueue.isEmpty()) {
+      currentFragmentIterator = null;
+      speakNextItem();
+      return false;
+    }
+    return true;
+  }
+
   private boolean clearCurrentAndQueuedUtterancesThatDontIgnoreInterrupts(boolean notifyObserver) {
 
     ListIterator<FeedbackItem> iterator = feedbackQueue.listIterator(0);

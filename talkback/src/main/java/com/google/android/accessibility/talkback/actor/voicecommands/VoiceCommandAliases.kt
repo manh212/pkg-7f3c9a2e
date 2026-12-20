@@ -313,6 +313,15 @@ internal object VoiceCommandAliases {
       listOf("trợ lý mô tả màn hình", "bật tắt mô tả màn hình trực tiếp"),
     ),
     DirectAliases(
+      ExtendedCommandActions.ACTION_LIVE_SCREEN_CONTROL,
+      listOf(
+        "trợ lý điều khiển điện thoại",
+        "trợ lý điều khiển màn hình",
+        "bật tắt trợ lý điều khiển điện thoại",
+        "bật tắt điều khiển màn hình",
+      ),
+    ),
+    DirectAliases(
       ExtendedCommandActions.ACTION_CAMERA_ASSISTANT,
       listOf("trợ lý mô tả camera", "bật tắt mô tả camera trực tiếp"),
     ),

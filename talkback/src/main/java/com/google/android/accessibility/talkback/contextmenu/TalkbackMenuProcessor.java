@@ -384,7 +384,11 @@ public class TalkbackMenuProcessor {
     if (!showMenuItem(R.string.pref_show_context_menu_focus_screenshot_key, R.bool.pref_show_context_menu_extra_hidden_default)) {
       menu.removeItem(R.id.take_focus_screenshot_menu);
     }
-    if (!showMenuItem(R.string.pref_show_context_menu_task_assistant_key, R.bool.pref_show_context_menu_extra_hidden_default)) {
+    if (!com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.isInstalled(
+            service)
+        || !showMenuItem(
+            R.string.pref_show_context_menu_task_assistant_key,
+            R.bool.pref_show_context_menu_extra_hidden_default)) {
       menu.removeItem(R.id.task_assistant_menu);
     }
     if (!showMenuItem(R.string.pref_show_context_menu_screen_recognition_key, R.bool.pref_show_context_menu_extra_hidden_default)) {

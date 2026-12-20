@@ -36,4 +36,11 @@ class GeminiSettingsFragment : TalkbackBaseFragment(R.xml.gemini_settings_prefer
     }
     GeminiModelPreference.setUp(this)
   }
+
+  override fun onResume() {
+    super.onResume()
+    GeminiApiKeyPreference.refresh(this)
+    val prefs = SharedPreferencesUtils.getSharedPreferences(requireContext().applicationContext)
+    AiProvider.afterSetUpChanged(prefs, AiProvider.GEMINI)
+  }
 }
