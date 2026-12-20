@@ -7,19 +7,19 @@ class NarrationBufferTest {
   @Test fun reservoirIsMeasuredInAudioTimeRatherThanPackets() {
     val buffer = NarrationBuffer()
     val block = ByteArray(960)
-    repeat(99) { assertTrue(buffer.offer(ByteArray(96), 0)) }
+    repeat(119) { assertTrue(buffer.offer(ByteArray(96), 0)) }
     assertEquals(0, buffer.read(block, 130))
     assertTrue(buffer.offer(ByteArray(96), 140))
     assertEquals(960, buffer.read(block, 140))
-    assertEquals(8640, buffer.size)
+    assertEquals(10560, buffer.size)
   }
 
   @Test fun shortReplyPlaysOnStopOrAfterBoundedWait() {
     val buffer = NarrationBuffer()
     val block = ByteArray(960)
     assertTrue(buffer.offer(byteArrayOf(12, 13), 50))
-    assertEquals(0, buffer.read(block, 269))
-    assertEquals(2, buffer.read(block, 270))
+    assertEquals(0, buffer.read(block, 289))
+    assertEquals(2, buffer.read(block, 290))
     assertTrue(buffer.offer(byteArrayOf(44, 55), 1000))
     assertEquals(0, buffer.read(block, 1050))
     buffer.finish()

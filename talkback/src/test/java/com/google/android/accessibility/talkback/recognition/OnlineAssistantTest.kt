@@ -5,6 +5,42 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class OnlineAssistantTest {
+  @Test fun renderKeepsThreeToTwoPhaseAcrossAudioTrackWrites() {
+    val pcm = java.nio.ByteBuffer.allocate(480).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+    repeat(80) {
+      pcm.putShort((-30000).toShort())
+      pcm.putShort(1001.toShort())
+      pcm.putShort((-500).toShort())
+    }
+    val frames = mutableListOf<FloatArray>()
+    val converter = RenderConverter { frames.add(it.copyOf()) }
+    converter.append(pcm.array(), 0, 2, 24000)
+    converter.append(pcm.array(), 2, 476, 24000)
+    assertTrue(frames.isEmpty())
+    converter.append(pcm.array(), 478, 2, 24000)
+    assertArrayEquals(FloatArray(160) { if (it % 2 == 0) -30000f else 250.5f }, frames.single(), 0f)
+  }
+
+  @Test fun hardwareDelayUsesTrackCapacityWithBoundsAndFallback() {
+    val playback = AssistantPlayback()
+    assertEquals(100, playback.delayMs(0))
+    assertEquals(20, playback.delayMs(120))
+    assertEquals(200, playback.delayMs(4800))
+    assertEquals(350, playback.delayMs(9600))
+  }
+
+  @Test fun idleProducesDigitalSilenceAndSpeechRecoversOnlyLatestQuarterSecond() {
+    val preRoll = SpeechPreRoll()
+    val audio = ByteArray(640 * 15) { it.toByte() }
+    repeat(15) {
+      val chunk = audio.copyOfRange(it * 640, (it + 1) * 640)
+      assertArrayEquals(ByteArray(640), preRoll.accept(chunk, false))
+    }
+    val speech = ByteArray(640) { 7 }
+    assertArrayEquals(audio.copyOfRange(audio.size - 8000, audio.size) + speech, preRoll.accept(speech, true))
+    assertArrayEquals(speech, preRoll.accept(speech, true))
+  }
+
   @Test fun onlyBothOptionsPermitActions() {
     for (mic in listOf(false, true)) for (control in listOf(false, true)) {
       val options = ScreenOptions(control, mic)

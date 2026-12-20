@@ -43,7 +43,7 @@ internal class DescriptionMicrophone(
       check(min > 0)
       val duplex = AssistantDuplex(context, reference)
       pipeline = duplex
-      val input = AudioRecord(duplex.source, 16000, format, encoding, maxOf(12800, min))
+      val input = AudioRecord(duplex.source, 16000, format, encoding, maxOf(6400, min))
       source = input
       check(input.state == AudioRecord.STATE_INITIALIZED)
       if (!duplex.softwareEcho) echo = runCatching { AcousticEchoCanceler.create(input.audioSessionId) }.getOrNull()
@@ -55,6 +55,7 @@ internal class DescriptionMicrophone(
       var filled = 0
       synchronized(this) {
         if (closed) return
+        duplex.attach()
         recorder = input
         input.startRecording()
       }

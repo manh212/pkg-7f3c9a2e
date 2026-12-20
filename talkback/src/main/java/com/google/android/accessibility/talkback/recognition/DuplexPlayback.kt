@@ -38,8 +38,8 @@ internal class NarrationBuffer {
 
   fun delayMs(now: Long): Long {
     if (size < 2) return Long.MAX_VALUE
-    if (finished || !priming || size >= 9600) return 0
-    return (startedAt + 220 - now).coerceAtLeast(0)
+    if (finished || !priming || size >= 11520) return 0
+    return (startedAt + 240 - now).coerceAtLeast(0)
   }
 
   fun read(dest: ByteArray, now: Long): Int {
@@ -65,9 +65,15 @@ internal class DuplexPlayback(
   private val queue = NarrationBuffer()
   @Volatile private var closed = false
   private var track: AudioTrack? = null
+  private var volume = settings.volume.coerceIn(0, 100) / 100f
   private val worker = Thread({ play() }, "MeridianNarration")
 
   fun start() = worker.start()
+
+  fun setVolume(percent: Int) = synchronized(lock) {
+    volume = percent.coerceIn(0, 100) / 100f
+    track?.setVolume(volume)
+  }
 
   fun append(data: ByteArray): Boolean = synchronized(lock) {
     if (closed) return@synchronized false
@@ -109,18 +115,18 @@ internal class DuplexPlayback(
           .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
         .setAudioFormat(AudioFormat.Builder().setEncoding(pcm).setSampleRate(24000).setChannelMask(mono).build())
         .setTransferMode(AudioTrack.MODE_STREAM)
-        .setBufferSizeInBytes(maxOf(12000, minimum))
+        .setBufferSizeInBytes(maxOf(19200, minimum * 2))
         .build()
       device = output
       check(output.state == AudioTrack.STATE_INITIALIZED)
-      output.setVolume(settings.volume.coerceIn(0, 100) / 100f)
       synchronized(lock) {
         if (closed) return
+        output.setVolume(volume)
         track = output
         output.play()
       }
       val block = ByteArray(960)
-      val tail = ByteArray(output.bufferSizeInFrames * 2)
+      val tail = ByteArray((output.bufferSizeInFrames * 2).coerceIn(960, 32768))
       var drainAt = 0L
       while (!closed) {
         val count = next(block, drainAt)

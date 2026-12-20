@@ -41,7 +41,7 @@ import com.google.android.accessibility.talkback.recognition.AssistantPlayback
 import com.google.android.accessibility.talkback.recognition.OnlineVoice
 import com.google.android.accessibility.talkback.recognition.DescriptionSettings
 import com.google.android.accessibility.utils.SharedPreferencesUtils
-import com.oai.geminilivetranslate.audio.StreamingPcmPlayer
+import com.google.android.accessibility.talkback.recognition.DescriptionOutput
 import com.oai.geminilivetranslate.core.ScreenControlProtocol
 import com.oai.geminilivetranslate.core.SessionLogger
 import com.oai.geminilivetranslate.network.GeminiScreenDescriptionLiveClient
@@ -84,7 +84,7 @@ class LiveScreenControlService : Service() {
     private var projectionCallback: MediaProjection.Callback? = null
     @Volatile private var frameCapture: ScreenFrameCapture? = null
     @Volatile private var bidiClient: GeminiScreenDescriptionLiveClient? = null
-    @Volatile private var outputPlayer: StreamingPcmPlayer? = null
+    @Volatile private var outputPlayer: DescriptionOutput? = null
     private var audioManager: AudioManager? = null
     private var audioFocusRequest: AudioFocusRequest? = null
     @Volatile private var controlExecutor: LiveScreenControlExecutor? = null
@@ -287,23 +287,9 @@ class LiveScreenControlService : Service() {
         projectionCallback = callback
         projection.registerCallback(callback, mainHandler)
 
+        reference.meridianVoice = !profile.gemini
         val audioUsage = profile.usage
-        val player = StreamingPcmPlayer(
-            sampleRate = 24_000,
-            bufferBytes = 12_000,
-            queueCapacity = 24,
-            speechBufferMs = 40,
-            onWritten = reference::written,
-            usage = audioUsage,
-            logger = logger,
-            diagnosticName = "LiveScreenControlAudio",
-        )
-        player.setVolume(profile.volume)
-        runCatching { if (profile.gemini) player.start() }.onFailure {
-            failSession("playback_init", "Không khởi tạo được đầu ra âm thanh: ${it.message ?: it.javaClass.simpleName}", it)
-            return
-        }
-        outputPlayer = player.takeIf { profile.gemini }
+        if (profile.gemini) outputPlayer = DescriptionOutput(this, profile.copy(duck = false), reference)
         if (profile.duck) {
             runCatching {
                 val am = getSystemService(AudioManager::class.java)
@@ -401,7 +387,7 @@ class LiveScreenControlService : Service() {
 
     private fun applyOptions(requested: ScreenOptions) {
         if (stopping.get()) return
-        val projection = mediaProjection ?: return
+        if (mediaProjection == null) return
         var next = ScreenOptions(requested.control && LiveScreenControlSettings.isSupported(),
             requested.microphone && microphoneAllowed())
         if (next.actions && !SyntheticTouches.isAvailable()) {
@@ -409,13 +395,12 @@ class LiveScreenControlService : Service() {
             LiveRecognition.speak(getString(R.string.live_screen_control_no_direct_touch), false)
         }
         if (options != next) {
-            val previous = options
             options = next
             controlExecutor?.cancelPending("options_changed")
             lastLocalSpeech = -10000L
             commandGate.onConnected(SystemClock.elapsedRealtime())
             silentOcr?.invalidate()
-            if (!next.microphone || previous.actions != next.actions) {
+            if (!next.microphone) {
                 val old = inputs
                 inputs = null
                 old?.close()
@@ -423,7 +408,7 @@ class LiveScreenControlService : Service() {
             if (next.microphone && inputs == null) {
                 runCatching {
                     startForegroundNow("Đang bật micro…")
-                    startMicrophone(projection)
+                    startMicrophone()
                 }.onFailure {
                     options = next.copy(microphone = false)
                     LiveRecognition.speak("Không bật được micro.", false)
@@ -453,9 +438,9 @@ class LiveScreenControlService : Service() {
         bidiClient?.sendSilentContext("Cập nhật quyền của ứng dụng. " + options.instruction())
     }
 
-    private fun startMicrophone(projection: MediaProjection) {
+    private fun startMicrophone() {
         lateinit var capture: SessionAudio
-        capture = SessionAudio(this, projection, reference, options.actions,
+        capture = SessionAudio(this, reference,
             onReady = { LiveControlTrace.event("audio mic_ready") },
             onSpeech = { now ->
                 if (inputs === capture && options.microphone && !privacyHold && online) {
@@ -509,7 +494,7 @@ class LiveScreenControlService : Service() {
             commandGate.reset()
             silentOcr?.invalidate()
             controlExecutor?.cancelPending("disconnect")
-            outputPlayer?.flush()
+            outputPlayer?.interrupt()
             mainHandler.postDelayed({
                 if (!online && !stopping.get()) failSession("disconnected", "Mất kết nối với Gemini.")
             }, 15000)
@@ -518,7 +503,11 @@ class LiveScreenControlService : Service() {
             if (!stopping.get() && online) {
                 commandGate.onModelAudio(SystemClock.elapsedRealtime())
                 stats.output()
-                outputPlayer?.enqueue(pcm)
+                if (!privacyHold) outputPlayer?.stream(pcm) {
+                    mainHandler.post {
+                        if (!stopping.get()) failSession("playback", "Không phát được âm thanh của trợ lý.")
+                    }
+                }
             }
         }
         val handleToolCall: (String, String, JSONObject) -> Unit = { callId, name, args ->
@@ -561,7 +550,7 @@ class LiveScreenControlService : Service() {
             stats.summary("interrupted")
             commandGate.onInterrupted()
             controlExecutor?.cancelPending("interrupted")
-            outputPlayer?.flush()
+            outputPlayer?.interrupt()
             Unit
         }
         val handleError: (Throwable) -> Unit = { err ->
@@ -659,12 +648,7 @@ class LiveScreenControlService : Service() {
         frameCapture = null
         runCatching { bidiClient?.close(graceful = true) }
         bidiClient = null
-        outputPlayer?.let { player ->
-            val audio = player.stats()
-            LiveControlTrace.event("audio writtenBytes=${audio.writtenBytes} dropped=${audio.droppedChunks} " +
-                "underruns=${player.underruns()}")
-            runCatching { player.stop() }
-        }
+        outputPlayer?.close()
         outputPlayer = null
         val am = audioManager
         val req = audioFocusRequest
@@ -747,7 +731,7 @@ class LiveScreenControlService : Service() {
             if (instance.stopping.get()) return
             instance.inactivity.active(SystemClock.elapsedRealtime())
             instance.controlExecutor?.cancelPending(reason)
-            if (reason != "user_touch") instance.outputPlayer?.flush()
+            if (reason != "user_touch") instance.outputPlayer?.interrupt()
         }
 
         private val pendingStart = AtomicBoolean(false)

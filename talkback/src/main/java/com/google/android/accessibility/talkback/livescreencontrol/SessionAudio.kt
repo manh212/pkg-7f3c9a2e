@@ -2,15 +2,11 @@ package com.google.android.accessibility.talkback.livescreencontrol
 
 import android.annotation.TargetApi
 import android.content.Context
-import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioManager
-import android.media.AudioPlaybackCaptureConfiguration
 import android.media.AudioRecord
 import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.NoiseSuppressor
-import android.media.projection.MediaProjection
-import android.os.Process
 import android.os.SystemClock
 import com.google.android.accessibility.talkback.dictation.AudioSpeechDetector
 import com.google.android.accessibility.talkback.recognition.AssistantDuplex
@@ -100,9 +96,7 @@ internal class PlaybackBuffer {
 @TargetApi(29)
 internal class SessionAudio(
     context: Context,
-    private val projection: MediaProjection,
     private val reference: AssistantPlayback,
-    private val includePlayback: Boolean,
     private val onReady: () -> Unit,
     private val onSpeech: (Long) -> Unit,
     private val send: (ByteArray) -> Unit,
@@ -111,7 +105,6 @@ internal class SessionAudio(
     private val app = context.applicationContext
     private val manager = context.getSystemService(AudioManager::class.java)
     private val closed = AtomicBoolean()
-    private val playback = PlaybackBuffer()
     @Volatile private var input: AudioRecord? = null
     @Volatile private var lastRead = 0L
     @Volatile private var recordingStarted: Long? = null
@@ -133,57 +126,6 @@ internal class SessionAudio(
     }
 
     @android.annotation.SuppressLint("MissingPermission")
-    private fun capturePlayback(format: AudioFormat, bufferBytes: Int): Boolean {
-        var record: AudioRecord? = null
-        try {
-            if (closed.get()) return false
-            val config = AudioPlaybackCaptureConfiguration.Builder(projection)
-                .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
-                .addMatchingUsage(AudioAttributes.USAGE_GAME)
-                .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
-                .excludeUid(Process.myUid()).build()
-            val source = AudioRecord.Builder().setAudioFormat(format).setBufferSizeInBytes(bufferBytes)
-                .setAudioPlaybackCaptureConfig(config).build()
-            record = source
-            check(source.state == AudioRecord.STATE_INITIALIZED)
-            if (closed.get()) return false
-            source.startRecording()
-            check(source.recordingState == AudioRecord.RECORDSTATE_RECORDING)
-            LiveControlTrace.event("audio optional_playback=started")
-            val samples = ShortArray(320)
-            var filled = 0
-            var lastData = 0L
-            while (!closed.get()) {
-                val n = source.read(samples, filled, samples.size - filled, AudioRecord.READ_NON_BLOCKING)
-                if (n < 0) {
-                    LiveControlTrace.event("audio optional_playback=unavailable code=$n")
-                    return n == AudioRecord.ERROR_DEAD_OBJECT
-                }
-                val now = SystemClock.elapsedRealtime()
-                if (n == 0) {
-                    if (now - lastData > 100L) filled = 0
-                    Thread.sleep(10)
-                    continue
-                }
-                lastData = now
-                filled += n
-                if (filled == samples.size) {
-                    playback.offer(samples, now)
-                    filled = 0
-                }
-            }
-        } catch (error: Exception) {
-            if (!closed.get()) LiveControlTrace.event("audio optional_playback=unavailable type=${error.javaClass.simpleName}")
-            return false
-        } finally {
-            playback.clear()
-            runCatching { record?.stop() }
-            runCatching { record?.release() }
-        }
-        return false
-    }
-
-    @android.annotation.SuppressLint("MissingPermission")
     private fun loop() {
         var echo: AcousticEchoCanceler? = null
         var noise: NoiseSuppressor? = null
@@ -197,7 +139,10 @@ internal class SessionAudio(
             val bufferBytes = maxOf(6400, min)
             val duplex = AssistantDuplex(app, reference)
             pipeline = duplex
-            if (closed.get()) return
+            synchronized(this) {
+                if (closed.get()) return
+                duplex.attach()
+            }
             val mic = AudioRecord.Builder().setAudioFormat(format).setBufferSizeInBytes(bufferBytes)
                 .setAudioSource(duplex.source).build()
             input = mic
@@ -224,14 +169,6 @@ internal class SessionAudio(
                 if (!ready) {
                     ready = true
                     onReady()
-                    if (includePlayback) runCatching {
-                        Thread({
-                            if (capturePlayback(format, bufferBytes) && !closed.get()) {
-                                LiveControlTrace.event("audio optional_playback=restart")
-                                capturePlayback(format, bufferBytes)
-                            }
-                        }, "MeridianOptionalPlayback").start()
-                    }.onFailure { LiveControlTrace.event("audio optional_playback=unavailable") }
                 }
                 filled += count
                 if (filled < samples.size) continue
@@ -239,17 +176,6 @@ internal class SessionAudio(
                 val previous = duplex.speaking
                 val pcm = duplex.process(samples, samples.size, now)
                 if (duplex.speaking) onSpeech(now)
-                val other = playback.take(now)
-                if (other != null) {
-                    val offset = pcm.size - samples.size * 2
-                    for (i in other.indices) {
-                        val index = offset + i * 2
-                        val voice = (pcm[index].toInt() and 255) or (pcm[index + 1].toInt() shl 8)
-                        val mixed = (voice + other[i] / (if (duplex.speaking) 8 else 2)).coerceIn(-32768, 32767)
-                        pcm[index] = mixed.toByte()
-                        pcm[index + 1] = (mixed shr 8).toByte()
-                    }
-                }
                 packet.write(pcm)
                 if (packet.size() >= 3200 || previous != duplex.speaking) {
                     if (!closed.get()) send(packet.toByteArray())
@@ -272,7 +198,7 @@ internal class SessionAudio(
         }
     }
 
-    override fun close() {
+    @Synchronized override fun close() {
         closed.set(true)
         runCatching { input?.stop() }
     }

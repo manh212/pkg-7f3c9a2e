@@ -226,7 +226,6 @@ internal class VisualConversation(
       "interaction.status_update" -> if (event.optString("status") in listOf("failed", "cancelled", "completed")) {
         fail("Phiên mô tả đã kết thúc")
       }
-      "output.audio.stop" -> output.finishStream()
       "output.transcript.start", "output.transcript.delta", "output.transcript.stop" ->
         captions.accept(event)?.let(onText)
     }

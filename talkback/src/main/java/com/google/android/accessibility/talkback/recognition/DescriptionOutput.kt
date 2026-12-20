@@ -60,27 +60,38 @@ internal class DescriptionAudio {
   }
 }
 
-internal class DescriptionOutput(context: Context, val settings: DescriptionSettings) {
-  val reference = AssistantPlayback()
+internal class DescriptionOutput(
+  context: Context,
+  val settings: DescriptionSettings,
+  val reference: AssistantPlayback = AssistantPlayback(),
+) {
+  init { reference.meridianVoice = !settings.gemini }
   val audio = if (settings.gemini) DescriptionAudio() else null
   private val ducking = if (settings.duck) TranslationDucking(context) else null
   private val handler = Handler(Looper.getMainLooper())
   private var player: StreamingPcmPlayer? = null
   private var pending: Pair<String, ByteArray>? = null
-  private var closed = false
-  private var duplex: DuplexPlayback? = null
+  @Volatile private var closed = false
+  @Volatile private var duplex: DuplexPlayback? = null
   @Volatile private var speechUntil = 0L
   val playing: Boolean get() = player != null || (duplex != null && android.os.SystemClock.elapsedRealtime() < speechUntil)
 
-  fun stream(data: ByteArray, failure: () -> Unit) {
-    if (closed || !settings.gemini || settings.volume == 0 || data.isEmpty()) return
+  private var volume = settings.volume
+
+  @Synchronized fun setVolume(percent: Int) {
+    volume = percent
+    duplex?.setVolume(percent)
+  }
+
+  @Synchronized fun stream(data: ByteArray, failure: () -> Unit) {
+    if (closed || !settings.gemini || volume == 0 || data.isEmpty()) return
     val output = duplex ?: createPlayback(failure)
     if (!output.append(data)) failure()
   }
 
   private fun createPlayback(failure: () -> Unit): DuplexPlayback {
     lateinit var playback: DuplexPlayback
-    playback = DuplexPlayback(settings, onWritten = reference::written, speech = { bytes ->
+    playback = DuplexPlayback(settings.copy(volume = volume), onWritten = reference::written, speech = { bytes ->
       speechUntil = android.os.SystemClock.elapsedRealtime() + 320
       ducking?.pcm(bytes)
     }, failure = {
@@ -89,10 +100,6 @@ internal class DescriptionOutput(context: Context, val settings: DescriptionSett
     duplex = playback
     playback.start()
     return playback
-  }
-
-  fun finishStream() {
-    duplex?.finish()
   }
 
   fun complete(text: String) {
@@ -128,7 +135,7 @@ internal class DescriptionOutput(context: Context, val settings: DescriptionSett
     LiveRecognition.speak(text, false, ducking)
   }
 
-  fun interrupt() {
+  @Synchronized fun interrupt() {
     handler.removeCallbacksAndMessages(null)
     player?.stop()
     player = null
@@ -138,7 +145,7 @@ internal class DescriptionOutput(context: Context, val settings: DescriptionSett
     ducking?.reset()
   }
 
-  fun close() {
+  @Synchronized fun close() {
     closed = true
     interrupt()
     pending = null

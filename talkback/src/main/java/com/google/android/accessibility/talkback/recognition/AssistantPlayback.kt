@@ -2,6 +2,7 @@ package com.google.android.accessibility.talkback.recognition
 
 import android.content.Context
 import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.media.AudioTrack
 import android.media.MediaRecorder
 import android.os.SystemClock
@@ -15,11 +16,8 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 internal class AssistantPlayback {
+  @Volatile var meridianVoice = false
   @Volatile private var consumer: AssistantDuplex? = null
-  private var lastTrack: AudioTrack? = null
-  private var lastHead = 0L
-  private var frames = 0L
-
   @Synchronized fun attach(next: AssistantDuplex) {
     consumer = next
   }
@@ -29,21 +27,100 @@ internal class AssistantPlayback {
   }
 
   fun written(track: AudioTrack, bytes: ByteArray, offset: Int, length: Int) {
-    if (lastTrack !== track) {
-      lastTrack = track
-      frames = 0
-      lastHead = 0
+    val target = consumer ?: return
+    val delay = runCatching { delayMs(track.bufferSizeInFrames) }.getOrDefault(100)
+    target.render(bytes, offset, length, 24000, delay)
+  }
+
+  internal fun delayMs(frames: Int): Int =
+    if (frames <= 0) 100 else (frames / 24).coerceIn(20, 350)
+}
+
+internal class RenderConverter(private val output: (FloatArray) -> Unit) {
+  private val frame = FloatArray(160)
+  private var index = 0
+  private var rate = 0
+  private var phase = 0
+  private var first = 0f
+  private var sum = 0f
+
+  private fun emit(sample: Float) {
+    frame[index++] = sample
+    if (index == frame.size) {
+      index = 0
+      output(frame)
     }
-    runCatching {
-      val head = track.playbackHeadPosition.toLong() and 0xffffffffL
-      if (head < lastHead) frames = 0
-      lastHead = head
-      frames += length / 2
-      val target = consumer ?: return
-      val queued = (frames - head)
-        .coerceIn(0L, track.bufferSizeInFrames.toLong())
-      target.render(bytes, offset, length, 24000, (queued / 24).toInt(), track.routedDevice?.type)
+  }
+
+  fun append(bytes: ByteArray, start: Int, length: Int, sampleRate: Int) {
+    if (sampleRate != rate) {
+      rate = sampleRate
+      phase = 0
+      index = 0
+      sum = 0f
     }
+    for (i in start until start + length - 1 step 2) {
+      val sample = ((bytes[i].toInt() and 255) or (bytes[i + 1].toInt() shl 8)).toFloat()
+      if (rate == 24000) {
+        when (phase) {
+          0 -> first = sample
+          1 -> sum = sample
+          2 -> {
+            emit(first)
+            emit((sum + sample) / 2f)
+          }
+        }
+        phase = (phase + 1) % 3
+      } else {
+        var units = 16000
+        while (units > 0) {
+          val amount = minOf(rate - phase, units)
+          sum += amount * sample
+          units -= amount
+          phase += amount
+          if (phase == rate) {
+            emit(sum / rate)
+            sum = 0f
+            phase = 0
+          }
+        }
+      }
+    }
+  }
+}
+
+internal class SpeechPreRoll {
+  private val history = ArrayDeque<ByteArray>()
+  private var historyBytes = 0
+
+  fun clear() {
+    history.clear()
+    historyBytes = 0
+  }
+
+  fun accept(bytes: ByteArray, speaking: Boolean): ByteArray {
+    if (!speaking) {
+      history.addLast(bytes)
+      historyBytes += bytes.size
+      while (historyBytes > 8000) {
+        val head = history.removeFirst()
+        val excess = historyBytes - 8000
+        historyBytes -= minOf(excess, head.size)
+        if (excess < head.size) history.addFirst(head.copyOfRange(excess, head.size))
+      }
+      return ByteArray(bytes.size)
+    }
+    if (historyBytes == 0) return bytes
+    val result = ByteArray(historyBytes + bytes.size)
+    var offset = 0
+    while (history.isNotEmpty()) {
+      val chunk = history.removeFirst()
+      chunk.copyInto(result, offset)
+      offset += chunk.size
+    }
+    bytes.copyInto(result, offset)
+    historyBytes = 0
+    return result
   }
 }
 
@@ -67,7 +144,7 @@ internal class VoiceGate {
     }
     if (detected) {
       consecutive++
-      if (active || consecutive >= required) {
+      if ((active && probability != null) || consecutive >= required) {
         lastVoice = now
         active = true
       }
@@ -83,10 +160,9 @@ private class EchoFilter : AutoCloseable {
   private val control: Aec3EchoControl
   private val speaker: Aec3AudioBuffer
   private val microphone: Aec3AudioBuffer
-  private val frame = FloatArray(160)
-  private var position = 0
-  private var phase = 0
-  private var integral = 0f
+  private var rendered = 0L
+  private var captured = 0L
+  private val converter: RenderConverter
 
   init {
     try {
@@ -105,46 +181,32 @@ private class EchoFilter : AutoCloseable {
       cleanup.push { speaker.close() }
       microphone = createAec3AudioBuffer(16000, 1)
       cleanup.push { microphone.close() }
+      converter = RenderConverter { samples ->
+        speaker.writeChannel(0, samples)
+        control.analyzeRender(speaker)
+        rendered++
+      }
     } catch (error: Throwable) {
       close()
       throw error
     }
   }
 
-  fun resetResampler() {
-    phase = 0
-    position = 0
-    integral = 0f
-  }
-
   fun render(data: ByteArray, offset: Int, length: Int, rate: Int, delay: Int) {
     control.setAudioBufferDelay(delay.coerceIn(0, 350))
-    for (i in offset until offset + length - 1 step 2) {
-      val sample = (data[i].toInt() and 255) or (data[i + 1].toInt() shl 8)
-      var remaining = 16000
-      while (remaining > 0) {
-        val weight = minOf(remaining, rate - phase)
-        integral += sample.toFloat() * weight
-        remaining -= weight
-        phase += weight
-        if (phase == rate) {
-          frame[position++] = integral / rate
-          phase = 0
-          integral = 0f
-          if (position == frame.size) {
-            position = 0
-            speaker.writeChannel(0, frame)
-            control.analyzeRender(speaker)
-          }
-        }
-      }
-    }
+    converter.append(data, offset, length, rate)
+  }
+
+  fun stats(): String {
+    val metrics = runCatching { control.getMetrics() }.getOrNull()
+    return "renderFrames=$rendered captureFrames=$captured erle=${metrics?.echoReturnLossEnhancement} delayMs=${metrics?.delayMs}"
   }
 
   fun clean(frame: FloatArray): FloatArray {
     microphone.writeChannel(0, frame)
     control.analyzeCapture(microphone)
     control.processCapture(microphone, false)
+    captured++
     return microphone.readChannel(0)
   }
 
@@ -165,37 +227,46 @@ internal class AssistantDuplex(context: Context, private val playback: Assistant
   private val frame = FloatArray(160)
   private val window = FloatArray(512)
   private var filled = 0
-  private var power = 0.0
-  private val history = ArrayDeque<ByteArray>()
-  private var historyBytes = 0
+  private val preRoll = SpeechPreRoll()
   private var tail = 0L
-  private var bypass = false
-  private var lastRate = 0
+  private val manager = context.applicationContext.getSystemService(AudioManager::class.java)
+  private var checkedAt = SystemClock.elapsedRealtime()
+  private var bypass = headsetConnected()
+  private var ttsObserved = false
   private var closed = false
   private var passed = 0L
   private var suppressed = 0L
   private val tts = FailoverTextToSpeech.PcmObserver { rate, bytes ->
-    render(bytes, 0, bytes.size, rate, 100, null)
+    render(bytes, 0, bytes.size, rate, 100, true)
   }
 
-  init {
+  fun attach() {
     playback.attach(this)
     FailoverTextToSpeech.assistantPcm.set(tts)
-    Log.i("MeridianDuplex", "aec3=$softwareEcho silero=${vad != null}")
+    Log.i("MeridianDuplex", "aec3=$softwareEcho silero=${vad != null} headset=$bypass")
   }
 
-  @Synchronized fun render(data: ByteArray, start: Int, length: Int, rate: Int, delay: Int, route: Int?) {
-    if (closed || rate !in 8000..96000 || length < 2) return
-    if (route != null) {
-      bypass = route in headsetTypes
+  private fun headsetConnected(): Boolean = runCatching {
+    manager?.getDevices(AudioManager.GET_DEVICES_OUTPUTS)?.any { it.type in headsetTypes } == true
+  }.getOrDefault(false)
+
+  private fun updateRoute(now: Long) {
+    if (now - checkedAt >= 1500L) {
+      checkedAt = now
+      bypass = headsetConnected()
     }
+  }
+
+  @Synchronized fun render(data: ByteArray, start: Int, length: Int, rate: Int, delay: Int, fromTts: Boolean = false) {
+    if (closed || rate !in 8000..96000 || length < 2) return
+    val now = SystemClock.elapsedRealtime()
+    updateRoute(now)
+    ttsObserved = fromTts
     if ((start + 1 until start + length step 4).any { data[it].toInt() !in -1..0 }) {
-      tail = SystemClock.elapsedRealtime() + delay + 380L
+      tail = now + 380L
     }
     if (bypass) return
     runCatching {
-      if (lastRate != 0 && lastRate != rate) filter?.resetResampler()
-      lastRate = rate
       filter?.render(data, start, length, rate, delay)
     }.onFailure { dropFilter() }
   }
@@ -209,10 +280,10 @@ internal class AssistantDuplex(context: Context, private val playback: Assistant
   @Synchronized fun process(input: ShortArray, count: Int, now: Long): ByteArray {
     require(count in 160..input.size && count % 160 == 0)
     if (closed) return ByteArray(count * 2)
-    if (TalkBackService.getInstance()?.speechController?.isSpeaking == true) tail = now + 380
-    val strict = !bypass && now < tail
+    updateRoute(now)
+    if ((ttsObserved || playback.meridianVoice) && TalkBackService.getInstance()?.speechController?.isSpeaking == true) tail = now + 380
+    val strict = !bypass && now <= tail
     val bytes = ByteArray(count * 2)
-    val previous = speaking
     for (start in 0 until count step 160) {
       for (i in frame.indices) frame[i] = input[start + i].toFloat()
       val data = if (bypass) frame else runCatching { filter?.clean(frame) ?: frame }
@@ -222,57 +293,36 @@ internal class AssistantDuplex(context: Context, private val playback: Assistant
         val value = data[i].roundToInt().coerceIn(-32768, 32767)
         bytes[(start + i) * 2] = value.toByte()
         bytes[(start + i) * 2 + 1] = (value shr 8).toByte()
-        energy += value.toDouble() * value
-        val model = vad ?: continue
-        power += value.toDouble() * value
-        window[filled++] = value / 32768f
+        energy += data[i].toDouble() * data[i]
+      }
+      val rms = sqrt(energy / frame.size).toFloat()
+      val model = vad
+      if (model == null) {
+        gate.update(null, rms, strict, now)
+        continue
+      }
+      for (sample in data) {
+        window[filled++] = (sample / 32768f).coerceIn(-1f, 1f)
         if (filled == window.size) {
           filled = 0
-          val probability = runCatching { model.predict(window) }.getOrElse {
-            runCatching { model.close() }
-            vad = null
-            null
-          }
-          if (probability != null) gate.update(probability, sqrt(power / window.size).toFloat(), strict, now)
-          power = 0.0
+          val probability = runCatching { model.predict(window) }.getOrDefault(0f)
+          gate.update(probability, rms, strict, now)
         }
       }
-      if (vad == null) gate.update(null, sqrt(energy / 160).toFloat(), strict, now)
     }
-    if (!speaking) {
-      suppressed++
-      history.addLast(bytes)
-      historyBytes += bytes.size
-      while (historyBytes > 8000) {
-        val head = history.removeFirst()
-        val excess = historyBytes - 8000
-        historyBytes -= minOf(excess, head.size)
-        if (excess < head.size) history.addFirst(head.copyOfRange(excess, head.size))
-      }
-      return ByteArray(bytes.size)
-    }
-    passed++
-    if (previous || historyBytes == 0) return bytes
-    val result = ByteArray(historyBytes + bytes.size)
-    var offset = 0
-    while (history.isNotEmpty()) {
-      val chunk = history.removeFirst()
-      chunk.copyInto(result, offset)
-      offset += chunk.size
-    }
-    bytes.copyInto(result, offset)
-    historyBytes = 0
-    return result
+    if (speaking) passed++ else suppressed++
+    return preRoll.accept(bytes, speaking)
   }
 
   @Synchronized override fun close() {
+    if (closed) return
     closed = true
+    Log.i("MeridianDuplex", "passed=$passed suppressed=$suppressed headset=$bypass ${filter?.stats()}")
     FailoverTextToSpeech.assistantPcm.compareAndSet(tts, null)
     playback.detach(this)
     filter?.close()
     runCatching { vad?.close() }
-    history.clear()
-    Log.i("MeridianDuplex", "passed=$passed suppressed=$suppressed headset=$bypass")
+    preRoll.clear()
   }
 
   private companion object {

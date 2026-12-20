@@ -26,7 +26,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md), [agent instructions](AGENTS.md) and [in
 
 ## Online voice processing
 
-The three online assistants share a microphone pipeline. It uses the [WebRTC AEC3 Android library](https://github.com/Enaium/webrtc-aec3-kmp) and the [Silero VAD model](https://github.com/snakers4/silero-vad) (Git blob f3aa68d990e039c19832edc9c04f79e473bf71b3). The model is packaged with its MIT license in talkback/src/main/assets/online-assistant. The existing ONNX runtime is shared with dictation. No offline assistant installation is needed.
+Screen and Camera share one online voice profile and microphone pipeline. Screen uses a single projection session for narration, questions and optional control on Android 14 or later. Control requires both checkboxes. The microphone sends filtered speech or digital silence without mixing in other apps. It uses the [WebRTC AEC3 Android library](https://github.com/Enaium/webrtc-aec3-kmp) and the [Silero VAD model](https://github.com/snakers4/silero-vad) (Git blob f3aa68d990e039c19832edc9c04f79e473bf71b3). The model is packaged with its MIT license in talkback/src/main/assets/online-assistant. The existing ONNX runtime is shared with dictation. No offline assistant installation is needed.
 
 ## License and attribution
 
