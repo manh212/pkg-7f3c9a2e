@@ -20,6 +20,7 @@ import android.content.Context
 import android.content.res.XmlResourceParser
 import androidx.annotation.XmlRes
 import com.google.android.accessibility.talkback.R
+import com.google.android.accessibility.talkback.screenrecognition.ScreenRecognitionSettingsFragment
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -131,7 +132,7 @@ class RecognitionSettingsStructureTest {
   }
 
   @Test
-  fun automaticDescriptionsScreen_removesSummaryAndDetailedToggleAndDefaultsOn() {
+  fun recognitionSettings_keepAllControlsAndDetailedDescriptionsOffByDefault() {
     val rows = rowsOf(R.xml.automatic_descriptions_preferences).map { it.key }
     assertEquals(
       listOf(
@@ -139,6 +140,7 @@ class RecognitionSettingsStructureTest {
         "pref_image_description_key",
         "pref_icon_detection_key",
         "pref_text_recognition_key",
+        "pref_screen_recognition_method",
       ),
       rows,
     )
@@ -146,11 +148,11 @@ class RecognitionSettingsStructureTest {
     assertFalse(rows.any { it == "pref_detailed_image_description_key" })
     assertFalse(rows.any { it == "pref_ai_services" })
     assertFalse(rows.any { it == "pref_ai_provider_choice" })
-    assertTrue(context.resources.getBoolean(R.bool.pref_detailed_image_description_default))
+    assertFalse(context.resources.getBoolean(R.bool.pref_detailed_image_description_default))
   }
 
   @Test
-  fun screenAssistantAndScreenRecognitionAreSeparatedAndUseDropdown() {
+  fun screenAssistantStaysSeparateAndRecognitionUsesTheSharedDropdown() {
     assertEquals(
       listOf(
         "pref_screen_assistant",
@@ -159,9 +161,10 @@ class RecognitionSettingsStructureTest {
       ),
       rowsOf(R.xml.screen_assistant_preferences).map { it.key },
     )
-    val screenRecRows = rowsOf(R.xml.screen_recognition_preferences)
-    assertEquals(listOf("pref_screen_recognition_method"), screenRecRows.map { it.key })
-    assertEquals("androidx.preference.DropDownPreference", screenRecRows.single().tag)
+    val recognition = rowsOf(R.xml.automatic_descriptions_preferences)
+      .single { it.key == "pref_screen_recognition_method" }
+    assertEquals("androidx.preference.DropDownPreference", recognition.tag)
+    assertEquals(R.xml.automatic_descriptions_preferences, ScreenRecognitionSettingsFragment().xmlResId)
   }
 
   @Test
@@ -215,7 +218,7 @@ class RecognitionSettingsStructureTest {
       rowsOf(R.xml.gemini_settings_preferences).map { it.key },
     )
     assertTrue(
-      rowsOf(R.xml.screen_recognition_preferences).none { it.key == "pref_gemini_api_key" })
+      rowsOf(R.xml.automatic_descriptions_preferences).none { it.key == "pref_gemini_api_key" })
   }
 
   private data class Row(val key: String, val tag: String, val fragment: String?)

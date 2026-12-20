@@ -177,9 +177,23 @@ public class SettingsSearchIndexTest {
     Context context = RuntimeEnvironment.getApplication();
     List<SettingsSearchIndex.Entry> entries = build(context);
     assertTrue(entries.stream().anyMatch(entry -> entry.fragment.endsWith("AssistantsGroupFragment")));
-    assertTrue(entries.stream().anyMatch(entry -> entry.fragment.endsWith("ScreenAssistantSettingsFragment")));
-    assertTrue(entries.stream().anyMatch(entry -> entry.fragment.endsWith("LiveScreenControlFragment")));
-    assertTrue(entries.stream().anyMatch(entry -> entry.fragment.endsWith("CameraAssistantSettingsFragment")));
+    String group = context.getString(R.string.title_pref_group_assistants);
+    for (String fragment :
+        new String[] {
+          "TaskAssistantFragment",
+          "ScreenAssistantSettingsFragment",
+          "LiveScreenControlFragment",
+          "CameraAssistantSettingsFragment"
+        }) {
+      assertTrue(
+          fragment,
+          entries.stream()
+              .anyMatch(
+                  entry ->
+                      entry.fragment.endsWith("." + fragment)
+                          && entry.key.isEmpty()
+                          && entry.path.endsWith(group)));
+    }
   }
 
   private static List<SettingsSearchIndex.Entry> build(Context context) {
