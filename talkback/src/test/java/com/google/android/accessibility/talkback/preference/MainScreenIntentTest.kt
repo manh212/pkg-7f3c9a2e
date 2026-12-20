@@ -24,6 +24,7 @@ import androidx.preference.Preference
 import androidx.preference.PreferenceGroupAdapter
 import com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlFragment
 import com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlService
+import com.google.android.accessibility.talkback.preference.base.AssistantsGroupFragment
 import com.google.android.accessibility.talkback.taskassistant.TaskAssistantFragment
 import com.google.android.accessibility.talkback.preference.base.SelectorMenuFragment
 import com.google.android.accessibility.talkback.preference.base.TalkBackPreferenceFragment
@@ -94,7 +95,7 @@ class MainScreenIntentTest {
   }
 
   @Test
-  fun onlyHoldingTheVoicePreferenceOpensControlSettingsWithoutStartingASession() {
+  fun voicePreferenceKeepsItsClickAndNoLongerOpensControlSettingsOnHold() {
     controller =
       Robolectric.buildActivity(
           TalkBackPreferencesActivity.TalkBackSubSettings::class.java,
@@ -134,14 +135,31 @@ class MainScreenIntentTest {
     voice.performClick()
     assertEquals(1, taps)
     assertSame(assistant, shown())
-    assertTrue(voice.performAccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, null))
+    assertFalse(voice.isLongClickable)
+    assertFalse(voice.performAccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, null))
+    controller.get().supportFragmentManager.executePendingTransactions()
+    assertSame(assistant, shown())
+    assertEquals(1, taps)
+    assertEquals(0, backStack())
+    assertFalse(LiveScreenControlService.isRunning())
+  }
+
+  @Test
+  fun assistantsGroupOpensControlSettingsWithoutStartingASessionAndBackReturnsToGroup() {
+    controller =
+      Robolectric.buildActivity(
+          TalkBackPreferencesActivity.TalkBackSubSettings::class.java,
+          intent(AssistantsGroupFragment::class.java.name),
+        )
+        .setup()
+    val group = shown() as AssistantsGroupFragment
+    requireNotNull(group.findPreference<Preference>("pref_live_screen_control_screen")).performClick()
     controller.get().supportFragmentManager.executePendingTransactions()
     assertTrue(shown() is LiveScreenControlFragment)
-    assertEquals(1, taps)
     assertEquals(1, backStack())
     assertFalse(LiveScreenControlService.isRunning())
     controller.get().supportFragmentManager.popBackStackImmediate()
-    assertSame(assistant, shown())
+    assertSame(group, shown())
   }
 
   @Test

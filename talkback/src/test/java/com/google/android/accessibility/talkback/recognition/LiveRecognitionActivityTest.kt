@@ -64,7 +64,9 @@ class LiveRecognitionActivityTest {
       RecognitionMode.GUIDED_PHOTO,
     )
     RecognitionMode.availableEntries(activity).forEach { mode ->
-      if (mode in dialogModes) {
+      if (mode == RecognitionMode.CAMERA_ASSISTANT) {
+        assertFalse(buttons.any { it.text == activity.getString(mode.label) })
+      } else if (mode in dialogModes) {
         assertTrue(buttons.any { it.text == activity.getString(mode.label) })
       } else {
         assertTrue(checkboxes.any { it.text == activity.getString(mode.label) && !it.isChecked })
@@ -78,6 +80,24 @@ class LiveRecognitionActivityTest {
       it.text == activity.getString(R.string.live_recognition_flash) && !it.isChecked
     })
     assertFalse(activity.isFlashEnabled())
+    controller.pause().stop().destroy()
+  }
+
+  @Test fun cameraAssistantScreenShowsOnlyItsOwnModeAndWaitsForActivation() {
+    val controller = Robolectric.buildActivity(LiveRecognitionActivity::class.java)
+    controller.get().intent.putExtra(LiveRecognitionActivity.EXTRA_CAMERA_ASSISTANT_ONLY, true)
+    controller.setup()
+    val activity = controller.get()
+    val buttons = descendants(activity.window.decorView).filterIsInstance<Button>().toList()
+    val camera = RecognitionMode.CAMERA_ASSISTANT
+    assertEquals(activity.getString(R.string.title_pref_camera_assistant), activity.title.toString())
+    val toggle = buttons.filterIsInstance<CheckBox>().single { it.text == activity.getString(camera.label) }
+    assertFalse(toggle.isChecked)
+    RecognitionMode.entries.filter { it != camera }.forEach { mode ->
+      assertFalse(buttons.any { it.text == activity.getString(mode.label) })
+    }
+    assertTrue(RecognitionMode.entries.none { activity.isEnabled(it) })
+    assertNull(shadowOf(activity).lastRequestedPermission)
     controller.pause().stop().destroy()
   }
 
