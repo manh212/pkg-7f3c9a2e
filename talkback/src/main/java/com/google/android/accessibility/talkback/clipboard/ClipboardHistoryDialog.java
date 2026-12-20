@@ -40,7 +40,6 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ListView;
-import android.widget.CheckedTextView;
 import android.widget.TextView;
 import androidx.core.os.HandlerCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
@@ -55,6 +54,7 @@ import com.google.android.accessibility.utils.output.FeedbackItem;
 import com.google.android.accessibility.utils.output.SpeechController;
 import com.google.android.accessibility.utils.output.SpeechController.SpeakOptions;
 import com.google.android.accessibility.utils.output.SpeechControllerImpl;
+import java.lang.ref.WeakReference;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
@@ -62,6 +62,9 @@ import java.util.Set;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.WeakHashMap;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 public class ClipboardHistoryDialog {
@@ -71,8 +74,10 @@ public class ClipboardHistoryDialog {
     boolean paste(EventId eventId, @Nullable AccessibilityNodeInfoCompat originalTarget);
   }
 
-  /** Texts in the history are read cut to this many characters, as the list shows them. */
   private static final int TITLE_LENGTH = 500;
+  private static final String CLIPBOARD_ROW_TOKEN =
+      "com.google.android.accessibility.talkback.clipboard.ROW_TOKEN";
+  private static final Map<String, WeakReference<RowEntry>> activeLongRows = new WeakHashMap<>();
 
   // The paste into an edit box, tried again while the edit box's app is busy.
   private static final long PASTE_RETRY_INTERVAL_MS = 200;
@@ -94,9 +99,14 @@ public class ClipboardHistoryDialog {
     return true;
   }
 
-  /** {@code text}, cut to {@link #TITLE_LENGTH} characters, as the list shows and reads it. */
   public static String shortened(String text) {
-    return text.length() > TITLE_LENGTH ? text.substring(0, TITLE_LENGTH) + "\u2026" : text;
+    if (text.length() <= TITLE_LENGTH) return text;
+    int end = TITLE_LENGTH;
+    if (Character.isHighSurrogate(text.charAt(end - 1))
+        && Character.isLowSurrogate(text.charAt(end))) {
+      end--;
+    }
+    return text.substring(0, end) + "\u2026";
   }
 
   private static void startPaste(AccessibilityService service, AccessibilityNodeInfo target) {
@@ -272,27 +282,23 @@ public class ClipboardHistoryDialog {
       @Override
       public View getView(int position, View convertView, ViewGroup parent) {
         if (multipleSelection && !favorites) {
-          CheckedTextView checkbox =
-              convertView instanceof CheckedTextView
-                  ? (CheckedTextView) convertView
-                  : new HistoryCheckedRow();
+          HistoryCheckedRow checkbox =
+              convertView instanceof HistoryCheckedRow recycled ? recycled : new HistoryCheckedRow();
           String entry = getItem(position);
-          checkbox.setText(entry);
-          configureRow(checkbox, entry);
+          configureRow(checkbox, checkbox.rowEntry, entry);
           checkbox.setChecked(selectedEntries.contains(entry));
           return checkbox;
         }
-        TextView row;
-        if (convertView instanceof TextView && !(convertView instanceof CheckedTextView)) {
-          row = (TextView) convertView;
+        HistoryRow row;
+        if (convertView instanceof HistoryRow recycled) {
+          row = recycled;
         } else {
           row = new HistoryRow();
           row.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
           row.setPadding(padding, padding, padding, padding);
         }
         String entry = getItem(position);
-        row.setText(entry);
-        configureRow(row, entry);
+        configureRow(row, row.rowEntry, entry);
         return row;
       }
     };
@@ -449,16 +455,91 @@ public class ClipboardHistoryDialog {
     showOverlay(dialog);
   }
 
-  private void configureRow(TextView row, @Nullable String entry) {
+  private void configureRow(TextView row, RowEntry rowEntry, String entry) {
     int padding = (int) (context.getResources().getDisplayMetrics().density * 8);
     row.setPadding(padding * 2, padding, padding * 2, padding);
     row.setMaxLines(2);
     row.setEllipsize(TextUtils.TruncateAt.END);
     row.setMinHeight((int) (48 * context.getResources().getDisplayMetrics().density));
-    row.setContentDescription(entry);
+    rowEntry.bind(entry, !favorites);
+    if (favorites) {
+      row.setText(entry);
+      row.setContentDescription(entry);
+    } else {
+      row.setText(shortened(entry));
+      row.setContentDescription(null);
+    }
+  }
+
+  public static boolean isLongClipboardRow(
+      AccessibilityNodeInfoCompat node, Context context) {
+    return TextUtils.equals(context.getPackageName(), node.getPackageName())
+        && node.getExtras().containsKey(CLIPBOARD_ROW_TOKEN);
+  }
+
+  public static @Nullable String completeFocusedRowText(
+      AccessibilityNodeInfoCompat node, Context context) {
+    if (!isLongClipboardRow(node, context) || Looper.myLooper() != Looper.getMainLooper()) {
+      return null;
+    }
+    String token = node.getExtras().getString(CLIPBOARD_ROW_TOKEN);
+    if (token == null) return null;
+    WeakReference<RowEntry> rowReference = activeLongRows.get(token);
+    RowEntry row = rowReference == null ? null : rowReference.get();
+    if (row == null
+        || !token.equals(row.token)
+        || !row.view.isAttachedToWindow()
+        || !row.view.isShown()) {
+      return null;
+    }
+    AccessibilityNodeInfo activeNode = row.view.createAccessibilityNodeInfo();
+    return activeNode.equals(node.unwrap()) ? row.text : null;
+  }
+
+  private static final class RowEntry implements View.OnAttachStateChangeListener {
+    private final View view;
+    private String text = "";
+    private boolean exposesFullTextOnFocus;
+    private @Nullable String token;
+
+    RowEntry(View view) {
+      this.view = view;
+      view.addOnAttachStateChangeListener(this);
+    }
+
+    void bind(String text, boolean clipboard) {
+      clearToken();
+      this.text = text;
+      exposesFullTextOnFocus = clipboard && text.length() > TITLE_LENGTH;
+    }
+
+    void populateNode(AccessibilityNodeInfo info) {
+      if (!exposesFullTextOnFocus || !view.isAttachedToWindow()) return;
+      if (token == null) {
+        token = UUID.randomUUID().toString();
+        activeLongRows.put(token, new WeakReference<>(this));
+      }
+      info.getExtras().putString(CLIPBOARD_ROW_TOKEN, token);
+    }
+
+    private void clearToken() {
+      if (token == null) return;
+      activeLongRows.remove(token);
+      token = null;
+    }
+
+    @Override
+    public void onViewAttachedToWindow(View view) {}
+
+    @Override
+    public void onViewDetachedFromWindow(View view) {
+      clearToken();
+    }
   }
 
   private final class HistoryRow extends AppCompatTextView {
+    private final RowEntry rowEntry = new RowEntry(this);
+
     HistoryRow() {
       super(context);
     }
@@ -466,17 +547,20 @@ public class ClipboardHistoryDialog {
     @Override
     public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
       super.onInitializeAccessibilityNodeInfo(info);
+      rowEntry.populateNode(info);
       addRowActions(info);
     }
 
     @Override
     public boolean performAccessibilityAction(int action, Bundle args) {
-      if (performRowAction(this, action)) return true;
+      if (performRowAction(rowEntry.text, action)) return true;
       return revealFocusedRow(this, action, super.performAccessibilityAction(action, args));
     }
   }
 
   private final class HistoryCheckedRow extends AppCompatCheckedTextView {
+    private final RowEntry rowEntry = new RowEntry(this);
+
     HistoryCheckedRow() {
       super(context);
       android.content.res.TypedArray style = context.obtainStyledAttributes(
@@ -489,19 +573,22 @@ public class ClipboardHistoryDialog {
     @Override
     public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
       super.onInitializeAccessibilityNodeInfo(info);
+      rowEntry.populateNode(info);
       addRowActions(info);
     }
 
     @Override
     public boolean performAccessibilityAction(int action, Bundle args) {
-      if (performRowAction(this, action)) return true;
+      if (performRowAction(rowEntry.text, action)) return true;
       return revealFocusedRow(this, action, super.performAccessibilityAction(action, args));
     }
   }
 
   private void addRowActions(AccessibilityNodeInfo info) {
-    info.addAction(new AccessibilityNodeInfo.AccessibilityAction(
-        R.id.clipboard_history_preview, context.getString(R.string.clipboard_history_view_full)));
+    if (favorites) {
+      info.addAction(new AccessibilityNodeInfo.AccessibilityAction(
+          R.id.clipboard_history_preview, context.getString(R.string.clipboard_history_view_full)));
+    }
     if (multipleSelection) return;
     info.addAction(new AccessibilityNodeInfo.AccessibilityAction(
         R.id.clipboard_history_copy, "Sao chép"));
@@ -521,9 +608,8 @@ public class ClipboardHistoryDialog {
     }
   }
 
-  private boolean performRowAction(TextView row, int action) {
-    String entry = row.getText().toString();
-    if (action == R.id.clipboard_history_preview) {
+  private boolean performRowAction(String entry, int action) {
+    if (favorites && action == R.id.clipboard_history_preview) {
       childDialog = new AlertDialog.Builder(context)
           .setTitle(R.string.clipboard_history_view_full)
           .setMessage(entry)

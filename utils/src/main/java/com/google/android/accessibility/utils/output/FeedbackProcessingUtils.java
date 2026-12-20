@@ -187,6 +187,11 @@ public class FeedbackProcessingUtils {
           int splitLocation = TextUtils.lastIndexOf(fragmentText, ' ', start + 1, fragmentEnd);
           if (splitLocation < 0) {
             splitLocation = Math.min(fragmentEnd, end);
+            if (splitLocation < end
+                && Character.isHighSurrogate(fragmentText.charAt(splitLocation - 1))
+                && Character.isLowSurrogate(fragmentText.charAt(splitLocation))) {
+              splitLocation--;
+            }
           }
           final CharSequence textSection = TextUtils.substring(fragmentText, start, splitLocation);
           final FeedbackFragment additionalFragment =

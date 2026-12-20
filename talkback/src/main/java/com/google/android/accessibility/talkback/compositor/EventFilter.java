@@ -34,6 +34,7 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.accessibility.talkback.FocusEventSource;
+import com.google.android.accessibility.talkback.clipboard.ClipboardHistoryDialog;
 import com.google.android.accessibility.talkback.compositor.rule.EventTypeViewAccessibilityFocusedFeedbackRule;
 import com.google.android.accessibility.talkback.flags.FeatureFlagReader;
 import com.google.android.accessibility.talkback.focusmanagement.AsyncTraversalOrder;
@@ -1029,7 +1030,8 @@ public class EventFilter {
   }
 
   private boolean shouldSpeakFocusEarly(AccessibilityNodeInfoCompat node, boolean touch) {
-    if (node.getWindowId() != globalVariables.getCurrentWindowId()) {
+    if (node.getWindowId() != globalVariables.getCurrentWindowId()
+        || ClipboardHistoryDialog.isLongClipboardRow(node, context)) {
       return false;
     }
     int role = Role.getRole(node);

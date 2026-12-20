@@ -22,7 +22,12 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
+import android.accessibilityservice.AccessibilityService;
 import android.app.AlertDialog;
+import android.content.Context;
+import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
@@ -30,7 +35,16 @@ import android.widget.Button;
 import android.widget.ListView;
 import android.widget.EditText;
 import android.widget.CheckedTextView;
+import android.widget.TextView;
 import com.google.android.accessibility.talkback.R;
+import com.google.android.accessibility.talkback.compositor.GlobalVariables;
+import com.google.android.accessibility.talkback.compositor.roledescription.RoleDescriptionExtractor;
+import com.google.android.accessibility.talkback.imagecaption.ImageContents;
+import com.google.android.accessibility.utils.FormFactorUtils;
+import com.google.android.accessibility.utils.monitor.CollectionState;
+import com.google.android.accessibility.utils.output.FeedbackFragment;
+import com.google.android.accessibility.utils.output.FeedbackItem;
+import com.google.android.accessibility.utils.output.FeedbackProcessingUtils;
 import com.google.android.accessibility.utils.Performance;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.shadows.ShadowAlertDialog;
@@ -40,6 +54,7 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
@@ -329,29 +344,100 @@ public class ClipboardHistoryDialogTest {
     parent.dismiss();
   }
 
+  public static class ClipboardTestService extends AccessibilityService {
+    @Override
+    public void onAccessibilityEvent(AccessibilityEvent event) {}
+
+    @Override
+    public void onInterrupt() {}
+  }
+
   @Test
-  public void longEntryIsCompactButAccessibleAndCanOpenFullText() {
-    android.content.Context context = RuntimeEnvironment.getApplication();
-    ((android.content.ClipboardManager) context.getSystemService(android.content.Context.CLIPBOARD_SERVICE))
+  public void longClipboardIsCompactAndOneFocusReadsFullContentWithoutPreviewAction() {
+    Context context = RuntimeEnvironment.getApplication();
+    ((android.content.ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE))
         .setPrimaryClip(android.content.ClipData.newPlainText("", ""));
     ClipboardHistory.clear();
-    String content = "Nội dung dài\n".repeat(80);
+    int engineLimit = FeedbackProcessingUtils.MAX_UTTERANCE_LENGTH;
+    String content =
+        "x".repeat(engineLimit - 2) + "𠀀" + " chữ Việt 🐈\n".repeat(12_000) + "đoạn cuối";
+    assertTrue(content.length() >= 100_000);
     ClipboardHistory.record(content);
     new ClipboardHistoryDialog(context, null).show(Performance.EVENT_ID_UNTRACKED, null);
     AlertDialog parent = ShadowAlertDialog.getLatestAlertDialog();
-    ListView list = findList(parent.getWindow().getDecorView());
-    android.widget.TextView row = (android.widget.TextView) list.getAdapter().getView(0, null, list);
+    View decor = parent.getWindow().getDecorView();
+    decor.measure(
+        View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY),
+        View.MeasureSpec.makeMeasureSpec(1200, View.MeasureSpec.EXACTLY));
+    decor.layout(0, 0, 800, 1200);
+    shadowOf(Looper.getMainLooper()).idle();
+    ListView list = findList(decor);
+    TextView row = (TextView) list.getChildAt(0);
+    assertNotNull(row);
+    assertTrue(row.isAttachedToWindow());
     assertEquals(2, row.getMaxLines());
-    assertEquals(content, row.getContentDescription());
-    assertTrue(row.performAccessibilityAction(R.id.clipboard_history_preview, null));
-    AlertDialog preview = ShadowAlertDialog.getLatestAlertDialog();
-    assertEquals(content, ((android.widget.TextView) preview.findViewById(android.R.id.message)).getText().toString());
-    assertNull(findButton(parent.getWindow().getDecorView(),
-        context.getString(R.string.clipboard_history_scroll_up)));
-    assertNull(findButton(parent.getWindow().getDecorView(),
-        context.getString(R.string.clipboard_history_scroll_down)));
-    preview.dismiss();
+    assertEquals(1, list.getCount());
+    AccessibilityNodeInfo info = row.createAccessibilityNodeInfo();
+    AccessibilityNodeInfoCompat node = AccessibilityNodeInfoCompat.wrap(info);
+    assertEquals(0, info.getChildCount());
+    assertEquals(ClipboardHistoryDialog.shortened(content), info.getText().toString());
+    assertNull(info.getContentDescription());
+    assertTrue(ClipboardHistoryDialog.isLongClipboardRow(node, context));
+    assertTrue(info.getActionList().stream().noneMatch(
+        action -> action.getId() == R.id.clipboard_history_preview));
+    assertFalse(row.performAccessibilityAction(R.id.clipboard_history_preview, null));
+    assertEquals(1, info.getActionList().stream().filter(
+        action -> action.getId() == R.id.clipboard_history_edit).count());
+
+    FormFactorUtils.initialize(context);
+    AccessibilityService service = Robolectric.setupService(ClipboardTestService.class);
+    RoleDescriptionExtractor extractor = new RoleDescriptionExtractor(
+        context, new ImageContents(null, null), new GlobalVariables(service, null, new CollectionState(), null));
+    AccessibilityEvent focus = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED);
+    shadowOf(focus).setSourceNode(info);
+    CharSequence spoken = extractor.nodeRoleDescriptionText(node, focus);
+    assertTrue(spoken.toString().contains(content));
+    assertFalse(extractor.nodeRoleDescriptionText(
+        node, AccessibilityEvent.obtain(AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED))
+        .toString().contains("đoạn cuối"));
+
+    FeedbackItem utterance = new FeedbackItem(Performance.EVENT_ID_UNTRACKED);
+    utterance.addFragment(new FeedbackFragment(spoken, null));
+    FeedbackProcessingUtils.splitLongText(utterance);
+    assertTrue(utterance.getFragments().size() > 1);
+    StringBuilder restored = new StringBuilder();
+    for (FeedbackFragment chunk : utterance.getFragments()) {
+      CharSequence text = chunk.getText();
+      assertTrue(text.length() < engineLimit);
+      assertFalse(Character.isHighSurrogate(text.charAt(text.length() - 1)));
+      assertFalse(Character.isLowSurrogate(text.charAt(0)));
+      restored.append(text);
+    }
+    assertEquals(spoken.toString(), restored.toString());
+
+    AccessibilityNodeInfo unrelated = decor.createAccessibilityNodeInfo();
+    unrelated.getExtras().putAll(info.getExtras());
+    assertNull(ClipboardHistoryDialog.completeFocusedRowText(
+        AccessibilityNodeInfoCompat.wrap(unrelated), context));
+    assertTrue(row.performAccessibilityAction(R.id.clipboard_history_edit, null));
+    AlertDialog editor = ShadowAlertDialog.getLatestAlertDialog();
+    assertEquals(content, findEditText(editor.getWindow().getDecorView()).getText().toString());
+    editor.dismiss();
+    assertTrue(row.performAccessibilityAction(R.id.clipboard_history_copy, null));
+    android.content.ClipboardManager clipboard =
+        (android.content.ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
+    assertEquals(content, clipboard.getPrimaryClip().getItemAt(0).getText().toString());
+    assertNull(findButton(decor, context.getString(R.string.clipboard_history_scroll_up)));
+    assertNull(findButton(decor, context.getString(R.string.clipboard_history_scroll_down)));
     parent.dismiss();
+    shadowOf(Looper.getMainLooper()).idle();
+    assertNull(ClipboardHistoryDialog.completeFocusedRowText(node, context));
+  }
+
+  @Test
+  public void previewDoesNotSplitSupplementaryCharacter() {
+    String prefix = "a".repeat(499);
+    assertEquals(prefix + "…", ClipboardHistoryDialog.shortened(prefix + "𠀀 more"));
   }
 
   private static EditText findEditText(View view) {

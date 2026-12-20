@@ -20,10 +20,12 @@ import android.text.TextUtils;
 import android.view.accessibility.AccessibilityEvent;
 import androidx.annotation.IntDef;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
+import com.google.android.accessibility.talkback.clipboard.ClipboardHistoryDialog;
 import com.google.android.accessibility.talkback.compositor.AccessibilityNodeFeedbackUtils;
 import com.google.android.accessibility.talkback.compositor.CompositorUtils;
 import com.google.android.accessibility.talkback.compositor.GlobalVariables;
 import com.google.android.accessibility.talkback.imagecaption.ImageContents;
+import com.google.android.accessibility.utils.AccessibilityEventUtils;
 import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils;
 import com.google.android.accessibility.utils.ConcurrentNodeQueries;
 import com.google.android.accessibility.utils.Role;
@@ -152,9 +154,18 @@ public class RoleDescriptionExtractor {
             || event.getEventType() != AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED)) {
       return "";
     }
+    CharSequence fullClipboardText = null;
+    if (event != null
+        && event.getEventType() == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED
+        && ClipboardHistoryDialog.isLongClipboardRow(node, context)
+        && node.equals(AccessibilityEventUtils.sourceCompat(event))) {
+      fullClipboardText = ClipboardHistoryDialog.completeFocusedRowText(node, context);
+    }
     return joinInOrder(
         descriptionOrder,
-        roleDescription.nodeName(node, context, globalVariables),
+        fullClipboardText == null
+            ? roleDescription.nodeName(node, context, globalVariables)
+            : fullClipboardText,
         roleDescription.nodeRole(node, context, globalVariables),
         roleDescription.nodeState(event, node, context, globalVariables));
   }
