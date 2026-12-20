@@ -9,16 +9,10 @@ import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
-import androidx.preference.PreferenceGroupAdapter
-import androidx.preference.PreferenceScreen
-import androidx.preference.PreferenceViewHolder
 import androidx.preference.SwitchPreferenceCompat
-import androidx.recyclerview.widget.RecyclerView
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration
 import com.google.android.accessibility.talkback.assistantvoice.AssistantVoicePrefs
-import com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlFragment
-import com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlSettings
 import com.google.android.accessibility.talkback.preference.base.TalkBackPreferenceFragment
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 
@@ -40,7 +34,6 @@ class TaskAssistantFragment : TalkBackPreferenceFragment(R.xml.task_assistant_pr
 
   override fun onResume() {
     super.onResume()
-    openingControls = false
     val ctx = context ?: return
     if (AssistantWakeSettings.enabled(ctx) && AssistantWakeSettings.problem(ctx) == null &&
       ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) AssistantWakeService.start(ctx)
@@ -63,9 +56,9 @@ class TaskAssistantFragment : TalkBackPreferenceFragment(R.xml.task_assistant_pr
     renderedPlugin = plugin
     if (plugin != null) {
       plugin.buildSettingsScreen(this, screen, MeridianAssistantIntegration.hostCallbacks)
+      removeAiPhoneControlControls(screen)
       addAudioControls()
       findPreference<PreferenceCategory>("assistant_category_behavior")?.order = 10
-      findPreference<PreferenceCategory>("assistant_category_ai")?.order = 20
       findPreference<PreferenceCategory>("assistant_category_communication")?.order = 40
       findPreference<PreferenceCategory>("assistant_category_customize")?.order = 50
       addSystemControls()
@@ -109,53 +102,27 @@ class TaskAssistantFragment : TalkBackPreferenceFragment(R.xml.task_assistant_pr
 
   private var pendingWake = false
 
-  override fun onCreateAdapter(preferenceScreen: PreferenceScreen): RecyclerView.Adapter<*> {
-    if (!LiveScreenControlSettings.isSupported()) return super.onCreateAdapter(preferenceScreen)
-    return AssistantSettingsAdapter(preferenceScreen) {
-      if (isResumed && !parentFragmentManager.isStateSaved && !openingControls) {
-        openingControls = true
-        rememberReturnFocus(KEY_ASSISTANT_VOICE)
-        parentFragmentManager.beginTransaction()
-          .replace(id, LiveScreenControlFragment())
-          .addToBackStack(null)
-          .commit()
-      }
-    }
-  }
-
-  private var openingControls = false
-
-  private class AssistantSettingsAdapter(
-    screen: PreferenceScreen,
-    private val openControls: () -> Unit,
-  ) : PreferenceGroupAdapter(screen) {
-    private val voiceHolders = mutableSetOf<PreferenceViewHolder>()
-
-    override fun onBindViewHolder(holder: PreferenceViewHolder, position: Int) {
-      clearVoiceListener(holder)
-      super.onBindViewHolder(holder, position)
-      val row = getItem(position) ?: return
-      if (row.key != KEY_ASSISTANT_VOICE) return
-      voiceHolders.add(holder)
-      holder.itemView.setOnLongClickListener {
-        val current = holder.bindingAdapterPosition
-        if (current == RecyclerView.NO_POSITION || getItem(current) !== row || !row.isEnabled) {
-          return@setOnLongClickListener false
+  private fun removeAiPhoneControlControls(screen: androidx.preference.PreferenceScreen) {
+    findPreference<PreferenceCategory>("assistant_category_ai")?.let(screen::removePreference)
+    val removedKeys = setOf(
+      "task_ai",
+      "pref_task_assistant_ai",
+      "assistant_ai_settings",
+      "assistant_offline_voice",
+      "assistant_auto_task_fallback",
+      "pref_assistant_auto_task_fallback",
+    )
+    for (i in screen.preferenceCount - 1 downTo 0) {
+      val item = screen.getPreference(i)
+      if (item.key in removedKeys) {
+        screen.removePreference(item)
+      } else if (item is PreferenceCategory) {
+        for (j in item.preferenceCount - 1 downTo 0) {
+          val child = item.getPreference(j)
+          if (child.key in removedKeys) item.removePreference(child)
         }
-        openControls()
-        true
+        if (item.preferenceCount == 0) screen.removePreference(item)
       }
-    }
-
-    override fun onViewRecycled(holder: PreferenceViewHolder) {
-      clearVoiceListener(holder)
-      super.onViewRecycled(holder)
-    }
-
-    private fun clearVoiceListener(holder: PreferenceViewHolder) {
-      if (!voiceHolders.remove(holder)) return
-      holder.itemView.setOnLongClickListener(null)
-      holder.itemView.isLongClickable = false
     }
   }
 

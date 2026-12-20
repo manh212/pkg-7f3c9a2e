@@ -138,7 +138,7 @@ class TaskAiPicker(context: Context, private val configure: (AiProvider) -> Unit
     provider.visibility = if (local) GONE else VISIBLE
     reload.visibility = if (local) GONE else VISIBLE
     settings.visibility = if (local) GONE else VISIBLE
-    download.visibility = if (local) VISIBLE else GONE
+    download.visibility = GONE
     if (!local) {
       val service = TaskAiCatalog.provider(prefs)
       val id = TaskAiCatalog.model(prefs, service)

@@ -1,26 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
-    <PreferenceCategory
-        android:key="live_screen_control_category_status"
-        android:title="@string/live_screen_control_category_session">
-        <SwitchPreferenceCompat
-            android:key="pref_live_screen_control_toggle"
-            android:title="@string/live_screen_control_toggle_title"
-            android:summary="@string/live_screen_control_status_stopped"
-            android:defaultValue="false" />
-    </PreferenceCategory>
-
-    <PreferenceCategory
-        android:key="live_screen_control_category_ai"
-        android:title="@string/live_screen_control_category_ai">
-        <Preference
-            android:key="pref_live_screen_control_shared_api_key"
-            android:title="@string/live_screen_control_api_key_title"
-            android:summary="@string/live_screen_control_api_key_shared_ready"
-            android:fragment="com.google.android.accessibility.talkback.actor.gemini.GeminiSettingsFragment" />
-        <Preference
-            android:key="pref_live_screen_control_voice_settings"
-            android:title="@string/live_screen_control_voice_settings_title"
-            android:summary="@string/live_screen_control_voice_settings_summary" />
-    </PreferenceCategory>
+    <SwitchPreferenceCompat
+        android:key="pref_live_screen_control_toggle"
+        android:title="@string/live_screen_control_toggle_title"
+        android:summary="@string/live_screen_control_status_stopped"
+        android:defaultValue="false" />
+    <Preference
+        android:key="pref_live_screen_control_voice_settings"
+        android:title="@string/live_screen_control_voice_settings_title"
+        android:summary="@string/live_screen_control_voice_settings_summary" />
 </PreferenceScreen>

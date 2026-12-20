@@ -4714,4 +4714,9 @@
   <string name="title_pref_audio_ducking_percent">Background volume level when ducking</string>
   <string name="summary_audio_ducking_accessibility_stream_only">Only available when speech uses the Accessibility volume stream</string>
   <string name="title_pref_use_external_keyboard">Use external keyboard</string>
+  <string name="title_pref_group_assistants">Assistants</string>
+  <string name="title_pref_screen_assistant">Screen description assistant</string>
+  <string name="title_pref_live_screen_control_assistant">Phone control assistant</string>
+  <string name="title_pref_camera_assistant">Camera assistant</string>
+  <string name="open_camera_assistant">Open camera assistant</string>
 </resources>

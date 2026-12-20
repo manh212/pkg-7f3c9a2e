@@ -48,7 +48,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     ::announce,
     ::apps,
     askConfirm = ::askOfflineConfirmation,
-    onTailHandoff = { tail -> runAiFromVoice(tail) },
+    onTailHandoff = null,
   )
   private var engine: TaskEngine? = null
   private var ai: TaskAiChoice? = null
@@ -223,26 +223,17 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
         return null
       }
       AssistantToolRouter.Route.AiToolOnly -> {
-        // Multi-step or advanced tool request: skip offline UI automation, go straight to AI tool calling.
+        return service.getString(R.string.task_offline_unknown)
       }
       AssistantToolRouter.Route.None -> {
+        AssistantBasicQueries.answer(service, goal, false)?.let {
+          announce(it.message)
+          return null
+        }
         if (offline.start(goal)) return null
       }
     }
-    val choice = TaskAiCatalog.selected(service)
-    val problem = TaskAiCatalog.problem(service)
-    if (choice == null || problem != null) {
-      return if (local) service.getString(R.string.task_offline_unknown)
-      else problem ?: service.getString(R.string.task_ai_missing)
-    }
-    TaskAiCatalog.select(service, choice)
-    ai = choice
-    dismissDialog()
-    cancelVoice()
-    offline.cancel()
-    if (engine?.active == true) engine?.cancel()
-    beginEngine(goal, choice)
-    return null
+    return service.getString(R.string.task_offline_unknown)
   }
 
   private fun showPaused() {
@@ -754,9 +745,8 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     return offline.start(trimmed)
   }
 
-  /** Tier 3: runs the configured local or cloud AI task engine after offline tiers did not match. */
+  /** Handles basic offline queries only; multi-step AI phone control is disabled in favor of Live Screen Control. */
   fun runAiFromVoice(goal: String): Boolean {
-    if (engine?.active != true && !offline.active) AssistantRuntimeBridge.refresh()
     val trimmed = goal.trim()
     if (trimmed.isEmpty() || trimmed.length > 4000 || !canOperate()) return false
     AssistantBasicQueries.answer(service, trimmed, false)?.let {
@@ -767,24 +757,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
       announce(it.message)
       return true
     }
-    val choice = TaskAiCatalog.selected(service)
-    val problem = TaskAiCatalog.problem(service)
-    if (choice == null || problem != null) {
-      if (!problem.isNullOrBlank()) announce(problem)
-      return !problem.isNullOrBlank()
-    }
-    draft = trimmed
-    voiceTask = true
-    dismissDialog()
-    cancelVoice()
-    offline.cancel()
-    if (engine?.active == true) engine?.cancel()
-    lastState = TaskState.IDLE
-    TaskAiCatalog.select(service, choice)
-    ai = choice
-    requestId++
-    beginEngine(trimmed, choice)
-    return true
+    return false
   }
 
   fun runFromVoice(goal: String): Boolean = runToolFromVoice(goal) || runOfflineFromVoice(goal) || runAiFromVoice(goal)

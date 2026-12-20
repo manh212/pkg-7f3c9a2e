@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:fragment="com.google.android.accessibility.talkback.taskassistant.TaskAssistantFragment"
+      android:key="task_assistant"
+      android:title="@string/title_pref_task_assistant" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:fragment="com.google.android.accessibility.talkback.screenrecognition.ScreenAssistantSettingsFragment"
+      android:key="pref_screen_assistant_screen"
+      android:title="@string/title_pref_screen_assistant" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:fragment="com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlFragment"
+      android:key="pref_live_screen_control_screen"
+      android:title="@string/title_pref_live_screen_control_assistant" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:fragment="com.google.android.accessibility.talkback.screenrecognition.CameraAssistantSettingsFragment"
+      android:key="pref_camera_assistant_screen"
+      android:title="@string/title_pref_camera_assistant" />
+</PreferenceScreen>

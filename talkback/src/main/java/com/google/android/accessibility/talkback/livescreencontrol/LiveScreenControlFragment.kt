@@ -68,12 +68,7 @@ class LiveScreenControlFragment : TalkBackPreferenceFragment(R.xml.live_screen_c
                         return@setOnPreferenceChangeListener false
                     }
                     if (!LiveScreenControlService.hasPendingStart()) {
-                        AlertDialog.Builder(requireContext())
-                            .setTitle("Bắt đầu điều khiển điện thoại?")
-                            .setMessage("Meridian gửi toàn màn hình, micro và âm thanh ứng dụng được phép thu đến Google, kể cả khi đổi ứng dụng. AI tự mô tả nội dung mới và có thể chạm, vuốt, nhập chữ và điều hướng theo lệnh. Trợ lý tự dừng sau 30 giây không nghe thấy bạn nói. Phiên có thể tính phí. Dùng tai nghe, tránh nội dung riêng tư. Chọn Dừng trong thông báo để kết thúc.")
-                            .setNegativeButton(android.R.string.cancel, null)
-                            .setPositiveButton("Bắt đầu") { _, _ -> LiveScreenControlActivity.startSession(ctx) }
-                            .show()
+                        LiveScreenControlActivity.startSession(ctx)
                     }
                     false
                 }
@@ -107,7 +102,6 @@ class LiveScreenControlFragment : TalkBackPreferenceFragment(R.xml.live_screen_c
         super.onResume()
         if (!LiveScreenControlSettings.isSupported()) return
         updateToggleUi(LiveScreenControlService.uiState.value)
-        updateSharedApiKeySummary()
         updateVoiceSummary()
     }
 
@@ -122,19 +116,6 @@ class LiveScreenControlFragment : TalkBackPreferenceFragment(R.xml.live_screen_c
             isChecked = state.running
             summary = state.lastError ?: state.status
         }
-    }
-
-    private fun updateSharedApiKeySummary() {
-        val ctx = context ?: return
-        val prefs = SharedPreferencesUtils.getSharedPreferences(ctx)
-        val hasKey = GeminiApiKey.effectiveKey(prefs, BuildConfig.GEMINI_API_KEY).isNotBlank()
-        findPreference<Preference>("pref_live_screen_control_shared_api_key")?.summary = getString(
-            if (hasKey) {
-                R.string.live_screen_control_api_key_shared_ready
-            } else {
-                R.string.live_screen_control_api_key_shared_missing
-            },
-        )
     }
 
     private fun updateVoiceSummary() {

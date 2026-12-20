@@ -163,6 +163,7 @@ class LiveRecognitionActivity : ComponentActivity() {
   }
   private var pendingPermission: RecognitionMode? = null
   private var initialMode: RecognitionMode? = null
+  private var cameraAssistantOnly = false
   private var stopWatching: Runnable? = null
   private var savedTickets: Button? = null
 
@@ -249,18 +250,26 @@ class LiveRecognitionActivity : ComponentActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
-    title = getString(R.string.live_recognition_title)
-    initialMode = if (savedInstanceState == null) parseMode(intent) else null
+    val requestedMode = parseMode(intent)
+    cameraAssistantOnly =
+      intent.getBooleanExtra(EXTRA_CAMERA_ASSISTANT_ONLY, false) ||
+        requestedMode == RecognitionMode.CAMERA_ASSISTANT
+    title = getString(
+      if (cameraAssistantOnly) R.string.title_pref_camera_assistant else R.string.live_recognition_title
+    )
+    initialMode = if (savedInstanceState == null) requestedMode else null
     val density = resources.displayMetrics.density
     val column = LinearLayout(this).apply {
       orientation = LinearLayout.VERTICAL
       val pad = (16 * density).toInt()
       setPadding(pad, pad, pad, pad)
     }
-    column.addView(TextView(this).apply {
-      text = getString(R.string.live_recognition_instructions)
-      textSize = 18f
-    })
+    if (!cameraAssistantOnly) {
+      column.addView(TextView(this).apply {
+        text = getString(R.string.live_recognition_instructions)
+        textSize = 18f
+      })
+    }
     previewView = PreviewView(this).apply {
       implementationMode = PreviewView.ImplementationMode.COMPATIBLE
       importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -279,7 +288,10 @@ class LiveRecognitionActivity : ComponentActivity() {
       setOnClickListener { toggleFlash() }
     }
     column.addView(flashSwitch)
-    RecognitionMode.availableEntries(this).forEach { mode ->
+    val displayedModes =
+      if (cameraAssistantOnly) listOf(RecognitionMode.CAMERA_ASSISTANT)
+      else RecognitionMode.availableEntries(this).filter { it != RecognitionMode.CAMERA_ASSISTANT }
+    displayedModes.forEach { mode ->
       if (mode in DIALOG_MODES) {
         val actionButton = Button(this).apply {
           text = getString(mode.label)
@@ -320,11 +332,13 @@ class LiveRecognitionActivity : ComponentActivity() {
         })
       }
     }
-    savedTickets = Button(this).apply {
-      setOnClickListener { showSavedLotteryTickets(this@LiveRecognitionActivity, ::refreshSavedTickets) }
-      column.addView(this)
+    if (!cameraAssistantOnly) {
+      savedTickets = Button(this).apply {
+        setOnClickListener { showSavedLotteryTickets(this@LiveRecognitionActivity, ::refreshSavedTickets) }
+        column.addView(this)
+      }
+      refreshSavedTickets()
     }
-    refreshSavedTickets()
     setContentView(ScrollView(this).apply { addView(column); fitsSystemWindows = true })
     OfflineModels.status.observe(this) { states ->
       if (resumed && waitingModels.isNotEmpty()) {
@@ -352,7 +366,15 @@ class LiveRecognitionActivity : ComponentActivity() {
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     setIntent(intent)
-    val mode = parseMode(intent) ?: return
+    val mode = parseMode(intent)
+    val wantCameraOnly =
+      intent.getBooleanExtra(EXTRA_CAMERA_ASSISTANT_ONLY, false) ||
+        mode == RecognitionMode.CAMERA_ASSISTANT
+    if (wantCameraOnly != cameraAssistantOnly) {
+      recreate()
+      return
+    }
+    if (mode == null) return
     if (RecognitionTaskBridge.matches(this)) {
       switchingAssistantTask = true
       dismissAllDialogs()
@@ -432,21 +454,14 @@ class LiveRecognitionActivity : ComponentActivity() {
 
   private fun askCameraMic() {
     if (!canUseRotor() || !MeridianReaderGate.check(this)) return
-    dialogOpen = true
-    micDialog = AlertDialog.Builder(this)
-      .setTitle("Bật micro cho trợ lý camera?")
-      .setMessage("Khi trợ lý chạy, âm thanh từ micro và hình ảnh camera sẽ được gửi đến Google. Bạn có thể hỏi khi trợ lý đang nói. Bỏ chọn micro để ngừng thu.")
-      .setNegativeButton(android.R.string.cancel, null)
-      .setPositiveButton("Bật micro") { _, _ ->
-        if (!resumed || !MeridianReaderGate.isEnabled(this)) return@setPositiveButton
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-          changeCameraMic(true)
-        } else {
-          micPermissionPending = true
-          resumeCameraAfterPermission = RecognitionMode.CAMERA_ASSISTANT in enabled
-          micPermission.launch(Manifest.permission.RECORD_AUDIO)
-        }
-      }.setOnDismissListener { micDialog = null; dialogOpen = false }.show()
+    if (!resumed || !MeridianReaderGate.isEnabled(this)) return
+    if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+      changeCameraMic(true)
+    } else {
+      micPermissionPending = true
+      resumeCameraAfterPermission = RecognitionMode.CAMERA_ASSISTANT in enabled
+      micPermission.launch(Manifest.permission.RECORD_AUDIO)
+    }
   }
 
   private fun openDescriptionSettings() {
@@ -720,32 +735,7 @@ class LiveRecognitionActivity : ComponentActivity() {
       else report(R.string.gemini_model_needs_key)
       return false
     }
-    // Nothing leaves the phone with on-device AI.
-    if (backend == AiBackend.ON_DEVICE) return true
-    val host = if (backend == AiBackend.SERVICE) AiService.host(prefs) else null
-    val consent = when {
-      mode == RecognitionMode.CAMERA_ASSISTANT -> "pref_camera_assistant_consent_v2"
-      host == null -> CLOUD_CONSENT_PREF
-      else -> SERVICE_CONSENT_PREF + host
-    }
-    if (prefs.getBoolean(consent, false)) return true
-    dialogOpen = true
-    AlertDialog.Builder(this)
-      .setTitle(if (mode == RecognitionMode.CAMERA_ASSISTANT) "Bắt đầu trợ lý mô tả camera?"
-        else if (host == null) getString(R.string.live_recognition_cloud_title)
-        else getString(R.string.live_recognition_service_title, host))
-      .setMessage(if (mode == RecognitionMode.CAMERA_ASSISTANT)
-        "Trợ lý gửi hình ảnh camera liên tục đến Google để mô tả bằng tiếng Việt. Chỉ thu âm nếu bạn bật micro. Phiên có thể tính phí kể cả lúc im lặng. Rời màn hình này hoặc dùng lại lệnh để dừng."
-        else if (host == null) getString(R.string.live_recognition_cloud_message)
-        else getString(R.string.live_recognition_service_message, host))
-      .setNegativeButton(android.R.string.cancel, null)
-      .setPositiveButton(if (mode == RecognitionMode.CAMERA_ASSISTANT) "Bắt đầu" else getString(R.string.live_recognition_send)) { _, _ ->
-        if (!MeridianReaderGate.check(this)) return@setPositiveButton
-        prefs.edit { putBoolean(consent, true) }
-        dialogOpen = false
-        if (resumed) toggle(mode)
-      }.setOnDismissListener { dialogOpen = false }.show()
-    return false
+    return true
   }
 
   private fun updateSwitches() { switches.forEach { (mode, view) -> view.isChecked = mode in enabled } }
@@ -1196,6 +1186,7 @@ class LiveRecognitionActivity : ComponentActivity() {
 
   companion object {
     const val EXTRA_MODE = "recognition_mode"
+    const val EXTRA_CAMERA_ASSISTANT_ONLY = "camera_assistant_only"
     /** Whether the user agreed to camera images being sent to Gemini. */
     private const val CLOUD_CONSENT_PREF = "pref_live_recognition_cloud_consent"
     private const val SOURCE_MODELS = "models"

@@ -2,11 +2,7 @@
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory
       android:key="pref_category_visual_assistants"
-      android:title="Mô tả và trợ lý thị giác">
-    <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-        android:fragment="com.google.android.accessibility.talkback.screenrecognition.ScreenAssistantSettingsFragment"
-        android:key="pref_screen_assistant_screen"
-        android:title="Trợ lý mô tả màn hình" />
+      android:title="Mô tả và nhận diện trực tiếp">
     <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
         android:key="pref_live_recognition_screen"
         android:title="@string/live_recognition_title">
@@ -16,13 +12,17 @@
     </com.google.android.accessibility.material.preference.AccessibilitySuitePreference>
     <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
         android:fragment="com.google.android.accessibility.talkback.preference.base.AutomaticDescriptionsFragment"
-        android:key="pref_screen_recognition_settings"
-        android:title="@string/title_pref_image_and_screen_recognition" />
+        android:key="@string/pref_auto_image_captioning_key"
+        android:title="Mô tả ảnh và biểu tượng tự động" />
   </com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory>
 
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory
       android:key="pref_category_screen_and_subtitles"
       android:title="Nhận dạng màn hình và phụ đề">
+    <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+        android:fragment="com.google.android.accessibility.talkback.screenrecognition.ScreenRecognitionSettingsFragment"
+        android:key="pref_screen_recognition_settings"
+        android:title="Nhận dạng màn hình thiếu nhãn" />
     <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
         android:fragment="com.google.android.accessibility.talkback.subtitles.SubtitleSettingsFragment"
         android:key="pref_subtitle_settings_screen"

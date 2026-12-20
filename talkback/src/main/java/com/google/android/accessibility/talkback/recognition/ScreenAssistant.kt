@@ -153,33 +153,10 @@ internal object ScreenAssistant {
       LiveRecognition.speak("Chưa thiết lập khóa dịch vụ AI", false)
       return
     }
-    val mic = CheckBox(android.view.ContextThemeWrapper(service, android.R.style.Theme_DeviceDefault_Dialog_Alert)).apply {
-      text = "Bật micro cho trợ lý màn hình"
-      isChecked = withMicrophone
-      isSaveEnabled = false
-    }
-    val dialog = AlertDialog.Builder(service, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-      .setTitle("Trợ lý mô tả màn hình")
-      .setMessage("Meridian gửi hình ảnh màn hình đến Google, kể cả khi chuyển ứng dụng. Chỉ thu âm khi bạn bật micro. Phiên có thể tính phí kể cả khi im lặng. Dùng lại lệnh này để dừng trước khi mở nội dung riêng tư.")
-      .setView(mic)
-      .setNegativeButton(android.R.string.cancel, null)
-      .setPositiveButton("Bắt đầu") { _, _ ->
-        if (TalkBackService.getInstance() === service && active == null && MeridianReaderGate.isEnabled(service)) {
-          LiveRecognition.stopCameraAssistant()
-          val session = Session(service, key)
-          active = session
-          session.start(mic.isChecked)
-        }
-      }.create()
-    dialog.window?.setType(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY)
-    dialog.setOnDismissListener { if (consent === dialog) consent = null }
-    consent = dialog
-    try {
-      dialog.show()
-    } catch (_: RuntimeException) {
-      consent = null
-      LiveRecognition.speak("Không mở được xác nhận mô tả màn hình", false)
-    }
+    LiveRecognition.stopCameraAssistant()
+    val session = Session(service, key)
+    active = session
+    session.start(withMicrophone)
   }
 
   private class Session(val service: TalkBackService, val key: String) {

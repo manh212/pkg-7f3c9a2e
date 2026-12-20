@@ -20,7 +20,6 @@ import android.content.Context
 import android.content.res.XmlResourceParser
 import androidx.annotation.XmlRes
 import com.google.android.accessibility.talkback.R
-import com.google.android.accessibility.talkback.screenrecognition.ScreenRecognitionSettingsFragment
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -43,10 +42,10 @@ class RecognitionSettingsStructureTest {
     assertEquals(
       listOf(
         "pref_category_visual_assistants",
-        "pref_screen_assistant_screen",
         "pref_live_recognition_screen",
-        "pref_screen_recognition_settings",
+        "pref_auto_image_captioning_key",
         "pref_category_screen_and_subtitles",
+        "pref_screen_recognition_settings",
         "pref_subtitle_settings_screen",
         "pref_category_ai_source",
         "pref_ai_services_screen",
@@ -56,16 +55,51 @@ class RecognitionSettingsStructureTest {
     assertEquals(
       listOf(
         null,
-        "ScreenAssistantSettingsFragment",
         null,
         "AutomaticDescriptionsFragment",
         null,
+        "ScreenRecognitionSettingsFragment",
         "SubtitleSettingsFragment",
         null,
         "AiServicesFragment",
       ),
       rows.map { it.fragment?.substringAfterLast('.') },
     )
+  }
+
+  @Test
+  fun assistantsScreen_listsAllFourAssistantsFlatWithoutCategories() {
+    val rows = rowsOf(R.xml.settings_group_assistants)
+    assertEquals(
+      listOf(
+        "task_assistant",
+        "pref_screen_assistant_screen",
+        "pref_live_screen_control_screen",
+        "pref_camera_assistant_screen",
+      ),
+      rows.map { it.key },
+    )
+    assertEquals(
+      listOf(
+        "TaskAssistantFragment",
+        "ScreenAssistantSettingsFragment",
+        "LiveScreenControlFragment",
+        "CameraAssistantSettingsFragment",
+      ),
+      rows.map { it.fragment?.substringAfterLast('.') },
+    )
+    assertFalse(rows.any { it.tag.endsWith("PreferenceCategory") })
+    val cameraRows = rowsOf(R.xml.camera_assistant_preferences)
+    assertEquals(
+      listOf("pref_camera_assistant_open", "pref_camera_assistant_settings"),
+      cameraRows.map { it.key },
+    )
+    val controlRows = rowsOf(R.xml.live_screen_control_preferences)
+    assertEquals(
+      listOf("pref_live_screen_control_toggle", "pref_live_screen_control_voice_settings"),
+      controlRows.map { it.key },
+    )
+    assertFalse(controlRows.any { it.tag.endsWith("PreferenceCategory") })
   }
 
   @Test
@@ -97,7 +131,7 @@ class RecognitionSettingsStructureTest {
   }
 
   @Test
-  fun combinedRecognitionScreen_retainsAllControlsWithoutGrantingConsent() {
+  fun automaticDescriptionsScreen_removesSummaryAndDetailedToggleAndDefaultsOn() {
     val rows = rowsOf(R.xml.automatic_descriptions_preferences).map { it.key }
     assertEquals(
       listOf(
@@ -105,7 +139,6 @@ class RecognitionSettingsStructureTest {
         "pref_image_description_key",
         "pref_icon_detection_key",
         "pref_text_recognition_key",
-        "pref_screen_recognition_method",
       ),
       rows,
     )
@@ -113,11 +146,11 @@ class RecognitionSettingsStructureTest {
     assertFalse(rows.any { it == "pref_detailed_image_description_key" })
     assertFalse(rows.any { it == "pref_ai_services" })
     assertFalse(rows.any { it == "pref_ai_provider_choice" })
-    assertFalse(context.resources.getBoolean(R.bool.pref_detailed_image_description_default))
+    assertTrue(context.resources.getBoolean(R.bool.pref_detailed_image_description_default))
   }
 
   @Test
-  fun screenAssistantStaysSeparateAndRecognitionDropdownUsesTheCombinedScreen() {
+  fun screenAssistantAndScreenRecognitionAreSeparatedAndUseDropdown() {
     assertEquals(
       listOf(
         "pref_screen_assistant",
@@ -126,10 +159,9 @@ class RecognitionSettingsStructureTest {
       ),
       rowsOf(R.xml.screen_assistant_preferences).map { it.key },
     )
-    val recognition = rowsOf(R.xml.automatic_descriptions_preferences)
-      .single { it.key == "pref_screen_recognition_method" }
-    assertEquals("androidx.preference.DropDownPreference", recognition.tag)
-    assertEquals(R.xml.automatic_descriptions_preferences, ScreenRecognitionSettingsFragment().xmlResId)
+    val screenRecRows = rowsOf(R.xml.screen_recognition_preferences)
+    assertEquals(listOf("pref_screen_recognition_method"), screenRecRows.map { it.key })
+    assertEquals("androidx.preference.DropDownPreference", screenRecRows.single().tag)
   }
 
   @Test
@@ -183,7 +215,7 @@ class RecognitionSettingsStructureTest {
       rowsOf(R.xml.gemini_settings_preferences).map { it.key },
     )
     assertTrue(
-      rowsOf(R.xml.automatic_descriptions_preferences).none { it.key == "pref_gemini_api_key" })
+      rowsOf(R.xml.screen_recognition_preferences).none { it.key == "pref_gemini_api_key" })
   }
 
   private data class Row(val key: String, val tag: String, val fragment: String?)

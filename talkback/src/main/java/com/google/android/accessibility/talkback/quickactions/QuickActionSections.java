@@ -74,7 +74,10 @@ import com.google.android.accessibility.talkback.preference.base.ReadingItemInfo
 import com.google.android.accessibility.talkback.preference.base.ReadingStyleFragment;
 import com.google.android.accessibility.talkback.preference.base.ReadingTextFragment;
 import com.google.android.accessibility.talkback.preference.base.ScreenAnnouncementsFragment;
+import com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlFragment;
+import com.google.android.accessibility.talkback.preference.base.AssistantsGroupFragment;
 import com.google.android.accessibility.talkback.preference.base.ScreenInfoGroupFragment;
+import com.google.android.accessibility.talkback.screenrecognition.CameraAssistantSettingsFragment;
 import com.google.android.accessibility.talkback.preference.base.SelectorGroupsFragment;
 import com.google.android.accessibility.talkback.preference.base.SelectorMenuFragment;
 import com.google.android.accessibility.talkback.preference.base.SmartContextGestureSettingsFragment;
@@ -226,11 +229,14 @@ public final class QuickActionSections {
         TypingInterruptFragment.class);
     map(
         Section.RECOGNITION,
+        AssistantsGroupFragment.class,
         ScreenInfoGroupFragment.class,
         AutomaticDescriptionsFragment.class,
         AiServicesFragment.class,
         OnDeviceAiFragment.class,
         ScreenAssistantSettingsFragment.class,
+        CameraAssistantSettingsFragment.class,
+        LiveScreenControlFragment.class,
         ScreenRecognitionSettingsFragment.class,
         SubtitleSettingsFragment.class,
         OcrSettingsFragment.class);

@@ -1965,4 +1965,9 @@
   <string name="title_pref_audio_ducking_percent">Mức âm lượng nền khi giảm</string>
   <string name="summary_audio_ducking_accessibility_stream_only">Chỉ khả dụng khi giọng đọc dùng kênh Trợ năng</string>
   <string name="title_pref_use_external_keyboard">Sử dụng bàn phím ngoài</string>
+  <string name="title_pref_group_assistants">Trợ lý</string>
+  <string name="title_pref_screen_assistant">Trợ lý mô tả màn hình</string>
+  <string name="title_pref_live_screen_control_assistant">Trợ lý điều khiển điện thoại</string>
+  <string name="title_pref_camera_assistant">Trợ lý camera</string>
+  <string name="open_camera_assistant">Mở trợ lý camera</string>
 </resources>

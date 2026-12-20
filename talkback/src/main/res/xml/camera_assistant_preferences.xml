@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+  <Preference
+      android:key="pref_camera_assistant_open"
+      android:title="@string/open_camera_assistant" />
+  <Preference
+      android:key="pref_camera_assistant_settings"
+      android:title="@string/camera_assistant_settings" />
+</PreferenceScreen>
