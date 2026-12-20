@@ -37,16 +37,15 @@ class RecognitionSettingsStructureTest {
   private val context: Context = RuntimeEnvironment.getApplication()
 
   @Test
-  fun recognitionScreen_isGroupedCleanlyWithoutRedundantOcrRow() {
+  fun recognitionScreenHasOnlyPlainNavigationRows() {
     val rows = rowsOf(R.xml.settings_group_screen_info)
+    assertTrue(rows.all { it.tag.endsWith(".AccessibilitySuitePreference") })
     assertEquals(
       listOf(
         "pref_ai_services_screen",
         "pref_settings_group_assistants_key",
-        "pref_category_visual_assistants",
         "pref_live_recognition_screen",
         "pref_auto_image_captioning_key",
-        "pref_category_screen_and_subtitles",
         "pref_screen_recognition_settings",
         "pref_subtitle_settings_screen",
       ),
@@ -57,9 +56,7 @@ class RecognitionSettingsStructureTest {
         "AiServicesFragment",
         "AssistantsGroupFragment",
         null,
-        null,
         "AutomaticDescriptionsFragment",
-        null,
         "ScreenRecognitionSettingsFragment",
         "SubtitleSettingsFragment",
       ),

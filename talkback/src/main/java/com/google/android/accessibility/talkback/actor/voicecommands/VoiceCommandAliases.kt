@@ -310,7 +310,12 @@ internal object VoiceCommandAliases {
     ),
     DirectAliases(
       ExtendedCommandActions.ACTION_SCREEN_ASSISTANT,
-      listOf("trợ lý mô tả màn hình", "bật tắt mô tả màn hình trực tiếp"),
+      listOf(
+        "trợ lý màn hình",
+        "trợ lý điều khiển và mô tả màn hình",
+        "trợ lý mô tả màn hình",
+        "bật tắt mô tả màn hình trực tiếp",
+      ),
     ),
     DirectAliases(
       ExtendedCommandActions.ACTION_LIVE_SCREEN_CONTROL,
@@ -494,7 +499,9 @@ internal object VoiceCommandAliases {
       }
     }
     for (group in directAliases) {
-      if (group.value !in existingValues) continue
+      val legacyControl = group.value == ExtendedCommandActions.ACTION_LIVE_SCREEN_CONTROL &&
+        ExtendedCommandActions.ACTION_SCREEN_ASSISTANT in existingValues
+      if (group.value !in existingValues && !legacyControl) continue
       for (phrase in group.phrases) {
         result.add(VoiceCommandMatcher.Entry(phrase, group.value))
       }

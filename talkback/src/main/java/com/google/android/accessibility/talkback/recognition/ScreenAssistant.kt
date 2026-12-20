@@ -41,8 +41,8 @@ internal class SceneChanges {
 internal object ScreenAssistant {
   @JvmStatic fun stop() = LiveScreenControlService.stopCurrent()
   fun stopForSettings(context: Context) = LiveScreenControlService.stop(context)
-  fun toggle(context: Context) {
+  fun toggle(context: Context, control: Boolean = false) {
     if (LiveScreenControlService.isRunning() || LiveScreenControlService.hasPendingStart()) stop()
-    else LiveScreenControlActivity.startSession(context, control = false)
+    else LiveScreenControlActivity.startSession(context, control = control)
   }
 }

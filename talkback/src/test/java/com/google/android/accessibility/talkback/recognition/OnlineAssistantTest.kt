@@ -41,6 +41,15 @@ class OnlineAssistantTest {
     assertArrayEquals(speech, preRoll.accept(speech, true))
   }
 
+  @Test fun screenStartsWithNarrationAndBothOptionsOff() {
+    val defaults = ScreenOptions()
+    assertFalse(defaults.microphone)
+    assertFalse(defaults.control)
+    assertFalse(defaults.reminder)
+    assertFalse(defaults.actions)
+    assertTrue(defaults.instruction().contains("Chỉ mô tả màn hình"))
+  }
+
   @Test fun onlyBothOptionsPermitActions() {
     for (mic in listOf(false, true)) for (control in listOf(false, true)) {
       val options = ScreenOptions(control, mic)
