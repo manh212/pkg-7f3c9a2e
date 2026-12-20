@@ -23,6 +23,7 @@ import android.widget.EditText
 import com.google.android.accessibility.talkback.BuildConfig
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 import com.google.android.libraries.accessibility.utils.log.DiagnosticCredentials
+import org.json.JSONArray
 
 object DiagnosticCredentialPrefs {
   private val listener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
@@ -39,17 +40,25 @@ object DiagnosticCredentialPrefs {
   fun refresh(context: Context) = refresh(SharedPreferencesUtils.getSharedPreferences(context))
 
   private fun refresh(prefs: SharedPreferences) {
-    val keys = buildList {
-      add(BuildConfig.GEMINI_API_KEY)
-      for ((key, value) in prefs.all) {
-        if (!DiagnosticCredentials.isCredentialPreference(key)) continue
+    DiagnosticCredentials.setConfiguredKeys(configuredKeys(prefs.all, BuildConfig.GEMINI_API_KEY))
+  }
+
+  internal fun configuredKeys(all: Map<String, *>, builtInKey: String): List<String> = buildList {
+    add(builtInKey)
+    for ((key, value) in all) {
+      if (!DiagnosticCredentials.isCredentialPreference(key)) continue
+      if (DiagnosticCredentials.isCredentialPoolPreference(key) && value is String) {
+        val entries = runCatching { JSONArray(value) }.getOrNull() ?: continue
+        for (index in 0 until entries.length()) {
+          (entries.optJSONObject(index)?.opt("key") as? String)?.let(::add)
+        }
+      } else {
         when (value) {
           is String -> add(value)
           is Set<*> -> addAll(value.filterIsInstance<String>())
         }
       }
     }
-    DiagnosticCredentials.setConfiguredKeys(keys)
   }
 
   fun watchKeyEntry(field: EditText) {

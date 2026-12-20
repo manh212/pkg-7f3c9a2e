@@ -40,7 +40,7 @@ public final class DiagnosticCredentials {
               + "([^\\s\"'&,;{}<>\\[\\])]+)");
   private static final Pattern LEGACY_PREF =
       Pattern.compile(
-          "(?im)^([^\\r\\n]*?\\b[a-z0-9_-]*(?:api[_-]?key|api[_-]?token|access[_-]?token"
+          "(?im)^([^\\r\\n]*?\\b[a-z0-9_-]*(?:api[_-]?keys?|api[_-]?token|access[_-]?token"
               + "|subscription[_-]?key|password|passwd|pwd)[\\t ]+=[\\t ]+)([^\\r\\n]+?)([\\t ]+\\(String\\)[\\t ]*)$");
   private static final Pattern CREDENTIAL_LABEL =
       Pattern.compile("(?i)key|token|authorization|password|passwd|pwd|mật khẩu");
@@ -67,9 +67,15 @@ public final class DiagnosticCredentials {
         || normalized.endsWith("passwd")
         || normalized.equals("pwd")
         || normalized.endsWith("apikey")
+        || isCredentialPoolPreference(name)
         || normalized.endsWith("apitoken")
         || normalized.endsWith("accesstoken")
         || normalized.endsWith("subscriptionkey");
+  }
+
+  public static boolean isCredentialPoolPreference(String name) {
+    String normalized = name.toLowerCase(Locale.ROOT).replace("_", "").replace("-", "");
+    return normalized.startsWith("prefai") && normalized.endsWith("apikeys");
   }
 
   public static synchronized void setConfiguredKeys(Collection<String> keys) {
