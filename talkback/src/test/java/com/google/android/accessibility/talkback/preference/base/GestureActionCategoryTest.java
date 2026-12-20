@@ -96,7 +96,7 @@ public class GestureActionCategoryTest {
     assertCategory(R.string.shortcut_value_media_next, R.string.gesture_group_audio_media);
     assertCategory(R.string.shortcut_value_read_notifications, R.string.gesture_group_notifications_status);
     assertCategory(R.string.shortcut_value_monitor_focus, R.string.gesture_group_touch_accessibility);
-    assertCategory(R.string.shortcut_value_task_assistant, R.string.gesture_group_utilities);
+    assertCategory(R.string.shortcut_value_task_assistant, R.string.gesture_group_menu_tools);
     assertCategory(R.string.shortcut_value_smart_context_gesture_1, R.string.smart_context_title);
     assertCategory(R.string.shortcut_value_smart_context_gesture_2, R.string.smart_context_title);
   }
@@ -141,7 +141,7 @@ public class GestureActionCategoryTest {
           assertEquals(Commands.shortcutKey(command.getValue()), command.keyboardKey(context));
         }
         if (category.getTitleRes() == R.string.shortcut_title_special_features) {
-          other.add(command.getValue() + ": " + command.getLabel());
+          other.add(command.getValue());
         }
       }
     }
@@ -152,7 +152,38 @@ public class GestureActionCategoryTest {
     for (String value : new String[] {"NEXT_LANDMARK", "PREVIOUS_TABLE", "NEXT_LIST", "PREVIOUS_VISITED_LINK"}) {
       assertEquals(value, Integer.valueOf(R.string.commands_category_web), groups.get(value));
     }
-    assertTrue("Uncategorized commands: " + other, other.isEmpty());
+    assertEquals(
+        "Only the legacy typed Assistant route is uncategorized without the plugin",
+        java.util.Collections.singletonList(context.getString(R.string.shortcut_value_task_assistant)),
+        other);
+  }
+
+  @Test
+  public void installedAssistantHasOneCommandAndOneGestureInTheirNormalGroups() throws Exception {
+    AssistantPluginMetadataFixture.declareInstalled(context);
+    String action = context.getString(R.string.shortcut_value_task_assistant);
+    String gestureGroup = "";
+    int gestureMatches = 0;
+    for (GestureListPreference.ActionItem item :
+        new GestureListPreference(context, null).getActionItems()) {
+      if (item.viewType == GestureListPreference.TYPE_TITLE) {
+        gestureGroup = item.text;
+      } else if (action.equals(item.value)) {
+        assertEquals(context.getString(R.string.gesture_group_utilities), gestureGroup);
+        gestureMatches++;
+      }
+    }
+    assertEquals(1, gestureMatches);
+    int commandMatches = 0;
+    for (Commands.Category category : Commands.categories(context)) {
+      for (Commands.Command command : category.getCommands()) {
+        if (action.equals(command.getValue())) {
+          assertEquals(R.string.commands_category_sandfly, category.getTitleRes());
+          commandMatches++;
+        }
+      }
+    }
+    assertEquals(1, commandMatches);
   }
 
   @Test

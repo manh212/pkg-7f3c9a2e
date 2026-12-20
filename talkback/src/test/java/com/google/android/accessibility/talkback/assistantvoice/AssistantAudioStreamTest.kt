@@ -9,6 +9,7 @@ import com.google.android.accessibility.utils.output.FailoverTextToSpeech
 import com.google.android.accessibility.utils.output.SpeechController
 import com.google.android.accessibility.utils.output.SpeechControllerImpl
 import org.junit.Assert.*
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -19,6 +20,10 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class AssistantAudioStreamTest {
   private val context: Context get() = RuntimeEnvironment.getApplication()
+
+  @Before fun applyAssistantAudioMigration() {
+    AssistantAudioChannelMigration.ensureMigrated(SharedPreferencesUtils.getSharedPreferences(context))
+  }
 
   @Test fun allFourAssistantStreamsAreIndependentOfTheReaderAndTutorial() {
     val prefs = SharedPreferencesUtils.getSharedPreferences(context)
@@ -34,7 +39,7 @@ class AssistantAudioStreamTest {
         AssistantVoicePrefs.usage(context, AssistantVoiceSpeaker.OWNER_TUTORIAL))
     }
     prefs.edit().putString(AssistantVoicePrefs.PREF_STREAM, "unknown").commit()
-    assertEquals("accessibility", AssistantVoicePrefs.stream(context))
+    assertEquals("media", AssistantVoicePrefs.stream(context))
   }
 
   @Test fun fallbackVoiceUsesAssistantStreamAndPreservesExistingSpeechOptions() {

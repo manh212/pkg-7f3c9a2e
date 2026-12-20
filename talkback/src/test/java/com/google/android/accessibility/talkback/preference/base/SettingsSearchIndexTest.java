@@ -173,8 +173,12 @@ public class SettingsSearchIndexTest {
   }
 
   @Test
-  public void allFourAssistantsAreIndexedUnderAssistantsGroup() {
+  public void allFourAssistantsAreIndexedUnderAssistantsGroup() throws Exception {
     Context context = RuntimeEnvironment.getApplication();
+    assertTrue(
+        SettingsSearchIndex.search(build(context), "tro ly ngoai tuyen").stream()
+            .noneMatch(entry -> entry.fragment.endsWith(".TaskAssistantFragment")));
+    AssistantPluginMetadataFixture.declareInstalled(context);
     List<SettingsSearchIndex.Entry> entries = build(context);
     assertTrue(entries.stream().anyMatch(entry -> entry.fragment.endsWith("AssistantsGroupFragment")));
     String group = context.getString(R.string.title_pref_group_assistants);
