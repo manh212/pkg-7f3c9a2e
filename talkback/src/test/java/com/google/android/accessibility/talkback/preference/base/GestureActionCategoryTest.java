@@ -161,29 +161,37 @@ public class GestureActionCategoryTest {
   @Test
   public void installedAssistantHasOneCommandAndOneGestureInTheirNormalGroups() throws Exception {
     AssistantPluginMetadataFixture.declareInstalled(context);
-    String action = context.getString(R.string.shortcut_value_task_assistant);
-    String gestureGroup = "";
-    int gestureMatches = 0;
-    for (GestureListPreference.ActionItem item :
-        new GestureListPreference(context, null).getActionItems()) {
-      if (item.viewType == GestureListPreference.TYPE_TITLE) {
-        gestureGroup = item.text;
-      } else if (action.equals(item.value)) {
-        assertEquals(context.getString(R.string.gesture_group_utilities), gestureGroup);
-        gestureMatches++;
-      }
-    }
-    assertEquals(1, gestureMatches);
-    int commandMatches = 0;
-    for (Commands.Category category : Commands.categories(context)) {
-      for (Commands.Command command : category.getCommands()) {
-        if (action.equals(command.getValue())) {
-          assertEquals(R.string.commands_category_sandfly, category.getTitleRes());
-          commandMatches++;
+    java.lang.reflect.Field cache = GestureListPreference.class.getDeclaredField("baseActionsCache");
+    cache.setAccessible(true);
+    Object previousCache = cache.get(null);
+    cache.set(null, null);
+    try {
+      String action = context.getString(R.string.shortcut_value_task_assistant);
+      String gestureGroup = "";
+      int gestureMatches = 0;
+      for (GestureListPreference.ActionItem item :
+          new GestureListPreference(context, null).getActionItems()) {
+        if (item.viewType == GestureListPreference.TYPE_TITLE) {
+          gestureGroup = item.text;
+        } else if (action.equals(item.value)) {
+          assertEquals(context.getString(R.string.gesture_group_utilities), gestureGroup);
+          gestureMatches++;
         }
       }
+      assertEquals(1, gestureMatches);
+      int commandMatches = 0;
+      for (Commands.Category category : Commands.categories(context)) {
+        for (Commands.Command command : category.getCommands()) {
+          if (action.equals(command.getValue())) {
+            assertEquals(R.string.commands_category_sandfly, category.getTitleRes());
+            commandMatches++;
+          }
+        }
+      }
+      assertEquals(1, commandMatches);
+    } finally {
+      cache.set(null, previousCache);
     }
-    assertEquals(1, commandMatches);
   }
 
   @Test
