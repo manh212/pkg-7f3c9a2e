@@ -72,19 +72,30 @@ public final class ActivationActivity extends Activity {
     check.setEnabled(!busy);
   }
 
+  static boolean validUsername(String name, boolean registering) {
+    return name.length() >= 3 && name.length() <= (registering ? 30 : 32)
+        && name.matches("[a-z0-9._-]+");
+  }
+
+  static boolean validPassword(String secret, boolean registering) {
+    int length = secret.codePointCount(0, secret.length());
+    return length >= 3 && length <= (registering ? 30 : 128) && !secret.trim().isEmpty()
+        && secret.indexOf(0) < 0 && secret.indexOf('\r') < 0 && secret.indexOf('\n') < 0;
+  }
+
   private void submit(String action) {
     if (busy) return;
     String name = username.getText().toString().trim().toLowerCase(Locale.ROOT);
     String secret = password.getText().toString();
     if (!action.equals("session")) {
-      if (!name.matches("[a-z0-9._-]{3,32}")) {
-        username.setError("Dùng 3 đến 32 chữ cái không dấu, số, dấu chấm, gạch ngang hoặc gạch dưới.");
+      boolean registering = action.equals("register");
+      if (!validUsername(name, registering)) {
+        username.setError(registering ? "Tên đăng nhập cần từ 3 đến 30 ký tự. Dùng chữ không dấu, số, dấu chấm, gạch ngang hoặc gạch dưới." : "Tên đăng nhập không hợp lệ.");
         username.requestFocus();
         return;
       }
-      int length = secret.codePointCount(0, secret.length());
-      if (length < 15 || length > 128 || secret.trim().isEmpty()) {
-        password.setError("Mật khẩu cần từ 15 đến 128 ký tự.");
+      if (!validPassword(secret, registering)) {
+        password.setError(registering ? "Mật khẩu cần từ 3 đến 30 ký tự." : "Mật khẩu không hợp lệ.");
         password.requestFocus();
         return;
       }

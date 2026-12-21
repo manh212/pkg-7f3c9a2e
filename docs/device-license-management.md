@@ -11,3 +11,5 @@ Meridian VPS Manager administers accounts. Use the community administration page
 No GitHub repository provides account data. The meridian-data project is the only source for application release and Store downloads. Keep current installations and signing identities until a restored backup and a verified migration have been demonstrated.
 
 See [migration checks](vps-migration-inventory.md).
+
+Version 4 accepts new usernames and passwords of 3–30 characters. Preserve login for historical longer credentials. The server applies account-level attempt throttling. The public service can be enabled permanently by the owner; access can be paused in Meridian VPS Manager.

@@ -16,6 +16,20 @@ import org.robolectric.annotation.Config;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34)
 public final class AccountAccessTest {
+  @Test public void shortCredentialsAndLegacyLogin() {
+    assertTrue(ActivationActivity.validUsername("abc", true));
+    assertTrue(ActivationActivity.validUsername("x".repeat(30), true));
+    assertFalse(ActivationActivity.validUsername("ab", true));
+    assertFalse(ActivationActivity.validUsername("x".repeat(31), true));
+    assertTrue(ActivationActivity.validUsername("x".repeat(32), false));
+    assertTrue(ActivationActivity.validPassword("abc", true));
+    assertTrue(ActivationActivity.validPassword("x".repeat(30), true));
+    assertFalse(ActivationActivity.validPassword("ab", true));
+    assertFalse(ActivationActivity.validPassword("x".repeat(31), true));
+    assertTrue(ActivationActivity.validPassword("x".repeat(128), false));
+    assertFalse(ActivationActivity.validPassword("   ", true));
+  }
+
   @Test public void fieldsAndActionsHaveStableOrderAndNoPasswordState() {
     ActivationActivity screen = Robolectric.buildActivity(ActivationActivity.class).setup().get();
     ViewGroup content = screen.findViewById(android.R.id.content);
