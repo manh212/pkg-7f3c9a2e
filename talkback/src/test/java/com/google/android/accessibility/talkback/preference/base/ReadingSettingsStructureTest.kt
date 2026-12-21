@@ -55,18 +55,6 @@ class ReadingSettingsStructureTest {
   }
 
   @Test
-  fun readingStyleScreen_hasPresetTimeFormatAndInterrupt() {
-    assertEquals(
-      listOf(
-        context.getString(R.string.pref_verbosity_preset_key),
-        context.getString(R.string.pref_time_feedback_format_key),
-        "pref_always_interrupt_speech",
-      ),
-      rowsOf(R.xml.settings_group_reading_style).map { it.first },
-    )
-  }
-
-  @Test
   fun readingItemInfoScreen_includesProgressFeedback() {
     assertEquals(
       listOf(

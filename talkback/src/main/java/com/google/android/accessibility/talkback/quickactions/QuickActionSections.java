@@ -71,7 +71,6 @@ import com.google.android.accessibility.talkback.preference.base.NavigationGroup
 import com.google.android.accessibility.talkback.preference.base.NavigationPrefFragment;
 import com.google.android.accessibility.talkback.preference.base.OcrSettingsFragment;
 import com.google.android.accessibility.talkback.preference.base.ReadingItemInfoFragment;
-import com.google.android.accessibility.talkback.preference.base.ReadingStyleFragment;
 import com.google.android.accessibility.talkback.preference.base.ReadingTextFragment;
 import com.google.android.accessibility.talkback.preference.base.ScreenAnnouncementsFragment;
 import com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlFragment;
@@ -173,7 +172,6 @@ public final class QuickActionSections {
     map(
         Section.READING,
         SpeechGroupFragment.class,
-        ReadingStyleFragment.class,
         ReadingItemInfoFragment.class,
         ReadingTextFragment.class,
         ScreenAnnouncementsFragment.class,
