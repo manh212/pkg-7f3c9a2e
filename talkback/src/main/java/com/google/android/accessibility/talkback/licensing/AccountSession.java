@@ -75,6 +75,7 @@ public final class AccountSession {
         long started = SystemClock.elapsedRealtime();
         JSONObject reply = c.post("accounts/" + action, data, null);
         VpsDistribution.verifySessionProof(reply, challenge.getString("challenge_id"));
+        PluginLicenseVault.onVerifiedLicenseState(app, "active".equals(reply.getString("state")));
         String assigned = java.util.UUID.fromString(reply.getString("device_id")).toString();
         if (refresh && !deviceId.equals(assigned)) throw new IOException("Thiết bị không khớp.");
         bearer = null;
