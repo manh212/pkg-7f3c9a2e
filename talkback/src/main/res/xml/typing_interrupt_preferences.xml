@@ -2,7 +2,7 @@
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
-  <ListPreference
+  <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
       android:defaultValue="@string/pref_interrupt_typing_default"
       android:entries="@array/pref_interrupt_typing_entries"
       android:entryValues="@array/pref_interrupt_typing_values"

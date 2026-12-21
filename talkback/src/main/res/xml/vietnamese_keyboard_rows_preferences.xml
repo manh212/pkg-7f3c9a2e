@@ -11,6 +11,7 @@
       android:key="@string/pref_vietnamese_keyboard_show_symbols_row_key"
       android:title="@string/vietnamese_ime_show_symbols_row" />
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:dependency="@string/pref_vietnamese_keyboard_show_symbols_row_key"
       android:fragment="com.google.android.accessibility.talkback.vietnameseime.VietnameseKeyboardSymbolsFragment"
       android:key="pref_vietnamese_keyboard_symbols_screen"
       android:title="@string/vietnamese_ime_symbols_row_customize" />
