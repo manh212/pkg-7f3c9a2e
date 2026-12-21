@@ -68,8 +68,8 @@ class KeyboardEchoSettingsTest {
   private fun read(input: TypingInput) = KeyboardEchoSettings.read(prefs, res, input)
 
   @Test
-  fun defaultIsWordsOnScreenAndCharactersAndWordsOnPhysical() {
-    assertEquals(PREF_ECHO_WORDS, read(TypingInput.ON_SCREEN_KEYBOARD))
+  fun defaultIsCharactersAndWordsOnBothKeyboards() {
+    assertEquals(PREF_ECHO_CHARACTERS_AND_WORDS, read(TypingInput.ON_SCREEN_KEYBOARD))
     assertEquals(PREF_ECHO_CHARACTERS_AND_WORDS, read(TypingInput.PHYSICAL_KEYBOARD))
   }
 
@@ -115,7 +115,6 @@ class KeyboardEchoSettingsTest {
 
   @Test
   fun cycleWrapsAroundTheChoicesInSettingsOrder() {
-    // The choices are None, Characters, Words, Characters and words.
     assertEquals(
       PREF_ECHO_NONE,
       KeyboardEchoSettings.cycle(prefs, res, TypingInput.PHYSICAL_KEYBOARD, /* next= */ true),
@@ -140,7 +139,7 @@ class KeyboardEchoSettingsTest {
     KeyboardEchoSettings.write(prefs, res, TypingInput.PHYSICAL_KEYBOARD, PREF_ECHO_SILENT_TYPING)
     KeyboardEchoSettings.migrate(app, prefs)
     assertEquals(PREF_ECHO_SILENT_TYPING, read(TypingInput.PHYSICAL_KEYBOARD))
-    assertEquals(PREF_ECHO_WORDS, read(TypingInput.ON_SCREEN_KEYBOARD))
+    assertEquals(PREF_ECHO_CHARACTERS_AND_WORDS, read(TypingInput.ON_SCREEN_KEYBOARD))
     assertEquals("Không đọc khi nhập", KeyboardEchoSettings.choiceName(res, PREF_ECHO_SILENT_TYPING))
     assertEquals(1, KeyboardEchoSettings.choices(res).count { it == PREF_ECHO_SILENT_TYPING })
   }

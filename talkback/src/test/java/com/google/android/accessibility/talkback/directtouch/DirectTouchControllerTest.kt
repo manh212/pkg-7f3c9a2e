@@ -230,13 +230,25 @@ class DirectTouchControllerTest {
     assertEquals(1, ManifestsShadow.manifestRequests)
   }
 
-  @Test
-  fun navBarDirectKeepsRegionWhileNotificationShadeIsOpen() {
+  private fun openShadeWithDirectNavigationBar() {
     val liftKey = service.getString(R.string.pref_lift_to_activate_key)
     prefs.edit().putString(liftKey, LiftToActivateMode.NAVIGATION_BAR.prefValue).commit()
     val underShade = game(inactive = true)
     windowsChange(SHADE, WINDOWS_CHANGE_ADDED, statusBar(), navigationBar(), underShade, shade())
+  }
 
+  @Test
+  fun navBarDirectKeepsRegionWhileNotificationShadeIsOpen() {
+    openShadeWithDirectNavigationBar()
+    assertTranscript("region [0,2220][1080,2340] complex=false")
+  }
+
+  @Test
+  fun navBarDirectReassertsRegionWithSilentDirectTypingWhileShadeIsOpen() {
+    prefs.edit()
+      .putString(service.getString(R.string.pref_typing_confirmation_key), DIRECT_SILENT_TYPING.toString())
+      .commit()
+    openShadeWithDirectNavigationBar()
     assertTranscript(
       "region [0,2220][1080,2340] complex=false",
       "region [0,2220][1080,2340] complex=false",

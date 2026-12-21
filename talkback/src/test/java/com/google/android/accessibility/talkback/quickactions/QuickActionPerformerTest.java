@@ -16,6 +16,9 @@
 
 package com.google.android.accessibility.talkback.quickactions;
 
+import static com.google.android.accessibility.utils.input.TextEventFilter.PREF_ECHO_NONE;
+import static com.google.android.accessibility.utils.input.TextEventFilter.PREF_ECHO_SILENT_TYPING;
+import static com.google.android.accessibility.utils.input.TextEventFilter.PREF_ECHO_WORDS;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
@@ -242,6 +245,16 @@ public class QuickActionPerformerTest {
 
   @Test
   public void cycle_keyboardEchoAdvancesFromDefault() {
+    assertKeyboardEchoAdvancesTo(PREF_ECHO_NONE);
+  }
+
+  @Test
+  public void cycle_keyboardEchoAdvancesFromSavedWordsToSilentTyping() {
+    prefs.edit().putString("pref_echo_on_screen_keyboard", String.valueOf(PREF_ECHO_WORDS)).commit();
+    assertKeyboardEchoAdvancesTo(PREF_ECHO_SILENT_TYPING);
+  }
+
+  private void assertKeyboardEchoAdvancesTo(int expectedEcho) {
     QuickAction action =
         QuickAction.cycleSpecial(
             QuickActionSections.Section.TYPING,
@@ -251,12 +264,12 @@ public class QuickActionPerformerTest {
 
     assertTrue(QuickActionPerformer.perform(context, action, prefs, returner, null));
 
-    // Unset reads as the default (words, 3); the next choice is silent typing (4).
-    assertEquals("4", prefs.getString("pref_echo_on_screen_keyboard", null));
+    assertEquals(
+        String.valueOf(expectedEcho), prefs.getString("pref_echo_on_screen_keyboard", null));
     assertEquals(
         context.getString(R.string.title_pref_echo_virtual_keyboard)
             + ", "
-            + KeyboardEchoSettings.choiceName(context.getResources(), 4),
+            + KeyboardEchoSettings.choiceName(context.getResources(), expectedEcho),
         spokenText());
   }
 
