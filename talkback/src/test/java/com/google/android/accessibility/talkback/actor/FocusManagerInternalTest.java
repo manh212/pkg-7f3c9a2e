@@ -25,6 +25,7 @@ import static org.robolectric.Shadows.shadowOf;
 
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.TouchInteractionController;
+import android.graphics.Rect;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.view.Display;
@@ -335,5 +336,23 @@ public class FocusManagerInternalTest {
     assertTrue(copy.getReadyAncestorNodes().isEmpty());
     assertNotNull(copy.getNodePathDescription());
     assertNotNull(copy.getAncestorIdentityPath());
+  }
+
+  @Test
+  public void hasInvalidOffscreenBounds_rejectsInvertedAndNegativeRects() {
+    AccessibilityNodeInfoCompat slidingOffLeft = AccessibilityNodeInfoCompat.obtain();
+    slidingOffLeft.setBoundsInScreen(new Rect(0, 1032, -235, 1311));
+    assertTrue(FocusManagerInternal.hasInvalidOffscreenBounds(slidingOffLeft));
+
+    AccessibilityNodeInfoCompat offscreenTop = AccessibilityNodeInfoCompat.obtain();
+    offscreenTop.setBoundsInScreen(new Rect(10, -200, 100, -10));
+    assertTrue(FocusManagerInternal.hasInvalidOffscreenBounds(offscreenTop));
+
+    AccessibilityNodeInfoCompat defaultBounds = AccessibilityNodeInfoCompat.obtain();
+    assertFalse(FocusManagerInternal.hasInvalidOffscreenBounds(defaultBounds));
+
+    AccessibilityNodeInfoCompat visibleItem = AccessibilityNodeInfoCompat.obtain();
+    visibleItem.setBoundsInScreen(new Rect(50, 200, 300, 450));
+    assertFalse(FocusManagerInternal.hasInvalidOffscreenBounds(visibleItem));
   }
 }

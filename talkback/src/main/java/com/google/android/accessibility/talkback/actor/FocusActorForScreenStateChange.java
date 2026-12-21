@@ -551,6 +551,10 @@ public class FocusActorForScreenStateChange {
     }
     nodeToFocus = XiaomiRecentsAccessibilityHelper.preferInitialRecentsCard(nodeToFocus, root);
 
+    if (nodeToFocus != null && FocusManagerInternal.hasInvalidOffscreenBounds(nodeToFocus)) {
+      return false;
+    }
+
     boolean success =
         (nodeToFocus != null)
             && pipeline.returnFeedback(eventId, Feedback.focus(nodeToFocus, focusActionInfo));

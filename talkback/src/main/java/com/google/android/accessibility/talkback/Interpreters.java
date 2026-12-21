@@ -122,6 +122,8 @@ public class Interpreters {
     manualScrollInterpreter.setListener(accessibilityFocusInterpreter);
     subtreeChangeEventInterpreter.setWebScrollFocusPending(
         accessibilityFocusInterpreter::isWebScrollFocusPending);
+    subtreeChangeEventInterpreter.setManualScrollPending(
+        accessibilityFocusInterpreter::isManualScrollPending);
     scrollEventInterpreter.addListener(manualScrollInterpreter);
     scrollEventInterpreter.addListener(scrollPositionInterpreter);
     scrollEventInterpreter.addListener(autoScrollInterpreter);

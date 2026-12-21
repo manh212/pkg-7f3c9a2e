@@ -101,6 +101,7 @@ public class AccessibilityFocusInterpreter
   // mostly fire between the grouped events of a scroll that is still moving.
   private static final long MANUAL_SCROLL_SETTLE_MS = 64;
   private static final long FAST_NATIVE_SCROLL_SETTLE_MS = 24;
+  private static final long CONTENT_CHANGED_SCROLL_SETTLE_MS = 180;
 
   ////////////////////////////////////////////////////////////////////////////////////////////////
   // Member variables
@@ -320,9 +321,20 @@ public class AccessibilityFocusInterpreter
   private void schedulePendingManualScroll() {
     cancelWebFocusRecovery();
     handler.removeCallbacks(handlePendingManualScroll);
-    handler.postDelayed(handlePendingManualScroll,
-        useFastManualScroll() && !touchMonitor.isUserTouchingScreen()
-            ? FAST_NATIVE_SCROLL_SETTLE_MS : MANUAL_SCROLL_SETTLE_MS);
+    handler.postDelayed(
+        handlePendingManualScroll, getManualScrollSettleDelayMs(true));
+  }
+
+  private long getManualScrollSettleDelayMs(boolean checkTouch) {
+    if (pendingManualScroll != null
+        && pendingManualScroll.event().getEventType()
+            == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
+      return CONTENT_CHANGED_SCROLL_SETTLE_MS;
+    }
+    if (useFastManualScroll() && (!checkTouch || !touchMonitor.isUserTouchingScreen())) {
+      return FAST_NATIVE_SCROLL_SETTLE_MS;
+    }
+    return MANUAL_SCROLL_SETTLE_MS;
   }
 
   private boolean useFastManualScroll() {
@@ -335,8 +347,7 @@ public class AccessibilityFocusInterpreter
     if (pendingManualScroll != null) {
       handler.removeCallbacks(handlePendingManualScroll);
       handler.postDelayed(
-          handlePendingManualScroll,
-          useFastManualScroll() ? FAST_NATIVE_SCROLL_SETTLE_MS : MANUAL_SCROLL_SETTLE_MS);
+          handlePendingManualScroll, getManualScrollSettleDelayMs(false));
     }
   }
 
@@ -687,6 +698,10 @@ public class AccessibilityFocusInterpreter
   public boolean isWebScrollFocusPending() {
     return webFocusRecovery != null
         || (pendingManualScroll != null && pendingManualScroll == webScroll);
+  }
+
+  public boolean isManualScrollPending() {
+    return pendingManualScroll != null;
   }
 
   private final java.util.ArrayDeque<Runnable> webCommands = new java.util.ArrayDeque<>();

@@ -700,6 +700,40 @@ public class FocusManagerInternal {
   }
 
   private static final long RECENT_USER_NAV_PANE_RESTORE_GUARD_MS = 1500L;
+  private static final long RECENT_SCROLL_RESTORE_GUARD_MS = 650L;
+
+  private boolean isRecentScrollInProgress(long nowMs) {
+    if (actorState != null && actorState.scrollState != null) {
+      com.google.android.accessibility.utils.output.ScrollActionRecord activeScroll =
+          actorState.scrollState.get();
+      if (activeScroll != null && (nowMs - activeScroll.autoScrolledTime) < RECENT_SCROLL_RESTORE_GUARD_MS) {
+        return true;
+      }
+      com.google.android.accessibility.utils.output.ScrollActionRecord finishedScroll =
+          actorState.scrollState.getFinishedScrollActionRecord();
+      if (finishedScroll != null
+          && (nowMs - finishedScroll.autoScrolledTime) < RECENT_SCROLL_RESTORE_GUARD_MS) {
+        return true;
+      }
+    }
+    FocusActionRecord latestRecord = history.reader.getLatestFocusActionRecordIncludingPending();
+    return latestRecord != null
+        && latestRecord.getExtraInfo().sourceAction == FocusActionInfo.MANUAL_SCROLL
+        && nowMs >= latestRecord.getActionTime()
+        && (nowMs - latestRecord.getActionTime()) < RECENT_SCROLL_RESTORE_GUARD_MS;
+  }
+
+  static boolean hasInvalidOffscreenBounds(@Nullable AccessibilityNodeInfoCompat node) {
+    if (node == null) {
+      return true;
+    }
+    Rect bounds = new Rect();
+    node.getBoundsInScreen(bounds);
+    if (bounds.right < bounds.left || bounds.bottom < bounds.top) {
+      return true;
+    }
+    return (bounds.left < 0 && bounds.right <= 0) || (bounds.top < 0 && bounds.bottom <= 0);
+  }
 
   private boolean isRecentUserNavigationInWindow(int windowId, long nowMs) {
     FocusActionRecord latestRecord = history.reader.getLatestFocusActionRecordIncludingPending();
@@ -733,7 +767,8 @@ public class FocusManagerInternal {
     }
     long nowMs = SystemClock.uptimeMillis();
     if (!history.getRestoreCoordinator().hasPendingRestore(nowMs)
-        && isRecentUserNavigationInWindow(activeWindow.getId(), nowMs)) {
+        && (isRecentUserNavigationInWindow(activeWindow.getId(), nowMs)
+            || isRecentScrollInProgress(nowMs))) {
       return false;
     }
     if (root == null || root.getWindowId() != activeWindow.getId()) {
@@ -768,8 +803,11 @@ public class FocusManagerInternal {
     if (nodeToFocus == null) {
       return false;
     }
-    if (initialFocusType == FocusActionInfo.RESTORED_LAST_FOCUS
-        && (!safeRefresh(nodeToFocus) || !nodeToFocus.isVisibleToUser())) {
+    if ((initialFocusType == FocusActionInfo.RESTORED_LAST_FOCUS
+            || initialFocusType == FocusActionInfo.FIRST_FOCUSABLE_NODE)
+        && (!safeRefresh(nodeToFocus)
+            || !nodeToFocus.isVisibleToUser()
+            || hasInvalidOffscreenBounds(nodeToFocus))) {
       return false;
     }
     // Never restore focus onto a suppressed child inside a collapsed section/item.
@@ -877,6 +915,11 @@ public class FocusManagerInternal {
     // Do not hijack focus with a pane-change restore when the user explicitly swiped or touched
     // onto the current node (including pending immediate records not yet flushed to history) or
     // just navigated within the same pane with no pending window restore active.
+    if (!hasPendingSemanticRestore
+        && isRecentScrollInProgress(nowMs)
+        && currentPane.equals(history.getLastRecordWindowIdentifier())) {
+      return false;
+    }
     if (!hasPendingSemanticRestore) {
       FocusActionRecord latestRecord = history.reader.getLatestFocusActionRecordIncludingPending();
       if (latestRecord != null

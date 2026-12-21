@@ -28,7 +28,6 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.accessibility.talkback.FocusEventSource;
 import com.google.android.accessibility.talkback.focusmanagement.interpreter.ScreenState;
 import com.google.android.accessibility.talkback.focusmanagement.memory.FocusRestoreCoordinator;
-import com.google.android.accessibility.talkback.focusmanagement.memory.FocusTargetFingerprint;
 import com.google.android.accessibility.talkback.focusmanagement.memory.ScreenFocusMemoryStore;
 import com.google.android.accessibility.utils.AccessibilityEventUtils;
 import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils;
@@ -412,19 +411,8 @@ public final class AccessibilityFocusActionHistory {
             AccessibilityNodeInfoCompat activeRoot =
                 AccessibilityWindowInfoUtils.getRootCompat(currentScreenState.getActiveWindow());
             if (activeRoot == null || generation != historyGeneration) return;
-            FocusTargetFingerprint snapshot = FocusTargetFingerprint.capture(nodeCopy, actionTime);
             boolean visible = nodeCopy.refresh() && nodeCopy.isVisibleToUser();
-            if (generation != historyGeneration) return;
-            if (!visible) {
-              if (snapshot != null && ScreenFocusMemoryStore.isUserIntentionalSource(extraData)) {
-                com.google.android.accessibility.talkback.focusmanagement.memory.SemanticScreenKey
-                    recordedKey =
-                        memoryStore.recordPreCaptured(
-                            activeRoot, snapshot, currentScreenState, windowId, actionTime);
-                if (recordedKey != null && generation == historyGeneration) {
-                  restoreCoordinator.noteUserFocusedScreen(recordedKey);
-                }
-              }
+            if (generation != historyGeneration || !visible) {
               return;
             }
             int refreshedWindowId = nodeCopy.getWindowId();

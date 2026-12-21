@@ -6,7 +6,9 @@ import static org.junit.Assert.assertTrue;
 
 import android.view.accessibility.AccessibilityEvent;
 import com.google.android.accessibility.utils.AccessibilityEventUtils;
+import com.google.android.accessibility.utils.input.ScrollEventInterpreter.ScrollEventInterpretation;
 import com.google.android.accessibility.utils.output.ScrollActionRecord;
+import com.google.android.accessibility.utils.traversal.TraversalStrategy;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -75,5 +77,47 @@ public class AutoScrollSettleTest {
     assertEquals(12, AutoScrollInterpreter.AutoScrollHandler.addDelta(
         12, AccessibilityEventUtils.DELTA_UNDEFINED));
     assertEquals(0, AutoScrollInterpreter.AutoScrollHandler.addDelta(12, -12));
+  }
+
+  @Test
+  public void contentChangedEventWithRealScrollDirectionIsEligibleForAutoScroll() {
+    AccessibilityEvent scrolled = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_VIEW_SCROLLED);
+    AccessibilityEvent contentChanged =
+        AccessibilityEvent.obtain(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
+    ScrollEventInterpretation moved =
+        new ScrollEventInterpretation(
+            ScrollActionRecord.ACTION_AUTO_SCROLL,
+            TraversalStrategy.SEARCH_FOCUS_BACKWARD,
+            true,
+            false,
+            true,
+            false,
+            5);
+    ScrollEventInterpretation duplicate =
+        new ScrollEventInterpretation(
+            ScrollActionRecord.ACTION_AUTO_SCROLL,
+            TraversalStrategy.SEARCH_FOCUS_BACKWARD,
+            true,
+            true,
+            true,
+            false,
+            5);
+    ScrollEventInterpretation unknownDirection =
+        new ScrollEventInterpretation(
+            ScrollActionRecord.ACTION_AUTO_SCROLL,
+            TraversalStrategy.SEARCH_FOCUS_UNKNOWN,
+            true,
+            false,
+            true,
+            false,
+            5);
+
+    assertTrue(AutoScrollInterpreter.isEligibleAutoScrollEvent(scrolled, unknownDirection));
+    assertTrue(AutoScrollInterpreter.isEligibleAutoScrollEvent(contentChanged, moved));
+    assertFalse(AutoScrollInterpreter.isEligibleAutoScrollEvent(contentChanged, duplicate));
+    assertFalse(AutoScrollInterpreter.isEligibleAutoScrollEvent(contentChanged, unknownDirection));
+
+    scrolled.recycle();
+    contentChanged.recycle();
   }
 }

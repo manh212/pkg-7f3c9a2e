@@ -65,7 +65,6 @@ public final class ScreenFocusMemoryStore {
     switch (info.sourceAction) {
       case FocusActionInfo.LOGICAL_NAVIGATION:
       case FocusActionInfo.TOUCH_EXPLORATION:
-      case FocusActionInfo.MANUAL_SCROLL:
         return true;
       default:
         return false;

@@ -73,6 +73,7 @@ public class SubtreeChangeEventInterpreter
   private final DisplayMonitor displayMonitor;
   private Supplier<ScrollActionRecord> scrollActorState;
   private Supplier<Boolean> webScrollFocusPending = () -> false;
+  private Supplier<Boolean> manualScrollPending = () -> false;
 
   /** Event types that are handled by SubtreeChangeEventInterpreter. */
   private final int maskEventType;
@@ -108,6 +109,10 @@ public class SubtreeChangeEventInterpreter
   /** Lets manual web-scroll recovery place its item before the general focus fallback. */
   public void setWebScrollFocusPending(Supplier<Boolean> pending) {
     webScrollFocusPending = pending;
+  }
+
+  public void setManualScrollPending(Supplier<Boolean> pending) {
+    manualScrollPending = pending;
   }
 
   @Override
@@ -196,7 +201,7 @@ public class SubtreeChangeEventInterpreter
 
       if (msg.what == MSG_CHECK_ACCESSIBILITY_FOCUS) {
 
-        if (parent.webScrollFocusPending.get()) {
+        if (parent.webScrollFocusPending.get() || parent.manualScrollPending.get()) {
           // Otherwise general recovery can focus the whole document and cancel the sliced search.
           sendMessageDelayed(obtainMessage(MSG_CHECK_ACCESSIBILITY_FOCUS, msg.obj),
               parent.subtreeChangedDelayMs);

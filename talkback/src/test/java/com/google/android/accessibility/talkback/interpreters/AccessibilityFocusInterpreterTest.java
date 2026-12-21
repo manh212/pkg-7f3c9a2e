@@ -17,6 +17,7 @@
 package com.google.android.accessibility.talkback.interpreters;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
@@ -129,6 +130,28 @@ public class AccessibilityFocusInterpreterTest {
     assertTrue(receiver.interpretations.isEmpty());
     shadowOf(Looper.getMainLooper()).idleFor(1, TimeUnit.MILLISECONDS);
     assertEquals(1, receiver.interpretations.size());
+  }
+
+  @Test
+  public void manualScroll_contentChangedUsesLongerSettleDelayAndReportsPending() {
+    AccessibilityEvent event =
+        AccessibilityEvent.obtain(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
+    event.setPackageName("com.android.launcher");
+    ManualScrollInterpretation interpretation =
+        ManualScrollInterpretation.create(
+            null, event, TraversalStrategy.SEARCH_FOCUS_BACKWARD, true);
+
+    assertFalse(interpreter.isManualScrollPending());
+    interpreter.onManualScroll(interpretation);
+    assertTrue(interpreter.isManualScrollPending());
+
+    shadowOf(Looper.getMainLooper()).idleFor(179, TimeUnit.MILLISECONDS);
+    assertTrue(receiver.interpretations.isEmpty());
+    assertTrue(interpreter.isManualScrollPending());
+
+    shadowOf(Looper.getMainLooper()).idleFor(1, TimeUnit.MILLISECONDS);
+    assertEquals(1, receiver.interpretations.size());
+    assertFalse(interpreter.isManualScrollPending());
   }
 
   @Test
