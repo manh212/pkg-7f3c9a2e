@@ -18,6 +18,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LiveScreenControlUnitTest {
+    @Test fun classifyLiveSetupFailuresWithoutTreatingEveryPolicyCloseAsABadKey() {
+        assertEquals(LiveFailure.KEY, LiveFailure.classify(1008, "API_KEY_INVALID"))
+        assertEquals(LiveFailure.ACCESS, LiveFailure.classify(403, "Forbidden"))
+        assertEquals(LiveFailure.QUOTA, LiveFailure.classify(1008, "RESOURCE_EXHAUSTED"))
+        assertEquals(LiveFailure.CONFIG, LiveFailure.classify(1008, "Invalid argument"))
+        assertEquals(LiveFailure.CLOSED, LiveFailure.classify(1008, "Policy violation"))
+        assertEquals(LiveFailure.NETWORK, LiveFailure.classify(0, "", true))
+        assertEquals(LiveFailure.BUSY, LiveFailure.classify(1013, ""))
+    }
+
     @Test fun controlRequiresAndroid14() {
         for (sdk in 26..33) assertFalse(LiveScreenControlSettings.isSupported(sdk))
         for (sdk in 34..36) assertTrue(LiveScreenControlSettings.isSupported(sdk))

@@ -497,6 +497,14 @@ public class FocusActor implements UserInputEventListener {
    * visual bubble (ignoring the far-left avatar margin), returning {@code [x, y]} in screen
    * coordinates. Falls back to {@code [fallbackX, fallbackY]} when no clear bubble is detected.
    */
+  public static int[] zaloMessagePoint(
+      @Nullable Bitmap bitmap, Rect bounds, int screenWidth, boolean outgoing) {
+    int center = bounds.centerX();
+    if (bounds.width() <= screenWidth * 0.65f) return new int[] {center, bounds.centerY()};
+    int offset = (int) (bounds.width() * (outgoing ? 0.80f : 0.28f));
+    return findVisibleBubblePoint(bitmap, bounds, bounds.left + offset, bounds.centerY(), false);
+  }
+
   private static int[] findVisibleBubblePoint(
       @Nullable Bitmap bitmap, Rect bounds, int fallbackX, int fallbackY, boolean isCallCard) {
     if (bitmap == null || bitmap.isRecycled()) {

@@ -37,6 +37,7 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.accessibility.talkback.Feedback;
+import com.google.android.accessibility.talkback.actor.FocusActor;
 import com.google.android.accessibility.talkback.Pipeline;
 import com.google.android.accessibility.talkback.TalkBackService;
 import com.google.android.accessibility.talkback.contextmenu.ContextMenu;
@@ -140,6 +141,7 @@ public final class ZaloMessageActionsMenu implements NodeMenu {
   private final Pipeline.FeedbackReturner pipeline;
   private final Handler handler = new Handler(Looper.getMainLooper());
   private @Nullable Runnable pendingPoll;
+  private int generation;
 
   public ZaloMessageActionsMenu(Pipeline.FeedbackReturner pipeline) {
     this.pipeline = pipeline;
@@ -206,7 +208,7 @@ public final class ZaloMessageActionsMenu implements NodeMenu {
                 "Thả cảm xúc: " + reactionName);
         item.setOnMenuItemClickListener(
             menuItem -> {
-              triggerLongPressAndReact(slotIndex, reactionName);
+              triggerLongPressAndReact(node, slotIndex, reactionName);
               return true;
             });
         items.add(item);
@@ -334,11 +336,102 @@ public final class ZaloMessageActionsMenu implements NodeMenu {
     scheduleMenuSearch(targetLabel, /* attempt= */ 0, INITIAL_POLL_DELAY_MS);
   }
 
-  private void triggerLongPressAndReact(int slotIndex, String reactionName) {
+  private void triggerLongPressAndReact(
+      AccessibilityNodeInfoCompat node, int slotIndex, String reactionName) {
     cancelPendingPoll();
-    pipeline.returnFeedback(
-        EVENT_ID_UNTRACKED, Feedback.focus(Feedback.Focus.Action.DIRECT_LONG_PRESS_CURRENT));
-    scheduleReactionSearch(slotIndex, reactionName, /* attempt= */ 0, INITIAL_POLL_DELAY_MS);
+    AccessibilityService service = TalkBackService.getInstance();
+    if (service == null || !node.refresh() || !isZaloChatMessageNode(node)) {
+      reactionError();
+      return;
+    }
+    int token = generation;
+    Rect bounds = new Rect();
+    node.getBoundsInScreen(bounds);
+    String text = collectLowerText(node);
+    Runnable search = () -> {
+      if (token == generation) scheduleReactionSearch(slotIndex, reactionName, 0, 100L);
+    };
+    if (node.isLongClickable() && node.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK)) {
+      search.run();
+      return;
+    }
+    int width = service.getResources().getDisplayMetrics().widthPixels;
+    java.util.function.Consumer<Bitmap> press = bitmap -> {
+      int[] point = FocusActor.zaloMessagePoint(bitmap, bounds, width, isOutgoingHint(text));
+      if (bitmap != null && !bitmap.isRecycled()) bitmap.recycle();
+      handler.postDelayed(() -> {
+        if (token != generation) return;
+        Rect now = new Rect();
+        if (node.refresh()) node.getBoundsInScreen(now);
+        if (!bounds.equals(now) || !node.isVisibleToUser() || !text.equals(collectLowerText(node))
+            || !inZalo(service) || !now.contains(point[0], point[1])) {
+          reactionError();
+          return;
+        }
+        long hold = Math.max(700L, ViewConfiguration.getLongPressTimeout() + 250L);
+        dispatchReactionTouch(service, point[0], point[1], hold, token, search);
+      }, 120L);
+    };
+    if (bounds.width() > width * 0.65f && FeatureSupport.canTakeScreenShotByAccessibilityService()) {
+      ScreenshotCapture.takeScreenshot(service, (bitmap, supported) -> press.accept(bitmap));
+    } else {
+      press.accept(null);
+    }
+  }
+
+  private static boolean inZalo(AccessibilityService service) {
+    AccessibilityNodeInfo root = service.getRootInActiveWindow();
+    return root != null && ZaloAccessibilityHelper.isZaloPackage(root.getPackageName());
+  }
+
+  private void reactionError() {
+    pipeline.returnFeedback(EVENT_ID_UNTRACKED, Feedback.speech("Không thể thả cảm xúc cho tin nhắn này"));
+  }
+
+  private void dispatchReactionTouch(AccessibilityService service, int x, int y, long duration,
+      int token, Runnable onDelivered) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N || !inZalo(service)) {
+      reactionError();
+      return;
+    }
+    Path path = new Path();
+    path.moveTo(x, y);
+    GestureDescription gesture = new GestureDescription.Builder()
+        .addStroke(new GestureDescription.StrokeDescription(path, 0, duration)).build();
+    Runnable failure = () -> {
+      if (generation == token) reactionError();
+    };
+    if (SyntheticTouches.isAvailable()) {
+      boolean sent = SyntheticTouches.INSTANCE.dispatchWithResult(service, gesture, duration, outcome -> {
+        if (outcome == SyntheticTouches.Outcome.DELIVERED) onDelivered.run();
+        else failure.run();
+        return kotlin.Unit.INSTANCE;
+      });
+      if (!sent) failure.run();
+      return;
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+      Region region = new Region(Math.max(0, x - 48), Math.max(0, y - 48), x + 48, y + 48);
+      pipeline.returnFeedback(EVENT_ID_UNTRACKED, Feedback.passThroughMode(LOCK_PASS_THROUGH, region));
+    }
+    AccessibilityService.GestureResultCallback result =
+        new AccessibilityService.GestureResultCallback() {
+          @Override public void onCompleted(GestureDescription description) {
+            releasePassThrough();
+            onDelivered.run();
+          }
+          @Override public void onCancelled(GestureDescription description) {
+            releasePassThrough();
+            failure.run();
+          }
+        };
+    handler.postDelayed(() -> {
+      if (generation != token || !inZalo(service)
+          || !service.dispatchGesture(gesture, result, handler)) {
+        releasePassThrough();
+        failure.run();
+      }
+    }, REACTION_TAP_WAIT_MS);
   }
 
   private void scheduleMenuSearch(String targetLabel, int attempt, long delayMs) {
@@ -372,14 +465,31 @@ public final class ZaloMessageActionsMenu implements NodeMenu {
           if (service == null) {
             return;
           }
+          if (!inZalo(service)) {
+            reactionError();
+            return;
+          }
           AccessibilityNodeInfo bar = findReactionBarInWindows(service);
           if (bar != null) {
+            int token = generation;
+            Runnable sent = () -> {
+              if (token == generation) pipeline.returnFeedback(
+                  EVENT_ID_UNTRACKED, Feedback.speech("Đã chọn cảm xúc " + reactionName));
+            };
+            AccessibilityNodeInfo button = findReactionButton(bar, slotIndex);
+            if (button != null && button.isClickable()
+                && button.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+              sent.run();
+              return;
+            }
             Rect bounds = new Rect();
-            bar.getBoundsInScreen(bounds);
-            if (!bounds.isEmpty()) {
-              int x = ZaloReactionMenu.computeSlotCenterX(bounds, slotIndex, REACTION_SLOT_COUNT);
-              int y = bounds.centerY();
-              tapRawPoint(service, x, y, "Đã gửi cảm xúc " + reactionName);
+            (button != null ? button : bar).getBoundsInScreen(bounds);
+            if (!bounds.isEmpty() && (button != null || bar.getChildCount() == 0)) {
+              int x = button == null
+                  ? ZaloReactionMenu.computeSlotCenterX(bounds, slotIndex, REACTION_SLOT_COUNT)
+                  : bounds.centerX();
+              dispatchReactionTouch(service, x, bounds.centerY(), ViewConfiguration.getTapTimeout(),
+                  token, sent);
               return;
             }
           }
@@ -465,6 +575,7 @@ public final class ZaloMessageActionsMenu implements NodeMenu {
   }
 
   private void cancelPendingPoll() {
+    generation++;
     if (pendingPoll != null) {
       handler.removeCallbacks(pendingPoll);
       pendingPoll = null;
@@ -495,28 +606,73 @@ public final class ZaloMessageActionsMenu implements NodeMenu {
     return roots;
   }
 
+  static int reactionSlot(@Nullable CharSequence text) {
+    if (text == null) return -1;
+    String label = normalizeLabel(text.toString()).replace("️", "");
+    switch (label) {
+      case "❤": case "yêu thích": case "tim": case "thả tim": return 0;
+      case "👍": case "thích": return 1;
+      case "😆": case "😂": case "haha": case "cười": return 2;
+      case "😮": case "wow": case "ngạc nhiên": return 3;
+      case "😢": case "buồn": return 4;
+      case "😡": case "phẫn nộ": case "tức giận": return 5;
+      default: return -1;
+    }
+  }
+
+  @Nullable
+  private static AccessibilityNodeInfo findReactionButton(AccessibilityNodeInfo bar, int slot) {
+    ArrayDeque<AccessibilityNodeInfo> queue = new ArrayDeque<>();
+    queue.add(bar);
+    int seen = 0;
+    while (!queue.isEmpty() && seen++ < 64) {
+      AccessibilityNodeInfo node = queue.remove();
+      if (!node.isVisibleToUser()) continue;
+      if (node != bar && node.isEnabled() && (reactionSlot(node.getText()) == slot
+          || reactionSlot(node.getContentDescription()) == slot)) return node;
+      for (int i = 0; i < node.getChildCount() && i < 32; i++) {
+        AccessibilityNodeInfo child = node.getChild(i);
+        if (child != null) queue.add(child);
+      }
+    }
+    return null;
+  }
+
+  private static boolean isLabeledReactionRow(AccessibilityNodeInfo node) {
+    if (node.getChildCount() < 5 || node.getChildCount() > 9) return false;
+    int mask = 0;
+    Rect row = new Rect();
+    node.getBoundsInScreen(row);
+    if (row.height() <= 0 || row.width() < row.height() * 3) return false;
+    for (int i = 0; i < node.getChildCount(); i++) {
+      AccessibilityNodeInfo child = node.getChild(i);
+      if (child == null || !child.isVisibleToUser()) continue;
+      int slot = reactionSlot(child.getContentDescription());
+      if (slot < 0) slot = reactionSlot(child.getText());
+      if (slot >= 0) mask |= 1 << slot;
+    }
+    return Integer.bitCount(mask) >= 5;
+  }
+
   @Nullable
   private static AccessibilityNodeInfo findReactionBarInWindows(AccessibilityService service) {
-    for (AccessibilityNodeInfo root : collectZaloWindowRoots(service)) {
-      ArrayDeque<AccessibilityNodeInfo> queue = new ArrayDeque<>();
-      queue.add(root);
-      int visited = 0;
-      while (!queue.isEmpty() && visited < MAX_WINDOW_SCAN_NODES) {
-        AccessibilityNodeInfo current = queue.poll();
-        visited++;
-        if (current == null || !current.isVisibleToUser()) {
-          continue;
-        }
-        if (ZaloAccessibilityHelper.isReactionBarNode(AccessibilityNodeInfoCompat.wrap(current))) {
-          return current;
-        }
-        int childCount = current.getChildCount();
-        for (int i = 0; i < childCount; i++) {
-          AccessibilityNodeInfo child = current.getChild(i);
-          if (child != null) {
-            queue.add(child);
-          }
-        }
+    AccessibilityNodeInfo root = service.getRootInActiveWindow();
+    if (root == null || !ZaloAccessibilityHelper.isZaloPackage(root.getPackageName())) return null;
+    for (AccessibilityNodeInfo candidate :
+        root.findAccessibilityNodeInfosByViewId("com.zing.zalo:id/reaction_container_view")) {
+      if (candidate.isVisibleToUser()) return candidate;
+    }
+    ArrayDeque<AccessibilityNodeInfo> queue = new ArrayDeque<>();
+    queue.add(root);
+    int visited = 0;
+    while (!queue.isEmpty() && visited++ < MAX_WINDOW_SCAN_NODES) {
+      AccessibilityNodeInfo node = queue.remove();
+      if (!node.isVisibleToUser() && node != root) continue;
+      if ("com.zing.zalo:id/reaction_container_view".equals(node.getViewIdResourceName())
+          || isLabeledReactionRow(node)) return node;
+      for (int i = node.getChildCount() - 1; i >= 0; i--) {
+        AccessibilityNodeInfo child = node.getChild(i);
+        if (child != null) queue.add(child);
       }
     }
     return null;

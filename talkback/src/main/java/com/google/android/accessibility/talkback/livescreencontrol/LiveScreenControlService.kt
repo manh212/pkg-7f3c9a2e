@@ -32,7 +32,7 @@ import com.google.android.accessibility.talkback.BuildConfig
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.talkback.actor.DimScreenActor
-import com.google.android.accessibility.talkback.actor.gemini.GeminiApiKey
+import com.oai.geminilivetranslate.network.GeminiLiveClient
 import com.google.android.accessibility.talkback.appstore.MeridianReaderGate
 import com.google.android.accessibility.talkback.gesture.SyntheticTouches
 import com.google.android.accessibility.talkback.pause.PauseController
@@ -242,8 +242,8 @@ class LiveScreenControlService : Service() {
             failSession("dim_screen_enabled", LiveScreenControlActivity.DIM_SCREEN_BLOCKED_MESSAGE)
             return
         }
-        val apiKey = GeminiApiKey.effectiveKey(prefs, BuildConfig.GEMINI_API_KEY)
-        if (apiKey.isBlank()) {
+        val keys = LiveSessionKeys(prefs, BuildConfig.GEMINI_API_KEY)
+        if (keys.key.isBlank()) {
             clearPendingStart()
             failSession("missing_api_key", "Chưa thiết lập khóa Gemini API dùng chung của trình đọc màn hình")
             return
@@ -381,7 +381,7 @@ class LiveScreenControlService : Service() {
             ocrTargetsProvider = { x, y, ver -> ocrScanner.nearbyTargetsFor(x, y, ver) },
         )
         applyOptions(ScreenOptions(intent.getBooleanExtra("control", false), intent.getBooleanExtra("microphone", false)))
-        connect(apiKey)
+        connect(keys)
         mainHandler.post(monitor)
         mainHandler.postDelayed({
             if (!stopping.get() && (!online || capture.currentVersion() == null)) {
@@ -472,18 +472,20 @@ class LiveScreenControlService : Service() {
         capture.start()
     }
 
-    private fun connect(apiKey: String) {
+    private fun connect(keys: LiveSessionKeys) {
         if (!permitted()) return failSession("session_unavailable", "Trợ lý không khả dụng.")
         publish(true, "Đang kết nối Gemini…", null)
         val selectedModel = GeminiScreenDescriptionLiveClient.MODEL
         LiveControlTrace.event("connecting model=$selectedModel")
         val voiceName = profile.voice.takeIf { profile.gemini }
 
+        lateinit var client: GeminiScreenDescriptionLiveClient
         val ready: () -> Unit = {
             mainHandler.post {
-                if (!stopping.get()) {
+                if (!stopping.get() && bidiClient === client) {
                     if (!permitted()) failSession("session_unavailable", "Trợ lý không khả dụng.")
                     else runCatching {
+                        keys.ready()
                         LiveControlTrace.event("connected model=$selectedModel")
                         commandGate.onConnected(SystemClock.elapsedRealtime())
                         online = true
@@ -558,21 +560,26 @@ class LiveScreenControlService : Service() {
             outputPlayer?.interrupt()
             Unit
         }
-        val handleError: (Throwable) -> Unit = { err ->
+        fun connectionFailed(code: Int, detail: String, error: Throwable? = null) {
             mainHandler.post {
-                if (!stopping.get()) {
-                    failSession("connection_error", "Lỗi kết nối Gemini Live.", err)
+                if (stopping.get() || bidiClient !== client) return@post
+                val failure = LiveFailure.classify(code, detail, error is java.io.IOException)
+                val delay = keys.retryDelay(failure, code)
+                if (delay == null) {
+                    failSession("live_${failure.name}_$code", failure.description, error)
+                } else {
+                    bidiClient = null
+                    client.close(graceful = false)
+                    publish(true, "Đang kết nối lại trợ lý…", null)
+                    mainHandler.postDelayed({
+                        if (!stopping.get() && activeInstance === this && bidiClient == null) connect(keys)
+                    }, delay)
                 }
             }
         }
-        val handleClosed: (String) -> Unit = { _ ->
-            mainHandler.post {
-                if (!stopping.get()) failSession("connection_closed", "Phiên Gemini Live đã đóng.")
-            }
-        }
 
-        val client = GeminiScreenDescriptionLiveClient(
-            apiKey = apiKey,
+        client = GeminiScreenDescriptionLiveClient(
+            apiKey = keys.key,
             outputLanguage = "Vietnamese",
             logger = logger,
             listener = object : GeminiScreenDescriptionLiveClient.Listener {
@@ -606,8 +613,11 @@ class LiveScreenControlService : Service() {
                 override fun onInterrupted() = handleInterrupted()
                 override fun onToolCall(callId: String, name: String, args: JSONObject) =
                     handleToolCall(callId, name, args)
-                override fun onError(error: Throwable) = handleError(error)
-                override fun onClosed(reason: String) = handleClosed(reason)
+                override fun onError(error: Throwable) = connectionFailed(
+                    (error as? GeminiLiveClient.GeminiApiException)?.code ?: 0, error.message.orEmpty(), error,
+                )
+                override fun onClosed(reason: String) =
+                    connectionFailed(reason.substringBefore(':').toIntOrNull() ?: 0, reason)
             },
             voiceName = voiceName,
             proactiveVideo = true,
@@ -748,6 +758,7 @@ class LiveScreenControlService : Service() {
 
         @JvmStatic
         fun markPendingStart() {
+            if (!isRunning()) _uiState.value = UiState()
             pendingStart.set(true)
         }
 

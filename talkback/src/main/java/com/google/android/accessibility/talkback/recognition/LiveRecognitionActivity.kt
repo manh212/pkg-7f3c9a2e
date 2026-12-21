@@ -951,7 +951,7 @@ class LiveRecognitionActivity : ComponentActivity() {
           status.text = "Đang kết nối trợ lý trực tuyến"
           val output = DescriptionOutput(this, DescriptionTarget.CAMERA.load(prefs))
           descriptionOutput = output
-          return VisualConversation(this, GeminiApiKey.effectiveKey(prefs, BuildConfig.GEMINI_API_KEY),
+          return VisualConversation(this, BuildConfig.GEMINI_API_KEY,
             screen = false, output = output, microphone = cameraMic?.isChecked == true,
             allowed = { generation == token && resumed && !isFinishing && TalkBackService.isServiceActive() &&
               !PauseController.isPaused() && MeridianReaderGate.isEnabled(this) &&

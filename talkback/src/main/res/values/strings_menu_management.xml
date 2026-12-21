@@ -7,4 +7,7 @@
   <string name="menu_controls_reset_message" tools:ignore="MissingTranslation">Đặt lại các mục menu, điều khiển điều hướng, nhóm bộ chọn, thứ tự và trạng thái bật tắt, gồm cả bật/tắt bảng cài đặt nhanh, về mặc định? Các menu tự tạo sẽ được giữ lại.</string>
   <string name="menu_controls_reset_confirm" tools:ignore="MissingTranslation">Đặt lại</string>
   <string name="menu_controls_reset_finished" tools:ignore="MissingTranslation">Đã đặt lại tùy chỉnh menu và bộ chọn về mặc định</string>
+  <string name="menu_replace_item" tools:ignore="MissingTranslation">Thay thế mục này</string>
+  <string name="menu_item_replaced" tools:ignore="MissingTranslation">Đã thay bằng %1$s</string>
+  <string name="menu_replace_empty" tools:ignore="MissingTranslation">Không còn mục nào để thay thế</string>
 </resources>

@@ -146,6 +146,25 @@ public final class CustomMenus {
     return false;
   }
 
+  public static boolean replaceItem(
+      Context context, String id, int index, String expected, String label, String value) {
+    if (label.isEmpty() || value.isEmpty() || isMenuAction(value)) return false;
+    List<Menu> saved = menus(context);
+    for (int i = 0; i < saved.size(); i++) {
+      Menu menu = saved.get(i);
+      if (!menu.id.equals(id)) continue;
+      if (index < 0 || index >= menu.items.size()
+          || !expected.equals(menu.items.get(index).value)) return false;
+      for (Item item : menu.items) if (value.equals(item.value)) return false;
+      List<Item> items = new ArrayList<>(menu.items);
+      items.set(index, new Item(label, value));
+      saved.set(i, new Menu(id, menu.name, items));
+      write(context, saved);
+      return true;
+    }
+    return false;
+  }
+
   public static void removeItem(Context context, String id, int index) {
     changeItem(context, id, index, 0);
   }

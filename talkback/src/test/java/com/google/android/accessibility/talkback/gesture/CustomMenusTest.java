@@ -55,6 +55,21 @@ public class CustomMenusTest {
     assertEquals("Đã đổi tên", CustomMenus.label(context, CustomMenus.actionFor(id)));
   }
 
+  @Test public void replacingKeepsPositionRejectsDuplicatesAndStaleSelections() {
+    String id = CustomMenus.add(context, "Menu");
+    CustomMenus.addItem(context, id, "A", "a");
+    CustomMenus.addItem(context, id, "B", "b");
+    CustomMenus.addItem(context, id, "C", "c");
+    assertFalse(CustomMenus.replaceItem(context, id, 1, "b", "A", "a"));
+    assertTrue(CustomMenus.replaceItem(context, id, 1, "b", "D", "d"));
+    assertFalse(CustomMenus.replaceItem(context, id, 1, "b", "E", "e"));
+    CustomMenus.Menu menu = CustomMenus.find(context, id);
+    assertEquals(3, menu.items.size());
+    assertEquals("a", menu.items.get(0).value);
+    assertEquals("d", menu.items.get(1).value);
+    assertEquals("c", menu.items.get(2).value);
+  }
+
   @Test public void deletingOneMenuDoesNotDeleteAnother() {
     String first = CustomMenus.add(context, "Một");
     String second = CustomMenus.add(context, "Hai");

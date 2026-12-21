@@ -19,6 +19,8 @@ import com.google.android.accessibility.talkback.gesture.CustomMenus;
 import com.google.android.accessibility.utils.widget.KeyboardSafeEditText;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashSet;
+import java.util.function.IntConsumer;
 
 public final class CustomMenuEditorFragment extends TalkbackBaseFragment {
   public static final String ARG_MENU_ID = "menu_id";
@@ -69,6 +71,12 @@ public final class CustomMenuEditorFragment extends TalkbackBaseFragment {
               }));
         }
         actions.add(new PreferenceCustomActions.Entry(
+            getString(R.string.menu_replace_item),
+            () -> {
+              chooseAction(index);
+              return kotlin.Unit.INSTANCE;
+            }));
+        actions.add(new PreferenceCustomActions.Entry(
             getString(R.string.custom_menu_remove_item),
             () -> {
               CustomMenus.removeItem(context, menuId, index);
@@ -89,7 +97,7 @@ public final class CustomMenuEditorFragment extends TalkbackBaseFragment {
     Preference add = new Preference(context);
     add.setTitle(R.string.custom_menu_add_action);
     add.setOnPreferenceClickListener(preference -> {
-      chooseAction();
+      chooseAction(-1);
       return true;
     });
     screen.addPreference(CreateNewShortcut.mark(add));
@@ -111,28 +119,66 @@ public final class CustomMenuEditorFragment extends TalkbackBaseFragment {
     screen.addPreference(remove);
   }
 
-  private void chooseAction() {
+  private void chooseAction(int index) {
     Context context = requireContext();
+    CustomMenus.Menu menu = CustomMenus.find(context, menuId);
+    if (menu == null || index >= menu.items.size()) return;
+    String expected = index < 0 ? "" : menu.items.get(index).value;
+    HashSet<String> used = new HashSet<>();
+    if (index >= 0) for (CustomMenus.Item item : menu.items) used.add(item.value);
     GestureListPreference picker = new GestureListPreference(context, null);
     List<GestureListPreference.ActionItem> actions = new ArrayList<>();
     for (GestureListPreference.ActionItem item : picker.getActionItems()) {
       if (item.viewType == GestureListPreference.TYPE_ACTION_ITEM
           && !item.value.isEmpty()
           && !item.value.equals(getString(R.string.shortcut_value_unassigned))
-          && !CustomMenus.isMenuAction(item.value)) {
+          && !CustomMenus.isMenuAction(item.value) && (index < 0 || used.add(item.value))) {
         actions.add(item);
       }
     }
-    List<GestureListPreference.ActionItem> visible = new ArrayList<>(actions);
+    List<String> titles = new ArrayList<>();
+    for (GestureListPreference.ActionItem action : actions) titles.add(action.text);
+    showPicker(context, index < 0 ? R.string.custom_menu_add_action : R.string.menu_replace_item,
+        titles, position -> {
+          if (!isAdded()) return;
+          GestureListPreference.ActionItem choice = actions.get(position);
+          if (index < 0) {
+            if (CustomMenus.addItem(context, menuId, choice.text, choice.value)) refresh();
+          } else if (CustomMenus.replaceItem(context, menuId, index, expected, choice.text, choice.value)) {
+            refresh();
+            androidx.recyclerview.widget.RecyclerView rows = getListView();
+            rows.post(() -> {
+              rows.scrollToPosition(index);
+              rows.postOnAnimation(() -> {
+                androidx.recyclerview.widget.RecyclerView.ViewHolder holder =
+                    rows.findViewHolderForAdapterPosition(index);
+                if (holder != null) holder.itemView.performAccessibilityAction(
+                    android.view.accessibility.AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
+              });
+            });
+          }
+        });
+  }
+
+  static void showPicker(Context context, int title, List<String> titles, IntConsumer select) {
+    if (titles.isEmpty()) {
+      new AlertDialog.Builder(context).setTitle(title).setMessage(R.string.menu_replace_empty)
+          .setPositiveButton(android.R.string.ok, null).show();
+      return;
+    }
+    List<Integer> visible = new ArrayList<>();
     ArrayAdapter<String> adapter = new ArrayAdapter<>(context, android.R.layout.simple_list_item_1);
-    for (GestureListPreference.ActionItem item : visible) adapter.add(item.text);
+    for (int i = 0; i < titles.size(); i++) {
+      visible.add(i);
+      adapter.add(titles.get(i));
+    }
     LinearLayout content = new LinearLayout(context);
     content.setOrientation(LinearLayout.VERTICAL);
     content.setFocusableInTouchMode(true);
     content.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
     SearchView search = new SearchView(context);
     search.setIconifiedByDefault(false);
-    search.setQueryHint(getString(R.string.gesture_search_actions));
+    search.setQueryHint(context.getString(R.string.gesture_search_actions));
     TextView empty = new TextView(context);
     empty.setText(R.string.command_search_empty);
     empty.setVisibility(View.GONE);
@@ -144,14 +190,14 @@ public final class CustomMenuEditorFragment extends TalkbackBaseFragment {
     content.addView(list, new LinearLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
     AlertDialog dialog = new AlertDialog.Builder(context)
-        .setTitle(R.string.custom_menu_add_action)
+        .setTitle(title)
         .setView(content)
         .setNegativeButton(android.R.string.cancel, null)
         .create();
     list.setOnItemClickListener((parent, view, position, id) -> {
-      GestureListPreference.ActionItem choice = visible.get(position);
-      if (CustomMenus.addItem(context, menuId, choice.text, choice.value)) refresh();
+      int selected = visible.get(position);
       dialog.dismiss();
+      select.accept(selected);
     });
     search.setOnQueryTextListener(new SearchView.OnQueryTextListener() {
       @Override
@@ -165,10 +211,10 @@ public final class CustomMenuEditorFragment extends TalkbackBaseFragment {
         visible.clear();
         adapter.setNotifyOnChange(false);
         adapter.clear();
-        for (GestureListPreference.ActionItem item : actions) {
-          if (SearchMatcher.matches(query, item.text)) {
-            visible.add(item);
-            adapter.add(item.text);
+        for (int i = 0; i < titles.size(); i++) {
+          if (SearchMatcher.matches(query, titles.get(i))) {
+            visible.add(i);
+            adapter.add(titles.get(i));
           }
         }
         adapter.notifyDataSetChanged();
@@ -181,7 +227,7 @@ public final class CustomMenuEditorFragment extends TalkbackBaseFragment {
     });
     dialog.show();
     dialog.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT,
-        (int) (getResources().getDisplayMetrics().heightPixels * 0.8f));
+        (int) (context.getResources().getDisplayMetrics().heightPixels * 0.8f));
   }
 
   private void itemOptions(int index) {
@@ -191,6 +237,7 @@ public final class CustomMenuEditorFragment extends TalkbackBaseFragment {
     CharSequence[] options = {
       getString(R.string.custom_menu_move_up),
       getString(R.string.custom_menu_move_down),
+      getString(R.string.menu_replace_item),
       getString(R.string.custom_menu_remove_item)
     };
     new AlertDialog.Builder(context)
@@ -198,7 +245,8 @@ public final class CustomMenuEditorFragment extends TalkbackBaseFragment {
         .setItems(options, (dialog, option) -> {
           if (option == 0) CustomMenus.moveItem(context, menuId, index, -1);
           if (option == 1) CustomMenus.moveItem(context, menuId, index, 1);
-          if (option == 2) CustomMenus.removeItem(context, menuId, index);
+          if (option == 2) { chooseAction(index); return; }
+          if (option == 3) CustomMenus.removeItem(context, menuId, index);
           refresh();
         })
         .setNegativeButton(android.R.string.cancel, null)

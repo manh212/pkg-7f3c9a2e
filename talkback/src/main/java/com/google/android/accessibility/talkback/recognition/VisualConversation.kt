@@ -1,6 +1,9 @@
 package com.google.android.accessibility.talkback.recognition
 
 import android.content.Context
+import com.google.android.accessibility.talkback.livescreencontrol.LiveFailure
+import com.google.android.accessibility.talkback.livescreencontrol.LiveSessionKeys
+import com.google.android.accessibility.utils.SharedPreferencesUtils
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -74,8 +77,7 @@ internal class VisualConversation(
 ) : FrameDescriber {
   private val main = Handler(Looper.getMainLooper())
   private val captions = ModelCaptions()
-  private val request = Request.Builder().url(VisualWire.URL)
-    .header("x-goog-api-key", key).build()
+  private val keys = LiveSessionKeys(SharedPreferencesUtils.getSharedPreferences(context), key)
   private val silence = List(4) { VisualWire.audio(Base64.encodeToString(ByteArray(3200 * (it + 1)), Base64.NO_WRAP)) }
   private var input: DescriptionMicrophone? = null
   private var wantsMicrophone = microphone
@@ -104,8 +106,26 @@ internal class VisualConversation(
 
   init { open() }
 
-  private fun open() {
-    main.postDelayed(timeout, 20000)
+  private fun failure(code: Int, reason: String, network: Boolean = false) {
+    if (closed) return
+    val cause = LiveFailure.classify(code, reason, network)
+    val delay = keys.retryDelay(cause, code)
+    if (delay == null) {
+      fail(cause.description)
+      return
+    }
+    val old = socket
+    socket = null
+    old?.cancel()
+    main.postDelayed({
+      if (!closed && allowed()) open(retrying = true) else fail("Đã dừng trợ lý mô tả")
+    }, delay)
+  }
+
+  private fun open(retrying: Boolean = false) {
+    if (!retrying) main.postDelayed(timeout, 20000)
+    val request = Request.Builder().url(VisualWire.URL)
+      .header("x-goog-api-key", keys.key).build()
     socket = connect(request, object : WebSocketListener() {
       override fun onOpen(webSocket: WebSocket, response: Response) {
         main.post {
@@ -132,7 +152,10 @@ internal class VisualConversation(
             if (closed || webSocket !== socket) return@post
             if (!allowed()) { fail("Đã dừng trợ lý mô tả"); return@post }
             when {
-              event.has("error") || kind == "error" -> fail("Dịch vụ AI từ chối yêu cầu. Hãy kiểm tra quyền truy cập và hạn mức.")
+              event.has("error") || kind == "error" -> {
+                val error = event.optJSONObject("error") ?: event
+                failure(error.optInt("code"), error.toString())
+              }
               pcm != null -> if (ready) output.stream(pcm) { fail("Không phát được âm thanh của trợ lý") }
               else -> handleEvent(event)
             }
@@ -142,14 +165,14 @@ internal class VisualConversation(
         }
       }
       override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-        main.post { if (webSocket === socket) fail("Không kết nối được với trợ lý mô tả") }
+        main.post { if (webSocket === socket) failure(response?.code() ?: 0, t.message.orEmpty(), response == null) }
       }
       override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
         webSocket.close(1000, null)
-        main.post { if (webSocket === socket) fail("Phiên mô tả đã kết thúc") }
+        main.post { if (webSocket === socket) failure(code, reason) }
       }
       override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-        main.post { if (webSocket === socket) fail("Phiên mô tả đã kết thúc") }
+        main.post { if (webSocket === socket) failure(code, reason) }
       }
     })
   }
@@ -158,6 +181,7 @@ internal class VisualConversation(
     if (ready) return
     if (!allowed()) { fail("Đã dừng trợ lý mô tả"); return }
     main.removeCallbacks(timeout)
+    keys.ready()
     ready = true
     setMicrophone(wantsMicrophone)
     deadline = SystemClock.uptimeMillis()

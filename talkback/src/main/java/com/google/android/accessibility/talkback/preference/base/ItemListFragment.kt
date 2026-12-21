@@ -349,11 +349,51 @@ abstract class ItemListFragment(xmlResId: Int) : TalkbackBaseFragment(xmlResId) 
     }
   }
 
+  private fun chooseReplacement(key: String) {
+    val available = items.values.filter { it.group >= 0 && it.key !in current }
+    CustomMenuEditorFragment.showPicker(
+      requireContext(), R.string.menu_replace_item, available.map { it.title.toString() },
+    ) { selected ->
+      val replacement = available[selected]
+      val index = current.indexOf(key)
+      if (index < 0 || replacement.key in current || view == null) return@showPicker
+      val old = items[key] ?: return@showPicker
+      val oldRow = currentCategory.findPreference<Preference>(rowKey(key)) ?: return@showPicker
+      val group = groups[replacement.group]
+      val candidate = group.findPreference<Preference>("${orderKey}_available_${replacement.key}")
+        ?: return@showPicker
+      current[index] = replacement.key
+      fullOrder = current + fullOrder.filter { it !in current }
+      prefs.edit {
+        putBoolean(key, false)
+        putBoolean(replacement.key, true)
+        putString(orderKey, fullOrder.joinToString(","))
+      }
+      onMembershipChanged(key, false)
+      onMembershipChanged(replacement.key, true)
+      group.removePreference(candidate)
+      currentCategory.removePreference(oldRow)
+      if (old.group >= 0) addRow(groups[old.group], AvailableRow(requireContext(), old))
+      val row = CurrentRow(requireContext(), replacement.key, index)
+      currentCategory.setCollapsed(false)
+      currentCategory.addPreference(row)
+      if (searchQuery.isNotBlank()) {
+        searchQuery = ""
+        searchView?.setQuery("", false)
+      }
+      filterItems()
+      focusAfterChange(row, getString(R.string.menu_item_replaced, replacement.title))
+    }
+  }
+
   private fun showActions(key: String) {
     val index = current.indexOf(key)
     val actions = ArrayList<Pair<Int, () -> Unit>>()
     if (index > 0) actions += R.string.action_move_up to { move(key, -1) }
     if (index in 0 until current.size - 1) actions += R.string.action_move_down to { move(key, 1) }
+    if (orderKey == ItemOrder.SANDFLY_MENU_KEY) {
+      actions += R.string.menu_replace_item to { chooseReplacement(key) }
+    }
     actions += R.string.quick_settings_remove to { remove(key) }
     AlertDialog.Builder(requireContext())
       .setTitle(title(key))
@@ -420,6 +460,15 @@ abstract class ItemListFragment(xmlResId: Int) : TalkbackBaseFragment(xmlResId) 
 
       val row = holder.itemView
       setMoveActions(row, current.indexOf(itemKey), current.size) { move(itemKey, it) }
+      if (orderKey == ItemOrder.SANDFLY_MENU_KEY) {
+        val label = getString(R.string.menu_replace_item)
+        ViewCompat.replaceAccessibilityAction(
+          row, AccessibilityActionCompat(R.id.accessibility_custom_action_3, label), label,
+        ) { _, _ ->
+          chooseReplacement(itemKey)
+          true
+        }
+      }
       val removeText = getString(R.string.quick_settings_remove)
       ViewCompat.replaceAccessibilityAction(
         row,
@@ -459,6 +508,7 @@ abstract class ItemListFragment(xmlResId: Int) : TalkbackBaseFragment(xmlResId) 
         R.id.accessibility_custom_action_0,
         R.id.accessibility_custom_action_1,
         R.id.accessibility_custom_action_2,
+        R.id.accessibility_custom_action_3,
       )
   }
 }
