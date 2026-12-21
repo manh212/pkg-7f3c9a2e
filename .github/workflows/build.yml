@@ -51,6 +51,7 @@ jobs:
       application: ${{ steps.selection.outputs.application }}
       validation: ${{ steps.selection.outputs.validation }}
       shards: ${{ steps.selection.outputs.shards }}
+      plan_artifact_id: ${{ steps.plan_artifact.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -81,6 +82,7 @@ jobs:
           python3 -m unittest discover -s scripts/tests -p 'test_*.py' -v 2>&1 | tee "$RUNNER_TEMP/planner-tests.log"
 
       - uses: actions/upload-artifact@v7
+        id: plan_artifact
         with:
           name: test-plan
           path: test-plan.json
@@ -137,7 +139,7 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: test-plan
+          artifact-ids: ${{ needs.plan.outputs.plan_artifact_id }}
           path: ci-selection
 
       - name: Run repository checks
@@ -216,6 +218,7 @@ jobs:
       id-token: write
     outputs:
       vps_ready: ${{ steps.vps.outputs.ready }}
+      apk_artifact_id: ${{ steps.apk_artifact.outputs.artifact-id }}
     steps:
       # The full history gives the build number (commits since buildNumberBase in version.gradle) and the release notes.
       - uses: actions/checkout@v7
@@ -228,6 +231,10 @@ jobs:
           ready=$(python3 scripts/vps_ci.py ready)
           echo "ready=$ready" >> "$GITHUB_OUTPUT"
           echo "MERIDIAN_VPS_CI=$ready" >> "$GITHUB_ENV"
+          if [[ "$GITHUB_REF" == refs/heads/kich-hoat && ( "$GITHUB_EVENT_NAME" == push || "$GITHUB_EVENT_NAME" == workflow_dispatch ) && "$ready" != true ]]; then
+            echo "::error::VPS is not ready. Keep the previous release; retry after gateway and Store are ready."
+            exit 1
+          fi
 
       - uses: actions/setup-java@v6
         with:
@@ -526,6 +533,7 @@ jobs:
           done
 
       - uses: actions/upload-artifact@v7
+        id: apk_artifact
         with:
           name: apks
           path: |
@@ -765,7 +773,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
-          name: apks
+          artifact-ids: ${{ needs.build.outputs.apk_artifact_id }}
           path: apks
       - name: Verify signing identity and upload to VPS
         run: |
@@ -794,7 +802,7 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: apks
+          artifact-ids: ${{ needs.build.outputs.apk_artifact_id }}
           path: apks
 
       - name: Verify all feature packages are published
