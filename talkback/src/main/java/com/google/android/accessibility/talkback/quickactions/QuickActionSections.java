@@ -100,7 +100,6 @@ import com.google.android.accessibility.talkback.preference.base.VoiceFeatureVoi
 import com.google.android.accessibility.talkback.preference.base.VoiceProfileFragment;
 import com.google.android.accessibility.talkback.preference.base.VoiceProfilesFragment;
 import com.google.android.accessibility.talkback.quicksettings.QuickSettingsItemsFragment;
-import com.google.android.accessibility.talkback.screenrecognition.ScreenRecognitionSettingsFragment;
 import com.google.android.accessibility.talkback.screenrecognition.ScreenAssistantSettingsFragment;
 import com.google.android.accessibility.talkback.soundthemes.SoundThemes;
 import com.google.android.accessibility.talkback.soundthemes.SoundThemesFragment;
@@ -227,7 +226,6 @@ public final class QuickActionSections {
         ScreenAssistantSettingsFragment.class,
         CameraAssistantSettingsFragment.class,
         LiveScreenControlFragment.class,
-        ScreenRecognitionSettingsFragment.class,
         SubtitleSettingsFragment.class,
         OcrSettingsFragment.class);
     map(

@@ -138,4 +138,14 @@
   <string name="title_pref_reset_speech_audio_settings" translatable="false">Đặt lại cài đặt giọng nói và âm thanh</string>
   <string name="message_reset_speech_audio_settings" translatable="false">Đưa các cài đặt giọng đọc, âm thanh phản hồi, rung và bộ đệm âm thanh về mặc định? Dùng mục này khi Meridian bị mất tiếng hoặc đọc bất thường.</string>
   <string name="reset_speech_audio_settings_done" translatable="false">Đã đặt lại cài đặt giọng nói và âm thanh về mặc định</string>
+  <string name="title_pref_ai_services_provider" translatable="false">Nhà cung cấp AI</string>
+  <string name="title_pref_auto_image_and_icon_descriptions" translatable="false">Mô tả ảnh và biểu tượng tự động</string>
+  <string name="title_pref_subtitle_settings" translatable="false">Nhận dạng và dịch phụ đề</string>
+  <string name="title_pref_ai_mode" translatable="false">Chế độ AI</string>
+  <string name="title_pref_ai_online_group" translatable="false">AI trực tuyến</string>
+  <string name="title_pref_ai_provider_settings" translatable="false">Cài đặt nhà cung cấp</string>
+  <string name="title_pref_ai_offline_models" translatable="false">Mô hình AI trên máy</string>
+  <string name="title_pref_ai_offline_model_choose" translatable="false">Chọn mô hình</string>
+  <string name="title_pref_ai_offline_perf" translatable="false">Hiệu năng và tốc độ</string>
+  <string name="title_pref_online_assistant" translatable="false">Trợ lý trực tuyến</string>
 </resources>
