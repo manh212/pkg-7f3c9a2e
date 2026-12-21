@@ -2,6 +2,7 @@ package com.google.android.accessibility.talkback.appstore
 
 import android.app.Application
 import android.content.Context
+import android.provider.Settings
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -38,6 +39,11 @@ class LauncherPendingUpdateActivityTest {
       "meridian_launcher", "app", null, 5, "1.0.5", PluginManager.HOST_API_VERSION,
       "meridian_launcher-5.mpk", 200000, "a".repeat(64))))
 
+    Settings.Secure.putString(
+      context.contentResolver,
+      Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+      "${context.packageName}/com.google.android.marvin.talkback.TalkBackService",
+    )
     val controller = Robolectric.buildActivity(MeridianLauncherActivity::class.java).create().start().resume()
     try {
       val activity = controller.get()
@@ -48,6 +54,7 @@ class LauncherPendingUpdateActivityTest {
       assertEquals(activity.getString(R.string.title_pref_updates), (layout.getChildAt(1) as Button).text)
     } finally {
       controller.pause().stop().destroy()
+      Settings.Secure.putString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, "")
       PendingPluginUpdates.cancel(context, "meridian_launcher")
       root.deleteRecursively()
     }

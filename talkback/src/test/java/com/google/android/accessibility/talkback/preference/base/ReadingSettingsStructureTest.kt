@@ -76,6 +76,7 @@ class ReadingSettingsStructureTest {
         context.getString(R.string.pref_speak_roles_key),
         "pref_progress_bar_feedback",
         context.getString(R.string.pref_node_desc_order_key),
+        context.getString(R.string.pref_manage_labels_key),
       ),
       rowsOf(R.xml.settings_group_reading_item_info).map { it.first },
     )
@@ -120,7 +121,7 @@ class ReadingSettingsStructureTest {
     val main = rowsOf(R.xml.preferences)
     val calls = main.indexOfFirst { it.first == "pref_call_settings" }
     assertTrue(calls > 0)
-    assertEquals("TypingGroupFragment", main[calls - 1].second?.substringAfterLast('.'))
+    assertEquals("NotificationsFragment", main[calls - 1].second?.substringAfterLast('.'))
     assertEquals("CallSettingsFragment", main[calls].second?.substringAfterLast('.'))
 
     assertTrue(

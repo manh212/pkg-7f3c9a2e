@@ -31,5 +31,12 @@
         android:key="@string/pref_node_desc_order_key"
         android:persistent="false"
         android:title="@string/pref_node_desc_order_title" />
+    <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+        android:key="@string/pref_manage_labels_key"
+        android:title="@string/title_pref_manage_labels">
+      <intent
+          android:targetPackage="@string/app_id"
+          android:targetClass="com.google.android.accessibility.talkback.labeling.LabelManagerSummaryActivity" />
+    </com.google.android.accessibility.material.preference.AccessibilitySuitePreference>
   </com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory>
 </PreferenceScreen>

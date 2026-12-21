@@ -140,33 +140,29 @@ class TimerSettingsStructureTest {
       event = parser.next()
     }
 
-    assertEquals("pref_updates_screen", topLevel[0].first)
-    assertTrue(topLevel[0].second?.contains("UpdatesFragment") == true)
+    assertTrue(topLevel.any { it.first == "pref_updates_screen" && it.second?.contains("UpdatesFragment") == true })
     assertTrue(rowsOf(R.xml.call_preferences).any { it.second?.contains("InitialSetupFragment") == true })
     assertEquals(
       listOf(
-        "UpdatesFragment",
         "TextToSpeechSettingsFragment",
         "SpeechGroupFragment",
-        "NavigationGroupFragment",
-        "CommandsFragment",
-        "InputSettingsFragment",
-        "SelectorMenuFragment",
         "SoundAndVibrationFragment",
-        "NotificationsFragment",
+        "NavigationGroupFragment",
+        "InputSettingsFragment",
         "TypingGroupFragment",
+        "NotificationsFragment",
         "CallSettingsFragment",
         "ScreenInfoGroupFragment",
         "ToolsGroupFragment",
-        "SettingsProfilesFragment",
-        "AdvancedGroupFragment",
         "KeyboardStoreFragment",
+        "AdvancedGroupFragment",
+        "UpdatesFragment",
         "HelpCenterGroupFragment",
       ),
       topLevel.map { it.second?.substringAfterLast('.') },
     )
     assertTrue(topLevel.all { !it.second.isNullOrBlank() })
-    assertEquals(17, topLevel.size)
+    assertEquals(14, topLevel.size)
     assertEquals(
       "initial setup is reached through call settings",
       0,
@@ -215,12 +211,12 @@ class TimerSettingsStructureTest {
     assertEquals(
       listOf(
         "pref_category_group_advanced_key",
-        "pref_developer_version_code",
-        "pref_category_developer",
+        "pref_settings_profiles",
+        "pref_backup_reset_screen",
         "pref_meridian_wallpaper",
         "pref_resume_talkback",
-        "pref_backup_reset_screen",
-        "pref_manage_labels",
+        "pref_category_developer",
+        "pref_developer_version_code",
       ),
       rows.map { it.first },
     )

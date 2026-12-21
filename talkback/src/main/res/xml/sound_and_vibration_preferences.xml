@@ -1,31 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto">
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory android:key="@string/pref_category_group_sound_key">
     <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
         android:fragment="com.google.android.accessibility.talkback.preference.base.SoundFeedbackFragment"
         android:key="@string/pref_sound_feedback_screen_key"
         android:title="@string/title_pref_sound_feedback" />
     <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+        android:fragment="com.google.android.accessibility.talkback.preference.base.SoundDuckingFragment"
+        android:key="@string/pref_sound_ducking_screen_key"
+        android:title="@string/title_pref_sound_ducking" />
+    <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
         android:fragment="com.google.android.accessibility.talkback.preference.base.SoundOutputFragment"
         android:key="@string/pref_sound_output_screen_key"
         android:title="@string/title_pref_sound_output" />
-    <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
-        android:defaultValue="@bool/pref_use_audio_focus_default"
-        android:key="@string/pref_use_audio_focus_key"
-        android:title="@string/title_pref_use_audio_focus" />
-    <com.google.android.accessibility.material.preference.AccessibilitySeekBarPreference
-        android:defaultValue="30"
-        android:key="pref_audio_ducking_percent"
-        android:max="90"
-        android:title="@string/title_pref_audio_ducking_percent"
-        app:min="0"
-        app:seekBarIncrement="5"
-        app:showSeekBarValue="true" />
-    <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
-        android:defaultValue="@bool/pref_proximity_default"
-        android:key="@string/pref_proximity_key"
-        android:title="@string/title_pref_cover_proximity_sensor" />
     <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
         android:fragment="com.google.android.accessibility.talkback.soundthemes.SoundThemesFragment"
         android:key="pref_sound_themes"

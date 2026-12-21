@@ -28,6 +28,7 @@ class NavigationSettingsStructureTest {
       listOf(
         "pref_navigation_movement",
         "pref_touch_activation",
+        "pref_category_manage_selector_menu",
         "pref_smart_context_settings",
         "pref_direct_touch",
       ),
@@ -37,6 +38,7 @@ class NavigationSettingsStructureTest {
       listOf(
         "NavigationPrefFragment",
         "TouchActivationFragment",
+        "SelectorMenuFragment",
         "SmartContextGestureSettingsFragment",
         "DirectTouchFragment",
       ),

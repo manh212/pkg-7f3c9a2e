@@ -4,6 +4,10 @@
       android:key="pref_input_controls_category"
       android:title="@string/title_pref_input_settings">
     <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+        android:fragment="com.google.android.accessibility.talkback.commands.CommandsFragment"
+        android:key="pref_unified_commands_screen"
+        android:title="@string/title_pref_commands" />
+    <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
         android:fragment="com.google.android.accessibility.talkback.commands.InputGesturesSettingsFragment"
         android:key="pref_input_gestures_screen"
         android:title="@string/input_settings_category_gestures" />
