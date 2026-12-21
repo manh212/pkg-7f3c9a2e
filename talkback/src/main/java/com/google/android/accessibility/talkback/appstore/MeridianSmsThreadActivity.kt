@@ -16,17 +16,23 @@ import com.google.android.libraries.accessibility.utils.log.LogUtils
 class MeridianSmsThreadActivity : Activity() {
   private var delegate: PluginActivityDelegate? = null
   private var unregisterBackCallback: Runnable? = null
+  private var releaseReaderWatch: Runnable? = null
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     runCatching {
       setTaskDescription(ActivityManager.TaskDescription(getString(R.string.meridian_sms_title)))
     }
+    if (!MeridianReaderGate.checkStart(this, MeridianSmsIntegration.PLUGIN_ID)) {
+      finish()
+      return
+    }
     if (!MeridianSmsIntegration.isAvailable(this)) {
       MeridianSmsIntegration.syncSms(this)
       failAndFinish()
       return
     }
+    releaseReaderWatch = MeridianReaderGate.watchScreen(this, MeridianSmsIntegration.PLUGIN_ID)
     val created =
       runCatching {
         MeridianSmsIntegration.getHost(this)?.createThreadDelegate()?.also {
@@ -45,11 +51,13 @@ class MeridianSmsThreadActivity : Activity() {
 
   override fun onStart() {
     super.onStart()
+    if (!MeridianReaderGate.canResume(this, MeridianSmsIntegration.PLUGIN_ID)) return
     dispatch("onStart", finishOnFailure = true) { it.onStart() }
   }
 
   override fun onResume() {
     super.onResume()
+    if (!MeridianReaderGate.canResume(this, MeridianSmsIntegration.PLUGIN_ID)) return
     dispatch("onResume", finishOnFailure = true) { it.onResume() }
   }
 
@@ -64,6 +72,8 @@ class MeridianSmsThreadActivity : Activity() {
   }
 
   override fun onDestroy() {
+    releaseReaderWatch?.run()
+    releaseReaderWatch = null
     unregisterBackCallback?.run()
     unregisterBackCallback = null
     dispatch("onDestroy") { it.onDestroy() }

@@ -29,8 +29,7 @@
     <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
         android:fragment="com.google.android.accessibility.talkback.soundthemes.SoundThemesFragment"
         android:key="pref_sound_themes"
-        android:title="@string/title_pref_sound_themes"
-        android:summary="@string/summary_pref_sound_themes" />
+        android:title="@string/title_pref_sound_themes" />
     <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
         android:fragment="com.google.android.accessibility.talkback.individualfeedback.IndividualFeedbackFragment"
         android:key="pref_individual_feedback"

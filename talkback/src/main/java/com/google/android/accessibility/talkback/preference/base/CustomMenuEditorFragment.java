@@ -15,6 +15,7 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceScreen;
 import com.google.android.accessibility.talkback.R;
+import com.google.android.accessibility.talkback.preference.PreferencesActivityUtils;
 import com.google.android.accessibility.talkback.gesture.CustomMenus;
 import com.google.android.accessibility.utils.widget.KeyboardSafeEditText;
 import java.util.ArrayList;
@@ -243,10 +244,19 @@ public final class CustomMenuEditorFragment extends TalkbackBaseFragment {
     new AlertDialog.Builder(context)
         .setTitle(menu.items.get(index).label)
         .setItems(options, (dialog, option) -> {
-          if (option == 0) CustomMenus.moveItem(context, menuId, index, -1);
-          if (option == 1) CustomMenus.moveItem(context, menuId, index, 1);
+          if (option == 0) {
+            CustomMenus.moveItem(context, menuId, index, -1);
+            PreferencesActivityUtils.announceText(R.string.custom_menu_move_up, context);
+          }
+          if (option == 1) {
+            CustomMenus.moveItem(context, menuId, index, 1);
+            PreferencesActivityUtils.announceText(R.string.custom_menu_move_down, context);
+          }
           if (option == 2) { chooseAction(index); return; }
-          if (option == 3) CustomMenus.removeItem(context, menuId, index);
+          if (option == 3) {
+            CustomMenus.removeItem(context, menuId, index);
+            PreferencesActivityUtils.announceText(R.string.granular_editing_deleted, context);
+          }
           refresh();
         })
         .setNegativeButton(android.R.string.cancel, null)
@@ -281,6 +291,7 @@ public final class CustomMenuEditorFragment extends TalkbackBaseFragment {
             return;
           }
           if (CustomMenus.rename(context, menuId, name)) {
+            PreferencesActivityUtils.announceText(R.string.notification_saved, context);
             dialog.dismiss();
             refresh();
           }
@@ -293,7 +304,9 @@ public final class CustomMenuEditorFragment extends TalkbackBaseFragment {
         .setTitle(R.string.custom_menu_delete)
         .setMessage(R.string.custom_menu_delete_confirm)
         .setPositiveButton(android.R.string.ok, (dialog, which) -> {
-          CustomMenus.delete(requireContext(), menuId);
+          Context ctx = requireContext();
+          CustomMenus.delete(ctx, menuId);
+          PreferencesActivityUtils.announceText(R.string.granular_editing_deleted, ctx);
           requireActivity().getOnBackPressedDispatcher().onBackPressed();
         })
         .setNegativeButton(android.R.string.cancel, null)

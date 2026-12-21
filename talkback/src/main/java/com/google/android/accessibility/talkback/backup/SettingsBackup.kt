@@ -592,18 +592,14 @@ object SettingsBackup {
         ioExecutor.execute {
           val (installedCount, totalCount) =
             reinstallMissingPlugins(appContext, missingPlugins.map { it.first }, backupJson)
-          mainHandler.post {
-            Toast.makeText(
-                appContext,
-                appContext.getString(
-                  R.string.backup_reinstall_plugins_done,
-                  installedCount,
-                  totalCount,
-                ),
-                Toast.LENGTH_LONG,
-              )
-              .show()
-          }
+          com.google.android.accessibility.talkback.preference.PreferencesActivityUtils.announceText(
+            appContext.getString(
+              R.string.backup_reinstall_plugins_done,
+              installedCount,
+              totalCount,
+            ),
+            appContext,
+          )
         }
       }
       .setNegativeButton(R.string.backup_reinstall_plugins_no, null)
@@ -2545,14 +2541,11 @@ object SettingsBackup {
   }
 
   private fun toast(context: Context, @StringRes message: Int, arg: String? = null) {
-    Handler(Looper.getMainLooper()).post {
-      Toast.makeText(
-          context,
-          if (arg == null) context.getString(message) else context.getString(message, arg),
-          Toast.LENGTH_LONG,
-        )
-        .show()
-    }
+    val text = if (arg == null) context.getString(message) else context.getString(message, arg)
+    com.google.android.accessibility.talkback.preference.PreferencesActivityUtils.announceText(
+      text,
+      context,
+    )
   }
   private fun hasPermission(context: Context, permission: String): Boolean =
     ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED

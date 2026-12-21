@@ -4,7 +4,6 @@
   <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
       android:defaultValue="true"
       android:key="pref_volume_keys_managed"
-      android:summary="@string/volume_keys_managed_summary"
       android:title="@string/volume_keys_managed_title" />
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
       android:dependency="pref_volume_keys_managed"
@@ -49,12 +48,10 @@
     <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
         android:defaultValue="@bool/pref_volume_keys_adjust_sliders_default"
         android:key="@string/pref_volume_keys_adjust_sliders_key"
-        android:summary="@string/summary_pref_volume_keys_adjust_sliders"
         android:title="@string/title_pref_volume_keys_adjust_sliders" />
     <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
         android:defaultValue="@bool/pref_volume_keys_move_cursor_default"
         android:key="@string/pref_volume_keys_move_cursor_key"
-        android:summary="@string/summary_pref_volume_keys_move_cursor"
         android:title="@string/title_pref_volume_keys_move_cursor" />
   </com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory>
 </PreferenceScreen>

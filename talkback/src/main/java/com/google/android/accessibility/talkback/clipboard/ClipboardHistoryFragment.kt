@@ -25,6 +25,7 @@ import androidx.preference.Preference
 import androidx.preference.PreferenceGroup
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.notifications.NotificationCodeFragment
+import com.google.android.accessibility.talkback.preference.PreferencesActivityUtils
 import com.google.android.accessibility.talkback.preference.TalkBackPreferencesActivity
 import com.google.android.accessibility.talkback.preference.base.PreferenceCustomActions
 import com.google.android.accessibility.talkback.shizuku.ShizukuClipboard
@@ -65,6 +66,10 @@ class ClipboardHistoryFragment : NotificationCodeFragment(R.string.title_clipboa
       .setMessage(getString(R.string.clipboard_history_confirm_delete_selected, count))
       .setPositiveButton(R.string.clipboard_history_delete_selected) { _, _ ->
         ClipboardHistory.removeAll(selected.toList())
+        PreferencesActivityUtils.announceText(
+          getString(R.string.clipboard_history_deleted_count, count),
+          requireContext(),
+        )
         exitSelection()
       }
       .setNegativeButton(android.R.string.cancel, null)
@@ -77,6 +82,7 @@ class ClipboardHistoryFragment : NotificationCodeFragment(R.string.title_clipboa
       when {
         updated.isBlank() -> getString(R.string.favorites_text_required)
         ClipboardHistory.replace(original, updated) -> {
+          PreferencesActivityUtils.announceText(R.string.text_collection_edited, requireContext())
           rebuild()
           null
         }
@@ -164,13 +170,16 @@ class ClipboardHistoryFragment : NotificationCodeFragment(R.string.title_clipboa
           actions = {
             listOf(
               PreferenceCustomActions.Entry(getString(R.string.clipboard_history_copy)) {
-                ClipboardUtils.copyToClipboard(context, text)
+                if (ClipboardUtils.copyToClipboard(context, text)) {
+                  PreferencesActivityUtils.announceText(R.string.item_details_copied, context)
+                }
               },
               PreferenceCustomActions.Entry(getString(R.string.text_collection_edit)) {
                 editEntry(text)
               },
               PreferenceCustomActions.Entry(getString(R.string.notification_remove)) {
                 ClipboardHistory.remove(text)
+                PreferencesActivityUtils.announceText(R.string.clipboard_history_deleted, context)
               },
               PreferenceCustomActions.Entry(getString(R.string.clipboard_history_select_multiple)) {
                 beginSelection(text)
@@ -178,12 +187,17 @@ class ClipboardHistoryFragment : NotificationCodeFragment(R.string.title_clipboa
             )
           },
         ) {
-          ClipboardUtils.copyToClipboard(context, text)
+          if (ClipboardUtils.copyToClipboard(context, text)) {
+            PreferencesActivityUtils.announceText(R.string.item_details_copied, context)
+          }
         }
       }
     }
     if (!multiSelection) {
-      screen.action(getString(R.string.clipboard_history_clear)) { ClipboardHistory.clear() }
+      screen.action(getString(R.string.clipboard_history_clear)) {
+        ClipboardHistory.clear()
+        PreferencesActivityUtils.announceText(R.string.clipboard_history_cleared, context)
+      }
     }
   }
 

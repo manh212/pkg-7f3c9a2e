@@ -18,6 +18,5 @@
   <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
       android:defaultValue="true"
       android:title="@string/title_pref_always_interrupt_speech"
-      android:summary="@string/summary_pref_always_interrupt_speech"
       android:key="pref_always_interrupt_speech" />
 </PreferenceScreen>

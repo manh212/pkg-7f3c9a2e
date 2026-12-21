@@ -235,7 +235,6 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
     cloneVoicePref = new AccessibilitySuitePreference(context);
     cloneVoicePref.setKey("ai_voice_clone_action");
     cloneVoicePref.setTitle(R.string.ai_tts_clone_title);
-    cloneVoicePref.setSummary(R.string.ai_tts_clone_summary);
     cloneVoicePref.setPersistent(false);
     cloneVoicePref.setIconSpaceReserved(false);
     cloneVoicePref.setVisible(false);

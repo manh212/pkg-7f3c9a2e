@@ -133,7 +133,7 @@ class CallSettingsFragment : TalkbackBaseFragment(R.xml.call_preferences) {
     val command = SpeakerphoneSettings.grantCommand(context)
     pref.isEnabled = granted || ShizukuGrants.isReady()
     pref.summary =
-      if (granted) getString(R.string.summary_pref_speakerphone_away_from_ear)
+      if (granted) null
       else getString(R.string.summary_pref_speakerphone_needs_permission, command)
     if (pref is CommandSwitchPreference) {
       pref.command = if (granted) null else command

@@ -14,6 +14,10 @@ import com.google.android.libraries.accessibility.utils.log.LogUtils
 class MeridianLauncherPinShortcutActivity : Activity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    if (!MeridianReaderGate.checkStart(this, MeridianLauncherIntegration.PLUGIN_ID)) {
+      finish()
+      return
+    }
     val shortcut = runCatching {
       if (intent.action != LauncherApps.ACTION_CONFIRM_PIN_SHORTCUT) return@runCatching null
       getSystemService(LauncherApps::class.java)?.getPinItemRequest(intent)?.takeIf {

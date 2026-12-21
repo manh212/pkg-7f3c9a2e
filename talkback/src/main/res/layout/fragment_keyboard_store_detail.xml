@@ -136,77 +136,64 @@
             android:background="@color/store_card_stroke"
             android:importantForAccessibility="no" />
 
-        <TextView
-            android:id="@+id/detail_changelog_heading"
+        <LinearLayout
+            android:id="@+id/detail_about_group"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/keyboard_store_changelog_heading"
-            android:textColor="@color/store_text_primary"
-            android:textSize="17sp"
-            android:textStyle="bold"
-            android:visibility="gone" />
+            android:focusable="true"
+            android:orientation="vertical"
+            android:screenReaderFocusable="true">
 
-        <TextView
-            android:id="@+id/detail_changelog"
+            <TextView
+                android:id="@+id/detail_about_heading"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:importantForAccessibility="no"
+                android:text="@string/keyboard_store_about_heading"
+                android:textColor="@color/store_text_primary"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/detail_description"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:importantForAccessibility="no"
+                android:lineSpacingExtra="4dp"
+                android:textColor="@color/store_text_primary"
+                android:textSize="15sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/detail_changelog_group"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:layout_marginBottom="20dp"
-            android:lineSpacingExtra="4dp"
-            android:textColor="@color/store_text_secondary"
-            android:textSize="14sp"
-            android:visibility="gone" />
-
-        <TextView
-            android:id="@+id/detail_about_heading"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/keyboard_store_about_heading"
-            android:textColor="@color/store_text_primary"
-            android:textSize="17sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/detail_description"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:lineSpacingExtra="4dp"
-            android:textColor="@color/store_text_primary"
-            android:textSize="15sp" />
-
-        <TextView
-            android:id="@+id/detail_highlights_heading"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:text="@string/keyboard_store_highlights_heading"
-            android:textColor="@color/store_text_primary"
-            android:textSize="17sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/detail_highlights"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:lineSpacingExtra="5dp"
-            android:textColor="@color/store_text_secondary"
-            android:textSize="14sp" />
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
             android:layout_marginTop="24dp"
-            android:layout_marginBottom="16dp"
-            android:background="@color/store_card_stroke"
-            android:importantForAccessibility="no" />
+            android:focusable="true"
+            android:orientation="vertical"
+            android:screenReaderFocusable="true"
+            android:visibility="gone">
 
-        <TextView
-            android:id="@+id/detail_info_footer"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:textColor="@color/store_text_secondary"
-            android:textSize="13sp" />
+            <TextView
+                android:id="@+id/detail_changelog_heading"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:importantForAccessibility="no"
+                android:text="@string/keyboard_store_changelog_heading"
+                android:textColor="@color/store_text_primary"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/detail_changelog"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:importantForAccessibility="no"
+                android:lineSpacingExtra="4dp"
+                android:textColor="@color/store_text_secondary"
+                android:textSize="14sp" />
+        </LinearLayout>
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>

@@ -3,6 +3,5 @@
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
       android:fragment="com.google.android.accessibility.talkback.monitor.FullScreenMonitorSettingsFragment"
       android:key="pref_full_screen_monitor"
-      android:summary="@string/full_screen_monitor_summary"
       android:title="@string/full_screen_monitor_title" />
 </PreferenceScreen>

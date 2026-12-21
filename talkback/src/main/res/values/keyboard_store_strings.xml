@@ -59,20 +59,20 @@
     <string name="keyboard_store_done_removed">Đã gỡ %1$s</string>
 
     <string name="keyboard_store_meta_version_update">v%1$d → %2$s</string>
-    <string name="keyboard_store_changelog_heading">Có gì mới</string>
+    <string name="keyboard_store_changelog_heading">Tính năng mới trong bản cập nhật này</string>
     <string name="keyboard_store_about_heading">Giới thiệu ứng dụng</string>
     <string name="keyboard_store_highlights_heading">Tính năng nổi bật</string>
     <string name="keyboard_store_info_footer">Yêu cầu Android 9 trở lên • Mã gói: %1$s</string>
 
-    <string name="keyboard_store_vi_tagline">Bàn phím tiếng Việt tối ưu cho người khiếm thị với Telex/VNI, đọc phím nhạy và kiểm tra chính tả ngoại tuyến.</string>
-    <string name="keyboard_store_vi_description">Bàn phím tiếng Việt Meridian được xây dựng riêng cho người dùng trình đọc màn hình, hỗ trợ gõ tiếng Việt theo kiểu Telex, VNI và Telex kiểu máy tính với độ trễ thấp. Ứng dụng tích hợp đầy đủ bố cục chữ cái, hàng số, hơn 110 ký tự đặc biệt, kiểm tra chính tả và gợi ý từ hoàn toàn ngoại tuyến ngay trên máy.</string>
+    <string name="keyboard_store_vi_tagline">Gõ tiếng Việt Telex, VNI, gõ tắt và sửa chính tả ngoại tuyến.</string>
+    <string name="keyboard_store_vi_description">Hỗ trợ Telex, VNI và Telex máy tính với chế độ gõ trực tiếp, nhấc tay để nhập hoặc chạm đúp. Tùy chỉnh chiều cao, khoảng cách phím, hàng số, âm thanh phím và từ gõ tắt. Tích hợp sửa chính tả ngoại tuyến, vuốt phím cách di chuyển con trỏ và nút nhập giọng nói. Hoạt động ngoại tuyến; bật trong Cài đặt bàn phím sau khi cài.</string>
     <string name="keyboard_store_vi_highlights">• Gõ tiếng Việt Telex, VNI và Telex kiểu máy tính mượt mà, hỗ trợ tự động viết hoa và thêm dấu cách sau dấu câu.
 • Tương thích tốt với chế độ gõ trực tiếp không cần chạm đúp, nhấc tay để nhập và chạm đúp truyền thống.
 • Vuốt trên phím cách để di chuyển con trỏ chính xác, nhấn đúp hoặc giữ phím Enter để gửi nhanh trong Zalo, Messenger, Telegram.
 • Hỗ trợ cử chỉ hai ngón trên bàn phím, kiểm tra chính tả ngoại tuyến và chọn hồ sơ giọng đọc cùng âm thanh phím bấm riêng.</string>
 
-    <string name="keyboard_store_braille_tagline">Bàn phím chữ nổi 6 chấm và 8 chấm ngay trên màn hình cảm ứng, hỗ trợ bảng chữ nổi tiếng Việt.</string>
-    <string name="keyboard_store_braille_description">Bàn phím chữ nổi Meridian cho phép nhập văn bản trực tiếp bằng các tổ hợp chấm chữ nổi ngay trên màn hình cảm ứng mà không cần thiết bị phần cứng ngoài. Ứng dụng hỗ trợ cả hai tư thế đặt máy trên bàn và xoay màn hình ra ngoài, tự động căn chỉnh vị trí các chấm theo bàn tay người dùng với phản hồi tức thì.</string>
+    <string name="keyboard_store_braille_tagline">Gõ chữ nổi 6 chấm, 8 chấm, tốc ký và ký hiệu nhạc, toán trên màn hình cảm ứng.</string>
+    <string name="keyboard_store_braille_description">Nhập chữ nổi 6 chấm, 8 chấm, tiếng Việt, tốc ký cấp 2–3, nhạc lý, toán học và biểu tượng cảm xúc ngay trên màn hình cảm ứng. Hỗ trợ đặt máy trên bàn hoặc xoay màn hình ra ngoài, tùy chỉnh vị trí từng chấm, bán kính chạm, thời gian giữ và chế độ luyện tập. Hoạt động ngoại tuyến; bật trong Cài đặt bàn phím của Android sau khi cài.</string>
     <string name="keyboard_store_braille_highlights">• Hỗ trợ đầy đủ chữ nổi 6 chấm, 8 chấm và bảng mã chữ nổi tiếng Việt.
 • Tự động hiệu chỉnh vị trí các chấm theo kích thước tay và tư thế cầm máy.
 • Cử chỉ vuốt nhanh để cách, xóa ký tự, xóa từ, xuống dòng, chuyển ngôn ngữ và gửi văn bản.

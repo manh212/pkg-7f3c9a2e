@@ -20,6 +20,7 @@ import android.app.Activity;
 import android.content.BroadcastReceiver;
 import android.content.ContentProvider;
 import android.app.Service;
+import android.content.Context;
 import android.content.Intent;
 import android.inputmethodservice.InputMethodService;
 import android.os.Build;
@@ -45,7 +46,12 @@ public class PluginAppComponentFactory extends CoreComponentFactory {
   public Service instantiateService(
       @NonNull ClassLoader cl, @NonNull String className, @Nullable Intent intent)
       throws InstantiationException, IllegalAccessException, ClassNotFoundException {
-    if (PluginManager.pluginIdForClass(className) != null) {
+    String pluginId = PluginManager.pluginIdForClass(className);
+    if (pluginId != null) {
+      Context app = PluginManager.applicationContext();
+      if (app != null && !MeridianReaderGate.canStart(app, pluginId)) {
+        return new UnavailableInputMethodService();
+      }
       Class<?> loaded = PluginManager.loadClassOrNull(className);
       if (loaded != null && Service.class.isAssignableFrom(loaded)) {
         try {
@@ -65,7 +71,12 @@ public class PluginAppComponentFactory extends CoreComponentFactory {
   public Activity instantiateActivity(
       @NonNull ClassLoader cl, @NonNull String className, @Nullable Intent intent)
       throws InstantiationException, IllegalAccessException, ClassNotFoundException {
-    if (PluginManager.pluginIdForClass(className) != null) {
+    String pluginId = PluginManager.pluginIdForClass(className);
+    if (pluginId != null) {
+      Context app = PluginManager.applicationContext();
+      if (app != null && !MeridianReaderGate.checkStart(app, pluginId)) {
+        return new UnavailablePluginActivity();
+      }
       Class<?> loaded = PluginManager.loadClassOrNull(className);
       if (loaded != null && Activity.class.isAssignableFrom(loaded)) {
         try {
@@ -85,7 +96,15 @@ public class PluginAppComponentFactory extends CoreComponentFactory {
   public BroadcastReceiver instantiateReceiver(
       @NonNull ClassLoader cl, @NonNull String className, @Nullable Intent intent)
       throws InstantiationException, IllegalAccessException, ClassNotFoundException {
-    if (PluginManager.pluginIdForClass(className) != null) {
+    String pluginId = PluginManager.pluginIdForClass(className);
+    if (pluginId != null) {
+      Context app = PluginManager.applicationContext();
+      if (app != null && !MeridianReaderGate.canStart(app, pluginId)) {
+        return new BroadcastReceiver() {
+          @Override
+          public void onReceive(android.content.Context context, Intent i) {}
+        };
+      }
       Class<?> loaded = PluginManager.loadClassOrNull(className);
       if (loaded != null && BroadcastReceiver.class.isAssignableFrom(loaded)) {
         try {

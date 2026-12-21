@@ -35,12 +35,10 @@
     <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
         android:fragment="com.google.android.accessibility.talkback.commands.GestureProfilesFragment"
         android:key="pref_gesture_profiles_screen"
-        android:summary="@string/input_settings_profiles_summary"
         android:title="@string/title_pref_gesture_profiles" />
     <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
         android:fragment="com.google.android.accessibility.talkback.commands.AppGesturesFragment"
         android:key="pref_app_gestures_screen"
-        android:summary="@string/input_settings_app_gestures_summary"
         android:title="@string/title_pref_app_gestures" />
   </com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory>
 </PreferenceScreen>

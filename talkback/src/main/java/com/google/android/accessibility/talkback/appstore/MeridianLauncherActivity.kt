@@ -19,6 +19,7 @@ import android.os.Looper
 import android.os.Message
 import android.os.Messenger
 import android.os.ResultReceiver
+import android.provider.Settings
 import android.view.KeyEvent
 import android.widget.Toast
 import android.widget.Button
@@ -51,6 +52,8 @@ class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost, Meridia
   )
 
   private var waitingForPackage = false
+  private var blockedForReader = false
+  private var releaseReaderWatch: Runnable? = null
   private val checkPendingPackage = object : Runnable {
     override fun run() {
       if (isFinishing || isDestroyed || !waitingForPackage) return
@@ -386,6 +389,31 @@ class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost, Meridia
       finish()
       return
     }
+    if (!MeridianReaderGate.isEnabled(this)) {
+      blockedForReader = true
+      MeridianReaderGate.check(this)
+      setContentView(LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        val padding = (24 * resources.displayMetrics.density).toInt()
+        setPadding(padding, padding, padding, padding)
+        addView(TextView(this@MeridianLauncherActivity).apply {
+          text = MeridianReaderGate.DISABLED_MESSAGE
+        })
+        addView(Button(this@MeridianLauncherActivity).apply {
+          text = getString(R.string.talkback_preferences_title)
+          setOnClickListener {
+            runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+          }
+        })
+      })
+      return
+    }
+    releaseReaderWatch = MeridianReaderGate.watch(this) {
+      if (!isFinishing && !isDestroyed) {
+        MeridianReaderGate.check(this)
+        recreate()
+      }
+    }
     if (PendingPluginUpdates.isAwaiting(this, MeridianLauncherIntegration.PLUGIN_ID)) {
       waitingForPackage = true
       setContentView(LinearLayout(this).apply {
@@ -452,6 +480,7 @@ class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost, Meridia
 
   override fun onStart() {
     super.onStart()
+    if (blockedForReader) return
     bindRuntimeService()
     if (waitingForPackage) {
       mainHandler.removeCallbacks(checkPendingPackage)
@@ -461,6 +490,15 @@ class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost, Meridia
 
   override fun onResume() {
     super.onResume()
+    if (blockedForReader) {
+      if (MeridianReaderGate.isEnabled(this)) recreate()
+      return
+    }
+    if (!MeridianReaderGate.isEnabled(this)) {
+      MeridianReaderGate.check(this)
+      recreate()
+      return
+    }
     if (reloadUpdatedPackage()) return
     resumedWhileKeyguardLocked =
       getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
@@ -485,6 +523,8 @@ class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost, Meridia
   }
 
   override fun onDestroy() {
+    releaseReaderWatch?.run()
+    releaseReaderWatch = null
     mainHandler.removeCallbacks(checkPendingPackage)
     mainHandler.removeCallbacks(deferredBindRunnable)
     if (prepareUpdateReceiverRegistered) {

@@ -1174,10 +1174,6 @@ public class GestureShortcutMapping implements GestureShortcutProvider {
 
         String keyId = getPrefKeyWithGestureSet(context.getString(gesture.keyId), index);
         String action = prefs.getString(keyId, context.getString(gesture.defaultActionId));
-        // When the debug log is on, override a gesture to dump node-tree to logs.
-        if ((gesture == TalkBackGesture.FOUR_FINGER_SINGLE_TAP) && LogUtils.isEnabled()) {
-          action = context.getString(R.string.shortcut_value_print_node_tree);
-        }
 
         GestureCollector gestureCollector;
         if (actionToGestureMap.containsKey(action)) {

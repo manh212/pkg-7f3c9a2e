@@ -315,7 +315,10 @@ class SoundThemesFragment : TalkbackBaseFragment() {
     val activity = requireActivity()
     executor.execute {
       val message = SoundThemeExport.message(context, prefs, id, uri)
-      activity.runOnUiThread { if (isAdded) showMessage(message) }
+      activity.runOnUiThread {
+        if (isAdded) showMessage(message)
+        else com.google.android.accessibility.talkback.preference.PreferencesActivityUtils.announceText(message, context)
+      }
     }
   }
 

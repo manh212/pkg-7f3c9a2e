@@ -16,7 +16,6 @@
     <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
         android:defaultValue="false"
         android:key="pref_notification_detect_language"
-        android:summary="@string/notification_detect_language_summary"
         android:title="@string/notification_detect_language_title" />
     <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
         android:defaultValue="true"

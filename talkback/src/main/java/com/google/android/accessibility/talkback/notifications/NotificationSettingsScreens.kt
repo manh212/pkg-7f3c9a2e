@@ -310,7 +310,6 @@ abstract class NotificationXmlFragment(@XmlRes xml: Int, @StringRes private val 
   private fun updateAccess() {
     val access = findPreference<Preference>(KEY_ACCESS) ?: return
     access.isVisible = !NotificationList.isAccessGranted(requireContext())
-    access.summary = getString(R.string.notification_access_summary)
   }
 
   companion object {

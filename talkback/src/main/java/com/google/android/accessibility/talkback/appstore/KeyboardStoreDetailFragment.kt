@@ -34,12 +34,10 @@ class KeyboardStoreDetailFragment : Fragment() {
   private lateinit var secondaryButton: MaterialButton
   private lateinit var removeButton: MaterialButton
 
-  private lateinit var changelogHeading: TextView
-  private lateinit var changelogView: TextView
+  private lateinit var aboutGroup: LinearLayout
   private lateinit var descriptionView: TextView
-  private lateinit var highlightsHeading: TextView
-  private lateinit var highlightsView: TextView
-  private lateinit var infoFooterView: TextView
+  private lateinit var changelogGroup: LinearLayout
+  private lateinit var changelogView: TextView
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
@@ -70,23 +68,17 @@ class KeyboardStoreDetailFragment : Fragment() {
     secondaryButton = view.findViewById(R.id.detail_secondary_button)
     removeButton = view.findViewById(R.id.detail_remove_button)
 
-    changelogHeading = view.findViewById(R.id.detail_changelog_heading)
-    changelogView = view.findViewById(R.id.detail_changelog)
+    aboutGroup = view.findViewById(R.id.detail_about_group)
     descriptionView = view.findViewById(R.id.detail_description)
-    highlightsHeading = view.findViewById(R.id.detail_highlights_heading)
-    highlightsView = view.findViewById(R.id.detail_highlights)
-    infoFooterView = view.findViewById(R.id.detail_info_footer)
+    changelogGroup = view.findViewById(R.id.detail_changelog_group)
+    changelogView = view.findViewById(R.id.detail_changelog)
 
     ViewCompat.setAccessibilityHeading(titleView, true)
-    ViewCompat.setAccessibilityHeading(changelogHeading, true)
-    ViewCompat.setAccessibilityHeading(view.findViewById(R.id.detail_about_heading), true)
-    ViewCompat.setAccessibilityHeading(highlightsHeading, true)
 
     val mod = module
     val iconRes =
       mod?.let { KeyboardStoreMeta.infoFor(it).iconRes } ?: R.drawable.ic_store_tab_available
     iconView.setImageResource(iconRes)
-    infoFooterView.text = getString(R.string.keyboard_store_info_footer, pluginId)
 
     KeyboardStore.state.observe(viewLifecycleOwner) { render(it) }
   }
@@ -120,23 +112,23 @@ class KeyboardStoreDetailFragment : Fragment() {
     activity?.title = appName
     view?.let { ViewCompat.setAccessibilityPaneTitle(it, appName) }
 
-    descriptionView.text =
+    val descriptionText =
       release?.description
         ?: info?.let { getString(it.descriptionRes) }
         ?: release?.summary
         ?: getString(R.string.keyboard_store_plugin_default_tagline)
+    descriptionView.text = descriptionText
+    aboutGroup.contentDescription =
+      "${getString(R.string.keyboard_store_about_heading)}\n$descriptionText"
 
-    val highlightsText = release?.highlights ?: info?.let { getString(it.highlightsRes) }.orEmpty()
-    highlightsView.text = highlightsText
-    val showHighlights = highlightsText.isNotBlank()
-    highlightsHeading.visibility = if (showHighlights) View.VISIBLE else View.GONE
-    highlightsView.visibility = if (showHighlights) View.VISIBLE else View.GONE
-
-    val changelogText = release?.changelog
-    val showChangelog = !changelogText.isNullOrBlank()
-    changelogHeading.visibility = if (showChangelog) View.VISIBLE else View.GONE
-    changelogView.visibility = if (showChangelog) View.VISIBLE else View.GONE
-    if (showChangelog) changelogView.text = changelogText
+    val changelogText = release?.changelog?.trim().orEmpty()
+    val showChangelog = changelogText.isNotEmpty()
+    changelogGroup.visibility = if (showChangelog) View.VISIBLE else View.GONE
+    if (showChangelog) {
+      changelogView.text = changelogText
+      changelogGroup.contentDescription =
+        "${getString(R.string.keyboard_store_changelog_heading)}\n$changelogText"
+    }
 
     val (statusText, _) = KeyboardStoreMeta.statusForPlugin(context, pluginId, mod, state)
     val metaParts = mutableListOf<String>()

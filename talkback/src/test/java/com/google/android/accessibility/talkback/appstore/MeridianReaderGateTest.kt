@@ -45,13 +45,18 @@ class MeridianReaderGateTest {
     assertFalse(MeridianReaderGate.isEnabled(app))
   }
 
-  @Test fun roleHandlersManagementAndUnrelatedAppsStayReachable() {
+  @Test fun allStoreAppsRequireReaderWhenDisabled() {
     setReaders("other.pkg/.Reader")
-    for (id in optional) assertFalse(id, MeridianReaderGate.canStart(app, id))
-    for (id in listOf("meridian_sms", "meridian_phone", "meridian_launcher", "meridian_file_manager",
-        "meridian_recorder", "vnspeak_tts", "vietnamese_keyboard", "braille_keyboard", "other.pkg")) {
-      assertTrue(id, MeridianReaderGate.canStart(app, id))
+    for (id in optional) {
+      assertFalse(id, MeridianReaderGate.canStart(app, id))
+      assertTrue(id, MeridianReaderGate.closeOnDisable(id))
     }
+    for (id in listOf("meridian_sms", "meridian_phone", "meridian_launcher", "meridian_file_manager",
+        "meridian_recorder", "vnspeak_tts", "vietnamese_keyboard", "braille_keyboard", "any_future_app")) {
+      assertFalse(id, MeridianReaderGate.canStart(app, id))
+      assertTrue(id, MeridianReaderGate.closeOnDisable(id))
+    }
+    assertEquals("Vui lòng bật trình đọc màn hình để sử dụng ứng dụng này.", MeridianReaderGate.DISABLED_MESSAGE)
   }
 
   @Test fun stopCanNeverToggleANewRecording() {

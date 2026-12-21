@@ -10,16 +10,13 @@
   <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
       android:defaultValue="false"
       android:key="pref_extended_three_finger_gestures"
-      android:summary="@string/extended_3finger_gestures_summary"
       android:title="@string/extended_3finger_gestures_title" />
   <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
       android:defaultValue="false"
       android:key="pref_extended_four_finger_gestures"
-      android:summary="@string/extended_4finger_gestures_summary"
       android:title="@string/extended_4finger_gestures_title" />
   <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
       android:defaultValue="true"
       android:key="@string/pref_two_finger_rotation_key"
-      android:summary="@string/two_finger_rotation_summary"
       android:title="@string/two_finger_rotation_title" />
 </PreferenceScreen>

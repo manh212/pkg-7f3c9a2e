@@ -75,7 +75,6 @@ class NotificationsFragment : TalkbackBaseFragment(R.xml.notification_preference
   private fun updateAccess() {
     val access = findPreference<Preference>(NotificationXmlFragment.KEY_ACCESS) ?: return
     access.isVisible = !NotificationList.isAccessGranted(requireContext())
-    access.summary = getString(R.string.notification_access_summary)
   }
 
   private fun updateAppsSummary() {

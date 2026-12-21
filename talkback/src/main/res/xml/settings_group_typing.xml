@@ -34,8 +34,4 @@
         android:key="@string/pref_physical_keyboard_key"
         android:title="@string/title_pref_physical_keyboard" />
   </com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory>
-  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-      android:persistent="false"
-      android:selectable="false"
-      android:summary="@string/typing_fast_tip_note" />
 </PreferenceScreen>

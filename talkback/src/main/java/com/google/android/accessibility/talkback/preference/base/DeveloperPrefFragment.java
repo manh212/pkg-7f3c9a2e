@@ -37,6 +37,7 @@ import androidx.preference.Preference;
 import androidx.preference.Preference.OnPreferenceChangeListener;
 import androidx.preference.TwoStatePreference;
 import com.google.android.accessibility.talkback.R;
+import com.google.android.accessibility.talkback.preference.PreferencesActivityUtils;
 import com.google.android.accessibility.talkback.TalkBackService;
 import com.google.android.accessibility.talkback.flags.FeatureFlagReader;
 import com.google.android.accessibility.talkback.report.LatencyMeasurementSession;
@@ -104,6 +105,7 @@ public class DeveloperPrefFragment extends TalkbackBaseFragment {
       recalibrateAudioPref.setOnPreferenceClickListener(preference -> {
         LowLatencyAudio.recalibrateAudioPathNow(requireContext());
         updateAudioProfileSummary(audioProfilePref);
+        PreferencesActivityUtils.announceText(R.string.notification_saved, requireContext());
         return true;
       });
     }
@@ -287,8 +289,7 @@ public class DeveloperPrefFragment extends TalkbackBaseFragment {
                 clipboard.setPrimaryClip(
                     ClipData.newPlainText(
                         getString(R.string.title_latency_session_results), report));
-                Toast.makeText(context, R.string.message_diagnostics_copied, Toast.LENGTH_SHORT)
-                    .show();
+                PreferencesActivityUtils.announceText(R.string.message_diagnostics_copied, context);
               }
             })
         .setPositiveButton(android.R.string.ok, null)

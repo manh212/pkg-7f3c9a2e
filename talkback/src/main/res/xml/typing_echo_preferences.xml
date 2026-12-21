@@ -26,6 +26,5 @@
   <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
       android:defaultValue="@bool/pref_cache_keyboard_keys_default"
       android:title="@string/title_pref_cache_keyboard_keys"
-      android:summary="@string/summary_cache_keyboard_keys"
       android:key="@string/pref_cache_keyboard_keys" />
 </PreferenceScreen>

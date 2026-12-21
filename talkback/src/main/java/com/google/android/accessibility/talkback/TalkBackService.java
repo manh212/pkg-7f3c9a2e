@@ -6035,6 +6035,39 @@ public class TalkBackService extends AccessibilityServiceCompat
     }
   }
 
+  /**
+   * Speaks a short user-facing action confirmation (save, export, copy, delete, reset) directly
+   * through Meridian's speech pipeline so async tool completions are never silently dropped by
+   * Android Toast throttling or background event gating.
+   */
+  public boolean announceActionFeedback(@Nullable CharSequence text) {
+    if (text == null || text.length() == 0 || pipeline == null) {
+      return false;
+    }
+    Runnable speak =
+        () -> {
+          if (pipeline == null) {
+            return;
+          }
+          SpeakOptions options =
+              SpeakOptions.create()
+                  .setQueueMode(SpeechController.QUEUE_MODE_INTERRUPTIBLE_IF_LONG)
+                  .setFlags(
+                      FeedbackItem.FLAG_FORCE_FEEDBACK_EVEN_IF_AUDIO_PLAYBACK_ACTIVE
+                          | FeedbackItem.FLAG_FORCE_FEEDBACK_EVEN_IF_MICROPHONE_ACTIVE
+                          | FeedbackItem.FLAG_FORCE_FEEDBACK_EVEN_IF_PHONE_CALL_ACTIVE);
+          pipeline
+              .getFeedbackReturner()
+              .returnFeedback(EVENT_ID_UNTRACKED, Feedback.speech(text, options));
+        };
+    if (Looper.myLooper() == Looper.getMainLooper()) {
+      speak.run();
+    } else {
+      new Handler(Looper.getMainLooper()).post(speak);
+    }
+    return true;
+  }
+
   @Override
   public void onMotionEvent(@NonNull MotionEvent event) {
     super.onMotionEvent(event);

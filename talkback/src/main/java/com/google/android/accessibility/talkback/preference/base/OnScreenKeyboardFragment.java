@@ -162,8 +162,8 @@ public class OnScreenKeyboardFragment extends TalkBackPreferenceFragment {
         SpeechCacheController.DEFAULT_CACHE_SUPPORT_TTS_ENGINE, engine.getDefaultEngine());
     engine.shutdown();
     cache.setEnabled(supported);
-    cache.setSummary(supported
-        ? R.string.summary_cache_keyboard_keys : R.string.summary_cache_keyboard_keys_disabled);
+    cache.setSummary(
+        supported ? null : context.getString(R.string.summary_cache_keyboard_keys_disabled));
     cache.setChecked(SharedPreferencesUtils.getBooleanPref(
         prefs, getResources(), R.string.pref_cache_keyboard_keys,
         R.bool.pref_cache_keyboard_keys_default));

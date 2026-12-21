@@ -22,7 +22,7 @@ import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
-import android.widget.Toast;
+import com.google.android.accessibility.talkback.preference.PreferencesActivityUtils;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import androidx.appcompat.app.AlertDialog;
@@ -111,15 +111,11 @@ public final class DiagnosticsPreferenceActions {
     EXECUTOR.execute(
         () -> {
           boolean saved = DiagnosticsExport.INSTANCE.saveToDownloads(context);
-          MAIN_HANDLER.post(
-              () ->
-                  Toast.makeText(
-                          context,
-                          saved
-                              ? R.string.message_diagnostics_saved_to_downloads
-                              : R.string.message_diagnostics_save_failed,
-                          Toast.LENGTH_LONG)
-                      .show());
+          PreferencesActivityUtils.announceText(
+              saved
+                  ? R.string.message_diagnostics_saved_to_downloads
+                  : R.string.message_diagnostics_save_failed,
+              context);
         });
   }
 
@@ -153,8 +149,7 @@ public final class DiagnosticsPreferenceActions {
           int message = copied
               ? R.string.message_diagnostics_copied
               : R.string.message_diagnostics_save_failed;
-          MAIN_HANDLER.post(
-              () -> Toast.makeText(appContext, message, Toast.LENGTH_LONG).show());
+          PreferencesActivityUtils.announceText(message, appContext);
         });
   }
 
@@ -201,15 +196,11 @@ public final class DiagnosticsPreferenceActions {
               .getBoolean(LatencyExperiments.Feature.RESET_SESSION.key, false)) {
             MAIN_HANDLER.post(LatencyMeasurementSession::reset);
           }
-          MAIN_HANDLER.post(
-              () ->
-                  Toast.makeText(
-                          context,
-                          deleted
-                              ? R.string.message_debug_log_deleted
-                              : R.string.message_debug_log_nothing_to_delete,
-                          Toast.LENGTH_LONG)
-                      .show());
+          PreferencesActivityUtils.announceText(
+              deleted
+                  ? R.string.message_debug_log_deleted
+                  : R.string.message_debug_log_nothing_to_delete,
+              context);
         });
   }
 
@@ -251,11 +242,8 @@ public final class DiagnosticsPreferenceActions {
                         (dialog, which) -> {
                           BatteryUsageTracker.resetSession(appContext);
                           batteryPref.setSummary(BatteryUsageTracker.buildShortSubtitle(appContext));
-                          Toast.makeText(
-                                  appContext,
-                                  R.string.message_battery_session_reset,
-                                  Toast.LENGTH_SHORT)
-                              .show();
+                          PreferencesActivityUtils.announceText(
+                              R.string.message_battery_session_reset, appContext);
                         })
                     .show();
               });
@@ -266,15 +254,11 @@ public final class DiagnosticsPreferenceActions {
     EXECUTOR.execute(
         () -> {
           boolean saved = DiagnosticsExport.INSTANCE.saveBatteryReportToDownloads(context, report);
-          MAIN_HANDLER.post(
-              () ->
-                  Toast.makeText(
-                          context,
-                          saved
-                              ? R.string.message_battery_report_saved
-                              : R.string.message_diagnostics_save_failed,
-                          Toast.LENGTH_LONG)
-                      .show());
+          PreferencesActivityUtils.announceText(
+              saved
+                  ? R.string.message_battery_report_saved
+                  : R.string.message_diagnostics_save_failed,
+              context);
         });
   }
 }

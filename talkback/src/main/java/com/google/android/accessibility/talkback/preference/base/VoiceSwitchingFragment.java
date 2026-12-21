@@ -7,7 +7,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.Voice;
-import android.widget.Toast;
+import com.google.android.accessibility.talkback.preference.PreferencesActivityUtils;
 import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 import com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference;
@@ -159,6 +159,7 @@ public class VoiceSwitchingFragment extends TalkbackBaseFragment {
     reset.setEnabled(!order.isEmpty());
     reset.setOnPreferenceClickListener(preference -> {
       VoiceSwitching.saveOrder(prefs, engine, new ArrayList<>());
+      PreferencesActivityUtils.announceText(R.string.voice_switch_reset, requireContext());
       render();
       return true;
     });
@@ -213,10 +214,11 @@ public class VoiceSwitchingFragment extends TalkbackBaseFragment {
         if (checked[index] && !selected.contains(names.get(index))) selected.add(names.get(index));
       }
       if (selected.isEmpty()) {
-        Toast.makeText(requireContext(), R.string.voice_switch_choose_one, Toast.LENGTH_SHORT).show();
+        PreferencesActivityUtils.announceText(R.string.voice_switch_choose_one, requireContext());
         return;
       }
       VoiceSwitching.saveOrder(prefs, engine, selected);
+      PreferencesActivityUtils.announceText(R.string.notification_saved, requireContext());
       dialog.dismiss();
       render();
     }));
@@ -242,9 +244,16 @@ public class VoiceSwitchingFragment extends TalkbackBaseFragment {
     dialog = new AlertDialog.Builder(requireContext()).setTitle(name)
         .setItems(actions.toArray(new CharSequence[0]), (clicked, which) -> {
           int shift = shifts.get(which);
-          if (shift == 0) order.remove(position);
-          else Collections.swap(order, position, position + shift);
+          int feedbackRes;
+          if (shift == 0) {
+            order.remove(position);
+            feedbackRes = R.string.granular_editing_deleted;
+          } else {
+            Collections.swap(order, position, position + shift);
+            feedbackRes = shift < 0 ? R.string.voice_switch_move_up : R.string.voice_switch_move_down;
+          }
           VoiceSwitching.saveOrder(prefs, engine, order);
+          PreferencesActivityUtils.announceText(feedbackRes, requireContext());
           render();
         }).setNegativeButton(android.R.string.cancel, null).create();
     dialog.show();
