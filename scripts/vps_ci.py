@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import ssl
+import shutil
 import sys
 import tempfile
 import time
@@ -85,7 +86,23 @@ def read_json(path):
         raise ValueError("JSON too large")
     return json.loads(data)
 
-def download(name,directory):
+def matches(path,expected,size=None):
+    return (path.is_file() and not path.is_symlink()
+            and (size is None or path.stat().st_size==size)
+            and digest(path)==expected)
+
+def cached_copy(source,target):
+    with tempfile.NamedTemporaryFile(dir=target.parent,delete=False) as tmp:
+        path=Path(tmp.name)
+        try:
+            with source.open("rb") as data:
+                shutil.copyfileobj(data,tmp,1024*1024)
+            tmp.close()
+            path.replace(target)
+        finally:
+            path.unlink(missing_ok=True)
+
+def download(name,directory,expected=None,size=None):
     if not NAME.fullmatch(name) or name in (".",".."):
         raise ValueError("Invalid file name")
     directory.mkdir(parents=True,exist_ok=True)
@@ -93,6 +110,45 @@ def download(name,directory):
     if name=="catalog.json":
         target.write_bytes(canonical(read_json("/catalog")))
         return target
+    identity=None
+    if expected is None and name.endswith(".mpk"):
+        items=[e for e in read_json("/catalog")["plugins"].values() if e["fileName"]==name]
+        if len(items)!=1:
+            raise ValueError("Package is not in current catalog")
+        expected,size=items[0]["sha256"],items[0]["bytes"]
+    elif expected is None and name in ("meridian.apk","meridian-host-stubs.jar","meridian-plugin-compatibility.zip"):
+        host=read_json("/state")["host"]
+        if host is None:
+            raise HTTPError(BASE+"/state",404,"No published host",{},None)
+        if name=="meridian.apk":
+            expected=host["apk_sha256"]
+        else:
+            identity=host["apk_sha256"]
+    if expected is not None and not re.fullmatch(r"[a-f0-9]{64}",expected):
+        raise ValueError("Invalid file digest")
+    if size is not None and (type(size) is not int or not 0<size<=700*1024**2):
+        raise ValueError("Invalid file size")
+    stamp=directory/("."+name+".vps.json")
+    if identity is not None:
+        try:
+            previous=json.loads(stamp.read_text())
+            if previous["host"]==identity and matches(target,previous["sha256"]):
+                return target
+        except (OSError,ValueError,KeyError):
+            pass
+    cache=None
+    if expected is not None:
+        if matches(target,expected,size):
+            return target
+        cache_root=os.environ.get("MERIDIAN_VPS_CACHE_DIR")
+        if cache_root:
+            root=Path(cache_root)
+            root.mkdir(parents=True,exist_ok=True)
+            cache=root/expected
+            if matches(cache,expected,size):
+                cached_copy(cache,target)
+                print("Verified content cache hit:",name)
+                return target
     with tempfile.NamedTemporaryFile(dir=directory,delete=False) as tmp:
         path=Path(tmp.name)
         try:
@@ -104,25 +160,53 @@ def download(name,directory):
                     tmp.write(chunk)
                 if int(r.headers["Content-Length"])!=n: raise ValueError("Incomplete file")
             tmp.close()
+            if expected is not None and not matches(path,expected,size):
+                raise ValueError("Downloaded file hash or size mismatch")
+            if identity is not None:
+                current=read_json("/state")["host"]
+                if not current or current["apk_sha256"]!=identity:
+                    raise ValueError("Published host changed during SDK download")
             path.replace(target)
+            if cache is not None:
+                cached_copy(target,cache)
+            if identity is not None:
+                stamp.write_bytes(canonical({"host":identity,"sha256":digest(target)}))
         finally:
             path.unlink(missing_ok=True)
     return target
 
-def catalog_packages(directory,host_api):
+def catalog_snapshot(directory):
     cat=download("catalog.json",directory)
     doc=json.loads(cat.read_bytes())
+    (directory/"catalog-sha256.txt").write_text(hashlib.sha256(canonical(doc)).hexdigest())
+    return doc
+
+def catalog_packages(directory,host_api):
+    doc=catalog_snapshot(directory)
     for entry in doc["plugins"].values():
         if int(entry.get("minHostApi",1))<=host_api:
-            p=download(entry["fileName"],directory)
-            if p.stat().st_size!=entry["bytes"] or digest(p)!=entry["sha256"]:
-                raise ValueError("Catalog file hash mismatch")
-    (directory/"catalog-sha256.txt").write_text(hashlib.sha256(canonical(doc)).hexdigest())
+            download(entry["fileName"],directory,entry["sha256"],entry["bytes"])
+
+def already_published(doc):
+    try:
+        if doc["role"]=="host":
+            host=read_json("/state")["host"]
+            apk=next(f for f in doc["files"] if f["name"]=="meridian.apk")
+            return bool(host and host["source_commit"]==doc["source_commit"]
+                        and host["version"]==doc["version"] and host["api"]==doc["host_api"]
+                        and host["apk_sha256"]==apk["sha256"])
+        catalog=read_json("/catalog")["plugins"]
+        return all(catalog.get(pid)==entry for pid,entry in doc["plugins"].items())
+    except (OSError,ValueError,KeyError,StopIteration):
+        return False
 
 def batch(role,files,metadata):
     files={name:Path(path) for name,path in files.items()}
     doc={"format":1,"role":role,"source_commit":os.environ["GITHUB_SHA"],
          "files":[{"name":name,"size":path.stat().st_size,"sha256":digest(path)} for name,path in sorted(files.items())],**metadata}
+    if already_published(doc):
+        print("VPS verified current publication already matches this batch.")
+        return
     with tempfile.TemporaryDirectory() as tmp:
         out=Path(tmp)/"publication.zip"
         with ZipFile(out,"w",compression=ZIP_STORED) as z:
@@ -135,10 +219,28 @@ def batch(role,files,metadata):
                     result=json.loads(response.read(65536))
                 break
             except HTTPError as error:
-                detail=json.loads(error.read(4096)).get("detail") if error.code==409 else None
-                if detail!="Đang nhận một gói khác" or attempt==11:
+                try:
+                    detail=json.loads(error.read(4096)).get("detail") if error.code==409 else None
+                except ValueError:
+                    detail=None
+                if error.code in (401,403):
                     raise
-                time.sleep(20)
+                if already_published(doc):
+                    print("VPS verified current publication after an interrupted upload.")
+                    return
+                if ((error.code!=409 or detail!="Đang nhận một gói khác")
+                        and error.code not in (429,500,502,503,504)) or attempt==11:
+                    raise
+                print("Retrying upload without rebuilding:",error.code,flush=True)
+                time.sleep(min(60,20+attempt*5))
+            except (OSError, ValueError) as error:
+                if already_published(doc):
+                    print("VPS verified current publication after an interrupted upload.")
+                    return
+                if attempt>=3:
+                    raise
+                print("Retrying interrupted upload without rebuilding:",type(error).__name__,flush=True)
+                time.sleep(20+attempt*10)
     if result["source_commit"]!=os.environ["GITHUB_SHA"]:
         raise ValueError("Unexpected receipt")
     print("VPS publication verified:",", ".join(result["published"]))
@@ -176,6 +278,7 @@ def main():
     sub.add_parser("ready")
     sub.add_parser("baseline")
     g=sub.add_parser("get");g.add_argument("name");g.add_argument("directory",type=Path)
+    cs=sub.add_parser("catalog-snapshot");cs.add_argument("directory",type=Path)
     g=sub.add_parser("catalog-packages");g.add_argument("directory",type=Path);g.add_argument("host_api",type=int)
     h=sub.add_parser("host");h.add_argument("directory",type=Path);h.add_argument("version",type=int)
     d=sub.add_parser("data");d.add_argument("catalog",type=Path);d.add_argument("report",type=Path);d.add_argument("packages",type=Path,nargs="*")
@@ -184,6 +287,7 @@ def main():
         if a.action=="ready": print("true" if ready() else "false")
         elif a.action=="baseline": print(baseline())
         elif a.action=="get": download(a.name,a.directory)
+        elif a.action=="catalog-snapshot": catalog_snapshot(a.directory)
         elif a.action=="catalog-packages": catalog_packages(a.directory,a.host_api)
         elif a.action=="host": publish_host(a.directory,a.version)
         elif a.action=="data": publish_data(a.catalog,a.report,a.packages)

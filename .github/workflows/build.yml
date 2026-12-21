@@ -161,7 +161,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
         with:
-          cache-read-only: ${{ github.ref != 'refs/heads/master' }}
+          cache-read-only: ${{ github.ref != 'refs/heads/master' && github.ref != 'refs/heads/kich-hoat' }}
 
       # Robolectric downloads 100+ MB Android runtime jars outside Gradle's own cache.
       # Preserve them between CI runs to avoid Maven Central HTTP 429 rate limits.
@@ -351,6 +351,36 @@ jobs:
             --apk build/outputs/meridian-apks/meridian-phone-debug.apk \
             --stubs build/outputs/meridian-apks/meridian-host-stubs.jar
 
+      - name: Read the current authenticated VPS catalog
+        if: steps.vps.outputs.ready == 'true'
+        id: store_catalog
+        run: |
+          input="$RUNNER_TEMP/vps-catalog-input"
+          python3 scripts/vps_ci.py catalog-snapshot "$input"
+          echo "sha=$(cat "$input/catalog-sha256.txt")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache successful compatibility proofs
+        if: steps.vps.outputs.ready == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/store-compatibility-proofs
+          key: meridian-proof-v1-${{ runner.os }}-${{ steps.store_catalog.outputs.sha }}-${{ github.sha }}-${{ github.run_attempt }}
+          restore-keys: |
+            meridian-proof-v1-${{ runner.os }}-
+
+      - name: Cache verified binary inputs only in the private repository
+        if: steps.vps.outputs.ready == 'true' && github.event.repository.private == true
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/vps-content-cache
+          key: meridian-content-v1-${{ runner.os }}-${{ steps.store_catalog.outputs.sha }}
+          restore-keys: |
+            meridian-content-v1-${{ runner.os }}-
+
+      - name: Enable private binary caching
+        if: steps.vps.outputs.ready == 'true' && github.event.repository.private == true
+        run: echo "MERIDIAN_VPS_CACHE_DIR=$RUNNER_TEMP/vps-content-cache" >> "$GITHUB_ENV"
+
       - name: Verify every compatible Store package against the packaged APK
         env:
           GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
@@ -359,13 +389,12 @@ jobs:
           out="$RUNNER_TEMP/store-compatibility"
           mkdir -p "$out"
           host_api=$(python3 -c 'import re; from pathlib import Path; print(re.search(r"HOST_API_VERSION = (\d+)", Path("talkback/src/main/java/com/google/android/accessibility/talkback/appstore/PluginManager.kt").read_text()).group(1))')
-          package_base=https://github.com/manh212/meridian-data/releases/download/plugins-v1
+          compatibility_args=(--package-base https://github.com/manh212/meridian-data/releases/download/plugins-v1)
           if [[ "$MERIDIAN_VPS_CI" == true ]]; then
             input="$RUNNER_TEMP/vps-catalog-input"
-            python3 scripts/vps_ci.py catalog-packages "$input" "$host_api"
             cp "$input/catalog-sha256.txt" build/outputs/meridian-apks/catalog-sha256.txt
             cp "$input/catalog.json" "$out/catalog.json"
-            package_base="file://$input"
+            compatibility_args=(--vps --proof-cache "$RUNNER_TEMP/store-compatibility-proofs")
           else
             gh release download plugins-v1 --repo manh212/meridian-data --pattern catalog.json --dir "$out" --clobber
           fi
@@ -375,7 +404,7 @@ jobs:
             --android-jar "$android_jar" --host-api "$host_api" \
             --stubs build/outputs/meridian-apks/meridian-host-stubs.jar \
             --catalog "$out/catalog.json" \
-            --package-base "$package_base" \
+            "${compatibility_args[@]}" \
             --report "$out/report.json" 2>&1 | tee "$out/check.log"
 
       - uses: actions/upload-artifact@v7
@@ -775,6 +804,13 @@ jobs:
         with:
           artifact-ids: ${{ needs.build.outputs.apk_artifact_id }}
           path: apks
+      - name: Restore verified Store compatibility proofs
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/store-compatibility-proofs
+          key: meridian-proof-v1-${{ runner.os }}-publish-${{ github.sha }}-${{ github.run_attempt }}
+          restore-keys: |
+            meridian-proof-v1-${{ runner.os }}-
       - name: Verify signing identity and upload to VPS
         run: |
           set -euo pipefail
@@ -787,6 +823,19 @@ jobs:
           aapt=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -n 1)
           version=$("$aapt" dump badging "$apk" | sed -n "s/.*versionCode='\\([0-9]*\\)'.*/\\1/p")
           [[ "$version" =~ ^[0-9]+$ ]]
+          # The Store may have changed during APK CI. Recheck only changed packages,
+          # rather than rebuilding the APK or accepting a stale catalog.
+          input="$RUNNER_TEMP/vps-publish-catalog"
+          python3 scripts/vps_ci.py catalog-snapshot "$input"
+          if ! cmp -s "$input/catalog-sha256.txt" "$dir/catalog-sha256.txt"; then
+            host_api=$(python3 -c 'import json,sys,zipfile; print(json.loads(zipfile.ZipFile(sys.argv[1]).read("contract.json"))["host_api"])' "$dir/meridian-plugin-compatibility.zip")
+            android_jar=$(find "$ANDROID_HOME/platforms" -name android.jar | sort -V | tail -n 1)
+            python3 scripts/check_store_compatibility.py --apk "$apk" \
+              --android-jar "$android_jar" --host-api "$host_api" \
+              --stubs "$dir/meridian-host-stubs.jar" --catalog "$input/catalog.json" \
+              --vps --proof-cache "$RUNNER_TEMP/store-compatibility-proofs" --report "$input/report.json"
+            cp "$input/catalog-sha256.txt" "$dir/catalog-sha256.txt"
+          fi
           python3 scripts/vps_ci.py host "$dir" "$version"
 
   publish:
