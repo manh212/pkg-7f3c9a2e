@@ -148,10 +148,11 @@ object SectionSettingsReset {
         R.xml.sound_feedback_preferences,
         R.xml.sound_ducking_preferences,
         R.xml.sound_vibration_preferences,
-        R.xml.voice_engine_preferences,
+        R.xml.text_to_speech_preferences,
       )) {
       keys += keysFromXml(context.resources, xmlRes)
     }
+    keys += context.getString(R.string.pref_tts_engine_key)
     keys += LowLatencyAudio.PREF_SMALL_AUDIO_BUFFER
     val editor = prefs.edit()
     for (key in keys) editor.remove(key)

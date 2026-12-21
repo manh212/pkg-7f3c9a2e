@@ -505,6 +505,8 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
     enginePref.setEntryValues(values.toArray(new CharSequence[0]));
     enginePref.setSummary("%s");
     if (isDefault()) {
+      enginePref.setPersistent(false);
+      enginePref.setValue(current);
       enginePref.setOnPreferenceChangeListener(
           (preference, newValue) -> {
             String engine = (String) newValue;

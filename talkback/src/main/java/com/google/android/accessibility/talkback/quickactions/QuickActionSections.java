@@ -99,11 +99,9 @@ import com.google.android.accessibility.talkback.preference.base.TypingEchoFragm
 import com.google.android.accessibility.talkback.preference.base.TypingGroupFragment;
 import com.google.android.accessibility.talkback.preference.base.TypingInterruptFragment;
 import com.google.android.accessibility.talkback.preference.base.TypingMethodPrefFragment;
-import com.google.android.accessibility.talkback.preference.base.VoiceEngineFragment;
 import com.google.android.accessibility.talkback.preference.base.VoiceFeatureVoicesFragment;
 import com.google.android.accessibility.talkback.preference.base.VoiceProfileFragment;
 import com.google.android.accessibility.talkback.preference.base.VoiceProfilesFragment;
-import com.google.android.accessibility.talkback.preference.base.VoicePronunciationFragment;
 import com.google.android.accessibility.talkback.quicksettings.QuickSettingsItemsFragment;
 import com.google.android.accessibility.talkback.screenrecognition.ScreenRecognitionSettingsFragment;
 import com.google.android.accessibility.talkback.screenrecognition.ScreenAssistantSettingsFragment;
@@ -157,10 +155,8 @@ public final class QuickActionSections {
     map(
         Section.VOICE,
         TextToSpeechSettingsFragment.class,
-        VoiceEngineFragment.class,
         VoiceProfilesFragment.class,
         VoiceProfileFragment.class,
-        VoicePronunciationFragment.class,
         VoiceFeatureVoicesFragment.class,
         SpeechDictionaryFragment.class,
         SpeechAdjustmentFragment.class);

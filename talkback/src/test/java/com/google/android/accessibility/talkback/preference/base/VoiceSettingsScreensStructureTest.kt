@@ -110,9 +110,6 @@ class VoiceSettingsScreensStructureTest {
     assertNull(
       fragment.findPreference<Preference>(activity.getString(R.string.pref_speak_in_phrases_key)),
     )
-    assertFalse(
-      rowsOf(R.xml.voice_pronunciation_preferences).any { it.first == "pref_speak_in_phrases" },
-    )
     val prefs = com.google.android.accessibility.utils.SharedPreferencesUtils.getSharedPreferences(context)
     val id = com.google.android.accessibility.utils.output.VoiceProfiles.create(
       prefs, "Giọng riêng", "", "100", "1", "1", true,
@@ -155,16 +152,6 @@ class VoiceSettingsScreensStructureTest {
       assertEquals(AiVoiceCloneActivity::class.java.name, launched.component!!.className)
       assertEquals(tier, launched.getIntExtra(AiVoiceCloneActivity.EXTRA_QUALITY, -1))
     }
-  }
-
-  @Test
-  fun languageScreen_holdsSwitchesAndVoiceOrder() {
-    val rows = rowsOf(R.xml.voice_language_preferences)
-    assertEquals(
-      listOf("pref_switch_languages", "pref_switch_dialects", "pref_voice_switching_screen"),
-      rows.map { it.first },
-    )
-    assertTrue(rows[2].second?.endsWith("VoiceSwitchingFragment") == true)
   }
 
   @Test
