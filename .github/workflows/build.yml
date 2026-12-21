@@ -205,11 +205,22 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       pull-requests: write
+      contents: read
+      id-token: write
+    outputs:
+      vps_ready: ${{ steps.vps.outputs.ready }}
     steps:
       # The full history gives the build number (commits since buildNumberBase in version.gradle) and the release notes.
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+
+      - name: Check VPS publication readiness
+        id: vps
+        run: |
+          ready=$(python3 scripts/vps_ci.py ready)
+          echo "ready=$ready" >> "$GITHUB_OUTPUT"
+          echo "MERIDIAN_VPS_CI=$ready" >> "$GITHUB_ENV"
 
       - uses: actions/setup-java@v6
         with:
@@ -329,15 +340,24 @@ jobs:
           set -euo pipefail
           out="$RUNNER_TEMP/store-compatibility"
           mkdir -p "$out"
-          gh release download plugins-v1 --repo manh212/meridian-data --pattern catalog.json --dir "$out" --clobber
           host_api=$(python3 -c 'import re; from pathlib import Path; print(re.search(r"HOST_API_VERSION = (\d+)", Path("talkback/src/main/java/com/google/android/accessibility/talkback/appstore/PluginManager.kt").read_text()).group(1))')
+          package_base=https://github.com/manh212/meridian-data/releases/download/plugins-v1
+          if [[ "$MERIDIAN_VPS_CI" == true ]]; then
+            input="$RUNNER_TEMP/vps-catalog-input"
+            python3 scripts/vps_ci.py catalog-packages "$input" "$host_api"
+            cp "$input/catalog-sha256.txt" build/outputs/meridian-apks/catalog-sha256.txt
+            cp "$input/catalog.json" "$out/catalog.json"
+            package_base="file://$input"
+          else
+            gh release download plugins-v1 --repo manh212/meridian-data --pattern catalog.json --dir "$out" --clobber
+          fi
           android_jar=$(find "$ANDROID_HOME/platforms" -name android.jar | sort -V | tail -n 1)
           python3 scripts/check_store_compatibility.py \
             --apk build/outputs/meridian-apks/meridian-phone-debug.apk \
             --android-jar "$android_jar" --host-api "$host_api" \
             --stubs build/outputs/meridian-apks/meridian-host-stubs.jar \
             --catalog "$out/catalog.json" \
-            --package-base https://github.com/manh212/meridian-data/releases/download/plugins-v1 \
+            --package-base "$package_base" \
             --report "$out/report.json" 2>&1 | tee "$out/check.log"
 
       - uses: actions/upload-artifact@v7
@@ -410,8 +430,8 @@ jobs:
             fi
           done
 
-      - name: Publish the verified feature host SDK
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v'))
+      - name: Prepare the verified feature host SDK
+        if: (github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v'))) || (github.ref == 'refs/heads/kich-hoat' && steps.vps.outputs.ready == 'true')
         env:
           GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
         run: |
@@ -436,6 +456,7 @@ jobs:
               for name in ("check_store_compatibility.py", "check_plugin_host_abi.py", "export_plugin_host_stubs.py", "dex_references.py"):
                   archive.write(Path("scripts") / name, name)
           PYTHON
+          if [[ "$GITHUB_REF" == refs/heads/kich-hoat ]]; then exit 0; fi
           compatibility=build/outputs/meridian-apks/meridian-plugin-compatibility.zip
           sdk_asset_matches() {
             local file="$1" name digest size
@@ -502,6 +523,8 @@ jobs:
             build/outputs/meridian-apks/meridian-codec-sources.zip
             build/outputs/meridian-apks/spatial-sources.sha256
             build/outputs/meridian-apks/meridian-host-stubs.jar
+            build/outputs/meridian-apks/meridian-plugin-compatibility.zip
+            build/outputs/meridian-apks/catalog-sha256.txt
           if-no-files-found: error
 
       - name: Encrypt R8 mapping for offline crash analysis
@@ -717,6 +740,35 @@ jobs:
           name: gradle-log-tail-lint
           path: gradle-log-tail-lint.txt
           if-no-files-found: ignore
+
+  publish-vps:
+    needs: [plan, tests, build, lint]
+    if: always() && github.ref == 'refs/heads/kich-hoat' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && needs.build.outputs.vps_ready == 'true' && needs.build.result == 'success' && needs.tests.result == 'success' && needs.lint.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: apks
+          path: apks
+      - name: Verify signing identity and upload to VPS
+        run: |
+          set -euo pipefail
+          apk=$(find apks -name meridian-phone-debug.apk -print -quit)
+          test -n "$apk"
+          dir=$(dirname "$apk")
+          signer=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+          certs=$("$signer" verify --print-certs "$apk")
+          grep -Fq "certificate SHA-256 digest: $SANDFLY_CERT_SHA256" <<< "$certs"
+          aapt=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -n 1)
+          version=$("$aapt" dump badging "$apk" | sed -n "s/.*versionCode='\\([0-9]*\\)'.*/\\1/p")
+          [[ "$version" =~ ^[0-9]+$ ]]
+          python3 scripts/vps_ci.py host "$dir" "$version"
 
   publish:
     needs: [plan, tests, build]
