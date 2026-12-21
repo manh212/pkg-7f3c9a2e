@@ -4,7 +4,7 @@
       android:defaultValue="true"
       android:key="pref_call_announce"
       android:title="@string/call_announce_title" />
-  <ListPreference
+  <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
       android:defaultValue="3"
       android:dependency="pref_call_announce"
       android:key="pref_call_repeats"
@@ -14,17 +14,17 @@
       android:defaultValue="true"
       android:key="pref_call_duration"
       android:title="@string/call_duration_title" />
-  <ListPreference
+  <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
       android:defaultValue="0"
       android:key="pref_call_duration_interval"
       android:summary="%s"
       android:title="@string/call_interval_title" />
-  <ListPreference
+  <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
       android:defaultValue=""
       android:key="pref_call_voice_profile"
       android:summary="%s"
       android:title="@string/call_voice_title" />
-  <ListPreference
+  <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
       android:defaultValue=""
       android:key="pref_call_audio_stream"
       android:entries="@array/feature_speech_stream_entries"
@@ -68,7 +68,7 @@
         android:key="pref_call_limit_minutes"
       android:dependency="pref_call_limit_enabled"
         android:title="@string/call_limit_minutes_title" />
-    <ListPreference
+    <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
         android:defaultValue="OUTGOING"
         android:entries="@array/call_limit_scope_entries"
         android:entryValues="@array/call_limit_scope_values"

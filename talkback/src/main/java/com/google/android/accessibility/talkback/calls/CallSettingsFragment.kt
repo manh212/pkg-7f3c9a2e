@@ -2,7 +2,6 @@ package com.google.android.accessibility.talkback.calls
 
 import android.Manifest
 import android.app.TimePickerDialog
-import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -28,9 +27,6 @@ import com.google.android.accessibility.utils.output.VoiceProfiles
 
 class CallSettingsFragment : TalkbackBaseFragment(R.xml.call_preferences) {
   private var pendingLimitEnable = false
-  private val limitListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-    if (key in CallLimitSettings.KEYS) updateLimitNotice()
-  }
 
   override fun getTitle(): CharSequence = getText(R.string.call_settings_title)
 
@@ -107,17 +103,6 @@ class CallSettingsFragment : TalkbackBaseFragment(R.xml.call_preferences) {
         }
       }
     }
-    updateLimitNotice()
-  }
-
-  private fun updateLimitNotice() {
-    val context = context ?: return
-    val text = when {
-      Build.VERSION.SDK_INT < Build.VERSION_CODES.P -> R.string.call_limit_unsupported
-      CallLimitController.hasManagedAccess(context) -> R.string.call_limit_managed_notice
-      else -> R.string.call_limit_legacy_notice
-    }
-    findPreference<Preference>("pref_call_limit_notice")?.title = getString(text)
   }
 
   private fun updateSpeakerphonePreference() {
@@ -145,20 +130,15 @@ class CallSettingsFragment : TalkbackBaseFragment(R.xml.call_preferences) {
 
   override fun onResume() {
     super.onResume()
-    SharedPreferencesUtils.getSharedPreferences(requireContext())
-      .registerOnSharedPreferenceChangeListener(limitListener)
     if (pendingLimitEnable) {
       pendingLimitEnable = false
       if (limitReady()) findPreference<TwoStatePreference>(CallLimitSettings.ENABLED)?.isChecked = true
       else Toast.makeText(requireContext(), R.string.call_limit_permission_missing, Toast.LENGTH_LONG).show()
     }
-    updateLimitNotice()
     updateSpeakerphonePreference()
   }
 
   override fun onPause() {
-    SharedPreferencesUtils.getSharedPreferences(requireContext())
-      .unregisterOnSharedPreferenceChangeListener(limitListener)
     super.onPause()
   }
 
