@@ -1,6 +1,6 @@
 # Feedback, manual diagnostics and support roles
 
-Meridian settings has a main navigation entry named **Nhật ký và báo lỗi**.
+The application settings have a main navigation entry named **Nhật ký và báo lỗi**.
 It contains the existing debug logging switch, local diagnostics export, copy and
 delete actions, plus feedback composition, **Gửi nhật ký mới nhất**, the support
 inbox and the pending outbox. These diagnostics controls no longer live in Help.
@@ -44,7 +44,7 @@ cannot be cancelled. Cancelling a future retry does not recall data that the
 server already accepted. Stable message IDs prevent duplicate messages after a
 lost response. A failed attempt keeps the local content and displays its error.
 
-Users see only their own conversations and may reply. While the Meridian
+Users see only their own conversations and may reply. While the application
 accessibility service is active, short-lived authenticated Firebase REST reads
 poll the 100 most recently active support requests approximately every fifteen
 minutes. New staff replies and actual status transitions create Android
@@ -74,9 +74,9 @@ from the previous 32,000-character format remain readable.
 Clearing data or reinstalling creates a new anonymous Firebase identity and a new
 inbox. Old conversations remain available to authorized administrators and
 support staff. Support identity and the encrypted outbox are excluded from both
-Android backup/device transfer and Meridian's settings import/export.
+Android backup/device transfer and the application's settings import/export.
 
-## Meridian Quản trị
+## The application Quản trị
 
 The inbox and conversation screens show loading until fresh server reads finish.
 Read operations run independently of licensing synchronization. Conversation
@@ -90,7 +90,7 @@ action. No previously loaded list is used as a substitute for a failed refresh.
 Open **Hộp thư phản hồi**, select a conversation and use **Trả lời phản hồi**.
 Received attachments have **Xem nhật ký** and **Tải nhật ký về máy** actions.
 Download opens Android's document picker before fetching a remote attachment.
-Choose Downloads or another destination and save `Meridian-log-<message-id>.txt`.
+Choose Downloads or another destination and save the generated log file.
 The app then downloads and writes the received UTF-8 content to that chosen
 document without requesting broad storage access. The attachment row shows the
 current operation, and a foreground dialog reports success, cancellation or
@@ -119,7 +119,7 @@ requests reappear in the inbox when staff change them to another status. Two-way
 messaging remains available regardless of status.
 
 The owner opens **Người hỗ trợ**, adds the other phone's Firebase UID and a
-display name, and enables support access. The other person installs Meridian
+display name, and enables support access. The other person installs the application
 Quản trị, copies **UID điện thoại này**, then checks access after the owner grants
 it. Helpers can read and reply to all conversations, download attached logs and
 change internal triage states. They cannot grant staff access, issue/revoke
@@ -130,13 +130,13 @@ a helper's phone, and Firebase enforces the license data boundary independently.
 
 ## Last contact
 
-Meridian records a server timestamp on opening its settings/registration/support
+The application records a server timestamp on opening its settings/registration/support
 UI, submitting registration or sending feedback. Opening events are debounced
 for one minute. There is no periodic presence heartbeat. The administrator sees
 the latest available timestamp in a report and in device details. Device details
 can match the same stable request across old and new installation inboxes. The
 timestamp is only evidence of the last accepted contact, not proof that the
-phone is currently online, connected to a particular network or running Meridian.
+phone is currently online, connected to a particular network or running the application.
 
 ## Firebase deployment and limits
 
@@ -207,4 +207,4 @@ connectivity, notification permission, offline polling recovery and service stop
 
 ## Polling instead of continuous support streams
 
-Updated clients poll the 100 most recently active support conversations approximately every 15 minutes while the accessibility service is active. They no longer maintain a continuous Firebase REST event stream. Notifications can be delayed by polling and Android battery/network constraints. Manual refresh remains available. The data cleanup interface in Meridian Admin can remove attachments without removing the conversation, or remove entire old conversations. See [Firebase data cleanup](firebase-cleanup.md). Deleted attachments cannot be downloaded again.
+Updated clients poll the 100 most recently active support conversations approximately every 15 minutes while the accessibility service is active. They no longer maintain a continuous Firebase REST event stream. Notifications can be delayed by polling and Android battery/network constraints. Manual refresh remains available. The data cleanup interface in the application Admin can remove attachments without removing the conversation, or remove entire old conversations. See [Firebase data cleanup](firebase-cleanup.md). Deleted attachments cannot be downloaded again.

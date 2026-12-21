@@ -1,4 +1,4 @@
-# Spatial library for Meridian Music
+# Spatial library for Music
 
 This is an internal Android library in the phone flavor, not another app.
 The companion MPK checks both the non-exported editor and the host player
@@ -48,7 +48,7 @@ for flexible page sizes in our two compiled libraries.
 
 MmOriginalSpatial.initialize reads the legacy meridian_music preferences only
 for an empty destination. A fresh install starts OFF. Matching room, EQ,
-layer and motion settings are mapped by meaning. Meridian-specific trajectories,
+layer and motion settings are mapped by meaning. The application-specific trajectories,
 hiss protection, unsupported EQ presets and legacy stereo/HOA behavior are
 not represented as equivalent DSP. Their original values remain untouched.
 A previous default Demucs four-stem download is imported asynchronously by
@@ -72,7 +72,7 @@ corresponding source or relink materials. The original notices alone are not a
 complete list of integrations. Check restrictions on redistribution separately.
 
 
-## Android library naming (Meridian modification)
+## Android library naming (host modification)
 
 The upstream Java and native code for FFmpegKit is unchanged. To coexist with a separately
 loaded FFmpeg 4.2.2 plugin, the host packaging script isolate_ffmpeg.py changes five ELF
@@ -109,13 +109,13 @@ must all match. Imports use a temporary file and never overwrite a weight
 file or an older separation. No model weights or credentials are shipped.
 
 Steam Audio is stored losslessly compressed as distribution/libphonon.so.xz.
-This is the same pinned input as in meridian-data. Gradle runs the offline
+This is the same pinned input as in the package repository. Gradle runs the offline
 prepare_steam.py before the native build; run it manually before standalone
 CMake, ORIGINAL.sha256 verification or packaging the relink companion.
 
-## Meridian's manual EQ controls
+## the application's manual EQ controls
 
-Meridian adds a ten-band manual profile using the existing MediaTool parametric
+The application adds a ten-band manual profile using the existing MediaTool parametric
 filter bank. The original parser, factory coefficients, JNI signal-processing
 algorithms, and AI model registry are not changed. The native bank accepts
 twelve filters: ten manual or ten AutoEQ filters, plus existing bass/treble
@@ -126,7 +126,7 @@ A completed scene render is not processed with the EQ and transport a second tim
 Network / legacy decoders do not receive the profile. Pitch and speed use the
 original independent Media3/AudioTrack parameters on the compatible path.
 
-ORIGINAL.sha256 still records the upstream inputs. Meridian changes the
+ORIGINAL.sha256 still records the upstream inputs. The application changes the
 configuration, preview and render routing files to pass the manual profile
 through; this is not byte-for-byte parity for those files. Kit weights and the
 core native filter implementation should still match the recorded inputs.

@@ -1,6 +1,6 @@
 # Virtual room speaker acoustics
 
-Meridian Music passes each virtual speaker's stable acoustic-profile identifier through the shared live/export source configuration. A non-speaker source uses profile zero. The existing room coordinates, source gain, channel assignment, HRTF selection and user directivity controls remain intact.
+Music passes each virtual speaker's stable acoustic-profile identifier through the shared live/export source configuration. A non-speaker source uses profile zero. The existing room coordinates, source gain, channel assignment, HRTF selection and user directivity controls remain intact.
 
 The direct path models separate low-, mid- and high-frequency polar radiation, including different horizontal and vertical beam widths. A dipole's rear direct signal retains its opposite polarity. Two complementary one-pole splits reconstruct the source exactly when all gains are unity. The reflection simulator retains its broadband ray-based directivity; a cached three-band power correction approximates the change in integrated radiated energy for the diffuse field without tracing three separate rooms. This does not reproduce a measured complex polar response or rear-lobe phase on individual reflection paths.
 

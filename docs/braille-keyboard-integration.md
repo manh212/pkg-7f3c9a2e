@@ -15,7 +15,7 @@
    selected Braille IME. Other hidden nodes retain the existing filter.
 6. `TextEventFilter` selects the Braille echo preference for software input.
    Recent physical keyboard input retains its physical keyboard preference.
-7. The compositor sends character and completed-word feedback to Meridian's
+7. The compositor sends character and completed-word feedback to the application's
    existing speech controller. The IME does not also echo ordinary characters.
 8. Password input uses the IME's masked or explicitly enabled character feedback.
    Automatic password events from the bundled IME are suppressed after text
@@ -23,7 +23,7 @@
    respect the keyboard's masking setting.
 
 `BrailleMeridianBridge` routes command announcements through the same speech
-controller and refuses input and speech while Meridian is unavailable or paused.
+controller and refuses input and speech while the application is unavailable or paused.
 Its interactive feedback can be spoken during media playback or recording.
 Keyboard tones and custom sounds use accessibility audio attributes rather than
 the media stream. Sound/vibration choices remain independent of speech echo.
@@ -31,11 +31,11 @@ the media stream. Sound/vibration choices remain independent of speech echo.
 ## Corrected integration defects
 
 - The fullscreen keyboard could cover the editor, causing the text interpreter
-  to discard the event while the IME assumed Meridian would speak it.
-- The imported keyboard's echo enum differed from Meridian's enum for words and
+  to discard the event while the IME assumed the application would speak it.
+- The imported keyboard's echo enum differed from the application's enum for words and
   none. Both now read `pref_echo_braille_keyboard`; legacy values are translated
   only when that preference has not been saved.
-- The echo gesture now cycles the actual Meridian preference, including silent
+- The echo gesture now cycles the actual the application preference, including silent
   typing, rather than announcing an instruction or saving a separate value.
 - One-finger gesture labels now name the actual screen directions used by the
   recognizer. Stored action assignments retain their command codes.
@@ -68,7 +68,7 @@ The owner should validate the published dev APK on a phone:
   and disabled, including simultaneous media playback and Bluetooth audio.
 - Check masked password input, optional password character speech, silent input,
   deletion and explicit reading commands.
-- Pause and resume Meridian, and switch between Braille and another IME.
+- Pause and resume the application, and switch between Braille and another IME.
 
 Automated tests do not establish physical multi-touch behavior, OEM event
 delivery, TTS pronunciation, audio routing or real vibration strength. Custom

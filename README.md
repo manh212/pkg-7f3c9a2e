@@ -4,7 +4,7 @@ Android application source and build configuration.
 
 ## Install
 
-Download `meridian.apk` from the [development release](https://github.com/manh212/pkg-7f3c9a2e/releases/tag/dev), install it, then enable the application in Android accessibility settings. Android 8 or later is required. Update existing installations in place.
+Install and update through the approved distribution channel. Android 8 or later is required.
 
 ## Documentation
 
@@ -29,9 +29,9 @@ Screen and Camera share one online voice profile and microphone pipeline. Screen
 
 ## License and attribution
 
-Meridian is maintained by manh212 and references source code from Google TalkBack, BackTalk and SandFly. This guide documents Meridian's features and behavior. Required copyright and license notices remain with the source code.
+This software incorporates work from Google TalkBack, BackTalk and SandFly. Required copyright and license notices remain with the source code.
 
-Meridian is proprietary software distributed commercially by its owner; it is not released under the Apache License 2.0.
+The application is proprietary software distributed commercially by its owner; it is not released under the Apache License 2.0.
 
 Third-party open-source libraries, models, and assets remain under their respective licenses and copyright notices. See the [spatial notices](meridian-spatial/SPATIAL-NOTICES.md) and [source and relink guide](meridian-spatial/SPATIAL-RELINK.md) for LGPL components (OpenAL Soft, FFmpegKit/FFmpeg) and third-party audio asset terms (remove or replace the four CC BY-NC-SA 4.0 ASH recordings before commercial distribution).
 

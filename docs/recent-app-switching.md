@@ -13,7 +13,7 @@ been assigned. Existing edge assignments also appear in the assigned-only
 filter. Sentence-stepping commands are also in the common catalog and remain
 available in edge gesture pickers.
 
-Meridian records the two most recently focused, launchable application packages
+The application records the two most recently focused, launchable application packages
 while its accessibility service is active. Opening a third app replaces the
 older member. The pair is stored locally and loaded after a service or device
 restart, once credential storage is unlocked. Keyboard windows, accessibility

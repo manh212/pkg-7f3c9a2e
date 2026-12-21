@@ -1,6 +1,6 @@
 # November 2026 integration
 
-The owner approved the behavior for this integration after the 38-question review. Meridian is the official interface name. Source identifiers and required copyright and license notices remain compatible with the existing project.
+The owner approved the behavior for this integration after the 38-question review. The existing interface name remains unchanged. Source identifiers and required copyright and license notices remain compatible with the existing project.
 
 The integration reviews upstream through `c3a26d67c65dda21afe97de9710f58f2bdbe1ea5`, plus the subsequent front-application/window-list fix. It adapts the selected changes directly rather than merging the complete upstream tree.
 

@@ -1,7 +1,7 @@
 # Keyboard schemes
 
 Creating a keyboard scheme creates an empty set of assignments with Caps Lock as
-its fixed Meridian modifier. Older custom schemes remain in their previous
+its fixed application modifier. Older custom schemes remain in their previous
 format. The new scheme's editor initially contains only Add shortcut. Recording
 does not save an assignment until the user selects a command. Cancelling either
 step leaves the scheme unchanged. Assigning keys already in use requires an
@@ -33,15 +33,15 @@ in the existing key-combo preference storage and settings backup includes them.
 Recording and ordinary shortcut execution do not request or require Shizuku.
 Caps Lock can be held as a modifier without the bridge, but Android retains its
 native Caps Lock toggle on release. This may change the next typed letters' case.
-With Shizuku already available and authorized, Meridian uses the existing shell
+With Shizuku already available and authorized, the application uses the existing shell
 bridge to preserve its special single/double Caps Lock behavior. It does not
-request the signature-only INJECT_EVENTS permission for Meridian itself.
+request the signature-only INJECT_EVENTS permission for the application itself.
 
 Android's input reader changes native Caps Lock on a physical key release before
-an accessibility service sees it. For a single tap or modifier chord, Meridian
+an accessibility service sees it. For a single tap or modifier chord, the application
 uses Android's Meta+Alt system shortcut through Shizuku to reverse that native
 toggle on the same keyboard. The second tap of a double press keeps its native
-toggle. Injected control events bypass Meridian's own key processing.
+toggle. Injected control events bypass the application's own key processing.
 
 While a correction is pending, physical keyboard events are copied into an
 ordered queue. They are processed after the correction; unconsumed events are
@@ -71,5 +71,5 @@ The owner verifies these cases using the published APK:
 5. Input focus remains in an editor while accessibility focus moves elsewhere.
 6. Ctrl stops reading immediately; assigned Ctrl chords run only once on release.
 7. Application launch, removed applications and collision replacement/cancellation.
-8. Shizuku denied, stopped and restarted, plus pausing Meridian while Caps Lock
+8. Shizuku denied, stopped and restarted, plus pausing the application while Caps Lock
    is held. OEMs that change the Meta+Alt shortcut require device-specific review.

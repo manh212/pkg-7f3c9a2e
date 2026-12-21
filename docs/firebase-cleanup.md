@@ -2,7 +2,7 @@
 
 ## Scope
 
-Meridian Admin exposes **Quản lý dữ liệu Firebase** to the verified owner only. The tool can:
+The application Admin exposes **Quản lý dữ liệu Firebase** to the verified owner only. The tool can:
 
 - Estimate the number of support conversations, support logs, contacts, registration requests, helpers, and reserved forum records.
 - Remove an individual diagnostic attachment, or attachments older than 7, 30, 60 or 90 days, or all attachments.

@@ -14,7 +14,7 @@ The optional light tone maps ambient sensor readings to pitch and pauses while t
 
 ## Models and distribution
 
-EfficientDet-Lite0 INT8 is the default build asset. Its model card identifies the model as Apache-2.0. Google reports an average CPU latency of 29.31 ms on Pixel 6 for the MediaPipe task. This figure is a reference benchmark. Accuracy and latency on Meridian devices still need device measurements.
+EfficientDet-Lite0 INT8 is the default build asset. Its model card identifies the model as Apache-2.0. Google reports an average CPU latency of 29.31 ms on Pixel 6 for the MediaPipe task. This figure is a reference benchmark. Accuracy and latency on the application devices still need device measurements.
 
 - [EfficientDet-Lite0 model card and hashes](https://huggingface.co/litert-community/MediaPipe-ObjectDetector-EfficientDet-Lite0)
 - [Google Object Detector benchmarks](https://developers.google.com/edge/mediapipe/solutions/vision/object_detector#task-benchmarks)

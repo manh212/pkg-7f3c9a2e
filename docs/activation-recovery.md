@@ -1,6 +1,6 @@
 # Activation and recovery
 
-Current Meridian clients use SFREQ2 device requests and accept only online
+Current application clients use SFREQ2 device requests and accept only online
 SFLIC3 policies. Earlier clients accepted SFLIC1 and SFLIC2 offline codes;
 these no longer grant access after updating. The request hashes the Android ID together with the application ID and a
 protocol domain separator. It does not depend on a generated installation key.
@@ -20,7 +20,7 @@ or make a modified APK impossible to use.
 2. Set a device PIN or password and select **Tạo khóa cấp phép**. The new tool
    requires a hardware-backed key. It prefers StrongBox, falls back to TEE,
    and rejects software-only signing keys.
-3. Select **Đăng nhập GitHub**. Sign in as `manh212` in the temporary browser
+3. Select **Đăng nhập GitHub**. Sign in as the authorized account in the temporary browser
    window, confirm the preconfigured private GitHub App, and choose **Only
    select repositories**, then **pkg-7f3c9a2e**, on GitHub's installation page.
    GitHub requires this initial login and permission confirmation; the tool
@@ -29,7 +29,7 @@ or make a modified APK impossible to use.
    registers only its public license verification key in
    `talkback/distribution-profile.json`. It refuses to overwrite a different
    nonempty public key. No issuer private key or token is uploaded.
-5. Wait for the resulting Meridian build and dev publication to succeed, then
+5. Wait for the resulting the application build and dev publication to succeed, then
    install that newer `meridian.apk`. The build pins the new public key in
    `BuildConfig.SANDFLY_RECOVERY_PUBLIC_KEY`. An APK built before this setup
    cannot accept the new key just by downloading a catalog record.
@@ -49,7 +49,7 @@ Android 8–10 require a fresh credential confirmation in the interface and use
 a ten-second Keystore authentication validity window.
 
 The signed registration is stored locally before any upload.
-Catalog records are published to both `manh212/meridian-data` and the source repository, with the data repository first. Its public record
+Catalog records are published to both the companion package repository and the source repository, with the data repository first. Its public record
 is `docs/catalog/<device-hash>.json`, with only a format number and the signed
 SFLIC3 policy. Recipient names are absent from both the public file and signed
 payload. The tool uses the GitHub contents API, existing blob SHA values,
@@ -65,14 +65,14 @@ ordinary token expiry does not require another browser login. Existing encrypted
 PAT connections continue until browser setup completes, then the old local token
 is removed. Revoking a previously created PAT on GitHub is a separate owner action.
 
-An existing SFLIC1 or SFLIC2 user can update Meridian, copy SFREQ2, and have
+An existing SFLIC1 or SFLIC2 user can update the application, copy SFREQ2, and have
 the owner publish an SFLIC3 policy for the device. Existing offline codes are
-not automatically converted and never authorize a new Meridian build.
+not automatically converted and never authorize a new the application build.
 
 ## Restore on the phone
 
-When activation settings open or the service starts while unlocked, Meridian
-looks up the device's public catalog record over HTTPS, reading the data repository (`manh212/meridian-data`) first and falling back to the source repository. It uses no GitHub token.
+When activation settings open or the service starts while unlocked, the application
+looks up the device's public catalog record over HTTPS, reading the data repository (the companion package repository) first and falling back to the source repository. It uses no GitHub token.
 It checks bounded response size, protocol format, the pinned public key,
 signature, device hash and official APK signing identity before saving the
 registration. It never trusts a public key supplied by the downloaded record.
@@ -154,7 +154,7 @@ prompts, background job timing and screen-reader focus require phone testing.
 
 ## Updated-client online-only acceptance
 
-New Meridian clients accept only device-matched, signed SFLIC3 policies from
+New the application clients accept only device-matched, signed SFLIC3 policies from
 the online catalog. Local SFLIC1/SFLIC2 activation codes and format-2 catalog
 records do not unlock the screen reader or licensed features, regardless of
 whether a legacy code was saved before an in-place APK update. The registration

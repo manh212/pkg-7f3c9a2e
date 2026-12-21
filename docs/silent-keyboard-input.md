@@ -18,7 +18,7 @@ Keyboard-originated interaction and content events are suppressed before normal
 focus, speech and feedback processing. The text interpreter still receives edits
 from the application's text field and maintains its cursor and edit history.
 Its on-screen echo is silent while the direct-silent method is selected.
-Meridian does not change the keyboard application's own sound or vibration
+The application does not change the keyboard application's own sound or vibration
 settings.
 
 The existing keyboard echo choices also include **Không đọc khi nhập** for each

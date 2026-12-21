@@ -1,12 +1,12 @@
 # Guided photo
 
 Open **Chụp ảnh có hướng dẫn** from the common command list or Live recognition in
-settings. No category selection is required. The camera belongs to Meridian;
+settings. No category selection is required. The camera belongs to the application;
 Pixel Guided Frame and Shizuku are not required.
 
 ## Recognition and guidance
 
-Faces take priority over objects. All detected faces form one group, and Meridian
+Faces take priority over objects. All detected faces form one group, and the application
 announces the number of faces. A face does not have to be centered or face exactly
 forward. Tracking IDs can change without restarting the round. Otherwise the
 nearest supported object is selected and retained while it remains visible;
@@ -32,7 +32,7 @@ is chosen separately by ImageCapture.
 
 ## Countdown and example
 
-After the announcement completes and suitable observations span 250 ms, Meridian
+After the announcement completes and suitable observations span 250 ms, the application
 queues **Hai**. The two-second clock starts from its actual speech-start callback,
 not from when the utterance entered the speech queue. **Một** follows after at
 least one second. Automatic capture requires both completed utterances, at least
@@ -54,7 +54,7 @@ Expected interaction for a group photograph:
 3. Once every detected face is in the frame and sufficiently clear, hear **Hai**,
    then **Một**. Small hand drift does not demand perfect centering.
 4. After at least two seconds and a fresh suitable observation, hear the shutter
-   and **Đã lưu ảnh vào thư mục Ảnh/Meridian.**
+   and **Đã lưu ảnh vào thư mục Ảnh/the application.**
 5. Choose **Chụp ảnh khác** for another round, or **Chụp ngay** for manual capture.
 
 This describes implemented behavior, not a recorded physical-device demonstration.
@@ -80,7 +80,7 @@ to the downloaded-model asset policy; no new weights are packaged in the APK.
 
 Google's published Pixel 6 CPU benchmarks list approximately 29.31 ms for Lite0
 int8 and 70.91 ms for Lite2 int8. Those numbers are reference measurements, not
-Meridian measurements or promises for another phone. ML Kit recommends roughly
+The application measurements or promises for another phone. ML Kit recommends roughly
 100 by 100 face pixels for reliable detection; allowing smaller regions does not
 make small or occluded faces equally reliable.
 
@@ -93,7 +93,7 @@ with Google's proprietary Guided Frame is made.
 ## Storage and lifetime
 
 All image analysis runs on the device. Camera frames are not uploaded. JPEGs are
-saved under Pictures/Meridian. Android 10 and later publish the pending MediaStore
+saved under Pictures/the application. Android 10 and later publish the pending MediaStore
 row only after success; failed or cancelled saves discard it. Android 8 and 9 use
 the existing storage permission and gallery scan. There is no automatic sharing.
 
@@ -101,7 +101,7 @@ ML Kit finishes before the frame can be released. MediaPipe's MPImage owns its
 Bitmap until optional object/document analysis and all quality measurements end.
 Camera startup and native-library failures are reported inside the camera screen.
 Binding is deferred until RESUMED and pending requests cannot overlap. Leaving the
-screen, pausing Meridian or locking the device stops the mode.
+screen, pausing the application or locking the device stops the mode.
 
 ## Validation
 

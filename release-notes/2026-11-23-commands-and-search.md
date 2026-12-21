@@ -1,4 +1,4 @@
-# Nhật ký cập nhật Meridian — Danh sách lệnh và tìm kiếm
+# Nhật ký cập nhật ứng dụng chính — Danh sách lệnh và tìm kiếm
 
 ## Gói mở rộng lệnh vừa đăng
 

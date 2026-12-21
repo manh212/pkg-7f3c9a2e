@@ -1,4 +1,4 @@
-# Đọc tiền ngoại tuyến trong Meridian
+# Đọc tiền ngoại tuyến trong ứng dụng chính
 
 Chế độ Đọc tiền sử dụng mô hình đã huấn luyện của dự án MoneyVision, không phải API Roboflow hay mô hình COCO chung.
 
@@ -7,7 +7,7 @@ Chế độ Đọc tiền sử dụng mô hình đã huấn luyện của dự �
 - Nguồn: https://github.com/hezioquan12/vietnamese-money-vision
 - Tác giả: Nguyễn Quang Toàn (hezioquan12).
 - Đường dẫn tại commit nguồn `2c46d754c15f6739cb2467d29ebcb29ed1e4b4ec`: `android/app/src/main/assets/models/yolo26_money_quant.tflite`.
-- Tên mô hình trong Meridian: `vn_currency_yolo11n.tflite` (giữ tương thích với mã đã triển khai).
+- Tên mô hình trong ứng dụng chính: `vn_currency_yolo11n.tflite` (giữ tương thích với mã đã triển khai).
 - Định dạng: TensorFlow Lite / LiteRT (mô hình MoneyVision được mô tả là YOLO26n INT8 weights, FP32 activations).
 - SHA-256: `b3d3727f9ca1fb41789071e5590f7677bca83e9dd61505b322580c52251fddd9`.
 - Dung lượng: 3.027.064 byte.

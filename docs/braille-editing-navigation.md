@@ -16,7 +16,7 @@ restrictions veto them. Picker activations can arrive before Android updates
 its selected IME; in that case the show request stays pending for up to two
 seconds while keyboard selection and service binding complete. A user-triggered
 request is tracked until Android signals `onWindowShown()`; if no input view
-appears, Meridian makes one bounded retry while the original keyboard and
+appears, the application makes one bounded retry while the original keyboard and
 input connection remain active.
 Retries stop after dismissal, editor exit, an IME change, or a second unsuccessful
 attempt. Diagnostics separately report show requests, acceptance, and

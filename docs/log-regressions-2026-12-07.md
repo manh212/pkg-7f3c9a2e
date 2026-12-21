@@ -6,11 +6,11 @@ permission requests and post-recording review delivery in the Data repository.
 
 ## Home after an APK update
 
-The Samsung trace shows both Meridian processes stopped for PACKAGE_UPDATED,
-followed by One UI, while Android's default-app screen still marks Meridian as
+The Samsung trace shows both the application processes stopped for PACKAGE_UPDATED,
+followed by One UI, while Android's default-app screen still marks the application as
 selected. Home recovery is armed only for five minutes after an APK update.
 It checks the live Home role, installed Launcher, unlocked screen and the active
-window before opening Meridian. Only a visible alternative Home app qualifies;
+window before opening the application. Only a visible alternative Home app qualifies;
 it does not replace a user-selected default, interrupt the installer, unlock the
 phone or pull another application to the background. Recovery is bounded to two
 attempts. The diagnostic export records role, component state, resolved Home and

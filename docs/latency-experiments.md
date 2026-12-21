@@ -23,7 +23,7 @@ keep their stored values. Changing one experiment never enables another.
 | `pcm_second` | Prepare the first audio segment for targets two steps away, independently of adjacent PCM. |
 | `immediate_speech` | Prioritize speech from navigation actions and linked responses over older noncritical speech. Preserve globally uninterruptible and wait-cap-exempt messages under their existing policies. |
 | `fast_single_finger_swipe` | With two-finger rotation enabled, skip rotation checks on one-finger moves and reuse the active gesture matchers until another pointer joins. Use the normal confirmation event and gesture order. |
-| `touch_speech_with_rotation` | Apply the existing stop-speech-on-touch setting when a new finger-down follows a completed gesture in the same Android touch interaction. Hold local speech before clearing the feedback queue. Requires stop-speech-on-touch and a Meridian touch controller enabled by two-finger rotation, extended gestures or fast double-tap feedback. |
+| `touch_speech_with_rotation` | Apply the existing stop-speech-on-touch setting when a new finger-down follows a completed gesture in the same Android touch interaction. Hold local speech before clearing the feedback queue. Requires stop-speech-on-touch and a the application touch controller enabled by two-finger rotation, extended gestures or fast double-tap feedback. |
 | `fast_window_transitions` | Use a ready, named application window on the default display when an existing transition or a new active/focused window signal identifies it. Reuse the target window's root during one window-navigation action. |
 | `fast_scroll` | Resume from confirmed scroll data without a settling delay when a matching event reports a valid visible item range. Reuse local traversal where adaptive traversal is already active and shorten settling for manual native scrolling after touch ends. |
 | `live_edge_reuse` | Allow same-window edge checks to reuse a live traversal strategy. |
@@ -31,8 +31,8 @@ keep their stored values. Changing one experiment never enables another.
 | `audio_keep_warm` | Extend idle audio-track retention from 2 seconds to 10 seconds. The shorter microphone-in-use policy remains. |
 
 On Android 13 and later, **Phản hồi nhanh khi nhấn đúp** sends an ordinary
-double-tap to Meridian as soon as the second finger-up is recognized, with or
-without rotation. Meridian uses the existing accessibility click and click
+double-tap to the application as soon as the second finger-up is recognized, with or
+without rotation. The application uses the existing accessibility click and click
 feedback. If that click is unavailable, it asks Android's touch controller
 to click before using its own simulated fallback. The simulated fallback
 begins immediately and limits each stroke to 40 ms in the fast mode.
@@ -41,7 +41,7 @@ simulated activation experiment. Latency tracing records which click path ran.
 
 **Thời gian chờ đọc khi giữ yên một ngón** starts at the existing exploration
 delay, the system double-tap timeout minus 50 ms with a 150 ms floor. It
-applies while Meridian handles touch for rotation, extended gestures or fast double-tap feedback on
+applies while the application handles touch for rotation, extended gestures or fast double-tap feedback on
 Android 13 and later. Real taps, movement beyond touch slop and multi-finger
 gestures leave the stationary timer.
 
