@@ -394,17 +394,6 @@ public final class SmartContextGestureSettingsFragment extends TalkbackBaseFragm
     return category;
   }
 
-  private static void action(PreferenceCategory parent, int title, String summary, Runnable handler) {
-    Preference item = new Preference(parent.getContext());
-    item.setTitle(title);
-    if (summary != null) item.setSummary(summary);
-    item.setOnPreferenceClickListener(preference -> {
-      handler.run();
-      return true;
-    });
-    parent.addPreference(item);
-  }
-
   private static String prioritySummary(Context context) {
     List<String> items = SmartContextGestures.enabledPriorities(context);
     if (items.isEmpty()) return context.getString(R.string.smart_context_not_configured);
