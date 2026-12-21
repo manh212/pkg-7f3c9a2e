@@ -348,11 +348,6 @@ object PluginManager {
   fun classLoaderFor(context: Context, pluginId: String): ClassLoader? {
     init(context)
     if (PendingPluginUpdates.isAwaiting(context, pluginId)) return null
-    val manifest = readManifest(context, pluginId)
-    if (manifest != null && manifest.type != TYPE_KEYBOARD &&
-        com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.restricted(context)) {
-      return null
-    }
     synchronized(lock) {
       val root = pluginDir(context, pluginId)
       var state = readState(root) ?: return null

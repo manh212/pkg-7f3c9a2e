@@ -408,7 +408,7 @@ jobs:
             --report "$out/report.json" 2>&1 | tee "$out/check.log"
 
       - uses: actions/upload-artifact@v7
-        if: always()
+        if: failure()
         with:
           name: store-compatibility
           path: ${{ runner.temp }}/store-compatibility
@@ -562,6 +562,12 @@ jobs:
           done
 
       - uses: actions/upload-artifact@v7
+        with:
+          name: meridian-apk
+          path: build/outputs/meridian-apks/*.apk
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
         id: apk_artifact
         with:
           name: apks
@@ -573,6 +579,7 @@ jobs:
             build/outputs/meridian-apks/meridian-host-stubs.jar
             build/outputs/meridian-apks/meridian-plugin-compatibility.zip
             build/outputs/meridian-apks/catalog-sha256.txt
+          retention-days: 1
           if-no-files-found: error
 
       - name: Encrypt R8 mapping for offline crash analysis
@@ -705,7 +712,7 @@ jobs:
           done
 
       - uses: actions/upload-artifact@v7
-        if: always()
+        if: failure()
         with:
           name: gradle-log-tail
           path: gradle-log-tail.txt
