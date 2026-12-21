@@ -9,6 +9,8 @@
 -dontoptimize
 -repackageclasses p
 -renamesourcefileattribute ""
+-overloadaggressively
+-allowaccessmodification
 
 # Strip Android Log calls so licensing/activation log tags and messages cannot guide reverse engineering.
 -assumenosideeffects class android.util.Log {
