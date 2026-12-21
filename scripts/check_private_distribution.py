@@ -5,6 +5,7 @@ from zipfile import ZipFile
 def check_archive(path):
     identifiers = [
         "pkg-7f3c9a2e",
+        "pkg-3b9e6f20",
         "meridian-data",
         "UDkJ892xlngYMBLm0A",
     ]

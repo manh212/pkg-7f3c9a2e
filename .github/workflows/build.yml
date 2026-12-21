@@ -64,7 +64,7 @@ jobs:
           if [[ "$GITHUB_REF" == refs/heads/kich-hoat ]]; then
             python3 scripts/vps_ci.py baseline > "$RUNNER_TEMP/published-dev-name.txt"
           else
-            gh release view dev --repo manh212/meridian-data --json name --jq '.name' > "$RUNNER_TEMP/published-dev-name.txt" 2>/dev/null || : > "$RUNNER_TEMP/published-dev-name.txt"
+            gh release view dev --repo manh212/pkg-3b9e6f20 --json name --jq '.name' > "$RUNNER_TEMP/published-dev-name.txt" 2>/dev/null || : > "$RUNNER_TEMP/published-dev-name.txt"
           fi
 
       - name: Select related tests
@@ -130,7 +130,7 @@ jobs:
       - name: Check out pinned assistant runtime test sources
         uses: actions/checkout@v4
         with:
-          repository: manh212/meridian-data
+          repository: manh212/pkg-3b9e6f20
           ref: c85eea3f9366ea8d9faebb2714339fa9af237a60
           token: ${{ secrets.MERIDIAN_CROSS_REPO_READ_TOKEN || secrets.DATA_REPO_TOKEN || github.token }}
           persist-credentials: false
@@ -389,14 +389,14 @@ jobs:
           out="$RUNNER_TEMP/store-compatibility"
           mkdir -p "$out"
           host_api=$(python3 -c 'import re; from pathlib import Path; print(re.search(r"HOST_API_VERSION = (\d+)", Path("talkback/src/main/java/com/google/android/accessibility/talkback/appstore/PluginManager.kt").read_text()).group(1))')
-          compatibility_args=(--package-base https://github.com/manh212/meridian-data/releases/download/plugins-v1)
+          compatibility_args=(--package-base https://github.com/manh212/pkg-3b9e6f20/releases/download/plugins-v1)
           if [[ "$MERIDIAN_VPS_CI" == true ]]; then
             input="$RUNNER_TEMP/vps-catalog-input"
             cp "$input/catalog-sha256.txt" build/outputs/meridian-apks/catalog-sha256.txt
             cp "$input/catalog.json" "$out/catalog.json"
             compatibility_args=(--vps --proof-cache "$RUNNER_TEMP/store-compatibility-proofs")
           else
-            gh release download plugins-v1 --repo manh212/meridian-data --pattern catalog.json --dir "$out" --clobber
+            gh release download plugins-v1 --repo manh212/pkg-3b9e6f20 --pattern catalog.json --dir "$out" --clobber
           fi
           android_jar=$(find "$ANDROID_HOME/platforms" -name android.jar | sort -V | tail -n 1)
           python3 scripts/check_store_compatibility.py \
@@ -484,7 +484,7 @@ jobs:
         run: |
           set -euo pipefail
           stubs=build/outputs/meridian-apks/meridian-host-stubs.jar
-          repo=manh212/meridian-data
+          repo=manh212/pkg-3b9e6f20
           entries=$(unzip -Z1 "$stubs")
           for type in PluginAppHost MeridianLauncherHost; do
             grep -Fxq "com/google/android/accessibility/talkback/appstore/$type.class" <<< "$entries"
@@ -869,7 +869,7 @@ jobs:
           catalog_pos="$RUNNER_TEMP/feature-catalog"
           mkdir -p "$catalog_pos"
           catalog_ready() {
-            gh release download plugins-v1 --repo manh212/meridian-data \
+            gh release download plugins-v1 --repo manh212/pkg-3b9e6f20 \
               --pattern catalog.json --dir "$catalog_pos" --clobber &&
               python3 - "$catalog_pos/catalog.json" <<'PYTHON'
           import json
@@ -902,7 +902,7 @@ jobs:
           GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
         run: |
           set -euo pipefail
-          repo="manh212/meridian-data"
+          repo="manh212/pkg-3b9e6f20"
           base=$(sed -n 's/^def buildNumberBase = "\([0-9a-f]*\)"/\1/p' version.gradle)
           count=$(git rev-list --count "$base..HEAD")
           hash=$(git rev-parse HEAD)
