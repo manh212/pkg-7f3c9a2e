@@ -52,6 +52,7 @@ object VpsDistribution {
   }
 
   @JvmStatic
+  @JvmOverloads
   @Throws(IOException::class)
   fun verifySessionProof(reply: JSONObject, expectedChallengeId: String, publicKey: ByteArray = pinnedKey) {
     val cid = reply.optString("challenge_id", "")
