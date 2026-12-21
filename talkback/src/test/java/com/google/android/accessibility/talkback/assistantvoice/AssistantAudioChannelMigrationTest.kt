@@ -121,7 +121,7 @@ class AssistantAudioChannelMigrationTest {
   fun liveScreenControlCommandRemainsDiscoverable() {
     val context = RuntimeEnvironment.getApplication()
     val label = ExtendedCommandActions.labelFor(context, ExtendedCommandActions.ACTION_LIVE_SCREEN_CONTROL)
-    assertEquals("Bật hoặc tắt trợ lý điều khiển điện thoại", label)
+    assertEquals("Bật hoặc tắt điều khiển màn hình trợ lý trực tuyến", label)
   }
 
   @Test

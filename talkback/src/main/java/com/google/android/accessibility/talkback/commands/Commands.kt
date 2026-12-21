@@ -39,7 +39,6 @@ import com.google.android.accessibility.talkback.sandflyai.SandflyAi
 import com.google.android.accessibility.talkback.selector.SelectorController.Setting
 import com.google.android.accessibility.talkback.scripting.ScriptCommands
 import com.google.android.accessibility.talkback.speech.VoiceProfileNames
-import com.google.android.accessibility.talkback.utils.TalkbackFeatureSupport
 import com.google.android.accessibility.utils.FeatureSupport
 import com.google.android.accessibility.utils.FormFactorUtils
 import com.google.android.accessibility.utils.SettingsUtils
@@ -228,9 +227,6 @@ object Commands {
     if (value == null) {
       return null
     }
-    if (value == ExtendedCommandActions.ACTION_LIVE_SCREEN_CONTROL) {
-      return Command(value, context.getString(R.string.toggle_live_screen_control), keyboardAction = null)
-    }
     OpenAppActions.label(context, value)?.let {
       return Command(value, it, keyboardAction = null)
     }
@@ -364,6 +360,7 @@ object Commands {
       notifications()
       clockAndTimers()
       translation()
+      assistants()
       descriptions()
       liveRecognition()
       brailleKeyboard()
@@ -952,12 +949,6 @@ object Commands {
             commands.add(Command(action.value, context.getString(action.label), keyboardAction = null))
           }
         }
-        gesture(
-          R.string.shortcut_value_voice_commands,
-          R.string.shortcut_voice_commands,
-          Key.OPEN_VOICE_COMMANDS,
-          available = TalkbackFeatureSupport.supportSpeechRecognize(),
-        )
       }
 
     private fun media() =
@@ -1031,6 +1022,13 @@ object Commands {
         )
       }
 
+    private fun assistants() = category(R.string.title_pref_group_assistants) {
+      val offline = context.getString(R.string.shortcut_value_voice_commands)
+      for ((value, label) in ExtendedCommandActions.assistantActions(context)) {
+        commands.add(Command(value, context.getString(label), if (value == offline) Key.OPEN_VOICE_COMMANDS else null))
+      }
+    }
+
     private fun descriptions() =
       category(R.string.commands_category_descriptions_extended) {
         val captions = ImageCaptioner.supportsImageCaption(context)
@@ -1048,8 +1046,6 @@ object Commands {
         )
         gesture(R.string.shortcut_value_read_captcha, R.string.shortcut_read_captcha)
         gesture(R.string.shortcut_value_screen_recognition, R.string.shortcut_screen_recognition)
-        commands.add(Command(ExtendedCommandActions.ACTION_SCREEN_ASSISTANT,
-          context.getString(R.string.toggle_screen_assistant), keyboardAction = null))
         menuAction("recognize_screen_menu")
         menuAction("screen_recognition_app_menu")
         gesture(R.string.shortcut_value_subtitles, R.string.subtitle_toggle)
@@ -1103,14 +1099,6 @@ object Commands {
           R.string.shortcut_previous_settings_profile,
         )
         gesture(R.string.shortcut_value_toggle_scripts, R.string.shortcut_toggle_scripts)
-        gesture(
-          R.string.shortcut_value_task_assistant,
-          R.string.task_title,
-          available =
-            com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.isInstalled(
-              context
-            ),
-        )
         gesture(R.string.shortcut_value_favorites, R.string.menu_gesture_favorites)
         menuAction("labeling_breakout_add_label")
         gesture(R.string.shortcut_value_turn_off_sandfly, R.string.turn_off_talkback)
@@ -1248,6 +1236,7 @@ object Commands {
           )
         )
         for (mode in RecognitionMode.availableEntries(context)) {
+          if (mode == RecognitionMode.CAMERA_ASSISTANT) continue
           val value = ExtendedCommandActions.liveRecognitionModeAction(mode)
           val label = ExtendedCommandActions.labelFor(context, value) ?: continue
           commands.add(Command(value, label, keyboardAction = null))

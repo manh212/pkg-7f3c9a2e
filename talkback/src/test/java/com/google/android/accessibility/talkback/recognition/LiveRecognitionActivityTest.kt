@@ -83,6 +83,33 @@ class LiveRecognitionActivityTest {
     controller.pause().stop().destroy()
   }
 
+  @Test fun cameraCancelsPendingScreenShareAndClosingDoesNotRestartIt() {
+    val activity = Robolectric.buildActivity(LiveRecognitionActivity::class.java).setup()
+    val service = com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlService
+    service.markPendingStart()
+    try {
+      ScreenAssistant.startCamera(activity.get())
+      assertFalse(service.hasPendingStart())
+      val launch = requireNotNull(shadowOf(activity.get()).nextStartedActivity)
+      assertEquals(RecognitionMode.CAMERA_ASSISTANT.name, launch.getStringExtra(LiveRecognitionActivity.EXTRA_MODE))
+      assertFalse(launch.getBooleanExtra("assistant_mic", true))
+      assertFalse(launch.getBooleanExtra("control", false))
+      val camera = Robolectric.buildActivity(LiveRecognitionActivity::class.java)
+      camera.get().intent.putExtra(LiveRecognitionActivity.EXTRA_CAMERA_ASSISTANT_ONLY, true)
+      camera.setup()
+      camera.get().stopAndFinish()
+      assertTrue(camera.get().isFinishing)
+      assertFalse(camera.get().isFlashEnabled())
+      assertFalse(service.hasPendingStart())
+      assertFalse(service.isRunning())
+      assertNull(shadowOf(camera.get()).nextStartedActivity)
+      camera.pause().stop().destroy()
+    } finally {
+      service.clearPendingStart()
+      activity.pause().stop().destroy()
+    }
+  }
+
   @Test fun cameraAssistantScreenShowsOnlyItsOwnModeAndWaitsForActivation() {
     val controller = Robolectric.buildActivity(LiveRecognitionActivity::class.java)
     controller.get().intent.putExtra(LiveRecognitionActivity.EXTRA_CAMERA_ASSISTANT_ONLY, true)
@@ -90,9 +117,18 @@ class LiveRecognitionActivityTest {
     val activity = controller.get()
     val buttons = descendants(activity.window.decorView).filterIsInstance<Button>().toList()
     val camera = RecognitionMode.CAMERA_ASSISTANT
-    assertTrue(buttons.any { it.text == "Chuyển sang camera trước" })
+    assertEquals(
+      listOf("Dừng trợ lý", "Micro", "Camera", "Đèn flash", "Chuyển sang camera trước", "Cài đặt trợ lý"),
+      buttons.map { it.text.toString() },
+    )
+    val lens = buttons.single { it.text == "Chuyển sang camera trước" }
+    assertEquals("Chuyển sang camera trước", lens.createAccessibilityNodeInfo().text.toString())
+    lens.performClick()
+    assertEquals("Chuyển sang camera sau", lens.text.toString())
+    assertFalse(buttons.filterIsInstance<CheckBox>().single { it.text == "Micro" }.isChecked)
+    assertFalse(buttons.filterIsInstance<CheckBox>().single { it.text == "Đèn flash" }.isChecked)
     assertTrue(buttons.any { it.text == "Cài đặt trợ lý" })
-    assertEquals(activity.getString(R.string.title_pref_camera_assistant), activity.title.toString())
+    assertEquals(activity.getString(R.string.assistant_online), activity.title.toString())
     val toggle = buttons.filterIsInstance<CheckBox>().single { it.text == activity.getString(camera.label) }
     assertFalse(toggle.isChecked)
     RecognitionMode.entries.filter { it != camera }.forEach { mode ->

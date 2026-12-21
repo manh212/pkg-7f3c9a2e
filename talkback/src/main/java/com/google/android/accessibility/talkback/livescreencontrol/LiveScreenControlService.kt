@@ -73,6 +73,7 @@ class LiveScreenControlService : Service() {
         val microphone: Boolean = false,
     )
 
+    internal val sessionId = SystemClock.elapsedRealtimeNanos()
     private val logger = SessionLogger()
     private val stats = LiveSessionStats()
     private val inactivity = SpeechInactivity()
@@ -769,6 +770,17 @@ class LiveScreenControlService : Service() {
             if (Looper.myLooper() == Looper.getMainLooper()) instance.stopSession("Đang tắt")
             else instance.mainHandler.post { instance.stopSession("Đang tắt") }
         }
+
+        internal fun toggleMicrophone(context: Context) {
+            val session = activeInstance ?: return
+            if (session.options.microphone) {
+                session.applyOptions(session.options.copy(microphone = false))
+            } else {
+                LiveScreenControlActivity.requestMicrophone(context)
+            }
+        }
+
+        internal fun currentSession() = activeInstance
 
         internal fun configure(control: Boolean, microphone: Boolean) {
             activeInstance?.applyOptions(ScreenOptions(control, microphone))

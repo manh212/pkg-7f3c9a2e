@@ -115,9 +115,16 @@
     <string translatable="false" name="share_image_ready">Đã tải ảnh xong. Hãy chọn cách phân tích.</string>
     <string translatable="false" name="share_image_load_error">Không mở được hình ảnh đã chia sẻ.</string>
     <string translatable="false" name="share_image_no_text">Không nhận diện thấy văn bản trong ảnh. Bạn có thể thử Đọc văn bản bằng AI trực tuyến.</string>
-    <string translatable="false" name="live_camera_assistant">Trợ lý mô tả camera</string>
-    <string translatable="false" name="toggle_camera_assistant">Bật hoặc tắt trợ lý mô tả camera</string>
+    <string translatable="false" name="live_camera_assistant">Camera</string>
+    <string translatable="false" name="toggle_camera_assistant">Bật hoặc tắt camera trợ lý trực tuyến</string>
     <string translatable="false" name="screen_assistant_settings">Cài đặt trợ lý trực tuyến</string>
-    <string translatable="false" name="camera_assistant_settings">Cài đặt trợ lý mô tả camera</string>
-    <string translatable="false" name="toggle_screen_assistant">Bật hoặc tắt trợ lý điều khiển và mô tả màn hình</string>
+    <string translatable="false" name="camera_assistant_settings">Cài đặt trợ lý trực tuyến</string>
+    <string translatable="false" name="toggle_screen_assistant">Nói chuyện với trợ lý trực tuyến</string>
+    <string translatable="false" name="assistant_online">Trợ lý trực tuyến</string>
+    <string translatable="false" name="assistant_open_online">Mở cài đặt trợ lý trực tuyến</string>
+    <string translatable="false" name="assistant_open_offline">Mở cài đặt trợ lý ngoại tuyến</string>
+    <string translatable="false" name="assistant_talk_offline">Nói chuyện với trợ lý ngoại tuyến</string>
+    <string translatable="false" name="assistant_toggle_flash">Bật hoặc tắt đèn flash trợ lý trực tuyến</string>
+    <string translatable="false" name="assistant_toggle_mic">Bật hoặc tắt micro trợ lý trực tuyến</string>
+    <string translatable="false" name="assistant_toggle_control">Bật hoặc tắt điều khiển màn hình trợ lý trực tuyến</string>
 </resources>

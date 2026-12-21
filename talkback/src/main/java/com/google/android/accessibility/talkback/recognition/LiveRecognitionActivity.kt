@@ -261,7 +261,7 @@ class LiveRecognitionActivity : ComponentActivity() {
       intent.getBooleanExtra(EXTRA_CAMERA_ASSISTANT_ONLY, false) ||
         requestedMode == RecognitionMode.CAMERA_ASSISTANT
     title = getString(
-      if (cameraAssistantOnly) R.string.title_pref_camera_assistant else R.string.live_recognition_title
+      if (cameraAssistantOnly) R.string.assistant_online else R.string.live_recognition_title
     )
     initialMode = if (savedInstanceState == null) requestedMode else null
     if (cameraAssistantOnly && savedInstanceState == null) {
@@ -294,16 +294,16 @@ class LiveRecognitionActivity : ComponentActivity() {
     val statusContainer = ScrollView(this).apply { addView(status) }
     column.addView(statusContainer, LinearLayout.LayoutParams(-1, (96 * density).toInt()))
     flashSwitch = CheckBox(this).apply {
+      isSaveEnabled = false
       text = getString(R.string.live_recognition_flash)
       textSize = 20f
       minHeight = (48 * density).toInt()
       setOnClickListener { toggleFlash() }
     }
-    column.addView(flashSwitch)
+    if (!cameraAssistantOnly) column.addView(flashSwitch)
     updateFlashSwitch()
     if (cameraAssistantOnly) {
-      column.addView(Button(this).apply {
-        lensButton = this
+      lensButton = Button(this).apply {
         fun caption() = if (frontCamera) "Chuyển sang camera sau" else "Chuyển sang camera trước"
         text = caption()
         minHeight = (48 * density).toInt()
@@ -320,7 +320,7 @@ class LiveRecognitionActivity : ComponentActivity() {
           text = caption()
           if (enabled.isNotEmpty() || boundCamera != null) reconcile()
         }
-      })
+      }
     }
     val displayedModes =
       if (cameraAssistantOnly) listOf(RecognitionMode.CAMERA_ASSISTANT)
@@ -337,15 +337,24 @@ class LiveRecognitionActivity : ComponentActivity() {
         return@forEach
       }
       val button = CheckBox(this).apply {
+        if (cameraAssistantOnly) {
+          isSaveEnabled = false
+          minHeight = (48 * density).toInt()
+        }
         text = getString(mode.label)
         textSize = 20f
         setOnClickListener { toggle(mode) }
       }
       switches[mode] = button
-      column.addView(button)
+      if (mode != RecognitionMode.CAMERA_ASSISTANT) column.addView(button)
       if (mode == RecognitionMode.CAMERA_ASSISTANT) {
+        column.addView(Button(this).apply {
+          text = "Dừng trợ lý"
+          minHeight = (48 * density).toInt()
+          setOnClickListener { stopAndFinish() }
+        })
         val microphone = CheckBox(this).apply {
-          text = "Bật micro cho trợ lý camera"
+          text = "Micro"
           textSize = 20f
           minHeight = (48 * density).toInt()
           isSaveEnabled = false
@@ -358,6 +367,9 @@ class LiveRecognitionActivity : ComponentActivity() {
         }
         cameraMic = microphone
         column.addView(microphone)
+        column.addView(button)
+        column.addView(flashSwitch)
+        column.addView(requireNotNull(lensButton))
         column.addView(Button(this).apply {
           text = "Cài đặt trợ lý"
           textSize = 20f
@@ -405,7 +417,8 @@ class LiveRecognitionActivity : ComponentActivity() {
       intent.getBooleanExtra(EXTRA_CAMERA_ASSISTANT_ONLY, false) ||
         mode == RecognitionMode.CAMERA_ASSISTANT
     if (wantCameraOnly != cameraAssistantOnly) {
-      recreate()
+      stopAndFinish()
+      startActivity(Intent(intent).setFlags(0))
       return
     }
     if (mode == null) return
@@ -480,6 +493,11 @@ class LiveRecognitionActivity : ComponentActivity() {
   }
 
   internal fun isFlashEnabled(): Boolean = flashOn
+
+  internal fun toggleAssistantMicrophone() {
+    if (!canUseRotor()) return
+    if (cameraMic?.isChecked == true) changeCameraMic(false) else askCameraMic()
+  }
 
   private fun changeCameraMic(enabled: Boolean) {
     cameraMic?.isChecked = enabled
@@ -610,6 +628,10 @@ class LiveRecognitionActivity : ComponentActivity() {
       else -> Unit
     }
     if (mode in enabled) {
+      if (cameraAssistantOnly && mode == RecognitionMode.CAMERA_ASSISTANT) {
+        stopAndFinish()
+        return
+      }
       enabled.remove(mode)
       if (mode == RecognitionMode.QR_BARCODE) {
         qrOcrRequested = false
@@ -629,6 +651,12 @@ class LiveRecognitionActivity : ComponentActivity() {
       return
     }
     if (mode.usesAi && !canUseAi(mode)) {
+      if (cameraAssistantOnly) {
+        cameraMic?.isChecked = false
+        flashOn = false
+        updateFlashSwitch()
+        boundCamera?.cameraControl?.enableTorch(false)
+      }
       updateSwitches()
       return
     }
@@ -777,7 +805,20 @@ class LiveRecognitionActivity : ComponentActivity() {
   private fun speakMode(mode: RecognitionMode) = speak(getString(R.string.live_recognition_mode_state,
     getString(mode.label), getString(if (mode in enabled) R.string.value_on else R.string.value_off)), true)
 
-  internal fun stopAndFinish() { stopRecognition(); finish() }
+  internal fun stopAndFinish() {
+    flashOn = false
+    pendingFlashPermission = false
+    flashAfterResume = false
+    armOnResume = false
+    resumeCameraAfterPermission = false
+    micPermissionPending = false
+    pendingPermission = null
+    initialMode = null
+    boundCamera?.cameraControl?.enableTorch(false)
+    updateFlashSwitch()
+    stopRecognition()
+    finish()
+  }
 
   internal fun skipResult() {
     descriptionOutput?.interrupt()
@@ -904,7 +945,7 @@ class LiveRecognitionActivity : ComponentActivity() {
     return when (val backend = if (assistant) AiBackend.GEMINI else AiBackend.of(this, prefs)) {
       AiBackend.GEMINI -> {
         if (assistant) {
-          status.text = "Đang kết nối trợ lý camera"
+          status.text = "Đang kết nối trợ lý trực tuyến"
           val output = DescriptionOutput(this, DescriptionTarget.CAMERA.load(prefs))
           descriptionOutput = output
           return VisualConversation(this, GeminiApiKey.effectiveKey(prefs, BuildConfig.GEMINI_API_KEY),
@@ -925,7 +966,7 @@ class LiveRecognitionActivity : ComponentActivity() {
             onMicrophoneError = {
               if (generation == token) {
                 changeCameraMic(false)
-                report("Không mở được micro. Trợ lý camera vẫn hoạt động.")
+                report("Không mở được micro. Trợ lý vẫn mô tả hình ảnh.")
               }
             },
             onError = ::stopAi)

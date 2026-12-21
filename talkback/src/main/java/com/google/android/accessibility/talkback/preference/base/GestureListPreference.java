@@ -50,7 +50,6 @@ import com.google.android.accessibility.talkback.gesture.NavigationGestureAction
 import com.google.android.accessibility.talkback.gesture.OpenAppActions;
 import com.google.android.accessibility.talkback.gesture.TapTextActions;
 import com.google.android.accessibility.talkback.selector.SelectorGroupManager;
-import com.google.android.accessibility.talkback.utils.TalkbackFeatureSupport;
 import com.google.android.accessibility.utils.FeatureSupport;
 import com.google.android.accessibility.utils.FormFactorUtils;
 import com.google.android.accessibility.utils.SettingsUtils;
@@ -374,9 +373,6 @@ public final class GestureListPreference extends AccessibilitySuiteDialogPrefere
     }
     String value = getCurrentValue();
     if (TextUtils.equals(value, GestureProfiles.DEFAULT_VALUE)) return defaultText();
-    if (ExtendedCommandActions.ACTION_LIVE_SCREEN_CONTROL.equals(value)) {
-      return getContext().getString(R.string.toggle_live_screen_control);
-    }
     String profileLabel = GestureProfiles.label(getContext(), SharedPreferencesUtils.getSharedPreferences(getContext()), value);
     if (profileLabel != null) return profileLabel;
     @Nullable String customMenuLabel = CustomMenus.label(getContext(), value);
@@ -464,6 +460,11 @@ public final class GestureListPreference extends AccessibilitySuiteDialogPrefere
     addActionItemsToList(builder, createSmartContextGestures());
     addActionItemsToList(builder, createMenuControl());
     addActionItemsToList(builder, createTextEditing());
+    builder.add(new ActionItem(getContext().getString(R.string.title_pref_group_assistants), TYPE_TITLE));
+    for (Map.Entry<String, Integer> entry :
+        ExtendedCommandActions.assistantActions(getContext()).entrySet()) {
+      builder.add(new ActionItem(getContext().getString(entry.getValue()), entry.getKey(), TYPE_ACTION_ITEM));
+    }
     addActionItemsToList(builder, organizeSpecialFeatures());
     Set<String> known = new HashSet<>();
     for (ActionItem item : builder.build()) {
@@ -555,11 +556,6 @@ public final class GestureListPreference extends AccessibilitySuiteDialogPrefere
   }
 
   private int specialCategory(String value) {
-    if (ExtendedCommandActions.ACTION_SCREEN_ASSISTANT.equals(value)
-        || ExtendedCommandActions.ACTION_LIVE_SCREEN_CONTROL.equals(value)
-        || ExtendedCommandActions.ACTION_CAMERA_ASSISTANT.equals(value)) {
-      return R.string.gesture_group_screen_recognition;
-    }
     if (matchesAction(value,
         R.string.shortcut_value_copy_focused,
         R.string.shortcut_value_copy_more,
@@ -638,7 +634,6 @@ public final class GestureListPreference extends AccessibilitySuiteDialogPrefere
         R.string.shortcut_value_smart_context_add,
         R.string.shortcut_value_tap_text_add,
         R.string.shortcut_value_smart_context_read,
-        R.string.shortcut_value_task_assistant,
         R.string.shortcut_value_print_node_tree,
         R.string.shortcut_value_inspect_item,
         R.string.shortcut_value_copy_item_details,
@@ -1125,10 +1120,6 @@ public final class GestureListPreference extends AccessibilitySuiteDialogPrefere
             resources.getString(R.string.shortcut_value_screen_recognition),
             TYPE_ACTION_ITEM));
 
-    builder.add(new ActionItem(resources.getString(R.string.toggle_screen_assistant),
-        ExtendedCommandActions.ACTION_SCREEN_ASSISTANT, TYPE_ACTION_ITEM));
-    builder.add(new ActionItem(resources.getString(R.string.toggle_camera_assistant),
-        ExtendedCommandActions.ACTION_CAMERA_ASSISTANT, TYPE_ACTION_ITEM));
     builder.add(new ActionItem(resources.getString(R.string.shortcut_read_captcha),
         resources.getString(R.string.shortcut_value_read_captcha), TYPE_ACTION_ITEM));
 
@@ -1137,28 +1128,12 @@ public final class GestureListPreference extends AccessibilitySuiteDialogPrefere
     builder.add(new ActionItem(resources.getString(R.string.subtitle_find_again),
         resources.getString(R.string.shortcut_value_subtitle_find_again), TYPE_ACTION_ITEM));
 
-    if (com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.isInstalled(
-        getContext())) {
-      builder.add(
-          new ActionItem(
-              resources.getString(R.string.task_title),
-              resources.getString(R.string.shortcut_value_task_assistant),
-              TYPE_ACTION_ITEM));
-    }
     builder.add(new ActionItem(resources.getString(R.string.smart_context_add),
         resources.getString(R.string.shortcut_value_smart_context_add), TYPE_ACTION_ITEM));
     builder.add(new ActionItem(resources.getString(R.string.smart_context_read_app),
         resources.getString(R.string.shortcut_value_smart_context_read), TYPE_ACTION_ITEM));
     builder.add(new ActionItem(resources.getString(R.string.tap_text_add),
         resources.getString(R.string.shortcut_value_tap_text_add), TYPE_ACTION_ITEM));
-
-    if (TalkbackFeatureSupport.supportSpeechRecognize()) {
-      builder.add(
-          new ActionItem(
-              resources.getString(R.string.shortcut_voice_commands),
-              resources.getString(R.string.shortcut_value_voice_commands),
-              TYPE_ACTION_ITEM));
-    }
 
     if (!FormFactorUtils.isAndroidWear()) {
       builder.add(

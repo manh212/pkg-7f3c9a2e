@@ -424,7 +424,7 @@ public class TalkBackPreferencesActivity extends PreferencesActivity
     fillDefaultFragmentNameIfNecessary();
 
     String fragmentName = intent.getStringExtra(FRAGMENT_NAME);
-    PreferenceFragmentCompat fragment = getFragmentByName(fragmentName);
+    PreferenceFragmentCompat fragment = getIntentFragment(fragmentName);
     fragment.setArguments(argumentsOf(intent));
     LogUtils.d(TAG, "onNewIntent/getContainerId()= %s", getContainerId());
     FragmentManager manager = getSupportFragmentManager();
@@ -456,7 +456,7 @@ public class TalkBackPreferencesActivity extends PreferencesActivity
     if (intent != null) {
       fragmentName = intent.getStringExtra(FRAGMENT_NAME);
     }
-    PreferenceFragmentCompat fragment = getFragmentByName(fragmentName);
+    PreferenceFragmentCompat fragment = getIntentFragment(fragmentName);
     fragment.setArguments(argumentsOf(intent));
     return fragment;
   }
@@ -478,9 +478,16 @@ public class TalkBackPreferencesActivity extends PreferencesActivity
     }
   }
 
+  private PreferenceFragmentCompat getIntentFragment(@Nullable String fragmentName) {
+    if (!(this instanceof TalkBackSubSettings)
+        && LiveScreenControlFragment.class.getName().equals(fragmentName)) {
+      return new TalkBackPreferenceFragment();
+    }
+    return getFragmentByName(fragmentName);
+  }
+
   private static PreferenceFragmentCompat getFragmentByName(@Nullable String fragmentName) {
-    if (TextUtils.isEmpty(fragmentName)
-        || LiveScreenControlFragment.class.getName().equals(fragmentName)) {
+    if (TextUtils.isEmpty(fragmentName)) {
       return new TalkBackPreferenceFragment();
     }
 

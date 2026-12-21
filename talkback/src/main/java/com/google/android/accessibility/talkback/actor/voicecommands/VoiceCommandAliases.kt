@@ -293,10 +293,6 @@ internal object VoiceCommandAliases {
       R.string.shortcut_value_toggle_silent_mode,
       listOf("chế độ im lặng", "bật im lặng", "tắt im lặng", "silent mode"),
     ),
-    ResourceAliases(
-      R.string.shortcut_value_task_assistant,
-      listOf("mở trợ lý", "mở trợ lý meridian", "giao việc"),
-    ),
   )
 
   private val directAliases: List<DirectAliases> = listOf(
@@ -308,28 +304,15 @@ internal object VoiceCommandAliases {
       ExtendedCommandActions.ACTION_OPEN_NOTIFICATION_HISTORY,
       listOf("lịch sử thông báo"),
     ),
-    DirectAliases(
-      ExtendedCommandActions.ACTION_SCREEN_ASSISTANT,
-      listOf(
-        "trợ lý màn hình",
-        "trợ lý điều khiển và mô tả màn hình",
-        "trợ lý mô tả màn hình",
-        "bật tắt mô tả màn hình trực tiếp",
-      ),
-    ),
-    DirectAliases(
-      ExtendedCommandActions.ACTION_LIVE_SCREEN_CONTROL,
-      listOf(
-        "trợ lý điều khiển điện thoại",
-        "trợ lý điều khiển màn hình",
-        "bật tắt trợ lý điều khiển điện thoại",
-        "bật tắt điều khiển màn hình",
-      ),
-    ),
-    DirectAliases(
-      ExtendedCommandActions.ACTION_CAMERA_ASSISTANT,
-      listOf("trợ lý mô tả camera", "bật tắt mô tả camera trực tiếp"),
-    ),
+    DirectAliases(ExtendedCommandActions.ACTION_SCREEN_ASSISTANT, listOf("trợ lý trực tuyến")),
+    DirectAliases(ExtendedCommandActions.ACTION_CAMERA_ASSISTANT,
+      listOf("camera trợ lý trực tuyến", "bật tắt camera trợ lý trực tuyến")),
+    DirectAliases(ExtendedCommandActions.ACTION_ASSISTANT_FLASH,
+      listOf("đèn flash trợ lý trực tuyến", "bật tắt đèn flash trợ lý trực tuyến")),
+    DirectAliases(ExtendedCommandActions.ACTION_ASSISTANT_MIC,
+      listOf("micro trợ lý trực tuyến", "bật tắt micro trợ lý trực tuyến")),
+    DirectAliases(ExtendedCommandActions.ACTION_LIVE_SCREEN_CONTROL,
+      listOf("điều khiển màn hình trợ lý trực tuyến", "bật tắt điều khiển màn hình trợ lý trực tuyến")),
     DirectAliases(
       ExtendedCommandActions.ACTION_LIVE_RECOGNITION_OPEN,
       listOf("nhận diện trực tiếp", "mở nhận diện", "mở camera nhận diện"),
@@ -499,9 +482,7 @@ internal object VoiceCommandAliases {
       }
     }
     for (group in directAliases) {
-      val legacyControl = group.value == ExtendedCommandActions.ACTION_LIVE_SCREEN_CONTROL &&
-        ExtendedCommandActions.ACTION_SCREEN_ASSISTANT in existingValues
-      if (group.value !in existingValues && !legacyControl) continue
+      if (group.value !in existingValues) continue
       for (phrase in group.phrases) {
         result.add(VoiceCommandMatcher.Entry(phrase, group.value))
       }

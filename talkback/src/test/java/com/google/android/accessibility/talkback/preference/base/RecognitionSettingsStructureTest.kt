@@ -65,17 +65,16 @@ class RecognitionSettingsStructureTest {
   }
 
   @Test
-  fun assistantsOfferOneOnlineDropdownAndTheOfflineEntry() {
+  fun assistantsOfferOneCameraSwitchAndTheOfflineEntry() {
     val rows = rowsOf(R.xml.settings_group_assistants)
     assertEquals(listOf("pref_live_screen_control_screen", "pref_offline_assistant_screen"), rows.map { it.key })
     assertEquals(listOf("LiveScreenControlFragment", "TaskAssistantFragment"),
       rows.map { it.fragment?.substringAfterLast('.') })
     val online = rowsOf(R.xml.live_screen_control_preferences)
-    assertEquals("androidx.preference.DropDownPreference", online.first().tag)
-    assertEquals(listOf("screen", "camera"), context.resources.getStringArray(R.array.online_assistant_values).toList())
-    assertEquals(listOf("pref_online_assistant_mode", "pref_live_screen_control_toggle",
-      "pref_online_assistant_control", "pref_screen_assistant_mic", "pref_live_screen_control_voice_settings",
-      "pref_online_assistant_flash", "pref_online_assistant_lens"), online.map { it.key })
+    assertEquals(listOf("pref_live_screen_control_toggle", "pref_screen_assistant_mic",
+      "pref_online_assistant_control", "pref_online_assistant_camera",
+      "pref_live_screen_control_voice_settings"), online.map { it.key })
+    assertTrue(online.subList(1, 4).all { it.tag == "androidx.preference.CheckBoxPreference" })
   }
 
   @Test

@@ -24,7 +24,9 @@ import com.google.android.accessibility.talkback.appstore.KeyboardIntegration
 import com.google.android.accessibility.talkback.appstore.KeyboardModule
 import com.google.android.accessibility.talkback.directtouch.DirectTouchSettings
 import com.google.android.accessibility.talkback.gesture.BackTapCommands
-import com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlSettings
+import com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlFragment
+import com.google.android.accessibility.talkback.recognition.ScreenAssistant
+import com.google.android.accessibility.talkback.taskassistant.TaskAssistantFragment
 import com.google.android.accessibility.talkback.notificationlist.NotificationListActivity
 import com.google.android.accessibility.talkback.notifications.NotificationHistoryFragment
 import com.google.android.accessibility.talkback.preference.TalkBackPreferencesActivity
@@ -49,6 +51,10 @@ import java.util.function.Consumer
  */
 object ExtendedCommandActions {
 
+  const val ACTION_ONLINE_SETTINGS = "EXTENDED_ONLINE_ASSISTANT_SETTINGS"
+  const val ACTION_OFFLINE_SETTINGS = "EXTENDED_OFFLINE_ASSISTANT_SETTINGS"
+  const val ACTION_ASSISTANT_FLASH = "EXTENDED_ASSISTANT_FLASH"
+  const val ACTION_ASSISTANT_MIC = "EXTENDED_ASSISTANT_MIC"
   const val ACTION_SCREEN_ASSISTANT = "EXTENDED_SCREEN_ASSISTANT"
   const val ACTION_LIVE_SCREEN_CONTROL = "EXTENDED_LIVE_SCREEN_CONTROL"
   const val ACTION_LIVE_RECOGNITION_OPEN = "EXTENDED_LIVE_RECOGNITION_OPEN"
@@ -65,6 +71,18 @@ object ExtendedCommandActions {
   const val ACTION_BRAILLE_TOGGLE_EIGHT_DOT = "EXTENDED_BRAILLE_TOGGLE_EIGHT_DOT"
   const val ACTION_BRAILLE_TOGGLE_CONTRACTIONS = "EXTENDED_BRAILLE_TOGGLE_CONTRACTIONS"
   const val ACTION_BRAILLE_ORDERED_CALIBRATION = "EXTENDED_BRAILLE_ORDERED_CALIBRATION"
+
+  @JvmStatic
+  fun assistantActions(context: Context): Map<String, Int> = linkedMapOf(
+    ACTION_ONLINE_SETTINGS to R.string.assistant_open_online,
+    ACTION_OFFLINE_SETTINGS to R.string.assistant_open_offline,
+    ACTION_SCREEN_ASSISTANT to R.string.toggle_screen_assistant,
+    context.getString(R.string.shortcut_value_voice_commands) to R.string.assistant_talk_offline,
+    ACTION_CAMERA_ASSISTANT to R.string.toggle_camera_assistant,
+    ACTION_ASSISTANT_FLASH to R.string.assistant_toggle_flash,
+    ACTION_ASSISTANT_MIC to R.string.assistant_toggle_mic,
+    ACTION_LIVE_SCREEN_CONTROL to R.string.assistant_toggle_control,
+  )
 
   private val BRAILLE_LABELS: Map<String, Int> =
     mapOf(
@@ -123,16 +141,12 @@ object ExtendedCommandActions {
   @JvmStatic
   fun labelFor(context: Context, action: String?): String? {
     if (action.isNullOrEmpty()) return null
-    if (action == ACTION_SCREEN_ASSISTANT) return context.getString(R.string.toggle_screen_assistant)
-    if (action == ACTION_LIVE_SCREEN_CONTROL) {
-      return context.getString(R.string.toggle_live_screen_control)
-    }
+    assistantActions(context)[action]?.let { return context.getString(it) }
     if (action == ACTION_LIVE_RECOGNITION_OPEN) {
       return context.getString(R.string.command_live_recognition_open)
     }
     parseLiveRecognitionMode(action)?.let { mode ->
       if (!mode.isAvailable(context)) return null
-      if (mode == RecognitionMode.CAMERA_ASSISTANT) return context.getString(R.string.toggle_camera_assistant)
       if (mode == RecognitionMode.GUIDED_PHOTO) return context.getString(mode.label)
       return context.getString(R.string.command_live_recognition_mode_fmt, context.getString(mode.label))
     }
@@ -167,14 +181,19 @@ object ExtendedCommandActions {
   @JvmStatic
   fun perform(context: Context, action: String?, speak: Consumer<String>): Boolean {
     if (action.isNullOrEmpty()) return false
-    if (action == ACTION_SCREEN_ASSISTANT || action == ACTION_LIVE_SCREEN_CONTROL) {
-      val control = action == ACTION_LIVE_SCREEN_CONTROL
-      if (control && !LiveScreenControlSettings.isSupported()) {
-        speak.accept(context.getString(R.string.live_screen_control_requires_android_14))
-      } else {
-        com.google.android.accessibility.talkback.recognition.ScreenAssistant.toggle(context, control)
+    when (action) {
+      ACTION_ONLINE_SETTINGS, ACTION_OFFLINE_SETTINGS -> {
+        val page = if (action == ACTION_ONLINE_SETTINGS) LiveScreenControlFragment::class.java
+          else TaskAssistantFragment::class.java
+        launchActivity(context, Intent(context, TalkBackSubSettings::class.java)
+          .putExtra(PreferencesActivity.FRAGMENT_NAME, page.name))
+        return true
       }
-      return true
+      ACTION_SCREEN_ASSISTANT, ACTION_CAMERA_ASSISTANT, ACTION_ASSISTANT_FLASH,
+      ACTION_ASSISTANT_MIC, ACTION_LIVE_SCREEN_CONTROL -> {
+        ScreenAssistant.perform(context, action, speak)
+        return true
+      }
     }
 
     if (action == ACTION_LIVE_RECOGNITION_OPEN) {
@@ -184,8 +203,6 @@ object ExtendedCommandActions {
     parseLiveRecognitionMode(action)?.let { mode ->
       if (!mode.isAvailable(context)) return false
       if (!MeridianReaderGate.check(context)) return true
-      if (mode == RecognitionMode.CAMERA_ASSISTANT &&
-        com.google.android.accessibility.talkback.recognition.LiveRecognition.toggleCameraIfOpen()) return true
       val intent =
         Intent(context, LiveRecognitionActivity::class.java).apply {
           putExtra(LiveRecognitionActivity.EXTRA_MODE, mode.name)

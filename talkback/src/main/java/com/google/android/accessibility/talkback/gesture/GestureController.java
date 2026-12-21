@@ -932,6 +932,11 @@ public class GestureController {
         service.onWindowNavigation(requested, eventId);
         com.google.android.accessibility.talkback.feedbackpolicy.ScreenFeedbackManager.onHomeCommand();
       }
+    } else if (action.equals(service.getString(R.string.shortcut_value_voice_commands))
+        && !com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.isInstalled(service)) {
+      result = ExtendedCommandActions.perform(
+          service, ExtendedCommandActions.ACTION_OFFLINE_SETTINGS,
+          text -> pipeline.returnFeedback(eventId, Feedback.speech(text)));
     } else if (action.equals(service.getString(R.string.shortcut_value_voice_commands))) {
       result =
           pipeline.returnFeedback(

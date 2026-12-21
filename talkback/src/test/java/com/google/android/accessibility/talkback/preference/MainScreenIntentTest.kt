@@ -84,15 +84,25 @@ class MainScreenIntentTest {
   private fun backStack() = controller.get().supportFragmentManager.backStackEntryCount
 
   @Test
-  fun screenControlCannotBeOpenedByFragmentName() {
+  fun onlineSettingsOpenDirectlyWithoutCaptureOrRestoringLegacyCameraMode() {
+    SharedPreferencesUtils.getSharedPreferences(context).edit()
+      .putString("pref_online_assistant_mode", "camera").commit()
     val direct = intent(LiveScreenControlFragment::class.java.name)
     controller =
       Robolectric.buildActivity(TalkBackPreferencesActivity.TalkBackSubSettings::class.java, direct)
         .setup()
-    assertEquals(TalkBackPreferenceFragment::class.java, shown()?.javaClass)
+    assertEquals(LiveScreenControlFragment::class.java, shown()?.javaClass)
+    val online = shown() as LiveScreenControlFragment
+    val camera = requireNotNull(online.findPreference<CheckBoxPreference>("pref_online_assistant_camera"))
+    assertEquals("Camera", camera.title)
+    assertFalse(camera.isChecked)
+    assertFalse(camera.isPersistent)
+    assertFalse(LiveScreenControlService.isRunning())
+    assertFalse(LiveScreenControlService.hasPendingStart())
+    assertNull(shadowOf(controller.get()).nextStartedActivity)
     controller.newIntent(intent(LiveScreenControlFragment::class.java.name))
     shadowOf(Looper.getMainLooper()).idle()
-    assertEquals(TalkBackPreferenceFragment::class.java, shown()?.javaClass)
+    assertEquals(LiveScreenControlFragment::class.java, shown()?.javaClass)
     assertEquals(0, backStack())
   }
 

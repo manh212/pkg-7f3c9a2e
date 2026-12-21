@@ -72,14 +72,6 @@
   <string name="backup_fallback_share" translatable="false">Chia sẻ tệp</string>
   <string name="backup_fallback_choose_title" translatable="false">Chọn tệp sao lưu để khôi phục</string>
   <string name="backup_fallback_no_files" translatable="false">Thiết bị không mở được trình chọn tệp hệ thống và chưa tìm thấy tệp sao lưu (.json) nào trong thư mục Download/Meridian hoặc thư mục sao lưu của ứng dụng.</string>
-  <string-array name="online_assistant_options" translatable="false">
-    <item>Trợ lý điều khiển và mô tả màn hình</item>
-    <item>Trợ lý camera</item>
-  </string-array>
-  <string-array name="online_assistant_values" translatable="false">
-    <item>screen</item>
-    <item>camera</item>
-  </string-array>
   <string name="backup_item_settings_summary" translatable="false">Chỉ sao lưu cài đặt (không gồm khóa API, an toàn để chia sẻ)</string>
   <string name="backup_item_api_keys" translatable="false">Khóa API (riêng tư)</string>
   <string name="backup_item_api_keys_summary" translatable="false">Cảnh báo: Chứa khóa bí mật, không chia sẻ tệp này</string>

@@ -54,17 +54,29 @@ class CommandCatalogCoverageTest {
   }
 
   @Test
-  fun oneScreenAssistantIsAssignableAndLegacyControlBindingsStillResolve() {
-    val screen = ExtendedCommandActions.ACTION_SCREEN_ASSISTANT
-    val legacy = ExtendedCommandActions.ACTION_LIVE_SCREEN_CONTROL
-    val commands = Commands.categoriesWithoutApps(context).flatMap { it.commands }
+  fun bothCatalogsExposeExactlyTheSameEightAssistantCommandsOnce() {
+    val categories = Commands.categoriesWithoutApps(context)
+    val commands = categories.single { it.titleRes == R.string.title_pref_group_assistants }.commands
+    val labels = listOf(
+      "Mở cài đặt trợ lý trực tuyến",
+      "Mở cài đặt trợ lý ngoại tuyến",
+      "Nói chuyện với trợ lý trực tuyến",
+      "Nói chuyện với trợ lý ngoại tuyến",
+      "Bật hoặc tắt camera trợ lý trực tuyến",
+      "Bật hoặc tắt đèn flash trợ lý trực tuyến",
+      "Bật hoặc tắt micro trợ lý trực tuyến",
+      "Bật hoặc tắt điều khiển màn hình trợ lý trực tuyến",
+    )
+    assertEquals(labels, commands.map { it.label })
     val gestures = GestureListPreference.getAssignableGestureActions(context)
-    val label = "Bật hoặc tắt trợ lý điều khiển và mô tả màn hình"
-    assertEquals(label, commands.single { it.value == screen }.label)
-    assertTrue(screen in gestures.keys)
-    assertFalse(legacy in gestures.keys)
-    assertFalse(commands.any { it.value == legacy })
-    assertEquals(legacy, Commands.find(context, legacy)?.value)
+    val all = categories.flatMap { it.commands }
+    commands.forEach { command ->
+      assertEquals(1, all.count { it.value == command.value })
+      assertEquals(command.label, gestures[command.value])
+      assertEquals(command.label, Commands.find(context, command.value)?.label)
+    }
+    assertFalse(gestures.containsKey(context.getString(R.string.shortcut_value_task_assistant)))
+    assertFalse(all.any { it.value == context.getString(R.string.shortcut_value_task_assistant) })
   }
 
   @Test

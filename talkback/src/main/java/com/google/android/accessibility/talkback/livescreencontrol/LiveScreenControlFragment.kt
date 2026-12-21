@@ -2,7 +2,6 @@ package com.google.android.accessibility.talkback.livescreencontrol
 
 import android.Manifest
 import android.app.AlertDialog
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.View
@@ -12,29 +11,22 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.preference.CheckBoxPreference
-import androidx.preference.DropDownPreference
 import androidx.preference.Preference
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.preference.base.TalkBackPreferenceFragment
 import com.google.android.accessibility.talkback.recognition.DescriptionTarget
-import com.google.android.accessibility.talkback.recognition.LiveRecognitionActivity
-import com.google.android.accessibility.talkback.recognition.RecognitionMode
+import com.google.android.accessibility.talkback.recognition.ScreenAssistant
 import com.google.android.accessibility.talkback.recognition.showDescriptionSettings
 import kotlinx.coroutines.launch
 
 open class LiveScreenControlFragment : TalkBackPreferenceFragment(R.xml.live_screen_control_preferences) {
-    protected open val initialMode: String? = null
-    private lateinit var mode: DropDownPreference
+    private lateinit var camera: CheckBoxPreference
     private lateinit var toggle: Preference
     private lateinit var microphone: CheckBoxPreference
     private lateinit var control: CheckBoxPreference
-    private lateinit var flash: CheckBoxPreference
-    private lateinit var lens: Preference
     private var dialog: AlertDialog? = null
-    private var front = false
     private var wasRunning = false
     private var awaitingStart = false
-    private val camera get() = mode.value == "camera"
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (!isAdded || !::microphone.isInitialized) return@registerForActivityResult
         microphone.isChecked = granted
@@ -46,26 +38,17 @@ open class LiveScreenControlFragment : TalkBackPreferenceFragment(R.xml.live_scr
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         super.onCreatePreferences(savedInstanceState, rootKey)
-        mode = requireNotNull(findPreference("pref_online_assistant_mode"))
+        camera = requireNotNull(findPreference("pref_online_assistant_camera"))
         toggle = requireNotNull(findPreference(LiveScreenControlSettings.PREF_TOGGLE))
         control = requireNotNull(findPreference("pref_online_assistant_control"))
         microphone = requireNotNull(findPreference("pref_screen_assistant_mic"))
-        flash = requireNotNull(findPreference("pref_online_assistant_flash"))
-        lens = requireNotNull(findPreference("pref_online_assistant_lens"))
-        if (LiveScreenControlService.isRunning()) mode.value = "screen"
-        else if (savedInstanceState == null) initialMode?.let { mode.value = it }
-        mode.summaryProvider = androidx.preference.ListPreference.SimpleSummaryProvider.getInstance()
-        mode.setOnPreferenceChangeListener { _, value ->
-            if (LiveScreenControlService.isRunning() || LiveScreenControlService.hasPendingStart()) {
-                LiveScreenControlService.stop(requireContext())
-            }
-            mode.value = value.toString()
-            microphone.isChecked = false
+        camera.setOnPreferenceChangeListener { _, _ ->
+            val useMicrophone = microphone.isChecked
+            awaitingStart = false
             control.isChecked = false
-            flash.isChecked = false
-            front = false
-            refresh()
-            true
+            microphone.isChecked = false
+            ScreenAssistant.startCamera(requireContext(), useMicrophone)
+            false
         }
         control.setOnPreferenceChangeListener { _, value ->
             if (value == true && !LiveScreenControlSettings.isSupported()) {
@@ -85,24 +68,8 @@ open class LiveScreenControlFragment : TalkBackPreferenceFragment(R.xml.live_scr
             }
             false
         }
-        lens.setOnPreferenceClickListener {
-            front = !front
-            flash.isChecked = false
-            refresh()
-            true
-        }
         toggle.setOnPreferenceClickListener {
             when {
-                camera -> {
-                    startActivity(Intent(requireContext(), LiveRecognitionActivity::class.java)
-                        .putExtra(LiveRecognitionActivity.EXTRA_MODE, RecognitionMode.CAMERA_ASSISTANT.name)
-                        .putExtra(LiveRecognitionActivity.EXTRA_CAMERA_ASSISTANT_ONLY, true)
-                        .putExtra("assistant_front", front)
-                        .putExtra("assistant_flash", flash.isChecked)
-                        .putExtra("assistant_mic", microphone.isChecked))
-                    microphone.isChecked = false
-                    flash.isChecked = false
-                }
                 LiveScreenControlService.isRunning() || LiveScreenControlService.hasPendingStart() ->
                     LiveScreenControlService.stop(requireContext())
                 else -> {
@@ -114,8 +81,7 @@ open class LiveScreenControlFragment : TalkBackPreferenceFragment(R.xml.live_scr
         }
         findPreference<Preference>(LiveScreenControlSettings.PREF_VOICE_SETTINGS)?.setOnPreferenceClickListener {
             if (dialog == null) {
-                val target = if (camera) DescriptionTarget.CAMERA else DescriptionTarget.SCREEN
-                dialog = showDescriptionSettings(requireContext(), target) {
+                dialog = showDescriptionSettings(requireContext(), DescriptionTarget.SCREEN) {
                     dialog = null
                     LiveScreenControlService.refreshSettings()
                 }
@@ -126,7 +92,7 @@ open class LiveScreenControlFragment : TalkBackPreferenceFragment(R.xml.live_scr
     }
 
     private fun applyOptions() {
-        if (!camera && LiveScreenControlService.isRunning()) {
+        if (LiveScreenControlService.isRunning()) {
             LiveScreenControlService.configure(control.isChecked, microphone.isChecked)
             refresh()
         }
@@ -134,7 +100,7 @@ open class LiveScreenControlFragment : TalkBackPreferenceFragment(R.xml.live_scr
 
     private fun refresh() {
         val state = LiveScreenControlService.uiState.value
-        val running = !camera && LiveScreenControlService.isRunning()
+        val running = LiveScreenControlService.isRunning()
         if (running) {
             awaitingStart = false
             control.isChecked = state.control
@@ -146,11 +112,8 @@ open class LiveScreenControlFragment : TalkBackPreferenceFragment(R.xml.live_scr
         }
         wasRunning = running
         toggle.title = if (running) "Dừng trợ lý" else "Mở trợ lý"
-        toggle.summary = if (camera) null else state.lastError ?: state.status.takeIf { running }
-        control.isVisible = !camera
-        flash.isVisible = camera
-        lens.isVisible = camera
-        lens.title = if (front) "Chuyển sang camera sau" else "Chuyển sang camera trước"
+        toggle.summary = state.lastError ?: state.status.takeIf { running }
+        camera.isChecked = false
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {

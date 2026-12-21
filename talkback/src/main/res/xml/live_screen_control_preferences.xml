@@ -1,24 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
-  <androidx.preference.DropDownPreference
-      android:key="pref_online_assistant_mode"
-      android:title="Chế độ trợ lý"
-      android:entries="@array/online_assistant_options"
-      android:entryValues="@array/online_assistant_values"
-      android:defaultValue="screen" />
   <Preference android:key="pref_live_screen_control_toggle" android:title="Mở trợ lý" />
+  <androidx.preference.CheckBoxPreference
+      android:key="pref_screen_assistant_mic"
+      android:title="Micro"
+      android:persistent="false" />
   <androidx.preference.CheckBoxPreference
       android:key="pref_online_assistant_control"
       android:title="Điều khiển màn hình"
       android:persistent="false" />
   <androidx.preference.CheckBoxPreference
-      android:key="pref_screen_assistant_mic"
-      android:title="Bật micro"
+      android:key="pref_online_assistant_camera"
+      android:title="Camera"
       android:persistent="false" />
   <Preference android:key="pref_live_screen_control_voice_settings" android:title="Cài đặt trợ lý" />
-  <androidx.preference.CheckBoxPreference
-      android:key="pref_online_assistant_flash"
-      android:title="Bật đèn flash"
-      android:persistent="false" />
-  <Preference android:key="pref_online_assistant_lens" android:title="Chuyển sang camera trước" />
 </PreferenceScreen>

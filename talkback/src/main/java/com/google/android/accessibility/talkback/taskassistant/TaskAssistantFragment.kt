@@ -25,7 +25,7 @@ class TaskAssistantFragment : TalkBackPreferenceFragment(R.xml.task_assistant_pr
 
   private var renderedPlugin: com.google.android.accessibility.talkback.appstore.AssistantPluginBridge? = null
 
-  override fun getTitle(): CharSequence = getText(R.string.title_pref_task_assistant)
+  override fun getTitle(): CharSequence = getText(R.string.title_pref_offline_assistant)
 
   override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
     super.onCreatePreferences(savedInstanceState, rootKey)
@@ -66,7 +66,7 @@ class TaskAssistantFragment : TalkBackPreferenceFragment(R.xml.task_assistant_pr
       screen.addPreference(
         Preference(ctx).apply {
           key = "meridian_assistant_install_prompt"
-          title = "Cài đặt Trợ lý Meridian"
+          title = "Cài đặt trợ lý ngoại tuyến"
           order = 10
           setOnPreferenceClickListener {
             MeridianAssistantIntegration.hostCallbacks.openAppStore(this@TaskAssistantFragment)
