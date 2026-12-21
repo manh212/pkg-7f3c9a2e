@@ -6051,7 +6051,7 @@ public class TalkBackService extends AccessibilityServiceCompat
           }
           SpeakOptions options =
               SpeakOptions.create()
-                  .setQueueMode(SpeechController.QUEUE_MODE_INTERRUPTIBLE_IF_LONG)
+                  .setQueueMode(SpeechController.QUEUE_MODE_INTERRUPT)
                   .setFlags(
                       FeedbackItem.FLAG_FORCE_FEEDBACK_EVEN_IF_AUDIO_PLAYBACK_ACTIVE
                           | FeedbackItem.FLAG_FORCE_FEEDBACK_EVEN_IF_MICROPHONE_ACTIVE
