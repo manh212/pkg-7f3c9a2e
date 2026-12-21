@@ -1,4 +1,4 @@
-# Meridian update log — November 23, 2026
+# Application update log — November 23, 2026
 
 Development build **2872**, validated revision `6b04a4a6e89962bbd0b8b8b4460f0b6821ec0afd`.
 
@@ -27,8 +27,8 @@ Development build **2872**, validated revision `6b04a4a6e89962bbd0b8b8b4460f0b68
 
 ## Verification
 
-- [GitHub Actions passed](https://github.com/manh212/pkg-7f3c9a2e/actions/runs/45204955572): repository checks, settings key contract, both module unit-test tasks, APK assembly, lint, activation obfuscation checks, signing certificate checks, and dev publication.
+- GitHub Actions passed: repository checks, settings key contract, both module unit-test tasks, APK assembly, lint, activation obfuscation checks, signing certificate checks, and dev publication.
 - The CI plan selected all 486 available test classes: 415 in TalkBack and 71 in Utils. Both `:talkback:testPhoneDebugUnitTest` and `:utils:testPhoneDebugUnitTest` completed successfully.
 - Added T9 confirmation, hover speech, and unchanged letter-typing regression coverage; updated typing settings structure coverage and fixed the simulated time in spoken-clock broadcast tests.
-- [Development build 2872](https://github.com/manh212/pkg-7f3c9a2e/releases/tag/dev) includes the signed `meridian.apk`.
+- Development build 2872 includes the signed `meridian.apk`.
 - Device interaction, focus order, language persistence, activation, and perceived responsiveness remain for the owner to verify on a phone.

@@ -5,7 +5,7 @@ Scope of the kich-hoat branch. This is a source review and a cutover checklist. 
 ## Service boundaries
 
 - The VPS owns accounts, device binding, trial history, entitlement decisions, owner administration, support, announcements, discussions and private conversations. A catalog, release or GitHub outage must never decide a user's license.
-- Use only manh212/meridian-data for APK and module distribution. Never retry against the source repository. Release descriptions, in-app links, cached download jobs and the administration tools must follow the same rule.
+- Use the approved distribution service for APK and module distribution. Never retry against the source repository. Release descriptions, in-app links, cached download jobs and the administration tools must follow the same rule.
 - Keep administrative sessions separate from public clients. Do not ship an administrator credential, SSH key, database export, service account or release signing key in the APK, a release asset or source control. Existing owner signing keys stay on their devices.
 
 ## Source review
@@ -31,7 +31,7 @@ The current server starts trials at registration with an administrator-configura
 2. DistributionEndpoints, GitHubAppProtocol, BrowserConnection, GitHubConnection, StoreManagerPanel and StoreCatalogClient still contain source repository routes or permission requests. Limit store credentials and build listings to the data repository. Remove dual publishing of account records entirely.
 3. The host build workflow currently publishes to the source repository before mirroring. Target only the data repository for dev, stable, host SDK and companion downloads. Maintain the build number, signing identity, hash verification, source bundles, relink instructions and attribution. Update the comparison baseline as well. Never publish a branch build over the public dev channel.
 4. In the data project, scripts/verify_store_host_compatibility.py fetches the dev APK from the source project. Fetch the APK and compatibility bundle from the same data project and keep the SHA-256 match mandatory. build-features.yml and test-suite.yml separately check out host sources for integration tests. Provide versioned integration fixtures before removing these checkouts. Do not skip those tests.
-5. The reviewed data releases include dev build 3738 with meridian.apk and its companions, plugins-v1 with catalog.json, and host-sdk-v1 with the stubs and compatibility archive. This confirms asset presence only.
+5. The reviewed data releases include dev build 3738 with the APK and its companion files, plugins-v1 with catalog.json, and host-sdk-v1 with the stubs and compatibility archive. This confirms asset presence only.
 
 ## Legacy data inventory
 

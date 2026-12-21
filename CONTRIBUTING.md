@@ -1,6 +1,6 @@
 # Contributing to this fork
 
-This repository contains the Meridian Android screen reader.
+This repository contains the Android application.
 The rules below govern all work in this fork.
 They were set by the fork's owner; change them by editing this file, not by making
 exceptions.

@@ -20,7 +20,7 @@ Native tools use the existing important-action confirmation preference. Missing 
 - Vietnamese keyboard settings are discovered from the existing preference definitions with choice and range validation. Shortcuts use the same storage/controller as the keyboard. File-based sounds and detailed configuration use their existing settings screens.
 - Braille tools inspect and operate existing settings controls, preserving their callbacks and validation. Complex table, gesture, sound and calibration editors remain available through the existing interface.
 - Recognition sessions return actual successful recognition or a saved photo location. Guidance and download progress do not become recognized text. Full OCR text is passed to the Assistant even when spoken output is shortened.
-- Meridian documents support listing, reading, extraction, translation and creating a new document. Translation is split at the service limit instead of silently discarding the tail.
+- The application documents support listing, reading, extraction, translation and creating a new document. Translation is split at the service limit instead of silently discarding the tail.
 - Custom accessibility actions are exposed to the planner with their current IDs and labels and revalidated before execution.
 
 ## Validation

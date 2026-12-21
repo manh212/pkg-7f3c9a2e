@@ -1,6 +1,6 @@
 # Experimental standalone SODA dictation
 
-The SODA choice in Dictation uses Meridian's microphone capture and a private
+The SODA choice in Dictation uses the application's microphone capture and a private
 `:soda` process. It does not switch keyboards, launch PixelBoard or bind to
 Google Speech Services. It supports Vietnamese and an ARM64 application process.
 The existing voice-input commands and keyboard microphone use the selected mode.
@@ -23,7 +23,7 @@ data is excluded from Android backup. The settings page can cancel, retry or
 delete the download. Approximately 183 MB is downloaded; installation requires
 additional temporary disk space.
 
-The engine and trained data are third-party binaries, not Meridian source code.
+The engine and trained data are third-party binaries, not the application source code.
 They are retrieved from their original publishers and are not checked into this
 repository. PixelBoard's patch-source license does not establish the licensing
 terms of Google's native engine or trained data.

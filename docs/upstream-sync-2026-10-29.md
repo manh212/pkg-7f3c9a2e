@@ -5,7 +5,7 @@ The owner selected these changes after reviewing the changes since 0.1.8.
 
 ## Included
 
-- Editable order and membership of the Meridian menu and reading controls.
+- Editable order and membership of the application menu and reading controls.
   The fork's own menu entries are included in the editable list.
 - Optional arrow-key navigation for physical keyboards, initially off, with
   configurable single-key and two-key bindings. The existing gesture and

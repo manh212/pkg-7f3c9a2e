@@ -15,7 +15,7 @@ they do not maintain a second copy of its controls.
 | Điều hướng | Movement, touch activation, direct touch, volume keys and spoken navigation feedback. |
 | Commands | Unified command search and bindings. |
 | Input controls | Gesture, edge gesture and keyboard shortcut configuration. |
-| Menu và bảng điều khiển | Meridian menus, selector groups, navigation menu and quick settings panel. |
+| Menu và bảng điều khiển | the application menus, selector groups, navigation menu and quick settings panel. |
 | Âm thanh và rung | Sound, vibration, latency and sound themes. |
 | Thông báo | Reading, apps, words, filters, conditions, rules, schedules, list behavior and history. |
 | Nhập liệu | Keyboard echo, typing methods, interruption, keyboard timing and dictation. |

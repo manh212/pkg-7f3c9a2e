@@ -1,34 +1,34 @@
 # Sound themes
 
-A sound theme is a set of sounds and vibrations that replace Meridian's own, with its own settings
-for control sounds and 3D audio. Install as many as you like and switch between them. Meridian's
-own sounds are the **Meridian** theme. Five editable themes are bundled in the APK:
+A sound theme is a set of sounds and vibrations that replace the application's own, with its own settings
+for control sounds and 3D audio. Install as many as you like and switch between them. The application's
+own sounds are the **default** theme. Five editable themes are bundled in the APK:
 **Titan Tinh Xảo**, **Sương Mai & Ánh Sáng**, **Ánh Mai Mộc**, **Ngọc Bích & Pha Lê** and
-**Meridian**. Each includes all 95 event sounds and its own matching haptic profile (95 events plus announcement
+**the built-in default theme**. Each includes all 95 event sounds and its own matching haptic profile (95 events plus announcement
 and direct-touch on/off). Titan Tinh Xảo is the default. Frequent haptics use short gentle taps;
 confirmations and alerts use at most two taps with amplitude envelopes and an on/off fallback.
 Global and individual vibration switches still apply. Plugins with their own vibration controls
 keep those settings and do not gain a second vibration from the host sound bridge.
 Existing custom themes and event overrides are preserved; an untouched previous default migrates
-to Titan once. Edited Meridian themes remain selected. Built-in originals are separate from user
+to Titan once. Edited default themes remain selected. Built-in originals are separate from user
 edits, so resetting an event restores that theme's own sound and updates never overwrite edits.
 
-Sound themes are in Meridian settings, under **Sound and vibration** > **Sound themes**.
+Sound themes are in the application settings, under **Sound and vibration** > **Sound themes**.
 
 ## Installing a theme
 
 A theme comes as a theme file, which is a ZIP file. There are several ways to install one:
 
-*   **Open it with Meridian.** Open a theme file from your file manager or your browser's
+*   **Open it with the application.** Open a theme file from your file manager or your browser's
     downloads, and choose **Install sound theme**.
-*   **Share it with Meridian.** Share a ZIP theme file from another app and choose
+*   **Share it with the application.** Share a ZIP theme file from another app and choose
     **Install sound theme**.
 *   **From a file.** In **Sound themes**, under **Install a theme**, choose **From a file**.
 
 Theme links, shared page links and online theme sources are no longer accepted. Download a theme
 ZIP first, then import that file.
 
-Before installing, Meridian says who made the theme, what it has, and anything in it that it could
+Before installing, the application says who made the theme, what it has, and anything in it that it could
 not use. Choose **Install and use** to switch to it at once, or **Install** to keep using the theme
 you have. Installing a theme with the same name as one you have replaces it.
 
@@ -44,24 +44,24 @@ Under **Settings of** the theme in use:
 *   **Control sounds and vibrations** gives each kind of control, such as buttons, checkboxes
     and edit fields, its own sound and its own vibration, in place of the focus sound and
     vibration, as the [Unspoken](https://github.com/ahicks92/Unspoken) add-on does for NVDA with
-    sounds. Meridian has no control sounds or vibrations of its own, so they come from the theme.
-    When a control's sound or vibration plays, Meridian leaves out saying what kind of control it
+    sounds. The application has no control sounds or vibrations of its own, so they come from the theme.
+    When a control's sound or vibration plays, the application leaves out saying what kind of control it
     is. A control's vibration plays even with **Sound feedback** off, so you can learn the kinds of
     control by touch alone. A kind of control that the theme gives a vibration but no sound plays
     the focus sound with its own vibration. One the theme gives neither plays the focus sound and
-    vibration, and Meridian says what kind of control it is.
+    vibration, and the application says what kind of control it is.
 *   **3D audio** sets when control sounds play in 3D: with headphones, always, or never.
 *   **Sounds** lists every sound, where you can replace any of them with a sound file of your own,
-    preview it, or go back to Meridian's sound.
+    preview it, or go back to the application's sound.
 
 Each theme remembers its own **Control sounds and vibrations** and **3D audio** settings, so
 switching themes switches them too. A theme starts with the settings in its `theme.json`. **Still
 say the kind of control**, in **Sound and vibration**, is the same for every theme.
 
-To replace a few sounds without installing anything, use **Sounds** with the Meridian theme in use.
+To replace a few sounds without installing anything, use **Sounds** with the default theme in use.
 To share your sounds, select the theme and choose **Save as a theme file**.
 
-## Creating a theme in Meridian
+## Creating a theme in the application
 
 Choose **Create new theme** above the installed themes. Enter a **Name**, and optionally a
 **Description**, **Author**, and **Website**, then choose **OK**. **Cancel** leaves your themes
@@ -77,7 +77,7 @@ setting untouched, it is enabled automatically when the saved theme contains con
 
 A theme file is a ZIP file with a `theme.json` and the sound files, all in the same folder. Name
 each sound after the sound it replaces, such as `focus.wav`. A theme only needs the sounds it
-changes. Every other sound stays Meridian's own.
+changes. Every other sound stays the application's own.
 
     my-theme.zip
         theme.json
@@ -91,7 +91,7 @@ repository. Download that repository as a ZIP file before importing it.
 
 Files called `LICENSE`, `LICENCE`, `COPYING`, `README`, `NOTICE`, `AUTHORS` or `CREDITS`, with
 `.txt`, `.md` or no extension, are kept with the theme, and saved with it when someone shares it
-again. Put the license of your sounds there. Meridian leaves out any other files.
+again. Put the license of your sounds there. The application leaves out any other files.
 
 A ZIP file of sounds alone, without a `theme.json`, also installs, named after the file.
 
@@ -125,7 +125,7 @@ Every field is optional.
 
 | Field | What it is |
 | --- | --- |
-| `format` | The version of this format, 1. A theme for a newer Meridian still installs, with a warning. |
+| `format` | The version of this format, 1. A theme for a newer application version still installs, with a warning. |
 | `name` | The theme's name. Without one, the theme is named after its file. A theme with the same name as an installed one replaces it. |
 | `author` | Who made it. |
 | `description` | A sentence or two about it. |
@@ -140,7 +140,7 @@ Every field is optional.
 
 Name each sound file after one of these, with the extension of its format. WAV, OGG, MP3, FLAC,
 M4A, AAC and Opus all work, up to 5 MB each and 50 MB for the whole theme. A file Android can't
-play is left out when the theme is installed, and Meridian says so.
+play is left out when the theme is installed, and the application says so.
 
 | Name | Plays for |
 | --- | --- |
@@ -154,19 +154,19 @@ play is left out when the theme is installed, and Meridian says so.
 | `chime_down` | Leaving a list |
 | `complete` | Action done or end reached |
 | `window_state` | Window change |
-| `next_reading_control` | Next reading control (plays no sound in the Meridian theme) |
-| `previous_reading_control` | Previous reading control (plays no sound in the Meridian theme) |
-| `edge_gesture_bottom` | A finger touching an edge where an edge gesture starts, or sliding back to it (plays no sound in the Meridian theme) |
-| `edge_gesture_middle` | An edge gesture reaching its first stage, or sliding back to it (plays no sound in the Meridian theme) |
-| `edge_gesture_top` | An edge gesture reaching its second stage (plays no sound in the Meridian theme) |
-| `insertion_point_moved` | Moving by character, word, line or paragraph moves the cursor in a text field being edited (plays no sound in the Meridian theme) |
-| `column_wrap` | Swiping forward to an item on a row below (plays no sound in the Meridian theme) |
-| `column_wrap_back` | Swiping back to an item on a row above (plays no sound in the Meridian theme) |
+| `next_reading_control` | Next reading control (plays no sound in the default theme) |
+| `previous_reading_control` | Previous reading control (plays no sound in the default theme) |
+| `edge_gesture_bottom` | A finger touching an edge where an edge gesture starts, or sliding back to it (plays no sound in the default theme) |
+| `edge_gesture_middle` | An edge gesture reaching its first stage, or sliding back to it (plays no sound in the default theme) |
+| `edge_gesture_top` | An edge gesture reaching its second stage (plays no sound in the default theme) |
+| `insertion_point_moved` | Moving by character, word, line or paragraph moves the cursor in a text field being edited (plays no sound in the default theme) |
+| `column_wrap` | Swiping forward to an item on a row below (plays no sound in the default theme) |
+| `column_wrap_back` | Swiping back to an item on a row above (plays no sound in the default theme) |
 | `typo` | Spelling error |
 | `hyperlink` | Link |
 | `formatting` | Formatted text |
 | `screen_off` | Screen off |
-| `screen_on` | Screen on (plays no sound by default in the Meridian theme) |
+| `screen_on` | Screen on (plays no sound by default in the default theme) |
 | `loading` | Loading |
 | `browse_mode_on_v4_2` | Browse mode on |
 | `browse_mode_off_v4_2` | Browse mode off |
@@ -204,12 +204,12 @@ A theme can also set any sound to `"none"` in `theme.json` to silence it:
 }
 ```
 
-This is useful for themes modeled after other screen readers, such as iOS VoiceOver, which play fewer sounds. In Meridian under **Sounds**, you can also select **No sound** (or use the accessibility action **Set to no sound**) for any sound event.
+This is useful for themes modeled after other screen readers, such as iOS VoiceOver, which play fewer sounds. In the application under **Sounds**, you can also select **No sound** (or use the accessibility action **Set to no sound**) for any sound event.
 
 The braille keyboard sounds replace Android's keyboard sounds, and play only with **Typing sounds**
 on in the braille keyboard's settings.
 
-The names are also shown in Meridian: in **Sounds**, selecting a sound shows its name after its
+The names are also shown in the application: in **Sounds**, selecting a sound shows its name after its
 title, such as "Click (tick)".
 
 Tips:
@@ -219,23 +219,23 @@ Tips:
 *   Control sounds, and the focus and list sounds while control sounds are on, come from where the
     item is on the screen. They are mixed down to mono for that, so make them mono to hear them as
     you made them.
-*   Leave some headroom. Meridian plays sounds at the volume of its **Sound feedback volume**
+*   Leave some headroom. The application plays sounds at the volume of its **Sound feedback volume**
     setting, which can't make a quiet sound louder than it is.
 
 ### Vibrations
 
-A theme can replace every vibration Meridian plays, and define each pattern itself. A vibration
-the theme leaves out keeps Meridian's.
+A theme can replace every vibration the application plays, and define each pattern itself. A vibration
+the theme leaves out keeps the application's.
 
 Each sound has a vibration, which plays with it even when sound feedback is off. A theme gives a
 sound its own vibration by the name of the sound, as in the table above. It then replaces that
-vibration everywhere it plays: with the sound, and wherever Meridian plays the same vibration
+vibration everywhere it plays: with the sound, and wherever the application plays the same vibration
 without the sound, such as the click vibration of the circle menu and the focus vibration of
 selection. `radial_menu` replaces the vibrations of all eight circle menu notes. The braille display
 sounds (`display_connected`, `display_disconnected`, `double_beep`, `turn_on`, `turn_off` and
 `calibration_done`) have no vibration, so they can't have one in a theme either.
 
-Meridian has no vibrations of its own for `next_reading_control`, `previous_reading_control`,
+The application has no vibrations of its own for `next_reading_control`, `previous_reading_control`,
 `edge_gesture_bottom`, `insertion_point_moved`, `column_wrap` and `column_wrap_back`, so they vibrate
 only with the theme's. `column_wrap` and `column_wrap_back` play with the focus sound, and their
 vibrations play in place of the focus vibration.
@@ -261,7 +261,7 @@ touch's vibration setting on.
 #### Control vibrations
 
 A theme can give each kind of control its own vibration, by the names of the control sounds, such
-as `control_button`, so that people can tell what a control is by touch alone. Meridian has none
+as `control_button`, so that people can tell what a control is by touch alone. The application has none
 of its own. A control vibration:
 
 *   plays in place of the focus vibration, with **Control sounds and vibrations** on;
@@ -312,7 +312,7 @@ instead, and many phones lack `thud` and `spin`, so `click`, `tick`, `quick_rise
 `quick_fall` are the safest.
 
 Times can be up to 5000 ms, and each form up to 64 steps. A vibration that is not well formed is
-left out when the theme is installed, and Meridian says why.
+left out when the theme is installed, and the application says why.
 
 The **Vibrations** switches in **Individual sounds and vibrations** turn off a theme's vibrations
 too: the switch of the vibration a theme's vibration replaces turns it off, and plays the theme's
@@ -321,17 +321,17 @@ vibration when you preview it.
 ### Sharing a theme
 
 *   Put the theme in a GitHub repository with `theme.json` and the sounds at the top.
-    Recipients download its ZIP archive and open that file with Meridian.
-*   Or share the theme file itself, for anyone to open with Meridian.
+    Recipients download its ZIP archive and open that file with the application.
+*   Or share the theme file itself, for anyone to open with the application.
 *   To make a theme file from sounds on your phone, choose them in **Sounds** and use **Save as a
     theme file**. Its `theme.json` has the theme's settings.
 
 ## The built-in sound library
 
-Meridian's own sounds are built from sound packs sent in by users, and every sound of
+the application's own sounds are built from sound packs sent in by users, and every sound of
 those packs is also kept in the app as one library. In **Sounds**, under the theme in use,
 choosing **Chọn từ thư viện** for a sound opens that one long list: the first row is
-Meridian's own sound, and every other row is one library sound. Moving through the list
+the application's own sound, and every other row is one library sound. Moving through the list
 plays each sound at once, so you can hear what it is, and tapping a row makes it the
 sound of that event straight away.
 

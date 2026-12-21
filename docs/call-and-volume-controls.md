@@ -66,7 +66,7 @@ require phone testing; these tests validate the stored stream and index.
 
 ## Touch exploration and volume keys
 
-The existing resume setting now controls both paused Meridian and disabled touch
+The existing resume setting now controls both the paused application and disabled touch
 exploration. Its choices are lock-screen appearance, screen on, screen off and
 manual. Touch exploration's preference and active state change together. Reloading
 an unrelated setting leaves it disabled; the selected screen transition restores
@@ -161,13 +161,13 @@ stream and reads "Cuộc gọi sẽ kết thúc sau một phút nữa." A one-mi
 no advance warning. Warning and end schedules are both canceled with their target;
 late callbacks cannot affect another call. If the system delivers the warning
 late, termination is postponed to preserve a full minute after the warning.
-Warning speech uses Meridian's active
+Warning speech uses the application's active
 voice and is independent of the call-reading and call-quiet-hours switches.
 Device sound volume, vibrator availability and platform scheduling still apply.
 
 An elapsed-realtime alarm listener and a main-handler backup share a single-fire
 guard. The listener alarm does not require a new exact-alarm permission. Timers
-are canceled when Meridian stops, the call ends, its target becomes ambiguous, or
+are canceled when the application stops, the call ends, its target becomes ambiguous, or
 the enabled/minutes/scope settings change. Changes apply to subsequent calls;
 existing calls at attachment or reconfiguration are not newly armed. No pending
 termination is restored after process death. A rejected legacy ending attempt

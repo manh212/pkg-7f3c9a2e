@@ -47,7 +47,7 @@ voices are skipped without choosing outside the saved list. Stable voice names
 are persisted, not list positions. Engines that do not expose individual voices
 cannot be forced to switch their private internal voice collection.
 
-Default Meridian speech remembers a voice per engine. Active voice profiles only
+Default application speech remembers a voice per engine. Active voice profiles only
 change their own voice and language, preserving engine, rate, pitch and volume.
 Failures do not save a new selection. Voice changes invalidate prepared audio;
 voice-insensitive speech and navigation caches are disabled for a selected voice.

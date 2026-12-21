@@ -4,7 +4,7 @@ This feature ships on master. It is a working implementation that executes Andro
 
 ## Entry and input
 
-Open **Giao việc cho Meridian** from the Meridian menu or Apps settings. Users can
+Open the task-assignment command from the application menu or Apps settings. Users can
 also assign the action to a gesture; no default gesture is replaced. Type a
 Vietnamese goal or dictate it, review and edit the recognized text,
 choose the processing mode, then press **Thực hiện**. Both online and offline
@@ -27,7 +27,7 @@ incomplete responses without showing raw server payloads.
 Offline mode lists the complete existing model catalog with file size and
 installed/compatibility status. Only models marked as supporting structured
 answers and compatible with the device can be selected. Download, pause and
-resume reuse Meridian's existing download manager and file verification. A download
+resume reuse the application's existing download manager and file verification. A download
 may continue when the picker closes. The default task candidate is Gemma 4 E2B;
 E4B is also available on compatible phones. These are not device performance or
 task-accuracy guarantees.
@@ -50,7 +50,7 @@ transcript directly to the interpreter. Download the speech model once from
 **Cài đặt giao việc**. The settings picker shows the speech
 model separately from the optional AI model, with download progress, failure
 and installed states. Completion updates the visible status and its polite
-accessibility announcement. The configured Meridian license still applies.
+accessibility announcement. The configured application license still applies.
 
 Examples for the screen interpreter:
 
@@ -147,7 +147,7 @@ that arbitrary third-party labels correctly describe their effects.
 Manual touch, gestures or key presses invalidate pending work. Manual input
 cancels execution. Resume after a system pause captures the screen and replans.
 Late responses and callbacks cannot resume a stopped task. Locking the phone or
-pausing Meridian prevents further execution. Stale screens are not acted upon.
+pausing the application prevents further execution. Stale screens are not acted upon.
 
 Completion requires visible evidence in the current snapshot and a further fresh
 observation. An action returning success alone does not complete the goal. The

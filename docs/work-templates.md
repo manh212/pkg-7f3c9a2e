@@ -1,6 +1,6 @@
-# Meridian work templates
+# Work templates
 
-Host and meridian-data
+Host and companion package repository
 
 Use only the sections that apply. A small wording fix may need a single UI row and a short handoff. Keep each decision in one place and link to it from later steps. These forms guide work. They do not change the owner’s approval process or CI configuration.
 
@@ -172,9 +172,9 @@ A task can have a published dev build while phone observations are still pending
 
 ## Reference points
 
-- [Host agreements](https://github.com/manh212/pkg-7f3c9a2e/blob/master/CONTRIBUTING.md), [interface rules](https://github.com/manh212/pkg-7f3c9a2e/blob/master/docs/ux-guidelines.md) and [test selection](https://github.com/manh212/pkg-7f3c9a2e/blob/master/docs/ci-testing.md).
-- [Command visibility cases](https://github.com/manh212/pkg-7f3c9a2e/blob/master/talkback/src/test/java/com/google/android/accessibility/talkback/commands/CommandsSearchTest.kt#L121-L133) and [DocBao screen assertions](https://github.com/manh212/meridian-data/blob/master/apps/meridian_docbao/src/test/java/com/audiobook/blind/SettingsScreenTest.java#L80-L163).
-- [Launcher return and filter cases](https://github.com/manh212/meridian-data/blob/master/apps/meridian_launcher/src/test/java/com/ngocnhi/meridian/LauncherDrawerTraversalTest.java#L107-L161) and [Launcher workflow](https://github.com/manh212/meridian-data/blob/master/.github/workflows/build-launcher.yml#L28-L88).
-- [Feature selection](https://github.com/manh212/meridian-data/blob/master/scripts/select_feature_targets.py), [plugin validation](https://github.com/manh212/meridian-data/blob/master/.github/workflows/build-plugins.yml) and [device scenarios for live assistants](https://github.com/manh212/meridian-data/blob/master/docs/live-assistants.md).
+- [Host agreements](../CONTRIBUTING.md), [interface rules](ux-guidelines.md) and [test selection](ci-testing.md).
+- [Command visibility cases](../talkback/src/test/java/com/google/android/accessibility/talkback/commands/CommandsSearchTest.kt#L121-L133) and DocBao screen assertions.
+- Launcher return and filter cases and Launcher workflow.
+- Feature selection, plugin validation and device scenarios for live assistants.
 
 Check the current revisions before applying a template to a release.

@@ -1,6 +1,6 @@
 # Feedback, manual diagnostics and support roles
 
-Meridian settings has a main navigation entry named **Nhật ký và báo lỗi**.
+The application settings have a main navigation entry named **Nhật ký và báo lỗi**.
 It contains the existing debug logging switch, local diagnostics export, copy and
 delete actions, plus feedback composition, **Gửi nhật ký mới nhất**, the support
 inbox and the pending outbox. These diagnostics controls no longer live in Help.
@@ -44,5 +44,5 @@ cannot be cancelled. Cancelling a future retry does not recall data that the
 server already accepted. Stable message IDs prevent duplicate messages after a
 lost response. A failed attempt keeps the local content and displays its error.
 
-Users see only their own conversations and may reply. While the Meridian
+Users see only their own conversations and may reply. While the application
 accessibility service is active, a separate installation key session polls for new replies. The community service checks ticket ownership, support roles and attachment access on each request. Only the owner can assign staff. Staff can reply and update a case but cannot use the owner cleanup operation.

@@ -1,10 +1,10 @@
-# Hướng dẫn tích hợp Focus Memory v2 vào Meridian (nền build 2763 / `a9baa7a`)
+# Hướng dẫn tích hợp Focus Memory v2 vào ứng dụng chính (nền build 2763 / `a9baa7a`)
 
 Gói này cung cấp module nhớ tiêu điểm độc lập trong gói `com.google.android.accessibility.talkback.focusmanagement.memory` cùng 3 điểm móc nối tối giản vào mã nguồn hiện có trên nhánh `master` (không làm phình `FocusManagerInternal` và không tạo lại `APP_PLACED_FOCUS` gây nhiễu).
 
 ## Bước 1: Chép 5 tệp mới vào đúng đường dẫn trong kho lưu trữ
 
-Giải nén gói này vào thư mục gốc của repo `SandFly-123` (`pkg-7f3c9a2e`) sao cho 5 tệp nằm đúng vị trí:
+Giải nén gói này vào thư mục gốc của kho mã nguồn ứng dụng sao cho 5 tệp nằm đúng vị trí:
 
 - `talkback/src/main/java/com/google/android/accessibility/talkback/focusmanagement/memory/SemanticScreenKey.java`
 - `talkback/src/main/java/com/google/android/accessibility/talkback/focusmanagement/memory/FocusTargetFingerprint.java`
@@ -121,7 +121,7 @@ Tệp: `talkback/src/main/java/com/google/android/accessibility/talkback/actor/F
    ```bash
    ./gradlew :talkback:testDebugUnitTest --tests "com.google.android.accessibility.talkback.focusmanagement.memory.FocusMemoryV2Test"
    ```
-2. Bật Debug log trên Meridian, lọc theo tag `FocusMemoryV2Store` và `FocusMemoryV2Coord` để quan sát:
+2. Bật Debug log trên ứng dụng chính, lọc theo tag `FocusMemoryV2Store` và `FocusMemoryV2Coord` để quan sát:
    - `Recorded SemanticScreenKey{...}` khi bạn vuốt/chạm chọn một mục.
    - `Restore lookup for ... -> HIT(...)` khi quay lại màn hình đó kể cả sau khi đổi app (`windowId` mới) hoặc Back từ phòng chat ra danh sách chat (cùng `windowId`).
    - `Cancelled pending restore on user interaction` khi bạn chạm/vuốt trước lúc hết 450 ms.

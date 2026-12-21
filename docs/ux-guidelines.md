@@ -1,7 +1,6 @@
 # Interface and experience guidelines
 
-These rules govern every new or changed piece of user interface in this fork of
-Meridian. A feature that breaks them is not done, even if it builds.
+These rules govern every new or changed piece of user interface in this repository. A feature that breaks them is not done, even if it builds.
 
 ## Clarify behavior before implementation
 

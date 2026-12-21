@@ -105,8 +105,8 @@ reported as successful delivery or completion.
 
 ## System assistant and combined requests
 
-The assistant requires the Meridian screen reader to be active, unpaused and
-licensed. Choosing Meridian as Android's assistant does not bypass this gate.
+The assistant requires the host application to be active, unpaused and
+licensed. Choosing the application as Android's assistant does not bypass this gate.
 Disabling or pausing the screen reader stops the wake service, clears assist
 context, cancels native requests and closes the locked-screen conversation UI.
 The physical display does not have to stay on.
@@ -160,7 +160,7 @@ manufacturer background limits, phrase recognition and actual battery use.
 ## Complete spoken data responses
 
 The default wake phrase is now `Trợ lý ơi`. Unset preferences and the previous
-`Meridian ơi` default resolve to this phrase; other saved phrases remain unchanged.
+the previous branded default resolve to this phrase; other saved phrases remain unchanged.
 Ordinary weather queries include today's minimum, maximum and rain probability
 alongside current conditions. Explicit detailed forecasts still add the following
 two days. A new cache key prevents reuse of the earlier compact response.
@@ -275,7 +275,7 @@ continuous-listening session. Stopping clears queued recognition restarts,
 pending answer listening and the microphone session. The preference remains the
 default for the next explicitly started session; it cannot restart the current
 session after manual interruption. Manual interruption preserves an open task
-form while settling any pending voice-only answer. Synthetic gestures sent by Meridian are
+form while settling any pending voice-only answer. Synthetic gestures sent by the application are
 tracked until completion or cancellation and do not count as user interruption.
 
 The old TalkBack voice-command training page and its page mappings are removed,
