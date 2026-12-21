@@ -559,7 +559,8 @@ public final class GestureListPreference extends AccessibilitySuiteDialogPrefere
     if (matchesAction(value,
         R.string.shortcut_value_copy_focused,
         R.string.shortcut_value_copy_more,
-        R.string.shortcut_value_copy_full_screen)) {
+        R.string.shortcut_value_copy_full_screen,
+        R.string.shortcut_value_full_text_selection)) {
       return R.string.gesture_group_clipboard;
     }
     if (matchesAction(value,
@@ -616,7 +617,9 @@ public final class GestureListPreference extends AccessibilitySuiteDialogPrefere
         R.string.shortcut_value_read_current_location,
         R.string.shortcut_value_announce_status,
         R.string.shortcut_value_announce_current_time_and_date,
-        R.string.shortcut_value_announce_current_title)) {
+        R.string.shortcut_value_announce_current_title,
+        R.string.shortcut_value_speak_network_info,
+        R.string.shortcut_value_speak_lighting)) {
       return R.string.gesture_group_notifications_status;
     }
     if (matchesAction(value,
@@ -624,6 +627,12 @@ public final class GestureListPreference extends AccessibilitySuiteDialogPrefere
         R.string.shortcut_value_toggle_arrow_key_nav,
         R.string.shortcut_value_direct_tap,
         R.string.shortcut_value_direct_long_press,
+        R.string.shortcut_value_direct_swipe_up,
+        R.string.shortcut_value_direct_swipe_down,
+        R.string.shortcut_value_direct_swipe_left,
+        R.string.shortcut_value_direct_swipe_right,
+        R.string.shortcut_value_increase_slider,
+        R.string.shortcut_value_decrease_slider,
         R.string.shortcut_value_toggle_touch_exploration,
         R.string.shortcut_value_monitor_focus,
         R.string.shortcut_value_pass_through_next_gesture,
@@ -641,7 +650,15 @@ public final class GestureListPreference extends AccessibilitySuiteDialogPrefere
         R.string.shortcut_value_toggle_scripts,
         R.string.shortcut_value_tutorial,
         R.string.shortcut_value_practice_gestures,
-        R.string.shortcut_value_report_gesture)) {
+        R.string.shortcut_value_report_gesture,
+        R.string.shortcut_value_open_link,
+        R.string.shortcut_value_split_screen,
+        R.string.shortcut_value_end_call,
+        R.string.shortcut_value_list_browsing,
+        R.string.shortcut_value_reading_mode,
+        R.string.shortcut_value_edit_node_alias,
+        R.string.shortcut_value_add_content_blacklist,
+        R.string.shortcut_value_edit_dictionary)) {
       return R.string.gesture_group_utilities;
     }
     return R.string.shortcut_title_special_features;
@@ -1077,6 +1094,41 @@ public final class GestureListPreference extends AccessibilitySuiteDialogPrefere
             resources.getString(R.string.shortcut_direct_long_press),
             resources.getString(R.string.shortcut_value_direct_long_press),
             TYPE_ACTION_ITEM));
+
+    builder.add(new ActionItem(resources.getString(R.string.shortcut_open_link),
+        resources.getString(R.string.shortcut_value_open_link), TYPE_ACTION_ITEM));
+    builder.add(new ActionItem(resources.getString(R.string.shortcut_direct_swipe_up),
+        resources.getString(R.string.shortcut_value_direct_swipe_up), TYPE_ACTION_ITEM));
+    builder.add(new ActionItem(resources.getString(R.string.shortcut_direct_swipe_down),
+        resources.getString(R.string.shortcut_value_direct_swipe_down), TYPE_ACTION_ITEM));
+    builder.add(new ActionItem(resources.getString(R.string.shortcut_direct_swipe_left),
+        resources.getString(R.string.shortcut_value_direct_swipe_left), TYPE_ACTION_ITEM));
+    builder.add(new ActionItem(resources.getString(R.string.shortcut_direct_swipe_right),
+        resources.getString(R.string.shortcut_value_direct_swipe_right), TYPE_ACTION_ITEM));
+    builder.add(new ActionItem(resources.getString(R.string.shortcut_increase_slider),
+        resources.getString(R.string.shortcut_value_increase_slider), TYPE_ACTION_ITEM));
+    builder.add(new ActionItem(resources.getString(R.string.shortcut_decrease_slider),
+        resources.getString(R.string.shortcut_value_decrease_slider), TYPE_ACTION_ITEM));
+    builder.add(new ActionItem(resources.getString(R.string.shortcut_split_screen),
+        resources.getString(R.string.shortcut_value_split_screen), TYPE_ACTION_ITEM));
+    builder.add(new ActionItem(resources.getString(R.string.shortcut_end_call),
+        resources.getString(R.string.shortcut_value_end_call), TYPE_ACTION_ITEM));
+    builder.add(new ActionItem(resources.getString(R.string.shortcut_speak_network_info),
+        resources.getString(R.string.shortcut_value_speak_network_info), TYPE_ACTION_ITEM));
+    builder.add(new ActionItem(resources.getString(R.string.shortcut_speak_lighting),
+        resources.getString(R.string.shortcut_value_speak_lighting), TYPE_ACTION_ITEM));
+    builder.add(new ActionItem(resources.getString(R.string.shortcut_list_browsing),
+        resources.getString(R.string.shortcut_value_list_browsing), TYPE_ACTION_ITEM));
+    builder.add(new ActionItem(resources.getString(R.string.shortcut_full_text_selection),
+        resources.getString(R.string.shortcut_value_full_text_selection), TYPE_ACTION_ITEM));
+    builder.add(new ActionItem(resources.getString(R.string.shortcut_reading_mode),
+        resources.getString(R.string.shortcut_value_reading_mode), TYPE_ACTION_ITEM));
+    builder.add(new ActionItem(resources.getString(R.string.shortcut_edit_node_alias),
+        resources.getString(R.string.shortcut_value_edit_node_alias), TYPE_ACTION_ITEM));
+    builder.add(new ActionItem(resources.getString(R.string.shortcut_add_content_blacklist),
+        resources.getString(R.string.shortcut_value_add_content_blacklist), TYPE_ACTION_ITEM));
+    builder.add(new ActionItem(resources.getString(R.string.shortcut_edit_dictionary),
+        resources.getString(R.string.shortcut_value_edit_dictionary), TYPE_ACTION_ITEM));
 
     builder.add(
         new ActionItem(

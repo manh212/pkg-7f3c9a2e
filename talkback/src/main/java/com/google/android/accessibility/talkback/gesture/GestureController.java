@@ -649,6 +649,68 @@ public class GestureController {
       result =
           pipeline.returnFeedback(
               eventId, Feedback.focus(Feedback.Focus.Action.DIRECT_LONG_PRESS_CURRENT));
+    } else if (action.equals(service.getString(R.string.shortcut_value_open_link))) {
+      AccessibilityNodeInfoCompat node =
+          fromCustomMenu
+              ? menuTarget
+              : accessibilityFocusMonitor.getAccessibilityFocus(/* useInputFocusIfEmpty= */ true);
+      result = ExtendedGestureActions.openLink(service, node, this::speak);
+    } else if (action.equals(service.getString(R.string.shortcut_value_direct_swipe_up))) {
+      result = ExtendedGestureActions.directSwipe(service, PdfViewSwipe.UP);
+    } else if (action.equals(service.getString(R.string.shortcut_value_direct_swipe_down))) {
+      result = ExtendedGestureActions.directSwipe(service, PdfViewSwipe.DOWN);
+    } else if (action.equals(service.getString(R.string.shortcut_value_direct_swipe_left))) {
+      result = ExtendedGestureActions.directSwipe(service, PdfViewSwipe.LEFT);
+    } else if (action.equals(service.getString(R.string.shortcut_value_direct_swipe_right))) {
+      result = ExtendedGestureActions.directSwipe(service, PdfViewSwipe.RIGHT);
+    } else if (action.equals(service.getString(R.string.shortcut_value_increase_slider))) {
+      AccessibilityNodeInfoCompat node =
+          accessibilityFocusMonitor.getAccessibilityFocus(/* useInputFocusIfEmpty= */ true);
+      result =
+          ExtendedGestureActions.adjustSlider(service, node, true, pipeline, eventId, this::speak);
+    } else if (action.equals(service.getString(R.string.shortcut_value_decrease_slider))) {
+      AccessibilityNodeInfoCompat node =
+          accessibilityFocusMonitor.getAccessibilityFocus(/* useInputFocusIfEmpty= */ true);
+      result =
+          ExtendedGestureActions.adjustSlider(service, node, false, pipeline, eventId, this::speak);
+    } else if (action.equals(service.getString(R.string.shortcut_value_split_screen))) {
+      result = ExtendedGestureActions.splitScreen(pipeline, eventId);
+    } else if (action.equals(service.getString(R.string.shortcut_value_end_call))) {
+      result =
+          ExtendedGestureActions.endCall(
+              service, service.getVoiceActionMonitor().getCurrentCallState(), this::speak);
+    } else if (action.equals(service.getString(R.string.shortcut_value_speak_network_info))) {
+      result = ExtendedGestureActions.speakNetworkInfo(service, this::speak);
+    } else if (action.equals(service.getString(R.string.shortcut_value_speak_lighting))) {
+      result = ExtendedGestureActions.speakLighting(service, this::speak);
+    } else if (action.equals(service.getString(R.string.shortcut_value_list_browsing))) {
+      result = JieshuoToolDialogs.showListBrowsing(service, pipeline, eventId, this::speak);
+    } else if (action.equals(service.getString(R.string.shortcut_value_full_text_selection))) {
+      AccessibilityNodeInfoCompat node =
+          fromCustomMenu
+              ? menuTarget
+              : accessibilityFocusMonitor.getAccessibilityFocus(/* useInputFocusIfEmpty= */ true);
+      result = JieshuoToolDialogs.showFullTextSelection(service, node, this::speak);
+    } else if (action.equals(service.getString(R.string.shortcut_value_reading_mode))) {
+      result = JieshuoToolDialogs.showReadingMode(service, this::speak);
+    } else if (action.equals(service.getString(R.string.shortcut_value_edit_node_alias))) {
+      AccessibilityNodeInfoCompat node =
+          fromCustomMenu
+              ? menuTarget
+              : accessibilityFocusMonitor.getAccessibilityFocus(/* useInputFocusIfEmpty= */ false);
+      result = JieshuoToolDialogs.editNodeAlias(service, node, pipeline, this::speak);
+    } else if (action.equals(service.getString(R.string.shortcut_value_add_content_blacklist))) {
+      AccessibilityNodeInfoCompat node =
+          fromCustomMenu
+              ? menuTarget
+              : accessibilityFocusMonitor.getAccessibilityFocus(/* useInputFocusIfEmpty= */ true);
+      result = JieshuoToolDialogs.addContentBlacklist(service, node, this::speak);
+    } else if (action.equals(service.getString(R.string.shortcut_value_edit_dictionary))) {
+      AccessibilityNodeInfoCompat node =
+          fromCustomMenu
+              ? menuTarget
+              : accessibilityFocusMonitor.getAccessibilityFocus(/* useInputFocusIfEmpty= */ true);
+      result = JieshuoToolDialogs.editDictionary(service, node, this::speak);
     } else if (action.equals(service.getString(R.string.shortcut_value_take_screenshot))) {
       result = true;
       ScreenshotActions.takeFullScreenshot(

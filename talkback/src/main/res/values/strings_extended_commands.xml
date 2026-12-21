@@ -1,71 +1,88 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Category titles -->
-    <string translatable="false" name="commands_category_live_recognition">Nhận dạng trực tiếp</string>
-    <string translatable="false" name="commands_category_quick_device_controls">Điều khiển thiết bị nhanh</string>
-    <string translatable="false" name="commands_category_clipboard_copy">Sao chép và bộ nhớ tạm</string>
-    <string translatable="false" name="commands_category_feedback_verbosity">Âm thanh, rung và mức độ đọc chi tiết</string>
-    <string translatable="false" name="commands_category_clock_timer">Đồng hồ, bấm giờ và báo thức</string>
-    <string translatable="false" name="commands_category_translation">Dịch thuật</string>
-    <string translatable="false" name="commands_category_smart_context_monitor">Cử chỉ ngữ cảnh và theo dõi màn hình</string>
-    <string translatable="false" name="commands_category_custom_menus">Menu tùy chỉnh</string>
-    <string translatable="false" name="commands_category_braille_keyboard">Bàn phím chữ nổi</string>
-    <string translatable="false" name="commands_category_setting_values_vi">Giá trị điều khiển đọc</string>
-    <string translatable="false" name="commands_category_descriptions_extended">Mô tả hình ảnh, màn hình và phụ đề</string>
+  <string name="shortcut_value_open_link" translatable="false">OPEN_LINK</string>
+  <string name="shortcut_value_direct_swipe_up" translatable="false">DIRECT_SWIPE_UP</string>
+  <string name="shortcut_value_direct_swipe_down" translatable="false">DIRECT_SWIPE_DOWN</string>
+  <string name="shortcut_value_direct_swipe_left" translatable="false">DIRECT_SWIPE_LEFT</string>
+  <string name="shortcut_value_direct_swipe_right" translatable="false">DIRECT_SWIPE_RIGHT</string>
+  <string name="shortcut_value_increase_slider" translatable="false">INCREASE_SLIDER</string>
+  <string name="shortcut_value_decrease_slider" translatable="false">DECREASE_SLIDER</string>
+  <string name="shortcut_value_split_screen" translatable="false">SPLIT_SCREEN</string>
+  <string name="shortcut_value_end_call" translatable="false">END_CALL</string>
+  <string name="shortcut_value_speak_network_info" translatable="false">SPEAK_NETWORK_INFO</string>
+  <string name="shortcut_value_speak_lighting" translatable="false">SPEAK_LIGHTING</string>
+  <string name="shortcut_value_list_browsing" translatable="false">LIST_BROWSING</string>
+  <string name="shortcut_value_full_text_selection" translatable="false">FULL_TEXT_SELECTION</string>
+  <string name="shortcut_value_reading_mode" translatable="false">READING_MODE</string>
+  <string name="shortcut_value_edit_node_alias" translatable="false">EDIT_NODE_ALIAS</string>
+  <string name="shortcut_value_add_content_blacklist" translatable="false">ADD_CONTENT_BLACKLIST</string>
+  <string name="shortcut_value_edit_dictionary" translatable="false">EDIT_DICTIONARY</string>
 
-    <!-- Grouped picker labels -->
-    <string translatable="false" name="commands_touch_group_one_finger">Cử chỉ 1 ngón tay</string>
-    <string translatable="false" name="commands_edge_group_tap_fmt">%1$s — Chạm</string>
-    <string translatable="false" name="edge_gesture_4_fingers">4 ngón tay</string>
-    <string translatable="false" name="edge_gesture_group_tap_4f">Chạm 4 ngón tay</string>
-    <string translatable="false" name="commands_picker_back_to_groups">Quay lại chọn nhóm</string>
-    <string translatable="false" name="commands_picker_group_count_fmt">%1$s (%2$d mục)</string>
-    <string translatable="false" name="commands_touch_group_one_finger_basic">Cử chỉ 1 ngón tay — Vuốt đơn</string>
-    <string translatable="false" name="commands_touch_group_one_finger_back_forth">Cử chỉ 1 ngón tay — Qua lại và góc vuông</string>
-    <string translatable="false" name="commands_touch_group_two_finger">Cử chỉ 2 ngón tay</string>
-    <string translatable="false" name="commands_touch_group_three_finger">Cử chỉ 3 ngón tay</string>
-    <string translatable="false" name="commands_touch_group_four_finger">Cử chỉ 4 ngón tay</string>
-    <string translatable="false" name="commands_touch_group_other">Cử chỉ màn hình khác</string>
-    <string translatable="false" name="commands_edge_group_swipe_fmt">%1$s — Vuốt</string>
-    <string translatable="false" name="commands_edge_group_tap_1f_fmt">%1$s — Chạm 1 ngón</string>
-    <string translatable="false" name="commands_edge_group_tap_multi_fmt">%1$s — Chạm 2 và 3 ngón</string>
-    <string translatable="false" name="commands_volume_group_both">Cả hai phím âm lượng</string>
+  <string name="shortcut_open_link">Open link</string>
+  <string name="shortcut_direct_swipe_up">Direct swipe up</string>
+  <string name="shortcut_direct_swipe_down">Direct swipe down</string>
+  <string name="shortcut_direct_swipe_left">Direct swipe left</string>
+  <string name="shortcut_direct_swipe_right">Direct swipe right</string>
+  <string name="shortcut_increase_slider">Increase slider value</string>
+  <string name="shortcut_decrease_slider">Decrease slider value</string>
+  <string name="shortcut_split_screen">Split screen</string>
+  <string name="shortcut_end_call">End call</string>
+  <string name="shortcut_speak_network_info">Speak network information</string>
+  <string name="shortcut_speak_lighting">Speak current lighting</string>
+  <string name="shortcut_list_browsing">List browsing</string>
+  <string name="shortcut_full_text_selection">Full text selection</string>
+  <string name="shortcut_reading_mode">Reading mode</string>
+  <string name="shortcut_edit_node_alias">Edit element label</string>
+  <string name="shortcut_add_content_blacklist">Add content blacklist</string>
+  <string name="shortcut_edit_dictionary">Edit pronunciation dictionary</string>
 
-    <!-- Group 1: Live Recognition commands -->
-    <string translatable="false" name="command_live_recognition_open">Mở Nhận dạng trực tiếp</string>
-    <string translatable="false" name="command_live_recognition_mode_fmt">Nhận dạng trực tiếp: %1$s</string>
+  <string name="extended_open_link_title">Open link</string>
+  <string name="extended_open_link_none">No link found</string>
+  <string name="extended_open_link_failed">Could not open link</string>
+  <string name="extended_open_link_copied">Link copied</string>
+  <string name="extended_slider_none">No slider found</string>
+  <string name="extended_end_call_done">Call ended</string>
+  <string name="extended_end_call_none">No active call</string>
+  <string name="extended_network_offline">No network connection</string>
+  <string name="extended_network_wifi">Wi-Fi connected</string>
+  <string name="extended_network_cellular">Mobile data connected</string>
+  <string name="extended_network_ethernet">Ethernet connected</string>
+  <string name="extended_network_other">Network connected</string>
+  <string name="extended_network_vpn">VPN active</string>
+  <string name="extended_lighting_unavailable">Light sensor unavailable</string>
+  <string name="extended_lighting_dark">Dark, %1$d lux</string>
+  <string name="extended_lighting_dim">Dim, %1$d lux</string>
+  <string name="extended_lighting_normal">Normal light, %1$d lux</string>
+  <string name="extended_lighting_bright">Bright, %1$d lux</string>
 
-    <!-- Group 2: Previously omitted GestureController commands -->
-    <string translatable="false" name="command_choose_keyboard">Chọn bàn phím</string>
-    <string translatable="false" name="command_switch_speech_stream">Chuyển luồng âm thanh giọng nói</string>
-    <string translatable="false" name="command_split_typing">Bật/tắt gõ chạm hai ngón (giữ phím và chạm)</string>
-    <string translatable="false" name="command_next_granularity">Mức di chuyển tiếp theo (ký tự, từ, dòng…)</string>
-    <string translatable="false" name="command_previous_granularity">Mức di chuyển trước (ký tự, từ, dòng…)</string>
-    <string translatable="false" name="command_activate_current_action">Kích hoạt hành động hiện tại</string>
+  <string name="extended_list_browsing_title">List browsing</string>
+  <string name="extended_list_browsing_search_hint">Filter items</string>
+  <string name="extended_list_browsing_empty">No items on screen</string>
 
-    <!-- Group 3: Additional Meridian commands -->
-    <string translatable="false" name="command_toggle_direct_touch">Bật/tắt Chạm trực tiếp</string>
-    <string translatable="false" name="command_open_notification_list">Mở Danh sách thông báo</string>
-    <string translatable="false" name="command_open_notification_history">Mở Lịch sử thông báo</string>
-    <string translatable="false" name="command_toggle_back_tap">Bật/tắt Gõ mặt lưng</string>
-    <string translatable="false" name="command_manual_translation">Nhập và dịch thủ công</string>
-    <string translatable="false" name="pref_back_tap_enabled_title">Bật Gõ mặt lưng</string>
-    <string translatable="false" name="pref_back_tap_enabled_summary">Cho phép gõ 2 hoặc 3 lần vào mặt lưng để chạy lệnh đã gán</string>
+  <string name="extended_full_text_title">Full text selection</string>
+  <string name="extended_full_text_empty">No text available</string>
+  <string name="extended_full_text_copy">Copy</string>
+  <string name="extended_full_text_mode_paragraph">Mode: Paragraph</string>
+  <string name="extended_full_text_mode_sentence">Mode: Sentence</string>
+  <string name="extended_full_text_mode_word">Mode: Word</string>
+  <string name="extended_full_text_range_start">Selection start marked</string>
+  <string name="extended_full_text_range_done">Selected %1$d items</string>
+  <string name="extended_full_text_copied">Copied %1$d items</string>
+  <string name="extended_full_text_nothing_selected">Nothing selected</string>
 
-    <!-- Group 4: Quick device control commands -->
-    <string translatable="false" name="command_quick_toggle_fmt">Bật/tắt %1$s</string>
-    <string translatable="false" name="command_quick_sound_mode">Chuyển chế độ âm thanh</string>
+  <string name="extended_reading_mode_title">Reading mode</string>
+  <string name="extended_reading_mode_empty">No readable article content found</string>
+  <string name="extended_reading_mode_read_all">Read all</string>
+  <string name="extended_reading_mode_copy_all">Copy all</string>
+  <string name="extended_reading_mode_copied">Article copied</string>
 
-    <!-- Group 5: Braille keyboard commands -->
-    <string translatable="false" name="command_braille_cycle_table">Đổi bảng chữ nổi</string>
-    <string translatable="false" name="command_braille_toggle_eight_dot">Bật/tắt bố cục 8 chấm</string>
-    <string translatable="false" name="command_braille_toggle_contractions">Bật/tắt gõ tắt tiếng Việt</string>
-    <string translatable="false" name="command_braille_ordered_calibration">Hiệu chuẩn từng chấm</string>
-
-    <!-- Spoken feedback -->
-    <string translatable="false" name="command_feedback_enabled_fmt">Đã bật %1$s</string>
-    <string translatable="false" name="command_feedback_disabled_fmt">Đã tắt %1$s</string>
-    <string translatable="false" name="command_feedback_opened_settings_fmt">Đang mở cài đặt %1$s</string>
-    <string translatable="false" name="command_feedback_unavailable_fmt">Không thể điều khiển %1$s trên thiết bị này</string>
-    <string translatable="false" name="command_feedback_sound_mode_fmt">Chế độ âm thanh: %1$s</string>
+  <string name="extended_alias_unavailable">Cannot edit label for this element</string>
+  <string name="extended_blacklist_title">Add content blacklist</string>
+  <string name="extended_blacklist_hint">Text to mute</string>
+  <string name="extended_blacklist_saved">Added to content blacklist</string>
+  <string name="extended_dictionary_title">Edit pronunciation dictionary</string>
+  <string name="extended_dictionary_find_hint">Original text</string>
+  <string name="extended_dictionary_replace_hint">Speak as</string>
+  <string name="extended_dictionary_app_only">Only in current app</string>
+  <string name="extended_dictionary_saved">Saved to pronunciation dictionary</string>
 </resources>

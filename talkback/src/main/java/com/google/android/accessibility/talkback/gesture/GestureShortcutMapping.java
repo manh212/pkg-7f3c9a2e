@@ -702,7 +702,30 @@ public class GestureShortcutMapping implements GestureShortcutProvider {
     CONTROL_TEXT_FORMATTING(
         R.string.shortcut_value_control_text_formatting, R.string.title_switch_text_formatting),
     DESCRIBE_TEXT_FORMATTING(
-        R.string.shortcut_value_describe_text_formatting, R.string.title_text_formatting_menu);
+        R.string.shortcut_value_describe_text_formatting, R.string.title_text_formatting_menu),
+    OPEN_LINK(R.string.shortcut_value_open_link, R.string.shortcut_open_link),
+    DIRECT_SWIPE_UP(R.string.shortcut_value_direct_swipe_up, R.string.shortcut_direct_swipe_up),
+    DIRECT_SWIPE_DOWN(
+        R.string.shortcut_value_direct_swipe_down, R.string.shortcut_direct_swipe_down),
+    DIRECT_SWIPE_LEFT(
+        R.string.shortcut_value_direct_swipe_left, R.string.shortcut_direct_swipe_left),
+    DIRECT_SWIPE_RIGHT(
+        R.string.shortcut_value_direct_swipe_right, R.string.shortcut_direct_swipe_right),
+    INCREASE_SLIDER(R.string.shortcut_value_increase_slider, R.string.shortcut_increase_slider),
+    DECREASE_SLIDER(R.string.shortcut_value_decrease_slider, R.string.shortcut_decrease_slider),
+    SPLIT_SCREEN(R.string.shortcut_value_split_screen, R.string.shortcut_split_screen),
+    END_CALL(R.string.shortcut_value_end_call, R.string.shortcut_end_call),
+    SPEAK_NETWORK_INFO(
+        R.string.shortcut_value_speak_network_info, R.string.shortcut_speak_network_info),
+    SPEAK_LIGHTING(R.string.shortcut_value_speak_lighting, R.string.shortcut_speak_lighting),
+    LIST_BROWSING(R.string.shortcut_value_list_browsing, R.string.shortcut_list_browsing),
+    FULL_TEXT_SELECTION(
+        R.string.shortcut_value_full_text_selection, R.string.shortcut_full_text_selection),
+    READING_MODE(R.string.shortcut_value_reading_mode, R.string.shortcut_reading_mode),
+    EDIT_NODE_ALIAS(R.string.shortcut_value_edit_node_alias, R.string.shortcut_edit_node_alias),
+    ADD_CONTENT_BLACKLIST(
+        R.string.shortcut_value_add_content_blacklist, R.string.shortcut_add_content_blacklist),
+    EDIT_DICTIONARY(R.string.shortcut_value_edit_dictionary, R.string.shortcut_edit_dictionary);
 
     @StringRes final int actionKeyResId;
     @StringRes final int actionNameResId;

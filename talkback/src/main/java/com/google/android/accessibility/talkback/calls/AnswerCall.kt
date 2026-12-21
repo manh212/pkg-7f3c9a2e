@@ -72,6 +72,41 @@ object AnswerCall {
     }
   }
 
+  @Suppress("DEPRECATION")
+  @JvmStatic
+  fun end(context: Context, callState: Int): Result {
+    if (
+      context.checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) !=
+        PackageManager.PERMISSION_GRANTED
+    ) {
+      PermissionUtils.requestPermissions(context, Manifest.permission.ANSWER_PHONE_CALLS)
+      return Result.PERMISSION_REQUESTED
+    }
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+      return Result.FAILED
+    }
+    val telecom = context.getSystemService(TelecomManager::class.java) ?: return Result.FAILED
+    val audioMode =
+      context.getSystemService(AudioManager::class.java)?.mode ?: AudioManager.MODE_NORMAL
+    val active =
+      isRinging(callState, audioMode) ||
+        callState == TelephonyManager.CALL_STATE_OFFHOOK ||
+        audioMode == AudioManager.MODE_IN_CALL ||
+        audioMode == AudioManager.MODE_IN_COMMUNICATION
+    if (!active) {
+      return Result.NO_CALL
+    }
+    return try {
+      if (telecom.endCall()) Result.ANSWERED else Result.FAILED
+    } catch (e: SecurityException) {
+      Log.w(TAG, "Telecom refused to end the call", e)
+      Result.FAILED
+    } catch (e: RuntimeException) {
+      Log.w(TAG, "Telecom endCall failed", e)
+      Result.FAILED
+    }
+  }
+
   /** Whether a call rings, from the [callState] of TelephonyManager or the [audioMode]. */
   @JvmStatic
   fun isRinging(callState: Int, audioMode: Int): Boolean =
