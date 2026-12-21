@@ -14,6 +14,7 @@ import java.time.Duration
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -85,6 +86,41 @@ class ListEdgeScrollerTest {
 
     assertEquals(1, requests)
     assertFalse(ListEdgeScroller.isActive)
+  }
+
+  @Test
+  fun scrollToStartUsesScrollToPositionEvenWithoutCollectionInfo() {
+    node.isVisibleToUser = true
+    node.isScrollable = true
+    node.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SCROLL_BACKWARD)
+    node.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SCROLL_TO_POSITION)
+    val firstItem = AccessibilityNodeInfo.obtain()
+    firstItem.collectionItemInfo = AccessibilityNodeInfo.CollectionItemInfo.obtain(0, 1, 0, 1, false)
+    shadowOf(service.root).addChild(firstItem)
+    shadowOf(service.root).setRefreshReturnValue(true)
+    val actions = mutableListOf<Int>()
+    shadowOf(service.root).setOnPerformActionListener { action, _ ->
+      actions.add(action)
+      action == AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SCROLL_TO_POSITION.id
+    }
+
+    var focused = false
+    scroller = ListEdgeScroller(service, Pipeline.FeedbackReturner {
+      focused = true
+      true
+    }, focusMonitor)
+
+    assertTrue(scroller.scroll(toStart = true, eventId = null))
+    assertEquals(
+      listOf(AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SCROLL_TO_POSITION.id),
+      actions,
+    )
+    sendEvent(AccessibilityEvent.TYPE_VIEW_SCROLLED)
+    advance(25)
+
+    assertTrue(focused)
+    assertFalse(ListEdgeScroller.isActive)
+    assertEquals(1, actions.size)
   }
 
   private fun setUpNode(action: AccessibilityNodeInfoCompat.AccessibilityActionCompat) {

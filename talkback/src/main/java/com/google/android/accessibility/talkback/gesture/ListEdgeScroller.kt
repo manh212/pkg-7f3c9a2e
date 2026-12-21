@@ -66,6 +66,8 @@ class ListEdgeScroller(
   private var automatic = false
   private var waitingForScrollEvent = false
   private var scrollEventSeen = false
+  private var jumpedToEdge = false
+  private var lastEdgeChild: AccessibilityNodeInfoCompat? = null
   private var lastScrollProgress = 0L
   private var directionDialog: AlertDialog? = null
 
@@ -137,15 +139,21 @@ class ListEdgeScroller(
     if (!isActive) return
     if (event.eventType == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START) {
       cancel()
-    } else if (event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED &&
+    } else if (isRelevantScrollProgressEvent(event) &&
       event.windowId == list?.windowId) {
       if (automatic) {
-        lastScrollProgress = SystemClock.uptimeMillis()
+        if (event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
+          lastScrollProgress = SystemClock.uptimeMillis()
+        }
       } else if (waitingForScrollEvent) {
         waitingForScrollEvent = false
         scrollEventSeen = true
         handler.removeCallbacks(step)
-        handler.postDelayed(step, SCROLL_SETTLE_MS)
+        if (jumpedToEdge) {
+          handler.postDelayed(step, JUMP_SETTLE_MS)
+        } else {
+          handler.post(step)
+        }
       }
     }
   }
@@ -162,6 +170,8 @@ class ListEdgeScroller(
     automatic = false
     waitingForScrollEvent = false
     scrollEventSeen = false
+    jumpedToEdge = false
+    lastEdgeChild = null
     isActive = false
   }
 
@@ -173,24 +183,36 @@ class ListEdgeScroller(
     }
     val action = scrollAction()
     val refreshed = current.refresh()
+    if (jumpedToEdge) {
+      jumpedToEdge = false
+      if (!refreshed
+        || !AccessibilityNodeInfoUtils.supportsAction(current, action)
+        || hasReachedCollectionEdge(current)
+      ) {
+        finishAndFocus(current, immediate = true)
+        return
+      }
+    }
+    val currentEdgeChild = if (refreshed) edgeChild(current) else null
+    if (scrolls > 0
+      && lastEdgeChild != null
+      && currentEdgeChild != null
+      && lastEdgeChild == currentEdgeChild
+    ) {
+      finishAndFocus(current, immediate = true)
+      return
+    }
     val canScroll = scrolls < MAX_SCROLLS && refreshed && AccessibilityNodeInfoUtils.supportsAction(current, action)
     var scrolled = false
     if (canScroll && scrolls == 0) {
       scrolled = tryJumpToEdge(current)
+      if (scrolled) {
+        jumpedToEdge = true
+      }
     }
     if (canScroll && !scrolled) {
-      scrolled =
-        pipeline.returnFeedback(
-          eventId,
-          Feedback.scroll(
-            current,
-            ScrollActionRecord.ACTION_AUTO_SCROLL,
-            action,
-            SCROLL_SOURCE,
-            ScrollTimeout.SCROLL_TIMEOUT_SHORT,
-            0,
-          ),
-        )
+      lastEdgeChild = currentEdgeChild
+      scrolled = current.performAction(action)
     }
     if (scrolled) {
       scrolls++
@@ -199,20 +221,7 @@ class ListEdgeScroller(
       handler.postDelayed(step, SCROLL_INTERVAL_MS)
       return
     }
-    list = null
-    waitingForScrollEvent = false
-    if (scrolls == 0 || scrollEventSeen) {
-      isActive = false
-      focusEdgeOf(current)
-      return
-    }
-    handler.postDelayed(
-      {
-        isActive = false
-        focusEdgeOf(current)
-      },
-      SCROLL_SETTLE_MS,
-    )
+    finishAndFocus(current, immediate = scrolls == 0 || scrollEventSeen)
   }
 
   private fun automaticScrollOnce(current: AccessibilityNodeInfoCompat) {
@@ -278,33 +287,77 @@ class ListEdgeScroller(
     return scrollAction().takeIf { AccessibilityNodeInfoUtils.supportsAction(node, it) }
   }
 
+  private fun finishAndFocus(current: AccessibilityNodeInfoCompat, immediate: Boolean) {
+    list = null
+    waitingForScrollEvent = false
+    jumpedToEdge = false
+    lastEdgeChild = null
+    if (immediate) {
+      isActive = false
+      focusEdgeOf(current)
+      return
+    }
+    handler.postDelayed(
+      {
+        isActive = false
+        focusEdgeOf(current)
+      },
+      SCROLL_SETTLE_MS,
+    )
+  }
+
+  private fun isRelevantScrollProgressEvent(event: AccessibilityEvent): Boolean {
+    if (event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
+      return true
+    }
+    if (event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+      && (event.contentChangeTypes and AccessibilityEvent.CONTENT_CHANGE_TYPE_SUBTREE) != 0
+    ) {
+      return event.fromIndex >= 0 || event.maxScrollX > 0 || event.maxScrollY > 0
+    }
+    return false
+  }
+
+  private fun edgeChild(current: AccessibilityNodeInfoCompat): AccessibilityNodeInfoCompat? {
+    val count = current.childCount
+    if (count <= 0) return null
+    return if (toStart) current.getChild(0) else current.getChild(count - 1)
+  }
+
+  private fun hasReachedCollectionEdge(current: AccessibilityNodeInfoCompat): Boolean {
+    val edge = edgeChild(current) ?: return false
+    val item = edge.collectionItemInfo ?: return false
+    if (toStart) {
+      return item.rowIndex == 0 && (item.columnIndex <= 0)
+    }
+    val collection = current.collectionInfo ?: return false
+    val rows = collection.rowCount
+    return rows > 0 && item.rowIndex >= rows - 1
+  }
+
   private fun tryJumpToEdge(current: AccessibilityNodeInfoCompat): Boolean {
     if (!AccessibilityNodeInfoUtils.supportsAction(
         current, AccessibilityActionCompat.ACTION_SCROLL_TO_POSITION.id)) {
       return false
     }
-    val collection = current.collectionInfo ?: return false
-    val rows = collection.rowCount
-    val cols = collection.columnCount
-    if (rows <= 0 && cols <= 0) return false
-    val targetRow = if (toStart) 0 else if (rows > 0) rows - 1 else 0
-    val targetCol = if (toStart) 0 else if (cols > 0) cols - 1 else 0
+    val targetRow: Int
+    val targetCol: Int
+    if (toStart) {
+      targetRow = 0
+      targetCol = 0
+    } else {
+      val collection = current.collectionInfo ?: return false
+      val rows = collection.rowCount
+      val cols = collection.columnCount
+      if (rows <= 0 && cols <= 0) return false
+      targetRow = if (rows > 0) rows - 1 else 0
+      targetCol = if (cols > 0) cols - 1 else 0
+    }
     val args = Bundle().apply {
       putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_ROW_INT, targetRow)
       putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_COLUMN_INT, targetCol)
     }
-    return pipeline.returnFeedback(
-      eventId,
-      Feedback.scrollToPosition(
-        current,
-        ScrollActionRecord.ACTION_AUTO_SCROLL,
-        AccessibilityActionCompat.ACTION_SCROLL_TO_POSITION.id,
-        args,
-        SCROLL_SOURCE,
-        ScrollTimeout.SCROLL_TIMEOUT_SHORT,
-        0,
-      ),
-    )
+    return current.performAction(AccessibilityActionCompat.ACTION_SCROLL_TO_POSITION.id, args)
   }
 
   private fun scrollAction(): Int =
@@ -398,8 +451,9 @@ class ListEdgeScroller(
     private const val AUTOMATIC_SCROLL_AMOUNT = 0.65f
 
     /** The time an app takes to move its list a page, before the next scroll. */
-    private const val SCROLL_INTERVAL_MS = 150L
-    private const val SCROLL_SETTLE_MS = 35L
+    private const val SCROLL_INTERVAL_MS = 110L
+    private const val JUMP_SETTLE_MS = 20L
+    private const val SCROLL_SETTLE_MS = 20L
 
     /** Lists longer than this many pages are left part way. */
     private const val MAX_SCROLLS = 100
