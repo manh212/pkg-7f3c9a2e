@@ -29,8 +29,11 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /** Sends Gemini requests to the [AiService] the user set up, as chat requests. */
-internal class AiServiceRequestPerformer(private val requestQueue: RequestQueue) {
-  constructor(context: Context) : this(GeminiRestRequestPerformer.sharedQueue(context))
+internal class AiServiceRequestPerformer(
+  private val requestQueue: RequestQueue,
+  private val appContext: Context? = null,
+) {
+  constructor(context: Context) : this(GeminiRestRequestPerformer.sharedQueue(context), context.applicationContext)
 
   private val sessionsLock = Any()
   private var currentSession: RequestSession? = null
@@ -88,13 +91,52 @@ internal class AiServiceRequestPerformer(private val requestQueue: RequestQueue)
   ) {
     if (!isActive(session)) return
     val apiKey = apiKeys[keyIndex]
+    val chatUrl = AiService.chatUrl(address)
+    if (appContext != null && VpsAiProxy.shouldProxy(chatUrl)) {
+      val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+      VpsAiProxy.runAsync {
+        if (!isActive(session)) return@runAsync
+        try {
+          val proxyUrl = VpsAiProxy.proxyUrl(appContext)
+          val vpsToken = VpsAiProxy.bearer(appContext)
+          val providerHeaders = HashMap<String, String>()
+          if (apiKey.isNotEmpty()) providerHeaders["Authorization"] = "Bearer $apiKey"
+          val envelope = VpsAiProxy.wrapPostBody(chatUrl, providerHeaders, chatRequest)
+          mainHandler.post {
+            enqueueChatRequest(session, address, chatRequest, wantsJson, apiKeys, keyIndex, keyListener, apiKey, proxyUrl, envelope, vpsToken)
+          }
+        } catch (e: Exception) {
+          mainHandler.post {
+            finishFailure(session, GeminiFailure.other(e.message ?: "Cần đăng nhập Meridian để dùng AI."))
+          }
+        }
+      }
+      return
+    }
+    enqueueChatRequest(session, address, chatRequest, wantsJson, apiKeys, keyIndex, keyListener, apiKey, chatUrl, chatRequest, null)
+  }
+
+  private fun enqueueChatRequest(
+    session: RequestSession,
+    address: String,
+    chatRequest: JSONObject,
+    wantsJson: Boolean,
+    apiKeys: List<String>,
+    keyIndex: Int,
+    keyListener: AiApiKeyPool.KeyRotationListener?,
+    apiKey: String,
+    targetUrl: String,
+    targetBody: JSONObject,
+    vpsBearer: String?,
+  ) {
+    if (!isActive(session)) return
     val requestReference = AtomicReference<Request<*>?>()
     val request =
       object :
         JsonObjectRequest(
           Request.Method.POST,
-          AiService.chatUrl(address),
-          chatRequest,
+          targetUrl,
+          targetBody,
           { response ->
             removeRequest(session, requestReference.get())
             if (isActive(session)) {
@@ -125,7 +167,11 @@ internal class AiServiceRequestPerformer(private val requestQueue: RequestQueue)
         override fun getHeaders(): MutableMap<String, String> {
           val headers = HashMap(super.getHeaders())
           // Sent in a header rather than the address, which Volley and the system log.
-          if (apiKey.isNotEmpty()) headers["Authorization"] = "Bearer $apiKey"
+          if (vpsBearer != null) {
+            headers["Authorization"] = "Bearer $vpsBearer"
+          } else if (apiKey.isNotEmpty()) {
+            headers["Authorization"] = "Bearer $apiKey"
+          }
           return headers
         }
       }

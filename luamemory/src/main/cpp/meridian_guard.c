@@ -25,17 +25,17 @@ static _Atomic int64_t g_env_last_ns = 0;
 
 /* XOR-masked SHA-256 digest of the official release signing certificate. */
 static const uint8_t MASKED_CERT_SHA256[32] = {
-  0xd8u, 0x1au, 0xb1u, 0x91u, 0xb3u, 0xe9u, 0x30u, 0x5du, 0x3du, 0xb3u, 0xd2u, 0x2eu, 0xfau, 0xddu, 0xa5u, 0x3cu, 0x18u, 0xeeu, 0x23u, 0xd6u, 0x9du, 0x3eu, 0x11u, 0x4du, 0x14u, 0xe9u, 0xfeu, 0x9bu, 0x93u, 0x98u, 0xfeu, 0xd2u
+  0xe9u, 0x9au, 0xc3u, 0x2au, 0xedu, 0x49u, 0xf0u, 0xa8u, 0x07u, 0x27u, 0x2au, 0x41u, 0x9cu, 0xebu, 0xcau, 0xf9u, 0xa5u, 0xccu, 0x22u, 0x11u, 0xf1u, 0x52u, 0x0au, 0x5eu, 0x7cu, 0xa6u, 0x3du, 0xecu, 0x8fu, 0x52u, 0xbdu, 0xf7u
 };
 
 /* XOR-masked official applicationId ("io.github.aaron_gh.meridian"). */
 static const uint8_t MASKED_PACKAGE_NAME[27] = {
-  0x3au, 0x0bu, 0x5bu, 0xe1u, 0xfeu, 0xdcu, 0xd1u, 0xbfu, 0xb9u, 0xc2u, 0x9cu, 0x6fu, 0x6du, 0x5fu, 0x2fu, 0x0du, 0x04u, 0x1cu, 0xabu, 0xfbu, 0xc2u, 0xcau, 0xa0u, 0xbeu, 0x82u, 0x9du, 0x63u
+  0x14u, 0x8bu, 0x90u, 0x94u, 0x02u, 0x3fu, 0xf5u, 0x51u, 0xf0u, 0x6du, 0xa3u, 0x3eu, 0xc7u, 0x94u, 0x0cu, 0xb0u, 0x04u, 0x1du, 0x9eu, 0xa8u, 0x94u, 0x50u, 0xebu, 0x3fu, 0x7eu, 0xfeu, 0x59u
 };
 
 /* XOR-masked 32-byte key for HMAC-SHA256 lease verification. */
 static const uint8_t MASKED_HMAC_KEY[32] = {
-  0x57u, 0x01u, 0x11u, 0x2du, 0xfdu, 0x9cu, 0x24u, 0x3bu, 0x72u, 0x24u, 0xedu, 0x4au, 0x80u, 0xbeu, 0xc7u, 0x9fu, 0xe6u, 0x64u, 0xe6u, 0x35u, 0xedu, 0xb2u, 0xe9u, 0x25u, 0xadu, 0x19u, 0xf5u, 0x01u, 0xdeu, 0x90u, 0xb7u, 0x02u
+  0xffu, 0xcfu, 0xfbu, 0x01u, 0x41u, 0xebu, 0x51u, 0x50u, 0x53u, 0x71u, 0xebu, 0x00u, 0x3fu, 0x5bu, 0x6au, 0xa9u, 0xf9u, 0xddu, 0x80u, 0xc3u, 0x56u, 0xa0u, 0xc3u, 0xd1u, 0xbcu, 0x43u, 0x45u, 0x34u, 0x91u, 0x7au, 0xacu, 0xbdu
 };
 
 /* XOR-masked JNI registration strings (camouflaged method names). */
@@ -64,6 +64,32 @@ static const uint8_t MASKED_HOOK_LSPOSED[7] = { 0x1du, 0x0du, 0xfbu, 0xf7u, 0xd6
 static const uint8_t MASKED_HOOK_SUBSTRATE[9] = { 0x0au, 0xffu, 0xf9u, 0xdfu, 0xc9u, 0xbcu, 0xbeu, 0x84u, 0x64u };
 static const uint8_t MASKED_HOOK_LIBGADGET[9] = { 0xfdu, 0xcbu, 0xd1u, 0xa3u, 0xb4u, 0x82u, 0x90u, 0x6du, 0x6du };
 static const uint8_t MASKED_HOOK_EDXPOSED[8] = { 0xc6u, 0xd2u, 0xb1u, 0xacu, 0x80u, 0x71u, 0x70u, 0x4cu };
+
+
+#define GUARD_SALT_CERT 0xC3A5C85C97CB3127ULL
+#define GUARD_SALT_PKG  0xB492B66FBE98F273ULL
+#define GUARD_SALT_HMAC 0x9AE16A3B2F90404FULL
+
+static uint64_t guard_mix64(uint64_t z) {
+  z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
+  z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
+  return z ^ (z >> 31);
+}
+
+__attribute__((noinline))
+static uint8_t guard_keystream_byte(uint64_t salt, size_t idx) {
+  volatile uint64_t s = salt;
+  volatile uint64_t i = (uint64_t) idx;
+  return (uint8_t) (guard_mix64(s + i * 0x9E3779B97F4A7C15ULL) & 0xFFu);
+}
+
+__attribute__((noinline))
+static void unmask_keyed_str(const uint8_t *src, size_t len, uint64_t salt, char *dst) {
+  for (size_t i = 0; i < len; ++i) {
+    dst[i] = (char) (src[i] ^ guard_keystream_byte(salt, i));
+  }
+  dst[len] = '\0';
+}
 
 __attribute__((noinline))
 static void unmask_str(const uint8_t *src, size_t len, unsigned base, unsigned step, char *dst) {
@@ -215,7 +241,7 @@ static int cert_matches_expected(const uint8_t *cert, size_t cert_len) {
   sha256_compute(cert, cert_len, actual_sha256);
   uint8_t diff = 0;
   for (size_t i = 0; i < 32; ++i) {
-    uint8_t expected = (uint8_t) (MASKED_CERT_SHA256[i] ^ ((0xA7u + (unsigned) i * 29u) & 0xFFu));
+    uint8_t expected = (uint8_t) (MASKED_CERT_SHA256[i] ^ guard_keystream_byte(GUARD_SALT_CERT, i));
     diff |= (uint8_t) (actual_sha256[i] ^ expected);
   }
   return diff == 0;
@@ -477,7 +503,7 @@ static jint check_env_internal(void) {
   }
 
   char expected_pkg[sizeof(MASKED_PACKAGE_NAME) + 1];
-  unmask_str(MASKED_PACKAGE_NAME, sizeof(MASKED_PACKAGE_NAME), 0x53u, 17u, expected_pkg);
+  unmask_keyed_str(MASKED_PACKAGE_NAME, sizeof(MASKED_PACKAGE_NAME), GUARD_SALT_PKG, expected_pkg);
   int ok = check_tracer_pid()
         && check_process_cmdline(expected_pkg)
         && inspect_process_maps(expected_pkg, NULL, 0);
@@ -495,7 +521,7 @@ static int ensure_native_seal_ok(void) {
   if (state < 0) return 0;
 
   char expected_pkg[sizeof(MASKED_PACKAGE_NAME) + 1];
-  unmask_str(MASKED_PACKAGE_NAME, sizeof(MASKED_PACKAGE_NAME), 0x53u, 17u, expected_pkg);
+  unmask_keyed_str(MASKED_PACKAGE_NAME, sizeof(MASKED_PACKAGE_NAME), GUARD_SALT_PKG, expected_pkg);
   char apk_path[1024];
   int ok = check_tracer_pid()
         && check_process_cmdline(expected_pkg)
@@ -528,7 +554,7 @@ static jint verify_seal_bytes(const char *pkg, size_t pkg_len,
   char expected_pkg[sizeof(MASKED_PACKAGE_NAME) + 1];
   uint8_t pkg_diff = 0;
   for (size_t i = 0; i < sizeof(MASKED_PACKAGE_NAME); ++i) {
-    uint8_t expected = (uint8_t) (MASKED_PACKAGE_NAME[i] ^ ((0x53u + (unsigned) i * 17u) & 0xFFu));
+    uint8_t expected = (uint8_t) (MASKED_PACKAGE_NAME[i] ^ guard_keystream_byte(GUARD_SALT_PKG, i));
     expected_pkg[i] = (char) expected;
     pkg_diff |= (uint8_t) (((uint8_t) pkg[i]) ^ expected);
   }
@@ -585,7 +611,7 @@ static jstring JNICALL jni_lease_mac(
 
   uint8_t key[32];
   for (size_t i = 0; i < 32; ++i) {
-    key[i] = (uint8_t) ((MASKED_HMAC_KEY[i] ^ ((0x6Bu + (unsigned) i * 37u) & 0xFFu)) ^ poison);
+    key[i] = (uint8_t) ((MASKED_HMAC_KEY[i] ^ guard_keystream_byte(GUARD_SALT_HMAC, i)) ^ poison);
   }
   uint8_t mac[32];
   hmac_sha256(key, (const uint8_t *) payload, (size_t) n, mac);
@@ -601,11 +627,7 @@ static jstring JNICALL jni_lease_mac(
   return (*env)->NewStringUTF(env, hex_out);
 }
 
-static uint64_t guard_mix64(uint64_t z) {
-  z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
-  z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
-  return z ^ (z >> 31);
-}
+
 
 uint64_t meridian_guard_derive_mask(uint64_t nonce) {
   int intact = ensure_native_seal_ok() && (check_env_internal() == MERIDIAN_ENV_OK);

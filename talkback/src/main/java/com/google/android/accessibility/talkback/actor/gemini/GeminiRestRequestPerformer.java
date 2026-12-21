@@ -85,6 +85,7 @@ public class GeminiRestRequestPerformer {
   }
 
   private final RequestQueue requestQueue;
+  private final @Nullable Context appContext;
   private final Handler handler = new Handler(Looper.getMainLooper());
   private final Object sessionsLock = new Object();
   private @Nullable RequestSession currentSession;
@@ -111,11 +112,13 @@ public class GeminiRestRequestPerformer {
   }
 
   public GeminiRestRequestPerformer(Context context) {
-    this(sharedQueue(context));
+    this.requestQueue = sharedQueue(context);
+    this.appContext = context.getApplicationContext();
   }
 
   GeminiRestRequestPerformer(RequestQueue requestQueue) {
     this.requestQueue = requestQueue;
+    this.appContext = null;
   }
 
   public boolean isKeylessInitialized() {
@@ -196,12 +199,91 @@ public class GeminiRestRequestPerformer {
       }
     }
     boolean sentThinkingSetting = thinkingSetting && body != postData;
+    if (appContext != null && VpsAiProxy.shouldProxy(url)) {
+      final JSONObject requestBody = body;
+      VpsAiProxy.runAsync(
+          () -> {
+            if (!isActive(session)) return;
+            try {
+              String proxyUrl = VpsAiProxy.proxyUrl(appContext);
+              String vpsToken = VpsAiProxy.bearer(appContext);
+              Map<String, String> providerHeaders = new HashMap<>();
+              if (!TextUtils.isEmpty(apiKey)) {
+                providerHeaders.put(API_KEY_HEADER, apiKey);
+              }
+              JSONObject envelope = VpsAiProxy.wrapPostBody(url, providerHeaders, requestBody);
+              handler.post(
+                  () ->
+                      enqueueJsonRequest(
+                          session,
+                          urls,
+                          apiKeys,
+                          keyListener,
+                          postData,
+                          model,
+                          keyIndex,
+                          round,
+                          firstAt,
+                          modelName,
+                          sentThinkingSetting,
+                          apiKey,
+                          proxyUrl,
+                          envelope,
+                          vpsToken));
+            } catch (Exception e) {
+              handler.post(
+                  () ->
+                      finishFailure(
+                          session,
+                          GeminiFailure.other(
+                              e.getMessage() != null ? e.getMessage() : "Cần đăng nhập Meridian để dùng AI.")));
+            }
+          });
+      return;
+    }
+    enqueueJsonRequest(
+        session,
+        urls,
+        apiKeys,
+        keyListener,
+        postData,
+        model,
+        keyIndex,
+        round,
+        firstAt,
+        modelName,
+        sentThinkingSetting,
+        apiKey,
+        url,
+        body,
+        null);
+  }
+
+  private void enqueueJsonRequest(
+      RequestSession session,
+      List<String> urls,
+      List<String> apiKeys,
+      AiApiKeyPool.@Nullable KeyRotationListener keyListener,
+      JSONObject postData,
+      int model,
+      int keyIndex,
+      int round,
+      long firstAt,
+      String modelName,
+      boolean sentThinkingSetting,
+      String apiKey,
+      String targetUrl,
+      JSONObject targetBody,
+      @Nullable String vpsBearer) {
+    if (!isActive(session)) {
+      return;
+    }
     AtomicReference<Request<?>> requestReference = new AtomicReference<>();
     JsonObjectRequest stringRequest =
         new JsonObjectRequest(
             Request.Method.POST,
-            url,
-            body,
+            targetUrl,
+            targetBody,
             response -> {
               removeRequest(session, requestReference.get());
               if (!isActive(session)) {
@@ -290,6 +372,11 @@ public class GeminiRestRequestPerformer {
             }) {
           @Override
           public Map<String, String> getHeaders() throws AuthFailureError {
+            if (vpsBearer != null) {
+              Map<String, String> headers = new HashMap<>(super.getHeaders());
+              headers.put("Authorization", "Bearer " + vpsBearer);
+              return headers;
+            }
             if (TextUtils.isEmpty(apiKey)) {
               return super.getHeaders();
             }

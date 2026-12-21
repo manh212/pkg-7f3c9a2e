@@ -43,13 +43,14 @@ object AiModels {
     prefs: android.content.SharedPreferences,
     provider: AiProvider,
     address: String,
+    context: android.content.Context? = null,
   ): List<GeminiModel.Choice> {
     val candidates = AiApiKeyPool.candidateKeys(prefs, provider)
-    if (candidates.isEmpty()) return list(provider, address, "")
+    if (candidates.isEmpty()) return list(provider, address, "", context)
     var lastError: IOException? = null
     for (key in candidates) {
       try {
-        val result = list(provider, address, key)
+        val result = list(provider, address, key, context)
         AiApiKeyPool.reportSuccess(prefs, provider, key)
         return result
       } catch (e: IOException) {
@@ -72,8 +73,25 @@ object AiModels {
   }
 
   @Throws(IOException::class)
-  fun list(provider: AiProvider, address: String, apiKey: String): List<GeminiModel.Choice> {
-    val connection = URL(modelsUrl(address)).openConnection() as HttpURLConnection
+  fun list(
+    provider: AiProvider,
+    address: String,
+    apiKey: String,
+    context: android.content.Context? = null,
+  ): List<GeminiModel.Choice> {
+    val targetUrl = modelsUrl(address)
+    if (context != null && VpsAiProxy.shouldProxy(targetUrl)) {
+      val headers = HashMap<String, String>()
+      if (apiKey.isNotEmpty()) {
+        headers["Authorization"] = "Bearer $apiKey"
+        if (provider == AiProvider.CLAUDE) headers["x-api-key"] = apiKey
+      }
+      if (provider == AiProvider.CLAUDE) {
+        headers["anthropic-version"] = ANTHROPIC_VERSION
+      }
+      return parse(VpsAiProxy.getViaProxy(context, targetUrl, headers, TIMEOUT_MS, MAX_LIST_BYTES))
+    }
+    val connection = URL(targetUrl).openConnection() as HttpURLConnection
     try {
       connection.connectTimeout = TIMEOUT_MS
       connection.readTimeout = TIMEOUT_MS

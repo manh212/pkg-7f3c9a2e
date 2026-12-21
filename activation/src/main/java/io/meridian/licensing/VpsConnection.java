@@ -27,6 +27,17 @@ public final class VpsConnection {
   private volatile boolean cancelled;
   private volatile HttpsURLConnection current;
 
+  public String origin() { return origin; }
+
+  public static String resolveOrigin(Context context) throws Exception {
+    try (InputStream input = context.getAssets().open("meridian-service.json")) {
+      JSONObject data = new JSONObject(read(input, 4096));
+      String url = new JSONObject(EndpointCodec.decode(data.getString("payload"), data.getInt("seed")))
+          .optString("origin");
+      return validate(url);
+    }
+  }
+
   public VpsConnection(Context context) throws Exception {
     try (InputStream input = context.getAssets().open("meridian-service.json")) {
       JSONObject data = new JSONObject(read(input, 4096));

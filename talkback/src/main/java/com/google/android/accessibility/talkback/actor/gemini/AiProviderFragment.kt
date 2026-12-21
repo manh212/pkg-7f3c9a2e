@@ -216,7 +216,7 @@ class AiProviderFragment : TalkbackBaseFragment() {
     }
     Toast.makeText(context, R.string.gemini_model_loading, Toast.LENGTH_SHORT).show()
     executor.execute {
-      val result = runCatching { AiModels.listWithRotation(prefs, provider, address) }
+      val result = runCatching { AiModels.listWithRotation(prefs, provider, address, context.applicationContext) }
       main.post {
         if (!isAdded) return@post
         result.fold(
