@@ -117,7 +117,7 @@ import com.google.android.accessibility.talkback.timer.SpokenClockSettingsFragme
 import com.google.android.accessibility.talkback.timer.StopwatchSettingsFragment;
 import com.google.android.accessibility.talkback.timer.TimerSettingsFragment;
 import com.google.android.accessibility.talkback.translation.TranslationFragment;
-import com.google.android.accessibility.talkback.volume.VolumeKeySettingsFragment;
+import com.google.android.accessibility.talkback.commands.InputVolumeKeysSettingsFragment;
 import com.google.android.accessibility.utils.output.FailoverTextToSpeech;
 import com.google.android.accessibility.utils.output.VoiceProfiles;
 import java.util.HashMap;
@@ -192,7 +192,7 @@ public final class QuickActionSections {
         CommandCategoryFragment.class,
         TalkBackGestureShortcutPreferenceFragment.class,
         TalkBackKeyboardShortcutPreferenceFragment.class,
-        VolumeKeySettingsFragment.class,
+        InputVolumeKeysSettingsFragment.class,
         AppGesturesFragment.class,
         GestureProfilesFragment.class);
     map(

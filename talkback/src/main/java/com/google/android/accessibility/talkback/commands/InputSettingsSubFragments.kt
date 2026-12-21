@@ -16,11 +16,8 @@
 
 package com.google.android.accessibility.talkback.commands
 
-import android.os.Bundle
-import androidx.preference.Preference
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.preference.base.TalkBackPreferenceFragment
-import com.google.android.accessibility.talkback.training.TutorialInitiator
 
 /** Dedicated sub-screen for touch gesture behavior & practice. */
 class InputGesturesSettingsFragment :
@@ -28,9 +25,6 @@ class InputGesturesSettingsFragment :
 
   override fun getTitle(): CharSequence = getString(R.string.input_settings_category_gestures)
 
-  override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
-    super.onCreatePreferences(savedInstanceState, rootKey)
-  }
 }
 
 /** Dedicated sub-screen for edge gestures settings. */
