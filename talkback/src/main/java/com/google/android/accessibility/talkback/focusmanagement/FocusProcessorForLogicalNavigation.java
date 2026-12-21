@@ -205,6 +205,7 @@ public class FocusProcessorForLogicalNavigation {
   private boolean reachEdge = false;
 
   private static boolean wrapAround = true;
+  private static final int MAX_WRAP_SCROLL_STEPS = 25;
   private static boolean autoSwitchPage = false;
 
   /** The last node that was scrolled while navigating with native macro granularity. */
@@ -3079,7 +3080,7 @@ public class FocusProcessorForLogicalNavigation {
     // Try to wrap around inside current window if reaching the edge.
     if (reachEdge && navigationAction.shouldWrap && wrapAround && navigationResult.isEmpty()) {
       navigationResult =
-          findTargetForWrapAround(rootNode, navigationAction, traversalStrategy, eventId);
+          findTargetForWrapAround(rootNode, pivot, navigationAction, traversalStrategy, eventId);
       if (navigationResult.shouldSkipNavigation()) {
         if (navigationResult.isWebElement()) {
           reachEdge = false;
@@ -3107,6 +3108,18 @@ public class FocusProcessorForLogicalNavigation {
     }
 
     AccessibilityNodeInfoCompat target = navigationResult.getNode();
+
+    if (target != null
+        && target.equals(pivot)
+        && !readingWindowAgain
+        && navigationResult.getLinkIndex() < 0
+        && isMoveToNextOrPreviousItem(navigationAction)
+        && (usedSavedTree
+            || traversalStrategy instanceof LocalTraversalOrder
+            || TraversalTreeCache.hasChangedSinceBuild(rootNode.getWindowId()))) {
+      return retryWithFreshOrder(
+          pivot, ignoreDescendantsOfPivot, navigationAction, htmlActionFailed, eventId);
+    }
 
     // Recognised screen elements anchored to the target come between it and the pivot, and a view
     // they cover is passed over for its elements.
@@ -3138,7 +3151,8 @@ public class FocusProcessorForLogicalNavigation {
             && navigationAction.actionType == NavigationAction.DIRECTIONAL_NAVIGATION
             && navigationAction.targetType == NavigationTarget.TARGET_DEFAULT
             && target.isVisibleToUser()
-            && !hasTextOffScreen(target);
+            && !hasTextOffScreen(target)
+            && isFullyInsideScrollableViewport(target);
 
     if ((target != null) && navigationAction.shouldScroll && !focusBeforeEnsureOnScreen) {
       boolean scrolled =
@@ -3182,11 +3196,10 @@ public class FocusProcessorForLogicalNavigation {
                 /* linkIndex= */ -1,
                 columnWrap(pivot, target, navigationAction, logicalDirection),
                 eventId);
-        if (!focused && usedSavedTree) {
-          // The app might have removed the target before its change event reached us, so try
-          // again with a new tree.
-          TraversalTreeCache.clear("focus failed");
-          return navigateToDefaultOrMacroGranularityTarget(
+        if (!focused
+            && !readingWindowAgain
+            && (usedSavedTree || traversalStrategy instanceof LocalTraversalOrder)) {
+          return retryWithFreshOrder(
               pivot, ignoreDescendantsOfPivot, navigationAction, htmlActionFailed, eventId);
         }
         if (focused && focusBeforeEnsureOnScreen) {
@@ -3199,6 +3212,33 @@ public class FocusProcessorForLogicalNavigation {
     // No target found.
     announceNativeElement(logicalDirection, navigationAction.targetType, eventId);
     return false;
+  }
+
+  private static boolean isFullyInsideScrollableViewport(AccessibilityNodeInfoCompat target) {
+    AccessibilityNodeInfoCompat scrollable =
+        AccessibilityNodeInfoUtils.getMatchingAncestor(
+            target,
+            new Filter<AccessibilityNodeInfoCompat>() {
+              @Override
+              public boolean accept(AccessibilityNodeInfoCompat node) {
+                return node != null
+                    && node.isVisibleToUser()
+                    && Role.getRole(node) != Role.ROLE_SEEK_CONTROL
+                    && !WebInterfaceUtils.supportsWebActions(node)
+                    && AccessibilityNodeInfoUtils.isScrollable(node);
+              }
+            });
+    if (scrollable == null) {
+      return true;
+    }
+    Rect targetBounds = new Rect();
+    Rect scrollableBounds = new Rect();
+    target.getBoundsInScreen(targetBounds);
+    scrollable.getBoundsInScreen(scrollableBounds);
+    if (targetBounds.isEmpty() || scrollableBounds.isEmpty()) {
+      return false;
+    }
+    return scrollableBounds.contains(targetBounds);
   }
 
   /** Most descendants of a swipe's target that {@link #hasTextOffScreen} looks at. */
@@ -3818,6 +3858,7 @@ public class FocusProcessorForLogicalNavigation {
    */
   private NavigationResult findTargetForWrapAround(
       AccessibilityNodeInfoCompat root,
+      AccessibilityNodeInfoCompat pivot,
       NavigationAction navigationAction,
       TraversalStrategy traversalStrategy,
       EventId eventId) {
@@ -3835,8 +3876,261 @@ public class FocusProcessorForLogicalNavigation {
     AccessibilityNodeInfoCompat middlePivot =
         TraversalStrategyUtils.findFirstFocusInNodeTree(
             traversalStrategy, root, navigationAction.searchDirection, nodeFilterOrWebView);
+    if (middlePivot != null
+        && !isWebViewToEnter(middlePivot, navigationAction)
+        && startWrapAroundScroll(middlePivot, pivot, navigationAction, eventId)) {
+      return NavigationResult.create(NavigationResult.Type.EXISTING_FOCUS);
+    }
     return findTargetFromMiddlePivot(
         middlePivot, navigationAction, nodeFilter, traversalStrategy, eventId);
+  }
+
+  private boolean startWrapAroundScroll(
+      AccessibilityNodeInfoCompat candidate,
+      AccessibilityNodeInfoCompat pivot,
+      NavigationAction navigationAction,
+      EventId eventId) {
+    @TraversalStrategy.SearchDirection
+    int logicalDirection =
+        TraversalStrategyUtils.getLogicalDirection(
+            navigationAction.searchDirection, WindowUtils.isScreenLayoutRTL(service));
+    if (logicalDirection != SEARCH_FOCUS_FORWARD && logicalDirection != SEARCH_FOCUS_BACKWARD) {
+      return false;
+    }
+    boolean toStart = logicalDirection == SEARCH_FOCUS_FORWARD;
+    int scrollAction =
+        toStart
+            ? AccessibilityNodeInfoCompat.ACTION_SCROLL_BACKWARD
+            : AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD;
+    AccessibilityNodeInfoCompat scrollable = findScrollableForWrapAround(candidate, scrollAction);
+    if (scrollable == null) {
+      return false;
+    }
+    boolean started =
+        performWrapAroundScrollStep(
+            scrollable,
+            pivot,
+            navigationAction,
+            scrollAction,
+            toStart,
+            true,
+            0,
+            eventId);
+    if (started) {
+      reachEdge = false;
+    }
+    return started;
+  }
+
+  private static @Nullable AccessibilityNodeInfoCompat findScrollableForWrapAround(
+      AccessibilityNodeInfoCompat candidate, int scrollAction) {
+    return AccessibilityNodeInfoUtils.getSelfOrMatchingAncestor(
+        candidate,
+        new Filter<AccessibilityNodeInfoCompat>() {
+          @Override
+          public boolean accept(AccessibilityNodeInfoCompat node) {
+            return node != null
+                && node.isVisibleToUser()
+                && Role.getRole(node) != Role.ROLE_SEEK_CONTROL
+                && !WebInterfaceUtils.supportsWebActions(node)
+                && AccessibilityNodeInfoUtils.isScrollable(node)
+                && AccessibilityNodeInfoUtils.supportsAction(node, scrollAction);
+          }
+        });
+  }
+
+  private static @Nullable Pair<Integer, Integer> wrapTargetPosition(
+      AccessibilityNodeInfoCompat scrollable, boolean toStart) {
+    if (!AccessibilityNodeInfoUtils.supportsAction(
+        scrollable, AccessibilityActionCompat.ACTION_SCROLL_TO_POSITION.getId())) {
+      return null;
+    }
+    CollectionInfoCompat collection = scrollable.getCollectionInfo();
+    if (collection == null) {
+      return null;
+    }
+    int rows = collection.getRowCount();
+    int cols = collection.getColumnCount();
+    if (rows <= 0 && cols <= 0) {
+      return null;
+    }
+    if (toStart) {
+      return Pair.create(0, 0);
+    }
+    int targetRow = rows > 0 ? rows - 1 : 0;
+    int targetCol = cols > 0 ? cols - 1 : 0;
+    return Pair.create(targetRow, targetCol);
+  }
+
+  private static String wrapEdgeSignature(AccessibilityNodeInfoCompat scrollable) {
+    int count = scrollable.getChildCount();
+    if (count <= 0) {
+      return "0";
+    }
+    AccessibilityNodeInfoCompat first = scrollable.getChild(0);
+    AccessibilityNodeInfoCompat last = count > 1 ? scrollable.getChild(count - 1) : first;
+    Rect firstBounds = new Rect();
+    Rect lastBounds = new Rect();
+    if (first != null) {
+      first.getBoundsInScreen(firstBounds);
+    }
+    if (last != null) {
+      last.getBoundsInScreen(lastBounds);
+    }
+    CharSequence firstText = first != null ? first.getText() : null;
+    CharSequence lastText = last != null ? last.getText() : null;
+    return count
+        + "|"
+        + firstBounds.toShortString()
+        + "|"
+        + lastBounds.toShortString()
+        + "|"
+        + (firstText != null ? firstText : "")
+        + "|"
+        + (lastText != null ? lastText : "");
+  }
+
+  private boolean performWrapAroundScrollStep(
+      AccessibilityNodeInfoCompat scrollable,
+      AccessibilityNodeInfoCompat pivot,
+      NavigationAction navigationAction,
+      int scrollAction,
+      boolean toStart,
+      boolean tryJumpToPosition,
+      int step,
+      EventId eventId) {
+    long autoScrollUptimeBefore = lastAutoScrollUptime;
+    String signatureBefore = wrapEdgeSignature(scrollable);
+    AutoScrollCallback callback = new AutoScrollCallback(this, navigationAction, pivot);
+    callback.wrapAroundScroll = true;
+    callback.wrapScrollAction = scrollAction;
+    callback.wrapToStart = toStart;
+    callback.wrapScrollSteps = step + 1;
+    callback.wrapEdgeSignature = signatureBefore;
+    scrollCallback = callback;
+
+    boolean scrolled = false;
+    if (tryJumpToPosition) {
+      Pair<Integer, Integer> targetPosition = wrapTargetPosition(scrollable, toStart);
+      if (targetPosition != null) {
+        Bundle arguments = new Bundle();
+        arguments.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_ROW_INT, targetPosition.first);
+        arguments.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_COLUMN_INT, targetPosition.second);
+        scrolled =
+            pipeline.returnFeedback(
+                eventId,
+                Feedback.scrollToPosition(
+                    scrollable,
+                    ScrollActionRecord.ACTION_AUTO_SCROLL,
+                    AccessibilityActionCompat.ACTION_SCROLL_TO_POSITION.getId(),
+                    arguments,
+                    ScrollActionRecord.FOCUS,
+                    ScrollTimeout.SCROLL_TIMEOUT_SHORT,
+                    step));
+      }
+    }
+    if (!scrolled) {
+      scrolled =
+          pipeline.returnFeedback(
+              eventId,
+              Feedback.scroll(
+                  scrollable,
+                  ScrollActionRecord.ACTION_AUTO_SCROLL,
+                  scrollAction,
+                  ScrollActionRecord.FOCUS,
+                  ScrollTimeout.SCROLL_TIMEOUT_SHORT,
+                  step,
+                  null));
+    }
+    scrollActionReturnedUptime = SystemClock.uptimeMillis();
+    if (!scrolled) {
+      dropFailedScrollCallback(autoScrollUptimeBefore);
+    }
+    return scrolled;
+  }
+
+  private void handleWrapAroundScrolled(
+      @NonNull AccessibilityNodeInfoCompat scrolledNode,
+      AutoScrollCallback callback,
+      EventId eventId,
+      int scrollDeltaX,
+      int scrollDeltaY) {
+    service.clearCachedSubtree(scrolledNode.unwrap());
+    boolean refreshed = scrolledNode.refresh();
+    String signatureAfter = refreshed ? wrapEdgeSignature(scrolledNode) : "";
+    boolean noProgress =
+        refreshed
+            && signatureAfter.equals(callback.wrapEdgeSignature)
+            && (scrollDeltaX == 0 || scrollDeltaX == DELTA_UNDEFINED)
+            && (scrollDeltaY == 0 || scrollDeltaY == DELTA_UNDEFINED);
+    if (refreshed
+        && !noProgress
+        && callback.wrapScrollSteps < MAX_WRAP_SCROLL_STEPS
+        && AccessibilityNodeInfoUtils.supportsAction(scrolledNode, callback.wrapScrollAction)
+        && performWrapAroundScrollStep(
+            scrolledNode,
+            callback.pivot,
+            callback.sourceAction,
+            callback.wrapScrollAction,
+            callback.wrapToStart,
+            false,
+            callback.wrapScrollSteps,
+            eventId)) {
+      return;
+    }
+    focusAfterWrapAroundScroll(scrolledNode, callback, eventId);
+  }
+
+  private void focusAfterWrapAroundScroll(
+      @NonNull AccessibilityNodeInfoCompat scrolledNode,
+      AutoScrollCallback callback,
+      EventId eventId) {
+    AccessibilityNodeInfoCompat root = AccessibilityNodeInfoUtils.getRoot(scrolledNode);
+    AccessibilityNodeInfoCompat searchRoot = root != null ? root : scrolledNode;
+    service.clearCachedSubtree(searchRoot.unwrap());
+    searchRoot.refresh();
+    TraversalStrategy strategy =
+        TraversalStrategyUtils.getTraversalStrategy(
+            searchRoot, focusFinder, callback.sourceAction.searchDirection);
+    Filter<AccessibilityNodeInfoCompat> nodeFilter =
+        composeNodeFilter(callback.sourceAction.targetType, strategy.getSpeakingNodesCache());
+    AccessibilityNodeInfoCompat target =
+        TraversalStrategyUtils.findFirstFocusInNodeTree(
+            strategy, searchRoot, callback.sourceAction.searchDirection, nodeFilter);
+    if (target == null && root != null) {
+      service.clearCachedSubtree(scrolledNode.unwrap());
+      scrolledNode.refresh();
+      TraversalStrategy listStrategy =
+          TraversalStrategyUtils.getTraversalStrategy(
+              scrolledNode, focusFinder, callback.sourceAction.searchDirection);
+      target =
+          TraversalStrategyUtils.findFirstFocusInNodeTree(
+              listStrategy,
+              scrolledNode,
+              callback.sourceAction.searchDirection,
+              composeNodeFilter(
+                  callback.sourceAction.targetType, listStrategy.getSpeakingNodesCache()));
+    }
+    if (target != null && callback.wrapScrollSteps < MAX_WRAP_SCROLL_STEPS) {
+      AccessibilityNodeInfoCompat nestedScrollable =
+          findScrollableForWrapAround(target, callback.wrapScrollAction);
+      if (nestedScrollable != null
+          && !nestedScrollable.equals(scrolledNode)
+          && performWrapAroundScrollStep(
+              nestedScrollable,
+              callback.pivot,
+              callback.sourceAction,
+              callback.wrapScrollAction,
+              callback.wrapToStart,
+              true,
+              callback.wrapScrollSteps,
+              eventId)) {
+        return;
+      }
+    }
+    if (target != null) {
+      setAccessibilityFocusInternal(target, callback.sourceAction, eventId);
+    }
   }
 
   /**
@@ -7469,7 +7763,9 @@ public class FocusProcessorForLogicalNavigation {
       if (currentFocus == null
           || currentFocus.equals(autoScrollCallback.pivot)
           || fellToContainer(currentFocus, scrolledNode, autoScrollCallback.pivot)
-          || pivotRecycledInScrolledList) {
+          || pivotRecycledInScrolledList
+          || (autoScrollCallback.wrapAroundScroll
+              && currentFocus.getWindowId() == scrolledNode.getWindowId())) {
         // Prevent changing the focus if it has already been changed, e.g., by another actor.
         // If the pivot itself was recycled by the scrolled list (e.g., Facebook feed cards),
         // continue auto-scroll resolution rather than abandoning focus on the recycled replacement.
@@ -8479,6 +8775,11 @@ public class FocusProcessorForLogicalNavigation {
     private @Nullable EventId indexedOrigin;
     private boolean indexedWoken;
     private boolean indexedRevealRequested;
+    private boolean wrapAroundScroll;
+    private int wrapScrollAction;
+    private boolean wrapToStart;
+    private int wrapScrollSteps;
+    private String wrapEdgeSignature = "";
 
     AutoScrollCallback(
         FocusProcessorForLogicalNavigation parent,
@@ -8531,6 +8832,11 @@ public class FocusProcessorForLogicalNavigation {
         EventId eventId,
         int scrollDeltaX,
         int scrollDeltaY) {
+      if (wrapAroundScroll) {
+        parent.handleWrapAroundScrolled(scrolledNode, this, eventId, scrollDeltaX, scrollDeltaY);
+        clear();
+        return;
+      }
 
       final NavigationAction navigationAction =
           provideNavigationActionByScrollDelta(scrollDeltaX, scrollDeltaY);
@@ -8589,6 +8895,12 @@ public class FocusProcessorForLogicalNavigation {
               + assumeScrollSuccess
               + ",actionType="
               + NavigationAction.actionTypeToString(sourceAction.actionType));
+
+      if (wrapAroundScroll) {
+        parent.focusAfterWrapAroundScroll(nodeToScroll, this, EVENT_ID_UNTRACKED);
+        clear();
+        return;
+      }
 
       if (assumeScrollSuccess) {
         onAutoScrolled(

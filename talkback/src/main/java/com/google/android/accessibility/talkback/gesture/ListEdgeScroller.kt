@@ -64,6 +64,8 @@ class ListEdgeScroller(
   private var scrolls = 0
   private var eventId: EventId? = null
   private var automatic = false
+  private var waitingForScrollEvent = false
+  private var scrollEventSeen = false
   private var lastScrollProgress = 0L
   private var directionDialog: AlertDialog? = null
 
@@ -132,12 +134,19 @@ class ListEdgeScroller(
   }
 
   fun onAccessibilityEvent(event: AccessibilityEvent) {
-    if (!automatic) return
+    if (!isActive) return
     if (event.eventType == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START) {
       cancel()
     } else if (event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED &&
       event.windowId == list?.windowId) {
-      lastScrollProgress = SystemClock.uptimeMillis()
+      if (automatic) {
+        lastScrollProgress = SystemClock.uptimeMillis()
+      } else if (waitingForScrollEvent) {
+        waitingForScrollEvent = false
+        scrollEventSeen = true
+        handler.removeCallbacks(step)
+        handler.postDelayed(step, SCROLL_SETTLE_MS)
+      }
     }
   }
 
@@ -151,6 +160,8 @@ class ListEdgeScroller(
     handler.removeCallbacksAndMessages(null)
     list = null
     automatic = false
+    waitingForScrollEvent = false
+    scrollEventSeen = false
     isActive = false
   }
 
@@ -161,36 +172,46 @@ class ListEdgeScroller(
       return
     }
     val action = scrollAction()
-    val scrolled =
-      scrolls < MAX_SCROLLS &&
-        current.refresh() &&
-        AccessibilityNodeInfoUtils.supportsAction(current, action) &&
+    val refreshed = current.refresh()
+    val canScroll = scrolls < MAX_SCROLLS && refreshed && AccessibilityNodeInfoUtils.supportsAction(current, action)
+    var scrolled = false
+    if (canScroll && scrolls == 0) {
+      scrolled = tryJumpToEdge(current)
+    }
+    if (canScroll && !scrolled) {
+      scrolled =
         pipeline.returnFeedback(
           eventId,
-          // Recorded as Meridian's own scroll, so focus doesn't follow it as it would a user's, and
-          // the item focused at the end is spoken rather than how far the list scrolled.
           Feedback.scroll(
             current,
             ScrollActionRecord.ACTION_AUTO_SCROLL,
             action,
             SCROLL_SOURCE,
             ScrollTimeout.SCROLL_TIMEOUT_SHORT,
-            /* autoScrollAttempt= */ 0,
+            0,
           ),
         )
+    }
     if (scrolled) {
       scrolls++
+      waitingForScrollEvent = true
+      scrollEventSeen = false
       handler.postDelayed(step, SCROLL_INTERVAL_MS)
       return
     }
     list = null
-    // Waits for the last page to be laid out before looking for its first or last item.
+    waitingForScrollEvent = false
+    if (scrolls == 0 || scrollEventSeen) {
+      isActive = false
+      focusEdgeOf(current)
+      return
+    }
     handler.postDelayed(
       {
         isActive = false
         focusEdgeOf(current)
       },
-      SCROLL_INTERVAL_MS,
+      SCROLL_SETTLE_MS,
     )
   }
 
@@ -255,6 +276,35 @@ class ListEdgeScroller(
       AccessibilityActionCompat.ACTION_PAGE_LEFT in actions ||
       AccessibilityActionCompat.ACTION_PAGE_RIGHT in actions) return null
     return scrollAction().takeIf { AccessibilityNodeInfoUtils.supportsAction(node, it) }
+  }
+
+  private fun tryJumpToEdge(current: AccessibilityNodeInfoCompat): Boolean {
+    if (!AccessibilityNodeInfoUtils.supportsAction(
+        current, AccessibilityActionCompat.ACTION_SCROLL_TO_POSITION.id)) {
+      return false
+    }
+    val collection = current.collectionInfo ?: return false
+    val rows = collection.rowCount
+    val cols = collection.columnCount
+    if (rows <= 0 && cols <= 0) return false
+    val targetRow = if (toStart) 0 else if (rows > 0) rows - 1 else 0
+    val targetCol = if (toStart) 0 else if (cols > 0) cols - 1 else 0
+    val args = Bundle().apply {
+      putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_ROW_INT, targetRow)
+      putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_COLUMN_INT, targetCol)
+    }
+    return pipeline.returnFeedback(
+      eventId,
+      Feedback.scrollToPosition(
+        current,
+        ScrollActionRecord.ACTION_AUTO_SCROLL,
+        AccessibilityActionCompat.ACTION_SCROLL_TO_POSITION.id,
+        args,
+        SCROLL_SOURCE,
+        ScrollTimeout.SCROLL_TIMEOUT_SHORT,
+        0,
+      ),
+    )
   }
 
   private fun scrollAction(): Int =
@@ -349,6 +399,7 @@ class ListEdgeScroller(
 
     /** The time an app takes to move its list a page, before the next scroll. */
     private const val SCROLL_INTERVAL_MS = 150L
+    private const val SCROLL_SETTLE_MS = 35L
 
     /** Lists longer than this many pages are left part way. */
     private const val MAX_SCROLLS = 100
