@@ -103,7 +103,7 @@ object PluginStateCleaner {
       }
     }
 
-    val pinned = prefs.getStringSet(UnifiedCommandBindings.PREF_PINNED_MERIDIAN_MENU_COMMANDS, null)
+    val pinned = (all[UnifiedCommandBindings.PREF_PINNED_MERIDIAN_MENU_COMMANDS] as? Set<*>)?.filterIsInstance<String>()
     if (!pinned.isNullOrEmpty()) {
       val kept = pinned.filterNot { isUninstalledPluginCommand(context, it) }.toSet()
       if (kept.size != pinned.size) {
@@ -116,7 +116,7 @@ object PluginStateCleaner {
       }
     }
 
-    val customMenusRaw = prefs.getString(CustomMenus.PREF_KEY, null)
+    val customMenusRaw = all[CustomMenus.PREF_KEY] as? String
     if (!customMenusRaw.isNullOrEmpty()) {
       val prunedMenus = pruneCustomMenusJson(context, customMenusRaw)
       if (prunedMenus != null) {

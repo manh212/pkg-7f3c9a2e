@@ -5,7 +5,18 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner.class)
+@org.robolectric.annotation.Config(application = android.app.Application.class, sdk = 34)
 public final class MainProcessBootstrapProviderTest {
+  @Test
+  public void optionalStartupFailuresDoNotBlockTheNextStep() {
+    boolean[] completed = {false};
+    TalkBackApplication.runOptionalStep("settings", () -> { throw new ClassCastException(); });
+    TalkBackApplication.runOptionalStep("plugin", () -> { throw new NoClassDefFoundError(); });
+    TalkBackApplication.runOptionalStep("next", () -> completed[0] = true);
+    assertTrue(completed[0]);
+  }
+
   @Test
   public void androidEightUsesFrameworkProcessMarkerWithoutGuessingFromPackageName() {
     assertTrue(MainProcessBootstrapProvider.isMainProcess(26, "test.package", null, true));

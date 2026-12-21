@@ -69,7 +69,7 @@ android {
         release {
             vcsInfo.include false
             minifyEnabled = true
-            shrinkResources = true
+            shrinkResources = false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'meridian-activation-r8.pro'
         }
         // The published builds are debug builds, signed with Meridian's key. Android runs a
@@ -79,7 +79,7 @@ android {
             vcsInfo.include false
             debuggable = false
             minifyEnabled = true
-            shrinkResources = true
+            shrinkResources = false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'meridian-activation-r8.pro'
             if (signWithSandflyKey) {
                 signingConfig = signingConfigs.sandfly

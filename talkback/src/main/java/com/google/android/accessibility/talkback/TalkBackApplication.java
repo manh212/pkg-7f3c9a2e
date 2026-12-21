@@ -19,6 +19,7 @@ package com.google.android.accessibility.talkback;
 import android.app.Application;
 import android.content.Context;
 import android.os.Build;
+import android.util.Log;
 import com.google.android.accessibility.talkback.appstore.KeyboardModule;
 import com.google.android.accessibility.talkback.appstore.PluginManager;
 import com.google.android.accessibility.talkback.appstore.PluginStateCleaner;
@@ -51,6 +52,14 @@ public class TalkBackApplication extends Application {
     PluginManager.init(this);
   }
 
+  static void runOptionalStep(String step, Runnable action) {
+    try {
+      action.run();
+    } catch (RuntimeException | LinkageError error) {
+      Log.e("MeridianStartup", "Failed startup step " + step + " (" + error.getClass().getName() + ")");
+    }
+  }
+
   @Override
   public void onCreate() {
     super.onCreate();
@@ -62,24 +71,24 @@ public class TalkBackApplication extends Application {
         ? Application.getProcessName() : null;
     if (MainProcessBootstrapProvider.isMainProcess(
         Build.VERSION.SDK_INT, getPackageName(), process, MainProcessBootstrapProvider.isInstalled())) {
-      com.google.android.accessibility.talkback.appstore.KeyboardStore.resumePendingHostUpdates(this);
+      runOptionalStep("resumePendingHostUpdates", () -> com.google.android.accessibility.talkback.appstore.KeyboardStore.resumePendingHostUpdates(this));
       AccessibilityBindingDiagnostics.onApplicationCreate(this);
-      com.google.android.accessibility.talkback.appstore.LauncherBadgeReceiver.register(this);
-      KeyboardModule.syncComponents(this);
-      VnspeakIntegration.syncService(this);
-      MeridianLauncherIntegration.syncLauncher(this);
-      com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.syncAssistant(this);
-      MeridianSmsIntegration.syncSms(this);
-      com.google.android.accessibility.talkback.appstore.DocBaoShareActivity.syncComponent(this);
-      com.google.android.accessibility.talkback.appstore.MusicOpenActivity.syncComponent(this);
-      RecorderIntegration.syncRecorder(this);
-      PhoneIntegration.syncPhone(this);
-      SettingsImporter.importIfNeeded(this);
-      SettingsBackup.applyInitialDefaultsIfNeeded(this);
-      PluginStateCleaner.pruneUninstalled(this);
-      SettingsBackup.applyEventProcessingLevelResetIfNeeded(this);
-      SettingsBackup.applyUsageHintsResetIfNeeded(this);
-      SettingsBackup.applySmallAudioBufferResetIfNeeded(this);
+      runOptionalStep("registerLauncherBadges", () -> com.google.android.accessibility.talkback.appstore.LauncherBadgeReceiver.register(this));
+      runOptionalStep("syncComponents", () -> KeyboardModule.syncComponents(this));
+      runOptionalStep("syncService", () -> VnspeakIntegration.syncService(this));
+      runOptionalStep("syncLauncher", () -> MeridianLauncherIntegration.syncLauncher(this));
+      runOptionalStep("syncAssistant", () -> com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.syncAssistant(this));
+      runOptionalStep("syncSms", () -> MeridianSmsIntegration.syncSms(this));
+      runOptionalStep("syncNews", () -> com.google.android.accessibility.talkback.appstore.DocBaoShareActivity.syncComponent(this));
+      runOptionalStep("syncMusic", () -> com.google.android.accessibility.talkback.appstore.MusicOpenActivity.syncComponent(this));
+      runOptionalStep("syncRecorder", () -> RecorderIntegration.syncRecorder(this));
+      runOptionalStep("syncPhone", () -> PhoneIntegration.syncPhone(this));
+      runOptionalStep("importSettings", () -> SettingsImporter.importIfNeeded(this));
+      runOptionalStep("applyInitialDefaultsIfNeeded", () -> SettingsBackup.applyInitialDefaultsIfNeeded(this));
+      runOptionalStep("pruneUninstalled", () -> PluginStateCleaner.pruneUninstalled(this));
+      runOptionalStep("applyEventProcessingLevelResetIfNeeded", () -> SettingsBackup.applyEventProcessingLevelResetIfNeeded(this));
+      runOptionalStep("applyUsageHintsResetIfNeeded", () -> SettingsBackup.applyUsageHintsResetIfNeeded(this));
+      runOptionalStep("applySmallAudioBufferResetIfNeeded", () -> SettingsBackup.applySmallAudioBufferResetIfNeeded(this));
       DeviceLicenseManager.prepareDirectBoot(this);
       PrefsSelfHeal.healIfVersionChanged(this);
     }
