@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import ssl
 import tempfile
+import time
 from urllib.error import HTTPError
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, build_opener, HTTPRedirectHandler, HTTPSHandler, ProxyHandler
@@ -37,6 +38,18 @@ def ready():
             return response.status==200 and json.loads(response.read(1024))=={"ready":True,"format":1}
     except (OSError, ValueError):
         return False
+
+def baseline():
+    try:
+        with OPENER.open(BASE.replace("/publish","/distribution/update"),timeout=15) as response:
+            result=json.loads(response.read(65536))["payload"]
+        commit=result["source_commit"]
+        version=result["version"]
+        if re.fullmatch(r"[a-f0-9]{40}",commit) and type(version) is int and version>0:
+            return f"Development build {version} ({commit})"
+    except (OSError,ValueError,KeyError):
+        pass
+    return ""
 
 def token():
     if os.environ.get("GITHUB_REF")!=BRANCH:
@@ -106,8 +119,16 @@ def batch(role,files,metadata):
             z.writestr("publication.json",canonical(doc))
             for name,path in sorted(files.items()):
                 z.write(path,name)
-        with out.open("rb") as source,request("/batch",source,out.stat().st_size) as response:
-            result=json.loads(response.read(65536))
+        for attempt in range(12):
+            try:
+                with out.open("rb") as source,request("/batch",source,out.stat().st_size) as response:
+                    result=json.loads(response.read(65536))
+                break
+            except HTTPError as error:
+                detail=json.loads(error.read(4096)).get("detail") if error.code==409 else None
+                if detail!="Đang nhận một gói khác" or attempt==11:
+                    raise
+                time.sleep(20)
     if result["source_commit"]!=os.environ["GITHUB_SHA"]:
         raise ValueError("Unexpected receipt")
     print("VPS publication verified:",", ".join(result["published"]))
@@ -143,6 +164,7 @@ def main():
     p=argparse.ArgumentParser()
     sub=p.add_subparsers(dest="action",required=True)
     sub.add_parser("ready")
+    sub.add_parser("baseline")
     g=sub.add_parser("get");g.add_argument("name");g.add_argument("directory",type=Path)
     g=sub.add_parser("catalog-packages");g.add_argument("directory",type=Path);g.add_argument("host_api",type=int)
     h=sub.add_parser("host");h.add_argument("directory",type=Path);h.add_argument("version",type=int)
@@ -150,6 +172,7 @@ def main():
     a=p.parse_args()
     try:
         if a.action=="ready": print("true" if ready() else "false")
+        elif a.action=="baseline": print(baseline())
         elif a.action=="get": download(a.name,a.directory)
         elif a.action=="catalog-packages": catalog_packages(a.directory,a.host_api)
         elif a.action=="host": publish_host(a.directory,a.version)

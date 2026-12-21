@@ -59,7 +59,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view dev --repo manh212/meridian-data --json name --jq '.name' > "$RUNNER_TEMP/published-dev-name.txt" 2>/dev/null || : > "$RUNNER_TEMP/published-dev-name.txt"
+          if [[ "$GITHUB_REF" == refs/heads/kich-hoat ]]; then
+            python3 scripts/vps_ci.py baseline > "$RUNNER_TEMP/published-dev-name.txt"
+          else
+            gh release view dev --repo manh212/meridian-data --json name --jq '.name' > "$RUNNER_TEMP/published-dev-name.txt" 2>/dev/null || : > "$RUNNER_TEMP/published-dev-name.txt"
+          fi
 
       - name: Select related tests
         id: selection
