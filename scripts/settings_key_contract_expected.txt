@@ -550,6 +550,7 @@ pref_reset_speech_audio_settings
 pref_resume_talkback
 pref_reverse_swipe_gestures
 pref_screen_announcements
+pref_screen_announcements_battery_category
 pref_screen_announcements_screen_off_category
 pref_screen_announcements_screen_on_category
 pref_screen_announcements_unlock_category
@@ -562,7 +563,6 @@ pref_screen_on_mobile_network
 pref_screen_on_ringer
 pref_screen_on_wifi
 pref_screen_recognition_method
-pref_screen_recognition_settings
 pref_select_keymap
 pref_selector_actions_key
 pref_selector_alarm_volume_key
@@ -650,6 +650,7 @@ pref_smart_browse_mode_key
 pref_smart_context_settings
 pref_sms_tool
 pref_sound_and_vibration_key
+pref_sound_ducking_screen
 pref_sound_feature_alarm
 pref_sound_feature_bilingual
 pref_sound_feature_clock
