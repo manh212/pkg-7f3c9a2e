@@ -247,7 +247,6 @@ class SoundThemesFragment : TalkbackBaseFragment() {
         key = ControlSoundsSettings.PREF_ON
         setDefaultValue(false)
         setTitle(R.string.title_pref_control_sounds)
-        setSummary(R.string.summary_pref_control_sounds)
         isIconSpaceReserved = false
       }
     )
@@ -256,7 +255,6 @@ class SoundThemesFragment : TalkbackBaseFragment() {
         fragment = ThemeSoundsFragment::class.java.name
         key = "pref_sound_theme_sounds"
         setTitle(R.string.title_pref_theme_sounds)
-        setSummary(R.string.summary_pref_theme_sounds)
         isPersistent = false
         isIconSpaceReserved = false
       }

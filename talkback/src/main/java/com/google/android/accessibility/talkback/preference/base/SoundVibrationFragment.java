@@ -117,6 +117,7 @@ public class SoundVibrationFragment extends TalkBackPreferenceFragment {
         });
     fallbackVibrationLevel = level;
     getPreferenceScreen().addPreference(level);
+    level.setDependency(getString(R.string.pref_vibration_key));
     updateFallbackVibrationLevel();
   }
 
