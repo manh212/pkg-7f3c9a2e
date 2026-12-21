@@ -60,19 +60,6 @@ public class ToolsGroupFragment extends TalkBackPreferenceFragment {
       bindTool(tool.getValue(), tool.getKey());
     }
     refreshTools();
-    Preference launcherPref = findPreference(KEY_LAUNCHER_SETTINGS);
-    if (launcherPref != null) {
-      Context context = getContext();
-      boolean installed = context != null && PluginManager.isInstalled(context, LAUNCHER_PLUGIN_ID);
-      launcherPref.setVisible(installed);
-      if (installed) {
-        launcherPref.setOnPreferenceClickListener(
-            preference -> {
-              openLauncherSettings();
-              return true;
-            });
-      }
-    }
   }
 
   @Override
@@ -116,6 +103,18 @@ public class ToolsGroupFragment extends TalkBackPreferenceFragment {
       } else {
         row.setTitle(tool.getValue());
       }
+    }
+    Preference launcherPref = findPreference(KEY_LAUNCHER_SETTINGS);
+    if (launcherPref != null) {
+      boolean installedLauncher = PluginManager.isInstalled(context, LAUNCHER_PLUGIN_ID);
+      launcherPref.setVisible(installedLauncher);
+      launcherPref.setOnPreferenceClickListener(
+          installedLauncher
+              ? preference -> {
+                openLauncherSettings();
+                return true;
+              }
+              : null);
     }
   }
 
