@@ -148,4 +148,5 @@
   <string name="title_pref_ai_offline_model_choose" translatable="false">Chọn mô hình</string>
   <string name="title_pref_ai_offline_perf" translatable="false">Hiệu năng và tốc độ</string>
   <string name="title_pref_online_assistant" translatable="false">Trợ lý trực tuyến</string>
+  <string name="title_pref_owner_private_chat" translatable="false">Nhắn tin với nhà phát triển</string>
 </resources>
