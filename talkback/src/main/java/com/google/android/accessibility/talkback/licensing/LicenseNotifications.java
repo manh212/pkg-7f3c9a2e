@@ -6,7 +6,7 @@ final class LicenseNotifications {
   private LicenseNotifications() {}
 
   static void start(Context context) {
-    LicenseRecovery.start(context, true, null);
+    AccountSession.refresh(context);
   }
 
   static void stop() {}

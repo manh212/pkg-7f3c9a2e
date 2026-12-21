@@ -8,7 +8,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
-import io.meridian.licensing.FirebaseRest;
+import io.meridian.licensing.VpsStore;
 import io.meridian.licensing.ForumProtocol;
 import org.json.JSONObject;
 
@@ -46,7 +46,7 @@ public final class ForumNotifications {
       while (running) {
         try {
           if (!ApkSignatureVerifier.isOfficial(context)) return;
-          FirebaseRest service = Enrollment.service(context);
+          VpsStore service = Enrollment.service(context);
           String uid = service.uid();
           SharedPreferences state = context.getSharedPreferences("forum_alerts_" + uid, Context.MODE_PRIVATE);
           JSONObject notices = service.recent("forumNotices/" + uid, "$key", 50, null);

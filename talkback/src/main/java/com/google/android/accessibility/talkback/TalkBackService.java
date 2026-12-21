@@ -2839,7 +2839,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     if (accessibilityFocusInterpreter != null
         && isServiceActive()
         && !PauseController.isPaused()
-        && !com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.restricted(this)) {
+        && com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.verifyRuntimeIntegrity(this)) {
       accessibilityFocusInterpreter.onContinuedGestureTouchDown(eventTime);
     }
   }
@@ -4291,7 +4291,7 @@ public class TalkBackService extends AccessibilityServiceCompat
             shouldSendGestureMotionEvents(),
             supportsTouchScreen,
             !PauseController.isPaused()
-                && !com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.restricted(this)
+                && com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.verifyRuntimeIntegrity(this)
                 && getBooleanPref(
                     R.string.pref_explore_by_touch_key, R.bool.pref_explore_by_touch_default),
             yieldingToOtherScreenReader,
@@ -5531,7 +5531,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     if (requestedState
         && (PauseController.isPaused()
             || yieldingToOtherScreenReader
-            || com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.restricted(this))) {
+            || !com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.verifyRuntimeIntegrity(this))) {
       requestedState = false;
     }
     if (!requestedState && singleTapTypingController != null) {
@@ -6290,7 +6290,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     if (!supportsTouchScreen
         || PauseController.isPaused()
         || yieldingToOtherScreenReader
-        || com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.restricted(this)
+        || !com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.verifyRuntimeIntegrity(this)
         || !getBooleanPref(
             R.string.pref_explore_by_touch_key, R.bool.pref_explore_by_touch_default)) {
       return;

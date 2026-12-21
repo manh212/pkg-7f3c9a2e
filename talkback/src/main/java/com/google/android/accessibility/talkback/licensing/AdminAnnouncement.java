@@ -26,7 +26,7 @@ import org.json.JSONObject;
 
 /**
  * The owner's announcements to every user, published from the admin tool and stored on
- * Firebase as a list. When the screen reader starts or the settings open, the stored
+ * VPS as a list. When the screen reader starts or the settings open, the stored
  * announcements are fetched; each one the user has not seen yet is shown once, oldest
  * first, one dialog after another — so a user who updates after five announcements
  * sees exactly those five. An announcement is marked seen only when the user closes
@@ -105,7 +105,7 @@ public final class AdminAnnouncement {
     new Thread(
             () -> {
               try {
-                JSONObject stored = Enrollment.service(app).get("appAnnouncements");
+                JSONObject stored = Enrollment.support(app).get("appAnnouncements");
                 List<Item> pending = pending(app, stored);
                 if (pending.isEmpty()) return;
                 synchronized (QUEUE) {
@@ -114,7 +114,7 @@ public final class AdminAnnouncement {
                 }
                 MAIN.post(() -> showNext(owner, inSettings));
               } catch (Exception e) {
-                // No network or no Firebase identity yet: the next start or settings
+                // No network or no VPS identity yet: the next start or settings
                 // visit checks again, and nothing is marked seen.
                 Log.w(TAG, "Announcement check failed", e);
               } finally {

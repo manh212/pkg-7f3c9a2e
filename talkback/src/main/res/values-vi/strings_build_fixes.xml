@@ -5,8 +5,8 @@
 
     <!-- Nút xác nhận trong hộp thoại cài đặt mô tả hình ảnh tự động. -->
     <string name="switch_auto_image_caption_dialog_positive_button_text">Đồng ý</string>
-    <string name="title_sandfly_license_activation">Kích hoạt cập nhật Meridian</string>
-    <string name="summary_sandfly_license_activation">Đăng ký thiết bị bằng mã kích hoạt do người quản lý cấp</string>
+    <string name="title_sandfly_license_activation">Tài khoản</string>
+    <string name="summary_sandfly_license_activation">Đăng nhập, tạo tài khoản và kiểm tra kích hoạt</string>
     <string name="title_pref_gemini_settings">Cài đặt Gemini</string>
     <string name="title_pref_gemini_enabled">Lệnh thoại Gemini</string>
     <string name="title_pref_enable_gemini_support">Bật</string>

@@ -78,8 +78,6 @@ final class IssuerStore {
   }
 
   void packages(JSONObject value) throws Exception { secrets.write("packages", value.toString()); }
-  String firebase() throws Exception { return secrets.read("firebase", "{}"); }
-  void firebase(String value) throws Exception { secrets.write("firebase", value); }
   boolean ownerUiCached() throws Exception { return secrets.read("supportOwner", "false").equals("true"); }
   void ownerUiCached(boolean value) throws Exception { secrets.write("supportOwner", Boolean.toString(value)); }
   JSONObject supportDownload() throws Exception { return new JSONObject(secrets.read("supportDownload", "{}")); }

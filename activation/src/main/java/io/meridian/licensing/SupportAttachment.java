@@ -58,13 +58,13 @@ public final class SupportAttachment {
         && first.optString("sha256").equals(second.optString("sha256"));
   }
 
-  public static JSONObject upload(FirebaseRest service, String ticket, String message,
+  public static JSONObject upload(VpsStore service, String ticket, String message,
       Source source, BooleanSupplier stopped) throws Exception {
     JSONObject info = inspect(source); String uid = service.uid();
     String metadata = "supportAttachments/" + ticket + "/" + message;
     JSONObject saved = service.get(metadata);
     if (saved.length() == 0) service.put(metadata, new JSONObject(info.toString())
-        .put("uid", uid).put("createdAt", FirebaseRest.timestamp()));
+        .put("uid", uid).put("createdAt", VpsStore.timestamp()));
     else if (!same(saved, info) || !saved.optString("uid").equals(uid)) {
       throw new IllegalStateException("Tệp nhật ký trước không khớp. Nội dung vẫn được giữ trên máy.");
     }
@@ -91,10 +91,10 @@ public final class SupportAttachment {
     return info;
   }
 
-  public static void download(FirebaseRest service, String ticket, String message,
+  public static void download(VpsStore service, String ticket, String message,
       JSONObject entry, OutputStream destination) throws Exception {
     JSONObject info = service.get("supportAttachments/" + ticket + "/" + message);
-    if (info.length() == 0) throw new IllegalStateException("Nhật ký đã được dọn khỏi Firebase.");
+    if (info.length() == 0) throw new IllegalStateException("Nhật ký đã được dọn khỏi VPS.");
     validate(info);
     if (entry.optInt("logBytes") != info.getInt("bytes")
         || !entry.optString("logSha256").equals(info.getString("sha256"))) {

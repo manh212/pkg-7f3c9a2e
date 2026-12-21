@@ -30,7 +30,7 @@ def verify_endpoints(apk, profile):
     repository = os.environ.get("GITHUB_REPOSITORY", "")
     if repository:
         forbidden.add(repository.encode("utf-8"))
-    for field in ("databaseUrl", "apiKey"):
+    for field in ("origin",):
         if profile.get(field):
             forbidden.add(profile[field].encode("utf-8"))
     forbidden.update(value.decode("utf-8").encode("utf-16-le") for value in tuple(forbidden))

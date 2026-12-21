@@ -21,7 +21,7 @@ import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.TextView;
 import com.google.android.libraries.accessibility.utils.log.LogUtils;
-import io.meridian.licensing.FirebaseRest;
+import io.meridian.licensing.VpsStore;
 import io.meridian.licensing.ForumProtocol;
 import java.text.DateFormat;
 import java.util.ArrayList;
@@ -182,7 +182,7 @@ public final class ForumActivity extends ComponentActivity {
     return DateFormat.getDateTimeInstance().format(new Date(millis));
   }
 
-  private String displayName(FirebaseRest service, String uid, Map<String,String> names) {
+  private String displayName(VpsStore service, String uid, Map<String,String> names) {
     if (names.containsKey(uid)) return names.get(uid);
     String name = "Thành viên";
     try {
@@ -200,7 +200,7 @@ public final class ForumActivity extends ComponentActivity {
     return getSharedPreferences("meridian_forum_read_state", MODE_PRIVATE);
   }
 
-  private int newCommentCount(FirebaseRest service, String topicId, String self,
+  private int newCommentCount(VpsStore service, String topicId, String self,
       long lastReadAt) throws Exception {
     int count = 0;
     String before = null;
@@ -227,7 +227,7 @@ public final class ForumActivity extends ComponentActivity {
     return count;
   }
 
-  private Map<String,Integer> newMentionCounts(FirebaseRest service, String self,
+  private Map<String,Integer> newMentionCounts(VpsStore service, String self,
       List<String> topicIds, SharedPreferences state) throws Exception {
     Map<String,Integer> counts = new HashMap<>();
     long earliest = Long.MAX_VALUE;
@@ -331,7 +331,7 @@ public final class ForumActivity extends ComponentActivity {
     button("Làm mới", () -> topics(selected, null));
     int target = generation;
     work(() -> {
-      FirebaseRest service = Enrollment.service(this);
+      VpsStore service = Enrollment.service(this);
       JSONObject records = service.ranked("forumTopics", 30, before);
       JSONObject pinned = service.get("forumPinnedTopics");
       List<String> recent = ForumProtocol.newest(records);
@@ -539,7 +539,7 @@ public final class ForumActivity extends ComponentActivity {
     button("Làm mới", () -> thread(id, null));
     int target = generation;
     work(() -> {
-      FirebaseRest service = Enrollment.service(this);
+      VpsStore service = Enrollment.service(this);
       String self = service.uid();
       ForumCommunityService roles = new ForumCommunityService(this);
       boolean owner = roles.isOwner();
@@ -815,7 +815,7 @@ public final class ForumActivity extends ComponentActivity {
     work(() -> {
       ForumCommunityService client = new ForumCommunityService(this);
       if (!client.isOwner() && !client.isModerator()) return;
-      FirebaseRest service = Enrollment.service(this);
+      VpsStore service = Enrollment.service(this);
       String path = post.isEmpty() ? "forumTopics/" + id : "forumPosts/" + id + "/" + post;
       JSONObject record = service.get(path);
       if (record.length() == 0) return;
@@ -1109,7 +1109,7 @@ public final class ForumActivity extends ComponentActivity {
     button("Chủ đề", () -> moderatorTopics(null));
     int expected = generation;
     work(() -> {
-      FirebaseRest service = Enrollment.service(this);
+      VpsStore service = Enrollment.service(this);
       ForumCommunityService client = new ForumCommunityService(this);
       if (!client.isModerator() && !client.isOwner()) {
         ui(expected, () -> status.setText("Không thực hiện được."));
@@ -1158,7 +1158,7 @@ public final class ForumActivity extends ComponentActivity {
     int target = generation;
     IO.execute(() -> {
       try {
-        FirebaseRest service = Enrollment.service(this);
+        VpsStore service = Enrollment.service(this);
         String uid = service.uid();
         String path = "forumNotices/" + uid;
         JSONObject records = service.recent(path, "$key", 100, null);
@@ -1180,7 +1180,7 @@ public final class ForumActivity extends ComponentActivity {
   }
 
   private static int countNewNotices(
-      FirebaseRest service, String path, String lastSeen, JSONObject records) throws Exception {
+      VpsStore service, String path, String lastSeen, JSONObject records) throws Exception {
     int count = 0;
     String before = null;
     for (;;) {
@@ -1232,7 +1232,7 @@ public final class ForumActivity extends ComponentActivity {
   }
 
   private static String noticeAuthor(
-      FirebaseRest service, JSONObject entry, Map<String, String> names) {
+      VpsStore service, JSONObject entry, Map<String, String> names) {
     String uid = entry.optString("by");
     if (!ForumProtocol.validUid(uid)) return "Thành viên";
     return names.computeIfAbsent(uid, key -> {
@@ -1252,7 +1252,7 @@ public final class ForumActivity extends ComponentActivity {
     button("Làm mới", this::notices);
     int target = generation;
     work(() -> {
-      FirebaseRest service = Enrollment.service(this);
+      VpsStore service = Enrollment.service(this);
       String uid = service.uid();
       JSONObject records = service.recent("forumNotices/" + uid, "$key", 40, null);
       JSONObject announcements = service.get("forumAnnouncements");

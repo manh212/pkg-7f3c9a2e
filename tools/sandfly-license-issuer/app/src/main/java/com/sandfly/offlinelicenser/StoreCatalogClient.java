@@ -300,32 +300,9 @@ final class StoreCatalogClient {
     apiJson("POST", url, token, dispatch);
   }
 
-  static List<BuildRun> fetchRecentBuilds(String mainToken, String dataToken) throws Exception {
-    List<BuildRun> combined = new ArrayList<>();
-    Exception lastError = null;
-    try {
-      combined.addAll(
-          fetchRepoBuilds(
-              DistributionEndpoints.apiDataRepository(),
-              "Kho dữ liệu (" + DistributionEndpoints.dataRepositoryName() + ")",
-              dataToken));
-    } catch (Exception e) {
-      lastError = e;
-    }
-    try {
-      combined.addAll(
-          fetchRepoBuilds(
-              DistributionEndpoints.apiRepository(),
-              "Kho chính (" + DistributionEndpoints.repositoryName() + ")",
-              mainToken));
-    } catch (Exception e) {
-      lastError = e;
-    }
-    if (combined.isEmpty() && lastError != null) {
-      throw lastError;
-    }
-    combined.sort((a, b) -> b.updatedAt.compareTo(a.updatedAt));
-    return combined;
+  static List<BuildRun> fetchRecentBuilds(String token) throws Exception {
+    return fetchRepoBuilds(DistributionEndpoints.apiDataRepository(),
+        "Kho dữ liệu (" + DistributionEndpoints.dataRepositoryName() + ")", token);
   }
 
   private static List<BuildRun> fetchRepoBuilds(String repoApiRoot, String repoLabel, String token)

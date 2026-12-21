@@ -15,7 +15,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.TextView;
-import io.meridian.licensing.FirebaseRest;
+import io.meridian.licensing.VpsStore;
 import io.meridian.licensing.SupportProtocol;
 import io.meridian.licensing.SupportAttachment;
 import io.meridian.licensing.SupportInbox;
@@ -51,7 +51,7 @@ final class SupportDesk {
   private static final class SaveOperation {
     final java.util.concurrent.atomic.AtomicBoolean cancelled = new java.util.concurrent.atomic.AtomicBoolean();
     final java.util.concurrent.atomic.AtomicBoolean finished = new java.util.concurrent.atomic.AtomicBoolean();
-    volatile FirebaseRest service;
+    volatile VpsStore service;
     volatile java.io.OutputStream output;
     volatile String stage = "tải";
     SupportLogDownload.Target target;
@@ -66,7 +66,7 @@ final class SupportDesk {
     final AlertDialog dialog;
     int generation;
     boolean loading, reload;
-    volatile FirebaseRest service;
+    volatile VpsStore service;
     InboxView(boolean history, String cursor, LinearLayout list, AlertDialog dialog) {
       this.history = history; this.cursor = cursor; this.list = list; this.dialog = dialog;
     }
@@ -114,7 +114,7 @@ final class SupportDesk {
             || e instanceof java.io.IOException) ? detail : "Không đọc hoặc lưu được phản hồi. Hãy thử lại.";
   }
 
-  private String senderBadge(FirebaseRest service, String from) {
+  private String senderBadge(VpsStore service, String from) {
     if (from == null || !from.matches("[A-Za-z0-9_-]{1,128}")) return "";
     try {
       if (service.flag("admins/" + from)) return " · Thẻ Nhà phát triển";
@@ -134,7 +134,7 @@ final class SupportDesk {
     loading = true;
     LIST_IO.execute(() -> {
       try {
-        FirebaseRest service = EnrollmentService.create(activity);
+        VpsStore service = EnrollmentService.create(activity);
         String identity = service.uid(); uid = identity;
         boolean isOwner = service.flag("admins/" + identity);
         JSONObject profile = isOwner ? new JSONObject() : service.get("supportStaff/" + identity);
@@ -146,9 +146,9 @@ final class SupportDesk {
         displayName = isOwner ? publicName : profile.optString("name", "Hỗ trợ");
         ui(() -> {
           loading = false; resetActions();
-          status.setText(isOwner ? "Quyền quản trị đầy đủ. UID: " + identity
-              : staff ? "Quyền hỗ trợ phản hồi. UID: " + identity
-              : "Chưa được cấp quyền. Sao chép UID này và gửi cho quản trị viên: " + identity);
+          status.setText(isOwner ? "Quyền quản trị đầy đủ. Mã thiết bị: " + identity
+              : staff ? "Quyền hỗ trợ phản hồi. Mã thiết bị: " + identity
+              : "Chưa được cấp quyền. Sao chép mã này vào mục Cộng đồng và hỗ trợ trong VPS Manager. Mã thiết bị: " + identity);
           if (staff) {
             button(root, "Hộp thư phản hồi", () -> inbox(false, null));
             button(root, "Toàn bộ lịch sử phản hồi", () -> inbox(true, null));
@@ -173,7 +173,7 @@ final class SupportDesk {
         boolean allowed = cached;
         ui(() -> {
           loading = false; owner = allowed; resetActions();
-          status.setText((uid.isEmpty() ? "" : "UID: " + uid + "\n") + error(e));
+          status.setText((uid.isEmpty() ? "" : "Mã thiết bị: " + uid + "\n") + error(e));
           activity.supportOwnerMode(allowed);
         });
       }
@@ -225,7 +225,7 @@ final class SupportDesk {
     dialog.setOnDismissListener(closed -> {
       inboxes.remove(view);
       view.generation++;
-      FirebaseRest closing = view.service;
+      VpsStore closing = view.service;
       if (closing != null) DOWNLOAD_IO.execute(closing::cancelRequests);
     });
     refreshInbox(view);
@@ -246,7 +246,7 @@ final class SupportDesk {
     read(() -> {
       try {
         if (!view.dialog.isShowing()) return;
-        FirebaseRest service = EnrollmentService.create(activity);
+        VpsStore service = EnrollmentService.create(activity);
         view.service = service;
         if (!view.dialog.isShowing()) { service.cancelRequests(); return; }
         SupportInbox.Page page = SupportInbox.load(service, view.history, view.cursor);
@@ -286,15 +286,15 @@ final class SupportDesk {
     LinearLayout list = column();
     text(list, "Đang tải hội thoại mới nhất…");
     AlertDialog dialog = show("Chi tiết phản hồi", list);
-    java.util.concurrent.atomic.AtomicReference<FirebaseRest> connection = new java.util.concurrent.atomic.AtomicReference<>();
+    java.util.concurrent.atomic.AtomicReference<VpsStore> connection = new java.util.concurrent.atomic.AtomicReference<>();
     dialog.setOnDismissListener(closed -> {
-      FirebaseRest closing = connection.get();
+      VpsStore closing = connection.get();
       if (closing != null) DOWNLOAD_IO.execute(closing::cancelRequests);
     });
     read(() -> {
       try {
         if (!dialog.isShowing()) return;
-        FirebaseRest service = EnrollmentService.create(activity);
+        VpsStore service = EnrollmentService.create(activity);
         connection.set(service);
         if (!dialog.isShowing()) { service.cancelRequests(); return; }
         java.util.concurrent.Future<JSONObject> headerRead = QUERIES.submit(() -> service.get("supportIndex/" + id));
@@ -326,7 +326,7 @@ final class SupportDesk {
           button(list, "Lưu trạng thái xử lý", () -> {
             String chosenState = SupportProtocol.STATES[selected.getSelectedItemPosition()];
             work(() -> {
-              FirebaseRest writer = EnrollmentService.create(activity);
+              VpsStore writer = EnrollmentService.create(activity);
               SupportProtocol.changeState(writer, id, chosenState, displayName);
               refreshInboxes();
               message("Đã lưu trạng thái và cập nhật cho người gửi.");
@@ -381,7 +381,7 @@ final class SupportDesk {
       send.setEnabled(false);
       IO.execute(() -> {
         try {
-          FirebaseRest service = EnrollmentService.create(activity);
+          VpsStore service = EnrollmentService.create(activity);
           SupportProtocol.publishReply(service, ticket, id, displayName, text);
           refreshInboxes();
           ui(() -> { dialog[0].dismiss(); thread(ticket, null); });
@@ -569,7 +569,7 @@ final class SupportDesk {
       try {
         boolean saved = SupportLogDownload.save(downloadStore(), operation.target, System.currentTimeMillis(),
             (ticket, message, entry) -> {
-              FirebaseRest service = EnrollmentService.create(activity);
+              VpsStore service = EnrollmentService.create(activity);
               operation.service = service;
               if (operation.cancelled.get()) { service.cancelRequests(); throw new java.io.InterruptedIOException("Đã dừng tải nhật ký."); }
               SupportLogTransfer.Reader reader = new SupportLogTransfer.Reader() {

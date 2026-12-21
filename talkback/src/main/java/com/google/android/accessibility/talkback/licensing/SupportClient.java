@@ -8,7 +8,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import androidx.core.os.UserManagerCompat;
-import io.meridian.licensing.FirebaseRest;
+import io.meridian.licensing.VpsStore;
 import io.meridian.licensing.SupportProtocol;
 import java.util.HashSet;
 import java.util.Set;
@@ -43,10 +43,10 @@ public final class SupportClient {
   }
 
   static void touch(Context context) throws Exception {
-    FirebaseRest service = Enrollment.service(context);
+    VpsStore service = Enrollment.support(context);
     String uid = service.uid();
     service.put("supportContacts/" + uid, new JSONObject()
-        .put("request", DeviceLicenseManager.recoveryRequest(context)).put("lastSeen", FirebaseRest.timestamp()));
+        .put("request", DeviceLicenseManager.recoveryRequest(context)).put("lastSeen", VpsStore.timestamp()));
   }
 
   static void submittedRegistration(Context context, String name) {
@@ -109,7 +109,7 @@ public final class SupportClient {
         }
         try {
           String log = draft.optString("logFile");
-          SupportProtocol.publishUser(Enrollment.service(context), draft,
+          SupportProtocol.publishUser(Enrollment.support(context), draft,
               log.isEmpty() ? null : store.logs().source(log), stopped);
           store.remove(id);
         } catch (Exception e) {

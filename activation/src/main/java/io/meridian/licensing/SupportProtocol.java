@@ -54,7 +54,7 @@ public final class SupportProtocol {
         .put("request", draft.getString("request"))
         .put("appVersion", text(draft.optString("appVersion"), 100, true))
         .put("androidVersion", text(draft.optString("androidVersion"), 100, true))
-        .put("createdAt", FirebaseRest.timestamp()).put("lastAt", FirebaseRest.timestamp());
+        .put("createdAt", VpsStore.timestamp()).put("lastAt", VpsStore.timestamp());
   }
 
   public static JSONObject message(String uid, String name, String kind, String text, String log) throws Exception {
@@ -68,7 +68,7 @@ public final class SupportProtocol {
     if (attachment != null) SupportAttachment.validate(attachment);
     if (body.isEmpty() && inline.isEmpty() && attachment == null) throw new IllegalArgumentException("Chưa nhập nội dung gửi.");
     JSONObject result = new JSONObject().put("uid", text(uid, 128, true)).put("name", text(name, 80, false))
-        .put("kind", kind).put("text", body).put("log", inline).put("createdAt", FirebaseRest.timestamp());
+        .put("kind", kind).put("text", body).put("log", inline).put("createdAt", VpsStore.timestamp());
     if (attachment != null) result.put("logBytes", attachment.getInt("bytes")).put("logSha256", attachment.getString("sha256"));
     return result;
   }
@@ -93,39 +93,39 @@ public final class SupportProtocol {
         .put("type", header.getString("type")).put("createdAt", header.get("createdAt"));
   }
 
-  public static void publishReply(FirebaseRest service, String ticket, String id, String name, String body) throws Exception {
+  public static void publishReply(VpsStore service, String ticket, String id, String name, String body) throws Exception {
     JSONObject message = message(service.uid(), name, "staff", body, "");
     String path = "supportMessages/" + ticket + "/" + id;
     JSONObject old = service.get(path);
     if (old.length() == 0) service.put(path, message);
     else if (!sameMessage(old, message)) throw new IllegalStateException("Tin nhắn trước đã được gửi. Hãy tạo trả lời mới.");
-    service.put("supportIndex/" + ticket + "/lastAt", FirebaseRest.timestamp());
+    service.put("supportIndex/" + ticket + "/lastAt", VpsStore.timestamp());
     JSONObject header = service.get("supportIndex/" + ticket);
     service.patch("supportUsers/" + header.getString("owner") + "/" + ticket,
-        publicHeader(header).put("lastReplyId", id).put("lastReplyAt", FirebaseRest.timestamp())
-            .put("lastAt", FirebaseRest.timestamp()));
+        publicHeader(header).put("lastReplyId", id).put("lastReplyAt", VpsStore.timestamp())
+            .put("lastAt", VpsStore.timestamp()));
   }
 
-  public static void changeState(FirebaseRest service, String ticket, String state, String name) throws Exception {
+  public static void changeState(VpsStore service, String ticket, String state, String name) throws Exception {
     if (!Arrays.asList(STATES).contains(state)) throw new IllegalArgumentException("Trạng thái không hợp lệ.");
     JSONObject previous = service.get("supportStates/" + ticket);
     if (!state.equals(previous.optString("state"))) {
       service.put("supportStates/" + ticket, new JSONObject().put("state", state).put("by", service.uid())
-          .put("name", name).put("changedAt", FirebaseRest.timestamp()));
+          .put("name", name).put("changedAt", VpsStore.timestamp()));
     }
     JSONObject current = service.get("supportStates/" + ticket);
-    service.put("supportIndex/" + ticket + "/lastAt", FirebaseRest.timestamp());
+    service.put("supportIndex/" + ticket + "/lastAt", VpsStore.timestamp());
     JSONObject header = service.get("supportIndex/" + ticket);
     service.patch("supportUsers/" + header.getString("owner") + "/" + ticket,
         publicHeader(header).put("status", state).put("statusAt", current.getLong("changedAt"))
-            .put("lastAt", FirebaseRest.timestamp()));
+            .put("lastAt", VpsStore.timestamp()));
   }
 
-  public static void publishUser(FirebaseRest service, JSONObject draft) throws Exception {
+  public static void publishUser(VpsStore service, JSONObject draft) throws Exception {
     publishUser(service, draft, null, () -> false);
   }
 
-  public static void publishUser(FirebaseRest service, JSONObject draft, SupportAttachment.Source source,
+  public static void publishUser(VpsStore service, JSONObject draft, SupportAttachment.Source source,
       BooleanSupplier stopped) throws Exception {
     String uid = service.uid(), ticket = draft.getString("ticket"), messageId = draft.getString("message");
     String path = "supportIndex/" + ticket;
@@ -150,9 +150,9 @@ public final class SupportProtocol {
     JSONObject existing = service.get(messagePath);
     if (existing.length() == 0) service.put(messagePath, message);
     else if (!sameMessage(existing, message)) throw new IllegalStateException("Nội dung gửi trùng mã nhưng không khớp. Dữ liệu vẫn giữ trên máy.");
-    service.put(path + "/lastAt", FirebaseRest.timestamp());
-    service.patch(indexPath, new JSONObject().put("lastAt", FirebaseRest.timestamp()));
+    service.put(path + "/lastAt", VpsStore.timestamp());
+    service.patch(indexPath, new JSONObject().put("lastAt", VpsStore.timestamp()));
     service.put("supportContacts/" + uid, new JSONObject().put("request", draft.getString("request"))
-        .put("lastSeen", FirebaseRest.timestamp()));
+        .put("lastSeen", VpsStore.timestamp()));
   }
 }

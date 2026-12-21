@@ -52,43 +52,13 @@ public final class ActivationReminderDirectBootTest {
     shadowOf(users).setUserUnlocked(false);
 
     ActivationReminder.startService(service);
-    assertEquals(0L, deadline());
-    assertFalse(scheduled());
     shadowOf(Looper.getMainLooper()).idleFor(65, TimeUnit.SECONDS);
-
-    assertEquals(0L, deadline());
-    assertFalse(scheduled());
-
-    shadowOf(users).setUserUnlocked(true);
-    long unlockedAt = SystemClock.elapsedRealtime();
-    ActivationReminder.startService(service);
-
-    assertTrue(scheduled());
-    assertEquals(unlockedAt + 60_000L, deadline());
-  }
-
-  @Test
-  public void lockedStorageCancelsAnExistingDeadlineInsteadOfDisablingTheService() throws Exception {
+    assertFalse(DeviceLicenseManager.offlineLocked(service));
     shadowOf(users).setUserUnlocked(true);
     ActivationReminder.startService(service);
-    assertTrue(scheduled());
-
-    shadowOf(users).setUserUnlocked(false);
-    shadowOf(Looper.getMainLooper()).idleFor(1, TimeUnit.SECONDS);
-
-    assertEquals(0L, deadline());
-    assertFalse(scheduled());
-  }
-
-  private static long deadline() throws Exception {
-    Field field = ActivationReminder.class.getDeclaredField("deadlineElapsed");
-    field.setAccessible(true);
-    return field.getLong(null);
-  }
-
-  private static boolean scheduled() throws Exception {
-    Field field = ActivationReminder.class.getDeclaredField("scheduled");
-    field.setAccessible(true);
-    return field.getBoolean(null);
+    shadowOf(Looper.getMainLooper()).idleFor(130, TimeUnit.SECONDS);
+    assertFalse(DeviceLicenseManager.isLicensed(service));
+    assertFalse(DeviceLicenseManager.offlineLocked(service));
+    assertTrue(AccountSession.device(service).isEmpty());
   }
 }

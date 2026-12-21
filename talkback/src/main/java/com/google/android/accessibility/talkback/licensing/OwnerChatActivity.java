@@ -10,7 +10,7 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import io.meridian.licensing.FirebaseRest;
+import io.meridian.licensing.VpsStore;
 import io.meridian.licensing.ForumProtocol;
 import java.text.DateFormat;
 import java.util.ArrayList;
@@ -128,7 +128,7 @@ public final class OwnerChatActivity extends Activity {
         if (!new ForumCommunityService(this).isOwner()) {
           throw new SecurityException("Không có quyền xem hộp thư diễn đàn.");
         }
-        FirebaseRest service = Enrollment.service(this);
+        VpsStore service = Enrollment.service(this);
         JSONObject records = service.activity("forumChatIndex", 50, before);
         List<String> uids = new ArrayList<>();
         for (java.util.Iterator<String> it = records.keys(); it.hasNext();) {
@@ -171,8 +171,8 @@ public final class OwnerChatActivity extends Activity {
           status.setText("Có " + uids.size() + " cuộc trò chuyện.");
         });
       } catch (Exception error) {
-        status(error instanceof FirebaseRest.PermissionDenied
-            ? "Firebase chưa cho phép tài khoản xem hộp thư diễn đàn."
+        status(error instanceof VpsStore.PermissionDenied
+            ? "VPS chưa cho phép tài khoản xem hộp thư diễn đàn."
             : "Không tải được hộp thư. Kiểm tra quyền và kết nối.");
       }
     });
@@ -183,7 +183,7 @@ public final class OwnerChatActivity extends Activity {
     status("Đang tải cuộc trò chuyện…");
     worker.execute(() -> {
       try {
-        FirebaseRest service = Enrollment.service(this);
+        VpsStore service = Enrollment.service(this);
         String uid = service.uid();
         String recipient = selectedUid == null ? uid : selectedUid;
         if (!uid.equals(recipient) && !new ForumCommunityService(this).isOwner()) {
@@ -231,7 +231,7 @@ public final class OwnerChatActivity extends Activity {
           status.setText("Đã tải " + ids.size() + " tin nhắn.");
         });
       } catch (Exception error) {
-        status(error instanceof FirebaseRest.PermissionDenied
+        status(error instanceof VpsStore.PermissionDenied
             ? "Chưa tải được tin nhắn. Thử lại."
             : "Chưa tải được tin nhắn. Kiểm tra Internet rồi thử lại.");
       }
@@ -249,7 +249,7 @@ public final class OwnerChatActivity extends Activity {
       try {
         ForumCommunityService forum = new ForumCommunityService(this);
         forum.ensureCanWrite();
-        FirebaseRest service = Enrollment.service(this);
+        VpsStore service = Enrollment.service(this);
         String uid = service.uid();
         String recipient = selectedUid == null ? uid : selectedUid;
         if (!uid.equals(recipient) && !forum.isOwner()) {
@@ -257,7 +257,7 @@ public final class OwnerChatActivity extends Activity {
         }
         String id = ForumProtocol.id();
         JSONObject payload = new JSONObject().put("from", uid).put("text", value)
-            .put("createdAt", FirebaseRest.timestamp());
+            .put("createdAt", VpsStore.timestamp());
         service.put("forumChats/" + recipient + "/messages/" + id, payload);
         boolean indexed = true;
         try {
@@ -279,7 +279,7 @@ public final class OwnerChatActivity extends Activity {
         runOnUiThread(() -> {
           if (isFinishing() || isDestroyed()) return;
           send.setEnabled(true);
-          status.setText(error instanceof FirebaseRest.PermissionDenied
+          status.setText(error instanceof VpsStore.PermissionDenied
               ? "Không gửi được tin nhắn. Thử lại."
               : "Chưa gửi được tin nhắn. Kiểm tra Internet rồi thử lại.");
         });

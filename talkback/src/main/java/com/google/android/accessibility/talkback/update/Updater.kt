@@ -718,6 +718,7 @@ object Updater {
    */
   @JvmStatic
   fun install(context: Context, downloadUrl: String) {
+    if (!UpdateChecker.isDataAsset(downloadUrl)) return
     val appContext = context.applicationContext
     val saveDownload = UpdateDownloads.isEnabled(appContext)
     if (saveDownload && UpdateDownloads.needsStoragePermission(appContext)) {
@@ -790,6 +791,7 @@ object Updater {
    * another unmetered network when one comes up, not through the phone.
    */
   private fun download(context: Context, url: String, titleOverride: String? = null): File {
+    if (!UpdateChecker.isDataAsset(url)) throw java.io.IOException("Nguồn cập nhật không hợp lệ.")
     val directory = File(context.cacheDir, "update")
     directory.mkdirs()
     val file = File(directory, APK_FILE_NAME)

@@ -7,7 +7,7 @@ the selected classes, module scopes and reasons for widening coverage.
 
 ## Additional checks for a full audit
 
-The Android selection counts unit test classes. Run [Standalone tests](../.github/workflows/standalone-tests.yml) as well when checking the entire repository. It runs spatial and analyzer C++ tests, the issuer's complete protocol suite including PluginPackagerTest, and Firebase database rules in a demo emulator. This workflow has read-only repository access and does not build a release. Check the main Build workflow separately for the application result. Tests in androidTest still need a device.
+The Android selection counts unit test classes. Run [Standalone tests](../.github/workflows/standalone-tests.yml) as well when checking the entire repository. It runs spatial and analyzer C++ tests, the issuer's complete protocol suite including PluginPackagerTest. This workflow has read-only repository access and does not build a release. Check the main Build workflow separately for the application result. Tests in androidTest still need a device.
 
 ## Comparison baseline
 

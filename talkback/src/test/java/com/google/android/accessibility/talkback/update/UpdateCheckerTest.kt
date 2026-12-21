@@ -33,7 +33,7 @@ class UpdateCheckerTest {
         "assets",
         JSONArray()
           .put(
-            JSONObject().put("name", apk).put("browser_download_url", "https://example.com/$apk")
+            JSONObject().put("name", apk).put("browser_download_url", "https://github.com/manh212/meridian-data/releases/download/dev/$apk")
           ),
       )
       .toString()
@@ -80,7 +80,7 @@ class UpdateCheckerTest {
     val move = UpdateChecker.parseMove(json, "aaaaaaa0")
     assertTrue(move!!.move)
     assertEquals(5, move.build)
-    assertEquals("https://example.com/meridian.apk", move.downloadUrl)
+    assertEquals("https://github.com/manh212/meridian-data/releases/download/dev/meridian.apk", move.downloadUrl)
     assertEquals(listOf("Meridian"), move.changes)
   }
 
@@ -130,7 +130,7 @@ class UpdateCheckerTest {
       .put(
         JSONObject()
           .put("name", "meridian-wear.apk")
-          .put("browser_download_url", "https://example.com/meridian-wear.apk")
+          .put("browser_download_url", "https://github.com/manh212/meridian-data/releases/download/dev/meridian-wear.apk")
       )
     return release.toString()
   }
@@ -139,11 +139,11 @@ class UpdateCheckerTest {
   fun eachDeviceGetsItsOwnBuild() {
     val json = releaseWithBothBuilds(11)
     assertEquals(
-      "https://example.com/meridian.apk",
+      "https://github.com/manh212/meridian-data/releases/download/dev/meridian.apk",
       UpdateChecker.parseRelease(json, 10, "", UpdateChecker.PHONE_APK_NAME)!!.downloadUrl,
     )
     assertEquals(
-      "https://example.com/meridian-wear.apk",
+      "https://github.com/manh212/meridian-data/releases/download/dev/meridian-wear.apk",
       UpdateChecker.parseRelease(json, 10, "", UpdateChecker.WATCH_APK_NAME)!!.downloadUrl,
     )
   }
@@ -151,5 +151,14 @@ class UpdateCheckerTest {
   @Test(expected = JSONException::class)
   fun aWatchNeverTakesThePhoneBuild() {
     UpdateChecker.parseRelease(release(11), 10, "", UpdateChecker.WATCH_APK_NAME)
+  }
+
+  @Test
+  fun onlyDataAssetsCanReachInstaller() {
+    val root = "https://github.com/manh212/meridian-data/releases/download/dev/"
+    org.junit.Assert.assertTrue(UpdateChecker.isDataAsset(root + "meridian.apk"))
+    org.junit.Assert.assertFalse(UpdateChecker.isDataAsset(root.replace("meridian-data", "other") + "meridian.apk"))
+    org.junit.Assert.assertFalse(UpdateChecker.isDataAsset(root + "../meridian.apk"))
+    org.junit.Assert.assertFalse(UpdateChecker.isDataAsset(root + "meridian.apk?other=1"))
   }
 }

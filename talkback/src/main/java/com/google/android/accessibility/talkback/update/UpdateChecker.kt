@@ -63,15 +63,11 @@ object UpdateChecker {
   private const val TAG = "UpdateChecker"
   private val DATA_RELEASES_URL =
       io.meridian.licensing.DistributionEndpoints.apiDataRepository() + "/releases/"
-  private val RELEASES_URL = DATA_RELEASES_URL
-    private val DATA_STABLE_RELEASE_URL = DATA_RELEASES_URL + "latest"
-    private val DATA_DEV_RELEASE_URL = DATA_RELEASES_URL + "tags/dev"
- 
   /** The latest stable release. */
-  private val STABLE_RELEASE_URL = RELEASES_URL + "latest"
+  private val STABLE_RELEASE_URL = DATA_RELEASES_URL + "latest"
 
   /** The rolling pre-release of development builds. */
-  private val DEV_RELEASE_URL = RELEASES_URL + "tags/dev"
+  private val DEV_RELEASE_URL = DATA_RELEASES_URL + "tags/dev"
 
   /** Meridian's latest stable release, which Meridian moves to. */
   private val MOVE_RELEASE_URL = STABLE_RELEASE_URL
@@ -102,14 +98,8 @@ object UpdateChecker {
         return it
       }
     }
-    val urls =
-          listOfNotNull(
-                    STABLE_RELEASE_URL,
-                    DEV_RELEASE_URL.takeIf { Updater.isDevBuildsEnabled(context) },
-                    DATA_STABLE_RELEASE_URL,
-                    DATA_DEV_RELEASE_URL.takeIf { Updater.isDevBuildsEnabled(context) },
-                  )
-        val releases = urls.distinct().mapNotNull { safeFetchRelease(context, it) }
+    val urls = listOfNotNull(STABLE_RELEASE_URL, DEV_RELEASE_URL.takeIf { Updater.isDevBuildsEnabled(context) })
+    val releases = urls.mapNotNull { safeFetchRelease(context, it) }
     if (releases.isEmpty()) {
       throw IOException("GitHub chưa có bản phát hành Meridian")
     }
@@ -149,14 +139,13 @@ object UpdateChecker {
   @WorkerThread
   private fun checkMove(context: Context): UpdateInfo? =
     try {
-      (safeFetchRelease(context, DATA_STABLE_RELEASE_URL) ?: safeFetchRelease(context, MOVE_RELEASE_URL))
+      safeFetchRelease(context, MOVE_RELEASE_URL)
             ?.let { parseMove(it, BuildConfig.COMMIT_HASH, moveApkName()) }
     } catch (e: Exception) {
       LogUtils.w(TAG, "Cannot check for SandFly: %s", e)
       null
     }
 
-  /** Fetches one release, returning null when that repository cannot answer, so one dead mirror never hides the other repository's update. */
     @WorkerThread
     private fun safeFetchRelease(context: Context, url: String): String? =
       try {
@@ -206,6 +195,14 @@ object UpdateChecker {
     return connection
   }
 
+  internal fun isDataAsset(url: String, apk: String? = null): Boolean {
+    val root = io.meridian.licensing.DistributionEndpoints.webRepository() + "/releases/download/"
+    if (!url.startsWith(root)) return false
+    val parts = url.removePrefix(root).split('/')
+    return parts.size == 2 && parts[0].matches(Regex("[a-zA-Z0-9_-][a-zA-Z0-9._-]*")) &&
+      (parts[1] == PHONE_APK_NAME || parts[1] == WATCH_APK_NAME) && (apk == null || parts[1] == apk)
+  }
+
   private fun apkName(): String =
     if (FormFactorUtils.isAndroidWear()) WATCH_APK_NAME else PHONE_APK_NAME
 
@@ -236,6 +233,7 @@ object UpdateChecker {
         ?.getString("browser_download_url")
         ?: throw JSONException("The release has no $apkName")
 
+    if (!isDataAsset(downloadUrl, apkName)) throw JSONException("Unexpected APK source")
     val commits = lines.filter { it.startsWith("- ") }.map { it.removePrefix("- ") }
     val shortHash = currentHash.take(SHORT_HASH_LENGTH)
     val currentIndex =

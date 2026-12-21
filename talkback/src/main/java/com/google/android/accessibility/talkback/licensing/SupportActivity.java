@@ -21,7 +21,7 @@ import android.widget.Spinner;
 import android.widget.TextView;
 import com.google.android.accessibility.talkback.BuildConfig;
 import com.google.android.accessibility.talkback.report.DiagnosticsExport;
-import io.meridian.licensing.FirebaseRest;
+import io.meridian.licensing.VpsStore;
 import io.meridian.licensing.SupportProtocol;
 import io.meridian.licensing.SupportAttachment;
 import io.meridian.licensing.SupportInbox;
@@ -76,7 +76,6 @@ public final class SupportActivity extends Activity {
 
   @Override protected void onResume() {
     super.onResume();
-    ActivationReminder.setActivationVisible(true);
     SupportClient.opened(this);
     if (!listening) {
       ContextCompat.registerReceiver(this, updates, new IntentFilter(SupportNotifications.UPDATED),
@@ -88,8 +87,8 @@ public final class SupportActivity extends Activity {
   }
 
   @Override protected void onPause() {
+    super.onPause();
     if (listening) { unregisterReceiver(updates); listening = false; }
-    ActivationReminder.setActivationVisible(false); super.onPause();
   }
 
   @Override protected void onNewIntent(Intent intent) {
@@ -213,7 +212,7 @@ public final class SupportActivity extends Activity {
     button("Làm mới hộp thư", () -> home(history, 0));
     status.setText("Đang tải hộp thư…");
     work(() -> {
-      FirebaseRest service = Enrollment.service(this);
+      VpsStore service = Enrollment.support(this);
       JSONObject items = service.get("supportUsers/" + service.uid());
       List<String> keys = SupportInbox.newest(items);
       if (!history) keys.removeIf(key -> "resolved".equals(items.optJSONObject(key).optString("status")));
@@ -240,7 +239,7 @@ public final class SupportActivity extends Activity {
   private void thread(String id, String before) {
     generation++; screen = 1; status.setText("Đang tải trao đổi…");
     work(() -> {
-      FirebaseRest service = Enrollment.service(this);
+      VpsStore service = Enrollment.support(this);
       JSONObject header = service.get("supportIndex/" + id);
       JSONObject publicState = service.get("supportUsers/" + service.uid() + "/" + id);
       JSONObject messages = service.recent("supportMessages/" + id, "$key", 11, before);
@@ -381,7 +380,7 @@ public final class SupportActivity extends Activity {
     int expected = generation;
     work(() -> {
       String file = new SupportStore(this).logs().write(destination ->
-          SupportAttachment.download(Enrollment.service(this), ticket, message, entry, destination));
+          SupportAttachment.download(Enrollment.support(this), ticket, message, entry, destination));
       runOnUiThread(() -> {
         if (isFinishing() || isDestroyed() || generation != expected) { discard(file); return; }
         status.setText(""); showLog(file, true);

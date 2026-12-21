@@ -8,7 +8,7 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import io.meridian.licensing.FirebaseRest;
+import io.meridian.licensing.VpsStore;
 import java.text.DateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -18,7 +18,7 @@ import java.util.List;
 import org.json.JSONObject;
 
 /**
- * The owner's announcements to every Meridian user. They are stored on Firebase as a
+ * The owner's announcements to every Meridian user. They are stored on VPS as a
  * list; publishing adds a new one, and each user app shows the ones a user has not seen
  * yet, oldest first, one dialog at a time. Withdrawing removes one for everyone who has
  * not seen it yet. Publishing keeps at most the thirty newest.
@@ -117,9 +117,9 @@ final class AnnouncementPanel {
     status.setText("Đang đăng…");
     SyncCoordinator.WORKER.execute(() -> {
       try {
-        FirebaseRest service = authorized();
+        VpsStore service = authorized();
         service.put("appAnnouncements/" + System.currentTimeMillis(), new JSONObject()
-            .put("text", value).put("updatedAt", FirebaseRest.timestamp())
+            .put("text", value).put("updatedAt", VpsStore.timestamp())
             .put("requireLatest", requireLatest));
         List<Stored> stored = fetch(service);
         // The list is newest first; everything past the newest thirty goes away.
@@ -149,7 +149,7 @@ final class AnnouncementPanel {
     status.setText("Đang gỡ…");
     SyncCoordinator.WORKER.execute(() -> {
       try {
-        FirebaseRest service = authorized();
+        VpsStore service = authorized();
         service.deleteAnnouncement(item.id);
         List<Stored> current = fetch(service);
         ui(() -> show(current));
@@ -160,7 +160,7 @@ final class AnnouncementPanel {
   }
 
   /** Every stored announcement, newest first. */
-  private List<Stored> fetch(FirebaseRest service) throws Exception {
+  private List<Stored> fetch(VpsStore service) throws Exception {
     JSONObject stored = service.get("appAnnouncements");
     List<Stored> result = new ArrayList<>();
     Iterator<String> keys = stored.keys();
@@ -175,13 +175,13 @@ final class AnnouncementPanel {
     return Collections.unmodifiableList(result);
   }
 
-  private FirebaseRest authorized() throws Exception {
-    FirebaseRest firebase = EnrollmentService.create(activity);
-    String uid = firebase.uid();
-    if (!firebase.flag("admins/" + uid)) {
+  private VpsStore authorized() throws Exception {
+    VpsStore storeApi = EnrollmentService.create(activity);
+    String uid = storeApi.uid();
+    if (!storeApi.flag("admins/" + uid)) {
       throw new SecurityException("Chỉ chủ sở hữu được đăng thông báo.");
     }
-    return firebase;
+    return storeApi;
   }
 
   private void ui(Runnable action) {

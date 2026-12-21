@@ -1,137 +1,104 @@
 package com.google.android.accessibility.talkback.licensing;
+
 import android.app.Activity;
-import android.content.ClipData;
-import android.content.ClipboardManager;
+import android.content.Intent;
 import android.os.Bundle;
+import android.text.InputType;
 import android.view.View;
-import android.widget.*;
-import java.lang.ref.WeakReference;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import java.util.Locale;
 
 public final class ActivationActivity extends Activity {
+  private LinearLayout layout;
   private TextView status;
-  private String request;
-  private TextView enrollmentStatus;
-  private EditText fullName, description;
-  private Button submit;
-  private boolean visible, checking;
-  private final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
-  private final Runnable poll = new Runnable() {
-    @Override public void run() {
-      if (!visible) return;
-      checkEnrollment(null, null);
-      handler.postDelayed(this, 15_000L);
-    }
-  };
+  private EditText username, password;
+  private Button login, register, check;
+  private boolean busy;
+
   @Override public void onCreate(Bundle state) {
     super.onCreate(state);
-    ScrollView outer = new ScrollView(this);
-    LinearLayout layout = new LinearLayout(this);
+    getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+    setTitle("Tài khoản Meridian");
+    ScrollView page = new ScrollView(this);
+    layout = new LinearLayout(this);
     layout.setOrientation(LinearLayout.VERTICAL);
-    int p = (int)(20 * getResources().getDisplayMetrics().density);
-    layout.setPadding(p,p,p,p); outer.addView(layout); setContentView(outer);
-    TextView title = new TextView(this);
-    title.setText("Đăng ký Meridian"); title.setTextSize(22); layout.addView(title);
-    status = new TextView(this); status.setTextSize(17); layout.addView(status);
-    addButton(layout, "Nhật ký và báo lỗi", v -> startActivity(new android.content.Intent(this, SupportActivity.class)));
-    fullName = new EditText(this); fullName.setHint("Họ và tên");
-    fullName.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(80)});
-    layout.addView(fullName);
-    description = new EditText(this); description.setHint("Mô tả yêu cầu đăng ký");
-    description.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
-    description.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(1000)});
-    layout.addView(description);
-    enrollmentStatus = new TextView(this); layout.addView(enrollmentStatus);
-    submit = new Button(this); submit.setAllCaps(false); submit.setText("Gửi yêu cầu đăng ký");
-    submit.setOnClickListener(v -> checkEnrollment(fullName.getText().toString(), description.getText().toString()));
-    layout.addView(submit);
-    TextView requestText = new TextView(this); requestText.setTextIsSelectable(true); layout.addView(requestText);
-    if (ApkSignatureVerifier.isOfficial(this)) {
-      try { request = DeviceLicenseManager.recoveryRequest(this); requestText.setText(request); }
-      catch (Exception e) { requestText.setText(e.getMessage()); }
-    } else {
-      requestText.setText("Không thể tạo yêu cầu đăng ký từ bản cài đặt chưa được xác thực.");
+    int pad = Math.round(16 * getResources().getDisplayMetrics().density);
+    layout.setPadding(pad, pad, pad, pad);
+    page.addView(layout);
+    setContentView(page);
+    status = new TextView(this);
+    status.setText(AccountSession.status());
+    status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+    layout.addView(status);
+    username = field("Tên đăng nhập", InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+    username.setText(AccountSession.username(this));
+    password = field("Mật khẩu", InputType.TYPE_TEXT_VARIATION_PASSWORD);
+    login = button("Đăng nhập", v -> submit("login"));
+    register = button("Tạo tài khoản", v -> submit("register"));
+    check = button("Kiểm tra kích hoạt", v -> submit("session"));
+    button("Hỗ trợ", v -> startActivity(new Intent(this, SupportActivity.class)));
+    username.requestFocus();
+    if (!AccountSession.device(this).isEmpty()) submit("session");
+  }
+
+  private EditText field(String title, int flags) {
+    EditText input = new EditText(this);
+    input.setHint(title);
+    input.setSingleLine(true);
+    input.setInputType(InputType.TYPE_CLASS_TEXT | flags);
+    input.setSaveEnabled(false);
+    layout.addView(input);
+    return input;
+  }
+
+  private Button button(String title, View.OnClickListener listener) {
+    Button item = new Button(this);
+    item.setText(title);
+    item.setAllCaps(false);
+    item.setOnClickListener(listener);
+    layout.addView(item);
+    return item;
+  }
+
+  private void pending(boolean value) {
+    busy = value;
+    login.setEnabled(!busy);
+    register.setEnabled(!busy);
+    check.setEnabled(!busy);
+  }
+
+  private void submit(String action) {
+    if (busy) return;
+    String name = username.getText().toString().trim().toLowerCase(Locale.ROOT);
+    String secret = password.getText().toString();
+    if (!action.equals("session")) {
+      if (!name.matches("[a-z0-9._-]{3,32}")) {
+        username.setError("Dùng 3 đến 32 chữ cái không dấu, số, dấu chấm, gạch ngang hoặc gạch dưới.");
+        username.requestFocus();
+        return;
+      }
+      int length = secret.codePointCount(0, secret.length());
+      if (length < 15 || length > 128 || secret.trim().isEmpty()) {
+        password.setError("Mật khẩu cần từ 15 đến 128 ký tự.");
+        password.requestFocus();
+        return;
+      }
+      password.setText("");
+    } else if (AccountSession.device(this).isEmpty()) {
+      status.setText("Hãy đăng nhập hoặc tạo tài khoản.");
+      return;
     }
-    addButton(layout, "Sao chép yêu cầu kích hoạt", v -> {
-      ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-      if (clipboard != null && request != null) {
-        clipboard.setPrimaryClip(ClipData.newPlainText("Yêu cầu kích hoạt", request));
-        status.setText("Đã sao chép yêu cầu.");
-      }
-    });
-    addButton(layout, "Khôi phục kích hoạt", v -> restore(true));
-    refresh();
-  }
-  @Override protected void onResume() {
-    super.onResume();
-    SupportClient.opened(this);
-    ActivationReminder.setActivationVisible(true);
-    visible = true;
-    handler.post(poll);
-    restore(false);
-  }
-  @Override protected void onPause() {
-    ActivationReminder.setActivationVisible(false);
-    visible = false;
-    handler.removeCallbacks(poll);
-    super.onPause();
-  }
-  private void addButton(LinearLayout layout, String title, View.OnClickListener listener) {
-    Button button = new Button(this); button.setAllCaps(false); button.setText(title);
-    button.setOnClickListener(listener); layout.addView(button);
-  }
-  private void restore(boolean force) {
-    if (!ApkSignatureVerifier.isOfficial(this)) { refresh(); return; }
-    status.setText("Đang kiểm tra giấy phép…");
-    WeakReference<ActivationActivity> reference = new WeakReference<>(this);
-    LicenseRecovery.start(this, force, result -> {
-      ActivationActivity activity = reference.get();
-      if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
-      switch (result) {
-        case RESTORED:
-        case ALREADY_LICENSED:
-        case VERIFICATION_REQUIRED:
-          activity.refresh();
-          break;
-        case NOT_FOUND:
-          if (DeviceLicenseManager.isLicensed(activity)) activity.refresh();
-          else activity.status.setText("Không tìm thấy giấy phép của thiết bị trong kho phân phối. Liên hệ quản trị viên để kiểm tra.");
-          break;
-        case OFFLINE:
-          activity.status.setText(DeviceLicenseManager.status(activity) + "\nChưa lấy được giấy phép từ GitHub. Hãy thử lại.");
-          break;
-        case VERIFICATION_FAILED:
-          activity.status.setText(DeviceLicenseManager.status(activity) + "\nChưa hoàn tất được lần xác minh mới. Hãy thử khôi phục kích hoạt lại.");
-          break;
-        case UNVERIFIED_INSTALLATION:
-          activity.refresh();
-          break;
-        case NOT_CONFIGURED:
-          activity.status.setText("Bản Meridian này chưa tích hợp khóa cấp phép mới. Hãy cài bản mới nhất sau khi quản trị viên kết nối công cụ với GitHub.");
-          break;
-        default:
-          activity.status.setText("Giấy phép tải về không hợp lệ hoặc không khớp thiết bị.");
-      }
-    });
-  }
-  private void refresh() {
-    status.setText(!ApkSignatureVerifier.isOfficial(this) ? "Bản cài đặt Meridian chưa được xác thực. Vui lòng cài APK do nhà phát hành ký chính thức."
-      : !DeviceLicenseManager.configured() ? "Bản dựng chưa cấu hình khóa cấp phép."
-      : DeviceLicenseManager.status(this));
-  }
-  private void checkEnrollment(String name, String details) {
-    if (checking) return;
-    checking = true;
-    submit.setEnabled(false);
-    Enrollment.check(this, name, details, (message, locked, savedName, savedDescription) -> {
-      checking = false;
-      if (isFinishing() || isDestroyed()) return;
-      enrollmentStatus.setText(message);
-      if (locked) {
-        if (!fullName.getText().toString().equals(savedName)) fullName.setText(savedName);
-        if (!description.getText().toString().equals(savedDescription)) description.setText(savedDescription);
-      }
-      fullName.setEnabled(!locked); description.setEnabled(!locked); submit.setEnabled(!locked);
-      if (DeviceLicenseManager.isLicensed(this)) refresh();
+    pending(true);
+    status.setText("Đang xác thực…");
+    AccountSession.submit(this, action, name, action.equals("session") ? "" : secret, message -> {
+      if (isDestroyed() || isFinishing()) return;
+      pending(false);
+      status.setText(message);
     });
   }
 }

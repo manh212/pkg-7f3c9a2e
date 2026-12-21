@@ -127,7 +127,6 @@ TARGETED_SCRIPTS = {
 STANDALONE_PREFIXES = (
     "tools/sandfly-license-issuer/",
     "tools/report-worker/",
-    "activation/firebase/",
 )
 RESOURCE_FEATURE_HINTS = {
     "vnspeak": {"appstore"},

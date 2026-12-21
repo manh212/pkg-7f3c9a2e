@@ -8,7 +8,7 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import io.meridian.licensing.FirebaseRest;
+import io.meridian.licensing.VpsStore;
 import io.meridian.licensing.ForumProtocol;
 import io.meridian.licensing.LicensePolicy;
 import io.meridian.licensing.RecoveryProtocol;
@@ -23,8 +23,8 @@ final class ForumAdministration {
 
   ForumAdministration(MainActivity activity) { this.activity = activity; }
 
-  private FirebaseRest authorized() throws Exception {
-    FirebaseRest service = EnrollmentService.create(activity);
+  private VpsStore authorized() throws Exception {
+    VpsStore service = EnrollmentService.create(activity);
     if (!service.flag("admins/" + service.uid())) throw new SecurityException("Không thực hiện được.");
     return service;
   }
@@ -86,7 +86,7 @@ final class ForumAdministration {
     return new Screen(root, status, dialog);
   }
 
-  private interface Task { void run(FirebaseRest service) throws Exception; }
+  private interface Task { void run(VpsStore service) throws Exception; }
   private void run(Screen screen, boolean write, Task task) {
     screen.status.setText("");
     (write ? SyncCoordinator.WORKER : SyncCoordinator.READS).execute(() -> {
@@ -144,7 +144,7 @@ final class ForumAdministration {
       if (!previous.isEmpty()) {
         String event = ForumProtocol.id();
         service.put("forumNameHistory/" + uid + "/" + event,
-            new JSONObject().put("previous", previous).put("changedAt", FirebaseRest.timestamp()));
+            new JSONObject().put("previous", previous).put("changedAt", VpsStore.timestamp()));
         updated.put("changeEvent", event);
       }
       service.put("forumProfiles/" + uid, updated);
@@ -170,7 +170,7 @@ final class ForumAdministration {
       String developer;
       try {
         developer = service.string("forumDeveloperUid");
-      } catch (FirebaseRest.PermissionDenied missingRules) {
+      } catch (VpsStore.PermissionDenied missingRules) {
         developer = "";
       }
       java.util.Map<String, String> people = new java.util.HashMap<>();
@@ -243,8 +243,8 @@ final class ForumAdministration {
       String selected;
       try {
         selected = service.string("forumDeveloperUid");
-      } catch (FirebaseRest.PermissionDenied missingRules) {
-        update(screen, "Hãy cập nhật Firebase Rules trước.");
+      } catch (VpsStore.PermissionDenied missingRules) {
+        update(screen, "Hãy cập nhật quyền trên VPS trước.");
         return;
       }
       if (selected.isEmpty()) {
@@ -263,29 +263,17 @@ final class ForumAdministration {
     });
   }
 
-  private boolean selectedDeveloper(FirebaseRest service, String uid) throws Exception {
+  private boolean selectedDeveloper(VpsStore service, String uid) throws Exception {
     try {
       return uid.equals(service.string("forumDeveloperUid"));
-    } catch (FirebaseRest.PermissionDenied missingRules) {
+    } catch (VpsStore.PermissionDenied missingRules) {
       return false;
     }
   }
 
   private void appoint(Screen screen, String uid) {
     run(screen, true, service -> {
-      JSONObject request = service.get("requests/" + uid);
-      JSONObject decision = service.get("decisions/" + uid);
-      if (!"approved".equals(decision.optString("state"))) throw new SecurityException();
-      LicensePolicy license = LicensePolicy.verify(request.getString("request"), decision.getString("policy"),
-          RecoveryProtocol.publicKey(IssuerKeys.publicKey()));
-      if (!license.active(service.serverTimeMillis() / 1000L)) throw new SecurityException();
-      JSONObject current = service.get("devices/" + RecoveryProtocol.deviceId(request.getString("request")));
-      if (!decision.getString("policy").equals(current.optString("value"))) throw new SecurityException();
-      service.put("forumModerators/" + uid, new JSONObject().put("enabled", true)
-          .put("device", RecoveryProtocol.deviceId(request.getString("request")))
-          .put("policy", decision.getString("policy"))
-          .put("expiresAt", license.expiresAt == 0 ? 0 : license.expiresAt * 1000L)
-          .put("decisionAt", decision.getLong("decidedAt")));
+      service.put("forumModerators/" + uid, new JSONObject().put("enabled", true));
       if (!selectedDeveloper(service, uid)) {
         service.put("forumPublicRoles/" + uid, new JSONObject().put("badge", "moderator"));
       }
@@ -367,7 +355,7 @@ final class ForumAdministration {
       JSONObject topic = service.get("forumTopics/" + id);
       if (topic.length() == 0) throw new IllegalStateException();
       service.put("forumAdminRatings/" + id, new JSONObject().put("stars", stars)
-          .put("by", service.uid()).put("updatedAt", FirebaseRest.timestamp()));
+          .put("by", service.uid()).put("updatedAt", VpsStore.timestamp()));
       service.patch("forumTopics/" + id,
           new JSONObject().put("rankAt", topic.getLong("lastAt") + boost));
       update(screen, "Đã đánh giá.");
@@ -454,7 +442,7 @@ final class ForumAdministration {
       if (on) {
         service.putBoolean("forumPinnedTopics/" + topic, true);
         service.put("forumAnnouncements/" + topic,
-            new JSONObject().put("createdAt", FirebaseRest.timestamp()));
+            new JSONObject().put("createdAt", VpsStore.timestamp()));
       } else service.deleteCleanupData("forumAnnouncements/" + topic);
       update(screen, "Đã cập nhật.");
     });
@@ -480,7 +468,7 @@ final class ForumAdministration {
       content.remove("authorName");
       service.put("forumModerationArchive/" + topic + "/" + (post.isEmpty() ? "topic" : post),
           new JSONObject().put("content", content).put("by", service.uid())
-              .put("hiddenAt", FirebaseRest.timestamp()));
+              .put("hiddenAt", VpsStore.timestamp()));
       service.deleteForumContent(target(topic, post));
       update(screen, "Đã ẩn.");
     });
@@ -517,7 +505,7 @@ final class ForumAdministration {
     });
   }
 
-  private void clearReports(FirebaseRest service, String topic, String post) throws Exception {
+  private void clearReports(VpsStore service, String topic, String post) throws Exception {
     JSONObject reports = service.get("forumReports/" + topic);
     for (java.util.Iterator<String> it = reports.keys(); it.hasNext();) {
       String id = it.next();
@@ -780,7 +768,7 @@ final class ForumAdministration {
     }));
   }
 
-  private int migrateName(FirebaseRest service, String path, JSONObject record) throws Exception {
+  private int migrateName(VpsStore service, String path, JSONObject record) throws Exception {
     String name = record.optString("name");
     if (name.isEmpty()) name = record.optString("authorName");
     String uid = record.optString("uid");
@@ -790,7 +778,7 @@ final class ForumAdministration {
     boolean needsRank = isTopic && !record.has("rankAt");
     if (name.isEmpty() && !needsActivity && !needsRank) return 0;
     if (!name.isEmpty()) service.put("forumLegacyNames/" + uid + "/" + ForumProtocol.id(),
-        new JSONObject().put("name", name).put("capturedAt", FirebaseRest.timestamp()));
+        new JSONObject().put("name", name).put("capturedAt", VpsStore.timestamp()));
     JSONObject updated = new JSONObject(record.toString());
     updated.remove("name");
     updated.remove("authorName");
@@ -801,7 +789,7 @@ final class ForumAdministration {
     return 1;
   }
 
-  private int purgeExpired(FirebaseRest service) throws Exception {
+  private int purgeExpired(VpsStore service) throws Exception {
     JSONObject records = service.get("forumDeleteAudit");
     long server = service.serverTimeMillis();
     if (server <= 72L * 60 * 60 * 1000) return 0;

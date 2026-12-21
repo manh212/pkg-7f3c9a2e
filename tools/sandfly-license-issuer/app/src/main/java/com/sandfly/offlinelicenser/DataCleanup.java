@@ -8,7 +8,7 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import io.meridian.licensing.FirebaseRest;
+import io.meridian.licensing.VpsStore;
 import io.meridian.licensing.SupportProtocol;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -91,18 +91,18 @@ final class DataCleanup {
     return view;
   }
 
-  private FirebaseRest authorized() throws Exception {
-    FirebaseRest firebase = EnrollmentService.create(activity);
-    String uid = firebase.uid();
-    if (!firebase.flag("admins/" + uid)) {
-      throw new SecurityException("Chỉ chủ sở hữu được quản lý và xóa dữ liệu Firebase.");
+  private VpsStore authorized() throws Exception {
+    VpsStore storeApi = EnrollmentService.create(activity);
+    String uid = storeApi.uid();
+    if (!storeApi.flag("admins/" + uid)) {
+      throw new SecurityException("Chỉ chủ sở hữu được quản lý và xóa dữ liệu VPS.");
     }
-    return firebase;
+    return storeApi;
   }
 
   void open() {
     root = column();
-    text(root, "Chỉ xóa dữ liệu Firebase được phép. Dữ liệu giấy phép và quyền quản trị luôn được bảo vệ.");
+    text(root, "Chỉ xóa dữ liệu VPS được phép. Dữ liệu giấy phép và quyền quản trị luôn được bảo vệ.");
     status = text(root, "Chọn mục cần thống kê hoặc dọn dẹp.");
     button(root, "Thống kê dữ liệu", this::summary);
     button(root, "Xem nhật ký đính kèm", this::showLogs);
@@ -114,7 +114,6 @@ final class DataCleanup {
       plan.records = service.shallowKeys("supportIndex").length();
       return plan;
     }));
-    button(root, "Xóa yêu cầu đăng ký chưa có quyết định", () -> prepare("Xóa yêu cầu chưa duyệt", this::pendingRequests));
     button(root, "Xóa thông tin liên hệ hỗ trợ", () -> prepare("Xóa liên hệ", service -> {
       Plan plan = new Plan("Xóa thông tin liên hệ").add("supportContacts");
       plan.records = service.shallowKeys("supportContacts").length();
@@ -134,20 +133,17 @@ final class DataCleanup {
       Plan plan = new Plan("Xóa mọi dữ liệu được phép").addAll(SUPPORT).add("supportContacts")
           .add("supportStaff").addAll(FORUM);
       plan.records = service.shallowKeys("supportIndex").length();
-      Plan pending = pendingRequests(service);
-      plan.paths.addAll(pending.paths);
-      plan.records += pending.records;
       return plan;
     }));
     ScrollView scroll = new ScrollView(activity);
     scroll.addView(root);
-    dialog = new AlertDialog.Builder(activity).setTitle("Quản lý dữ liệu Firebase")
+    dialog = new AlertDialog.Builder(activity).setTitle("Quản lý dữ liệu VPS")
         .setView(scroll).setNegativeButton("Đóng", null).create();
     dialog.show();
     if (dialog.getWindow() != null) dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
   }
 
-  private interface Planner { Plan prepare(FirebaseRest service) throws Exception; }
+  private interface Planner { Plan prepare(VpsStore service) throws Exception; }
 
   private void work(String text, Runnable task) {
     if (status != null) status.setText(text);
@@ -157,7 +153,7 @@ final class DataCleanup {
   private void summary() {
     work("Đang thống kê dữ liệu…", () -> {
       try {
-        FirebaseRest service = authorized();
+        VpsStore service = authorized();
         int threads = service.shallowKeys("supportIndex").length();
         int contacts = service.shallowKeys("supportContacts").length();
         int requests = service.shallowKeys("requests").length();
@@ -170,15 +166,15 @@ final class DataCleanup {
         for (String group : FORUM) forumItems += service.shallowKeys(group).length();
         int forum = forumItems;
         ui(() -> status.setText("Hội thoại hỗ trợ: " + threads + "\nNhật ký: " + logs.size()
-            + ", tệp gốc: " + size(size) + " (Base64 và dữ liệu phụ làm dung lượng Firebase lớn hơn)"
+            + ", tệp gốc: " + size(size) + " (Base64 và dữ liệu phụ làm dung lượng VPS lớn hơn)"
             + "\nLiên hệ: " + contacts + "\nYêu cầu đăng ký: " + requests
             + "\nNgười hỗ trợ: " + helpers + "\nBản ghi diễn đàn: " + forum
-            + "\nĐây không phải tổng dung lượng Firebase chính xác. Xem Usage trong Firebase Console để biết hạn mức."));
+            + "\nĐây không phải tổng dung lượng VPS chính xác. Dung lượng thực tế còn phụ thuộc vào dữ liệu khác."));
       } catch (Exception e) { problem(e); }
     });
   }
 
-  private List<LogEntry> logs(FirebaseRest service) throws Exception {
+  private List<LogEntry> logs(VpsStore service) throws Exception {
     List<LogEntry> result = new ArrayList<>();
     JSONObject groups = service.shallowKeys("supportAttachments");
     for (String ticket : SupportProtocol.keys(groups)) {
@@ -247,7 +243,7 @@ final class DataCleanup {
   private void showTickets() {
     work("Đang đọc danh sách hội thoại…", () -> {
       try {
-        FirebaseRest service = authorized();
+        VpsStore service = authorized();
         JSONObject headers = service.activity("supportIndex", 30, null);
         List<String> ids = SupportProtocol.keys(headers);
         ids.sort((a, b) -> Long.compare(headers.optJSONObject(b).optLong("lastAt"),
@@ -302,23 +298,10 @@ final class DataCleanup {
     plan.records++;
   }
 
-  private Plan pendingRequests(FirebaseRest service) throws Exception {
-    Plan plan = new Plan("Xóa yêu cầu chưa có quyết định");
-    JSONObject keys = service.shallowKeys("requests");
-    for (String uid : SupportProtocol.keys(keys)) {
-      if (!uid.matches("[A-Za-z0-9_-]{1,128}")) continue;
-      if (service.get("decisions/" + uid).length() == 0) {
-        plan.add("requests/" + uid);
-        plan.records++;
-      }
-    }
-    return plan;
-  }
-
   private void prepare(String label, Planner planner) {
     work("Đang kiểm tra: " + label + "…", () -> {
       try {
-        FirebaseRest service = authorized();
+        VpsStore service = authorized();
         Plan plan = planner.prepare(service);
         ui(() -> confirm(plan));
       } catch (Exception e) { problem(e); }
@@ -360,7 +343,7 @@ final class DataCleanup {
     work("Đang dọn " + plan.paths.size() + " đường dẫn…", () -> {
       int deleted = 0;
       try {
-        FirebaseRest service = authorized();
+        VpsStore service = authorized();
         for (String path : plan.paths) {
           service.deleteCleanupData(path);
           deleted++;

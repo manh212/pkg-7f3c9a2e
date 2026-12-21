@@ -1,0 +1,113 @@
+package com.google.android.accessibility.talkback.licensing;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.provider.Settings;
+import io.meridian.licensing.VpsConnection;
+import io.meridian.licensing.VpsStore;
+import java.io.IOException;
+import java.util.Locale;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ExecutorService;
+import java.util.function.Consumer;
+import org.json.JSONObject;
+
+final class AccountSession {
+  static final ExecutorService WORKER = Executors.newSingleThreadExecutor();
+  private static final Handler MAIN = new Handler(Looper.getMainLooper());
+  private static volatile long deadline;
+  private static volatile String bearer;
+  private static volatile String state = "Chưa xác thực";
+  private static volatile long nextCheck;
+
+  private AccountSession() {}
+
+  private static SharedPreferences prefs(Context context) {
+    return context.getSharedPreferences("meridian.vps.account", Context.MODE_PRIVATE);
+  }
+
+  static String device(Context context) { return prefs(context).getString("device", ""); }
+  static String username(Context context) { return prefs(context).getString("username", ""); }
+  static boolean active() { return bearer != null && SystemClock.elapsedRealtime() < deadline; }
+  static String status() {
+    if (active()) return state;
+    return bearer != null ? "Phiên đã hết hạn. Hãy kiểm tra lại." : state;
+  }
+
+  static void submit(Context context, String action, String name, String password, Consumer<String> callback) {
+    Context app = context.getApplicationContext();
+    WORKER.execute(() -> {
+      String result;
+      try {
+        if (!ApkSignatureVerifier.isOfficial(app)) throw new IOException("Bản cài đặt chưa được xác thực.");
+        boolean refresh = action.equals("session");
+        String deviceId = device(app);
+        if (refresh && deviceId.isEmpty()) throw new IOException("Hãy đăng nhập hoặc tạo tài khoản.");
+        VpsConnection c = new VpsConnection(app);
+        JSONObject data = new JSONObject();
+        String challengePath = "accounts/challenge";
+        if (refresh) {
+          data.put("device_id", deviceId);
+          challengePath = "accounts/session/challenge";
+        } else {
+          String androidId = Settings.Secure.getString(app.getContentResolver(), Settings.Secure.ANDROID_ID);
+          if (androidId == null || !androidId.matches("[0-9a-fA-F]{1,16}")) throw new IOException("Thiếu mã thiết bị.");
+          data.put("username", name).put("public_key", c.publicKey()).put("action", action)
+              .put("android_id", String.format(Locale.ROOT, "%16s", androidId).replace(' ', '0'));
+        }
+        JSONObject challenge = c.post(challengePath, data, null);
+        c.proof(data, challenge, "account-" + action);
+        if (!refresh) {
+          data.remove("action");
+          data.put("password", password).put("label", Build.MODEL);
+        }
+        long started = SystemClock.elapsedRealtime();
+        JSONObject reply = c.post("accounts/" + action, data, null);
+        String assigned = java.util.UUID.fromString(reply.getString("device_id")).toString();
+        if (refresh && !deviceId.equals(assigned)) throw new IOException("Thiết bị không khớp.");
+        bearer = null;
+        deadline = 0;
+        if (!refresh && !prefs(app).edit().putString("device", assigned).putString("username", name).commit())
+          throw new IOException("Không lưu được thiết bị.");
+        if ("active".equals(reply.getString("state"))) {
+          String token = reply.getString("access_token");
+          int ttl = reply.getInt("expires_in");
+          if (!token.matches("[A-Za-z0-9_-]{43}") || ttl <= 0 || ttl > 120) throw new IOException("Phiên không hợp lệ.");
+          deadline = started + ttl * 1000L;
+          state = "Đã kích hoạt. " + (reply.isNull("expires_at") ? "Không thời hạn." :
+              "Hết hạn " + java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(reply.getLong("expires_at") * 1000L)));
+          bearer = token;
+        } else {
+          state = "Tài khoản chưa kích hoạt hoặc đã hết hạn.";
+        }
+        result = status();
+      } catch (VpsStore.AuthenticationExpired e) {
+        result = action.equals("session") ? "Cần đăng nhập lại." : "Tên đăng nhập hoặc mật khẩu chưa đúng.";
+        if (action.equals("session")) { bearer = null; state = result; }
+      } catch (VpsStore.PermissionDenied e) {
+        result = "Tài khoản hoặc thiết bị bị chặn.";
+        if (action.equals("session")) { bearer = null; state = result; }
+      } catch (Exception e) {
+        result = e.getClass() == IOException.class && e.getMessage() != null && e.getMessage().startsWith("Máy chủ HTTPS")
+            ? "Chưa cấu hình HTTPS cho máy chủ." : e.getClass() == IOException.class &&
+            ("Tên đăng nhập hoặc thiết bị đã được sử dụng.".equals(e.getMessage()) ||
+             "Quá nhiều yêu cầu. Hãy thử lại sau.".equals(e.getMessage())) ? e.getMessage() : "Không thể xác thực. Hãy thử lại.";
+        if (!active()) { bearer = null; state = result; }
+      }
+      String message = result;
+      if (callback != null) MAIN.post(() -> callback.accept(message));
+    });
+  }
+
+  static synchronized void refresh(Context context) {
+    if (!androidx.core.os.UserManagerCompat.isUserUnlocked(context) || device(context).isEmpty()) return;
+    long now = SystemClock.elapsedRealtime();
+    if (now < nextCheck) return;
+    nextCheck = now + 40000L;
+    submit(context, "session", "", "", null);
+  }
+}

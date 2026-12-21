@@ -4,7 +4,7 @@ Android application source and build configuration.
 
 ## Install
 
-Download `meridian.apk` from the [development release](https://github.com/manh212/pkg-7f3c9a2e/releases/tag/dev), install it, then enable the application in Android accessibility settings. Android 8 or later is required. Update existing installations in place.
+Download `meridian.apk` from the [development release](https://github.com/manh212/meridian-data/releases/tag/dev), install it, then enable the application in Android accessibility settings. Android 8 or later is required. Update existing installations in place.
 
 ## Documentation
 
@@ -12,7 +12,7 @@ Download `meridian.apk` from the [development release](https://github.com/manh21
 - [Device administration](docs/device-license-management.md)
 - [Community forum](docs/forum.md)
 - [Support setup](docs/support-feedback.md)
-- [Firebase data cleanup and connection policy](docs/firebase-cleanup.md)
+- [Account and data migration](docs/vps-migration-inventory.md)
 - [Guided photo](docs/guided-photo.md)
 - [Offline Vietnamese spelling](docs/offline-vietnamese-spelling.md)
 - [Experimental standalone SODA dictation](docs/offline-soda-dictation.md)
@@ -39,4 +39,3 @@ The emoji names are from the [Unicode CLDR](https://cldr.unicode.org/) and the U
 
 
 Dictation recognizes speech locally with the Vietnamese Zipformer model (`sherpa-onnx-zipformer-vi-30M-int8-2026-02-09`) run via ONNX Runtime and bundled in the Offline Dictation package from [Hugging Face](https://huggingface.co/csukuangfj2/sherpa-onnx-zipformer-vi-30M-int8-2026-02-09) for use immediately after package installation, or online through Rambler live transcription and Gemini.
-

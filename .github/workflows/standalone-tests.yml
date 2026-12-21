@@ -12,7 +12,6 @@ on:
       - 'tools/sandfly-license-issuer/app/build.gradle'
       - 'tools/sandfly-license-issuer/app/protocol-tests/**'
       - 'tools/report-worker/**'
-      - 'activation/firebase/**'
   pull_request:
     branches: [master]
     paths:
@@ -24,7 +23,6 @@ on:
       - 'tools/sandfly-license-issuer/app/build.gradle'
       - 'tools/sandfly-license-issuer/app/protocol-tests/**'
       - 'tools/report-worker/**'
-      - 'activation/firebase/**'
 
 permissions:
   contents: read
@@ -105,22 +103,3 @@ jobs:
           path: tools/sandfly-license-issuer/app/build/test-results/testDebugUnitTest/*.xml
           if-no-files-found: error
 
-  firebase:
-    runs-on: ubuntu-latest
-    timeout-minutes: 12
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-      - name: Check rules in the local emulator
-        working-directory: activation/firebase
-        run: |
-          npm install --ignore-scripts --no-audit --no-fund
-          npx firebase emulators:exec --project demo-meridian-licensing --only database 'node --test rules.test.cjs'

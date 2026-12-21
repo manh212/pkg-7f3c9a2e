@@ -1,0 +1,120 @@
+package io.meridian.licensing;
+
+import android.content.Context;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.security.KeyStore;
+import java.security.PrivateKey;
+import java.security.Signature;
+import java.security.spec.ECGenParameterSpec;
+import java.util.Base64;
+import javax.net.ssl.HttpsURLConnection;
+import org.json.JSONObject;
+
+public final class VpsConnection {
+  private final String origin;
+  private final KeyPair keys;
+  private volatile boolean cancelled;
+  private volatile HttpsURLConnection current;
+
+  public VpsConnection(Context context) throws Exception {
+    try (InputStream input = context.getAssets().open("meridian-service.json")) {
+      JSONObject data = new JSONObject(read(input, 4096));
+      String url = new JSONObject(EndpointCodec.decode(data.getString("payload"), data.getInt("seed")))
+          .optString("origin");
+      origin = validate(url);
+    }
+    keys = pair();
+  }
+
+  static String validate(String value) throws Exception {
+    URI uri = new URI(value);
+    if (!"https".equals(uri.getScheme()) || uri.getHost() == null ||
+        !value.equals("https://" + uri.getHost()) || uri.getHost().endsWith(".invalid")) {
+      throw new IOException("Máy chủ HTTPS chưa được cấu hình.");
+    }
+    return value;
+  }
+
+  private static synchronized KeyPair pair() throws Exception {
+    String alias = "meridian.account.device.v1";
+    KeyStore store = KeyStore.getInstance("AndroidKeyStore");
+    store.load(null);
+    if (store.containsAlias(alias)) {
+      return new KeyPair(store.getCertificate(alias).getPublic(), (PrivateKey) store.getKey(alias, null));
+    }
+    KeyPairGenerator gen = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, "AndroidKeyStore");
+    gen.initialize(new KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN)
+        .setAlgorithmParameterSpec(new ECGenParameterSpec("secp256r1"))
+        .setDigests(KeyProperties.DIGEST_SHA256).build());
+    return gen.generateKeyPair();
+  }
+
+  public String publicKey() {
+    return Base64.getEncoder().encodeToString(keys.getPublic().getEncoded());
+  }
+
+  private static String read(InputStream input, int limit) throws IOException {
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    byte[] bytes = new byte[8192];
+    for (int count; (count = input.read(bytes)) != -1;) {
+      if (out.size() + count > limit) throw new IOException("Phản hồi quá lớn.");
+      out.write(bytes, 0, count);
+    }
+    return out.toString("UTF-8");
+  }
+
+  public void cancel() {
+    cancelled = true;
+    HttpsURLConnection pending = current;
+    if (pending != null) pending.disconnect();
+  }
+
+  public JSONObject proof(JSONObject request, JSONObject challenge, String purpose) throws Exception {
+    String message = challenge.getString("message");
+    String id = challenge.getString("challenge_id");
+    if (!message.startsWith("meridian:v1:" + purpose + ":") || !message.contains(":" + id + ":")
+        || message.length() > 512) throw new IOException("Yêu cầu xác minh không hợp lệ.");
+    Signature signer = Signature.getInstance("SHA256withECDSA");
+    signer.initSign(keys.getPrivate());
+    signer.update(message.getBytes(StandardCharsets.UTF_8));
+    return request.put("challenge_id", id).put("signature", Base64.getEncoder().encodeToString(signer.sign()));
+  }
+
+  public JSONObject post(String route, JSONObject payload, String token) throws Exception {
+    if (!route.matches("(accounts|community)/[a-z/]+")) throw new IllegalArgumentException();
+    HttpsURLConnection c = (HttpsURLConnection) new java.net.URL(origin + "/api/v1/" + route).openConnection();
+    current = c;
+    try {
+      if (cancelled) throw new java.io.InterruptedIOException();
+      c.setConnectTimeout(12000);
+      c.setReadTimeout(20000);
+      c.setUseCaches(false);
+      c.setInstanceFollowRedirects(false);
+      c.setRequestMethod("POST");
+      c.setRequestProperty("Content-Type", "application/json");
+      if (token != null) c.setRequestProperty("Authorization", "Bearer " + token);
+      c.setDoOutput(true);
+      byte[] body = payload.toString().getBytes(StandardCharsets.UTF_8);
+      c.setFixedLengthStreamingMode(body.length);
+      try (java.io.OutputStream out = c.getOutputStream()) { out.write(body); }
+      int code = c.getResponseCode();
+      if (code == 401) throw new VpsStore.AuthenticationExpired();
+      if (code == 403) throw new VpsStore.PermissionDenied();
+      if (code == 409) throw new IOException("Tên đăng nhập hoặc thiết bị đã được sử dụng.");
+      if (code == 429) throw new IOException("Quá nhiều yêu cầu. Hãy thử lại sau.");
+      if (code != 200) throw new IOException("Máy chủ chưa xử lý được yêu cầu.");
+      try (InputStream input = c.getInputStream()) { return new JSONObject(read(input, 12582912)); }
+    } finally {
+      current = null;
+      c.disconnect();
+    }
+  }
+}

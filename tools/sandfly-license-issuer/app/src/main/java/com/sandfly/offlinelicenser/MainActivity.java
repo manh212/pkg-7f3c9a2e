@@ -32,20 +32,10 @@ import java.security.Signature;
 import org.json.JSONObject;
 
 public final class MainActivity extends ComponentActivity {
-  private final java.util.concurrent.atomic.AtomicBoolean syncBusy = new java.util.concurrent.atomic.AtomicBoolean();
-  private final java.util.concurrent.atomic.AtomicBoolean syncAgain = new java.util.concurrent.atomic.AtomicBoolean();
-  private final java.util.concurrent.atomic.AtomicBoolean refreshBusy = new java.util.concurrent.atomic.AtomicBoolean();
-  private final java.util.concurrent.atomic.AtomicInteger refreshGeneration = new java.util.concurrent.atomic.AtomicInteger();
-  private static final int AUTH_REQUEST = 501;
   private static final int BROWSER_REQUEST = 502;
 
-  private TextView state, publicKeyText, licenseText, deviceCount;
-  private EditText requestInput, nameInput;
-  private Button issueButton, loginButton;
-  private String pendingRequest, pendingName, issued;
-  private String pendingDescription, pendingUid;
-  private LicensePolicy pendingPolicy;
-  private AdminPanel panel;
+  private TextView state;
+  private Button loginButton;
   private SupportDesk support;
   private StoreManagerPanel storePanel;
 
@@ -55,9 +45,8 @@ public final class MainActivity extends ComponentActivity {
   private int activeTab = 0;
 
   private volatile boolean ownerAuthorized;
-  private boolean authBusy;
   private boolean loginCompleting;
-  private CancellationSignal authentication;
+
 
   @Override public void onCreate(Bundle bundle) {
     super.onCreate(bundle);
@@ -120,22 +109,8 @@ public final class MainActivity extends ComponentActivity {
     storePanel = new StoreManagerPanel(this);
     storePanel.attach(storePage);
 
-    heading(licensePage, "Cấp phép thiết bị");
-    requestInput = input(licensePage, "Mã yêu cầu SFREQ2");
-    requestInput.setMinLines(3);
-    nameInput = input(licensePage, "Tên người nhận");
-    panel = new AdminPanel(this);
-    issueButton = primaryButton(licensePage, "Chọn gói và cấp phép", view -> panel.issue(
-        requestInput.getText().toString().trim(), nameInput.getText().toString().trim(), "", ""));
-    licenseText = label(licensePage, "Chưa cấp giấy phép trong phiên này.");
-    licenseText.setTextIsSelectable(true);
-    outlineButton(licensePage, "Sao chép giấy phép", view -> {
-      if (issued != null) copy("Giấy phép", issued);
-      else state.setText("Chưa có giấy phép để sao chép.");
-    });
-    heading(licensePage, "Thiết bị đã cấp phép");
-    deviceCount = label(licensePage, "Đang đọc danh sách…");
-    panel.attach(licensePage);
+    heading(licensePage, "Tài khoản");
+    label(licensePage, "Mở Meridian VPS Manager để quản lý tài khoản, thiết bị và thời hạn sử dụng.");
 
     heading(communityPage, "Cộng đồng và thông báo");
     outlineButton(communityPage, "Quản lý diễn đàn", view -> new ForumAdministration(this).open());
@@ -145,22 +120,13 @@ public final class MainActivity extends ComponentActivity {
     heading(systemPage, "Kết nối GitHub");
     loginButton = primaryButton(systemPage, "Đăng nhập GitHub", view -> login());
     outlineButton(systemPage, "Tiếp tục từ liên kết đã sao chép", view -> continueFromClipboard());
-    outlineButton(systemPage, "Đồng bộ lại GitHub", view -> synchronize());
     outlineButton(systemPage, "Hủy đăng nhập GitHub", view -> SyncCoordinator.WORKER.execute(() -> {
       try { BrowserConnection.cancel(getApplicationContext()); onUi(() -> loginButton.setEnabled(true)); refresh(); }
       catch (Exception e) { error(e); }
     }));
     outlineButton(systemPage, "Token kho ứng dụng", view -> storePanel.openTokenDialog());
 
-    heading(systemPage, "Khóa cấp phép và dữ liệu");
-    outlineButton(systemPage, "Tạo khóa cấp phép", view -> createKey());
-    publicKeyText = label(systemPage, "Chưa tạo khóa cấp phép.");
-    publicKeyText.setTextIsSelectable(true);
-    outlineButton(systemPage, "Sao chép khóa công khai", view -> SyncCoordinator.WORKER.execute(() -> {
-      try { String value = IssuerKeys.publicKey(); onUi(() -> copy("Khóa công khai", value)); }
-      catch (Exception e) { error(e); }
-    }));
-    outlineButton(systemPage, "Quản lý dữ liệu Firebase", view -> new DataCleanup(this).open());
+    outlineButton(systemPage, "Quản lý dữ liệu VPS", view -> new DataCleanup(this).open());
 
     LinearLayout bottomBar = new LinearLayout(this);
     bottomBar.setOrientation(LinearLayout.HORIZONTAL);
@@ -168,7 +134,7 @@ public final class MainActivity extends ComponentActivity {
     bottomBar.setElevation(6 * dp);
     bottomBar.setPadding(6 * dp, 6 * dp, 6 * dp, 8 * dp);
 
-    String[] tabNames = new String[] { "Kho ứng dụng", "Cấp phép", "Cộng đồng", "Hệ thống" };
+    String[] tabNames = new String[] { "Kho ứng dụng", "Tài khoản", "Cộng đồng", "Hệ thống" };
     tabButtons = new Button[tabNames.length];
     for (int i = 0; i < tabNames.length; i++) {
       int index = i;
@@ -294,8 +260,7 @@ public final class MainActivity extends ComponentActivity {
       try {
         BrowserConnection.finish(getApplicationContext(), uri);
         onUi(() -> finishActivity(BROWSER_REQUEST));
-        SyncCoordinator.schedule(getApplicationContext());
-        synchronize();
+
       } catch (Exception e) { error(e); }
       finally { onUi(() -> { loginCompleting = false; loginButton.setEnabled(true); }); }
     });
@@ -319,15 +284,10 @@ public final class MainActivity extends ComponentActivity {
       if (support != null) support.refreshRole();
       if (ownerAuthorized) {
         resumeLogin();
-        synchronize();
+
         if (activeTab == 0 && storePanel != null) storePanel.loadCatalog();
       }
     }
-  }
-
-  @Override protected void onDestroy() {
-    if (authentication != null) authentication.cancel();
-    super.onDestroy();
   }
 
   private void onUi(Runnable action) {
@@ -420,151 +380,8 @@ public final class MainActivity extends ComponentActivity {
     onUi(() -> state.setText(message));
   }
 
-  private void createKey() {
-    if (!ownerAuthorized) return;
-    state.setText("Đang tạo khóa trong phần cứng bảo mật…");
-    SyncCoordinator.WORKER.execute(() -> {
-      try {
-        IssuerKeys.create(getApplicationContext());
-        synchronize();
-      } catch (Exception e) { error(e); }
-      refresh();
-    });
-  }
-
-  private void synchronize() {
-    if (!ownerAuthorized) return;
-    if (!syncBusy.compareAndSet(false, true)) { syncAgain.set(true); return; }
-    SyncCoordinator.WORKER.execute(() -> {
-      try {
-        if (IssuerKeys.exists() && new IssuerStore(this).connected()) {
-          boolean retry = SyncCoordinator.sync(getApplicationContext(), () -> false);
-          if (retry) SyncCoordinator.schedule(getApplicationContext());
-        }
-      } catch (Exception e) { error(e); }
-      finally {
-        syncBusy.set(false);
-        if (syncAgain.getAndSet(false)) synchronize();
-      }
-      refresh();
-    });
-  }
-
   private void refresh() {
-    if (!ownerAuthorized) return;
-    refreshGeneration.incrementAndGet();
-    onUi(() -> {
-      deviceCount.setText("Đang tải danh sách thiết bị mới nhất…");
-      panel.clear();
-    });
-    loadFreshDevices();
-  }
-
-  private void loadFreshDevices() {
-    if (!refreshBusy.compareAndSet(false, true)) return;
-    int generation = refreshGeneration.get();
-    SyncCoordinator.READS.execute(() -> {
-      try {
-        boolean exists = IssuerKeys.exists();
-        if (!exists) {
-          onUi(() -> {
-            if (generation != refreshGeneration.get()) return;
-            publicKeyText.setText("Chưa tạo khóa cấp phép.");
-            deviceCount.setText("Tạo khóa cấp phép trước khi tải danh sách thiết bị.");
-          });
-          return;
-        }
-        String key = IssuerKeys.securityLevel() + "\n" + IssuerKeys.publicKey();
-        IssuerStore store = new IssuerStore(this);
-        JSONObject incoming = EnrollmentService.create(this).get("devices");
-        JSONObject records = store.importRecords(incoming);
-        String status = store.status();
-        String report = "Số thiết bị: " + records.length();
-        onUi(() -> {
-          if (!ownerAuthorized || generation != refreshGeneration.get()) return;
-          publicKeyText.setText(key);
-          deviceCount.setText(report);
-          panel.render(records);
-          if (!authBusy) state.setText(status);
-        });
-      } catch (Exception e) {
-        onUi(() -> {
-          if (generation != refreshGeneration.get()) return;
-          deviceCount.setText("Chưa tải được danh sách mới nhất.");
-          panel.clear();
-        });
-        error(e);
-      } finally {
-        refreshBusy.set(false);
-        if (generation != refreshGeneration.get()) loadFreshDevices();
-      }
-    });
-  }
-
-  private void authenticate() {
-    if (!ownerAuthorized) return;
-    if (authBusy) return;
-    try {
-      pendingRequest = requestInput.getText().toString().trim();
-      pendingName = nameInput.getText().toString().trim();
-      RecoveryProtocol.deviceId(pendingRequest);
-      if (pendingPolicy == null) throw new IllegalStateException("Chưa chọn nội dung giấy phép.");
-      if (pendingName.length() > 80 || pendingName.chars().anyMatch(Character::isISOControl)) {
-        throw new IllegalArgumentException("Tên người nhận không hợp lệ.");
-      }
-      authBusy = true;
-      issueButton.setEnabled(false);
-      if (Build.VERSION.SDK_INT >= 30) {
-        SyncCoordinator.SIGNER.execute(() -> {
-          try {
-            Signature signer = IssuerKeys.signer();
-            onUi(() -> {
-              try { prompt(signer); }
-              catch (RuntimeException e) { finishAuthentication(); error(e); }
-            });
-          } catch (Exception e) { finishAuthentication(); error(e); }
-        });
-      } else {
-        KeyguardManager guard = getSystemService(KeyguardManager.class);
-        if (guard == null || !guard.isDeviceSecure()) {
-          throw new IllegalStateException("Hãy đặt PIN hoặc mật khẩu điện thoại.");
-        }
-        Intent intent = guard.createConfirmDeviceCredentialIntent(authorizationTitle(),
-            "Thiết bị " + pendingPolicy.device.substring(0, 12) + " · Gói " + pendingPolicy.packageId);
-        if (intent == null) throw new IllegalStateException("Không mở được xác thực màn hình.");
-        startActivityForResult(intent, AUTH_REQUEST);
-      }
-    } catch (Exception e) { finishAuthentication(); error(e); }
-  }
-
-  private void prompt(Signature signer) {
-    if (Build.VERSION.SDK_INT < 30) return;
-    authentication = new CancellationSignal();
-    new BiometricPrompt.Builder(this)
-        .setTitle(authorizationTitle())
-        .setSubtitle("Thiết bị " + RecoveryProtocol.deviceId(pendingRequest).substring(0, 12))
-        .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG
-            | BiometricManager.Authenticators.DEVICE_CREDENTIAL)
-        .setConfirmationRequired(true)
-        .build()
-        .authenticate(new BiometricPrompt.CryptoObject(signer), authentication, getMainExecutor(),
-            new BiometricPrompt.AuthenticationCallback() {
-              @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
-                authentication = null;
-                BiometricPrompt.CryptoObject crypto = result.getCryptoObject();
-                if (crypto == null || crypto.getSignature() == null) {
-                  finishAuthentication();
-                  state.setText("Không nhận được xác thực cho khóa cấp phép.");
-                } else {
-                  issue(crypto.getSignature());
-                }
-              }
-              @Override public void onAuthenticationError(int code, CharSequence text) {
-                authentication = null;
-                finishAuthentication();
-                state.setText("Chưa xác thực cấp phép.");
-              }
-            });
+    if (support != null) support.refreshRole();
   }
 
   @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
@@ -578,61 +395,6 @@ public final class MainActivity extends ComponentActivity {
       refresh();
       return;
     }
-    if (requestCode != AUTH_REQUEST) return;
-    if (resultCode != RESULT_OK) {
-      finishAuthentication();
-      state.setText("Đã hủy cấp phép.");
-      return;
-    }
-    issue(null);
-  }
-
-  private void issue(Signature signer) {
-    if (!ownerAuthorized) return;
-    String request = pendingRequest;
-    String name = pendingName;
-    String description = pendingDescription;
-    String uid = pendingUid;
-    LicensePolicy policy = pendingPolicy;
-    SyncCoordinator.SIGNER.execute(() -> {
-      try {
-        Signature authenticatedSigner = signer == null ? IssuerKeys.signer() : signer;
-        String license = policy.sign(authenticatedSigner);
-        new IssuerStore(this).record(request, name, description, uid, license);
-        onUi(() -> {
-          issued = license;
-          licenseText.setText(license);
-          state.setText("Đã ký và lưu trên điện thoại. Đang đồng bộ giấy phép…");
-        });
-        SyncCoordinator.schedule(getApplicationContext());
-        synchronize();
-      } catch (Exception e) { error(e); }
-      finally { finishAuthentication(); }
-    });
-  }
-
-  private void finishAuthentication() {
-    onUi(() -> {
-      authBusy = false;
-      pendingRequest = null;
-      pendingName = null;
-      pendingPolicy = null;
-      pendingDescription = null;
-      pendingUid = null;
-      if (issueButton != null) issueButton.setEnabled(true);
-    });
-  }
-
-  void preparePolicy(LicensePolicy policy, String request, String name, String description, String uid) {
-    if (!ownerAuthorized) return;
-    if (authBusy) { state.setText("Hãy hoàn tất xác thực hiện tại trước."); return; }
-    panel.closeScreens();
-    pendingPolicy = policy;
-    pendingDescription = description;
-    pendingUid = uid;
-    requestInput.setText(request);
-    nameInput.setText(name);
-    authenticate();
   }
 
   void supportOwnerMode(boolean allowed) {
@@ -641,12 +403,12 @@ public final class MainActivity extends ComponentActivity {
     ownerShell.setVisibility(allowed ? View.VISIBLE : View.GONE);
     if (!allowed) {
       state.setText("");
-      if (authentication != null) authentication.cancel();
+      
     }
     if (allowed) {
       if (changed) {
         refresh();
-        synchronize();
+
         resumeLogin();
         if (activeTab == 0 && storePanel != null) storePanel.loadCatalog();
       }
@@ -657,9 +419,4 @@ public final class MainActivity extends ComponentActivity {
   void message(String value) { onUi(() -> state.setText(value)); }
   void refreshPanel() { refresh(); }
 
-  private String authorizationTitle() {
-    return pendingPolicy.state.equals("revoked") ? "Xác nhận thu hồi giấy phép"
-        : pendingPolicy.state.equals("suspended") ? "Xác nhận tạm khóa thiết bị"
-        : "Xác nhận cấp phép hoặc mở lại";
-  }
 }
