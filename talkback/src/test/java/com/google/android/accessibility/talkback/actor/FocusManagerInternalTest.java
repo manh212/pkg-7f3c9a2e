@@ -355,4 +355,24 @@ public class FocusManagerInternalTest {
     visibleItem.setBoundsInScreen(new Rect(50, 200, 300, 450));
     assertFalse(FocusManagerInternal.hasInvalidOffscreenBounds(visibleItem));
   }
+
+  @Test
+  public void isInsidePagerContainer_detectsViewPagerAncestorOnly() {
+    AccessibilityNodeInfo pager = AccessibilityNodeInfo.obtain();
+    pager.setClassName("androidx.viewpager.widget.ViewPager");
+    AccessibilityNodeInfo child = AccessibilityNodeInfo.obtain();
+    child.setClassName("android.widget.TextView");
+    shadowOf(child).setParent(pager);
+
+    assertTrue(FocusManagerInternal.isInsidePagerContainer(AccessibilityNodeInfoCompat.wrap(child)));
+
+    AccessibilityNodeInfo list = AccessibilityNodeInfo.obtain();
+    list.setClassName("android.widget.LinearLayout");
+    AccessibilityNodeInfo normalChild = AccessibilityNodeInfo.obtain();
+    normalChild.setClassName("android.widget.TextView");
+    shadowOf(normalChild).setParent(list);
+
+    assertFalse(
+        FocusManagerInternal.isInsidePagerContainer(AccessibilityNodeInfoCompat.wrap(normalChild)));
+  }
 }

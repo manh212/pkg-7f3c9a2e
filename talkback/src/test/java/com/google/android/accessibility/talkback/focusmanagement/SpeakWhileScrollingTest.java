@@ -131,6 +131,28 @@ public final class SpeakWhileScrollingTest {
   }
 
   @Test
+  public void horizontalScrollShiftAndEdgeDetection() {
+    Rect list = new Rect(0, 0, 1080, 2520);
+    assertTrue(
+        FocusProcessorForLogicalNavigation.touchesHorizontalEdge(new Rect(0, 300, 240, 500), list));
+    assertTrue(
+        FocusProcessorForLogicalNavigation.touchesHorizontalEdge(
+            new Rect(840, 300, 1080, 500), list));
+    assertFalse(
+        FocusProcessorForLogicalNavigation.touchesHorizontalEdge(
+            new Rect(200, 300, 440, 500), list));
+
+    assertEquals(
+        -320,
+        FocusProcessorForLogicalNavigation.primaryAxisShift(
+            new Rect(100, 300, 300, 500), new Rect(420, 300, 620, 500)));
+    assertEquals(
+        250,
+        FocusProcessorForLogicalNavigation.primaryAxisShift(
+            new Rect(100, 500, 300, 700), new Rect(100, 250, 300, 450)));
+  }
+
+  @Test
   public void watchedListStopsOnlyAfterItsScrollEvents() {
     int moving = FocusProcessorForLogicalNavigation.LIST_MOVING;
     int stopped = FocusProcessorForLogicalNavigation.LIST_STOPPED;

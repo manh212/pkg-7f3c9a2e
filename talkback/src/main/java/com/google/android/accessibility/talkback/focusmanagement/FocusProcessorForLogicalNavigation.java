@@ -5456,12 +5456,15 @@ public class FocusProcessorForLogicalNavigation {
     final AutoScrollCallback callback;
     final AccessibilityNodeInfoCompat scrollable;
     final @Nullable AccessibilityNodeInfoCompat node;
+    @Nullable AccessibilityNodeInfoCompat trackingNode;
     final EventId eventId;
     final Rect last = new Rect();
     final Rect listBounds = new Rect();
     final StringBuilder steps = new StringBuilder();
     int previousStep;
     int totalShift;
+    int totalShiftX;
+    boolean horizontal;
     boolean moved;
     boolean firstRead = true;
 
@@ -5514,6 +5517,7 @@ public class FocusProcessorForLogicalNavigation {
       this.callback = callback;
       this.scrollable = scrollable;
       this.node = node;
+      this.trackingNode = node;
       this.eventId = eventId;
       itemParent = scrollable;
       scrollable.getBoundsInScreen(listBounds);
@@ -6459,7 +6463,7 @@ public class FocusProcessorForLogicalNavigation {
       return;
     }
     long interval = TRACK_CHECK_MS;
-    if (track.node == null) {
+    if (track.trackingNode == null) {
       // Nothing to follow: the list's scroll events tell when it slows down.
       if (listStillMoving()) {
         scheduleTrackScroll(track, interval);
@@ -6476,19 +6480,52 @@ public class FocusProcessorForLogicalNavigation {
     }
     track.lastNodeCheck = elapsed;
     Rect now = new Rect();
-    if (!track.node.refresh() || isEmpty(now, track.node)) {
+    if (!track.trackingNode.refresh() || isEmpty(now, track.trackingNode)) {
+      int events = scrollEventCount - scrollStartEventCount;
+      if (events == 0 && elapsed < TRACK_MAX_MS) {
+        AccessibilityNodeInfoCompat anchor = findVisibleAnchorChild(track.scrollable);
+        if (anchor != null) {
+          track.trackingNode = anchor;
+          anchor.getBoundsInScreen(track.last);
+          track.moved = true;
+          track.previousStep = Math.max(track.previousStep, 1);
+          scheduleTrackScroll(track, interval);
+          return;
+        }
+      }
+      if (events == 0 && track.moved) {
+        listSettled = true;
+        trackedCallback = null;
+        track.scrollable.refresh();
+        readListAgain(track.scrollable);
+        onAutoScrolled(track.scrollable, track.eventId, track.totalShiftX, track.totalShift);
+        return;
+      }
       LogUtils.d(TAG, "The followed node is gone after %d ms; following scroll events.", elapsed);
       trackedCallback = null;
       searchWhenFilledListSlows(track.callback, track.scrollable, track.eventId);
       return;
     }
-    int shift = edgeShift(track.last.top, now.top, track.last.bottom, now.bottom);
+    int shiftY = edgeShift(track.last.top, now.top, track.last.bottom, now.bottom);
+    int shiftX = edgeShift(track.last.left, now.left, track.last.right, now.right);
+    int shift;
+    if (Math.abs(shiftX) > Math.abs(shiftY)) {
+      track.horizontal = true;
+      shift = shiftX;
+      track.totalShiftX += shiftX;
+    } else {
+      shift = shiftY;
+      track.totalShift += shiftY;
+    }
     int step = Math.abs(shift);
-    track.totalShift += shift;
     track.steps.append(' ').append(step);
     // A node cut off by the list's edge stops moving there while the list goes on, so its steps
     // only count while it is inside the list.
-    boolean clipped = touchesEdge(now, track.listBounds) || touchesEdge(track.last, track.listBounds);
+    boolean clipped =
+        track.horizontal
+            ? (touchesHorizontalEdge(now, track.listBounds)
+                || touchesHorizontalEdge(track.last, track.listBounds))
+            : (touchesEdge(now, track.listBounds) || touchesEdge(track.last, track.listBounds));
     boolean slowed = !clipped && trackerSlowed(step, track.previousStep, track.moved);
     track.moved |= step > 0;
     track.last.set(now);
@@ -6512,7 +6549,7 @@ public class FocusProcessorForLogicalNavigation {
       trackedCallback = null;
       track.scrollable.refresh();
       readListAgain(track.scrollable);
-      onAutoScrolled(track.scrollable, track.eventId, /* scrollDeltaX= */ 0, track.totalShift);
+      onAutoScrolled(track.scrollable, track.eventId, track.totalShiftX, track.totalShift);
       return;
     }
     track.previousStep = step;
@@ -6527,6 +6564,38 @@ public class FocusProcessorForLogicalNavigation {
   @VisibleForTesting
   static boolean touchesEdge(Rect bounds, Rect list) {
     return Math.abs(bounds.top - list.top) <= 1 || Math.abs(bounds.bottom - list.bottom) <= 1;
+  }
+
+  @VisibleForTesting
+  static boolean touchesHorizontalEdge(Rect bounds, Rect list) {
+    return Math.abs(bounds.left - list.left) <= 1 || Math.abs(bounds.right - list.right) <= 1;
+  }
+
+  @VisibleForTesting
+  static int primaryAxisShift(Rect before, Rect after) {
+    int shiftY = edgeShift(before.top, after.top, before.bottom, after.bottom);
+    int shiftX = edgeShift(before.left, after.left, before.right, after.right);
+    return Math.abs(shiftX) > Math.abs(shiftY) ? shiftX : shiftY;
+  }
+
+  @Nullable
+  private static AccessibilityNodeInfoCompat findVisibleAnchorChild(
+      @Nullable AccessibilityNodeInfoCompat scrollable) {
+    if (scrollable == null || !scrollable.refresh()) {
+      return null;
+    }
+    int count = Math.min(scrollable.getChildCount(), 8);
+    Rect bounds = new Rect();
+    for (int i = 0; i < count; i++) {
+      AccessibilityNodeInfoCompat child = scrollable.getChild(i);
+      if (child != null && child.isVisibleToUser()) {
+        child.getBoundsInScreen(bounds);
+        if (!bounds.isEmpty() && bounds.right > bounds.left && bounds.bottom > bounds.top) {
+          return child;
+        }
+      }
+    }
+    return null;
   }
 
   @IntDef({LIST_MOVING, LIST_STOPPED, LIST_NOT_SCROLLED})

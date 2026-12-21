@@ -56,6 +56,7 @@ import com.google.android.accessibility.utils.Filter;
 import com.google.android.accessibility.utils.FocusFinder;
 import com.google.android.accessibility.utils.FormFactorUtils;
 import com.google.android.accessibility.utils.Performance.EventId;
+import com.google.android.accessibility.utils.Role;
 import com.google.android.accessibility.utils.WebInterfaceUtils;
 import com.google.android.accessibility.utils.input.CursorGranularity;
 import com.google.android.accessibility.utils.input.WindowEventInterpreter;
@@ -723,6 +724,17 @@ public class FocusManagerInternal {
         && (nowMs - latestRecord.getActionTime()) < RECENT_SCROLL_RESTORE_GUARD_MS;
   }
 
+  static boolean isInsidePagerContainer(@Nullable AccessibilityNodeInfoCompat node) {
+    AccessibilityNodeInfoCompat cursor = node;
+    for (int depth = 0; cursor != null && depth < 6; depth++) {
+      if (Role.getRole(cursor) == Role.ROLE_PAGER) {
+        return true;
+      }
+      cursor = cursor.getParent();
+    }
+    return false;
+  }
+
   static boolean hasInvalidOffscreenBounds(@Nullable AccessibilityNodeInfoCompat node) {
     if (node == null) {
       return true;
@@ -916,8 +928,9 @@ public class FocusManagerInternal {
     // onto the current node (including pending immediate records not yet flushed to history) or
     // just navigated within the same pane with no pending window restore active.
     if (!hasPendingSemanticRestore
-        && isRecentScrollInProgress(nowMs)
-        && currentPane.equals(history.getLastRecordWindowIdentifier())) {
+        && (isInsidePagerContainer(currentFocus)
+            || (isRecentScrollInProgress(nowMs)
+                && currentPane.equals(history.getLastRecordWindowIdentifier())))) {
       return false;
     }
     if (!hasPendingSemanticRestore) {
