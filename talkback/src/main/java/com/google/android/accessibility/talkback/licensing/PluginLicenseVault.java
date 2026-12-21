@@ -33,7 +33,7 @@ final class PluginLicenseVault {
       return (SecretKey) store.getKey(KEY_ALIAS, null);
     }
     KeyGenerator gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
-    gen.initialize(new KeyGenParameterSpec.Builder(
+    gen.init(new KeyGenParameterSpec.Builder(
         KEY_ALIAS, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
         .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
         .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
