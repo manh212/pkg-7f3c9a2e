@@ -323,7 +323,6 @@ final class ForumCommunityService {
     } catch (VpsStore.PermissionDenied denied) {
       return false;
     }
-    if (!permissions.optBoolean("enabled")) return false;
     return permissions.optBoolean("enabled");
   }
 

@@ -105,7 +105,7 @@ public final class AdminAnnouncement {
     new Thread(
             () -> {
               try {
-                JSONObject stored = Enrollment.support(app).get("appAnnouncements");
+                JSONObject stored = new io.meridian.licensing.VpsStore(app, "").get("appAnnouncements");
                 List<Item> pending = pending(app, stored);
                 if (pending.isEmpty()) return;
                 synchronized (QUEUE) {

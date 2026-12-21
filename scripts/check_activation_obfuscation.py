@@ -117,6 +117,8 @@ def verify(apk_path, mapping_path, namespace, entrypoints, members):
     defined = set()
     with zipfile.ZipFile(apk_path) as apk:
         profile = json.loads(Path("activation/assets/meridian-service.json").read_text(encoding="utf-8"))
+        if os.environ.get("MERIDIAN_API_ORIGIN"):
+            profile["origin"] = os.environ["MERIDIAN_API_ORIGIN"]
         verify_endpoints(apk, profile)
         for name in apk.namelist():
             if re.fullmatch(r"classes(?:\d+)?\.dex", name):

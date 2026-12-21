@@ -11,6 +11,6 @@ final class Enrollment {
   }
 
   static VpsStore support(Context context) throws Exception {
-    return new VpsStore(context, "");
+    return new VpsStore(context, AccountSession.supportDevice(context));
   }
 }

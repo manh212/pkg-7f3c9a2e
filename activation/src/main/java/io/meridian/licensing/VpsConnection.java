@@ -48,7 +48,7 @@ public final class VpsConnection {
     KeyStore store = KeyStore.getInstance("AndroidKeyStore");
     store.load(null);
     if (store.containsAlias(alias)) {
-      return new KeyPair(store.getCertificate(alias).getPublic(), (PrivateKey) store.getKey(alias, null));
+      return new KeyPair(store.getCertificate(alias).getPublicKey(), (PrivateKey) store.getKey(alias, null));
     }
     KeyPairGenerator gen = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, "AndroidKeyStore");
     gen.initialize(new KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN)

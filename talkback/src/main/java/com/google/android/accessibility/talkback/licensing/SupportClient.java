@@ -61,7 +61,7 @@ public final class SupportClient {
     LOCAL.execute(() -> {
       try {
         if (!ApkSignatureVerifier.isOfficial(app)) throw new IllegalStateException("Bản cài đặt chưa được xác thực.");
-        new SupportStore(app).add(draft);
+        new SupportStore(app).add(draft.put("vpsDevice", AccountSession.supportDevice(app)));
         schedule(app);
         MAIN.post(() -> callback.completed(true, "Đã lưu vào hàng chờ. Nội dung sẽ tự gửi khi có mạng."));
         WORKER.execute(() -> drain(app, () -> false));
@@ -108,6 +108,10 @@ public final class SupportClient {
           SENDING.add(id);
         }
         try {
+          if (!draft.has("vpsDevice") || !draft.getString("vpsDevice").equals(AccountSession.supportDevice(context))) {
+            store.failed(id, "Nội dung thuộc phiên trước. Hãy kiểm tra và gửi lại.");
+            continue;
+          }
           String log = draft.optString("logFile");
           SupportProtocol.publishUser(Enrollment.support(context), draft,
               log.isEmpty() ? null : store.logs().source(log), stopped);

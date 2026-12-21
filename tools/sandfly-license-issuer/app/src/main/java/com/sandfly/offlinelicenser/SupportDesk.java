@@ -139,7 +139,6 @@ final class SupportDesk {
         boolean isOwner = service.flag("admins/" + identity);
         JSONObject profile = isOwner ? new JSONObject() : service.get("supportStaff/" + identity);
         boolean staff = isOwner || profile.optBoolean("enabled");
-        new IssuerStore(activity).ownerUiCached(isOwner);
         owner = isOwner;
         String publicName = isOwner ? service.get("forumProfiles/" + identity)
             .optString("name", "Nhà phát triển") : "";
@@ -167,10 +166,7 @@ final class SupportDesk {
           });
         }
       } catch (Exception e) {
-        boolean cached = false;
-        try { cached = e instanceof java.io.IOException && new IssuerStore(activity).ownerUiCached(); }
-        catch (Exception ignored) {}
-        boolean allowed = cached;
+        boolean allowed = false;
         ui(() -> {
           loading = false; owner = allowed; resetActions();
           status.setText((uid.isEmpty() ? "" : "Mã thiết bị: " + uid + "\n") + error(e));

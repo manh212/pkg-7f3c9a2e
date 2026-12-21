@@ -31,6 +31,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  MERIDIAN_API_ORIGIN: ${{ vars.MERIDIAN_API_ORIGIN }}
   SANDFLY_CERT_SHA256: 7fde506fa8d1652fb21f1bc8f9fd98666f7a92187636340f4b95672d4068f3f8
 
 jobs:
@@ -89,11 +90,11 @@ jobs:
             --entrypoint com.sandfly.offlinelicenser.MainActivity \
             --entrypoint com.sandfly.offlinelicenser.SyncJobService \
             --entrypoint com.sandfly.offlinelicenser.BrowserConnectionService \
-            --member 'com.sandfly.offlinelicenser.MainActivity#authenticate' \
-            --member 'com.sandfly.offlinelicenser.MainActivity#createKey' \
+            --member 'com.sandfly.offlinelicenser.MainActivity#completeLogin' \
+            --member 'com.sandfly.offlinelicenser.MainActivity#continueFromClipboard' \
             --member 'com.sandfly.offlinelicenser.MainActivity#refresh' \
-            --member 'com.sandfly.offlinelicenser.MainActivity#pendingRequest' \
-            --member 'com.sandfly.offlinelicenser.MainActivity#issued' 2>&1 | tee "$RUNNER_TEMP/issuer-obfuscation.log"
+            --member 'com.sandfly.offlinelicenser.MainActivity#ownerAuthorized' \
+            --member 'com.sandfly.offlinelicenser.MainActivity#loginCompleting' 2>&1 | tee "$RUNNER_TEMP/issuer-obfuscation.log"
       - name: Verify stable APK signature
         if: github.event_name != 'pull_request'
         run: |

@@ -2,9 +2,16 @@ def profileSource = new File(activationDirectory, 'assets/meridian-service.json'
 def profileAssets = layout.buildDirectory.dir('generated/service-assets')
 def prepareServiceAssets = tasks.register('prepareServiceAssets') {
     inputs.file(profileSource)
+    inputs.property("serviceOrigin", providers.environmentVariable("MERIDIAN_API_ORIGIN").orElse(""))
     outputs.dir(profileAssets)
     doLast {
         def profile = new groovy.json.JsonSlurper().parse(profileSource)
+        def origin = System.getenv("MERIDIAN_API_ORIGIN")
+        if (origin) {
+            def uri = new URI(origin)
+            if (!uri.host || origin != "https://" + uri.host) throw new GradleException("Expected an HTTPS origin")
+            profile.origin = origin
+        }
         def bytes = groovy.json.JsonOutput.toJson(profile).getBytes('UTF-8')
         int seed = 137
         byte[] encoded = new byte[bytes.length]

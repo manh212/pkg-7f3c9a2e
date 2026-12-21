@@ -18,6 +18,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  MERIDIAN_API_ORIGIN: ${{ vars.MERIDIAN_API_ORIGIN }}
   # SHA-256 of Meridian's signing certificate. Published builds must be signed with it.
   SANDFLY_CERT_SHA256: 7fde506fa8d1652fb21f1bc8f9fd98666f7a92187636340f4b95672d4068f3f8
 
@@ -369,9 +370,9 @@ jobs:
               --entrypoint com.google.android.accessibility.talkback.licensing.OwnerChatActivity \
               --entrypoint com.google.android.accessibility.talkback.licensing.OwnerChatEntryPreference \
               --member 'com.google.android.accessibility.talkback.licensing.ActivationActivity#status' \
-              --member 'com.google.android.accessibility.talkback.licensing.ActivationActivity#request' \
-              --member 'com.google.android.accessibility.talkback.licensing.ActivationActivity#refresh' \
-              --member 'com.google.android.accessibility.talkback.licensing.ActivationActivity#addButton'
+              --member 'com.google.android.accessibility.talkback.licensing.ActivationActivity#submit' \
+              --member 'com.google.android.accessibility.talkback.licensing.ActivationActivity#pending' \
+              --member 'com.google.android.accessibility.talkback.licensing.ActivationActivity#button'
           done
           } 2>&1 | tee "$RUNNER_TEMP/activation-obfuscation.log"
 

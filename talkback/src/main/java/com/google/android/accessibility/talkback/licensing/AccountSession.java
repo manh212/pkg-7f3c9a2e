@@ -31,6 +31,9 @@ final class AccountSession {
   }
 
   static String device(Context context) { return prefs(context).getString("device", ""); }
+  static String supportDevice(Context context) {
+    return prefs(context).getBoolean("bound", false) ? device(context) : "";
+  }
   static String username(Context context) { return prefs(context).getString("username", ""); }
   static boolean active() { return bearer != null && SystemClock.elapsedRealtime() < deadline; }
   static String status() {
@@ -71,7 +74,9 @@ final class AccountSession {
         if (refresh && !deviceId.equals(assigned)) throw new IOException("Thiết bị không khớp.");
         bearer = null;
         deadline = 0;
-        if (!refresh && !prefs(app).edit().putString("device", assigned).putString("username", name).commit())
+        SharedPreferences.Editor editor = prefs(app).edit().putBoolean("bound", reply.optBoolean("bound", "active".equals(reply.optString("state"))));
+        if (!refresh) editor.putString("device", assigned).putString("username", name);
+        if (!editor.commit())
           throw new IOException("Không lưu được thiết bị.");
         if ("active".equals(reply.getString("state"))) {
           String token = reply.getString("access_token");
@@ -87,10 +92,10 @@ final class AccountSession {
         result = status();
       } catch (VpsStore.AuthenticationExpired e) {
         result = action.equals("session") ? "Cần đăng nhập lại." : "Tên đăng nhập hoặc mật khẩu chưa đúng.";
-        if (action.equals("session")) { bearer = null; state = result; }
+        if (action.equals("session")) { bearer = null; state = result; prefs(app).edit().putBoolean("bound", false).apply(); }
       } catch (VpsStore.PermissionDenied e) {
         result = "Tài khoản hoặc thiết bị bị chặn.";
-        if (action.equals("session")) { bearer = null; state = result; }
+        if (action.equals("session")) { bearer = null; state = result; prefs(app).edit().putBoolean("bound", false).apply(); }
       } catch (Exception e) {
         result = e.getClass() == IOException.class && e.getMessage() != null && e.getMessage().startsWith("Máy chủ HTTPS")
             ? "Chưa cấu hình HTTPS cho máy chủ." : e.getClass() == IOException.class &&
