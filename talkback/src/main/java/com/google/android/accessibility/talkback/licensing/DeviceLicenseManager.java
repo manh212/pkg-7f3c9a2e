@@ -56,10 +56,17 @@ public final class DeviceLicenseManager {
     if (!configured()) return false;
     int state = cachedIntegrityState;
     long now = SystemClock.elapsedRealtime();
-    if (state <= 0 || now < lastIntegrityElapsed || now - lastIntegrityElapsed >= INTEGRITY_REFRESH_MS) {
+    if (state == 0) {
+      Context app = context.getApplicationContext();
+      boolean ok = evaluateRuntimeIntegritySync(app != null ? app : context);
+      cachedIntegrityState = ok ? 1 : -1;
+      lastIntegrityElapsed = now;
+      return ok;
+    }
+    if (state < 0 || now < lastIntegrityElapsed || now - lastIntegrityElapsed >= INTEGRITY_REFRESH_MS) {
       scheduleIntegrityRefresh(context);
     }
-    return state >= 0;
+    return state == 1;
   }
 
   public static long integrityGateToken(Context context, long nonce) {

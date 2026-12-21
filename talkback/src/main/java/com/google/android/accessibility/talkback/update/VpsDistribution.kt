@@ -12,12 +12,13 @@ import java.security.GeneralSecurityException
 import java.util.Base64
 import org.json.JSONObject
 
-internal object VpsDistribution {
+object VpsDistribution {
   val ROOT = io.meridian.licensing.EndpointCodec.decode("HeDHooIqAGFcvJjk2D4WaFSzkOzTMioRPAzyla_JOFI8B-fAuJJ6WiQD5Q", 117)
   private const val MAX_ENVELOPE = 8 * 1024 * 1024
   private const val MAX_PAYLOAD = 4 * 1024 * 1024
   private val pinnedKey = Base64.getDecoder().decode("HoASgBV/drWoT04p3eZMsvRsPs+rhz09Ta6+XHY506c=")
   private val domain = "MERIDIAN-PUBLICATION-V1\n".toByteArray(Charsets.UTF_8)
+  private val sessionDomain = "MERIDIAN-ACCOUNT-SESSION-V1\n".toByteArray(Charsets.UTF_8)
   private val filePattern = Regex("[A-Za-z0-9._-]{1,160}")
   private val hashPattern = Regex("[a-f0-9]{64}")
   private val apkSelection = Regex(Regex.escape(ROOT) + "/file/meridian\\.apk#([1-9][0-9]{0,9})")
@@ -48,6 +49,55 @@ internal object VpsDistribution {
       throw IOException("Chữ ký bản kê không hợp lệ.", e)
     }
     return JSONObject(raw.toString(Charsets.UTF_8))
+  }
+
+  @JvmStatic
+  @Throws(IOException::class)
+  fun verifySessionProof(reply: JSONObject, expectedChallengeId: String, publicKey: ByteArray = pinnedKey) {
+    val cid = reply.optString("challenge_id", "")
+    if (cid != expectedChallengeId) throw IOException("Phiên xác thực không khớp yêu cầu.")
+    val sigB64 = reply.optString("session_signature", "")
+    if (sigB64.isEmpty()) throw IOException("Thiếu chữ ký phiên từ máy chủ.")
+    val signature = try {
+      Base64.getDecoder().decode(sigB64)
+    } catch (e: IllegalArgumentException) {
+      throw IOException("Chữ ký phiên không hợp lệ.", e)
+    }
+    if (signature.size != 64) throw IOException("Chữ ký phiên không hợp lệ.")
+    val expiresAt = if (reply.isNull("expires_at")) "null" else reply.getLong("expires_at").toString()
+    val sb = StringBuilder(256)
+    sb.append('{')
+    val hasToken = reply.has("access_token") && !reply.isNull("access_token")
+    if (hasToken) {
+      sb.append("\"access_token\":")
+      sb.append(JSONObject.quote(reply.getString("access_token")))
+      sb.append(',')
+    }
+    sb.append("\"account_id\":")
+    sb.append(JSONObject.quote(reply.getString("account_id")))
+    sb.append(",\"bound\":")
+    sb.append(reply.getBoolean("bound"))
+    sb.append(",\"challenge_id\":")
+    sb.append(JSONObject.quote(cid))
+    sb.append(",\"device_id\":")
+    sb.append(JSONObject.quote(reply.getString("device_id")))
+    sb.append(",\"device_limit\":")
+    sb.append(reply.getInt("device_limit"))
+    sb.append(",\"expires_at\":")
+    sb.append(expiresAt)
+    if (hasToken) {
+      sb.append(",\"expires_in\":")
+      sb.append(reply.getInt("expires_in"))
+    }
+    sb.append(",\"format\":1,\"state\":")
+    sb.append(JSONObject.quote(reply.getString("state")))
+    sb.append('}')
+    val raw = sb.toString().toByteArray(Charsets.UTF_8)
+    try {
+      Ed25519Verify(publicKey).verify(signature, sessionDomain + raw)
+    } catch (e: GeneralSecurityException) {
+      throw IOException("Chữ ký phiên không hợp lệ.", e)
+    }
   }
 
   fun artifact(payload: JSONObject, name: String): Artifact {

@@ -1,6 +1,7 @@
 package io.meridian.licensing;
 
 import android.content.Context;
+import android.os.Build;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import java.io.ByteArrayOutputStream;
@@ -16,6 +17,8 @@ import java.security.Signature;
 import java.security.spec.ECGenParameterSpec;
 import java.util.Base64;
 import javax.net.ssl.HttpsURLConnection;
+import java.security.cert.Certificate;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 public final class VpsConnection {
@@ -51,6 +54,17 @@ public final class VpsConnection {
       return new KeyPair(store.getCertificate(alias).getPublicKey(), (PrivateKey) store.getKey(alias, null));
     }
     KeyPairGenerator gen = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, "AndroidKeyStore");
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+      try {
+        gen.initialize(new KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN)
+            .setAlgorithmParameterSpec(new ECGenParameterSpec("secp256r1"))
+            .setDigests(KeyProperties.DIGEST_SHA256)
+            .setAttestationChallenge("meridian-device-key-v1".getBytes(StandardCharsets.UTF_8))
+            .build());
+        return gen.generateKeyPair();
+      } catch (Exception ignored) {
+      }
+    }
     gen.initialize(new KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN)
         .setAlgorithmParameterSpec(new ECGenParameterSpec("secp256r1"))
         .setDigests(KeyProperties.DIGEST_SHA256).build());
@@ -59,6 +73,27 @@ public final class VpsConnection {
 
   public String publicKey() {
     return Base64.getEncoder().encodeToString(keys.getPublic().getEncoded());
+  }
+
+  public JSONArray attestationChain() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return null;
+    try {
+      KeyStore store = KeyStore.getInstance("AndroidKeyStore");
+      store.load(null);
+      Certificate[] chain = store.getCertificateChain("meridian.account.device.v1");
+      if (chain == null || chain.length < 2 || chain.length > 6) return null;
+      JSONArray out = new JSONArray();
+      int total = 0;
+      for (Certificate cert : chain) {
+        String encoded = Base64.getEncoder().encodeToString(cert.getEncoded());
+        total += encoded.length();
+        if (total > 5500) return null;
+        out.put(encoded);
+      }
+      return out;
+    } catch (Exception ignored) {
+      return null;
+    }
   }
 
   private static String read(InputStream input, int limit) throws IOException {

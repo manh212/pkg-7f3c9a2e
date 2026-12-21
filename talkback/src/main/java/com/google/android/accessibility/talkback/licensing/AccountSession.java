@@ -7,6 +7,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.provider.Settings;
+import com.google.android.accessibility.talkback.update.VpsDistribution;
 import io.meridian.licensing.VpsConnection;
 import io.meridian.licensing.VpsStore;
 import java.io.IOException;
@@ -14,6 +15,7 @@ import java.util.Locale;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ExecutorService;
 import java.util.function.Consumer;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 public final class AccountSession {
@@ -67,9 +69,12 @@ public final class AccountSession {
         if (!refresh) {
           data.remove("action");
           data.put("password", password).put("label", Build.MODEL);
+          JSONArray chain = c.attestationChain();
+          if (chain != null) data.put("attestation_chain", chain);
         }
         long started = SystemClock.elapsedRealtime();
         JSONObject reply = c.post("accounts/" + action, data, null);
+        VpsDistribution.verifySessionProof(reply, challenge.getString("challenge_id"));
         String assigned = java.util.UUID.fromString(reply.getString("device_id")).toString();
         if (refresh && !deviceId.equals(assigned)) throw new IOException("Thiết bị không khớp.");
         bearer = null;
