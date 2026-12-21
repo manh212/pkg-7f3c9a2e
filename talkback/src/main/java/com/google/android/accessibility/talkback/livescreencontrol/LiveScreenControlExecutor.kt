@@ -20,6 +20,7 @@ import kotlin.math.abs
 
 internal class ToolSequence {
     private val generation = AtomicLong()
+    private val lastIsolation = AtomicLong(-1)
     private val seen = LinkedHashSet<String>()
 
     @Synchronized fun register(id: String): Long? {
@@ -29,6 +30,13 @@ internal class ToolSequence {
     }
 
     fun current(ticket: Long) = ticket == generation.get()
+    @Synchronized fun isolate(ticket: Long): Long? {
+        if (!current(ticket)) return null
+        return generation.incrementAndGet().also(lastIsolation::set)
+    }
+
+    fun superseded(ticket: Long): Boolean = ticket < lastIsolation.get()
+
     @Synchronized fun cancel() = generation.incrementAndGet()
 }
 
@@ -170,11 +178,15 @@ internal class LiveScreenControlExecutor(
     private val latestFrame: () -> SentScreenFrame?,
     private val requestFrame: (Boolean) -> Unit = {},
     private val onActionCompleted: () -> Unit = {},
+    private val onConfirmationShowing: () -> Unit = {},
     private val ocrTargetsProvider: (Int, Int, Long) -> List<NearbyTarget> = { _, _, _ -> emptyList() },
 ) {
     private data class MissedPoint(val x: Int, val y: Int, val display: Long)
 
     private val calls = ToolSequence()
+    private val confirmation = ImportantActionConfirmation()
+
+    fun awaitingConfirmation(): Boolean = confirmation.waiting()
     private val review = AtomicReference<FrameReview?>(null)
     private val active = AtomicBoolean(false)
     private val main = Handler(Looper.getMainLooper())
@@ -270,10 +282,10 @@ internal class LiveScreenControlExecutor(
         fun trace(step: String) = LiveControlTrace.event("call=$number +${now - received}ms $step")
         fun error(reason: String) = JSONObject()
             .put("ok", false)
-            .put("retry_allowed", true)
+            .put("retry_allowed", !reason.startsWith("confirmation_") && reason != "cancelled")
             .put("message", reason)
-        val ticket = calls.register(callId)
-        if (ticket == null) {
+        val registered = calls.register(callId)
+        if (registered == null) {
             trace(if (callId.isBlank()) "ignored missing_id" else "ignored duplicate_id")
             return
         }
@@ -291,10 +303,15 @@ internal class LiveScreenControlExecutor(
             respond(JSONObject().put("ok", true).put("message", "pending_actions_cancelled"))
             return
         }
+        if (confirmation.waiting()) {
+            respond(error("confirmation_pending"))
+            return
+        }
+        val ticket = AtomicLong(registered)
         val serial = runCatching(version).getOrNull()
         fun issue(): String? = when {
             closed.get() -> "closed"
-            !calls.current(ticket) -> "cancelled"
+            !calls.current(ticket.get()) -> if (calls.superseded(ticket.get())) "confirmation_superseded" else "cancelled"
             else -> runCatching {
                 val blocked = blockedBy()
                 if (blocked != null) blocked
@@ -326,11 +343,22 @@ internal class LiveScreenControlExecutor(
                         }
                         trace("executing $frameInfo")
                         val valid = { issue() == null }
-                        val dispatcher = LiveScreenTouchDispatcher(::trace, valid)
+                        val intent = ImportantAction.fromKey(args.optString("final_action"))
+                        val dispatcher = LiveScreenTouchDispatcher(::trace, valid, intent) { service, action, screen ->
+                            trace("confirmation requested category=${action.key}")
+                            val accepted = confirmation.ask(service, action, screen, valid, isolate = {
+                                val next = calls.isolate(ticket.get())
+                                if (next != null) ticket.set(next)
+                                next != null
+                            }, onShowing = onConfirmationShowing)
+                            trace("confirmation accepted=$accepted")
+                            accepted
+                        }
                         val outcome = executeNow(dispatcher, name, args, ::trace)
-                        if (!outcome.ok) {
+                        if (!outcome.ok || dispatcher.confirmationFailure != null) {
                             requestFrame(false)
-                            error(outcome.message)
+                            error(dispatcher.confirmationFailure ?: if (dispatcher.confirmationApproved)
+                                "confirmation_delivery_unverified" else outcome.message)
                         } else {
                             val completed = now
                             trace("delivered hints=${outcome.centers.size} targets=${outcome.nearbyTargets.size}")
@@ -362,7 +390,7 @@ internal class LiveScreenControlExecutor(
                             } else null
                             val noChange = visualChange == "no_change_detected" || visualChange == "no_fresh_frame"
                             val screenBlank = (after ?: before)?.isMostlyBlack() == true
-                            val repeatMissCount = if (isTapAction && noChange && tappedCoords != null && before != null) {
+                            val repeatMissCount = if (isTapAction && noChange && !dispatcher.confirmationApproved && tappedCoords != null && before != null) {
                                 val count = recordMiss(tappedCoords.first, tappedCoords.second, before.display)
                                 // Push a frame with the red MISS marker so Gemini sees exactly where it landed.
                                 requestFrame(true)
@@ -373,7 +401,8 @@ internal class LiveScreenControlExecutor(
                             }
                             val effectiveNearbyTargets =
                                 if (isTapAction && outcome.nearbyTargets.isEmpty() && tappedCoords != null && before != null) {
-                                    ocrTargetsProvider(tappedCoords.first, tappedCoords.second, before.display)
+                                    if (dispatcher.confirmationApproved) emptyList()
+                                    else ocrTargetsProvider(tappedCoords.first, tappedCoords.second, before.display)
                                 } else {
                                     outcome.nearbyTargets
                                 }
@@ -387,7 +416,14 @@ internal class LiveScreenControlExecutor(
                                 tappedCoords = tappedCoords,
                                 repeatMissCount = repeatMissCount,
                                 screenBlank = screenBlank,
-                            )
+                            ).apply {
+                                if (dispatcher.confirmationApproved) {
+                                    put("confirmation", "approved")
+                                    put("retry_allowed", false)
+                                    put("message", "The user approved this one action and it was delivered. " +
+                                        "Inspect the latest screen; never automatically retry this important action.")
+                                }
+                            }
                         }
                     }
                 } catch (_: InterruptedException) {
@@ -418,6 +454,8 @@ internal class LiveScreenControlExecutor(
     }
 
     fun cancelPending(reason: String) {
+        if (reason == "user_touch" && confirmation.visible()) return
+        confirmation.cancel()
         val currentReview = review.getAndSet(null)
         currentReview?.cancel()
         val hadWork = active.get() || worker.queue.isNotEmpty() || currentReview != null

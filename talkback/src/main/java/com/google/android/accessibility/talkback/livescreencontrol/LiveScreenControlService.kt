@@ -126,6 +126,8 @@ class LiveScreenControlService : Service() {
         else -> null
     }
 
+    private fun confirmationWaiting() = controlExecutor?.awaitingConfirmation() == true
+
     private fun allowed() = permitted() && inactivity.remaining(SystemClock.elapsedRealtime()) > 0
 
     @Volatile private var privacyHold = false
@@ -319,9 +321,9 @@ class LiveScreenControlService : Service() {
             mediaProjection = projection,
             drawCoordinateGrid = false,
             logger = logger,
-            canShare = { online && !privacyHold && allowed() },
+            canShare = { online && !privacyHold && !confirmationWaiting() && allowed() },
             onFrame = { jpeg, force ->
-                if (!online || privacyHold || !allowed()) false else {
+                if (!online || privacyHold || confirmationWaiting() || !allowed()) false else {
                     val status = bidiClient?.sendVideoFrame(jpeg, force)?.name ?: "OFFLINE"
                     stats.frame(status)
                     status == "SENT"
@@ -351,7 +353,7 @@ class LiveScreenControlService : Service() {
         capture.onSent = { frame ->
             inactivity.screenReady(SystemClock.elapsedRealtime())
             if (options.actions) controlExecutor?.observe(frame)
-            if (options.actions && online && !privacyHold && !stopping.get()) {
+            if (options.actions && online && !privacyHold && !confirmationWaiting() && !stopping.get()) {
                 val (dw, dh, _) = ScreenFrameCapture.resolveRealDisplayMetrics(this)
                 val hasNativeUi = runCatching {
                     NativeUiInspector.hasNativeAccessibilityTargets(owner?.rootInActiveWindow, dw, dh)
@@ -362,7 +364,7 @@ class LiveScreenControlService : Service() {
                     hasNativeUi = hasNativeUi,
                     copyRawBitmap = capture::copyLatestRawBitmap,
                 ) { targets, contextText ->
-                    if (options.actions && online && !privacyHold && !stopping.get()) {
+                    if (options.actions && online && !privacyHold && !confirmationWaiting() && !stopping.get()) {
                         val status = bidiClient?.sendSilentContext(contextText)?.name ?: "OFFLINE"
                         LiveControlTrace.event("silent_ocr sent status=$status targets=${targets.size}")
                     }
@@ -377,6 +379,11 @@ class LiveScreenControlService : Service() {
             requestFrame = { redrawOverlay -> frameCapture?.requestImmediateFrame(redrawOverlay) },
             onActionCompleted = {
                 inactivity.active(SystemClock.elapsedRealtime())
+            },
+            onConfirmationShowing = {
+                outputPlayer?.interrupt()
+                transcript.setLength(0)
+                silentOcr?.invalidate()
             },
             ocrTargetsProvider = { x, y, ver -> ocrScanner.nearbyTargetsFor(x, y, ver) },
         )
@@ -448,7 +455,7 @@ class LiveScreenControlService : Service() {
         capture = SessionAudio(this, reference,
             onReady = { LiveControlTrace.event("audio mic_ready") },
             onSpeech = { now ->
-                if (inputs === capture && options.microphone && !privacyHold && online) {
+                if (inputs === capture && options.microphone && !privacyHold && !confirmationWaiting() && online) {
                     inactivity.heard(now)
                     if (options.actions) {
                         lastLocalSpeech = now
@@ -457,7 +464,7 @@ class LiveScreenControlService : Service() {
                 }
             },
             send = { pcm ->
-                if (inputs === capture && options.microphone && online && !stopping.get() && !privacyHold) {
+                if (inputs === capture && options.microphone && online && !stopping.get() && !privacyHold && !confirmationWaiting()) {
                     stats.input(bidiClient?.sendAudioChunk(pcm)?.name ?: "OFFLINE")
                 }
             },
@@ -541,7 +548,16 @@ class LiveScreenControlService : Service() {
                     val allowFollowUp = !result.optBoolean("ok", true) ||
                         result.optString("visual_change") in setOf("no_change_detected", "no_fresh_frame") ||
                         name == ScreenControlProtocol.TOOL_TYPE_TEXT
-                    commandGate.onToolFinished(allowFollowUp, SystemClock.elapsedRealtime())
+                    val reason = result.optString("message")
+                    if (reason == "confirmation_pending" || reason == "confirmation_superseded") {
+                        commandGate.onToolDiscarded()
+                    } else if (!result.optBoolean("ok") && !result.optBoolean("retry_allowed", true)) {
+                        lastLocalSpeech = -10000L
+                        commandGate.reset()
+                    } else {
+                        commandGate.onToolFinished(allowFollowUp && result.optBoolean("retry_allowed", true),
+                            SystemClock.elapsedRealtime())
+                    }
                     if (!stopping.get() && online) {
                         val status = bidiClient?.sendToolResponse(callId, name, result)?.name ?: "OFFLINE"
                         LiveControlTrace.event("call=$number response status=$status result=$result")
@@ -588,11 +604,13 @@ class LiveScreenControlService : Service() {
                 override fun onUserSpeech(text: String) {
                     val now = SystemClock.elapsedRealtime()
                     inactivity.active(now)
-                    if (text.isNotBlank() && options.actions && now - lastLocalSpeech in 0..2500L && !privacyHold) commandGate.onUserSpeech(now)
+                    if (text.isNotBlank() && options.actions && now - lastLocalSpeech in 0..2500L && !privacyHold && !confirmationWaiting()) commandGate.onUserSpeech(now)
                     stats.userSpeech(text, privacyHold)
                     frameCapture?.requestImmediateFrame()
                 }
-                override fun onAudio(pcm24kMono: ByteArray) = handleAudio(pcm24kMono)
+                override fun onAudio(pcm24kMono: ByteArray) {
+                    if (!confirmationWaiting()) handleAudio(pcm24kMono)
+                }
                 override fun onTranscript(text: String) {
                     stats.modelText(text)
                     if (!profile.gemini && transcript.length < 6000) transcript.append(text)
@@ -605,7 +623,7 @@ class LiveScreenControlService : Service() {
                         val text = transcript.toString().trim()
                         transcript.setLength(0)
                         if (text.isNotBlank()) mainHandler.post {
-                            if (online && !privacyHold && !stopping.get()) LiveRecognition.speak(text, false)
+                            if (online && !privacyHold && !confirmationWaiting() && !stopping.get()) LiveRecognition.speak(text, false)
                         }
                     }
                     stats.summary("response_end")

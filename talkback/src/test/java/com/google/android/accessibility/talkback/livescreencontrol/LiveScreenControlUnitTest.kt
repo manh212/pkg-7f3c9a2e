@@ -18,6 +18,70 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LiveScreenControlUnitTest {
+    @Test fun importantActionsDoNotInterruptPreparation() {
+        fun classify(label: String, vararg screen: String, suggested: ImportantAction? = null) =
+            ImportantActionPolicy.classify(ActionEvidence(labels = listOf(label), screen = screen.toList()), suggested)
+
+        assertEquals(null, classify("Chuyển tiền", "Số dư", "Lịch sử giao dịch"))
+        assertEquals(null, classify("Chuyển tiền", "Số tiền", "Người nhận"))
+        assertEquals(null, classify("Chuyển tiền", "Số dư", suggested = ImportantAction.PAYMENT))
+        assertEquals(null, classify("Tiếp tục", "Số tiền", "Người nhận", suggested = ImportantAction.PAYMENT))
+        assertEquals(null, classify("Đặt xe", "Điểm đón", "Điểm đến"))
+        assertEquals(null, classify("Gửi tin nhắn", "Danh bạ"))
+        assertEquals(null, classify("Cài đặt", "Màn hình chính"))
+        assertEquals(null, classify("Xác nhận", "Chọn ngôn ngữ"))
+        assertEquals(null, classify("Thêm vào giỏ hàng", "Tổng cộng"))
+        assertEquals(null, classify("Xóa", "Danh sách tệp"))
+        assertEquals(null, classify("Khôi phục cài đặt gốc", "Cài đặt hệ thống"))
+        assertEquals(null, classify("Chia sẻ", "Tìm kiếm"))
+        assertEquals(null, ImportantActionPolicy.classify(
+            ActionEvidence(labels = listOf("Số tiền"), editable = true), ImportantAction.PAYMENT))
+    }
+
+    @Test fun importantActionsRecognizeActualFinalControls() {
+        fun classify(label: String, vararg screen: String, suggested: ImportantAction? = null) =
+            ImportantActionPolicy.classify(ActionEvidence(labels = listOf(label), screen = screen.toList()), suggested)
+
+        assertEquals(ImportantAction.PAYMENT, classify("Chuyển tiền", "Xác nhận giao dịch", "Số tiền", "Người nhận"))
+        assertEquals(ImportantAction.PAYMENT, classify("Xác nhận", "Kiểm tra lại", "Số tiền", "Người nhận"))
+        assertEquals(ImportantAction.PAYMENT, classify("Pay now", "Order summary", "Payment method", "Order total"))
+        assertEquals(ImportantAction.ORDER, classify("Đặt xe", "Điểm đón", "Điểm đến", "Giá cước"))
+        assertEquals(ImportantAction.ORDER, classify("Đặt hàng", "Địa chỉ giao hàng", "Tổng đơn hàng"))
+        assertEquals(ImportantAction.MESSAGE, ImportantActionPolicy.classify(
+            ActionEvidence(labels = listOf("Gửi"), draft = true)))
+        assertEquals(ImportantAction.MESSAGE, ImportantActionPolicy.classify(
+            ActionEvidence(resourceId = "app:id/send_button", draft = true)))
+        assertEquals(ImportantAction.MESSAGE, ImportantActionPolicy.classify(
+            ActionEvidence(keyboardSubmit = true, draft = true), ImportantAction.MESSAGE))
+        assertEquals(ImportantAction.PERMISSION, ImportantActionPolicy.classify(ActionEvidence(
+            labels = listOf("Chỉ lần này"), packageName = "com.google.android.permissioncontroller")))
+        assertEquals(ImportantAction.DELETE, classify("Xóa", "Bạn có chắc", "Không thể hoàn tác"))
+        assertEquals(ImportantAction.ACCOUNT, classify("Xác nhận", "Đổi mật khẩu", suggested = ImportantAction.ACCOUNT))
+        assertEquals(ImportantAction.AGREEMENT, classify("Đồng ý", "Điều khoản sử dụng"))
+        assertEquals(ImportantAction.INSTALL, classify("Cài đặt", "Bạn có muốn cài đặt ứng dụng này"))
+        assertEquals(ImportantAction.PUBLISH, classify("Đăng", "Tạo bài viết", suggested = ImportantAction.PUBLISH))
+        assertEquals(ImportantAction.CALL, classify("Gọi", suggested = ImportantAction.CALL))
+        assertEquals(ImportantAction.PAYMENT, ImportantActionPolicy.classify(
+            ActionEvidence(labels = listOf("Vuốt để xác nhận chuyển tiền"), swipe = true,
+                screen = listOf("Số tiền", "Người nhận")), ImportantAction.PAYMENT))
+        assertEquals(null, ImportantActionPolicy.classify(
+            ActionEvidence(labels = listOf("Số tiền"), swipe = true, screen = listOf("Xác nhận giao dịch"))))
+    }
+
+    @Test fun confirmationIsolationInvalidatesQueuedActionsButPreservesTheApprovedCall() {
+        val sequence = ToolSequence()
+        val original = requireNotNull(sequence.register("final"))
+        val queued = requireNotNull(sequence.register("queued"))
+        val isolated = requireNotNull(sequence.isolate(original))
+        assertFalse(sequence.current(queued))
+        assertTrue(sequence.superseded(queued))
+        assertTrue(sequence.current(isolated))
+        assertFalse(sequence.superseded(isolated))
+        assertEquals(null, sequence.isolate(queued))
+        sequence.cancel()
+        assertFalse(sequence.current(isolated))
+    }
+
     @Test fun classifyLiveSetupFailuresWithoutTreatingEveryPolicyCloseAsABadKey() {
         assertEquals(LiveFailure.KEY, LiveFailure.classify(1008, "API_KEY_INVALID"))
         assertEquals(LiveFailure.ACCESS, LiveFailure.classify(403, "Forbidden"))

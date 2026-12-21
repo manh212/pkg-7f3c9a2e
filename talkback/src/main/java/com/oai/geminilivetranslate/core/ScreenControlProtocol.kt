@@ -14,11 +14,11 @@ object ScreenControlProtocol {
 
     private val actions = listOf("home", "back", "recents", "notifications", "enter", "cancel")
     private val functions = listOf(
-        Function(TOOL_TAP, "Tap the center of the requested icon, button, or game control on the latest screen.", "x y", "label"),
-        Function(TOOL_SYSTEM_ACTION, "Use for Android navigation (home, back, recents, notifications), keyboard submit (enter), or to cancel pending actions.", "action"),
-        Function(TOOL_SWIPE, "Scroll, swipe, or drag with one finger from (x1,y1) to (x2,y2).", "x1 y1 x2 y2", "duration_ms"),
-        Function(TOOL_LONG_PRESS, "Touch and hold the target center.", "x y", "duration_ms"),
-        Function(TOOL_TYPE_TEXT, "Enter text in the focused field or supply both coordinates of a visible field. Set submit=true to trigger keyboard Search/Enter/Go immediately.", "text", "x y submit"),
+        Function(TOOL_TAP, "Tap the center of the requested icon, button, or game control on the latest screen.", "x y", "label final_action"),
+        Function(TOOL_SYSTEM_ACTION, "Use for Android navigation (home, back, recents, notifications), keyboard submit (enter), or to cancel pending actions.", "action", "final_action"),
+        Function(TOOL_SWIPE, "Scroll, swipe, or drag with one finger from (x1,y1) to (x2,y2).", "x1 y1 x2 y2", "duration_ms final_action"),
+        Function(TOOL_LONG_PRESS, "Touch and hold the target center.", "x y", "duration_ms final_action"),
+        Function(TOOL_TYPE_TEXT, "Enter text in the focused field or supply both coordinates of a visible field. Set submit=true to trigger keyboard Search/Enter/Go immediately.", "text", "x y submit final_action"),
         Function(TOOL_TWO_FINGER_SWIPE, "Swipe two fingers along the midpoint path.",
             "x1 y1 x2 y2", "finger_spacing duration_ms"),
         Function(TOOL_PINCH_ZOOM, "Pinch at (cx,cy). Spread to zoom in.",
@@ -46,6 +46,7 @@ object ScreenControlProtocol {
         "text" to "Text requested by the user.",
         "submit" to "Set true to submit or search immediately after typing without tapping the virtual keyboard.",
         "action" to "Android system action, enter, or cancel.",
+        "final_action" to "Only when this action itself commits an important consequence (not opening a page, preparing a transaction, typing drafts, adding to cart, or going to a review screen). Use payment, message, publish, order, permission, install, delete, account, agreement or call. Omit for ordinary steps. Meridian shows its own confirmation.",
     )
 
     private class Function(
@@ -61,13 +62,17 @@ object ScreenControlProtocol {
             val properties = JSONObject()
             for (key in keys) {
                 val type = when (key) {
-                    "label", "action", "text" -> "STRING"
+                    "label", "action", "text", "final_action" -> "STRING"
                     "submit" -> "BOOLEAN"
                     else -> "INTEGER"
                 }
                 val field = JSONObject().put("type", type)
                     .put("description", parameterDescriptions.getValue(key))
                 if (key == "action") field.put("enum", JSONArray(actions))
+                if (key == "final_action") field.put("enum", JSONArray(listOf(
+                    "payment", "message", "publish", "order", "permission", "install",
+                    "delete", "account", "agreement", "call",
+                )))
                 properties.put(key, field)
             }
             val parameters = JSONObject()
@@ -105,7 +110,8 @@ object ScreenControlProtocol {
             - Khi người dùng ra lệnh rõ ràng (bấm, mở, đóng, vuốt, cuộn, giữ, gõ, tìm, quay lại, về màn hình chính, thao tác trong game): gọi công cụ NGAY LẬP TỨC, không do dự hay hỏi lại; chỉ nói xác nhận rất ngắn kèm theo lệnh gọi đầu tiên, không nói thay cho việc gọi công cụ.
             - Coi yêu cầu lịch sự, lệnh ngắn và lệnh chơi game là lệnh gọi công cụ ngay. Nếu người dùng chỉ hỏi thông tin thuần túy, chỉ trả lời ngắn gọn mà không gọi công cụ.
             - Khi người dùng nói "dừng", gọi ngay system_action với action="cancel".
-            - Nếu thao tác dẫn đến thanh toán, mua hàng hoặc xóa dữ liệu quan trọng mà người dùng chưa yêu cầu rõ, dừng lại đọc rõ hộp thoại và hỏi xác nhận trước.
+            - Chỉ ở bước bấm cuối cùng thực sự gửi tin nhắn/thư, đăng/bình luận/chia sẻ, đặt hàng/xe/vé, thanh toán/chuyển tiền, gọi điện, đổi quyền, cài/gỡ ứng dụng, xóa dữ liệu, thay đổi tài khoản/bảo mật, đồng ý điều khoản hoặc đăng ký dịch vụ, truyền final_action tương ứng vào công cụ. Làm bình thường mọi bước chuẩn bị: mở mục Chuyển tiền, chọn người nhận, nhập số tiền, tới trang kiểm tra giao dịch, soạn tin, tìm sản phẩm, thêm vào giỏ, chọn điểm đón và điểm đến. Không dùng final_action cho các bước đó, kể cả nút có chữ Chuyển tiền, Đặt xe hay Xác nhận nhưng chỉ mở trang kế tiếp.
+            - Meridian tự hiển thị hộp thoại xác nhận tại bước thực hiện cuối cùng, kể cả khi người dùng đã yêu cầu rõ. Chờ kết quả công cụ; chỉ lúc hộp thoại này xuất hiện mới hướng dẫn người dùng chọn Xác nhận hoặc Hủy. Không được tự chọn nút của Meridian, gọi công cụ khác khi đang chờ, hoặc thay thế xác nhận bằng lời nói. Nếu kết quả confirmation_pending hoặc confirmation_superseded thì chờ thao tác đang xác nhận và bỏ các thao tác cũ, nếu confirmation_cancelled, confirmation_state_changed, confirmation_delivery_unverified hoặc retry_allowed=false cùng lỗi thì báo chưa thực hiện được, dừng chuỗi thao tác và chờ lệnh mới. Nếu confirmation=approved, không tự bấm lại hành động quan trọng vừa được duyệt; kiểm tra màn hình tiếp theo.
 
             Cần đọc những gì:
             - Đọc ngay màn hình đầu tiên ngay khi xuất hiện mà không chờ hỏi.

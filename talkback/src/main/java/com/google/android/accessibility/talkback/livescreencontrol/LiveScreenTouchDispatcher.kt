@@ -30,6 +30,8 @@ internal data class NearbyTarget(
 internal class LiveScreenTouchDispatcher(
     private val trace: (String) -> Unit,
     private val valid: () -> Boolean,
+    private val suggested: ImportantAction? = null,
+    private val confirm: (TalkBackService, ImportantAction, ActionScreen) -> Boolean = { _, _, _ -> false },
 ) {
     private val naturalSwipe = true
     private fun windowId(): Int? = runCatching {
@@ -56,6 +58,55 @@ internal class LiveScreenTouchDispatcher(
     )
 
     private val mainHandler = Handler(Looper.getMainLooper())
+    private var confirmedScreen: (() -> Boolean)? = null
+    var confirmationApproved = false
+        private set
+    var confirmationFailure: String? = null
+        private set
+
+    private fun authorize(
+        service: TalkBackService,
+        x: Int? = null,
+        y: Int? = null,
+        keyboard: Boolean = false,
+        swipe: Boolean = false,
+        useSuggestion: Boolean = true,
+    ): Boolean {
+        val intent = suggested.takeIf { useSuggestion }
+        val capture = { ActionScreenInspector.capture(service, x, y, keyboard, swipe) }
+        val screen = capture()
+        val action = ImportantActionPolicy.classify(screen?.evidence ?: ActionEvidence(
+            keyboardSubmit = keyboard, swipe = swipe,
+        ), intent) ?: return true
+        if (screen == null) {
+            confirmationFailure = "confirmation_state_changed"
+            return false
+        }
+        if (!confirm(service, action, screen)) {
+            confirmationFailure = "confirmation_cancelled"
+            return false
+        }
+        confirmationApproved = true
+        val recheck = { valid() && capture()?.let(screen::matches) == true }
+        val end = SystemClock.elapsedRealtime() + 1200L
+        while (valid() && SystemClock.elapsedRealtime() < end) {
+            if (recheck()) {
+                confirmedScreen = recheck
+                return true
+            }
+            Thread.sleep(40)
+        }
+        confirmationFailure = "confirmation_state_changed"
+        return false
+    }
+
+    private fun checkConfirmedScreen(): Boolean {
+        val check = confirmedScreen ?: return true
+        confirmedScreen = null
+        if (check()) return true
+        confirmationFailure = "confirmation_state_changed"
+        return false
+    }
 
     private fun activeService(): TalkBackService? = TalkBackService.getInstance()
 
@@ -154,7 +205,7 @@ internal class LiveScreenTouchDispatcher(
         }
     }
 
-    fun tapNormalized(xNorm: Int?, yNorm: Int?, label: String? = null): ActionResult {
+    fun tapNormalized(xNorm: Int?, yNorm: Int?, label: String? = null, useSuggestion: Boolean = true): ActionResult {
         val service = activeService() ?: return ActionResult(false, "Service stopped")
         if (!valid()) return ActionResult(false, "cancelled")
         if (xNorm == null || yNorm == null) return ActionResult(false, "Missing coordinates")
@@ -207,8 +258,10 @@ internal class LiveScreenTouchDispatcher(
         val labelTag = label?.takeIf { it.isNotBlank() }?.let { " label=$it" }.orEmpty()
         val hitTag = tappedElement?.let { " hit=$it" }.orEmpty()
         trace("tap norm=$effXNorm,$effYNorm px=$x,$y display=${w}x$h clickable=$insideControl nearby=${nearbyTargets.size}$hitTag$labelTag")
+        if (!authorize(service, x, y, useSuggestion = useSuggestion))
+            return ActionResult(false, confirmationFailure ?: "cancelled")
         val ok = dispatchTapPixels(service, x.toFloat(), y.toFloat(), TAP_DURATION_MS)
-        if (!ok && isInImeActionKeyArea(service, x, y)) {
+        if (!ok && !confirmationApproved && isInImeActionKeyArea(service, x, y)) {
             val imeOk = performImeEnterOnFocused(service)
             trace("ime_tap_fallback accepted=$imeOk")
             if (imeOk) {
@@ -228,6 +281,8 @@ internal class LiveScreenTouchDispatcher(
         val py = normToPixel(yNorm, h).toFloat()
         val safeDuration = durationMs.coerceIn(300L, 3_000L)
         trace("hold norm=$xNorm,$yNorm px=${px.toInt()},${py.toInt()} durationMs=$safeDuration display=${w}x$h")
+        if (!authorize(service, px.toInt(), py.toInt()))
+            return ActionResult(false, confirmationFailure ?: "cancelled")
         val ok = dispatchTapPixels(service, px, py, safeDuration)
         return if (ok) {
             ActionResult(true, "Long press delivered")
@@ -254,6 +309,8 @@ internal class LiveScreenTouchDispatcher(
         val safeDuration = durationMs.coerceIn(80L, 2_000L)
 
         trace("swipe norm=$x1Norm,$y1Norm->$x2Norm,$y2Norm px=$x1,$y1->$x2,$y2 durationMs=$safeDuration display=${w}x$h")
+        if (!authorize(service, x1.toInt(), y1.toInt(), swipe = true))
+            return ActionResult(false, confirmationFailure ?: "cancelled")
         val path = buildSwipePath(x1, y1, x2, y2, w, h, naturalSwipe)
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0L, safeDuration))
@@ -279,7 +336,7 @@ internal class LiveScreenTouchDispatcher(
             val alreadyFocused = focused != null && focused.isEditable && focused.isFocused &&
                 Rect().also { focused.getBoundsInScreen(it) }.contains(x, y)
             if (!alreadyFocused) {
-                val clicked = tapNormalized(xNorm, yNorm)
+                val clicked = tapNormalized(xNorm, yNorm, useSuggestion = false)
                 if (!clicked.ok) return clicked
             } else trace("set_text focus_already_at_point")
         }
@@ -301,6 +358,9 @@ internal class LiveScreenTouchDispatcher(
                 if (ok && submit) {
                     submitted = performImeEnter(service, target)
                 }
+                confirmationFailure?.let { return ActionResult(false, it) }
+                if (submit && confirmationApproved && !submitted)
+                    return ActionResult(false, "confirmation_delivery_unverified")
                 trace("set_text accepted=$ok submit=$submit submitted=$submitted password=${target.isPassword}")
                 val msg = when {
                     !ok -> "Field rejected text"
@@ -364,12 +424,15 @@ internal class LiveScreenTouchDispatcher(
 
     private fun performImeEnter(service: TalkBackService, node: AccessibilityNodeInfo): Boolean {
         if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) return false
+        if (!authorize(service, keyboard = true)) return false
+        if (!valid() || !checkConfirmedScreen()) return false
         return runCatching {
-            node.refresh()
+            if (!node.refresh() || !node.isFocused || !node.isEditable) return@runCatching false
             val imeId = AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id
             if (node.performAction(imeId)) return@runCatching true
+            if (confirmationApproved) return@runCatching false
             val refocused = service.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
-            refocused != null && refocused.refresh() && refocused.performAction(imeId)
+            refocused != null && refocused == node && refocused.refresh() && valid() && refocused.performAction(imeId)
         }.getOrDefault(false)
     }
 
@@ -470,7 +533,7 @@ internal class LiveScreenTouchDispatcher(
 
         val expired = AtomicBoolean()
         mainHandler.post {
-            if (expired.get() || !runCatching { valid() }.getOrDefault(false)) {
+            if (expired.get() || !runCatching { valid() && checkConfirmedScreen() }.getOrDefault(false)) {
                 trace("touch skipped expired_or_cancelled")
                 latch.countDown()
                 return@post

@@ -86,6 +86,10 @@ internal class UserCommandGate(
         }
     }
 
+    @Synchronized fun onToolDiscarded() {
+        inFlightTools = (inFlightTools - 1).coerceAtLeast(0)
+    }
+
     @Synchronized fun onTurnComplete(now: Long) {
         if (inFlightTools == 0 && now >= followUpUntil) {
             armed = false
