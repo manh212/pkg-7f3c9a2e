@@ -36,8 +36,6 @@ import com.google.android.accessibility.talkback.monitor.FullScreenMonitor;
 import com.google.android.accessibility.talkback.monitor.FullScreenMonitorSettingsFragment;
 import com.google.android.accessibility.talkback.notifications.NotificationAppFragment;
 import com.google.android.accessibility.talkback.notifications.NotificationAppsFragment;
-import com.google.android.accessibility.talkback.notifications.NotificationAppsWordsFragment;
-import com.google.android.accessibility.talkback.notifications.NotificationAutomationMonitorFragment;
 import com.google.android.accessibility.talkback.notifications.NotificationHistoryFragment;
 import com.google.android.accessibility.talkback.notifications.NotificationListSettingsFragment;
 import com.google.android.accessibility.talkback.notifications.NotificationReadingFragment;
@@ -199,7 +197,6 @@ public final class QuickActionSections {
         Section.NOTIFICATIONS,
         NotificationsFragment.class,
         NotificationReadingFragment.class,
-        NotificationAppsWordsFragment.class,
         NotificationAppsFragment.class,
         NotificationAppFragment.class,
         NotificationWordsFragment.class,
@@ -212,8 +209,7 @@ public final class QuickActionSections {
         NotificationSummaryHistoryFragment.class,
         NotificationSchedulesFragment.class,
         NotificationHistoryFragment.class,
-        NotificationListSettingsFragment.class,
-        NotificationAutomationMonitorFragment.class);
+        NotificationListSettingsFragment.class);
     map(
         Section.TYPING,
         TypingGroupFragment.class,

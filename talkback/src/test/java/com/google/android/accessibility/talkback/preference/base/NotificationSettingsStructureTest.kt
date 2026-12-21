@@ -68,18 +68,6 @@ class NotificationSettingsStructureTest {
   }
 
   @Test
-  fun appsAndWordsGroup_holdsTheAppsAndWordsScreens() {
-    assertEquals(
-      listOf(
-        "pref_notification_apps_screen" to "NotificationAppsFragment",
-        "pref_notification_words_screen" to "NotificationWordsFragment",
-      ),
-      rowsOf(R.xml.notification_group_apps_words_preferences)
-        .map { it.first to it.second?.substringAfterLast('.') },
-    )
-  }
-
-  @Test
   fun skipAndFilterGroup_holdsThirteenRowsInThreeCategories() {
     val rows = rowsOf(R.xml.notification_group_skip_filter_preferences).map { it.first }
 
@@ -135,17 +123,6 @@ class NotificationSettingsStructureTest {
   }
 
   @Test
-  fun automationAndMonitorGroup_holdsOnlyFullScreenMonitor() {
-    assertEquals(
-      listOf(
-        "pref_full_screen_monitor" to "FullScreenMonitorSettingsFragment",
-      ),
-      rowsOf(R.xml.notification_group_automation_monitor_preferences)
-        .map { it.first to it.second?.substringAfterLast('.') },
-    )
-  }
-
-  @Test
   fun stopScreen_linksToTheVolumeKeySettings() {
     val rows = rowsOf(R.xml.notification_stop_preferences)
 
@@ -165,7 +142,7 @@ class NotificationSettingsStructureTest {
     )
     val link = rows.first { it.first == "pref_notification_stop_volume_keys_screen" }
     assertEquals(
-      "InputSettingsFragment",
+      "InputVolumeKeysSettingsFragment",
       link.second?.substringAfterLast('.'),
     )
     assertEquals(

@@ -9,7 +9,7 @@
         android:defaultValue="true"
         android:key="pref_notification_separate_digits"
         android:title="@string/notification_separate_digits_title" />
-    <ListPreference
+    <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
         android:defaultValue="4"
         android:dependency="pref_notification_separate_digits"
         android:key="pref_notification_min_digits"
@@ -21,17 +21,17 @@
         android:title="@string/notification_skip_empty_title" />
   </com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory>
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory android:title="@string/notification_category_length">
-    <ListPreference
+    <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
         android:defaultValue="0"
         android:key="pref_notification_max_words"
         android:summary="%s"
         android:title="@string/notification_max_words_title" />
-    <ListPreference
+    <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
         android:defaultValue="0"
         android:key="pref_notification_max_sentences"
         android:summary="%s"
         android:title="@string/notification_max_sentences_title" />
-    <ListPreference
+    <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
         android:defaultValue="0"
         android:key="pref_notification_max_characters"
         android:summary="%s"

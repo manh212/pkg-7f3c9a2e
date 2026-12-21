@@ -363,14 +363,6 @@ class NotificationListSettingsFragment :
   override fun getTitle(): CharSequence = getText(R.string.title_pref_notification_list_settings)
 }
 
-class NotificationAutomationFragment :
-  NotificationXmlFragment(R.xml.notification_automation_preferences, R.string.notification_automation_title) {
-  override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
-    super.onCreatePreferences(savedInstanceState, rootKey)
-    NotificationSettingsEntries.setUpPreferences(this)
-  }
-}
-
 class NotificationWhenFragment :
   NotificationXmlFragment(R.xml.notification_when_preferences, R.string.notification_when_title)
 
@@ -395,11 +387,6 @@ class NotificationSchedulesFragment :
   }
 }
 
-class NotificationAppsWordsFragment :
-  TalkbackBaseFragment(R.xml.notification_group_apps_words_preferences) {
-  override fun getTitle(): CharSequence = getText(R.string.notification_group_apps_words_title)
-}
-
 class NotificationSkipFilterFragment :
   NotificationXmlFragment(R.xml.notification_group_skip_filter_preferences, R.string.notification_group_skip_filter_title)
 
@@ -411,11 +398,6 @@ class NotificationWhenStopFragment :
 class NotificationSummaryHistoryFragment :
   TalkbackBaseFragment(R.xml.notification_group_summary_history_preferences) {
   override fun getTitle(): CharSequence = getText(R.string.notification_group_summary_history_title)
-}
-
-class NotificationAutomationMonitorFragment :
-  TalkbackBaseFragment(R.xml.notification_group_automation_monitor_preferences) {
-  override fun getTitle(): CharSequence = getText(R.string.notification_group_automation_monitor_title)
 }
 
 class NotificationAdvancedFragment :
