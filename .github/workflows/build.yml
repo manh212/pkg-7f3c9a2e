@@ -46,6 +46,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      id-token: write
     outputs:
       application: ${{ steps.selection.outputs.application }}
       validation: ${{ steps.selection.outputs.validation }}
@@ -129,6 +130,8 @@ jobs:
         with:
           repository: manh212/meridian-data
           ref: c85eea3f9366ea8d9faebb2714339fa9af237a60
+          token: ${{ secrets.MERIDIAN_CROSS_REPO_READ_TOKEN || secrets.DATA_REPO_TOKEN || github.token }}
+          persist-credentials: false
           path: assistant-runtime
           sparse-checkout: feature-modules/meridian_assistant/src/main/java/com/google/android/accessibility/talkback/plugins/runtime
 

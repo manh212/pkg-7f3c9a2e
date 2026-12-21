@@ -5,9 +5,10 @@ import os
 from pathlib import Path
 import re
 import ssl
+import sys
 import tempfile
 import time
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, build_opener, HTTPRedirectHandler, HTTPSHandler, ProxyHandler
 from zipfile import ZipFile, ZIP_STORED
@@ -35,14 +36,23 @@ def ready():
         return False
     try:
         with OPENER.open(BASE+"/ready",timeout=15) as response:
-            return response.status==200 and json.loads(response.read(1024))=={"ready":True,"format":1}
-    except (OSError, ValueError):
-        return False
+            ok=response.status==200 and json.loads(response.read(1024))=={"ready":True,"format":1}
+            if not ok:
+                print("VPS readiness: unexpected response.",file=sys.stderr)
+            return ok
+    except HTTPError as error:
+        print(f"VPS readiness: HTTP {error.code}; check gateway, receiver and Store import.",file=sys.stderr)
+    except URLError as error:
+        print(f"VPS readiness: {type(error.reason).__name__}; check public HTTPS connectivity.",file=sys.stderr)
+    except (OSError, ValueError) as error:
+        print(f"VPS readiness: {type(error).__name__}.",file=sys.stderr)
+    return False
 
 def baseline():
     try:
-        with OPENER.open(BASE.replace("/publish","/distribution/update"),timeout=15) as response:
-            result=json.loads(response.read(65536))["payload"]
+        result=read_json("/state")["host"]
+        if result is None:
+            return ""
         commit=result["source_commit"]
         version=result["version"]
         if re.fullmatch(r"[a-f0-9]{40}",commit) and type(version) is int and version>0:
