@@ -34,6 +34,7 @@ public class MenuGestureActionsTest {
     for (GestureListPreference.ActionItem action : new GestureListPreference(context, null).getActionItems()) {
       if (action.viewType == GestureListPreference.TYPE_ACTION_ITEM) choices.add(action.value);
     }
+    assertFalse(choices.contains("MENU_ACTION:script_command"));
     for (MenuGestureActions.Entry entry : MenuGestureActions.ENTRIES) {
       assertTrue(context.getString(entry.label), choices.contains(entry.value(context)));
       assertFalse(GestureShortcutMapping.getActionString(context, entry.value(context)).isBlank());

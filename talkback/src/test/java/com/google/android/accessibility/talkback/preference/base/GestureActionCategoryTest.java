@@ -152,6 +152,7 @@ public class GestureActionCategoryTest {
     for (String value : new String[] {"NEXT_LANDMARK", "PREVIOUS_TABLE", "NEXT_LIST", "PREVIOUS_VISITED_LINK"}) {
       assertEquals(value, Integer.valueOf(R.string.commands_category_web), groups.get(value));
     }
+    assertNull(groups.get("MENU_ACTION:script_command"));
     assertEquals(
         "Only the legacy typed Assistant route is uncategorized without the plugin",
         java.util.Collections.singletonList(context.getString(R.string.shortcut_value_task_assistant)),
