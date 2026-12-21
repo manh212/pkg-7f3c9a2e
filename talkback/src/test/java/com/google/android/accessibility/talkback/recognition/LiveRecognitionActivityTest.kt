@@ -124,7 +124,7 @@ class LiveRecognitionActivityTest {
     val lens = buttons.single { it.text == "Chuyển sang camera trước" }
     assertEquals("Chuyển sang camera trước", lens.createAccessibilityNodeInfo().text.toString())
     lens.performClick()
-    assertEquals("Chuyển sang camera sau", lens.text.toString())
+    assertEquals("Chuyển sang camera sau", lens.createAccessibilityNodeInfo().text.toString())
     assertFalse(buttons.filterIsInstance<CheckBox>().single { it.text == "Micro" }.isChecked)
     assertFalse(buttons.filterIsInstance<CheckBox>().single { it.text == "Đèn flash" }.isChecked)
     assertTrue(buttons.any { it.text == "Cài đặt trợ lý" })

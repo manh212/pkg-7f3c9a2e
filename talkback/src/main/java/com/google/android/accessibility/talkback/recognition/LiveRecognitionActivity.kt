@@ -304,6 +304,7 @@ class LiveRecognitionActivity : ComponentActivity() {
     updateFlashSwitch()
     if (cameraAssistantOnly) {
       lensButton = Button(this).apply {
+        isAllCaps = false
         fun caption() = if (frontCamera) "Chuyển sang camera sau" else "Chuyển sang camera trước"
         text = caption()
         minHeight = (48 * density).toInt()
@@ -349,6 +350,7 @@ class LiveRecognitionActivity : ComponentActivity() {
       if (mode != RecognitionMode.CAMERA_ASSISTANT) column.addView(button)
       if (mode == RecognitionMode.CAMERA_ASSISTANT) {
         column.addView(Button(this).apply {
+          isAllCaps = false
           text = "Dừng trợ lý"
           minHeight = (48 * density).toInt()
           setOnClickListener { stopAndFinish() }
@@ -371,6 +373,7 @@ class LiveRecognitionActivity : ComponentActivity() {
         column.addView(flashSwitch)
         column.addView(requireNotNull(lensButton))
         column.addView(Button(this).apply {
+          isAllCaps = false
           text = "Cài đặt trợ lý"
           textSize = 20f
           minHeight = (48 * density).toInt()
