@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.lifecycle.MutableLiveData
 import com.google.android.accessibility.talkback.actor.gemini.local.ModelDownloader
 import com.google.android.accessibility.talkback.appstore.FeaturePlugins
+import com.google.android.accessibility.talkback.update.VpsDistribution
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
@@ -29,8 +30,7 @@ internal object OfflineModels {
   val vocabulary = Model("vietocr-v1/vietocr.json", VIETOCR_URL + "vietocr.json",
     712, "518345b7672fd36e534fb8ffcf6f6599c687793541259170834789fe2f7dd6e6")
   val currency = Model("recognition-models-v1/currency.tflite",
-    io.meridian.licensing.DistributionEndpoints.dataCatalogRoot() +
-      "models/vn_currency_yolo11n.tflite",
+    VpsDistribution.fileUrl("vn_currency_yolo11n.tflite"),
     3_027_064, "b3d3727f9ca1fb41789071e5590f7677bca83e9dd61505b322580c52251fddd9")
   val objects = Model("recognition-models-v1/objects.tflite",
     "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite",
@@ -101,7 +101,12 @@ internal object OfflineModels {
           val target = file(app, model, group)
           synchronized(fileLocks.getOrPut(model.path) { Any() }) {
             val ready = target.isFile && target.length() == model.size
-            val result = ready || ModelDownloader().download(
+            val downloader = if (model == currency && !ready) {
+              val signed = VpsDistribution.artifact(VpsDistribution.catalog(app), "vn_currency_yolo11n.tflite")
+              if (signed.size != model.size || signed.sha256 != model.sha256) throw java.io.IOException("Mô hình không khớp bản kê đã ký.")
+              ModelDownloader { url -> VpsDistribution.authorizedFileConnection(app, url.toString()) }
+            } else ModelDownloader()
+            val result = ready || downloader.download(
               model.url, target, model.size, model.sha256,
               onProgress = { bytes ->
                 val progress = ((completed + bytes) * 100 / total).toInt().coerceIn(0, 99)

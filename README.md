@@ -4,7 +4,7 @@ Android application source and build configuration.
 
 ## Install
 
-Download `meridian.apk` from the [development release](https://github.com/manh212/meridian-data/releases/tag/dev), install it, then enable the application in Android accessibility settings. Android 8 or later is required. Update existing installations in place.
+Download `meridian.apk` from the [Meridian distribution server](https://103.161.173.225/api/v1/distribution/file/meridian.apk), install it, then enable the application in Android accessibility settings. Android 8 or later is required. Update existing installations in place.
 
 ## Documentation
 

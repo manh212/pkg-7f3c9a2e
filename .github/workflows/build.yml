@@ -274,6 +274,10 @@ jobs:
           mkdir -p build/outputs/meridian-apks
           cp build/outputs/apk/phone/debug/meridian-phone-debug.apk build/outputs/meridian-apks/meridian-phone-debug.apk
 
+      - name: Audit APK for development repository identifiers
+        if: github.ref == 'refs/heads/kich-hoat'
+        run: python3 scripts/check_private_distribution.py build/outputs/meridian-apks/meridian-phone-debug.apk
+
       - name: Export sanitized plugin host ABI stubs
         run: |
           set -euo pipefail

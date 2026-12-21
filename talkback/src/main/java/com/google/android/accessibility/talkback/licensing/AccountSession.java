@@ -16,7 +16,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.function.Consumer;
 import org.json.JSONObject;
 
-final class AccountSession {
+public final class AccountSession {
   static final ExecutorService WORKER = Executors.newSingleThreadExecutor();
   private static final Handler MAIN = new Handler(Looper.getMainLooper());
   private static volatile long deadline;
@@ -106,6 +106,37 @@ final class AccountSession {
       String message = result;
       if (callback != null) MAIN.post(() -> callback.accept(message));
     });
+  }
+
+  public static final class DownloadPermissionDenied extends IOException {
+    DownloadPermissionDenied() { super("Tài khoản chưa có quyền tải."); }
+  }
+
+  private static final Object DISTRIBUTION_LOCK = new Object();
+
+  public static String distributionBearer(Context context) throws IOException {
+    if (Looper.myLooper() == Looper.getMainLooper()) throw new IOException("Yêu cầu tải phải chạy nền.");
+    synchronized (DISTRIBUTION_LOCK) {
+      return distributionBearerLocked(context);
+    }
+  }
+
+  private static String distributionBearerLocked(Context context) throws IOException {
+    String token = bearer;
+    if (token != null && SystemClock.elapsedRealtime() + 10000L < deadline) return token;
+    if (device(context).isEmpty()) throw new DownloadPermissionDenied();
+    try {
+      submit(context, "session", "", "", null);
+      WORKER.submit(() -> {}).get(75, java.util.concurrent.TimeUnit.SECONDS);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new IOException("Đã hủy xác thực.", e);
+    } catch (Exception e) {
+      throw new IOException("Không thể xác thực tài khoản.", e);
+    }
+    token = bearer;
+    if (token == null || SystemClock.elapsedRealtime() >= deadline) throw new DownloadPermissionDenied();
+    return token;
   }
 
   static synchronized void refresh(Context context) {

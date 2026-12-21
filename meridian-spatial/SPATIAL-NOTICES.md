@@ -63,8 +63,8 @@ The embedded default HRTF is derived from KEMAR measurements by Bill Gardner and
 FFmpegKit maintained 8.1.7, dev.ffmpegkit-maintained:ffmpeg-kit-full, uses the non-GPL-variant Android artifact. The wrapper is LGPLv3; the packaged FFmpeg n8.1.2 identifies its license as LGPL version 3 or later. See licenses/ffmpegkit_LGPL3.txt and licenses/GPL-3.0.txt. The underlying codecs have their own terms, including attribution and source obligations. See licenses/codec-notices.txt. https://github.com/ffmpegkit-maintained/ffmpeg/tree/v8.1.7 and https://ffmpeg.org/legal.html
 
 For LGPL components, modification for the recipient's own use and reverse engineering for debugging such modifications are permitted as required by the applicable license. Corresponding source, relink materials and build instructions for a distribution accompany its matching release, not just the latest branch. See SPATIAL-RELINK.md in the repository's meridian-spatial directory and the matching companion at the same download location as the APK. Rebuild with a compatible modified library and sign the resulting test build with your own signing identity. No producer signing credential is required or included.
-https://github.com/manh212/meridian-data/releases/tag/dev
-https://github.com/manh212/meridian-data/releases/tag/dev
+https://103.161.173.225/api/v1/distribution/file/meridian-codec-sources.zip
+https://103.161.173.225/api/v1/distribution/file/meridian-spatial-relink.zip
 
 - Steam Audio SDK 4.8.1, Valve Corporation. Apache-2.0 and applicable bundled terms: licenses/steam_audio_apache_2.txt and licenses/steam_audio_4_8_1_third_party.txt. Includes the applicable CIPIC HRTF credit, copyright (c) 2001 The Regents of the University of California. Source: https://github.com/ValveSoftware/steam-audio/releases/tag/v4.8.1
 - Oboe 1.9.3, Google, Apache-2.0. licenses/oboe_apache_2.txt. https://github.com/google/oboe/tree/b15f5e39c01a7ada306d959e5129620b145fb8b4

@@ -16,149 +16,53 @@
 
 package com.google.android.accessibility.talkback.update
 
+import java.io.IOException
 import org.json.JSONArray
-import org.json.JSONException
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class UpdateCheckerTest {
-  private fun release(build: Int, vararg commits: String, apk: String = "meridian.apk"): String =
-    JSONObject()
-      .put("body", (listOf("build: $build", "") + commits.map { "- $it" }).joinToString("\n"))
-      .put(
-        "assets",
-        JSONArray()
-          .put(
-            JSONObject().put("name", apk).put("browser_download_url", "https://github.com/manh212/meridian-data/releases/download/dev/$apk")
-          ),
-      )
-      .toString()
+  private val base = 100000200
 
-  @Test
-  fun olderOrSameBuildIsNotAnUpdate() {
-    assertNull(UpdateChecker.parseRelease(release(10), 10, ""))
-    assertNull(UpdateChecker.parseRelease(release(9), 10, ""))
+  private fun release(version: Int, name: String = "meridian.apk"): JSONObject =
+    JSONObject().put("version", version).put("host_api", 3).put(
+      "files", JSONArray().put(JSONObject().put("name", name).put("size", 500).put("sha256", "a".repeat(64)))
+    )
+
+  @Test fun olderOrSameBuildIsNotAnUpdate() {
+    assertNull(UpdateChecker.parseUpdate(release(base + 10), base + 10))
+    assertNull(UpdateChecker.parseUpdate(release(base + 9), base + 10))
   }
 
-  @Test
-  fun newerBuildIsAnUpdate() {
-    val update = UpdateChecker.parseRelease(release(11, "bbbbbbb Two", "aaaaaaa One"), 10, "aaaaaaa0")
-    assertEquals(11, update!!.build)
-    assertEquals(listOf("Two"), update.changes)
+  @Test fun newerBuildIsAnUpdateWithActualVersionCode() {
+    val update = UpdateChecker.parseUpdate(release(base + 11), base + 10)!!
+    assertEquals(11, update.build)
+    assertEquals(base + 11, VpsDistribution.selectedVersion(update.downloadUrl))
     assertFalse(update.move)
   }
 
-  @Test
-  fun aStableReleaseOffersItsNotesRatherThanItsCommits() {
-    val json =
-      JSONObject(release(12, "bbbbbbb Two", "aaaaaaa One"))
-        .put(
-          "body",
-          listOf("build: 12", "", "## New", "", "* Dictation.", "", "## Fixes", "* A crash.")
-            .joinToString("\n"),
-        )
-        .toString()
-    val update = UpdateChecker.parseRelease(json, 10, "aaaaaaa0")
-    assertEquals(listOf("New", "Dictation.", "Fixes", "A crash."), update!!.changes)
+  @Test fun moveIsOfferedWhateverTheBuild() {
+    assertTrue(UpdateChecker.parseUpdate(release(base + 5), base + 10, true)!!.move)
   }
 
-  @Test
-  fun aDevelopmentBuildOffersItsCommits() {
-    val json =
-      JSONObject(release(12, "bbbbbbb Two", "aaaaaaa One")).put("prerelease", true).toString()
-    val update = UpdateChecker.parseRelease(json, 10, "aaaaaaa0")
-    assertEquals(listOf("Two"), update!!.changes)
+  @Test fun rejectsWrongDeviceOrInvalidVersion() {
+    assertThrows(IOException::class.java) { UpdateChecker.parseUpdate(release(base + 11, "meridian-wear.apk"), base + 10) }
+    assertThrows(IOException::class.java) { UpdateChecker.parseUpdate(release(11), base + 10) }
   }
 
-  @Test
-  fun moveIsOfferedWhateverTheBuild() {
-    val json = release(5, "bbbbbbb Meridian", "aaaaaaa Old", apk = "meridian.apk")
-    val move = UpdateChecker.parseMove(json, "aaaaaaa0")
-    assertTrue(move!!.move)
-    assertEquals(5, move.build)
-    assertEquals("https://github.com/manh212/meridian-data/releases/download/dev/meridian.apk", move.downloadUrl)
-    assertEquals(listOf("Meridian"), move.changes)
-  }
-
-  @Test(expected = JSONException::class)
-  fun moveNeverTakesABacktalkBuild() {
-    UpdateChecker.parseMove(release(5, apk = "backtalk.apk"), "aaaaaaa0")
-  }
-
-  @Test
-  fun theNewestReleaseIsOffered() {
-    val stable = release(12, "ccccccc Stable")
-    val dev = release(15, "ddddddd Dev", "ccccccc Stable")
-    assertEquals(15, UpdateChecker.newest(listOf(stable, dev), 10, "")!!.build)
-    assertEquals(12, UpdateChecker.newest(listOf(stable, release(11)), 10, "")!!.build)
-  }
-
-  @Test
-  fun resourceReleaseDoesNotHideDevelopmentUpdate() {
-    val resource = JSONObject()
-      .put("body", "Vietnamese poetry dataset")
-      .put("assets", JSONArray().put(JSONObject().put("name", "thovietnam_assistant_v1.zip")))
-      .toString()
-    assertEquals(3531, UpdateChecker.newest(listOf(resource, release(3531)), 3525, "")!!.build)
-    assertNull(UpdateChecker.newest(listOf(resource, release(3525)), 3525, ""))
-  }
-
-  @Test(expected = JSONException::class)
-  fun invalidReleasesAloneDoNotReportUpToDate() {
-    UpdateChecker.newest(listOf(JSONObject().put("body", "Data").toString()), 3525, "")
-  }
-
-  @Test
-  fun releaseWithoutDeviceApkDoesNotHideValidUpdate() {
-    assertEquals(3531, UpdateChecker.newest(listOf(release(3532, apk = "data.zip"), release(3531)), 3525, "")!!.build)
-  }
-
-  @Test
-  fun aDevelopmentBuildIsOfferedTheNextStableRelease() {
-    assertEquals(12, UpdateChecker.newest(listOf(release(12)), 11, "")!!.build)
-    assertNull(UpdateChecker.newest(listOf(release(12), release(11)), 12, ""))
-  }
-
-  private fun releaseWithBothBuilds(build: Int): String {
-    val release = JSONObject(release(build))
-    release
-      .getJSONArray("assets")
-      .put(
-        JSONObject()
-          .put("name", "meridian-wear.apk")
-          .put("browser_download_url", "https://github.com/manh212/meridian-data/releases/download/dev/meridian-wear.apk")
-      )
-    return release.toString()
-  }
-
-  @Test
-  fun eachDeviceGetsItsOwnBuild() {
-    val json = releaseWithBothBuilds(11)
-    assertEquals(
-      "https://github.com/manh212/meridian-data/releases/download/dev/meridian.apk",
-      UpdateChecker.parseRelease(json, 10, "", UpdateChecker.PHONE_APK_NAME)!!.downloadUrl,
-    )
-    assertEquals(
-      "https://github.com/manh212/meridian-data/releases/download/dev/meridian-wear.apk",
-      UpdateChecker.parseRelease(json, 10, "", UpdateChecker.WATCH_APK_NAME)!!.downloadUrl,
-    )
-  }
-
-  @Test(expected = JSONException::class)
-  fun aWatchNeverTakesThePhoneBuild() {
-    UpdateChecker.parseRelease(release(11), 10, "", UpdateChecker.WATCH_APK_NAME)
-  }
-
-  @Test
-  fun onlyDataAssetsCanReachInstaller() {
-    val root = "https://github.com/manh212/meridian-data/releases/download/dev/"
-    org.junit.Assert.assertTrue(UpdateChecker.isDataAsset(root + "meridian.apk"))
-    org.junit.Assert.assertFalse(UpdateChecker.isDataAsset(root.replace("meridian-data", "other") + "meridian.apk"))
-    org.junit.Assert.assertFalse(UpdateChecker.isDataAsset(root + "../meridian.apk"))
-    org.junit.Assert.assertFalse(UpdateChecker.isDataAsset(root + "meridian.apk?other=1"))
+  @Test fun onlyVersionBoundVpsApkCanReachInstaller() {
+    val selected = VpsDistribution.selectedApk(base + 11)
+    assertTrue(UpdateChecker.isDataAsset(selected))
+    assertFalse(UpdateChecker.isDataAsset(selected.substringBefore('#')))
+    assertFalse(UpdateChecker.isDataAsset(selected.replace("103.161.173.225", "example.org")))
+    assertFalse(UpdateChecker.isDataAsset(selected.replace("meridian.apk", "meridian-wear.apk")))
+    assertFalse(UpdateChecker.isDataAsset(selected.replace("meridian.apk", "../meridian.apk")))
+    assertFalse(UpdateChecker.isDataAsset(selected + "?other=1"))
+    assertFalse(UpdateChecker.isDataAsset("https://github.com/example/app/releases/download/dev/meridian.apk"))
   }
 }
