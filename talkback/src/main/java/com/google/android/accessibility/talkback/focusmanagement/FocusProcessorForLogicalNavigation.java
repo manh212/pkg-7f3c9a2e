@@ -1884,10 +1884,14 @@ public class FocusProcessorForLogicalNavigation {
         // that case the node will be found via BFS traversal.
         if (navigationAction.actionType == NavigationAction.SCROLL_LEFT
             || navigationAction.actionType == NavigationAction.SCROLL_RIGHT) {
-          return performPageOrScrollAction(navigationAction, pageOrScrollNode, eventId);
+          if (performPageOrScrollAction(navigationAction, pageOrScrollNode, eventId)) {
+            return true;
+          }
         }
       } else {
-        return performPageOrScrollAction(navigationAction, pageOrScrollNode, eventId);
+        if (performPageOrScrollAction(navigationAction, pageOrScrollNode, eventId)) {
+          return true;
+        }
       }
     }
 
@@ -1902,11 +1906,49 @@ public class FocusProcessorForLogicalNavigation {
       nodeFromBfs = searchScrollableNodeFromBfs(rootNode, navigationAction, false);
     }
 
-    if (nodeFromBfs != null) {
-      return performPageOrScrollAction(navigationAction, nodeFromBfs, eventId);
+    if (nodeFromBfs != null && performPageOrScrollAction(navigationAction, nodeFromBfs, eventId)) {
+      return true;
     }
 
-    return swipePdfView(pivot, navigationAction);
+    if (swipePdfView(pivot, navigationAction)) {
+      return true;
+    }
+    return swipeWindowFallback(pivot, rootNode, navigationAction);
+  }
+
+  private boolean swipeWindowFallback(
+      AccessibilityNodeInfoCompat pivot,
+      @Nullable AccessibilityNodeInfoCompat rootNode,
+      NavigationAction navigationAction) {
+    if (navigationAction.actionType != NavigationAction.SCROLL_UP
+        && navigationAction.actionType != NavigationAction.SCROLL_DOWN
+        && navigationAction.actionType != NavigationAction.SCROLL_LEFT
+        && navigationAction.actionType != NavigationAction.SCROLL_RIGHT) {
+      return false;
+    }
+    int direction = pdfSwipeDirection(navigationAction.actionType);
+    if (direction < 0) {
+      return false;
+    }
+    AccessibilityWindowInfo window = AccessibilityNodeInfoUtils.getWindow(pivot.unwrap());
+    if (window != null && window.getType() == AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
+      return false;
+    }
+    DisplayMetrics metrics = service.getResources().getDisplayMetrics();
+    Rect screen = new Rect(0, 0, metrics.widthPixels, metrics.heightPixels);
+    Rect bounds = new Rect();
+    if (rootNode != null) {
+      rootNode.getBoundsInScreen(bounds);
+    }
+    if (bounds.isEmpty()) {
+      bounds.set(screen);
+    }
+    float[] line = PdfViewSwipe.swipeLine(bounds, screen, direction);
+    if (line == null || !PdfViewSwipe.send(service, line)) {
+      return false;
+    }
+    LogUtils.d(TAG, "Nothing to scroll for %s, swiping window fallback %s.", navigationAction, bounds);
+    return true;
   }
 
   /**

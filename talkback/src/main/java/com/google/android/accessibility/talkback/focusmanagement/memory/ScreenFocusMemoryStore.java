@@ -1,5 +1,7 @@
 package com.google.android.accessibility.talkback.focusmanagement.memory;
 
+import static androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SHOW_ON_SCREEN;
+
 import android.os.SystemClock;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -239,12 +241,28 @@ public final class ScreenFocusMemoryStore {
       return null;
     }
     AccessibilityNodeInfoCompat matched = entry.fingerprint.findBestMatch(root);
+    if (matched != null && !matched.isVisibleToUser()) {
+      ensureRestoreTargetVisible(matched);
+    }
     LogUtils.d(
         TAG,
         "Restore lookup for %s -> %s",
         key,
         matched != null ? "HIT(" + entry.fingerprint + ")" : "MISS(" + entry.fingerprint + ")");
     return matched;
+  }
+
+  static boolean ensureRestoreTargetVisible(@Nullable AccessibilityNodeInfoCompat target) {
+    if (target == null) {
+      return false;
+    }
+    if (target.isVisibleToUser()) {
+      return true;
+    }
+    if (!target.performAction(ACTION_SHOW_ON_SCREEN.getId())) {
+      return false;
+    }
+    return target.refresh() && target.isVisibleToUser();
   }
 
   public synchronized void clear() {

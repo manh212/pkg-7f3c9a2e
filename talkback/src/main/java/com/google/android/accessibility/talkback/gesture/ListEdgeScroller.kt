@@ -18,6 +18,7 @@ package com.google.android.accessibility.talkback.gesture
 
 import android.accessibilityservice.AccessibilityService
 import android.app.AlertDialog
+import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -27,6 +28,7 @@ import android.os.SystemClock
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
 import com.google.android.accessibility.talkback.Feedback
@@ -69,6 +71,7 @@ class ListEdgeScroller(
   private var jumpedToEdge = false
   private var lastEdgeChild: AccessibilityNodeInfoCompat? = null
   private var lastScrollProgress = 0L
+  private var syntheticSwipeUsed = false
   private var directionDialog: AlertDialog? = null
 
   private val step = Runnable { scrollOnce() }
@@ -106,6 +109,7 @@ class ListEdgeScroller(
       .setItems(choices) { _, which ->
         val target = automaticTarget(root, focus)
         if (target != null) startAutomaticScroll(target, which == 0, eventId)
+        else if (SyntheticTouches.isAvailable()) startAutomaticScroll(root, which == 0, eventId)
         else pipeline.returnFeedback(eventId, Feedback.sound(R.raw.navigation_boundary))
       }
       .setNegativeButton(android.R.string.cancel, null)
@@ -138,7 +142,13 @@ class ListEdgeScroller(
   fun onAccessibilityEvent(event: AccessibilityEvent) {
     if (!isActive) return
     if (event.eventType == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START) {
-      cancel()
+      if (!SyntheticTouches.isDispatching()) {
+        cancel()
+      }
+    } else if (automatic && syntheticSwipeUsed &&
+      event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
+      event.windowId == list?.windowId) {
+      lastScrollProgress = SystemClock.uptimeMillis()
     } else if (isRelevantScrollProgressEvent(event) &&
       event.windowId == list?.windowId) {
       if (automatic) {
@@ -166,8 +176,12 @@ class ListEdgeScroller(
   /** Stops scrolling and focusing, such as when the user touches the screen or presses a key. */
   fun cancel() {
     handler.removeCallbacksAndMessages(null)
+    if (syntheticSwipeUsed) {
+      PdfViewSwipe.cancel()
+    }
     list = null
     automatic = false
+    syntheticSwipeUsed = false
     waitingForScrollEvent = false
     scrollEventSeen = false
     jumpedToEdge = false
@@ -237,6 +251,7 @@ class ListEdgeScroller(
     }
     val target = if (current.refresh() && current.isVisibleToUser) current
       else automaticTarget(root, null)
+    var performedAction = false
     if (target != null) {
       list = target
       automaticAction(target)?.let { action ->
@@ -246,7 +261,7 @@ class ListEdgeScroller(
             action == AccessibilityActionCompat.ACTION_SCROLL_DOWN.id)) {
           args.putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_SCROLL_AMOUNT_FLOAT, AUTOMATIC_SCROLL_AMOUNT)
         }
-        pipeline.returnFeedback(
+        performedAction = pipeline.returnFeedback(
           eventId,
           Feedback.scrollToPosition(
             target, ScrollActionRecord.ACTION_AUTO_SCROLL, action, args,
@@ -255,7 +270,25 @@ class ListEdgeScroller(
         )
       }
     }
-    handler.postDelayed(step, AUTOMATIC_SCROLL_INTERVAL_MS)
+    var nextDelayMs = AUTOMATIC_SCROLL_INTERVAL_MS
+    if (!performedAction && trySyntheticAutomaticScroll(root)) {
+      syntheticSwipeUsed = true
+      nextDelayMs = AUTOMATIC_SYNTHETIC_SCROLL_INTERVAL_MS
+    }
+    handler.postDelayed(step, nextDelayMs)
+  }
+
+  private fun trySyntheticAutomaticScroll(root: AccessibilityNodeInfoCompat): Boolean {
+    if (!SyntheticTouches.isAvailable()) return false
+    val window = AccessibilityNodeInfoUtils.getWindow(root.unwrap())
+    if (window != null && window.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD) return false
+    val metrics = service.resources.displayMetrics
+    val screen = Rect(0, 0, metrics.widthPixels, metrics.heightPixels)
+    val bounds = Rect().also { root.getBoundsInScreen(it) }
+    val targetBounds = if (bounds.isEmpty) screen else bounds
+    val direction = if (toStart) PdfViewSwipe.DOWN else PdfViewSwipe.UP
+    val line = PdfViewSwipe.swipeLine(targetBounds, screen, direction) ?: return false
+    return PdfViewSwipe.send(service, line)
   }
 
   private fun automaticTarget(
@@ -447,6 +480,7 @@ class ListEdgeScroller(
   companion object {
     private const val SCROLL_SOURCE = "LIST_EDGE"
     private const val AUTOMATIC_SCROLL_INTERVAL_MS = 250L
+    private const val AUTOMATIC_SYNTHETIC_SCROLL_INTERVAL_MS = 900L
     private const val AUTOMATIC_SCROLL_TIMEOUT_MS = 1500L
     private const val AUTOMATIC_SCROLL_AMOUNT = 0.65f
 

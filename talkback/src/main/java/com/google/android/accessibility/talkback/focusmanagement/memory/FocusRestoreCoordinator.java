@@ -285,7 +285,9 @@ public final class FocusRestoreCoordinator {
     }
 
     AccessibilityNodeInfoCompat target = entry.fingerprint.findBestMatch(root);
-    if (target != null && target.refresh() && target.isVisibleToUser()) {
+    if (target != null
+        && target.refresh()
+        && ScreenFocusMemoryStore.ensureRestoreTargetVisible(target)) {
       LogUtils.d(TAG, "Resolved restore on %s -> %s", currentKey, entry.fingerprint);
       if (isEditTextHijack) {
         externalHijackRecoveries++;

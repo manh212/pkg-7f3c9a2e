@@ -375,4 +375,44 @@ public class FocusManagerInternalTest {
     assertFalse(
         FocusManagerInternal.isInsidePagerContainer(AccessibilityNodeInfoCompat.wrap(normalChild)));
   }
+
+  @Test
+  public void userIntentFocusGuard_suppressesSameWindowSyncFor500MsButAllowsEditableFocus() {
+    AccessibilityNodeInfoCompat touched = node();
+    long t0 = SystemClock.uptimeMillis();
+    assertTrue(
+        focusManager.performAccessibilityFocusActionInternal(
+            touched,
+            FocusActionInfo.builder().setSourceAction(FocusActionInfo.TOUCH_EXPLORATION).build(),
+            null));
+
+    AccessibilityNodeInfoCompat sameWindowBanner = node();
+    assertTrue(focusManager.shouldSuppressInputFocusSyncForUserIntent(sameWindowBanner, t0 + 200L));
+    assertTrue(
+        focusManager.shouldSuppressInputFocusSyncForUserIntent(
+            sameWindowBanner, t0 + FocusManagerInternal.USER_INTENT_FOCUS_GUARD_MS));
+    assertFalse(
+        focusManager.shouldSuppressInputFocusSyncForUserIntent(
+            sameWindowBanner, t0 + FocusManagerInternal.USER_INTENT_FOCUS_GUARD_MS + 1L));
+
+    AccessibilityNodeInfo editableInfo = AccessibilityNodeInfo.obtain();
+    editableInfo.setPackageName("com.example.chat");
+    editableInfo.setEditable(true);
+    editableInfo.setFocused(true);
+    AccessibilityWindowInfo sameWin = new AccessibilityWindowInfo();
+    shadowOf(sameWin).setId(7);
+    shadowOf(editableInfo).setAccessibilityWindowInfo(sameWin);
+    assertFalse(
+        focusManager.shouldSuppressInputFocusSyncForUserIntent(
+            AccessibilityNodeInfoCompat.wrap(editableInfo), t0 + 100L));
+
+    AccessibilityNodeInfo otherWinInfo = AccessibilityNodeInfo.obtain();
+    otherWinInfo.setPackageName("com.example.other");
+    AccessibilityWindowInfo otherWin = new AccessibilityWindowInfo();
+    shadowOf(otherWin).setId(99);
+    shadowOf(otherWinInfo).setAccessibilityWindowInfo(otherWin);
+    assertFalse(
+        focusManager.shouldSuppressInputFocusSyncForUserIntent(
+            AccessibilityNodeInfoCompat.wrap(otherWinInfo), t0 + 100L));
+  }
 }

@@ -10,6 +10,7 @@ import static org.robolectric.Shadows.shadowOf;
 import android.graphics.Rect;
 import android.view.accessibility.AccessibilityNodeInfo;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -90,5 +91,58 @@ public class BackFocusRestoreTest {
 
     coordinator.cancelOnUserInteraction();
     assertFalse(coordinator.hasPendingRestore(5200L));
+  }
+
+  @Test
+  @Config(sdk = 34)
+  public void ensureRestoreTargetVisible_performsShowOnScreenWhenHidden() {
+    AccessibilityNodeInfo visibleInfo = AccessibilityNodeInfo.obtain();
+    visibleInfo.setVisibleToUser(true);
+    assertTrue(
+        ScreenFocusMemoryStore.ensureRestoreTargetVisible(
+            AccessibilityNodeInfoCompat.wrap(visibleInfo)));
+
+    final boolean[] showCalled = {false};
+    final boolean[] visibleState = {false};
+    AccessibilityNodeInfoCompat hiddenNode =
+        new AccessibilityNodeInfoCompat(AccessibilityNodeInfo.obtain()) {
+          @Override
+          public boolean isVisibleToUser() {
+            return visibleState[0];
+          }
+
+          @Override
+          public boolean performAction(int action) {
+            if (action == AccessibilityActionCompat.ACTION_SHOW_ON_SCREEN.getId()) {
+              showCalled[0] = true;
+              visibleState[0] = true;
+              return true;
+            }
+            return false;
+          }
+
+          @Override
+          public boolean refresh() {
+            return true;
+          }
+        };
+
+    assertTrue(ScreenFocusMemoryStore.ensureRestoreTargetVisible(hiddenNode));
+    assertTrue(showCalled[0]);
+
+    AccessibilityNodeInfoCompat stuckHidden =
+        new AccessibilityNodeInfoCompat(AccessibilityNodeInfo.obtain()) {
+          @Override
+          public boolean isVisibleToUser() {
+            return false;
+          }
+
+          @Override
+          public boolean performAction(int action) {
+            return false;
+          }
+        };
+
+    assertFalse(ScreenFocusMemoryStore.ensureRestoreTargetVisible(stuckHidden));
   }
 }

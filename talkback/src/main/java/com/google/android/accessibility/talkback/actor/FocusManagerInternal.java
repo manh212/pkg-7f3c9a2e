@@ -126,6 +126,10 @@ public class FocusManagerInternal {
   private static final int MAX_SAME_ITEM_RESTORES = 3;
   private int sameItemRestores = 0;
 
+  @VisibleForTesting static final long USER_INTENT_FOCUS_GUARD_MS = 500L;
+  private long lastUserIntentFocusUptimeMs = 0L;
+  private int lastUserIntentWindowId = AccessibilityWindowInfoUtils.WINDOW_ID_NONE;
+
   ////////////////////////////////////////////////////////////////////////////////////////////////
   // Construction methods
 
@@ -208,12 +212,13 @@ public class FocusManagerInternal {
       boolean forceRefocusIfAlreadyFocused,
       @NonNull FocusActionInfo focusActionInfo,
       @Nullable EventId eventId) {
-    if (focusActionInfo.sourceAction == FocusActionInfo.FOCUS_SYNCHRONIZATION
-        && history
-            .getRestoreCoordinator()
-            .shouldSuppressInputFocusSync(node.getWindowId(), SystemClock.uptimeMillis())) {
-      LogUtils.d(TAG, "Suppressing FOCUS_SYNCHRONIZATION right after FocusMemoryV2 restore.");
-      return false;
+    if (focusActionInfo.sourceAction == FocusActionInfo.FOCUS_SYNCHRONIZATION) {
+      long now = SystemClock.uptimeMillis();
+      if (history.getRestoreCoordinator().shouldSuppressInputFocusSync(node.getWindowId(), now)
+          || shouldSuppressInputFocusSyncForUserIntent(node, now)) {
+        LogUtils.d(TAG, "Suppressing FOCUS_SYNCHRONIZATION right after FocusMemoryV2 restore or user intent.");
+        return false;
+      }
     }
     if (shouldKeepRecordingFocus(node, focusActionInfo)) {
       return false;
@@ -1256,6 +1261,7 @@ public class FocusManagerInternal {
       // which still has to come back through the event queue, so the record is in place before
       // any interpreter matches that event against the history. The history keeps the node it
       // is given, so it is given an obtain() copy of its own.
+      recordUserIntentFocusIfApplicable(node, focusActionInfo, currentTime);
       history.recordAfterFeedback(
           node, focusActionInfo, currentTime, screenState.getStableScreenState(), eventId);
     }
@@ -1266,6 +1272,35 @@ public class FocusManagerInternal {
         node,
         focusActionInfo);
     return result;
+  }
+
+  @VisibleForTesting
+  boolean shouldSuppressInputFocusSyncForUserIntent(
+      @NonNull AccessibilityNodeInfoCompat node, long nowUptimeMs) {
+    if (lastUserIntentFocusUptimeMs <= 0L
+        || lastUserIntentWindowId == AccessibilityWindowInfoUtils.WINDOW_ID_NONE
+        || node.getWindowId() != lastUserIntentWindowId) {
+      return false;
+    }
+    if (node.isEditable() && node.isFocused()) {
+      return false;
+    }
+    long elapsed = nowUptimeMs - lastUserIntentFocusUptimeMs;
+    return elapsed >= 0L && elapsed <= USER_INTENT_FOCUS_GUARD_MS;
+  }
+
+  private void recordUserIntentFocusIfApplicable(
+      @NonNull AccessibilityNodeInfoCompat node,
+      @NonNull FocusActionInfo focusActionInfo,
+      long actionTimeMs) {
+    if (focusActionInfo.sourceAction == FocusActionInfo.TOUCH_EXPLORATION
+        || focusActionInfo.sourceAction == FocusActionInfo.LOGICAL_NAVIGATION) {
+      lastUserIntentFocusUptimeMs = actionTimeMs;
+      lastUserIntentWindowId = node.getWindowId();
+    } else if (focusActionInfo.sourceAction == FocusActionInfo.SCREEN_STATE_CHANGE) {
+      lastUserIntentFocusUptimeMs = 0L;
+      lastUserIntentWindowId = AccessibilityWindowInfoUtils.WINDOW_ID_NONE;
+    }
   }
 
   private boolean shouldKeepRecordingFocus(
