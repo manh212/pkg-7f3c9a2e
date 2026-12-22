@@ -159,6 +159,12 @@ public class TalkBackPreferenceFilter {
     // Basic settings.
     NEW_FEATURE(R.string.pref_new_feature_in_talkback_entry_point_key, HIDDEN_ON_TV | HIDDEN_ON_XR),
     PROXIMITY(R.string.pref_proximity_key, HIDDEN_ON_TV | HIDE_NO_PROXIMITY_SENSOR | HIDDEN_ON_XR),
+    PROXIMITY_FALSE_TOUCH_PREVENTION(
+        R.string.pref_proximity_false_touch_prevention_key,
+        HIDDEN_ON_TV | HIDE_NO_PROXIMITY_SENSOR | HIDDEN_ON_XR),
+    PROXIMITY_FALSE_TOUCH_LOCKSCREEN_ONLY(
+        R.string.pref_proximity_false_touch_lockscreen_only_key,
+        HIDDEN_ON_TV | HIDE_NO_PROXIMITY_SENSOR | HIDDEN_ON_XR),
     // A watch is not held to the ear for calls.
     SPEAKERPHONE_AWAY_FROM_EAR(
         R.string.pref_speakerphone_away_from_ear_key, HIDDEN_ON_WATCH | HIDDEN_ON_TV),

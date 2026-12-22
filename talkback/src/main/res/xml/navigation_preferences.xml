@@ -41,4 +41,9 @@
       android:entries="@array/browse_mode_remember_entries"
       android:entryValues="@array/browse_mode_remember_values"
       android:summary="%s" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:fragment="com.google.android.accessibility.talkback.preference.base.RedundantElementFilterFragment"
+      android:key="@string/pref_redundant_element_filter_key"
+      android:summary="@string/summary_pref_redundant_element_filter"
+      android:title="@string/title_pref_redundant_element_filter" />
 </PreferenceScreen>

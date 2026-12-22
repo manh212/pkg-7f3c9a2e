@@ -215,6 +215,9 @@ public class TouchInteractionMonitor implements TouchInteractionController.Callb
       }
       return;
     }
+    if (com.google.android.accessibility.talkback.monitor.ProximityFalseTouchGuard.shouldBlockTouchActive()) {
+      return;
+    }
     touchObserver.accept(event);
     int action = event.getActionMasked();
     if (action == MotionEvent.ACTION_DOWN) {

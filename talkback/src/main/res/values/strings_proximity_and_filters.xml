@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="pref_proximity_false_touch_prevention_key" translatable="false">pref_proximity_false_touch_prevention</string>
+  <bool name="pref_proximity_false_touch_prevention_default">false</bool>
+  <string name="title_pref_proximity_false_touch_prevention">Proximity false-touch prevention</string>
+  <string name="summary_pref_proximity_false_touch_prevention">Block touches and gestures while the proximity sensor is covered</string>
+
+  <string name="pref_proximity_false_touch_lockscreen_only_key" translatable="false">pref_proximity_false_touch_lockscreen_only</string>
+  <bool name="pref_proximity_false_touch_lockscreen_only_default">true</bool>
+  <string name="title_pref_proximity_false_touch_lockscreen_only">Lock screen only</string>
+  <string name="summary_pref_proximity_false_touch_lockscreen_only">Only block accidental touches while the screen is locked</string>
+
+  <string name="pref_redundant_element_filter_key" translatable="false">pref_redundant_element_filter_screen</string>
+  <string name="title_pref_redundant_element_filter">Redundant element filtering</string>
+  <string name="summary_pref_redundant_element_filter">Skip tiny unlabeled buttons, decorative web images, and empty web containers</string>
+
+  <string name="pref_filter_small_unlabeled_nodes_key" translatable="false">pref_filter_small_unlabeled_nodes</string>
+  <bool name="pref_filter_small_unlabeled_nodes_default">false</bool>
+  <string name="title_pref_filter_small_unlabeled_nodes">Filter small unlabeled elements</string>
+  <string name="summary_pref_filter_small_unlabeled_nodes">Skip tiny elements with no text or label during navigation</string>
+
+  <string name="pref_filter_web_decorative_images_key" translatable="false">pref_filter_web_decorative_images</string>
+  <bool name="pref_filter_web_decorative_images_default">false</bool>
+  <string name="title_pref_filter_web_decorative_images">Filter decorative web images</string>
+  <string name="summary_pref_filter_web_decorative_images">Skip non-clickable web images without alt text or description</string>
+
+  <string name="pref_filter_web_strict_key" translatable="false">pref_filter_web_strict</string>
+  <bool name="pref_filter_web_strict_default">false</bool>
+  <string name="title_pref_filter_web_strict">Strict web filtering</string>
+  <string name="summary_pref_filter_web_strict">Skip additional empty containers and unlabeled leaf elements on web pages</string>
+</resources>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+  <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+      android:defaultValue="@bool/pref_filter_small_unlabeled_nodes_default"
+      android:key="@string/pref_filter_small_unlabeled_nodes_key"
+      android:summary="@string/summary_pref_filter_small_unlabeled_nodes"
+      android:title="@string/title_pref_filter_small_unlabeled_nodes" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+      android:defaultValue="@bool/pref_filter_web_decorative_images_default"
+      android:key="@string/pref_filter_web_decorative_images_key"
+      android:summary="@string/summary_pref_filter_web_decorative_images"
+      android:title="@string/title_pref_filter_web_decorative_images" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+      android:defaultValue="@bool/pref_filter_web_strict_default"
+      android:key="@string/pref_filter_web_strict_key"
+      android:summary="@string/summary_pref_filter_web_strict"
+      android:title="@string/title_pref_filter_web_strict" />
+</PreferenceScreen>

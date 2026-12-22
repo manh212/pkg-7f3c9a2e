@@ -234,6 +234,7 @@ import com.google.android.accessibility.talkback.monitor.DeviceConfigurationMoni
 import com.google.android.accessibility.talkback.monitor.FullScreenMonitor;
 import com.google.android.accessibility.talkback.monitor.InputMethodMonitor;
 import com.google.android.accessibility.talkback.monitor.KeyboardLockMonitor;
+import com.google.android.accessibility.talkback.monitor.ProximityFalseTouchGuard;
 import com.google.android.accessibility.talkback.monitor.ProximitySensorMonitor;
 import com.google.android.accessibility.talkback.monitor.RingerModeAndScreenMonitor;
 import com.google.android.accessibility.talkback.monitor.VolumeMonitor;
@@ -711,6 +712,7 @@ public class TalkBackService extends AccessibilityServiceCompat
 
   /** Watches the proximity sensor, and silences feedback when triggered. */
   private ProximitySensorMonitor proximitySensorMonitor;
+  private ProximityFalseTouchGuard proximityFalseTouchGuard;
 
   private PassThroughModeActor passThroughModeActor;
   private SpeechRateAndPitchActor speechRateAndPitchActor;
@@ -1409,6 +1411,17 @@ public class TalkBackService extends AccessibilityServiceCompat
     if (yieldingToOtherScreenReader) {
       com.google.android.accessibility.talkback.appstore.LauncherRuntimeBridge.stop();
       return;
+    }
+    if (proximityFalseTouchGuard != null && proximityFalseTouchGuard.shouldBlockTouch()) {
+      int eventType = event.getEventType();
+      if (eventType == AccessibilityEvent.TYPE_VIEW_HOVER_ENTER
+          || eventType == AccessibilityEvent.TYPE_VIEW_HOVER_EXIT
+          || eventType == AccessibilityEvent.TYPE_TOUCH_EXPLORATION_GESTURE_START
+          || eventType == AccessibilityEvent.TYPE_TOUCH_EXPLORATION_GESTURE_END
+          || eventType == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START
+          || eventType == AccessibilityEvent.TYPE_TOUCH_INTERACTION_END) {
+        return;
+      }
     }
     if (com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.runtimeGateToken(
             this, 0x29B5E70C41F8A632L) != 0x5BBECD28023BFDD4L) {
@@ -2740,6 +2753,9 @@ public class TalkBackService extends AccessibilityServiceCompat
     if (yieldingToOtherScreenReader) {
       return false;
     }
+    if (proximityFalseTouchGuard != null && proximityFalseTouchGuard.shouldBlockTouch()) {
+      return true;
+    }
     if (com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.runtimeGateToken(
             this, 0x0B74D2E9F136C85AL) != 0x2949C784146B2B65L) return false;
     if (voiceCommandActor != null) voiceCommandActor.onUserInteraction();
@@ -3635,6 +3651,8 @@ public class TalkBackService extends AccessibilityServiceCompat
                 interruptAllFeedback(/* stopTtsSpeechCompletely= */ false);
               }
             });
+    proximityFalseTouchGuard = new ProximityFalseTouchGuard(this);
+    proximityFalseTouchGuard.attachAsActive();
 
     speechLanguage = new SpeechLanguage();
 
@@ -3893,6 +3911,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     }
 
     ringerModeAndScreenMonitor.addScreenChangedListener(proximitySensorMonitor);
+    ringerModeAndScreenMonitor.addScreenChangedListener(proximityFalseTouchGuard);
     accessibilityEventProcessor.setRingerModeAndScreenMonitor(ringerModeAndScreenMonitor);
 
     headphoneStateMonitor = new HeadphoneStateMonitor(this);
@@ -4823,6 +4842,9 @@ public class TalkBackService extends AccessibilityServiceCompat
     if (proximitySensorMonitor != null) {
       proximitySensorMonitor.shutdown();
     }
+    if (proximityFalseTouchGuard != null) {
+      proximityFalseTouchGuard.shutdown();
+    }
     if (ringerModeAndScreenMonitor != null) {
       ringerModeAndScreenMonitor.shutdown();
     }
@@ -5040,6 +5062,20 @@ public class TalkBackService extends AccessibilityServiceCompat
             : 0);
 
     proximitySensorMonitor.reloadSilenceOnProximity();
+    if (proximityFalseTouchGuard != null) {
+      proximityFalseTouchGuard.reloadPreferences(prefs);
+    }
+    com.google.android.accessibility.utils.RedundantElementFilter.configure(
+        getBooleanPref(
+            R.string.pref_filter_small_unlabeled_nodes_key,
+            R.bool.pref_filter_small_unlabeled_nodes_default),
+        getBooleanPref(
+            R.string.pref_filter_web_decorative_images_key,
+            R.bool.pref_filter_web_decorative_images_default),
+        getBooleanPref(
+            R.string.pref_filter_web_strict_key,
+            R.bool.pref_filter_web_strict_default),
+        res.getDisplayMetrics().density);
     if (key == null
         || getString(R.string.pref_debug_log_key).equals(key)
         || getString(R.string.pref_log_level_key).equals(key)) {
