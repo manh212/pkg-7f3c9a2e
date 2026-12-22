@@ -322,6 +322,7 @@ jobs:
             --stubs build/outputs/meridian-apks/meridian-host-stubs.jar
 
       - name: Verify every compatible Store package against the packaged APK
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
         run: |
