@@ -21,8 +21,13 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.res.Resources
 import androidx.annotation.Keep
+import android.os.Build
+import com.google.android.accessibility.talkback.licensing.DeviceLicenseManager
+import com.google.android.accessibility.talkback.licensing.PluginLicenseVault
 import com.google.android.libraries.accessibility.utils.log.LogUtils
 import dalvik.system.DexClassLoader
+import dalvik.system.InMemoryDexClassLoader
+import java.nio.ByteBuffer
 import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
@@ -70,7 +75,7 @@ object PluginManager {
   private data class LoadedPlugin(
     val version: Int,
     val visionVersion: Int,
-    val loader: DexClassLoader,
+    val loader: ClassLoader,
   )
   private val loaders = ConcurrentHashMap<String, LoadedPlugin>()
   private val lock = Any()
@@ -176,7 +181,10 @@ object PluginManager {
     init(context)
     val manifest = readManifest(context, pluginId) ?: return false
     val dir = activePluginDir(context, pluginId) ?: return false
-    return if (manifest.dex.isNotEmpty()) File(dir, manifest.dex).isFile else true
+    return if (manifest.dex.isNotEmpty()) {
+      File(dir, manifest.dex).isFile ||
+        File(dir, PluginLicenseVault.encryptedName(manifest.dex)).isFile
+    } else true
   }
 
   @JvmStatic
@@ -296,6 +304,9 @@ object PluginManager {
         }
       }
       // Android 14+ Safer Dynamic Code Loading requires DEX files to be read-only before loading.
+      if (PluginLicenseVault.isProtectedPlugin(expectedPluginId)) {
+        PluginLicenseVault.sealDirectory(staging)
+      }
       markReadOnlyRecursive(staging)
 
       synchronized(lock) {
@@ -342,6 +353,18 @@ object PluginManager {
       }
     }
     CasioPackage.notifyChanged(context, pluginId)
+  }
+
+  @JvmStatic
+  fun evictProtectedLoaders() {
+    synchronized(lock) {
+      val iter = loaders.keys.iterator()
+      while (iter.hasNext()) {
+        if (PluginLicenseVault.isProtectedPlugin(iter.next())) {
+          iter.remove()
+        }
+      }
+    }
   }
 
   @JvmStatic
@@ -446,30 +469,53 @@ object PluginManager {
     root: File,
     pluginId: String,
     versionCode: Int,
-  ): DexClassLoader? {
+  ): ClassLoader? {
     val dir = File(root, "v$versionCode")
     return createLoader(context, pluginId, dir)
   }
 
-  internal fun createLoader(context: Context, pluginId: String, dir: File): DexClassLoader? {
+  internal fun createLoader(context: Context, pluginId: String, dir: File): ClassLoader? {
+    val isProtected = PluginLicenseVault.isProtectedPlugin(pluginId)
+    if (isProtected && !DeviceLicenseManager.verifyPluginRuntime(context)) {
+      return null
+    }
+    val primaryEnc = File(dir, PluginLicenseVault.encryptedName("classes.dex"))
     val primaryDex = File(dir, "classes.dex")
-    if (!primaryDex.isFile) return null
-    val dexFiles =
-      listOf(primaryDex) + dir.listFiles().orEmpty().filter {
-        it.isFile && it.name.matches(secondaryDexPattern)
-      }.sortedBy { it.name.removePrefix("classes").removeSuffix(".dex").toInt() }
-    if (dexFiles.any { it.canWrite() && !it.setReadOnly() }) return null
+    if (!primaryEnc.isFile && !primaryDex.isFile) return null
     val abis =
-      if (android.os.Process.is64Bit()) android.os.Build.SUPPORTED_64_BIT_ABIS
-      else android.os.Build.SUPPORTED_32_BIT_ABIS
+      if (android.os.Process.is64Bit()) Build.SUPPORTED_64_BIT_ABIS
+      else Build.SUPPORTED_32_BIT_ABIS
     val libPath = abis.map { File(dir, "lib/$it") }.firstOrNull { it.isDirectory }?.absolutePath
-    val dexPath = dexFiles.joinToString(File.pathSeparator) { it.absolutePath }
     val manifest = runCatching { parseManifest(File(dir, MANIFEST_FILE).readText()) }.getOrNull()
     val dependency = FeaturePlugins.visionDependency(pluginId, manifest?.minHostApi ?: 1)
     val parent =
       if (dependency == null) context.classLoader
       else classLoaderFor(context, dependency) ?: return null
     val childFirst = childFirstPackages(pluginId)
+    if (primaryEnc.isFile) {
+      val encFiles =
+        listOf(primaryEnc) + dir.listFiles().orEmpty().filter {
+          it.isFile && it.name.matches(secondaryEncryptedDexPattern)
+        }.sortedBy {
+          it.name.removePrefix("classes").removeSuffix(".dex" + PluginLicenseVault.ENC_SUFFIX).toInt()
+        }
+      return try {
+        val buffers = encFiles.map { ByteBuffer.wrap(PluginLicenseVault.decryptDexToMemory(it)) }.toTypedArray()
+        createInMemoryLoader(buffers, libPath, parent, childFirst, pluginId == FeaturePlugins.DICTATION)
+      } catch (t: Throwable) {
+        LogUtils.e(TAG, t, "InMemoryDexClassLoader creation failed for %s in %s", pluginId, dir.name)
+        null
+      }
+    }
+    if (isProtected) {
+      PluginLicenseVault.ensureAllSealedAsync(context)
+    }
+    val dexFiles =
+      listOf(primaryDex) + dir.listFiles().orEmpty().filter {
+        it.isFile && it.name.matches(secondaryDexPattern)
+      }.sortedBy { it.name.removePrefix("classes").removeSuffix(".dex").toInt() }
+    if (dexFiles.any { it.canWrite() && !it.setReadOnly() }) return null
+    val dexPath = dexFiles.joinToString(File.pathSeparator) { it.absolutePath }
     return try {
       if (childFirst.isNotEmpty()) IsolatedSdkLoader(dexPath, libPath, parent, childFirst)
       else if (pluginId == FeaturePlugins.DICTATION) SpeechSdkLoader(dexPath, libPath, parent)
@@ -480,7 +526,32 @@ object PluginManager {
     }
   }
 
+  private fun createInMemoryLoader(
+    buffers: Array<ByteBuffer>,
+    libPath: String?,
+    parent: ClassLoader,
+    childFirst: List<String>,
+    isDictation: Boolean,
+  ): ClassLoader {
+    val activeChildFirst =
+      if (childFirst.isNotEmpty()) childFirst
+      else if (isDictation) listOf("com.google.android.libraries.assistant.soda.")
+      else emptyList()
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+      return if (activeChildFirst.isNotEmpty()) {
+        InMemoryChildFirstLoaderQ(buffers, libPath, parent, activeChildFirst)
+      } else {
+        InMemoryDexClassLoader(buffers, libPath, parent)
+      }
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+      return InMemoryCompatLoaderO1(buffers, libPath, parent, activeChildFirst)
+    }
+    return InMemoryCompatLoaderO(buffers[0], libPath, parent, activeChildFirst)
+  }
+
   private val secondaryDexPattern = Regex("classes(?:[2-9]|[1-9][0-9]+)\\.dex")
+  private val secondaryEncryptedDexPattern = Regex("classes(?:[2-9]|[1-9][0-9]+)\\.dex\\.menc")
 
   internal fun featureContext(context: Context, pluginId: String): Context? {
     val base = context.applicationContext
@@ -556,6 +627,81 @@ object PluginManager {
       if (name.startsWith("com.google.android.libraries.assistant.soda.")) {
         findLoadedClass(name)?.let { return it }
         return findClass(name).also { if (resolve) resolveClass(it) }
+      }
+      return super.loadClass(name, resolve)
+    }
+  }
+
+  @androidx.annotation.RequiresApi(Build.VERSION_CODES.Q)
+  private class InMemoryChildFirstLoaderQ(
+    buffers: Array<ByteBuffer>,
+    libPath: String?,
+    parent: ClassLoader,
+    private val childFirst: List<String>,
+  ) : InMemoryDexClassLoader(buffers, libPath, parent) {
+    @Synchronized
+    override fun loadClass(name: String, resolve: Boolean): Class<*> {
+      if (childFirst.any { name.startsWith(it) }) {
+        findLoadedClass(name)?.let { return it }
+        try {
+          return findClass(name).also { if (resolve) resolveClass(it) }
+        } catch (_: ClassNotFoundException) {
+        }
+      }
+      return super.loadClass(name, resolve)
+    }
+  }
+
+  @androidx.annotation.RequiresApi(Build.VERSION_CODES.O_MR1)
+  private class InMemoryCompatLoaderO1(
+    buffers: Array<ByteBuffer>,
+    private val libPath: String?,
+    parent: ClassLoader,
+    private val childFirst: List<String>,
+  ) : InMemoryDexClassLoader(buffers, parent) {
+    override fun findLibrary(name: String): String? {
+      if (libPath != null) {
+        val candidate = File(libPath, System.mapLibraryName(name))
+        if (candidate.isFile) return candidate.absolutePath
+      }
+      return super.findLibrary(name)
+    }
+
+    @Synchronized
+    override fun loadClass(name: String, resolve: Boolean): Class<*> {
+      if (childFirst.any { name.startsWith(it) }) {
+        findLoadedClass(name)?.let { return it }
+        try {
+          return findClass(name).also { if (resolve) resolveClass(it) }
+        } catch (_: ClassNotFoundException) {
+        }
+      }
+      return super.loadClass(name, resolve)
+    }
+  }
+
+  private class InMemoryCompatLoaderO(
+    buffer: ByteBuffer,
+    private val libPath: String?,
+    parent: ClassLoader,
+    private val childFirst: List<String>,
+  ) : InMemoryDexClassLoader(buffer, parent) {
+    override fun findLibrary(name: String): String? {
+      if (libPath != null) {
+        val candidate = File(libPath, System.mapLibraryName(name))
+        if (candidate.isFile) return candidate.absolutePath
+      }
+      return super.findLibrary(name)
+    }
+
+    @Synchronized
+    override fun loadClass(name: String, resolve: Boolean): Class<*> {
+      if (childFirst.any { name.startsWith(it) }) {
+        findLoadedClass(name)?.let { return it }
+        try {
+          return findClass(name).also { if (resolve) resolveClass(it) }
+        } catch (_: ClassNotFoundException) {
+        }
       }
       return super.loadClass(name, resolve)
     }

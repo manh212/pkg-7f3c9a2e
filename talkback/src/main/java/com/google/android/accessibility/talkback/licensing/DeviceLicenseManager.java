@@ -13,6 +13,8 @@ public final class DeviceLicenseManager {
   private static final long EXPECTED_LICENSE_MASK = 0xDE6483D944D4D69FL;
   private static final long NONCE_FEATURE = 0x71E204B9C658AD3FL;
   private static final long EXPECTED_FEATURE_MASK = 0x37EFA912E7A34D71L;
+  private static final long NONCE_PLUGIN = 0x6C4A2F81D90E3B57L;
+  private static final long EXPECTED_PLUGIN_MASK = -1842663603505852435L;
 
   private static final long INTEGRITY_REFRESH_MS = 45_000L;
   private static final ExecutorService INTEGRITY_EXECUTOR = Executors.newSingleThreadExecutor(r -> {
@@ -91,6 +93,13 @@ public final class DeviceLicenseManager {
   }
   public static void prepareDirectBoot(Context context) {
     scheduleIntegrityRefresh(context);
+    PluginLicenseVault.ensureAllSealedAsync(context);
+  }
+
+  public static boolean verifyPluginRuntime(Context context) {
+    return verifyRuntimeIntegrity(context)
+        && ApkSignatureVerifier.isOfficial(context)
+        && LuaMemory.deriveRuntimeMask(NONCE_PLUGIN) == EXPECTED_PLUGIN_MASK;
   }
 
   public static boolean offlineLocked(Context context) { return false; }

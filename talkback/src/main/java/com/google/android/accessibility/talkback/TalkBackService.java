@@ -104,6 +104,7 @@ import com.google.android.accessibility.talkback.appstore.KeyboardIntegration;
 import com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceSpeaker;
 import com.google.android.accessibility.talkback.appstore.LauncherRuntimeBridge;
 import com.google.android.accessibility.talkback.appstore.LyricsSessionHost;
+import com.google.android.accessibility.talkback.appstore.PluginManager;
 import com.google.android.accessibility.material.flags.MaterialFlags;
 import com.google.android.accessibility.talkback.sandflyai.SandflyAi;
 import com.google.android.accessibility.talkback.Feedback.DeviceInfo.Action;
@@ -1172,6 +1173,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     cancelNavigationProbe();
     AccessibilityBindingDiagnostics.onServiceDestroy();
     LyricsSessionHost.clear();
+    PluginManager.evictProtectedLoaders();
     recentAppSwitcher.close();
     unregisterBatteryStateReceiver();
     PerformanceHintHelper.close();

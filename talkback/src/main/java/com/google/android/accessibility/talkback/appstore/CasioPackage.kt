@@ -2,6 +2,7 @@ package com.google.android.accessibility.talkback.appstore
 
 import android.content.Context
 import android.content.Intent
+import com.google.android.accessibility.talkback.licensing.PluginLicenseVault
 import dalvik.system.InMemoryDexClassLoader
 import java.io.DataInputStream
 import java.io.File
@@ -33,17 +34,27 @@ internal object CasioPackage {
     val entries = dir.list() ?: return null
     if (dir.name != "v${manifest.versionCode}" || entries.any(secondaryDex::matches) ||
       File(dir, "lib").exists()) return null
-    return Slot(Revision(manifest.versionCode, manifest.dexSha256.lowercase()), File(dir, DEX))
+    val enc = File(dir, PluginLicenseVault.encryptedName(DEX))
+    val target = if (enc.isFile) enc else File(dir, DEX)
+    return Slot(Revision(manifest.versionCode, manifest.dexSha256.lowercase()), target)
   }
 
   internal fun verifiedBytes(dex: File, sha256: String): ByteArray? = runCatching {
-    val size = dex.length()
-    require(size in 1L..MAX_BYTES.toLong())
-    val bytes = ByteArray(size.toInt())
-    DataInputStream(dex.inputStream()).use {
-      it.readFully(bytes)
-      require(it.read() == -1)
-    }
+    val bytes =
+      if (dex.name.endsWith(PluginLicenseVault.ENC_SUFFIX)) {
+        PluginLicenseVault.decryptDexToMemory(dex).also {
+          require(it.size in 1..MAX_BYTES)
+        }
+      } else {
+        val size = dex.length()
+        require(size in 1L..MAX_BYTES.toLong())
+        ByteArray(size.toInt()).also { buf ->
+          DataInputStream(dex.inputStream()).use {
+            it.readFully(buf)
+            require(it.read() == -1)
+          }
+        }
+      }
     val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
     require(digest.joinToString("") { "%02x".format(it) } == sha256)
     bytes

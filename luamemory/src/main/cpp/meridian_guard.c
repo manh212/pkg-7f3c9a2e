@@ -64,6 +64,8 @@ static const uint8_t MASKED_HOOK_LSPOSED[7] = { 0x1du, 0x0du, 0xfbu, 0xf7u, 0xd6
 static const uint8_t MASKED_HOOK_SUBSTRATE[9] = { 0x0au, 0xffu, 0xf9u, 0xdfu, 0xc9u, 0xbcu, 0xbeu, 0x84u, 0x64u };
 static const uint8_t MASKED_HOOK_LIBGADGET[9] = { 0xfdu, 0xcbu, 0xd1u, 0xa3u, 0xb4u, 0x82u, 0x90u, 0x6du, 0x6du };
 static const uint8_t MASKED_HOOK_EDXPOSED[8] = { 0xc6u, 0xd2u, 0xb1u, 0xacu, 0x80u, 0x71u, 0x70u, 0x4cu };
+static const uint8_t MASKED_HOOK_LSPATCH[7] = { 0xd9u, 0xbfu, 0x93u, 0x9bu, 0x65u, 0x4bu, 0x57u };
+static const uint8_t MASKED_HOOK_LSPLANT[7] = { 0xabu, 0x97u, 0x71u, 0x72u, 0x5au, 0x36u, 0x01u };
 
 
 #define GUARD_SALT_CERT 0xC3A5C85C97CB3127ULL
@@ -446,12 +448,16 @@ static int inspect_process_maps(const char *expected_pkg, char *apk_path_out, si
   char h_substrate[sizeof(MASKED_HOOK_SUBSTRATE) + 1];
   char h_libgadget[sizeof(MASKED_HOOK_LIBGADGET) + 1];
   char h_edxposed[sizeof(MASKED_HOOK_EDXPOSED) + 1];
+  char h_lspatch[sizeof(MASKED_HOOK_LSPATCH) + 1];
+  char h_lsplant[sizeof(MASKED_HOOK_LSPLANT) + 1];
   unmask_str(MASKED_HOOK_FRIDA, sizeof(MASKED_HOOK_FRIDA), 0x61u, 7u, h_frida);
   unmask_str(MASKED_HOOK_XPOSED, sizeof(MASKED_HOOK_XPOSED), 0x67u, 11u, h_xposed);
   unmask_str(MASKED_HOOK_LSPOSED, sizeof(MASKED_HOOK_LSPOSED), 0x71u, 13u, h_lsposed);
   unmask_str(MASKED_HOOK_SUBSTRATE, sizeof(MASKED_HOOK_SUBSTRATE), 0x79u, 17u, h_substrate);
   unmask_str(MASKED_HOOK_LIBGADGET, sizeof(MASKED_HOOK_LIBGADGET), 0x91u, 17u, h_libgadget);
   unmask_str(MASKED_HOOK_EDXPOSED, sizeof(MASKED_HOOK_EDXPOSED), 0xA3u, 19u, h_edxposed);
+  unmask_str(MASKED_HOOK_LSPATCH, sizeof(MASKED_HOOK_LSPATCH), 0xB5u, 23u, h_lspatch);
+  unmask_str(MASKED_HOOK_LSPLANT, sizeof(MASKED_HOOK_LSPLANT), 0xC7u, 29u, h_lsplant);
 
   char line[1024];
   int matched_pkg = 0;
@@ -462,7 +468,9 @@ static int inspect_process_maps(const char *expected_pkg, char *apk_path_out, si
         contains_icase(line, h_lsposed) ||
         contains_icase(line, h_substrate) ||
         contains_icase(line, h_libgadget) ||
-        contains_icase(line, h_edxposed)) {
+        contains_icase(line, h_edxposed) ||
+        contains_icase(line, h_lspatch) ||
+        contains_icase(line, h_lsplant)) {
       hook_detected = 1;
       break;
     }
