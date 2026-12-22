@@ -23,13 +23,13 @@ class AssistantVoiceModels private constructor(context: Context) {
   ) {
     MODEL(
       "kokoro_vi.onnx",
-      "https://huggingface.co/contextboxai/Kokoro-Vietnamese/resolve/9f210d622209fcc216fe2ac6159fed2ff381cb8a/kokoro_vi.onnx",
+      "https://vps.meridian.local/api/v1/assets/blob/da191277f58633649a9c0d2ae8012e80ef57ea8e2a56e30323c0f7df1ca29087",
       325_731_953L,
       "da191277f58633649a9c0d2ae8012e80ef57ea8e2a56e30323c0f7df1ca29087",
     ),
     G2P_DICT(
       "sea_g2p.bin",
-      "https://raw.githubusercontent.com/pnnbao97/sea-g2p/e825173f235d08ea19315b2b279fb11153b44cea/python/sea_g2p/sea_g2p.bin",
+      "https://vps.meridian.local/api/v1/assets/blob/4346e690d0711ebc5231e7a42c5c88aaf6e40377e894b4617c018fd81c6f4096",
       62_829_820L,
       "4346e690d0711ebc5231e7a42c5c88aaf6e40377e894b4617c018fd81c6f4096",
     ),

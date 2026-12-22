@@ -145,7 +145,6 @@ class AiVoicePipelineTest {
         val vcJson = JSONObject(assetFile("aitts/voice_clone.json").readText(Charsets.UTF_8))
         assertTrue(vcJson.getString("revision").isNotBlank())
         assertEquals(4, vcJson.getJSONArray("files").length())
-        assertTrue(assetFile("aitts/moss_audio_tokenizer_encode_blocked.onnx").length() > 100_000L)
         assertTrue(assetFile("aitts/turbo_projection.onnx").length() > 100L)
         assertTrue(assetFile("aitts/turbo_projection_gemm.onnx").length() > 100L)
     }

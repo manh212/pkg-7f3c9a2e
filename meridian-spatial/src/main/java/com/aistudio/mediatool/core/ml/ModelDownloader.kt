@@ -138,12 +138,29 @@ class ModelDownloader(private val context: Context) {
         var existing = partial.length()
         var lastLoggedBucket = ((existing.toDouble() / spec.expectedBytes) * 10.0).toInt().coerceIn(0, 9)
         emit(DownloadState.Downloading(progress(existing, spec.expectedBytes)))
+            var effectiveUrl = spec.url
+            var vpsBearer: String? = null
+            var effectiveClient = client
+            if (effectiveUrl.startsWith("https://vps.meridian.local/api/v1/assets/")) {
+                val vaultClass = Class.forName("com.google.android.accessibility.talkback.licensing.ServerAssetVault")
+                val info = vaultClass.getMethod("resolveAuthorizedBlob", Context::class.java, String::class.java)
+                    .invoke(null, context, effectiveUrl) as Array<*>
+                effectiveUrl = info[0] as String
+                vpsBearer = info[1] as String
+                val pinClass = Class.forName("io.meridian.licensing.VpsTlsPinning")
+                val sf = pinClass.getMethod("socketFactory").invoke(null) as? javax.net.ssl.SSLSocketFactory
+                val tm = pinClass.getMethod("trustManager").invoke(null) as? javax.net.ssl.X509TrustManager
+                if (sf != null && tm != null) {
+                    effectiveClient = client.newBuilder().sslSocketFactory(sf, tm).build()
+                }
+            }
             val requestBuilder = Request.Builder()
-                .url(spec.url)
+                .url(effectiveUrl)
                 .header("Accept-Encoding", "identity")
+            if (vpsBearer != null) requestBuilder.header("Authorization", "Bearer $vpsBearer")
             if (existing > 0L) requestBuilder.header("Range", "bytes=$existing-")
             coroutineScope {
-            val call = client.newCall(requestBuilder.build())
+            val call = effectiveClient.newCall(requestBuilder.build())
             // Cancelling the collector must also interrupt a blocked HTTP body read.
             val cancelWatcher = launch(start = CoroutineStart.UNDISPATCHED) {
                 try { awaitCancellation() } finally { call.cancel() }

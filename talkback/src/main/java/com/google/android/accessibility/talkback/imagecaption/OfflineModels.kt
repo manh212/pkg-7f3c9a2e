@@ -17,26 +17,26 @@ internal object OfflineModels {
   data class Model(val path: String, val url: String, val size: Long, val sha256: String)
 
   val detector = Model("offline-ocr-v1/inference.onnx",
-    "https://huggingface.co/PaddlePaddle/PP-OCRv6_small_det_onnx/resolve/28fe5895c24fd108c19eb3e8479f4ab385fbfc62/inference.onnx",
+    "https://vps.meridian.local/api/v1/assets/blob/d73e0058b7a8086bbd57f3d10b8bcd4ff95363f67e06e2762b5e814fe9c9410e",
     9_880_512, "d73e0058b7a8086bbd57f3d10b8bcd4ff95363f67e06e2762b5e814fe9c9410e")
   val vietnamese = Model("offline-ocr-v1/tessdata/vie.traineddata",
-    "https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/4.1.0/vie.traineddata",
+    "https://vps.meridian.local/api/v1/assets/blob/b6b49293d95d0b6dbd8780174627e82c75be957b6f4ed9862155540d6b00bb45",
     12_435_550, "b6b49293d95d0b6dbd8780174627e82c75be957b6f4ed9862155540d6b00bb45")
-  private const val VIETOCR_URL = "https://github.com/duchoa1297/vietocr-onnx/releases/download/ocr-v1/"
-  val encoder = Model("vietocr-v1/encoder.onnx", VIETOCR_URL + "vietocr_encoder.onnx",
+  private const val VIETOCR_URL = "https://vps.meridian.local/api/v1/assets/blob/"
+  val encoder = Model("vietocr-v1/encoder.onnx", "https://vps.meridian.local/api/v1/assets/blob/7375c11ad23d52547a344ec5f53adf89db8302f035ceb3f1e67cff2c04069ae7",
     84_317_562, "7375c11ad23d52547a344ec5f53adf89db8302f035ceb3f1e67cff2c04069ae7")
-  val decoder = Model("vietocr-v1/decoder.onnx", VIETOCR_URL + "vietocr_decoder.onnx",
+  val decoder = Model("vietocr-v1/decoder.onnx", "https://vps.meridian.local/api/v1/assets/blob/73b92cd370563952b345703ecdce84d8374a9f0a7018afee062170efe04f21f5",
     5_140_562, "73b92cd370563952b345703ecdce84d8374a9f0a7018afee062170efe04f21f5")
-  val vocabulary = Model("vietocr-v1/vietocr.json", VIETOCR_URL + "vietocr.json",
+  val vocabulary = Model("vietocr-v1/vietocr.json", "https://vps.meridian.local/api/v1/assets/blob/518345b7672fd36e534fb8ffcf6f6599c687793541259170834789fe2f7dd6e6",
     712, "518345b7672fd36e534fb8ffcf6f6599c687793541259170834789fe2f7dd6e6")
   val currency = Model("recognition-models-v1/currency.tflite",
     VpsDistribution.fileUrl("vn_currency_yolo11n.tflite"),
     3_027_064, "b3d3727f9ca1fb41789071e5590f7677bca83e9dd61505b322580c52251fddd9")
   val objects = Model("recognition-models-v1/objects.tflite",
-    "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite",
+    "https://vps.meridian.local/api/v1/assets/blob/0720bf247bd76e6594ea28fa9c6f7c5242be774818997dbbeffc4da460c723bb",
     4_602_795, "0720bf247bd76e6594ea28fa9c6f7c5242be774818997dbbeffc4da460c723bb")
   val guidedObjects = Model("recognition-models-v1/guided-objects-lite2.tflite",
-    "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite2/int8/1/efficientdet_lite2.tflite",
+    "https://vps.meridian.local/api/v1/assets/blob/b3f50554cb0ea559e90328845f7d9ba4d13c8bff372914d24e06bc8bb72fa896",
     7_515_971, "b3f50554cb0ea559e90328845f7d9ba4d13c8bff372914d24e06bc8bb72fa896")
 
   private val executor = Executors.newFixedThreadPool(2)

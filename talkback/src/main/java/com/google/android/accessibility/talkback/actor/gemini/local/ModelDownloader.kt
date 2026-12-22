@@ -25,7 +25,14 @@ import java.util.concurrent.atomic.AtomicReference
 
 /** Downloads a model file, resuming a partial download and checking the result. */
 class ModelDownloader(
-  private val connect: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection }
+  private val connect: (URL) -> HttpURLConnection = { targetUrl ->
+    val raw = targetUrl.toString()
+    if (com.google.android.accessibility.talkback.licensing.ServerAssetVault.isVpsAssetUrl(raw)) {
+      com.google.android.accessibility.talkback.licensing.ServerAssetVault.openVpsAssetConnection(null, raw)
+    } else {
+      targetUrl.openConnection() as HttpURLConnection
+    }
+  }
 ) {
   private val activeConnection = AtomicReference<HttpURLConnection?>(null)
 

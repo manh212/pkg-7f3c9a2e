@@ -200,4 +200,57 @@ public final class ServerAssetVault {
       throw new IOException(e);
     }
   }
+
+  public static boolean isVpsAssetUrl(@Nullable String url) {
+    return url != null && (url.startsWith("https://vps.meridian.local/api/v1/assets/")
+        || url.contains("/api/v1/assets/blob/")
+        || url.contains("/api/v1/assets/voice-manifest"));
+  }
+
+  public static String resolveAssetUrl(@Nullable Context context, String url) throws IOException {
+    Context ctx = context != null ? context.getApplicationContext()
+        : com.google.android.accessibility.talkback.actor.gemini.VpsAiProxy.appContext();
+    if (ctx == null) {
+      throw new IOException("Chưa có ngữ cảnh ứng dụng để kết nối máy chủ.");
+    }
+    String origin;
+    try {
+      origin = VpsConnection.resolveOrigin(ctx);
+    } catch (Exception e) {
+      throw new IOException("Máy chủ HTTPS chưa được cấu hình.", e);
+    }
+    if (url.startsWith("https://vps.meridian.local")) {
+      return origin + url.substring("https://vps.meridian.local".length());
+    }
+    return url;
+  }
+
+  public static HttpsURLConnection openVpsAssetConnection(@Nullable Context context, String url)
+      throws IOException {
+    Context ctx = context != null ? context.getApplicationContext()
+        : com.google.android.accessibility.talkback.actor.gemini.VpsAiProxy.appContext();
+    if (ctx == null) {
+      throw new IOException("Chưa có ngữ cảnh ứng dụng để xác thực.");
+    }
+    String resolved = resolveAssetUrl(ctx, url);
+    String bearer = AccountSession.distributionBearer(ctx);
+    if (bearer == null || bearer.isEmpty()) {
+      throw new IOException("Cần phiên đăng nhập hợp lệ để tải dữ liệu từ máy chủ.");
+    }
+    HttpsURLConnection conn = (HttpsURLConnection) new URL(resolved).openConnection();
+    VpsTlsPinning.apply(conn);
+    conn.setRequestProperty("Authorization", "Bearer " + bearer);
+    return conn;
+  }
+
+  /** Reflection helper for meridian-spatial OkHttp downloader: returns [resolvedHttpsUrl, bearer]. */
+  public static String[] resolveAuthorizedBlob(Context context, String url) throws IOException {
+    Context ctx = context.getApplicationContext();
+    String resolved = resolveAssetUrl(ctx, url);
+    String bearer = AccountSession.distributionBearer(ctx);
+    if (bearer == null || bearer.isEmpty()) {
+      throw new IOException("Cần phiên đăng nhập hợp lệ để tải mô hình từ máy chủ.");
+    }
+    return new String[] {resolved, bearer};
+  }
 }

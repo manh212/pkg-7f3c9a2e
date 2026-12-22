@@ -11,7 +11,7 @@ object StemModelRegistry {
     private const val GIB = 1024L * MIB
 
     private val demucsModelSpec = ModelSpec(
-        url = "https://huggingface.co/jackjiangxinfa/demucs-onnx/resolve/49fcb820b3fa39937e955dda5cef1ad35dec1f7c/model.onnx?download=true",
+        url = "https://vps.meridian.local/api/v1/assets/blob/0cf9f378b3a736efacafe09b8c07aafbb3109568c274ffb7b963b540aa1978d2",
         fileName = "demucs-4stems-49fcb820b3fa39937e955dda5cef1ad35dec1f7c.onnx",
         familyPrefix = "demucs-4stems-",
         expectedBytes = 304_330_587L,
@@ -61,7 +61,7 @@ object StemModelRegistry {
         description = "2 stem",
         mode = StemMode.TWO_STEM,
         modelSpec = ModelSpec(
-            url = "https://huggingface.co/gyoom-sa/UVR-MDX-LiteRT/resolve/2ea6124ae9a9e83e2c2bc432eb84533d76310a66/UVR-MDX-NET-Voc_FT.fp16acc.tflite?download=true",
+            url = "https://vps.meridian.local/api/v1/assets/blob/5ef47e3b3bafa14357532c0a3f6c5f18444d94b6efe3fd62b3d13f80051f1e58",
             fileName = "UVR-MDX-NET-Voc_FT-2ea6124-fp16acc.tflite",
             familyPrefix = "UVR-MDX-NET-Voc_FT-",
             expectedBytes = 66_848_828L,
@@ -94,7 +94,7 @@ object StemModelRegistry {
             userFacingSummary = "Cần 1,5 GB RAM trống.",
         ),
         licenseName = "MIT",
-        projectUrl = "https://huggingface.co/gyoom-sa/UVR-MDX-LiteRT",
+        projectUrl = "",
         backend = StemInferenceBackend.MDX_LITERT,
         mdx = uvrMdxVocFtContract,
     )
@@ -105,7 +105,7 @@ object StemModelRegistry {
         description = "2 stem",
         mode = StemMode.TWO_STEM,
         modelSpec = ModelSpec(
-            url = "https://huggingface.co/redbaty/ytm-vocal-separator/resolve/d9d3f27d58c4f9c0286a07ed541b18ceaa91f107/sep-all-int8.onnx?download=true",
+            url = "https://vps.meridian.local/api/v1/assets/blob/e9570dac2ae14382c99357a547a6739777a029ad7f2b5f6e6bc22e9b0e7b2580",
             fileName = "melband-roformer-kim-d9d3f27-int8.onnx",
             familyPrefix = "melband-roformer-kim-",
             expectedBytes = 235_623_148L,
@@ -138,7 +138,7 @@ object StemModelRegistry {
             userFacingSummary = "Cần thiết bị 6 GB RAM và khoảng 1,5 GB RAM trống.",
         ),
         licenseName = "MIT",
-        projectUrl = "https://huggingface.co/redbaty/ytm-vocal-separator",
+        projectUrl = "",
         backend = StemInferenceBackend.SPECTROGRAM_ONNX,
         spectrogramOnnx = melBandRoFormerInt8Contract,
     )
@@ -176,7 +176,7 @@ object StemModelRegistry {
             userFacingSummary = "Cần thiết bị 8 GB RAM và khoảng 2,5 GB RAM trống.",
         ),
         licenseName = "Apache-2.0",
-        projectUrl = "https://huggingface.co/jackjiangxinfa/demucs-onnx",
+        projectUrl = "",
     )
 
     val demucsFourStem = StemModelDescriptor(
@@ -215,7 +215,7 @@ object StemModelRegistry {
             userFacingSummary = "Cần thiết bị 8 GB RAM và khoảng 2,5 GB RAM trống.",
         ),
         licenseName = "Apache-2.0",
-        projectUrl = "https://huggingface.co/jackjiangxinfa/demucs-onnx",
+        projectUrl = "",
     )
 
     val scnetSmallFourStem = StemModelDescriptor(
@@ -224,7 +224,7 @@ object StemModelRegistry {
         description = "4 stem",
         mode = StemMode.FOUR_STEM,
         modelSpec = ModelSpec(
-            url = "https://huggingface.co/Healthykid/scnet-small-onnx/resolve/8b5c0b04596657ea37474640c688c87b47ab1af7/scnet_small_T476_f16w.onnx?download=true",
+            url = "https://vps.meridian.local/api/v1/assets/blob/26027c926d6f7043875dd0c0d41bf0220857121680a9b4c1c3a09fe7f6b17113",
             fileName = "scnet-small-8b5c0b0-T476-f16w.onnx",
             familyPrefix = "scnet-small-",
             expectedBytes = 22_970_286L,
@@ -261,7 +261,7 @@ object StemModelRegistry {
             userFacingSummary = "Cần thiết bị 4 GB RAM và khoảng 1.600 MiB RAM trống.",
         ),
         licenseName = "MIT",
-        projectUrl = "https://huggingface.co/Healthykid/scnet-small-onnx",
+        projectUrl = "",
         backend = StemInferenceBackend.SPECTROGRAM_ONNX,
         spectrogramOnnx = scnetSmallContract,
     )

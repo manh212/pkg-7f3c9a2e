@@ -47,7 +47,11 @@ internal object RemoteModelPackage {
     private fun connection(url: String, offset: Long, allowLocalHttp: Boolean): HttpURLConnection {
         var current = if (allowLocalHttp && url.startsWith("http://127.0.0.1:")) url else downloadUrl(url)
         repeat(6) {
-            val c = URL(current).openConnection() as HttpURLConnection
+            val c = if (com.google.android.accessibility.talkback.licensing.ServerAssetVault.isVpsAssetUrl(current)) {
+                com.google.android.accessibility.talkback.licensing.ServerAssetVault.openVpsAssetConnection(null, current)
+            } else {
+                URL(current).openConnection() as HttpURLConnection
+            }
             c.instanceFollowRedirects = false; c.connectTimeout = 30_000; c.readTimeout = 20_000
             c.useCaches = false
             c.setRequestProperty("Accept-Encoding", "identity")

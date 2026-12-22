@@ -137,7 +137,9 @@ internal class KokoroSynthesizer(private val context: Context) : Closeable {
 
   private fun loadVoicePack(): FloatArray? =
     runCatching {
-      val bytes = context.assets.open("assistant_voice/thuc_trinh.f32").use { it.readBytes() }
+      val bytes = com.google.android.accessibility.talkback.licensing.ServerAssetVault.openAsset(
+        context, "assistant_voice", "thuc_trinh.f32", "aitts_voice"
+      ).use { it.readBytes() }
       val floats = FloatArray(bytes.size / 4)
       ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(floats)
       if (floats.size < STYLE_DIM) null else floats
