@@ -118,7 +118,7 @@ class ListEdgeScrollerTest {
       actions,
     )
     sendEvent(AccessibilityEvent.TYPE_VIEW_SCROLLED)
-    advance(25)
+    advance(50)
 
     assertTrue(focused)
     assertFalse(ListEdgeScroller.isActive)
@@ -126,7 +126,7 @@ class ListEdgeScrollerTest {
   }
 
   @Test
-  fun scrollToBottomContinuesInWebContainerWhenEdgeChildNodeIsUnchanged() {
+  fun scrollToBottomFallsBackToScrollLoopInVirtualizedWebContainer() {
     node.isVisibleToUser = true
     node.isScrollable = true
     node.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SCROLL_FORWARD)
@@ -171,6 +171,176 @@ class ListEdgeScrollerTest {
     assertFalse(ListEdgeScroller.isActive)
   }
 
+  @Test
+  fun webViewScrollToBottomJumpsDirectlyToOffscreenLastItemWithoutScrollLoop() {
+    val webView = service.root
+    webView.className = "android.webkit.WebView"
+    webView.isVisibleToUser = true
+
+    val chatDiv = AccessibilityNodeInfo.obtain()
+    chatDiv.isVisibleToUser = true
+    chatDiv.isScrollable = true
+    chatDiv.addAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+    chatDiv.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_NEXT_HTML_ELEMENT)
+
+    val middleMsg = AccessibilityNodeInfo.obtain()
+    middleMsg.isVisibleToUser = true
+    middleMsg.text = "Middle message"
+    middleMsg.isAccessibilityFocused = true
+
+    val offscreenLastMsg = AccessibilityNodeInfo.obtain()
+    offscreenLastMsg.isVisibleToUser = false
+    offscreenLastMsg.text = "Last message"
+    offscreenLastMsg.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN)
+
+    shadowOf(chatDiv).addChild(middleMsg)
+    shadowOf(chatDiv).addChild(offscreenLastMsg)
+    shadowOf(webView).addChild(chatDiv)
+
+    var scrollCalls = 0
+    shadowOf(chatDiv).setOnPerformActionListener { action, _ ->
+      if (action == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) scrollCalls++
+      true
+    }
+    var showOnScreenCalls = 0
+    shadowOf(offscreenLastMsg).setOnPerformActionListener { action, _ ->
+      if (action == AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.id) {
+        showOnScreenCalls++
+      }
+      true
+    }
+
+    val customFocusMonitor = object : AccessibilityFocusMonitor(
+      service, FocusFinder(service), AccessibilityFocusActionHistory(service).reader,
+    ) {
+      override fun getAccessibilityFocus(useInputFocusIfEmpty: Boolean): AccessibilityNodeInfoCompat =
+        AccessibilityNodeInfoCompat.wrap(middleMsg)
+    }
+
+    var focusedText: CharSequence? = null
+    scroller = ListEdgeScroller(service, Pipeline.FeedbackReturner { feedback ->
+      focusedText = feedback.failovers().firstOrNull()?.focus()?.target()?.text
+      true
+    }, customFocusMonitor)
+
+    assertTrue(scroller.scroll(toStart = false, eventId = null))
+    assertEquals(0, scrollCalls)
+    assertEquals(1, showOnScreenCalls)
+    assertEquals("Last message", focusedText?.toString())
+    assertFalse(ListEdgeScroller.isActive)
+  }
+
+  @Test
+  fun webViewScrollToTopJumpsDirectlyToOffscreenFirstItemWithoutScrollLoop() {
+    val webView = service.root
+    webView.className = "android.webkit.WebView"
+    webView.isVisibleToUser = true
+
+    val chatDiv = AccessibilityNodeInfo.obtain()
+    chatDiv.isVisibleToUser = true
+    chatDiv.isScrollable = true
+    chatDiv.addAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
+    chatDiv.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_NEXT_HTML_ELEMENT)
+
+    val offscreenFirstBtn = AccessibilityNodeInfo.obtain()
+    offscreenFirstBtn.className = "android.widget.Button"
+    offscreenFirstBtn.isVisibleToUser = false
+    offscreenFirstBtn.isClickable = true
+    offscreenFirstBtn.text = "Load older messages"
+    offscreenFirstBtn.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN)
+
+    val middleMsg = AccessibilityNodeInfo.obtain()
+    middleMsg.isVisibleToUser = true
+    middleMsg.text = "Middle message"
+    middleMsg.isAccessibilityFocused = true
+
+    shadowOf(chatDiv).addChild(offscreenFirstBtn)
+    shadowOf(chatDiv).addChild(middleMsg)
+    shadowOf(webView).addChild(chatDiv)
+
+    var scrollCalls = 0
+    shadowOf(chatDiv).setOnPerformActionListener { action, _ ->
+      if (action == AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) scrollCalls++
+      true
+    }
+    var showOnScreenCalls = 0
+    shadowOf(offscreenFirstBtn).setOnPerformActionListener { action, _ ->
+      if (action == AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.id) {
+        showOnScreenCalls++
+      }
+      true
+    }
+
+    val customFocusMonitor = object : AccessibilityFocusMonitor(
+      service, FocusFinder(service), AccessibilityFocusActionHistory(service).reader,
+    ) {
+      override fun getAccessibilityFocus(useInputFocusIfEmpty: Boolean): AccessibilityNodeInfoCompat =
+        AccessibilityNodeInfoCompat.wrap(middleMsg)
+    }
+
+    var focusedText: CharSequence? = null
+    scroller = ListEdgeScroller(service, Pipeline.FeedbackReturner { feedback ->
+      focusedText = feedback.failovers().firstOrNull()?.focus()?.target()?.text
+      true
+    }, customFocusMonitor)
+
+    assertTrue(scroller.scroll(toStart = true, eventId = null))
+    assertEquals(0, scrollCalls)
+    assertEquals(1, showOnScreenCalls)
+    assertEquals("Load older messages", focusedText?.toString())
+    assertFalse(ListEdgeScroller.isActive)
+  }
+
+  @Test
+  fun webViewScrollToTopFromInnerListEdgeEscapesToOuterWebViewHeader() {
+    val webView = service.root
+    webView.className = "android.webkit.WebView"
+    webView.isVisibleToUser = true
+
+    val headerBtn = AccessibilityNodeInfo.obtain()
+    headerBtn.className = "android.widget.Button"
+    headerBtn.isVisibleToUser = true
+    headerBtn.isClickable = true
+    headerBtn.isFocusable = true
+    headerBtn.text = "Top Header"
+    headerBtn.setBoundsInScreen(Rect(0, 50, 500, 150))
+
+    val chatDiv = AccessibilityNodeInfo.obtain()
+    chatDiv.isVisibleToUser = true
+    chatDiv.isScrollable = true
+    // Already at top edge: no ACTION_SCROLL_BACKWARD.
+    chatDiv.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_NEXT_HTML_ELEMENT)
+
+    val firstMsg = AccessibilityNodeInfo.obtain()
+    firstMsg.className = "android.widget.Button"
+    firstMsg.isVisibleToUser = true
+    firstMsg.isClickable = true
+    firstMsg.isFocusable = true
+    firstMsg.text = "Load older messages"
+    firstMsg.setBoundsInScreen(Rect(0, 320, 800, 420))
+    firstMsg.isAccessibilityFocused = true
+
+    shadowOf(chatDiv).addChild(firstMsg)
+    shadowOf(webView).addChild(headerBtn)
+    shadowOf(webView).addChild(chatDiv)
+
+    val customFocusMonitor = object : AccessibilityFocusMonitor(
+      service, FocusFinder(service), AccessibilityFocusActionHistory(service).reader,
+    ) {
+      override fun getAccessibilityFocus(useInputFocusIfEmpty: Boolean): AccessibilityNodeInfoCompat =
+        AccessibilityNodeInfoCompat.wrap(firstMsg)
+    }
+
+    var focusedText: CharSequence? = null
+    scroller = ListEdgeScroller(service, Pipeline.FeedbackReturner { feedback ->
+      focusedText = feedback.failovers().firstOrNull()?.focus()?.target()?.text
+      true
+    }, customFocusMonitor)
+
+    assertTrue(scroller.scroll(toStart = true, eventId = null))
+    assertEquals("Top Header", focusedText?.toString())
+    assertFalse(ListEdgeScroller.isActive)
+  }
 
   @Test
   fun scrollToStartFromHeaderAboveListFocusesTopOfScreenWithoutYankingDown() {
