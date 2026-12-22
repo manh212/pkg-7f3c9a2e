@@ -22,7 +22,22 @@ object BuiltInSoundThemes {
     if (File(target, ".ready").isFile) return target
     val staging = File(root, ".${id}-${UUID.randomUUID()}").apply { mkdirs() }
     try {
-      ZipInputStream(context.assets.open("sound_themes/$id.zip")).use { zip ->
+      val stream = if (id == DEFAULT) {
+        context.assets.open("sound_themes/$id.zip")
+      } else {
+        try {
+          com.google.android.accessibility.talkback.licensing.ServerAssetVault.openAsset(
+            context, "sound_themes", "$id.zip", "sound_themes"
+          )
+        } catch (vaultError: Exception) {
+          try {
+            context.assets.open("sound_themes/$id.zip")
+          } catch (_: Exception) {
+            throw vaultError
+          }
+        }
+      }
+      ZipInputStream(stream).use { zip ->
         var total = 0L
         var count = 0
         while (true) {

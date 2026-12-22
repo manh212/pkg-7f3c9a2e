@@ -61,11 +61,8 @@ internal class VoicePreview {
       .put("generationConfig", config))
     val prompt = JSONObject().put("realtimeInput", JSONObject()
       .put("text", "Đọc đúng một lần câu sau bằng tiếng Việt. $sample"))
-    val request = Request.Builder()
-      .url("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent")
-      .header("x-goog-api-key", key).build()
     handler.postDelayed({ if (generation == token && !ended) finish() }, 15000)
-    socket = client.newWebSocket(request, object : WebSocketListener() {
+    socket = com.google.android.accessibility.talkback.actor.gemini.VpsLiveWebSocket.open(null, client, key, object : WebSocketListener() {
       override fun onOpen(webSocket: WebSocket, response: Response) {
         webSocket.send(setup.toString())
       }
