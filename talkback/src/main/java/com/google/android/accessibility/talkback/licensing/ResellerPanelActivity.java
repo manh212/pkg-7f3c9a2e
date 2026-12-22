@@ -195,23 +195,19 @@ public final class ResellerPanelActivity extends Activity {
     String roleLabel = summary.optString("role_label", "Cộng tác viên");
     int comm = summary.optInt("commission_pct", 20);
     long uDue = summary.optLong("unsettled_due", 0L);
-    long lim = summary.optLong("credit_limit", 3000000L);
     int uCount = summary.optInt("unsettled_count", 0);
-    int dailyCount = summary.optInt("daily_count", 0);
-    int dailyLim = summary.optInt("daily_limit", 20);
     long settledTotal = summary.optLong("settled_total", 0L);
     long totalComm = summary.optLong("total_commission", 0L);
     boolean susp = summary.optBoolean("suspended", false);
 
-    setStatus("Đã cập nhật sổ CTV cho " + uname + ".");
+    setStatus("Đã cập nhật sổ đơn cho " + uname + ".");
     String info = "Tài khoản: " + uname + " [" + roleLabel + "]"
-        + (susp ? "\n⚠ Quyền CTV đang tạm khóa bởi quản trị." : "")
-        + "\nCông nợ chưa chốt: " + money(uDue) + " / " + money(lim)
+        + (susp ? "\n⚠ Quyền kích hoạt đang tạm khóa bởi quản trị." : "")
         + "\nĐơn chờ xác nhận: " + uCount
+        + "\nCần đối soát: " + money(uDue)
         + "\nHoa hồng: " + comm + "% | Tổng hoa hồng: " + money(totalComm)
-        + "\nĐã chốt sổ: " + money(settledTotal)
-        + "\nĐơn trong 24h qua: " + dailyCount + " / " + dailyLim;
-    if (susp || (lim > 0 && uDue * 100 >= lim * 80)) {
+        + "\nĐã chốt sổ: " + money(settledTotal);
+    if (susp) {
       cardColored(info, "#FEF3C7", "#FCD34D");
     } else {
       card(info);

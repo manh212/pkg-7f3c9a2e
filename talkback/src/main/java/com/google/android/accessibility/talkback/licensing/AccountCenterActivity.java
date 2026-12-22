@@ -141,6 +141,7 @@ public final class AccountCenterActivity extends Activity {
     boolean suspended = me.optBoolean("suspended", false);
     JSONObject caps = me.optJSONObject("capabilities");
     boolean canSupport = caps != null && caps.optBoolean("support_reply", false);
+    boolean canStoreDev = caps != null && caps.optBoolean("store_publish", false);
     boolean canResell = caps != null && caps.optBoolean("reseller_activate", false);
     boolean canModerate = caps != null && caps.optBoolean("forum_moderate", false);
     boolean isDev = caps != null && caps.optBoolean("developer_console", false);
@@ -152,16 +153,21 @@ public final class AccountCenterActivity extends Activity {
         + "\nTrạng thái gói: " + AccountSession.licenseSummary(this);
     if (sum != null) {
       long due = sum.optLong("unsettled_due", 0L);
-      long lim = sum.optLong("credit_limit", 3_000_000L);
       int pending = sum.optInt("unsettled_count", 0);
       int comm = sum.optInt("commission_pct", 20);
-      summary += "\nCông nợ chưa chốt: " + money(due) + " / " + money(lim)
-          + "\nĐơn chờ xác nhận: " + pending + " | Hoa hồng: " + comm + "%";
+      summary += "\nĐơn chờ xác nhận: " + pending
+          + " | Đối soát: " + money(due)
+          + "\nHoa hồng: " + comm + "%";
     }
     card(summary);
 
+    if (canStoreDev && !canResell) {
+      heading("Nhà phát triển kho");
+      card("Quyền tải APK và chỉnh sửa ứng dụng trên kho sẽ được mở ở bản cập nhật tiếp theo.");
+    }
+
     if (canResell) {
-      heading("Kích hoạt & Cộng tác viên");
+      heading("Kích hoạt & Đối soát");
       button("Kích hoạt thành viên mới", () -> {
         Intent i = new Intent(this, ResellerPanelActivity.class);
         i.putExtra(ResellerPanelActivity.EXTRA_AUTO_ACTIVATE, true);

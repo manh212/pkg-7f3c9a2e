@@ -64,24 +64,17 @@ final class RoleNotifications {
       JSONObject sum = ResellerPanelActivity.fetchResellerSummary(app);
       int unsettledCount = sum.optInt("unsettled_count", 0);
       long unsettledDue = sum.optLong("unsettled_due", 0L);
-      long creditLimit = sum.optLong("credit_limit", 3_000_000L);
-      boolean nearLimit = creditLimit > 0 && unsettledDue * 100 >= creditLimit * 80;
-      String debtState = unsettledCount + ":" + unsettledDue + ":" + (nearLimit ? "1" : "0");
+      String debtState = unsettledCount + ":" + unsettledDue;
       String prevDebtState = p.getString("debt_state", "");
       int prevCount = p.getInt("debt_count", -1);
       long prevDue = p.getLong("debt_due", -1L);
       if (!prevDebtState.isEmpty() && !prevDebtState.equals(debtState)) {
         if (unsettledCount < prevCount || unsettledDue < prevDue) {
-          notify(app, NOTIF_DEBT, "Đã xác nhận đối soát CTV",
-              "Công nợ hiện tại: " + money(unsettledDue) + " / " + money(creditLimit)
-                  + " (" + unsettledCount + " đơn chờ xác nhận).");
-        } else if (nearLimit) {
-          notify(app, NOTIF_DEBT, "Cảnh báo gần chạm trần công nợ",
-              "Công nợ CTV đã đạt " + money(unsettledDue) + " / " + money(creditLimit)
-                  + ". Hãy đối soát sớm để không bị khóa kích hoạt mới.");
+          notify(app, NOTIF_DEBT, "Đã xác nhận đối soát",
+              "Hiện còn " + unsettledCount + " đơn chờ xác nhận (" + money(unsettledDue) + ").");
         } else if (unsettledCount > prevCount) {
           notify(app, NOTIF_DEBT, "Ghi nhận đơn kích hoạt mới",
-              "Bạn hiện có " + unsettledCount + " đơn chờ xác nhận, công nợ " + money(unsettledDue) + ".");
+              "Bạn hiện có " + unsettledCount + " đơn chờ xác nhận (" + money(unsettledDue) + ").");
         }
       }
       p.edit()
