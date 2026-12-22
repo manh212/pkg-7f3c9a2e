@@ -111,7 +111,16 @@ public final class DeviceLicenseManager {
   }
 
   public static boolean allows(Context context, String feature) {
-    return isLicensed(context) && LuaMemory.deriveRuntimeMask(NONCE_FEATURE) == EXPECTED_FEATURE_MASK;
+    return isLicensed(context)
+        && AccountSession.allowsFeature(feature)
+        && LuaMemory.deriveRuntimeMask(NONCE_FEATURE) == EXPECTED_FEATURE_MASK;
+  }
+
+  public static boolean allowsPlugin(Context context, String pluginId, String feature) {
+    if (!PluginLicenseVault.isProtectedPlugin(pluginId)) return true;
+    return isLicensed(context)
+        && AccountSession.allowsPlugin(pluginId, feature)
+        && verifyPluginRuntime(context);
   }
 
   public static String status(Context context) { return AccountSession.status(); }

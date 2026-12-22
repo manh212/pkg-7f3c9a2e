@@ -20,7 +20,7 @@ import javax.crypto.spec.GCMParameterSpec;
 public final class PluginLicenseVault {
   private static final String PREFS = "meridian.plugin.vault";
   private static final String KEY_SEALED_VERSION = "sealed_v";
-  private static final int CURRENT_SEALED_VERSION = 2;
+  private static final int CURRENT_SEALED_VERSION = 3;
   private static final String KEY_ALIAS = "meridian.plugin.vault.v1";
   private static final String ROOT_DIR = "meridian-plugins";
   public static final String ENC_SUFFIX = ".menc";
@@ -68,38 +68,100 @@ public final class PluginLicenseVault {
         && !pluginId.equals("vietnamese_keyboard");
   }
 
+  public static boolean isAssetSealablePlugin(String pluginId) {
+    return isProtectedPlugin(pluginId) && !"meridian_vnspeak".equals(pluginId);
+  }
+
   public static boolean isDexFile(String name) {
     return name != null && name.matches("classes(?:[2-9]|[1-9][0-9]+)?\\.dex");
   }
 
-  public static String encryptedName(String dexName) {
-    return dexName + ENC_SUFFIX;
+  public static boolean isProtectedAssetFile(String name) {
+    if (name == null) return false;
+    String lower = name.toLowerCase(java.util.Locale.ROOT);
+    if (lower.endsWith(ENC_SUFFIX) || lower.equals("manifest.json")) return false;
+    return lower.endsWith(".tflite") || lower.endsWith(".wav") || lower.endsWith(".json");
+  }
+
+  public static String encryptedName(String fileName) {
+    return fileName + ENC_SUFFIX;
   }
 
   public static void sealDirectory(File dir) {
+    sealDirectory(dir, null);
+  }
+
+  public static void sealDirectory(File dir, String pluginId) {
     if (dir == null || !dir.isDirectory()) return;
     synchronized (LOCK) {
       try {
-        lockDir(dir, vaultKey());
+        lockDir(dir, vaultKey(), pluginId);
       } catch (Exception ignored) {
       }
     }
   }
 
   public static byte[] decryptDexToMemory(File encFile) throws Exception {
+    return decryptBytesToMemory(encFile);
+  }
+
+  public static byte[] decryptBytesToMemory(File encFile) throws Exception {
     byte[] blob = readAll(encFile);
     if (blob.length < 4 + GCM_IV_LEN + 16) {
-      throw new IllegalArgumentException("Invalid encrypted dex payload");
+      throw new IllegalArgumentException("Invalid encrypted payload");
     }
     int ivLen = ByteBuffer.wrap(blob, 0, 4).getInt();
     if (ivLen != GCM_IV_LEN || 4 + ivLen >= blob.length) {
-      throw new IllegalArgumentException("Invalid encrypted dex IV length");
+      throw new IllegalArgumentException("Invalid encrypted IV length");
     }
     byte[] iv = new byte[ivLen];
     System.arraycopy(blob, 4, iv, 0, ivLen);
     Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
     cipher.init(Cipher.DECRYPT_MODE, vaultKey(), new GCMParameterSpec(GCM_TAG_BITS, iv));
     return cipher.doFinal(blob, 4 + ivLen, blob.length - 4 - ivLen);
+  }
+
+  public static File materializeDecryptedAsset(
+      Context context, String pluginId, String relativePath, File encFile) throws Exception {
+    File cacheRoot = new File(context.getCacheDir(), "meridian-asset-vault").getCanonicalFile();
+    File out = new File(new File(cacheRoot, pluginId), relativePath).getCanonicalFile();
+    if (!out.getPath().startsWith(cacheRoot.getPath() + File.separator)) {
+      throw new IllegalArgumentException("Invalid asset path");
+    }
+    File parent = out.getParentFile();
+    if (parent != null) parent.mkdirs();
+    byte[] plain = decryptBytesToMemory(encFile);
+    File tmp = new File(parent, out.getName() + ".tmp");
+    try (FileOutputStream fos = new FileOutputStream(tmp)) {
+      fos.write(plain);
+      fos.getFD().sync();
+    }
+    if (out.exists()) {
+      out.setWritable(true);
+      out.delete();
+    }
+    if (!tmp.renameTo(out)) {
+      tmp.delete();
+      throw new IllegalStateException("Failed to stage decrypted asset");
+    }
+    return out;
+  }
+
+  public static void clearDecryptedAssetCache(Context context) {
+    if (context == null) return;
+    deleteRecursive(new File(context.getCacheDir(), "meridian-asset-vault"));
+  }
+
+  private static void deleteRecursive(File target) {
+    if (target == null || !target.exists()) return;
+    if (target.isDirectory()) {
+      File[] children = target.listFiles();
+      if (children != null) {
+        for (File child : children) deleteRecursive(child);
+      }
+    }
+    target.setWritable(true);
+    target.delete();
   }
 
   public static void ensureAllSealedAsync(Context context) {
@@ -114,6 +176,9 @@ public final class PluginLicenseVault {
     ensureAllSealed(context, true);
     if (!active) {
       PluginManager.evictProtectedLoaders();
+      clearDecryptedAssetCache(context);
+    } else {
+      PluginManager.evictDisallowedLoaders(context);
     }
   }
 
@@ -139,7 +204,7 @@ public final class PluginLicenseVault {
             if (versions == null) continue;
             for (File verDir : versions) {
               if (!verDir.isDirectory()) continue;
-              lockDir(verDir, key);
+              lockDir(verDir, key, pluginDir.getName());
             }
           }
         }
@@ -149,37 +214,61 @@ public final class PluginLicenseVault {
     }
   }
 
-  private static void lockDir(File dir, SecretKey key) throws Exception {
+  private static void lockDir(File dir, SecretKey key, String pluginId) throws Exception {
     File[] files = dir.listFiles();
     if (files == null) return;
     for (File f : files) {
       if (!f.isFile() || !isDexFile(f.getName())) continue;
-      File out = new File(dir, f.getName() + ENC_SUFFIX);
-      if (out.isFile() && out.length() >= 4 + GCM_IV_LEN + 16) {
-        f.setWritable(true);
-        f.delete();
-        continue;
+      encryptSingleFile(f, key);
+    }
+    if (pluginId == null || isAssetSealablePlugin(pluginId)) {
+      File assetsDir = new File(dir, "assets");
+      if (assetsDir.isDirectory()) {
+        lockAssetsTree(assetsDir, key);
       }
-      byte[] plain = readAll(f);
-      Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-      cipher.init(Cipher.ENCRYPT_MODE, key);
-      byte[] iv = cipher.getIV();
-      byte[] encrypted = cipher.doFinal(plain);
-      File tmp = new File(dir, out.getName() + ".tmp");
-      try (FileOutputStream fos = new FileOutputStream(tmp)) {
-        fos.write(ByteBuffer.allocate(4 + iv.length).putInt(iv.length).put(iv).array());
-        fos.write(encrypted);
-        fos.getFD().sync();
+    }
+  }
+
+  private static void lockAssetsTree(File dir, SecretKey key) throws Exception {
+    File[] files = dir.listFiles();
+    if (files == null) return;
+    for (File f : files) {
+      if (f.isDirectory()) {
+        lockAssetsTree(f, key);
+      } else if (f.isFile() && isProtectedAssetFile(f.getName())) {
+        encryptSingleFile(f, key);
       }
-      tmp.setReadOnly();
-      if (!tmp.renameTo(out)) {
-        tmp.delete();
-        continue;
-      }
-      out.setReadOnly();
+    }
+  }
+
+  private static void encryptSingleFile(File f, SecretKey key) throws Exception {
+    File dir = f.getParentFile();
+    if (dir == null) return;
+    File out = new File(dir, f.getName() + ENC_SUFFIX);
+    if (out.isFile() && out.length() >= 4 + GCM_IV_LEN + 16) {
       f.setWritable(true);
       f.delete();
+      return;
     }
+    byte[] plain = readAll(f);
+    Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+    cipher.init(Cipher.ENCRYPT_MODE, key);
+    byte[] iv = cipher.getIV();
+    byte[] encrypted = cipher.doFinal(plain);
+    File tmp = new File(dir, out.getName() + ".tmp");
+    try (FileOutputStream fos = new FileOutputStream(tmp)) {
+      fos.write(ByteBuffer.allocate(4 + iv.length).putInt(iv.length).put(iv).array());
+      fos.write(encrypted);
+      fos.getFD().sync();
+    }
+    tmp.setReadOnly();
+    if (!tmp.renameTo(out)) {
+      tmp.delete();
+      return;
+    }
+    out.setReadOnly();
+    f.setWritable(true);
+    f.delete();
   }
 
   private static byte[] readAll(File f) throws Exception {

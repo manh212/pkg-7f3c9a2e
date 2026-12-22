@@ -606,12 +606,7 @@ public final class PluginHostBridge {
       return null;
     }
     try {
-      File dir = PluginManager.activePluginDir(context, pluginId);
-      if (dir == null) return null;
-      File assetsRoot = new File(dir, "assets").getCanonicalFile();
-      File target = new File(assetsRoot, relativePath).getCanonicalFile();
-      if (!target.getPath().startsWith(assetsRoot.getPath() + File.separator)) return null;
-      return target.isFile() ? target : null;
+      return PluginManager.resolveAssetFile(context, pluginId, relativePath);
     } catch (Throwable ignored) {
       return null;
     }

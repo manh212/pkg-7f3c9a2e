@@ -69,4 +69,28 @@ class VpsDistributionTest {
     val tampered = JSONObject(reply.toString()).put("state", "inactive")
     assertThrows(IOException::class.java) { VpsDistribution.verifySessionProof(tampered, cid, publicKey) }
   }
+
+  @Test fun sessionProofVerificationCoversEntitlements() {
+    val cid = "00000000-0000-0000-0000-000000000002"
+    val canonical = "{\"access_token\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"account_id\":\"acc-1\",\"bound\":true,\"challenge_id\":\"$cid\",\"device_id\":\"dev-1\",\"device_limit\":1,\"entitlements\":[\"ai\",\"meridian_music\"],\"expires_at\":null,\"expires_in\":120,\"format\":1,\"state\":\"active\"}"
+    val signature = Signature.getInstance("Ed25519")
+    signature.initSign(pair.private)
+    signature.update(("MERIDIAN-ACCOUNT-SESSION-V1\n" + canonical).toByteArray(Charsets.UTF_8))
+    val sigB64 = Base64.getEncoder().encodeToString(signature.sign())
+    val reply = JSONObject()
+      .put("account_id", "acc-1")
+      .put("device_id", "dev-1")
+      .put("state", "active")
+      .put("bound", true)
+      .put("expires_at", JSONObject.NULL)
+      .put("device_limit", 1)
+      .put("entitlements", JSONArray().put("ai").put("meridian_music"))
+      .put("access_token", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+      .put("expires_in", 120)
+      .put("challenge_id", cid)
+      .put("session_signature", sigB64)
+    VpsDistribution.verifySessionProof(reply, cid, publicKey)
+    val tampered = JSONObject(reply.toString()).put("entitlements", JSONArray().put("ai").put("meridian_docbao"))
+    assertThrows(IOException::class.java) { VpsDistribution.verifySessionProof(tampered, cid, publicKey) }
+  }
 }

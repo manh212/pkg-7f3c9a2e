@@ -305,7 +305,7 @@ object PluginManager {
       }
       // Android 14+ Safer Dynamic Code Loading requires DEX files to be read-only before loading.
       if (PluginLicenseVault.isProtectedPlugin(expectedPluginId)) {
-        PluginLicenseVault.sealDirectory(staging)
+        PluginLicenseVault.sealDirectory(staging, expectedPluginId)
       }
       markReadOnlyRecursive(staging)
 
@@ -368,9 +368,26 @@ object PluginManager {
   }
 
   @JvmStatic
+  fun evictDisallowedLoaders(context: Context) {
+    synchronized(lock) {
+      val iter = loaders.keys.iterator()
+      while (iter.hasNext()) {
+        val id = iter.next()
+        if (PluginLicenseVault.isProtectedPlugin(id) && !DeviceLicenseManager.allowsPlugin(context, id, null)) {
+          iter.remove()
+        }
+      }
+    }
+  }
+
+  @JvmStatic
   fun classLoaderFor(context: Context, pluginId: String): ClassLoader? {
     init(context)
     if (PendingPluginUpdates.isAwaiting(context, pluginId)) return null
+    if (PluginLicenseVault.isProtectedPlugin(pluginId) && !DeviceLicenseManager.allowsPlugin(context, pluginId, null)) {
+      synchronized(lock) { loaders.remove(pluginId) }
+      return null
+    }
     synchronized(lock) {
       val root = pluginDir(context, pluginId)
       var state = readState(root) ?: return null
@@ -435,15 +452,48 @@ object PluginManager {
   @Throws(IOException::class)
   fun openAsset(context: Context, pluginId: String, relativeAssetPath: String): InputStream {
     init(context)
+    if (PluginLicenseVault.isProtectedPlugin(pluginId) && !DeviceLicenseManager.allowsPlugin(context, pluginId, null)) {
+      throw IOException("Tiện ích chưa được cấp quyền sử dụng.")
+    }
     val state = readState(pluginDir(context, pluginId))
     if (state != null && state.active > 0) {
       val dir = File(versionDir(context, pluginId, state.active), "assets")
       val candidate = resolveSafe(dir, relativeAssetPath)
+      val encrypted = File(candidate.parentFile, candidate.name + PluginLicenseVault.ENC_SUFFIX)
+      if (encrypted.isFile) {
+        return try {
+          java.io.ByteArrayInputStream(PluginLicenseVault.decryptBytesToMemory(encrypted))
+        } catch (e: Exception) {
+          throw IOException("Không thể giải mã tài nguyên tiện ích.", e)
+        }
+      }
       if (candidate.isFile) {
         return FileInputStream(candidate)
       }
     }
     return context.assets.open(relativeAssetPath)
+  }
+
+  @JvmStatic
+  fun resolveAssetFile(context: Context, pluginId: String, relativeAssetPath: String): File? {
+    init(context)
+    if (PluginLicenseVault.isProtectedPlugin(pluginId) && !DeviceLicenseManager.allowsPlugin(context, pluginId, null)) {
+      return null
+    }
+    val dir = activePluginDir(context, pluginId) ?: return null
+    val assetsRoot = File(dir, "assets")
+    return try {
+      val candidate = resolveSafe(assetsRoot, relativeAssetPath)
+      if (candidate.isFile) return candidate
+      val encrypted = File(candidate.parentFile, candidate.name + PluginLicenseVault.ENC_SUFFIX)
+      if (encrypted.isFile) {
+        PluginLicenseVault.materializeDecryptedAsset(context, pluginId, relativeAssetPath, encrypted)
+      } else {
+        null
+      }
+    } catch (_: Exception) {
+      null
+    }
   }
 
   private fun recordFailureAndRollback(context: Context, pluginId: String): Boolean {
@@ -476,7 +526,7 @@ object PluginManager {
 
   internal fun createLoader(context: Context, pluginId: String, dir: File): ClassLoader? {
     val isProtected = PluginLicenseVault.isProtectedPlugin(pluginId)
-    if (isProtected && !DeviceLicenseManager.verifyPluginRuntime(context)) {
+    if (isProtected && !DeviceLicenseManager.allowsPlugin(context, pluginId, null)) {
       return null
     }
     val primaryEnc = File(dir, PluginLicenseVault.encryptedName("classes.dex"))

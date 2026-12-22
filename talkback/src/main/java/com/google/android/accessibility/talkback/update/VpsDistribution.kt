@@ -86,6 +86,15 @@ object VpsDistribution {
     sb.append(JSONObject.quote(reply.getString("device_id")))
     sb.append(",\"device_limit\":")
     sb.append(reply.getInt("device_limit"))
+    if (reply.has("entitlements") && !reply.isNull("entitlements")) {
+      val ents = reply.getJSONArray("entitlements")
+      sb.append(",\"entitlements\":[")
+      for (i in 0 until ents.length()) {
+        if (i > 0) sb.append(',')
+        sb.append(JSONObject.quote(ents.getString(i)))
+      }
+      sb.append(']')
+    }
     sb.append(",\"expires_at\":")
     sb.append(expiresAt)
     if (hasToken) {

@@ -62,7 +62,7 @@ internal object FeaturePlugins {
     (PluginManager.readManifest(context, id)?.minHostApi ?: 0) >= STANDALONE_API
 
   fun bundledAsset(context: Context, id: String, relativePath: String): File? =
-    PluginManager.activePluginDir(context, id)?.let { File(it, "assets/$relativePath") }
+    PluginManager.resolveAssetFile(context, id, relativePath)
 
   @JvmStatic
   fun ocrSource(context: Context, featureId: String): String =

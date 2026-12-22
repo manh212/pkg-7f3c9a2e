@@ -79,7 +79,7 @@ public final class ActivationActivity extends Activity {
 
   static boolean validPassword(String secret, boolean registering) {
     int length = secret.codePointCount(0, secret.length());
-    return length >= 3 && length <= (registering ? 30 : 128) && !secret.trim().isEmpty()
+    return length >= (registering ? 8 : 3) && length <= (registering ? 64 : 128) && !secret.trim().isEmpty()
         && secret.indexOf(0) < 0 && secret.indexOf('\r') < 0 && secret.indexOf('\n') < 0;
   }
 
@@ -95,7 +95,7 @@ public final class ActivationActivity extends Activity {
         return;
       }
       if (!validPassword(secret, registering)) {
-        password.setError(registering ? "Mật khẩu cần từ 3 đến 30 ký tự." : "Mật khẩu không hợp lệ.");
+        password.setError(registering ? "Mật khẩu cần từ 8 đến 64 ký tự." : "Mật khẩu không hợp lệ.");
         password.requestFocus();
         return;
       }

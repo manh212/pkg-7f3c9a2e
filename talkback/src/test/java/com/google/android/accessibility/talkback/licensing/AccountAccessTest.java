@@ -22,10 +22,11 @@ public final class AccountAccessTest {
     assertFalse(ActivationActivity.validUsername("ab", true));
     assertFalse(ActivationActivity.validUsername("x".repeat(31), true));
     assertTrue(ActivationActivity.validUsername("x".repeat(32), false));
-    assertTrue(ActivationActivity.validPassword("abc", true));
-    assertTrue(ActivationActivity.validPassword("x".repeat(30), true));
-    assertFalse(ActivationActivity.validPassword("ab", true));
-    assertFalse(ActivationActivity.validPassword("x".repeat(31), true));
+    assertTrue(ActivationActivity.validPassword("12345678", true));
+    assertTrue(ActivationActivity.validPassword("x".repeat(64), true));
+    assertFalse(ActivationActivity.validPassword("1234567", true));
+    assertFalse(ActivationActivity.validPassword("x".repeat(65), true));
+    assertTrue(ActivationActivity.validPassword("abc", false));
     assertTrue(ActivationActivity.validPassword("x".repeat(128), false));
     assertFalse(ActivationActivity.validPassword("   ", true));
   }

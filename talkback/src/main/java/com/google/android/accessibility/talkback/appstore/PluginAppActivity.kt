@@ -175,6 +175,11 @@ open class PluginAppActivity : Activity() {
 
   @SuppressLint("SetJavaScriptEnabled")
   private fun startWebApp(pluginId: String, manifest: PluginManager.Manifest) {
+    if (com.google.android.accessibility.talkback.licensing.PluginLicenseVault.isProtectedPlugin(pluginId) &&
+      !com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.allowsPlugin(this, pluginId, null)) {
+      failAndFinish()
+      return
+    }
     val dir = PluginManager.activePluginDir(this, pluginId)
     if (dir == null) {
       failAndFinish()
