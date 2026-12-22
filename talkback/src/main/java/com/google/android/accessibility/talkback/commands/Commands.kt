@@ -214,7 +214,7 @@ object Commands {
     if (normalized.isEmpty()) return emptyList()
     return Builder(context, withApps = true, withOpenAppCommands = false).build().asSequence()
       .flatMap { it.commands.asSequence() }
-      .filterNot { OpenAppActions.isAction(it.value) || TapTextActions.isSentinel(it.value) }
+      .filterNot { OpenAppActions.isAction(it.value) || TapTextActions.isSentinel(it.value) || UnifiedCommandBindings.isPrunedCommand(it.value) }
       .filter { SearchMatcher.matchesNormalized(normalized, SearchMatcher.normalize(it.label)) }
       .distinctBy { it.value }
       .take(15)
@@ -593,15 +593,8 @@ object Commands {
         gesture(R.string.shortcut_value_adjust_slider_value, R.string.shortcut_adjust_slider_value)
         gesture(R.string.shortcut_value_open_link, R.string.shortcut_open_link)
         gesture(R.string.shortcut_value_split_screen, R.string.shortcut_split_screen)
-        gesture(R.string.shortcut_value_end_call, R.string.shortcut_end_call)
-        gesture(R.string.shortcut_value_speak_network_info, R.string.shortcut_speak_network_info)
-        gesture(R.string.shortcut_value_speak_lighting, R.string.shortcut_speak_lighting)
         gesture(R.string.shortcut_value_list_browsing, R.string.shortcut_list_browsing)
-        gesture(R.string.shortcut_value_full_text_selection, R.string.shortcut_full_text_selection)
-        gesture(R.string.shortcut_value_reading_mode, R.string.shortcut_reading_mode)
         gesture(R.string.shortcut_value_edit_node_alias, R.string.shortcut_edit_node_alias)
-        gesture(R.string.shortcut_value_add_content_blacklist, R.string.shortcut_add_content_blacklist)
-        gesture(R.string.shortcut_value_edit_dictionary, R.string.shortcut_edit_dictionary)
         gesture(R.string.shortcut_value_toggle_touch_exploration, R.string.shortcut_toggle_touch_exploration)
         gesture(R.string.shortcut_value_tap_text_add, R.string.tap_text_add)
         readingControlPair(Setting.ACTIONS, R.string.command_rc_actions)
@@ -779,6 +772,9 @@ object Commands {
           Key.ANNOUNCE_CURRENT_TITLE,
           available = FeatureFlagReader.enableAnnounceCurrentTitle(context),
         )
+        gesture(R.string.shortcut_value_speak_network_info, R.string.shortcut_speak_network_info)
+        gesture(R.string.shortcut_value_speak_lighting, R.string.shortcut_speak_lighting)
+        gesture(R.string.shortcut_value_reading_mode, R.string.shortcut_reading_mode)
       }
 
     private fun speech() =
@@ -920,6 +916,7 @@ object Commands {
         )
         gesture(R.string.shortcut_value_select_all, android.R.string.selectAll)
         gesture(R.string.shortcut_value_clear_selection, R.string.title_clear_selection)
+        gesture(R.string.shortcut_value_full_text_selection, R.string.shortcut_full_text_selection)
         gesture(R.string.shortcut_value_cut, android.R.string.cut)
         gesture(R.string.shortcut_value_paste, android.R.string.paste)
         gesture(R.string.shortcut_value_submit_text, R.string.shortcut_submit_text)
@@ -940,6 +937,7 @@ object Commands {
         gesture(R.string.edge_gesture_value_previous_recent, R.string.edge_gesture_previous_recent)
         gesture(R.string.edge_gesture_value_next_recent, R.string.edge_gesture_next_recent)
         gesture(R.string.shortcut_value_answer_call, R.string.shortcut_answer_call)
+        gesture(R.string.shortcut_value_end_call, R.string.shortcut_end_call)
         gesture(R.string.shortcut_value_quick_settings, R.string.shortcut_quick_settings)
         gesture(
           R.string.shortcut_value_system_quick_settings,
@@ -1119,6 +1117,8 @@ object Commands {
         gesture(R.string.shortcut_value_toggle_scripts, R.string.shortcut_toggle_scripts)
         gesture(R.string.shortcut_value_favorites, R.string.menu_gesture_favorites)
         menuAction("labeling_breakout_add_label")
+        gesture(R.string.shortcut_value_add_content_blacklist, R.string.shortcut_add_content_blacklist)
+        gesture(R.string.shortcut_value_edit_dictionary, R.string.shortcut_edit_dictionary)
         gesture(R.string.shortcut_value_turn_off_sandfly, R.string.turn_off_talkback)
         menuAction("talkback_settings", Key.OPEN_TALKBACK_SETTINGS)
         gesture(R.string.shortcut_value_tutorial, R.string.shortcut_tutorial, Key.SHOW_TUTORIAL)

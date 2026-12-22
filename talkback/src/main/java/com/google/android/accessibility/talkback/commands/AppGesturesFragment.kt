@@ -21,6 +21,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.preference.PreferenceGroup
 import androidx.preference.SwitchPreferenceCompat
 import com.google.android.accessibility.talkback.R
+import com.google.android.accessibility.utils.SharedPreferencesUtils
 import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.talkback.gesture.AppGestures
 import com.google.android.accessibility.talkback.gesture.GestureShortcutMapping
@@ -255,7 +256,12 @@ class AppGestureFragment : NotificationCodeFragment(R.string.title_pref_app_gest
    */
   private fun chooseCommand(currentValue: String? = null, then: (String) -> Unit) {
     val context = requireContext()
-    val categories = Commands.categories(context)
+    val categories =
+      UnifiedCommandBindings.filterVisibleCategories(
+        context,
+        SharedPreferencesUtils.getSharedPreferences(context),
+        Commands.categories(context),
+      )
     val groups = listOf(getString(R.string.keycombo_unassigned)) + categories.map { it.resolveTitle(context) }
     choose(getString(R.string.app_gestures_choose_command), groups) { group ->
       if (group == 0) {

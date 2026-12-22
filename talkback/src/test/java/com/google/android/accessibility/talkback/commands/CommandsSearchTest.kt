@@ -93,11 +93,11 @@ class CommandsSearchTest {
   @Test
   fun launcherSearchUsesTheCommandShownInMeridian() {
     val context = controller.get()
-    val command = LauncherCommandActions.Action.SCREEN_RECORDING
-    val matches = Commands.searchForLauncher(context, "ghi man hinh")
+    val command = LauncherCommandActions.Action.SYSTEM_SETTINGS
+    val matches = Commands.searchForLauncher(context, "cai dat he thong")
     assertEquals(1, matches.count { it.value == command.value })
     assertEquals(context.getString(command.label), matches.single { it.value == command.value }.label)
-    search().setQuery("ghi man hinh", false)
+    search().setQuery("cai dat he thong", false)
     assertTrue(isCommandVisible(command.value))
     assertTrue(Commands.searchForLauncher(context, " ").isEmpty())
   }

@@ -1,6 +1,8 @@
 package com.google.android.accessibility.talkback.commands
 
 import org.junit.Assert.assertEquals
+import com.google.android.accessibility.talkback.selector.SelectorController.Setting
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -48,5 +50,38 @@ class UnifiedCommandBindingsTest {
         UnifiedCommandBindings.ResetScope.FLOATING_KEYS
       )
     )
+  }
+
+  @Test
+  fun prunesRedundantCommandsWhileKeepingUsefulOnes() {
+    assertTrue(
+      UnifiedCommandBindings.isPrunedCommand(
+        Commands.readingControlValue(Setting.CLIPBOARD_HISTORY, next = true)
+      )
+    )
+    assertTrue(
+      UnifiedCommandBindings.isPrunedCommand(
+        Commands.readingControlValue(Setting.WRAP_AROUND, next = false)
+      )
+    )
+    assertTrue(UnifiedCommandBindings.isPrunedCommand("SPLIT_SCREEN"))
+    assertTrue(UnifiedCommandBindings.isPrunedCommand("COPY_MORE"))
+    assertTrue(UnifiedCommandBindings.isPrunedCommand("TOGGLE_SCRIPTS"))
+    assertTrue(UnifiedCommandBindings.isPrunedCommand("PREVIOUS_HEADING_1"))
+    assertTrue(UnifiedCommandBindings.isPrunedCommand("NEXT_CHECKBOX"))
+    assertTrue(UnifiedCommandBindings.isPrunedCommand(LauncherCommandActions.Action.CAMERA.value))
+
+    assertFalse(
+      UnifiedCommandBindings.isPrunedCommand(
+        Commands.readingControlValue(Setting.SWITCH_TTS_ENGINE, next = true)
+      )
+    )
+    assertFalse(
+      UnifiedCommandBindings.isPrunedCommand(
+        Commands.readingControlValue(Setting.CHANGE_BRIGHTNESS, next = true)
+      )
+    )
+    assertFalse(UnifiedCommandBindings.isPrunedCommand("ADD_TO_CLIPBOARD"))
+    assertFalse(UnifiedCommandBindings.isPrunedCommand(LauncherCommandActions.Action.SYSTEM_SETTINGS.value))
   }
 }

@@ -34,6 +34,7 @@ import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.commands.Commands
+import com.google.android.accessibility.talkback.commands.UnifiedCommandBindings
 import com.google.android.accessibility.talkback.selector.CustomReadingControls
 import com.google.android.accessibility.talkback.selector.SelectorGroupManager
 import com.google.android.accessibility.talkback.preference.PreferencesActivityUtils
@@ -284,7 +285,12 @@ class CustomReadingControlsFragment : TalkbackBaseFragment() {
     title: String,
     onPicked: (Commands.Command) -> Unit,
   ) {
-    val categories = Commands.categories(context).filter { it.commands.isNotEmpty() }
+    val categories =
+      UnifiedCommandBindings.filterVisibleCategories(
+        context,
+        SharedPreferencesUtils.getSharedPreferences(context),
+        Commands.categories(context),
+      ).filter { it.commands.isNotEmpty() }
     val labels = mutableListOf<String>()
     labels.add(context.getString(R.string.custom_reading_control_search_command))
     for (cat in categories) {

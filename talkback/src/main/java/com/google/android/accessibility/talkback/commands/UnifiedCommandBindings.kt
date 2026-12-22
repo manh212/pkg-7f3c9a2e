@@ -22,6 +22,7 @@ import android.provider.Settings
 import com.google.android.accessibility.talkback.appstore.MeridianLauncherIntegration
 import com.google.android.accessibility.talkback.appstore.PluginManager
 import com.google.android.accessibility.talkback.R
+import com.google.android.accessibility.talkback.selector.SelectorController.Setting
 import com.google.android.accessibility.talkback.gesture.AppGestures
 import com.google.android.accessibility.talkback.gesture.BackTapCommands
 import com.google.android.accessibility.talkback.gesture.CustomMenus
@@ -246,19 +247,71 @@ object UnifiedCommandBindings {
     prefs.getStringSet(PREF_PINNED_MERIDIAN_MENU_COMMANDS, emptySet()).orEmpty()
 
   private val REMOVED_DUPLICATE_COMMANDS: Set<String> =
-    setOf(
-      "SYSTEM_NOTIFICATIONS",
-      "SYSTEM_QUICK_SETTINGS",
-      "COPY_MORE",
-      LauncherCommandActions.Action.SYSTEM_ACCESSIBILITY_SHORTCUT.value,
-      LauncherCommandActions.Action.LATEST_ACTIVE_NOTIFICATION.value,
-      LauncherCommandActions.Action.TOGGLE_RING_VIBRATE.value,
-      LauncherCommandActions.Action.DOLBY_ATMOS.value,
-      LauncherCommandActions.Action.QUICK_SHARE.value,
-      LauncherCommandActions.Action.COPY_QUICK_SETTINGS_TILES.value,
-      "MENU_ACTION:recognize_screen_menu",
-      "MENU_ACTION:screen_recognition_app_menu",
-    )
+    buildSet {
+      // Duplicate, dead, or overly specific system/launcher commands
+      add("SYSTEM_NOTIFICATIONS")
+      add("SYSTEM_QUICK_SETTINGS")
+      add("COPY_MORE")
+      add("SPLIT_SCREEN")
+      add("EDIT_NODE_ALIAS")
+      add("TOGGLE_SCRIPTS")
+      add(LauncherCommandActions.Action.SYSTEM_ACCESSIBILITY_SHORTCUT.value)
+      add(LauncherCommandActions.Action.LATEST_ACTIVE_NOTIFICATION.value)
+      add(LauncherCommandActions.Action.TOGGLE_RING_VIBRATE.value)
+      add(LauncherCommandActions.Action.TIME_AND_BATTERY.value)
+      add(LauncherCommandActions.Action.SCREEN_RECORDING.value)
+      add(LauncherCommandActions.Action.DOLBY_ATMOS.value)
+      add(LauncherCommandActions.Action.QUICK_SHARE.value)
+      add(LauncherCommandActions.Action.COPY_QUICK_SETTINGS_TILES.value)
+      add(LauncherCommandActions.Action.CAMERA.value)
+      add(LauncherCommandActions.Action.DIALER.value)
+      add(LauncherCommandActions.Action.WIFI_SETTINGS.value)
+      add(LauncherCommandActions.Action.BLUETOOTH_SETTINGS.value)
+      add("MENU_ACTION:recognize_screen_menu")
+      add("MENU_ACTION:screen_recognition_app_menu")
+
+      // Redundant or unintuitive reading-control next/previous pairs
+      // (keeps CHANGE_BRIGHTNESS and SWITCH_TTS_ENGINE)
+      for (setting in listOf(
+        Setting.GRANULARITY_SEARCH,
+        Setting.WRAP_AROUND,
+        Setting.ACTIONS,
+        Setting.ADJUSTABLE_WIDGET,
+        Setting.CHANGE_LIFT_TO_ACTIVATE,
+        Setting.SCROLLING_SEQUENTIAL,
+        Setting.CLIPBOARD_HISTORY,
+        Setting.CALL_VOLUME,
+        Setting.RING_VOLUME,
+        Setting.NOTIFICATION_VOLUME,
+        Setting.ALARM_VOLUME,
+      )) {
+        add(Commands.readingControlValue(setting, next = true))
+        add(Commands.readingControlValue(setting, next = false))
+      }
+
+      // Overly granular web, heading-level (H1-H6), and form navigation commands
+      for (name in listOf(
+        "HEADING_1",
+        "HEADING_2",
+        "HEADING_3",
+        "HEADING_4",
+        "HEADING_5",
+        "HEADING_6",
+        "VISITED_LINK",
+        "UNVISITED_LINK",
+        "GRAPHIC",
+        "LIST",
+        "CHECKBOX",
+        "RADIO",
+        "COMBOBOX",
+        "FOCUSABLE_ITEM",
+      )) {
+        add("PREVIOUS_$name")
+        add("NEXT_$name")
+      }
+    }
+
+  fun isPrunedCommand(value: String): Boolean = value in REMOVED_DUPLICATE_COMMANDS
 
   private val EXTRA_KEYBOARD_ONLY_COMMANDS: Set<String> =
     setOf(
