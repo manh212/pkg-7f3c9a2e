@@ -1,5 +1,6 @@
 package com.google.android.accessibility.talkback.appstore
 
+import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -35,8 +36,18 @@ import java.util.Locale
 
 class KeyboardStoreFragment : Fragment() {
   private enum class Tab {
-    AVAILABLE,
     INSTALLED,
+    AVAILABLE,
+    MY_APPS,
+  }
+
+  internal enum class SortMode(val labelRes: Int) {
+    DEFAULT(R.string.keyboard_store_sort_default),
+    NAME_ASC(R.string.keyboard_store_sort_name_asc),
+    NAME_DESC(R.string.keyboard_store_sort_name_desc),
+    UPDATED_NEWEST(R.string.keyboard_store_sort_updated_newest),
+    RELEASED_NEWEST(R.string.keyboard_store_sort_released_newest),
+    SIZE_ASC(R.string.keyboard_store_sort_size_asc),
   }
 
   private data class StoreEntry(
@@ -53,6 +64,10 @@ class KeyboardStoreFragment : Fragment() {
   private lateinit var errorCard: MaterialCardView
   private lateinit var errorText: TextView
   private lateinit var retryButton: MaterialButton
+  private lateinit var browseControls: LinearLayout
+  private lateinit var sortButton: MaterialButton
+  private lateinit var categoryButton: MaterialButton
+  private lateinit var searchButton: MaterialButton
   private lateinit var updatesToolbar: LinearLayout
   private lateinit var updatesCountText: TextView
   private lateinit var updatesCheckButton: MaterialButton
@@ -62,9 +77,18 @@ class KeyboardStoreFragment : Fragment() {
   private lateinit var emptyCheckButton: MaterialButton
   private lateinit var bottomNav: BottomNavigationView
 
+  private var developerFilter: String? = null
   private var activeTab = Tab.AVAILABLE
+  private var sortMode = SortMode.DEFAULT
+  private var selectedCategory: String? = null
+  private var availableCategories: List<String> = emptyList()
   private var searchVisible = false
   private var searchQuery = ""
+
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    developerFilter = arguments?.getString(ARG_DEVELOPER)?.trim()?.takeIf { it.isNotEmpty() }
+  }
 
   override fun onCreateView(
     inflater: LayoutInflater,
@@ -74,7 +98,11 @@ class KeyboardStoreFragment : Fragment() {
 
   override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
     super.onViewCreated(view, savedInstanceState)
-    ViewCompat.setAccessibilityPaneTitle(view, getText(R.string.keyboard_store_title))
+    val devName = developerFilter
+    val paneTitle =
+      if (devName != null) getString(R.string.keyboard_store_developer_title, devName)
+      else getString(R.string.keyboard_store_title)
+    ViewCompat.setAccessibilityPaneTitle(view, paneTitle)
 
     searchBar = view.findViewById(R.id.store_search_bar)
     searchInput = view.findViewById(R.id.store_search_input)
@@ -83,6 +111,10 @@ class KeyboardStoreFragment : Fragment() {
     errorCard = view.findViewById(R.id.store_error_card)
     errorText = view.findViewById(R.id.store_error_text)
     retryButton = view.findViewById(R.id.store_retry_button)
+    browseControls = view.findViewById(R.id.store_browse_controls)
+    sortButton = view.findViewById(R.id.store_sort_button)
+    categoryButton = view.findViewById(R.id.store_category_button)
+    searchButton = view.findViewById(R.id.store_search_button)
     updatesToolbar = view.findViewById(R.id.store_updates_toolbar)
     updatesCountText = view.findViewById(R.id.store_updates_count)
     updatesCheckButton = view.findViewById(R.id.store_updates_check_button)
@@ -95,6 +127,10 @@ class KeyboardStoreFragment : Fragment() {
     retryButton.setOnClickListener { KeyboardStore.refresh(requireContext()) }
     updatesCheckButton.setOnClickListener { KeyboardStore.refresh(requireContext()) }
     emptyCheckButton.setOnClickListener { KeyboardStore.refresh(requireContext()) }
+
+    sortButton.setOnClickListener { showSortDialog() }
+    categoryButton.setOnClickListener { showCategoryDialog() }
+    searchButton.setOnClickListener { if (searchVisible) hideSearch() else showSearch() }
 
     searchClose.setOnClickListener { hideSearch() }
     searchInput.addTextChangedListener(
@@ -110,14 +146,21 @@ class KeyboardStoreFragment : Fragment() {
       }
     )
 
-    bottomNav.setOnItemSelectedListener { item ->
-      activeTab =
-        when (item.itemId) {
-          R.id.store_tab_installed -> Tab.INSTALLED
-          else -> Tab.AVAILABLE
-        }
-      render(KeyboardStore.state.value ?: KeyboardStore.State())
-      true
+    if (devName != null) {
+      bottomNav.visibility = View.GONE
+    } else {
+      bottomNav.visibility = View.VISIBLE
+      bottomNav.selectedItemId = R.id.store_tab_available
+      bottomNav.setOnItemSelectedListener { item ->
+        activeTab =
+          when (item.itemId) {
+            R.id.store_tab_installed -> Tab.INSTALLED
+            R.id.store_tab_my_apps -> Tab.MY_APPS
+            else -> Tab.AVAILABLE
+          }
+        render(KeyboardStore.state.value ?: KeyboardStore.State())
+        true
+      }
     }
 
     requireActivity()
@@ -144,7 +187,12 @@ class KeyboardStoreFragment : Fragment() {
 
   override fun onResume() {
     super.onResume()
-    activity?.setTitle(R.string.keyboard_store_title)
+    val devName = developerFilter
+    if (devName != null) {
+      activity?.title = getString(R.string.keyboard_store_developer_title, devName)
+    } else {
+      activity?.setTitle(R.string.keyboard_store_title)
+    }
     render(KeyboardStore.state.value ?: KeyboardStore.State())
     KeyboardStore.refresh(requireContext())
   }
@@ -169,6 +217,37 @@ class KeyboardStoreFragment : Fragment() {
     render(KeyboardStore.state.value ?: KeyboardStore.State())
   }
 
+  private fun showSortDialog() {
+    val modes = SortMode.values()
+    val labels = modes.map { getString(it.labelRes) }.toTypedArray()
+    val checked = modes.indexOf(sortMode).coerceAtLeast(0)
+    AlertDialog.Builder(requireContext())
+      .setTitle(R.string.keyboard_store_sort_dialog_title)
+      .setSingleChoiceItems(labels, checked) { dialog, which ->
+        sortMode = modes[which]
+        dialog.dismiss()
+        render(KeyboardStore.state.value ?: KeyboardStore.State())
+      }
+      .setNegativeButton(android.R.string.cancel, null)
+      .show()
+  }
+
+  private fun showCategoryDialog() {
+    val allLabel = getString(R.string.keyboard_store_category_all)
+    val options = listOf(allLabel) + availableCategories
+    val checked =
+      selectedCategory?.let { cat -> options.indexOf(cat).takeIf { it >= 0 } } ?: 0
+    AlertDialog.Builder(requireContext())
+      .setTitle(R.string.keyboard_store_category_dialog_title)
+      .setSingleChoiceItems(options.toTypedArray(), checked) { dialog, which ->
+        selectedCategory = if (which == 0) null else options[which]
+        dialog.dismiss()
+        render(KeyboardStore.state.value ?: KeyboardStore.State())
+      }
+      .setNegativeButton(android.R.string.cancel, null)
+      .show()
+  }
+
   private fun collectEntries(context: Context, state: KeyboardStore.State): List<StoreEntry> {
     val map = LinkedHashMap<String, StoreEntry>()
     val installedById = PluginManager.listInstalledPlugins(context).associateBy { it.id }
@@ -189,16 +268,41 @@ class KeyboardStoreFragment : Fragment() {
     return map.values.toList()
   }
 
+  private fun categoryLabel(context: Context, entry: StoreEntry): String {
+    entry.release?.category?.takeIf { it.isNotBlank() }?.let { return it }
+    val type = entry.release?.type ?: entry.installedManifest?.type
+    return when {
+      entry.module != null || type == PluginManager.TYPE_KEYBOARD ->
+        context.getString(R.string.keyboard_store_category_keyboard)
+      type == PluginManager.TYPE_WEBAPP ->
+        context.getString(R.string.keyboard_store_category_webapp)
+      type == PluginManager.TYPE_FEATURE ->
+        context.getString(R.string.keyboard_store_category_feature)
+      type == PluginManager.TYPE_SCRIPT ->
+        context.getString(R.string.keyboard_store_category_script)
+      else -> context.getString(R.string.keyboard_store_category_app)
+    }
+  }
+
+  private fun developerLabel(context: Context, entry: StoreEntry): String =
+    entry.release?.author?.takeIf { it.isNotBlank() }
+      ?: context.getString(R.string.keyboard_store_developer_default)
+
   private fun render(state: KeyboardStore.State) {
     val context = context ?: return
     val allEntries = collectEntries(context, state)
 
     val availableEntries = mutableListOf<StoreEntry>()
     val installedEntries = mutableListOf<StoreEntry>()
+    var pendingUpdatesCount = 0
 
     for (entry in allEntries) {
       if (isInstalled(context, entry)) {
         installedEntries += entry
+        val release = entry.release
+        if (release != null && release.revision > installedRevision(context, entry)) {
+          pendingUpdatesCount++
+        }
       } else {
         availableEntries += entry
       }
@@ -213,27 +317,74 @@ class KeyboardStoreFragment : Fragment() {
     )
     retryButton.isEnabled = !busy
 
-    val sourceEntries =
-      if (searchQuery.isNotEmpty()) {
-        allEntries
-      } else {
-        when (activeTab) {
-          Tab.AVAILABLE -> availableEntries
-          Tab.INSTALLED -> installedEntries
-        }
+    val devName = developerFilter
+    val showBrowseControls = devName == null && activeTab == Tab.AVAILABLE
+    browseControls.visibility = if (showBrowseControls) View.VISIBLE else View.GONE
+    if (showBrowseControls) {
+      availableCategories =
+        availableEntries.map { categoryLabel(context, it) }.distinct().sorted()
+      if (selectedCategory != null && selectedCategory !in availableCategories) {
+        selectedCategory = null
       }
-    val filtered = filterEntries(context, sourceEntries)
+      sortButton.text =
+        getString(R.string.keyboard_store_sort_button, getString(sortMode.labelRes))
+      categoryButton.text =
+        getString(
+          R.string.keyboard_store_category_button,
+          selectedCategory ?: getString(R.string.keyboard_store_category_all),
+        )
+    }
 
-    updatesToolbar.visibility = View.GONE
+    val showUpdatesToolbar = devName == null && activeTab == Tab.INSTALLED && installedEntries.isNotEmpty()
+    updatesToolbar.visibility = if (showUpdatesToolbar) View.VISIBLE else View.GONE
+    if (showUpdatesToolbar) {
+      updatesCountText.text =
+        if (pendingUpdatesCount > 0) {
+          getString(R.string.keyboard_store_updates_count, pendingUpdatesCount)
+        } else {
+          getString(R.string.keyboard_store_updates_up_to_date)
+        }
+      updatesCheckButton.isEnabled = !busy
+    }
+
+    val sourceEntries: List<StoreEntry> =
+      when {
+        devName != null -> {
+          val target = normalizeSearchText(devName)
+          allEntries.filter { normalizeSearchText(developerLabel(context, it)) == target }
+        }
+        activeTab == Tab.MY_APPS && searchQuery.isEmpty() -> emptyList()
+        searchQuery.isNotEmpty() -> allEntries
+        activeTab == Tab.INSTALLED -> installedEntries
+        else -> availableEntries
+      }
+
+    val categoryFiltered =
+      if (showBrowseControls && selectedCategory != null) {
+        sourceEntries.filter { categoryLabel(context, it) == selectedCategory }
+      } else {
+        sourceEntries
+      }
+
+    val searchFiltered = filterEntries(context, categoryFiltered)
+    val finalEntries =
+      if (showBrowseControls && searchQuery.isEmpty()) {
+        sortEntries(context, searchFiltered)
+      } else {
+        searchFiltered
+      }
 
     listContainer.removeAllViews()
-    if (filtered.isEmpty()) {
+    if (finalEntries.isEmpty()) {
       listContainer.visibility = View.GONE
       emptyBox.visibility = View.VISIBLE
       emptyText.setText(
         when {
+          devName != null -> R.string.keyboard_store_empty_developer
           searchQuery.isNotEmpty() -> R.string.keyboard_store_search_empty
+          activeTab == Tab.MY_APPS -> R.string.keyboard_store_empty_my_apps
           activeTab == Tab.INSTALLED -> R.string.keyboard_store_empty_installed
+          selectedCategory != null -> R.string.keyboard_store_empty_filtered
           else -> R.string.keyboard_store_empty_available
         }
       )
@@ -244,12 +395,31 @@ class KeyboardStoreFragment : Fragment() {
     emptyBox.visibility = View.GONE
     listContainer.visibility = View.VISIBLE
     val inflater = LayoutInflater.from(context)
-    for (entry in filtered) {
+    for (entry in finalEntries) {
       val card = inflater.inflate(R.layout.item_store_app_card, listContainer, false)
       bindAppCard(card, entry, state)
       listContainer.addView(card)
     }
   }
+
+  private fun sortEntries(context: Context, entries: List<StoreEntry>): List<StoreEntry> =
+    when (sortMode) {
+      SortMode.DEFAULT -> entries
+      SortMode.NAME_ASC ->
+        entries.sortedBy { normalizeSearchText(displayName(context, it)) }
+      SortMode.NAME_DESC ->
+        entries.sortedByDescending { normalizeSearchText(displayName(context, it)) }
+      SortMode.UPDATED_NEWEST ->
+        entries.sortedByDescending {
+          it.release?.updatedAt ?: it.release?.revision?.toLong() ?: 0L
+        }
+      SortMode.RELEASED_NEWEST ->
+        entries.sortedByDescending {
+          it.release?.releasedAt ?: it.release?.updatedAt ?: it.release?.revision?.toLong() ?: 0L
+        }
+      SortMode.SIZE_ASC ->
+        entries.sortedBy { it.release?.bytes ?: Long.MAX_VALUE }
+    }
 
   private fun isInstalled(context: Context, entry: StoreEntry): Boolean =
     entry.module?.isInstalled(context) ?: PluginManager.isInstalled(context, entry.id)
@@ -290,7 +460,13 @@ class KeyboardStoreFragment : Fragment() {
   }
 
   companion object {
+    private const val ARG_DEVELOPER = "developer_name"
     private val COMBINING_MARKS = Regex("\\p{InCombiningDiacriticalMarks}+")
+
+    fun newDeveloperInstance(developerName: String): KeyboardStoreFragment =
+      KeyboardStoreFragment().apply {
+        arguments = Bundle().apply { putString(ARG_DEVELOPER, developerName) }
+      }
 
     internal fun normalizeSearchText(input: String): String {
       val trimmed = input.trim()
@@ -342,6 +518,7 @@ class KeyboardStoreFragment : Fragment() {
 
     val metaParts = mutableListOf<String>()
     release?.author?.let { metaParts += it }
+    metaParts += categoryLabel(context, entry)
     if (installed) {
       metaParts += "v$installedRev"
     } else if (release != null) {

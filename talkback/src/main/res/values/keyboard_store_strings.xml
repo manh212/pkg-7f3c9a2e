@@ -77,4 +77,50 @@
 • Tự động hiệu chỉnh vị trí các chấm theo kích thước tay và tư thế cầm máy.
 • Cử chỉ vuốt nhanh để cách, xóa ký tự, xóa từ, xuống dòng, chuyển ngôn ngữ và gửi văn bản.
 • Chỉnh sửa văn bản trực tiếp theo từng ký tự, từ hoặc dòng với độ trễ thấp.</string>
+
+    <string name="keyboard_store_tab_my_apps">Ứng dụng của tôi</string>
+    <string name="keyboard_store_empty_my_apps">Chưa có ứng dụng nào. Đây là nơi quản lý các ứng dụng bạn đăng tải trong tương lai.</string>
+    <string name="keyboard_store_empty_filtered">Không có ứng dụng nào phù hợp với bộ lọc hiện tại.</string>
+    <string name="keyboard_store_empty_developer">Không tìm thấy ứng dụng nào của nhà phát triển này.</string>
+    <string name="keyboard_store_updates_up_to_date">Tất cả ứng dụng đã ở phiên bản mới nhất</string>
+
+    <string name="keyboard_store_sort_button">Sắp xếp theo: %1$s</string>
+    <string name="keyboard_store_sort_dialog_title">Sắp xếp theo</string>
+    <string name="keyboard_store_sort_default">Mặc định</string>
+    <string name="keyboard_store_sort_name_asc">Tên từ A đến Z</string>
+    <string name="keyboard_store_sort_name_desc">Tên từ Z đến A</string>
+    <string name="keyboard_store_sort_updated_newest">Cập nhật mới nhất</string>
+    <string name="keyboard_store_sort_released_newest">Phát hành mới nhất</string>
+    <string name="keyboard_store_sort_size_asc">Dung lượng nhỏ đến lớn</string>
+
+    <string name="keyboard_store_category_button">Thể loại: %1$s</string>
+    <string name="keyboard_store_category_dialog_title">Chọn thể loại</string>
+    <string name="keyboard_store_category_all">Tất cả</string>
+    <string name="keyboard_store_category_keyboard">Bàn phím</string>
+    <string name="keyboard_store_category_app">Ứng dụng</string>
+    <string name="keyboard_store_category_webapp">Ứng dụng web</string>
+    <string name="keyboard_store_category_feature">Tiện ích mở rộng</string>
+    <string name="keyboard_store_category_script">Tập lệnh</string>
+
+    <string name="keyboard_store_developer_default">Meridian</string>
+    <string name="keyboard_store_developer_action">Xem các ứng dụng của cùng nhà phát triển</string>
+    <string name="keyboard_store_developer_title">Ứng dụng của %1$s</string>
+
+    <string name="keyboard_store_about_card_heading">Giới thiệu về ứng dụng này</string>
+    <string name="keyboard_store_about_open_action">Xem giới thiệu chi tiết</string>
+    <string name="keyboard_store_about_screen_title">Giới thiệu ứng dụng</string>
+    <string name="keyboard_store_version_info_heading">Thông tin phiên bản</string>
+    <string name="keyboard_store_version_label">Phiên bản: %1$s</string>
+    <string name="keyboard_store_revision_label">Mã bản dựng: %1$d</string>
+    <string name="keyboard_store_size_label">Dung lượng: %1$s</string>
+    <string name="keyboard_store_developer_label">Nhà phát triển: %1$s</string>
+    <string name="keyboard_store_min_host_label">Yêu cầu API Meridian: %1$d trở lên</string>
+    <string name="keyboard_store_permissions_heading">Quyền ứng dụng cần dùng</string>
+    <string name="keyboard_store_permissions_none">Không yêu cầu quyền đặc biệt.</string>
+
+    <string name="keyboard_store_reviews_heading">Đánh giá và bình luận</string>
+    <string name="keyboard_store_reviews_empty_title">Chưa có đánh giá nào</string>
+    <string name="keyboard_store_reviews_empty_body">Đánh giá và bình luận của người dùng sẽ hiển thị tại đây.</string>
+    <string name="keyboard_store_reviews_write_button">Viết đánh giá</string>
+    <string name="keyboard_store_reviews_coming_soon">Tính năng gửi đánh giá và bình luận sẽ sớm ra mắt.</string>
 </resources>

@@ -25,6 +25,10 @@ internal class KeyboardCatalog(private val context: Context) {
     val description: String? = null,
     val highlights: String? = null,
     val changelog: String? = null,
+    val category: String? = null,
+    val updatedAt: Long? = null,
+    val releasedAt: Long? = null,
+    val permissions: List<String> = emptyList(),
   ) {
     val isCompatible: Boolean
       get() = minHostApi <= PluginManager.HOST_API_VERSION
@@ -144,6 +148,19 @@ internal class KeyboardCatalog(private val context: Context) {
     private fun JSONObject.optNonBlank(key: String): String? =
       optString(key, "").trim().ifEmpty { null }
 
+    private fun JSONObject.optPositiveLong(key: String): Long? =
+      optLong(key, 0L).takeIf { it > 0L }
+
+    private fun JSONObject.optStringList(key: String): List<String> {
+      val array = optJSONArray(key) ?: return emptyList()
+      val out = mutableListOf<String>()
+      for (i in 0 until array.length()) {
+        val value = array.optString(i, "").trim()
+        if (value.isNotEmpty()) out += value
+      }
+      return out
+    }
+
     internal fun parse(
       json: String,
       hostApiVersion: Int = PluginManager.HOST_API_VERSION,
@@ -213,6 +230,10 @@ internal class KeyboardCatalog(private val context: Context) {
             description = item.optNonBlank("description"),
             highlights = item.optNonBlank("highlights"),
             changelog = item.optNonBlank("changelog"),
+            category = item.optNonBlank("category"),
+            updatedAt = item.optPositiveLong("updatedAt"),
+            releasedAt = item.optPositiveLong("releasedAt"),
+            permissions = item.optStringList("permissions"),
           )
       }
       return out
