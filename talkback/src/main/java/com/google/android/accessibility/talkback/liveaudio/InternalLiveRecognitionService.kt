@@ -178,7 +178,8 @@ class InternalLiveRecognitionService : Service() {
             setupCompleted = false
             val model = TRANSLATE_MODEL
             val operation = GeminiLiveClient.OperationMode.TRANSLATE
-            liveClient = GeminiLiveClient(
+            com.google.android.accessibility.talkback.actor.gemini.VpsLiveWebSocket.init(this)
+        liveClient = GeminiLiveClient(
                 apiKey = key,
                 model = model,
                 targetLanguage = "vi",

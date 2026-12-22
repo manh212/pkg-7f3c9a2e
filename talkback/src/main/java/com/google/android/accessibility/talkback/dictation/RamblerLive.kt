@@ -65,10 +65,13 @@ internal class RamblerLive(private val apiKey: String, private val url: String =
     get() = synchronized(lock) { pending }
 
   fun start() {
+    if (url == URL) {
+      socket = com.google.android.accessibility.talkback.actor.gemini.VpsLiveWebSocket.open(null, vpsClient, apiKey, listener)
+      return
+    }
     val request =
       Request.Builder()
         .url(url)
-        // In a header rather than the address, which logs show.
         .header(API_KEY_HEADER, apiKey)
         .build()
     socket = client.newWebSocket(request, listener)
@@ -291,6 +294,9 @@ internal class RamblerLive(private val apiKey: String, private val url: String =
 
     val client: OkHttpClient by lazy {
       OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).pingInterval(20, TimeUnit.SECONDS).build()
+    }
+    val vpsClient: OkHttpClient by lazy {
+      com.google.android.accessibility.talkback.actor.gemini.VpsLiveWebSocket.newClient(15, 20, false)
     }
   }
 }

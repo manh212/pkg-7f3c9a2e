@@ -48,28 +48,13 @@ internal class GeminiApiLiveClient(
 
     @Volatile private var lastServerContentShape = ""
 
-    private val httpClient = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(0, TimeUnit.MILLISECONDS)
-        .writeTimeout(20, TimeUnit.SECONDS)
-        .pingInterval(15, TimeUnit.SECONDS)
-        .retryOnConnectionFailure(true)
-        .build()
+    private val httpClient = com.google.android.accessibility.talkback.actor.gemini.VpsLiveWebSocket.newClient(20, 15, true)
 
     @Volatile private var socket: WebSocket? = null
 
     fun connect() {
         check(apiKey.isNotBlank()) { "API Key đang trống" }
-        val url = HttpUrl.Builder()
-            .scheme("https")
-            .host(HOST)
-            .addPathSegments("ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent")
-            .build()
-        val request = Request.Builder()
-            .url(url)
-            .header("x-goog-api-key", apiKey)
-            .build()
-        socket = httpClient.newWebSocket(request, object : WebSocketListener() {
+        socket = com.google.android.accessibility.talkback.actor.gemini.VpsLiveWebSocket.open(null, httpClient, apiKey, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 val mode = if (resumeHandle.isNullOrBlank()) "phiên mới" else "khôi phục phiên"
                 logger.log(2, "SubtitleRemote", "Đã kết nối phiên")

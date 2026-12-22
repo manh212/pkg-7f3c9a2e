@@ -70,13 +70,7 @@ class GeminiScreenDescriptionLiveClient(
     private val droppedByBackpressure = AtomicLong(0L)
     private val lastBackpressureLogAt = AtomicLong(0L)
 
-    private val httpClient = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(0, TimeUnit.MILLISECONDS)
-        .writeTimeout(20, TimeUnit.SECONDS)
-        .pingInterval(15, TimeUnit.SECONDS)
-        .retryOnConnectionFailure(true)
-        .build()
+    private val httpClient = com.google.android.accessibility.talkback.actor.gemini.VpsLiveWebSocket.newClient(20, 15, true)
 
     @Volatile private var socket: WebSocket? = null
 
@@ -92,19 +86,10 @@ class GeminiScreenDescriptionLiveClient(
         setupComplete.set(false)
         turnInFlight.set(false)
 
-        val url = HttpUrl.Builder()
-            .scheme("https")
-            .host(HOST)
-            .addPathSegments("ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent")
-            .build()
-        val request = Request.Builder()
-            .url(url)
-            .header("x-goog-api-key", apiKey)
-            .build()
         logger.log(2, TAG, "Mở Gemini Live Bidi generation=$generation reason=$reason model=$model")
 
         val newSocket = runCatching {
-            httpClient.newWebSocket(request, object : WebSocketListener() {
+            com.google.android.accessibility.talkback.actor.gemini.VpsLiveWebSocket.open(null, httpClient, apiKey, object : WebSocketListener() {
                 override fun onOpen(webSocket: WebSocket, response: Response) {
                     if (!isCurrentConnection(generation)) {
                         webSocket.close(1000, "superseded")

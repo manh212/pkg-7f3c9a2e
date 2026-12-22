@@ -473,6 +473,7 @@ class LiveScreenControlService : Service() {
     }
 
     private fun connect(apiKey: String) {
+        com.google.android.accessibility.talkback.actor.gemini.VpsLiveWebSocket.init(this)
         if (!permitted()) return failSession("session_unavailable", "Trợ lý không khả dụng.")
         publish(true, "Đang kết nối Gemini…", null)
         val selectedModel = GeminiScreenDescriptionLiveClient.MODEL

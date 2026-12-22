@@ -30,6 +30,7 @@ public final class VpsTlsPinning {
   )));
 
   private static volatile SSLSocketFactory cachedFactory;
+  private static volatile X509TrustManager cachedTrustManager;
 
   private VpsTlsPinning() {}
 
@@ -57,14 +58,23 @@ public final class VpsTlsPinning {
           }
         }
         if (base == null) return null;
+        PinnedTrustManager pinned = new PinnedTrustManager(base);
         SSLContext ctx = SSLContext.getInstance("TLS");
-        ctx.init(null, new TrustManager[] { new PinnedTrustManager(base) }, null);
+        ctx.init(null, new TrustManager[] { pinned }, null);
+        cachedTrustManager = pinned;
         cachedFactory = ctx.getSocketFactory();
         return cachedFactory;
       } catch (Exception e) {
         throw new IllegalStateException("Unable to initialize VPS TLS pinning", e);
       }
     }
+  }
+
+  public static X509TrustManager trustManager() {
+    if (cachedTrustManager == null) {
+      socketFactory();
+    }
+    return cachedTrustManager;
   }
 
   static String spkiSha256(X509Certificate cert) throws Exception {

@@ -975,6 +975,7 @@ class LiveRecognitionActivity : ComponentActivity() {
             onError = ::stopAi)
         }
         status.setText(R.string.live_recognition_connecting)
+        com.google.android.accessibility.talkback.actor.gemini.VpsLiveWebSocket.init(this)
         GeminiLiveSession(
           GeminiApiKey.effectiveKey(prefs, BuildConfig.GEMINI_API_KEY),
           language,

@@ -6496,6 +6496,7 @@ public class TalkBackService extends AccessibilityServiceCompat
           com.google.android.accessibility.talkback.appstore.AppEnhancementIntegration.sync(this);
           com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.syncAssistant(this);
     com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.prepareDirectBoot(this);
+    com.google.android.accessibility.talkback.actor.gemini.VpsLiveWebSocket.init(this);
     com.google.android.accessibility.talkback.licensing.ActivationReminder.startService(this);
     com.google.android.accessibility.talkback.licensing.AdminAnnouncement.startService(this);
     initializeClipboardHistory();
