@@ -537,17 +537,22 @@ object PluginManager {
       if (childFirst.isNotEmpty()) childFirst
       else if (isDictation) listOf("com.google.android.libraries.assistant.soda.")
       else emptyList()
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-      return if (activeChildFirst.isNotEmpty()) {
-        InMemoryChildFirstLoaderQ(buffers, libPath, parent, activeChildFirst)
+    val effectiveParent =
+      if (activeChildFirst.isNotEmpty()) ChildFirstFilterParent(parent, activeChildFirst)
+      else parent
+    val inMemory =
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        InMemoryDexClassLoader(buffers, libPath, effectiveParent)
+      } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+        InMemoryDexClassLoader(buffers, effectiveParent)
       } else {
-        InMemoryDexClassLoader(buffers, libPath, parent)
+        InMemoryDexClassLoader(buffers[0], effectiveParent)
       }
+    return if (activeChildFirst.isNotEmpty()) {
+      ChildFirstFallbackLoader(inMemory, parent, activeChildFirst)
+    } else {
+      inMemory
     }
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-      return InMemoryCompatLoaderO1(buffers, libPath, parent, activeChildFirst)
-    }
-    return InMemoryCompatLoaderO(buffers[0], libPath, parent, activeChildFirst)
   }
 
   private val secondaryDexPattern = Regex("classes(?:[2-9]|[1-9][0-9]+)\\.dex")
@@ -632,78 +637,33 @@ object PluginManager {
     }
   }
 
-  @androidx.annotation.RequiresApi(Build.VERSION_CODES.Q)
-  private class InMemoryChildFirstLoaderQ(
-    buffers: Array<ByteBuffer>,
-    libPath: String?,
+  private class ChildFirstFilterParent(
     parent: ClassLoader,
     private val childFirst: List<String>,
-  ) : InMemoryDexClassLoader(buffers, libPath, parent) {
-    @Synchronized
+  ) : ClassLoader(parent) {
     override fun loadClass(name: String, resolve: Boolean): Class<*> {
       if (childFirst.any { name.startsWith(it) }) {
-        findLoadedClass(name)?.let { return it }
-        try {
-          return findClass(name).also { if (resolve) resolveClass(it) }
-        } catch (_: ClassNotFoundException) {
-        }
+        throw ClassNotFoundException(name)
       }
       return super.loadClass(name, resolve)
     }
   }
 
-  @androidx.annotation.RequiresApi(Build.VERSION_CODES.O_MR1)
-  private class InMemoryCompatLoaderO1(
-    buffers: Array<ByteBuffer>,
-    private val libPath: String?,
-    parent: ClassLoader,
+  private class ChildFirstFallbackLoader(
+    private val primary: ClassLoader,
+    private val fallback: ClassLoader,
     private val childFirst: List<String>,
-  ) : InMemoryDexClassLoader(buffers, parent) {
-    override fun findLibrary(name: String): String? {
-      if (libPath != null) {
-        val candidate = File(libPath, System.mapLibraryName(name))
-        if (candidate.isFile) return candidate.absolutePath
-      }
-      return super.findLibrary(name)
-    }
-
-    @Synchronized
+  ) : ClassLoader(primary) {
     override fun loadClass(name: String, resolve: Boolean): Class<*> {
-      if (childFirst.any { name.startsWith(it) }) {
-        findLoadedClass(name)?.let { return it }
-        try {
-          return findClass(name).also { if (resolve) resolveClass(it) }
-        } catch (_: ClassNotFoundException) {
+      return try {
+        primary.loadClass(name)
+      } catch (e: ClassNotFoundException) {
+        if (childFirst.any { name.startsWith(it) }) {
+          fallback.loadClass(name)
+        } else {
+          throw e
         }
       }
-      return super.loadClass(name, resolve)
-    }
-  }
-
-  private class InMemoryCompatLoaderO(
-    buffer: ByteBuffer,
-    private val libPath: String?,
-    parent: ClassLoader,
-    private val childFirst: List<String>,
-  ) : InMemoryDexClassLoader(buffer, parent) {
-    override fun findLibrary(name: String): String? {
-      if (libPath != null) {
-        val candidate = File(libPath, System.mapLibraryName(name))
-        if (candidate.isFile) return candidate.absolutePath
-      }
-      return super.findLibrary(name)
-    }
-
-    @Synchronized
-    override fun loadClass(name: String, resolve: Boolean): Class<*> {
-      if (childFirst.any { name.startsWith(it) }) {
-        findLoadedClass(name)?.let { return it }
-        try {
-          return findClass(name).also { if (resolve) resolveClass(it) }
-        } catch (_: ClassNotFoundException) {
-        }
-      }
-      return super.loadClass(name, resolve)
     }
   }
 
