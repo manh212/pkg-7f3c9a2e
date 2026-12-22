@@ -633,6 +633,7 @@ public final class GestureListPreference extends AccessibilitySuiteDialogPrefere
         R.string.shortcut_value_direct_swipe_right,
         R.string.shortcut_value_increase_slider,
         R.string.shortcut_value_decrease_slider,
+        R.string.shortcut_value_adjust_slider_value,
         R.string.shortcut_value_toggle_touch_exploration,
         R.string.shortcut_value_monitor_focus,
         R.string.shortcut_value_pass_through_next_gesture,
@@ -1109,6 +1110,8 @@ public final class GestureListPreference extends AccessibilitySuiteDialogPrefere
         resources.getString(R.string.shortcut_value_increase_slider), TYPE_ACTION_ITEM));
     builder.add(new ActionItem(resources.getString(R.string.shortcut_decrease_slider),
         resources.getString(R.string.shortcut_value_decrease_slider), TYPE_ACTION_ITEM));
+    builder.add(new ActionItem(resources.getString(R.string.shortcut_adjust_slider_value),
+        resources.getString(R.string.shortcut_value_adjust_slider_value), TYPE_ACTION_ITEM));
     builder.add(new ActionItem(resources.getString(R.string.shortcut_split_screen),
         resources.getString(R.string.shortcut_value_split_screen), TYPE_ACTION_ITEM));
     builder.add(new ActionItem(resources.getString(R.string.shortcut_end_call),

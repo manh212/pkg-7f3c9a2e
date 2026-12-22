@@ -713,6 +713,7 @@ public class GestureShortcutMapping implements GestureShortcutProvider {
         R.string.shortcut_value_direct_swipe_right, R.string.shortcut_direct_swipe_right),
     INCREASE_SLIDER(R.string.shortcut_value_increase_slider, R.string.shortcut_increase_slider),
     DECREASE_SLIDER(R.string.shortcut_value_decrease_slider, R.string.shortcut_decrease_slider),
+    ADJUST_SLIDER_VALUE(R.string.shortcut_value_adjust_slider_value, R.string.shortcut_adjust_slider_value),
     SPLIT_SCREEN(R.string.shortcut_value_split_screen, R.string.shortcut_split_screen),
     END_CALL(R.string.shortcut_value_end_call, R.string.shortcut_end_call),
     SPEAK_NETWORK_INFO(

@@ -673,6 +673,14 @@ public class GestureController {
           accessibilityFocusMonitor.getAccessibilityFocus(/* useInputFocusIfEmpty= */ true);
       result =
           ExtendedGestureActions.adjustSlider(service, node, false, pipeline, eventId, this::speak);
+    } else if (action.equals(service.getString(R.string.shortcut_value_adjust_slider_value))) {
+      if (service.isSliderFocused()) {
+        SliderValueDialog.show(service);
+        result = true;
+      } else {
+        speak(service.getString(R.string.extended_slider_none));
+        result = false;
+      }
     } else if (action.equals(service.getString(R.string.shortcut_value_split_screen))) {
       result = ExtendedGestureActions.splitScreen(pipeline, eventId);
     } else if (action.equals(service.getString(R.string.shortcut_value_end_call))) {

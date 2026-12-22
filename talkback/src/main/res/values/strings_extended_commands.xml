@@ -7,6 +7,7 @@
   <string name="shortcut_value_direct_swipe_right" translatable="false">DIRECT_SWIPE_RIGHT</string>
   <string name="shortcut_value_increase_slider" translatable="false">INCREASE_SLIDER</string>
   <string name="shortcut_value_decrease_slider" translatable="false">DECREASE_SLIDER</string>
+  <string name="shortcut_value_adjust_slider_value" translatable="false">ADJUST_SLIDER_VALUE</string>
   <string name="shortcut_value_split_screen" translatable="false">SPLIT_SCREEN</string>
   <string name="shortcut_value_end_call" translatable="false">END_CALL</string>
   <string name="shortcut_value_speak_network_info" translatable="false">SPEAK_NETWORK_INFO</string>
@@ -25,6 +26,7 @@
   <string name="shortcut_direct_swipe_right">Direct swipe right</string>
   <string name="shortcut_increase_slider">Increase slider value</string>
   <string name="shortcut_decrease_slider">Decrease slider value</string>
+  <string name="shortcut_adjust_slider_value">Adjust slider value</string>
   <string name="shortcut_split_screen">Split screen</string>
   <string name="shortcut_end_call">End call</string>
   <string name="shortcut_speak_network_info">Speak network information</string>

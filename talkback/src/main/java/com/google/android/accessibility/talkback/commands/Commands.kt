@@ -590,6 +590,7 @@ object Commands {
         gesture(R.string.shortcut_value_direct_swipe_right, R.string.shortcut_direct_swipe_right)
         gesture(R.string.shortcut_value_increase_slider, R.string.shortcut_increase_slider)
         gesture(R.string.shortcut_value_decrease_slider, R.string.shortcut_decrease_slider)
+        gesture(R.string.shortcut_value_adjust_slider_value, R.string.shortcut_adjust_slider_value)
         gesture(R.string.shortcut_value_open_link, R.string.shortcut_open_link)
         gesture(R.string.shortcut_value_split_screen, R.string.shortcut_split_screen)
         gesture(R.string.shortcut_value_end_call, R.string.shortcut_end_call)
