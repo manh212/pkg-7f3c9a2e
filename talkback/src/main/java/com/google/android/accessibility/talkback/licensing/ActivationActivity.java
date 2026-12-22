@@ -15,9 +15,9 @@ import java.util.Locale;
 
 public final class ActivationActivity extends Activity {
   private LinearLayout layout;
-  private TextView status;
+  private TextView status, roleBadge;
   private EditText username, password;
-  private Button login, register, check;
+  private Button login, register, check, resellerBtn;
   private boolean busy;
 
   @Override public void onCreate(Bundle state) {
@@ -35,12 +35,17 @@ public final class ActivationActivity extends Activity {
     status.setText(AccountSession.status());
     status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
     layout.addView(status);
+    roleBadge = new TextView(this);
+    roleBadge.setVisibility(View.GONE);
+    layout.addView(roleBadge);
     username = field("Tên đăng nhập", InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
     username.setText(AccountSession.username(this));
     password = field("Mật khẩu", InputType.TYPE_TEXT_VARIATION_PASSWORD);
     login = button("Đăng nhập", v -> submit("login"));
     register = button("Tạo tài khoản", v -> submit("register"));
     check = button("Kiểm tra kích hoạt", v -> submit("session"));
+    resellerBtn = button("Bảng Cộng tác viên", v -> startActivity(new Intent(this, ResellerPanelActivity.class)));
+    resellerBtn.setVisibility(View.GONE);
     button("Hỗ trợ", v -> startActivity(new Intent(this, SupportActivity.class)));
     username.requestFocus();
     if (!AccountSession.device(this).isEmpty()) submit("session");
@@ -110,6 +115,30 @@ public final class ActivationActivity extends Activity {
       if (isDestroyed() || isFinishing()) return;
       pending(false);
       status.setText(message);
+      refreshRoleUi();
+    });
+  }
+
+  private void refreshRoleUi() {
+    if (!AccountSession.active()) {
+      roleBadge.setVisibility(View.GONE);
+      resellerBtn.setVisibility(View.GONE);
+      return;
+    }
+    AccountSession.WORKER.execute(() -> {
+      try {
+        org.json.JSONObject me = ResellerPanelActivity.fetchMyRole(getApplicationContext());
+        String label = me.optString("role_label", "Thành viên");
+        org.json.JSONObject caps = me.optJSONObject("capabilities");
+        boolean canResell = caps != null && caps.optBoolean("reseller_activate", false);
+        runOnUiThread(() -> {
+          if (isDestroyed() || isFinishing()) return;
+          roleBadge.setText("Thẻ vai trò: " + label);
+          roleBadge.setVisibility(View.VISIBLE);
+          resellerBtn.setVisibility(canResell ? View.VISIBLE : View.GONE);
+        });
+      } catch (Exception ignored) {
+      }
     });
   }
 }
