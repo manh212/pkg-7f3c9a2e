@@ -137,6 +137,7 @@ public final class VpsConnection {
   public JSONObject post(String route, JSONObject payload, String token) throws Exception {
     if (!route.matches("(accounts|community)/[a-z/]+")) throw new IllegalArgumentException();
     HttpsURLConnection c = (HttpsURLConnection) new java.net.URL(origin + "/api/v1/" + route).openConnection();
+    VpsTlsPinning.apply(c);
     current = c;
     try {
       if (cancelled) throw new java.io.InterruptedIOException();

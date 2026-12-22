@@ -20,6 +20,7 @@ import android.content.Context;
 import androidx.annotation.Nullable;
 import com.google.android.accessibility.talkback.licensing.AccountSession;
 import io.meridian.licensing.VpsConnection;
+import io.meridian.licensing.VpsTlsPinning;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -138,6 +139,7 @@ public final class VpsAiProxy {
     }
     byte[] payload = envelope.toString().getBytes(StandardCharsets.UTF_8);
     HttpsURLConnection connection = (HttpsURLConnection) new URL(endpoint).openConnection();
+    VpsTlsPinning.apply(connection);
     try {
       connection.setConnectTimeout(timeoutMs);
       connection.setReadTimeout(timeoutMs);

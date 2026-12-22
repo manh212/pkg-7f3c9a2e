@@ -6,7 +6,9 @@ import com.google.android.accessibility.talkback.licensing.AccountSession
 import com.google.crypto.tink.subtle.Ed25519Verify
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import io.meridian.licensing.VpsTlsPinning
 import java.net.HttpURLConnection
+import javax.net.ssl.HttpsURLConnection
 import java.net.URL
 import java.security.GeneralSecurityException
 import java.util.Base64
@@ -120,6 +122,7 @@ object VpsDistribution {
     if (!valid) throw IOException("Nguồn tải không hợp lệ.")
     val target = URL(url)
     val connection = (network?.openConnection(target) ?: target.openConnection()) as HttpURLConnection
+    if (connection is HttpsURLConnection) VpsTlsPinning.apply(connection)
     connection.connectTimeout = 30_000
     connection.readTimeout = 30_000
     connection.useCaches = false
