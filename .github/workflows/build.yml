@@ -430,6 +430,7 @@ jobs:
               --entrypoint com.google.android.accessibility.talkback.update.UpdateStoragePermissionActivity \
               --entrypoint com.google.android.accessibility.talkback.update.UpdateReceiver \
               --entrypoint com.google.android.accessibility.talkback.licensing.ActivationActivity \
+              --entrypoint com.google.android.accessibility.talkback.licensing.ResellerPanelActivity \
               --entrypoint com.google.android.accessibility.talkback.licensing.SupportActivity \
               --entrypoint com.google.android.accessibility.talkback.licensing.SupportJobService \
               --entrypoint com.google.android.accessibility.talkback.licensing.ForumActivity \
