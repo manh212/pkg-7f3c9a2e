@@ -165,8 +165,8 @@ class TimerSettingsStructureTest {
       ),
       topLevel.filter { it.first != "pref_account_center" }.map { it.second?.substringAfterLast('.') },
     )
-    assertTrue(topLevel.all { !it.second.isNullOrBlank() })
-    assertEquals(17, topLevel.size)
+    assertTrue(topLevel.filter { it.first != "pref_account_center" }.all { !it.second.isNullOrBlank() })
+    assertEquals(18, topLevel.size)
     assertEquals(
       "initial setup is reached through call settings",
       0,
