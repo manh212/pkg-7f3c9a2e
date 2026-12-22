@@ -266,7 +266,7 @@ public final class ForumActivity extends ComponentActivity {
   private static String normalizeVietnamese(String input) {
     if (input == null) return "";
     String decomposed = Normalizer.normalize(input.trim(), Normalizer.Form.NFD);
-    return decomposed.replaceAll("\p{InCombiningDiacriticalMarks}+", "")
+    return decomposed.replaceAll("\\p{InCombiningDiacriticalMarks}+", "")
         .replace('đ', 'd')
         .replace('Đ', 'd')
         .toLowerCase(Locale.ROOT);
