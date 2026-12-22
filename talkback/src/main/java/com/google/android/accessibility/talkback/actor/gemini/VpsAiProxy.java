@@ -54,6 +54,17 @@ public final class VpsAiProxy {
 
   private static final ExecutorService AUTH_EXECUTOR = Executors.newCachedThreadPool();
   private static volatile @Nullable String cachedOrigin;
+  private static volatile @Nullable Context cachedContext;
+
+  public static void init(@Nullable Context context) {
+    if (context != null) {
+      cachedContext = context.getApplicationContext();
+    }
+  }
+
+  public static @Nullable Context appContext() {
+    return cachedContext;
+  }
 
   private VpsAiProxy() {}
 
@@ -73,6 +84,7 @@ public final class VpsAiProxy {
   }
 
   public static String proxyUrl(Context context) throws IOException {
+    init(context);
     String origin = cachedOrigin;
     if (origin == null) {
       try {
@@ -165,6 +177,70 @@ public final class VpsAiProxy {
           out.write(buffer, 0, read);
         }
         if (out.size() > maxBytes) throw new IOException("The list is too long");
+        return new String(out.toByteArray(), StandardCharsets.UTF_8);
+      }
+    } finally {
+      connection.disconnect();
+    }
+  }
+
+  public static String postJson(
+      Context context,
+      String targetUrl,
+      @Nullable Map<String, String> providerHeaders,
+      String bodyText,
+      int connectTimeoutMs,
+      int readTimeoutMs)
+      throws IOException {
+    String endpoint = proxyUrl(context);
+    String token = bearer(context);
+    JSONObject envelope = new JSONObject();
+    try {
+      envelope.put("url", targetUrl);
+      envelope.put("method", "POST");
+      JSONObject headersObj = new JSONObject();
+      if (providerHeaders != null) {
+        for (Map.Entry<String, String> entry : providerHeaders.entrySet()) {
+          if (entry.getKey() != null && entry.getValue() != null && !entry.getValue().isEmpty()) {
+            headersObj.put(entry.getKey(), entry.getValue());
+          }
+        }
+      }
+      envelope.put("headers", headersObj);
+      envelope.put("body", bodyText != null ? new JSONObject(bodyText) : new JSONObject());
+    } catch (JSONException e) {
+      try {
+        envelope.put("body", bodyText != null ? bodyText : "{}");
+      } catch (JSONException e2) {
+        throw new IOException("Could not prepare AI proxy request", e2);
+      }
+    }
+    byte[] payload = envelope.toString().getBytes(StandardCharsets.UTF_8);
+    HttpsURLConnection connection = (HttpsURLConnection) new URL(endpoint).openConnection();
+    VpsTlsPinning.apply(connection);
+    try {
+      connection.setConnectTimeout(connectTimeoutMs);
+      connection.setReadTimeout(readTimeoutMs);
+      connection.setRequestMethod("POST");
+      connection.setDoOutput(true);
+      connection.setInstanceFollowRedirects(false);
+      connection.setRequestProperty("Content-Type", "application/json");
+      connection.setRequestProperty("Accept", "application/json");
+      connection.setRequestProperty("Authorization", "Bearer " + token);
+      try (OutputStream out = connection.getOutputStream()) {
+        out.write(payload);
+      }
+      int code = connection.getResponseCode();
+      if (code != HttpsURLConnection.HTTP_OK) {
+        throw new IOException("HTTP " + code);
+      }
+      try (InputStream input = connection.getInputStream()) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buffer = new byte[8192];
+        int read;
+        while ((read = input.read(buffer)) > 0) {
+          out.write(buffer, 0, read);
+        }
         return new String(out.toByteArray(), StandardCharsets.UTF_8);
       }
     } finally {
