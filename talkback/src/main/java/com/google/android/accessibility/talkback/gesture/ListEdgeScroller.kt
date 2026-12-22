@@ -266,7 +266,7 @@ class ListEdgeScroller(
     }
     val canScroll = scrolls < MAX_SCROLLS && refreshed && AccessibilityNodeInfoUtils.supportsAction(current, action)
     var scrolled = false
-    if (canScroll && scrolls == 0) {
+    if (scrolls == 0 && refreshed && (canScroll || (isWeb && current.isScrollable))) {
       lastEdgeChild = currentEdgeChild
       lastEdgeBounds = currentEdgeBounds
       lastStepScrollY = lastEventScrollY
@@ -517,12 +517,7 @@ class ListEdgeScroller(
       focus?.let { AccessibilityNodeInfoUtils.getRoot(it) }
         ?: service.rootInActiveWindow?.let { AccessibilityNodeInfoCompat.wrap(it) }
         ?: return null
-    return AccessibilityNodeInfoUtils.searchFromBfs(
-      root,
-      filter {
-        it != null && isList(it) && AccessibilityNodeInfoUtils.supportsAction(it, scrollAction())
-      },
-    )
+    return findScrollableInTree(root)
   }
 
   private fun isList(node: AccessibilityNodeInfoCompat?): Boolean =
@@ -543,22 +538,111 @@ class ListEdgeScroller(
       override fun accept(node: AccessibilityNodeInfoCompat?): Boolean = accept(node)
     }
 
+  private fun findScrollableInTree(root: AccessibilityNodeInfoCompat): AccessibilityNodeInfoCompat? {
+    val queue = ArrayDeque<AccessibilityNodeInfoCompat>()
+    val visited = HashSet<AccessibilityNodeInfoCompat>()
+    queue.addLast(root)
+    visited.add(root)
+    var fallback: AccessibilityNodeInfoCompat? = null
+    var visits = 0
+    val action = scrollAction()
+    while (queue.isNotEmpty() && visits < MAX_BFS_VISITS) {
+      val node = queue.removeFirst()
+      visits++
+      if (isList(node)) {
+        if (AccessibilityNodeInfoUtils.supportsAction(node, action)) {
+          return node
+        }
+        if (fallback == null && node.childCount > 0) {
+          fallback = node
+        }
+      }
+      val count = node.childCount
+      for (i in 0 until count) {
+        val child = node.getChild(i) ?: continue
+        if (visited.add(child)) {
+          queue.addLast(child)
+        }
+      }
+    }
+    return fallback
+  }
+
+  private fun findWebEdgeFocusableDescendant(
+    root: AccessibilityNodeInfoCompat,
+    requireVisible: Boolean,
+  ): AccessibilityNodeInfoCompat? {
+    val visited = HashSet<AccessibilityNodeInfoCompat>()
+    var visits = 0
+
+    fun isCandidate(node: AccessibilityNodeInfoCompat): Boolean {
+      if (node == root || node.isScrollable) return false
+      if (requireVisible) {
+        return node.isVisibleToUser && AccessibilityNodeInfoUtils.shouldFocusNode(node)
+      }
+      return !node.text.isNullOrBlank()
+        || !node.contentDescription.isNullOrBlank()
+        || node.isClickable
+        || node.isFocusable
+    }
+
+    fun dfs(node: AccessibilityNodeInfoCompat, depth: Int): AccessibilityNodeInfoCompat? {
+      if (depth > MAX_WEB_EDGE_DEPTH || visits >= MAX_WEB_EDGE_VISITS || !visited.add(node)) {
+        return null
+      }
+      visits++
+      val count = node.childCount
+      if (toStart) {
+        if (isCandidate(node)) return node
+        for (i in 0 until count) {
+          val child = node.getChild(i) ?: continue
+          dfs(child, depth + 1)?.let { return it }
+        }
+      } else {
+        for (i in count - 1 downTo 0) {
+          val child = node.getChild(i) ?: continue
+          dfs(child, depth + 1)?.let { return it }
+        }
+        if (isCandidate(node)) return node
+      }
+      return null
+    }
+
+    return dfs(root, 0)
+  }
+
   private fun focusEdgeOf(list: AccessibilityNodeInfoCompat) {
     val direction =
       if (toStart) TraversalStrategy.SEARCH_FOCUS_FORWARD
       else TraversalStrategy.SEARCH_FOCUS_BACKWARD
     val target =
       if (list.refresh()) {
-        val strategy = TraversalStrategyUtils.getTraversalStrategy(list, focusFinder, direction)
-        val baseFilter = NavigationTarget.createNodeFilter(
-          NavigationTarget.TARGET_DEFAULT,
-          strategy.speakingNodesCache,
-        )
-        val childOnlyFilter = filter { candidate ->
-          candidate != null && candidate != list && baseFilter.accept(candidate)
+        val webTarget = if (isWebContainer(list)) {
+          findWebEdgeFocusableDescendant(list, requireVisible = true)
+            ?: findWebEdgeFocusableDescendant(list, requireVisible = false)?.also { offscreen ->
+              if (AccessibilityNodeInfoUtils.supportsAction(
+                  offscreen, AccessibilityActionCompat.ACTION_SHOW_ON_SCREEN.id)) {
+                offscreen.performAction(AccessibilityActionCompat.ACTION_SHOW_ON_SCREEN.id)
+                offscreen.refresh()
+              }
+            }
+        } else {
+          null
         }
-        TraversalStrategyUtils.findFirstFocusInNodeTree(strategy, list, direction, childOnlyFilter)
-          ?: TraversalStrategyUtils.findFirstFocusInNodeTree(strategy, list, direction, baseFilter)
+        if (webTarget != null) {
+          webTarget
+        } else {
+          val strategy = TraversalStrategyUtils.getTraversalStrategy(list, focusFinder, direction)
+          val baseFilter = NavigationTarget.createNodeFilter(
+            NavigationTarget.TARGET_DEFAULT,
+            strategy.speakingNodesCache,
+          )
+          val childOnlyFilter = filter { candidate ->
+            candidate != null && candidate != list && baseFilter.accept(candidate)
+          }
+          TraversalStrategyUtils.findFirstFocusInNodeTree(strategy, list, direction, childOnlyFilter)
+            ?: TraversalStrategyUtils.findFirstFocusInNodeTree(strategy, list, direction, baseFilter)
+        }
       } else {
         null
       }
@@ -590,7 +674,10 @@ class ListEdgeScroller(
 
     /** The time an app takes to move its list a page, before the next scroll. */
     private const val SCROLL_INTERVAL_MS = 110L
-    private const val JUMP_SETTLE_MS = 20L
+    private const val JUMP_SETTLE_MS = 60L
+    private const val MAX_BFS_VISITS = 250
+    private const val MAX_WEB_EDGE_DEPTH = 24
+    private const val MAX_WEB_EDGE_VISITS = 400
     private const val SCROLL_SETTLE_MS = 20L
 
     /** Lists longer than this many pages are left part way. */

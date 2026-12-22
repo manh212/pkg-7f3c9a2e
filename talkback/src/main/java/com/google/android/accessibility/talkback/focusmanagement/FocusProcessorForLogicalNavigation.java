@@ -1522,6 +1522,21 @@ public class FocusProcessorForLogicalNavigation {
       return null;
     }
     AccessibilityNodeInfoCompat lastNode = lastFocusedNode();
+    if (com.google.android.accessibility.talkback.focusmanagement.HomeScreenPages.isHomePackage(
+        service, root.getPackageName())) {
+      // On the home screen, turning a page removes the previous page's focused icon.
+      // Avoid pivoting to old-page screen coordinates (which can land near the bottom of
+      // the new page); only reuse lastNode if it is still visible on the current page.
+      if (lastNode != null
+          && lastNode.refresh()
+          && lastNode.isVisibleToUser()
+          && lastNode.getWindowId() == windowId
+          && AccessibilityNodeInfoUtils.shouldFocusNode(lastNode)) {
+        LogUtils.i(TAG, "No focus to move from; going on from the place of the last navigation.");
+        return lastNode;
+      }
+      return null;
+    }
     AccessibilityNodeInfoCompat nearest =
         TraversalTreeCache.pivotAfterRemoval(root, goesForward(navigationAction), lastNode);
     if (nearest == null || !nearest.refresh()) {

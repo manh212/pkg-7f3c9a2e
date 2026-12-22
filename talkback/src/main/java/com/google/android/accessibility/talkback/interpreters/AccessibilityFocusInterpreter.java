@@ -429,7 +429,13 @@ public class AccessibilityFocusInterpreter
 
   private void handleManualScroll(
       ManualScrollInterpretation interpretation, boolean stripScrolled) {
-    if (!screenState.areMainWindowsStable()) {
+    boolean allowUnstableHomeScroll =
+        isHomeScreenHorizontalScroll(interpretation.event())
+            && screenState.getStableScreenState() != null
+            && screenState.getStableScreenState().getActiveWindow() != null
+            && screenState.getStableScreenState().getActiveWindow().getId()
+                == interpretation.event().getWindowId();
+    if (!screenState.areMainWindowsStable() && !allowUnstableHomeScroll) {
       LogUtils.w(
           TAG,
           "onScrollEvent return due to windows are not stable and the focus will"
