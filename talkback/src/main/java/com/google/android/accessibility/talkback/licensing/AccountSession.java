@@ -10,7 +10,12 @@ import android.provider.Settings;
 import com.google.android.accessibility.talkback.update.VpsDistribution;
 import io.meridian.licensing.VpsConnection;
 import io.meridian.licensing.VpsStore;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ExecutorService;
@@ -30,9 +35,33 @@ public final class AccountSession {
   private static volatile long nextCheck;
   private static volatile boolean attestationSent;
   private static volatile java.util.Set<String> entitlements;
+  private static volatile String activeDevice = "";
   private static final long PLUGIN_GRACE_MS = 10L * 60L * 1000L;
   private static final String KEY_VERIFIED_AT = "plugin_verified_at";
   private static final String KEY_VERIFIED_ENTS = "plugin_verified_ents";
+  private static final String SYNC_FILE = "meridian_vps_session_sync.json";
+  private static final long SYNC_RECHECK_MS = 1000L;
+  private static final Object SYNC_LOCK = new Object();
+  private static volatile long cachedSyncMtime = -1L;
+  private static volatile long cachedSyncLength = -1L;
+  private static volatile long lastSyncReadElapsed = -SYNC_RECHECK_MS;
+  private static volatile SyncSnapshot cachedSync;
+
+  private static final class SyncSnapshot {
+    final String device;
+    final String username;
+    final boolean bound;
+    final long verifiedAt;
+    final String verifiedEnts;
+
+    SyncSnapshot(String device, String username, boolean bound, long verifiedAt, String verifiedEnts) {
+      this.device = device == null ? "" : device;
+      this.username = username == null ? "" : username;
+      this.bound = bound;
+      this.verifiedAt = verifiedAt;
+      this.verifiedEnts = verifiedEnts;
+    }
+  }
 
   private AccountSession() {}
 
@@ -40,11 +69,149 @@ public final class AccountSession {
     return context.getSharedPreferences("meridian.vps.account", Context.MODE_PRIVATE);
   }
 
-  static String device(Context context) { return prefs(context).getString("device", ""); }
-  static String supportDevice(Context context) {
-    return prefs(context).getBoolean("bound", false) ? device(context) : "";
+  private static File syncFile(Context context) {
+    Context app = context.getApplicationContext();
+    Context target = app != null ? app : context;
+    return new File(target.getFilesDir(), SYNC_FILE);
   }
-  static String username(Context context) { return prefs(context).getString("username", ""); }
+
+  private static void writeSyncSnapshot(
+      Context context, String device, String username, boolean bound, long verifiedAt, String verifiedEnts) {
+    Context app = context.getApplicationContext();
+    Context target = app != null ? app : context;
+    if (!androidx.core.os.UserManagerCompat.isUserUnlocked(target)) return;
+    synchronized (SYNC_LOCK) {
+      File tmp = null;
+      try {
+        File dest = syncFile(target);
+        File parent = dest.getParentFile();
+        if (parent != null && !parent.exists()) parent.mkdirs();
+        JSONObject obj = new JSONObject();
+        obj.put("device", device == null ? "" : device);
+        obj.put("username", username == null ? "" : username);
+        obj.put("bound", bound);
+        obj.put("verified_at", verifiedAt);
+        if (verifiedEnts != null) obj.put("verified_ents", verifiedEnts);
+        obj.put("rev", System.nanoTime());
+        byte[] bytes = obj.toString().getBytes(StandardCharsets.UTF_8);
+        tmp = new File(parent, SYNC_FILE + "." + android.os.Process.myPid() + "." + System.nanoTime() + ".tmp");
+        try (FileOutputStream fos = new FileOutputStream(tmp)) {
+          fos.write(bytes);
+          fos.flush();
+          try {
+            fos.getFD().sync();
+          } catch (Exception ignored) {
+          }
+        }
+        if (!tmp.renameTo(dest)) {
+          try (FileOutputStream fos = new FileOutputStream(dest)) {
+            fos.write(bytes);
+            fos.flush();
+          }
+          tmp.delete();
+        }
+        cachedSync = new SyncSnapshot(device, username, bound, verifiedAt, verifiedEnts);
+        cachedSyncMtime = dest.lastModified();
+        cachedSyncLength = dest.length();
+        lastSyncReadElapsed = SystemClock.elapsedRealtime();
+      } catch (Exception ignored) {
+        if (tmp != null && tmp.exists()) tmp.delete();
+      }
+    }
+  }
+
+  private static SyncSnapshot readSyncSnapshot(Context context) {
+    Context app = context.getApplicationContext();
+    Context target = app != null ? app : context;
+    if (!androidx.core.os.UserManagerCompat.isUserUnlocked(target)) return null;
+    try {
+      File dest = syncFile(target);
+      if (!dest.isFile()) return null;
+      long mtime = dest.lastModified();
+      long len = dest.length();
+      long nowElapsed = SystemClock.elapsedRealtime();
+      SyncSnapshot current = cachedSync;
+      if (current != null
+          && mtime == cachedSyncMtime
+          && len == cachedSyncLength
+          && nowElapsed >= lastSyncReadElapsed
+          && (nowElapsed - lastSyncReadElapsed) < SYNC_RECHECK_MS) {
+        return current;
+      }
+      synchronized (SYNC_LOCK) {
+        if (!dest.isFile()) return null;
+        mtime = dest.lastModified();
+        len = dest.length();
+        nowElapsed = SystemClock.elapsedRealtime();
+        current = cachedSync;
+        if (current != null
+            && mtime == cachedSyncMtime
+            && len == cachedSyncLength
+            && nowElapsed >= lastSyncReadElapsed
+            && (nowElapsed - lastSyncReadElapsed) < SYNC_RECHECK_MS) {
+          return current;
+        }
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buf = new byte[512];
+        try (FileInputStream fis = new FileInputStream(dest)) {
+          int n;
+          while ((n = fis.read(buf)) > 0) {
+            out.write(buf, 0, n);
+            if (out.size() > 16384) return current;
+          }
+        }
+        JSONObject obj = new JSONObject(new String(out.toByteArray(), StandardCharsets.UTF_8));
+        String ents = obj.has("verified_ents") && !obj.isNull("verified_ents")
+            ? obj.optString("verified_ents", null)
+            : null;
+        SyncSnapshot next = new SyncSnapshot(
+            obj.optString("device", ""),
+            obj.optString("username", ""),
+            obj.optBoolean("bound", false),
+            obj.optLong("verified_at", 0L),
+            ents);
+        SyncSnapshot prev = cachedSync;
+        cachedSync = next;
+        cachedSyncMtime = mtime;
+        cachedSyncLength = len;
+        lastSyncReadElapsed = nowElapsed;
+        boolean deviceChanged = !activeDevice.isEmpty() && !activeDevice.equals(next.device);
+        boolean snapshotChanged = prev != null
+            && (!prev.device.equals(next.device) || prev.verifiedAt != next.verifiedAt || prev.bound != next.bound);
+        if (next.verifiedAt <= 0L || deviceChanged) {
+          bearer = null;
+          deadline = 0;
+          entitlements = null;
+          activeDevice = "";
+          nextCheck = 0;
+        } else if (snapshotChanged) {
+          nextCheck = 0;
+        }
+        return next;
+      }
+    } catch (Exception ignored) {
+      return cachedSync;
+    }
+  }
+
+  static String device(Context context) {
+    SyncSnapshot snap = readSyncSnapshot(context);
+    if (snap != null) return snap.device;
+    return prefs(context).getString("device", "");
+  }
+
+  static String supportDevice(Context context) {
+    SyncSnapshot snap = readSyncSnapshot(context);
+    if (snap != null) return snap.bound ? snap.device : "";
+    return prefs(context).getBoolean("bound", false) ? prefs(context).getString("device", "") : "";
+  }
+
+  static String username(Context context) {
+    SyncSnapshot snap = readSyncSnapshot(context);
+    if (snap != null) return snap.username;
+    return prefs(context).getString("username", "");
+  }
+
   static boolean active() { return bearer != null && SystemClock.elapsedRealtime() < deadline; }
   static boolean allowsFeature(String feature) {
     if (!active()) return false;
@@ -53,14 +220,26 @@ public final class AccountSession {
     return allowed.contains(feature.toLowerCase(Locale.ROOT));
   }
   static boolean allowsPlugin(Context context, String pluginId, String feature) {
+    SyncSnapshot snap = readSyncSnapshot(context);
     java.util.Set<String> allowed;
     if (active()) {
       allowed = entitlements;
     } else {
-      SharedPreferences p = prefs(context);
-      long verifiedAt = p.getLong(KEY_VERIFIED_AT, 0L);
+      boolean bound;
+      long verifiedAt;
+      String raw;
+      if (snap != null) {
+        bound = snap.bound;
+        verifiedAt = snap.verifiedAt;
+        raw = snap.verifiedEnts;
+      } else {
+        SharedPreferences p = prefs(context);
+        bound = p.getBoolean("bound", false);
+        verifiedAt = p.getLong(KEY_VERIFIED_AT, 0L);
+        raw = p.getString(KEY_VERIFIED_ENTS, null);
+      }
       long now = System.currentTimeMillis();
-      boolean withinGrace = p.getBoolean("bound", false)
+      boolean withinGrace = bound
           && verifiedAt > 0L
           && now >= verifiedAt
           && (now - verifiedAt) <= PLUGIN_GRACE_MS;
@@ -70,7 +249,6 @@ public final class AccountSession {
         return false;
       }
       refresh(context);
-      String raw = p.getString(KEY_VERIFIED_ENTS, null);
       if (raw == null) {
         allowed = null;
       } else {
@@ -168,6 +346,7 @@ public final class AccountSession {
     bearer = null;
     deadline = 0;
     entitlements = null;
+    activeDevice = "";
     licenseMode = "none";
     expiresAtSec = null;
     inactiveReason = "";
@@ -186,6 +365,7 @@ public final class AccountSession {
         .apply();
     app.getSharedPreferences("meridian.role.notifications", Context.MODE_PRIVATE)
         .edit().clear().apply();
+    writeSyncSnapshot(app, "", "", false, 0L, null);
     PluginLicenseVault.onVerifiedLicenseState(app, false);
   }
 
@@ -238,7 +418,10 @@ public final class AccountSession {
         bearer = null;
         deadline = 0;
         entitlements = null;
-        SharedPreferences.Editor editor = prefs(app).edit().putBoolean("bound", reply.optBoolean("bound", "active".equals(reply.optString("state"))));
+        activeDevice = "";
+        boolean isBound = reply.optBoolean("bound", "active".equals(reply.optString("state")));
+        String activeUsername = refresh ? username(app) : name;
+        SharedPreferences.Editor editor = prefs(app).edit().putBoolean("bound", isBound);
         if (!refresh) editor.putString("device", assigned).putString("username", name);
         if (!editor.commit())
           throw new IOException("Không lưu được thiết bị.");
@@ -249,10 +432,13 @@ public final class AccountSession {
           if (!token.matches("[A-Za-z0-9_-]{43}") || ttl <= 0 || ttl > 120) throw new IOException("Phiên không hợp lệ.");
           java.util.Set<String> parsedEnts = parseEntitlements(reply);
           entitlements = parsedEnts;
-          SharedPreferences.Editor ve = prefs(app).edit().putLong(KEY_VERIFIED_AT, System.currentTimeMillis());
-          if (parsedEnts == null) ve.remove(KEY_VERIFIED_ENTS);
-          else ve.putString(KEY_VERIFIED_ENTS, android.text.TextUtils.join(",", parsedEnts));
+          long verifiedNow = System.currentTimeMillis();
+          String joinedEnts = parsedEnts == null ? null : android.text.TextUtils.join(",", parsedEnts);
+          SharedPreferences.Editor ve = prefs(app).edit().putLong(KEY_VERIFIED_AT, verifiedNow);
+          if (joinedEnts == null) ve.remove(KEY_VERIFIED_ENTS);
+          else ve.putString(KEY_VERIFIED_ENTS, joinedEnts);
           ve.apply();
+          if (!refresh || assigned.equals(device(app))) writeSyncSnapshot(app, assigned, activeUsername, isBound, verifiedNow, joinedEnts);
           deadline = started + ttl * 1000L;
           String m = reply.optString("mode", "paid");
           Long expSec = reply.isNull("expires_at") ? null : reply.getLong("expires_at");
@@ -266,6 +452,7 @@ public final class AccountSession {
           else le.putLong("last_expires_at", expSec);
           le.apply();
           state = licenseSummary(app);
+          activeDevice = assigned;
           bearer = token;
         } else {
           String m = reply.optString("mode", "none");
@@ -287,16 +474,17 @@ public final class AccountSession {
           if (expSec == null) le.putLong("last_expires_at", -1L);
           else le.putLong("last_expires_at", expSec);
           le.apply();
+          if (!refresh || assigned.equals(device(app))) writeSyncSnapshot(app, assigned, activeUsername, isBound, 0L, null);
           state = licenseSummary(app);
         }
         PluginLicenseVault.onVerifiedLicenseState(app, isActive);
         result = status();
       } catch (VpsStore.AuthenticationExpired e) {
         result = action.equals("session") ? "Cần đăng nhập lại." : "Tên đăng nhập hoặc mật khẩu chưa đúng.";
-        if (action.equals("session")) { bearer = null; deadline = 0; entitlements = null; state = result; prefs(app).edit().putBoolean("bound", false).remove(KEY_VERIFIED_AT).remove(KEY_VERIFIED_ENTS).apply(); PluginLicenseVault.onVerifiedLicenseState(app, false); }
+        if (action.equals("session")) { bearer = null; deadline = 0; entitlements = null; activeDevice = ""; state = result; prefs(app).edit().putBoolean("bound", false).remove(KEY_VERIFIED_AT).remove(KEY_VERIFIED_ENTS).apply(); if (deviceId.equals(device(app))) writeSyncSnapshot(app, deviceId, username(app), false, 0L, null); PluginLicenseVault.onVerifiedLicenseState(app, false); }
       } catch (VpsStore.PermissionDenied e) {
         result = "Tài khoản hoặc thiết bị bị chặn.";
-        if (action.equals("session")) { bearer = null; deadline = 0; entitlements = null; state = result; prefs(app).edit().putBoolean("bound", false).remove(KEY_VERIFIED_AT).remove(KEY_VERIFIED_ENTS).apply(); PluginLicenseVault.onVerifiedLicenseState(app, false); }
+        if (action.equals("session")) { bearer = null; deadline = 0; entitlements = null; activeDevice = ""; state = result; prefs(app).edit().putBoolean("bound", false).remove(KEY_VERIFIED_AT).remove(KEY_VERIFIED_ENTS).apply(); if (deviceId.equals(device(app))) writeSyncSnapshot(app, deviceId, username(app), false, 0L, null); PluginLicenseVault.onVerifiedLicenseState(app, false); }
       } catch (Exception e) {
         result = e.getClass() == IOException.class && e.getMessage() != null && e.getMessage().startsWith("Máy chủ HTTPS")
             ? "Chưa cấu hình HTTPS cho máy chủ." : e.getClass() == IOException.class &&
