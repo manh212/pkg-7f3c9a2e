@@ -369,12 +369,20 @@ public class AccessibilityFocusInterpreter
         AccessibilityNodeInfoUtils.supportsAction(
                 source, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SCROLL_LEFT.getId())
             || AccessibilityNodeInfoUtils.supportsAction(
-                source, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SCROLL_RIGHT.getId());
+                source, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SCROLL_RIGHT.getId())
+            || AccessibilityNodeInfoUtils.supportsAction(
+                source, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_PAGE_LEFT.getId())
+            || AccessibilityNodeInfoUtils.supportsAction(
+                source, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_PAGE_RIGHT.getId());
     boolean canScrollVertically =
         AccessibilityNodeInfoUtils.supportsAction(
                 source, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SCROLL_UP.getId())
             || AccessibilityNodeInfoUtils.supportsAction(
-                source, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SCROLL_DOWN.getId());
+                source, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SCROLL_DOWN.getId())
+            || AccessibilityNodeInfoUtils.supportsAction(
+                source, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_PAGE_UP.getId())
+            || AccessibilityNodeInfoUtils.supportsAction(
+                source, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_PAGE_DOWN.getId());
     return canScrollHorizontally && !canScrollVertically;
   }
 

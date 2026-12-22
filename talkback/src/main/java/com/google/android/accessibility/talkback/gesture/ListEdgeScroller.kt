@@ -67,6 +67,8 @@ class ListEdgeScroller(
   private var scrolls = 0
   private var eventId: EventId? = null
   private var automatic = false
+  private var initialFocus: AccessibilityNodeInfoCompat? = null
+  private var didScrollProgress = false
   private var waitingForScrollEvent = false
   private var scrollEventSeen = false
   private var jumpedToEdge = false
@@ -90,11 +92,15 @@ class ListEdgeScroller(
     cancel()
     this.toStart = toStart
     this.eventId = eventId
-    val found = findList() ?: return focusOnScreen()
+    val focus = focusMonitor.getAccessibilityFocus(/* useInputFocusIfEmpty= */ false)
+    initialFocus = focus
+    val found = findList(focus) ?: return focusOnScreen()
     if (!isScrollable(found)) {
       // A list that shows all of its items, such as one in a page that scrolls: its first or last
       // item is focused, and the page scrolls to it.
-      focusEdgeOf(found)
+      val initial = initialFocus
+      initialFocus = null
+      focusEdgeOf(found, initial, progressed = false)
       return true
     }
     list = found
@@ -165,13 +171,32 @@ class ListEdgeScroller(
           lastScrollProgress = SystemClock.uptimeMillis()
         }
       } else if (waitingForScrollEvent) {
-        if (event.maxScrollY > 0 || event.scrollY > 0) {
+        val hasScrollY = event.maxScrollY > 0 || event.scrollY > 0
+        val hasScrollX = event.maxScrollX > 0 || event.scrollX > 0
+        if (hasScrollY) {
+          if (lastStepScrollY >= 0 && event.scrollY != lastStepScrollY) {
+            didScrollProgress = true
+          } else if (lastStepScrollY < 0 &&
+            !(toStart && event.scrollY == 0) &&
+            !(!toStart && event.maxScrollY > 0 && event.scrollY >= event.maxScrollY)) {
+            didScrollProgress = true
+          }
           lastEventScrollY = event.scrollY
           if (event.maxScrollY > 0) lastEventMaxScrollY = event.maxScrollY
         }
-        if (event.maxScrollX > 0 || event.scrollX > 0) {
+        if (hasScrollX) {
+          if (lastStepScrollX >= 0 && event.scrollX != lastStepScrollX) {
+            didScrollProgress = true
+          } else if (lastStepScrollX < 0 &&
+            !(toStart && event.scrollX == 0) &&
+            !(!toStart && event.maxScrollX > 0 && event.scrollX >= event.maxScrollX)) {
+            didScrollProgress = true
+          }
           lastEventScrollX = event.scrollX
           if (event.maxScrollX > 0) lastEventMaxScrollX = event.maxScrollX
+        }
+        if (!hasScrollY && !hasScrollX && event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
+          didScrollProgress = true
         }
         waitingForScrollEvent = false
         scrollEventSeen = true
@@ -197,6 +222,8 @@ class ListEdgeScroller(
       PdfViewSwipe.cancel()
     }
     list = null
+    initialFocus = null
+    didScrollProgress = false
     automatic = false
     syntheticSwipeUsed = false
     waitingForScrollEvent = false
@@ -236,15 +263,18 @@ class ListEdgeScroller(
     val isWeb = isWebContainer(current)
     val currentEdgeChild = if (refreshed) edgeChild(current) else null
     val currentEdgeBounds = currentEdgeChild?.let { Rect().also(it::getBoundsInScreen) }
-    if (scrolls > 0 && hasReachedScrollEdge()) {
-      finishAndFocus(current, immediate = true)
-      return
-    }
     val scrollOffsetChanged =
       (lastEventScrollY >= 0 && lastStepScrollY >= 0 && lastEventScrollY != lastStepScrollY) ||
         (lastEventScrollX >= 0 && lastStepScrollX >= 0 && lastEventScrollX != lastStepScrollX)
     val edgeMoved =
       lastEdgeBounds != null && currentEdgeBounds != null && lastEdgeBounds != currentEdgeBounds
+    if (scrollOffsetChanged || edgeMoved) {
+      didScrollProgress = true
+    }
+    if (scrolls > 0 && hasReachedScrollEdge()) {
+      finishAndFocus(current, immediate = true)
+      return
+    }
     if (scrolls > 0 && !scrollOffsetChanged && !edgeMoved) {
       val sameEdgeChild =
         lastEdgeChild != null && currentEdgeChild != null && lastEdgeChild == currentEdgeChild
@@ -376,7 +406,11 @@ class ListEdgeScroller(
   }
 
   private fun finishAndFocus(current: AccessibilityNodeInfoCompat, immediate: Boolean) {
+    val initial = initialFocus
+    val progressed = didScrollProgress
     list = null
+    initialFocus = null
+    didScrollProgress = false
     waitingForScrollEvent = false
     jumpedToEdge = false
     lastEdgeChild = null
@@ -390,13 +424,13 @@ class ListEdgeScroller(
     consecutiveStalledSteps = 0
     if (immediate) {
       isActive = false
-      focusEdgeOf(current)
+      focusEdgeOf(current, initial, progressed)
       return
     }
     handler.postDelayed(
       {
         isActive = false
-        focusEdgeOf(current)
+        focusEdgeOf(current, initial, progressed)
       },
       SCROLL_SETTLE_MS,
     )
@@ -489,6 +523,7 @@ class ListEdgeScroller(
     if (isWebContainer(current)) {
       val edge = deepestEdgeDescendant(current) ?: edgeChild(current)
       if (edge != null &&
+        !edge.isVisibleToUser &&
         AccessibilityNodeInfoUtils.supportsAction(
           edge, AccessibilityActionCompat.ACTION_SHOW_ON_SCREEN.id)) {
         return edge.performAction(AccessibilityActionCompat.ACTION_SHOW_ON_SCREEN.id)
@@ -507,8 +542,7 @@ class ListEdgeScroller(
    * nearest focus comes first, so that in a list within a page that scrolls, the list's edge is
    * found rather than the page's. Sliders adjust with scroll actions, so they are left out.
    */
-  private fun findList(): AccessibilityNodeInfoCompat? {
-    val focus = focusMonitor.getAccessibilityFocus(/* useInputFocusIfEmpty= */ false)
+  private fun findList(focus: AccessibilityNodeInfoCompat?): AccessibilityNodeInfoCompat? {
     AccessibilityNodeInfoUtils.getSelfOrMatchingAncestor(focus, filter { isList(it) || isCollection(it) })
       ?.let {
         return it
@@ -517,7 +551,7 @@ class ListEdgeScroller(
       focus?.let { AccessibilityNodeInfoUtils.getRoot(it) }
         ?: service.rootInActiveWindow?.let { AccessibilityNodeInfoCompat.wrap(it) }
         ?: return null
-    return findScrollableInTree(root)
+    return findScrollableInTree(root, focus)
   }
 
   private fun isList(node: AccessibilityNodeInfoCompat?): Boolean =
@@ -538,7 +572,11 @@ class ListEdgeScroller(
       override fun accept(node: AccessibilityNodeInfoCompat?): Boolean = accept(node)
     }
 
-  private fun findScrollableInTree(root: AccessibilityNodeInfoCompat): AccessibilityNodeInfoCompat? {
+  private fun findScrollableInTree(
+    root: AccessibilityNodeInfoCompat,
+    focus: AccessibilityNodeInfoCompat?,
+  ): AccessibilityNodeInfoCompat? {
+    val focusBounds = focus?.let { Rect().also(it::getBoundsInScreen) }?.takeUnless { it.isEmpty }
     val queue = ArrayDeque<AccessibilityNodeInfoCompat>()
     val visited = HashSet<AccessibilityNodeInfoCompat>()
     queue.addLast(root)
@@ -549,13 +587,28 @@ class ListEdgeScroller(
     while (queue.isNotEmpty() && visits < MAX_BFS_VISITS) {
       val node = queue.removeFirst()
       visits++
+      val nodeBounds = if (focusBounds != null) Rect().also(node::getBoundsInScreen) else null
+      if (focusBounds != null && nodeBounds != null && !nodeBounds.isEmpty) {
+        if (toStart && nodeBounds.top >= focusBounds.bottom) continue
+        if (!toStart && nodeBounds.bottom <= focusBounds.top) continue
+      }
       if (isList(node)) {
-        if (AccessibilityNodeInfoUtils.supportsAction(node, action)) {
-          return node
+        val inDirection =
+          focusBounds == null || nodeBounds == null || nodeBounds.isEmpty ||
+            if (toStart) {
+              nodeBounds.top < focusBounds.top && nodeBounds.centerY() < focusBounds.centerY()
+            } else {
+              nodeBounds.bottom > focusBounds.bottom && nodeBounds.centerY() > focusBounds.centerY()
+            }
+        if (inDirection) {
+          if (AccessibilityNodeInfoUtils.supportsAction(node, action)) {
+            return node
+          }
+          if (fallback == null && node.childCount > 0) {
+            fallback = node
+          }
         }
-        if (fallback == null && node.childCount > 0) {
-          fallback = node
-        }
+        continue
       }
       val count = node.childCount
       for (i in 0 until count) {
@@ -611,7 +664,11 @@ class ListEdgeScroller(
     return dfs(root, 0)
   }
 
-  private fun focusEdgeOf(list: AccessibilityNodeInfoCompat) {
+  private fun focusEdgeOf(
+    list: AccessibilityNodeInfoCompat,
+    initial: AccessibilityNodeInfoCompat?,
+    progressed: Boolean,
+  ) {
     val direction =
       if (toStart) TraversalStrategy.SEARCH_FOCUS_FORWARD
       else TraversalStrategy.SEARCH_FOCUS_BACKWARD
@@ -646,7 +703,7 @@ class ListEdgeScroller(
       } else {
         null
       }
-    if (target == null) {
+    if (target == null || (!progressed && initial != null && target == initial)) {
       focusOnScreen()
       return
     }

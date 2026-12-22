@@ -1,11 +1,13 @@
 package com.google.android.accessibility.talkback.gesture
 
 import android.accessibilityservice.AccessibilityService
+import android.graphics.Rect
 import android.os.Looper
 import android.os.PowerManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import com.google.android.accessibility.talkback.Feedback
 import com.google.android.accessibility.talkback.Pipeline
 import com.google.android.accessibility.talkback.focusmanagement.AccessibilityFocusMonitor
 import com.google.android.accessibility.talkback.focusmanagement.record.AccessibilityFocusActionHistory
@@ -166,6 +168,93 @@ class ListEdgeScrollerTest {
     assertEquals(3, scrollCalls)
     assertEquals(maxScrollY, scrollY)
     assertTrue(focused)
+    assertFalse(ListEdgeScroller.isActive)
+  }
+
+
+  @Test
+  fun scrollToStartFromHeaderAboveListFocusesTopOfScreenWithoutYankingDown() {
+    node.isVisibleToUser = true
+    node.setBoundsInScreen(Rect(0, 0, 1080, 2400))
+
+    val header = AccessibilityNodeInfo.obtain()
+    header.isVisibleToUser = true
+    header.isFocusable = true
+    header.text = "Header Button"
+    header.setBoundsInScreen(Rect(0, 100, 1080, 220))
+    header.isAccessibilityFocused = true
+
+    val chatList = AccessibilityNodeInfo.obtain()
+    chatList.isVisibleToUser = true
+    chatList.isScrollable = true
+    chatList.setBoundsInScreen(Rect(0, 300, 1080, 1800))
+    chatList.addAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
+    val chatItem = AccessibilityNodeInfo.obtain()
+    chatItem.isVisibleToUser = true
+    chatItem.text = "Chat item"
+    chatItem.setBoundsInScreen(Rect(0, 320, 1080, 420))
+    shadowOf(chatList).addChild(chatItem)
+
+    shadowOf(service.root).addChild(header)
+    shadowOf(service.root).addChild(chatList)
+
+    val customFocusMonitor = object : AccessibilityFocusMonitor(
+      service, FocusFinder(service), AccessibilityFocusActionHistory(service).reader,
+    ) {
+      override fun getAccessibilityFocus(useInputFocusIfEmpty: Boolean): AccessibilityNodeInfoCompat =
+        AccessibilityNodeInfoCompat.wrap(header)
+    }
+
+    var focusedTop = false
+    scroller = ListEdgeScroller(service, Pipeline.FeedbackReturner { feedback ->
+      val direction = feedback.failovers().firstOrNull()?.focusDirection()
+      if (direction != null && direction.action() == Feedback.FocusDirection.Action.TOP) {
+        focusedTop = true
+      }
+      true
+    }, customFocusMonitor)
+
+    assertTrue(scroller.scroll(toStart = true, eventId = null))
+    assertTrue(focusedTop)
+    assertFalse(ListEdgeScroller.isActive)
+  }
+
+  @Test
+  fun scrollToStartAtListTopEdgeEscapesToScreenTop() {
+    node.isVisibleToUser = true
+    node.isScrollable = true
+    node.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_NEXT_HTML_ELEMENT)
+    node.setBoundsInScreen(Rect(0, 300, 1080, 1800))
+
+    val firstMsg = AccessibilityNodeInfo.obtain()
+    firstMsg.isVisibleToUser = true
+    firstMsg.isFocusable = true
+    firstMsg.text = "Load older messages"
+    firstMsg.setBoundsInScreen(Rect(0, 320, 1080, 420))
+    firstMsg.isAccessibilityFocused = true
+    firstMsg.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN)
+
+    shadowOf(service.root).addChild(firstMsg)
+    shadowOf(service.root).setRefreshReturnValue(true)
+
+    val customFocusMonitor = object : AccessibilityFocusMonitor(
+      service, FocusFinder(service), AccessibilityFocusActionHistory(service).reader,
+    ) {
+      override fun getAccessibilityFocus(useInputFocusIfEmpty: Boolean): AccessibilityNodeInfoCompat =
+        AccessibilityNodeInfoCompat.wrap(firstMsg)
+    }
+
+    var focusedTop = false
+    scroller = ListEdgeScroller(service, Pipeline.FeedbackReturner { feedback ->
+      val direction = feedback.failovers().firstOrNull()?.focusDirection()
+      if (direction != null && direction.action() == Feedback.FocusDirection.Action.TOP) {
+        focusedTop = true
+      }
+      true
+    }, customFocusMonitor)
+
+    assertTrue(scroller.scroll(toStart = true, eventId = null))
+    assertTrue(focusedTop)
     assertFalse(ListEdgeScroller.isActive)
   }
 
