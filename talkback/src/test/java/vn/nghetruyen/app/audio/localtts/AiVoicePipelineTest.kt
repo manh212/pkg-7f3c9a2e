@@ -98,15 +98,15 @@ class AiVoicePipelineTest {
         // Verify Drive manifest URL resolution for each model
         assertTrue(
             RemoteModelRelease.manifestUrl(catalogJson, TurboLocalTtsBridge.MODEL_LOW_ID)
-                .contains("1tEUTwIL-TJ2kytiXXbImw7g71KGf2z1C"),
+                .contains("/api/v1/assets/voice-manifest"),
         )
         assertTrue(
             RemoteModelRelease.manifestUrl(catalogJson, TurboLocalTtsBridge.MODEL_MEDIUM_ID)
-                .contains("1DKLkT5zjOkVU7zZSOUQ7kOFL5vXHBOCf"),
+                .contains("/api/v1/assets/voice-manifest"),
         )
         assertTrue(
             RemoteModelRelease.manifestUrl(catalogJson, TurboLocalTtsBridge.MODEL_HIGH_ID)
-                .contains("1DKLkT5zjOkVU7zZSOUQ7kOFL5vXHBOCf"),
+                .contains("/api/v1/assets/voice-manifest"),
         )
     }
 
