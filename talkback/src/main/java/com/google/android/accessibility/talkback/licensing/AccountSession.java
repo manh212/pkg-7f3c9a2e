@@ -24,6 +24,8 @@ public final class AccountSession {
   private static volatile long deadline;
   private static volatile String bearer;
   private static volatile String state = "Chưa xác thực";
+  private static volatile String licenseMode = "none";
+  private static volatile Long expiresAtSec;
   private static volatile long nextCheck;
   private static volatile boolean attestationSent;
   private static volatile java.util.Set<String> entitlements;
@@ -99,6 +101,60 @@ public final class AccountSession {
     return bearer != null ? "Phiên đã hết hạn. Hãy kiểm tra lại." : state;
   }
 
+  static String licenseSummary(Context context) {
+    SharedPreferences p = prefs(context);
+    String mode = licenseMode;
+    Long exp = expiresAtSec;
+    if ("none".equals(mode) && p.contains("last_mode")) {
+      mode = p.getString("last_mode", "none");
+      long savedExp = p.getLong("last_expires_at", -1L);
+      exp = savedExp >= 0 ? savedExp : null;
+    }
+    if ("paid".equals(mode) && exp == null) {
+      return "Bản quyền vĩnh viễn";
+    }
+    if (("trial".equals(mode) || "paid".equals(mode)) && exp != null) {
+      long nowSec = System.currentTimeMillis() / 1000L;
+      long diffSec = exp - nowSec;
+      String dateStr = new java.text.SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
+          .format(new java.util.Date(exp * 1000L));
+      String prefix = "trial".equals(mode) ? "Dùng thử" : "Trả phí";
+      if (diffSec <= 0) {
+        return prefix + " — Đã hết hạn (" + dateStr + ")";
+      }
+      long days = Math.max(1L, (diffSec + 86399L) / 86400L);
+      return prefix + " — còn " + days + " ngày (hết hạn " + dateStr + ")";
+    }
+    if (p.getBoolean("bound", false)) {
+      return "Đã liên kết — đang chờ đồng bộ hạn dùng";
+    }
+    return "Chưa kích hoạt";
+  }
+
+  static void logout(Context context) {
+    Context app = context.getApplicationContext();
+    bearer = null;
+    deadline = 0;
+    entitlements = null;
+    licenseMode = "none";
+    expiresAtSec = null;
+    state = "Đã đăng xuất";
+    nextCheck = 0;
+    attestationSent = false;
+    prefs(app).edit()
+        .remove("device")
+        .remove("username")
+        .remove("bound")
+        .remove("last_mode")
+        .remove("last_expires_at")
+        .remove(KEY_VERIFIED_AT)
+        .remove(KEY_VERIFIED_ENTS)
+        .apply();
+    app.getSharedPreferences("meridian.role.notifications", Context.MODE_PRIVATE)
+        .edit().clear().apply();
+    PluginLicenseVault.onVerifiedLicenseState(app, false);
+  }
+
   static void submit(Context context, String action, String name, String password, Consumer<String> callback) {
     Context app = context.getApplicationContext();
     WORKER.execute(() -> {
@@ -164,11 +220,20 @@ public final class AccountSession {
           else ve.putString(KEY_VERIFIED_ENTS, android.text.TextUtils.join(",", parsedEnts));
           ve.apply();
           deadline = started + ttl * 1000L;
-          state = "Đã kích hoạt. " + (reply.isNull("expires_at") ? "Không thời hạn." :
-              "Hết hạn " + java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(reply.getLong("expires_at") * 1000L)));
+          String m = reply.optString("mode", "paid");
+          Long expSec = reply.isNull("expires_at") ? null : reply.getLong("expires_at");
+          licenseMode = m;
+          expiresAtSec = expSec;
+          SharedPreferences.Editor le = prefs(app).edit().putString("last_mode", m);
+          if (expSec == null) le.putLong("last_expires_at", -1L);
+          else le.putLong("last_expires_at", expSec);
+          le.apply();
+          state = licenseSummary(app);
           bearer = token;
         } else {
-          prefs(app).edit().remove(KEY_VERIFIED_AT).remove(KEY_VERIFIED_ENTS).apply();
+          licenseMode = "none";
+          expiresAtSec = null;
+          prefs(app).edit().remove("last_mode").remove("last_expires_at").remove(KEY_VERIFIED_AT).remove(KEY_VERIFIED_ENTS).apply();
           state = "Tài khoản chưa kích hoạt hoặc đã hết hạn.";
         }
         PluginLicenseVault.onVerifiedLicenseState(app, isActive);

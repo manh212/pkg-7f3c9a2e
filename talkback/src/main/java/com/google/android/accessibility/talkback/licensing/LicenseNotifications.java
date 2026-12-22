@@ -7,6 +7,7 @@ final class LicenseNotifications {
 
   static void start(Context context) {
     AccountSession.refresh(context);
+    RoleNotifications.checkAsync(context, false);
   }
 
   static void stop() {}

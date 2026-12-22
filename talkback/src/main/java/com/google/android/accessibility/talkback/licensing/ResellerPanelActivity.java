@@ -39,6 +39,8 @@ import org.json.JSONObject;
  * All role and credit-limit checks are enforced strictly on the VPS; tampered APKs cannot bypass them.
  */
 public final class ResellerPanelActivity extends Activity {
+  static final String EXTRA_AUTO_ACTIVATE = "auto_activate";
+  private boolean autoActivatePending;
   private static final SimpleDateFormat FMT =
       new SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault());
   private final ExecutorService worker = Executors.newSingleThreadExecutor();
@@ -49,6 +51,10 @@ public final class ResellerPanelActivity extends Activity {
   /** Fetches the authenticated account's server-verified role record (/api/v1/roles/me). */
   static JSONObject fetchMyRole(Context context) throws Exception {
     return requestJson(context.getApplicationContext(), "GET", "/api/v1/roles/me", null);
+  }
+
+  static JSONObject fetchResellerSummary(Context context) throws Exception {
+    return requestJson(context.getApplicationContext(), "GET", "/api/v1/reseller/summary", null);
   }
 
   private static JSONObject requestJson(
@@ -155,6 +161,7 @@ public final class ResellerPanelActivity extends Activity {
     scroll.addView(body);
     root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
     setContentView(root);
+    autoActivatePending = getIntent().getBooleanExtra(EXTRA_AUTO_ACTIVATE, false);
 
     loadPanel();
   }
@@ -212,6 +219,10 @@ public final class ResellerPanelActivity extends Activity {
 
     JSONArray plans = summary.optJSONArray("plans");
     button("Kích hoạt gói mới cho khách", () -> promptActivate(plans, comm));
+    if (autoActivatePending) {
+      autoActivatePending = false;
+      promptActivate(plans, comm);
+    }
     button("Làm mới sổ đơn", this::loadPanel);
 
     heading("Đơn mình đã kích hoạt");

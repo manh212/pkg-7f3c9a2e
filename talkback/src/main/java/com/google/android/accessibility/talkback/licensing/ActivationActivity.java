@@ -17,7 +17,7 @@ public final class ActivationActivity extends Activity {
   private LinearLayout layout;
   private TextView status, roleBadge;
   private EditText username, password;
-  private Button login, register, check, resellerBtn;
+  private Button login, register, check, resellerBtn, logoutBtn;
   private boolean busy;
 
   @Override public void onCreate(Bundle state) {
@@ -43,6 +43,7 @@ public final class ActivationActivity extends Activity {
     check = button("Kiểm tra kích hoạt", v -> submit("session"));
     button("Hỗ trợ", v -> startActivity(new Intent(this, SupportActivity.class)));
     username.requestFocus();
+    syncAuthButtons();
     if (!AccountSession.device(this).isEmpty()) submit("session");
   }
 
@@ -110,8 +111,36 @@ public final class ActivationActivity extends Activity {
       if (isDestroyed() || isFinishing()) return;
       pending(false);
       status.setText(message);
+      syncAuthButtons();
       refreshRoleUi();
     });
+  }
+
+  private void syncAuthButtons() {
+    boolean signedIn = !AccountSession.device(this).isEmpty();
+    login.setVisibility(signedIn ? View.GONE : View.VISIBLE);
+    register.setVisibility(signedIn ? View.GONE : View.VISIBLE);
+    username.setEnabled(!signedIn);
+    password.setVisibility(signedIn ? View.GONE : View.VISIBLE);
+    if (signedIn) {
+      if (logoutBtn == null) {
+        logoutBtn = button("Đăng xuất", v -> new android.app.AlertDialog.Builder(this)
+            .setTitle("Đăng xuất tài khoản?")
+            .setMessage("Phiên làm việc hiện tại trên máy này sẽ được xóa.")
+            .setNegativeButton("Hủy", null)
+            .setPositiveButton("Đăng xuất", (d, w) -> {
+              AccountSession.logout(this);
+              username.setText("");
+              status.setText("Đã đăng xuất.");
+              if (roleBadge != null) roleBadge.setVisibility(View.GONE);
+              if (resellerBtn != null) resellerBtn.setVisibility(View.GONE);
+              syncAuthButtons();
+            }).show());
+      }
+      logoutBtn.setVisibility(View.VISIBLE);
+    } else if (logoutBtn != null) {
+      logoutBtn.setVisibility(View.GONE);
+    }
   }
 
   private void refreshRoleUi() {
@@ -120,12 +149,11 @@ public final class ActivationActivity extends Activity {
       if (resellerBtn != null) resellerBtn.setVisibility(View.GONE);
       return;
     }
-    AccountSession.WORKER.execute(() -> {
+    new Thread(() -> {
       try {
         org.json.JSONObject me = ResellerPanelActivity.fetchMyRole(getApplicationContext());
         String label = me.optString("role_label", "Thành viên");
-        org.json.JSONObject caps = me.optJSONObject("capabilities");
-        boolean canResell = caps != null && caps.optBoolean("reseller_activate", false);
+        RoleNotifications.checkAsync(getApplicationContext(), false);
         runOnUiThread(() -> {
           if (isDestroyed() || isFinishing()) return;
           if (roleBadge == null) {
@@ -134,17 +162,27 @@ public final class ActivationActivity extends Activity {
           }
           roleBadge.setText("Thẻ vai trò: " + label);
           roleBadge.setVisibility(View.VISIBLE);
-          if (canResell) {
-            if (resellerBtn == null) {
-              resellerBtn = button("Bảng Cộng tác viên", v -> startActivity(new Intent(this, ResellerPanelActivity.class)));
-            }
-            resellerBtn.setVisibility(View.VISIBLE);
-          } else if (resellerBtn != null) {
-            resellerBtn.setVisibility(View.GONE);
+          if (resellerBtn == null) {
+            resellerBtn = button("Mở Trung tâm tài khoản", v -> startActivity(new Intent(this, AccountCenterActivity.class)));
           }
+          resellerBtn.setVisibility(View.VISIBLE);
         });
-      } catch (Exception ignored) {
+      } catch (Exception e) {
+        String err = e.getMessage() != null && !e.getMessage().isEmpty() ? e.getMessage() : "Lỗi kết nối máy chủ.";
+        runOnUiThread(() -> {
+          if (isDestroyed() || isFinishing()) return;
+          if (roleBadge == null) {
+            roleBadge = new TextView(this);
+            layout.addView(roleBadge);
+          }
+          roleBadge.setText("Không tải được thẻ vai trò: " + err);
+          roleBadge.setVisibility(View.VISIBLE);
+          if (resellerBtn == null) {
+            resellerBtn = button("Mở Trung tâm tài khoản", v -> startActivity(new Intent(this, AccountCenterActivity.class)));
+          }
+          resellerBtn.setVisibility(View.VISIBLE);
+        });
       }
-    });
+    }, "meridian-role-ui").start();
   }
 }

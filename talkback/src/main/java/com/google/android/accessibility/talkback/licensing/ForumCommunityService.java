@@ -73,7 +73,16 @@ final class ForumCommunityService {
   String currentName() throws Exception {
     bindInstallation();
     JSONObject profile = storeApi.get("forumProfiles/" + uid);
+    String accUser = AccountSession.username(context);
     String name = profile.optString("name");
+    if (!accUser.isEmpty()) {
+      if (!accUser.equals(name)) {
+        try {
+          storeApi.put("forumProfiles/" + uid, new JSONObject().put("name", accUser));
+        } catch (Exception ignored) {}
+      }
+      return accUser;
+    }
     if (!name.isEmpty()) return name;
     JSONObject enrollment = storeApi.get("requests/" + uid);
     String registered = enrollment.optString("name");

@@ -313,7 +313,11 @@ public final class SupportActivity extends Activity {
       if (checked && !logReady) prepareLog();
     });
     attach.setChecked(latestLog);
-    if (saved == null) work(SupportClient.LOCAL, () -> {
+    String accUser = AccountSession.username(this);
+    if (!accUser.isEmpty()) {
+      name.setText(accUser);
+      name.setEnabled(false);
+    } else if (saved == null) work(SupportClient.LOCAL, () -> {
       String previous = new SupportStore(this).name();
       ui(() -> { if (editing && name.getText().length() == 0) name.setText(previous); });
     });
