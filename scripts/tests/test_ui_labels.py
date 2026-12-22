@@ -27,6 +27,10 @@ VIETNAMESE_ACTIONS = {
     "continue_button": "Tiếp tục",
     "first_run_tutorial_no": "Không",
     "first_run_tutorial_yes": "Có",
+    "forum_back": "Quay lại",
+    "forum_tab_notices": "Thông báo",
+    "forum_tab_profile": "Cá nhân",
+    "forum_tab_topics": "Chủ đề",
     "image_qna_ask_by_voice": "Hỏi bằng giọng nói",
     "image_qna_send_button_text": "Hỏi",
     "image_qna_speak_question_description": "Nói câu hỏi",
@@ -34,6 +38,8 @@ VIETNAMESE_ACTIONS = {
     "keyboard_store_btn_remove_short": "Gỡ cài đặt",
     "keyboard_store_check_updates": "Kiểm tra cập nhật",
     "keyboard_store_retry": "Thử lại",
+    "keyboard_store_reviews_write_button": "Viết đánh giá",
+    "keyboard_store_search": "Tìm kiếm",
     "keyboard_store_search_close": "Đóng tìm kiếm",
     "keyboard_tutorial_button": "Hướng dẫn dùng bàn phím",
     "keycombo_go_to_settings": "Vào phần Cài đặt",
@@ -49,6 +55,7 @@ VIETNAMESE_ACTIONS = {
     "turn_off_talkback": "Tắt Meridian",
 }
 RUNTIME_LABELS = {
+    "fragment_keyboard_store.xml": {"store_category_button", "store_sort_button"},
     "fragment_keyboard_store_detail.xml": {"detail_primary_button", "detail_secondary_button"},
     "notification_recording.xml": {"rec_a", "rec_b", "rec_c"},
     "notification_recording_compact.xml": {"rec_a", "rec_b", "rec_c"},
