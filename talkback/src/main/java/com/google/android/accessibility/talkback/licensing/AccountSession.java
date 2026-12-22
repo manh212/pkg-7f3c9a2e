@@ -373,10 +373,11 @@ public final class AccountSession {
     Context app = context.getApplicationContext();
     WORKER.execute(() -> {
       String result;
+      String deviceId = "";
       try {
         if (!ApkSignatureVerifier.isOfficial(app)) throw new IOException("Bản cài đặt chưa được xác thực.");
         boolean refresh = action.equals("session");
-        String deviceId = device(app);
+        deviceId = device(app);
         if (refresh && deviceId.isEmpty()) throw new IOException("Hãy đăng nhập hoặc tạo tài khoản.");
         if (!refresh) VpsConnection.ensureAttestedKey();
         VpsConnection c = new VpsConnection(app);
