@@ -50,6 +50,10 @@ internal class KeyboardCatalog(private val context: Context) {
     val description: String? = null,
     val highlights: String? = null,
     val changelog: String? = null,
+    val category: String? = null,
+    val updatedAt: Long? = null,
+    val releasedAt: Long? = null,
+    val permissions: List<String> = emptyList(),
   ) {
     val isCompatible: Boolean
       get() = minHostApi <= PluginManager.HOST_API_VERSION
@@ -70,6 +74,10 @@ internal class KeyboardCatalog(private val context: Context) {
         description = description,
         highlights = highlights,
         changelog = changelog,
+        category = category,
+        updatedAt = updatedAt,
+        releasedAt = releasedAt,
+        permissions = permissions,
       )
     }
   }
