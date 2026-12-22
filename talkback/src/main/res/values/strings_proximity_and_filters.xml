@@ -28,4 +28,9 @@
   <bool name="pref_filter_web_strict_default">false</bool>
   <string name="title_pref_filter_web_strict">Strict web filtering</string>
   <string name="summary_pref_filter_web_strict">Skip additional empty containers and unlabeled leaf elements on web pages</string>
+
+  <string name="item_list_select_all">Select all</string>
+  <string name="item_list_deselect_all">Deselect all</string>
+  <string name="item_list_selected_all">All items selected</string>
+  <string name="item_list_deselected_all">All items deselected</string>
 </resources>

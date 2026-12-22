@@ -17,4 +17,9 @@
 
   <string name="title_pref_filter_web_strict">Lọc web nghiêm ngặt</string>
   <string name="summary_pref_filter_web_strict">Bỏ qua thêm các thẻ khung và phần tử rỗng không nhãn trên trang web</string>
+
+  <string name="item_list_select_all">Chọn tất cả</string>
+  <string name="item_list_deselect_all">Bỏ chọn tất cả</string>
+  <string name="item_list_selected_all">Đã chọn tất cả</string>
+  <string name="item_list_deselected_all">Đã bỏ chọn tất cả</string>
 </resources>
