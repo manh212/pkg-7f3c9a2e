@@ -26,6 +26,7 @@ public final class AccountSession {
   private static volatile String state = "Chưa xác thực";
   private static volatile String licenseMode = "none";
   private static volatile Long expiresAtSec;
+  private static volatile String inactiveReason = "";
   private static volatile long nextCheck;
   private static volatile boolean attestationSent;
   private static volatile java.util.Set<String> entitlements;
@@ -101,14 +102,36 @@ public final class AccountSession {
     return bearer != null ? "Phiên đã hết hạn. Hãy kiểm tra lại." : state;
   }
 
+  static String inactiveReason(Context context) {
+    if (inactiveReason != null && !inactiveReason.isEmpty()) return inactiveReason;
+    return prefs(context).getString("last_inactive_reason", "");
+  }
+
   static String licenseSummary(Context context) {
     SharedPreferences p = prefs(context);
     String mode = licenseMode;
     Long exp = expiresAtSec;
-    if ("none".equals(mode) && p.contains("last_mode")) {
+    String reason = inactiveReason;
+    if ("none".equals(mode) && (reason == null || reason.isEmpty()) && p.contains("last_mode")) {
       mode = p.getString("last_mode", "none");
       long savedExp = p.getLong("last_expires_at", -1L);
       exp = savedExp >= 0 ? savedExp : null;
+      reason = p.getString("last_inactive_reason", "");
+    }
+    if ("locked".equals(reason)) {
+      return "Tài khoản đang bị khóa";
+    }
+    if ("device_unlinked".equals(reason)) {
+      return "Thiết bị đã bị gỡ liên kết — hãy đăng nhập lại";
+    }
+    if ("device_trial_used".equals(reason)) {
+      return "Chưa kích hoạt — máy này đã dùng lượt dùng thử trên tài khoản khác";
+    }
+    if ("trial_disabled".equals(reason)) {
+      return "Chưa kích hoạt bản quyền (chế độ dùng thử đang tắt)";
+    }
+    if ("hw_attestation_required".equals(reason)) {
+      return "Chưa kích hoạt — thiết bị chưa đạt xác thực dùng thử";
     }
     if ("paid".equals(mode) && exp == null) {
       return "Bản quyền vĩnh viễn";
@@ -119,16 +142,25 @@ public final class AccountSession {
       String dateStr = new java.text.SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
           .format(new java.util.Date(exp * 1000L));
       String prefix = "trial".equals(mode) ? "Dùng thử" : "Trả phí";
-      if (diffSec <= 0) {
+      if (diffSec <= 0 || "expired_trial".equals(reason) || "expired_paid".equals(reason)) {
         return prefix + " — Đã hết hạn (" + dateStr + ")";
       }
       long days = Math.max(1L, (diffSec + 86399L) / 86400L);
       return prefix + " — còn " + days + " ngày (hết hạn " + dateStr + ")";
     }
+    if ("expired_trial".equals(reason)) {
+      return "Dùng thử — Đã hết hạn";
+    }
+    if ("expired_paid".equals(reason)) {
+      return "Trả phí — Đã hết hạn";
+    }
+    if ("not_activated".equals(reason)) {
+      return "Chưa kích hoạt bản quyền";
+    }
     if (p.getBoolean("bound", false)) {
       return "Đã liên kết — đang chờ đồng bộ hạn dùng";
     }
-    return "Chưa kích hoạt";
+    return "Chưa kích hoạt bản quyền";
   }
 
   static void logout(Context context) {
@@ -138,6 +170,7 @@ public final class AccountSession {
     entitlements = null;
     licenseMode = "none";
     expiresAtSec = null;
+    inactiveReason = "";
     state = "Đã đăng xuất";
     nextCheck = 0;
     attestationSent = false;
@@ -147,6 +180,7 @@ public final class AccountSession {
         .remove("bound")
         .remove("last_mode")
         .remove("last_expires_at")
+        .remove("last_inactive_reason")
         .remove(KEY_VERIFIED_AT)
         .remove(KEY_VERIFIED_ENTS)
         .apply();
@@ -224,17 +258,36 @@ public final class AccountSession {
           Long expSec = reply.isNull("expires_at") ? null : reply.getLong("expires_at");
           licenseMode = m;
           expiresAtSec = expSec;
-          SharedPreferences.Editor le = prefs(app).edit().putString("last_mode", m);
+          inactiveReason = "";
+          SharedPreferences.Editor le = prefs(app).edit()
+              .putString("last_mode", m)
+              .putString("last_inactive_reason", "");
           if (expSec == null) le.putLong("last_expires_at", -1L);
           else le.putLong("last_expires_at", expSec);
           le.apply();
           state = licenseSummary(app);
           bearer = token;
         } else {
-          licenseMode = "none";
-          expiresAtSec = null;
-          prefs(app).edit().remove("last_mode").remove("last_expires_at").remove(KEY_VERIFIED_AT).remove(KEY_VERIFIED_ENTS).apply();
-          state = "Tài khoản chưa kích hoạt hoặc đã hết hạn.";
+          String m = reply.optString("mode", "none");
+          Long expSec = reply.isNull("expires_at") ? null : reply.getLong("expires_at");
+          String reason = reply.optString("inactive_reason", "");
+          if (reason.isEmpty() && expSec != null && expSec <= System.currentTimeMillis() / 1000L) {
+            reason = "trial".equals(m) ? "expired_trial" : "expired_paid";
+          } else if (reason.isEmpty()) {
+            reason = "not_activated";
+          }
+          licenseMode = m;
+          expiresAtSec = expSec;
+          inactiveReason = reason;
+          SharedPreferences.Editor le = prefs(app).edit()
+              .putString("last_mode", m)
+              .putString("last_inactive_reason", reason)
+              .remove(KEY_VERIFIED_AT)
+              .remove(KEY_VERIFIED_ENTS);
+          if (expSec == null) le.putLong("last_expires_at", -1L);
+          else le.putLong("last_expires_at", expSec);
+          le.apply();
+          state = licenseSummary(app);
         }
         PluginLicenseVault.onVerifiedLicenseState(app, isActive);
         result = status();

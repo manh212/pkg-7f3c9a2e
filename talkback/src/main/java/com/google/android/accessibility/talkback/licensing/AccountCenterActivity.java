@@ -117,6 +117,11 @@ public final class AccountCenterActivity extends Activity {
         runOnUiThread(() -> {
           if (!destroyed) renderCenter(me, finalSum);
         });
+      } catch (AccountSession.DownloadPermissionDenied e) {
+        runOnUiThread(() -> {
+          if (destroyed) return;
+          renderInactiveCenter();
+        });
       } catch (Exception e) {
         String msg = e.getMessage() != null && !e.getMessage().trim().isEmpty()
             ? e.getMessage() : "Không thể tải thẻ vai trò từ máy chủ.";
@@ -132,6 +137,35 @@ public final class AccountCenterActivity extends Activity {
         });
       }
     });
+  }
+
+  private void renderInactiveCenter() {
+    body.removeAllViews();
+    String username = AccountSession.username(this);
+    String summary = AccountSession.licenseSummary(this);
+    String reason = AccountSession.inactiveReason(this);
+    String note;
+    if ("device_trial_used".equals(reason)) {
+      note = "Mỗi thiết bị chỉ được cấp 1 lượt dùng thử 15 ngày duy nhất. "
+          + "Tài khoản mới tạo trên máy đã dùng thử sẽ ở trạng thái chưa kích hoạt cho đến khi được kích hoạt bản quyền.";
+    } else if ("locked".equals(reason)) {
+      note = "Tài khoản này đang bị khóa. Hãy liên hệ quản trị viên hoặc nhà phát triển để được kiểm tra.";
+    } else if ("device_unlinked".equals(reason)) {
+      note = "Thiết bị này đã bị gỡ liên kết khỏi tài khoản (có thể do đăng nhập vượt số máy cho phép). Hãy đăng xuất và đăng nhập lại.";
+    } else if ("expired_trial".equals(reason) || "expired_paid".equals(reason)) {
+      note = "Gói của tài khoản này đã hết hạn. Hãy gia hạn hoặc liên hệ quản trị viên để kích hoạt lại.";
+    } else {
+      note = "Tài khoản chưa có gói bản quyền đang hoạt động. Liên hệ quản trị viên hoặc nhà phát triển để kích hoạt gói.";
+    }
+    setStatus(summary);
+    cardColored(
+        "Tài khoản: " + (username.isEmpty() ? "(chưa rõ)" : username)
+            + "\nThẻ vai trò: Thành viên (chưa kích hoạt)"
+            + "\nTrạng thái gói: " + summary
+            + "\n\n" + note,
+        "#FEF3C7", "#F59E0B");
+    button("Kiểm tra lại trạng thái", this::loadCenter);
+    button("Đăng xuất", this::confirmLogout);
   }
 
   private void renderCenter(JSONObject me, JSONObject sum) {
