@@ -17,7 +17,18 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class SelectorGroupItemsFragment extends TalkbackBaseFragment {
+  private static final String KEY_SELECT_ALL = "sgm_select_all_toggle";
+  private static final String KEY_PRESENT = "sgm_present";
+  private static final String KEY_AVAILABLE = "sgm_available";
+  private static final String KEY_NO_AVAILABLE = "sgm_no_available";
+  private static final String PREFIX_CURRENT = "sgm_current_";
+  private static final String PREFIX_AVAILABLE = "sgm_available_";
+
   private String groupId;
+  private Preference selectAllToggle;
+  private PreferenceCategory present;
+  private PreferenceCategory notIncluded;
+  private List<String> displayedItems = new ArrayList<>();
 
   @Override
   public CharSequence getTitle() {
@@ -36,14 +47,15 @@ public final class SelectorGroupItemsFragment extends TalkbackBaseFragment {
   @Override
   public void onResume() {
     super.onResume();
-    if (currentGroup() == null) {
+    Group group = currentGroup();
+    if (group == null) {
       requireView().post(
           () -> {
             if (isAdded()) {
               getParentFragmentManager().popBackStack();
             }
           });
-    } else {
+    } else if (selectAllToggle == null || !group.items.equals(displayedItems)) {
       refresh();
     }
   }
@@ -63,115 +75,202 @@ public final class SelectorGroupItemsFragment extends TalkbackBaseFragment {
     screen.removeAll();
     Group group = currentGroup();
     if (group == null) {
+      selectAllToggle = null;
+      present = null;
+      notIncluded = null;
+      displayedItems = new ArrayList<>();
       return;
     }
     List<ItemInfo> available = SelectorGroupManager.availableItems(context);
-    Preference selectAllToggle = new Preference(context);
-    selectAllToggle.setKey("sgm_select_all_toggle");
+
+    selectAllToggle = new Preference(context);
+    selectAllToggle.setKey(KEY_SELECT_ALL);
     selectAllToggle.setPersistent(false);
     selectAllToggle.setIconSpaceReserved(false);
-    boolean canDeselect = group.items.size() > 1;
-    selectAllToggle.setTitle(
-        canDeselect ? R.string.item_list_deselect_all : R.string.item_list_select_all);
+    selectAllToggle.setOrder(0);
     selectAllToggle.setOnPreferenceClickListener(
         preference -> {
-          toggleGroupSelectAll(canDeselect, available);
+          Group latest = currentGroup();
+          if (latest != null) {
+            toggleGroupSelectAll(
+                latest.items.size() > 1, SelectorGroupManager.availableItems(requireContext()));
+          }
           return true;
         });
     screen.addPreference(selectAllToggle);
 
-    PreferenceCategory present = new PreferenceCategory(context);
-    present.setKey("sgm_present");
+    present = new PreferenceCategory(context);
+    present.setKey(KEY_PRESENT);
     present.setTitle(R.string.sgm_present);
+    present.setOrder(1);
     screen.addPreference(present);
 
-    int totalItems = group.items.size();
-    for (int index = 0; index < totalItems; index++) {
-      String itemId = group.items.get(index);
-      String title = titleFor(available, itemId);
-      int itemIndex = index;
-      CheckBoxPreference row =
-          new CheckBoxPreference(context) {
-            @Override
-            public void onBindViewHolder(PreferenceViewHolder holder) {
-              super.onBindViewHolder(holder);
-              List<PreferenceCustomActions.Entry> actions = new ArrayList<>();
-              if (itemIndex > 0) {
-                actions.add(
-                    new PreferenceCustomActions.Entry(
-                        getString(R.string.sgm_move_up),
-                        () -> {
-                          moveItem(itemId, -1, title);
-                          return kotlin.Unit.INSTANCE;
-                        }));
-              }
-              if (itemIndex < totalItems - 1) {
-                actions.add(
-                    new PreferenceCustomActions.Entry(
-                        getString(R.string.sgm_move_down),
-                        () -> {
-                          moveItem(itemId, 1, title);
-                          return kotlin.Unit.INSTANCE;
-                        }));
-              }
-              actions.add(
-                  new PreferenceCustomActions.Entry(
-                      getString(R.string.sgm_remove_item),
-                      () -> {
-                        removeItem(itemId, title, itemIndex);
-                        return kotlin.Unit.INSTANCE;
-                      }));
-              PreferenceCustomActions.INSTANCE.bind(holder.itemView, getTitle(), actions);
-            }
-          };
-      row.setKey("sgm_current_" + itemId);
-      row.setPersistent(false);
-      row.setIconSpaceReserved(false);
-      row.setChecked(true);
-      row.setTitle(title);
-      row.setOnPreferenceChangeListener(
-          (preference, newValue) -> {
-            removeItem(itemId, title, itemIndex);
-            return false;
-          });
-      present.addPreference(row);
-    }
-
-    PreferenceCategory notIncluded = new PreferenceCategory(context);
-    notIncluded.setKey("sgm_available");
+    notIncluded = new PreferenceCategory(context);
+    notIncluded.setKey(KEY_AVAILABLE);
     notIncluded.setTitle(R.string.sgm_available);
+    notIncluded.setOrder(2);
     screen.addPreference(notIncluded);
+
+    populateCategories(context, group, available);
+  }
+
+  private void populateCategories(Context context, Group group, List<ItemInfo> available) {
+    present.removeAll();
+    notIncluded.removeAll();
+    updateSelectAllTitle(group.items.size());
+    for (int index = 0; index < group.items.size(); index++) {
+      String itemId = group.items.get(index);
+      present.addPreference(createCurrentRow(context, itemId, titleFor(available, itemId), index));
+    }
     int count = 0;
-    for (ItemInfo item : available) {
+    for (int i = 0; i < available.size(); i++) {
+      ItemInfo item = available.get(i);
       if (group.items.contains(item.id)) {
         continue;
       }
       count++;
-      CheckBoxPreference row = new CheckBoxPreference(context);
-      row.setKey("sgm_available_" + item.id);
-      row.setPersistent(false);
-      row.setChecked(false);
-      row.setTitle(item.title);
-      row.setIconSpaceReserved(false);
-      row.setOnPreferenceChangeListener(
-          (preference, newValue) -> {
-            if (SelectorGroupManager.addItem(requireContext(), groupId, item.id)) {
-              refresh();
-              SelectorGroupScreenUi.focus(
-                  this, "sgm_current_" + item.id, getString(R.string.sgm_added, item.title));
-            } else {
-              showMessage(R.string.sgm_save_failed);
-            }
-            return false;
-          });
-      notIncluded.addPreference(row);
+      notIncluded.addPreference(createAvailableRow(context, item, i));
     }
     if (count == 0) {
-      Preference empty = new Preference(context);
-      empty.setTitle(R.string.sgm_no_available);
-      empty.setSelectable(false);
-      notIncluded.addPreference(empty);
+      addEmptyAvailablePlaceholder(context);
     }
+    displayedItems = new ArrayList<>(group.items);
+  }
+
+  private void updateSelectAllTitle(int currentCount) {
+    if (selectAllToggle != null) {
+      selectAllToggle.setTitle(
+          currentCount > 1 ? R.string.item_list_deselect_all : R.string.item_list_select_all);
+    }
+  }
+
+  private void addEmptyAvailablePlaceholder(Context context) {
+    if (notIncluded.findPreference(KEY_NO_AVAILABLE) != null) {
+      return;
+    }
+    Preference empty = new Preference(context);
+    empty.setKey(KEY_NO_AVAILABLE);
+    empty.setTitle(R.string.sgm_no_available);
+    empty.setSelectable(false);
+    empty.setOrder(Integer.MAX_VALUE);
+    notIncluded.addPreference(empty);
+  }
+
+  private CheckBoxPreference createCurrentRow(
+      Context context, String itemId, String title, int order) {
+    CheckBoxPreference row =
+        new CheckBoxPreference(context) {
+          @Override
+          public void onBindViewHolder(PreferenceViewHolder holder) {
+            super.onBindViewHolder(holder);
+            Group group = currentGroup();
+            int itemIndex = group == null ? -1 : group.items.indexOf(itemId);
+            int totalItems = group == null ? 0 : group.items.size();
+            List<PreferenceCustomActions.Entry> actions = new ArrayList<>();
+            if (itemIndex > 0) {
+              actions.add(
+                  new PreferenceCustomActions.Entry(
+                      getString(R.string.sgm_move_up),
+                      () -> {
+                        moveItem(itemId, -1, title);
+                        return kotlin.Unit.INSTANCE;
+                      }));
+            }
+            if (itemIndex >= 0 && itemIndex < totalItems - 1) {
+              actions.add(
+                  new PreferenceCustomActions.Entry(
+                      getString(R.string.sgm_move_down),
+                      () -> {
+                        moveItem(itemId, 1, title);
+                        return kotlin.Unit.INSTANCE;
+                      }));
+            }
+            actions.add(
+                new PreferenceCustomActions.Entry(
+                    getString(R.string.sgm_remove_item),
+                    () -> {
+                      removeItem(itemId, title, Math.max(0, itemIndex));
+                      return kotlin.Unit.INSTANCE;
+                    }));
+            PreferenceCustomActions.INSTANCE.bind(holder.itemView, getTitle(), actions);
+          }
+        };
+    row.setKey(PREFIX_CURRENT + itemId);
+    row.setPersistent(false);
+    row.setIconSpaceReserved(false);
+    row.setChecked(true);
+    row.setTitle(title);
+    row.setOrder(order);
+    row.setOnPreferenceChangeListener(
+        (preference, newValue) -> {
+          Group group = currentGroup();
+          int currentIndex = group == null ? 0 : Math.max(0, group.items.indexOf(itemId));
+          removeItem(itemId, title, currentIndex);
+          return false;
+        });
+    return row;
+  }
+
+  private CheckBoxPreference createAvailableRow(Context context, ItemInfo item, int order) {
+    CheckBoxPreference row = new CheckBoxPreference(context);
+    row.setKey(PREFIX_AVAILABLE + item.id);
+    row.setPersistent(false);
+    row.setChecked(false);
+    row.setTitle(item.title);
+    row.setIconSpaceReserved(false);
+    row.setOrder(order);
+    row.setOnPreferenceChangeListener(
+        (preference, newValue) -> {
+          addItemInPlace(item, row);
+          return false;
+        });
+    return row;
+  }
+
+  private void addItemInPlace(ItemInfo item, Preference row) {
+    if (!SelectorGroupManager.addItem(requireContext(), groupId, item.id)) {
+      showMessage(R.string.sgm_save_failed);
+      return;
+    }
+    Group after = currentGroup();
+    if (after == null || present == null || notIncluded == null) {
+      refresh();
+      return;
+    }
+    int oldIndex = indexOfPreference(notIncluded, row);
+    notIncluded.removePreference(row);
+    int newOrder = after.items.indexOf(item.id);
+    present.addPreference(
+        createCurrentRow(
+            requireContext(),
+            item.id,
+            item.title.toString(),
+            newOrder >= 0 ? newOrder : present.getPreferenceCount()));
+    updateSelectAllTitle(after.items.size());
+    displayedItems = new ArrayList<>(after.items);
+
+    String focusKey;
+    if (notIncluded.getPreferenceCount() > 0) {
+      int targetIndex =
+          oldIndex >= 0
+              ? Math.min(oldIndex, notIncluded.getPreferenceCount() - 1)
+              : 0;
+      Preference nextAvailable = notIncluded.getPreference(targetIndex);
+      focusKey = nextAvailable.getKey();
+    } else {
+      addEmptyAvailablePlaceholder(requireContext());
+      focusKey = KEY_AVAILABLE;
+    }
+    SelectorGroupScreenUi.focus(this, focusKey, getString(R.string.sgm_added, item.title));
+  }
+
+  private static int indexOfPreference(PreferenceCategory category, Preference target) {
+    for (int i = 0; i < category.getPreferenceCount(); i++) {
+      if (category.getPreference(i) == target) {
+        return i;
+      }
+    }
+    return -1;
   }
 
   private void showItemActions(String itemId) {
@@ -215,10 +314,20 @@ public final class SelectorGroupItemsFragment extends TalkbackBaseFragment {
       return;
     }
     int position = group.items.indexOf(itemId);
-    refresh();
+    if (present != null) {
+      for (int i = 0; i < group.items.size(); i++) {
+        Preference row = present.findPreference(PREFIX_CURRENT + group.items.get(i));
+        if (row != null) {
+          row.setOrder(i);
+        }
+      }
+      displayedItems = new ArrayList<>(group.items);
+    } else {
+      refresh();
+    }
     SelectorGroupScreenUi.focus(
         this,
-        "sgm_current_" + itemId,
+        PREFIX_CURRENT + itemId,
         getString(R.string.sgm_moved, title, position + 1, group.items.size()));
   }
 
@@ -256,10 +365,37 @@ public final class SelectorGroupItemsFragment extends TalkbackBaseFragment {
       getParentFragmentManager().popBackStack();
       return;
     }
+    if (present != null && notIncluded != null) {
+      Preference removedRow = present.findPreference(PREFIX_CURRENT + itemId);
+      if (removedRow != null) {
+        present.removePreference(removedRow);
+      }
+      for (int i = 0; i < after.items.size(); i++) {
+        Preference row = present.findPreference(PREFIX_CURRENT + after.items.get(i));
+        if (row != null) {
+          row.setOrder(i);
+        }
+      }
+      Preference emptyPlaceholder = notIncluded.findPreference(KEY_NO_AVAILABLE);
+      if (emptyPlaceholder != null) {
+        notIncluded.removePreference(emptyPlaceholder);
+      }
+      List<ItemInfo> available = SelectorGroupManager.availableItems(requireContext());
+      for (int i = 0; i < available.size(); i++) {
+        ItemInfo item = available.get(i);
+        if (item.id.equals(itemId)) {
+          notIncluded.addPreference(createAvailableRow(requireContext(), item, i));
+          break;
+        }
+      }
+      updateSelectAllTitle(after.items.size());
+      displayedItems = new ArrayList<>(after.items);
+    } else {
+      refresh();
+    }
     String nextItem = after.items.get(Math.min(oldPosition, after.items.size() - 1));
-    refresh();
     SelectorGroupScreenUi.focus(
-        this, "sgm_current_" + nextItem, getString(R.string.sgm_removed, title));
+        this, PREFIX_CURRENT + nextItem, getString(R.string.sgm_removed, title));
   }
 
   private void toggleGroupSelectAll(boolean deselect, List<ItemInfo> available) {
@@ -287,10 +423,15 @@ public final class SelectorGroupItemsFragment extends TalkbackBaseFragment {
       showMessage(R.string.sgm_save_failed);
       return;
     }
-    refresh();
+    Group after = currentGroup();
+    if (after != null && present != null && notIncluded != null) {
+      populateCategories(context, after, available);
+    } else {
+      refresh();
+    }
     SelectorGroupScreenUi.focus(
         this,
-        "sgm_select_all_toggle",
+        KEY_SELECT_ALL,
         getString(deselect ? R.string.item_list_deselected_all : R.string.item_list_selected_all));
   }
 

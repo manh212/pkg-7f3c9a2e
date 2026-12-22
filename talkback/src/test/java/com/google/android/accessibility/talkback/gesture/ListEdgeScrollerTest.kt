@@ -123,6 +123,52 @@ class ListEdgeScrollerTest {
     assertEquals(1, actions.size)
   }
 
+  @Test
+  fun scrollToBottomContinuesInWebContainerWhenEdgeChildNodeIsUnchanged() {
+    node.isVisibleToUser = true
+    node.isScrollable = true
+    node.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SCROLL_FORWARD)
+    node.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_NEXT_HTML_ELEMENT)
+    val firstMsg = AccessibilityNodeInfo.obtain()
+    val lastMsg = AccessibilityNodeInfo.obtain()
+    shadowOf(service.root).addChild(firstMsg)
+    shadowOf(service.root).addChild(lastMsg)
+    shadowOf(service.root).setRefreshReturnValue(true)
+
+    var scrollY = 0
+    val maxScrollY = 3000
+    var scrollCalls = 0
+    shadowOf(service.root).setOnPerformActionListener { action, _ ->
+      if (action == AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD) {
+        scrollCalls++
+        scrollY = minOf(maxScrollY, scrollY + 1000)
+        val ev = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_VIEW_SCROLLED)
+        shadowOf(ev).setWindowId(node.windowId)
+        ev.scrollY = scrollY
+        ev.maxScrollY = maxScrollY
+        scroller.onAccessibilityEvent(ev)
+        ev.recycle()
+        true
+      } else {
+        false
+      }
+    }
+
+    var focused = false
+    scroller = ListEdgeScroller(service, Pipeline.FeedbackReturner {
+      focused = true
+      true
+    }, focusMonitor)
+
+    assertTrue(scroller.scroll(toStart = false, eventId = null))
+    advance(500)
+
+    assertEquals(3, scrollCalls)
+    assertEquals(maxScrollY, scrollY)
+    assertTrue(focused)
+    assertFalse(ListEdgeScroller.isActive)
+  }
+
   private fun setUpNode(action: AccessibilityNodeInfoCompat.AccessibilityActionCompat) {
     node.isVisibleToUser = true
     node.addAction(action)

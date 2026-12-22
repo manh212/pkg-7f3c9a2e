@@ -486,7 +486,11 @@ abstract class ItemListFragment(xmlResId: Int) : TalkbackBaseFragment(xmlResId) 
             val adapter = list.adapter as? PreferenceGroup.PreferencePositionCallback
             val position = preference?.let { adapter?.getPreferenceAdapterPosition(it) } ?: -1
             if (position >= 0) {
-              list.scrollToPosition(position)
+              if (list.findViewHolderForAdapterPosition(position) == null) {
+                list.scrollToPosition(position)
+                focusRowWithRetry(list, position, announcement, 3)
+                return
+              }
               list
                 .findViewHolderForAdapterPosition(position)
                 ?.itemView
@@ -497,6 +501,26 @@ abstract class ItemListFragment(xmlResId: Int) : TalkbackBaseFragment(xmlResId) 
         }
       )
       list.requestLayout()
+    }
+  }
+
+  private fun focusRowWithRetry(
+    list: androidx.recyclerview.widget.RecyclerView,
+    position: Int,
+    announcement: String?,
+    remainingAttempts: Int,
+  ) {
+    list.post {
+      val holder = list.findViewHolderForAdapterPosition(position)
+      if (holder == null && remainingAttempts > 0) {
+        focusRowWithRetry(list, position, announcement, remainingAttempts - 1)
+        return@post
+      }
+      holder?.itemView?.performAccessibilityAction(
+        AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS,
+        null,
+      )
+      announcement?.let { announce(list, it) }
     }
   }
 

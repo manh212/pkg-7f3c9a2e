@@ -45,10 +45,13 @@ final class SelectorGroupScreenUi {
           if (position < 0) {
             return;
           }
-          list.scrollToPosition(position);
+          if (list.findViewHolderForAdapterPosition(position) == null) {
+            list.scrollToPosition(position);
+          }
           list.post(() -> focusRow(list, position, announcement, 3));
         });
   }
+
   private static void focusRow(
       RecyclerView list, int position, String announcement, int remainingAttempts) {
     RecyclerView.ViewHolder holder = list.findViewHolderForAdapterPosition(position);

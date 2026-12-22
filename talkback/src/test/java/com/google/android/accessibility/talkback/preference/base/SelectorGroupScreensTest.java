@@ -79,9 +79,10 @@ public class SelectorGroupScreensTest {
       Fragment current = activity.getSupportFragmentManager().findFragmentById(android.R.id.content);
       assertTrue(current instanceof SelectorGroupItemsFragment);
       SelectorGroupItemsFragment items = (SelectorGroupItemsFragment) current;
+      assertNotNull(items.findPreference("sgm_select_all_toggle"));
       assertNotNull(items.findPreference("sgm_present"));
       assertNotNull(items.findPreference("sgm_available"));
-      assertEquals(2, items.getPreferenceScreen().getPreferenceCount());
+      assertEquals(3, items.getPreferenceScreen().getPreferenceCount());
     } finally {
       controller.pause().stop().destroy();
     }

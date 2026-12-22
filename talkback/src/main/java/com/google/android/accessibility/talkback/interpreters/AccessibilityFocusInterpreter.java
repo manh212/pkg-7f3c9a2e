@@ -44,6 +44,7 @@ import com.google.android.accessibility.talkback.focusmanagement.ColumnWrap;
 import com.google.android.accessibility.talkback.focusmanagement.FocusProcessorForScreenStateChange;
 import com.google.android.accessibility.talkback.focusmanagement.FocusProcessorForTapAndTouchExploration;
 import com.google.android.accessibility.talkback.focusmanagement.FocusProcessorForTapAndTouchExploration.TypingMethod;
+import com.google.android.accessibility.talkback.focusmanagement.HomeScreenPages;
 import com.google.android.accessibility.talkback.focusmanagement.NavigationTarget;
 import com.google.android.accessibility.talkback.focusmanagement.action.NavigationAction;
 import com.google.android.accessibility.talkback.focusmanagement.action.TouchExplorationAction;
@@ -102,6 +103,7 @@ public class AccessibilityFocusInterpreter
   private static final long MANUAL_SCROLL_SETTLE_MS = 64;
   private static final long FAST_NATIVE_SCROLL_SETTLE_MS = 24;
   private static final long CONTENT_CHANGED_SCROLL_SETTLE_MS = 180;
+  private static final long HOME_CONTENT_CHANGED_SCROLL_SETTLE_MS = 450;
 
   ////////////////////////////////////////////////////////////////////////////////////////////////
   // Member variables
@@ -329,6 +331,9 @@ public class AccessibilityFocusInterpreter
     if (pendingManualScroll != null
         && pendingManualScroll.event().getEventType()
             == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
+      if (isHomeScreenHorizontalScroll(pendingManualScroll.event())) {
+        return HOME_CONTENT_CHANGED_SCROLL_SETTLE_MS;
+      }
       return CONTENT_CHANGED_SCROLL_SETTLE_MS;
     }
     if (useFastManualScroll() && (!checkTouch || !touchMonitor.isUserTouchingScreen())) {
@@ -341,6 +346,36 @@ public class AccessibilityFocusInterpreter
     return pendingManualScroll != null
         && pendingManualScroll != webScroll
         && pendingManualScroll.scrolledHoldsFocus();
+  }
+
+  private boolean isHomeScreenHorizontalScroll(@Nullable AccessibilityEvent event) {
+    if (event == null || context == null) {
+      return false;
+    }
+    if (!HomeScreenPages.isHomePackage(context, event.getPackageName())) {
+      return false;
+    }
+    if (event.getMaxScrollX() > 0 && event.getMaxScrollY() <= 0) {
+      return true;
+    }
+    AccessibilityNodeInfoCompat source = AccessibilityEventUtils.sourceCompat(event);
+    if (source == null) {
+      return false;
+    }
+    if (Role.getRole(source) == Role.ROLE_PAGER) {
+      return true;
+    }
+    boolean canScrollHorizontally =
+        AccessibilityNodeInfoUtils.supportsAction(
+                source, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SCROLL_LEFT.getId())
+            || AccessibilityNodeInfoUtils.supportsAction(
+                source, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SCROLL_RIGHT.getId());
+    boolean canScrollVertically =
+        AccessibilityNodeInfoUtils.supportsAction(
+                source, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SCROLL_UP.getId())
+            || AccessibilityNodeInfoUtils.supportsAction(
+                source, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SCROLL_DOWN.getId());
+    return canScrollHorizontally && !canScrollVertically;
   }
 
   public void onTouchInteractionEnded() {
@@ -457,9 +492,14 @@ public class AccessibilityFocusInterpreter
       }
     }
 
+    @SearchDirection
+    int focusDirection =
+        isHomeScreenHorizontalScroll(interpretation.event())
+            ? TraversalStrategy.SEARCH_FOCUS_FORWARD
+            : interpretation.direction();
     ManualScroll.Builder builder =
         ManualScroll.builder()
-            .setDirection(interpretation.direction())
+            .setDirection(focusDirection)
             .setScreenState(screenState.getStableScreenState());
     if (FormFactorUtils.isAndroidWear()) {
       builder.setCurrentFocusedNode(currentA11yFocusedNode);
