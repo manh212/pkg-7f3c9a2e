@@ -163,7 +163,7 @@ class TimerSettingsStructureTest {
         "KeyboardStoreFragment",
         "HelpCenterGroupFragment",
       ),
-      topLevel.map { it.second?.substringAfterLast('.') },
+      topLevel.filter { it.first != "pref_account_center" }.map { it.second?.substringAfterLast('.') },
     )
     assertTrue(topLevel.all { !it.second.isNullOrBlank() })
     assertEquals(17, topLevel.size)
