@@ -22,4 +22,7 @@
   <string name="item_list_deselect_all">Bỏ chọn tất cả</string>
   <string name="item_list_selected_all">Đã chọn tất cả</string>
   <string name="item_list_deselected_all">Đã bỏ chọn tất cả</string>
+
+  <string name="app_gestures_enabled_title">Bật gán lệnh cho ứng dụng này</string>
+  <string name="app_gestures_disabled_summary">Đang tắt</string>
 </resources>

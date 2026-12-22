@@ -47,6 +47,7 @@ object AppGestures {
     val name: String,
     val gestures: Map<String, String>,
     val keys: Map<String, String> = emptyMap(),
+    val enabled: Boolean = true,
   )
 
   @Volatile private var apps: Map<String, App> = emptyMap()
@@ -79,7 +80,7 @@ object AppGestures {
 
   @JvmStatic
   fun load(prefs: SharedPreferences) {
-    val read = read(prefs)
+    val read = read(prefs).filterValues { it.enabled }
     apps = read
     appKeys =
       read
@@ -145,6 +146,7 @@ object AppGestures {
           app.optString("name", packageName),
           gestures.keys().asSequence().associateWith { gestures.getString(it) },
           keys.keys().asSequence().associateWith { keys.getString(it) },
+          app.optBoolean("enabled", true),
         )
       }
     } catch (e: JSONException) {
@@ -161,7 +163,11 @@ object AppGestures {
       app.keys.forEach { (key, value) -> keys.put(key, value) }
       root.put(
         packageName,
-        JSONObject().put("name", app.name).put("gestures", gestures).put("keys", keys),
+        JSONObject()
+          .put("name", app.name)
+          .put("gestures", gestures)
+          .put("keys", keys)
+          .put("enabled", app.enabled),
       )
     }
     return root.toString()

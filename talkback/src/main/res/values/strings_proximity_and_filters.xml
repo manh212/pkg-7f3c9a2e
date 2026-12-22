@@ -33,4 +33,7 @@
   <string name="item_list_deselect_all">Deselect all</string>
   <string name="item_list_selected_all">All items selected</string>
   <string name="item_list_deselected_all">All items deselected</string>
+
+  <string name="app_gestures_enabled_title">Enable custom commands for this app</string>
+  <string name="app_gestures_disabled_summary">Off</string>
 </resources>

@@ -19,6 +19,7 @@ package com.google.android.accessibility.talkback.commands
 import android.os.Bundle
 import androidx.appcompat.app.AlertDialog
 import androidx.preference.PreferenceGroup
+import androidx.preference.SwitchPreferenceCompat
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.talkback.gesture.AppGestures
@@ -54,7 +55,7 @@ class AppGesturesFragment : NotificationCodeFragment(R.string.title_pref_app_ges
       .forEach { (packageName, app) ->
         screen.actionableLink(
           title = app.name,
-          summary = null,
+          summary = if (app.enabled) null else getString(R.string.app_gestures_disabled_summary),
           screen = AppGestureFragment::class.java,
           actions = {
             listOf(
@@ -121,6 +122,20 @@ class AppGestureFragment : NotificationCodeFragment(R.string.title_pref_app_gest
     app?.name ?: NotificationReader.appName(requireContext(), packageName)
 
   override fun build(screen: PreferenceGroup) {
+    val enabledToggle =
+      SwitchPreferenceCompat(requireContext()).apply {
+        key = "pref_app_gesture_enabled_$packageName"
+        isPersistent = false
+        isIconSpaceReserved = false
+        title = getString(R.string.app_gestures_enabled_title)
+        isChecked = app?.enabled ?: true
+        setOnPreferenceChangeListener { _, newValue ->
+          save(enabled = newValue as Boolean)
+          true
+        }
+      }
+    screen.addPreference(enabledToggle)
+
     val gestures = app?.gestures.orEmpty()
     val gestureCategory = screen.category(R.string.command_gestures)
     gestureCategory.createAction(getString(R.string.command_add_gesture)) { chooseGesture() }
@@ -270,10 +285,11 @@ class AppGestureFragment : NotificationCodeFragment(R.string.title_pref_app_gest
   private fun save(
     gestures: Map<String, String> = app?.gestures.orEmpty(),
     keys: Map<String, String> = app?.keys.orEmpty(),
+    enabled: Boolean = app?.enabled ?: true,
   ) {
     val all = AppGestures.read(prefs)
     val name = all[packageName]?.name ?: NotificationReader.appName(requireContext(), packageName)
-    AppGestures.write(prefs, all + (packageName to AppGestures.App(name, gestures, keys)))
+    AppGestures.write(prefs, all + (packageName to AppGestures.App(name, gestures, keys, enabled)))
     rebuild()
   }
 
