@@ -198,9 +198,8 @@ class CommandsSearchTest {
   @Test
   fun commandsMissingFromSpecializedListsAreVisibleInCommonSearch() {
     for ((query, commands) in listOf(
-      "doc cau" to listOf("EDGE_GESTURE_PREVIOUS_SENTENCE", "EDGE_GESTURE_NEXT_SENTENCE"),
       "noi them vao bo nho tam" to listOf(controller.get().getString(R.string.shortcut_value_add_to_clipboard)),
-      "doc gio hien tai" to listOf(controller.get().getString(R.string.shortcut_value_read_current_time)),
+      "doc ngay va gio hien tai" to listOf(controller.get().getString(R.string.shortcut_value_announce_current_time_and_date)),
     )) {
       search().setQuery(query, false)
       for (command in commands) {

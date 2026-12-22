@@ -70,6 +70,17 @@ class UnifiedCommandBindingsTest {
     assertTrue(UnifiedCommandBindings.isPrunedCommand("PREVIOUS_HEADING_1"))
     assertTrue(UnifiedCommandBindings.isPrunedCommand("NEXT_CHECKBOX"))
     assertTrue(UnifiedCommandBindings.isPrunedCommand(LauncherCommandActions.Action.CAMERA.value))
+    assertTrue(UnifiedCommandBindings.isPrunedCommand("ACTION_SETTING_ACTIVATE_CURRENT_ACTION"))
+    assertTrue(UnifiedCommandBindings.isPrunedCommand("READ_CURRENT_TIME"))
+    assertTrue(UnifiedCommandBindings.isPrunedCommand("NEXT_GRANULARITY"))
+    assertTrue(UnifiedCommandBindings.isPrunedCommand("PREVIOUS_GRANULARITY"))
+    assertTrue(UnifiedCommandBindings.isPrunedCommand("EDGE_GESTURE_PREVIOUS_SENTENCE"))
+    assertTrue(UnifiedCommandBindings.isPrunedCommand("EDGE_GESTURE_NEXT_SENTENCE"))
+    assertTrue(UnifiedCommandBindings.isPrunedCommand("COPY_FOCUSED"))
+    assertTrue(UnifiedCommandBindings.isPrunedCommand("PAUSE_FEEDBACK"))
+    assertTrue(UnifiedCommandBindings.isPrunedCommand("SELECT_NEXT_SELECTOR_GROUP"))
+    assertTrue(UnifiedCommandBindings.isPrunedCommand("SELECT_PREVIOUS_SELECTOR_GROUP"))
+    assertTrue(UnifiedCommandBindings.isPrunedCommand("CHECK_SPELLING_ALL"))
 
     assertFalse(
       UnifiedCommandBindings.isPrunedCommand(

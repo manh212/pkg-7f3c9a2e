@@ -269,6 +269,17 @@ object UnifiedCommandBindings {
       add(LauncherCommandActions.Action.BLUETOOTH_SETTINGS.value)
       add("MENU_ACTION:recognize_screen_menu")
       add("MENU_ACTION:screen_recognition_app_menu")
+      add("ACTION_SETTING_ACTIVATE_CURRENT_ACTION")
+      add("READ_CURRENT_TIME")
+      add("NEXT_GRANULARITY")
+      add("PREVIOUS_GRANULARITY")
+      add("EDGE_GESTURE_PREVIOUS_SENTENCE")
+      add("EDGE_GESTURE_NEXT_SENTENCE")
+      add("COPY_FOCUSED")
+      add("PAUSE_FEEDBACK")
+      add("SELECT_NEXT_SELECTOR_GROUP")
+      add("SELECT_PREVIOUS_SELECTOR_GROUP")
+      add("CHECK_SPELLING_ALL")
 
       // Redundant or unintuitive reading-control next/previous pairs
       // (keeps CHANGE_BRIGHTNESS and SWITCH_TTS_ENGINE)
