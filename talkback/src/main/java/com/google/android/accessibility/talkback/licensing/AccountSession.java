@@ -27,6 +27,9 @@ public final class AccountSession {
   private static volatile long nextCheck;
   private static volatile boolean attestationSent;
   private static volatile java.util.Set<String> entitlements;
+  private static final long PLUGIN_GRACE_MS = 10L * 60L * 1000L;
+  private static final String KEY_VERIFIED_AT = "plugin_verified_at";
+  private static final String KEY_VERIFIED_ENTS = "plugin_verified_ents";
 
   private AccountSession() {}
 
@@ -46,9 +49,36 @@ public final class AccountSession {
     if (allowed == null || feature == null || feature.isEmpty()) return true;
     return allowed.contains(feature.toLowerCase(Locale.ROOT));
   }
-  static boolean allowsPlugin(String pluginId, String feature) {
-    if (!active()) return false;
-    java.util.Set<String> allowed = entitlements;
+  static boolean allowsPlugin(Context context, String pluginId, String feature) {
+    java.util.Set<String> allowed;
+    if (active()) {
+      allowed = entitlements;
+    } else {
+      SharedPreferences p = prefs(context);
+      long verifiedAt = p.getLong(KEY_VERIFIED_AT, 0L);
+      long now = System.currentTimeMillis();
+      boolean withinGrace = p.getBoolean("bound", false)
+          && verifiedAt > 0L
+          && now >= verifiedAt
+          && (now - verifiedAt) <= PLUGIN_GRACE_MS;
+      if (!withinGrace) {
+        if (device(context).isEmpty()) return false;
+        refresh(context);
+        return false;
+      }
+      refresh(context);
+      String raw = p.getString(KEY_VERIFIED_ENTS, null);
+      if (raw == null) {
+        allowed = null;
+      } else {
+        java.util.HashSet<String> set = new java.util.HashSet<>();
+        for (String part : raw.split(",")) {
+          String tok = part.trim().toLowerCase(Locale.ROOT);
+          if (!tok.isEmpty()) set.add(tok);
+        }
+        allowed = set;
+      }
+    }
     if (allowed == null) return true;
     if (pluginId != null && allowed.contains(pluginId.toLowerCase(Locale.ROOT))) return true;
     return feature != null && !feature.isEmpty() && allowed.contains(feature.toLowerCase(Locale.ROOT));
@@ -127,22 +157,28 @@ public final class AccountSession {
           String token = reply.getString("access_token");
           int ttl = reply.getInt("expires_in");
           if (!token.matches("[A-Za-z0-9_-]{43}") || ttl <= 0 || ttl > 120) throw new IOException("Phiên không hợp lệ.");
-          entitlements = parseEntitlements(reply);
+          java.util.Set<String> parsedEnts = parseEntitlements(reply);
+          entitlements = parsedEnts;
+          SharedPreferences.Editor ve = prefs(app).edit().putLong(KEY_VERIFIED_AT, System.currentTimeMillis());
+          if (parsedEnts == null) ve.remove(KEY_VERIFIED_ENTS);
+          else ve.putString(KEY_VERIFIED_ENTS, android.text.TextUtils.join(",", parsedEnts));
+          ve.apply();
           deadline = started + ttl * 1000L;
           state = "Đã kích hoạt. " + (reply.isNull("expires_at") ? "Không thời hạn." :
               "Hết hạn " + java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(reply.getLong("expires_at") * 1000L)));
           bearer = token;
         } else {
+          prefs(app).edit().remove(KEY_VERIFIED_AT).remove(KEY_VERIFIED_ENTS).apply();
           state = "Tài khoản chưa kích hoạt hoặc đã hết hạn.";
         }
         PluginLicenseVault.onVerifiedLicenseState(app, isActive);
         result = status();
       } catch (VpsStore.AuthenticationExpired e) {
         result = action.equals("session") ? "Cần đăng nhập lại." : "Tên đăng nhập hoặc mật khẩu chưa đúng.";
-        if (action.equals("session")) { bearer = null; deadline = 0; entitlements = null; state = result; prefs(app).edit().putBoolean("bound", false).apply(); PluginLicenseVault.onVerifiedLicenseState(app, false); }
+        if (action.equals("session")) { bearer = null; deadline = 0; entitlements = null; state = result; prefs(app).edit().putBoolean("bound", false).remove(KEY_VERIFIED_AT).remove(KEY_VERIFIED_ENTS).apply(); PluginLicenseVault.onVerifiedLicenseState(app, false); }
       } catch (VpsStore.PermissionDenied e) {
         result = "Tài khoản hoặc thiết bị bị chặn.";
-        if (action.equals("session")) { bearer = null; deadline = 0; entitlements = null; state = result; prefs(app).edit().putBoolean("bound", false).apply(); PluginLicenseVault.onVerifiedLicenseState(app, false); }
+        if (action.equals("session")) { bearer = null; deadline = 0; entitlements = null; state = result; prefs(app).edit().putBoolean("bound", false).remove(KEY_VERIFIED_AT).remove(KEY_VERIFIED_ENTS).apply(); PluginLicenseVault.onVerifiedLicenseState(app, false); }
       } catch (Exception e) {
         result = e.getClass() == IOException.class && e.getMessage() != null && e.getMessage().startsWith("Máy chủ HTTPS")
             ? "Chưa cấu hình HTTPS cho máy chủ." : e.getClass() == IOException.class &&

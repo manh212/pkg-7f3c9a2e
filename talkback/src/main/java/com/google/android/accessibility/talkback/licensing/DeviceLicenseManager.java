@@ -118,9 +118,8 @@ public final class DeviceLicenseManager {
 
   public static boolean allowsPlugin(Context context, String pluginId, String feature) {
     if (!PluginLicenseVault.isProtectedPlugin(pluginId)) return true;
-    return isLicensed(context)
-        && AccountSession.allowsPlugin(pluginId, feature)
-        && verifyPluginRuntime(context);
+    return verifyPluginRuntime(context)
+        && AccountSession.allowsPlugin(context, pluginId, feature);
   }
 
   public static String status(Context context) { return AccountSession.status(); }
