@@ -15,15 +15,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 public final class ScreenRecognitionAi {
-  private static final String PROMPT =
-      "Identify visible interactive controls and meaningful text on this screenshot. "
-      + "Return only JSON: {\"elements\":[{\"label\":\"short readable name\","
-      + "\"role\":\"button\",\"bounds\":[left,top,right,bottom]}]}. "
-      + "Choose one role for each element from button, text, heading, image, text_field, "
-      + "check_box, switch, slider, tab, or link. "
-      + "Coordinates must be integers from 0 to 1000 relative to the image. "
-      + "Use visible screen locations only. Do not invent elements or labels. "
-      + "Use the language shown on screen. Limit results to 80 elements.";
+  private static final String PROMPT = "[[MERIDIAN_PROMPT:screen_recognition]]";
   private static final Set<String> ROLES =
       new HashSet<>(
           Arrays.asList(

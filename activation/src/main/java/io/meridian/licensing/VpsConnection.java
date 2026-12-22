@@ -57,6 +57,20 @@ public final class VpsConnection {
     return value;
   }
 
+  public static synchronized void ensureAttestedKey() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return;
+    String alias = "meridian.account.device.v1";
+    try {
+      KeyStore store = KeyStore.getInstance("AndroidKeyStore");
+      store.load(null);
+      if (!store.containsAlias(alias)) return;
+      Certificate[] chain = store.getCertificateChain(alias);
+      if (chain != null && chain.length >= 2) return;
+      store.deleteEntry(alias);
+    } catch (Exception ignored) {
+    }
+  }
+
   private static synchronized KeyPair pair() throws Exception {
     String alias = "meridian.account.device.v1";
     KeyStore store = KeyStore.getInstance("AndroidKeyStore");
@@ -93,13 +107,21 @@ public final class VpsConnection {
       store.load(null);
       Certificate[] chain = store.getCertificateChain("meridian.account.device.v1");
       if (chain == null || chain.length < 2 || chain.length > 6) return null;
-      JSONArray out = new JSONArray();
+      String[] encoded = new String[chain.length];
       int total = 0;
-      for (Certificate cert : chain) {
-        String encoded = Base64.getEncoder().encodeToString(cert.getEncoded());
-        total += encoded.length();
-        if (total > 5500) return null;
-        out.put(encoded);
+      for (int i = 0; i < chain.length; i++) {
+        encoded[i] = Base64.getEncoder().encodeToString(chain[i].getEncoded());
+        total += encoded[i].length();
+      }
+      int limit = encoded.length;
+      if (total > 5500 && limit >= 3) {
+        total -= encoded[limit - 1].length();
+        limit -= 1;
+      }
+      if (total > 6200) return null;
+      JSONArray out = new JSONArray();
+      for (int i = 0; i < limit; i++) {
+        out.put(encoded[i]);
       }
       return out;
     } catch (Exception ignored) {

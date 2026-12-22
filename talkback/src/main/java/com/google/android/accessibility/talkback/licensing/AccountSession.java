@@ -25,6 +25,7 @@ public final class AccountSession {
   private static volatile String bearer;
   private static volatile String state = "Chưa xác thực";
   private static volatile long nextCheck;
+  private static volatile boolean attestationSent;
 
   private AccountSession() {}
 
@@ -52,6 +53,7 @@ public final class AccountSession {
         boolean refresh = action.equals("session");
         String deviceId = device(app);
         if (refresh && deviceId.isEmpty()) throw new IOException("Hãy đăng nhập hoặc tạo tài khoản.");
+        if (!refresh) VpsConnection.ensureAttestedKey();
         VpsConnection c = new VpsConnection(app);
         JSONObject data = new JSONObject();
         String challengePath = "accounts/challenge";
@@ -66,14 +68,25 @@ public final class AccountSession {
         }
         JSONObject challenge = c.post(challengePath, data, null);
         c.proof(data, challenge, "account-" + action);
+        boolean sentAttestation = false;
         if (!refresh) {
           data.remove("action");
           data.put("password", password).put("label", Build.MODEL);
           JSONArray chain = c.attestationChain();
-          if (chain != null) data.put("attestation_chain", chain);
+          if (chain != null) {
+            data.put("attestation_chain", chain);
+            sentAttestation = true;
+          }
+        } else if (!attestationSent) {
+          JSONArray chain = c.attestationChain();
+          if (chain != null) {
+            data.put("attestation_chain", chain);
+            sentAttestation = true;
+          }
         }
         long started = SystemClock.elapsedRealtime();
         JSONObject reply = c.post("accounts/" + action, data, null);
+        if (sentAttestation) attestationSent = true;
         VpsDistribution.verifySessionProof(reply, challenge.getString("challenge_id"));
         PluginLicenseVault.onVerifiedLicenseState(app, "active".equals(reply.getString("state")));
         String assigned = java.util.UUID.fromString(reply.getString("device_id")).toString();
