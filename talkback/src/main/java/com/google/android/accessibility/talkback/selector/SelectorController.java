@@ -1981,9 +1981,6 @@ public class SelectorController implements UserInputEventListener {
     for (String itemId : group.items) {
       Setting setting = SelectorGroupManager.settingForItem(context, itemId);
       if (setting != null) {
-        if (NavigationMode.isModeTwo(context) && setting == ACTIONS) {
-          continue;
-        }
         if (!hiddenSettings.contains(setting) && allowedSetting(setting, node)) {
           availableItems.add(itemId);
         }
@@ -1999,6 +1996,19 @@ public class SelectorController implements UserInputEventListener {
         if (CustomReadingControls.find(prefs, SelectorGroupManager.customId(itemId)) != null) {
           availableItems.add(itemId);
         }
+      }
+    }
+    if (NavigationMode.isModeTwo(context)
+        && !hiddenSettings.contains(ACTIONS)
+        && allowedSetting(ACTIONS, node)) {
+      String actionsId = SelectorGroupManager.itemId(context, ACTIONS);
+      availableItems.remove(actionsId);
+      String defaultId = SelectorGroupManager.itemId(context, Setting.GRANULARITY_DEFAULT);
+      int defaultIdx = availableItems.indexOf(defaultId);
+      if (defaultIdx > 0) {
+        availableItems.add(defaultIdx, actionsId);
+      } else {
+        availableItems.add(actionsId);
       }
     }
     return availableItems;
@@ -2046,9 +2056,6 @@ public class SelectorController implements UserInputEventListener {
       boolean userInitiated) {
     Setting setting = SelectorGroupManager.settingForItem(context, itemId);
     if (setting != null) {
-      if (NavigationMode.isModeTwo(context) && setting == ACTIONS) {
-        return false;
-      }
       smartContextAutomaticallySelected = false;
       smartContextSuspendedByElementSetting = false;
       settingToRestore = null;
@@ -2439,9 +2446,7 @@ public class SelectorController implements UserInputEventListener {
     }
     List<String> items = new ArrayList<>();
     for (Setting setting : getFilteredSettings()) {
-      if (!(NavigationMode.isModeTwo(context) && setting == ACTIONS)) {
-        items.add(SelectorGroupManager.itemId(context, setting));
-      }
+      items.add(SelectorGroupManager.itemId(context, setting));
     }
     for (ScriptReadingControl control : Scripts.readingControls()) {
       items.add("script:" + control.getKey());
@@ -2510,9 +2515,7 @@ public class SelectorController implements UserInputEventListener {
       suppressSmartContextForCurrentWindow();
     }
     applyPendingSwitch();
-    if (setting == null
-        || (NavigationMode.isModeTwo(context) && setting == ACTIONS)
-        || !allowedSetting(setting)) {
+    if (setting == null || !allowedSetting(setting)) {
       return false;
     }
 
@@ -2704,7 +2707,6 @@ public class SelectorController implements UserInputEventListener {
       for (String itemId : SelectorGroupManager.currentGroupItems(context)) {
         Setting setting = SelectorGroupManager.settingForItem(context, itemId);
         if (setting != null
-            && !(NavigationMode.isModeTwo(context) && setting == ACTIONS)
             && !hiddenSettings.contains(setting)
             && allowedSetting(setting, node)) {
           filteredSettingsBuilder.add(setting);
@@ -2935,10 +2937,6 @@ public class SelectorController implements UserInputEventListener {
       return;
     }
     Setting currentSetting = getCurrentSetting(context, prefs);
-    if (NavigationMode.isModeTwo(context) && currentSetting == ACTIONS) {
-      setCurrentSetting(EVENT_ID_UNTRACKED, Setting.GRANULARITY_DEFAULT, AnnounceType.SILENCE, false);
-      currentSetting = Setting.GRANULARITY_DEFAULT;
-    }
     if (isContextualSetting(currentSetting)
         && currentSetting != Setting.SMART_CONTEXT_GESTURES
         && !accessibilityFocusMonitor.hasAccessibilityFocus(/* useInputFocusIfEmpty= */ false)) {
@@ -3147,9 +3145,7 @@ public class SelectorController implements UserInputEventListener {
         return;
       }
       case ACTIONS -> {
-        if (!NavigationMode.isModeTwo(context)) {
-          changeAction(eventId, isNext);
-        }
+        changeAction(eventId, isNext);
         return;
       }
       case ADJUSTABLE_WIDGET -> {
