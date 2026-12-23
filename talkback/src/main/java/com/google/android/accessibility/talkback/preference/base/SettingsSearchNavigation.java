@@ -2,6 +2,7 @@ package com.google.android.accessibility.talkback.preference.base;
 
 import android.annotation.SuppressLint;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.view.View;
 import android.view.accessibility.AccessibilityNodeInfo;
 import androidx.preference.Preference;
@@ -12,6 +13,29 @@ import com.google.android.accessibility.material.preference.AccessibilitySuitePr
 
 public final class SettingsSearchNavigation {
   public static final String TARGET_KEY = "settings_search_target_key";
+  private static final long PENDING_FOCUS_WINDOW_MS = 500L;
+  private static volatile long pendingFocusUntilUptimeMs = 0L;
+
+  public static boolean hasPendingFocusTransfer() {
+    return SystemClock.uptimeMillis() < pendingFocusUntilUptimeMs;
+  }
+
+  static void markPendingFocusTransfer() {
+    pendingFocusUntilUptimeMs = SystemClock.uptimeMillis() + PENDING_FOCUS_WINDOW_MS;
+  }
+
+  static void clearPendingFocusTransfer() {
+    pendingFocusUntilUptimeMs = 0L;
+  }
+
+  static boolean hasTarget(TalkbackBaseFragment fragment) {
+    Bundle arguments = fragment.getArguments();
+    if (arguments == null) {
+      return false;
+    }
+    String key = arguments.getString(TARGET_KEY, "");
+    return !key.isEmpty();
+  }
 
   public static boolean focusTarget(TalkbackBaseFragment fragment) {
     Bundle arguments = fragment.getArguments();
@@ -82,12 +106,14 @@ public final class SettingsSearchNavigation {
       int attempt,
       boolean restoreInputFocus) {
     if (!fragment.isResumed() || !list.isAttachedToWindow() || fragment.getListView() != list) {
+      clearPendingFocusTransfer();
       return;
     }
     if (list.getAdapter() instanceof PreferenceGroupAdapter adapter) {
       int position = adapter.getPreferenceAdapterPosition(preference);
       RecyclerView.ViewHolder holder = list.findViewHolderForAdapterPosition(position);
       if (holder != null) {
+        clearPendingFocusTransfer();
         View row = holder.itemView;
         if (restoreInputFocus) {
           row.requestFocus();
@@ -101,6 +127,8 @@ public final class SettingsSearchNavigation {
     if (attempt < 3) {
       list.postDelayed(
           () -> focusRow(fragment, list, preference, attempt + 1, restoreInputFocus), 100);
+    } else {
+      clearPendingFocusTransfer();
     }
   }
 

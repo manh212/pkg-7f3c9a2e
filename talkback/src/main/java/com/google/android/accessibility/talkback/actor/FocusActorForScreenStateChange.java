@@ -477,6 +477,11 @@ public class FocusActorForScreenStateChange {
     if (root == null) {
       return false;
     }
+    if (TextUtils.equals(service.getPackageName(), root.getPackageName())
+        && com.google.android.accessibility.talkback.preference.base.SettingsSearchNavigation
+            .hasPendingFocusTransfer()) {
+      return false;
+    }
     long startTime = primesController.getTime();
 
     @Nullable CharSequence windowTitle = screenState.getWindowTitle(currentActiveWindow.getId());
@@ -501,6 +506,7 @@ public class FocusActorForScreenStateChange {
           AccessibilityNodeInfoUtils.getFilterExcludingSmallTopAndBottomBorderNode(service)
               .and(nodeFilter);
     }
+    Filter<AccessibilityNodeInfoCompat> fallbackNodeFilter = nodeFilter;
 
     if (!TextUtils.isEmpty(windowTitle)) {
       String windowTitleString = windowTitle.toString();
@@ -541,7 +547,9 @@ public class FocusActorForScreenStateChange {
       nodeToFocus =
           TraversalStrategyUtils.findFirstFocusInNodeTree(
               traversalStrategy, root, SEARCH_FOCUS_FORWARD, nodeFilter);
-      nodeToFocus = preferFirstContentOverToolbarUpButton(nodeToFocus, traversalStrategy, nodeFilter);
+      nodeToFocus =
+          preferFirstContentOverToolbarUpButton(
+              nodeToFocus, traversalStrategy, nodeFilter, fallbackNodeFilter);
       nodeToFocus = com.google.android.accessibility.talkback.focusmanagement.TikTokFeed
           .firstContentAfterCover(nodeToFocus, root, traversalStrategy, nodeFilter);
       nodeToFocus = AppEnhancementPlugins.preferInitialFocus(nodeToFocus, root);
@@ -579,14 +587,21 @@ public class FocusActorForScreenStateChange {
   private @Nullable AccessibilityNodeInfoCompat preferFirstContentOverToolbarUpButton(
       @Nullable AccessibilityNodeInfoCompat candidate,
       TraversalStrategy traversalStrategy,
-      Filter<AccessibilityNodeInfoCompat> nodeFilter) {
+      Filter<AccessibilityNodeInfoCompat> nodeFilter,
+      Filter<AccessibilityNodeInfoCompat> fallbackNodeFilter) {
     if (candidate == null || !isToolbarNavigateUpButton(candidate)) {
       return candidate;
     }
     AccessibilityNodeInfoCompat next =
         TraversalStrategyUtils.searchFocus(
             traversalStrategy, candidate, SEARCH_FOCUS_FORWARD, nodeFilter);
-    return next != null ? next : candidate;
+    if (next != null) {
+      return next;
+    }
+    AccessibilityNodeInfoCompat nextFocusable =
+        TraversalStrategyUtils.searchFocus(
+            traversalStrategy, candidate, SEARCH_FOCUS_FORWARD, fallbackNodeFilter);
+    return nextFocusable != null ? nextFocusable : candidate;
   }
 
   private static boolean isToolbarNavigateUpButton(@NonNull AccessibilityNodeInfoCompat node) {

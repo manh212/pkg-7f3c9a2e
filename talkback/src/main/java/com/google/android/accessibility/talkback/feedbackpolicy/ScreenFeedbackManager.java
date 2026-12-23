@@ -613,6 +613,12 @@ public class ScreenFeedbackManager
     boolean isPaneAppeared =
         interpretation.getEventType() == TYPE_WINDOW_STATE_CHANGED
             && (interpretation.getContentChangeTypes() & CONTENT_CHANGE_TYPE_PANE_APPEARED) != 0;
+    boolean isSameWindowTransition =
+        interpretation.getMainWindowsChanged()
+            && applicationId != WINDOW_ID_NONE
+            && applicationId == interpretation.getWindowA().getOldId()
+            && interpretation.getWindowB().getId() == WINDOW_ID_NONE
+            && interpretation.getOtherActiveWindow().getId() == WINDOW_ID_NONE;
     long nowUptimeMs = SystemClock.uptimeMillis();
     boolean duplicatePaneCue =
         isPaneAppeared
@@ -658,7 +664,7 @@ public class ScreenFeedbackManager
     for (FeedbackPart feedbackPart : feedback.getParts()) {
       if (feedbackPart.isWindowName()
           && (!windowNamesSpoken
-              || (isPaneAppeared && firstItemInterruptsWindowName)
+              || ((isPaneAppeared || isSameWindowTransition) && firstItemInterruptsWindowName)
               || !WindowSpeech.visible(feedbackPart.getSpeech()))) {
         droppedWindowName = true;
         continue;

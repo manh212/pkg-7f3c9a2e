@@ -74,6 +74,11 @@ public abstract class TalkbackBaseFragment extends BasePreferencesFragment {
   public void onResume() {
     String pendingReturnKey = returnFocusKey;
     returnFocusKey = null;
+    boolean hasExplicitFocusTarget =
+        pendingReturnKey != null || SettingsSearchNavigation.hasTarget(this);
+    if (hasExplicitFocusTarget) {
+      SettingsSearchNavigation.markPendingFocusTransfer();
+    }
     if (pendingReturnKey != null) {
       SettingsSearchNavigation.scrollToKey(this, pendingReturnKey);
     }
@@ -84,17 +89,14 @@ public abstract class TalkbackBaseFragment extends BasePreferencesFragment {
     }
     syncDependentPreferencesVisibility();
     if (getContext() != null) com.google.android.accessibility.talkback.licensing.SupportClient.opened(getContext());
-    View view = getView();
-    if (view != null) {
-      view.post(() -> {
-        if (!isResumed() || getView() != view) {
-          return;
-        }
-        boolean focused = SettingsSearchNavigation.focusTarget(this);
-        if (!focused && pendingReturnKey != null) {
-          SettingsSearchNavigation.focusPreference(this, pendingReturnKey);
-        }
-      });
+    if (hasExplicitFocusTarget) {
+      boolean focused = SettingsSearchNavigation.focusTarget(this);
+      if (!focused && pendingReturnKey != null) {
+        focused = SettingsSearchNavigation.focusPreference(this, pendingReturnKey);
+      }
+      if (!focused) {
+        SettingsSearchNavigation.clearPendingFocusTransfer();
+      }
     }
   }
 
