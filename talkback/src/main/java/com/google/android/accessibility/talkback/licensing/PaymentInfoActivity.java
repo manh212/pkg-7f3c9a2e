@@ -220,18 +220,18 @@ public final class PaymentInfoActivity extends Activity {
     } else {
       button("Liên hệ nhà phát triển",
           () -> openExternalUrl("https://www.facebook.com/share/1Bscgg2MPs/"));
-      button("Liên hệ chăm sóc khách hàng 1",
-          () -> openExternalUrl("https://www.facebook.com/share/1FakdKHmcD/"));
-      button("Liên hệ chăm sóc khách hàng 2",
-          () -> openExternalUrl("https://www.facebook.com/share/1JEQSNtXu8/"));
-      button("Liên hệ chăm sóc khách hàng 3",
-          () -> openExternalUrl("https://www.facebook.com/share/1CaqzchT8j/"));
-      button("Liên hệ chăm sóc khách hàng 4",
-          () -> openExternalUrl("https://www.facebook.com/share/1CfvFecjqy/"));
-      button("Liên hệ chăm sóc khách hàng 5",
-          () -> openExternalUrl("https://www.facebook.com/share/1GpGSdLo3B/"));
-      button("Liên hệ chăm sóc khách hàng 6",
+      button("Liên hệ quản trị viên 1",
           () -> openExternalUrl("https://www.facebook.com/share/155JQkRDEuS/"));
+      button("Liên hệ quản trị viên 2",
+          () -> openExternalUrl("https://www.facebook.com/share/1GpGSdLo3B/"));
+      button("Liên hệ quản trị viên 3",
+          () -> openExternalUrl("https://www.facebook.com/share/1CfvFecjqy/"));
+      button("Liên hệ quản trị viên 4",
+          () -> openExternalUrl("https://www.facebook.com/share/1CaqzchT8j/"));
+      button("Liên hệ quản trị viên 5",
+          () -> openExternalUrl("https://www.facebook.com/share/1JEQSNtXu8/"));
+      button("Liên hệ quản trị viên 6",
+          () -> openExternalUrl("https://www.facebook.com/share/1FakdKHmcD/"));
     }
 
     button("Làm mới", this::loadInfo);
