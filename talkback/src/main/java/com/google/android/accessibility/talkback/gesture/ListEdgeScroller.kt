@@ -238,7 +238,7 @@ class ListEdgeScroller(
   }
 
   /**
-   * Direct single-step WebView edge jump modeled on Jieshuo's WebView start/end navigation:
+   * Direct single-step WebView edge jump:
    * locate the first/last focusable descendant (including offscreen nodes) and focus it directly
    * so Chromium scrolls straight to the edge in one IPC.
    */

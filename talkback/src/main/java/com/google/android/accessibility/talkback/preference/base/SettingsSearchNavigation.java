@@ -26,10 +26,11 @@ public final class SettingsSearchNavigation {
     return focusPreference(fragment, key);
   }
 
-  static boolean focusPreference(TalkbackBaseFragment fragment, String key) {
+  static @androidx.annotation.Nullable Preference scrollToKey(
+      TalkbackBaseFragment fragment, String key) {
     Preference preference = fragment.findPreference(key);
     if (preference == null || !preference.isVisible()) {
-      return false;
+      return null;
     }
     if (preference instanceof AccessibilitySuitePreferenceCategory category) {
       category.setCollapsed(false);
@@ -40,6 +41,14 @@ public final class SettingsSearchNavigation {
       }
     }
     fragment.scrollToPreference(preference);
+    return preference;
+  }
+
+  static boolean focusPreference(TalkbackBaseFragment fragment, String key) {
+    Preference preference = scrollToKey(fragment, key);
+    if (preference == null) {
+      return false;
+    }
     RecyclerView list = fragment.getListView();
     if (list != null) {
       list.post(() -> focusRow(fragment, list, preference, 0, true));
@@ -83,7 +92,12 @@ public final class SettingsSearchNavigation {
         if (restoreInputFocus) {
           row.requestFocus();
         }
-        row.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+          row.setRequestInitialAccessibilityFocus(true);
+        }
+        if (!row.isAccessibilityFocused()) {
+          row.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
+        }
         return;
       }
     }

@@ -133,6 +133,10 @@ public class ScreenFeedbackManager
   /** Event time of the last touch or key press, in uptime milliseconds, or -1. */
   private long userInputTime = -1;
 
+  private static final long PANE_CUE_DEBOUNCE_MS = 350L;
+  private long lastPaneCueTimeMs = -1;
+  private int lastPaneCueWindowId = WINDOW_ID_NONE;
+
   private final java.util.Set<Integer> silencedNotificationWindows = new java.util.HashSet<>();
 
   /**
@@ -606,8 +610,25 @@ public class ScreenFeedbackManager
     if (!doFeedback) {
       return;
     }
-    boolean cuePlayed = interpretation.getMainWindowsChanged()
-        && windowCue.matches(transition, applicationId);
+    boolean isPaneAppeared =
+        interpretation.getEventType() == TYPE_WINDOW_STATE_CHANGED
+            && (interpretation.getContentChangeTypes() & CONTENT_CHANGE_TYPE_PANE_APPEARED) != 0;
+    long nowUptimeMs = SystemClock.uptimeMillis();
+    boolean duplicatePaneCue =
+        isPaneAppeared
+            && applicationId != WINDOW_ID_NONE
+            && applicationId == lastPaneCueWindowId
+            && lastPaneCueTimeMs >= 0
+            && nowUptimeMs >= lastPaneCueTimeMs
+            && (nowUptimeMs - lastPaneCueTimeMs) < PANE_CUE_DEBOUNCE_MS;
+    if (isPaneAppeared && !duplicatePaneCue && applicationId != WINDOW_ID_NONE) {
+      lastPaneCueWindowId = applicationId;
+      lastPaneCueTimeMs = nowUptimeMs;
+    }
+    boolean cuePlayed =
+        duplicatePaneCue
+            || (interpretation.getMainWindowsChanged()
+                && windowCue.matches(transition, applicationId));
 
     // Generate feedback from interpreted event.
     boolean notificationPane = isNotificationPane(interpretation);
@@ -636,7 +657,9 @@ public class ScreenFeedbackManager
     boolean droppedWindowName = false;
     for (FeedbackPart feedbackPart : feedback.getParts()) {
       if (feedbackPart.isWindowName()
-          && (!windowNamesSpoken || !WindowSpeech.visible(feedbackPart.getSpeech()))) {
+          && (!windowNamesSpoken
+              || (isPaneAppeared && firstItemInterruptsWindowName)
+              || !WindowSpeech.visible(feedbackPart.getSpeech()))) {
         droppedWindowName = true;
         continue;
       }

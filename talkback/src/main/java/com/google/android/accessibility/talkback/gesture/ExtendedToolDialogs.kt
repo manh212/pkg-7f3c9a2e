@@ -31,7 +31,7 @@ import java.util.LinkedHashSet
 import java.util.Locale
 import java.util.function.Consumer
 
-object JieshuoToolDialogs {
+object ExtendedToolDialogs {
 
   private data class ScreenItem(val label: String, val node: AccessibilityNodeInfoCompat)
 

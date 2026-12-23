@@ -30,18 +30,18 @@ class ExtendedGestureActionsTest {
   fun splitText_splitsParagraphsSentencesAndWords() {
     val sample = "First sentence. Second sentence!\nThird paragraph here."
 
-    val paragraphs = JieshuoToolDialogs.splitText(sample, JieshuoToolDialogs.SplitMode.PARAGRAPH)
+    val paragraphs = ExtendedToolDialogs.splitText(sample, ExtendedToolDialogs.SplitMode.PARAGRAPH)
     assertEquals(2, paragraphs.size)
     assertEquals("First sentence. Second sentence!", paragraphs[0])
     assertEquals("Third paragraph here.", paragraphs[1])
 
-    val sentences = JieshuoToolDialogs.splitText(sample, JieshuoToolDialogs.SplitMode.SENTENCE)
+    val sentences = ExtendedToolDialogs.splitText(sample, ExtendedToolDialogs.SplitMode.SENTENCE)
     assertEquals(3, sentences.size)
     assertEquals("First sentence.", sentences[0])
     assertEquals("Second sentence!", sentences[1])
     assertEquals("Third paragraph here.", sentences[2])
 
-    val words = JieshuoToolDialogs.splitText(sample, JieshuoToolDialogs.SplitMode.WORD)
+    val words = ExtendedToolDialogs.splitText(sample, ExtendedToolDialogs.SplitMode.WORD)
     assertEquals(7, words.size)
     assertEquals("First", words[0])
     assertEquals("here.", words[6])
@@ -49,7 +49,7 @@ class ExtendedGestureActionsTest {
 
   @Test
   fun filterReadableBlocks_removesShortChromeAndDeduplicates() {
-    val blocks = JieshuoToolDialogs.filterReadableBlocks(
+    val blocks = ExtendedToolDialogs.filterReadableBlocks(
       listOf("Back", "Menu", "This is a full article paragraph with real text.", "This is a full article paragraph with real text.", "Share"),
     )
     assertEquals(1, blocks.size)

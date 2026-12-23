@@ -20,7 +20,6 @@ import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.view.View;
 import androidx.annotation.NonNull;
-import androidx.core.view.ViewCompat;
 import androidx.annotation.StringRes;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceGroup;
@@ -56,7 +55,6 @@ public abstract class TalkbackBaseFragment extends BasePreferencesFragment {
   @Override
   public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
     super.onViewCreated(view, savedInstanceState);
-    ViewCompat.setAccessibilityPaneTitle(view, getTitle());
     if (savedInstanceState != null && returnFocusKey == null) {
       returnFocusKey = savedInstanceState.getString(KEY_RETURN_FOCUS);
     }
@@ -81,6 +79,11 @@ public abstract class TalkbackBaseFragment extends BasePreferencesFragment {
     }
     syncDependentPreferencesVisibility();
     if (getContext() != null) com.google.android.accessibility.talkback.licensing.SupportClient.opened(getContext());
+    String pendingReturnKey = returnFocusKey;
+    returnFocusKey = null;
+    if (pendingReturnKey != null) {
+      SettingsSearchNavigation.scrollToKey(this, pendingReturnKey);
+    }
     View view = getView();
     if (view != null) {
       view.post(() -> {
@@ -88,10 +91,9 @@ public abstract class TalkbackBaseFragment extends BasePreferencesFragment {
           return;
         }
         boolean focused = SettingsSearchNavigation.focusTarget(this);
-        if (!focused && returnFocusKey != null) {
-          SettingsSearchNavigation.focusPreference(this, returnFocusKey);
+        if (!focused && pendingReturnKey != null) {
+          SettingsSearchNavigation.focusPreference(this, pendingReturnKey);
         }
-        returnFocusKey = null;
       });
     }
   }
