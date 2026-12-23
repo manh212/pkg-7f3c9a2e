@@ -256,6 +256,18 @@ class LiveRecognitionActivity : ComponentActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    if (!com.google.android.accessibility.talkback.licensing.ServerAssetVault.ensureOpenCvLoaded(this)) {
+      com.google.android.accessibility.talkback.licensing.OnDemandAssetPrompt.confirmAndDownload(
+        this,
+        "OCR và căn lề tài liệu",
+        "native_libs",
+        "libopencv_java4.so",
+        "ocr",
+        18.0,
+      ) {
+        com.google.android.accessibility.talkback.licensing.ServerAssetVault.ensureOpenCvLoaded(this)
+      }
+    }
     val requestedMode = parseMode(intent)
     cameraAssistantOnly =
       intent.getBooleanExtra(EXTRA_CAMERA_ASSISTANT_ONLY, false) ||

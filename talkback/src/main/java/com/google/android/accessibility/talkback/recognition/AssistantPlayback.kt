@@ -239,7 +239,13 @@ private class EchoFilter : AutoCloseable {
 internal class AssistantDuplex(context: Context, private val playback: AssistantPlayback) : AutoCloseable {
   private var filter = runCatching { EchoFilter() }.getOrNull()
   private var vad = runCatching {
-    context.assets.open("online-assistant/silero_vad.onnx").use { SileroSpeechProbability(it.readBytes()) }
+    (runCatching {
+      com.google.android.accessibility.talkback.licensing.ServerAssetVault.openAsset(
+        context, "models", "silero_vad.onnx", "assistant"
+      )
+    }.getOrElse {
+      context.assets.open("online-assistant/silero_vad.onnx")
+    }).use { SileroSpeechProbability(it.readBytes()) }
   }.getOrNull()
   private val gate = VoiceGate()
   val softwareEcho get() = filter != null

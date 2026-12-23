@@ -13,6 +13,25 @@ object BuiltInSoundThemes {
 
   fun contains(id: String): Boolean = id in ids
 
+  fun fallbackName(id: String): String = when (id) {
+    DEFAULT -> "Titan Tinh Xảo"
+    "suong-mai-anh-sang" -> "Sương Mai & Ánh Sáng"
+    "anh-mai-moc" -> "Ánh Mai Mộc"
+    "ngoc-bich-pha-le" -> "Ngọc Bích & Pha Lê"
+    SoundThemes.BACKTALK -> "Meridian"
+    else -> id
+  }
+
+  fun isLocallyAvailable(context: Context, id: String): Boolean {
+    if (id == DEFAULT) return true
+    val storage = ContextCompat.createDeviceProtectedStorageContext(context) ?: context
+    val target = File(File(storage.filesDir, "sound_theme_defaults/1"), id)
+    if (File(target, ".ready").isFile) return true
+    return com.google.android.accessibility.talkback.licensing.ServerAssetVault.isCached(
+      context, "sound_themes", "$id.zip"
+    )
+  }
+
   @Synchronized
   fun directory(context: Context, id: String): File {
     require(contains(id))

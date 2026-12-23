@@ -76,6 +76,123 @@ public final class ServerAssetVault {
     return new File(root, fileName + ".menc");
   }
 
+  private static volatile boolean openCvLoaded = false;
+
+  /** Returns true if the encrypted asset is already present locally on device. */
+  public static boolean isCached(Context context, String category, String fileName) {
+    Context app = context.getApplicationContext();
+    File enc = encryptedFile(app != null ? app : context, category, fileName);
+    return enc.isFile() && enc.length() > GCM_IV_LEN;
+  }
+
+  /** Downloads and encrypts an asset into the local vault after verifying license and entitlement. */
+  public static void downloadToVault(
+      Context context, String category, String fileName, String feature) throws IOException {
+    Context app = context.getApplicationContext();
+    Context target = app != null ? app : context;
+    if (!DeviceLicenseManager.allowsPlugin(target, feature, null)) {
+      throw new IOException("Tài khoản chưa được cấp quyền tải gói tài nguyên: " + feature);
+    }
+    File enc = encryptedFile(target, category, fileName);
+    if (enc.isFile() && enc.length() > GCM_IV_LEN) {
+      return;
+    }
+    byte[] downloaded = downloadFromVps(target, category, fileName);
+    try {
+      seal(enc, downloaded);
+    } catch (Exception e) {
+      throw new IOException("Không lưu được gói tài nguyên mã hóa.", e);
+    }
+  }
+
+  /** Queries exact file size in bytes from VPS manifest, or returns -1 if unavailable. */
+  public static long queryPackSizeBytes(Context context, String category, String fileName) {
+    try {
+      Context app = context.getApplicationContext();
+      Context target = app != null ? app : context;
+      String bearer = AccountSession.distributionBearer(target);
+      if (bearer == null || bearer.isEmpty()) return -1L;
+      String origin = VpsConnection.resolveOrigin(target);
+      URL url = new URL(origin + "/api/v1/assets/manifest");
+      HttpsURLConnection conn = (HttpsURLConnection) url.openConnection();
+      try {
+        VpsTlsPinning.apply(conn);
+        conn.setConnectTimeout(8000);
+        conn.setReadTimeout(10000);
+        conn.setRequestProperty("Authorization", "Bearer " + bearer);
+        conn.setRequestProperty("Accept", "application/json");
+        if (conn.getResponseCode() != 200) return -1L;
+        byte[] raw = readAll(conn.getInputStream());
+        org.json.JSONObject doc = new org.json.JSONObject(new String(raw, java.nio.charset.StandardCharsets.UTF_8));
+        org.json.JSONArray packs = doc.optJSONArray("packs");
+        if (packs == null) return -1L;
+        for (int i = 0; i < packs.length(); i++) {
+          org.json.JSONObject item = packs.optJSONObject(i);
+          if (item != null
+              && category.equals(item.optString("category"))
+              && fileName.equals(item.optString("file"))) {
+            return item.optLong("size", -1L);
+          }
+        }
+      } finally {
+        conn.disconnect();
+      }
+    } catch (Exception ignored) {
+    }
+    return -1L;
+  }
+
+  /** Loads libopencv_java4.so from encrypted ServerAssetVault (if licensed) or falls back to bundled OpenCV. */
+  public static synchronized boolean ensureOpenCvLoaded(@Nullable Context context) {
+    if (openCvLoaded) return true;
+    Context target = context != null ? context.getApplicationContext() : null;
+    if (target == null) {
+      target = context != null ? context : com.google.android.accessibility.talkback.actor.gemini.VpsAiProxy.appContext();
+    }
+    if (target != null) {
+      if (DeviceLicenseManager.allowsPlugin(target, "ocr", null)
+          && isCached(target, "native_libs", "libopencv_java4.so")) {
+        try {
+          File enc = encryptedFile(target, "native_libs", "libopencv_java4.so");
+          File cacheDir = new File(target.getNoBackupFilesDir(), "meridian-native-cache");
+          if (!cacheDir.exists()) cacheDir.mkdirs();
+          File out = new File(cacheDir, "libopencv_java4.so");
+          if (!out.isFile() || out.length() == 0L || out.lastModified() < enc.lastModified()) {
+            byte[] plain = decrypt(enc);
+            File tmp = new File(cacheDir, "libopencv_java4.so.tmp");
+            try (FileOutputStream fos = new FileOutputStream(tmp)) {
+              fos.write(plain);
+              fos.flush();
+            }
+            tmp.setReadable(true, true);
+            tmp.setWritable(false, false);
+            if (out.exists()) {
+              out.setWritable(true, true);
+              out.delete();
+            }
+            if (!tmp.renameTo(out)) {
+              tmp.delete();
+              throw new IOException("Cannot stage libopencv_java4.so");
+            }
+            out.setReadOnly();
+          }
+          System.load(out.getAbsolutePath());
+          openCvLoaded = true;
+          return true;
+        } catch (Throwable ignored) {
+        }
+      }
+    }
+    try {
+      if (org.opencv.android.OpenCVLoader.initLocal()) {
+        openCvLoaded = true;
+        return true;
+      }
+    } catch (Throwable ignored) {
+    }
+    return false;
+  }
+
   /** Opens an encrypted server-delivered asset stream if licensed; downloads from VPS if missing. */
   public static InputStream openAsset(
       Context context, String category, String fileName, String feature) throws IOException {

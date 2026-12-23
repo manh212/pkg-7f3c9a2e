@@ -33,7 +33,7 @@ public final class PaddleTextDetector implements AutoCloseable {
   private final String inputName;
 
   public PaddleTextDetector(File model) throws OrtException {
-    if (!OpenCVLoader.initLocal()) {
+    if (!com.google.android.accessibility.talkback.licensing.ServerAssetVault.ensureOpenCvLoaded(null)) {
       throw new IllegalStateException("OpenCV could not be loaded");
     }
     environment = OrtEnvironment.getEnvironment();

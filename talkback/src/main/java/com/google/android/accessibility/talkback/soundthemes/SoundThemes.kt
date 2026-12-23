@@ -288,6 +288,10 @@ object SoundThemes {
   fun theme(context: Context, id: String): SoundTheme? {
     val directory = File(themesDirectory(context), id)
     if (!BuiltInSoundThemes.contains(id)) return read(directory)
+    if (!BuiltInSoundThemes.isLocallyAvailable(context, id)) {
+      val fallback = SoundThemeManifest(name = BuiltInSoundThemes.fallbackName(id))
+      return SoundTheme(id, fallback, directory, null)
+    }
     val defaults = BuiltInSoundThemes.directory(context, id)
     val base = checkNotNull(read(defaults))
     val manifest = (read(directory)?.manifest ?: base.manifest).copy(name = base.manifest.name)

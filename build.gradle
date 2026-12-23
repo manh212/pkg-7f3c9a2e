@@ -94,6 +94,7 @@ android {
         }
         jniLibs {
             useLegacyPackaging = true
+            excludes += ['**/libopencv_java4.so']
             // Shared with the music MPK; retain upstream ELF files byte-for-byte.
             keepDebugSymbols += ['**/libphonon.so', '**/libonnxruntime.so', '**/libonnxruntime4j_jni.so', '**/libnghetruyen_g2p.so', '**/libsea_g2p_rs.so', '**/libdjl_tokenizer.so']
             pickFirsts += ['lib/arm64-v8a/libc++_shared.so', 'lib/x86_64/libc++_shared.so']
