@@ -172,6 +172,11 @@ class AiVoiceCloneActivity : Activity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.isLicensed(this)) {
+      Toast.makeText(this, "Nhân bản giọng nói yêu cầu bản quyền Meridian đang hoạt động.", Toast.LENGTH_SHORT).show()
+      finish()
+      return
+    }
     title = getString(R.string.ai_tts_clone_title)
     AiVoiceCloner.cleanStaleDrafts(this)
 

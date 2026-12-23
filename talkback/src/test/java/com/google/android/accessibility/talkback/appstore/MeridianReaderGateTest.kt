@@ -21,7 +21,7 @@ class MeridianReaderGateTest {
   private val app = RuntimeEnvironment.getApplication()
   private val reader = "com.google.android.marvin.talkback.TalkBackService"
   private val own = ComponentName(app.packageName, reader).flattenToString()
-  private val optional = listOf("meridian_instrumental", "casio_calculator", "meridian_lyrics", "meridian_docbao", "meridian_radio")
+  private val optional = listOf("meridian_instrumental", "casio_calculator", "meridian_lyrics", "meridian_docbao", "meridian_radio", "vnspeak_tts")
 
   private fun setReaders(value: String?) {
     Settings.Secure.putString(app.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, value)
@@ -49,7 +49,7 @@ class MeridianReaderGateTest {
     setReaders("other.pkg/.Reader")
     for (id in optional) assertFalse(id, MeridianReaderGate.canStart(app, id))
     for (id in listOf("meridian_sms", "meridian_phone", "meridian_launcher", "meridian_file_manager",
-        "meridian_recorder", "vnspeak_tts", "vietnamese_keyboard", "braille_keyboard", "other.pkg")) {
+        "meridian_recorder", "vietnamese_keyboard", "braille_keyboard", "other.pkg")) {
       assertTrue(id, MeridianReaderGate.canStart(app, id))
     }
   }

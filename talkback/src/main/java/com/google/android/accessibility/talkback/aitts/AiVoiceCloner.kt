@@ -39,6 +39,9 @@ object AiVoiceCloner {
     isActive: () -> Boolean,
     onStage: (String) -> Unit,
   ): ClonedDraft {
+    if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.isLicensed(context)) {
+      throw IOException("Nhân bản giọng nói yêu cầu bản quyền Meridian đang hoạt động.")
+    }
     if (!AiVoiceModels.isCloneReady(context)) {
       throw IOException("Dữ liệu nhân bản giọng chưa sẵn sàng.")
     }

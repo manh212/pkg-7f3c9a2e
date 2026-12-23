@@ -49,6 +49,10 @@ internal object ScreenAssistant {
   fun stopForSettings(context: Context) = LiveScreenControlService.stop(context)
   fun startCamera(context: Context, microphone: Boolean = false) {
     if (!MeridianReaderGate.check(context)) return
+    if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.isLicensed(context)) {
+      LiveRecognition.speak("Tính năng này yêu cầu bản quyền Meridian đang hoạt động.", true)
+      return
+    }
     stop()
     val intent = Intent(context, LiveRecognitionActivity::class.java)
       .putExtra(LiveRecognitionActivity.EXTRA_MODE, RecognitionMode.CAMERA_ASSISTANT.name)

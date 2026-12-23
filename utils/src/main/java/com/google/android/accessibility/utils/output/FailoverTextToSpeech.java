@@ -1644,6 +1644,22 @@ public class FailoverTextToSpeech {
       boolean flushGlobalTtsQueue,
       EventId eventId) {
     if (InternalAiTts.isAiEngine(ttsEngine)) {
+      if (!InternalAiTts.isLicensed(context)) {
+        String fallback = null;
+        for (String candidate : installedTtsEngines) {
+          if (candidate != null && !InternalAiTts.isAiEngine(candidate)) {
+            fallback = candidate;
+            break;
+          }
+        }
+        if (fallback == null && systemDefaultTtsEngine != null && !InternalAiTts.isAiEngine(systemDefaultTtsEngine)) {
+          fallback = systemDefaultTtsEngine;
+        }
+        if (fallback != null) {
+          setTtsEngine(fallback, false);
+        }
+        return TextToSpeech.ERROR;
+      }
       float aiPitch = (pitch * defaultPitch);
       float aiRate = (customFlags.containsKey(RATE_PARAMETER_TYPE)
           && customFlags.get(RATE_PARAMETER_TYPE) == ABSOLUTE)
@@ -3505,6 +3521,23 @@ public class FailoverTextToSpeech {
 
     final int generation = ++tempTtsGeneration;
     if (InternalAiTts.isAiEngine(engine)) {
+      if (!InternalAiTts.isLicensed(context)) {
+        String fallback = null;
+        for (String candidate : installedTtsEngines) {
+          if (candidate != null && !InternalAiTts.isAiEngine(candidate)) {
+            fallback = candidate;
+            break;
+          }
+        }
+        if (fallback == null && systemDefaultTtsEngine != null && !InternalAiTts.isAiEngine(systemDefaultTtsEngine)) {
+          fallback = systemDefaultTtsEngine;
+        }
+        if (fallback != null) {
+          LogUtils.w(TAG, "AI TTS unlicensed; falling back to %s", fallback);
+          setTtsEngine(fallback, false);
+        }
+        return;
+      }
       InternalAiTts.ensureTtsModelDownloading(context);
       tempTts = null;
       tempTtsEngine = null;

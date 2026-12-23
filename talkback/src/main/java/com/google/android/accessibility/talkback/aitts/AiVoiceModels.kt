@@ -147,6 +147,10 @@ object AiVoiceModels {
 
   fun ensureQualityDownloading(context: Context, quality: Int) {
     val app = context.applicationContext
+    if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.isLicensed(app)) {
+      updateTtsState(DownloadState.Failed("Giọng đọc AI yêu cầu bản quyền Meridian đang hoạt động."))
+      return
+    }
     cleanupLegacyModelsOnce(app)
     val clamped = InternalAiTts.clampQuality(quality)
     val installed = isQualityInstalled(app, clamped)
@@ -209,6 +213,10 @@ object AiVoiceModels {
 
   fun ensureCloneDownloading(context: Context) {
     val app = context.applicationContext
+    if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.isLicensed(app)) {
+      updateCloneState(DownloadState.Failed("Nhân bản giọng nói yêu cầu bản quyền Meridian đang hoạt động."))
+      return
+    }
     cleanupLegacyModelsOnce(app)
     if (isCloneReady(app)) {
       updateCloneState(DownloadState.Ready)

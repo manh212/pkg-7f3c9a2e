@@ -213,7 +213,7 @@ class LiveScreenControlService : Service() {
         if (activeInstance != null || uiState.value.running || stopping.get()) return
         directTouchLostAt = 0L
         LiveControlTrace.event("service start directTouch=${SyntheticTouches.isAvailable()}")
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !TalkBackService.isServiceActive() || !MeridianReaderGate.isEnabled(this)) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !TalkBackService.isServiceActive() || !MeridianReaderGate.isEnabled(this) || !com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.isLicensed(this)) {
             clearPendingStart()
             stopSelf()
             return

@@ -65,7 +65,9 @@ public final class PluginLicenseVault {
   public static boolean isProtectedPlugin(String pluginId) {
     return pluginId != null
         && !pluginId.equals("braille_keyboard")
-        && !pluginId.equals("vietnamese_keyboard");
+        && !pluginId.equals("vietnamese_keyboard")
+        && !pluginId.equals("vnspeak_tts")
+        && !pluginId.equals("meridian_vnspeak");
   }
 
   public static boolean isAssetSealablePlugin(String pluginId) {
