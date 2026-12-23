@@ -39,13 +39,16 @@ Other branches validate without VPS publication or GitHub release fallback.
 The owner keeps the Android source repository public for Actions capacity.
 Only `kich-hoat` publishes builds through OIDC. Validation branches and tags
 do not upload APK archives or publish APKs or host SDK assets to GitHub Releases.
-The Build workflow does not upload the redundant `meridian-apk` archive. Its `apks` archive has a one-day expiry and is removed
+The Build workflow does not upload the redundant `meridian-apk` archive.
+The legacy administrator application is built and verified in its own workflow
+but is not uploaded as a public APK archive. Meridian Manager on the server is
+unaffected. Its `apks` archive has a one-day expiry and is removed
 after successful, verified VPS publication; unsuccessful uploads retain the
 archive for diagnostics and recovery.
 
 After confirming an authenticated published VPS baseline, the historical
 cleanup job deletes only the old APK attachments from public `dev` and
-`v1.0` releases, plus obsolete `apks`, `meridian-apk` and plaintext R8 mapping
+`v1.0` releases, plus obsolete `apks`, `meridian-apk`, `Meridian-Admin-APK` and plaintext R8 mapping
 artifacts from completed runs. Recent APK artifacts get a one-hour grace
 period. The bounded cleanup honors GitHub API rate limits and continues on
 subsequent trusted branch builds. It reports deleted and deferred counts.
@@ -57,3 +60,14 @@ private repository.
 The public repository, historical commits, release records and external
 copies can still expose project identifiers; cleanup is not a mechanism
 for making public source confidential.
+
+
+## Branch migration
+
+During the owner-approved migration to `main` (development) and `beta`
+(previous master), retain `kich-hoat` as the sole OIDC publication branch.
+A copy of verified source on `main` is validation-only until the server's
+OIDC receiver is confirmed to accept that ref. At cutover, update the
+publication workflow, CI client, cleanup guard and branch-dependent version
+checks together. Do not delete the old ref or rotate signing keys before
+verified publication from `main`.

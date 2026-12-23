@@ -50,7 +50,7 @@ def release_apk_ids(releases):
 def artifact_kind(name):
     if name == "r8-mapping" or name.startswith("r8-mapping-"):
         return 0
-    if name == "meridian-apk":
+    if name in ("meridian-apk", "Meridian-Admin-APK"):
         return 1
     if name == "apks":
         return 2

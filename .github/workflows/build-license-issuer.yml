@@ -1,7 +1,7 @@
 name: Build Meridian Admin APK
 on:
   push:
-    branches: [master, kich-hoat]
+    branches: [master, kich-hoat, main, beta, merge/kich-hoat-into-master]
     paths:
       - 'tools/sandfly-license-issuer/**'
       - 'activation/**'
@@ -13,7 +13,7 @@ on:
       - 'talkback/src/test/java/com/google/android/accessibility/talkback/licensing/SupportAttachmentTest.java'
       - 'talkback/src/test/java/com/google/android/accessibility/talkback/licensing/PrivateLogFilesTest.java'
   pull_request:
-    branches: [master, kich-hoat]
+    branches: [master, kich-hoat, main, beta, merge/kich-hoat-into-master]
     paths:
       - 'tools/sandfly-license-issuer/**'
       - 'activation/**'
@@ -38,12 +38,13 @@ jobs:
   build:
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Install Java
         uses: actions/setup-java@v4
         with:
@@ -101,14 +102,6 @@ jobs:
           apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
           "$apksigner" verify --print-certs tools/sandfly-license-issuer/app/build/outputs/apk/debug/app-debug.apk > "$RUNNER_TEMP/admin-certificate.txt"
           grep -q "certificate SHA-256 digest: $SANDFLY_CERT_SHA256" "$RUNNER_TEMP/admin-certificate.txt"
-          cp tools/sandfly-license-issuer/app/build/outputs/apk/debug/app-debug.apk meridian-admin.apk
-      - name: Upload APK
-        if: github.event_name != 'pull_request'
-        uses: actions/upload-artifact@v4
-        with:
-          name: Meridian-Admin-APK
-          path: meridian-admin.apk
-          if-no-files-found: error
       - name: Collect admin failure logs
         if: always()
         run: |
