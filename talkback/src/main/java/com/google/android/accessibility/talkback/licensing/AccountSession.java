@@ -36,8 +36,7 @@ public final class AccountSession {
   private static volatile boolean attestationSent;
   private static volatile java.util.Set<String> entitlements;
   private static volatile String activeDevice = "";
-  private static final long PLUGIN_GRACE_MS = 72L * 60L * 60L * 1000L;
-  private static final long BACKGROUND_REFRESH_INTERVAL_MS = 24L * 60L * 60L * 1000L;
+  private static final long LEASE_CHECK_INTERVAL_MS = 7L * 24L * 60L * 60L * 1000L;
   private static final long CLOCK_SKEW_TOLERANCE_MS = 2L * 60L * 1000L;
   private static final long HIGH_WATER_PERSIST_STEP_MS = 60L * 1000L;
   private static final String KEY_VERIFIED_AT = "plugin_verified_at";
@@ -56,6 +55,7 @@ public final class AccountSession {
   private static final class SyncSnapshot {
     final String device;
     final String username;
+    final String mode;
     final boolean bound;
     final long verifiedAt;
     final String verifiedEnts;
@@ -67,6 +67,7 @@ public final class AccountSession {
     SyncSnapshot(
         String device,
         String username,
+        String mode,
         boolean bound,
         long verifiedAt,
         String verifiedEnts,
@@ -76,6 +77,7 @@ public final class AccountSession {
         long highWaterWallMs) {
       this.device = device == null ? "" : device;
       this.username = username == null ? "" : username;
+      this.mode = mode == null ? "none" : mode;
       this.bound = bound;
       this.verifiedAt = verifiedAt;
       this.verifiedEnts = verifiedEnts;
@@ -112,6 +114,7 @@ public final class AccountSession {
       Context context,
       String device,
       String username,
+      String mode,
       boolean bound,
       long verifiedAt,
       String verifiedEnts,
@@ -133,6 +136,7 @@ public final class AccountSession {
         JSONObject obj = new JSONObject();
         obj.put("device", device == null ? "" : device);
         obj.put("username", username == null ? "" : username);
+        obj.put("mode", mode == null ? "none" : mode);
         obj.put("bound", bound);
         obj.put("verified_at", verifiedAt);
         if (verifiedEnts != null) obj.put("verified_ents", verifiedEnts);
@@ -159,7 +163,7 @@ public final class AccountSession {
           tmp.delete();
         }
         cachedSync = new SyncSnapshot(
-            device, username, bound, verifiedAt, verifiedEnts,
+            device, username, mode, bound, verifiedAt, verifiedEnts,
             expiresAtMs, verifiedElapsedMs, bootCount, monotonicHigh);
         cachedSyncMtime = dest.lastModified();
         cachedSyncLength = dest.length();
@@ -217,6 +221,7 @@ public final class AccountSession {
         SyncSnapshot next = new SyncSnapshot(
             obj.optString("device", ""),
             obj.optString("username", ""),
+            obj.optString("mode", "none"),
             obj.optBoolean("bound", false),
             obj.optLong("verified_at", 0L),
             ents,
@@ -267,19 +272,33 @@ public final class AccountSession {
   }
 
   static boolean active() { return bearer != null && SystemClock.elapsedRealtime() < deadline; }
+  static boolean hasValidLicense(Context context) {
+    return evaluateLease(context, null, null);
+  }
+
+  static boolean allowsFeature(Context context, String feature) {
+    return evaluateLease(context, null, feature);
+  }
+
   static boolean allowsFeature(String feature) {
     if (!active()) return false;
     java.util.Set<String> allowed = entitlements;
     if (allowed == null || feature == null || feature.isEmpty()) return true;
     return allowed.contains(feature.toLowerCase(Locale.ROOT));
   }
+
   static boolean allowsPlugin(Context context, String pluginId, String feature) {
+    return evaluateLease(context, pluginId, feature);
+  }
+
+  private static boolean evaluateLease(Context context, String pluginId, String feature) {
     SyncSnapshot snap = readSyncSnapshot(context);
     SharedPreferences p = prefs(context);
     long nowWall = System.currentTimeMillis();
     long nowElapsed = SystemClock.elapsedRealtime();
     int curBoot = currentBootCount(context);
 
+    String mode;
     boolean bound;
     long verifiedAt;
     String raw;
@@ -288,6 +307,7 @@ public final class AccountSession {
     int savedBoot;
     long highWaterWallMs;
     if (snap != null) {
+      mode = snap.mode;
       bound = snap.bound;
       verifiedAt = snap.verifiedAt;
       raw = snap.verifiedEnts;
@@ -296,6 +316,7 @@ public final class AccountSession {
       savedBoot = snap.bootCount;
       highWaterWallMs = Math.max(snap.highWaterWallMs, p.getLong(KEY_HIGH_WATER_WALL, 0L));
     } else {
+      mode = p.getString("last_mode", "none");
       bound = p.getBoolean("bound", false);
       verifiedAt = p.getLong(KEY_VERIFIED_AT, 0L);
       raw = p.getString(KEY_VERIFIED_ENTS, null);
@@ -305,6 +326,8 @@ public final class AccountSession {
       savedBoot = p.getInt(KEY_VERIFIED_BOOT, -1);
       highWaterWallMs = p.getLong(KEY_HIGH_WATER_WALL, 0L);
     }
+
+    boolean isPermanent = "paid".equals(mode) && expiresAtMs <= 0L;
 
     // Compute tamper-resistant effective wall time (same-boot monotonic + cross-reboot high-water mark).
     long effectiveNowMs = nowWall;
@@ -326,7 +349,7 @@ public final class AccountSession {
       effectiveNowMs = Math.max(effectiveNowMs, Math.max(verifiedAt, highWaterWallMs));
     }
 
-    // Exact license expiry cutoff (works even completely offline).
+    // Exact license expiry cutoff for time-limited plans (works even completely offline).
     if (expiresAtMs > 0L && effectiveNowMs >= expiresAtMs) {
       bearer = null;
       deadline = 0;
@@ -341,7 +364,7 @@ public final class AccountSession {
             .putLong(KEY_HIGH_WATER_WALL, Math.max(highWaterWallMs, effectiveNowMs))
             .apply();
         writeSyncSnapshot(
-            target, device(target), username(target), bound, 0L, null,
+            target, device(target), username(target), mode, bound, 0L, null,
             expiresAtMs, verifiedElapsedMs, savedBoot, Math.max(highWaterWallMs, effectiveNowMs));
         PluginLicenseVault.onVerifiedLicenseState(target, false);
       }
@@ -350,15 +373,27 @@ public final class AccountSession {
     }
 
     java.util.Set<String> allowed;
-    if (active() && !clockRolledBack) {
+    if (active() && (isPermanent || !clockRolledBack)) {
       allowed = entitlements;
+    } else if (isPermanent && bound && verifiedAt > 0L) {
+      // Permanent licenses are exempt from offline periodic expiry checks.
+      if (raw == null) {
+        allowed = null;
+      } else {
+        java.util.HashSet<String> set = new java.util.HashSet<>();
+        for (String part : raw.split(",")) {
+          String tok = part.trim().toLowerCase(Locale.ROOT);
+          if (!tok.isEmpty()) set.add(tok);
+        }
+        allowed = set;
+      }
     } else {
-      boolean withinGrace = bound
+      boolean withinWeek = bound
           && !clockRolledBack
           && verifiedAt > 0L
           && effectiveNowMs >= verifiedAt
-          && (effectiveNowMs - verifiedAt) <= PLUGIN_GRACE_MS;
-      if (!withinGrace) {
+          && (effectiveNowMs - verifiedAt) <= LEASE_CHECK_INTERVAL_MS;
+      if (!withinWeek) {
         if (device(context).isEmpty()) return false;
         refresh(context);
         return false;
@@ -370,13 +405,9 @@ public final class AccountSession {
         prefs(target).edit().putLong(KEY_HIGH_WATER_WALL, effectiveNowMs).apply();
         if (snap != null) {
           writeSyncSnapshot(
-              target, snap.device, snap.username, snap.bound, snap.verifiedAt, snap.verifiedEnts,
+              target, snap.device, snap.username, snap.mode, snap.bound, snap.verifiedAt, snap.verifiedEnts,
               snap.expiresAtMs, snap.verifiedElapsedMs, snap.bootCount, effectiveNowMs);
         }
-      }
-      // Gentle background refresh only after 24h (avoids hitting server on every plugin open).
-      if ((effectiveNowMs - verifiedAt) >= BACKGROUND_REFRESH_INTERVAL_MS) {
-        refresh(context);
       }
       if (raw == null) {
         allowed = null;
@@ -390,8 +421,11 @@ public final class AccountSession {
       }
     }
     if (allowed == null) return true;
-    if (pluginId != null && allowed.contains(pluginId.toLowerCase(Locale.ROOT))) return true;
-    return feature != null && !feature.isEmpty() && allowed.contains(feature.toLowerCase(Locale.ROOT));
+    boolean hasPlugin = pluginId != null && !pluginId.isEmpty();
+    boolean hasFeature = feature != null && !feature.isEmpty();
+    if (!hasPlugin && !hasFeature) return true;
+    if (hasPlugin && allowed.contains(pluginId.toLowerCase(Locale.ROOT))) return true;
+    return hasFeature && allowed.contains(feature.toLowerCase(Locale.ROOT));
   }
   private static java.util.Set<String> parseEntitlements(JSONObject reply) {
     if (!reply.has("entitlements") || reply.isNull("entitlements")) return null;
@@ -495,7 +529,7 @@ public final class AccountSession {
     app.getSharedPreferences("meridian.role.notifications", Context.MODE_PRIVATE)
         .edit().clear().apply();
     long highWater = prefs(app).getLong(KEY_HIGH_WATER_WALL, 0L);
-    writeSyncSnapshot(app, "", "", false, 0L, null, -1L, -1L, -1, highWater);
+    writeSyncSnapshot(app, "", "", "none", false, 0L, null, -1L, -1L, -1, highWater);
     PluginLicenseVault.onVerifiedLicenseState(app, false);
   }
 
@@ -582,7 +616,7 @@ public final class AccountSession {
           ve.apply();
           if (!refresh || assigned.equals(device(app))) {
             writeSyncSnapshot(
-                app, assigned, activeUsername, isBound, verifiedNow, joinedEnts,
+                app, assigned, activeUsername, m, isBound, verifiedNow, joinedEnts,
                 expMs, verifiedElapsed, bootCount, highWater);
           }
           deadline = started + ttl * 1000L;
@@ -622,7 +656,7 @@ public final class AccountSession {
           long serverSec = reply.optLong("server_time", 0L);
           long highWater = Math.max(prefs(app).getLong(KEY_HIGH_WATER_WALL, 0L), serverSec > 1700000000L ? serverSec * 1000L : System.currentTimeMillis());
           if (!refresh || assigned.equals(device(app))) {
-            writeSyncSnapshot(app, assigned, activeUsername, isBound, 0L, null, expMs, -1L, -1, highWater);
+            writeSyncSnapshot(app, assigned, activeUsername, m, isBound, 0L, null, expMs, -1L, -1, highWater);
           }
           state = licenseSummary(app);
         }
@@ -630,10 +664,10 @@ public final class AccountSession {
         result = status();
       } catch (VpsStore.AuthenticationExpired e) {
         result = action.equals("session") ? "Cần đăng nhập lại." : "Tên đăng nhập hoặc mật khẩu chưa đúng.";
-        if (action.equals("session")) { bearer = null; deadline = 0; entitlements = null; activeDevice = ""; state = result; prefs(app).edit().putBoolean("bound", false).remove(KEY_VERIFIED_AT).remove(KEY_VERIFIED_ENTS).apply(); if (deviceId.equals(device(app))) writeSyncSnapshot(app, deviceId, username(app), false, 0L, null, -1L, -1L, -1, prefs(app).getLong(KEY_HIGH_WATER_WALL, 0L)); PluginLicenseVault.onVerifiedLicenseState(app, false); }
+        if (action.equals("session")) { bearer = null; deadline = 0; entitlements = null; activeDevice = ""; state = result; prefs(app).edit().putBoolean("bound", false).remove(KEY_VERIFIED_AT).remove(KEY_VERIFIED_ENTS).apply(); if (deviceId.equals(device(app))) writeSyncSnapshot(app, deviceId, username(app), "none", false, 0L, null, -1L, -1L, -1, prefs(app).getLong(KEY_HIGH_WATER_WALL, 0L)); PluginLicenseVault.onVerifiedLicenseState(app, false); }
       } catch (VpsStore.PermissionDenied e) {
         result = "Tài khoản hoặc thiết bị bị chặn.";
-        if (action.equals("session")) { bearer = null; deadline = 0; entitlements = null; activeDevice = ""; state = result; prefs(app).edit().putBoolean("bound", false).remove(KEY_VERIFIED_AT).remove(KEY_VERIFIED_ENTS).apply(); if (deviceId.equals(device(app))) writeSyncSnapshot(app, deviceId, username(app), false, 0L, null, -1L, -1L, -1, prefs(app).getLong(KEY_HIGH_WATER_WALL, 0L)); PluginLicenseVault.onVerifiedLicenseState(app, false); }
+        if (action.equals("session")) { bearer = null; deadline = 0; entitlements = null; activeDevice = ""; state = result; prefs(app).edit().putBoolean("bound", false).remove(KEY_VERIFIED_AT).remove(KEY_VERIFIED_ENTS).apply(); if (deviceId.equals(device(app))) writeSyncSnapshot(app, deviceId, username(app), "none", false, 0L, null, -1L, -1L, -1, prefs(app).getLong(KEY_HIGH_WATER_WALL, 0L)); PluginLicenseVault.onVerifiedLicenseState(app, false); }
       } catch (Exception e) {
         result = e.getClass() == IOException.class && e.getMessage() != null && e.getMessage().startsWith("Máy chủ HTTPS")
             ? "Chưa cấu hình HTTPS cho máy chủ." : e.getClass() == IOException.class &&

@@ -105,14 +105,14 @@ public final class DeviceLicenseManager {
   public static boolean offlineLocked(Context context) { return false; }
   public static boolean restricted(Context context) { return !isLicensed(context); }
   public static boolean isLicensed(Context context) {
-    return AccountSession.active() && verifyRuntimeIntegrity(context)
+    return AccountSession.hasValidLicense(context) && verifyRuntimeIntegrity(context)
         && ApkSignatureVerifier.isOfficial(context)
         && LuaMemory.deriveRuntimeMask(NONCE_LICENSE) == EXPECTED_LICENSE_MASK;
   }
 
   public static boolean allows(Context context, String feature) {
     return isLicensed(context)
-        && AccountSession.allowsFeature(feature)
+        && AccountSession.allowsFeature(context, feature)
         && LuaMemory.deriveRuntimeMask(NONCE_FEATURE) == EXPECTED_FEATURE_MASK;
   }
 
