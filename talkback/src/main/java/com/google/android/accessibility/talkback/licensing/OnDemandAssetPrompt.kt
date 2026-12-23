@@ -9,12 +9,76 @@ import java.util.Locale
 import java.util.concurrent.Executors
 
 /**
- * Displays an accessible confirmation dialog showing the download size before fetching
- * license-gated feature assets from the VPS via [ServerAssetVault].
+ * Coordinates on-demand downloads from the VPS:
+ * - [confirmAndDownload]: prompts with MB size before downloading heavy vault assets (e.g. OpenCV).
+ * - [confirmAction]: prompts with MB size before triggering heavy model downloads (e.g. AI TTS, Voice Cloning).
+ * - [downloadSilently]: downloads small license-gated assets (e.g. sound themes) without a confirmation dialog.
  */
 object OnDemandAssetPrompt {
   private val worker = Executors.newSingleThreadExecutor()
   private val main = Handler(Looper.getMainLooper())
+
+  @JvmStatic
+  fun downloadSilently(
+    activity: Activity,
+    featureTitle: String,
+    category: String,
+    fileName: String,
+    feature: String,
+    onReady: Runnable,
+  ) {
+    if (activity.isFinishing || activity.isDestroyed) return
+    val app = activity.applicationContext
+    if (ServerAssetVault.isCached(app, category, fileName)) {
+      onReady.run()
+      return
+    }
+    if (!DeviceLicenseManager.allowsPlugin(app, feature, null)) {
+      Toast.makeText(
+        activity,
+        "Tài khoản chưa kích hoạt hoặc đã hết hạn bản quyền để tải $featureTitle.",
+        Toast.LENGTH_LONG,
+      ).show()
+      return
+    }
+    Toast.makeText(activity, "Đang tải $featureTitle...", Toast.LENGTH_SHORT).show()
+    worker.execute {
+      val err = try {
+        ServerAssetVault.downloadToVault(app, category, fileName, feature)
+        null
+      } catch (e: Exception) {
+        e.message ?: "Không thể tải $featureTitle từ máy chủ."
+      }
+      main.post {
+        if (activity.isFinishing || activity.isDestroyed) return@post
+        if (err == null) {
+          onReady.run()
+        } else {
+          Toast.makeText(activity, err, Toast.LENGTH_LONG).show()
+        }
+      }
+    }
+  }
+
+  @JvmStatic
+  fun confirmAction(
+    activity: Activity,
+    featureTitle: String,
+    approxSizeMb: Double,
+    onConfirmed: Runnable,
+  ) {
+    if (activity.isFinishing || activity.isDestroyed) return
+    val sizeText = formatMb(approxSizeMb)
+    AlertDialog.Builder(activity)
+      .setTitle("Tải gói dữ liệu tính năng")
+      .setMessage(
+        "Tính năng $featureTitle cần tải dữ liệu lần đầu từ máy chủ (khoảng $sizeText). " +
+          "Sau khi tải xong sẽ chạy ngoại tuyến. Bạn có muốn tải xuống không?"
+      )
+      .setNegativeButton("Để sau", null)
+      .setPositiveButton("Tải xuống") { _, _ -> onConfirmed.run() }
+      .show()
+  }
 
   @JvmStatic
   fun confirmAndDownload(
@@ -87,6 +151,13 @@ object OnDemandAssetPrompt {
         }
       }
     }
+  }
+
+  @JvmStatic
+  fun approxAiTtsSizeMb(quality: Int): Double = when (quality) {
+    2 -> 220.0
+    1 -> 130.0
+    else -> 85.0
   }
 
   private fun formatMb(mb: Double): String =

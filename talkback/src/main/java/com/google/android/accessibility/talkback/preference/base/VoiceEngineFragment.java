@@ -147,7 +147,16 @@ public class VoiceEngineFragment extends TalkBackPreferenceFragment {
             aiQualityPrefRef.setVisible(isAi);
           }
           if (isAi) {
-            InternalAiTts.ensureTtsModelDownloading(context);
+            if (!com.google.android.accessibility.talkback.aitts.AiVoiceModels.INSTANCE.isAnyTierReady(context)) {
+              int q = InternalAiTts.getGlobalQuality(context);
+              com.google.android.accessibility.talkback.licensing.OnDemandAssetPrompt.confirmAction(
+                  requireActivity(),
+                  "Giọng đọc AI",
+                  com.google.android.accessibility.talkback.licensing.OnDemandAssetPrompt.approxAiTtsSizeMb(q),
+                  () -> InternalAiTts.ensureTtsModelDownloading(context));
+            } else {
+              InternalAiTts.ensureTtsModelDownloading(context);
+            }
             String status = InternalAiTts.getDownloadStatusText(context);
             if (status != null) {
               enginePref.setSummary(
@@ -192,7 +201,19 @@ public class VoiceEngineFragment extends TalkBackPreferenceFragment {
     qualityPref.setOnPreferenceChangeListener(
         (pref, newVal) -> {
           try {
-            InternalAiTts.setGlobalQuality(context, Integer.parseInt(String.valueOf(newVal)));
+            int q = Integer.parseInt(String.valueOf(newVal));
+            if (!com.google.android.accessibility.talkback.aitts.AiVoiceModels.INSTANCE.isQualityInstalled(context, q)) {
+              com.google.android.accessibility.talkback.licensing.OnDemandAssetPrompt.confirmAction(
+                  requireActivity(),
+                  "Giọng đọc AI",
+                  com.google.android.accessibility.talkback.licensing.OnDemandAssetPrompt.approxAiTtsSizeMb(q),
+                  () -> {
+                    InternalAiTts.setGlobalQuality(context, q);
+                    qualityPref.setValue(String.valueOf(InternalAiTts.clampQuality(q)));
+                  });
+              return false;
+            }
+            InternalAiTts.setGlobalQuality(context, q);
           } catch (NumberFormatException ignored) {}
           return true;
         });

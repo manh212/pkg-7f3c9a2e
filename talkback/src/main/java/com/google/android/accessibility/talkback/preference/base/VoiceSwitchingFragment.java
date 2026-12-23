@@ -93,7 +93,16 @@ public class VoiceSwitchingFragment extends TalkbackBaseFragment {
       return;
     }
     if (InternalAiTts.isAiEngine(engine)) {
-      InternalAiTts.ensureTtsModelDownloading(requireContext());
+      if (!com.google.android.accessibility.talkback.aitts.AiVoiceModels.INSTANCE.isAnyTierReady(requireContext())) {
+        int q = InternalAiTts.getGlobalQuality(requireContext());
+        com.google.android.accessibility.talkback.licensing.OnDemandAssetPrompt.confirmAction(
+            requireActivity(),
+            "Giọng đọc AI",
+            com.google.android.accessibility.talkback.licensing.OnDemandAssetPrompt.approxAiTtsSizeMb(q),
+            () -> InternalAiTts.ensureTtsModelDownloading(requireContext()));
+      } else {
+        InternalAiTts.ensureTtsModelDownloading(requireContext());
+      }
       voices = new ArrayList<>(InternalAiTts.getVoices(requireContext()));
       language = new Locale("vi", "VN");
       render();

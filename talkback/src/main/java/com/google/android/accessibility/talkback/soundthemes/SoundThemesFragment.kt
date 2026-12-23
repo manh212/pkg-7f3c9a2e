@@ -164,13 +164,12 @@ class SoundThemesFragment : TalkbackBaseFragment() {
                 context, "sound_themes", "${theme.id}.zip"
               )
             if (needsDownload) {
-              com.google.android.accessibility.talkback.licensing.OnDemandAssetPrompt.confirmAndDownload(
+              com.google.android.accessibility.talkback.licensing.OnDemandAssetPrompt.downloadSilently(
                 requireActivity(),
                 "Bộ âm thanh ${nameOf(context, theme)}",
                 "sound_themes",
                 "${theme.id}.zip",
                 "sound_themes",
-                1.1,
               ) {
                 SoundThemes.activate(context, prefs, theme.id)
                 rebuild()
@@ -295,13 +294,12 @@ class SoundThemesFragment : TalkbackBaseFragment() {
             val needsDownload = BuiltInSoundThemes.contains(theme.id) &&
               !BuiltInSoundThemes.isLocallyAvailable(context, theme.id)
             if (needsDownload) {
-              com.google.android.accessibility.talkback.licensing.OnDemandAssetPrompt.confirmAndDownload(
+              com.google.android.accessibility.talkback.licensing.OnDemandAssetPrompt.downloadSilently(
                 requireActivity(),
                 "Bộ âm thanh ${nameOf(context, theme)}",
                 "sound_themes",
                 "${theme.id}.zip",
                 "sound_themes",
-                1.1,
               ) {
                 SoundThemes.activate(context, prefs, theme.id)
                 rebuild()

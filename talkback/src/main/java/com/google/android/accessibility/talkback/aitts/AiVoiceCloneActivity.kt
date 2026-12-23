@@ -224,8 +224,16 @@ class AiVoiceCloneActivity : Activity() {
     stopPlayback()
     if (AiVoiceModels.isCloneReady(this)) pickAudio()
     else {
-      pendingPickAfterDownload = true
-      requestCloneData()
+      val needHigh = !AiVoiceModels.isQualityInstalled(this, AiVoiceModels.CLONE_QUALITY)
+      val sizeMb = 111.0 + if (needHigh) 220.0 else 0.0
+      com.google.android.accessibility.talkback.licensing.OnDemandAssetPrompt.confirmAction(
+        this,
+        "Nhân bản giọng nói AI",
+        sizeMb,
+      ) {
+        pendingPickAfterDownload = true
+        requestCloneData()
+      }
     }
   }
 
