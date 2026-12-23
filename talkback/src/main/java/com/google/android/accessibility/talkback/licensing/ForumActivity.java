@@ -6,6 +6,8 @@ import android.content.SharedPreferences;
 import android.content.Intent;
 import androidx.core.view.ViewCompat;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.Editable;
 import android.text.InputFilter;
 import android.text.TextWatcher;
@@ -48,6 +50,15 @@ public final class ForumActivity extends ComponentActivity {
   private boolean foreground;
   private int generation, screen;
   private String category = "", topic = "";
+  private final Handler autoRefresh = new Handler(Looper.getMainLooper());
+  private final Runnable autoRefreshTask = new Runnable() {
+    @Override public void run() {
+      if (!foreground || isFinishing() || isDestroyed()) return;
+      if (screen == 1) notices();
+      else if (screen == 3 && !topic.isEmpty()) thread(topic, null);
+      autoRefresh.postDelayed(this, 15000);
+    }
+  };
   private String focusAfterRefresh;
   private final Set<String> pendingReports = new HashSet<>();
   private final Set<String> submittedReports = new HashSet<>();
@@ -69,11 +80,18 @@ public final class ForumActivity extends ComponentActivity {
   @Override protected void onResume() {
     super.onResume();
     foreground = true;
-    if (homeNotices != null) refreshNoticeCount(homeNotices);
+    autoRefresh.removeCallbacks(autoRefreshTask);
+    if (screen == 0 && homeNotices != null) refreshNoticeCount(homeNotices);
+    else if (screen == 1) notices();
+    else if (screen == 2) topics(category, null);
+    else if (screen == 3 && !topic.isEmpty()) thread(topic, null);
+    else if (screen == 6) moderation();
+    autoRefresh.postDelayed(autoRefreshTask, 15000);
   }
 
   @Override protected void onPause() {
     foreground = false;
+    autoRefresh.removeCallbacks(autoRefreshTask);
     super.onPause();
   }
 
@@ -328,7 +346,6 @@ public final class ForumActivity extends ComponentActivity {
     category = selected;
     page(selected.isEmpty() ? "Tất cả chủ đề" : ForumProtocol.categoryName(selected));
     button("Tạo chủ đề", this::composeTopic);
-    button("Làm mới", () -> topics(selected, null));
     int target = generation;
     work(() -> {
       VpsStore service = Enrollment.service(this);
@@ -536,7 +553,6 @@ public final class ForumActivity extends ComponentActivity {
     topic = id;
     page("Chủ đề");
     button("Quay lại", () -> topics(category, null));
-    button("Làm mới", () -> thread(id, null));
     int target = generation;
     work(() -> {
       VpsStore service = Enrollment.service(this);
@@ -1105,7 +1121,6 @@ public final class ForumActivity extends ComponentActivity {
   private void moderation() {
     screen = 6;
     page("Điều hành");
-    button("Làm mới", this::moderation);
     button("Chủ đề", () -> moderatorTopics(null));
     int expected = generation;
     work(() -> {
@@ -1249,7 +1264,6 @@ public final class ForumActivity extends ComponentActivity {
   private void notices() {
     screen = 1;
     page("Thông báo");
-    button("Làm mới", this::notices);
     int target = generation;
     work(() -> {
       VpsStore service = Enrollment.service(this);

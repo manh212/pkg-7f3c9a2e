@@ -50,7 +50,7 @@ public final class SupportActivity extends Activity {
     @Override public void onReceive(Context context, Intent intent) {
       if (editing || submitting) return;
       if (screen == 0) home(allHistory, inboxPage);
-      else if (screen == 1) status.setText("Có cập nhật hỗ trợ mới. Chọn Tải tin nhắn mới nhất để xem.");
+      else if (screen == 1 && replyTicket != null) thread(replyTicket, null);
     }
   };
   private final ThreadLocal<Integer> sourceGeneration = new ThreadLocal<>();
@@ -84,6 +84,10 @@ public final class SupportActivity extends Activity {
     }
     String active = snapshotFile;
     SupportClient.LOCAL.execute(() -> { try { new SupportStore(this).pruneLogs(active); } catch (Exception ignored) {} });
+    if (!editing && !submitting) {
+      if (screen == 0) home(allHistory, inboxPage);
+      else if (screen == 3) queue();
+    }
   }
 
   @Override protected void onPause() {
@@ -193,7 +197,6 @@ public final class SupportActivity extends Activity {
       });
     }
     button(history ? "Hộp thư hỗ trợ" : "Toàn bộ lịch sử phản hồi", () -> home(!history, 0));
-    button("Làm mới hộp thư", () -> home(history, 0));
     status.setText("");
     work(() -> {
       VpsStore service = Enrollment.support(this);
@@ -407,7 +410,7 @@ public final class SupportActivity extends Activity {
 
   private void queue() {
     page("Hàng chờ gửi"); screen = 3;
-    button("Làm mới hàng chờ", this::queue); button("Về hộp thư", this::home);
+    button("Về hộp thư", this::home);
     work(SupportClient.LOCAL, () -> {
       JSONObject queue = new SupportStore(this).queue();
       ui(() -> {

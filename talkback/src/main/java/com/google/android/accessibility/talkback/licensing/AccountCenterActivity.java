@@ -192,7 +192,6 @@ public final class AccountCenterActivity extends Activity {
       RoleNotifications.checkAsync(getApplicationContext(), true);
       loadCenter();
     });
-    button("Làm mới", this::loadCenter);
     button("Đăng xuất", this::confirmLogout);
   }
 

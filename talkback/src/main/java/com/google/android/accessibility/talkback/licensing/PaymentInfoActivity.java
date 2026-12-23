@@ -96,7 +96,11 @@ public final class PaymentInfoActivity extends Activity {
     scroll.addView(body);
     root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
     setContentView(root);
+  }
 
+  @Override
+  protected void onResume() {
+    super.onResume();
     loadInfo();
   }
 
@@ -234,7 +238,6 @@ public final class PaymentInfoActivity extends Activity {
           () -> openExternalUrl("https://www.facebook.com/share/1FakdKHmcD/"));
     }
 
-    button("Làm mới", this::loadInfo);
   }
 
   private void saveQrToGallery() {

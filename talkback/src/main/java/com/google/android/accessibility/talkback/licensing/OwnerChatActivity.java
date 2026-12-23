@@ -3,6 +3,8 @@ package com.google.android.accessibility.talkback.licensing;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.InputFilter;
 import android.view.View;
 import android.widget.Button;
@@ -31,6 +33,17 @@ public final class OwnerChatActivity extends Activity {
   private EditText message;
   private Button send, inboxButton, backButton;
   private volatile String currentChatUid;
+  private boolean foreground;
+  private final Handler autoRefresh = new Handler(Looper.getMainLooper());
+  private final Runnable autoRefreshTask = new Runnable() {
+    @Override public void run() {
+      if (!foreground || isFinishing() || isDestroyed()) return;
+      if (currentChatUid != null) refresh(null);
+      else if (send != null && send.getVisibility() == View.GONE) openInbox(null);
+      else refresh(null);
+      autoRefresh.postDelayed(this, 10000);
+    }
+  };
 
   @Override public void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
@@ -44,7 +57,6 @@ public final class OwnerChatActivity extends Activity {
     setTitle("Nhắn tin");
     status = text("");
     status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-    button("Làm mới cuộc trò chuyện", () -> refresh(null));
     messageLabel = text("Nội dung tin nhắn");
     message = new EditText(this);
     message.setId(View.generateViewId());
@@ -303,7 +315,24 @@ public final class OwnerChatActivity extends Activity {
     });
   }
 
+  @Override protected void onResume() {
+    super.onResume();
+    foreground = true;
+    autoRefresh.removeCallbacks(autoRefreshTask);
+    if (currentChatUid != null) refresh(null);
+    else if (send != null && send.getVisibility() == View.GONE) openInbox(null);
+    autoRefresh.postDelayed(autoRefreshTask, 10000);
+  }
+
+  @Override protected void onPause() {
+    foreground = false;
+    autoRefresh.removeCallbacks(autoRefreshTask);
+    super.onPause();
+  }
+
   @Override protected void onDestroy() {
+    foreground = false;
+    autoRefresh.removeCallbacks(autoRefreshTask);
     worker.shutdownNow();
     super.onDestroy();
   }

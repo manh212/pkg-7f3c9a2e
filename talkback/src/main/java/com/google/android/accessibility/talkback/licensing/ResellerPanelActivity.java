@@ -162,7 +162,11 @@ public final class ResellerPanelActivity extends Activity {
     root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
     setContentView(root);
     autoActivatePending = getIntent().getBooleanExtra(EXTRA_AUTO_ACTIVATE, false);
+  }
 
+  @Override
+  protected void onResume() {
+    super.onResume();
     loadPanel();
   }
 
@@ -215,7 +219,6 @@ public final class ResellerPanelActivity extends Activity {
       autoActivatePending = false;
       promptActivate(plans, comm);
     }
-    button("Làm mới", this::loadPanel);
 
     heading("Lịch sử kích hoạt");
     JSONArray orders = ordersObj.optJSONArray("orders");
