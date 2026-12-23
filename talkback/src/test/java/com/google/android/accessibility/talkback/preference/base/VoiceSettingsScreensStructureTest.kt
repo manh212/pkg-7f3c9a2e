@@ -206,7 +206,7 @@ class VoiceSettingsScreensStructureTest {
       rowsOf(R.xml.touch_activation_preferences)
         .any { it.first == "pref_touch_stops_speech_key" && it.second == null })
     assertTrue(
-      rowsOf(R.xml.sound_ducking_preferences)
+      rowsOf(R.xml.sound_feedback_preferences)
         .any { it.first == "pref_mute_speech_while_recording" && it.second == null })
   }
 
