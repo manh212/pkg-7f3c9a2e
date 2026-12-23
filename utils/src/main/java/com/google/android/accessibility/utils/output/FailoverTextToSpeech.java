@@ -1652,8 +1652,8 @@ public class FailoverTextToSpeech {
             break;
           }
         }
-        if (fallback == null && systemDefaultTtsEngine != null && !InternalAiTts.isAiEngine(systemDefaultTtsEngine)) {
-          fallback = systemDefaultTtsEngine;
+        if (fallback == null && systemTtsEngine != null && !InternalAiTts.isAiEngine(systemTtsEngine)) {
+          fallback = systemTtsEngine;
         }
         if (fallback != null) {
           setTtsEngine(fallback, false);
@@ -3529,8 +3529,8 @@ public class FailoverTextToSpeech {
             break;
           }
         }
-        if (fallback == null && systemDefaultTtsEngine != null && !InternalAiTts.isAiEngine(systemDefaultTtsEngine)) {
-          fallback = systemDefaultTtsEngine;
+        if (fallback == null && systemTtsEngine != null && !InternalAiTts.isAiEngine(systemTtsEngine)) {
+          fallback = systemTtsEngine;
         }
         if (fallback != null) {
           LogUtils.w(TAG, "AI TTS unlicensed; falling back to %s", fallback);
