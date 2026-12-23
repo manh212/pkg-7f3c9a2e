@@ -39,12 +39,10 @@ import com.google.android.accessibility.talkback.preference.base.SearchMatcher
 import com.google.android.accessibility.talkback.sandflyai.SandflyAi
 import com.google.android.accessibility.talkback.selector.SelectorController.Setting
 import com.google.android.accessibility.talkback.scripting.ScriptCommands
-import com.google.android.accessibility.talkback.speech.VoiceProfileNames
 import com.google.android.accessibility.utils.FeatureSupport
 import com.google.android.accessibility.utils.FormFactorUtils
 import com.google.android.accessibility.utils.SettingsUtils
 import com.google.android.accessibility.utils.SharedPreferencesUtils
-import com.google.android.accessibility.utils.output.VoiceProfiles
 
 /**
  * Every command that a gesture or a keyboard shortcut can run, in one list.
@@ -237,9 +235,6 @@ object Commands {
     gestureProfileLabel(context, value)?.let {
       return Command(value, it, keyboardAction = null)
     }
-    voiceProfileLabel(context, value)?.let {
-      return Command(value, it, keyboardAction = null)
-    }
     scriptCommandLabel(context, value)?.let {
       return Command(value, it, keyboardAction = null)
     }
@@ -272,9 +267,6 @@ object Commands {
     gestureProfileLabel(context, value)?.let {
       return it
     }
-    voiceProfileLabel(context, value)?.let {
-      return it
-    }
     NavigationGestureActions.label(context, value)?.let {
       return it
     }
@@ -299,9 +291,6 @@ object Commands {
     } else {
       null
     }
-
-  private fun voiceProfileLabel(context: Context, value: String): String? =
-    VoiceProfileNames.commandLabel(context, SharedPreferencesUtils.getSharedPreferences(context), value)
 
   private fun scriptCommandLabel(context: Context, value: String): String? =
     if (ScriptCommands.isCommand(value)) {
@@ -376,7 +365,6 @@ object Commands {
           categories.add(Category(R.string.commands_category_launcher_macros, macroCommands))
         }
         gestureProfiles()
-        voiceProfiles()
         if (withOpenAppCommands) openApp()
       }
       missingGestureActions()
@@ -1225,20 +1213,6 @@ object Commands {
               keyboardAction = null,
             )
           )
-        }
-      }
-
-    private fun voiceProfiles() =
-      category(R.string.title_pref_voice_profiles) {
-        val prefs = SharedPreferencesUtils.getSharedPreferences(context)
-        // Without a profile, the default is the only choice and changes nothing.
-        if (VoiceProfiles.ids(prefs).isEmpty()) return@category
-        val ids = listOf("") + VoiceProfiles.ids(prefs)
-        for (id in ids) {
-          val label = VoiceProfileNames.commandLabel(context, prefs, VoiceProfileNames.commandOf(id))
-          if (label != null) {
-            commands.add(Command(VoiceProfileNames.commandOf(id), label, keyboardAction = null))
-          }
         }
       }
 

@@ -3529,24 +3529,6 @@ public class SelectorController implements UserInputEventListener {
     showQuickMenuActionOverlay(eventId, displayText);
   }
 
-  /**
-   * Changes to the voice profile {@code id}, or Meridian default's for "", and says its name.
-   * Says the profile was deleted when it no longer exists. Returns false then.
-   */
-  public boolean selectVoiceProfile(EventId eventId, String id) {
-    if (!id.isEmpty() && !VoiceProfiles.ids(prefs).contains(id)) {
-      String displayText = context.getString(R.string.voice_profile_command_deleted);
-      announceSetting(eventId, displayText, /* hint= */ null);
-      showQuickMenuActionOverlay(eventId, displayText);
-      return false;
-    }
-    prefs.edit().putString(VoiceProfiles.PREF_ACTIVE, id).apply();
-    String displayText = VoiceProfileNames.nameOf(context, prefs, id);
-    announceSetting(eventId, displayText, /* hint= */ null);
-    showQuickMenuActionOverlay(eventId, displayText);
-    return true;
-  }
-
   private void changeGestureProfile(EventId eventId, boolean isNext, @Nullable String hint) {
     String displayText;
     if (GestureProfiles.read(prefs).isEmpty()) {
