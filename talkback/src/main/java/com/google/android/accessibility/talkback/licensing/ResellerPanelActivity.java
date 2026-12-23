@@ -119,7 +119,7 @@ public final class ResellerPanelActivity extends Activity {
   protected void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-    setTitle("Bảng Cộng tác viên Meridian");
+    setTitle("Kích hoạt tài khoản");
 
     LinearLayout root = new LinearLayout(this);
     root.setOrientation(LinearLayout.VERTICAL);
@@ -130,7 +130,7 @@ public final class ResellerPanelActivity extends Activity {
     LinearLayout top = new LinearLayout(this);
     top.setOrientation(LinearLayout.HORIZONTAL);
     TextView title = new TextView(this);
-    title.setText("Bảng Cộng tác viên");
+    title.setText("Kích hoạt tài khoản");
     title.setTextSize(20);
     title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
     title.setTextColor(Color.parseColor("#111827"));
@@ -167,7 +167,7 @@ public final class ResellerPanelActivity extends Activity {
   }
 
   private void loadPanel() {
-    setStatus("Đang đồng bộ sổ cộng tác viên…");
+    setStatus("Đang tải…");
     Context app = getApplicationContext();
     worker.execute(() -> {
       try {
@@ -200,13 +200,9 @@ public final class ResellerPanelActivity extends Activity {
     long totalComm = summary.optLong("total_commission", 0L);
     boolean susp = summary.optBoolean("suspended", false);
 
-    setStatus("Đã cập nhật sổ đơn cho " + uname + ".");
-    String info = "Tài khoản: " + uname + " [" + roleLabel + "]"
-        + (susp ? "\n⚠ Quyền kích hoạt đang tạm khóa bởi quản trị." : "")
-        + "\nĐơn chờ xác nhận: " + uCount
-        + "\nCần đối soát: " + money(uDue)
-        + "\nHoa hồng: " + comm + "% | Tổng hoa hồng: " + money(totalComm)
-        + "\nĐã chốt sổ: " + money(settledTotal);
+    setStatus(uname);
+    String info = "Tài khoản: " + uname + " · " + roleLabel
+        + (susp ? "\nTạm khóa quyền kích hoạt" : "");
     if (susp) {
       cardColored(info, "#FEF3C7", "#FCD34D");
     } else {
@@ -214,17 +210,17 @@ public final class ResellerPanelActivity extends Activity {
     }
 
     JSONArray plans = summary.optJSONArray("plans");
-    button("Kích hoạt gói mới cho khách", () -> promptActivate(plans, comm));
+    button("Kích hoạt tài khoản mới", () -> promptActivate(plans, comm));
     if (autoActivatePending) {
       autoActivatePending = false;
       promptActivate(plans, comm);
     }
-    button("Làm mới sổ đơn", this::loadPanel);
+    button("Làm mới", this::loadPanel);
 
-    heading("Đơn mình đã kích hoạt");
+    heading("Lịch sử kích hoạt");
     JSONArray orders = ordersObj.optJSONArray("orders");
     if (orders == null || orders.length() == 0) {
-      card("Bạn chưa kích hoạt đơn nào.");
+      card("Chưa có tài khoản nào được kích hoạt.");
       return;
     }
     for (int i = 0; i < orders.length(); i++) {
@@ -232,14 +228,9 @@ public final class ResellerPanelActivity extends Activity {
       if (o == null) continue;
       boolean settled = o.optBoolean("settled", false);
       boolean voided = o.optBoolean("voided", false);
-      String st = voided
-          ? "Đã thu hồi (" + o.optString("void_reason") + ")"
-          : (settled ? "Đã chốt sổ (" + o.optString("settled_ref") + ")" : "Chờ xác nhận");
-      String txt = o.optString("customer_username") + " | " + o.optString("plan_label")
-          + "\nGiá bán CTV: " + money(o.optLong("sale_price", 0L))
-          + " | Hoa hồng: " + money(o.optLong("commission_amount", 0L))
-          + "\nCần nộp lại: " + money(o.optLong("net_due", 0L))
-          + "\nThời gian: " + fmtTime(o.optLong("created", 0L)) + " | " + st;
+      String st = voided ? "Đã thu hồi" : "Đã kích hoạt";
+      String txt = o.optString("customer_username") + " · " + o.optString("plan_label")
+          + "\n" + fmtTime(o.optLong("created", 0L)) + " · " + st;
       if (voided) {
         cardColored(txt, "#F3F4F6", "#D1D5DB");
       } else if (settled) {
@@ -261,12 +252,7 @@ public final class ResellerPanelActivity extends Activity {
       JSONObject pl = plans.optJSONObject(i);
       if (pl == null) continue;
       codes.add(pl.optString("code"));
-      long listP = pl.optLong("list_price", 0L);
-      long saleP = pl.optLong("sale_price", 0L);
-      long netP = pl.optLong("net_due", 0L);
-      labels.add(pl.optString("label")
-          + " — Giá CTV: " + money(saleP)
-          + " (Niêm yết: " + money(listP) + ", nộp lại: " + money(netP) + ")");
+      labels.add(pl.optString("label"));
     }
     if (codes.isEmpty()) {
       setStatus("Hiện chưa có gói cước nào đang mở bán.");
@@ -288,7 +274,7 @@ public final class ResellerPanelActivity extends Activity {
     pickPlan.setText("Gói: " + labels.get(0));
     pickPlan.setAllCaps(false);
     pickPlan.setOnClickListener(v -> new AlertDialog.Builder(this)
-        .setTitle("Chọn gói kích hoạt (hoa hồng " + commPct + "%)")
+        .setTitle("Chọn gói")
         .setItems(labels.toArray(new String[0]), (d, which) -> {
           picked[0] = which;
           pickPlan.setText("Gói: " + labels.get(which));
@@ -301,10 +287,10 @@ public final class ResellerPanelActivity extends Activity {
     box.addView(noteEt);
 
     new AlertDialog.Builder(this)
-        .setTitle("Kích hoạt bản quyền cho khách")
+        .setTitle("Kích hoạt tài khoản mới")
         .setView(box)
         .setNegativeButton("Hủy", null)
-        .setPositiveButton("Kích hoạt ngay", (d, w) -> {
+        .setPositiveButton("Kích hoạt", (d, w) -> {
           String cust = custEt.getText().toString().trim().toLowerCase(Locale.ROOT);
           if (cust.length() < 3) {
             setStatus("Tên đăng nhập của khách phải có ít nhất 3 ký tự.");
@@ -327,8 +313,7 @@ public final class ResellerPanelActivity extends Activity {
         if (!note.isEmpty()) payload.put("note", note);
         JSONObject res = requestJson(app, "POST", "/api/v1/reseller/activate", payload);
         String msg = "Đã kích hoạt " + res.optString("plan_label")
-            + " cho " + res.optString("customer")
-            + ". Số tiền ghi công nợ: " + money(res.optLong("net_due", 0L)) + ".";
+            + " cho " + res.optString("customer") + ".";
         runOnUiThread(() -> {
           if (destroyed) return;
           setStatus(msg);

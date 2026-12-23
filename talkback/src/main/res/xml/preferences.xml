@@ -70,6 +70,5 @@
       android:title="@string/title_pref_group_help_center" />
   <com.google.android.accessibility.talkback.licensing.AccountCenterEntryPreference
       android:key="pref_account_center"
-      android:title="Trung tâm tài khoản"
-      android:summary="Thẻ vai trò, hạn dùng, kích hoạt thành viên, công nợ và thông báo" />
+      android:title="Trung tâm tài khoản" />
 </PreferenceScreen>

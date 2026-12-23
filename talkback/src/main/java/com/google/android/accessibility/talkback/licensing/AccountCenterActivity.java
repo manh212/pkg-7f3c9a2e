@@ -91,14 +91,13 @@ public final class AccountCenterActivity extends Activity {
     body.removeAllViews();
     String deviceId = AccountSession.device(this);
     if (deviceId.isEmpty()) {
-      setStatus("Bạn chưa đăng nhập tài khoản Meridian.");
-      card("Hãy đăng nhập hoặc tạo tài khoản để xem thời hạn gói, thẻ vai trò và nhận thông báo từ máy chủ.");
-      button("Đăng nhập / Tạo tài khoản",
+      setStatus("Chưa đăng nhập");
+      button("Đăng nhập",
           () -> startActivity(new Intent(this, ActivationActivity.class)));
       return;
     }
 
-    setStatus("Đang đồng bộ quyền và hạn dùng từ máy chủ…");
+    setStatus("Đang tải…");
     Context app = getApplicationContext();
     worker.execute(() -> {
       try {
@@ -128,11 +127,10 @@ public final class AccountCenterActivity extends Activity {
         runOnUiThread(() -> {
           if (destroyed) return;
           body.removeAllViews();
-          setStatus("Lỗi đồng bộ quyền: " + msg);
+          setStatus(msg);
           cardColored("Tài khoản: " + AccountSession.username(this)
-              + "\nTrạng thái gói: " + AccountSession.licenseSummary(this)
-              + "\nKhông tải được thẻ vai trò: " + msg, "#FEE2E2", "#FCA5A5");
-          button("Thử kiểm tra lại", this::loadCenter);
+              + "\n" + AccountSession.licenseSummary(this), "#FEE2E2", "#FCA5A5");
+          button("Thử lại", this::loadCenter);
           button("Đăng xuất", this::confirmLogout);
         });
       }
@@ -143,28 +141,12 @@ public final class AccountCenterActivity extends Activity {
     body.removeAllViews();
     String username = AccountSession.username(this);
     String summary = AccountSession.licenseSummary(this);
-    String reason = AccountSession.inactiveReason(this);
-    String note;
-    if ("device_trial_used".equals(reason)) {
-      note = "Mỗi thiết bị chỉ được cấp 1 lượt dùng thử 15 ngày duy nhất. "
-          + "Tài khoản mới tạo trên máy đã dùng thử sẽ ở trạng thái chưa kích hoạt cho đến khi được kích hoạt bản quyền.";
-    } else if ("locked".equals(reason)) {
-      note = "Tài khoản này đang bị khóa. Hãy liên hệ quản trị viên hoặc nhà phát triển để được kiểm tra.";
-    } else if ("device_unlinked".equals(reason)) {
-      note = "Thiết bị này đã bị gỡ liên kết khỏi tài khoản (có thể do đăng nhập vượt số máy cho phép). Hãy đăng xuất và đăng nhập lại.";
-    } else if ("expired_trial".equals(reason) || "expired_paid".equals(reason)) {
-      note = "Gói của tài khoản này đã hết hạn. Hãy gia hạn hoặc liên hệ quản trị viên để kích hoạt lại.";
-    } else {
-      note = "Tài khoản chưa có gói bản quyền đang hoạt động. Liên hệ quản trị viên hoặc nhà phát triển để kích hoạt gói.";
-    }
     setStatus(summary);
     cardColored(
         "Tài khoản: " + (username.isEmpty() ? "(chưa rõ)" : username)
-            + "\nThẻ vai trò: Thành viên (chưa kích hoạt)"
-            + "\nTrạng thái gói: " + summary
-            + "\n\n" + note,
+            + "\n" + summary,
         "#FEF3C7", "#F59E0B");
-    button("Kiểm tra lại trạng thái", this::loadCenter);
+    button("Kiểm tra lại", this::loadCenter);
     button("Đăng xuất", this::confirmLogout);
   }
 
@@ -180,63 +162,45 @@ public final class AccountCenterActivity extends Activity {
     boolean canModerate = caps != null && caps.optBoolean("forum_moderate", false);
     boolean isDev = caps != null && caps.optBoolean("developer_console", false);
 
-    setStatus("Đã xác thực: " + username + " · " + roleLabel);
+    setStatus(username + " · " + roleLabel);
 
-    String summary = "Tên đăng nhập: " + username
-        + "\nThẻ vai trò: " + roleLabel + (suspended ? " (Đang tạm khóa quyền CTV)" : "")
-        + "\nTrạng thái gói: " + AccountSession.licenseSummary(this);
-    if (sum != null) {
-      long due = sum.optLong("unsettled_due", 0L);
-      int pending = sum.optInt("unsettled_count", 0);
-      int comm = sum.optInt("commission_pct", 20);
-      summary += "\nĐơn chờ xác nhận: " + pending
-          + " | Đối soát: " + money(due)
-          + "\nHoa hồng: " + comm + "%";
-    }
+    String summary = "Tài khoản: " + username
+        + "\nVai trò: " + roleLabel + (suspended ? " (Tạm khóa)" : "")
+        + "\n" + AccountSession.licenseSummary(this);
     card(summary);
 
-    if (canStoreDev && !canResell) {
-      heading("Nhà phát triển kho");
-      card("Quyền tải APK và chỉnh sửa ứng dụng trên kho sẽ được mở ở bản cập nhật tiếp theo.");
-    }
-
     if (canResell) {
-      heading("Kích hoạt & Đối soát");
-      button("Kích hoạt thành viên mới", () -> {
+      heading("Kích hoạt tài khoản");
+      button("Kích hoạt tài khoản mới", () -> {
         Intent i = new Intent(this, ResellerPanelActivity.class);
         i.putExtra(ResellerPanelActivity.EXTRA_AUTO_ACTIVATE, true);
         startActivity(i);
       });
-      button("Xem sổ đơn & công nợ của tôi",
+      button("Lịch sử kích hoạt",
           () -> startActivity(new Intent(this, ResellerPanelActivity.class)));
     }
 
     if (canSupport || canModerate) {
-      heading("Điều hành & Hỗ trợ");
+      heading("Hỗ trợ");
       if (canSupport) {
-        button("Hàng đợi hỗ trợ khách hàng",
+        button("Hỗ trợ",
             () -> startActivity(new Intent(this, SupportActivity.class)));
       }
       if (canModerate) {
-        button("Quản lý diễn đàn cộng đồng",
+        button("Diễn đàn",
             () -> startActivity(new Intent(this, ForumActivity.class)));
-        button("Tin nhắn quản trị & nhà phát triển",
+        button("Tin nhắn quản trị",
             () -> startActivity(new Intent(this, OwnerChatActivity.class)));
       }
     }
 
-    if (isDev) {
-      heading("Nhà phát triển");
-      card("Để gán thẻ vai trò, chốt sổ (Xác nhận tất cả / riêng lẻ), thu hồi đơn hoặc cấu hình hệ thống, hãy mở ứng dụng Meridian Manager 1.4.0.");
-    }
-
-    heading("Tài khoản & Thông báo");
-    button("Kiểm tra thông báo mới từ máy chủ", () -> {
-      setStatus("Đang kiểm tra thông báo từ máy chủ…");
+    heading("Tài khoản");
+    button("Kiểm tra thông báo", () -> {
+      setStatus("Đang kiểm tra…");
       RoleNotifications.checkAsync(getApplicationContext(), true);
       loadCenter();
     });
-    button("Làm mới trạng thái & thẻ vai trò", this::loadCenter);
+    button("Làm mới", this::loadCenter);
     button("Đăng xuất", this::confirmLogout);
   }
 

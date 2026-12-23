@@ -484,4 +484,71 @@ object TimerPermissionChecks {
       .setOnDismissListener { onDone() }
       .show()
   }
+
+  fun basicRuntimePermissions(context: Context): Array<String> {
+    val needed = ArrayList<String>()
+    if (hasMicrophone(context)) {
+      needed.add(Manifest.permission.RECORD_AUDIO)
+    }
+    if (hasTelephony(context)) {
+      needed.add(Manifest.permission.READ_PHONE_STATE)
+      needed.add(Manifest.permission.READ_CONTACTS)
+      needed.add(Manifest.permission.READ_CALL_LOG)
+      needed.add(Manifest.permission.CALL_PHONE)
+    }
+    if (hasCamera(context)) {
+      needed.add(Manifest.permission.CAMERA)
+    }
+    needed.add(Manifest.permission.ACCESS_FINE_LOCATION)
+    needed.add(Manifest.permission.ACCESS_COARSE_LOCATION)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+      needed.add(Manifest.permission.BLUETOOTH_CONNECT)
+    }
+    return needed.toTypedArray()
+  }
+
+  fun basicRuntimeStatus(context: Context): Status {
+    if (hasMicrophone(context) && microphoneStatus(context) != Status.GRANTED) return Status.MISSING
+    if (hasTelephony(context)) {
+      if (phoneStateStatus(context) != Status.GRANTED) return Status.MISSING
+      if (
+        ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) !=
+          PackageManager.PERMISSION_GRANTED
+      ) {
+        return Status.MISSING
+      }
+      if (
+        ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALL_LOG) !=
+          PackageManager.PERMISSION_GRANTED
+      ) {
+        return Status.MISSING
+      }
+      if (callStatus(context) != Status.GRANTED) return Status.MISSING
+    }
+    if (hasCamera(context) && cameraStatus(context) != Status.GRANTED) return Status.MISSING
+    if (locationStatus(context) != Status.GRANTED) return Status.MISSING
+    if (bluetoothStatus(context) != Status.GRANTED) return Status.MISSING
+    return Status.GRANTED
+  }
+
+  fun requestBasicRuntimePermissions(context: Context) {
+    val missing = ArrayList<String>()
+    for (perm in basicRuntimePermissions(context)) {
+      if (
+        perm == Manifest.permission.ACCESS_FINE_LOCATION ||
+          perm == Manifest.permission.ACCESS_COARSE_LOCATION
+      ) {
+        if (locationStatus(context) != Status.GRANTED) {
+          missing.add(perm)
+        }
+      } else if (
+        ContextCompat.checkSelfPermission(context, perm) != PackageManager.PERMISSION_GRANTED
+      ) {
+        missing.add(perm)
+      }
+    }
+    if (missing.isNotEmpty()) {
+      PermissionUtils.requestPermissions(context, *missing.toTypedArray())
+    }
+  }
 }

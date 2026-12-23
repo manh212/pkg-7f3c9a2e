@@ -650,4 +650,8 @@
     <string name="countdown_ringing_snooze_minutes">Báo lại %1$d phút</string>
     <string name="countdown_ringing_notification_access">Cho phép thông báo báo thức nổi</string>
     <string name="countdown_ringing_fullscreen_access">Cho phép báo thức toàn màn hình</string>
+  <string name="timer_setup_basic_permissions_title">Các quyền cơ bản</string>
+  <string name="timer_setup_basic_permissions_granted">Đã cấp</string>
+  <string name="timer_setup_basic_permissions_missing">Chưa cấp</string>
+  <string name="timer_setup_basic_permissions_open">Cấp các quyền cơ bản</string>
 </resources>

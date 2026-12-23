@@ -69,12 +69,9 @@ final class RoleNotifications {
       int prevCount = p.getInt("debt_count", -1);
       long prevDue = p.getLong("debt_due", -1L);
       if (!prevDebtState.isEmpty() && !prevDebtState.equals(debtState)) {
-        if (unsettledCount < prevCount || unsettledDue < prevDue) {
-          notify(app, NOTIF_DEBT, "Đã xác nhận đối soát",
-              "Hiện còn " + unsettledCount + " đơn chờ xác nhận (" + money(unsettledDue) + ").");
-        } else if (unsettledCount > prevCount) {
-          notify(app, NOTIF_DEBT, "Ghi nhận đơn kích hoạt mới",
-              "Bạn hiện có " + unsettledCount + " đơn chờ xác nhận (" + money(unsettledDue) + ").");
+        if (unsettledCount > prevCount) {
+          notify(app, NOTIF_DEBT, "Kích hoạt tài khoản mới",
+              "Đã ghi nhận " + unsettledCount + " tài khoản kích hoạt.");
         }
       }
       p.edit()

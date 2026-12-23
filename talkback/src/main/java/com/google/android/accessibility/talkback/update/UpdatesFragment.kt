@@ -35,7 +35,6 @@ class UpdatesFragment : TalkbackBaseFragment(R.xml.updates_preferences) {
       Preference(requireContext()).apply {
         key = "sandfly_license_activation"
         setTitle(R.string.title_sandfly_license_activation)
-        setSummary(R.string.summary_sandfly_license_activation)
         setOnPreferenceClickListener {
           startActivity(Intent(requireContext(), ActivationActivity::class.java))
           true

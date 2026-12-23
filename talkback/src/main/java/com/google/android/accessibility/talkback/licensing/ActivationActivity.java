@@ -163,7 +163,7 @@ public final class ActivationActivity extends Activity {
           roleBadge.setText("Thẻ vai trò: " + label);
           roleBadge.setVisibility(View.VISIBLE);
           if (resellerBtn == null) {
-            resellerBtn = button("Mở Trung tâm tài khoản", v -> startActivity(new Intent(this, AccountCenterActivity.class)));
+            resellerBtn = button("Trung tâm tài khoản", v -> startActivity(new Intent(this, AccountCenterActivity.class)));
           }
           resellerBtn.setVisibility(View.VISIBLE);
         });
@@ -178,7 +178,7 @@ public final class ActivationActivity extends Activity {
           roleBadge.setText("Không tải được thẻ vai trò: " + err);
           roleBadge.setVisibility(View.VISIBLE);
           if (resellerBtn == null) {
-            resellerBtn = button("Mở Trung tâm tài khoản", v -> startActivity(new Intent(this, AccountCenterActivity.class)));
+            resellerBtn = button("Trung tâm tài khoản", v -> startActivity(new Intent(this, AccountCenterActivity.class)));
           }
           resellerBtn.setVisibility(View.VISIBLE);
         });

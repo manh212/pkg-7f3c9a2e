@@ -30,10 +30,7 @@ import androidx.preference.Preference
 import androidx.preference.PreferenceGroup
 import androidx.preference.PreferenceViewHolder
 import com.google.android.accessibility.talkback.R
-import com.google.android.accessibility.talkback.calls.CallLimitController
-import com.google.android.accessibility.talkback.calls.CallPermissions
 import com.google.android.accessibility.talkback.notifications.TimerPermissionChecks.Status
-import com.google.android.accessibility.talkback.shizuku.ShizukuGrants
 import com.google.android.accessibility.talkback.timer.TimerKeepAliveService
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 import java.util.Locale
@@ -128,53 +125,17 @@ class InitialSetupFragment : NotificationCodeFragment(R.string.timer_setup_title
         steps.size,
         getString(statusText(status)),
       ),
-      if (status == Status.UNKNOWN) null else getString(detailText(current, status)),
     )
-    if (current.title == R.string.timer_setup_battery_title && isXiaomiFamily()) {
-      category.information(
-        getString(R.string.timer_setup_xiaomi_title),
-        getString(R.string.timer_setup_xiaomi_unverified),
-      )
-    }
-    if (current.title == R.string.timer_setup_autostart_title) {
-      category.information(
-        getString(R.string.timer_setup_autostart_title),
-        getString(R.string.timer_setup_autostart_missing),
-      )
-    }
     if (status != Status.GRANTED) {
       category.action(getString(current.openLabel)) {
         flow.tapOpen()
-        if (current.title == R.string.call_permission_manage_title) {
-          CallPermissions.requestManagement(context) {
-            if (isAdded) {
-              flow.completeOpen(steps.size)
-              rebuild()
-            }
-          }
-        } else if (
-          current.title == R.string.timer_setup_dump_title ||
-            current.title == R.string.timer_setup_secure_title
-        ) {
-          TimerPermissionChecks.requestShizukuGrant(
-            context,
-            current.title,
-            if (current.title == R.string.timer_setup_dump_title) {
-              ShizukuGrants.Grant.DUMP
-            } else {
-              ShizukuGrants.Grant.WRITE_SECURE_SETTINGS
-            },
-          ) {
-            if (isAdded) {
-              flow.completeOpen(steps.size)
-              rebuild()
-            }
-          }
-        } else if (current.title == R.string.timer_setup_keep_alive_title) {
+        if (current.title == R.string.timer_setup_keep_alive_title) {
           current.open(context)
           flow.completeOpen(steps.size)
           rebuild()
-        } else current.open(context)
+        } else {
+          current.open(context)
+        }
       }
     }
     if (current.title == R.string.timer_setup_keep_alive_title && status == Status.GRANTED) {
@@ -371,9 +332,6 @@ class InitialSetupFragment : NotificationCodeFragment(R.string.timer_setup_title
       Status.UNKNOWN -> R.string.timer_setup_status_unknown
     }
 
-  private fun detailText(step: Step, status: Status): Int =
-    if (status == Status.GRANTED) step.grantedText else step.missingText
-
   private fun isXiaomiFamily(): Boolean =
     Build.MANUFACTURER.lowercase(Locale.ROOT).trim() in setOf("xiaomi", "redmi", "poco")
 
@@ -435,152 +393,12 @@ class InitialSetupFragment : NotificationCodeFragment(R.string.timer_setup_title
         unverifiable = true,
       ),
       Step(
-        R.string.timer_setup_exact_alarm_title,
-        R.string.timer_setup_exact_alarm_granted,
-        R.string.timer_setup_exact_alarm_missing,
-        R.string.timer_setup_exact_alarm_open,
-        { TimerPermissionChecks.exactAlarmStatus(it) },
-        { TimerPermissionChecks.openExactAlarmSettings(it) },
-        { Build.VERSION.SDK_INT >= Build.VERSION_CODES.S },
-      ),
-      Step(
-        R.string.timer_setup_keep_alive_title,
-        R.string.timer_setup_keep_alive_granted,
-        R.string.timer_setup_keep_alive_missing,
-        R.string.timer_setup_keep_alive_open,
-        { if (TimerKeepAliveService.allowed(it)) Status.GRANTED else Status.MISSING },
-        { TimerKeepAliveService.setAllowed(it, true) },
-      ),
-      Step(
-        R.string.timer_setup_microphone_title,
-        R.string.timer_setup_microphone_granted,
-        R.string.timer_setup_microphone_missing,
-        R.string.timer_setup_microphone_open,
-        { TimerPermissionChecks.microphoneStatus(it) },
-        { TimerPermissionChecks.requestMicrophone(it) },
-        { TimerPermissionChecks.hasMicrophone(it) },
-      ),
-      Step(
-        R.string.timer_setup_phone_title,
-        R.string.timer_setup_phone_granted,
-        R.string.timer_setup_phone_missing,
-        R.string.timer_setup_phone_open,
-        { TimerPermissionChecks.phoneStateStatus(it) },
-        { TimerPermissionChecks.requestPhoneState(it) },
-        { TimerPermissionChecks.hasTelephony(it) },
-      ),
-      Step(
-        R.string.call_permission_contacts_title,
-        R.string.call_permission_contacts_granted,
-        R.string.call_permission_contacts_missing,
-        R.string.call_permission_contacts_open,
-        { CallPermissions.contactsStatus(it) },
-        { CallPermissions.requestContacts(it) },
-        { TimerPermissionChecks.hasTelephony(it) },
-      ),
-      Step(
-        R.string.call_permission_log_title,
-        R.string.call_permission_log_granted,
-        R.string.call_permission_log_missing,
-        R.string.call_permission_log_open,
-        { CallPermissions.logStatus(it) },
-        { CallPermissions.requestLog(it) },
-        { TimerPermissionChecks.hasTelephony(it) },
-      ),
-      Step(
-        R.string.call_permission_legacy_title,
-        R.string.call_permission_legacy_granted,
-        R.string.call_permission_legacy_missing,
-        R.string.call_permission_legacy_open,
-        { CallPermissions.legacyStatus(it) },
-        { CallPermissions.requestLegacy(it) },
-        { TimerPermissionChecks.hasTelephony(it) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
-          !CallLimitController.hasManagedAccess(it) },
-      ),
-      Step(
-        R.string.call_permission_manage_title,
-        R.string.call_permission_manage_granted,
-        R.string.call_permission_manage_missing,
-        R.string.call_permission_manage_open,
-        { CallPermissions.managementStatus(it) },
-        {},
-        { TimerPermissionChecks.hasTelephony(it) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S },
-        automatic = false,
-      ),
-      Step(
-        R.string.timer_setup_access_title,
-        R.string.timer_setup_access_granted,
-        R.string.timer_setup_access_missing,
-        R.string.timer_setup_access_open,
-        { TimerPermissionChecks.notificationAccessStatus(it) },
-        { NotificationXmlFragment.openAccessSettings(it) },
-      ),
-      Step(
         R.string.timer_setup_notifications_title,
         R.string.timer_setup_notifications_granted,
         R.string.timer_setup_notifications_missing,
         R.string.timer_setup_notifications_open,
         { TimerPermissionChecks.appNotificationsStatus(it) },
         { TimerPermissionChecks.openAppNotificationSettings(it) },
-      ),
-      Step(
-        R.string.timer_setup_dnd_title,
-        R.string.timer_setup_dnd_granted,
-        R.string.timer_setup_dnd_missing,
-        R.string.timer_setup_dnd_open,
-        { TimerPermissionChecks.notificationPolicyStatus(it) },
-        { TimerPermissionChecks.openNotificationPolicySettings(it) },
-        { Build.VERSION.SDK_INT >= Build.VERSION_CODES.M },
-      ),
-      Step(
-        R.string.timer_setup_install_title,
-        R.string.timer_setup_install_granted,
-        R.string.timer_setup_install_missing,
-        R.string.timer_setup_install_open,
-        { TimerPermissionChecks.installStatus(it) },
-        { TimerPermissionChecks.openInstallSettings(it) },
-      ),
-      Step(
-        R.string.timer_setup_brightness_title,
-        R.string.timer_setup_brightness_granted,
-        R.string.timer_setup_brightness_missing,
-        R.string.timer_setup_brightness_open,
-        { TimerPermissionChecks.brightnessStatus(it) },
-        { TimerPermissionChecks.openBrightnessSettings(it) },
-      ),
-      Step(
-        R.string.timer_setup_camera_title,
-        R.string.timer_setup_camera_granted,
-        R.string.timer_setup_camera_missing,
-        R.string.timer_setup_camera_open,
-        { TimerPermissionChecks.cameraStatus(it) },
-        { TimerPermissionChecks.requestCamera(it) },
-        { TimerPermissionChecks.hasCamera(it) },
-      ),
-      Step(
-        R.string.timer_setup_call_title,
-        R.string.timer_setup_call_granted,
-        R.string.timer_setup_call_missing,
-        R.string.timer_setup_call_open,
-        { TimerPermissionChecks.callStatus(it) },
-        { TimerPermissionChecks.requestCall(it) },
-      ),
-      Step(
-        R.string.timer_setup_location_title,
-        R.string.timer_setup_location_granted,
-        R.string.timer_setup_location_missing,
-        R.string.timer_setup_location_open,
-        { TimerPermissionChecks.locationStatus(it) },
-        { TimerPermissionChecks.requestLocation(it) },
-      ),
-      Step(
-        R.string.timer_setup_bluetooth_title,
-        R.string.timer_setup_bluetooth_granted,
-        R.string.timer_setup_bluetooth_missing,
-        R.string.timer_setup_bluetooth_open,
-        { TimerPermissionChecks.bluetoothStatus(it) },
-        { TimerPermissionChecks.requestBluetooth(it) },
-        { Build.VERSION.SDK_INT >= Build.VERSION_CODES.S },
       ),
       Step(
         R.string.timer_setup_overlay_title,
@@ -592,41 +410,20 @@ class InitialSetupFragment : NotificationCodeFragment(R.string.timer_setup_title
         { Build.VERSION.SDK_INT >= Build.VERSION_CODES.M },
       ),
       Step(
-        R.string.timer_setup_storage_title,
-        R.string.timer_setup_storage_granted,
-        R.string.timer_setup_storage_missing,
-        R.string.timer_setup_storage_open,
-        { TimerPermissionChecks.storageStatus(it) },
-        { TimerPermissionChecks.requestStorage(it) },
-        { Build.VERSION.SDK_INT < Build.VERSION_CODES.Q },
+        R.string.timer_setup_keep_alive_title,
+        R.string.timer_setup_keep_alive_granted,
+        R.string.timer_setup_keep_alive_missing,
+        R.string.timer_setup_keep_alive_open,
+        { if (TimerKeepAliveService.allowed(it)) Status.GRANTED else Status.MISSING },
+        { TimerKeepAliveService.setAllowed(it, true) },
       ),
       Step(
-        R.string.timer_setup_usage_title,
-        R.string.timer_setup_usage_granted,
-        R.string.timer_setup_usage_missing,
-        R.string.timer_setup_usage_open,
-        { TimerPermissionChecks.usageStatus(it) },
-        { TimerPermissionChecks.openUsageSettings(it) },
-      ),
-      Step(
-        R.string.timer_setup_dump_title,
-        R.string.timer_setup_dump_granted,
-        R.string.timer_setup_dump_missing,
-        R.string.timer_setup_dump_open,
-        { TimerPermissionChecks.dumpStatus(it) },
-        {},
-        { true },
-        automatic = false,
-      ),
-      Step(
-        R.string.timer_setup_secure_title,
-        R.string.timer_setup_secure_granted,
-        R.string.timer_setup_secure_missing,
-        R.string.timer_setup_secure_open,
-        { TimerPermissionChecks.secureSettingsStatus(it) },
-        {},
-        { true },
-        automatic = false,
+        R.string.timer_setup_basic_permissions_title,
+        R.string.timer_setup_basic_permissions_granted,
+        R.string.timer_setup_basic_permissions_missing,
+        R.string.timer_setup_basic_permissions_open,
+        { TimerPermissionChecks.basicRuntimeStatus(it) },
+        { TimerPermissionChecks.requestBasicRuntimePermissions(it) },
       ),
     )
 
