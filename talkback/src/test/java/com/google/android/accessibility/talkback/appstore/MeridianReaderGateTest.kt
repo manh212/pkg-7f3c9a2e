@@ -21,7 +21,14 @@ class MeridianReaderGateTest {
   private val app = RuntimeEnvironment.getApplication()
   private val reader = "com.google.android.marvin.talkback.TalkBackService"
   private val own = ComponentName(app.packageName, reader).flattenToString()
-  private val optional = listOf("meridian_instrumental", "casio_calculator", "meridian_lyrics", "meridian_docbao", "meridian_radio")
+  private val optional = listOf(
+    "meridian_instrumental", "casio_calculator", "meridian_lyrics", "meridian_docbao",
+    "meridian_radio", "meridian_music", "vnspeak_tts", "any_future_app",
+  )
+  private val systemApps = listOf(
+    "meridian_sms", "meridian_phone", "meridian_launcher", "meridian_file_manager",
+    "meridian_recorder", "vietnamese_keyboard", "braille_keyboard",
+  )
 
   private fun setReaders(value: String?) {
     Settings.Secure.putString(app.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, value)
@@ -45,16 +52,17 @@ class MeridianReaderGateTest {
     assertFalse(MeridianReaderGate.isEnabled(app))
   }
 
-  @Test fun allStoreAppsRequireReaderWhenDisabled() {
+  @Test fun optionalStoreAppsRequireReaderButSystemAppsStayAvailableWhenDisabled() {
     setReaders("other.pkg/.Reader")
     for (id in optional) {
       assertFalse(id, MeridianReaderGate.canStart(app, id))
       assertTrue(id, MeridianReaderGate.closeOnDisable(id))
     }
-    for (id in listOf("meridian_sms", "meridian_phone", "meridian_launcher", "meridian_file_manager",
-        "meridian_recorder", "vnspeak_tts", "vietnamese_keyboard", "braille_keyboard", "any_future_app")) {
-      assertFalse(id, MeridianReaderGate.canStart(app, id))
-      assertTrue(id, MeridianReaderGate.closeOnDisable(id))
+    for (id in systemApps) {
+      assertTrue(id, MeridianReaderGate.canStart(app, id))
+      assertTrue(id, MeridianReaderGate.checkStart(app, id))
+      assertTrue(id, MeridianReaderGate.allowService(app, id, null))
+      assertFalse(id, MeridianReaderGate.closeOnDisable(id))
     }
     assertEquals("Vui lòng bật trình đọc màn hình để sử dụng ứng dụng này.", MeridianReaderGate.DISABLED_MESSAGE)
   }

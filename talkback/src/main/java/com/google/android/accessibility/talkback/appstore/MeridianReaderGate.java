@@ -14,6 +14,7 @@ import android.widget.Toast;
 import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -24,6 +25,9 @@ public final class MeridianReaderGate {
   private static final String READER = "com.google.android.marvin.talkback.TalkBackService";
   private static final String SERVICES = Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES;
   private static final String RADIO = "meridian_radio";
+  private static final Set<String> SYSTEM_APPS =
+      Set.of("meridian_phone", "meridian_sms", "meridian_launcher", "meridian_file_manager",
+          "meridian_recorder", "vietnamese_keyboard", "braille_keyboard");
   private static final AtomicBoolean guardInstalled = new AtomicBoolean();
   private static final WeakHashMap<Activity, Runnable> activityWatches = new WeakHashMap<>();
 
@@ -148,7 +152,7 @@ public final class MeridianReaderGate {
   }
 
   static boolean restricted(String id) {
-    return id != null && !id.isEmpty();
+    return id != null && !id.isEmpty() && !SYSTEM_APPS.contains(id);
   }
 
   static boolean canStart(Context context, String id) {
@@ -168,7 +172,7 @@ public final class MeridianReaderGate {
   }
 
   static boolean closeOnDisable(String id) {
-    return id != null && !id.isEmpty();
+    return restricted(id);
   }
 
   static boolean canResume(Activity activity, String id) {
