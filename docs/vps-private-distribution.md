@@ -33,3 +33,26 @@ Do not delete repository history or disable old download paths prematurely.
 The old public commit-based CI planning baseline is no longer available
 after server v8. Missing baseline deliberately broadens test selection.
 A separate authenticated CI-only baseline can restore narrow selection.
+
+## Public development repository cleanup
+
+The owner keeps the Android source repository public for Actions capacity.
+The `kich-hoat` Build workflow does not upload the redundant
+`meridian-apk` archive. Its `apks` archive has a one-day expiry and is removed
+after successful, verified VPS publication; unsuccessful uploads retain the
+archive for diagnostics and recovery.
+
+After confirming an authenticated published VPS baseline, the historical
+cleanup job deletes only the old APK attachments from public `dev` and
+`v1.0` releases, plus obsolete `apks`, `meridian-apk` and plaintext R8 mapping
+artifacts from completed runs. Recent APK artifacts get a one-hour grace
+period. The bounded cleanup honors GitHub API rate limits and continues on
+subsequent trusted branch builds. It reports deleted and deferred counts.
+Source/relink companion assets, Git tags, source history, encrypted mappings,
+test plans and diagnostic reports remain intact. Cleanup is limited to the
+public host repository and does not modify the VPS, signing keys or either
+private repository.
+
+The public repository, historical commits, release records and external
+copies can still expose project identifiers; cleanup is not a mechanism
+for making public source confidential.

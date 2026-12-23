@@ -52,17 +52,22 @@ jobs:
       validation: ${{ steps.selection.outputs.validation }}
       shards: ${{ steps.selection.outputs.shards }}
       plan_artifact_id: ${{ steps.plan_artifact.outputs.artifact-id }}
+      vps_baseline_verified: ${{ steps.baseline.outputs.verified }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Read published dev baseline
+        id: baseline
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if [[ "$GITHUB_REF" == refs/heads/kich-hoat ]]; then
             python3 scripts/vps_ci.py baseline > "$RUNNER_TEMP/published-dev-name.txt"
+            if grep -Eq '^Development build [1-9][0-9]* \([a-f0-9]{40}\)$' "$RUNNER_TEMP/published-dev-name.txt"; then
+              echo 'verified=true' >> "$GITHUB_OUTPUT"
+            fi
           else
             gh release view dev --repo manh212/pkg-3b9e6f20 --json name --jq '.name' > "$RUNNER_TEMP/published-dev-name.txt" 2>/dev/null || : > "$RUNNER_TEMP/published-dev-name.txt"
           fi
@@ -576,9 +581,11 @@ jobs:
           done
 
       - uses: actions/upload-artifact@v7
+        if: github.ref != 'refs/heads/kich-hoat'
         with:
           name: meridian-apk
           path: build/outputs/meridian-apks/*.apk
+          retention-days: 1
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v7
@@ -810,6 +817,28 @@ jobs:
           path: gradle-log-tail-lint.txt
           if-no-files-found: ignore
 
+  purge-public-installers:
+    needs: plan
+    if: github.ref == 'refs/heads/kich-hoat' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && needs.plan.outputs.vps_baseline_verified == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: write
+      actions: write
+    concurrency:
+      group: public-installer-cleanup
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Remove obsolete public APK and mapping artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VPS_BASELINE_VERIFIED: ${{ needs.plan.outputs.vps_baseline_verified }}
+        run: python3 scripts/purge_public_installers.py history
+
   publish-vps:
     needs: [plan, tests, build, lint]
     if: always() && github.ref == 'refs/heads/kich-hoat' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && needs.build.outputs.vps_ready == 'true' && needs.build.result == 'success' && needs.tests.result == 'success' && needs.lint.result == 'success'
@@ -858,6 +887,25 @@ jobs:
             cp "$input/catalog-sha256.txt" "$dir/catalog-sha256.txt"
           fi
           python3 scripts/vps_ci.py host "$dir" "$version"
+
+  purge-published-apk:
+    needs: [build, publish-vps]
+    if: github.ref == 'refs/heads/kich-hoat' && needs.publish-vps.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Remove APK archive after verified VPS publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISHED_ARTIFACT_ID: ${{ needs.build.outputs.apk_artifact_id }}
+        run: python3 scripts/purge_public_installers.py published
 
   publish:
     needs: [plan, tests, build]
