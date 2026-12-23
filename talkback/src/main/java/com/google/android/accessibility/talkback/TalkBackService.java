@@ -17,7 +17,9 @@
 package com.google.android.accessibility.talkback;
 
 import static android.accessibilityservice.AccessibilityServiceInfo.FLAG_SERVICE_HANDLES_DOUBLE_TAP;
+import static com.google.android.accessibility.talkback.Feedback.Focus.Action.CACHE;
 import static com.google.android.accessibility.talkback.Feedback.Focus.Action.RENEW_ENSURE_FOCUS;
+import static com.google.android.accessibility.talkback.Feedback.Focus.Action.RESTORE_ON_NEXT_WINDOW;
 import static com.google.android.accessibility.talkback.Feedback.PassThroughMode.Action.DISABLE_PASSTHROUGH;
 import static com.google.android.accessibility.talkback.Feedback.Speech.Action.INVALIDATE_FREQUENT_CONTENT_CHANGE_CACHE;
 import static com.google.android.accessibility.talkback.TalkBackExitController.TalkBackMistriggeringRecoveryType.TYPE_ACCESSIBILITY_SHORTCUT;
@@ -2572,20 +2574,76 @@ public class TalkBackService extends AccessibilityServiceCompat
    * on a slider.
    */
   public boolean isSliderFocused() {
-    return Role.getRole(accessibilityFocusMonitor.getSupportedAdjustableNode())
-        == Role.ROLE_SEEK_CONTROL;
+    return getFocusedSliderNode() != null;
+  }
+
+  /**
+   * Returns the currently focused adjustable slider node, or {@code null} if accessibility focus
+   * is not on a slider.
+   */
+  @Nullable
+  public AccessibilityNodeInfoCompat getFocusedSliderNode() {
+    AccessibilityNodeInfoCompat node =
+        accessibilityFocusMonitor.getSupportedAdjustableNode();
+    return (node != null && Role.getRole(node) == Role.ROLE_SEEK_CONTROL) ? node : null;
+  }
+
+  /**
+   * Caches the current accessibility focus (or {@code fallbackNode} if focus is unavailable) so
+   * TalkBack can restore focus to it after an overlay dialog dismisses.
+   */
+  public void cacheFocusForDialog(@Nullable AccessibilityNodeInfoCompat fallbackNode) {
+    AccessibilityNodeInfoCompat target =
+        accessibilityFocusMonitor.getAccessibilityFocus(/* useInputFocusIfEmpty= */ false);
+    if (target == null) {
+      target = fallbackNode;
+    }
+    if (target != null && pipeline != null) {
+      pipeline
+          .getFeedbackReturner()
+          .returnFeedback(EVENT_ID_UNTRACKED, Feedback.focus(CACHE).setTarget(target));
+    }
+  }
+
+  /**
+   * Instructs TalkBack to restore the cached accessibility focus on the next window transition
+   * (such as when an overlay dialog closes).
+   */
+  /** Immediately stops full-screen monitor and cancels any pending read batches. */
+  public void stopFullScreenMonitor() {
+    if (fullScreenMonitor != null) {
+      fullScreenMonitor.stop();
+    }
+  }
+
+  public void restoreFocusOnNextWindow() {
+    if (pipeline != null) {
+      pipeline
+          .getFeedbackReturner()
+          .returnFeedback(EVENT_ID_UNTRACKED, Feedback.focus(RESTORE_ON_NEXT_WINDOW));
+    }
   }
 
   /**
    * Sets the focused slider to the given percent of its range (0-100) and speaks the new
-   * percent. Values outside the range are clamped. Used by the slider-value dialog and by
-   * the hold-to-edge volume-key jump. The value is set with ACTION_SET_PROGRESS, the same
-   * mechanism the smart-context gestures use for sliders that do not expose scroll actions.
+   * percent. Values outside the range are clamped. Used by the hold-to-edge volume-key jump.
    */
   public void setSliderToPercent(int percent) {
-    AccessibilityNodeInfoCompat node =
-        accessibilityFocusMonitor.getSupportedAdjustableNode();
-    if (node == null || Role.getRole(node) != Role.ROLE_SEEK_CONTROL) {
+    setSliderToPercent(getFocusedSliderNode(), percent);
+  }
+
+  /**
+   * Sets the specified slider {@code node} to the given percent of its range (0-100) and speaks
+   * the new percent. Values outside the range are clamped. Used by the slider-value dialog (which
+   * captures the slider node before opening so focus shifting to the dialog does not lose it) and
+   * by {@link #setSliderToPercent(int)}.
+   */
+  public void setSliderToPercent(@Nullable AccessibilityNodeInfoCompat node, int percent) {
+    if (node == null) {
+      return;
+    }
+    node.refresh();
+    if (Role.getRole(node) != Role.ROLE_SEEK_CONTROL) {
       return;
     }
     AccessibilityNodeInfoCompat.RangeInfoCompat range = node.getRangeInfo();
@@ -2656,10 +2714,11 @@ public class TalkBackService extends AccessibilityServiceCompat
       keyVolume.noteTouchAccessibilityAdjusted(nowMs);
       stream = AudioManager.STREAM_ACCESSIBILITY;
     } else {
+      boolean accessibilitySpeaking = speechController != null && speechController.isSpeaking();
       stream =
           keyVolume.resolveContextualStreamSticky(
               AudioManager.STREAM_MUSIC,
-              /* accessibilitySpeaking= */ false,
+              accessibilitySpeaking,
               nowMs);
     }
     if (stream == AudioManager.USE_DEFAULT_STREAM_TYPE) {
@@ -2668,7 +2727,19 @@ public class TalkBackService extends AccessibilityServiceCompat
       return;
     }
     boolean announce = canAnnounceVolumeChange();
-    changeContextualVolume(audioManager, stream, increase);
+    boolean adjusted = changeContextualVolume(audioManager, stream, increase);
+    if (!adjusted) {
+      if (announce && canAnnounceVolumeChange()) {
+        pipeline
+            .getFeedbackReturner()
+            .returnFeedback(
+                EVENT_ID_UNTRACKED,
+                Feedback.speech(
+                    getString(R.string.stream_volume_needs_access),
+                    VolumeFeedback.speakOptions()));
+      }
+      return;
+    }
     if (!announce || !canAnnounceVolumeChange()) {
       return;
     }
@@ -2685,19 +2756,23 @@ public class TalkBackService extends AccessibilityServiceCompat
             VolumeFeedback.speakOptions()));
   }
 
-  private void changeContextualVolume(AudioManager audioManager, int stream, boolean increase) {
+  private boolean changeContextualVolume(AudioManager audioManager, int stream, boolean increase) {
     LogUtils.d(TAG, "Contextual volume stream=%d increase=%b", stream, increase);
     prepareVolumeAdjustment(stream);
     ignoreSelfVolumeChange(stream);
-    AudioManagerCompatUtils.adjustStreamVolume(
-        audioManager,
-        stream,
-        increase ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER,
-        0,
-        getClass().getName());
+    try {
+      audioManager.adjustStreamVolume(
+          stream,
+          increase ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER,
+          0);
+    } catch (SecurityException e) {
+      LogUtils.w(TAG, "Contextual volume adjustment blocked by DND for stream=%d", stream);
+      return false;
+    }
     if (stream == AudioManager.STREAM_ACCESSIBILITY && volumeMonitor != null) {
       volumeMonitor.storeAccessibilityStreamVolume();
     }
+    return true;
   }
 
   @Override

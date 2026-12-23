@@ -166,10 +166,6 @@ class SubtitleController internal constructor(
       return
     }
     if (active) { stop(true); return }
-    if (!canUseFeature("ocr")) {
-      announce("Giấy phép hiện tại không có tính năng nhận dạng chữ OCR.")
-      return
-    }
     if (closed) return
     if (SubtitleSettings.engine(prefs) == SubtitleSettings.LIVE_ENGINE) {
       if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
@@ -190,6 +186,10 @@ class SubtitleController internal constructor(
         LogUtils.w(TAG, "Consent Activity failed: %s", e.message)
         announce("Không mở được yêu cầu cấp quyền đọc phụ đề.")
       }
+      return
+    }
+    if (!canUseFeature("ocr")) {
+      announce("Giấy phép hiện tại không có tính năng nhận dạng chữ OCR.")
       return
     }
     ocrEnabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && TesseractOcr.isDataDownloaded(service)

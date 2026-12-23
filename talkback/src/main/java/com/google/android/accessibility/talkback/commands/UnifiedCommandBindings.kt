@@ -201,6 +201,16 @@ object UnifiedCommandBindings {
         R.bool.pref_show_context_menu_extra_hidden_default,
       ),
       BuiltinMenuMapping(
+        R.string.shortcut_value_speech_history,
+        R.string.pref_show_context_menu_speech_history_key,
+        R.bool.pref_show_context_menu_extra_default,
+      ),
+      BuiltinMenuMapping(
+        R.string.shortcut_value_favorites,
+        R.string.pref_show_context_menu_favorites_key,
+        R.bool.pref_show_context_menu_extra_default,
+      ),
+      BuiltinMenuMapping(
         R.string.shortcut_value_edit_spoken_text,
         R.string.pref_show_context_menu_edit_spoken_text_key,
         R.bool.pref_show_context_menu_extra_default,
@@ -280,6 +290,8 @@ object UnifiedCommandBindings {
       add("SELECT_NEXT_SELECTOR_GROUP")
       add("SELECT_PREVIOUS_SELECTOR_GROUP")
       add("CHECK_SPELLING_ALL")
+      add("WRITE_READING_CONTROL")
+      add("WRITE_APP_NAME")
 
       // Redundant or unintuitive reading-control next/previous pairs
       // (keeps CHANGE_BRIGHTNESS and SWITCH_TTS_ENGINE)

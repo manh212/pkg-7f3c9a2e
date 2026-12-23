@@ -1,6 +1,7 @@
 package com.google.android.accessibility.talkback.gesture
 
 import android.accessibilityservice.AccessibilityService
+import com.google.android.accessibility.talkback.TalkBackService
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -63,7 +64,9 @@ object ExtendedGestureActions {
       .setView(listView)
       .setNegativeButton(android.R.string.cancel, null)
       .create()
+    var launched = false
     listView.onItemClickListener = AdapterView.OnItemClickListener { _, _, position, _ ->
+      launched = true
       dialog.dismiss()
       launchUrl(service, links[position].url, speak)
     }
@@ -73,7 +76,20 @@ object ExtendedGestureActions {
       dialog.dismiss()
       true
     }
-    return showOverlayDialog(dialog)
+    val talkBack = service as? TalkBackService
+    talkBack?.cacheFocusForDialog(focus)
+    talkBack?.registerDialog(dialog, /* hasEditText= */ false)
+    dialog.setOnDismissListener {
+      talkBack?.unregisterDialog(dialog)
+      if (!launched) {
+        talkBack?.restoreFocusOnNextWindow()
+      }
+    }
+    val shown = showOverlayDialog(dialog)
+    if (!shown) {
+      talkBack?.unregisterDialog(dialog)
+    }
+    return shown
   }
 
   @JvmStatic

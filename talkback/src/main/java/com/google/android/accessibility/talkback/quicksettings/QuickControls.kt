@@ -160,7 +160,7 @@ class QuickControls(private val context: Context) {
       1
     } else {
       runCatching {
-          camera.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL)
+          camera?.getCameraCharacteristics(id)?.get(CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL)
         }
         .getOrNull() ?: 1
     }
@@ -168,6 +168,7 @@ class QuickControls(private val context: Context) {
 
   /** The flashlight's state, which Android reports only to a torch callback. */
   private var torchOn: Boolean? = null
+  private val pendingTorchCallbacks = mutableListOf<(Boolean) -> Unit>()
 
   /**
    * Whether the microphone and camera are blocked, by sensor, which only a dump shows, so the
@@ -213,6 +214,11 @@ class QuickControls(private val context: Context) {
       override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
         if (cameraId == torchCamera) {
           torchOn = enabled
+          if (pendingTorchCallbacks.isNotEmpty()) {
+            val callbacks = pendingTorchCallbacks.toList()
+            pendingTorchCallbacks.clear()
+            callbacks.forEach { it(enabled) }
+          }
           onChange?.invoke()
         }
       }
@@ -276,9 +282,9 @@ class QuickControls(private val context: Context) {
     resolver.registerContentObserver(Settings.Global.CONTENT_URI, true, observer)
     resolver.registerContentObserver(Settings.Secure.CONTENT_URI, true, observer)
     if (torchCamera != null) {
-      camera.registerTorchCallback(torchCallback, handler)
+      camera?.registerTorchCallback(torchCallback, handler)
     }
-    audio.registerAudioDeviceCallback(audioDevices, handler)
+    audio?.registerAudioDeviceCallback(audioDevices, handler)
     readShellState { onChange() }
     try {
       mediaSessions?.addOnActiveSessionsChangedListener(sessionsListener, listenerComponent, handler)
@@ -292,9 +298,9 @@ class QuickControls(private val context: Context) {
     runCatching { context.unregisterReceiver(receiver) }
     context.contentResolver.unregisterContentObserver(observer)
     if (torchCamera != null) {
-      camera.unregisterTorchCallback(torchCallback)
+      camera?.unregisterTorchCallback(torchCallback)
     }
-    audio.unregisterAudioDeviceCallback(audioDevices)
+    audio?.unregisterAudioDeviceCallback(audioDevices)
     mediaSessions?.removeOnActiveSessionsChangedListener(sessionsListener)
     mediaController?.unregisterCallback(mediaCallback)
     mediaController = null
@@ -354,9 +360,12 @@ class QuickControls(private val context: Context) {
           }
         QuickControl.AIRPLANE_MODE -> global(Settings.Global.AIRPLANE_MODE_ON) == 1
         QuickControl.DO_NOT_DISTURB ->
-          notifications.currentInterruptionFilter.let {
-            it != NotificationManager.INTERRUPTION_FILTER_ALL &&
-              it != NotificationManager.INTERRUPTION_FILTER_UNKNOWN
+          notifications?.currentInterruptionFilter?.let { filter ->
+            if (filter == NotificationManager.INTERRUPTION_FILTER_UNKNOWN) {
+              null
+            } else {
+              filter != NotificationManager.INTERRUPTION_FILTER_ALL
+            }
           }
         QuickControl.FLASHLIGHT -> torchOn
         QuickControl.LOCATION ->
@@ -367,7 +376,7 @@ class QuickControls(private val context: Context) {
             Settings.Secure.getInt(context.contentResolver, Settings.Secure.LOCATION_MODE, 0) != 0
           }
         QuickControl.AUTO_ROTATE -> system(Settings.System.ACCELEROMETER_ROTATION) == 1
-        QuickControl.BATTERY_SAVER -> power.isPowerSaveMode
+        QuickControl.BATTERY_SAVER -> power?.isPowerSaveMode
         QuickControl.DARK_THEME ->
           (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
@@ -390,15 +399,62 @@ class QuickControls(private val context: Context) {
     }
 
   /**
+   * Resolves the flashlight's current state, waiting briefly for the initial [CameraManager.TorchCallback]
+   * after [start] if needed. Calls [onReady] on the main thread with the state (or null if unavailable).
+   */
+  fun ensureTorchState(onReady: (Boolean?) -> Unit) {
+    if (torchCamera == null || camera == null) {
+      onReady(null)
+      return
+    }
+    val current = torchOn
+    if (current != null) {
+      onReady(current)
+      return
+    }
+    var invoked = false
+    val wrapped: (Boolean) -> Unit = { state ->
+      if (!invoked) {
+        invoked = true
+        onReady(state)
+      }
+    }
+    pendingTorchCallbacks.add(wrapped)
+    handler.postDelayed(
+      {
+        if (!invoked) {
+          invoked = true
+          pendingTorchCallbacks.remove(wrapped)
+          onReady(torchOn ?: false)
+        }
+      },
+      400L,
+    )
+  }
+
+  /**
    * Turns a switch on or off. [onFailed] runs if a command that was started fails, after the
    * system's settings for the switch have opened instead.
    */
-  fun setSwitch(control: QuickControl, on: Boolean, onFailed: () -> Unit): Change {
+  fun setSwitch(control: QuickControl, on: Boolean, onFailed: () -> Unit): Change =
+    setSwitch(control, on, onSuccess = {}, onFailed = onFailed)
+
+  /**
+   * Turns a switch on or off, invoking [onSuccess] or [onFailed] when an asynchronous command or
+   * permission grant finishes.
+   */
+  fun setSwitch(
+    control: QuickControl,
+    on: Boolean,
+    onSuccess: () -> Unit,
+    onFailed: () -> Unit,
+  ): Change {
     when (control) {
       QuickControl.FLASHLIGHT -> {
         val id = torchCamera ?: return Change.FAILED
+        val manager = camera ?: return Change.FAILED
         return try {
-          camera.setTorchMode(id, on)
+          manager.setTorchMode(id, on)
           torchOn = on
           Change.DONE
         } catch (e: Exception) {
@@ -407,28 +463,41 @@ class QuickControls(private val context: Context) {
         }
       }
       QuickControl.DO_NOT_DISTURB -> {
-        if (!notifications.isNotificationPolicyAccessGranted) {
+        val manager = notifications ?: return Change.FAILED
+        if (!manager.isNotificationPolicyAccessGranted) {
           return open(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
         }
-        notifications.setInterruptionFilter(
+        manager.setInterruptionFilter(
           if (on) NotificationManager.INTERRUPTION_FILTER_PRIORITY
           else NotificationManager.INTERRUPTION_FILTER_ALL
         )
         return Change.DONE
       }
       QuickControl.AUTO_ROTATE ->
-        return writeSystem(Settings.System.ACCELEROMETER_ROTATION, if (on) 1 else 0, onFailed)
+        return writeSystem(
+          Settings.System.ACCELEROMETER_ROTATION,
+          if (on) 1 else 0,
+          onFailed = onFailed,
+          onSuccess = onSuccess,
+        )
       QuickControl.ADAPTIVE_BRIGHTNESS ->
         return writeSystem(
           Settings.System.SCREEN_BRIGHTNESS_MODE,
           if (on) Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC
           else Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL,
-          onFailed,
+          onFailed = onFailed,
+          onSuccess = onSuccess,
         )
       else -> {}
     }
     SECURE_SWITCHES[control]?.let { name ->
-      return writeSecure(name, if (on) 1 else 0, control, onFailed)
+      return writeSecure(
+        name,
+        if (on) 1 else 0,
+        control,
+        onFailed = onFailed,
+        onSuccess = onSuccess,
+      )
     }
     val command = COMMANDS[control] ?: return Change.FAILED
     if (!ShizukuGrants.isReady()) {
@@ -442,7 +511,9 @@ class QuickControls(private val context: Context) {
         ShizukuCommand.argument(on)
       }
     ShizukuShell.run(context, command, argument) { worked ->
-      if (!worked) {
+      if (worked) {
+        onSuccess()
+      } else {
         openSettings(control)
         onFailed()
       }
@@ -556,9 +627,10 @@ class QuickControls(private val context: Context) {
         )
       QuickControl.FLASHLIGHT_BRIGHTNESS -> {
         val id = torchCamera ?: return Change.FAILED
+        val manager = camera ?: return Change.FAILED
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return Change.FAILED
         try {
-          camera.turnOnTorchWithStrengthLevel(id, value.coerceIn(1, torchMaxLevel))
+          manager.turnOnTorchWithStrengthLevel(id, value.coerceIn(1, torchMaxLevel))
           Change.DONE
         } catch (e: Exception) {
           LogUtils.w(TAG, "Cannot change the flashlight brightness: %s", e)
@@ -580,8 +652,9 @@ class QuickControls(private val context: Context) {
   fun choice(control: QuickControl): ChoiceState? =
     when (control) {
       QuickControl.SOUND_MODE -> {
+        val ringerMode = audio?.ringerMode ?: return null
         val current =
-          SoundMode.entries.firstOrNull { it.ringerMode == audio.ringerMode } ?: SoundMode.SOUND
+          SoundMode.entries.firstOrNull { it.ringerMode == ringerMode } ?: SoundMode.SOUND
         ChoiceState(soundChoice(current), soundModes().map { soundChoice(it) })
       }
       QuickControl.SCREEN_TIMEOUT -> {
@@ -604,7 +677,8 @@ class QuickControls(private val context: Context) {
     when (control) {
       QuickControl.SOUND_MODE ->
         try {
-          audio.ringerMode = value
+          val manager = audio ?: return Change.FAILED
+          manager.ringerMode = value
           Change.DONE
         } catch (e: SecurityException) {
           LogUtils.w(TAG, "Cannot change the sound mode: %s", e)
@@ -624,7 +698,7 @@ class QuickControls(private val context: Context) {
       when (mode) {
         SoundMode.SOUND -> true
         SoundMode.VIBRATE -> context.getSystemService(Vibrator::class.java)?.hasVibrator() == true
-        SoundMode.MUTE -> notifications.isNotificationPolicyAccessGranted
+        SoundMode.MUTE -> notifications?.isNotificationPolicyAccessGranted == true
       }
     }
 
@@ -865,7 +939,12 @@ class QuickControls(private val context: Context) {
    * Writes a system setting, which needs the user to let Meridian modify system settings. Meridian
    * gives itself that through Shizuku when it can, and otherwise opens the system's screen for it.
    */
-  private fun writeSystem(name: String, value: Int, onFailed: () -> Unit): Change {
+  private fun writeSystem(
+    name: String,
+    value: Int,
+    onFailed: () -> Unit,
+    onSuccess: () -> Unit = {},
+  ): Change {
     if (Settings.System.canWrite(context)) {
       return if (putSystem(name, value)) Change.DONE else Change.FAILED
     }
@@ -875,7 +954,12 @@ class QuickControls(private val context: Context) {
       )
     }
     ShizukuGrants.request(context, ShizukuGrants.Grant.WRITE_SETTINGS) { granted ->
-      if (!granted || !putSystem(name, value)) {
+      if (granted && putSystem(name, value)) {
+        onSuccess()
+      } else {
+        open(
+          Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + context.packageName))
+        )
         onFailed()
       }
     }
@@ -919,7 +1003,13 @@ class QuickControls(private val context: Context) {
    * Writes a secure setting, which needs WRITE_SECURE_SETTINGS. Meridian grants itself that
    * through Shizuku when it can, and otherwise opens the system's settings for [control].
    */
-  private fun writeSecure(name: String, value: Int, control: QuickControl, onFailed: () -> Unit): Change {
+  private fun writeSecure(
+    name: String,
+    value: Int,
+    control: QuickControl,
+    onFailed: () -> Unit,
+    onSuccess: () -> Unit = {},
+  ): Change {
     if (ShizukuGrants.Grant.WRITE_SECURE_SETTINGS.isGranted(context)) {
       return if (putSecure(name, value)) Change.DONE else Change.FAILED
     }
@@ -927,7 +1017,10 @@ class QuickControls(private val context: Context) {
       return openSettings(control)
     }
     ShizukuGrants.request(context, ShizukuGrants.Grant.WRITE_SECURE_SETTINGS) { granted ->
-      if (!granted || !putSecure(name, value)) {
+      if (granted && putSecure(name, value)) {
+        onSuccess()
+      } else {
+        openSettings(control)
         onFailed()
       }
     }
@@ -942,10 +1035,12 @@ class QuickControls(private val context: Context) {
       false
     }
 
-  /** A secure setting, or null if Android doesn't let apps read it. */
+  /** A secure setting, or null if it is absent or Android doesn't let apps read it. */
   private fun secure(name: String): Int? =
     try {
-      Settings.Secure.getInt(context.contentResolver, name, 0)
+      Settings.Secure.getInt(context.contentResolver, name)
+    } catch (e: Settings.SettingNotFoundException) {
+      null
     } catch (e: RuntimeException) {
       null
     }

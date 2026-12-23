@@ -16,6 +16,7 @@
 
 package com.google.android.accessibility.talkback.gesture;
 
+import android.text.InputType;
 import android.text.TextUtils;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.accessibility.utils.Role;
@@ -29,6 +30,23 @@ public final class CopyTextUtils {
 
   private CopyTextUtils() {}
 
+  /**
+   * Returns {@code true} if {@code node} is a masked/hidden password field whose text must not be
+   * copied or exposed. When a password field is toggled to visible ({@code !isPassword()} or
+   * {@link InputType#TYPE_TEXT_VARIATION_VISIBLE_PASSWORD}), returns {@code false} so it behaves
+   * like normal text.
+   */
+  public static boolean isHiddenPassword(@Nullable AccessibilityNodeInfoCompat node) {
+    if (node == null || !node.isPassword()) {
+      return false;
+    }
+    int inputType = node.getInputType();
+    int inputClass = inputType & InputType.TYPE_MASK_CLASS;
+    int variation = inputType & InputType.TYPE_MASK_VARIATION;
+    return !(inputClass == InputType.TYPE_CLASS_TEXT
+        && variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
+  }
+
   /** Returns distinct, readable text in the focused node and its descendants, in tree order. */
   public static List<String> getTextItems(@Nullable AccessibilityNodeInfoCompat node) {
     LinkedHashSet<String> items = new LinkedHashSet<>();
@@ -38,7 +56,7 @@ public final class CopyTextUtils {
 
   public static List<String> getFocusedTextItems(
       @Nullable AccessibilityNodeInfoCompat node) {
-    if (node == null || node.isPassword()) {
+    if (node == null || isHiddenPassword(node)) {
       return new ArrayList<>();
     }
     CharSequence text = node.getText();
@@ -58,7 +76,7 @@ public final class CopyTextUtils {
 
   /** Returns the node's own plain text or content description, excluding passwords and controls. */
   public static String getNodeText(@Nullable AccessibilityNodeInfoCompat node) {
-    if (node == null || node.isPassword() || isControl(node)) {
+    if (node == null || isHiddenPassword(node) || isControl(node)) {
       return "";
     }
 
@@ -91,7 +109,7 @@ public final class CopyTextUtils {
 
   private static void collectText(
       @Nullable AccessibilityNodeInfoCompat node, LinkedHashSet<String> items) {
-    if (node == null || node.isPassword() || isControl(node)) {
+    if (node == null || isHiddenPassword(node) || isControl(node)) {
       return;
     }
 

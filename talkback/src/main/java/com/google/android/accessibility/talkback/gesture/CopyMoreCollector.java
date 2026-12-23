@@ -119,7 +119,10 @@ public class CopyMoreCollector {
   }
 
   private void collectSubtree(AccessibilityNodeInfoCompat node) {
-    if (node == null || items.size() >= MAX_ITEMS || CopyTextUtils.isControl(node)) {
+    if (node == null
+        || items.size() >= MAX_ITEMS
+        || CopyTextUtils.isControl(node)
+        || CopyTextUtils.isHiddenPassword(node)) {
       return;
     }
     addText(node);
@@ -154,7 +157,7 @@ public class CopyMoreCollector {
   }
 
   private void appendContentSnapshot(AccessibilityNodeInfoCompat node, StringBuilder snapshot) {
-    if (node == null || CopyTextUtils.isControl(node) || node.isPassword()) {
+    if (node == null || CopyTextUtils.isControl(node) || CopyTextUtils.isHiddenPassword(node)) {
       return;
     }
     String text = CopyTextUtils.getNodeText(node);

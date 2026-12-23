@@ -20,6 +20,7 @@ import android.app.AlertDialog;
 import android.content.Context;
 import android.view.WindowManager;
 import com.google.android.accessibility.talkback.R;
+import com.google.android.accessibility.talkback.TalkBackService;
 import com.google.android.accessibility.utils.Performance.EventId;
 import com.google.android.accessibility.utils.output.LastSpokenTextHolder;
 import com.google.android.accessibility.utils.output.SpeechControllerImpl;
@@ -64,8 +65,19 @@ public class SpeechHistoryDialog {
   }
 
   private void showDialog(AlertDialog dialog, int entryCount) {
-    dialog.getWindow().setType(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY);
-    dialog.setOnDismissListener(ignored -> LogUtils.d(TAG, "History dialog dismissed"));
+    if (dialog.getWindow() != null) {
+      dialog.getWindow().setType(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY);
+    }
+    if (context instanceof TalkBackService tb) {
+      tb.cacheFocusForDialog(null);
+    }
+    dialog.setOnDismissListener(
+        ignored -> {
+          LogUtils.d(TAG, "History dialog dismissed");
+          if (context instanceof TalkBackService tb) {
+            tb.restoreFocusOnNextWindow();
+          }
+        });
     try {
       dialog.show();
       LogUtils.d(TAG, "History dialog show completed, showing=%s, entries=%d", dialog.isShowing(), entryCount);

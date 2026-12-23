@@ -197,11 +197,20 @@ object ExtendedCommandActions {
     }
 
     if (action == ACTION_LIVE_RECOGNITION_OPEN) {
+      if (!MeridianReaderGate.check(context)) return true
       launchActivity(context, Intent(context, LiveRecognitionActivity::class.java))
       return true
     }
     parseLiveRecognitionMode(action)?.let { mode ->
-      if (!mode.isAvailable(context)) return false
+      if (!mode.isAvailable(context)) {
+        speak.accept(
+          context.getString(
+            R.string.optional_feature_install_from_store,
+            context.getString(mode.label),
+          )
+        )
+        return true
+      }
       if (!MeridianReaderGate.check(context)) return true
       val intent =
         Intent(context, LiveRecognitionActivity::class.java).apply {
@@ -321,7 +330,10 @@ object ExtendedCommandActions {
       }
       val currentIndex = state.options.indexOfFirst { it.value == state.current.value }
       val nextOption = state.options[(currentIndex + 1) % state.options.size]
-      val change = controls.setChoice(control, nextOption.value) {}
+      val change =
+        controls.setChoice(control, nextOption.value) {
+          speak.accept(context.getString(R.string.command_feedback_unavailable_fmt, label))
+        }
       when (change) {
         QuickControls.Change.DONE, QuickControls.Change.STARTED ->
           speak.accept(context.getString(R.string.command_feedback_sound_mode_fmt, nextOption.label))
@@ -329,6 +341,17 @@ object ExtendedCommandActions {
           speak.accept(context.getString(R.string.command_feedback_opened_settings_fmt, label))
         QuickControls.Change.FAILED ->
           speak.accept(context.getString(R.string.command_feedback_unavailable_fmt, label))
+      }
+      return
+    }
+
+    if (control == QuickControl.FLASHLIGHT && controls.isOn(control) == null) {
+      controls.ensureTorchState { resolvedOn ->
+        if (resolvedOn == null) {
+          speak.accept(context.getString(R.string.command_feedback_unavailable_fmt, label))
+        } else {
+          applySwitchControl(context, controls, control, label, !resolvedOn, speak)
+        }
       }
       return
     }
@@ -344,16 +367,34 @@ object ExtendedCommandActions {
       return
     }
 
-    val targetOn = !currentOn
-    val change = controls.setSwitch(control, targetOn) {}
+    applySwitchControl(context, controls, control, label, !currentOn, speak)
+  }
+
+  private fun applySwitchControl(
+    context: Context,
+    controls: QuickControls,
+    control: QuickControl,
+    label: String,
+    targetOn: Boolean,
+    speak: Consumer<String>,
+  ) {
+    val toggledText =
+      context.getString(
+        if (targetOn) R.string.command_feedback_enabled_fmt else R.string.command_feedback_disabled_fmt,
+        label,
+      )
+    val change =
+      controls.setSwitch(
+        control,
+        targetOn,
+        onSuccess = { speak.accept(toggledText) },
+        onFailed = {
+          speak.accept(context.getString(R.string.command_feedback_opened_settings_fmt, label))
+        },
+      )
     when (change) {
-      QuickControls.Change.DONE, QuickControls.Change.STARTED ->
-        speak.accept(
-          context.getString(
-            if (targetOn) R.string.command_feedback_enabled_fmt else R.string.command_feedback_disabled_fmt,
-            label,
-          )
-        )
+      QuickControls.Change.DONE -> speak.accept(toggledText)
+      QuickControls.Change.STARTED -> {}
       QuickControls.Change.OPENED ->
         speak.accept(context.getString(R.string.command_feedback_opened_settings_fmt, label))
       QuickControls.Change.FAILED ->
@@ -361,8 +402,20 @@ object ExtendedCommandActions {
     }
   }
 
+  @JvmStatic
+  fun releaseQuickControls() {
+    synchronized(this) {
+      cachedQuickControls?.stop()
+      cachedQuickControls = null
+    }
+  }
+
   private fun launchActivity(context: Context, intent: Intent) {
     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-    context.startActivity(intent)
+    try {
+      context.startActivity(intent)
+    } catch (e: RuntimeException) {
+      // Avoid crashing AccessibilityService if target activity cannot be resolved.
+    }
   }
 }

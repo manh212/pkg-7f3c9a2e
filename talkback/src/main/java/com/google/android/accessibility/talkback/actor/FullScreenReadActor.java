@@ -65,6 +65,8 @@ public class FullScreenReadActor {
   /** Tag used for log output and wake lock */
   private static final String TAG = "FullScreenReadActor";
 
+  private static final long WAKE_LOCK_TIMEOUT_MS = 30L * 60L * 1000L;
+
   public static final int STATE_STOPPED = 0;
   public static final int STATE_READING_FROM_BEGINNING = 1;
   public static final int STATE_READING_FROM_NEXT = 2;
@@ -185,13 +187,16 @@ public class FullScreenReadActor {
         accessibilityFocusMonitor.getAccessibilityFocus(/* useInputFocusIfEmpty= */ false);
     if (currentNode == null) {
       LogUtils.w(TAG, "Fail to read from next: Current node is null.");
+      if (pipeline != null) {
+        pipeline.returnFeedback(eventId, Feedback.sound(R.raw.action_failed));
+      }
       return;
     }
 
     setReadingState(STATE_READING_FROM_NEXT);
 
     if (!wakeLock.isHeld()) {
-      wakeLock.acquire();
+      wakeLock.acquire(WAKE_LOCK_TIMEOUT_MS);
     }
 
     // With this refocus to trigger the continuous reading mode from cursor position.
@@ -252,13 +257,16 @@ public class FullScreenReadActor {
     }
 
     if (firstNode == null) {
+      if (pipeline != null) {
+        pipeline.returnFeedback(eventId, Feedback.sound(R.raw.action_failed));
+      }
       return;
     }
 
     setReadingState(STATE_READING_FROM_BEGINNING);
 
     if (!wakeLock.isHeld()) {
-      wakeLock.acquire();
+      wakeLock.acquire(WAKE_LOCK_TIMEOUT_MS);
     }
 
     // This is potentially a refocus, so we should set the refocus flag just in case.

@@ -77,6 +77,7 @@ import androidx.annotation.StringRes;
 import androidx.annotation.VisibleForTesting;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.accessibility.talkback.ActorState;
+import com.google.android.accessibility.talkback.actor.SpeechRateAndPitchActor;
 import com.google.android.accessibility.talkback.Feedback;
 import com.google.android.accessibility.talkback.Feedback.Speech;
 import com.google.android.accessibility.talkback.Feedback.SpeechRate.Action;
@@ -3049,7 +3050,11 @@ public class SelectorController implements UserInputEventListener {
         return;
       }
       case CHANGE_BRIGHTNESS -> {
-        changeBrightness(eventId, /* increase= */ NavigationMode.isModeTwo(context) ? isNext : !isNext);
+        boolean increase =
+            adjustingByCommand
+                ? isNext
+                : (NavigationMode.isModeTwo(context) ? isNext : !isNext);
+        changeBrightness(eventId, /* increase= */ increase);
         return;
       }
       case CHANGE_LIFT_TO_ACTIVATE -> {
@@ -3394,6 +3399,35 @@ public class SelectorController implements UserInputEventListener {
     showQuickMenuActionOverlay(eventId, displayText);
   }
 
+  public boolean changeSpeechPitch(
+      EventId eventId, boolean isIncrease, SpeechRateAndPitchActor speechRateAndPitchActor) {
+    boolean changed = speechRateAndPitchActor.changeSpeechPitch(isIncrease);
+    String feedbackString;
+    if (changed) {
+      feedbackString =
+          context.getString(
+              isIncrease ? R.string.speech_pitch_increase : R.string.speech_pitch_decrease);
+    } else {
+      feedbackString =
+          context.getString(
+              isIncrease ? R.string.speech_pitch_maximum : R.string.speech_pitch_minimum);
+    }
+    pipeline.returnFeedback(
+        eventId,
+        Feedback.speech(
+            feedbackString,
+            SpeakOptions.create()
+                .setQueueMode(SpeechController.QUEUE_MODE_INTERRUPT)
+                .setFlags(FeedbackItem.FLAG_NO_HISTORY | FeedbackItem.FLAG_FORCE_FEEDBACK_ALL)));
+    if (!actorState.getDimScreen().isDimmingEnabled()) {
+      pipeline.returnFeedback(
+          eventId,
+          Feedback.showSelectorUI(
+              SELECTOR_ITEM_ACTION_OVERLAY, feedbackString, /* showIcon= */ false));
+    }
+    return changed;
+  }
+
   /**
    * Moves to the item below or above the focused one, past the other items of its row, and scrolls
    * the list when there is none on screen. Used by the Vertical navigation reading control and the
@@ -3444,10 +3478,14 @@ public class SelectorController implements UserInputEventListener {
     List<String> engines =
         FailoverTextToSpeech.getInstalledTtsEngines(context.getPackageManager());
     if (engines.size() <= 1) {
-      announceSetting(
-          eventId,
-          context.getString(R.string.title_selector_switch_tts_engine),
-          getSelectSettingGestures());
+      String displayText =
+          engines.size() == 1
+              ? context.getString(R.string.title_selector_switch_tts_engine)
+                  + ": "
+                  + FailoverTextToSpeech.getEngineDisplayName(context, engines.get(0))
+              : context.getString(R.string.title_selector_switch_tts_engine);
+      announceSetting(eventId, displayText, getSelectSettingGestures());
+      showQuickMenuActionOverlay(eventId, displayText);
       return;
     }
 

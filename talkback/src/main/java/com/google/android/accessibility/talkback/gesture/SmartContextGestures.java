@@ -368,7 +368,7 @@ public final class SmartContextGestures {
     AccessibilityNodeInfo root = service.getRootInActiveWindow();
     if (root == null) return "";
     AccessibilityNodeInfo focus = root.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY);
-    if (focus == null) return "";
+    if (focus == null || focus.isPassword()) return "";
     CharSequence text = !TextUtils.isEmpty(focus.getContentDescription())
         ? focus.getContentDescription() : focus.getText();
     return text == null ? "" : text.toString().trim();

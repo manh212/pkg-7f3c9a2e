@@ -33,7 +33,7 @@ public class FocusMonitor {
       stop();
       return false;
     }
-    if (node == null) {
+    if (node == null || node.isPassword()) {
       return false;
     }
     monitoredNode = node;
@@ -49,7 +49,7 @@ public class FocusMonitor {
   }
 
   public void onAccessibilityEvent(AccessibilityEvent event) {
-    if (!active || monitoredNode == null) {
+    if (!active || monitoredNode == null || event.isPassword()) {
       return;
     }
     int type = event.getEventType();
@@ -72,6 +72,9 @@ public class FocusMonitor {
   }
 
   private @Nullable String textOf(AccessibilityNodeInfoCompat node) {
+    if (node.isPassword()) {
+      return null;
+    }
     CharSequence text = node.getText();
     if (TextUtils.isEmpty(text)) {
       text = node.getContentDescription();

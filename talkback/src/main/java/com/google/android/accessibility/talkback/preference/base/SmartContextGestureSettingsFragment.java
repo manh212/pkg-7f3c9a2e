@@ -713,6 +713,14 @@ public final class SmartContextGestureSettingsFragment extends TalkbackBaseFragm
 
   private static AlertDialog display(Context context, AlertDialog.Builder builder) {
     AlertDialog dialog = builder.create();
+    if (context instanceof TalkBackService talkBack) {
+      talkBack.cacheFocusForDialog(null);
+      talkBack.registerDialog(dialog, /* hasEditText= */ true);
+      dialog.setOnDismissListener(d -> {
+        talkBack.unregisterDialog(dialog);
+        talkBack.restoreFocusOnNextWindow();
+      });
+    }
     if (context instanceof AccessibilityService) {
       DialogUtils.setWindowTypeToDialog(dialog.getWindow());
     }

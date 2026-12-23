@@ -77,11 +77,16 @@ internal object ScreenBrightness {
   @JvmStatic
   fun adjust(context: Context, increase: Boolean): Boolean {
     val newSetting = nextSetting(getSetting(context), increase) ?: return false
-    return Settings.System.putInt(
-      context.contentResolver,
-      Settings.System.SCREEN_BRIGHTNESS,
-      newSetting,
-    )
+    return try {
+      Settings.System.putInt(
+        context.contentResolver,
+        Settings.System.SCREEN_BRIGHTNESS,
+        newSetting,
+      )
+    } catch (e: RuntimeException) {
+      LogUtils.w(TAG, "Cannot write screen brightness: %s", e)
+      false
+    }
   }
 
   /**

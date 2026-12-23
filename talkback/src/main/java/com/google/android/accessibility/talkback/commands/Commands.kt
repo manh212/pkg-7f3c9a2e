@@ -17,6 +17,7 @@
 package com.google.android.accessibility.talkback.commands
 
 import android.content.Context
+import android.os.Build
 import androidx.annotation.StringRes
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.appstore.LauncherMacroCommands
@@ -625,12 +626,14 @@ object Commands {
         )
         gesture(R.string.shortcut_value_scroll_to_top, R.string.shortcut_scroll_to_top)
         gesture(R.string.shortcut_value_scroll_to_bottom, R.string.shortcut_scroll_to_bottom)
-        // The pull passes through touch exploration, which needs Android 11.
+        // PullToRefresh relies on SyntheticTouches, which requires Android 13+ and gesture detection.
         gesture(
           R.string.shortcut_value_refresh,
           R.string.shortcut_refresh,
           Key.REFRESH,
-          available = FeatureSupport.supportPassthrough(),
+          available =
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+              FeatureSupport.supportGestureDetection(),
         )
         gesture(R.string.shortcut_value_auto_scroll, R.string.shortcut_auto_scroll)
         readingControlPair(Setting.SCROLLING_SEQUENTIAL, R.string.command_rc_page_scroll)
@@ -693,7 +696,7 @@ object Commands {
         gesture(
           R.string.shortcut_value_toggle_browse_mode,
           R.string.keycombo_menu_other_toggle_browse_mode,
-          Key.TOGGLE_BROWSE_MODE,
+          Key.TOGGLE_BROWSE_MODE_EXTRA,
         )
         keyboard(Key.SHOW_HEADING_LIST)
         keyboard(Key.SHOW_LANDMARK_LIST)
@@ -866,35 +869,9 @@ object Commands {
           R.string.shortcut_selected_setting_previous_action,
           Key.ADJUST_READING_MENU_UP,
         )
-        gesture(
-          R.string.shortcut_value_write_reading_control,
-          R.string.shortcut_write_reading_control,
-        )
         keyboard(Key.NEXT_NAVIGATION_SETTING)
         keyboard(Key.PREVIOUS_NAVIGATION_SETTING)
         menuAction("granularity_menu")
-      }
-
-    private fun settingValues() =
-      category(R.string.commands_category_setting_values_vi) {
-        if (wear) return@category
-        for ((setting, titleRes) in READING_CONTROL_VALUE_SETTINGS) {
-          val title = context.getString(titleRes)
-          commands.add(
-            Command(
-              readingControlValue(setting, next = true),
-              context.getString(R.string.command_next_value, title),
-              null,
-            )
-          )
-          commands.add(
-            Command(
-              readingControlValue(setting, next = false),
-              context.getString(R.string.command_previous_value, title),
-              null,
-            )
-          )
-        }
       }
 
     private fun textEditing() =
@@ -937,13 +914,14 @@ object Commands {
         gesture(R.string.edge_gesture_value_previous_recent, R.string.edge_gesture_previous_recent)
         gesture(R.string.edge_gesture_value_next_recent, R.string.edge_gesture_next_recent)
         gesture(R.string.shortcut_value_answer_call, R.string.shortcut_answer_call)
-        gesture(R.string.shortcut_value_end_call, R.string.shortcut_end_call)
+        val api28 = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+        gesture(R.string.shortcut_value_end_call, R.string.shortcut_end_call, available = api28)
         gesture(R.string.shortcut_value_quick_settings, R.string.shortcut_quick_settings)
         gesture(
           R.string.shortcut_value_system_quick_settings,
           R.string.shortcut_system_quick_settings,
         )
-        gesture(R.string.shortcut_value_lock_screen, R.string.shortcut_lock_screen)
+        gesture(R.string.shortcut_value_lock_screen, R.string.shortcut_lock_screen, available = api28)
         gesture(R.string.shortcut_value_power_menu, R.string.shortcut_power_menu)
         gesture(R.string.shortcut_value_take_screenshot, R.string.shortcut_take_screenshot)
         gesture(R.string.shortcut_value_take_focus_screenshot, R.string.shortcut_take_focus_screenshot)
@@ -959,7 +937,6 @@ object Commands {
           R.string.shortcut_a11y_button_long_press,
           available = systemActions,
         )
-        gesture(R.string.shortcut_value_write_app_name, R.string.shortcut_write_app_name)
         for (action in LauncherCommandActions.Action.entries) {
           if (action.isAvailable(context)) {
             commands.add(Command(action.value, context.getString(action.label), keyboardAction = null))
@@ -1062,8 +1039,10 @@ object Commands {
         )
         gesture(R.string.shortcut_value_read_captcha, R.string.shortcut_read_captcha)
         gesture(R.string.shortcut_value_screen_recognition, R.string.shortcut_screen_recognition)
-        menuAction("recognize_screen_menu")
-        menuAction("screen_recognition_app_menu")
+        if (SandflyAi.features != null) {
+          menuAction("recognize_screen_menu")
+          menuAction("screen_recognition_app_menu")
+        }
         gesture(R.string.shortcut_value_subtitles, R.string.subtitle_toggle)
         gesture(R.string.shortcut_value_subtitle_find_again, R.string.subtitle_find_again)
         // Meridian Pro's screen recognition commands, named by the module.
@@ -1165,6 +1144,7 @@ object Commands {
         gesture(
           R.string.shortcut_value_announce_current_time_and_date,
           R.string.shortcut_announce_current_time_and_date,
+          Key.ANNOUNCE_CURRENT_TIME_AND_DATE,
         )
         gesture(
           R.string.shortcut_value_control_telling_time,
@@ -1194,6 +1174,7 @@ object Commands {
         gesture(
           R.string.shortcut_value_translate_last_spoken_phrase,
           R.string.title_translate_last_spoken_phrase,
+          Key.TRANSLATE_LAST_SPOKEN_PHRASE,
         )
         gesture(R.string.shortcut_value_auto_translate, R.string.shortcut_auto_translate)
         gesture(R.string.shortcut_value_translate_dictation, R.string.shortcut_translate_dictation)

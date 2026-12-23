@@ -124,8 +124,8 @@ class ListEdgeScroller(
     val root = service.rootInActiveWindow?.let(AccessibilityNodeInfoCompat::wrap) ?: return false
     val focus = focusMonitor.getAccessibilityFocus(false)
     val choices = arrayOf(
-      service.getText(R.string.shortcut_scroll_up),
-      service.getText(R.string.shortcut_scroll_down),
+      service.getText(R.string.shortcut_scroll_to_top),
+      service.getText(R.string.shortcut_scroll_to_bottom),
     )
     val dialog = AlertDialog.Builder(service)
       .setTitle(R.string.auto_scroll_direction)
@@ -403,9 +403,16 @@ class ListEdgeScroller(
       }
     }
     var nextDelayMs = AUTOMATIC_SCROLL_INTERVAL_MS
-    if (!performedAction && trySyntheticAutomaticScroll(root)) {
-      syntheticSwipeUsed = true
-      nextDelayMs = AUTOMATIC_SYNTHETIC_SCROLL_INTERVAL_MS
+    if (!performedAction) {
+      if (trySyntheticAutomaticScroll(root)) {
+        syntheticSwipeUsed = true
+        nextDelayMs = AUTOMATIC_SYNTHETIC_SCROLL_INTERVAL_MS
+      } else {
+        val currentEventId = eventId
+        cancel()
+        pipeline.returnFeedback(currentEventId, Feedback.sound(R.raw.navigation_boundary))
+        return
+      }
     }
     handler.postDelayed(step, nextDelayMs)
   }

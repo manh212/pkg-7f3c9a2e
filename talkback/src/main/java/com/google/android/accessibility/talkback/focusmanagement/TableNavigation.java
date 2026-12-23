@@ -185,8 +185,12 @@ public final class TableNavigation {
       return true;
     }
 
-    int rowCount = tableRoot.getCollectionInfo().getRowCount();
-    int colCount = tableRoot.getCollectionInfo().getColumnCount();
+    AccessibilityNodeInfoCompat.CollectionInfoCompat collectionInfo = tableRoot.getCollectionInfo();
+    if (collectionInfo == null) {
+      return true;
+    }
+    int rowCount = collectionInfo.getRowCount();
+    int colCount = collectionInfo.getColumnCount();
 
     return targetPosition.first < 0
         || (strict ? targetPosition.first >= rowCount : targetPosition.first > rowCount)
@@ -220,9 +224,13 @@ public final class TableNavigation {
   }
 
   private Pair<Integer, Integer> getBoundaryIndex(int rowIndex, int columnIndex) {
+    AccessibilityNodeInfoCompat.CollectionInfoCompat collectionInfo = tableRoot.getCollectionInfo();
+    if (collectionInfo == null) {
+      return Pair.create(rowIndex, columnIndex);
+    }
     boolean forward = navigationAction.searchDirection == TraversalStrategy.SEARCH_FOCUS_FORWARD;
-    int lastRow = tableRoot.getCollectionInfo().getRowCount() - 1;
-    int lastColumn = tableRoot.getCollectionInfo().getColumnCount() - 1;
+    int lastRow = collectionInfo.getRowCount() - 1;
+    int lastColumn = collectionInfo.getColumnCount() - 1;
     return switch (navigationAction.targetType) {
       case NavigationTarget.TARGET_HTML_ELEMENT_ROW_BOUNDS ->
           Pair.create(rowIndex, forward ? lastColumn : 0);
@@ -299,7 +307,7 @@ public final class TableNavigation {
         LogUtils.d(TAG, "getFocusFromNearestIndex and match focus in the attempt=%s.", i);
         break;
       }
-      nearestIndex = getTargetIndexIncrements(i++);
+      nearestIndex = getTargetIndexIncrements(++i);
     }
     return target;
   }

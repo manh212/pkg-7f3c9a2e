@@ -342,6 +342,11 @@ class ScreenReview(
 
   private fun click(long: Boolean) {
     val node = currentObject() ?: currentCursor()?.currentWord?.item?.source as? AccessibilityNodeInfoCompat
+    if (node == null || !node.refresh()) {
+      stale = true
+      speak(service.getString(R.string.review_cannot_click))
+      return
+    }
     val action = if (long) AccessibilityNodeInfo.ACTION_LONG_CLICK else AccessibilityNodeInfo.ACTION_CLICK
     val target = node?.let {
       AccessibilityNodeInfoUtils.getSelfOrMatchingAncestor(it, object : Filter<AccessibilityNodeInfoCompat>() {

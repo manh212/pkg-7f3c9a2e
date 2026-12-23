@@ -180,6 +180,15 @@ object TapTextEditor {
         dialog.dismiss()
       }
     }
+    val talkBack = context as? TalkBackService
+    if (talkBack != null) {
+      talkBack.cacheFocusForDialog(null)
+      talkBack.registerDialog(dialog, /* hasEditText= */ true)
+      dialog.setOnDismissListener {
+        talkBack.unregisterDialog(dialog)
+        talkBack.restoreFocusOnNextWindow()
+      }
+    }
     if (context is AccessibilityService) {
       dialog.window?.let(DialogUtils::setWindowTypeToDialog)
     }
@@ -360,6 +369,15 @@ object TapTextEditor {
 
   private fun display(context: Context, builder: AlertDialog.Builder): AlertDialog {
     val dialog = builder.create()
+    val talkBack = context as? TalkBackService
+    if (talkBack != null) {
+      talkBack.cacheFocusForDialog(null)
+      talkBack.registerDialog(dialog, /* hasEditText= */ false)
+      dialog.setOnDismissListener {
+        talkBack.unregisterDialog(dialog)
+        talkBack.restoreFocusOnNextWindow()
+      }
+    }
     if (context is AccessibilityService) {
       dialog.window?.let(DialogUtils::setWindowTypeToDialog)
     }

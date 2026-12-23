@@ -599,9 +599,11 @@ public class SearchScreenOverlay implements SearchObserver {
     boolean result = false;
 
     if (pipeline != null) {
-      pipeline.returnFeedback(
-          EVENT_ID_UNTRACKED,
-          Feedback.scroll(scrollableNode, ScrollActionRecord.ACTION_AUTO_SCROLL, action, SEARCH));
+      result =
+          pipeline.returnFeedback(
+              EVENT_ID_UNTRACKED,
+              Feedback.scroll(
+                  scrollableNode, ScrollActionRecord.ACTION_AUTO_SCROLL, action, SEARCH));
     }
     if (result) {
       // Screen is scrolled, clears previous search results.
@@ -909,13 +911,18 @@ public class SearchScreenOverlay implements SearchObserver {
   public void showVariousList(EventId eventId, SearchScreenNodeStrategy.ListType listType) {
     showInternal();
 
-    setSelectedListType(listType);
-    performSearch(SearchState.SearchType.SEARCH_TYPE_LIST);
+    if (shouldShowVariousListOnScreenSearch()) {
+      setSelectedListType(listType);
+      performSearch(SearchState.SearchType.SEARCH_TYPE_LIST);
 
-    CheckBox listChip = getListSearchButtonForListType(listType);
-    if (listChip != null) {
-      listChip.setChecked(true);
+      CheckBox listChip = getListSearchButtonForListType(listType);
+      if (listChip != null) {
+        listChip.setChecked(true);
+      }
     }
+
+    keywordEditText.requestFocus();
+    refreshUiState();
   }
 
   /**

@@ -66,6 +66,7 @@ import android.text.TextUtils;
 import android.util.Patterns;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.accessibility.talkback.preference.TalkBackPreferencesActivity;
+import com.google.android.accessibility.talkback.preference.base.TextToSpeechSettingsFragment;
 import com.google.android.accessibility.talkback.ActorState;
 import com.google.android.accessibility.talkback.Feedback;
 import com.google.android.accessibility.talkback.Feedback.FocusDirection;
@@ -226,25 +227,9 @@ public class KeyComboMapper {
                       .setScroll(true)
                       .setWrap(true));
       case NAVIGATE_ABOVE ->
-          result =
-              pipeline.returnFeedback(
-                  eventId,
-                  Feedback.focusDirection(SEARCH_FOCUS_BACKWARD)
-                      .setGranularity(DEFAULT)
-                      .setInputMode(INPUT_MODE_KEYBOARD)
-                      .setWrap(true)
-                      .setScroll(true)
-                      .setDefaultToInputFocus(true));
+          result = selectorController.moveVertically(eventId, /* forward= */ false);
       case NAVIGATE_BELOW ->
-          result =
-              pipeline.returnFeedback(
-                  eventId,
-                  Feedback.focusDirection(SEARCH_FOCUS_FORWARD)
-                      .setGranularity(DEFAULT)
-                      .setInputMode(INPUT_MODE_KEYBOARD)
-                      .setWrap(true)
-                      .setScroll(true)
-                      .setDefaultToInputFocus(true));
+          result = selectorController.moveVertically(eventId, /* forward= */ true);
       case NAVIGATE_FIRST ->
           result = pipeline.returnFeedback(eventId, Feedback.focusTop(INPUT_MODE_KEYBOARD));
       case NAVIGATE_LAST ->
@@ -598,14 +583,39 @@ public class KeyComboMapper {
               performWebNavigationKeyCombo(
                   NavigationTarget.TARGET_HTML_ELEMENT_TABLE_BOUNDS, /* forward= */ false, eventId);
       // Global actions
-      case BACK ->
-          result =
-              pipeline.returnFeedback(
-                  eventId, Feedback.systemAction(AccessibilityService.GLOBAL_ACTION_BACK));
-      case HOME ->
-          result =
-              pipeline.returnFeedback(
-                  eventId, Feedback.systemAction(AccessibilityService.GLOBAL_ACTION_HOME));
+      case BACK -> {
+        long requested = android.os.SystemClock.uptimeMillis();
+        result =
+            pipeline.returnFeedback(
+                eventId, Feedback.systemAction(AccessibilityService.GLOBAL_ACTION_BACK));
+        if (result && accessibilityService instanceof TalkBackService tb) {
+          tb.onWindowNavigation(requested, eventId);
+        }
+      }
+      case HOME -> {
+        menuManager.dismissAll();
+        pipeline.returnFeedback(
+            eventId,
+            Feedback.geminiAction(
+                com.google.android.accessibility.talkback.Feedback.GeminiRequest.Action
+                    .DISMISS_BOTTOM_SHEET));
+        pipeline.returnFeedback(
+            eventId,
+            Feedback.universalSearch(
+                com.google.android.accessibility.talkback.Feedback.UniversalSearch.Action
+                    .CANCEL_SEARCH));
+        long requested = android.os.SystemClock.uptimeMillis();
+        result =
+            pipeline.returnFeedback(
+                eventId, Feedback.systemAction(AccessibilityService.GLOBAL_ACTION_HOME));
+        if (result) {
+          if (accessibilityService instanceof TalkBackService tb) {
+            tb.onWindowNavigation(requested, eventId);
+          }
+          com.google.android.accessibility.talkback.feedbackpolicy.ScreenFeedbackManager
+              .onHomeCommand();
+        }
+      }
       case NOTIFICATIONS ->
           result =
               pipeline.returnFeedback(
@@ -646,8 +656,12 @@ public class KeyComboMapper {
           selectorController.changeAccessibilityVolume(eventId, /* decreaseVolume= */ false);
       case SPEECH_VOLUME_DECREASE ->
           selectorController.changeAccessibilityVolume(eventId, /* decreaseVolume= */ true);
-      case SPEECH_PITCH_INCREASE -> changeSpeechPitch(eventId, /* isIncrease= */ true);
-      case SPEECH_PITCH_DECREASE -> changeSpeechPitch(eventId, /* isIncrease= */ false);
+      case SPEECH_PITCH_INCREASE ->
+          selectorController.changeSpeechPitch(
+              eventId, /* isIncrease= */ true, speechRateAndPitchActor);
+      case SPEECH_PITCH_DECREASE ->
+          selectorController.changeSpeechPitch(
+              eventId, /* isIncrease= */ false, speechRateAndPitchActor);
       case NEXT_NAVIGATION_SETTING ->
           result = pipeline.returnFeedback(eventId, Feedback.focusDirection(NEXT_GRANULARITY));
       case PREVIOUS_NAVIGATION_SETTING ->
@@ -668,7 +682,7 @@ public class KeyComboMapper {
           selectorController.changeVoiceProfile(eventId, /* isNext= */ false);
       case NEXT_VOICE_PROFILE -> selectorController.changeVoiceProfile(eventId, /* isNext= */ true);
       case REFRESH -> result = pullToRefresh.refresh(eventId);
-      case TOGGLE_BROWSE_MODE_EXTRA -> {
+      case TOGGLE_BROWSE_MODE, TOGGLE_BROWSE_MODE_EXTRA -> {
         KeyComboManager keyComboManager =
             TalkBackService.getInstance() == null
                 ? null
@@ -819,7 +833,16 @@ public class KeyComboMapper {
       case CYCLE_TYPING_ECHO ->
           result =
               VerbosityPreferences.cycleKeyboardTypingEcho(accessibilityService, pipeline, eventId);
-      case OPEN_VOICE_COMMANDS ->
+      case OPEN_VOICE_COMMANDS -> {
+        if (!com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration
+            .isInstalled(accessibilityService)) {
+          result =
+              com.google.android.accessibility.talkback.commands.ExtendedCommandActions.perform(
+                  accessibilityService,
+                  com.google.android.accessibility.talkback.commands.ExtendedCommandActions
+                      .ACTION_OFFLINE_SETTINGS,
+                  text -> pipeline.returnFeedback(eventId, Feedback.speech(text)));
+        } else {
           result =
               pipeline.returnFeedback(
                   eventId,
@@ -829,6 +852,8 @@ public class KeyComboMapper {
                       gestureShortcutMapping.nodeMenuShortcut() != null
                           ? gestureShortcutMapping.nodeMenuShortcut().toString()
                           : ""));
+        }
+      }
       default -> {}
     }
     if (!result) {
@@ -899,7 +924,8 @@ public class KeyComboMapper {
                       ? TraversalStrategy.SEARCH_FOCUS_FORWARD
                       : TraversalStrategy.SEARCH_FOCUS_BACKWARD)
               .setInputMode(INPUT_MODE_KEYBOARD)
-              .setGranularity(granularity));
+              .setGranularity(granularity)
+              .setWrap(true));
     }
   }
 
@@ -948,8 +974,9 @@ public class KeyComboMapper {
   }
 
   private void openTtsSettings() {
-    Intent intent = new Intent(TalkBackService.INTENT_TTS_SETTINGS);
-    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+    Intent intent = new Intent(accessibilityService, TalkBackPreferencesActivity.class);
+    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+    intent.putExtra(FRAGMENT_NAME, TextToSpeechSettingsFragment.class.getName());
     accessibilityService.startActivity(intent);
   }
 
@@ -989,41 +1016,6 @@ public class KeyComboMapper {
       case WINDOWS -> defaultBuilder.setToWindow(true);
       default -> defaultBuilder;
     };
-  }
-
-  private void changeSpeechPitch(EventId eventId, boolean isIncrease) {
-    String feedbackString;
-    boolean changed = speechRateAndPitchActor.changeSpeechPitch(isIncrease);
-    if (changed) {
-      feedbackString =
-          accessibilityService.getString(
-              isIncrease ? R.string.speech_pitch_increase : R.string.speech_pitch_decrease);
-    } else {
-      feedbackString =
-          accessibilityService.getString(
-              isIncrease ? R.string.speech_pitch_maximum : R.string.speech_pitch_minimum);
-    }
-
-    pipeline.returnFeedback(
-        eventId,
-        Feedback.speech(
-            feedbackString,
-            SpeakOptions.create()
-                .setQueueMode(SpeechController.QUEUE_MODE_INTERRUPT)
-                .setFlags(
-                    FeedbackItem.FLAG_NO_HISTORY
-                        | FeedbackItem.FLAG_FORCE_FEEDBACK_ALL)));
-
-    if (actorState.getDimScreen().isDimmingEnabled()) {
-      // No need to show the UI when the screen is dimming.
-      return;
-    }
-
-    // Shows a quick menu overlay for visual notification.
-    pipeline.returnFeedback(
-        eventId,
-        Feedback.showSelectorUI(
-            SELECTOR_ITEM_ACTION_OVERLAY, feedbackString, /* showIcon= */ false));
   }
 
   private boolean readCurrentUrl(EventId eventId) {

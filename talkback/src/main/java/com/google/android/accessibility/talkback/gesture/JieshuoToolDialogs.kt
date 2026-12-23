@@ -1,6 +1,8 @@
 package com.google.android.accessibility.talkback.gesture
 
 import android.accessibilityservice.AccessibilityService
+import android.os.Handler
+import android.os.Looper
 import android.app.AlertDialog
 import android.text.Editable
 import android.text.TextWatcher
@@ -96,38 +98,54 @@ object JieshuoToolDialogs {
       .setNegativeButton(android.R.string.cancel, null)
       .create()
 
+    var pendingTarget: AccessibilityNodeInfoCompat? = null
+    var pendingClick = false
+
     listView.onItemClickListener = AdapterView.OnItemClickListener { _, _, position, _ ->
-      val target = filtered.getOrNull(position)?.node
+      pendingTarget = filtered.getOrNull(position)?.node
+      pendingClick = true
       dialog.dismiss()
-      if (target != null && target.refresh()) {
-        pipeline.returnFeedback(
-          eventId,
-          Feedback.focus(
-            target,
-            FocusActionInfo.builder().setSourceAction(FocusActionInfo.LOGICAL_NAVIGATION).build(),
-          ),
-        )
-        if (target.isClickable) {
-          pipeline.returnFeedback(
-            eventId,
-            Feedback.nodeAction(target, AccessibilityNodeInfoCompat.ACTION_CLICK),
-          )
-        }
-      }
     }
     listView.onItemLongClickListener = AdapterView.OnItemLongClickListener { _, _, position, _ ->
-      val target = filtered.getOrNull(position)?.node
+      pendingTarget = filtered.getOrNull(position)?.node
+      pendingClick = false
       dialog.dismiss()
-      if (target != null && target.refresh()) {
-        pipeline.returnFeedback(
-          eventId,
-          Feedback.focus(
-            target,
-            FocusActionInfo.builder().setSourceAction(FocusActionInfo.LOGICAL_NAVIGATION).build(),
-          ),
-        )
-      }
       true
+    }
+
+    val talkBack = service as? TalkBackService
+    talkBack?.cacheFocusForDialog(null)
+    talkBack?.registerDialog(dialog, /* hasEditText= */ true)
+    dialog.setOnDismissListener {
+      talkBack?.unregisterDialog(dialog)
+      val target = pendingTarget
+      val shouldClick = pendingClick
+      pendingTarget = null
+      pendingClick = false
+      if (target == null) {
+        talkBack?.restoreFocusOnNextWindow()
+        return@setOnDismissListener
+      }
+      Handler(Looper.getMainLooper()).post {
+        if (target.refresh()) {
+          pipeline.returnFeedback(
+            eventId,
+            Feedback.focus(
+              target,
+              FocusActionInfo.builder().setSourceAction(FocusActionInfo.LOGICAL_NAVIGATION).build(),
+            ),
+          )
+          if (shouldClick) {
+            val clickable = findClickableNode(target)
+            if (clickable != null) {
+              pipeline.returnFeedback(
+                eventId,
+                Feedback.nodeAction(clickable, AccessibilityNodeInfoCompat.ACTION_CLICK),
+              )
+            }
+          }
+        }
+      }
     }
     return ExtendedGestureActions.showOverlayDialog(dialog)
   }
@@ -138,6 +156,10 @@ object JieshuoToolDialogs {
     focus: AccessibilityNodeInfoCompat?,
     speak: Consumer<String>,
   ): Boolean {
+    if (CopyTextUtils.isHiddenPassword(focus)) {
+      speak.accept(service.getString(R.string.granular_editing_password))
+      return false
+    }
     val rawText = collectSelectionSourceText(service, focus)
     if (rawText.isBlank()) {
       speak.accept(service.getString(R.string.extended_full_text_empty))
@@ -197,7 +219,15 @@ object JieshuoToolDialogs {
       true
     }
 
+    val talkBack = service as? TalkBackService
+    talkBack?.cacheFocusForDialog(focus)
+    talkBack?.registerDialog(dialog, /* hasEditText= */ false)
+    dialog.setOnDismissListener {
+      talkBack?.unregisterDialog(dialog)
+      talkBack?.restoreFocusOnNextWindow()
+    }
     if (!ExtendedGestureActions.showOverlayDialog(dialog)) {
+      talkBack?.unregisterDialog(dialog)
       return false
     }
     dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.setOnClickListener {
@@ -324,7 +354,18 @@ object JieshuoToolDialogs {
       }
       .setNegativeButton(android.R.string.cancel, null)
       .create()
-    return ExtendedGestureActions.showOverlayDialog(dialog)
+    val talkBack = service as? TalkBackService
+    talkBack?.cacheFocusForDialog(focus)
+    talkBack?.registerDialog(dialog, /* hasEditText= */ true)
+    dialog.setOnDismissListener {
+      talkBack?.unregisterDialog(dialog)
+      talkBack?.restoreFocusOnNextWindow()
+    }
+    val shown = ExtendedGestureActions.showOverlayDialog(dialog)
+    if (!shown) {
+      talkBack?.unregisterDialog(dialog)
+    }
+    return shown
   }
 
   @JvmStatic
@@ -381,7 +422,18 @@ object JieshuoToolDialogs {
       }
       .setNegativeButton(android.R.string.cancel, null)
       .create()
-    return ExtendedGestureActions.showOverlayDialog(dialog)
+    val talkBack = service as? TalkBackService
+    talkBack?.cacheFocusForDialog(focus)
+    talkBack?.registerDialog(dialog, /* hasEditText= */ true)
+    dialog.setOnDismissListener {
+      talkBack?.unregisterDialog(dialog)
+      talkBack?.restoreFocusOnNextWindow()
+    }
+    val shown = ExtendedGestureActions.showOverlayDialog(dialog)
+    if (!shown) {
+      talkBack?.unregisterDialog(dialog)
+    }
+    return shown
   }
 
   @JvmStatic
@@ -427,7 +479,7 @@ object JieshuoToolDialogs {
     out: MutableList<String>,
     depth: Int,
   ) {
-    if (depth > 25 || out.size >= 400 || !node.isVisibleToUser) return
+    if (depth > 25 || out.size >= 400 || !node.isVisibleToUser || CopyTextUtils.isHiddenPassword(node)) return
     val text = node.text?.toString()?.trim().orEmpty()
     if (text.isNotEmpty()) {
       out.add(text)
@@ -470,9 +522,20 @@ object JieshuoToolDialogs {
   }
 
   private fun nodeDisplayText(node: AccessibilityNodeInfoCompat?): String {
-    if (node == null) return ""
+    if (node == null || CopyTextUtils.isHiddenPassword(node)) return ""
     val text = AccessibilityNodeInfoUtils.getNodeText(node)?.toString()?.trim().orEmpty()
     if (text.isNotEmpty()) return text
     return node.contentDescription?.toString()?.trim().orEmpty()
+  }
+
+  private fun findClickableNode(node: AccessibilityNodeInfoCompat): AccessibilityNodeInfoCompat? {
+    var current: AccessibilityNodeInfoCompat? = node
+    var hops = 0
+    while (current != null && hops < 6) {
+      if (current.isClickable) return current
+      current = current.parent
+      hops++
+    }
+    return null
   }
 }
