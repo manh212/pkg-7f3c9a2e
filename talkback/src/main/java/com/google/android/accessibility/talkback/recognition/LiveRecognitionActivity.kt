@@ -176,7 +176,7 @@ class LiveRecognitionActivity : ComponentActivity() {
       updateFlashSwitch()
       return false
     }
-    if (!DeviceLicenseManager.isLicensed(this)) {
+    if (!isRecognitionLicensed(this)) {
       val msg = "Nhận dạng trực tiếp yêu cầu bản quyền Meridian đang hoạt động."
       RecognitionTaskBridge.failed(this, msg)
       report(msg)
@@ -683,7 +683,7 @@ class LiveRecognitionActivity : ComponentActivity() {
       updateSwitches()
       return
     }
-    if (!DeviceLicenseManager.isLicensed(this)) {
+    if (!isRecognitionLicensed(this)) {
       updateSwitches()
       report("Nhận dạng trực tiếp yêu cầu bản quyền Meridian đang hoạt động.")
       return
@@ -724,7 +724,7 @@ class LiveRecognitionActivity : ComponentActivity() {
   }
 
   private fun openLotteryDialog() {
-    if (!DeviceLicenseManager.isLicensed(this)) {
+    if (!isRecognitionLicensed(this)) {
       report("Tính năng dò vé số yêu cầu bản quyền Meridian đang hoạt động.")
       return
     }
@@ -744,7 +744,7 @@ class LiveRecognitionActivity : ComponentActivity() {
   }
 
   private fun openCurrencyDialog() {
-    if (!DeviceLicenseManager.isLicensed(this)) {
+    if (!isRecognitionLicensed(this)) {
       report("Tính năng nhận diện tiền yêu cầu bản quyền Meridian đang hoạt động.")
       return
     }
@@ -758,7 +758,7 @@ class LiveRecognitionActivity : ComponentActivity() {
   }
 
   private fun openPointDialog() {
-    if (!DeviceLicenseManager.isLicensed(this)) {
+    if (!isRecognitionLicensed(this)) {
       report("Tính năng chỉ tay đọc yêu cầu bản quyền Meridian đang hoạt động.")
       return
     }
@@ -773,7 +773,7 @@ class LiveRecognitionActivity : ComponentActivity() {
   }
 
   private fun openLightDialog() {
-    if (!DeviceLicenseManager.isLicensed(this)) {
+    if (!isRecognitionLicensed(this)) {
       report("Tính năng đo ánh sáng yêu cầu bản quyền Meridian đang hoạt động.")
       return
     }
@@ -790,7 +790,7 @@ class LiveRecognitionActivity : ComponentActivity() {
   }
 
   private fun openObjectDialog() {
-    if (!DeviceLicenseManager.isLicensed(this)) {
+    if (!isRecognitionLicensed(this)) {
       report("Tính năng tìm đồ vật yêu cầu bản quyền Meridian đang hoạt động.")
       return
     }
@@ -804,7 +804,7 @@ class LiveRecognitionActivity : ComponentActivity() {
   }
 
   private fun openPhotoDialog() {
-    if (!DeviceLicenseManager.isLicensed(this)) {
+    if (!isRecognitionLicensed(this)) {
       report("Tính năng chụp ảnh hướng dẫn yêu cầu bản quyền Meridian đang hoạt động.")
       return
     }
@@ -840,7 +840,7 @@ class LiveRecognitionActivity : ComponentActivity() {
    * images being sent to it, which this asks once. When it asks, [mode] is turned on after Send.
    */
   private fun canUseAi(mode: RecognitionMode): Boolean {
-    if (!DeviceLicenseManager.isLicensed(this)) {
+    if (!isRecognitionLicensed(this)) {
       report("Tính năng AI yêu cầu bản quyền Meridian đang hoạt động.")
       return false
     }
@@ -1325,6 +1325,13 @@ class LiveRecognitionActivity : ComponentActivity() {
   private fun speak(text: String, interrupt: Boolean) = LiveRecognition.speak(text, interrupt)
 
   companion object {
+    @androidx.annotation.VisibleForTesting
+    @Volatile
+    internal var licenseCheckOverride: ((android.content.Context) -> Boolean)? = null
+
+    internal fun isRecognitionLicensed(context: android.content.Context): Boolean =
+      licenseCheckOverride?.invoke(context) ?: DeviceLicenseManager.isLicensed(context)
+
     const val EXTRA_MODE = "recognition_mode"
     const val EXTRA_CAMERA_ASSISTANT_ONLY = "camera_assistant_only"
     /** Whether the user agreed to camera images being sent to Gemini. */
