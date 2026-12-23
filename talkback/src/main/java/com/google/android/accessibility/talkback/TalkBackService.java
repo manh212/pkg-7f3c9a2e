@@ -2634,20 +2634,22 @@ public class TalkBackService extends AccessibilityServiceCompat
    * captures the slider node before opening so focus shifting to the dialog does not lose it) and
    * by {@link #setSliderToPercent(int)}.
    */
-  public void setSliderToPercent(@Nullable AccessibilityNodeInfoCompat node, int percent) {
-    if (node == null) {
-      return;
+  public boolean setSliderToPercent(@Nullable AccessibilityNodeInfoCompat node, int percent) {
+    if (node == null || !node.refresh()) {
+      return false;
     }
-    node.refresh();
     if (Role.getRole(node) != Role.ROLE_SEEK_CONTROL) {
-      return;
+      return false;
     }
     AccessibilityNodeInfoCompat.RangeInfoCompat range = node.getRangeInfo();
     if (range == null || !(range.getMax() > range.getMin())) {
-      return;
+      return false;
     }
     int clamped = Math.max(0, Math.min(100, percent));
     float target = range.getMin() + (range.getMax() - range.getMin()) * clamped / 100f;
+    if (range.getType() == AccessibilityNodeInfoCompat.RangeInfoCompat.RANGE_TYPE_INT) {
+      target = Math.round(target);
+    }
     Bundle args = new Bundle();
     args.putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, target);
     boolean volumeSlider = VolumeFeedback.isVolumeSlider(node);
@@ -2664,6 +2666,7 @@ public class TalkBackService extends AccessibilityServiceCompat
                   getString(R.string.template_seekbar_range, clamped),
                   volumeSlider ? VolumeFeedback.speakOptions() : SpeakOptions.create()));
     }
+    return set;
   }
 
   /**

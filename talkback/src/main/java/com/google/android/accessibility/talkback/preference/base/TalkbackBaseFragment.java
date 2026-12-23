@@ -38,8 +38,6 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 public abstract class TalkbackBaseFragment extends BasePreferencesFragment {
   private static final int INVALID_VALUE = -1;
   private static final String KEY_RETURN_FOCUS = "meridian.settings.return_focus";
-  private static final String KEY_INITIAL_FOCUS = "meridian.settings.initial_focus";
-  private boolean initialFocusPending = true;
   private @Nullable String returnFocusKey;
 
   private final int xmlResId;
@@ -59,11 +57,8 @@ public abstract class TalkbackBaseFragment extends BasePreferencesFragment {
   public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
     super.onViewCreated(view, savedInstanceState);
     ViewCompat.setAccessibilityPaneTitle(view, getTitle());
-    if (savedInstanceState != null) {
-      initialFocusPending = savedInstanceState.getBoolean(KEY_INITIAL_FOCUS, initialFocusPending);
-      if (returnFocusKey == null) {
-        returnFocusKey = savedInstanceState.getString(KEY_RETURN_FOCUS);
-      }
+    if (savedInstanceState != null && returnFocusKey == null) {
+      returnFocusKey = savedInstanceState.getString(KEY_RETURN_FOCUS);
     }
   }
 
@@ -71,7 +66,6 @@ public abstract class TalkbackBaseFragment extends BasePreferencesFragment {
   public void onSaveInstanceState(@NonNull Bundle outState) {
     super.onSaveInstanceState(outState);
     outState.putString(KEY_RETURN_FOCUS, returnFocusKey);
-    outState.putBoolean(KEY_INITIAL_FOCUS, initialFocusPending);
   }
 
   public void rememberReturnFocus(@Nullable String key) {
@@ -93,13 +87,10 @@ public abstract class TalkbackBaseFragment extends BasePreferencesFragment {
         if (!isResumed() || getView() != view) {
           return;
         }
-        boolean focused = SettingsSearchNavigation.focusTarget(this)
-            || (returnFocusKey != null
-                && SettingsSearchNavigation.focusPreference(this, returnFocusKey));
-        if (!focused && (initialFocusPending || returnFocusKey != null)) {
-          SettingsSearchNavigation.focusFirstPreference(this);
+        boolean focused = SettingsSearchNavigation.focusTarget(this);
+        if (!focused && returnFocusKey != null) {
+          SettingsSearchNavigation.focusPreference(this, returnFocusKey);
         }
-        initialFocusPending = false;
         returnFocusKey = null;
       });
     }
