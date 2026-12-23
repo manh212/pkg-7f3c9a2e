@@ -576,11 +576,6 @@ public class FocusActorForScreenStateChange {
     return success;
   }
 
-  /**
-   * Skips a top toolbar navigation ("Navigate up" / back) icon button when choosing initial screen
-   * focus if real content exists after it, preventing focus from jumping to the top-left corner on
-   * screen transitions.
-   */
   private @Nullable AccessibilityNodeInfoCompat preferFirstContentOverToolbarUpButton(
       @Nullable AccessibilityNodeInfoCompat candidate,
       TraversalStrategy traversalStrategy,
@@ -591,11 +586,6 @@ public class FocusActorForScreenStateChange {
     AccessibilityNodeInfoCompat next =
         TraversalStrategyUtils.searchFocus(
             traversalStrategy, candidate, SEARCH_FOCUS_FORWARD, nodeFilter);
-    while (next != null && isInsideToolbar(next)) {
-      next =
-          TraversalStrategyUtils.searchFocus(
-              traversalStrategy, next, SEARCH_FOCUS_FORWARD, nodeFilter);
-    }
     return next != null ? next : candidate;
   }
 
