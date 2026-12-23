@@ -35,8 +35,8 @@ import java.util.Locale
 
 class KeyboardStoreFragment : Fragment() {
   private enum class Tab {
-    AVAILABLE,
-    INSTALLED,
+    APPS,
+    UTILITIES,
   }
 
   private data class StoreEntry(
@@ -62,7 +62,7 @@ class KeyboardStoreFragment : Fragment() {
   private lateinit var emptyCheckButton: MaterialButton
   private lateinit var bottomNav: BottomNavigationView
 
-  private var activeTab = Tab.AVAILABLE
+  private var activeTab = Tab.APPS
   private var searchVisible = false
   private var searchQuery = ""
 
@@ -113,8 +113,8 @@ class KeyboardStoreFragment : Fragment() {
     bottomNav.setOnItemSelectedListener { item ->
       activeTab =
         when (item.itemId) {
-          R.id.store_tab_installed -> Tab.INSTALLED
-          else -> Tab.AVAILABLE
+          R.id.store_tab_installed -> Tab.UTILITIES
+          else -> Tab.APPS
         }
       render(KeyboardStore.state.value ?: KeyboardStore.State())
       true
@@ -193,14 +193,14 @@ class KeyboardStoreFragment : Fragment() {
     val context = context ?: return
     val allEntries = collectEntries(context, state)
 
-    val availableEntries = mutableListOf<StoreEntry>()
-    val installedEntries = mutableListOf<StoreEntry>()
+    val appEntries = mutableListOf<StoreEntry>()
+    val utilityEntries = mutableListOf<StoreEntry>()
 
     for (entry in allEntries) {
-      if (isInstalled(context, entry)) {
-        installedEntries += entry
+      if (StoreApps.isStoreApp(entry.id)) {
+        appEntries += entry
       } else {
-        availableEntries += entry
+        utilityEntries += entry
       }
     }
 
@@ -218,8 +218,8 @@ class KeyboardStoreFragment : Fragment() {
         allEntries
       } else {
         when (activeTab) {
-          Tab.AVAILABLE -> availableEntries
-          Tab.INSTALLED -> installedEntries
+          Tab.APPS -> appEntries
+          Tab.UTILITIES -> utilityEntries
         }
       }
     val filtered = filterEntries(context, sourceEntries)
@@ -233,8 +233,8 @@ class KeyboardStoreFragment : Fragment() {
       emptyText.setText(
         when {
           searchQuery.isNotEmpty() -> R.string.keyboard_store_search_empty
-          activeTab == Tab.INSTALLED -> R.string.keyboard_store_empty_installed
-          else -> R.string.keyboard_store_empty_available
+          activeTab == Tab.UTILITIES -> R.string.keyboard_store_empty_utilities
+          else -> R.string.keyboard_store_empty_apps
         }
       )
       emptyCheckButton.visibility = View.GONE
