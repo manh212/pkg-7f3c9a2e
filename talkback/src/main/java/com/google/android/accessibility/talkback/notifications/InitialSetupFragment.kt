@@ -168,7 +168,6 @@ class InitialSetupFragment : NotificationCodeFragment(R.string.timer_setup_title
         steps.size,
         currentLanguageName(),
       ),
-      getString(R.string.timer_setup_language_detail),
     )
     category.addPreference(
       LanguagePreference(context, currentLanguageIndex()) { index ->
@@ -216,13 +215,6 @@ class InitialSetupFragment : NotificationCodeFragment(R.string.timer_setup_title
         flow.step + 1,
         steps.size,
         currentPerformanceProfileName(),
-      ),
-      getString(
-        R.string.timer_setup_performance_detail,
-        getString(R.string.timer_setup_performance_speed),
-        getString(R.string.timer_setup_performance_speed_detail),
-        getString(R.string.timer_setup_performance_energy),
-        getString(R.string.timer_setup_performance_energy_detail),
       ),
     )
     category.addPreference(
@@ -310,12 +302,7 @@ class InitialSetupFragment : NotificationCodeFragment(R.string.timer_setup_title
         rebuild()
       }
     }
-    if (isXiaomiFamily()) {
-      category.information(
-        getString(R.string.timer_setup_xiaomi_title),
-        getString(R.string.timer_setup_xiaomi_unverified),
-      )
-    }
+
     category.action(getString(R.string.timer_setup_done)) { leave() }
   }
 
@@ -331,9 +318,6 @@ class InitialSetupFragment : NotificationCodeFragment(R.string.timer_setup_title
       Status.MISSING -> R.string.timer_setup_status_missing
       Status.UNKNOWN -> R.string.timer_setup_status_unknown
     }
-
-  private fun isXiaomiFamily(): Boolean =
-    Build.MANUFACTURER.lowercase(Locale.ROOT).trim() in setOf("xiaomi", "redmi", "poco")
 
   /** The phone makers that gate background starts behind their own autostart page. */
   private fun isAutoStartFamily(): Boolean =

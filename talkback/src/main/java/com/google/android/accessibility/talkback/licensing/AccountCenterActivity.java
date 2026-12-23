@@ -94,6 +94,8 @@ public final class AccountCenterActivity extends Activity {
       setStatus("Chưa đăng nhập");
       button("Đăng nhập",
           () -> startActivity(new Intent(this, ActivationActivity.class)));
+      button("Gia hạn và thanh toán",
+          () -> startActivity(new Intent(this, PaymentInfoActivity.class)));
       return;
     }
 
@@ -146,6 +148,8 @@ public final class AccountCenterActivity extends Activity {
         "Tài khoản: " + (username.isEmpty() ? "(chưa rõ)" : username)
             + "\n" + summary,
         "#FEF3C7", "#F59E0B");
+    button("Gia hạn và thanh toán",
+        () -> startActivity(new Intent(this, PaymentInfoActivity.class)));
     button("Kiểm tra lại", this::loadCenter);
     button("Đăng xuất", this::confirmLogout);
   }
@@ -180,21 +184,9 @@ public final class AccountCenterActivity extends Activity {
           () -> startActivity(new Intent(this, ResellerPanelActivity.class)));
     }
 
-    if (canSupport || canModerate) {
-      heading("Hỗ trợ");
-      if (canSupport) {
-        button("Hỗ trợ",
-            () -> startActivity(new Intent(this, SupportActivity.class)));
-      }
-      if (canModerate) {
-        button("Diễn đàn",
-            () -> startActivity(new Intent(this, ForumActivity.class)));
-        button("Tin nhắn quản trị",
-            () -> startActivity(new Intent(this, OwnerChatActivity.class)));
-      }
-    }
-
     heading("Tài khoản");
+    button("Gia hạn và thanh toán",
+        () -> startActivity(new Intent(this, PaymentInfoActivity.class)));
     button("Kiểm tra thông báo", () -> {
       setStatus("Đang kiểm tra…");
       RoleNotifications.checkAsync(getApplicationContext(), true);

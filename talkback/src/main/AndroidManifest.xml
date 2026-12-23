@@ -294,6 +294,10 @@
             android:name="com.google.android.accessibility.talkback.licensing.AccountCenterActivity"
             android:exported="false"
             android:label="Trung tâm tài khoản" />
+        <activity
+            android:name="com.google.android.accessibility.talkback.licensing.PaymentInfoActivity"
+            android:exported="false"
+            android:label="Gia hạn và thanh toán" />
 
         <activity
             android:name="com.google.android.accessibility.talkback.taskassistant.TaskVoiceInputActivity"

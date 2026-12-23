@@ -27,7 +27,7 @@ import org.json.JSONObject;
 public final class OwnerChatActivity extends Activity {
   private final ExecutorService worker = Executors.newSingleThreadExecutor();
   private LinearLayout root, chatLines;
-  private TextView status;
+  private TextView status, messageLabel;
   private EditText message;
   private Button send, inboxButton, backButton;
   private volatile String currentChatUid;
@@ -45,7 +45,7 @@ public final class OwnerChatActivity extends Activity {
     status = text("");
     status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
     button("Làm mới cuộc trò chuyện", () -> refresh(null));
-    TextView label = text("Nội dung tin nhắn");
+    messageLabel = text("Nội dung tin nhắn");
     message = new EditText(this);
     message.setId(View.generateViewId());
     message.setInputType(android.text.InputType.TYPE_CLASS_TEXT
@@ -54,16 +54,18 @@ public final class OwnerChatActivity extends Activity {
     message.setMinLines(2);
     message.setMaxLines(5);
     message.setFilters(new InputFilter[]{new InputFilter.LengthFilter(3000)});
-    label.setLabelFor(message.getId());
+    messageLabel.setLabelFor(message.getId());
     root.addView(message);
     send = button("Gửi tin nhắn", this::sendMessage);
     inboxButton = button("Hộp thư thành viên", () -> openInbox(null));
     inboxButton.setVisibility(View.GONE);
-    backButton = button("Tin nhắn của tôi", () -> {
+    backButton = button("Hộp thư thành viên", () -> {
       currentChatUid = null;
       backButton.setVisibility(View.GONE);
-      setTitle("Nhắn tin");
-      refresh(null);
+      setComposeVisible(false);
+      setTitle("Hộp thư thành viên");
+      chatLines.removeAllViews();
+      openInbox(null);
     });
     backButton.setVisibility(View.GONE);
     chatLines = new LinearLayout(this);
@@ -99,6 +101,13 @@ public final class OwnerChatActivity extends Activity {
     return result;
   }
 
+  private void setComposeVisible(boolean visible) {
+    int vis = visible ? View.VISIBLE : View.GONE;
+    if (messageLabel != null) messageLabel.setVisibility(vis);
+    if (message != null) message.setVisibility(vis);
+    if (send != null) send.setVisibility(vis);
+  }
+
   private void status(String value) {
     runOnUiThread(() -> {
       if (!isFinishing() && !isDestroyed()) status.setText(value);
@@ -113,6 +122,12 @@ public final class OwnerChatActivity extends Activity {
         runOnUiThread(() -> {
           if (!isFinishing() && !isDestroyed()) {
             inboxButton.setVisibility(owner ? View.VISIBLE : View.GONE);
+            if (owner && currentChatUid == null) {
+              setComposeVisible(false);
+              setTitle("Hộp thư thành viên");
+              chatLines.removeAllViews();
+              openInbox(null);
+            }
           }
         });
       } catch (Exception ignored) {
@@ -164,6 +179,7 @@ public final class OwnerChatActivity extends Activity {
                 } else {
                   currentChatUid = uids.get(index);
                   backButton.setVisibility(View.VISIBLE);
+                  setComposeVisible(true);
                   setTitle("Nhắn tin với " + labels.get(index));
                   refresh(null);
                 }
