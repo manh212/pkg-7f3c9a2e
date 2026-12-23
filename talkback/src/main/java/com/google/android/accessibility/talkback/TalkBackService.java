@@ -73,7 +73,7 @@ import android.content.SharedPreferences.OnSharedPreferenceChangeListener;
 import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.graphics.Path;
-import android.graphics.Rect;
+import Rect;
 import android.graphics.Region;
 import android.content.res.Resources;
 import android.media.AudioManager;
@@ -3472,7 +3472,7 @@ public class TalkBackService extends AccessibilityServiceCompat
    * unmatched-focus fallback speech.
    */
   public boolean focusOwnWindowTarget(
-      @Nullable CharSequence targetTitle, @NonNull android.graphics.Rect targetBounds) {
+      @Nullable CharSequence targetTitle, @NonNull Rect targetBounds) {
     if (!isInstanceActive() || pipeline == null) {
       return false;
     }
@@ -3503,7 +3503,7 @@ public class TalkBackService extends AccessibilityServiceCompat
   private static @Nullable AccessibilityNodeInfoCompat findOwnWindowFocusTarget(
       @NonNull AccessibilityNodeInfoCompat root,
       @Nullable CharSequence targetTitle,
-      @NonNull android.graphics.Rect targetBounds) {
+      @NonNull Rect targetBounds) {
     String expectedTitle = targetTitle == null ? "" : targetTitle.toString().trim();
     boolean hasBounds = !targetBounds.isEmpty();
     if (!hasBounds && expectedTitle.isEmpty()) {
@@ -3512,7 +3512,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     java.util.ArrayDeque<AccessibilityNodeInfoCompat> queue = new java.util.ArrayDeque<>();
     queue.add(root);
     AccessibilityNodeInfoCompat titleFallback = null;
-    android.graphics.Rect nodeBounds = new android.graphics.Rect();
+    Rect nodeBounds = new Rect();
     int visited = 0;
     while (!queue.isEmpty() && visited < 256) {
       AccessibilityNodeInfoCompat node = queue.poll();
