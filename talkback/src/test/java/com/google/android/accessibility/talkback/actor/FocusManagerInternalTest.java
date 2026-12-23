@@ -362,7 +362,7 @@ public class FocusManagerInternalTest {
     pager.setClassName("androidx.viewpager.widget.ViewPager");
     AccessibilityNodeInfo child = AccessibilityNodeInfo.obtain();
     child.setClassName("android.widget.TextView");
-    shadowOf(child).setParent(pager);
+    shadowOf(pager).addChild(child);
 
     assertTrue(FocusManagerInternal.isInsidePagerContainer(AccessibilityNodeInfoCompat.wrap(child)));
 
@@ -370,7 +370,7 @@ public class FocusManagerInternalTest {
     list.setClassName("android.widget.LinearLayout");
     AccessibilityNodeInfo normalChild = AccessibilityNodeInfo.obtain();
     normalChild.setClassName("android.widget.TextView");
-    shadowOf(normalChild).setParent(list);
+    shadowOf(list).addChild(normalChild);
 
     assertFalse(
         FocusManagerInternal.isInsidePagerContainer(AccessibilityNodeInfoCompat.wrap(normalChild)));
