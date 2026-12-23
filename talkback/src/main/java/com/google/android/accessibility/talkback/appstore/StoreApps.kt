@@ -20,6 +20,31 @@ object StoreApps {
     "meridian_lyrics",
   )
 
+  private val UTILITY_IDS: Set<String> = setOf(
+    "vision_runtime",
+    "currency_reader",
+    "guided_photo",
+    "object_finder",
+    "live_color",
+    "live_light",
+    "live_doors",
+    "live_people",
+    "live_lottery",
+    "live_document_label",
+    "live_qr_barcode",
+    "offline_ocr",
+    "offline_dictation",
+    "offline_translation",
+    "local_llm",
+    "meridian_assistant",
+    "vnspeak_tts",
+    "vietnamese_keyboard",
+    "braille_keyboard",
+  )
+
+  @JvmStatic
+  fun isUtility(id: String): Boolean = id.startsWith("a11y_") || id in UTILITY_IDS
+
   @JvmStatic
   fun isStoreApp(id: String): Boolean = id in APP_IDS
 
@@ -36,7 +61,7 @@ object StoreApps {
   @JvmStatic
   fun installed(context: Context, home: Boolean): Map<String, String> =
     PluginManager.listInstalledPlugins(context)
-      .filter { isStoreApp(it.id) }
+      .filter { !isUtility(it.id) }
       .filter { if (home) it.showOnHome else it.showInTools }
       .filter { PluginManager.isInstalled(context, it.id) }
       .sortedBy { it.name ?: it.id }
@@ -44,7 +69,7 @@ object StoreApps {
 
   @JvmStatic
   fun isTool(context: Context, id: String): Boolean =
-    isStoreApp(id) &&
+    !isUtility(id) &&
       PluginManager.readManifest(context, id)?.showInTools == true &&
       PluginManager.isInstalled(context, id)
 
