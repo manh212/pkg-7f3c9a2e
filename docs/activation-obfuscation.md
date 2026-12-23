@@ -13,7 +13,7 @@ Update both APKs after a repository rename, especially the administrator app, wh
 ## Private R8 mapping retention
 
 The public repository no longer uploads plaintext R8 mapping artifacts. CI deletes older
-artifacts whose names begin with `r8-mapping-` on pushes to `master`. CI continues to
+artifacts whose names begin with `r8-mapping-` on pushes to `main`. CI continues to
 use `mapping.txt` locally to verify obfuscation before publishing the APK.
 
 To retain deobfuscation capability for future crash reports, generate a dedicated OpenPGP

@@ -161,7 +161,7 @@ Use one line per repository and one row per output. Mark device checks separatel
 | Output | Required evidence | Actual result |
 | --- | --- | --- |
 | Host application | Successful CI and published dev release matching the reviewed commit | [Links and build number] |
-| Host documentation | Published files on master and plan outcome, including any pending application work | [Links and explanation] |
+| Host documentation | Published files on main and plan outcome, including any pending application work | [Links and explanation] |
 | Tests only | Validation evidence and publication decision | [Run link and outcome] |
 | Data module | Selected ID, source revision, package version, compatibility verification and catalog entry | [Package and catalog, or documented unchanged payload where supported] |
 

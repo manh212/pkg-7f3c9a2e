@@ -152,7 +152,7 @@ def main():
     parser.add_argument("mode", choices=("history", "published"))
     args = parser.parse_args()
     repo = os.environ.get("GITHUB_REPOSITORY")
-    if repo != REPOSITORY or os.environ.get("GITHUB_REF") != "refs/heads/kich-hoat":
+    if repo != REPOSITORY or os.environ.get("GITHUB_REF") != "refs/heads/main":
         raise RuntimeError("Cleanup is restricted to the approved public application repository and branch.")
     if os.environ.get("GITHUB_EVENT_NAME") not in ("push", "workflow_dispatch"):
         raise RuntimeError("Cleanup is restricted to trusted branch runs.")

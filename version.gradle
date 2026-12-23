@@ -32,11 +32,11 @@ def taskBranchBuild = buildRef == "refs/heads/feat/vietnamese-task-assistant" ||
     (buildRef.isEmpty() && branchName == "feat/vietnamese-task-assistant")
 def effectiveCommitCount = commitCount.isInteger() ? Math.max(commitCount.toInteger(), 1) : 1
 if (taskBranchBuild) {
-    def masterCount = gitOutput(['rev-list', '--count', "${buildNumberBase}..refs/remotes/origin/master"])
-    if (!masterCount.isInteger()) {
-        throw new GradleException("Task branch builds require a fetched origin/master reference")
+    def mainCount = gitOutput(['rev-list', '--count', "${buildNumberBase}..refs/remotes/origin/main"])
+    if (!mainCount.isInteger()) {
+        throw new GradleException("Task branch builds require a fetched origin/main reference")
     }
-    effectiveCommitCount = Math.max(effectiveCommitCount, masterCount.toInteger() + 1)
+    effectiveCommitCount = Math.max(effectiveCommitCount, mainCount.toInteger() + 1)
 }
 ext {
     gitCommitCount = effectiveCommitCount

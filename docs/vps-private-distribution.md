@@ -1,4 +1,4 @@
-# Private VPS distribution cutover (kich-hoat)
+# Private VPS distribution (main)
 
 Owner decision: keep both development repositories, but remove them from
 customer distribution. The protocol introduced in server version 8 uses the Store
@@ -37,7 +37,7 @@ Other branches validate without VPS publication or GitHub release fallback.
 ## Public development repository cleanup
 
 The owner keeps the Android source repository public for Actions capacity.
-Only `kich-hoat` publishes builds through OIDC. Validation branches and tags
+Only `main` publishes builds through OIDC. Validation branches and tags
 do not upload APK archives or publish APKs or host SDK assets to GitHub Releases.
 The Build workflow does not upload the redundant `meridian-apk` archive.
 The legacy administrator application is built and verified in its own workflow
@@ -64,10 +64,10 @@ for making public source confidential.
 
 ## Branch migration
 
-During the owner-approved migration to `main` (development) and `beta`
-(previous master), retain `kich-hoat` as the sole OIDC publication branch.
-A copy of verified source on `main` is validation-only until the server's
-OIDC receiver is confirmed to accept that ref. At cutover, update the
-publication workflow, CI client, cleanup guard and branch-dependent version
-checks together. Do not delete the old ref or rotate signing keys before
-verified publication from `main`.
+The owner-approved migration uses `main` as the sole OIDC publication
+branch after the server version 38 update is verified. `beta` preserves the
+previous `master` history and is validation-only; `kich-hoat` retains
+historical source. Branch migration updates the publication workflow, CI
+client, cleanup guard and version checks together, without changing the
+build-number base or signing keys. Do not delete any old ref or declare the
+migration complete before verified publication from `main`.

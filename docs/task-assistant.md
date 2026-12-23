@@ -1,6 +1,6 @@
 # Task assistant
 
-This feature ships on master. It is a working implementation that executes Android accessibility actions, not a simulated demo.
+This feature ships on main. It is a working implementation that executes Android accessibility actions, not a simulated demo.
 
 ## Entry and input
 
@@ -41,7 +41,7 @@ interactive nodes and relevant app names, and marks incomplete catalogs. This
 reduces prefill work but is not an exact tokenizer count. Goals that cannot fit
 are rejected rather than silently shortened.
 
-## Offline commands on master
+## Offline commands on main
 
 An unconfigured installation starts in Offline mode. Choosing Online switches
 to the selected provider. Offline typed commands are available immediately.
@@ -177,7 +177,7 @@ screens; learning the user's corrections when a tap lands on the wrong item.
 Unit coverage targets strict action validation, confirmation rules, current-screen
 completion evidence, cancellation, manual interruption, stale callbacks, unchanged
 results, loop prevention and independent AI selection. GitHub Actions performs
-checks, tests, lint and APK packaging. Application changes on master publish the
+checks, tests, lint and APK packaging. Application changes on main publish the
 dev build. CI also retains the R8 mapping for the exact commit. Shared CI workflow
 changes broaden test selection to all affected modules. No local build or test is run.
 

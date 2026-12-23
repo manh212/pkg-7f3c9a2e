@@ -36,7 +36,7 @@ CI results and owner observations separate.
   documentation and commit messages in English. Write new or changed interface
   text in Vietnamese; unrelated existing text does not need to be converted.
 - Review the source and diff, then commit and push all fixes and features directly
-  to `kich-hoat`, including large changes. Do not create feature branches or pull
+  to `main`, including large changes. `beta` is retained for upstream/history and validation; merge reviewed changes only when the owner requests it. Do not create feature branches or pull
   requests.
 - Leave repository checks, builds, tests, lint, signing and packaging to GitHub
   Actions. Do not run them on the coding machine. The owner performs device
@@ -44,12 +44,12 @@ CI results and owner observations separate.
 - Follow CI for the pushed commit. On failure, read the [logs for the failed job](docs/ci-testing.md#failure-evidence), the pull request failure summary when applicable, and job logs or
   annotations as needed before diagnosing. Fix the cause, push again and follow
   CI until it succeeds. If required logs are inaccessible, report that limitation.
-- For application changes on `kich-hoat`, confirm both CI success and successful
+- For application changes on `main`, confirm both CI success and successful
   publication to the VPS for the pushed commit before reporting
   completion. Include the CI run and VPS publication result. The owner tests the
   published dev build on a phone.
 - Documentation-only changes need source and diff review, then confirmation
-  that the updated files are on `kich-hoat` and CI selected no application work.
+  that the updated files are on `main` and CI selected no application work.
   Do not add `[skip ci]`; the selection job skips the application tests, build
   and release automatically when no unpublished application changes remain.
 - Follow [docs/ci-testing.md](docs/ci-testing.md) for automatic test selection,

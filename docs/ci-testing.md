@@ -11,7 +11,7 @@ The Android selection counts unit test classes. Run [Standalone tests](../.githu
 
 ## Comparison baseline
 
-For a push to `kich-hoat`, compare the checkout with the commit in the
+For a push to `main`, compare the checkout with the commit in the
 authenticated VPS publication baseline. Failed publications retain the previous
 baseline, so subsequent runs include all unpublished changes. Validation-only
 branches have no authenticated publication baseline and broaden coverage.

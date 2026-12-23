@@ -20,13 +20,13 @@ exceptions.
    relevant unit tests, lint, signing and packaging. Do not run builds, tests,
    lint or packaging on the coding machine. If CI fails, read the failure output,
    fix the cause and push again until it succeeds. Issues already recorded in
-   `lint-baseline.xml` are allowed. For `kich-hoat`, completion also requires the
+   `lint-baseline.xml` are allowed. For `main`, completion also requires the
    APK to be published successfully to the VPS for application changes. Changes
    limited to documentation follow the exception under Test scope. Then report
    the result to the owner.
 5. **Branches.** All work, including large reorganizations, is committed and
-   pushed directly to `kich-hoat`. Do not create feature branches or pull requests.
-   If CI fails, read the failure output and fix forward on `kich-hoat` until the
+   pushed directly to `main`. Preserve `beta` for validation and reviewed upstream changes; do not publish installers from it. Do not create feature branches or pull requests.
+   If CI fails, read the failure output and fix forward on `main` until the
    build and dev publication succeed.
 6. **Interface work.** Any change that adds or alters user interface must also
    follow [docs/ux-guidelines.md](docs/ux-guidelines.md).
@@ -74,7 +74,7 @@ changes concise. Ask only about behavior that remains unclear.
   build and CI changes can require every test module. See
   [Automatic CI test selection](docs/ci-testing.md) for the rules and limits.
 - Documentation-only edits do not require application tests, an APK build or a
-  dev release. Review their content, links and diff, push them to `kich-hoat` and
+  dev release. Review their content, links and diff, push them to `main` and
   verify the published files and the CI selection result. Do not add `[skip ci]`:
   CI automatically skips application work for documentation-only changes.
   Unpublished application changes from an earlier push still need validation
@@ -82,19 +82,19 @@ changes concise. Ask only about behavior that remains unclear.
 
 ## Working agreements
 
-- After the required feature approval, work directly on `kich-hoat` for every fix
+- After the required feature approval, work directly on `main` for every fix
   and feature. Review the code and diff before pushing, then monitor CI and dev
   publication for application changes.
-  When a `kich-hoat` build fails, read its `gradle-log-tail` artifact before
-  diagnosing, and fix forward; the dev channel stays paused until `kich-hoat` is
+  When a `main` build fails, read its `gradle-log-tail` artifact before
+  diagnosing, and fix forward; the dev channel stays paused until `main` is
   green again.
 - GitHub Actions runs `scripts/pre-push-check.sh` and
-  `scripts/check_settings_key_contract.py` for pushes to `kich-hoat` and pull
+  `scripts/check_settings_key_contract.py` for pushes to `main` and pull
   requests when application work is selected. These checks are not required on
   the coding machine. Fix failures reported by CI and push
   the correction.
 - Reading the failure log is automatic, never optional, on every failed
-  build — on a branch or on `kich-hoat`. Before diagnosing or changing
+  build — on a branch or on `main`. Before diagnosing or changing
   anything, read the failed job's [diagnostic artifacts](docs/ci-testing.md#failure-evidence),
   any applicable pull request failure summary, and the job log or annotations
   when the tail does not establish the cause. Never guess at a cause while a log
@@ -114,7 +114,7 @@ changes concise. Ask only about behavior that remains unclear.
   only the intended change. If a script misfires, rebuild the file from the
   original and re-apply the change with exact-match replacements.
 - After a failed or interrupted merge attempt, verify the pull request state
-  and the head of `kich-hoat` before retrying.
+  and the head of `main` before retrying.
 
 ## Syncing with upstream
 
@@ -128,7 +128,7 @@ changes concise. Ask only about behavior that remains unclear.
 
 ## Builds and releases
 
-- Pushing application changes to `kich-hoat` builds the app in GitHub Actions and
+- Pushing application changes to `main` builds the app in GitHub Actions and
   publishes the verified APK to the VPS using OIDC. Other branches and version tags validate without publishing installers.
 - A successful application task delivers the VPS build. Create a stable release
   only when the owner explicitly requests it.

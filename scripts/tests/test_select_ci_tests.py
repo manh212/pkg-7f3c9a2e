@@ -279,7 +279,7 @@ class BaselineTests(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
-        self.git("init", "--initial-branch=master")
+        self.git("init", "--initial-branch=main")
         self.git("config", "user.name", "CI test")
         self.git("config", "user.email", "ci@example.invalid")
         for path, text in fixture().items():
@@ -305,7 +305,7 @@ class BaselineTests(unittest.TestCase):
         self.commit("Unpublished code change")
         (self.root / "README.md").write_text("Documentation after that change")
         self.commit("Documentation")
-        plan = selector.create_plan(self.root, {}, "push", "refs/heads/master", self.published_name)
+        plan = selector.create_plan(self.root, {}, "push", "refs/heads/main", self.published_name)
         self.assertEqual(self.base, plan["base"])
         self.assertTrue(plan["application"])
         self.assertTrue(plan["validation"])
@@ -314,20 +314,20 @@ class BaselineTests(unittest.TestCase):
     def test_documents_after_published_baseline_skip_build(self):
         (self.root / "README.md").write_text("Documentation")
         self.commit("Documentation")
-        self.assertFalse(selector.create_plan(self.root, {}, "push", "refs/heads/master", self.published_name)["application"])
+        self.assertFalse(selector.create_plan(self.root, {}, "push", "refs/heads/main", self.published_name)["application"])
 
     def test_test_only_commit_requires_validation_but_no_apk(self):
         path = TEST_PREFIX + "update/UpdaterTest.kt"
         target = self.root / path
         target.write_text(target.read_text() + "\nval testChanged = true\n")
         self.commit("Update test")
-        plan = selector.create_plan(self.root, {}, "push", "refs/heads/master", self.published_name)
+        plan = selector.create_plan(self.root, {}, "push", "refs/heads/main", self.published_name)
         self.assertFalse(plan["application"])
         self.assertTrue(plan["validation"])
         self.assertEqual(1, plan["test_classes"])
 
     def test_missing_release_metadata_broadens_coverage(self):
-        plan = selector.create_plan(self.root, {}, "push", "refs/heads/master")
+        plan = selector.create_plan(self.root, {}, "push", "refs/heads/main")
         self.assertTrue(all(command["scope"] == "module" for command in plan["commands"]))
 
     def test_pull_request_uses_merge_base(self):
@@ -337,7 +337,7 @@ class BaselineTests(unittest.TestCase):
         self.assertIsNone(reason)
 
     def test_scheduled_run_covers_all_modules(self):
-        base, reason = selector.comparison_base(self.root, {}, "schedule", "refs/heads/master", self.published_name)
+        base, reason = selector.comparison_base(self.root, {}, "schedule", "refs/heads/main", self.published_name)
         self.assertIsNone(base)
         self.assertIn("Scheduled", reason)
 
@@ -352,7 +352,7 @@ class BaselineTests(unittest.TestCase):
         target.write_text(target.read_text() + "\nval updated = true\n")
         self.commit("Code built but publication failed")
         self.git("tag", "-f", "dev")
-        plan = selector.create_plan(self.root, {}, "push", "refs/heads/master", self.published_name)
+        plan = selector.create_plan(self.root, {}, "push", "refs/heads/main", self.published_name)
         self.assertEqual(self.base, plan["base"])
         self.assertIn(path, plan["changed"])
 
@@ -361,7 +361,7 @@ class BaselineTests(unittest.TestCase):
         new = PREFIX + "directtouch/RenamedPolicy.kt"
         self.git("mv", old, new)
         self.commit("Rename policy")
-        plan = selector.create_plan(self.root, {}, "push", "refs/heads/master", self.published_name)
+        plan = selector.create_plan(self.root, {}, "push", "refs/heads/main", self.published_name)
         self.assertIn(old, plan["changed"])
         self.assertIn(new, plan["changed"])
 

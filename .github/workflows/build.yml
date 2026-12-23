@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [master, kich-hoat, main, beta, merge/kich-hoat-into-master, feat/vietnamese-task-assistant, feature/bilingual-translation-voice-profiles]
+    branches: [main, beta, kich-hoat, merge/kich-hoat-into-master, feat/vietnamese-task-assistant, feature/bilingual-translation-voice-profiles]
     tags: ['v*']
     # Catalog metadata-only commits must not interrupt an in-flight APK validation.
     paths-ignore:
@@ -24,7 +24,7 @@ env:
 
 jobs:
   purge-exposed-r8-mappings:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/kich-hoat'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -61,7 +61,7 @@ jobs:
       - name: Read published dev baseline
         id: baseline
         run: |
-          if [[ "$GITHUB_REF" == refs/heads/kich-hoat ]]; then
+          if [[ "$GITHUB_REF" == refs/heads/main ]]; then
             python3 scripts/vps_ci.py baseline > "$RUNNER_TEMP/published-dev-name.txt"
             if grep -Eq '^Development build [1-9][0-9]* \([a-f0-9]{40}\)$' "$RUNNER_TEMP/published-dev-name.txt"; then
               echo 'verified=true' >> "$GITHUB_OUTPUT"
@@ -164,7 +164,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
         with:
-          cache-read-only: ${{ github.ref != 'refs/heads/master' && github.ref != 'refs/heads/kich-hoat' }}
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
       # Robolectric downloads 100+ MB Android runtime jars outside Gradle's own cache.
       # Preserve them between CI runs to avoid Maven Central HTTP 429 rate limits.
@@ -234,7 +234,7 @@ jobs:
           ready=$(python3 scripts/vps_ci.py ready)
           echo "ready=$ready" >> "$GITHUB_OUTPUT"
           echo "MERIDIAN_VPS_CI=$ready" >> "$GITHUB_ENV"
-          if [[ "$GITHUB_REF" == refs/heads/kich-hoat && ( "$GITHUB_EVENT_NAME" == push || "$GITHUB_EVENT_NAME" == workflow_dispatch ) && "$ready" != true ]]; then
+          if [[ "$GITHUB_REF" == refs/heads/main && ( "$GITHUB_EVENT_NAME" == push || "$GITHUB_EVENT_NAME" == workflow_dispatch ) && "$ready" != true ]]; then
             echo "::error::VPS is not ready. Keep the previous release; retry after gateway and Store are ready."
             exit 1
           fi
@@ -488,7 +488,7 @@ jobs:
           done
 
       - name: Prepare the verified feature host SDK
-        if: github.ref == 'refs/heads/kich-hoat' && steps.vps.outputs.ready == 'true'
+        if: github.ref == 'refs/heads/main' && steps.vps.outputs.ready == 'true'
         run: |
           set -euo pipefail
           stubs=build/outputs/meridian-apks/meridian-host-stubs.jar
@@ -516,8 +516,8 @@ jobs:
         run: |
           set -euo pipefail
           base=$(sed -n 's/^def buildNumberBase = "\([0-9a-f]*\)"/\1/p' version.gradle)
-          master_count=$(git rev-list --count "$base..refs/remotes/origin/master")
-          minimum=$((100000200 + master_count + 1))
+          main_count=$(git rev-list --count "$base..refs/remotes/origin/main")
+          minimum=$((100000200 + main_count + 1))
           aapt=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -n 1)
           for apk in build/outputs/meridian-apks/*.apk; do
             code=$("$aapt" dump badging "$apk" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
@@ -525,16 +525,16 @@ jobs:
               echo "Could not read versionCode from $apk." >&2
               exit 1
             fi
-            echo "$apk: versionCode $code; minimum $minimum (master build $master_count)"
+            echo "$apk: versionCode $code; minimum $minimum (main build $main_count)"
             if (( code < minimum )); then
-              echo "The task branch APK must be newer than master." >&2
+              echo "The task branch APK must be newer than main." >&2
               exit 1
             fi
           done
 
       - uses: actions/upload-artifact@v7
         id: apk_artifact
-        if: github.ref == 'refs/heads/kich-hoat' && steps.vps.outputs.ready == 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        if: github.ref == 'refs/heads/main' && steps.vps.outputs.ready == 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         with:
           name: apks
           path: |
@@ -549,7 +549,7 @@ jobs:
           if-no-files-found: error
 
       - name: Encrypt R8 mapping for offline crash analysis
-        if: github.event_name == 'push' && github.ref == 'refs/heads/kich-hoat' && vars.R8_MAPPING_PUBLIC_KEY_B64 != ''
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.R8_MAPPING_PUBLIC_KEY_B64 != ''
         env:
           R8_MAPPING_PUBLIC_KEY_B64: ${{ vars.R8_MAPPING_PUBLIC_KEY_B64 }}
         run: |
@@ -567,7 +567,7 @@ jobs:
           rm -rf "$GNUPGHOME"
 
       - uses: actions/upload-artifact@v7
-        if: github.event_name == 'push' && github.ref == 'refs/heads/kich-hoat' && vars.R8_MAPPING_PUBLIC_KEY_B64 != ''
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.R8_MAPPING_PUBLIC_KEY_B64 != ''
         with:
           name: encrypted-r8-mapping-${{ github.sha }}
           path: ${{ runner.temp }}/encrypted-r8-mapping/*.gpg
@@ -764,7 +764,7 @@ jobs:
 
   purge-public-installers:
     needs: plan
-    if: github.ref == 'refs/heads/kich-hoat' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && needs.plan.outputs.vps_baseline_verified == 'true'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && needs.plan.outputs.vps_baseline_verified == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     permissions:
@@ -786,7 +786,7 @@ jobs:
 
   publish-vps:
     needs: [plan, tests, build, lint]
-    if: always() && github.ref == 'refs/heads/kich-hoat' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && needs.build.outputs.vps_ready == 'true' && needs.build.result == 'success' && needs.tests.result == 'success' && needs.lint.result == 'success'
+    if: always() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && needs.build.outputs.vps_ready == 'true' && needs.build.result == 'success' && needs.tests.result == 'success' && needs.lint.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -835,7 +835,7 @@ jobs:
 
   purge-published-apk:
     needs: [build, publish-vps]
-    if: github.ref == 'refs/heads/kich-hoat' && needs.publish-vps.result == 'success'
+    if: github.ref == 'refs/heads/main' && needs.publish-vps.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

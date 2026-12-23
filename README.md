@@ -21,7 +21,7 @@ Install and update through the approved distribution channel. Android 8 or later
 
 Use the [work templates](docs/work-templates.md) for feature approval, interface review, regression reports, CI evidence, phone checks and delivery.
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md), [agent instructions](AGENTS.md) and [interface guidelines](docs/ux-guidelines.md). They define approval, source review, direct VPS publication from kich-hoat and CI requirements. GitHub Actions handles checks, relevant tests, builds, signing and dev publication. Device testing is performed by the owner.
+Read [CONTRIBUTING.md](CONTRIBUTING.md), [agent instructions](AGENTS.md) and [interface guidelines](docs/ux-guidelines.md). They define approval, source review, direct VPS publication from main and CI requirements. GitHub Actions handles checks, relevant tests, builds, signing and dev publication. Device testing is performed by the owner.
 
 ## Online voice processing
 

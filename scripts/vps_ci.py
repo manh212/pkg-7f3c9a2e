@@ -15,7 +15,7 @@ from urllib.request import Request, build_opener, HTTPRedirectHandler, HTTPSHand
 from zipfile import ZipFile, ZIP_STORED
 
 BASE = "https://103.161.173.225/api/v1/publish"
-BRANCH = "refs/heads/kich-hoat"
+BRANCH = "refs/heads/main"
 CERT = "7fde506fa8d1652fb21f1bc8f9fd98666f7a92187636340f4b95672d4068f3f8"
 NAME = re.compile(r"[A-Za-z0-9._-]{1,160}")
 
@@ -64,7 +64,7 @@ def baseline():
 
 def token():
     if os.environ.get("GITHUB_REF")!=BRANCH:
-        raise ValueError("VPS publication requires kich-hoat")
+        raise ValueError("VPS publication requires main")
     endpoint=os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"]
     if urlsplit(endpoint).scheme!="https":
         raise ValueError("OIDC issuer endpoint")
