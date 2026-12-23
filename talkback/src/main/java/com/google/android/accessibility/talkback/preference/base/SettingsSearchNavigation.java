@@ -92,9 +92,6 @@ public final class SettingsSearchNavigation {
         if (restoreInputFocus) {
           row.requestFocus();
         }
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-          row.setRequestInitialAccessibilityFocus(true);
-        }
         if (!row.isAccessibilityFocused()) {
           row.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
         }
