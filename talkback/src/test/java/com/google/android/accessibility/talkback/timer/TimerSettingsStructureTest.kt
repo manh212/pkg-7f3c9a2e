@@ -159,10 +159,10 @@ class TimerSettingsStructureTest {
         "UpdatesFragment",
         "HelpCenterGroupFragment",
       ),
-      topLevel.map { it.second?.substringAfterLast('.') },
+      topLevel.filter { it.first != "pref_account_center" }.map { it.second?.substringAfterLast('.') },
     )
-    assertTrue(topLevel.all { !it.second.isNullOrBlank() })
-    assertEquals(14, topLevel.size)
+    assertTrue(topLevel.filter { it.first != "pref_account_center" }.all { !it.second.isNullOrBlank() })
+    assertEquals(15, topLevel.size)
     assertEquals(
       "initial setup is reached through call settings",
       0,

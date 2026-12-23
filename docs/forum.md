@@ -8,4 +8,4 @@ The public interface presents short, accessible labels without displaying operat
 
 ## Installation
 
-The forum is accessed from the application settings screen. The owner uses the application Quản trị for administrative functions. The current Firebase database Rules must be separately reviewed and deployed by the owner. Merely shipping an APK does not modify the production database. GitHub Actions is responsible for all project builds and automated tests after source publication approval.
+The forum is accessed from the application settings screen. The owner uses the application Quản trị for administrative functions. The community service on the VPS checks the signed device session and account binding on every operation. Pair an owner through the private Manager interface.

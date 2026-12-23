@@ -222,7 +222,8 @@
 
     <application
         android:supportsRtl="true"
-        android:usesCleartextTraffic="true"
+        android:usesCleartextTraffic="false"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:fullBackupContent="@xml/meridian_backup_rules"
         android:dataExtractionRules="@xml/meridian_data_extraction_rules"
         android:localeConfig="@xml/locales_config">
@@ -285,6 +286,18 @@
             android:name="com.google.android.accessibility.talkback.licensing.ActivationActivity"
             android:exported="false"
             android:label="Kích hoạt Meridian" />
+        <activity
+            android:name="com.google.android.accessibility.talkback.licensing.ResellerPanelActivity"
+            android:exported="false"
+            android:label="Bảng Cộng tác viên Meridian" />
+        <activity
+            android:name="com.google.android.accessibility.talkback.licensing.AccountCenterActivity"
+            android:exported="false"
+            android:label="Trung tâm tài khoản" />
+        <activity
+            android:name="com.google.android.accessibility.talkback.licensing.PaymentInfoActivity"
+            android:exported="false"
+            android:label="Gia hạn và thanh toán" />
 
         <activity
             android:name="com.google.android.accessibility.talkback.taskassistant.TaskVoiceInputActivity"

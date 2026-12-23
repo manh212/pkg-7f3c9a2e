@@ -38,7 +38,7 @@ import java.util.concurrent.TimeUnit
 class MusicSpatialPlayer(context: Context) : MediaPlayer() {
     companion object {
         /** Registry identity shared with the Music plugin, including the pinned weight digests. */
-        @JvmStatic fun spatialContract(): String = "meridian-spatial/v1:5581135300e51288fa08d23e49cbeb5a81fcc13184f53008a9dfda7453260254"
+        @JvmStatic fun spatialContract(): String = "meridian-spatial/v1:e64e508d242575fdf8589a6a08c510fff670ae63f831a183459ebb83598bd615"
         @JvmStatic fun transportVersion(): Int = 3
         @JvmStatic fun settingsVersion(): Int = 1
         @JvmStatic fun roomNeedsSpeaker(context: Context): Boolean {

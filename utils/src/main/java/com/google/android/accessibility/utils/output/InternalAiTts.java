@@ -112,6 +112,10 @@ public final class InternalAiTts {
     boolean isSpeaking();
 
     void openCloneVoice(Context context);
+
+    default boolean isLicensed(Context context) {
+      return true;
+    }
   }
 
   private static volatile @Nullable Provider provider;
@@ -128,6 +132,11 @@ public final class InternalAiTts {
 
   public static boolean isAiEngine(@Nullable String engine) {
     return ENGINE_ID.equals(engine);
+  }
+
+  public static boolean isLicensed(Context context) {
+    Provider p = provider;
+    return p != null && p.isLicensed(context);
   }
 
   public static int clampQuality(int quality) {

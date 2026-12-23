@@ -156,9 +156,29 @@ class SoundThemesFragment : TalkbackBaseFragment() {
       .setSingleChoiceItems(themes.map { nameOf(context, it) }.toTypedArray(),
         themes.indexOfFirst { it.id == active }) { picker, which ->
           val theme = themes[which]
-          if (theme.id != active) SoundThemes.activate(context, prefs, theme.id)
           picker.dismiss()
-          rebuild()
+          if (theme.id != active) {
+            val needsDownload = BuiltInSoundThemes.contains(theme.id) &&
+              theme.id != BuiltInSoundThemes.DEFAULT &&
+              !com.google.android.accessibility.talkback.licensing.ServerAssetVault.isCached(
+                context, "sound_themes", "${theme.id}.zip"
+              )
+            if (needsDownload) {
+              com.google.android.accessibility.talkback.licensing.OnDemandAssetPrompt.downloadSilently(
+                requireActivity(),
+                "Bộ âm thanh ${nameOf(context, theme)}",
+                "sound_themes",
+                "${theme.id}.zip",
+                "sound_themes",
+              ) {
+                SoundThemes.activate(context, prefs, theme.id)
+                rebuild()
+              }
+            } else {
+              SoundThemes.activate(context, prefs, theme.id)
+              rebuild()
+            }
+          }
       }
       .setNegativeButton(android.R.string.cancel, null)
       .create()
@@ -269,8 +289,23 @@ class SoundThemesFragment : TalkbackBaseFragment() {
       choices +=
         R.string.sound_theme_use to
           {
-            SoundThemes.activate(context, prefs, theme.id)
-            rebuild()
+            val needsDownload = BuiltInSoundThemes.contains(theme.id) &&
+              !BuiltInSoundThemes.isLocallyAvailable(context, theme.id)
+            if (needsDownload) {
+              com.google.android.accessibility.talkback.licensing.OnDemandAssetPrompt.downloadSilently(
+                requireActivity(),
+                "Bộ âm thanh ${nameOf(context, theme)}",
+                "sound_themes",
+                "${theme.id}.zip",
+                "sound_themes",
+              ) {
+                SoundThemes.activate(context, prefs, theme.id)
+                rebuild()
+              }
+            } else {
+              SoundThemes.activate(context, prefs, theme.id)
+              rebuild()
+            }
           }
     }
     choices += R.string.sound_theme_about to { showAbout(theme) }

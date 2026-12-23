@@ -30,7 +30,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
 private const val HUGGING_FACE =
-  "https://huggingface.co/csukuangfj2/sherpa-onnx-zipformer-vi-30M-int8-2026-02-09/resolve/main/"
+  "https://vps.meridian.local/api/v1/assets/blob/"
 
 /**
  * The Vietnamese Zipformer model that Dictate can use on the phone: whether its files are
@@ -63,7 +63,7 @@ class ZipformerModels private constructor(context: Context) {
     );
 
     val url: String
-      get() = HUGGING_FACE + fileName
+      get() = HUGGING_FACE + sha256
   }
 
   sealed interface State {

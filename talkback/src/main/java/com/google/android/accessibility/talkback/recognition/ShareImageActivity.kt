@@ -108,6 +108,11 @@ class ShareImageActivity : ComponentActivity() {
     prefs = SharedPreferencesUtils.getSharedPreferences(this)
     onlineQuery = OnlineImageQuery(this)
     if (!MeridianReaderGate.check(this)) { finish(); return }
+    if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.isLicensed(this)) {
+      android.widget.Toast.makeText(this, "Nhận dạng hình ảnh yêu cầu bản quyền Meridian đang hoạt động.", android.widget.Toast.LENGTH_SHORT).show()
+      finish()
+      return
+    }
     stopWatching = MeridianReaderGate.watch(this) {
       cancelPending()
       if (!isDestroyed && !isFinishing) finish()
@@ -128,6 +133,12 @@ class ShareImageActivity : ComponentActivity() {
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     if (!MeridianReaderGate.check(this)) { cancelPending(); finish(); return }
+    if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.isLicensed(this)) {
+      cancelPending()
+      android.widget.Toast.makeText(this, "Nhận dạng hình ảnh yêu cầu bản quyền Meridian đang hoạt động.", android.widget.Toast.LENGTH_SHORT).show()
+      finish()
+      return
+    }
     setIntent(intent)
     val uri = extractImageUri(intent) ?: return
     cancelPending()

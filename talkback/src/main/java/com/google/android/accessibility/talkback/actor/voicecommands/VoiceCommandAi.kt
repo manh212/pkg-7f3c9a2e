@@ -89,17 +89,7 @@ object VoiceCommandAi {
     entries.forEachIndexed { index, entry ->
       builder.append(index + 1).append(". ").append(entry.phrase).append('\n')
     }
-    builder.append(
-      "\nHãy chọn đúng một kết quả và trả lời duy nhất bằng một đối tượng JSON, không thêm" +
-        " chữ nào khác:\n" +
-        "- Nếu câu nói là một trong các hành động trên: {\"action\": số thứ tự}; nếu câu nói" +
-        " yêu cầu lặp lại hành động thì thêm \"repeat\": số lần.\n" +
-        "- Nếu câu nói đặt âm lượng giọng đọc theo phần trăm: {\"volume\": số từ 0 đến 100}.\n" +
-        "- Nếu câu nói đặt âm lượng nhạc theo phần trăm: {\"media\": số từ 0 đến 100}.\n" +
-        "- Nếu câu nói đặt tốc độ đọc theo phần trăm: {\"rate\": số từ 1 đến 999}.\n" +
-        "- Nếu câu nói đặt báo thức đếm ngược: {\"alarmSeconds\": tổng số giây}.\n" +
-        "- Nếu không kết quả nào phù hợp: {\"action\": 0}."
-    )
+    builder.append("\n[[MERIDIAN_PROMPT:voice_command_rules]]")
     return builder.toString()
   }
 

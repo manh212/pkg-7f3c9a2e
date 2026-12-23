@@ -12,9 +12,38 @@ class VnspeakTtsService : TextToSpeechService() {
   @Volatile private var engine: VnspeakEngine? = null
   private var engineDir: File? = null
   private val loaders = mutableMapOf<File, ClassLoader>()
+  private var releaseReaderWatch: Runnable? = null
+
+  override fun onCreate() {
+    super.onCreate()
+    releaseReaderWatch = MeridianReaderGate.watch(this) {
+      synchronized(this) {
+        engine?.stop()
+        engine = null
+        engineDir = null
+      }
+    }
+  }
+
+  override fun onDestroy() {
+    releaseReaderWatch?.run()
+    releaseReaderWatch = null
+    synchronized(this) {
+      engine?.stop()
+      engine = null
+      engineDir = null
+    }
+    super.onDestroy()
+  }
 
   @Synchronized
   private fun activeEngine(): VnspeakEngine? {
+    if (!MeridianReaderGate.isEnabled(this)) {
+      engine?.stop()
+      engine = null
+      engineDir = null
+      return null
+    }
     val active = PluginManager.activePluginDir(this, VnspeakIntegration.PLUGIN_ID)
     if (active == engineDir && engine != null) return engine
     engine?.stop()
@@ -73,12 +102,14 @@ class VnspeakTtsService : TextToSpeechService() {
     ) TextToSpeech.SUCCESS else TextToSpeech.ERROR
 
   override fun onLoadVoice(voiceName: String?): Int {
+    if (!MeridianReaderGate.isEnabled(this)) return TextToSpeech.ERROR
     val id = VnspeakIntegration.voiceId(voiceName) ?: return TextToSpeech.ERROR
     return if (activeEngine()?.loadVoice(id) == true) TextToSpeech.SUCCESS else TextToSpeech.ERROR
   }
 
   override fun onSynthesizeText(request: SynthesisRequest, callback: SynthesisCallback) {
     if (!MeridianReaderGate.canStart(this, VnspeakIntegration.PLUGIN_ID)) {
+      engine?.stop()
       callback.error(TextToSpeech.ERROR_SERVICE)
       return
     }

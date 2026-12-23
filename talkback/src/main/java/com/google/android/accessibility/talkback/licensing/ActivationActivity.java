@@ -1,137 +1,188 @@
 package com.google.android.accessibility.talkback.licensing;
+
 import android.app.Activity;
-import android.content.ClipData;
-import android.content.ClipboardManager;
+import android.content.Intent;
 import android.os.Bundle;
+import android.text.InputType;
 import android.view.View;
-import android.widget.*;
-import java.lang.ref.WeakReference;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import java.util.Locale;
 
 public final class ActivationActivity extends Activity {
-  private TextView status;
-  private String request;
-  private TextView enrollmentStatus;
-  private EditText fullName, description;
-  private Button submit;
-  private boolean visible, checking;
-  private final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
-  private final Runnable poll = new Runnable() {
-    @Override public void run() {
-      if (!visible) return;
-      checkEnrollment(null, null);
-      handler.postDelayed(this, 15_000L);
-    }
-  };
+  private LinearLayout layout;
+  private TextView status, roleBadge;
+  private EditText username, password;
+  private Button login, register, check, resellerBtn, logoutBtn;
+  private boolean busy;
+
   @Override public void onCreate(Bundle state) {
     super.onCreate(state);
-    ScrollView outer = new ScrollView(this);
-    LinearLayout layout = new LinearLayout(this);
+    getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+    setTitle("Tài khoản Meridian");
+    ScrollView page = new ScrollView(this);
+    layout = new LinearLayout(this);
     layout.setOrientation(LinearLayout.VERTICAL);
-    int p = (int)(20 * getResources().getDisplayMetrics().density);
-    layout.setPadding(p,p,p,p); outer.addView(layout); setContentView(outer);
-    TextView title = new TextView(this);
-    title.setText("Đăng ký Meridian"); title.setTextSize(22); layout.addView(title);
-    status = new TextView(this); status.setTextSize(17); layout.addView(status);
-    addButton(layout, "Nhật ký và báo lỗi", v -> startActivity(new android.content.Intent(this, SupportActivity.class)));
-    fullName = new EditText(this); fullName.setHint("Họ và tên");
-    fullName.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(80)});
-    layout.addView(fullName);
-    description = new EditText(this); description.setHint("Mô tả yêu cầu đăng ký");
-    description.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
-    description.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(1000)});
-    layout.addView(description);
-    enrollmentStatus = new TextView(this); layout.addView(enrollmentStatus);
-    submit = new Button(this); submit.setAllCaps(false); submit.setText("Gửi yêu cầu đăng ký");
-    submit.setOnClickListener(v -> checkEnrollment(fullName.getText().toString(), description.getText().toString()));
-    layout.addView(submit);
-    TextView requestText = new TextView(this); requestText.setTextIsSelectable(true); layout.addView(requestText);
-    if (ApkSignatureVerifier.isOfficial(this)) {
-      try { request = DeviceLicenseManager.recoveryRequest(this); requestText.setText(request); }
-      catch (Exception e) { requestText.setText(e.getMessage()); }
-    } else {
-      requestText.setText("Không thể tạo yêu cầu đăng ký từ bản cài đặt chưa được xác thực.");
+    int pad = Math.round(16 * getResources().getDisplayMetrics().density);
+    layout.setPadding(pad, pad, pad, pad);
+    page.addView(layout);
+    setContentView(page);
+    status = new TextView(this);
+    status.setText(AccountSession.status());
+    status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+    layout.addView(status);
+    username = field("Tên đăng nhập", InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+    username.setText(AccountSession.username(this));
+    password = field("Mật khẩu", InputType.TYPE_TEXT_VARIATION_PASSWORD);
+    login = button("Đăng nhập", v -> submit("login"));
+    register = button("Tạo tài khoản", v -> submit("register"));
+    check = button("Kiểm tra kích hoạt", v -> submit("session"));
+    button("Hỗ trợ", v -> startActivity(new Intent(this, SupportActivity.class)));
+    username.requestFocus();
+    syncAuthButtons();
+    if (!AccountSession.device(this).isEmpty()) submit("session");
+  }
+
+  private EditText field(String title, int flags) {
+    EditText input = new EditText(this);
+    input.setHint(title);
+    input.setSingleLine(true);
+    input.setInputType(InputType.TYPE_CLASS_TEXT | flags);
+    input.setSaveEnabled(false);
+    layout.addView(input);
+    return input;
+  }
+
+  private Button button(String title, View.OnClickListener listener) {
+    Button item = new Button(this);
+    item.setText(title);
+    item.setAllCaps(false);
+    item.setOnClickListener(listener);
+    layout.addView(item);
+    return item;
+  }
+
+  private void pending(boolean value) {
+    busy = value;
+    login.setEnabled(!busy);
+    register.setEnabled(!busy);
+    check.setEnabled(!busy);
+  }
+
+  static boolean validUsername(String name, boolean registering) {
+    return name.length() >= 3 && name.length() <= (registering ? 30 : 32)
+        && name.matches("[a-z0-9._-]+");
+  }
+
+  static boolean validPassword(String secret, boolean registering) {
+    int length = secret.codePointCount(0, secret.length());
+    return length >= (registering ? 8 : 3) && length <= (registering ? 64 : 128) && !secret.trim().isEmpty()
+        && secret.indexOf(0) < 0 && secret.indexOf('\r') < 0 && secret.indexOf('\n') < 0;
+  }
+
+  private void submit(String action) {
+    if (busy) return;
+    String name = username.getText().toString().trim().toLowerCase(Locale.ROOT);
+    String secret = password.getText().toString();
+    if (!action.equals("session")) {
+      boolean registering = action.equals("register");
+      if (!validUsername(name, registering)) {
+        username.setError(registering ? "Tên đăng nhập cần từ 3 đến 30 ký tự. Dùng chữ không dấu, số, dấu chấm, gạch ngang hoặc gạch dưới." : "Tên đăng nhập không hợp lệ.");
+        username.requestFocus();
+        return;
+      }
+      if (!validPassword(secret, registering)) {
+        password.setError(registering ? "Mật khẩu cần từ 8 đến 64 ký tự." : "Mật khẩu không hợp lệ.");
+        password.requestFocus();
+        return;
+      }
+      password.setText("");
+    } else if (AccountSession.device(this).isEmpty()) {
+      status.setText("Hãy đăng nhập hoặc tạo tài khoản.");
+      return;
     }
-    addButton(layout, "Sao chép yêu cầu kích hoạt", v -> {
-      ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-      if (clipboard != null && request != null) {
-        clipboard.setPrimaryClip(ClipData.newPlainText("Yêu cầu kích hoạt", request));
-        status.setText("Đã sao chép yêu cầu.");
-      }
-    });
-    addButton(layout, "Khôi phục kích hoạt", v -> restore(true));
-    refresh();
-  }
-  @Override protected void onResume() {
-    super.onResume();
-    SupportClient.opened(this);
-    ActivationReminder.setActivationVisible(true);
-    visible = true;
-    handler.post(poll);
-    restore(false);
-  }
-  @Override protected void onPause() {
-    ActivationReminder.setActivationVisible(false);
-    visible = false;
-    handler.removeCallbacks(poll);
-    super.onPause();
-  }
-  private void addButton(LinearLayout layout, String title, View.OnClickListener listener) {
-    Button button = new Button(this); button.setAllCaps(false); button.setText(title);
-    button.setOnClickListener(listener); layout.addView(button);
-  }
-  private void restore(boolean force) {
-    if (!ApkSignatureVerifier.isOfficial(this)) { refresh(); return; }
-    status.setText("Đang kiểm tra giấy phép…");
-    WeakReference<ActivationActivity> reference = new WeakReference<>(this);
-    LicenseRecovery.start(this, force, result -> {
-      ActivationActivity activity = reference.get();
-      if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
-      switch (result) {
-        case RESTORED:
-        case ALREADY_LICENSED:
-        case VERIFICATION_REQUIRED:
-          activity.refresh();
-          break;
-        case NOT_FOUND:
-          if (DeviceLicenseManager.isLicensed(activity)) activity.refresh();
-          else activity.status.setText("Không tìm thấy giấy phép của thiết bị trong kho phân phối. Liên hệ quản trị viên để kiểm tra.");
-          break;
-        case OFFLINE:
-          activity.status.setText(DeviceLicenseManager.status(activity) + "\nChưa lấy được giấy phép từ GitHub. Hãy thử lại.");
-          break;
-        case VERIFICATION_FAILED:
-          activity.status.setText(DeviceLicenseManager.status(activity) + "\nChưa hoàn tất được lần xác minh mới. Hãy thử khôi phục kích hoạt lại.");
-          break;
-        case UNVERIFIED_INSTALLATION:
-          activity.refresh();
-          break;
-        case NOT_CONFIGURED:
-          activity.status.setText("Bản Meridian này chưa tích hợp khóa cấp phép mới. Hãy cài bản mới nhất sau khi quản trị viên kết nối công cụ với GitHub.");
-          break;
-        default:
-          activity.status.setText("Giấy phép tải về không hợp lệ hoặc không khớp thiết bị.");
-      }
+    pending(true);
+    status.setText("Đang xác thực…");
+    AccountSession.submit(this, action, name, action.equals("session") ? "" : secret, message -> {
+      if (isDestroyed() || isFinishing()) return;
+      pending(false);
+      status.setText(message);
+      syncAuthButtons();
+      refreshRoleUi();
     });
   }
-  private void refresh() {
-    status.setText(!ApkSignatureVerifier.isOfficial(this) ? "Bản cài đặt Meridian chưa được xác thực. Vui lòng cài APK do nhà phát hành ký chính thức."
-      : !DeviceLicenseManager.configured() ? "Bản dựng chưa cấu hình khóa cấp phép."
-      : DeviceLicenseManager.status(this));
-  }
-  private void checkEnrollment(String name, String details) {
-    if (checking) return;
-    checking = true;
-    submit.setEnabled(false);
-    Enrollment.check(this, name, details, (message, locked, savedName, savedDescription) -> {
-      checking = false;
-      if (isFinishing() || isDestroyed()) return;
-      enrollmentStatus.setText(message);
-      if (locked) {
-        if (!fullName.getText().toString().equals(savedName)) fullName.setText(savedName);
-        if (!description.getText().toString().equals(savedDescription)) description.setText(savedDescription);
+
+  private void syncAuthButtons() {
+    boolean signedIn = !AccountSession.device(this).isEmpty();
+    login.setVisibility(signedIn ? View.GONE : View.VISIBLE);
+    register.setVisibility(signedIn ? View.GONE : View.VISIBLE);
+    username.setEnabled(!signedIn);
+    password.setVisibility(signedIn ? View.GONE : View.VISIBLE);
+    if (signedIn) {
+      if (logoutBtn == null) {
+        logoutBtn = button("Đăng xuất", v -> new android.app.AlertDialog.Builder(this)
+            .setTitle("Đăng xuất tài khoản?")
+            .setMessage("Phiên làm việc hiện tại trên máy này sẽ được xóa.")
+            .setNegativeButton("Hủy", null)
+            .setPositiveButton("Đăng xuất", (d, w) -> {
+              AccountSession.logout(this);
+              username.setText("");
+              status.setText("Đã đăng xuất.");
+              if (roleBadge != null) roleBadge.setVisibility(View.GONE);
+              if (resellerBtn != null) resellerBtn.setVisibility(View.GONE);
+              syncAuthButtons();
+            }).show());
       }
-      fullName.setEnabled(!locked); description.setEnabled(!locked); submit.setEnabled(!locked);
-      if (DeviceLicenseManager.isLicensed(this)) refresh();
-    });
+      logoutBtn.setVisibility(View.VISIBLE);
+    } else if (logoutBtn != null) {
+      logoutBtn.setVisibility(View.GONE);
+    }
+  }
+
+  private void refreshRoleUi() {
+    if (!AccountSession.active()) {
+      if (roleBadge != null) roleBadge.setVisibility(View.GONE);
+      if (resellerBtn != null) resellerBtn.setVisibility(View.GONE);
+      return;
+    }
+    new Thread(() -> {
+      try {
+        org.json.JSONObject me = ResellerPanelActivity.fetchMyRole(getApplicationContext());
+        String label = me.optString("role_label", "Thành viên");
+        RoleNotifications.checkAsync(getApplicationContext(), false);
+        runOnUiThread(() -> {
+          if (isDestroyed() || isFinishing()) return;
+          if (roleBadge == null) {
+            roleBadge = new TextView(this);
+            layout.addView(roleBadge);
+          }
+          roleBadge.setText("Thẻ vai trò: " + label);
+          roleBadge.setVisibility(View.VISIBLE);
+          if (resellerBtn == null) {
+            resellerBtn = button("Trung tâm tài khoản", v -> startActivity(new Intent(this, AccountCenterActivity.class)));
+          }
+          resellerBtn.setVisibility(View.VISIBLE);
+        });
+      } catch (Exception e) {
+        String err = e.getMessage() != null && !e.getMessage().isEmpty() ? e.getMessage() : "Lỗi kết nối máy chủ.";
+        runOnUiThread(() -> {
+          if (isDestroyed() || isFinishing()) return;
+          if (roleBadge == null) {
+            roleBadge = new TextView(this);
+            layout.addView(roleBadge);
+          }
+          roleBadge.setText("Không tải được thẻ vai trò: " + err);
+          roleBadge.setVisibility(View.VISIBLE);
+          if (resellerBtn == null) {
+            resellerBtn = button("Trung tâm tài khoản", v -> startActivity(new Intent(this, AccountCenterActivity.class)));
+          }
+          resellerBtn.setVisibility(View.VISIBLE);
+        });
+      }
+    }, "meridian-role-ui").start();
   }
 }

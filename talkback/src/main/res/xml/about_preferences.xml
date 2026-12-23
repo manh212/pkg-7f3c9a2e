@@ -4,10 +4,4 @@
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
       android:title="@string/meridian_intro_title"
       android:summary="@string/meridian_intro" />
-  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-      android:title="@string/meridian_contact_title">
-    <intent
-        android:action="android.intent.action.VIEW"
-        android:data="https://www.facebook.com/share/1Bscgg2MPs/" />
-  </com.google.android.accessibility.material.preference.AccessibilitySuitePreference>
 </PreferenceScreen>

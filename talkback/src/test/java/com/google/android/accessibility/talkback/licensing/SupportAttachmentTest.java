@@ -2,7 +2,7 @@ package com.google.android.accessibility.talkback.licensing;
 
 import static org.junit.Assert.*;
 
-import io.meridian.licensing.FirebaseRest;
+import io.meridian.licensing.VpsStore;
 import io.meridian.licensing.SupportAttachment;
 import io.meridian.licensing.SupportProtocol;
 import java.io.ByteArrayInputStream;
@@ -18,19 +18,16 @@ import org.json.JSONObject;
 import org.junit.Test;
 
 public final class SupportAttachmentTest {
-  private static final class Backend implements FirebaseRest.Storage, FirebaseRest.Transport {
+  private static final class Backend extends VpsStore {
     final Map<String, JSONObject> records = new HashMap<>();
     final Map<String, Integer> writes = new HashMap<>();
     String identity = "{}";
     boolean loseChunkResponse;
-    @Override public String read() { return identity; }
-    @Override public void write(String value) { identity = value; }
-    @Override public String request(String address, String method, String body, String contentType) throws Exception {
-      if (address.contains("accounts:signUp")) return "{\"localId\":\"alice\",\"refreshToken\":\"refresh\",\"idToken\":\"token\"}";
-      if (address.contains("securetoken")) return "{\"user_id\":\"alice\",\"refresh_token\":\"refresh\",\"id_token\":\"token\"}";
-      String path = URI.create(address).getPath().replaceFirst("^/", "").replaceFirst("\\.json$", "");
-      if (method.equals("GET")) return records.containsKey(path) ? records.get(path).toString() : "null";
-      JSONObject value = new JSONObject(body);
+    @Override public String uid() { return "alice"; }
+    @Override protected Object request(String action, String path, Object body, JSONObject query) throws Exception {
+      if (action.equals("get")) return records.get(path);
+      String method = action.toUpperCase(java.util.Locale.ROOT);
+      JSONObject value = new JSONObject(body.toString());
       for (String field : new String[]{"createdAt", "lastAt", "lastSeen", "changedAt", "lastReplyAt", "statusAt"}) {
         if (value.optJSONObject(field) != null) value.put(field, 1700000000123L);
       }
@@ -45,9 +42,7 @@ public final class SupportAttachmentTest {
       }
       return "";
     }
-    FirebaseRest service() throws Exception {
-      return new FirebaseRest(new FirebaseRest.Config("{\"apiKey\":\"abcdefghijklmnopqrstuv\",\"databaseUrl\":\"https://demo.firebaseio.com\"}"), this, this);
-    }
+    VpsStore service() { return this; }
   }
 
   private JSONObject draft() throws Exception {

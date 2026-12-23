@@ -223,7 +223,7 @@ object Updater {
     val appResult = runCatching { UpdateChecker.check(context) }
     val storeResult = runCatching { KeyboardStore.fetchAvailableUpdates(context) }
     if (appResult.isFailure && storeResult.getOrDefault(emptyList()).isEmpty() ||
-      storeResult.isFailure && appResult.getOrNull() == null) {
+      storeResult.isFailure && storeResult.exceptionOrNull() !is VpsDistribution.AccessDenied && appResult.getOrNull() == null) {
       throw (appResult.exceptionOrNull() ?: storeResult.exceptionOrNull() ?: IOException("Update check failed"))
     }
     appResult.exceptionOrNull()?.let { LogUtils.w(TAG, "Main app update check failed: %s", it) }
@@ -718,6 +718,7 @@ object Updater {
    */
   @JvmStatic
   fun install(context: Context, downloadUrl: String) {
+    if (!UpdateChecker.isDataAsset(downloadUrl)) return
     val appContext = context.applicationContext
     val saveDownload = UpdateDownloads.isEnabled(appContext)
     if (saveDownload && UpdateDownloads.needsStoragePermission(appContext)) {
@@ -790,18 +791,25 @@ object Updater {
    * another unmetered network when one comes up, not through the phone.
    */
   private fun download(context: Context, url: String, titleOverride: String? = null): File {
+    if (!UpdateChecker.isDataAsset(url)) throw java.io.IOException("Nguồn cập nhật không hợp lệ.")
     val directory = File(context.cacheDir, "update")
     directory.mkdirs()
     val file = File(directory, APK_FILE_NAME)
     val fast = if (FormFactorUtils.isAndroidWear()) FastNetwork.request(context) else null
     try {
-      val connection = UpdateChecker.openConnection(context, url, fast?.network)
+      val version = VpsDistribution.selectedVersion(url) ?: throw IOException("Phiên bản cập nhật không hợp lệ.")
+      val manifest = VpsDistribution.update(fast?.network)
+      if (manifest.getInt("version") != version) throw IOException("Bản cập nhật đã thay đổi. Hãy kiểm tra lại.")
+      val expected = VpsDistribution.artifact(manifest, "meridian.apk")
+      val connection = VpsDistribution.connection(VpsDistribution.fileUrl(expected.name), fast?.network)
       try {
         val code = connection.responseCode
         if (code != HttpURLConnection.HTTP_OK) {
           throw IOException("Download returned HTTP $code")
         }
-        val total = connection.contentLengthLong
+        val total = expected.size
+        if (connection.contentLengthLong != total) throw IOException("Kích thước bản cập nhật không khớp.")
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
         connection.inputStream.use { input ->
           file.outputStream().use { output ->
             val buffer = ByteArray(64 * 1024)
@@ -810,6 +818,8 @@ object Updater {
             while (true) {
               val count = input.read(buffer)
               if (count < 0) break
+              if (done + count > total) throw IOException("Kích thước bản cập nhật không khớp.")
+              digest.update(buffer, 0, count)
               output.write(buffer, 0, count)
               done += count
               val percent = if (total > 0) (done * 100 / total).toInt() else -1
@@ -818,12 +828,17 @@ object Updater {
                 showProgress(context, percent, titleOverride)
               }
             }
-            if (done == 0L || (total > 0L && done != total)) throw IOException("Incomplete update download")
+            if (done != total || digest.digest().joinToString("") { "%02x".format(it) } != expected.sha256) {
+              throw IOException("Bản cập nhật không khớp chữ ký và mã kiểm tra.")
+            }
           }
         }
       } finally {
         connection.disconnect()
       }
+      val archive = readArchive(context, file) ?: throw IOException("APK không hợp lệ.")
+      if (archive.versionCode != version) throw IOException("Phiên bản APK không khớp.")
+      if (!isSignedByMeridian(archive)) throw WrongPackageException("Chữ ký APK không hợp lệ.")
     } catch (e: Exception) {
       file.delete()
       throw e
@@ -993,7 +1008,7 @@ object Updater {
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
         PackageManager.GET_SIGNING_CERTIFICATES
       } else {
-        0
+        PackageManager.GET_SIGNATURES
       }
     return context.packageManager.getPackageArchiveInfo(apk.path, flags)
   }
@@ -1020,19 +1035,12 @@ object Updater {
     }
   }
 
-  /**
-   * Returns false only if the APK is known not to be signed with Meridian's key. When Android cannot
-   * read the APK's certificates, each app checks the other's key before any settings are shared.
-   */
   private fun isSignedByMeridian(info: PackageInfo?): Boolean {
-    if (info == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
-      return true
-    }
-    val signers = info.signingInfo?.apkContentsSigners
-    if (signers.isNullOrEmpty()) {
-      return true
-    }
-    return signers.all { AppIdMove.sha256Of(it) == AppIdMove.NEW_CERT_SHA256 }
+    if (info == null) return false
+    val signers =
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.signingInfo?.apkContentsSigners
+      else info.signatures
+    return !signers.isNullOrEmpty() && signers.all { AppIdMove.sha256Of(it) == AppIdMove.NEW_CERT_SHA256 }
   }
 
   /** Handles a status update from the install session. */

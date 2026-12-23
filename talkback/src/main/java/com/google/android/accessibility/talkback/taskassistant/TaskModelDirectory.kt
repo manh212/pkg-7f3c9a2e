@@ -83,6 +83,22 @@ object TaskModelDirectory {
   }
 
   private fun read(address: String, provider: AiProvider, key: String): JSONObject {
+    val proxyCtx = com.google.android.accessibility.talkback.actor.gemini.VpsAiProxy.appContext()
+    if (proxyCtx != null && com.google.android.accessibility.talkback.actor.gemini.VpsAiProxy.shouldProxy(address)) {
+      val hdrs = LinkedHashMap<String, String>()
+      if (provider == AiProvider.GEMINI) hdrs["x-goog-api-key"] = key
+      else {
+        hdrs["Authorization"] = "Bearer $key"
+        if (provider == AiProvider.CLAUDE) {
+          hdrs["x-api-key"] = key
+          hdrs["anthropic-version"] = "2023-06-01"
+        }
+      }
+      val raw = com.google.android.accessibility.talkback.actor.gemini.VpsAiProxy.getViaProxy(
+        proxyCtx, address, hdrs, 15_000, 4 * 1024 * 1024
+      )
+      return JSONObject(raw)
+    }
     val connection = URL(address).openConnection() as HttpURLConnection
     try {
       connection.instanceFollowRedirects = false

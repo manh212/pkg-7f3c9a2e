@@ -91,7 +91,7 @@ class InternalLiveRecognitionService : Service() {
             return START_NOT_STICKY
         }
         if (intent?.action != ACTION_START) return START_NOT_STICKY
-        if (!TalkBackService.isServiceActive() || !MeridianReaderGate.isEnabled(this)) {
+        if (!TalkBackService.isServiceActive() || !MeridianReaderGate.isEnabled(this) || !com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.isLicensed(this)) {
             clearPendingStart()
             stopSelf()
             return START_NOT_STICKY
@@ -178,7 +178,8 @@ class InternalLiveRecognitionService : Service() {
             setupCompleted = false
             val model = TRANSLATE_MODEL
             val operation = GeminiLiveClient.OperationMode.TRANSLATE
-            liveClient = GeminiLiveClient(
+            com.google.android.accessibility.talkback.actor.gemini.VpsLiveWebSocket.init(this)
+        liveClient = GeminiLiveClient(
                 apiKey = key,
                 model = model,
                 targetLanguage = "vi",

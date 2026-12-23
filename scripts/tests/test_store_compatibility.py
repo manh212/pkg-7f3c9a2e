@@ -257,5 +257,55 @@ class StoreCompatibilityTests(unittest.TestCase):
         self.assertEqual([f"method {HOST}->newHelper()V"], failures)
 
 
+class CompatibilityProofTests(unittest.TestCase):
+    def test_unrelated_host_symbols_do_not_invalidate(self):
+        other = "Lcom/example/Unrelated;"
+        seeds = check.dependency_seeds(({CLIENT: (HOST, [])}, set(), set()),
+                                       ({HOST}, set(), {CALL}))
+        a = check.HostSurface(({HOST: (OBJECT, [])}, set(), {CALL}), EMPTY, {HOST})
+        b = check.HostSurface(({HOST: (OBJECT, []), other: (OBJECT, [])}, set(),
+                               {CALL, (other, "newMethod", "()V")}), EMPTY, {HOST})
+        self.assertEqual(a.fingerprint(seeds), b.fingerprint(seeds))
+
+    def test_inherited_members_shadowing_and_contract_changes_invalidate(self):
+        parent = "Lcom/example/Parent;"
+        seeds = check.dependency_seeds(({CLIENT: (HOST, [])}, set(), set()),
+                                       ({HOST}, set(), {CALL}))
+        classes = {HOST: (parent, []), parent: (OBJECT, [])}
+        members = {(parent, CALL[1], CALL[2])}
+        original = check.HostSurface((classes, set(), members), EMPTY, {HOST})
+        changed = [
+            check.HostSurface((classes, set(), set()), EMPTY, {HOST}),
+            check.HostSurface(({**classes, CLIENT: (OBJECT, [])}, set(), members), EMPTY, {HOST}),
+            check.HostSurface((classes, set(), members), EMPTY, set()),
+            check.HostSurface(({HOST: (OBJECT, []), parent: (OBJECT, [])}, set(), members), EMPTY, {HOST}),
+        ]
+        for surface in changed:
+            self.assertNotEqual(original.fingerprint(seeds), surface.fingerprint(seeds))
+
+    def test_missing_reference_owner_added_to_host_invalidates(self):
+        external = "Ltest/Optional;"
+        seeds = check.dependency_seeds(EMPTY, ({external}, set(), {(external, "method", "()V")}))
+        a = check.HostSurface(EMPTY, EMPTY, set())
+        b = check.HostSurface(({external: (OBJECT, [])}, set(), set()), EMPTY, set())
+        self.assertNotEqual(a.fingerprint(seeds), b.fingerprint(seeds))
+
+    def test_proof_is_bound_to_payload_validator_platform_and_surface(self):
+        key = {"id": "example", "version": 1, "min_host_api": 1, "sha256": "a"*64, "bytes": 10}
+        result = {"id": "example", "version": 1, "min_host_api": 1, "missing": []}
+        seeds = {check.class_key(HOST)}
+        surface = check.HostSurface(({HOST: (OBJECT, [])}, set(), {CALL}), EMPTY, {HOST})
+        with tempfile.TemporaryDirectory() as root:
+            directory = Path(root)
+            check.write_proof(directory, key, "validator", "platform", surface, seeds, result)
+            self.assertEqual("reused", check.read_proof(directory, key, "validator", "platform", surface)["compatibility_cache"])
+            self.assertIsNone(check.read_proof(directory, {**key, "bytes": 11}, "validator", "platform", surface))
+            self.assertIsNone(check.read_proof(directory, key, "changed", "platform", surface))
+            self.assertIsNone(check.read_proof(directory, key, "validator", "changed", surface))
+            self.assertIsNone(check.read_proof(directory, key, "validator", "platform", check.HostSurface(EMPTY, EMPTY, set())))
+            (directory / (key["sha256"] + ".json")).write_text("invalid")
+            self.assertIsNone(check.read_proof(directory, key, "validator", "platform", surface))
+
+
 if __name__ == "__main__":
     unittest.main()

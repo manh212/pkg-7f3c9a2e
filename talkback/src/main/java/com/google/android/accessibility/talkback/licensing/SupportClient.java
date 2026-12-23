@@ -8,7 +8,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import androidx.core.os.UserManagerCompat;
-import io.meridian.licensing.FirebaseRest;
+import io.meridian.licensing.VpsStore;
 import io.meridian.licensing.SupportProtocol;
 import java.util.HashSet;
 import java.util.Set;
@@ -43,10 +43,10 @@ public final class SupportClient {
   }
 
   static void touch(Context context) throws Exception {
-    FirebaseRest service = Enrollment.service(context);
+    VpsStore service = Enrollment.support(context);
     String uid = service.uid();
     service.put("supportContacts/" + uid, new JSONObject()
-        .put("request", DeviceLicenseManager.recoveryRequest(context)).put("lastSeen", FirebaseRest.timestamp()));
+        .put("request", DeviceLicenseManager.recoveryRequest(context)).put("lastSeen", VpsStore.timestamp()));
   }
 
   static void submittedRegistration(Context context, String name) {
@@ -61,7 +61,7 @@ public final class SupportClient {
     LOCAL.execute(() -> {
       try {
         if (!ApkSignatureVerifier.isOfficial(app)) throw new IllegalStateException("Bản cài đặt chưa được xác thực.");
-        new SupportStore(app).add(draft);
+        new SupportStore(app).add(draft.put("vpsDevice", AccountSession.supportDevice(app)));
         schedule(app);
         MAIN.post(() -> callback.completed(true, "Đã lưu vào hàng chờ. Nội dung sẽ tự gửi khi có mạng."));
         WORKER.execute(() -> drain(app, () -> false));
@@ -108,8 +108,12 @@ public final class SupportClient {
           SENDING.add(id);
         }
         try {
+          if (!draft.has("vpsDevice") || !draft.getString("vpsDevice").equals(AccountSession.supportDevice(context))) {
+            store.failed(id, "Nội dung thuộc phiên trước. Hãy kiểm tra và gửi lại.");
+            continue;
+          }
           String log = draft.optString("logFile");
-          SupportProtocol.publishUser(Enrollment.service(context), draft,
+          SupportProtocol.publishUser(Enrollment.support(context), draft,
               log.isEmpty() ? null : store.logs().source(log), stopped);
           store.remove(id);
         } catch (Exception e) {

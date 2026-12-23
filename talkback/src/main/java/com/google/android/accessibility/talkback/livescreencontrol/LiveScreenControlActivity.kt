@@ -94,6 +94,10 @@ class LiveScreenControlActivity : ComponentActivity() {
             reject("Mô tả màn hình cần Android 11 trở lên.")
             return false
         }
+        if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.isLicensed(this)) {
+            reject("Điều khiển màn hình trực tiếp yêu cầu bản quyền Meridian đang hoạt động.")
+            return false
+        }
         if (MeridianReaderGate.isEnabled(this) && TalkBackService.isServiceActive()) return true
         LiveScreenControlService.clearPendingStart()
         finish()

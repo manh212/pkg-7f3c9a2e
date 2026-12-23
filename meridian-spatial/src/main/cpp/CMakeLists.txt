@@ -5,6 +5,16 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
+# Do not embed private build checkout paths in shipped native binaries.
+# Applies to our JNI sources and statically linked dependencies, including
+# source paths produced by __FILE__ in assertions and diagnostic messages.
+get_filename_component(MERIDIAN_CHECKOUT_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../../.." ABSOLUTE)
+if(CMAKE_C_COMPILER_ID MATCHES "Clang" AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    add_compile_options("-ffile-prefix-map=${MERIDIAN_CHECKOUT_ROOT}=."
+                        "-ffile-prefix-map=${CMAKE_BINARY_DIR}=./native-build"
+                        "-fdebug-compilation-dir=.")
+endif()
+
 include(FetchContent)
 
 set(LIBTYPE STATIC CACHE STRING "" FORCE)

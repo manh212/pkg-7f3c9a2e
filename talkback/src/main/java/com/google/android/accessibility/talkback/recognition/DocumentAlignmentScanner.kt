@@ -71,7 +71,7 @@ internal object DocumentAlignmentScanner {
   private fun ensureOpenCv(): Boolean {
     if (openCvReady.get()) return true
     return try {
-      val ok = OpenCVLoader.initLocal()
+      val ok = com.google.android.accessibility.talkback.licensing.ServerAssetVault.ensureOpenCvLoaded(null)
       if (ok) openCvReady.set(true)
       ok
     } catch (_: Throwable) {

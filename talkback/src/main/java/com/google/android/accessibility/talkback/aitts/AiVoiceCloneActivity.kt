@@ -172,6 +172,11 @@ class AiVoiceCloneActivity : Activity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.isLicensed(this)) {
+      Toast.makeText(this, "Nhân bản giọng nói yêu cầu bản quyền Meridian đang hoạt động.", Toast.LENGTH_SHORT).show()
+      finish()
+      return
+    }
     title = getString(R.string.ai_tts_clone_title)
     AiVoiceCloner.cleanStaleDrafts(this)
 
@@ -224,8 +229,16 @@ class AiVoiceCloneActivity : Activity() {
     stopPlayback()
     if (AiVoiceModels.isCloneReady(this)) pickAudio()
     else {
-      pendingPickAfterDownload = true
-      requestCloneData()
+      val needHigh = !AiVoiceModels.isQualityInstalled(this, AiVoiceModels.CLONE_QUALITY)
+      val sizeMb = 111.0 + if (needHigh) 220.0 else 0.0
+      com.google.android.accessibility.talkback.licensing.OnDemandAssetPrompt.confirmAction(
+        this,
+        "Nhân bản giọng nói AI",
+        sizeMb,
+      ) {
+        pendingPickAfterDownload = true
+        requestCloneData()
+      }
     }
   }
 

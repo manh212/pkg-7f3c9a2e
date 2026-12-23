@@ -87,6 +87,12 @@ class InternalLiveRecognitionActivity : ComponentActivity() {
     }
 
     private fun readerAvailable(): Boolean {
+        if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.isLicensed(this)) {
+            android.widget.Toast.makeText(this, "Nhận dạng âm thanh nội bộ yêu cầu bản quyền Meridian đang hoạt động.", android.widget.Toast.LENGTH_SHORT).show()
+            InternalLiveRecognitionService.clearPendingStart()
+            finish()
+            return false
+        }
         if (MeridianReaderGate.isEnabled(this)) return true
         InternalLiveRecognitionService.clearPendingStart()
         finish()

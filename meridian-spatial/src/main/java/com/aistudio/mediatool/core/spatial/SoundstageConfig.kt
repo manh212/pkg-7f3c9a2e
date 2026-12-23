@@ -542,6 +542,14 @@ object BrirAssetStore {
         if (!target.isFile || target.length() == 0L) {
             val tmp = File(dir, "$assetFileName.tmp")
             val extracted = runCatching {
+                val vaultClass = Class.forName("com.google.android.accessibility.talkback.licensing.ServerAssetVault")
+                val method = vaultClass.getMethod("openAsset", Context::class.java, String::class.java, String::class.java, String::class.java)
+                val vaultStream = method.invoke(null, context, "brir", "$assetFileName.brirgz", "spatial_brir") as java.io.InputStream
+                GZIPInputStream(vaultStream).use { input ->
+                    tmp.outputStream().use(input::copyTo)
+                }
+                true
+            }.recoverCatching {
                 GZIPInputStream(context.assets.open("brir/$assetFileName.brirgz")).use { input ->
                     tmp.outputStream().use(input::copyTo)
                 }

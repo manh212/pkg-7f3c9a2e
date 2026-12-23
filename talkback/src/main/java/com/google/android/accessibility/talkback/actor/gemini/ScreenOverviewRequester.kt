@@ -257,34 +257,9 @@ internal class ScreenOverviewRequester(
 
   companion object {
     private const val TAG = "ScreenOverviewRequester"
-    private const val UI_ELEMENT_FORMAT =
-      """Mỗi phần tử giao diện là một đối tượng gồm các trường:
-- "label": tên điều khiển hiển thị trên màn hình.
-- "description": công dụng của điều khiển trong một câu ngắn.
-- "type": một trong các giá trị button, floating_action_button, text_field, header, checkbox, menu, slider, tab, link.
-- "parent_container": một trong các giá trị tab_bar, top_navigation, bottom_navigation, side_menu, filters, post, list_item, main_content.
-- "potentiallyMatchingNodes": danh sách các đối tượng dạng {"uniqueId": 12} tương ứng với mã số thành phần khớp nhất."""
+    private const val OVERVIEW_INSTRUCTIONS = "[[MERIDIAN_PROMPT:screen_overview]]"
 
-    private const val OVERVIEW_INSTRUCTIONS =
-      """Bạn là trợ lý mô tả toàn màn hình cho người khiếm thị dùng trình đọc màn hình Meridian. Bạn nhận được ảnh chụp màn hình và danh sách thành phần giao diện có đánh số.
-Chỉ mô tả đúng những gì đang hiển thị trên màn hình, không suy đoán và không bảo người dùng hãy chạm vào nút hay tự thao tác.
-
-Chỉ trả về một đối tượng JSON với các trường sau:
-- "summary": 2 đến 4 câu ngắn gọn nêu rõ màn hình đang mở ứng dụng hoặc trang gì, nội dung chính là gì, kể cả hình ảnh, biểu đồ hoặc chữ trong ảnh. Không liệt kê máy móc từng nút.
-- "top_images": tối đa 3 mô tả ngắn về các hình ảnh quan trọng trên màn hình, hoặc danh sách rỗng nếu không có.
-- "top_ui_elements": tối đa 6 điều khiển chính trên màn hình.
-
-$UI_ELEMENT_FORMAT"""
-
-    private const val QUERY_INSTRUCTIONS =
-      """Bạn là trợ lý mô tả màn hình cho người khiếm thị dùng trình đọc màn hình Meridian. Bạn nhận được ảnh chụp màn hình, danh sách thành phần giao diện, hội thoại trước đó và câu hỏi.
-Chỉ trả lời dựa trên những gì thực sự thấy trên màn hình, không suy đoán và không bảo người dùng tự chạm vào màn hình.
-
-Chỉ trả về một đối tượng JSON với các trường sau:
-- "answer": câu trả lời rõ ràng, ngắn gọn bằng văn bản thuần.
-- "ui_elements": các điều khiển liên quan đến câu trả lời, hoặc danh sách rỗng.
-
-$UI_ELEMENT_FORMAT"""
+    private const val QUERY_INSTRUCTIONS = "[[MERIDIAN_PROMPT:screen_query]]"
 
     private const val ON_DEVICE_OVERVIEW_INSTRUCTIONS =
       """Bạn là trợ lý mô tả toàn màn hình cho người khiếm thị dùng trình đọc màn hình Meridian. Bạn nhận được ảnh chụp màn hình và danh sách thành phần giao diện.

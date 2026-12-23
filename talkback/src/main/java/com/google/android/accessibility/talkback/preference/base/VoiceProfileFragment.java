@@ -225,9 +225,21 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
         (preference, newValue) -> {
           try {
             int q = Integer.parseInt(String.valueOf(newValue));
-            InternalAiTts.setProfileQuality(prefs, isDefault() ? null : id, q);
-            InternalAiTts.ensureTtsModelDownloading(requireContext(), q);
-            aiQualityPref.setValue(String.valueOf(InternalAiTts.clampQuality(q)));
+            if (!com.google.android.accessibility.talkback.aitts.AiVoiceModels.INSTANCE.isQualityInstalled(requireContext(), q)) {
+              com.google.android.accessibility.talkback.licensing.OnDemandAssetPrompt.confirmAction(
+                  requireActivity(),
+                  "Giọng đọc AI",
+                  com.google.android.accessibility.talkback.licensing.OnDemandAssetPrompt.approxAiTtsSizeMb(q),
+                  () -> {
+                    InternalAiTts.setProfileQuality(prefs, isDefault() ? null : id, q);
+                    InternalAiTts.ensureTtsModelDownloading(requireContext(), q);
+                    aiQualityPref.setValue(String.valueOf(InternalAiTts.clampQuality(q)));
+                  });
+            } else {
+              InternalAiTts.setProfileQuality(prefs, isDefault() ? null : id, q);
+              InternalAiTts.ensureTtsModelDownloading(requireContext(), q);
+              aiQualityPref.setValue(String.valueOf(InternalAiTts.clampQuality(q)));
+            }
           } catch (NumberFormatException ignored) {}
           return false;
         });

@@ -13,7 +13,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 final class GitHubAppProtocol {
-  static final String REPOSITORY = io.meridian.licensing.DistributionEndpoints.repository();
+  static final String REPOSITORY = io.meridian.licensing.DistributionEndpoints.dataRepository();
   static final String RETURN_SCHEME = "io.meridian.admin";
   static final String RETURN_URI = RETURN_SCHEME + "://github/complete";
   private GitHubAppProtocol() {}
@@ -28,7 +28,7 @@ final class GitHubAppProtocol {
     return new JSONObject()
         .put("name", "Meridian Admin " + random().substring(0, 12))
         .put("url", io.meridian.licensing.DistributionEndpoints.webRepository())
-        .put("description", "Đồng bộ giấy phép Meridian từ điện thoại quản trị.")
+        .put("description", "Quản lý kho dữ liệu Meridian.")
         .put("public", false)
         .put("hook_attributes", new JSONObject().put("active", false)
             .put("url", io.meridian.licensing.DistributionEndpoints.webRepository()))
@@ -83,7 +83,6 @@ final class GitHubAppProtocol {
 
   static JSONObject tokenRequest() throws Exception {
     return new JSONObject().put("repositories", new JSONArray()
-        .put(io.meridian.licensing.DistributionEndpoints.repositoryName())
         .put(io.meridian.licensing.DistributionEndpoints.dataRepositoryName()))
         .put("permissions", new JSONObject().put("contents", "write"));
   }

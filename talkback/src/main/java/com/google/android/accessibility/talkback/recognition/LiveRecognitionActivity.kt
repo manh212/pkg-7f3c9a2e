@@ -175,6 +175,14 @@ class LiveRecognitionActivity : ComponentActivity() {
       updateFlashSwitch()
       return false
     }
+    if (!isRecognitionLicensed(this)) {
+      val msg = "Nhận dạng trực tiếp yêu cầu bản quyền Meridian đang hoạt động."
+      RecognitionTaskBridge.failed(this, msg)
+      report(msg)
+      updateSwitches()
+      updateFlashSwitch()
+      return false
+    }
     if (stopWatching == null) {
       stopWatching = MeridianReaderGate.watch(this) {
         if (!isDestroyed && !isFinishing) {
@@ -255,6 +263,18 @@ class LiveRecognitionActivity : ComponentActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    if (!com.google.android.accessibility.talkback.licensing.ServerAssetVault.ensureOpenCvLoaded(this)) {
+      com.google.android.accessibility.talkback.licensing.OnDemandAssetPrompt.confirmAndDownload(
+        this,
+        "OCR và căn lề tài liệu",
+        "native_libs",
+        "libopencv_java4.so",
+        "ocr",
+        18.0,
+      ) {
+        com.google.android.accessibility.talkback.licensing.ServerAssetVault.ensureOpenCvLoaded(this)
+      }
+    }
     val requestedMode = parseMode(intent)
     cameraAssistantOnly =
       intent.getBooleanExtra(EXTRA_CAMERA_ASSISTANT_ONLY, false) ||
@@ -629,6 +649,11 @@ class LiveRecognitionActivity : ComponentActivity() {
       updateSwitches()
       return
     }
+    if (!isRecognitionLicensed(this)) {
+      updateSwitches()
+      report("Nhận dạng trực tiếp yêu cầu bản quyền Meridian đang hoạt động.")
+      return
+    }
     if (mode in OCR_MODES && !DeviceLicenseManager.allows(this, "ocr")) {
       updateSwitches()
       report(R.string.live_recognition_ocr_unlicensed)
@@ -665,6 +690,10 @@ class LiveRecognitionActivity : ComponentActivity() {
   }
 
   private fun openLotteryDialog() {
+    if (!isRecognitionLicensed(this)) {
+      report("Tính năng dò vé số yêu cầu bản quyền Meridian đang hoạt động.")
+      return
+    }
     if (!requireCameraPermission(RecognitionMode.LOTTERY_TICKET)) return
     val provider = AiProvider.active(prefs)
     if (provider == AiProvider.NONE || !provider.isReady(prefs)) {
@@ -681,6 +710,10 @@ class LiveRecognitionActivity : ComponentActivity() {
   }
 
   private fun openCurrencyDialog() {
+    if (!isRecognitionLicensed(this)) {
+      report("Tính năng nhận diện tiền yêu cầu bản quyền Meridian đang hoạt động.")
+      return
+    }
     if (!requireCameraPermission(RecognitionMode.CURRENCY)) return
     prepareForDialog()
     activeCurrencyDialog = LiveCurrencyDialog(this, ::speak) {
@@ -691,6 +724,10 @@ class LiveRecognitionActivity : ComponentActivity() {
   }
 
   private fun openPointDialog() {
+    if (!isRecognitionLicensed(this)) {
+      report("Tính năng chỉ tay đọc yêu cầu bản quyền Meridian đang hoạt động.")
+      return
+    }
     if (!requireCameraPermission(RecognitionMode.POINT_AND_SPEAK)) return
     if (!canUseAi(RecognitionMode.POINT_AND_SPEAK)) return
     prepareForDialog()
@@ -702,6 +739,10 @@ class LiveRecognitionActivity : ComponentActivity() {
   }
 
   private fun openLightDialog() {
+    if (!isRecognitionLicensed(this)) {
+      report("Tính năng đo ánh sáng yêu cầu bản quyền Meridian đang hoạt động.")
+      return
+    }
     if (LiveRecognition.lightSensor(this) == null) {
       report(R.string.live_recognition_light_unavailable)
       return
@@ -715,6 +756,10 @@ class LiveRecognitionActivity : ComponentActivity() {
   }
 
   private fun openObjectDialog() {
+    if (!isRecognitionLicensed(this)) {
+      report("Tính năng tìm đồ vật yêu cầu bản quyền Meridian đang hoạt động.")
+      return
+    }
     if (!requireCameraPermission(RecognitionMode.FIND_OBJECT)) return
     prepareForDialog()
     activeObjectDialog = LiveFindObjectDialog(this, ::speak) {
@@ -725,6 +770,10 @@ class LiveRecognitionActivity : ComponentActivity() {
   }
 
   private fun openPhotoDialog() {
+    if (!isRecognitionLicensed(this)) {
+      report("Tính năng chụp ảnh hướng dẫn yêu cầu bản quyền Meridian đang hoạt động.")
+      return
+    }
     if (!requireCameraPermission(RecognitionMode.GUIDED_PHOTO)) return
     if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P &&
       checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
@@ -757,6 +806,10 @@ class LiveRecognitionActivity : ComponentActivity() {
    * images being sent to it, which this asks once. When it asks, [mode] is turned on after Send.
    */
   private fun canUseAi(mode: RecognitionMode): Boolean {
+    if (!isRecognitionLicensed(this)) {
+      report("Tính năng AI yêu cầu bản quyền Meridian đang hoạt động.")
+      return false
+    }
     val backend = if (mode == RecognitionMode.CAMERA_ASSISTANT) AiBackend.GEMINI else AiBackend.of(this, prefs)
     if (backend == AiBackend.NONE) {
       report(R.string.ai_service_not_set_up)
@@ -941,6 +994,7 @@ class LiveRecognitionActivity : ComponentActivity() {
             onError = ::stopAi)
         }
         status.setText(R.string.live_recognition_connecting)
+        com.google.android.accessibility.talkback.actor.gemini.VpsLiveWebSocket.init(this)
         GeminiLiveSession(
           GeminiApiKey.effectiveKey(prefs, BuildConfig.GEMINI_API_KEY),
           language,
@@ -1231,6 +1285,13 @@ class LiveRecognitionActivity : ComponentActivity() {
   private fun speak(text: String, interrupt: Boolean) = LiveRecognition.speak(text, interrupt)
 
   companion object {
+    @androidx.annotation.VisibleForTesting
+    @Volatile
+    internal var licenseCheckOverride: ((android.content.Context) -> Boolean)? = null
+
+    internal fun isRecognitionLicensed(context: android.content.Context): Boolean =
+      licenseCheckOverride?.invoke(context) ?: DeviceLicenseManager.isLicensed(context)
+
     const val EXTRA_MODE = "recognition_mode"
     const val EXTRA_CAMERA_ASSISTANT_ONLY = "camera_assistant_only"
     /** Whether the user agreed to camera images being sent to Gemini. */

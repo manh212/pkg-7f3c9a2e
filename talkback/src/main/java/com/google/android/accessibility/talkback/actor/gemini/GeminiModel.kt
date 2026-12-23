@@ -66,7 +66,12 @@ object GeminiModel {
    * [IOException] with the reason when Google can't be asked.
    */
   @Throws(IOException::class)
-  fun list(apiKey: String): List<Choice> {
+  fun list(apiKey: String, context: android.content.Context? = null): List<Choice> {
+    if (context != null && VpsAiProxy.shouldProxy(LIST_URL)) {
+      val headers = HashMap<String, String>()
+      if (apiKey.isNotEmpty()) headers[API_KEY_HEADER] = apiKey
+      return parse(VpsAiProxy.getViaProxy(context, LIST_URL, headers, TIMEOUT_MS, MAX_LIST_BYTES))
+    }
     val connection = URL(LIST_URL).openConnection() as HttpURLConnection
     try {
       connection.connectTimeout = TIMEOUT_MS

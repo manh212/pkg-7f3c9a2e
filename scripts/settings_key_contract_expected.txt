@@ -161,6 +161,7 @@ meridian_braille_settings
 meridian_owner_private_chat
 pref_a11y_hints
 pref_about_screen
+pref_account_center
 pref_ai_dictation
 pref_ai_label_suggestion_key
 pref_ai_mode_choice
@@ -843,7 +844,6 @@ pref_volume_short_hold_ms
 pref_web_navigation_actions_category_key
 pref_window_names
 pref_wrap_around_key
-sandfly_license_activation
 selector_custom_reading_controls
 selector_group_create
 selector_group_options

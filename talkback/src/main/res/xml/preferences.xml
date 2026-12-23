@@ -56,4 +56,7 @@
       android:fragment="com.google.android.accessibility.talkback.preference.base.HelpCenterGroupFragment"
       android:key="@string/pref_settings_group_help_center_key"
       android:title="@string/title_pref_group_help_center" />
+  <com.google.android.accessibility.talkback.licensing.AccountCenterEntryPreference
+      android:key="pref_account_center"
+      android:title="Trung tâm tài khoản" />
 </PreferenceScreen>

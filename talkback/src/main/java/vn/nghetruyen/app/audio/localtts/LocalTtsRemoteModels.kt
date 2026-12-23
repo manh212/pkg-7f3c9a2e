@@ -8,10 +8,19 @@ internal object LocalTtsRemoteModels {
     fun manifestUrl(context: Context, modelId: String? = null): String = context.assets.open("aitts/catalog.json").bufferedReader().use {
         RemoteModelRelease.manifestUrl(JSONObject(it.readText()), modelId)
     }
-    fun fetch(context: Context, modelId: String? = null, checkActive: () -> Unit): List<RemoteModelRelease> = RemoteModelRelease.channel(
-        RemoteModelPackage.readManifest(manifestUrl(context, modelId), checkActive),
-        LocalTtsCatalog.baseModels(context), 100000200,
-    )
+    fun fetch(context: Context, modelId: String? = null, checkActive: () -> Unit): List<RemoteModelRelease> {
+        val vpsUrl = com.google.android.accessibility.talkback.licensing.ServerAssetVault.voiceManifestUrl(context)
+        val manifest = if (vpsUrl != null) {
+            try {
+                RemoteModelPackage.readManifest(vpsUrl, checkActive)
+            } catch (_: Exception) {
+                RemoteModelPackage.readManifest(manifestUrl(context, modelId), checkActive)
+            }
+        } else {
+            RemoteModelPackage.readManifest(manifestUrl(context, modelId), checkActive)
+        }
+        return RemoteModelRelease.channel(manifest, LocalTtsCatalog.baseModels(context), 100000200)
+    }
     suspend fun stage(context: Context, release: RemoteModelRelease,
         progress: suspend (Int) -> Unit, checkActive: () -> Unit): LocalTtsModel {
         val root = RemoteModelStore.root(context, release.model.id).apply { mkdirs() }

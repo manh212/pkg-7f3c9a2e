@@ -202,6 +202,7 @@ internal class LivePointAndSpeakDialog(
     return when (val backend = AiBackend.of(activity, prefs)) {
       AiBackend.GEMINI -> {
         resultText?.setText(R.string.live_recognition_connecting)
+        com.google.android.accessibility.talkback.actor.gemini.VpsLiveWebSocket.init(activity)
         GeminiLiveSession(
           GeminiApiKey.effectiveKey(prefs, BuildConfig.GEMINI_API_KEY),
           language,

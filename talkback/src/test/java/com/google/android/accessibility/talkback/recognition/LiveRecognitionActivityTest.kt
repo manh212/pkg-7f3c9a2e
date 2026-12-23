@@ -41,9 +41,13 @@ import org.robolectric.shadows.ShadowSensor
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class LiveRecognitionActivityTest {
-  @org.junit.Before fun selectReader() { selectMeridianReader(true) }
+  @org.junit.Before fun selectReader() {
+    selectMeridianReader(true)
+    LiveRecognitionActivity.licenseCheckOverride = { true }
+  }
 
   @After fun tearDown() {
+    LiveRecognitionActivity.licenseCheckOverride = null
     FeaturePlugins.clearTestOverrides()
   }
 

@@ -8,7 +8,7 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import io.meridian.licensing.FirebaseRest;
+import io.meridian.licensing.VpsStore;
 import io.meridian.licensing.ForumProtocol;
 import java.text.DateFormat;
 import java.util.ArrayList;
@@ -24,8 +24,8 @@ final class ForumOwnerChat {
 
   ForumOwnerChat(MainActivity activity) { this.activity = activity; }
 
-  private FirebaseRest authorized() throws Exception {
-    FirebaseRest client = EnrollmentService.create(activity);
+  private VpsStore authorized() throws Exception {
+    VpsStore client = EnrollmentService.create(activity);
     if (!client.flag("admins/" + client.uid())) {
       throw new SecurityException("Chỉ chủ sở hữu được xem tin nhắn riêng.");
     }
@@ -65,8 +65,8 @@ final class ForumOwnerChat {
     SyncCoordinator.READS.execute(() -> {
       try { action.call(); }
       catch (Exception error) {
-        String message = error instanceof FirebaseRest.PermissionDenied
-            ? "Firebase từ chối quyền truy cập tin nhắn riêng."
+        String message = error instanceof VpsStore.PermissionDenied
+            ? "VPS từ chối quyền truy cập tin nhắn riêng."
             : error instanceof IllegalArgumentException || error instanceof SecurityException
                 ? error.getMessage() : "Không thực hiện được yêu cầu. Kiểm tra kết nối mạng.";
         activity.runOnUiThread(() -> {
@@ -96,7 +96,7 @@ final class ForumOwnerChat {
 
   private void inbox() {
     work("Đang tải hộp thư…", () -> {
-      FirebaseRest client = authorized();
+      VpsStore client = authorized();
       JSONObject records = client.recent("forumChatIndex", "lastAt", 50, null);
       List<String> uids = new ArrayList<>();
       for (java.util.Iterator<String> it = records.keys(); it.hasNext();) {
@@ -128,7 +128,7 @@ final class ForumOwnerChat {
 
   private void openConversation(String uid) {
     work("Đang tải tin nhắn…", () -> {
-      FirebaseRest client = authorized();
+      VpsStore client = authorized();
       JSONObject records = client.recent("forumChats/" + uid + "/messages", "$key", 40, null);
       List<String> keys = new ArrayList<>();
       for (java.util.Iterator<String> it = records.keys(); it.hasNext();) {
@@ -177,7 +177,7 @@ final class ForumOwnerChat {
     });
   }
 
-  private String publicBadge(FirebaseRest client, String uid) {
+  private String publicBadge(VpsStore client, String uid) {
     try {
       String role = client.get("forumPublicRoles/" + uid).optString("badge");
       if ("moderator".equals(role)) return " · Thẻ Quản trị viên";
@@ -191,11 +191,11 @@ final class ForumOwnerChat {
     try { value = ForumProtocol.text(draft, 1, 3000, "Tin nhắn"); }
     catch (IllegalArgumentException error) { status.setText(error.getMessage()); return; }
     work("Đang trả lời…", () -> {
-      FirebaseRest client = authorized();
+      VpsStore client = authorized();
       String id = ForumProtocol.id();
       client.put("forumChats/" + recipient + "/messages/" + id,
           new JSONObject().put("from", client.uid()).put("text", value)
-              .put("createdAt", FirebaseRest.timestamp()));
+              .put("createdAt", VpsStore.timestamp()));
       JSONObject saved = client.get("forumChats/" + recipient + "/messages/" + id);
       client.put("forumChatIndex/" + recipient,
           new JSONObject().put("lastAt", saved.getLong("createdAt"))
@@ -209,7 +209,7 @@ final class ForumOwnerChat {
 
   private void setBanned(String uid, boolean blocked) {
     work("", () -> {
-      FirebaseRest client = authorized();
+      VpsStore client = authorized();
       JSONObject identity = client.get("forumIdentity/" + uid);
       String fingerprint = identity.optString("fingerprint");
       if (!fingerprint.matches("[0-9a-f]{64}")) throw new IllegalStateException("Không thực hiện được.");

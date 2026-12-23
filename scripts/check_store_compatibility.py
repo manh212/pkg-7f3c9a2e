@@ -188,14 +188,21 @@ def missing_references(host, platform, plugin, references, child_first=(), child
     return missing
 
 
-def verify_package(path, host, platform, host_api, checksum=None, contract=None):
-    if checksum and hashlib.file_digest(open(path, "rb"), "sha256").hexdigest() != checksum:
+def file_hash(path):
+    with path.open("rb") as data:
+        return hashlib.file_digest(data, "sha256").hexdigest()
+
+
+def verify_package(path, host, platform, host_api, checksum=None, contract=None, seeds=None):
+    if checksum and file_hash(path) != checksum:
         raise ValueError(f"Package checksum mismatch: {path.name}")
     with zipfile.ZipFile(path) as archive:
         manifest = json.loads(archive.read("manifest.json"))
     if int(manifest.get("minHostApi", 1)) > host_api:
         raise ValueError(f"{manifest['id']} requires a newer host API")
     plugin, references, dex_count = archive_index(path)
+    if seeds is not None:
+        seeds.update(dependency_seeds(plugin, references))
     if manifest.get("dex") and dex_count == 0:
         raise ValueError(f"{manifest['id']} has no declared DEX")
     child_first = ()
@@ -219,9 +226,137 @@ def verify_package(path, host, platform, host_api, checksum=None, contract=None)
     statistics = {}
     missing = missing_references(host, platform, plugin, references, child_first, child_only, contract, statistics,
                                  roots if roots else None)
-    return {"id": manifest["id"], "version": manifest["versionCode"], "dex_files": dex_count,
+    return {"id": manifest["id"], "version": manifest["versionCode"],
+            "min_host_api": int(manifest.get("minHostApi", 1)), "dex_files": dex_count,
             "dex_pool_fields": len(references[1]), "dex_pool_methods": len(references[2]),
             "scope": "host_contract_and_shared_apk_symbols", **statistics, "missing": missing}
+
+
+def canonical(value):
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+
+
+def sha(value):
+    return hashlib.sha256(value).hexdigest()
+
+
+def class_key(name):
+    return sha(name.encode("utf-8"))
+
+
+def dependency_seeds(plugin, references):
+    names = {"Ljava/lang/Object;", *plugin[0], *references[0]}
+    members = set(plugin[1]) | set(plugin[2]) | set(references[1]) | set(references[2])
+    if len(references) == 4:
+        for caller, (types, fields, methods) in references[3].items():
+            names.add(caller)
+            names.update(types)
+            members.update(fields)
+            members.update(methods)
+    for parent, interfaces in plugin[0].values():
+        if parent:
+            names.add(parent)
+        names.update(interfaces)
+    for owner, _, signature in members:
+        names.add(owner)
+        names.update(re.findall(r"L[^;]+;", signature))
+    return {class_key(name.lstrip("[")) for name in names if name.lstrip("[").startswith("L")}
+
+
+class HostSurface:
+    def __init__(self, host, platform, contract):
+        fields, methods = {}, {}
+        for owner, name, signature in host[1]:
+            fields.setdefault(owner, []).append((name, signature))
+        for owner, name, signature in host[2]:
+            methods.setdefault(owner, []).append((name, signature))
+        self.host = {}
+        self.parents = {}
+        self.contract = {class_key(name) for name in contract}
+        for owner, hierarchy in host[0].items():
+            self.host[class_key(owner)] = sha(canonical([
+                hierarchy, sorted(fields.get(owner, [])), sorted(methods.get(owner, []))
+            ]))
+        for index in (host[0], platform[0]):
+            for owner, (parent, interfaces) in index.items():
+                relatives = ([parent] if parent else []) + list(interfaces)
+                self.parents.setdefault(class_key(owner), set()).update(class_key(x) for x in relatives)
+        for owner in set(fields) | set(methods):
+            key = class_key(owner)
+            if key not in self.host:
+                self.host[key] = sha(canonical([None, sorted(fields.get(owner, [])), sorted(methods.get(owner, []))]))
+
+    def fingerprint(self, seeds):
+        visited, pending = set(), list(seeds)
+        while pending:
+            key = pending.pop()
+            if key in visited:
+                continue
+            visited.add(key)
+            pending.extend(self.parents.get(key, ()))
+        return sha(canonical([[key, self.host.get(key), key in self.contract] for key in sorted(visited)]))
+
+
+def validator_hash():
+    root = Path(__file__).resolve().parent
+    names = ("check_store_compatibility.py", "check_plugin_host_abi.py", "dex_references.py", "export_plugin_host_stubs.py")
+    return sha(canonical([(name, file_hash(root / name)) for name in names]))
+
+
+def package_key(identifier, release):
+    checksum, size, version = release["sha256"], release["bytes"], release["versionCode"]
+    min_api = release.get("minHostApi", 1)
+    if (not isinstance(checksum, str) or not re.fullmatch(r"[a-f0-9]{64}", checksum)
+            or type(size) is not int or not 0 < size <= 700*1024**2
+            or type(version) is not int or version < 1 or type(min_api) is not int or min_api < 1):
+        raise ValueError("Invalid package catalog metadata")
+    return {"id": identifier, "version": version, "min_host_api": min_api, "sha256": checksum, "bytes": size}
+
+
+def read_proof(directory, key, validator, platform_hash, surface):
+    if directory is None:
+        return None
+    path = directory / (key["sha256"] + ".json")
+    try:
+        if path.is_symlink() or path.stat().st_size > 16*1024**2:
+            return None
+        proof = json.loads(path.read_text())
+        if (proof["format"] != 1 or proof["package"] != key or proof["validator"] != validator
+                or proof["platform"] != platform_hash):
+            return None
+        seeds = proof["seeds"]
+        if (not isinstance(seeds, list) or not seeds or len(seeds) > 200000
+                or any(not isinstance(x, str) or not re.fullmatch(r"[a-f0-9]{64}", x) for x in seeds)):
+            return None
+        if proof["surface"] != surface.fingerprint(seeds):
+            return None
+        result = proof["result"]
+        if (result["id"] != key["id"] or result["version"] != key["version"]
+                or result["min_host_api"] != key["min_host_api"] or result["missing"] != []):
+            return None
+        return {**result, "compatibility_cache": "reused"}
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def write_proof(directory, key, validator, platform_hash, surface, seeds, result):
+    if directory is None or result["missing"]:
+        return
+    directory.mkdir(parents=True, exist_ok=True)
+    proof = {"format": 1, "package": key, "validator": validator, "platform": platform_hash,
+             "seeds": sorted(seeds), "surface": surface.fingerprint(seeds), "result": result}
+    data = canonical(proof)
+    if len(data) > 16*1024**2:
+        return
+    target = directory / (key["sha256"] + ".json")
+    with tempfile.NamedTemporaryFile(dir=directory, delete=False) as file:
+        path = Path(file.name)
+        try:
+            file.write(data)
+            file.close()
+            path.replace(target)
+        finally:
+            path.unlink(missing_ok=True)
 
 
 def fetch(url, path):
@@ -239,6 +374,8 @@ def main():
     parser.add_argument("--stubs", type=Path, required=True)
     parser.add_argument("--catalog", type=Path)
     parser.add_argument("--package-base")
+    parser.add_argument("--vps", action="store_true")
+    parser.add_argument("--proof-cache", type=Path)
     parser.add_argument("--packages", type=Path, nargs="*", default=[])
     parser.add_argument("--report", type=Path, required=True)
     args = parser.parse_args()
@@ -248,12 +385,15 @@ def main():
     platform = platform_index(args.android_jar)
     with zipfile.ZipFile(args.stubs) as archive:
         contract = {"L" + name[:-6] + ";" for name in archive.namelist() if name.endswith(".class")}
+    surface = HostSurface(host, platform, contract) if args.proof_cache else None
+    validator = validator_hash() if args.proof_cache else None
+    platform_hash = file_hash(args.android_jar) if args.proof_cache else None
     results, excluded, failures = [], [], []
     try:
         with tempfile.TemporaryDirectory(prefix="meridian-compat-") as temp:
             if args.catalog:
                 catalog = json.loads(args.catalog.read_text())
-                if catalog.get("schema") != 2 or not args.package_base:
+                if catalog.get("schema") != 2 or not (args.package_base or args.vps):
                     raise ValueError("A schema-2 catalog and package base are required")
                 for identifier, release in catalog["plugins"].items():
                     if int(release.get("minHostApi", 1)) > args.host_api:
@@ -262,28 +402,42 @@ def main():
                     name = release.get("fileName", f"{identifier}-{release['versionCode']}.mpk")
                     if not re.fullmatch(r"[A-Za-z0-9._-]+\.mpk", name):
                         raise ValueError("Invalid package filename")
-                    path = Path(temp) / name
-                    fetch(args.package_base.rstrip("/") + "/" + name, path)
-                    result = verify_package(path, host, platform, args.host_api, release["sha256"], contract)
-                    if result["id"] != identifier or result["version"] != release["versionCode"]:
-                        raise ValueError("Catalog and package identity mismatch")
+                    key = package_key(identifier, release)
+                    result = read_proof(args.proof_cache, key, validator, platform_hash, surface)
+                    if result is None:
+                        path = Path(temp) / name
+                        if args.vps:
+                            from vps_ci import download
+                            download(name, Path(temp), key["sha256"], key["bytes"])
+                        else:
+                            fetch(args.package_base.rstrip("/") + "/" + name, path)
+                        if path.stat().st_size != key["bytes"]:
+                            raise ValueError("Package size mismatch")
+                        seeds = set()
+                        result = verify_package(path, host, platform, args.host_api, key["sha256"], contract, seeds)
+                        if (result["id"] != identifier or result["version"] != key["version"]
+                                or result["min_host_api"] != key["min_host_api"]):
+                            raise ValueError("Catalog and package identity mismatch")
+                        write_proof(args.proof_cache, key, validator, platform_hash, surface, seeds, result)
+                        result["compatibility_cache"] = "verified"
+                        path.unlink()
                     results.append(result)
-                    path.unlink()
-                    print(f"{identifier}: {len(result['missing'])} incompatible references", flush=True)
+                    print(f"{identifier}: {len(result['missing'])} incompatible references ({result['compatibility_cache']})", flush=True)
             for path in args.packages:
                 results.append(verify_package(path, host, platform, args.host_api, contract=contract))
             if not results:
                 raise ValueError("No compatible packages were verified")
     except Exception as error:
         failures.append(str(error))
-    args.report.write_text(json.dumps({"apk_sha256": hashlib.file_digest(open(args.apk, "rb"), "sha256").hexdigest(),
+    args.report.write_text(json.dumps({"apk_sha256": file_hash(args.apk),
                                       "packages": results, "excluded": excluded, "failures": failures}, indent=2))
     broken = [result for result in results if result["missing"]]
     if failures or broken:
         for result in broken:
             print(result["id"] + ":\n" + "\n".join(result["missing"][:80]))
         raise SystemExit("Store compatibility check failed: " + "; ".join(failures))
-    print(f"Verified {len(results)} packages against the packaged APK")
+    print(f"Verified {len(results)} packages against the packaged APK; "
+          f"{sum(r.get('compatibility_cache') == 'reused' for r in results)} reused compatible results")
 
 
 if __name__ == "__main__":

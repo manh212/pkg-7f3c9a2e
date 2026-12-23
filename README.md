@@ -12,7 +12,7 @@ Install and update through the approved distribution channel. Android 8 or later
 - [Device administration](docs/device-license-management.md)
 - [Community forum](docs/forum.md)
 - [Support setup](docs/support-feedback.md)
-- [Firebase data cleanup and connection policy](docs/firebase-cleanup.md)
+- [Account and data migration](docs/vps-migration-inventory.md)
 - [Guided photo](docs/guided-photo.md)
 - [Offline Vietnamese spelling](docs/offline-vietnamese-spelling.md)
 - [Experimental standalone SODA dictation](docs/offline-soda-dictation.md)
@@ -39,4 +39,3 @@ The emoji names are from the [Unicode CLDR](https://cldr.unicode.org/) and the U
 
 
 Dictation recognizes speech locally with the Vietnamese Zipformer model (`sherpa-onnx-zipformer-vi-30M-int8-2026-02-09`) run via ONNX Runtime and bundled in the Offline Dictation package from [Hugging Face](https://huggingface.co/csukuangfj2/sherpa-onnx-zipformer-vi-30M-int8-2026-02-09) for use immediately after package installation, or online through Rambler live transcription and Gemini.
-

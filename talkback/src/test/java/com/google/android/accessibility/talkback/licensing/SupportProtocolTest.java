@@ -2,12 +2,12 @@ package com.google.android.accessibility.talkback.licensing;
 
 import static org.junit.Assert.*;
 
-import io.meridian.licensing.FirebaseRest;
+import io.meridian.licensing.VpsStore;
 import io.meridian.licensing.SupportProtocol;
 import io.meridian.licensing.SupportAttachment;
 import io.meridian.licensing.SupportChanges;
 import io.meridian.licensing.SupportInbox;
-import io.meridian.licensing.FirebaseEvents;
+
 import java.io.StringReader;
 import java.net.URLDecoder;
 import java.util.ArrayList;
@@ -22,19 +22,16 @@ import org.junit.Test;
 public final class SupportProtocolTest {
   private static final String REQUEST = "SFREQ2." + "a".repeat(64);
 
-  private static final class Backend implements FirebaseRest.Storage, FirebaseRest.Transport {
+  private static final class Backend extends VpsStore {
     final Map<String, JSONObject> records = new HashMap<>();
     String identity = "{}";
     boolean loseMessageResponse;
     int messageWrites;
-    @Override public String read() { return identity; }
-    @Override public void write(String value) { identity = value; }
-    @Override public String request(String address, String method, String body, String contentType) throws Exception {
-      if (address.contains("accounts:signUp")) return "{\"localId\":\"alice\",\"refreshToken\":\"refresh\",\"idToken\":\"token\"}";
-      if (address.contains("securetoken")) return "{\"user_id\":\"alice\",\"refresh_token\":\"refresh\",\"id_token\":\"token\"}";
-      String path = URI.create(address).getPath().replaceFirst("^/", "").replaceFirst("\\.json$", "");
-      if (method.equals("GET")) return records.containsKey(path) ? records.get(path).toString() : "null";
-      JSONObject value = new JSONObject(body);
+    @Override public String uid() { return "alice"; }
+    @Override protected Object request(String action, String path, Object body, JSONObject query) throws Exception {
+      if (action.equals("get")) return records.get(path);
+      String method = action.toUpperCase(java.util.Locale.ROOT);
+      JSONObject value = new JSONObject(body.toString());
       for (String field : new String[]{"createdAt", "lastAt", "lastSeen", "changedAt", "lastReplyAt", "statusAt"}) {
         if (value.optJSONObject(field) != null) value.put(field, 1700000000123L);
       }
@@ -50,9 +47,7 @@ public final class SupportProtocolTest {
       }
       return value.toString();
     }
-    FirebaseRest service() throws Exception {
-      return new FirebaseRest(new FirebaseRest.Config("{\"apiKey\":\"abcdefghijklmnopqrstuv\",\"databaseUrl\":\"https://demo.firebaseio.com\"}"), this, this);
-    }
+    VpsStore service() { return this; }
   }
 
   private JSONObject draft() throws Exception {
@@ -107,17 +102,6 @@ public final class SupportProtocolTest {
     return new JSONObject().put("path", path).put("data", data);
   }
 
-  @Test public void streamingParsesCompletePutPatchAndHeartbeatEvents() throws Exception {
-    List<String> events = new ArrayList<>();
-    String stream = ": heartbeat\n\nevent: put\ndata: {\"path\":\"/\",\"data\":{}}\n\n"
-        + "event: patch\ndata: {\"path\":\"/ticket\",\ndata: \"data\":{\"status\":\"working\"}}\n\n";
-    FirebaseEvents.parse(new StringReader(stream), (event, body) -> events.add(event + body.getString("path")), () -> false);
-    assertEquals(java.util.Arrays.asList("put/", "patch/ticket"), events);
-    assertThrows(IOException.class, () -> FirebaseEvents.parse(new StringReader(
-        "event: auth_revoked\ndata: \"expired\"\n\n"), (event, body) -> {}, () -> false));
-    FirebaseEvents.parse(new StringReader(stream), (event, body) -> fail("Stopped streams must not deliver"), () -> true);
-  }
-
   @Test public void repliesAndActualStatusTransitionsNotifyOnceAcrossReconnects() throws Exception {
     String ticket = key(1);
     JSONObject item = new JSONObject().put("subject", "Lỗi").put("lastReplyId", key(2))
@@ -168,38 +152,32 @@ public final class SupportProtocolTest {
     JSONObject batch = new JSONObject();
     for (int number = 1; number <= 1000; number++) batch.put(key(number), new JSONObject().put("state", "new"));
     List<String> reads = new ArrayList<>();
-    FirebaseRest service = new FirebaseRest(new FirebaseRest.Config(
-        "{\"apiKey\":\"abcdefghijklmnopqrstuv\",\"databaseUrl\":\"https://demo.firebaseio.com\"}"), identity,
-        (address, method, body, type) -> {
-          if (address.contains("googleapis.com")) return identity.request(address, method, body, type);
-          reads.add(address);
-          if (address.contains("/supportIndex.json")) return items.toString();
-          if (address.contains("/supportStates.json")) {
-            assertTrue(address.contains("limitToFirst=1000"));
-            assertTrue(address.contains("startAt="));
-            assertTrue(address.contains("endAt="));
-            return batch.toString();
-          }
-          if (address.contains("/supportStates/" + key(1001))) return "{\"state\":\"resolved\"}";
-          throw new AssertionError(address);
-        });
+    VpsStore service = new VpsStore() {
+      @Override protected Object request(String action, String path, Object value, JSONObject query) throws Exception {
+        reads.add(path);
+        if (path.equals("supportIndex")) return items;
+        if (path.equals("supportStates")) {
+          assertEquals(1000, query.getInt("limit"));
+          assertTrue(query.has("first") && query.has("last"));
+          return batch;
+        }
+        if (path.equals("supportStates/" + key(1001))) return new JSONObject().put("state","resolved");
+        throw new AssertionError(path);
+      }
+    };
     SupportInbox.Page page = SupportInbox.load(service, false, null);
     assertEquals(java.util.Collections.singletonList(key(1)), page.ids);
     assertEquals("new", page.states.getJSONObject(key(1)).getString("state"));
     assertEquals(3, reads.size());
   }
 
-  private static FirebaseRest listing(JSONObject items) throws Exception {
+  private static VpsStore listing(JSONObject items) throws Exception {
     Backend identity = new Backend();
-    return new FirebaseRest(new FirebaseRest.Config("{\"apiKey\":\"abcdefghijklmnopqrstuv\",\"databaseUrl\":\"https://demo.firebaseio.com\"}"),
-        identity, (address, method, body, type) -> {
-          if (!address.contains("/supportIndex.json")) return identity.request(address, method, body, type);
-          String query = URLDecoder.decode(URI.create(address).getRawQuery(), "UTF-8");
-          Long before = null, equal = null;
-          for (String part : query.split("&")) {
-            if (part.startsWith("endAt=")) before = Long.valueOf(part.substring(6));
-            if (part.startsWith("equalTo=")) equal = Long.valueOf(part.substring(8));
-          }
+    return new VpsStore() {
+      @Override protected Object request(String action, String path, Object value, JSONObject query) throws Exception {
+          if (!path.equals("supportIndex")) return new JSONObject();
+          Long before = query.has("before") ? query.getLong("before") : null;
+          Long equal = query.has("equal") ? query.getLong("equal") : null;
           JSONObject filtered = new JSONObject();
           int count = 0;
           for (String key : SupportInbox.newest(items)) {
@@ -209,8 +187,9 @@ public final class SupportProtocolTest {
             filtered.put(key, items.get(key));
             count++;
           }
-          return filtered.toString();
-        });
+          return filtered;
+      }
+    };
   }
 
   @Test public void resolvedRequestsDoNotHideOlderOpenRequestsAndRemainInHistory() throws Exception {

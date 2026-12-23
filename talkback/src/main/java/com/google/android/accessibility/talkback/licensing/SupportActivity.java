@@ -21,7 +21,7 @@ import android.widget.Spinner;
 import android.widget.TextView;
 import com.google.android.accessibility.talkback.BuildConfig;
 import com.google.android.accessibility.talkback.report.DiagnosticsExport;
-import io.meridian.licensing.FirebaseRest;
+import io.meridian.licensing.VpsStore;
 import io.meridian.licensing.SupportProtocol;
 import io.meridian.licensing.SupportAttachment;
 import io.meridian.licensing.SupportInbox;
@@ -50,7 +50,7 @@ public final class SupportActivity extends Activity {
     @Override public void onReceive(Context context, Intent intent) {
       if (editing || submitting) return;
       if (screen == 0) home(allHistory, inboxPage);
-      else if (screen == 1) status.setText("Có cập nhật hỗ trợ mới. Chọn Tải tin nhắn mới nhất để xem.");
+      else if (screen == 1 && replyTicket != null) thread(replyTicket, null);
     }
   };
   private final ThreadLocal<Integer> sourceGeneration = new ThreadLocal<>();
@@ -76,7 +76,6 @@ public final class SupportActivity extends Activity {
 
   @Override protected void onResume() {
     super.onResume();
-    ActivationReminder.setActivationVisible(true);
     SupportClient.opened(this);
     if (!listening) {
       ContextCompat.registerReceiver(this, updates, new IntentFilter(SupportNotifications.UPDATED),
@@ -85,11 +84,15 @@ public final class SupportActivity extends Activity {
     }
     String active = snapshotFile;
     SupportClient.LOCAL.execute(() -> { try { new SupportStore(this).pruneLogs(active); } catch (Exception ignored) {} });
+    if (!editing && !submitting) {
+      if (screen == 0) home(allHistory, inboxPage);
+      else if (screen == 3) queue();
+    }
   }
 
   @Override protected void onPause() {
+    super.onPause();
     if (listening) { unregisterReceiver(updates); listening = false; }
-    ActivationReminder.setActivationVisible(false); super.onPause();
   }
 
   @Override protected void onNewIntent(Intent intent) {
@@ -182,22 +185,6 @@ public final class SupportActivity extends Activity {
     allHistory = history;
     inboxPage = pageNumber;
     page(history ? "Toàn bộ lịch sử phản hồi" : "Hộp thư hỗ trợ"); screen = 0;
-    button("Gửi góp ý hoặc báo lỗi", () -> compose(false, null, null, null));
-    button("Gửi nhật ký mới nhất", () -> {
-      if (com.google.android.accessibility.talkback.preference.base.DiagnosticsPreferenceActions
-          .wasLogClearedRecently()) {
-        new android.app.AlertDialog.Builder(this)
-            .setTitle("Nhật ký vừa được xóa")
-            .setMessage(
-                "Bạn vừa xóa nhật ký cách đây chưa đầy 30 giây. Nếu gửi ngay bây giờ, tệp nhật ký"
-                    + " có thể không chứa dữ liệu lỗi vừa xảy ra. Bạn vẫn muốn gửi chứ?")
-            .setPositiveButton("Vẫn gửi", (d, w) -> compose(true, null, null, null))
-            .setNegativeButton("Để sau", null)
-            .show();
-      } else {
-        compose(true, null, null, null);
-      }
-    });
     button("Hàng chờ gửi", this::queue);
     if (!SupportNotifications.enabled(this)) {
       button("Bật thông báo hỗ trợ trong cài đặt Android", () -> {
@@ -210,10 +197,9 @@ public final class SupportActivity extends Activity {
       });
     }
     button(history ? "Hộp thư hỗ trợ" : "Toàn bộ lịch sử phản hồi", () -> home(!history, 0));
-    button("Làm mới hộp thư", () -> home(history, 0));
-    status.setText("Đang tải hộp thư…");
+    status.setText("");
     work(() -> {
-      FirebaseRest service = Enrollment.service(this);
+      VpsStore service = Enrollment.support(this);
       JSONObject items = service.get("supportUsers/" + service.uid());
       List<String> keys = SupportInbox.newest(items);
       if (!history) keys.removeIf(key -> "resolved".equals(items.optJSONObject(key).optString("status")));
@@ -238,9 +224,9 @@ public final class SupportActivity extends Activity {
   }
 
   private void thread(String id, String before) {
-    generation++; screen = 1; status.setText("Đang tải trao đổi…");
+    generation++; screen = 1; status.setText("");
     work(() -> {
-      FirebaseRest service = Enrollment.service(this);
+      VpsStore service = Enrollment.support(this);
       JSONObject header = service.get("supportIndex/" + id);
       JSONObject publicState = service.get("supportUsers/" + service.uid() + "/" + id);
       JSONObject messages = service.recent("supportMessages/" + id, "$key", 11, before);
@@ -314,7 +300,11 @@ public final class SupportActivity extends Activity {
       if (checked && !logReady) prepareLog();
     });
     attach.setChecked(latestLog);
-    if (saved == null) work(SupportClient.LOCAL, () -> {
+    String accUser = AccountSession.username(this);
+    if (!accUser.isEmpty()) {
+      name.setText(accUser);
+      name.setEnabled(false);
+    } else if (saved == null) work(SupportClient.LOCAL, () -> {
       String previous = new SupportStore(this).name();
       ui(() -> { if (editing && name.getText().length() == 0) name.setText(previous); });
     });
@@ -377,11 +367,11 @@ public final class SupportActivity extends Activity {
 
   private void receivedLog(String ticket, String message, JSONObject entry) {
     if (entry.optInt("logBytes") == 0) { preview(entry.optString("log")); return; }
-    status.setText("Đang tải tệp nhật ký…");
+    status.setText("");
     int expected = generation;
     work(() -> {
       String file = new SupportStore(this).logs().write(destination ->
-          SupportAttachment.download(Enrollment.service(this), ticket, message, entry, destination));
+          SupportAttachment.download(Enrollment.support(this), ticket, message, entry, destination));
       runOnUiThread(() -> {
         if (isFinishing() || isDestroyed() || generation != expected) { discard(file); return; }
         status.setText(""); showLog(file, true);
@@ -420,7 +410,7 @@ public final class SupportActivity extends Activity {
 
   private void queue() {
     page("Hàng chờ gửi"); screen = 3;
-    button("Làm mới hàng chờ", this::queue); button("Về hộp thư", this::home);
+    button("Về hộp thư", this::home);
     work(SupportClient.LOCAL, () -> {
       JSONObject queue = new SupportStore(this).queue();
       ui(() -> {

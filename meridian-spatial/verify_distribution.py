@@ -42,12 +42,20 @@ with zipfile.ZipFile(args.companions / "meridian-codec-sources.zip") as z:
 with (assets/"spatial-assets.tsv").open() as f:
     data = list(csv.DictReader(f,delimiter="\t"))
 check(len(data) == 29 and sum(row["terms"] == "CC-BY-NC-SA-4.0" for row in data) == 4, "room / effect count")
+bundled_checked = 0
+vps_rooms = 0
 for row in data:
-    b = (assets/row["asset"]).read_bytes()
-    check(digest(b) == row["file_sha256"],row["asset"])
+    asset_path = assets / row["asset"]
+    if row["asset"].startswith("brir/") and not asset_path.exists():
+        # BRIR room packs are served from VPS ServerAssetVault rather than bundled in the APK.
+        vps_rooms += 1
+        continue
+    b = asset_path.read_bytes()
+    check(digest(b) == row["file_sha256"], row["asset"])
     if row["decompressed_wav_sha256"] != "-":
-        check(digest(gzip.decompress(b)) == row["decompressed_wav_sha256"],row["asset"])
-print("Verified all 11 rooms and 18 environment effects")
+        check(digest(gzip.decompress(b)) == row["decompressed_wav_sha256"], row["asset"])
+    bundled_checked += 1
+print(f"Verified {bundled_checked} bundled spatial assets and {vps_rooms} VPS-hosted room packs")
 if args.apk:
     with zipfile.ZipFile(args.apk) as z:
         for f in assets.rglob("*"):

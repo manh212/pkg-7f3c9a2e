@@ -65,7 +65,7 @@ object GeminiModelPreference {
     }
     Toast.makeText(context, R.string.gemini_model_loading, Toast.LENGTH_SHORT).show()
     executor.execute {
-      val result = runCatching { GeminiModel.list(key) }
+      val result = runCatching { GeminiModel.list(key, context.applicationContext) }
       main.post {
         if (!fragment.isAdded) return@post
         result.fold(

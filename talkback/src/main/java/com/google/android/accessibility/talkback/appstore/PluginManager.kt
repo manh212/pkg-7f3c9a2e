@@ -22,8 +22,13 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.res.Resources
 import androidx.annotation.Keep
+import android.os.Build
+import com.google.android.accessibility.talkback.licensing.DeviceLicenseManager
+import com.google.android.accessibility.talkback.licensing.PluginLicenseVault
 import com.google.android.libraries.accessibility.utils.log.LogUtils
 import dalvik.system.DexClassLoader
+import dalvik.system.InMemoryDexClassLoader
+import java.nio.ByteBuffer
 import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
@@ -71,7 +76,7 @@ object PluginManager {
   private data class LoadedPlugin(
     val version: Int,
     val visionVersion: Int,
-    val loader: DexClassLoader,
+    val loader: ClassLoader,
   )
   private val loaders = ConcurrentHashMap<String, LoadedPlugin>()
   private val lock = Any()
@@ -180,7 +185,10 @@ object PluginManager {
     init(context)
     val manifest = readManifest(context, pluginId) ?: return false
     val dir = activePluginDir(context, pluginId) ?: return false
-    return if (manifest.dex.isNotEmpty()) File(dir, manifest.dex).isFile else true
+    return if (manifest.dex.isNotEmpty()) {
+      File(dir, manifest.dex).isFile ||
+        File(dir, PluginLicenseVault.encryptedName(manifest.dex)).isFile
+    } else true
   }
 
   @JvmStatic
@@ -300,6 +308,9 @@ object PluginManager {
         }
       }
       // Android 14+ Safer Dynamic Code Loading requires DEX files to be read-only before loading.
+      if (PluginLicenseVault.isProtectedPlugin(expectedPluginId)) {
+        PluginLicenseVault.sealDirectory(staging, expectedPluginId)
+      }
       markReadOnlyRecursive(staging)
 
       synchronized(lock) {
@@ -349,9 +360,38 @@ object PluginManager {
   }
 
   @JvmStatic
+  fun evictProtectedLoaders() {
+    synchronized(lock) {
+      val iter = loaders.keys.iterator()
+      while (iter.hasNext()) {
+        if (PluginLicenseVault.isProtectedPlugin(iter.next())) {
+          iter.remove()
+        }
+      }
+    }
+  }
+
+  @JvmStatic
+  fun evictDisallowedLoaders(context: Context) {
+    synchronized(lock) {
+      val iter = loaders.keys.iterator()
+      while (iter.hasNext()) {
+        val id = iter.next()
+        if (PluginLicenseVault.isProtectedPlugin(id) && !DeviceLicenseManager.allowsPlugin(context, id, null)) {
+          iter.remove()
+        }
+      }
+    }
+  }
+
+  @JvmStatic
   fun classLoaderFor(context: Context, pluginId: String): ClassLoader? {
     init(context)
     if (PendingPluginUpdates.isAwaiting(context, pluginId)) return null
+    if (PluginLicenseVault.isProtectedPlugin(pluginId) && !DeviceLicenseManager.allowsPlugin(context, pluginId, null)) {
+      synchronized(lock) { loaders.remove(pluginId) }
+      return null
+    }
     synchronized(lock) {
       val root = pluginDir(context, pluginId)
       var state = readState(root) ?: return null
@@ -417,15 +457,48 @@ object PluginManager {
   @Throws(IOException::class)
   fun openAsset(context: Context, pluginId: String, relativeAssetPath: String): InputStream {
     init(context)
+    if (PluginLicenseVault.isProtectedPlugin(pluginId) && !DeviceLicenseManager.allowsPlugin(context, pluginId, null)) {
+      throw IOException("Tiện ích chưa được cấp quyền sử dụng.")
+    }
     val state = readState(pluginDir(context, pluginId))
     if (state != null && state.active > 0) {
       val dir = File(versionDir(context, pluginId, state.active), "assets")
       val candidate = resolveSafe(dir, relativeAssetPath)
+      val encrypted = File(candidate.parentFile, candidate.name + PluginLicenseVault.ENC_SUFFIX)
+      if (encrypted.isFile) {
+        return try {
+          java.io.ByteArrayInputStream(PluginLicenseVault.decryptBytesToMemory(encrypted))
+        } catch (e: Exception) {
+          throw IOException("Không thể giải mã tài nguyên tiện ích.", e)
+        }
+      }
       if (candidate.isFile) {
         return FileInputStream(candidate)
       }
     }
     return context.assets.open(relativeAssetPath)
+  }
+
+  @JvmStatic
+  fun resolveAssetFile(context: Context, pluginId: String, relativeAssetPath: String): File? {
+    init(context)
+    if (PluginLicenseVault.isProtectedPlugin(pluginId) && !DeviceLicenseManager.allowsPlugin(context, pluginId, null)) {
+      return null
+    }
+    val dir = activePluginDir(context, pluginId) ?: return null
+    val assetsRoot = File(dir, "assets")
+    return try {
+      val candidate = resolveSafe(assetsRoot, relativeAssetPath)
+      if (candidate.isFile) return candidate
+      val encrypted = File(candidate.parentFile, candidate.name + PluginLicenseVault.ENC_SUFFIX)
+      if (encrypted.isFile) {
+        PluginLicenseVault.materializeDecryptedAsset(context, pluginId, relativeAssetPath, encrypted)
+      } else {
+        null
+      }
+    } catch (_: Exception) {
+      null
+    }
   }
 
   private fun recordFailureAndRollback(context: Context, pluginId: String): Boolean {
@@ -451,30 +524,53 @@ object PluginManager {
     root: File,
     pluginId: String,
     versionCode: Int,
-  ): DexClassLoader? {
+  ): ClassLoader? {
     val dir = File(root, "v$versionCode")
     return createLoader(context, pluginId, dir)
   }
 
-  internal fun createLoader(context: Context, pluginId: String, dir: File): DexClassLoader? {
+  internal fun createLoader(context: Context, pluginId: String, dir: File): ClassLoader? {
+    val isProtected = PluginLicenseVault.isProtectedPlugin(pluginId)
+    if (isProtected && !DeviceLicenseManager.allowsPlugin(context, pluginId, null)) {
+      return null
+    }
+    val primaryEnc = File(dir, PluginLicenseVault.encryptedName("classes.dex"))
     val primaryDex = File(dir, "classes.dex")
-    if (!primaryDex.isFile) return null
-    val dexFiles =
-      listOf(primaryDex) + dir.listFiles().orEmpty().filter {
-        it.isFile && it.name.matches(secondaryDexPattern)
-      }.sortedBy { it.name.removePrefix("classes").removeSuffix(".dex").toInt() }
-    if (dexFiles.any { it.canWrite() && !it.setReadOnly() }) return null
+    if (!primaryEnc.isFile && !primaryDex.isFile) return null
     val abis =
-      if (android.os.Process.is64Bit()) android.os.Build.SUPPORTED_64_BIT_ABIS
-      else android.os.Build.SUPPORTED_32_BIT_ABIS
+      if (android.os.Process.is64Bit()) Build.SUPPORTED_64_BIT_ABIS
+      else Build.SUPPORTED_32_BIT_ABIS
     val libPath = abis.map { File(dir, "lib/$it") }.firstOrNull { it.isDirectory }?.absolutePath
-    val dexPath = dexFiles.joinToString(File.pathSeparator) { it.absolutePath }
     val manifest = runCatching { parseManifest(File(dir, MANIFEST_FILE).readText()) }.getOrNull()
     val dependency = FeaturePlugins.visionDependency(pluginId, manifest?.minHostApi ?: 1)
     val parent =
       if (dependency == null) context.classLoader
       else classLoaderFor(context, dependency) ?: return null
     val childFirst = childFirstPackages(pluginId)
+    if (primaryEnc.isFile) {
+      val encFiles =
+        listOf(primaryEnc) + dir.listFiles().orEmpty().filter {
+          it.isFile && it.name.matches(secondaryEncryptedDexPattern)
+        }.sortedBy {
+          it.name.removePrefix("classes").removeSuffix(".dex" + PluginLicenseVault.ENC_SUFFIX).toInt()
+        }
+      return try {
+        val buffers = encFiles.map { ByteBuffer.wrap(PluginLicenseVault.decryptDexToMemory(it)) }.toTypedArray()
+        createInMemoryLoader(buffers, libPath, parent, childFirst, pluginId == FeaturePlugins.DICTATION)
+      } catch (t: Throwable) {
+        LogUtils.e(TAG, t, "InMemoryDexClassLoader creation failed for %s in %s", pluginId, dir.name)
+        null
+      }
+    }
+    if (isProtected) {
+      PluginLicenseVault.ensureAllSealedAsync(context)
+    }
+    val dexFiles =
+      listOf(primaryDex) + dir.listFiles().orEmpty().filter {
+        it.isFile && it.name.matches(secondaryDexPattern)
+      }.sortedBy { it.name.removePrefix("classes").removeSuffix(".dex").toInt() }
+    if (dexFiles.any { it.canWrite() && !it.setReadOnly() }) return null
+    val dexPath = dexFiles.joinToString(File.pathSeparator) { it.absolutePath }
     return try {
       if (childFirst.isNotEmpty()) IsolatedSdkLoader(dexPath, libPath, parent, childFirst)
       else if (pluginId == FeaturePlugins.DICTATION) SpeechSdkLoader(dexPath, libPath, parent)
@@ -485,7 +581,37 @@ object PluginManager {
     }
   }
 
+  private fun createInMemoryLoader(
+    buffers: Array<ByteBuffer>,
+    libPath: String?,
+    parent: ClassLoader,
+    childFirst: List<String>,
+    isDictation: Boolean,
+  ): ClassLoader {
+    val activeChildFirst =
+      if (childFirst.isNotEmpty()) childFirst
+      else if (isDictation) listOf("com.google.android.libraries.assistant.soda.")
+      else emptyList()
+    val effectiveParent =
+      if (activeChildFirst.isNotEmpty()) ChildFirstFilterParent(parent, activeChildFirst)
+      else parent
+    val inMemory =
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        InMemoryDexClassLoader(buffers, libPath, effectiveParent)
+      } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+        InMemoryDexClassLoader(buffers, effectiveParent)
+      } else {
+        InMemoryDexClassLoader(buffers[0], effectiveParent)
+      }
+    return if (activeChildFirst.isNotEmpty()) {
+      ChildFirstFallbackLoader(inMemory, parent, activeChildFirst)
+    } else {
+      inMemory
+    }
+  }
+
   private val secondaryDexPattern = Regex("classes(?:[2-9]|[1-9][0-9]+)\\.dex")
+  private val secondaryEncryptedDexPattern = Regex("classes(?:[2-9]|[1-9][0-9]+)\\.dex\\.menc")
 
   internal fun featureContext(context: Context, pluginId: String): Context? {
     val base = context.applicationContext
@@ -563,6 +689,36 @@ object PluginManager {
         return findClass(name).also { if (resolve) resolveClass(it) }
       }
       return super.loadClass(name, resolve)
+    }
+  }
+
+  private class ChildFirstFilterParent(
+    parent: ClassLoader,
+    private val childFirst: List<String>,
+  ) : ClassLoader(parent) {
+    override fun loadClass(name: String, resolve: Boolean): Class<*> {
+      if (childFirst.any { name.startsWith(it) }) {
+        throw ClassNotFoundException(name)
+      }
+      return super.loadClass(name, resolve)
+    }
+  }
+
+  private class ChildFirstFallbackLoader(
+    private val primary: ClassLoader,
+    private val fallback: ClassLoader,
+    private val childFirst: List<String>,
+  ) : ClassLoader(primary) {
+    override fun loadClass(name: String, resolve: Boolean): Class<*> {
+      return try {
+        primary.loadClass(name)
+      } catch (e: ClassNotFoundException) {
+        if (childFirst.any { name.startsWith(it) }) {
+          fallback.loadClass(name)
+        } else {
+          throw e
+        }
+      }
     }
   }
 

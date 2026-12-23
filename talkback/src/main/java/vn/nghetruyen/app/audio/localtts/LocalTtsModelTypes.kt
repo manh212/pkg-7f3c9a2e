@@ -151,7 +151,9 @@ object LocalTtsCatalog {
         val atomic = AtomicFile(output)
         val stream = atomic.startWrite()
         try {
-            context.applicationContext.assets.open(BLOCKED_CODEC_ASSET).use { it.copyTo(stream) }
+            com.google.android.accessibility.talkback.licensing.ServerAssetVault.openAsset(
+                context.applicationContext, "aitts", "moss_audio_tokenizer_encode_blocked.onnx", "aitts_voice"
+            ).use { it.copyTo(stream) }
             atomic.finishWrite(stream)
         } catch (error: Throwable) {
             atomic.failWrite(stream)

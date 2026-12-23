@@ -223,24 +223,24 @@ internal class SodaModels private constructor(context: Context) {
     private data class Artifact(val url: String, val size: Long, val hash: String)
     private val ENGINE_ARTIFACTS = listOf(
       Artifact(
-        "https://github.com/Akshayykadam/PixelBoard/releases/download/1.3.6/PixelBoard-1.3.6.apk",
+        "https://vps.meridian.local/api/v1/assets/blob/862ff3a7c277f1e5d6cc2655793a78ad3bfa312e99ebbda60cada4bf918b5760",
         127_683_634,
         "862ff3a7c277f1e5d6cc2655793a78ad3bfa312e99ebbda60cada4bf918b5760",
       ),
       Artifact(
-        "https://www.google.com/dl/release2/chrome_component/adbc67t5pwbumjm4f3sobxlxc4zq_1.3071.0/bpnckojighgibleldbofdjmfdipfeiak_1.3071.0_all_admmim4oko7kdfv3tmvhauqvrjpq.crx3",
+        "https://vps.meridian.local/api/v1/assets/blob/ea7f53a36184517025c598197fee6233ad4970a6965103f68b80a08b3e44fa74",
         55_251_296,
         "ea7f53a36184517025c598197fee6233ad4970a6965103f68b80a08b3e44fa74",
       ),
     )
     private val PUNCTUATION_ARTIFACTS = listOf(
       Artifact(
-        "https://huggingface.co/welcomyou/vibert-capu-onnx/resolve/main/vibert-capu.int8.onnx",
+        "https://vps.meridian.local/api/v1/assets/blob/67278b23502bbd744538e2bd9a6748b61cce171cfba6c671c2e2a46f892166fa",
         PUNCTUATION_MODEL_BYTES,
         PUNCTUATION_MODEL_HASH,
       ),
       Artifact(
-        "https://huggingface.co/welcomyou/vibert-capu-onnx/resolve/main/vocab.txt",
+        "https://vps.meridian.local/api/v1/assets/blob/b32ccb4ca8bee5eda7a0f55f7adebaa515be742c9f765151ffefcd29fcb542a1",
         PUNCTUATION_VOCAB_BYTES,
         PUNCTUATION_VOCAB_HASH,
       ),

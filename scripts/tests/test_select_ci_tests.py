@@ -506,14 +506,14 @@ class ExtendedSelectorCoverageTests(unittest.TestCase):
             ["com.google.android.accessibility.talkback.appstore.PluginTaskRouterTest"],
         )
 
-    def test_report_worker_and_firebase_skip_android_build(self):
+    def test_report_worker_skip_android_build(self):
         files = {
             "settings.gradle": "include ':talkback'",
             "talkback/build.gradle": "",
             "talkback/src/test/java/com/google/android/accessibility/talkback/timer/AlarmFormTest.kt":
                 "package com.google.android.accessibility.talkback.timer\nimport org.junit.Test\nclass AlarmFormTest { @Test fun ok() {} }",
         }
-        for path in ("tools/report-worker/src/report.js", "activation/firebase/database.rules.json"):
+        for path in ("tools/report-worker/src/report.js",):
             plan = selector.plan_tests([path], files)
             self.assertFalse(plan["application"])
             self.assertFalse(plan["validation"])

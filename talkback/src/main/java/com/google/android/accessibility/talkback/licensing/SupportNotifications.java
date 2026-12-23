@@ -10,7 +10,7 @@ import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 import androidx.core.os.UserManagerCompat;
-import io.meridian.licensing.FirebaseRest;
+import io.meridian.licensing.VpsStore;
 import io.meridian.licensing.SupportChanges;
 import io.meridian.licensing.SupportProtocol;
 import org.json.JSONObject;
@@ -60,7 +60,7 @@ public final class SupportNotifications {
             Thread.sleep(POLL_MS);
             continue;
           }
-          FirebaseRest service = Enrollment.service(context);
+          VpsStore service = Enrollment.support(context);
           SupportStore store = new SupportStore(context);
           String uid = service.uid();
           SupportChanges changes = new SupportChanges(store.notificationState(uid));

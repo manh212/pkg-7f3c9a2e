@@ -29,6 +29,8 @@
     <string name="keyboard_store_tab_installed">Đã cài</string>
     <string name="keyboard_store_tab_updates">Cập nhật</string>
 
+    <string name="keyboard_store_empty_apps">Chưa có ứng dụng</string>
+    <string name="keyboard_store_empty_utilities">Chưa có tiện ích</string>
     <string name="keyboard_store_empty_available">Tất cả ứng dụng đã được cài đặt</string>
     <string name="keyboard_store_empty_installed">Chưa cài ứng dụng nào</string>
     <string name="keyboard_store_empty_updates">Không có bản cập nhật</string>

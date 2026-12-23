@@ -106,6 +106,7 @@ import com.google.android.accessibility.talkback.appstore.KeyboardIntegration;
 import com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceSpeaker;
 import com.google.android.accessibility.talkback.appstore.LauncherRuntimeBridge;
 import com.google.android.accessibility.talkback.appstore.LyricsSessionHost;
+import com.google.android.accessibility.talkback.appstore.PluginManager;
 import com.google.android.accessibility.material.flags.MaterialFlags;
 import com.google.android.accessibility.talkback.sandflyai.SandflyAi;
 import com.google.android.accessibility.talkback.Feedback.DeviceInfo.Action;
@@ -1174,6 +1175,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     cancelNavigationProbe();
     AccessibilityBindingDiagnostics.onServiceDestroy();
     LyricsSessionHost.clear();
+    PluginManager.evictProtectedLoaders();
     unregisterBatteryStateReceiver();
     PerformanceHintHelper.close();
     fullScreenMonitor.stop();
@@ -1431,6 +1433,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     com.google.android.accessibility.talkback.gesture.TapTextSequenceRunner.onAccessibilityEvent(this, event);
     com.google.android.accessibility.talkback.appstore.LauncherHomeRecovery.onAccessibilityEvent(this, event);
     com.google.android.accessibility.talkback.appstore.RecorderHostBridge.onAccessibilityEvent(this, event);
+    com.google.android.accessibility.talkback.appstore.AppEnhancementPrompt.onAccessibilityEvent(this, event);
     if ((event.getEventType() == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED
             || event.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)
         && event.getPackageName() != null
@@ -2929,7 +2932,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     if (accessibilityFocusInterpreter != null
         && isServiceActive()
         && !PauseController.isPaused()
-        && !com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.restricted(this)) {
+        && com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.verifyRuntimeIntegrity(this)) {
       accessibilityFocusInterpreter.onContinuedGestureTouchDown(eventTime);
     }
   }
@@ -4483,7 +4486,7 @@ public class TalkBackService extends AccessibilityServiceCompat
             shouldSendGestureMotionEvents(),
             supportsTouchScreen,
             !PauseController.isPaused()
-                && !com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.restricted(this)
+                && com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.verifyRuntimeIntegrity(this)
                 && getBooleanPref(
                     R.string.pref_explore_by_touch_key, R.bool.pref_explore_by_touch_default),
             yieldingToOtherScreenReader,
@@ -5740,7 +5743,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     if (requestedState
         && (PauseController.isPaused()
             || yieldingToOtherScreenReader
-            || com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.restricted(this))) {
+            || !com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.verifyRuntimeIntegrity(this))) {
       requestedState = false;
     }
     if (!requestedState && singleTapTypingController != null) {
@@ -6532,7 +6535,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     if (!supportsTouchScreen
         || PauseController.isPaused()
         || yieldingToOtherScreenReader
-        || com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.restricted(this)
+        || !com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.verifyRuntimeIntegrity(this)
         || !getBooleanPref(
             R.string.pref_explore_by_touch_key, R.bool.pref_explore_by_touch_default)) {
       return;
@@ -6736,6 +6739,7 @@ public class TalkBackService extends AccessibilityServiceCompat
           com.google.android.accessibility.talkback.appstore.AppEnhancementIntegration.sync(this);
           com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.syncAssistant(this);
     com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.prepareDirectBoot(this);
+    com.google.android.accessibility.talkback.actor.gemini.VpsLiveWebSocket.init(this);
     com.google.android.accessibility.talkback.licensing.ActivationReminder.startService(this);
     com.google.android.accessibility.talkback.licensing.AdminAnnouncement.startService(this);
     initializeClipboardHistory();

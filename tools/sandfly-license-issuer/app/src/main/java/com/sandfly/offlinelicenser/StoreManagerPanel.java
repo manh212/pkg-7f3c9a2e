@@ -752,9 +752,8 @@ final class StoreManagerPanel {
         () -> {
           try {
             String dataToken = resolveDataToken(false);
-            String mainToken = resolveMainToken();
             List<StoreCatalogClient.BuildRun> runs =
-                StoreCatalogClient.fetchRecentBuilds(mainToken, dataToken);
+                StoreCatalogClient.fetchRecentBuilds(dataToken);
             activity.runOnUiThread(() -> handleBuildsLoaded(runs, fromPoll));
           } catch (Exception ignored) {
             if (fromPoll) {
@@ -864,9 +863,8 @@ final class StoreManagerPanel {
         () -> {
           try {
             String dataToken = resolveDataToken(false);
-            String mainToken = resolveMainToken();
             List<StoreCatalogClient.BuildRun> runs =
-                StoreCatalogClient.fetchRecentBuilds(mainToken, dataToken);
+                StoreCatalogClient.fetchRecentBuilds(dataToken);
             activity.runOnUiThread(
                 () -> {
                   recentBuilds = runs;
@@ -1025,7 +1023,7 @@ final class StoreManagerPanel {
     if (run.repoApiRoot.equals(io.meridian.licensing.DistributionEndpoints.apiDataRepository())) {
       return resolveDataToken(false);
     }
-    return resolveMainToken();
+    throw new IllegalArgumentException("Nguồn không hợp lệ.");
   }
 
   private void confirmDelete(StoreCatalogClient.AppEntry entry) {
@@ -1050,20 +1048,6 @@ final class StoreManagerPanel {
             })
         .setNegativeButton("Hủy", null)
         .show();
-  }
-
-  private String resolveMainToken() {
-    try {
-      IssuerStore store = new IssuerStore(activity);
-      if (store.connected()) {
-        String token = GitHubConnection.token(store);
-        if (token != null && !token.isEmpty()) return token;
-      }
-      String dedicated = store.storeToken();
-      if (!dedicated.isEmpty()) return dedicated;
-    } catch (Exception ignored) {
-    }
-    return "";
   }
 
   private String resolveDataToken(boolean required) throws Exception {

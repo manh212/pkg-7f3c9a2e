@@ -319,11 +319,11 @@
     <!-- Performance profile: speed first, as it is today. -->
     <string name="timer_setup_performance_speed">Ưu tiên tốc độ</string>
     <!-- What the speed profile does. -->
-    <string name="timer_setup_performance_speed_detail">Bật các tùy chọn tăng tốc trong Cài đặt nhà phát triển</string>
+    <string name="timer_setup_performance_speed_detail">Faster response, uses slightly more battery</string>
     <!-- Performance profile: battery first. -->
     <string name="timer_setup_performance_energy">Ưu tiên năng lượng</string>
     <!-- What the energy profile does. -->
-    <string name="timer_setup_performance_energy_detail">Tắt các tính năng tăng tốc trong Cài đặt nhà phát triển để tiết kiệm pin</string>
+    <string name="timer_setup_performance_energy_detail">Slower response, saves battery</string>
     <!-- Step of the initial setup: the battery saving that can stop Meridian while the phone rests. -->
     <string name="timer_setup_battery_title">Android battery optimization exemption</string>
     <!-- The battery step, held: Meridian is exempt from battery saving. -->
@@ -1105,4 +1105,8 @@
     <string name="countdown_ringing_snooze_minutes">Báo lại %1$d phút</string>
     <string name="countdown_ringing_notification_access">Cho phép thông báo báo thức nổi</string>
     <string name="countdown_ringing_fullscreen_access">Cho phép báo thức toàn màn hình</string>
+  <string name="timer_setup_basic_permissions_title">Basic permissions</string>
+  <string name="timer_setup_basic_permissions_granted">Granted</string>
+  <string name="timer_setup_basic_permissions_missing">Not granted</string>
+  <string name="timer_setup_basic_permissions_open">Grant basic permissions</string>
 </resources>

@@ -43,7 +43,7 @@ internal class GeminiLiveSession(
   private val screen: Boolean = false,
   private val assistant: Boolean = false,
   private val output: DescriptionOutput? = null,
-  connect: (Request, WebSocketListener) -> WebSocket = { request, listener -> client.newWebSocket(request, listener) },
+  connect: (Request, WebSocketListener) -> WebSocket = { request, listener -> com.google.android.accessibility.talkback.actor.gemini.VpsLiveWebSocket.open(null, client, request.header(API_KEY_HEADER).orEmpty(), listener) },
 ) : FrameDescriber {
   private val handler = Handler(Looper.getMainLooper())
   private val response = GeminiLiveResponse()
@@ -234,7 +234,7 @@ internal class GeminiLiveSession(
     private const val TAG = "LiveRecognition"
 
     private val client: OkHttpClient by lazy {
-      OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).pingInterval(20, TimeUnit.SECONDS).build()
+      com.google.android.accessibility.talkback.actor.gemini.VpsLiveWebSocket.newClient(15, 20, false)
     }
   }
 }

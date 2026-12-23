@@ -39,7 +39,7 @@ class LotteryCheckReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent?) {
     val action = intent?.action ?: return
     val appContext = context.applicationContext
-    if (!TalkBackService.isServiceActive() || !MeridianReaderGate.isEnabled(context)) {
+    if (!TalkBackService.isServiceActive() || !MeridianReaderGate.isEnabled(context) || !com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.isLicensed(context)) {
       cancelAlarm(appContext)
       return
     }

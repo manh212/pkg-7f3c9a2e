@@ -29,15 +29,15 @@ public final class SupportInbox {
     public String next;
   }
 
-  public static Page load(FirebaseRest service, JSONObject states, boolean history, String cursor) throws Exception {
+  public static Page load(VpsStore service, JSONObject states, boolean history, String cursor) throws Exception {
     return load(service, states, history, cursor, false);
   }
 
-  public static Page load(FirebaseRest service, boolean history, String cursor) throws Exception {
+  public static Page load(VpsStore service, boolean history, String cursor) throws Exception {
     return load(service, new JSONObject(), history, cursor, true);
   }
 
-  private static Page load(FirebaseRest service, JSONObject states, boolean history, String cursor, boolean fresh) throws Exception {
+  private static Page load(VpsStore service, JSONObject states, boolean history, String cursor, boolean fresh) throws Exception {
     Page result = new Page();
     Long end = null;
     if (cursor != null) {
@@ -72,7 +72,7 @@ public final class SupportInbox {
     return result;
   }
 
-  private static void statesFor(FirebaseRest service, JSONObject items, JSONObject states) throws Exception {
+  private static void statesFor(VpsStore service, JSONObject items, JSONObject states) throws Exception {
     List<String> ids = SupportProtocol.keys(items);
     ids.removeIf(states::has);
     if (ids.isEmpty()) return;

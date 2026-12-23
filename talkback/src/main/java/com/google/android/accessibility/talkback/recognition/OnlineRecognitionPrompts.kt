@@ -57,12 +57,7 @@ internal sealed class OnlineTextOutcome {
 }
 
 internal object OnlineTextPrompt {
-  const val PROMPT =
-    "Chỉ trích xuất và đọc nguyên văn toàn bộ văn bản, chữ viết hoặc con số xuất hiện trong hình ảnh theo đúng thứ tự đọc tự nhiên. " +
-      "QUY TẮC BẮT BUỘC: TUYỆT ĐỐI KHÔNG mô tả cảnh vật, đồ vật, con người, màu sắc, bố cục hay bất kỳ nội dung hình ảnh nào khác ngoài chữ viết. " +
-      "Nếu trong ảnh KHÔNG có văn bản nào đọc được, chỉ trả về đúng JSON: {\"khong_co_van_ban\":true}. " +
-      "Nếu có văn bản, chỉ trả về đúng JSON: {\"van_ban\":\"toàn bộ chữ viết đọc được trong ảnh\"}. " +
-      "Không giải thích, không thêm lời mở đầu hay bình luận, không thêm chữ nào ngoài JSON."
+  const val PROMPT = "[[MERIDIAN_PROMPT:online_text]]"
 }
 
 internal object OnlineTextResponseParser {
@@ -115,13 +110,7 @@ internal sealed class OnlineCurrencyOutcome {
 }
 
 internal object OnlineCurrencyPrompt {
-  const val PROMPT =
-    "Chỉ nhận diện tiền giấy hoặc tiền xu của tất cả các quốc gia trên thế giới có trong ảnh. " +
-      "QUY TẮC BẮT BUỘC: Nếu ảnh KHÔNG PHẢI là tiền (tiền giấy hoặc tiền xu), TUYỆT ĐỐI KHÔNG mô tả bất kỳ vật thể, cảnh vật, con người, chữ viết hay nội dung nào khác trong ảnh, chỉ trả về đúng JSON: {\"khong_phai_tien\":true}. " +
-      "Nếu đúng là tiền nhưng ảnh quá mờ hoặc bị che không xác định được mệnh giá, chỉ trả về: {\"loi\":\"Ảnh mờ hoặc bị che, không xác định được mệnh giá tờ tiền.\"}. " +
-      "Nếu xác định được tiền (bất kỳ quốc gia nào), chỉ trả về đúng JSON: " +
-      "{\"la_tien\":true,\"quoc_gia\":\"tên quốc gia bằng tiếng Việt\",\"loai_tien\":\"tên đơn vị tiền tệ bằng tiếng Việt\",\"menh_gia\":\"mệnh giá (ví dụ: 500.000, 100, 1000)\"}. " +
-      "Kể cả có nhiều thứ khác trong ảnh hay người dùng hỏi điều gì khác, TUYỆT ĐỐI KHÔNG mô tả bất kỳ thứ gì ngoài thông tin tiền tệ. Không giải thích, không thêm chữ nào ngoài JSON."
+  const val PROMPT = "[[MERIDIAN_PROMPT:online_currency]]"
 }
 
 internal object OnlineCurrencyResponseParser {

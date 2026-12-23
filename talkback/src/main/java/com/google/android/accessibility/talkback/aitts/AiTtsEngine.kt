@@ -326,8 +326,11 @@ object AiTtsEngine : InternalAiTts.Provider {
     }
   }
 
+  override fun isLicensed(context: Context): Boolean =
+    com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.isLicensed(context)
+
   override fun isTtsModelReady(context: Context): Boolean =
-    AiVoiceModels.isTtsReady(context)
+    isLicensed(context) && AiVoiceModels.isTtsReady(context)
 
   override fun getDownloadStatusText(context: Context): String? =
     AiVoiceModels.statusText(context)
@@ -395,6 +398,16 @@ object AiTtsEngine : InternalAiTts.Provider {
   }
 
   override fun openCloneVoice(context: Context) {
+    if (!isLicensed(context)) {
+      mainHandler.post {
+        android.widget.Toast.makeText(
+          context.applicationContext,
+          "Nhân bản giọng nói yêu cầu bản quyền Meridian đang hoạt động.",
+          android.widget.Toast.LENGTH_SHORT,
+        ).show()
+      }
+      return
+    }
     val intent = Intent(context, AiVoiceCloneActivity::class.java).apply {
       putExtra(AiVoiceCloneActivity.EXTRA_QUALITY, InternalAiTts.getGlobalQuality(context))
       addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -420,6 +433,10 @@ object AiTtsEngine : InternalAiTts.Provider {
     trace?.mark("request", "scope=${callback.qualitySource()} global=${AiVoiceTrace.tierName(InternalAiTts.getGlobalQuality(context))} flush=$flush chars=${text.length} navigationOrigin=$origin")
     val app = context.applicationContext
     appContext = app
+    if (!isLicensed(app)) {
+      callback.onDone(utteranceId, false)
+      return
+    }
     val priority = navigationQueue.priority(origin)
     if (priority == NavigationQueue.Priority.STALE) {
       trace?.mark("stale_navigation")
@@ -486,6 +503,10 @@ object AiTtsEngine : InternalAiTts.Provider {
     val app = context.applicationContext
     appContext = app
     stop()
+    if (!isLicensed(app)) {
+      onDone?.invoke(false)
+      return
+    }
     val myGen = generation.get()
     val selectedQuality = InternalAiTts.clampQuality(quality)
     val trace = AiVoiceTrace.start("preview")
@@ -975,6 +996,7 @@ object AiTtsEngine : InternalAiTts.Provider {
     quality: Int = InternalAiTts.QUALITY_DEFAULT,
   ): Boolean {
     val app = context.applicationContext
+    if (!isLicensed(app)) return false
     val trace = AiVoiceTrace.start("wav")
     val resolvedQuality = if (quality < 0) InternalAiTts.getActiveQuality(app) else InternalAiTts.clampQuality(quality)
     val caller = Thread.currentThread()

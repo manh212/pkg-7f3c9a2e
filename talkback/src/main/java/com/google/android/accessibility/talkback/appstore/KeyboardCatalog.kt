@@ -2,12 +2,9 @@ package com.google.android.accessibility.talkback.appstore
 
 import android.content.Context
 import com.google.android.accessibility.talkback.actor.gemini.local.ModelDownloader
-import io.meridian.licensing.DistributionEndpoints
-import java.io.ByteArrayOutputStream
+import com.google.android.accessibility.talkback.update.VpsDistribution
 import java.io.File
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import org.json.JSONObject
 
 internal class KeyboardCatalog(private val context: Context) {
@@ -82,39 +79,17 @@ internal class KeyboardCatalog(private val context: Context) {
     }
   }
 
-  private val root =
-    DistributionEndpoints.webOrigin() +
-      "/" +
-      DistributionEndpoints.dataRepository() +
-      "/releases/download/$CATALOG_TAG"
-
   fun fetch(): Map<KeyboardModule, Release> =
     fetchAll().values.mapNotNull { pr -> pr.toKeyboardRelease()?.let { pr.module!! to it } }.toMap()
 
   fun fetchAll(includeIncompatible: Boolean = false): Map<String, PluginRelease> {
-    val connection = URL("$root/catalog.json").openConnection() as HttpURLConnection
-    try {
-      connection.connectTimeout = 15_000
-      connection.readTimeout = 15_000
-      connection.useCaches = false
-      val bytes =
-        connection.inputStream.use { input ->
-          val output = ByteArrayOutputStream()
-          val buffer = ByteArray(1024)
-          while (true) {
-            val count = input.read(buffer)
-            if (count < 0) break
-            if (output.size() + count > MAX_CATALOG_BYTES) {
-              throw IOException("Plugin catalog too large")
-            }
-            output.write(buffer, 0, count)
-          }
-          output.toByteArray()
-        }
-      return parseAll(bytes.toString(Charsets.UTF_8), PluginManager.HOST_API_VERSION, includeIncompatible)
-    } finally {
-      connection.disconnect()
+    val manifest = VpsDistribution.catalog(context)
+    val releases = parseAll(manifest.getJSONObject("catalog").toString(), PluginManager.HOST_API_VERSION, includeIncompatible)
+    for (release in releases.values) {
+      val file = VpsDistribution.artifact(manifest, release.fileName)
+      if (file.size != release.bytes || file.sha256 != release.sha256) throw IOException("Danh mục không khớp bản kê đã ký.")
     }
+    return releases
   }
 
   fun download(release: Release, progress: (Long) -> Unit = {}): File =
@@ -129,13 +104,16 @@ internal class KeyboardCatalog(private val context: Context) {
     sha256: String,
     progress: (Long) -> Unit,
   ): File {
+    val manifest = VpsDistribution.catalog(context)
+    val verified = VpsDistribution.artifact(manifest, fileName)
+    if (verified.size != bytes || verified.sha256 != sha256) throw IOException("Gói đã thay đổi. Hãy kiểm tra lại.")
     val directory = File(context.cacheDir, "plugin-store/$CATALOG_TAG")
     directory.mkdirs()
     val file = File(directory, fileName)
     val result =
-      ModelDownloader()
+      ModelDownloader { url -> VpsDistribution.authorizedFileConnection(context, url.toString()) }
         .download(
-          "$root/$fileName",
+          VpsDistribution.fileUrl(fileName),
           file,
           bytes,
           sha256,
@@ -148,7 +126,6 @@ internal class KeyboardCatalog(private val context: Context) {
 
   companion object {
     const val CATALOG_TAG = "plugins-v1"
-    private const val MAX_CATALOG_BYTES = 2 * 1024 * 1024
     private val sha256Pattern = Regex("[a-f0-9]{64}")
     private val pluginIdPattern = Regex("[a-z0-9_-]{2,64}")
     private val fileNamePattern = Regex("[a-zA-Z0-9._-]+\\.mpk")

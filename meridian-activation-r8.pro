@@ -9,6 +9,8 @@
 -dontoptimize
 -repackageclasses p
 -renamesourcefileattribute ""
+-overloadaggressively
+-allowaccessmodification
 
 # Strip Android Log calls so licensing/activation log tags and messages cannot guide reverse engineering.
 -assumenosideeffects class android.util.Log {
@@ -18,6 +20,12 @@
     public static int w(...);
     public static int e(...);
     public static int wtf(...);
+}
+
+-assumenosideeffects class com.google.android.libraries.accessibility.utils.log.LogUtils {
+    public static void v(...);
+    public static void d(...);
+    public static void i(...);
 }
 
 # Preserve Android XML-instantiated Fragment, Preference, and custom View class names and

@@ -3,6 +3,8 @@ package com.google.android.accessibility.talkback.licensing;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.InputFilter;
 import android.view.View;
 import android.widget.Button;
@@ -10,7 +12,7 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import io.meridian.licensing.FirebaseRest;
+import io.meridian.licensing.VpsStore;
 import io.meridian.licensing.ForumProtocol;
 import java.text.DateFormat;
 import java.util.ArrayList;
@@ -27,10 +29,22 @@ import org.json.JSONObject;
 public final class OwnerChatActivity extends Activity {
   private final ExecutorService worker = Executors.newSingleThreadExecutor();
   private LinearLayout root, chatLines;
-  private TextView status;
+  private TextView status, messageLabel;
   private EditText message;
   private Button send, inboxButton, backButton;
   private volatile String currentChatUid;
+  private volatile String lastChatSignature = "";
+  private boolean foreground;
+  private final Handler autoRefresh = new Handler(Looper.getMainLooper());
+  private final Runnable autoRefreshTask = new Runnable() {
+    @Override public void run() {
+      if (!foreground || isFinishing() || isDestroyed()) return;
+      if (currentChatUid != null || (send != null && send.getVisibility() == View.VISIBLE)) {
+        refresh(null, true);
+      }
+      autoRefresh.postDelayed(this, 10000);
+    }
+  };
 
   @Override public void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
@@ -44,8 +58,7 @@ public final class OwnerChatActivity extends Activity {
     setTitle("Nhắn tin");
     status = text("");
     status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-    button("Làm mới cuộc trò chuyện", () -> refresh(null));
-    TextView label = text("Nội dung tin nhắn");
+    messageLabel = text("Nội dung tin nhắn");
     message = new EditText(this);
     message.setId(View.generateViewId());
     message.setInputType(android.text.InputType.TYPE_CLASS_TEXT
@@ -54,16 +67,18 @@ public final class OwnerChatActivity extends Activity {
     message.setMinLines(2);
     message.setMaxLines(5);
     message.setFilters(new InputFilter[]{new InputFilter.LengthFilter(3000)});
-    label.setLabelFor(message.getId());
+    messageLabel.setLabelFor(message.getId());
     root.addView(message);
     send = button("Gửi tin nhắn", this::sendMessage);
     inboxButton = button("Hộp thư thành viên", () -> openInbox(null));
     inboxButton.setVisibility(View.GONE);
-    backButton = button("Tin nhắn của tôi", () -> {
+    backButton = button("Hộp thư thành viên", () -> {
       currentChatUid = null;
       backButton.setVisibility(View.GONE);
-      setTitle("Nhắn tin");
-      refresh(null);
+      setComposeVisible(false);
+      setTitle("Hộp thư thành viên");
+      chatLines.removeAllViews();
+      openInbox(null);
     });
     backButton.setVisibility(View.GONE);
     chatLines = new LinearLayout(this);
@@ -99,6 +114,13 @@ public final class OwnerChatActivity extends Activity {
     return result;
   }
 
+  private void setComposeVisible(boolean visible) {
+    int vis = visible ? View.VISIBLE : View.GONE;
+    if (messageLabel != null) messageLabel.setVisibility(vis);
+    if (message != null) message.setVisibility(vis);
+    if (send != null) send.setVisibility(vis);
+  }
+
   private void status(String value) {
     runOnUiThread(() -> {
       if (!isFinishing() && !isDestroyed()) status.setText(value);
@@ -113,6 +135,12 @@ public final class OwnerChatActivity extends Activity {
         runOnUiThread(() -> {
           if (!isFinishing() && !isDestroyed()) {
             inboxButton.setVisibility(owner ? View.VISIBLE : View.GONE);
+            if (owner && currentChatUid == null) {
+              setComposeVisible(false);
+              setTitle("Hộp thư thành viên");
+              chatLines.removeAllViews();
+              openInbox(null);
+            }
           }
         });
       } catch (Exception ignored) {
@@ -122,13 +150,13 @@ public final class OwnerChatActivity extends Activity {
   }
 
   private void openInbox(Long before) {
-    status("Đang tải hộp thư diễn đàn…");
+    status("");
     worker.execute(() -> {
       try {
         if (!new ForumCommunityService(this).isOwner()) {
           throw new SecurityException("Không có quyền xem hộp thư diễn đàn.");
         }
-        FirebaseRest service = Enrollment.service(this);
+        VpsStore service = Enrollment.service(this);
         JSONObject records = service.activity("forumChatIndex", 50, before);
         List<String> uids = new ArrayList<>();
         for (java.util.Iterator<String> it = records.keys(); it.hasNext();) {
@@ -164,6 +192,7 @@ public final class OwnerChatActivity extends Activity {
                 } else {
                   currentChatUid = uids.get(index);
                   backButton.setVisibility(View.VISIBLE);
+                  setComposeVisible(true);
                   setTitle("Nhắn tin với " + labels.get(index));
                   refresh(null);
                 }
@@ -171,19 +200,23 @@ public final class OwnerChatActivity extends Activity {
           status.setText("Có " + uids.size() + " cuộc trò chuyện.");
         });
       } catch (Exception error) {
-        status(error instanceof FirebaseRest.PermissionDenied
-            ? "Firebase chưa cho phép tài khoản xem hộp thư diễn đàn."
+        status(error instanceof VpsStore.PermissionDenied
+            ? "VPS chưa cho phép tài khoản xem hộp thư diễn đàn."
             : "Không tải được hộp thư. Kiểm tra quyền và kết nối.");
       }
     });
   }
 
   private void refresh(String before) {
+    refresh(before, false);
+  }
+
+  private void refresh(String before, boolean silent) {
     String selectedUid = currentChatUid;
-    status("Đang tải cuộc trò chuyện…");
+    if (!silent) status("");
     worker.execute(() -> {
       try {
-        FirebaseRest service = Enrollment.service(this);
+        VpsStore service = Enrollment.service(this);
         String uid = service.uid();
         String recipient = selectedUid == null ? uid : selectedUid;
         if (!uid.equals(recipient) && !new ForumCommunityService(this).isOwner()) {
@@ -197,6 +230,10 @@ public final class OwnerChatActivity extends Activity {
           if (ForumProtocol.validId(id)) ids.add(id);
         }
         Collections.sort(ids);
+        String signature = recipient + "|" + String.valueOf(before) + "|" + ids + "|" + records.toString();
+        if (silent && before == null && signature.equals(lastChatSignature)) {
+          return;
+        }
         String oldest = ids.isEmpty() ? null : ids.get(0);
         List<String> lines = new ArrayList<>();
         java.util.Map<String, String> names = new java.util.HashMap<>();
@@ -222,18 +259,21 @@ public final class OwnerChatActivity extends Activity {
         runOnUiThread(() -> {
           if (isFinishing() || isDestroyed()
               || !Objects.equals(selectedUid, currentChatUid)) return;
+          if (before == null) lastChatSignature = signature;
           chatLines.removeAllViews();
           if (lines.isEmpty()) text(chatLines, "Chưa có tin nhắn.");
           for (String line : lines) text(chatLines, line);
           if (oldest != null && ids.size() == 30) {
             button(chatLines, "Xem tin nhắn cũ hơn", () -> refresh(oldest));
           }
-          status.setText("Đã tải " + ids.size() + " tin nhắn.");
+          status.setText("");
         });
       } catch (Exception error) {
-        status(error instanceof FirebaseRest.PermissionDenied
-            ? "Chưa tải được tin nhắn. Thử lại."
-            : "Chưa tải được tin nhắn. Kiểm tra Internet rồi thử lại.");
+        if (!silent) {
+          status(error instanceof VpsStore.PermissionDenied
+              ? "Chưa tải được tin nhắn. Thử lại."
+              : "Chưa tải được tin nhắn. Kiểm tra Internet rồi thử lại.");
+        }
       }
     });
   }
@@ -249,7 +289,7 @@ public final class OwnerChatActivity extends Activity {
       try {
         ForumCommunityService forum = new ForumCommunityService(this);
         forum.ensureCanWrite();
-        FirebaseRest service = Enrollment.service(this);
+        VpsStore service = Enrollment.service(this);
         String uid = service.uid();
         String recipient = selectedUid == null ? uid : selectedUid;
         if (!uid.equals(recipient) && !forum.isOwner()) {
@@ -257,7 +297,7 @@ public final class OwnerChatActivity extends Activity {
         }
         String id = ForumProtocol.id();
         JSONObject payload = new JSONObject().put("from", uid).put("text", value)
-            .put("createdAt", FirebaseRest.timestamp());
+            .put("createdAt", VpsStore.timestamp());
         service.put("forumChats/" + recipient + "/messages/" + id, payload);
         boolean indexed = true;
         try {
@@ -279,7 +319,7 @@ public final class OwnerChatActivity extends Activity {
         runOnUiThread(() -> {
           if (isFinishing() || isDestroyed()) return;
           send.setEnabled(true);
-          status.setText(error instanceof FirebaseRest.PermissionDenied
+          status.setText(error instanceof VpsStore.PermissionDenied
               ? "Không gửi được tin nhắn. Thử lại."
               : "Chưa gửi được tin nhắn. Kiểm tra Internet rồi thử lại.");
         });
@@ -287,7 +327,25 @@ public final class OwnerChatActivity extends Activity {
     });
   }
 
+  @Override protected void onResume() {
+    super.onResume();
+    foreground = true;
+    autoRefresh.removeCallbacks(autoRefreshTask);
+    if (currentChatUid != null || (send != null && send.getVisibility() == View.VISIBLE)) {
+      refresh(null, true);
+    }
+    autoRefresh.postDelayed(autoRefreshTask, 10000);
+  }
+
+  @Override protected void onPause() {
+    foreground = false;
+    autoRefresh.removeCallbacks(autoRefreshTask);
+    super.onPause();
+  }
+
   @Override protected void onDestroy() {
+    foreground = false;
+    autoRefresh.removeCallbacks(autoRefreshTask);
     worker.shutdownNow();
     super.onDestroy();
   }
