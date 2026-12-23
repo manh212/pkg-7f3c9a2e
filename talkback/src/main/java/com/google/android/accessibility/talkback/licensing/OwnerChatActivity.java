@@ -33,14 +33,15 @@ public final class OwnerChatActivity extends Activity {
   private EditText message;
   private Button send, inboxButton, backButton;
   private volatile String currentChatUid;
+  private volatile String lastChatSignature = "";
   private boolean foreground;
   private final Handler autoRefresh = new Handler(Looper.getMainLooper());
   private final Runnable autoRefreshTask = new Runnable() {
     @Override public void run() {
       if (!foreground || isFinishing() || isDestroyed()) return;
-      if (currentChatUid != null) refresh(null);
-      else if (send != null && send.getVisibility() == View.GONE) openInbox(null);
-      else refresh(null);
+      if (currentChatUid != null || (send != null && send.getVisibility() == View.VISIBLE)) {
+        refresh(null, true);
+      }
       autoRefresh.postDelayed(this, 10000);
     }
   };
@@ -207,8 +208,12 @@ public final class OwnerChatActivity extends Activity {
   }
 
   private void refresh(String before) {
+    refresh(before, false);
+  }
+
+  private void refresh(String before, boolean silent) {
     String selectedUid = currentChatUid;
-    status("");
+    if (!silent) status("");
     worker.execute(() -> {
       try {
         VpsStore service = Enrollment.service(this);
@@ -225,6 +230,10 @@ public final class OwnerChatActivity extends Activity {
           if (ForumProtocol.validId(id)) ids.add(id);
         }
         Collections.sort(ids);
+        String signature = recipient + "|" + String.valueOf(before) + "|" + ids + "|" + records.toString();
+        if (silent && before == null && signature.equals(lastChatSignature)) {
+          return;
+        }
         String oldest = ids.isEmpty() ? null : ids.get(0);
         List<String> lines = new ArrayList<>();
         java.util.Map<String, String> names = new java.util.HashMap<>();
@@ -250,6 +259,7 @@ public final class OwnerChatActivity extends Activity {
         runOnUiThread(() -> {
           if (isFinishing() || isDestroyed()
               || !Objects.equals(selectedUid, currentChatUid)) return;
+          if (before == null) lastChatSignature = signature;
           chatLines.removeAllViews();
           if (lines.isEmpty()) text(chatLines, "Chưa có tin nhắn.");
           for (String line : lines) text(chatLines, line);
@@ -259,9 +269,11 @@ public final class OwnerChatActivity extends Activity {
           status.setText("");
         });
       } catch (Exception error) {
-        status(error instanceof VpsStore.PermissionDenied
-            ? "Chưa tải được tin nhắn. Thử lại."
-            : "Chưa tải được tin nhắn. Kiểm tra Internet rồi thử lại.");
+        if (!silent) {
+          status(error instanceof VpsStore.PermissionDenied
+              ? "Chưa tải được tin nhắn. Thử lại."
+              : "Chưa tải được tin nhắn. Kiểm tra Internet rồi thử lại.");
+        }
       }
     });
   }
@@ -319,8 +331,9 @@ public final class OwnerChatActivity extends Activity {
     super.onResume();
     foreground = true;
     autoRefresh.removeCallbacks(autoRefreshTask);
-    if (currentChatUid != null) refresh(null);
-    else if (send != null && send.getVisibility() == View.GONE) openInbox(null);
+    if (currentChatUid != null || (send != null && send.getVisibility() == View.VISIBLE)) {
+      refresh(null, true);
+    }
     autoRefresh.postDelayed(autoRefreshTask, 10000);
   }
 

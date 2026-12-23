@@ -50,15 +50,58 @@ public final class ForumActivity extends ComponentActivity {
   private boolean foreground;
   private int generation, screen;
   private String category = "", topic = "";
+  private volatile String lastNoticesSig = "";
+  private volatile String lastThreadSig = "";
+  private volatile String lastThreadId = "";
   private final Handler autoRefresh = new Handler(Looper.getMainLooper());
   private final Runnable autoRefreshTask = new Runnable() {
     @Override public void run() {
       if (!foreground || isFinishing() || isDestroyed()) return;
-      if (screen == 1) notices();
-      else if (screen == 3 && !topic.isEmpty()) thread(topic, null);
+      if (screen == 1) checkNoticesUpdate();
+      else if (screen == 3 && !topic.isEmpty()) checkThreadUpdate(topic);
       autoRefresh.postDelayed(this, 15000);
     }
   };
+
+  private void checkNoticesUpdate() {
+    int expected = generation;
+    work(() -> {
+      try {
+        VpsStore service = Enrollment.service(this);
+        String uid = service.uid();
+        JSONObject records = service.recent("forumNotices/" + uid, "$key", 40, null);
+        JSONObject announcements = service.get("forumAnnouncements");
+        String sig = noticeKeys(records).toString() + "|" + announcements.toString();
+        if (sig.equals(lastNoticesSig)) return;
+        ui(expected, () -> {
+          if (foreground && screen == 1 && !sig.equals(lastNoticesSig)) {
+            lastNoticesSig = sig;
+            notices();
+          }
+        });
+      } catch (Exception ignored) {}
+    });
+  }
+
+  private void checkThreadUpdate(String id) {
+    int expected = generation;
+    work(() -> {
+      try {
+        VpsStore service = Enrollment.service(this);
+        JSONObject records = service.recent("forumPosts/" + id, "$key", 20, null);
+        JSONObject pinnedPosts = service.get("forumPinnedPosts/" + id);
+        String sig = id + "|" + ForumProtocol.newest(records).toString() + "|" + pinnedPosts.toString();
+        if (id.equals(lastThreadId) && sig.equals(lastThreadSig)) return;
+        ui(expected, () -> {
+          if (foreground && screen == 3 && id.equals(topic) && !sig.equals(lastThreadSig)) {
+            lastThreadId = id;
+            lastThreadSig = sig;
+            thread(id, null);
+          }
+        });
+      } catch (Exception ignored) {}
+    });
+  }
   private String focusAfterRefresh;
   private final Set<String> pendingReports = new HashSet<>();
   private final Set<String> submittedReports = new HashSet<>();
@@ -571,6 +614,10 @@ public final class ForumActivity extends ComponentActivity {
       List<String> loaded = ForumProtocol.newest(records);
       String oldest = loaded.isEmpty() ? null : loaded.get(loaded.size() - 1);
       JSONObject pinnedPosts = service.get("forumPinnedPosts/" + id);
+      if (before == null) {
+        lastThreadId = id;
+        lastThreadSig = id + "|" + loaded.toString() + "|" + pinnedPosts.toString();
+      }
       if (before == null) {
         for (java.util.Iterator<String> keys = pinnedPosts.keys(); keys.hasNext();) {
           String post = keys.next();
@@ -1270,6 +1317,7 @@ public final class ForumActivity extends ComponentActivity {
       String uid = service.uid();
       JSONObject records = service.recent("forumNotices/" + uid, "$key", 40, null);
       JSONObject announcements = service.get("forumAnnouncements");
+      lastNoticesSig = noticeKeys(records).toString() + "|" + announcements.toString();
       Set<String> versions = announcementVersions(announcements);
       Map<String, String> names = new HashMap<>();
       List<String> topics = new ArrayList<>();
