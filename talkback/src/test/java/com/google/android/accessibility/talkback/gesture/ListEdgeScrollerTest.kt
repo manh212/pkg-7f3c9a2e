@@ -2,6 +2,7 @@ package com.google.android.accessibility.talkback.gesture
 
 import android.accessibilityservice.AccessibilityService
 import android.graphics.Rect
+import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.view.accessibility.AccessibilityEvent
@@ -147,12 +148,15 @@ class ListEdgeScrollerTest {
       if (action == AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD) {
         scrollCalls++
         scrollY = minOf(maxScrollY, scrollY + 1000)
-        val ev = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_VIEW_SCROLLED)
-        shadowOf(ev).setWindowId(node.windowId)
-        ev.scrollY = scrollY
-        ev.maxScrollY = maxScrollY
-        scroller.onAccessibilityEvent(ev)
-        ev.recycle()
+        val y = scrollY
+        Handler(Looper.getMainLooper()).post {
+          val ev = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_VIEW_SCROLLED)
+          shadowOf(ev).setWindowId(node.windowId)
+          ev.scrollY = y
+          ev.maxScrollY = maxScrollY
+          scroller.onAccessibilityEvent(ev)
+          ev.recycle()
+        }
         true
       } else {
         false

@@ -79,6 +79,7 @@ class ListEdgeScroller(
   private var automatic = false
   private var initialFocus: AccessibilityNodeInfoCompat? = null
   private var didScrollProgress = false
+  private var scrollOffsetChanged = false
   private var waitingForScrollEvent = false
   private var jumpedToPosition = false
   private var lastEdgeChild: AccessibilityNodeInfoCompat? = null
@@ -186,6 +187,7 @@ class ListEdgeScroller(
     if (event.maxScrollY > 0 || event.scrollY > 0) {
       if (lastEventScrollY < 0 || event.scrollY != lastEventScrollY) {
         didScrollProgress = true
+        scrollOffsetChanged = true
       }
       lastEventScrollY = event.scrollY
       if (event.maxScrollY > 0) lastEventMaxScrollY = event.maxScrollY
@@ -193,6 +195,7 @@ class ListEdgeScroller(
     if (event.maxScrollX > 0 || event.scrollX > 0) {
       if (lastEventScrollX < 0 || event.scrollX != lastEventScrollX) {
         didScrollProgress = true
+        scrollOffsetChanged = true
       }
       lastEventScrollX = event.scrollX
       if (event.maxScrollX > 0) lastEventMaxScrollX = event.maxScrollX
@@ -224,6 +227,7 @@ class ListEdgeScroller(
     list = null
     initialFocus = null
     didScrollProgress = false
+    scrollOffsetChanged = false
     automatic = false
     syntheticSwipeUsed = false
     waitingForScrollEvent = false
@@ -335,7 +339,7 @@ class ListEdgeScroller(
         val boundsUnchanged = lastEdgeBounds != null && currentEdgeBounds == lastEdgeBounds
         val screenQuarter = service.resources.displayMetrics.heightPixels / 4
         val isShortItem = currentEdgeBounds != null && currentEdgeBounds.height() < screenQuarter
-        if (boundsUnchanged && (isShortItem || !isWebContainer(current))) {
+        if (boundsUnchanged && !scrollOffsetChanged && (isShortItem || !isWebContainer(current))) {
           finishAndFocus(current)
           return
         }
@@ -345,6 +349,7 @@ class ListEdgeScroller(
       }
     }
 
+    scrollOffsetChanged = false
     if (scrolls == 0 && tryJumpToPosition(current)) {
       jumpedToPosition = true
       scrolls++
@@ -466,6 +471,7 @@ class ListEdgeScroller(
     list = null
     initialFocus = null
     didScrollProgress = false
+    scrollOffsetChanged = false
     waitingForScrollEvent = false
     jumpedToPosition = false
     lastEdgeChild = null

@@ -302,7 +302,7 @@ class OrganizedSettingsTest {
     val screen = fragment.preferenceScreen
     assertEquals(5, screen.preferenceCount)
     assertEquals(
-      SelectorMenuFragment::class.java.name,
+      SelectorGroupsFragment::class.java.name,
       fragment.findPreference<Preference>("pref_category_manage_selector_menu")?.fragment,
     )
     for (index in 0 until screen.preferenceCount) {

@@ -17,8 +17,4 @@
       android:defaultValue="@bool/pref_proximity_default"
       android:key="@string/pref_proximity_key"
       android:title="@string/title_pref_cover_proximity_sensor" />
-  <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
-      android:defaultValue="@bool/pref_mute_speech_while_recording_default"
-      android:key="@string/pref_mute_speech_while_recording_key"
-      android:title="@string/title_pref_mute_speech_while_recording" />
 </PreferenceScreen>
