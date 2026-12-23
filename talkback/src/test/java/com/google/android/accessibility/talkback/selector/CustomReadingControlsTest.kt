@@ -75,7 +75,6 @@ class CustomReadingControlsTest {
         Setting.GRANULARITY_SEARCH,
         Setting.ADJUSTABLE_WIDGET,
         Setting.SCROLLING_SEQUENTIAL,
-        Setting.CHANGE_BRIGHTNESS,
         Setting.CHANGE_LIFT_TO_ACTIVATE,
         Setting.WRAP_AROUND,
         Setting.SWITCH_TTS_ENGINE,
@@ -91,6 +90,9 @@ class CustomReadingControlsTest {
     }
     assertNull(Commands.readingControlSettingOf("NEXT"))
     for (next in listOf(true, false)) {
+      assertNull(
+        Commands.readingControlSettingOf(Commands.readingControlValue(Setting.CHANGE_BRIGHTNESS, next))
+      )
       assertNull(
         Commands.readingControlSettingOf(Commands.readingControlValue(Setting.GRANULARITY_TYPO, next))
       )

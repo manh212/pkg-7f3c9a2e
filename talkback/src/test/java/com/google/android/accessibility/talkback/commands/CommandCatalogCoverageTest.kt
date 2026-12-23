@@ -39,7 +39,9 @@ class CommandCatalogCoverageTest {
       addAll(EdgeGestureActions.Action.entries.map { context.getString(it.value) })
       addAll(NavigationGestureActions.CATEGORIES.flatMap { it.actions }.map { it.value })
       addAll(MenuGestureActions.ENTRIES.map { it.value(context) })
-      addAll(RecognitionMode.availableEntries(context).map(ExtendedCommandActions::liveRecognitionModeAction))
+      addAll(RecognitionMode.availableEntries(context)
+        .filterNot { it == RecognitionMode.CAMERA_ASSISTANT }
+        .map(ExtendedCommandActions::liveRecognitionModeAction))
       addAll(ExtendedCommandActions.QUICK_DEVICE_CONTROLS.map(ExtendedCommandActions::quickControlAction))
       add(ExtendedCommandActions.ACTION_OPEN_ASSISTANTS)
       add(ExtendedCommandActions.ACTION_SCREEN_ASSISTANT)
@@ -69,6 +71,9 @@ class CommandCatalogCoverageTest {
       assertEquals(command.label, gestures[command.value])
       assertEquals(command.label, Commands.find(context, command.value)?.label)
     }
+    val legacyCameraAction = ExtendedCommandActions.liveRecognitionModeAction(RecognitionMode.CAMERA_ASSISTANT)
+    assertFalse(gestures.containsKey(legacyCameraAction))
+    assertFalse(all.any { it.value == legacyCameraAction })
     assertFalse(gestures.containsKey(context.getString(R.string.shortcut_value_task_assistant)))
     assertFalse(all.any { it.value == context.getString(R.string.shortcut_value_task_assistant) })
   }

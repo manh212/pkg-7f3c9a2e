@@ -106,7 +106,8 @@ public class GestureActionCategoryTest {
     String navigation = context.getString(R.string.gesture_group_menu_navigation);
     String feedback = context.getString(R.string.gesture_group_menu_speech);
     assertEquals(navigation, categoryByAction.get("MENU_ACTION:typo_suggestions_menu"));
-    assertEquals(feedback, categoryByAction.get("MENU_ACTION:audio_ducking"));
+    assertEquals(feedback, categoryByAction.get("MENU_ACTION:keyboard_echo_physical_menu"));
+    assertNull(categoryByAction.get("MENU_ACTION:audio_ducking"));
     for (MenuGestureActions.Entry entry : MenuGestureActions.ENTRIES) {
       assertNotNull(context.getString(entry.label), categoryByAction.get(entry.value(context)));
     }

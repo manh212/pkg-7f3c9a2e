@@ -11,16 +11,12 @@ The Android selection counts unit test classes. Run [Standalone tests](../.githu
 
 ## Comparison baseline
 
-For a push to `master`, compare the checkout with the commit in the published
-dev release's name. Read the release metadata rather than relying only on the
-movable `dev` tag: publication moves that tag before uploading the APK and
-updating the release name. If publication fails partway through, the next run
-must still include the unpublished changes. Several commits pushed together,
-failed builds and later documentation commits are therefore covered by the
-same accumulated diff until publication succeeds.
+For a push to `kich-hoat`, compare the checkout with the commit in the
+authenticated VPS publication baseline. Failed publications retain the previous
+baseline, so subsequent runs include all unpublished changes. Validation-only
+branches have no authenticated publication baseline and broaden coverage.
 
-For a pull request, use the merge base with its target commit. Stable release
-tags require every test module. Missing or unrelated release metadata broadens
+For a pull request, use the merge base with its target commit. Version tags require every test module but do not publish installers. Missing or unrelated release metadata broadens
 coverage to every test module. A manual run with no narrower change set also
 validates every test module. A scheduled run (nightly, 02:00 Asia/Saigon)
 always validates every test module, so breakage that per-change selection

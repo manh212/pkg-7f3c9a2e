@@ -31,8 +31,10 @@ class SoundSettingsStructureTest {
       listOf(
         "pref_category_group_sound_key",
         "pref_sound_feedback_screen",
-        "pref_sound_ducking_screen",
         "pref_sound_output_screen",
+        "pref_use_audio_focus",
+        "pref_audio_ducking_percent",
+        "pref_proximity",
         "pref_sound_themes",
         "pref_individual_feedback",
         "pref_sound_vibration_screen",
@@ -44,8 +46,10 @@ class SoundSettingsStructureTest {
       listOf(
         null,
         "SoundFeedbackFragment",
-        "SoundDuckingFragment",
         "SoundOutputFragment",
+        null,
+        null,
+        null,
         "SoundThemesFragment",
         "IndividualFeedbackFragment",
         "SoundVibrationFragment",

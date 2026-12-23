@@ -172,6 +172,7 @@ public class SettingsSearchNavigationTest {
         Arrays.asList(
             "NavigationPrefFragment",
             "TouchActivationFragment",
+            "SelectorMenuFragment",
             "SmartContextGestureSettingsFragment",
             "DirectTouchFragment"),
         fragments);

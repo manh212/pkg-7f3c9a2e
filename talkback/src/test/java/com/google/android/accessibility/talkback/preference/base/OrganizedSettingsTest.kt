@@ -300,7 +300,11 @@ class OrganizedSettingsTest {
     val fragment = NavigationGroupFragment()
     open(fragment)
     val screen = fragment.preferenceScreen
-    assertEquals(4, screen.preferenceCount)
+    assertEquals(5, screen.preferenceCount)
+    assertEquals(
+      SelectorMenuFragment::class.java.name,
+      fragment.findPreference<Preference>("pref_category_manage_selector_menu")?.fragment,
+    )
     for (index in 0 until screen.preferenceCount) {
       val row = screen.getPreference(index)
       val destination = row.fragment ?: continue
@@ -417,14 +421,12 @@ class OrganizedSettingsTest {
   }
 
   @Test
-  fun soundLandingLinksSevenSubScreensAndFeedbackToggleWritesItsKey() {
+  fun soundLandingLinksSubScreensAndFeedbackToggleWritesItsKey() {
     val landing = SoundAndVibrationFragment()
     open(landing)
     val links = listOf(
       "pref_sound_feedback_screen" to
         "com.google.android.accessibility.talkback.preference.base.SoundFeedbackFragment",
-      "pref_sound_ducking_screen" to
-        "com.google.android.accessibility.talkback.preference.base.SoundDuckingFragment",
       "pref_sound_output_screen" to
         "com.google.android.accessibility.talkback.preference.base.SoundOutputFragment",
       "pref_sound_themes" to
@@ -442,11 +444,11 @@ class OrganizedSettingsTest {
         "com.google.android.accessibility.talkback.preference.base.SoundVibrationFragment",
         landing.findPreference<Preference>("pref_sound_vibration_screen")?.fragment)
     }
-    val ducking = SoundDuckingFragment()
-    open(ducking)
-    assertTrue(ducking.findPreference<Preference>(activity.getString(R.string.pref_use_audio_focus_key)) is TwoStatePreference)
-    assertTrue(ducking.findPreference<Preference>("pref_audio_ducking_percent") is androidx.preference.SeekBarPreference)
-    val proximity = ducking.findPreference<Preference>(activity.getString(R.string.pref_proximity_key))
+    assertNull(landing.findPreference<Preference>("pref_sound_ducking_screen"))
+    assertTrue(landing.findPreference<Preference>(activity.getString(R.string.pref_use_audio_focus_key)) is TwoStatePreference)
+    val slider = requireNotNull(landing.findPreference<androidx.preference.SeekBarPreference>("pref_audio_ducking_percent"))
+    assertEquals("${slider.value}%", slider.summary.toString())
+    val proximity = landing.findPreference<Preference>(activity.getString(R.string.pref_proximity_key))
     if (FeatureSupport.supportProximitySensor(activity)) {
       assertTrue(proximity is TwoStatePreference)
     } else {

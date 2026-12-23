@@ -29,7 +29,12 @@ public class MenuGestureActionsTest {
   @Test public void everyConfiguredMenuItemHasAnAssignableGestureAction() {
     Set<Integer> registered = new HashSet<>();
     for (MenuGestureActions.Entry entry : MenuGestureActions.ENTRIES) registered.add(entry.menuId);
-    assertTrue(registered.containsAll(TalkbackMenuProcessor.menuItemIds()));
+    Set<Integer> menuOnly = new HashSet<>(TalkbackMenuProcessor.menuItemIds());
+    menuOnly.removeAll(registered);
+    assertEquals(Set.of(
+        R.id.keyboard_echo_on_screen_menu, R.id.verbosity, R.id.emoji_menu,
+        R.id.audio_ducking, R.id.sound_feedback, R.id.vibration_feedback, R.id.turn_off_sandfly),
+        menuOnly);
     Set<String> choices = new HashSet<>();
     for (GestureListPreference.ActionItem action : new GestureListPreference(context, null).getActionItems()) {
       if (action.viewType == GestureListPreference.TYPE_ACTION_ITEM) choices.add(action.value);
@@ -55,8 +60,9 @@ public class MenuGestureActionsTest {
   }
 
   @Test public void menuRoutesUseStableNamesRatherThanGeneratedResourceNumbers() {
-    String value = "MENU_ACTION:audio_ducking";
-    assertEquals(R.id.audio_ducking, MenuGestureActions.menuId(context, value));
+    String value = "MENU_ACTION:keyboard_echo_physical_menu";
+    assertEquals(R.id.keyboard_echo_physical_menu, MenuGestureActions.menuId(context, value));
+    assertEquals(0, MenuGestureActions.menuId(context, "MENU_ACTION:audio_ducking"));
     assertEquals(0, MenuGestureActions.menuId(context, "MENU_ACTION:unknown"));
     assertEquals(0, MenuGestureActions.menuId(context, context.getString(R.string.shortcut_value_copy_focused)));
   }

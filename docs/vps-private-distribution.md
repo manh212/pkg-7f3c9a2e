@@ -1,7 +1,7 @@
 # Private VPS distribution cutover (kich-hoat)
 
 Owner decision: keep both development repositories, but remove them from
-customer distribution. Server version 8 is installed, with the Store
+customer distribution. The protocol introduced in server version 8 uses the Store
 Ed25519 public key fingerprint
 8e28b5dbac8c5a5353c36b158a745112b88fa7860da3fb99d75101cc7ebc9927.
 
@@ -30,15 +30,16 @@ license/source materials, verify a signed build published to the VPS,
 test account and Store transfers on a phone, and test private cross-repo CI.
 Do not delete repository history or disable old download paths prematurely.
 
-The old public commit-based CI planning baseline is no longer available
-after server v8. Missing baseline deliberately broadens test selection.
-A separate authenticated CI-only baseline can restore narrow selection.
+The trusted branch retrieves the published baseline through the authenticated
+VPS CI route. Missing or unrelated baselines deliberately broaden test selection.
+Other branches validate without VPS publication or GitHub release fallback.
 
 ## Public development repository cleanup
 
 The owner keeps the Android source repository public for Actions capacity.
-The `kich-hoat` Build workflow does not upload the redundant
-`meridian-apk` archive. Its `apks` archive has a one-day expiry and is removed
+Only `kich-hoat` publishes builds through OIDC. Validation branches and tags
+do not upload APK archives or publish APKs or host SDK assets to GitHub Releases.
+The Build workflow does not upload the redundant `meridian-apk` archive. Its `apks` archive has a one-day expiry and is removed
 after successful, verified VPS publication; unsuccessful uploads retain the
 archive for diagnostics and recovery.
 

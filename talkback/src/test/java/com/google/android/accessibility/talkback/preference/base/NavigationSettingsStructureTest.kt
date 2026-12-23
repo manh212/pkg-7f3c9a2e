@@ -77,6 +77,8 @@ class NavigationSettingsStructureTest {
         "pref_single_tap",
         "pref_speak_nav_bar_buttons",
         "pref_touch_stops_speech_key",
+        "pref_proximity_false_touch_prevention",
+        "pref_proximity_false_touch_lockscreen_only",
       ),
       rows.map { it.first },
     )

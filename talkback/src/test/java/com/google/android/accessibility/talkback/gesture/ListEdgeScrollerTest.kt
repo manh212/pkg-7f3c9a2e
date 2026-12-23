@@ -38,9 +38,12 @@ class ListEdgeScrollerTest {
 
   private val service = Robolectric.buildService(ScrollService::class.java).create().get()
   private val node = AccessibilityNodeInfoCompat.wrap(service.root)
-  private val focusMonitor = AccessibilityFocusMonitor(
+  private val focusMonitor = object : AccessibilityFocusMonitor(
     service, FocusFinder(service), AccessibilityFocusActionHistory(service).reader,
-  )
+  ) {
+    override fun getAccessibilityFocus(useInputFocusIfEmpty: Boolean): AccessibilityNodeInfoCompat? =
+      null
+  }
   private lateinit var scroller: ListEdgeScroller
 
   @After

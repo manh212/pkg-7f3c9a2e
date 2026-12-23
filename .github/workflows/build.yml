@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [master, kich-hoat, feat/vietnamese-task-assistant, feature/bilingual-translation-voice-profiles]
+    branches: [master, kich-hoat, merge/kich-hoat-into-master, feat/vietnamese-task-assistant, feature/bilingual-translation-voice-profiles]
     tags: ['v*']
     # Catalog metadata-only commits must not interrupt an in-flight APK validation.
     paths-ignore:
@@ -24,7 +24,7 @@ env:
 
 jobs:
   purge-exposed-r8-mappings:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/kich-hoat'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -60,8 +60,6 @@ jobs:
 
       - name: Read published dev baseline
         id: baseline
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           if [[ "$GITHUB_REF" == refs/heads/kich-hoat ]]; then
             python3 scripts/vps_ci.py baseline > "$RUNNER_TEMP/published-dev-name.txt"
@@ -69,7 +67,7 @@ jobs:
               echo 'verified=true' >> "$GITHUB_OUTPUT"
             fi
           else
-            gh release view dev --repo manh212/pkg-3b9e6f20 --json name --jq '.name' > "$RUNNER_TEMP/published-dev-name.txt" 2>/dev/null || : > "$RUNNER_TEMP/published-dev-name.txt"
+            : > "$RUNNER_TEMP/published-dev-name.txt"
           fi
 
       - name: Select related tests
@@ -290,7 +288,6 @@ jobs:
           cp build/outputs/apk/phone/debug/meridian-phone-debug.apk build/outputs/meridian-apks/meridian-phone-debug.apk
 
       - name: Audit APK for development repository identifiers
-        if: github.ref == 'refs/heads/kich-hoat'
         run: python3 scripts/check_private_distribution.py build/outputs/meridian-apks/meridian-phone-debug.apk
 
       - name: Export sanitized plugin host ABI stubs
@@ -387,30 +384,22 @@ jobs:
         run: echo "MERIDIAN_VPS_CACHE_DIR=$RUNNER_TEMP/vps-content-cache" >> "$GITHUB_ENV"
 
       - name: Verify every compatible Store package against the packaged APK
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        if: steps.vps.outputs.ready == 'true'
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/store-compatibility"
           mkdir -p "$out"
           host_api=$(python3 -c 'import re; from pathlib import Path; print(re.search(r"HOST_API_VERSION = (\d+)", Path("talkback/src/main/java/com/google/android/accessibility/talkback/appstore/PluginManager.kt").read_text()).group(1))')
-          compatibility_args=(--package-base https://github.com/manh212/pkg-3b9e6f20/releases/download/plugins-v1)
-          if [[ "$MERIDIAN_VPS_CI" == true ]]; then
-            input="$RUNNER_TEMP/vps-catalog-input"
-            cp "$input/catalog-sha256.txt" build/outputs/meridian-apks/catalog-sha256.txt
-            cp "$input/catalog.json" "$out/catalog.json"
-            compatibility_args=(--vps --proof-cache "$RUNNER_TEMP/store-compatibility-proofs")
-          else
-            gh release download plugins-v1 --repo manh212/pkg-3b9e6f20 --pattern catalog.json --dir "$out" --clobber
-          fi
+          input="$RUNNER_TEMP/vps-catalog-input"
+          cp "$input/catalog-sha256.txt" build/outputs/meridian-apks/catalog-sha256.txt
+          cp "$input/catalog.json" "$out/catalog.json"
           android_jar=$(find "$ANDROID_HOME/platforms" -name android.jar | sort -V | tail -n 1)
           python3 scripts/check_store_compatibility.py \
             --apk build/outputs/meridian-apks/meridian-phone-debug.apk \
             --android-jar "$android_jar" --host-api "$host_api" \
             --stubs build/outputs/meridian-apks/meridian-host-stubs.jar \
             --catalog "$out/catalog.json" \
-            "${compatibility_args[@]}" \
+            --vps --proof-cache "$RUNNER_TEMP/store-compatibility-proofs" \
             --report "$out/report.json" 2>&1 | tee "$out/check.log"
 
       - uses: actions/upload-artifact@v7
@@ -499,13 +488,10 @@ jobs:
           done
 
       - name: Prepare the verified feature host SDK
-        if: (github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v'))) || (github.ref == 'refs/heads/kich-hoat' && steps.vps.outputs.ready == 'true')
-        env:
-          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        if: github.ref == 'refs/heads/kich-hoat' && steps.vps.outputs.ready == 'true'
         run: |
           set -euo pipefail
           stubs=build/outputs/meridian-apks/meridian-host-stubs.jar
-          repo=manh212/pkg-3b9e6f20
           entries=$(unzip -Z1 "$stubs")
           for type in PluginAppHost MeridianLauncherHost; do
             grep -Fxq "com/google/android/accessibility/talkback/appstore/$type.class" <<< "$entries"
@@ -524,42 +510,6 @@ jobs:
               for name in ("check_store_compatibility.py", "check_plugin_host_abi.py", "export_plugin_host_stubs.py", "dex_references.py"):
                   archive.write(Path("scripts") / name, name)
           PYTHON
-          if [[ "$GITHUB_REF" == refs/heads/kich-hoat ]]; then exit 0; fi
-          compatibility=build/outputs/meridian-apks/meridian-plugin-compatibility.zip
-          sdk_asset_matches() {
-            local file="$1" name digest size
-            name="${file##*/}"
-            digest="sha256:$(sha256sum "$file" | cut -d ' ' -f 1)"
-            size=$(stat -c %s "$file")
-            gh api "repos/$repo/releases/tags/host-sdk-v1" |
-              jq -e --arg name "$name" --arg digest "$digest" --argjson size "$size" \
-                'any(.assets[]; .name == $name and .state == "uploaded" and .digest == $digest and .size == $size)' > /dev/null
-          }
-
-          for attempt in 1 2 3 4 5; do
-            if gh release view host-sdk-v1 --repo "$repo" > /dev/null 2>&1; then
-              for file in "$stubs" "$compatibility"; do
-                if ! sdk_asset_matches "$file"; then
-                  gh release upload host-sdk-v1 "$file" --repo "$repo" --clobber ||
-                    echo "::warning::SDK asset upload failed for ${file##*/} on attempt $attempt"
-                fi
-              done
-            else
-              gh release create host-sdk-v1 "$stubs" "$compatibility" --repo "$repo" --prerelease --latest=false \
-                --title "Meridian Plugin Host ABI Stubs (v1)" --notes "Compile-only ABI stubs for independent plugin builds." ||
-                echo "::warning::SDK release creation failed on attempt $attempt"
-            fi
-            if sdk_asset_matches "$stubs" && sdk_asset_matches "$compatibility"; then
-              echo "Verified both published host SDK assets by SHA-256 and size."
-              exit 0
-            fi
-            if [[ "$attempt" != 5 ]]; then
-              echo "::warning::Host SDK publication is not verified; retrying after attempt $attempt"
-              sleep $((attempt * 5))
-            fi
-          done
-          echo "::error::Could not publish and verify both host SDK assets after five attempts."
-          exit 1
 
       - name: Check task branch APK version
         if: github.ref == 'refs/heads/feat/vietnamese-task-assistant'
@@ -583,15 +533,8 @@ jobs:
           done
 
       - uses: actions/upload-artifact@v7
-        if: github.ref != 'refs/heads/kich-hoat'
-        with:
-          name: meridian-apk
-          path: build/outputs/meridian-apks/*.apk
-          retention-days: 1
-          if-no-files-found: error
-
-      - uses: actions/upload-artifact@v7
         id: apk_artifact
+        if: github.ref == 'refs/heads/kich-hoat' && steps.vps.outputs.ready == 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         with:
           name: apks
           path: |
@@ -606,7 +549,7 @@ jobs:
           if-no-files-found: error
 
       - name: Encrypt R8 mapping for offline crash analysis
-        if: github.event_name == 'push' && github.ref == 'refs/heads/master' && vars.R8_MAPPING_PUBLIC_KEY_B64 != ''
+        if: github.event_name == 'push' && github.ref == 'refs/heads/kich-hoat' && vars.R8_MAPPING_PUBLIC_KEY_B64 != ''
         env:
           R8_MAPPING_PUBLIC_KEY_B64: ${{ vars.R8_MAPPING_PUBLIC_KEY_B64 }}
         run: |
@@ -624,7 +567,7 @@ jobs:
           rm -rf "$GNUPGHOME"
 
       - uses: actions/upload-artifact@v7
-        if: github.event_name == 'push' && github.ref == 'refs/heads/master' && vars.R8_MAPPING_PUBLIC_KEY_B64 != ''
+        if: github.event_name == 'push' && github.ref == 'refs/heads/kich-hoat' && vars.R8_MAPPING_PUBLIC_KEY_B64 != ''
         with:
           name: encrypted-r8-mapping-${{ github.sha }}
           path: ${{ runner.temp }}/encrypted-r8-mapping/*.gpg
@@ -908,119 +851,3 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PUBLISHED_ARTIFACT_ID: ${{ needs.build.outputs.apk_artifact_id }}
         run: python3 scripts/purge_public_installers.py published
-
-  publish:
-    needs: [plan, tests, build]
-    if: github.event_name == 'push' && needs.plan.outputs.application == 'true' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v'))
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - uses: actions/download-artifact@v8
-        with:
-          artifact-ids: ${{ needs.build.outputs.apk_artifact_id }}
-          path: apks
-
-      - name: Verify all feature packages are published
-        env:
-          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
-        run: |
-          set -euo pipefail
-          catalog_pos="$RUNNER_TEMP/feature-catalog"
-          mkdir -p "$catalog_pos"
-          catalog_ready() {
-            gh release download plugins-v1 --repo manh212/pkg-3b9e6f20 \
-              --pattern catalog.json --dir "$catalog_pos" --clobber &&
-              python3 - "$catalog_pos/catalog.json" <<'PYTHON'
-          import json
-          import sys
-          with open(sys.argv[1], encoding="utf-8") as catalog:
-              plugins = json.load(catalog)["plugins"]
-          required = {
-              "local_llm": 3, "live_qr_barcode": 7, "offline_ocr": 7, "offline_translation": 5,
-              "guided_photo": 7, "object_finder": 7, "currency_reader": 7,
-              "offline_dictation": 7, "live_light": 6, "live_color": 6, "live_lottery": 6,
-              "live_document_label": 7, "live_people": 6, "live_doors": 6,
-          }
-          missing = [name for name, minimum_api in required.items() if
-              not plugins.get(name, {}).get("feature") or not plugins[name].get("sha256")
-              or int(plugins[name].get("minHostApi", 0)) < minimum_api]
-          if missing:
-              print("Packages not ready: " + ", ".join(missing))
-              sys.exit(1)
-          PYTHON
-          }
-          for attempt in {1..32}; do
-            if catalog_ready; then exit 0; fi
-            if [[ "$attempt" != 32 ]]; then sleep 15; fi
-          done
-          echo "::error::The Store feature packages must be published before the APK."
-          exit 1
-
-      - name: Publish only to the data repository
-        env:
-          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
-        run: |
-          set -euo pipefail
-          repo="manh212/pkg-3b9e6f20"
-          base=$(sed -n 's/^def buildNumberBase = "\([0-9a-f]*\)"/\1/p' version.gradle)
-          count=$(git rev-list --count "$base..HEAD")
-          hash=$(git rev-parse HEAD)
-          short=${hash:0:7}
-          apk=$(find apks -name "meridian-phone-debug.apk" | head -n 1)
-          cp "$apk" meridian.apk
-          product_dir=$(dirname "$apk")
-          companions=(meridian-spatial-relink.zip meridian-codec-sources.zip spatial-sources.sha256)
-          for file in "${companions[@]}"; do cp "$product_dir/$file" "$file"; done
-          sha256sum -c spatial-sources.sha256
-          if [ "$GITHUB_REF_TYPE" = tag ]; then
-            tag=$GITHUB_REF_NAME
-            notes="release-notes/${tag#v}.md"
-            {
-              echo "build: $count"
-              echo
-              if [ -f "$notes" ]; then
-                cat "$notes"
-                echo
-              fi
-              if [ ! -f "$notes" ]; then
-                echo "## Cải thiện chất lượng"
-                echo
-                echo "* Khắc phục các lỗi được người dùng báo cáo."
-                echo "* Cải thiện hiệu suất và độ ổn định trên các thiết bị Android được hỗ trợ."
-              fi
-            echo
-            echo "Meridian Music: các bản ghi ASH chỉ dùng phi thương mại (CC BY-NC-SA 4.0). Nguồn tương ứng và tài liệu liên kết lại đính kèm."
-            echo "Mã nguồn và hướng dẫn liên kết lại có trong tệp đính kèm."
-            } > release-notes.md
-            title="Meridian ${tag#v}"
-            if gh release view "$tag" --repo "$repo" > /dev/null 2>&1; then
-              gh release upload "$tag" "${companions[@]}" --clobber --repo "$repo"
-              gh release upload "$tag" meridian.apk --clobber --repo "$repo"
-              gh release edit "$tag" --title "$title" --notes-file release-notes.md --repo "$repo"
-            else
-              gh release create "$tag" "${companions[@]}" meridian.apk --repo "$repo" --latest --title "$title" --notes-file release-notes.md
-            fi
-            exit 0
-          fi
-          {
-            echo "build: $count"
-            echo
-            echo "Khắc phục các lỗi được người dùng báo cáo và cải thiện hiệu suất, độ ổn định."
-            echo
-            echo "Meridian Music: các bản ghi ASH chỉ dùng phi thương mại (CC BY-NC-SA 4.0). Nguồn tương ứng và tài liệu liên kết lại đính kèm."
-            echo "Mã nguồn và hướng dẫn liên kết lại có trong tệp đính kèm."
-          } > release-notes.md
-          title="Development build $count ($short)"
-          tag=dev
-          if gh release view "$tag" --repo "$repo" > /dev/null 2>&1; then
-            gh release upload "$tag" "${companions[@]}" --clobber --repo "$repo"
-            gh release upload "$tag" meridian.apk --clobber --repo "$repo"
-            gh release edit "$tag" --title "$title" --notes-file release-notes.md --prerelease --latest=false --repo "$repo"
-          else
-            gh release create "$tag" "${companions[@]}" meridian.apk --repo "$repo" --prerelease --latest=false --title "$title" --notes-file release-notes.md
-          fi

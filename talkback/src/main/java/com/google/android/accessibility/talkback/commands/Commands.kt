@@ -983,10 +983,8 @@ object Commands {
         )
         gesture(R.string.shortcut_value_read_captcha, R.string.shortcut_read_captcha)
         gesture(R.string.shortcut_value_screen_recognition, R.string.shortcut_screen_recognition)
-        if (SandflyAi.features != null) {
-          menuAction("recognize_screen_menu")
-          menuAction("screen_recognition_app_menu")
-        }
+        menuAction("recognize_screen_menu")
+        menuAction("screen_recognition_app_menu")
         gesture(R.string.shortcut_value_subtitles, R.string.subtitle_toggle)
         gesture(R.string.shortcut_value_subtitle_find_again, R.string.subtitle_find_again)
         // Meridian Pro's screen recognition commands, named by the module.
