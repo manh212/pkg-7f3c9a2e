@@ -41,7 +41,6 @@ class ExtendedCommandActionsTest {
     assertEquals(controls.size, controls.toSet().size)
     assertTrue(controls.containsAll(listOf(
       QuickControl.MOBILE_DATA, QuickControl.LOCATION, QuickControl.HOTSPOT,
-      QuickControl.NFC, QuickControl.DARK_THEME, QuickControl.NIGHT_LIGHT,
     )))
     for (control in ExtendedCommandActions.QUICK_DEVICE_CONTROLS) {
       val action = ExtendedCommandActions.quickControlAction(control)

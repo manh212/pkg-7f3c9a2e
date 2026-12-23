@@ -24,16 +24,13 @@ import com.google.android.accessibility.talkback.appstore.KeyboardIntegration
 import com.google.android.accessibility.talkback.appstore.KeyboardModule
 import com.google.android.accessibility.talkback.directtouch.DirectTouchSettings
 import com.google.android.accessibility.talkback.gesture.BackTapCommands
-import com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlFragment
+import com.google.android.accessibility.talkback.preference.base.AssistantsGroupFragment
 import com.google.android.accessibility.talkback.recognition.ScreenAssistant
 import com.google.android.accessibility.talkback.taskassistant.TaskAssistantFragment
-import com.google.android.accessibility.talkback.notificationlist.NotificationListActivity
-import com.google.android.accessibility.talkback.notifications.NotificationHistoryFragment
 import com.google.android.accessibility.talkback.preference.TalkBackPreferencesActivity
 import com.google.android.accessibility.talkback.preference.TalkBackPreferencesActivity.TalkBackSubSettings
 import com.google.android.accessibility.talkback.quicksettings.QuickControl
 import com.google.android.accessibility.talkback.quicksettings.QuickControls
-import com.google.android.accessibility.talkback.quicksettings.SystemPanelClicker
 import com.google.android.accessibility.talkback.recognition.LiveRecognitionActivity
 import com.google.android.accessibility.talkback.recognition.RecognitionMode
 import com.google.android.accessibility.talkback.translation.ManualTranslationActivity
@@ -51,19 +48,11 @@ import java.util.function.Consumer
  */
 object ExtendedCommandActions {
 
-  const val ACTION_ONLINE_SETTINGS = "EXTENDED_ONLINE_ASSISTANT_SETTINGS"
-  const val ACTION_OFFLINE_SETTINGS = "EXTENDED_OFFLINE_ASSISTANT_SETTINGS"
-  const val ACTION_ASSISTANT_FLASH = "EXTENDED_ASSISTANT_FLASH"
-  const val ACTION_ASSISTANT_MIC = "EXTENDED_ASSISTANT_MIC"
+  const val ACTION_OPEN_ASSISTANTS = "EXTENDED_OPEN_ASSISTANTS"
   const val ACTION_SCREEN_ASSISTANT = "EXTENDED_SCREEN_ASSISTANT"
-  const val ACTION_LIVE_SCREEN_CONTROL = "EXTENDED_LIVE_SCREEN_CONTROL"
   const val ACTION_LIVE_RECOGNITION_OPEN = "EXTENDED_LIVE_RECOGNITION_OPEN"
   const val PREFIX_LIVE_RECOGNITION_MODE = "EXTENDED_LIVE_RECOGNITION_MODE:"
-
-  const val ACTION_CAMERA_ASSISTANT = PREFIX_LIVE_RECOGNITION_MODE + "CAMERA_ASSISTANT"
   const val ACTION_TOGGLE_DIRECT_TOUCH = "EXTENDED_TOGGLE_DIRECT_TOUCH"
-  const val ACTION_OPEN_NOTIFICATION_LIST = "EXTENDED_OPEN_NOTIFICATION_LIST"
-  const val ACTION_OPEN_NOTIFICATION_HISTORY = "EXTENDED_OPEN_NOTIFICATION_HISTORY"
   const val ACTION_TOGGLE_BACK_TAP = "EXTENDED_TOGGLE_BACK_TAP"
   const val ACTION_MANUAL_TRANSLATION = "EXTENDED_MANUAL_TRANSLATION"
 
@@ -74,15 +63,20 @@ object ExtendedCommandActions {
 
   @JvmStatic
   fun assistantActions(context: Context): Map<String, Int> = linkedMapOf(
-    ACTION_ONLINE_SETTINGS to R.string.assistant_open_online,
-    ACTION_OFFLINE_SETTINGS to R.string.assistant_open_offline,
-    ACTION_SCREEN_ASSISTANT to R.string.toggle_screen_assistant,
-    context.getString(R.string.shortcut_value_voice_commands) to R.string.assistant_talk_offline,
-    ACTION_CAMERA_ASSISTANT to R.string.toggle_camera_assistant,
-    ACTION_ASSISTANT_FLASH to R.string.assistant_toggle_flash,
-    ACTION_ASSISTANT_MIC to R.string.assistant_toggle_mic,
-    ACTION_LIVE_SCREEN_CONTROL to R.string.assistant_toggle_control,
+    ACTION_OPEN_ASSISTANTS to R.string.assistant_open,
+    ACTION_SCREEN_ASSISTANT to R.string.assistant_start_online,
+    context.getString(R.string.shortcut_value_voice_commands) to R.string.assistant_start_offline,
   )
+
+  @JvmStatic
+  fun openOfflineAssistantSettings(context: Context): Boolean {
+    launchActivity(
+      context,
+      Intent(context, TalkBackSubSettings::class.java)
+        .putExtra(PreferencesActivity.FRAGMENT_NAME, TaskAssistantFragment::class.java.name),
+    )
+    return true
+  }
 
   private val BRAILLE_LABELS: Map<String, Int> =
     mapOf(
@@ -112,9 +106,6 @@ object ExtendedCommandActions {
       QuickControl.MOBILE_DATA,
       QuickControl.LOCATION,
       QuickControl.HOTSPOT,
-      QuickControl.NFC,
-      QuickControl.DARK_THEME,
-      QuickControl.NIGHT_LIGHT,
     )
 
   @Volatile private var cachedQuickControls: QuickControls? = null
@@ -152,8 +143,6 @@ object ExtendedCommandActions {
     }
     when (action) {
       ACTION_TOGGLE_DIRECT_TOUCH -> return context.getString(R.string.command_toggle_direct_touch)
-      ACTION_OPEN_NOTIFICATION_LIST -> return context.getString(R.string.command_open_notification_list)
-      ACTION_OPEN_NOTIFICATION_HISTORY -> return context.getString(R.string.command_open_notification_history)
       ACTION_TOGGLE_BACK_TAP -> return context.getString(R.string.command_toggle_back_tap)
       ACTION_MANUAL_TRANSLATION -> return context.getString(R.string.command_manual_translation)
     }
@@ -182,16 +171,16 @@ object ExtendedCommandActions {
   fun perform(context: Context, action: String?, speak: Consumer<String>): Boolean {
     if (action.isNullOrEmpty()) return false
     when (action) {
-      ACTION_ONLINE_SETTINGS, ACTION_OFFLINE_SETTINGS -> {
-        val page = if (action == ACTION_ONLINE_SETTINGS) LiveScreenControlFragment::class.java
-          else TaskAssistantFragment::class.java
-        launchActivity(context, Intent(context, TalkBackSubSettings::class.java)
-          .putExtra(PreferencesActivity.FRAGMENT_NAME, page.name))
+      ACTION_OPEN_ASSISTANTS -> {
+        launchActivity(
+          context,
+          Intent(context, TalkBackSubSettings::class.java)
+            .putExtra(PreferencesActivity.FRAGMENT_NAME, AssistantsGroupFragment::class.java.name),
+        )
         return true
       }
-      ACTION_SCREEN_ASSISTANT, ACTION_CAMERA_ASSISTANT, ACTION_ASSISTANT_FLASH,
-      ACTION_ASSISTANT_MIC, ACTION_LIVE_SCREEN_CONTROL -> {
-        ScreenAssistant.perform(context, action, speak)
+      ACTION_SCREEN_ASSISTANT -> {
+        ScreenAssistant.toggleOnline(context)
         return true
       }
     }
@@ -234,20 +223,8 @@ object ExtendedCommandActions {
         )
         return true
       }
-      ACTION_OPEN_NOTIFICATION_LIST -> {
-        launchActivity(context, Intent(context, NotificationListActivity::class.java))
-        return true
-      }
       ACTION_MANUAL_TRANSLATION -> {
         launchActivity(context, Intent(context, ManualTranslationActivity::class.java))
-        return true
-      }
-      ACTION_OPEN_NOTIFICATION_HISTORY -> {
-        val intent =
-          Intent(context, TalkBackSubSettings::class.java).apply {
-            putExtra(PreferencesActivity.FRAGMENT_NAME, NotificationHistoryFragment::class.java.name)
-          }
-        launchActivity(context, intent)
         return true
       }
       ACTION_TOGGLE_BACK_TAP -> {
@@ -298,24 +275,6 @@ object ExtendedCommandActions {
   ) {
     val controls = quickControls(context)
     val label = context.getString(control.title)
-
-    if (control == QuickControl.NIGHT_LIGHT &&
-      (!controls.isAvailable(control) || controls.isOn(control) == null)
-    ) {
-      SystemPanelClicker.clickAny(
-        listOf("Bảo vệ mắt", "Chế độ đọc sách", "Reading mode", "Eye comfort shield", "Night Light"),
-      ) { result ->
-        when (result) {
-          is SystemPanelClicker.Result.Clicked -> {
-            val text = result.state?.toString()?.takeIf { it.isNotBlank() }
-              ?: context.getString(R.string.command_device_tile_clicked_fmt, label)
-            speak.accept(text)
-          }
-          else -> speak.accept(context.getString(R.string.command_feedback_unavailable_fmt, label))
-        }
-      }
-      return
-    }
 
     if (!controls.isAvailable(control)) {
       speak.accept(context.getString(R.string.command_feedback_unavailable_fmt, label))

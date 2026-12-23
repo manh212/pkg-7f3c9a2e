@@ -118,15 +118,10 @@ class LiveRecognitionActivityTest {
     val buttons = descendants(activity.window.decorView).filterIsInstance<Button>().toList()
     val camera = RecognitionMode.CAMERA_ASSISTANT
     assertEquals(
-      listOf("Dừng trợ lý", "Micro", "Camera", "Đèn flash", "Chuyển sang camera trước", "Cài đặt trợ lý"),
+      listOf("Dừng trợ lý", "Micro", "Camera", "Cài đặt trợ lý"),
       buttons.map { it.text.toString() },
     )
-    val lens = buttons.single { it.text == "Chuyển sang camera trước" }
-    assertEquals("Chuyển sang camera trước", lens.createAccessibilityNodeInfo().text.toString())
-    lens.performClick()
-    assertEquals("Chuyển sang camera sau", lens.createAccessibilityNodeInfo().text.toString())
     assertFalse(buttons.filterIsInstance<CheckBox>().single { it.text == "Micro" }.isChecked)
-    assertFalse(buttons.filterIsInstance<CheckBox>().single { it.text == "Đèn flash" }.isChecked)
     assertTrue(buttons.any { it.text == "Cài đặt trợ lý" })
     assertEquals(activity.getString(R.string.assistant_online), activity.title.toString())
     val toggle = buttons.filterIsInstance<CheckBox>().single { it.text == activity.getString(camera.label) }

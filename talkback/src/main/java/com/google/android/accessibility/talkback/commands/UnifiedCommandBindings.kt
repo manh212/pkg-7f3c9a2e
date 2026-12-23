@@ -161,11 +161,6 @@ object UnifiedCommandBindings {
         R.bool.pref_show_context_menu_pause_backtalk_default,
       ),
       BuiltinMenuMapping(
-        R.string.shortcut_value_turn_off_sandfly,
-        R.string.pref_show_context_menu_turn_off_setting_key,
-        R.bool.pref_show_context_menu_turn_off_default,
-      ),
-      BuiltinMenuMapping(
         R.string.shortcut_value_inspect_item,
         R.string.pref_show_context_menu_inspect_item_setting_key,
         R.bool.pref_show_context_menu_inspect_item_default,

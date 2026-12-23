@@ -74,7 +74,6 @@ import com.google.android.accessibility.talkback.preference.base.ScreenAnnouncem
 import com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlFragment;
 import com.google.android.accessibility.talkback.preference.base.AssistantsGroupFragment;
 import com.google.android.accessibility.talkback.preference.base.ScreenInfoGroupFragment;
-import com.google.android.accessibility.talkback.screenrecognition.CameraAssistantSettingsFragment;
 import com.google.android.accessibility.talkback.preference.base.SelectorGroupsFragment;
 import com.google.android.accessibility.talkback.preference.base.SelectorMenuFragment;
 import com.google.android.accessibility.talkback.preference.base.SmartContextGestureSettingsFragment;
@@ -100,7 +99,6 @@ import com.google.android.accessibility.talkback.preference.base.VoiceFeatureVoi
 import com.google.android.accessibility.talkback.preference.base.VoiceProfileFragment;
 import com.google.android.accessibility.talkback.preference.base.VoiceProfilesFragment;
 import com.google.android.accessibility.talkback.quicksettings.QuickSettingsItemsFragment;
-import com.google.android.accessibility.talkback.screenrecognition.ScreenAssistantSettingsFragment;
 import com.google.android.accessibility.talkback.soundthemes.SoundThemes;
 import com.google.android.accessibility.talkback.soundthemes.SoundThemesFragment;
 import com.google.android.accessibility.talkback.speakerphone.SpeakerphoneSettings;
@@ -223,8 +221,6 @@ public final class QuickActionSections {
         AutomaticDescriptionsFragment.class,
         AiServicesFragment.class,
         OnDeviceAiFragment.class,
-        ScreenAssistantSettingsFragment.class,
-        CameraAssistantSettingsFragment.class,
         LiveScreenControlFragment.class,
         SubtitleSettingsFragment.class,
         OcrSettingsFragment.class);

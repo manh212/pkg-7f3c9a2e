@@ -8,16 +8,12 @@
     <string name="command_device_ring_vibrate_off">Đã bật chuông</string>
     <string name="command_device_open_assistant">Mở trợ lý giọng nói của hệ thống</string>
     <string name="command_device_split_screen">Chia đôi màn hình</string>
-    <string name="command_device_system_settings">Mở cài đặt hệ thống</string>
     <string name="command_device_accessibility_settings">Mở cài đặt trợ năng</string>
     <string name="command_device_system_a11y_shortcut">Kích hoạt phím tắt trợ năng của hệ thống</string>
     <string name="command_value_device_system_a11y_shortcut" translatable="false">DEVICE_COMMAND:SYSTEM_ACCESSIBILITY_SHORTCUT</string>
     <string name="command_device_wifi_settings">Mở cài đặt Wi-Fi</string>
     <string name="command_device_bluetooth_settings">Mở cài đặt Bluetooth</string>
-    <string name="command_device_current_app">Đọc tên ứng dụng đang mở</string>
     <string name="command_device_current_app_info">Mở thông tin ứng dụng đang mở</string>
-    <string name="command_device_volume_levels">Đọc mức âm lượng</string>
-    <string name="command_device_volume_level_fmt">%1$s, %2$d phần trăm</string>
     <string name="command_device_latest_active_notification">Đọc thông báo mới nhất đang còn trên thanh thông báo</string>
     <string name="command_device_notification_access">Cần cấp quyền truy cập thông báo cho Meridian</string>
     <string name="command_device_notifications_connecting">Meridian đang kết nối với thông báo. Hãy thử lại.</string>

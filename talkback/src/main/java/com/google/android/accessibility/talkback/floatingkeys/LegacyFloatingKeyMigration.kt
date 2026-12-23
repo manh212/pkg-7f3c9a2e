@@ -49,7 +49,6 @@ internal object LegacyFloatingKeyMigration {
     upstream[value]?.let { return context.getString(it) }
     added[value]?.let { return it.value }
     controls[value]?.let { return ExtendedCommandActions.quickControlAction(it) }
-    if (value == "meridian_notifs") return ExtendedCommandActions.ACTION_OPEN_NOTIFICATION_LIST
     if (!value.startsWith("app:")) return null
     val component = context.packageManager.getLaunchIntentForPackage(value.removePrefix("app:"))?.component
       ?: return null
@@ -63,8 +62,6 @@ internal object LegacyFloatingKeyMigration {
     "home" to R.string.shortcut_value_home,
     "back" to R.string.shortcut_value_back,
     "recents" to R.string.shortcut_value_overview,
-    "last_app" to R.string.edge_gesture_value_previous_recent,
-    "notifications" to R.string.shortcut_value_system_notifications,
     "quick_settings" to R.string.shortcut_value_system_quick_settings,
     "screenshot" to R.string.shortcut_value_take_screenshot,
     "media_play_pause" to R.string.shortcut_value_media_control,
@@ -79,10 +76,7 @@ internal object LegacyFloatingKeyMigration {
     "ringer_toggle" to Action.TOGGLE_RING_VIBRATE,
     "assistant" to Action.OPEN_ASSISTANT,
     "split_screen" to Action.SPLIT_SCREEN,
-    "settings" to Action.SYSTEM_SETTINGS,
     "a11y_settings" to Action.ACCESSIBILITY_SETTINGS,
-    "current_app" to Action.CURRENT_APP,
-    "volume_info" to Action.VOLUME_LEVELS,
     "latest_notif" to Action.LATEST_ACTIVE_NOTIFICATION,
     "camera" to Action.CAMERA,
     "dialer" to Action.DIALER,
@@ -106,9 +100,6 @@ internal object LegacyFloatingKeyMigration {
     "auto_rotate" to QuickControl.AUTO_ROTATE,
     "location" to QuickControl.LOCATION,
     "hotspot" to QuickControl.HOTSPOT,
-    "nfc" to QuickControl.NFC,
-    "dark_mode" to QuickControl.DARK_THEME,
-    "eye_comfort" to QuickControl.NIGHT_LIGHT,
   )
 
   private val booleanKeys = mapOf(

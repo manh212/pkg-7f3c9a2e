@@ -87,12 +87,7 @@ class UnifiedCommandBindingsTest {
         Commands.readingControlValue(Setting.SWITCH_TTS_ENGINE, next = true)
       )
     )
-    assertFalse(
-      UnifiedCommandBindings.isPrunedCommand(
-        Commands.readingControlValue(Setting.CHANGE_BRIGHTNESS, next = true)
-      )
-    )
     assertFalse(UnifiedCommandBindings.isPrunedCommand("ADD_TO_CLIPBOARD"))
-    assertFalse(UnifiedCommandBindings.isPrunedCommand(LauncherCommandActions.Action.SYSTEM_SETTINGS.value))
+    assertFalse(UnifiedCommandBindings.isPrunedCommand(LauncherCommandActions.Action.ACCESSIBILITY_SETTINGS.value))
   }
 }

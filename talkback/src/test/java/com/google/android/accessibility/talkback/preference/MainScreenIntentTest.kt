@@ -84,9 +84,9 @@ class MainScreenIntentTest {
   private fun backStack() = controller.get().supportFragmentManager.backStackEntryCount
 
   @Test
-  fun onlineSettingsOpenDirectlyWithoutCaptureOrRestoringLegacyCameraMode() {
-    SharedPreferencesUtils.getSharedPreferences(context).edit()
-      .putString("pref_online_assistant_mode", "camera").commit()
+  @Config(sdk = [34])
+  fun onlineSettingsPersistOptionsAndMutuallyExcludeCameraAndControl() {
+    val prefs = SharedPreferencesUtils.getSharedPreferences(context)
     val direct = intent(LiveScreenControlFragment::class.java.name)
     controller =
       Robolectric.buildActivity(TalkBackPreferencesActivity.TalkBackSubSettings::class.java, direct)
@@ -94,12 +94,24 @@ class MainScreenIntentTest {
     assertEquals(LiveScreenControlFragment::class.java, shown()?.javaClass)
     val online = shown() as LiveScreenControlFragment
     val camera = requireNotNull(online.findPreference<CheckBoxPreference>("pref_online_assistant_camera"))
+    val control = requireNotNull(online.findPreference<CheckBoxPreference>("pref_online_assistant_control"))
     assertEquals("Camera", camera.title)
     assertFalse(camera.isChecked)
-    assertFalse(camera.isPersistent)
+    assertFalse(control.isChecked)
+    control.performClick()
+    assertTrue(control.isChecked)
+    assertFalse(camera.isChecked)
+    camera.performClick()
+    assertTrue(camera.isChecked)
+    assertFalse(control.isChecked)
+    assertNull(shadowOf(controller.get()).nextStartedActivity)
+    control.performClick()
+    assertTrue(control.isChecked)
+    assertFalse(camera.isChecked)
+    assertTrue(prefs.getBoolean("pref_online_assistant_control", false))
+    assertFalse(prefs.getBoolean("pref_online_assistant_camera", false))
     assertFalse(LiveScreenControlService.isRunning())
     assertFalse(LiveScreenControlService.hasPendingStart())
-    assertNull(shadowOf(controller.get()).nextStartedActivity)
     controller.newIntent(intent(LiveScreenControlFragment::class.java.name))
     shadowOf(Looper.getMainLooper()).idle()
     assertEquals(LiveScreenControlFragment::class.java, shown()?.javaClass)

@@ -190,14 +190,6 @@ internal object VoiceCommandAliases {
       listOf("thông báo mới nhất", "thông báo vừa đến", "đọc lại thông báo"),
     ),
     ResourceAliases(
-      R.string.shortcut_value_stop_notification,
-      listOf("thôi đọc thông báo", "tắt đọc thông báo"),
-    ),
-    ResourceAliases(
-      R.string.shortcut_value_system_notifications,
-      listOf("kéo thông báo", "mở thanh thông báo"),
-    ),
-    ResourceAliases(
       R.string.shortcut_value_clipboard_history,
       listOf("bảng nhớ tạm", "mở bảng nhớ tạm", "lịch sử sao chép", "lịch sử clipboard", "clipboard"),
     ),
@@ -296,23 +288,11 @@ internal object VoiceCommandAliases {
   )
 
   private val directAliases: List<DirectAliases> = listOf(
+    DirectAliases(ExtendedCommandActions.ACTION_OPEN_ASSISTANTS, listOf("mở trợ lý", "trợ lý")),
     DirectAliases(
-      ExtendedCommandActions.ACTION_OPEN_NOTIFICATION_LIST,
-      listOf("danh sách thông báo", "mở thông báo"),
+      ExtendedCommandActions.ACTION_SCREEN_ASSISTANT,
+      listOf("trợ lý trực tuyến", "bắt đầu trợ lý trực tuyến"),
     ),
-    DirectAliases(
-      ExtendedCommandActions.ACTION_OPEN_NOTIFICATION_HISTORY,
-      listOf("lịch sử thông báo"),
-    ),
-    DirectAliases(ExtendedCommandActions.ACTION_SCREEN_ASSISTANT, listOf("trợ lý trực tuyến")),
-    DirectAliases(ExtendedCommandActions.ACTION_CAMERA_ASSISTANT,
-      listOf("camera trợ lý trực tuyến", "bật tắt camera trợ lý trực tuyến")),
-    DirectAliases(ExtendedCommandActions.ACTION_ASSISTANT_FLASH,
-      listOf("đèn flash trợ lý trực tuyến", "bật tắt đèn flash trợ lý trực tuyến")),
-    DirectAliases(ExtendedCommandActions.ACTION_ASSISTANT_MIC,
-      listOf("micro trợ lý trực tuyến", "bật tắt micro trợ lý trực tuyến")),
-    DirectAliases(ExtendedCommandActions.ACTION_LIVE_SCREEN_CONTROL,
-      listOf("điều khiển màn hình trợ lý trực tuyến", "bật tắt điều khiển màn hình trợ lý trực tuyến")),
     DirectAliases(
       ExtendedCommandActions.ACTION_LIVE_RECOGNITION_OPEN,
       listOf("nhận diện trực tiếp", "mở nhận diện", "mở camera nhận diện"),
@@ -394,10 +374,6 @@ internal object VoiceCommandAliases {
       listOf("chế độ máy bay"),
     ),
     DirectAliases(
-      ExtendedCommandActions.PREFIX_QUICK_CONTROL + "DARK_THEME",
-      listOf("giao diện tối", "chế độ tối"),
-    ),
-    DirectAliases(
       ExtendedCommandActions.PREFIX_QUICK_CONTROL + "LOCATION",
       listOf("định vị", "gps"),
     ),
@@ -422,10 +398,6 @@ internal object VoiceCommandAliases {
       listOf("chia đôi màn hình", "chia màn hình"),
     ),
     DirectAliases(
-      "DEVICE_COMMAND:SYSTEM_SETTINGS",
-      listOf("cài đặt điện thoại", "mở cài đặt máy", "cài đặt hệ thống"),
-    ),
-    DirectAliases(
       "DEVICE_COMMAND:ACCESSIBILITY_SETTINGS",
       listOf("cài đặt trợ năng", "mở trợ năng"),
     ),
@@ -438,16 +410,8 @@ internal object VoiceCommandAliases {
       listOf("cài đặt bluetooth", "mở trang bluetooth"),
     ),
     DirectAliases(
-      "DEVICE_COMMAND:CURRENT_APP",
-      listOf("đang ở ứng dụng nào", "ứng dụng hiện tại"),
-    ),
-    DirectAliases(
       "DEVICE_COMMAND:CURRENT_APP_INFO",
       listOf("thông tin ứng dụng", "thông tin ứng dụng này"),
-    ),
-    DirectAliases(
-      "DEVICE_COMMAND:VOLUME_LEVELS",
-      listOf("mức âm lượng", "xem âm lượng", "đọc âm lượng"),
     ),
     DirectAliases(
       "DEVICE_COMMAND:CAMERA",

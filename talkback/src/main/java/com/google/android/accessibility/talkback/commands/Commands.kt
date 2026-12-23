@@ -105,7 +105,6 @@ object Commands {
       Setting.GRANULARITY_SEARCH to R.string.command_rc_screen_search,
       Setting.ADJUSTABLE_WIDGET to R.string.command_rc_adjustable_widget,
       Setting.SCROLLING_SEQUENTIAL to R.string.command_rc_page_scroll,
-      Setting.CHANGE_BRIGHTNESS to R.string.command_rc_brightness,
       Setting.CHANGE_LIFT_TO_ACTIVATE to R.string.command_rc_lift_to_activate,
       Setting.WRAP_AROUND to R.string.command_rc_wrap_around,
       Setting.SWITCH_TTS_ENGINE to R.string.command_rc_tts_engine,
@@ -806,18 +805,6 @@ object Commands {
           Key.SPEECH_RATE_DECREASE,
           available = FeatureFlagReader.enableSpeechRateKeyboard(context),
         )
-        gesture(
-          R.string.shortcut_value_speech_pitch_increase,
-          R.string.shortcut_speech_pitch_increase,
-          Key.SPEECH_PITCH_INCREASE,
-          available = FeatureFlagReader.enableSpeechPitchKeyboard(context),
-        )
-        gesture(
-          R.string.shortcut_value_speech_pitch_decrease,
-          R.string.shortcut_speech_pitch_decrease,
-          Key.SPEECH_PITCH_DECREASE,
-          available = FeatureFlagReader.enableSpeechPitchKeyboard(context),
-        )
         keyboard(Key.SPEECH_VOLUME_INCREASE)
         keyboard(Key.SPEECH_VOLUME_DECREASE)
         keyboard(Key.RESET_SPEECH_SETTINGS)
@@ -911,8 +898,6 @@ object Commands {
         gesture(R.string.shortcut_value_home, R.string.shortcut_home, Key.HOME)
         gesture(R.string.shortcut_value_back, R.string.shortcut_back, Key.BACK)
         gesture(R.string.shortcut_value_overview, R.string.shortcut_overview, Key.RECENT_APPS)
-        gesture(R.string.edge_gesture_value_previous_recent, R.string.edge_gesture_previous_recent)
-        gesture(R.string.edge_gesture_value_next_recent, R.string.edge_gesture_next_recent)
         gesture(R.string.shortcut_value_answer_call, R.string.shortcut_answer_call)
         val api28 = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
         gesture(R.string.shortcut_value_end_call, R.string.shortcut_end_call, available = api28)
@@ -930,11 +915,6 @@ object Commands {
         gesture(
           R.string.shortcut_value_a11y_button,
           R.string.shortcut_a11y_button,
-          available = systemActions,
-        )
-        gesture(
-          R.string.shortcut_value_a11y_button_long_press,
-          R.string.shortcut_a11y_button_long_press,
           available = systemActions,
         )
         for (action in LauncherCommandActions.Action.entries) {
@@ -980,35 +960,11 @@ object Commands {
 
     private fun notifications() =
       category(R.string.notification_category_title) {
-        gesture(
-          R.string.shortcut_value_notifications,
-          R.string.shortcut_notifications,
-          Key.NOTIFICATIONS,
-        )
-        gesture(
-          R.string.shortcut_value_system_notifications,
-          R.string.shortcut_system_notifications,
-        )
-        commands.add(
-          Command(
-            ExtendedCommandActions.ACTION_OPEN_NOTIFICATION_LIST,
-            context.getString(R.string.command_open_notification_list),
-            keyboardAction = null,
-          )
-        )
-        commands.add(
-          Command(
-            ExtendedCommandActions.ACTION_OPEN_NOTIFICATION_HISTORY,
-            context.getString(R.string.command_open_notification_history),
-            keyboardAction = null,
-          )
-        )
         gesture(R.string.shortcut_value_read_notifications, R.string.shortcut_read_notifications)
         gesture(
           R.string.shortcut_value_read_last_notification,
           R.string.shortcut_read_last_notification,
         )
-        gesture(R.string.shortcut_value_stop_notification, R.string.shortcut_stop_notification)
         gesture(
           R.string.shortcut_value_toggle_notification_speech,
           R.string.shortcut_toggle_notification_speech,
@@ -1076,31 +1032,13 @@ object Commands {
           commands.add(Command(value, it.agentCommandLabel(context), null))
         }
         gesture(R.string.shortcut_value_gesture_profiles, R.string.shortcut_gesture_profiles)
-        gesture(
-          R.string.shortcut_value_next_gesture_profile,
-          R.string.shortcut_next_gesture_profile,
-        )
-        gesture(
-          R.string.shortcut_value_previous_gesture_profile,
-          R.string.shortcut_previous_gesture_profile,
-        )
         gesture(R.string.shortcut_value_settings_profiles, R.string.shortcut_settings_profiles)
-        gesture(
-          R.string.shortcut_value_next_settings_profile,
-          R.string.shortcut_next_settings_profile,
-        )
-        gesture(
-          R.string.shortcut_value_previous_settings_profile,
-          R.string.shortcut_previous_settings_profile,
-        )
         gesture(R.string.shortcut_value_toggle_scripts, R.string.shortcut_toggle_scripts)
         gesture(R.string.shortcut_value_favorites, R.string.menu_gesture_favorites)
         menuAction("labeling_breakout_add_label")
         gesture(R.string.shortcut_value_add_content_blacklist, R.string.shortcut_add_content_blacklist)
         gesture(R.string.shortcut_value_edit_dictionary, R.string.shortcut_edit_dictionary)
-        gesture(R.string.shortcut_value_turn_off_sandfly, R.string.turn_off_talkback)
         menuAction("talkback_settings", Key.OPEN_TALKBACK_SETTINGS)
-        gesture(R.string.shortcut_value_tutorial, R.string.shortcut_tutorial, Key.SHOW_TUTORIAL)
         keyboard(
           Key.SHOW_LEARN_MODE_PAGE,
           available = FeatureFlagReader.enableKeyboardLearnModePage(context),
@@ -1111,14 +1049,8 @@ object Commands {
     private fun feedbackAndVerbosity() =
       category(R.string.commands_category_feedback_verbosity) {
         gesture(R.string.shortcut_value_toggle_silent_mode, R.string.shortcut_toggle_silent_mode)
-        menuAction("audio_ducking")
-        menuAction("sound_feedback", Key.TOGGLE_SOUND_FEEDBACK)
-        menuAction("vibration_feedback")
-        menuAction("emoji_menu")
-        menuAction("verbosity")
         keyboard(Key.CYCLE_PUNCTUATION_VERBOSITY)
         keyboard(Key.CYCLE_TYPING_ECHO)
-        menuAction("keyboard_echo_on_screen_menu")
         menuAction("keyboard_echo_physical_menu")
       }
 
@@ -1158,10 +1090,6 @@ object Commands {
         gesture(
           R.string.shortcut_value_speak_stopwatch_elapsed,
           R.string.shortcut_speak_stopwatch_elapsed,
-        )
-        gesture(
-          R.string.shortcut_value_add_countdown_alarm,
-          R.string.shortcut_add_countdown_alarm,
         )
         gesture(
           R.string.shortcut_value_show_countdown_alarms,
@@ -1257,7 +1185,6 @@ object Commands {
           val label = ExtendedCommandActions.labelFor(context, value) ?: continue
           commands.add(Command(value, label, keyboardAction = null))
         }
-        readingControlPair(Setting.CHANGE_BRIGHTNESS, R.string.command_rc_brightness)
       }
 
     private fun developer() =

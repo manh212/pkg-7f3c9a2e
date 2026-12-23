@@ -93,11 +93,11 @@ class CommandsSearchTest {
   @Test
   fun launcherSearchUsesTheCommandShownInMeridian() {
     val context = controller.get()
-    val command = LauncherCommandActions.Action.SYSTEM_SETTINGS
-    val matches = Commands.searchForLauncher(context, "cai dat he thong")
+    val command = LauncherCommandActions.Action.ACCESSIBILITY_SETTINGS
+    val matches = Commands.searchForLauncher(context, "cai dat tro nang")
     assertEquals(1, matches.count { it.value == command.value })
     assertEquals(context.getString(command.label), matches.single { it.value == command.value }.label)
-    search().setQuery("cai dat he thong", false)
+    search().setQuery("cai dat tro nang", false)
     assertTrue(isCommandVisible(command.value))
     assertTrue(Commands.searchForLauncher(context, " ").isEmpty())
   }
@@ -124,7 +124,6 @@ class CommandsSearchTest {
     assertTrue(isCommandVisible(value))
     search.setQuery("", false)
     assertNotNull(fragment.findPreference<Preference>("pref_commands_results"))
-    assertTrue(isCommandVisible("EDGE_GESTURE_PREVIOUS_RECENT"))
     assertTrue(isCommandVisible(value))
   }
 
@@ -139,60 +138,6 @@ class CommandsSearchTest {
     assertEquals(query, search().query.toString())
     assertEquals(true, fragment().showAssignedOnly)
     assertTrue(isCommandVisible(value))
-  }
-
-  @Test
-  fun recentAppCommandsAreSearchableWithVietnameseAccentsOrPlainText() {
-    for (query in listOf("ứng dụng gần đây", "ung dung gan day")) {
-      search().setQuery(query, false)
-      for (command in listOf("EDGE_GESTURE_PREVIOUS_RECENT", "EDGE_GESTURE_NEXT_RECENT")) {
-        assertTrue(isCommandVisible(command))
-      }
-      assertFalse(isCommandVisible(controller.get().getString(R.string.shortcut_value_previous_window)))
-      assertFalse(isCommandVisible(controller.get().getString(R.string.shortcut_value_next_window)))
-    }
-    fragment().selectGroupFilterForTest(R.string.shortcut_title_system_actions)
-    assertTrue(isCommandVisible("EDGE_GESTURE_PREVIOUS_RECENT"))
-    assertTrue(isCommandVisible("EDGE_GESTURE_NEXT_RECENT"))
-  }
-
-  @Test
-  fun recentAppCommandsHaveOneCatalogEntryAndRemainAssignableAsGeneralGestures() {
-    val context = controller.get()
-    val assignable = GestureListPreference.getAssignableGestureActions(context)
-    for (categories in listOf(Commands.categories(context), Commands.categoriesWithoutApps(context))) {
-      for ((command, label) in listOf(
-        "EDGE_GESTURE_PREVIOUS_RECENT" to R.string.edge_gesture_previous_recent,
-        "EDGE_GESTURE_NEXT_RECENT" to R.string.edge_gesture_next_recent,
-      )) {
-        val matches = categories.flatMap { it.commands }.filter { it.value == command }
-        assertEquals(1, matches.size)
-        assertEquals(context.getString(label), matches.single().label)
-        assertEquals(context.getString(label), assignable[command])
-        assertEquals(context.getString(label), Commands.find(context, command)?.label)
-        assertEquals(R.string.shortcut_title_system_actions,
-          categories.single { category -> category.commands.any { it.value == command } }.titleRes)
-      }
-    }
-    assertNotNull(Commands.find(context, context.getString(R.string.shortcut_value_previous_window)))
-    assertNotNull(Commands.find(context, context.getString(R.string.shortcut_value_next_window)))
-  }
-
-  @Test
-  fun assignedRecentAppCommandAppearsWhenFilteringExistingEdgeBindings() {
-    val context = controller.get()
-    val previous = "EDGE_GESTURE_PREVIOUS_RECENT"
-    val next = "EDGE_GESTURE_NEXT_RECENT"
-    UnifiedCommandBindings.assignEdgeGesture(
-      SharedPreferencesUtils.getSharedPreferences(context), EdgeGesture.values().first(), previous)
-    controller.recreate()
-    shadowOf(Looper.getMainLooper()).idle()
-    search().setQuery("ung dung gan day", false)
-    fragment().setShowAssignedOnlyForTest(true)
-    assertTrue(isCommandVisible(previous))
-    assertFalse(isCommandVisible(next))
-    fragment().setShowAssignedOnlyForTest(false)
-    assertTrue(isCommandVisible(next))
   }
 
   @Test

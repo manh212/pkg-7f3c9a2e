@@ -4720,7 +4720,5 @@
   <string name="title_pref_group_assistants">Assistants</string>
   <string name="title_pref_screen_assistant">Screen description assistant</string>
   <string name="title_pref_live_screen_control_assistant">Phone control assistant</string>
-  <string name="title_pref_camera_assistant">Camera assistant</string>
-  <string name="open_camera_assistant">Open camera assistant</string>
   <string name="typing_fast_tip_note">For the fastest typing, choose a Vietnamese keyboard in the App Store and select Telex or VNI mode.</string>
 </resources>

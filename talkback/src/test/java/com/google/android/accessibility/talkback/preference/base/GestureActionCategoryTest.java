@@ -180,7 +180,7 @@ public class GestureActionCategoryTest {
           gestureMatches++;
         }
       }
-      assertEquals(8, assistantActions);
+      assertEquals(3, assistantActions);
       assertEquals(1, gestureMatches);
       int commandMatches = 0;
       for (Commands.Category category : Commands.categories(context)) {

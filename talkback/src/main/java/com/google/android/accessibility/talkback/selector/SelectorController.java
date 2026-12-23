@@ -3547,10 +3547,6 @@ public class SelectorController implements UserInputEventListener {
     return true;
   }
 
-  public void changeGestureProfile(EventId eventId, boolean isNext) {
-    changeGestureProfile(eventId, isNext, /* hint= */ null);
-  }
-
   private void changeGestureProfile(EventId eventId, boolean isNext, @Nullable String hint) {
     String displayText;
     if (GestureProfiles.read(prefs).isEmpty()) {

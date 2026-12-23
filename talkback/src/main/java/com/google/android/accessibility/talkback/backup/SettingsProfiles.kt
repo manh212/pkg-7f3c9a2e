@@ -452,18 +452,6 @@ object SettingsProfiles {
     inBackground(context, { setManualNow(it, id.ifEmpty { null }) }, onDone)
   }
 
-  /** Uses the profile after the one used everywhere, as [switchTo] does. */
-  @JvmStatic
-  fun switchToNext(context: Context, onDone: Consumer<String>) {
-    inBackground(context, { setManualNow(it, ready(it).nextManual()?.id) }, onDone)
-  }
-
-  /** Uses the profile before the one used everywhere, as [switchTo] does. */
-  @JvmStatic
-  fun switchToPrevious(context: Context, onDone: Consumer<String>) {
-    inBackground(context, { setManualNow(it, ready(it).previousManual()?.id) }, onDone)
-  }
-
   @VisibleForTesting
   @WorkerThread
   internal fun setManualNow(context: Context, id: String?): String {

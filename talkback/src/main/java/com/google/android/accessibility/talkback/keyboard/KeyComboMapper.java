@@ -837,11 +837,8 @@ public class KeyComboMapper {
         if (!com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration
             .isInstalled(accessibilityService)) {
           result =
-              com.google.android.accessibility.talkback.commands.ExtendedCommandActions.perform(
-                  accessibilityService,
-                  com.google.android.accessibility.talkback.commands.ExtendedCommandActions
-                      .ACTION_OFFLINE_SETTINGS,
-                  text -> pipeline.returnFeedback(eventId, Feedback.speech(text)));
+              com.google.android.accessibility.talkback.commands.ExtendedCommandActions
+                  .openOfflineAssistantSettings(accessibilityService);
         } else {
           result =
               pipeline.returnFeedback(

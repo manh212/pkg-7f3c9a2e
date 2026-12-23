@@ -41,11 +41,10 @@ class CommandCatalogCoverageTest {
       addAll(MenuGestureActions.ENTRIES.map { it.value(context) })
       addAll(RecognitionMode.availableEntries(context).map(ExtendedCommandActions::liveRecognitionModeAction))
       addAll(ExtendedCommandActions.QUICK_DEVICE_CONTROLS.map(ExtendedCommandActions::quickControlAction))
+      add(ExtendedCommandActions.ACTION_OPEN_ASSISTANTS)
       add(ExtendedCommandActions.ACTION_SCREEN_ASSISTANT)
       add(ExtendedCommandActions.ACTION_LIVE_RECOGNITION_OPEN)
       add(ExtendedCommandActions.ACTION_TOGGLE_DIRECT_TOUCH)
-      add(ExtendedCommandActions.ACTION_OPEN_NOTIFICATION_LIST)
-      add(ExtendedCommandActions.ACTION_OPEN_NOTIFICATION_HISTORY)
       add(ExtendedCommandActions.ACTION_TOGGLE_BACK_TAP)
       add(ExtendedCommandActions.ACTION_MANUAL_TRANSLATION)
       remove(context.getString(R.string.shortcut_value_unassigned))
@@ -54,18 +53,13 @@ class CommandCatalogCoverageTest {
   }
 
   @Test
-  fun bothCatalogsExposeExactlyTheSameEightAssistantCommandsOnce() {
+  fun bothCatalogsExposeExactlyTheSameThreeAssistantCommandsOnce() {
     val categories = Commands.categoriesWithoutApps(context)
     val commands = categories.single { it.titleRes == R.string.title_pref_group_assistants }.commands
     val labels = listOf(
-      "Mở cài đặt trợ lý trực tuyến",
-      "Mở cài đặt trợ lý ngoại tuyến",
-      "Nói chuyện với trợ lý trực tuyến",
-      "Nói chuyện với trợ lý ngoại tuyến",
-      "Bật hoặc tắt camera trợ lý trực tuyến",
-      "Bật hoặc tắt đèn flash trợ lý trực tuyến",
-      "Bật hoặc tắt micro trợ lý trực tuyến",
-      "Bật hoặc tắt điều khiển màn hình trợ lý trực tuyến",
+      "Mở trợ lý",
+      "Bắt đầu trợ lý trực tuyến",
+      "Bắt đầu trợ lý ngoại tuyến",
     )
     assertEquals(labels, commands.map { it.label })
     val gestures = GestureListPreference.getAssignableGestureActions(context)

@@ -7,8 +7,6 @@
   <string name="gesture_profile_menu_item_in_use">%1$s, đang dùng</string>
   <string name="no_gesture_profiles">Chưa có hồ sơ cử chỉ</string>
   <string name="shortcut_gesture_profiles">Chọn hồ sơ cử chỉ</string>
-  <string name="shortcut_previous_gesture_profile">Hồ sơ cử chỉ trước</string>
-  <string name="shortcut_next_gesture_profile">Hồ sơ cử chỉ tiếp theo</string>
   <string name="shortcut_use_gesture_profile">Dùng hồ sơ cử chỉ %1$s</string>
   <string name="shortcut_use_voice_profile">Dùng hồ sơ giọng nói %1$s</string>
   <string name="voice_profile_command_deleted">Hồ sơ đã bị xóa</string>
@@ -20,8 +18,6 @@
   <string name="pref_selector_gesture_profile_key" translatable="false">pref_selector_gesture_profile_key</string>
   <string name="selector_gesture_profile" translatable="false">SELECTOR_GESTURE_PROFILE</string>
   <string name="shortcut_value_gesture_profiles" translatable="false">GESTURE_PROFILES</string>
-  <string name="shortcut_value_previous_gesture_profile" translatable="false">PREVIOUS_GESTURE_PROFILE</string>
-  <string name="shortcut_value_next_gesture_profile" translatable="false">NEXT_GESTURE_PROFILE</string>
   <bool name="pref_selector_gesture_profile_default">true</bool>
   <item type="id" name="group_gesture_profile" />
   <string name="title_pref_settings_profiles">Hồ sơ cài đặt</string>
@@ -52,11 +48,7 @@
   <string name="settings_profile_not_changed">Không đổi hồ sơ cài đặt</string>
   <string name="title_settings_profile">Hồ sơ cài đặt</string>
   <string name="shortcut_settings_profiles">Chọn hồ sơ cài đặt</string>
-  <string name="shortcut_next_settings_profile">Hồ sơ cài đặt tiếp theo</string>
-  <string name="shortcut_previous_settings_profile">Hồ sơ cài đặt trước</string>
   <string name="pref_settings_profiles_key" translatable="false">pref_settings_profiles</string>
   <string name="shortcut_value_settings_profiles" translatable="false">SETTINGS_PROFILES</string>
-  <string name="shortcut_value_next_settings_profile" translatable="false">NEXT_SETTINGS_PROFILE</string>
-  <string name="shortcut_value_previous_settings_profile" translatable="false">PREVIOUS_SETTINGS_PROFILE</string>
   <item type="id" name="group_settings_profile" />
 </resources>
