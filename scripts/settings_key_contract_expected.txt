@@ -837,7 +837,6 @@ pref_volume_short_hold_ms
 pref_web_navigation_actions_category_key
 pref_window_names
 pref_wrap_around_key
-sandfly_license_activation
 selector_custom_reading_controls
 selector_group_create
 selector_group_options
