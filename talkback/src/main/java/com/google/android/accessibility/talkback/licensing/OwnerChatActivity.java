@@ -137,7 +137,7 @@ public final class OwnerChatActivity extends Activity {
   }
 
   private void openInbox(Long before) {
-    status("Đang tải hộp thư diễn đàn…");
+    status("");
     worker.execute(() -> {
       try {
         if (!new ForumCommunityService(this).isOwner()) {
@@ -196,7 +196,7 @@ public final class OwnerChatActivity extends Activity {
 
   private void refresh(String before) {
     String selectedUid = currentChatUid;
-    status("Đang tải cuộc trò chuyện…");
+    status("");
     worker.execute(() -> {
       try {
         VpsStore service = Enrollment.service(this);
@@ -244,7 +244,7 @@ public final class OwnerChatActivity extends Activity {
           if (oldest != null && ids.size() == 30) {
             button(chatLines, "Xem tin nhắn cũ hơn", () -> refresh(oldest));
           }
-          status.setText("Đã tải " + ids.size() + " tin nhắn.");
+          status.setText("");
         });
       } catch (Exception error) {
         status(error instanceof VpsStore.PermissionDenied

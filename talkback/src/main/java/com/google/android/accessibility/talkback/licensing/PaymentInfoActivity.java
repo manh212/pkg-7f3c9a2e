@@ -5,6 +5,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.ContentValues;
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
@@ -77,7 +78,8 @@ public final class PaymentInfoActivity extends Activity {
     root.addView(top);
 
     status = new TextView(this);
-    status.setText("Đang tải thông tin thanh toán…");
+    status.setText("");
+    status.setVisibility(View.GONE);
     status.setTextSize(14);
     status.setTextColor(Color.parseColor("#1F2937"));
     status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -101,7 +103,7 @@ public final class PaymentInfoActivity extends Activity {
   private void loadInfo() {
     body.removeAllViews();
     qrBytes = null;
-    setStatus("Đang tải thông tin thanh toán…");
+    setStatus("");
     Context app = getApplicationContext();
     worker.execute(() -> {
       try {
@@ -135,10 +137,10 @@ public final class PaymentInfoActivity extends Activity {
   private void renderInfo(JSONObject info, byte[] qr) {
     body.removeAllViews();
     qrBytes = qr;
-    setStatus("Đã tải thông tin thanh toán.");
+    setStatus("");
 
     String username = AccountSession.username(this);
-    String transferNote = username.isEmpty() ? "Meridian" : ("Meridian " + username);
+    String transferNote = username == null ? "" : username.trim();
 
     JSONArray plans = info.optJSONArray("plans");
     if (plans != null && plans.length() > 0) {
@@ -155,15 +157,17 @@ public final class PaymentInfoActivity extends Activity {
       card(sb.toString());
     }
 
-    heading("Nội dung chuyển khoản");
-    card(transferNote);
-    button("Sao chép nội dung chuyển khoản", () -> {
-      ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-      if (cm != null) {
-        cm.setPrimaryClip(ClipData.newPlainText("Nội dung chuyển khoản", transferNote));
-        setStatus("Đã sao chép: " + transferNote);
-      }
-    });
+    if (!transferNote.isEmpty()) {
+      heading("Nội dung chuyển khoản");
+      card(transferNote);
+      button("Sao chép nội dung chuyển khoản", () -> {
+        ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        if (cm != null) {
+          cm.setPrimaryClip(ClipData.newPlainText("Nội dung chuyển khoản", transferNote));
+          setStatus("Đã sao chép: " + transferNote);
+        }
+      });
+    }
 
     JSONArray rules = info.optJSONArray("rules");
     if (rules != null && rules.length() > 0) {
@@ -200,6 +204,34 @@ public final class PaymentInfoActivity extends Activity {
         body.addView(iv, ilp);
         button("Lưu ảnh mã QR", this::saveQrToGallery);
       }
+    }
+
+    heading("Liên hệ hỗ trợ");
+    JSONArray contacts = info.optJSONArray("contacts");
+    if (contacts != null && contacts.length() > 0) {
+      for (int i = 0; i < contacts.length(); i++) {
+        JSONObject c = contacts.optJSONObject(i);
+        if (c == null) continue;
+        String label = c.optString("label", "").trim();
+        String url = c.optString("url", "").trim();
+        if (label.isEmpty() || url.isEmpty()) continue;
+        button(label, () -> openExternalUrl(url));
+      }
+    } else {
+      button("Liên hệ nhà phát triển",
+          () -> openExternalUrl("https://www.facebook.com/share/1Bscgg2MPs/"));
+      button("Liên hệ chăm sóc khách hàng 1",
+          () -> openExternalUrl("https://www.facebook.com/share/1FakdKHmcD/"));
+      button("Liên hệ chăm sóc khách hàng 2",
+          () -> openExternalUrl("https://www.facebook.com/share/1JEQSNtXu8/"));
+      button("Liên hệ chăm sóc khách hàng 3",
+          () -> openExternalUrl("https://www.facebook.com/share/1CaqzchT8j/"));
+      button("Liên hệ chăm sóc khách hàng 4",
+          () -> openExternalUrl("https://www.facebook.com/share/1CfvFecjqy/"));
+      button("Liên hệ chăm sóc khách hàng 5",
+          () -> openExternalUrl("https://www.facebook.com/share/1GpGSdLo3B/"));
+      button("Liên hệ chăm sóc khách hàng 6",
+          () -> openExternalUrl("https://www.facebook.com/share/155JQkRDEuS/"));
     }
 
     button("Làm mới", this::loadInfo);
@@ -321,8 +353,20 @@ public final class PaymentInfoActivity extends Activity {
     body.addView(b, lp);
   }
 
+  private void openExternalUrl(String url) {
+    try {
+      startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+    } catch (Exception e) {
+      setStatus("Không mở được liên kết.");
+    }
+  }
+
   private void setStatus(String s) {
-    if (status != null) status.setText(s);
+    if (status != null) {
+      String text = s == null ? "" : s;
+      status.setText(text);
+      status.setVisibility(text.isEmpty() ? View.GONE : View.VISIBLE);
+    }
   }
 
   private int dp(int n) {

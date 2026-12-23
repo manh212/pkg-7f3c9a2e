@@ -144,7 +144,7 @@ public final class ResellerPanelActivity extends Activity {
     root.addView(top);
 
     status = new TextView(this);
-    status.setText("Đang tải dữ liệu từ máy chủ…");
+    status.setText("");
     status.setTextSize(14);
     status.setTextColor(Color.parseColor("#1F2937"));
     status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -167,7 +167,7 @@ public final class ResellerPanelActivity extends Activity {
   }
 
   private void loadPanel() {
-    setStatus("Đang tải…");
+    setStatus("");
     Context app = getApplicationContext();
     worker.execute(() -> {
       try {

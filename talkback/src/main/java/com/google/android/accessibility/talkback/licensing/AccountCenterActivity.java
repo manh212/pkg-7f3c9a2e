@@ -62,7 +62,7 @@ public final class AccountCenterActivity extends Activity {
     root.addView(top);
 
     status = new TextView(this);
-    status.setText("Đang kiểm tra tài khoản và thẻ vai trò…");
+    status.setText("");
     status.setTextSize(14);
     status.setTextColor(Color.parseColor("#1F2937"));
     status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -99,7 +99,7 @@ public final class AccountCenterActivity extends Activity {
       return;
     }
 
-    setStatus("Đang tải…");
+    setStatus("");
     Context app = getApplicationContext();
     worker.execute(() -> {
       try {
@@ -188,7 +188,7 @@ public final class AccountCenterActivity extends Activity {
     button("Gia hạn và thanh toán",
         () -> startActivity(new Intent(this, PaymentInfoActivity.class)));
     button("Kiểm tra thông báo", () -> {
-      setStatus("Đang kiểm tra…");
+      setStatus("");
       RoleNotifications.checkAsync(getApplicationContext(), true);
       loadCenter();
     });

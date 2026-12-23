@@ -312,7 +312,7 @@ public final class ForumActivity extends ComponentActivity {
         ForumCommunityService client = new ForumCommunityService(this);
         client.changeName(value);
         int ticket = generation;
-        ui(ticket, () -> { status.setText("Đã cập nhật tên hiển thị."); field.setText(value); });
+        ui(ticket, () -> { status.setText(""); field.setText(value); });
       });
     });
     work(() -> {

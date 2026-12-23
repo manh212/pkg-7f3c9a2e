@@ -194,7 +194,7 @@ public final class SupportActivity extends Activity {
     }
     button(history ? "Hộp thư hỗ trợ" : "Toàn bộ lịch sử phản hồi", () -> home(!history, 0));
     button("Làm mới hộp thư", () -> home(history, 0));
-    status.setText("Đang tải hộp thư…");
+    status.setText("");
     work(() -> {
       VpsStore service = Enrollment.support(this);
       JSONObject items = service.get("supportUsers/" + service.uid());
@@ -221,7 +221,7 @@ public final class SupportActivity extends Activity {
   }
 
   private void thread(String id, String before) {
-    generation++; screen = 1; status.setText("Đang tải trao đổi…");
+    generation++; screen = 1; status.setText("");
     work(() -> {
       VpsStore service = Enrollment.support(this);
       JSONObject header = service.get("supportIndex/" + id);
@@ -364,7 +364,7 @@ public final class SupportActivity extends Activity {
 
   private void receivedLog(String ticket, String message, JSONObject entry) {
     if (entry.optInt("logBytes") == 0) { preview(entry.optString("log")); return; }
-    status.setText("Đang tải tệp nhật ký…");
+    status.setText("");
     int expected = generation;
     work(() -> {
       String file = new SupportStore(this).logs().write(destination ->
