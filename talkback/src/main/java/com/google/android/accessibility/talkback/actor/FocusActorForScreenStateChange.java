@@ -225,8 +225,14 @@ public class FocusActorForScreenStateChange {
     FocusActionRecord windowFallback = exactCollectionMatch
             && windowType == AccessibilityWindowInfo.TYPE_APPLICATION
         ? history.getLastFocusActionRecordInWindow(windowId) : null;
+    boolean pendingOwnSettingsFocus =
+        com.google.android.accessibility.talkback.preference.base.SettingsSearchNavigation
+            .hasPendingFocusTransfer();
     // Do not fetch a busy app's root when there is no focus history or semantic memory.
-    if (lastFocusAction == null && windowFallback == null && history.getMemoryStore().size() == 0) {
+    if (!pendingOwnSettingsFocus
+        && lastFocusAction == null
+        && windowFallback == null
+        && history.getMemoryStore().size() == 0) {
       return false;
     }
     if (lastFocusAction != null) {
@@ -246,6 +252,12 @@ public class FocusActorForScreenStateChange {
         AccessibilityWindowInfoUtils.getRootCompat(currentActiveWindow);
     if (root == null) {
       return false;
+    }
+    if (TextUtils.equals(service.getPackageName(), root.getPackageName())
+        && com.google.android.accessibility.talkback.preference.base.SettingsSearchNavigation
+            .hasPendingFocusTransfer()) {
+      restoreOrchestrator.cancelPendingRetry();
+      return true;
     }
     boolean ownNamedPane = TextUtils.equals(root.getPackageName(), service.getPackageName())
         && !TextUtils.isEmpty(screenState.getAccessibilityPaneTitle(windowId));
@@ -274,7 +286,10 @@ public class FocusActorForScreenStateChange {
     if (nodeToRestoreFocus == null) {
       long nowMs = SystemClock.uptimeMillis();
       SemanticScreenKey screenKey = SemanticScreenKey.create(root, screenState, windowId);
-      boolean armed = history.getRestoreCoordinator().armPendingRestore(screenKey, nowMs);
+      boolean armed =
+          history
+              .getRestoreCoordinator()
+              .armPendingRestore(screenKey, nowMs, /* hasHistoryRecord= */ lastFocusAction != null);
       if (restoreOrchestrator.scheduleFastRestoreRetry(
           armed,
           screenState.getScreenTransitionStartTime(),

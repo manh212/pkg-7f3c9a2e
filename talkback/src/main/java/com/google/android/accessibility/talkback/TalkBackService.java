@@ -3467,6 +3467,108 @@ public class TalkBackService extends AccessibilityServiceCompat
   }
 
   /**
+   * Moves accessibility focus to a node in Meridian's own active window through TalkBack's
+   * pipeline so {@link AccessibilityFocusActionHistory} records the move and never triggers
+   * unmatched-focus fallback speech.
+   */
+  public boolean focusOwnWindowTarget(
+      @Nullable CharSequence targetTitle, @NonNull android.graphics.Rect targetBounds) {
+    if (!isInstanceActive() || pipeline == null) {
+      return false;
+    }
+    AccessibilityNodeInfo rootRaw = getRootInActiveWindow();
+    if (rootRaw == null) {
+      return false;
+    }
+    AccessibilityNodeInfoCompat root = AccessibilityNodeInfoCompat.wrap(rootRaw);
+    if (!TextUtils.equals(getPackageName(), root.getPackageName())) {
+      return false;
+    }
+    AccessibilityNodeInfoCompat match = findOwnWindowFocusTarget(root, targetTitle, targetBounds);
+    if (match == null) {
+      return false;
+    }
+    FocusActionInfo focusActionInfo =
+        new FocusActionInfo.Builder()
+            .setSourceAction(FocusActionInfo.SCREEN_STATE_CHANGE)
+            .setInitialFocusType(FocusActionInfo.RESTORED_LAST_FOCUS)
+            .build();
+    return pipeline
+        .getFeedbackReturner()
+        .returnFeedback(
+            EVENT_ID_UNTRACKED,
+            Feedback.focus(match, focusActionInfo).setForceRefocus(true));
+  }
+
+  private static @Nullable AccessibilityNodeInfoCompat findOwnWindowFocusTarget(
+      @NonNull AccessibilityNodeInfoCompat root,
+      @Nullable CharSequence targetTitle,
+      @NonNull android.graphics.Rect targetBounds) {
+    String expectedTitle = targetTitle == null ? "" : targetTitle.toString().trim();
+    boolean hasBounds = !targetBounds.isEmpty();
+    if (!hasBounds && expectedTitle.isEmpty()) {
+      return null;
+    }
+    java.util.ArrayDeque<AccessibilityNodeInfoCompat> queue = new java.util.ArrayDeque<>();
+    queue.add(root);
+    AccessibilityNodeInfoCompat titleFallback = null;
+    android.graphics.Rect nodeBounds = new android.graphics.Rect();
+    int visited = 0;
+    while (!queue.isEmpty() && visited < 256) {
+      AccessibilityNodeInfoCompat node = queue.poll();
+      visited++;
+      if (AccessibilityNodeInfoUtils.shouldFocusNode(node)) {
+        if (hasBounds) {
+          node.getBoundsInScreen(nodeBounds);
+          if (Math.abs(nodeBounds.left - targetBounds.left) <= 8
+              && Math.abs(nodeBounds.top - targetBounds.top) <= 8
+              && Math.abs(nodeBounds.right - targetBounds.right) <= 8
+              && Math.abs(nodeBounds.bottom - targetBounds.bottom) <= 8) {
+            return node;
+          }
+        }
+        if (titleFallback == null
+            && !expectedTitle.isEmpty()
+            && nodeMatchesTitle(node, expectedTitle)) {
+          titleFallback = node;
+        }
+      }
+      int childCount = node.getChildCount();
+      for (int i = 0; i < childCount; i++) {
+        AccessibilityNodeInfoCompat child = node.getChild(i);
+        if (child != null) {
+          queue.add(child);
+        }
+      }
+    }
+    return titleFallback;
+  }
+
+  private static boolean nodeMatchesTitle(
+      @NonNull AccessibilityNodeInfoCompat node, @NonNull String expectedTitle) {
+    CharSequence text = node.getText();
+    if (text != null && expectedTitle.equals(text.toString().trim())) {
+      return true;
+    }
+    CharSequence desc = node.getContentDescription();
+    if (desc != null && expectedTitle.equals(desc.toString().trim())) {
+      return true;
+    }
+    int childCount = node.getChildCount();
+    for (int i = 0; i < childCount; i++) {
+      AccessibilityNodeInfoCompat child = node.getChild(i);
+      if (child == null) {
+        continue;
+      }
+      CharSequence childText = child.getText();
+      if (childText != null && expectedTitle.equals(childText.toString().trim())) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
    * Keeps the volume monitor from announcing a volume change that Meridian made and has spoken
    * itself, such as in its quick settings panel.
    */

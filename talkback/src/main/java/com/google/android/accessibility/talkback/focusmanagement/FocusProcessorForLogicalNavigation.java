@@ -203,6 +203,48 @@ public class FocusProcessorForLogicalNavigation {
   // Whether the previous navigation action reaches the edge of the window, reset the value after
   // successfully finding the focus.
   private boolean reachEdge = false;
+  private int confirmedEdgeWindowId = AccessibilityWindowInfoUtils.WINDOW_ID_NONE;
+  private int confirmedEdgeDirection = TraversalStrategy.SEARCH_FOCUS_UNKNOWN;
+  private long confirmedEdgeRevision = -1L;
+  private @Nullable AccessibilityNodeInfoCompat confirmedEdgePivot;
+
+  private void clearConfirmedEdge() {
+    confirmedEdgeWindowId = AccessibilityWindowInfoUtils.WINDOW_ID_NONE;
+    confirmedEdgeDirection = TraversalStrategy.SEARCH_FOCUS_UNKNOWN;
+    confirmedEdgeRevision = -1L;
+    confirmedEdgePivot = null;
+  }
+
+  private void rememberConfirmedEdge(
+      @Nullable AccessibilityNodeInfoCompat pivot, int searchDirection) {
+    if (pivot == null) {
+      clearConfirmedEdge();
+      return;
+    }
+    int windowId = pivot.getWindowId();
+    if (windowId == AccessibilityWindowInfoUtils.WINDOW_ID_NONE) {
+      clearConfirmedEdge();
+      return;
+    }
+    confirmedEdgeWindowId = windowId;
+    confirmedEdgeDirection = searchDirection;
+    confirmedEdgeRevision = TraversalTreeCache.revision();
+    confirmedEdgePivot = pivot;
+  }
+
+  private boolean isConfirmedEdge(
+      @Nullable AccessibilityNodeInfoCompat pivot, int searchDirection) {
+    if (!reachEdge || pivot == null) {
+      return false;
+    }
+    int windowId = pivot.getWindowId();
+    return windowId != AccessibilityWindowInfoUtils.WINDOW_ID_NONE
+        && windowId == confirmedEdgeWindowId
+        && searchDirection == confirmedEdgeDirection
+        && TraversalTreeCache.revision() == confirmedEdgeRevision
+        && !TraversalTreeCache.hasChangedSinceBuild(windowId)
+        && pivot.equals(confirmedEdgePivot);
+  }
 
   private static boolean wrapAround = true;
   private static final int MAX_WRAP_SCROLL_STEPS = 25;
@@ -2752,23 +2794,50 @@ public class FocusProcessorForLogicalNavigation {
 
   private @Nullable LocalTraversalOrder currentLocalOrder;
   private boolean readingWindowAgain;
+  private boolean forceRereadRootOnRetry;
+  private boolean skipScrollAtEdgeOnRetry;
 
   private boolean retryWithFreshOrder(
       AccessibilityNodeInfoCompat pivot, boolean ignoreDescendantsOfPivot,
       NavigationAction navigationAction, boolean htmlActionFailed, EventId eventId) {
+    return retryWithFreshOrder(
+        pivot,
+        ignoreDescendantsOfPivot,
+        navigationAction,
+        htmlActionFailed,
+        eventId,
+        /* forceReread= */ true,
+        /* skipScrollCheck= */ false);
+  }
+
+  private boolean retryWithFreshOrder(
+      AccessibilityNodeInfoCompat pivot,
+      boolean ignoreDescendantsOfPivot,
+      NavigationAction navigationAction,
+      boolean htmlActionFailed,
+      EventId eventId,
+      boolean forceReread,
+      boolean skipScrollCheck) {
     if (readingWindowAgain) return false;
-    if (BuildVersionUtils.isAtLeastU()) {
-      AccessibilityNodeInfoCompat root = AsyncTraversalOrder.readWindowRoot(service, pivot.getWindowId());
-      if (root != null) service.clearCachedSubtree(root.unwrap());
+    if (forceReread) {
+      if (BuildVersionUtils.isAtLeastU()) {
+        AccessibilityNodeInfoCompat root =
+            AsyncTraversalOrder.readWindowRoot(service, pivot.getWindowId());
+        if (root != null) service.clearCachedSubtree(root.unwrap());
+      }
+      TraversalTreeCache.clear("reread at edge");
+      pivot.refresh();
     }
-    TraversalTreeCache.clear("reread at edge");
-    pivot.refresh();
     readingWindowAgain = true;
+    forceRereadRootOnRetry = forceReread;
+    skipScrollAtEdgeOnRetry = skipScrollCheck;
     try {
       return navigateWithTraversalOrder(
           pivot, ignoreDescendantsOfPivot, navigationAction, htmlActionFailed, eventId);
     } finally {
       readingWindowAgain = false;
+      forceRereadRootOnRetry = false;
+      skipScrollAtEdgeOnRetry = false;
     }
   }
 
@@ -2815,11 +2884,23 @@ public class FocusProcessorForLogicalNavigation {
       htmlActionFailed = true;
     }
 
+    boolean confirmedEdge =
+        !readingWindowAgain
+            && !ignoreDescendantsOfPivot
+            && isMoveToNextOrPreviousItem(navigationAction)
+            && !WebInterfaceUtils.supportsWebActions(pivot)
+            && isConfirmedEdge(pivot, searchDirection);
+    if (confirmedEdge && !wrapAround) {
+      announceNativeElement(logicalDirection, navigationAction.targetType, eventId);
+      LogUtils.v(TAG, "Fast-path confirmed edge in direction=" + searchDirection);
+      return false;
+    }
+
     // Asking the window for its root waits for the app on every swipe, so take the root of the
     // saved reading order when that holds the pivot.
     long[] rootWork = Performance.getInstance().beginNavigationWork();
     AccessibilityNodeInfoCompat cachedRoot = TraversalTreeCache.rootFor(pivot);
-    AccessibilityNodeInfoCompat rootNode = readingWindowAgain
+    AccessibilityNodeInfoCompat rootNode = (readingWindowAgain && forceRereadRootOnRetry)
         ? AsyncTraversalOrder.readWindowRoot(service, pivot.getWindowId())
         : cachedRoot != null ? cachedRoot : AccessibilityNodeInfoUtils.getRoot(pivot);
     Performance.getInstance().endNavigationWork(eventId, "root", rootWork);
@@ -3006,7 +3087,7 @@ public class FocusProcessorForLogicalNavigation {
             ? new TraversalStrategyUtils.EdgeSearch(
                 Filter.node(node -> isWebViewToEnter(node, navigationAction)))
             : null;
-    if (!revealingOffscreen) {
+    if (!revealingOffscreen && !skipScrollAtEdgeOnRetry && !confirmedEdge) {
       @RevealResult
       int scroll = scrollAtEdge(
           pivot,
@@ -3103,10 +3184,18 @@ public class FocusProcessorForLogicalNavigation {
     if (navigationResult.isEmpty() && !readingWindowAgain && !ignoreDescendantsOfPivot
         && isMoveToNextOrPreviousItem(navigationAction)
         && !WebInterfaceUtils.supportsWebActions(pivot)
+        && !confirmedEdge
         && (traversalStrategy instanceof LocalTraversalOrder
             || TraversalTreeCache.hasChangedSinceBuild(rootNode.getWindowId()))) {
+      boolean windowChanged = TraversalTreeCache.hasChangedSinceBuild(rootNode.getWindowId());
       return retryWithFreshOrder(
-          pivot, ignoreDescendantsOfPivot, navigationAction, htmlActionFailed, eventId);
+          pivot,
+          ignoreDescendantsOfPivot,
+          navigationAction,
+          htmlActionFailed,
+          eventId,
+          /* forceReread= */ windowChanged,
+          /* skipScrollCheck= */ !windowChanged && !revealingOffscreen);
     }
 
     if (scrollAfterFindTarget(
@@ -3867,6 +3956,7 @@ public class FocusProcessorForLogicalNavigation {
             || needPauseWhenTraverseAcrossWindow(
                 windowTraversal, isScreenRtl, currentWindow, searchDirection, windowFilter))) {
       reachEdge = true;
+      rememberConfirmedEdge(pivot, searchDirection);
       announceNativeElement(logicalDirection, navigationAction.targetType, eventId);
       LogUtils.v(TAG, "Reach edge before searchTargetInNextOrPreviousWindow in:" + currentWindow);
       return NavigationResult.create(NavigationResult.Type.REACH_EDGE);
@@ -3901,6 +3991,7 @@ public class FocusProcessorForLogicalNavigation {
                 composeNodeFilter(navigationAction.targetType, speakingNodesCache));
         if (reachEdgeBeforeSearch != reachEdge) {
           // Skip one swipe if reaching edge while searching windows in loop.
+          rememberConfirmedEdge(pivot, searchDirection);
           announceNativeElement(logicalDirection, navigationAction.targetType, eventId);
           return NavigationResult.create(NavigationResult.Type.REACH_EDGE);
         }
@@ -4807,6 +4898,7 @@ public class FocusProcessorForLogicalNavigation {
       EventId eventId) {
     // Clear the "reachEdge" flag.
     reachEdge = false;
+    clearConfirmedEdge();
     resetLastScrolledNodeForNativeMacroGranularity();
 
     // Once we find the next focused node, the auto scrolling is completed and we should reset the

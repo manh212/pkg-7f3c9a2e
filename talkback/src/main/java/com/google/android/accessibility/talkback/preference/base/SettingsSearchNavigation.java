@@ -1,6 +1,7 @@
 package com.google.android.accessibility.talkback.preference.base;
 
 import android.annotation.SuppressLint;
+import android.graphics.Rect;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.View;
@@ -10,10 +11,12 @@ import androidx.preference.PreferenceGroup;
 import androidx.preference.PreferenceGroupAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory;
+import com.google.android.accessibility.talkback.TalkBackService;
 
 public final class SettingsSearchNavigation {
   public static final String TARGET_KEY = "settings_search_target_key";
   private static final long PENDING_FOCUS_WINDOW_MS = 500L;
+  private static final long POST_FOCUS_GUARD_MS = 160L;
   private static volatile long pendingFocusUntilUptimeMs = 0L;
 
   public static boolean hasPendingFocusTransfer() {
@@ -21,7 +24,11 @@ public final class SettingsSearchNavigation {
   }
 
   static void markPendingFocusTransfer() {
-    pendingFocusUntilUptimeMs = SystemClock.uptimeMillis() + PENDING_FOCUS_WINDOW_MS;
+    markPendingFocusTransfer(PENDING_FOCUS_WINDOW_MS);
+  }
+
+  private static void markPendingFocusTransfer(long durationMs) {
+    pendingFocusUntilUptimeMs = SystemClock.uptimeMillis() + durationMs;
   }
 
   static void clearPendingFocusTransfer() {
@@ -113,20 +120,37 @@ public final class SettingsSearchNavigation {
       int position = adapter.getPreferenceAdapterPosition(preference);
       RecyclerView.ViewHolder holder = list.findViewHolderForAdapterPosition(position);
       if (holder != null) {
-        clearPendingFocusTransfer();
         View row = holder.itemView;
         if (restoreInputFocus) {
           row.requestFocus();
         }
-        if (!row.isAccessibilityFocused()) {
-          row.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
+        if (row.isAccessibilityFocused()) {
+          markPendingFocusTransfer(POST_FOCUS_GUARD_MS);
+          return;
         }
+        TalkBackService service = TalkBackService.getInstance();
+        if (service != null && service.isInstanceActive()) {
+          int[] loc = new int[2];
+          row.getLocationOnScreen(loc);
+          Rect bounds = new Rect(loc[0], loc[1], loc[0] + row.getWidth(), loc[1] + row.getHeight());
+          if (service.focusOwnWindowTarget(preference.getTitle(), bounds)) {
+            markPendingFocusTransfer(POST_FOCUS_GUARD_MS);
+            return;
+          }
+          if (attempt < 3) {
+            list.postDelayed(
+                () -> focusRow(fragment, list, preference, attempt + 1, restoreInputFocus), 60);
+            return;
+          }
+        }
+        row.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
+        markPendingFocusTransfer(POST_FOCUS_GUARD_MS);
         return;
       }
     }
     if (attempt < 3) {
       list.postDelayed(
-          () -> focusRow(fragment, list, preference, attempt + 1, restoreInputFocus), 100);
+          () -> focusRow(fragment, list, preference, attempt + 1, restoreInputFocus), 60);
     } else {
       clearPendingFocusTransfer();
     }
