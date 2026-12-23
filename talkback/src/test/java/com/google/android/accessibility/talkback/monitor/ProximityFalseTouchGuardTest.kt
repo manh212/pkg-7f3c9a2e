@@ -1,18 +1,19 @@
 package com.google.android.accessibility.talkback.monitor
 
 import android.app.KeyguardManager
-import android.content.Context
 import android.hardware.SensorManager
 import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
-import org.mockito.Mockito.mock
-import org.mockito.Mockito.`when`
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 
-@RunWith(JUnit4::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class ProximityFalseTouchGuardTest {
 
   private var guard: ProximityFalseTouchGuard? = null
@@ -24,10 +25,10 @@ class ProximityFalseTouchGuardTest {
 
   @Test
   fun blocksOnlyWhenEnabledAndNearAndMatchingLockScreenRule() {
-    val context = mock(Context::class.java)
-    val sensorManager = mock(SensorManager::class.java)
-    val keyguardManager = mock(KeyguardManager::class.java)
-    `when`(keyguardManager.isKeyguardLocked).thenReturn(true)
+    val context = RuntimeEnvironment.getApplication()
+    val sensorManager = context.getSystemService(SensorManager::class.java)
+    val keyguardManager = context.getSystemService(KeyguardManager::class.java)
+    shadowOf(keyguardManager).setKeyguardLocked(true)
 
     val instance = ProximityFalseTouchGuard(context, sensorManager, keyguardManager)
     guard = instance
@@ -44,7 +45,7 @@ class ProximityFalseTouchGuardTest {
     assertTrue(instance.shouldBlockTouch())
     assertTrue(ProximityFalseTouchGuard.shouldBlockTouchActive())
 
-    `when`(keyguardManager.isKeyguardLocked).thenReturn(false)
+    shadowOf(keyguardManager).setKeyguardLocked(false)
     assertFalse(instance.shouldBlockTouch())
 
     instance.configureForTest(enabled = true, lockScreenOnly = false, screenIsOn = true, isNear = true)
