@@ -134,7 +134,6 @@ object VoiceCommandCatalog {
     val excluded =
       setOf(
         context.getString(R.string.shortcut_value_voice_commands),
-        context.getString(R.string.shortcut_value_turn_off_sandfly),
         context.getString(R.string.shortcut_value_unassigned),
       )
     val entries = mutableListOf<VoiceCommandMatcher.Entry>()

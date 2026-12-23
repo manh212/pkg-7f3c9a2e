@@ -111,7 +111,6 @@ class OnDeviceAiFragment : TalkbackBaseFragment() {
       action(context, R.string.pref_on_device_ai_import) {
         pickModelFile.launch(arrayOf("application/octet-stream", "*/*"))
       }
-    importPref.setSummary(R.string.pref_on_device_ai_import_summary)
     timeoutPref = action(context, R.string.pref_on_device_ai_timeout) { chooseTimeout() }
     shortPromptsPref =
       checkBox(
@@ -122,13 +121,11 @@ class OnDeviceAiFragment : TalkbackBaseFragment() {
         OnDeviceAiSettings.setShortPrompts(prefs, short)
         true
       }
-    shortPromptsPref.setSummary(R.string.pref_on_device_ai_short_prompts_summary)
     gpuPref =
       checkBox(context, OnDeviceAiSettings.PREF_GPU, R.string.pref_on_device_ai_gpu) { useGpu ->
         manager.setUseGpu(useGpu)
         true
       }
-    gpuPref.setSummary(R.string.pref_on_device_ai_gpu_summary)
 
     listOf(enablePref, modelPref, statusPref, managePref, importPref, timeoutPref, shortPromptsPref, gpuPref).forEach {
       screen.addPreference(it)

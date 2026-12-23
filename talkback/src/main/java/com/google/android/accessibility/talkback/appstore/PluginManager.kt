@@ -17,6 +17,7 @@
 package com.google.android.accessibility.talkback.appstore
 
 import com.google.android.accessibility.talkback.taskassistant.AssistantRadioPlayback
+import android.app.Application
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.res.Resources
@@ -126,6 +127,9 @@ object PluginManager {
     val app = context.applicationContext ?: context
     if (appContext == null) {
       appContext = app
+    }
+    if (app is Application) {
+      MeridianReaderGate.installPluginActivityGuard(app)
     }
   }
 
@@ -379,7 +383,8 @@ object PluginManager {
     }
   }
 
-  internal fun applicationContext(): Context? = appContext
+  @JvmStatic
+  fun applicationContext(): Context? = appContext
 
   @JvmStatic
   fun loadClassOrNull(className: String): Class<*>? {

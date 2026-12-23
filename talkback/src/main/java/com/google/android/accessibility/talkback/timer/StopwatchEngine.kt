@@ -110,7 +110,10 @@ class StopwatchEngine(
   /** Pauses the stopwatch while it runs, and resumes it while it is paused. */
   @MainThread
   fun pauseOrResume() {
-    if (!Stopwatch.isRunning(context)) return
+    if (!Stopwatch.isRunning(context)) {
+      say(context.getString(R.string.stopwatch_not_running), false)
+      return
+    }
     if (Stopwatch.isPaused(context)) {
       val now = System.currentTimeMillis()
       val elapsedNow = SystemClock.elapsedRealtime()

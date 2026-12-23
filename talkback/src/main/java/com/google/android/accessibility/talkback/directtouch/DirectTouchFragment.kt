@@ -50,33 +50,34 @@ class DirectTouchFragment : TalkbackBaseFragment() {
   private fun buildScreen() {
     val context = requireContext()
     val screen = preferenceManager.createPreferenceScreen(context)
-    screen.addPreference(
-      switchPreference(
-        context,
-        DirectTouchSettings.PREF_MASTER,
-        R.string.pref_direct_touch_master,
-        R.string.pref_direct_touch_master_summary,
-        DirectTouchSettings.isMasterEnabled(prefs),
-      )
-    )
-    screen.addPreference(
+    val masterEnabled = DirectTouchSettings.isMasterEnabled(prefs)
+    val speechPref =
       switchPreference(
         context,
         DirectTouchSettings.PREF_SPEECH,
         R.string.pref_direct_touch_speech,
-        null,
         DirectTouchSettings.isSpeechEnabled(prefs),
-      )
-    )
-    screen.addPreference(
+      ).apply { isEnabled = masterEnabled }
+    val hapticsPref =
       switchPreference(
         context,
         DirectTouchSettings.PREF_HAPTICS,
         R.string.pref_direct_touch_haptics,
-        null,
         DirectTouchSettings.isHapticsEnabled(prefs),
-      )
-    )
+      ).apply { isEnabled = masterEnabled }
+    val masterPref =
+      switchPreference(
+        context,
+        DirectTouchSettings.PREF_MASTER,
+        R.string.pref_direct_touch_master,
+        masterEnabled,
+      ) { enabled ->
+        speechPref.isEnabled = enabled
+        hapticsPref.isEnabled = enabled
+      }
+    screen.addPreference(masterPref)
+    screen.addPreference(speechPref)
+    screen.addPreference(hapticsPref)
     val category =
       PreferenceCategory(context).apply {
         setTitle(R.string.direct_touch_apps_category)
@@ -92,29 +93,19 @@ class DirectTouchFragment : TalkbackBaseFragment() {
     context: Context,
     key: String,
     title: Int,
-    summary: Int?,
     checked: Boolean,
+    onChanged: ((Boolean) -> Unit)? = null,
   ) =
     CheckBoxPreference(context).apply {
       this.key = key
       isPersistent = false
       layoutResource = R.layout.listitem_2texts
       setTitle(title)
-      summary?.let { setSummary(it) }
       isChecked = checked
       setOnPreferenceChangeListener { _, newValue ->
-        prefs.edit().putBoolean(key, newValue as Boolean).apply()
-        true
-      }
-    }
-
-  private fun actionPreference(context: Context, title: Int, onClick: () -> Unit) =
-    Preference(context).apply {
-      isPersistent = false
-      layoutResource = R.layout.listitem_2texts
-      setTitle(title)
-      setOnPreferenceClickListener {
-        onClick()
+        val enabled = newValue as Boolean
+        prefs.edit().putBoolean(key, enabled).apply()
+        onChanged?.invoke(enabled)
         true
       }
     }

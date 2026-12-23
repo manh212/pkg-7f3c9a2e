@@ -1,5 +1,6 @@
 package com.google.android.accessibility.talkback.appstore
 
+import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
@@ -13,10 +14,12 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.fragment.app.Fragment
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.update.Updater
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.card.MaterialCardView
 
 class KeyboardStoreDetailFragment : Fragment() {
   private lateinit var pluginId: String
@@ -24,6 +27,7 @@ class KeyboardStoreDetailFragment : Fragment() {
 
   private lateinit var iconView: ImageView
   private lateinit var titleView: TextView
+  private lateinit var developerButton: TextView
   private lateinit var metaLineView: TextView
 
   private lateinit var progressBox: LinearLayout
@@ -34,12 +38,10 @@ class KeyboardStoreDetailFragment : Fragment() {
   private lateinit var secondaryButton: MaterialButton
   private lateinit var removeButton: MaterialButton
 
-  private lateinit var changelogHeading: TextView
-  private lateinit var changelogView: TextView
-  private lateinit var descriptionView: TextView
-  private lateinit var highlightsHeading: TextView
-  private lateinit var highlightsView: TextView
-  private lateinit var infoFooterView: TextView
+  private lateinit var aboutCard: MaterialCardView
+  private lateinit var aboutPreviewView: TextView
+  private lateinit var reviewsHeading: TextView
+  private lateinit var reviewsWriteButton: MaterialButton
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
@@ -60,6 +62,7 @@ class KeyboardStoreDetailFragment : Fragment() {
 
     iconView = view.findViewById(R.id.detail_icon)
     titleView = view.findViewById(R.id.detail_title)
+    developerButton = view.findViewById(R.id.detail_developer_button)
     metaLineView = view.findViewById(R.id.detail_meta_line)
 
     progressBox = view.findViewById(R.id.detail_progress_box)
@@ -70,23 +73,40 @@ class KeyboardStoreDetailFragment : Fragment() {
     secondaryButton = view.findViewById(R.id.detail_secondary_button)
     removeButton = view.findViewById(R.id.detail_remove_button)
 
-    changelogHeading = view.findViewById(R.id.detail_changelog_heading)
-    changelogView = view.findViewById(R.id.detail_changelog)
-    descriptionView = view.findViewById(R.id.detail_description)
-    highlightsHeading = view.findViewById(R.id.detail_highlights_heading)
-    highlightsView = view.findViewById(R.id.detail_highlights)
-    infoFooterView = view.findViewById(R.id.detail_info_footer)
+    aboutCard = view.findViewById(R.id.detail_about_card)
+    aboutPreviewView = view.findViewById(R.id.detail_about_preview)
+    reviewsHeading = view.findViewById(R.id.detail_reviews_heading)
+    reviewsWriteButton = view.findViewById(R.id.detail_reviews_write_button)
 
     ViewCompat.setAccessibilityHeading(titleView, true)
-    ViewCompat.setAccessibilityHeading(changelogHeading, true)
-    ViewCompat.setAccessibilityHeading(view.findViewById(R.id.detail_about_heading), true)
-    ViewCompat.setAccessibilityHeading(highlightsHeading, true)
+    ViewCompat.setAccessibilityHeading(reviewsHeading, true)
+
+    ViewCompat.replaceAccessibilityAction(
+      developerButton,
+      AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CLICK,
+      getString(R.string.keyboard_store_developer_action),
+      null,
+    )
+    ViewCompat.replaceAccessibilityAction(
+      aboutCard,
+      AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CLICK,
+      getString(R.string.keyboard_store_about_open_action),
+      null,
+    )
+
+    aboutCard.setOnClickListener { openAbout() }
+    reviewsWriteButton.setOnClickListener {
+      AlertDialog.Builder(requireContext())
+        .setTitle(R.string.keyboard_store_reviews_write_button)
+        .setMessage(R.string.keyboard_store_reviews_coming_soon)
+        .setPositiveButton(android.R.string.ok, null)
+        .show()
+    }
 
     val mod = module
     val iconRes =
       mod?.let { KeyboardStoreMeta.infoFor(it).iconRes } ?: R.drawable.ic_store_tab_available
     iconView.setImageResource(iconRes)
-    infoFooterView.text = getString(R.string.keyboard_store_info_footer, pluginId)
 
     KeyboardStore.state.observe(viewLifecycleOwner) { render(it) }
   }
@@ -120,27 +140,26 @@ class KeyboardStoreDetailFragment : Fragment() {
     activity?.title = appName
     view?.let { ViewCompat.setAccessibilityPaneTitle(it, appName) }
 
-    descriptionView.text =
-      release?.description
+    val developerName =
+      release?.author?.takeIf { it.isNotBlank() }
+        ?: getString(R.string.keyboard_store_developer_default)
+    developerButton.text = developerName
+    developerButton.contentDescription =
+      getString(R.string.keyboard_store_developer_label, developerName)
+    developerButton.setOnClickListener { openDeveloperApps(developerName) }
+
+    val shortAbout =
+      release?.summary?.takeIf { it.isNotBlank() }
+        ?: info?.let { getString(it.taglineRes) }
+        ?: release?.description?.takeIf { it.isNotBlank() }
         ?: info?.let { getString(it.descriptionRes) }
-        ?: release?.summary
         ?: getString(R.string.keyboard_store_plugin_default_tagline)
-
-    val highlightsText = release?.highlights ?: info?.let { getString(it.highlightsRes) }.orEmpty()
-    highlightsView.text = highlightsText
-    val showHighlights = highlightsText.isNotBlank()
-    highlightsHeading.visibility = if (showHighlights) View.VISIBLE else View.GONE
-    highlightsView.visibility = if (showHighlights) View.VISIBLE else View.GONE
-
-    val changelogText = release?.changelog
-    val showChangelog = !changelogText.isNullOrBlank()
-    changelogHeading.visibility = if (showChangelog) View.VISIBLE else View.GONE
-    changelogView.visibility = if (showChangelog) View.VISIBLE else View.GONE
-    if (showChangelog) changelogView.text = changelogText
+    aboutPreviewView.text = shortAbout
+    aboutCard.contentDescription =
+      "${getString(R.string.keyboard_store_about_card_heading)}. $shortAbout"
 
     val (statusText, _) = KeyboardStoreMeta.statusForPlugin(context, pluginId, mod, state)
     val metaParts = mutableListOf<String>()
-    release?.author?.let { metaParts += it }
     if (installed) {
       metaParts += "v$installedRev"
     } else if (release != null) {
@@ -245,6 +264,24 @@ class KeyboardStoreDetailFragment : Fragment() {
     } else {
       secondaryRow.visibility = View.GONE
     }
+  }
+
+  private fun openAbout() {
+    val containerId = (view?.parent as? ViewGroup)?.id ?: return
+    parentFragmentManager
+      .beginTransaction()
+      .replace(containerId, KeyboardStoreAboutFragment.newInstance(pluginId))
+      .addToBackStack(null)
+      .commit()
+  }
+
+  private fun openDeveloperApps(developerName: String) {
+    val containerId = (view?.parent as? ViewGroup)?.id ?: return
+    parentFragmentManager
+      .beginTransaction()
+      .replace(containerId, KeyboardStoreFragment.newDeveloperInstance(developerName))
+      .addToBackStack(null)
+      .commit()
   }
 
   companion object {

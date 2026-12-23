@@ -123,6 +123,27 @@ class AppGesturesTest {
   }
 
   @Test
+  fun disabledAppKeepsAssignmentsButDoesNotRunThem() {
+    val keys = KeyCombo(KeyEvent.META_META_ON, KeyEvent.KEYCODE_K, /* triggerModifierUsed= */ true)
+    val saved =
+      mapOf(
+        "com.example.player" to
+          AppGestures.App(
+            "Player",
+            mapOf("pref_shortcut_left" to "MEDIA_CONTROL"),
+            mapOf(AppGestures.keyName(keys) to "FAST_FORWARD"),
+            enabled = false,
+          )
+      )
+    AppGestures.write(prefs, saved)
+    assertEquals(saved, AppGestures.read(prefs))
+    AppGestures.load(prefs)
+    AppGestures.onWindowShown("com.example.player")
+    assertNull(AppGestures.action("pref_shortcut_left"))
+    assertEquals(emptyList<Pair<KeyCombo, String>>(), AppGestures.keys())
+  }
+
+  @Test
   fun brokenSettingIsNoApps() {
     assertEquals(emptyMap<String, AppGestures.App>(), AppGestures.fromJson("{"))
   }

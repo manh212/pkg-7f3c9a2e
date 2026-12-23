@@ -25,6 +25,7 @@ import static org.robolectric.Shadows.shadowOf;
 
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.TouchInteractionController;
+import android.graphics.Rect;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.view.Display;
@@ -335,5 +336,83 @@ public class FocusManagerInternalTest {
     assertTrue(copy.getReadyAncestorNodes().isEmpty());
     assertNotNull(copy.getNodePathDescription());
     assertNotNull(copy.getAncestorIdentityPath());
+  }
+
+  @Test
+  public void hasInvalidOffscreenBounds_rejectsInvertedAndNegativeRects() {
+    AccessibilityNodeInfoCompat slidingOffLeft = AccessibilityNodeInfoCompat.obtain();
+    slidingOffLeft.setBoundsInScreen(new Rect(0, 1032, -235, 1311));
+    assertTrue(FocusManagerInternal.hasInvalidOffscreenBounds(slidingOffLeft));
+
+    AccessibilityNodeInfoCompat offscreenTop = AccessibilityNodeInfoCompat.obtain();
+    offscreenTop.setBoundsInScreen(new Rect(10, -200, 100, -10));
+    assertTrue(FocusManagerInternal.hasInvalidOffscreenBounds(offscreenTop));
+
+    AccessibilityNodeInfoCompat defaultBounds = AccessibilityNodeInfoCompat.obtain();
+    assertFalse(FocusManagerInternal.hasInvalidOffscreenBounds(defaultBounds));
+
+    AccessibilityNodeInfoCompat visibleItem = AccessibilityNodeInfoCompat.obtain();
+    visibleItem.setBoundsInScreen(new Rect(50, 200, 300, 450));
+    assertFalse(FocusManagerInternal.hasInvalidOffscreenBounds(visibleItem));
+  }
+
+  @Test
+  public void isInsidePagerContainer_detectsViewPagerAncestorOnly() {
+    AccessibilityNodeInfo pager = AccessibilityNodeInfo.obtain();
+    pager.setClassName("androidx.viewpager.widget.ViewPager");
+    AccessibilityNodeInfo child = AccessibilityNodeInfo.obtain();
+    child.setClassName("android.widget.TextView");
+    shadowOf(pager).addChild(child);
+
+    assertTrue(FocusManagerInternal.isInsidePagerContainer(AccessibilityNodeInfoCompat.wrap(child)));
+
+    AccessibilityNodeInfo list = AccessibilityNodeInfo.obtain();
+    list.setClassName("android.widget.LinearLayout");
+    AccessibilityNodeInfo normalChild = AccessibilityNodeInfo.obtain();
+    normalChild.setClassName("android.widget.TextView");
+    shadowOf(list).addChild(normalChild);
+
+    assertFalse(
+        FocusManagerInternal.isInsidePagerContainer(AccessibilityNodeInfoCompat.wrap(normalChild)));
+  }
+
+  @Test
+  public void userIntentFocusGuard_suppressesSameWindowSyncFor500MsButAllowsEditableFocus() {
+    AccessibilityNodeInfoCompat touched = node();
+    long t0 = SystemClock.uptimeMillis();
+    assertTrue(
+        focusManager.performAccessibilityFocusActionInternal(
+            touched,
+            FocusActionInfo.builder().setSourceAction(FocusActionInfo.TOUCH_EXPLORATION).build(),
+            null));
+
+    AccessibilityNodeInfoCompat sameWindowBanner = node();
+    assertTrue(focusManager.shouldSuppressInputFocusSyncForUserIntent(sameWindowBanner, t0 + 200L));
+    assertTrue(
+        focusManager.shouldSuppressInputFocusSyncForUserIntent(
+            sameWindowBanner, t0 + FocusManagerInternal.USER_INTENT_FOCUS_GUARD_MS));
+    assertFalse(
+        focusManager.shouldSuppressInputFocusSyncForUserIntent(
+            sameWindowBanner, t0 + FocusManagerInternal.USER_INTENT_FOCUS_GUARD_MS + 1L));
+
+    AccessibilityNodeInfo editableInfo = AccessibilityNodeInfo.obtain();
+    editableInfo.setPackageName("com.example.chat");
+    editableInfo.setEditable(true);
+    editableInfo.setFocused(true);
+    AccessibilityWindowInfo sameWin = new AccessibilityWindowInfo();
+    shadowOf(sameWin).setId(7);
+    shadowOf(editableInfo).setAccessibilityWindowInfo(sameWin);
+    assertFalse(
+        focusManager.shouldSuppressInputFocusSyncForUserIntent(
+            AccessibilityNodeInfoCompat.wrap(editableInfo), t0 + 100L));
+
+    AccessibilityNodeInfo otherWinInfo = AccessibilityNodeInfo.obtain();
+    otherWinInfo.setPackageName("com.example.other");
+    AccessibilityWindowInfo otherWin = new AccessibilityWindowInfo();
+    shadowOf(otherWin).setId(99);
+    shadowOf(otherWinInfo).setAccessibilityWindowInfo(otherWin);
+    assertFalse(
+        focusManager.shouldSuppressInputFocusSyncForUserIntent(
+            AccessibilityNodeInfoCompat.wrap(otherWinInfo), t0 + 100L));
   }
 }

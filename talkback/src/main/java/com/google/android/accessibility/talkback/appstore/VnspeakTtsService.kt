@@ -78,6 +78,10 @@ class VnspeakTtsService : TextToSpeechService() {
   }
 
   override fun onSynthesizeText(request: SynthesisRequest, callback: SynthesisCallback) {
+    if (!MeridianReaderGate.canStart(this, VnspeakIntegration.PLUGIN_ID)) {
+      callback.error(TextToSpeech.ERROR_SERVICE)
+      return
+    }
     val active = activeEngine()
     if (active == null) {
       callback.error(TextToSpeech.ERROR_NOT_INSTALLED_YET)

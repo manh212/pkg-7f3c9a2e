@@ -25,7 +25,6 @@ import androidx.preference.PreferenceScreen;
 import com.google.android.accessibility.material.preference.AccessibilitySuitePreference;
 import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.talkback.actor.ImageCaptioner;
-import com.google.android.accessibility.talkback.actor.gemini.GeminiConfiguration;
 import com.google.android.accessibility.talkback.contextmenu.TalkbackMenuProcessor;
 import com.google.android.accessibility.talkback.flags.FeatureFlagReader;
 import com.google.android.accessibility.talkback.preference.ItemOrder;
@@ -83,12 +82,6 @@ public class ContextMenuFragment extends ItemListFragment {
         screen,
         R.string.pref_show_context_menu_summarize_view_setting_key,
         ImageCaptioner.supportsImageCaption(context));
-    Preference screenOverview =
-        screen.findPreference(
-            context.getString(R.string.pref_show_context_menu_summarize_view_setting_key));
-    if (screenOverview != null && GeminiConfiguration.isScreenQnaActionsEnabled(context)) {
-      screenOverview.setSummary(R.string.summary_screen_overview);
-    }
     hide(
         screen,
         R.string.pref_show_context_menu_image_caption_setting_key,

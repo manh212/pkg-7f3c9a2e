@@ -471,9 +471,6 @@ public class GestureShortcutMapping implements GestureShortcutProvider {
     HOME(R.string.shortcut_value_home, R.string.shortcut_home),
     BACK(R.string.shortcut_value_back, R.string.shortcut_back),
     OVERVIEW(R.string.shortcut_value_overview, R.string.shortcut_overview),
-    NOTIFICATIONS(R.string.shortcut_value_notifications, R.string.shortcut_notifications),
-    SYSTEM_NOTIFICATIONS(
-        R.string.shortcut_value_system_notifications, R.string.shortcut_system_notifications),
     QUICK_SETTINGS(R.string.shortcut_value_quick_settings, R.string.shortcut_quick_settings),
     SYSTEM_QUICK_SETTINGS(
         R.string.shortcut_value_system_quick_settings, R.string.shortcut_system_quick_settings),
@@ -481,8 +478,6 @@ public class GestureShortcutMapping implements GestureShortcutProvider {
     POWER_MENU(R.string.shortcut_value_power_menu, R.string.shortcut_power_menu),
     ALL_APPS(R.string.shortcut_value_all_apps, R.string.shortcut_all_apps),
     A11Y_BUTTON(R.string.shortcut_value_a11y_button, R.string.shortcut_a11y_button),
-    A11Y_BUTTON_LONG_PRESS(
-        R.string.shortcut_value_a11y_button_long_press, R.string.shortcut_a11y_button_long_press),
 
     // Reading control.
     READ_FROM_TOP(R.string.shortcut_value_read_from_top, R.string.shortcut_read_from_top),
@@ -509,16 +504,8 @@ public class GestureShortcutMapping implements GestureShortcutProvider {
         R.string.shortcut_value_show_language_options, R.string.shortcut_show_language_options),
     VOICE_PROFILES(R.string.shortcut_value_voice_profiles, R.string.shortcut_voice_profiles),
     GESTURE_PROFILES(R.string.shortcut_value_gesture_profiles, R.string.shortcut_gesture_profiles),
-    TURN_OFF_SANDFLY(R.string.shortcut_value_turn_off_sandfly, R.string.turn_off_talkback),
-    PREVIOUS_GESTURE_PROFILE(R.string.shortcut_value_previous_gesture_profile, R.string.shortcut_previous_gesture_profile),
-    NEXT_GESTURE_PROFILE(R.string.shortcut_value_next_gesture_profile, R.string.shortcut_next_gesture_profile),
     SETTINGS_PROFILES(
         R.string.shortcut_value_settings_profiles, R.string.shortcut_settings_profiles),
-    PREVIOUS_SETTINGS_PROFILE(
-        R.string.shortcut_value_previous_settings_profile,
-        R.string.shortcut_previous_settings_profile),
-    NEXT_SETTINGS_PROFILE(
-        R.string.shortcut_value_next_settings_profile, R.string.shortcut_next_settings_profile),
     PREVIOUS_VOICE_PROFILE(
         R.string.shortcut_value_previous_voice_profile, R.string.shortcut_previous_voice_profile),
     NEXT_VOICE_PROFILE(
@@ -630,8 +617,6 @@ public class GestureShortcutMapping implements GestureShortcutProvider {
         R.string.shortcut_toggle_notification_speech),
     READ_LAST_NOTIFICATION(
         R.string.shortcut_value_read_last_notification, R.string.shortcut_read_last_notification),
-    STOP_NOTIFICATION(
-        R.string.shortcut_value_stop_notification, R.string.shortcut_stop_notification),
     INCREASE_MEDIA_VOLUME(
         R.string.shortcut_value_increase_media_volume, R.string.shortcut_increase_media_volume),
     DECREASE_MEDIA_VOLUME(
@@ -649,8 +634,6 @@ public class GestureShortcutMapping implements GestureShortcutProvider {
     SPEAK_STOPWATCH_ELAPSED(
         R.string.shortcut_value_speak_stopwatch_elapsed,
         R.string.shortcut_speak_stopwatch_elapsed),
-    ADD_COUNTDOWN_ALARM(
-        R.string.shortcut_value_add_countdown_alarm, R.string.shortcut_add_countdown_alarm),
     SHOW_COUNTDOWN_ALARMS(
         R.string.shortcut_value_show_countdown_alarms, R.string.shortcut_show_countdown_alarms),
     REWIND(R.string.shortcut_value_rewind, R.string.shortcut_rewind),
@@ -664,7 +647,6 @@ public class GestureShortcutMapping implements GestureShortcutProvider {
     PRINT_NODE_TREE(R.string.shortcut_value_print_node_tree, R.string.shortcut_print_node_tree),
     SHOW_CUSTOM_ACTIONS(
         R.string.shortcut_value_show_custom_actions, R.string.shortcut_show_custom_actions),
-    TUTORIAL(R.string.shortcut_value_tutorial, R.string.shortcut_tutorial),
     CONTROL_TELLING_TIME(
         R.string.shortcut_value_control_telling_time, R.string.shortcut_control_speak_time),
     PRACTICE_GESTURE(
@@ -687,10 +669,6 @@ public class GestureShortcutMapping implements GestureShortcutProvider {
     ANNOUNCE_PHONETIC_PRONUNCIATION(
         R.string.shortcut_value_announce_phonetic_pronunciation,
         R.string.shortcut_announce_phonetic_pronunciation),
-    SPEECH_PITCH_INCREASE(
-        R.string.shortcut_value_speech_pitch_increase, R.string.shortcut_speech_pitch_increase),
-    SPEECH_PITCH_DECREASE(
-        R.string.shortcut_value_speech_pitch_decrease, R.string.shortcut_speech_pitch_decrease),
     SPEECH_RATE_INCREASE(
         R.string.shortcut_value_speech_rate_increase, R.string.shortcut_speech_rate_increase),
     SPEECH_RATE_DECREASE(
@@ -702,7 +680,31 @@ public class GestureShortcutMapping implements GestureShortcutProvider {
     CONTROL_TEXT_FORMATTING(
         R.string.shortcut_value_control_text_formatting, R.string.title_switch_text_formatting),
     DESCRIBE_TEXT_FORMATTING(
-        R.string.shortcut_value_describe_text_formatting, R.string.title_text_formatting_menu);
+        R.string.shortcut_value_describe_text_formatting, R.string.title_text_formatting_menu),
+    OPEN_LINK(R.string.shortcut_value_open_link, R.string.shortcut_open_link),
+    DIRECT_SWIPE_UP(R.string.shortcut_value_direct_swipe_up, R.string.shortcut_direct_swipe_up),
+    DIRECT_SWIPE_DOWN(
+        R.string.shortcut_value_direct_swipe_down, R.string.shortcut_direct_swipe_down),
+    DIRECT_SWIPE_LEFT(
+        R.string.shortcut_value_direct_swipe_left, R.string.shortcut_direct_swipe_left),
+    DIRECT_SWIPE_RIGHT(
+        R.string.shortcut_value_direct_swipe_right, R.string.shortcut_direct_swipe_right),
+    INCREASE_SLIDER(R.string.shortcut_value_increase_slider, R.string.shortcut_increase_slider),
+    DECREASE_SLIDER(R.string.shortcut_value_decrease_slider, R.string.shortcut_decrease_slider),
+    ADJUST_SLIDER_VALUE(R.string.shortcut_value_adjust_slider_value, R.string.shortcut_adjust_slider_value),
+    SPLIT_SCREEN(R.string.shortcut_value_split_screen, R.string.shortcut_split_screen),
+    END_CALL(R.string.shortcut_value_end_call, R.string.shortcut_end_call),
+    SPEAK_NETWORK_INFO(
+        R.string.shortcut_value_speak_network_info, R.string.shortcut_speak_network_info),
+    SPEAK_LIGHTING(R.string.shortcut_value_speak_lighting, R.string.shortcut_speak_lighting),
+    LIST_BROWSING(R.string.shortcut_value_list_browsing, R.string.shortcut_list_browsing),
+    FULL_TEXT_SELECTION(
+        R.string.shortcut_value_full_text_selection, R.string.shortcut_full_text_selection),
+    READING_MODE(R.string.shortcut_value_reading_mode, R.string.shortcut_reading_mode),
+    EDIT_NODE_ALIAS(R.string.shortcut_value_edit_node_alias, R.string.shortcut_edit_node_alias),
+    ADD_CONTENT_BLACKLIST(
+        R.string.shortcut_value_add_content_blacklist, R.string.shortcut_add_content_blacklist),
+    EDIT_DICTIONARY(R.string.shortcut_value_edit_dictionary, R.string.shortcut_edit_dictionary);
 
     @StringRes final int actionKeyResId;
     @StringRes final int actionNameResId;
@@ -1174,10 +1176,6 @@ public class GestureShortcutMapping implements GestureShortcutProvider {
 
         String keyId = getPrefKeyWithGestureSet(context.getString(gesture.keyId), index);
         String action = prefs.getString(keyId, context.getString(gesture.defaultActionId));
-        // When the debug log is on, override a gesture to dump node-tree to logs.
-        if ((gesture == TalkBackGesture.FOUR_FINGER_SINGLE_TAP) && LogUtils.isEnabled()) {
-          action = context.getString(R.string.shortcut_value_print_node_tree);
-        }
 
         GestureCollector gestureCollector;
         if (actionToGestureMap.containsKey(action)) {

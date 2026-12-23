@@ -25,9 +25,11 @@ import static com.google.android.accessibility.utils.Role.ROLE_NONE;
 import android.accessibilityservice.AccessibilityService;
 import android.annotation.SuppressLint;
 import android.annotation.TargetApi;
+import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Rect;
+import android.media.AudioManager;
 import android.os.Build;
 import android.os.Build.VERSION_CODES;
 import android.os.Looper;
@@ -354,10 +356,21 @@ public class WindowEventInterpreter implements WindowsDelegate, DisplayStateChan
   @Override
   public void onDisplayStateChanged(boolean displayOn) {
     defaultDisplayOn = displayOn;
-    if (!displayOn) {
-      // When the display turns off, we clear screen state.
+    if (!displayOn && !isInActiveCallAudioMode()) {
       clearScreenState();
     }
+  }
+
+  private boolean isInActiveCallAudioMode() {
+    if (service == null) {
+      return false;
+    }
+    AudioManager audioManager = (AudioManager) service.getSystemService(Context.AUDIO_SERVICE);
+    if (audioManager == null) {
+      return false;
+    }
+    int mode = audioManager.getMode();
+    return mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION;
   }
 
   ////////////////////////////////////////////////////////////////////////////////////////////////

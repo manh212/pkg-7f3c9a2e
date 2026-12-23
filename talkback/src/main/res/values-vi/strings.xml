@@ -1971,7 +1971,5 @@
   <string name="title_pref_group_assistants">Trợ lý</string>
   <string name="title_pref_screen_assistant">Trợ lý mô tả màn hình</string>
   <string name="title_pref_live_screen_control_assistant">Trợ lý điều khiển điện thoại</string>
-  <string name="title_pref_camera_assistant">Trợ lý camera</string>
-  <string name="open_camera_assistant">Mở trợ lý camera</string>
   <string name="typing_fast_tip_note">Để gõ được nhanh nhất có thể, hãy chọn bàn phím tiếng Việt ở trong Kho ứng dụng và chọn chế độ Telex hoặc VNI.</string>
 </resources>

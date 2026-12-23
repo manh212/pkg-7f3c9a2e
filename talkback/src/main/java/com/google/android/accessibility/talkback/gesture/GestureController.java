@@ -157,7 +157,6 @@ import com.google.android.accessibility.talkback.monitor.MonitorHistoryFragment;
 import com.google.android.accessibility.talkback.preference.TalkBackPreferencesActivity;
 import com.google.android.accessibility.talkback.selector.SelectorController.AnnounceType;
 import com.google.android.accessibility.talkback.selector.SelectorController.Setting;
-import com.google.android.accessibility.talkback.speech.VoiceProfileNames;
 import com.google.android.accessibility.talkback.status.StatusReader;
 import com.google.android.accessibility.talkback.trainingcommon.TrainingActivity;
 import com.google.android.accessibility.talkback.trainingcommon.content.TutorialGestureUses;
@@ -305,6 +304,7 @@ public class GestureController {
     listEdgeScroller.cancel();
     pullToRefresh.cancel();
     dictation.shutdown();
+    focusMonitor.stop();
     screenRecognitionController.stop();
     subtitleController.shutdown();
     com.google.android.accessibility.talkback.recognition.ScreenAssistant.stop();
@@ -318,6 +318,7 @@ public class GestureController {
   public boolean stopScreenRecognitionForPause() {
     listEdgeScroller.closeDirectionDialog();
     listEdgeScroller.cancel();
+    focusMonitor.stop();
     subtitleController.stop(false);
     com.google.android.accessibility.talkback.recognition.ScreenAssistant.stop();
     return screenRecognitionController.stopSilently();
@@ -450,7 +451,12 @@ public class GestureController {
       boolean fromCustomMenu,
       boolean doubleTap) {
     RecentUserInput.mark();
-    NotificationReader.onUserAction();
+    boolean isNotificationReadToggle =
+        action.equals(service.getString(R.string.shortcut_value_read_notifications))
+            || action.equals(service.getString(R.string.shortcut_value_read_last_notification));
+    if (!isNotificationReadToggle) {
+      NotificationReader.onUserAction();
+    }
     selectorController.applyPendingSwitch();
     Performance.getInstance().onPerformAction(eventId, action);
     TalkbackAction actionEvent = gestureShortcutMapping.getActionEvent(action);
@@ -476,8 +482,6 @@ public class GestureController {
           }
           yield sentence != null;
         }
-        case PREVIOUS_RECENT, NEXT_RECENT ->
-            edgeGestureActions.stepRecent();
       };
     } else if (menuAction != 0) {
       result = menuManager.showMenuAction(menuAction, eventId);
@@ -550,11 +554,11 @@ public class GestureController {
     } else if (action.equals(service.getString(R.string.shortcut_value_scroll_forward))) {
       result = pipeline.returnFeedback(eventId, Feedback.focusDirection(NEXT_PAGE));
     } else if (action.equals(service.getString(R.string.shortcut_value_scroll_up))) {
+      result = pipeline.returnFeedback(eventId, Feedback.focusDirection(SCROLL_UP));
+    } else if (action.equals(service.getString(R.string.shortcut_value_scroll_down))) {
       result =
           pullToRefresh.pullIfAtTop(eventId)
-              || pipeline.returnFeedback(eventId, Feedback.focusDirection(SCROLL_UP));
-    } else if (action.equals(service.getString(R.string.shortcut_value_scroll_down))) {
-      result = pipeline.returnFeedback(eventId, Feedback.focusDirection(SCROLL_DOWN));
+              || pipeline.returnFeedback(eventId, Feedback.focusDirection(SCROLL_DOWN));
     } else if (action.equals(service.getString(R.string.shortcut_value_scroll_left))) {
       result = pipeline.returnFeedback(eventId, Feedback.focusDirection(SCROLL_LEFT));
     } else if (action.equals(service.getString(R.string.shortcut_value_scroll_right))) {
@@ -594,9 +598,9 @@ public class GestureController {
                 eventId, Feedback.systemAction(GLOBAL_ACTION_KEYCODE_HEADSETHOOK));
       }
     } else if (action.equals(service.getString(R.string.shortcut_value_media_previous))) {
-      result = dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS);
+      result = MediaSeek.skip(service, /* next= */ false);
     } else if (action.equals(service.getString(R.string.shortcut_value_media_next))) {
-      result = dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT);
+      result = MediaSeek.skip(service, /* next= */ true);
     } else if (action.equals(service.getString(R.string.shortcut_value_edit_spoken_text))) {
       AccessibilityNodeInfoCompat node =
           fromCustomMenu
@@ -621,8 +625,9 @@ public class GestureController {
     } else if (action.equals(service.getString(R.string.shortcut_value_text_statistics))) {
       AccessibilityNodeInfoCompat node = getEditTextFocus();
       if (node == null) {
+        speak(service.getString(R.string.not_editable));
         result = false;
-      } else if (node.isPassword()) {
+      } else if (CopyTextUtils.isHiddenPassword(node)) {
         speak(service.getString(R.string.text_statistics_password));
         result = false;
       } else {
@@ -637,18 +642,102 @@ public class GestureController {
     } else if (action.equals(service.getString(R.string.shortcut_value_clear_all_text))) {
       AccessibilityNodeInfoCompat node = findEditorTarget();
       if (node == null || !node.isEditable()) {
+        speak(service.getString(R.string.not_editable));
         result = false;
       } else {
         result = pipeline.returnFeedback(eventId, Feedback.edit(node, CLEAR_ALL));
+        if (!result) {
+          speak("Ô nhập liệu đang trống.");
+        }
       }
     } else if (action.equals(service.getString(R.string.shortcut_value_submit_text))) {
-      result = SubmitText.submit(service, findEditorTarget());
+      AccessibilityNodeInfoCompat node = findEditorTarget();
+      result = SubmitText.submit(service, node);
+      if (!result) {
+        if (node == null || !node.isEditable()) {
+          speak(service.getString(R.string.not_editable));
+        } else if (node.isShowingHintText() || TextUtils.isEmpty(node.getText())) {
+          speak("Ô nhập liệu đang trống.");
+        } else {
+          speak("Không tìm thấy nút gửi.");
+        }
+      }
     } else if (action.equals(service.getString(R.string.shortcut_value_direct_tap))) {
       result = pipeline.returnFeedback(eventId, Feedback.focus(Feedback.Focus.Action.TOUCH_CLICK_CURRENT));
     } else if (action.equals(service.getString(R.string.shortcut_value_direct_long_press))) {
       result =
           pipeline.returnFeedback(
               eventId, Feedback.focus(Feedback.Focus.Action.DIRECT_LONG_PRESS_CURRENT));
+    } else if (action.equals(service.getString(R.string.shortcut_value_open_link))) {
+      AccessibilityNodeInfoCompat node =
+          fromCustomMenu
+              ? menuTarget
+              : accessibilityFocusMonitor.getAccessibilityFocus(/* useInputFocusIfEmpty= */ true);
+      result = ExtendedGestureActions.openLink(service, node, this::speak);
+    } else if (action.equals(service.getString(R.string.shortcut_value_direct_swipe_up))) {
+      result = ExtendedGestureActions.directSwipe(service, PdfViewSwipe.UP);
+    } else if (action.equals(service.getString(R.string.shortcut_value_direct_swipe_down))) {
+      result = ExtendedGestureActions.directSwipe(service, PdfViewSwipe.DOWN);
+    } else if (action.equals(service.getString(R.string.shortcut_value_direct_swipe_left))) {
+      result = ExtendedGestureActions.directSwipe(service, PdfViewSwipe.LEFT);
+    } else if (action.equals(service.getString(R.string.shortcut_value_direct_swipe_right))) {
+      result = ExtendedGestureActions.directSwipe(service, PdfViewSwipe.RIGHT);
+    } else if (action.equals(service.getString(R.string.shortcut_value_increase_slider))) {
+      AccessibilityNodeInfoCompat node =
+          accessibilityFocusMonitor.getAccessibilityFocus(/* useInputFocusIfEmpty= */ true);
+      result =
+          ExtendedGestureActions.adjustSlider(service, node, true, pipeline, eventId, this::speak);
+    } else if (action.equals(service.getString(R.string.shortcut_value_decrease_slider))) {
+      AccessibilityNodeInfoCompat node =
+          accessibilityFocusMonitor.getAccessibilityFocus(/* useInputFocusIfEmpty= */ true);
+      result =
+          ExtendedGestureActions.adjustSlider(service, node, false, pipeline, eventId, this::speak);
+    } else if (action.equals(service.getString(R.string.shortcut_value_adjust_slider_value))) {
+      if (service.isSliderFocused()) {
+        SliderValueDialog.show(service);
+        result = true;
+      } else {
+        speak(service.getString(R.string.extended_slider_none));
+        result = false;
+      }
+    } else if (action.equals(service.getString(R.string.shortcut_value_split_screen))) {
+      result = ExtendedGestureActions.splitScreen(pipeline, eventId);
+    } else if (action.equals(service.getString(R.string.shortcut_value_end_call))) {
+      result =
+          ExtendedGestureActions.endCall(
+              service, service.getVoiceActionMonitor().getCurrentCallState(), this::speak);
+    } else if (action.equals(service.getString(R.string.shortcut_value_speak_network_info))) {
+      result = ExtendedGestureActions.speakNetworkInfo(service, this::speak);
+    } else if (action.equals(service.getString(R.string.shortcut_value_speak_lighting))) {
+      result = ExtendedGestureActions.speakLighting(service, this::speak);
+    } else if (action.equals(service.getString(R.string.shortcut_value_list_browsing))) {
+      result = ExtendedToolDialogs.showListBrowsing(service, pipeline, eventId, this::speak);
+    } else if (action.equals(service.getString(R.string.shortcut_value_full_text_selection))) {
+      AccessibilityNodeInfoCompat node =
+          fromCustomMenu
+              ? menuTarget
+              : accessibilityFocusMonitor.getAccessibilityFocus(/* useInputFocusIfEmpty= */ true);
+      result = ExtendedToolDialogs.showFullTextSelection(service, node, this::speak);
+    } else if (action.equals(service.getString(R.string.shortcut_value_reading_mode))) {
+      result = ExtendedToolDialogs.showReadingMode(service, this::speak);
+    } else if (action.equals(service.getString(R.string.shortcut_value_edit_node_alias))) {
+      AccessibilityNodeInfoCompat node =
+          fromCustomMenu
+              ? menuTarget
+              : accessibilityFocusMonitor.getAccessibilityFocus(/* useInputFocusIfEmpty= */ false);
+      result = ExtendedToolDialogs.editNodeAlias(service, node, pipeline, this::speak);
+    } else if (action.equals(service.getString(R.string.shortcut_value_add_content_blacklist))) {
+      AccessibilityNodeInfoCompat node =
+          fromCustomMenu
+              ? menuTarget
+              : accessibilityFocusMonitor.getAccessibilityFocus(/* useInputFocusIfEmpty= */ true);
+      result = ExtendedToolDialogs.addContentBlacklist(service, node, this::speak);
+    } else if (action.equals(service.getString(R.string.shortcut_value_edit_dictionary))) {
+      AccessibilityNodeInfoCompat node =
+          fromCustomMenu
+              ? menuTarget
+              : accessibilityFocusMonitor.getAccessibilityFocus(/* useInputFocusIfEmpty= */ true);
+      result = ExtendedToolDialogs.editDictionary(service, node, this::speak);
     } else if (action.equals(service.getString(R.string.shortcut_value_take_screenshot))) {
       result = true;
       ScreenshotActions.takeFullScreenshot(
@@ -667,9 +756,14 @@ public class GestureController {
 
             @Override
             public void onSystemFallback() {
-              pipeline.returnFeedback(
-                  eventId,
-                  Feedback.systemAction(AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT));
+              boolean ok =
+                  Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                      && pipeline.returnFeedback(
+                          eventId,
+                          Feedback.systemAction(AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT));
+              if (!ok) {
+                speak(service.getString(R.string.screenshot_failed));
+              }
             }
           });
     } else if (action.equals(service.getString(R.string.shortcut_value_answer_call))) {
@@ -690,17 +784,26 @@ public class GestureController {
                     : R.string.touch_exploration_off));
       }
     } else if (action.equals(service.getString(R.string.shortcut_value_monitor_focus))) {
-      AccessibilityNodeInfoCompat node =
-          accessibilityFocusMonitor.getAccessibilityFocus(/* useInputFocusIfEmpty= */ true);
-      if (node == null) {
-        speak(service.getString(R.string.monitor_no_focus));
-        result = false;
-      } else {
-        boolean monitoring = focusMonitor.toggle(node);
-        speak(
-            service.getString(
-                monitoring ? R.string.monitor_started : R.string.monitor_stopped));
+      if (focusMonitor.isActive()) {
+        focusMonitor.stop();
+        speak(service.getString(R.string.monitor_stopped));
         result = true;
+      } else {
+        AccessibilityNodeInfoCompat node =
+            accessibilityFocusMonitor.getAccessibilityFocus(/* useInputFocusIfEmpty= */ true);
+        if (node == null) {
+          speak(service.getString(R.string.monitor_no_focus));
+          result = false;
+        } else if (CopyTextUtils.isHiddenPassword(node)) {
+          speak("Không hỗ trợ giám sát ô mật khẩu.");
+          result = false;
+        } else {
+          boolean monitoring = focusMonitor.toggle(node);
+          speak(
+              service.getString(
+                  monitoring ? R.string.monitor_started : R.string.monitor_stopped));
+          result = true;
+        }
       }
     } else if (action.equals(service.getString(R.string.shortcut_value_smart_context_add))) {
       SmartContextGestureSettingsFragment.quickAdd(service);
@@ -732,9 +835,15 @@ public class GestureController {
       result = true;
       SharedPreferences preferences = SharedPreferencesUtils.getSharedPreferences(service);
       boolean enabled = !TranslationSettings.INSTANCE.auto(preferences);
-      TranslationSettings.INSTANCE.setAuto(preferences, enabled);
-      AutomaticTranslation.update(service);
-      speak(service.getString(enabled ? R.string.auto_translate_on : R.string.auto_translate_off));
+      if (enabled
+          && !com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.allows(
+              service, "translation")) {
+        speak("Giấy phép hiện tại không có tính năng dịch văn bản.");
+      } else {
+        TranslationSettings.INSTANCE.setAuto(preferences, enabled);
+        AutomaticTranslation.update(service);
+        speak(service.getString(enabled ? R.string.auto_translate_on : R.string.auto_translate_off));
+      }
     } else if (action.equals(service.getString(R.string.shortcut_value_copy_more))) {
       AccessibilityNodeInfoCompat node =
           fromCustomMenu
@@ -801,9 +910,15 @@ public class GestureController {
 
               @Override
               public void onSystemFallback() {
-                pipeline.returnFeedback(
-                    eventId,
-                    Feedback.systemAction(AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT));
+                boolean ok =
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                        && pipeline.returnFeedback(
+                            eventId,
+                            Feedback.systemAction(
+                                AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT));
+                if (!ok) {
+                  speak(service.getString(R.string.screenshot_failed));
+                }
               }
             });
       }
@@ -847,8 +962,12 @@ public class GestureController {
     } else if (action.equals(service.getString(R.string.shortcut_value_smart_context_gesture_2))) {
       SmartContextGestures.perform(service, /* down= */ true);
     } else if (action.equals(service.getString(R.string.shortcut_value_full_screen_monitor))) {
+      boolean monitorEnabled = FullScreenMonitor.toggle(service);
+      if (!monitorEnabled) {
+        service.stopFullScreenMonitor();
+      }
       speak(service.getString(
-          FullScreenMonitor.toggle(service)
+          monitorEnabled
               ? R.string.full_screen_monitor_enabled
               : R.string.full_screen_monitor_disabled));
     } else if (action.equals(service.getString(R.string.shortcut_value_full_screen_monitor_history))) {
@@ -884,8 +1003,6 @@ public class GestureController {
             eventId,
             Feedback.requestedSpeech(service.getString(R.string.notification_no_last_notification)));
       }
-    } else if (action.equals(service.getString(R.string.shortcut_value_stop_notification))) {
-      NotificationReader.stop();
     } else if (action.equals(service.getString(R.string.shortcut_value_increase_media_volume))) {
       changeMediaVolume(eventId, /* decrease= */ false);
     } else if (action.equals(service.getString(R.string.shortcut_value_decrease_media_volume))) {
@@ -902,8 +1019,6 @@ public class GestureController {
       NotificationReader.pauseResumeStopwatch();
     } else if (action.equals(service.getString(R.string.shortcut_value_speak_stopwatch_elapsed))) {
       NotificationReader.speakStopwatchElapsed();
-    } else if (action.equals(service.getString(R.string.shortcut_value_add_countdown_alarm))) {
-      CountdownAlarmDialogs.showAdd(service, speaker, eventId);
     } else if (action.equals(service.getString(R.string.shortcut_value_show_countdown_alarms))) {
       CountdownAlarmDialogs.showRunning(service, speaker, eventId);
     } else if (action.equals(service.getString(R.string.shortcut_value_rewind))) {
@@ -934,9 +1049,7 @@ public class GestureController {
       }
     } else if (action.equals(service.getString(R.string.shortcut_value_voice_commands))
         && !com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.isInstalled(service)) {
-      result = ExtendedCommandActions.perform(
-          service, ExtendedCommandActions.ACTION_OFFLINE_SETTINGS,
-          text -> pipeline.returnFeedback(eventId, Feedback.speech(text)));
+      result = ExtendedCommandActions.openOfflineAssistantSettings(service);
     } else if (action.equals(service.getString(R.string.shortcut_value_voice_commands))) {
       result =
           pipeline.returnFeedback(
@@ -951,15 +1064,6 @@ public class GestureController {
       result =
           pipeline.returnFeedback(
               eventId, Feedback.systemAction(AccessibilityService.GLOBAL_ACTION_RECENTS));
-    } else if (action.equals(service.getString(R.string.shortcut_value_notifications))) {
-      result =
-          pipeline.returnFeedback(
-              eventId, Feedback.systemAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS));
-    } else if (action.equals(service.getString(R.string.shortcut_value_system_notifications))) {
-      result =
-          pipeline.returnFeedback(
-              eventId,
-              Feedback.systemAction(SystemActionPerformer.GLOBAL_ACTION_SYSTEM_NOTIFICATIONS));
     } else if (action.equals(service.getString(R.string.shortcut_value_quick_settings))) {
       result =
           pipeline.returnFeedback(
@@ -999,27 +1103,12 @@ public class GestureController {
       selectorController.changeVoiceProfile(eventId, /* isNext= */ false);
     } else if (action.equals(service.getString(R.string.shortcut_value_next_voice_profile))) {
       selectorController.changeVoiceProfile(eventId, /* isNext= */ true);
-    } else if (action.equals(service.getString(R.string.shortcut_value_turn_off_sandfly))) {
-      service.showDisableTalkBackDialog();
-      result = true;
     } else if (action.equals(service.getString(R.string.shortcut_value_gesture_profiles))) {
       result = menuManager.showMenu(GESTURE_PROFILE, eventId, R.string.no_gesture_profiles);
-    } else if (action.equals(service.getString(R.string.shortcut_value_previous_gesture_profile))) {
-      selectorController.changeGestureProfile(eventId, false);
-    } else if (action.equals(service.getString(R.string.shortcut_value_next_gesture_profile))) {
-      selectorController.changeGestureProfile(eventId, true);
     } else if (action.equals(service.getString(R.string.shortcut_value_settings_profiles))) {
       result = menuManager.showMenu(SETTINGS_PROFILE, eventId);
-    } else if (action.equals(service.getString(R.string.shortcut_value_previous_settings_profile))) {
-      SettingsProfiles.switchToPrevious(
-          service, said -> pipeline.returnFeedback(EVENT_ID_UNTRACKED, Feedback.speech(said)));
-    } else if (action.equals(service.getString(R.string.shortcut_value_next_settings_profile))) {
-      SettingsProfiles.switchToNext(
-          service, said -> pipeline.returnFeedback(EVENT_ID_UNTRACKED, Feedback.speech(said)));
     } else if (GestureProfiles.isAction(action)) {
       result = selectorController.selectGestureProfile(eventId, GestureProfiles.idOf(action));
-    } else if (VoiceProfileNames.isCommand(action)) {
-      result = selectorController.selectVoiceProfile(eventId, VoiceProfileNames.idOfCommand(action));
     } else if (action.equals(service.getString(R.string.shortcut_value_previous_granularity))) {
       result = pipeline.returnFeedback(eventId, Feedback.focusDirection(PREVIOUS_GRANULARITY));
     } else if (action.equals(service.getString(R.string.shortcut_value_next_granularity))) {
@@ -1122,10 +1211,6 @@ public class GestureController {
       result =
           pipeline.returnFeedback(
               eventId, Feedback.systemAction(GLOBAL_ACTION_ACCESSIBILITY_BUTTON));
-    } else if (action.equals(service.getString(R.string.shortcut_value_a11y_button_long_press))) {
-      result =
-          pipeline.returnFeedback(
-              eventId, Feedback.systemAction(GLOBAL_ACTION_ACCESSIBILITY_BUTTON_CHOOSER));
     } else if (action.equals(service.getString(R.string.shortcut_value_pause_or_resume_feedback))) {
       pipeline.returnFeedback(eventId, Feedback.speech(Feedback.Speech.Action.PAUSE_OR_RESUME));
     } else if (action.equals(service.getString(R.string.shortcut_value_start_selection_mode))) {
@@ -1158,7 +1243,7 @@ public class GestureController {
       if (node == null) {
         result = false;
       } else {
-        pipeline.returnFeedback(eventId, Feedback.edit(node, SELECT_ALL));
+        result = pipeline.returnFeedback(eventId, Feedback.edit(node, SELECT_ALL));
       }
     } else if (action.equals(service.getString(R.string.shortcut_value_correct_text))) {
       result = com.google.android.accessibility.talkback.textcorrection.TextCorrection.open(
@@ -1249,27 +1334,26 @@ public class GestureController {
               eventId,
               Feedback.part()
                   .setSpeech(Feedback.Speech.create(lastUtteranceCopyAction(fromCustomMenu))));
-    } else if (action.equals(service.getString(R.string.shortcut_value_tutorial))) {
-      pipeline.returnFeedback(eventId, Feedback.triggerIntent(Action.TRIGGER_TUTORIAL));
     } else if (action.equals(service.getString(R.string.shortcut_value_report_gesture))) {
       result = pipeline.returnFeedback(eventId, Feedback.reportGesture());
     } else if (action.equals(service.getString(R.string.shortcut_value_screen_overview))) {
+      AccessibilityNodeInfoCompat targetNode =
+          (fromCustomMenu && menuTarget != null)
+              ? menuTarget
+              : accessibilityFocusMonitor.getAccessibilityFocus(/* useInputFocusIfEmpty= */ false);
       result =
           pipeline.returnFeedback(
               EVENT_ID_UNTRACKED,
-              GeminiCommandUtils.feedbackForScreenOverview(
-                  service,
-                  accessibilityFocusMonitor.getAccessibilityFocus(
-                      /* useInputFocusIfEmpty= */ false)));
+              GeminiCommandUtils.feedbackForScreenOverview(service, targetNode));
     } else if (action.equals(service.getString(R.string.shortcut_value_describe_image))) {
+      AccessibilityNodeInfoCompat targetNode =
+          (fromCustomMenu && menuTarget != null)
+              ? menuTarget
+              : accessibilityFocusMonitor.getAccessibilityFocus(/* useInputFocusIfEmpty= */ false);
       result =
           pipeline.returnFeedback(
               EVENT_ID_UNTRACKED,
-              GeminiCommandUtils.feedbackForDescribeImage(
-                  service,
-                  accessibilityFocusMonitor.getAccessibilityFocus(
-                      /* useInputFocusIfEmpty= */ false),
-                  actorState));
+              GeminiCommandUtils.feedbackForDescribeImage(service, targetNode, actorState));
     } else if (action.equals(service.getString(R.string.shortcut_value_row_up))) {
       result =
           pipeline.returnFeedback(
@@ -1304,9 +1388,11 @@ public class GestureController {
               R.bool.pref_tell_time_default);
       analytics.onManuallyChangeSetting(
           service.getString(R.string.pref_speak_time_key), TalkBackAnalytics.TYPE_GESTURE);
+      boolean nextTellTime = !enabledTellTime;
       SharedPreferencesUtils.putBooleanPref(
-          prefs, service.getResources(), R.string.pref_speak_time_key, !enabledTellTime);
+          prefs, service.getResources(), R.string.pref_speak_time_key, nextTellTime);
       pipeline.returnFeedback(EVENT_ID_UNTRACKED, Feedback.sound(R.raw.complete));
+      speak(service.getString(nextTellTime ? R.string.speak_time_on : R.string.speak_time_off));
     } else if (FeatureFlagReader.enableAnnounceCurrentTimeAndDate(service)
         && action.equals(
             service.getString(R.string.shortcut_value_announce_current_time_and_date))) {
@@ -1391,12 +1477,16 @@ public class GestureController {
     } else if (SandflyAi.getFeatures() != null
         && SandflyAi.getFeatures().runCommand(service, action)) {
       result = true;
-    } else if (FeatureFlagReader.enableSpeechPitchKeyboard(service)
-        && action.equals(service.getString(R.string.shortcut_value_speech_pitch_decrease))) {
-      result = speechRateAndPitchActor.changeSpeechPitch(false);
-    } else if (FeatureFlagReader.enableSpeechPitchKeyboard(service)
-        && action.equals(service.getString(R.string.shortcut_value_speech_pitch_increase))) {
-      result = speechRateAndPitchActor.changeSpeechPitch(true);
+    } else if (action.equals(service.getString(R.string.shortcut_value_speech_history))) {
+      result =
+          pipeline.returnFeedback(
+              eventId, Feedback.part().setSpeech(Feedback.Speech.create(SHOW_HISTORY)));
+    } else if (action.equals(service.getString(R.string.shortcut_value_favorites))) {
+      result =
+          pipeline.returnFeedback(
+              eventId,
+              Feedback.part()
+                  .setSpeech(Feedback.Speech.create(Feedback.Speech.Action.SHOW_FAVORITES)));
     } else if (FeatureFlagReader.enableSpeechRateKeyboard(service)
         && action.equals(service.getString(R.string.shortcut_value_speech_rate_decrease))) {
       selectorController.changeSpeechRate(eventId, false);
@@ -1892,13 +1982,19 @@ public class GestureController {
     int max = audioManager.getStreamMaxVolume(stream);
     int volume = audioManager.getStreamVolume(stream);
     String volumeText;
+    Item uiItem;
     if (max <= min || (decrease && volume <= min) || (!decrease && volume >= max)) {
       volumeText =
           service.getString(
               decrease
                   ? R.string.template_volume_change_minimum
                   : R.string.template_volume_change_maximum);
+      uiItem =
+          decrease
+              ? Item.ITEM_ACCESSIBILITY_VOLUME_MINIMUM
+              : Item.ITEM_ACCESSIBILITY_VOLUME_MAXIMUM;
     } else {
+      service.prepareVolumeAdjustment(stream);
       service.ignoreSelfVolumeChange(stream);
       audioManager.adjustStreamVolume(
           stream, decrease ? AudioManager.ADJUST_LOWER : AudioManager.ADJUST_RAISE, 0);
@@ -1908,12 +2004,12 @@ public class GestureController {
               R.string.template_stream_volume_set,
               service.getString(R.string.value_stream_music),
               Math.round(100f * (volume - min) / (max - min)));
+      uiItem =
+          decrease
+              ? Item.ITEM_ACCESSIBILITY_VOLUME_DECREASE
+              : Item.ITEM_ACCESSIBILITY_VOLUME_INCREASE;
     }
-    announceChangedVolume(
-        eventId,
-        volumeText,
-        decrease ? Item.ITEM_ACCESSIBILITY_VOLUME_DECREASE : Item.ITEM_ACCESSIBILITY_VOLUME_INCREASE,
-        announce);
+    announceChangedVolume(eventId, volumeText, uiItem, announce);
   }
 
   private void refreshVolumeChangedListener(EventId eventId, boolean announce) {

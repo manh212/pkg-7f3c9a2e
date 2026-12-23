@@ -1,4 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <string name="forum_title" translatable="false">Diễn đàn cộng đồng</string>
+  <string name="forum_back" translatable="false">Quay lại</string>
+  <string name="forum_tab_topics" translatable="false">Chủ đề</string>
+  <string name="forum_tab_notices" translatable="false">Thông báo</string>
+  <string name="forum_tab_notices_count" translatable="false">Thông báo (%1$d)</string>
+  <string name="forum_tab_profile" translatable="false">Cá nhân</string>
+  <string name="forum_sort_activity" translatable="false">Mới hoạt động</string>
+  <string name="forum_sort_newest" translatable="false">Mới đăng</string>
+  <string name="forum_sort_title" translatable="false">Tiêu đề A đến Z</string>
+  <string name="forum_comments_heading" translatable="false">Bình luận (%1$d)</string>
+  <string name="forum_search_hint" translatable="false">Tìm theo tiêu đề hoặc tác giả</string>
 </resources>

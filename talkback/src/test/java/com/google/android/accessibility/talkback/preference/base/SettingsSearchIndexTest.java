@@ -158,7 +158,7 @@ public class SettingsSearchIndexTest {
         && entry.fragment.endsWith("SoundThemesFragment")));
     assertTrue(entries.stream().anyMatch(entry -> entry.title.equals(
         context.getString(R.string.title_pref_audio_ducking_percent))
-        && entry.fragment.endsWith("SoundAndVibrationFragment")));
+        && entry.fragment.endsWith("SoundDuckingFragment")));
   }
 
   @Test

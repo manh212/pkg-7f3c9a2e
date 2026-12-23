@@ -423,6 +423,8 @@ class OrganizedSettingsTest {
     val links = listOf(
       "pref_sound_feedback_screen" to
         "com.google.android.accessibility.talkback.preference.base.SoundFeedbackFragment",
+      "pref_sound_ducking_screen" to
+        "com.google.android.accessibility.talkback.preference.base.SoundDuckingFragment",
       "pref_sound_output_screen" to
         "com.google.android.accessibility.talkback.preference.base.SoundOutputFragment",
       "pref_sound_themes" to
@@ -440,9 +442,11 @@ class OrganizedSettingsTest {
         "com.google.android.accessibility.talkback.preference.base.SoundVibrationFragment",
         landing.findPreference<Preference>("pref_sound_vibration_screen")?.fragment)
     }
-    assertTrue(landing.findPreference<Preference>(activity.getString(R.string.pref_use_audio_focus_key)) is TwoStatePreference)
-    assertTrue(landing.findPreference<Preference>("pref_audio_ducking_percent") is androidx.preference.SeekBarPreference)
-    val proximity = landing.findPreference<Preference>(activity.getString(R.string.pref_proximity_key))
+    val ducking = SoundDuckingFragment()
+    open(ducking)
+    assertTrue(ducking.findPreference<Preference>(activity.getString(R.string.pref_use_audio_focus_key)) is TwoStatePreference)
+    assertTrue(ducking.findPreference<Preference>("pref_audio_ducking_percent") is androidx.preference.SeekBarPreference)
+    val proximity = ducking.findPreference<Preference>(activity.getString(R.string.pref_proximity_key))
     if (FeatureSupport.supportProximitySensor(activity)) {
       assertTrue(proximity is TwoStatePreference)
     } else {
@@ -461,39 +465,6 @@ class OrganizedSettingsTest {
       calls.findPreference<CommandSwitchPreference>("pref_speakerphone_away_from_ear") != null)
   }
 
-  @Test
-  fun volumeKeyScreensLinkToPerKeySubScreensAndEachNewAssignmentStartsEmpty() {
-    val volume = com.google.android.accessibility.talkback.volume.VolumeKeySettingsFragment()
-    open(volume)
-    assertEquals(
-      "com.google.android.accessibility.talkback.volume.VolumeKeyUpSettingsFragment",
-      volume.findPreference<Preference>("pref_volume_up_screen")?.fragment)
-    assertEquals(
-      "com.google.android.accessibility.talkback.volume.VolumeKeyDownSettingsFragment",
-      volume.findPreference<Preference>("pref_volume_down_screen")?.fragment)
-    assertEquals(
-      "com.google.android.accessibility.talkback.volume.VolumeKeyBothSettingsFragment",
-      volume.findPreference<Preference>("pref_volume_both_screen")?.fragment)
-    assertEquals(null, volume.findPreference<Preference>("pref_volume_keys_multi_enabled"))
-    prefs.edit().putBoolean("pref_volume_keys_managed", true).commit()
-    val both = com.google.android.accessibility.talkback.volume.VolumeKeyBothSettingsFragment()
-    open(both)
-    assertEquals("TOGGLE_TOUCH_EXPLORATION",
-      both.findPreference<GestureListPreference>("pref_volume_both_action")!!.currentValue)
-    for ((fragment, direction) in listOf(
-      com.google.android.accessibility.talkback.volume.VolumeKeyUpSettingsFragment() to "up",
-      com.google.android.accessibility.talkback.volume.VolumeKeyDownSettingsFragment() to "down")) {
-      open(fragment)
-      for (suffix in listOf("", "_locked", "_screen_off")) {
-        for (count in 2..4) {
-          val row = fragment.findPreference<GestureListPreference>(
-            "pref_volume_${direction}_${count}_press${suffix}_action")!!
-          assertEquals("UNASSIGNED", row.currentValue)
-          assertTrue(row.isEnabled)
-        }
-      }
-    }
-  }
   @Test
   fun backtalkDefaultProfilePageEditsTheTextToSpeechSettings() {
     val fragment = VoiceProfileFragment().apply {

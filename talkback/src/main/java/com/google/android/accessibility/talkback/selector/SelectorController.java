@@ -77,6 +77,7 @@ import androidx.annotation.StringRes;
 import androidx.annotation.VisibleForTesting;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.accessibility.talkback.ActorState;
+import com.google.android.accessibility.talkback.actor.SpeechRateAndPitchActor;
 import com.google.android.accessibility.talkback.Feedback;
 import com.google.android.accessibility.talkback.Feedback.Speech;
 import com.google.android.accessibility.talkback.Feedback.SpeechRate.Action;
@@ -1981,9 +1982,6 @@ public class SelectorController implements UserInputEventListener {
     for (String itemId : group.items) {
       Setting setting = SelectorGroupManager.settingForItem(context, itemId);
       if (setting != null) {
-        if (NavigationMode.isModeTwo(context) && setting == ACTIONS) {
-          continue;
-        }
         if (!hiddenSettings.contains(setting) && allowedSetting(setting, node)) {
           availableItems.add(itemId);
         }
@@ -1999,6 +1997,19 @@ public class SelectorController implements UserInputEventListener {
         if (CustomReadingControls.find(prefs, SelectorGroupManager.customId(itemId)) != null) {
           availableItems.add(itemId);
         }
+      }
+    }
+    if (NavigationMode.isModeTwo(context)
+        && !hiddenSettings.contains(ACTIONS)
+        && allowedSetting(ACTIONS, node)) {
+      String actionsId = SelectorGroupManager.itemId(context, ACTIONS);
+      availableItems.remove(actionsId);
+      String defaultId = SelectorGroupManager.itemId(context, Setting.GRANULARITY_DEFAULT);
+      int defaultIdx = availableItems.indexOf(defaultId);
+      if (defaultIdx > 0) {
+        availableItems.add(defaultIdx, actionsId);
+      } else {
+        availableItems.add(actionsId);
       }
     }
     return availableItems;
@@ -2046,9 +2057,6 @@ public class SelectorController implements UserInputEventListener {
       boolean userInitiated) {
     Setting setting = SelectorGroupManager.settingForItem(context, itemId);
     if (setting != null) {
-      if (NavigationMode.isModeTwo(context) && setting == ACTIONS) {
-        return false;
-      }
       smartContextAutomaticallySelected = false;
       smartContextSuspendedByElementSetting = false;
       settingToRestore = null;
@@ -2439,9 +2447,7 @@ public class SelectorController implements UserInputEventListener {
     }
     List<String> items = new ArrayList<>();
     for (Setting setting : getFilteredSettings()) {
-      if (!(NavigationMode.isModeTwo(context) && setting == ACTIONS)) {
-        items.add(SelectorGroupManager.itemId(context, setting));
-      }
+      items.add(SelectorGroupManager.itemId(context, setting));
     }
     for (ScriptReadingControl control : Scripts.readingControls()) {
       items.add("script:" + control.getKey());
@@ -2510,9 +2516,7 @@ public class SelectorController implements UserInputEventListener {
       suppressSmartContextForCurrentWindow();
     }
     applyPendingSwitch();
-    if (setting == null
-        || (NavigationMode.isModeTwo(context) && setting == ACTIONS)
-        || !allowedSetting(setting)) {
+    if (setting == null || !allowedSetting(setting)) {
       return false;
     }
 
@@ -2704,7 +2708,6 @@ public class SelectorController implements UserInputEventListener {
       for (String itemId : SelectorGroupManager.currentGroupItems(context)) {
         Setting setting = SelectorGroupManager.settingForItem(context, itemId);
         if (setting != null
-            && !(NavigationMode.isModeTwo(context) && setting == ACTIONS)
             && !hiddenSettings.contains(setting)
             && allowedSetting(setting, node)) {
           filteredSettingsBuilder.add(setting);
@@ -2935,10 +2938,6 @@ public class SelectorController implements UserInputEventListener {
       return;
     }
     Setting currentSetting = getCurrentSetting(context, prefs);
-    if (NavigationMode.isModeTwo(context) && currentSetting == ACTIONS) {
-      setCurrentSetting(EVENT_ID_UNTRACKED, Setting.GRANULARITY_DEFAULT, AnnounceType.SILENCE, false);
-      currentSetting = Setting.GRANULARITY_DEFAULT;
-    }
     if (isContextualSetting(currentSetting)
         && currentSetting != Setting.SMART_CONTEXT_GESTURES
         && !accessibilityFocusMonitor.hasAccessibilityFocus(/* useInputFocusIfEmpty= */ false)) {
@@ -3051,7 +3050,11 @@ public class SelectorController implements UserInputEventListener {
         return;
       }
       case CHANGE_BRIGHTNESS -> {
-        changeBrightness(eventId, /* increase= */ NavigationMode.isModeTwo(context) ? isNext : !isNext);
+        boolean increase =
+            adjustingByCommand
+                ? isNext
+                : (NavigationMode.isModeTwo(context) ? isNext : !isNext);
+        changeBrightness(eventId, /* increase= */ increase);
         return;
       }
       case CHANGE_LIFT_TO_ACTIVATE -> {
@@ -3147,9 +3150,7 @@ public class SelectorController implements UserInputEventListener {
         return;
       }
       case ACTIONS -> {
-        if (!NavigationMode.isModeTwo(context)) {
-          changeAction(eventId, isNext);
-        }
+        changeAction(eventId, isNext);
         return;
       }
       case ADJUSTABLE_WIDGET -> {
@@ -3398,6 +3399,35 @@ public class SelectorController implements UserInputEventListener {
     showQuickMenuActionOverlay(eventId, displayText);
   }
 
+  public boolean changeSpeechPitch(
+      EventId eventId, boolean isIncrease, SpeechRateAndPitchActor speechRateAndPitchActor) {
+    boolean changed = speechRateAndPitchActor.changeSpeechPitch(isIncrease);
+    String feedbackString;
+    if (changed) {
+      feedbackString =
+          context.getString(
+              isIncrease ? R.string.speech_pitch_increase : R.string.speech_pitch_decrease);
+    } else {
+      feedbackString =
+          context.getString(
+              isIncrease ? R.string.speech_pitch_maximum : R.string.speech_pitch_minimum);
+    }
+    pipeline.returnFeedback(
+        eventId,
+        Feedback.speech(
+            feedbackString,
+            SpeakOptions.create()
+                .setQueueMode(SpeechController.QUEUE_MODE_INTERRUPT)
+                .setFlags(FeedbackItem.FLAG_NO_HISTORY | FeedbackItem.FLAG_FORCE_FEEDBACK_ALL)));
+    if (!actorState.getDimScreen().isDimmingEnabled()) {
+      pipeline.returnFeedback(
+          eventId,
+          Feedback.showSelectorUI(
+              SELECTOR_ITEM_ACTION_OVERLAY, feedbackString, /* showIcon= */ false));
+    }
+    return changed;
+  }
+
   /**
    * Moves to the item below or above the focused one, past the other items of its row, and scrolls
    * the list when there is none on screen. Used by the Vertical navigation reading control and the
@@ -3448,10 +3478,14 @@ public class SelectorController implements UserInputEventListener {
     List<String> engines =
         FailoverTextToSpeech.getInstalledTtsEngines(context.getPackageManager());
     if (engines.size() <= 1) {
-      announceSetting(
-          eventId,
-          context.getString(R.string.title_selector_switch_tts_engine),
-          getSelectSettingGestures());
+      String displayText =
+          engines.size() == 1
+              ? context.getString(R.string.title_selector_switch_tts_engine)
+                  + ": "
+                  + FailoverTextToSpeech.getEngineDisplayName(context, engines.get(0))
+              : context.getString(R.string.title_selector_switch_tts_engine);
+      announceSetting(eventId, displayText, getSelectSettingGestures());
+      showQuickMenuActionOverlay(eventId, displayText);
       return;
     }
 
@@ -3493,28 +3527,6 @@ public class SelectorController implements UserInputEventListener {
     String displayText = VoiceProfileNames.nameOf(context, prefs, nextId);
     announceSetting(eventId, displayText, hint);
     showQuickMenuActionOverlay(eventId, displayText);
-  }
-
-  /**
-   * Changes to the voice profile {@code id}, or Meridian default's for "", and says its name.
-   * Says the profile was deleted when it no longer exists. Returns false then.
-   */
-  public boolean selectVoiceProfile(EventId eventId, String id) {
-    if (!id.isEmpty() && !VoiceProfiles.ids(prefs).contains(id)) {
-      String displayText = context.getString(R.string.voice_profile_command_deleted);
-      announceSetting(eventId, displayText, /* hint= */ null);
-      showQuickMenuActionOverlay(eventId, displayText);
-      return false;
-    }
-    prefs.edit().putString(VoiceProfiles.PREF_ACTIVE, id).apply();
-    String displayText = VoiceProfileNames.nameOf(context, prefs, id);
-    announceSetting(eventId, displayText, /* hint= */ null);
-    showQuickMenuActionOverlay(eventId, displayText);
-    return true;
-  }
-
-  public void changeGestureProfile(EventId eventId, boolean isNext) {
-    changeGestureProfile(eventId, isNext, /* hint= */ null);
   }
 
   private void changeGestureProfile(EventId eventId, boolean isNext, @Nullable String hint) {

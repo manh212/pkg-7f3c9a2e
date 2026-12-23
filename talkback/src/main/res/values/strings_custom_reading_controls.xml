@@ -26,7 +26,6 @@
     <string translatable="false" name="command_rc_screen_search">Kết quả tìm kiếm trên màn hình</string>
     <string translatable="false" name="command_rc_adjustable_widget">Thanh trượt (tiện ích điều chỉnh)</string>
     <string translatable="false" name="command_rc_page_scroll">Trang (cuộn tuần tự)</string>
-    <string translatable="false" name="command_rc_brightness">Độ sáng màn hình</string>
     <string translatable="false" name="command_rc_lift_to_activate">Nhấc ngón tay để kích hoạt</string>
     <string translatable="false" name="command_rc_wrap_around">Cuộn vòng</string>
     <string translatable="false" name="command_rc_tts_engine">Bộ máy giọng đọc</string>

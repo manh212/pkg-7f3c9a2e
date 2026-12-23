@@ -203,8 +203,51 @@ public class FocusProcessorForLogicalNavigation {
   // Whether the previous navigation action reaches the edge of the window, reset the value after
   // successfully finding the focus.
   private boolean reachEdge = false;
+  private int confirmedEdgeWindowId = AccessibilityWindowInfoUtils.WINDOW_ID_NONE;
+  private int confirmedEdgeDirection = TraversalStrategy.SEARCH_FOCUS_UNKNOWN;
+  private long confirmedEdgeRevision = -1L;
+  private @Nullable AccessibilityNodeInfoCompat confirmedEdgePivot;
+
+  private void clearConfirmedEdge() {
+    confirmedEdgeWindowId = AccessibilityWindowInfoUtils.WINDOW_ID_NONE;
+    confirmedEdgeDirection = TraversalStrategy.SEARCH_FOCUS_UNKNOWN;
+    confirmedEdgeRevision = -1L;
+    confirmedEdgePivot = null;
+  }
+
+  private void rememberConfirmedEdge(
+      @Nullable AccessibilityNodeInfoCompat pivot, int searchDirection) {
+    if (pivot == null) {
+      clearConfirmedEdge();
+      return;
+    }
+    int windowId = pivot.getWindowId();
+    if (windowId == AccessibilityWindowInfoUtils.WINDOW_ID_NONE) {
+      clearConfirmedEdge();
+      return;
+    }
+    confirmedEdgeWindowId = windowId;
+    confirmedEdgeDirection = searchDirection;
+    confirmedEdgeRevision = TraversalTreeCache.revision();
+    confirmedEdgePivot = pivot;
+  }
+
+  private boolean isConfirmedEdge(
+      @Nullable AccessibilityNodeInfoCompat pivot, int searchDirection) {
+    if (!reachEdge || pivot == null) {
+      return false;
+    }
+    int windowId = pivot.getWindowId();
+    return windowId != AccessibilityWindowInfoUtils.WINDOW_ID_NONE
+        && windowId == confirmedEdgeWindowId
+        && searchDirection == confirmedEdgeDirection
+        && TraversalTreeCache.revision() == confirmedEdgeRevision
+        && !TraversalTreeCache.hasChangedSinceBuild(windowId)
+        && pivot.equals(confirmedEdgePivot);
+  }
 
   private static boolean wrapAround = true;
+  private static final int MAX_WRAP_SCROLL_STEPS = 25;
   private static boolean autoSwitchPage = false;
 
   /** The last node that was scrolled while navigating with native macro granularity. */
@@ -1521,6 +1564,21 @@ public class FocusProcessorForLogicalNavigation {
       return null;
     }
     AccessibilityNodeInfoCompat lastNode = lastFocusedNode();
+    if (com.google.android.accessibility.talkback.focusmanagement.HomeScreenPages.isHomePackage(
+        service, root.getPackageName())) {
+      // On the home screen, turning a page removes the previous page's focused icon.
+      // Avoid pivoting to old-page screen coordinates (which can land near the bottom of
+      // the new page); only reuse lastNode if it is still visible on the current page.
+      if (lastNode != null
+          && lastNode.refresh()
+          && lastNode.isVisibleToUser()
+          && lastNode.getWindowId() == windowId
+          && AccessibilityNodeInfoUtils.shouldFocusNode(lastNode)) {
+        LogUtils.i(TAG, "No focus to move from; going on from the place of the last navigation.");
+        return lastNode;
+      }
+      return null;
+    }
     AccessibilityNodeInfoCompat nearest =
         TraversalTreeCache.pivotAfterRemoval(root, goesForward(navigationAction), lastNode);
     if (nearest == null || !nearest.refresh()) {
@@ -1883,10 +1941,14 @@ public class FocusProcessorForLogicalNavigation {
         // that case the node will be found via BFS traversal.
         if (navigationAction.actionType == NavigationAction.SCROLL_LEFT
             || navigationAction.actionType == NavigationAction.SCROLL_RIGHT) {
-          return performPageOrScrollAction(navigationAction, pageOrScrollNode, eventId);
+          if (performPageOrScrollAction(navigationAction, pageOrScrollNode, eventId)) {
+            return true;
+          }
         }
       } else {
-        return performPageOrScrollAction(navigationAction, pageOrScrollNode, eventId);
+        if (performPageOrScrollAction(navigationAction, pageOrScrollNode, eventId)) {
+          return true;
+        }
       }
     }
 
@@ -1901,11 +1963,49 @@ public class FocusProcessorForLogicalNavigation {
       nodeFromBfs = searchScrollableNodeFromBfs(rootNode, navigationAction, false);
     }
 
-    if (nodeFromBfs != null) {
-      return performPageOrScrollAction(navigationAction, nodeFromBfs, eventId);
+    if (nodeFromBfs != null && performPageOrScrollAction(navigationAction, nodeFromBfs, eventId)) {
+      return true;
     }
 
-    return swipePdfView(pivot, navigationAction);
+    if (swipePdfView(pivot, navigationAction)) {
+      return true;
+    }
+    return swipeWindowFallback(pivot, rootNode, navigationAction);
+  }
+
+  private boolean swipeWindowFallback(
+      AccessibilityNodeInfoCompat pivot,
+      @Nullable AccessibilityNodeInfoCompat rootNode,
+      NavigationAction navigationAction) {
+    if (navigationAction.actionType != NavigationAction.SCROLL_UP
+        && navigationAction.actionType != NavigationAction.SCROLL_DOWN
+        && navigationAction.actionType != NavigationAction.SCROLL_LEFT
+        && navigationAction.actionType != NavigationAction.SCROLL_RIGHT) {
+      return false;
+    }
+    int direction = pdfSwipeDirection(navigationAction.actionType);
+    if (direction < 0) {
+      return false;
+    }
+    AccessibilityWindowInfo window = AccessibilityNodeInfoUtils.getWindow(pivot.unwrap());
+    if (window != null && window.getType() == AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
+      return false;
+    }
+    DisplayMetrics metrics = service.getResources().getDisplayMetrics();
+    Rect screen = new Rect(0, 0, metrics.widthPixels, metrics.heightPixels);
+    Rect bounds = new Rect();
+    if (rootNode != null) {
+      rootNode.getBoundsInScreen(bounds);
+    }
+    if (bounds.isEmpty()) {
+      bounds.set(screen);
+    }
+    float[] line = PdfViewSwipe.swipeLine(bounds, screen, direction);
+    if (line == null || !PdfViewSwipe.send(service, line)) {
+      return false;
+    }
+    LogUtils.d(TAG, "Nothing to scroll for %s, swiping window fallback %s.", navigationAction, bounds);
+    return true;
   }
 
   /**
@@ -2694,23 +2794,50 @@ public class FocusProcessorForLogicalNavigation {
 
   private @Nullable LocalTraversalOrder currentLocalOrder;
   private boolean readingWindowAgain;
+  private boolean forceRereadRootOnRetry;
+  private boolean skipScrollAtEdgeOnRetry;
 
   private boolean retryWithFreshOrder(
       AccessibilityNodeInfoCompat pivot, boolean ignoreDescendantsOfPivot,
       NavigationAction navigationAction, boolean htmlActionFailed, EventId eventId) {
+    return retryWithFreshOrder(
+        pivot,
+        ignoreDescendantsOfPivot,
+        navigationAction,
+        htmlActionFailed,
+        eventId,
+        /* forceReread= */ true,
+        /* skipScrollCheck= */ false);
+  }
+
+  private boolean retryWithFreshOrder(
+      AccessibilityNodeInfoCompat pivot,
+      boolean ignoreDescendantsOfPivot,
+      NavigationAction navigationAction,
+      boolean htmlActionFailed,
+      EventId eventId,
+      boolean forceReread,
+      boolean skipScrollCheck) {
     if (readingWindowAgain) return false;
-    if (BuildVersionUtils.isAtLeastU()) {
-      AccessibilityNodeInfoCompat root = AsyncTraversalOrder.readWindowRoot(service, pivot.getWindowId());
-      if (root != null) service.clearCachedSubtree(root.unwrap());
+    if (forceReread) {
+      if (BuildVersionUtils.isAtLeastU()) {
+        AccessibilityNodeInfoCompat root =
+            AsyncTraversalOrder.readWindowRoot(service, pivot.getWindowId());
+        if (root != null) service.clearCachedSubtree(root.unwrap());
+      }
+      TraversalTreeCache.clear("reread at edge");
+      pivot.refresh();
     }
-    TraversalTreeCache.clear("reread at edge");
-    pivot.refresh();
     readingWindowAgain = true;
+    forceRereadRootOnRetry = forceReread;
+    skipScrollAtEdgeOnRetry = skipScrollCheck;
     try {
       return navigateWithTraversalOrder(
           pivot, ignoreDescendantsOfPivot, navigationAction, htmlActionFailed, eventId);
     } finally {
       readingWindowAgain = false;
+      forceRereadRootOnRetry = false;
+      skipScrollAtEdgeOnRetry = false;
     }
   }
 
@@ -2757,11 +2884,23 @@ public class FocusProcessorForLogicalNavigation {
       htmlActionFailed = true;
     }
 
+    boolean confirmedEdge =
+        !readingWindowAgain
+            && !ignoreDescendantsOfPivot
+            && isMoveToNextOrPreviousItem(navigationAction)
+            && !WebInterfaceUtils.supportsWebActions(pivot)
+            && isConfirmedEdge(pivot, searchDirection);
+    if (confirmedEdge && !wrapAround) {
+      announceNativeElement(logicalDirection, navigationAction.targetType, eventId);
+      LogUtils.v(TAG, "Fast-path confirmed edge in direction=" + searchDirection);
+      return false;
+    }
+
     // Asking the window for its root waits for the app on every swipe, so take the root of the
     // saved reading order when that holds the pivot.
     long[] rootWork = Performance.getInstance().beginNavigationWork();
     AccessibilityNodeInfoCompat cachedRoot = TraversalTreeCache.rootFor(pivot);
-    AccessibilityNodeInfoCompat rootNode = readingWindowAgain
+    AccessibilityNodeInfoCompat rootNode = (readingWindowAgain && forceRereadRootOnRetry)
         ? AsyncTraversalOrder.readWindowRoot(service, pivot.getWindowId())
         : cachedRoot != null ? cachedRoot : AccessibilityNodeInfoUtils.getRoot(pivot);
     Performance.getInstance().endNavigationWork(eventId, "root", rootWork);
@@ -2948,7 +3087,7 @@ public class FocusProcessorForLogicalNavigation {
             ? new TraversalStrategyUtils.EdgeSearch(
                 Filter.node(node -> isWebViewToEnter(node, navigationAction)))
             : null;
-    if (!revealingOffscreen) {
+    if (!revealingOffscreen && !skipScrollAtEdgeOnRetry && !confirmedEdge) {
       @RevealResult
       int scroll = scrollAtEdge(
           pivot,
@@ -3045,10 +3184,18 @@ public class FocusProcessorForLogicalNavigation {
     if (navigationResult.isEmpty() && !readingWindowAgain && !ignoreDescendantsOfPivot
         && isMoveToNextOrPreviousItem(navigationAction)
         && !WebInterfaceUtils.supportsWebActions(pivot)
+        && !confirmedEdge
         && (traversalStrategy instanceof LocalTraversalOrder
             || TraversalTreeCache.hasChangedSinceBuild(rootNode.getWindowId()))) {
+      boolean windowChanged = TraversalTreeCache.hasChangedSinceBuild(rootNode.getWindowId());
       return retryWithFreshOrder(
-          pivot, ignoreDescendantsOfPivot, navigationAction, htmlActionFailed, eventId);
+          pivot,
+          ignoreDescendantsOfPivot,
+          navigationAction,
+          htmlActionFailed,
+          eventId,
+          /* forceReread= */ windowChanged,
+          /* skipScrollCheck= */ !windowChanged && !revealingOffscreen);
     }
 
     if (scrollAfterFindTarget(
@@ -3079,7 +3226,7 @@ public class FocusProcessorForLogicalNavigation {
     // Try to wrap around inside current window if reaching the edge.
     if (reachEdge && navigationAction.shouldWrap && wrapAround && navigationResult.isEmpty()) {
       navigationResult =
-          findTargetForWrapAround(rootNode, navigationAction, traversalStrategy, eventId);
+          findTargetForWrapAround(rootNode, pivot, navigationAction, traversalStrategy, eventId);
       if (navigationResult.shouldSkipNavigation()) {
         if (navigationResult.isWebElement()) {
           reachEdge = false;
@@ -3107,6 +3254,18 @@ public class FocusProcessorForLogicalNavigation {
     }
 
     AccessibilityNodeInfoCompat target = navigationResult.getNode();
+
+    if (target != null
+        && target.equals(pivot)
+        && !readingWindowAgain
+        && navigationResult.getLinkIndex() < 0
+        && isMoveToNextOrPreviousItem(navigationAction)
+        && (usedSavedTree
+            || traversalStrategy instanceof LocalTraversalOrder
+            || TraversalTreeCache.hasChangedSinceBuild(rootNode.getWindowId()))) {
+      return retryWithFreshOrder(
+          pivot, ignoreDescendantsOfPivot, navigationAction, htmlActionFailed, eventId);
+    }
 
     // Recognised screen elements anchored to the target come between it and the pivot, and a view
     // they cover is passed over for its elements.
@@ -3138,7 +3297,8 @@ public class FocusProcessorForLogicalNavigation {
             && navigationAction.actionType == NavigationAction.DIRECTIONAL_NAVIGATION
             && navigationAction.targetType == NavigationTarget.TARGET_DEFAULT
             && target.isVisibleToUser()
-            && !hasTextOffScreen(target);
+            && !hasTextOffScreen(target)
+            && isFullyInsideScrollableViewport(target);
 
     if ((target != null) && navigationAction.shouldScroll && !focusBeforeEnsureOnScreen) {
       boolean scrolled =
@@ -3182,11 +3342,10 @@ public class FocusProcessorForLogicalNavigation {
                 /* linkIndex= */ -1,
                 columnWrap(pivot, target, navigationAction, logicalDirection),
                 eventId);
-        if (!focused && usedSavedTree) {
-          // The app might have removed the target before its change event reached us, so try
-          // again with a new tree.
-          TraversalTreeCache.clear("focus failed");
-          return navigateToDefaultOrMacroGranularityTarget(
+        if (!focused
+            && !readingWindowAgain
+            && (usedSavedTree || traversalStrategy instanceof LocalTraversalOrder)) {
+          return retryWithFreshOrder(
               pivot, ignoreDescendantsOfPivot, navigationAction, htmlActionFailed, eventId);
         }
         if (focused && focusBeforeEnsureOnScreen) {
@@ -3199,6 +3358,33 @@ public class FocusProcessorForLogicalNavigation {
     // No target found.
     announceNativeElement(logicalDirection, navigationAction.targetType, eventId);
     return false;
+  }
+
+  private static boolean isFullyInsideScrollableViewport(AccessibilityNodeInfoCompat target) {
+    AccessibilityNodeInfoCompat scrollable =
+        AccessibilityNodeInfoUtils.getMatchingAncestor(
+            target,
+            new Filter<AccessibilityNodeInfoCompat>() {
+              @Override
+              public boolean accept(AccessibilityNodeInfoCompat node) {
+                return node != null
+                    && node.isVisibleToUser()
+                    && Role.getRole(node) != Role.ROLE_SEEK_CONTROL
+                    && !WebInterfaceUtils.supportsWebActions(node)
+                    && AccessibilityNodeInfoUtils.isScrollable(node);
+              }
+            });
+    if (scrollable == null) {
+      return true;
+    }
+    Rect targetBounds = new Rect();
+    Rect scrollableBounds = new Rect();
+    target.getBoundsInScreen(targetBounds);
+    scrollable.getBoundsInScreen(scrollableBounds);
+    if (targetBounds.isEmpty() || scrollableBounds.isEmpty()) {
+      return false;
+    }
+    return scrollableBounds.contains(targetBounds);
   }
 
   /** Most descendants of a swipe's target that {@link #hasTextOffScreen} looks at. */
@@ -3770,6 +3956,7 @@ public class FocusProcessorForLogicalNavigation {
             || needPauseWhenTraverseAcrossWindow(
                 windowTraversal, isScreenRtl, currentWindow, searchDirection, windowFilter))) {
       reachEdge = true;
+      rememberConfirmedEdge(pivot, searchDirection);
       announceNativeElement(logicalDirection, navigationAction.targetType, eventId);
       LogUtils.v(TAG, "Reach edge before searchTargetInNextOrPreviousWindow in:" + currentWindow);
       return NavigationResult.create(NavigationResult.Type.REACH_EDGE);
@@ -3804,6 +3991,7 @@ public class FocusProcessorForLogicalNavigation {
                 composeNodeFilter(navigationAction.targetType, speakingNodesCache));
         if (reachEdgeBeforeSearch != reachEdge) {
           // Skip one swipe if reaching edge while searching windows in loop.
+          rememberConfirmedEdge(pivot, searchDirection);
           announceNativeElement(logicalDirection, navigationAction.targetType, eventId);
           return NavigationResult.create(NavigationResult.Type.REACH_EDGE);
         }
@@ -3818,6 +4006,7 @@ public class FocusProcessorForLogicalNavigation {
    */
   private NavigationResult findTargetForWrapAround(
       AccessibilityNodeInfoCompat root,
+      AccessibilityNodeInfoCompat pivot,
       NavigationAction navigationAction,
       TraversalStrategy traversalStrategy,
       EventId eventId) {
@@ -3835,8 +4024,261 @@ public class FocusProcessorForLogicalNavigation {
     AccessibilityNodeInfoCompat middlePivot =
         TraversalStrategyUtils.findFirstFocusInNodeTree(
             traversalStrategy, root, navigationAction.searchDirection, nodeFilterOrWebView);
+    if (middlePivot != null
+        && !isWebViewToEnter(middlePivot, navigationAction)
+        && startWrapAroundScroll(middlePivot, pivot, navigationAction, eventId)) {
+      return NavigationResult.create(NavigationResult.Type.EXISTING_FOCUS);
+    }
     return findTargetFromMiddlePivot(
         middlePivot, navigationAction, nodeFilter, traversalStrategy, eventId);
+  }
+
+  private boolean startWrapAroundScroll(
+      AccessibilityNodeInfoCompat candidate,
+      AccessibilityNodeInfoCompat pivot,
+      NavigationAction navigationAction,
+      EventId eventId) {
+    @TraversalStrategy.SearchDirection
+    int logicalDirection =
+        TraversalStrategyUtils.getLogicalDirection(
+            navigationAction.searchDirection, WindowUtils.isScreenLayoutRTL(service));
+    if (logicalDirection != SEARCH_FOCUS_FORWARD && logicalDirection != SEARCH_FOCUS_BACKWARD) {
+      return false;
+    }
+    boolean toStart = logicalDirection == SEARCH_FOCUS_FORWARD;
+    int scrollAction =
+        toStart
+            ? AccessibilityNodeInfoCompat.ACTION_SCROLL_BACKWARD
+            : AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD;
+    AccessibilityNodeInfoCompat scrollable = findScrollableForWrapAround(candidate, scrollAction);
+    if (scrollable == null) {
+      return false;
+    }
+    boolean started =
+        performWrapAroundScrollStep(
+            scrollable,
+            pivot,
+            navigationAction,
+            scrollAction,
+            toStart,
+            true,
+            0,
+            eventId);
+    if (started) {
+      reachEdge = false;
+    }
+    return started;
+  }
+
+  private static @Nullable AccessibilityNodeInfoCompat findScrollableForWrapAround(
+      AccessibilityNodeInfoCompat candidate, int scrollAction) {
+    return AccessibilityNodeInfoUtils.getSelfOrMatchingAncestor(
+        candidate,
+        new Filter<AccessibilityNodeInfoCompat>() {
+          @Override
+          public boolean accept(AccessibilityNodeInfoCompat node) {
+            return node != null
+                && node.isVisibleToUser()
+                && Role.getRole(node) != Role.ROLE_SEEK_CONTROL
+                && !WebInterfaceUtils.supportsWebActions(node)
+                && AccessibilityNodeInfoUtils.isScrollable(node)
+                && AccessibilityNodeInfoUtils.supportsAction(node, scrollAction);
+          }
+        });
+  }
+
+  private static @Nullable Pair<Integer, Integer> wrapTargetPosition(
+      AccessibilityNodeInfoCompat scrollable, boolean toStart) {
+    if (!AccessibilityNodeInfoUtils.supportsAction(
+        scrollable, AccessibilityActionCompat.ACTION_SCROLL_TO_POSITION.getId())) {
+      return null;
+    }
+    CollectionInfoCompat collection = scrollable.getCollectionInfo();
+    if (collection == null) {
+      return null;
+    }
+    int rows = collection.getRowCount();
+    int cols = collection.getColumnCount();
+    if (rows <= 0 && cols <= 0) {
+      return null;
+    }
+    if (toStart) {
+      return Pair.create(0, 0);
+    }
+    int targetRow = rows > 0 ? rows - 1 : 0;
+    int targetCol = cols > 0 ? cols - 1 : 0;
+    return Pair.create(targetRow, targetCol);
+  }
+
+  private static String wrapEdgeSignature(AccessibilityNodeInfoCompat scrollable) {
+    int count = scrollable.getChildCount();
+    if (count <= 0) {
+      return "0";
+    }
+    AccessibilityNodeInfoCompat first = scrollable.getChild(0);
+    AccessibilityNodeInfoCompat last = count > 1 ? scrollable.getChild(count - 1) : first;
+    Rect firstBounds = new Rect();
+    Rect lastBounds = new Rect();
+    if (first != null) {
+      first.getBoundsInScreen(firstBounds);
+    }
+    if (last != null) {
+      last.getBoundsInScreen(lastBounds);
+    }
+    CharSequence firstText = first != null ? first.getText() : null;
+    CharSequence lastText = last != null ? last.getText() : null;
+    return count
+        + "|"
+        + firstBounds.toShortString()
+        + "|"
+        + lastBounds.toShortString()
+        + "|"
+        + (firstText != null ? firstText : "")
+        + "|"
+        + (lastText != null ? lastText : "");
+  }
+
+  private boolean performWrapAroundScrollStep(
+      AccessibilityNodeInfoCompat scrollable,
+      AccessibilityNodeInfoCompat pivot,
+      NavigationAction navigationAction,
+      int scrollAction,
+      boolean toStart,
+      boolean tryJumpToPosition,
+      int step,
+      EventId eventId) {
+    long autoScrollUptimeBefore = lastAutoScrollUptime;
+    String signatureBefore = wrapEdgeSignature(scrollable);
+    AutoScrollCallback callback = new AutoScrollCallback(this, navigationAction, pivot);
+    callback.wrapAroundScroll = true;
+    callback.wrapScrollAction = scrollAction;
+    callback.wrapToStart = toStart;
+    callback.wrapScrollSteps = step + 1;
+    callback.wrapEdgeSignature = signatureBefore;
+    scrollCallback = callback;
+
+    boolean scrolled = false;
+    if (tryJumpToPosition) {
+      Pair<Integer, Integer> targetPosition = wrapTargetPosition(scrollable, toStart);
+      if (targetPosition != null) {
+        Bundle arguments = new Bundle();
+        arguments.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_ROW_INT, targetPosition.first);
+        arguments.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_COLUMN_INT, targetPosition.second);
+        scrolled =
+            pipeline.returnFeedback(
+                eventId,
+                Feedback.scrollToPosition(
+                    scrollable,
+                    ScrollActionRecord.ACTION_AUTO_SCROLL,
+                    AccessibilityActionCompat.ACTION_SCROLL_TO_POSITION.getId(),
+                    arguments,
+                    ScrollActionRecord.FOCUS,
+                    ScrollTimeout.SCROLL_TIMEOUT_SHORT,
+                    step));
+      }
+    }
+    if (!scrolled) {
+      scrolled =
+          pipeline.returnFeedback(
+              eventId,
+              Feedback.scroll(
+                  scrollable,
+                  ScrollActionRecord.ACTION_AUTO_SCROLL,
+                  scrollAction,
+                  ScrollActionRecord.FOCUS,
+                  ScrollTimeout.SCROLL_TIMEOUT_SHORT,
+                  step,
+                  null));
+    }
+    scrollActionReturnedUptime = SystemClock.uptimeMillis();
+    if (!scrolled) {
+      dropFailedScrollCallback(autoScrollUptimeBefore);
+    }
+    return scrolled;
+  }
+
+  private void handleWrapAroundScrolled(
+      @NonNull AccessibilityNodeInfoCompat scrolledNode,
+      AutoScrollCallback callback,
+      EventId eventId,
+      int scrollDeltaX,
+      int scrollDeltaY) {
+    service.clearCachedSubtree(scrolledNode.unwrap());
+    boolean refreshed = scrolledNode.refresh();
+    String signatureAfter = refreshed ? wrapEdgeSignature(scrolledNode) : "";
+    boolean noProgress =
+        refreshed
+            && signatureAfter.equals(callback.wrapEdgeSignature)
+            && (scrollDeltaX == 0 || scrollDeltaX == DELTA_UNDEFINED)
+            && (scrollDeltaY == 0 || scrollDeltaY == DELTA_UNDEFINED);
+    if (refreshed
+        && !noProgress
+        && callback.wrapScrollSteps < MAX_WRAP_SCROLL_STEPS
+        && AccessibilityNodeInfoUtils.supportsAction(scrolledNode, callback.wrapScrollAction)
+        && performWrapAroundScrollStep(
+            scrolledNode,
+            callback.pivot,
+            callback.sourceAction,
+            callback.wrapScrollAction,
+            callback.wrapToStart,
+            false,
+            callback.wrapScrollSteps,
+            eventId)) {
+      return;
+    }
+    focusAfterWrapAroundScroll(scrolledNode, callback, eventId);
+  }
+
+  private void focusAfterWrapAroundScroll(
+      @NonNull AccessibilityNodeInfoCompat scrolledNode,
+      AutoScrollCallback callback,
+      EventId eventId) {
+    AccessibilityNodeInfoCompat root = AccessibilityNodeInfoUtils.getRoot(scrolledNode);
+    AccessibilityNodeInfoCompat searchRoot = root != null ? root : scrolledNode;
+    service.clearCachedSubtree(searchRoot.unwrap());
+    searchRoot.refresh();
+    TraversalStrategy strategy =
+        TraversalStrategyUtils.getTraversalStrategy(
+            searchRoot, focusFinder, callback.sourceAction.searchDirection);
+    Filter<AccessibilityNodeInfoCompat> nodeFilter =
+        composeNodeFilter(callback.sourceAction.targetType, strategy.getSpeakingNodesCache());
+    AccessibilityNodeInfoCompat target =
+        TraversalStrategyUtils.findFirstFocusInNodeTree(
+            strategy, searchRoot, callback.sourceAction.searchDirection, nodeFilter);
+    if (target == null && root != null) {
+      service.clearCachedSubtree(scrolledNode.unwrap());
+      scrolledNode.refresh();
+      TraversalStrategy listStrategy =
+          TraversalStrategyUtils.getTraversalStrategy(
+              scrolledNode, focusFinder, callback.sourceAction.searchDirection);
+      target =
+          TraversalStrategyUtils.findFirstFocusInNodeTree(
+              listStrategy,
+              scrolledNode,
+              callback.sourceAction.searchDirection,
+              composeNodeFilter(
+                  callback.sourceAction.targetType, listStrategy.getSpeakingNodesCache()));
+    }
+    if (target != null && callback.wrapScrollSteps < MAX_WRAP_SCROLL_STEPS) {
+      AccessibilityNodeInfoCompat nestedScrollable =
+          findScrollableForWrapAround(target, callback.wrapScrollAction);
+      if (nestedScrollable != null
+          && !nestedScrollable.equals(scrolledNode)
+          && performWrapAroundScrollStep(
+              nestedScrollable,
+              callback.pivot,
+              callback.sourceAction,
+              callback.wrapScrollAction,
+              callback.wrapToStart,
+              true,
+              callback.wrapScrollSteps,
+              eventId)) {
+        return;
+      }
+    }
+    if (target != null) {
+      setAccessibilityFocusInternal(target, callback.sourceAction, eventId);
+    }
   }
 
   /**
@@ -4456,6 +4898,7 @@ public class FocusProcessorForLogicalNavigation {
       EventId eventId) {
     // Clear the "reachEdge" flag.
     reachEdge = false;
+    clearConfirmedEdge();
     resetLastScrolledNodeForNativeMacroGranularity();
 
     // Once we find the next focused node, the auto scrolling is completed and we should reset the
@@ -5162,12 +5605,15 @@ public class FocusProcessorForLogicalNavigation {
     final AutoScrollCallback callback;
     final AccessibilityNodeInfoCompat scrollable;
     final @Nullable AccessibilityNodeInfoCompat node;
+    @Nullable AccessibilityNodeInfoCompat trackingNode;
     final EventId eventId;
     final Rect last = new Rect();
     final Rect listBounds = new Rect();
     final StringBuilder steps = new StringBuilder();
     int previousStep;
     int totalShift;
+    int totalShiftX;
+    boolean horizontal;
     boolean moved;
     boolean firstRead = true;
 
@@ -5220,6 +5666,7 @@ public class FocusProcessorForLogicalNavigation {
       this.callback = callback;
       this.scrollable = scrollable;
       this.node = node;
+      this.trackingNode = node;
       this.eventId = eventId;
       itemParent = scrollable;
       scrollable.getBoundsInScreen(listBounds);
@@ -6165,7 +6612,7 @@ public class FocusProcessorForLogicalNavigation {
       return;
     }
     long interval = TRACK_CHECK_MS;
-    if (track.node == null) {
+    if (track.trackingNode == null) {
       // Nothing to follow: the list's scroll events tell when it slows down.
       if (listStillMoving()) {
         scheduleTrackScroll(track, interval);
@@ -6182,19 +6629,52 @@ public class FocusProcessorForLogicalNavigation {
     }
     track.lastNodeCheck = elapsed;
     Rect now = new Rect();
-    if (!track.node.refresh() || isEmpty(now, track.node)) {
+    if (!track.trackingNode.refresh() || isEmpty(now, track.trackingNode)) {
+      int events = scrollEventCount - scrollStartEventCount;
+      if (events == 0 && elapsed < TRACK_MAX_MS) {
+        AccessibilityNodeInfoCompat anchor = findVisibleAnchorChild(track.scrollable);
+        if (anchor != null) {
+          track.trackingNode = anchor;
+          anchor.getBoundsInScreen(track.last);
+          track.moved = true;
+          track.previousStep = Math.max(track.previousStep, 1);
+          scheduleTrackScroll(track, interval);
+          return;
+        }
+      }
+      if (events == 0 && track.moved) {
+        listSettled = true;
+        trackedCallback = null;
+        track.scrollable.refresh();
+        readListAgain(track.scrollable);
+        onAutoScrolled(track.scrollable, track.eventId, track.totalShiftX, track.totalShift);
+        return;
+      }
       LogUtils.d(TAG, "The followed node is gone after %d ms; following scroll events.", elapsed);
       trackedCallback = null;
       searchWhenFilledListSlows(track.callback, track.scrollable, track.eventId);
       return;
     }
-    int shift = edgeShift(track.last.top, now.top, track.last.bottom, now.bottom);
+    int shiftY = edgeShift(track.last.top, now.top, track.last.bottom, now.bottom);
+    int shiftX = edgeShift(track.last.left, now.left, track.last.right, now.right);
+    int shift;
+    if (Math.abs(shiftX) > Math.abs(shiftY)) {
+      track.horizontal = true;
+      shift = shiftX;
+      track.totalShiftX += shiftX;
+    } else {
+      shift = shiftY;
+      track.totalShift += shiftY;
+    }
     int step = Math.abs(shift);
-    track.totalShift += shift;
     track.steps.append(' ').append(step);
     // A node cut off by the list's edge stops moving there while the list goes on, so its steps
     // only count while it is inside the list.
-    boolean clipped = touchesEdge(now, track.listBounds) || touchesEdge(track.last, track.listBounds);
+    boolean clipped =
+        track.horizontal
+            ? (touchesHorizontalEdge(now, track.listBounds)
+                || touchesHorizontalEdge(track.last, track.listBounds))
+            : (touchesEdge(now, track.listBounds) || touchesEdge(track.last, track.listBounds));
     boolean slowed = !clipped && trackerSlowed(step, track.previousStep, track.moved);
     track.moved |= step > 0;
     track.last.set(now);
@@ -6218,7 +6698,7 @@ public class FocusProcessorForLogicalNavigation {
       trackedCallback = null;
       track.scrollable.refresh();
       readListAgain(track.scrollable);
-      onAutoScrolled(track.scrollable, track.eventId, /* scrollDeltaX= */ 0, track.totalShift);
+      onAutoScrolled(track.scrollable, track.eventId, track.totalShiftX, track.totalShift);
       return;
     }
     track.previousStep = step;
@@ -6233,6 +6713,38 @@ public class FocusProcessorForLogicalNavigation {
   @VisibleForTesting
   static boolean touchesEdge(Rect bounds, Rect list) {
     return Math.abs(bounds.top - list.top) <= 1 || Math.abs(bounds.bottom - list.bottom) <= 1;
+  }
+
+  @VisibleForTesting
+  static boolean touchesHorizontalEdge(Rect bounds, Rect list) {
+    return Math.abs(bounds.left - list.left) <= 1 || Math.abs(bounds.right - list.right) <= 1;
+  }
+
+  @VisibleForTesting
+  static int primaryAxisShift(Rect before, Rect after) {
+    int shiftY = edgeShift(before.top, after.top, before.bottom, after.bottom);
+    int shiftX = edgeShift(before.left, after.left, before.right, after.right);
+    return Math.abs(shiftX) > Math.abs(shiftY) ? shiftX : shiftY;
+  }
+
+  @Nullable
+  private static AccessibilityNodeInfoCompat findVisibleAnchorChild(
+      @Nullable AccessibilityNodeInfoCompat scrollable) {
+    if (scrollable == null || !scrollable.refresh()) {
+      return null;
+    }
+    int count = Math.min(scrollable.getChildCount(), 8);
+    Rect bounds = new Rect();
+    for (int i = 0; i < count; i++) {
+      AccessibilityNodeInfoCompat child = scrollable.getChild(i);
+      if (child != null && child.isVisibleToUser()) {
+        child.getBoundsInScreen(bounds);
+        if (!bounds.isEmpty() && bounds.right > bounds.left && bounds.bottom > bounds.top) {
+          return child;
+        }
+      }
+    }
+    return null;
   }
 
   @IntDef({LIST_MOVING, LIST_STOPPED, LIST_NOT_SCROLLED})
@@ -7469,7 +7981,9 @@ public class FocusProcessorForLogicalNavigation {
       if (currentFocus == null
           || currentFocus.equals(autoScrollCallback.pivot)
           || fellToContainer(currentFocus, scrolledNode, autoScrollCallback.pivot)
-          || pivotRecycledInScrolledList) {
+          || pivotRecycledInScrolledList
+          || (autoScrollCallback.wrapAroundScroll
+              && currentFocus.getWindowId() == scrolledNode.getWindowId())) {
         // Prevent changing the focus if it has already been changed, e.g., by another actor.
         // If the pivot itself was recycled by the scrolled list (e.g., Facebook feed cards),
         // continue auto-scroll resolution rather than abandoning focus on the recycled replacement.
@@ -8479,6 +8993,11 @@ public class FocusProcessorForLogicalNavigation {
     private @Nullable EventId indexedOrigin;
     private boolean indexedWoken;
     private boolean indexedRevealRequested;
+    private boolean wrapAroundScroll;
+    private int wrapScrollAction;
+    private boolean wrapToStart;
+    private int wrapScrollSteps;
+    private String wrapEdgeSignature = "";
 
     AutoScrollCallback(
         FocusProcessorForLogicalNavigation parent,
@@ -8531,6 +9050,11 @@ public class FocusProcessorForLogicalNavigation {
         EventId eventId,
         int scrollDeltaX,
         int scrollDeltaY) {
+      if (wrapAroundScroll) {
+        parent.handleWrapAroundScrolled(scrolledNode, this, eventId, scrollDeltaX, scrollDeltaY);
+        clear();
+        return;
+      }
 
       final NavigationAction navigationAction =
           provideNavigationActionByScrollDelta(scrollDeltaX, scrollDeltaY);
@@ -8589,6 +9113,12 @@ public class FocusProcessorForLogicalNavigation {
               + assumeScrollSuccess
               + ",actionType="
               + NavigationAction.actionTypeToString(sourceAction.actionType));
+
+      if (wrapAroundScroll) {
+        parent.focusAfterWrapAroundScroll(nodeToScroll, this, EVENT_ID_UNTRACKED);
+        clear();
+        return;
+      }
 
       if (assumeScrollSuccess) {
         onAutoScrolled(

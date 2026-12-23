@@ -12,28 +12,28 @@
       android:defaultValue="true"
       android:key="pref_notification_locked"
       android:title="@string/notification_locked_title" />
-  <ListPreference
+  <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
       android:defaultValue="ALWAYS"
       android:entries="@array/notification_headphones_entries"
       android:entryValues="@array/notification_headphones_values"
       android:key="pref_notification_headphones"
       android:summary="%s"
       android:title="@string/notification_headphones_title" />
-  <ListPreference
+  <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
       android:defaultValue="READ"
       android:entries="@array/notification_media_entries"
       android:entryValues="@array/notification_media_values"
       android:key="pref_notification_media"
       android:summary="%s"
       android:title="@string/notification_media_title" />
-  <ListPreference
+  <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
       android:defaultValue="ALLOWED"
       android:entries="@array/notification_dnd_entries"
       android:entryValues="@array/notification_dnd_values"
       android:key="pref_notification_dnd"
       android:summary="%s"
       android:title="@string/notification_dnd_title" />
-  <ListPreference
+  <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
       android:defaultValue="AFTER_TOUCH"
       android:entries="@array/notification_touch_entries"
       android:entryValues="@array/notification_touch_values"
@@ -70,19 +70,19 @@
         android:key="pref_notification_quiet_end"
         android:title="@string/notification_quiet_end_title" />
   </com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory>
-  <ListPreference
+  <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
       android:defaultValue="0"
       android:key="pref_notification_delay"
       android:summary="%s"
       android:title="@string/notification_delay_title" />
-  <ListPreference
+  <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
       android:defaultValue="QUEUE"
       android:entries="@array/notification_queue_entries"
       android:entryValues="@array/notification_queue_values"
       android:key="pref_notification_queue"
       android:summary="%s"
       android:title="@string/notification_queue_title" />
-  <ListPreference
+  <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
       android:defaultValue="AFTER"
       android:entries="@array/notification_while_reading_entries"
       android:entryValues="@array/notification_while_reading_values"

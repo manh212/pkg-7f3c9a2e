@@ -41,6 +41,7 @@ import com.google.android.accessibility.utils.input.ScrollEventInterpreter.Scrol
 import com.google.android.accessibility.talkback.focusmanagement.EnsureOnScreenSuccessChecker;
 import com.google.android.accessibility.utils.output.ScrollActionRecord;
 import com.google.android.accessibility.utils.output.ScrollActionRecord.AutoScrollSuccessChecker;
+import com.google.android.accessibility.utils.traversal.TraversalStrategy;
 import com.google.android.libraries.accessibility.utils.log.LogUtils;
 
 /** Auto-scroll event interpreter, sending interpretations to pipeline. */
@@ -84,21 +85,32 @@ public class AutoScrollInterpreter implements ScrollEventHandler {
 
     if ((interpretation.scrollInstanceId != UNKNOWN_SCROLL_INSTANCE_ID)
         && (autoScrollRecordId() == interpretation.scrollInstanceId)
-        && (event.getEventType() == AccessibilityEvent.TYPE_VIEW_SCROLLED)) {
+        && isEligibleAutoScrollEvent(event, interpretation)) {
       ScrollActionRecord record = getUnhandledAutoScrollRecord();
       if (record == null || !belongsToAttempt(event.getEventTime(), record)) return;
+      boolean isContentChangedScroll =
+          event.getEventType() == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED;
       Performance.getInstance().linkFeedbackEvent(eventId, record.originEventId);
       Performance.getInstance().onNavigationStage(record.originEventId,
           record.getAutoScrollSuccessChecker() instanceof EnsureOnScreenSuccessChecker
               ? "SHOW_READY" : "SCROLL_READY");
       boolean focusScroll = ScrollActionRecord.FOCUS.equals(record.scrollSource);
-      autoScrollHandler.prepareScroll(record, focusScroll);
-      if (focusScroll && hasVisibleItemRange(event)) {
+      autoScrollHandler.prepareScroll(record, !isContentChangedScroll && focusScroll);
+      if (!isContentChangedScroll && focusScroll && hasVisibleItemRange(event)) {
         autoScrollHandler.noteVisibleRange(record.autoScrolledTime);
       }
 
       // Cause AutoScrollActor.onScrollEvent() to cancel failure timeout.
       pipeline.input(eventId, event, new Interpretation.ID(SCROLL_CANCEL_TIMEOUT));
+
+      if (isContentChangedScroll) {
+        autoScrollHandler.delayHandleAutoScrollSuccess(
+            eventId,
+            AccessibilityEventUtils.getScrollDeltaX(event),
+            AccessibilityEventUtils.getScrollDeltaY(event),
+            AutoScrollHandler.CONTENT_CHANGED_AUTO_SCROLL_SETTLE_MS);
+        return;
+      }
 
       // Unified scroll completion: when logical navigation's ScrollTrack is actively watching
       // this focus scroll, let it be the single source of truth so it can focus the next item as
@@ -133,6 +145,18 @@ public class AutoScrollInterpreter implements ScrollEventHandler {
                 ? 16L : TIMEOUT_MS_HANDLE_SCROLL_BY_GESTURE);
       }
     }
+  }
+
+  @VisibleForTesting
+  static boolean isEligibleAutoScrollEvent(
+      AccessibilityEvent event, ScrollEventInterpretation interpretation) {
+    if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
+      return true;
+    }
+    return event.getEventType() == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+        && interpretation.hasValidIndex
+        && !interpretation.isDuplicateEvent
+        && interpretation.scrollDirection != TraversalStrategy.SEARCH_FOCUS_UNKNOWN;
   }
 
   @VisibleForTesting
@@ -233,6 +257,7 @@ public class AutoScrollInterpreter implements ScrollEventHandler {
     // a node.
     static final int TIMEOUT_MS_HANDLE_SCROLL_BY_GESTURE = 32;
     static final long SAFETY_FALLBACK_TIMEOUT_MS = 120;
+    static final long CONTENT_CHANGED_AUTO_SCROLL_SETTLE_MS = 220;
     private static final long MAX_SCROLL_SETTLE_MS = 120;
     private static final int MSG_HANDLE_AUTO_SCROLL_SUCCESS = 0;
 

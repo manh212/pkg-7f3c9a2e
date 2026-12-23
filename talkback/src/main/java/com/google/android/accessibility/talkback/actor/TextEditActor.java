@@ -45,6 +45,7 @@ import com.google.android.accessibility.talkback.Pipeline.FeedbackReturner;
 import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.talkback.actor.DirectionNavigationActor.StateReader;
 import com.google.android.accessibility.talkback.clipboard.ClipboardHistory;
+import com.google.android.accessibility.talkback.gesture.CopyTextUtils;
 import com.google.android.accessibility.talkback.compositor.CompositorUtils;
 import com.google.android.accessibility.talkback.flags.FeatureFlagReader;
 import com.google.android.accessibility.talkback.monitor.InputMethodMonitor;
@@ -248,8 +249,13 @@ public class TextEditActor implements VoiceDictationDelegate {
   /** Executes and announces start selecting text in edit-text. */
   public boolean startSelect(AccessibilityNodeInfoCompat node, EventId eventId) {
     // Text the app keeps no selection in is selected for copying, but not passwords.
-    if (node == null
-        || (!AccessibilityNodeInfoUtils.keepsAppSelection(node) && node.isPassword())) {
+    if (node == null) {
+      return false;
+    }
+    if (!AccessibilityNodeInfoUtils.keepsAppSelection(node) && node.isPassword()) {
+      pipeline.returnFeedback(
+          eventId,
+          Feedback.speech("Không hỗ trợ chọn văn bản trong ô mật khẩu.", SPEAK_OPTIONS));
       return false;
     }
 
@@ -363,6 +369,8 @@ public class TextEditActor implements VoiceDictationDelegate {
 
     @Nullable CharSequence nodeText = AccessibilityNodeInfoUtils.getText(node);
     if (TextUtils.isEmpty(nodeText)) {
+      pipeline.returnFeedback(
+          eventId, Feedback.speech("Ô nhập liệu đang trống.", SPEAK_OPTIONS));
       return false;
     }
 
@@ -453,17 +461,40 @@ public class TextEditActor implements VoiceDictationDelegate {
 
   /** Drops the text selected in copying mode, and ends copying mode. */
   public boolean clearSelected(EventId eventId) {
+    return clearSelected(/* node= */ null, eventId);
+  }
+
+  /**
+   * Clears active text selection, handling both Meridian's internal copying mode and native
+   * EditText/app text selections.
+   */
+  public boolean clearSelected(@Nullable AccessibilityNodeInfoCompat node, EventId eventId) {
     @Nullable CopySelection copySelection = stateReader.copySelection();
-    if (copySelection == null || (!copySelection.hasContent() && !copySelection.isActive())) {
-      return false;
+    if (copySelection != null && (copySelection.hasContent() || copySelection.isActive())) {
+      copySelection.clear();
+      pipeline.returnFeedback(eventId, Feedback.focusDirection(SELECTION_MODE_OFF));
+      pipeline.returnFeedback(
+          eventId,
+          Feedback.speech(
+              service.getString(R.string.notification_type_selection_cleared), SPEAK_OPTIONS));
+      return true;
     }
-    copySelection.clear();
-    pipeline.returnFeedback(eventId, Feedback.focusDirection(SELECTION_MODE_OFF));
-    pipeline.returnFeedback(
-        eventId,
-        Feedback.speech(
-            service.getString(R.string.notification_type_selection_cleared), SPEAK_OPTIONS));
-    return true;
+    if (node != null && node.refresh()) {
+      int start = node.getTextSelectionStart();
+      int end = node.getTextSelectionEnd();
+      if (start >= 0 && end >= 0 && start != end) {
+        boolean collapsed = moveCursor(node, Math.max(start, end), eventId);
+        if (collapsed) {
+          pipeline.returnFeedback(eventId, Feedback.focusDirection(SELECTION_MODE_OFF));
+          pipeline.returnFeedback(
+              eventId,
+              Feedback.speech(
+                  service.getString(R.string.notification_type_selection_cleared), SPEAK_OPTIONS));
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   /**
@@ -482,6 +513,12 @@ public class TextEditActor implements VoiceDictationDelegate {
       return copySelected(eventId);
     }
     if (node == null) {
+      return false;
+    }
+    if (CopyTextUtils.isHiddenPassword(node)) {
+      pipeline.returnFeedback(
+          eventId,
+          Feedback.speech(service.getString(R.string.cannot_copy_feedback), SPEAK_OPTIONS));
       return false;
     }
 
@@ -508,7 +545,7 @@ public class TextEditActor implements VoiceDictationDelegate {
     turnOffSelectionMode(node, eventId, /* clearSelection= */ true);
     CharSequence copiedText = CompositorUtils.refineInputText(service, copyData);
     CharSequence textToSpeak =
-        copyData == null
+        TextUtils.isEmpty(copyData)
             ? service.getString(R.string.cannot_copy_feedback)
             : SpannableUtils.getSpannedFormattedString(
                 service.getString(R.string.template_text_copied), copiedText);
@@ -529,7 +566,7 @@ public class TextEditActor implements VoiceDictationDelegate {
         && (node == null || copySelection.isActive() || !hasAppSelection(node))) {
       added = copySelection.allText();
       fromCopySelection = true;
-    } else if (node != null && !node.isPassword()) {
+    } else if (node != null && !CopyTextUtils.isHiddenPassword(node)) {
       @Nullable CharSequence selected = AccessibilityNodeInfoUtils.getSelectedNodeText(node);
       added =
           AccessibilityNodeInfoUtils.isTextSelectable(node) && !TextUtils.isEmpty(selected)
@@ -587,7 +624,7 @@ public class TextEditActor implements VoiceDictationDelegate {
     int visited = 0;
     while (!pending.isEmpty() && visited++ < MAX_CHILDREN_TEXT_NODES) {
       AccessibilityNodeInfoCompat child = pending.removeFirst();
-      if (!child.isVisibleToUser() || child.isPassword()) {
+      if (!child.isVisibleToUser() || CopyTextUtils.isHiddenPassword(child)) {
         continue;
       }
       CharSequence text = AccessibilityNodeInfoUtils.getNodeText(child);
@@ -609,6 +646,12 @@ public class TextEditActor implements VoiceDictationDelegate {
   /** Executes and announces cut text in edit-text. Modifies edit history. */
   public boolean cut(AccessibilityNodeInfoCompat node, EventId eventId) {
     if (node == null || Role.getRole(node) != Role.ROLE_EDIT_TEXT) {
+      return false;
+    }
+    if (CopyTextUtils.isHiddenPassword(node)) {
+      pipeline.returnFeedback(
+          eventId,
+          Feedback.speech(service.getString(R.string.cannot_cut_feedback), SPEAK_OPTIONS));
       return false;
     }
 

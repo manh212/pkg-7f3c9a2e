@@ -4,7 +4,7 @@
       android:defaultValue="false"
       android:key="pref_notification_shake_to_stop"
       android:title="@string/notification_shake_title" />
-  <ListPreference
+  <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
       android:defaultValue="2"
       android:dependency="pref_notification_shake_to_stop"
       android:entries="@array/notification_shake_entries"
@@ -22,7 +22,7 @@
       android:key="pref_notification_pocket_mode"
       android:title="@string/notification_pocket_title" />
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-      android:fragment="com.google.android.accessibility.talkback.commands.InputSettingsFragment"
+      android:fragment="com.google.android.accessibility.talkback.commands.InputVolumeKeysSettingsFragment"
       android:key="pref_notification_stop_volume_keys_screen"
       android:title="@string/notification_stop_volume_keys_title" />
   <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
@@ -38,7 +38,7 @@
       android:defaultValue="false"
       android:key="pref_notification_app_cancel_stops"
       android:title="@string/notification_app_cancel_title" />
-  <ListPreference
+  <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
       android:defaultValue="0"
       android:key="pref_notification_max_seconds"
       android:summary="%s"

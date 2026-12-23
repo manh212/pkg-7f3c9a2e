@@ -10,6 +10,10 @@
       android:key="@string/pref_touch_activation_key"
       android:title="@string/title_pref_touch_activation" />
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:fragment="com.google.android.accessibility.talkback.preference.base.SelectorMenuFragment"
+      android:key="@string/pref_category_manage_selector_menu_key"
+      android:title="@string/title_pref_category_selector_menu" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
       android:fragment="com.google.android.accessibility.talkback.preference.base.SmartContextGestureSettingsFragment"
       android:key="pref_smart_context_settings"
       android:title="@string/smart_context_title" />

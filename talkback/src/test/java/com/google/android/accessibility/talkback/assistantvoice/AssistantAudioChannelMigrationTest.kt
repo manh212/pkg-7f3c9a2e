@@ -118,21 +118,9 @@ class AssistantAudioChannelMigrationTest {
 
   @Test
   @Config(sdk = [32, 33, 34])
-  fun liveScreenControlCommandRemainsDiscoverable() {
+  fun assistantCommandsExposeOpenAndStartActions() {
     val context = RuntimeEnvironment.getApplication()
-    val label = ExtendedCommandActions.labelFor(context, ExtendedCommandActions.ACTION_LIVE_SCREEN_CONTROL)
-    assertEquals("Bật hoặc tắt điều khiển màn hình trợ lý trực tuyến", label)
-  }
-
-  @Test
-  @Config(sdk = [32, 33])
-  fun unsupportedScreenControlCommandAnnouncesAndroidRequirementOnce() {
-    val feedback = mutableListOf<String>()
-    val handled = ExtendedCommandActions.perform(
-      RuntimeEnvironment.getApplication(),
-      ExtendedCommandActions.ACTION_LIVE_SCREEN_CONTROL,
-    ) { feedback.add(it) }
-    assertTrue(handled)
-    assertEquals(listOf("Phiên bản Android này không được hỗ trợ. Cần Android 14 trở lên."), feedback)
+    assertEquals("Mở trợ lý", ExtendedCommandActions.labelFor(context, ExtendedCommandActions.ACTION_OPEN_ASSISTANTS))
+    assertEquals("Bắt đầu trợ lý trực tuyến", ExtendedCommandActions.labelFor(context, ExtendedCommandActions.ACTION_SCREEN_ASSISTANT))
   }
 }

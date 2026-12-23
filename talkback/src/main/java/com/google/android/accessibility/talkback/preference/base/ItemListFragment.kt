@@ -30,6 +30,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.content.edit
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
+import androidx.preference.CheckBoxPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceGroup
@@ -66,6 +67,7 @@ abstract class ItemListFragment(xmlResId: Int) : TalkbackBaseFragment(xmlResId) 
   private val items = LinkedHashMap<String, Item>()
   private val current = ArrayList<String>()
   private var fullOrder: List<String> = emptyList()
+  private lateinit var selectAllToggle: Preference
   private lateinit var currentCategory: AccessibilitySuitePreferenceCategory
   private val groups = ArrayList<AccessibilitySuitePreferenceCategory>()
   private var searchQuery = ""
@@ -117,6 +119,18 @@ abstract class ItemListFragment(xmlResId: Int) : TalkbackBaseFragment(xmlResId) 
 
     val screen = preferenceManager.createPreferenceScreen(context)
     preferenceScreen = screen
+    selectAllToggle =
+      Preference(context).apply {
+        key = "${orderKey}_select_all_toggle"
+        isPersistent = false
+        isIconSpaceReserved = false
+        setOnPreferenceClickListener {
+          toggleSelectAll()
+          true
+        }
+      }
+    screen.addPreference(selectAllToggle)
+    updateSelectAllToggle()
     currentCategory =
       AccessibilitySuitePreferenceCategory(context).apply {
         key = "${orderKey}_current"
@@ -258,6 +272,52 @@ abstract class ItemListFragment(xmlResId: Int) : TalkbackBaseFragment(xmlResId) 
 
   private fun title(key: String): CharSequence = items[key]?.title ?: key
 
+  private fun updateSelectAllToggle() {
+    if (!::selectAllToggle.isInitialized) return
+    selectAllToggle.setTitle(
+      if (current.isNotEmpty()) R.string.item_list_deselect_all else R.string.item_list_select_all
+    )
+  }
+
+  private fun toggleSelectAll() {
+    val context = requireContext()
+    if (current.isNotEmpty()) {
+      val removed = ArrayList(current)
+      current.clear()
+      save()
+      prefs.edit { removed.forEach { putBoolean(it, false) } }
+      currentCategory.removeAll()
+      for (key in removed) {
+        onMembershipChanged(key, false)
+        items[key]?.let { item ->
+          if (item.group >= 0) {
+            addRow(groups[item.group], AvailableRow(context, item))
+          }
+        }
+      }
+      updateSelectAllToggle()
+      filterItems()
+      focusAfterChange(selectAllToggle, getString(R.string.item_list_deselected_all))
+    } else {
+      val toAdd = fullOrder.filter { it in items } + items.keys.filter { it !in fullOrder }
+      current.clear()
+      current.addAll(toAdd)
+      save()
+      prefs.edit { toAdd.forEach { putBoolean(it, true) } }
+      for (group in groups) {
+        group.removeAll()
+      }
+      currentCategory.removeAll()
+      toAdd.forEachIndexed { index, key ->
+        onMembershipChanged(key, true)
+        addRow(currentCategory, CurrentRow(context, key, index))
+      }
+      updateSelectAllToggle()
+      filterItems()
+      focusAfterChange(selectAllToggle, getString(R.string.item_list_selected_all))
+    }
+  }
+
   private fun save() {
     fullOrder = current + fullOrder.filter { it !in current }
     ItemOrder.save(prefs, orderKey, fullOrder)
@@ -272,6 +332,7 @@ abstract class ItemListFragment(xmlResId: Int) : TalkbackBaseFragment(xmlResId) 
     prefs.edit { putBoolean(item.key, true) }
     onMembershipChanged(item.key, true)
     addRow(currentCategory, CurrentRow(requireContext(), item.key, current.size - 1))
+    updateSelectAllToggle()
     val announcement = getString(R.string.quick_settings_added, item.title)
     filterItems()
 
@@ -298,6 +359,7 @@ abstract class ItemListFragment(xmlResId: Int) : TalkbackBaseFragment(xmlResId) 
         addRow(groups[item.group], AvailableRow(requireContext(), item))
       }
     }
+    updateSelectAllToggle()
     val announcement = getString(R.string.quick_settings_removed, title(key))
     filterItems()
     val next =
@@ -424,7 +486,11 @@ abstract class ItemListFragment(xmlResId: Int) : TalkbackBaseFragment(xmlResId) 
             val adapter = list.adapter as? PreferenceGroup.PreferencePositionCallback
             val position = preference?.let { adapter?.getPreferenceAdapterPosition(it) } ?: -1
             if (position >= 0) {
-              list.scrollToPosition(position)
+              if (list.findViewHolderForAdapterPosition(position) == null) {
+                list.scrollToPosition(position)
+                focusRowWithRetry(list, position, announcement, 3)
+                return
+              }
               list
                 .findViewHolderForAdapterPosition(position)
                 ?.itemView
@@ -438,20 +504,41 @@ abstract class ItemListFragment(xmlResId: Int) : TalkbackBaseFragment(xmlResId) 
     }
   }
 
+  private fun focusRowWithRetry(
+    list: androidx.recyclerview.widget.RecyclerView,
+    position: Int,
+    announcement: String?,
+    remainingAttempts: Int,
+  ) {
+    list.post {
+      val holder = list.findViewHolderForAdapterPosition(position)
+      if (holder == null && remainingAttempts > 0) {
+        focusRowWithRetry(list, position, announcement, remainingAttempts - 1)
+        return@post
+      }
+      holder?.itemView?.performAccessibilityAction(
+        AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS,
+        null,
+      )
+      announcement?.let { announce(list, it) }
+    }
+  }
+
   private fun rowKey(key: String) = "${orderKey}_row_$key"
 
   private inner class CurrentRow(context: Context, private val itemKey: String, index: Int) :
-    Preference(context) {
+    CheckBoxPreference(context) {
     init {
       key = rowKey(itemKey)
       isPersistent = false
       isIconSpaceReserved = false
+      isChecked = true
       order = index
       title = title(itemKey)
       summary = items[itemKey]?.summary
-      setOnPreferenceClickListener {
-        showActions(itemKey)
-        true
+      setOnPreferenceChangeListener { _, _ ->
+        remove(itemKey)
+        false
       }
     }
 
@@ -481,17 +568,19 @@ abstract class ItemListFragment(xmlResId: Int) : TalkbackBaseFragment(xmlResId) 
     }
   }
 
-  private inner class AvailableRow(context: Context, private val item: Item) : Preference(context) {
+  private inner class AvailableRow(context: Context, private val item: Item) :
+    CheckBoxPreference(context) {
     init {
       key = "${orderKey}_available_${item.key}"
       isPersistent = false
       isIconSpaceReserved = false
+      isChecked = false
       order = item.groupOrder
       title = item.title
       summary = item.summary
-      setOnPreferenceClickListener {
+      setOnPreferenceChangeListener { _, _ ->
         add(item, this)
-        true
+        false
       }
     }
 

@@ -5,7 +5,7 @@
         android:defaultValue="false"
         android:key="pref_notification_numbers_alike"
         android:title="@string/notification_numbers_alike_title" />
-    <ListPreference
+    <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
         android:defaultValue="0"
         android:key="pref_notification_cooldown"
         android:summary="%s"
@@ -14,13 +14,13 @@
         android:defaultValue="false"
         android:key="pref_notification_skip_prefix"
         android:title="@string/notification_skip_prefix_title" />
-    <ListPreference
+    <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
         android:defaultValue="60"
         android:dependency="pref_notification_skip_prefix"
         android:key="pref_notification_prefix_memory"
         android:summary="%s"
         android:title="@string/notification_prefix_memory_title" />
-    <ListPreference
+    <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
         android:defaultValue="0"
         android:key="pref_notification_repeat_seconds"
         android:summary="%s"
@@ -57,7 +57,7 @@
         android:title="@string/notification_skip_system_title" />
   </com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory>
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory android:title="@string/notification_category_reread">
-    <ListPreference
+    <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
         android:defaultValue="0"
         android:key="pref_notification_repeat_minutes"
         android:summary="%s"

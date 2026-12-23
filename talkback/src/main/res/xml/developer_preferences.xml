@@ -6,23 +6,19 @@
   <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
       android:defaultValue="@bool/pref_disable_latency_extras_default"
       android:key="@string/pref_disable_latency_extras_key"
-      android:title="@string/title_pref_disable_latency_extras"
-      android:summary="@string/summary_pref_disable_latency_extras" />
+      android:title="@string/title_pref_disable_latency_extras" />
   <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
       android:defaultValue="@bool/pref_disable_latency_pinned_default"
       android:key="@string/pref_disable_latency_pinned_key"
-      android:title="@string/title_pref_disable_latency_pinned"
-      android:summary="@string/summary_pref_disable_latency_pinned_no_split" />
+      android:title="@string/title_pref_disable_latency_pinned" />
   <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
       android:defaultValue="true"
       android:key="pref_prepare_adjacent_speech"
-      android:title="@string/title_pref_prepare_adjacent_speech"
-      android:summary="@string/summary_pref_prepare_adjacent_speech" />
+      android:title="@string/title_pref_prepare_adjacent_speech" />
   <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
       android:defaultValue="true"
       android:key="pref_prepare_second_ahead_speech"
-      android:title="@string/title_pref_prepare_second_ahead_speech"
-      android:summary="@string/summary_pref_prepare_second_ahead_speech" />
+      android:title="@string/title_pref_prepare_second_ahead_speech" />
   <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
       android:defaultValue="true"
       android:key="pref_order_cache"
@@ -37,7 +33,7 @@
       android:entryValues="@array/pref_event_processing_level_values"
       android:key="pref_event_processing_level"
       android:title="@string/title_pref_event_processing_level"
-      android:summary="@string/summary_pref_event_processing_level" />
+      android:summary="%s" />
   <PreferenceCategory
       android:key="pref_latency_experiment_category"
       android:title="@string/title_latency_experiment_category">
@@ -50,24 +46,20 @@
         android:title="@string/title_latency_fast_double_tap" />
     <com.google.android.accessibility.talkback.preference.base.TouchTimingSeekBarPreference
         android:key="pref_latency_stationary_touch_delay_ms"
-        android:summary="@string/summary_latency_stationary_touch_delay"
         android:title="@string/title_latency_stationary_touch_delay"
         app:seekBarIncrement="1"
         app:showSeekBarValue="true" />
     <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
         android:defaultValue="false"
         android:key="pref_latency_motion_preprepare"
-        android:summary="@string/summary_latency_motion_preprepare"
         android:title="@string/title_latency_motion_preprepare" />
     <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
         android:defaultValue="false"
         android:key="pref_latency_predictive_swipe"
-        android:summary="@string/summary_latency_predictive_swipe"
         android:title="@string/title_latency_predictive_swipe" />
     <com.google.android.accessibility.talkback.preference.base.PredictiveSwipeDistanceSeekBarPreference
         android:dependency="pref_latency_predictive_swipe"
         android:key="pref_latency_predictive_swipe_dp"
-        android:summary="@string/summary_latency_predictive_swipe_dp"
         android:title="@string/title_latency_predictive_swipe_dp"
         app:seekBarIncrement="1"
         app:showSeekBarValue="true" />
@@ -164,8 +156,7 @@
   <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
       android:defaultValue="true"
       android:key="@string/pref_on_device_ai_ignore_memory_limits_key"
-      android:title="@string/title_pref_on_device_ai_ignore_memory_limits"
-      android:summary="@string/summary_pref_on_device_ai_ignore_memory_limits" />
+      android:title="@string/title_pref_on_device_ai_ignore_memory_limits" />
   <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
       android:defaultValue="@bool/pref_multiple_gesture_set_default"
       android:key="@string/pref_multiple_gesture_set_key"
@@ -181,26 +172,22 @@
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
       android:key="pref_recalibrate_audio_path"
       android:persistent="false"
-      android:title="@string/title_pref_recalibrate_audio_path"
-      android:summary="@string/summary_pref_recalibrate_audio_path" />
+      android:title="@string/title_pref_recalibrate_audio_path" />
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
       android:key="pref_audio_path_manual_profile"
       android:persistent="false"
-      android:title="@string/title_pref_audio_path_manual_profile"
-      android:summary="@string/summary_pref_audio_path_manual_profile" />
+      android:title="@string/title_pref_audio_path_manual_profile" />
   <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
       android:key="pref_audio_small_buffer"
       android:defaultValue="false"
-      android:title="@string/title_pref_audio_small_buffer"
-      android:summary="@string/summary_pref_audio_small_buffer" />
+      android:title="@string/title_pref_audio_small_buffer" />
   <PreferenceCategory
       android:key="pref_category_battery_management"
       android:title="@string/title_pref_category_battery_management">
     <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
         android:defaultValue="false"
         android:key="@string/pref_battery_profiler_enabled_key"
-        android:title="@string/title_pref_battery_profiler_enabled"
-        android:summary="@string/summary_pref_battery_profiler_enabled" />
+        android:title="@string/title_pref_battery_profiler_enabled" />
     <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
         android:key="@string/pref_battery_usage_report_key"
         android:dependency="@string/pref_battery_profiler_enabled_key"

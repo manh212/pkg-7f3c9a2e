@@ -2,35 +2,35 @@
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
   <androidx.preference.DropDownPreference
       android:key="pref_ai_mode_choice"
-      android:title="Chế độ AI"
+      android:title="@string/title_pref_ai_mode"
       android:persistent="false"
       android:defaultValue="online" />
 
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory
       android:key="pref_ai_online_group"
-      android:title="AI trực tuyến">
+      android:title="@string/title_pref_ai_online_group">
     <androidx.preference.DropDownPreference
         android:key="pref_ai_provider_choice"
-        android:title="Nhà cung cấp AI"
+        android:title="@string/title_pref_ai_services_provider"
         android:persistent="false" />
     <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
         android:key="pref_ai_provider_settings"
-        android:title="Cài đặt nhà cung cấp"
+        android:title="@string/title_pref_ai_provider_settings"
         android:persistent="false" />
   </com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory>
 
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory
       android:key="pref_ai_offline_models"
-      android:title="Mô hình AI trên máy">
+      android:title="@string/title_pref_ai_offline_models">
     <androidx.preference.DropDownPreference
         android:key="pref_ai_offline_model"
-        android:title="Chọn mô hình"
+        android:title="@string/title_pref_ai_offline_model_choose"
         android:persistent="false" />
   </com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory>
 
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory
       android:key="pref_ai_offline_perf"
-      android:title="Hiệu năng và tốc độ">
+      android:title="@string/title_pref_ai_offline_perf">
     <androidx.preference.DropDownPreference
         android:key="pref_ai_offline_timeout"
         android:title="@string/pref_on_device_ai_timeout"

@@ -28,6 +28,7 @@ class NavigationSettingsStructureTest {
       listOf(
         "pref_navigation_movement",
         "pref_touch_activation",
+        "pref_category_manage_selector_menu",
         "pref_smart_context_settings",
         "pref_direct_touch",
       ),
@@ -37,6 +38,7 @@ class NavigationSettingsStructureTest {
       listOf(
         "NavigationPrefFragment",
         "TouchActivationFragment",
+        "SelectorMenuFragment",
         "SmartContextGestureSettingsFragment",
         "DirectTouchFragment",
       ),
@@ -94,8 +96,6 @@ class NavigationSettingsStructureTest {
         .any { it.first == "pref_speak_volume_changes" && it.second == null })
     assertFalse(
       rowsOf(R.xml.sound_feedback_preferences).any { it.first == "pref_speak_volume_changes" })
-    assertFalse(
-      rowsOf(R.xml.volume_key_preferences).any { it.first == "pref_speak_volume_changes" })
   }
 
   private fun rowsOf(@XmlRes resId: Int): List<Pair<String, String?>> {

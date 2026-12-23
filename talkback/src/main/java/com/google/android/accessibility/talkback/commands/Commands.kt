@@ -17,6 +17,7 @@
 package com.google.android.accessibility.talkback.commands
 
 import android.content.Context
+import android.os.Build
 import androidx.annotation.StringRes
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.appstore.LauncherMacroCommands
@@ -38,12 +39,10 @@ import com.google.android.accessibility.talkback.preference.base.SearchMatcher
 import com.google.android.accessibility.talkback.sandflyai.SandflyAi
 import com.google.android.accessibility.talkback.selector.SelectorController.Setting
 import com.google.android.accessibility.talkback.scripting.ScriptCommands
-import com.google.android.accessibility.talkback.speech.VoiceProfileNames
 import com.google.android.accessibility.utils.FeatureSupport
 import com.google.android.accessibility.utils.FormFactorUtils
 import com.google.android.accessibility.utils.SettingsUtils
 import com.google.android.accessibility.utils.SharedPreferencesUtils
-import com.google.android.accessibility.utils.output.VoiceProfiles
 
 /**
  * Every command that a gesture or a keyboard shortcut can run, in one list.
@@ -104,7 +103,6 @@ object Commands {
       Setting.GRANULARITY_SEARCH to R.string.command_rc_screen_search,
       Setting.ADJUSTABLE_WIDGET to R.string.command_rc_adjustable_widget,
       Setting.SCROLLING_SEQUENTIAL to R.string.command_rc_page_scroll,
-      Setting.CHANGE_BRIGHTNESS to R.string.command_rc_brightness,
       Setting.CHANGE_LIFT_TO_ACTIVATE to R.string.command_rc_lift_to_activate,
       Setting.WRAP_AROUND to R.string.command_rc_wrap_around,
       Setting.SWITCH_TTS_ENGINE to R.string.command_rc_tts_engine,
@@ -214,7 +212,7 @@ object Commands {
     if (normalized.isEmpty()) return emptyList()
     return Builder(context, withApps = true, withOpenAppCommands = false).build().asSequence()
       .flatMap { it.commands.asSequence() }
-      .filterNot { OpenAppActions.isAction(it.value) || TapTextActions.isSentinel(it.value) }
+      .filterNot { OpenAppActions.isAction(it.value) || TapTextActions.isSentinel(it.value) || UnifiedCommandBindings.isPrunedCommand(it.value) }
       .filter { SearchMatcher.matchesNormalized(normalized, SearchMatcher.normalize(it.label)) }
       .distinctBy { it.value }
       .take(15)
@@ -235,9 +233,6 @@ object Commands {
     }
     CustomMenus.label(context, value)?.let { return Command(value, it, keyboardAction = null) }
     gestureProfileLabel(context, value)?.let {
-      return Command(value, it, keyboardAction = null)
-    }
-    voiceProfileLabel(context, value)?.let {
       return Command(value, it, keyboardAction = null)
     }
     scriptCommandLabel(context, value)?.let {
@@ -272,9 +267,6 @@ object Commands {
     gestureProfileLabel(context, value)?.let {
       return it
     }
-    voiceProfileLabel(context, value)?.let {
-      return it
-    }
     NavigationGestureActions.label(context, value)?.let {
       return it
     }
@@ -299,9 +291,6 @@ object Commands {
     } else {
       null
     }
-
-  private fun voiceProfileLabel(context: Context, value: String): String? =
-    VoiceProfileNames.commandLabel(context, SharedPreferencesUtils.getSharedPreferences(context), value)
 
   private fun scriptCommandLabel(context: Context, value: String): String? =
     if (ScriptCommands.isCommand(value)) {
@@ -376,7 +365,6 @@ object Commands {
           categories.add(Category(R.string.commands_category_launcher_macros, macroCommands))
         }
         gestureProfiles()
-        voiceProfiles()
         if (withOpenAppCommands) openApp()
       }
       missingGestureActions()
@@ -584,6 +572,17 @@ object Commands {
         keyboard(Key.TOGGLE_KEY_COMBO_PASS_THROUGH_ONCE)
         gesture(R.string.shortcut_value_direct_tap, R.string.shortcut_direct_tap)
         gesture(R.string.shortcut_value_direct_long_press, R.string.shortcut_direct_long_press)
+        gesture(R.string.shortcut_value_direct_swipe_up, R.string.shortcut_direct_swipe_up)
+        gesture(R.string.shortcut_value_direct_swipe_down, R.string.shortcut_direct_swipe_down)
+        gesture(R.string.shortcut_value_direct_swipe_left, R.string.shortcut_direct_swipe_left)
+        gesture(R.string.shortcut_value_direct_swipe_right, R.string.shortcut_direct_swipe_right)
+        gesture(R.string.shortcut_value_increase_slider, R.string.shortcut_increase_slider)
+        gesture(R.string.shortcut_value_decrease_slider, R.string.shortcut_decrease_slider)
+        gesture(R.string.shortcut_value_adjust_slider_value, R.string.shortcut_adjust_slider_value)
+        gesture(R.string.shortcut_value_open_link, R.string.shortcut_open_link)
+        gesture(R.string.shortcut_value_split_screen, R.string.shortcut_split_screen)
+        gesture(R.string.shortcut_value_list_browsing, R.string.shortcut_list_browsing)
+        gesture(R.string.shortcut_value_edit_node_alias, R.string.shortcut_edit_node_alias)
         gesture(R.string.shortcut_value_toggle_touch_exploration, R.string.shortcut_toggle_touch_exploration)
         gesture(R.string.shortcut_value_tap_text_add, R.string.tap_text_add)
         readingControlPair(Setting.ACTIONS, R.string.command_rc_actions)
@@ -614,12 +613,14 @@ object Commands {
         )
         gesture(R.string.shortcut_value_scroll_to_top, R.string.shortcut_scroll_to_top)
         gesture(R.string.shortcut_value_scroll_to_bottom, R.string.shortcut_scroll_to_bottom)
-        // The pull passes through touch exploration, which needs Android 11.
+        // PullToRefresh relies on SyntheticTouches, which requires Android 13+ and gesture detection.
         gesture(
           R.string.shortcut_value_refresh,
           R.string.shortcut_refresh,
           Key.REFRESH,
-          available = FeatureSupport.supportPassthrough(),
+          available =
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+              FeatureSupport.supportGestureDetection(),
         )
         gesture(R.string.shortcut_value_auto_scroll, R.string.shortcut_auto_scroll)
         readingControlPair(Setting.SCROLLING_SEQUENTIAL, R.string.command_rc_page_scroll)
@@ -682,7 +683,7 @@ object Commands {
         gesture(
           R.string.shortcut_value_toggle_browse_mode,
           R.string.keycombo_menu_other_toggle_browse_mode,
-          Key.TOGGLE_BROWSE_MODE,
+          Key.TOGGLE_BROWSE_MODE_EXTRA,
         )
         keyboard(Key.SHOW_HEADING_LIST)
         keyboard(Key.SHOW_LANDMARK_LIST)
@@ -761,6 +762,9 @@ object Commands {
           Key.ANNOUNCE_CURRENT_TITLE,
           available = FeatureFlagReader.enableAnnounceCurrentTitle(context),
         )
+        gesture(R.string.shortcut_value_speak_network_info, R.string.shortcut_speak_network_info)
+        gesture(R.string.shortcut_value_speak_lighting, R.string.shortcut_speak_lighting)
+        gesture(R.string.shortcut_value_reading_mode, R.string.shortcut_reading_mode)
       }
 
     private fun speech() =
@@ -788,18 +792,6 @@ object Commands {
           R.string.shortcut_speech_rate_decrease,
           Key.SPEECH_RATE_DECREASE,
           available = FeatureFlagReader.enableSpeechRateKeyboard(context),
-        )
-        gesture(
-          R.string.shortcut_value_speech_pitch_increase,
-          R.string.shortcut_speech_pitch_increase,
-          Key.SPEECH_PITCH_INCREASE,
-          available = FeatureFlagReader.enableSpeechPitchKeyboard(context),
-        )
-        gesture(
-          R.string.shortcut_value_speech_pitch_decrease,
-          R.string.shortcut_speech_pitch_decrease,
-          Key.SPEECH_PITCH_DECREASE,
-          available = FeatureFlagReader.enableSpeechPitchKeyboard(context),
         )
         keyboard(Key.SPEECH_VOLUME_INCREASE)
         keyboard(Key.SPEECH_VOLUME_DECREASE)
@@ -852,35 +844,9 @@ object Commands {
           R.string.shortcut_selected_setting_previous_action,
           Key.ADJUST_READING_MENU_UP,
         )
-        gesture(
-          R.string.shortcut_value_write_reading_control,
-          R.string.shortcut_write_reading_control,
-        )
         keyboard(Key.NEXT_NAVIGATION_SETTING)
         keyboard(Key.PREVIOUS_NAVIGATION_SETTING)
         menuAction("granularity_menu")
-      }
-
-    private fun settingValues() =
-      category(R.string.commands_category_setting_values_vi) {
-        if (wear) return@category
-        for ((setting, titleRes) in READING_CONTROL_VALUE_SETTINGS) {
-          val title = context.getString(titleRes)
-          commands.add(
-            Command(
-              readingControlValue(setting, next = true),
-              context.getString(R.string.command_next_value, title),
-              null,
-            )
-          )
-          commands.add(
-            Command(
-              readingControlValue(setting, next = false),
-              context.getString(R.string.command_previous_value, title),
-              null,
-            )
-          )
-        }
       }
 
     private fun textEditing() =
@@ -902,6 +868,7 @@ object Commands {
         )
         gesture(R.string.shortcut_value_select_all, android.R.string.selectAll)
         gesture(R.string.shortcut_value_clear_selection, R.string.title_clear_selection)
+        gesture(R.string.shortcut_value_full_text_selection, R.string.shortcut_full_text_selection)
         gesture(R.string.shortcut_value_cut, android.R.string.cut)
         gesture(R.string.shortcut_value_paste, android.R.string.paste)
         gesture(R.string.shortcut_value_submit_text, R.string.shortcut_submit_text)
@@ -919,15 +886,15 @@ object Commands {
         gesture(R.string.shortcut_value_home, R.string.shortcut_home, Key.HOME)
         gesture(R.string.shortcut_value_back, R.string.shortcut_back, Key.BACK)
         gesture(R.string.shortcut_value_overview, R.string.shortcut_overview, Key.RECENT_APPS)
-        gesture(R.string.edge_gesture_value_previous_recent, R.string.edge_gesture_previous_recent)
-        gesture(R.string.edge_gesture_value_next_recent, R.string.edge_gesture_next_recent)
         gesture(R.string.shortcut_value_answer_call, R.string.shortcut_answer_call)
+        val api28 = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+        gesture(R.string.shortcut_value_end_call, R.string.shortcut_end_call, available = api28)
         gesture(R.string.shortcut_value_quick_settings, R.string.shortcut_quick_settings)
         gesture(
           R.string.shortcut_value_system_quick_settings,
           R.string.shortcut_system_quick_settings,
         )
-        gesture(R.string.shortcut_value_lock_screen, R.string.shortcut_lock_screen)
+        gesture(R.string.shortcut_value_lock_screen, R.string.shortcut_lock_screen, available = api28)
         gesture(R.string.shortcut_value_power_menu, R.string.shortcut_power_menu)
         gesture(R.string.shortcut_value_take_screenshot, R.string.shortcut_take_screenshot)
         gesture(R.string.shortcut_value_take_focus_screenshot, R.string.shortcut_take_focus_screenshot)
@@ -938,12 +905,6 @@ object Commands {
           R.string.shortcut_a11y_button,
           available = systemActions,
         )
-        gesture(
-          R.string.shortcut_value_a11y_button_long_press,
-          R.string.shortcut_a11y_button_long_press,
-          available = systemActions,
-        )
-        gesture(R.string.shortcut_value_write_app_name, R.string.shortcut_write_app_name)
         for (action in LauncherCommandActions.Action.entries) {
           if (action.isAvailable(context)) {
             commands.add(Command(action.value, context.getString(action.label), keyboardAction = null))
@@ -987,35 +948,11 @@ object Commands {
 
     private fun notifications() =
       category(R.string.notification_category_title) {
-        gesture(
-          R.string.shortcut_value_notifications,
-          R.string.shortcut_notifications,
-          Key.NOTIFICATIONS,
-        )
-        gesture(
-          R.string.shortcut_value_system_notifications,
-          R.string.shortcut_system_notifications,
-        )
-        commands.add(
-          Command(
-            ExtendedCommandActions.ACTION_OPEN_NOTIFICATION_LIST,
-            context.getString(R.string.command_open_notification_list),
-            keyboardAction = null,
-          )
-        )
-        commands.add(
-          Command(
-            ExtendedCommandActions.ACTION_OPEN_NOTIFICATION_HISTORY,
-            context.getString(R.string.command_open_notification_history),
-            keyboardAction = null,
-          )
-        )
         gesture(R.string.shortcut_value_read_notifications, R.string.shortcut_read_notifications)
         gesture(
           R.string.shortcut_value_read_last_notification,
           R.string.shortcut_read_last_notification,
         )
-        gesture(R.string.shortcut_value_stop_notification, R.string.shortcut_stop_notification)
         gesture(
           R.string.shortcut_value_toggle_notification_speech,
           R.string.shortcut_toggle_notification_speech,
@@ -1046,8 +983,10 @@ object Commands {
         )
         gesture(R.string.shortcut_value_read_captcha, R.string.shortcut_read_captcha)
         gesture(R.string.shortcut_value_screen_recognition, R.string.shortcut_screen_recognition)
-        menuAction("recognize_screen_menu")
-        menuAction("screen_recognition_app_menu")
+        if (SandflyAi.features != null) {
+          menuAction("recognize_screen_menu")
+          menuAction("screen_recognition_app_menu")
+        }
         gesture(R.string.shortcut_value_subtitles, R.string.subtitle_toggle)
         gesture(R.string.shortcut_value_subtitle_find_again, R.string.subtitle_find_again)
         // Meridian Pro's screen recognition commands, named by the module.
@@ -1081,29 +1020,13 @@ object Commands {
           commands.add(Command(value, it.agentCommandLabel(context), null))
         }
         gesture(R.string.shortcut_value_gesture_profiles, R.string.shortcut_gesture_profiles)
-        gesture(
-          R.string.shortcut_value_next_gesture_profile,
-          R.string.shortcut_next_gesture_profile,
-        )
-        gesture(
-          R.string.shortcut_value_previous_gesture_profile,
-          R.string.shortcut_previous_gesture_profile,
-        )
         gesture(R.string.shortcut_value_settings_profiles, R.string.shortcut_settings_profiles)
-        gesture(
-          R.string.shortcut_value_next_settings_profile,
-          R.string.shortcut_next_settings_profile,
-        )
-        gesture(
-          R.string.shortcut_value_previous_settings_profile,
-          R.string.shortcut_previous_settings_profile,
-        )
         gesture(R.string.shortcut_value_toggle_scripts, R.string.shortcut_toggle_scripts)
         gesture(R.string.shortcut_value_favorites, R.string.menu_gesture_favorites)
         menuAction("labeling_breakout_add_label")
-        gesture(R.string.shortcut_value_turn_off_sandfly, R.string.turn_off_talkback)
+        gesture(R.string.shortcut_value_add_content_blacklist, R.string.shortcut_add_content_blacklist)
+        gesture(R.string.shortcut_value_edit_dictionary, R.string.shortcut_edit_dictionary)
         menuAction("talkback_settings", Key.OPEN_TALKBACK_SETTINGS)
-        gesture(R.string.shortcut_value_tutorial, R.string.shortcut_tutorial, Key.SHOW_TUTORIAL)
         keyboard(
           Key.SHOW_LEARN_MODE_PAGE,
           available = FeatureFlagReader.enableKeyboardLearnModePage(context),
@@ -1114,14 +1037,8 @@ object Commands {
     private fun feedbackAndVerbosity() =
       category(R.string.commands_category_feedback_verbosity) {
         gesture(R.string.shortcut_value_toggle_silent_mode, R.string.shortcut_toggle_silent_mode)
-        menuAction("audio_ducking")
-        menuAction("sound_feedback", Key.TOGGLE_SOUND_FEEDBACK)
-        menuAction("vibration_feedback")
-        menuAction("emoji_menu")
-        menuAction("verbosity")
         keyboard(Key.CYCLE_PUNCTUATION_VERBOSITY)
         keyboard(Key.CYCLE_TYPING_ECHO)
-        menuAction("keyboard_echo_on_screen_menu")
         menuAction("keyboard_echo_physical_menu")
       }
 
@@ -1147,6 +1064,7 @@ object Commands {
         gesture(
           R.string.shortcut_value_announce_current_time_and_date,
           R.string.shortcut_announce_current_time_and_date,
+          Key.ANNOUNCE_CURRENT_TIME_AND_DATE,
         )
         gesture(
           R.string.shortcut_value_control_telling_time,
@@ -1162,10 +1080,6 @@ object Commands {
           R.string.shortcut_speak_stopwatch_elapsed,
         )
         gesture(
-          R.string.shortcut_value_add_countdown_alarm,
-          R.string.shortcut_add_countdown_alarm,
-        )
-        gesture(
           R.string.shortcut_value_show_countdown_alarms,
           R.string.shortcut_show_countdown_alarms,
         )
@@ -1176,6 +1090,7 @@ object Commands {
         gesture(
           R.string.shortcut_value_translate_last_spoken_phrase,
           R.string.title_translate_last_spoken_phrase,
+          Key.TRANSLATE_LAST_SPOKEN_PHRASE,
         )
         gesture(R.string.shortcut_value_auto_translate, R.string.shortcut_auto_translate)
         gesture(R.string.shortcut_value_translate_dictation, R.string.shortcut_translate_dictation)
@@ -1258,7 +1173,6 @@ object Commands {
           val label = ExtendedCommandActions.labelFor(context, value) ?: continue
           commands.add(Command(value, label, keyboardAction = null))
         }
-        readingControlPair(Setting.CHANGE_BRIGHTNESS, R.string.command_rc_brightness)
       }
 
     private fun developer() =
@@ -1299,20 +1213,6 @@ object Commands {
               keyboardAction = null,
             )
           )
-        }
-      }
-
-    private fun voiceProfiles() =
-      category(R.string.title_pref_voice_profiles) {
-        val prefs = SharedPreferencesUtils.getSharedPreferences(context)
-        // Without a profile, the default is the only choice and changes nothing.
-        if (VoiceProfiles.ids(prefs).isEmpty()) return@category
-        val ids = listOf("") + VoiceProfiles.ids(prefs)
-        for (id in ids) {
-          val label = VoiceProfileNames.commandLabel(context, prefs, VoiceProfileNames.commandOf(id))
-          if (label != null) {
-            commands.add(Command(VoiceProfileNames.commandOf(id), label, keyboardAction = null))
-          }
         }
       }
 

@@ -1141,8 +1141,6 @@
         <item>@string/shortcut_home</item>
         <item>@string/shortcut_back</item>
         <item>@string/shortcut_overview</item>
-        <item>@string/shortcut_notifications</item>
-        <item>@string/shortcut_system_notifications</item>
         <item>@string/shortcut_quick_settings</item>
         <item>@string/shortcut_system_quick_settings</item>
         <item>@string/shortcut_lock_screen</item>
@@ -1156,8 +1154,6 @@
         <item>@string/shortcut_value_home</item>
         <item>@string/shortcut_value_back</item>
         <item>@string/shortcut_value_overview</item>
-        <item>@string/shortcut_value_notifications</item>
-        <item>@string/shortcut_value_system_notifications</item>
         <item>@string/shortcut_value_quick_settings</item>
         <item>@string/shortcut_value_system_quick_settings</item>
         <item>@string/shortcut_value_lock_screen</item>
@@ -1250,7 +1246,7 @@
   <string name="shortcut_value_unsupported">UNSUPPORTED</string>
   <!-- Assignable shortcuts -->
   <string name="shortcut_value_unassigned">UNASSIGNED</string>
-    <string name="shortcut_value_live_screen_control" translatable="false">EXTENDED_LIVE_SCREEN_CONTROL</string>
+    <string name="shortcut_value_screen_assistant" translatable="false">EXTENDED_SCREEN_ASSISTANT</string>
     <string name="shortcut_value_live_recognition_open" translatable="false">EXTENDED_LIVE_RECOGNITION_OPEN</string>
     <string name="shortcut_value_open_notification_list" translatable="false">EXTENDED_OPEN_NOTIFICATION_LIST</string>
   <string name="shortcut_value_previous">PREVIOUS</string>
@@ -1289,8 +1285,6 @@
   <string name="shortcut_value_scroll_right">SCROLL_RIGHT</string>
   <string name="shortcut_value_home">HOME</string>
   <string name="shortcut_value_overview">OVERVIEW</string>
-  <string name="shortcut_value_notifications">NOTIFICATIONS</string>
-  <string name="shortcut_value_system_notifications">SYSTEM_NOTIFICATIONS</string>
   <string name="shortcut_value_quick_settings">QUICK_SETTINGS</string>
   <string name="shortcut_value_system_quick_settings">SYSTEM_QUICK_SETTINGS</string>
   <string name="shortcut_value_lock_screen">LOCK_SCREEN</string>
@@ -1326,7 +1320,6 @@
   <string name="shortcut_value_read_notifications">READ_NOTIFICATIONS</string>
   <string name="shortcut_value_toggle_notification_speech">TOGGLE_NOTIFICATION_SPEECH</string>
   <string name="shortcut_value_read_last_notification">READ_LAST_NOTIFICATION</string>
-  <string name="shortcut_value_stop_notification">STOP_NOTIFICATION</string>
   <string name="shortcut_value_decrease_media_volume">DECREASE_MEDIA_VOLUME</string>
   <string name="shortcut_value_decrease_volume">DECREASE_VOLUME</string>
   <string name="shortcut_value_increase_contextual_volume">INCREASE_CONTEXTUAL_VOLUME</string>
@@ -1334,11 +1327,9 @@
   <string name="shortcut_value_toggle_stopwatch">TOGGLE_STOPWATCH</string>
   <string name="shortcut_value_pause_resume_stopwatch">PAUSE_RESUME_STOPWATCH</string>
   <string name="shortcut_value_speak_stopwatch_elapsed">SPEAK_STOPWATCH_ELAPSED</string>
-  <string name="shortcut_value_add_countdown_alarm">ADD_COUNTDOWN_ALARM</string>
   <string name="shortcut_value_show_countdown_alarms">SHOW_COUNTDOWN_ALARMS</string>
   <string name="shortcut_value_pass_through_next_gesture">ENABLE_PASS_THROUGH</string>
   <string name="shortcut_value_a11y_button">ACCESSIBILITY_BUTTON</string>
-  <string name="shortcut_value_a11y_button_long_press">ACCESSIBILITY_BUTTON_CHOOSER</string>
   <string name="shortcut_long_press_talkback_exit" translatable="false">LONG_PRESS_TALKBACK_EXIT</string>
   <string name="shortcut_value_start_selection_mode" translatable="false">START_SELECTION_MODE</string>
   <string name="shortcut_value_move_cursor_to_beginning" translatable="false">MOVE_CURSOR_TO_BEGINNING</string>
@@ -1352,7 +1343,6 @@
   <string name="shortcut_value_copy_last_spoken_phrase" translatable="false">COPY_LAST_SPOKEN_UTTERANCE</string>
   <string name="shortcut_value_pause_or_resume_feedback">PAUSE_FEEDBACK</string>
   <string name="shortcut_value_all_apps" translatable="false">ALL_APPS</string>
-  <string name="shortcut_value_tutorial" translatable="false">TUTORIAL</string>
   <string name="shortcut_value_row_up" translatable="false">ROW_UP</string>
   <string name="shortcut_value_row_down" translatable="false">ROW_DOWN</string>
   <string name="shortcut_value_column_left" translatable="false">COLUMN_LEFT</string>
@@ -1393,8 +1383,6 @@
   <string name="shortcut_value_read_captcha" translatable="false">READ_CAPTCHA</string>
   <string name="shortcut_value_speech_history" translatable="false">SPEECH_HISTORY</string>
   <string name="shortcut_value_clipboard_history" translatable="false">CLIPBOARD_HISTORY</string>
-  <string name="shortcut_value_speech_pitch_decrease" translatable="false">SPEECH_PITCH_DECREASE</string>
-  <string name="shortcut_value_speech_pitch_increase" translatable="false">SPEECH_PITCH_INCREASE</string>
   <string name="shortcut_value_speech_rate_decrease" translatable="false">SPEECH_RATE_DECREASE</string>
   <string name="shortcut_value_speech_rate_increase" translatable="false">SPEECH_RATE_INCREASE</string>
   <string name="shortcut_value_toggle_selection" translatable="false">TOGGLE_SELECTION</string>
@@ -1791,7 +1779,7 @@
     <string name="pref_shortcut_4finger_2tap_default">@string/shortcut_value_describe_image</string>
     <string name="pref_shortcut_4finger_3tap_default">@string/shortcut_value_pause_backtalk</string>
     <string name="pref_shortcut_3finger_1tap_hold_default">@string/shortcut_value_show_hide_screen</string>
-    <string name="pref_shortcut_2finger_2tap_hold_default">@string/shortcut_value_live_screen_control</string>
+    <string name="pref_shortcut_2finger_2tap_hold_default">@string/shortcut_value_screen_assistant</string>
     <string name="pref_shortcut_3finger_2tap_hold_default">@string/shortcut_value_copy_last_spoken_phrase</string>
     <string name="pref_shortcut_4finger_2tap_hold_default">@string/shortcut_value_open_notification_list</string>
     <string name="pref_shortcut_2finger_3tap_hold_default">@string/shortcut_value_copy_more</string>
@@ -2042,7 +2030,6 @@
   <string name="pref_show_pause_confirmation_dialog">pref_show_pause_confirmation_dialog</string>
   <string name="pref_show_context_menu_pause_backtalk_setting_key" translatable="false">pref_pause_backtalk_menu_setting_key</string>
   <bool name="pref_show_context_menu_pause_backtalk_default">true</bool>
-  <string name="shortcut_value_turn_off_sandfly" translatable="false">TURN_OFF_SANDFLY</string>
   <string name="pref_show_context_menu_turn_off_setting_key" translatable="false">pref_turn_off_menu_setting_key</string>
   <bool name="pref_show_context_menu_turn_off_default">false</bool>
   <item type="id" name="turn_off_sandfly" />
@@ -2093,8 +2080,7 @@
     <string name="ocr_offline_model_missing" translatable="false">Hãy tải mô hình nhận dạng chữ trong Cài đặt OCR.</string>
     <string name="ocr_offline_failed" translatable="false">Không nhận dạng được chữ ngoại tuyến.</string>
     <string name="ocr_offline_download_progress" translatable="false">Đang tải xuống %1$d%%</string>
-    <string name="shortcut_value_write_app_name">WRITE_APP_NAME</string>
-    <string name="pref_selector_live_recognition_key" translatable="false">pref_selector_live_recognition_key</string>
+      <string name="pref_selector_live_recognition_key" translatable="false">pref_selector_live_recognition_key</string>
     <bool name="pref_selector_live_recognition_default">true</bool>
     <string name="selector_live_recognition" translatable="false">SELECTOR_LIVE_RECOGNITION</string>
     <string name="pref_debug_log_key" translatable="false">pref_debug_log</string>

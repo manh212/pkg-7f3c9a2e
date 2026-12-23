@@ -588,16 +588,12 @@ class TutorialActivity : AppCompatActivity() {
 
   /** What Android's own shortcut with the Meta key and [keyCode] does. */
   private fun systemKeyLabel(keyCode: Int): String =
-    actionName(
-      getString(
-        when (keyCode) {
-          KeyEvent.KEYCODE_ESCAPE -> R.string.shortcut_value_back
-          KeyEvent.KEYCODE_H -> R.string.shortcut_value_home
-          KeyEvent.KEYCODE_TAB -> R.string.shortcut_value_overview
-          else -> R.string.shortcut_value_notifications
-        }
-      )
-    )
+    when (keyCode) {
+      KeyEvent.KEYCODE_ESCAPE -> actionName(getString(R.string.shortcut_value_back))
+      KeyEvent.KEYCODE_H -> actionName(getString(R.string.shortcut_value_home))
+      KeyEvent.KEYCODE_TAB -> actionName(getString(R.string.shortcut_value_overview))
+      else -> getString(R.string.shortcut_notifications)
+    }
 
   /** The introduction of [lesson], with the key that keyboard shortcuts use where it names it. */
   private fun introOf(lesson: TutorialLesson): String {

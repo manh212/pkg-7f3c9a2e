@@ -96,7 +96,6 @@ public final class SmartContextGestureSettingsFragment extends TalkbackBaseFragm
     SwitchPreferenceCompat autoSwitch = new SwitchPreferenceCompat(context);
     autoSwitch.setKey(SmartContextGestures.PREF_AUTO_SWITCH);
     autoSwitch.setTitle(R.string.smart_context_auto_switch);
-    autoSwitch.setSummary(R.string.smart_context_auto_switch_summary);
     autoSwitch.setDefaultValue(false);
     autoSwitch.setOnPreferenceChangeListener((preference, newValue) -> {
       if (Boolean.TRUE.equals(newValue)) {
@@ -114,7 +113,6 @@ public final class SmartContextGestureSettingsFragment extends TalkbackBaseFragm
     SwitchPreferenceCompat nearestSlider = new SwitchPreferenceCompat(context);
     nearestSlider.setKey(SmartContextGestures.PREF_NEAREST_SLIDER);
     nearestSlider.setTitle(R.string.smart_context_nearest_slider);
-    nearestSlider.setSummary(R.string.smart_context_nearest_slider_summary);
     nearestSlider.setDefaultValue(false);
     screen.addPreference(nearestSlider);
 
@@ -147,7 +145,6 @@ public final class SmartContextGestureSettingsFragment extends TalkbackBaseFragm
     SwitchPreferenceCompat textRules = new SwitchPreferenceCompat(context);
     textRules.setKey(SmartContextGestures.PREF_TEXT_RULES_ENABLED);
     textRules.setTitle(R.string.smart_context_text_rules_enabled);
-    textRules.setSummary(R.string.smart_context_text_rules_summary);
     textRules.setDefaultValue(true);
     textRulesCategory.addPreference(textRules);
 
@@ -395,17 +392,6 @@ public final class SmartContextGestureSettingsFragment extends TalkbackBaseFragm
     category.setTitle(title);
     screen.addPreference(category);
     return category;
-  }
-
-  private static void action(PreferenceCategory parent, int title, String summary, Runnable handler) {
-    Preference item = new Preference(parent.getContext());
-    item.setTitle(title);
-    if (summary != null) item.setSummary(summary);
-    item.setOnPreferenceClickListener(preference -> {
-      handler.run();
-      return true;
-    });
-    parent.addPreference(item);
   }
 
   private static String prioritySummary(Context context) {
@@ -727,6 +713,14 @@ public final class SmartContextGestureSettingsFragment extends TalkbackBaseFragm
 
   private static AlertDialog display(Context context, AlertDialog.Builder builder) {
     AlertDialog dialog = builder.create();
+    if (context instanceof TalkBackService talkBack) {
+      talkBack.cacheFocusForDialog(null);
+      talkBack.registerDialog(dialog, /* hasEditText= */ true);
+      dialog.setOnDismissListener(d -> {
+        talkBack.unregisterDialog(dialog);
+        talkBack.restoreFocusOnNextWindow();
+      });
+    }
     if (context instanceof AccessibilityService) {
       DialogUtils.setWindowTypeToDialog(dialog.getWindow());
     }

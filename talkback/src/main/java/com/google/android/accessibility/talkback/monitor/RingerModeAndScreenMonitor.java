@@ -594,7 +594,7 @@ public class RingerModeAndScreenMonitor extends SameThreadBroadcastReceiver
               .setCompletedAction(offSpeech);
       pipeline.returnFeedback(eventId, Feedback.speech(text, options));
     }
-    if (!speaking && ringerMode == AudioManager.RINGER_MODE_NORMAL) {
+    if (!speaking && ringerMode == AudioManager.RINGER_MODE_NORMAL && !isInAudioCallMode()) {
       int epoch = transition;
       executor.execute(() -> playLockSound(eventId, epoch));
     }
@@ -650,7 +650,7 @@ public class RingerModeAndScreenMonitor extends SameThreadBroadcastReceiver
       mainHandler.postDelayed(recheckDisplay, 80L);
       mainHandler.postDelayed(recheckDisplay, 300L);
     }
-    if (!isWatch && ringerMode == AudioManager.RINGER_MODE_NORMAL) {
+    if (!isWatch && ringerMode == AudioManager.RINGER_MODE_NORMAL && !isInAudioCallMode()) {
       final float volume;
       final float talkbackVolume =
           getStreamVolume(FailoverTextToSpeech.getSpeechAudioStream(service));
@@ -767,7 +767,16 @@ public class RingerModeAndScreenMonitor extends SameThreadBroadcastReceiver
    */
   private boolean isIdle() {
     return callStateMonitor != null
-        && callStateMonitor.getCurrentCallState() == TelephonyManager.CALL_STATE_IDLE;
+        && callStateMonitor.getCurrentCallState() == TelephonyManager.CALL_STATE_IDLE
+        && !isInAudioCallMode();
+  }
+
+  private boolean isInAudioCallMode() {
+    if (audioManager == null) {
+      return false;
+    }
+    int mode = audioManager.getMode();
+    return mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION;
   }
 
   /** Handles when the ringer mode (ex. volume) changes. Announces the current ringer state. */

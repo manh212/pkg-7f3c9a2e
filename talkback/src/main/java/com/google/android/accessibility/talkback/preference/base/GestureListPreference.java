@@ -250,11 +250,6 @@ public final class GestureListPreference extends AccessibilitySuiteDialogPrefere
             TYPE_ACTION_ITEM));
     builder.add(
         new ActionItem(
-            resources.getString(R.string.shortcut_add_countdown_alarm),
-            resources.getString(R.string.shortcut_value_add_countdown_alarm),
-            TYPE_ACTION_ITEM));
-    builder.add(
-        new ActionItem(
             resources.getString(R.string.shortcut_show_countdown_alarms),
             resources.getString(R.string.shortcut_value_show_countdown_alarms),
             TYPE_ACTION_ITEM));
@@ -279,11 +274,6 @@ public final class GestureListPreference extends AccessibilitySuiteDialogPrefere
         new ActionItem(
             resources.getString(R.string.shortcut_read_notifications),
             resources.getString(R.string.shortcut_value_read_notifications),
-            TYPE_ACTION_ITEM));
-    builder.add(
-        new ActionItem(
-            resources.getString(R.string.shortcut_stop_notification),
-            resources.getString(R.string.shortcut_value_stop_notification),
             TYPE_ACTION_ITEM));
     if (FeatureFlagReader.enableAnnounceCurrentTimeAndDate(getContext())) {
       builder.add(
@@ -427,10 +417,8 @@ public final class GestureListPreference extends AccessibilitySuiteDialogPrefere
             getContext().getResources().getString(R.string.shortcut_value_unassigned),
             TYPE_ACTION_ITEM));
     addActionItemsToList(builder, createBasicNavigation());
-    for (EdgeGestureActions.Action action : EdgeGestureActions.Action.values()) {
-      if (edgeGesture
-          || action == EdgeGestureActions.Action.PREVIOUS_RECENT
-          || action == EdgeGestureActions.Action.NEXT_RECENT) {
+    if (edgeGesture) {
+      for (EdgeGestureActions.Action action : EdgeGestureActions.Action.values()) {
         builder.add(
             new ActionItem(
                 getContext().getString(action.getTitle()),
@@ -483,12 +471,6 @@ public final class GestureListPreference extends AccessibilitySuiteDialogPrefere
     labels.putIfAbsent(
         getContext().getString(R.string.shortcut_value_gesture_profiles),
         getContext().getString(R.string.shortcut_gesture_profiles));
-    labels.putIfAbsent(
-        getContext().getString(R.string.shortcut_value_next_gesture_profile),
-        getContext().getString(R.string.shortcut_next_gesture_profile));
-    labels.putIfAbsent(
-        getContext().getString(R.string.shortcut_value_previous_gesture_profile),
-        getContext().getString(R.string.shortcut_previous_gesture_profile));
     BaseActionsCache fresh = new BaseActionsCache(key, built, labels);
     baseActionsCache = fresh;
     return fresh;
@@ -514,9 +496,7 @@ public final class GestureListPreference extends AccessibilitySuiteDialogPrefere
     addActionItemsToList(builder, customMenuActions.build());
     ImmutableList.Builder<ActionItem> profiles = createActionListBuilder(R.string.title_pref_gesture_profiles, 0, 0);
     int[][] profileActions = {
-      {R.string.shortcut_gesture_profiles, R.string.shortcut_value_gesture_profiles},
-      {R.string.shortcut_next_gesture_profile, R.string.shortcut_value_next_gesture_profile},
-      {R.string.shortcut_previous_gesture_profile, R.string.shortcut_value_previous_gesture_profile}
+      {R.string.shortcut_gesture_profiles, R.string.shortcut_value_gesture_profiles}
     };
     for (int[] action : profileActions) profiles.add(new ActionItem(getContext().getString(action[0]), getContext().getString(action[1]), TYPE_ACTION_ITEM));
     if (!GestureProfiles.read(SharedPreferencesUtils.getSharedPreferences(getContext())).isEmpty()) {
@@ -559,7 +539,8 @@ public final class GestureListPreference extends AccessibilitySuiteDialogPrefere
     if (matchesAction(value,
         R.string.shortcut_value_copy_focused,
         R.string.shortcut_value_copy_more,
-        R.string.shortcut_value_copy_full_screen)) {
+        R.string.shortcut_value_copy_full_screen,
+        R.string.shortcut_value_full_text_selection)) {
       return R.string.gesture_group_clipboard;
     }
     if (matchesAction(value,
@@ -595,8 +576,6 @@ public final class GestureListPreference extends AccessibilitySuiteDialogPrefere
         R.string.shortcut_value_decrease_contextual_volume,
         R.string.shortcut_value_media_previous,
         R.string.shortcut_value_media_next,
-        R.string.shortcut_value_speech_pitch_decrease,
-        R.string.shortcut_value_speech_pitch_increase,
         R.string.shortcut_value_speech_rate_decrease,
         R.string.shortcut_value_speech_rate_increase)) {
       return R.string.gesture_group_audio_media;
@@ -604,19 +583,19 @@ public final class GestureListPreference extends AccessibilitySuiteDialogPrefere
     if (matchesAction(value,
         R.string.shortcut_value_read_notifications,
         R.string.shortcut_value_read_last_notification,
-        R.string.shortcut_value_stop_notification,
         R.string.shortcut_value_toggle_notification_speech,
         R.string.shortcut_value_toggle_stopwatch,
         R.string.shortcut_value_pause_resume_stopwatch,
         R.string.shortcut_value_speak_stopwatch_elapsed,
-        R.string.shortcut_value_add_countdown_alarm,
         R.string.shortcut_value_show_countdown_alarms,
         R.string.shortcut_value_control_telling_time,
         R.string.shortcut_value_announce_battery_state,
         R.string.shortcut_value_read_current_location,
         R.string.shortcut_value_announce_status,
         R.string.shortcut_value_announce_current_time_and_date,
-        R.string.shortcut_value_announce_current_title)) {
+        R.string.shortcut_value_announce_current_title,
+        R.string.shortcut_value_speak_network_info,
+        R.string.shortcut_value_speak_lighting)) {
       return R.string.gesture_group_notifications_status;
     }
     if (matchesAction(value,
@@ -624,6 +603,13 @@ public final class GestureListPreference extends AccessibilitySuiteDialogPrefere
         R.string.shortcut_value_toggle_arrow_key_nav,
         R.string.shortcut_value_direct_tap,
         R.string.shortcut_value_direct_long_press,
+        R.string.shortcut_value_direct_swipe_up,
+        R.string.shortcut_value_direct_swipe_down,
+        R.string.shortcut_value_direct_swipe_left,
+        R.string.shortcut_value_direct_swipe_right,
+        R.string.shortcut_value_increase_slider,
+        R.string.shortcut_value_decrease_slider,
+        R.string.shortcut_value_adjust_slider_value,
         R.string.shortcut_value_toggle_touch_exploration,
         R.string.shortcut_value_monitor_focus,
         R.string.shortcut_value_pass_through_next_gesture,
@@ -639,9 +625,16 @@ public final class GestureListPreference extends AccessibilitySuiteDialogPrefere
         R.string.shortcut_value_copy_item_details,
         R.string.shortcut_value_copy_screen_tree,
         R.string.shortcut_value_toggle_scripts,
-        R.string.shortcut_value_tutorial,
         R.string.shortcut_value_practice_gestures,
-        R.string.shortcut_value_report_gesture)) {
+        R.string.shortcut_value_report_gesture,
+        R.string.shortcut_value_open_link,
+        R.string.shortcut_value_split_screen,
+        R.string.shortcut_value_end_call,
+        R.string.shortcut_value_list_browsing,
+        R.string.shortcut_value_reading_mode,
+        R.string.shortcut_value_edit_node_alias,
+        R.string.shortcut_value_add_content_blacklist,
+        R.string.shortcut_value_edit_dictionary)) {
       return R.string.gesture_group_utilities;
     }
     return R.string.shortcut_title_special_features;
@@ -689,15 +682,9 @@ public final class GestureListPreference extends AccessibilitySuiteDialogPrefere
         || menuId == R.id.window_menu) {
       return R.string.gesture_group_menu_navigation;
     }
-    if (menuId == R.id.keyboard_echo_on_screen_menu
-        || menuId == R.id.keyboard_echo_physical_menu
-        || menuId == R.id.verbosity
+    if (menuId == R.id.keyboard_echo_physical_menu
         || menuId == R.id.language_menu
-        || menuId == R.id.emoji_menu
         || menuId == R.id.voice_profile_menu
-        || menuId == R.id.audio_ducking
-        || menuId == R.id.sound_feedback
-        || menuId == R.id.vibration_feedback
         || menuId == R.id.tts_settings) {
       return R.string.gesture_group_menu_speech;
     }
@@ -816,11 +803,6 @@ public final class GestureListPreference extends AccessibilitySuiteDialogPrefere
           new ActionItem(
               resources.getString(R.string.shortcut_a11y_button),
               resources.getString(R.string.shortcut_value_a11y_button),
-              TYPE_ACTION_ITEM));
-      builder.add(
-          new ActionItem(
-              resources.getString(R.string.shortcut_a11y_button_long_press),
-              resources.getString(R.string.shortcut_value_a11y_button_long_press),
               TYPE_ACTION_ITEM));
     }
     return builder.build();
@@ -985,11 +967,6 @@ public final class GestureListPreference extends AccessibilitySuiteDialogPrefere
             TYPE_ACTION_ITEM));
     builder.add(
         new ActionItem(
-            resources.getString(R.string.shortcut_stop_notification),
-            resources.getString(R.string.shortcut_value_stop_notification),
-            TYPE_ACTION_ITEM));
-    builder.add(
-        new ActionItem(
             resources.getString(R.string.shortcut_toggle_notification_speech),
             resources.getString(R.string.shortcut_value_toggle_notification_speech),
             TYPE_ACTION_ITEM));
@@ -1036,11 +1013,6 @@ public final class GestureListPreference extends AccessibilitySuiteDialogPrefere
             resources.getString(R.string.shortcut_value_speak_stopwatch_elapsed),
             TYPE_ACTION_ITEM));
 
-    builder.add(
-        new ActionItem(
-            resources.getString(R.string.shortcut_add_countdown_alarm),
-            resources.getString(R.string.shortcut_value_add_countdown_alarm),
-            TYPE_ACTION_ITEM));
 
     builder.add(
         new ActionItem(
@@ -1077,6 +1049,43 @@ public final class GestureListPreference extends AccessibilitySuiteDialogPrefere
             resources.getString(R.string.shortcut_direct_long_press),
             resources.getString(R.string.shortcut_value_direct_long_press),
             TYPE_ACTION_ITEM));
+
+    builder.add(new ActionItem(resources.getString(R.string.shortcut_open_link),
+        resources.getString(R.string.shortcut_value_open_link), TYPE_ACTION_ITEM));
+    builder.add(new ActionItem(resources.getString(R.string.shortcut_direct_swipe_up),
+        resources.getString(R.string.shortcut_value_direct_swipe_up), TYPE_ACTION_ITEM));
+    builder.add(new ActionItem(resources.getString(R.string.shortcut_direct_swipe_down),
+        resources.getString(R.string.shortcut_value_direct_swipe_down), TYPE_ACTION_ITEM));
+    builder.add(new ActionItem(resources.getString(R.string.shortcut_direct_swipe_left),
+        resources.getString(R.string.shortcut_value_direct_swipe_left), TYPE_ACTION_ITEM));
+    builder.add(new ActionItem(resources.getString(R.string.shortcut_direct_swipe_right),
+        resources.getString(R.string.shortcut_value_direct_swipe_right), TYPE_ACTION_ITEM));
+    builder.add(new ActionItem(resources.getString(R.string.shortcut_increase_slider),
+        resources.getString(R.string.shortcut_value_increase_slider), TYPE_ACTION_ITEM));
+    builder.add(new ActionItem(resources.getString(R.string.shortcut_decrease_slider),
+        resources.getString(R.string.shortcut_value_decrease_slider), TYPE_ACTION_ITEM));
+    builder.add(new ActionItem(resources.getString(R.string.shortcut_adjust_slider_value),
+        resources.getString(R.string.shortcut_value_adjust_slider_value), TYPE_ACTION_ITEM));
+    builder.add(new ActionItem(resources.getString(R.string.shortcut_split_screen),
+        resources.getString(R.string.shortcut_value_split_screen), TYPE_ACTION_ITEM));
+    builder.add(new ActionItem(resources.getString(R.string.shortcut_end_call),
+        resources.getString(R.string.shortcut_value_end_call), TYPE_ACTION_ITEM));
+    builder.add(new ActionItem(resources.getString(R.string.shortcut_speak_network_info),
+        resources.getString(R.string.shortcut_value_speak_network_info), TYPE_ACTION_ITEM));
+    builder.add(new ActionItem(resources.getString(R.string.shortcut_speak_lighting),
+        resources.getString(R.string.shortcut_value_speak_lighting), TYPE_ACTION_ITEM));
+    builder.add(new ActionItem(resources.getString(R.string.shortcut_list_browsing),
+        resources.getString(R.string.shortcut_value_list_browsing), TYPE_ACTION_ITEM));
+    builder.add(new ActionItem(resources.getString(R.string.shortcut_full_text_selection),
+        resources.getString(R.string.shortcut_value_full_text_selection), TYPE_ACTION_ITEM));
+    builder.add(new ActionItem(resources.getString(R.string.shortcut_reading_mode),
+        resources.getString(R.string.shortcut_value_reading_mode), TYPE_ACTION_ITEM));
+    builder.add(new ActionItem(resources.getString(R.string.shortcut_edit_node_alias),
+        resources.getString(R.string.shortcut_value_edit_node_alias), TYPE_ACTION_ITEM));
+    builder.add(new ActionItem(resources.getString(R.string.shortcut_add_content_blacklist),
+        resources.getString(R.string.shortcut_value_add_content_blacklist), TYPE_ACTION_ITEM));
+    builder.add(new ActionItem(resources.getString(R.string.shortcut_edit_dictionary),
+        resources.getString(R.string.shortcut_value_edit_dictionary), TYPE_ACTION_ITEM));
 
     builder.add(
         new ActionItem(
@@ -1172,12 +1181,6 @@ public final class GestureListPreference extends AccessibilitySuiteDialogPrefere
               TYPE_ACTION_ITEM));
     }
 
-    builder.add(
-        new ActionItem(
-            resources.getString(R.string.shortcut_tutorial),
-            resources.getString(R.string.shortcut_value_tutorial),
-            TYPE_ACTION_ITEM));
-
     // TODO: We hide it for phone because the announcement is too verbose upon wakeup.
     //  making it not as helpful as wear devices. After we have overall review of speaking time on
     //  phone and fix all technical issues, we would reopen it for phones.
@@ -1243,20 +1246,6 @@ public final class GestureListPreference extends AccessibilitySuiteDialogPrefere
               resources.getString(R.string.shortcut_announce_current_title),
               resources.getString(R.string.shortcut_value_announce_current_title),
               TYPE_ACTION_ITEM));
-    }
-
-    if (FeatureFlagReader.enableSpeechPitchKeyboard(getContext())) {
-      builder
-          .add(
-              new ActionItem(
-                  resources.getString(R.string.shortcut_speech_pitch_decrease),
-                  resources.getString(R.string.shortcut_value_speech_pitch_decrease),
-                  TYPE_ACTION_ITEM))
-          .add(
-              new ActionItem(
-                  resources.getString(R.string.shortcut_speech_pitch_increase),
-                  resources.getString(R.string.shortcut_value_speech_pitch_increase),
-                  TYPE_ACTION_ITEM));
     }
 
     if (FeatureFlagReader.enableSpeechRateKeyboard(getContext())) {

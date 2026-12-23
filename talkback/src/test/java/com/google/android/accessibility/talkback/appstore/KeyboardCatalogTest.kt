@@ -124,4 +124,20 @@ class KeyboardCatalogTest {
       }
     }
   """.trimIndent()
+
+  @Test
+  fun parsesOptionalStoreCategoryDatesAndPermissions() {
+    val enriched =
+      json()
+        .replace(
+          "\"versionName\": \"1.0.7\",",
+          "\"versionName\": \"1.0.7\", \"category\": \"Bàn phím\", \"updatedAt\": 1734800000000, \"releasedAt\": 1730000000000, \"permissions\": [\"Truy cập Internet\", \"Rung thiết bị\"],",
+        )
+    val release = KeyboardCatalog.parseAll(enriched, hostApiVersion = 1).getValue("vietnamese_keyboard")
+
+    assertEquals("Bàn phím", release.category)
+    assertEquals(1734800000000L, release.updatedAt)
+    assertEquals(1730000000000L, release.releasedAt)
+    assertEquals(listOf("Truy cập Internet", "Rung thiết bị"), release.permissions)
+  }
 }

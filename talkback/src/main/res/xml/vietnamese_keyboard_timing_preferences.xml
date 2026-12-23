@@ -3,8 +3,7 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory
-      android:key="pref_vietnamese_keyboard_timing"
-      android:title="@string/vietnamese_ime_timing">
+      android:key="pref_vietnamese_keyboard_timing">
     <com.google.android.accessibility.talkback.preference.base.MillisecondsSeekBarPreference
         android:defaultValue="0"
         android:key="pref_vietnamese_keyboard_explore_speech"
@@ -37,7 +36,7 @@
         app:min="100"
         app:seekBarIncrement="25"
         app:showSeekBarValue="true" />
-    <androidx.preference.SeekBarPreference
+    <com.google.android.accessibility.material.preference.AccessibilitySeekBarPreference
         android:defaultValue="20"
         android:key="pref_vietnamese_keyboard_space_scrub_threshold"
         android:max="60"

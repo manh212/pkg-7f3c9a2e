@@ -44,6 +44,7 @@ import com.google.android.accessibility.talkback.focusmanagement.ColumnWrap;
 import com.google.android.accessibility.talkback.focusmanagement.FocusProcessorForScreenStateChange;
 import com.google.android.accessibility.talkback.focusmanagement.FocusProcessorForTapAndTouchExploration;
 import com.google.android.accessibility.talkback.focusmanagement.FocusProcessorForTapAndTouchExploration.TypingMethod;
+import com.google.android.accessibility.talkback.focusmanagement.HomeScreenPages;
 import com.google.android.accessibility.talkback.focusmanagement.NavigationTarget;
 import com.google.android.accessibility.talkback.focusmanagement.action.NavigationAction;
 import com.google.android.accessibility.talkback.focusmanagement.action.TouchExplorationAction;
@@ -101,6 +102,8 @@ public class AccessibilityFocusInterpreter
   // mostly fire between the grouped events of a scroll that is still moving.
   private static final long MANUAL_SCROLL_SETTLE_MS = 64;
   private static final long FAST_NATIVE_SCROLL_SETTLE_MS = 24;
+  private static final long CONTENT_CHANGED_SCROLL_SETTLE_MS = 180;
+  private static final long HOME_CONTENT_CHANGED_SCROLL_SETTLE_MS = 450;
 
   ////////////////////////////////////////////////////////////////////////////////////////////////
   // Member variables
@@ -320,9 +323,23 @@ public class AccessibilityFocusInterpreter
   private void schedulePendingManualScroll() {
     cancelWebFocusRecovery();
     handler.removeCallbacks(handlePendingManualScroll);
-    handler.postDelayed(handlePendingManualScroll,
-        useFastManualScroll() && !touchMonitor.isUserTouchingScreen()
-            ? FAST_NATIVE_SCROLL_SETTLE_MS : MANUAL_SCROLL_SETTLE_MS);
+    handler.postDelayed(
+        handlePendingManualScroll, getManualScrollSettleDelayMs(true));
+  }
+
+  private long getManualScrollSettleDelayMs(boolean checkTouch) {
+    if (pendingManualScroll != null
+        && pendingManualScroll.event().getEventType()
+            == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
+      if (isHomeScreenHorizontalScroll(pendingManualScroll.event())) {
+        return HOME_CONTENT_CHANGED_SCROLL_SETTLE_MS;
+      }
+      return CONTENT_CHANGED_SCROLL_SETTLE_MS;
+    }
+    if (useFastManualScroll() && (!checkTouch || !touchMonitor.isUserTouchingScreen())) {
+      return FAST_NATIVE_SCROLL_SETTLE_MS;
+    }
+    return MANUAL_SCROLL_SETTLE_MS;
   }
 
   private boolean useFastManualScroll() {
@@ -331,12 +348,49 @@ public class AccessibilityFocusInterpreter
         && pendingManualScroll.scrolledHoldsFocus();
   }
 
+  private boolean isHomeScreenHorizontalScroll(@Nullable AccessibilityEvent event) {
+    if (event == null || context == null) {
+      return false;
+    }
+    if (!HomeScreenPages.isHomePackage(context, event.getPackageName())) {
+      return false;
+    }
+    if (event.getMaxScrollX() > 0 && event.getMaxScrollY() <= 0) {
+      return true;
+    }
+    AccessibilityNodeInfoCompat source = AccessibilityEventUtils.sourceCompat(event);
+    if (source == null) {
+      return false;
+    }
+    if (Role.getRole(source) == Role.ROLE_PAGER) {
+      return true;
+    }
+    boolean canScrollHorizontally =
+        AccessibilityNodeInfoUtils.supportsAction(
+                source, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SCROLL_LEFT.getId())
+            || AccessibilityNodeInfoUtils.supportsAction(
+                source, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SCROLL_RIGHT.getId())
+            || AccessibilityNodeInfoUtils.supportsAction(
+                source, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_PAGE_LEFT.getId())
+            || AccessibilityNodeInfoUtils.supportsAction(
+                source, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_PAGE_RIGHT.getId());
+    boolean canScrollVertically =
+        AccessibilityNodeInfoUtils.supportsAction(
+                source, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SCROLL_UP.getId())
+            || AccessibilityNodeInfoUtils.supportsAction(
+                source, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SCROLL_DOWN.getId())
+            || AccessibilityNodeInfoUtils.supportsAction(
+                source, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_PAGE_UP.getId())
+            || AccessibilityNodeInfoUtils.supportsAction(
+                source, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_PAGE_DOWN.getId());
+    return canScrollHorizontally && !canScrollVertically;
+  }
+
   public void onTouchInteractionEnded() {
     if (pendingManualScroll != null) {
       handler.removeCallbacks(handlePendingManualScroll);
       handler.postDelayed(
-          handlePendingManualScroll,
-          useFastManualScroll() ? FAST_NATIVE_SCROLL_SETTLE_MS : MANUAL_SCROLL_SETTLE_MS);
+          handlePendingManualScroll, getManualScrollSettleDelayMs(false));
     }
   }
 
@@ -383,7 +437,13 @@ public class AccessibilityFocusInterpreter
 
   private void handleManualScroll(
       ManualScrollInterpretation interpretation, boolean stripScrolled) {
-    if (!screenState.areMainWindowsStable()) {
+    boolean allowUnstableHomeScroll =
+        isHomeScreenHorizontalScroll(interpretation.event())
+            && screenState.getStableScreenState() != null
+            && screenState.getStableScreenState().getActiveWindow() != null
+            && screenState.getStableScreenState().getActiveWindow().getId()
+                == interpretation.event().getWindowId();
+    if (!screenState.areMainWindowsStable() && !allowUnstableHomeScroll) {
       LogUtils.w(
           TAG,
           "onScrollEvent return due to windows are not stable and the focus will"
@@ -446,9 +506,14 @@ public class AccessibilityFocusInterpreter
       }
     }
 
+    @SearchDirection
+    int focusDirection =
+        isHomeScreenHorizontalScroll(interpretation.event())
+            ? TraversalStrategy.SEARCH_FOCUS_FORWARD
+            : interpretation.direction();
     ManualScroll.Builder builder =
         ManualScroll.builder()
-            .setDirection(interpretation.direction())
+            .setDirection(focusDirection)
             .setScreenState(screenState.getStableScreenState());
     if (FormFactorUtils.isAndroidWear()) {
       builder.setCurrentFocusedNode(currentA11yFocusedNode);
@@ -687,6 +752,10 @@ public class AccessibilityFocusInterpreter
   public boolean isWebScrollFocusPending() {
     return webFocusRecovery != null
         || (pendingManualScroll != null && pendingManualScroll == webScroll);
+  }
+
+  public boolean isManualScrollPending() {
+    return pendingManualScroll != null;
   }
 
   private final java.util.ArrayDeque<Runnable> webCommands = new java.util.ArrayDeque<>();

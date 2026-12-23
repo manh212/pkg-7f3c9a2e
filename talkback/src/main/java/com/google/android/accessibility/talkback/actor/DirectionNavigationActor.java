@@ -640,6 +640,7 @@ public class DirectionNavigationActor implements UserInputEventListener, EventFi
                   .setDirection(direction)
                   .setTarget(targetType)
                   .setShouldScroll(true)
+                  .setShouldWrap(true)
                   .setUseInputFocusAsPivotIfEmpty(true)
                   .setInputMode(inputMode)
                   .setOriginalNavigationGranularity(

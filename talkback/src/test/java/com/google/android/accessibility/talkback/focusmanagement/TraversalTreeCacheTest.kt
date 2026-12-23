@@ -315,7 +315,7 @@ class TraversalTreeCacheTest {
       )
     )
 
-    ShadowSystemClock.advanceBy(Duration.ofMillis(5_001))
+    ShadowSystemClock.advanceBy(Duration.ofMillis(1_501))
     assertNull(TraversalTreeCache.get(root, child))
 
     assertTrue(reported.isEmpty())
@@ -540,7 +540,7 @@ class TraversalTreeCacheTest {
     val strategy = checkNotNull(TraversalTreeCache.orderForPrediction(child))
     assertFalse(TraversalTreeCache.onAccessibilityEvent(textChangeEvent(child.windowId)))
 
-    ShadowSystemClock.advanceBy(Duration.ofMillis(5_001))
+    ShadowSystemClock.advanceBy(Duration.ofMillis(1_501))
 
     assertSame(strategy, TraversalTreeCache.orderForPrediction(child))
   }
@@ -554,7 +554,7 @@ class TraversalTreeCacheTest {
     val strategy = checkNotNull(TraversalTreeCache.orderForPrediction(child))
     TraversalTreeCache.onAccessibilityEvent(textChangeEvent(child.windowId))
 
-    ShadowSystemClock.advanceBy(Duration.ofMillis(5_001))
+    ShadowSystemClock.advanceBy(Duration.ofMillis(1_501))
 
     assertNull(TraversalTreeCache.get(root, child))
     assertFalse(TraversalTreeCache.holds(child))
@@ -568,7 +568,7 @@ class TraversalTreeCacheTest {
     val (root, child) = savedOrder()
     TraversalTreeCache.onAccessibilityEvent(textChangeEvent(child.windowId))
 
-    ShadowSystemClock.advanceBy(Duration.ofMillis(5_000))
+    ShadowSystemClock.advanceBy(Duration.ofMillis(1_500))
     assertNotNull(TraversalTreeCache.get(root, child))
 
     ShadowSystemClock.advanceBy(Duration.ofMillis(1))

@@ -36,8 +36,6 @@ import com.google.android.accessibility.talkback.monitor.FullScreenMonitor;
 import com.google.android.accessibility.talkback.monitor.FullScreenMonitorSettingsFragment;
 import com.google.android.accessibility.talkback.notifications.NotificationAppFragment;
 import com.google.android.accessibility.talkback.notifications.NotificationAppsFragment;
-import com.google.android.accessibility.talkback.notifications.NotificationAppsWordsFragment;
-import com.google.android.accessibility.talkback.notifications.NotificationAutomationMonitorFragment;
 import com.google.android.accessibility.talkback.notifications.NotificationHistoryFragment;
 import com.google.android.accessibility.talkback.notifications.NotificationListSettingsFragment;
 import com.google.android.accessibility.talkback.notifications.NotificationReadingFragment;
@@ -71,13 +69,11 @@ import com.google.android.accessibility.talkback.preference.base.NavigationGroup
 import com.google.android.accessibility.talkback.preference.base.NavigationPrefFragment;
 import com.google.android.accessibility.talkback.preference.base.OcrSettingsFragment;
 import com.google.android.accessibility.talkback.preference.base.ReadingItemInfoFragment;
-import com.google.android.accessibility.talkback.preference.base.ReadingStyleFragment;
 import com.google.android.accessibility.talkback.preference.base.ReadingTextFragment;
 import com.google.android.accessibility.talkback.preference.base.ScreenAnnouncementsFragment;
 import com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlFragment;
 import com.google.android.accessibility.talkback.preference.base.AssistantsGroupFragment;
 import com.google.android.accessibility.talkback.preference.base.ScreenInfoGroupFragment;
-import com.google.android.accessibility.talkback.screenrecognition.CameraAssistantSettingsFragment;
 import com.google.android.accessibility.talkback.preference.base.SelectorGroupsFragment;
 import com.google.android.accessibility.talkback.preference.base.SelectorMenuFragment;
 import com.google.android.accessibility.talkback.preference.base.SmartContextGestureSettingsFragment;
@@ -99,14 +95,10 @@ import com.google.android.accessibility.talkback.preference.base.TypingEchoFragm
 import com.google.android.accessibility.talkback.preference.base.TypingGroupFragment;
 import com.google.android.accessibility.talkback.preference.base.TypingInterruptFragment;
 import com.google.android.accessibility.talkback.preference.base.TypingMethodPrefFragment;
-import com.google.android.accessibility.talkback.preference.base.VoiceEngineFragment;
 import com.google.android.accessibility.talkback.preference.base.VoiceFeatureVoicesFragment;
 import com.google.android.accessibility.talkback.preference.base.VoiceProfileFragment;
 import com.google.android.accessibility.talkback.preference.base.VoiceProfilesFragment;
-import com.google.android.accessibility.talkback.preference.base.VoicePronunciationFragment;
 import com.google.android.accessibility.talkback.quicksettings.QuickSettingsItemsFragment;
-import com.google.android.accessibility.talkback.screenrecognition.ScreenRecognitionSettingsFragment;
-import com.google.android.accessibility.talkback.screenrecognition.ScreenAssistantSettingsFragment;
 import com.google.android.accessibility.talkback.soundthemes.SoundThemes;
 import com.google.android.accessibility.talkback.soundthemes.SoundThemesFragment;
 import com.google.android.accessibility.talkback.speakerphone.SpeakerphoneSettings;
@@ -120,7 +112,7 @@ import com.google.android.accessibility.talkback.timer.SpokenClockSettingsFragme
 import com.google.android.accessibility.talkback.timer.StopwatchSettingsFragment;
 import com.google.android.accessibility.talkback.timer.TimerSettingsFragment;
 import com.google.android.accessibility.talkback.translation.TranslationFragment;
-import com.google.android.accessibility.talkback.volume.VolumeKeySettingsFragment;
+import com.google.android.accessibility.talkback.commands.InputVolumeKeysSettingsFragment;
 import com.google.android.accessibility.utils.output.FailoverTextToSpeech;
 import com.google.android.accessibility.utils.output.VoiceProfiles;
 import java.util.HashMap;
@@ -157,10 +149,8 @@ public final class QuickActionSections {
     map(
         Section.VOICE,
         TextToSpeechSettingsFragment.class,
-        VoiceEngineFragment.class,
         VoiceProfilesFragment.class,
         VoiceProfileFragment.class,
-        VoicePronunciationFragment.class,
         VoiceFeatureVoicesFragment.class,
         SpeechDictionaryFragment.class,
         SpeechAdjustmentFragment.class);
@@ -177,7 +167,6 @@ public final class QuickActionSections {
     map(
         Section.READING,
         SpeechGroupFragment.class,
-        ReadingStyleFragment.class,
         ReadingItemInfoFragment.class,
         ReadingTextFragment.class,
         ScreenAnnouncementsFragment.class,
@@ -198,14 +187,13 @@ public final class QuickActionSections {
         CommandCategoryFragment.class,
         TalkBackGestureShortcutPreferenceFragment.class,
         TalkBackKeyboardShortcutPreferenceFragment.class,
-        VolumeKeySettingsFragment.class,
+        InputVolumeKeysSettingsFragment.class,
         AppGesturesFragment.class,
         GestureProfilesFragment.class);
     map(
         Section.NOTIFICATIONS,
         NotificationsFragment.class,
         NotificationReadingFragment.class,
-        NotificationAppsWordsFragment.class,
         NotificationAppsFragment.class,
         NotificationAppFragment.class,
         NotificationWordsFragment.class,
@@ -218,8 +206,7 @@ public final class QuickActionSections {
         NotificationSummaryHistoryFragment.class,
         NotificationSchedulesFragment.class,
         NotificationHistoryFragment.class,
-        NotificationListSettingsFragment.class,
-        NotificationAutomationMonitorFragment.class);
+        NotificationListSettingsFragment.class);
     map(
         Section.TYPING,
         TypingGroupFragment.class,
@@ -234,10 +221,7 @@ public final class QuickActionSections {
         AutomaticDescriptionsFragment.class,
         AiServicesFragment.class,
         OnDeviceAiFragment.class,
-        ScreenAssistantSettingsFragment.class,
-        CameraAssistantSettingsFragment.class,
         LiveScreenControlFragment.class,
-        ScreenRecognitionSettingsFragment.class,
         SubtitleSettingsFragment.class,
         OcrSettingsFragment.class);
     map(

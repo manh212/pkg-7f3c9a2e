@@ -4,14 +4,13 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory android:key="@string/pref_category_group_advanced_key">
     <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-        android:key="@string/pref_developer_version_code_key"
-        android:title="@string/title_pref_version_code"
-        android:persistent="false" />
+        android:fragment="com.google.android.accessibility.talkback.backup.SettingsProfilesFragment"
+        android:key="@string/pref_settings_profiles_key"
+        android:title="@string/title_pref_settings_profiles" />
     <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-        android:fragment="com.google.android.accessibility.talkback.preference.base.DeveloperPrefFragment"
-        android:key="@string/pref_category_developer_key"
-        android:title="@string/title_pref_category_developer_settings"
-        app:allowDividerAbove="true" />
+        android:fragment="com.google.android.accessibility.talkback.preference.base.BackupResetFragment"
+        android:key="pref_backup_reset_screen"
+        android:title="@string/title_pref_backup_reset" />
     <com.google.android.accessibility.talkback.wallpaper.MeridianWallpaperPreference
         android:key="pref_meridian_wallpaper"
         android:title="@string/meridian_wallpaper_title" />
@@ -24,15 +23,13 @@
         android:summary="%s"
         android:title="@string/title_pref_resume_backtalk" />
     <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-        android:fragment="com.google.android.accessibility.talkback.preference.base.BackupResetFragment"
-        android:key="pref_backup_reset_screen"
-        android:title="@string/title_pref_backup_reset" />
+        android:fragment="com.google.android.accessibility.talkback.preference.base.DeveloperPrefFragment"
+        android:key="@string/pref_category_developer_key"
+        android:title="@string/title_pref_category_developer_settings"
+        app:allowDividerAbove="true" />
     <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-        android:key="@string/pref_manage_labels_key"
-        android:title="@string/title_pref_manage_labels">
-      <intent
-          android:targetPackage="@string/app_id"
-          android:targetClass="com.google.android.accessibility.talkback.labeling.LabelManagerSummaryActivity" />
-    </com.google.android.accessibility.material.preference.AccessibilitySuitePreference>
+        android:key="@string/pref_developer_version_code_key"
+        android:title="@string/title_pref_version_code"
+        android:persistent="false" />
   </com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory>
 </PreferenceScreen>

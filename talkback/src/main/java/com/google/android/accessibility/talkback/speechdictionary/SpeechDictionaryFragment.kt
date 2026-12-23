@@ -18,6 +18,7 @@ package com.google.android.accessibility.talkback.speechdictionary
 
 import androidx.preference.PreferenceGroup
 import com.google.android.accessibility.talkback.R
+import com.google.android.accessibility.talkback.preference.PreferencesActivityUtils
 import com.google.android.accessibility.talkback.preference.base.ActionablePreference
 import com.google.android.accessibility.talkback.preference.base.PreferenceCustomActions
 import com.google.android.accessibility.talkback.notifications.NotificationCodeFragment
@@ -76,10 +77,12 @@ class SpeechDictionaryFragment : NotificationCodeFragment(R.string.title_pref_sp
               edit(entries, index)
             },
             PreferenceCustomActions.Entry(getString(R.string.notification_choose_app)) {
-              chooseApp { app, name -> save(entries.replace(index, entry.copy(app = app, appName = name))) }
+              chooseApp { app, name ->
+                save(entries.replace(index, entry.copy(app = app, appName = name)), R.string.notification_saved)
+              }
             },
             PreferenceCustomActions.Entry(getString(R.string.notification_remove)) {
-              save(entries.filterIndexed { i, _ -> i != index })
+              save(entries.filterIndexed { i, _ -> i != index }, R.string.granular_editing_deleted)
             },
           )
         }.apply {
@@ -131,8 +134,9 @@ class SpeechDictionaryFragment : NotificationCodeFragment(R.string.title_pref_sp
   private fun chooseApp(then: (String, String) -> Unit) =
     chooseApp(getString(R.string.speech_dictionary_all_apps), then)
 
-  private fun save(entries: List<DictionaryEntry>) {
+  private fun save(entries: List<DictionaryEntry>, announcementRes: Int = R.string.notification_saved) {
     SpeechDictionary.write(prefs, entries)
+    PreferencesActivityUtils.announceText(announcementRes, requireContext())
     rebuild()
   }
 

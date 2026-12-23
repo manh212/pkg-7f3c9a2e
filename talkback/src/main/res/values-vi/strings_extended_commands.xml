@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="shortcut_open_link">Mở liên kết</string>
+  <string name="shortcut_direct_swipe_up">Vuốt trực tiếp lên</string>
+  <string name="shortcut_direct_swipe_down">Vuốt trực tiếp xuống</string>
+  <string name="shortcut_direct_swipe_left">Vuốt trực tiếp sang trái</string>
+  <string name="shortcut_direct_swipe_right">Vuốt trực tiếp sang phải</string>
+  <string name="shortcut_increase_slider">Tăng thanh trượt</string>
+  <string name="shortcut_decrease_slider">Giảm thanh trượt</string>
+  <string name="shortcut_adjust_slider_value">Điều chỉnh giá trị thanh trượt</string>
+  <string name="shortcut_split_screen">Chia đôi màn hình</string>
+  <string name="shortcut_end_call">Kết thúc cuộc gọi</string>
+  <string name="shortcut_speak_network_info">Đọc thông tin mạng</string>
+  <string name="shortcut_speak_lighting">Đọc ánh sáng hiện tại</string>
+  <string name="shortcut_list_browsing">Duyệt dạng danh sách</string>
+  <string name="shortcut_full_text_selection">Chọn văn bản toàn phần</string>
+  <string name="shortcut_reading_mode">Chế độ đọc</string>
+  <string name="shortcut_edit_node_alias">Sửa nhãn phần tử</string>
+  <string name="shortcut_add_content_blacklist">Thêm vào danh sách đen nội dung</string>
+  <string name="shortcut_edit_dictionary">Sửa từ điển phát âm</string>
+
+  <string name="extended_open_link_title">Mở liên kết</string>
+  <string name="extended_open_link_none">Không tìm thấy liên kết</string>
+  <string name="extended_open_link_failed">Không thể mở liên kết</string>
+  <string name="extended_open_link_copied">Đã sao chép liên kết</string>
+  <string name="extended_slider_none">Không tìm thấy thanh trượt</string>
+  <string name="extended_end_call_done">Đã kết thúc cuộc gọi</string>
+  <string name="extended_end_call_none">Không có cuộc gọi đang diễn ra</string>
+  <string name="extended_network_offline">Không có kết nối mạng</string>
+  <string name="extended_network_wifi">Đã kết nối Wi-Fi</string>
+  <string name="extended_network_cellular">Đã kết nối dữ liệu di động</string>
+  <string name="extended_network_ethernet">Đã kết nối mạng dây</string>
+  <string name="extended_network_other">Đã kết nối mạng</string>
+  <string name="extended_network_vpn">Đang bật VPN</string>
+  <string name="extended_lighting_unavailable">Không có cảm biến ánh sáng</string>
+  <string name="extended_lighting_dark">Tối, %1$d lux</string>
+  <string name="extended_lighting_dim">Ánh sáng yếu, %1$d lux</string>
+  <string name="extended_lighting_normal">Ánh sáng vừa, %1$d lux</string>
+  <string name="extended_lighting_bright">Sáng, %1$d lux</string>
+
+  <string name="extended_list_browsing_title">Duyệt dạng danh sách</string>
+  <string name="extended_list_browsing_search_hint">Lọc phần tử</string>
+  <string name="extended_list_browsing_empty">Không có phần tử nào trên màn hình</string>
+
+  <string name="extended_full_text_title">Chọn văn bản toàn phần</string>
+  <string name="extended_full_text_empty">Không có văn bản để chọn</string>
+  <string name="extended_full_text_copy">Sao chép</string>
+  <string name="extended_full_text_mode_paragraph">Chế độ: Đoạn</string>
+  <string name="extended_full_text_mode_sentence">Chế độ: Câu</string>
+  <string name="extended_full_text_mode_word">Chế độ: Từ</string>
+  <string name="extended_full_text_range_start">Đã đánh dấu điểm bắt đầu</string>
+  <string name="extended_full_text_range_done">Đã chọn %1$d mục</string>
+  <string name="extended_full_text_copied">Đã sao chép %1$d mục</string>
+  <string name="extended_full_text_nothing_selected">Chưa chọn mục nào</string>
+
+  <string name="extended_reading_mode_title">Chế độ đọc</string>
+  <string name="extended_reading_mode_empty">Không tìm thấy nội dung bài viết</string>
+  <string name="extended_reading_mode_read_all">Đọc toàn bộ</string>
+  <string name="extended_reading_mode_copy_all">Sao chép toàn bộ</string>
+  <string name="extended_reading_mode_copied">Đã sao chép bài viết</string>
+
+  <string name="extended_alias_unavailable">Không thể sửa nhãn cho phần tử này</string>
+  <string name="extended_blacklist_title">Thêm vào danh sách đen nội dung</string>
+  <string name="extended_blacklist_hint">Nội dung cần chặn đọc</string>
+  <string name="extended_blacklist_saved">Đã thêm vào danh sách đen nội dung</string>
+  <string name="extended_dictionary_title">Sửa từ điển phát âm</string>
+  <string name="extended_dictionary_find_hint">Từ gốc</string>
+  <string name="extended_dictionary_replace_hint">Đọc thành</string>
+  <string name="extended_dictionary_app_only">Chỉ áp dụng trong ứng dụng này</string>
+  <string name="extended_dictionary_saved">Đã lưu vào từ điển phát âm</string>
+</resources>

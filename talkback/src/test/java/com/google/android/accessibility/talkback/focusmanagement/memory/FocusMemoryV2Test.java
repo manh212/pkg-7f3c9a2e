@@ -153,11 +153,14 @@ public final class FocusMemoryV2Test {
         new FocusActionInfo.Builder().setSourceAction(FocusActionInfo.SCREEN_STATE_CHANGE).build();
     FocusActionInfo ensureOnScreen =
         new FocusActionInfo.Builder().setSourceAction(FocusActionInfo.ENSURE_ON_SCREEN).build();
+    FocusActionInfo manualScroll =
+        new FocusActionInfo.Builder().setSourceAction(FocusActionInfo.MANUAL_SCROLL).build();
 
     assertTrue(ScreenFocusMemoryStore.isUserIntentionalSource(logicalNav));
     assertTrue(ScreenFocusMemoryStore.isUserIntentionalSource(touchExplore));
     assertFalse(ScreenFocusMemoryStore.isUserIntentionalSource(screenStateChange));
     assertFalse(ScreenFocusMemoryStore.isUserIntentionalSource(ensureOnScreen));
+    assertFalse(ScreenFocusMemoryStore.isUserIntentionalSource(manualScroll));
     assertFalse(ScreenFocusMemoryStore.isUserIntentionalSource(null));
   }
 

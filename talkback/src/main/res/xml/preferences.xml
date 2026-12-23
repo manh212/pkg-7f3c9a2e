@@ -1,10 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-      android:fragment="com.google.android.accessibility.talkback.update.UpdatesFragment"
-      android:key="pref_updates_screen"
-      android:title="@string/title_pref_updates" />
-  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
       android:fragment="com.google.android.accessibility.talkback.preference.base.TextToSpeechSettingsFragment"
       android:key="@string/pref_tts_settings_key"
       android:title="@string/title_pref_voice_settings" />
@@ -13,33 +9,25 @@
       android:key="@string/pref_settings_group_speech_key"
       android:title="@string/title_pref_reading_content" />
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:fragment="com.google.android.accessibility.talkback.preference.base.SoundAndVibrationFragment"
+      android:key="@string/pref_sound_and_vibration_key"
+      android:title="@string/title_pref_sound_and_vibration" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
       android:fragment="com.google.android.accessibility.talkback.preference.base.NavigationGroupFragment"
       android:key="@string/pref_settings_group_navigation_key"
       android:title="@string/title_pref_group_navigation" />
-  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-      android:fragment="com.google.android.accessibility.talkback.commands.CommandsFragment"
-      android:key="pref_unified_commands_screen"
-      android:title="@string/title_pref_commands" />
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
       android:fragment="com.google.android.accessibility.talkback.commands.InputSettingsFragment"
       android:key="pref_input_settings_screen"
       android:title="@string/title_pref_input_settings" />
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-      android:fragment="com.google.android.accessibility.talkback.preference.base.SelectorMenuFragment"
-      android:key="@string/pref_category_manage_selector_menu_key"
-      android:title="@string/title_pref_category_selector_menu" />
-  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-      android:fragment="com.google.android.accessibility.talkback.preference.base.SoundAndVibrationFragment"
-      android:key="@string/pref_sound_and_vibration_key"
-      android:title="@string/title_pref_sound_and_vibration" />
+      android:fragment="com.google.android.accessibility.talkback.preference.base.TypingGroupFragment"
+      android:key="@string/pref_settings_group_typing_key"
+      android:title="@string/title_pref_group_typing" />
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
       android:fragment="com.google.android.accessibility.talkback.notifications.NotificationsFragment"
       android:key="pref_notifications_screen"
       android:title="@string/notification_category_title" />
-  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-      android:fragment="com.google.android.accessibility.talkback.preference.base.TypingGroupFragment"
-      android:key="@string/pref_settings_group_typing_key"
-      android:title="@string/title_pref_group_typing" />
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
       android:fragment="com.google.android.accessibility.talkback.calls.CallSettingsFragment"
       android:key="pref_call_settings"
@@ -53,17 +41,17 @@
       android:key="@string/pref_settings_group_tools_key"
       android:title="@string/title_pref_group_tools" />
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-      android:fragment="com.google.android.accessibility.talkback.backup.SettingsProfilesFragment"
-      android:key="@string/pref_settings_profiles_key"
-      android:title="@string/title_pref_settings_profiles" />
+      android:fragment="com.google.android.accessibility.talkback.appstore.KeyboardStoreFragment"
+      android:key="pref_keyboard_store"
+      android:title="@string/keyboard_store_title" />
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
       android:fragment="com.google.android.accessibility.talkback.preference.base.AdvancedGroupFragment"
       android:key="@string/pref_settings_group_advanced_key"
       android:title="@string/title_pref_advanced_settings" />
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
-      android:fragment="com.google.android.accessibility.talkback.appstore.KeyboardStoreFragment"
-      android:key="pref_keyboard_store"
-      android:title="@string/keyboard_store_title" />
+      android:fragment="com.google.android.accessibility.talkback.update.UpdatesFragment"
+      android:key="pref_updates_screen"
+      android:title="@string/title_pref_updates" />
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
       android:fragment="com.google.android.accessibility.talkback.preference.base.HelpCenterGroupFragment"
       android:key="@string/pref_settings_group_help_center_key"

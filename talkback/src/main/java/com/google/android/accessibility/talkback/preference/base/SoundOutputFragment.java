@@ -28,17 +28,11 @@ import android.os.Looper;
 import android.text.TextUtils;
 import androidx.fragment.app.FragmentActivity;
 import androidx.preference.ListPreference;
-import androidx.preference.MultiSelectListPreference;
 import androidx.preference.Preference;
 import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.talkback.audio.AudioDeviceRouter;
-import com.google.android.accessibility.talkback.audio.SpeakerDevices;
 import com.google.android.accessibility.utils.PreferenceSettingsUtils;
 import com.google.android.accessibility.utils.SharedPreferencesUtils;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Set;
-import java.util.TreeSet;
 
 /** The sound sub-screen holding the audio output, the phone speaker and low-latency audio. */
 public class SoundOutputFragment extends TalkBackPreferenceFragment {
@@ -143,39 +137,4 @@ public class SoundOutputFragment extends TalkBackPreferenceFragment {
     }
   }
 
-  /** Fills the phone speaker devices with the outputs connected now and those seen before. */
-  private void updateSpeakerDevicesPreference() {
-    FragmentActivity activity = getActivity();
-    if (activity == null) {
-      return;
-    }
-    Preference preference = findPreference(getString(R.string.pref_speaker_devices_key));
-    if (!(preference instanceof MultiSelectListPreference)) {
-      return;
-    }
-    MultiSelectListPreference devicesPref = (MultiSelectListPreference) preference;
-    List<String> connected = new ArrayList<>();
-    AudioManager audioManager = (AudioManager) activity.getSystemService(Context.AUDIO_SERVICE);
-    if (audioManager != null) {
-      for (AudioDeviceInfo device : audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
-        if (AudioDeviceRouter.Companion.isExternalDevice(device)) {
-          connected.add(AudioDeviceRouter.Companion.getDeviceDisplayName(device, activity));
-        }
-      }
-    }
-    Set<String> chosen = SpeakerDevices.chosen(prefs, activity);
-    List<String> choices =
-        SpeakerDevices.choices(connected, SpeakerDevices.seen(prefs, activity), chosen);
-    CharSequence[] names = choices.toArray(new CharSequence[0]);
-    devicesPref.setEntries(names);
-    devicesPref.setEntryValues(names);
-    devicesPref.setEnabled(!choices.isEmpty());
-    if (choices.isEmpty()) {
-      devicesPref.setSummary(R.string.summary_pref_speaker_devices_no_devices);
-    } else if (chosen.isEmpty()) {
-      devicesPref.setSummary(R.string.summary_pref_speaker_devices_none);
-    } else {
-      devicesPref.setSummary(TextUtils.join(", ", new TreeSet<>(chosen)));
-    }
-  }
 }

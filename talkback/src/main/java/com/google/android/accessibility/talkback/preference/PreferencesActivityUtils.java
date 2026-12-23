@@ -18,13 +18,18 @@ package com.google.android.accessibility.talkback.preference;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.Resources;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.TextUtils;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityManager;
+import android.widget.Toast;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceManager;
 import com.google.android.accessibility.talkback.R;
+import com.google.android.accessibility.talkback.TalkBackService;
 import com.google.android.accessibility.utils.SharedPreferencesUtils;
 
 /** Utility class for Preferences and Activity */
@@ -41,13 +46,42 @@ public class PreferencesActivityUtils {
    * @param text The text to announce.
    * @param context The context used to resolve string resources.
    */
-  public static void announceText(String text, Context context) {
-    AccessibilityManager accessibilityManager =
-        (AccessibilityManager) context.getSystemService(Context.ACCESSIBILITY_SERVICE);
-    if (accessibilityManager.isEnabled()) {
-      AccessibilityEvent event = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_ANNOUNCEMENT);
-      event.setContentDescription(text);
-      accessibilityManager.sendAccessibilityEvent(event);
+  /** Announces a string resource consistently across Meridian tools and settings. */
+  public static void announceText(@StringRes int textRes, @Nullable Context context) {
+    if (context == null) {
+      return;
+    }
+    announceText(context.getString(textRes), context);
+  }
+
+  public static void announceText(@Nullable String text, @Nullable Context context) {
+    if (context == null || TextUtils.isEmpty(text)) {
+      return;
+    }
+    Context appContext = context.getApplicationContext();
+    Runnable notify =
+        () -> {
+          TalkBackService service = TalkBackService.getInstance();
+          if (service != null && service.announceActionFeedback(text)) {
+            return;
+          }
+          AccessibilityManager accessibilityManager =
+              (AccessibilityManager) appContext.getSystemService(Context.ACCESSIBILITY_SERVICE);
+          if (accessibilityManager != null && accessibilityManager.isEnabled()) {
+            AccessibilityEvent event =
+                AccessibilityEvent.obtain(AccessibilityEvent.TYPE_ANNOUNCEMENT);
+            event.setPackageName(appContext.getPackageName());
+            event.getText().add(text);
+            event.setContentDescription(text);
+            accessibilityManager.sendAccessibilityEvent(event);
+            return;
+          }
+          Toast.makeText(appContext, text, Toast.LENGTH_SHORT).show();
+        };
+    if (Looper.myLooper() == Looper.getMainLooper()) {
+      notify.run();
+    } else {
+      new Handler(Looper.getMainLooper()).post(notify);
     }
   }
 

@@ -1,6 +1,5 @@
 package com.google.android.accessibility.talkback.livescreencontrol
 
-import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -22,19 +21,6 @@ import com.google.android.accessibility.talkback.appstore.MeridianReaderGate
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 
 class LiveScreenControlActivity : ComponentActivity() {
-    private val microphonePermission =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            val session = LiveScreenControlService.currentSession()
-            if (session != null && session.sessionId == intent.getLongExtra(MIC_SESSION, -1L)) {
-                if (granted && readerAvailable()) {
-                    LiveScreenControlService.configure(LiveScreenControlService.uiState.value.control, true)
-                } else if (!granted) {
-                    Toast.makeText(this, "Chưa cấp quyền micro", Toast.LENGTH_SHORT).show()
-                }
-            }
-            finish()
-        }
-
     private val projectionPermission =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             if (!readerAvailable()) return@registerForActivityResult
@@ -75,15 +61,6 @@ class LiveScreenControlActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (intent.hasExtra(MIC_SESSION)) {
-            val session = LiveScreenControlService.currentSession()
-            if (session == null || session.sessionId != intent.getLongExtra(MIC_SESSION, -1L)) {
-                finish()
-            } else if (savedInstanceState == null) {
-                microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
-            }
-            return
-        }
         if (!readerAvailable()) return
         if (savedInstanceState != null) return
         if (!LiveScreenControlService.hasPendingStart()) {
@@ -137,19 +114,6 @@ class LiveScreenControlActivity : ComponentActivity() {
     }
 
     companion object {
-        private const val MIC_SESSION = "microphone_session"
-
-        internal fun requestMicrophone(context: Context) {
-            val session = LiveScreenControlService.currentSession() ?: return
-            try {
-                context.startActivity(Intent(context, LiveScreenControlActivity::class.java)
-                    .putExtra(MIC_SESSION, session.sessionId)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            } catch (_: RuntimeException) {
-                Toast.makeText(context, "Không thể mở micro.", Toast.LENGTH_SHORT).show()
-            }
-        }
-
         internal const val DIM_SCREEN_BLOCKED_MESSAGE =
             "Đang bật chế độ làm tối màn hình. Hãy tắt làm tối màn hình trước khi bật trợ lý màn hình."
 

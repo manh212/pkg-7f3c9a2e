@@ -2,7 +2,7 @@
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory
       android:key="pref_subtitle_category_scan"
-      android:title="Quét và vùng phụ đề">
+      android:title="@string/subtitle_category_scan">
     <androidx.preference.DropDownPreference
         android:key="pref_subtitle_engine" android:title="@string/subtitle_engine_title"
         android:defaultValue="tesseract" android:entries="@array/subtitle_engine_labels" android:entryValues="@array/subtitle_engine_values" />
@@ -26,7 +26,7 @@
 
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory
       android:key="pref_subtitle_category_voice"
-      android:title="Giọng đọc và âm lượng">
+      android:title="@string/subtitle_category_voice">
     <androidx.preference.DropDownPreference
         android:key="pref_subtitle_gemini_voice" android:title="@string/subtitle_gemini_voice_title"
         android:defaultValue="gemini" android:entries="@array/subtitle_gemini_voice_labels"
@@ -36,17 +36,17 @@
         android:defaultValue="media" android:entries="@array/subtitle_gemini_channel_labels"
         android:entryValues="@array/subtitle_gemini_channel_values" />
     <androidx.preference.DropDownPreference
-        android:key="pref_subtitle_gemini_preset" android:title="Giọng AI dịch trực tiếp"
+        android:key="pref_subtitle_gemini_preset" android:title="@string/subtitle_gemini_preset_title"
         android:defaultValue="" />
-    <Preference android:key="pref_subtitle_gemini_preview" android:title="Nghe thử giọng AI" />
-    <androidx.preference.SwitchPreferenceCompat android:key="pref_subtitle_duck"
-        android:title="Tự giảm âm thanh gốc khi đọc bản dịch" android:defaultValue="false" />
+    <Preference android:key="pref_subtitle_gemini_preview" android:title="@string/subtitle_gemini_preview_title" />
+    <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference android:key="pref_subtitle_duck"
+        android:title="@string/subtitle_duck_title" android:defaultValue="false" />
   </com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory>
 
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory
       android:key="pref_subtitle_category_translate"
-      android:title="Dịch và thuật ngữ">
+      android:title="@string/subtitle_category_translate">
     <androidx.preference.EditTextPreference android:key="pref_subtitle_glossary"
-        android:title="Thuật ngữ và hướng dẫn dịch" android:dialogTitle="Thuật ngữ và hướng dẫn dịch" />
+        android:title="@string/subtitle_glossary_title" android:dialogTitle="@string/subtitle_glossary_title" />
   </com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory>
 </PreferenceScreen>

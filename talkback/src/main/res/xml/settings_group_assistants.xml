@@ -3,7 +3,7 @@
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
       android:fragment="com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlFragment"
       android:key="pref_live_screen_control_screen"
-      android:title="Trợ lý trực tuyến" />
+      android:title="@string/title_pref_online_assistant" />
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
       android:fragment="com.google.android.accessibility.talkback.taskassistant.TaskAssistantFragment"
       android:key="pref_offline_assistant_screen"

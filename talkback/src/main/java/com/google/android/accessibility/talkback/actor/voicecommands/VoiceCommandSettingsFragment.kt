@@ -55,7 +55,6 @@ class VoiceCommandSettingsFragment : TalkbackBaseFragment() {
 
     val aiFallback = AccessibilitySuiteSwitchPreference(context)
     aiFallback.title = getString(R.string.title_voice_command_ai_fallback)
-    aiFallback.summary = getString(R.string.summary_voice_command_ai_fallback)
     aiFallback.key = VoiceCommandAi.PREF_KEY
     aiFallback.setDefaultValue(false)
     aiFallback.isPersistent = true
@@ -64,7 +63,6 @@ class VoiceCommandSettingsFragment : TalkbackBaseFragment() {
 
     val continuous = AccessibilitySuiteSwitchPreference(context)
     continuous.title = getString(R.string.title_voice_commands_continuous)
-    continuous.summary = getString(R.string.summary_voice_commands_continuous)
     continuous.key = VoiceCommandActor.PREF_CONTINUOUS
     continuous.setDefaultValue(false)
     continuous.isPersistent = true

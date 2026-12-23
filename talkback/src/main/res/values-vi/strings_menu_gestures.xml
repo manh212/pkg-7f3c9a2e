@@ -18,15 +18,9 @@
   <string name="menu_gesture_favorites">Mục yêu thích</string>
   <string name="menu_gesture_clipboard_history">Lịch sử bộ nhớ tạm</string>
   <string name="menu_gesture_text_formatting">Mở định dạng văn bản</string>
-  <string name="menu_gesture_keyboard_echo_on_screen_menu">Chọn tiếng vọng bàn phím trên màn hình</string>
   <string name="menu_gesture_keyboard_echo_physical_menu">Chọn tiếng vọng bàn phím vật lý</string>
-  <string name="menu_gesture_verbosity">Mở cài đặt mức độ đọc chi tiết</string>
   <string name="menu_gesture_language_menu">Chọn ngôn ngữ đọc</string>
-  <string name="menu_gesture_emoji_menu">Chọn cách đọc emoji</string>
   <string name="menu_gesture_voice_profile_menu">Chọn hồ sơ giọng nói</string>
-  <string name="menu_gesture_audio_ducking">Bật hoặc tắt giảm âm lượng âm thanh khác</string>
-  <string name="menu_gesture_sound_feedback">Bật hoặc tắt phản hồi âm thanh</string>
-  <string name="menu_gesture_vibration_feedback">Bật hoặc tắt phản hồi rung</string>
   <string name="menu_gesture_screen_search">Tìm kiếm trên màn hình</string>
   <string name="menu_gesture_enable_dimming">Ẩn hoặc hiện màn hình</string>
   <string name="menu_gesture_disable_dimming">Ẩn hoặc hiện màn hình</string>

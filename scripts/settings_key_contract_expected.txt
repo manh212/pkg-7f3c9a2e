@@ -323,6 +323,9 @@ pref_export_diagnostics_to_downloads
 pref_extended_four_finger_gestures
 pref_extended_three_finger_gestures
 pref_file_manager_tool
+pref_filter_small_unlabeled_nodes
+pref_filter_web_decorative_images
+pref_filter_web_strict
 pref_floating_keys_enabled
 pref_floating_keys_feedback_category
 pref_floating_keys_haptic_feedback
@@ -529,6 +532,8 @@ pref_prepare_adjacent_speech
 pref_prepare_second_ahead_speech
 pref_progress_bar_feedback
 pref_proximity
+pref_proximity_false_touch_lockscreen_only
+pref_proximity_false_touch_prevention
 pref_punctuation
 pref_punctuation_verbosity
 pref_quick_settings_items_screen
@@ -538,6 +543,7 @@ pref_reading_text_screen
 pref_recalibrate_audio_path
 pref_recorder_tool
 pref_reduce_window_delay_key
+pref_redundant_element_filter_screen
 pref_rename_keymap
 pref_reset_app_screen
 pref_reset_application
@@ -550,6 +556,7 @@ pref_reset_speech_audio_settings
 pref_resume_talkback
 pref_reverse_swipe_gestures
 pref_screen_announcements
+pref_screen_announcements_battery_category
 pref_screen_announcements_screen_off_category
 pref_screen_announcements_screen_on_category
 pref_screen_announcements_unlock_category
@@ -562,7 +569,6 @@ pref_screen_on_mobile_network
 pref_screen_on_ringer
 pref_screen_on_wifi
 pref_screen_recognition_method
-pref_screen_recognition_settings
 pref_select_keymap
 pref_selector_actions_key
 pref_selector_alarm_volume_key
@@ -650,6 +656,7 @@ pref_smart_browse_mode_key
 pref_smart_context_settings
 pref_sms_tool
 pref_sound_and_vibration_key
+pref_sound_ducking_screen
 pref_sound_feature_alarm
 pref_sound_feature_bilingual
 pref_sound_feature_clock

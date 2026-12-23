@@ -20,7 +20,6 @@ import android.content.Context
 import android.content.res.XmlResourceParser
 import androidx.annotation.XmlRes
 import com.google.android.accessibility.talkback.R
-import com.google.android.accessibility.talkback.screenrecognition.ScreenRecognitionSettingsFragment
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -46,7 +45,6 @@ class RecognitionSettingsStructureTest {
         "pref_settings_group_assistants_key",
         "pref_live_recognition_screen",
         "pref_auto_image_captioning_key",
-        "pref_screen_recognition_settings",
         "pref_subtitle_settings_screen",
       ),
       rows.map { it.key },
@@ -57,7 +55,6 @@ class RecognitionSettingsStructureTest {
         "AssistantsGroupFragment",
         null,
         "AutomaticDescriptionsFragment",
-        "ScreenRecognitionSettingsFragment",
         "SubtitleSettingsFragment",
       ),
       rows.map { it.fragment?.substringAfterLast('.') },
@@ -130,7 +127,6 @@ class RecognitionSettingsStructureTest {
     val recognition = rowsOf(R.xml.automatic_descriptions_preferences)
       .single { it.key == "pref_screen_recognition_method" }
     assertEquals("androidx.preference.DropDownPreference", recognition.tag)
-    assertEquals(R.xml.automatic_descriptions_preferences, ScreenRecognitionSettingsFragment().xmlResId)
   }
 
   @Test

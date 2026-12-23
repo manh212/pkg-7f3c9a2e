@@ -41,6 +41,33 @@ object MediaSeek {
     return true
   }
 
+  /** Skips to the next or previous media item via active session if accessible, else media key. */
+  @JvmStatic
+  fun skip(context: Context, next: Boolean): Boolean {
+    val controller = activeController(context)
+    if (controller != null && skip(controller, next)) {
+      return true
+    }
+    val audioManager = context.getSystemService(AudioManager::class.java) ?: return false
+    val keyCode = if (next) KeyEvent.KEYCODE_MEDIA_NEXT else KeyEvent.KEYCODE_MEDIA_PREVIOUS
+    audioManager.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
+    audioManager.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
+    return true
+  }
+
+  private fun skip(controller: MediaController, next: Boolean): Boolean {
+    val actions = controller.playbackState?.actions ?: 0L
+    if (next && actions and PlaybackState.ACTION_SKIP_TO_NEXT != 0L) {
+      controller.transportControls.skipToNext()
+      return true
+    }
+    if (!next && actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS != 0L) {
+      controller.transportControls.skipToPrevious()
+      return true
+    }
+    return false
+  }
+
   private fun seek(controller: MediaController, forward: Boolean): Boolean {
     val state = controller.playbackState ?: return false
     val actions = state.actions

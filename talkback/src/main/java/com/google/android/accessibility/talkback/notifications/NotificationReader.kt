@@ -135,6 +135,8 @@ object NotificationReader {
   private val voices = HashMap<String, NotificationVoice>()
   /** The voice profile the last summary was read with, empty for Meridian's own voice. */
   private var summaryVoiceKey = ""
+  /** Whether a notification summary was recently handed to speech. */
+  private var summarySpeaking = false
   private var isSandFlySpeaking: () -> Boolean = { false }
   private var isSilenced: (Boolean, Boolean) -> Boolean = { _, _ -> false }
   private var isTouching: () -> Boolean = { false }
@@ -749,13 +751,29 @@ object NotificationReader {
     NotificationHistory.add(NotificationHistory.Entry(info, System.currentTimeMillis(), outcome, info.content, emptyList()))
   }
 
-  /** Reads every notification in the shade. Returns false when Meridian isn't running. */
+  private fun isSpeakingNotification(): Boolean {
+    if (reading != null || queued.isNotEmpty() || voices.values.any { it.isBusy }) {
+      return true
+    }
+    if (summarySpeaking) {
+      if (isSandFlySpeaking()) return true
+      summarySpeaking = false
+    }
+    return false
+  }
+
+  /** Reads every notification in the shade, or stops if notification speech is active. */
   @JvmStatic
   @MainThread
   fun readSummary(): Boolean {
     val context = context ?: return false
+    if (isSpeakingNotification()) {
+      stop()
+      return true
+    }
     val selected = settings(context)
     summaryVoiceKey = voiceCacheKey(selected.voiceProfile, selected.audioStream)
+    summarySpeaking = true
     SpokenSchedules.readSummary(context) { text, interrupt -> announce(text, interrupt) }
     return true
   }
@@ -786,10 +804,14 @@ object NotificationReader {
     return now
   }
 
-  /** Says again the last notification that was read. Returns false when there is none. */
+  /** Says again the last notification that was read, or stops if notification speech is active. */
   @JvmStatic
   @MainThread
   fun readLastAgain(): Boolean {
+    if (isSpeakingNotification()) {
+      stop()
+      return true
+    }
     val entry = NotificationHistory.lastRead() ?: return false
     val context = context ?: return false
     val settings = settings(context)
@@ -818,6 +840,8 @@ object NotificationReader {
     LogUtils.d(TAG, "Stopping notification speech")
     cancelAll()
     if (current != null) record(current, Outcome.STOPPED)
+    summarySpeaking = false
+    summaryVoiceKey = ""
     SpokenSchedules.cancelSummary()
     stopSpeech?.run()
     voices.values.forEach { it.stop() }
@@ -898,6 +922,7 @@ object NotificationReader {
     SpokenSchedules.cancelSummary()
     handler.removeCallbacksAndMessages(QUIET_TOKEN)
     voice.stop()
+    summarySpeaking = false
     summaryVoiceKey = ""
   }
 

@@ -990,10 +990,10 @@ ${JSONObject().put("source", target)}"""
             srcFile.writeBytes(text.toByteArray(java.nio.charset.StandardCharsets.UTF_8))
             tmpFile.delete()
           }
-          Toast.makeText(this, "Đã lưu đè vào " + srcFile.name, Toast.LENGTH_SHORT).show()
+          com.google.android.accessibility.talkback.preference.PreferencesActivityUtils.announceText("Đã lưu đè vào " + srcFile.name, applicationContext)
         } catch (e: Exception) {
           tmpFile.delete()
-          Toast.makeText(this, "Không lưu đè được tệp gốc", Toast.LENGTH_SHORT).show()
+          com.google.android.accessibility.talkback.preference.PreferencesActivityUtils.announceText("Không lưu đè được tệp gốc", applicationContext)
         }
       }
     } else if (com.google.android.accessibility.talkback.appstore.PluginManager.isInstalled(this, "meridian_file_manager")) {
@@ -1039,14 +1039,13 @@ ${JSONObject().put("source", target)}"""
         } catch (e: SecurityException) {
           false
         }
-      runOnUiThread {
-        list.announceForAccessibility(
-          getString(
-            if (written) R.string.text_editor_save_done else R.string.text_editor_save_failed,
-            fileName,
-          )
-        )
-      }
+      com.google.android.accessibility.talkback.preference.PreferencesActivityUtils.announceText(
+        getString(
+          if (written) R.string.text_editor_save_done else R.string.text_editor_save_failed,
+          fileName,
+        ),
+        applicationContext,
+      )
     }
       .start()
   }

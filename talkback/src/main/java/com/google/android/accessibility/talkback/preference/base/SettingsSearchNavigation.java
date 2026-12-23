@@ -1,7 +1,9 @@
 package com.google.android.accessibility.talkback.preference.base;
 
 import android.annotation.SuppressLint;
+import android.graphics.Rect;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.view.View;
 import android.view.accessibility.AccessibilityNodeInfo;
 import androidx.preference.Preference;
@@ -9,9 +11,38 @@ import androidx.preference.PreferenceGroup;
 import androidx.preference.PreferenceGroupAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory;
+import com.google.android.accessibility.talkback.TalkBackService;
 
 public final class SettingsSearchNavigation {
   public static final String TARGET_KEY = "settings_search_target_key";
+  private static final long PENDING_FOCUS_WINDOW_MS = 500L;
+  private static final long POST_FOCUS_GUARD_MS = 160L;
+  private static volatile long pendingFocusUntilUptimeMs = 0L;
+
+  public static boolean hasPendingFocusTransfer() {
+    return SystemClock.uptimeMillis() < pendingFocusUntilUptimeMs;
+  }
+
+  static void markPendingFocusTransfer() {
+    markPendingFocusTransfer(PENDING_FOCUS_WINDOW_MS);
+  }
+
+  private static void markPendingFocusTransfer(long durationMs) {
+    pendingFocusUntilUptimeMs = SystemClock.uptimeMillis() + durationMs;
+  }
+
+  static void clearPendingFocusTransfer() {
+    pendingFocusUntilUptimeMs = 0L;
+  }
+
+  static boolean hasTarget(TalkbackBaseFragment fragment) {
+    Bundle arguments = fragment.getArguments();
+    if (arguments == null) {
+      return false;
+    }
+    String key = arguments.getString(TARGET_KEY, "");
+    return !key.isEmpty();
+  }
 
   public static boolean focusTarget(TalkbackBaseFragment fragment) {
     Bundle arguments = fragment.getArguments();
@@ -26,10 +57,11 @@ public final class SettingsSearchNavigation {
     return focusPreference(fragment, key);
   }
 
-  static boolean focusPreference(TalkbackBaseFragment fragment, String key) {
+  static @androidx.annotation.Nullable Preference scrollToKey(
+      TalkbackBaseFragment fragment, String key) {
     Preference preference = fragment.findPreference(key);
     if (preference == null || !preference.isVisible()) {
-      return false;
+      return null;
     }
     if (preference instanceof AccessibilitySuitePreferenceCategory category) {
       category.setCollapsed(false);
@@ -40,6 +72,14 @@ public final class SettingsSearchNavigation {
       }
     }
     fragment.scrollToPreference(preference);
+    return preference;
+  }
+
+  static boolean focusPreference(TalkbackBaseFragment fragment, String key) {
+    Preference preference = scrollToKey(fragment, key);
+    if (preference == null) {
+      return false;
+    }
     RecyclerView list = fragment.getListView();
     if (list != null) {
       list.post(() -> focusRow(fragment, list, preference, 0, true));
@@ -73,6 +113,7 @@ public final class SettingsSearchNavigation {
       int attempt,
       boolean restoreInputFocus) {
     if (!fragment.isResumed() || !list.isAttachedToWindow() || fragment.getListView() != list) {
+      clearPendingFocusTransfer();
       return;
     }
     if (list.getAdapter() instanceof PreferenceGroupAdapter adapter) {
@@ -83,13 +124,35 @@ public final class SettingsSearchNavigation {
         if (restoreInputFocus) {
           row.requestFocus();
         }
+        if (row.isAccessibilityFocused()) {
+          markPendingFocusTransfer(POST_FOCUS_GUARD_MS);
+          return;
+        }
+        TalkBackService service = TalkBackService.getInstance();
+        if (service != null && service.isInstanceActive()) {
+          int[] loc = new int[2];
+          row.getLocationOnScreen(loc);
+          Rect bounds = new Rect(loc[0], loc[1], loc[0] + row.getWidth(), loc[1] + row.getHeight());
+          if (service.focusOwnWindowTarget(preference.getTitle(), bounds)) {
+            markPendingFocusTransfer(POST_FOCUS_GUARD_MS);
+            return;
+          }
+          if (attempt < 3) {
+            list.postDelayed(
+                () -> focusRow(fragment, list, preference, attempt + 1, restoreInputFocus), 60);
+            return;
+          }
+        }
         row.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
+        markPendingFocusTransfer(POST_FOCUS_GUARD_MS);
         return;
       }
     }
     if (attempt < 3) {
       list.postDelayed(
-          () -> focusRow(fragment, list, preference, attempt + 1, restoreInputFocus), 100);
+          () -> focusRow(fragment, list, preference, attempt + 1, restoreInputFocus), 60);
+    } else {
+      clearPendingFocusTransfer();
     }
   }
 

@@ -1,27 +1,31 @@
 package com.google.android.accessibility.talkback.appstore;
 
 import android.app.Activity;
+import android.app.Application;
 import android.content.ComponentName;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.database.ContentObserver;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.widget.Toast;
 import androidx.annotation.Keep;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import java.util.WeakHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 @Keep
 public final class MeridianReaderGate {
+  public static final String DISABLED_MESSAGE =
+      "Vui lòng bật trình đọc màn hình để sử dụng ứng dụng này.";
   private static final String READER = "com.google.android.marvin.talkback.TalkBackService";
   private static final String SERVICES = Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES;
-  private static final String DOC_BAO = "meridian_docbao";
-  private static final String CASIO = "casio_calculator";
   private static final String RADIO = "meridian_radio";
-  private static final String LYRICS = "meridian_lyrics";
-  private static final String STUDIO = "meridian_instrumental";
-  private static final String MUSIC = "meridian_music";
+  private static final AtomicBoolean guardInstalled = new AtomicBoolean();
+  private static final WeakHashMap<Activity, Runnable> activityWatches = new WeakHashMap<>();
 
   private MeridianReaderGate() {}
 
@@ -44,11 +48,9 @@ public final class MeridianReaderGate {
     if (isEnabled(context)) return true;
     if (context != null) {
       Context app = context.getApplicationContext();
-      if (app != null) {
-        new Handler(Looper.getMainLooper()).post(() ->
-            Toast.makeText(app, "Tính năng này không khả dụng khi trình đọc màn hình Meridian đang tắt.",
-                Toast.LENGTH_SHORT).show());
-      }
+      Context target = app != null ? app : context;
+      new Handler(Looper.getMainLooper()).post(() ->
+          Toast.makeText(target, DISABLED_MESSAGE, Toast.LENGTH_SHORT).show());
     }
     return false;
   }
@@ -94,8 +96,59 @@ public final class MeridianReaderGate {
     return watch;
   }
 
+  public static void installPluginActivityGuard(@Nullable Application application) {
+    if (application == null || !guardInstalled.compareAndSet(false, true)) return;
+    application.registerActivityLifecycleCallbacks(
+        new Application.ActivityLifecycleCallbacks() {
+          @Override
+          public void onActivityCreated(@NonNull Activity activity, @Nullable Bundle state) {
+            String pluginId = PluginManager.pluginIdForClass(activity.getClass().getName());
+            if (pluginId == null) return;
+            if (!checkStart(activity, pluginId)) {
+              activity.finish();
+              return;
+            }
+            Runnable watch = watchScreen(activity, pluginId);
+            synchronized (activityWatches) {
+              activityWatches.put(activity, watch);
+            }
+          }
+
+          @Override
+          public void onActivityStarted(@NonNull Activity activity) {
+            String pluginId = PluginManager.pluginIdForClass(activity.getClass().getName());
+            if (pluginId != null) canResume(activity, pluginId);
+          }
+
+          @Override
+          public void onActivityResumed(@NonNull Activity activity) {
+            String pluginId = PluginManager.pluginIdForClass(activity.getClass().getName());
+            if (pluginId != null) canResume(activity, pluginId);
+          }
+
+          @Override
+          public void onActivityPaused(@NonNull Activity activity) {}
+
+          @Override
+          public void onActivityStopped(@NonNull Activity activity) {}
+
+          @Override
+          public void onActivitySaveInstanceState(
+              @NonNull Activity activity, @NonNull Bundle outState) {}
+
+          @Override
+          public void onActivityDestroyed(@NonNull Activity activity) {
+            Runnable watch;
+            synchronized (activityWatches) {
+              watch = activityWatches.remove(activity);
+            }
+            if (watch != null) watch.run();
+          }
+        });
+  }
+
   static boolean restricted(String id) {
-    return DOC_BAO.equals(id) || CASIO.equals(id) || RADIO.equals(id) || LYRICS.equals(id) || MUSIC.equals(id) || STUDIO.equals(id);
+    return id != null && !id.isEmpty();
   }
 
   static boolean canStart(Context context, String id) {
@@ -115,13 +168,14 @@ public final class MeridianReaderGate {
   }
 
   static boolean closeOnDisable(String id) {
-    return DOC_BAO.equals(id) || CASIO.equals(id) || MUSIC.equals(id) || STUDIO.equals(id);
+    return id != null && !id.isEmpty();
   }
 
   static boolean canResume(Activity activity, String id) {
     if (!closeOnDisable(id)) return true;
     if (activity.isFinishing()) return false;
     if (isEnabled(activity)) return true;
+    check(activity);
     activity.finish();
     return false;
   }
@@ -129,7 +183,10 @@ public final class MeridianReaderGate {
   static Runnable watchScreen(Activity activity, String id) {
     if (!closeOnDisable(id)) return () -> {};
     return watch(activity, () -> {
-      if (!activity.isFinishing() && !activity.isDestroyed()) activity.finish();
+      if (!activity.isFinishing() && !activity.isDestroyed()) {
+        check(activity);
+        activity.finish();
+      }
     });
   }
 }

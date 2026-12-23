@@ -76,10 +76,15 @@ public final class FocusRestoreCoordinator {
 
   public synchronized boolean armPendingRestore(
       @Nullable SemanticScreenKey screenKey, long nowUptimeMs) {
+    return armPendingRestore(screenKey, nowUptimeMs, /* hasHistoryRecord= */ false);
+  }
+
+  public synchronized boolean armPendingRestore(
+      @Nullable SemanticScreenKey screenKey, long nowUptimeMs, boolean hasHistoryRecord) {
     if (screenKey == null || isTransientPopupKey(screenKey)) {
       return false;
     }
-    if (store.lookup(screenKey) == null) {
+    if (!hasHistoryRecord && store.lookup(screenKey) == null) {
       return false;
     }
     long now = resolveNow(nowUptimeMs);
@@ -285,7 +290,9 @@ public final class FocusRestoreCoordinator {
     }
 
     AccessibilityNodeInfoCompat target = entry.fingerprint.findBestMatch(root);
-    if (target != null && target.refresh() && target.isVisibleToUser()) {
+    if (target != null
+        && target.refresh()
+        && ScreenFocusMemoryStore.ensureRestoreTargetVisible(target)) {
       LogUtils.d(TAG, "Resolved restore on %s -> %s", currentKey, entry.fingerprint);
       if (isEditTextHijack) {
         externalHijackRecoveries++;

@@ -56,6 +56,7 @@ import com.google.android.accessibility.utils.Filter;
 import com.google.android.accessibility.utils.FocusFinder;
 import com.google.android.accessibility.utils.FormFactorUtils;
 import com.google.android.accessibility.utils.Performance.EventId;
+import com.google.android.accessibility.utils.Role;
 import com.google.android.accessibility.utils.WebInterfaceUtils;
 import com.google.android.accessibility.utils.input.CursorGranularity;
 import com.google.android.accessibility.utils.input.WindowEventInterpreter;
@@ -124,6 +125,10 @@ public class FocusManagerInternal {
   // off it each time. Focus returns to the same item this many times between touches.
   private static final int MAX_SAME_ITEM_RESTORES = 3;
   private int sameItemRestores = 0;
+
+  @VisibleForTesting static final long USER_INTENT_FOCUS_GUARD_MS = 500L;
+  private long lastUserIntentFocusUptimeMs = 0L;
+  private int lastUserIntentWindowId = AccessibilityWindowInfoUtils.WINDOW_ID_NONE;
 
   ////////////////////////////////////////////////////////////////////////////////////////////////
   // Construction methods
@@ -207,12 +212,13 @@ public class FocusManagerInternal {
       boolean forceRefocusIfAlreadyFocused,
       @NonNull FocusActionInfo focusActionInfo,
       @Nullable EventId eventId) {
-    if (focusActionInfo.sourceAction == FocusActionInfo.FOCUS_SYNCHRONIZATION
-        && history
-            .getRestoreCoordinator()
-            .shouldSuppressInputFocusSync(node.getWindowId(), SystemClock.uptimeMillis())) {
-      LogUtils.d(TAG, "Suppressing FOCUS_SYNCHRONIZATION right after FocusMemoryV2 restore.");
-      return false;
+    if (focusActionInfo.sourceAction == FocusActionInfo.FOCUS_SYNCHRONIZATION) {
+      long now = SystemClock.uptimeMillis();
+      if (history.getRestoreCoordinator().shouldSuppressInputFocusSync(node.getWindowId(), now)
+          || shouldSuppressInputFocusSyncForUserIntent(node, now)) {
+        LogUtils.d(TAG, "Suppressing FOCUS_SYNCHRONIZATION right after FocusMemoryV2 restore or user intent.");
+        return false;
+      }
     }
     if (shouldKeepRecordingFocus(node, focusActionInfo)) {
       return false;
@@ -700,6 +706,51 @@ public class FocusManagerInternal {
   }
 
   private static final long RECENT_USER_NAV_PANE_RESTORE_GUARD_MS = 1500L;
+  private static final long RECENT_SCROLL_RESTORE_GUARD_MS = 650L;
+
+  private boolean isRecentScrollInProgress(long nowMs) {
+    if (actorState != null && actorState.scrollState != null) {
+      com.google.android.accessibility.utils.output.ScrollActionRecord activeScroll =
+          actorState.scrollState.get();
+      if (activeScroll != null && (nowMs - activeScroll.autoScrolledTime) < RECENT_SCROLL_RESTORE_GUARD_MS) {
+        return true;
+      }
+      com.google.android.accessibility.utils.output.ScrollActionRecord finishedScroll =
+          actorState.scrollState.getFinishedScrollActionRecord();
+      if (finishedScroll != null
+          && (nowMs - finishedScroll.autoScrolledTime) < RECENT_SCROLL_RESTORE_GUARD_MS) {
+        return true;
+      }
+    }
+    FocusActionRecord latestRecord = history.reader.getLatestFocusActionRecordIncludingPending();
+    return latestRecord != null
+        && latestRecord.getExtraInfo().sourceAction == FocusActionInfo.MANUAL_SCROLL
+        && nowMs >= latestRecord.getActionTime()
+        && (nowMs - latestRecord.getActionTime()) < RECENT_SCROLL_RESTORE_GUARD_MS;
+  }
+
+  static boolean isInsidePagerContainer(@Nullable AccessibilityNodeInfoCompat node) {
+    AccessibilityNodeInfoCompat cursor = node;
+    for (int depth = 0; cursor != null && depth < 6; depth++) {
+      if (Role.getRole(cursor) == Role.ROLE_PAGER) {
+        return true;
+      }
+      cursor = cursor.getParent();
+    }
+    return false;
+  }
+
+  static boolean hasInvalidOffscreenBounds(@Nullable AccessibilityNodeInfoCompat node) {
+    if (node == null) {
+      return true;
+    }
+    Rect bounds = new Rect();
+    node.getBoundsInScreen(bounds);
+    if (bounds.right < bounds.left || bounds.bottom < bounds.top) {
+      return true;
+    }
+    return (bounds.left < 0 && bounds.right <= 0) || (bounds.top < 0 && bounds.bottom <= 0);
+  }
 
   private boolean isRecentUserNavigationInWindow(int windowId, long nowMs) {
     FocusActionRecord latestRecord = history.reader.getLatestFocusActionRecordIncludingPending();
@@ -733,7 +784,8 @@ public class FocusManagerInternal {
     }
     long nowMs = SystemClock.uptimeMillis();
     if (!history.getRestoreCoordinator().hasPendingRestore(nowMs)
-        && isRecentUserNavigationInWindow(activeWindow.getId(), nowMs)) {
+        && (isRecentUserNavigationInWindow(activeWindow.getId(), nowMs)
+            || isRecentScrollInProgress(nowMs))) {
       return false;
     }
     if (root == null || root.getWindowId() != activeWindow.getId()) {
@@ -768,8 +820,11 @@ public class FocusManagerInternal {
     if (nodeToFocus == null) {
       return false;
     }
-    if (initialFocusType == FocusActionInfo.RESTORED_LAST_FOCUS
-        && (!safeRefresh(nodeToFocus) || !nodeToFocus.isVisibleToUser())) {
+    if ((initialFocusType == FocusActionInfo.RESTORED_LAST_FOCUS
+            || initialFocusType == FocusActionInfo.FIRST_FOCUSABLE_NODE)
+        && (!safeRefresh(nodeToFocus)
+            || !nodeToFocus.isVisibleToUser()
+            || hasInvalidOffscreenBounds(nodeToFocus))) {
       return false;
     }
     // Never restore focus onto a suppressed child inside a collapsed section/item.
@@ -877,6 +932,12 @@ public class FocusManagerInternal {
     // Do not hijack focus with a pane-change restore when the user explicitly swiped or touched
     // onto the current node (including pending immediate records not yet flushed to history) or
     // just navigated within the same pane with no pending window restore active.
+    if (!hasPendingSemanticRestore
+        && (isInsidePagerContainer(currentFocus)
+            || (isRecentScrollInProgress(nowMs)
+                && currentPane.equals(history.getLastRecordWindowIdentifier())))) {
+      return false;
+    }
     if (!hasPendingSemanticRestore) {
       FocusActionRecord latestRecord = history.reader.getLatestFocusActionRecordIncludingPending();
       if (latestRecord != null
@@ -1200,6 +1261,7 @@ public class FocusManagerInternal {
       // which still has to come back through the event queue, so the record is in place before
       // any interpreter matches that event against the history. The history keeps the node it
       // is given, so it is given an obtain() copy of its own.
+      recordUserIntentFocusIfApplicable(node, focusActionInfo, currentTime);
       history.recordAfterFeedback(
           node, focusActionInfo, currentTime, screenState.getStableScreenState(), eventId);
     }
@@ -1210,6 +1272,35 @@ public class FocusManagerInternal {
         node,
         focusActionInfo);
     return result;
+  }
+
+  @VisibleForTesting
+  boolean shouldSuppressInputFocusSyncForUserIntent(
+      @NonNull AccessibilityNodeInfoCompat node, long nowUptimeMs) {
+    if (lastUserIntentFocusUptimeMs <= 0L
+        || lastUserIntentWindowId == AccessibilityWindowInfoUtils.WINDOW_ID_NONE
+        || node.getWindowId() != lastUserIntentWindowId) {
+      return false;
+    }
+    if (node.isEditable() && node.isFocused()) {
+      return false;
+    }
+    long elapsed = nowUptimeMs - lastUserIntentFocusUptimeMs;
+    return elapsed >= 0L && elapsed <= USER_INTENT_FOCUS_GUARD_MS;
+  }
+
+  private void recordUserIntentFocusIfApplicable(
+      @NonNull AccessibilityNodeInfoCompat node,
+      @NonNull FocusActionInfo focusActionInfo,
+      long actionTimeMs) {
+    if (focusActionInfo.sourceAction == FocusActionInfo.TOUCH_EXPLORATION
+        || focusActionInfo.sourceAction == FocusActionInfo.LOGICAL_NAVIGATION) {
+      lastUserIntentFocusUptimeMs = actionTimeMs;
+      lastUserIntentWindowId = node.getWindowId();
+    } else if (focusActionInfo.sourceAction == FocusActionInfo.SCREEN_STATE_CHANGE) {
+      lastUserIntentFocusUptimeMs = 0L;
+      lastUserIntentWindowId = AccessibilityWindowInfoUtils.WINDOW_ID_NONE;
+    }
   }
 
   private boolean shouldKeepRecordingFocus(

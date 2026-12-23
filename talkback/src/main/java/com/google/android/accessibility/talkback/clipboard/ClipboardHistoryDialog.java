@@ -45,6 +45,7 @@ import androidx.core.os.HandlerCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.talkback.TalkBackService;
+import com.google.android.accessibility.talkback.TalkBackService;
 import com.google.android.accessibility.talkback.appstore.PluginHostBridge;
 import com.google.android.accessibility.talkback.appstore.DocBaoShareActivity;
 import com.google.android.accessibility.talkback.utils.ClipboardUtils;
@@ -347,16 +348,37 @@ public class ClipboardHistoryDialog {
         speak(context.getString(R.string.clipboard_history_paste_failed), eventId);
         return;
       }
+      if (dialog != null) {
+        dialog.setOnDismissListener(
+            dismissed -> {
+              selectedEntries.clear();
+              multipleSelection = false;
+              if (childDialog != null) {
+                childDialog.dismiss();
+                childDialog = null;
+              }
+            });
+      }
       dialog.dismiss();
       handler.postDelayed(
           () -> {
-            boolean pasted =
-                pasteAction != null
-                    ? pasteAction.paste(eventId, pasteTarget)
-                    : pasteTarget != null
-                        && pasteTarget.isEditable()
-                        && PerformActionUtils.performAction(
-                            pasteTarget, AccessibilityNodeInfoCompat.ACTION_PASTE, eventId);
+            boolean pasted;
+            if (pasteAction != null) {
+              pasted = pasteAction.paste(eventId, pasteTarget);
+            } else if (pasteTarget != null) {
+              pasteTarget.refresh();
+              if (pasteTarget.isEditable()) {
+                PerformActionUtils.performAction(
+                    pasteTarget, AccessibilityNodeInfoCompat.ACTION_FOCUS, eventId);
+                pasted =
+                    PerformActionUtils.performAction(
+                        pasteTarget, AccessibilityNodeInfoCompat.ACTION_PASTE, eventId);
+              } else {
+                pasted = false;
+              }
+            } else {
+              pasted = false;
+            }
             speak(
                 context.getString(
                     pasted
@@ -441,6 +463,9 @@ public class ClipboardHistoryDialog {
             .setTitle(favorites ? R.string.title_favorites : R.string.title_clipboard_history)
             .setView(layout)
             .create();
+    if (context instanceof TalkBackService tb) {
+      tb.cacheFocusForDialog(pasteTarget);
+    }
     dialog.setOnDismissListener(dismissed -> {
       selectedEntries.clear();
       multipleSelection = false;
@@ -448,10 +473,15 @@ public class ClipboardHistoryDialog {
         childDialog.dismiss();
         childDialog = null;
       }
+      if (context instanceof TalkBackService tb) {
+        tb.restoreFocusOnNextWindow();
+      }
     });
-    dialog.getWindow().setSoftInputMode(
-        WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
-            | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+    if (dialog.getWindow() != null) {
+      dialog.getWindow().setSoftInputMode(
+          WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
+              | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+    }
     showOverlay(dialog);
   }
 
@@ -761,7 +791,9 @@ public class ClipboardHistoryDialog {
   }
 
   private static void showOverlay(AlertDialog overlay) {
-    overlay.getWindow().setType(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY);
+    if (overlay.getWindow() != null) {
+      overlay.getWindow().setType(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY);
+    }
     overlay.show();
   }
 

@@ -17,11 +17,9 @@ import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.talkback.appstore.LauncherRuntimeBridge
 import com.google.android.accessibility.talkback.appstore.MeridianLauncherIntegration
-import com.google.android.accessibility.talkback.notifications.NotificationReader
 import com.google.android.accessibility.talkback.quicksettings.SystemPanelClicker
 import java.util.Date
 import java.util.function.Consumer
-import kotlin.math.roundToInt
 
 object LauncherCommandActions {
   enum class Action(@StringRes val label: Int) {
@@ -31,14 +29,11 @@ object LauncherCommandActions {
     TOGGLE_RING_VIBRATE(R.string.command_device_ring_vibrate),
     OPEN_ASSISTANT(R.string.command_device_open_assistant),
     SPLIT_SCREEN(R.string.command_device_split_screen),
-    SYSTEM_SETTINGS(R.string.command_device_system_settings),
     ACCESSIBILITY_SETTINGS(R.string.command_device_accessibility_settings),
     SYSTEM_ACCESSIBILITY_SHORTCUT(R.string.command_device_system_a11y_shortcut),
     WIFI_SETTINGS(R.string.command_device_wifi_settings),
     BLUETOOTH_SETTINGS(R.string.command_device_bluetooth_settings),
-    CURRENT_APP(R.string.command_device_current_app),
     CURRENT_APP_INFO(R.string.command_device_current_app_info),
-    VOLUME_LEVELS(R.string.command_device_volume_levels),
     LATEST_ACTIVE_NOTIFICATION(R.string.command_device_latest_active_notification),
     CAMERA(R.string.command_device_camera),
     DIALER(R.string.command_device_dialer),
@@ -99,7 +94,6 @@ object LauncherCommandActions {
         return open(service, Intent(Intent.ACTION_VOICE_COMMAND)) || open(service, Intent(Intent.ACTION_ASSIST))
       }
       Action.SPLIT_SCREEN -> return service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN)
-      Action.SYSTEM_SETTINGS -> return open(service, Intent(Settings.ACTION_SETTINGS))
       Action.ACCESSIBILITY_SETTINGS -> return open(service, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
       Action.SYSTEM_ACCESSIBILITY_SHORTCUT -> {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -110,30 +104,10 @@ object LauncherCommandActions {
       }
       Action.WIFI_SETTINGS -> return open(service, Intent(Settings.ACTION_WIFI_SETTINGS))
       Action.BLUETOOTH_SETTINGS -> return open(service, Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
-      Action.CURRENT_APP, Action.CURRENT_APP_INFO -> {
+      Action.CURRENT_APP_INFO -> {
         val root = service.rootInActiveWindow ?: return false
         val name = try { root.packageName?.toString() } finally { root.recycle() } ?: return false
-        if (action == Action.CURRENT_APP_INFO) {
-          return open(service, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", name, null)))
-        }
-        speak.accept(NotificationReader.appName(service, name))
-      }
-      Action.VOLUME_LEVELS -> {
-        val audio = service.getSystemService(AudioManager::class.java) ?: return false
-        val streams = listOf(
-          AudioManager.STREAM_MUSIC to R.string.quick_settings_media_volume,
-          AudioManager.STREAM_RING to R.string.quick_settings_ring_volume,
-          AudioManager.STREAM_ACCESSIBILITY to R.string.quick_settings_accessibility_volume,
-        )
-        val levels = streams.mapNotNull { (stream, title) ->
-          val max = audio.getStreamMaxVolume(stream)
-          if (max <= 0) null else service.getString(
-            R.string.command_device_volume_level_fmt,
-            service.getString(title), (audio.getStreamVolume(stream) * 100f / max).roundToInt(),
-          )
-        }
-        if (levels.isEmpty()) return false
-        speak.accept(levels.joinToString(", "))
+        return open(service, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", name, null)))
       }
       Action.CAMERA -> return open(service, Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))
       Action.DIALER -> return open(service, Intent(Intent.ACTION_DIAL))

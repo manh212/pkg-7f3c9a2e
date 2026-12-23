@@ -27,10 +27,8 @@ import androidx.preference.Preference;
 import androidx.preference.TwoStatePreference;
 import com.google.android.accessibility.material.preference.AccessibilitySuitePreference;
 import com.google.android.accessibility.talkback.R;
-import com.google.android.accessibility.talkback.eventprocessor.PhoneticLetterMode;
 import com.google.android.accessibility.talkback.flags.FeatureFlagReader;
 import com.google.android.accessibility.talkback.speech.SpeechCacheController;
-import com.google.android.accessibility.talkback.utils.VerbosityPreferences;
 import com.google.android.accessibility.utils.SharedPreferencesUtils;
 import com.google.android.accessibility.utils.PreferenceSettingsUtils;
 
@@ -40,21 +38,13 @@ public class OnScreenKeyboardFragment extends TalkBackPreferenceFragment {
   private Context context;
   private SharedPreferences prefs;
 
-  /** Listener for verbosity preset preference changes. */
+  /** Listener for preference changes. */
   private final OnSharedPreferenceChangeListener onSharedPreferenceChangeListener =
       (prefs, key) -> {
         if (!isAdded() || (getActivity() == null)) {
           return;
         }
-        if (TextUtils.equals(key, getString(R.string.pref_verbosity_preset_key))) {
-          String verbosityValue =
-              SharedPreferencesUtils.getStringPref(
-                  prefs,
-                  getResources(),
-                  R.string.pref_verbosity_preset_key,
-                  R.string.pref_verbosity_preset_value_default);
-          updateSpeakPhoneticLetters(verbosityValue);
-        } else if (key != null) {
+        if (key != null) {
           Preference preference = findPreference(key);
           if (preference instanceof ListPreference list) {
             String value = prefs.getString(key, null);
@@ -115,14 +105,6 @@ public class OnScreenKeyboardFragment extends TalkBackPreferenceFragment {
           });
     }
 
-    // Use verbosity prefix to keep settings consistent with Verbosity settings.
-    String verbosityValue =
-        SharedPreferencesUtils.getStringPref(
-            prefs,
-            getResources(),
-            R.string.pref_verbosity_preset_key,
-            R.string.pref_verbosity_preset_value_default);
-    updateSpeakPhoneticLetters(verbosityValue);
     updateKeyboardCachePreference();
     prefs.registerOnSharedPreferenceChangeListener(onSharedPreferenceChangeListener);
   }
@@ -131,25 +113,6 @@ public class OnScreenKeyboardFragment extends TalkBackPreferenceFragment {
   public void onPause() {
     super.onPause();
     prefs.unregisterOnSharedPreferenceChangeListener(onSharedPreferenceChangeListener);
-  }
-
-  private void updateSpeakPhoneticLetters(String verbosityValue) {
-    // Use verbosity prefix to keep settings consistent with Verbosity settings.
-    String verbosityPrefKey =
-        VerbosityPreferences.toVerbosityPrefKey(
-            verbosityValue, getString(R.string.pref_phonetic_letters_mode_key));
-    ListPreference preference = findPreference(verbosityPrefKey);
-    if (preference == null) {
-      preference = findPreference(getString(R.string.pref_phonetic_letters_mode_key));
-      if (preference == null) {
-        return;
-      }
-      preference.setKey(verbosityPrefKey);
-    }
-
-    preference.setValue(PhoneticLetterMode.read(prefs, getResources()));
-    // Disable default verbosity preference details if it is high or low.
-    preference.setEnabled(!VerbosityPreferences.isVerbosityValueHighOrLow(verbosityValue, context));
   }
 
   private void updateKeyboardCachePreference() {
@@ -162,8 +125,8 @@ public class OnScreenKeyboardFragment extends TalkBackPreferenceFragment {
         SpeechCacheController.DEFAULT_CACHE_SUPPORT_TTS_ENGINE, engine.getDefaultEngine());
     engine.shutdown();
     cache.setEnabled(supported);
-    cache.setSummary(supported
-        ? R.string.summary_cache_keyboard_keys : R.string.summary_cache_keyboard_keys_disabled);
+    cache.setSummary(
+        supported ? null : context.getString(R.string.summary_cache_keyboard_keys_disabled));
     cache.setChecked(SharedPreferencesUtils.getBooleanPref(
         prefs, getResources(), R.string.pref_cache_keyboard_keys,
         R.bool.pref_cache_keyboard_keys_default));

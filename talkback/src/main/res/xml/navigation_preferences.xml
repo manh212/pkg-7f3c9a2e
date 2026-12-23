@@ -9,12 +9,10 @@
   <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
       android:defaultValue="false"
       android:key="@string/pref_reverse_swipe_gestures_key"
-      android:title="@string/reverse_swipe_gestures_title"
-      android:summary="@string/reverse_swipe_gestures_summary" />
+      android:title="@string/reverse_swipe_gestures_title" />
   <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
       android:defaultValue="@bool/pref_reduce_window_delay_default"
       android:key="@string/pref_reduce_window_delay_key"
-      android:summary="@string/pref_reduce_window_delay_summary"
       android:title="@string/pref_reduce_window_delay_title" />
   <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
       android:defaultValue="@bool/pref_wrap_around_default"
@@ -23,7 +21,6 @@
   <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
       android:defaultValue="@bool/pref_auto_switch_page_default"
       android:key="@string/pref_auto_switch_page_key"
-      android:summary="@string/summary_pref_auto_switch_page"
       android:title="@string/title_pref_auto_switch_page" />
   <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
       android:defaultValue="@bool/pref_focus_new_windows_default"
@@ -36,8 +33,7 @@
   <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
       android:defaultValue="@bool/pref_smart_browse_mode_default"
       android:key="@string/pref_smart_browse_mode_key"
-      android:title="@string/title_smart_browse_mode"
-      android:summary="@string/summary_smart_browse_mode" />
+      android:title="@string/title_smart_browse_mode" />
   <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
       android:defaultValue="always"
       android:key="pref_browse_mode_remember_mode"
@@ -45,4 +41,9 @@
       android:entries="@array/browse_mode_remember_entries"
       android:entryValues="@array/browse_mode_remember_values"
       android:summary="%s" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:fragment="com.google.android.accessibility.talkback.preference.base.RedundantElementFilterFragment"
+      android:key="@string/pref_redundant_element_filter_key"
+      android:summary="@string/summary_pref_redundant_element_filter"
+      android:title="@string/title_pref_redundant_element_filter" />
 </PreferenceScreen>

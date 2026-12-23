@@ -64,4 +64,11 @@
     <item>Đọc hết câu hiện tại rồi đọc phụ đề mới nhất</item>
     <item>Ngắt câu cũ để đọc phụ đề mới</item>
   </string-array>
+  <string name="subtitle_category_scan">Quét và vùng phụ đề</string>
+  <string name="subtitle_category_voice">Giọng đọc và âm lượng</string>
+  <string name="subtitle_category_translate">Dịch và thuật ngữ</string>
+  <string name="subtitle_gemini_preset_title">Giọng AI dịch trực tiếp</string>
+  <string name="subtitle_gemini_preview_title">Nghe thử giọng AI</string>
+  <string name="subtitle_duck_title">Tự giảm âm thanh gốc khi đọc bản dịch</string>
+  <string name="subtitle_glossary_title">Thuật ngữ và hướng dẫn dịch</string>
 </resources>

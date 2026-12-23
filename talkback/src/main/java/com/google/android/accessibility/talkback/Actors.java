@@ -372,8 +372,26 @@ class Actors {
           }
         }
         case SAVE_LAST -> speaker.saveLastUtterance();
-        case COPY_SAVED -> speaker.copySavedUtteranceToClipboard(eventId);
-        case COPY_LAST -> speaker.copyLastUtteranceToClipboard(eventId);
+        case COPY_SAVED -> {
+          if (speaker.copySavedUtteranceToClipboard(eventId)) {
+            java.util.List<String> entries =
+                com.google.android.accessibility.utils.ClipboardHistory.entries(context);
+            if (!entries.isEmpty()) {
+              com.google.android.accessibility.talkback.clipboard.ClipboardHistory.record(
+                  entries.get(0));
+            }
+          }
+        }
+        case COPY_LAST -> {
+          if (speaker.copyLastUtteranceToClipboard(eventId)) {
+            java.util.List<String> entries =
+                com.google.android.accessibility.utils.ClipboardHistory.entries(context);
+            if (!entries.isEmpty()) {
+              com.google.android.accessibility.talkback.clipboard.ClipboardHistory.record(
+                  entries.get(0));
+            }
+          }
+        }
         case REPEAT_SAVED -> speaker.repeatSavedUtterance();
         case REPEAT_LAST -> unused = speaker.repeatLastUtterance();
         case SPELL_SAVED -> speaker.spellSavedUtterance();
@@ -499,7 +517,7 @@ class Actors {
             case END_SELECT -> editor.endSelect(edit.node(), eventId);
             case COPY -> editor.copy(edit.node(), eventId);
             case APPEND_COPY -> editor.appendCopy(edit.node(), eventId);
-            case CLEAR_SELECTION -> editor.clearSelected(eventId);
+            case CLEAR_SELECTION -> editor.clearSelected(edit.node(), eventId);
             case CUT -> editor.cut(edit.node(), eventId);
             case PASTE -> editor.paste(edit.node(), eventId);
             case DELETE -> editor.delete(edit.node(), eventId);

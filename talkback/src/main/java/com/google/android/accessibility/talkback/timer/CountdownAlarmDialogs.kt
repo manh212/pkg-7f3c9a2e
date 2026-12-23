@@ -23,6 +23,7 @@ import android.view.WindowManager
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import com.google.android.accessibility.talkback.R
+import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.talkback.notifications.NotificationReader
 import com.google.android.accessibility.talkback.timer.CountdownAlarm.Entry
 import com.google.android.accessibility.utils.Performance.EventId
@@ -43,7 +44,7 @@ object CountdownAlarmDialogs {
         )
       }.isSuccess
     if (launched) return
-    showOverlay(buildAddDialog(context, speaker, eventId))
+    showOverlay(context, buildAddDialog(context, speaker, eventId), hasEditText = true)
   }
 
   internal fun showAddInContext(context: Context, onSaved: () -> Unit = {}) {
@@ -70,7 +71,7 @@ object CountdownAlarmDialogs {
       WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or
         WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
     )
-    if (context !is Activity) showOverlay(dialog) else dialog.show()
+    if (context !is Activity) showOverlay(context, dialog, hasEditText = true) else dialog.show()
   }
 
   internal fun showEditInContext(context: Context, entry: Entry, onSaved: () -> Unit = {}) {
@@ -92,7 +93,7 @@ object CountdownAlarmDialogs {
         }
       }
     }
-    if (context !is Activity) showOverlay(dialog) else dialog.show()
+    if (context !is Activity) showOverlay(context, dialog, hasEditText = true, cacheFocus = false) else dialog.show()
   }
 
   internal fun buildAddDialog(
@@ -150,29 +151,47 @@ object CountdownAlarmDialogs {
           AlarmLabels.title(context, entry) + ", " + AlarmLabels.summary(context, entry, now)
         }
         .toTypedArray()
+    var openingActionDialog = false
     val listDialog =
       AlertDialog.Builder(context)
         .setTitle(R.string.countdown_alarm_running_category)
         .setItems(labels) { _, which ->
+          openingActionDialog = true
           val entry = running[which]
           val toggle = if (entry.enabled) "Tắt" else "Bật"
           val actions = arrayOf(toggle, "Sửa", "Xóa")
+          var openingEditDialog = false
           val actionDlg = AlertDialog.Builder(context)
             .setTitle(AlarmLabels.title(context, entry))
             .setItems(actions) { _, a ->
               when (a) {
                 0 -> NotificationReader.setCountdownAlarmEnabled(entry.id, !entry.enabled)
-                1 -> showEditInContext(context, entry)
+                1 -> {
+                  openingEditDialog = true
+                  showEditInContext(context, entry)
+                }
                 2 -> NotificationReader.cancelCountdownAlarm(entry.id)
               }
             }
             .setNegativeButton(android.R.string.cancel, null)
             .create()
-          showOverlay(actionDlg)
+          showOverlay(
+            context,
+            actionDlg,
+            hasEditText = false,
+            cacheFocus = false,
+            shouldRestoreOnDismiss = { !openingEditDialog },
+          )
         }
         .setNegativeButton(android.R.string.cancel, null)
         .create()
-    showOverlay(listDialog)
+    showOverlay(
+      context,
+      listDialog,
+      hasEditText = false,
+      cacheFocus = true,
+      shouldRestoreOnDismiss = { !openingActionDialog },
+    )
   }
 
   fun durationSeconds(hours: String, minutes: String, seconds: String): Long? {
@@ -184,9 +203,30 @@ object CountdownAlarmDialogs {
     return if (total > 0) total else null
   }
 
-  private fun showOverlay(dialog: AlertDialog) {
+  private fun showOverlay(
+    context: Context,
+    dialog: AlertDialog,
+    hasEditText: Boolean = false,
+    cacheFocus: Boolean = true,
+    shouldRestoreOnDismiss: () -> Boolean = { true },
+  ) {
+    val talkBack = context as? TalkBackService
+    if (cacheFocus) {
+      talkBack?.cacheFocusForDialog(null)
+    }
+    talkBack?.registerDialog(dialog, hasEditText)
+    dialog.setOnDismissListener {
+      talkBack?.unregisterDialog(dialog)
+      if (shouldRestoreOnDismiss()) {
+        talkBack?.restoreFocusOnNextWindow()
+      }
+    }
     dialog.window?.setType(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY)
-    dialog.show()
+    try {
+      dialog.show()
+    } catch (e: RuntimeException) {
+      talkBack?.unregisterDialog(dialog)
+    }
   }
 
   private fun speak(

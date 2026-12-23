@@ -800,17 +800,6 @@ class LiveScreenControlService : Service() {
             else instance.mainHandler.post { instance.stopSession("Đang tắt") }
         }
 
-        internal fun toggleMicrophone(context: Context) {
-            val session = activeInstance ?: return
-            if (session.options.microphone) {
-                session.applyOptions(session.options.copy(microphone = false))
-            } else {
-                LiveScreenControlActivity.requestMicrophone(context)
-            }
-        }
-
-        internal fun currentSession() = activeInstance
-
         internal fun configure(control: Boolean, microphone: Boolean) {
             activeInstance?.applyOptions(ScreenOptions(control, microphone))
         }

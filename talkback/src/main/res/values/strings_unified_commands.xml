@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string translatable="false" name="title_pref_input_settings">Cài đặt đầu vào</string>
+    <string translatable="false" name="title_pref_input_settings">Lệnh và đầu vào</string>
     <string translatable="false" name="input_settings_category_gestures">Cử chỉ cảm ứng</string>
     <string translatable="false" name="input_settings_category_keyboard">Bàn phím cứng</string>
     <string translatable="false" name="input_settings_category_profiles_and_menus">Hồ sơ cử chỉ và ứng dụng</string>

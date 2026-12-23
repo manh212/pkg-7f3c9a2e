@@ -31,10 +31,8 @@ class SoundSettingsStructureTest {
       listOf(
         "pref_category_group_sound_key",
         "pref_sound_feedback_screen",
+        "pref_sound_ducking_screen",
         "pref_sound_output_screen",
-        "pref_use_audio_focus",
-        "pref_audio_ducking_percent",
-        "pref_proximity",
         "pref_sound_themes",
         "pref_individual_feedback",
         "pref_sound_vibration_screen",
@@ -46,10 +44,8 @@ class SoundSettingsStructureTest {
       listOf(
         null,
         "SoundFeedbackFragment",
+        "SoundDuckingFragment",
         "SoundOutputFragment",
-        null,
-        null,
-        null,
         "SoundThemesFragment",
         "IndividualFeedbackFragment",
         "SoundVibrationFragment",
@@ -66,7 +62,6 @@ class SoundSettingsStructureTest {
         "pref_soundback",
         "pref_soundback_volume_seekbar_int",
         "pref_mute_screen_reader_sounds_in_silent",
-        "pref_mute_speech_while_recording",
       ),
       rowsOf(R.xml.sound_feedback_preferences).map { it.first },
     )
@@ -86,7 +81,12 @@ class SoundSettingsStructureTest {
   @Test
   fun duckingScreen_holdsDuckingAndMuting() {
     assertEquals(
-      listOf("pref_use_audio_focus", "pref_audio_ducking_percent", "pref_proximity"),
+      listOf(
+        "pref_use_audio_focus",
+        "pref_audio_ducking_percent",
+        "pref_proximity",
+        "pref_mute_speech_while_recording",
+      ),
       rowsOf(R.xml.sound_ducking_preferences).map { it.first },
     )
   }
@@ -155,10 +155,8 @@ class SoundSettingsStructureTest {
       listOf(
         "pref_category_group_sound_key",
         "pref_sound_feedback_screen",
+        "pref_sound_ducking_screen",
         "pref_sound_output_screen",
-        "pref_use_audio_focus",
-        "pref_audio_ducking_percent",
-        "pref_proximity",
         "pref_sound_themes",
         "pref_individual_feedback",
         "pref_sound_vibration_screen",

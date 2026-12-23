@@ -17,7 +17,9 @@
 package com.google.android.accessibility.talkback;
 
 import static android.accessibilityservice.AccessibilityServiceInfo.FLAG_SERVICE_HANDLES_DOUBLE_TAP;
+import static com.google.android.accessibility.talkback.Feedback.Focus.Action.CACHE;
 import static com.google.android.accessibility.talkback.Feedback.Focus.Action.RENEW_ENSURE_FOCUS;
+import static com.google.android.accessibility.talkback.Feedback.Focus.Action.RESTORE_ON_NEXT_WINDOW;
 import static com.google.android.accessibility.talkback.Feedback.PassThroughMode.Action.DISABLE_PASSTHROUGH;
 import static com.google.android.accessibility.talkback.Feedback.Speech.Action.INVALIDATE_FREQUENT_CONTENT_CHANGE_CACHE;
 import static com.google.android.accessibility.talkback.TalkBackExitController.TalkBackMistriggeringRecoveryType.TYPE_ACCESSIBILITY_SHORTCUT;
@@ -234,6 +236,7 @@ import com.google.android.accessibility.talkback.monitor.DeviceConfigurationMoni
 import com.google.android.accessibility.talkback.monitor.FullScreenMonitor;
 import com.google.android.accessibility.talkback.monitor.InputMethodMonitor;
 import com.google.android.accessibility.talkback.monitor.KeyboardLockMonitor;
+import com.google.android.accessibility.talkback.monitor.ProximityFalseTouchGuard;
 import com.google.android.accessibility.talkback.monitor.ProximitySensorMonitor;
 import com.google.android.accessibility.talkback.monitor.RingerModeAndScreenMonitor;
 import com.google.android.accessibility.talkback.monitor.VolumeMonitor;
@@ -248,7 +251,6 @@ import com.google.android.accessibility.talkback.volume.VolumeKeyVolume;
 import com.google.android.accessibility.talkback.notifications.NotificationSettings;
 import com.google.android.accessibility.talkback.speechdictionary.SpeechDictionary;
 import com.google.android.accessibility.talkback.gesture.AppGestures;
-import com.google.android.accessibility.talkback.gesture.RecentAppSwitcher;
 import com.google.android.accessibility.talkback.gesture.GestureProfiles;
 import com.google.android.accessibility.talkback.dictation.SandflyDictation;
 import com.google.android.accessibility.talkback.focusmanagement.record.FocusActionInfo;
@@ -711,6 +713,7 @@ public class TalkBackService extends AccessibilityServiceCompat
 
   /** Watches the proximity sensor, and silences feedback when triggered. */
   private ProximitySensorMonitor proximitySensorMonitor;
+  private ProximityFalseTouchGuard proximityFalseTouchGuard;
 
   private PassThroughModeActor passThroughModeActor;
   private SpeechRateAndPitchActor speechRateAndPitchActor;
@@ -854,7 +857,6 @@ public class TalkBackService extends AccessibilityServiceCompat
   /** The app of the last window that came up, for the turn-off log. */
   private @Nullable CharSequence lastWindowPackage;
   private @Nullable CharSequence lastAppWindowPackage;
-  private final RecentAppSwitcher recentAppSwitcher = new RecentAppSwitcher(this);
 
   private volatile boolean latencyExtrasEnabled = true;
   private BackgroundEventGate backgroundEventGate;
@@ -1172,7 +1174,6 @@ public class TalkBackService extends AccessibilityServiceCompat
     cancelNavigationProbe();
     AccessibilityBindingDiagnostics.onServiceDestroy();
     LyricsSessionHost.clear();
-    recentAppSwitcher.close();
     unregisterBatteryStateReceiver();
     PerformanceHintHelper.close();
     fullScreenMonitor.stop();
@@ -1410,6 +1411,17 @@ public class TalkBackService extends AccessibilityServiceCompat
       com.google.android.accessibility.talkback.appstore.LauncherRuntimeBridge.stop();
       return;
     }
+    if (proximityFalseTouchGuard != null && proximityFalseTouchGuard.shouldBlockTouch()) {
+      int eventType = event.getEventType();
+      if (eventType == AccessibilityEvent.TYPE_VIEW_HOVER_ENTER
+          || eventType == AccessibilityEvent.TYPE_VIEW_HOVER_EXIT
+          || eventType == AccessibilityEvent.TYPE_TOUCH_EXPLORATION_GESTURE_START
+          || eventType == AccessibilityEvent.TYPE_TOUCH_EXPLORATION_GESTURE_END
+          || eventType == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START
+          || eventType == AccessibilityEvent.TYPE_TOUCH_INTERACTION_END) {
+        return;
+      }
+    }
     if (com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.runtimeGateToken(
             this, 0x29B5E70C41F8A632L) != 0x5BBECD28023BFDD4L) {
       com.google.android.accessibility.talkback.appstore.LauncherRuntimeBridge.stop();
@@ -1444,7 +1456,6 @@ public class TalkBackService extends AccessibilityServiceCompat
       gestureController.onRawAccessibilityEvent(event);
     }
     if (isServiceActive() && !PauseController.isPaused() && !yieldingToOtherScreenReader) {
-      recentAppSwitcher.onAccessibilityEvent(event);
     }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
         && event.getEventType() == AccessibilityEvent.TYPE_WINDOWS_CHANGED
@@ -2559,28 +2570,86 @@ public class TalkBackService extends AccessibilityServiceCompat
    * on a slider.
    */
   public boolean isSliderFocused() {
-    return Role.getRole(accessibilityFocusMonitor.getSupportedAdjustableNode())
-        == Role.ROLE_SEEK_CONTROL;
+    return getFocusedSliderNode() != null;
+  }
+
+  /**
+   * Returns the currently focused adjustable slider node, or {@code null} if accessibility focus
+   * is not on a slider.
+   */
+  @Nullable
+  public AccessibilityNodeInfoCompat getFocusedSliderNode() {
+    AccessibilityNodeInfoCompat node =
+        accessibilityFocusMonitor.getSupportedAdjustableNode();
+    return (node != null && Role.getRole(node) == Role.ROLE_SEEK_CONTROL) ? node : null;
+  }
+
+  /**
+   * Caches the current accessibility focus (or {@code fallbackNode} if focus is unavailable) so
+   * TalkBack can restore focus to it after an overlay dialog dismisses.
+   */
+  public void cacheFocusForDialog(@Nullable AccessibilityNodeInfoCompat fallbackNode) {
+    AccessibilityNodeInfoCompat target =
+        accessibilityFocusMonitor.getAccessibilityFocus(/* useInputFocusIfEmpty= */ false);
+    if (target == null) {
+      target = fallbackNode;
+    }
+    if (target != null && pipeline != null) {
+      pipeline
+          .getFeedbackReturner()
+          .returnFeedback(EVENT_ID_UNTRACKED, Feedback.focus(CACHE).setTarget(target));
+    }
+  }
+
+  /**
+   * Instructs TalkBack to restore the cached accessibility focus on the next window transition
+   * (such as when an overlay dialog closes).
+   */
+  /** Immediately stops full-screen monitor and cancels any pending read batches. */
+  public void stopFullScreenMonitor() {
+    if (fullScreenMonitor != null) {
+      fullScreenMonitor.stop();
+    }
+  }
+
+  public void restoreFocusOnNextWindow() {
+    if (pipeline != null) {
+      pipeline
+          .getFeedbackReturner()
+          .returnFeedback(EVENT_ID_UNTRACKED, Feedback.focus(RESTORE_ON_NEXT_WINDOW));
+    }
   }
 
   /**
    * Sets the focused slider to the given percent of its range (0-100) and speaks the new
-   * percent. Values outside the range are clamped. Used by the slider-value dialog and by
-   * the hold-to-edge volume-key jump. The value is set with ACTION_SET_PROGRESS, the same
-   * mechanism the smart-context gestures use for sliders that do not expose scroll actions.
+   * percent. Values outside the range are clamped. Used by the hold-to-edge volume-key jump.
    */
   public void setSliderToPercent(int percent) {
-    AccessibilityNodeInfoCompat node =
-        accessibilityFocusMonitor.getSupportedAdjustableNode();
-    if (node == null || Role.getRole(node) != Role.ROLE_SEEK_CONTROL) {
-      return;
+    setSliderToPercent(getFocusedSliderNode(), percent);
+  }
+
+  /**
+   * Sets the specified slider {@code node} to the given percent of its range (0-100) and speaks
+   * the new percent. Values outside the range are clamped. Used by the slider-value dialog (which
+   * captures the slider node before opening so focus shifting to the dialog does not lose it) and
+   * by {@link #setSliderToPercent(int)}.
+   */
+  public boolean setSliderToPercent(@Nullable AccessibilityNodeInfoCompat node, int percent) {
+    if (node == null || !node.refresh()) {
+      return false;
+    }
+    if (Role.getRole(node) != Role.ROLE_SEEK_CONTROL) {
+      return false;
     }
     AccessibilityNodeInfoCompat.RangeInfoCompat range = node.getRangeInfo();
     if (range == null || !(range.getMax() > range.getMin())) {
-      return;
+      return false;
     }
     int clamped = Math.max(0, Math.min(100, percent));
     float target = range.getMin() + (range.getMax() - range.getMin()) * clamped / 100f;
+    if (range.getType() == AccessibilityNodeInfoCompat.RangeInfoCompat.RANGE_TYPE_INT) {
+      target = Math.round(target);
+    }
     Bundle args = new Bundle();
     args.putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, target);
     boolean volumeSlider = VolumeFeedback.isVolumeSlider(node);
@@ -2597,6 +2666,7 @@ public class TalkBackService extends AccessibilityServiceCompat
                   getString(R.string.template_seekbar_range, clamped),
                   volumeSlider ? VolumeFeedback.speakOptions() : SpeakOptions.create()));
     }
+    return set;
   }
 
   /**
@@ -2643,10 +2713,11 @@ public class TalkBackService extends AccessibilityServiceCompat
       keyVolume.noteTouchAccessibilityAdjusted(nowMs);
       stream = AudioManager.STREAM_ACCESSIBILITY;
     } else {
+      boolean accessibilitySpeaking = speechController != null && speechController.isSpeaking();
       stream =
           keyVolume.resolveContextualStreamSticky(
               AudioManager.STREAM_MUSIC,
-              /* accessibilitySpeaking= */ false,
+              accessibilitySpeaking,
               nowMs);
     }
     if (stream == AudioManager.USE_DEFAULT_STREAM_TYPE) {
@@ -2655,7 +2726,19 @@ public class TalkBackService extends AccessibilityServiceCompat
       return;
     }
     boolean announce = canAnnounceVolumeChange();
-    changeContextualVolume(audioManager, stream, increase);
+    boolean adjusted = changeContextualVolume(audioManager, stream, increase);
+    if (!adjusted) {
+      if (announce && canAnnounceVolumeChange()) {
+        pipeline
+            .getFeedbackReturner()
+            .returnFeedback(
+                EVENT_ID_UNTRACKED,
+                Feedback.speech(
+                    getString(R.string.stream_volume_needs_access),
+                    VolumeFeedback.speakOptions()));
+      }
+      return;
+    }
     if (!announce || !canAnnounceVolumeChange()) {
       return;
     }
@@ -2672,19 +2755,23 @@ public class TalkBackService extends AccessibilityServiceCompat
             VolumeFeedback.speakOptions()));
   }
 
-  private void changeContextualVolume(AudioManager audioManager, int stream, boolean increase) {
+  private boolean changeContextualVolume(AudioManager audioManager, int stream, boolean increase) {
     LogUtils.d(TAG, "Contextual volume stream=%d increase=%b", stream, increase);
     prepareVolumeAdjustment(stream);
     ignoreSelfVolumeChange(stream);
-    AudioManagerCompatUtils.adjustStreamVolume(
-        audioManager,
-        stream,
-        increase ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER,
-        0,
-        getClass().getName());
+    try {
+      audioManager.adjustStreamVolume(
+          stream,
+          increase ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER,
+          0);
+    } catch (SecurityException e) {
+      LogUtils.w(TAG, "Contextual volume adjustment blocked by DND for stream=%d", stream);
+      return false;
+    }
     if (stream == AudioManager.STREAM_ACCESSIBILITY && volumeMonitor != null) {
       volumeMonitor.storeAccessibilityStreamVolume();
     }
+    return true;
   }
 
   @Override
@@ -2739,6 +2826,9 @@ public class TalkBackService extends AccessibilityServiceCompat
       int displayId, int gestureId, long motionEnd, long callbackUptimeMs) {
     if (yieldingToOtherScreenReader) {
       return false;
+    }
+    if (proximityFalseTouchGuard != null && proximityFalseTouchGuard.shouldBlockTouch()) {
+      return true;
     }
     if (com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.runtimeGateToken(
             this, 0x0B74D2E9F136C85AL) != 0x2949C784146B2B65L) return false;
@@ -2908,9 +2998,6 @@ public class TalkBackService extends AccessibilityServiceCompat
     return feedbackController;
   }
 
-  public RecentAppSwitcher getRecentAppSwitcher() {
-    return recentAppSwitcher;
-  }
 
   public VoiceActionMonitor getVoiceActionMonitor() {
     if (voiceActionMonitor == null) {
@@ -3380,6 +3467,108 @@ public class TalkBackService extends AccessibilityServiceCompat
   }
 
   /**
+   * Moves accessibility focus to a node in Meridian's own active window through TalkBack's
+   * pipeline so {@link AccessibilityFocusActionHistory} records the move and never triggers
+   * unmatched-focus fallback speech.
+   */
+  public boolean focusOwnWindowTarget(
+      @Nullable CharSequence targetTitle, @NonNull Rect targetBounds) {
+    if (!isInstanceActive() || pipeline == null) {
+      return false;
+    }
+    AccessibilityNodeInfo rootRaw = getRootInActiveWindow();
+    if (rootRaw == null) {
+      return false;
+    }
+    AccessibilityNodeInfoCompat root = AccessibilityNodeInfoCompat.wrap(rootRaw);
+    if (!TextUtils.equals(getPackageName(), root.getPackageName())) {
+      return false;
+    }
+    AccessibilityNodeInfoCompat match = findOwnWindowFocusTarget(root, targetTitle, targetBounds);
+    if (match == null) {
+      return false;
+    }
+    FocusActionInfo focusActionInfo =
+        new FocusActionInfo.Builder()
+            .setSourceAction(FocusActionInfo.SCREEN_STATE_CHANGE)
+            .setInitialFocusType(FocusActionInfo.RESTORED_LAST_FOCUS)
+            .build();
+    return pipeline
+        .getFeedbackReturner()
+        .returnFeedback(
+            EVENT_ID_UNTRACKED,
+            Feedback.focus(match, focusActionInfo).setForceRefocus(true));
+  }
+
+  private static @Nullable AccessibilityNodeInfoCompat findOwnWindowFocusTarget(
+      @NonNull AccessibilityNodeInfoCompat root,
+      @Nullable CharSequence targetTitle,
+      @NonNull Rect targetBounds) {
+    String expectedTitle = targetTitle == null ? "" : targetTitle.toString().trim();
+    boolean hasBounds = !targetBounds.isEmpty();
+    if (!hasBounds && expectedTitle.isEmpty()) {
+      return null;
+    }
+    java.util.ArrayDeque<AccessibilityNodeInfoCompat> queue = new java.util.ArrayDeque<>();
+    queue.add(root);
+    AccessibilityNodeInfoCompat titleFallback = null;
+    Rect nodeBounds = new Rect();
+    int visited = 0;
+    while (!queue.isEmpty() && visited < 256) {
+      AccessibilityNodeInfoCompat node = queue.poll();
+      visited++;
+      if (AccessibilityNodeInfoUtils.shouldFocusNode(node)) {
+        if (hasBounds) {
+          node.getBoundsInScreen(nodeBounds);
+          if (Math.abs(nodeBounds.left - targetBounds.left) <= 8
+              && Math.abs(nodeBounds.top - targetBounds.top) <= 8
+              && Math.abs(nodeBounds.right - targetBounds.right) <= 8
+              && Math.abs(nodeBounds.bottom - targetBounds.bottom) <= 8) {
+            return node;
+          }
+        }
+        if (titleFallback == null
+            && !expectedTitle.isEmpty()
+            && nodeMatchesTitle(node, expectedTitle)) {
+          titleFallback = node;
+        }
+      }
+      int childCount = node.getChildCount();
+      for (int i = 0; i < childCount; i++) {
+        AccessibilityNodeInfoCompat child = node.getChild(i);
+        if (child != null) {
+          queue.add(child);
+        }
+      }
+    }
+    return titleFallback;
+  }
+
+  private static boolean nodeMatchesTitle(
+      @NonNull AccessibilityNodeInfoCompat node, @NonNull String expectedTitle) {
+    CharSequence text = node.getText();
+    if (text != null && expectedTitle.equals(text.toString().trim())) {
+      return true;
+    }
+    CharSequence desc = node.getContentDescription();
+    if (desc != null && expectedTitle.equals(desc.toString().trim())) {
+      return true;
+    }
+    int childCount = node.getChildCount();
+    for (int i = 0; i < childCount; i++) {
+      AccessibilityNodeInfoCompat child = node.getChild(i);
+      if (child == null) {
+        continue;
+      }
+      CharSequence childText = child.getText();
+      if (childText != null && expectedTitle.equals(childText.toString().trim())) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
    * Keeps the volume monitor from announcing a volume change that Meridian made and has spoken
    * itself, such as in its quick settings panel.
    */
@@ -3635,6 +3824,8 @@ public class TalkBackService extends AccessibilityServiceCompat
                 interruptAllFeedback(/* stopTtsSpeechCompletely= */ false);
               }
             });
+    proximityFalseTouchGuard = new ProximityFalseTouchGuard(this);
+    proximityFalseTouchGuard.attachAsActive();
 
     speechLanguage = new SpeechLanguage();
 
@@ -3893,6 +4084,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     }
 
     ringerModeAndScreenMonitor.addScreenChangedListener(proximitySensorMonitor);
+    ringerModeAndScreenMonitor.addScreenChangedListener(proximityFalseTouchGuard);
     accessibilityEventProcessor.setRingerModeAndScreenMonitor(ringerModeAndScreenMonitor);
 
     headphoneStateMonitor = new HeadphoneStateMonitor(this);
@@ -4823,6 +5015,9 @@ public class TalkBackService extends AccessibilityServiceCompat
     if (proximitySensorMonitor != null) {
       proximitySensorMonitor.shutdown();
     }
+    if (proximityFalseTouchGuard != null) {
+      proximityFalseTouchGuard.shutdown();
+    }
     if (ringerModeAndScreenMonitor != null) {
       ringerModeAndScreenMonitor.shutdown();
     }
@@ -5040,6 +5235,20 @@ public class TalkBackService extends AccessibilityServiceCompat
             : 0);
 
     proximitySensorMonitor.reloadSilenceOnProximity();
+    if (proximityFalseTouchGuard != null) {
+      proximityFalseTouchGuard.reloadPreferences(prefs);
+    }
+    com.google.android.accessibility.utils.RedundantElementFilter.configure(
+        getBooleanPref(
+            R.string.pref_filter_small_unlabeled_nodes_key,
+            R.bool.pref_filter_small_unlabeled_nodes_default),
+        getBooleanPref(
+            R.string.pref_filter_web_decorative_images_key,
+            R.bool.pref_filter_web_decorative_images_default),
+        getBooleanPref(
+            R.string.pref_filter_web_strict_key,
+            R.bool.pref_filter_web_strict_default),
+        res.getDisplayMetrics().density);
     if (key == null
         || getString(R.string.pref_debug_log_key).equals(key)
         || getString(R.string.pref_log_level_key).equals(key)) {
@@ -6033,6 +6242,39 @@ public class TalkBackService extends AccessibilityServiceCompat
     if (pipeline != null && text != null && !text.isEmpty()) {
       pipeline.getFeedbackReturner().returnFeedback(EVENT_ID_UNTRACKED, Feedback.speech(text));
     }
+  }
+
+  /**
+   * Speaks a short user-facing action confirmation (save, export, copy, delete, reset) directly
+   * through Meridian's speech pipeline so async tool completions are never silently dropped by
+   * Android Toast throttling or background event gating.
+   */
+  public boolean announceActionFeedback(@Nullable CharSequence text) {
+    if (text == null || text.length() == 0 || pipeline == null) {
+      return false;
+    }
+    Runnable speak =
+        () -> {
+          if (pipeline == null) {
+            return;
+          }
+          SpeakOptions options =
+              SpeakOptions.create()
+                  .setQueueMode(SpeechController.QUEUE_MODE_INTERRUPT)
+                  .setFlags(
+                      FeedbackItem.FLAG_FORCE_FEEDBACK_EVEN_IF_AUDIO_PLAYBACK_ACTIVE
+                          | FeedbackItem.FLAG_FORCE_FEEDBACK_EVEN_IF_MICROPHONE_ACTIVE
+                          | FeedbackItem.FLAG_FORCE_FEEDBACK_EVEN_IF_PHONE_CALL_ACTIVE);
+          pipeline
+              .getFeedbackReturner()
+              .returnFeedback(EVENT_ID_UNTRACKED, Feedback.speech(text, options));
+        };
+    if (Looper.myLooper() == Looper.getMainLooper()) {
+      speak.run();
+    } else {
+      new Handler(Looper.getMainLooper()).post(speak);
+    }
+    return true;
   }
 
   @Override

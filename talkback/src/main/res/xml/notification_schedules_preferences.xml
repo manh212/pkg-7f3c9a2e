@@ -2,7 +2,7 @@
 <!-- Notifications > Summary: notifications read together. The time announcements are in Timer settings. -->
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
-  <com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory android:title="@string/notification_category_summary">
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory>
     <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
         android:key="pref_timer_exact_alarm"
         android:persistent="false"
@@ -26,7 +26,7 @@
         android:key="pref_notification_summary_name"
         android:title="@string/notification_summary_name_title"
         app:useSimpleSummaryProvider="true" />
-    <ListPreference
+    <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
         android:defaultValue="2"
         android:key="pref_notification_summary_gap"
         android:summary="%s"

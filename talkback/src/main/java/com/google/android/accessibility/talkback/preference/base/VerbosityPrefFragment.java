@@ -169,9 +169,6 @@ public class VerbosityPrefFragment extends TalkbackBaseFragment {
             .put(
                 getString(R.string.pref_speak_time_key),
                 getResources().getBoolean(R.bool.pref_tell_time_default))
-            .put(
-                getString(R.string.pref_formatting_inline_key),
-                getResources().getBoolean(R.bool.pref_formatting_inline_default))
             .buildOrThrow();
 
     listPreferenceKeyValueMap =
@@ -180,9 +177,6 @@ public class VerbosityPrefFragment extends TalkbackBaseFragment {
                 getString(R.string.pref_a11y_hints_key), R.string.pref_a11y_hints_default)
             .put(
                 getString(R.string.pref_capital_letters_key), R.string.pref_capital_letters_default)
-            .put(
-                getString(R.string.pref_phonetic_letters_mode_key),
-                R.string.pref_phonetic_letters_mode_default)
             .put(
                 getString(R.string.pref_punctuation_verbosity),
                 R.string.pref_punctuation_verbosity_default)
@@ -213,8 +207,6 @@ public class VerbosityPrefFragment extends TalkbackBaseFragment {
       R.string.pref_table_speak_row_column_numbers_key,
       R.string.pref_verbose_scroll_announcement_key,
       R.string.pref_speak_roles_key,
-      R.string.pref_intonation_key,
-      R.string.pref_phonetic_letters_mode_key,
       R.string.pref_capital_letters_key,
     };
     for (int i = 0; i < group.getPreferenceCount(); i++) {

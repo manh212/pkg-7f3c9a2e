@@ -15,10 +15,20 @@
   <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
       android:defaultValue="true"
       android:key="pref_speak_nav_bar_buttons"
-      android:summary="@string/summary_pref_speak_nav_bar_buttons"
       android:title="@string/title_pref_speak_nav_bar_buttons" />
   <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
       android:defaultValue="@bool/pref_touch_stops_speech_default"
       android:key="@string/pref_touch_stops_speech_key"
       android:title="@string/title_pref_touch_stops_speech" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+      android:defaultValue="@bool/pref_proximity_false_touch_prevention_default"
+      android:key="@string/pref_proximity_false_touch_prevention_key"
+      android:summary="@string/summary_pref_proximity_false_touch_prevention"
+      android:title="@string/title_pref_proximity_false_touch_prevention" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+      android:defaultValue="@bool/pref_proximity_false_touch_lockscreen_only_default"
+      android:dependency="@string/pref_proximity_false_touch_prevention_key"
+      android:key="@string/pref_proximity_false_touch_lockscreen_only_key"
+      android:summary="@string/summary_pref_proximity_false_touch_lockscreen_only"
+      android:title="@string/title_pref_proximity_false_touch_lockscreen_only" />
 </PreferenceScreen>

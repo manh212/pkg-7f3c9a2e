@@ -398,7 +398,10 @@ abstract class NotificationCodeFragment(@StringRes private val title: Int) : Tal
   }
 
   protected fun toast(@StringRes text: Int) {
-    Toast.makeText(requireContext(), text, Toast.LENGTH_SHORT).show()
+    com.google.android.accessibility.talkback.preference.PreferencesActivityUtils.announceText(
+      text,
+      requireContext(),
+    )
   }
 
   protected fun saveApps(apps: Map<String, AppSettings>) {

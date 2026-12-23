@@ -283,7 +283,13 @@ object NavigationGestureActions {
       Feedback.focusDirection(if (action.forward) SEARCH_FOCUS_FORWARD else SEARCH_FOCUS_BACKWARD)
         .setInputMode(INPUT_MODE_TOUCH)
     return when (val target = action.target) {
-      is Target.Text -> pipeline.returnFeedback(eventId, direction.setGranularity(target.granularity))
+      is Target.Text ->
+        pipeline.returnFeedback(
+          eventId,
+          direction
+            .setGranularity(target.granularity)
+            .setSkipEdgeCheck(target.granularity == CursorGranularity.LINE),
+        )
       is Target.NativeOrWeb ->
         if (hasWebContent) {
           pipeline.returnFeedback(eventId, direction.setHtmlTargetType(target.htmlTarget))

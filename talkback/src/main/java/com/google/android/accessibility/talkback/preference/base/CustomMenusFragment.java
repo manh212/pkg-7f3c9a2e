@@ -8,6 +8,7 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceScreen;
 import com.google.android.accessibility.talkback.R;
+import com.google.android.accessibility.talkback.preference.PreferencesActivityUtils;
 import com.google.android.accessibility.talkback.gesture.CustomMenus;
 import com.google.android.accessibility.utils.widget.KeyboardSafeEditText;
 import java.util.Arrays;
@@ -51,6 +52,7 @@ public final class CustomMenusFragment extends TalkbackBaseFragment {
                     .setMessage(getString(R.string.voice_profile_delete_confirm, menu.name))
                     .setPositiveButton(R.string.notification_remove, (d, w) -> {
                       CustomMenus.delete(context, menu.id);
+                      PreferencesActivityUtils.announceText(R.string.granular_editing_deleted, context);
                       refresh();
                     })
                     .setNegativeButton(android.R.string.cancel, null)
@@ -102,6 +104,7 @@ public final class CustomMenusFragment extends TalkbackBaseFragment {
             return;
           }
           if (CustomMenus.rename(context, menu.id, name)) {
+            PreferencesActivityUtils.announceText(R.string.notification_saved, context);
             dialog.dismiss();
             refresh();
           }
@@ -134,6 +137,7 @@ public final class CustomMenusFragment extends TalkbackBaseFragment {
             return;
           }
           if (CustomMenus.add(context, name) != null) {
+            PreferencesActivityUtils.announceText(R.string.notification_saved, context);
             dialog.dismiss();
             refresh();
           }

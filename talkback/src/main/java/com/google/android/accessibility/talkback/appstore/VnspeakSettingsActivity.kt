@@ -17,9 +17,15 @@ import com.google.android.accessibility.talkback.R
 
 class VnspeakSettingsActivity : Activity() {
   private var tts: TextToSpeech? = null
+  private var releaseReaderWatch: Runnable? = null
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    if (!MeridianReaderGate.checkStart(this, VnspeakIntegration.PLUGIN_ID)) {
+      finish()
+      return
+    }
+    releaseReaderWatch = MeridianReaderGate.watchScreen(this, VnspeakIntegration.PLUGIN_ID)
     title = getString(R.string.vnspeak_title)
     val padding = (16 * resources.displayMetrics.density).toInt()
     val content = LinearLayout(this).apply {
@@ -90,7 +96,19 @@ class VnspeakSettingsActivity : Activity() {
 
   private fun showError(message: Int) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
 
+  override fun onStart() {
+    super.onStart()
+    MeridianReaderGate.canResume(this, VnspeakIntegration.PLUGIN_ID)
+  }
+
+  override fun onResume() {
+    super.onResume()
+    MeridianReaderGate.canResume(this, VnspeakIntegration.PLUGIN_ID)
+  }
+
   override fun onDestroy() {
+    releaseReaderWatch?.run()
+    releaseReaderWatch = null
     tts?.shutdown()
     tts = null
     super.onDestroy()

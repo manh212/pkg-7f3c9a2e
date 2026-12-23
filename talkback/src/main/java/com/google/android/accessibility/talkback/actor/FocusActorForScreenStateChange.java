@@ -225,8 +225,14 @@ public class FocusActorForScreenStateChange {
     FocusActionRecord windowFallback = exactCollectionMatch
             && windowType == AccessibilityWindowInfo.TYPE_APPLICATION
         ? history.getLastFocusActionRecordInWindow(windowId) : null;
+    boolean pendingOwnSettingsFocus =
+        com.google.android.accessibility.talkback.preference.base.SettingsSearchNavigation
+            .hasPendingFocusTransfer();
     // Do not fetch a busy app's root when there is no focus history or semantic memory.
-    if (lastFocusAction == null && windowFallback == null && history.getMemoryStore().size() == 0) {
+    if (!pendingOwnSettingsFocus
+        && lastFocusAction == null
+        && windowFallback == null
+        && history.getMemoryStore().size() == 0) {
       return false;
     }
     if (lastFocusAction != null) {
@@ -246,6 +252,12 @@ public class FocusActorForScreenStateChange {
         AccessibilityWindowInfoUtils.getRootCompat(currentActiveWindow);
     if (root == null) {
       return false;
+    }
+    if (TextUtils.equals(service.getPackageName(), root.getPackageName())
+        && com.google.android.accessibility.talkback.preference.base.SettingsSearchNavigation
+            .hasPendingFocusTransfer()) {
+      restoreOrchestrator.cancelPendingRetry();
+      return true;
     }
     boolean ownNamedPane = TextUtils.equals(root.getPackageName(), service.getPackageName())
         && !TextUtils.isEmpty(screenState.getAccessibilityPaneTitle(windowId));
@@ -274,7 +286,10 @@ public class FocusActorForScreenStateChange {
     if (nodeToRestoreFocus == null) {
       long nowMs = SystemClock.uptimeMillis();
       SemanticScreenKey screenKey = SemanticScreenKey.create(root, screenState, windowId);
-      boolean armed = history.getRestoreCoordinator().armPendingRestore(screenKey, nowMs);
+      boolean armed =
+          history
+              .getRestoreCoordinator()
+              .armPendingRestore(screenKey, nowMs, /* hasHistoryRecord= */ lastFocusAction != null);
       if (restoreOrchestrator.scheduleFastRestoreRetry(
           armed,
           screenState.getScreenTransitionStartTime(),
@@ -477,6 +492,11 @@ public class FocusActorForScreenStateChange {
     if (root == null) {
       return false;
     }
+    if (TextUtils.equals(service.getPackageName(), root.getPackageName())
+        && com.google.android.accessibility.talkback.preference.base.SettingsSearchNavigation
+            .hasPendingFocusTransfer()) {
+      return false;
+    }
     long startTime = primesController.getTime();
 
     @Nullable CharSequence windowTitle = screenState.getWindowTitle(currentActiveWindow.getId());
@@ -501,6 +521,7 @@ public class FocusActorForScreenStateChange {
           AccessibilityNodeInfoUtils.getFilterExcludingSmallTopAndBottomBorderNode(service)
               .and(nodeFilter);
     }
+    Filter<AccessibilityNodeInfoCompat> fallbackNodeFilter = nodeFilter;
 
     if (!TextUtils.isEmpty(windowTitle)) {
       String windowTitleString = windowTitle.toString();
@@ -541,6 +562,9 @@ public class FocusActorForScreenStateChange {
       nodeToFocus =
           TraversalStrategyUtils.findFirstFocusInNodeTree(
               traversalStrategy, root, SEARCH_FOCUS_FORWARD, nodeFilter);
+      nodeToFocus =
+          preferFirstContentOverToolbarUpButton(
+              nodeToFocus, traversalStrategy, nodeFilter, fallbackNodeFilter);
       nodeToFocus = com.google.android.accessibility.talkback.focusmanagement.TikTokFeed
           .firstContentAfterCover(nodeToFocus, root, traversalStrategy, nodeFilter);
       nodeToFocus = AppEnhancementPlugins.preferInitialFocus(nodeToFocus, root);
@@ -550,6 +574,10 @@ public class FocusActorForScreenStateChange {
               .build();
     }
     nodeToFocus = XiaomiRecentsAccessibilityHelper.preferInitialRecentsCard(nodeToFocus, root);
+
+    if (nodeToFocus != null && FocusManagerInternal.hasInvalidOffscreenBounds(nodeToFocus)) {
+      return false;
+    }
 
     boolean success =
         (nodeToFocus != null)
@@ -569,6 +597,67 @@ public class FocusActorForScreenStateChange {
     }
 
     return success;
+  }
+
+  private @Nullable AccessibilityNodeInfoCompat preferFirstContentOverToolbarUpButton(
+      @Nullable AccessibilityNodeInfoCompat candidate,
+      TraversalStrategy traversalStrategy,
+      Filter<AccessibilityNodeInfoCompat> nodeFilter,
+      Filter<AccessibilityNodeInfoCompat> fallbackNodeFilter) {
+    if (candidate == null || !isToolbarNavigateUpButton(candidate)) {
+      return candidate;
+    }
+    AccessibilityNodeInfoCompat next =
+        TraversalStrategyUtils.searchFocus(
+            traversalStrategy, candidate, SEARCH_FOCUS_FORWARD, nodeFilter);
+    if (next != null) {
+      return next;
+    }
+    AccessibilityNodeInfoCompat nextFocusable =
+        TraversalStrategyUtils.searchFocus(
+            traversalStrategy, candidate, SEARCH_FOCUS_FORWARD, fallbackNodeFilter);
+    return nextFocusable != null ? nextFocusable : candidate;
+  }
+
+  private static boolean isToolbarNavigateUpButton(@NonNull AccessibilityNodeInfoCompat node) {
+    int role = Role.getRole(node);
+    if (role != Role.ROLE_IMAGE_BUTTON && role != Role.ROLE_BUTTON) {
+      return false;
+    }
+    CharSequence desc = node.getContentDescription();
+    if (!TextUtils.isEmpty(desc)) {
+      String text = desc.toString().trim().toLowerCase(java.util.Locale.ROOT);
+      if (text.equals("navigate up")
+          || text.equals("di chuyển lên")
+          || text.equals("quay lại")
+          || text.equals("back")) {
+        return true;
+      }
+    }
+    return isInsideToolbar(node) && role == Role.ROLE_IMAGE_BUTTON;
+  }
+
+  private static boolean isInsideToolbar(@NonNull AccessibilityNodeInfoCompat node) {
+    AccessibilityNodeInfoCompat parent = node.getParent();
+    int depth = 0;
+    while (parent != null && depth < 3) {
+      CharSequence className = parent.getClassName();
+      if (className != null) {
+        String name = className.toString();
+        if (name.contains("Toolbar") || name.contains("ActionBar")) {
+          parent.recycle();
+          return true;
+        }
+      }
+      AccessibilityNodeInfoCompat nextParent = parent.getParent();
+      parent.recycle();
+      parent = nextParent;
+      depth++;
+    }
+    if (parent != null) {
+      parent.recycle();
+    }
+    return false;
   }
 
   /**

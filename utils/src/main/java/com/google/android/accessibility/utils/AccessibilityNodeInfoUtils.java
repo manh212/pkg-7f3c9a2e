@@ -1025,6 +1025,7 @@ public class AccessibilityNodeInfoUtils {
       return false;
     }
     if (NodeOverrides.hidden(node)
+        || RedundantElementFilter.shouldFilterNode(node)
         || (UniversalAccessibilityHelper.isFocusFilterEnabled()
             && (UniversalAccessibilityHelper.shouldHideNode(node)
                 || ShopeeAccessibilityHelper.shouldHideNode(node)

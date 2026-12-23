@@ -17,8 +17,10 @@
 package com.google.android.accessibility.talkback.clipboard;
 
 import android.content.ClipData;
+import android.content.ClipDescription;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.os.PersistableBundle;
 
 /**
  * Feeds {@link ClipboardHistory} from the system clipboard: every time the primary clip changes,
@@ -29,6 +31,9 @@ import android.content.Context;
  * nothing.
  */
 public final class ClipboardHistoryCapture {
+
+  /** ClipDescription.EXTRA_IS_SENSITIVE, set on hidden/sensitive password clips. */
+  private static final String EXTRA_IS_SENSITIVE = "android.content.extra.IS_SENSITIVE";
 
   private final ClipboardManager clipboard;
   private final ClipboardManager.OnPrimaryClipChangedListener listener = this::captureCurrent;
@@ -76,6 +81,11 @@ public final class ClipboardHistoryCapture {
       return;
     }
     if (clip == null || clip.getItemCount() == 0) {
+      return;
+    }
+    ClipDescription description = clip.getDescription();
+    PersistableBundle extras = description != null ? description.getExtras() : null;
+    if (extras != null && extras.getBoolean(EXTRA_IS_SENSITIVE, false)) {
       return;
     }
     for (int i = clip.getItemCount() - 1; i >= 0; i--) {
