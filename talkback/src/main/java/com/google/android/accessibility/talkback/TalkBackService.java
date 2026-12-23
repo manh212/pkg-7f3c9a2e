@@ -73,7 +73,7 @@ import android.content.SharedPreferences.OnSharedPreferenceChangeListener;
 import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.graphics.Path;
-import Rect;
+import android.graphics.Rect;
 import android.graphics.Region;
 import android.content.res.Resources;
 import android.media.AudioManager;
