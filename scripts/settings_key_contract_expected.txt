@@ -657,7 +657,6 @@ pref_smart_browse_mode_key
 pref_smart_context_settings
 pref_sms_tool
 pref_sound_and_vibration_key
-pref_sound_ducking_screen
 pref_sound_feature_alarm
 pref_sound_feature_bilingual
 pref_sound_feature_clock
