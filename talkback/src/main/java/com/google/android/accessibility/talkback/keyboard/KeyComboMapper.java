@@ -227,9 +227,9 @@ public class KeyComboMapper {
                       .setScroll(true)
                       .setWrap(true));
       case NAVIGATE_ABOVE ->
-          result = selectorController.moveVertically(eventId, /* forward= */ false);
+          selectorController.moveVertically(eventId, /* forward= */ false);
       case NAVIGATE_BELOW ->
-          result = selectorController.moveVertically(eventId, /* forward= */ true);
+          selectorController.moveVertically(eventId, /* forward= */ true);
       case NAVIGATE_FIRST ->
           result = pipeline.returnFeedback(eventId, Feedback.focusTop(INPUT_MODE_KEYBOARD));
       case NAVIGATE_LAST ->
