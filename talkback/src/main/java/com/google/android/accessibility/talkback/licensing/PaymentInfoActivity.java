@@ -28,13 +28,13 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.text.NumberFormat;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import javax.net.ssl.HttpsURLConnection;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -106,7 +106,8 @@ public final class PaymentInfoActivity extends Activity {
     worker.execute(() -> {
       try {
         String origin = VpsConnection.resolveOrigin(app);
-        JSONObject info = new JSONObject(new String(fetchBytes(origin + "/api/v1/payment/info"), StandardCharsets.UTF_8));
+        JSONObject info = new JSONObject(
+            new String(fetchBytes(origin + "/api/v1/payment/info"), StandardCharsets.UTF_8));
         byte[] qr = null;
         if (info.optBoolean("has_qr", false)) {
           String qrPath = info.optString("qr_path", "/api/v1/payment/qr");
@@ -146,8 +147,7 @@ public final class PaymentInfoActivity extends Activity {
       for (int i = 0; i < plans.length(); i++) {
         JSONObject p = plans.optJSONObject(i);
         if (p == null) continue;
-        if (sb.length() > 0) sb.append("
-");
+        if (sb.length() > 0) sb.append("\n");
         sb.append(p.optString("label", p.optString("code")))
             .append(": ")
             .append(money(p.optLong("price", 0)));
@@ -172,9 +172,7 @@ public final class PaymentInfoActivity extends Activity {
       for (int i = 0; i < rules.length(); i++) {
         String r = rules.optString(i, "").trim();
         if (r.isEmpty()) continue;
-        if (rsb.length() > 0) rsb.append("
-
-");
+        if (rsb.length() > 0) rsb.append("\n\n");
         rsb.append("• ").append(r);
       }
       if (rsb.length() > 0) card(rsb.toString());
@@ -249,11 +247,13 @@ public final class PaymentInfoActivity extends Activity {
   }
 
   private static byte[] fetchBytes(String urlStr) throws Exception {
-    HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+    HttpsURLConnection conn = (HttpsURLConnection) new URL(urlStr).openConnection();
     try {
       VpsTlsPinning.apply(conn);
       conn.setConnectTimeout(15000);
       conn.setReadTimeout(15000);
+      conn.setUseCaches(false);
+      conn.setInstanceFollowRedirects(false);
       conn.setRequestMethod("GET");
       int code = conn.getResponseCode();
       if (code < 200 || code >= 300) {
