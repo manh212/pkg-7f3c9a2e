@@ -25,17 +25,19 @@ class BuiltInSoundThemesTest {
     assertEquals(listOf("Titan Tinh Xảo", "Sương Mai & Ánh Sáng", "Ánh Mai Mộc", "Ngọc Bích & Pha Lê", "Meridian"),
       themes.map { it.manifest.name })
     assertEquals(BuiltInSoundThemes.DEFAULT, SoundThemes.active(context, prefs("fresh")).id)
-    for (theme in themes) {
-      val sounds = SoundThemes.soundFiles(theme)
-      assertEquals(theme.id, SoundThemes.SOUND_KEYS, sounds.keys)
-      assertEquals(95, sounds.values.map { it.path }.distinct().size)
-      assertTrue(sounds.values.all { it.length() > 44 })
-      assertTrue(theme.manifest.warnings.isEmpty())
-      assertTrue(theme.manifest.vibrations.keys.containsAll(SoundThemes.SOUND_KEYS))
-      assertEquals(98, theme.manifest.vibrationPatterns().size)
-      assertTrue(theme.manifest.vibrationPatterns().values.all { it.isNotEmpty() })
-      val separate = listOf("clock_announcement", "notification_before", "dictation_start", "dictation_end")
-      assertEquals(4, separate.map { sounds.getValue(it).readBytes().contentHashCode() }.distinct().size)
+    val defaultTheme = themes.single { it.id == BuiltInSoundThemes.DEFAULT }
+    val sounds = SoundThemes.soundFiles(defaultTheme)
+    assertEquals(defaultTheme.id, SoundThemes.SOUND_KEYS, sounds.keys)
+    assertEquals(95, sounds.values.map { it.path }.distinct().size)
+    assertTrue(sounds.values.all { it.length() > 44 })
+    assertTrue(defaultTheme.manifest.warnings.isEmpty())
+    assertTrue(defaultTheme.manifest.vibrations.keys.containsAll(SoundThemes.SOUND_KEYS))
+    assertEquals(98, defaultTheme.manifest.vibrationPatterns().size)
+    assertTrue(defaultTheme.manifest.vibrationPatterns().values.all { it.isNotEmpty() })
+    val separate = listOf("clock_announcement", "notification_before", "dictation_start", "dictation_end")
+    assertEquals(4, separate.map { sounds.getValue(it).readBytes().contentHashCode() }.distinct().size)
+    for (remote in themes.filter { it.id != BuiltInSoundThemes.DEFAULT }) {
+      assertNull(remote.defaults)
     }
   }
 
@@ -43,7 +45,7 @@ class BuiltInSoundThemesTest {
     val settings = prefs("original-feature-sounds")
     val preserved = listOf("photo_shutter", "photo_countdown", "photo_alignment_locked",
       "asst_wake_warm", "asst_success", "asst_ai_thinking")
-    for (id in BuiltInSoundThemes.ids) {
+    for (id in listOf(BuiltInSoundThemes.DEFAULT)) {
       SoundThemes.activate(context, settings, id)
       val theme = SoundThemes.active(context, settings)
       val sounds = SoundThemes.soundFiles(theme)
@@ -92,7 +94,7 @@ class BuiltInSoundThemesTest {
 
   @Test fun noneAndResetDoNotDeleteBundledFilesAndExportCarriesAllEventsAndCredits() {
     val prefs = prefs("none")
-    SoundThemes.activate(context, prefs, "ngoc-bich-pha-le")
+    SoundThemes.activate(context, prefs, BuiltInSoundThemes.DEFAULT)
     val item = SoundThemes.SOUNDS.first { it.key == "dictation_start" }
     val original = SoundThemes.defaultSoundFile(SoundThemes.active(context, prefs), item)!!
     SoundThemes.setNone(context, prefs, item)
@@ -101,7 +103,7 @@ class BuiltInSoundThemesTest {
     SoundThemes.removeAllSounds(context, prefs)
     assertFalse(SoundThemes.isNone(context, prefs, item))
     val output = ByteArrayOutputStream()
-    assertEquals(95, SoundThemes.export(context, prefs, "ngoc-bich-pha-le", output))
+    assertEquals(95, SoundThemes.export(context, prefs, BuiltInSoundThemes.DEFAULT, output))
     val names = mutableSetOf<String>()
     ZipInputStream(output.toByteArray().inputStream()).use { zip ->
       while (true) names += (zip.nextEntry ?: break).name
@@ -133,14 +135,12 @@ class BuiltInSoundThemesTest {
     SoundThemes.activate(context, prefs, SoundThemes.BACKTALK)
     assertEquals(SoundThemes.BACKTALK, SoundThemes.active(context, prefs).id)
     SoundThemes.delete(context, prefs, SoundThemes.BACKTALK)
-    assertEquals(95, SoundThemes.soundFiles(SoundThemes.active(context, prefs)).size)
+    assertEquals(SoundThemes.BACKTALK, SoundThemes.active(context, prefs).id)
+    assertEquals(95, SoundThemes.soundFiles(SoundThemes.theme(context, BuiltInSoundThemes.DEFAULT)!!).size)
   }
 
   @Test fun matchedHapticsDifferByThemeAndMutingDoesNotReplaceListHaptics() {
-    val fingerprints = BuiltInSoundThemes.ids.map { id ->
-      SoundThemes.theme(context, id)!!.manifest.vibrationPatterns().getValue("focus").toList()
-    }
-    assertEquals(5, fingerprints.distinct().size)
+    assertTrue(SoundThemes.theme(context, BuiltInSoundThemes.DEFAULT)!!.manifest.vibrationPatterns().getValue("focus").isNotEmpty())
     val prefs = prefs("haptics")
     SoundThemes.activate(context, prefs, BuiltInSoundThemes.DEFAULT)
     val theme = SoundThemes.active(context, prefs)

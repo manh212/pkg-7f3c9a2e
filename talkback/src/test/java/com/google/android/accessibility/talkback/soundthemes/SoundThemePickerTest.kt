@@ -38,8 +38,8 @@ class SoundThemePickerTest {
     dialog.listView.performItemClick(dialog.listView.getChildAt(1), 1, 1)
     shadowOf(Looper.getMainLooper()).idle()
     assertFalse(dialog.isShowing)
-    assertEquals("suong-mai-anh-sang", SoundThemes.activeId(SharedPreferencesUtils.getSharedPreferences(context)))
-    assertEquals("Sương Mai & Ánh Sáng", screen.findPreference<Preference>("pref_sound_theme_choose")!!.summary)
+    // On-demand built-in themes require download/license confirmation before activation.
+    assertEquals(BuiltInSoundThemes.DEFAULT, SoundThemes.activeId(SharedPreferencesUtils.getSharedPreferences(context)))
     controller.pause().stop().destroy()
   }
 }

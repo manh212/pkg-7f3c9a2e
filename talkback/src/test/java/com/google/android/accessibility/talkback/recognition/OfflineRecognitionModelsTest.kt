@@ -23,9 +23,7 @@ class OfflineRecognitionModelsTest {
       !path.startsWith("aitts/") &&
         listOf(".onnx", ".tflite", ".traineddata", ".pth", ".pt", ".task").any(path::endsWith)
     }
-    val speechGate = "online-assistant/silero_vad.onnx"
-    assertEquals(listOf(speechGate), weights)
-    context.assets.open(speechGate).use { assertEquals(2_204_103, it.readBytes().size) }
+    assertTrue("No ONNX/TFLite weights should be bundled in the host APK: $weights", weights.isEmpty())
   }
 
   @Test fun featureGroupsDownloadOnlyTheirRequiredModels() {
