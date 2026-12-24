@@ -4,6 +4,7 @@ import android.content.Context;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import androidx.annotation.Nullable;
+import androidx.core.os.UserManagerCompat;
 import io.meridian.licensing.VpsConnection;
 import io.meridian.licensing.VpsTlsPinning;
 import java.io.ByteArrayInputStream;
@@ -80,9 +81,16 @@ public final class ServerAssetVault {
 
   /** Returns true if the encrypted asset is already present locally on device. */
   public static boolean isCached(Context context, String category, String fileName) {
+    if (context == null) return false;
     Context app = context.getApplicationContext();
-    File enc = encryptedFile(app != null ? app : context, category, fileName);
-    return enc.isFile() && enc.length() > GCM_IV_LEN;
+    Context target = app != null ? app : context;
+    if (!UserManagerCompat.isUserUnlocked(target)) return false;
+    try {
+      File enc = encryptedFile(target, category, fileName);
+      return enc.isFile() && enc.length() > GCM_IV_LEN;
+    } catch (IllegalStateException locked) {
+      return false;
+    }
   }
 
   /** Downloads and encrypts an asset into the local vault after verifying license and entitlement. */
@@ -197,6 +205,9 @@ public final class ServerAssetVault {
   public static InputStream openAsset(
       Context context, String category, String fileName, String feature) throws IOException {
     Context app = context.getApplicationContext();
+    if (app == null || !UserManagerCompat.isUserUnlocked(app)) {
+      throw new IOException("Thiết bị chưa mở khóa.");
+    }
     if (!DeviceLicenseManager.allowsPlugin(app, feature, null)) {
       throw new IOException("Tài khoản chưa được cấp quyền sử dụng gói tài nguyên: " + feature);
     }

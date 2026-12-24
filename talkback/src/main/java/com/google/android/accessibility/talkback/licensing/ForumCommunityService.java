@@ -23,10 +23,16 @@ final class ForumCommunityService {
   boolean isOwner() throws Exception {
     if (storeApi.flag("admins/" + uid)) return true;
     try {
-      return uid.equals(storeApi.string("forumDeveloperUid"));
+      if (uid.equals(storeApi.string("forumDeveloperUid"))) return true;
     } catch (VpsStore.PermissionDenied ignored) {
-      return false;
     }
+    try {
+      if ("developer".equals(storeApi.get("forumPublicRoles/" + uid).optString("badge"))) {
+        return true;
+      }
+    } catch (Exception ignored) {
+    }
+    return false;
   }
 
   String authorLabel(String author) throws Exception {

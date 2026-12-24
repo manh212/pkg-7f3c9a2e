@@ -90,6 +90,12 @@ public final class AccountSession {
 
   private AccountSession() {}
 
+  private static boolean isUserUnlocked(Context context) {
+    if (context == null) return false;
+    Context app = context.getApplicationContext();
+    return androidx.core.os.UserManagerCompat.isUserUnlocked(app != null ? app : context);
+  }
+
   private static SharedPreferences prefs(Context context) {
     return context.getSharedPreferences("meridian.vps.account", Context.MODE_PRIVATE);
   }
@@ -254,21 +260,37 @@ public final class AccountSession {
   }
 
   static String device(Context context) {
+    if (!isUserUnlocked(context)) return "";
     SyncSnapshot snap = readSyncSnapshot(context);
     if (snap != null) return snap.device;
-    return prefs(context).getString("device", "");
+    try {
+      return prefs(context).getString("device", "");
+    } catch (IllegalStateException locked) {
+      return "";
+    }
   }
 
   static String supportDevice(Context context) {
+    if (!isUserUnlocked(context)) return "";
     SyncSnapshot snap = readSyncSnapshot(context);
     if (snap != null) return snap.bound ? snap.device : "";
-    return prefs(context).getBoolean("bound", false) ? prefs(context).getString("device", "") : "";
+    try {
+      SharedPreferences p = prefs(context);
+      return p.getBoolean("bound", false) ? p.getString("device", "") : "";
+    } catch (IllegalStateException locked) {
+      return "";
+    }
   }
 
   static String username(Context context) {
+    if (!isUserUnlocked(context)) return "";
     SyncSnapshot snap = readSyncSnapshot(context);
     if (snap != null) return snap.username;
-    return prefs(context).getString("username", "");
+    try {
+      return prefs(context).getString("username", "");
+    } catch (IllegalStateException locked) {
+      return "";
+    }
   }
 
   static boolean active() { return bearer != null && SystemClock.elapsedRealtime() < deadline; }
@@ -292,8 +314,14 @@ public final class AccountSession {
   }
 
   private static boolean evaluateLease(Context context, String pluginId, String feature) {
+    if (!isUserUnlocked(context)) return false;
     SyncSnapshot snap = readSyncSnapshot(context);
-    SharedPreferences p = prefs(context);
+    SharedPreferences p;
+    try {
+      p = prefs(context);
+    } catch (IllegalStateException locked) {
+      return false;
+    }
     long nowWall = System.currentTimeMillis();
     long nowElapsed = SystemClock.elapsedRealtime();
     int curBoot = currentBootCount(context);
@@ -445,11 +473,22 @@ public final class AccountSession {
 
   static String inactiveReason(Context context) {
     if (inactiveReason != null && !inactiveReason.isEmpty()) return inactiveReason;
-    return prefs(context).getString("last_inactive_reason", "");
+    if (!isUserUnlocked(context)) return "";
+    try {
+      return prefs(context).getString("last_inactive_reason", "");
+    } catch (IllegalStateException locked) {
+      return "";
+    }
   }
 
   static String licenseSummary(Context context) {
-    SharedPreferences p = prefs(context);
+    if (!isUserUnlocked(context)) return "Chưa mở khóa thiết bị";
+    SharedPreferences p;
+    try {
+      p = prefs(context);
+    } catch (IllegalStateException locked) {
+      return "Chưa mở khóa thiết bị";
+    }
     String mode = licenseMode;
     Long exp = expiresAtSec;
     String reason = inactiveReason;

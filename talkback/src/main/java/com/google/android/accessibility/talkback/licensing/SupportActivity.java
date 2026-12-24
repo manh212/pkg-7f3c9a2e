@@ -45,7 +45,7 @@ public final class SupportActivity extends Activity {
   private JSONObject replyHeader;
   private boolean editing, preparing, logReady, submitting;
   private int screen, generation;
-  private boolean allHistory, listening;
+  private boolean allHistory, listening, staffView;
   private int inboxPage;
   private final BroadcastReceiver updates = new BroadcastReceiver() {
     @Override public void onReceive(Context context, Intent intent) {
@@ -201,7 +201,26 @@ public final class SupportActivity extends Activity {
     status.setText("");
     work(() -> {
       VpsStore service = Enrollment.support(this);
-      JSONObject items = service.get("supportUsers/" + service.uid());
+      boolean isStaff = isSupportStaff(service);
+      boolean showStaff = isStaff && staffView;
+      JSONObject items;
+      if (showStaff) {
+        JSONObject idx = service.get("supportIndex");
+        JSONObject states = new JSONObject();
+        try { states = service.get("supportStates"); } catch (Exception ignored) {}
+        items = new JSONObject();
+        for (java.util.Iterator<String> it = idx.keys(); it.hasNext();) {
+          String k = it.next();
+          JSONObject row = idx.optJSONObject(k);
+          if (row == null) continue;
+          JSONObject merged = new JSONObject(row.toString());
+          JSONObject st = states.optJSONObject(k);
+          if (st != null && st.has("state")) merged.put("status", st.optString("state", "new"));
+          items.put(k, merged);
+        }
+      } else {
+        items = service.get("supportUsers/" + service.uid());
+      }
       List<String> keys = SupportInbox.newest(items);
       if (!history) keys.removeIf(key -> "resolved".equals(items.optJSONObject(key).optString("status")));
       int visiblePage = Math.min(Math.max(0, pageNumber), Math.max(0, (keys.size() - 1) / 20));
@@ -209,12 +228,22 @@ public final class SupportActivity extends Activity {
       ui(() -> {
         if (screen != 0 || editing) return;
         inboxPage = visiblePage;
-        status.setText(history ? "Toàn bộ yêu cầu, mới nhất trước." : "Các yêu cầu chưa hoàn tất, mới nhất trước.");
+        if (isStaff) {
+          button(showStaff ? "Xem phản hồi của tôi" : "Xem tất cả phản hồi & nhật ký người dùng (Nhà phát triển)", () -> {
+            staffView = !showStaff;
+            home(history, 0);
+          });
+        }
+        status.setText(showStaff
+            ? (history ? "Toàn bộ phản hồi và nhật ký của người dùng, mới nhất trước." : "Phản hồi và nhật ký người dùng chưa hoàn tất, mới nhất trước.")
+            : (history ? "Toàn bộ yêu cầu, mới nhất trước." : "Các yêu cầu chưa hoàn tất, mới nhất trước."));
         for (int index = start; index < Math.min(start + 20, keys.size()); index++) {
           String id = keys.get(index);
           JSONObject item = items.optJSONObject(id);
+          String ownerSuffix = showStaff && !item.optString("owner").isEmpty() ? " · " + item.optString("owner") : "";
           button(SupportProtocol.typeName(item.optString("type")) + ": " + item.optString("subject")
               + " · " + SupportProtocol.stateName(item.optString("status", "new"))
+              + ownerSuffix
               + " · " + date(SupportInbox.activityAt(item)), () -> thread(id, null));
         }
         if (keys.isEmpty()) text("Chưa có yêu cầu trong danh sách này.");
@@ -228,8 +257,16 @@ public final class SupportActivity extends Activity {
     generation++; screen = 1; status.setText("");
     work(() -> {
       VpsStore service = Enrollment.support(this);
+      boolean isStaff = isSupportStaff(service);
       JSONObject header = service.get("supportIndex/" + id);
-      JSONObject publicState = service.get("supportUsers/" + service.uid() + "/" + id);
+      JSONObject publicState = new JSONObject();
+      try { publicState = service.get("supportUsers/" + service.uid() + "/" + id); } catch (Exception ignored) {}
+      if (isStaff && !publicState.has("status")) {
+        try {
+          JSONObject st = service.get("supportStates/" + id);
+          if (st.has("state")) publicState.put("status", st.optString("state", "new"));
+        } catch (Exception ignored) {}
+      }
       JSONObject messages = service.recent("supportMessages/" + id, "$key", 11, before);
       java.util.Map<String,String> badges = new java.util.HashMap<>();
       for (java.util.Iterator<String> keys = messages.keys(); keys.hasNext();) {
@@ -264,7 +301,12 @@ public final class SupportActivity extends Activity {
           if (SupportAttachment.present(message)) button("Xem nhật ký đã gửi", () -> receivedLog(id, messageId, message));
         }
         if (ids.isEmpty()) text("Nội dung đang được đồng bộ.");
-        button("Trả lời", () -> compose(false, id, header, null));
+        if (isStaff && !service.uid().equals(header.optString("owner"))) {
+          button("Trả lời với tư cách nhà phát triển", () -> promptStaffReply(id, header));
+          button("Cập nhật trạng thái xử lý", () -> promptStaffState(id, header));
+        } else {
+          button("Trả lời", () -> compose(false, id, header, null));
+        }
         button("Tải tin nhắn mới nhất", () -> thread(id, null));
         if (oldest != null && ids.size() == 10) button("Tin nhắn cũ hơn", () -> thread(id, oldest));
         button("Về hộp thư", this::home);
@@ -434,5 +476,86 @@ public final class SupportActivity extends Activity {
         }
       });
     });
+  }
+
+  private boolean isSupportStaff(VpsStore service) {
+    try {
+      if (service.get("supportStaff/" + service.uid()).optBoolean("enabled", false)) return true;
+    } catch (Exception ignored) {}
+    try {
+      return new ForumCommunityService(this).isOwner();
+    } catch (Exception ignored) {
+      return false;
+    }
+  }
+
+  private void promptStaffReply(String ticketId, JSONObject header) {
+    EditText input = new EditText(this);
+    input.setHint("Nhập nội dung trả lời người dùng...");
+    input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+    new AlertDialog.Builder(this)
+        .setTitle("Trả lời phản hồi")
+        .setView(input)
+        .setPositiveButton("Gửi trả lời", (dialog, which) -> {
+          String body = input.getText().toString().trim();
+          if (body.isEmpty()) {
+            status.setText("Hãy nhập nội dung trả lời.");
+            return;
+          }
+          status.setText("Đang gửi trả lời...");
+          work(() -> {
+            VpsStore service = Enrollment.support(this);
+            String msgId = SupportProtocol.id();
+            String sender = AccountSession.username(this);
+            if (sender.isEmpty()) sender = "Nhà phát triển";
+            JSONObject msg = new JSONObject()
+                .put("uid", service.uid())
+                .put("kind", "staff")
+                .put("name", sender)
+                .put("text", body)
+                .put("createdAt", VpsStore.timestamp());
+            service.put("supportMessages/" + ticketId + "/" + msgId, msg);
+            service.put("supportIndex/" + ticketId + "/lastAt", VpsStore.timestamp());
+            String ownerUid = header.optString("owner");
+            if (!ownerUid.isEmpty()) {
+              try {
+                service.patch("supportUsers/" + ownerUid + "/" + ticketId,
+                    new JSONObject().put("lastAt", VpsStore.timestamp()));
+              } catch (Exception ignored) {}
+            }
+            ui(() -> thread(ticketId, null));
+          });
+        })
+        .setNegativeButton("Hủy", null)
+        .show();
+  }
+
+  private void promptStaffState(String ticketId, JSONObject header) {
+    final String[] codes = {"working", "need_info", "resolved", "new"};
+    final String[] labels = {"Đang xử lý", "Cần thêm thông tin", "Đã xong", "Mới"};
+    new AlertDialog.Builder(this)
+        .setTitle("Cập nhật trạng thái")
+        .setItems(labels, (dialog, which) -> {
+          String chosen = codes[which];
+          status.setText("Đang cập nhật trạng thái...");
+          work(() -> {
+            VpsStore service = Enrollment.support(this);
+            service.put("supportStates/" + ticketId,
+                new JSONObject()
+                    .put("state", chosen)
+                    .put("by", service.uid())
+                    .put("updatedAt", VpsStore.timestamp()));
+            String ownerUid = header.optString("owner");
+            if (!ownerUid.isEmpty()) {
+              try {
+                service.patch("supportUsers/" + ownerUid + "/" + ticketId,
+                    new JSONObject().put("status", chosen).put("lastAt", VpsStore.timestamp()));
+              } catch (Exception ignored) {}
+            }
+            ui(() -> thread(ticketId, null));
+          });
+        })
+        .setNegativeButton("Hủy", null)
+        .show();
   }
 }
