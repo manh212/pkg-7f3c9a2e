@@ -134,6 +134,9 @@ public class OfflineTranslationSettingsFragment extends TalkbackBaseFragment {
     downloadPreference.setOnPreferenceClickListener(
         preference -> {
           if (OnDeviceTranslations.get() == null) {
+            boolean stale =
+                com.google.android.accessibility.talkback.appstore.PluginManager.isInstalled(
+                    requireContext(), FeaturePlugins.OFFLINE_TRANSLATION);
             OnDemandPluginPrompt.promptAndInstall(
                 requireActivity(),
                 FeaturePlugins.OFFLINE_TRANSLATION,
@@ -142,7 +145,8 @@ public class OfflineTranslationSettingsFragment extends TalkbackBaseFragment {
                   if (isAdded()) {
                     onResume();
                   }
-                });
+                },
+                stale);
             return true;
           }
           lastDownloadFailed = false;

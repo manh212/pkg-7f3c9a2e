@@ -332,10 +332,15 @@ class ManualTranslationActivity : AppCompatActivity() {
       val chosenSvc = TranslationSettings.service(prefs, OnDeviceTranslations.get() != null)
       if (chosenSvc == TranslationService.ON_DEVICE && OnDeviceTranslations.get() == null) {
         finishRequest()
+        val stale = com.google.android.accessibility.talkback.appstore.PluginManager.isInstalled(
+          this,
+          com.google.android.accessibility.talkback.appstore.FeaturePlugins.OFFLINE_TRANSLATION,
+        )
         com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAndInstall(
           this,
           com.google.android.accessibility.talkback.appstore.FeaturePlugins.OFFLINE_TRANSLATION,
           "Dịch ngoại tuyến và gói ngôn ngữ",
+          forceReplace = stale,
         ) {
           if (!isFinishing && !isDestroyed) requestTranslation()
         }

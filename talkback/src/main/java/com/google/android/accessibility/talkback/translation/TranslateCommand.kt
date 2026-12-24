@@ -74,10 +74,15 @@ class TranslateCommand(private val context: Context, private val speaker: Speech
     if (activeService == TranslationService.ON_DEVICE) {
       val models = OnDeviceTranslations.get()
       if (models == null) {
+        val stale = com.google.android.accessibility.talkback.appstore.PluginManager.isInstalled(
+          context,
+          com.google.android.accessibility.talkback.appstore.FeaturePlugins.OFFLINE_TRANSLATION,
+        )
         com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAndInstall(
           context,
           com.google.android.accessibility.talkback.appstore.FeaturePlugins.OFFLINE_TRANSLATION,
           "Dịch ngoại tuyến và gói ngôn ngữ",
+          forceReplace = stale,
         ) {
           runTranslate()
         }

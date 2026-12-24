@@ -332,10 +332,15 @@ class TranslationFragment : TalkbackBaseFragment(R.xml.translation_preferences) 
         dialog.dismiss()
         val chosen = choices[which]
         if (chosen == TranslationService.ON_DEVICE && onDevice == null) {
+          val stale = com.google.android.accessibility.talkback.appstore.PluginManager.isInstalled(
+            requireContext(),
+            com.google.android.accessibility.talkback.appstore.FeaturePlugins.OFFLINE_TRANSLATION,
+          )
           com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAndInstall(
             requireActivity(),
             com.google.android.accessibility.talkback.appstore.FeaturePlugins.OFFLINE_TRANSLATION,
             getString(chosen.label),
+            forceReplace = stale,
           ) {
             if (isAdded) {
               TranslationSettings.setService(prefs, chosen)
@@ -367,10 +372,15 @@ class TranslationFragment : TalkbackBaseFragment(R.xml.translation_preferences) 
         dialog.dismiss()
         val chosen = choices[which]
         if (chosen == TranslationService.ON_DEVICE && onDevice == null) {
+          val stale = com.google.android.accessibility.talkback.appstore.PluginManager.isInstalled(
+            requireContext(),
+            com.google.android.accessibility.talkback.appstore.FeaturePlugins.OFFLINE_TRANSLATION,
+          )
           com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAndInstall(
             requireActivity(),
             com.google.android.accessibility.talkback.appstore.FeaturePlugins.OFFLINE_TRANSLATION,
             getString(chosen.label),
+            forceReplace = stale,
           ) {
             if (isAdded) {
               TranslationSettings.setAutoService(prefs, chosen)
