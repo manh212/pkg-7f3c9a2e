@@ -142,14 +142,30 @@ class ModelDownloader(private val context: Context) {
             var vpsBearer: String? = null
             var effectiveClient = client
             if (effectiveUrl.startsWith("https://vps.meridian.local/api/v1/assets/")) {
-                val vaultClass = Class.forName("com.google.android.accessibility.talkback.licensing.ServerAssetVault")
-                val info = vaultClass.getMethod("resolveAuthorizedBlob", Context::class.java, String::class.java)
-                    .invoke(null, context, effectiveUrl) as Array<*>
+                val bridgeResolver = com.aistudio.mediatool.core.spatial.MeridianSpatialBridge.blobResolver
+                val info = if (bridgeResolver != null) {
+                    bridgeResolver.resolve(context, effectiveUrl)
+                } else {
+                    val vaultClass = Class.forName("com.google.android.accessibility.talkback.licensing.ServerAssetVault")
+                    vaultClass.getMethod("resolveAuthorizedBlob", Context::class.java, String::class.java)
+                        .invoke(null, context, effectiveUrl) as Array<*>
+                }
                 effectiveUrl = info[0] as String
                 vpsBearer = info[1] as String
-                val pinClass = Class.forName("io.meridian.licensing.VpsTlsPinning")
-                val sf = pinClass.getMethod("socketFactory").invoke(null) as? javax.net.ssl.SSLSocketFactory
-                val tm = pinClass.getMethod("trustManager").invoke(null) as? javax.net.ssl.X509TrustManager
+                val sfProvider = com.aistudio.mediatool.core.spatial.MeridianSpatialBridge.socketFactoryProvider
+                val tmProvider = com.aistudio.mediatool.core.spatial.MeridianSpatialBridge.trustManagerProvider
+                val sf = if (sfProvider != null) {
+                    sfProvider.get()
+                } else {
+                    val pinClass = Class.forName("io.meridian.licensing.VpsTlsPinning")
+                    pinClass.getMethod("socketFactory").invoke(null) as? javax.net.ssl.SSLSocketFactory
+                }
+                val tm = if (tmProvider != null) {
+                    tmProvider.get()
+                } else {
+                    val pinClass = Class.forName("io.meridian.licensing.VpsTlsPinning")
+                    pinClass.getMethod("trustManager").invoke(null) as? javax.net.ssl.X509TrustManager
+                }
                 if (sf != null && tm != null) {
                     effectiveClient = client.newBuilder().sslSocketFactory(sf, tm).build()
                 }

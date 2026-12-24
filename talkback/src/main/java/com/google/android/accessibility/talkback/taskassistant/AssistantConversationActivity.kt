@@ -165,6 +165,16 @@ class AssistantConversationActivity : Activity() {
     val previousGoal = clarificationGoal
     cancel()
     if (DeviceLicenseManager.restricted(this)) { showMessage("Meridian chưa sẵn sàng. Hãy kiểm tra giấy phép"); return }
+    AssistantBasicQueries.answer(this, goal, locked())?.let { reply ->
+      if (reply.needsUnlock) {
+        pendingGoal = goal
+        pendingInput = goal
+        unlock.visibility = View.VISIBLE
+      }
+      AssistantSoundEffects.reportEvent(this, if (reply.needsUnlock) "waiting" else "success")
+      showMessage(reply.message)
+      return
+    }
     if (!com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.isRuntimeReady(this)) {
       val installed = com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.isInstalled(this)
       showMessage(
@@ -177,16 +187,6 @@ class AssistantConversationActivity : Activity() {
         "Trợ lý Meridian",
         forceReplace = installed,
       )
-      return
-    }
-    AssistantBasicQueries.answer(this, goal, locked())?.let { reply ->
-      if (reply.needsUnlock) {
-        pendingGoal = goal
-        pendingInput = goal
-        unlock.visibility = View.VISIBLE
-      }
-      AssistantSoundEffects.reportEvent(this, if (reply.needsUnlock) "waiting" else "success")
-      showMessage(reply.message)
       return
     }
     if (OfflineTaskCommand.parse(goal) != null) {

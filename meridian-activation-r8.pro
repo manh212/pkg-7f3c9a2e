@@ -397,7 +397,3 @@
 
 -keep,includedescriptorclasses class com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceSpeaker { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceSpeaker$* { *; }
-
-# Keep ServerAssetVault and VpsTlsPinning invoked via reflection from meridian-spatial.
--keep,includedescriptorclasses class com.google.android.accessibility.talkback.licensing.ServerAssetVault { *; }
--keep,includedescriptorclasses class io.meridian.licensing.VpsTlsPinning { *; }

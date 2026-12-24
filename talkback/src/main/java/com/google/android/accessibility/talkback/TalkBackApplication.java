@@ -95,6 +95,14 @@ public class TalkBackApplication extends Application {
 
     runOptionalStep("diagnosticCredentialPrefs", () -> DiagnosticCredentialPrefs.install(this));
     runOptionalStep("registerAiTts", () -> AiTtsEngine.register(this));
+    runOptionalStep(
+        "registerSpatialBridge",
+        () ->
+            com.aistudio.mediatool.core.spatial.MeridianSpatialBridge.register(
+                com.google.android.accessibility.talkback.licensing.ServerAssetVault::openAsset,
+                com.google.android.accessibility.talkback.licensing.ServerAssetVault::resolveAuthorizedBlob,
+                io.meridian.licensing.VpsTlsPinning::socketFactory,
+                io.meridian.licensing.VpsTlsPinning::trustManager));
     FormFactorUtils.initialize(this);
     PackageNameProvider.initialize(this);
     TrainingActivityInterfaceInjector.initialize(
