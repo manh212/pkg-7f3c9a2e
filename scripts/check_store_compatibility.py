@@ -188,6 +188,51 @@ def missing_references(host, platform, plugin, references, child_first=(), child
     return missing
 
 
+
+def missing_interface_implementations(host_classes, host_abstract_methods, plugin_classes, plugin_concrete_classes, concrete_methods, active_classes=None):
+    """Detect concrete plugin classes implementing host interfaces without matching method descriptors (AbstractMethodError)."""
+    all_classes = {**plugin_classes, **host_classes}
+    host_ifaces_methods = {}
+    for owner, name, signature in host_abstract_methods:
+        if owner.startswith(HOST_PREFIXES):
+            host_ifaces_methods.setdefault(owner, set()).add((name, signature))
+    if not host_ifaces_methods:
+        return []
+    candidates = plugin_concrete_classes if active_classes is None else (plugin_concrete_classes & set(active_classes))
+    missing = []
+    for cls in sorted(candidates):
+        # Collect all transitive host interfaces implemented by cls
+        ifaces, seen, pending = set(), set(), [cls]
+        while pending:
+            cur = pending.pop()
+            if cur in seen:
+                continue
+            seen.add(cur)
+            parent, direct_ifaces = all_classes.get(cur, (None, []))
+            if parent:
+                pending.append(parent)
+            for iface in direct_ifaces:
+                ifaces.add(iface)
+                pending.append(iface)
+        host_ifaces = sorted(i for i in ifaces if i in host_ifaces_methods)
+        if not host_ifaces:
+            continue
+        # Collect concrete methods on cls and its superclass chain
+        implemented = set()
+        cur = cls
+        chain_seen = set()
+        while cur and cur not in chain_seen:
+            chain_seen.add(cur)
+            for name, sig in concrete_methods.get(cur, ()):
+                implemented.add((name, sig))
+            cur = all_classes.get(cur, (None, []))[0]
+        for iface in host_ifaces:
+            for name, sig in sorted(host_ifaces_methods[iface]):
+                if (name, sig) not in implemented:
+                    missing.append(f"unimplemented {cls} missing {iface}->{name}{sig}")
+    return missing
+
+
 def file_hash(path):
     with path.open("rb") as data:
         return hashlib.file_digest(data, "sha256").hexdigest()

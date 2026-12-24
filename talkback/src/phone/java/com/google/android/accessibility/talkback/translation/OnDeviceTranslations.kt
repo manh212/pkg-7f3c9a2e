@@ -17,12 +17,23 @@
 package com.google.android.accessibility.talkback.translation
 
 import android.content.Context
+import android.util.Log
 import com.google.android.accessibility.talkback.appstore.FeaturePlugins
+import com.google.android.accessibility.talkback.appstore.KeyboardStore
 import com.google.android.accessibility.talkback.appstore.PluginManager
 
 object OnDeviceTranslations {
+  private const val TAG = "OnDeviceTranslations"
   private var version = -1
   private var instance: OnDeviceTranslation? = null
+
+  @JvmStatic
+  @Synchronized
+  fun refresh() {
+    runCatching { instance?.close() }
+    instance = null
+    version = -1
+  }
 
   @JvmStatic
   @Synchronized
@@ -30,7 +41,7 @@ object OnDeviceTranslations {
     val context = PluginManager.applicationContext()
     val active = context?.let { PluginManager.installedVersion(it, FeaturePlugins.OFFLINE_TRANSLATION) } ?: 0
     if (active == version && instance != null) return instance
-    instance?.close()
+    runCatching { instance?.close() }
     val replacement = if (context != null && active > 0) loadFeature(context) else null
     version = active
     return replacement.also { instance = it }
@@ -39,9 +50,19 @@ object OnDeviceTranslations {
   private fun loadFeature(context: Context): OnDeviceTranslation? {
     val id = FeaturePlugins.OFFLINE_TRANSLATION
     val entry = FeaturePlugins.load(context, id, FeaturePlugins.OFFLINE_TRANSLATION_CLASS) ?: return null
+    if (!FeaturePlugins.isContractCompatible(entry, OnDeviceTranslation::class.java)) {
+      Log.w(TAG, "offline_translation plugin is ABI-incompatible with OnDeviceTranslation; triggering auto-replace")
+      KeyboardStore.autoReplaceIncompatiblePlugin(context, id, forceReplace = true)
+      return null
+    }
     val resources = PluginManager.featureContext(context, id) ?: return null
     return runCatching {
       entry.getConstructor(Context::class.java).newInstance(resources) as OnDeviceTranslation
+    }.onFailure {
+      if (it is NoSuchMethodException || it is LinkageError) {
+        Log.w(TAG, "offline_translation plugin failed ABI instantiation; triggering auto-replace", it)
+        KeyboardStore.autoReplaceIncompatiblePlugin(context, id, forceReplace = true)
+      }
     }.getOrNull()
   }
 

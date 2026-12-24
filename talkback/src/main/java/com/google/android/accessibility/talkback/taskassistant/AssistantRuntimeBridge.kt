@@ -38,6 +38,17 @@ object AssistantRuntimeBridge {
     val entry = runCatching { Class.forName(ENTRY) }.onFailure { loadFailure = it }.getOrNull() ?: resolvedContext?.let {
       FeaturePlugins.load(it, FeaturePlugins.ASSISTANT, ENTRY)
     } ?: return null
+    if (!FeaturePlugins.isContractCompatible(entry, AssistantRuntimeContract::class.java)) {
+      loadFailure = IllegalStateException("Tiện ích Trợ lý Meridian không tương thích ABI, đang tự động cập nhật")
+      resolvedContext?.let {
+        com.google.android.accessibility.talkback.appstore.KeyboardStore.autoReplaceIncompatiblePlugin(
+          it,
+          FeaturePlugins.ASSISTANT,
+          forceReplace = true,
+        )
+      }
+      return null
+    }
     entry.getConstructor().newInstance() as AssistantRuntimeContract
   }.onFailure { loadFailure = it }.getOrNull()
 

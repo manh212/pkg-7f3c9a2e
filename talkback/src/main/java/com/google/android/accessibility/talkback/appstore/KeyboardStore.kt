@@ -224,6 +224,7 @@ internal object KeyboardStore {
     AppEnhancementIntegration.sync(context)
     MeridianAssistantIntegration.syncAssistant(context)
     com.google.android.accessibility.talkback.taskassistant.AssistantRuntimeBridge.refresh(context)
+    com.google.android.accessibility.talkback.translation.OnDeviceTranslations.refresh()
   }
 
   fun installPlugin(context: Context, release: KeyboardCatalog.PluginRelease) {
@@ -239,7 +240,7 @@ internal object KeyboardStore {
 
   private val autoReplacedOnce = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
-  fun autoReplaceIncompatiblePlugin(context: Context, pluginId: String) {
+  fun autoReplaceIncompatiblePlugin(context: Context, pluginId: String, forceReplace: Boolean = false) {
     val app = context.applicationContext
     if (!autoReplacedOnce.add(pluginId)) return
     executor.execute {
@@ -247,14 +248,15 @@ internal object KeyboardStore {
         val allPlugins = KeyboardCatalog(app).fetchAll(includeIncompatible = false)
         val release = allPlugins[pluginId] ?: return@runCatching
         val installed = PluginManager.installedVersion(app, pluginId)
-        val runtimeBroken = pluginId == FeaturePlugins.ASSISTANT &&
-          com.google.android.accessibility.talkback.taskassistant.AssistantRuntimeBridge.available(app) == null
+        val runtimeBroken = forceReplace || (pluginId == FeaturePlugins.ASSISTANT &&
+          com.google.android.accessibility.talkback.taskassistant.AssistantRuntimeBridge.available(app) == null)
         if (release.revision > installed || runtimeBroken) {
           performInstallBlocking(app, release, allPlugins) { _, _ -> }
           PendingPluginUpdates.completed(app, release.id, release.revision)
           mainHandler.post {
             MeridianAssistantIntegration.syncAssistant(app)
             com.google.android.accessibility.talkback.taskassistant.AssistantRuntimeBridge.refresh(app)
+            com.google.android.accessibility.talkback.translation.OnDeviceTranslations.refresh()
           }
         }
       }
@@ -361,6 +363,7 @@ internal object KeyboardStore {
     AppEnhancementIntegration.sync(context)
     MeridianAssistantIntegration.syncAssistant(context)
     com.google.android.accessibility.talkback.taskassistant.AssistantRuntimeBridge.refresh(context)
+    com.google.android.accessibility.talkback.translation.OnDeviceTranslations.refresh()
     if (removed && success) {
       PluginStateCleaner.pruneUninstalled(context)
     }

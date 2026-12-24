@@ -67,25 +67,31 @@ public class OfflineTranslator {
     downloadInProgress = true;
     String from = getSourceLanguage();
     String to = getTargetLanguage();
-    engine.downloaded(
-        languages -> {
-          if (languages.contains(from)) {
-            finishPairDownload(engine, to, languages.contains(to), callback);
-          } else {
-            engine.download(
-                from, false,
-                success -> {
-                  if (success) {
-                    finishPairDownload(engine, to, languages.contains(to), callback);
-                  } else {
-                    downloadInProgress = false;
-                    callback.onFailure();
-                  }
-                  return kotlin.Unit.INSTANCE;
-                });
-          }
-          return kotlin.Unit.INSTANCE;
-        });
+    try {
+      engine.downloaded(
+          languages -> {
+            if (languages.contains(from)) {
+              finishPairDownload(engine, to, languages.contains(to), callback);
+            } else {
+              engine.download(
+                  from, false,
+                  success -> {
+                    if (success) {
+                      finishPairDownload(engine, to, languages.contains(to), callback);
+                    } else {
+                      downloadInProgress = false;
+                      callback.onFailure();
+                    }
+                    return kotlin.Unit.INSTANCE;
+                  });
+            }
+            return kotlin.Unit.INSTANCE;
+          });
+    } catch (LinkageError e) {
+      downloadInProgress = false;
+      OnDeviceTranslations.refresh();
+      callback.onFailure();
+    }
   }
 
   private void finishPairDownload(
@@ -115,13 +121,18 @@ public class OfflineTranslator {
       callback.accept(false);
       return;
     }
-    engine.downloaded(
-        languages -> {
-          boolean downloaded =
-              languages.contains(getSourceLanguage()) && languages.contains(getTargetLanguage());
-          callback.accept(downloaded);
-          return kotlin.Unit.INSTANCE;
-        });
+    try {
+      engine.downloaded(
+          languages -> {
+            boolean downloaded =
+                languages.contains(getSourceLanguage()) && languages.contains(getTargetLanguage());
+            callback.accept(downloaded);
+            return kotlin.Unit.INSTANCE;
+          });
+    } catch (LinkageError e) {
+      OnDeviceTranslations.refresh();
+      callback.accept(false);
+    }
   }
 
   public void translate(String text, TranslateCallback callback) {

@@ -120,6 +120,16 @@ class LocalModelService : Service() {
         Message.obtain(null, MSG_CANCELLED)
       } catch (_: LocalLlmMemoryException) {
         Message.obtain(null, MSG_LOW_MEMORY)
+      } catch (e: LinkageError) {
+        Log.w(TAG, "local_llm plugin ABI mismatch during generate; triggering auto-replace", e)
+        com.google.android.accessibility.talkback.appstore.KeyboardStore.autoReplaceIncompatiblePlugin(
+          applicationContext,
+          FeaturePlugins.LOCAL_LLM,
+          forceReplace = true,
+        )
+        Message.obtain(null, MSG_FAILED).apply {
+          this.data.putString(KEY_TEXT, "Tiện ích AI trên thiết bị cần cập nhật từ Kho. Vui lòng thử lại sau ít phút.")
+        }
       } catch (e: Exception) {
         Message.obtain(null, MSG_FAILED).apply {
           this.data.putString(KEY_TEXT, e.message ?: e.toString())
@@ -156,6 +166,15 @@ class LocalModelService : Service() {
         ?: throw LocalLlmException(
           appContext.getString(R.string.pref_on_device_ai_install_engine)
         )
+    if (!FeaturePlugins.isContractCompatible(pluginClass, LocalLlmEngine::class.java)) {
+      Log.w(TAG, "local_llm plugin is ABI-incompatible with LocalLlmEngine; triggering auto-replace")
+      com.google.android.accessibility.talkback.appstore.KeyboardStore.autoReplaceIncompatiblePlugin(
+        appContext,
+        FeaturePlugins.LOCAL_LLM,
+        forceReplace = true,
+      )
+      throw LocalLlmException("Tiện ích AI trên thiết bị cần cập nhật từ Kho. Vui lòng thử lại sau ít phút.")
+    }
     val created =
       try {
         pluginClass.getConstructor(
@@ -167,7 +186,21 @@ class LocalModelService : Service() {
         ).newInstance(appContext, file, config.useGpu, maxTokens, beforeLoad) as? LocalLlmEngine
           ?: throw LocalLlmException("Invalid on-device AI plugin engine")
       } catch (e: ReflectiveOperationException) {
+        if (e is NoSuchMethodException) {
+          com.google.android.accessibility.talkback.appstore.KeyboardStore.autoReplaceIncompatiblePlugin(
+            appContext,
+            FeaturePlugins.LOCAL_LLM,
+            forceReplace = true,
+          )
+        }
         throw LocalLlmException("Failed to initialize the on-device AI plugin", e)
+      } catch (e: LinkageError) {
+        com.google.android.accessibility.talkback.appstore.KeyboardStore.autoReplaceIncompatiblePlugin(
+          appContext,
+          FeaturePlugins.LOCAL_LLM,
+          forceReplace = true,
+        )
+        throw LocalLlmException("Tiện ích AI trên thiết bị cần cập nhật từ Kho. Vui lòng thử lại sau ít phút.", e)
       }
     llm = created
     llmConfig = config

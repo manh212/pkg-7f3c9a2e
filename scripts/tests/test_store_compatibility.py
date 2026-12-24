@@ -307,5 +307,30 @@ class CompatibilityProofTests(unittest.TestCase):
             self.assertIsNone(check.read_proof(directory, key, "validator", "platform", surface))
 
 
+
+    def test_obfuscated_kotlin_function_parameter_in_plugin_contract_fails(self):
+        iface = "Lcom/google/android/accessibility/talkback/translation/OnDeviceTranslation;"
+        impl = "Lcom/google/android/accessibility/talkback/plugins/OfflineTranslationPlugin;"
+        host_classes = {iface: (OBJECT, [])}
+        host_abstract = {(iface, "downloaded", "(Lkotlin/jvm/functions/Function1;)V")}
+        plugin_classes = {impl: (OBJECT, [iface])}
+        # Simulate R8 obfuscating kotlin.jvm.functions.Function1 -> q.f123456.a in plugin DEX
+        broken_concrete = {impl: {("downloaded", "(Lq/f123456/a;)V")}}
+        failures = check.missing_interface_implementations(
+            host_classes, host_abstract, plugin_classes, {impl}, broken_concrete
+        )
+        self.assertEqual(
+            [f"unimplemented {impl} missing {iface}->downloaded(Lkotlin/jvm/functions/Function1;)V"],
+            failures,
+        )
+        fixed_concrete = {impl: {("downloaded", "(Lkotlin/jvm/functions/Function1;)V")}}
+        self.assertEqual(
+            [],
+            check.missing_interface_implementations(
+                host_classes, host_abstract, plugin_classes, {impl}, fixed_concrete
+            ),
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

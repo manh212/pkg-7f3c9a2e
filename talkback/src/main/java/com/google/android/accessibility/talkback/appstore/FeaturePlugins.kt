@@ -76,6 +76,17 @@ internal object FeaturePlugins {
     DOCUMENT_LABEL, LOTTERY, PEOPLE, DOORS,
   )
 
+  fun isContractCompatible(implClass: Class<*>, contract: Class<*>): Boolean {
+    if (!contract.isAssignableFrom(implClass)) return false
+    return contract.methods.all { required ->
+      !java.lang.reflect.Modifier.isAbstract(required.modifiers) || runCatching {
+        val concrete = implClass.getMethod(required.name, *required.parameterTypes)
+        !java.lang.reflect.Modifier.isAbstract(concrete.modifiers) &&
+          required.returnType.isAssignableFrom(concrete.returnType)
+      }.getOrDefault(false)
+    }
+  }
+
   fun <T> newEngine(
     context: Context,
     id: String,
@@ -85,7 +96,21 @@ internal object FeaturePlugins {
     vararg arguments: Any,
   ): T? {
     val entry = load(context, id, className) ?: return null
+    if (!isContractCompatible(entry, contract)) {
+      android.util.Log.w(
+        "FeaturePlugins",
+        "Plugin $id (${entry.name}) is ABI-incompatible with ${contract.name}; triggering auto-replace",
+      )
+      KeyboardStore.autoReplaceIncompatiblePlugin(context, id, forceReplace = true)
+      return null
+    }
     return runCatching { contract.cast(entry.getConstructor(*constructorTypes).newInstance(*arguments)) }
+      .onFailure {
+        if (it is NoSuchMethodException || it is LinkageError) {
+          android.util.Log.w("FeaturePlugins", "Plugin $id failed instantiation due to ABI mismatch", it)
+          KeyboardStore.autoReplaceIncompatiblePlugin(context, id, forceReplace = true)
+        }
+      }
       .getOrNull()
   }
 
