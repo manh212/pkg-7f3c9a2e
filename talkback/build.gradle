@@ -69,13 +69,11 @@ android {
     }
     // Robolectric tests read the module's strings.
     testOptions.unitTests.includeAndroidResources = true
-    // Robolectric's default repo1.maven.org endpoint returned HTTP 429 in GitHub CI.
-    // Keep the unit tests enabled and use the canonical Maven Central host instead.
     testOptions.unitTests.all {
         maxHeapSize = "2g"
         forkEvery 250
         maxParallelForks = Math.max(1, Runtime.runtime.availableProcessors().intdiv(2))
-        systemProperty "robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2"
+        systemProperty "robolectric.dependency.repo.url", providers.environmentVariable("MERIDIAN_ROBOLECTRIC_REPO_URL").getOrElse("https://repo.maven.apache.org/maven2")
     }
     buildFeatures {
         aidl = true

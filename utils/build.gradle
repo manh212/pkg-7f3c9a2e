@@ -46,5 +46,6 @@ android {
     testOptions.unitTests.includeAndroidResources = true
     testOptions.unitTests.all {
         maxParallelForks = Math.max(1, Runtime.runtime.availableProcessors().intdiv(2))
+        systemProperty "robolectric.dependency.repo.url", providers.environmentVariable("MERIDIAN_ROBOLECTRIC_REPO_URL").getOrElse("https://repo1.maven.org/maven2")
     }
 }

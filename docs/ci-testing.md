@@ -62,6 +62,9 @@ HTTP 429, the selected tests retry once after 60 seconds; a repeated failure or
 any assertion failure still blocks publication. The runtime cache restores
 previous jars and saves an expanded cache after successful main-branch tests
 when new jars were downloaded, instead of keeping an immutable incomplete cache.
+GitHub Actions uses the [Google-hosted Maven Central mirror](https://docs.cloud.google.com/docs/buildpacks/java#google_cloud_hosted_maven_central_mirror)
+for Robolectric runtime downloads; dependency coordinates and Robolectric's
+integrity checks are unchanged. Local test defaults are unchanged.
 Application changes cannot pass
 with an empty test plan. Gradle's failure when a class filter matches no tests
 is retained.

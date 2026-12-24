@@ -186,6 +186,8 @@ jobs:
           find "$runtime" -type f -name '*.jar' -printf '%P\n' | LC_ALL=C sort > "$RUNNER_TEMP/robolectric-before.txt"
 
       - name: Run selected unit tests (shard ${{ matrix.shard }}/${{ strategy.job-total }})
+        env:
+          MERIDIAN_ROBOLECTRIC_REPO_URL: https://maven-central.storage-download.googleapis.com/maven2
         run: |
           set -o pipefail
           python3 scripts/run_ci_tests.py ci-selection/test-plan.json --shard "${{ matrix.shard }}/${{ strategy.job-total }}" 2>&1 | tee "$RUNNER_TEMP/tests.log"
