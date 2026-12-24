@@ -16,12 +16,10 @@
 
 package com.google.android.accessibility.talkback.preference.base;
 
-import android.content.Intent;
 import android.os.Bundle;
 import androidx.preference.Preference;
 import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.talkback.licensing.AccountSession;
-import com.google.android.accessibility.talkback.licensing.SupportActivity;
 import com.google.android.accessibility.talkback.training.TutorialInitiator;
 import com.google.android.accessibility.utils.FormFactorUtils;
 
@@ -64,13 +62,8 @@ public class HelpCenterGroupFragment extends AdvancedSettingFragment {
   private void applyDeveloperEntries(boolean isDeveloper) {
     Preference supportPref = findPreference("support_screen");
     if (supportPref != null) {
-      if (isDeveloper) {
-        supportPref.setFragment(null);
-        supportPref.setIntent(new Intent(requireContext(), SupportActivity.class));
-      } else {
-        supportPref.setIntent(null);
-        supportPref.setFragment(LogAndReportsFragment.class.getName());
-      }
+      supportPref.setIntent(null);
+      supportPref.setFragment(LogAndReportsFragment.class.getName());
     }
     Preference chatPref = findPreference("meridian_owner_private_chat");
     if (chatPref != null) {

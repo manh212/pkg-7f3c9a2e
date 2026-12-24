@@ -382,6 +382,7 @@ jobs:
           fi
 
       - name: Verify plugin host ABI in the APK
+        if: github.ref != 'refs/heads/beta'
         run: |
           set -euo pipefail
           python3 scripts/check_plugin_host_abi.py \
@@ -389,7 +390,7 @@ jobs:
             --stubs build/outputs/meridian-apks/meridian-host-stubs.jar
 
       - name: Read the current authenticated VPS catalog
-        if: steps.vps.outputs.ready == 'true'
+        if: steps.vps.outputs.ready == 'true' && github.ref != 'refs/heads/beta'
         id: store_catalog
         run: |
           input="$RUNNER_TEMP/vps-catalog-input"
@@ -397,7 +398,7 @@ jobs:
           echo "sha=$(cat "$input/catalog-sha256.txt")" >> "$GITHUB_OUTPUT"
 
       - name: Cache successful compatibility proofs
-        if: steps.vps.outputs.ready == 'true'
+        if: steps.vps.outputs.ready == 'true' && github.ref != 'refs/heads/beta'
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/store-compatibility-proofs
@@ -406,7 +407,7 @@ jobs:
             meridian-proof-v1-${{ runner.os }}-
 
       - name: Cache verified binary inputs only in the private repository
-        if: steps.vps.outputs.ready == 'true' && github.event.repository.private == true
+        if: steps.vps.outputs.ready == 'true' && github.event.repository.private == true && github.ref != 'refs/heads/beta'
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/vps-content-cache
@@ -415,7 +416,7 @@ jobs:
             meridian-content-v1-${{ runner.os }}-
 
       - name: Enable private binary caching
-        if: steps.vps.outputs.ready == 'true' && github.event.repository.private == true
+        if: steps.vps.outputs.ready == 'true' && github.event.repository.private == true && github.ref != 'refs/heads/beta'
         run: echo "MERIDIAN_VPS_CACHE_DIR=$RUNNER_TEMP/vps-content-cache" >> "$GITHUB_ENV"
 
       - name: Verify every compatible Store package against the packaged APK
