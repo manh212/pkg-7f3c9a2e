@@ -257,16 +257,18 @@ public final class SupportActivity extends Activity {
     generation++; screen = 1; status.setText("");
     work(() -> {
       VpsStore service = Enrollment.support(this);
+      String myUid = service.uid();
       boolean isStaff = isSupportStaff(service);
       JSONObject header = service.get("supportIndex/" + id);
       JSONObject publicState = new JSONObject();
-      try { publicState = service.get("supportUsers/" + service.uid() + "/" + id); } catch (Exception ignored) {}
+      try { publicState = service.get("supportUsers/" + myUid + "/" + id); } catch (Exception ignored) {}
       if (isStaff && !publicState.has("status")) {
         try {
           JSONObject st = service.get("supportStates/" + id);
           if (st.has("state")) publicState.put("status", st.optString("state", "new"));
         } catch (Exception ignored) {}
       }
+      final JSONObject finalState = publicState;
       JSONObject messages = service.recent("supportMessages/" + id, "$key", 11, before);
       java.util.Map<String,String> badges = new java.util.HashMap<>();
       for (java.util.Iterator<String> keys = messages.keys(); keys.hasNext();) {
@@ -286,7 +288,7 @@ public final class SupportActivity extends Activity {
         if (editing) return;
         page(header.optString("subject", "Trao đổi hỗ trợ")); screen = 1;
         text("Mã phản hồi: " + id);
-        text("Trạng thái: " + SupportProtocol.stateName(publicState.optString("status", "new")));
+        text("Trạng thái: " + SupportProtocol.stateName(finalState.optString("status", "new")));
         List<String> ids = SupportProtocol.keys(messages); if (before != null) ids.remove(before);
         if (ids.size() > 10) ids = new ArrayList<>(ids.subList(0, 10));
         String oldest = ids.isEmpty() ? null : ids.get(ids.size() - 1);
@@ -301,7 +303,7 @@ public final class SupportActivity extends Activity {
           if (SupportAttachment.present(message)) button("Xem nhật ký đã gửi", () -> receivedLog(id, messageId, message));
         }
         if (ids.isEmpty()) text("Nội dung đang được đồng bộ.");
-        if (isStaff && !service.uid().equals(header.optString("owner"))) {
+        if (isStaff && !myUid.equals(header.optString("owner"))) {
           button("Trả lời với tư cách nhà phát triển", () -> promptStaffReply(id, header));
           button("Cập nhật trạng thái xử lý", () -> promptStaffState(id, header));
         } else {
