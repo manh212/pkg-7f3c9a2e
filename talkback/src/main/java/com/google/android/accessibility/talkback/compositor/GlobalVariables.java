@@ -1081,6 +1081,16 @@ public class GlobalVariables extends TimedFlags implements ParseTree.VariableDel
         focusedNode, collectionState, mContext, tableColumnHeaders, speakTableRowColumnNumbers);
   }
 
+  /**
+   * Returns a fallback list-item position (e.g. "Item 6 of 21") when a list item has no readable
+   * label or text of its own.
+   */
+  public CharSequence getFallbackListItemPositionDescription(
+      @Nullable AccessibilityNodeInfoCompat focusedNode) {
+    return CollectionStateFeedbackUtils.getFallbackListItemPositionDescription(
+        focusedNode, collectionState, mContext);
+  }
+
   public int getCollectionRole() {
     return collectionState.getCollectionRole();
   }

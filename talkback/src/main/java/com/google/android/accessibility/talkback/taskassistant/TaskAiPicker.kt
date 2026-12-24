@@ -14,6 +14,7 @@ import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.Spinner
+import com.google.android.accessibility.utils.widget.AccessibleSpinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
@@ -37,8 +38,8 @@ class TaskAiPicker(context: Context, private val configure: (AiProvider) -> Unit
   private val manager = LocalModelManager.get(context)
   private val main = Handler(Looper.getMainLooper())
   private val providers = AiProvider.entries.filter { it != AiProvider.NONE }
-  private val mode = Spinner(context)
-  private val provider = Spinner(context)
+  private val mode = AccessibleSpinner(context)
+  private val provider = AccessibleSpinner(context)
   private val model = Button(context)
   private val reload = Button(context)
   private val download = Button(context)

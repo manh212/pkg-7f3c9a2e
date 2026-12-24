@@ -333,6 +333,90 @@ public final class CollectionStateFeedbackUtils {
     return getCollectionTableItemColumnName(collectionState, tableItemColumnIndex, context);
   }
 
+  /**
+   * Returns a fallback list-item position announcement (e.g. "Item 6 of 21" / "Mục 6 trên tổng số
+   * 21") for nodes whose own text/label could not be read. Checks the node's CollectionItemInfo
+   * (and nearby parent wrapper), ancestor CollectionInfo, and current CollectionState.
+   */
+  public static CharSequence getFallbackListItemPositionDescription(
+      @Nullable AccessibilityNodeInfoCompat focusedNode,
+      @Nullable CollectionState collectionState,
+      Context context) {
+    int rowIndex = -1;
+    int colIndex = -1;
+    AccessibilityNodeInfoCompat itemHolder = focusedNode;
+    for (int depth = 0; depth < 3 && itemHolder != null; depth++) {
+      AccessibilityNodeInfoCompat.CollectionItemInfoCompat itemInfo =
+          itemHolder.getCollectionItemInfo();
+      if (itemInfo != null) {
+        rowIndex = itemInfo.getRowIndex();
+        colIndex = itemInfo.getColumnIndex();
+        break;
+      }
+      if (itemHolder.getCollectionInfo() != null) {
+        break;
+      }
+      itemHolder = itemHolder.getParent();
+    }
+
+    int rowCount = -1;
+    int colCount = -1;
+    AccessibilityNodeInfoCompat ancestor =
+        focusedNode != null ? focusedNode.getParent() : null;
+    for (int depth = 0; depth < 6 && ancestor != null; depth++) {
+      AccessibilityNodeInfoCompat.CollectionInfoCompat collectionInfo =
+          ancestor.getCollectionInfo();
+      if (collectionInfo != null) {
+        rowCount = collectionInfo.getRowCount();
+        colCount = collectionInfo.getColumnCount();
+        break;
+      }
+      ancestor = ancestor.getParent();
+    }
+
+    int stateItemCount = -1;
+    int stateListIndex = -1;
+    if (collectionState != null) {
+      CollectionState.ListItemState listItemState = collectionState.getListItemState();
+      if (listItemState != null && listItemState.getIndex() >= 0) {
+        stateListIndex = listItemState.getIndex();
+      }
+      if (rowCount <= 0) {
+        rowCount = collectionState.getCollectionRowCount();
+      }
+      if (colCount <= 0) {
+        colCount = collectionState.getCollectionColumnCount();
+      }
+      stateItemCount = collectionState.getItemCount();
+    }
+
+    boolean horizontalList = colCount > 1 && rowCount <= 1;
+    int itemIndex;
+    int totalCount;
+    if (horizontalList && colIndex >= 0) {
+      itemIndex = colIndex;
+      totalCount = colCount;
+    } else if (rowIndex >= 0) {
+      itemIndex = rowIndex;
+      totalCount = rowCount > 0 ? rowCount : (colCount > 0 ? colCount : stateItemCount);
+    } else if (colIndex >= 0) {
+      itemIndex = colIndex;
+      totalCount = colCount > 0 ? colCount : (rowCount > 0 ? rowCount : stateItemCount);
+    } else {
+      itemIndex = stateListIndex;
+      totalCount = rowCount > 0 ? rowCount : (colCount > 0 ? colCount : stateItemCount);
+    }
+
+    if (itemIndex >= 0 && totalCount > 0 && itemIndex < totalCount) {
+      return context.getString(
+          R.string.template_fallback_list_item_position, itemIndex + 1, totalCount);
+    }
+    if (itemIndex >= 0) {
+      return context.getString(R.string.template_fallback_list_item_index, itemIndex + 1);
+    }
+    return "";
+  }
+
   private static CharSequence getCollectionListItemPositionDescription(
       CollectionState collectionState, Context context) {
     int rowCount = collectionState.getCollectionRowCount();

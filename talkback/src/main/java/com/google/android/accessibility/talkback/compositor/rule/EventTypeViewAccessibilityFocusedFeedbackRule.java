@@ -294,6 +294,20 @@ public final class EventTypeViewAccessibilityFocusedFeedbackRule {
                 && !(speakItemOrdinal && globalVariables.getCollectionRole() == Role.ROLE_LIST)
             ? globalVariables.getCollectionItemTransitionDescription(node)
             : "";
+    boolean isMissingItemName =
+        TextUtils.isEmpty(contentDescription)
+            || (!TextUtils.isEmpty(nodeUnlabelledState) && TextUtils.isEmpty(eventDescription));
+    if (isMissingItemName && TextUtils.isEmpty(collectionItemTransition) && !speakItemOrdinal) {
+      CharSequence fallbackPosition =
+          globalVariables.getFallbackListItemPositionDescription(node);
+      if (!TextUtils.isEmpty(fallbackPosition)) {
+        if (TextUtils.isEmpty(contentDescription)) {
+          contentDescription = fallbackPosition;
+        } else {
+          collectionItemTransition = fallbackPosition;
+        }
+      }
+    }
 
     // In a table, the row and column can be spoken before the cell's contents.
     boolean transitionBeforeContent =

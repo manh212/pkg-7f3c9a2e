@@ -18,6 +18,7 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Spinner;
+import com.google.android.accessibility.utils.widget.AccessibleSpinner;
 import android.widget.TextView;
 import com.google.android.accessibility.talkback.BuildConfig;
 import com.google.android.accessibility.talkback.report.DiagnosticsExport;
@@ -277,7 +278,7 @@ public final class SupportActivity extends Activity {
     snapshotFile = saved == null ? "" : saved.getString("snapshotFile", ""); logReady = !snapshotFile.isEmpty(); preparing = false; submitting = false;
     name = field("Tên hiển thị", saved == null ? "" : saved.getString("name", ""), 80, false);
     TextView kindLabel = text("Loại phản hồi"); kindLabel.setTextIsSelectable(false);
-    type = new Spinner(this); type.setId(android.view.View.generateViewId()); kindLabel.setLabelFor(type.getId());
+    type = new AccessibleSpinner(this); type.setId(android.view.View.generateViewId()); kindLabel.setLabelFor(type.getId());
     type.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item,
         new String[]{"Góp ý", "Báo lỗi", "Nhật ký"})); root.addView(type);
     type.setSelection(saved != null ? saved.getInt("type", 0) : latestLog ? 2 : 0);

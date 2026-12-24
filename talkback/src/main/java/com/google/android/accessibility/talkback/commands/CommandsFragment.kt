@@ -59,6 +59,7 @@ import com.google.android.accessibility.talkback.preference.base.SearchMatcher
 import com.google.android.accessibility.talkback.preference.base.TalkBackGestureShortcutPreferenceFragment
 import com.google.android.accessibility.talkback.preference.base.TalkbackBaseFragment
 import com.google.android.accessibility.utils.SharedPreferencesUtils
+import com.google.android.accessibility.utils.widget.AccessibleSpinner
 import java.text.Collator
 import java.util.Locale
 
@@ -186,10 +187,12 @@ class CommandsFragment : TalkbackBaseFragment() {
       }
     moreOptionsButton = moreBtn
 
-    // 3. Group Filter Dropdown (third)
+    // 3. Group Filter Dialog Selector (third)
     val spinner =
-      Spinner(context, Spinner.MODE_DROPDOWN).apply {
-        contentDescription = getString(R.string.commands_category_filter_label)
+      AccessibleSpinner(context).apply {
+        val label = getString(R.string.commands_category_filter_label)
+        prompt = label
+        accessibleLabel = label
         setPadding(horizontalPad, verticalPad, horizontalPad, verticalPad)
         onItemSelectedListener =
           object : AdapterView.OnItemSelectedListener {
@@ -208,10 +211,12 @@ class CommandsFragment : TalkbackBaseFragment() {
       }
     groupFilterSpinner = spinner
 
-    // 4. Target / Gesture Filter Dropdown (fourth)
+    // 4. Target / Gesture Filter Dialog Selector (fourth)
     val targetSpinner =
-      Spinner(context, Spinner.MODE_DROPDOWN).apply {
-        contentDescription = "Chọn nhóm cử chỉ hoặc đích gán nhanh"
+      AccessibleSpinner(context).apply {
+        val label = "Chọn nhóm cử chỉ hoặc đích gán nhanh"
+        prompt = label
+        accessibleLabel = label
         setPadding(horizontalPad, verticalPad, horizontalPad, verticalPad)
         onItemSelectedListener =
           object : AdapterView.OnItemSelectedListener {

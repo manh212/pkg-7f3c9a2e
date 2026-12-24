@@ -400,6 +400,8 @@
   <string name="column_index_template">Column <xliff:g id="col" example="1">%1$d</xliff:g></string>
   <!-- Spoken out to indicate the index of a list item. [CHAR LIMIT=NONE] -->
   <string name="list_index_template"><xliff:g id="item_pos">%1$d</xliff:g> of <xliff:g id="total_count">%2$d</xliff:g></string>
+  <string name="template_fallback_list_item_position">Item <xliff:g id="item_pos" example="6">%1$d</xliff:g> of <xliff:g id="total_count" example="21">%2$d</xliff:g></string>
+  <string name="template_fallback_list_item_index">Item <xliff:g id="item_pos" example="6">%1$d</xliff:g></string>
   <!-- Attached to the text spoken out by TalkBack if the item is a heading -->
   <string name="heading_template">Heading</string>
   <!-- Attached to the text spoken out by TalkBack if the item is a row heading -->
