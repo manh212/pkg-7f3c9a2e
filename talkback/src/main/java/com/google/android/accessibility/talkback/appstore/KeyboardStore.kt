@@ -263,6 +263,8 @@ internal object KeyboardStore {
     }
   }
 
+  fun isBusy(): Boolean = state.value?.let { it.workingPluginId != null || it.fetching } == true
+
   fun installPluginById(
     context: Context,
     pluginId: String,
@@ -273,7 +275,7 @@ internal object KeyboardStore {
     val module = KeyboardModule.values().firstOrNull { it.splitName == pluginId }
     runPlugin(context, pluginId, module, displayName, Stage.DOWNLOADING, onFinished) { app, pending ->
       var allPlugins = pending.pluginReleases
-      var release = if (forceRefresh) null else allPlugins[pluginId]
+      var release = if (forceRefresh) null else allPlugins[pluginId]?.takeIf { it.isCompatible }
       if (release == null) {
         allPlugins = KeyboardCatalog(app).fetchAll(includeIncompatible = false)
         release = allPlugins[pluginId]

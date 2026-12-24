@@ -35,8 +35,14 @@ object OnDemandPluginPrompt {
     }
     mainHandler.post {
       if (showing) return@post
-      val isActivity = context is Activity
-      if (isActivity && (context.isFinishing || context.isDestroyed)) return@post
+      val dialogContext =
+        when {
+          context is Activity -> context
+          context is android.accessibilityservice.AccessibilityService -> context
+          else -> com.google.android.accessibility.talkback.TalkBackService.getInstance() ?: context
+        }
+      val isActivity = dialogContext is Activity
+      if (isActivity && (dialogContext.isFinishing || dialogContext.isDestroyed)) return@post
       val cached = KeyboardStore.state.value?.pluginReleases?.get(pluginId)
       val sizeSuffix =
         if (cached != null && cached.bytes > 0L) {
@@ -56,15 +62,18 @@ object OnDemandPluginPrompt {
           }
         val positiveText = if (forceReplace) "Cập nhật ngay" else "Tải xuống"
         val dialog =
-          AlertDialog.Builder(context)
+          AlertDialog.Builder(dialogContext)
             .setTitle(titleText)
             .setMessage(messageText)
             .setNegativeButton("Để sau", null)
             .setPositiveButton(positiveText) { _, _ ->
+              if (KeyboardStore.isBusy()) {
+                Toast.makeText(app, "Đang có tiến trình tải khác, vui lòng đợi xong rồi thử lại.", Toast.LENGTH_LONG).show()
+                return@setPositiveButton
+              }
               Toast.makeText(app, "Đang tải $featureTitle...", Toast.LENGTH_SHORT).show()
               KeyboardStore.installPluginById(app, pluginId, featureTitle, forceRefresh = forceReplace) { ok ->
                 if (ok) {
-                  Toast.makeText(app, "Đã cài xong $featureTitle.", Toast.LENGTH_SHORT).show()
                   onInstalled?.run()
                 }
               }
@@ -102,12 +111,18 @@ object OnDemandPluginPrompt {
   ) {
     mainHandler.post {
       if (showing) return@post
-      val isActivity = context is Activity
-      if (isActivity && (context.isFinishing || context.isDestroyed)) return@post
+      val dialogContext =
+        when {
+          context is Activity -> context
+          context is android.accessibilityservice.AccessibilityService -> context
+          else -> com.google.android.accessibility.talkback.TalkBackService.getInstance() ?: context
+        }
+      val isActivity = dialogContext is Activity
+      if (isActivity && (dialogContext.isFinishing || dialogContext.isDestroyed)) return@post
       try {
         showing = true
         val dialog =
-          AlertDialog.Builder(context)
+          AlertDialog.Builder(dialogContext)
             .setTitle(title)
             .setMessage(message)
             .setNegativeButton("Để sau", null)

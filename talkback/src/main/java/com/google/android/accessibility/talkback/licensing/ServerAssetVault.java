@@ -338,9 +338,26 @@ public final class ServerAssetVault {
         || url.contains("/api/v1/assets/voice-manifest"));
   }
 
+  @Nullable
+  private static Context resolveAppContext(@Nullable Context context) {
+    if (context != null) {
+      return context.getApplicationContext();
+    }
+    Context ctx = com.google.android.accessibility.talkback.actor.gemini.VpsAiProxy.appContext();
+    if (ctx != null) {
+      return ctx;
+    }
+    ctx = com.google.android.accessibility.talkback.appstore.PluginManager.applicationContext();
+    if (ctx != null) {
+      return ctx;
+    }
+    com.google.android.accessibility.talkback.TalkBackService service =
+        com.google.android.accessibility.talkback.TalkBackService.getInstance();
+    return service != null ? service.getApplicationContext() : null;
+  }
+
   public static String resolveAssetUrl(@Nullable Context context, String url) throws IOException {
-    Context ctx = context != null ? context.getApplicationContext()
-        : com.google.android.accessibility.talkback.actor.gemini.VpsAiProxy.appContext();
+    Context ctx = resolveAppContext(context);
     if (ctx == null) {
       throw new IOException("Chưa có ngữ cảnh ứng dụng để kết nối máy chủ.");
     }
@@ -361,8 +378,7 @@ public final class ServerAssetVault {
     if (context != null) {
       com.google.android.accessibility.talkback.actor.gemini.VpsAiProxy.init(context);
     }
-    Context ctx = context != null ? context.getApplicationContext()
-        : com.google.android.accessibility.talkback.actor.gemini.VpsAiProxy.appContext();
+    Context ctx = resolveAppContext(context);
     if (ctx == null) {
       throw new IOException("Chưa có ngữ cảnh ứng dụng để xác thực.");
     }

@@ -197,7 +197,15 @@ object ExtendedCommandActions {
             context,
             pid,
             context.getString(mode.label),
-          )
+          ) {
+            if (mode.isAvailable(context) && MeridianReaderGate.check(context)) {
+              val intent =
+                Intent(context, LiveRecognitionActivity::class.java).apply {
+                  putExtra(LiveRecognitionActivity.EXTRA_MODE, mode.name)
+                }
+              launchActivity(context, intent)
+            }
+          }
         } else {
           speak.accept(
             context.getString(

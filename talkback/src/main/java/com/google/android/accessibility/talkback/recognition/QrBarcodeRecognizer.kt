@@ -51,10 +51,11 @@ interface QrBarcodePlugin {
 }
 
 internal class QrBarcodeRecognizer(private val context: Context) {
-  private val nativeReader by lazy {
-    val engine = FeaturePlugins.load(context, FeaturePlugins.QR_BARCODE, FeaturePlugins.QR_BARCODE_CLASS)
-    runCatching { engine?.getConstructor()?.newInstance() as? QrBarcodePlugin }.getOrNull()
-  }
+  private var cachedNativeReader: QrBarcodePlugin? = null
+  private val nativeReader: QrBarcodePlugin?
+    get() = cachedNativeReader ?: FeaturePlugins.newEngine(
+      context, FeaturePlugins.QR_BARCODE, FeaturePlugins.QR_BARCODE_CLASS, QrBarcodePlugin::class.java
+    )?.also { cachedNativeReader = it }
 
   private val reader = MultiFormatReader().apply {
     val hints = EnumMap<DecodeHintType, Any>(DecodeHintType::class.java)

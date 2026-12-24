@@ -102,15 +102,17 @@ class LiveRecognitionActivity : ComponentActivity() {
   private var modelProgressBucket = 0
   private var qrOcrRequested = false
   private var qrOcrFailed = false
-  private val colorEngine by lazy {
-    FeaturePlugins.newEngine(
+  private var cachedColorEngine: LiveColorPlugin? = null
+  private val colorEngine: LiveColorPlugin?
+    get() = cachedColorEngine ?: FeaturePlugins.newEngine(
       this, FeaturePlugins.COLOR, FeaturePlugins.COLOR_CLASS, LiveColorPlugin::class.java
-    )
-  }
-  private val documentLabelEngine by lazy {
-    FeaturePlugins.newEngine(this, FeaturePlugins.DOCUMENT_LABEL,
-      FeaturePlugins.DOCUMENT_LABEL_CLASS, DocumentLabelPlugin::class.java)
-  }
+    )?.also { cachedColorEngine = it }
+
+  private var cachedDocumentLabelEngine: DocumentLabelPlugin? = null
+  private val documentLabelEngine: DocumentLabelPlugin?
+    get() = cachedDocumentLabelEngine ?: FeaturePlugins.newEngine(
+      this, FeaturePlugins.DOCUMENT_LABEL, FeaturePlugins.DOCUMENT_LABEL_CLASS, DocumentLabelPlugin::class.java
+    )?.also { cachedDocumentLabelEngine = it }
   private val qrRecognizer by lazy { QrBarcodeRecognizer(applicationContext) }
   private val qrTracker = QrBarcodeTracker()
   private val colorTracker = ColorTracker()
@@ -613,7 +615,10 @@ class LiveRecognitionActivity : ComponentActivity() {
           pid,
           getString(mode.label),
         ) {
-          updateSwitches()
+          if (!isFinishing && !isDestroyed) {
+            updateSwitches()
+            if (mode.isAvailable(this)) toggle(mode)
+          }
         }
       } else {
         report(getString(R.string.optional_feature_install_from_store, getString(mode.label)))

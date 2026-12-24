@@ -90,6 +90,7 @@ internal object OfflineModels {
   @JvmStatic fun request(context: Context, group: Group) {
     if (isReady(context, group) || !active.add(group)) return
     val app = context.applicationContext
+    com.google.android.accessibility.talkback.actor.gemini.VpsAiProxy.init(app)
     publish(group, Status(progress = 0))
     executor.execute {
       val required = models(group)
@@ -105,7 +106,14 @@ internal object OfflineModels {
               val signed = VpsDistribution.artifact(VpsDistribution.catalog(app), "vn_currency_yolo11n.tflite")
               if (signed.size != model.size || signed.sha256 != model.sha256) throw java.io.IOException("Mô hình không khớp bản kê đã ký.")
               ModelDownloader { url -> VpsDistribution.authorizedFileConnection(app, url.toString()) }
-            } else ModelDownloader()
+            } else ModelDownloader { targetUrl ->
+              val raw = targetUrl.toString()
+              if (com.google.android.accessibility.talkback.licensing.ServerAssetVault.isVpsAssetUrl(raw)) {
+                com.google.android.accessibility.talkback.licensing.ServerAssetVault.openVpsAssetConnection(app, raw)
+              } else {
+                targetUrl.openConnection() as java.net.HttpURLConnection
+              }
+            }
             val result = ready || downloader.download(
               model.url, target, model.size, model.sha256,
               onProgress = { bytes ->
