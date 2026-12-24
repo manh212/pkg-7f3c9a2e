@@ -2,10 +2,12 @@ package com.google.android.accessibility.talkback.commands
 
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.keyboard.TalkBackPhysicalKeyboardShortcut as Key
+import com.google.android.accessibility.utils.FormFactorUtils
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -15,6 +17,11 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "vi")
 class ContextualVolumeAndGboardCommandsTest {
+
+  @Before
+  fun setUp() {
+    FormFactorUtils.initialize(RuntimeEnvironment.getApplication())
+  }
 
   @Test
   fun contextualVolumeCommandsAreSeparateInMediaCategoryWithContextualLabels() {
