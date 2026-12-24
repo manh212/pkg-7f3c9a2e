@@ -45,6 +45,10 @@ class AssistantVoiceModels private constructor(context: Context) {
 
   private val appContext = context.applicationContext
   val directory = File(appContext.filesDir, "assistant_voice")
+
+  init {
+    com.google.android.accessibility.talkback.actor.gemini.VpsAiProxy.init(appContext)
+  }
   private val main = Handler(Looper.getMainLooper())
   private val worker =
     Executors.newSingleThreadExecutor {
@@ -74,6 +78,7 @@ class AssistantVoiceModels private constructor(context: Context) {
 
   @Synchronized
   fun startDownload(useForegroundService: Boolean = true) {
+    com.google.android.accessibility.talkback.actor.gemini.VpsAiProxy.init(appContext)
     if (!isDeviceSupported() || state is State.Downloading) return
     directory.mkdirs()
     val remaining =

@@ -149,6 +149,10 @@ internal object RemoteModelStore {
         val pointer = File(root, "active-release.json")
         if (!pointer.isFile) return null
         val revision = runCatching { JSONObject(pointer.readText()).getString("revision") }.getOrNull() ?: return null
+        if (revision == "catalog") {
+            return base.takeIf { LocalTtsCatalog.installed(context, base) }
+                ?.also { verified[root] = Verified(it, now) }
+        }
         return readRevision(context, base, revision) {
             previous(context, base)?.takeIf { it.remoteRelease > 0 }
         }?.also { verified[root] = Verified(it, now) }
@@ -168,6 +172,18 @@ internal object RemoteModelStore {
         val keep = setOf(model.revision, runCatching { JSONObject(previous.toString(Charsets.UTF_8)).getString("revision") }.getOrNull())
         root.listFiles()?.filter { it.isDirectory && it.name.matches(Regex("remote-[0-9]+-[a-f0-9]{24}")) && it.name !in keep }
             ?.forEach { it.deleteRecursively() }
+    }
+
+    @Synchronized
+    fun activateCatalog(context: Context, base: LocalTtsModel) {
+        invalidate(context, base.id)
+        val root = root(context, base.id).apply { mkdirs() }
+        val active = File(root, "active-release.json")
+        if (runCatching { JSONObject(active.readText()).getString("revision") }.getOrNull() == "catalog") return
+        val previous = if (active.isFile) active.readBytes() else
+            JSONObject().put("revision", "legacy").toString().toByteArray()
+        RemoteModelPackage.atomicWrite(File(root, "previous-release.json"), previous)
+        RemoteModelPackage.atomicWrite(active, JSONObject().put("revision", "catalog").toString().toByteArray())
     }
     fun previous(context: Context, base: LocalTtsModel): LocalTtsModel? = runCatching {
         val revision = JSONObject(File(root(context, base.id), "previous-release.json").readText()).getString("revision")

@@ -9,6 +9,7 @@ internal object LocalTtsRemoteModels {
         RemoteModelRelease.manifestUrl(JSONObject(it.readText()), modelId)
     }
     fun fetch(context: Context, modelId: String? = null, checkActive: () -> Unit): List<RemoteModelRelease> {
+        com.google.android.accessibility.talkback.actor.gemini.VpsAiProxy.init(context)
         val vpsUrl = com.google.android.accessibility.talkback.licensing.ServerAssetVault.voiceManifestUrl(context)
         val manifest = if (vpsUrl != null) {
             try {
@@ -65,5 +66,59 @@ internal object LocalTtsRemoteModels {
 
         cache.deleteRecursively()
         return release.model
+    }
+
+    fun hasDirectUrls(base: LocalTtsModel): Boolean =
+        base.files.isNotEmpty() && base.files.all { it.url.isNotBlank() }
+
+    suspend fun stageCatalog(
+        context: Context,
+        base: LocalTtsModel,
+        progress: suspend (Int) -> Unit,
+        checkActive: () -> Unit,
+    ): LocalTtsModel {
+        com.google.android.accessibility.talkback.actor.gemini.VpsAiProxy.init(context)
+        require(hasDirectUrls(base)) { "Gói dữ liệu giọng nói chưa có liên kết tải trực tiếp." }
+        if (LocalTtsCatalog.installed(context, base)) {
+            progress(95)
+            return base
+        }
+        val directory = LocalTtsCatalog.directory(context, base).apply { mkdirs() }
+        File(directory, "installed").delete()
+        val total = base.files.sumOf { it.size }.coerceAtLeast(1L)
+        val remaining = base.files.sumOf { file ->
+            val target = File(directory, file.path)
+            val partial = File(target.path + ".part")
+            when {
+                target.length() == file.size -> 0L
+                partial.length() in 1L until file.size -> file.size - partial.length()
+                else -> file.size
+            }
+        }
+        require(directory.usableSpace > remaining + 64L * 1024 * 1024) {
+            "Không đủ dung lượng tải và cài dữ liệu giọng nói."
+        }
+        var completed = 0L
+        var lastPercent = -1
+        for (file in base.files) {
+            checkActive()
+            RemoteModelPackage.fetchPart(
+                RemotePackagePart(file.url, file.size, file.sha256),
+                File(directory, file.path),
+                checkActive,
+                progress = { bytes ->
+                    val pct = ((completed + bytes) * 95L / total).toInt().coerceIn(0, 95)
+                    if (pct != lastPercent) {
+                        lastPercent = pct
+                        progress(pct)
+                    }
+                },
+            )
+            completed += file.size
+        }
+        checkActive()
+        RemoteModelPackage.atomicWrite(File(directory, "installed"), base.revision.toByteArray())
+        progress(95)
+        return base
     }
 }

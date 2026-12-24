@@ -147,6 +147,7 @@ object AiVoiceModels {
 
   fun ensureQualityDownloading(context: Context, quality: Int) {
     val app = context.applicationContext
+    com.google.android.accessibility.talkback.actor.gemini.VpsAiProxy.init(app)
     if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.isLicensed(app)) {
       updateTtsState(DownloadState.Failed("Giọng đọc AI yêu cầu bản quyền Meridian đang hoạt động."))
       return
@@ -154,7 +155,7 @@ object AiVoiceModels {
     cleanupLegacyModelsOnce(app)
     val clamped = InternalAiTts.clampQuality(quality)
     val installed = isQualityInstalled(app, clamped)
-    val lowFirst = clamped != InternalAiTts.QUALITY_LOW && !installed && !isAnyTierReady(app)
+    val lowFirst = clamped == InternalAiTts.QUALITY_HIGH && !installed && !isAnyTierReady(app)
     synchronized(ttsLock) {
       if (installed) {
         if (pendingTtsDownloads.isEmpty()) updateTtsState(DownloadState.Ready)
@@ -172,18 +173,32 @@ object AiVoiceModels {
       updateTtsState(DownloadState.Downloading(0, clamped))
       val cues = DownloadCues()
       try {
-        val modelId = modelIdForQuality(clamped)
-        runBlocking {
-          TurboLocalTtsBridge.downloadRemoteModel(app, modelId) { pct ->
-            val clampedPct = pct.coerceIn(0, 99)
-            updateTtsState(DownloadState.Downloading(clampedPct, clamped))
-            if (clamped == CLONE_QUALITY && waitingForHigh != null) {
-              updateCloneState(DownloadState.Downloading(clampedPct * 70 / 100, CLONE_QUALITY))
+        var effectiveQuality = clamped
+        val progressCb: suspend (Int) -> Unit = { pct ->
+          val clampedPct = pct.coerceIn(0, 99)
+          updateTtsState(DownloadState.Downloading(clampedPct, effectiveQuality))
+          if (effectiveQuality == CLONE_QUALITY && waitingForHigh != null) {
+            updateCloneState(DownloadState.Downloading(clampedPct * 70 / 100, CLONE_QUALITY))
+          }
+          cues.percent = clampedPct
+        }
+        try {
+          runBlocking {
+            TurboLocalTtsBridge.downloadRemoteModel(app, modelIdForQuality(clamped), progressCb)
+          }
+        } catch (primaryError: Exception) {
+          if (clamped == InternalAiTts.QUALITY_LOW && !isQualityInstalled(app, InternalAiTts.QUALITY_MEDIUM)) {
+            LogUtils.w(TAG, primaryError, "QUALITY_LOW manifest unavailable; falling back to QUALITY_MEDIUM VPS blobs")
+            effectiveQuality = InternalAiTts.QUALITY_MEDIUM
+            updateTtsState(DownloadState.Downloading(0, effectiveQuality))
+            runBlocking {
+              TurboLocalTtsBridge.downloadRemoteModel(app, modelIdForQuality(effectiveQuality), progressCb)
             }
-            cues.percent = clampedPct
+          } else {
+            throw primaryError
           }
         }
-        if (!isQualityInstalled(app, clamped)) {
+        if (!isQualityInstalled(app, effectiveQuality)) {
           throw IOException("Dữ liệu giọng nói tải về chưa đầy đủ.")
         }
         finishDownload(clamped, DownloadState.Ready)
@@ -213,6 +228,7 @@ object AiVoiceModels {
 
   fun ensureCloneDownloading(context: Context) {
     val app = context.applicationContext
+    com.google.android.accessibility.talkback.actor.gemini.VpsAiProxy.init(app)
     if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.isLicensed(app)) {
       updateCloneState(DownloadState.Failed("Nhân bản giọng nói yêu cầu bản quyền Meridian đang hoạt động."))
       return

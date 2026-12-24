@@ -1,6 +1,7 @@
 package com.google.android.accessibility.talkback.licensing;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.ContentValues;
@@ -32,6 +33,8 @@ import java.io.OutputStream;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.text.NumberFormat;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -216,26 +219,14 @@ public final class PaymentInfoActivity extends Activity {
       for (int i = 0; i < contacts.length(); i++) {
         JSONObject c = contacts.optJSONObject(i);
         if (c == null) continue;
-        String label = c.optString("label", "").trim();
-        String url = c.optString("url", "").trim();
-        if (label.isEmpty() || url.isEmpty()) continue;
-        button(label, () -> openExternalUrl(url));
+        SupportContact contact = parseSupportContact(c);
+        if (contact == null) continue;
+        button(contact.label, () -> showContactChooser(contact));
       }
     } else {
-      button("Liên hệ nhà phát triển",
-          () -> openExternalUrl("https://www.facebook.com/share/1Bscgg2MPs/"));
-      button("Liên hệ quản trị viên 1",
-          () -> openExternalUrl("https://www.facebook.com/share/155JQkRDEuS/"));
-      button("Liên hệ quản trị viên 2",
-          () -> openExternalUrl("https://www.facebook.com/share/1GpGSdLo3B/"));
-      button("Liên hệ quản trị viên 3",
-          () -> openExternalUrl("https://www.facebook.com/share/1CfvFecjqy/"));
-      button("Liên hệ quản trị viên 4",
-          () -> openExternalUrl("https://www.facebook.com/share/1CaqzchT8j/"));
-      button("Liên hệ quản trị viên 5",
-          () -> openExternalUrl("https://www.facebook.com/share/1JEQSNtXu8/"));
-      button("Liên hệ quản trị viên 6",
-          () -> openExternalUrl("https://www.facebook.com/share/1FakdKHmcD/"));
+      for (SupportContact contact : DEFAULT_CONTACTS) {
+        button(contact.label, () -> showContactChooser(contact));
+      }
     }
 
   }
@@ -354,6 +345,163 @@ public final class PaymentInfoActivity extends Activity {
     lp.topMargin = dp(3);
     lp.bottomMargin = dp(3);
     body.addView(b, lp);
+  }
+
+  private static final class SupportContact {
+    final String label;
+    final String facebook;
+    final String messenger;
+    final String zalo;
+    final String phone;
+    final String legacyLabel;
+    final String legacyUrl;
+
+    SupportContact(
+        String label,
+        String facebook,
+        String messenger,
+        String zalo,
+        String phone,
+        String legacyLabel,
+        String legacyUrl) {
+      this.label = label;
+      this.facebook = facebook;
+      this.messenger = messenger;
+      this.zalo = zalo;
+      this.phone = phone;
+      this.legacyLabel = legacyLabel;
+      this.legacyUrl = legacyUrl;
+    }
+  }
+
+  private static final SupportContact[] DEFAULT_CONTACTS = {
+    new SupportContact(
+        "Liên hệ nhà phát triển",
+        "https://www.facebook.com/share/1Bscgg2MPs/",
+        "",
+        "",
+        "",
+        "Liên hệ nhà phát triển",
+        "https://www.facebook.com/share/1Bscgg2MPs/"),
+    new SupportContact(
+        "Quản trị viên 1 – Nguyễn Quyết Thắng",
+        "https://www.facebook.com/share/155JQkRDEuS/",
+        "",
+        "",
+        "0388912661",
+        "Liên hệ quản trị viên 1",
+        "https://www.facebook.com/share/155JQkRDEuS/"),
+    new SupportContact(
+        "Quản trị viên 2 – Huỳnh Ngọc Nhi",
+        "https://www.facebook.com/share/1GpGSdLo3B/",
+        "",
+        "http://zaloapp.com/qr/p/ry65vuyrgktq",
+        "0974939074",
+        "Liên hệ quản trị viên 2",
+        "https://www.facebook.com/share/1GpGSdLo3B/"),
+    new SupportContact(
+        "Quản trị viên 3 – Lê Phương",
+        "https://www.facebook.com/share/1CfvFecjqy/",
+        "",
+        "",
+        "0985083040",
+        "Liên hệ quản trị viên 3",
+        "https://www.facebook.com/share/1CfvFecjqy/"),
+    new SupportContact(
+        "Quản trị viên 4 – Nguyễn Trần Đức Vương",
+        "https://www.facebook.com/share/1ESk7PAkxr/",
+        "",
+        "http://zaloapp.com/qr/p/d6axmvm0nbfh",
+        "0396526546",
+        "Liên hệ quản trị viên 4",
+        "https://www.facebook.com/share/1CaqzchT8j/"),
+    new SupportContact(
+        "Quản trị viên 5 – Nguyễn Hữu Cường",
+        "https://www.facebook.com/share/1JEQSNtXu8/",
+        "",
+        "",
+        "0363116704",
+        "Liên hệ quản trị viên 5",
+        "https://www.facebook.com/share/1JEQSNtXu8/"),
+    new SupportContact(
+        "Quản trị viên 6 – Dương Thị Diễm Hương",
+        "https://www.facebook.com/share/1FakdKHmcD/",
+        "",
+        "",
+        "",
+        "Liên hệ quản trị viên 6",
+        "https://www.facebook.com/share/1FakdKHmcD/"),
+  };
+
+  private static SupportContact parseSupportContact(JSONObject c) {
+    String label = c.optString("label", "").trim();
+    String url = c.optString("url", "").trim();
+    String facebook = c.optString("facebook", "").trim();
+    if (facebook.isEmpty()) facebook = url;
+    String messenger = c.optString("messenger", "").trim();
+    String zalo = c.optString("zalo", "").trim();
+    String phone = c.optString("phone", "").trim();
+
+    for (SupportContact def : DEFAULT_CONTACTS) {
+      boolean matchesLegacy =
+          (!label.isEmpty() && label.equalsIgnoreCase(def.legacyLabel))
+              || (!url.isEmpty() && url.equalsIgnoreCase(def.legacyUrl));
+      if (matchesLegacy) {
+        if (label.isEmpty() || label.equalsIgnoreCase(def.legacyLabel)) {
+          label = def.label;
+        }
+        if (facebook.isEmpty() || facebook.equalsIgnoreCase(def.legacyUrl)) {
+          facebook = def.facebook;
+        }
+        if (messenger.isEmpty()) messenger = def.messenger;
+        if (zalo.isEmpty()) zalo = def.zalo;
+        if (phone.isEmpty()) phone = def.phone;
+        break;
+      }
+    }
+    if (label.isEmpty()) return null;
+    if (facebook.isEmpty() && messenger.isEmpty() && zalo.isEmpty() && phone.isEmpty()) {
+      return null;
+    }
+    return new SupportContact(label, facebook, messenger, zalo, phone, "", "");
+  }
+
+  private void showContactChooser(SupportContact contact) {
+    List<String> labels = new ArrayList<>();
+    List<Runnable> actions = new ArrayList<>();
+    if (!contact.facebook.isEmpty()) {
+      labels.add("Liên hệ Facebook");
+      actions.add(() -> openExternalUrl(contact.facebook));
+    }
+    if (!contact.messenger.isEmpty()) {
+      labels.add("Liên hệ Messenger");
+      actions.add(() -> openExternalUrl(contact.messenger));
+    }
+    if (!contact.zalo.isEmpty()) {
+      labels.add("Liên hệ Zalo");
+      actions.add(() -> openExternalUrl(contact.zalo));
+    }
+    if (!contact.phone.isEmpty()) {
+      labels.add("Gọi số điện thoại (" + contact.phone + ")");
+      actions.add(() -> openPhoneDialer(contact.phone));
+    }
+    if (labels.isEmpty()) {
+      setStatus("Chưa có phương thức liên hệ.");
+      return;
+    }
+    new AlertDialog.Builder(this)
+        .setTitle(contact.label)
+        .setItems(labels.toArray(new String[0]), (d, which) -> actions.get(which).run())
+        .setNegativeButton("Đóng", null)
+        .show();
+  }
+
+  private void openPhoneDialer(String phone) {
+    try {
+      startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(phone))));
+    } catch (Exception e) {
+      setStatus("Không mở được trình gọi điện.");
+    }
   }
 
   private void openExternalUrl(String url) {

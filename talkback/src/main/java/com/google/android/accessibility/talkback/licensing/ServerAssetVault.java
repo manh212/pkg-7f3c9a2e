@@ -220,6 +220,9 @@ public final class ServerAssetVault {
 
   /** Fetches the VPS-mirrored voice catalog URL when available, or returns null. */
   public static @Nullable String voiceManifestUrl(Context context) {
+    if (context != null) {
+      com.google.android.accessibility.talkback.actor.gemini.VpsAiProxy.init(context);
+    }
     try {
       String origin = VpsConnection.resolveOrigin(context.getApplicationContext());
       return origin + "/api/v1/assets/voice-manifest";
@@ -344,6 +347,9 @@ public final class ServerAssetVault {
 
   public static HttpsURLConnection openVpsAssetConnection(@Nullable Context context, String url)
       throws IOException {
+    if (context != null) {
+      com.google.android.accessibility.talkback.actor.gemini.VpsAiProxy.init(context);
+    }
     Context ctx = context != null ? context.getApplicationContext()
         : com.google.android.accessibility.talkback.actor.gemini.VpsAiProxy.appContext();
     if (ctx == null) {

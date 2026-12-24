@@ -132,20 +132,38 @@ object TurboLocalTtsBridge {
         modelId: String,
         onProgress: suspend (Int) -> Unit,
     ) = withContext(Dispatchers.IO) {
+        com.google.android.accessibility.talkback.actor.gemini.VpsAiProxy.init(context)
         val activeContext = coroutineContext
         val base = LocalTtsCatalog.baseModels(context).firstOrNull { it.id == modelId }
             ?: throw IOException("Không tìm thấy cấu hình dữ liệu giọng nói.")
-        val releases = LocalTtsRemoteModels.fetch(context, modelId) { activeContext.ensureActive() }
-        val release = releases.firstOrNull { it.model.id == modelId }
-            ?: throw IOException("Gói dữ liệu giọng nói chưa sẵn sàng trên máy chủ.")
-        val current = RemoteModelStore.active(context, base)
-        if (!release.requiresInstall(current)) {
+        var manifestError: Exception? = null
+        val release = try {
+            LocalTtsRemoteModels.fetch(context, modelId) { activeContext.ensureActive() }
+                .firstOrNull { it.model.id == modelId }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            manifestError = e
+            null
+        }
+        if (release != null) {
+            val current = RemoteModelStore.active(context, base)
+            if (!release.requiresInstall(current)) {
+                onProgress(100)
+                return@withContext
+            }
+            val candidate = LocalTtsRemoteModels.stage(context, release, onProgress) { activeContext.ensureActive() }
+            RemoteModelStore.activate(context, candidate, base)
             onProgress(100)
             return@withContext
         }
-        val candidate = LocalTtsRemoteModels.stage(context, release, onProgress) { activeContext.ensureActive() }
-        RemoteModelStore.activate(context, candidate, base)
-        onProgress(100)
+        if (LocalTtsRemoteModels.hasDirectUrls(base)) {
+            LocalTtsRemoteModels.stageCatalog(context, base, onProgress) { activeContext.ensureActive() }
+            RemoteModelStore.activateCatalog(context, base)
+            onProgress(100)
+            return@withContext
+        }
+        throw manifestError ?: IOException("Gói dữ liệu giọng nói chưa sẵn sàng trên máy chủ.")
     }
 
     internal fun openRuntime(context: Context, model: LocalTtsModel, profile: LocalTtsRuntimeProfile): RuntimeHandle {
@@ -176,6 +194,7 @@ object TurboLocalTtsBridge {
         onProgress: suspend (Int) -> Unit,
     ) = withContext(Dispatchers.IO) {
         val app = context.applicationContext
+        com.google.android.accessibility.talkback.actor.gemini.VpsAiProxy.init(app)
         val aux = LocalTtsCatalog.voiceCloneAuxiliary(app)
         if (LocalTtsCatalog.installed(app, aux)) {
             LocalTtsCatalog.blockedCodecGraph(app, LocalTtsCatalog.directory(app, aux))

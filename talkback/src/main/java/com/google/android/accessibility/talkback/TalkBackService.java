@@ -979,6 +979,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     bootReceiver = new BootReceiver();
     ContextCompat.registerReceiver(this, bootReceiver, BootReceiver.getFilter(), RECEIVER_EXPORTED);
     super.onCreate();
+    com.google.android.accessibility.talkback.actor.gemini.VpsAiProxy.init(this);
     PerformanceHintHelper.start(this);
     BatteryUsageTracker.syncEnabledFromPreferences(this);
     batteryStateReceiver =
