@@ -2,7 +2,7 @@ name: Standalone tests
 on:
   workflow_dispatch:
   push:
-    branches: [main, beta, kich-hoat, merge/kich-hoat-into-master]
+    branches: [main]
     paths:
       - '.github/workflows/standalone-tests.yml'
       - 'meridian-spatial/test-host-cpp.sh'
@@ -13,7 +13,7 @@ on:
       - 'tools/sandfly-license-issuer/app/protocol-tests/**'
       - 'tools/report-worker/**'
   pull_request:
-    branches: [main, beta, kich-hoat, merge/kich-hoat-into-master]
+    branches: [main]
     paths:
       - '.github/workflows/standalone-tests.yml'
       - 'meridian-spatial/test-host-cpp.sh'

@@ -405,10 +405,25 @@ def write_proof(directory, key, validator, platform_hash, surface, seeds, result
 
 
 def fetch(url, path):
+    import time
+    import urllib.error
     request = urllib.request.Request(url, headers={"User-Agent": "Meridian-Compatibility-CI"})
-    with urllib.request.urlopen(request, timeout=120) as response, path.open("wb") as output:
-        while chunk := response.read(1024 * 1024):
-            output.write(chunk)
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(request, timeout=120) as response, path.open("wb") as output:
+                while chunk := response.read(1024 * 1024):
+                    output.write(chunk)
+            return
+        except urllib.error.HTTPError as err:
+            if err.code in (404, 429, 500, 502, 503, 504) and attempt < 2:
+                time.sleep(3 * (attempt + 1))
+                continue
+            raise
+        except urllib.error.URLError:
+            if attempt < 2:
+                time.sleep(3 * (attempt + 1))
+                continue
+            raise
 
 
 def main():

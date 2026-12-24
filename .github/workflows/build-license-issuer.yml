@@ -1,7 +1,7 @@
 name: Build Meridian Admin APK
 on:
   push:
-    branches: [main, beta, kich-hoat, merge/kich-hoat-into-master]
+    branches: [main]
     paths:
       - 'tools/sandfly-license-issuer/**'
       - 'activation/**'
@@ -13,7 +13,7 @@ on:
       - 'talkback/src/test/java/com/google/android/accessibility/talkback/licensing/SupportAttachmentTest.java'
       - 'talkback/src/test/java/com/google/android/accessibility/talkback/licensing/PrivateLogFilesTest.java'
   pull_request:
-    branches: [main, beta, kich-hoat, merge/kich-hoat-into-master]
+    branches: [main]
     paths:
       - 'tools/sandfly-license-issuer/**'
       - 'activation/**'

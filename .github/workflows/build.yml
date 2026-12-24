@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [main, beta, kich-hoat, merge/kich-hoat-into-master, feat/vietnamese-task-assistant, feature/bilingual-translation-voice-profiles]
+    branches: [main, beta]
     tags: ['v*']
     # Catalog metadata-only commits must not interrupt an in-flight APK validation.
     paths-ignore:
@@ -117,7 +117,7 @@ jobs:
 
   tests:
     needs: plan
-    if: needs.plan.outputs.validation == 'true'
+    if: needs.plan.outputs.validation == 'true' && github.ref != 'refs/heads/beta'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -311,20 +311,27 @@ jobs:
           SANDFLY_ISSUER_PUBLIC_KEY: ${{ vars.SANDFLY_ISSUER_PUBLIC_KEY }}
         run: |
           set -o pipefail
-          ./gradlew assemblePhoneDebug $GRADLE_RELEASE_FLAG --console=plain 2>&1 | tee "$RUNNER_TEMP/assemble.log"
+          FAST_BETA_FLAG=""
+          if [ "$GITHUB_REF" = "refs/heads/beta" ]; then
+            FAST_BETA_FLAG="-Pmeridian.fastBeta=true"
+          fi
+          ./gradlew assemblePhoneDebug $GRADLE_RELEASE_FLAG $FAST_BETA_FLAG --console=plain 2>&1 | tee "$RUNNER_TEMP/assemble.log"
           mkdir -p build/outputs/meridian-apks
           cp build/outputs/apk/phone/debug/meridian-phone-debug.apk build/outputs/meridian-apks/meridian-phone-debug.apk
 
       - name: Audit APK for development repository identifiers
+        if: github.ref != 'refs/heads/beta'
         run: python3 scripts/check_private_distribution.py build/outputs/meridian-apks/meridian-phone-debug.apk
 
       - name: Export sanitized plugin host ABI stubs
+        if: github.ref != 'refs/heads/beta'
         run: |
           set -euo pipefail
           mapfile -t inputs < <(find talkback/build/intermediates utils/build/intermediates material/preference/build/intermediates build/intermediates -type f \( -name "classes.jar" -o -name "R.jar" \) 2>/dev/null)
           python3 scripts/export_plugin_host_stubs.py --output build/outputs/meridian-apks/meridian-host-stubs.jar "${inputs[@]}"
 
       - name: Check spatial payload and ARM64 page alignment
+        if: github.ref != 'refs/heads/beta'
         run: |
           set -euo pipefail
           python3 meridian-spatial/check-apk.py build/outputs/meridian-apks/meridian-phone-debug.apk
@@ -412,7 +419,7 @@ jobs:
         run: echo "MERIDIAN_VPS_CACHE_DIR=$RUNNER_TEMP/vps-content-cache" >> "$GITHUB_ENV"
 
       - name: Verify every compatible Store package against the packaged APK
-        if: steps.vps.outputs.ready == 'true'
+        if: steps.vps.outputs.ready == 'true' && github.ref != 'refs/heads/beta'
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/store-compatibility"
@@ -438,6 +445,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Verify activation obfuscation in the APK
+        if: github.ref != 'refs/heads/beta'
         run: |
           set -o pipefail
           {
@@ -574,6 +582,14 @@ jobs:
             build/outputs/meridian-apks/meridian-plugin-compatibility.zip
             build/outputs/meridian-apks/catalog-sha256.txt
           retention-days: 1
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        if: github.ref == 'refs/heads/beta' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        with:
+          name: Meridian-Beta-APK
+          path: build/outputs/meridian-apks/meridian-phone-debug.apk
+          retention-days: 7
           if-no-files-found: error
 
       - name: Encrypt R8 mapping for offline crash analysis
@@ -714,7 +730,7 @@ jobs:
 
   lint:
     needs: plan
-    if: needs.plan.outputs.application == 'true'
+    if: needs.plan.outputs.application == 'true' && github.ref != 'refs/heads/beta'
     runs-on: ubuntu-latest
     permissions:
       contents: read

@@ -76,9 +76,10 @@ android {
         // debuggable app without compiling it, which makes navigation several times slower on
         // a watch, so they are not debuggable. Debug logging in the libraries stays on.
         debug {
+            def fastBeta = project.findProperty('meridian.fastBeta')?.toString()?.toBoolean() == true
             vcsInfo.include false
             debuggable = false
-            minifyEnabled = true
+            minifyEnabled = !fastBeta
             shrinkResources = false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'meridian-activation-r8.pro'
             if (signWithSandflyKey) {
