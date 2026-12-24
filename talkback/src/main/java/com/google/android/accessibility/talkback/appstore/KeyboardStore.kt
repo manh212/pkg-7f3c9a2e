@@ -223,6 +223,7 @@ internal object KeyboardStore {
     PhoneIntegration.syncPhone(context)
     AppEnhancementIntegration.sync(context)
     MeridianAssistantIntegration.syncAssistant(context)
+    com.google.android.accessibility.talkback.taskassistant.AssistantRuntimeBridge.refresh(context)
   }
 
   fun installPlugin(context: Context, release: KeyboardCatalog.PluginRelease) {
@@ -236,20 +237,45 @@ internal object KeyboardStore {
     }
   }
 
+  private val autoReplacedOnce = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+  fun autoReplaceIncompatiblePlugin(context: Context, pluginId: String) {
+    val app = context.applicationContext
+    if (!autoReplacedOnce.add(pluginId)) return
+    executor.execute {
+      runCatching {
+        val allPlugins = KeyboardCatalog(app).fetchAll(includeIncompatible = false)
+        val release = allPlugins[pluginId] ?: return@runCatching
+        val installed = PluginManager.installedVersion(app, pluginId)
+        val runtimeBroken = pluginId == FeaturePlugins.ASSISTANT &&
+          com.google.android.accessibility.talkback.taskassistant.AssistantRuntimeBridge.available(app) == null
+        if (release.revision > installed || runtimeBroken) {
+          performInstallBlocking(app, release, allPlugins) { _, _ -> }
+          PendingPluginUpdates.completed(app, release.id, release.revision)
+          mainHandler.post {
+            MeridianAssistantIntegration.syncAssistant(app)
+            com.google.android.accessibility.talkback.taskassistant.AssistantRuntimeBridge.refresh(app)
+          }
+        }
+      }
+    }
+  }
+
   fun installPluginById(
     context: Context,
     pluginId: String,
     displayName: String,
+    forceRefresh: Boolean = false,
     onFinished: ((Boolean) -> Unit)? = null,
   ) {
     val module = KeyboardModule.values().firstOrNull { it.splitName == pluginId }
     runPlugin(context, pluginId, module, displayName, Stage.DOWNLOADING, onFinished) { app, pending ->
       var allPlugins = pending.pluginReleases
-      var release = allPlugins[pluginId]
+      var release = if (forceRefresh) null else allPlugins[pluginId]
       if (release == null) {
-        allPlugins = KeyboardCatalog(app).fetchAll(includeIncompatible = true)
+        allPlugins = KeyboardCatalog(app).fetchAll(includeIncompatible = false)
         release = allPlugins[pluginId]
-          ?: throw IOException("Không tìm thấy gói $pluginId trên máy chủ")
+          ?: throw IOException("Không tìm thấy gói tương thích cho $pluginId trên máy chủ")
       }
       performInstallBlocking(app, release, allPlugins) { stage, pct ->
         state.postValue(pending.copy(pluginReleases = allPlugins, stage = stage, progress = pct))
@@ -334,6 +360,7 @@ internal object KeyboardStore {
     PhoneIntegration.syncPhone(context)
     AppEnhancementIntegration.sync(context)
     MeridianAssistantIntegration.syncAssistant(context)
+    com.google.android.accessibility.talkback.taskassistant.AssistantRuntimeBridge.refresh(context)
     if (removed && success) {
       PluginStateCleaner.pruneUninstalled(context)
     }

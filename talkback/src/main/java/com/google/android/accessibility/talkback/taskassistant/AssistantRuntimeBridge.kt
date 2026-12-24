@@ -22,18 +22,27 @@ object AssistantRuntimeBridge {
   private const val ENTRY = "com.google.android.accessibility.talkback.plugins.runtime.AssistantRuntime"
   @Volatile private var cached: AssistantRuntimeContract? = null
   @Volatile private var loadFailure: Throwable? = null
+  @Volatile private var lastAppContext: Context? = null
 
-  @Synchronized fun refresh() {
-    cached = load()
+  @JvmStatic
+  @JvmOverloads
+  @Synchronized fun refresh(context: Context? = null) {
+    if (context != null) lastAppContext = context.applicationContext
+    cached = load(context ?: lastAppContext)
   }
 
   private fun load(context: Context? = null): AssistantRuntimeContract? = runCatching {
-    val entry = runCatching { Class.forName(ENTRY) }.onFailure { loadFailure = it }.getOrNull() ?: (context ?: TalkBackService.getInstance())?.let {
+    val resolvedContext = context?.applicationContext?.also { lastAppContext = it }
+      ?: TalkBackService.getInstance()?.applicationContext?.also { lastAppContext = it }
+      ?: lastAppContext
+    val entry = runCatching { Class.forName(ENTRY) }.onFailure { loadFailure = it }.getOrNull() ?: resolvedContext?.let {
       FeaturePlugins.load(it, FeaturePlugins.ASSISTANT, ENTRY)
     } ?: return null
     entry.getConstructor().newInstance() as AssistantRuntimeContract
   }.onFailure { loadFailure = it }.getOrNull()
 
+  @JvmStatic
+  @JvmOverloads
   fun available(context: Context? = null): AssistantRuntimeContract? = cached ?: load(context)?.also { cached = it }
   fun runtime(): AssistantRuntimeContract = available()
     ?: throw IllegalStateException("Hãy cập nhật tiện ích Trợ lý Meridian trong Kho để tiếp tục", loadFailure)

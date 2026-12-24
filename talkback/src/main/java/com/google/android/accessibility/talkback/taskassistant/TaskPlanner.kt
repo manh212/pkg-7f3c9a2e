@@ -131,12 +131,25 @@ class TaskPlanner(private val context: Context) {
       return
     }
     val gemini = provider == AiProvider.GEMINI
-    val address = if (gemini) {
-      TaskApiProtocol.geminiUrl(choice.model)
-    } else AiService.chatUrl(provider.addressOf(prefs))
-    val body = if (gemini) TaskApiProtocol.geminiRequest(prompt, choice.model, conversationOnly)
-    else JSONObject().put("model", choice.model)
-      .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
+    if (gemini && AssistantRuntimeBridge.available(context) == null) {
+      complete(Result.failure(IllegalStateException("Gói Trợ lý Meridian chưa sẵn sàng hoặc đã cũ. Hãy cập nhật Trợ lý Meridian để tiếp tục.")))
+      return
+    }
+    val address = try {
+      if (gemini) TaskApiProtocol.geminiUrl(choice.model)
+      else AiService.chatUrl(provider.addressOf(prefs))
+    } catch (e: Throwable) {
+      complete(Result.failure(IllegalStateException(e.message ?: "Không thể khởi tạo yêu cầu AI.")))
+      return
+    }
+    val body = try {
+      if (gemini) TaskApiProtocol.geminiRequest(prompt, choice.model, conversationOnly)
+      else JSONObject().put("model", choice.model)
+        .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
+    } catch (e: Throwable) {
+      complete(Result.failure(IllegalStateException(e.message ?: "Không thể tạo nội dung yêu cầu AI.")))
+      return
+    }
     if (image != null) {
       val bytes = java.io.ByteArrayOutputStream().also { image.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, it) }.toByteArray()
       val encoded = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)

@@ -165,6 +165,20 @@ class AssistantConversationActivity : Activity() {
     val previousGoal = clarificationGoal
     cancel()
     if (DeviceLicenseManager.restricted(this)) { showMessage("Meridian chưa sẵn sàng. Hãy kiểm tra giấy phép"); return }
+    if (!com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.isRuntimeReady(this)) {
+      val installed = com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.isInstalled(this)
+      showMessage(
+        if (installed) "Dữ liệu Trợ lý Meridian đã cũ. Hãy cập nhật bản mới từ máy chủ."
+        else "Trợ lý Meridian chưa được tải về máy. Hãy tải xuống để tiếp tục."
+      )
+      com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAndInstall(
+        this,
+        com.google.android.accessibility.talkback.appstore.FeaturePlugins.ASSISTANT,
+        "Trợ lý Meridian",
+        forceReplace = installed,
+      )
+      return
+    }
     AssistantBasicQueries.answer(this, goal, locked())?.let { reply ->
       if (reply.needsUnlock) {
         pendingGoal = goal

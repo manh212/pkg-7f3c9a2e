@@ -26,9 +26,10 @@ object OnDemandPluginPrompt {
     pluginId: String,
     featureTitle: String,
     onInstalled: Runnable? = null,
+    forceReplace: Boolean = false,
   ) {
     val app = context.applicationContext
-    if (PluginManager.isInstalled(app, pluginId)) {
+    if (!forceReplace && PluginManager.isInstalled(app, pluginId)) {
       onInstalled?.run()
       return
     }
@@ -46,16 +47,22 @@ object OnDemandPluginPrompt {
         }
       try {
         showing = true
+        val titleText = if (forceReplace) "Cập nhật $featureTitle" else "Tải tính năng $featureTitle"
+        val messageText =
+          if (forceReplace) {
+            "Dữ liệu $featureTitle hiện có trên máy đã cũ hoặc không còn tương thích$sizeSuffix. Bạn có muốn tải bản mới nhất từ máy chủ để thay thế ngay không?"
+          } else {
+            "Tính năng $featureTitle chưa được tải về máy$sizeSuffix. Bạn có muốn tải xuống và cài đặt ngay không?"
+          }
+        val positiveText = if (forceReplace) "Cập nhật ngay" else "Tải xuống"
         val dialog =
           AlertDialog.Builder(context)
-            .setTitle("Tải tính năng $featureTitle")
-            .setMessage(
-              "Tính năng $featureTitle chưa được tải về máy$sizeSuffix. Bạn có muốn tải xuống và cài đặt ngay không?"
-            )
+            .setTitle(titleText)
+            .setMessage(messageText)
             .setNegativeButton("Để sau", null)
-            .setPositiveButton("Tải xuống") { _, _ ->
+            .setPositiveButton(positiveText) { _, _ ->
               Toast.makeText(app, "Đang tải $featureTitle...", Toast.LENGTH_SHORT).show()
-              KeyboardStore.installPluginById(app, pluginId, featureTitle) { ok ->
+              KeyboardStore.installPluginById(app, pluginId, featureTitle, forceRefresh = forceReplace) { ok ->
                 if (ok) {
                   Toast.makeText(app, "Đã cài xong $featureTitle.", Toast.LENGTH_SHORT).show()
                   onInstalled?.run()

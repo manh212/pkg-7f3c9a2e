@@ -230,7 +230,16 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
           announce(it.message)
           return null
         }
-        if (offline.start(goal)) return null
+        if (AssistantRuntimeBridge.available(service) == null) {
+          com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAndInstall(
+            service,
+            com.google.android.accessibility.talkback.appstore.FeaturePlugins.ASSISTANT,
+            "Trợ lý Meridian",
+            forceReplace = com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.isInstalled(service),
+          )
+          return "Gói Trợ lý Meridian đã cũ hoặc chưa tải xong. Hãy cập nhật để tiếp tục."
+        }
+        if (runCatching { offline.start(goal) }.getOrDefault(false)) return null
       }
     }
     return service.getString(R.string.task_offline_unknown)
@@ -806,11 +815,14 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     }
 
     @JvmStatic fun show(service: TalkBackService) {
-      if (!com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.isInstalled(service)) {
+      if (!com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.isRuntimeReady(service)) {
+        val installed = com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.isInstalled(service)
         com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAndInstall(
           service,
           com.google.android.accessibility.talkback.appstore.FeaturePlugins.ASSISTANT,
           "Trợ lý Meridian",
+          onInstalled = { show(service) },
+          forceReplace = installed,
         )
         return
       }

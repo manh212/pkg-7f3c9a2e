@@ -105,10 +105,19 @@ object MeridianAssistantIntegration {
       releasePlugin(app)
       cachedPlugin = null
       cachedVersion = -1
+      com.google.android.accessibility.talkback.taskassistant.AssistantRuntimeBridge.refresh(app)
       return
     }
     val version = PluginManager.installedVersion(app, PLUGIN_ID)
-    if (cachedPlugin != null && cachedVersion == version) return
+    if (cachedPlugin != null && cachedVersion == version) {
+      if (com.google.android.accessibility.talkback.taskassistant.AssistantRuntimeBridge.available(app) == null) {
+        com.google.android.accessibility.talkback.taskassistant.AssistantRuntimeBridge.refresh(app)
+      }
+      if (com.google.android.accessibility.talkback.taskassistant.AssistantRuntimeBridge.available(app) == null) {
+        KeyboardStore.autoReplaceIncompatiblePlugin(app, PLUGIN_ID)
+      }
+      return
+    }
     releasePlugin(app)
     val entryClass =
       PluginManager.readManifest(app, PLUGIN_ID)?.entryClass?.takeIf { it.isNotBlank() }
@@ -122,6 +131,11 @@ object MeridianAssistantIntegration {
         null
       }
     cachedVersion = if (cachedPlugin != null) version else -1
+    com.google.android.accessibility.talkback.taskassistant.AssistantRuntimeBridge.refresh(app)
+    if (cachedPlugin == null ||
+        com.google.android.accessibility.talkback.taskassistant.AssistantRuntimeBridge.available(app) == null) {
+      KeyboardStore.autoReplaceIncompatiblePlugin(app, PLUGIN_ID)
+    }
   }
 
   @JvmStatic
@@ -179,19 +193,39 @@ object MeridianAssistantIntegration {
   }
 
   @JvmStatic
+  fun isRuntimeReady(context: Context): Boolean =
+    isInstalled(context) &&
+      com.google.android.accessibility.talkback.taskassistant.AssistantRuntimeBridge.available(context) != null
+
+  @JvmStatic
   fun triggerAssistant(context: Context, initialQuery: String? = null): Boolean {
     if (!MeridianReaderGate.check(context) || !AssistantAvailability.available(context)) return false
     val plugin = getPlugin(context)
-    if (plugin == null) {
-      Toast.makeText(
-          context.applicationContext,
-          "Hãy cài đặt gói Trợ lý Meridian trong Kho ứng dụng",
-          Toast.LENGTH_LONG,
-        )
-        .show()
+    val runtimeReady =
+      com.google.android.accessibility.talkback.taskassistant.AssistantRuntimeBridge.available(context) != null
+    if (plugin == null || !runtimeReady) {
+      val needsReplace = isInstalled(context)
+      OnDemandPluginPrompt.promptAndInstall(
+        context,
+        PLUGIN_ID,
+        "Trợ lý Meridian",
+        onInstalled = { triggerAssistant(context, initialQuery) },
+        forceReplace = needsReplace,
+      )
       return false
     }
-    return plugin.handleAssistantTrigger(context, initialQuery, hostCallbacks)
+    return try {
+      plugin.handleAssistantTrigger(context, initialQuery, hostCallbacks)
+    } catch (t: Throwable) {
+      LogUtils.e(TAG, t, "meridian_assistant.handleAssistantTrigger failed")
+      OnDemandPluginPrompt.promptAndInstall(
+        context,
+        PLUGIN_ID,
+        "Trợ lý Meridian",
+        forceReplace = true,
+      )
+      false
+    }
   }
 
   @JvmStatic
