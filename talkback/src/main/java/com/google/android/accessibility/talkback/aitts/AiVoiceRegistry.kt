@@ -3,6 +3,7 @@ package com.google.android.accessibility.talkback.aitts
 import android.content.Context
 import android.content.SharedPreferences
 import android.speech.tts.Voice
+import androidx.core.os.UserManagerCompat
 import vn.nghetruyen.app.audio.localtts.TurboLocalTtsBridge
 import java.io.IOException
 import java.util.Locale
@@ -74,13 +75,19 @@ object AiVoiceRegistry {
       ?: defaultVoiceId(context)
   }
 
-  fun selectedVoiceId(context: Context): String =
-    prefs(context).getString(KEY_DEFAULT_VOICE, null)
+  fun selectedVoiceId(context: Context): String {
+    if (!UserManagerCompat.isUserUnlocked(context)) {
+      return defaultVoiceId(context)
+    }
+    return runCatching { prefs(context).getString(KEY_DEFAULT_VOICE, null) }
+      .getOrNull()
       ?.takeIf { it.isNotBlank() }
       ?: defaultVoiceId(context)
+  }
 
   fun setSelectedVoiceId(context: Context, voiceId: String) {
-    prefs(context).edit().putString(KEY_DEFAULT_VOICE, voiceId).apply()
+    if (!UserManagerCompat.isUserUnlocked(context)) return
+    runCatching { prefs(context).edit().putString(KEY_DEFAULT_VOICE, voiceId).apply() }
   }
 
   @Synchronized

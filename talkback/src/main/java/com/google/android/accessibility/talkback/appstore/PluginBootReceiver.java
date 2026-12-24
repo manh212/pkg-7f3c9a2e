@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
+import androidx.core.os.UserManagerCompat;
 import com.google.android.libraries.accessibility.utils.log.LogUtils;
 import java.util.Map;
 
@@ -21,24 +22,40 @@ public final class PluginBootReceiver extends BroadcastReceiver {
   static boolean register(
       @NonNull Context context, @NonNull String pluginId, @NonNull String targetClass) {
     if (pluginId.isEmpty() || targetClass.isEmpty()) return false;
-    SharedPreferences prefs =
-        context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-    prefs.edit().putString(pluginId, targetClass).apply();
-    return true;
+    Context app = context.getApplicationContext();
+    if (!UserManagerCompat.isUserUnlocked(app)) return false;
+    try {
+      SharedPreferences prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+      prefs.edit().putString(pluginId, targetClass).apply();
+      return true;
+    } catch (IllegalStateException ignored) {
+      return false;
+    }
   }
 
   static void unregister(@NonNull Context context, @NonNull String pluginId) {
     if (pluginId.isEmpty()) return;
-    SharedPreferences prefs =
-        context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-    prefs.edit().remove(pluginId).apply();
+    Context app = context.getApplicationContext();
+    if (!UserManagerCompat.isUserUnlocked(app)) return;
+    try {
+      SharedPreferences prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+      prefs.edit().remove(pluginId).apply();
+    } catch (IllegalStateException ignored) {
+      // Credential-encrypted storage unavailable during Direct Boot.
+    }
   }
 
   @Override
   public void onReceive(Context context, Intent intent) {
     if (context == null || intent == null) return;
     Context app = context.getApplicationContext();
-    SharedPreferences prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    if (!UserManagerCompat.isUserUnlocked(app)) return;
+    SharedPreferences prefs;
+    try {
+      prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    } catch (IllegalStateException ignored) {
+      return;
+    }
     Map<String, ?> entries = prefs.getAll();
     if (entries == null || entries.isEmpty()) return;
     for (Map.Entry<String, ?> entry : entries.entrySet()) {

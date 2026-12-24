@@ -26,14 +26,20 @@ internal object VnspeakIntegration {
   fun voiceId(name: String?): String? =
     name?.takeIf { it.startsWith(VOICE_PREFIX) }?.removePrefix(VOICE_PREFIX)?.takeIf(voices::containsKey)
 
-  fun selectedVoice(context: Context): String =
-    context.getSharedPreferences("vnspeak_voice", Context.MODE_PRIVATE)
-      .getString("voice", null)?.takeIf(voices::containsKey) ?: voices.keys.first()
+  fun selectedVoice(context: Context): String {
+    if (!UserManagerCompat.isUserUnlocked(context)) return voices.keys.first()
+    return runCatching {
+      context.getSharedPreferences("vnspeak_voice", Context.MODE_PRIVATE)
+        .getString("voice", null)
+    }.getOrNull()?.takeIf(voices::containsKey) ?: voices.keys.first()
+  }
 
   fun selectVoice(context: Context, id: String) {
-    if (id in voices) {
-      context.getSharedPreferences("vnspeak_voice", Context.MODE_PRIVATE)
-        .edit().putString("voice", id).apply()
+    if (id in voices && UserManagerCompat.isUserUnlocked(context)) {
+      runCatching {
+        context.getSharedPreferences("vnspeak_voice", Context.MODE_PRIVATE)
+          .edit().putString("voice", id).apply()
+      }
     }
   }
 

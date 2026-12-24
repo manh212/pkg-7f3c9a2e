@@ -2,6 +2,7 @@ package com.google.android.accessibility.talkback.keyboardecho;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import androidx.core.os.UserManagerCompat;
 import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.utils.SharedPreferencesUtils;
 import com.google.android.accessibility.utils.input.TextEventFilter;
@@ -18,8 +19,16 @@ public final class BrailleKeyboardEchoSettings {
           prefs, context.getResources(), R.string.pref_echo_braille_keyboard_key,
           R.string.pref_keyboard_echo_default);
     }
-    int legacy = context.getSharedPreferences("BraillePhoneBreakthroughV2Prefs", Context.MODE_PRIVATE)
-        .getInt("echo_mode", 0);
+    if (!UserManagerCompat.isUserUnlocked(context)) {
+      return TextEventFilter.PREF_ECHO_CHARACTERS_AND_WORDS;
+    }
+    int legacy;
+    try {
+      legacy = context.getSharedPreferences("BraillePhoneBreakthroughV2Prefs", Context.MODE_PRIVATE)
+          .getInt("echo_mode", 0);
+    } catch (IllegalStateException ignored) {
+      return TextEventFilter.PREF_ECHO_CHARACTERS_AND_WORDS;
+    }
     return switch (legacy) {
       case 1 -> TextEventFilter.PREF_ECHO_CHARACTERS;
       case 2 -> TextEventFilter.PREF_ECHO_WORDS;

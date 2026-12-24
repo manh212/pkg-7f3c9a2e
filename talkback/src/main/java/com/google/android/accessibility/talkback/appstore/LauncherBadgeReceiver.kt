@@ -6,14 +6,18 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
 import android.os.Bundle
+import androidx.core.os.UserManagerCompat
 
 class LauncherBadgeReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
+    if (!UserManagerCompat.isUserUnlocked(context)) return
     val (pkg, count) = parse(intent) ?: return
     if (pkg == context.packageName) return
     if (runCatching { context.packageManager.getApplicationInfo(pkg, 0) }.isFailure) return
-    context.getSharedPreferences(STORE, Context.MODE_PRIVATE).edit()
-      .putInt("count:$pkg", count).putLong("time:$pkg", System.currentTimeMillis()).apply()
+    runCatching {
+      context.getSharedPreferences(STORE, Context.MODE_PRIVATE).edit()
+        .putInt("count:$pkg", count).putLong("time:$pkg", System.currentTimeMillis()).apply()
+    }
     notifyLauncher(context)
   }
 
@@ -31,8 +35,11 @@ class LauncherBadgeReceiver : BroadcastReceiver() {
     }
 
     @JvmStatic fun notificationChanged(context: Context, pkg: String) {
-      context.getSharedPreferences(STORE, Context.MODE_PRIVATE).edit()
-        .putLong("notice:$pkg", System.currentTimeMillis()).apply()
+      if (!UserManagerCompat.isUserUnlocked(context)) return
+      runCatching {
+        context.getSharedPreferences(STORE, Context.MODE_PRIVATE).edit()
+          .putLong("notice:$pkg", System.currentTimeMillis()).apply()
+      }
     }
 
     @JvmStatic @Synchronized fun register(context: Context) {
@@ -69,7 +76,8 @@ class LauncherBadgeReceiver : BroadcastReceiver() {
     }
 
     internal fun snapshot(context: Context, now: Long = System.currentTimeMillis()): Bundle {
-      val prefs = context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
+      if (!UserManagerCompat.isUserUnlocked(context)) return Bundle()
+      val prefs = runCatching { context.getSharedPreferences(STORE, Context.MODE_PRIVATE) }.getOrNull() ?: return Bundle()
       val counts = Bundle()
       val times = Bundle()
       val noticeTimes = Bundle()

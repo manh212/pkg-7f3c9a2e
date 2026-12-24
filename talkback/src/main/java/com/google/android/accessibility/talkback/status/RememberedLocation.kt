@@ -3,6 +3,7 @@ package com.google.android.accessibility.talkback.status
 import android.content.Context
 import android.content.SharedPreferences
 import android.location.Location
+import androidx.core.os.UserManagerCompat
 
 internal object RememberedLocation {
   const val PREFS = "meridian_launcher"
@@ -19,7 +20,8 @@ internal object RememberedLocation {
   }
 
   fun read(context: Context, now: Long = System.currentTimeMillis()): Fix? {
-    val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    if (!UserManagerCompat.isUserUnlocked(context)) return null
+    val prefs = runCatching { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }.getOrNull() ?: return null
     return synchronized(prefs) { read(prefs, now) }
   }
 
@@ -39,7 +41,8 @@ internal object RememberedLocation {
     val timestamp = location.time.takeIf { it in 1..now } ?: return null
     val fix = Fix(location.latitude, location.longitude, "", timestamp, verifiedSample = true)
     if (!fix.valid(now)) return null
-    val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    if (!UserManagerCompat.isUserUnlocked(context)) return null
+    val prefs = runCatching { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }.getOrNull() ?: return null
     return synchronized(prefs) {
       val previous = read(prefs, now)
       if (previous?.verifiedSample == true && previous.timestamp >= timestamp) return previous
