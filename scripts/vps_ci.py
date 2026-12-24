@@ -15,7 +15,7 @@ from urllib.request import Request, build_opener, HTTPRedirectHandler, HTTPSHand
 from zipfile import ZipFile, ZIP_STORED
 
 BASE = "https://103.161.173.225/api/v1/publish"
-BRANCH = "refs/heads/main"
+BRANCHES = ("refs/heads/main", "refs/heads/beta")
 CERT = "7fde506fa8d1652fb21f1bc8f9fd98666f7a92187636340f4b95672d4068f3f8"
 NAME = re.compile(r"[A-Za-z0-9._-]{1,160}")
 
@@ -33,7 +33,7 @@ def digest(path):
         return hashlib.file_digest(f,"sha256").hexdigest()
 
 def ready():
-    if os.environ.get("GITHUB_REF") != BRANCH:
+    if os.environ.get("GITHUB_REF") not in BRANCHES:
         return False
     try:
         with OPENER.open(BASE+"/ready",timeout=15) as response:
@@ -63,8 +63,8 @@ def baseline():
     return ""
 
 def token():
-    if os.environ.get("GITHUB_REF")!=BRANCH:
-        raise ValueError("VPS publication requires main")
+    if os.environ.get("GITHUB_REF") not in BRANCHES:
+        raise ValueError("VPS publication requires main or beta")
     endpoint=os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"]
     if urlsplit(endpoint).scheme!="https":
         raise ValueError("OIDC issuer endpoint")
@@ -195,6 +195,12 @@ def already_published(doc):
             return bool(host and host["source_commit"]==doc["source_commit"]
                         and host["version"]==doc["version"] and host["api"]==doc["host_api"]
                         and host["apk_sha256"]==apk["sha256"])
+        if doc["role"]=="host_beta":
+            beta=read_json("/state").get("host_beta")
+            apk=next(f for f in doc["files"] if f["name"]=="meridian-beta.apk")
+            return bool(beta and beta["source_commit"]==doc["source_commit"]
+                        and beta["version"]==doc["version"] and beta["api"]==doc["host_api"]
+                        and beta["apk_sha256"]==apk["sha256"])
         catalog=read_json("/catalog")["plugins"]
         return all(catalog.get(pid)==entry for pid,entry in doc["plugins"].items())
     except (OSError,ValueError,KeyError,StopIteration):
@@ -257,6 +263,9 @@ def publish_host(directory,version):
     batch("host",files,{"version":version,"host_api":int(contract["host_api"]),
                       "apk_certificate_sha256":CERT,"catalog_sha256":(directory/"catalog-sha256.txt").read_text().strip()})
 
+def publish_host_beta(apk,version,host_api):
+    batch("host_beta",{"meridian-beta.apk":apk},{"version":version,"host_api":host_api,"apk_certificate_sha256":CERT})
+
 def publish_data(catalog,report,packages):
     if not packages:
         print("No changed packages.")
@@ -281,6 +290,7 @@ def main():
     cs=sub.add_parser("catalog-snapshot");cs.add_argument("directory",type=Path)
     g=sub.add_parser("catalog-packages");g.add_argument("directory",type=Path);g.add_argument("host_api",type=int)
     h=sub.add_parser("host");h.add_argument("directory",type=Path);h.add_argument("version",type=int)
+    hb=sub.add_parser("host-beta");hb.add_argument("apk",type=Path);hb.add_argument("version",type=int);hb.add_argument("host_api",type=int)
     d=sub.add_parser("data");d.add_argument("catalog",type=Path);d.add_argument("report",type=Path);d.add_argument("packages",type=Path,nargs="*")
     a=p.parse_args()
     try:
@@ -290,6 +300,7 @@ def main():
         elif a.action=="catalog-snapshot": catalog_snapshot(a.directory)
         elif a.action=="catalog-packages": catalog_packages(a.directory,a.host_api)
         elif a.action=="host": publish_host(a.directory,a.version)
+        elif a.action=="host-beta": publish_host_beta(a.apk,a.version,a.host_api)
         elif a.action=="data": publish_data(a.catalog,a.report,a.packages)
     except HTTPError as error:
         raise SystemExit(f"VPS rejected request: HTTP {error.code}") from None

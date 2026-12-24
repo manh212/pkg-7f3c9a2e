@@ -183,21 +183,76 @@ object Updater {
     serviceContext = null
   }
 
+  private const val PREF_VERIFIED_DEVELOPER = "meridian_verified_developer"
+
   /** Sets up the "Check for updates" preference in the updates settings screen. */
   @JvmStatic
   fun setUpPreferences(fragment: PreferenceFragmentCompat) {
     val preference =
       fragment.findPreference<Preference>(fragment.getString(R.string.pref_check_for_updates_key))
-        ?: return
-    preference.summary =
-      fragment.getString(
-        R.string.summary_pref_check_for_updates_version,
-        BuildConfig.MERIDIAN_VERSION,
-        BuildConfig.COMMIT_COUNT,
-      )
-    preference.setOnPreferenceClickListener {
-      fragment.activity?.let { checkManually(it) }
-      true
+    if (preference != null) {
+      preference.summary =
+        fragment.getString(
+          R.string.summary_pref_check_for_updates_version,
+          BuildConfig.MERIDIAN_VERSION,
+          BuildConfig.COMMIT_COUNT,
+        )
+      preference.setOnPreferenceClickListener {
+        fragment.activity?.let { checkManually(it) }
+        true
+      }
+    }
+    val devPreference =
+      fragment.findPreference<Preference>(fragment.getString(R.string.pref_dev_builds_key))
+    val ctx = fragment.context?.applicationContext
+    if (devPreference != null && ctx != null) {
+      val cachedDev = isVerifiedDeveloper(ctx)
+      devPreference.isVisible = cachedDev
+      if (!cachedDev && devPreference is androidx.preference.TwoStatePreference) {
+        devPreference.isChecked = false
+      }
+      executor.execute {
+        val isDev = refreshVerifiedDeveloper(ctx)
+        mainHandler.post {
+          if (fragment.isAdded) {
+            if (!isDev && devPreference is androidx.preference.TwoStatePreference) {
+              devPreference.isChecked = false
+            }
+            devPreference.isVisible = isDev
+          }
+        }
+      }
+    }
+  }
+
+  private fun isVerifiedDeveloper(context: Context): Boolean =
+    SharedPreferencesUtils.getSharedPreferences(context).getBoolean(PREF_VERIFIED_DEVELOPER, false)
+
+  private fun isDevBuildsPrefRawEnabled(context: Context): Boolean =
+    SharedPreferencesUtils.getBooleanPref(
+      SharedPreferencesUtils.getSharedPreferences(context),
+      context.resources,
+      R.string.pref_dev_builds_key,
+      R.bool.pref_dev_builds_default,
+    )
+
+  private fun refreshVerifiedDeveloper(context: Context): Boolean {
+    val prefs = SharedPreferencesUtils.getSharedPreferences(context)
+    return try {
+      val me =
+        com.google.android.accessibility.talkback.licensing.ResellerPanelActivity.fetchMyRole(context)
+      val isDev =
+        me != null &&
+          (me.optBoolean("is_developer", false) ||
+            "developer".equals(me.optString("role", ""), ignoreCase = true))
+      val editor = prefs.edit().putBoolean(PREF_VERIFIED_DEVELOPER, isDev)
+      if (!isDev) {
+        editor.putBoolean(context.getString(R.string.pref_dev_builds_key), false)
+      }
+      editor.apply()
+      isDev
+    } catch (_: Throwable) {
+      isVerifiedDeveloper(context)
     }
   }
 
@@ -212,14 +267,12 @@ object Updater {
   /** Returns true if development builds are offered as well as stable releases. */
   @JvmStatic
   fun isDevBuildsEnabled(context: Context): Boolean =
-    SharedPreferencesUtils.getBooleanPref(
-      SharedPreferencesUtils.getSharedPreferences(context),
-      context.resources,
-      R.string.pref_dev_builds_key,
-      R.bool.pref_dev_builds_default,
-    )
+    isVerifiedDeveloper(context) && isDevBuildsPrefRawEnabled(context)
 
   private fun checkAll(context: Context): AvailableUpdates {
+    if (isDevBuildsPrefRawEnabled(context)) {
+      refreshVerifiedDeveloper(context)
+    }
     val appResult = runCatching { UpdateChecker.check(context) }
     val storeResult = runCatching { KeyboardStore.fetchAvailableUpdates(context) }
     if (appResult.isFailure && storeResult.getOrDefault(emptyList()).isEmpty() ||
@@ -797,11 +850,16 @@ object Updater {
     val file = File(directory, APK_FILE_NAME)
     val fast = if (FormFactorUtils.isAndroidWear()) FastNetwork.request(context) else null
     try {
+      val isBeta = VpsDistribution.isBetaApkUrl(url)
       val version = VpsDistribution.selectedVersion(url) ?: throw IOException("Phiên bản cập nhật không hợp lệ.")
-      val manifest = VpsDistribution.update(fast?.network)
+      val manifest = if (isBeta) VpsDistribution.betaUpdate(context, fast?.network) else VpsDistribution.update(fast?.network)
       if (manifest.getInt("version") != version) throw IOException("Bản cập nhật đã thay đổi. Hãy kiểm tra lại.")
-      val expected = VpsDistribution.artifact(manifest, "meridian.apk")
-      val connection = VpsDistribution.connection(VpsDistribution.fileUrl(expected.name), fast?.network)
+      val expected = VpsDistribution.artifact(manifest, if (isBeta) "meridian-beta.apk" else "meridian.apk")
+      val connection = if (isBeta) {
+        VpsDistribution.authorizedFileConnection(context, VpsDistribution.fileUrl(expected.name), fast?.network)
+      } else {
+        VpsDistribution.connection(VpsDistribution.fileUrl(expected.name), fast?.network)
+      }
       try {
         val code = connection.responseCode
         if (code != HttpURLConnection.HTTP_OK) {

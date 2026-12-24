@@ -49,7 +49,7 @@ public final class ResellerPanelActivity extends Activity {
   private boolean destroyed;
 
   /** Fetches the authenticated account's server-verified role record (/api/v1/roles/me). */
-  static JSONObject fetchMyRole(Context context) throws Exception {
+  public static JSONObject fetchMyRole(Context context) throws Exception {
     return requestJson(context.getApplicationContext(), "GET", "/api/v1/roles/me", null);
   }
 

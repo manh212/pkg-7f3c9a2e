@@ -24,6 +24,7 @@ object VpsDistribution {
   private val filePattern = Regex("[A-Za-z0-9._-]{1,160}")
   private val hashPattern = Regex("[a-f0-9]{64}")
   private val apkSelection = Regex(Regex.escape(ROOT) + "/file/meridian\\.apk#([1-9][0-9]{0,9})")
+  private val betaApkSelection = Regex(Regex.escape(ROOT) + "/file/meridian-beta\\.apk#([1-9][0-9]{0,9})")
 
   data class Artifact(val name: String, val size: Long, val sha256: String)
   class AccessDenied : IOException("Tài khoản chưa có quyền tải.")
@@ -38,7 +39,15 @@ object VpsDistribution {
     return fileUrl("meridian.apk") + "#$version"
   }
 
-  fun selectedVersion(url: String): Int? = apkSelection.matchEntire(url)?.groupValues?.get(1)?.toIntOrNull()
+  fun selectedBetaApk(version: Int): String {
+    require(version > 0)
+    return fileUrl("meridian-beta.apk") + "#$version"
+  }
+
+  fun isBetaApkUrl(url: String): Boolean = betaApkSelection.matches(url)
+
+  fun selectedVersion(url: String): Int? =
+    (apkSelection.matchEntire(url) ?: betaApkSelection.matchEntire(url))?.groupValues?.get(1)?.toIntOrNull()
 
   fun verifyEnvelope(envelope: String, publicKey: ByteArray = pinnedKey): JSONObject {
     val doc = JSONObject(envelope)
@@ -126,7 +135,7 @@ object VpsDistribution {
   }
 
   fun connection(url: String, network: Network? = null, token: String? = null): HttpURLConnection {
-    val valid = url == "$ROOT/update" || url == "$ROOT/catalog" ||
+    val valid = url == "$ROOT/update" || url == "$ROOT/update/beta" || url == "$ROOT/catalog" ||
       (url.startsWith("$ROOT/file/") && runCatching { fileUrl(url.removePrefix("$ROOT/file/")) == url }.getOrDefault(false))
     if (!valid) throw IOException("Nguồn tải không hợp lệ.")
     val target = URL(url)
@@ -141,10 +150,20 @@ object VpsDistribution {
     return connection
   }
 
-  fun authorizedFileConnection(context: Context, url: String): HttpURLConnection =
-    connection(url, token = AccountSession.distributionBearer(context))
+  @JvmOverloads
+  fun authorizedFileConnection(context: Context, url: String, network: Network? = null): HttpURLConnection =
+    connection(url, network = network, token = AccountSession.distributionBearer(context))
 
   fun update(network: Network? = null): JSONObject = fetch("$ROOT/update", null, network)
+
+  fun betaUpdate(context: Context, network: Network? = null): JSONObject {
+    val token = try {
+      AccountSession.distributionBearer(context)
+    } catch (_: AccountSession.DownloadPermissionDenied) {
+      throw AccessDenied()
+    }
+    return fetch("$ROOT/update/beta", token, network)
+  }
 
   fun catalog(context: Context): JSONObject {
     val token = try {

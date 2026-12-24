@@ -38,7 +38,18 @@ object UpdateChecker {
   fun check(context: Context): UpdateInfo? {
     if (FormFactorUtils.isAndroidWear()) throw IOException("Máy chủ chưa có bản cập nhật dành cho đồng hồ.")
     val currentVersion = context.packageManager.getPackageInfo(context.packageName, 0).versionCode
-    return parseUpdate(VpsDistribution.update(), currentVersion, context.packageName == AppIdMove.OLD_PACKAGE)
+    val move = context.packageName == AppIdMove.OLD_PACKAGE
+    if (Updater.isDevBuildsEnabled(context)) {
+      val betaPayload = runCatching { VpsDistribution.betaUpdate(context) }.getOrNull()
+      val betaUpdate = betaPayload?.let { runCatching { parseBetaUpdate(it, currentVersion, move) }.getOrNull() }
+      val stableUpdate = runCatching { parseUpdate(VpsDistribution.update(), currentVersion, move) }.getOrNull()
+      if (betaUpdate != null && (stableUpdate == null || betaUpdate.build >= stableUpdate.build)) {
+        return betaUpdate
+      }
+      if (stableUpdate != null) return stableUpdate
+      if (betaPayload != null) return null
+    }
+    return parseUpdate(VpsDistribution.update(), currentVersion, move)
   }
 
   @VisibleForTesting
@@ -48,6 +59,15 @@ object UpdateChecker {
     VpsDistribution.artifact(payload, "meridian.apk")
     if (!move && version <= currentVersion) return null
     return UpdateInfo(version - VERSION_BASE, VpsDistribution.selectedApk(version), emptyList(), move)
+  }
+
+  @VisibleForTesting
+  internal fun parseBetaUpdate(payload: JSONObject, currentVersion: Int, move: Boolean = false): UpdateInfo? {
+    val version = payload.getInt("version")
+    if (version <= VERSION_BASE) throw IOException("Phiên bản cập nhật không hợp lệ.")
+    VpsDistribution.artifact(payload, "meridian-beta.apk")
+    if (!move && version <= currentVersion) return null
+    return UpdateInfo(version - VERSION_BASE, VpsDistribution.selectedBetaApk(version), emptyList(), move)
   }
 
   internal fun isDataAsset(url: String): Boolean = VpsDistribution.selectedVersion(url) != null

@@ -592,6 +592,17 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+      - name: Publish beta APK to developer channel on VPS
+        if: github.ref == 'refs/heads/beta' && steps.vps.outputs.ready == 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          apk="build/outputs/meridian-apks/meridian-phone-debug.apk"
+          aapt=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -n 1)
+          version=$("$aapt" dump badging "$apk" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
+          host_api=$(python3 -c 'import re; from pathlib import Path; print(re.search(r"HOST_API_VERSION = (\d+)", Path("talkback/src/main/java/com/google/android/accessibility/talkback/appstore/PluginManager.kt").read_text()).group(1))')
+          python3 scripts/vps_ci.py host-beta "$apk" "$version" "$host_api"
+
       - name: Encrypt R8 mapping for offline crash analysis
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.R8_MAPPING_PUBLIC_KEY_B64 != ''
         env:
