@@ -182,59 +182,9 @@
             android:title="@string/granularity_web_button"/>
         <com.google.android.accessibility.material.preference.AccessibilitySuiteCheckBoxPreference
             android:layout="@layout/listitem_2texts"
-            android:defaultValue="@bool/pref_selector_granularity_checkboxes_default"
-            android:key="@string/pref_selector_granularity_checkboxes_key"
-            android:title="@string/granularity_web_checkbox"/>
-        <com.google.android.accessibility.material.preference.AccessibilitySuiteCheckBoxPreference
-            android:layout="@layout/listitem_2texts"
             android:defaultValue="@bool/pref_selector_granularity_editfields_default"
             android:key="@string/pref_selector_granularity_editfields_key"
             android:title="@string/granularity_web_editfield"/>
-        <com.google.android.accessibility.material.preference.AccessibilitySuiteCheckBoxPreference
-            android:layout="@layout/listitem_2texts"
-            android:defaultValue="@bool/pref_selector_granularity_focusables_default"
-            android:key="@string/pref_selector_granularity_focusables_key"
-            android:title="@string/granularity_web_focusable"/>
-        <com.google.android.accessibility.material.preference.AccessibilitySuiteCheckBoxPreference
-            android:layout="@layout/listitem_2texts"
-            android:defaultValue="@bool/pref_selector_granularity_h1_default"
-            android:key="@string/pref_selector_granularity_h1_key"
-            android:title="@string/granularity_web_h1"/>
-        <com.google.android.accessibility.material.preference.AccessibilitySuiteCheckBoxPreference
-            android:layout="@layout/listitem_2texts"
-            android:defaultValue="@bool/pref_selector_granularity_h2_default"
-            android:key="@string/pref_selector_granularity_h2_key"
-            android:title="@string/granularity_web_h2"/>
-        <com.google.android.accessibility.material.preference.AccessibilitySuiteCheckBoxPreference
-            android:layout="@layout/listitem_2texts"
-            android:defaultValue="@bool/pref_selector_granularity_h3_default"
-            android:key="@string/pref_selector_granularity_h3_key"
-            android:title="@string/granularity_web_h3"/>
-        <com.google.android.accessibility.material.preference.AccessibilitySuiteCheckBoxPreference
-            android:layout="@layout/listitem_2texts"
-            android:defaultValue="@bool/pref_selector_granularity_h4_default"
-            android:key="@string/pref_selector_granularity_h4_key"
-            android:title="@string/granularity_web_h4"/>
-        <com.google.android.accessibility.material.preference.AccessibilitySuiteCheckBoxPreference
-            android:layout="@layout/listitem_2texts"
-            android:defaultValue="@bool/pref_selector_granularity_h5_default"
-            android:key="@string/pref_selector_granularity_h5_key"
-            android:title="@string/granularity_web_h5"/>
-        <com.google.android.accessibility.material.preference.AccessibilitySuiteCheckBoxPreference
-            android:layout="@layout/listitem_2texts"
-            android:defaultValue="@bool/pref_selector_granularity_h6_default"
-            android:key="@string/pref_selector_granularity_h6_key"
-            android:title="@string/granularity_web_h6"/>
-        <com.google.android.accessibility.material.preference.AccessibilitySuiteCheckBoxPreference
-            android:layout="@layout/listitem_2texts"
-            android:defaultValue="@bool/pref_selector_granularity_graphics_default"
-            android:key="@string/pref_selector_granularity_graphics_key"
-            android:title="@string/granularity_web_graphic"/>
-        <com.google.android.accessibility.material.preference.AccessibilitySuiteCheckBoxPreference
-            android:layout="@layout/listitem_2texts"
-            android:defaultValue="@bool/pref_selector_granularity_lists_default"
-            android:key="@string/pref_selector_granularity_lists_key"
-            android:title="@string/granularity_web_list"/>
         <com.google.android.accessibility.material.preference.AccessibilitySuiteCheckBoxPreference
             android:layout="@layout/listitem_2texts"
             android:defaultValue="@bool/pref_selector_granularity_listitems_default"
@@ -245,26 +195,6 @@
             android:defaultValue="@bool/pref_selector_granularity_tables_default"
             android:key="@string/pref_selector_granularity_tables_key"
             android:title="@string/granularity_web_table"/>
-        <com.google.android.accessibility.material.preference.AccessibilitySuiteCheckBoxPreference
-            android:layout="@layout/listitem_2texts"
-            android:defaultValue="@bool/pref_selector_granularity_comboboxes_default"
-            android:key="@string/pref_selector_granularity_comboboxes_key"
-            android:title="@string/granularity_web_combobox"/>
-        <com.google.android.accessibility.material.preference.AccessibilitySuiteCheckBoxPreference
-            android:layout="@layout/listitem_2texts"
-            android:defaultValue="@bool/pref_selector_granularity_visited_links_default"
-            android:key="@string/pref_selector_granularity_visited_links_key"
-            android:title="@string/granularity_web_visited_link"/>
-        <com.google.android.accessibility.material.preference.AccessibilitySuiteCheckBoxPreference
-            android:layout="@layout/listitem_2texts"
-            android:defaultValue="@bool/pref_selector_granularity_unvisited_links_default"
-            android:key="@string/pref_selector_granularity_unvisited_links_key"
-            android:title="@string/granularity_web_unvisited_link"/>
-        <com.google.android.accessibility.material.preference.AccessibilitySuiteCheckBoxPreference
-            android:layout="@layout/listitem_2texts"
-            android:defaultValue="@bool/pref_selector_granularity_radios_default"
-            android:key="@string/pref_selector_granularity_radios_key"
-            android:title="@string/granularity_web_radio"/>
     </com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory>
     <com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory
         android:key="@string/pref_show_selector_menu_special_features_category_key"
@@ -325,11 +255,6 @@
             android:defaultValue="@bool/pref_selector_auto_translation_default"
             android:key="@string/pref_selector_auto_translation_key"
             android:title="@string/title_pref_translation_auto"/>
-        <com.google.android.accessibility.material.preference.AccessibilitySuiteCheckBoxPreference
-            android:layout="@layout/listitem_2texts"
-            android:defaultValue="@bool/pref_selector_brightness_default"
-            android:key="@string/pref_selector_change_brightness_key"
-            android:title="@string/title_pref_brightness"/>
         <com.google.android.accessibility.material.preference.AccessibilitySuiteCheckBoxPreference
             android:layout="@layout/listitem_2texts"
             android:defaultValue="@bool/pref_selector_lift_to_activate_default"
