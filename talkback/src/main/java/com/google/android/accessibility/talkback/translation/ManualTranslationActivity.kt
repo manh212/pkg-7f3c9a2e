@@ -329,7 +329,7 @@ class ManualTranslationActivity : AppCompatActivity() {
         return
       }
 
-      val chosenSvc = TranslationSettings.manualService(prefs) ?: TranslationSettings.service(prefs, OnDeviceTranslations.get() != null)
+      val chosenSvc = TranslationSettings.service(prefs, OnDeviceTranslations.get() != null)
       if (chosenSvc == TranslationService.ON_DEVICE && OnDeviceTranslations.get() == null) {
         finishRequest()
         com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAndInstall(

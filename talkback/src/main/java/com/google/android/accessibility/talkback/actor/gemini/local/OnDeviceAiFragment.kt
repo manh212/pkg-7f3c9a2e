@@ -29,7 +29,6 @@ import androidx.preference.CheckBoxPreference
 import androidx.preference.Preference
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.appstore.FeaturePlugins
-import com.google.android.accessibility.talkback.appstore.FeaturePlugins
 import com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt
 import com.google.android.accessibility.talkback.appstore.PluginManager
 import com.google.android.accessibility.talkback.actor.gemini.local.LocalModelManager.State

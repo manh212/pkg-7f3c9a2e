@@ -87,7 +87,7 @@ class TranslateCommand(private val context: Context, private val speaker: Speech
         TranslationSettings.source(prefs)?.let { add(it) }
         add(TranslationSettings.target(prefs))
       }.distinct()
-      models.getDownloaded { downloaded ->
+      models.downloaded { downloaded ->
         val missing = wanted.filter { it !in downloaded }
         if (missing.isNotEmpty()) {
           com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAction(
