@@ -89,12 +89,12 @@ public class TalkBackApplication extends Application {
       runOptionalStep("applyEventProcessingLevelResetIfNeeded", () -> SettingsBackup.applyEventProcessingLevelResetIfNeeded(this));
       runOptionalStep("applyUsageHintsResetIfNeeded", () -> SettingsBackup.applyUsageHintsResetIfNeeded(this));
       runOptionalStep("applySmallAudioBufferResetIfNeeded", () -> SettingsBackup.applySmallAudioBufferResetIfNeeded(this));
-      DeviceLicenseManager.prepareDirectBoot(this);
-      PrefsSelfHeal.healIfVersionChanged(this);
+      runOptionalStep("prepareDirectBoot", () -> DeviceLicenseManager.prepareDirectBoot(this));
+      runOptionalStep("prefsSelfHeal", () -> PrefsSelfHeal.healIfVersionChanged(this));
     }
 
-    DiagnosticCredentialPrefs.install(this);
-    AiTtsEngine.register(this);
+    runOptionalStep("diagnosticCredentialPrefs", () -> DiagnosticCredentialPrefs.install(this));
+    runOptionalStep("registerAiTts", () -> AiTtsEngine.register(this));
     FormFactorUtils.initialize(this);
     PackageNameProvider.initialize(this);
     TrainingActivityInterfaceInjector.initialize(

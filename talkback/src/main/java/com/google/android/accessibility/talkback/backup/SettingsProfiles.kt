@@ -134,8 +134,10 @@ object SettingsProfiles {
     val app = context.applicationContext
     appContext = app
     executor.execute {
-      finishEditingNow(app)
-      applyNow(app, force = true)
+      runCatching {
+        finishEditingNow(app)
+        applyNow(app, force = true)
+      }
     }
   }
 

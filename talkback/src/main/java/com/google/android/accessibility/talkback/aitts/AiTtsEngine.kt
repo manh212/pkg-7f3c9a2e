@@ -14,6 +14,7 @@ import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
 import android.speech.tts.Voice
+import androidx.core.os.UserManagerCompat
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.utils.LatencyExperiments
 import com.google.android.accessibility.utils.SharedPreferencesUtils
@@ -273,6 +274,7 @@ object AiTtsEngine : InternalAiTts.Provider {
   }
 
   private fun prewarmAsync(app: Context) {
+    if (!UserManagerCompat.isUserUnlocked(app)) return
     val version = warmVersion.incrementAndGet()
     val trace = AiVoiceTrace.start("prewarm")
     trace?.mark("queued", "version=$version")
@@ -303,12 +305,14 @@ object AiTtsEngine : InternalAiTts.Provider {
     context.getString(R.string.ai_tts_engine_name)
 
   override fun getVoices(context: Context): List<Voice> =
-    AiVoiceRegistry.toAndroidVoices(context)
+    if (!UserManagerCompat.isUserUnlocked(context)) emptyList()
+    else runCatching { AiVoiceRegistry.toAndroidVoices(context) }.getOrDefault(emptyList())
 
   override fun getVoiceDisplayLabel(context: Context, voiceId: String): String =
     AiVoiceRegistry.labelFor(context, voiceId)
 
   override fun ensureTtsModelDownloading(context: Context) {
+    if (!UserManagerCompat.isUserUnlocked(context)) return
     val app = context.applicationContext
     appContext = app
     AiVoiceModels.ensureTtsDownloading(app)
@@ -318,6 +322,7 @@ object AiTtsEngine : InternalAiTts.Provider {
   }
 
   override fun ensureTtsModelDownloading(context: Context, quality: Int) {
+    if (!UserManagerCompat.isUserUnlocked(context)) return
     val app = context.applicationContext
     appContext = app
     AiVoiceModels.ensureQualityDownloading(app, quality)
@@ -330,7 +335,7 @@ object AiTtsEngine : InternalAiTts.Provider {
     com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.isLicensed(context)
 
   override fun isTtsModelReady(context: Context): Boolean =
-    isLicensed(context) && AiVoiceModels.isTtsReady(context)
+    UserManagerCompat.isUserUnlocked(context) && isLicensed(context) && AiVoiceModels.isTtsReady(context)
 
   override fun getDownloadStatusText(context: Context): String? =
     AiVoiceModels.statusText(context)

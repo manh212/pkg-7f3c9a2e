@@ -52,6 +52,7 @@ import android.speech.tts.TextToSpeech;
 import android.speech.tts.TextToSpeech.Engine;
 import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
+import androidx.core.os.UserManagerCompat;
 import android.telephony.TelephonyManager;
 import android.text.Spannable;
 import android.text.TextUtils;
@@ -1644,7 +1645,7 @@ public class FailoverTextToSpeech {
       boolean flushGlobalTtsQueue,
       EventId eventId) {
     if (InternalAiTts.isAiEngine(ttsEngine)) {
-      if (!InternalAiTts.isLicensed(context)) {
+      if (!UserManagerCompat.isUserUnlocked(context) || !InternalAiTts.isLicensed(context)) {
         String fallback = null;
         for (String candidate : installedTtsEngines) {
           if (candidate != null && !InternalAiTts.isAiEngine(candidate)) {
@@ -3521,7 +3522,7 @@ public class FailoverTextToSpeech {
 
     final int generation = ++tempTtsGeneration;
     if (InternalAiTts.isAiEngine(engine)) {
-      if (!InternalAiTts.isLicensed(context)) {
+      if (!UserManagerCompat.isUserUnlocked(context) || !InternalAiTts.isLicensed(context)) {
         String fallback = null;
         for (String candidate : installedTtsEngines) {
           if (candidate != null && !InternalAiTts.isAiEngine(candidate)) {

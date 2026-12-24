@@ -13,6 +13,7 @@
 package com.google.android.accessibility.talkback.actor.voicecommands
 
 import android.content.Context
+import com.google.android.accessibility.utils.SharedPreferencesUtils
 import android.content.res.Resources
 import androidx.annotation.StringRes
 import androidx.preference.PreferenceManager
@@ -475,7 +476,7 @@ object VoiceCommandSpeechOverrides {
   /** All overrides, keyed by storage key. */
   fun load(context: Context): Map<String, List<String>> =
       parse(
-          PreferenceManager.getDefaultSharedPreferences(context).getString(PREF_KEY, null))
+          SharedPreferencesUtils.getSharedPreferences(context).getString(PREF_KEY, null))
 
   internal fun parse(stored: String?): Map<String, List<String>> {
     if (stored.isNullOrEmpty()) {
@@ -577,7 +578,7 @@ object VoiceCommandSpeechOverrides {
   }
 
   private fun save(context: Context, overrides: Map<String, List<String>>) {
-    PreferenceManager.getDefaultSharedPreferences(context)
+    SharedPreferencesUtils.getSharedPreferences(context)
         .edit()
         .putString(PREF_KEY, serialize(overrides))
         .apply()
