@@ -177,14 +177,12 @@ public final class SelectorGroupManager {
         String name = object.optString("name", "").trim();
         JSONArray itemArray = object.optJSONArray("items");
         ArrayList<String> items = new ArrayList<>();
-        String legacyTypoItemId = itemId(context, SelectorController.Setting.GRANULARITY_TYPO);
-        String legacyFormattingItemId = itemId(context, SelectorController.Setting.FORMATTING);
+        Set<String> removedItemIds = removedItemIds(context);
         if (itemArray != null) {
           for (int itemIndex = 0; itemIndex < itemArray.length(); itemIndex++) {
             String item = itemArray.optString(itemIndex, "");
             if (!TextUtils.isEmpty(item)
-                && !TextUtils.equals(item, legacyTypoItemId)
-                && !TextUtils.equals(item, legacyFormattingItemId)
+                && !removedItemIds.contains(item)
                 && !items.contains(item)) {
               items.add(item);
             }
@@ -198,6 +196,34 @@ public final class SelectorGroupManager {
     } catch (JSONException e) {
       return Collections.emptyList();
     }
+  }
+
+
+  private static Set<String> removedItemIds(Context context) {
+    Set<String> removed = new HashSet<>();
+    for (SelectorController.Setting setting :
+        new SelectorController.Setting[] {
+          SelectorController.Setting.GRANULARITY_TYPO,
+          SelectorController.Setting.FORMATTING,
+          SelectorController.Setting.CHANGE_BRIGHTNESS,
+          SelectorController.Setting.GRANULARITY_WEB_CHECKBOXES,
+          SelectorController.Setting.GRANULARITY_WEB_FOCUSABLES,
+          SelectorController.Setting.GRANULARITY_WEB_H1,
+          SelectorController.Setting.GRANULARITY_WEB_H2,
+          SelectorController.Setting.GRANULARITY_WEB_H3,
+          SelectorController.Setting.GRANULARITY_WEB_H4,
+          SelectorController.Setting.GRANULARITY_WEB_H5,
+          SelectorController.Setting.GRANULARITY_WEB_H6,
+          SelectorController.Setting.GRANULARITY_WEB_GRAPHICS,
+          SelectorController.Setting.GRANULARITY_WEB_LISTS,
+          SelectorController.Setting.GRANULARITY_WEB_COMBOBOXES,
+          SelectorController.Setting.GRANULARITY_WEB_VISITED_LINKS,
+          SelectorController.Setting.GRANULARITY_WEB_UNVISITED_LINKS,
+          SelectorController.Setting.GRANULARITY_WEB_RADIOS,
+        }) {
+      removed.add(itemId(context, setting));
+    }
+    return removed;
   }
 
   public static boolean saveGroups(Context context, List<Group> groups) {
