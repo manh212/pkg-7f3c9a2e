@@ -40,6 +40,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.Spinner
+import com.google.android.accessibility.utils.widget.AccessibleSpinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
@@ -925,7 +926,7 @@ ${JSONObject().put("source", target)}"""
     val savedName = TextFileFormat.sanitizeFileName(current)
     val nameField = editText(R.string.text_editor_save_as_file_name, savedName)
     val typeSpinner =
-      Spinner(this).apply {
+      AccessibleSpinner(this).apply {
         this.id = View.generateViewId()
         adapter =
           ArrayAdapter(

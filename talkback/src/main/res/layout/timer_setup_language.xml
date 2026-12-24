@@ -22,7 +22,7 @@
         android:layout_marginStart="@dimen/customize_menus_settings_layout_margin_start_24"
         android:textAppearance="?android:attr/textAppearanceSmall" />
 
-    <Spinner
+    <com.google.android.accessibility.utils.widget.AccessibleSpinner
         android:id="@+id/timer_setup_language_spinner"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

@@ -40,6 +40,7 @@ import com.google.android.accessibility.utils.traversal.ReorderedChildrenIterato
 import com.google.android.libraries.accessibility.utils.log.LogUtils;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Provides tree nodes description.
@@ -283,6 +284,32 @@ public class TreeNodesDescription {
         joinList.addAll(notificationDescription);
       }
     }
+    // A Spinner / drop-down list whose contentDescription is set as a field label hides its
+    // selected child TextView in standard traversal. Append the visible selected value whenever
+    // it is not already included in the label so both Meridian and third-party apps announce it.
+    if (role == Role.ROLE_DROP_DOWN_LIST
+        && !isDescriptionEmpty
+        && shouldIterateChildren
+        && node.getChildCount() > 0) {
+      CharSequence selectedChildText = collectDropDownSelectedText(node, 0);
+      if (!TextUtils.isEmpty(selectedChildText)) {
+        RoleDescription roleDescription = roleDescriptionExtractor.getRoleDescription(node);
+        CharSequence existingName = roleDescription.nodeName(node, context, globalVariables);
+        String existingNormalized = normalizeForContainment(existingName);
+        String selectedNormalized = normalizeForContainment(selectedChildText);
+        if (!selectedNormalized.isEmpty() && !existingNormalized.contains(selectedNormalized)) {
+          CharSequence combinedName =
+              CompositorUtils.joinCharSequences(existingName, selectedChildText);
+          joinList.set(
+              0,
+              RoleDescriptionExtractor.joinInOrder(
+                  globalVariables.getDescriptionOrder(),
+                  combinedName,
+                  roleDescription.nodeRole(node, context, globalVariables),
+                  roleDescription.nodeState(event, node, context, globalVariables)));
+        }
+      }
+    }
 
     // A control with no text of its own, such as the checkbox in a settings row, takes its name
     // from the rest of the row. It's left out of the list here, and its type and state are put
@@ -386,6 +413,41 @@ public class TreeNodesDescription {
     return namelessControl == null
         ? description
         : describeWithNamelessControl(description, namelessControl, event);
+  }
+
+  private static final int MAX_DROP_DOWN_CHILD_DEPTH = 4;
+
+  private CharSequence collectDropDownSelectedText(AccessibilityNodeInfoCompat node, int depth) {
+    if (node == null || depth > MAX_DROP_DOWN_CHILD_DEPTH || node.getChildCount() <= 0) {
+      return "";
+    }
+    List<CharSequence> parts = new ArrayList<>();
+    ReorderedChildrenIterator childIterator =
+        ReorderedChildrenIterator.createAscendingIterator(node);
+    while (childIterator.hasNext()) {
+      AccessibilityNodeInfoCompat child = childIterator.next();
+      if (child == null || !AccessibilityNodeInfoUtils.isVisible(child)) {
+        continue;
+      }
+      CharSequence childText =
+          AccessibilityNodeFeedbackUtils.getNodeTextDescription(child, context, globalVariables);
+      if (!TextUtils.isEmpty(childText) && !childText.toString().trim().isEmpty()) {
+        parts.add(childText);
+      } else if (child.getChildCount() > 0 && depth < MAX_DROP_DOWN_CHILD_DEPTH) {
+        CharSequence nested = collectDropDownSelectedText(child, depth + 1);
+        if (!TextUtils.isEmpty(nested)) {
+          parts.add(nested);
+        }
+      }
+    }
+    return CompositorUtils.joinCharSequences(parts, CompositorUtils.getSeparator(), PRUNE_EMPTY);
+  }
+
+  private static String normalizeForContainment(CharSequence text) {
+    if (TextUtils.isEmpty(text)) {
+      return "";
+    }
+    return text.toString().trim().replaceAll("\\s+", " ").toLowerCase(Locale.getDefault());
   }
 
   static boolean isFocusableWebContainer(AccessibilityNodeInfoCompat node) {

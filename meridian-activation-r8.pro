@@ -22,12 +22,6 @@
     public static int wtf(...);
 }
 
--assumenosideeffects class com.google.android.libraries.accessibility.utils.log.LogUtils {
-    public static void v(...);
-    public static void d(...);
-    public static void i(...);
-}
-
 # Preserve Android XML-instantiated Fragment, Preference, and custom View class names and
 # constructors only (their internal methods and fields remain obfuscated).
 -keep class * extends androidx.fragment.app.Fragment {
@@ -311,6 +305,8 @@
 -keep,includedescriptorclasses class com.google.android.accessibility.utils.output.VoiceProfiles$* { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.utils.widget.KeyboardSafeEditText { *; }
 -keep,includedescriptorclasses class com.google.android.accessibility.utils.widget.KeyboardSafeEditText$* { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.utils.widget.AccessibleSpinner { *; }
+-keep,includedescriptorclasses class com.google.android.accessibility.utils.widget.AccessibleSpinner$* { *; }
 -keep,includedescriptorclasses class com.google.android.libraries.accessibility.utils.log.LogUtils { *; }
 -keep,includedescriptorclasses class com.google.android.libraries.accessibility.utils.log.LogUtils$* { *; }
 

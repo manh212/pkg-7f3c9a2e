@@ -27,7 +27,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.Spinner
+import com.google.android.accessibility.utils.widget.AccessibleSpinner
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.preference.PreferenceManager
@@ -79,7 +79,7 @@ object TapTextEditor {
     val activeService = TalkBackService.getInstance()
     lateinit var dialog: AlertDialog
     val pressLabel = TextView(context).apply { setText(R.string.tap_text_press_type) }
-    val press = Spinner(context).apply {
+    val press = AccessibleSpinner(context).apply {
       adapter = ArrayAdapter(
         context,
         android.R.layout.simple_spinner_item,

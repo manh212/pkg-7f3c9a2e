@@ -15,6 +15,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.Spinner
+import com.google.android.accessibility.utils.widget.AccessibleSpinner
 import android.widget.TextView
 import android.widget.Toast
 import com.google.android.accessibility.talkback.BuildConfig
@@ -124,7 +125,7 @@ internal fun showDescriptionSettings(
     return name
   }
   fun choices(parent: LinearLayout, title: String, items: List<String>, selected: Int): Spinner {
-    val spinner = Spinner(context).apply {
+    val spinner = AccessibleSpinner(context).apply {
       prompt = title
       minimumHeight = (context.resources.displayMetrics.density * 48).toInt()
       adapter = ArrayAdapter(context, android.R.layout.simple_spinner_item, items).apply {

@@ -29,6 +29,7 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Spinner;
+import com.google.android.accessibility.utils.widget.AccessibleSpinner;
 import android.widget.TextView;
 import com.google.android.libraries.accessibility.utils.log.LogUtils;
 import io.meridian.licensing.VpsStore;
@@ -702,7 +703,7 @@ public final class ForumActivity extends ComponentActivity {
     screen = 4;
     page("Tạo chủ đề mới");
     TextView categoryLabel = text("Chuyên mục");
-    Spinner choice = new Spinner(this);
+    Spinner choice = new AccessibleSpinner(this);
     choice.setId(View.generateViewId());
     categoryLabel.setLabelFor(choice.getId());
     choice.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item,
