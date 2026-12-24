@@ -82,7 +82,7 @@ class CommandCatalogCoverageTest {
   fun guidedPhotoHasOneSearchableCommandWithItsOwnName() {
     val action = ExtendedCommandActions.liveRecognitionModeAction(RecognitionMode.GUIDED_PHOTO)
     assertTrue(Commands.categoriesWithoutApps(context).flatMap { it.commands }.none { it.value == action })
-    assertNull(ExtendedCommandActions.labelFor(context, action))
+    assertEquals(context.getString(R.string.guided_photo_title), ExtendedCommandActions.labelFor(context, action))
     FeaturePlugins.setInstalledForTest(FeaturePlugins.GUIDED_PHOTO, true)
     try {
       val matches = Commands.categoriesWithoutApps(context).flatMap { it.commands }.filter { it.value == action }

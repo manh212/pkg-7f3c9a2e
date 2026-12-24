@@ -319,7 +319,18 @@ class TaskAssistantEntryTest {
     TaskAssistant.closeService()
     val serviceInstance = TalkBackService::class.java.getDeclaredField("instance").apply { isAccessible = true }
     val previous = serviceInstance.get(null)
+    val pluginId = "meridian_assistant"
+    val root = java.io.File(service.noBackupFilesDir, "meridian-plugins/$pluginId")
     try {
+      val version = java.io.File(root, "v1").apply { mkdirs() }
+      java.io.File(version, "classes.dex").writeBytes(byteArrayOf(0))
+      java.io.File(version, "manifest.json").writeText(org.json.JSONObject()
+        .put("schema", 1).put("id", pluginId).put("type", "feature")
+        .put("versionCode", 1).put("minHostApi", 3)
+        .put("dex", "classes.dex").put("dexSha256", "0".repeat(64))
+        .put("entryClass", "test.AssistantPlugin").toString())
+      java.io.File(root, "state.json").writeText(org.json.JSONObject().put("active", 1).toString())
+      assertTrue(com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.isInstalled(service))
       serviceInstance.set(null, service)
       TalkBackService::class.java.getDeclaredField("serviceState").apply { isAccessible = true }
         .setInt(service, ServiceStateListener.SERVICE_STATE_ACTIVE)
@@ -338,6 +349,7 @@ class TaskAssistantEntryTest {
     } finally {
       TaskAssistant.closeService()
       serviceInstance.set(null, previous)
+      root.deleteRecursively()
     }
   }
 

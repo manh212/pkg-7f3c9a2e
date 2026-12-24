@@ -159,13 +159,13 @@ class TranslationTest {
   }
 
   @Test
-  fun settings_defaultToEnglishSourceAndTheDeviceLanguage() {
+  fun settings_defaultToEnglishVietnameseAndOfflineService() {
     assertEquals("en", TranslationSettings.source(prefs))
-    assertEquals(TranslationLanguages.of(Locale.getDefault()), TranslationSettings.target(prefs))
+    assertEquals("vi", TranslationSettings.target(prefs))
     assertTrue(TranslationSettings.followsDevice(prefs))
     assertNull(TranslationSettings.secondTarget(prefs))
     assertEquals(TranslationService.ON_DEVICE, TranslationSettings.service(prefs, onDeviceAvailable = true))
-    assertEquals(TranslationService.AI, TranslationSettings.service(prefs, onDeviceAvailable = false))
+    assertEquals(TranslationService.ON_DEVICE, TranslationSettings.service(prefs, onDeviceAvailable = false))
   }
 
   @Test

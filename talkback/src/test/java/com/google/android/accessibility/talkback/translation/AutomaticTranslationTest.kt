@@ -392,7 +392,7 @@ class AutomaticTranslationTest {
   fun autoService_neverUsesTheAiService() {
     TranslationSettings.setService(prefs, TranslationService.AI)
     assertEquals(TranslationService.ON_DEVICE, TranslationSettings.autoService(prefs, onDeviceAvailable = true))
-    assertEquals(TranslationService.GOOGLE_CLOUD, TranslationSettings.autoService(prefs, onDeviceAvailable = false))
+    assertEquals(TranslationService.ON_DEVICE, TranslationSettings.autoService(prefs, onDeviceAvailable = false))
     TranslationSettings.setAutoService(prefs, TranslationService.DEEPL)
     assertEquals(TranslationService.DEEPL, TranslationSettings.autoService(prefs, onDeviceAvailable = true))
   }

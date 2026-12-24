@@ -67,7 +67,7 @@ class LiveRecognitionActivityTest {
       RecognitionMode.LIGHT,
       RecognitionMode.GUIDED_PHOTO,
     )
-    RecognitionMode.availableEntries(activity).forEach { mode ->
+    RecognitionMode.entries.forEach { mode ->
       if (mode == RecognitionMode.CAMERA_ASSISTANT) {
         assertFalse(buttons.any { it.text == activity.getString(mode.label) })
       } else if (mode in dialogModes) {
@@ -75,10 +75,6 @@ class LiveRecognitionActivityTest {
       } else {
         assertTrue(checkboxes.any { it.text == activity.getString(mode.label) && !it.isChecked })
       }
-    }
-    RecognitionMode.entries.filter { it.pluginId != null }.forEach { mode ->
-      assertFalse(buttons.any { it.text == activity.getString(mode.label) })
-      assertFalse(checkboxes.any { it.text == activity.getString(mode.label) })
     }
     assertTrue(checkboxes.any {
       it.text == activity.getString(R.string.live_recognition_flash) && !it.isChecked

@@ -59,6 +59,7 @@ class ManualTranslationTest {
     selectMeridianReader(true)
     FormFactorUtils.initialize(app)
     prefs.edit().clear().commit()
+    TranslationSettings.setService(prefs, TranslationService.DEEPL)
   }
 
   @Test

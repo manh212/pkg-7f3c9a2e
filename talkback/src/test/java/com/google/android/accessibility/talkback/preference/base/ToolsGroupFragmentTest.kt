@@ -90,7 +90,7 @@ class ToolsGroupFragmentTest {
     return fragment
   }
 
-  @Test fun declaredToolsRefreshIndependentlyOfHomeAndIgnoreFeatures() {
+  @Test fun declaredToolsRefreshIndependentlyAndKnownAppsRemainVisible() {
     val extra = Tool("sample_app", "pref_store_app_sample_app", "Ví dụ")
     val legacy = tools.first { it.id == "meridian_sms" }
     val fragment = open()
@@ -111,8 +111,8 @@ class ToolsGroupFragmentTest {
       val row = requireNotNull(fragment.findPreference<Preference>(extra.key))
       assertEquals(extra.title, row.title)
       assertTrue(TalkBackPreferenceFilter(activity).isSearchable(extra.key))
-      assertFalse(requireNotNull(fragment.findPreference<Preference>(legacy.key)).isVisible)
-      assertFalse(TalkBackPreferenceFilter(activity).isSearchable(legacy.key))
+      assertTrue(requireNotNull(fragment.findPreference<Preference>(legacy.key)).isVisible)
+      assertTrue(TalkBackPreferenceFilter(activity).isSearchable(legacy.key))
       assertFalse(PluginManager.launcherApps(activity).containsKey(extra.id))
       row.performClick()
       assertEquals(extra.id, requireNotNull(shadowOf(activity).nextStartedActivity).getStringExtra(PluginAppActivity.EXTRA_PLUGIN_ID))
