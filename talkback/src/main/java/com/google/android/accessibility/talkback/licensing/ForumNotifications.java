@@ -45,6 +45,10 @@ public final class ForumNotifications {
     @Override public void run() {
       while (running) {
         try {
+          if (!androidx.core.os.UserManagerCompat.isUserUnlocked(context)) {
+            Thread.sleep(15_000L);
+            continue;
+          }
           if (!ApkSignatureVerifier.isOfficial(context)) return;
           VpsStore service = Enrollment.service(context);
           String uid = service.uid();

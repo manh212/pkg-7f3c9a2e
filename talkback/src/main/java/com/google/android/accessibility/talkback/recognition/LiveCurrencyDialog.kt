@@ -279,7 +279,7 @@ internal class LiveCurrencyDialog(
                   }
                 }
               }
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
               LogUtils.e(TAG, "Currency dialog failed: %s", e.javaClass.simpleName)
               handler.post {
                 if (!dismissed && sessionToken == token) {

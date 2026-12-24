@@ -153,9 +153,21 @@ internal object FeaturePlugins {
     if (cached != null && cached.first == activeClass) return cached.second
     ocrEngines.remove(id)
     if (activeClass == null) return null
-    val engine = runCatching {
+    if (!isContractCompatible(activeClass, OcrRecognizerPlugin::class.java)) {
+      KeyboardStore.autoReplaceIncompatiblePlugin(context, id, forceReplace = true)
+      return null
+    }
+    val engine = try {
       activeClass.getConstructor().newInstance() as? OcrRecognizerPlugin
-    }.getOrNull()
+    } catch (_: LinkageError) {
+      KeyboardStore.autoReplaceIncompatiblePlugin(context, id, forceReplace = true)
+      null
+    } catch (_: NoSuchMethodException) {
+      KeyboardStore.autoReplaceIncompatiblePlugin(context, id, forceReplace = true)
+      null
+    } catch (_: Throwable) {
+      null
+    }
     if (engine != null) {
       ocrEngines[id] = activeClass to engine
     }

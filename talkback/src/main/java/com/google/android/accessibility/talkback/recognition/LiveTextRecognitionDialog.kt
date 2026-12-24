@@ -355,6 +355,42 @@ internal class LiveTextRecognitionDialog(
     if (useVietOcr) OfflineModels.Group.CAMERA_VIETOCR else OfflineModels.Group.CAMERA_OCR
 
   private fun ensureModelReady(startAfter: Boolean): Boolean {
+    if (!useVietOcr) {
+      val installed = com.google.android.accessibility.talkback.appstore.FeaturePlugins.isOfflineOcrInstalled(activity)
+      if (!installed || com.google.android.accessibility.talkback.appstore.FeaturePlugins.loadOcr(activity) == null) {
+        com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAndInstall(
+          activity,
+          com.google.android.accessibility.talkback.appstore.FeaturePlugins.OCR,
+          activity.getString(R.string.optional_offline_ocr),
+          forceReplace = installed,
+        ) {
+          if (!dismissed && !activity.isFinishing && !activity.isDestroyed && startAfter) {
+            toggleLiveReading()
+          }
+        }
+        if (!startAfter) liveRunning = false
+        updateButtons()
+        return false
+      }
+    }
+    if (!com.google.android.accessibility.talkback.licensing.ServerAssetVault.ensureOpenCvLoaded(activity)) {
+      com.google.android.accessibility.talkback.licensing.OnDemandAssetPrompt.confirmAndDownload(
+        activity,
+        "OCR và căn lề tài liệu",
+        "native_libs",
+        "libopencv_java4.so",
+        "ocr",
+        18.0,
+      ) {
+        if (!dismissed && !activity.isFinishing && !activity.isDestroyed) {
+          com.google.android.accessibility.talkback.licensing.ServerAssetVault.ensureOpenCvLoaded(activity)
+          if (startAfter && !liveRunning) toggleLiveReading()
+        }
+      }
+      if (!startAfter) liveRunning = false
+      updateButtons()
+      return false
+    }
     val group = selectedGroup()
     if (OfflineModels.isReady(activity, group)) {
       waitingGroup = null

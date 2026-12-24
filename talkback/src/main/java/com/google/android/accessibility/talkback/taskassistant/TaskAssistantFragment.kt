@@ -70,10 +70,14 @@ class TaskAssistantFragment : TalkBackPreferenceFragment(R.xml.task_assistant_pr
           order = 10
           summary = "Chạm để tải và cài đặt Trợ lý Meridian"
           setOnPreferenceClickListener {
+            val installed =
+              com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration
+                .isInstalled(requireContext())
             com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAndInstall(
               requireActivity(),
               com.google.android.accessibility.talkback.appstore.FeaturePlugins.ASSISTANT,
               "Trợ lý Meridian",
+              forceReplace = installed,
             ) {
               if (isAdded) rebuildFromPlugin()
             }

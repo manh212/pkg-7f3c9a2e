@@ -186,9 +186,15 @@ internal object DictationRequests {
       val buf = java.io.ByteArrayOutputStream()
       writeBody(buf)
       val bodyText = String(buf.toByteArray(), Charsets.UTF_8)
-      val responseText = com.google.android.accessibility.talkback.actor.gemini.VpsAiProxy.postJson(
-        proxyCtx, url, headers, bodyText, CONNECT_TIMEOUT_MS, READ_TIMEOUT_MS
-      )
+      val responseText = try {
+        com.google.android.accessibility.talkback.actor.gemini.VpsAiProxy.postJson(
+          proxyCtx, url, headers, bodyText, CONNECT_TIMEOUT_MS, READ_TIMEOUT_MS
+        )
+      } catch (e: IOException) {
+        val code = e.message?.removePrefix("HTTP ")?.trim()?.toIntOrNull()
+        if (code != null) throw HttpException(code)
+        throw e
+      }
       return try {
         JSONObject(responseText)
       } catch (e: JSONException) {

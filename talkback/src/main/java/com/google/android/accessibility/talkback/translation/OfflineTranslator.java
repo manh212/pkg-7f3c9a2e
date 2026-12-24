@@ -101,17 +101,23 @@ public class OfflineTranslator {
       callback.onSuccess();
       return;
     }
-    engine.download(
-        to, false,
-        success -> {
-          downloadInProgress = false;
-          if (success) {
-            callback.onSuccess();
-          } else {
-            callback.onFailure();
-          }
-          return kotlin.Unit.INSTANCE;
-        });
+    try {
+      engine.download(
+          to, false,
+          success -> {
+            downloadInProgress = false;
+            if (success) {
+              callback.onSuccess();
+            } else {
+              callback.onFailure();
+            }
+            return kotlin.Unit.INSTANCE;
+          });
+    } catch (LinkageError e) {
+      downloadInProgress = false;
+      OnDeviceTranslations.refresh();
+      callback.onFailure();
+    }
   }
 
   /** Reports whether the models for both languages of the current pair are on the device. */
@@ -146,17 +152,22 @@ public class OfflineTranslator {
       callback.onFailure();
       return;
     }
-    engine.translate(
-        text,
-        getSourceLanguage(),
-        getTargetLanguage(),
-        result -> {
-          if (result != null) {
-            callback.onSuccess(result);
-          } else {
-            callback.onFailure();
-          }
-          return kotlin.Unit.INSTANCE;
-        });
+    try {
+      engine.translate(
+          text,
+          getSourceLanguage(),
+          getTargetLanguage(),
+          result -> {
+            if (result != null) {
+              callback.onSuccess(result);
+            } else {
+              callback.onFailure();
+            }
+            return kotlin.Unit.INSTANCE;
+          });
+    } catch (LinkageError e) {
+      OnDeviceTranslations.refresh();
+      callback.onFailure();
+    }
   }
 }

@@ -84,12 +84,18 @@ internal class LiveLotteryDialog(
 
   fun show() {
     if (addon == null) {
+      val stale =
+        com.google.android.accessibility.talkback.appstore.PluginManager.isInstalled(
+          activity,
+          com.google.android.accessibility.talkback.appstore.FeaturePlugins.LOTTERY,
+        )
       com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAndInstall(
         activity,
         com.google.android.accessibility.talkback.appstore.FeaturePlugins.LOTTERY,
         activity.getString(R.string.live_recognition_lottery),
+        forceReplace = stale,
       )
-      dismiss()
+      cleanup()
       return
     }
     val density = activity.resources.displayMetrics.density

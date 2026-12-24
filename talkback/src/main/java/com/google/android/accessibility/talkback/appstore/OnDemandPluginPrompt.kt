@@ -25,8 +25,8 @@ object OnDemandPluginPrompt {
     context: Context,
     pluginId: String,
     featureTitle: String,
-    onInstalled: Runnable? = null,
     forceReplace: Boolean = false,
+    onInstalled: Runnable? = null,
   ) {
     val app = context.applicationContext
     if (!forceReplace && PluginManager.isInstalled(app, pluginId)) {

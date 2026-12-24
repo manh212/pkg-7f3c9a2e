@@ -114,7 +114,7 @@ object MeridianAssistantIntegration {
         com.google.android.accessibility.talkback.taskassistant.AssistantRuntimeBridge.refresh(app)
       }
       if (com.google.android.accessibility.talkback.taskassistant.AssistantRuntimeBridge.available(app) == null) {
-        KeyboardStore.autoReplaceIncompatiblePlugin(app, PLUGIN_ID)
+        KeyboardStore.autoReplaceIncompatiblePlugin(app, PLUGIN_ID, forceReplace = true)
       }
       return
     }
@@ -125,7 +125,11 @@ object MeridianAssistantIntegration {
     cachedPlugin =
       try {
         val clazz = PluginManager.loadClassOrNull(app, PLUGIN_ID, entryClass)
-        clazz?.getDeclaredConstructor()?.newInstance() as? AssistantPluginBridge
+        if (clazz != null && FeaturePlugins.isContractCompatible(clazz, AssistantPluginBridge::class.java)) {
+          clazz.getDeclaredConstructor().newInstance() as? AssistantPluginBridge
+        } else {
+          null
+        }
       } catch (t: Throwable) {
         LogUtils.e(TAG, t, "Failed to load meridian_assistant plugin (%s)", entryClass)
         null
@@ -134,7 +138,7 @@ object MeridianAssistantIntegration {
     com.google.android.accessibility.talkback.taskassistant.AssistantRuntimeBridge.refresh(app)
     if (cachedPlugin == null ||
         com.google.android.accessibility.talkback.taskassistant.AssistantRuntimeBridge.available(app) == null) {
-      KeyboardStore.autoReplaceIncompatiblePlugin(app, PLUGIN_ID)
+      KeyboardStore.autoReplaceIncompatiblePlugin(app, PLUGIN_ID, forceReplace = true)
     }
   }
 
@@ -168,6 +172,10 @@ object MeridianAssistantIntegration {
       plugin.handleVoiceCommand(context, com.google.android.accessibility.talkback.taskassistant.AssistantLanguage.pluginCommand(text), hostCallbacks).also {
         LogUtils.i(TAG, "voice length=%d handled=%b pluginVersion=%d", text.length, it, cachedVersion)
       }
+    } catch (e: LinkageError) {
+      LogUtils.e(TAG, e, "meridian_assistant.handleVoiceCommand ABI error")
+      KeyboardStore.autoReplaceIncompatiblePlugin(context, PLUGIN_ID, forceReplace = true)
+      false
     } catch (t: Throwable) {
       LogUtils.e(TAG, t, "meridian_assistant.handleVoiceCommand failed")
       false
@@ -305,7 +313,13 @@ object MeridianAssistantIntegration {
       }
 
       override fun handleOfflineVoiceClick(context: Context, onStateChanged: Runnable) {
-        OnDemandPluginPrompt.promptAndInstall(context, PLUGIN_ID, "Trợ lý Meridian", onStateChanged)
+        OnDemandPluginPrompt.promptAndInstall(
+          context,
+          PLUGIN_ID,
+          "Trợ lý Meridian",
+          forceReplace = isInstalled(context),
+          onInstalled = onStateChanged,
+        )
       }
 
       override fun getOfflineVoiceSummary(context: Context): String =

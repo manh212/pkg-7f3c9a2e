@@ -171,7 +171,9 @@ class UnifiedAiSettingsController(private val fragment: PreferenceFragmentCompat
             context,
             FeaturePlugins.LOCAL_LLM,
             context.getString(R.string.title_pref_on_device_ai),
-          )
+          ) {
+            if (this@UnifiedAiSettingsController.fragment.isAdded) refresh()
+          }
           true
         }
       }
@@ -221,17 +223,11 @@ class UnifiedAiSettingsController(private val fragment: PreferenceFragmentCompat
 
   fun refresh() {
     val context = fragment.context ?: return
-    val localEngineInstalled = PluginManager.isInstalled(context, FeaturePlugins.LOCAL_LLM)
-    val expectedEntries =
-      if (localEngineInstalled) arrayOf("Trực tuyến", "Ngoại tuyến") else arrayOf("Trực tuyến")
-    val expectedValues =
-      if (localEngineInstalled) arrayOf(MODE_ONLINE, MODE_OFFLINE) else arrayOf(MODE_ONLINE)
+    val expectedEntries = arrayOf("Trực tuyến", "Ngoại tuyến")
+    val expectedValues = arrayOf(MODE_ONLINE, MODE_OFFLINE)
     if (!modePref.entryValues.contentEquals(expectedValues)) {
       modePref.entries = expectedEntries
       modePref.entryValues = expectedValues
-    }
-    if (!localEngineInstalled && selectedMode == MODE_OFFLINE) {
-      selectedMode = MODE_ONLINE
     }
     val isOffline = selectedMode == MODE_OFFLINE
     if (modePref.value != selectedMode) {

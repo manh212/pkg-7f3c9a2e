@@ -110,9 +110,15 @@ object LiveRecognition {
     if (current != null) {
       if (current.canUseRotor()) current.toggle(selected)
     } else {
-      context.startActivity(Intent(context, LiveRecognitionActivity::class.java)
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        .putExtra(LiveRecognitionActivity.EXTRA_MODE, selected.name))
+      if (!androidx.core.os.UserManagerCompat.isUserUnlocked(context)) {
+        return
+      }
+      try {
+        context.startActivity(Intent(context, LiveRecognitionActivity::class.java)
+          .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+          .putExtra(LiveRecognitionActivity.EXTRA_MODE, selected.name))
+      } catch (_: android.content.ActivityNotFoundException) {
+      }
     }
   }
 

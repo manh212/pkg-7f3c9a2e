@@ -18,11 +18,14 @@ import java.util.concurrent.Executors
 
 class SodaService : Service() {
   private val worker = Executors.newSingleThreadExecutor { Thread(it, "soda-recognizer") }
-  private val feature = lazy {
-    FeaturePlugins.newEngine(
+  @Volatile private var cachedFeature: OfflineSodaPlugin? = null
+
+  private fun getFeature(): OfflineSodaPlugin? {
+    cachedFeature?.let { return it }
+    return FeaturePlugins.newEngine(
       this, FeaturePlugins.DICTATION, FeaturePlugins.SODA_CLASS, OfflineSodaPlugin::class.java,
       arrayOf(File::class.java), cacheDir,
-    )
+    )?.also { cachedFeature = it }
   }
 
   private val messenger = Messenger(Handler(Looper.getMainLooper()) { message ->
@@ -40,7 +43,8 @@ class SodaService : Service() {
 
   override fun onDestroy() {
     worker.shutdownNow()
-    if (feature.isInitialized()) runCatching { feature.value?.close() }
+    runCatching { cachedFeature?.close() }
+    cachedFeature = null
     super.onDestroy()
     Process.killProcess(Process.myPid())
   }
@@ -50,7 +54,7 @@ class SodaService : Service() {
       check(MeridianReaderGate.isEnabled(this)) { "Nhập giọng nói đang tắt." }
       val models = SodaModels.get(this)
       check(models.isEngineInstalled()) { "SODA data unavailable" }
-      val plugin = checkNotNull(feature.value) { "Offline dictation package unavailable" }
+      val plugin = checkNotNull(getFeature()) { "Offline dictation package unavailable" }
       val punctuate = models.isPunctuationInstalled()
       val files = SodaEngineFiles(
         models.library, SodaModels.LIBRARY_HASH, models.languagePack,

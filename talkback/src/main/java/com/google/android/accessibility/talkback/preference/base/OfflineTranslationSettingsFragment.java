@@ -141,12 +141,12 @@ public class OfflineTranslationSettingsFragment extends TalkbackBaseFragment {
                 requireActivity(),
                 FeaturePlugins.OFFLINE_TRANSLATION,
                 getString(R.string.title_pref_offline_translation_settings),
+                stale,
                 () -> {
                   if (isAdded()) {
                     onResume();
                   }
-                },
-                stale);
+                });
             return true;
           }
           lastDownloadFailed = false;

@@ -44,7 +44,7 @@ class OnlineImageQuery(context: Context) {
     done: (text: String?, errorMessage: String?) -> Unit,
   ) {
     if (!MeridianReaderGate.isEnabled(appContext)) { done(null, "Nhận dạng đã dừng."); return }
-    if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.isLicensed(appContext)) {
+    if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.allows(appContext, "ai")) {
       done(null, "Tính năng AI nhận dạng hình ảnh yêu cầu bản quyền Meridian đang hoạt động.")
       return
     }

@@ -278,7 +278,41 @@ class ShareImageActivity : ComponentActivity() {
   private fun runOfflineTextOcr() {
     if (isFinishing || !MeridianReaderGate.check(this)) return
     val bmp = sharedBitmap ?: return
+    if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.allows(this, "ocr")) {
+      showMessage(getString(R.string.live_recognition_ocr_error), speakInterrupt = true)
+      return
+    }
     val useViet = useVietOcr()
+    if (!useViet) {
+      val installed = com.google.android.accessibility.talkback.appstore.FeaturePlugins.isOfflineOcrInstalled(this)
+      if (!installed || com.google.android.accessibility.talkback.appstore.FeaturePlugins.loadOcr(this) == null) {
+        com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAndInstall(
+          this,
+          com.google.android.accessibility.talkback.appstore.FeaturePlugins.OCR,
+          getString(R.string.optional_offline_ocr),
+          forceReplace = installed,
+        ) {
+          if (!destroyed && !isFinishing && !isDestroyed) runOfflineTextOcr()
+        }
+        return
+      }
+    }
+    if (!com.google.android.accessibility.talkback.licensing.ServerAssetVault.ensureOpenCvLoaded(this)) {
+      com.google.android.accessibility.talkback.licensing.OnDemandAssetPrompt.confirmAndDownload(
+        this,
+        "OCR và căn lề tài liệu",
+        "native_libs",
+        "libopencv_java4.so",
+        "ocr",
+        18.0,
+      ) {
+        if (!destroyed && !isFinishing && !isDestroyed) {
+          com.google.android.accessibility.talkback.licensing.ServerAssetVault.ensureOpenCvLoaded(this)
+          runOfflineTextOcr()
+        }
+      }
+      return
+    }
     val group = if (useViet) OfflineModels.Group.CAMERA_VIETOCR else OfflineModels.Group.CAMERA_OCR
     if (!OfflineModels.isReady(this, group)) {
       waitingOfflineGroup = group

@@ -159,10 +159,7 @@ class SoundThemesFragment : TalkbackBaseFragment() {
           picker.dismiss()
           if (theme.id != active) {
             val needsDownload = BuiltInSoundThemes.contains(theme.id) &&
-              theme.id != BuiltInSoundThemes.DEFAULT &&
-              !com.google.android.accessibility.talkback.licensing.ServerAssetVault.isCached(
-                context, "sound_themes", "${theme.id}.zip"
-              )
+              !BuiltInSoundThemes.isLocallyAvailable(context, theme.id)
             if (needsDownload) {
               com.google.android.accessibility.talkback.licensing.OnDemandAssetPrompt.downloadSilently(
                 requireActivity(),
@@ -171,8 +168,8 @@ class SoundThemesFragment : TalkbackBaseFragment() {
                 "${theme.id}.zip",
                 "sound_themes",
               ) {
-                SoundThemes.activate(context, prefs, theme.id)
-                rebuild()
+                SoundThemes.activate(context.applicationContext, prefs, theme.id)
+                if (isAdded) rebuild()
               }
             } else {
               SoundThemes.activate(context, prefs, theme.id)
@@ -299,8 +296,8 @@ class SoundThemesFragment : TalkbackBaseFragment() {
                 "${theme.id}.zip",
                 "sound_themes",
               ) {
-                SoundThemes.activate(context, prefs, theme.id)
-                rebuild()
+                SoundThemes.activate(context.applicationContext, prefs, theme.id)
+                if (isAdded) rebuild()
               }
             } else {
               SoundThemes.activate(context, prefs, theme.id)

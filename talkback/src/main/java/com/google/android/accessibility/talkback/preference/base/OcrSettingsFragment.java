@@ -45,14 +45,34 @@ public class OcrSettingsFragment extends TalkbackBaseFragment {
     }
     download.setOnPreferenceClickListener(
         preference -> {
-          if (!FeaturePlugins.isOfflineOcrInstalled(requireContext())) {
+          boolean installed = FeaturePlugins.isOfflineOcrInstalled(requireContext());
+          if (!installed || FeaturePlugins.loadOcr(requireContext()) == null) {
             OnDemandPluginPrompt.promptAndInstall(
                 requireActivity(),
                 FeaturePlugins.OCR,
                 getString(R.string.optional_offline_ocr),
+                installed,
                 () -> {
                   if (isAdded()) {
                     onResume();
+                  }
+                });
+            return true;
+          }
+          if (!com.google.android.accessibility.talkback.licensing.ServerAssetVault.ensureOpenCvLoaded(
+              requireContext())) {
+            com.google.android.accessibility.talkback.licensing.OnDemandAssetPrompt.confirmAndDownload(
+                requireActivity(),
+                "OCR và căn lề tài liệu",
+                "native_libs",
+                "libopencv_java4.so",
+                "ocr",
+                18.0,
+                () -> {
+                  if (isAdded()) {
+                    com.google.android.accessibility.talkback.licensing.ServerAssetVault
+                        .ensureOpenCvLoaded(requireContext());
+                    OcrModelDownload.INSTANCE.start(requireContext());
                   }
                 });
             return true;

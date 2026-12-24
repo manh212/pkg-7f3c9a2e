@@ -153,10 +153,7 @@ public final class ServerAssetVault {
   /** Loads libopencv_java4.so from encrypted ServerAssetVault (if licensed) or falls back to bundled OpenCV. */
   public static synchronized boolean ensureOpenCvLoaded(@Nullable Context context) {
     if (openCvLoaded) return true;
-    Context target = context != null ? context.getApplicationContext() : null;
-    if (target == null) {
-      target = context != null ? context : com.google.android.accessibility.talkback.actor.gemini.VpsAiProxy.appContext();
-    }
+    Context target = resolveAppContext(context);
     if (target != null) {
       if (DeviceLicenseManager.allowsPlugin(target, "ocr", null)
           && isCached(target, "native_libs", "libopencv_java4.so")) {

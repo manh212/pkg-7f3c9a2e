@@ -131,6 +131,9 @@ public final class PluginLicenseVault {
     if (!out.getPath().startsWith(cacheRoot.getPath() + File.separator)) {
       throw new IllegalArgumentException("Invalid asset path");
     }
+    if (out.isFile() && out.length() > 0L && out.lastModified() >= encFile.lastModified()) {
+      return out;
+    }
     File parent = out.getParentFile();
     if (parent != null) parent.mkdirs();
     byte[] plain = decryptBytesToMemory(encFile);

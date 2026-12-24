@@ -360,20 +360,24 @@ public final class AccountSession {
 
     // Compute tamper-resistant effective wall time (same-boot monotonic + cross-reboot high-water mark).
     long effectiveNowMs = nowWall;
+    boolean sameBootMonotonic =
+        verifiedAt > 0L
+            && savedBoot >= 0
+            && curBoot == savedBoot
+            && verifiedElapsedMs >= 0L
+            && nowElapsed >= verifiedElapsedMs;
     boolean clockRolledBack = false;
     if (verifiedAt > 0L) {
-      if (savedBoot >= 0 && curBoot == savedBoot && verifiedElapsedMs >= 0L && nowElapsed >= verifiedElapsedMs) {
+      if (sameBootMonotonic) {
         long monotonicWallMs = verifiedAt + (nowElapsed - verifiedElapsedMs);
-        if (nowWall + CLOCK_SKEW_TOLERANCE_MS < monotonicWallMs) {
+        effectiveNowMs = Math.max(effectiveNowMs, monotonicWallMs);
+      } else {
+        if (nowWall + CLOCK_SKEW_TOLERANCE_MS < verifiedAt) {
           clockRolledBack = true;
         }
-        effectiveNowMs = Math.max(effectiveNowMs, monotonicWallMs);
-      }
-      if (nowWall + CLOCK_SKEW_TOLERANCE_MS < verifiedAt) {
-        clockRolledBack = true;
-      }
-      if (highWaterWallMs > 0L && nowWall + CLOCK_SKEW_TOLERANCE_MS < highWaterWallMs) {
-        clockRolledBack = true;
+        if (highWaterWallMs > 0L && nowWall + CLOCK_SKEW_TOLERANCE_MS < highWaterWallMs) {
+          clockRolledBack = true;
+        }
       }
       effectiveNowMs = Math.max(effectiveNowMs, Math.max(verifiedAt, highWaterWallMs));
     }
@@ -402,7 +406,7 @@ public final class AccountSession {
     }
 
     java.util.Set<String> allowed;
-    if (active() && (isPermanent || !clockRolledBack)) {
+    if (active()) {
       allowed = entitlements;
     } else if (isPermanent && bound && verifiedAt > 0L) {
       // Permanent licenses are exempt from offline periodic expiry checks.
@@ -453,8 +457,22 @@ public final class AccountSession {
     boolean hasPlugin = pluginId != null && !pluginId.isEmpty();
     boolean hasFeature = feature != null && !feature.isEmpty();
     if (!hasPlugin && !hasFeature) return true;
-    if (hasPlugin && allowed.contains(pluginId.toLowerCase(Locale.ROOT))) return true;
+    if (hasPlugin) {
+      String pid = pluginId.toLowerCase(Locale.ROOT);
+      if (allowed.contains(pid)) return true;
+      String inferred = inferredPluginFeature(pid);
+      if (inferred != null && allowed.contains(inferred)) return true;
+    }
     return hasFeature && allowed.contains(feature.toLowerCase(Locale.ROOT));
+  }
+
+  private static String inferredPluginFeature(String pid) {
+    if ("offline_ocr".equals(pid)) return "ocr";
+    if ("offline_dictation".equals(pid)) return "dictation";
+    if ("offline_translation".equals(pid)) return "translation";
+    if ("local_llm".equals(pid)) return "ai";
+    if (pid.startsWith("a11y_")) return "scripts";
+    return null;
   }
   private static java.util.Set<String> parseEntitlements(JSONObject reply) {
     if (!reply.has("entitlements") || reply.isNull("entitlements")) return null;
@@ -501,6 +519,9 @@ public final class AccountSession {
     }
     if ("locked".equals(reason)) {
       return "Tài khoản đang bị khóa";
+    }
+    if ("device_blocked".equals(reason)) {
+      return "Thiết bị này đã bị chặn truy cập";
     }
     if ("device_unlinked".equals(reason)) {
       return "Thiết bị đã bị gỡ liên kết — hãy đăng nhập lại";
@@ -701,14 +722,18 @@ public final class AccountSession {
           state = licenseSummary(app);
         }
         PluginLicenseVault.onVerifiedLicenseState(app, isActive);
+        lastSubmitNetworkError = false;
         result = status();
       } catch (VpsStore.AuthenticationExpired e) {
+        lastSubmitNetworkError = false;
         result = action.equals("session") ? "Cần đăng nhập lại." : "Tên đăng nhập hoặc mật khẩu chưa đúng.";
         if (action.equals("session")) { bearer = null; deadline = 0; entitlements = null; activeDevice = ""; state = result; prefs(app).edit().putBoolean("bound", false).remove(KEY_VERIFIED_AT).remove(KEY_VERIFIED_ENTS).apply(); if (deviceId.equals(device(app))) writeSyncSnapshot(app, deviceId, username(app), "none", false, 0L, null, -1L, -1L, -1, prefs(app).getLong(KEY_HIGH_WATER_WALL, 0L)); PluginLicenseVault.onVerifiedLicenseState(app, false); }
       } catch (VpsStore.PermissionDenied e) {
+        lastSubmitNetworkError = false;
         result = "Tài khoản hoặc thiết bị bị chặn.";
         if (action.equals("session")) { bearer = null; deadline = 0; entitlements = null; activeDevice = ""; state = result; prefs(app).edit().putBoolean("bound", false).remove(KEY_VERIFIED_AT).remove(KEY_VERIFIED_ENTS).apply(); if (deviceId.equals(device(app))) writeSyncSnapshot(app, deviceId, username(app), "none", false, 0L, null, -1L, -1L, -1, prefs(app).getLong(KEY_HIGH_WATER_WALL, 0L)); PluginLicenseVault.onVerifiedLicenseState(app, false); }
       } catch (Exception e) {
+        lastSubmitNetworkError = true;
         result = e.getClass() == IOException.class && e.getMessage() != null && e.getMessage().startsWith("Máy chủ HTTPS")
             ? "Chưa cấu hình HTTPS cho máy chủ." : e.getClass() == IOException.class &&
             ("Tên đăng nhập hoặc thiết bị đã được sử dụng.".equals(e.getMessage()) ||
@@ -719,6 +744,8 @@ public final class AccountSession {
       if (callback != null) MAIN.post(() -> callback.accept(message));
     });
   }
+
+  private static volatile boolean lastSubmitNetworkError = false;
 
   public static final class DownloadPermissionDenied extends IOException {
     DownloadPermissionDenied() { super("Tài khoản chưa có quyền tải."); }
@@ -789,6 +816,7 @@ public final class AccountSession {
     String token = bearer;
     if (token != null && SystemClock.elapsedRealtime() + 10000L < deadline) return token;
     if (device(context).isEmpty()) throw new DownloadPermissionDenied();
+    lastSubmitNetworkError = false;
     try {
       submit(context, "session", "", "", null);
       WORKER.submit(() -> {}).get(75, java.util.concurrent.TimeUnit.SECONDS);
@@ -799,7 +827,13 @@ public final class AccountSession {
       throw new IOException("Không thể xác thực tài khoản.", e);
     }
     token = bearer;
-    if (token == null || SystemClock.elapsedRealtime() >= deadline) throw new DownloadPermissionDenied();
+    if (token == null || SystemClock.elapsedRealtime() >= deadline) {
+      if (lastSubmitNetworkError) {
+        throw new IOException(
+            state != null && !state.isEmpty() ? state : "Không thể kết nối máy chủ xác thực.");
+      }
+      throw new DownloadPermissionDenied();
+    }
     return token;
   }
 

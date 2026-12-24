@@ -18,7 +18,9 @@ import org.json.JSONObject
 
 internal class VoicePreview {
   private val handler = Handler(Looper.getMainLooper())
-  private val client by lazy { OkHttpClient() }
+  private val client by lazy {
+    com.google.android.accessibility.talkback.actor.gemini.VpsLiveWebSocket.newClient(15, 0, false)
+  }
   private var socket: WebSocket? = null
   private var player: StreamingPcmPlayer? = null
   private var generation = 0

@@ -575,6 +575,14 @@
             android:exported="false"
             android:process=":soda" />
 
+        <receiver
+            android:name="com.google.android.accessibility.talkback.recognition.LotteryCheckReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
         <!-- The on-device model can run on the GPU when these are present. -->
         <uses-native-library android:name="libvndksupport.so" android:required="false" />
         <uses-native-library android:name="libOpenCL.so" android:required="false" />

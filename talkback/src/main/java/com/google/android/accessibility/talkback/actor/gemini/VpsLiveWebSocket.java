@@ -46,7 +46,15 @@ public final class VpsLiveWebSocket {
   }
 
   public static WebSocket open(Context context, OkHttpClient client, String apiKey, WebSocketListener listener) {
-    Context ctx = context != null ? context.getApplicationContext() : appContext;
+    Context resolved = context != null ? context.getApplicationContext() : appContext;
+    if (resolved == null) {
+      resolved = com.google.android.accessibility.talkback.appstore.PluginManager.applicationContext();
+    }
+    if (resolved == null) {
+      Context svc = com.google.android.accessibility.talkback.TalkBackService.getInstance();
+      if (svc != null) resolved = svc.getApplicationContext();
+    }
+    final Context ctx = resolved;
     if (ctx != null) {
       appContext = ctx;
     }

@@ -199,6 +199,19 @@ public class ScreenRecognitionController {
           });
       return;
     }
+    boolean ocrInstalled =
+        com.google.android.accessibility.talkback.appstore.FeaturePlugins.isOfflineOcrInstalled(service);
+    if (!ocrInstalled
+        || com.google.android.accessibility.talkback.appstore.FeaturePlugins.loadOcr(service) == null) {
+      com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAndInstall(
+          service,
+          com.google.android.accessibility.talkback.appstore.FeaturePlugins.OCR,
+          service.getString(R.string.optional_offline_ocr),
+          ocrInstalled);
+      bitmap.recycle();
+      active = false;
+      return;
+    }
     if (!TesseractOcr.isDataDownloaded(service)) {
       OcrModelDownload.start(service);
       bitmap.recycle();
@@ -210,6 +223,14 @@ public class ScreenRecognitionController {
         () -> {
           List<TesseractOcr.TextLine> segments;
           try {
+            if (!com.google.android.accessibility.talkback.licensing.ServerAssetVault.isCached(
+                service, "native_libs", "libopencv_java4.so")) {
+              try {
+                com.google.android.accessibility.talkback.licensing.ServerAssetVault.downloadToVault(
+                    service, "native_libs", "libopencv_java4.so", "ocr");
+              } catch (Exception ignored) {
+              }
+            }
             segments = TesseractOcr.recognizeSegments(service, bitmap);
           } finally {
             bitmap.recycle();

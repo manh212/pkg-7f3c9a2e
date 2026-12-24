@@ -623,6 +623,7 @@ class LiveRecognitionActivity : ComponentActivity() {
       } else {
         report(getString(R.string.optional_feature_install_from_store, getString(mode.label)))
       }
+      updateSwitches()
       return
     }
     if (!canUseRotor()) { updateSwitches(); return }
@@ -822,7 +823,8 @@ class LiveRecognitionActivity : ComponentActivity() {
    * images being sent to it, which this asks once. When it asks, [mode] is turned on after Send.
    */
   private fun canUseAi(mode: RecognitionMode): Boolean {
-    if (!isRecognitionLicensed(this)) {
+    if (!isRecognitionLicensed(this)
+        || !com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.allows(this, "ai")) {
       report("Tính năng AI yêu cầu bản quyền Meridian đang hoạt động.")
       return false
     }

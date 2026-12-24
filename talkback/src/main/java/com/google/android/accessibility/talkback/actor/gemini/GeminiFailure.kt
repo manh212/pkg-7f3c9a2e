@@ -129,10 +129,14 @@ class GeminiFailure(
     @JvmStatic
     fun fromResponse(statusCode: Int, body: String?): GeminiFailure {
       val error = errorObject(body)
+      val vpsDetail = if (error == null) vpsGatewayDetail(body) else null
       val status = error?.optString("status").orEmpty()
-      val message = error?.optString("message").orEmpty().ifEmpty { body?.trim().orEmpty() }
+      val message =
+        vpsDetail?.takeIf { it.isNotEmpty() }
+          ?: error?.optString("message").orEmpty().ifEmpty { body?.trim().orEmpty() }
       val kind =
         when {
+          vpsDetail != null && (statusCode == 401 || statusCode == 403) -> Kind.OTHER
           isApiKeyError(statusCode, error, message) -> Kind.API_KEY
           statusCode == 429 -> Kind.QUOTA
           statusCode == 504 -> Kind.TIMEOUT
@@ -140,6 +144,17 @@ class GeminiFailure(
           else -> Kind.OTHER
         }
       return GeminiFailure(kind, statusCode, status, message)
+    }
+
+    private fun vpsGatewayDetail(body: String?): String? {
+      if (body.isNullOrBlank()) return null
+      return try {
+        val root = JSONObject(body)
+        if (!root.has("error") && root.has("detail")) root.optString("detail").trim().takeIf { it.isNotEmpty() }
+        else null
+      } catch (_: Exception) {
+        null
+      }
     }
 
     private fun isApiKeyError(statusCode: Int, error: JSONObject?, message: String): Boolean {

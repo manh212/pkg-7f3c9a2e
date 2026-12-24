@@ -496,32 +496,32 @@ public final class PluginHostBridge {
                   callback.accept("");
                   return;
                 }
-                Class<?> mgrCls =
-                    Class.forName(
-                        "com.google.android.accessibility.talkback.actor.gemini.local.LocalModelManager");
-                Object mgr = mgrCls.getDeclaredConstructor(Context.class).newInstance(context.getApplicationContext());
-                Object selected = mgrCls.getMethod("selectedModel").invoke(mgr);
+                Context appCtx = context.getApplicationContext();
+                com.google.android.accessibility.talkback.actor.gemini.local.LocalModelManager mgr =
+                    com.google.android.accessibility.talkback.actor.gemini.local.LocalModelManager
+                        .Companion.get(appCtx);
+                com.google.android.accessibility.talkback.actor.gemini.local.LocalModel selected =
+                    mgr.activeModel();
                 if (selected == null) {
                   callback.accept("");
                   return;
                 }
-                Object store = mgrCls.getField("store").get(mgr);
-                File modelFile = (File) store.getClass().getMethod("file", selected.getClass()).invoke(store, selected);
+                File modelFile = mgr.getStore().file(selected);
                 if (modelFile == null || !modelFile.isFile()) {
                   callback.accept("");
                   return;
                 }
-                Class<?> remoteCls =
-                    Class.forName(
-                        "com.google.android.accessibility.talkback.actor.gemini.local.RemoteLocalLlm");
-                Object llm =
-                    remoteCls
-                        .getDeclaredConstructor(Context.class, selected.getClass(), File.class, boolean.class)
-                        .newInstance(context.getApplicationContext(), selected, modelFile, false);
-                String answer = (String) remoteCls.getMethod("generate", String.class).invoke(llm, prompt);
+                com.google.android.accessibility.talkback.actor.gemini.local.RemoteLocalLlm llm =
+                    new com.google.android.accessibility.talkback.actor.gemini.local.RemoteLocalLlm(
+                        appCtx, selected, modelFile, false);
+                String answer;
                 try {
-                  remoteCls.getMethod("close").invoke(llm);
-                } catch (Throwable ignored) {
+                  answer = llm.generate(prompt, null);
+                } finally {
+                  try {
+                    llm.close();
+                  } catch (Throwable ignored) {
+                  }
                 }
                 callback.accept(answer == null || !MeridianReaderGate.isEnabled(context) ? "" : answer.trim());
               } catch (Throwable ignored) {

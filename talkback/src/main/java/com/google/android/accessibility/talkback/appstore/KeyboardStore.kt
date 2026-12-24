@@ -244,6 +244,7 @@ internal object KeyboardStore {
     val app = context.applicationContext
     if (!autoReplacedOnce.add(pluginId)) return
     executor.execute {
+      var replaced = false
       runCatching {
         val allPlugins = KeyboardCatalog(app).fetchAll(includeIncompatible = false)
         val release = allPlugins[pluginId] ?: return@runCatching
@@ -253,12 +254,18 @@ internal object KeyboardStore {
         if (release.revision > installed || runtimeBroken) {
           performInstallBlocking(app, release, allPlugins) { _, _ -> }
           PendingPluginUpdates.completed(app, release.id, release.revision)
+          replaced = true
           mainHandler.post {
             MeridianAssistantIntegration.syncAssistant(app)
             com.google.android.accessibility.talkback.taskassistant.AssistantRuntimeBridge.refresh(app)
             com.google.android.accessibility.talkback.translation.OnDeviceTranslations.refresh()
           }
         }
+      }.onFailure {
+        autoReplacedOnce.remove(pluginId)
+      }
+      if (!replaced) {
+        autoReplacedOnce.remove(pluginId)
       }
     }
   }
