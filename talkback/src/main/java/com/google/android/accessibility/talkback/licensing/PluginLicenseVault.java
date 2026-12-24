@@ -2,6 +2,7 @@ package com.google.android.accessibility.talkback.licensing;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import androidx.core.os.UserManagerCompat;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import com.google.android.accessibility.talkback.appstore.PluginManager;
@@ -149,9 +150,18 @@ public final class PluginLicenseVault {
     return out;
   }
 
+  private static boolean isUserUnlocked(Context context) {
+    if (context == null) return false;
+    Context app = context.getApplicationContext();
+    return UserManagerCompat.isUserUnlocked(app != null ? app : context);
+  }
+
   public static void clearDecryptedAssetCache(Context context) {
-    if (context == null) return;
-    deleteRecursive(new File(context.getCacheDir(), "meridian-asset-vault"));
+    if (!isUserUnlocked(context)) return;
+    try {
+      deleteRecursive(new File(context.getCacheDir(), "meridian-asset-vault"));
+    } catch (IllegalStateException ignored) {
+    }
   }
 
   private static void deleteRecursive(File target) {
@@ -170,11 +180,12 @@ public final class PluginLicenseVault {
     if (context == null) return;
     Context app = context.getApplicationContext();
     Context target = app != null ? app : context;
+    if (!isUserUnlocked(target)) return;
     SEAL_EXECUTOR.execute(() -> ensureAllSealed(target, false));
   }
 
   static void onVerifiedLicenseState(Context context, boolean active) {
-    if (context == null) return;
+    if (!isUserUnlocked(context)) return;
     ensureAllSealed(context, true);
     if (!active) {
       PluginManager.evictProtectedLoaders();
@@ -185,12 +196,13 @@ public final class PluginLicenseVault {
   }
 
   private static void ensureAllSealed(Context context, boolean forceScan) {
+    if (!isUserUnlocked(context)) return;
     synchronized (LOCK) {
-      SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-      if (!forceScan && prefs.getInt(KEY_SEALED_VERSION, 0) >= CURRENT_SEALED_VERSION) {
-        return;
-      }
       try {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        if (!forceScan && prefs.getInt(KEY_SEALED_VERSION, 0) >= CURRENT_SEALED_VERSION) {
+          return;
+        }
         SecretKey key = vaultKey();
         File[] roots = new File[] {
             new File(context.getFilesDir(), ROOT_DIR),

@@ -489,7 +489,7 @@ object PluginManager {
     val assetsRoot = File(dir, "assets")
     return try {
       val candidate = resolveSafe(assetsRoot, relativeAssetPath)
-      if (candidate.isFile) return candidate
+      if (candidate.isFile || candidate.isDirectory) return candidate
       val encrypted = File(candidate.parentFile, candidate.name + PluginLicenseVault.ENC_SUFFIX)
       if (encrypted.isFile) {
         PluginLicenseVault.materializeDecryptedAsset(context, pluginId, relativeAssetPath, encrypted)
@@ -803,11 +803,13 @@ object PluginManager {
       menuProviderClass = obj.optString("menuProviderClass", "").trim().ifEmpty { null },
       diagnosticsClass = obj.optString("diagnosticsClass", "").trim().ifEmpty { null },
     ).apply {
+      val isRealApp = StoreApps.isStoreApp(id) && id != MeridianLauncherIntegration.PLUGIN_ID
       val standalone = (type == TYPE_APP && entryClass != null || type == TYPE_WEBAPP) &&
+        !StoreApps.isUtility(id) &&
         id != MeridianLauncherIntegration.PLUGIN_ID && id != VnspeakIntegration.PLUGIN_ID
-      val legacy = id in StoreApps.toolKeys
-      showOnHome = standalone && (obj.opt("showOnHome") ?: legacy) == true
-      showInTools = standalone && (obj.opt("showInTools") ?: legacy) == true
+      val legacy = id in StoreApps.toolKeys || isRealApp
+      showOnHome = standalone && (isRealApp || (obj.opt("showOnHome") ?: legacy) == true)
+      showInTools = standalone && (isRealApp || (obj.opt("showInTools") ?: legacy) == true)
     }
   }
 

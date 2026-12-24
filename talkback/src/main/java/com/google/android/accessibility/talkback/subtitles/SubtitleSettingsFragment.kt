@@ -107,6 +107,16 @@ class SubtitleSettingsFragment : TalkbackBaseFragment(R.xml.subtitle_preferences
     val download =
       findPreference<Preference>(getString(R.string.pref_ocr_data_download_key)) ?: return
     download.setOnPreferenceClickListener {
+      if (!com.google.android.accessibility.talkback.appstore.FeaturePlugins.isOfflineOcrInstalled(requireContext())) {
+        com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAndInstall(
+          requireActivity(),
+          com.google.android.accessibility.talkback.appstore.FeaturePlugins.OCR,
+          getString(R.string.optional_offline_ocr),
+        ) {
+          if (isAdded) refresh()
+        }
+        return@setOnPreferenceClickListener true
+      }
       OcrModelDownload.start(requireContext())
       true
     }
@@ -145,11 +155,7 @@ class SubtitleSettingsFragment : TalkbackBaseFragment(R.xml.subtitle_preferences
         SubtitleSettings.RIGHT, SubtitleSettings.BOTTOM)) {
       findPreference<Preference>(key)?.isVisible = custom
     }
-    findPreference<Preference>(getString(R.string.pref_ocr_data_download_key))?.isVisible =
-      !gemini &&
-        com.google.android.accessibility.talkback.appstore.FeaturePlugins.isOfflineOcrInstalled(
-          requireContext()
-        )
+    findPreference<Preference>(getString(R.string.pref_ocr_data_download_key))?.isVisible = !gemini
     findPreference<Preference>(SubtitleSettings.GEMINI_VOICE)?.isVisible = gemini
     for (key in listOf(SubtitleSettings.GLOSSARY, SubtitleSettings.DUCK)) {
       findPreference<Preference>(key)?.isVisible = gemini

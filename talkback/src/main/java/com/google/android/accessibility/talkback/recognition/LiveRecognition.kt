@@ -76,9 +76,6 @@ object LiveRecognition {
     context.getSystemService(SensorManager::class.java)?.getDefaultSensor(Sensor.TYPE_LIGHT)
 
   @JvmStatic fun selection(context: Context): String {
-    if (!selected.isAvailable(context)) {
-      selected = RecognitionMode.availableEntries(context).firstOrNull() ?: RecognitionMode.SCENES
-    }
     return context.getString(
       R.string.live_recognition_mode_state,
       context.getString(selected.label),
@@ -87,11 +84,22 @@ object LiveRecognition {
   }
 
   @JvmStatic fun step(context: Context, forward: Boolean): String {
-    selected = selected.step(context, forward)
+    selected = selected.step(forward)
     return selection(context)
   }
 
   @JvmStatic fun toggle(context: Context) {
+    if (!selected.isAvailable(context)) {
+      val pid = selected.pluginId
+      if (pid != null) {
+        com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAndInstall(
+          context,
+          pid,
+          context.getString(selected.label),
+        )
+        return
+      }
+    }
     val current = activity.get()
     if (current != null) {
       if (current.canUseRotor()) current.toggle(selected)

@@ -236,6 +236,28 @@ internal object KeyboardStore {
     }
   }
 
+  fun installPluginById(
+    context: Context,
+    pluginId: String,
+    displayName: String,
+    onFinished: ((Boolean) -> Unit)? = null,
+  ) {
+    val module = KeyboardModule.values().firstOrNull { it.splitName == pluginId }
+    runPlugin(context, pluginId, module, displayName, Stage.DOWNLOADING, onFinished) { app, pending ->
+      var allPlugins = pending.pluginReleases
+      var release = allPlugins[pluginId]
+      if (release == null) {
+        allPlugins = KeyboardCatalog(app).fetchAll(includeIncompatible = true)
+        release = allPlugins[pluginId]
+          ?: throw IOException("Không tìm thấy gói $pluginId trên máy chủ")
+      }
+      performInstallBlocking(app, release, allPlugins) { stage, pct ->
+        state.postValue(pending.copy(pluginReleases = allPlugins, stage = stage, progress = pct))
+      }
+      PendingPluginUpdates.completed(app, release.id, release.revision)
+    }
+  }
+
   fun remove(context: Context, module: KeyboardModule) =
     removePlugin(context, module.splitName, context.getString(module.titleRes), module)
 
@@ -266,10 +288,14 @@ internal object KeyboardStore {
     module: KeyboardModule?,
     displayName: String,
     initialStage: Stage,
+    onFinished: ((Boolean) -> Unit)? = null,
     operation: (Context, State) -> Unit,
   ) {
     val current = state.value ?: State()
-    if (current.workingPluginId != null || current.fetching) return
+    if (current.workingPluginId != null || current.fetching) {
+      onFinished?.invoke(false)
+      return
+    }
     val pending =
       current.copy(
         working = module,
@@ -285,7 +311,10 @@ internal object KeyboardStore {
         runCatching { operation(app, pending) }
           .onFailure { KeyboardModule.syncComponents(app) }
           .isSuccess
-      mainHandler.post { completePlugin(app, ok, displayName, initialStage == Stage.REMOVING) }
+      mainHandler.post {
+        completePlugin(app, ok, displayName, initialStage == Stage.REMOVING)
+        onFinished?.invoke(ok)
+      }
     }
   }
 

@@ -321,7 +321,7 @@ class LiveRecognitionActivity : ComponentActivity() {
     updateFlashSwitch()
     val displayedModes =
       if (cameraAssistantOnly) listOf(RecognitionMode.CAMERA_ASSISTANT)
-      else RecognitionMode.availableEntries(this).filter { it != RecognitionMode.CAMERA_ASSISTANT }
+      else RecognitionMode.entries.filter { it != RecognitionMode.CAMERA_ASSISTANT }
     displayedModes.forEach { mode ->
       if (mode in DIALOG_MODES) {
         val actionButton = Button(this).apply {
@@ -606,7 +606,18 @@ class LiveRecognitionActivity : ComponentActivity() {
   internal fun toggle(mode: RecognitionMode) {
     if (!beginRecognition()) return
     if (!mode.isAvailable(this) && !isEnabled(mode)) {
-      report(getString(R.string.optional_feature_install_from_store, getString(mode.label)))
+      val pid = mode.pluginId
+      if (pid != null) {
+        com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAndInstall(
+          this,
+          pid,
+          getString(mode.label),
+        ) {
+          updateSwitches()
+        }
+      } else {
+        report(getString(R.string.optional_feature_install_from_store, getString(mode.label)))
+      }
       return
     }
     if (!canUseRotor()) { updateSwitches(); return }

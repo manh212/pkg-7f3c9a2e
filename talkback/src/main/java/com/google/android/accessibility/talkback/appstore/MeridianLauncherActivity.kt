@@ -389,7 +389,7 @@ class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost, Meridia
       finish()
       return
     }
-    if (!MeridianReaderGate.isEnabled(this)) {
+    if (!MeridianReaderGate.canStart(this, MeridianLauncherIntegration.PLUGIN_ID)) {
       blockedForReader = true
       MeridianReaderGate.check(this)
       setContentView(LinearLayout(this).apply {
@@ -408,10 +408,12 @@ class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost, Meridia
       })
       return
     }
-    releaseReaderWatch = MeridianReaderGate.watch(this) {
-      if (!isFinishing && !isDestroyed) {
-        MeridianReaderGate.check(this)
-        recreate()
+    if (MeridianReaderGate.closeOnDisable(MeridianLauncherIntegration.PLUGIN_ID)) {
+      releaseReaderWatch = MeridianReaderGate.watch(this) {
+        if (!isFinishing && !isDestroyed) {
+          MeridianReaderGate.check(this)
+          recreate()
+        }
       }
     }
     if (PendingPluginUpdates.isAwaiting(this, MeridianLauncherIntegration.PLUGIN_ID)) {
@@ -491,10 +493,10 @@ class MeridianLauncherActivity : Activity(), MeridianLauncherImportHost, Meridia
   override fun onResume() {
     super.onResume()
     if (blockedForReader) {
-      if (MeridianReaderGate.isEnabled(this)) recreate()
+      if (MeridianReaderGate.canStart(this, MeridianLauncherIntegration.PLUGIN_ID)) recreate()
       return
     }
-    if (!MeridianReaderGate.isEnabled(this)) {
+    if (!MeridianReaderGate.canStart(this, MeridianLauncherIntegration.PLUGIN_ID)) {
       MeridianReaderGate.check(this)
       recreate()
       return

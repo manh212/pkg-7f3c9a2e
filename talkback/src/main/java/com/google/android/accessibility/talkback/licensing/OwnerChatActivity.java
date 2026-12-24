@@ -84,6 +84,10 @@ public final class OwnerChatActivity extends Activity {
     chatLines = new LinearLayout(this);
     chatLines.setOrientation(LinearLayout.VERTICAL);
     root.addView(chatLines);
+    if (AccountSession.username(this).isEmpty()) {
+      setComposeVisible(false);
+      status.setText("Hãy đăng ký và đăng nhập tài khoản Meridian trước khi nhắn tin với nhà phát triển.");
+    }
     checkOwnerAccess();
     refresh(null);
   }
@@ -171,9 +175,9 @@ public final class OwnerChatActivity extends Activity {
         for (String uid : uids) {
           JSONObject index = records.optJSONObject(uid);
           oldest = Math.min(oldest, index.optLong("lastAt", Long.MAX_VALUE));
-          String name = service.get("forumProfiles/" + uid)
-              .optString("name", "Thành viên");
-          labels.add(name + " · " + uid);
+          String name = "";
+          try { name = service.get("forumProfiles/" + uid).optString("name", "").trim(); } catch (Exception ignored) {}
+          labels.add(name.isEmpty() ? ("Thành viên · " + uid) : name);
         }
         boolean more = records.length() >= 50 && oldest > 1;
         Long next = more ? oldest - 1 : null;
@@ -237,19 +241,25 @@ public final class OwnerChatActivity extends Activity {
         String oldest = ids.isEmpty() ? null : ids.get(0);
         List<String> lines = new ArrayList<>();
         java.util.Map<String, String> names = new java.util.HashMap<>();
+        String myAccountName = AccountSession.username(this);
         for (String id : ids) {
           JSONObject entry = records.optJSONObject(id);
           if (entry == null) continue;
           String from = entry.optString("from");
-          String who = "Bạn";
-          if (!uid.equals(from)) {
+          String who;
+          if (uid.equals(from)) {
+            who = myAccountName.isEmpty() ? "Bạn" : (myAccountName + " (Bạn)");
+          } else {
             who = names.get(from);
             if (who == null) {
-              String name = "Người gửi";
-              try { name = service.get("forumProfiles/" + from).optString("name", "Người gửi"); }
-              catch (Exception ignored) {}
-              String badge = ForumCommunityService.publicBadge(service, from);
-              who = name + (badge.isEmpty() ? " · Phản hồi diễn đàn" : badge);
+              String name = entry.optString("name", "").trim();
+              if (name.isEmpty()) {
+                try { name = service.get("forumProfiles/" + from).optString("name", "").trim(); }
+                catch (Exception ignored) {}
+              }
+              if (name.isEmpty()) name = "owner".equals(from) ? "Nhà phát triển" : "Tài khoản";
+              String badge = "owner".equals(from) ? " · Nhà phát triển" : ForumCommunityService.publicBadge(service, from);
+              who = name + badge;
               names.put(from, who);
             }
           }
@@ -279,6 +289,11 @@ public final class OwnerChatActivity extends Activity {
   }
 
   private void sendMessage() {
+    String accUser = AccountSession.username(this);
+    if (accUser.isEmpty()) {
+      status("Hãy đăng ký và đăng nhập tài khoản Meridian trước khi nhắn tin với nhà phát triển.");
+      return;
+    }
     String value;
     try { value = ForumProtocol.text(message.getText().toString(), 1, 3000, "Tin nhắn"); }
     catch (IllegalArgumentException error) { message.setError(error.getMessage()); return; }
@@ -296,7 +311,7 @@ public final class OwnerChatActivity extends Activity {
           throw new SecurityException("Không có quyền gửi tin nhắn đến thành viên này.");
         }
         String id = ForumProtocol.id();
-        JSONObject payload = new JSONObject().put("from", uid).put("text", value)
+        JSONObject payload = new JSONObject().put("from", uid).put("name", accUser).put("text", value)
             .put("createdAt", VpsStore.timestamp());
         service.put("forumChats/" + recipient + "/messages/" + id, payload);
         boolean indexed = true;

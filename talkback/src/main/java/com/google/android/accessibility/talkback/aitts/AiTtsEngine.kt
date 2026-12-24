@@ -458,9 +458,6 @@ object AiTtsEngine : InternalAiTts.Provider {
       AiVoiceModels.resolveModel(app, resolvedQuality)
     }
     trace?.selected(resolvedQuality, model)
-    if (model?.id != AiVoiceModels.modelIdForQuality(resolvedQuality)) {
-      AiVoiceModels.ensureQualityDownloading(app, resolvedQuality)
-    }
     if (model == null) {
       trace?.mark("download_pending")
       callback.onStart(utteranceId)
@@ -513,7 +510,6 @@ object AiTtsEngine : InternalAiTts.Provider {
     val model = AiVoiceModels.exactModel(app, selectedQuality)
     trace?.selected(selectedQuality, model)
     if (model == null) {
-      AiVoiceModels.ensureQualityDownloading(app, selectedQuality)
       onDone?.invoke(false)
       return
     }
@@ -1004,9 +1000,6 @@ object AiTtsEngine : InternalAiTts.Provider {
     val model = if (quality < 0) AiVoiceModels.resolveModel(app, resolvedQuality)
       else AiVoiceModels.exactModel(app, resolvedQuality)
     trace?.selected(resolvedQuality, model)
-    if (model?.id != AiVoiceModels.modelIdForQuality(resolvedQuality)) {
-      AiVoiceModels.ensureQualityDownloading(app, resolvedQuality)
-    }
     if (model == null) return false
     fun active() = !caller.isInterrupted && !cloning.get()
     fun writeSpeech(synth: AiTtsSynthesizer, resolvedVoiceId: String): Boolean {

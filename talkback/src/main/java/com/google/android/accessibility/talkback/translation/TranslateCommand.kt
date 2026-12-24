@@ -54,20 +54,56 @@ class TranslateCommand(private val context: Context, private val speaker: Speech
     val source = if (again) original ?: text else text
     if (source.isEmpty()) return status(context.getString(R.string.translation_nothing))
     val translator = translator ?: Translator(context).also { translator = it }
-    val key = settingsKey(translator.service()) + "\n" + source
+    val activeService = translator.service()
+    val key = settingsKey(activeService) + "\n" + source
     cached?.let { if (key == cachedFor) return speak(source, it) }
-    translator.translate(source) { result ->
-      when (result) {
-        is Translator.Result.Done -> {
-          cached = result.translation
-          cachedFor = key
-          speak(source, result.translation)
+    val runTranslate: () -> Unit = {
+      translator.translate(source) { result ->
+        when (result) {
+          is Translator.Result.Done -> {
+            cached = result.translation
+            cachedFor = key
+            speak(source, result.translation)
+          }
+          is Translator.Result.Downloading ->
+            status(context.getString(R.string.translation_downloading, names(result.languages)))
+          is Translator.Result.Failed -> status(failureText(result.failure, result.service))
         }
-        is Translator.Result.Downloading ->
-          status(context.getString(R.string.translation_downloading, names(result.languages)))
-        is Translator.Result.Failed -> status(failureText(result.failure, result.service))
       }
     }
+    if (activeService == TranslationService.ON_DEVICE) {
+      val models = OnDeviceTranslations.get()
+      if (models == null) {
+        com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAndInstall(
+          context,
+          com.google.android.accessibility.talkback.appstore.FeaturePlugins.OFFLINE_TRANSLATION,
+          "Dịch ngoại tuyến và gói ngôn ngữ",
+        ) {
+          runTranslate()
+        }
+        return
+      }
+      val wanted = buildList {
+        TranslationSettings.source(prefs)?.let { add(it) }
+        add(TranslationSettings.target(prefs))
+      }.distinct()
+      models.getDownloaded { downloaded ->
+        val missing = wanted.filter { it !in downloaded }
+        if (missing.isNotEmpty()) {
+          com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAction(
+            context,
+            "Tải gói ngôn ngữ Dịch ngoại tuyến",
+            "Gói ngôn ngữ (${names(missing)}) cho Dịch ngoại tuyến chưa được tải về máy. Bạn có muốn tải xuống ngay không?",
+          ) {
+            runTranslate()
+          }
+        } else {
+          runTranslate()
+        }
+      }
+      return
+    }
+    runTranslate()
   }
 
   fun shutdown() {

@@ -346,8 +346,11 @@ class AiDictation(
   private fun ensureOfflineFeature(engine: Recognition): Boolean {
     if (engine != Recognition.ZIPFORMER && engine != Recognition.SODA) return true
     if (FeaturePlugins.isInstalled(service, FeaturePlugins.DICTATION)) return true
-    speak(service.getString(R.string.optional_feature_install_from_store,
-      service.getString(R.string.optional_offline_dictation)))
+    com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAndInstall(
+      service,
+      FeaturePlugins.DICTATION,
+      service.getString(R.string.optional_offline_dictation),
+    )
     return false
   }
 

@@ -29,7 +29,8 @@ import androidx.preference.CheckBoxPreference
 import androidx.preference.Preference
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.appstore.FeaturePlugins
-import com.google.android.accessibility.talkback.appstore.KeyboardStoreFragment
+import com.google.android.accessibility.talkback.appstore.FeaturePlugins
+import com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt
 import com.google.android.accessibility.talkback.appstore.PluginManager
 import com.google.android.accessibility.talkback.actor.gemini.local.LocalModelManager.State
 import com.google.android.accessibility.talkback.actor.gemini.local.OnDeviceAiSettings.Support
@@ -82,7 +83,16 @@ class OnDeviceAiFragment : TalkbackBaseFragment() {
         isPersistent = false
         layoutResource = R.layout.listitem_2texts
         setTitle(R.string.pref_on_device_ai_install_engine)
-        fragment = KeyboardStoreFragment::class.java.name
+        setOnPreferenceClickListener {
+          OnDemandPluginPrompt.promptAndInstall(
+            requireActivity(),
+            FeaturePlugins.LOCAL_LLM,
+            getString(R.string.title_pref_on_device_ai),
+          ) {
+            if (isAdded) onResume()
+          }
+          true
+        }
       }
     screen.addPreference(installEnginePref)
     enablePref =

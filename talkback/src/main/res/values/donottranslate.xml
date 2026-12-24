@@ -1580,7 +1580,7 @@
     <bool name="pref_allow_frequent_content_change_announcement_default">false</bool>
     <bool name="pref_explore_by_touch_default">true</bool>
     <bool name="pref_single_tap_default">false</bool>
-    <bool name="pref_dim_when_talkback_enabled_default">true</bool>
+    <bool name="pref_dim_when_talkback_enabled_default">false</bool>
     <bool name="pref_shake_to_read_default">false</bool>
     <bool name="pref_auto_icon_detection_default">false</bool>
     <bool name="pref_auto_image_description_default">false</bool>

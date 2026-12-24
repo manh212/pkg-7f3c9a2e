@@ -100,6 +100,7 @@ object MeridianAssistantIntegration {
   fun syncAssistant(context: Context) {
     val app = context.applicationContext
     syncComponents(app)
+    if (!UserManagerCompat.isUserUnlocked(app)) return
     if (!PluginManager.isInstalled(app, PLUGIN_ID)) {
       releasePlugin(app)
       cachedPlugin = null
@@ -270,10 +271,7 @@ object MeridianAssistantIntegration {
       }
 
       override fun handleOfflineVoiceClick(context: Context, onStateChanged: Runnable) {
-        context.startActivity(Intent(context, com.google.android.accessibility.talkback.preference.TalkBackPreferencesActivity::class.java)
-          .putExtra(com.google.android.accessibility.utils.preference.BasePreferencesActivity.FRAGMENT_NAME, KeyboardStoreFragment::class.java.name)
-          .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        onStateChanged.run()
+        OnDemandPluginPrompt.promptAndInstall(context, PLUGIN_ID, "Trợ lý Meridian", onStateChanged)
       }
 
       override fun getOfflineVoiceSummary(context: Context): String =

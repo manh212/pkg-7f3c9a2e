@@ -102,11 +102,7 @@ object TranslationSettings {
 
   fun service(prefs: SharedPreferences, onDeviceAvailable: Boolean): TranslationService {
     val chosen = TranslationService.of(prefs.getString(PREF_SERVICE, null))
-    return when {
-      chosen != null -> chosen
-      onDeviceAvailable -> TranslationService.ON_DEVICE
-      else -> TranslationService.AI
-    }
+    return chosen ?: TranslationService.ON_DEVICE
   }
 
   fun setService(prefs: SharedPreferences, service: TranslationService) =
@@ -125,8 +121,7 @@ object TranslationSettings {
       // An explicitly offline choice must never fall through to the main online service.
       chosen != null && chosen in AUTO_SERVICES -> chosen
       main in AUTO_SERVICES -> main
-      onDeviceAvailable -> TranslationService.ON_DEVICE
-      else -> TranslationService.GOOGLE_CLOUD
+      else -> TranslationService.ON_DEVICE
     }
   }
 
@@ -143,8 +138,8 @@ object TranslationSettings {
     TranslationLanguages.normalize(prefs.getString(PREF_SOURCE, "en"))
 
   fun target(prefs: SharedPreferences): String =
-    TranslationLanguages.normalize(prefs.getString(PREF_TARGET, DEVICE))
-      ?: TranslationLanguages.of(Locale.getDefault())
+    TranslationLanguages.normalize(prefs.getString(PREF_TARGET, "vi"))
+      ?: "vi"
 
   fun followsDevice(prefs: SharedPreferences): Boolean =
     TranslationLanguages.normalize(prefs.getString(PREF_TARGET, DEVICE)) == null

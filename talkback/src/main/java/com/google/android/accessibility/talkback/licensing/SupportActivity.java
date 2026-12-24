@@ -225,6 +225,18 @@ public final class SupportActivity extends Activity {
       if (!history) keys.removeIf(key -> "resolved".equals(items.optJSONObject(key).optString("status")));
       int visiblePage = Math.min(Math.max(0, pageNumber), Math.max(0, (keys.size() - 1) / 20));
       int start = visiblePage * 20;
+      java.util.Map<String, String> ownerNames = new java.util.HashMap<>();
+      if (showStaff) {
+        for (int index = start; index < Math.min(start + 20, keys.size()); index++) {
+          JSONObject row = items.optJSONObject(keys.get(index));
+          if (row == null) continue;
+          String ownerUid = row.optString("owner", "");
+          if (ownerUid.isEmpty() || ownerNames.containsKey(ownerUid)) continue;
+          String resolved = "";
+          try { resolved = service.get("forumProfiles/" + ownerUid).optString("name", "").trim(); } catch (Exception ignored) {}
+          ownerNames.put(ownerUid, resolved);
+        }
+      }
       ui(() -> {
         if (screen != 0 || editing) return;
         inboxPage = visiblePage;
@@ -240,7 +252,10 @@ public final class SupportActivity extends Activity {
         for (int index = start; index < Math.min(start + 20, keys.size()); index++) {
           String id = keys.get(index);
           JSONObject item = items.optJSONObject(id);
-          String ownerSuffix = showStaff && !item.optString("owner").isEmpty() ? " · " + item.optString("owner") : "";
+          String ownerUid = item.optString("owner", "");
+          String ownerDisplay = ownerNames.getOrDefault(ownerUid, "");
+          if (ownerDisplay.isEmpty()) ownerDisplay = ownerUid;
+          String ownerSuffix = showStaff && !ownerDisplay.isEmpty() ? " · " + ownerDisplay : "";
           button(SupportProtocol.typeName(item.optString("type")) + ": " + item.optString("subject")
               + " · " + SupportProtocol.stateName(item.optString("status", "new"))
               + ownerSuffix
@@ -271,18 +286,26 @@ public final class SupportActivity extends Activity {
       final JSONObject finalState = publicState;
       JSONObject messages = service.recent("supportMessages/" + id, "$key", 11, before);
       java.util.Map<String,String> badges = new java.util.HashMap<>();
+      java.util.Map<String,String> senderNames = new java.util.HashMap<>();
       for (java.util.Iterator<String> keys = messages.keys(); keys.hasNext();) {
         JSONObject entry = messages.optJSONObject(keys.next());
         if (entry == null) continue;
         String from = entry.optString("uid");
-        if (from.isEmpty() || badges.containsKey(from)) continue;
-        String badge = "";
-        try {
-          String role = service.get("forumPublicRoles/" + from).optString("badge");
-          if ("developer".equals(role)) badge = " · Thẻ Nhà phát triển";
-          else if ("moderator".equals(role)) badge = " · Thẻ Quản trị viên";
-        } catch (Exception ignored) {}
-        badges.put(from, badge);
+        if (from.isEmpty()) continue;
+        if (!badges.containsKey(from)) {
+          String badge = "";
+          try {
+            String role = service.get("forumPublicRoles/" + from).optString("badge");
+            if ("developer".equals(role)) badge = " · Thẻ Nhà phát triển";
+            else if ("moderator".equals(role)) badge = " · Thẻ Quản trị viên";
+          } catch (Exception ignored) {}
+          badges.put(from, badge);
+        }
+        if (!senderNames.containsKey(from)) {
+          String resolved = "";
+          try { resolved = service.get("forumProfiles/" + from).optString("name", "").trim(); } catch (Exception ignored) {}
+          senderNames.put(from, resolved);
+        }
       }
       ui(() -> {
         if (editing) return;
@@ -297,8 +320,17 @@ public final class SupportActivity extends Activity {
           JSONObject message = messages.optJSONObject(messageId); if (message == null) continue;
           String from = message.optString("uid");
           String badge = badges.getOrDefault(from, "");
-          String author = !badge.isEmpty() ? message.optString("name") + badge
-              : message.optString("kind").equals("staff") ? "Hỗ trợ: " + message.optString("name") : "Bạn";
+          String displayName = senderNames.getOrDefault(from, "");
+          if (displayName.isEmpty()) displayName = message.optString("name", "").trim();
+          String author;
+          if ("staff".equals(message.optString("kind"))) {
+            String staffName = displayName.isEmpty() ? "Nhà phát triển" : displayName;
+            author = "Hỗ trợ: " + staffName + badge;
+          } else if (myUid.equals(from)) {
+            author = (displayName.isEmpty() ? "Bạn" : displayName + " (Bạn)") + badge;
+          } else {
+            author = (displayName.isEmpty() ? "Người dùng" : displayName) + badge;
+          }
           text(author + " · " + date(message.optLong("createdAt")) + "\n" + message.optString("text"));
           if (SupportAttachment.present(message)) button("Xem nhật ký đã gửi", () -> receivedLog(id, messageId, message));
         }
@@ -349,10 +381,12 @@ public final class SupportActivity extends Activity {
     if (!accUser.isEmpty()) {
       name.setText(accUser);
       name.setEnabled(false);
-    } else if (saved == null) work(SupportClient.LOCAL, () -> {
-      String previous = new SupportStore(this).name();
-      ui(() -> { if (editing && name.getText().length() == 0) name.setText(previous); });
-    });
+    } else {
+      name.setText("");
+      name.setEnabled(false);
+      send.setEnabled(false);
+      status.setText("Hãy đăng ký và đăng nhập tài khoản Meridian để gửi góp ý, báo lỗi hoặc nhật ký.");
+    }
   }
 
   private void prepareLog() {
@@ -381,13 +415,18 @@ public final class SupportActivity extends Activity {
 
   private void send() {
     try {
+      String accUser = AccountSession.username(this);
+      if (accUser.isEmpty()) {
+        status.setText("Hãy đăng ký và đăng nhập tài khoản Meridian để gửi góp ý, báo lỗi hoặc nhật ký.");
+        return;
+      }
       String body = description.getText().toString().trim();
       if (steps != null && !steps.getText().toString().trim().isEmpty()) body += "\n\nCác bước tái hiện:\n" + steps.getText().toString().trim();
       String logFile = attach.isChecked() ? snapshotFile : "";
       SupportProtocol.text(body, SupportProtocol.TEXT_LIMIT, logFile.isEmpty());
       String title = SupportProtocol.text(subject.getText().toString(), 160, true);
       JSONObject draft = new JSONObject().put("ticket", replyTicket == null ? SupportProtocol.id() : replyTicket)
-          .put("message", SupportProtocol.id()).put("name", name.getText().toString().trim())
+          .put("message", SupportProtocol.id()).put("name", accUser)
           .put("subject", title).put("type", replyHeader == null
               ? new String[]{"feedback", "bug", "log"}[type.getSelectedItemPosition()] : replyHeader.getString("type"))
           .put("request", DeviceLicenseManager.recoveryRequest(this)).put("appVersion", BuildConfig.MERIDIAN_VERSION)

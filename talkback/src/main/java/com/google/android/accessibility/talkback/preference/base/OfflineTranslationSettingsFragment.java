@@ -21,7 +21,8 @@ import android.os.Bundle;
 import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 import com.google.android.accessibility.talkback.R;
-import com.google.android.accessibility.talkback.appstore.KeyboardStoreFragment;
+import com.google.android.accessibility.talkback.appstore.FeaturePlugins;
+import com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt;
 import com.google.android.accessibility.talkback.translation.OfflineTranslator;
 import com.google.android.accessibility.talkback.translation.TranslationPreferences;
 import com.google.android.accessibility.talkback.translation.OnDeviceTranslation;
@@ -70,10 +71,9 @@ public class OfflineTranslationSettingsFragment extends TalkbackBaseFragment {
     super.onResume();
     Preference download = findPreferenceByResId(R.string.pref_offline_translation_download_pack_key);
     if (download != null && OnDeviceTranslations.get() == null) {
-      download.setFragment(KeyboardStoreFragment.class.getName());
+      download.setFragment(null);
       download.setEnabled(true);
-      download.setSummary(getString(R.string.optional_feature_install_from_store,
-          getString(R.string.title_pref_offline_translation_settings)));
+      download.setSummary("Chạm để tải tính năng Dịch ngoại tuyến về máy");
       return;
     }
     if (download != null) {
@@ -134,7 +134,16 @@ public class OfflineTranslationSettingsFragment extends TalkbackBaseFragment {
     downloadPreference.setOnPreferenceClickListener(
         preference -> {
           if (OnDeviceTranslations.get() == null) {
-            return false;
+            OnDemandPluginPrompt.promptAndInstall(
+                requireActivity(),
+                FeaturePlugins.OFFLINE_TRANSLATION,
+                getString(R.string.title_pref_offline_translation_settings),
+                () -> {
+                  if (isAdded()) {
+                    onResume();
+                  }
+                });
+            return true;
           }
           lastDownloadFailed = false;
           startDownload();

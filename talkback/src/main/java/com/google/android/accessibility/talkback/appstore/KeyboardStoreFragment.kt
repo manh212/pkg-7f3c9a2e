@@ -36,8 +36,9 @@ import java.util.Locale
 
 class KeyboardStoreFragment : Fragment() {
   private enum class Tab {
+    APPS,
+    UTILITIES,
     INSTALLED,
-    AVAILABLE,
     MY_APPS,
   }
 
@@ -78,10 +79,8 @@ class KeyboardStoreFragment : Fragment() {
   private lateinit var bottomNav: BottomNavigationView
 
   private var developerFilter: String? = null
-  private var activeTab = Tab.AVAILABLE
+  private var activeTab = Tab.APPS
   private var sortMode = SortMode.DEFAULT
-  private var selectedCategory: String? = null
-  private var availableCategories: List<String> = emptyList()
   private var searchVisible = false
   private var searchQuery = ""
 
@@ -129,8 +128,8 @@ class KeyboardStoreFragment : Fragment() {
     emptyCheckButton.setOnClickListener { KeyboardStore.refresh(requireContext()) }
 
     sortButton.setOnClickListener { showSortDialog() }
-    categoryButton.setOnClickListener { showCategoryDialog() }
-    searchButton.setOnClickListener { if (searchVisible) hideSearch() else showSearch() }
+    categoryButton.visibility = View.GONE
+    searchButton.visibility = View.GONE
 
     searchClose.setOnClickListener { hideSearch() }
     searchInput.addTextChangedListener(
@@ -154,9 +153,10 @@ class KeyboardStoreFragment : Fragment() {
       bottomNav.setOnItemSelectedListener { item ->
         activeTab =
           when (item.itemId) {
+            R.id.store_tab_utilities -> Tab.UTILITIES
             R.id.store_tab_installed -> Tab.INSTALLED
             R.id.store_tab_my_apps -> Tab.MY_APPS
-            else -> Tab.AVAILABLE
+            else -> Tab.APPS
           }
         render(KeyboardStore.state.value ?: KeyboardStore.State())
         true
@@ -232,22 +232,6 @@ class KeyboardStoreFragment : Fragment() {
       .show()
   }
 
-  private fun showCategoryDialog() {
-    val allLabel = getString(R.string.keyboard_store_category_all)
-    val options = listOf(allLabel) + availableCategories
-    val checked =
-      selectedCategory?.let { cat -> options.indexOf(cat).takeIf { it >= 0 } } ?: 0
-    AlertDialog.Builder(requireContext())
-      .setTitle(R.string.keyboard_store_category_dialog_title)
-      .setSingleChoiceItems(options.toTypedArray(), checked) { dialog, which ->
-        selectedCategory = if (which == 0) null else options[which]
-        dialog.dismiss()
-        render(KeyboardStore.state.value ?: KeyboardStore.State())
-      }
-      .setNegativeButton(android.R.string.cancel, null)
-      .show()
-  }
-
   private fun collectEntries(context: Context, state: KeyboardStore.State): List<StoreEntry> {
     val map = LinkedHashMap<String, StoreEntry>()
     val installedById = PluginManager.listInstalledPlugins(context).associateBy { it.id }
@@ -292,19 +276,23 @@ class KeyboardStoreFragment : Fragment() {
     val context = context ?: return
     val allEntries = collectEntries(context, state)
 
-    val availableEntries = mutableListOf<StoreEntry>()
+    val availableAppEntries = mutableListOf<StoreEntry>()
+    val availableUtilityEntries = mutableListOf<StoreEntry>()
     val installedEntries = mutableListOf<StoreEntry>()
     var pendingUpdatesCount = 0
 
     for (entry in allEntries) {
+      val entryType = entry.release?.type ?: entry.installedManifest?.type
       if (isInstalled(context, entry)) {
         installedEntries += entry
         val release = entry.release
         if (release != null && release.revision > installedRevision(context, entry)) {
           pendingUpdatesCount++
         }
-      } else {
-        availableEntries += entry
+      } else if (StoreApps.isAppTabEntry(entry.id, entryType)) {
+        availableAppEntries += entry
+      } else if (StoreApps.isUtilityTabEntry(entry.id, entryType)) {
+        availableUtilityEntries += entry
       }
     }
 
@@ -318,21 +306,11 @@ class KeyboardStoreFragment : Fragment() {
     retryButton.isEnabled = !busy
 
     val devName = developerFilter
-    val showBrowseControls = devName == null && activeTab == Tab.AVAILABLE
+    val showBrowseControls = devName == null && (activeTab == Tab.APPS || activeTab == Tab.UTILITIES)
     browseControls.visibility = if (showBrowseControls) View.VISIBLE else View.GONE
     if (showBrowseControls) {
-      availableCategories =
-        availableEntries.map { categoryLabel(context, it) }.distinct().sorted()
-      if (selectedCategory != null && selectedCategory !in availableCategories) {
-        selectedCategory = null
-      }
       sortButton.text =
         getString(R.string.keyboard_store_sort_button, getString(sortMode.labelRes))
-      categoryButton.text =
-        getString(
-          R.string.keyboard_store_category_button,
-          selectedCategory ?: getString(R.string.keyboard_store_category_all),
-        )
     }
 
     val showUpdatesToolbar = devName == null && activeTab == Tab.INSTALLED && installedEntries.isNotEmpty()
@@ -356,17 +334,11 @@ class KeyboardStoreFragment : Fragment() {
         activeTab == Tab.MY_APPS && searchQuery.isEmpty() -> emptyList()
         searchQuery.isNotEmpty() -> allEntries
         activeTab == Tab.INSTALLED -> installedEntries
-        else -> availableEntries
+        activeTab == Tab.UTILITIES -> availableUtilityEntries
+        else -> availableAppEntries
       }
 
-    val categoryFiltered =
-      if (showBrowseControls && selectedCategory != null) {
-        sourceEntries.filter { categoryLabel(context, it) == selectedCategory }
-      } else {
-        sourceEntries
-      }
-
-    val searchFiltered = filterEntries(context, categoryFiltered)
+    val searchFiltered = filterEntries(context, sourceEntries)
     val finalEntries =
       if (showBrowseControls && searchQuery.isEmpty()) {
         sortEntries(context, searchFiltered)
@@ -384,7 +356,7 @@ class KeyboardStoreFragment : Fragment() {
           searchQuery.isNotEmpty() -> R.string.keyboard_store_search_empty
           activeTab == Tab.MY_APPS -> R.string.keyboard_store_empty_my_apps
           activeTab == Tab.INSTALLED -> R.string.keyboard_store_empty_installed
-          selectedCategory != null -> R.string.keyboard_store_empty_filtered
+          activeTab == Tab.UTILITIES -> R.string.keyboard_store_empty_utilities
           else -> R.string.keyboard_store_empty_available
         }
       )

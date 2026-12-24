@@ -179,12 +179,7 @@ class DictationFragment : TalkbackBaseFragment(R.xml.dictation_preferences) {
     )
 
   private fun chooseRecognition() {
-    val choices =
-      if (FeaturePlugins.isOfflineDictationInstalled(requireContext())) {
-        listOf(Recognition.ZIPFORMER, Recognition.SODA, Recognition.RAMBLER, Recognition.ANDROID)
-      } else {
-        listOf(Recognition.RAMBLER, Recognition.ANDROID)
-      }
+    val choices = listOf(Recognition.ZIPFORMER, Recognition.SODA, Recognition.RAMBLER, Recognition.ANDROID)
     AlertDialog.Builder(requireContext())
       .setTitle(R.string.dictation_compact_service)
       .setSingleChoiceItems(
@@ -192,7 +187,22 @@ class DictationFragment : TalkbackBaseFragment(R.xml.dictation_preferences) {
         choices.indexOf(DictationSettings.recognition(prefs)),
       ) { dialog, which ->
         dialog.dismiss()
-        DictationSettings.setRecognition(prefs, choices[which])
+        val chosen = choices[which]
+        if ((chosen == Recognition.ZIPFORMER || chosen == Recognition.SODA) &&
+            !FeaturePlugins.isOfflineDictationInstalled(requireContext())) {
+          com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAndInstall(
+            requireActivity(),
+            FeaturePlugins.DICTATION,
+            getString(R.string.optional_offline_dictation),
+          ) {
+            if (isAdded) {
+              DictationSettings.setRecognition(prefs, chosen)
+              refresh()
+            }
+          }
+          return@setSingleChoiceItems
+        }
+        DictationSettings.setRecognition(prefs, chosen)
         refresh()
       }
       .setNegativeButton(R.string.on_device_ai_cancel, null)
@@ -295,8 +305,14 @@ class DictationFragment : TalkbackBaseFragment(R.xml.dictation_preferences) {
 
   private fun onZipformerModelClicked() {
     when {
-      zipformerModels.isBundled() ->
-        com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.hostCallbacks.openAppStore(this)
+      !FeaturePlugins.isOfflineDictationInstalled(requireContext()) || zipformerModels.isBundled() ->
+        com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAndInstall(
+          requireActivity(),
+          FeaturePlugins.DICTATION,
+          getString(R.string.optional_offline_dictation),
+        ) {
+          if (isAdded) refresh()
+        }
       zipformerModels.state is ZipformerModels.State.Downloading -> zipformerModels.cancelDownload()
       zipformerModels.isInstalled() -> zipformerModelActions()
       isMetered() ->

@@ -26,8 +26,11 @@
     <string name="keyboard_store_search_empty">Không tìm thấy ứng dụng phù hợp</string>
 
     <string name="keyboard_store_tab_available">Chưa cài</string>
-    <string name="keyboard_store_tab_installed">Đã cài</string>
+    <string name="keyboard_store_tab_apps">Ứng dụng</string>
+    <string name="keyboard_store_tab_utilities">Tiện ích</string>
+    <string name="keyboard_store_tab_installed">Ứng dụng đã tải</string>
     <string name="keyboard_store_tab_updates">Cập nhật</string>
+    <string name="keyboard_store_empty_utilities">Tất cả tiện ích đều đã được cài đặt.</string>
 
     <string name="keyboard_store_empty_apps">Chưa có ứng dụng</string>
     <string name="keyboard_store_empty_utilities">Chưa có tiện ích</string>

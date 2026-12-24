@@ -331,10 +331,7 @@ public class TalkBackPreferenceFilter {
   }
 
   private boolean hideKey(String key) {
-    if ("task_assistant".equals(key)
-        || TextUtils.equals(key, context.getString(R.string.pref_show_context_menu_task_assistant_key))) {
-      return !MeridianAssistantIntegration.isInstalled(context);
-    }
+    // Keep Trợ lý Meridian visible even before installation so users can tap to download on demand.
     if ("meridian_braille_settings".equals(key)) {
       return !KeyboardModule.BRAILLE.isSupported() || !KeyboardModule.BRAILLE.isInstalled(context);
     }

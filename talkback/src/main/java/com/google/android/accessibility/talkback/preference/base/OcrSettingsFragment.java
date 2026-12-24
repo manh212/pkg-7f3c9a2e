@@ -22,7 +22,7 @@ import androidx.annotation.NonNull;
 import androidx.preference.Preference;
 import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.talkback.appstore.FeaturePlugins;
-import com.google.android.accessibility.talkback.appstore.KeyboardStoreFragment;
+import com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt;
 import com.google.android.accessibility.talkback.imagecaption.OcrModelDownload;
 import com.google.android.accessibility.talkback.imagecaption.TesseractOcr;
 
@@ -46,7 +46,16 @@ public class OcrSettingsFragment extends TalkbackBaseFragment {
     download.setOnPreferenceClickListener(
         preference -> {
           if (!FeaturePlugins.isOfflineOcrInstalled(requireContext())) {
-            return false;
+            OnDemandPluginPrompt.promptAndInstall(
+                requireActivity(),
+                FeaturePlugins.OCR,
+                getString(R.string.optional_offline_ocr),
+                () -> {
+                  if (isAdded()) {
+                    onResume();
+                  }
+                });
+            return true;
           }
           OcrModelDownload.INSTANCE.start(requireContext());
           return true;
@@ -68,9 +77,8 @@ public class OcrSettingsFragment extends TalkbackBaseFragment {
   private void refreshDownload(Preference download, OcrModelDownload.Status status) {
     if (!FeaturePlugins.isOfflineOcrInstalled(requireContext())) {
       download.setEnabled(true);
-      download.setFragment(KeyboardStoreFragment.class.getName());
-      download.setSummary(getString(R.string.optional_feature_install_from_store,
-          getString(R.string.optional_offline_ocr)));
+      download.setFragment(null);
+      download.setSummary("Chạm để tải tính năng Nhận dạng chữ ngoại tuyến về máy");
       return;
     }
     download.setFragment(null);

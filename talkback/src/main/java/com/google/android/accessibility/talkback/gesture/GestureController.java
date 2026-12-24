@@ -1049,7 +1049,11 @@ public class GestureController {
       }
     } else if (action.equals(service.getString(R.string.shortcut_value_voice_commands))
         && !com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.isInstalled(service)) {
-      result = ExtendedCommandActions.openOfflineAssistantSettings(service);
+      com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAndInstall(
+          service,
+          com.google.android.accessibility.talkback.appstore.FeaturePlugins.ASSISTANT,
+          "Trợ lý Meridian");
+      result = true;
     } else if (action.equals(service.getString(R.string.shortcut_value_voice_commands))) {
       result =
           pipeline.returnFeedback(

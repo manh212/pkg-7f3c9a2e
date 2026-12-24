@@ -142,6 +142,7 @@
                     android:textAllCaps="false"
                     android:textColor="@color/store_text_primary"
                     android:textSize="14sp"
+                    android:visibility="gone"
                     app:cornerRadius="12dp" />
 
                 <com.google.android.material.button.MaterialButton
@@ -155,6 +156,7 @@
                     android:textAllCaps="false"
                     android:textColor="@color/store_text_primary"
                     android:textSize="14sp"
+                    android:visibility="gone"
                     app:cornerRadius="12dp"
                     app:icon="@drawable/ic_store_search"
                     app:iconGravity="textStart"

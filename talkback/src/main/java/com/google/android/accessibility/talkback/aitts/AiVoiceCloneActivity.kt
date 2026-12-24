@@ -205,7 +205,17 @@ class AiVoiceCloneActivity : Activity() {
     }
     AiVoiceModels.addTtsListener(ttsListener)
     AiVoiceModels.addCloneListener(cloneStateListener)
-    if (!AiVoiceModels.isCloneReady(this)) requestCloneData()
+    if (!AiVoiceModels.isCloneReady(this) && !AiVoiceModels.downloading()) {
+      val needHigh = !AiVoiceModels.isQualityInstalled(this, AiVoiceModels.CLONE_QUALITY)
+      val sizeMb = 111.0 + if (needHigh) 220.0 else 0.0
+      com.google.android.accessibility.talkback.licensing.OnDemandAssetPrompt.confirmAction(
+        this,
+        "Nhân bản giọng nói AI",
+        sizeMb,
+      ) {
+        requestCloneData()
+      }
+    }
     refreshVoiceList()
   }
 

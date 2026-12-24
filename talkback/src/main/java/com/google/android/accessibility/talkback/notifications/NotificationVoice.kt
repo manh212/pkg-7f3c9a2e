@@ -142,7 +142,6 @@ class NotificationVoice(
     // A connection starting already takes the pending requests when it's ready.
     val profile = profile ?: return
     if (InternalAiTts.isAiEngine(profile.engine)) {
-      InternalAiTts.ensureTtsModelDownloading(context)
       ready = true
       val waiting = pending.toList()
       pending.clear()

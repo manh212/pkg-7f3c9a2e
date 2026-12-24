@@ -84,7 +84,11 @@ internal class LiveLotteryDialog(
 
   fun show() {
     if (addon == null) {
-      speak(missingPackMessage(), true)
+      com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAndInstall(
+        activity,
+        com.google.android.accessibility.talkback.appstore.FeaturePlugins.LOTTERY,
+        activity.getString(R.string.live_recognition_lottery),
+      )
       dismiss()
       return
     }

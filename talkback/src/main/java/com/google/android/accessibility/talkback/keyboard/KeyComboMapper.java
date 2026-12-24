@@ -836,9 +836,11 @@ public class KeyComboMapper {
       case OPEN_VOICE_COMMANDS -> {
         if (!com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration
             .isInstalled(accessibilityService)) {
-          result =
-              com.google.android.accessibility.talkback.commands.ExtendedCommandActions
-                  .openOfflineAssistantSettings(accessibilityService);
+          com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAndInstall(
+              accessibilityService,
+              com.google.android.accessibility.talkback.appstore.FeaturePlugins.ASSISTANT,
+              "Trợ lý Meridian");
+          result = true;
         } else {
           result =
               pipeline.returnFeedback(

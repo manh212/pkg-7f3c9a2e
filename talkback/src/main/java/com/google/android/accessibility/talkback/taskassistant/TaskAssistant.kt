@@ -806,6 +806,14 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     }
 
     @JvmStatic fun show(service: TalkBackService) {
+      if (!com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.isInstalled(service)) {
+        com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAndInstall(
+          service,
+          com.google.android.accessibility.talkback.appstore.FeaturePlugins.ASSISTANT,
+          "Trợ lý Meridian",
+        )
+        return
+      }
       if (!AssistantAvailability.available(service)) return
       val controller = instance ?: TaskAssistant(service).also { instance = it }
       controller.show()

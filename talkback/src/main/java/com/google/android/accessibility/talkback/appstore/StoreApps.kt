@@ -42,11 +42,47 @@ object StoreApps {
     "braille_keyboard",
   )
 
+  private val STORE_SYSTEM_APP_IDS: Set<String> = setOf(
+    "vietnamese_keyboard",
+    "braille_keyboard",
+    "vnspeak_tts",
+  )
+
+  private val ON_DEMAND_FEATURE_IDS: Set<String> = setOf(
+    "vision_runtime",
+    "currency_reader",
+    "guided_photo",
+    "object_finder",
+    "live_color",
+    "live_light",
+    "live_doors",
+    "live_people",
+    "live_lottery",
+    "live_document_label",
+    "live_qr_barcode",
+    "offline_ocr",
+    "offline_dictation",
+    "offline_translation",
+    "local_llm",
+    "meridian_assistant",
+  )
+
   @JvmStatic
   fun isUtility(id: String): Boolean = id.startsWith("a11y_") || id in UTILITY_IDS
 
   @JvmStatic
   fun isStoreApp(id: String): Boolean = id in APP_IDS
+
+  @JvmStatic
+  fun isAppTabEntry(id: String, type: String?): Boolean =
+    id in APP_IDS || id in STORE_SYSTEM_APP_IDS ||
+      (id !in ON_DEMAND_FEATURE_IDS && !id.startsWith("a11y_") &&
+        (type == PluginManager.TYPE_APP || type == PluginManager.TYPE_WEBAPP || type == PluginManager.TYPE_KEYBOARD))
+
+  @JvmStatic
+  fun isUtilityTabEntry(id: String, type: String?): Boolean =
+    id.startsWith("a11y_") ||
+      (!isAppTabEntry(id, type) && id !in ON_DEMAND_FEATURE_IDS)
 
   @JvmField
   val toolKeys = linkedMapOf(

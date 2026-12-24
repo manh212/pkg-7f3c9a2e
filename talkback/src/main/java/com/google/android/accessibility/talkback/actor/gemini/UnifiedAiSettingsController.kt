@@ -20,7 +20,8 @@ import com.google.android.accessibility.talkback.actor.gemini.local.ManageModels
 import com.google.android.accessibility.talkback.actor.gemini.local.OnDeviceAiSettings
 import com.google.android.accessibility.talkback.actor.gemini.local.OnDeviceAiSettings.Support
 import com.google.android.accessibility.talkback.appstore.FeaturePlugins
-import com.google.android.accessibility.talkback.appstore.KeyboardStoreFragment
+import com.google.android.accessibility.talkback.appstore.FeaturePlugins
+import com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt
 import com.google.android.accessibility.talkback.appstore.PluginManager
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 
@@ -166,7 +167,14 @@ class UnifiedAiSettingsController(private val fragment: PreferenceFragmentCompat
         isPersistent = false
         layoutResource = R.layout.listitem_2texts
         setTitle(R.string.pref_on_device_ai_install_engine)
-        fragment = KeyboardStoreFragment::class.java.name
+        setOnPreferenceClickListener {
+          OnDemandPluginPrompt.promptAndInstall(
+            context,
+            FeaturePlugins.LOCAL_LLM,
+            context.getString(R.string.title_pref_on_device_ai),
+          )
+          true
+        }
       }
 
     shortPromptsPref =

@@ -329,6 +329,18 @@ class ManualTranslationActivity : AppCompatActivity() {
         return
       }
 
+      val chosenSvc = TranslationSettings.manualService(prefs) ?: TranslationSettings.service(prefs, OnDeviceTranslations.get() != null)
+      if (chosenSvc == TranslationService.ON_DEVICE && OnDeviceTranslations.get() == null) {
+        finishRequest()
+        com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAndInstall(
+          this,
+          com.google.android.accessibility.talkback.appstore.FeaturePlugins.OFFLINE_TRANSLATION,
+          "Dịch ngoại tuyến và gói ngôn ngữ",
+        ) {
+          if (!isFinishing && !isDestroyed) requestTranslation()
+        }
+        return
+      }
       cancelButton.visibility = View.VISIBLE
       showStatus(getString(R.string.translation_manual_translating))
       val from = TranslationSettings.manualSource(prefs)

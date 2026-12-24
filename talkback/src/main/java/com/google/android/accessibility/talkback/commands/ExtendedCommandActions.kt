@@ -137,7 +137,6 @@ object ExtendedCommandActions {
       return context.getString(R.string.command_live_recognition_open)
     }
     parseLiveRecognitionMode(action)?.let { mode ->
-      if (!mode.isAvailable(context)) return null
       if (mode == RecognitionMode.GUIDED_PHOTO) return context.getString(mode.label)
       return context.getString(R.string.command_live_recognition_mode_fmt, context.getString(mode.label))
     }
@@ -192,12 +191,21 @@ object ExtendedCommandActions {
     }
     parseLiveRecognitionMode(action)?.let { mode ->
       if (!mode.isAvailable(context)) {
-        speak.accept(
-          context.getString(
-            R.string.optional_feature_install_from_store,
+        val pid = mode.pluginId
+        if (pid != null) {
+          com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAndInstall(
+            context,
+            pid,
             context.getString(mode.label),
           )
-        )
+        } else {
+          speak.accept(
+            context.getString(
+              R.string.optional_feature_install_from_store,
+              context.getString(mode.label),
+            )
+          )
+        }
         return true
       }
       if (!MeridianReaderGate.check(context)) return true

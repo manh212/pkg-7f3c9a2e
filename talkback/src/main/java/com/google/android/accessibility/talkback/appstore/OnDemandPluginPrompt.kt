@@ -1,0 +1,126 @@
+package com.google.android.accessibility.talkback.appstore
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Context
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.view.WindowManager
+import android.widget.Toast
+import java.util.Locale
+
+/**
+ * Prompts the user before downloading an optional on-demand feature plugin (such as
+ * offline translation, offline OCR, dictation, assistant, local LLM, or live recognition).
+ * Works from both Activity and AccessibilityService contexts.
+ */
+object OnDemandPluginPrompt {
+  private val mainHandler = Handler(Looper.getMainLooper())
+  @Volatile private var showing = false
+
+  @JvmStatic
+  @JvmOverloads
+  fun promptAndInstall(
+    context: Context,
+    pluginId: String,
+    featureTitle: String,
+    onInstalled: Runnable? = null,
+  ) {
+    val app = context.applicationContext
+    if (PluginManager.isInstalled(app, pluginId)) {
+      onInstalled?.run()
+      return
+    }
+    mainHandler.post {
+      if (showing) return@post
+      val isActivity = context is Activity
+      if (isActivity && (context.isFinishing || context.isDestroyed)) return@post
+      val cached = KeyboardStore.state.value?.pluginReleases?.get(pluginId)
+      val sizeSuffix =
+        if (cached != null && cached.bytes > 0L) {
+          val mb = cached.bytes / (1024.0 * 1024.0)
+          String.format(Locale.getDefault(), " (khoảng %.1f MB)", mb)
+        } else {
+          ""
+        }
+      try {
+        showing = true
+        val dialog =
+          AlertDialog.Builder(context)
+            .setTitle("Tải tính năng $featureTitle")
+            .setMessage(
+              "Tính năng $featureTitle chưa được tải về máy$sizeSuffix. Bạn có muốn tải xuống và cài đặt ngay không?"
+            )
+            .setNegativeButton("Để sau", null)
+            .setPositiveButton("Tải xuống") { _, _ ->
+              Toast.makeText(app, "Đang tải $featureTitle...", Toast.LENGTH_SHORT).show()
+              KeyboardStore.installPluginById(app, pluginId, featureTitle) { ok ->
+                if (ok) {
+                  Toast.makeText(app, "Đã cài xong $featureTitle.", Toast.LENGTH_SHORT).show()
+                  onInstalled?.run()
+                }
+              }
+            }
+            .setOnDismissListener { showing = false }
+            .create()
+        if (!isActivity) {
+          dialog.window?.setType(
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+              WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
+            } else {
+              @Suppress("DEPRECATION")
+              WindowManager.LayoutParams.TYPE_SYSTEM_ALERT
+            }
+          )
+        }
+        dialog.show()
+      } catch (_: Throwable) {
+        showing = false
+        Toast.makeText(
+          app,
+          "Không thể mở hộp thoại tải $featureTitle. Hãy mở từ Cài đặt Meridian.",
+          Toast.LENGTH_LONG,
+        ).show()
+      }
+    }
+  }
+
+  @JvmStatic
+  fun promptAction(
+    context: Context,
+    title: String,
+    message: String,
+    onConfirmed: Runnable,
+  ) {
+    mainHandler.post {
+      if (showing) return@post
+      val isActivity = context is Activity
+      if (isActivity && (context.isFinishing || context.isDestroyed)) return@post
+      try {
+        showing = true
+        val dialog =
+          AlertDialog.Builder(context)
+            .setTitle(title)
+            .setMessage(message)
+            .setNegativeButton("Để sau", null)
+            .setPositiveButton("Tải xuống") { _, _ -> onConfirmed.run() }
+            .setOnDismissListener { showing = false }
+            .create()
+        if (!isActivity) {
+          dialog.window?.setType(
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+              WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
+            } else {
+              @Suppress("DEPRECATION")
+              WindowManager.LayoutParams.TYPE_SYSTEM_ALERT
+            }
+          )
+        }
+        dialog.show()
+      } catch (_: Throwable) {
+        showing = false
+      }
+    }
+  }
+}

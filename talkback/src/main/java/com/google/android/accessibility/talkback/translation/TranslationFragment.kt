@@ -323,7 +323,7 @@ class TranslationFragment : TalkbackBaseFragment(R.xml.translation_preferences) 
     TranslationLanguages.sorted(if (service() == TranslationService.ON_DEVICE) onDevice?.languages else null)
 
   private fun chooseService() {
-    val choices = TranslationService.entries.filter { it != TranslationService.ON_DEVICE || onDevice != null }
+    val choices = TranslationService.entries.toList()
     AlertDialog.Builder(requireContext())
       .setTitle(R.string.title_pref_translation_service)
       .setSingleChoiceItems(choices.map { getString(it.label) }.toTypedArray(), choices.indexOf(service())) {
@@ -331,6 +331,19 @@ class TranslationFragment : TalkbackBaseFragment(R.xml.translation_preferences) 
         which ->
         dialog.dismiss()
         val chosen = choices[which]
+        if (chosen == TranslationService.ON_DEVICE && onDevice == null) {
+          com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAndInstall(
+            requireActivity(),
+            com.google.android.accessibility.talkback.appstore.FeaturePlugins.OFFLINE_TRANSLATION,
+            getString(chosen.label),
+          ) {
+            if (isAdded) {
+              TranslationSettings.setService(prefs, chosen)
+              refresh()
+            }
+          }
+          return@setSingleChoiceItems
+        }
         TranslationSettings.setService(prefs, chosen)
         refresh()
 
@@ -345,7 +358,7 @@ class TranslationFragment : TalkbackBaseFragment(R.xml.translation_preferences) 
   }
 
   private fun chooseAutoService() {
-    val choices = TranslationSettings.AUTO_SERVICES.filter { it != TranslationService.ON_DEVICE || onDevice != null }
+    val choices = TranslationSettings.AUTO_SERVICES.toList()
     AlertDialog.Builder(requireContext())
       .setTitle(R.string.title_pref_translation_auto_service)
       .setSingleChoiceItems(choices.map { getString(it.label) }.toTypedArray(), choices.indexOf(autoService())) {
@@ -353,6 +366,19 @@ class TranslationFragment : TalkbackBaseFragment(R.xml.translation_preferences) 
         which ->
         dialog.dismiss()
         val chosen = choices[which]
+        if (chosen == TranslationService.ON_DEVICE && onDevice == null) {
+          com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAndInstall(
+            requireActivity(),
+            com.google.android.accessibility.talkback.appstore.FeaturePlugins.OFFLINE_TRANSLATION,
+            getString(chosen.label),
+          ) {
+            if (isAdded) {
+              TranslationSettings.setAutoService(prefs, chosen)
+              refresh()
+            }
+          }
+          return@setSingleChoiceItems
+        }
         TranslationSettings.setAutoService(prefs, chosen)
         refresh()
         when (TranslationSettings.missing(prefs, chosen)) {

@@ -522,6 +522,23 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
       enginePref.setOnPreferenceChangeListener(
           (preference, newValue) -> {
             String engine = (String) newValue;
+            if (InternalAiTts.isAiEngine(engine)) {
+              int q = InternalAiTts.getProfileQuality(prefs, null);
+              if (!com.google.android.accessibility.talkback.aitts.AiVoiceModels.INSTANCE.isQualityInstalled(requireContext(), q)) {
+                com.google.android.accessibility.talkback.licensing.OnDemandAssetPrompt.confirmAction(
+                    requireActivity(),
+                    "Giọng đọc AI",
+                    com.google.android.accessibility.talkback.licensing.OnDemandAssetPrompt.approxAiTtsSizeMb(q),
+                    () -> {
+                      defaultEngine = engine;
+                      prefs.edit().putString(settingKey(VoiceProfiles.ENGINE), engine).apply();
+                      enginePref.setValue(engine);
+                      InternalAiTts.ensureTtsModelDownloading(requireContext(), q);
+                      loadVoices(engine);
+                    });
+                return false;
+              }
+            }
             defaultEngine = engine;
             prefs.edit().putString(settingKey(VoiceProfiles.ENGINE), engine).apply();
             enginePref.setValue(engine);
@@ -533,19 +550,36 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
     enginePref.setOnPreferenceChangeListener(
         (preference, newValue) -> {
           String engine = (String) newValue;
-          // Another engine has other languages and voices. All three are saved together, so that a
-          // profile in use changes engine once, rather than first setting the old engine's voice.
-          prefs
-              .edit()
-              .putString(VoiceProfiles.key(id, VoiceProfiles.ENGINE), engine)
-              .putString(VoiceProfiles.key(id, VoiceProfiles.LANGUAGE), "")
-              .putString(VoiceProfiles.key(id, VoiceProfiles.VOICE), "")
-              .apply();
-          // Saved already, so these only show the new values.
-          enginePref.setValue(engine);
-          languagePref.setValue("");
-          voicePref.setValue("");
-          loadVoices(engine);
+          Runnable applyEngine = () -> {
+            // Another engine has other languages and voices. All three are saved together, so that a
+            // profile in use changes engine once, rather than first setting the old engine's voice.
+            prefs
+                .edit()
+                .putString(VoiceProfiles.key(id, VoiceProfiles.ENGINE), engine)
+                .putString(VoiceProfiles.key(id, VoiceProfiles.LANGUAGE), "")
+                .putString(VoiceProfiles.key(id, VoiceProfiles.VOICE), "")
+                .apply();
+            // Saved already, so these only show the new values.
+            enginePref.setValue(engine);
+            languagePref.setValue("");
+            voicePref.setValue("");
+            loadVoices(engine);
+          };
+          if (InternalAiTts.isAiEngine(engine)) {
+            int q = InternalAiTts.getProfileQuality(prefs, id);
+            if (!com.google.android.accessibility.talkback.aitts.AiVoiceModels.INSTANCE.isQualityInstalled(requireContext(), q)) {
+              com.google.android.accessibility.talkback.licensing.OnDemandAssetPrompt.confirmAction(
+                  requireActivity(),
+                  "Giọng đọc AI",
+                  com.google.android.accessibility.talkback.licensing.OnDemandAssetPrompt.approxAiTtsSizeMb(q),
+                  () -> {
+                    InternalAiTts.ensureTtsModelDownloading(requireContext(), q);
+                    applyEngine.run();
+                  });
+              return false;
+            }
+          }
+          applyEngine.run();
           return false;
         });
   }
@@ -651,7 +685,6 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
       cloneVoicePref.setVisible(isAi);
     }
     if (isAi) {
-      InternalAiTts.ensureTtsModelDownloading(requireContext());
       updateAiEngineProgressSummary(
           InternalAiTts.getDownloadStatusText(requireContext()),
           InternalAiTts.isTtsModelReady(requireContext()));
