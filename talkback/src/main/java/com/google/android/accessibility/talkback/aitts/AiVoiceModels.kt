@@ -155,7 +155,7 @@ object AiVoiceModels {
     cleanupLegacyModelsOnce(app)
     val clamped = InternalAiTts.clampQuality(quality)
     val installed = isQualityInstalled(app, clamped)
-    val lowFirst = clamped == InternalAiTts.QUALITY_HIGH && !installed && !isAnyTierReady(app)
+    val lowFirst = clamped != InternalAiTts.QUALITY_LOW && !installed && !isAnyTierReady(app)
     synchronized(ttsLock) {
       if (installed) {
         if (pendingTtsDownloads.isEmpty()) updateTtsState(DownloadState.Ready)
@@ -173,32 +173,18 @@ object AiVoiceModels {
       updateTtsState(DownloadState.Downloading(0, clamped))
       val cues = DownloadCues()
       try {
-        var effectiveQuality = clamped
-        val progressCb: suspend (Int) -> Unit = { pct ->
-          val clampedPct = pct.coerceIn(0, 99)
-          updateTtsState(DownloadState.Downloading(clampedPct, effectiveQuality))
-          if (effectiveQuality == CLONE_QUALITY && waitingForHigh != null) {
-            updateCloneState(DownloadState.Downloading(clampedPct * 70 / 100, CLONE_QUALITY))
-          }
-          cues.percent = clampedPct
-        }
-        try {
-          runBlocking {
-            TurboLocalTtsBridge.downloadRemoteModel(app, modelIdForQuality(clamped), progressCb)
-          }
-        } catch (primaryError: Exception) {
-          if (clamped == InternalAiTts.QUALITY_LOW && !isQualityInstalled(app, InternalAiTts.QUALITY_MEDIUM)) {
-            LogUtils.w(TAG, primaryError, "QUALITY_LOW manifest unavailable; falling back to QUALITY_MEDIUM VPS blobs")
-            effectiveQuality = InternalAiTts.QUALITY_MEDIUM
-            updateTtsState(DownloadState.Downloading(0, effectiveQuality))
-            runBlocking {
-              TurboLocalTtsBridge.downloadRemoteModel(app, modelIdForQuality(effectiveQuality), progressCb)
+        val modelId = modelIdForQuality(clamped)
+        runBlocking {
+          TurboLocalTtsBridge.downloadRemoteModel(app, modelId) { pct ->
+            val clampedPct = pct.coerceIn(0, 99)
+            updateTtsState(DownloadState.Downloading(clampedPct, clamped))
+            if (clamped == CLONE_QUALITY && waitingForHigh != null) {
+              updateCloneState(DownloadState.Downloading(clampedPct * 70 / 100, CLONE_QUALITY))
             }
-          } else {
-            throw primaryError
+            cues.percent = clampedPct
           }
         }
-        if (!isQualityInstalled(app, effectiveQuality)) {
+        if (!isQualityInstalled(app, clamped)) {
           throw IOException("Dữ liệu giọng nói tải về chưa đầy đủ.")
         }
         finishDownload(clamped, DownloadState.Ready)
