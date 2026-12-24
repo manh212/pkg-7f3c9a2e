@@ -168,18 +168,44 @@ jobs:
 
       # Robolectric downloads 100+ MB Android runtime jars outside Gradle's own cache.
       # Preserve them between CI runs to avoid Maven Central HTTP 429 rate limits.
-      - name: Cache Robolectric Android runtime jars
-        uses: actions/cache@v4
+      - name: Restore Robolectric Android runtime jars
+        id: robolectric-cache
+        uses: actions/cache/restore@v4
         with:
           path: ~/.m2/repository/org/robolectric/android-all-instrumented
-          key: robolectric-android-runtime-${{ runner.os }}-v1
+          key: robolectric-android-runtime-${{ runner.os }}-v2-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.shard }}
           restore-keys: |
-            robolectric-android-runtime-${{ runner.os }}-
+            robolectric-android-runtime-${{ runner.os }}-v2-
+            robolectric-android-runtime-${{ runner.os }}-v1
+
+      - name: Record restored Android runtime jars
+        run: |
+          set -euo pipefail
+          runtime="$HOME/.m2/repository/org/robolectric/android-all-instrumented"
+          mkdir -p "$runtime"
+          find "$runtime" -type f -name '*.jar' -printf '%P\n' | LC_ALL=C sort > "$RUNNER_TEMP/robolectric-before.txt"
 
       - name: Run selected unit tests (shard ${{ matrix.shard }}/${{ strategy.job-total }})
         run: |
           set -o pipefail
           python3 scripts/run_ci_tests.py ci-selection/test-plan.json --shard "${{ matrix.shard }}/${{ strategy.job-total }}" 2>&1 | tee "$RUNNER_TEMP/tests.log"
+
+      - name: Detect newly downloaded Android runtime jars
+        id: robolectric-cache-state
+        run: |
+          set -euo pipefail
+          runtime="$HOME/.m2/repository/org/robolectric/android-all-instrumented"
+          find "$runtime" -type f -name '*.jar' -printf '%P\n' | LC_ALL=C sort > "$RUNNER_TEMP/robolectric-after.txt"
+          if ! cmp -s "$RUNNER_TEMP/robolectric-before.txt" "$RUNNER_TEMP/robolectric-after.txt"; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Save expanded Android runtime cache
+        if: github.ref == 'refs/heads/main' && steps.robolectric-cache-state.outputs.changed == 'true' && steps.robolectric-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.m2/repository/org/robolectric/android-all-instrumented
+          key: ${{ steps.robolectric-cache.outputs.cache-primary-key }}
 
       - uses: actions/upload-artifact@v7
         if: failure()

@@ -56,7 +56,13 @@ unit-test source sets. Device tests remain the owner's responsibility.
 
 `scripts/run_ci_tests.py` checks that the downloaded plan belongs to the current
 commit, then runs the planned module tasks with class filters where applicable.
-Failures stop execution and block publication. Application changes cannot pass
+Failures stop execution and block publication. If every new failing test report
+identifies a Robolectric Android runtime download rejected by Maven Central with
+HTTP 429, the selected tests retry once after 60 seconds; a repeated failure or
+any assertion failure still blocks publication. The runtime cache restores
+previous jars and saves an expanded cache after successful main-branch tests
+when new jars were downloaded, instead of keeping an immutable incomplete cache.
+Application changes cannot pass
 with an empty test plan. Gradle's failure when a class filter matches no tests
 is retained.
 

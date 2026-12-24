@@ -3,6 +3,8 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+import time
+import xml.etree.ElementTree as ET
 
 
 def parse_shard(spec):
@@ -59,6 +61,34 @@ def build_gradle_invocations(commands, shard_index=1, shard_total=1):
     return [combined]
 
 
+def robolectric_download_rate_limited(root, argv, started_ns):
+    failures = []
+    for arg in argv:
+        if not arg.startswith(":"):
+            continue
+        parts = arg[1:].split(":")
+        if not parts[-1].startswith("test"):
+            continue
+        reports = root.joinpath(*parts[:-1], "build", "test-results", parts[-1])
+        for report in reports.glob("TEST-*.xml"):
+            try:
+                if report.stat().st_mtime_ns < started_ns:
+                    continue
+                document = ET.parse(report)
+            except (OSError, ET.ParseError):
+                return False
+            for tag in ("failure", "error"):
+                failures.extend(
+                    (item.get("message", "") + "\n" + (item.text or ""))
+                    for item in document.iter(tag)
+                )
+    return bool(failures) and all(
+        "Failed to fetch maven artifact org.robolectric:android-all-instrumented:" in failure
+        and "Server returned HTTP response code: 429" in failure
+        for failure in failures
+    )
+
+
 def run_plan(plan, root, shard_index=1, shard_total=1):
     head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
     if plan["head"] != head:
@@ -69,7 +99,15 @@ def run_plan(plan, root, shard_index=1, shard_total=1):
     for argv in invocations:
         label = f"shard {shard_index}/{shard_total}" if shard_total > 1 else "all selected modules"
         print(f"Running unit tests ({label})", flush=True)
-        subprocess.run(argv, cwd=root, check=True)
+        started_ns = time.time_ns()
+        try:
+            subprocess.run(argv, cwd=root, check=True)
+        except subprocess.CalledProcessError:
+            if not robolectric_download_rate_limited(root, argv, started_ns):
+                raise
+            print("Maven Central rate-limited an Android test runtime download; retrying once in 60 seconds.", flush=True)
+            time.sleep(60)
+            subprocess.run(argv, cwd=root, check=True)
 
 
 def main(argv=None):

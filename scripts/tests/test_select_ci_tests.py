@@ -484,6 +484,79 @@ class OptimizationAndShardingTests(unittest.TestCase):
         self.assertEqual(set(), s1_tests & s2_tests)
         self.assertEqual(set(classes), s1_tests | s2_tests)
 
+
+class RobolectricDownloadRetryTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.argv = ["./gradlew", ":talkback:testPhoneDebugUnitTest", "--console=plain"]
+        self.reports = self.root / "talkback/build/test-results/testPhoneDebugUnitTest"
+        self.reports.mkdir(parents=True)
+        self.rate_limit = (
+            "Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i7\n"
+            "Caused by: java.io.IOException: Server returned HTTP response code: 429"
+        )
+
+    def write_report(self, name, failure):
+        (self.reports / ("TEST-" + name + ".xml")).write_text(
+            "<testsuite><testcase><failure>" + failure + "</failure></testcase></testsuite>",
+            encoding="utf-8",
+        )
+
+    def test_only_current_robolectric_download_rate_limit_is_retryable(self):
+        self.write_report("Assistant", self.rate_limit)
+        self.assertTrue(runner.robolectric_download_rate_limited(self.root, self.argv, 0))
+
+    def test_mixed_assertion_failure_is_not_retryable(self):
+        self.write_report("Assistant", self.rate_limit)
+        self.write_report("ActualRegression", "java.lang.AssertionError: expected media")
+        self.assertFalse(runner.robolectric_download_rate_limited(self.root, self.argv, 0))
+
+    def test_no_reports_and_stale_reports_are_not_retryable(self):
+        self.assertFalse(runner.robolectric_download_rate_limited(self.root, self.argv, 0))
+        self.write_report("Assistant", self.rate_limit)
+        self.assertFalse(
+            runner.robolectric_download_rate_limited(self.root, self.argv, 2**63 - 1)
+        )
+
+    def test_unrelated_download_failure_is_not_retryable(self):
+        self.write_report("Other", "Server returned HTTP response code: 429")
+        self.assertFalse(runner.robolectric_download_rate_limited(self.root, self.argv, 0))
+
+    def test_successful_retry_returns_normally(self):
+        plan = {
+            "head": "abc",
+            "application": True,
+            "commands": [{"module": "talkback", "argv": self.argv}],
+        }
+        failure = subprocess.CalledProcessError(1, self.argv)
+        with patch.object(runner.subprocess, "check_output", return_value="abc\n"), patch.object(
+            runner.subprocess, "run", side_effect=[failure, None]
+        ) as execute, patch.object(
+            runner, "robolectric_download_rate_limited", return_value=True
+        ), patch.object(runner.time, "sleep"):
+            runner.run_plan(plan, self.root)
+        self.assertEqual(2, execute.call_count)
+
+    def test_retry_is_bounded_and_failure_propagates(self):
+        plan = {
+            "head": "abc",
+            "application": True,
+            "commands": [{"module": "talkback", "argv": self.argv}],
+        }
+        failure = subprocess.CalledProcessError(1, self.argv)
+        with patch.object(runner.subprocess, "check_output", return_value="abc\n"), patch.object(
+            runner.subprocess, "run", side_effect=[failure, failure]
+        ) as execute, patch.object(
+            runner, "robolectric_download_rate_limited", return_value=True
+        ), patch.object(runner.time, "sleep") as pause:
+            with self.assertRaises(subprocess.CalledProcessError):
+                runner.run_plan(plan, self.root)
+        self.assertEqual(2, execute.call_count)
+        pause.assert_called_once_with(60)
+
+
 if __name__ == "__main__":
     unittest.main()
 
