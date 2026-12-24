@@ -16,9 +16,12 @@
 
 package com.google.android.accessibility.talkback.preference.base;
 
+import android.content.Intent;
 import android.os.Bundle;
 import androidx.preference.Preference;
 import com.google.android.accessibility.talkback.R;
+import com.google.android.accessibility.talkback.licensing.AccountSession;
+import com.google.android.accessibility.talkback.licensing.SupportActivity;
 import com.google.android.accessibility.talkback.training.TutorialInitiator;
 import com.google.android.accessibility.utils.FormFactorUtils;
 
@@ -38,6 +41,44 @@ public class HelpCenterGroupFragment extends AdvancedSettingFragment {
   public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
     super.onCreatePreferences(savedInstanceState, rootKey);
     assignTutorialIntent();
+    applyDeveloperEntries(AccountSession.isCachedDeveloper(requireContext()));
+  }
+
+  @Override
+  public void onResume() {
+    super.onResume();
+    applyDeveloperEntries(AccountSession.isCachedDeveloper(requireContext()));
+    AccountSession.checkDeveloperAsync(
+        requireContext(),
+        isDeveloper -> {
+          if (getActivity() != null && isAdded()) {
+            getActivity().runOnUiThread(() -> {
+              if (isAdded()) {
+                applyDeveloperEntries(isDeveloper);
+              }
+            });
+          }
+        });
+  }
+
+  private void applyDeveloperEntries(boolean isDeveloper) {
+    Preference supportPref = findPreference("support_screen");
+    if (supportPref != null) {
+      if (isDeveloper) {
+        supportPref.setFragment(null);
+        supportPref.setIntent(new Intent(requireContext(), SupportActivity.class));
+      } else {
+        supportPref.setIntent(null);
+        supportPref.setFragment(LogAndReportsFragment.class.getName());
+      }
+    }
+    Preference chatPref = findPreference("meridian_owner_private_chat");
+    if (chatPref != null) {
+      chatPref.setTitle(
+          isDeveloper
+              ? "Tin nhắn người dùng"
+              : getString(R.string.title_pref_owner_private_chat));
+    }
   }
 
   /**

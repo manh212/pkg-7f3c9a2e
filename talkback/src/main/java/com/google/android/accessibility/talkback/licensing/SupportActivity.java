@@ -70,7 +70,7 @@ public final class SupportActivity extends Activity {
     } else if (getIntent().hasExtra(SupportNotifications.TICKET)) {
       page("Trao đổi hỗ trợ");
       thread(getIntent().getStringExtra(SupportNotifications.TICKET), null);
-    } else if (getIntent().getBooleanExtra("compose", false)) {
+    } else if (getIntent().getBooleanExtra("compose", false) && !AccountSession.isCachedDeveloper(this)) {
       compose(getIntent().getBooleanExtra("latestLog", false), null, null, null);
     } else home();
   }
@@ -185,8 +185,14 @@ public final class SupportActivity extends Activity {
   private void home(boolean history, int pageNumber) {
     allHistory = history;
     inboxPage = pageNumber;
-    page(history ? "Toàn bộ lịch sử phản hồi" : "Hộp thư hỗ trợ"); screen = 0;
-    button("Hàng chờ gửi", this::queue);
+    boolean cachedStaff = AccountSession.isCachedDeveloper(this);
+    page(cachedStaff
+        ? (history ? "Toàn bộ thư báo lỗi & nhật ký" : "Thư báo lỗi & nhật ký người dùng")
+        : (history ? "Toàn bộ lịch sử phản hồi" : "Hộp thư hỗ trợ"));
+    screen = 0;
+    if (!cachedStaff) {
+      button("Hàng chờ gửi", this::queue);
+    }
     if (!SupportNotifications.enabled(this)) {
       button("Bật thông báo hỗ trợ trong cài đặt Android", () -> {
         try {
@@ -197,12 +203,16 @@ public final class SupportActivity extends Activity {
         }
       });
     }
-    button(history ? "Hộp thư hỗ trợ" : "Toàn bộ lịch sử phản hồi", () -> home(!history, 0));
+    button(cachedStaff
+        ? (history ? "Thư chưa xử lý" : "Toàn bộ thư báo lỗi & nhật ký")
+        : (history ? "Hộp thư hỗ trợ" : "Toàn bộ lịch sử phản hồi"), () -> home(!history, 0));
     status.setText("");
     work(() -> {
       VpsStore service = Enrollment.support(this);
       boolean isStaff = isSupportStaff(service);
-      boolean showStaff = isStaff && staffView;
+      AccountSession.setCachedDeveloper(this, isStaff);
+      staffView = isStaff;
+      boolean showStaff = isStaff;
       JSONObject items;
       if (showStaff) {
         JSONObject idx = service.get("supportIndex");
@@ -240,14 +250,12 @@ public final class SupportActivity extends Activity {
       ui(() -> {
         if (screen != 0 || editing) return;
         inboxPage = visiblePage;
-        if (isStaff) {
-          button(showStaff ? "Xem phản hồi của tôi" : "Xem tất cả phản hồi & nhật ký người dùng (Nhà phát triển)", () -> {
-            staffView = !showStaff;
-            home(history, 0);
-          });
+        if (isStaff && !cachedStaff) {
+          home(history, visiblePage);
+          return;
         }
         status.setText(showStaff
-            ? (history ? "Toàn bộ phản hồi và nhật ký của người dùng, mới nhất trước." : "Phản hồi và nhật ký người dùng chưa hoàn tất, mới nhất trước.")
+            ? (history ? "Toàn bộ thư báo lỗi và nhật ký người dùng gửi đến, mới nhất trước." : "Thư báo lỗi và nhật ký người dùng chưa xử lý, mới nhất trước.")
             : (history ? "Toàn bộ yêu cầu, mới nhất trước." : "Các yêu cầu chưa hoàn tất, mới nhất trước."));
         for (int index = start; index < Math.min(start + 20, keys.size()); index++) {
           String id = keys.get(index);
@@ -335,7 +343,7 @@ public final class SupportActivity extends Activity {
           if (SupportAttachment.present(message)) button("Xem nhật ký đã gửi", () -> receivedLog(id, messageId, message));
         }
         if (ids.isEmpty()) text("Nội dung đang được đồng bộ.");
-        if (isStaff && !myUid.equals(header.optString("owner"))) {
+        if (isStaff) {
           button("Trả lời với tư cách nhà phát triển", () -> promptStaffReply(id, header));
           button("Cập nhật trạng thái xử lý", () -> promptStaffState(id, header));
         } else {

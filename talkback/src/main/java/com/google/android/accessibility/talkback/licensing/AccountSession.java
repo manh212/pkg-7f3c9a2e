@@ -1,6 +1,7 @@
 package com.google.android.accessibility.talkback.licensing;
 
 import android.content.Context;
+import androidx.core.os.UserManagerCompat;
 import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.Handler;
@@ -724,6 +725,58 @@ public final class AccountSession {
   }
 
   private static final Object DISTRIBUTION_LOCK = new Object();
+
+
+  public static boolean isCachedDeveloper(Context context) {
+    if (context == null) return false;
+    Context app = context.getApplicationContext();
+    if (!UserManagerCompat.isUserUnlocked(app)) return false;
+    try {
+      SharedPreferences p = app.getSharedPreferences("meridian.role.notifications", Context.MODE_PRIVATE);
+      if (p.getBoolean("is_developer", false)) return true;
+      String roleState = p.getString("role_state", "");
+      return roleState.startsWith("developer:")
+          || roleState.startsWith("owner:")
+          || roleState.startsWith("admin:");
+    } catch (IllegalStateException ignored) {
+      return false;
+    }
+  }
+
+  public static void setCachedDeveloper(Context context, boolean value) {
+    if (context == null) return;
+    Context app = context.getApplicationContext();
+    if (!UserManagerCompat.isUserUnlocked(app)) return;
+    try {
+      app.getSharedPreferences("meridian.role.notifications", Context.MODE_PRIVATE)
+          .edit()
+          .putBoolean("is_developer", value)
+          .apply();
+    } catch (IllegalStateException ignored) {
+    }
+  }
+
+  public static void checkDeveloperAsync(Context context, Consumer<Boolean> callback) {
+    if (context == null || callback == null) return;
+    Context app = context.getApplicationContext();
+    WORKER.execute(() -> {
+      boolean dev = isCachedDeveloper(app);
+      try {
+        boolean owner = new ForumCommunityService(app).isOwner();
+        boolean supportStaff = false;
+        if (!owner) {
+          try {
+            io.meridian.licensing.VpsStore support = Enrollment.support(app);
+            supportStaff = support.get("supportStaff/" + support.uid()).optBoolean("enabled", false);
+          } catch (Exception ignored) {}
+        }
+        dev = owner || supportStaff;
+        setCachedDeveloper(app, dev);
+      } catch (Exception ignored) {
+      }
+      callback.accept(dev);
+    });
+  }
 
   public static String distributionBearer(Context context) throws IOException {
     if (Looper.myLooper() == Looper.getMainLooper()) throw new IOException("Yêu cầu tải phải chạy nền.");

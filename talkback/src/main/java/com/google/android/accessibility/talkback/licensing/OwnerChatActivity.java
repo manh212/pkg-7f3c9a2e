@@ -72,11 +72,11 @@ public final class OwnerChatActivity extends Activity {
     send = button("Gửi tin nhắn", this::sendMessage);
     inboxButton = button("Hộp thư thành viên", () -> openInbox(null));
     inboxButton.setVisibility(View.GONE);
-    backButton = button("Hộp thư thành viên", () -> {
+    backButton = button("Về danh sách tin nhắn", () -> {
       currentChatUid = null;
       backButton.setVisibility(View.GONE);
       setComposeVisible(false);
-      setTitle("Hộp thư thành viên");
+      setTitle("Tin nhắn người dùng");
       chatLines.removeAllViews();
       openInbox(null);
     });
@@ -84,12 +84,16 @@ public final class OwnerChatActivity extends Activity {
     chatLines = new LinearLayout(this);
     chatLines.setOrientation(LinearLayout.VERTICAL);
     root.addView(chatLines);
-    if (AccountSession.username(this).isEmpty()) {
-      setComposeVisible(false);
+    setComposeVisible(false);
+    if (AccountSession.isCachedDeveloper(this)) {
+      setTitle("Tin nhắn người dùng");
+      status.setText("Đang tải danh sách tin nhắn…");
+    } else if (AccountSession.username(this).isEmpty()) {
       status.setText("Hãy đăng ký và đăng nhập tài khoản Meridian trước khi nhắn tin với nhà phát triển.");
+    } else {
+      status.setText("Đang tải tin nhắn…");
     }
     checkOwnerAccess();
-    refresh(null);
   }
 
   private TextView text(String value) {
@@ -134,22 +138,36 @@ public final class OwnerChatActivity extends Activity {
 
   private void checkOwnerAccess() {
     worker.execute(() -> {
+      boolean owner = AccountSession.isCachedDeveloper(this);
       try {
-        boolean owner = new ForumCommunityService(this).isOwner();
-        runOnUiThread(() -> {
-          if (!isFinishing() && !isDestroyed()) {
-            inboxButton.setVisibility(owner ? View.VISIBLE : View.GONE);
-            if (owner && currentChatUid == null) {
-              setComposeVisible(false);
-              setTitle("Hộp thư thành viên");
-              chatLines.removeAllViews();
-              openInbox(null);
-            }
-          }
-        });
+        owner = new ForumCommunityService(this).isOwner();
+        AccountSession.setCachedDeveloper(this, owner);
       } catch (Exception ignored) {
         // Do not expose the forum-wide inbox to ordinary members.
       }
+      boolean finalOwner = owner;
+      runOnUiThread(() -> {
+        if (isFinishing() || isDestroyed()) return;
+        inboxButton.setVisibility(View.GONE);
+        if (finalOwner) {
+          if (currentChatUid == null) {
+            setComposeVisible(false);
+            backButton.setVisibility(View.GONE);
+            setTitle("Tin nhắn người dùng");
+            chatLines.removeAllViews();
+            openInbox(null);
+          }
+        } else {
+          setTitle("Nhắn tin với nhà phát triển");
+          if (AccountSession.username(this).isEmpty()) {
+            setComposeVisible(false);
+            status.setText("Hãy đăng ký và đăng nhập tài khoản Meridian trước khi nhắn tin với nhà phát triển.");
+          } else {
+            setComposeVisible(true);
+            refresh(null);
+          }
+        }
+      });
     });
   }
 
@@ -171,37 +189,48 @@ public final class OwnerChatActivity extends Activity {
             records.optJSONObject(right).optLong("lastAt"),
             records.optJSONObject(left).optLong("lastAt")));
         List<String> labels = new ArrayList<>();
+        List<String> buttonLabels = new ArrayList<>();
         long oldest = Long.MAX_VALUE;
         for (String uid : uids) {
           JSONObject index = records.optJSONObject(uid);
-          oldest = Math.min(oldest, index.optLong("lastAt", Long.MAX_VALUE));
+          long lastAt = index.optLong("lastAt", 0L);
+          if (lastAt > 0) oldest = Math.min(oldest, lastAt);
           String name = "";
           try { name = service.get("forumProfiles/" + uid).optString("name", "").trim(); } catch (Exception ignored) {}
-          labels.add(name.isEmpty() ? ("Thành viên · " + uid) : name);
+          String displayName = name.isEmpty() ? ("Thành viên · " + uid) : name;
+          labels.add(displayName);
+          String when = lastAt > 0 ? (" · " + DateFormat.getDateTimeInstance().format(new Date(lastAt))) : "";
+          buttonLabels.add(displayName + when);
         }
         boolean more = records.length() >= 50 && oldest > 1;
         Long next = more ? oldest - 1 : null;
         runOnUiThread(() -> {
-          if (isFinishing() || isDestroyed()) return;
+          if (isFinishing() || isDestroyed() || currentChatUid != null) return;
+          setComposeVisible(false);
+          backButton.setVisibility(View.GONE);
+          setTitle("Tin nhắn người dùng");
+          chatLines.removeAllViews();
+          button(chatLines, "Làm mới danh sách tin nhắn", () -> openInbox(null));
           if (uids.isEmpty()) {
-            status.setText("Chưa có cuộc trò chuyện nào.");
+            status.setText("Chưa có tin nhắn nào từ người dùng.");
             return;
           }
-          List<String> options = new ArrayList<>(labels);
-          if (more) options.add("Xem cuộc trò chuyện cũ hơn");
-          new AlertDialog.Builder(this).setTitle("Hộp thư diễn đàn")
-              .setItems(options.toArray(new String[0]), (dialog, index) -> {
-                if (index == uids.size()) {
-                  openInbox(next);
-                } else {
-                  currentChatUid = uids.get(index);
-                  backButton.setVisibility(View.VISIBLE);
-                  setComposeVisible(true);
-                  setTitle("Nhắn tin với " + labels.get(index));
-                  refresh(null);
-                }
-              }).setNegativeButton("Đóng", null).show();
-          status.setText("Có " + uids.size() + " cuộc trò chuyện.");
+          status.setText("Có " + uids.size() + " cuộc trò chuyện từ người dùng.");
+          for (int i = 0; i < uids.size(); i++) {
+            final String targetUid = uids.get(i);
+            final String targetLabel = labels.get(i);
+            button(chatLines, buttonLabels.get(i), () -> {
+              currentChatUid = targetUid;
+              backButton.setVisibility(View.VISIBLE);
+              setComposeVisible(true);
+              setTitle("Nhắn tin với " + targetLabel);
+              chatLines.removeAllViews();
+              refresh(null);
+            });
+          }
+          if (more) {
+            button(chatLines, "Xem cuộc trò chuyện cũ hơn", () -> openInbox(next));
+          }
         });
       } catch (Exception error) {
         status(error instanceof VpsStore.PermissionDenied

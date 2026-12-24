@@ -21,18 +21,25 @@ final class ForumCommunityService {
   String uid() { return uid; }
 
   boolean isOwner() throws Exception {
-    if (storeApi.flag("admins/" + uid)) return true;
-    try {
-      if (uid.equals(storeApi.string("forumDeveloperUid"))) return true;
-    } catch (VpsStore.PermissionDenied ignored) {
-    }
-    try {
-      if ("developer".equals(storeApi.get("forumPublicRoles/" + uid).optString("badge"))) {
-        return true;
+    boolean owner = false;
+    if (storeApi.flag("admins/" + uid)) {
+      owner = true;
+    } else {
+      try {
+        if (uid.equals(storeApi.string("forumDeveloperUid"))) owner = true;
+      } catch (VpsStore.PermissionDenied ignored) {
       }
-    } catch (Exception ignored) {
+      if (!owner) {
+        try {
+          if ("developer".equals(storeApi.get("forumPublicRoles/" + uid).optString("badge"))) {
+            owner = true;
+          }
+        } catch (Exception ignored) {
+        }
+      }
     }
-    return false;
+    AccountSession.setCachedDeveloper(context, owner);
+    return owner;
   }
 
   String authorLabel(String author) throws Exception {
