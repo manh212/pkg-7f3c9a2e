@@ -30,8 +30,15 @@ def buildRef = providers.environmentVariable("GITHUB_REF").getOrElse("")
 def branchName = gitOutput(['symbolic-ref', '--quiet', '--short', 'HEAD'])
 def taskBranchBuild = buildRef == "refs/heads/feat/vietnamese-task-assistant" ||
     (buildRef.isEmpty() && branchName == "feat/vietnamese-task-assistant")
+def betaBranchBuild = buildRef == "refs/heads/beta" ||
+    (buildRef.isEmpty() && branchName == "beta")
 def effectiveCommitCount = commitCount.isInteger() ? Math.max(commitCount.toInteger(), 1) : 1
-if (taskBranchBuild) {
+if (betaBranchBuild) {
+    def mainCount = gitOutput(['rev-list', '--count', "${buildNumberBase}..refs/remotes/origin/main"])
+    if (mainCount.isInteger()) {
+        effectiveCommitCount = Math.max(mainCount.toInteger(), 1)
+    }
+} else if (taskBranchBuild) {
     def mainCount = gitOutput(['rev-list', '--count', "${buildNumberBase}..refs/remotes/origin/main"])
     if (!mainCount.isInteger()) {
         throw new GradleException("Task branch builds require a fetched origin/main reference")

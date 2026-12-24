@@ -40,8 +40,10 @@ object UpdateChecker {
     val currentVersion = context.packageManager.getPackageInfo(context.packageName, 0).versionCode
     val move = context.packageName == AppIdMove.OLD_PACKAGE
     if (Updater.isDevBuildsEnabled(context)) {
+      val installedSha256 = installedApkSha256(context)
       val betaPayload = runCatching { VpsDistribution.betaUpdate(context) }.getOrNull()
-      val betaUpdate = betaPayload?.let { runCatching { parseBetaUpdate(it, currentVersion, move) }.getOrNull() }
+      val betaUpdate =
+        betaPayload?.let { runCatching { parseBetaUpdate(it, currentVersion, move, installedSha256) }.getOrNull() }
       val stableUpdate = runCatching { parseUpdate(VpsDistribution.update(), currentVersion, move) }.getOrNull()
       if (betaUpdate != null && (stableUpdate == null || betaUpdate.build >= stableUpdate.build)) {
         return betaUpdate
@@ -51,6 +53,22 @@ object UpdateChecker {
     }
     return parseUpdate(VpsDistribution.update(), currentVersion, move)
   }
+
+  private fun installedApkSha256(context: Context): String? = runCatching {
+    val source = context.applicationInfo?.sourceDir ?: return null
+    val file = java.io.File(source)
+    if (!file.isFile) return null
+    val digest = java.security.MessageDigest.getInstance("SHA-256")
+    file.inputStream().use { input ->
+      val buf = ByteArray(64 * 1024)
+      while (true) {
+        val n = input.read(buf)
+        if (n < 0) break
+        digest.update(buf, 0, n)
+      }
+    }
+    digest.digest().joinToString("") { "%02x".format(it) }
+  }.getOrNull()
 
   @VisibleForTesting
   internal fun parseUpdate(payload: JSONObject, currentVersion: Int, move: Boolean = false): UpdateInfo? {
@@ -62,11 +80,22 @@ object UpdateChecker {
   }
 
   @VisibleForTesting
-  internal fun parseBetaUpdate(payload: JSONObject, currentVersion: Int, move: Boolean = false): UpdateInfo? {
+  internal fun parseBetaUpdate(
+    payload: JSONObject,
+    currentVersion: Int,
+    move: Boolean = false,
+    installedApkSha256: String? = null,
+  ): UpdateInfo? {
     val version = payload.getInt("version")
     if (version <= VERSION_BASE) throw IOException("Phiên bản cập nhật không hợp lệ.")
-    VpsDistribution.artifact(payload, "meridian-beta.apk")
-    if (!move && version <= currentVersion) return null
+    val artifact = VpsDistribution.artifact(payload, "meridian-beta.apk")
+    if (!move) {
+      if (version < currentVersion) return null
+      if (version == currentVersion &&
+        (installedApkSha256 == null || installedApkSha256.equals(artifact.sha256, ignoreCase = true))) {
+        return null
+      }
+    }
     return UpdateInfo(version - VERSION_BASE, VpsDistribution.selectedBetaApk(version), emptyList(), move)
   }
 

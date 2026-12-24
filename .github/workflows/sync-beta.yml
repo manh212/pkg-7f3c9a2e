@@ -1,0 +1,35 @@
+name: Sync main to beta
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-main-to-beta
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+      - name: Merge main into beta
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main beta || git fetch origin main
+          if git rev-parse --verify refs/remotes/origin/beta >/dev/null 2>&1; then
+            git checkout -B beta origin/beta
+            git merge --no-edit origin/main
+          else
+            git checkout -B beta origin/main
+          fi
+          git push origin beta
