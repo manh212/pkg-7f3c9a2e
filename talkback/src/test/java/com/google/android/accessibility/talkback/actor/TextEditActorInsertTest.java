@@ -21,7 +21,12 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.accessibilityservice.AccessibilityService;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.os.Looper;
 import android.view.accessibility.AccessibilityEvent;
+import java.time.Duration;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.EditText;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
@@ -127,5 +132,74 @@ public class TextEditActorInsertTest {
   @Test
   public void insertionReplacesOnlyTheSelection() {
     checkInsertion("Hi old bye", false, 3, 6, "Hi Did you book that lunch? bye", 27);
+  }
+
+  @Test
+  public void webEditorPrefersPasteAndRestoresClipboardWhenInputConnectionUnavailable() {
+    TestService service = Robolectric.buildService(TestService.class).get();
+    ClipboardManager clipboard =
+        (ClipboardManager) RuntimeEnvironment.getApplication().getSystemService(Context.CLIPBOARD_SERVICE);
+    clipboard.setPrimaryClip(ClipData.newPlainText("user", "saved clipboard"));
+
+    TextEditActor actor = new TextEditActor(service, null, null, null, clipboard, null, null);
+    AccessibilityNodeInfo node = AccessibilityNodeInfo.obtain();
+    node.setPackageName("com.android.chrome");
+    node.setClassName("android.widget.EditText");
+    node.setEditable(true);
+    node.setFocused(true);
+    node.addAction(AccessibilityNodeInfo.ACTION_NEXT_HTML_ELEMENT);
+    node.addAction(AccessibilityNodeInfo.ACTION_PREVIOUS_HTML_ELEMENT);
+    node.addAction(AccessibilityNodeInfo.ACTION_SET_TEXT);
+    node.addAction(AccessibilityNodeInfo.ACTION_PASTE);
+
+    int[] performedAction = {-1};
+    String[] pastedText = {null};
+    Shadows.shadowOf(node).setOnPerformActionListener((action, args) -> {
+      performedAction[0] = action;
+      if (action == AccessibilityNodeInfo.ACTION_PASTE && clipboard.getPrimaryClip() != null) {
+        pastedText[0] = clipboard.getPrimaryClip().getItemAt(0).getText().toString();
+      }
+      return true;
+    });
+
+    assertTrue(actor.insert(AccessibilityNodeInfoCompat.wrap(node), "Xin chào", null));
+    assertEquals(AccessibilityNodeInfo.ACTION_PASTE, performedAction[0]);
+    assertEquals("Xin chào", pastedText[0]);
+
+    Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500));
+    assertEquals("saved clipboard", clipboard.getPrimaryClip().getItemAt(0).getText().toString());
+  }
+
+  @Test
+  public void nativeEditorFallsBackToPasteWhenSetTextReturnsFalse() {
+    TestService service = Robolectric.buildService(TestService.class).get();
+    ClipboardManager clipboard =
+        (ClipboardManager) RuntimeEnvironment.getApplication().getSystemService(Context.CLIPBOARD_SERVICE);
+    TextEditActor actor = new TextEditActor(service, null, null, null, clipboard, null, null);
+
+    AccessibilityNodeInfo node = AccessibilityNodeInfo.obtain();
+    node.setClassName("android.widget.EditText");
+    node.setEditable(true);
+    node.setFocused(true);
+    node.addAction(AccessibilityNodeInfo.ACTION_SET_TEXT);
+    node.addAction(AccessibilityNodeInfo.ACTION_PASTE);
+
+    boolean[] setTextCalled = {false};
+    boolean[] pasteCalled = {false};
+    Shadows.shadowOf(node).setOnPerformActionListener((action, args) -> {
+      if (action == AccessibilityNodeInfo.ACTION_SET_TEXT) {
+        setTextCalled[0] = true;
+        return false;
+      }
+      if (action == AccessibilityNodeInfo.ACTION_PASTE) {
+        pasteCalled[0] = true;
+        return true;
+      }
+      return false;
+    });
+
+    assertTrue(actor.insert(AccessibilityNodeInfoCompat.wrap(node), "Xin chào", null));
+    assertTrue(setTextCalled[0]);
+    assertTrue(pasteCalled[0]);
   }
 }

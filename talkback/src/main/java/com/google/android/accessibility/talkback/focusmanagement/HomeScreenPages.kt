@@ -25,6 +25,8 @@ import android.os.SystemClock
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils
 import com.google.android.accessibility.utils.Filter
+import com.google.android.accessibility.utils.Role
+import java.util.Locale
 
 /**
  * Finds the pages of the home screen, such as "Home screen 1 of 2" in the Pixel Launcher, which
@@ -81,12 +83,64 @@ object HomeScreenPages {
   fun isHomePackage(context: Context, packageName: CharSequence?): Boolean =
     packageName != null && packageName.toString() == homePackage(context)
 
-  @JvmStatic
-  fun isWorkspace(context: Context, node: AccessibilityNodeInfoCompat): Boolean =
-    isWorkspaceClass(node.className) && isHomePackage(context, node.packageName)
+  private const val MAX_WORKSPACE_ANCESTOR_DEPTH = 4
 
-  internal fun isWorkspaceClass(className: CharSequence?): Boolean =
-    className?.toString()?.substringAfterLast('.') == "Workspace"
+  @JvmStatic
+  fun isWorkspace(context: Context, node: AccessibilityNodeInfoCompat): Boolean {
+    if (!isHomePackage(context, node.packageName)) {
+      return false
+    }
+    if (isWorkspaceClass(node.className) || hasWorkspaceViewId(node)) {
+      return true
+    }
+    return node.isScrollable && coversWindow(node) && !isVerticalListContainer(node)
+  }
+
+  internal fun isWorkspaceClass(className: CharSequence?): Boolean {
+    val simpleName = className?.toString()?.substringAfterLast('.') ?: return false
+    return simpleName == "Workspace" ||
+      simpleName.endsWith("Workspace") ||
+      simpleName == "PagedView" ||
+      simpleName.endsWith("PagedView") ||
+      simpleName == "ScreenView" ||
+      simpleName.endsWith("ScreenView")
+  }
+
+  internal fun hasWorkspaceViewId(node: AccessibilityNodeInfoCompat): Boolean {
+    var current: AccessibilityNodeInfoCompat? = node
+    var depth = 0
+    while (current != null && depth <= MAX_WORKSPACE_ANCESTOR_DEPTH) {
+      val viewId = current.viewIdResourceName?.lowercase(Locale.ROOT)
+      if (
+        viewId != null &&
+          (viewId.contains("workspace") ||
+            viewId.contains("paged_view") ||
+            viewId.contains("screen_view"))
+      ) {
+        return true
+      }
+      current = current.parent
+      depth++
+    }
+    return false
+  }
+
+  private fun isVerticalListContainer(node: AccessibilityNodeInfoCompat): Boolean {
+    val role = Role.getRole(node)
+    if (
+      role == Role.ROLE_LIST ||
+        role == Role.ROLE_GRID ||
+        role == Role.ROLE_SCROLL_VIEW ||
+        role == Role.ROLE_WEB_VIEW
+    ) {
+      return true
+    }
+    val className = node.className?.toString() ?: return false
+    return className.contains("RecyclerView") ||
+      className.contains("ListView") ||
+      className.contains("GridView") ||
+      className.contains("ScrollView")
+  }
 
   private fun homePackage(context: Context): String? {
     val now = SystemClock.uptimeMillis()

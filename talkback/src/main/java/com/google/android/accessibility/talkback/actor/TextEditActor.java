@@ -32,8 +32,13 @@ import static java.lang.Math.max;
 
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.InputMethod;
+import android.content.ClipData;
+import android.content.ClipDescription;
 import android.content.ClipboardManager;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.Spanned;
 import android.text.TextUtils;
 import android.util.Pair;
@@ -58,6 +63,7 @@ import com.google.android.accessibility.utils.PerformActionUtils;
 import com.google.android.accessibility.utils.Performance.EventId;
 import com.google.android.accessibility.utils.Role;
 import com.google.android.accessibility.utils.SpannableUtils;
+import com.google.android.accessibility.utils.WebInterfaceUtils;
 import com.google.android.accessibility.utils.input.TextCursorTracker;
 import com.google.android.accessibility.utils.input.TextEventInterpretation;
 import com.google.android.accessibility.utils.input.VoiceDictationDelegate;
@@ -81,6 +87,8 @@ public class TextEditActor implements VoiceDictationDelegate {
   // Constants
 
   private static final String TAG = "TextEditActor";
+  private static final String TEMP_INSERT_CLIP_LABEL = "meridian_temp_insert";
+  private static final long CLIPBOARD_RESTORE_DELAY_MS = 400L;
 
   /**
    * It makes sense to interrupt all the previous utterances generated in the talkback context menu.
@@ -775,13 +783,31 @@ public class TextEditActor implements VoiceDictationDelegate {
     if (node == null || Role.getRole(node) != Role.ROLE_EDIT_TEXT) {
       return false;
     }
+    if (TextUtils.isEmpty(textToInsert)) {
+      return true;
+    }
+
+    // Web editors (especially contenteditable / JS editors in Chrome and WebView) often return
+    // true for ACTION_SET_TEXT without mutating the editor state. Prefer Accessibility IME
+    // commitText (Android 13+) and ACTION_PASTE so the browser dispatches real DOM input events.
+    if (isWebEditText(node)) {
+      if (performCommitText(node, textToInsert, eventId)) {
+        LogUtils.d(TAG, "insert() committed text via AccessibilityInputConnection on web editor.");
+        return true;
+      }
+      if (pasteTextForInsert(node, textToInsert, eventId)) {
+        LogUtils.d(TAG, "insert() pasted text via ACTION_PASTE on web editor.");
+        return true;
+      }
+    }
 
     // Find current selected text or cursor position.
     Pair<Integer, Integer> selectionIndexes =
         AccessibilityNodeInfoUtils.getSelectionIndexesSafe(node);
     int selectionStart = selectionIndexes.first;
     int selectionEnd = selectionIndexes.second;
-    @Nullable CharSequence currentText = AccessibilityNodeInfoUtils.getText(node);
+    @Nullable CharSequence rawBeforeText = AccessibilityNodeInfoUtils.getText(node);
+    @Nullable CharSequence currentText = rawBeforeText;
     CharSequence hintText = node.getHintText();
     // There is a low probability that the content of the input field is totally the same with the
     // hint text. In that case the current input field will be overridden by the inserted text.
@@ -811,15 +837,113 @@ public class TextEditActor implements VoiceDictationDelegate {
     arguments.putCharSequence(ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, textUpdated.toString());
     boolean result = PerformActionUtils.performAction(node, ACTION_SET_TEXT, arguments, eventId);
     if (!result) {
-      return false;
+      return performCommitText(node, textToInsert, eventId)
+          || pasteTextForInsert(node, textToInsert, eventId);
     }
 
     // Setting text can change the actions offered by an empty field. Refresh before moving the
     // cursor, but don't report that typing failed when only this cursor move failed.
     if (node.refresh()) {
+      @Nullable CharSequence refreshedText = AccessibilityNodeInfoUtils.getText(node);
+      if (!node.isPassword()
+          && !TextUtils.equals(rawBeforeText, textUpdated)
+          && TextUtils.equals(rawBeforeText, refreshedText)) {
+        LogUtils.d(TAG, "insert() ACTION_SET_TEXT left text unchanged; trying IME/paste fallback.");
+        if (performCommitText(node, textToInsert, eventId)
+            || pasteTextForInsert(node, textToInsert, eventId)) {
+          return true;
+        }
+      }
       moveCursor(node, selectionStart + textToInsert.length(), eventId);
     }
     return true;
+  }
+
+  private static boolean isWebEditText(AccessibilityNodeInfoCompat node) {
+    return WebInterfaceUtils.isWebContainer(node);
+  }
+
+  private boolean performCommitText(
+      AccessibilityNodeInfoCompat node, CharSequence textToInsert, EventId eventId) {
+    if (!FeatureSupport.supportInputConnectionByA11yService()) {
+      return false;
+    }
+    if (!node.isFocused()) {
+      PerformActionUtils.performAction(node, AccessibilityNodeInfoCompat.ACTION_FOCUS, eventId);
+      node.refresh();
+      if (!node.isFocused()) {
+        return false;
+      }
+    }
+    InputMethod inputMethod = service.getInputMethod();
+    if (inputMethod == null) {
+      return false;
+    }
+    InputMethod.AccessibilityInputConnection inputConnection =
+        inputMethod.getCurrentInputConnection();
+    if (inputConnection == null) {
+      return false;
+    }
+    inputConnection.commitText(
+        textToInsert, /* newCursorPosition= */ 1, /* textAttribute= */ null);
+    return true;
+  }
+
+  private boolean pasteTextForInsert(
+      AccessibilityNodeInfoCompat node, CharSequence textToInsert, EventId eventId) {
+    if (clipboard == null
+        || !AccessibilityNodeInfoUtils.supportsAction(
+            node, AccessibilityNodeInfoCompat.ACTION_PASTE)) {
+      return false;
+    }
+    if (!node.isFocused()) {
+      PerformActionUtils.performAction(node, AccessibilityNodeInfoCompat.ACTION_FOCUS, eventId);
+    }
+    @Nullable ClipData previousClip = null;
+    try {
+      previousClip = clipboard.getPrimaryClip();
+    } catch (RuntimeException e) {
+      LogUtils.w(TAG, "pasteTextForInsert() failed to read previous clipboard: %s", e.getMessage());
+    }
+    try {
+      clipboard.setPrimaryClip(ClipData.newPlainText(TEMP_INSERT_CLIP_LABEL, textToInsert));
+    } catch (RuntimeException e) {
+      LogUtils.w(TAG, "pasteTextForInsert() failed to set temporary clipboard: %s", e.getMessage());
+      return false;
+    }
+    if (editTextActionHistory != null) {
+      editTextActionHistory.beforePaste();
+    }
+    boolean pasted =
+        PerformActionUtils.performAction(node, AccessibilityNodeInfoCompat.ACTION_PASTE, eventId);
+    if (editTextActionHistory != null) {
+      editTextActionHistory.afterPaste();
+    }
+    final @Nullable ClipData clipToRestore = previousClip;
+    new Handler(Looper.getMainLooper())
+        .postDelayed(
+            () -> restoreTemporaryClipboard(clipToRestore),
+            CLIPBOARD_RESTORE_DELAY_MS);
+    return pasted;
+  }
+
+  private void restoreTemporaryClipboard(@Nullable ClipData previousClip) {
+    if (clipboard == null) {
+      return;
+    }
+    try {
+      ClipDescription desc = clipboard.getPrimaryClipDescription();
+      if (desc == null || !TextUtils.equals(TEMP_INSERT_CLIP_LABEL, desc.getLabel())) {
+        return;
+      }
+      if (previousClip != null) {
+        clipboard.setPrimaryClip(previousClip);
+      } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        clipboard.clearPrimaryClip();
+      }
+    } catch (RuntimeException e) {
+      LogUtils.w(TAG, "restoreTemporaryClipboard() failed: %s", e.getMessage());
+    }
   }
 
   /**
