@@ -634,6 +634,8 @@ public class GestureShortcutMapping implements GestureShortcutProvider {
     SPEAK_STOPWATCH_ELAPSED(
         R.string.shortcut_value_speak_stopwatch_elapsed,
         R.string.shortcut_speak_stopwatch_elapsed),
+    ADD_COUNTDOWN_ALARM(
+        R.string.shortcut_value_add_countdown_alarm, R.string.shortcut_add_countdown_alarm),
     SHOW_COUNTDOWN_ALARMS(
         R.string.shortcut_value_show_countdown_alarms, R.string.shortcut_show_countdown_alarms),
     REWIND(R.string.shortcut_value_rewind, R.string.shortcut_rewind),
