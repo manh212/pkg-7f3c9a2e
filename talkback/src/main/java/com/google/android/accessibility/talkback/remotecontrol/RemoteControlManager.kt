@@ -539,3 +539,5 @@ object RemoteControlManager {
     }
   }
 }
+
+// Dedicated /api/v1/remote/ws client (trial/paid accounts only)
