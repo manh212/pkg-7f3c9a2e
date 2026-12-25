@@ -8,6 +8,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -33,6 +34,16 @@ class CountdownAlarmDialogsTest {
 
     CountdownAlarmDialogs.showRunning(context, speaker = null, eventId = eventId)
 
+    val dialog = ShadowDialog.getLatestDialog()
+    assertNotNull(dialog)
+    assertTrue(dialog.isShowing)
+  }
+
+  @Test
+  fun countdownAlarmDialogActivity_launchesAddDialogWithoutCrash() {
+    val controller = Robolectric.buildActivity(CountdownAlarmDialogActivity::class.java).setup()
+    val activity = controller.get()
+    assertNotNull(activity)
     val dialog = ShadowDialog.getLatestDialog()
     assertNotNull(dialog)
     assertTrue(dialog.isShowing)

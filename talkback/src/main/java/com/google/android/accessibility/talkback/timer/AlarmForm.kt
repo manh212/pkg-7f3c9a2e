@@ -36,7 +36,6 @@ import com.google.android.accessibility.talkback.timer.CountdownAlarm.Entry
 import com.google.android.accessibility.talkback.timer.CountdownAlarm.Mode
 import com.google.android.accessibility.talkback.timer.CountdownAlarm.Request
 import com.google.android.accessibility.talkback.timer.CountdownAlarm.Result
-import com.google.android.accessibility.utils.material.MaterialComponentUtils
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -333,49 +332,55 @@ internal class AlarmForm(private val context: Context) {
   private fun numbers(size: Int) = Array(size) { (it + 1).toString() }
 
   private fun pick(title: Any, options: Array<String>, index: Int, applyChoice: (Int) -> Unit) {
-    val builder = MaterialComponentUtils.alertDialogBuilder(context)
-    if (title is Int) builder.setTitle(title) else builder.setTitle(title.toString())
-    builder.setSingleChoiceItems(options, index) { dialog, which ->
-      applyChoice(which)
-      update()
-      dialog.dismiss()
-    }.setNegativeButton(android.R.string.cancel, null).create().showPicker()
+    runCatching {
+      val uiCtx = if (context is Activity) context else android.view.ContextThemeWrapper(context, R.style.TalkbackBaseTheme)
+      val builder = AlertDialog.Builder(uiCtx)
+      if (title is Int) builder.setTitle(title) else builder.setTitle(title.toString())
+      builder.setSingleChoiceItems(options, index) { dialog, which ->
+        applyChoice(which)
+        update()
+        dialog.dismiss()
+      }.setNegativeButton(android.R.string.cancel, null).create().showPicker()
+    }
   }
 
   private fun chooseWeekdays() {
-    val checked = BooleanArray(7) { selected and (1 shl it) != 0 }
-    val dlg = MaterialComponentUtils.alertDialogBuilder(context)
-      .setTitle(R.string.alarm_editor_custom_days)
-      .setMultiChoiceItems(weekdays, checked) { _, index, value -> checked[index] = value }
-      .setNeutralButton("T2–T6", null)
-      .setNegativeButton("T7–CN", null)
-      .setPositiveButton(android.R.string.ok) { _, _ ->
-        selected = checked.indices.filter { checked[it] }.sumOf { 1 shl it }
-        update()
-      }
-      .create()
-    dlg.setOnShowListener {
-      dlg.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-        for (i in 0..6) {
-          checked[i] = i < 5
-          dlg.listView.setItemChecked(i, checked[i])
+    runCatching {
+      val uiCtx = if (context is Activity) context else android.view.ContextThemeWrapper(context, R.style.TalkbackBaseTheme)
+      val checked = BooleanArray(7) { selected and (1 shl it) != 0 }
+      val dlg = AlertDialog.Builder(uiCtx)
+        .setTitle(R.string.alarm_editor_custom_days)
+        .setMultiChoiceItems(weekdays, checked) { _, index, value -> checked[index] = value }
+        .setNeutralButton("T2–T6", null)
+        .setNegativeButton("T7–CN", null)
+        .setPositiveButton(android.R.string.ok) { _, _ ->
+          selected = checked.indices.filter { checked[it] }.sumOf { 1 shl it }
+          update()
+        }
+        .create()
+      dlg.setOnShowListener {
+        dlg.getButton(AlertDialog.BUTTON_NEUTRAL)?.setOnClickListener {
+          for (i in 0..6) {
+            checked[i] = i < 5
+            dlg.listView.setItemChecked(i, checked[i])
+          }
+        }
+        dlg.getButton(AlertDialog.BUTTON_NEGATIVE)?.setOnClickListener {
+          for (i in 0..6) {
+            checked[i] = i >= 5
+            dlg.listView.setItemChecked(i, checked[i])
+          }
         }
       }
-      dlg.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
-        for (i in 0..6) {
-          checked[i] = i >= 5
-          dlg.listView.setItemChecked(i, checked[i])
-        }
-      }
+      dlg.showPicker()
     }
-    dlg.showPicker()
   }
 
   private fun AlertDialog.showPicker() {
     if (this@AlarmForm.context !is Activity) {
       window?.setType(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY)
     }
-    show()
+    runCatching { show() }
   }
 }
 

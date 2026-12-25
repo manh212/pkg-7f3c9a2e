@@ -327,15 +327,22 @@ internal object AssistantPluginCapabilities {
     onSelected: Consumer<Int>,
   ) {
     mainHandler.post {
-      val service = TalkBackService.getInstance()
-      val hostCtx: Context = service ?: context
-      val dialog = AlertDialog.Builder(hostCtx)
-        .setTitle(title)
-        .setItems(items.toTypedArray()) { _, which -> onSelected.accept(which) }
-        .setNegativeButton(R.string.voice_commands_nevermind, null)
-        .create()
-      dialog.window?.let(DialogUtils::setWindowTypeToDialog)
-      dialog.show()
+      runCatching {
+        val service = TalkBackService.getInstance()
+        val hostCtx: Context = service ?: context
+        val uiCtx: Context =
+          if (hostCtx is android.app.Activity) hostCtx
+          else android.view.ContextThemeWrapper(hostCtx, R.style.TalkbackBaseTheme)
+        val dialog = AlertDialog.Builder(uiCtx)
+          .setTitle(title)
+          .setItems(items.toTypedArray()) { _, which -> onSelected.accept(which) }
+          .setNegativeButton(R.string.voice_commands_nevermind, null)
+          .create()
+        if (hostCtx !is android.app.Activity) {
+          dialog.window?.let(DialogUtils::setWindowTypeToDialog)
+        }
+        dialog.show()
+      }
     }
   }
 

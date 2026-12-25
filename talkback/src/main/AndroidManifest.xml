@@ -240,6 +240,7 @@
             android:exported="false" />
         <activity
             android:name="com.google.android.accessibility.talkback.timer.CountdownAlarmDialogActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="false"
             android:excludeFromRecents="true"
             android:theme="@style/Theme.SoundThemeInstall" />

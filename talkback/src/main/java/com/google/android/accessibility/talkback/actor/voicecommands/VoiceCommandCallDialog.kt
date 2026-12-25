@@ -102,13 +102,15 @@ object VoiceCommandCallDialog {
       return
     }
     val labels = options.map { it.label }.toTypedArray()
-    val dialog =
-      AlertDialog.Builder(context)
-        .setTitle(context.getString(R.string.voice_call_choose_platform_title, displayName))
-        .setItems(labels) { _, which -> options[which].run() }
-        .setNegativeButton(R.string.voice_commands_nevermind, null)
-        .create()
-    showOverlay(dialog)
+    runCatching {
+      val dialog =
+        AlertDialog.Builder(themedContext(context))
+          .setTitle(context.getString(R.string.voice_call_choose_platform_title, displayName))
+          .setItems(labels) { _, which -> options[which].run() }
+          .setNegativeButton(R.string.voice_commands_nevermind, null)
+          .create()
+      showOverlay(dialog)
+    }
   }
 
   @JvmStatic
@@ -161,13 +163,15 @@ object VoiceCommandCallDialog {
   ) {
     val apps = VoiceCommandMessages.availableMessageApps(context)
     val labels = apps.map { VoiceCommandMessages.displayName(context, it) }.toTypedArray()
-    val dialog =
-      AlertDialog.Builder(context)
-        .setTitle(context.getString(R.string.voice_message_choose_platform_title, displayName))
-        .setItems(labels) { _, which -> onSelected(apps[which]) }
-        .setNegativeButton(R.string.voice_commands_nevermind, null)
-        .create()
-    showOverlay(dialog)
+    runCatching {
+      val dialog =
+        AlertDialog.Builder(themedContext(context))
+          .setTitle(context.getString(R.string.voice_message_choose_platform_title, displayName))
+          .setItems(labels) { _, which -> onSelected(apps[which]) }
+          .setNegativeButton(R.string.voice_commands_nevermind, null)
+          .create()
+      showOverlay(dialog)
+    }
   }
 
   /**
@@ -182,13 +186,15 @@ object VoiceCommandCallDialog {
     onSelected: (String) -> Unit,
   ) {
     val items = names.toTypedArray()
-    val dialog =
-      AlertDialog.Builder(context)
-        .setTitle(title)
-        .setItems(items) { _, which -> onSelected(items[which]) }
-        .setNegativeButton(R.string.voice_commands_nevermind, null)
-        .create()
-    showOverlay(dialog)
+    runCatching {
+      val dialog =
+        AlertDialog.Builder(themedContext(context))
+          .setTitle(title)
+          .setItems(items) { _, which -> onSelected(items[which]) }
+          .setNegativeButton(R.string.voice_commands_nevermind, null)
+          .create()
+      showOverlay(dialog)
+    }
   }
 
   /**
@@ -202,13 +208,15 @@ object VoiceCommandCallDialog {
       placeConfirmedCall(context, number, onDialFallback)
       return
     }
-    val dialog = AlertDialog.Builder(context)
-      .setTitle("Xác nhận cuộc gọi")
-      .setMessage("Gọi ${VoiceCommandPhoneNumbers.grouped(number)}?")
-      .setPositiveButton("Gọi") { _, _ -> placeConfirmedCall(context, number, onDialFallback) }
-      .setNegativeButton(R.string.voice_commands_nevermind, null)
-      .create()
-    showOverlay(dialog)
+    runCatching {
+      val dialog = AlertDialog.Builder(themedContext(context))
+        .setTitle("Xác nhận cuộc gọi")
+        .setMessage("Gọi ${VoiceCommandPhoneNumbers.grouped(number)}?")
+        .setPositiveButton("Gọi") { _, _ -> placeConfirmedCall(context, number, onDialFallback) }
+        .setNegativeButton(R.string.voice_commands_nevermind, null)
+        .create()
+      showOverlay(dialog)
+    }
   }
 
   private fun placeConfirmedCall(context: Context, number: String, onDialFallback: () -> Unit) {
@@ -232,6 +240,10 @@ object VoiceCommandCallDialog {
     }
   }
 
+  private fun themedContext(context: Context): Context =
+    if (context is android.app.Activity) context
+    else android.view.ContextThemeWrapper(context, R.style.TalkbackBaseTheme)
+
   /**
    * Shows a dialog as an accessibility overlay. The dialog is opened from the
    * accessibility service, whose context has no window token: a plain show() throws
@@ -241,6 +253,6 @@ object VoiceCommandCallDialog {
     dismissAll()
     activeDialog = dialog
     dialog.window?.setType(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY)
-    dialog.show()
+    runCatching { dialog.show() }.onFailure { activeDialog = null }
   }
 }

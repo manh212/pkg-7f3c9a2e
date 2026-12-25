@@ -28,7 +28,6 @@ import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.talkback.notifications.NotificationReader
 import com.google.android.accessibility.talkback.timer.CountdownAlarm.Entry
 import com.google.android.accessibility.utils.Performance.EventId
-import com.google.android.accessibility.utils.material.MaterialComponentUtils
 import com.google.android.accessibility.utils.output.FeedbackItem
 import com.google.android.accessibility.utils.output.SpeechController
 import com.google.android.accessibility.utils.output.SpeechController.SpeakOptions
@@ -42,7 +41,7 @@ object CountdownAlarmDialogs {
     if (context is Activity) context else ContextThemeWrapper(context, R.style.TalkbackBaseTheme)
 
   private fun dialogBuilder(context: Context): AlertDialog.Builder =
-    MaterialComponentUtils.alertDialogBuilder(themedContext(context))
+    AlertDialog.Builder(themedContext(context))
 
   @JvmStatic
   fun showAdd(context: Context, speaker: SpeechControllerImpl?, eventId: EventId) {
@@ -62,31 +61,32 @@ object CountdownAlarmDialogs {
   }
 
   internal fun showAddInContext(context: Context, onSaved: () -> Unit = {}) {
-    val uiContext = themedContext(context)
-    val form = AlarmForm(uiContext)
-    val dialog =
-      dialogBuilder(uiContext)
-        .setTitle(R.string.shortcut_add_countdown_alarm)
-        .setView(form.view)
-        .setNegativeButton(android.R.string.cancel, null)
-        .setPositiveButton(R.string.countdown_alarm_add, null)
-        .create()
-    dialog.setOnShowListener {
-      form.name.requestFocus()
-      dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-        val request = form.submit { NotificationReader.addCountdownAlarm(it) }
-        if (request != null) {
-          dialog.dismiss()
-          Toast.makeText(uiContext, AlarmLabels.confirmation(uiContext, request), Toast.LENGTH_LONG).show()
-          onSaved()
+    runCatching {
+      val uiContext = themedContext(context)
+      val form = AlarmForm(uiContext)
+      val dialog =
+        dialogBuilder(uiContext)
+          .setTitle(R.string.shortcut_add_countdown_alarm)
+          .setView(form.view)
+          .setNegativeButton(android.R.string.cancel, null)
+          .setPositiveButton(R.string.countdown_alarm_add, null)
+          .create()
+      dialog.setOnShowListener {
+        form.name.requestFocus()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setOnClickListener {
+          val request = form.submit { NotificationReader.addCountdownAlarm(it) }
+          if (request != null) {
+            dialog.dismiss()
+            Toast.makeText(uiContext, AlarmLabels.confirmation(uiContext, request), Toast.LENGTH_LONG).show()
+            onSaved()
+          }
         }
       }
+      dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+      if (context !is Activity) showOverlay(context, dialog, hasEditText = true) else dialog.show()
+    }.onFailure { e ->
+      LogUtils.e(TAG, "Failed to open add-alarm dialog in context: %s", e.message)
     }
-    dialog.window?.setSoftInputMode(
-      WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or
-        WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
-    )
-    if (context !is Activity) showOverlay(context, dialog, hasEditText = true) else dialog.show()
   }
 
   internal fun showEditInContext(context: Context, entry: Entry, onSaved: () -> Unit = {}) {
@@ -124,7 +124,7 @@ object CountdownAlarmDialogs {
         .setPositiveButton("Lưu", null)
         .create()
     dialog.setOnShowListener {
-      dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+      dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setOnClickListener {
         val request = form.submit { NotificationReader.updateCountdownAlarm(entry.id, it) }
         if (request != null) {
           dialog.dismiss()
@@ -133,10 +133,7 @@ object CountdownAlarmDialogs {
         }
       }
     }
-    dialog.window?.setSoftInputMode(
-      WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or
-        WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
-    )
+    dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
     return dialog
   }
 
@@ -156,7 +153,7 @@ object CountdownAlarmDialogs {
         .create()
     dialog.setOnShowListener {
       form.name.requestFocus()
-      dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+      dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setOnClickListener {
         val request = form.submit { NotificationReader.addCountdownAlarm(it) }
         if (request != null) {
           val confirmation = AlarmLabels.confirmation(uiContext, request)
@@ -175,10 +172,7 @@ object CountdownAlarmDialogs {
         }
       }
     }
-    dialog.window?.setSoftInputMode(
-      WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or
-        WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
-    )
+    dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
     return dialog
   }
 
