@@ -239,7 +239,7 @@ public class ClipboardHistoryDialogTest {
     assertNotNull(list);
     list.getOnItemLongClickListener().onItemLongClick(list, null, 0, 0);
     AlertDialog actions = ShadowAlertDialog.getLatestAlertDialog();
-    assertEquals(4, actions.getListView().getAdapter().getCount());
+    assertEquals(5, actions.getListView().getAdapter().getCount());
     assertEquals(
         context.getString(R.string.text_collection_edit),
         actions.getListView().getAdapter().getItem(1));
@@ -291,7 +291,7 @@ public class ClipboardHistoryDialogTest {
     assertNotNull(list);
     list.getOnItemLongClickListener().onItemLongClick(list, null, 1, 1);
     AlertDialog actions = ShadowAlertDialog.getLatestAlertDialog();
-    assertEquals(2, actions.getListView().getAdapter().getCount());
+    assertEquals(3, actions.getListView().getAdapter().getCount());
     ListView menu = actions.getListView();
     menu.performItemClick(menu.getAdapter().getView(1, null, menu), 1, 1);
     AlertDialog editor = ShadowAlertDialog.getLatestAlertDialog();
@@ -327,8 +327,8 @@ public class ClipboardHistoryDialogTest {
     // Check the intended action before triggering it, so a future menu change is obvious.
     assertEquals(
         context.getString(R.string.clipboard_history_select_multiple),
-        actions.getListView().getAdapter().getItem(3));
-    actions.getListView().performItemClick(null, 3, 3);
+        actions.getListView().getAdapter().getItem(4));
+    actions.getListView().performItemClick(null, 4, 4);
     assertTrue(parent.isShowing());
     assertTrue(list.getAdapter().getView(0, null, list) instanceof CheckedTextView);
     list.getOnItemClickListener().onItemClick(list, null, 2, 2);

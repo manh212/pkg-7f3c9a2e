@@ -349,7 +349,7 @@ class OrganizedSettingsTest {
     assertTrue(advanced.findPreference<Preference>(activity.getString(R.string.pref_reset_latency_settings_key)) == null)
     val fragment = BackupResetFragment()
     open(fragment)
-    assertEquals(3, fragment.preferenceScreen.preferenceCount)
+    assertEquals(4, fragment.preferenceScreen.preferenceCount)
     val allRow = requireNotNull(fragment.findPreference<Preference>(activity.getString(R.string.pref_backup_restore_all_key)))
     assertTrue(allRow.onPreferenceClickListener != null)
     val itemsRow = requireNotNull(fragment.findPreference<Preference>(activity.getString(R.string.pref_backup_items_screen_key)))

@@ -64,8 +64,8 @@ class RecognitionSettingsStructureTest {
   @Test
   fun assistantsOfferOneCameraSwitchAndTheOfflineEntry() {
     val rows = rowsOf(R.xml.settings_group_assistants)
-    assertEquals(listOf("pref_live_screen_control_screen", "pref_offline_assistant_screen"), rows.map { it.key })
-    assertEquals(listOf("LiveScreenControlFragment", "TaskAssistantFragment"),
+    assertEquals(listOf("pref_live_screen_control_screen", "pref_offline_assistant_screen", "pref_remote_control_screen"), rows.map { it.key })
+    assertEquals(listOf("LiveScreenControlFragment", "TaskAssistantFragment", "RemoteControlFragment"),
       rows.map { it.fragment?.substringAfterLast('.') })
     val online = rowsOf(R.xml.live_screen_control_preferences)
     assertEquals(listOf("pref_live_screen_control_toggle", "pref_screen_assistant_mic",
