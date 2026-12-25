@@ -27,6 +27,7 @@ import com.google.android.accessibility.talkback.gesture.BackTapCommands
 import com.google.android.accessibility.talkback.preference.base.AssistantsGroupFragment
 import com.google.android.accessibility.talkback.recognition.ScreenAssistant
 import com.google.android.accessibility.talkback.taskassistant.TaskAssistantFragment
+import com.google.android.accessibility.talkback.notificationlist.NotificationListActivity
 import com.google.android.accessibility.talkback.preference.TalkBackPreferencesActivity
 import com.google.android.accessibility.talkback.preference.TalkBackPreferencesActivity.TalkBackSubSettings
 import com.google.android.accessibility.talkback.quicksettings.QuickControl
@@ -53,6 +54,7 @@ object ExtendedCommandActions {
   const val ACTION_LIVE_RECOGNITION_OPEN = "EXTENDED_LIVE_RECOGNITION_OPEN"
   const val PREFIX_LIVE_RECOGNITION_MODE = "EXTENDED_LIVE_RECOGNITION_MODE:"
   const val ACTION_TOGGLE_DIRECT_TOUCH = "EXTENDED_TOGGLE_DIRECT_TOUCH"
+  const val ACTION_OPEN_NOTIFICATION_LIST = "EXTENDED_OPEN_NOTIFICATION_LIST"
   const val ACTION_TOGGLE_BACK_TAP = "EXTENDED_TOGGLE_BACK_TAP"
   const val ACTION_MANUAL_TRANSLATION = "EXTENDED_MANUAL_TRANSLATION"
 
@@ -142,6 +144,7 @@ object ExtendedCommandActions {
     }
     when (action) {
       ACTION_TOGGLE_DIRECT_TOUCH -> return context.getString(R.string.command_toggle_direct_touch)
+      ACTION_OPEN_NOTIFICATION_LIST -> return context.getString(R.string.command_open_notification_list)
       ACTION_TOGGLE_BACK_TAP -> return context.getString(R.string.command_toggle_back_tap)
       ACTION_MANUAL_TRANSLATION -> return context.getString(R.string.command_manual_translation)
     }
@@ -237,6 +240,10 @@ object ExtendedCommandActions {
             name,
           )
         )
+        return true
+      }
+      ACTION_OPEN_NOTIFICATION_LIST -> {
+        launchActivity(context, Intent(context, NotificationListActivity::class.java))
         return true
       }
       ACTION_MANUAL_TRANSLATION -> {

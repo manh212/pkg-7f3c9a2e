@@ -471,6 +471,7 @@ public class GestureShortcutMapping implements GestureShortcutProvider {
     HOME(R.string.shortcut_value_home, R.string.shortcut_home),
     BACK(R.string.shortcut_value_back, R.string.shortcut_back),
     OVERVIEW(R.string.shortcut_value_overview, R.string.shortcut_overview),
+    NOTIFICATIONS(R.string.shortcut_value_notifications, R.string.shortcut_notifications),
     QUICK_SETTINGS(R.string.shortcut_value_quick_settings, R.string.shortcut_quick_settings),
     SYSTEM_QUICK_SETTINGS(
         R.string.shortcut_value_system_quick_settings, R.string.shortcut_system_quick_settings),

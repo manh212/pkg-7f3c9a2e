@@ -307,7 +307,7 @@
   <string name="pref_shortcut_4finger_spread_default" translatable="false">@string/shortcut_value_unassigned</string>
   <string name="pref_shortcut_edge_bottom_up_default" translatable="false">@string/shortcut_value_home</string>
   <string name="pref_shortcut_edge_bottom_long_up_default" translatable="false">@string/shortcut_value_overview</string>
-  <string name="pref_shortcut_edge_top_left_down_default" translatable="false">@string/shortcut_value_unassigned</string>
+  <string name="pref_shortcut_edge_top_left_down_default" translatable="false">@string/shortcut_value_notifications</string>
   <string name="pref_shortcut_edge_top_right_down_default" translatable="false">@string/shortcut_value_quick_settings</string>
   <string name="pref_shortcut_edge_top_left_long_down_default" translatable="false">@string/shortcut_value_unassigned</string>
   <string name="pref_shortcut_edge_top_right_long_down_default" translatable="false">@string/shortcut_value_unassigned</string>

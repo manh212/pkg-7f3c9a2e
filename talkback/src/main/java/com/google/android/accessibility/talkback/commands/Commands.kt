@@ -948,6 +948,18 @@ object Commands {
 
     private fun notifications() =
       category(R.string.notification_category_title) {
+        gesture(
+          R.string.shortcut_value_notifications,
+          R.string.shortcut_notifications,
+          Key.NOTIFICATIONS,
+        )
+        commands.add(
+          Command(
+            ExtendedCommandActions.ACTION_OPEN_NOTIFICATION_LIST,
+            context.getString(R.string.command_open_notification_list),
+            keyboardAction = null,
+          )
+        )
         gesture(R.string.shortcut_value_read_notifications, R.string.shortcut_read_notifications)
         gesture(
           R.string.shortcut_value_read_last_notification,
