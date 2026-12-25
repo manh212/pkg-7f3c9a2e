@@ -63,6 +63,9 @@ class OnlineAssistantTest {
       assertEquals(control && !mic, options.reminder)
       assertTrue(options.instruction().contains(if (mic) "Micro bật" else "Micro tắt"))
       if (!options.actions) assertTrue(options.instruction().contains("không gọi công cụ"))
+      val ctx = options.stateUpdateContext()
+      assertTrue(ctx.startsWith("[INTERNAL_ASSISTANT_STATE]"))
+      assertFalse(ctx.contains("quyền", ignoreCase = true))
     }
   }
 
