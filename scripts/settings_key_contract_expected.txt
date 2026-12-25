@@ -283,6 +283,7 @@ pref_countdown_alarm_sound_choice
 pref_countdown_alarm_vibration
 pref_countdown_alarm_voice_profile
 pref_custom_menus_screen
+pref_data_sync_screen
 pref_debug_log
 pref_delete_debug_log
 pref_delete_keymap
