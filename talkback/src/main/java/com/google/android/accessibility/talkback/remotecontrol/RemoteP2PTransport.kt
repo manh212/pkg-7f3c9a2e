@@ -6,6 +6,7 @@ import java.nio.ByteBuffer
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import org.json.JSONArray
 import org.json.JSONObject
 import org.webrtc.DataChannel
 import org.webrtc.IceCandidate
@@ -21,7 +22,7 @@ import org.webrtc.SessionDescription
  * Direct phone-to-phone WebRTC DataChannel transport for Meridian Remote Control.
  *
  * Uses the existing VPS WebSocket strictly for lightweight SDP/ICE handshake signaling:
- * - "ro": SDP offer (Controller -> Host)
+ * - "ro": SDP offer (Controller -> Host, with optional "ice_re": true for in-place ICE restart)
  * - "ra": SDP answer (Host -> Controller)
  * - "ri": Trickle ICE candidate (bidirectional)
  *
@@ -29,16 +30,27 @@ import org.webrtc.SessionDescription
  * - "ctrl": gestures, touch exploration, speech, feedback mirror, keyboard (ultra-low latency)
  * - "file": bidirectional raw-binary file & folder transfers (isolated from control/TTS)
  *
- * Supports automatic ICE restart on network switch (Wi-Fi <-> 4G/5G) and transparent WebSocket
- * fallback if NAT/firewall blocks direct P2P or native WebRTC libraries are unavailable.
+ * Features:
+ * - True in-place WebRTC ICE restart on network switch (preserves active file transfers).
+ * - Optional server-provided TURN relay servers (used automatically only when STUN fails).
+ * - Event-driven backpressure via DataChannel.Observer.onBufferedAmountChange.
  */
 object RemoteP2PTransport {
   private const val TAG = "RemoteP2PTransport"
   private const val MAX_FILE_BUFFER_BYTES = 1_500_000L
+  private const val LOW_FILE_BUFFER_BYTES = 512_000L
+  private const val BUFFER_WAIT_TIMEOUT_MS = 30_000L
+
+  internal data class IceServerSpec(
+    val urls: List<String>,
+    val username: String = "",
+    val credential: String = "",
+  )
 
   private val executor = Executors.newSingleThreadExecutor()
   private val initialized = AtomicBoolean(false)
   private val factoryFailed = AtomicBoolean(false)
+  private val fileBufferLock = Object()
 
   @Volatile private var factory: PeerConnectionFactory? = null
   @Volatile private var peerConnection: PeerConnection? = null
@@ -48,12 +60,47 @@ object RemoteP2PTransport {
   @Volatile private var fileEndpoint: FileEndpoint? = null
   @Volatile private var activeAttempt: Any? = null
   @Volatile private var peerOwner: Any? = null
+  @Volatile private var extraIceServerSpecs: List<IceServerSpec> = emptyList()
 
   internal class FileLane(
     val send: (String) -> Boolean,
     val sendBinary: (ByteArray) -> Boolean,
     val waitForBuffer: () -> Unit,
   )
+
+  internal fun parseIceServerSpecs(iceArray: JSONArray?): List<IceServerSpec> {
+    if (iceArray == null || iceArray.length() == 0) return emptyList()
+    val result = mutableListOf<IceServerSpec>()
+    for (i in 0 until iceArray.length()) {
+      val obj = iceArray.optJSONObject(i) ?: continue
+      val urls = mutableListOf<String>()
+      val arr = obj.optJSONArray("urls")
+      if (arr != null) {
+        for (j in 0 until arr.length()) {
+          val u = arr.optString(j).trim()
+          if (u.isNotEmpty()) urls.add(u)
+        }
+      } else {
+        val single = obj.optString("urls").trim()
+        if (single.isNotEmpty()) urls.add(single)
+      }
+      if (urls.isEmpty()) continue
+      result.add(
+        IceServerSpec(
+          urls = urls,
+          username = obj.optString("username", "").trim(),
+          credential = obj.optString("credential", "").trim(),
+        )
+      )
+    }
+    return result
+  }
+
+  internal fun setExtraIceServers(specs: List<IceServerSpec>) {
+    extraIceServerSpecs = specs
+  }
+
+  internal fun getExtraIceServersForTest(): List<IceServerSpec> = extraIceServerSpecs
 
   internal fun openFileLane(owner: Any): FileLane? {
     val endpoint = fileEndpoint ?: return null
@@ -73,14 +120,26 @@ object RemoteP2PTransport {
         }.getOrDefault(false)
       },
       waitForBuffer = {
-        var spins = 0
-        while (runCatching { active() && ch.bufferedAmount() > MAX_FILE_BUFFER_BYTES }.getOrDefault(false) &&
-          spins < 200) {
-          runCatching { Thread.sleep(5L) }
-          spins++
-        }
+        waitForChannelBuffer(ch) { active() }
       },
     )
+  }
+
+  private fun waitForChannelBuffer(ch: DataChannel, isActive: () -> Boolean) {
+    val deadline = System.currentTimeMillis() + BUFFER_WAIT_TIMEOUT_MS
+    synchronized(fileBufferLock) {
+      while (runCatching { isActive() && ch.bufferedAmount() > MAX_FILE_BUFFER_BYTES }.getOrDefault(false)) {
+        val remaining = deadline - System.currentTimeMillis()
+        if (remaining <= 0L) break
+        runCatching { fileBufferLock.wait(minOf(remaining, 250L)) }
+      }
+    }
+  }
+
+  private fun notifyFileBufferWaiters() {
+    synchronized(fileBufferLock) {
+      fileBufferLock.notifyAll()
+    }
   }
 
   @Volatile private var signalSender: ((String) -> Unit)? = null
@@ -91,12 +150,26 @@ object RemoteP2PTransport {
   @Volatile private var ctrlOpen: Boolean = false
   @Volatile private var fileOpen: Boolean = false
 
-  private val iceServers = listOf(
-    PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer(),
-    PeerConnection.IceServer.builder("stun:stun1.l.google.com:19302").createIceServer(),
-    PeerConnection.IceServer.builder("stun:stun2.l.google.com:19302").createIceServer(),
-    PeerConnection.IceServer.builder("stun:stun.cloudflare.com:3478").createIceServer(),
+  private val defaultStunUrls = listOf(
+    "stun:stun.l.google.com:19302",
+    "stun:stun1.l.google.com:19302",
+    "stun:stun2.l.google.com:19302",
+    "stun:stun.cloudflare.com:3478",
   )
+
+  private fun buildIceServers(): List<PeerConnection.IceServer> {
+    val servers = mutableListOf<PeerConnection.IceServer>()
+    for (stun in defaultStunUrls) {
+      servers.add(PeerConnection.IceServer.builder(stun).createIceServer())
+    }
+    for (spec in extraIceServerSpecs) {
+      val builder = PeerConnection.IceServer.builder(spec.urls)
+      if (spec.username.isNotEmpty()) builder.setUsername(spec.username)
+      if (spec.credential.isNotEmpty()) builder.setPassword(spec.credential)
+      servers.add(builder.createIceServer())
+    }
+    return servers
+  }
 
   fun isCtrlOpen(): Boolean = ctrlOpen && ctrlChannel?.state() == DataChannel.State.OPEN
 
@@ -113,56 +186,18 @@ object RemoteP2PTransport {
   ) {
     val app = context.applicationContext
     executor.execute {
-      closeLocked(notifyState = false)
-      signalSender = sendSignal
-      frameReceiver = onFrame
-      binaryFrameReceiver = onBinaryFrame
-      stateListener = onP2pStateChanged
-      iceDisconnectedListener = onIceDisconnected
-      val attempt = Any()
-      activeAttempt = attempt
-      peerOwner = owner
-      val pc = createPeerConnection(app, owner, attempt, sendSignal, onFrame, onBinaryFrame) ?: return@execute
-      peerConnection = pc
-
-      val ctrlInit = DataChannel.Init().apply { ordered = true }
-      val fileInit = DataChannel.Init().apply { ordered = true }
-      attachChannel(pc.createDataChannel("ctrl", ctrlInit), false, owner, attempt, onFrame, onBinaryFrame)
-      attachChannel(pc.createDataChannel("file", fileInit), true, owner, attempt, onFrame, onBinaryFrame)
-
-      val constraints = MediaConstraints().apply {
-        mandatory.add(MediaConstraints.KeyValuePair("IceRestart", "true"))
-      }
-      pc.createOffer(
-        object : SimpleSdpObserver() {
-          override fun onCreateSuccess(sdp: SessionDescription) {
-            executor.execute {
-              if (activeAttempt !== attempt) return@execute
-              val currentPc = peerConnection ?: return@execute
-              currentPc.setLocalDescription(
-                object : SimpleSdpObserver() {
-                  override fun onSetSuccess() {
-                    val payload = JSONObject()
-                      .put("t", "ro")
-                      .put("s", sdp.description)
-                      .toString()
-                    if (activeAttempt === attempt) sendSignal(payload)
-                  }
-                },
-                sdp,
-              )
-            }
-          }
-        },
-        constraints,
-      )
+      startFreshOfferLocked(app, owner, sendSignal, onFrame, onBinaryFrame, onP2pStateChanged, onIceDisconnected)
     }
   }
 
-  fun handleOffer(
+  /**
+   * Performs an in-place WebRTC ICE restart on the active PeerConnection without tearing down
+   * existing DataChannels (keeping in-flight file transfers alive across Wi-Fi <-> 4G switches).
+   * Falls back to a fresh PeerConnection offer if no usable PeerConnection exists.
+   */
+  fun restartIce(
     context: Context,
     owner: Any,
-    sdpText: String,
     sendSignal: (String) -> Unit,
     onFrame: (String) -> Unit,
     onBinaryFrame: (ByteArray) -> Unit = {},
@@ -171,17 +206,166 @@ object RemoteP2PTransport {
   ) {
     val app = context.applicationContext
     executor.execute {
-      closeLocked(notifyState = false)
+      val existingPc = peerConnection
+      val existingAttempt = activeAttempt
+      val canRestartInPlace = existingPc != null &&
+        existingAttempt != null &&
+        peerOwner === owner &&
+        runCatching {
+          existingPc.signalingState() != PeerConnection.SignalingState.CLOSED &&
+            existingPc.iceConnectionState() != PeerConnection.IceConnectionState.CLOSED
+        }.getOrDefault(false)
+
+      if (!canRestartInPlace) {
+        startFreshOfferLocked(app, owner, sendSignal, onFrame, onBinaryFrame, onP2pStateChanged, onIceDisconnected)
+        return@execute
+      }
+
       signalSender = sendSignal
       frameReceiver = onFrame
       binaryFrameReceiver = onBinaryFrame
       stateListener = onP2pStateChanged
       iceDisconnectedListener = onIceDisconnected
-      val attempt = Any()
-      activeAttempt = attempt
-      peerOwner = owner
-      val pc = createPeerConnection(app, owner, attempt, sendSignal, onFrame, onBinaryFrame) ?: return@execute
-      peerConnection = pc
+
+      val constraints = MediaConstraints().apply {
+        mandatory.add(MediaConstraints.KeyValuePair("IceRestart", "true"))
+      }
+      existingPc!!.createOffer(
+        object : SimpleSdpObserver() {
+          override fun onCreateSuccess(sdp: SessionDescription) {
+            executor.execute {
+              if (activeAttempt !== existingAttempt || peerConnection !== existingPc) return@execute
+              existingPc.setLocalDescription(
+                object : SimpleSdpObserver() {
+                  override fun onSetSuccess() {
+                    val payload = JSONObject()
+                      .put("t", "ro")
+                      .put("s", sdp.description)
+                      .put("ice_re", true)
+                      .toString()
+                    if (activeAttempt === existingAttempt) sendSignal(payload)
+                  }
+                },
+                sdp,
+              )
+            }
+          }
+
+          override fun onCreateFailure(error: String?) {
+            super.onCreateFailure(error)
+            executor.execute {
+              if (peerOwner === owner) {
+                startFreshOfferLocked(app, owner, sendSignal, onFrame, onBinaryFrame, onP2pStateChanged, onIceDisconnected)
+              }
+            }
+          }
+        },
+        constraints,
+      )
+    }
+  }
+
+  private fun startFreshOfferLocked(
+    app: Context,
+    owner: Any,
+    sendSignal: (String) -> Unit,
+    onFrame: (String) -> Unit,
+    onBinaryFrame: (ByteArray) -> Unit,
+    onP2pStateChanged: (Boolean) -> Unit,
+    onIceDisconnected: () -> Unit,
+  ) {
+    closeLocked(notifyState = false)
+    signalSender = sendSignal
+    frameReceiver = onFrame
+    binaryFrameReceiver = onBinaryFrame
+    stateListener = onP2pStateChanged
+    iceDisconnectedListener = onIceDisconnected
+    val attempt = Any()
+    activeAttempt = attempt
+    peerOwner = owner
+    val pc = createPeerConnection(app, owner, attempt, sendSignal, onFrame, onBinaryFrame) ?: return
+    peerConnection = pc
+
+    val ctrlInit = DataChannel.Init().apply { ordered = true }
+    val fileInit = DataChannel.Init().apply { ordered = true }
+    attachChannel(pc.createDataChannel("ctrl", ctrlInit), false, owner, attempt, onFrame, onBinaryFrame)
+    attachChannel(pc.createDataChannel("file", fileInit), true, owner, attempt, onFrame, onBinaryFrame)
+
+    val constraints = MediaConstraints().apply {
+      mandatory.add(MediaConstraints.KeyValuePair("IceRestart", "true"))
+    }
+    pc.createOffer(
+      object : SimpleSdpObserver() {
+        override fun onCreateSuccess(sdp: SessionDescription) {
+          executor.execute {
+            if (activeAttempt !== attempt) return@execute
+            val currentPc = peerConnection ?: return@execute
+            currentPc.setLocalDescription(
+              object : SimpleSdpObserver() {
+                override fun onSetSuccess() {
+                  val payload = JSONObject()
+                    .put("t", "ro")
+                    .put("s", sdp.description)
+                    .toString()
+                  if (activeAttempt === attempt) sendSignal(payload)
+                }
+              },
+              sdp,
+            )
+          }
+        }
+      },
+      constraints,
+    )
+  }
+
+  fun handleOffer(
+    context: Context,
+    owner: Any,
+    sdpText: String,
+    isIceRestart: Boolean = false,
+    sendSignal: (String) -> Unit,
+    onFrame: (String) -> Unit,
+    onBinaryFrame: (ByteArray) -> Unit = {},
+    onP2pStateChanged: (Boolean) -> Unit,
+    onIceDisconnected: () -> Unit = {},
+  ) {
+    val app = context.applicationContext
+    executor.execute {
+      val existingPc = peerConnection
+      val existingAttempt = activeAttempt
+      val canAnswerInPlace = isIceRestart &&
+        existingPc != null &&
+        existingAttempt != null &&
+        peerOwner === owner &&
+        runCatching {
+          existingPc.signalingState() != PeerConnection.SignalingState.CLOSED &&
+            existingPc.iceConnectionState() != PeerConnection.IceConnectionState.CLOSED
+        }.getOrDefault(false)
+
+      val attempt: Any
+      val pc: PeerConnection
+      if (canAnswerInPlace) {
+        signalSender = sendSignal
+        frameReceiver = onFrame
+        binaryFrameReceiver = onBinaryFrame
+        stateListener = onP2pStateChanged
+        iceDisconnectedListener = onIceDisconnected
+        attempt = existingAttempt!!
+        pc = existingPc!!
+      } else {
+        closeLocked(notifyState = false)
+        signalSender = sendSignal
+        frameReceiver = onFrame
+        binaryFrameReceiver = onBinaryFrame
+        stateListener = onP2pStateChanged
+        iceDisconnectedListener = onIceDisconnected
+        attempt = Any()
+        activeAttempt = attempt
+        peerOwner = owner
+        pc = createPeerConnection(app, owner, attempt, sendSignal, onFrame, onBinaryFrame) ?: return@execute
+        peerConnection = pc
+      }
 
       val offer = SessionDescription(SessionDescription.Type.OFFER, sdpText)
       pc.setRemoteDescription(
@@ -260,13 +444,7 @@ object RemoteP2PTransport {
 
   fun waitForFileBuffer() {
     val ch = fileChannel ?: return
-    var spins = 0
-    while (fileOpen && ch.state() == DataChannel.State.OPEN &&
-      ch.bufferedAmount() > MAX_FILE_BUFFER_BYTES && spins < 200
-    ) {
-      runCatching { Thread.sleep(5L) }
-      spins++
-    }
+    waitForChannelBuffer(ch) { fileOpen && ch.state() == DataChannel.State.OPEN }
   }
 
   fun close() {
@@ -280,6 +458,7 @@ object RemoteP2PTransport {
     val wasOpen = ctrlOpen
     ctrlOpen = false
     fileOpen = false
+    notifyFileBufferWaiters()
     runCatching { ctrlChannel?.close() }
     runCatching { ctrlChannel?.dispose() }
     ctrlChannel = null
@@ -321,9 +500,11 @@ object RemoteP2PTransport {
     onBinaryFrame: (ByteArray) -> Unit,
   ): PeerConnection? {
     val f = ensureFactory(app) ?: return null
-    val config = PeerConnection.RTCConfiguration(iceServers).apply {
+    val config = PeerConnection.RTCConfiguration(buildIceServers()).apply {
       sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
       continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
+      // ALL lets ICE prefer direct host/srflx (STUN) candidates and only use TURN relay when STUN fails.
+      iceTransportsType = PeerConnection.IceTransportsType.ALL
     }
     return f.createPeerConnection(
       config,
@@ -345,21 +526,36 @@ object RemoteP2PTransport {
 
         override fun onIceConnectionChange(newState: PeerConnection.IceConnectionState) {
           if (activeAttempt !== attempt) return
-          if (newState == PeerConnection.IceConnectionState.FAILED ||
-            newState == PeerConnection.IceConnectionState.DISCONNECTED ||
-            newState == PeerConnection.IceConnectionState.CLOSED
-          ) {
-            val wasOpen = ctrlOpen
-            ctrlOpen = false
-            fileOpen = false
-            if (wasOpen) {
-              stateListener?.invoke(false)
+          when (newState) {
+            PeerConnection.IceConnectionState.CONNECTED,
+            PeerConnection.IceConnectionState.COMPLETED -> {
+              val cOpen = ctrlChannel?.state() == DataChannel.State.OPEN
+              val fOpen = fileChannel?.state() == DataChannel.State.OPEN
+              val prevCtrl = ctrlOpen
+              ctrlOpen = cOpen
+              fileOpen = fOpen
+              if (prevCtrl != cOpen) {
+                stateListener?.invoke(cOpen)
+              }
             }
-            if (newState == PeerConnection.IceConnectionState.FAILED ||
-              newState == PeerConnection.IceConnectionState.DISCONNECTED
-            ) {
+            PeerConnection.IceConnectionState.DISCONNECTED -> {
+              // Transient network glitch: trigger in-place ICE restart without tearing down file channel.
               iceDisconnectedListener?.invoke()
             }
+            PeerConnection.IceConnectionState.FAILED,
+            PeerConnection.IceConnectionState.CLOSED -> {
+              val wasOpen = ctrlOpen
+              ctrlOpen = false
+              fileOpen = false
+              notifyFileBufferWaiters()
+              if (wasOpen) {
+                stateListener?.invoke(false)
+              }
+              if (newState == PeerConnection.IceConnectionState.FAILED) {
+                iceDisconnectedListener?.invoke()
+              }
+            }
+            else -> {}
           }
         }
 
@@ -392,13 +588,19 @@ object RemoteP2PTransport {
     }
     dc.registerObserver(
       object : DataChannel.Observer {
-        override fun onBufferedAmountChange(previousAmount: Long) {}
+        override fun onBufferedAmountChange(previousAmount: Long) {
+          if (!isFile || activeAttempt !== attempt || fileChannel !== dc) return
+          if (runCatching { dc.bufferedAmount() <= LOW_FILE_BUFFER_BYTES }.getOrDefault(true)) {
+            notifyFileBufferWaiters()
+          }
+        }
 
         override fun onStateChange() {
           if (activeAttempt !== attempt || (if (isFile) fileChannel else ctrlChannel) !== dc) return
           val open = dc.state() == DataChannel.State.OPEN
           if (isFile) {
             fileOpen = open
+            if (!open) notifyFileBufferWaiters()
           } else {
             val prev = ctrlOpen
             ctrlOpen = open

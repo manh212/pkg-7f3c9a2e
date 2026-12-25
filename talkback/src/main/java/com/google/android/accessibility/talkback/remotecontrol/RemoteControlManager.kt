@@ -605,6 +605,8 @@ object RemoteControlManager {
       }
       "ready" -> {
         val peer = data.optString("peer", "Thiết bị khác")
+        val iceSpecs = RemoteP2PTransport.parseIceServerSpecs(data.optJSONArray("ice"))
+        RemoteP2PTransport.setExtraIceServers(iceSpecs)
         val isHost = state.role == Role.HOST_WAITING || state.role == Role.HOST_CONNECTED || lastIsHost
         val newRole = if (isHost) Role.HOST_CONNECTED else Role.CONTROLLER_CONNECTED
         mainHandler.post {
@@ -638,12 +640,14 @@ object RemoteControlManager {
       }
       "ro" -> {
         val sdp = data.optString("s")
+        val isIceRestart = data.optBoolean("ice_re", false)
         val session = captureFileSession()
         if (sdp.isNotBlank() && session != null && session.socket === sourceSocket) {
           RemoteP2PTransport.handleOffer(
             context = app,
             owner = session,
             sdpText = sdp,
+            isIceRestart = isIceRestart,
             sendSignal = { sig -> if (isCurrentFileSession(session)) sourceSocket.send(sig) },
             onFrame = { frame -> if (isCurrentFileSession(session)) handleIncoming(app, frame, sourceSocket) },
             onBinaryFrame = { bytes ->
@@ -815,7 +819,7 @@ object RemoteControlManager {
           scheduleP2pRestart(app, session, sourceSocket, 300L)
         }
       }
-      "f0", "f1", "f2", "f_cancel" -> {
+      "f0", "f1", "f2", "f_cancel", "f_ack", "f_reset", "f_mkdir" -> {
         synchronized(fileSessionLock) {
           val session = fileSession
           if (session != null && session.socket === sourceSocket && isCurrentFileSessionLocked(session)) {
@@ -1222,11 +1226,34 @@ object RemoteControlManager {
     )
   }
 
+  private fun restartControllerP2pInPlace(app: Context, session: FileSession, sourceSocket: WebSocket) {
+    RemoteP2PTransport.restartIce(
+      context = app,
+      owner = session,
+      sendSignal = { sig -> if (isCurrentFileSession(session)) sourceSocket.send(sig) },
+      onFrame = { frame -> if (isCurrentFileSession(session)) handleIncoming(app, frame, sourceSocket) },
+      onBinaryFrame = { bytes ->
+        synchronized(fileSessionLock) {
+          val s = fileSession
+          if (s != null && s === session && isCurrentFileSessionLocked(s)) {
+            RemoteFileTransfer.handleIncomingBinary(app, bytes)
+          }
+        }
+      },
+      onP2pStateChanged = { direct -> if (isCurrentFileSession(session)) onP2pStateChanged(direct) },
+      onIceDisconnected = {
+        if (isCurrentFileSession(session) && state.role == Role.CONTROLLER_CONNECTED) {
+          scheduleP2pRestart(app, session, sourceSocket, 1500L)
+        }
+      },
+    )
+  }
+
   private fun scheduleP2pRestart(app: Context, session: FileSession, sourceSocket: WebSocket, delayMs: Long) {
     cancelPendingP2pRestart()
     val task = Runnable {
       if (isCurrentFileSession(session) && state.role == Role.CONTROLLER_CONNECTED) {
-        startControllerP2p(app, session, sourceSocket)
+        restartControllerP2pInPlace(app, session, sourceSocket)
       }
     }
     p2pRestartRunnable = task

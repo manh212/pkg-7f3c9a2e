@@ -1,5 +1,6 @@
 package com.google.android.accessibility.talkback.remotecontrol
 
+import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.content.pm.ProviderInfo
 import com.google.android.accessibility.talkback.appstore.PluginHostBridge
@@ -9,6 +10,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -44,6 +46,7 @@ class RemoteControlFileTransferTest {
     RemoteControlManager.remoteVibrationEnabled = true
     RemoteFileTransfer.progressMinBytesForTest = 2L * 1024L * 1024L
     RemoteFileTransfer.progressMilestonesListenerForTest = null
+    RemoteFileTransfer.ackWaitMsForTest = 50L
     RemoteControlManager.setStateForTest(RemoteControlManager.UiState())
   }
 
@@ -320,11 +323,13 @@ class RemoteControlFileTransferTest {
     val chunk = RemoteFileTransfer.encodeBinaryChunk(id, ByteArray(1024) { 42 }, 1024)
     RemoteFileTransfer.handleIncomingBinary(context, chunk)
 
-    val temp = File(context.cacheDir, "remote_recv_$id.tmp")
-    assertTrue("Temp file should exist during transfer", temp.exists())
+    val part = File(downloadDir, ".cancelled.zip.$id.meridian_part")
+    assertTrue("Direct .meridian_part file should exist in Downloads during transfer", part.exists())
+    assertFalse("No cacheDir staging file should be created", File(context.cacheDir, "remote_recv_$id.tmp").exists())
 
     RemoteFileTransfer.handleIncomingFrame(context, "f_cancel", JSONObject().put("t", "f_cancel").put("id", id))
-    assertFalse("Temp file must be deleted on cancel", temp.exists())
+    assertTrue(RemoteFileTransfer.awaitIdleForTest())
+    assertFalse("Partial file must be deleted on cancel", part.exists())
     assertFalse("Cancelled file must not appear in Downloads", File(downloadDir, "cancelled.zip").exists())
   }
 
@@ -385,5 +390,187 @@ class RemoteControlFileTransferTest {
 
     // 4th distinct peer -> never shows again once user has seen it on 3 peers
     assertFalse(RemoteControlManager.shouldShowFileTransferTip(context, "Phone D"))
+  }
+
+  @Test
+  fun multiFingerGestures_classifyDoubleTripleAndDoubleTapHold() {
+    assertEquals(
+      AccessibilityService.GESTURE_2_FINGER_DOUBLE_TAP,
+      RemoteTouchOverlay.classifyMultiFingerTap(2, 2, isHold = false),
+    )
+    assertEquals(
+      AccessibilityService.GESTURE_2_FINGER_TRIPLE_TAP,
+      RemoteTouchOverlay.classifyMultiFingerTap(2, 3, isHold = false),
+    )
+    assertEquals(
+      AccessibilityService.GESTURE_2_FINGER_DOUBLE_TAP_AND_HOLD,
+      RemoteTouchOverlay.classifyMultiFingerTap(2, 2, isHold = true),
+    )
+    assertEquals(
+      AccessibilityService.GESTURE_3_FINGER_DOUBLE_TAP,
+      RemoteTouchOverlay.classifyMultiFingerTap(3, 2, isHold = false),
+    )
+    assertEquals(
+      AccessibilityService.GESTURE_3_FINGER_TRIPLE_TAP,
+      RemoteTouchOverlay.classifyMultiFingerTap(3, 3, isHold = false),
+    )
+    assertEquals(
+      AccessibilityService.GESTURE_3_FINGER_DOUBLE_TAP_AND_HOLD,
+      RemoteTouchOverlay.classifyMultiFingerTap(3, 2, isHold = true),
+    )
+    assertEquals(
+      AccessibilityService.GESTURE_4_FINGER_DOUBLE_TAP,
+      RemoteTouchOverlay.classifyMultiFingerTap(4, 2, isHold = false),
+    )
+    assertEquals(
+      AccessibilityService.GESTURE_4_FINGER_TRIPLE_TAP,
+      RemoteTouchOverlay.classifyMultiFingerTap(4, 3, isHold = false),
+    )
+    assertEquals(
+      AccessibilityService.GESTURE_4_FINGER_DOUBLE_TAP_AND_HOLD,
+      RemoteTouchOverlay.classifyMultiFingerTap(4, 2, isHold = true),
+    )
+  }
+
+  @Test
+  fun parseIceServerSpecs_parsesTurnEphemeralCredentials() {
+    val arr = JSONArray().put(
+      JSONObject()
+        .put("urls", JSONArray().put("turn:turn.example.com:3478?transport=udp").put("turns:turn.example.com:5349?transport=tcp"))
+        .put("username", "1700000000:dev123")
+        .put("credential", "hmacBase64==")
+    )
+    val specs = RemoteP2PTransport.parseIceServerSpecs(arr)
+    assertEquals(1, specs.size)
+    assertEquals(
+      listOf("turn:turn.example.com:3478?transport=udp", "turns:turn.example.com:5349?transport=tcp"),
+      specs[0].urls,
+    )
+    assertEquals("1700000000:dev123", specs[0].username)
+    assertEquals("hmacBase64==", specs[0].credential)
+  }
+
+  @Test
+  fun resumeInterruptedTransfer_skipsVerifiedPrefixAndCompletesWithSha256() {
+    val payload = ByteArray(200 * 1024) { ((it * 17 + 3) and 0xFF).toByte() }
+    val srcFile = File(tempRoot, "resume_me.bin").apply { writeBytes(payload) }
+    val fileKey = RemoteFileTransfer.computeFileKey(srcFile.name, srcFile.length(), srcFile.lastModified())
+
+    // Simulate a previous interrupted transfer that wrote the first 100 KiB directly into Downloads
+    val existingPrefixLen = 100 * 1024
+    val partFile = File(downloadDir, ".${srcFile.name}.$fileKey.meridian_part")
+    partFile.writeBytes(payload.copyOfRange(0, existingPrefixLen))
+
+    RemoteControlManager.setStateForTest(
+      RemoteControlManager.UiState(role = RemoteControlManager.Role.CONTROLLER_CONNECTED, paused = false)
+    )
+    RemoteFileTransfer.ackWaitMsForTest = 500L
+
+    var binaryBytesSent = 0L
+    RemoteControlManager.frameSenderOverrideForTest = { raw ->
+      val json = JSONObject(raw)
+      RemoteFileTransfer.handleIncomingFrame(context, json.getString("t"), json)
+      true
+    }
+    RemoteControlManager.binaryFrameSenderOverrideForTest = { packet ->
+      val decoded = RemoteFileTransfer.decodeBinaryChunk(packet)
+      if (decoded != null) binaryBytesSent += decoded.second.size
+      RemoteFileTransfer.handleIncomingBinary(context, packet)
+      true
+    }
+
+    assertTrue(RemoteFileTransfer.sendFileOrFolderSyncForTest(context, srcFile))
+    assertTrue(RemoteFileTransfer.awaitIdleForTest())
+
+    assertEquals(
+      "Expected sender to transmit only remaining 100 KiB after verified prefix resume",
+      (payload.size - existingPrefixLen).toLong(),
+      binaryBytesSent,
+    )
+    val received = File(downloadDir, "resume_me.bin")
+    assertTrue(received.exists())
+    assertArrayEquals(payload, received.readBytes())
+    assertFalse("Part file should be renamed away after completion", partFile.exists())
+  }
+
+  @Test
+  fun corruptedSha256_isRejectedAndDeleted() {
+    val id = "badsha1"
+    val f0 = JSONObject()
+      .put("t", "f0")
+      .put("id", id)
+      .put("name", "corrupt.bin")
+      .put("dir", false)
+      .put("size", 4L)
+    RemoteFileTransfer.handleIncomingFrame(context, "f0", f0)
+    val chunk = RemoteFileTransfer.encodeBinaryChunk(id, byteArrayOf(1, 2, 3, 4), 4)
+    RemoteFileTransfer.handleIncomingBinary(context, chunk)
+    RemoteFileTransfer.handleIncomingFrame(
+      context,
+      "f2",
+      JSONObject().put("t", "f2").put("id", id).put("sha256", "0000000000000000000000000000000000000000000000000000000000000000"),
+    )
+    assertTrue(RemoteFileTransfer.awaitIdleForTest())
+    assertFalse("Corrupted file must not be saved", File(downloadDir, "corrupt.bin").exists())
+    assertFalse("Corrupted part file must be deleted", File(downloadDir, ".corrupt.bin.$id.meridian_part").exists())
+  }
+
+  @Test
+  fun receiverCancelActiveIncomingTransfer_deletesPartialAndNotifiesSender() {
+    val sentFrames = mutableListOf<String>()
+    RemoteControlManager.setStateForTest(
+      RemoteControlManager.UiState(role = RemoteControlManager.Role.HOST_CONNECTED, paused = false)
+    )
+    RemoteControlManager.frameSenderOverrideForTest = { raw ->
+      sentFrames.add(raw)
+      true
+    }
+    val id = "rcvcanc1"
+    RemoteFileTransfer.handleIncomingFrame(
+      context,
+      "f0",
+      JSONObject().put("t", "f0").put("id", id).put("name", "big.iso").put("size", 500_000L),
+    )
+    RemoteFileTransfer.handleIncomingBinary(context, RemoteFileTransfer.encodeBinaryChunk(id, ByteArray(2048) { 9 }, 2048))
+    assertTrue(RemoteFileTransfer.hasActiveIncomingTransfer())
+
+    assertTrue(RemoteFileTransfer.cancelActiveIncomingTransfer(context))
+    assertTrue(RemoteFileTransfer.awaitIdleForTest())
+    assertFalse(RemoteFileTransfer.hasActiveIncomingTransfer())
+    assertFalse(File(downloadDir, ".big.iso.$id.meridian_part").exists())
+    assertTrue(
+      "Receiver cancel must notify sender with f_cancel",
+      sentFrames.any { JSONObject(it).optString("t") == "f_cancel" && JSONObject(it).optString("id") == id },
+    )
+  }
+
+  @Test
+  fun directFolderTransfer_createsZeroZipInCacheDir() {
+    val folder = File(tempRoot, "NoZipFolder").apply { mkdirs() }
+    File(folder, "a.txt").writeText("alpha")
+    File(folder, "sub").apply { mkdirs() }
+    File(folder, "sub/b.txt").writeText("beta")
+
+    RemoteControlManager.setStateForTest(
+      RemoteControlManager.UiState(role = RemoteControlManager.Role.HOST_CONNECTED, paused = false)
+    )
+    val beforeZips = context.cacheDir.listFiles { f -> f.name.endsWith(".zip") }?.size ?: 0
+    RemoteControlManager.frameSenderOverrideForTest = { raw ->
+      val json = JSONObject(raw)
+      RemoteFileTransfer.handleIncomingFrame(context, json.getString("t"), json)
+      true
+    }
+    RemoteControlManager.binaryFrameSenderOverrideForTest = { packet ->
+      RemoteFileTransfer.handleIncomingBinary(context, packet)
+      true
+    }
+
+    assertTrue(RemoteFileTransfer.sendFileOrFolderSyncForTest(context, folder))
+    assertTrue(RemoteFileTransfer.awaitIdleForTest())
+
+    val afterZips = context.cacheDir.listFiles { f -> f.name.endsWith(".zip") }?.size ?: 0
+    assertEquals("Direct folder transfer must not create zip files in cacheDir", beforeZips, afterZips)
+    assertEquals("alpha", File(downloadDir, "NoZipFolder/a.txt").readText())
+    assertEquals("beta", File(downloadDir, "NoZipFolder/sub/b.txt").readText())
   }
 }
