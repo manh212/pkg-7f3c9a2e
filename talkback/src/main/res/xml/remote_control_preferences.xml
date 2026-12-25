@@ -7,29 +7,24 @@
 
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
       android:key="pref_remote_control_connect"
-      android:title="@string/remote_control_connect_title"
-      android:summary="@string/remote_control_connect_summary" />
+      android:title="@string/remote_control_connect_title" />
 
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
       android:key="pref_remote_control_host"
-      android:title="@string/remote_control_host_title"
-      android:summary="@string/remote_control_host_summary" />
+      android:title="@string/remote_control_host_title" />
 
   <SwitchPreference
       android:defaultValue="true"
       android:key="pref_remote_control_host_speak"
-      android:title="@string/remote_control_host_speak_title"
-      android:summary="@string/remote_control_host_speak_summary" />
+      android:title="@string/remote_control_host_speak_title" />
 
   <SwitchPreference
       android:defaultValue="true"
       android:key="pref_remote_control_keep_screen_on"
-      android:title="@string/remote_control_keep_screen_on_title"
-      android:summary="@string/remote_control_keep_screen_on_summary" />
+      android:title="@string/remote_control_keep_screen_on_title" />
 
   <SwitchPreference
       android:defaultValue="false"
       android:key="pref_remote_control_auto_same_account"
-      android:title="@string/remote_control_auto_same_account_title"
-      android:summary="@string/remote_control_auto_same_account_summary" />
+      android:title="@string/remote_control_auto_same_account_title" />
 </PreferenceScreen>

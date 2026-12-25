@@ -31,7 +31,6 @@ open class RemoteControlFragment : TalkbackBaseFragment(R.xml.remote_control_pre
     findPreference<Preference>("pref_remote_control_connect")?.setOnPreferenceClickListener {
       showCodeDialog(
         title = getString(R.string.remote_control_connect_title),
-        hint = "Nhập mã 6 số của thiết bị kia",
         prefill = "",
         positiveLabel = "Kết nối",
       ) { code ->
@@ -44,9 +43,8 @@ open class RemoteControlFragment : TalkbackBaseFragment(R.xml.remote_control_pre
       val saved = RemoteControlManager.getSavedHostCode(requireContext())
       showCodeDialog(
         title = getString(R.string.remote_control_host_title),
-        hint = "Tự đặt mã 6 số (sẽ được ghi nhớ)",
         prefill = saved,
-        positiveLabel = "Bắt đầu chờ kết nối",
+        positiveLabel = "Bắt đầu",
       ) { code ->
         RemoteControlManager.startHost(requireContext(), code)
       }
@@ -68,16 +66,11 @@ open class RemoteControlFragment : TalkbackBaseFragment(R.xml.remote_control_pre
 
   private fun updateStatusUi(st: RemoteControlManager.UiState) {
     val pref = statusPref ?: return
-    pref.summary = if (st.role != RemoteControlManager.Role.IDLE) {
-      "${st.statusText} — Chạm để ngắt kết nối"
-    } else {
-      st.statusText
-    }
+    pref.summary = st.statusText
   }
 
   private fun showCodeDialog(
     title: String,
-    hint: String,
     prefill: String,
     positiveLabel: String,
     onSubmit: (String) -> Unit,
@@ -86,7 +79,6 @@ open class RemoteControlFragment : TalkbackBaseFragment(R.xml.remote_control_pre
     val input = EditText(ctx).apply {
       inputType = InputType.TYPE_CLASS_NUMBER
       filters = arrayOf(InputFilter.LengthFilter(6))
-      setHint(hint)
       if (prefill.isNotEmpty()) {
         setText(prefill)
         setSelection(prefill.length)

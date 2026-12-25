@@ -593,11 +593,7 @@ object RemoteControlManager {
             )
           )
           playTone(ToneGenerator.TONE_PROP_ACK, 140)
-          val msg = if (isHost) {
-            "Đã kết nối cho phép $peer điều khiển thiết bị này. Nhấn giảm âm lượng để tạm dừng, tăng âm lượng để ngắt."
-          } else {
-            "Đã kết nối điều khiển $peer. Chạm hoặc vuốt để điều khiển như máy của bạn. Nhấn giảm âm lượng để dùng máy mình, tăng âm lượng để ngắt."
-          }
+          val msg = "Đã kết nối. Nhấn phím giảm âm lượng để tạm dừng, nhấn phím tăng âm lượng để dừng hẳn."
           speakLocal(msg, interrupt = true)
           if (!isHost) {
             RemoteP2PTransport.startOffer(
@@ -1006,6 +1002,10 @@ object RemoteControlManager {
   }
 
   fun speakLocal(text: String, interrupt: Boolean) {
+    if (Looper.myLooper() != Looper.getMainLooper()) {
+      mainHandler.post { speakLocal(text, interrupt) }
+      return
+    }
     val service = TalkBackService.getInstance() ?: return
     val sc = runCatching { service.speechController }.getOrNull() ?: return
     val opts = SpeechController.SpeakOptions.create()

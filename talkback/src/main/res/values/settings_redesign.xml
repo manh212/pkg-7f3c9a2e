@@ -207,12 +207,12 @@ Bạn có muốn thử tải lại các mục lỗi không?</string>
 Bạn có muốn tải lại ngay không? Nên dùng Wi-Fi.</string>
   <string name="backup_reinstall_local_models_yes" translatable="false">Tải ngay</string>
   <string name="backup_reinstall_local_models_started" translatable="false">Đã bắt đầu tải %1$d mô hình AI ngoại tuyến trong nền</string>
-  <string name="title_pref_remote_control" translatable="false">Điều khiển từ xa</string>
+  <string name="title_pref_remote_control" translatable="false">Điều khiển thiết bị</string>
   <string name="remote_control_status_title" translatable="false">Trạng thái kết nối</string>
   <string name="remote_control_status_idle" translatable="false">Chưa kết nối</string>
-  <string name="remote_control_connect_title" translatable="false">Điều khiển thiết bị khác</string>
+  <string name="remote_control_connect_title" translatable="false">Bắt đầu điều khiển máy khác</string>
   <string name="remote_control_connect_summary" translatable="false">Nhập mã 6 số để điều khiển điện thoại khác như máy của mình.</string>
-  <string name="remote_control_host_title" translatable="false">Cho phép điều khiển thiết bị này</string>
+  <string name="remote_control_host_title" translatable="false">Để máy khác điều khiển điện thoại này</string>
   <string name="remote_control_host_summary" translatable="false">Tự đặt mã 6 số để thiết bị khác kết nối và điều khiển máy này.</string>
   <string name="remote_control_host_speak_title" translatable="false">Phát giọng đọc trên máy này khi đang được điều khiển</string>
   <string name="remote_control_host_speak_summary" translatable="false">Giúp bạn luôn nghe thấy mọi thao tác người kia đang thực hiện trên máy mình.</string>
