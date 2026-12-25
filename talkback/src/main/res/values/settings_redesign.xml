@@ -116,7 +116,7 @@
   <string name="backup_include_personal_comms_no" translatable="false">Không, bỏ qua tin nhắn và danh bạ</string>
   <string name="pref_data_sync_screen_key" translatable="false">pref_data_sync_screen</string>
   <string name="title_pref_data_sync" translatable="false">Đồng bộ dữ liệu</string>
-  <string name="summary_pref_data_sync" translatable="false">Chỉ đồng bộ giữa các thiết bị cùng tài khoản khi có thay đổi mới (chờ 45 giây), không lưu vào bản sao lưu trực tuyến và không hiện thông báo.</string>
+  <string name="summary_pref_data_sync" translatable="false">Tự động đồng bộ dữ liệu giữa các điện thoại đăng nhập chung tài khoản.</string>
   <string name="data_sync_items_category" translatable="false">Mục đồng bộ</string>
   <string name="sync_send_text_to_device_action" translatable="false">Gửi văn bản này đến thiết bị khác</string>
   <string name="sync_send_text_choose_device_title" translatable="false">Chọn thiết bị nhận</string>
