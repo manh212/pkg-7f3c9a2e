@@ -231,7 +231,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
           return null
         }
         if (AssistantRuntimeBridge.available(service) == null) {
-          com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAndInstall(
+          com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.autoInstall(
             service,
             com.google.android.accessibility.talkback.appstore.FeaturePlugins.ASSISTANT,
             "Trợ lý Meridian",
@@ -817,7 +817,7 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     @JvmStatic fun show(service: TalkBackService) {
       if (!com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.isRuntimeReady(service)) {
         val installed = com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.isInstalled(service)
-        com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAndInstall(
+        com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.autoInstall(
           service,
           com.google.android.accessibility.talkback.appstore.FeaturePlugins.ASSISTANT,
           "Trợ lý Meridian",

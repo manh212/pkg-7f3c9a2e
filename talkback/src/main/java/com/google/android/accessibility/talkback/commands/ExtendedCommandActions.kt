@@ -196,7 +196,7 @@ object ExtendedCommandActions {
       if (!mode.isAvailable(context)) {
         val pid = mode.pluginId
         if (pid != null) {
-          com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAndInstall(
+          com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.autoInstall(
             context,
             pid,
             context.getString(mode.label),

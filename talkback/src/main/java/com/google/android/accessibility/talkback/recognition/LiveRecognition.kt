@@ -93,7 +93,7 @@ object LiveRecognition {
       val pid = selected.pluginId
       if (pid != null) {
         val targetMode = selected
-        com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAndInstall(
+        com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.autoInstall(
           context,
           pid,
           context.getString(targetMode.label),

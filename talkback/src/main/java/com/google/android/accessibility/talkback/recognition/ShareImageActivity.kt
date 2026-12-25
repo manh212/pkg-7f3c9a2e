@@ -286,7 +286,7 @@ class ShareImageActivity : ComponentActivity() {
     if (!useViet) {
       val installed = com.google.android.accessibility.talkback.appstore.FeaturePlugins.isOfflineOcrInstalled(this)
       if (!installed || com.google.android.accessibility.talkback.appstore.FeaturePlugins.loadOcr(this) == null) {
-        com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAndInstall(
+        com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.autoInstall(
           this,
           com.google.android.accessibility.talkback.appstore.FeaturePlugins.OCR,
           getString(R.string.optional_offline_ocr),

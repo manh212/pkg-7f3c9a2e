@@ -78,7 +78,7 @@ class TranslateCommand(private val context: Context, private val speaker: Speech
           context,
           com.google.android.accessibility.talkback.appstore.FeaturePlugins.OFFLINE_TRANSLATION,
         )
-        com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAndInstall(
+        com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.autoInstall(
           context,
           com.google.android.accessibility.talkback.appstore.FeaturePlugins.OFFLINE_TRANSLATION,
           "Dịch ngoại tuyến và gói ngôn ngữ",
@@ -95,13 +95,12 @@ class TranslateCommand(private val context: Context, private val speaker: Speech
       models.downloaded { downloaded ->
         val missing = wanted.filter { it !in downloaded }
         if (missing.isNotEmpty()) {
-          com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAction(
-            context,
-            "Tải gói ngôn ngữ Dịch ngoại tuyến",
-            "Gói ngôn ngữ (${names(missing)}) cho Dịch ngoại tuyến chưa được tải về máy. Bạn có muốn tải xuống ngay không?",
-          ) {
-            runTranslate()
-          }
+          android.widget.Toast.makeText(
+            context.applicationContext,
+            "Đang tự động tải gói ngôn ngữ (${names(missing)}) cho Dịch ngoại tuyến...",
+            android.widget.Toast.LENGTH_SHORT,
+          ).show()
+          runTranslate()
         } else {
           runTranslate()
         }
