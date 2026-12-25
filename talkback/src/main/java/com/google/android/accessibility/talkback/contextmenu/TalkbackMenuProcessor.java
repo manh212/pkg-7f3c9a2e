@@ -71,6 +71,8 @@ public class TalkbackMenuProcessor {
 
   private static final String TAG = "TalkbackMenuProcessor";
   private static final String CLIPBOARD_HISTORY_MIGRATED = "pref_context_menu_clipboard_history_migrated";
+  private static final String OFFLINE_ASSISTANT_MENU_MIGRATED =
+      "pref_context_menu_offline_assistant_migrated";
   private int requestedItemId;
 
   /*
@@ -158,6 +160,7 @@ public class TalkbackMenuProcessor {
     // Apply attributes to menu items.
     SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(service);
     migrateClipboardHistoryPreference(prefs);
+    migrateOfflineAssistantMenuPreference(service, prefs);
 
     // Typo suggestions
     addItemOrSubMenuForCurrentNode(
@@ -282,6 +285,8 @@ public class TalkbackMenuProcessor {
 
     setMenuItemDeferredType(menu, R.id.screen_search, DeferredType.ACCESSIBILITY_FOCUS_RECEIVED);
     setSkipRefocusAndWindowAnnounce(menu, R.id.screen_search, true);
+    setMenuItemDeferredType(menu, R.id.voice_commands, DeferredType.WINDOWS_STABLE);
+    setSkipRefocusAndWindowAnnounce(menu, R.id.voice_commands, true);
 
     setMenuItemDeferredType(menu, R.id.read_from_top, DeferredType.WINDOWS_STABLE);
     setSkipRefocusAndWindowAnnounce(menu, R.id.read_from_top, true);
@@ -388,11 +393,6 @@ public class TalkbackMenuProcessor {
     if (!showMenuItem(R.string.pref_show_context_menu_focus_screenshot_key, R.bool.pref_show_context_menu_extra_hidden_default)) {
       menu.removeItem(R.id.take_focus_screenshot_menu);
     }
-    if (!showMenuItem(
-            R.string.pref_show_context_menu_task_assistant_key,
-            R.bool.pref_show_context_menu_extra_default)) {
-      menu.removeItem(R.id.task_assistant_menu);
-    }
     if (!showMenuItem(R.string.pref_show_context_menu_screen_recognition_key, R.bool.pref_show_context_menu_extra_hidden_default)) {
       menu.removeItem(R.id.screen_recognition_menu);
     }
@@ -464,7 +464,6 @@ public class TalkbackMenuProcessor {
       R.id.enable_dimming,
       R.id.disable_dimming
     },
-    {R.string.pref_show_context_menu_voice_commands_setting_key, R.id.voice_commands},
     {R.string.pref_show_context_menu_pause_backtalk_setting_key, R.id.pause_backtalk},
     {R.string.pref_show_context_menu_turn_off_setting_key, R.id.turn_off_sandfly},
     {
@@ -500,7 +499,7 @@ public class TalkbackMenuProcessor {
     {R.string.pref_show_context_menu_copy_more_key, R.id.copy_more_menu},
     {R.string.pref_show_context_menu_copy_full_screen_key, R.id.copy_full_screen_menu},
     {R.string.pref_show_context_menu_focus_screenshot_key, R.id.take_focus_screenshot_menu},
-    {R.string.pref_show_context_menu_task_assistant_key, R.id.task_assistant_menu},
+    {R.string.pref_show_context_menu_voice_commands_setting_key, R.id.voice_commands},
     {R.string.pref_show_context_menu_screen_recognition_key, R.id.screen_recognition_menu},
     {R.string.pref_show_context_menu_read_captcha_key, R.id.read_captcha_menu},
     {R.string.pref_show_context_menu_subtitles_key, R.id.subtitles_menu},
@@ -545,6 +544,40 @@ public class TalkbackMenuProcessor {
       result.add(rankById.containsKey(item.getItemId()) ? ranked.get(next++) : item);
     }
     menu.setItems(result);
+  }
+
+  public static void migrateOfflineAssistantMenuPreference(
+      Context context, SharedPreferences prefs) {
+    if (prefs.getBoolean(OFFLINE_ASSISTANT_MENU_MIGRATED, false)) {
+      return;
+    }
+
+    String retiredKey = context.getString(R.string.pref_show_context_menu_task_assistant_key);
+    String offlineKey = context.getString(R.string.pref_show_context_menu_voice_commands_setting_key);
+    boolean oldAssistantEnabled =
+        prefs.getBoolean(
+            retiredKey,
+            context.getResources().getBoolean(R.bool.pref_show_context_menu_extra_default));
+    boolean oldVoiceEnabled =
+        prefs.getBoolean(
+            offlineKey,
+            context.getResources().getBoolean(R.bool.pref_show_context_menu_voice_commands_default));
+    SharedPreferences.Editor editor =
+        prefs.edit()
+            .putBoolean(offlineKey, oldAssistantEnabled || oldVoiceEnabled)
+            .putBoolean(OFFLINE_ASSISTANT_MENU_MIGRATED, true);
+    List<String> saved = ItemOrder.stored(prefs, ItemOrder.SANDFLY_MENU_KEY);
+    if (saved.contains(retiredKey)) {
+      List<String> migrated = new ArrayList<>(saved);
+      if (oldAssistantEnabled || !migrated.contains(offlineKey)) {
+        migrated.remove(offlineKey);
+        migrated.set(migrated.indexOf(retiredKey), offlineKey);
+      } else {
+        migrated.remove(retiredKey);
+      }
+      editor.putString(ItemOrder.SANDFLY_MENU_KEY, String.join(",", migrated));
+    }
+    editor.apply();
   }
 
   private void migrateClipboardHistoryPreference(SharedPreferences prefs) {
@@ -653,7 +686,7 @@ public class TalkbackMenuProcessor {
         || FormFactorUtils.isAndroidXr()
         || !showMenuItem(
             R.string.pref_show_context_menu_voice_commands_setting_key,
-            R.bool.pref_show_context_menu_voice_commands_default)) {
+            R.bool.pref_show_context_menu_extra_default)) {
       menu.removeItem(R.id.voice_commands);
     }
 
@@ -1040,14 +1073,6 @@ public class TalkbackMenuProcessor {
                 service.getString(R.string.shortcut_value_take_focus_screenshot)));
     addAfterMenuCloses(
         menu,
-        R.id.task_assistant_menu,
-        ORDER_EXTRA_ACTIONS,
-        service.getString(R.string.task_title),
-        node ->
-            service.performCatalogAction(
-                service.getString(R.string.shortcut_value_task_assistant)));
-    addAfterMenuCloses(
-        menu,
         R.id.screen_recognition_menu,
         ORDER_EXTRA_ACTIONS,
         service.getString(R.string.shortcut_screen_recognition),
@@ -1306,7 +1331,10 @@ public class TalkbackMenuProcessor {
     }
     int order = 9000;
     for (String commandValue : pinned) {
-      if (commandValue == null || commandValue.isEmpty()) {
+      if (commandValue == null
+          || commandValue.isEmpty()
+          || commandValue.equals(service.getString(R.string.shortcut_value_voice_commands))
+          || commandValue.equals(service.getString(R.string.shortcut_value_task_assistant))) {
         continue;
       }
       String label =

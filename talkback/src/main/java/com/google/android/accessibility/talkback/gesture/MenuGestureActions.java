@@ -66,7 +66,6 @@ public final class MenuGestureActions {
       new Entry(R.id.copy_more_menu, R.string.menu_gesture_copy_more_menu, "copy_more_menu", R.string.shortcut_value_copy_more),
       new Entry(R.id.copy_full_screen_menu, R.string.menu_gesture_copy_full_screen_menu, "copy_full_screen_menu", R.string.shortcut_value_copy_full_screen),
       new Entry(R.id.take_focus_screenshot_menu, R.string.menu_gesture_take_focus_screenshot_menu, "take_focus_screenshot_menu", R.string.shortcut_value_take_focus_screenshot),
-      new Entry(R.id.task_assistant_menu, R.string.assistant_start_offline, "task_assistant_menu", R.string.shortcut_value_voice_commands),
       new Entry(R.id.screen_recognition_menu, R.string.menu_gesture_screen_recognition_menu, "screen_recognition_menu", R.string.shortcut_value_screen_recognition),
       new Entry(R.id.read_captcha_menu, R.string.shortcut_read_captcha, "read_captcha_menu", R.string.shortcut_value_read_captcha),
       new Entry(R.id.recognize_screen_menu, R.string.menu_gesture_recognize_screen_menu, "recognize_screen_menu", 0),

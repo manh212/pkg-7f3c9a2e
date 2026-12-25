@@ -227,13 +227,6 @@
             android:order="27"
             android:title="@string/shortcut_copy_screen_tree"
             app:singleLineTitle="false"/>
-        <com.google.android.accessibility.material.preference.AccessibilitySuiteCheckBoxPreference
-            android:layout="@layout/listitem_2texts"
-            android:defaultValue="@bool/pref_show_context_menu_voice_commands_default"
-            android:key="@string/pref_show_context_menu_voice_commands_setting_key"
-            android:order="21"
-            android:title="@string/title_show_voice_commands"
-            app:singleLineTitle="false"/>
     </com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory>
     <com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory
         android:key="@string/pref_show_context_menu_others_category_key"
@@ -293,7 +286,7 @@
     <com.google.android.accessibility.material.preference.AccessibilitySuiteCheckBoxPreference android:key="@string/pref_show_context_menu_copy_more_key" android:defaultValue="@bool/pref_show_context_menu_extra_hidden_default" android:title="@string/shortcut_copy_more" />
     <com.google.android.accessibility.material.preference.AccessibilitySuiteCheckBoxPreference android:key="@string/pref_show_context_menu_copy_full_screen_key" android:defaultValue="@bool/pref_show_context_menu_extra_hidden_default" android:title="@string/shortcut_copy_full_screen" />
     <com.google.android.accessibility.material.preference.AccessibilitySuiteCheckBoxPreference android:key="@string/pref_show_context_menu_focus_screenshot_key" android:defaultValue="@bool/pref_show_context_menu_extra_hidden_default" android:title="@string/shortcut_take_focus_screenshot" />
-    <com.google.android.accessibility.material.preference.AccessibilitySuiteCheckBoxPreference android:key="@string/pref_show_context_menu_task_assistant_key" android:defaultValue="@bool/pref_show_context_menu_extra_default" android:title="@string/task_title" />
+    <com.google.android.accessibility.material.preference.AccessibilitySuiteCheckBoxPreference android:key="@string/pref_show_context_menu_voice_commands_setting_key" android:defaultValue="@bool/pref_show_context_menu_extra_default" android:title="@string/title_pref_offline_assistant" />
     <com.google.android.accessibility.material.preference.AccessibilitySuiteCheckBoxPreference android:key="@string/pref_show_context_menu_screen_recognition_key" android:defaultValue="@bool/pref_show_context_menu_extra_hidden_default" android:title="@string/shortcut_screen_recognition" />
     <com.google.android.accessibility.material.preference.AccessibilitySuiteCheckBoxPreference android:key="@string/pref_show_context_menu_read_captcha_key" android:defaultValue="@bool/pref_show_context_menu_extra_hidden_default" android:title="@string/shortcut_read_captcha" />
     <com.google.android.accessibility.material.preference.AccessibilitySuiteCheckBoxPreference android:key="@string/pref_show_context_menu_subtitles_key" android:defaultValue="@bool/pref_show_context_menu_extra_hidden_default" android:title="@string/subtitle_toggle" />

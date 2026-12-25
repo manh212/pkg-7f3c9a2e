@@ -59,8 +59,8 @@
       android:title="@string/title_show_screen_search" />
   <item
       android:id="@+id/voice_commands"
-      android:orderInCategory="28"
-      android:title="@string/title_show_voice_commands" />
+      android:orderInCategory="33"
+      android:title="@string/title_pref_offline_assistant" />
   <item
       android:id="@+id/show_keyboard_shortcuts"
       android:orderInCategory="29"

@@ -22,6 +22,7 @@ import android.provider.Settings
 import com.google.android.accessibility.talkback.appstore.MeridianLauncherIntegration
 import com.google.android.accessibility.talkback.appstore.PluginManager
 import com.google.android.accessibility.talkback.R
+import com.google.android.accessibility.talkback.contextmenu.TalkbackMenuProcessor
 import com.google.android.accessibility.talkback.selector.SelectorController.Setting
 import com.google.android.accessibility.talkback.gesture.AppGestures
 import com.google.android.accessibility.talkback.gesture.BackTapCommands
@@ -178,7 +179,7 @@ object UnifiedCommandBindings {
       BuiltinMenuMapping(
         R.string.shortcut_value_voice_commands,
         R.string.pref_show_context_menu_voice_commands_setting_key,
-        R.bool.pref_show_context_menu_voice_commands_default,
+        R.bool.pref_show_context_menu_extra_default,
       ),
       BuiltinMenuMapping(
         R.string.shortcut_value_clipboard_history,
@@ -560,6 +561,9 @@ object UnifiedCommandBindings {
   }
 
   fun isInMeridianMenu(context: Context, prefs: SharedPreferences, commandValue: String): Boolean {
+    if (commandValue == context.getString(R.string.shortcut_value_voice_commands)) {
+      TalkbackMenuProcessor.migrateOfflineAssistantMenuPreference(context, prefs)
+    }
     val builtin = findBuiltinMenuMapping(context, commandValue)
     if (builtin != null) {
       return prefs.getBoolean(
@@ -576,6 +580,9 @@ object UnifiedCommandBindings {
     commandValue: String,
     enabled: Boolean,
   ) {
+    if (commandValue == context.getString(R.string.shortcut_value_voice_commands)) {
+      TalkbackMenuProcessor.migrateOfflineAssistantMenuPreference(context, prefs)
+    }
     val builtin = findBuiltinMenuMapping(context, commandValue)
     if (builtin != null) {
       prefs.edit().putBoolean(context.getString(builtin.menuPrefKeyRes), enabled).apply()

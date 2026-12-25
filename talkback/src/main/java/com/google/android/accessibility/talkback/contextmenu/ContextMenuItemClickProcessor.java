@@ -28,7 +28,6 @@ import static com.google.android.accessibility.talkback.Feedback.Speech.Action.S
 import static com.google.android.accessibility.talkback.Feedback.Speech.Action.SPELL_SAVED;
 import static com.google.android.accessibility.talkback.Feedback.Speech.Action.TRANSLATE_SAVED;
 import static com.google.android.accessibility.talkback.Feedback.UniversalSearch.Action.TOGGLE_SEARCH;
-import static com.google.android.accessibility.talkback.Feedback.VoiceRecognition.Action.START_LISTENING;
 import static com.google.android.accessibility.talkback.analytics.TalkBackAnalytics.TYPE_CONTEXT_MENU;
 import static com.google.android.accessibility.utils.Performance.EVENT_ID_UNTRACKED;
 import static com.google.android.accessibility.utils.preference.PreferencesActivity.FRAGMENT_NAME;
@@ -204,20 +203,7 @@ public class ContextMenuItemClickProcessor {
     } else if (itemId == R.id.screen_search) {
       pipeline.returnFeedback(eventId, Feedback.universalSearch(TOGGLE_SEARCH));
     } else if (itemId == R.id.voice_commands) {
-      if (!com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.isInstalled(service)) {
-        com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.autoInstall(
-            service,
-            com.google.android.accessibility.talkback.appstore.FeaturePlugins.ASSISTANT,
-            "Trợ lý Meridian",
-            false,
-            () ->
-                pipeline.returnFeedback(
-                    EVENT_ID_UNTRACKED,
-                    Feedback.voiceRecognition(START_LISTENING, /* checkDialog= */ true)));
-      } else {
-        pipeline.returnFeedback(
-            eventId, Feedback.voiceRecognition(START_LISTENING, /* checkDialog= */ true));
-      }
+      service.performCatalogAction(service.getString(R.string.shortcut_value_voice_commands));
     } else if (itemId == R.id.enable_telling_time) {
       onManuallyChangeSetting(R.string.pref_speak_time_key);
       SharedPreferencesUtils.putBooleanPref(

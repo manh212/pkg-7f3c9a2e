@@ -55,6 +55,9 @@ public class ContextMenuFragment extends ItemListFragment {
 
   @Override
   public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
+    Context context = requireContext();
+    TalkbackMenuProcessor.migrateOfflineAssistantMenuPreference(
+        context, SharedPreferencesUtils.getSharedPreferences(context));
     super.onCreatePreferences(savedInstanceState, rootKey);
     addNavigationDetailRow();
     updateNavigationOptions(getPreferenceScreen());
