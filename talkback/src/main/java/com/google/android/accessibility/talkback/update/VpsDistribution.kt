@@ -162,7 +162,7 @@ object VpsDistribution {
     } catch (_: AccountSession.DownloadPermissionDenied) {
       throw AccessDenied()
     }
-    return fetch("$ROOT/update/beta", token, network)
+    return fetch("$ROOT/file/update-beta.json", token, network)
   }
 
   fun catalog(context: Context): JSONObject {

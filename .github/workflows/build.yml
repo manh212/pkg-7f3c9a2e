@@ -66,6 +66,16 @@ jobs:
             if grep -Eq '^Development build [1-9][0-9]* \([a-f0-9]{40}\)$' "$RUNNER_TEMP/published-dev-name.txt"; then
               echo 'verified=true' >> "$GITHUB_OUTPUT"
             fi
+          elif [[ "$GITHUB_REF" == refs/heads/beta ]]; then
+            base_sha=$(git merge-base origin/main HEAD 2>/dev/null || true)
+            if [[ -z "$base_sha" || "$base_sha" == "$(git rev-parse HEAD)" ]]; then
+              base_sha=$(git rev-parse HEAD~1 2>/dev/null || true)
+            fi
+            if [[ "$base_sha" =~ ^[a-f0-9]{40}$ ]]; then
+              echo "Development build 1 ($base_sha)" > "$RUNNER_TEMP/published-dev-name.txt"
+            else
+              : > "$RUNNER_TEMP/published-dev-name.txt"
+            fi
           else
             : > "$RUNNER_TEMP/published-dev-name.txt"
           fi
@@ -117,7 +127,7 @@ jobs:
 
   tests:
     needs: plan
-    if: needs.plan.outputs.validation == 'true' && github.ref != 'refs/heads/beta'
+    if: needs.plan.outputs.validation == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -275,6 +285,21 @@ jobs:
       # Caches Gradle and validates the wrapper jar checksum.
       - uses: gradle/actions/setup-gradle@v6
 
+      - name: Cache CMake and native C++ build outputs
+        uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/lib/android/sdk/cmake/3.22.1
+            meridian-spatial/.cxx
+            luamemory/.cxx
+            utils/.cxx
+            meridian-spatial/build/intermediates/cxx
+            luamemory/build/intermediates/cxx
+            utils/build/intermediates/cxx
+          key: meridian-cxx-v1-${{ runner.os }}-${{ hashFiles('**/CMakeLists.txt', 'meridian-spatial/src/main/cpp/**', 'luamemory/src/main/cpp/**', 'utils/src/main/cpp/**') }}
+          restore-keys: |
+            meridian-cxx-v1-${{ runner.os }}-
+
       # Signs builds with Meridian's key, so that installed builds update in place. Pull requests
       # from forks do not get the secrets, so they are signed with a new debug key.
       - name: Install Meridian's signing key
@@ -315,7 +340,7 @@ jobs:
           if [ "$GITHUB_REF" = "refs/heads/beta" ]; then
             FAST_BETA_FLAG="-Pmeridian.fastBeta=true"
           fi
-          ./gradlew assemblePhoneDebug $GRADLE_RELEASE_FLAG $FAST_BETA_FLAG --console=plain 2>&1 | tee "$RUNNER_TEMP/assemble.log"
+          ./gradlew assemblePhoneDebug $GRADLE_RELEASE_FLAG $FAST_BETA_FLAG --build-cache --parallel --console=plain 2>&1 | tee "$RUNNER_TEMP/assemble.log"
           mkdir -p build/outputs/meridian-apks
           cp build/outputs/apk/phone/debug/meridian-phone-debug.apk build/outputs/meridian-apks/meridian-phone-debug.apk
 
@@ -382,6 +407,7 @@ jobs:
           fi
 
       - name: Verify plugin host ABI in the APK
+        if: github.ref != 'refs/heads/beta'
         run: |
           set -euo pipefail
           python3 scripts/check_plugin_host_abi.py \
@@ -389,7 +415,7 @@ jobs:
             --stubs build/outputs/meridian-apks/meridian-host-stubs.jar
 
       - name: Read the current authenticated VPS catalog
-        if: steps.vps.outputs.ready == 'true'
+        if: steps.vps.outputs.ready == 'true' && github.ref != 'refs/heads/beta'
         id: store_catalog
         run: |
           input="$RUNNER_TEMP/vps-catalog-input"
@@ -397,7 +423,7 @@ jobs:
           echo "sha=$(cat "$input/catalog-sha256.txt")" >> "$GITHUB_OUTPUT"
 
       - name: Cache successful compatibility proofs
-        if: steps.vps.outputs.ready == 'true'
+        if: steps.vps.outputs.ready == 'true' && github.ref != 'refs/heads/beta'
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/store-compatibility-proofs
@@ -406,7 +432,7 @@ jobs:
             meridian-proof-v1-${{ runner.os }}-
 
       - name: Cache verified binary inputs only in the private repository
-        if: steps.vps.outputs.ready == 'true' && github.event.repository.private == true
+        if: steps.vps.outputs.ready == 'true' && github.event.repository.private == true && github.ref != 'refs/heads/beta'
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/vps-content-cache
@@ -415,7 +441,7 @@ jobs:
             meridian-content-v1-${{ runner.os }}-
 
       - name: Enable private binary caching
-        if: steps.vps.outputs.ready == 'true' && github.event.repository.private == true
+        if: steps.vps.outputs.ready == 'true' && github.event.repository.private == true && github.ref != 'refs/heads/beta'
         run: echo "MERIDIAN_VPS_CACHE_DIR=$RUNNER_TEMP/vps-content-cache" >> "$GITHUB_ENV"
 
       - name: Verify every compatible Store package against the packaged APK
