@@ -8,6 +8,9 @@
         <exclude domain="sharedpref" path="meridian_launcher.xml" />
         <exclude domain="sharedpref" path="meridian_launcher_runtime.xml" />
         <exclude domain="sharedpref" path="meridian_command_shortcuts.xml" />
+        <exclude domain="sharedpref" path="meridian.vps.account.xml" />
+        <exclude domain="sharedpref" path="meridian.role.notifications.xml" />
+        <exclude domain="sharedpref" path="meridian.plugin.vault.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="vnspeak_voice.xml" />
@@ -17,5 +20,8 @@
         <exclude domain="sharedpref" path="meridian_launcher.xml" />
         <exclude domain="sharedpref" path="meridian_launcher_runtime.xml" />
         <exclude domain="sharedpref" path="meridian_command_shortcuts.xml" />
+        <exclude domain="sharedpref" path="meridian.vps.account.xml" />
+        <exclude domain="sharedpref" path="meridian.role.notifications.xml" />
+        <exclude domain="sharedpref" path="meridian.plugin.vault.xml" />
     </device-transfer>
 </data-extraction-rules>

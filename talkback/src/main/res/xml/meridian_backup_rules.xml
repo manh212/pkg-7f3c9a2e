@@ -7,4 +7,7 @@
     <exclude domain="sharedpref" path="meridian_launcher.xml" />
     <exclude domain="sharedpref" path="meridian_launcher_runtime.xml" />
     <exclude domain="sharedpref" path="meridian_command_shortcuts.xml" />
+    <exclude domain="sharedpref" path="meridian.vps.account.xml" />
+    <exclude domain="sharedpref" path="meridian.role.notifications.xml" />
+    <exclude domain="sharedpref" path="meridian.plugin.vault.xml" />
 </full-backup-content>

@@ -588,9 +588,6 @@
         <uses-native-library android:name="libvndksupport.so" android:required="false" />
         <uses-native-library android:name="libOpenCL.so" android:required="false" />
 
-        <!-- Allows local profiling on release builds -->
-        <profileable android:shell="true" />
-
         <service
             android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
             android:enabled="false"
@@ -988,7 +985,7 @@
         <provider
             android:name="com.google.android.accessibility.talkback.labeling.LabelProvider"
             android:authorities="${applicationId}.providers.LabelProvider"
-            android:exported="true"
+            android:exported="false"
             android:directBootAware="true" />
 
         <provider

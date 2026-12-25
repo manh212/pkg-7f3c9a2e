@@ -45,9 +45,17 @@ public final class PluginBootReceiver extends BroadcastReceiver {
     }
   }
 
+  private static boolean isAllowedAction(String action) {
+    return Intent.ACTION_BOOT_COMPLETED.equals(action)
+        || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)
+        || "android.intent.action.QUICKBOOT_POWERON".equals(action)
+        || Intent.ACTION_TIME_CHANGED.equals(action)
+        || Intent.ACTION_TIMEZONE_CHANGED.equals(action);
+  }
+
   @Override
   public void onReceive(Context context, Intent intent) {
-    if (context == null || intent == null) return;
+    if (context == null || intent == null || !isAllowedAction(intent.getAction())) return;
     Context app = context.getApplicationContext();
     if (!UserManagerCompat.isUserUnlocked(app)) return;
     SharedPreferences prefs;

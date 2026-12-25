@@ -61,6 +61,9 @@ internal object CasioPackage {
   }.getOrNull()
 
   fun load(context: Context, expected: Revision): Class<out PluginAppHost>? {
+    if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.allowsPlugin(context, ID, null)) {
+      return null
+    }
     val current = slot(context) ?: return null
     if (current.revision != expected) return null
     val bytes = verifiedBytes(current.dex, expected.sha256) ?: return null

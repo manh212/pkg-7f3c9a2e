@@ -8,6 +8,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.provider.Settings;
+import com.google.android.accessibility.luamemory.LuaMemory;
 import com.google.android.accessibility.talkback.update.VpsDistribution;
 import io.meridian.licensing.VpsConnection;
 import io.meridian.licensing.VpsStore;
@@ -17,6 +18,7 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.Locale;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ExecutorService;
@@ -45,6 +47,7 @@ public final class AccountSession {
   private static final String KEY_VERIFIED_ELAPSED = "plugin_verified_elapsed";
   private static final String KEY_VERIFIED_BOOT = "plugin_verified_boot";
   private static final String KEY_HIGH_WATER_WALL = "plugin_high_water_wall";
+  private static final String KEY_LEASE_MAC = "plugin_lease_mac";
   private static final String SYNC_FILE = "meridian_vps_session_sync.json";
   private static final long SYNC_RECHECK_MS = 1000L;
   private static final Object SYNC_LOCK = new Object();
@@ -52,6 +55,57 @@ public final class AccountSession {
   private static volatile long cachedSyncLength = -1L;
   private static volatile long lastSyncReadElapsed = -SYNC_RECHECK_MS;
   private static volatile SyncSnapshot cachedSync;
+
+  private static String computeSnapshotMac(
+      String device,
+      String mode,
+      long expiresAtMs,
+      boolean bound,
+      String verifiedEnts,
+      long verifiedAt,
+      long verifiedElapsedMs,
+      long highWaterWallMs,
+      int bootCount) {
+    if (!LuaMemory.INSTANCE.isAvailable()) return "";
+    try {
+      String canonical =
+          (device == null ? "" : device)
+              + "|" + (mode == null ? "none" : mode)
+              + "|" + expiresAtMs
+              + "|" + (bound ? "1" : "0")
+              + "|" + (verifiedEnts == null ? "*" : verifiedEnts);
+      byte[] hash = MessageDigest.getInstance("SHA-256").digest(canonical.getBytes(StandardCharsets.UTF_8));
+      StringBuilder hex = new StringBuilder(64);
+      for (byte b : hash) {
+        hex.append(String.format(Locale.ROOT, "%02x", b));
+      }
+      return LuaMemory.computeLeaseMac(hex.toString(), verifiedAt, verifiedElapsedMs, highWaterWallMs, bootCount);
+    } catch (Exception ignored) {
+      return "";
+    }
+  }
+
+  private static boolean verifySnapshotMac(
+      String storedMac,
+      String device,
+      String mode,
+      long expiresAtMs,
+      boolean bound,
+      String verifiedEnts,
+      long verifiedAt,
+      long verifiedElapsedMs,
+      long highWaterWallMs,
+      int bootCount) {
+    if (!LuaMemory.INSTANCE.isAvailable()) return true;
+    if (storedMac == null || storedMac.length() != 64) return false;
+    String expected = computeSnapshotMac(
+        device, mode, expiresAtMs, bound, verifiedEnts,
+        verifiedAt, verifiedElapsedMs, highWaterWallMs, bootCount);
+    if (expected.length() != 64) return false;
+    return MessageDigest.isEqual(
+        storedMac.getBytes(StandardCharsets.UTF_8),
+        expected.getBytes(StandardCharsets.UTF_8));
+  }
 
   private static final class SyncSnapshot {
     final String device;
@@ -64,6 +118,7 @@ public final class AccountSession {
     final long verifiedElapsedMs;
     final int bootCount;
     final long highWaterWallMs;
+    final String leaseMac;
 
     SyncSnapshot(
         String device,
@@ -75,7 +130,8 @@ public final class AccountSession {
         long expiresAtMs,
         long verifiedElapsedMs,
         int bootCount,
-        long highWaterWallMs) {
+        long highWaterWallMs,
+        String leaseMac) {
       this.device = device == null ? "" : device;
       this.username = username == null ? "" : username;
       this.mode = mode == null ? "none" : mode;
@@ -86,6 +142,7 @@ public final class AccountSession {
       this.verifiedElapsedMs = verifiedElapsedMs;
       this.bootCount = bootCount;
       this.highWaterWallMs = highWaterWallMs;
+      this.leaseMac = leaseMac == null ? "" : leaseMac;
     }
   }
 
@@ -137,6 +194,9 @@ public final class AccountSession {
       try {
         long prevHigh = cachedSync != null ? cachedSync.highWaterWallMs : prefs(target).getLong(KEY_HIGH_WATER_WALL, 0L);
         long monotonicHigh = Math.max(prevHigh, Math.max(highWaterWallMs, verifiedAt));
+        String leaseMac = verifiedAt > 0L
+            ? computeSnapshotMac(device, mode, expiresAtMs, bound, verifiedEnts, verifiedAt, verifiedElapsedMs, monotonicHigh, bootCount)
+            : "";
         File dest = syncFile(target);
         File parent = dest.getParentFile();
         if (parent != null && !parent.exists()) parent.mkdirs();
@@ -151,6 +211,7 @@ public final class AccountSession {
         obj.put("verified_elapsed_ms", verifiedElapsedMs);
         obj.put("boot_count", bootCount);
         obj.put("high_water_wall_ms", monotonicHigh);
+        if (!leaseMac.isEmpty()) obj.put("lease_mac", leaseMac);
         obj.put("rev", System.nanoTime());
         byte[] bytes = obj.toString().getBytes(StandardCharsets.UTF_8);
         tmp = new File(parent, SYNC_FILE + "." + android.os.Process.myPid() + "." + System.nanoTime() + ".tmp");
@@ -171,7 +232,7 @@ public final class AccountSession {
         }
         cachedSync = new SyncSnapshot(
             device, username, mode, bound, verifiedAt, verifiedEnts,
-            expiresAtMs, verifiedElapsedMs, bootCount, monotonicHigh);
+            expiresAtMs, verifiedElapsedMs, bootCount, monotonicHigh, leaseMac);
         cachedSyncMtime = dest.lastModified();
         cachedSyncLength = dest.length();
         lastSyncReadElapsed = SystemClock.elapsedRealtime();
@@ -235,7 +296,8 @@ public final class AccountSession {
             obj.optLong("expires_at_ms", -1L),
             obj.optLong("verified_elapsed_ms", -1L),
             obj.optInt("boot_count", -1),
-            obj.optLong("high_water_wall_ms", 0L));
+            obj.optLong("high_water_wall_ms", 0L),
+            obj.optString("lease_mac", ""));
         SyncSnapshot prev = cachedSync;
         cachedSync = next;
         cachedSyncMtime = mtime;
@@ -341,6 +403,9 @@ public final class AccountSession {
     long verifiedElapsedMs;
     int savedBoot;
     long highWaterWallMs;
+    String macDevice;
+    long macHighWater;
+    String storedMac;
     if (snap != null) {
       mode = snap.mode;
       bound = snap.bound;
@@ -349,7 +414,10 @@ public final class AccountSession {
       expiresAtMs = snap.expiresAtMs;
       verifiedElapsedMs = snap.verifiedElapsedMs;
       savedBoot = snap.bootCount;
+      macHighWater = snap.highWaterWallMs;
       highWaterWallMs = Math.max(snap.highWaterWallMs, p.getLong(KEY_HIGH_WATER_WALL, 0L));
+      macDevice = snap.device;
+      storedMac = snap.leaseMac;
     } else {
       mode = p.getString("last_mode", "none");
       bound = p.getBoolean("bound", false);
@@ -359,7 +427,16 @@ public final class AccountSession {
       expiresAtMs = savedExpSec > 0L ? savedExpSec * 1000L : -1L;
       verifiedElapsedMs = p.getLong(KEY_VERIFIED_ELAPSED, -1L);
       savedBoot = p.getInt(KEY_VERIFIED_BOOT, -1);
-      highWaterWallMs = p.getLong(KEY_HIGH_WATER_WALL, 0L);
+      macHighWater = p.getLong(KEY_HIGH_WATER_WALL, 0L);
+      highWaterWallMs = macHighWater;
+      macDevice = p.getString("device", "");
+      storedMac = p.getString(KEY_LEASE_MAC, "");
+    }
+
+    if (!active() && verifiedAt > 0L && !verifySnapshotMac(
+        storedMac, macDevice, mode, expiresAtMs, bound, raw,
+        verifiedAt, verifiedElapsedMs, macHighWater, savedBoot)) {
+      return false;
     }
 
     boolean isPermanent = "paid".equals(mode) && expiresAtMs <= 0L;
@@ -400,6 +477,7 @@ public final class AccountSession {
         prefs(target).edit()
             .remove(KEY_VERIFIED_AT)
             .remove(KEY_VERIFIED_ENTS)
+            .remove(KEY_LEASE_MAC)
             .putLong(KEY_HIGH_WATER_WALL, Math.max(highWaterWallMs, effectiveNowMs))
             .apply();
         writeSyncSnapshot(
@@ -441,7 +519,13 @@ public final class AccountSession {
       if (effectiveNowMs > highWaterWallMs + HIGH_WATER_PERSIST_STEP_MS) {
         Context app = context.getApplicationContext();
         Context target = app != null ? app : context;
-        prefs(target).edit().putLong(KEY_HIGH_WATER_WALL, effectiveNowMs).apply();
+        String newMac = computeSnapshotMac(
+            macDevice, mode, expiresAtMs, bound, raw,
+            verifiedAt, verifiedElapsedMs, effectiveNowMs, savedBoot);
+        SharedPreferences.Editor hwEdit = prefs(target).edit()
+            .putLong(KEY_HIGH_WATER_WALL, effectiveNowMs);
+        if (!newMac.isEmpty()) hwEdit.putString(KEY_LEASE_MAC, newMac);
+        hwEdit.apply();
         if (snap != null) {
           writeSyncSnapshot(
               target, snap.device, snap.username, snap.mode, snap.bound, snap.verifiedAt, snap.verifiedEnts,
@@ -592,6 +676,7 @@ public final class AccountSession {
         .remove("last_inactive_reason")
         .remove(KEY_VERIFIED_AT)
         .remove(KEY_VERIFIED_ENTS)
+        .remove(KEY_LEASE_MAC)
         .apply();
     app.getSharedPreferences("meridian.role.notifications", Context.MODE_PRIVATE)
         .edit().clear().apply();
@@ -677,6 +762,9 @@ public final class AccountSession {
           int bootCount = currentBootCount(app);
           long highWater = Math.max(prefs(app).getLong(KEY_HIGH_WATER_WALL, 0L), verifiedNow);
           String joinedEnts = parsedEnts == null ? null : android.text.TextUtils.join(",", parsedEnts);
+          String leaseMac = computeSnapshotMac(
+              assigned, m, expMs, isBound, joinedEnts,
+              verifiedNow, verifiedElapsed, highWater, bootCount);
           SharedPreferences.Editor ve = prefs(app).edit()
               .putLong(KEY_VERIFIED_AT, verifiedNow)
               .putLong(KEY_VERIFIED_ELAPSED, verifiedElapsed)
@@ -684,6 +772,8 @@ public final class AccountSession {
               .putLong(KEY_HIGH_WATER_WALL, highWater);
           if (joinedEnts == null) ve.remove(KEY_VERIFIED_ENTS);
           else ve.putString(KEY_VERIFIED_ENTS, joinedEnts);
+          if (leaseMac.isEmpty()) ve.remove(KEY_LEASE_MAC);
+          else ve.putString(KEY_LEASE_MAC, leaseMac);
           ve.apply();
           if (!refresh || assigned.equals(device(app))) {
             writeSyncSnapshot(
@@ -719,7 +809,8 @@ public final class AccountSession {
               .putString("last_mode", m)
               .putString("last_inactive_reason", reason)
               .remove(KEY_VERIFIED_AT)
-              .remove(KEY_VERIFIED_ENTS);
+              .remove(KEY_VERIFIED_ENTS)
+              .remove(KEY_LEASE_MAC);
           if (expSec == null) le.putLong("last_expires_at", -1L);
           else le.putLong("last_expires_at", expSec);
           le.apply();
@@ -737,11 +828,11 @@ public final class AccountSession {
       } catch (VpsStore.AuthenticationExpired e) {
         lastSubmitNetworkError = false;
         result = action.equals("session") ? "Cần đăng nhập lại." : "Tên đăng nhập hoặc mật khẩu chưa đúng.";
-        if (action.equals("session")) { bearer = null; deadline = 0; entitlements = null; activeDevice = ""; state = result; prefs(app).edit().putBoolean("bound", false).remove(KEY_VERIFIED_AT).remove(KEY_VERIFIED_ENTS).apply(); if (deviceId.equals(device(app))) writeSyncSnapshot(app, deviceId, username(app), "none", false, 0L, null, -1L, -1L, -1, prefs(app).getLong(KEY_HIGH_WATER_WALL, 0L)); PluginLicenseVault.onVerifiedLicenseState(app, false); }
+        if (action.equals("session")) { bearer = null; deadline = 0; entitlements = null; activeDevice = ""; state = result; prefs(app).edit().putBoolean("bound", false).remove(KEY_VERIFIED_AT).remove(KEY_VERIFIED_ENTS).remove(KEY_LEASE_MAC).apply(); if (deviceId.equals(device(app))) writeSyncSnapshot(app, deviceId, username(app), "none", false, 0L, null, -1L, -1L, -1, prefs(app).getLong(KEY_HIGH_WATER_WALL, 0L)); PluginLicenseVault.onVerifiedLicenseState(app, false); }
       } catch (VpsStore.PermissionDenied e) {
         lastSubmitNetworkError = false;
         result = "Tài khoản hoặc thiết bị bị chặn.";
-        if (action.equals("session")) { bearer = null; deadline = 0; entitlements = null; activeDevice = ""; state = result; prefs(app).edit().putBoolean("bound", false).remove(KEY_VERIFIED_AT).remove(KEY_VERIFIED_ENTS).apply(); if (deviceId.equals(device(app))) writeSyncSnapshot(app, deviceId, username(app), "none", false, 0L, null, -1L, -1L, -1, prefs(app).getLong(KEY_HIGH_WATER_WALL, 0L)); PluginLicenseVault.onVerifiedLicenseState(app, false); }
+        if (action.equals("session")) { bearer = null; deadline = 0; entitlements = null; activeDevice = ""; state = result; prefs(app).edit().putBoolean("bound", false).remove(KEY_VERIFIED_AT).remove(KEY_VERIFIED_ENTS).remove(KEY_LEASE_MAC).apply(); if (deviceId.equals(device(app))) writeSyncSnapshot(app, deviceId, username(app), "none", false, 0L, null, -1L, -1L, -1, prefs(app).getLong(KEY_HIGH_WATER_WALL, 0L)); PluginLicenseVault.onVerifiedLicenseState(app, false); }
       } catch (Exception e) {
         lastSubmitNetworkError = true;
         result = e.getClass() == IOException.class && e.getMessage() != null && e.getMessage().startsWith("Máy chủ HTTPS")
