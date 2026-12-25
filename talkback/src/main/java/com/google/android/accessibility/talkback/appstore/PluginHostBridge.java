@@ -1186,17 +1186,36 @@ public final class PluginHostBridge {
     }
   }
 
-  public static boolean isRemoteControlConnected() {
-    return com.google.android.accessibility.talkback.remotecontrol.RemoteControlManager.isConnected();
+  /** Cross-process safe check whether a Remote Control session is currently connected (including paused). */
+  public static boolean isRemoteControlConnected(@NonNull Context context) {
+    return com.google.android.accessibility.talkback.remotecontrol.RemoteControlIpcProvider
+        .queryConnected(context);
   }
 
+  /** Same-process or reflection-fallback check whether Remote Control is connected. */
+  public static boolean isRemoteControlConnected() {
+    if (com.google.android.accessibility.talkback.remotecontrol.RemoteControlManager.isConnected()) {
+      return true;
+    }
+    try {
+      Class<?> at = Class.forName("android.app.ActivityThread");
+      Object app = at.getMethod("currentApplication").invoke(null);
+      if (app instanceof Context) {
+        return isRemoteControlConnected((Context) app);
+      }
+    } catch (Throwable ignored) {
+    }
+    return false;
+  }
+
+  /** Cross-process safe trigger to send a file or folder over the active Remote Control connection. */
   public static boolean sendFileToRemoteDevice(@NonNull Context context, @NonNull File file) {
-    return com.google.android.accessibility.talkback.remotecontrol.RemoteFileTransfer.INSTANCE
-        .sendFileOrFolder(context, file);
+    return com.google.android.accessibility.talkback.remotecontrol.RemoteControlIpcProvider
+        .requestSendFile(context, file);
   }
 
   public static boolean sendPathToRemoteDevice(@NonNull Context context, @NonNull String path) {
-    return com.google.android.accessibility.talkback.remotecontrol.RemoteFileTransfer.INSTANCE
-        .sendFileOrFolder(context, new File(path));
+    if (path == null || path.trim().isEmpty()) return false;
+    return sendFileToRemoteDevice(context, new File(path));
   }
 }

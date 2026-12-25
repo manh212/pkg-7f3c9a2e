@@ -3,3 +3,5 @@
 -keep class com.google.ai.edge.litert.** { *; }
 -keep class com.arthenica.ffmpegkit.** { *; }
 -keepnames class com.aistudio.mediatool.MainActivity
+
+-keep class org.webrtc.** { *; }

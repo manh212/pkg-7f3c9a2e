@@ -1,7 +1,10 @@
 package com.google.android.accessibility.talkback.remotecontrol
 
+import android.content.ContentValues
 import android.content.Context
+import android.os.Build
 import android.os.Environment
+import android.provider.MediaStore
 import android.util.Base64
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
@@ -10,23 +13,34 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import org.json.JSONObject
 
 /**
- * Bidirectional, zero-server-retention file and folder transfer over the active Remote Control
- * WebSocket. Uses 48KB raw chunks (~64KB base64, well below the 128KB frame cap) with tiny pacing
- * yields so remote navigation, touch exploration, and speech stay ultra-responsive.
+ * Bidirectional, zero-server-retention file and folder transfer over Remote Control.
+ *
+ * Uses the dedicated WebRTC P2P "file" DataChannel when open (64 KiB chunks, zero artificial sleep,
+ * backpressure-paced for multi-MB/s speed) and falls back automatically to the VPS WebSocket
+ * (84 KiB chunks, 2ms yield, under the 128 KiB frame cap).
+ *
+ * Saves received files and unzipped folders directly into public Downloads/MeridianRemote
+ * (using direct storage when permitted or MediaStore.Downloads on Android 10+ when scoped),
+ * so the receiving phone NEVER needs Meridian File Manager installed.
  */
 object RemoteFileTransfer {
-  private const val CHUNK_BYTES = 48 * 1024
+  private const val P2P_CHUNK_BYTES = 64 * 1024
+  private const val WS_CHUNK_BYTES = 84 * 1024
   private const val MAX_TRANSFER_BYTES = 100L * 1024L * 1024L // 100 MB safety cap
-  private const val CHUNK_YIELD_MS = 6L
+  private const val WS_CHUNK_YIELD_MS = 2L
 
   private val ioExecutor = Executors.newSingleThreadExecutor()
+
+  @Volatile internal var downloadDirOverrideForTest: File? = null
 
   private class IncomingTransfer(
     val id: String,
@@ -43,22 +57,38 @@ object RemoteFileTransfer {
     if (!RemoteControlManager.isConnected() || !file.exists()) return false
     val app = context.applicationContext
     ioExecutor.execute {
-      try {
-        val isDir = file.isDirectory
-        val payloadFile = if (isDir) zipLocalFolder(app, file) else file
-        try {
-          streamFile(app, payloadFile, file.name, isDir)
-        } finally {
-          if (isDir) runCatching { payloadFile.delete() }
-        }
-      } catch (e: Exception) {
-        RemoteControlManager.speakLocal("Không thể gửi ${file.name}: ${e.message ?: "lỗi đọc tệp"}.", interrupt = true)
-      }
+      sendFileOrFolderInternal(app, file)
     }
     return true
   }
 
-  private fun streamFile(app: Context, payloadFile: File, displayName: String, isDir: Boolean) {
+  internal fun sendFileOrFolderSyncForTest(context: Context, file: File): Boolean {
+    if (!RemoteControlManager.isConnected() || !file.exists()) return false
+    sendFileOrFolderInternal(context.applicationContext ?: context, file)
+    return true
+  }
+
+  internal fun awaitIdleForTest(timeoutMs: Long = 5000L): Boolean {
+    val latch = CountDownLatch(1)
+    ioExecutor.execute { latch.countDown() }
+    return latch.await(timeoutMs, TimeUnit.MILLISECONDS)
+  }
+
+  private fun sendFileOrFolderInternal(app: Context, file: File) {
+    try {
+      val isDir = file.isDirectory
+      val payloadFile = if (isDir) zipLocalFolder(app, file) else file
+      try {
+        streamFile(payloadFile, file.name, isDir)
+      } finally {
+        if (isDir) runCatching { payloadFile.delete() }
+      }
+    } catch (e: Exception) {
+      RemoteControlManager.speakLocal("Không thể gửi ${file.name}: ${e.message ?: "lỗi đọc tệp"}.", interrupt = true)
+    }
+  }
+
+  private fun streamFile(payloadFile: File, displayName: String, isDir: Boolean) {
     val size = payloadFile.length()
     if (size > MAX_TRANSFER_BYTES) {
       RemoteControlManager.speakLocal("Tệp $displayName vượt quá giới hạn 100 MB.", interrupt = true)
@@ -75,12 +105,14 @@ object RemoteFileTransfer {
       .put("dir", isDir)
       .put("size", size)
       .toString()
-    if (!RemoteControlManager.sendRawFrame(startMsg)) {
+    if (!RemoteControlManager.sendFileFrame(startMsg)) {
       RemoteControlManager.speakLocal("Mất kết nối khi bắt đầu gửi $label.", interrupt = true)
       return
     }
 
-    val buf = ByteArray(CHUNK_BYTES)
+    val useP2p = RemoteP2PTransport.isFileOpen()
+    val chunkSize = if (useP2p) P2P_CHUNK_BYTES else WS_CHUNK_BYTES
+    val buf = ByteArray(chunkSize)
     BufferedInputStream(FileInputStream(payloadFile)).use { input ->
       while (true) {
         val n = input.read(buf)
@@ -91,16 +123,21 @@ object RemoteFileTransfer {
           .put("id", id)
           .put("d", b64)
           .toString()
-        if (!RemoteControlManager.sendRawFrame(chunkMsg)) {
+        if (RemoteP2PTransport.isFileOpen()) {
+          RemoteP2PTransport.waitForFileBuffer()
+        }
+        if (!RemoteControlManager.sendFileFrame(chunkMsg)) {
           RemoteControlManager.speakLocal("Đã gián đoạn khi gửi $label.", interrupt = true)
           return
         }
-        Thread.sleep(CHUNK_YIELD_MS)
+        if (!RemoteP2PTransport.isFileOpen()) {
+          Thread.sleep(WS_CHUNK_YIELD_MS)
+        }
       }
     }
 
     val endMsg = JSONObject().put("t", "f2").put("id", id).toString()
-    RemoteControlManager.sendRawFrame(endMsg)
+    RemoteControlManager.sendFileFrame(endMsg)
     RemoteControlManager.speakLocal("Đã gửi xong $label.", interrupt = true)
   }
 
@@ -138,20 +175,8 @@ object RemoteFileTransfer {
           try {
             tr.out.flush()
             tr.out.close()
-            val destRoot = resolveDownloadDir(context)
-            val savedPath = if (tr.isDir) {
-              val targetDir = uniqueFile(destRoot, tr.name)
-              targetDir.mkdirs()
-              unzipSafely(tr.tempFile, targetDir)
-              tr.tempFile.delete()
-              targetDir
-            } else {
-              val targetFile = uniqueFile(destRoot, tr.name)
-              tr.tempFile.copyTo(targetFile, overwrite = true)
-              tr.tempFile.delete()
-              targetFile
-            }
-            val label = if (tr.isDir) "thư mục ${savedPath.name}" else "tệp ${savedPath.name}"
+            val savedName = saveReceivedPayload(context, tr)
+            val label = if (tr.isDir) "thư mục $savedName" else "tệp $savedName"
             RemoteControlManager.speakLocal("Đã nhận xong $label vào thư mục Tải xuống MeridianRemote.", interrupt = true)
           } catch (e: Exception) {
             runCatching { tr.tempFile.delete() }
@@ -159,6 +184,97 @@ object RemoteFileTransfer {
           }
         }
       }
+    }
+  }
+
+  private fun saveReceivedPayload(context: Context, tr: IncomingTransfer): String {
+    val directDir = resolveWritableDownloadDir(context)
+    if (directDir != null) {
+      return if (tr.isDir) {
+        val targetDir = uniqueFile(directDir, tr.name)
+        targetDir.mkdirs()
+        unzipSafely(tr.tempFile, targetDir)
+        tr.tempFile.delete()
+        targetDir.name
+      } else {
+        val targetFile = uniqueFile(directDir, tr.name)
+        tr.tempFile.copyTo(targetFile, overwrite = true)
+        tr.tempFile.delete()
+        targetFile.name
+      }
+    }
+
+    // Android 10+ scoped storage fallback: write straight into public Downloads/MeridianRemote via MediaStore
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+      if (tr.isDir) {
+        val staging = File(context.cacheDir, "remote_unzip_${tr.id}")
+        try {
+          staging.mkdirs()
+          unzipSafely(tr.tempFile, staging)
+          saveDirectoryToMediaStore(context, staging, "${Environment.DIRECTORY_DOWNLOADS}/MeridianRemote/${tr.name}")
+          return tr.name
+        } finally {
+          runCatching { staging.deleteRecursively() }
+          runCatching { tr.tempFile.delete() }
+        }
+      } else {
+        try {
+          saveFileToMediaStore(context, tr.tempFile, "${Environment.DIRECTORY_DOWNLOADS}/MeridianRemote", tr.name)
+          return tr.name
+        } finally {
+          runCatching { tr.tempFile.delete() }
+        }
+      }
+    }
+
+    // Final fallback: app-scoped external Downloads/MeridianRemote
+    val fallback = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir, "MeridianRemote")
+    fallback.mkdirs()
+    return if (tr.isDir) {
+      val targetDir = uniqueFile(fallback, tr.name)
+      targetDir.mkdirs()
+      unzipSafely(tr.tempFile, targetDir)
+      tr.tempFile.delete()
+      targetDir.name
+    } else {
+      val targetFile = uniqueFile(fallback, tr.name)
+      tr.tempFile.copyTo(targetFile, overwrite = true)
+      tr.tempFile.delete()
+      targetFile.name
+    }
+  }
+
+  private fun saveDirectoryToMediaStore(context: Context, dir: File, relBase: String) {
+    val children = dir.listFiles() ?: return
+    for (child in children) {
+      if (child.isDirectory) {
+        saveDirectoryToMediaStore(context, child, "$relBase/${child.name}")
+      } else {
+        saveFileToMediaStore(context, child, relBase, child.name)
+      }
+    }
+  }
+
+  private fun saveFileToMediaStore(context: Context, src: File, relPath: String, displayName: String) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+    val values = ContentValues().apply {
+      put(MediaStore.Downloads.DISPLAY_NAME, displayName)
+      put(MediaStore.Downloads.RELATIVE_PATH, relPath)
+      put(MediaStore.Downloads.IS_PENDING, 1)
+    }
+    val resolver = context.contentResolver
+    val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+      ?: throw IllegalStateException("không tạo được tệp trong Tải xuống")
+    try {
+      resolver.openOutputStream(uri)?.use { out ->
+        FileInputStream(src).use { input -> input.copyTo(out) }
+      } ?: throw IllegalStateException("không ghi được vào Tải xuống")
+      values.clear()
+      values.put(MediaStore.Downloads.IS_PENDING, 0)
+      resolver.update(uri, values, null, null)
+    } catch (e: Exception) {
+      runCatching { resolver.delete(uri, null, null) }
+      throw e
     }
   }
 
@@ -171,16 +287,18 @@ object RemoteFileTransfer {
     }
   }
 
-  private fun resolveDownloadDir(context: Context): File {
+  private fun resolveWritableDownloadDir(context: Context): File? {
+    downloadDirOverrideForTest?.let { override ->
+      override.mkdirs()
+      return override
+    }
     val pub = runCatching {
       File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "MeridianRemote")
     }.getOrNull()
     if (pub != null && (pub.exists() || pub.mkdirs()) && pub.canWrite()) {
       return pub
     }
-    val fallback = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir, "MeridianRemote")
-    fallback.mkdirs()
-    return fallback
+    return null
   }
 
   private fun uniqueFile(dir: File, name: String): File {
@@ -223,7 +341,7 @@ object RemoteFileTransfer {
     return zipFile
   }
 
-  private fun unzipSafely(zipFile: File, targetDir: File) {
+  internal fun unzipSafely(zipFile: File, targetDir: File) {
     val canonicalTarget = targetDir.canonicalPath + File.separator
     ZipInputStream(BufferedInputStream(FileInputStream(zipFile))).use { zis ->
       var entry = zis.nextEntry
@@ -244,5 +362,4 @@ object RemoteFileTransfer {
       }
     }
   }
-
 }

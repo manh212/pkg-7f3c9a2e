@@ -231,16 +231,36 @@ object RemoteControlManager {
     return sendRawGesture(gestureId)
   }
 
+  @Volatile internal var frameSenderOverrideForTest: ((String) -> Boolean)? = null
+
+  internal fun setStateForTest(next: UiState) {
+    state = next
+  }
+
+  fun isDirectP2pActive(): Boolean = RemoteP2PTransport.isCtrlOpen()
+
+  internal fun sendFastFrame(frame: String): Boolean {
+    frameSenderOverrideForTest?.let { return it(frame) }
+    if (RemoteP2PTransport.sendCtrl(frame)) return true
+    return webSocket?.send(frame) == true
+  }
+
+  internal fun sendFileFrame(frame: String): Boolean {
+    frameSenderOverrideForTest?.let { return it(frame) }
+    if (RemoteP2PTransport.sendFile(frame)) return true
+    return webSocket?.send(frame) == true
+  }
+
   fun sendRawGesture(gestureId: Int): Boolean {
     val cur = state
     if (cur.role != Role.CONTROLLER_CONNECTED || cur.paused) return false
-    return webSocket?.send("""{"t":"g","id":$gestureId}""") == true
+    return sendFastFrame("""{"t":"g","id":$gestureId}""")
   }
 
   fun sendActionFallback(action: String): Boolean {
     val cur = state
     if (cur.role != Role.CONTROLLER_CONNECTED || cur.paused) return false
-    return webSocket?.send(JSONObject().put("t", "a").put("k", action).toString()) == true
+    return sendFastFrame(JSONObject().put("t", "a").put("k", action).toString())
   }
 
   fun sendExplore(nx: Float, ny: Float): Boolean {
@@ -248,7 +268,7 @@ object RemoteControlManager {
     if (cur.role != Role.CONTROLLER_CONNECTED || cur.paused) return false
     val xStr = "%.4f".format(java.util.Locale.US, nx)
     val yStr = "%.4f".format(java.util.Locale.US, ny)
-    return webSocket?.send("""{"t":"e","x":$xStr,"y":$yStr}""") == true
+    return sendFastFrame("""{"t":"e","x":$xStr,"y":$yStr}""")
   }
 
   fun sendExploreUp(nx: Float, ny: Float): Boolean {
@@ -256,10 +276,10 @@ object RemoteControlManager {
     if (cur.role != Role.CONTROLLER_CONNECTED || cur.paused) return false
     val xStr = "%.4f".format(java.util.Locale.US, nx)
     val yStr = "%.4f".format(java.util.Locale.US, ny)
-    return webSocket?.send("""{"t":"u","x":$xStr,"y":$yStr}""") == true
+    return sendFastFrame("""{"t":"u","x":$xStr,"y":$yStr}""")
   }
 
-  fun sendRawFrame(frame: String): Boolean = webSocket?.send(frame) == true
+  fun sendRawFrame(frame: String): Boolean = sendFastFrame(frame)
 
   @JvmStatic
   fun onKeyEvent(keyEvent: KeyEvent): Boolean {
@@ -287,7 +307,7 @@ object RemoteControlManager {
               statusText = buildConnectedStatus(cur.role, cur.peerName, nextPaused),
             )
           )
-          webSocket?.send("""{"t":"p","on":$nextPaused}""")
+          sendFastFrame("""{"t":"p","on":$nextPaused}""")
           playTone(if (nextPaused) ToneGenerator.TONE_PROP_BEEP else ToneGenerator.TONE_PROP_ACK, 110)
           val msg = when {
             cur.role == Role.CONTROLLER_CONNECTED && nextPaused ->
@@ -314,7 +334,7 @@ object RemoteControlManager {
         .put("m", keyEvent.metaState)
         .put("u", keyEvent.unicodeChar)
         .toString()
-      webSocket?.send(payload)
+      sendFastFrame(payload)
       return true
     }
     return false
@@ -340,7 +360,7 @@ object RemoteControlManager {
       .put("m", mode)
       .put("v", content)
       .toString()
-    webSocket?.send(payload)
+    sendFastFrame(payload)
     val ctx = appContext ?: return false
     return !isHostSpeakEnabled(ctx)
   }
@@ -353,7 +373,7 @@ object RemoteControlManager {
     val content = text?.toString() ?: return false
     if (content.isEmpty() || !isConnected()) return false
     val payload = JSONObject().put("t", "c").put("v", content).toString()
-    return webSocket?.send(payload) == true
+    return sendFastFrame(payload)
   }
 
   private fun openSocket(app: Context, isHost: Boolean, code: String) {
@@ -440,6 +460,7 @@ object RemoteControlManager {
     val prev = webSocket
     webSocket = null
     runCatching { prev?.cancel() }
+    RemoteP2PTransport.close()
     RemoteTouchOverlay.sync(app, false)
     updateState(state.copy(statusText = "Đang tự động kết nối lại ($reconnectAttempt/$MAX_RECONNECT_ATTEMPTS)…"))
     if (reconnectAttempt == 1) {
@@ -520,6 +541,42 @@ object RemoteControlManager {
             "Đã kết nối điều khiển $peer. Chạm hoặc vuốt để điều khiển như máy của bạn. Nhấn giảm âm lượng để dùng máy mình, tăng âm lượng để ngắt."
           }
           speakLocal(msg, interrupt = true)
+          if (!isHost) {
+            RemoteP2PTransport.startOffer(
+              context = app,
+              sendSignal = { sig -> webSocket?.send(sig) },
+              onFrame = { frame -> handleIncoming(app, frame) },
+              onP2pStateChanged = { direct -> onP2pStateChanged(direct) },
+            )
+          }
+        }
+      }
+      "ro" -> {
+        val sdp = data.optString("s")
+        if (sdp.isNotBlank() && isConnected()) {
+          RemoteP2PTransport.handleOffer(
+            context = app,
+            sdpText = sdp,
+            sendSignal = { sig -> webSocket?.send(sig) },
+            onFrame = { frame -> handleIncoming(app, frame) },
+            onP2pStateChanged = { direct -> onP2pStateChanged(direct) },
+          )
+        }
+      }
+      "ra" -> {
+        val sdp = data.optString("s")
+        if (sdp.isNotBlank() && isConnected()) {
+          RemoteP2PTransport.handleAnswer(sdp)
+        }
+      }
+      "ri" -> {
+        val cand = data.optString("c")
+        if (cand.isNotBlank() && isConnected()) {
+          RemoteP2PTransport.handleIceCandidate(
+            data.optString("m"),
+            data.optInt("i", 0),
+            cand,
+          )
         }
       }
       "g" -> {
@@ -645,14 +702,46 @@ object RemoteControlManager {
     }
   }
 
+  private fun getRealScreenSize(service: TalkBackService): Pair<Int, Int> {
+    val wm = service.getSystemService(Context.WINDOW_SERVICE) as? android.view.WindowManager
+    if (wm != null) {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        val b = wm.currentWindowMetrics.bounds
+        if (b.width() > 0 && b.height() > 0) return Pair(b.width(), b.height())
+      } else {
+        val dm = android.util.DisplayMetrics()
+        @Suppress("DEPRECATION")
+        wm.defaultDisplay?.getRealMetrics(dm)
+        if (dm.widthPixels > 0 && dm.heightPixels > 0) return Pair(dm.widthPixels, dm.heightPixels)
+      }
+    }
+    val dm = service.resources.displayMetrics
+    return Pair(dm.widthPixels.coerceAtLeast(1), dm.heightPixels.coerceAtLeast(1))
+  }
+
+  private fun focusNodeOrAncestor(node: AccessibilityNodeInfo): Boolean {
+    var cur: AccessibilityNodeInfo? = node
+    var depth = 0
+    while (cur != null && depth <= 3) {
+      if (cur.isAccessibilityFocused) {
+        cur.performAction(AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS)
+      }
+      if (cur.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS)) {
+        return true
+      }
+      cur = cur.parent
+      depth++
+    }
+    return false
+  }
+
   private fun handleRemoteExplore(app: Context, nx: Float, ny: Float) {
     val service = TalkBackService.getInstance() ?: return
-    val dm = app.resources.displayMetrics
-    val hx = (nx * dm.widthPixels).toInt().coerceIn(0, dm.widthPixels - 1)
-    val hy = (ny * dm.heightPixels).toInt().coerceIn(0, dm.heightPixels - 1)
+    val (w, h) = getRealScreenSize(service)
+    val hx = (nx * w).toInt().coerceIn(0, w - 1)
+    val hy = (ny * h).toInt().coerceIn(0, h - 1)
 
     val windows = runCatching { service.windows }.getOrNull() ?: return
-    // Search top-most windows first (highest layer first), prioritizing IME keyboard when visible
     val sorted = windows.sortedWith(
       compareByDescending<AccessibilityWindowInfo> { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
         .thenByDescending { it.layer }
@@ -667,13 +756,14 @@ object RemoteControlManager {
       if (hit != null) {
         val b = Rect()
         hit.getBoundsInScreen(b)
-        val sameAsLast = lastExploredBounds == b && lastExploredIsIme == (win.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD)
-        lastExploredIsIme = win.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD
+        val isIme = win.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD
+        val sameAsLast = lastExploredBounds == b && lastExploredIsIme == isIme
+        lastExploredIsIme = isIme
         lastExploredX = hx.toFloat()
         lastExploredY = hy.toFloat()
         lastExploredBounds = b
         if (!sameAsLast) {
-          hit.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS)
+          focusNodeOrAncestor(hit)
         }
         return
       }
@@ -681,18 +771,20 @@ object RemoteControlManager {
   }
 
   private fun handleRemoteExploreUp(app: Context, nx: Float, ny: Float) {
-    if (!lastExploredIsIme) return
+    val wasIme = lastExploredIsIme
+    lastExploredIsIme = false
+    lastExploredBounds = null
+    if (!wasIme) return
     val service = TalkBackService.getInstance() ?: return
-    val dm = app.resources.displayMetrics
-    val hx = (nx * dm.widthPixels).coerceIn(0f, (dm.widthPixels - 1).toFloat())
-    val hy = (ny * dm.heightPixels).coerceIn(0f, (dm.heightPixels - 1).toFloat())
+    val (w, h) = getRealScreenSize(service)
+    val hx = (nx * w).coerceIn(0f, (w - 1).toFloat())
+    val hy = (ny * h).coerceIn(0f, (h - 1).toFloat())
 
     val focused = runCatching { service.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY) }.getOrNull()
     if (focused != null) {
       val clicked = focused.performAction(AccessibilityNodeInfo.ACTION_CLICK)
       if (clicked) return
     }
-    // Fallback: synthetic 20ms tap for custom / banking soft keyboards
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
       val path = Path().apply { moveTo(hx, hy) }
       val stroke = GestureDescription.StrokeDescription(path, 0L, 20L)
@@ -771,6 +863,7 @@ object RemoteControlManager {
     }
     lastExploredIsIme = false
     lastExploredBounds = null
+    RemoteP2PTransport.close()
     RemoteFileTransfer.cancelAllIncoming()
     mainHandler.post {
       dismissApprovalDialog()
@@ -794,12 +887,22 @@ object RemoteControlManager {
     }
   }
 
+  private fun onP2pStateChanged(direct: Boolean) {
+    mainHandler.post {
+      val cur = state
+      if (cur.role == Role.CONTROLLER_CONNECTED || cur.role == Role.HOST_CONNECTED) {
+        updateState(cur.copy(statusText = buildConnectedStatus(cur.role, cur.peerName, cur.paused)))
+      }
+    }
+  }
+
   private fun buildConnectedStatus(role: Role, peer: String, paused: Boolean): String {
+    val link = if (RemoteP2PTransport.isCtrlOpen()) " (P2P trực tiếp)" else " (qua máy chủ)"
     return when {
-      role == Role.CONTROLLER_CONNECTED && paused -> "Tạm dừng (đang dùng máy mình) — kết nối với $peer"
-      role == Role.CONTROLLER_CONNECTED -> "Đang điều khiển $peer"
-      role == Role.HOST_CONNECTED && paused -> "Tạm dừng — $peer đang chờ"
-      role == Role.HOST_CONNECTED -> "$peer đang điều khiển thiết bị này"
+      role == Role.CONTROLLER_CONNECTED && paused -> "Tạm dừng (đang dùng máy mình) — kết nối với $peer$link"
+      role == Role.CONTROLLER_CONNECTED -> "Đang điều khiển $peer$link"
+      role == Role.HOST_CONNECTED && paused -> "Tạm dừng — $peer đang chờ$link"
+      role == Role.HOST_CONNECTED -> "$peer đang điều khiển thiết bị này$link"
       else -> "Chưa kết nối"
     }
   }

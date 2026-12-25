@@ -19,6 +19,7 @@ dependencies {
     implementation libs.androidx.customview
     // WebSockets, for Rambler live transcription.
     implementation libs.okhttp
+    implementation "io.getstream:stream-webrtc-android:1.3.10"
     implementation 'com.google.crypto.tink:tink-android:1.15.0'
     implementation libs.play.services.location
     implementation libs.camera.camera2

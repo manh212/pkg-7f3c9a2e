@@ -678,6 +678,7 @@ public class TalkBackService extends AccessibilityServiceCompat
   private BilingualParallelSpeaker bilingualParallelSpeaker;
   private OtherScreenReaderMonitor otherScreenReaderMonitor;
   private volatile boolean yieldingToOtherScreenReader;
+  private volatile boolean remoteTouchCaptureActive;
   private volatile @Nullable String competingScreenReaderName;
   private int yieldedInputFlags;
   private final StartupUiGate startupUiGate = new StartupUiGate();
@@ -5907,6 +5908,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     if (requestedState
         && (PauseController.isPaused()
             || yieldingToOtherScreenReader
+            || remoteTouchCaptureActive
             || !com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.verifyRuntimeIntegrity(this))) {
       requestedState = false;
     }
@@ -6016,6 +6018,39 @@ public class TalkBackService extends AccessibilityServiceCompat
 
   public boolean isYieldingToOtherScreenReader() {
     return yieldingToOtherScreenReader;
+  }
+
+  public void setRemoteTouchCaptureActive(boolean active) {
+    if (remoteTouchCaptureActive == active) {
+      return;
+    }
+    remoteTouchCaptureActive = active;
+    if (!supportsTouchScreen) {
+      return;
+    }
+    if (active) {
+      requestTouchExploration(false);
+      if (VERSION.SDK_INT >= Build.VERSION_CODES.R && getServiceInfo() != null) {
+        try {
+          android.view.WindowManager wm = getSystemService(android.view.WindowManager.class);
+          if (wm != null) {
+            Region full = new Region(wm.getCurrentWindowMetrics().getBounds());
+            setTouchExplorationPassthroughRegion(Display.DEFAULT_DISPLAY, full);
+            setGestureDetectionPassthroughRegion(Display.DEFAULT_DISPLAY, full);
+          }
+        } catch (Throwable ignored) {
+        }
+      }
+    } else {
+      if (VERSION.SDK_INT >= Build.VERSION_CODES.R && getServiceInfo() != null) {
+        try {
+          setTouchExplorationPassthroughRegion(Display.DEFAULT_DISPLAY, new Region());
+          setGestureDetectionPassthroughRegion(Display.DEFAULT_DISPLAY, new Region());
+        } catch (Throwable ignored) {
+        }
+      }
+      applyTouchExplorationPreference();
+    }
   }
 
   public @Nullable String getCompetingScreenReaderName() {
@@ -6652,6 +6687,8 @@ public class TalkBackService extends AccessibilityServiceCompat
   }
 
   private void releaseTouchHandling() {
+    remoteTouchCaptureActive = false;
+    com.google.android.accessibility.talkback.remotecontrol.RemoteTouchOverlay.INSTANCE.hideNow();
     if (extendedGesturesController != null) {
       extendedGesturesController.stop();
     }
