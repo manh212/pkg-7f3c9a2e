@@ -283,8 +283,6 @@ object UnifiedCommandBindings {
       add("EDGE_GESTURE_NEXT_SENTENCE")
       add("COPY_FOCUSED")
       add("PAUSE_FEEDBACK")
-      add("SELECT_NEXT_SELECTOR_GROUP")
-      add("SELECT_PREVIOUS_SELECTOR_GROUP")
       add("CHECK_SPELLING_ALL")
       add("WRITE_READING_CONTROL")
       add("WRITE_APP_NAME")
