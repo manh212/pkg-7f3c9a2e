@@ -204,8 +204,20 @@ public class ContextMenuItemClickProcessor {
     } else if (itemId == R.id.screen_search) {
       pipeline.returnFeedback(eventId, Feedback.universalSearch(TOGGLE_SEARCH));
     } else if (itemId == R.id.voice_commands) {
-      pipeline.returnFeedback(
-          eventId, Feedback.voiceRecognition(START_LISTENING, /* checkDialog= */ true));
+      if (!com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.isInstalled(service)) {
+        com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.autoInstall(
+            service,
+            com.google.android.accessibility.talkback.appstore.FeaturePlugins.ASSISTANT,
+            "Trợ lý Meridian",
+            false,
+            () ->
+                pipeline.returnFeedback(
+                    EVENT_ID_UNTRACKED,
+                    Feedback.voiceRecognition(START_LISTENING, /* checkDialog= */ true)));
+      } else {
+        pipeline.returnFeedback(
+            eventId, Feedback.voiceRecognition(START_LISTENING, /* checkDialog= */ true));
+      }
     } else if (itemId == R.id.enable_telling_time) {
       onManuallyChangeSetting(R.string.pref_speak_time_key);
       SharedPreferencesUtils.putBooleanPref(

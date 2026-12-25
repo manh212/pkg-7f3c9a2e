@@ -1052,15 +1052,33 @@ public class GestureController {
         com.google.android.accessibility.talkback.feedbackpolicy.ScreenFeedbackManager.onHomeCommand();
       }
     } else if (action.equals(service.getString(R.string.shortcut_value_voice_commands))) {
-      result =
-          pipeline.returnFeedback(
-              eventId,
-              Feedback.voiceRecognition(
-                  START_LISTENING_IF_SCREEN_NOT_LOCKED,
-                  /* checkDialog= */ true,
-                  gestureShortcutMapping.nodeMenuShortcut() != null
-                      ? gestureShortcutMapping.nodeMenuShortcut().toString()
-                      : ""));
+      String nodeMenuShortcut =
+          gestureShortcutMapping.nodeMenuShortcut() != null
+              ? gestureShortcutMapping.nodeMenuShortcut().toString()
+              : "";
+      if (!com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.isInstalled(service)) {
+        com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.autoInstall(
+            service,
+            com.google.android.accessibility.talkback.appstore.FeaturePlugins.ASSISTANT,
+            "Trợ lý Meridian",
+            false,
+            () ->
+                pipeline.returnFeedback(
+                    EVENT_ID_UNTRACKED,
+                    Feedback.voiceRecognition(
+                        START_LISTENING_IF_SCREEN_NOT_LOCKED,
+                        /* checkDialog= */ true,
+                        nodeMenuShortcut)));
+        result = true;
+      } else {
+        result =
+            pipeline.returnFeedback(
+                eventId,
+                Feedback.voiceRecognition(
+                    START_LISTENING_IF_SCREEN_NOT_LOCKED,
+                    /* checkDialog= */ true,
+                    nodeMenuShortcut));
+      }
     } else if (action.equals(service.getString(R.string.shortcut_value_overview))) {
       result =
           pipeline.returnFeedback(
