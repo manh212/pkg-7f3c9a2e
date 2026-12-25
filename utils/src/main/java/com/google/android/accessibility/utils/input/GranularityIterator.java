@@ -372,6 +372,7 @@ public final class GranularityIterator {
     }
 
     private static final int INVALID_INDEX = -1;
+    private static final int MAX_LOCATION_CHUNK_SIZE = 1024;
 
     private LineTextSegmentIterator() {}
 
@@ -386,20 +387,15 @@ public final class GranularityIterator {
       this.node = node;
     }
 
-    /**
-     * {@inheritDoc}
-     *
-     * <p>Returns the range from the current position to the end of the current line. Includes any
-     * trailing newlines or whitespaces.
-     *
-     * <p>If the text location list for the visible text in the node is empty, the returned value is
-     * also {@code null}.
-     */
+    protected boolean includeNewline() {
+      return true;
+    }
+
     @Nullable
     @Override
     public int[] following(int current) {
       CharSequence text = getIteratorText();
-      if (TextUtils.isEmpty(text) || node == null) {
+      if (TextUtils.isEmpty(text)) {
         return null;
       }
 
@@ -412,9 +408,12 @@ public final class GranularityIterator {
       }
 
       List<Rect> visibleTextLocations = new ArrayList<>();
-      int visibleTextIndex = getTextLocationsInNode(node, text, current, visibleTextLocations);
-      if (visibleTextIndex == INVALID_INDEX) {
-        return null;
+      int visibleTextIndex =
+          node == null
+              ? INVALID_INDEX
+              : getTextLocationsInNode(node, text, current, visibleTextLocations);
+      if (!hasReliableTextLocations(visibleTextIndex, visibleTextLocations, textLength)) {
+        return fallbackFollowing(text, current, includeNewline());
       }
 
       Rect nodeScreenBounds = new Rect();
@@ -429,21 +428,11 @@ public final class GranularityIterator {
       return getRange(start, end);
     }
 
-    /**
-     * {@inheritDoc}
-     *
-     * <p>Returns the range from the beginning of the current line to the current position. If the
-     * current position is at the beginning of a line, it returns the previous line. Includes any
-     * trailing newlines or whitespaces.
-     *
-     * <p>If the text location list for the visible text in the node is empty, the returned value is
-     * also {@code null}.
-     */
     @Nullable
     @Override
     public int[] preceding(int current) {
       CharSequence text = getIteratorText();
-      if (TextUtils.isEmpty(text) || node == null) {
+      if (TextUtils.isEmpty(text)) {
         return null;
       }
 
@@ -456,9 +445,12 @@ public final class GranularityIterator {
       }
 
       List<Rect> visibleTextLocations = new ArrayList<>();
-      int visibleTextIndex = getTextLocationsInNode(node, text, current, visibleTextLocations);
-      if (visibleTextIndex == INVALID_INDEX) {
-        return null;
+      int visibleTextIndex =
+          node == null
+              ? INVALID_INDEX
+              : getTextLocationsInNode(node, text, current, visibleTextLocations);
+      if (!hasReliableTextLocations(visibleTextIndex, visibleTextLocations, textLength)) {
+        return fallbackPreceding(text, current, includeNewline());
       }
 
       Rect nodeScreenBounds = new Rect();
@@ -476,36 +468,102 @@ public final class GranularityIterator {
       return getRange(start, end);
     }
 
-    /**
-     * Gets the location of visible characters in the given node.
-     *
-     * @param node the node being queried.
-     * @param text the accessibility text of {@code node}.
-     * @param current the current index of the cursor in {@code} text.
-     * @param visibleTextLocations a list of location for all visible characters
-     * @return the index of the cursor in the visible text location list, or {@link
-     *     LineTextSegmentIterator#INVALID_INDEX} if the visible text location list is empty
-     */
+    private static boolean hasReliableTextLocations(
+        int visibleTextIndex, List<Rect> locations, int textLength) {
+      if (visibleTextIndex == INVALID_INDEX || locations.size() != textLength) {
+        return false;
+      }
+      for (int i = 0; i < locations.size(); i++) {
+        Rect rect = locations.get(i);
+        if (rect != null && rect.bottom > rect.top) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    protected static boolean isNextVisualLine(@Nullable Rect previous, @Nullable Rect current) {
+      if (previous == null || current == null) {
+        return false;
+      }
+      int previousHeight = previous.bottom - previous.top;
+      int currentHeight = current.bottom - current.top;
+      if (previousHeight <= 0 || currentHeight <= 0) {
+        return false;
+      }
+      int threshold = Math.max(1, Math.min(previousHeight, currentHeight) / 2);
+      return current.top >= previous.top + threshold;
+    }
+
+    @Nullable
+    private int[] fallbackFollowing(CharSequence text, int current, boolean includeNewline) {
+      List<int[]> lines = computeFallbackLines(text, includeNewline);
+      for (int i = 0; i < lines.size(); i++) {
+        int[] span = lines.get(i);
+        if (span[1] > current) {
+          int start = Math.max(current, span[0]);
+          if (start < span[1]) {
+            return getRange(start, span[1]);
+          }
+        }
+      }
+      return null;
+    }
+
+    @Nullable
+    private int[] fallbackPreceding(CharSequence text, int current, boolean includeNewline) {
+      List<int[]> lines = computeFallbackLines(text, includeNewline);
+      for (int i = lines.size() - 1; i >= 0; i--) {
+        int[] span = lines.get(i);
+        if (span[0] < current) {
+          int end = Math.min(current, span[1]);
+          if (span[0] < end) {
+            return getRange(span[0], end);
+          }
+        }
+      }
+      return null;
+    }
+
+    private static List<int[]> computeFallbackLines(CharSequence text, boolean includeNewline) {
+      List<int[]> lines = new ArrayList<>();
+      int length = text.length();
+      int pos = 0;
+      while (pos < length) {
+        int nl = pos;
+        while (nl < length && text.charAt(nl) != '\n') {
+          nl++;
+        }
+        int contentEnd = nl;
+        if (contentEnd > pos && text.charAt(contentEnd - 1) == '\r') {
+          contentEnd--;
+        }
+        int nextPos = nl < length ? nl + 1 : length;
+        int spanEnd = includeNewline ? nextPos : contentEnd;
+        if (spanEnd > pos) {
+          lines.add(new int[] {pos, spanEnd});
+        }
+        pos = nextPos;
+      }
+      return lines;
+    }
+
     private static int getTextLocationsInNode(
         AccessibilityNodeInfoCompat node,
         CharSequence text,
         int current,
         List<Rect> visibleTextLocations) {
       int textLength = text.length();
-      // Gets locations of visible characters which are before the cursor.
       if (current > 0) {
         appendTextLocations(
-            visibleTextLocations, node, text, /* fromIndex= */ 0, /* toIndex= */ current);
+            visibleTextLocations, node, text, 0, current);
       }
 
-      // AccessibilityNodeInfoUtils.getTextLocations() only returns location of characters which are
-      // shown on the screen.
       int visibleTextIndex = visibleTextLocations.size();
 
-      // Gets location of visible characters which are after the cursor
       if (current < textLength) {
         appendTextLocations(
-            visibleTextLocations, node, text, /* fromIndex= */ current, /* toIndex= */ textLength);
+            visibleTextLocations, node, text, current, textLength);
       }
 
       if (visibleTextLocations.isEmpty()) {
@@ -521,12 +579,20 @@ public final class GranularityIterator {
         CharSequence text,
         int fromIndex,
         int toIndex) {
-      // TODO: b/406058802 - Limit to next newline and get 1024 characters at a time.
-      // Clank only allows fetching up to 1024 character locations per call.
-      List<Rect> locations =
-          AccessibilityNodeInfoUtils.getTextLocations(node, text, fromIndex, toIndex);
-      if (locations != null) {
+      int offset = fromIndex;
+      while (offset < toIndex) {
+        int end = Math.min(offset + MAX_LOCATION_CHUNK_SIZE, toIndex);
+        List<Rect> locations;
+        try {
+          locations = AccessibilityNodeInfoUtils.getTextLocations(node, text, offset, end);
+        } catch (IllegalStateException e) {
+          return;
+        }
+        if (locations == null || locations.isEmpty()) {
+          return;
+        }
         textLocations.addAll(locations);
+        offset = end;
       }
     }
 
@@ -537,7 +603,7 @@ public final class GranularityIterator {
         List<Rect> textLocations,
         Rect nodeScreenBounds) {
       return isBoundary(
-          /* front= */ true, textIndex, text, locationIndex, textLocations, nodeScreenBounds);
+          true, textIndex, text, locationIndex, textLocations, nodeScreenBounds);
     }
 
     protected boolean isEndBoundary(
@@ -547,20 +613,9 @@ public final class GranularityIterator {
         List<Rect> textLocations,
         Rect nodeScreenBounds) {
       return isBoundary(
-          /* front= */ false, textIndex, text, locationIndex, textLocations, nodeScreenBounds);
+          false, textIndex, text, locationIndex, textLocations, nodeScreenBounds);
     }
 
-    /**
-     * Checks if the given index is a boundary.
-     *
-     * @param front true if the textIndex is a start boundary, false if it is an end boundary.
-     * @param textIndex the index of the character in the text.
-     * @param text the text of the node.
-     * @param locationIndex the index of the character in the text location list.
-     * @param textLocations the list of text locations.
-     * @param nodeScreenBounds the screen bounds of the node.
-     * @return true if the textIndex is a boundary, false otherwise.
-     */
     private boolean isBoundary(
         boolean front,
         int textIndex,
@@ -568,22 +623,16 @@ public final class GranularityIterator {
         int locationIndex,
         List<Rect> textLocations,
         Rect nodeScreenBounds) {
-      // Check if index is at the beginning of the text.
       if (locationIndex <= 0 || textIndex <= 0) {
         return front;
-        // Check if index is at the end of the text.
       } else if (locationIndex >= textLocations.size() || textIndex >= text.length()) {
         return !front;
-        // Check if index is at the end of a line.
       } else if (text.charAt(textIndex - 1) == '\n') {
         return true;
-        // Check if index is within consecutive newlines or a ligature.
-        // Clank represents those situations by using the node's screen bounds.
       } else if (textLocations.get(locationIndex - 1).equals(nodeScreenBounds)) {
         return false;
       }
-      // Finally, use the top of the text location to determine if the index is a boundary.
-      return textLocations.get(locationIndex - 1).top < textLocations.get(locationIndex).top;
+      return isNextVisualLine(textLocations.get(locationIndex - 1), textLocations.get(locationIndex));
     }
   }
 
@@ -599,14 +648,24 @@ public final class GranularityIterator {
     private NativeLineTextSegmentIterator() {}
 
     @Override
+    protected boolean includeNewline() {
+      return false;
+    }
+
+    @Override
     protected boolean isStartBoundary(
         int textIndex,
         CharSequence text,
         int locationIndex,
         List<Rect> textLocations,
         Rect nodeScreenBounds) {
-      return locationIndex <= 0
-          || textLocations.get(locationIndex - 1).top < textLocations.get(locationIndex).top;
+      if (locationIndex <= 0 || textIndex <= 0) {
+        return true;
+      }
+      if (text.charAt(textIndex - 1) == '\n') {
+        return true;
+      }
+      return isNextVisualLine(textLocations.get(locationIndex - 1), textLocations.get(locationIndex));
     }
 
     @Override
@@ -626,7 +685,7 @@ public final class GranularityIterator {
       } else if (locationIndex == size - 1) {
         return false;
       }
-      return textLocations.get(locationIndex).top < textLocations.get(locationIndex + 1).top;
+      return isNextVisualLine(textLocations.get(locationIndex), textLocations.get(locationIndex + 1));
     }
   }
 
