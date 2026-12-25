@@ -110,6 +110,10 @@
   <string name="backup_include_secrets_message" translatable="false">Tệp sao lưu toàn bộ sẽ lưu tất cả cài đặt và dữ liệu của bạn.\n\nCảnh báo bảo mật: Nếu chọn Có, bất kỳ ai nhận được tệp này đều có thể đọc và sử dụng khóa API của bạn (như Gemini, dịch vụ AI). Nếu bạn định chia sẻ bản sao lưu cho người khác, hãy chọn Không (hoặc dùng mục "Cài đặt" ở bên dưới — mục này không gồm khóa API).</string>
   <string name="backup_include_secrets_yes" translatable="false">Có, sao lưu cả khóa API</string>
   <string name="backup_include_secrets_no" translatable="false">Không, bỏ qua khóa API</string>
+  <string name="backup_include_personal_comms_title" translatable="false">Sao lưu tin nhắn, cuộc gọi và danh bạ?</string>
+  <string name="backup_include_personal_comms_message" translatable="false">Bạn có muốn sao lưu cả dữ liệu cá nhân về tin nhắn, nhật ký cuộc gọi và danh bạ điện thoại vào tệp này không? Chọn Không nếu bạn định chia sẻ tệp cho người khác.</string>
+  <string name="backup_include_personal_comms_yes" translatable="false">Có, sao lưu cả tin nhắn và danh bạ</string>
+  <string name="backup_include_personal_comms_no" translatable="false">Không, bỏ qua tin nhắn và danh bạ</string>
   <string name="backup_api_keys_export_warning_title" translatable="false">Cảnh báo sao lưu khóa API</string>
   <string name="backup_api_keys_export_warning_message" translatable="false">Tệp này chỉ chứa các khóa API bí mật của bạn dưới dạng văn bản. Không gửi hoặc chia sẻ tệp này cho người khác. Bạn có chắc muốn tiếp tục sao lưu không?</string>
   <string name="backup_restore_secrets_title" translatable="false">Khôi phục khóa API từ bản sao lưu?</string>

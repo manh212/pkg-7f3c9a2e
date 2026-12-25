@@ -103,7 +103,15 @@ object MigrationFiles {
    * not as a first start.
    */
   val SKIPPED_PREF_KEYS =
-    setOf(Updater.PREF_LAST_CHECK_TIME, Updater.PREF_LAST_NOTIFIED_BUILD, AdminAnnouncement.KEY_SEEN)
+    setOf(
+      Updater.PREF_LAST_CHECK_TIME,
+      Updater.PREF_LAST_NOTIFIED_BUILD,
+      Updater.PREF_LAST_NOTIFIED_SIGNATURE,
+      AdminAnnouncement.KEY_SEEN,
+      "meridian_verified_developer",
+      "meridian_verified_developer_user",
+      "pref_dev_builds",
+    )
 
   /** The name of the default preference file of the app with the given app ID. */
   fun defaultPrefsName(packageName: String): String = "${packageName}_preferences$PREFS_SUFFIX"

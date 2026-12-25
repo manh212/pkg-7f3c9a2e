@@ -175,7 +175,20 @@ object SettingsBackup {
   @VisibleForTesting
   val SECRET_KEYS = setOf("pref_gemini_api_key", "pref_ai_service_api_key")
 
-  private val SKIPPED_FILES = setOf(MigrationFiles.STATE_PREFS, "meridian_enrollment", "meridian.vps.account", "meridian_support_private", "mode_rollback", "screen_light")
+  private val SKIPPED_FILES =
+    setOf(
+      MigrationFiles.STATE_PREFS,
+      "meridian_enrollment",
+      "meridian.vps.account",
+      "meridian.plugin.vault",
+      "meridian.role.notifications",
+      "meridian_forum_read_state",
+      "meridian_forum_draft",
+      "meridian_support_private",
+      "launcher_recovery",
+      "mode_rollback",
+      "screen_light",
+    )
 
   private const val BRAILLE_PREFS = "BraillePhoneBreakthroughV2Prefs"
 
@@ -259,16 +272,18 @@ object SettingsBackup {
       import?.parent?.removePreference(import)
       return
     }
+    var pendingIncludePersonalComms = true
     val create =
       fragment.registerForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
       ) { uri ->
         uri?.let {
           val context = fragment.requireContext().applicationContext
+          val includeComms = pendingIncludePersonalComms
           write(
             context,
             it,
-            { export(context, includeSecrets = false) },
+            { export(context, includeSecrets = false, includePersonalComms = includeComms) },
             R.string.settings_export_done,
             R.string.settings_export_failed,
           )
@@ -280,10 +295,11 @@ object SettingsBackup {
       ) { uri ->
         uri?.let {
           val context = fragment.requireContext().applicationContext
+          val includeComms = pendingIncludePersonalComms
           write(
             context,
             it,
-            { export(context, includeSecrets = true) },
+            { export(context, includeSecrets = true, includePersonalComms = includeComms) },
             R.string.settings_export_done,
             R.string.settings_export_failed,
           )
@@ -297,36 +313,57 @@ object SettingsBackup {
       fragment.registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         uri?.let { readAndPromptFullRestore(fragment, it) }
       }
+    val launchFileExport: (Boolean, Boolean) -> Unit = { includeSecrets, includeComms ->
+      pendingIncludePersonalComms = includeComms
+      val fileName = if (includeSecrets) PRIVATE_FILE_NAME else FILE_NAME
+      val launcher = if (includeSecrets) createPrivate else create
+      try {
+        launcher.launch(fileName)
+      } catch (_: ActivityNotFoundException) {
+        exportWithFallback(
+          fragment,
+          fileName,
+          { context ->
+            export(context, includeSecrets = includeSecrets, includePersonalComms = includeComms)
+          },
+          R.string.settings_export_done,
+          R.string.settings_export_failed,
+        )
+      }
+    }
+    val promptPersonalCommsThenExport: (Boolean) -> Unit = { includeSecrets ->
+      val uiContext = fragment.requireContext()
+      val appCtx = uiContext.applicationContext
+      val hasPersonalComms =
+        PluginManager.isInstalled(appCtx, "meridian_sms") ||
+          PluginManager.isInstalled(appCtx, "meridian_phone")
+      if (!hasPersonalComms) {
+        launchFileExport(includeSecrets, false)
+      } else {
+        A11yAlertDialogWrapper.materialDialogBuilder(uiContext, fragment.parentFragmentManager)
+          .setTitle(R.string.backup_include_personal_comms_title)
+          .setMessage(R.string.backup_include_personal_comms_message)
+          .setPositiveButton(R.string.backup_include_personal_comms_yes) { _, _ ->
+            launchFileExport(includeSecrets, true)
+          }
+          .setNeutralButton(R.string.backup_include_personal_comms_no) { _, _ ->
+            launchFileExport(includeSecrets, false)
+          }
+          .setNegativeButton(android.R.string.cancel, null)
+          .create()
+          .show()
+      }
+    }
     val promptFullExport: () -> Unit = {
       val uiContext = fragment.requireContext()
       A11yAlertDialogWrapper.materialDialogBuilder(uiContext, fragment.parentFragmentManager)
         .setTitle(R.string.backup_include_secrets_title)
         .setMessage(R.string.backup_include_secrets_message)
         .setPositiveButton(R.string.backup_include_secrets_yes) { _, _ ->
-          try {
-            createPrivate.launch(PRIVATE_FILE_NAME)
-          } catch (_: ActivityNotFoundException) {
-            exportWithFallback(
-              fragment,
-              PRIVATE_FILE_NAME,
-              { context -> export(context, includeSecrets = true) },
-              R.string.settings_export_done,
-              R.string.settings_export_failed,
-            )
-          }
+          promptPersonalCommsThenExport(true)
         }
         .setNeutralButton(R.string.backup_include_secrets_no) { _, _ ->
-          try {
-            create.launch(FILE_NAME)
-          } catch (_: ActivityNotFoundException) {
-            exportWithFallback(
-              fragment,
-              FILE_NAME,
-              { context -> export(context, includeSecrets = false) },
-              R.string.settings_export_done,
-              R.string.settings_export_failed,
-            )
-          }
+          promptPersonalCommsThenExport(false)
         }
         .setNegativeButton(android.R.string.cancel, null)
         .create()
@@ -1503,7 +1540,11 @@ object SettingsBackup {
 
   /** Returns every exported setting as JSON, optionally including secret API keys. */
   @JvmOverloads
-  fun export(context: Context, includeSecrets: Boolean = false): String {
+  fun export(
+    context: Context,
+    includeSecrets: Boolean = false,
+    includePersonalComms: Boolean = true,
+  ): String {
     val root =
       JSONObject()
         .put("format", FORMAT)
@@ -1515,12 +1556,14 @@ object SettingsBackup {
     for (item in BackupItem.entries) {
       if (!item.isPrefSubset && item != BackupItem.SETTINGS) putSection(root, context, item)
     }
-    if (PluginManager.isInstalled(context, "meridian_sms")) {
-      backupSmsMessagesJson(context)?.let { root.put(SMS_MESSAGES_KEY, it) }
-    }
-    if (PluginManager.isInstalled(context, "meridian_phone")) {
-      backupCallLogsJson(context)?.let { root.put(PHONE_CALL_LOGS_KEY, it) }
-      backupContactsJson(context)?.let { root.put(PHONE_CONTACTS_KEY, it) }
+    if (includePersonalComms) {
+      if (PluginManager.isInstalled(context, "meridian_sms")) {
+        backupSmsMessagesJson(context)?.let { root.put(SMS_MESSAGES_KEY, it) }
+      }
+      if (PluginManager.isInstalled(context, "meridian_phone")) {
+        backupCallLogsJson(context)?.let { root.put(PHONE_CALL_LOGS_KEY, it) }
+        backupContactsJson(context)?.let { root.put(PHONE_CONTACTS_KEY, it) }
+      }
     }
     backupAiClonedVoicesJson(context)?.let { root.put(AI_CLONED_VOICES_KEY, it) }
     backupServerAssetsManifest(context)?.let { root.put(SERVER_ASSETS_KEY, it) }
@@ -1539,6 +1582,7 @@ object SettingsBackup {
     when {
       item == BackupItem.SETTINGS -> {
         root.put("files", exportFiles(context, includeSecrets = false))
+        backupAiClonedVoicesJson(context)?.let { root.put(AI_CLONED_VOICES_KEY, it) }
       }
       item.isPrefSubset -> {
         root.put(
@@ -2336,26 +2380,36 @@ object SettingsBackup {
       }
     }
     if (!addedAny) return false
-    return if (restoreSettings) {
-      SettingsProfiles.replacingSettings(context) {
+    val ok =
+      if (restoreSettings) {
+        SettingsProfiles.replacingSettings(context) {
+          importSettings(
+            context,
+            filtered.toString(),
+            replaceMissing = true,
+            includeSecrets = includeSecrets,
+            mergeListItems = mergeListItems,
+          )
+        }
+      } else {
         importSettings(
           context,
           filtered.toString(),
           replaceMissing = true,
+          reapplyProfiles = true,
           includeSecrets = includeSecrets,
           mergeListItems = mergeListItems,
         )
       }
-    } else {
-      importSettings(
-        context,
-        filtered.toString(),
-        replaceMissing = true,
-        reapplyProfiles = true,
-        includeSecrets = includeSecrets,
-        mergeListItems = mergeListItems,
-      )
+    if (ok && !restoreSettings) {
+      if (BackupItem.PLUGIN_SMS in items) {
+        importPrefSubsetItem(context, root, BackupItem.PLUGIN_SMS, merge = mergeListItems)
+      }
+      if (BackupItem.PLUGIN_PHONE in items) {
+        importPrefSubsetItem(context, root, BackupItem.PLUGIN_PHONE, merge = mergeListItems)
+      }
     }
+    return ok
   }
 
   /**
@@ -2421,6 +2475,7 @@ object SettingsBackup {
         val files = root.optJSONObject("files") ?: return false
         if (files.length() == 0) return false
         single.put("files", files)
+        root.optJSONArray(AI_CLONED_VOICES_KEY)?.let { single.put(AI_CLONED_VOICES_KEY, it) }
       } else {
         single.put("files", JSONObject())
         if (!putItemSection(single, root, item)) return false
@@ -3187,7 +3242,7 @@ object SettingsBackup {
 
   /** Whether [name] is a file that isn't exported: the move's state, or a library's. */
   private fun isOtherFile(name: String) =
-    name in SKIPPED_FILES || isScriptPrefsFile(name) || LIBRARY_PREFIXES.any { name.startsWith(it) }
+    name in SKIPPED_FILES || name.startsWith("forum_alerts_") || isScriptPrefsFile(name) || LIBRARY_PREFIXES.any { name.startsWith(it) }
 
   private fun isScriptPrefsFile(name: String) =
     name == "backtalk_scripts" || name == "script_sources" || name.startsWith("backtalk_script_")

@@ -339,9 +339,7 @@ object BackupItems {
                 pendingMerge = merge
                 launchImport(fragment, item, open, getContent, merge = merge)
               }
-              2 -> confirmSecretsIfNeeded(fragment, item) {
-                SettingsBackup.onlineBackupItem(fragment, item)
-              }
+              2 -> SettingsBackup.onlineBackupItem(fragment, item)
               3 -> chooseMergeIfNeeded(fragment, item) { merge ->
                 SettingsBackup.onlineRestoreItem(fragment, item, merge = merge)
               }
