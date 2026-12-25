@@ -2207,13 +2207,7 @@ public class SpeechControllerImpl implements SpeechController {
   }
 
   private boolean shouldPlayNonSpeechImmediately(FeedbackItem item, int queueMode) {
-    if (SpeechController.hasQueueModeFlagSet(queueMode, QUEUE_MODE_BIT_INTERRUPT)) {
-      return true;
-    }
-    EventId eventId = item.getEventId();
-    return eventId != null
-        && (eventId.getEventType() == Performance.EVENT_TYPE_GESTURE
-            || Performance.getInstance().isNavigationEvent(eventId));
+    return true;
   }
 
   static boolean speechMayCutAnnouncement(FeedbackItem item) {

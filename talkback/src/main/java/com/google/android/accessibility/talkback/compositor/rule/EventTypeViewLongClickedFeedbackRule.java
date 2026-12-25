@@ -17,6 +17,7 @@ package com.google.android.accessibility.talkback.compositor.rule;
 
 import static com.google.android.accessibility.talkback.compositor.Compositor.EVENT_TYPE_VIEW_LONG_CLICKED;
 
+import android.os.SystemClock;
 import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.talkback.compositor.Compositor.HandleEventOptions;
 import com.google.android.accessibility.talkback.compositor.EventFeedback;
@@ -31,6 +32,22 @@ import java.util.function.Function;
  */
 public class EventTypeViewLongClickedFeedbackRule {
 
+  private static final long IMMEDIATE_CUE_WINDOW_MS = 400L;
+  private static volatile long lastImmediateLongClickCueMs = -1L;
+
+  public static void markImmediateLongClickCue(long uptimeMs) {
+    lastImmediateLongClickCueMs = uptimeMs;
+  }
+
+  static boolean consumeImmediateLongClickCue(long uptimeMs) {
+    long marked = lastImmediateLongClickCueMs;
+    if (marked >= 0L && uptimeMs - marked < IMMEDIATE_CUE_WINDOW_MS) {
+      lastImmediateLongClickCueMs = -1L;
+      return true;
+    }
+    return false;
+  }
+
   /**
    * Adds the feedback rules to the provided event feedback rules map. So {@link
    * TalkBackFeedbackProvider} can provide the event feedback by the rules.
@@ -41,10 +58,12 @@ public class EventTypeViewLongClickedFeedbackRule {
       Map<Integer, Function<HandleEventOptions, EventFeedback>> eventFeedbackRules) {
     eventFeedbackRules.put(
         EVENT_TYPE_VIEW_LONG_CLICKED,
-        (eventOptions) ->
-            EventFeedback.builder()
-                .setEarcon(R.raw.long_clicked)
-                .setHaptic(R.array.view_long_clicked_pattern)
-                .build());
+        (eventOptions) -> {
+          boolean skipCue = consumeImmediateLongClickCue(SystemClock.uptimeMillis());
+          return EventFeedback.builder()
+              .setEarcon(skipCue ? -1 : R.raw.long_clicked)
+              .setHaptic(skipCue ? -1 : R.array.view_long_clicked_pattern)
+              .build();
+        });
   }
 }

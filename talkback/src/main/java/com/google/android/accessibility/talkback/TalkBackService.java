@@ -158,6 +158,8 @@ import com.google.android.accessibility.talkback.compositor.PreparedFocusSpeech;
 import com.google.android.accessibility.talkback.compositor.ProgressBarAnnouncer;
 import com.google.android.accessibility.talkback.compositor.UsageHintMode;
 import com.google.android.accessibility.talkback.compositor.roledescription.RoleDescriptionExtractor.DescriptionOrder;
+import com.google.android.accessibility.talkback.compositor.rule.EventTypeViewClickedFeedbackRule;
+import com.google.android.accessibility.talkback.compositor.rule.EventTypeViewLongClickedFeedbackRule;
 import com.google.android.accessibility.talkback.contextmenu.ListMenuManager;
 import com.google.android.accessibility.talkback.controller.TelevisionNavigationController;
 import com.google.android.accessibility.talkback.controlsounds.ControlSoundsSettings;
@@ -3001,6 +3003,24 @@ public class TalkBackService extends AccessibilityServiceCompat
     feedbackController.playAuditoryWithoutHaptic(R.raw.scroll_tone, 1.0f, 1.0f, eventId);
   }
 
+  public void playClickCue(@Nullable EventId eventId) {
+    if (feedbackController == null || !feedbackController.navigationFeedbackEnabled()) {
+      return;
+    }
+    EventTypeViewClickedFeedbackRule.markImmediateClickCue(SystemClock.uptimeMillis());
+    feedbackController.playAuditory(R.raw.tick, eventId);
+    feedbackController.playHaptic(R.array.view_clicked_pattern, eventId);
+  }
+
+  public void playLongClickCue(@Nullable EventId eventId) {
+    if (feedbackController == null || !feedbackController.navigationFeedbackEnabled()) {
+      return;
+    }
+    EventTypeViewLongClickedFeedbackRule.markImmediateLongClickCue(SystemClock.uptimeMillis());
+    feedbackController.playAuditory(R.raw.long_clicked, eventId);
+    feedbackController.playHaptic(R.array.view_long_clicked_pattern, eventId);
+  }
+
   public FeedbackController getFeedbackController() {
     if (feedbackController == null) {
       throw new IllegalStateException("mFeedbackController has not been initialized");
@@ -5514,8 +5534,45 @@ public class TalkBackService extends AccessibilityServiceCompat
     Map<String, int[]> themeVibrations = soundTheme.vibrationsPlaying(mutedVibrations);
     feedbackController.setThemeVibrations(themeVibrations);
     feedbackController.preloadNavigationSounds(
-        R.raw.focus, R.raw.scroll_tone, R.raw.lib_new_focus1, R.raw.lib_new_focus4,
-        R.raw.lib_new_focus0, com.google.android.accessibility.utils.R.raw.window_state);
+        R.raw.focus,
+        R.raw.focus_actionable,
+        R.raw.scroll_tone,
+        R.raw.lib_new_focus1,
+        R.raw.lib_new_focus4,
+        R.raw.lib_new_focus0,
+        com.google.android.accessibility.utils.R.raw.window_state,
+        com.google.android.accessibility.utils.R.raw.hyperlink,
+        com.google.android.accessibility.utils.R.raw.formatting,
+        R.raw.tick,
+        R.raw.long_clicked,
+        R.raw.view_entered,
+        R.raw.complete,
+        R.raw.action_failed,
+        R.raw.navigation_boundary,
+        R.raw.vietnamese_key,
+        R.raw.vietnamese_space,
+        R.raw.vietnamese_delete,
+        R.raw.vietnamese_enter,
+        R.raw.braille_key,
+        R.raw.braille_capital,
+        R.raw.braille_space,
+        R.raw.typo,
+        R.raw.screen_on,
+        R.raw.screen_off,
+        R.raw.device_unlocked,
+        R.raw.volume_beep,
+        R.raw.notification_before,
+        R.raw.dictation_start,
+        R.raw.dictation_end,
+        R.raw.reader_paused,
+        R.raw.reader_resumed,
+        R.raw.touch_passthrough_on,
+        R.raw.touch_passthrough_off,
+        R.raw.keyboard_passthrough_on,
+        R.raw.keyboard_passthrough_off,
+        R.raw.browse_mode_on_v4_2,
+        R.raw.browse_mode_off_v4_2,
+        R.raw.clock_announcement);
     // For direct touch, which plays its own sounds and vibrations.
     ThemeVibrations.set(themeVibrations);
     feedbackController.setSpatialMode(ControlSoundsSettings.spatialMode(prefs));
