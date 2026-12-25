@@ -1049,13 +1049,6 @@ public class GestureController {
         service.onWindowNavigation(requested, eventId);
         com.google.android.accessibility.talkback.feedbackpolicy.ScreenFeedbackManager.onHomeCommand();
       }
-    } else if (action.equals(service.getString(R.string.shortcut_value_voice_commands))
-        && !com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.isInstalled(service)) {
-      com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAndInstall(
-          service,
-          com.google.android.accessibility.talkback.appstore.FeaturePlugins.ASSISTANT,
-          "Trợ lý Meridian");
-      result = true;
     } else if (action.equals(service.getString(R.string.shortcut_value_voice_commands))) {
       result =
           pipeline.returnFeedback(
