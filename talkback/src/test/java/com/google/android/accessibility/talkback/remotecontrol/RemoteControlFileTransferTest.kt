@@ -38,6 +38,12 @@ class RemoteControlFileTransferTest {
     downloadDir = File(tempRoot, "Downloads_MeridianRemote").apply { mkdirs() }
     RemoteFileTransfer.downloadDirOverrideForTest = downloadDir
     RemoteControlManager.frameSenderOverrideForTest = null
+    RemoteControlManager.binaryFrameSenderOverrideForTest = null
+    RemoteControlManager.mirroredPlaybackListenerForTest = null
+    RemoteControlManager.remoteSoundEnabled = true
+    RemoteControlManager.remoteVibrationEnabled = true
+    RemoteFileTransfer.progressMinBytesForTest = 2L * 1024L * 1024L
+    RemoteFileTransfer.progressMilestonesListenerForTest = null
     RemoteControlManager.setStateForTest(RemoteControlManager.UiState())
   }
 
@@ -254,5 +260,130 @@ class RemoteControlFileTransferTest {
     assertFalse(RemoteControlManager.sendExplore(0.5f, 0.75f))
     assertFalse(RemoteControlManager.sendRawGesture(4))
     assertEquals(3, frames.size)
+  }
+
+  @Test
+  fun binaryP2pFileTransfer_exactBytesAndMilestoneProgress() {
+    val payload = ByteArray(260 * 1024) { ((it * 13 + 7) and 0xFF).toByte() }
+    val sourceFile = File(tempRoot, "large_p2p.bin").apply { writeBytes(payload) }
+
+    RemoteControlManager.setStateForTest(
+      RemoteControlManager.UiState(
+        role = RemoteControlManager.Role.CONTROLLER_CONNECTED,
+        paused = false,
+        peerName = "HostPhone",
+      )
+    )
+    RemoteFileTransfer.progressMinBytesForTest = 100 * 1024L
+    val milestones = mutableListOf<Pair<String, Int>>()
+    RemoteFileTransfer.progressMilestonesListenerForTest = { dir, pct ->
+      milestones += dir to pct
+    }
+
+    var binaryChunksSent = 0
+    RemoteControlManager.frameSenderOverrideForTest = { raw ->
+      val json = JSONObject(raw)
+      RemoteFileTransfer.handleIncomingFrame(context, json.getString("t"), json)
+      true
+    }
+    RemoteControlManager.binaryFrameSenderOverrideForTest = { packet ->
+      binaryChunksSent++
+      RemoteFileTransfer.handleIncomingBinary(context, packet)
+      true
+    }
+
+    assertTrue(RemoteFileTransfer.sendFileOrFolderSyncForTest(context, sourceFile))
+    assertTrue(RemoteFileTransfer.awaitIdleForTest())
+
+    assertTrue("Expected raw binary chunks over P2P", binaryChunksSent >= 4)
+    val received = File(downloadDir, "large_p2p.bin")
+    assertTrue("Received file must exist", received.exists())
+    assertArrayEquals(payload, received.readBytes())
+    assertTrue(milestones.contains("send" to 25))
+    assertTrue(milestones.contains("send" to 50))
+    assertTrue(milestones.contains("send" to 75))
+    assertTrue(milestones.contains("recv" to 25))
+    assertTrue(milestones.contains("recv" to 50))
+    assertTrue(milestones.contains("recv" to 75))
+  }
+
+  @Test
+  fun cancelIncomingTransfer_deletesTempFileAndSavesNothing() {
+    val id = "canc1234"
+    val f0 = JSONObject()
+      .put("t", "f0")
+      .put("id", id)
+      .put("name", "cancelled.zip")
+      .put("dir", false)
+      .put("size", 200_000L)
+    RemoteFileTransfer.handleIncomingFrame(context, "f0", f0)
+    val chunk = RemoteFileTransfer.encodeBinaryChunk(id, ByteArray(1024) { 42 }, 1024)
+    RemoteFileTransfer.handleIncomingBinary(context, chunk)
+
+    val temp = File(context.cacheDir, "remote_recv_$id.tmp")
+    assertTrue("Temp file should exist during transfer", temp.exists())
+
+    RemoteFileTransfer.handleIncomingFrame(context, "f_cancel", JSONObject().put("t", "f_cancel").put("id", id))
+    assertFalse("Temp file must be deleted on cancel", temp.exists())
+    assertFalse("Cancelled file must not appear in Downloads", File(downloadDir, "cancelled.zip").exists())
+  }
+
+  @Test
+  fun hostFeedbackPolicy_enforcesHostSoundAndVibrationAndRespectsPause() {
+    val played = mutableListOf<Pair<String, String>>()
+    RemoteControlManager.mirroredPlaybackListenerForTest = { kind, name ->
+      played += kind to name
+    }
+    RemoteControlManager.setStateForTest(
+      RemoteControlManager.UiState(
+        role = RemoteControlManager.Role.CONTROLLER_CONNECTED,
+        paused = false,
+        peerName = "HostPhone",
+      )
+    )
+
+    // Host has both sound and vibration ON -> controller mirrors both
+    RemoteControlManager.handleFeedbackPolicyFrame(JSONObject().put("t", "fb").put("snd", true).put("vib", true))
+    RemoteControlManager.handleFeedbackEventFrame(JSONObject().put("t", "fx").put("k", "a").put("n", "focus"))
+    RemoteControlManager.handleFeedbackEventFrame(JSONObject().put("t", "fx").put("k", "h").put("n", "view_hovered_pattern"))
+    assertEquals(listOf("a" to "focus", "h" to "view_hovered_pattern"), played)
+
+    // Host turns both OFF -> controller plays nothing
+    played.clear()
+    RemoteControlManager.handleFeedbackPolicyFrame(JSONObject().put("t", "fb").put("snd", false).put("vib", false))
+    RemoteControlManager.handleFeedbackEventFrame(JSONObject().put("t", "fx").put("k", "a").put("n", "focus"))
+    RemoteControlManager.handleFeedbackEventFrame(JSONObject().put("t", "fx").put("k", "h").put("n", "view_hovered_pattern"))
+    assertTrue("Expected silence when host disables both", played.isEmpty())
+
+    // Host turns both ON, but controller is PAUSED -> ignored
+    RemoteControlManager.handleFeedbackPolicyFrame(JSONObject().put("t", "fb").put("snd", true).put("vib", true))
+    RemoteControlManager.setStateForTest(
+      RemoteControlManager.UiState(
+        role = RemoteControlManager.Role.CONTROLLER_CONNECTED,
+        paused = true,
+        peerName = "HostPhone",
+      )
+    )
+    RemoteControlManager.handleFeedbackEventFrame(JSONObject().put("t", "fx").put("k", "a").put("n", "focus"))
+    RemoteControlManager.handleFeedbackEventFrame(JSONObject().put("t", "fx").put("k", "h").put("n", "view_hovered_pattern"))
+    assertTrue("Expected no remote feedback while paused", played.isEmpty())
+  }
+
+  @Test
+  fun fileTransferTip_showsOncePerPeerAndStopsAfterThreePeers() {
+    assertTrue(RemoteControlManager.shouldShowFileTransferTip(context, "Phone A"))
+    RemoteControlManager.markFileTransferTipShown(context, "Phone A")
+    assertFalse(RemoteControlManager.shouldShowFileTransferTip(context, "Phone A"))
+
+    assertTrue(RemoteControlManager.shouldShowFileTransferTip(context, "Phone B"))
+    RemoteControlManager.markFileTransferTipShown(context, "Phone B")
+    assertFalse(RemoteControlManager.shouldShowFileTransferTip(context, "Phone B"))
+
+    assertTrue(RemoteControlManager.shouldShowFileTransferTip(context, "Phone C"))
+    RemoteControlManager.markFileTransferTipShown(context, "Phone C")
+    assertFalse(RemoteControlManager.shouldShowFileTransferTip(context, "Phone C"))
+
+    // 4th distinct peer -> never shows again once user has seen it on 3 peers
+    assertFalse(RemoteControlManager.shouldShowFileTransferTip(context, "Phone D"))
   }
 }

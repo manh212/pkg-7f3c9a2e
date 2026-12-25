@@ -25,6 +25,9 @@ import com.google.android.accessibility.talkback.clipboard.ClipboardHistory
 import com.google.android.accessibility.talkback.licensing.AccountSession
 import com.google.android.accessibility.utils.Performance
 import com.google.android.accessibility.utils.SharedPreferencesUtils
+import android.net.ConnectivityManager
+import android.net.Network
+import com.google.android.accessibility.utils.output.FeedbackController
 import com.google.android.accessibility.utils.output.SpeechController
 import io.meridian.licensing.VpsConnection
 import io.meridian.licensing.VpsTlsPinning
@@ -102,6 +105,10 @@ object RemoteControlManager {
   @Volatile private var state: UiState = UiState()
   @Volatile private var wakeLock: PowerManager.WakeLock? = null
   @Volatile private var approvalDialog: AlertDialog? = null
+  @Volatile private var fileTipDialog: AlertDialog? = null
+  @Volatile internal var waitingFileTipDismiss: Boolean = false
+  private const val PREF_FILE_TIP_SHOWN_PEERS = "pref_remote_control_file_tip_peers"
+  private const val MAX_FILE_TIP_PEERS = 3
 
   // Reconnect tracking
   @Volatile private var manualDisconnect = false
@@ -232,6 +239,14 @@ object RemoteControlManager {
   }
 
   @Volatile internal var frameSenderOverrideForTest: ((String) -> Boolean)? = null
+  @Volatile internal var binaryFrameSenderOverrideForTest: ((ByteArray) -> Boolean)? = null
+  @Volatile internal var remoteSoundEnabled: Boolean = true
+  @Volatile internal var remoteVibrationEnabled: Boolean = true
+  @Volatile private var lastSentHostSound: Boolean? = null
+  @Volatile private var lastSentHostVib: Boolean? = null
+  @Volatile private var networkCallback: ConnectivityManager.NetworkCallback? = null
+  @Volatile private var p2pRestartRunnable: Runnable? = null
+  @Volatile internal var mirroredPlaybackListenerForTest: ((String, String) -> Unit)? = null
 
   internal class FileSession internal constructor(internal val socket: WebSocket?)
 
@@ -241,6 +256,7 @@ object RemoteControlManager {
   internal class FileRoute(
     val usesP2p: Boolean,
     val send: (String) -> Boolean,
+    val sendBinary: ((ByteArray) -> Boolean)? = null,
     val waitForBuffer: () -> Unit,
   )
 
@@ -264,6 +280,7 @@ object RemoteControlManager {
   internal fun openFileRoute(session: FileSession): FileRoute? = synchronized(fileSessionLock) {
     if (!isCurrentFileSessionLocked(session)) return@synchronized null
     val testSender = frameSenderOverrideForTest
+    val testBinarySender = binaryFrameSenderOverrideForTest
     val p2p = if (testSender == null) RemoteP2PTransport.openFileLane(session) else null
     val socket = session.socket
     val sendPinned: (String) -> Boolean = when {
@@ -272,11 +289,23 @@ object RemoteControlManager {
       socket != null -> { frame -> socket.send(frame) }
       else -> return@synchronized null
     }
+    val sendBinaryPinned: ((ByteArray) -> Boolean)? = when {
+      testBinarySender != null -> testBinarySender
+      p2p != null -> p2p.sendBinary
+      else -> null
+    }
     FileRoute(
-      usesP2p = p2p != null,
+      usesP2p = p2p != null || testBinarySender != null,
       send = { frame ->
         synchronized(fileSessionLock) {
           isCurrentFileSessionLocked(session) && sendPinned(frame)
+        }
+      },
+      sendBinary = sendBinaryPinned?.let { binSend ->
+        { packet ->
+          synchronized(fileSessionLock) {
+            isCurrentFileSessionLocked(session) && binSend(packet)
+          }
         }
       },
       waitForBuffer = p2p?.waitForBuffer ?: {},
@@ -568,6 +597,7 @@ object RemoteControlManager {
       "req_timeout" -> {
         mainHandler.post {
           dismissApprovalDialog()
+      dismissFileTipDialog()
           speakLocal("Yêu cầu kết nối đã hết thời gian chờ.", interrupt = true)
         }
       }
@@ -595,14 +625,12 @@ object RemoteControlManager {
           playTone(ToneGenerator.TONE_PROP_ACK, 140)
           val msg = "Đã kết nối. Nhấn phím giảm âm lượng để tạm dừng, nhấn phím tăng âm lượng để dừng hẳn."
           speakLocal(msg, interrupt = true)
-          if (!isHost) {
-            RemoteP2PTransport.startOffer(
-              context = app,
-              owner = session,
-              sendSignal = { sig -> if (isCurrentFileSession(session)) sourceSocket.send(sig) },
-              onFrame = { frame -> if (isCurrentFileSession(session)) handleIncoming(app, frame, sourceSocket) },
-              onP2pStateChanged = { direct -> if (isCurrentFileSession(session)) onP2pStateChanged(direct) },
-            )
+          maybeShowFileTransferTipDialog(app, peer)
+          registerNetworkCallback(app, session, sourceSocket, isHost)
+          if (isHost) {
+            installHostFeedbackMirror()
+          } else {
+            startControllerP2p(app, session, sourceSocket)
           }
         }
       }
@@ -616,6 +644,14 @@ object RemoteControlManager {
             sdpText = sdp,
             sendSignal = { sig -> if (isCurrentFileSession(session)) sourceSocket.send(sig) },
             onFrame = { frame -> if (isCurrentFileSession(session)) handleIncoming(app, frame, sourceSocket) },
+            onBinaryFrame = { bytes ->
+              synchronized(fileSessionLock) {
+                val s = fileSession
+                if (s != null && s === session && isCurrentFileSessionLocked(s)) {
+                  RemoteFileTransfer.handleIncomingBinary(app, bytes)
+                }
+              }
+            },
             onP2pStateChanged = { direct -> if (isCurrentFileSession(session)) onP2pStateChanged(direct) },
           )
         }
@@ -642,7 +678,7 @@ object RemoteControlManager {
       "g" -> {
         // Host executes raw gestureId using HOST's own gesture configuration
         val gestureId = data.optInt("id", 0)
-        if (gestureId != 0 && state.role == Role.HOST_CONNECTED && !state.paused) {
+        if (gestureId != 0 && state.role == Role.HOST_CONNECTED && !state.paused && !waitingFileTipDismiss) {
           mainHandler.post {
             TalkBackService.getInstance()?.performRemoteGesture(gestureId)
           }
@@ -651,7 +687,7 @@ object RemoteControlManager {
       "a" -> {
         // Fallback named action
         val action = data.optString("k")
-        if (action.isNotBlank() && state.role == Role.HOST_CONNECTED && !state.paused) {
+        if (action.isNotBlank() && state.role == Role.HOST_CONNECTED && !state.paused && !waitingFileTipDismiss) {
           mainHandler.post {
             TalkBackService.getInstance()?.performRemoteAction(action)
           }
@@ -659,7 +695,7 @@ object RemoteControlManager {
       }
       "e" -> {
         // Host remote Explore-by-Touch at normalized (x, y)
-        if (state.role == Role.HOST_CONNECTED && !state.paused) {
+        if (state.role == Role.HOST_CONNECTED && !state.paused && !waitingFileTipDismiss) {
           val nx = data.optDouble("x", -1.0).toFloat()
           val ny = data.optDouble("y", -1.0).toFloat()
           if (nx in 0f..1f && ny in 0f..1f) {
@@ -669,7 +705,7 @@ object RemoteControlManager {
       }
       "u" -> {
         // Host remote finger-up (lift-to-type on virtual keyboard)
-        if (state.role == Role.HOST_CONNECTED && !state.paused) {
+        if (state.role == Role.HOST_CONNECTED && !state.paused && !waitingFileTipDismiss) {
           val nx = data.optDouble("x", -1.0).toFloat()
           val ny = data.optDouble("y", -1.0).toFloat()
           if (nx in 0f..1f && ny in 0f..1f) {
@@ -679,7 +715,7 @@ object RemoteControlManager {
       }
       "k" -> {
         // Host remote hardware / Bluetooth keyboard event
-        if (state.role == Role.HOST_CONNECTED && !state.paused) {
+        if (state.role == Role.HOST_CONNECTED && !state.paused && !waitingFileTipDismiss) {
           val action = data.optInt("a", -1)
           val keyCode = data.optInt("c", 0)
           val meta = data.optInt("m", 0)
@@ -717,7 +753,19 @@ object RemoteControlManager {
           }
         }
       }
-      "f0", "f1", "f2" -> {
+      "fb" -> {
+        handleFeedbackPolicyFrame(data)
+      }
+      "fx" -> {
+        handleFeedbackEventFrame(data)
+      }
+      "p2p_re" -> {
+        val session = captureFileSession()
+        if (session != null && session.socket === sourceSocket && state.role == Role.CONTROLLER_CONNECTED) {
+          scheduleP2pRestart(app, session, sourceSocket, 300L)
+        }
+      }
+      "f0", "f1", "f2", "f_cancel" -> {
         synchronized(fileSessionLock) {
           val session = fileSession
           if (session != null && session.socket === sourceSocket && isCurrentFileSessionLocked(session)) {
@@ -927,6 +975,13 @@ object RemoteControlManager {
     }
     lastExploredIsIme = false
     lastExploredBounds = null
+    FeedbackController.setRemoteFeedbackMirror(null)
+    lastSentHostSound = null
+    lastSentHostVib = null
+    remoteSoundEnabled = true
+    remoteVibrationEnabled = true
+    cancelPendingP2pRestart()
+    appContext?.let { unregisterNetworkCallback(it) }
     RemoteP2PTransport.close()
     RemoteFileTransfer.cancelAllIncoming()
     mainHandler.post {
@@ -943,7 +998,7 @@ object RemoteControlManager {
     state = next
     val app = appContext
     if (app != null) {
-      val overlayActive = next.role == Role.CONTROLLER_CONNECTED && !next.paused
+      val overlayActive = next.role == Role.CONTROLLER_CONNECTED && !next.paused && !waitingFileTipDismiss
       RemoteTouchOverlay.sync(app, overlayActive)
     }
     for (l in listeners) {
@@ -1013,5 +1068,227 @@ object RemoteControlManager {
     val params = Bundle().apply { putBoolean(ECHO_GUARD_KEY, true) }
     opts.setSpeechParams(params)
     sc.speak(text, Performance.EVENT_ID_UNTRACKED, opts)
+  }
+
+  internal fun handleFeedbackPolicyFrame(data: JSONObject) {
+    remoteSoundEnabled = data.optBoolean("snd", true)
+    remoteVibrationEnabled = data.optBoolean("vib", true)
+  }
+
+  internal fun handleFeedbackEventFrame(data: JSONObject) {
+    if (state.role != Role.CONTROLLER_CONNECTED || state.paused) return
+    val kind = data.optString("k")
+    val name = data.optString("n")
+    if (name.isBlank()) return
+    when (kind) {
+      "a" -> {
+        if (!remoteSoundEnabled) return
+        val rate = data.optDouble("r", 1.0).toFloat()
+        val vol = data.optDouble("v", 1.0).toFloat()
+        mirroredPlaybackListenerForTest?.invoke("a", name)
+        mainHandler.post {
+          runCatching {
+            TalkBackService.getInstance()?.feedbackController?.playRemoteMirroredAuditory(name, rate, vol)
+          }
+        }
+      }
+      "h" -> {
+        if (!remoteVibrationEnabled) return
+        mirroredPlaybackListenerForTest?.invoke("h", name)
+        mainHandler.post {
+          runCatching {
+            TalkBackService.getInstance()?.feedbackController?.playRemoteMirroredHaptic(name)
+          }
+        }
+      }
+    }
+  }
+
+  private fun sendHostFeedbackPolicy(force: Boolean = false) {
+    val fc = runCatching { TalkBackService.getInstance()?.feedbackController }.getOrNull() ?: return
+    val snd = fc.isAuditoryEnabled
+    val vib = fc.isHapticEnabled
+    if (!force && lastSentHostSound == snd && lastSentHostVib == vib) return
+    lastSentHostSound = snd
+    lastSentHostVib = vib
+    sendFastFrame(JSONObject().put("t", "fb").put("snd", snd).put("vib", vib).toString())
+  }
+
+  private fun installHostFeedbackMirror() {
+    sendHostFeedbackPolicy(force = true)
+    FeedbackController.setRemoteFeedbackMirror(
+      object : FeedbackController.RemoteFeedbackMirror {
+        override fun onAuditoryPlayed(resourceName: String, rate: Float, volume: Float) {
+          if (state.role != Role.HOST_CONNECTED || state.paused) return
+          sendHostFeedbackPolicy(force = false)
+          sendFastFrame(
+            JSONObject()
+              .put("t", "fx")
+              .put("k", "a")
+              .put("n", resourceName)
+              .put("r", rate.toDouble())
+              .put("v", volume.toDouble())
+              .toString()
+          )
+        }
+
+        override fun onHapticPlayed(resourceName: String) {
+          if (state.role != Role.HOST_CONNECTED || state.paused) return
+          sendHostFeedbackPolicy(force = false)
+          sendFastFrame(
+            JSONObject()
+              .put("t", "fx")
+              .put("k", "h")
+              .put("n", resourceName)
+              .toString()
+          )
+        }
+      }
+    )
+  }
+
+  private fun startControllerP2p(app: Context, session: FileSession, sourceSocket: WebSocket) {
+    RemoteP2PTransport.startOffer(
+      context = app,
+      owner = session,
+      sendSignal = { sig -> if (isCurrentFileSession(session)) sourceSocket.send(sig) },
+      onFrame = { frame -> if (isCurrentFileSession(session)) handleIncoming(app, frame, sourceSocket) },
+      onBinaryFrame = { bytes ->
+        synchronized(fileSessionLock) {
+          val s = fileSession
+          if (s != null && s === session && isCurrentFileSessionLocked(s)) {
+            RemoteFileTransfer.handleIncomingBinary(app, bytes)
+          }
+        }
+      },
+      onP2pStateChanged = { direct -> if (isCurrentFileSession(session)) onP2pStateChanged(direct) },
+      onIceDisconnected = {
+        if (isCurrentFileSession(session) && state.role == Role.CONTROLLER_CONNECTED) {
+          scheduleP2pRestart(app, session, sourceSocket, 1500L)
+        }
+      },
+    )
+  }
+
+  private fun scheduleP2pRestart(app: Context, session: FileSession, sourceSocket: WebSocket, delayMs: Long) {
+    cancelPendingP2pRestart()
+    val task = Runnable {
+      if (isCurrentFileSession(session) && state.role == Role.CONTROLLER_CONNECTED) {
+        startControllerP2p(app, session, sourceSocket)
+      }
+    }
+    p2pRestartRunnable = task
+    mainHandler.postDelayed(task, delayMs)
+  }
+
+  private fun cancelPendingP2pRestart() {
+    p2pRestartRunnable?.let { mainHandler.removeCallbacks(it) }
+    p2pRestartRunnable = null
+  }
+
+  private fun registerNetworkCallback(app: Context, session: FileSession, sourceSocket: WebSocket, isHost: Boolean) {
+    unregisterNetworkCallback(app)
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return
+    runCatching {
+      val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+      var initialized = false
+      val cb = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+          if (!initialized) {
+            initialized = true
+            return
+          }
+          if (!isCurrentFileSession(session)) return
+          if (isHost) {
+            mainHandler.postDelayed({
+              if (isCurrentFileSession(session)) {
+                runCatching { sourceSocket.send("""{"t":"p2p_re"}""") }
+              }
+            }, 1200L)
+          } else {
+            scheduleP2pRestart(app, session, sourceSocket, 1200L)
+          }
+        }
+      }
+      cm.registerDefaultNetworkCallback(cb)
+      networkCallback = cb
+    }
+  }
+
+  private fun unregisterNetworkCallback(app: Context) {
+    val cb = networkCallback ?: return
+    networkCallback = null
+    runCatching {
+      val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+      cm.unregisterNetworkCallback(cb)
+    }
+  }
+
+  internal fun shouldShowFileTransferTip(context: Context, peerName: String): Boolean {
+    val key = peerName.trim().lowercase().ifEmpty { "default_peer" }
+    val prefs = SharedPreferencesUtils.getSharedPreferences(context)
+    val shown = prefs.getStringSet(PREF_FILE_TIP_SHOWN_PEERS, emptySet()) ?: emptySet()
+    if (shown.size >= MAX_FILE_TIP_PEERS) return false
+    return !shown.contains(key)
+  }
+
+  internal fun markFileTransferTipShown(context: Context, peerName: String) {
+    val key = peerName.trim().lowercase().ifEmpty { "default_peer" }
+    val prefs = SharedPreferencesUtils.getSharedPreferences(context)
+    val updated = HashSet(prefs.getStringSet(PREF_FILE_TIP_SHOWN_PEERS, emptySet()) ?: emptySet())
+    updated.add(key)
+    prefs.edit().putStringSet(PREF_FILE_TIP_SHOWN_PEERS, updated).apply()
+  }
+
+  private fun maybeShowFileTransferTipDialog(app: Context, peerName: String) {
+    if (!shouldShowFileTransferTip(app, peerName)) return
+    val ctx = TalkBackService.getInstance() ?: return
+    dismissFileTipDialog()
+    waitingFileTipDismiss = true
+    // Temporarily hide controller overlay so user can tap "Đồng ý" on their own screen
+    RemoteTouchOverlay.sync(app, false)
+    try {
+      val builder = AlertDialog.Builder(ctx)
+        .setTitle("Hướng dẫn gửi tệp không giới hạn")
+        .setMessage(
+          "Để chuyển tệp hoặc thư mục không giới hạn dung lượng giữa hai máy, hãy dùng ứng dụng Quản lý tệp Meridian.\n\n" +
+            "Khi đứng tại một thư mục hoặc tệp bất kỳ, chỉ cần vuốt xuống là sẽ thấy thao tác gửi sang thiết bị đang kết nối. " +
+            "Sau khi chuyển xong, tệp sẽ nằm trong thư mục Tải xuống (Downloads/MeridianRemote) của máy nhận.\n\n" +
+            "Nhấn Đồng ý để bắt đầu điều khiển."
+        )
+        .setCancelable(false)
+        .setPositiveButton("Đồng ý") { d, _ ->
+          d.dismiss()
+          fileTipDialog = null
+          markFileTransferTipShown(app, peerName)
+          waitingFileTipDismiss = false
+          val cur = state
+          val overlayActive = cur.role == Role.CONTROLLER_CONNECTED && !cur.paused
+          RemoteTouchOverlay.sync(app, overlayActive)
+        }
+      val dialog = builder.create()
+      val win = dialog.window
+      if (win != null) {
+        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) {
+          WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
+        } else {
+          @Suppress("DEPRECATION")
+          WindowManager.LayoutParams.TYPE_SYSTEM_ALERT
+        }
+        win.setType(type)
+      }
+      fileTipDialog = dialog
+      dialog.show()
+    } catch (_: Throwable) {
+      waitingFileTipDismiss = false
+      val cur = state
+      RemoteTouchOverlay.sync(app, cur.role == Role.CONTROLLER_CONNECTED && !cur.paused)
+    }
+  }
+
+  private fun dismissFileTipDialog() {
+    waitingFileTipDismiss = false
+    runCatching { fileTipDialog?.dismiss() }
+    fileTipDialog = null
   }
 }

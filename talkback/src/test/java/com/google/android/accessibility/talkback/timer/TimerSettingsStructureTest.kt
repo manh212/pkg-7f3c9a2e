@@ -153,7 +153,6 @@ class TimerSettingsStructureTest {
         "NotificationsFragment",
         "CallSettingsFragment",
         "ScreenInfoGroupFragment",
-        "RemoteControlFragment",
         "ToolsGroupFragment",
         "KeyboardStoreFragment",
         "AdvancedGroupFragment",
@@ -163,7 +162,7 @@ class TimerSettingsStructureTest {
       topLevel.filter { it.first != "pref_account_center" }.map { it.second?.substringAfterLast('.') },
     )
     assertTrue(topLevel.filter { it.first != "pref_account_center" }.all { !it.second.isNullOrBlank() })
-    assertEquals(16, topLevel.size)
+    assertEquals(15, topLevel.size)
     assertEquals(
       "initial setup is reached through call settings",
       0,

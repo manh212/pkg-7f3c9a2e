@@ -287,6 +287,15 @@ public class FeedbackController {
       return false;
     }
 
+    if (!playingRemoteMirror) {
+      @Nullable RemoteFeedbackMirror mirror = remoteFeedbackMirror;
+      if (mirror != null) {
+        @Nullable String resName = resourceName(resId);
+        if (resName != null) {
+          mirror.onHapticPlayed(resName);
+        }
+      }
+    }
     return vibratePattern(patternArray, eventId);
   }
 
@@ -447,6 +456,15 @@ public class FeedbackController {
         || ThemeSounds.NONE.equals(selected)) {
       return;
     }
+    if (!playingRemoteMirror) {
+      @Nullable RemoteFeedbackMirror mirror = remoteFeedbackMirror;
+      if (mirror != null) {
+        @Nullable String resName = resourceName(eventResId);
+        if (resName != null) {
+          mirror.onAuditoryPlayed(resName, rate, volume);
+        }
+      }
+    }
     float adjustedVolume = volume * mVolumeAdjustment;
     playFromPool(-eventResId, originalResId, selected, rate, adjustedVolume, adjustedVolume, null);
   }
@@ -509,6 +527,15 @@ public class FeedbackController {
 
     final float adjustedVolume = ignoreVolumeAdjustment ? volume : volume * mVolumeAdjustment;
     EventId cue = command && Performance.getInstance().recordsNavigationStages() ? eventId : null;
+    if (!playingRemoteMirror) {
+      @Nullable RemoteFeedbackMirror mirror = remoteFeedbackMirror;
+      if (mirror != null) {
+        @Nullable String resName = resourceName(resId);
+        if (resName != null) {
+          mirror.onAuditoryPlayed(resName, rate, volume);
+        }
+      }
+    }
     playFromPool(resId, resId, customSoundPath(resId), rate, adjustedVolume, adjustedVolume, cue);
   }
 
@@ -824,6 +851,59 @@ public class FeedbackController {
    *
    * @param enabled Whether haptic feedback should be enabled.
    */
+  /** Mirrors host auditory/haptic feedback events to a connected remote controller. */
+  public interface RemoteFeedbackMirror {
+    void onAuditoryPlayed(String resourceName, float rate, float volume);
+    void onHapticPlayed(String resourceName);
+  }
+
+  private static volatile @Nullable RemoteFeedbackMirror remoteFeedbackMirror;
+  private volatile boolean playingRemoteMirror = false;
+
+  public static void setRemoteFeedbackMirror(@Nullable RemoteFeedbackMirror mirror) {
+    remoteFeedbackMirror = mirror;
+  }
+
+  public boolean isAuditoryEnabled() {
+    return mAuditoryEnabled;
+  }
+
+  public boolean isHapticEnabled() {
+    return mHapticEnabled;
+  }
+
+  /** Plays a built-in sound by resource entry name regardless of local auditory toggle. */
+  public void playRemoteMirroredAuditory(String resourceName, float rate, float volume) {
+    if (resourceName == null || resourceName.isEmpty() || feedbackSuppressed) return;
+    int resId = mResources.getIdentifier(resourceName, "raw", mContext.getPackageName());
+    if (resId == 0) return;
+    boolean prevAuditory = mAuditoryEnabled;
+    playingRemoteMirror = true;
+    mAuditoryEnabled = true;
+    try {
+      playSound(resId, rate, volume, /* ignoreVolumeAdjustment= */ false, /* eventId= */ null, false);
+    } finally {
+      mAuditoryEnabled = prevAuditory;
+      playingRemoteMirror = false;
+    }
+  }
+
+  /** Plays a built-in vibration pattern by resource entry name regardless of local haptic toggle. */
+  public void playRemoteMirroredHaptic(String resourceName) {
+    if (resourceName == null || resourceName.isEmpty() || feedbackSuppressed) return;
+    int resId = mResources.getIdentifier(resourceName, "array", mContext.getPackageName());
+    if (resId == 0) return;
+    boolean prevHaptic = mHapticEnabled;
+    playingRemoteMirror = true;
+    mHapticEnabled = true;
+    try {
+      vibrate(resId, /* eventId= */ null);
+    } finally {
+      mHapticEnabled = prevHaptic;
+      playingRemoteMirror = false;
+    }
+  }
+
   public void setHapticEnabled(boolean enabled) {
     mHapticEnabled = enabled;
   }
