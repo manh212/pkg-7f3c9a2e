@@ -110,7 +110,6 @@ object MigrationFiles {
       AdminAnnouncement.KEY_SEEN,
       "meridian_verified_developer",
       "meridian_verified_developer_user",
-      "pref_dev_builds",
     )
 
   /** The name of the default preference file of the app with the given app ID. */

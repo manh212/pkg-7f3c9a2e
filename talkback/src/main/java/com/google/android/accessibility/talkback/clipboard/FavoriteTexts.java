@@ -1,6 +1,8 @@
 package com.google.android.accessibility.talkback.clipboard;
 
 import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.AtomicFile;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -15,6 +17,7 @@ import org.json.JSONException;
 
 public final class FavoriteTexts {
   private static final List<String> entries = new ArrayList<>();
+  private static final List<Runnable> listeners = new ArrayList<>();
   private static AtomicFile store;
   private static boolean readable;
 
@@ -151,6 +154,7 @@ public final class FavoriteTexts {
       }
       entries.clear();
       entries.addAll(updated);
+      notifyListeners();
       return true;
     } catch (IOException | RuntimeException e) {
       if (output != null) {
@@ -158,5 +162,36 @@ public final class FavoriteTexts {
       }
       return false;
     }
+  }
+
+  public static void addListener(Runnable listener) {
+    synchronized (listeners) {
+      if (!listeners.contains(listener)) {
+        listeners.add(listener);
+      }
+    }
+  }
+
+  public static void removeListener(Runnable listener) {
+    synchronized (listeners) {
+      listeners.remove(listener);
+    }
+  }
+
+  private static void notifyListeners() {
+    List<Runnable> snapshot;
+    synchronized (listeners) {
+      if (listeners.isEmpty()) {
+        return;
+      }
+      snapshot = new ArrayList<>(listeners);
+    }
+    new Handler(Looper.getMainLooper())
+        .post(
+            () -> {
+              for (Runnable listener : snapshot) {
+                listener.run();
+              }
+            });
   }
 }

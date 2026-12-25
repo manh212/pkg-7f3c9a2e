@@ -207,6 +207,8 @@ public class ClipboardHistoryDialog {
     if (!favorites) {
       ClipboardHistoryCapture.captureCurrent(context);
     }
+    com.google.android.accessibility.talkback.backup.DataSyncManager.pollIncomingNow(
+        context, true, this::refreshList);
 
     LinearLayout layout = new LinearLayout(context) {
       @Override
@@ -402,6 +404,7 @@ public class ClipboardHistoryDialog {
       List<CharSequence> actionList = new ArrayList<>();
       actionList.add(context.getString(R.string.text_collection_delete));
       actionList.add(context.getString(R.string.text_collection_edit));
+      actionList.add(context.getString(R.string.sync_send_text_to_device_action));
       if (!favorites) {
         actionList.add(context.getString(R.string.favorites_add_from_clipboard));
         actionList.add(context.getString(R.string.clipboard_history_select_multiple));
@@ -420,6 +423,8 @@ public class ClipboardHistoryDialog {
                   ? R.string.clipboard_history_deleted : R.string.favorites_save_failed), eventId);
             } else if (chosen.equals(context.getString(R.string.text_collection_edit))) {
               showEditDialog(entry, eventId);
+            } else if (chosen.equals(context.getString(R.string.sync_send_text_to_device_action))) {
+              sendEntryToOtherDevice(entry, eventId);
             } else if (!favorites && chosen.equals(context.getString(R.string.favorites_add_from_clipboard))) {
               boolean saved = FavoriteTexts.add(entry);
               speak(context.getString(saved
@@ -616,6 +621,8 @@ public class ClipboardHistoryDialog {
     info.addAction(new AccessibilityNodeInfo.AccessibilityAction(
         R.id.clipboard_history_edit, context.getString(R.string.text_collection_edit)));
     info.addAction(new AccessibilityNodeInfo.AccessibilityAction(
+        R.id.clipboard_history_send_to_device, context.getString(R.string.sync_send_text_to_device_action)));
+    info.addAction(new AccessibilityNodeInfo.AccessibilityAction(
         R.id.clipboard_history_delete, context.getString(R.string.text_collection_delete)));
     if (!favorites) {
       info.addAction(new AccessibilityNodeInfo.AccessibilityAction(
@@ -631,6 +638,7 @@ public class ClipboardHistoryDialog {
 
   private boolean performRowAction(String entry, int action) {
     if (action != R.id.clipboard_history_copy && action != R.id.clipboard_history_edit
+        && action != R.id.clipboard_history_send_to_device
         && action != R.id.clipboard_history_delete && action != R.id.clipboard_history_favorite
         && action != R.id.clipboard_history_multi_select && action != R.id.clipboard_history_read_docbao) {
       return false;
@@ -645,6 +653,10 @@ public class ClipboardHistoryDialog {
     }
     if (action == R.id.clipboard_history_edit) {
       showEditDialog(entry, null);
+      return true;
+    }
+    if (action == R.id.clipboard_history_send_to_device) {
+      sendEntryToOtherDevice(entry, null);
       return true;
     }
     if (action == R.id.clipboard_history_delete) {
@@ -667,6 +679,26 @@ public class ClipboardHistoryDialog {
       return true;
     }
     return false;
+  }
+
+  private void sendEntryToOtherDevice(String entry, EventId eventId) {
+    String target =
+        favorites
+            ? com.google.android.accessibility.talkback.backup.DataSyncManager.TARGET_FAVORITES
+            : com.google.android.accessibility.talkback.backup.DataSyncManager.TARGET_CLIPBOARD;
+    com.google.android.accessibility.talkback.backup.DataSyncManager.sendTextToOtherDevice(
+        context,
+        entry,
+        target,
+        msg -> {
+          speak(msg, eventId);
+          return kotlin.Unit.INSTANCE;
+        },
+        dlg -> {
+          childDialog = dlg;
+          showOverlay(childDialog);
+          return kotlin.Unit.INSTANCE;
+        });
   }
 
   private void openInDocBao(String entry) {

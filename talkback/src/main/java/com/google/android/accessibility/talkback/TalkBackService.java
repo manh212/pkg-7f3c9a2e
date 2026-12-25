@@ -1221,6 +1221,7 @@ public class TalkBackService extends AccessibilityServiceCompat
       clipboardHistoryCapture.stop();
       clipboardHistoryCapture = null;
     }
+    com.google.android.accessibility.talkback.backup.DataSyncManager.stop();
 
     if (pauseController != null) {
       pauseController.shutdown();
@@ -6830,6 +6831,7 @@ public class TalkBackService extends AccessibilityServiceCompat
       com.google.android.accessibility.talkback.texteditor.EditorDocuments.init(getFilesDir());
       clipboardHistoryCapture = new ClipboardHistoryCapture(this);
       clipboardHistoryCapture.start();
+      com.google.android.accessibility.talkback.backup.DataSyncManager.start(this);
     } catch (RuntimeException e) {
       LogUtils.w(TAG, "Could not initialize clipboard history after unlock: %s", e);
     }

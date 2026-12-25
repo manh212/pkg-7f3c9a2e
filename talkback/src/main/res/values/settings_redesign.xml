@@ -114,6 +114,15 @@
   <string name="backup_include_personal_comms_message" translatable="false">Bạn có muốn sao lưu cả dữ liệu cá nhân về tin nhắn, nhật ký cuộc gọi và danh bạ điện thoại vào tệp này không? Chọn Không nếu bạn định chia sẻ tệp cho người khác.</string>
   <string name="backup_include_personal_comms_yes" translatable="false">Có, sao lưu cả tin nhắn và danh bạ</string>
   <string name="backup_include_personal_comms_no" translatable="false">Không, bỏ qua tin nhắn và danh bạ</string>
+  <string name="pref_data_sync_screen_key" translatable="false">pref_data_sync_screen</string>
+  <string name="title_pref_data_sync" translatable="false">Đồng bộ dữ liệu</string>
+  <string name="summary_pref_data_sync" translatable="false">Chỉ đồng bộ giữa các thiết bị cùng tài khoản khi có thay đổi mới (chờ 45 giây), không lưu vào bản sao lưu trực tuyến và không hiện thông báo.</string>
+  <string name="data_sync_items_category" translatable="false">Mục đồng bộ</string>
+  <string name="sync_send_text_to_device_action" translatable="false">Gửi văn bản này đến thiết bị khác</string>
+  <string name="sync_send_text_choose_device_title" translatable="false">Chọn thiết bị nhận</string>
+  <string name="sync_send_text_done" translatable="false">Đã gửi văn bản đến %1$s.</string>
+  <string name="sync_send_text_no_other_device" translatable="false">Tài khoản hiện chỉ có một thiết bị. Hãy đăng nhập cùng tài khoản trên thiết bị khác để gửi văn bản.</string>
+  <string name="sync_send_text_failed" translatable="false">Không thể gửi văn bản đến thiết bị khác.</string>
   <string name="backup_api_keys_export_warning_title" translatable="false">Cảnh báo sao lưu khóa API</string>
   <string name="backup_api_keys_export_warning_message" translatable="false">Tệp này chỉ chứa các khóa API bí mật của bạn dưới dạng văn bản. Không gửi hoặc chia sẻ tệp này cho người khác. Bạn có chắc muốn tiếp tục sao lưu không?</string>
   <string name="backup_restore_secrets_title" translatable="false">Khôi phục khóa API từ bản sao lưu?</string>

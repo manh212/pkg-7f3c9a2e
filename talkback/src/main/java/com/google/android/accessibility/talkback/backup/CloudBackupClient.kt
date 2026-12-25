@@ -2,6 +2,7 @@ package com.google.android.accessibility.talkback.backup
 
 import android.content.Context
 import android.os.Build
+import android.util.Base64
 import com.google.android.accessibility.talkback.licensing.AccountSession
 import io.meridian.licensing.VpsConnection
 import io.meridian.licensing.VpsTlsPinning
@@ -55,6 +56,23 @@ object CloudBackupClient {
     val sizeBytes: Long,
     val deviceLabel: String,
     val updatedAt: Long,
+  )
+
+  data class AccountDevice(
+    val id: String,
+    val label: String,
+    val lastSeen: Long,
+    val isCurrent: Boolean,
+  )
+
+  data class SyncRelayItem(
+    val id: Long,
+    val kind: String,
+    val slot: String,
+    val fromDeviceLabel: String,
+    val payloadBytes: ByteArray?,
+    val text: String?,
+    val createdAt: Long,
   )
 
   fun slotNameFor(item: BackupItem?): String =
@@ -242,7 +260,168 @@ object CloudBackupClient {
     }
   }
 
-  private fun requireOriginAndBearer(context: Context): Pair<String, String> {
+  @Throws(IOException::class)
+  fun listDevices(context: Context): List<AccountDevice> {
+    val app = context.applicationContext ?: context
+    val (origin, bearer) = requireOriginAndBearer(app)
+    val conn = openConnection("$origin/api/v1/backups/devices", "GET", bearer)
+    try {
+      val code = conn.responseCode
+      if (code != HttpURLConnection.HTTP_OK) {
+        throw mapError(code, readErrorDetail(conn), routeMissing = true)
+      }
+      val body = readBounded(conn.inputStream, MAX_JSON_RESPONSE_BYTES).toString(Charsets.UTF_8)
+      val doc = JSONObject(body)
+      val arr = doc.optJSONArray("devices") ?: return emptyList()
+      val out = ArrayList<AccountDevice>(arr.length())
+      for (i in 0 until arr.length()) {
+        val obj = arr.optJSONObject(i) ?: continue
+        val id = obj.optString("id", "").trim()
+        if (id.isEmpty()) continue
+        out +=
+          AccountDevice(
+            id = id,
+            label = obj.optString("label", "").trim(),
+            lastSeen = obj.optLong("last_seen", 0L),
+            isCurrent = obj.optBoolean("is_current", false),
+          )
+      }
+      return out
+    } finally {
+      conn.disconnect()
+    }
+  }
+
+  @Throws(IOException::class)
+  fun pushSyncSlot(context: Context, slot: String, json: String): Int {
+    require(isValidSlot(slot)) { "Invalid sync slot: $slot" }
+    val app = context.applicationContext ?: context
+    val (origin, bearer) = requireOriginAndBearer(app)
+    val plainBytes = json.toByteArray(Charsets.UTF_8)
+    val compressed = compressGzip(plainBytes)
+    if (compressed.size > 8 * 1024 * 1024) {
+      throw QuotaExceededException("Dữ liệu đồng bộ vượt quá giới hạn 8 MB.")
+    }
+    val conn = openConnection("$origin/api/v1/backups/sync_relay", "PUT", bearer)
+    try {
+      conn.doOutput = true
+      conn.setFixedLengthStreamingMode(compressed.size)
+      conn.setRequestProperty("Content-Type", "application/gzip")
+      conn.setRequestProperty("X-Meridian-Relay-Kind", "sync_slot")
+      conn.setRequestProperty("X-Meridian-Relay-Slot", slot)
+      conn.setRequestProperty("X-Meridian-Relay-Target", "*")
+      val label = deviceLabel()
+      if (label.isNotEmpty()) {
+        conn.setRequestProperty("X-Meridian-Device-Label", label)
+      }
+      conn.outputStream.use { it.write(compressed) }
+      val code = conn.responseCode
+      if (code != HttpURLConnection.HTTP_OK) {
+        throw mapError(code, readErrorDetail(conn), routeMissing = true)
+      }
+      val body = readBounded(conn.inputStream, MAX_JSON_RESPONSE_BYTES).toString(Charsets.UTF_8)
+      return JSONObject(body).optInt("queued", 0)
+    } finally {
+      conn.disconnect()
+    }
+  }
+
+  @Throws(IOException::class)
+  fun sendTextToDevice(
+    context: Context,
+    toDeviceId: String,
+    target: String,
+    text: String,
+  ): Boolean {
+    val app = context.applicationContext ?: context
+    val (origin, bearer) = requireOriginAndBearer(app)
+    val payload =
+      JSONObject()
+        .put("target", target)
+        .put("to_device_id", toDeviceId)
+        .put("text", text)
+        .put("from_device_label", deviceLabel())
+        .toString()
+        .toByteArray(Charsets.UTF_8)
+    val conn = openConnection("$origin/api/v1/backups/sync_relay", "PUT", bearer)
+    try {
+      conn.doOutput = true
+      conn.setFixedLengthStreamingMode(payload.size)
+      conn.setRequestProperty("Content-Type", "application/json")
+      val label = deviceLabel()
+      if (label.isNotEmpty()) {
+        conn.setRequestProperty("X-Meridian-Device-Label", label)
+      }
+      conn.outputStream.use { it.write(payload) }
+      val code = conn.responseCode
+      if (code != HttpURLConnection.HTTP_OK) {
+        throw mapError(code, readErrorDetail(conn), routeMissing = true)
+      }
+      val body = readBounded(conn.inputStream, MAX_JSON_RESPONSE_BYTES).toString(Charsets.UTF_8)
+      return JSONObject(body).optInt("queued", 0) > 0
+    } finally {
+      conn.disconnect()
+    }
+  }
+
+  @Throws(IOException::class)
+  fun pollSyncRelays(context: Context): List<SyncRelayItem> {
+    val app = context.applicationContext ?: context
+    val (origin, bearer) = requireOriginAndBearer(app)
+    val conn = openConnection("$origin/api/v1/backups/sync_relay", "GET", bearer)
+    try {
+      val code = conn.responseCode
+      if (code != HttpURLConnection.HTTP_OK) {
+        throw mapError(code, readErrorDetail(conn), routeMissing = true)
+      }
+      val body = readBounded(conn.inputStream, 12 * 1024 * 1024).toString(Charsets.UTF_8)
+      val doc = JSONObject(body)
+      val arr = doc.optJSONArray("items") ?: return emptyList()
+      val out = ArrayList<SyncRelayItem>(arr.length())
+      for (i in 0 until arr.length()) {
+        val obj = arr.optJSONObject(i) ?: continue
+        val id = obj.optLong("id", 0L)
+        if (id <= 0L) continue
+        val kind = obj.optString("kind", "")
+        val b64 = obj.optString("payload_b64", "")
+        val payloadBytes =
+          if (b64.isNotEmpty()) runCatching { Base64.decode(b64, Base64.DEFAULT) }.getOrNull() else null
+        out +=
+          SyncRelayItem(
+            id = id,
+            kind = kind,
+            slot = obj.optString("slot", ""),
+            fromDeviceLabel = obj.optString("from_device_label", ""),
+            payloadBytes = payloadBytes,
+            text = if (obj.has("text")) obj.optString("text", "") else null,
+            createdAt = obj.optLong("created_at", 0L),
+          )
+      }
+      return out
+    } finally {
+      conn.disconnect()
+    }
+  }
+
+  @Throws(IOException::class)
+  fun ackSyncRelays(context: Context, upToId: Long) {
+    val app = context.applicationContext ?: context
+    val (origin, bearer) = requireOriginAndBearer(app)
+    val conn = openConnection("$origin/api/v1/backups/sync_relay", "DELETE", bearer)
+    try {
+      if (upToId > 0L) {
+        conn.setRequestProperty("X-Meridian-Relay-Up-To", upToId.toString())
+      }
+      val code = conn.responseCode
+      if (code != HttpURLConnection.HTTP_OK) {
+        throw mapError(code, readErrorDetail(conn), routeMissing = true)
+      }
+    } finally {
+      conn.disconnect()
+    }
+  }
+
+    private fun requireOriginAndBearer(context: Context): Pair<String, String> {
     val bearer =
       try {
         AccountSession.distributionBearer(context)

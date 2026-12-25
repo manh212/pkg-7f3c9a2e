@@ -8,6 +8,10 @@
       android:title="@string/backup_item_category"
       android:fragment="com.google.android.accessibility.talkback.preference.base.BackupItemsFragment" />
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="@string/pref_data_sync_screen_key"
+      android:title="@string/title_pref_data_sync"
+      android:fragment="com.google.android.accessibility.talkback.preference.base.DataSyncFragment" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
       android:key="@string/pref_reset_app_screen_key"
       android:title="@string/backup_reset_reset_category"
       android:fragment="com.google.android.accessibility.talkback.preference.base.ResetAppFragment" />

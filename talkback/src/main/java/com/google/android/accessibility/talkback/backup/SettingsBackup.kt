@@ -186,6 +186,7 @@ object SettingsBackup {
       "meridian_forum_draft",
       "meridian_support_private",
       "launcher_recovery",
+      DataSyncManager.PREFS_NAME,
       "mode_rollback",
       "screen_light",
     )

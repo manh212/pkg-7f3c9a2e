@@ -112,6 +112,11 @@ class ClipboardHistoryFragment : NotificationCodeFragment(R.string.title_clipboa
     ClipboardHistory.restoreLegacyHistory(context)
     super.onResume()
     ClipboardHistory.addListener(onChange)
+    com.google.android.accessibility.talkback.backup.DataSyncManager.pollIncomingNow(
+      context,
+      force = true,
+      onApplied = onChange,
+    )
     view?.viewTreeObserver?.addOnWindowFocusChangeListener(onFocus)
     if (view?.hasWindowFocus() == true && !ShizukuClipboard.isWatching()) {
       ClipboardHistoryCapture.captureCurrent(requireContext())
@@ -176,6 +181,15 @@ class ClipboardHistoryFragment : NotificationCodeFragment(R.string.title_clipboa
               },
               PreferenceCustomActions.Entry(getString(R.string.text_collection_edit)) {
                 editEntry(text)
+              },
+              PreferenceCustomActions.Entry(getString(R.string.sync_send_text_to_device_action)) {
+                com.google.android.accessibility.talkback.backup.DataSyncManager.sendTextToOtherDevice(
+                  context,
+                  text,
+                  com.google.android.accessibility.talkback.backup.DataSyncManager.TARGET_CLIPBOARD,
+                  announce = { msg -> PreferencesActivityUtils.announceText(msg, context) },
+                  showDialog = { dlg -> dlg.show() },
+                )
               },
               PreferenceCustomActions.Entry(getString(R.string.notification_remove)) {
                 ClipboardHistory.remove(text)
