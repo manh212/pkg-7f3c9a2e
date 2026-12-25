@@ -1608,9 +1608,6 @@ public class GestureController {
     if (TutorialHooks.onGesture(gestureId, action)) {
       return;
     }
-    if (com.google.android.accessibility.talkback.remotecontrol.RemoteControlManager.onGesture(action)) {
-      return;
-    }
     if (NavigationMode.isModeTwo(service)) {
       switch (NavigationMode.swipeAction(gestureId)) {
         case SELECT_PREVIOUS -> {

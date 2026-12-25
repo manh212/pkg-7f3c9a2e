@@ -2862,6 +2862,9 @@ public class TalkBackService extends AccessibilityServiceCompat
     if (!isServiceActive() || PauseController.isPaused()) {
       return false;
     }
+    if (com.google.android.accessibility.talkback.remotecontrol.RemoteControlManager.onRawGesture(gestureId)) {
+      return true;
+    }
     // Return before feedback, training, menus and gesture recording. Both callback overloads
     // use this entry point; ignoring an action in GestureController still reports it as handled.
     Performance perf = Performance.getInstance();
@@ -2890,6 +2893,92 @@ public class TalkBackService extends AccessibilityServiceCompat
   public void performRemoteAction(String action) {
     if (gestureController != null && action != null && !action.isEmpty()) {
       gestureController.performAction(action, Performance.EVENT_ID_UNTRACKED);
+    }
+  }
+
+  public void performRemoteGesture(int gestureId) {
+    if (gestureController != null && isServiceActive() && !PauseController.isPaused()) {
+      gestureController.onGesture(gestureId, Performance.EVENT_ID_UNTRACKED);
+    }
+  }
+
+  public void performRemoteKeyEvent(int action, int keyCode, int metaState, int unicodeChar) {
+    if (!isServiceActive() || PauseController.isPaused()) {
+      return;
+    }
+    long now = SystemClock.uptimeMillis();
+    KeyEvent synthetic = new KeyEvent(now, now, action, keyCode, 0, metaState);
+    if (pipeline != null) {
+      pipeline.getInterpretationReceiver().input(
+          Performance.EVENT_ID_UNTRACKED, new Interpretation.Key(synthetic));
+    }
+    for (ServiceKeyEventListener listener : keyEventListeners) {
+      if (listener instanceof ProcessorVolumeStream) {
+        continue;
+      }
+      if (listener.onKeyEvent(synthetic, Performance.EVENT_ID_UNTRACKED)) {
+        return;
+      }
+    }
+    if (action != KeyEvent.ACTION_DOWN) {
+      return;
+    }
+    AccessibilityNodeInfo editable = findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+    if (editable == null || !editable.isEditable()) {
+      AccessibilityNodeInfo a11y = findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY);
+      if (a11y != null && a11y.isEditable()) {
+        editable = a11y;
+      } else {
+        editable = null;
+      }
+    }
+    if (editable != null) {
+      CharSequence cur = editable.getText();
+      String text = cur == null ? "" : cur.toString();
+      if (keyCode == KeyEvent.KEYCODE_DEL) {
+        if (!text.isEmpty()) {
+          android.os.Bundle args = new android.os.Bundle();
+          args.putCharSequence(
+              AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
+              text.substring(0, text.length() - 1));
+          editable.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
+        }
+        return;
+      }
+      if (keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+          if (editable.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId())) {
+            return;
+          }
+        }
+        android.os.Bundle args = new android.os.Bundle();
+        args.putCharSequence(
+            AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text + "\n");
+        editable.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
+        return;
+      }
+      if (unicodeChar > 0 && !Character.isISOControl(unicodeChar)) {
+        android.os.Bundle args = new android.os.Bundle();
+        args.putCharSequence(
+            AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
+            text + new String(Character.toChars(unicodeChar)));
+        editable.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
+        return;
+      }
+    }
+    if (gestureController == null) {
+      return;
+    }
+    switch (keyCode) {
+      case KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_DOWN ->
+          gestureController.onGesture(GESTURE_SWIPE_RIGHT, Performance.EVENT_ID_UNTRACKED);
+      case KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_UP ->
+          gestureController.onGesture(GESTURE_SWIPE_LEFT, Performance.EVENT_ID_UNTRACKED);
+      case KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_SPACE ->
+          gestureController.performAction(getString(R.string.shortcut_value_perform_click_action), Performance.EVENT_ID_UNTRACKED);
+      case KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BACK ->
+          performGlobalAction(GLOBAL_ACTION_BACK);
+      default -> {}
     }
   }
 

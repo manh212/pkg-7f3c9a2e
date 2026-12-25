@@ -1185,4 +1185,18 @@ public final class PluginHostBridge {
       return false;
     }
   }
+
+  public static boolean isRemoteControlConnected() {
+    return com.google.android.accessibility.talkback.remotecontrol.RemoteControlManager.isConnected();
+  }
+
+  public static boolean sendFileToRemoteDevice(@NonNull Context context, @NonNull File file) {
+    return com.google.android.accessibility.talkback.remotecontrol.RemoteFileTransfer.INSTANCE
+        .sendFileOrFolder(context, file);
+  }
+
+  public static boolean sendPathToRemoteDevice(@NonNull Context context, @NonNull String path) {
+    return com.google.android.accessibility.talkback.remotecontrol.RemoteFileTransfer.INSTANCE
+        .sendFileOrFolder(context, new File(path));
+  }
 }

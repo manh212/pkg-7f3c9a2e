@@ -15,6 +15,16 @@
       android:title="@string/remote_control_host_title"
       android:summary="@string/remote_control_host_summary" />
 
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="pref_remote_control_send_file"
+      android:title="@string/title_pref_remote_send_file"
+      android:summary="@string/summary_pref_remote_send_file" />
+
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="pref_remote_control_send_folder"
+      android:title="@string/title_pref_remote_send_folder"
+      android:summary="@string/summary_pref_remote_send_folder" />
+
   <SwitchPreference
       android:defaultValue="true"
       android:key="pref_remote_control_host_speak"

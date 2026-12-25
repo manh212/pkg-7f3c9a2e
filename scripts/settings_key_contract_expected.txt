@@ -552,6 +552,8 @@ pref_remote_control_host
 pref_remote_control_host_speak
 pref_remote_control_keep_screen_on
 pref_remote_control_screen
+pref_remote_control_send_file
+pref_remote_control_send_folder
 pref_remote_control_status
 pref_rename_keymap
 pref_reset_app_screen

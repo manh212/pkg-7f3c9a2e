@@ -1,9 +1,13 @@
 package com.google.android.accessibility.talkback.remotecontrol
 
+import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
 import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.graphics.Path
+import android.graphics.Rect
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.Build
@@ -11,18 +15,24 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.WindowManager
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import com.google.android.accessibility.talkback.TalkBackService
-import com.google.android.accessibility.talkback.licensing.AccountSession
-import io.meridian.licensing.VpsConnection
-import io.meridian.licensing.VpsTlsPinning
 import com.google.android.accessibility.talkback.clipboard.ClipboardHistory
+import com.google.android.accessibility.talkback.licensing.AccountSession
 import com.google.android.accessibility.utils.Performance
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 import com.google.android.accessibility.utils.output.SpeechController
+import io.meridian.licensing.VpsConnection
+import io.meridian.licensing.VpsTlsPinning
+import java.net.InetAddress
+import java.net.Socket
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
+import javax.net.SocketFactory
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -36,6 +46,7 @@ object RemoteControlManager {
   const val PREF_KEEP_SCREEN_ON = "pref_remote_control_keep_screen_on"
   const val PREF_AUTO_SAME_ACCOUNT = "pref_remote_control_auto_same_account"
   private const val ECHO_GUARD_KEY = "meridian_remote_echo"
+  private const val MAX_RECONNECT_ATTEMPTS = 5
 
   enum class Role {
     IDLE,
@@ -55,10 +66,27 @@ object RemoteControlManager {
 
   private val mainHandler = Handler(Looper.getMainLooper())
   private val listeners = CopyOnWriteArrayList<(UiState) -> Unit>()
+
+  private class NoDelaySocketFactory : SocketFactory() {
+    private val delegate = getDefault()
+    private fun configure(s: Socket): Socket {
+      runCatching { s.tcpNoDelay = true }
+      return s
+    }
+    override fun createSocket(): Socket = configure(delegate.createSocket())
+    override fun createSocket(host: String?, port: Int): Socket = configure(delegate.createSocket(host, port))
+    override fun createSocket(host: String?, port: Int, localHost: InetAddress?, localPort: Int): Socket =
+      configure(delegate.createSocket(host, port, localHost, localPort))
+    override fun createSocket(host: InetAddress?, port: Int): Socket = configure(delegate.createSocket(host, port))
+    override fun createSocket(address: InetAddress?, port: Int, localAddress: InetAddress?, localPort: Int): Socket =
+      configure(delegate.createSocket(address, port, localAddress, localPort))
+  }
+
   private val wsClient: OkHttpClient by lazy {
     val builder = OkHttpClient.Builder()
+      .socketFactory(NoDelaySocketFactory())
       .pingInterval(20, TimeUnit.SECONDS)
-      .connectTimeout(12, TimeUnit.SECONDS)
+      .connectTimeout(10, TimeUnit.SECONDS)
       .readTimeout(0, TimeUnit.MILLISECONDS)
       .writeTimeout(10, TimeUnit.SECONDS)
     val factory = VpsTlsPinning.socketFactory()
@@ -74,6 +102,23 @@ object RemoteControlManager {
   @Volatile private var state: UiState = UiState()
   @Volatile private var wakeLock: PowerManager.WakeLock? = null
   @Volatile private var approvalDialog: AlertDialog? = null
+
+  // Reconnect tracking
+  @Volatile private var manualDisconnect = false
+  @Volatile private var lastIsHost = false
+  @Volatile private var lastCode = ""
+  @Volatile private var reconnectAttempt = 0
+  private var reconnectRunnable: Runnable? = null
+
+  // TTS deduplication
+  @Volatile private var lastSpeechText = ""
+  @Volatile private var lastSpeechAt = 0L
+
+  // Host remote explore state (for lift-to-type on virtual keyboard)
+  @Volatile private var lastExploredIsIme = false
+  @Volatile private var lastExploredX = -1f
+  @Volatile private var lastExploredY = -1f
+  @Volatile private var lastExploredBounds: Rect? = null
 
   fun init(context: Context) {
     appContext = context.applicationContext
@@ -110,6 +155,10 @@ object RemoteControlManager {
   fun isActiveSession(): Boolean = state.role != Role.IDLE
 
   @JvmStatic
+  fun isConnected(): Boolean =
+    state.role == Role.CONTROLLER_CONNECTED || state.role == Role.HOST_CONNECTED
+
+  @JvmStatic
   fun isControllingRemote(): Boolean = state.role == Role.CONTROLLER_CONNECTED
 
   fun startHost(context: Context, rawCode: String) {
@@ -121,7 +170,12 @@ object RemoteControlManager {
       return
     }
     saveHostCode(app, code)
-    disconnectInternal(notifyPeer = true, announce = false)
+    cancelReconnect()
+    manualDisconnect = false
+    lastIsHost = true
+    lastCode = code
+    reconnectAttempt = 0
+    disconnectInternal(notifyPeer = true, announce = false, keepReconnectTarget = true)
     updateState(
       UiState(
         role = Role.HOST_WAITING,
@@ -141,7 +195,12 @@ object RemoteControlManager {
       speakLocal("Mã kết nối phải gồm đúng 6 chữ số.", interrupt = true)
       return
     }
-    disconnectInternal(notifyPeer = true, announce = false)
+    cancelReconnect()
+    manualDisconnect = false
+    lastIsHost = false
+    lastCode = code
+    reconnectAttempt = 0
+    disconnectInternal(notifyPeer = true, announce = false, keepReconnectTarget = true)
     updateState(
       UiState(
         role = Role.CONTROLLER_CONNECTING,
@@ -155,62 +214,110 @@ object RemoteControlManager {
 
   @JvmStatic
   fun disconnect(reason: String = "user") {
+    manualDisconnect = true
+    cancelReconnect()
     val wasActive = state.role != Role.IDLE
     disconnectInternal(notifyPeer = true, announce = wasActive && reason != "service_stopped")
   }
 
+  /**
+   * Called from TalkBackService.handleOnGestureByIdInternal (raw gestureId BEFORE local mapping).
+   * Preserves the host phone's exact gesture configuration. Back-tap bypasses this method.
+   */
   @JvmStatic
-  fun onGesture(action: String?): Boolean {
-    if (action.isNullOrBlank()) return false
+  fun onRawGesture(gestureId: Int): Boolean {
     val cur = state
     if (cur.role != Role.CONTROLLER_CONNECTED || cur.paused) return false
-    val payload = JSONObject().put("t", "a").put("k", action).toString()
-    return webSocket?.send(payload) == true
+    return sendRawGesture(gestureId)
   }
+
+  fun sendRawGesture(gestureId: Int): Boolean {
+    val cur = state
+    if (cur.role != Role.CONTROLLER_CONNECTED || cur.paused) return false
+    return webSocket?.send("""{"t":"g","id":$gestureId}""") == true
+  }
+
+  fun sendActionFallback(action: String): Boolean {
+    val cur = state
+    if (cur.role != Role.CONTROLLER_CONNECTED || cur.paused) return false
+    return webSocket?.send(JSONObject().put("t", "a").put("k", action).toString()) == true
+  }
+
+  fun sendExplore(nx: Float, ny: Float): Boolean {
+    val cur = state
+    if (cur.role != Role.CONTROLLER_CONNECTED || cur.paused) return false
+    val xStr = "%.4f".format(java.util.Locale.US, nx)
+    val yStr = "%.4f".format(java.util.Locale.US, ny)
+    return webSocket?.send("""{"t":"e","x":$xStr,"y":$yStr}""") == true
+  }
+
+  fun sendExploreUp(nx: Float, ny: Float): Boolean {
+    val cur = state
+    if (cur.role != Role.CONTROLLER_CONNECTED || cur.paused) return false
+    val xStr = "%.4f".format(java.util.Locale.US, nx)
+    val yStr = "%.4f".format(java.util.Locale.US, ny)
+    return webSocket?.send("""{"t":"u","x":$xStr,"y":$yStr}""") == true
+  }
+
+  fun sendRawFrame(frame: String): Boolean = webSocket?.send(frame) == true
 
   @JvmStatic
   fun onKeyEvent(keyEvent: KeyEvent): Boolean {
     val cur = state
     if (cur.role == Role.IDLE) return false
     val code = keyEvent.keyCode
-    if (code != KeyEvent.KEYCODE_VOLUME_DOWN && code != KeyEvent.KEYCODE_VOLUME_UP) {
-      return false
-    }
-    if (keyEvent.action == KeyEvent.ACTION_UP) {
-      return true
-    }
-    if (keyEvent.action != KeyEvent.ACTION_DOWN || keyEvent.repeatCount > 0) {
-      return true
-    }
+
+    // Volume Up: disconnect immediately (both host & controller)
     if (code == KeyEvent.KEYCODE_VOLUME_UP) {
-      playTone(ToneGenerator.TONE_PROP_NACK, 160)
-      disconnect("volume_up")
+      if (keyEvent.action == KeyEvent.ACTION_DOWN && keyEvent.repeatCount == 0) {
+        playTone(ToneGenerator.TONE_PROP_NACK, 150)
+        disconnect("volume_up")
+      }
       return true
     }
-    // KEYCODE_VOLUME_DOWN toggles local control (pause/resume)
-    if (cur.role == Role.CONTROLLER_CONNECTED || cur.role == Role.HOST_CONNECTED) {
-      val nextPaused = !cur.paused
-      updateState(
-        cur.copy(
-          paused = nextPaused,
-          statusText = buildConnectedStatus(cur.role, cur.peerName, nextPaused),
-        )
-      )
-      webSocket?.send(JSONObject().put("t", "p").put("on", nextPaused).toString())
-      playTone(if (nextPaused) ToneGenerator.TONE_PROP_BEEP else ToneGenerator.TONE_PROP_ACK, 120)
-      val msg = when {
-        cur.role == Role.CONTROLLER_CONNECTED && nextPaused ->
-          "Đang điều khiển máy của bạn. Nhấn giảm âm lượng lần nữa để quay lại điều khiển thiết bị kia."
-        cur.role == Role.CONTROLLER_CONNECTED ->
-          "Đã quay lại điều khiển ${cur.peerName}."
-        nextPaused ->
-          "Đã tạm dừng điều khiển từ xa để bạn dùng máy của mình."
-        else ->
-          "Đã tiếp tục cho phép ${cur.peerName} điều khiển."
+
+    // Volume Down: pause / resume local control (both host & controller)
+    if (code == KeyEvent.KEYCODE_VOLUME_DOWN) {
+      if (keyEvent.action == KeyEvent.ACTION_DOWN && keyEvent.repeatCount == 0) {
+        if (cur.role == Role.CONTROLLER_CONNECTED || cur.role == Role.HOST_CONNECTED) {
+          val nextPaused = !cur.paused
+          updateState(
+            cur.copy(
+              paused = nextPaused,
+              statusText = buildConnectedStatus(cur.role, cur.peerName, nextPaused),
+            )
+          )
+          webSocket?.send("""{"t":"p","on":$nextPaused}""")
+          playTone(if (nextPaused) ToneGenerator.TONE_PROP_BEEP else ToneGenerator.TONE_PROP_ACK, 110)
+          val msg = when {
+            cur.role == Role.CONTROLLER_CONNECTED && nextPaused ->
+              "Đang điều khiển máy của bạn. Nhấn giảm âm lượng lần nữa để quay lại điều khiển thiết bị kia."
+            cur.role == Role.CONTROLLER_CONNECTED ->
+              "Đã quay lại điều khiển ${cur.peerName}."
+            nextPaused ->
+              "Đã tạm dừng điều khiển từ xa để bạn dùng máy của mình."
+            else ->
+              "Đã tiếp tục cho phép ${cur.peerName} điều khiển."
+          }
+          speakLocal(msg, interrupt = true)
+        }
       }
-      speakLocal(msg, interrupt = true)
+      return true
     }
-    return true
+
+    // All other hardware / Bluetooth keyboard keys -> forward to host when actively controlling
+    if (cur.role == Role.CONTROLLER_CONNECTED && !cur.paused) {
+      val payload = JSONObject()
+        .put("t", "k")
+        .put("a", keyEvent.action)
+        .put("c", code)
+        .put("m", keyEvent.metaState)
+        .put("u", keyEvent.unicodeChar)
+        .toString()
+      webSocket?.send(payload)
+      return true
+    }
+    return false
   }
 
   @JvmStatic
@@ -219,11 +326,19 @@ object RemoteControlManager {
     if (speechParams?.getBoolean(ECHO_GUARD_KEY, false) == true) return false
     val cur = state
     if (cur.role != Role.HOST_CONNECTED || cur.paused) return false
+    val content = text.toString()
+    val now = SystemClock.uptimeMillis()
+    if (content == lastSpeechText && now - lastSpeechAt < 120L) {
+      val ctx = appContext ?: return false
+      return !isHostSpeakEnabled(ctx)
+    }
+    lastSpeechText = content
+    lastSpeechAt = now
     val mode = if ((queueMode and SpeechController.QUEUE_MODE_BIT_INTERRUPT) != 0) "f" else "q"
     val payload = JSONObject()
       .put("t", "s")
       .put("m", mode)
-      .put("v", text.toString())
+      .put("v", content)
       .toString()
     webSocket?.send(payload)
     val ctx = appContext ?: return false
@@ -231,9 +346,12 @@ object RemoteControlManager {
   }
 
   @JvmStatic
-  fun sendTextToControlledDevice(text: CharSequence?): Boolean {
+  fun sendTextToControlledDevice(text: CharSequence?): Boolean = sendTextToPeer(text)
+
+  @JvmStatic
+  fun sendTextToPeer(text: CharSequence?): Boolean {
     val content = text?.toString() ?: return false
-    if (content.isEmpty() || state.role != Role.CONTROLLER_CONNECTED) return false
+    if (content.isEmpty() || !isConnected()) return false
     val payload = JSONObject().put("t", "c").put("v", content).toString()
     return webSocket?.send(payload) == true
   }
@@ -244,6 +362,7 @@ object RemoteControlManager {
       val bearer: String? = runCatching { AccountSession.distributionBearer(app) }.getOrNull()
       if (origin.isNullOrBlank() || bearer.isNullOrBlank()) {
         mainHandler.post {
+          manualDisconnect = true
           disconnectInternal(notifyPeer = false, announce = false)
           speakLocal("Bạn cần đăng nhập tài khoản Meridian đã kích hoạt dùng thử hoặc bản quyền để dùng điều khiển từ xa.", interrupt = true)
         }
@@ -259,6 +378,7 @@ object RemoteControlManager {
       val ws = wsClient.newWebSocket(req, object : WebSocketListener() {
         override fun onOpen(socket: WebSocket, response: Response) {
           if (webSocket !== socket) return
+          reconnectAttempt = 0
           val hello = JSONObject().apply {
             put("t", if (isHost) "host" else "join")
             put("code", code)
@@ -277,6 +397,9 @@ object RemoteControlManager {
           if (webSocket !== socket) return
           mainHandler.post {
             val wasActive = state.role != Role.IDLE
+            if (!manualDisconnect && wasActive && scheduleReconnect(app)) {
+              return@post
+            }
             disconnectInternal(notifyPeer = false, announce = false)
             if (wasActive) {
               playTone(ToneGenerator.TONE_PROP_NACK, 150)
@@ -290,6 +413,9 @@ object RemoteControlManager {
           val httpCode = response?.code() ?: 0
           mainHandler.post {
             val wasActive = state.role != Role.IDLE
+            if (!manualDisconnect && wasActive && httpCode != 401 && httpCode != 403 && httpCode != 429 && scheduleReconnect(app)) {
+              return@post
+            }
             disconnectInternal(notifyPeer = false, announce = false)
             if (wasActive) {
               playTone(ToneGenerator.TONE_PROP_NACK, 160)
@@ -307,9 +433,38 @@ object RemoteControlManager {
     }.start()
   }
 
+  private fun scheduleReconnect(app: Context): Boolean {
+    if (lastCode.length != 6 || reconnectAttempt >= MAX_RECONNECT_ATTEMPTS) return false
+    reconnectAttempt++
+    val delayMs = (reconnectAttempt * 1500L).coerceAtMost(6000L)
+    val prev = webSocket
+    webSocket = null
+    runCatching { prev?.cancel() }
+    RemoteTouchOverlay.sync(app, false)
+    updateState(state.copy(statusText = "Đang tự động kết nối lại ($reconnectAttempt/$MAX_RECONNECT_ATTEMPTS)…"))
+    if (reconnectAttempt == 1) {
+      speakLocal("Mạng chập chờn, đang tự động kết nối lại…", interrupt = true)
+    }
+    cancelReconnect()
+    val task = Runnable {
+      if (!manualDisconnect && lastCode.length == 6) {
+        openSocket(app, isHost = lastIsHost, code = lastCode)
+      }
+    }
+    reconnectRunnable = task
+    mainHandler.postDelayed(task, delayMs)
+    return true
+  }
+
+  private fun cancelReconnect() {
+    reconnectRunnable?.let { mainHandler.removeCallbacks(it) }
+    reconnectRunnable = null
+  }
+
   private fun handleIncoming(app: Context, raw: String) {
     val data = runCatching { JSONObject(raw) }.getOrNull() ?: return
-    when (data.optString("t")) {
+    val type = data.optString("t")
+    when (type) {
       "hosted" -> {
         val code = data.optString("code")
         val spaced = code.toCharArray().joinToString(" ")
@@ -344,7 +499,7 @@ object RemoteControlManager {
       }
       "ready" -> {
         val peer = data.optString("peer", "Thiết bị khác")
-        val isHost = state.role == Role.HOST_WAITING || state.role == Role.HOST_CONNECTED
+        val isHost = state.role == Role.HOST_WAITING || state.role == Role.HOST_CONNECTED || lastIsHost
         val newRole = if (isHost) Role.HOST_CONNECTED else Role.CONTROLLER_CONNECTED
         mainHandler.post {
           dismissApprovalDialog()
@@ -354,25 +509,68 @@ object RemoteControlManager {
               role = newRole,
               paused = false,
               peerName = peer,
-              hostCode = state.hostCode,
+              hostCode = state.hostCode.ifEmpty { lastCode },
               statusText = buildConnectedStatus(newRole, peer, false),
             )
           )
-          playTone(ToneGenerator.TONE_PROP_ACK, 150)
+          playTone(ToneGenerator.TONE_PROP_ACK, 140)
           val msg = if (isHost) {
             "Đã kết nối cho phép $peer điều khiển thiết bị này. Nhấn giảm âm lượng để tạm dừng, tăng âm lượng để ngắt."
           } else {
-            "Đã kết nối điều khiển $peer. Nhấn giảm âm lượng để điều khiển máy mình, tăng âm lượng để ngắt."
+            "Đã kết nối điều khiển $peer. Chạm hoặc vuốt để điều khiển như máy của bạn. Nhấn giảm âm lượng để dùng máy mình, tăng âm lượng để ngắt."
           }
           speakLocal(msg, interrupt = true)
         }
       }
+      "g" -> {
+        // Host executes raw gestureId using HOST's own gesture configuration
+        val gestureId = data.optInt("id", 0)
+        if (gestureId != 0 && state.role == Role.HOST_CONNECTED && !state.paused) {
+          mainHandler.post {
+            TalkBackService.getInstance()?.performRemoteGesture(gestureId)
+          }
+        }
+      }
       "a" -> {
-        // Host executes remote action natively
+        // Fallback named action
         val action = data.optString("k")
         if (action.isNotBlank() && state.role == Role.HOST_CONNECTED && !state.paused) {
           mainHandler.post {
             TalkBackService.getInstance()?.performRemoteAction(action)
+          }
+        }
+      }
+      "e" -> {
+        // Host remote Explore-by-Touch at normalized (x, y)
+        if (state.role == Role.HOST_CONNECTED && !state.paused) {
+          val nx = data.optDouble("x", -1.0).toFloat()
+          val ny = data.optDouble("y", -1.0).toFloat()
+          if (nx in 0f..1f && ny in 0f..1f) {
+            mainHandler.post { handleRemoteExplore(app, nx, ny) }
+          }
+        }
+      }
+      "u" -> {
+        // Host remote finger-up (lift-to-type on virtual keyboard)
+        if (state.role == Role.HOST_CONNECTED && !state.paused) {
+          val nx = data.optDouble("x", -1.0).toFloat()
+          val ny = data.optDouble("y", -1.0).toFloat()
+          if (nx in 0f..1f && ny in 0f..1f) {
+            mainHandler.post { handleRemoteExploreUp(app, nx, ny) }
+          }
+        }
+      }
+      "k" -> {
+        // Host remote hardware / Bluetooth keyboard event
+        if (state.role == Role.HOST_CONNECTED && !state.paused) {
+          val action = data.optInt("a", -1)
+          val keyCode = data.optInt("c", 0)
+          val meta = data.optInt("m", 0)
+          val unicode = data.optInt("u", 0)
+          if (action >= 0 && keyCode > 0) {
+            mainHandler.post {
+              TalkBackService.getInstance()?.performRemoteKeyEvent(action, keyCode, meta, unicode)
+            }
           }
         }
       }
@@ -385,9 +583,9 @@ object RemoteControlManager {
         }
       }
       "c" -> {
-        // Host receives clipboard text from controller (including passwords)
+        // Peer receives clipboard text (including passwords)
         val text = data.optString("v")
-        if (text.isNotEmpty() && state.role == Role.HOST_CONNECTED) {
+        if (text.isNotEmpty() && isConnected()) {
           mainHandler.post {
             val cm = app.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
             cm?.setPrimaryClip(ClipData.newPlainText("Meridian", text))
@@ -400,6 +598,11 @@ object RemoteControlManager {
                 .toString()
             )
           }
+        }
+      }
+      "f0", "f1", "f2" -> {
+        if (isConnected()) {
+          RemoteFileTransfer.handleIncomingFrame(app, type, data)
         }
       }
       "p" -> {
@@ -418,50 +621,135 @@ object RemoteControlManager {
           "room_busy" -> "Thiết bị này đang được người khác điều khiển."
           "denied" -> "Thiết bị kia đã từ chối yêu cầu kết nối."
           "timeout" -> "Thiết bị kia không phản hồi yêu cầu kết nối."
-          "rate_limited" -> "Bạn nhập sai mã quá nhiều lần, hãy thử lại sau ít phút."
+          "rate_limited" -> "Bạn thử sai mã quá nhiều lần, hãy đợi một lát."
+          "invalid_code" -> "Mã kết nối phải gồm đúng 6 chữ số."
           else -> "Không thể kết nối điều khiển từ xa."
         }
         mainHandler.post {
+          manualDisconnect = true
+          cancelReconnect()
           disconnectInternal(notifyPeer = false, announce = false)
-          playTone(ToneGenerator.TONE_PROP_NACK, 150)
+          playTone(ToneGenerator.TONE_PROP_NACK, 160)
           speakLocal(msg, interrupt = true)
         }
       }
       "bye" -> {
         mainHandler.post {
-          val wasActive = state.role != Role.IDLE
+          manualDisconnect = true
+          cancelReconnect()
           disconnectInternal(notifyPeer = false, announce = false)
-          if (wasActive) {
-            playTone(ToneGenerator.TONE_PROP_NACK, 150)
-            speakLocal("Thiết bị kia đã ngắt kết nối điều khiển từ xa.", interrupt = true)
-          }
+          playTone(ToneGenerator.TONE_PROP_NACK, 150)
+          speakLocal("Thiết bị kia đã ngắt phiên điều khiển từ xa.", interrupt = true)
         }
       }
     }
   }
 
+  private fun handleRemoteExplore(app: Context, nx: Float, ny: Float) {
+    val service = TalkBackService.getInstance() ?: return
+    val dm = app.resources.displayMetrics
+    val hx = (nx * dm.widthPixels).toInt().coerceIn(0, dm.widthPixels - 1)
+    val hy = (ny * dm.heightPixels).toInt().coerceIn(0, dm.heightPixels - 1)
+
+    val windows = runCatching { service.windows }.getOrNull() ?: return
+    // Search top-most windows first (highest layer first), prioritizing IME keyboard when visible
+    val sorted = windows.sortedWith(
+      compareByDescending<AccessibilityWindowInfo> { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+        .thenByDescending { it.layer }
+    )
+
+    for (win in sorted) {
+      val winBounds = Rect()
+      win.getBoundsInScreen(winBounds)
+      if (!winBounds.contains(hx, hy)) continue
+      val root = win.root ?: continue
+      val hit = findDeepestTargetAt(root, hx, hy)
+      if (hit != null) {
+        val b = Rect()
+        hit.getBoundsInScreen(b)
+        val sameAsLast = lastExploredBounds == b && lastExploredIsIme == (win.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD)
+        lastExploredIsIme = win.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD
+        lastExploredX = hx.toFloat()
+        lastExploredY = hy.toFloat()
+        lastExploredBounds = b
+        if (!sameAsLast) {
+          hit.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS)
+        }
+        return
+      }
+    }
+  }
+
+  private fun handleRemoteExploreUp(app: Context, nx: Float, ny: Float) {
+    if (!lastExploredIsIme) return
+    val service = TalkBackService.getInstance() ?: return
+    val dm = app.resources.displayMetrics
+    val hx = (nx * dm.widthPixels).coerceIn(0f, (dm.widthPixels - 1).toFloat())
+    val hy = (ny * dm.heightPixels).coerceIn(0f, (dm.heightPixels - 1).toFloat())
+
+    val focused = runCatching { service.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY) }.getOrNull()
+    if (focused != null) {
+      val clicked = focused.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+      if (clicked) return
+    }
+    // Fallback: synthetic 20ms tap for custom / banking soft keyboards
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+      val path = Path().apply { moveTo(hx, hy) }
+      val stroke = GestureDescription.StrokeDescription(path, 0L, 20L)
+      service.dispatchGesture(GestureDescription.Builder().addStroke(stroke).build(), null, null)
+    }
+  }
+
+  private fun findDeepestTargetAt(node: AccessibilityNodeInfo, x: Int, y: Int): AccessibilityNodeInfo? {
+    if (!node.isVisibleToUser) return null
+    val bounds = Rect()
+    node.getBoundsInScreen(bounds)
+    if (!bounds.contains(x, y)) return null
+
+    for (i in node.childCount - 1 downTo 0) {
+      val child = node.getChild(i) ?: continue
+      val deeper = findDeepestTargetAt(child, x, y)
+      if (deeper != null) return deeper
+    }
+
+    val hasLabel = !node.text.isNullOrBlank() || !node.contentDescription.isNullOrBlank()
+    val interactive = node.isClickable || node.isFocusable || node.isCheckable || node.isEditable || node.isLongClickable
+    return if (hasLabel || interactive) node else null
+  }
+
   private fun showApprovalDialog(app: Context, peerName: String) {
     dismissApprovalDialog()
-    val service = TalkBackService.getInstance()
-    val dialogCtx: Context = service ?: app
-    speakLocal("$peerName muốn điều khiển thiết bị này. Chọn Cho phép hoặc Từ chối.", interrupt = true)
-    runCatching {
-      val dlg = AlertDialog.Builder(dialogCtx, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+    playTone(ToneGenerator.TONE_PROP_BEEP2, 180)
+    speakLocal("$peerName đang yêu cầu điều khiển thiết bị của bạn. Chọn Cho phép hoặc Từ chối.", interrupt = true)
+    try {
+      val ctx = TalkBackService.getInstance() ?: app
+      val builder = AlertDialog.Builder(ctx)
         .setTitle("Yêu cầu điều khiển từ xa")
-        .setMessage("$peerName muốn điều khiển thiết bị này.")
+        .setMessage("$peerName muốn điều khiển thiết bị này. Bạn có cho phép không?")
         .setCancelable(false)
-        .setPositiveButton("Cho phép") { _, _ ->
-          webSocket?.send(JSONObject().put("t", "allow").toString())
+        .setPositiveButton("Cho phép") { d, _ ->
+          d.dismiss()
+          webSocket?.send("""{"t":"allow"}""")
         }
-        .setNegativeButton("Từ chối") { _, _ ->
-          webSocket?.send(JSONObject().put("t", "deny").toString())
+        .setNegativeButton("Từ chối") { d, _ ->
+          d.dismiss()
+          webSocket?.send("""{"t":"deny"}""")
         }
-        .create()
-      if (service != null) {
-        dlg.window?.setType(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY)
+      val dialog = builder.create()
+      val win = dialog.window
+      if (win != null) {
+        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) {
+          WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
+        } else {
+          @Suppress("DEPRECATION")
+          WindowManager.LayoutParams.TYPE_SYSTEM_ALERT
+        }
+        win.setType(type)
       }
-      approvalDialog = dlg
-      dlg.show()
+      approvalDialog = dialog
+      dialog.show()
+    } catch (_: Throwable) {
+      webSocket?.send("""{"t":"deny"}""")
     }
   }
 
@@ -470,74 +758,89 @@ object RemoteControlManager {
     approvalDialog = null
   }
 
-  private fun disconnectInternal(notifyPeer: Boolean, announce: Boolean) {
-    dismissApprovalDialog()
+  private fun disconnectInternal(notifyPeer: Boolean, announce: Boolean, keepReconnectTarget: Boolean = false) {
     val ws = webSocket
     webSocket = null
-    if (ws != null) {
-      if (notifyPeer) runCatching { ws.send("""{"t":"bye"}""") }
-      runCatching { ws.close(1000, "bye") }
+    if (notifyPeer && ws != null) {
+      runCatching { ws.send("""{"t":"bye"}""") }
     }
-    releaseWakeLock()
-    updateState(UiState(role = Role.IDLE, paused = false, peerName = "", hostCode = "", statusText = "Chưa kết nối"))
-    if (announce) {
-      speakLocal("Đã ngắt kết nối điều khiển từ xa.", interrupt = true)
+    runCatching { ws?.close(1000, "done") }
+    if (!keepReconnectTarget) {
+      lastCode = ""
+      reconnectAttempt = 0
     }
-  }
-
-  private fun buildConnectedStatus(role: Role, peer: String, paused: Boolean): String = when {
-    role == Role.CONTROLLER_CONNECTED && paused -> "Đang tạm dừng (điều khiển máy của bạn) — kết nối với $peer"
-    role == Role.CONTROLLER_CONNECTED -> "Đang điều khiển $peer"
-    role == Role.HOST_CONNECTED && paused -> "Đang tạm dừng — $peer đang kết nối"
-    else -> "Đang cho phép $peer điều khiển"
+    lastExploredIsIme = false
+    lastExploredBounds = null
+    RemoteFileTransfer.cancelAllIncoming()
+    mainHandler.post {
+      dismissApprovalDialog()
+      releaseWakeLock()
+      updateState(UiState())
+      if (announce) {
+        speakLocal("Đã ngắt điều khiển từ xa.", interrupt = true)
+      }
+    }
   }
 
   private fun updateState(next: UiState) {
     state = next
-    mainHandler.post {
-      for (l in listeners) l(next)
+    val app = appContext
+    if (app != null) {
+      val overlayActive = next.role == Role.CONTROLLER_CONNECTED && !next.paused
+      RemoteTouchOverlay.sync(app, overlayActive)
+    }
+    for (l in listeners) {
+      mainHandler.post { l(next) }
     }
   }
 
-  private fun speakLocal(text: String, interrupt: Boolean) {
-    val svc = TalkBackService.getInstance() ?: return
-    val sc = svc.speechController ?: return
-    val params = Bundle().apply { putBoolean(ECHO_GUARD_KEY, true) }
-    val opts = SpeechController.SpeakOptions.create()
-      .setQueueMode(if (interrupt) SpeechController.QUEUE_MODE_INTERRUPT else SpeechController.QUEUE_MODE_QUEUE)
-      .setSpeechParams(params)
-    sc.speak(text, Performance.EVENT_ID_UNTRACKED, opts)
-  }
-
-  private fun playTone(tone: Int, durationMs: Int) {
-    runCatching {
-      val tg = ToneGenerator(AudioManager.STREAM_ACCESSIBILITY, 80)
-      tg.startTone(tone, durationMs)
-      mainHandler.postDelayed({ runCatching { tg.release() } }, (durationMs + 80).toLong())
+  private fun buildConnectedStatus(role: Role, peer: String, paused: Boolean): String {
+    return when {
+      role == Role.CONTROLLER_CONNECTED && paused -> "Tạm dừng (đang dùng máy mình) — kết nối với $peer"
+      role == Role.CONTROLLER_CONNECTED -> "Đang điều khiển $peer"
+      role == Role.HOST_CONNECTED && paused -> "Tạm dừng — $peer đang chờ"
+      role == Role.HOST_CONNECTED -> "$peer đang điều khiển thiết bị này"
+      else -> "Chưa kết nối"
     }
   }
 
-  @Suppress("DEPRECATION")
   private fun acquireWakeLock(app: Context) {
     releaseWakeLock()
     runCatching {
       val pm = app.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
+      @Suppress("DEPRECATION")
       val wl = pm.newWakeLock(
         PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP,
-        "Meridian:RemoteControl"
+        "meridian:remote_control"
       )
-      wl.acquire(30 * 60 * 1000L)
+      wl.setReferenceCounted(false)
+      wl.acquire(3 * 60 * 60 * 1000L)
       wakeLock = wl
     }
   }
 
   private fun releaseWakeLock() {
     runCatching {
-      val wl = wakeLock
-      wakeLock = null
-      if (wl != null && wl.isHeld) wl.release()
+      wakeLock?.let { if (it.isHeld) it.release() }
+    }
+    wakeLock = null
+  }
+
+  private fun playTone(tone: Int, durationMs: Int) {
+    runCatching {
+      val tg = ToneGenerator(AudioManager.STREAM_ACCESSIBILITY, 75)
+      tg.startTone(tone, durationMs)
+      mainHandler.postDelayed({ runCatching { tg.release() } }, durationMs + 120L)
     }
   }
-}
 
-// Dedicated /api/v1/remote/ws client (trial/paid accounts only)
+  fun speakLocal(text: String, interrupt: Boolean) {
+    val service = TalkBackService.getInstance() ?: return
+    val sc = runCatching { service.speechController }.getOrNull() ?: return
+    val opts = SpeechController.SpeakOptions.create()
+      .setQueueMode(if (interrupt) SpeechController.QUEUE_MODE_INTERRUPT else SpeechController.QUEUE_MODE_QUEUE)
+    val params = Bundle().apply { putBoolean(ECHO_GUARD_KEY, true) }
+    opts.setSpeechParams(params)
+    sc.speak(text, Performance.EVENT_ID_UNTRACKED, opts)
+  }
+}
