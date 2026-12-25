@@ -177,7 +177,7 @@ public final class GranularityTraversal {
     }
     TextSegmentIterator iterator =
         granularity == AccessibilityNodeInfo.MOVEMENT_GRANULARITY_LINE
-            ? GranularityIterator.getLineIterator(lineIteratorMode, node, text)
+            ? GranularityIterator.getLogicalLineIterator(lineIteratorMode, text)
             : GranularityIterator.getIteratorForGranularity(text, granularity);
     if (iterator == null) {
       LogUtils.v(TAG, "Iterator for granularity traversal is null.");
@@ -211,18 +211,12 @@ public final class GranularityTraversal {
    */
   public static boolean shouldHandleLineGranularityTraversalInTalkback(
       AccessibilityNodeInfoCompat node, boolean forward) {
-    if (WebInterfaceUtils.isWebContainer(node)
-        || AccessibilityNodeInfoUtils.isNonEditableSelectableText(node)) {
+    if (WebInterfaceUtils.isWebContainer(node)) {
       LogUtils.v(TAG, "Line granularity traversal is handled by the framework");
       return false;
     }
 
     if (Role.getRole(node) != Role.ROLE_EDIT_TEXT) {
-      if ((node.getMovementGranularities()
-              & AccessibilityNodeInfoCompat.MOVEMENT_GRANULARITY_LINE)
-          != 0) {
-        return false;
-      }
       return !TextUtils.isEmpty(getLineTraversalText(node));
     }
 

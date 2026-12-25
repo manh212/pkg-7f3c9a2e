@@ -349,4 +349,24 @@ public final class ScrollAheadTest {
     assertFalse(
         FocusProcessorForLogicalNavigation.isPivotFillingList(shortItem, shortRect, list));
   }
+
+  @Test
+  public void pageLearningWaitsPastSmoothScrollThrottleInterval() {
+    // Smooth-scrolling RecyclerViews emit TYPE_VIEW_SCROLLED roughly every 100 ms; 32 ms or 100 ms
+    // quietness is still mid-scroll, while 150 ms indicates the smooth scroll has actually settled.
+    assertFalse(FocusProcessorForLogicalNavigation.isPageQuietToLearn(1032, 1000));
+    assertFalse(FocusProcessorForLogicalNavigation.isPageQuietToLearn(1100, 1000));
+    assertFalse(FocusProcessorForLogicalNavigation.isPageQuietToLearn(1149, 1000));
+    assertTrue(FocusProcessorForLogicalNavigation.isPageQuietToLearn(1150, 1000));
+  }
+
+  @Test
+  public void recentlyScrolledAheadMatchesWindowWithinGuardWindow() {
+    assertTrue(ScrollAhead.recentlyScrolledAhead(7, 7, 1000, 1200));
+    assertTrue(ScrollAhead.recentlyScrolledAhead(7, 7, 1000, 1649));
+    assertFalse(ScrollAhead.recentlyScrolledAhead(7, 7, 1000, 1650));
+    assertFalse(ScrollAhead.recentlyScrolledAhead(8, 7, 1000, 1200));
+    assertFalse(ScrollAhead.recentlyScrolledAhead(-1, -1, 1000, 1200));
+    assertFalse(ScrollAhead.recentlyScrolledAhead(7, 7, 0, 1200));
+  }
 }

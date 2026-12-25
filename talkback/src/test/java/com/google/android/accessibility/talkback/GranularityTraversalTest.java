@@ -56,13 +56,13 @@ public class GranularityTraversalTest {
   }
 
   @Test
-  public void leavesTextToFrameworkWhenLineMovementIsAvailable() {
+  public void handlesNonEditableTextEvenWhenFrameworkOffersLineMovement() {
     AccessibilityNodeInfoCompat node =
         textNode(
             AccessibilityNodeInfo.MOVEMENT_GRANULARITY_WORD
                 | AccessibilityNodeInfo.MOVEMENT_GRANULARITY_LINE);
 
-    assertFalse(GranularityTraversal.shouldHandleLineGranularityTraversalInTalkback(node, true));
+    assertTrue(GranularityTraversal.shouldHandleLineGranularityTraversalInTalkback(node, true));
   }
 
   @Test
