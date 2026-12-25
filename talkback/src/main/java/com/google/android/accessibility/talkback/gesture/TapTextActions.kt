@@ -27,6 +27,7 @@ import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.talkback.taskassistant.TaskProtocol
 import com.google.android.accessibility.utils.Performance
+import com.google.android.accessibility.utils.output.FeedbackItem
 import com.google.android.accessibility.utils.output.SpeechController
 import java.util.ArrayDeque
 
@@ -274,7 +275,7 @@ object TapTextActions {
     speech.speak(
       message,
       Performance.EVENT_ID_UNTRACKED,
-      SpeechController.SpeakOptions.create().setQueueMode(SpeechController.QUEUE_MODE_QUEUE),
+      SpeechController.SpeakOptions.create().setQueueMode(SpeechController.QUEUE_MODE_QUEUE).setFlags(FeedbackItem.FLAG_NO_HISTORY or FeedbackItem.FLAG_FORCE_FEEDBACK_ALL),
     )
   }
 }

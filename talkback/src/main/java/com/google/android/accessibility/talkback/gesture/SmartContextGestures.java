@@ -21,6 +21,7 @@ import com.google.android.accessibility.talkback.appstore.PluginManager;
 import com.google.android.accessibility.talkback.selector.NavigationMode;
 import com.google.android.accessibility.utils.Performance;
 import com.google.android.accessibility.utils.SharedPreferencesUtils;
+import com.google.android.accessibility.utils.output.FeedbackItem;
 import com.google.android.accessibility.utils.output.SpeechController;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -579,7 +580,9 @@ public final class SmartContextGestures {
   private static void say(TalkBackService service, String message) {
     if (service.getSpeechController() != null) {
       service.getSpeechController().speak(message, Performance.EVENT_ID_UNTRACKED,
-          SpeechController.SpeakOptions.create().setQueueMode(SpeechController.QUEUE_MODE_QUEUE));
+          SpeechController.SpeakOptions.create()
+              .setQueueMode(SpeechController.QUEUE_MODE_QUEUE)
+              .setFlags(FeedbackItem.FLAG_NO_HISTORY | FeedbackItem.FLAG_FORCE_FEEDBACK_ALL));
     }
   }
 
@@ -748,7 +751,8 @@ public final class SmartContextGestures {
     if (service.getSpeechController() != null) {
       service.getSpeechController().speak(message, Performance.EVENT_ID_UNTRACKED,
           SpeechController.SpeakOptions.create()
-              .setQueueMode(SpeechController.QUEUE_MODE_INTERRUPT));
+              .setQueueMode(SpeechController.QUEUE_MODE_INTERRUPT)
+              .setFlags(FeedbackItem.FLAG_NO_HISTORY | FeedbackItem.FLAG_FORCE_FEEDBACK_ALL));
     }
   }
 

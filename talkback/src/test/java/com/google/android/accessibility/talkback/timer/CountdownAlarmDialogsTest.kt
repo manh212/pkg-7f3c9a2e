@@ -48,4 +48,20 @@ class CountdownAlarmDialogsTest {
     assertNotNull(dialog)
     assertTrue(dialog.isShowing)
   }
+
+  @Test
+  fun showRunning_withNullEventId_doesNotCrash() {
+    CountdownAlarm.add(context, "Nghỉ mắt", 60_000L)
+
+    CountdownAlarmDialogs.showRunning(context, speaker = null, eventId = null)
+
+    val dialog = ShadowDialog.getLatestDialog()
+    assertNotNull(dialog)
+    assertTrue(dialog.isShowing)
+  }
+
+  @Test
+  fun showAdd_withNullEventId_doesNotCrash() {
+    CountdownAlarmDialogs.showAdd(context, speaker = null, eventId = null)
+  }
 }

@@ -44,7 +44,7 @@ object CountdownAlarmDialogs {
     AlertDialog.Builder(themedContext(context))
 
   @JvmStatic
-  fun showAdd(context: Context, speaker: SpeechControllerImpl?, eventId: EventId) {
+  fun showAdd(context: Context, speaker: SpeechControllerImpl?, eventId: EventId?) {
     val launched =
       runCatching {
         context.startActivity(
@@ -140,7 +140,7 @@ object CountdownAlarmDialogs {
   internal fun buildAddDialog(
     context: Context,
     speaker: SpeechControllerImpl?,
-    eventId: EventId,
+    eventId: EventId?,
   ): AlertDialog {
     val uiContext = themedContext(context)
     val form = AlarmForm(uiContext)
@@ -177,7 +177,7 @@ object CountdownAlarmDialogs {
   }
 
   @JvmStatic
-  fun showRunning(context: Context, speaker: SpeechControllerImpl?, eventId: EventId) {
+  fun showRunning(context: Context, speaker: SpeechControllerImpl?, eventId: EventId?) {
     val running = CountdownAlarm.alarms(context)
     if (running.isEmpty()) {
       speak(context, speaker, eventId, R.string.countdown_alarm_none_running)
@@ -281,7 +281,7 @@ object CountdownAlarmDialogs {
   private fun speak(
     context: Context,
     speaker: SpeechControllerImpl?,
-    eventId: EventId,
+    eventId: EventId?,
     textResource: Int,
   ) {
     speaker?.speak(
