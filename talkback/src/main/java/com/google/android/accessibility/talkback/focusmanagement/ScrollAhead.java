@@ -69,7 +69,34 @@ public final class ScrollAhead {
   private static @Nullable ScrollAhead current;
 
   private final FocusProcessorForLogicalNavigation navigation;
+  private static final long RECENT_SCROLL_AHEAD_GUARD_MS = 650L;
+  private static final long SCROLLED_AWAY_RECHECK_MS = 160L;
+  private static final long SCROLLED_AWAY_INFLIGHT_WINDOW_MS = 500L;
+
+  private static long lastGlobalPageUptime;
+  private static int lastGlobalPageWindowId = -1;
+
   private final Handler handler = new Handler(Looper.getMainLooper());
+  private final Handler recheckHandler = new Handler(Looper.getMainLooper());
+
+  /**
+   * Returns whether scroll-ahead performed a page scroll in {@code windowId} within {@link
+   * #RECENT_SCROLL_AHEAD_GUARD_MS} of {@code nowUptimeMs}.
+   */
+  public static boolean recentlyScrolledAhead(int windowId, long nowUptimeMs) {
+    return recentlyScrolledAhead(
+        windowId, lastGlobalPageWindowId, lastGlobalPageUptime, nowUptimeMs);
+  }
+
+  @VisibleForTesting
+  static boolean recentlyScrolledAhead(
+      int windowId, int pageWindowId, long pageUptime, long nowUptimeMs) {
+    return windowId >= 0
+        && pageWindowId == windowId
+        && pageUptime > 0
+        && nowUptimeMs >= pageUptime
+        && (nowUptimeMs - pageUptime) < RECENT_SCROLL_AHEAD_GUARD_MS;
+  }
   private @Nullable AccessibilityNodeInfoCompat focused;
   private int pages;
   private long waitStart;
@@ -217,8 +244,60 @@ public final class ScrollAhead {
     if (bounds == null || list == null) {
       return;
     }
-    int shift = FocusProcessorForLogicalNavigation.scrollDeltaSumY() - deltaSumAtScroll;
-    if (stillOnScreenAfter(bounds, shift, pageListBounds)) {
+    evaluateScrolledAway(
+        node,
+        new Rect(bounds),
+        list,
+        new Rect(pageListBounds),
+        deltaSumAtScroll,
+        scrollForward,
+        lastPageUptime,
+        /* allowDeferredRecheck= */ true);
+  }
+
+  private void evaluateScrolledAway(
+      AccessibilityNodeInfoCompat node,
+      Rect bounds,
+      AccessibilityNodeInfoCompat list,
+      Rect listBounds,
+      int startDeltaSum,
+      boolean scrollForward,
+      long pageStartUptime,
+      boolean allowDeferredRecheck) {
+    int shift = FocusProcessorForLogicalNavigation.scrollDeltaSumY() - startDeltaSum;
+    boolean confirmedOffScreen = false;
+    if (node.refresh()) {
+      if (!node.isVisibleToUser()) {
+        confirmedOffScreen = true;
+      } else {
+        Rect refreshedBounds = new Rect();
+        node.getBoundsInScreen(refreshedBounds);
+        if (refreshedBounds.isEmpty() || !Rect.intersects(refreshedBounds, listBounds)) {
+          confirmedOffScreen = true;
+        }
+      }
+    }
+    if (!confirmedOffScreen && stillOnScreenAfter(bounds, shift, listBounds)) {
+      long now = SystemClock.uptimeMillis();
+      boolean scrollMayStillEmit =
+          allowDeferredRecheck
+              && (!FocusProcessorForLogicalNavigation.isPageQuietToLearn(
+                      now, FocusProcessorForLogicalNavigation.lastScrollEventUptime())
+                  || (pageStartUptime > 0 && now - pageStartUptime < SCROLLED_AWAY_INFLIGHT_WINDOW_MS));
+      if (scrollMayStillEmit) {
+        recheckHandler.postDelayed(
+            () ->
+                evaluateScrolledAway(
+                    node,
+                    bounds,
+                    list,
+                    listBounds,
+                    startDeltaSum,
+                    scrollForward,
+                    pageStartUptime,
+                    /* allowDeferredRecheck= */ false),
+            SCROLLED_AWAY_RECHECK_MS);
+      }
       LogUtils.d(TAG, "The focused item at %s lost focus on screen after the page.", bounds);
       return;
     }
@@ -239,7 +318,7 @@ public final class ScrollAhead {
     }
     FocusProcessorForLogicalNavigation.distrustPage(list);
     TraversalTreeCache.rememberScrolledAway(
-        winId, bounds, pageListBounds, deltaSumAtScroll, scrollForward);
+        winId, bounds, listBounds, startDeltaSum, scrollForward);
   }
 
   /** The least shift, in pixels, taken as scroll deltas in pixels rather than Compose's 1 each. */
@@ -318,11 +397,12 @@ public final class ScrollAhead {
       forward = !navigation.movedBackwardWithin(BACKWARD_MOVE_MS);
     }
     if (scrolledList != null) {
-      FocusProcessorForLogicalNavigation.learnPage(
+      navigation.scheduleLearnPageWhenQuiet(
           scrolledList,
-          Math.abs(FocusProcessorForLogicalNavigation.scrollDeltaSumY() - deltaSumAtScroll),
+          deltaSumAtScroll,
           quietAtPage,
-          FocusProcessorForLogicalNavigation.scrollActionCount() != actionCountAtPage);
+          actionCountAtPage,
+          lastPageUptime);
       scrolledList = null;
     }
     if (!node.refresh() || (pages > 0 && !node.isVisibleToUser())) {
@@ -368,7 +448,9 @@ public final class ScrollAhead {
       return;
     }
     deltaSumAtScroll = FocusProcessorForLogicalNavigation.scrollDeltaSumY();
-    quietAtPage = isQuiet(now, FocusProcessorForLogicalNavigation.lastScrollEventUptime());
+    quietAtPage =
+        FocusProcessorForLogicalNavigation.isPageQuietToLearn(
+            now, FocusProcessorForLogicalNavigation.lastScrollEventUptime());
     if (!navigation.scrollListAhead(plan.list, plan.scrollAction)) {
       focused = null;
       return;
@@ -379,6 +461,8 @@ public final class ScrollAhead {
     pageList = plan.list;
     plan.list.getBoundsInScreen(pageListBounds);
     lastPageUptime = SystemClock.uptimeMillis();
+    lastGlobalPageUptime = lastPageUptime;
+    lastGlobalPageWindowId = plan.list.getWindowId();
     pages++;
     LogUtils.i(
         TAG,

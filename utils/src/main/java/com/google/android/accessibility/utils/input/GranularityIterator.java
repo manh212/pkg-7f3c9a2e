@@ -127,6 +127,20 @@ public final class GranularityIterator {
     return iterator;
   }
 
+  /**
+   * Gets an iterator for logical line traversal that splits strictly on explicit newline
+   * characters ({@code \n} / {@code \r\n}) without splitting by visual screen wrap.
+   */
+  public static TextSegmentIterator getLogicalLineIterator(
+      LineIteratorMode mode, CharSequence text) {
+    LogicalLineTextSegmentIterator iterator =
+        mode.equals(LineIteratorMode.INCLUDE_NEWLINE)
+            ? LogicalLineTextSegmentIterator.getIncludeNewlineInstance()
+            : LogicalLineTextSegmentIterator.getExcludeNewlineInstance();
+    iterator.initialize(text == null ? "" : text.toString());
+    return iterator;
+  }
+
   /** Top level class for Talkback iterators */
   private abstract static class AbstractTextSegmentIterator implements TextSegmentIterator {
 
@@ -633,6 +647,75 @@ public final class GranularityIterator {
         return false;
       }
       return isNextVisualLine(textLocations.get(locationIndex - 1), textLocations.get(locationIndex));
+    }
+  }
+
+  private static class LogicalLineTextSegmentIterator extends AbstractTextSegmentIterator {
+    private static class LazyHolder {
+      static final LogicalLineTextSegmentIterator INCLUDE_NEWLINE =
+          new LogicalLineTextSegmentIterator(/* includeNewline= */ true);
+      static final LogicalLineTextSegmentIterator EXCLUDE_NEWLINE =
+          new LogicalLineTextSegmentIterator(/* includeNewline= */ false);
+    }
+
+    private final boolean includeNewline;
+
+    private LogicalLineTextSegmentIterator(boolean includeNewline) {
+      this.includeNewline = includeNewline;
+    }
+
+    private static LogicalLineTextSegmentIterator getIncludeNewlineInstance() {
+      return LazyHolder.INCLUDE_NEWLINE;
+    }
+
+    private static LogicalLineTextSegmentIterator getExcludeNewlineInstance() {
+      return LazyHolder.EXCLUDE_NEWLINE;
+    }
+
+    @Nullable
+    @Override
+    public int[] following(int current) {
+      CharSequence text = getIteratorText();
+      if (TextUtils.isEmpty(text) || current >= text.length()) {
+        return null;
+      }
+      if (current < 0) {
+        current = 0;
+      }
+      List<int[]> lines = LineTextSegmentIterator.computeFallbackLines(text, includeNewline);
+      for (int i = 0; i < lines.size(); i++) {
+        int[] span = lines.get(i);
+        if (span[1] > current) {
+          int start = Math.max(current, span[0]);
+          if (start < span[1]) {
+            return getRange(start, span[1]);
+          }
+        }
+      }
+      return null;
+    }
+
+    @Nullable
+    @Override
+    public int[] preceding(int current) {
+      CharSequence text = getIteratorText();
+      if (TextUtils.isEmpty(text) || current <= 0) {
+        return null;
+      }
+      if (current > text.length()) {
+        current = text.length();
+      }
+      List<int[]> lines = LineTextSegmentIterator.computeFallbackLines(text, includeNewline);
+      for (int i = lines.size() - 1; i >= 0; i--) {
+        int[] span = lines.get(i);
+        if (span[0] < current) {
+          int end = Math.min(current, span[1]);
+          if (span[0] < end) {
+            return getRange(span[0], end);
+          }
+        }
+      }
+      return null;
     }
   }
 

@@ -511,9 +511,16 @@ public class FocusManagerInternal {
         (actorState != null && actorState.scrollState != null)
             ? actorState.scrollState.getFinishedScrollActionRecord()
             : null;
+    @Nullable FocusActionRecord lastRecordForScroll = history.getLastFocusActionRecord();
+    int lastFocusWindowId =
+        (lastRecordForScroll != null && lastRecordForScroll.getFocusedNode() != null)
+            ? lastRecordForScroll.getFocusedNode().getWindowId()
+            : -1;
     boolean recentAutoScroll =
         (activeScroll != null && (nowUptimeMs - activeScroll.autoScrolledTime) < 600L)
-            || (finishedScroll != null && (nowUptimeMs - finishedScroll.autoScrolledTime) < 600L);
+            || (finishedScroll != null && (nowUptimeMs - finishedScroll.autoScrolledTime) < 600L)
+            || com.google.android.accessibility.talkback.focusmanagement.ScrollAhead
+                .recentlyScrolledAhead(lastFocusWindowId, nowUptimeMs);
     if (focusedSinceScreenChange(state) && recentAutoScroll) {
       LogUtils.d(TAG, String.format("%s: Return, skip first-content jump right after scroll.", subTag));
       return false;
@@ -582,7 +589,10 @@ public class FocusManagerInternal {
   }
 
   /** Returns whether focus was last placed after the windows changed. */
-  private boolean focusedSinceScreenChange(ScreenState state) {
+  private boolean focusedSinceScreenChange(@Nullable ScreenState state) {
+    if (state == null) {
+      return false;
+    }
     @Nullable FocusActionRecord record = history.getLastFocusActionRecord();
     return record != null && record.getActionTime() > state.getScreenTransitionStartTime();
   }
@@ -697,12 +707,44 @@ public class FocusManagerInternal {
       return false;
     }
 
-    if (type.get() == FocusActionInfo.FIRST_FOCUSABLE_NODE
-        && com.google.android.accessibility.talkback.focusmanagement.FocusProcessorForLogicalNavigation
-            .lostInSwipeScroll(record, root.getWindowId())) {
+    boolean lostInSwipe =
+        com.google.android.accessibility.talkback.focusmanagement.FocusProcessorForLogicalNavigation
+            .lostInSwipeScroll(record, root.getWindowId());
+    boolean recentScrollInWindow =
+        lostInSwipe
+            || isRecentScrollInProgress(nowMs)
+            || com.google.android.accessibility.talkback.focusmanagement.ScrollAhead
+                .recentlyScrolledAhead(root.getWindowId(), nowMs);
+    if ((type.get() == FocusActionInfo.FIRST_FOCUSABLE_NODE && lostInSwipe)
+        || shouldSuppressPostScrollFallbackFocus(
+            type.get(), focusedSinceScreenChange(stableScreenState), recentScrollInWindow)) {
+      LogUtils.d(
+          TAG,
+          "%s: Skip fallback focus (type=%d) right after scroll in window %d.",
+          subTag,
+          type.get(),
+          root.getWindowId());
       return true;
     }
     return focusNodeFoundFromRecord(nodeToFocus, type.get(), stableScreenState, eventId);
+  }
+
+  /**
+   * Returns whether {@link #requestA11yFocusFromLastFocusRecord} should suppress a fallback focus
+   * jump (to an unrelated input-focused field, requested-initial node, or first focusable node)
+   * because the user already had focus on this screen and a scroll just occurred in this window.
+   */
+  @VisibleForTesting
+  static boolean shouldSuppressPostScrollFallbackFocus(
+      int initialFocusType,
+      boolean focusedSinceScreenChange,
+      boolean recentScrollInWindow) {
+    if (!focusedSinceScreenChange || !recentScrollInWindow) {
+      return false;
+    }
+    return initialFocusType == FocusActionInfo.SYNCED_INPUT_FOCUS
+        || initialFocusType == FocusActionInfo.REQUESTED_INITIAL_NODE
+        || initialFocusType == FocusActionInfo.FIRST_FOCUSABLE_NODE;
   }
 
   private static final long RECENT_USER_NAV_PANE_RESTORE_GUARD_MS = 1500L;

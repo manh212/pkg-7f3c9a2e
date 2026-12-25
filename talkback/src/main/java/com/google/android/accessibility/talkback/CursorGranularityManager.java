@@ -573,6 +573,7 @@ public class CursorGranularityManager {
           return SUCCESS;
         }
       } else if (requestedGranularity.value == AccessibilityNodeInfoCompat.MOVEMENT_GRANULARITY_LINE
+          && !isSelectionModeActive()
           && GranularityTraversal.shouldHandleLineGranularityTraversalInTalkback(
               currentNode, forward)) {
         if (granularityTraversal.traverseAtLineGranularity(currentNode, forward, eventId)) {
