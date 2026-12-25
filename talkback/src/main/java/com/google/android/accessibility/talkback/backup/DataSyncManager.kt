@@ -29,7 +29,7 @@ object DataSyncManager {
 
   private val mainHandler = Handler(Looper.getMainLooper())
   private val ioExecutor = Executors.newSingleThreadExecutor { runnable ->
-    Thread(runnable, "meridian-data-sync").apply { isDaemon = true }
+    Thread(runnable, "meridian-sync-worker").apply { isDaemon = true }
   }
   private val pendingRunnables = ConcurrentHashMap<BackupItem, Runnable>()
   private val suppressPush = AtomicBoolean(false)
