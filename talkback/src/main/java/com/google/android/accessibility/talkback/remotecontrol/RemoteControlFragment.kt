@@ -5,7 +5,6 @@ import android.os.Bundle
 import android.text.InputFilter
 import android.text.InputType
 import android.widget.EditText
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.preference.Preference
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.preference.base.TalkbackBaseFragment
@@ -13,23 +12,6 @@ import com.google.android.accessibility.talkback.preference.base.TalkbackBaseFra
 open class RemoteControlFragment : TalkbackBaseFragment(R.xml.remote_control_preferences) {
 
   private var statusPref: Preference? = null
-  private var sendFilePref: Preference? = null
-  private var sendFolderPref: Preference? = null
-
-  private val pickFileLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-    val ctx = context ?: return@registerForActivityResult
-    if (uri != null) {
-      RemoteFileTransfer.sendDocumentUri(ctx, uri)
-    }
-  }
-
-  private val pickFolderLauncher = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-    val ctx = context ?: return@registerForActivityResult
-    if (uri != null) {
-      RemoteFileTransfer.sendFolderTreeUri(ctx, uri)
-    }
-  }
-
   private val stateListener: (RemoteControlManager.UiState) -> Unit = { st ->
     updateStatusUi(st)
   }
@@ -39,9 +21,6 @@ open class RemoteControlFragment : TalkbackBaseFragment(R.xml.remote_control_pre
   override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
     super.onCreatePreferences(savedInstanceState, rootKey)
     statusPref = findPreference("pref_remote_control_status")
-    sendFilePref = findPreference("pref_remote_control_send_file")
-    sendFolderPref = findPreference("pref_remote_control_send_folder")
-
     statusPref?.setOnPreferenceClickListener {
       if (RemoteControlManager.isActiveSession()) {
         RemoteControlManager.disconnect("ui_button")
@@ -74,24 +53,6 @@ open class RemoteControlFragment : TalkbackBaseFragment(R.xml.remote_control_pre
       true
     }
 
-    sendFilePref?.setOnPreferenceClickListener {
-      if (!RemoteControlManager.isConnected()) {
-        RemoteControlManager.speakLocal("Cần kết nối hai thiết bị trước khi gửi tệp.", interrupt = true)
-      } else {
-        pickFileLauncher.launch(arrayOf("*/*"))
-      }
-      true
-    }
-
-    sendFolderPref?.setOnPreferenceClickListener {
-      if (!RemoteControlManager.isConnected()) {
-        RemoteControlManager.speakLocal("Cần kết nối hai thiết bị trước khi gửi thư mục.", interrupt = true)
-      } else {
-        pickFolderLauncher.launch(null)
-      }
-      true
-    }
-
     updateStatusUi(RemoteControlManager.currentState())
   }
 
@@ -112,10 +73,6 @@ open class RemoteControlFragment : TalkbackBaseFragment(R.xml.remote_control_pre
     } else {
       st.statusText
     }
-    val connected = st.role == RemoteControlManager.Role.CONTROLLER_CONNECTED ||
-      st.role == RemoteControlManager.Role.HOST_CONNECTED
-    sendFilePref?.isEnabled = connected
-    sendFolderPref?.isEnabled = connected
   }
 
   private fun showCodeDialog(

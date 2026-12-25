@@ -223,9 +223,4 @@ Bạn có muốn tải lại ngay không? Nên dùng Wi-Fi.</string>
   <string name="remote_send_text_to_controlled_action" translatable="false">Gửi văn bản sang thiết bị đang điều khiển</string>
   <string name="remote_send_text_to_controlled_done" translatable="false">Đã gửi văn bản sang bảng nhớ tạm của thiết bị đang điều khiển.</string>
   <string name="remote_send_text_to_controlled_failed" translatable="false">Không gửi được văn bản sang thiết bị đang điều khiển.</string>
-  <string name="title_pref_remote_send_share" translatable="false">Gửi sang thiết bị đang kết nối</string>
-  <string name="title_pref_remote_send_file" translatable="false">Gửi tệp sang thiết bị đang kết nối</string>
-  <string name="summary_pref_remote_send_file" translatable="false">Chọn tệp bất kỳ để gửi thẳng sang máy kia (hai chiều, không lưu trên máy chủ)</string>
-  <string name="title_pref_remote_send_folder" translatable="false">Gửi thư mục sang thiết bị đang kết nối</string>
-  <string name="summary_pref_remote_send_folder" translatable="false">Chọn thư mục để tự động nén và gửi nguyên cấu trúc sang máy kia</string>
 </resources>

@@ -1,17 +1,13 @@
 package com.google.android.accessibility.talkback.remotecontrol
 
 import android.content.Context
-import android.net.Uri
 import android.os.Environment
-import android.provider.OpenableColumns
 import android.util.Base64
-import android.provider.DocumentsContract
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
-import java.io.InputStream
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
@@ -57,55 +53,6 @@ object RemoteFileTransfer {
         }
       } catch (e: Exception) {
         RemoteControlManager.speakLocal("Không thể gửi ${file.name}: ${e.message ?: "lỗi đọc tệp"}.", interrupt = true)
-      }
-    }
-    return true
-  }
-
-  fun sendDocumentUri(context: Context, uri: Uri): Boolean {
-    if (!RemoteControlManager.isConnected()) return false
-    val app = context.applicationContext
-    ioExecutor.execute {
-      try {
-        val name = queryDisplayName(app, uri) ?: "tep_gui_${System.currentTimeMillis()}"
-        val temp = File(app.cacheDir, "remote_send_${UUID.randomUUID()}.bin")
-        try {
-          app.contentResolver.openInputStream(uri)?.use { input ->
-            FileOutputStream(temp).use { output ->
-              copyLimited(input, output)
-            }
-          } ?: throw IllegalStateException("không mở được tệp")
-          streamFile(app, temp, name, isDir = false)
-        } finally {
-          runCatching { temp.delete() }
-        }
-      } catch (e: Exception) {
-        RemoteControlManager.speakLocal("Không thể gửi tệp: ${e.message ?: "lỗi đọc tệp"}.", interrupt = true)
-      }
-    }
-    return true
-  }
-
-  fun sendFolderTreeUri(context: Context, treeUri: Uri): Boolean {
-    if (!RemoteControlManager.isConnected()) return false
-    val app = context.applicationContext
-    ioExecutor.execute {
-      try {
-        val rootDocId = DocumentsContract.getTreeDocumentId(treeUri)
-        val rootDocUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootDocId)
-        val folderName = queryDisplayName(app, rootDocUri)?.takeIf { it.isNotBlank() }
-          ?: rootDocId.substringAfterLast('/').substringAfterLast(':').ifBlank { "ThuMuc_${System.currentTimeMillis()}" }
-        val zipFile = File(app.cacheDir, "remote_dir_${UUID.randomUUID()}.zip")
-        try {
-          ZipOutputStream(BufferedOutputStream(FileOutputStream(zipFile))).use { zos ->
-            zipDocumentTree(app, treeUri, rootDocId, "", zos)
-          }
-          streamFile(app, zipFile, folderName, isDir = true)
-        } finally {
-          runCatching { zipFile.delete() }
-        }
-      } catch (e: Exception) {
-        RemoteControlManager.speakLocal("Không thể gửi thư mục: ${e.message ?: "lỗi nén thư mục"}.", interrupt = true)
       }
     }
     return true
@@ -276,33 +223,6 @@ object RemoteFileTransfer {
     return zipFile
   }
 
-  private fun zipDocumentTree(context: Context, treeUri: Uri, parentDocId: String, prefix: String, zos: ZipOutputStream) {
-    val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
-    val projection = arrayOf(
-      DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-      DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-      DocumentsContract.Document.COLUMN_MIME_TYPE,
-    )
-    context.contentResolver.query(childrenUri, projection, null, null, null)?.use { c ->
-      while (c.moveToNext()) {
-        val docId = c.getString(0) ?: continue
-        val name = c.getString(1) ?: continue
-        val mime = c.getString(2) ?: ""
-        val entryName = if (prefix.isEmpty()) name else "$prefix/$name"
-        if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
-          zos.putNextEntry(ZipEntry("$entryName/"))
-          zos.closeEntry()
-          zipDocumentTree(context, treeUri, docId, entryName, zos)
-        } else {
-          val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
-          zos.putNextEntry(ZipEntry(entryName))
-          context.contentResolver.openInputStream(docUri)?.use { it.copyTo(zos) }
-          zos.closeEntry()
-        }
-      }
-    }
-  }
-
   private fun unzipSafely(zipFile: File, targetDir: File) {
     val canonicalTarget = targetDir.canonicalPath + File.separator
     ZipInputStream(BufferedInputStream(FileInputStream(zipFile))).use { zis ->
@@ -325,23 +245,4 @@ object RemoteFileTransfer {
     }
   }
 
-  private fun copyLimited(input: InputStream, output: FileOutputStream) {
-    val buf = ByteArray(16 * 1024)
-    var total = 0L
-    while (true) {
-      val n = input.read(buf)
-      if (n <= 0) break
-      total += n
-      if (total > MAX_TRANSFER_BYTES) throw IllegalStateException("vượt quá 100 MB")
-      output.write(buf, 0, n)
-    }
-  }
-
-  private fun queryDisplayName(context: Context, uri: Uri): String? {
-    return runCatching {
-      context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-        if (c.moveToFirst()) c.getString(0) else null
-      }
-    }.getOrNull()
-  }
 }

@@ -1222,23 +1222,6 @@
             android:exported="false"
             android:label="@string/ai_tts_clone_title"
             android:theme="@android:style/Theme.Material.Light" />
-        <activity
-            android:name="com.google.android.accessibility.talkback.remotecontrol.RemoteSendActivity"
-            android:excludeFromRecents="true"
-            android:exported="true"
-            android:label="@string/title_pref_remote_send_share"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar">
-            <intent-filter>
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="*/*" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.SEND_MULTIPLE" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="*/*" />
-            </intent-filter>
-        </activity>
     </application>
 </manifest>
 
