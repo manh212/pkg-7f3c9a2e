@@ -104,11 +104,11 @@ object CloudBackupClient {
     try {
       val code = conn.responseCode
       if (code != HttpURLConnection.HTTP_OK) {
-        throw mapError(code, readErrorDetail(conn))
+        throw mapError(code, readErrorDetail(conn), routeMissing = true)
       }
       val body = readBounded(conn.inputStream, MAX_JSON_RESPONSE_BYTES).toString(Charsets.UTF_8)
       val doc = JSONObject(body)
-      val arr = doc.optJSONArray("slots")
+      val arr = doc.optJSONArray("items") ?: doc.optJSONArray("slots")
       val list = ArrayList<BackupSlotMeta>()
       if (arr != null) {
         for (i in 0 until arr.length()) {
@@ -118,8 +118,13 @@ object CloudBackupClient {
       }
       return AccountBackupList(
         slots = list,
-        usedBytes = doc.optLong("used_bytes", 0L),
-        quotaBytes = doc.optLong("quota_bytes", 100L * 1024 * 1024),
+        usedBytes = if (doc.has("total_bytes")) doc.optLong("total_bytes", 0L) else doc.optLong("used_bytes", 0L),
+        quotaBytes =
+          if (doc.has("max_total_bytes")) {
+            doc.optLong("max_total_bytes", 100L * 1024 * 1024)
+          } else {
+            doc.optLong("quota_bytes", 100L * 1024 * 1024)
+          },
         maxUploadBytes = doc.optLong("max_upload_bytes", MAX_UPLOAD_BYTES.toLong()),
       )
     } finally {
@@ -146,15 +151,16 @@ object CloudBackupClient {
       conn.doOutput = true
       conn.setFixedLengthStreamingMode(compressed.size)
       conn.setRequestProperty("Content-Type", "application/gzip")
-      conn.setRequestProperty("X-Backup-Sha256", sha256)
+      conn.setRequestProperty("X-Meridian-Backup-Sha256", sha256)
+      conn.setRequestProperty("X-Meridian-Schema-Version", "1")
       val label = deviceLabel()
       if (label.isNotEmpty()) {
-        conn.setRequestProperty("X-Device-Label", label)
+        conn.setRequestProperty("X-Meridian-Device-Label", label)
       }
       conn.outputStream.use { it.write(compressed) }
       val code = conn.responseCode
       if (code != HttpURLConnection.HTTP_OK) {
-        throw mapError(code, readErrorDetail(conn))
+        throw mapError(code, readErrorDetail(conn), routeMissing = true)
       }
       val body = readBounded(conn.inputStream, MAX_JSON_RESPONSE_BYTES).toString(Charsets.UTF_8)
       return parseSlotMeta(JSONObject(body))
@@ -175,9 +181,19 @@ object CloudBackupClient {
       if (code != HttpURLConnection.HTTP_OK) {
         throw mapError(code, readErrorDetail(conn))
       }
-      val expectedSha = conn.getHeaderField("X-Backup-Sha256")?.trim()?.lowercase(Locale.ROOT)
-      val deviceLabel = conn.getHeaderField("X-Device-Label")?.trim().orEmpty()
-      val updatedAt = conn.getHeaderField("X-Backup-Updated-At")?.trim()?.toLongOrNull() ?: 0L
+      val expectedSha =
+        (conn.getHeaderField("X-Meridian-Backup-Sha256") ?: conn.getHeaderField("X-Backup-Sha256"))
+          ?.trim()
+          ?.lowercase(Locale.ROOT)
+      val deviceLabel =
+        (conn.getHeaderField("X-Meridian-Device-Label") ?: conn.getHeaderField("X-Device-Label"))
+          ?.trim()
+          .orEmpty()
+      val updatedAt =
+        (conn.getHeaderField("X-Meridian-Backup-Updated-At")
+            ?: conn.getHeaderField("X-Backup-Updated-At"))
+          ?.trim()
+          ?.toLongOrNull() ?: 0L
       val compressed = readBounded(conn.inputStream, MAX_UPLOAD_BYTES)
       if (!expectedSha.isNullOrEmpty() && expectedSha.length == 64) {
         val actualSha = sha256Hex(compressed)
@@ -278,13 +294,20 @@ object CloudBackupClient {
     return runCatching { JSONObject(raw).optString("detail", "") }.getOrNull().orEmpty().ifBlank { raw.take(200) }
   }
 
-  private fun mapError(code: Int, detail: String): BackupException =
+  private fun mapError(code: Int, detail: String, routeMissing: Boolean = false): BackupException =
     when (code) {
       401, 403 ->
         AccessDeniedException(
           "Sao lưu trực tuyến chỉ dành cho tài khoản dùng thử hoặc trả phí đang hoạt động."
         )
-      404 -> NotFoundException("Chưa có bản sao lưu trực tuyến cho mục này.")
+      404 ->
+        if (routeMissing) {
+          BackupException(
+            "Máy chủ chưa mở đường sao lưu trực tuyến (HTTP 404). Hãy cập nhật máy chủ và bấm Mở đường nhận và tải trong Meridian Manager."
+          )
+        } else {
+          NotFoundException("Chưa có bản sao lưu trực tuyến cho mục này.")
+        }
       413 ->
         QuotaExceededException(
           if (detail.contains("quota", ignoreCase = true)) {
