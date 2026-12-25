@@ -2099,6 +2099,9 @@ public class TalkBackService extends AccessibilityServiceCompat
   /** Handles a key event and returns whether it should be considered consumed. */
   protected boolean onKeyEventInternal(KeyEvent keyEvent) {
     if (keyComboManager != null && keyComboManager.isKeyboardBridgeInjection(keyEvent)) return false;
+    if (com.google.android.accessibility.talkback.remotecontrol.RemoteControlManager.onKeyEvent(keyEvent)) {
+      return true;
+    }
     if (keyEvent.getAction() == KeyEvent.ACTION_DOWN
         && (keyEvent.getKeyCode() == KeyEvent.KEYCODE_VOLUME_UP
             || keyEvent.getKeyCode() == KeyEvent.KEYCODE_VOLUME_DOWN)) {
@@ -2878,6 +2881,12 @@ public class TalkBackService extends AccessibilityServiceCompat
   /** The gesture settings, or null before the service has connected. */
   public @Nullable GestureShortcutMapping getGestureShortcutMapping() {
     return gestureShortcutMapping;
+  }
+
+  public void performRemoteAction(String action) {
+    if (gestureController != null && action != null && !action.isEmpty()) {
+      gestureController.performAction(action, Performance.EVENT_ID_UNTRACKED);
+    }
   }
 
   public SpeechControllerImpl getSpeechController() {
@@ -3676,6 +3685,9 @@ public class TalkBackService extends AccessibilityServiceCompat
             FeatureFlagReader.catchIndexOutOfBounds(this),
             "TALKBACK",
             FeatureFlagReader.hasLocalCacheCapability(this));
+    com.google.android.accessibility.talkback.remotecontrol.RemoteControlManager.INSTANCE.init(this);
+    speechController.setSpeechMirrorListener(
+        com.google.android.accessibility.talkback.remotecontrol.RemoteControlManager::onHostSpeech);
 
     bilingualParallelSpeaker = new BilingualParallelSpeaker(this);
     SpeechControllerImpl.setParallelBilingualVoice(bilingualParallelSpeaker);

@@ -122,6 +122,20 @@ public class SpeechControllerImpl implements SpeechController {
 
   private static final String TAG = "SpeechControllerImpl";
 
+  public interface SpeechMirrorListener {
+    /**
+     * Mirrors outgoing speech text to a remote controller.
+     * Return {@code true} to suppress local playback on this device.
+     */
+    boolean onSpeech(CharSequence text, int queueMode, @Nullable Bundle speechParams);
+  }
+
+  @Nullable private volatile SpeechMirrorListener speechMirrorListener;
+
+  public void setSpeechMirrorListener(@Nullable SpeechMirrorListener listener) {
+    this.speechMirrorListener = listener;
+  }
+
   public interface SpeechFilter {
     @Nullable CharSequence filter(CharSequence text);
   }
@@ -1614,6 +1628,16 @@ public class SpeechControllerImpl implements SpeechController {
       @Nullable CharSequence filtered = filter.filter(text);
       if (filtered != null) {
         text = filtered;
+      }
+    }
+
+    @Nullable SpeechMirrorListener mirror = speechMirrorListener;
+    if (mirror != null && !TextUtils.isEmpty(text)) {
+      if (mirror.onSpeech(text, queueMode, speechParams)) {
+        if (completedAction != null) {
+          runUtteranceCompleteRunnable(completedAction, STATUS_SPOKEN);
+        }
+        return;
       }
     }
 

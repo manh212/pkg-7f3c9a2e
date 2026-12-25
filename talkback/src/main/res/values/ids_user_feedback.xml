@@ -5,6 +5,7 @@
     <item name="clipboard_history_copy" type="id" />
     <item name="clipboard_history_edit" type="id" />
     <item name="clipboard_history_send_to_device" type="id" />
+    <item name="clipboard_history_send_to_remote" type="id" />
     <item name="clipboard_history_delete" type="id" />
     <item name="clipboard_history_favorite" type="id" />
     <item name="clipboard_history_multi_select" type="id" />

@@ -8,4 +8,8 @@
       android:fragment="com.google.android.accessibility.talkback.taskassistant.TaskAssistantFragment"
       android:key="pref_offline_assistant_screen"
       android:title="@string/title_pref_offline_assistant" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:fragment="com.google.android.accessibility.talkback.remotecontrol.RemoteControlFragment"
+      android:key="pref_remote_control_screen"
+      android:title="@string/title_pref_remote_control" />
 </PreferenceScreen>

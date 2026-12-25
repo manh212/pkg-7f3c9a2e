@@ -191,6 +191,19 @@ class ClipboardHistoryFragment : NotificationCodeFragment(R.string.title_clipboa
                   showDialog = { dlg -> dlg.show() },
                 )
               },
+              *(if (com.google.android.accessibility.talkback.remotecontrol.RemoteControlManager.isControllingRemote()) {
+                arrayOf(
+                  PreferenceCustomActions.Entry(getString(R.string.remote_send_text_to_controlled_action)) {
+                    val sent = com.google.android.accessibility.talkback.remotecontrol.RemoteControlManager.sendTextToControlledDevice(text)
+                    PreferencesActivityUtils.announceText(
+                      if (sent) R.string.remote_send_text_to_controlled_done else R.string.remote_send_text_to_controlled_failed,
+                      context,
+                    )
+                  }
+                )
+              } else {
+                emptyArray()
+              }),
               PreferenceCustomActions.Entry(getString(R.string.notification_remove)) {
                 ClipboardHistory.remove(text)
                 PreferencesActivityUtils.announceText(R.string.clipboard_history_deleted, context)

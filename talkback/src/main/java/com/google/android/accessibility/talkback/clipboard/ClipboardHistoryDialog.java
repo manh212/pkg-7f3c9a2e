@@ -405,6 +405,9 @@ public class ClipboardHistoryDialog {
       actionList.add(context.getString(R.string.text_collection_delete));
       actionList.add(context.getString(R.string.text_collection_edit));
       actionList.add(context.getString(R.string.sync_send_text_to_device_action));
+      if (com.google.android.accessibility.talkback.remotecontrol.RemoteControlManager.isControllingRemote()) {
+        actionList.add(context.getString(R.string.remote_send_text_to_controlled_action));
+      }
       if (!favorites) {
         actionList.add(context.getString(R.string.favorites_add_from_clipboard));
         actionList.add(context.getString(R.string.clipboard_history_select_multiple));
@@ -425,6 +428,11 @@ public class ClipboardHistoryDialog {
               showEditDialog(entry, eventId);
             } else if (chosen.equals(context.getString(R.string.sync_send_text_to_device_action))) {
               sendEntryToOtherDevice(entry, eventId);
+            } else if (chosen.equals(context.getString(R.string.remote_send_text_to_controlled_action))) {
+              boolean sent = com.google.android.accessibility.talkback.remotecontrol.RemoteControlManager.sendTextToControlledDevice(entry);
+              speak(context.getString(sent
+                  ? R.string.remote_send_text_to_controlled_done
+                  : R.string.remote_send_text_to_controlled_failed), eventId);
             } else if (!favorites && chosen.equals(context.getString(R.string.favorites_add_from_clipboard))) {
               boolean saved = FavoriteTexts.add(entry);
               speak(context.getString(saved
@@ -622,6 +630,10 @@ public class ClipboardHistoryDialog {
         R.id.clipboard_history_edit, context.getString(R.string.text_collection_edit)));
     info.addAction(new AccessibilityNodeInfo.AccessibilityAction(
         R.id.clipboard_history_send_to_device, context.getString(R.string.sync_send_text_to_device_action)));
+    if (com.google.android.accessibility.talkback.remotecontrol.RemoteControlManager.isControllingRemote()) {
+      info.addAction(new AccessibilityNodeInfo.AccessibilityAction(
+          R.id.clipboard_history_send_to_remote, context.getString(R.string.remote_send_text_to_controlled_action)));
+    }
     info.addAction(new AccessibilityNodeInfo.AccessibilityAction(
         R.id.clipboard_history_delete, context.getString(R.string.text_collection_delete)));
     if (!favorites) {
