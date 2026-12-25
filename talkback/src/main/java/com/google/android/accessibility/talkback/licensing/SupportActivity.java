@@ -5,10 +5,14 @@ import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.BroadcastReceiver;
+import android.content.ContentValues;
 import android.content.Context;
+import android.net.Uri;
 import androidx.core.content.ContextCompat;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.text.InputFilter;
 import android.text.InputType;
 import android.widget.ArrayAdapter;
@@ -27,6 +31,10 @@ import io.meridian.licensing.SupportProtocol;
 import io.meridian.licensing.SupportAttachment;
 import io.meridian.licensing.SupportInbox;
 import io.meridian.licensing.PrivateLogFiles;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.text.DateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -285,12 +293,21 @@ public final class SupportActivity extends Activity {
       JSONObject header = service.get("supportIndex/" + id);
       JSONObject publicState = new JSONObject();
       try { publicState = service.get("supportUsers/" + myUid + "/" + id); } catch (Exception ignored) {}
-      if (isStaff && !publicState.has("status")) {
+      if (isStaff) {
         try {
           JSONObject st = service.get("supportStates/" + id);
           if (st.has("state")) publicState.put("status", st.optString("state", "new"));
         } catch (Exception ignored) {}
       }
+      String ownerUid = header.optString("owner", "");
+      String ownerDisplay = ownerUid;
+      if (!ownerUid.isEmpty()) {
+        try {
+          String resolvedOwner = service.get("forumProfiles/" + ownerUid).optString("name", "").trim();
+          if (!resolvedOwner.isEmpty()) ownerDisplay = resolvedOwner;
+        } catch (Exception ignored) {}
+      }
+      final String finalOwnerDisplay = ownerDisplay;
       final JSONObject finalState = publicState;
       JSONObject messages = service.recent("supportMessages/" + id, "$key", 11, before);
       java.util.Map<String,String> badges = new java.util.HashMap<>();
@@ -318,8 +335,15 @@ public final class SupportActivity extends Activity {
       ui(() -> {
         if (editing) return;
         page(header.optString("subject", "Trao đổi hỗ trợ")); screen = 1;
-        text("Mã phản hồi: " + id);
-        text("Trạng thái: " + SupportProtocol.stateName(finalState.optString("status", "new")));
+        if (isStaff) {
+          button("Quay lại Phản hồi & nhật ký", () -> home(allHistory, inboxPage));
+        }
+        String info = "Mã phản hồi: " + id
+            + "\nTrạng thái: " + SupportProtocol.stateName(finalState.optString("status", "new"));
+        if (!finalOwnerDisplay.isEmpty()) {
+          info += "\nNgười gửi: " + finalOwnerDisplay;
+        }
+        text(info);
         List<String> ids = SupportProtocol.keys(messages); if (before != null) ids.remove(before);
         if (ids.size() > 10) ids = new ArrayList<>(ids.subList(0, 10));
         String oldest = ids.isEmpty() ? null : ids.get(ids.size() - 1);
@@ -340,18 +364,44 @@ public final class SupportActivity extends Activity {
             author = (displayName.isEmpty() ? "Người dùng" : displayName) + badge;
           }
           text(author + " · " + date(message.optLong("createdAt")) + "\n" + message.optString("text"));
-          if (SupportAttachment.present(message)) button("Xem nhật ký đã gửi", () -> receivedLog(id, messageId, message));
+          if (SupportAttachment.present(message)) {
+            long logBytes = message.optLong("logBytes", 0L);
+            String viewLabel = logBytes > 0
+                ? "Xem nhật ký (" + Math.max(1L, logBytes / 1024L) + " KB)"
+                : "Xem nhật ký đã gửi";
+            LinearLayout logRow = new LinearLayout(this);
+            logRow.setOrientation(LinearLayout.HORIZONTAL);
+            Button viewBtn = new Button(this);
+            viewBtn.setAllCaps(false);
+            viewBtn.setText(viewLabel);
+            viewBtn.setOnClickListener(v -> receivedLog(id, messageId, message));
+            LinearLayout.LayoutParams lp1 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            logRow.addView(viewBtn, lp1);
+            Button dlBtn = new Button(this);
+            dlBtn.setAllCaps(false);
+            dlBtn.setText("Tải xuống nhật ký");
+            dlBtn.setOnClickListener(v -> downloadReceivedLog(id, messageId, message));
+            LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            logRow.addView(dlBtn, lp2);
+            root.addView(logRow);
+          }
         }
         if (ids.isEmpty()) text("Nội dung đang được đồng bộ.");
         if (isStaff) {
-          button("Trả lời với tư cách nhà phát triển", () -> promptStaffReply(id, header));
-          button("Cập nhật trạng thái xử lý", () -> promptStaffState(id, header));
+          EditText replyInput = new EditText(this);
+          replyInput.setHint("Nhập nội dung trả lời người dùng...");
+          replyInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+          root.addView(replyInput);
+          button("Gửi trả lời", () -> sendStaffReply(id, header, replyInput.getText().toString().trim()));
+          button("Đánh dấu Đang xử lý", () -> updateStaffState(id, header, "working"));
+          button("Đánh dấu Đã xong", () -> updateStaffState(id, header, "resolved"));
+          button("Đánh dấu Cần thêm thông tin", () -> updateStaffState(id, header, "need_info"));
         } else {
           button("Trả lời", () -> compose(false, id, header, null));
         }
         button("Tải tin nhắn mới nhất", () -> thread(id, null));
         if (oldest != null && ids.size() == 10) button("Tin nhắn cũ hơn", () -> thread(id, oldest));
-        button("Về hộp thư", this::home);
+        button("Về hộp thư", () -> home(allHistory, inboxPage));
       });
     });
   }
@@ -452,26 +502,96 @@ public final class SupportActivity extends Activity {
   }
 
   private void preview(String value) {
+    preview(value, null);
+  }
+
+  private void preview(String value, Runnable onDownload) {
     ScrollView scroll = new ScrollView(this); TextView text = new TextView(this);
     text.setText(value); text.setTextIsSelectable(true); text.setPadding(20, 20, 20, 20); scroll.addView(text);
-    new AlertDialog.Builder(this).setTitle("Nhật ký chẩn đoán").setView(scroll).setPositiveButton("Đóng", null).show();
+    AlertDialog.Builder builder = new AlertDialog.Builder(this)
+        .setTitle("Nhật ký chẩn đoán")
+        .setView(scroll)
+        .setPositiveButton("Đóng", null);
+    if (onDownload != null) {
+      builder.setNeutralButton("Tải xuống", (d, w) -> onDownload.run());
+    }
+    builder.show();
   }
 
   private void receivedLog(String ticket, String message, JSONObject entry) {
-    if (entry.optInt("logBytes") == 0) { preview(entry.optString("log")); return; }
-    status.setText("");
+    if (entry.optInt("logBytes") == 0) {
+      preview(entry.optString("log"), () -> downloadReceivedLog(ticket, message, entry));
+      return;
+    }
+    status.setText("Đang tải nhật ký đính kèm...");
     int expected = generation;
     work(() -> {
       String file = new SupportStore(this).logs().write(destination ->
           SupportAttachment.download(Enrollment.support(this), ticket, message, entry, destination));
       runOnUiThread(() -> {
         if (isFinishing() || isDestroyed() || generation != expected) { discard(file); return; }
-        status.setText(""); showLog(file, true);
+        status.setText("");
+        showLog(file, true, () -> downloadReceivedLog(ticket, message, entry));
       });
     });
   }
 
+  private void downloadReceivedLog(String ticket, String message, JSONObject entry) {
+    status.setText("Đang tải xuống nhật ký...");
+    String safeTicket = ticket.replaceAll("[^A-Za-z0-9_-]", "");
+    String safeMsg = message.replaceAll("[^A-Za-z0-9_-]", "");
+    String fileName = "meridian-log-" + safeTicket + "-" + safeMsg + ".txt";
+    work(() -> {
+      String savedInfo;
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        ContentValues values = new ContentValues();
+        values.put(MediaStore.Downloads.DISPLAY_NAME, fileName);
+        values.put(MediaStore.Downloads.MIME_TYPE, "text/plain");
+        values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+        Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+        if (uri == null) throw new IllegalStateException("Không tạo được tệp trong thư mục Tải xuống.");
+        try (OutputStream out = getContentResolver().openOutputStream(uri)) {
+          if (out == null) throw new IllegalStateException("Không mở được luồng ghi tệp.");
+          writeLogToStream(ticket, message, entry, out);
+        } catch (Exception e) {
+          try { getContentResolver().delete(uri, null, null); } catch (Exception ignored) {}
+          throw e;
+        }
+        savedInfo = "Đã lưu vào Tải xuống/" + fileName;
+      } else {
+        File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+        if (dir == null) dir = getFilesDir();
+        if (!dir.exists()) dir.mkdirs();
+        File outFile = new File(dir, fileName);
+        try (FileOutputStream fos = new FileOutputStream(outFile)) {
+          writeLogToStream(ticket, message, entry, fos);
+        }
+        savedInfo = "Đã lưu: " + outFile.getAbsolutePath();
+      }
+      final String info = savedInfo;
+      ui(() -> {
+        status.setText(info);
+        android.widget.Toast.makeText(this, info, android.widget.Toast.LENGTH_LONG).show();
+      });
+    });
+  }
+
+  private void writeLogToStream(String ticket, String message, JSONObject entry, OutputStream out)
+      throws Exception {
+    if (entry.optInt("logBytes") == 0) {
+      String inlineLog = entry.optString("log", "");
+      if (inlineLog.isEmpty()) throw new IllegalStateException("Nhật ký trống.");
+      out.write(inlineLog.getBytes(StandardCharsets.UTF_8));
+    } else {
+      SupportAttachment.download(Enrollment.support(this), ticket, message, entry, out);
+    }
+  }
+
   private void showLog(String file, boolean temporary) {
+    showLog(file, temporary, null);
+  }
+
+  private void showLog(String file, boolean temporary, Runnable onDownload) {
     LinearLayout column = new LinearLayout(this); column.setOrientation(LinearLayout.VERTICAL);
     TextView label = new TextView(this); column.addView(label);
     ScrollView scroll = new ScrollView(this); TextView content = new TextView(this);
@@ -479,7 +599,14 @@ public final class SupportActivity extends Activity {
     column.addView(scroll, new LinearLayout.LayoutParams(-1, (int) (getResources().getDisplayMetrics().heightPixels * 0.45f)));
     Button previous = new Button(this), next = new Button(this);
     previous.setText("Trang nhật ký trước"); next.setText("Trang nhật ký tiếp theo"); column.addView(previous); column.addView(next);
-    AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Nhật ký nguyên bản").setView(column).setPositiveButton("Đóng", null).create();
+    AlertDialog.Builder dialogBuilder = new AlertDialog.Builder(this)
+        .setTitle("Nhật ký nguyên bản")
+        .setView(column)
+        .setPositiveButton("Đóng", null);
+    if (onDownload != null) {
+      dialogBuilder.setNeutralButton("Tải xuống", (d, w) -> onDownload.run());
+    }
+    AlertDialog dialog = dialogBuilder.create();
     int[] page = {0}; Runnable[] load = new Runnable[1];
     load[0] = () -> {
       previous.setEnabled(false); next.setEnabled(false); label.setText("Đang đọc trang nhật ký…");
@@ -529,6 +656,9 @@ public final class SupportActivity extends Activity {
 
   private boolean isSupportStaff(VpsStore service) {
     try {
+      if (service.flag("admins/" + service.uid())) return true;
+    } catch (Exception ignored) {}
+    try {
       if (service.get("supportStaff/" + service.uid()).optBoolean("enabled", false)) return true;
     } catch (Exception ignored) {}
     try {
@@ -538,73 +668,53 @@ public final class SupportActivity extends Activity {
     }
   }
 
-  private void promptStaffReply(String ticketId, JSONObject header) {
-    EditText input = new EditText(this);
-    input.setHint("Nhập nội dung trả lời người dùng...");
-    input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
-    new AlertDialog.Builder(this)
-        .setTitle("Trả lời phản hồi")
-        .setView(input)
-        .setPositiveButton("Gửi trả lời", (dialog, which) -> {
-          String body = input.getText().toString().trim();
-          if (body.isEmpty()) {
-            status.setText("Hãy nhập nội dung trả lời.");
-            return;
-          }
-          status.setText("Đang gửi trả lời...");
-          work(() -> {
-            VpsStore service = Enrollment.support(this);
-            String msgId = SupportProtocol.id();
-            String sender = AccountSession.username(this);
-            if (sender.isEmpty()) sender = "Nhà phát triển";
-            JSONObject msg = new JSONObject()
-                .put("uid", service.uid())
-                .put("kind", "staff")
-                .put("name", sender)
-                .put("text", body)
-                .put("createdAt", VpsStore.timestamp());
-            service.put("supportMessages/" + ticketId + "/" + msgId, msg);
-            service.put("supportIndex/" + ticketId + "/lastAt", VpsStore.timestamp());
-            String ownerUid = header.optString("owner");
-            if (!ownerUid.isEmpty()) {
-              try {
-                service.patch("supportUsers/" + ownerUid + "/" + ticketId,
-                    new JSONObject().put("lastAt", VpsStore.timestamp()));
-              } catch (Exception ignored) {}
-            }
-            ui(() -> thread(ticketId, null));
-          });
-        })
-        .setNegativeButton("Hủy", null)
-        .show();
+  private void sendStaffReply(String ticketId, JSONObject header, String body) {
+    if (body.isEmpty()) {
+      status.setText("Hãy nhập nội dung trả lời.");
+      return;
+    }
+    status.setText("Đang gửi trả lời...");
+    work(() -> {
+      VpsStore service = Enrollment.support(this);
+      String msgId = SupportProtocol.id();
+      String sender = AccountSession.username(this);
+      if (sender.isEmpty()) sender = "Nhà phát triển";
+      JSONObject msg = new JSONObject()
+          .put("uid", service.uid())
+          .put("kind", "staff")
+          .put("name", sender)
+          .put("text", body)
+          .put("createdAt", VpsStore.timestamp());
+      service.put("supportMessages/" + ticketId + "/" + msgId, msg);
+      service.put("supportIndex/" + ticketId + "/lastAt", VpsStore.timestamp());
+      String ownerUid = header.optString("owner");
+      if (!ownerUid.isEmpty()) {
+        try {
+          service.patch("supportUsers/" + ownerUid + "/" + ticketId,
+              new JSONObject().put("lastAt", VpsStore.timestamp()));
+        } catch (Exception ignored) {}
+      }
+      ui(() -> thread(ticketId, null));
+    });
   }
 
-  private void promptStaffState(String ticketId, JSONObject header) {
-    final String[] codes = {"working", "need_info", "resolved", "new"};
-    final String[] labels = {"Đang xử lý", "Cần thêm thông tin", "Đã xong", "Mới"};
-    new AlertDialog.Builder(this)
-        .setTitle("Cập nhật trạng thái")
-        .setItems(labels, (dialog, which) -> {
-          String chosen = codes[which];
-          status.setText("Đang cập nhật trạng thái...");
-          work(() -> {
-            VpsStore service = Enrollment.support(this);
-            service.put("supportStates/" + ticketId,
-                new JSONObject()
-                    .put("state", chosen)
-                    .put("by", service.uid())
-                    .put("updatedAt", VpsStore.timestamp()));
-            String ownerUid = header.optString("owner");
-            if (!ownerUid.isEmpty()) {
-              try {
-                service.patch("supportUsers/" + ownerUid + "/" + ticketId,
-                    new JSONObject().put("status", chosen).put("lastAt", VpsStore.timestamp()));
-              } catch (Exception ignored) {}
-            }
-            ui(() -> thread(ticketId, null));
-          });
-        })
-        .setNegativeButton("Hủy", null)
-        .show();
+  private void updateStaffState(String ticketId, JSONObject header, String chosen) {
+    status.setText("Đang cập nhật trạng thái...");
+    work(() -> {
+      VpsStore service = Enrollment.support(this);
+      service.put("supportStates/" + ticketId,
+          new JSONObject()
+              .put("state", chosen)
+              .put("by", service.uid())
+              .put("updatedAt", VpsStore.timestamp()));
+      String ownerUid = header.optString("owner");
+      if (!ownerUid.isEmpty()) {
+        try {
+          service.patch("supportUsers/" + ownerUid + "/" + ticketId,
+              new JSONObject().put("status", chosen).put("lastAt", VpsStore.timestamp()));
+        } catch (Exception ignored) {}
+      }
+      ui(() -> thread(ticketId, null));
+    });
   }
 }

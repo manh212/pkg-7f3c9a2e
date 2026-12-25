@@ -40,6 +40,7 @@ import com.google.android.accessibility.talkback.preference.base.GestureListPref
 import com.google.android.accessibility.utils.Performance
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 import com.google.android.accessibility.utils.material.MaterialComponentUtils
+import com.google.android.accessibility.utils.output.FeedbackItem
 import com.google.android.accessibility.utils.output.SpeechController
 import com.google.android.accessibility.utils.widget.DialogUtils
 import java.util.function.Consumer
@@ -389,7 +390,7 @@ object TapTextEditor {
     service.speechController?.speak(
       message,
       Performance.EVENT_ID_UNTRACKED,
-      SpeechController.SpeakOptions.create().setQueueMode(SpeechController.QUEUE_MODE_QUEUE),
+      SpeechController.SpeakOptions.create().setQueueMode(SpeechController.QUEUE_MODE_QUEUE).setFlags(FeedbackItem.FLAG_NO_HISTORY or FeedbackItem.FLAG_FORCE_FEEDBACK_ALL),
     )
   }
 }

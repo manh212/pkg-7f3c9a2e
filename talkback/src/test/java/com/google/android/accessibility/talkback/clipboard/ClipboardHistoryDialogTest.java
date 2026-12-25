@@ -488,4 +488,35 @@ public class ClipboardHistoryDialogTest {
     assertEquals("mat khau", ClipboardHistoryDialog.normalizeForSearch("Mật Khẩu"));
     assertEquals("", ClipboardHistoryDialog.normalizeForSearch(null));
   }
+
+  @Test
+  public void longFavoriteIsCompactAndHasNoPreviewAction() {
+    Context context = RuntimeEnvironment.getApplication();
+    FavoriteTexts.init(context.getFilesDir());
+    FavoriteTexts.clear();
+    String content = "Nội dung yêu thích rất dài ".repeat(50) + "phần cuối";
+    assertTrue(FavoriteTexts.add(content));
+    new ClipboardHistoryDialog(context, null, true).show(Performance.EVENT_ID_UNTRACKED, null);
+    AlertDialog parent = ShadowAlertDialog.getLatestAlertDialog();
+    View decor = parent.getWindow().getDecorView();
+    decor.measure(
+        View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY),
+        View.MeasureSpec.makeMeasureSpec(1200, View.MeasureSpec.EXACTLY));
+    decor.layout(0, 0, 800, 1200);
+    shadowOf(Looper.getMainLooper()).idle();
+    ListView list = findList(decor);
+    TextView row = (TextView) list.getChildAt(0);
+    assertNotNull(row);
+    assertEquals(2, row.getMaxLines());
+    AccessibilityNodeInfo info = row.createAccessibilityNodeInfo();
+    AccessibilityNodeInfoCompat node = AccessibilityNodeInfoCompat.wrap(info);
+    assertEquals(ClipboardHistoryDialog.shortened(content), info.getText().toString());
+    assertNull(info.getContentDescription());
+    assertTrue(ClipboardHistoryDialog.isLongClipboardRow(node, context));
+    assertTrue(info.getActionList().stream().noneMatch(
+        action -> action.getId() == R.id.clipboard_history_preview));
+    assertFalse(row.performAccessibilityAction(R.id.clipboard_history_preview, null));
+    parent.dismiss();
+    FavoriteTexts.clear();
+  }
 }

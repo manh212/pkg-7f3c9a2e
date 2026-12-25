@@ -2,13 +2,17 @@ package com.google.android.accessibility.talkback.imagecaption
 
 import android.content.Context
 import androidx.lifecycle.MutableLiveData
+import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.appstore.FeaturePlugins
+import com.google.android.accessibility.talkback.appstore.KeyboardStore
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 
 internal object OcrModelDownload {
   data class Status(val progress: Int? = null, val failed: Boolean = false)
 
   val status = MutableLiveData(Status())
+  private val pluginInstalling = AtomicBoolean(false)
 
   fun update(value: OfflineModels.Status) {
     status.postValue(Status(value.progress, value.failed))
@@ -28,8 +32,22 @@ internal object OcrModelDownload {
   }
 
   @JvmStatic fun start(context: Context) {
-    if (FeaturePlugins.isOfflineOcrInstalled(context)) {
-      OfflineModels.request(context, OfflineModels.Group.SCREEN_OCR)
+    val app = context.applicationContext
+    if (!FeaturePlugins.isOfflineOcrInstalled(app)) {
+      if (!KeyboardStore.isBusy() && pluginInstalling.compareAndSet(false, true)) {
+        KeyboardStore.installPluginById(
+          app,
+          FeaturePlugins.OCR,
+          app.getString(R.string.optional_offline_ocr),
+          forceRefresh = false,
+        ) { ok ->
+          pluginInstalling.set(false)
+          if (ok) {
+            OfflineModels.request(app, OfflineModels.Group.SCREEN_OCR)
+          }
+        }
+      }
     }
+    OfflineModels.request(app, OfflineModels.Group.SCREEN_OCR)
   }
 }

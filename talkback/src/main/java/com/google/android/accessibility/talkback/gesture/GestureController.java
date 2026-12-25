@@ -478,7 +478,10 @@ public class GestureController {
                 eventId,
                 Feedback.speech(
                     sentence,
-                    SpeakOptions.create().setQueueMode(SpeechController.QUEUE_MODE_INTERRUPT)));
+                    SpeakOptions.create()
+                        .setQueueMode(SpeechController.QUEUE_MODE_INTERRUPT)
+                        .setFlags(
+                            FeedbackItem.FLAG_NO_HISTORY | FeedbackItem.FLAG_FORCE_FEEDBACK_ALL)));
           }
           yield sentence != null;
         }
@@ -536,8 +539,7 @@ public class GestureController {
       // A script command saved as an action: a taught voice phrase or a gesture runs it.
       // Without a running script for it, the failure is spoken and nothing else runs.
       if (!Scripts.runCommand(action)) {
-        pipeline.returnFeedback(
-            eventId, Feedback.speech(service.getString(R.string.script_command_not_running)));
+        speak(eventId, service.getString(R.string.script_command_not_running));
       }
     } else if (NavigationGestureActions.isAction(action)) {
       result =
@@ -1162,8 +1164,7 @@ public class GestureController {
         focusIndicatorSpec = new TreeDebugRenderer.FocusIndicatorSpec(color, strokeWidth);
       }
       TreeDebug.logNodeTreesOnAllDisplaysAndWriteScreenshot(service, focusIndicatorSpec);
-      pipeline.returnFeedback(
-          eventId, Feedback.speech(service.getString(R.string.dump_node_tree_description)));
+      speak(eventId, service.getString(R.string.dump_node_tree_description));
     } else if (action.equals(
         service.getString(R.string.shortcut_value_perform_long_click_action))) {
       result = pipeline.returnFeedback(eventId, Feedback.focus(LONG_CLICK_CURRENT));
@@ -1524,12 +1525,12 @@ public class GestureController {
               service,
               action,
               PluginCommands.extractNodeText(focused),
-              text -> pipeline.returnFeedback(eventId, Feedback.speech(text)));
+              text -> speak(eventId, text));
     } else if (com.google.android.accessibility.talkback.commands.LauncherCommandActions.perform(
-        service, action, text -> pipeline.returnFeedback(eventId, Feedback.speech(text)))) {
+        service, action, text -> speak(eventId, text))) {
       result = true;
     } else if (ExtendedCommandActions.perform(
-        service, action, text -> pipeline.returnFeedback(eventId, Feedback.speech(text)))) {
+        service, action, text -> speak(eventId, text))) {
       result = true;
     }
 
@@ -1718,7 +1719,9 @@ public class GestureController {
         /* eventId= */ null,
         Feedback.speech(
             feedbackString,
-            SpeakOptions.create().setQueueMode(QUEUE_MODE_UNINTERRUPTIBLE_BY_NEW_SPEECH)));
+            SpeakOptions.create()
+                .setQueueMode(QUEUE_MODE_UNINTERRUPTIBLE_BY_NEW_SPEECH)
+                .setFlags(FeedbackItem.FLAG_NO_HISTORY | FeedbackItem.FLAG_FORCE_FEEDBACK_ALL)));
     return true;
   }
 
@@ -1930,12 +1933,17 @@ public class GestureController {
 
   /** voice feedback function */
   private void speak(String text) {
+    speak(EVENT_ID_UNTRACKED, text);
+  }
+
+  private void speak(@Nullable EventId eventId, String text) {
     SpeakOptions speakOptions =
         SpeakOptions.create()
+            .setQueueMode(SpeechController.QUEUE_MODE_INTERRUPT)
             .setFlags(
                 FeedbackItem.FLAG_NO_HISTORY
                     | FeedbackItem.FLAG_FORCE_FEEDBACK_ALL);
-    pipeline.returnFeedback(EVENT_ID_UNTRACKED, Feedback.speech(text, speakOptions));
+    pipeline.returnFeedback(eventId, Feedback.speech(text, speakOptions));
   }
 
   private EventId lastChangeAccessibilityEventId;

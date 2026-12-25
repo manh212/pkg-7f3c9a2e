@@ -203,13 +203,18 @@ public class ScreenRecognitionController {
         com.google.android.accessibility.talkback.appstore.FeaturePlugins.isOfflineOcrInstalled(service);
     if (!ocrInstalled
         || com.google.android.accessibility.talkback.appstore.FeaturePlugins.loadOcr(service) == null) {
-      com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.autoInstall(
-          service,
-          com.google.android.accessibility.talkback.appstore.FeaturePlugins.OCR,
-          service.getString(R.string.optional_offline_ocr),
-          ocrInstalled);
+      if (!com.google.android.accessibility.talkback.appstore.KeyboardStore.INSTANCE.isBusy()) {
+        com.google.android.accessibility.talkback.appstore.KeyboardStore.INSTANCE.installPluginById(
+            service,
+            com.google.android.accessibility.talkback.appstore.FeaturePlugins.OCR,
+            service.getString(R.string.optional_offline_ocr),
+            ocrInstalled,
+            null);
+      }
+      OcrModelDownload.start(service);
       bitmap.recycle();
       active = false;
+      announcer.announce(service.getString(R.string.ocr_offline_downloading));
       return;
     }
     if (!TesseractOcr.isDataDownloaded(service)) {
