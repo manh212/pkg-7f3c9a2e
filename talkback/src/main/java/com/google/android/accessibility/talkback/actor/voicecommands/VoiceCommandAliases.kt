@@ -274,6 +274,10 @@ internal object VoiceCommandAliases {
       listOf("đã chạy mấy phút", "thời gian bấm giờ", "xem bấm giờ"),
     ),
     ResourceAliases(
+      R.string.shortcut_value_add_countdown_alarm,
+      listOf("thêm báo thức", "đặt báo thức", "thêm hẹn giờ", "đặt hẹn giờ"),
+    ),
+    ResourceAliases(
       R.string.shortcut_value_show_countdown_alarms,
       listOf("xem hẹn giờ", "xem báo thức", "còn bao nhiêu phút", "hẹn giờ đang chạy"),
     ),

@@ -19,6 +19,7 @@ package com.google.android.accessibility.talkback.timer
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.view.ContextThemeWrapper
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
@@ -27,12 +28,21 @@ import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.talkback.notifications.NotificationReader
 import com.google.android.accessibility.talkback.timer.CountdownAlarm.Entry
 import com.google.android.accessibility.utils.Performance.EventId
+import com.google.android.accessibility.utils.material.MaterialComponentUtils
 import com.google.android.accessibility.utils.output.FeedbackItem
 import com.google.android.accessibility.utils.output.SpeechController
 import com.google.android.accessibility.utils.output.SpeechController.SpeakOptions
 import com.google.android.accessibility.utils.output.SpeechControllerImpl
+import com.google.android.libraries.accessibility.utils.log.LogUtils
 
 object CountdownAlarmDialogs {
+  private const val TAG = "CountdownAlarmDialogs"
+
+  private fun themedContext(context: Context): Context =
+    if (context is Activity) context else ContextThemeWrapper(context, R.style.TalkbackBaseTheme)
+
+  private fun dialogBuilder(context: Context): AlertDialog.Builder =
+    MaterialComponentUtils.alertDialogBuilder(themedContext(context))
 
   @JvmStatic
   fun showAdd(context: Context, speaker: SpeechControllerImpl?, eventId: EventId) {
@@ -44,13 +54,18 @@ object CountdownAlarmDialogs {
         )
       }.isSuccess
     if (launched) return
-    showOverlay(context, buildAddDialog(context, speaker, eventId), hasEditText = true)
+    runCatching {
+      showOverlay(context, buildAddDialog(context, speaker, eventId), hasEditText = true)
+    }.onFailure { e ->
+      LogUtils.e(TAG, "Failed to open add-alarm dialog: %s", e.message)
+    }
   }
 
   internal fun showAddInContext(context: Context, onSaved: () -> Unit = {}) {
-    val form = AlarmForm(context)
+    val uiContext = themedContext(context)
+    val form = AlarmForm(uiContext)
     val dialog =
-      AlertDialog.Builder(context)
+      dialogBuilder(uiContext)
         .setTitle(R.string.shortcut_add_countdown_alarm)
         .setView(form.view)
         .setNegativeButton(android.R.string.cancel, null)
@@ -62,7 +77,7 @@ object CountdownAlarmDialogs {
         val request = form.submit { NotificationReader.addCountdownAlarm(it) }
         if (request != null) {
           dialog.dismiss()
-          Toast.makeText(context, AlarmLabels.confirmation(context, request), Toast.LENGTH_LONG).show()
+          Toast.makeText(uiContext, AlarmLabels.confirmation(uiContext, request), Toast.LENGTH_LONG).show()
           onSaved()
         }
       }
@@ -75,9 +90,34 @@ object CountdownAlarmDialogs {
   }
 
   internal fun showEditInContext(context: Context, entry: Entry, onSaved: () -> Unit = {}) {
-    val form = AlarmForm(context).apply { prefill(entry) }
+    if (context !is Activity) {
+      val launched =
+        runCatching {
+          context.startActivity(
+            Intent(context, CountdownAlarmDialogActivity::class.java)
+              .putExtra(CountdownAlarmDialogActivity.EXTRA_EDIT_ALARM_ID, entry.id)
+              .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+          )
+        }.isSuccess
+      if (launched) return
+    }
+    runCatching {
+      val dialog = buildEditDialog(context, entry, onSaved)
+      if (context !is Activity) showOverlay(context, dialog, hasEditText = true, cacheFocus = false) else dialog.show()
+    }.onFailure { e ->
+      LogUtils.e(TAG, "Failed to open edit-alarm dialog: %s", e.message)
+    }
+  }
+
+  internal fun buildEditDialog(
+    context: Context,
+    entry: Entry,
+    onSaved: () -> Unit = {},
+  ): AlertDialog {
+    val uiContext = themedContext(context)
+    val form = AlarmForm(uiContext).apply { prefill(entry) }
     val dialog =
-      AlertDialog.Builder(context)
+      dialogBuilder(uiContext)
         .setTitle("Sửa báo thức")
         .setView(form.view)
         .setNegativeButton(android.R.string.cancel, null)
@@ -88,12 +128,16 @@ object CountdownAlarmDialogs {
         val request = form.submit { NotificationReader.updateCountdownAlarm(entry.id, it) }
         if (request != null) {
           dialog.dismiss()
-          Toast.makeText(context, AlarmLabels.confirmation(context, request), Toast.LENGTH_LONG).show()
+          Toast.makeText(uiContext, AlarmLabels.confirmation(uiContext, request), Toast.LENGTH_LONG).show()
           onSaved()
         }
       }
     }
-    if (context !is Activity) showOverlay(context, dialog, hasEditText = true, cacheFocus = false) else dialog.show()
+    dialog.window?.setSoftInputMode(
+      WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or
+        WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+    )
+    return dialog
   }
 
   internal fun buildAddDialog(
@@ -101,9 +145,10 @@ object CountdownAlarmDialogs {
     speaker: SpeechControllerImpl?,
     eventId: EventId,
   ): AlertDialog {
-    val form = AlarmForm(context)
+    val uiContext = themedContext(context)
+    val form = AlarmForm(uiContext)
     val dialog =
-      AlertDialog.Builder(context)
+      dialogBuilder(uiContext)
         .setTitle(R.string.shortcut_add_countdown_alarm)
         .setView(form.view)
         .setNegativeButton(android.R.string.cancel, null)
@@ -114,10 +159,10 @@ object CountdownAlarmDialogs {
       dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
         val request = form.submit { NotificationReader.addCountdownAlarm(it) }
         if (request != null) {
-          val confirmation = AlarmLabels.confirmation(context, request)
+          val confirmation = AlarmLabels.confirmation(uiContext, request)
           dialog.dismiss()
           if (speaker == null) {
-            Toast.makeText(context, confirmation, Toast.LENGTH_LONG).show()
+            Toast.makeText(uiContext, confirmation, Toast.LENGTH_LONG).show()
           } else {
             speaker.speak(
               confirmation,
@@ -139,59 +184,68 @@ object CountdownAlarmDialogs {
 
   @JvmStatic
   fun showRunning(context: Context, speaker: SpeechControllerImpl?, eventId: EventId) {
-    val running = NotificationReader.countdownAlarms()
+    val running = CountdownAlarm.alarms(context)
     if (running.isEmpty()) {
       speak(context, speaker, eventId, R.string.countdown_alarm_none_running)
       return
     }
-    val now = System.currentTimeMillis()
-    val labels =
-      running
-        .map { entry ->
-          AlarmLabels.title(context, entry) + ", " + AlarmLabels.summary(context, entry, now)
-        }
-        .toTypedArray()
-    var openingActionDialog = false
-    val listDialog =
-      AlertDialog.Builder(context)
-        .setTitle(R.string.countdown_alarm_running_category)
-        .setItems(labels) { _, which ->
-          openingActionDialog = true
-          val entry = running[which]
-          val toggle = if (entry.enabled) "Tắt" else "Bật"
-          val actions = arrayOf(toggle, "Sửa", "Xóa")
-          var openingEditDialog = false
-          val actionDlg = AlertDialog.Builder(context)
-            .setTitle(AlarmLabels.title(context, entry))
-            .setItems(actions) { _, a ->
-              when (a) {
-                0 -> NotificationReader.setCountdownAlarmEnabled(entry.id, !entry.enabled)
-                1 -> {
-                  openingEditDialog = true
-                  showEditInContext(context, entry)
-                }
-                2 -> NotificationReader.cancelCountdownAlarm(entry.id)
-              }
+    runCatching {
+      val now = System.currentTimeMillis()
+      val labels =
+        running
+          .map { entry ->
+            AlarmLabels.title(context, entry) + ", " + AlarmLabels.summary(context, entry, now)
+          }
+          .toTypedArray()
+      var openingActionDialog = false
+      val listDialog =
+        dialogBuilder(context)
+          .setTitle(R.string.countdown_alarm_running_category)
+          .setItems(labels) { _, which ->
+            openingActionDialog = true
+            val entry = running[which]
+            val toggle = if (entry.enabled) "Tắt" else "Bật"
+            val actions = arrayOf(toggle, "Sửa", "Xóa")
+            var openingEditDialog = false
+            runCatching {
+              val actionDlg =
+                dialogBuilder(context)
+                  .setTitle(AlarmLabels.title(context, entry))
+                  .setItems(actions) { _, a ->
+                    when (a) {
+                      0 -> NotificationReader.setCountdownAlarmEnabled(entry.id, !entry.enabled)
+                      1 -> {
+                        openingEditDialog = true
+                        showEditInContext(context, entry)
+                      }
+                      2 -> NotificationReader.cancelCountdownAlarm(entry.id)
+                    }
+                  }
+                  .setNegativeButton(android.R.string.cancel, null)
+                  .create()
+              showOverlay(
+                context,
+                actionDlg,
+                hasEditText = false,
+                cacheFocus = false,
+                shouldRestoreOnDismiss = { !openingEditDialog },
+              )
+            }.onFailure { e ->
+              LogUtils.e(TAG, "Failed to open alarm action dialog: %s", e.message)
             }
-            .setNegativeButton(android.R.string.cancel, null)
-            .create()
-          showOverlay(
-            context,
-            actionDlg,
-            hasEditText = false,
-            cacheFocus = false,
-            shouldRestoreOnDismiss = { !openingEditDialog },
-          )
-        }
-        .setNegativeButton(android.R.string.cancel, null)
-        .create()
-    showOverlay(
-      context,
-      listDialog,
-      hasEditText = false,
-      cacheFocus = true,
-      shouldRestoreOnDismiss = { !openingActionDialog },
-    )
+          }
+          .setNegativeButton(android.R.string.cancel, null)
+          .create()
+      showOverlay(
+        context,
+        listDialog,
+        hasEditText = false,
+        cacheFocus = true,
+        shouldRestoreOnDismiss = { !openingActionDialog },
+      )
+    }.onFailure { e ->
+      LogUtils.e(TAG, "Failed to open running alarms dialog: %s", e.message)
+    }
   }
 
   fun durationSeconds(hours: String, minutes: String, seconds: String): Long? {
@@ -226,6 +280,7 @@ object CountdownAlarmDialogs {
       dialog.show()
     } catch (e: RuntimeException) {
       talkBack?.unregisterDialog(dialog)
+      LogUtils.e(TAG, "Failed to show alarm overlay dialog: %s", e.message)
     }
   }
 

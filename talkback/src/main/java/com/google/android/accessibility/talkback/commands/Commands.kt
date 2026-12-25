@@ -1078,6 +1078,10 @@ object Commands {
           R.string.shortcut_speak_stopwatch_elapsed,
         )
         gesture(
+          R.string.shortcut_value_add_countdown_alarm,
+          R.string.shortcut_add_countdown_alarm,
+        )
+        gesture(
           R.string.shortcut_value_show_countdown_alarms,
           R.string.shortcut_show_countdown_alarms,
         )
