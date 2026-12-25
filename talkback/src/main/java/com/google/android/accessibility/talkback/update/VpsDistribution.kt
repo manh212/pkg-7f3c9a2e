@@ -171,6 +171,9 @@ object VpsDistribution {
     } catch (_: AccountSession.DownloadPermissionDenied) {
       throw AccessDenied()
     }
+    if (Updater.isDevBuildsEnabled(context)) {
+      runCatching { return fetch("$ROOT/file/catalog-beta.json", token) }
+    }
     return fetch("$ROOT/catalog", token)
   }
 
