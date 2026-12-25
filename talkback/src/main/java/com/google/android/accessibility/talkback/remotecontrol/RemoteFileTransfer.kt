@@ -46,6 +46,7 @@ object RemoteFileTransfer {
     val id: String,
     val name: String,
     val isDir: Boolean,
+    val expectedBytes: Long,
     val tempFile: File,
     val out: BufferedOutputStream,
     var bytesReceived: Long = 0L,
@@ -54,18 +55,24 @@ object RemoteFileTransfer {
   private val incoming = ConcurrentHashMap<String, IncomingTransfer>()
 
   fun sendFileOrFolder(context: Context, file: File): Boolean {
-    if (!RemoteControlManager.isConnected() || !file.exists()) return false
+    val session = RemoteControlManager.captureFileSession() ?: return false
+    if (!file.exists()) return false
     val app = context.applicationContext
     ioExecutor.execute {
-      sendFileOrFolderInternal(app, file)
+      sendFileOrFolderInternal(app, file, session)
     }
     return true
   }
 
   internal fun sendFileOrFolderSyncForTest(context: Context, file: File): Boolean {
-    if (!RemoteControlManager.isConnected() || !file.exists()) return false
-    sendFileOrFolderInternal(context.applicationContext ?: context, file)
+    val session = RemoteControlManager.captureFileSession() ?: return false
+    if (!file.exists()) return false
+    sendFileOrFolderInternal(context.applicationContext ?: context, file, session)
     return true
+  }
+
+  internal fun enqueueForTest(task: () -> Unit) {
+    ioExecutor.execute { task() }
   }
 
   internal fun awaitIdleForTest(timeoutMs: Long = 5000L): Boolean {
@@ -74,12 +81,16 @@ object RemoteFileTransfer {
     return latch.await(timeoutMs, TimeUnit.MILLISECONDS)
   }
 
-  private fun sendFileOrFolderInternal(app: Context, file: File) {
+  private fun sendFileOrFolderInternal(app: Context, file: File, session: RemoteControlManager.FileSession) {
+    if (!RemoteControlManager.isCurrentFileSession(session)) {
+      RemoteControlManager.speakLocal("Đã hủy gửi ${file.name} vì phiên kết nối đã thay đổi.", interrupt = true)
+      return
+    }
     try {
       val isDir = file.isDirectory
       val payloadFile = if (isDir) zipLocalFolder(app, file) else file
       try {
-        streamFile(payloadFile, file.name, isDir)
+        streamFile(payloadFile, file.name, isDir, session)
       } finally {
         if (isDir) runCatching { payloadFile.delete() }
       }
@@ -88,7 +99,7 @@ object RemoteFileTransfer {
     }
   }
 
-  private fun streamFile(payloadFile: File, displayName: String, isDir: Boolean) {
+  private fun streamFile(payloadFile: File, displayName: String, isDir: Boolean, session: RemoteControlManager.FileSession) {
     val size = payloadFile.length()
     if (size > MAX_TRANSFER_BYTES) {
       RemoteControlManager.speakLocal("Tệp $displayName vượt quá giới hạn 100 MB.", interrupt = true)
@@ -96,6 +107,11 @@ object RemoteFileTransfer {
     }
     val id = UUID.randomUUID().toString().substring(0, 8)
     val label = if (isDir) "thư mục $displayName" else "tệp $displayName"
+    val route = RemoteControlManager.openFileRoute(session)
+    if (route == null) {
+      RemoteControlManager.speakLocal("Đã hủy gửi $label vì phiên kết nối đã thay đổi.", interrupt = true)
+      return
+    }
     RemoteControlManager.speakLocal("Đang gửi $label sang thiết bị kia…", interrupt = true)
 
     val startMsg = JSONObject()
@@ -105,12 +121,12 @@ object RemoteFileTransfer {
       .put("dir", isDir)
       .put("size", size)
       .toString()
-    if (!RemoteControlManager.sendFileFrame(startMsg)) {
+    if (!route.send(startMsg)) {
       RemoteControlManager.speakLocal("Mất kết nối khi bắt đầu gửi $label.", interrupt = true)
       return
     }
 
-    val useP2p = RemoteP2PTransport.isFileOpen()
+    val useP2p = route.usesP2p
     val chunkSize = if (useP2p) P2P_CHUNK_BYTES else WS_CHUNK_BYTES
     val buf = ByteArray(chunkSize)
     BufferedInputStream(FileInputStream(payloadFile)).use { input ->
@@ -123,36 +139,43 @@ object RemoteFileTransfer {
           .put("id", id)
           .put("d", b64)
           .toString()
-        if (RemoteP2PTransport.isFileOpen()) {
-          RemoteP2PTransport.waitForFileBuffer()
+        if (useP2p) {
+          route.waitForBuffer()
         }
-        if (!RemoteControlManager.sendFileFrame(chunkMsg)) {
+        if (!route.send(chunkMsg)) {
           RemoteControlManager.speakLocal("Đã gián đoạn khi gửi $label.", interrupt = true)
           return
         }
-        if (!RemoteP2PTransport.isFileOpen()) {
+        if (!useP2p) {
           Thread.sleep(WS_CHUNK_YIELD_MS)
         }
       }
     }
 
     val endMsg = JSONObject().put("t", "f2").put("id", id).toString()
-    RemoteControlManager.sendFileFrame(endMsg)
-    RemoteControlManager.speakLocal("Đã gửi xong $label.", interrupt = true)
+    if (!route.send(endMsg)) {
+      RemoteControlManager.speakLocal("Đã gián đoạn khi gửi $label.", interrupt = true)
+      return
+    }
+    RemoteControlManager.speakLocal("Đã chuyển hết dữ liệu $label để gửi. Chưa xác nhận thiết bị kia đã nhận.", interrupt = true)
   }
 
+  @Synchronized
   fun handleIncomingFrame(context: Context, type: String, data: JSONObject) {
     val id = data.optString("id")
-    if (id.isBlank()) return
+    if (!id.matches(Regex("[A-Za-z0-9_-]{1,64}"))) return
     when (type) {
       "f0" -> {
         val rawName = data.optString("name", "tep_nhan").replace(Regex("[\\\\/:*?\"<>|]"), "_").trim()
         val safeName = rawName.ifEmpty { "tep_nhan" }
         val isDir = data.optBoolean("dir", false)
+        val expectedBytes = data.optLong("size", -1L)
+        if (expectedBytes !in 0..MAX_TRANSFER_BYTES || incoming.containsKey(id)) return
+        if (safeName == "." || safeName == "..") return
         val temp = File(context.cacheDir, "remote_recv_$id.tmp")
         runCatching {
           val out = BufferedOutputStream(FileOutputStream(temp))
-          incoming[id] = IncomingTransfer(id, safeName, isDir, temp, out)
+          incoming[id] = IncomingTransfer(id, safeName, isDir, expectedBytes, temp, out)
           val label = if (isDir) "thư mục $safeName" else "tệp $safeName"
           RemoteControlManager.speakLocal("Đang nhận $label từ thiết bị kia…", interrupt = true)
         }
@@ -161,16 +184,27 @@ object RemoteFileTransfer {
         val tr = incoming[id] ?: return
         val b64 = data.optString("d")
         if (b64.isEmpty()) return
-        runCatching {
+        val written = runCatching {
           val bytes = Base64.decode(b64, Base64.DEFAULT)
-          tr.bytesReceived += bytes.size
-          if (tr.bytesReceived <= MAX_TRANSFER_BYTES) {
-            tr.out.write(bytes)
+          if (bytes.size.toLong() > tr.expectedBytes - tr.bytesReceived) {
+            throw IllegalArgumentException("Dữ liệu vượt quá kích thước đã công bố")
           }
+          tr.out.write(bytes)
+          tr.bytesReceived += bytes.size
+        }.isSuccess
+        if (!written) {
+          incoming.remove(id)
+          discardIncoming(tr)
+          RemoteControlManager.speakLocal("Không nhận đủ dữ liệu ${tr.name}.", interrupt = true)
         }
       }
       "f2" -> {
         val tr = incoming.remove(id) ?: return
+        if (tr.bytesReceived != tr.expectedBytes) {
+          discardIncoming(tr)
+          RemoteControlManager.speakLocal("Không nhận đủ dữ liệu ${tr.name}.", interrupt = true)
+          return
+        }
         ioExecutor.execute {
           try {
             tr.out.flush()
@@ -278,6 +312,12 @@ object RemoteFileTransfer {
     }
   }
 
+  private fun discardIncoming(tr: IncomingTransfer) {
+    runCatching { tr.out.close() }
+    runCatching { tr.tempFile.delete() }
+  }
+
+  @Synchronized
   fun cancelAllIncoming() {
     val items = incoming.values.toList()
     incoming.clear()

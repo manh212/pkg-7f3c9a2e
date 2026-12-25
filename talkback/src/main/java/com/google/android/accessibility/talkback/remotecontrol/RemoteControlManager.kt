@@ -233,8 +233,64 @@ object RemoteControlManager {
 
   @Volatile internal var frameSenderOverrideForTest: ((String) -> Boolean)? = null
 
+  internal class FileSession internal constructor(internal val socket: WebSocket?)
+
+  private val fileSessionLock = Any()
+  @Volatile private var fileSession: FileSession? = null
+
+  internal class FileRoute(
+    val usesP2p: Boolean,
+    val send: (String) -> Boolean,
+    val waitForBuffer: () -> Unit,
+  )
+
+  private fun invalidateFileSession() {
+    synchronized(fileSessionLock) {
+      fileSession = null
+    }
+  }
+
+  private fun isCurrentFileSessionLocked(session: FileSession): Boolean =
+    fileSession === session && isConnected() &&
+      (session.socket?.let { webSocket === it } ?: (frameSenderOverrideForTest != null))
+
+  internal fun captureFileSession(): FileSession? = synchronized(fileSessionLock) {
+    fileSession?.takeIf { isCurrentFileSessionLocked(it) }
+  }
+
+  internal fun isCurrentFileSession(session: FileSession): Boolean =
+    synchronized(fileSessionLock) { isCurrentFileSessionLocked(session) }
+
+  internal fun openFileRoute(session: FileSession): FileRoute? = synchronized(fileSessionLock) {
+    if (!isCurrentFileSessionLocked(session)) return@synchronized null
+    val testSender = frameSenderOverrideForTest
+    val p2p = if (testSender == null) RemoteP2PTransport.openFileLane(session) else null
+    val socket = session.socket
+    val sendPinned: (String) -> Boolean = when {
+      testSender != null -> testSender
+      p2p != null -> p2p.send
+      socket != null -> { frame -> socket.send(frame) }
+      else -> return@synchronized null
+    }
+    FileRoute(
+      usesP2p = p2p != null,
+      send = { frame ->
+        synchronized(fileSessionLock) {
+          isCurrentFileSessionLocked(session) && sendPinned(frame)
+        }
+      },
+      waitForBuffer = p2p?.waitForBuffer ?: {},
+    )
+  }
+
   internal fun setStateForTest(next: UiState) {
-    state = next
+    synchronized(fileSessionLock) {
+      if (state.role != next.role || state.peerName != next.peerName || fileSession == null) {
+        fileSession = if (next.role == Role.HOST_CONNECTED || next.role == Role.CONTROLLER_CONNECTED)
+          FileSession(null) else null
+      }
+      state = next
+    }
   }
 
   fun isDirectP2pActive(): Boolean = RemoteP2PTransport.isCtrlOpen()
@@ -242,12 +298,6 @@ object RemoteControlManager {
   internal fun sendFastFrame(frame: String): Boolean {
     frameSenderOverrideForTest?.let { return it(frame) }
     if (RemoteP2PTransport.sendCtrl(frame)) return true
-    return webSocket?.send(frame) == true
-  }
-
-  internal fun sendFileFrame(frame: String): Boolean {
-    frameSenderOverrideForTest?.let { return it(frame) }
-    if (RemoteP2PTransport.sendFile(frame)) return true
     return webSocket?.send(frame) == true
   }
 
@@ -410,7 +460,7 @@ object RemoteControlManager {
 
         override fun onMessage(socket: WebSocket, text: String) {
           if (webSocket !== socket) return
-          handleIncoming(app, text)
+          handleIncoming(app, text, socket)
         }
 
         override fun onClosed(socket: WebSocket, code: Int, reason: String) {
@@ -457,6 +507,8 @@ object RemoteControlManager {
     if (lastCode.length != 6 || reconnectAttempt >= MAX_RECONNECT_ATTEMPTS) return false
     reconnectAttempt++
     val delayMs = (reconnectAttempt * 1500L).coerceAtMost(6000L)
+    invalidateFileSession()
+    RemoteFileTransfer.cancelAllIncoming()
     val prev = webSocket
     webSocket = null
     runCatching { prev?.cancel() }
@@ -482,7 +534,8 @@ object RemoteControlManager {
     reconnectRunnable = null
   }
 
-  private fun handleIncoming(app: Context, raw: String) {
+  private fun handleIncoming(app: Context, raw: String, sourceSocket: WebSocket) {
+    if (webSocket !== sourceSocket) return
     val data = runCatching { JSONObject(raw) }.getOrNull() ?: return
     val type = data.optString("t")
     when (type) {
@@ -523,6 +576,11 @@ object RemoteControlManager {
         val isHost = state.role == Role.HOST_WAITING || state.role == Role.HOST_CONNECTED || lastIsHost
         val newRole = if (isHost) Role.HOST_CONNECTED else Role.CONTROLLER_CONNECTED
         mainHandler.post {
+          val session = synchronized(fileSessionLock) {
+            if (webSocket !== sourceSocket) return@post
+            FileSession(sourceSocket).also { fileSession = it }
+          }
+          RemoteFileTransfer.cancelAllIncoming()
           dismissApprovalDialog()
           if (isKeepScreenOnEnabled(app)) acquireWakeLock(app)
           updateState(
@@ -544,35 +602,41 @@ object RemoteControlManager {
           if (!isHost) {
             RemoteP2PTransport.startOffer(
               context = app,
-              sendSignal = { sig -> webSocket?.send(sig) },
-              onFrame = { frame -> handleIncoming(app, frame) },
-              onP2pStateChanged = { direct -> onP2pStateChanged(direct) },
+              owner = session,
+              sendSignal = { sig -> if (isCurrentFileSession(session)) sourceSocket.send(sig) },
+              onFrame = { frame -> if (isCurrentFileSession(session)) handleIncoming(app, frame, sourceSocket) },
+              onP2pStateChanged = { direct -> if (isCurrentFileSession(session)) onP2pStateChanged(direct) },
             )
           }
         }
       }
       "ro" -> {
         val sdp = data.optString("s")
-        if (sdp.isNotBlank() && isConnected()) {
+        val session = captureFileSession()
+        if (sdp.isNotBlank() && session != null && session.socket === sourceSocket) {
           RemoteP2PTransport.handleOffer(
             context = app,
+            owner = session,
             sdpText = sdp,
-            sendSignal = { sig -> webSocket?.send(sig) },
-            onFrame = { frame -> handleIncoming(app, frame) },
-            onP2pStateChanged = { direct -> onP2pStateChanged(direct) },
+            sendSignal = { sig -> if (isCurrentFileSession(session)) sourceSocket.send(sig) },
+            onFrame = { frame -> if (isCurrentFileSession(session)) handleIncoming(app, frame, sourceSocket) },
+            onP2pStateChanged = { direct -> if (isCurrentFileSession(session)) onP2pStateChanged(direct) },
           )
         }
       }
       "ra" -> {
         val sdp = data.optString("s")
-        if (sdp.isNotBlank() && isConnected()) {
-          RemoteP2PTransport.handleAnswer(sdp)
+        val session = captureFileSession()
+        if (sdp.isNotBlank() && session != null && session.socket === sourceSocket) {
+          RemoteP2PTransport.handleAnswer(session, sdp)
         }
       }
       "ri" -> {
         val cand = data.optString("c")
-        if (cand.isNotBlank() && isConnected()) {
+        val session = captureFileSession()
+        if (cand.isNotBlank() && session != null && session.socket === sourceSocket) {
           RemoteP2PTransport.handleIceCandidate(
+            session,
             data.optString("m"),
             data.optInt("i", 0),
             cand,
@@ -658,8 +722,11 @@ object RemoteControlManager {
         }
       }
       "f0", "f1", "f2" -> {
-        if (isConnected()) {
-          RemoteFileTransfer.handleIncomingFrame(app, type, data)
+        synchronized(fileSessionLock) {
+          val session = fileSession
+          if (session != null && session.socket === sourceSocket && isCurrentFileSessionLocked(session)) {
+            RemoteFileTransfer.handleIncomingFrame(app, type, data)
+          }
         }
       }
       "p" -> {
@@ -851,6 +918,7 @@ object RemoteControlManager {
   }
 
   private fun disconnectInternal(notifyPeer: Boolean, announce: Boolean, keepReconnectTarget: Boolean = false) {
+    invalidateFileSession()
     val ws = webSocket
     webSocket = null
     if (notifyPeer && ws != null) {

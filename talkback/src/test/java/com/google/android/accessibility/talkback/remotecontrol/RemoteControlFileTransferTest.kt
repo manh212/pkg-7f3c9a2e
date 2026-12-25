@@ -5,6 +5,8 @@ import android.content.pm.ProviderInfo
 import com.google.android.accessibility.talkback.appstore.PluginHostBridge
 import java.io.File
 import java.io.FileOutputStream
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import org.json.JSONObject
@@ -155,6 +157,60 @@ class RemoteControlFileTransferTest {
     assertTrue(outRoot.isDirectory)
     assertEquals("Xin chào Meridian", File(outRoot, "goc.txt").readText())
     assertEquals("Nội dung thư mục con", File(outRoot, "con/sau/du_lieu.txt").readText())
+  }
+
+  @Test
+  fun queuedFileCannotSendToReplacementPeer() {
+    val queueBlocked = CountDownLatch(1)
+    val releaseQueue = CountDownLatch(1)
+    val oldFrames = mutableListOf<String>()
+    RemoteFileTransfer.enqueueForTest {
+      queueBlocked.countDown()
+      releaseQueue.await(5L, TimeUnit.SECONDS)
+    }
+    try {
+      assertTrue(queueBlocked.await(5L, TimeUnit.SECONDS))
+      RemoteControlManager.setStateForTest(
+        RemoteControlManager.UiState(role = RemoteControlManager.Role.CONTROLLER_CONNECTED, peerName = "A")
+      )
+      RemoteControlManager.frameSenderOverrideForTest = { frame -> oldFrames.add(frame); true }
+      val oldSession = requireNotNull(RemoteControlManager.captureFileSession())
+      val oldRoute = requireNotNull(RemoteControlManager.openFileRoute(oldSession))
+      val queued = File(tempRoot, "queued.txt").apply { writeText("private") }
+      assertTrue(RemoteFileTransfer.sendFileOrFolder(context, queued))
+
+      RemoteControlManager.setStateForTest(RemoteControlManager.UiState())
+      RemoteControlManager.setStateForTest(
+        RemoteControlManager.UiState(role = RemoteControlManager.Role.CONTROLLER_CONNECTED, peerName = "B")
+      )
+      val replacementFrames = mutableListOf<String>()
+      RemoteControlManager.frameSenderOverrideForTest = { frame -> replacementFrames.add(frame); true }
+      releaseQueue.countDown()
+      assertTrue(RemoteFileTransfer.awaitIdleForTest())
+      assertFalse(RemoteControlManager.isCurrentFileSession(oldSession))
+      assertFalse(oldRoute.send("old frame"))
+      assertTrue(RemoteControlManager.openFileRoute(oldSession) == null)
+      assertTrue(oldFrames.isEmpty())
+      assertTrue(replacementFrames.isEmpty())
+      assertTrue(RemoteFileTransfer.sendFileOrFolderSyncForTest(context, queued))
+      assertTrue(replacementFrames.size >= 3)
+    } finally {
+      releaseQueue.countDown()
+      RemoteFileTransfer.awaitIdleForTest()
+    }
+  }
+
+  @Test
+  fun truncatedFileIsNotPublishedInDownloads() {
+    val id = "truncated"
+    RemoteFileTransfer.handleIncomingFrame(context, "f0", JSONObject()
+      .put("id", id).put("name", "partial.bin").put("size", 10L))
+    RemoteFileTransfer.handleIncomingFrame(context, "f1", JSONObject()
+      .put("id", id).put("d", "AQID"))
+    RemoteFileTransfer.handleIncomingFrame(context, "f2", JSONObject().put("id", id))
+    assertTrue(RemoteFileTransfer.awaitIdleForTest())
+    assertFalse(File(downloadDir, "partial.bin").exists())
+    assertFalse(File(context.cacheDir, "remote_recv_$id.tmp").exists())
   }
 
   @Test

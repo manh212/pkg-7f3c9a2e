@@ -44,6 +44,35 @@ object RemoteP2PTransport {
   @Volatile private var peerConnection: PeerConnection? = null
   @Volatile private var ctrlChannel: DataChannel? = null
   @Volatile private var fileChannel: DataChannel? = null
+  private data class FileEndpoint(val owner: Any, val channel: DataChannel)
+  @Volatile private var fileEndpoint: FileEndpoint? = null
+  @Volatile private var activeAttempt: Any? = null
+  @Volatile private var peerOwner: Any? = null
+
+  internal class FileLane(val send: (String) -> Boolean, val waitForBuffer: () -> Unit)
+
+  internal fun openFileLane(owner: Any): FileLane? {
+    val endpoint = fileEndpoint ?: return null
+    val ch = endpoint.channel
+    if (endpoint.owner !== owner || fileChannel !== ch ||
+      !runCatching { isFileOpen() }.getOrDefault(false)) return null
+    fun active(): Boolean = fileEndpoint === endpoint && fileChannel === ch && isFileOpen()
+    return FileLane(
+      send = { frame ->
+        runCatching {
+          active() && ch.send(DataChannel.Buffer(ByteBuffer.wrap(frame.toByteArray(StandardCharsets.UTF_8)), false))
+        }.getOrDefault(false)
+      },
+      waitForBuffer = {
+        var spins = 0
+        while (runCatching { active() && ch.bufferedAmount() > MAX_FILE_BUFFER_BYTES }.getOrDefault(false) &&
+          spins < 200) {
+          runCatching { Thread.sleep(5L) }
+          spins++
+        }
+      },
+    )
+  }
   @Volatile private var signalSender: ((String) -> Unit)? = null
   @Volatile private var frameReceiver: ((String) -> Unit)? = null
   @Volatile private var stateListener: ((Boolean) -> Unit)? = null
@@ -63,6 +92,7 @@ object RemoteP2PTransport {
 
   fun startOffer(
     context: Context,
+    owner: Any,
     sendSignal: (String) -> Unit,
     onFrame: (String) -> Unit,
     onP2pStateChanged: (Boolean) -> Unit,
@@ -73,18 +103,22 @@ object RemoteP2PTransport {
       signalSender = sendSignal
       frameReceiver = onFrame
       stateListener = onP2pStateChanged
-      val pc = createPeerConnection(app) ?: return@execute
+      val attempt = Any()
+      activeAttempt = attempt
+      peerOwner = owner
+      val pc = createPeerConnection(app, owner, attempt, sendSignal, onFrame) ?: return@execute
       peerConnection = pc
 
       val ctrlInit = DataChannel.Init().apply { ordered = true }
       val fileInit = DataChannel.Init().apply { ordered = true }
-      attachChannel(pc.createDataChannel("ctrl", ctrlInit), isFile = false)
-      attachChannel(pc.createDataChannel("file", fileInit), isFile = true)
+      attachChannel(pc.createDataChannel("ctrl", ctrlInit), false, owner, attempt, onFrame)
+      attachChannel(pc.createDataChannel("file", fileInit), true, owner, attempt, onFrame)
 
       pc.createOffer(
         object : SimpleSdpObserver() {
           override fun onCreateSuccess(sdp: SessionDescription) {
             executor.execute {
+              if (activeAttempt !== attempt) return@execute
               val currentPc = peerConnection ?: return@execute
               currentPc.setLocalDescription(
                 object : SimpleSdpObserver() {
@@ -93,7 +127,7 @@ object RemoteP2PTransport {
                       .put("t", "ro")
                       .put("s", sdp.description)
                       .toString()
-                    signalSender?.invoke(payload)
+                    if (activeAttempt === attempt) sendSignal(payload)
                   }
                 },
                 sdp,
@@ -108,6 +142,7 @@ object RemoteP2PTransport {
 
   fun handleOffer(
     context: Context,
+    owner: Any,
     sdpText: String,
     sendSignal: (String) -> Unit,
     onFrame: (String) -> Unit,
@@ -119,7 +154,10 @@ object RemoteP2PTransport {
       signalSender = sendSignal
       frameReceiver = onFrame
       stateListener = onP2pStateChanged
-      val pc = createPeerConnection(app) ?: return@execute
+      val attempt = Any()
+      activeAttempt = attempt
+      peerOwner = owner
+      val pc = createPeerConnection(app, owner, attempt, sendSignal, onFrame) ?: return@execute
       peerConnection = pc
 
       val offer = SessionDescription(SessionDescription.Type.OFFER, sdpText)
@@ -127,11 +165,13 @@ object RemoteP2PTransport {
         object : SimpleSdpObserver() {
           override fun onSetSuccess() {
             executor.execute {
+              if (activeAttempt !== attempt) return@execute
               val currentPc = peerConnection ?: return@execute
               currentPc.createAnswer(
                 object : SimpleSdpObserver() {
                   override fun onCreateSuccess(answer: SessionDescription) {
                     executor.execute {
+                      if (activeAttempt !== attempt) return@execute
                       val p = peerConnection ?: return@execute
                       p.setLocalDescription(
                         object : SimpleSdpObserver() {
@@ -140,7 +180,7 @@ object RemoteP2PTransport {
                               .put("t", "ra")
                               .put("s", answer.description)
                               .toString()
-                            signalSender?.invoke(payload)
+                            if (activeAttempt === attempt) sendSignal(payload)
                           }
                         },
                         answer,
@@ -158,16 +198,18 @@ object RemoteP2PTransport {
     }
   }
 
-  fun handleAnswer(sdpText: String) {
+  fun handleAnswer(owner: Any, sdpText: String) {
     executor.execute {
+      if (peerOwner !== owner) return@execute
       val pc = peerConnection ?: return@execute
       val answer = SessionDescription(SessionDescription.Type.ANSWER, sdpText)
       pc.setRemoteDescription(SimpleSdpObserver(), answer)
     }
   }
 
-  fun handleIceCandidate(sdpMid: String, sdpMLineIndex: Int, candidate: String) {
+  fun handleIceCandidate(owner: Any, sdpMid: String, sdpMLineIndex: Int, candidate: String) {
     executor.execute {
+      if (peerOwner !== owner) return@execute
       val pc = peerConnection ?: return@execute
       runCatching {
         pc.addIceCandidate(IceCandidate(sdpMid, sdpMLineIndex, candidate))
@@ -209,6 +251,9 @@ object RemoteP2PTransport {
   }
 
   private fun closeLocked(notifyState: Boolean) {
+    activeAttempt = null
+    peerOwner = null
+    fileEndpoint = null
     val wasOpen = ctrlOpen
     ctrlOpen = false
     fileOpen = false
@@ -244,7 +289,13 @@ object RemoteP2PTransport {
     }
   }
 
-  private fun createPeerConnection(app: Context): PeerConnection? {
+  private fun createPeerConnection(
+    app: Context,
+    owner: Any,
+    attempt: Any,
+    sendSignal: (String) -> Unit,
+    onFrame: (String) -> Unit,
+  ): PeerConnection? {
     val f = ensureFactory(app) ?: return null
     val config = PeerConnection.RTCConfiguration(iceServers).apply {
       sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
@@ -260,15 +311,16 @@ object RemoteP2PTransport {
             .put("i", candidate.sdpMLineIndex)
             .put("c", candidate.sdp ?: "")
             .toString()
-          signalSender?.invoke(payload)
+          if (activeAttempt === attempt) sendSignal(payload)
         }
 
         override fun onDataChannel(dc: DataChannel) {
           val isFile = dc.label() == "file"
-          attachChannel(dc, isFile)
+          attachChannel(dc, isFile, owner, attempt, onFrame)
         }
 
         override fun onIceConnectionChange(newState: PeerConnection.IceConnectionState) {
+          if (activeAttempt !== attempt) return
           if (newState == PeerConnection.IceConnectionState.FAILED ||
             newState == PeerConnection.IceConnectionState.DISCONNECTED ||
             newState == PeerConnection.IceConnectionState.CLOSED
@@ -294,9 +346,17 @@ object RemoteP2PTransport {
     )
   }
 
-  private fun attachChannel(dc: DataChannel, isFile: Boolean) {
+  private fun attachChannel(
+    dc: DataChannel,
+    isFile: Boolean,
+    owner: Any,
+    attempt: Any,
+    onFrame: (String) -> Unit,
+  ) {
+    if (activeAttempt !== attempt) return
     if (isFile) {
       fileChannel = dc
+      fileEndpoint = FileEndpoint(owner, dc)
     } else {
       ctrlChannel = dc
     }
@@ -305,6 +365,7 @@ object RemoteP2PTransport {
         override fun onBufferedAmountChange(previousAmount: Long) {}
 
         override fun onStateChange() {
+          if (activeAttempt !== attempt || (if (isFile) fileChannel else ctrlChannel) !== dc) return
           val open = dc.state() == DataChannel.State.OPEN
           if (isFile) {
             fileOpen = open
@@ -318,11 +379,12 @@ object RemoteP2PTransport {
         }
 
         override fun onMessage(buffer: DataChannel.Buffer) {
+          if (activeAttempt !== attempt || (if (isFile) fileChannel else ctrlChannel) !== dc) return
           val data = buffer.data
           val bytes = ByteArray(data.remaining())
           data.get(bytes)
           val text = String(bytes, StandardCharsets.UTF_8)
-          frameReceiver?.invoke(text)
+          onFrame(text)
         }
       },
     )
