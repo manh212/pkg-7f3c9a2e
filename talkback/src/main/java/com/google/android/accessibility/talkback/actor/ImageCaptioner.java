@@ -814,6 +814,30 @@ public class ImageCaptioner extends Handler
       return true;
     }
 
+    if (GeminiFunctionUtils.requiresOnDeviceImageDescription(prefs)
+        && !com.google.android.accessibility.talkback.actor.gemini.local.LocalModelManager.Companion
+            .get(service)
+            .answersRequests()) {
+      com.google.android.accessibility.talkback.actor.gemini.local.OnDeviceVisionAutoSetup.Result
+          setupResult =
+              com.google.android.accessibility.talkback.actor.gemini.local.OnDeviceVisionAutoSetup
+                  .ensureReadyOrStartDownload(service);
+      if (setupResult.getOutcome()
+          == com.google.android.accessibility.talkback.actor.gemini.local.OnDeviceVisionAutoSetup
+              .Outcome.READY) {
+        if (node != null) {
+          pipeline.returnFeedback(EVENT_ID_UNTRACKED, Feedback.performDetailedImageCaption(node));
+        }
+        return true;
+      }
+      if (setupResult.getOutcome()
+          != com.google.android.accessibility.talkback.actor.gemini.local.OnDeviceVisionAutoSetup
+              .Outcome.UNSUPPORTED_CPU) {
+        returnFeedback(setupResult.message(service));
+        return false;
+      }
+    }
+
     if (moduleStateManager.isLibraryReady(ICON_LABEL) && iconAnnotationsDetector == null) {
       initIconDetection();
     }
@@ -889,6 +913,24 @@ public class ImageCaptioner extends Handler
   }
 
   public boolean geminiConfigDetailedImageDescriptionTrigger(AccessibilityNodeInfoCompat node) {
+    com.google.android.accessibility.talkback.actor.gemini.local.OnDeviceVisionAutoSetup.Result
+        setupResult =
+            com.google.android.accessibility.talkback.actor.gemini.local.OnDeviceVisionAutoSetup
+                .ensureReadyOrStartDownload(service);
+    if (setupResult.getOutcome()
+        == com.google.android.accessibility.talkback.actor.gemini.local.OnDeviceVisionAutoSetup
+            .Outcome.READY) {
+      if (node != null) {
+        pipeline.returnFeedback(EVENT_ID_UNTRACKED, Feedback.performDetailedImageCaption(node));
+      }
+      return true;
+    }
+    if (setupResult.getOutcome()
+        != com.google.android.accessibility.talkback.actor.gemini.local.OnDeviceVisionAutoSetup
+            .Outcome.UNSUPPORTED_CPU) {
+      returnFeedback(setupResult.message(service));
+      return true;
+    }
     configImageDescriptionDialog.showDialog();
 
     return true;

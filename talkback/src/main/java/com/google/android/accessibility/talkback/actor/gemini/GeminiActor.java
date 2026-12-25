@@ -836,6 +836,25 @@ public class GeminiActor {
       case UNSUPPORTED -> {
         analytics.onGeminiFailEvent(
             TalkBackAnalytics.GEMINI_FAIL_SERVICE_UNAVAILABLE, isServerSideRequest(requestId));
+        if (manualTrigger) {
+          com.google.android.accessibility.talkback.actor.gemini.local.OnDeviceVisionAutoSetup
+                  .Result
+              setupResult =
+                  com.google.android.accessibility.talkback.actor.gemini.local
+                      .OnDeviceVisionAutoSetup.ensureReadyOrStartDownload(context);
+          if (setupResult.getOutcome()
+              != com.google.android.accessibility.talkback.actor.gemini.local
+                  .OnDeviceVisionAutoSetup.Outcome.UNSUPPORTED_CPU) {
+            responseImageCaptionResult(
+                requestId,
+                setupResult.message(context),
+                /* isSuccess= */ false,
+                ERROR_NOT_FINISHED,
+                UNSUPPORTED,
+                manualTrigger);
+            break;
+          }
+        }
         responseImageCaptionResult(
             requestId,
             R.string.ai_service_not_set_up,
@@ -979,7 +998,18 @@ public class GeminiActor {
       case UNSUPPORTED -> {
         analytics.onGeminiFailEvent(
             TalkBackAnalytics.GEMINI_FAIL_SERVICE_UNAVAILABLE, /* serverSide= */ true);
-        responseScreenOverviewResult(requestId, new OverviewResponse.Error(errorReason, null));
+        com.google.android.accessibility.talkback.actor.gemini.local.OnDeviceVisionAutoSetup.Result
+            setupResult =
+                com.google.android.accessibility.talkback.actor.gemini.local.OnDeviceVisionAutoSetup
+                    .ensureReadyOrStartDownload(context);
+        if (setupResult.getOutcome()
+            != com.google.android.accessibility.talkback.actor.gemini.local.OnDeviceVisionAutoSetup
+                .Outcome.UNSUPPORTED_CPU) {
+          String message = setupResult.message(context);
+          responseScreenOverviewResult(requestId, new OverviewResponse.Error(errorReason, null, message));
+        } else {
+          responseScreenOverviewResult(requestId, new OverviewResponse.Error(errorReason, null));
+        }
       }
       case DISABLED -> {
         analytics.onGeminiFailEvent(

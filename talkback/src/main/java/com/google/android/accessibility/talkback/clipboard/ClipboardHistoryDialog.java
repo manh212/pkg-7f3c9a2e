@@ -491,14 +491,9 @@ public class ClipboardHistoryDialog {
     row.setMaxLines(2);
     row.setEllipsize(TextUtils.TruncateAt.END);
     row.setMinHeight((int) (48 * context.getResources().getDisplayMetrics().density));
-    rowEntry.bind(entry, !favorites);
-    if (favorites) {
-      row.setText(entry);
-      row.setContentDescription(entry);
-    } else {
-      row.setText(shortened(entry));
-      row.setContentDescription(null);
-    }
+    rowEntry.bind(entry, true);
+    row.setText(shortened(entry));
+    row.setContentDescription(null);
   }
 
   public static boolean isLongClipboardRow(
@@ -615,10 +610,6 @@ public class ClipboardHistoryDialog {
   }
 
   private void addRowActions(AccessibilityNodeInfo info) {
-    if (favorites) {
-      info.addAction(new AccessibilityNodeInfo.AccessibilityAction(
-          R.id.clipboard_history_preview, context.getString(R.string.clipboard_history_view_full)));
-    }
     if (multipleSelection) return;
     info.addAction(new AccessibilityNodeInfo.AccessibilityAction(
         R.id.clipboard_history_copy, "Sao chép"));
@@ -639,15 +630,6 @@ public class ClipboardHistoryDialog {
   }
 
   private boolean performRowAction(String entry, int action) {
-    if (favorites && action == R.id.clipboard_history_preview) {
-      childDialog = new AlertDialog.Builder(context)
-          .setTitle(R.string.clipboard_history_view_full)
-          .setMessage(entry)
-          .setPositiveButton(R.string.text_collection_cancel, null)
-          .create();
-      showOverlay(childDialog);
-      return true;
-    }
     if (action != R.id.clipboard_history_copy && action != R.id.clipboard_history_edit
         && action != R.id.clipboard_history_delete && action != R.id.clipboard_history_favorite
         && action != R.id.clipboard_history_multi_select && action != R.id.clipboard_history_read_docbao) {
@@ -701,13 +683,7 @@ public class ClipboardHistoryDialog {
       showOverlay(childDialog);
       return;
     }
-    childDialog = new AlertDialog.Builder(context)
-        .setTitle("Chia sẻ sang Đọc Báo")
-        .setMessage("Gửi mục này để đọc? Nếu dùng giọng trực tuyến, văn bản sẽ được gửi đến dịch vụ đọc.")
-        .setNegativeButton(android.R.string.cancel, null)
-        .setPositiveButton("Gửi", (ignored, which) -> shareConfirmedEntry(entry))
-        .create();
-    showOverlay(childDialog);
+    shareConfirmedEntry(entry);
   }
 
   private void shareConfirmedEntry(String entry) {

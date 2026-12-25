@@ -194,6 +194,12 @@ class LocalModelManager private constructor(context: Context) {
             },
             isCancelled = { stopDownload.get() != null },
           )
+      if (result == ModelDownloader.Result.Done) {
+        if (OnDeviceVisionAutoSetup.consumeAutoEnablePending(prefs) || !OnDeviceAiSettings.isOnDevice(prefs)) {
+          OnDeviceAiSettings.setPreferredModel(prefs, model)
+          OnDeviceAiSettings.setOnDevice(prefs, true)
+        }
+      }
       setState(
         when (result) {
           ModelDownloader.Result.Done -> State.Idle

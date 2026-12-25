@@ -163,4 +163,27 @@ class HomeScreenPagesAndPagerTest {
       )
     )
   }
+
+  @Test
+  fun findScrollableForWrapAroundSkipsHorizontalSidewaysContainer() {
+    val horizontalScroll = AccessibilityNodeInfo.obtain().apply {
+      className = "android.widget.HorizontalScrollView"
+      isVisibleToUser = true
+      isScrollable = true
+      addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD)
+      addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_LEFT)
+    }
+    val item = AccessibilityNodeInfo.obtain().apply {
+      className = "android.widget.TextView"
+      isVisibleToUser = true
+    }
+    Shadows.shadowOf(horizontalScroll).addChild(item)
+
+    assertNull(
+      FocusProcessorForLogicalNavigation.findScrollableForWrapAround(
+        AccessibilityNodeInfoCompat.wrap(item),
+        AccessibilityNodeInfoCompat.ACTION_SCROLL_BACKWARD,
+      )
+    )
+  }
 }

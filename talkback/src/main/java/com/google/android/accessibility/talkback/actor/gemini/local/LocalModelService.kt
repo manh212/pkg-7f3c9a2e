@@ -163,9 +163,19 @@ class LocalModelService : Service() {
     val beforeLoad: () -> Unit = { if (checkMemory) checkFreeMemory(appContext, file.length()) }
     val pluginClass =
       FeaturePlugins.load(appContext, FeaturePlugins.LOCAL_LLM, FeaturePlugins.LOCAL_LLM_CLASS)
-        ?: throw LocalLlmException(
-          appContext.getString(R.string.pref_on_device_ai_install_engine)
-        )
+        ?: run {
+          if (!com.google.android.accessibility.talkback.appstore.KeyboardStore.isBusy()) {
+            com.google.android.accessibility.talkback.appstore.KeyboardStore.installPluginById(
+              appContext,
+              FeaturePlugins.LOCAL_LLM,
+              appContext.getString(R.string.title_pref_on_device_ai),
+              forceRefresh = false,
+            )
+          }
+          throw LocalLlmException(
+            "Đang tự động tải công cụ AI ngoại tuyến từ máy chủ. Vui lòng thử lại sau ít phút."
+          )
+        }
     if (!FeaturePlugins.isContractCompatible(pluginClass, LocalLlmEngine::class.java)) {
       Log.w(TAG, "local_llm plugin is ABI-incompatible with LocalLlmEngine; triggering auto-replace")
       com.google.android.accessibility.talkback.appstore.KeyboardStore.autoReplaceIncompatiblePlugin(

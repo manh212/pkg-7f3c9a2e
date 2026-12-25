@@ -4086,7 +4086,8 @@ public class FocusProcessorForLogicalNavigation {
         toStart
             ? AccessibilityNodeInfoCompat.ACTION_SCROLL_BACKWARD
             : AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD;
-    AccessibilityNodeInfoCompat scrollable = findScrollableForWrapAround(candidate, scrollAction);
+    AccessibilityNodeInfoCompat scrollable =
+        findScrollableForWrapAround(service, candidate, scrollAction);
     if (scrollable == null) {
       return false;
     }
@@ -4109,6 +4110,12 @@ public class FocusProcessorForLogicalNavigation {
   @VisibleForTesting
   static @Nullable AccessibilityNodeInfoCompat findScrollableForWrapAround(
       AccessibilityNodeInfoCompat candidate, int scrollAction) {
+    return findScrollableForWrapAround(/* context= */ null, candidate, scrollAction);
+  }
+
+  @VisibleForTesting
+  static @Nullable AccessibilityNodeInfoCompat findScrollableForWrapAround(
+      @Nullable Context context, AccessibilityNodeInfoCompat candidate, int scrollAction) {
     return AccessibilityNodeInfoUtils.getSelfOrMatchingAncestor(
         candidate,
         new Filter<AccessibilityNodeInfoCompat>() {
@@ -4118,6 +4125,8 @@ public class FocusProcessorForLogicalNavigation {
                 && node.isVisibleToUser()
                 && Role.getRole(node) != Role.ROLE_SEEK_CONTROL
                 && !isPager(node)
+                && (context == null || !HomeScreenPages.isWorkspace(context, node))
+                && !scrollsSideways(node)
                 && !WebInterfaceUtils.supportsWebActions(node)
                 && AccessibilityNodeInfoUtils.isScrollable(node)
                 && AccessibilityNodeInfoUtils.supportsAction(node, scrollAction);
@@ -4299,7 +4308,7 @@ public class FocusProcessorForLogicalNavigation {
     }
     if (target != null && callback.wrapScrollSteps < MAX_WRAP_SCROLL_STEPS) {
       AccessibilityNodeInfoCompat nestedScrollable =
-          findScrollableForWrapAround(target, callback.wrapScrollAction);
+          findScrollableForWrapAround(service, target, callback.wrapScrollAction);
       if (nestedScrollable != null
           && !nestedScrollable.equals(scrolledNode)
           && performWrapAroundScrollStep(
@@ -7778,6 +7787,11 @@ public class FocusProcessorForLogicalNavigation {
       ScrollTimeout scrollTimeout,
       @Nullable AutoScrollSuccessChecker autoScrollSuccessChecker,
       EventId eventId) {
+    if (userAction == ScrollActionRecord.ACTION_AUTO_SCROLL
+        && (HomeScreenPages.isWorkspace(service, scrollableNode)
+            || (!autoSwitchPage && isPager(scrollableNode)))) {
+      return false;
+    }
     long autoScrollUptimeBefore = lastAutoScrollUptime;
     if ((sourceAction.actionType == NavigationAction.SCROLL_BACKWARD
             || sourceAction.actionType == NavigationAction.SCROLL_FORWARD)
