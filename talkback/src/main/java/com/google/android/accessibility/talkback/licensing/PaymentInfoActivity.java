@@ -212,6 +212,7 @@ public final class PaymentInfoActivity extends Activity {
         button("Lưu ảnh mã QR", this::saveQrToGallery);
       }
     }
+    card("Techcombank 8888 8803 72");
 
     heading("Liên hệ hỗ trợ");
     JSONArray contacts = info.optJSONArray("contacts");

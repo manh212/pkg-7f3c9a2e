@@ -186,4 +186,48 @@ class HomeScreenPagesAndPagerTest {
       )
     )
   }
+
+  @Test
+  fun isPagerDoesNotMisclassifyFacebookFeedOrHorizontalLists() {
+    // Classic ViewPager hosting a vertical feed RecyclerView directly (e.g., Facebook Home tab).
+    val viewPager = AccessibilityNodeInfo.obtain().apply {
+      className = "androidx.viewpager.widget.ViewPager"
+      isScrollable = true
+    }
+    val facebookFeed = AccessibilityNodeInfo.obtain().apply {
+      className = "androidx.recyclerview.widget.RecyclerView"
+      viewIdResourceName = "android:id/list"
+      isScrollable = true
+      addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD)
+      addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_PAGE_DOWN)
+      addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_PAGE_UP)
+    }
+    Shadows.shadowOf(viewPager).addChild(facebookFeed)
+
+    assertTrue(FocusProcessorForLogicalNavigation.isPager(AccessibilityNodeInfoCompat.wrap(viewPager)))
+    assertFalse(FocusProcessorForLogicalNavigation.isPager(AccessibilityNodeInfoCompat.wrap(facebookFeed)))
+
+    // Horizontal RecyclerView (e.g., Facebook Stories or horizontal carousel) with page actions.
+    val horizontalCarousel = AccessibilityNodeInfo.obtain().apply {
+      className = "androidx.recyclerview.widget.RecyclerView"
+      isScrollable = true
+      addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_RIGHT)
+      addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_PAGE_RIGHT)
+    }
+    assertFalse(
+      FocusProcessorForLogicalNavigation.isPager(AccessibilityNodeInfoCompat.wrap(horizontalCarousel))
+    )
+
+    // ViewPager2 with a content list that has an explicit resource id is not the pager itself.
+    val viewPager2 = AccessibilityNodeInfo.obtain().apply {
+      className = "androidx.viewpager2.widget.ViewPager2"
+    }
+    val contentList = AccessibilityNodeInfo.obtain().apply {
+      className = "androidx.recyclerview.widget.RecyclerView"
+      viewIdResourceName = "android:id/list"
+      isScrollable = true
+    }
+    Shadows.shadowOf(viewPager2).addChild(contentList)
+    assertFalse(FocusProcessorForLogicalNavigation.isPager(AccessibilityNodeInfoCompat.wrap(contentList)))
+  }
 }

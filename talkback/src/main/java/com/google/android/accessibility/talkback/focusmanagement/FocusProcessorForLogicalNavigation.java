@@ -1005,13 +1005,39 @@ public class FocusProcessorForLogicalNavigation {
     }
     // ViewPager2 delegates scrolling to an internal RecyclerView child.
     AccessibilityNodeInfoCompat parent = node.getParent();
-    return parent != null && isDirectPager(parent);
+    return parent != null && isViewPager2InternalRecycler(node, parent);
+  }
+
+  private static boolean isViewPager2InternalRecycler(
+      AccessibilityNodeInfoCompat node, AccessibilityNodeInfoCompat parent) {
+    CharSequence parentClass = parent.getClassName();
+    if (parentClass == null || !parentClass.toString().contains("ViewPager2")) {
+      return false;
+    }
+    CharSequence nodeClass = node.getClassName();
+    if (nodeClass == null || !nodeClass.toString().contains("RecyclerView")) {
+      return false;
+    }
+    // ViewPager2's internal RecyclerViewImpl has no app-assigned view ID; an app content list
+    // such as android:id/list is an independent scrollable list inside a page, not the pager.
+    String viewId = node.getViewIdResourceName();
+    return viewId == null || viewId.isEmpty();
+  }
+
+  private static boolean isStandardScrollableContainer(AccessibilityNodeInfoCompat node) {
+    CharSequence className = node.getClassName();
+    if (className == null) {
+      return false;
+    }
+    String name = className.toString();
+    return name.contains("RecyclerView")
+        || name.contains("ListView")
+        || name.contains("GridView")
+        || name.contains("ScrollView")
+        || name.contains("WebView");
   }
 
   private static boolean isDirectPager(AccessibilityNodeInfoCompat node) {
-    if (Role.getRole(node) == Role.ROLE_PAGER) {
-      return true;
-    }
     CharSequence className = node.getClassName();
     if (className != null) {
       String name = className.toString();
@@ -1031,12 +1057,19 @@ public class FocusProcessorForLogicalNavigation {
         return true;
       }
     }
+    // Never classify standard scrollable containers (RecyclerView, ScrollView, ListView, etc.) as
+    // pagers even if they expose ACTION_PAGE_UP/DOWN/LEFT/RIGHT (which Role.getRole maps to
+    // ROLE_PAGER).
+    if (isStandardScrollableContainer(node)) {
+      return false;
+    }
+    if (Role.getRole(node) == Role.ROLE_PAGER) {
+      return true;
+    }
     return AccessibilityNodeInfoUtils.supportsAnyAction(
         node,
         AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_PAGE_LEFT.getId(),
-        AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_PAGE_RIGHT.getId(),
-        AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_PAGE_UP.getId(),
-        AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_PAGE_DOWN.getId());
+        AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_PAGE_RIGHT.getId());
   }
 
   ///////////////////////////////////////////////////////////////////////////////////////////////
