@@ -298,6 +298,10 @@ internal object VoiceCommandAliases {
       listOf("danh sách thông báo", "mở thông báo"),
     ),
     DirectAliases(
+      ExtendedCommandActions.ACTION_OPEN_NOTIFICATION_HISTORY,
+      listOf("lịch sử thông báo", "mở lịch sử thông báo"),
+    ),
+    DirectAliases(
       ExtendedCommandActions.ACTION_SCREEN_ASSISTANT,
       listOf("trợ lý trực tuyến", "bắt đầu trợ lý trực tuyến"),
     ),
