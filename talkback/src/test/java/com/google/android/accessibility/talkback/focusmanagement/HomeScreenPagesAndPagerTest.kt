@@ -52,7 +52,7 @@ class HomeScreenPagesAndPagerTest {
       viewIdResourceName = ""
       isScrollable = true
     }
-    Shadows.shadowOf(scrollableChild).setParent(workspace)
+    Shadows.shadowOf(workspace).addChild(scrollableChild)
 
     assertTrue(HomeScreenPages.hasWorkspaceViewId(AccessibilityNodeInfoCompat.wrap(scrollableChild)))
 
@@ -73,7 +73,7 @@ class HomeScreenPagesAndPagerTest {
       className = "androidx.recyclerview.widget.RecyclerView"
       isScrollable = true
     }
-    Shadows.shadowOf(innerRecycler).setParent(viewPager2)
+    Shadows.shadowOf(viewPager2).addChild(innerRecycler)
 
     assertTrue(FocusProcessorForLogicalNavigation.isPager(AccessibilityNodeInfoCompat.wrap(innerRecycler)))
 
