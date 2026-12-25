@@ -88,6 +88,8 @@ public class CursorGranularityManager {
 
   /** The index of the current node within {@link #navigableNodes}. */
   private int currentNodeIndex;
+  private boolean frameworkMovedOnCurrentNode;
+  private boolean talkbackLineFallbackOnCurrentNode;
 
   /** The granularity that was chosen by user (e.g. in Reading Controls). */
   private CursorGranularity savedGranularity = CursorGranularity.DEFAULT;
@@ -398,6 +400,8 @@ public class CursorGranularityManager {
   private void clear() {
     LogUtils.v(TAG, "Clearing the currently locked node and associated state variables");
     currentNodeIndex = 0;
+    frameworkMovedOnCurrentNode = false;
+    talkbackLineFallbackOnCurrentNode = false;
     supportedGranularities.clear();
     navigableNodes.clear();
     granularityTraversal.clearAllCursors();
@@ -558,7 +562,12 @@ public class CursorGranularityManager {
 
       final AccessibilityNodeInfoCompat currentNode = navigableNodes.get(currentNodeIndex);
 
-      if (GranularityTraversal.shouldHandleGranularityTraversalInTalkback(currentNode)) {
+      if (requestedGranularity == CursorGranularity.LINE && talkbackLineFallbackOnCurrentNode) {
+        if (granularityTraversal.traverseAtGranularity(
+            currentNode, requestedGranularity.value, forward, eventId)) {
+          return SUCCESS;
+        }
+      } else if (GranularityTraversal.shouldHandleGranularityTraversalInTalkback(currentNode)) {
         if (granularityTraversal.traverseAtGranularity(
             currentNode, requestedGranularity.value, forward, eventId)) {
           return SUCCESS;
@@ -587,7 +596,16 @@ public class CursorGranularityManager {
             pipeline.returnFeedback(eventId, Feedback.nodeAction(currentNode, action, arguments));
         frameworkTextMoves.onMoveDone(currentNode, spoken, moved);
         if (moved) {
+          frameworkMovedOnCurrentNode = true;
           LogUtils.d(TAG, "Granularity traversal handled by framework");
+          return SUCCESS;
+        }
+        if (!frameworkMovedOnCurrentNode
+            && !isEditing
+            && requestedGranularity == CursorGranularity.LINE
+            && granularityTraversal.traverseAtGranularity(
+                currentNode, requestedGranularity.value, forward, eventId)) {
+          talkbackLineFallbackOnCurrentNode = true;
           return SUCCESS;
         }
       }
@@ -597,6 +615,8 @@ public class CursorGranularityManager {
 
       // If movement failed, advance to the next node and try again.
       currentNodeIndex += increment;
+      frameworkMovedOnCurrentNode = false;
+      talkbackLineFallbackOnCurrentNode = false;
     }
 
     // Microgranularity traversal can't navigate out of a focused editable node. For non-editable
