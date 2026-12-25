@@ -120,7 +120,7 @@ class AssistantAudioChannelMigrationTest {
   @Config(sdk = [32, 33, 34])
   fun assistantCommandsExposeOpenAndStartActions() {
     val context = RuntimeEnvironment.getApplication()
-    assertEquals("Mở trợ lý", ExtendedCommandActions.labelFor(context, ExtendedCommandActions.ACTION_OPEN_ASSISTANTS))
+    assertEquals("Mở cài đặt trợ lý", ExtendedCommandActions.labelFor(context, ExtendedCommandActions.ACTION_OPEN_ASSISTANTS))
     assertEquals("Bắt đầu trợ lý trực tuyến", ExtendedCommandActions.labelFor(context, ExtendedCommandActions.ACTION_SCREEN_ASSISTANT))
   }
 }

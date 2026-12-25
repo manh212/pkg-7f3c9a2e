@@ -292,7 +292,7 @@ internal object VoiceCommandAliases {
   )
 
   private val directAliases: List<DirectAliases> = listOf(
-    DirectAliases(ExtendedCommandActions.ACTION_OPEN_ASSISTANTS, listOf("mở trợ lý", "trợ lý")),
+    DirectAliases(ExtendedCommandActions.ACTION_OPEN_ASSISTANTS, listOf("mở cài đặt trợ lý", "cài đặt trợ lý", "mở trợ lý", "trợ lý")),
     DirectAliases(
       ExtendedCommandActions.ACTION_OPEN_NOTIFICATION_LIST,
       listOf("danh sách thông báo", "mở thông báo"),

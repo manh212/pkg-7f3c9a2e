@@ -119,7 +119,7 @@
     <string translatable="false" name="screen_assistant_settings">Cài đặt trợ lý trực tuyến</string>
     <string translatable="false" name="camera_assistant_settings">Cài đặt trợ lý trực tuyến</string>
     <string translatable="false" name="assistant_online">Trợ lý trực tuyến</string>
-    <string translatable="false" name="assistant_open">Mở trợ lý</string>
+    <string translatable="false" name="assistant_open">Mở cài đặt trợ lý</string>
     <string translatable="false" name="assistant_start_online">Bắt đầu trợ lý trực tuyến</string>
     <string translatable="false" name="assistant_start_offline">Bắt đầu trợ lý ngoại tuyến</string>
 </resources>

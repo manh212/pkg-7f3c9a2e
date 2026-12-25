@@ -60,7 +60,7 @@ class CommandCatalogCoverageTest {
     val categories = Commands.categoriesWithoutApps(context)
     val commands = categories.single { it.titleRes == R.string.title_pref_group_assistants }.commands
     val labels = listOf(
-      "Mở trợ lý",
+      "Mở cài đặt trợ lý",
       "Bắt đầu trợ lý trực tuyến",
       "Bắt đầu trợ lý ngoại tuyến",
     )
