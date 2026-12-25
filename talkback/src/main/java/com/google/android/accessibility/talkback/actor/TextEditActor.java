@@ -868,16 +868,16 @@ public class TextEditActor implements VoiceDictationDelegate {
     if (!FeatureSupport.supportInputConnectionByA11yService()) {
       return false;
     }
+    InputMethod inputMethod = service.getInputMethod();
+    if (inputMethod == null) {
+      return false;
+    }
     if (!node.isFocused()) {
       PerformActionUtils.performAction(node, AccessibilityNodeInfoCompat.ACTION_FOCUS, eventId);
       node.refresh();
       if (!node.isFocused()) {
         return false;
       }
-    }
-    InputMethod inputMethod = service.getInputMethod();
-    if (inputMethod == null) {
-      return false;
     }
     InputMethod.AccessibilityInputConnection inputConnection =
         inputMethod.getCurrentInputConnection();

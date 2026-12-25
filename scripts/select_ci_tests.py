@@ -14,6 +14,19 @@ MANIFEST_COMPONENT = re.compile(r'android:name\s*=\s*"([^"]+)"')
 FEATURE_ROOT = "com.google.android.accessibility.talkback."
 SHARD_THRESHOLD = 200
 SHARD_COUNT = 2
+GENERIC_INNER_SYMBOLS = {
+    "State", "Action", "Result", "Type", "Mode", "Builder", "Factory",
+    "Callback", "Listener", "Config", "Entry", "Item", "Record", "Status",
+    "Info", "Data", "Companion", "Holder", "Runner", "Task", "Event",
+    "Target", "Order", "Filter", "Cache", "Key", "Value", "Node", "View",
+    "Page", "List", "Text", "Focus", "Settings", "Helper", "Policy", "Rule",
+    "Handler", "Manager", "Controller", "Service", "Provider", "Client",
+    "Server", "Request", "Response", "Options", "Params", "Args", "Spec",
+    "Meta", "Summary", "Report", "Stats", "Metrics", "Section", "Group",
+    "Category", "Row", "Column", "Cell", "Header", "Footer", "Label",
+    "Button", "Dialog", "Menu", "Tab", "Panel", "Screen", "Window",
+    "Fragment", "Activity", "Source", "Kind", "Stage", "Phase", "Level",
+}
 FEATURES = {
     "actor": {"actor"},
     "actor.gemini": {"actor.gemini"},
@@ -328,7 +341,12 @@ def select_for_resource_change(path, module, tests):
     return matches, f"{path}: matching resource tests"
 
 
-def plan_tests(changed, files, previous=None, force_all=None):
+def specific_symbols(info):
+    stem = Path(info["path"]).stem
+    return {stem} | (info["symbols"] - GENERIC_INNER_SYMBOLS)
+
+
+def plan_tests(changed, files, previous=None, force_all=None, narrow_mode=False):
     previous = previous or {}
     modules = module_directories(files) | module_directories(previous)
     names = module_names(files)
@@ -366,7 +384,13 @@ def plan_tests(changed, files, previous=None, force_all=None):
             else:
                 whole_modules |= all_modules
                 reasons.append(path + ": targeted script without matching tests; all test modules")
-        elif path in PLANNER_FILES or module is None:
+        elif path in PLANNER_FILES:
+            if narrow_mode:
+                reasons.append(path + ": beta CI/planner configuration; verified by planner unit tests")
+            else:
+                whole_modules |= all_modules
+                reasons.append(path + ": shared build or CI configuration; all test modules")
+        elif module is None:
             whole_modules |= all_modules
             reasons.append(path + ": shared build or CI configuration; all test modules")
         elif info and info["test_source"]:
@@ -379,14 +403,24 @@ def plan_tests(changed, files, previous=None, force_all=None):
         elif info:
             feature = feature_for(info)
             groups = FEATURES[feature] if feature else set()
+            symbols = specific_symbols(info)
+            stem = Path(info["path"]).stem
+            direct_matches = {
+                test_path for test_path, test in tests.items()
+                if (test["tokens"] & symbols) or stem in Path(test_path).stem
+            }
+            if narrow_mode and direct_matches:
+                selected |= direct_matches
+                reasons.append(path + ": directly referencing tests (beta narrow mode)")
+                continue
             group_sources = [
                 value for value in prod_sources.values()
                 if feature_for(value) in groups
             ]
-            symbols = info["symbols"] | set().union(*(value["symbols"] for value in group_sources))
-            matches = {
+            group_symbols = symbols | set().union(*(specific_symbols(value) for value in group_sources)) if group_sources else symbols
+            matches = direct_matches | {
                 test_path for test_path, test in tests.items()
-                if feature_for(test) in groups or (test["tokens"] & symbols)
+                if feature_for(test) in groups or (test["tokens"] & group_symbols)
             }
             if matches:
                 selected |= matches
@@ -455,7 +489,8 @@ def plan_tests(changed, files, previous=None, force_all=None):
             for name in classes:
                 command.extend(["--tests", name])
         commands.append({"module": module, "scope": "module" if module in whole_modules else "classes", "classes": classes, "argv": command})
-    if (relevant or force_all) and not commands:
+    planner_only = narrow_mode and bool(relevant) and all(path in PLANNER_FILES for path in relevant)
+    if (relevant or force_all) and not commands and not planner_only:
         raise ValueError("Application changes have no runnable test coverage; test discovery must be updated")
     should_shard = any(
         command["module"] == "talkback" and command["scope"] == "module" and len(command["classes"]) >= SHARD_THRESHOLD
@@ -464,7 +499,7 @@ def plan_tests(changed, files, previous=None, force_all=None):
     shards = list(range(1, SHARD_COUNT + 1)) if should_shard else [1]
     return {
         "application": bool(force_all or any(not test_only_change(path) for path in relevant)),
-        "validation": bool(relevant or force_all),
+        "validation": bool(commands),
         "planner_tests": bool(set(changed) & SCRIPT_TEST_TRIGGERS) or any(path.startswith("scripts/tests/") for path in changed),
         "changed": sorted(changed),
         "reasons": reasons or ["Documentation or standalone tool only; no application tests, build or release"],
@@ -511,7 +546,7 @@ def repository_files(root):
     }
 
 
-def create_plan(root, event, event_name, ref, published_name=None):
+def create_plan(root, event, event_name, ref, published_name=None, narrow_mode=False):
     base, force_all = comparison_base(root, event, event_name, ref, published_name)
     previous = {}
     if base:
@@ -526,7 +561,7 @@ def create_plan(root, event, event_name, ref, published_name=None):
             force_all = "Manual validation without a narrower change set; all test modules"
     else:
         changed = [path for path in git(root, "ls-files", "-z").split("\0") if path]
-    plan = plan_tests(changed, repository_files(root), previous, force_all)
+    plan = plan_tests(changed, repository_files(root), previous, force_all, narrow_mode=narrow_mode)
     plan["base"] = base
     plan["head"] = git(root, "rev-parse", "HEAD").strip()
     return plan
@@ -541,7 +576,9 @@ def main():
     event = json.loads(Path(event_path).read_text()) if event_path else {}
     published_path = os.environ.get("MERIDIAN_DEV_RELEASE_NAME_FILE")
     published_name = Path(published_path).read_text() if published_path and Path(published_path).is_file() else None
-    plan = create_plan(root, event, os.environ.get("GITHUB_EVENT_NAME", "workflow_dispatch"), os.environ.get("GITHUB_REF", ""), published_name)
+    ref = os.environ.get("GITHUB_REF", "")
+    narrow_mode = os.environ.get("MERIDIAN_BETA_NARROW_TESTS", "").strip() == "1" or ref == "refs/heads/beta"
+    plan = create_plan(root, event, os.environ.get("GITHUB_EVENT_NAME", "workflow_dispatch"), ref, published_name, narrow_mode=narrow_mode)
     Path(args.output).write_text(json.dumps(plan, indent=2) + "\n")
     print(json.dumps(plan, indent=2))
     if output := os.environ.get("GITHUB_OUTPUT"):

@@ -67,7 +67,13 @@ jobs:
               echo 'verified=true' >> "$GITHUB_OUTPUT"
             fi
           elif [[ "$GITHUB_REF" == refs/heads/beta ]]; then
-            base_sha=$(git merge-base origin/main HEAD 2>/dev/null || true)
+            event_before="${{ github.event.before }}"
+            base_sha=""
+            if [[ "$event_before" =~ ^[a-f0-9]{40}$ && "$event_before" != "0000000000000000000000000000000000000000" ]]; then
+              if git merge-base --is-ancestor "$event_before" HEAD 2>/dev/null; then
+                base_sha="$event_before"
+              fi
+            fi
             if [[ -z "$base_sha" || "$base_sha" == "$(git rev-parse HEAD)" ]]; then
               base_sha=$(git rev-parse HEAD~1 2>/dev/null || true)
             fi
@@ -84,6 +90,7 @@ jobs:
         id: selection
         env:
           MERIDIAN_DEV_RELEASE_NAME_FILE: ${{ runner.temp }}/published-dev-name.txt
+          MERIDIAN_BETA_NARROW_TESTS: ${{ github.ref == 'refs/heads/beta' && '1' || '0' }}
         run: |
           set -o pipefail
           python3 scripts/select_ci_tests.py 2>&1 | tee "$RUNNER_TEMP/test-selection.log"

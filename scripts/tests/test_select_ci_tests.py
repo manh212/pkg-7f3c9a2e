@@ -259,6 +259,33 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual("classes", plan["commands"][0]["scope"])
         self.assertEqual({"com.google.android.accessibility.talkback.update.UpdaterTest"}, self.classes(plan))
 
+    def test_generic_inner_class_names_do_not_pull_unrelated_tests(self):
+        self.files[PREFIX + "directtouch/DirectTouchPolicy.kt"] = (
+            "package com.google.android.accessibility.talkback.directtouch\n"
+            "class DirectTouchPolicy { class State {} }\n"
+        )
+        self.files[TEST_PREFIX + "update/UpdaterTest.kt"] = source(
+            "talkback.update", "UpdaterTest", True, "val s = State()"
+        )
+        plan = self.plan(PREFIX + "directtouch/DirectTouchPolicy.kt")
+        self.assertFalse(any(name.endswith("UpdaterTest") for name in self.classes(plan)))
+
+    def test_beta_narrow_mode_selects_only_direct_referencing_tests(self):
+        plan = selector.plan_tests(
+            [PREFIX + "directtouch/DirectTouchPolicy.kt", "scripts/select_ci_tests.py"],
+            self.files,
+            narrow_mode=True,
+        )
+        self.assertEqual(
+            {
+                "com.google.android.accessibility.talkback.directtouch.DirectTouchPolicyTest",
+                "com.google.android.accessibility.talkback.actor.IntegrationTest",
+            },
+            self.classes(plan),
+        )
+        self.assertTrue(plan["planner_tests"])
+        self.assertEqual("classes", plan["commands"][0]["scope"])
+
     def test_appstore_and_commands_features_are_targeted(self):
         self.files[PREFIX + "appstore/PluginManager.kt"] = source("talkback.appstore", "PluginManager")
         self.files[TEST_PREFIX + "appstore/KeyboardCatalogTest.kt"] = source("talkback.appstore", "KeyboardCatalogTest", True)
