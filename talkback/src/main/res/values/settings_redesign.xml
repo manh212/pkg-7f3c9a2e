@@ -220,6 +220,7 @@ Bạn có muốn tải lại ngay không? Nên dùng Wi-Fi.</string>
   <string name="remote_control_keep_screen_on_summary" translatable="false">Tránh màn hình tự tắt làm gián đoạn điều khiển từ xa.</string>
   <string name="remote_control_auto_same_account_title" translatable="false">Tự động chấp nhận nếu cùng tài khoản</string>
   <string name="remote_control_auto_same_account_summary" translatable="false">Vào thẳng khi thiết bị đăng nhập chung tài khoản nhập đúng mã 6 số.</string>
+  <string name="remote_control_confirm_important_title" translatable="false">Xác nhận trước khi làm việc quan trọng</string>
   <string name="remote_send_text_to_controlled_action" translatable="false">Gửi văn bản sang thiết bị đang điều khiển</string>
   <string name="remote_send_text_to_controlled_done" translatable="false">Đã gửi văn bản sang bảng nhớ tạm của thiết bị đang điều khiển.</string>
   <string name="remote_send_text_to_controlled_failed" translatable="false">Không gửi được văn bản sang thiết bị đang điều khiển.</string>

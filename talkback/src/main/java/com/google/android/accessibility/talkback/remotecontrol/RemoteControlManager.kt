@@ -107,6 +107,8 @@ object RemoteControlManager {
   @Volatile private var approvalDialog: AlertDialog? = null
   @Volatile private var fileTipDialog: AlertDialog? = null
   @Volatile internal var waitingFileTipDismiss: Boolean = false
+  @Volatile internal var waitingActionConfirm: Boolean = false
+  private var actionConfirmDialog: AlertDialog? = null
   private const val PREF_FILE_TIP_SHOWN_PEERS = "pref_remote_control_file_tip_peers"
   private const val MAX_FILE_TIP_PEERS = 3
 
@@ -678,24 +680,52 @@ object RemoteControlManager {
       "g" -> {
         // Host executes raw gestureId using HOST's own gesture configuration
         val gestureId = data.optInt("id", 0)
-        if (gestureId != 0 && state.role == Role.HOST_CONNECTED && !state.paused && !waitingFileTipDismiss) {
+        if (gestureId != 0 && state.role == Role.HOST_CONNECTED && !isHostInputBlocked()) {
           mainHandler.post {
-            TalkBackService.getInstance()?.performRemoteGesture(gestureId)
+            val service = TalkBackService.getInstance() ?: return@post
+            if (isHostInputBlocked()) return@post
+            if (
+              RemoteActionGuard.isActivationGesture(service, gestureId) &&
+              maybeGuardHostAction(
+                app = app,
+                service = service,
+                isLongClick = RemoteActionGuard.isLongClickGesture(service, gestureId),
+              ) {
+                TalkBackService.getInstance()?.performRemoteGesture(gestureId)
+              }
+            ) {
+              return@post
+            }
+            service.performRemoteGesture(gestureId)
           }
         }
       }
       "a" -> {
         // Fallback named action
         val action = data.optString("k")
-        if (action.isNotBlank() && state.role == Role.HOST_CONNECTED && !state.paused && !waitingFileTipDismiss) {
+        if (action.isNotBlank() && state.role == Role.HOST_CONNECTED && !isHostInputBlocked()) {
           mainHandler.post {
-            TalkBackService.getInstance()?.performRemoteAction(action)
+            val service = TalkBackService.getInstance() ?: return@post
+            if (isHostInputBlocked()) return@post
+            if (
+              RemoteActionGuard.isActivationAction(app, action) &&
+              maybeGuardHostAction(
+                app = app,
+                service = service,
+                isLongClick = RemoteActionGuard.isLongClickAction(app, action),
+              ) {
+                TalkBackService.getInstance()?.performRemoteAction(action)
+              }
+            ) {
+              return@post
+            }
+            service.performRemoteAction(action)
           }
         }
       }
       "e" -> {
         // Host remote Explore-by-Touch at normalized (x, y)
-        if (state.role == Role.HOST_CONNECTED && !state.paused && !waitingFileTipDismiss) {
+        if (state.role == Role.HOST_CONNECTED && !isHostInputBlocked()) {
           val nx = data.optDouble("x", -1.0).toFloat()
           val ny = data.optDouble("y", -1.0).toFloat()
           if (nx in 0f..1f && ny in 0f..1f) {
@@ -705,7 +735,7 @@ object RemoteControlManager {
       }
       "u" -> {
         // Host remote finger-up (lift-to-type on virtual keyboard)
-        if (state.role == Role.HOST_CONNECTED && !state.paused && !waitingFileTipDismiss) {
+        if (state.role == Role.HOST_CONNECTED && !isHostInputBlocked()) {
           val nx = data.optDouble("x", -1.0).toFloat()
           val ny = data.optDouble("y", -1.0).toFloat()
           if (nx in 0f..1f && ny in 0f..1f) {
@@ -715,14 +745,34 @@ object RemoteControlManager {
       }
       "k" -> {
         // Host remote hardware / Bluetooth keyboard event
-        if (state.role == Role.HOST_CONNECTED && !state.paused && !waitingFileTipDismiss) {
+        if (state.role == Role.HOST_CONNECTED && !isHostInputBlocked()) {
           val action = data.optInt("a", -1)
           val keyCode = data.optInt("c", 0)
           val meta = data.optInt("m", 0)
           val unicode = data.optInt("u", 0)
           if (action >= 0 && keyCode > 0) {
             mainHandler.post {
-              TalkBackService.getInstance()?.performRemoteKeyEvent(action, keyCode, meta, unicode)
+              val service = TalkBackService.getInstance() ?: return@post
+              if (isHostInputBlocked()) return@post
+              val isEnterActivation = action == KeyEvent.ACTION_DOWN && (
+                keyCode == KeyEvent.KEYCODE_ENTER ||
+                  keyCode == KeyEvent.KEYCODE_DPAD_CENTER ||
+                  keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
+                )
+              if (
+                isEnterActivation &&
+                maybeGuardHostAction(
+                  app = app,
+                  service = service,
+                  isLongClick = false,
+                  skipIfEditable = true,
+                ) {
+                  TalkBackService.getInstance()?.performRemoteKeyEvent(action, keyCode, meta, unicode)
+                }
+              ) {
+                return@post
+              }
+              service.performRemoteKeyEvent(action, keyCode, meta, unicode)
             }
           }
         }
@@ -986,6 +1036,8 @@ object RemoteControlManager {
     RemoteFileTransfer.cancelAllIncoming()
     mainHandler.post {
       dismissApprovalDialog()
+      dismissFileTipDialog()
+      dismissActionConfirmDialog()
       releaseWakeLock()
       updateState(UiState())
       if (announce) {
@@ -1290,5 +1342,137 @@ object RemoteControlManager {
     waitingFileTipDismiss = false
     runCatching { fileTipDialog?.dismiss() }
     fileTipDialog = null
+  }
+
+  private fun isHostInputBlocked(): Boolean =
+    state.paused || waitingFileTipDismiss || waitingActionConfirm
+
+  private fun maybeGuardHostAction(
+    app: Context,
+    service: TalkBackService,
+    isLongClick: Boolean,
+    skipIfEditable: Boolean = false,
+    fallbackExecute: () -> Unit,
+  ): Boolean {
+    if (!RemoteActionGuard.isConfirmImportantEnabled(app)) return false
+    val focused = runCatching { service.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY) }.getOrNull()
+      ?: return false
+    if (skipIfEditable && focused.isEditable) return false
+    val win = runCatching { focused.window }.getOrNull()
+    val isIme = win?.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD
+    val screenContext = listOfNotNull(
+      win?.title?.toString(),
+      runCatching { service.rootInActiveWindow?.packageName?.toString() }.getOrNull(),
+    ).joinToString(" ")
+    val label = RemoteActionGuard.matchImportantNode(
+      node = focused,
+      screenContext = screenContext,
+      isImeWindow = isIme,
+    ) ?: return false
+
+    val targetCopy = runCatching { AccessibilityNodeInfo.obtain(focused) }.getOrNull()
+    showHostActionConfirmDialog(
+      app = app,
+      service = service,
+      label = label,
+      targetNode = targetCopy,
+      isLongClick = isLongClick,
+      fallbackExecute = fallbackExecute,
+    )
+    return true
+  }
+
+  private fun showHostActionConfirmDialog(
+    app: Context,
+    service: TalkBackService,
+    label: String,
+    targetNode: AccessibilityNodeInfo?,
+    isLongClick: Boolean,
+    fallbackExecute: () -> Unit,
+  ) {
+    dismissActionConfirmDialog()
+    waitingActionConfirm = true
+    playTone(ToneGenerator.TONE_PROP_BEEP2, 160)
+    speakLocal("Cần xác nhận thao tác quan trọng: $label. Chọn Cho phép hoặc Từ chối.", interrupt = true)
+    sendPeerSpeech("Đang chờ chủ máy xác nhận: $label")
+    try {
+      val builder = AlertDialog.Builder(service)
+        .setTitle("Xác nhận thao tác quan trọng")
+        .setMessage("Thiết bị điều khiển muốn nhấn vào \"$label\". Bạn có muốn cho phép thực hiện thao tác này không?")
+        .setCancelable(false)
+        .setPositiveButton("Cho phép") { d, _ ->
+          d.dismiss()
+          actionConfirmDialog = null
+          waitingActionConfirm = false
+          sendPeerSpeech("Chủ máy đã cho phép.")
+          mainHandler.postDelayed({
+            var executed = false
+            if (targetNode != null) {
+              executed = runCatching {
+                targetNode.refresh()
+                val actionId = if (isLongClick) {
+                  AccessibilityNodeInfo.ACTION_LONG_CLICK
+                } else {
+                  AccessibilityNodeInfo.ACTION_CLICK
+                }
+                targetNode.performAction(actionId)
+              }.getOrDefault(false)
+              if (!executed) {
+                runCatching { targetNode.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS) }
+              }
+              runCatching { @Suppress("DEPRECATION") targetNode.recycle() }
+            }
+            if (!executed && state.role == Role.HOST_CONNECTED && !isHostInputBlocked()) {
+              fallbackExecute()
+            }
+          }, 180L)
+        }
+        .setNegativeButton("Từ chối") { d, _ ->
+          d.dismiss()
+          actionConfirmDialog = null
+          waitingActionConfirm = false
+          if (targetNode != null) {
+            runCatching { @Suppress("DEPRECATION") targetNode.recycle() }
+          }
+          speakLocal("Đã từ chối thao tác.", interrupt = true)
+          sendPeerSpeech("Chủ máy đã từ chối thao tác $label.")
+        }
+      val dialog = builder.create()
+      val win = dialog.window
+      if (win != null) {
+        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) {
+          WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
+        } else {
+          @Suppress("DEPRECATION")
+          WindowManager.LayoutParams.TYPE_SYSTEM_ALERT
+        }
+        win.setType(type)
+      }
+      actionConfirmDialog = dialog
+      dialog.show()
+    } catch (_: Throwable) {
+      waitingActionConfirm = false
+      if (targetNode != null) {
+        runCatching { @Suppress("DEPRECATION") targetNode.recycle() }
+      }
+      fallbackExecute()
+    }
+  }
+
+  private fun sendPeerSpeech(text: String) {
+    if (text.isBlank()) return
+    sendFastFrame(
+      JSONObject()
+        .put("t", "s")
+        .put("m", "f")
+        .put("v", text)
+        .toString()
+    )
+  }
+
+  private fun dismissActionConfirmDialog() {
+    waitingActionConfirm = false
+    runCatching { actionConfirmDialog?.dismiss() }
+    actionConfirmDialog = null
   }
 }
