@@ -444,6 +444,7 @@ object SettingsBackup {
     fragment: PreferenceFragmentCompat,
     json: String,
     selected: Set<BackupItem>,
+    autoIncludeSecrets: Boolean = false,
   ) {
     val appContext = fragment.requireContext().applicationContext
     val hasMergeableList = selected.any { it.supportsMerge }
@@ -453,16 +454,34 @@ object SettingsBackup {
         .setTitle(R.string.backup_merge_mode_title)
         .setMessage(R.string.backup_merge_mode_message)
         .setPositiveButton(R.string.backup_merge_mode_merge) { _, _ ->
-          promptSecretsThenRestore(fragment, json, selected, mergeListItems = true)
+          promptSecretsThenRestore(
+            fragment,
+            json,
+            selected,
+            mergeListItems = true,
+            autoIncludeSecrets = autoIncludeSecrets,
+          )
         }
         .setNeutralButton(R.string.backup_merge_mode_replace) { _, _ ->
-          promptSecretsThenRestore(fragment, json, selected, mergeListItems = false)
+          promptSecretsThenRestore(
+            fragment,
+            json,
+            selected,
+            mergeListItems = false,
+            autoIncludeSecrets = autoIncludeSecrets,
+          )
         }
         .setNegativeButton(android.R.string.cancel, null)
         .create()
         .show()
     } else {
-      promptSecretsThenRestore(fragment, json, selected, mergeListItems = false)
+      promptSecretsThenRestore(
+        fragment,
+        json,
+        selected,
+        mergeListItems = false,
+        autoIncludeSecrets = autoIncludeSecrets,
+      )
     }
   }
 
@@ -471,8 +490,20 @@ object SettingsBackup {
     json: String,
     selected: Set<BackupItem>,
     mergeListItems: Boolean,
+    autoIncludeSecrets: Boolean = false,
   ) {
     val appContext = fragment.requireContext().applicationContext
+    if (autoIncludeSecrets) {
+      executeSelectedRestore(
+        fragment,
+        appContext,
+        json,
+        selected,
+        includeSecrets = true,
+        mergeListItems = mergeListItems,
+      )
+      return
+    }
     val shouldAskSecrets =
       (BackupItem.SETTINGS in selected || BackupItem.API_KEYS in selected) && containsSecrets(json)
     if (shouldAskSecrets && fragment.isAdded) {
@@ -566,6 +597,7 @@ object SettingsBackup {
     fragment: PreferenceFragmentCompat,
     appContext: Context,
     json: String,
+    autoIncludeSecrets: Boolean = false,
   ) {
     val sections = inspectBackupSections(json)
     if (sections.isEmpty()) {
@@ -578,7 +610,7 @@ object SettingsBackup {
         appContext,
         json,
         sections.toSet(),
-        includeSecrets = false,
+        includeSecrets = autoIncludeSecrets,
         mergeListItems = false,
       )
       return
@@ -597,40 +629,25 @@ object SettingsBackup {
           if (chosen.isEmpty()) {
             toast(appContext, R.string.backup_select_sections_empty)
           } else {
-            promptMergeAndSecretsThenRestore(fragment, json, chosen)
+            promptMergeAndSecretsThenRestore(fragment, json, chosen, autoIncludeSecrets = autoIncludeSecrets)
           }
         }
         .setNegativeButton(android.R.string.cancel, null)
         .create()
         .show()
     } else {
-      promptMergeAndSecretsThenRestore(fragment, json, sections.toSet())
+      promptMergeAndSecretsThenRestore(fragment, json, sections.toSet(), autoIncludeSecrets = autoIncludeSecrets)
     }
   }
 
   private fun onlineBackupAll(fragment: PreferenceFragmentCompat) {
     if (!fragment.isAdded) return
     val uiContext = fragment.requireContext()
-    A11yAlertDialogWrapper.materialDialogBuilder(uiContext, fragment.parentFragmentManager)
-      .setTitle(R.string.backup_include_secrets_title)
-      .setMessage(R.string.backup_include_secrets_message)
-      .setPositiveButton(R.string.backup_include_secrets_yes) { _, _ ->
-        uploadOnlineSlot(
-          fragment,
-          CloudBackupClient.SLOT_ALL,
-          uiContext.getString(R.string.title_pref_backup_restore_all),
-        ) { appContext -> export(appContext, includeSecrets = true) }
-      }
-      .setNeutralButton(R.string.backup_include_secrets_no) { _, _ ->
-        uploadOnlineSlot(
-          fragment,
-          CloudBackupClient.SLOT_ALL,
-          uiContext.getString(R.string.title_pref_backup_restore_all),
-        ) { appContext -> export(appContext, includeSecrets = false) }
-      }
-      .setNegativeButton(android.R.string.cancel, null)
-      .create()
-      .show()
+    uploadOnlineSlot(
+      fragment,
+      CloudBackupClient.SLOT_ALL,
+      uiContext.getString(R.string.title_pref_backup_restore_all),
+    ) { appContext -> export(appContext, includeSecrets = true) }
   }
 
   internal fun onlineBackupItem(fragment: PreferenceFragmentCompat, item: BackupItem) {
@@ -695,7 +712,7 @@ object SettingsBackup {
             ioExecutor.execute {
               try {
                 val downloaded = CloudBackupClient.download(appContext, CloudBackupClient.SLOT_ALL)
-                mainHandler.post { promptFullRestoreFromJson(fragment, appContext, downloaded.json) }
+                mainHandler.post { promptFullRestoreFromJson(fragment, appContext, downloaded.json, autoIncludeSecrets = true) }
               } catch (e: Throwable) {
                 LogUtils.e(TAG, "Online restore download failed: %s", e)
                 val err = e.message?.takeIf { it.isNotBlank() } ?: "Lỗi kết nối máy chủ."
