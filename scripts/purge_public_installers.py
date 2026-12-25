@@ -52,7 +52,7 @@ def artifact_kind(name):
         return 0
     if name in ("meridian-apk", "Meridian-Admin-APK"):
         return 1
-    if name == "apks":
+    if name in ("apks", "Meridian-Beta-APK"):
         return 2
     return None
 

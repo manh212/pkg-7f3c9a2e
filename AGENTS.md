@@ -37,10 +37,10 @@ CI results and owner observations separate.
   documentation and commit messages in English. Write new or changed interface
   text in Vietnamese; unrelated existing text does not need to be converted.
 - **Branches (`main` and `beta`):**
-  - `main` is the stable release branch for all users (full R8, full test suite, lint, Store compatibility check, and `publish-vps` to the VPS `host` channel).
-  - `beta` is the fast developer testing channel (`-Pmeridian.fastBeta=true` with R8 disabled and the same signing key for in-place install, `versionCode` locked to `origin/main` commit count in `version.gradle`, and `publish-vps-beta` to the developer-only `/api/v1/distribution/file/update-beta.json` & `meridian-beta.apk` channel).
+  - `main` is the stable release branch for all users (full R8, tests, lint, Store compatibility check, and direct publication to the VPS `host` channel).
+  - `beta` is the fast developer testing channel (`-Pmeridian.fastBeta=true` with R8 disabled and the same signing key for in-place install, `versionCode` locked to `origin/main` commit count in `version.gradle`, and direct publication to the developer-only `/api/v1/distribution/file/update-beta.json` & `meridian-beta.apk` channel).
   - Every push to `main` is automatically synced to `beta` by `.github/workflows/sync-beta.yml`. Do not use `kich-hoat` or create pull requests/feature branches unless requested.
-- **Strict publish gate:** Never publish an APK to VPS if `tests` fail (both `publish-vps` on `main` and `publish-vps-beta` on `beta` require passing tests).
+- **Strict publish gate:** Never publish an APK to VPS if required validation fails. Both channels keep signed APKs on the build runner and publish only after their required jobs pass; no APK is uploaded as a public Actions artifact.
 - **TalkBackService dialogs:** Any `AlertDialog` opened from `TalkBackService` (non-Activity context) must use `MaterialComponentUtils.alertDialogBuilder(ContextThemeWrapper(context, R.style.TalkbackBaseTheme))` and safe error handling so it never crashes the screen reader.
 - **Developer-only beta toggle:** `pref_dev_builds_key` must only be visible to accounts with the `developer` role and automatically forced off for non-developers.
 - Follow CI for the pushed commit. On failure, read the [logs for the failed job](docs/ci-testing.md#failure-evidence) and job logs/annotations before diagnosing. Fix the cause, push again and follow CI until it succeeds.

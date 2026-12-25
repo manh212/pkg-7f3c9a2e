@@ -124,6 +124,7 @@ SCRIPT_TEST_TRIGGERS = PLANNER_FILES | {
     "scripts/check_plugin_host_abi.py",
     "scripts/export_plugin_host_stubs.py",
     "scripts/pre-push-check.sh",
+    "scripts/wait_vps_validation.py",
 }
 # Scripts outside Gradle modules that only touch a specific subsystem (or APK packaging checks)
 # rather than global build/test infrastructure.

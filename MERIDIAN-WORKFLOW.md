@@ -32,12 +32,13 @@ Tài liệu này mô tả đầy đủ kiến trúc, nhánh phát triển, quy t
 > **Nguyên tắc bắt buộc:** Nếu bất kỳ bài kiểm thử (`tests`) nào thất bại thì **TUYỆT ĐỐI KHÔNG ĐƯỢC PHÁT HÀNH** lên VPS (áp dụng cho cả `main` và `beta` trên cả 3 kho).
 
 ### 3.1. Ứng dụng chính (`pkg-7f3c9a2e` — `.github/workflows/build.yml`)
-- **Nhánh `main`**: bật R8 đầy đủ, chạy toàn bộ `tests`, `lint`, kiểm tra tương thích Store và `check_activation_obfuscation.py` → chỉ khi tất cả đạt mới chạy job `publish-vps` (role `host`).
+- **Nhánh `main`**: bật R8 đầy đủ, chạy toàn bộ `tests`, `lint`, kiểm tra tương thích Store và `check_activation_obfuscation.py` → chỉ khi tất cả đạt mới gửi APK trực tiếp từ máy biên dịch lên VPS (role `host`).
 - **Nhánh `beta`**:
   - Bật `-Pmeridian.fastBeta=true` (tắt R8 để build nhanh, giữ nguyên khóa ký để cài đè).
   - Cache CMake 3.22.1, `.cxx`, Gradle (`--build-cache --parallel`).
   - Chạy `tests` song song cho các phần bị ảnh hưởng bởi thay đổi.
-  - Job `publish-vps-beta` (role `host_beta`) tách riêng khỏi `build` với `needs: [build, tests]` — **chỉ đẩy `meridian-beta.apk` lên VPS khi cả `build` và `tests` đều đạt**.
+  - Chỉ gửi `meridian-beta.apk` trực tiếp từ máy biên dịch lên VPS (role `host_beta`) sau khi biên dịch và các bài kiểm tra được chọn đạt; bỏ qua bài kiểm tra Android chỉ khi kế hoạch CI xác nhận không có bài nào cần chạy.
+- Hai kênh vẫn biên dịch và chạy kiểm tra song song, giữ APK trên máy biên dịch và không lưu APK trong GitHub Actions công khai.
 
 ### 3.2. Kho plugin/dữ liệu (`pkg-3b9e6f20`)
 - 3 workflow `build-plugins.yml`, `build-features.yml`, `build-launcher.yml` chạy trên `[main, beta]`.

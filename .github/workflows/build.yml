@@ -261,13 +261,10 @@ jobs:
     if: needs.plan.outputs.application == 'true'
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       pull-requests: write
       contents: read
       id-token: write
-    outputs:
-      vps_ready: ${{ steps.vps.outputs.ready }}
-      apk_artifact_id: ${{ steps.apk_artifact.outputs.artifact-id }}
-      beta_apk_artifact_id: ${{ steps.beta_apk_artifact.outputs.artifact-id }}
     steps:
       # The full history gives the build number (commits since buildNumberBase in version.gradle) and the release notes.
       - uses: actions/checkout@v7
@@ -602,31 +599,6 @@ jobs:
             fi
           done
 
-      - uses: actions/upload-artifact@v7
-        id: apk_artifact
-        if: github.ref == 'refs/heads/main' && steps.vps.outputs.ready == 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-        with:
-          name: apks
-          path: |
-            build/outputs/meridian-apks/*.apk
-            build/outputs/meridian-apks/meridian-spatial-relink.zip
-            build/outputs/meridian-apks/meridian-codec-sources.zip
-            build/outputs/meridian-apks/spatial-sources.sha256
-            build/outputs/meridian-apks/meridian-host-stubs.jar
-            build/outputs/meridian-apks/meridian-plugin-compatibility.zip
-            build/outputs/meridian-apks/catalog-sha256.txt
-          retention-days: 1
-          if-no-files-found: error
-
-      - uses: actions/upload-artifact@v7
-        id: beta_apk_artifact
-        if: github.ref == 'refs/heads/beta' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-        with:
-          name: Meridian-Beta-APK
-          path: build/outputs/meridian-apks/meridian-phone-debug.apk
-          retention-days: 7
-          if-no-files-found: error
-
       - name: Encrypt R8 mapping for offline crash analysis
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.R8_MAPPING_PUBLIC_KEY_B64 != ''
         env:
@@ -763,6 +735,62 @@ jobs:
           path: gradle-log-tail.txt
           if-no-files-found: ignore
 
+      - name: Wait for parallel validation before VPS publication
+        id: publication_gate
+        if: >-
+          success() && !cancelled() && github.repository == 'manh212/pkg-7f3c9a2e'
+          && steps.vps.outputs.ready == 'true'
+          && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/beta')
+          && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MERIDIAN_CI_VALIDATION: ${{ needs.plan.outputs.validation }}
+          MERIDIAN_CI_SHARDS: ${{ needs.plan.outputs.shards }}
+        run: python3 scripts/wait_vps_validation.py
+
+      - name: Verify signing identity and upload to VPS
+        if: success() && !cancelled() && steps.publication_gate.outcome == 'success' && github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          dir=build/outputs/meridian-apks
+          apk="$dir/meridian-phone-debug.apk"
+          test -f "$apk"
+          signer=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+          certs=$("$signer" verify --print-certs "$apk")
+          grep -Fq "certificate SHA-256 digest: $SANDFLY_CERT_SHA256" <<< "$certs"
+          aapt=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -n 1)
+          version=$("$aapt" dump badging "$apk" | sed -n "s/.*versionCode='\\([0-9]*\\)'.*/\\1/p")
+          [[ "$version" =~ ^[0-9]+$ ]]
+          # The Store may have changed during APK CI. Recheck only changed packages,
+          # rather than rebuilding the APK or accepting a stale catalog.
+          input="$RUNNER_TEMP/vps-publish-catalog"
+          python3 scripts/vps_ci.py catalog-snapshot "$input"
+          if ! cmp -s "$input/catalog-sha256.txt" "$dir/catalog-sha256.txt"; then
+            host_api=$(python3 -c 'import json,sys,zipfile; print(json.loads(zipfile.ZipFile(sys.argv[1]).read("contract.json"))["host_api"])' "$dir/meridian-plugin-compatibility.zip")
+            android_jar=$(find "$ANDROID_HOME/platforms" -name android.jar | sort -V | tail -n 1)
+            python3 scripts/check_store_compatibility.py --apk "$apk" \
+              --android-jar "$android_jar" --host-api "$host_api" \
+              --stubs "$dir/meridian-host-stubs.jar" --catalog "$input/catalog.json" \
+              --vps --proof-cache "$RUNNER_TEMP/store-compatibility-proofs" --report "$input/report.json"
+            cp "$input/catalog-sha256.txt" "$dir/catalog-sha256.txt"
+          fi
+          python3 scripts/vps_ci.py host "$dir" "$version"
+
+      - name: Publish beta APK to developer channel on VPS
+        if: success() && !cancelled() && steps.publication_gate.outcome == 'success' && github.ref == 'refs/heads/beta'
+        run: |
+          set -euo pipefail
+          apk=build/outputs/meridian-apks/meridian-phone-debug.apk
+          test -f "$apk"
+          signer=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+          certs=$("$signer" verify --print-certs "$apk")
+          grep -Fq "certificate SHA-256 digest: $SANDFLY_CERT_SHA256" <<< "$certs"
+          aapt=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -n 1)
+          version=$("$aapt" dump badging "$apk" | sed -n "s/.*versionCode='\\([0-9]*\\)'.*/\\1/p")
+          [[ "$version" =~ ^[0-9]+$ ]]
+          host_api=$(python3 -c 'import re; from pathlib import Path; print(re.search(r"HOST_API_VERSION = (\d+)", Path("talkback/src/main/java/com/google/android/accessibility/talkback/appstore/PluginManager.kt").read_text()).group(1))')
+          python3 scripts/vps_ci.py host-beta "$apk" "$version" "$host_api"
+
   lint:
     needs: plan
     if: needs.plan.outputs.application == 'true' && github.ref != 'refs/heads/beta'
@@ -862,97 +890,3 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VPS_BASELINE_VERIFIED: ${{ needs.plan.outputs.vps_baseline_verified }}
         run: python3 scripts/purge_public_installers.py history
-
-  publish-vps:
-    needs: [plan, tests, build, lint]
-    if: always() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && needs.build.outputs.vps_ready == 'true' && needs.build.result == 'success' && needs.tests.result == 'success' && needs.lint.result == 'success'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@v8
-        with:
-          artifact-ids: ${{ needs.build.outputs.apk_artifact_id }}
-          path: apks
-      - name: Restore verified Store compatibility proofs
-        uses: actions/cache/restore@v4
-        with:
-          path: ${{ runner.temp }}/store-compatibility-proofs
-          key: meridian-proof-v1-${{ runner.os }}-publish-${{ github.sha }}-${{ github.run_attempt }}
-          restore-keys: |
-            meridian-proof-v1-${{ runner.os }}-
-      - name: Verify signing identity and upload to VPS
-        run: |
-          set -euo pipefail
-          apk=$(find apks -name meridian-phone-debug.apk -print -quit)
-          test -n "$apk"
-          dir=$(dirname "$apk")
-          signer=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
-          certs=$("$signer" verify --print-certs "$apk")
-          grep -Fq "certificate SHA-256 digest: $SANDFLY_CERT_SHA256" <<< "$certs"
-          aapt=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -n 1)
-          version=$("$aapt" dump badging "$apk" | sed -n "s/.*versionCode='\\([0-9]*\\)'.*/\\1/p")
-          [[ "$version" =~ ^[0-9]+$ ]]
-          # The Store may have changed during APK CI. Recheck only changed packages,
-          # rather than rebuilding the APK or accepting a stale catalog.
-          input="$RUNNER_TEMP/vps-publish-catalog"
-          python3 scripts/vps_ci.py catalog-snapshot "$input"
-          if ! cmp -s "$input/catalog-sha256.txt" "$dir/catalog-sha256.txt"; then
-            host_api=$(python3 -c 'import json,sys,zipfile; print(json.loads(zipfile.ZipFile(sys.argv[1]).read("contract.json"))["host_api"])' "$dir/meridian-plugin-compatibility.zip")
-            android_jar=$(find "$ANDROID_HOME/platforms" -name android.jar | sort -V | tail -n 1)
-            python3 scripts/check_store_compatibility.py --apk "$apk" \
-              --android-jar "$android_jar" --host-api "$host_api" \
-              --stubs "$dir/meridian-host-stubs.jar" --catalog "$input/catalog.json" \
-              --vps --proof-cache "$RUNNER_TEMP/store-compatibility-proofs" --report "$input/report.json"
-            cp "$input/catalog-sha256.txt" "$dir/catalog-sha256.txt"
-          fi
-          python3 scripts/vps_ci.py host "$dir" "$version"
-
-  purge-published-apk:
-    needs: [build, publish-vps]
-    if: github.ref == 'refs/heads/main' && needs.publish-vps.result == 'success'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      actions: write
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      - name: Remove APK archive after verified VPS publication
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PUBLISHED_ARTIFACT_ID: ${{ needs.build.outputs.apk_artifact_id }}
-        run: python3 scripts/purge_public_installers.py published
-
-  publish-vps-beta:
-    needs: [build, tests]
-    if: always() && github.ref == 'refs/heads/beta' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && needs.build.outputs.vps_ready == 'true' && needs.build.result == 'success' && (needs.tests.result == 'success' || needs.tests.result == 'skipped')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@v8
-        with:
-          artifact-ids: ${{ needs.build.outputs.beta_apk_artifact_id }}
-          path: beta-apk
-      - name: Publish beta APK to developer channel on VPS
-        run: |
-          set -euo pipefail
-          apk=$(find beta-apk -name meridian-phone-debug.apk -print -quit)
-          test -n "$apk"
-          aapt=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -n 1)
-          version=$("$aapt" dump badging "$apk" | sed -n "s/.*versionCode='\\([0-9]*\\)'.*/\\1/p")
-          [[ "$version" =~ ^[0-9]+$ ]]
-          host_api=$(python3 -c 'import re; from pathlib import Path; print(re.search(r"HOST_API_VERSION = (\d+)", Path("talkback/src/main/java/com/google/android/accessibility/talkback/appstore/PluginManager.kt").read_text()).group(1))')
-          python3 scripts/vps_ci.py host-beta "$apk" "$version" "$host_api"

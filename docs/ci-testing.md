@@ -78,7 +78,12 @@ Large module-wide TalkBack test selections run in two GitHub Actions shards. Eac
 TalkBack test class is assigned to one shard. Smaller module tasks run once in the final shard.
 Focused selections keep a single job.
 
-Publication waits for validation, APK assembly and signature verification.
+APK assembly, validation and main lint run in parallel. The build runner keeps
+signed APKs locally and uploads directly to the VPS only after successful build,
+signature checks and the required jobs of the same run attempt. A partial rerun
+that lacks the required current-attempt results needs a full workflow rerun.
+The beta channel skips Android tests only when the plan explicitly selects none.
+No signed APK is uploaded as a GitHub Actions artifact.
 Lint runs independently and records its outcome in the Actions summary.
 Lint failures include a warning and retain any available reports and logs.
 The selector's own Python tests run in CI when its scripts or

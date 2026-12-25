@@ -48,9 +48,12 @@ class PublicInstallerCleanupTests(unittest.TestCase):
             artifact(10, "Meridian-Admin-APK", hours=3),
             artifact(11, "Meridian-Admin-APK", hours=0),
             artifact(12, "Meridian-Admin-APK-notes"),
+            artifact(13, "Meridian-Beta-APK"),
+            artifact(14, "Meridian-Beta-APK", hours=0),
+            artifact(15, "Meridian-Beta-APK-notes"),
         ]
         result = cleanup.historical_candidates(items, now, 42)
-        self.assertEqual([3, 2, 10, 1], [item[-1] for item in result])
+        self.assertEqual([3, 2, 10, 1, 13], [item[-1] for item in result])
 
     def test_history_refuses_to_delete_without_authenticated_vps_baseline(self):
         with patch.dict(os.environ, {"VPS_BASELINE_VERIFIED": "false"}):
