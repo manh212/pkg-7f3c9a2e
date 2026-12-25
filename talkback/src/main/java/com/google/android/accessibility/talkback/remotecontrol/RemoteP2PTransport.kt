@@ -169,7 +169,7 @@ object RemoteP2PTransport {
               val currentPc = peerConnection ?: return@execute
               currentPc.createAnswer(
                 object : SimpleSdpObserver() {
-                  override fun onCreateSuccess(answer: SessionDescription) {
+                  override fun onCreateSuccess(sdp: SessionDescription) {
                     executor.execute {
                       if (activeAttempt !== attempt) return@execute
                       val p = peerConnection ?: return@execute
@@ -178,12 +178,12 @@ object RemoteP2PTransport {
                           override fun onSetSuccess() {
                             val payload = JSONObject()
                               .put("t", "ra")
-                              .put("s", answer.description)
+                              .put("s", sdp.description)
                               .toString()
                             if (activeAttempt === attempt) sendSignal(payload)
                           }
                         },
-                        answer,
+                        sdp,
                       )
                     }
                   }
