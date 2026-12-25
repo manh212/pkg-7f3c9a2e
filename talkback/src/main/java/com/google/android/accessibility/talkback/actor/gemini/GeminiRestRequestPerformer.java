@@ -106,7 +106,27 @@ public class GeminiRestRequestPerformer {
 
   static synchronized RequestQueue sharedQueue(Context context) {
     if (sharedQueue == null) {
-      sharedQueue = Volley.newRequestQueue(context.getApplicationContext());
+      final Context app = context.getApplicationContext();
+      com.android.volley.toolbox.HurlStack stack =
+          new com.android.volley.toolbox.HurlStack() {
+            @Override
+            protected java.net.HttpURLConnection createConnection(java.net.URL url)
+                throws java.io.IOException {
+              java.net.HttpURLConnection conn = super.createConnection(url);
+              if (conn instanceof javax.net.ssl.HttpsURLConnection) {
+                try {
+                  String origin = io.meridian.licensing.VpsConnection.resolveOrigin(app);
+                  String originHost = new java.net.URL(origin).getHost();
+                  if (originHost != null && originHost.equalsIgnoreCase(url.getHost())) {
+                    io.meridian.licensing.VpsTlsPinning.apply((javax.net.ssl.HttpsURLConnection) conn);
+                  }
+                } catch (Exception ignored) {
+                }
+              }
+              return conn;
+            }
+          };
+      sharedQueue = Volley.newRequestQueue(app, stack);
     }
     return sharedQueue;
   }

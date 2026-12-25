@@ -257,7 +257,7 @@ object PluginManager {
       extractZipSafely(
         mpkFile,
         staging,
-        if (expectedPluginId == VnspeakIntegration.PLUGIN_ID) 320L * 1024 * 1024 else Long.MAX_VALUE,
+        if (expectedPluginId == VnspeakIntegration.PLUGIN_ID) 320L * 1024 * 1024 else 512L * 1024 * 1024,
       )
       val manifestFile = File(staging, MANIFEST_FILE)
       if (!manifestFile.isFile || manifestFile.length() > MAX_MANIFEST_BYTES) {
@@ -570,6 +570,10 @@ object PluginManager {
         it.isFile && it.name.matches(secondaryDexPattern)
       }.sortedBy { it.name.removePrefix("classes").removeSuffix(".dex").toInt() }
     if (dexFiles.any { it.canWrite() && !it.setReadOnly() }) return null
+    val expectedDexSha = manifest?.dexSha256
+    if (!expectedDexSha.isNullOrEmpty() && !sha256(primaryDex).equals(expectedDexSha, ignoreCase = true)) {
+      return null
+    }
     val dexPath = dexFiles.joinToString(File.pathSeparator) { it.absolutePath }
     return try {
       if (childFirst.isNotEmpty()) IsolatedSdkLoader(dexPath, libPath, parent, childFirst)

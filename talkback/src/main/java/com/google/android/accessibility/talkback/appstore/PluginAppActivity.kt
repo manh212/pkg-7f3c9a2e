@@ -126,9 +126,13 @@ open class PluginAppActivity : Activity() {
       return
     }
     val loaded = if (fixedPluginId == CasioPackage.ID) {
-      val required = CasioPackage.revision(this)
-      casioRevision = required
-      required?.let { CasioPackage.load(this, it) }
+      if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.allowsPlugin(this, CasioPackage.ID, null)) {
+        null
+      } else {
+        val required = CasioPackage.revision(this)
+        casioRevision = required
+        required?.let { CasioPackage.load(this, it) }
+      }
     } else {
       PluginManager.loadClassOrNull(this, pluginId, entryClass)
     }

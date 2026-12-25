@@ -69,12 +69,32 @@ public final class ServerAssetVault {
     }
   }
 
+  private static final java.util.regex.Pattern SAFE_SEGMENT =
+      java.util.regex.Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$");
+
+  private static void requireSafeSegment(String value) throws IOException {
+    if (value == null || !SAFE_SEGMENT.matcher(value).matches() || value.contains("..")) {
+      throw new IOException("Invalid asset path segment.");
+    }
+  }
+
   private static File encryptedFile(Context context, String category, String fileName) {
+    if (category == null || fileName == null
+        || !SAFE_SEGMENT.matcher(category).matches()
+        || !SAFE_SEGMENT.matcher(fileName).matches()
+        || category.contains("..") || fileName.contains("..")) {
+      throw new IllegalArgumentException("Invalid asset path segment");
+    }
     File root = new File(context.getNoBackupFilesDir(), DIR_NAME + "/" + category);
     if (!root.exists()) {
       root.mkdirs();
     }
     return new File(root, fileName + ".menc");
+  }
+
+  private static File shaFile(Context context, String category, String fileName) {
+    File enc = encryptedFile(context, category, fileName);
+    return new File(enc.getParentFile(), fileName + ".sha256");
   }
 
   private static volatile boolean openCvLoaded = false;
@@ -211,11 +231,24 @@ public final class ServerAssetVault {
           && isCached(target, "native_libs", "libopencv_java4.so")) {
         try {
           File enc = encryptedFile(target, "native_libs", "libopencv_java4.so");
+          File digestFile = shaFile(target, "native_libs", "libopencv_java4.so");
+          if (!digestFile.isFile()) {
+            return false;
+          }
+          String expectedDigest = new String(readAll(new FileInputStream(digestFile)), java.nio.charset.StandardCharsets.UTF_8).trim();
+          if (expectedDigest.length() != 64) {
+            return false;
+          }
           File cacheDir = new File(target.getNoBackupFilesDir(), "meridian-native-cache");
           if (!cacheDir.exists()) cacheDir.mkdirs();
           File out = new File(cacheDir, "libopencv_java4.so");
           if (!out.isFile() || out.length() == 0L || out.lastModified() < enc.lastModified()) {
             byte[] plain = decrypt(enc);
+            if (!sha256Hex(plain).equalsIgnoreCase(expectedDigest)) {
+              enc.delete();
+              digestFile.delete();
+              throw new IOException("OpenCV integrity mismatch");
+            }
             File tmp = new File(cacheDir, "libopencv_java4.so.tmp");
             try (FileOutputStream fos = new FileOutputStream(tmp)) {
               fos.write(plain);
@@ -232,6 +265,13 @@ public final class ServerAssetVault {
               throw new IOException("Cannot stage libopencv_java4.so");
             }
             out.setReadOnly();
+          } else {
+            byte[] cachedBytes = readAll(new FileInputStream(out));
+            if (!sha256Hex(cachedBytes).equalsIgnoreCase(expectedDigest)) {
+              out.setWritable(true, true);
+              out.delete();
+              throw new IOException("Cached OpenCV integrity mismatch");
+            }
           }
           System.load(out.getAbsolutePath());
           openCvLoaded = true;
@@ -260,11 +300,17 @@ public final class ServerAssetVault {
     if (!DeviceLicenseManager.allowsPlugin(app, feature, null)) {
       throw new IOException("Tài khoản chưa được cấp quyền sử dụng gói tài nguyên: " + feature);
     }
+    requireSafeSegment(category);
+    requireSafeSegment(fileName);
     File enc = encryptedFile(app, category, fileName);
     if (!enc.isFile() || enc.length() <= GCM_IV_LEN) {
       byte[] downloaded = downloadFromVps(app, category, fileName);
       try {
         seal(enc, downloaded);
+        try (FileOutputStream sf = new FileOutputStream(shaFile(app, category, fileName))) {
+          sf.write(sha256Hex(downloaded).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+          sf.flush();
+        }
       } catch (Exception e) {
         throw new IOException("Không lưu được gói tài nguyên mã hóa.", e);
       }
@@ -293,6 +339,8 @@ public final class ServerAssetVault {
 
   private static byte[] downloadFromVps(Context context, String category, String fileName)
       throws IOException {
+    requireSafeSegment(category);
+    requireSafeSegment(fileName);
     String bearer = AccountSession.distributionBearer(context);
     if (bearer == null || bearer.isEmpty()) {
       throw new IOException("Cần phiên đăng nhập hợp lệ để tải tài nguyên từ máy chủ.");
@@ -316,12 +364,13 @@ public final class ServerAssetVault {
         throw new IOException("Máy chủ từ chối tải gói tài nguyên (HTTP " + code + ").");
       }
       String expectedSha = conn.getHeaderField("X-Asset-Sha256");
+      if (expectedSha == null || expectedSha.trim().length() != 64) {
+        throw new IOException("Thiếu mã băm kiểm tra toàn vẹn từ máy chủ.");
+      }
       byte[] bytes = readAll(conn.getInputStream());
-      if (expectedSha != null && expectedSha.length() == 64) {
-        String actual = sha256Hex(bytes);
-        if (!actual.equalsIgnoreCase(expectedSha.trim())) {
-          throw new IOException("Tệp tài nguyên tải về không khớp chữ ký kiểm tra.");
-        }
+      String actual = sha256Hex(bytes);
+      if (!actual.equalsIgnoreCase(expectedSha.trim())) {
+        throw new IOException("Tệp tài nguyên tải về không khớp chữ ký kiểm tra.");
       }
       return bytes;
     } finally {
