@@ -43,6 +43,7 @@ public class SystemGestureActionsTest {
       {R.string.shortcut_home, R.string.shortcut_value_home},
       {R.string.shortcut_back, R.string.shortcut_value_back},
       {R.string.shortcut_overview, R.string.shortcut_value_overview},
+      {R.string.shortcut_notifications, R.string.shortcut_value_notifications},
       {R.string.shortcut_quick_settings, R.string.shortcut_value_quick_settings},
       {R.string.shortcut_system_quick_settings, R.string.shortcut_value_system_quick_settings},
       {R.string.shortcut_lock_screen, R.string.shortcut_value_lock_screen},
