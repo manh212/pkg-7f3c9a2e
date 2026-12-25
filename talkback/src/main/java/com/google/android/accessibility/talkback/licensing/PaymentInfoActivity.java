@@ -353,6 +353,7 @@ public final class PaymentInfoActivity extends Activity {
     final String facebook;
     final String messenger;
     final String zalo;
+    final String telegram;
     final String phone;
     final String legacyLabel;
     final String legacyUrl;
@@ -362,6 +363,7 @@ public final class PaymentInfoActivity extends Activity {
         String facebook,
         String messenger,
         String zalo,
+        String telegram,
         String phone,
         String legacyLabel,
         String legacyUrl) {
@@ -369,6 +371,7 @@ public final class PaymentInfoActivity extends Activity {
       this.facebook = facebook;
       this.messenger = messenger;
       this.zalo = zalo;
+      this.telegram = telegram;
       this.phone = phone;
       this.legacyLabel = legacyLabel;
       this.legacyUrl = legacyUrl;
@@ -382,11 +385,13 @@ public final class PaymentInfoActivity extends Activity {
         "",
         "",
         "",
+        "",
         "Liên hệ nhà phát triển",
         "https://www.facebook.com/share/1Bscgg2MPs/"),
     new SupportContact(
         "Quản trị viên 1 – Nguyễn Quyết Thắng",
         "https://www.facebook.com/share/155JQkRDEuS/",
+        "",
         "",
         "",
         "0388912661",
@@ -397,12 +402,14 @@ public final class PaymentInfoActivity extends Activity {
         "https://www.facebook.com/share/1GpGSdLo3B/",
         "",
         "http://zaloapp.com/qr/p/ry65vuyrgktq",
+        "",
         "0974939074",
         "Liên hệ quản trị viên 2",
         "https://www.facebook.com/share/1GpGSdLo3B/"),
     new SupportContact(
         "Quản trị viên 3 – Lê Phương",
         "https://www.facebook.com/share/1CfvFecjqy/",
+        "",
         "",
         "",
         "0985083040",
@@ -413,12 +420,14 @@ public final class PaymentInfoActivity extends Activity {
         "https://www.facebook.com/share/1ESk7PAkxr/",
         "",
         "http://zaloapp.com/qr/p/d6axmvm0nbfh",
+        "",
         "0396526546",
         "Liên hệ quản trị viên 4",
         "https://www.facebook.com/share/1CaqzchT8j/"),
     new SupportContact(
         "Quản trị viên 5 – Nguyễn Hữu Cường",
         "https://www.facebook.com/share/1JEQSNtXu8/",
+        "",
         "",
         "",
         "0363116704",
@@ -429,6 +438,7 @@ public final class PaymentInfoActivity extends Activity {
         "https://www.facebook.com/share/1FakdKHmcD/",
         "",
         "",
+        "https://t.me/Huong_2008",
         "",
         "Liên hệ quản trị viên 6",
         "https://www.facebook.com/share/1FakdKHmcD/"),
@@ -441,11 +451,12 @@ public final class PaymentInfoActivity extends Activity {
     if (facebook.isEmpty()) facebook = url;
     String messenger = c.optString("messenger", "").trim();
     String zalo = c.optString("zalo", "").trim();
+    String telegram = c.optString("telegram", "").trim();
     String phone = c.optString("phone", "").trim();
 
     for (SupportContact def : DEFAULT_CONTACTS) {
       boolean matchesLegacy =
-          (!label.isEmpty() && label.equalsIgnoreCase(def.legacyLabel))
+          (!label.isEmpty() && (label.equalsIgnoreCase(def.legacyLabel) || label.equalsIgnoreCase(def.label)))
               || (!url.isEmpty() && url.equalsIgnoreCase(def.legacyUrl));
       if (matchesLegacy) {
         if (label.isEmpty() || label.equalsIgnoreCase(def.legacyLabel)) {
@@ -456,15 +467,20 @@ public final class PaymentInfoActivity extends Activity {
         }
         if (messenger.isEmpty()) messenger = def.messenger;
         if (zalo.isEmpty()) zalo = def.zalo;
+        if (telegram.isEmpty()) telegram = def.telegram;
         if (phone.isEmpty()) phone = def.phone;
         break;
       }
     }
     if (label.isEmpty()) return null;
-    if (facebook.isEmpty() && messenger.isEmpty() && zalo.isEmpty() && phone.isEmpty()) {
+    if (facebook.isEmpty()
+        && messenger.isEmpty()
+        && zalo.isEmpty()
+        && telegram.isEmpty()
+        && phone.isEmpty()) {
       return null;
     }
-    return new SupportContact(label, facebook, messenger, zalo, phone, "", "");
+    return new SupportContact(label, facebook, messenger, zalo, telegram, phone, "", "");
   }
 
   private void showContactChooser(SupportContact contact) {
@@ -481,6 +497,10 @@ public final class PaymentInfoActivity extends Activity {
     if (!contact.zalo.isEmpty()) {
       labels.add("Liên hệ Zalo");
       actions.add(() -> openExternalUrl(contact.zalo));
+    }
+    if (!contact.telegram.isEmpty()) {
+      labels.add("Liên hệ Telegram");
+      actions.add(() -> openExternalUrl(contact.telegram));
     }
     if (!contact.phone.isEmpty()) {
       labels.add("Gọi số điện thoại (" + contact.phone + ")");
