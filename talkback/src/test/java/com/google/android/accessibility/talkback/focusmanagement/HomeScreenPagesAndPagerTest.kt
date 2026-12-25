@@ -18,7 +18,9 @@ package com.google.android.accessibility.talkback.focusmanagement
 
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -89,5 +91,76 @@ class HomeScreenPagesAndPagerTest {
       isScrollable = true
     }
     assertFalse(FocusProcessorForLogicalNavigation.isPager(AccessibilityNodeInfoCompat.wrap(regularList)))
+  }
+
+  @Test
+  fun findScrollableForWrapAroundSkipsPagerAncestorsAndKeepsVerticalList() {
+    val viewPager = AccessibilityNodeInfo.obtain().apply {
+      className = "androidx.viewpager.widget.ViewPager"
+      isVisibleToUser = true
+      isScrollable = true
+      addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD)
+    }
+    val headerCartButton = AccessibilityNodeInfo.obtain().apply {
+      className = "android.widget.FrameLayout"
+      viewIdResourceName = "com.shopee.vn:id/buttonCart"
+      isVisibleToUser = true
+    }
+    Shadows.shadowOf(viewPager).addChild(headerCartButton)
+
+    assertNull(
+      FocusProcessorForLogicalNavigation.findScrollableForWrapAround(
+        AccessibilityNodeInfoCompat.wrap(headerCartButton),
+        AccessibilityNodeInfoCompat.ACTION_SCROLL_BACKWARD,
+      )
+    )
+
+    val verticalList = AccessibilityNodeInfo.obtain().apply {
+      className = "androidx.recyclerview.widget.RecyclerView"
+      isVisibleToUser = true
+      isScrollable = true
+      addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD)
+    }
+    val listItem = AccessibilityNodeInfo.obtain().apply {
+      className = "android.widget.TextView"
+      isVisibleToUser = true
+    }
+    val pageContainer = AccessibilityNodeInfo.obtain().apply {
+      className = "android.widget.FrameLayout"
+      isVisibleToUser = true
+    }
+    Shadows.shadowOf(viewPager).addChild(pageContainer)
+    Shadows.shadowOf(pageContainer).addChild(verticalList)
+    Shadows.shadowOf(verticalList).addChild(listItem)
+
+    val found = FocusProcessorForLogicalNavigation.findScrollableForWrapAround(
+      AccessibilityNodeInfoCompat.wrap(listItem),
+      AccessibilityNodeInfoCompat.ACTION_SCROLL_BACKWARD,
+    )
+    assertEquals(AccessibilityNodeInfoCompat.wrap(verticalList), found)
+
+    val viewPager2 = AccessibilityNodeInfo.obtain().apply {
+      className = "androidx.viewpager2.widget.ViewPager2"
+      isVisibleToUser = true
+    }
+    val pager2Recycler = AccessibilityNodeInfo.obtain().apply {
+      className = "androidx.recyclerview.widget.RecyclerView"
+      isVisibleToUser = true
+      isScrollable = true
+      addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD)
+    }
+    val pageItem = AccessibilityNodeInfo.obtain().apply {
+      className = "android.widget.TextView"
+      isVisibleToUser = true
+    }
+    Shadows.shadowOf(viewPager2).addChild(pager2Recycler)
+    Shadows.shadowOf(pager2Recycler).addChild(pageItem)
+
+    assertNull(
+      FocusProcessorForLogicalNavigation.findScrollableForWrapAround(
+        AccessibilityNodeInfoCompat.wrap(pageItem),
+        AccessibilityNodeInfoCompat.ACTION_SCROLL_BACKWARD,
+      )
+    )
   }
 }

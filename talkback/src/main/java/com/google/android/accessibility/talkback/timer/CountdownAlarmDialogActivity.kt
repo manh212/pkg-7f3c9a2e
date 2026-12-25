@@ -31,7 +31,7 @@ class CountdownAlarmDialogActivity : AppCompatActivity() {
           }
           CountdownAlarmDialogs.buildEditDialog(this, entry)
         } else {
-          val speaker = TalkBackService.getInstance()?.speechController
+          val speaker = runCatching { TalkBackService.getInstance()?.speechController }.getOrNull()
           val eventId =
             Performance.EventId(
               SystemClock.uptimeMillis(), Performance.EVENT_TYPE_ACCESSIBILITY, 0)

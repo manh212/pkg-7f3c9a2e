@@ -4106,7 +4106,8 @@ public class FocusProcessorForLogicalNavigation {
     return started;
   }
 
-  private static @Nullable AccessibilityNodeInfoCompat findScrollableForWrapAround(
+  @VisibleForTesting
+  static @Nullable AccessibilityNodeInfoCompat findScrollableForWrapAround(
       AccessibilityNodeInfoCompat candidate, int scrollAction) {
     return AccessibilityNodeInfoUtils.getSelfOrMatchingAncestor(
         candidate,
@@ -4116,6 +4117,7 @@ public class FocusProcessorForLogicalNavigation {
             return node != null
                 && node.isVisibleToUser()
                 && Role.getRole(node) != Role.ROLE_SEEK_CONTROL
+                && !isPager(node)
                 && !WebInterfaceUtils.supportsWebActions(node)
                 && AccessibilityNodeInfoUtils.isScrollable(node)
                 && AccessibilityNodeInfoUtils.supportsAction(node, scrollAction);
