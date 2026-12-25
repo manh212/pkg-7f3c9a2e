@@ -6674,11 +6674,12 @@ public class FocusProcessorForLogicalNavigation {
         Performance.getInstance().onNavigationDetail(track.eventId, "scroll_first", observedRange.first());
         Performance.getInstance().onNavigationDetail(track.eventId, "scroll_last", observedRange.last());
       }
-      learnPage(
+      scheduleLearnPageWhenQuiet(
           track.scrollable,
-          Math.abs(deltaY),
+          scrollStartDeltaSumY,
           track.quietAtStart,
-          scrollActionCount != track.actionCountAtStart);
+          track.actionCountAtStart,
+          lastAutoScrollUptime);
       learnOneEventList(track.scrollable, events, uptime - lastScrollEventUptime, deltaY);
       LogUtils.d(
           TAG,
@@ -9119,7 +9120,7 @@ public class FocusProcessorForLogicalNavigation {
       parent.scrollOfOneEventList = false;
       parent.oneEventScrollList = null;
       parent.scrollStartedQuiet =
-          SystemClock.uptimeMillis() - lastScrollEventUptime >= LIST_STOPPED_MS;
+          isPageQuietToLearn(SystemClock.uptimeMillis(), lastScrollEventUptime);
       // The swipe's first scroll reads the starting row; later scrolls of the swipe keep it, as
       // their pivot may since show another row.
       if (sourceAction.autoScrollAttempt == 0) {
@@ -9261,6 +9262,49 @@ public class FocusProcessorForLogicalNavigation {
 
   static void countScrollAction() {
     scrollActionCount++;
+  }
+
+  /**
+   * Returns whether enough quiet time has elapsed since {@code lastScrollEvent} to trust that a
+   * smooth-scrolling list has emitted all of its {@code TYPE_VIEW_SCROLLED} deltas for a page.
+   */
+  @VisibleForTesting
+  static boolean isPageQuietToLearn(long now, long lastScrollEvent) {
+    return now - lastScrollEvent >= SHOW_QUIET_MS;
+  }
+
+  /**
+   * Learns the list's page size only once no scroll event has arrived for {@link #SHOW_QUIET_MS}.
+   * {@link #trackScroll} exits after {@link #LIST_STOPPED_MS} so focus search stays fast, while
+   * smooth-scrolling lists emit {@code TYPE_VIEW_SCROLLED} events every ~100 ms; deferring
+   * {@link #learnPage} avoids locking in an incomplete first-event delta without delaying focus.
+   */
+  void scheduleLearnPageWhenQuiet(
+      AccessibilityNodeInfoCompat list,
+      int startDeltaSum,
+      boolean quietAtStart,
+      int actionCountAtStart,
+      long scrollStartUptime) {
+    if (!quietAtStart || scrollActionCount != actionCountAtStart) {
+      return;
+    }
+    long now = SystemClock.uptimeMillis();
+    if (isPageQuietToLearn(now, lastScrollEventUptime)) {
+      learnPage(
+          list,
+          Math.abs(scrollDeltaSumY - startDeltaSum),
+          /* quietAtStart= */ true,
+          scrollActionCount != actionCountAtStart);
+      return;
+    }
+    if (now - scrollStartUptime >= SHOW_MAX_WAIT_MS) {
+      return;
+    }
+    earlyScrollCheckHandler.postDelayed(
+        () ->
+            scheduleLearnPageWhenQuiet(
+                list, startDeltaSum, quietAtStart, actionCountAtStart, scrollStartUptime),
+        SHOW_CHECK_MS);
   }
 
   /**

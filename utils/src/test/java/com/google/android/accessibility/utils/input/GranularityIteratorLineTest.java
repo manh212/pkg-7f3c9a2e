@@ -118,4 +118,25 @@ public class GranularityIteratorLineTest {
     assertNull(iterator.preceding(0));
     assertNull(iterator.following(text.length()));
   }
+
+  @Test
+  public void logicalLineIteratorSplitsStrictlyOnExplicitNewlines() {
+    String text =
+        "1. Rất nên khôi phục ngay (4 lệnh đang là cử chỉ mặc định nhưng bị ẩn)\n"
+            + "Đọc giờ hiện tại (READ_CURRENT_TIME)\n"
+            + "Tắt Meridian: Tắt nhanh trình đọc màn hình bằng cử chỉ.";
+    TextSegmentIterator iterator =
+        GranularityIterator.getLogicalLineIterator(LineIteratorMode.EXCLUDE_NEWLINE, text);
+
+    List<String> forward = collectForward(iterator, text);
+    List<String> backward = collectBackward(iterator, text);
+
+    assertEquals(
+        List.of(
+            "1. Rất nên khôi phục ngay (4 lệnh đang là cử chỉ mặc định nhưng bị ẩn)",
+            "Đọc giờ hiện tại (READ_CURRENT_TIME)",
+            "Tắt Meridian: Tắt nhanh trình đọc màn hình bằng cử chỉ."),
+        forward);
+    assertEquals(forward, backward);
+  }
 }

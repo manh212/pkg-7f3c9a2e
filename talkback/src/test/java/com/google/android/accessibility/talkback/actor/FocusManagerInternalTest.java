@@ -415,4 +415,33 @@ public class FocusManagerInternalTest {
         focusManager.shouldSuppressInputFocusSyncForUserIntent(
             AccessibilityNodeInfoCompat.wrap(otherWinInfo), t0 + 100L));
   }
+
+  @Test
+  public void shouldSuppressPostScrollFallbackFocus_protectsListFromUnrelatedEditTextJump() {
+    // After a scroll on the current screen, do not jump to an unrelated EditText (SYNCED_INPUT_FOCUS),
+    // requested initial node, or first focusable node.
+    assertTrue(
+        FocusManagerInternal.shouldSuppressPostScrollFallbackFocus(
+            FocusActionInfo.SYNCED_INPUT_FOCUS, true, true));
+    assertTrue(
+        FocusManagerInternal.shouldSuppressPostScrollFallbackFocus(
+            FocusActionInfo.REQUESTED_INITIAL_NODE, true, true));
+    assertTrue(
+        FocusManagerInternal.shouldSuppressPostScrollFallbackFocus(
+            FocusActionInfo.FIRST_FOCUSABLE_NODE, true, true));
+
+    // Restoring the exact last focused node must still be allowed even right after a scroll.
+    assertFalse(
+        FocusManagerInternal.shouldSuppressPostScrollFallbackFocus(
+            FocusActionInfo.RESTORED_LAST_FOCUS, true, true));
+
+    // On a new screen (not yet focused since screen change) or without a recent scroll, normal
+    // fallback focus restoration must still work.
+    assertFalse(
+        FocusManagerInternal.shouldSuppressPostScrollFallbackFocus(
+            FocusActionInfo.SYNCED_INPUT_FOCUS, false, true));
+    assertFalse(
+        FocusManagerInternal.shouldSuppressPostScrollFallbackFocus(
+            FocusActionInfo.SYNCED_INPUT_FOCUS, true, false));
+  }
 }
