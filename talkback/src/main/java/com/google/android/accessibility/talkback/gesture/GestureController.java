@@ -1019,6 +1019,8 @@ public class GestureController {
       NotificationReader.pauseResumeStopwatch();
     } else if (action.equals(service.getString(R.string.shortcut_value_speak_stopwatch_elapsed))) {
       NotificationReader.speakStopwatchElapsed();
+    } else if (action.equals(service.getString(R.string.shortcut_value_add_countdown_alarm))) {
+      CountdownAlarmDialogs.showAdd(service, speaker, eventId);
     } else if (action.equals(service.getString(R.string.shortcut_value_show_countdown_alarms))) {
       CountdownAlarmDialogs.showRunning(service, speaker, eventId);
     } else if (action.equals(service.getString(R.string.shortcut_value_rewind))) {

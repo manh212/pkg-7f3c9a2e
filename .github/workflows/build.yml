@@ -260,6 +260,7 @@ jobs:
     outputs:
       vps_ready: ${{ steps.vps.outputs.ready }}
       apk_artifact_id: ${{ steps.apk_artifact.outputs.artifact-id }}
+      beta_apk_artifact_id: ${{ steps.beta_apk_artifact.outputs.artifact-id }}
     steps:
       # The full history gives the build number (commits since buildNumberBase in version.gradle) and the release notes.
       - uses: actions/checkout@v7
@@ -611,23 +612,13 @@ jobs:
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v7
+        id: beta_apk_artifact
         if: github.ref == 'refs/heads/beta' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         with:
           name: Meridian-Beta-APK
           path: build/outputs/meridian-apks/meridian-phone-debug.apk
           retention-days: 7
           if-no-files-found: error
-
-      - name: Publish beta APK to developer channel on VPS
-        if: github.ref == 'refs/heads/beta' && steps.vps.outputs.ready == 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-        continue-on-error: true
-        run: |
-          set -euo pipefail
-          apk="build/outputs/meridian-apks/meridian-phone-debug.apk"
-          aapt=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -n 1)
-          version=$("$aapt" dump badging "$apk" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
-          host_api=$(python3 -c 'import re; from pathlib import Path; print(re.search(r"HOST_API_VERSION = (\d+)", Path("talkback/src/main/java/com/google/android/accessibility/talkback/appstore/PluginManager.kt").read_text()).group(1))')
-          python3 scripts/vps_ci.py host-beta "$apk" "$version" "$host_api"
 
       - name: Encrypt R8 mapping for offline crash analysis
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.R8_MAPPING_PUBLIC_KEY_B64 != ''
@@ -932,3 +923,29 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PUBLISHED_ARTIFACT_ID: ${{ needs.build.outputs.apk_artifact_id }}
         run: python3 scripts/purge_public_installers.py published
+
+  publish-vps-beta:
+    needs: [build, tests]
+    if: always() && github.ref == 'refs/heads/beta' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && needs.build.outputs.vps_ready == 'true' && needs.build.result == 'success' && (needs.tests.result == 'success' || needs.tests.result == 'skipped')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.build.outputs.beta_apk_artifact_id }}
+          path: beta-apk
+      - name: Publish beta APK to developer channel on VPS
+        run: |
+          set -euo pipefail
+          apk=$(find beta-apk -name meridian-phone-debug.apk -print -quit)
+          test -n "$apk"
+          aapt=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -n 1)
+          version=$("$aapt" dump badging "$apk" | sed -n "s/.*versionCode='\\([0-9]*\\)'.*/\\1/p")
+          [[ "$version" =~ ^[0-9]+$ ]]
+          host_api=$(python3 -c 'import re; from pathlib import Path; print(re.search(r"HOST_API_VERSION = (\d+)", Path("talkback/src/main/java/com/google/android/accessibility/talkback/appstore/PluginManager.kt").read_text()).group(1))')
+          python3 scripts/vps_ci.py host-beta "$apk" "$version" "$host_api"
