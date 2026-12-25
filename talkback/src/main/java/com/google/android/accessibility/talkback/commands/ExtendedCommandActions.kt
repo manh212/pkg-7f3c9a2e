@@ -28,6 +28,7 @@ import com.google.android.accessibility.talkback.preference.base.AssistantsGroup
 import com.google.android.accessibility.talkback.recognition.ScreenAssistant
 import com.google.android.accessibility.talkback.taskassistant.TaskAssistantFragment
 import com.google.android.accessibility.talkback.notificationlist.NotificationListActivity
+import com.google.android.accessibility.talkback.notifications.NotificationHistoryFragment
 import com.google.android.accessibility.talkback.preference.TalkBackPreferencesActivity
 import com.google.android.accessibility.talkback.preference.TalkBackPreferencesActivity.TalkBackSubSettings
 import com.google.android.accessibility.talkback.quicksettings.QuickControl
@@ -55,6 +56,7 @@ object ExtendedCommandActions {
   const val PREFIX_LIVE_RECOGNITION_MODE = "EXTENDED_LIVE_RECOGNITION_MODE:"
   const val ACTION_TOGGLE_DIRECT_TOUCH = "EXTENDED_TOGGLE_DIRECT_TOUCH"
   const val ACTION_OPEN_NOTIFICATION_LIST = "EXTENDED_OPEN_NOTIFICATION_LIST"
+  const val ACTION_OPEN_NOTIFICATION_HISTORY = "EXTENDED_OPEN_NOTIFICATION_HISTORY"
   const val ACTION_TOGGLE_BACK_TAP = "EXTENDED_TOGGLE_BACK_TAP"
   const val ACTION_MANUAL_TRANSLATION = "EXTENDED_MANUAL_TRANSLATION"
 
@@ -145,6 +147,7 @@ object ExtendedCommandActions {
     when (action) {
       ACTION_TOGGLE_DIRECT_TOUCH -> return context.getString(R.string.command_toggle_direct_touch)
       ACTION_OPEN_NOTIFICATION_LIST -> return context.getString(R.string.command_open_notification_list)
+      ACTION_OPEN_NOTIFICATION_HISTORY -> return context.getString(R.string.command_open_notification_history)
       ACTION_TOGGLE_BACK_TAP -> return context.getString(R.string.command_toggle_back_tap)
       ACTION_MANUAL_TRANSLATION -> return context.getString(R.string.command_manual_translation)
     }
@@ -248,6 +251,14 @@ object ExtendedCommandActions {
       }
       ACTION_MANUAL_TRANSLATION -> {
         launchActivity(context, Intent(context, ManualTranslationActivity::class.java))
+        return true
+      }
+      ACTION_OPEN_NOTIFICATION_HISTORY -> {
+        val intent =
+          Intent(context, TalkBackSubSettings::class.java).apply {
+            putExtra(PreferencesActivity.FRAGMENT_NAME, NotificationHistoryFragment::class.java.name)
+          }
+        launchActivity(context, intent)
         return true
       }
       ACTION_TOGGLE_BACK_TAP -> {

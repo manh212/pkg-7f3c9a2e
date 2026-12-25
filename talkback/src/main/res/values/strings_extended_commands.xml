@@ -41,6 +41,7 @@
 
   <string translatable="false" name="command_toggle_direct_touch">Bật/tắt Chạm trực tiếp</string>
   <string translatable="false" name="command_open_notification_list">Mở Danh sách thông báo</string>
+  <string translatable="false" name="command_open_notification_history">Mở Lịch sử thông báo</string>
   <string translatable="false" name="command_toggle_back_tap">Bật/tắt Gõ mặt lưng</string>
   <string translatable="false" name="command_manual_translation">Nhập và dịch thủ công</string>
   <string translatable="false" name="pref_back_tap_enabled_title">Bật Gõ mặt lưng</string>

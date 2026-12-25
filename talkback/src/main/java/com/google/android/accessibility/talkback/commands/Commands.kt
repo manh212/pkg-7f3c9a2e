@@ -886,6 +886,8 @@ object Commands {
         gesture(R.string.shortcut_value_home, R.string.shortcut_home, Key.HOME)
         gesture(R.string.shortcut_value_back, R.string.shortcut_back, Key.BACK)
         gesture(R.string.shortcut_value_overview, R.string.shortcut_overview, Key.RECENT_APPS)
+        gesture(R.string.edge_gesture_value_previous_recent, R.string.edge_gesture_previous_recent)
+        gesture(R.string.edge_gesture_value_next_recent, R.string.edge_gesture_next_recent)
         gesture(R.string.shortcut_value_answer_call, R.string.shortcut_answer_call)
         val api28 = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
         gesture(R.string.shortcut_value_end_call, R.string.shortcut_end_call, available = api28)
@@ -957,6 +959,13 @@ object Commands {
           Command(
             ExtendedCommandActions.ACTION_OPEN_NOTIFICATION_LIST,
             context.getString(R.string.command_open_notification_list),
+            keyboardAction = null,
+          )
+        )
+        commands.add(
+          Command(
+            ExtendedCommandActions.ACTION_OPEN_NOTIFICATION_HISTORY,
+            context.getString(R.string.command_open_notification_history),
             keyboardAction = null,
           )
         )
@@ -1036,6 +1045,7 @@ object Commands {
         menuAction("labeling_breakout_add_label")
         gesture(R.string.shortcut_value_add_content_blacklist, R.string.shortcut_add_content_blacklist)
         gesture(R.string.shortcut_value_edit_dictionary, R.string.shortcut_edit_dictionary)
+        gesture(R.string.shortcut_value_turn_off_sandfly, R.string.turn_off_talkback)
         menuAction("talkback_settings", Key.OPEN_TALKBACK_SETTINGS)
         keyboard(
           Key.SHOW_LEARN_MODE_PAGE,

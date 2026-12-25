@@ -253,6 +253,7 @@ import com.google.android.accessibility.talkback.volume.VolumeKeyVolume;
 import com.google.android.accessibility.talkback.notifications.NotificationSettings;
 import com.google.android.accessibility.talkback.speechdictionary.SpeechDictionary;
 import com.google.android.accessibility.talkback.gesture.AppGestures;
+import com.google.android.accessibility.talkback.gesture.RecentAppSwitcher;
 import com.google.android.accessibility.talkback.gesture.GestureProfiles;
 import com.google.android.accessibility.talkback.dictation.SandflyDictation;
 import com.google.android.accessibility.talkback.focusmanagement.record.FocusActionInfo;
@@ -859,6 +860,7 @@ public class TalkBackService extends AccessibilityServiceCompat
   /** The app of the last window that came up, for the turn-off log. */
   private @Nullable CharSequence lastWindowPackage;
   private @Nullable CharSequence lastAppWindowPackage;
+  private final RecentAppSwitcher recentAppSwitcher = new RecentAppSwitcher(this);
 
   private volatile boolean latencyExtrasEnabled = true;
   private BackgroundEventGate backgroundEventGate;
@@ -1177,6 +1179,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     cancelNavigationProbe();
     AccessibilityBindingDiagnostics.onServiceDestroy();
     LyricsSessionHost.clear();
+    recentAppSwitcher.close();
     PluginManager.evictProtectedLoaders();
     unregisterBatteryStateReceiver();
     PerformanceHintHelper.close();
@@ -1462,6 +1465,7 @@ public class TalkBackService extends AccessibilityServiceCompat
       gestureController.onRawAccessibilityEvent(event);
     }
     if (isServiceActive() && !PauseController.isPaused() && !yieldingToOtherScreenReader) {
+      recentAppSwitcher.onAccessibilityEvent(event);
     }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
         && event.getEventType() == AccessibilityEvent.TYPE_WINDOWS_CHANGED
@@ -3029,6 +3033,9 @@ public class TalkBackService extends AccessibilityServiceCompat
     return feedbackController;
   }
 
+  public RecentAppSwitcher getRecentAppSwitcher() {
+    return recentAppSwitcher;
+  }
 
   public VoiceActionMonitor getVoiceActionMonitor() {
     if (voiceActionMonitor == null) {
