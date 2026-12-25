@@ -63,6 +63,7 @@ internal object LegacyFloatingKeyMigration {
     "home" to R.string.shortcut_value_home,
     "back" to R.string.shortcut_value_back,
     "recents" to R.string.shortcut_value_overview,
+    "last_app" to R.string.edge_gesture_value_previous_recent,
     "quick_settings" to R.string.shortcut_value_system_quick_settings,
     "screenshot" to R.string.shortcut_value_take_screenshot,
     "media_play_pause" to R.string.shortcut_value_media_control,

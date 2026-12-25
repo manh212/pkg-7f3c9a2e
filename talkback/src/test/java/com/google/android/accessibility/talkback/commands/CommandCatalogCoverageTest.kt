@@ -48,6 +48,7 @@ class CommandCatalogCoverageTest {
       add(ExtendedCommandActions.ACTION_LIVE_RECOGNITION_OPEN)
       add(ExtendedCommandActions.ACTION_TOGGLE_DIRECT_TOUCH)
       add(ExtendedCommandActions.ACTION_OPEN_NOTIFICATION_LIST)
+      add(ExtendedCommandActions.ACTION_OPEN_NOTIFICATION_HISTORY)
       add(ExtendedCommandActions.ACTION_TOGGLE_BACK_TAP)
       add(ExtendedCommandActions.ACTION_MANUAL_TRANSLATION)
       remove(context.getString(R.string.shortcut_value_unassigned))

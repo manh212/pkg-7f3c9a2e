@@ -12,6 +12,8 @@ class EdgeGestureActions(private val service: TalkBackService) {
   enum class Action(val value: Int, val title: Int) {
     PREVIOUS_SENTENCE(R.string.edge_gesture_value_previous_sentence, R.string.edge_gesture_previous_sentence),
     NEXT_SENTENCE(R.string.edge_gesture_value_next_sentence, R.string.edge_gesture_next_sentence),
+    PREVIOUS_RECENT(R.string.edge_gesture_value_previous_recent, R.string.edge_gesture_previous_recent),
+    NEXT_RECENT(R.string.edge_gesture_value_next_recent, R.string.edge_gesture_next_recent),
   }
 
   private data class FocusedText(val window: Int, val node: Int, val text: String, val caret: Int)
@@ -39,6 +41,7 @@ class EdgeGestureActions(private val service: TalkBackService) {
     return cursor.source.text.substring(piece.coreStart, piece.coreEnd)
   }
 
+  fun stepRecent(): Boolean = service.recentAppSwitcher.switchToPrevious()
 
   companion object {
     @JvmStatic
@@ -63,6 +66,7 @@ class EdgeGestureActions(private val service: TalkBackService) {
     fun isAvailable(service: TalkBackService, action: String): Boolean =
       when (find(service, action)) {
         Action.PREVIOUS_SENTENCE, Action.NEXT_SENTENCE -> focusedText(service) != null
+        Action.PREVIOUS_RECENT, Action.NEXT_RECENT -> service.recentAppSwitcher.isAvailable()
         null -> true
       }
 

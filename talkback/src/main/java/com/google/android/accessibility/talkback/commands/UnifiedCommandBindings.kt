@@ -162,6 +162,11 @@ object UnifiedCommandBindings {
         R.bool.pref_show_context_menu_pause_backtalk_default,
       ),
       BuiltinMenuMapping(
+        R.string.shortcut_value_turn_off_sandfly,
+        R.string.pref_show_context_menu_turn_off_setting_key,
+        R.bool.pref_show_context_menu_turn_off_default,
+      ),
+      BuiltinMenuMapping(
         R.string.shortcut_value_inspect_item,
         R.string.pref_show_context_menu_inspect_item_setting_key,
         R.bool.pref_show_context_menu_inspect_item_default,
@@ -257,10 +262,6 @@ object UnifiedCommandBindings {
       // Duplicate, dead, or overly specific system/launcher commands
       add("SYSTEM_NOTIFICATIONS")
       add("SYSTEM_QUICK_SETTINGS")
-      add("COPY_MORE")
-      add("SPLIT_SCREEN")
-      add("EDIT_NODE_ALIAS")
-      add("TOGGLE_SCRIPTS")
       add(LauncherCommandActions.Action.SYSTEM_ACCESSIBILITY_SHORTCUT.value)
       add(LauncherCommandActions.Action.LATEST_ACTIVE_NOTIFICATION.value)
       add(LauncherCommandActions.Action.TOGGLE_RING_VIBRATE.value)
@@ -275,14 +276,10 @@ object UnifiedCommandBindings {
       add(LauncherCommandActions.Action.BLUETOOTH_SETTINGS.value)
       add("MENU_ACTION:recognize_screen_menu")
       add("MENU_ACTION:screen_recognition_app_menu")
-      add("ACTION_SETTING_ACTIVATE_CURRENT_ACTION")
-      add("READ_CURRENT_TIME")
       add("NEXT_GRANULARITY")
       add("PREVIOUS_GRANULARITY")
       add("EDGE_GESTURE_PREVIOUS_SENTENCE")
       add("EDGE_GESTURE_NEXT_SENTENCE")
-      add("COPY_FOCUSED")
-      add("PAUSE_FEEDBACK")
       add("CHECK_SPELLING_ALL")
       add("WRITE_READING_CONTROL")
       add("WRITE_APP_NAME")
