@@ -9,6 +9,7 @@ import java.util.zip.ZipInputStream
 
 object BuiltInSoundThemes {
   const val DEFAULT = "titan-tinh-xao"
+  private const val DEFAULT_ASSET_VERSION = "2"
   val ids = listOf(DEFAULT, "suong-mai-anh-sang", "anh-mai-moc", "ngoc-bich-pha-le", SoundThemes.BACKTALK)
 
   fun contains(id: String): Boolean = id in ids
@@ -38,7 +39,11 @@ object BuiltInSoundThemes {
     val storage = ContextCompat.createDeviceProtectedStorageContext(context) ?: context
     val root = File(storage.filesDir, "sound_theme_defaults/1").apply { mkdirs() }
     val target = File(root, id)
-    if (File(target, ".ready").isFile) return target
+    val expectedMarker = if (id == DEFAULT) DEFAULT_ASSET_VERSION else "1"
+    val ready = File(target, ".ready")
+    if (ready.isFile && runCatching { ready.readText().trim() }.getOrNull() == expectedMarker) {
+      return target
+    }
     val staging = File(root, ".${id}-${UUID.randomUUID()}").apply { mkdirs() }
     try {
       val stream = if (id == DEFAULT) {
@@ -81,7 +86,7 @@ object BuiltInSoundThemes {
         }
       }
       check(File(staging, SoundThemeManifest.FILE_NAME).isFile)
-      File(staging, ".ready").writeText("1")
+      File(staging, ".ready").writeText(expectedMarker)
       if (target.exists()) target.deleteRecursively()
       if (!staging.renameTo(target)) throw IOException("Cannot install bundled theme $id")
       return target

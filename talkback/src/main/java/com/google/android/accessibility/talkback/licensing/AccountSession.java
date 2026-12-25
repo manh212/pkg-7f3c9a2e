@@ -294,6 +294,12 @@ public final class AccountSession {
     }
   }
 
+  public static String currentUsername(Context context) {
+    if (context == null) return "";
+    String name = username(context);
+    return name == null ? "" : name.trim();
+  }
+
   static boolean active() { return bearer != null && SystemClock.elapsedRealtime() < deadline; }
   static boolean hasValidLicense(Context context) {
     return evaluateLease(context, null, null);
@@ -592,6 +598,7 @@ public final class AccountSession {
     long highWater = prefs(app).getLong(KEY_HIGH_WATER_WALL, 0L);
     writeSyncSnapshot(app, "", "", "none", false, 0L, null, -1L, -1L, -1, highWater);
     PluginLicenseVault.onVerifiedLicenseState(app, false);
+    com.google.android.accessibility.talkback.update.Updater.clearDeveloperAccess(app);
   }
 
   static void submit(Context context, String action, String name, String password, Consumer<String> callback) {
@@ -651,6 +658,9 @@ public final class AccountSession {
         if (!refresh) editor.putString("device", assigned).putString("username", name);
         if (!editor.commit())
           throw new IOException("Không lưu được thiết bị.");
+        if (!refresh) {
+          com.google.android.accessibility.talkback.update.Updater.clearDeveloperAccess(app);
+        }
         boolean isActive = "active".equals(reply.getString("state"));
         if (isActive) {
           String token = reply.getString("access_token");

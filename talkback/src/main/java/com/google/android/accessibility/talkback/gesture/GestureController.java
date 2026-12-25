@@ -435,10 +435,6 @@ public class GestureController {
         || action.equals(service.getString(R.string.shortcut_value_scroll_left))
         || action.equals(service.getString(R.string.shortcut_value_scroll_right));
     if (scroll) service.playScrollCue(eventId);
-    boolean click = action.equals(service.getString(R.string.shortcut_value_perform_click_action))
-        || action.equals(service.getString(R.string.shortcut_value_action_setting_activate_current_action))
-        || action.equals(service.getString(R.string.shortcut_value_perform_double_click_action));
-    if (click) service.playClickCue(eventId);
     boolean longClick = action.equals(service.getString(R.string.shortcut_value_perform_long_click_action));
     if (longClick) service.playLongClickCue(eventId);
     if (eventId != null && eventId.getEventType() == Performance.EVENT_TYPE_GESTURE

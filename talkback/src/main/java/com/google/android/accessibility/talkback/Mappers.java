@@ -64,7 +64,6 @@ import com.google.android.accessibility.utils.Performance.EventId;
 import com.google.android.accessibility.utils.SharedPreferencesUtils;
 import com.google.android.accessibility.utils.WebInterfaceUtils;
 import com.google.android.accessibility.utils.input.CursorGranularity;
-import com.google.android.accessibility.utils.output.FeedbackController;
 import com.google.android.accessibility.utils.output.FeedbackItem;
 import com.google.android.accessibility.utils.output.ScrollActionRecord;
 import com.google.android.accessibility.utils.output.SpeechCacheManager.LoadSpeechResultNotifier;
@@ -328,28 +327,7 @@ public final class Mappers {
                 .build());
       }
     } else if (interpretation instanceof Interpretation.Scroll) {
-      if (variables.isMediaPlayerAutoScroll(depth)
-          || !variables.isFromScrollable(depth)
-          || variables.isManualScroll(depth)) {
-        // ScrollTicks sounds the user's own scrolls, once for each item.
-        return null;
-      }
-      float rate = (float) Math.pow(2.0f, (variables.scrollPercent(depth) / 50.0f) - 1);
-      float volume = rate;
-      long minSeparationMillisec = FeedbackController.NO_SEPARATION;
-      Feedback feedback =
-          Feedback.create(
-              eventId,
-              Feedback.part()
-                  .setSound(
-                      Feedback.Sound.create(
-                          R.raw.scroll_tone,
-                          rate,
-                          volume,
-                          /* ignoreVolumeAdjustment= */ false,
-                          minSeparationMillisec))
-                  .build());
-      return feedback;
+      return null;
     } else if (interpretation instanceof Interpretation.NonmodalAlertChange) {
       Interpretation.NonmodalAlertChange nonmodalAlertInterpretation =
           (Interpretation.NonmodalAlertChange) interpretation;

@@ -158,7 +158,6 @@ import com.google.android.accessibility.talkback.compositor.PreparedFocusSpeech;
 import com.google.android.accessibility.talkback.compositor.ProgressBarAnnouncer;
 import com.google.android.accessibility.talkback.compositor.UsageHintMode;
 import com.google.android.accessibility.talkback.compositor.roledescription.RoleDescriptionExtractor.DescriptionOrder;
-import com.google.android.accessibility.talkback.compositor.rule.EventTypeViewClickedFeedbackRule;
 import com.google.android.accessibility.talkback.compositor.rule.EventTypeViewLongClickedFeedbackRule;
 import com.google.android.accessibility.talkback.contextmenu.ListMenuManager;
 import com.google.android.accessibility.talkback.controller.TelevisionNavigationController;
@@ -3001,15 +3000,6 @@ public class TalkBackService extends AccessibilityServiceCompat
       return;
     }
     feedbackController.playAuditoryWithoutHaptic(R.raw.scroll_tone, 1.0f, 1.0f, eventId);
-  }
-
-  public void playClickCue(@Nullable EventId eventId) {
-    if (feedbackController == null || !feedbackController.navigationFeedbackEnabled()) {
-      return;
-    }
-    EventTypeViewClickedFeedbackRule.markImmediateClickCue(SystemClock.uptimeMillis());
-    feedbackController.playAuditory(R.raw.tick, eventId);
-    feedbackController.playHaptic(R.array.view_clicked_pattern, eventId);
   }
 
   public void playLongClickCue(@Nullable EventId eventId) {

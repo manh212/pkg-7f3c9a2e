@@ -184,6 +184,17 @@ object Updater {
   }
 
   private const val PREF_VERIFIED_DEVELOPER = "meridian_verified_developer"
+  private const val PREF_VERIFIED_DEVELOPER_USER = "meridian_verified_developer_user"
+
+  @JvmStatic
+  fun clearDeveloperAccess(context: Context) {
+    SharedPreferencesUtils.getSharedPreferences(context)
+      .edit()
+      .remove(PREF_VERIFIED_DEVELOPER)
+      .remove(PREF_VERIFIED_DEVELOPER_USER)
+      .putBoolean(context.getString(R.string.pref_dev_builds_key), false)
+      .apply()
+  }
 
   /** Sets up the "Check for updates" preference in the updates settings screen. */
   @JvmStatic
@@ -208,8 +219,11 @@ object Updater {
     if (devPreference != null && ctx != null) {
       val cachedDev = isVerifiedDeveloper(ctx)
       devPreference.isVisible = cachedDev
-      if (!cachedDev && devPreference is androidx.preference.TwoStatePreference) {
-        devPreference.isChecked = false
+      if (!cachedDev) {
+        clearDeveloperAccess(ctx)
+        if (devPreference is androidx.preference.TwoStatePreference) {
+          devPreference.isChecked = false
+        }
       }
       executor.execute {
         val isDev = refreshVerifiedDeveloper(ctx)
@@ -225,8 +239,14 @@ object Updater {
     }
   }
 
-  private fun isVerifiedDeveloper(context: Context): Boolean =
-    SharedPreferencesUtils.getSharedPreferences(context).getBoolean(PREF_VERIFIED_DEVELOPER, false)
+  private fun isVerifiedDeveloper(context: Context): Boolean {
+    val user =
+      com.google.android.accessibility.talkback.licensing.AccountSession.currentUsername(context)
+    if (user.isEmpty()) return false
+    val prefs = SharedPreferencesUtils.getSharedPreferences(context)
+    return prefs.getBoolean(PREF_VERIFIED_DEVELOPER, false) &&
+      user.equals(prefs.getString(PREF_VERIFIED_DEVELOPER_USER, ""), ignoreCase = true)
+  }
 
   private fun isDevBuildsPrefRawEnabled(context: Context): Boolean =
     SharedPreferencesUtils.getBooleanPref(
@@ -237,22 +257,38 @@ object Updater {
     )
 
   private fun refreshVerifiedDeveloper(context: Context): Boolean {
+    val user =
+      com.google.android.accessibility.talkback.licensing.AccountSession.currentUsername(context)
+    if (user.isEmpty()) {
+      clearDeveloperAccess(context)
+      return false
+    }
     val prefs = SharedPreferencesUtils.getSharedPreferences(context)
     return try {
       val me =
         com.google.android.accessibility.talkback.licensing.ResellerPanelActivity.fetchMyRole(context)
+      val role = me?.optString("role", "") ?: ""
+      val meUser = me?.optString("username", "") ?: ""
       val isDev =
         me != null &&
-          (me.optBoolean("is_developer", false) ||
-            "developer".equals(me.optString("role", ""), ignoreCase = true))
-      val editor = prefs.edit().putBoolean(PREF_VERIFIED_DEVELOPER, isDev)
-      if (!isDev) {
-        editor.putBoolean(context.getString(R.string.pref_dev_builds_key), false)
+          "developer".equals(role, ignoreCase = true) &&
+          (meUser.isEmpty() || user.equals(meUser, ignoreCase = true))
+      if (isDev) {
+        prefs.edit()
+          .putBoolean(PREF_VERIFIED_DEVELOPER, true)
+          .putString(PREF_VERIFIED_DEVELOPER_USER, user)
+          .apply()
+      } else {
+        clearDeveloperAccess(context)
       }
-      editor.apply()
       isDev
     } catch (_: Throwable) {
-      isVerifiedDeveloper(context)
+      if (com.google.android.accessibility.talkback.licensing.AccountSession.currentUsername(context).isEmpty()) {
+        clearDeveloperAccess(context)
+        false
+      } else {
+        isVerifiedDeveloper(context)
+      }
     }
   }
 
@@ -270,7 +306,7 @@ object Updater {
     isVerifiedDeveloper(context) && isDevBuildsPrefRawEnabled(context)
 
   private fun checkAll(context: Context): AvailableUpdates {
-    if (isDevBuildsPrefRawEnabled(context)) {
+    if (isDevBuildsPrefRawEnabled(context) || isVerifiedDeveloper(context)) {
       refreshVerifiedDeveloper(context)
     }
     val appResult = runCatching { UpdateChecker.check(context) }

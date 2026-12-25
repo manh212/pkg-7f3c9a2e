@@ -62,15 +62,13 @@ public final class EventTypeViewClickedFeedbackRule {
         EVENT_TYPE_VIEW_CLICKED,
         (eventOptions) -> {
           // A key typed with a tap is only echoed, as typing works without a screen reader.
-          long nowMs = SystemClock.uptimeMillis();
           boolean tappedKey =
               AccessibilityNodeInfoUtils.isKeyboard(eventOptions.sourceNode)
-                  && globalVariables.takeTapToTypeClick(nowMs);
-          boolean skipCue = tappedKey || consumeImmediateClickCue(nowMs);
+                  && globalVariables.takeTapToTypeClick(SystemClock.uptimeMillis());
           return clickFeedback()
               .setTtsOutput(computeTtsOutput(eventOptions.sourceNode, context, globalVariables))
-              .setEarcon(skipCue ? -1 : CLICK_EARCON)
-              .setHaptic(skipCue ? -1 : CLICK_HAPTIC)
+              .setEarcon(tappedKey ? -1 : CLICK_EARCON)
+              .setHaptic(tappedKey ? -1 : CLICK_HAPTIC)
               .build();
         });
   }
@@ -78,22 +76,6 @@ public final class EventTypeViewClickedFeedbackRule {
   public static final int CLICK_EARCON = R.raw.tick;
 
   public static final int CLICK_HAPTIC = R.array.view_clicked_pattern;
-
-  private static final long IMMEDIATE_CUE_WINDOW_MS = 400L;
-  private static volatile long lastImmediateClickCueMs = -1L;
-
-  public static void markImmediateClickCue(long uptimeMs) {
-    lastImmediateClickCueMs = uptimeMs;
-  }
-
-  static boolean consumeImmediateClickCue(long uptimeMs) {
-    long marked = lastImmediateClickCueMs;
-    if (marked >= 0L && uptimeMs - marked < IMMEDIATE_CUE_WINDOW_MS) {
-      lastImmediateClickCueMs = -1L;
-      return true;
-    }
-    return false;
-  }
 
   public static EventFeedback.Builder clickFeedback() {
     return EventFeedback.builder()
