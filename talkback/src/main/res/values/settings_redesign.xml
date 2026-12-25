@@ -149,4 +149,49 @@
   <string name="title_pref_ai_offline_perf" translatable="false">Hiệu năng và tốc độ</string>
   <string name="title_pref_online_assistant" translatable="false">Trợ lý trực tuyến</string>
   <string name="title_pref_owner_private_chat" translatable="false">Nhắn tin với nhà phát triển</string>
+  <string name="backup_action_local_export" translatable="false">Sao lưu ra tệp</string>
+  <string name="backup_action_local_import" translatable="false">Khôi phục từ tệp</string>
+  <string name="backup_action_online_export" translatable="false">Sao lưu trực tuyến</string>
+  <string name="backup_action_online_import" translatable="false">Khôi phục trực tuyến</string>
+  <string name="backup_online_uploading" translatable="false">Đang sao lưu trực tuyến…</string>
+  <string name="backup_online_upload_done" translatable="false">Đã sao lưu trực tuyến %1$s (%2$s)</string>
+  <string name="backup_online_upload_failed" translatable="false">Không sao lưu trực tuyến được: %1$s</string>
+  <string name="backup_online_checking" translatable="false">Đang kiểm tra bản sao lưu trực tuyến…</string>
+  <string name="backup_online_downloading" translatable="false">Đang tải bản sao lưu trực tuyến…</string>
+  <string name="backup_online_restore_confirm_title" translatable="false">Khôi phục trực tuyến %1$s</string>
+  <string name="backup_online_restore_confirm_message" translatable="false">Bản sao lưu từ: %1$s
+Thời gian: %2$s
+Dung lượng: %3$s
+
+Bạn có muốn tải về và khôi phục không?</string>
+  <string name="backup_online_restore_confirm_from_all_message" translatable="false">Chưa có bản sao lưu riêng cho mục này. Sẽ trích xuất từ bản sao lưu toàn bộ.
+
+Thiết bị: %1$s
+Thời gian: %2$s
+Dung lượng: %3$s
+
+Bạn có muốn khôi phục không?</string>
+  <string name="backup_online_restore_action" translatable="false">Khôi phục ngay</string>
+  <string name="backup_online_restore_failed" translatable="false">Không khôi phục trực tuyến được: %1$s</string>
+  <string name="backup_online_device_unknown" translatable="false">Thiết bị không rõ</string>
+  <string name="backup_reinstall_bundle_title" translatable="false">Tải lại thành phần từ máy chủ?</string>
+  <string name="backup_reinstall_bundle_message" translatable="false">Bản sao lưu có %1$d thành phần từ máy chủ chưa có trên máy này:
+%2$s
+
+Bạn có muốn tự động tải và cài đặt ngay không?</string>
+  <string name="backup_reinstall_bundle_progress" translatable="false">Đang tải %1$d/%2$d: %3$s</string>
+  <string name="backup_reinstall_bundle_done" translatable="false">Đã tải và cài xong %1$d/%2$d thành phần từ máy chủ</string>
+  <string name="backup_reinstall_bundle_retry_title" translatable="false">Một số thành phần chưa tải được</string>
+  <string name="backup_reinstall_bundle_retry_message" translatable="false">Đã cài %1$d/%2$d thành phần. Còn %3$d mục bị lỗi:
+%4$s
+
+Bạn có muốn thử tải lại các mục lỗi không?</string>
+  <string name="backup_reinstall_bundle_retry_yes" translatable="false">Thử lại</string>
+  <string name="backup_reinstall_local_models_title" translatable="false">Tải lại mô hình AI ngoại tuyến?</string>
+  <string name="backup_reinstall_local_models_message" translatable="false">Bản sao lưu có %1$d mô hình AI ngoại tuyến dung lượng lớn chưa tải trên máy này:
+%2$s
+
+Bạn có muốn tải lại ngay không? Nên dùng Wi-Fi.</string>
+  <string name="backup_reinstall_local_models_yes" translatable="false">Tải ngay</string>
+  <string name="backup_reinstall_local_models_started" translatable="false">Đã bắt đầu tải %1$d mô hình AI ngoại tuyến trong nền</string>
 </resources>

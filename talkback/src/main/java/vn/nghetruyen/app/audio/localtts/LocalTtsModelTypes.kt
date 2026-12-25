@@ -303,6 +303,68 @@ internal object ClonedVoiceStore {
         AtomicFile(target).delete()
     }
 
+    fun backupJson(context: Context, expectedRevision: String = UPSTREAM_REVISION): String =
+        synchronized(monitor) {
+            val array = JSONArray()
+            directory(context).listFiles().orEmpty()
+                .filter { it.extension == "json" && isCustom(it.nameWithoutExtension) }
+                .sortedBy { it.name }
+                .forEach { f ->
+                    val obj = profile(context, f.nameWithoutExtension, expectedRevision)
+                    if (obj != null && obj.optBoolean("saved")) {
+                        array.put(JSONObject(obj.toString()))
+                    }
+                }
+            array.toString()
+        }
+
+    fun restoreBackup(
+        context: Context,
+        json: String,
+        merge: Boolean = false,
+        expectedRevision: String = UPSTREAM_REVISION,
+    ): Boolean = synchronized(monitor) {
+        val array = try {
+            JSONArray(json)
+        } catch (_: Exception) {
+            return@synchronized false
+        }
+        val parsed = LinkedHashMap<String, JSONObject>()
+        for (i in 0 until array.length()) {
+            val obj = array.optJSONObject(i) ?: return@synchronized false
+            val id = obj.optString("id", "")
+            val name = obj.optString("name", "").trim()
+            val format = obj.optString("format", "")
+            val revision = obj.optString("revision", "")
+            val speaker = obj.optJSONArray("speaker_emb")
+            val codes = obj.optJSONArray("codes")
+            if (!isCustom(id) || name.isEmpty() || format != PROFILE_FORMAT ||
+                revision != expectedRevision || speaker == null || speaker.length() == 0 ||
+                codes == null || codes.length() == 0
+            ) {
+                return@synchronized false
+            }
+            val copy = JSONObject(obj.toString())
+            copy.put("name", name)
+            copy.put("saved", true)
+            parsed[id] = copy
+        }
+        if (!merge) {
+            directory(context).listFiles().orEmpty()
+                .filter { it.extension == "json" && isCustom(it.nameWithoutExtension) }
+                .forEach { f ->
+                    val existing = profile(context, f.nameWithoutExtension, expectedRevision)
+                    if (existing?.optBoolean("saved") == true && f.nameWithoutExtension !in parsed) {
+                        remove(context, f.nameWithoutExtension)
+                    }
+                }
+        }
+        for ((id, obj) in parsed) {
+            write(context, id, obj)
+        }
+        true
+    }
+
     fun cleanStaleDrafts(context: Context) = synchronized(monitor) {
         val now = System.currentTimeMillis()
         directory(context).listFiles().orEmpty()

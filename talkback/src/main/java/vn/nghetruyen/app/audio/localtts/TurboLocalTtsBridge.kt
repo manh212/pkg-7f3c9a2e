@@ -108,6 +108,12 @@ object TurboLocalTtsBridge {
         ClonedVoiceStore.discardDraft(context, draftId)
     }
 
+    fun backupClonedVoicesJson(context: Context): String =
+        ClonedVoiceStore.backupJson(context)
+
+    fun restoreClonedVoicesJson(context: Context, json: String, merge: Boolean = false): Boolean =
+        ClonedVoiceStore.restoreBackup(context, json, merge = merge)
+
     fun cleanStaleDrafts(context: Context) {
         ClonedVoiceStore.cleanStaleDrafts(context)
     }

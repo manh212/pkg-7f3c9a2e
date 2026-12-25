@@ -79,6 +79,58 @@ public final class ServerAssetVault {
 
   private static volatile boolean openCvLoaded = false;
 
+  public static String featureForCategory(String category) {
+    if (category == null) return "";
+    switch (category) {
+      case "sound_themes":
+        return "sound_themes";
+      case "brir":
+        return "spatial_brir";
+      case "aitts":
+      case "assistant_voice":
+        return "aitts_voice";
+      case "models":
+        return "assistant";
+      case "native_libs":
+        return "ocr";
+      default:
+        return "";
+    }
+  }
+
+  public static java.util.List<String[]> listCachedPacks(Context context) {
+    java.util.List<String[]> result = new java.util.ArrayList<>();
+    if (context == null) return result;
+    Context app = context.getApplicationContext();
+    Context target = app != null ? app : context;
+    if (!UserManagerCompat.isUserUnlocked(target)) return result;
+    try {
+      File root = new File(target.getNoBackupFilesDir(), DIR_NAME);
+      File[] categories = root.listFiles();
+      if (categories == null) return result;
+      Arrays.sort(categories, (a, b) -> a.getName().compareTo(b.getName()));
+      for (File catDir : categories) {
+        if (!catDir.isDirectory()) continue;
+        String category = catDir.getName();
+        if (featureForCategory(category).isEmpty()) continue;
+        File[] files = catDir.listFiles();
+        if (files == null) continue;
+        Arrays.sort(files, (a, b) -> a.getName().compareTo(b.getName()));
+        for (File f : files) {
+          if (!f.isFile() || f.length() <= GCM_IV_LEN) continue;
+          String name = f.getName();
+          if (!name.endsWith(".menc")) continue;
+          String fileName = name.substring(0, name.length() - 5);
+          if (!fileName.isEmpty()) {
+            result.add(new String[] {category, fileName});
+          }
+        }
+      }
+    } catch (IllegalStateException ignored) {
+    }
+    return result;
+  }
+
   /** Returns true if the encrypted asset is already present locally on device. */
   public static boolean isCached(Context context, String category, String fileName) {
     if (context == null) return false;

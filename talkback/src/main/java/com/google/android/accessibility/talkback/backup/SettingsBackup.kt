@@ -50,7 +50,21 @@ import com.google.android.accessibility.talkback.clipboard.FavoriteTexts
 import com.google.android.accessibility.talkback.compositor.UsageHintMode
 import com.google.android.accessibility.talkback.labeling.CustomLabelsBackup
 import com.google.android.accessibility.talkback.migration.MigrationFiles
+import com.google.android.accessibility.talkback.actor.gemini.local.LocalModel
+import com.google.android.accessibility.talkback.actor.gemini.local.LocalModelManager
+import com.google.android.accessibility.talkback.aitts.AiVoiceModels
+import com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceModels
+import com.google.android.accessibility.talkback.commands.UnifiedCommandBindings
+import com.google.android.accessibility.talkback.gesture.CustomMenus
+import com.google.android.accessibility.talkback.licensing.ServerAssetVault
+import com.google.android.accessibility.talkback.soundthemes.BuiltInSoundThemes
 import com.google.android.accessibility.talkback.soundthemes.SoundThemes
+import com.google.android.accessibility.utils.output.InternalAiTts
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlinx.coroutines.runBlocking
+import vn.nghetruyen.app.audio.localtts.TurboLocalTtsBridge
 import com.google.android.accessibility.talkback.texteditor.EditorDocuments
 import com.google.android.accessibility.talkback.timer.CountdownAlarm
 import com.google.android.accessibility.talkback.timer.TimerKeepAliveService
@@ -123,6 +137,9 @@ object SettingsBackup {
   private const val SMS_MESSAGES_KEY = "smsMessages"
   private const val PHONE_CALL_LOGS_KEY = "phoneCallLogs"
   private const val PHONE_CONTACTS_KEY = "phoneContacts"
+  private const val AI_CLONED_VOICES_KEY = "aiClonedVoices"
+  private const val SERVER_ASSETS_KEY = "serverAssets"
+  private const val LOCAL_MODELS_KEY = "localModels"
   private const val FILE_NAME = "meridian-settings.json"
   private const val PRIVATE_FILE_NAME = "meridian-settings-private.json"
   private const val INCLUDES_SECRETS_KEY = "includesSecrets"
@@ -324,11 +341,22 @@ object SettingsBackup {
     }
     allRow?.setOnPreferenceClickListener {
       val uiContext = fragment.requireContext()
-      A11yAlertDialogWrapper.materialDialogBuilder(uiContext, fragment.parentFragmentManager)
+      val actions = arrayOf(
+        uiContext.getString(R.string.backup_action_local_export),
+        uiContext.getString(R.string.backup_action_local_import),
+        uiContext.getString(R.string.backup_action_online_export),
+        uiContext.getString(R.string.backup_action_online_import),
+      )
+      androidx.appcompat.app.AlertDialog.Builder(uiContext)
         .setTitle(R.string.title_pref_backup_restore_all)
-        .setMessage(R.string.backup_restore_all_dialog_message)
-        .setPositiveButton(R.string.title_pref_backup_settings) { _, _ -> promptFullExport() }
-        .setNeutralButton(R.string.title_pref_restore_settings) { _, _ -> launchFullImport() }
+        .setItems(actions) { _, which ->
+          when (which) {
+            0 -> promptFullExport()
+            1 -> launchFullImport()
+            2 -> onlineBackupAll(fragment)
+            3 -> onlineRestoreAll(fragment)
+          }
+        }
         .setNegativeButton(android.R.string.cancel, null)
         .create()
         .show()
@@ -407,45 +435,7 @@ object SettingsBackup {
           toast(appContext, R.string.settings_import_failed)
           return@post
         }
-        val sections = inspectBackupSections(json)
-        if (sections.isEmpty()) {
-          toast(appContext, R.string.settings_import_failed)
-          return@post
-        }
-        if (!fragment.isAdded) {
-          executeSelectedRestore(
-            fragment,
-            appContext,
-            json,
-            sections.toSet(),
-            includeSecrets = false,
-            mergeListItems = false,
-          )
-          return@post
-        }
-        if (sections.size > 1) {
-          val uiContext = fragment.requireContext()
-          val labels = sections.map { uiContext.getString(it.titleRes) }.toTypedArray()
-          val checked = BooleanArray(sections.size) { true }
-          androidx.appcompat.app.AlertDialog.Builder(uiContext)
-            .setTitle(R.string.backup_select_sections_title)
-            .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
-              checked[which] = isChecked
-            }
-            .setPositiveButton(R.string.backup_select_sections_confirm) { _, _ ->
-              val chosen = sections.filterIndexed { index, _ -> checked[index] }.toSet()
-              if (chosen.isEmpty()) {
-                toast(appContext, R.string.backup_select_sections_empty)
-              } else {
-                promptMergeAndSecretsThenRestore(fragment, json, chosen)
-              }
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .create()
-            .show()
-        } else {
-          promptMergeAndSecretsThenRestore(fragment, json, sections.toSet())
-        }
+        promptFullRestoreFromJson(fragment, appContext, json)
       }
     }
   }
@@ -547,9 +537,16 @@ object SettingsBackup {
           LogUtils.e(TAG, "Failed to restore selected backup sections: %s", e)
           false
         }
-      val missingPlugins =
-        if (imported && BackupItem.INSTALLED_PLUGINS in selected) {
-          findMissingPluginsInBackup(appContext, json)
+      val includePlugins = BackupItem.INSTALLED_PLUGINS in selected
+      val missingServer =
+        if (imported) {
+          findMissingServerItemsInBackup(appContext, json, includePlugins = includePlugins)
+        } else {
+          emptyList()
+        }
+      val missingLocalModels =
+        if (imported && BackupItem.SETTINGS in selected) {
+          findMissingLocalModelsInBackup(appContext, json)
         } else {
           emptyList()
         }
@@ -558,11 +555,496 @@ object SettingsBackup {
           appContext,
           if (imported) R.string.settings_import_done else R.string.settings_import_failed,
         )
-        if (missingPlugins.isNotEmpty() && fragment.isAdded) {
-          promptReinstallMissingPlugins(fragment, missingPlugins, json)
+        if (imported && fragment.isAdded) {
+          promptPostRestoreDownloads(fragment, missingServer, missingLocalModels, json)
         }
       }
     }
+  }
+
+  private fun promptFullRestoreFromJson(
+    fragment: PreferenceFragmentCompat,
+    appContext: Context,
+    json: String,
+  ) {
+    val sections = inspectBackupSections(json)
+    if (sections.isEmpty()) {
+      toast(appContext, R.string.settings_import_failed)
+      return
+    }
+    if (!fragment.isAdded) {
+      executeSelectedRestore(
+        fragment,
+        appContext,
+        json,
+        sections.toSet(),
+        includeSecrets = false,
+        mergeListItems = false,
+      )
+      return
+    }
+    if (sections.size > 1) {
+      val uiContext = fragment.requireContext()
+      val labels = sections.map { uiContext.getString(it.titleRes) }.toTypedArray()
+      val checked = BooleanArray(sections.size) { true }
+      androidx.appcompat.app.AlertDialog.Builder(uiContext)
+        .setTitle(R.string.backup_select_sections_title)
+        .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
+          checked[which] = isChecked
+        }
+        .setPositiveButton(R.string.backup_select_sections_confirm) { _, _ ->
+          val chosen = sections.filterIndexed { index, _ -> checked[index] }.toSet()
+          if (chosen.isEmpty()) {
+            toast(appContext, R.string.backup_select_sections_empty)
+          } else {
+            promptMergeAndSecretsThenRestore(fragment, json, chosen)
+          }
+        }
+        .setNegativeButton(android.R.string.cancel, null)
+        .create()
+        .show()
+    } else {
+      promptMergeAndSecretsThenRestore(fragment, json, sections.toSet())
+    }
+  }
+
+  private fun onlineBackupAll(fragment: PreferenceFragmentCompat) {
+    if (!fragment.isAdded) return
+    val uiContext = fragment.requireContext()
+    A11yAlertDialogWrapper.materialDialogBuilder(uiContext, fragment.parentFragmentManager)
+      .setTitle(R.string.backup_include_secrets_title)
+      .setMessage(R.string.backup_include_secrets_message)
+      .setPositiveButton(R.string.backup_include_secrets_yes) { _, _ ->
+        uploadOnlineSlot(
+          fragment,
+          CloudBackupClient.SLOT_ALL,
+          uiContext.getString(R.string.title_pref_backup_restore_all),
+        ) { appContext -> export(appContext, includeSecrets = true) }
+      }
+      .setNeutralButton(R.string.backup_include_secrets_no) { _, _ ->
+        uploadOnlineSlot(
+          fragment,
+          CloudBackupClient.SLOT_ALL,
+          uiContext.getString(R.string.title_pref_backup_restore_all),
+        ) { appContext -> export(appContext, includeSecrets = false) }
+      }
+      .setNegativeButton(android.R.string.cancel, null)
+      .create()
+      .show()
+  }
+
+  internal fun onlineBackupItem(fragment: PreferenceFragmentCompat, item: BackupItem) {
+    if (!fragment.isAdded) return
+    val uiContext = fragment.requireContext()
+    val itemName = uiContext.getString(item.titleRes)
+    uploadOnlineSlot(fragment, CloudBackupClient.slotNameFor(item), itemName) { appContext ->
+      exportItem(appContext, item)
+    }
+  }
+
+  private fun uploadOnlineSlot(
+    fragment: PreferenceFragmentCompat,
+    slot: String,
+    displayName: String,
+    exportJson: (Context) -> String,
+  ) {
+    val appContext = fragment.requireContext().applicationContext
+    toast(appContext, R.string.backup_online_uploading)
+    ioExecutor.execute {
+      try {
+        val json = exportJson(appContext)
+        val meta = CloudBackupClient.upload(appContext, slot, json)
+        val sizeText = formatBackupSize(meta.sizeBytes)
+        mainHandler.post {
+          Toast.makeText(
+              appContext,
+              appContext.getString(R.string.backup_online_upload_done, displayName, sizeText),
+              Toast.LENGTH_LONG,
+            )
+            .show()
+        }
+      } catch (e: Throwable) {
+        LogUtils.e(TAG, "Online backup failed for slot %s: %s", slot, e)
+        val err = e.message?.takeIf { it.isNotBlank() } ?: "Lỗi kết nối máy chủ."
+        mainHandler.post {
+          Toast.makeText(
+              appContext,
+              appContext.getString(R.string.backup_online_upload_failed, err),
+              Toast.LENGTH_LONG,
+            )
+            .show()
+        }
+      }
+    }
+  }
+
+  private fun onlineRestoreAll(fragment: PreferenceFragmentCompat) {
+    val appContext = fragment.requireContext().applicationContext
+    val displayName = appContext.getString(R.string.title_pref_backup_restore_all)
+    toast(appContext, R.string.backup_online_checking)
+    ioExecutor.execute {
+      try {
+        val listing = CloudBackupClient.list(appContext)
+        val meta =
+          listing.findSlot(CloudBackupClient.SLOT_ALL)
+            ?: throw CloudBackupClient.NotFoundException("Chưa có bản sao lưu toàn bộ trực tuyến.")
+        mainHandler.post {
+          if (!fragment.isAdded) return@post
+          confirmOnlineRestoreMeta(fragment, displayName, meta, fromAllFallback = false) {
+            toast(appContext, R.string.backup_online_downloading)
+            ioExecutor.execute {
+              try {
+                val downloaded = CloudBackupClient.download(appContext, CloudBackupClient.SLOT_ALL)
+                mainHandler.post { promptFullRestoreFromJson(fragment, appContext, downloaded.json) }
+              } catch (e: Throwable) {
+                LogUtils.e(TAG, "Online restore download failed: %s", e)
+                val err = e.message?.takeIf { it.isNotBlank() } ?: "Lỗi kết nối máy chủ."
+                mainHandler.post {
+                  Toast.makeText(
+                      appContext,
+                      appContext.getString(R.string.backup_online_restore_failed, err),
+                      Toast.LENGTH_LONG,
+                    )
+                    .show()
+                }
+              }
+            }
+          }
+        }
+      } catch (e: Throwable) {
+        LogUtils.e(TAG, "Online restore check failed: %s", e)
+        val err = e.message?.takeIf { it.isNotBlank() } ?: "Lỗi kết nối máy chủ."
+        mainHandler.post {
+          Toast.makeText(
+              appContext,
+              appContext.getString(R.string.backup_online_restore_failed, err),
+              Toast.LENGTH_LONG,
+            )
+            .show()
+        }
+      }
+    }
+  }
+
+  internal fun onlineRestoreItem(
+    fragment: PreferenceFragmentCompat,
+    item: BackupItem,
+    merge: Boolean = false,
+  ) {
+    val appContext = fragment.requireContext().applicationContext
+    val itemName = appContext.getString(item.titleRes)
+    val slot = CloudBackupClient.slotNameFor(item)
+    toast(appContext, R.string.backup_online_checking)
+    ioExecutor.execute {
+      try {
+        val listing = CloudBackupClient.list(appContext)
+        val ownMeta = listing.findSlot(slot)
+        val fallbackMeta = if (ownMeta == null) listing.findSlot(CloudBackupClient.SLOT_ALL) else null
+        val targetMeta =
+          ownMeta
+            ?: fallbackMeta
+            ?: throw CloudBackupClient.NotFoundException("Chưa có bản sao lưu trực tuyến cho mục này.")
+        val fromAll = ownMeta == null
+        mainHandler.post {
+          if (!fragment.isAdded) return@post
+          confirmOnlineRestoreMeta(fragment, itemName, targetMeta, fromAllFallback = fromAll) {
+            toast(appContext, R.string.backup_online_downloading)
+            ioExecutor.execute {
+              try {
+                val downloaded = CloudBackupClient.download(appContext, targetMeta.slot)
+                val ok = importItem(appContext, downloaded.json, item, merge = merge)
+                val missingServer =
+                  if (ok && item == BackupItem.INSTALLED_PLUGINS) {
+                    findMissingServerItemsInBackup(appContext, downloaded.json, includePlugins = true)
+                  } else {
+                    emptyList()
+                  }
+                mainHandler.post {
+                  if (!ok) {
+                    toast(appContext, R.string.backup_item_import_failed, itemName)
+                  } else if (item == BackupItem.INSTALLED_PLUGINS) {
+                    if (missingServer.isEmpty()) {
+                      toast(appContext, R.string.backup_reinstall_plugins_all_installed)
+                    } else if (fragment.isAdded) {
+                      promptPostRestoreDownloads(fragment, missingServer, emptyList(), downloaded.json)
+                    }
+                  } else {
+                    toast(appContext, R.string.backup_item_import_done, itemName)
+                  }
+                }
+              } catch (e: Throwable) {
+                LogUtils.e(TAG, "Online item restore failed for %s: %s", slot, e)
+                val err = e.message?.takeIf { it.isNotBlank() } ?: "Lỗi kết nối máy chủ."
+                mainHandler.post {
+                  Toast.makeText(
+                      appContext,
+                      appContext.getString(R.string.backup_online_restore_failed, err),
+                      Toast.LENGTH_LONG,
+                    )
+                    .show()
+                }
+              }
+            }
+          }
+        }
+      } catch (e: Throwable) {
+        LogUtils.e(TAG, "Online item restore check failed for %s: %s", slot, e)
+        val err = e.message?.takeIf { it.isNotBlank() } ?: "Lỗi kết nối máy chủ."
+        mainHandler.post {
+          Toast.makeText(
+              appContext,
+              appContext.getString(R.string.backup_online_restore_failed, err),
+              Toast.LENGTH_LONG,
+            )
+            .show()
+        }
+      }
+    }
+  }
+
+  private fun confirmOnlineRestoreMeta(
+    fragment: PreferenceFragmentCompat,
+    displayName: String,
+    meta: CloudBackupClient.BackupSlotMeta,
+    fromAllFallback: Boolean,
+    onConfirm: () -> Unit,
+  ) {
+    if (!fragment.isAdded) return
+    val uiContext = fragment.requireContext()
+    val device =
+      meta.deviceLabel.ifBlank { uiContext.getString(R.string.backup_online_device_unknown) }
+    val timeText = formatBackupTime(meta.updatedAt)
+    val sizeText = formatBackupSize(meta.sizeBytes)
+    val msgRes =
+      if (fromAllFallback) {
+        R.string.backup_online_restore_confirm_from_all_message
+      } else {
+        R.string.backup_online_restore_confirm_message
+      }
+    A11yAlertDialogWrapper.materialDialogBuilder(uiContext, fragment.parentFragmentManager)
+      .setTitle(uiContext.getString(R.string.backup_online_restore_confirm_title, displayName))
+      .setMessage(uiContext.getString(msgRes, device, timeText, sizeText))
+      .setPositiveButton(R.string.backup_online_restore_action) { _, _ -> onConfirm() }
+      .setNegativeButton(android.R.string.cancel, null)
+      .create()
+      .show()
+  }
+
+  private fun formatBackupSize(bytes: Long): String =
+    when {
+      bytes >= 1024L * 1024L -> String.format(Locale.ROOT, "%.1f MB", bytes / (1024.0 * 1024.0))
+      bytes >= 1024L -> String.format(Locale.ROOT, "%.1f KB", bytes / 1024.0)
+      else -> "$bytes B"
+    }
+
+  private fun formatBackupTime(epochSeconds: Long): String {
+    if (epochSeconds <= 0L) return ""
+    return SimpleDateFormat("HH:mm dd/MM/yyyy", Locale.getDefault()).format(Date(epochSeconds * 1000L))
+  }
+
+  sealed interface RestorableServerItem {
+    val label: String
+
+    data class Plugin(val id: String, override val label: String) : RestorableServerItem
+    data class AiVoiceTier(val quality: Int, override val label: String) : RestorableServerItem
+    data class AiCloneAux(override val label: String) : RestorableServerItem
+    data class AssistantVoice(override val label: String) : RestorableServerItem
+    data class VaultPack(
+      val category: String,
+      val fileName: String,
+      val feature: String,
+      override val label: String,
+    ) : RestorableServerItem
+  }
+
+  private fun promptPostRestoreDownloads(
+    fragment: PreferenceFragmentCompat,
+    missingServer: List<RestorableServerItem>,
+    missingLocalModels: List<LocalModel>,
+    backupJson: String?,
+  ) {
+    if (!fragment.isAdded) return
+    if (missingServer.isEmpty()) {
+      promptMissingLocalModels(fragment, missingLocalModels)
+      return
+    }
+    val uiContext = fragment.requireContext()
+    val displayList = missingServer.joinToString("\n") { "• ${it.label}" }
+    A11yAlertDialogWrapper.materialDialogBuilder(uiContext, fragment.parentFragmentManager)
+      .setTitle(R.string.backup_reinstall_bundle_title)
+      .setMessage(
+        uiContext.getString(
+          R.string.backup_reinstall_bundle_message,
+          missingServer.size,
+          displayList,
+        )
+      )
+      .setPositiveButton(R.string.backup_reinstall_plugins_yes) { _, _ ->
+        runServerBundleInstall(fragment, missingServer, missingLocalModels, backupJson)
+      }
+      .setNegativeButton(R.string.backup_reinstall_plugins_no) { _, _ ->
+        promptMissingLocalModels(fragment, missingLocalModels)
+      }
+      .create()
+      .show()
+  }
+
+  private fun runServerBundleInstall(
+    fragment: PreferenceFragmentCompat,
+    items: List<RestorableServerItem>,
+    missingLocalModels: List<LocalModel>,
+    backupJson: String?,
+  ) {
+    val appContext = fragment.requireContext().applicationContext
+    val total = items.size
+    ioExecutor.execute {
+      val failed = ArrayList<RestorableServerItem>()
+      var installed = 0
+      var pluginsInstalled = 0
+      val catalog =
+        if (items.any { it is RestorableServerItem.Plugin }) {
+          runCatching { KeyboardCatalog(appContext).fetchAll() }.getOrElse { emptyMap() }
+        } else {
+          emptyMap()
+        }
+      items.forEachIndexed { index, item ->
+        com.google.android.accessibility.talkback.preference.PreferencesActivityUtils.announceText(
+          appContext.getString(
+            R.string.backup_reinstall_bundle_progress,
+            index + 1,
+            total,
+            item.label,
+          ),
+          appContext,
+        )
+        val ok =
+          try {
+            when (item) {
+              is RestorableServerItem.Plugin -> {
+                val release = catalog[item.id]
+                if (release == null) {
+                  false
+                } else {
+                  KeyboardStore.installPluginBlocking(appContext, release)
+                  pluginsInstalled++
+                  true
+                }
+              }
+              is RestorableServerItem.AiVoiceTier -> {
+                val modelId = AiVoiceModels.modelIdForQuality(item.quality)
+                runBlocking { TurboLocalTtsBridge.downloadRemoteModel(appContext, modelId) {} }
+                AiVoiceModels.isQualityInstalled(appContext, item.quality)
+              }
+              is RestorableServerItem.AiCloneAux -> {
+                runBlocking { TurboLocalTtsBridge.downloadCloneAuxiliary(appContext) {} }
+                TurboLocalTtsBridge.isCloneAuxiliaryInstalled(appContext)
+              }
+              is RestorableServerItem.AssistantVoice -> {
+                val manager = AssistantVoiceModels.get(appContext)
+                if (!manager.isDeviceSupported()) {
+                  false
+                } else {
+                  manager.startDownload(useForegroundService = true)
+                  true
+                }
+              }
+              is RestorableServerItem.VaultPack -> {
+                ServerAssetVault.downloadToVault(
+                  appContext,
+                  item.category,
+                  item.fileName,
+                  item.feature,
+                )
+                if (item.category == "sound_themes" && item.fileName.endsWith(".zip")) {
+                  val themeId = item.fileName.removeSuffix(".zip")
+                  if (BuiltInSoundThemes.contains(themeId)) {
+                    runCatching { BuiltInSoundThemes.directory(appContext, themeId) }
+                  }
+                }
+                true
+              }
+            }
+          } catch (e: Throwable) {
+            LogUtils.e(TAG, "Failed to install server item %s: %s", item.label, e)
+            false
+          }
+        if (ok) {
+          installed++
+        } else {
+          failed += item
+        }
+      }
+      if (pluginsInstalled > 0 && backupJson != null) {
+        reapplyPluginStateAfterReinstall(appContext, backupJson)
+      }
+      com.google.android.accessibility.talkback.preference.PreferencesActivityUtils.announceText(
+        appContext.getString(R.string.backup_reinstall_bundle_done, installed, total),
+        appContext,
+      )
+      mainHandler.post {
+        if (!fragment.isAdded) return@post
+        if (failed.isNotEmpty()) {
+          val uiContext = fragment.requireContext()
+          val failedList = failed.joinToString("\n") { "• ${it.label}" }
+          A11yAlertDialogWrapper.materialDialogBuilder(uiContext, fragment.parentFragmentManager)
+            .setTitle(R.string.backup_reinstall_bundle_retry_title)
+            .setMessage(
+              uiContext.getString(
+                R.string.backup_reinstall_bundle_retry_message,
+                installed,
+                total,
+                failed.size,
+                failedList,
+              )
+            )
+            .setPositiveButton(R.string.backup_reinstall_bundle_retry_yes) { _, _ ->
+              runServerBundleInstall(fragment, failed, missingLocalModels, backupJson)
+            }
+            .setNegativeButton(R.string.backup_reinstall_plugins_no) { _, _ ->
+              promptMissingLocalModels(fragment, missingLocalModels)
+            }
+            .create()
+            .show()
+        } else {
+          promptMissingLocalModels(fragment, missingLocalModels)
+        }
+      }
+    }
+  }
+
+  private fun promptMissingLocalModels(
+    fragment: PreferenceFragmentCompat,
+    missingModels: List<LocalModel>,
+  ) {
+    if (!fragment.isAdded || missingModels.isEmpty()) return
+    val uiContext = fragment.requireContext()
+    val appContext = uiContext.applicationContext
+    val displayList =
+      missingModels.joinToString("\n") { model ->
+        "• ${model.name} (${formatBackupSize(model.sizeBytes)})"
+      }
+    A11yAlertDialogWrapper.materialDialogBuilder(uiContext, fragment.parentFragmentManager)
+      .setTitle(R.string.backup_reinstall_local_models_title)
+      .setMessage(
+        uiContext.getString(
+          R.string.backup_reinstall_local_models_message,
+          missingModels.size,
+          displayList,
+        )
+      )
+      .setPositiveButton(R.string.backup_reinstall_local_models_yes) { _, _ ->
+        val manager = LocalModelManager.get(appContext)
+        missingModels.firstOrNull()?.let { manager.startDownload(it) }
+        Toast.makeText(
+            appContext,
+            appContext.getString(R.string.backup_reinstall_local_models_started, missingModels.size),
+            Toast.LENGTH_LONG,
+          )
+          .show()
+      }
+      .setNegativeButton(R.string.backup_reinstall_plugins_no, null)
+      .create()
+      .show()
   }
 
   internal fun promptReinstallMissingPlugins(
@@ -1023,6 +1505,9 @@ object SettingsBackup {
       backupCallLogsJson(context)?.let { root.put(PHONE_CALL_LOGS_KEY, it) }
       backupContactsJson(context)?.let { root.put(PHONE_CONTACTS_KEY, it) }
     }
+    backupAiClonedVoicesJson(context)?.let { root.put(AI_CLONED_VOICES_KEY, it) }
+    backupServerAssetsManifest(context)?.let { root.put(SERVER_ASSETS_KEY, it) }
+    backupLocalModelsManifest(context)?.let { root.put(LOCAL_MODELS_KEY, it) }
     return root.toString(2)
   }
 
@@ -1416,31 +1901,250 @@ object SettingsBackup {
       }
     }
     if (installed > 0 && backupJson != null) {
-      // Re-apply only preference files for newly installed plugins without re-running list/data sections.
-      try {
-        val root = JSONObject(backupJson)
-        val files = root.optJSONObject("files")
-        if (files != null && files.length() > 0) {
-          val prefsOnly =
-            JSONObject()
-              .put("format", FORMAT)
-              .put("version", VERSION)
-              .put("files", files)
-              .toString()
-          importSettings(
-            context,
-            prefsOnly,
-            replaceMissing = false,
-            includeSecrets = false,
-            mergeListItems = false,
-          )
-        }
-      } catch (e: Throwable) {
-        LogUtils.w(TAG, "Failed to re-apply plugin settings after reinstall: %s", e)
-      }
+      reapplyPluginStateAfterReinstall(context, backupJson)
     }
     return installed to pluginIds.size
   }
+
+  internal fun reapplyPluginStateAfterReinstall(context: Context, backupJson: String) {
+    try {
+      val root = JSONObject(backupJson)
+      val files = root.optJSONObject("files") ?: return
+      if (files.length() == 0) return
+      val prefsOnly =
+        JSONObject()
+          .put("format", FORMAT)
+          .put("version", VERSION)
+          .put("files", files)
+          .toString()
+      importSettings(
+        context,
+        prefsOnly,
+        replaceMissing = false,
+        includeSecrets = false,
+        mergeListItems = false,
+      )
+      val deviceFiles = files.optJSONObject(DEVICE)
+      val defaultValues = deviceFiles?.optJSONObject(DEFAULT_PREFS)
+      if (defaultValues != null) {
+        val mainPrefs = SharedPreferencesUtils.getSharedPreferences(context)
+        val editor = mainPrefs.edit()
+        var changed = false
+        for (key in defaultValues.keys()) {
+          if (isLeftOut(context, defaultName(context), key, forProfile = false, includeSecrets = false)) {
+            continue
+          }
+          val decoded = decode(defaultValues.optJSONObject(key)) ?: continue
+          if (key == UnifiedCommandBindings.PREF_PINNED_MERIDIAN_MENU_COMMANDS && decoded is Set<*>) {
+            @Suppress("UNCHECKED_CAST")
+            editor.putStringSet(key, decoded as Set<String>)
+            changed = true
+          } else if (key == CustomMenus.PREF_KEY && decoded is String) {
+            editor.putString(key, decoded)
+            changed = true
+          } else if (decoded is String && !PluginStateCleaner.isUninstalledPluginCommand(context, decoded)) {
+            val isPluginBinding =
+              decoded.startsWith("plugin:") ||
+                decoded.startsWith("open_plugin:") ||
+                decoded.startsWith("launcher_")
+            if (isPluginBinding && !mainPrefs.contains(key)) {
+              editor.putString(key, decoded)
+              changed = true
+            }
+          }
+        }
+        if (changed) {
+          editor.commit()
+        }
+      }
+      val shortcutValues =
+        deviceFiles?.optJSONObject("meridian_command_shortcuts")
+          ?: files.optJSONObject(CREDENTIAL)?.optJSONObject("meridian_command_shortcuts")
+      if (shortcutValues != null && shortcutValues.length() > 0) {
+        val shortcutPrefs = SharedPreferencesUtils.getSharedPreferences(context, "meridian_command_shortcuts")
+        val editor = shortcutPrefs.edit()
+        var changed = false
+        for (key in shortcutValues.keys()) {
+          val decoded = decode(shortcutValues.optJSONObject(key))
+          if (decoded is String) {
+            editor.putString(key, decoded)
+            changed = true
+          }
+        }
+        if (changed) {
+          editor.commit()
+        }
+      }
+      PluginStateCleaner.pruneUninstalled(context)
+    } catch (e: Throwable) {
+      LogUtils.w(TAG, "Failed to re-apply plugin settings after reinstall: %s", e)
+    }
+  }
+
+  private fun backupAiClonedVoicesJson(context: Context): JSONArray? {
+    if (!UserManagerCompat.isUserUnlocked(context)) return null
+    return runCatching {
+        val arr = JSONArray(TurboLocalTtsBridge.backupClonedVoicesJson(context))
+        if (arr.length() > 0) arr else null
+      }
+      .getOrNull()
+  }
+
+  private fun backupServerAssetsManifest(context: Context): JSONObject? {
+    if (!UserManagerCompat.isUserUnlocked(context)) return null
+    val manifest = JSONObject()
+    val tiers = JSONArray()
+    for (q in listOf(InternalAiTts.QUALITY_LOW, InternalAiTts.QUALITY_MEDIUM, InternalAiTts.QUALITY_HIGH)) {
+      if (runCatching { AiVoiceModels.isQualityInstalled(context, q) }.getOrDefault(false)) {
+        tiers.put(q)
+      }
+    }
+    if (tiers.length() > 0) {
+      manifest.put("aiVoiceTiers", tiers)
+    }
+    if (runCatching { TurboLocalTtsBridge.isCloneAuxiliaryInstalled(context) }.getOrDefault(false)) {
+      manifest.put("aiCloneAux", true)
+    }
+    if (runCatching { AssistantVoiceModels.get(context).isInstalled() }.getOrDefault(false)) {
+      manifest.put("assistantVoice", true)
+    }
+    val seenPacks = HashSet<String>()
+    val vaultPacks = JSONArray()
+    for (pair in ServerAssetVault.listCachedPacks(context)) {
+      if (pair.size < 2) continue
+      val key = "${pair[0]}/${pair[1]}"
+      if (seenPacks.add(key)) {
+        vaultPacks.put(JSONObject().put("category", pair[0]).put("file", pair[1]))
+      }
+    }
+    for (id in BuiltInSoundThemes.ids) {
+      if (id == BuiltInSoundThemes.DEFAULT) continue
+      if (runCatching { BuiltInSoundThemes.isLocallyAvailable(context, id) }.getOrDefault(false)) {
+        val fileName = "$id.zip"
+        val key = "sound_themes/$fileName"
+        if (seenPacks.add(key)) {
+          vaultPacks.put(JSONObject().put("category", "sound_themes").put("file", fileName))
+        }
+      }
+    }
+    if (vaultPacks.length() > 0) {
+      manifest.put("vaultPacks", vaultPacks)
+    }
+    return if (manifest.length() > 0) manifest else null
+  }
+
+  private fun backupLocalModelsManifest(context: Context): JSONArray? {
+    if (!UserManagerCompat.isUserUnlocked(context)) return null
+    return runCatching {
+        val models = LocalModelManager.get(context).store.installedModels()
+        if (models.isEmpty()) return null
+        val arr = JSONArray()
+        for (m in models) {
+          arr.put(JSONObject().put("id", m.id).put("name", m.name))
+        }
+        arr
+      }
+      .getOrNull()
+  }
+
+  fun findMissingServerItemsInBackup(
+    context: Context,
+    json: String,
+    includePlugins: Boolean = true,
+  ): List<RestorableServerItem> {
+    val result = ArrayList<RestorableServerItem>()
+    if (includePlugins) {
+      for ((id, name) in findMissingPluginsInBackup(context, json)) {
+        result += RestorableServerItem.Plugin(id, name)
+      }
+    }
+    val root = runCatching { JSONObject(json) }.getOrNull() ?: return result
+    val assets = root.optJSONObject(SERVER_ASSETS_KEY) ?: return result
+    val tiers = assets.optJSONArray("aiVoiceTiers")
+    if (tiers != null) {
+      val seenTiers = HashSet<Int>()
+      for (i in 0 until tiers.length()) {
+        val q = tiers.optInt(i, -1)
+        if (q !in 0..2 || !seenTiers.add(q)) continue
+        if (!runCatching { AiVoiceModels.isQualityInstalled(context, q) }.getOrDefault(false)) {
+          val label =
+            when (q) {
+              InternalAiTts.QUALITY_LOW -> "Giọng đọc AI (nhẹ)"
+              InternalAiTts.QUALITY_MEDIUM -> "Giọng đọc AI (cân bằng)"
+              else -> "Giọng đọc AI (chất lượng cao)"
+            }
+          result += RestorableServerItem.AiVoiceTier(q, label)
+        }
+      }
+    }
+    if (assets.optBoolean("aiCloneAux", false) &&
+      !runCatching { TurboLocalTtsBridge.isCloneAuxiliaryInstalled(context) }.getOrDefault(false)
+    ) {
+      result += RestorableServerItem.AiCloneAux("Dữ liệu nhân bản giọng nói AI")
+    }
+    if (assets.optBoolean("assistantVoice", false) &&
+      runCatching {
+        val mgr = AssistantVoiceModels.get(context)
+        mgr.isDeviceSupported() && !mgr.isInstalled()
+      }.getOrDefault(false)
+    ) {
+      result += RestorableServerItem.AssistantVoice("Giọng nói trợ lý ngoại tuyến")
+    }
+    val packs = assets.optJSONArray("vaultPacks")
+    if (packs != null) {
+      val seenPacks = HashSet<String>()
+      for (i in 0 until packs.length()) {
+        val entry = packs.optJSONObject(i) ?: continue
+        val category = entry.optString("category", "").trim()
+        val fileName = entry.optString("file", "").trim()
+        val feature = ServerAssetVault.featureForCategory(category)
+        if (category.isEmpty() || fileName.isEmpty() || feature.isEmpty()) continue
+        if (!seenPacks.add("$category/$fileName")) continue
+        val alreadyLocal =
+          if (category == "sound_themes" && fileName.endsWith(".zip")) {
+            val id = fileName.removeSuffix(".zip")
+            BuiltInSoundThemes.contains(id) && BuiltInSoundThemes.isLocallyAvailable(context, id)
+          } else {
+            ServerAssetVault.isCached(context, category, fileName)
+          }
+        if (!alreadyLocal) {
+          result += RestorableServerItem.VaultPack(category, fileName, feature, labelForVaultPack(category, fileName))
+        }
+      }
+    }
+    return result
+  }
+
+  fun findMissingLocalModelsInBackup(context: Context, json: String): List<LocalModel> {
+    val root = runCatching { JSONObject(json) }.getOrNull() ?: return emptyList()
+    val arr = root.optJSONArray(LOCAL_MODELS_KEY) ?: return emptyList()
+    val store = runCatching { LocalModelManager.get(context).store }.getOrNull() ?: return emptyList()
+    val missing = ArrayList<LocalModel>()
+    val seen = HashSet<String>()
+    for (i in 0 until arr.length()) {
+      val id = arr.optJSONObject(i)?.optString("id", "")?.trim().orEmpty()
+      if (id.isEmpty() || !seen.add(id)) continue
+      val model = LocalModel.entries.firstOrNull { it.id == id } ?: continue
+      if (!store.isInstalled(model)) {
+        missing += model
+      }
+    }
+    return missing
+  }
+
+  private fun labelForVaultPack(category: String, fileName: String): String =
+    when (category) {
+      "sound_themes" -> {
+        val id = fileName.removeSuffix(".zip")
+        "Chủ đề âm thanh: ${BuiltInSoundThemes.fallbackName(id)}"
+      }
+      "brir" -> "Phòng âm thanh 3D (${fileName.substringBeforeLast('.')})"
+      "native_libs" -> "Thư viện nhận dạng văn bản OCR"
+      "assistant_voice" -> "Dữ liệu giọng nói trợ lý"
+      "aitts" -> "Dữ liệu giọng đọc AI"
+      "models" -> "Tài nguyên trợ lý (${fileName.substringBeforeLast('.')})"
+      else -> "$category/$fileName"
+    }
 
   /** The key of a setting in a settings profile: the exported name of its file, "/" and its key. */
   @JvmStatic fun profileKey(file: String, key: String): String = "$file/$key"
@@ -1605,6 +2309,12 @@ object SettingsBackup {
       }
       root.optJSONArray(PHONE_CONTACTS_KEY)?.let {
         filtered.put(PHONE_CONTACTS_KEY, it)
+        addedAny = true
+      }
+    }
+    if (restoreSettings) {
+      root.optJSONArray(AI_CLONED_VOICES_KEY)?.let {
+        filtered.put(AI_CLONED_VOICES_KEY, it)
         addedAny = true
       }
     }
@@ -1807,6 +2517,7 @@ object SettingsBackup {
     var smsMessages: JSONArray? = null
     var phoneCallLogs: JSONArray? = null
     var phoneContacts: JSONArray? = null
+    var aiClonedVoices: JSONArray? = null
     val files =
       try {
         val root = JSONObject(json)
@@ -1850,6 +2561,9 @@ object SettingsBackup {
         }
         if (root.has(PHONE_CONTACTS_KEY) && !root.isNull(PHONE_CONTACTS_KEY)) {
           phoneContacts = root.optJSONArray(PHONE_CONTACTS_KEY) ?: return false
+        }
+        if (root.has(AI_CLONED_VOICES_KEY) && !root.isNull(AI_CLONED_VOICES_KEY)) {
+          aiClonedVoices = root.optJSONArray(AI_CLONED_VOICES_KEY) ?: return false
         }
         root.getJSONObject("files")
       } catch (e: JSONException) {
@@ -1981,6 +2695,11 @@ object SettingsBackup {
     }
     if (phoneContacts != null) {
       restoreContactsJson(context, phoneContacts)
+    }
+    if (aiClonedVoices != null && aiClonedVoices.length() > 0) {
+      if (!TurboLocalTtsBridge.restoreClonedVoicesJson(context, aiClonedVoices.toString(), merge = mergeListItems)) {
+        return false
+      }
     }
     PluginStateCleaner.pruneUninstalled(context)
     return true

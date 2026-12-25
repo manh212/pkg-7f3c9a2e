@@ -324,43 +324,27 @@ object BackupItems {
       row.setOnPreferenceClickListener {
         val context = fragment.requireContext()
         val itemName = context.getString(item.titleRes)
-        A11yAlertDialogWrapper.materialDialogBuilder(context, fragment.parentFragmentManager)
+        val actions = arrayOf(
+          context.getString(R.string.backup_action_local_export),
+          context.getString(R.string.backup_action_local_import),
+          context.getString(R.string.backup_action_online_export),
+          context.getString(R.string.backup_action_online_import),
+        )
+        androidx.appcompat.app.AlertDialog.Builder(context)
           .setTitle(itemName)
-          .setMessage(R.string.backup_item_dialog_message)
-          .setPositiveButton(context.getString(R.string.backup_item_export_named_action, itemName)) { _, _ ->
-            if (item.containsSecrets) {
-              A11yAlertDialogWrapper.materialDialogBuilder(context, fragment.parentFragmentManager)
-                .setTitle(R.string.backup_api_keys_export_warning_title)
-                .setMessage(R.string.backup_api_keys_export_warning_message)
-                .setPositiveButton(R.string.backup_item_export_action) { _, _ ->
-                  launchExport(fragment, item, create)
-                }
-                .setNegativeButton(android.R.string.cancel, null)
-                .create()
-                .show()
-            } else {
-              launchExport(fragment, item, create)
-            }
-          }
-          .setNeutralButton(context.getString(R.string.backup_item_import_named_action, itemName)) { _, _ ->
-            if (item.supportsMerge) {
-              A11yAlertDialogWrapper.materialDialogBuilder(context, fragment.parentFragmentManager)
-                .setTitle(R.string.backup_merge_mode_title)
-                .setMessage(R.string.backup_merge_mode_message)
-                .setPositiveButton(R.string.backup_merge_mode_merge) { _, _ ->
-                  pendingMerge = true
-                  launchImport(fragment, item, open, getContent, merge = true)
-                }
-                .setNeutralButton(R.string.backup_merge_mode_replace) { _, _ ->
-                  pendingMerge = false
-                  launchImport(fragment, item, open, getContent, merge = false)
-                }
-                .setNegativeButton(android.R.string.cancel, null)
-                .create()
-                .show()
-            } else {
-              pendingMerge = false
-              launchImport(fragment, item, open, getContent, merge = false)
+          .setItems(actions) { _, which ->
+            when (which) {
+              0 -> confirmSecretsIfNeeded(fragment, item) { launchExport(fragment, item, create) }
+              1 -> chooseMergeIfNeeded(fragment, item) { merge ->
+                pendingMerge = merge
+                launchImport(fragment, item, open, getContent, merge = merge)
+              }
+              2 -> confirmSecretsIfNeeded(fragment, item) {
+                SettingsBackup.onlineBackupItem(fragment, item)
+              }
+              3 -> chooseMergeIfNeeded(fragment, item) { merge ->
+                SettingsBackup.onlineRestoreItem(fragment, item, merge = merge)
+              }
             }
           }
           .setNegativeButton(android.R.string.cancel, null)
@@ -369,6 +353,45 @@ object BackupItems {
         true
       }
     }
+  }
+
+  private fun confirmSecretsIfNeeded(
+    fragment: PreferenceFragmentCompat,
+    item: BackupItem,
+    proceed: () -> Unit,
+  ) {
+    if (!item.containsSecrets) {
+      proceed()
+      return
+    }
+    val context = fragment.requireContext()
+    A11yAlertDialogWrapper.materialDialogBuilder(context, fragment.parentFragmentManager)
+      .setTitle(R.string.backup_api_keys_export_warning_title)
+      .setMessage(R.string.backup_api_keys_export_warning_message)
+      .setPositiveButton(R.string.backup_item_export_action) { _, _ -> proceed() }
+      .setNegativeButton(android.R.string.cancel, null)
+      .create()
+      .show()
+  }
+
+  private fun chooseMergeIfNeeded(
+    fragment: PreferenceFragmentCompat,
+    item: BackupItem,
+    proceed: (Boolean) -> Unit,
+  ) {
+    if (!item.supportsMerge) {
+      proceed(false)
+      return
+    }
+    val context = fragment.requireContext()
+    A11yAlertDialogWrapper.materialDialogBuilder(context, fragment.parentFragmentManager)
+      .setTitle(R.string.backup_merge_mode_title)
+      .setMessage(R.string.backup_merge_mode_message)
+      .setPositiveButton(R.string.backup_merge_mode_merge) { _, _ -> proceed(true) }
+      .setNeutralButton(R.string.backup_merge_mode_replace) { _, _ -> proceed(false) }
+      .setNegativeButton(android.R.string.cancel, null)
+      .create()
+      .show()
   }
 
   private fun launchExport(
