@@ -4,15 +4,16 @@ These instructions apply throughout this repository.
 
 Before starting any task, read the current versions of:
 
-1. [CONTRIBUTING.md](CONTRIBUTING.md) for the complete working agreements.
-2. [README.md](README.md), especially Development workflow, for project context
+1. [MERIDIAN-WORKFLOW.md](MERIDIAN-WORKFLOW.md) for the shared 3-repository ecosystem workflow (`pkg-7f3c9a2e`, `pkg-3b9e6f20`, `probable-funicular`), `main`/`beta` channels, CI gates, and VPS constraints.
+2. [CONTRIBUTING.md](CONTRIBUTING.md) for the complete working agreements.
+3. [README.md](README.md), especially Development workflow, for project context
    and delivery expectations.
-3. [docs/ux-guidelines.md](docs/ux-guidelines.md) for interface and accessibility
+4. [docs/ux-guidelines.md](docs/ux-guidelines.md) for interface and accessibility
    requirements.
 
 Use the repository's current guidance instead of relying on earlier conversations.
-`CONTRIBUTING.md` is the source of truth for the working agreements; this file is
-the starting point for discovering them.
+`CONTRIBUTING.md` and `MERIDIAN-WORKFLOW.md` are the sources of truth for the
+working agreements; this file is the starting point for discovering them.
 
 Use the applicable [work templates](docs/work-templates.md). Keep source review,
 CI results and owner observations separate.
@@ -27,32 +28,23 @@ CI results and owner observations separate.
   the initial feature request as approval of an unconfirmed design.
 - Run only tests relevant to the approved feature or change, including affected
   shared behavior. Do not run the full suite automatically. Select and report
-  the specific CI tests and their scope; do not run tests on the coding machine.
-  GitHub Actions selects the tests automatically using
-  `scripts/select_ci_tests.py`. Review the run's test-selection summary and
-  artifact. Uncertain changes automatically broaden to the affected modules;
-  shared build or CI changes may require every test module.
+  the specific CI tests and their scope. GitHub Actions selects the tests
+  automatically using `scripts/select_ci_tests.py`. Review the run's
+  test-selection summary and artifact. Uncertain changes automatically broaden
+  to the affected modules; shared build or CI changes may require every test
+  module.
 - Write clear code without adding code comments. Keep code identifiers,
   documentation and commit messages in English. Write new or changed interface
   text in Vietnamese; unrelated existing text does not need to be converted.
-- Review the source and diff, then commit and push all fixes and features directly
-  to `main`, including large changes. `beta` is retained for upstream/history and validation; merge reviewed changes only when the owner requests it. Do not create feature branches or pull
-  requests.
-- Leave repository checks, builds, tests, lint, signing and packaging to GitHub
-  Actions. Do not run them on the coding machine. The owner performs device
-  testing; review focus order and accessibility through the source.
-- Follow CI for the pushed commit. On failure, read the [logs for the failed job](docs/ci-testing.md#failure-evidence), the pull request failure summary when applicable, and job logs or
-  annotations as needed before diagnosing. Fix the cause, push again and follow
-  CI until it succeeds. If required logs are inaccessible, report that limitation.
-- For application changes on `main`, confirm both CI success and successful
-  publication to the VPS for the pushed commit before reporting
-  completion. Include the CI run and VPS publication result. The owner tests the
-  published dev build on a phone.
-- Documentation-only changes need source and diff review, then confirmation
-  that the updated files are on `main` and CI selected no application work.
-  Do not add `[skip ci]`; the selection job skips the application tests, build
-  and release automatically when no unpublished application changes remain.
-- Follow [docs/ci-testing.md](docs/ci-testing.md) for automatic test selection,
-  comparison baselines, broadening rules and coverage limitations.
-- Create stable releases and review or synchronize upstream changes only when
-  the owner explicitly requests them.
+- **Branches (`main` and `beta`):**
+  - `main` is the stable release branch for all users (full R8, full test suite, lint, Store compatibility check, and `publish-vps` to the VPS `host` channel).
+  - `beta` is the fast developer testing channel (`-Pmeridian.fastBeta=true` with R8 disabled and the same signing key for in-place install, `versionCode` locked to `origin/main` commit count in `version.gradle`, and `publish-vps-beta` to the developer-only `/api/v1/distribution/file/update-beta.json` & `meridian-beta.apk` channel).
+  - Every push to `main` is automatically synced to `beta` by `.github/workflows/sync-beta.yml`. Do not use `kich-hoat` or create pull requests/feature branches unless requested.
+- **Strict publish gate:** Never publish an APK to VPS if `tests` fail (both `publish-vps` on `main` and `publish-vps-beta` on `beta` require passing tests).
+- **TalkBackService dialogs:** Any `AlertDialog` opened from `TalkBackService` (non-Activity context) must use `MaterialComponentUtils.alertDialogBuilder(ContextThemeWrapper(context, R.style.TalkbackBaseTheme))` and safe error handling so it never crashes the screen reader.
+- **Developer-only beta toggle:** `pref_dev_builds_key` must only be visible to accounts with the `developer` role and automatically forced off for non-developers.
+- Follow CI for the pushed commit. On failure, read the [logs for the failed job](docs/ci-testing.md#failure-evidence) and job logs/annotations before diagnosing. Fix the cause, push again and follow CI until it succeeds.
+- For application changes on `main` or `beta`, confirm both CI success and successful publication to the VPS for the pushed commit before reporting completion.
+- Documentation-only changes need source and diff review, then confirmation that the updated files are on `main` and CI selected no application work. Do not add `[skip ci]`; the selection job skips application tests, build and release automatically.
+- Follow [docs/ci-testing.md](docs/ci-testing.md) for automatic test selection, comparison baselines, broadening rules and coverage limitations.
+- Create stable releases and review or synchronize upstream changes only when the owner explicitly requests them.
