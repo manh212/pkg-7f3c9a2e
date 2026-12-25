@@ -78,8 +78,8 @@ class UnifiedCommandBindingsTest {
     assertTrue(UnifiedCommandBindings.isPrunedCommand("EDGE_GESTURE_NEXT_SENTENCE"))
     assertTrue(UnifiedCommandBindings.isPrunedCommand("COPY_FOCUSED"))
     assertTrue(UnifiedCommandBindings.isPrunedCommand("PAUSE_FEEDBACK"))
-    assertTrue(UnifiedCommandBindings.isPrunedCommand("SELECT_NEXT_SELECTOR_GROUP"))
-    assertTrue(UnifiedCommandBindings.isPrunedCommand("SELECT_PREVIOUS_SELECTOR_GROUP"))
+    assertFalse(UnifiedCommandBindings.isPrunedCommand("SELECT_NEXT_SELECTOR_GROUP"))
+    assertFalse(UnifiedCommandBindings.isPrunedCommand("SELECT_PREVIOUS_SELECTOR_GROUP"))
     assertTrue(UnifiedCommandBindings.isPrunedCommand("CHECK_SPELLING_ALL"))
 
     assertFalse(
