@@ -89,7 +89,7 @@ internal class LiveLotteryDialog(
           activity,
           com.google.android.accessibility.talkback.appstore.FeaturePlugins.LOTTERY,
         )
-      com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAndInstall(
+      com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.autoInstall(
         activity,
         com.google.android.accessibility.talkback.appstore.FeaturePlugins.LOTTERY,
         activity.getString(R.string.live_recognition_lottery),

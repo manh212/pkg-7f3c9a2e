@@ -181,7 +181,7 @@ class AssistantConversationActivity : Activity() {
         if (installed) "Dữ liệu Trợ lý Meridian đã cũ. Hãy cập nhật bản mới từ máy chủ."
         else "Trợ lý Meridian chưa được tải về máy. Hãy tải xuống để tiếp tục."
       )
-      com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAndInstall(
+      com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.autoInstall(
         this,
         com.google.android.accessibility.talkback.appstore.FeaturePlugins.ASSISTANT,
         "Trợ lý Meridian",

@@ -610,7 +610,7 @@ class LiveRecognitionActivity : ComponentActivity() {
     if (!mode.isAvailable(this) && !isEnabled(mode)) {
       val pid = mode.pluginId
       if (pid != null) {
-        com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAndInstall(
+        com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.autoInstall(
           this,
           pid,
           getString(mode.label),

@@ -203,7 +203,7 @@ public class ScreenRecognitionController {
         com.google.android.accessibility.talkback.appstore.FeaturePlugins.isOfflineOcrInstalled(service);
     if (!ocrInstalled
         || com.google.android.accessibility.talkback.appstore.FeaturePlugins.loadOcr(service) == null) {
-      com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAndInstall(
+      com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.autoInstall(
           service,
           com.google.android.accessibility.talkback.appstore.FeaturePlugins.OCR,
           service.getString(R.string.optional_offline_ocr),

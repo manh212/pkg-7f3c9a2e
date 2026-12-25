@@ -358,7 +358,7 @@ internal class LiveTextRecognitionDialog(
     if (!useVietOcr) {
       val installed = com.google.android.accessibility.talkback.appstore.FeaturePlugins.isOfflineOcrInstalled(activity)
       if (!installed || com.google.android.accessibility.talkback.appstore.FeaturePlugins.loadOcr(activity) == null) {
-        com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAndInstall(
+        com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.autoInstall(
           activity,
           com.google.android.accessibility.talkback.appstore.FeaturePlugins.OCR,
           activity.getString(R.string.optional_offline_ocr),

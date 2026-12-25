@@ -336,7 +336,7 @@ class ManualTranslationActivity : AppCompatActivity() {
           this,
           com.google.android.accessibility.talkback.appstore.FeaturePlugins.OFFLINE_TRANSLATION,
         )
-        com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAndInstall(
+        com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.autoInstall(
           this,
           com.google.android.accessibility.talkback.appstore.FeaturePlugins.OFFLINE_TRANSLATION,
           "Dịch ngoại tuyến và gói ngôn ngữ",

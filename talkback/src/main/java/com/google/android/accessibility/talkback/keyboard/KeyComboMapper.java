@@ -834,12 +834,24 @@ public class KeyComboMapper {
           result =
               VerbosityPreferences.cycleKeyboardTypingEcho(accessibilityService, pipeline, eventId);
       case OPEN_VOICE_COMMANDS -> {
+        String nodeMenuShortcut =
+            gestureShortcutMapping.nodeMenuShortcut() != null
+                ? gestureShortcutMapping.nodeMenuShortcut().toString()
+                : "";
         if (!com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration
             .isInstalled(accessibilityService)) {
-          com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.promptAndInstall(
+          com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.autoInstall(
               accessibilityService,
               com.google.android.accessibility.talkback.appstore.FeaturePlugins.ASSISTANT,
-              "Trợ lý Meridian");
+              "Trợ lý Meridian",
+              false,
+              () ->
+                  pipeline.returnFeedback(
+                      com.google.android.accessibility.utils.Performance.EVENT_ID_UNTRACKED,
+                      Feedback.voiceRecognition(
+                          START_LISTENING_IF_SCREEN_NOT_LOCKED,
+                          /* checkDialog= */ true,
+                          nodeMenuShortcut)));
           result = true;
         } else {
           result =
@@ -848,9 +860,7 @@ public class KeyComboMapper {
                   Feedback.voiceRecognition(
                       START_LISTENING_IF_SCREEN_NOT_LOCKED,
                       /* checkDialog= */ true,
-                      gestureShortcutMapping.nodeMenuShortcut() != null
-                          ? gestureShortcutMapping.nodeMenuShortcut().toString()
-                          : ""));
+                      nodeMenuShortcut));
         }
       }
       default -> {}

@@ -213,7 +213,7 @@ object MeridianAssistantIntegration {
       com.google.android.accessibility.talkback.taskassistant.AssistantRuntimeBridge.available(context) != null
     if (plugin == null || !runtimeReady) {
       val needsReplace = isInstalled(context)
-      OnDemandPluginPrompt.promptAndInstall(
+      OnDemandPluginPrompt.autoInstall(
         context,
         PLUGIN_ID,
         "Trợ lý Meridian",
@@ -226,7 +226,7 @@ object MeridianAssistantIntegration {
       plugin.handleAssistantTrigger(context, initialQuery, hostCallbacks)
     } catch (t: Throwable) {
       LogUtils.e(TAG, t, "meridian_assistant.handleAssistantTrigger failed")
-      OnDemandPluginPrompt.promptAndInstall(
+      OnDemandPluginPrompt.autoInstall(
         context,
         PLUGIN_ID,
         "Trợ lý Meridian",
@@ -313,7 +313,7 @@ object MeridianAssistantIntegration {
       }
 
       override fun handleOfflineVoiceClick(context: Context, onStateChanged: Runnable) {
-        OnDemandPluginPrompt.promptAndInstall(
+        OnDemandPluginPrompt.autoInstall(
           context,
           PLUGIN_ID,
           "Trợ lý Meridian",
