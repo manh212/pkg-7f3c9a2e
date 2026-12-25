@@ -852,6 +852,7 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
     beginTransition(TouchInteractionController.STATE_DRAGGING);
     resetTwoFingerTracking();
     detector.clear();
+    service.onDragStarted();
     try { controller.requestDragging(pointerId); }
     catch (RuntimeException error) { fail("requesting dragging", error); }
   }

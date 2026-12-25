@@ -59,17 +59,26 @@ class ScrollTicks(
   private val counter = ScrollTickCounter(ITEM_DP * density)
   private val handler = Handler(Looper.getMainLooper())
   private var dragStartTime = -1L
-  private val soundLimiter = FeedbackRateLimiter(MIN_SOUND_INTERVAL_MS)
   private val hapticLimiter = FeedbackRateLimiter(MIN_HAPTIC_INTERVAL_MS)
   private val webScrollSource = WebScrollSource()
 
   /** Called on any thread when a two-finger drag is passed to the app. */
   fun onDragStarted() {
-    handler.post {
-      dragStartTime = SystemClock.uptimeMillis()
+    val start = Runnable {
+      val now = SystemClock.uptimeMillis()
+      if (dragStartTime >= 0 && now - dragStartTime < DRAG_START_DEDUP_MS) {
+        return@Runnable
+      }
+      dragStartTime = now
+      feedbackController.playAuditoryWithoutHaptic(R.raw.scroll_tone, 1.0f, 1.0f, /* eventId= */ null)
       if (hapticLimiter.tryAcquire(dragStartTime)) {
         feedbackController.playHaptic(R.array.scroll_item_pattern, /* eventId= */ null)
       }
+    }
+    if (Looper.myLooper() == Looper.getMainLooper()) {
+      start.run()
+    } else {
+      handler.post(start)
     }
   }
 
@@ -119,10 +128,7 @@ class ScrollTicks(
     // The drag already ticked when it started.
     val feltAlready = dragStartTime >= 0 && now - dragStartTime < DRAG_TICK_COVER_MS
     dragStartTime = -1L
-    // The sound plays once for the event, not once per item.
-    if (soundLimiter.tryAcquire(now)) {
-      feedbackController.playAuditoryWithoutHaptic(R.raw.scroll_tone, rate, rate, eventId)
-    }
+    feedbackController.playAuditoryWithoutHaptic(R.raw.scroll_tone, rate, rate, eventId)
     // Spread the ticks over the time until the next scroll event, no closer than
     // MIN_TICK_SPACING_MS, so a fling ticks at most twice per event.
     handler.removeCallbacksAndMessages(null)
@@ -164,8 +170,7 @@ class ScrollTicks(
     // How long after a drag starts its tick stands for the first scroll event's tick. Apps report
     // the first scroll about 100 ms after it starts.
     const val DRAG_TICK_COVER_MS = 300L
-    // The scroll sound plays at most this often, the same as for other scrolls (see Mappers).
-    const val MIN_SOUND_INTERVAL_MS = 250L
+    const val DRAG_START_DEDUP_MS = 50L
     // The ticks of one scroll event are spread at least this far apart.
     const val MIN_TICK_SPACING_MS = 50L
     // No tick plays sooner than this after the last, whatever the events do. A little less than

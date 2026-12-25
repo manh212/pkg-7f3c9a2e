@@ -190,6 +190,9 @@ public class TouchInteractionMonitor implements TouchInteractionController.Callb
     if (touchPassedToApp && syntheticToken != 0L) {
       SyntheticTouches.delegated(syntheticToken);
     }
+    if (state == TouchInteractionController.STATE_DRAGGING && service instanceof TalkBackService) {
+      ((TalkBackService) service).onDragStarted();
+    }
     if (state == TouchInteractionController.STATE_CLEAR) {
       syntheticToken = 0L;
     }

@@ -2994,6 +2994,13 @@ public class TalkBackService extends AccessibilityServiceCompat
     performance.onNavigationStage(eventId, "CUE_DISPATCHED");
   }
 
+  public void playScrollCue(@Nullable EventId eventId) {
+    if (feedbackController == null || !feedbackController.navigationFeedbackEnabled()) {
+      return;
+    }
+    feedbackController.playAuditoryWithoutHaptic(R.raw.scroll_tone, 1.0f, 1.0f, eventId);
+  }
+
   public FeedbackController getFeedbackController() {
     if (feedbackController == null) {
       throw new IllegalStateException("mFeedbackController has not been initialized");
@@ -5507,8 +5514,8 @@ public class TalkBackService extends AccessibilityServiceCompat
     Map<String, int[]> themeVibrations = soundTheme.vibrationsPlaying(mutedVibrations);
     feedbackController.setThemeVibrations(themeVibrations);
     feedbackController.preloadNavigationSounds(
-        R.raw.focus, R.raw.lib_new_focus1, R.raw.lib_new_focus4, R.raw.lib_new_focus0,
-        com.google.android.accessibility.utils.R.raw.window_state);
+        R.raw.focus, R.raw.scroll_tone, R.raw.lib_new_focus1, R.raw.lib_new_focus4,
+        R.raw.lib_new_focus0, com.google.android.accessibility.utils.R.raw.window_state);
     // For direct touch, which plays its own sounds and vibrations.
     ThemeVibrations.set(themeVibrations);
     feedbackController.setSpatialMode(ControlSoundsSettings.spatialMode(prefs));

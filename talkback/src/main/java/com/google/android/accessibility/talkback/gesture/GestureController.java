@@ -428,6 +428,13 @@ public class GestureController {
         || action.equals(service.getString(R.string.shortcut_value_next));
     service.cancelNavigationProbe();
     if (move) service.playNavigationCue(eventId);
+    boolean scroll = action.equals(service.getString(R.string.shortcut_value_scroll_up))
+        || action.equals(service.getString(R.string.shortcut_value_scroll_down))
+        || action.equals(service.getString(R.string.shortcut_value_scroll_forward))
+        || action.equals(service.getString(R.string.shortcut_value_scroll_back))
+        || action.equals(service.getString(R.string.shortcut_value_scroll_left))
+        || action.equals(service.getString(R.string.shortcut_value_scroll_right));
+    if (scroll) service.playScrollCue(eventId);
     if (eventId != null && eventId.getEventType() == Performance.EVENT_TYPE_GESTURE
         && accessibilityFocusInterpreter != null) {
       if (move && accessibilityFocusInterpreter.deferWebNavigation(eventId, () -> {
