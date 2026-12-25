@@ -49,6 +49,7 @@ internal object LegacyFloatingKeyMigration {
     upstream[value]?.let { return context.getString(it) }
     added[value]?.let { return it.value }
     controls[value]?.let { return ExtendedCommandActions.quickControlAction(it) }
+    if (value == "meridian_notifs") return ExtendedCommandActions.ACTION_OPEN_NOTIFICATION_LIST
     if (!value.startsWith("app:")) return null
     val component = context.packageManager.getLaunchIntentForPackage(value.removePrefix("app:"))?.component
       ?: return null
