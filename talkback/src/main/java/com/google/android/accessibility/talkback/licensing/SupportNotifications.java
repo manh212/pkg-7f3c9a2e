@@ -26,6 +26,7 @@ public final class SupportNotifications {
   public static synchronized void start(Context context) {
     LicenseNotifications.start(context);
     ForumNotifications.start(context);
+    InboxPushClient.start(context);
     if (current != null) return;
     current = new Monitor(context.getApplicationContext());
     current.thread.start();
@@ -34,6 +35,7 @@ public final class SupportNotifications {
   public static synchronized void stop() {
     LicenseNotifications.stop();
     ForumNotifications.stop();
+    InboxPushClient.stop();
     if (current == null) return;
     current.running = false;
     current.thread.interrupt();
