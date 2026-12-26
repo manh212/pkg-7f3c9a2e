@@ -48,9 +48,6 @@ import com.google.android.accessibility.talkback.calls.CallAnnouncements;
 import com.google.android.accessibility.talkback.notifications.NotificationReader;
 import com.google.android.accessibility.talkback.notifications.Outcome;
 import com.google.android.accessibility.utils.AccessibilityEventUtils;
-import com.google.android.accessibility.utils.AccessibilityNodeInfoRef;
-import com.google.android.accessibility.utils.traversal.TraversalBudget;
-import java.util.concurrent.CancellationException;
 import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils;
 import com.google.android.accessibility.utils.AccessibilityWindowInfoUtils;
 import com.google.android.accessibility.utils.BuildVersionUtils;
@@ -1257,35 +1254,87 @@ public class EventFilter {
       return null;
     }
     if (cancelled.getAsBoolean()) return null;
-    AccessibilityNodeInfoRef cursor = AccessibilityNodeInfoRef.obtain(pivot);
-    try {
-      return TraversalBudget.run(SystemClock.uptimeMillis() + WEB_READ_MS, cancelled, () -> {
-        for (int steps = 0; steps < 32; steps++) {
-          TraversalBudget.check();
-          boolean moved = step > 0 ? cursor.nextInOrder() : cursor.previousInOrder();
-          if (!moved) return null;
-          AccessibilityNodeInfoCompat node = cursor.get();
-          if (node == null || node.equals(pivot)) continue;
-          if (node.getWindowId() != pivot.getWindowId()
-              || !TextUtils.equals(pivot.getPackageName(), node.getPackageName())
-              || !WebInterfaceUtils.supportsWebActions(node)) {
-            return null;
-          }
-          if (excludedWebNode(node) || !node.isVisibleToUser() || !node.isEnabled()
-              || isDynamicTimestampOrProgressNode(node)) {
-            return null;
-          }
-          if (Role.getRole(node) == Role.ROLE_WEB_VIEW) continue;
-          if (hasWebName(node) || node.isClickable() || node.isCheckable() || node.isHeading()
-              || node.isSelected()) {
-            return AccessibilityNodeInfoCompat.obtain(node);
-          }
-        }
-        return null;
-      });
-    } catch (CancellationException stopped) {
+    AccessibilityNodeInfoCompat parent = pivot.getParent();
+    if (parent == null || excludedWebNode(parent) || parent.getWindowId() != pivot.getWindowId()
+        || !TextUtils.equals(pivot.getPackageName(), parent.getPackageName())) {
       return null;
     }
+    int count = parent.getChildCount();
+    if (count < 2) return null;
+    int index = -1;
+    int seen = 0;
+    int limit = Math.min(count, 32);
+    for (int i = 0; i < limit; i++) {
+      if (cancelled.getAsBoolean()) return null;
+      AccessibilityNodeInfoCompat child = webChild(parent, i, count);
+      seen++;
+      if (child != null && pivot.equals(child)
+          && Objects.equals(pivot.getUniqueId(), child.getUniqueId())) {
+        index = i;
+        break;
+      }
+    }
+    if (index < 0) return null;
+    for (int i = index + step; i >= 0 && i < limit; i += step) {
+      if (cancelled.getAsBoolean()) return null;
+      AccessibilityNodeInfoCompat child = webChild(parent, i, count);
+      seen++;
+      WebStop stop = webStop(pivot, child, cancelled, 0, seen);
+      if (stop.halt) return null;
+      if (stop.node != null) return stop.node;
+    }
+    return null;
+  }
+
+  private static AccessibilityNodeInfoCompat webChild(
+      AccessibilityNodeInfoCompat parent, int index, int count) {
+    if (index == 0 && count > 3 && BuildVersionUtils.isAtLeastT()) {
+      try {
+        AccessibilityNodeInfoCompat prefetched =
+            parent.getChild(index, AccessibilityNodeInfoCompat.FLAG_PREFETCH_SIBLINGS);
+        if (prefetched != null) return prefetched;
+      } catch (RuntimeException ignored) {
+        // The plain child read below still works.
+      }
+    }
+    return parent.getChild(index);
+  }
+
+  private static final class WebStop {
+    final boolean halt;
+    final @Nullable AccessibilityNodeInfoCompat node;
+
+    WebStop(boolean halt, @Nullable AccessibilityNodeInfoCompat node) {
+      this.halt = halt;
+      this.node = node;
+    }
+  }
+
+  /** The first item a swipe would land on, or a halt when reading further would skip that item. */
+  private static WebStop webStop(
+      AccessibilityNodeInfoCompat pivot, @Nullable AccessibilityNodeInfoCompat node,
+      BooleanSupplier cancelled, int depth, int seen) {
+    if (cancelled.getAsBoolean() || seen > 32 || depth > 4) return new WebStop(true, null);
+    if (node == null || node.equals(pivot) || excludedWebNode(node) || !node.isVisibleToUser()
+        || !node.isEnabled() || node.getWindowId() != pivot.getWindowId()
+        || !TextUtils.equals(pivot.getPackageName(), node.getPackageName())
+        || !WebInterfaceUtils.supportsWebActions(node)
+        || isDynamicTimestampOrProgressNode(node)) {
+      return new WebStop(true, null);
+    }
+    if (Role.getRole(node) == Role.ROLE_WEB_VIEW) return new WebStop(false, null);
+    if (hasWebName(node) || node.isClickable() || node.isCheckable() || node.isHeading()
+        || node.isSelected()) {
+      return new WebStop(false, AccessibilityNodeInfoCompat.obtain(node));
+    }
+    int count = node.getChildCount();
+    int limit = Math.min(count, 8);
+    for (int i = 0; i < limit; i++) {
+      if (cancelled.getAsBoolean()) return new WebStop(true, null);
+      WebStop nested = webStop(pivot, node.getChild(i), cancelled, depth + 1, seen + i + 1);
+      if (nested.halt || nested.node != null) return nested;
+    }
+    return new WebStop(false, null);
   }
 
   private static boolean hasWebName(AccessibilityNodeInfoCompat node) {

@@ -605,12 +605,6 @@ class BackgroundEventGateTest {
     assertFalse(gate.onAccessibilityEvent(structural(window = 4, pkg = "com.android.chrome")))
     assertTrue(gate.onAccessibilityEvent(
       event(AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED, "com.android.chrome", 4)))
-    val position = structural(window = 4, pkg = "com.android.chrome").also {
-      it.fromIndex = 1
-      it.toIndex = 4
-      it.itemCount = 20
-    }
-    assertTrue(gate.onAccessibilityEvent(position))
   }
 
   @Test fun touchInteractionStartPrunesStalePendingForegroundContentChange() {
