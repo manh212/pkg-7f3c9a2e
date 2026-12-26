@@ -170,7 +170,7 @@ public final class VpsConnection {
       c.setRequestMethod("POST");
       c.setRequestProperty("Content-Type", "application/json");
       if (route.startsWith("accounts/")) {
-        c.setRequestProperty("X-Meridian-Session-Cap", "900");
+        c.setRequestProperty("X-Meridian-Session-Cap", "300");
       }
       if (token != null) c.setRequestProperty("Authorization", "Bearer " + token);
       c.setDoOutput(true);

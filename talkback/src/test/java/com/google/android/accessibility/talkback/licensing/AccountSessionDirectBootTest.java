@@ -17,6 +17,34 @@ import org.robolectric.annotation.Config;
 public class AccountSessionDirectBootTest {
 
   @Test
+  public void serverReasonsRemainDistinctWhenReopeningSettings() {
+    Context context = RuntimeEnvironment.getApplication();
+    Shadows.shadowOf(context.getSystemService(UserManager.class)).setUserUnlocked(true);
+    android.content.SharedPreferences prefs =
+        context.getSharedPreferences("meridian.vps.account", Context.MODE_PRIVATE);
+    prefs.edit().putString("last_mode", "none").putString("last_inactive_reason", "revoked").apply();
+    assertEquals("Đã thu hồi bản quyền", AccountSession.licenseSummary(context));
+    prefs.edit().putString("last_inactive_reason", "locked").apply();
+    assertEquals("Tài khoản đang bị khóa", AccountSession.licenseSummary(context));
+    prefs.edit().putString("last_inactive_reason", "device_blocked").apply();
+    assertEquals("Thiết bị này đã bị chặn truy cập", AccountSession.licenseSummary(context));
+    assertFalse(AccountSession.needsSignIn(context));
+    prefs.edit().putString("last_inactive_reason", "device_unlinked").apply();
+    org.junit.Assert.assertTrue(AccountSession.needsSignIn(context));
+    prefs.edit().clear().apply();
+  }
+
+  @Test
+  public void transportErrorsDoNotReportLicenseExpiry() {
+    assertEquals("Mất kết nối với máy chủ. Hãy kiểm tra mạng.",
+        AccountSession.connectionFailure(new java.net.UnknownHostException()));
+    assertEquals("Máy chủ phản hồi quá chậm. Hãy thử lại.",
+        AccountSession.connectionFailure(new java.net.SocketTimeoutException()));
+    assertEquals("Không xác minh được kết nối bảo mật.",
+        AccountSession.connectionFailure(new javax.net.ssl.SSLException("test")));
+  }
+
+  @Test
   public void lockedDirectBootFailsClosedWithoutThrowing() {
     Context context = RuntimeEnvironment.getApplication();
     UserManager um = context.getSystemService(UserManager.class);

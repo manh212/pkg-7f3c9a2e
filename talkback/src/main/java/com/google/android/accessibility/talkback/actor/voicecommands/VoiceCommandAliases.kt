@@ -182,6 +182,10 @@ internal object VoiceCommandAliases {
 
     // Notifications, clipboard, editing
     ResourceAliases(
+      R.string.shortcut_value_notifications,
+      listOf("mở thông báo"),
+    ),
+    ResourceAliases(
       R.string.shortcut_value_read_notifications,
       listOf("có thông báo gì", "xem thông báo", "read notifications"),
     ),
@@ -295,7 +299,7 @@ internal object VoiceCommandAliases {
     DirectAliases(ExtendedCommandActions.ACTION_OPEN_ASSISTANTS, listOf("mở cài đặt trợ lý", "cài đặt trợ lý", "mở trợ lý", "trợ lý")),
     DirectAliases(
       ExtendedCommandActions.ACTION_OPEN_NOTIFICATION_LIST,
-      listOf("danh sách thông báo", "mở thông báo"),
+      listOf("danh sách thông báo", "mở danh sách thông báo", "mở bảng thông báo của hệ thống"),
     ),
     DirectAliases(
       ExtendedCommandActions.ACTION_OPEN_NOTIFICATION_HISTORY,

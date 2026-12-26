@@ -40,7 +40,7 @@
   <string translatable="false" name="command_activate_current_action">Kích hoạt hành động hiện tại</string>
 
   <string translatable="false" name="command_toggle_direct_touch">Bật/tắt Chạm trực tiếp</string>
-  <string translatable="false" name="command_open_notification_list">Mở Danh sách thông báo</string>
+  <string translatable="false" name="command_open_notification_list">Mở bảng thông báo của hệ thống</string>
   <string translatable="false" name="command_open_notification_history">Mở Lịch sử thông báo</string>
   <string translatable="false" name="command_toggle_back_tap">Bật/tắt Gõ mặt lưng</string>
   <string translatable="false" name="command_manual_translation">Nhập và dịch thủ công</string>

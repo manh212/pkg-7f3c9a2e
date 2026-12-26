@@ -577,7 +577,7 @@ public final class AccountSession {
   }
   static String status() {
     if (active()) return state;
-    return bearer != null ? "Phiên đã hết hạn. Hãy kiểm tra lại." : state;
+    return bearer != null ? "Phiên trực tuyến đã hết hạn. Hãy xác thực lại." : state;
   }
 
   static String inactiveReason(Context context) {
@@ -588,6 +588,11 @@ public final class AccountSession {
     } catch (IllegalStateException locked) {
       return "";
     }
+  }
+
+  static boolean needsSignIn(Context context) {
+    String reason = inactiveReason(context);
+    return "device_unlinked".equals(reason) || "sign_in_required".equals(reason);
   }
 
   static String licenseSummary(Context context) {
@@ -607,6 +612,9 @@ public final class AccountSession {
       exp = savedExp >= 0 ? savedExp : null;
       reason = p.getString("last_inactive_reason", "");
     }
+    if ("revoked".equals(reason)) return "Đã thu hồi bản quyền";
+    if ("sign_in_required".equals(reason)) return "Cần đăng nhập lại";
+    if ("access_denied".equals(reason)) return "Máy chủ từ chối xác thực";
     if ("locked".equals(reason)) {
       return "Tài khoản đang bị khóa";
     }
@@ -655,6 +663,35 @@ public final class AccountSession {
     return "Chưa kích hoạt bản quyền";
   }
 
+  static String connectionFailure(Throwable error) {
+    if (error instanceof java.net.SocketTimeoutException) return "Máy chủ phản hồi quá chậm. Hãy thử lại.";
+    if (error instanceof java.net.UnknownHostException || error instanceof java.net.SocketException) {
+      return "Mất kết nối với máy chủ. Hãy kiểm tra mạng.";
+    }
+    if (error instanceof javax.net.ssl.SSLException) return "Không xác minh được kết nối bảo mật.";
+    return "Chưa xác minh được phiên trực tuyến. Hãy thử lại.";
+  }
+
+  private static void clearRejectedSession(Context app, String deviceId, String reason, String message) {
+    if (deviceId.isEmpty() || !deviceId.equals(device(app))) return;
+    bearer = null;
+    deadline = 0;
+    entitlements = null;
+    activeDevice = "";
+    licenseMode = "none";
+    expiresAtSec = null;
+    inactiveReason = reason;
+    state = message;
+    SharedPreferences p = prefs(app);
+    p.edit().putBoolean("bound", false).putString("last_mode", "none")
+        .putString("last_inactive_reason", reason).remove("last_expires_at")
+        .remove(KEY_VERIFIED_AT).remove(KEY_VERIFIED_ENTS).remove(KEY_LEASE_MAC).apply();
+    writeSyncSnapshot(app, deviceId, username(app), "none", false, 0L, null, -1L, -1L, -1,
+        p.getLong(KEY_HIGH_WATER_WALL, 0L));
+    PluginLicenseVault.onVerifiedLicenseState(app, false);
+    com.google.android.accessibility.talkback.update.Updater.clearDeveloperAccess(app);
+  }
+
   static void logout(Context context) {
     Context app = context.getApplicationContext();
     bearer = null;
@@ -664,6 +701,7 @@ public final class AccountSession {
     licenseMode = "none";
     expiresAtSec = null;
     inactiveReason = "";
+    lastSubmitNetworkError = false;
     state = "Đã đăng xuất";
     nextCheck = 0;
     attestationSent = false;
@@ -729,8 +767,9 @@ public final class AccountSession {
         }
         long started = SystemClock.elapsedRealtime();
         JSONObject reply = c.post("accounts/" + action, data, null);
-        if (sentAttestation) attestationSent = true;
         VpsDistribution.verifySessionProof(reply, challenge.getString("challenge_id"));
+        if (refresh && !deviceId.equals(device(app))) throw new IOException("Thiết bị đã thay đổi.");
+        if (sentAttestation) attestationSent = true;
         String assigned = java.util.UUID.fromString(reply.getString("device_id")).toString();
         if (refresh && !deviceId.equals(assigned)) throw new IOException("Thiết bị không khớp.");
         bearer = null;
@@ -792,6 +831,7 @@ public final class AccountSession {
           activeDevice = assigned;
           bearer = token;
         } else {
+          com.google.android.accessibility.talkback.update.Updater.clearDeveloperAccess(app);
           String m = reply.optString("mode", "none");
           Long expSec = reply.isNull("expires_at") ? null : reply.getLong("expires_at");
           String reason = reply.optString("inactive_reason", "");
@@ -826,17 +866,17 @@ public final class AccountSession {
       } catch (VpsStore.AuthenticationExpired e) {
         lastSubmitNetworkError = false;
         result = action.equals("session") ? "Cần đăng nhập lại." : "Tên đăng nhập hoặc mật khẩu chưa đúng.";
-        if (action.equals("session")) { bearer = null; deadline = 0; entitlements = null; activeDevice = ""; state = result; prefs(app).edit().putBoolean("bound", false).remove(KEY_VERIFIED_AT).remove(KEY_VERIFIED_ENTS).remove(KEY_LEASE_MAC).apply(); if (deviceId.equals(device(app))) writeSyncSnapshot(app, deviceId, username(app), "none", false, 0L, null, -1L, -1L, -1, prefs(app).getLong(KEY_HIGH_WATER_WALL, 0L)); PluginLicenseVault.onVerifiedLicenseState(app, false); }
+        if (action.equals("session")) clearRejectedSession(app, deviceId, "sign_in_required", result);
       } catch (VpsStore.PermissionDenied e) {
         lastSubmitNetworkError = false;
-        result = "Tài khoản hoặc thiết bị bị chặn.";
-        if (action.equals("session")) { bearer = null; deadline = 0; entitlements = null; activeDevice = ""; state = result; prefs(app).edit().putBoolean("bound", false).remove(KEY_VERIFIED_AT).remove(KEY_VERIFIED_ENTS).remove(KEY_LEASE_MAC).apply(); if (deviceId.equals(device(app))) writeSyncSnapshot(app, deviceId, username(app), "none", false, 0L, null, -1L, -1L, -1, prefs(app).getLong(KEY_HIGH_WATER_WALL, 0L)); PluginLicenseVault.onVerifiedLicenseState(app, false); }
+        result = "Máy chủ từ chối xác thực.";
+        if (action.equals("session")) clearRejectedSession(app, deviceId, "access_denied", result);
       } catch (Exception e) {
         lastSubmitNetworkError = true;
         result = e.getClass() == IOException.class && e.getMessage() != null && e.getMessage().startsWith("Máy chủ HTTPS")
             ? "Chưa cấu hình HTTPS cho máy chủ." : e.getClass() == IOException.class &&
             ("Tên đăng nhập hoặc thiết bị đã được sử dụng.".equals(e.getMessage()) ||
-             "Quá nhiều yêu cầu. Hãy thử lại sau.".equals(e.getMessage())) ? e.getMessage() : "Không thể xác thực. Hãy thử lại.";
+             "Quá nhiều yêu cầu. Hãy thử lại sau.".equals(e.getMessage())) ? e.getMessage() : connectionFailure(e);
         if (!active()) { bearer = null; state = result; }
       }
       String message = result;
@@ -936,11 +976,23 @@ public final class AccountSession {
     return token;
   }
 
+  private static boolean refreshing;
+
+  static synchronized void onReconnected(Context context) {
+    if (lastSubmitNetworkError) nextCheck = 0;
+    refresh(context);
+  }
+
   static synchronized void refresh(Context context) {
     if (!androidx.core.os.UserManagerCompat.isUserUnlocked(context) || device(context).isEmpty()) return;
     long now = SystemClock.elapsedRealtime();
-    if (now < nextCheck) return;
+    if (refreshing || now < nextCheck) return;
+    refreshing = true;
     nextCheck = now + 40000L;
-    submit(context, "session", "", "", null);
+    submit(context, "session", "", "", ignored -> {
+      synchronized (AccountSession.class) {
+        refreshing = false;
+      }
+    });
   }
 }

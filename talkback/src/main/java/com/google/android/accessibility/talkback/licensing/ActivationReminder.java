@@ -13,21 +13,51 @@ public final class ActivationReminder {
   private static final Runnable TICK = new Runnable() {
     @Override public void run() {
       AccessibilityService service = serviceRef.get();
-      if (service == null || !UserManagerCompat.isUserUnlocked(service)) return;
-      AccountSession.refresh(service);
+      if (service == null) return;
+      if (UserManagerCompat.isUserUnlocked(service)) AccountSession.refresh(service);
       MAIN.postDelayed(this, 45000L);
     }
   };
 
+  private static android.net.ConnectivityManager networkManager;
+  private static final android.net.ConnectivityManager.NetworkCallback NETWORK =
+      new android.net.ConnectivityManager.NetworkCallback() {
+        @Override public void onAvailable(android.net.Network network) {
+          MAIN.post(() -> {
+            AccessibilityService service = serviceRef.get();
+            if (service != null && UserManagerCompat.isUserUnlocked(service)) {
+              AccountSession.onReconnected(service);
+            }
+          });
+        }
+      };
+
+  private static void stopWatchingNetwork() {
+    if (networkManager == null) return;
+    try {
+      networkManager.unregisterNetworkCallback(NETWORK);
+    } catch (RuntimeException ignored) {
+    }
+    networkManager = null;
+  }
+
   private ActivationReminder() {}
   public static void startService(AccessibilityService service) {
     MAIN.removeCallbacks(TICK);
+    stopWatchingNetwork();
     serviceRef = new WeakReference<>(service);
+    try {
+      networkManager = service.getSystemService(android.net.ConnectivityManager.class);
+      if (networkManager != null) networkManager.registerDefaultNetworkCallback(NETWORK);
+    } catch (RuntimeException ignored) {
+      networkManager = null;
+    }
     TICK.run();
   }
   public static void stopService(AccessibilityService service) {
     if (serviceRef.get() == service) {
       serviceRef.clear();
+      stopWatchingNetwork();
       MAIN.removeCallbacks(TICK);
     }
   }

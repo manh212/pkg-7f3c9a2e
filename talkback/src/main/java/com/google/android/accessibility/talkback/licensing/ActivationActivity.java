@@ -44,7 +44,7 @@ public final class ActivationActivity extends Activity {
     button("Hỗ trợ", v -> startActivity(new Intent(this, SupportActivity.class)));
     username.requestFocus();
     syncAuthButtons();
-    if (!AccountSession.device(this).isEmpty()) submit("session");
+    if (!AccountSession.device(this).isEmpty() && !AccountSession.needsSignIn(this)) submit("session");
   }
 
   private EditText field(String title, int flags) {
@@ -117,7 +117,7 @@ public final class ActivationActivity extends Activity {
   }
 
   private void syncAuthButtons() {
-    boolean signedIn = !AccountSession.device(this).isEmpty();
+    boolean signedIn = !AccountSession.device(this).isEmpty() && !AccountSession.needsSignIn(this);
     login.setVisibility(signedIn ? View.GONE : View.VISIBLE);
     register.setVisibility(signedIn ? View.GONE : View.VISIBLE);
     username.setEnabled(!signedIn);

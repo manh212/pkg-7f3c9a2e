@@ -99,7 +99,7 @@ public final class AccountCenterActivity extends Activity {
       return;
     }
 
-    setStatus("");
+    setStatus("Đang kiểm tra tài khoản");
     Context app = getApplicationContext();
     worker.execute(() -> {
       try {
@@ -124,14 +124,18 @@ public final class AccountCenterActivity extends Activity {
           renderInactiveCenter();
         });
       } catch (Exception e) {
-        String msg = e.getMessage() != null && !e.getMessage().trim().isEmpty()
-            ? e.getMessage() : "Không thể tải thẻ vai trò từ máy chủ.";
+        String msg = e instanceof java.net.SocketException || e instanceof java.net.UnknownHostException
+                || e instanceof java.net.SocketTimeoutException || e instanceof javax.net.ssl.SSLException
+            ? AccountSession.connectionFailure(e) : e.getClass() == java.io.IOException.class && e.getMessage() != null
+                ? e.getMessage() : "Không thể tải thông tin tài khoản.";
+        String offline = AccountSession.hasValidLicense(app)
+            ? "Có thể sử dụng ngoại tuyến" : "Cần xác minh lại để sử dụng tiện ích trả phí";
         runOnUiThread(() -> {
           if (destroyed) return;
           body.removeAllViews();
           setStatus(msg);
           cardColored("Tài khoản: " + AccountSession.username(this)
-              + "\n" + AccountSession.licenseSummary(this), "#FEE2E2", "#FCA5A5");
+              + "\n" + AccountSession.licenseSummary(this) + "\n" + offline, "#FEE2E2", "#FCA5A5");
           button("Thử lại", this::loadCenter);
           button("Đăng xuất", this::confirmLogout);
         });
@@ -143,7 +147,7 @@ public final class AccountCenterActivity extends Activity {
     body.removeAllViews();
     String username = AccountSession.username(this);
     String summary = AccountSession.licenseSummary(this);
-    setStatus(summary);
+    setStatus("Không có phiên trực tuyến");
     cardColored(
         "Tài khoản: " + (username.isEmpty() ? "(chưa rõ)" : username)
             + "\n" + summary,
@@ -151,6 +155,9 @@ public final class AccountCenterActivity extends Activity {
     button("Gia hạn và thanh toán",
         () -> startActivity(new Intent(this, PaymentInfoActivity.class)));
     button("Kiểm tra lại", this::loadCenter);
+    if (AccountSession.needsSignIn(this)) {
+      button("Đăng nhập lại", () -> startActivity(new Intent(this, ActivationActivity.class)));
+    }
     button("Đăng xuất", this::confirmLogout);
   }
 
@@ -166,7 +173,7 @@ public final class AccountCenterActivity extends Activity {
     boolean canModerate = caps != null && caps.optBoolean("forum_moderate", false);
     boolean isDev = caps != null && caps.optBoolean("developer_console", false);
 
-    setStatus(username + " · " + roleLabel);
+    setStatus("Phiên trực tuyến còn hạn");
 
     String summary = "Tài khoản: " + username
         + "\nVai trò: " + roleLabel + (suspended ? " (Tạm khóa)" : "")

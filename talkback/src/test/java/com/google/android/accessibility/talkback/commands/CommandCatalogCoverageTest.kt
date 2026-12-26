@@ -32,6 +32,23 @@ class CommandCatalogCoverageTest {
   }
 
   @Test
+  fun systemShadeAndRegularNotificationsHaveSeparateCommands() {
+    val system = ExtendedCommandActions.ACTION_OPEN_NOTIFICATION_LIST
+    val normal = context.getString(R.string.shortcut_value_notifications)
+    assertEquals("EXTENDED_OPEN_NOTIFICATION_LIST", system)
+    assertEquals("Mở bảng thông báo của hệ thống", ExtendedCommandActions.labelFor(context, system))
+    assertFalse(system == normal)
+    val values = Commands.categories(context).flatMap { it.commands }.map { it.value }.toSet()
+    assertTrue(values.containsAll(setOf(system, normal)))
+    assertFalse(ExtendedCommandActions.perform(context, normal) {})
+    assertFalse(ExtendedCommandActions.perform(context, system) {})
+    val aliases = com.google.android.accessibility.talkback.actor.voicecommands.VoiceCommandAliases
+      .entriesFor(context, setOf(system, normal)).associate { it.phrase to it.value }
+    assertEquals(normal, aliases["mở thông báo"])
+    assertEquals(system, aliases["mở bảng thông báo của hệ thống"])
+  }
+
+  @Test
   fun commonCatalogContainsEveryAssignableProviderCommand() {
     val values = Commands.categories(context).flatMap { it.commands }.map { it.value }.toSet()
     val expected = buildSet {

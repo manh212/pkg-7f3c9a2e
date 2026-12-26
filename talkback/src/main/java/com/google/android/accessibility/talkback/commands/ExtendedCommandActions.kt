@@ -27,7 +27,7 @@ import com.google.android.accessibility.talkback.gesture.BackTapCommands
 import com.google.android.accessibility.talkback.preference.base.AssistantsGroupFragment
 import com.google.android.accessibility.talkback.recognition.ScreenAssistant
 import com.google.android.accessibility.talkback.taskassistant.TaskAssistantFragment
-import com.google.android.accessibility.talkback.notificationlist.NotificationListActivity
+import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.talkback.notifications.NotificationHistoryFragment
 import com.google.android.accessibility.talkback.preference.TalkBackPreferencesActivity
 import com.google.android.accessibility.talkback.preference.TalkBackPreferencesActivity.TalkBackSubSettings
@@ -246,8 +246,8 @@ object ExtendedCommandActions {
         return true
       }
       ACTION_OPEN_NOTIFICATION_LIST -> {
-        launchActivity(context, Intent(context, NotificationListActivity::class.java))
-        return true
+        val service = (context as? TalkBackService) ?: TalkBackService.getInstance()
+        return service?.openSystemNotificationShade() == true
       }
       ACTION_MANUAL_TRANSLATION -> {
         launchActivity(context, Intent(context, ManualTranslationActivity::class.java))
