@@ -321,8 +321,22 @@ public class LogUtils {
     return debugLogEnabled;
   }
 
+  private static final long LIGHT_LOGGING_WINDOW_MS = 250L;
+
   public static boolean shouldLog(int logLevel) {
-    return debugLogEnabled || logLevel >= Log.ERROR;
+    if (logLevel >= Log.ERROR) {
+      return true;
+    }
+    if (!debugLogEnabled) {
+      return false;
+    }
+    if (logLevel < Log.WARN
+        && com.google.android.accessibility.utils.LatencyExperiments.Feature.LIGHT_LOGGING.enabled()
+        && com.google.android.accessibility.utils.LatencyExperiments.inputIsActive(
+            LIGHT_LOGGING_WINDOW_MS)) {
+      return false;
+    }
+    return true;
   }
 
   public static void setLogFile(@Nullable File file) {

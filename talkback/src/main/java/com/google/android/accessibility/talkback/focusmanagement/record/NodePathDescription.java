@@ -571,18 +571,23 @@ public final class NodePathDescription {
       return null;
     }
     ArrayList<AccessibilityNodeInfoCompat> matches = new ArrayList<>(2);
-    AccessibilityNodeInfoUtils.searchFromBfs(root, Filter.node(node -> {
-      if (deadline.shouldStop()) return true;
-      if (TextUtils.equals(packageName, node.getPackageName())
-          && matchesLeafText(node)
-          && AccessibilityNodeInfoUtils.shouldFocusNode(node)
-          && (AccessibilityNodeInfoUtils.isInCollection(node)
-              || AccessibilityNodeInfoUtils.hasMatchingAncestor(
-                  node, AccessibilityNodeInfoUtils.FILTER_AUTO_SCROLL))) {
-        matches.add(node);
-      }
-      return matches.size() == 2;
-    }));
+    AccessibilityNodeInfoUtils.searchFromBfs(
+        root,
+        Filter.node(
+            node -> {
+              if (deadline.shouldStop()) return true;
+              if (TextUtils.equals(packageName, node.getPackageName())
+                  && matchesLeafText(node)
+                  && AccessibilityNodeInfoUtils.shouldFocusNode(node)
+                  && (AccessibilityNodeInfoUtils.isInCollection(node)
+                      || AccessibilityNodeInfoUtils.hasMatchingAncestor(
+                          node, AccessibilityNodeInfoUtils.FILTER_AUTO_SCROLL))) {
+                matches.add(node);
+              }
+              return matches.size() == 2;
+            }),
+        /* filterToSkip= */ null,
+        deadline::shouldStop);
     return !deadline.stopped() && matches.size() == 1 ? matches.get(0) : null;
   }
 
