@@ -493,10 +493,12 @@ object TraversalTreeCache {
     lastPivotWindowId = pivot.windowId
     lastPivotDeltaSum = FocusProcessorForLogicalNavigation.scrollDeltaSumY()
     val scrollableAncestor =
-      AccessibilityNodeInfoUtils.getMatchingAncestor(
-        pivot,
-        AccessibilityNodeInfoUtils.FILTER_SCROLLABLE,
-      )
+      runCatching {
+        AccessibilityNodeInfoUtils.getMatchingAncestor(
+          pivot,
+          AccessibilityNodeInfoUtils.FILTER_SCROLLABLE,
+        )
+      }.getOrNull()
     if (scrollableAncestor != null) {
       scrollableAncestor.getBoundsInScreen(lastPivotListBounds)
     } else {
