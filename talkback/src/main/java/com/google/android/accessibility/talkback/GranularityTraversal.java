@@ -130,6 +130,10 @@ public final class GranularityTraversal {
    *   <li>View with selectable text that aren't edit texts.
    * </ul>
    */
+  private static boolean isFocusedEditable(AccessibilityNodeInfoCompat node) {
+    return (Role.getRole(node) == Role.ROLE_EDIT_TEXT || node.isEditable()) && node.isFocused();
+  }
+
   static boolean shouldHandleGranularityTraversalInTalkback(AccessibilityNodeInfoCompat node) {
 
     // Webviews are handled by the framework.
@@ -137,10 +141,11 @@ public final class GranularityTraversal {
       LogUtils.v(TAG, "Granularity traversal not handled by Talkback since its a webview");
       return false;
     }
-    // Edit texts that have input focus or non-editable selectable texts are handled by the
-    // framework.
-    if ((Role.getRole(node) == Role.ROLE_EDIT_TEXT) && node.isFocused()
-        || AccessibilityNodeInfoUtils.isNonEditableSelectableText(node)) {
+    // Edit texts that have input focus, non-editable selectable texts, and password fields are
+    // handled by the framework so their native cursor/selection and masking stay authoritative.
+    if (isFocusedEditable(node)
+        || AccessibilityNodeInfoUtils.isNonEditableSelectableText(node)
+        || node.isPassword()) {
       LogUtils.v(TAG, "Granularity traversal not handled by Talkback as node is focused");
       return false;
     }
@@ -211,12 +216,12 @@ public final class GranularityTraversal {
    */
   public static boolean shouldHandleLineGranularityTraversalInTalkback(
       AccessibilityNodeInfoCompat node, boolean forward) {
-    if (WebInterfaceUtils.isWebContainer(node)) {
+    if (WebInterfaceUtils.isWebContainer(node) || node.isPassword()) {
       LogUtils.v(TAG, "Line granularity traversal is handled by the framework");
       return false;
     }
 
-    if (Role.getRole(node) != Role.ROLE_EDIT_TEXT) {
+    if (!isFocusedEditable(node)) {
       return !TextUtils.isEmpty(getLineTraversalText(node));
     }
 
@@ -248,7 +253,41 @@ public final class GranularityTraversal {
    */
   public boolean traverseAtLineGranularity(
       AccessibilityNodeInfoCompat node, boolean forward, EventId eventId) {
-    if (Role.getRole(node) != Role.ROLE_EDIT_TEXT) {
+    if (AccessibilityNodeInfoUtils.isNonEditableSelectableText(node)) {
+      if (!node.refresh()) {
+        return false;
+      }
+      CharSequence text = getLineTraversalText(node);
+      if (TextUtils.isEmpty(text)) {
+        return false;
+      }
+      int current = forward ? node.getTextSelectionEnd() : node.getTextSelectionStart();
+      if (current < 0) {
+        current = forward ? 0 : text.length();
+      }
+      TextSegmentIterator iterator =
+          GranularityIterator.getLogicalLineIterator(lineIteratorMode, text);
+      int[] range = forward ? iterator.following(current) : iterator.preceding(current);
+      if (range == null) {
+        return false;
+      }
+      int segmentStart = range[0];
+      int segmentEnd = range[1];
+      int cursor = forward ? segmentEnd : segmentStart;
+      Bundle args = new Bundle();
+      args.putInt(AccessibilityNodeInfoCompat.ACTION_ARGUMENT_SELECTION_START_INT, cursor);
+      args.putInt(AccessibilityNodeInfoCompat.ACTION_ARGUMENT_SELECTION_END_INT, cursor);
+      pipelineReturner.ifPresent(
+          feedbackReturner ->
+              feedbackReturner.returnFeedback(
+                  eventId,
+                  Feedback.nodeAction(
+                      node, AccessibilityNodeInfoCompat.ACTION_SET_SELECTION, args)));
+      sendViewTextTraversedAtGranularityEvent(
+          segmentStart, segmentEnd, forward, text, CursorGranularity.LINE.value, node, eventId);
+      return true;
+    }
+    if (!isFocusedEditable(node)) {
       return traverseAtGranularity(
           node, AccessibilityNodeInfoCompat.MOVEMENT_GRANULARITY_LINE, forward, eventId);
     }
@@ -386,15 +425,13 @@ public final class GranularityTraversal {
     }
 
     CharSequence contentDescription = node.getContentDescription();
-    if (TextUtils.isEmpty(contentDescription)
-        && !TextUtils.isEmpty(nodeText)
-        && node.getMovementGranularities() == 0) {
+    if (TextUtils.isEmpty(contentDescription) && !TextUtils.isEmpty(nodeText)) {
       return nodeText;
     }
     return contentDescription;
   }
 
-  private int getCursorPosition(AccessibilityNodeInfoCompat node) {
+  int getCursorPosition(AccessibilityNodeInfoCompat node) {
     if (cache.containsKey(node)) {
       return cache.get(node);
     }

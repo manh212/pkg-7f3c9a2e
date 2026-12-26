@@ -1648,12 +1648,19 @@ public class FocusProcessorForLogicalNavigation {
       }
       return null;
     }
+    boolean continuesAfterScrolledAway = TraversalTreeCache.continuesAfterScrolledAway(windowId);
+    if (!continuesAfterScrolledAway
+        && lastNode != null
+        && lastNode.refresh()
+        && lastNode.isVisibleToUser()
+        && lastNode.getWindowId() == windowId
+        && AccessibilityNodeInfoUtils.shouldFocusNode(lastNode)) {
+      LogUtils.i(TAG, "No focus to move from; going on from the place of the last navigation.");
+      return lastNode;
+    }
     AccessibilityNodeInfoCompat nearest =
         TraversalTreeCache.pivotAfterRemoval(root, goesForward(navigationAction), lastNode);
     if (nearest == null || !nearest.refresh()) {
-      // Khi ứng dụng (ví dụ trình phát thoại Telegram) làm mới giao diện làm rớt cờ
-      // accessibilityFocused nhưng node tin nhắn hiện tại vẫn hiển thị, dùng trực tiếp lastNode
-      // làm điểm tựa để vuốt sang tin nhắn kế tiếp thay vì rơi về đầu màn hình và lặp 2 tin nhắn.
       if (lastNode != null
           && lastNode.refresh()
           && lastNode.isVisibleToUser()

@@ -304,6 +304,9 @@ object TraversalTreeCache {
   /** The sum of scroll deltas when [lastPivotTop] was read, to follow the place as lists scroll. */
   private var lastPivotDeltaSum = 0
 
+  /** Screen bounds of the scrollable container holding the last pivot, if any. */
+  private val lastPivotListBounds = Rect()
+
   /**
    * Set when scrolling ahead moved the focused item off screen: its bounds and its list's before
    * the page, the sum of scroll deltas then (see
@@ -489,6 +492,16 @@ object TraversalTreeCache {
     lastPivotTop = bounds.top
     lastPivotWindowId = pivot.windowId
     lastPivotDeltaSum = FocusProcessorForLogicalNavigation.scrollDeltaSumY()
+    val scrollableAncestor =
+      AccessibilityNodeInfoUtils.getMatchingAncestor(
+        pivot,
+        AccessibilityNodeInfoUtils.FILTER_SCROLLABLE,
+      )
+    if (scrollableAncestor != null) {
+      scrollableAncestor.getBoundsInScreen(lastPivotListBounds)
+    } else {
+      lastPivotListBounds.setEmpty()
+    }
     scrolledAwayBounds = null
   }
 
@@ -591,6 +604,7 @@ object TraversalTreeCache {
     order: OrderedTraversalStrategy,
     place: Int,
     bounds: Rect,
+    listBounds: Rect? = null,
   ): AccessibilityNodeInfoCompat? {
     var above: AccessibilityNodeInfoCompat? = null
     for (node in order.dumpTree()) {
@@ -598,12 +612,23 @@ object TraversalTreeCache {
         continue
       }
       node.getBoundsInScreen(bounds)
+      if (listBounds != null && !listBounds.isEmpty && !isWithinListBounds(bounds, listBounds)) {
+        continue
+      }
       if (bounds.top >= place) {
         return above ?: node
       }
       above = node
     }
-    return above
+    return above ?: if (listBounds != null) lastNodeAbove(order, place, bounds, null) else null
+  }
+
+  private fun isWithinListBounds(nodeBounds: Rect, listBounds: Rect): Boolean {
+    if (nodeBounds.isEmpty || listBounds.isEmpty) {
+      return false
+    }
+    val centerY = nodeBounds.centerY()
+    return centerY >= listBounds.top && centerY <= listBounds.bottom
   }
 
   @JvmStatic
@@ -687,24 +712,41 @@ object TraversalTreeCache {
         }
         return nodes.getOrNull(target + 1) ?: nodes.getOrNull(target)
       }
+      val listBounds = scrolledAwayListBounds.takeIf { !it.isEmpty }
+      val clampedPlace =
+        if (listBounds != null) place.coerceIn(listBounds.top, listBounds.bottom) else place
       if (!forward) {
-        for (node in nodes) {
+        val inList =
+          if (listBounds != null) {
+            nodes.filter { node ->
+              node.getBoundsInScreen(bounds)
+              node.isVisibleToUser && isWithinListBounds(bounds, listBounds)
+            }
+          } else {
+            nodes
+          }
+        val candidates = if (inList.isNotEmpty()) inList else nodes
+        for (node in candidates) {
           node.getBoundsInScreen(bounds)
-          if (bounds.top >= place) {
+          if (bounds.top >= clampedPlace) {
             return node
           }
         }
-        return nodes.lastOrNull()
+        return candidates.lastOrNull()
       }
-      return lastNodeAbove(order, place, bounds)
+      return lastNodeAbove(order, clampedPlace, bounds, listBounds)
     }
-    return nodeNearPlace(
-      order,
-      placeAfterScrolls(lastPivotTop, FocusProcessorForLogicalNavigation.scrollDeltaSumY() - lastPivotDeltaSum),
-      bounds,
-      forward,
-      lost,
-    )
+    val rawPlace =
+      placeAfterScrolls(lastPivotTop, FocusProcessorForLogicalNavigation.scrollDeltaSumY() - lastPivotDeltaSum)
+    val listBounds = lastPivotListBounds.takeIf { !it.isEmpty }
+    val clampedPlace =
+      if (listBounds != null && rawPlace != Int.MIN_VALUE) {
+        rawPlace.coerceIn(listBounds.top, listBounds.bottom)
+      } else {
+        rawPlace
+      }
+    return nodeNearPlace(order, clampedPlace, bounds, forward, lost, listBounds)
+      ?: if (listBounds != null) nodeNearPlace(order, rawPlace, bounds, forward, lost, null) else null
   }
 
   /** How far below the place a node drawn again for the lost one can start. */
@@ -722,6 +764,7 @@ object TraversalTreeCache {
     bounds: Rect,
     forward: Boolean,
     lost: AccessibilityNodeInfoCompat?,
+    listBounds: Rect? = null,
   ): AccessibilityNodeInfoCompat? {
     val lostLabel = lost?.let { it.contentDescription?.toString() ?: it.text?.toString() }
     var above: AccessibilityNodeInfoCompat? = null
@@ -731,6 +774,9 @@ object TraversalTreeCache {
         continue
       }
       node.getBoundsInScreen(bounds)
+      if (listBounds != null && !isWithinListBounds(bounds, listBounds)) {
+        continue
+      }
       if (bounds.top < place) {
         if (atPlace == null) {
           above = node
