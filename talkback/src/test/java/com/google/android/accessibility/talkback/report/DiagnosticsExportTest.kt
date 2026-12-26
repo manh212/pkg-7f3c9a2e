@@ -272,7 +272,7 @@ class DiagnosticsExportTest {
       val line = "chữ ".repeat(400) + "\n"
       source.bufferedWriter().use { writer ->
         writer.write("discard oldest\n")
-        repeat(10000) { writer.write(line) }
+        repeat(24000) { writer.write(line) }
         writer.write("cuối\n")
       }
       val limit = DiagnosticsExport.EXPORT_BYTES
