@@ -769,7 +769,11 @@ public final class AccountSession {
               .putLong(KEY_VERIFIED_AT, verifiedNow)
               .putLong(KEY_VERIFIED_ELAPSED, verifiedElapsed)
               .putInt(KEY_VERIFIED_BOOT, bootCount)
-              .putLong(KEY_HIGH_WATER_WALL, highWater);
+              .putLong(KEY_HIGH_WATER_WALL, highWater)
+              .putString("last_mode", m)
+              .putString("last_inactive_reason", "");
+          if (expSec == null) ve.putLong("last_expires_at", -1L);
+          else ve.putLong("last_expires_at", expSec);
           if (joinedEnts == null) ve.remove(KEY_VERIFIED_ENTS);
           else ve.putString(KEY_VERIFIED_ENTS, joinedEnts);
           if (leaseMac.isEmpty()) ve.remove(KEY_LEASE_MAC);
@@ -784,12 +788,6 @@ public final class AccountSession {
           licenseMode = m;
           expiresAtSec = expSec;
           inactiveReason = "";
-          SharedPreferences.Editor le = prefs(app).edit()
-              .putString("last_mode", m)
-              .putString("last_inactive_reason", "");
-          if (expSec == null) le.putLong("last_expires_at", -1L);
-          else le.putLong("last_expires_at", expSec);
-          le.apply();
           state = licenseSummary(app);
           activeDevice = assigned;
           bearer = token;

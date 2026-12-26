@@ -138,7 +138,7 @@ public final class VpsTlsPinning {
     public void checkServerTrusted(X509Certificate[] chain, String authType, Socket socket) throws CertificateException {
       String host = null;
       if (socket instanceof SSLSocket) {
-        javax.net.ssl.SSLSession session = ((SSLSocket) socket).getSession();
+        javax.net.ssl.SSLSession session = ((SSLSocket) socket).getHandshakeSession();
         if (session != null) {
           host = session.getPeerHost();
         }
