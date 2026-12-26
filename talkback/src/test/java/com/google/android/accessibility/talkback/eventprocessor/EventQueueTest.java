@@ -334,4 +334,14 @@ public class EventQueueTest {
     queue.enqueue(event(AccessibilityEvent.TYPE_ANNOUNCEMENT, "announce"));
     assertEquals(false, queue.hasOnlyReplaceableBackgroundUpdates());
   }
+
+  @Test
+  public void pruneStaleContentChangesDropsContentUpdatesAndPreservesOtherEvents() {
+    queue.enqueue(event(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED, "c1"));
+    queue.enqueue(event(AccessibilityEvent.TYPE_ANNOUNCEMENT, "keep"));
+    queue.enqueue(event(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED, "c2"));
+    assertEquals(2, queue.pruneStaleContentChanges());
+    assertEquals("keep", tagOf(queue.dequeue()));
+    assertEquals(true, queue.isEmpty());
+  }
 }

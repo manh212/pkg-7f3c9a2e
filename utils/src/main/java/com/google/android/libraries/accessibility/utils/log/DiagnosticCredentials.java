@@ -168,20 +168,62 @@ public final class DiagnosticCredentials {
   }
 
   public static String redact(String value) {
-    for (String key : keyVariants) {
-      value = redactExact(value, key);
+    if (value == null || value.isEmpty()) {
+      return value;
+    }
+    String[] variants = keyVariants;
+    for (int i = 0; i < variants.length; i++) {
+      value = redactExact(value, variants[i]);
     }
     if ((value.indexOf('=') >= 0 || value.indexOf(':') >= 0)
+        && mightContainCredentialLabel(value)
         && CREDENTIAL_LABEL.matcher(value).find()) {
       Matcher password = PASSWORD.matcher(value);
       if (password.find()) value = password.replaceAll("$1" + MASK);
       Matcher labeled = LABELED.matcher(value);
       if (labeled.find()) value = labeled.replaceAll("$1" + MASK);
     }
-    if (value.contains("AIza") || value.contains("sk-") || value.contains("gsk_") || value.contains("hf_")) {
+    if (value.length() >= 23
+        && (value.contains("AIza")
+            || value.contains("sk-")
+            || value.contains("gsk_")
+            || value.contains("hf_"))) {
       Matcher provider = PROVIDER_KEY.matcher(value);
       if (provider.find()) value = provider.replaceAll(MASK);
     }
     return value;
+  }
+
+  private static boolean mightContainCredentialLabel(String value) {
+    return containsIgnoreCaseAscii(value, "key")
+        || containsIgnoreCaseAscii(value, "token")
+        || containsIgnoreCaseAscii(value, "authorization")
+        || containsIgnoreCaseAscii(value, "pass")
+        || containsIgnoreCaseAscii(value, "pwd")
+        || value.indexOf('ậ') >= 0
+        || value.indexOf('Ậ') >= 0;
+  }
+
+  private static boolean containsIgnoreCaseAscii(String haystack, String needleLower) {
+    int nLen = needleLower.length();
+    int limit = haystack.length() - nLen;
+    if (limit < 0) return false;
+    char firstLower = needleLower.charAt(0);
+    char firstUpper = (char) (firstLower - 32);
+    for (int i = 0; i <= limit; i++) {
+      char c = haystack.charAt(i);
+      if (c != firstLower && c != firstUpper) continue;
+      boolean match = true;
+      for (int j = 1; j < nLen; j++) {
+        char hc = haystack.charAt(i + j);
+        char nc = needleLower.charAt(j);
+        if (hc != nc && hc != (char) (nc - 32)) {
+          match = false;
+          break;
+        }
+      }
+      if (match) return true;
+    }
+    return false;
   }
 }

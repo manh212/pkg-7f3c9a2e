@@ -107,6 +107,11 @@ public class ProcessorEventQueue implements AccessibilityEventListener {
 
   @Override
   public void onAccessibilityEvent(AccessibilityEvent event, EventId eventId) {
+    if (event.getEventType() == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START) {
+      synchronized (eventQueue) {
+        eventQueue.pruneStaleContentChanges();
+      }
+    }
     if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED) {
       AccessibilityNodeInfoCompat source = FocusEventSource.read(event);
       if (WebInterfaceUtils.supportsWebActions(source)) {

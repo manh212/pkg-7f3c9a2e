@@ -163,6 +163,14 @@ public final class BackgroundEventGate {
     if (type == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START) {
       touching = true;
       onUserInput();
+      if (pendingForeground != null
+          && pendingForeground.getEventType() == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+          && !hasMeaningfulScrollPosition(pendingForeground)) {
+        deferredInvalidation.accept(pendingForeground);
+        EventProcessingStats.coalesced(pendingForeground);
+        pendingForeground.recycle();
+        pendingForeground = null;
+      }
       schedulePending();
       armTouchSafetyTimeout();
     } else if (type == AccessibilityEvent.TYPE_TOUCH_INTERACTION_END) {
