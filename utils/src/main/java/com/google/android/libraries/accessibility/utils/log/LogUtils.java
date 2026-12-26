@@ -260,7 +260,7 @@ public class LogUtils {
       return;
     }
 
-    String prefixedTag = DiagnosticCredentials.redact(logTagPrefix + tag);
+    String prefixedTag = logTagPrefix + tag;
 
     // For each argument... replace with custom text.
     if (parameterCustomizer != null) {
@@ -279,7 +279,7 @@ public class LogUtils {
       logFileWriter.append(
           System.currentTimeMillis(),
           priorityLetter(priority),
-          DiagnosticCredentials.redact(Thread.currentThread().getName()),
+          Thread.currentThread().getName(),
           prefixedTag,
           message,
           isCriticalError);

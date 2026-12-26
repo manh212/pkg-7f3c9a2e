@@ -587,6 +587,14 @@ public class FocusProcessorForLogicalNavigation {
     return processor != null && processor.isSwipeScrollPending();
   }
 
+  /**
+   * Returns whether an auto-scroll triggered by logical navigation is currently in flight for
+   * {@code windowId}, so scroll events in that window are admitted immediately without extra IPC.
+   */
+  public static boolean isPendingSwipeScrollWindow(int windowId) {
+    return windowId >= 0 && swipeScrollPending() && scrollWindowId == windowId;
+  }
+
   /** The screen's density, pixels per dp. */
   float density() {
     return service.getResources().getDisplayMetrics().density;
@@ -8883,12 +8891,12 @@ public class FocusProcessorForLogicalNavigation {
       }
     }
 
-    if (shouldReEnsureSmallNodeOnScreen(searchPivot, nodeToFocus, navigationAction)) {
-      ensureOnScreenInternal(scrolledNode, nodeToFocus, eventId);
-    }
-
     if (setAccessibilityFocusInternal(nodeToFocus, navigationAction, eventId)) {
       Performance.getInstance().onNavigationStage(eventId, "SCROLL_TARGET");
+    }
+
+    if (shouldReEnsureSmallNodeOnScreen(searchPivot, nodeToFocus, navigationAction)) {
+      ensureOnScreenInternal(scrolledNode, nodeToFocus, eventId);
     }
   }
 

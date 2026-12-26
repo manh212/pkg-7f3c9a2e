@@ -193,6 +193,10 @@ public class AccessibilityEventProcessor implements DisplayStateChangedListener 
   // default display should be on.
   private boolean defaultDisplayOn = true;
   private final DisplayMonitor displayMonitor;
+  private final @Nullable PowerManager powerManager;
+  private static final long POWER_INTERACTIVE_CACHE_MS = 250L;
+  private @Nullable Boolean cachedPowerInteractive;
+  private long cachedPowerInteractiveAtMs = -1L;
 
   /**
    * Callback interface for the idle state when {@link AccessibilityEventProcessor} doesn't receive
@@ -209,6 +213,7 @@ public class AccessibilityEventProcessor implements DisplayStateChangedListener 
   public AccessibilityEventProcessor(TalkBackService service, DisplayMonitor displayMonitor) {
     accessibilityManager =
         (AccessibilityManager) service.getSystemService(Context.ACCESSIBILITY_SERVICE);
+    powerManager = (PowerManager) service.getSystemService(Context.POWER_SERVICE);
 
     this.service = service;
     this.displayMonitor = displayMonitor;
@@ -327,6 +332,7 @@ public class AccessibilityEventProcessor implements DisplayStateChangedListener 
   @Override
   public void onDisplayStateChanged(boolean displayOn) {
     defaultDisplayOn = displayOn;
+    cachedPowerInteractiveAtMs = -1L;
     if (!defaultDisplayOn) {
       // If the display is off, we don't need to do it anymore.
       handler.removeIdleMessage();
@@ -512,12 +518,19 @@ public class AccessibilityEventProcessor implements DisplayStateChangedListener 
     // Has communicated with owner who's going to fix in R. So the AOD support should be put off
     // until R.
     // REFERTO for details
-    PowerManager powerManager = (PowerManager) service.getSystemService(Context.POWER_SERVICE);
-    @Nullable Boolean liveInteractive = powerManager != null ? powerManager.isInteractive() : null;
-    boolean isScreenInteractive =
-        isScreenTrulyInteractive(
-            ringerModeAndScreenMonitor == null || ringerModeAndScreenMonitor.isInteractive(),
-            liveInteractive);
+    boolean monitorInteractive =
+        ringerModeAndScreenMonitor == null || ringerModeAndScreenMonitor.isInteractive();
+    @Nullable Boolean liveInteractive = null;
+    if (monitorInteractive && powerManager != null) {
+      long nowMs = SystemClock.uptimeMillis();
+      if (cachedPowerInteractiveAtMs < 0
+          || nowMs - cachedPowerInteractiveAtMs >= POWER_INTERACTIVE_CACHE_MS) {
+        cachedPowerInteractive = powerManager.isInteractive();
+        cachedPowerInteractiveAtMs = nowMs;
+      }
+      liveInteractive = cachedPowerInteractive;
+    }
+    boolean isScreenInteractive = isScreenTrulyInteractive(monitorInteractive, liveInteractive);
 
     if (!isScreenInteractive && !isPhoneRinging) {
       boolean isNotification = AccessibilityEventUtils.isNotificationEvent(event);
