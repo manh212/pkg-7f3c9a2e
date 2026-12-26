@@ -24,6 +24,17 @@ object SettingsTourController {
   }
 
   @JvmStatic
+  fun startGuidedCoach(context: Context, narration: String) {
+    active = true
+    lastTopicKey = null
+    AssistantVoiceSpeaker.get(context).speak(
+      ownerToken = AssistantVoiceSpeaker.OWNER_TUTORIAL,
+      text = narration,
+      interrupt = true,
+    )
+  }
+
+  @JvmStatic
   fun onPreferenceFocused(context: Context, preferenceKey: String?) {
     if (!active || preferenceKey.isNullOrBlank()) return
     val lower = preferenceKey.lowercase()

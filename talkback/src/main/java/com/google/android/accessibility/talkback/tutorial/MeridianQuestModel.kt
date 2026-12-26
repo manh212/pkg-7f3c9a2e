@@ -4,29 +4,33 @@ import androidx.annotation.StringRes
 import com.google.android.accessibility.talkback.R
 
 enum class QuestRegion(@StringRes val titleRes: Int) {
-  BASICS(R.string.mtut_region_basics),
-  POWER_CONTROLS(R.string.mtut_region_power_controls),
-  VN_APPS_AND_TYPING(R.string.mtut_region_vn_apps),
-  ASSISTANT_AND_VISION(R.string.mtut_region_assistant_vision),
-  SETTINGS_AND_GRADUATION(R.string.mtut_region_settings_graduation),
+  QUICK_START(R.string.mtut_region_quick_start),
+  NAVIGATION_AND_CONTROL(R.string.mtut_region_navigation_control),
+  VOICE_TYPING_DAILY(R.string.mtut_region_voice_typing_daily),
+  AI_AND_APPS(R.string.mtut_region_ai_and_apps),
+  TOOLS_AND_ECOSYSTEM(R.string.mtut_region_tools_ecosystem),
 }
 
 enum class QuestPractice {
-  MORNING_DESK,
-  CONTROLS_AND_STORY,
-  VN_NEWS_ARTICLE,
-  LIST_AND_SLIDER,
-  SYSTEM_AND_MENU,
-  HANDS_FREE_TRICKS,
-  NAV_GROUPS_AND_MEMORY,
-  DAILY_TOOLS_DEMO,
-  VN_APP_CARDS,
-  FAST_TYPING_AND_VOICE,
-  ASSISTANT_SANDBOX,
-  VISION_SANDBOX,
-  LIVE_SETTINGS_TOUR,
-  ECOSYSTEM_HUB,
-  GRADUATION_CHALLENGE,
+  QS_TOUCH_EXPLORE,
+  QS_SYSTEM_AND_READ,
+  QS_CONTROLS_AND_SLIDER,
+  QS_MENU_AND_GRANULARITY,
+  QS_TYPING_BASICS,
+  TOPIC_NAV_GROUPS,
+  TOPIC_NAV_ADVANCED,
+  TOPIC_INPUT_CONTROLS,
+  TOPIC_VOICE_SOUND,
+  TOPIC_TYPING_CLIPBOARD,
+  TOPIC_NOTIFICATIONS,
+  TOPIC_CALLS,
+  TOPIC_ASSISTANTS,
+  TOPIC_VISION_OCR_TRANSLATE,
+  TOPIC_APP_OPTIMIZATION,
+  TOPIC_MONITOR_AND_TOOLS,
+  TOPIC_REMOTE_CONTROL,
+  TOPIC_STORE_ECOSYSTEM,
+  TOPIC_BACKUP_SYNC_HELP,
 }
 
 data class QuestStep(
@@ -50,4 +54,17 @@ data class QuestChapter(
 data class SettingsTourTopic(
   val keyFragment: String,
   @StringRes val narrationRes: Int,
+)
+
+data class RealAppPracticeSpec(
+  val id: String,
+  val pluginId: String,
+  val packageNames: List<String>,
+  @StringRes val appNameRes: Int,
+  @StringRes val coachRes: Int,
+)
+
+data class StoreModuleSpec(
+  val pluginId: String,
+  @StringRes val nameRes: Int,
 )
