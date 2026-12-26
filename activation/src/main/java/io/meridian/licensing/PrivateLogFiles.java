@@ -12,6 +12,9 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
+import java.io.PushbackInputStream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import javax.crypto.Cipher;
@@ -131,9 +134,32 @@ public final class PrivateLogFiles {
     };
   }
 
+  private static InputStream openTextStream(InputStream raw) throws IOException {
+    PushbackInputStream peek = new PushbackInputStream(raw, 4);
+    byte[] magic = new byte[4];
+    int read = 0;
+    while (read < 4) {
+      int n = peek.read(magic, read, 4 - read);
+      if (n == -1) break;
+      read += n;
+    }
+    if (read > 0) peek.unread(magic, 0, read);
+    if (read == 4 && magic[0] == 0x50 && magic[1] == 0x4b && magic[2] == 0x03 && magic[3] == 0x04) {
+      ZipInputStream zip = new ZipInputStream(peek);
+      ZipEntry entry = zip.getNextEntry();
+      if (entry == null) {
+        zip.close();
+        throw new IOException("Tệp nén nhật ký trống.");
+      }
+      return zip;
+    }
+    return peek;
+  }
+
   public String page(String id, int number) throws Exception {
-    if (number < 0 || number > SupportAttachment.MAX_BYTES / PAGE_CHARS + 1) throw new IllegalArgumentException("Trang nhật ký không hợp lệ.");
-    try (InputStreamReader reader = new InputStreamReader(source(id).open(), StandardCharsets.UTF_8)) {
+    if (number < 0 || number > 100_000) throw new IllegalArgumentException("Trang nhật ký không hợp lệ.");
+    try (InputStream textStream = openTextStream(source(id).open());
+        InputStreamReader reader = new InputStreamReader(textStream, StandardCharsets.UTF_8)) {
       long left = (long) number * PAGE_CHARS;
       while (left > 0) {
         long skipped = reader.skip(left);

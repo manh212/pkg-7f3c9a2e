@@ -422,7 +422,7 @@ public final class SupportActivity extends Activity {
     description = field("Nội dung hoặc mô tả lỗi", saved == null ? "" : saved.getString("description", ""), 6000, true);
     steps = ticket == null ? field("Các bước tái hiện lỗi, nếu biết", saved == null ? "" : saved.getString("steps", ""), 1800, true) : null;
     attach = new CheckBox(this); attach.setText("Đính kèm nhật ký chẩn đoán mới nhất"); root.addView(attach);
-    text("Nhật ký được gửi nguyên nội dung bản xuất, tối đa 10 MB. Tệp có thể chứa văn bản đã đọc, nội dung màn hình và thông tin cá nhân. Hãy xem trước và chỉ bấm Gửi nếu bạn đồng ý.");
+    text("Nhật ký được nén ZIP mức tối đa trước khi gửi (tối đa 50 MB). Tệp có thể chứa văn bản đã đọc, nội dung màn hình và thông tin cá nhân. Hãy xem trước và chỉ bấm Gửi nếu bạn đồng ý.");
     button("Xem trước nhật ký đính kèm", () -> { if (logReady) showLog(snapshotFile, false); else status.setText("Chọn đính kèm và chờ nhật ký được chuẩn bị."); });
     button("Chuẩn bị lại nhật ký", () -> {
       if (preparing || submitting) return;
@@ -454,8 +454,8 @@ public final class SupportActivity extends Activity {
     SupportClient.WORKER.execute(() -> {
       try {
         String result = new SupportStore(this).logs().write(destination ->
-            DiagnosticsExport.INSTANCE.writeExport(getApplicationContext(), destination,
-                SupportAttachment.MAX_BYTES));
+            DiagnosticsExport.INSTANCE.writeExportZip(getApplicationContext(), destination,
+                "meridian-diagnostics.txt", DiagnosticsExport.EXPORT_BYTES));
         runOnUiThread(() -> {
           if (isFinishing() || isDestroyed() || generation != expected) { discard(result); return; }
           discard(snapshotFile); snapshotFile = result; logReady = true; preparing = false; send.setEnabled(true);
@@ -536,37 +536,65 @@ public final class SupportActivity extends Activity {
     });
   }
 
+  private static boolean isZipFile(File file) {
+    byte[] magic = new byte[4];
+    try (java.io.FileInputStream in = new java.io.FileInputStream(file)) {
+      return in.read(magic) == 4
+          && magic[0] == 0x50 && magic[1] == 0x4b && magic[2] == 0x03 && magic[3] == 0x04;
+    } catch (Exception ignored) {
+      return false;
+    }
+  }
+
+  private static void copyFileToStream(File source, OutputStream out) throws Exception {
+    byte[] buffer = new byte[64 * 1024];
+    try (java.io.FileInputStream in = new java.io.FileInputStream(source)) {
+      int n;
+      while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
+    }
+  }
+
   private void downloadReceivedLog(String ticket, String message, JSONObject entry) {
     status.setText("Đang tải xuống nhật ký...");
     String safeTicket = ticket.replaceAll("[^A-Za-z0-9_-]", "");
     String safeMsg = message.replaceAll("[^A-Za-z0-9_-]", "");
-    String fileName = "meridian-log-" + safeTicket + "-" + safeMsg + ".txt";
     work(() -> {
+      File tempFile = File.createTempFile("meridian-dl-", ".tmp", getCacheDir());
       String savedInfo;
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-        ContentValues values = new ContentValues();
-        values.put(MediaStore.Downloads.DISPLAY_NAME, fileName);
-        values.put(MediaStore.Downloads.MIME_TYPE, "text/plain");
-        values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
-        Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
-        if (uri == null) throw new IllegalStateException("Không tạo được tệp trong thư mục Tải xuống.");
-        try (OutputStream out = getContentResolver().openOutputStream(uri)) {
-          if (out == null) throw new IllegalStateException("Không mở được luồng ghi tệp.");
-          writeLogToStream(ticket, message, entry, out);
-        } catch (Exception e) {
-          try { getContentResolver().delete(uri, null, null); } catch (Exception ignored) {}
-          throw e;
+      try {
+        try (FileOutputStream tempOut = new FileOutputStream(tempFile)) {
+          writeLogToStream(ticket, message, entry, tempOut);
         }
-        savedInfo = "Đã lưu vào Tải xuống/" + fileName;
-      } else {
-        File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
-        if (dir == null) dir = getFilesDir();
-        if (!dir.exists()) dir.mkdirs();
-        File outFile = new File(dir, fileName);
-        try (FileOutputStream fos = new FileOutputStream(outFile)) {
-          writeLogToStream(ticket, message, entry, fos);
+        boolean zip = isZipFile(tempFile);
+        String fileName = "meridian-log-" + safeTicket + "-" + safeMsg + (zip ? ".zip" : ".txt");
+        String mimeType = zip ? "application/zip" : "text/plain";
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+          ContentValues values = new ContentValues();
+          values.put(MediaStore.Downloads.DISPLAY_NAME, fileName);
+          values.put(MediaStore.Downloads.MIME_TYPE, mimeType);
+          values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+          Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+          if (uri == null) throw new IllegalStateException("Không tạo được tệp trong thư mục Tải xuống.");
+          try (OutputStream out = getContentResolver().openOutputStream(uri)) {
+            if (out == null) throw new IllegalStateException("Không mở được luồng ghi tệp.");
+            copyFileToStream(tempFile, out);
+          } catch (Exception e) {
+            try { getContentResolver().delete(uri, null, null); } catch (Exception ignored) {}
+            throw e;
+          }
+          savedInfo = "Đã lưu vào Tải xuống/" + fileName;
+        } else {
+          File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+          if (dir == null) dir = getFilesDir();
+          if (!dir.exists()) dir.mkdirs();
+          File outFile = new File(dir, fileName);
+          try (FileOutputStream fos = new FileOutputStream(outFile)) {
+            copyFileToStream(tempFile, fos);
+          }
+          savedInfo = "Đã lưu: " + outFile.getAbsolutePath();
         }
-        savedInfo = "Đã lưu: " + outFile.getAbsolutePath();
+      } finally {
+        tempFile.delete();
       }
       final String info = savedInfo;
       ui(() -> {

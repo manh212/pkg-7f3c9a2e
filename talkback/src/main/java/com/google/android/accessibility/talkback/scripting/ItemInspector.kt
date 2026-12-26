@@ -29,7 +29,10 @@ import androidx.annotation.StringRes
 import androidx.core.content.FileProvider
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import com.google.android.accessibility.talkback.R
+import androidx.appcompat.app.AlertDialog
 import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils
+import com.google.android.accessibility.utils.material.MaterialComponentUtils
+import com.google.android.accessibility.utils.widget.DialogUtils
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -47,6 +50,7 @@ object ItemInspector {
   data class Section(@StringRes val title: Int, val lines: List<Pair<String, String>>)
 
   private val exporting = AtomicBoolean(false)
+  private var choiceDialog: AlertDialog? = null
 
   /**
    * Opens a window with the details of [node], under a heading for each part. Returns what to say
@@ -181,7 +185,36 @@ object ItemInspector {
    */
   @JvmStatic
   fun copyScreenTree(context: Context, node: AccessibilityNodeInfoCompat?, done: Consumer<String>) {
-    exportScreenTree(context, node, done)
+    val showChoices = Runnable {
+      choiceDialog?.dismiss()
+      val items = arrayOf<CharSequence>(
+        context.getString(R.string.script_tree_action_share),
+        context.getString(R.string.script_tree_action_copy),
+      )
+      val dialog =
+        MaterialComponentUtils.alertDialogBuilder(context)
+          .setTitle(R.string.shortcut_copy_screen_tree)
+          .setItems(items) { d, which ->
+            d.dismiss()
+            when (which) {
+              0 -> exportScreenTree(context, node, done)
+              1 -> copyScreenTreeToClipboard(context, node, done)
+            }
+          }
+          .setNegativeButton(android.R.string.cancel, null)
+          .create()
+      if (context is AccessibilityService) {
+        dialog.window?.let(DialogUtils::setWindowTypeToDialog)
+      }
+      choiceDialog = dialog
+      dialog.setOnDismissListener { if (choiceDialog === dialog) choiceDialog = null }
+      dialog.show()
+    }
+    if (Looper.myLooper() == Looper.getMainLooper()) {
+      showChoices.run()
+    } else {
+      Handler(Looper.getMainLooper()).post(showChoices)
+    }
   }
 
   @JvmStatic
@@ -202,6 +235,54 @@ object ItemInspector {
             shareExportFile(context, result.file)
             done.accept(context.getString(R.string.script_tree_copied, result.totalNodes))
           }
+        }
+      } catch (e: RuntimeException) {
+        main.post { done.accept(context.getString(R.string.script_tree_none)) }
+      } finally {
+        exporting.set(false)
+      }
+    }
+  }
+
+  @JvmStatic
+  fun copyScreenTreeToClipboard(
+    context: Context,
+    node: AccessibilityNodeInfoCompat?,
+    done: Consumer<String>,
+  ) {
+    if (!exporting.compareAndSet(false, true)) return
+    val main = Handler(Looper.getMainLooper())
+    treeReader.execute {
+      try {
+        val result = buildAndSaveExport(context, node)
+        if (result == null) {
+          main.post { done.accept(context.getString(R.string.script_tree_none)) }
+          return@execute
+        }
+        val pretty = result.json.toString(2)
+        val payload =
+          if (pretty.length <= MAX_CLIPBOARD_CHARS) pretty
+          else result.json.toString()
+        main.post {
+          if (payload.length <= MAX_CLIPBOARD_CHARS) {
+            try {
+              val copied =
+                context.copyToClipboard(
+                  context.getString(R.string.script_tree_clip_label),
+                  payload,
+                )
+              if (copied) {
+                done.accept(
+                  context.getString(R.string.script_tree_copied_clipboard, result.totalNodes)
+                )
+                return@post
+              }
+            } catch (_: RuntimeException) {
+              // Binder TransactionTooLargeException or clipboard error: fall back to share sheet.
+            }
+          }
+          shareExportFile(context, result.file)
+          done.accept(context.getString(R.string.script_tree_clipboard_too_large))
         }
       } catch (e: RuntimeException) {
         main.post { done.accept(context.getString(R.string.script_tree_none)) }
@@ -719,6 +800,7 @@ object ItemInspector {
   private const val MAX_SCROLL_STEPS = 10
   private const val MAX_DEPTH = 60
   private const val MAX_ITEMS_PER_PAGE = 2000
+  private const val MAX_CLIPBOARD_CHARS = 400_000
 
   /** How many items in the inspected item Items inside looks at and lists, and how deep. */
   private const val MAX_TREE_ITEMS = 120

@@ -56,7 +56,11 @@ import com.google.android.libraries.accessibility.utils.log.DiagnosticCredential
 import com.google.android.libraries.accessibility.utils.log.LogUtils
 import java.io.File
 import java.io.IOException
+import java.io.FilterOutputStream
 import java.io.OutputStream
+import java.util.zip.Deflater
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -77,7 +81,7 @@ object DiagnosticsExport {
     listOf("braille_keyboard", MigrationFiles.STATE_PREFS)
   private const val LOG_LINES = 10_000
   private const val LOG_MAX_CHARS_COPY = 100_000
-  internal const val EXPORT_BYTES = 20 * 1024 * 1024
+  const val EXPORT_BYTES = 50 * 1024 * 1024
   private const val LOG_TIMEOUT_SECONDS = 15L
 
   /** The whole diagnostics text. Slow: it reads the debug log file, or runs logcat. */
@@ -88,6 +92,13 @@ object DiagnosticsExport {
   fun writeExport(context: Context, destination: OutputStream, limit: Int = EXPORT_BYTES) {
     val app = context.applicationContext
     DiagnosticCredentialPrefs.refresh(app)
+    // Run logcat collection concurrently while snapshot sections and performance stats are gathered.
+    val logcatCap = minOf(limit / 5, 2_000_000)
+    val rawSystemRef = AtomicReference<String?>()
+    val logcatThread = Thread({ rawSystemRef.set(readProcessLogcat(logcatCap)) }, "diag-logcat").apply {
+      isDaemon = true
+      start()
+    }
     val header = buildString {
       appendLine("Meridian diagnostics (API credentials and passwords redacted)")
       appendLine("Generated: " + SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", Locale.ROOT).format(Date()))
@@ -97,10 +108,70 @@ object DiagnosticsExport {
       append(buildPerformanceStatsSection())
       appendLine("== Recent log of the Meridian process ==")
     }
+    try {
+      logcatThread.join(TimeUnit.SECONDS.toMillis(LOG_TIMEOUT_SECONDS))
+    } catch (_: InterruptedException) {
+      Thread.currentThread().interrupt()
+    }
     openDebugLog(app).use { logs ->
-      val system = readProcessLogcat(minOf(limit / 5, 2_000_000))
+      val rawSystem = rawSystemRef.get()
+      val system = if (logs.hasContent()) filterDuplicateTalkBackLogcat(rawSystem) else rawSystem
       logs.write(destination, limit, header, system)
     }
+  }
+
+  /**
+   * Streams the full diagnostics export into a standard ZIP archive at maximum lossless DEFLATE
+   * compression without buffering the uncompressed text in memory.
+   */
+  @WorkerThread
+  fun writeExportZip(
+    context: Context,
+    destination: OutputStream,
+    entryName: String = "meridian-diagnostics.txt",
+    limit: Int = EXPORT_BYTES,
+  ) {
+    val nonClosing = object : FilterOutputStream(destination) {
+      override fun write(b: ByteArray, off: Int, len: Int) = out.write(b, off, len)
+      override fun close() = out.flush()
+    }
+    ZipOutputStream(nonClosing.buffered(65536)).use { zip ->
+      zip.setMethod(ZipOutputStream.DEFLATED)
+      zip.setLevel(Deflater.BEST_COMPRESSION)
+      zip.putNextEntry(ZipEntry(entryName))
+      writeExport(context, zip, limit)
+      zip.closeEntry()
+      zip.finish()
+    }
+  }
+
+  private val LOGCAT_HEADER_REGEX =
+    Regex("""^\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}\s+\d+\s+\d+\s+[VDIWEAF]\s+([^:\s][^:]*):""")
+
+  /**
+   * Removes Meridian's own `talkback:` lines from process logcat when `debug-log.txt` is already
+   * included, avoiding duplicate lines while keeping 100% of Android framework, ART/native crash,
+   * Media3, AudioTrack, and plugin logs.
+   */
+  internal fun filterDuplicateTalkBackLogcat(logcat: String?): String? {
+    if (logcat.isNullOrBlank()) return logcat
+    val out = StringBuilder(logcat.length / 2)
+    var skippingTalkBackEntry = false
+    for (line in logcat.lineSequence()) {
+      val match = LOGCAT_HEADER_REGEX.find(line)
+      if (match != null) {
+        val tag = match.groupValues[1].trim()
+        skippingTalkBackEntry = tag.startsWith("talkback")
+        if (!skippingTalkBackEntry) {
+          if (out.isNotEmpty()) out.append('\n')
+          out.append(line)
+        }
+      } else if (!skippingTalkBackEntry) {
+        if (out.isNotEmpty()) out.append('\n')
+        out.append(line)
+      }
+    }
+    return if (out.isEmpty()) null else out.toString()
   }
 
   @WorkerThread
@@ -110,8 +181,9 @@ object DiagnosticsExport {
     val crashText = CrashLog.read(appContext)
     val debugLog = openDebugLog(appContext).use { it.copyTail(logMaxChars) }
     val logcatCap = minOf(logMaxChars / 2, 2_000_000).coerceAtLeast(16_384)
-    val logcatLog = readProcessLogcat(logcatCap)
-    val primaryLog = debugLog ?: logcatLog
+    val rawLogcatLog = readProcessLogcat(logcatCap)
+    val logcatLog = if (debugLog != null) filterDuplicateTalkBackLogcat(rawLogcatLog) else rawLogcatLog
+    val primaryLog = debugLog ?: rawLogcatLog
 
     val out = StringBuilder()
     out.append("Meridian diagnostics (API credentials redacted)\n")
@@ -412,14 +484,13 @@ object DiagnosticsExport {
   fun saveToDownloads(context: Context): Boolean {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
     val resolver = context.contentResolver
-    val name =
-      "meridian-diagnostics-" +
-        SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date()) +
-        ".txt"
+    val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date())
+    val name = "meridian-diagnostics-$stamp.zip"
+    val txtEntryName = "meridian-diagnostics-$stamp.txt"
     val values =
       ContentValues().apply {
         put(MediaStore.Downloads.DISPLAY_NAME, name)
-        put(MediaStore.Downloads.MIME_TYPE, "text/plain")
+        put(MediaStore.Downloads.MIME_TYPE, "application/zip")
         put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
         put(MediaStore.Downloads.IS_PENDING, 1)
       }
@@ -432,7 +503,7 @@ object DiagnosticsExport {
       } ?: return false
     return try {
       val stream = resolver.openOutputStream(uri, "wt") ?: throw IOException("No output stream")
-      stream.use { writeExport(context, it) }
+      stream.use { writeExportZip(context, it, txtEntryName, EXPORT_BYTES) }
       val published = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
       if (resolver.update(uri, published, null, null) < 1) throw IOException("Cannot publish diagnostics")
       true

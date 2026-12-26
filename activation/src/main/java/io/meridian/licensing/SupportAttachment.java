@@ -10,7 +10,7 @@ import java.util.function.BooleanSupplier;
 import org.json.JSONObject;
 
 public final class SupportAttachment {
-  public static final int MAX_BYTES = 10 * 1024 * 1024;
+  public static final int MAX_BYTES = 50 * 1024 * 1024;
   public static final int CHUNK_BYTES = 512 * 1024;
   public static final int MAX_PARTS = MAX_BYTES / CHUNK_BYTES;
   public interface Source { InputStream open() throws Exception; }
@@ -22,7 +22,7 @@ public final class SupportAttachment {
   }
 
   public static IllegalArgumentException tooLarge() {
-    return new IllegalArgumentException("Nhật ký vượt quá 10 MB. Tệp chưa được đính kèm; hãy xuất và kiểm tra tệp trên máy.");
+    return new IllegalArgumentException("Nhật ký vượt quá 50 MB. Tệp chưa được đính kèm; hãy xuất và kiểm tra tệp trên máy.");
   }
 
   private static String hex(byte[] bytes) {

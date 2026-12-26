@@ -50,7 +50,7 @@ public class LogUtils {
 
   public static final String LOG_OLD_FILE_NAME = "debug-log-old.txt";
 
-  public static final long LOG_MAX_BYTES = 20L * 1024 * 1024;
+  public static final long LOG_MAX_BYTES = 25L * 1024 * 1024;
 
   private static final AsyncLogFileWriter logFileWriter =
       new AsyncLogFileWriter(

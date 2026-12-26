@@ -175,13 +175,15 @@ public final class DiagnosticCredentials {
     for (int i = 0; i < variants.length; i++) {
       value = redactExact(value, variants[i]);
     }
-    if ((value.indexOf('=') >= 0 || value.indexOf(':') >= 0)
-        && mightContainCredentialLabel(value)
-        && CREDENTIAL_LABEL.matcher(value).find()) {
-      Matcher password = PASSWORD.matcher(value);
-      if (password.find()) value = password.replaceAll("$1" + MASK);
-      Matcher labeled = LABELED.matcher(value);
-      if (labeled.find()) value = labeled.replaceAll("$1" + MASK);
+    if (value.indexOf('=') >= 0 || value.indexOf(':') >= 0) {
+      if (mightContainPassword(value)) {
+        Matcher password = PASSWORD.matcher(value);
+        if (password.find()) value = password.replaceAll("$1" + MASK);
+      }
+      if (mightContainLabeledCredential(value)) {
+        Matcher labeled = LABELED.matcher(value);
+        if (labeled.find()) value = labeled.replaceAll("$1" + MASK);
+      }
     }
     if (value.length() >= 23
         && (value.contains("AIza")
@@ -194,14 +196,111 @@ public final class DiagnosticCredentials {
     return value;
   }
 
-  private static boolean mightContainCredentialLabel(String value) {
-    return containsIgnoreCaseAscii(value, "key")
+  private static boolean mightContainLabeledCredential(String value) {
+    return containsIgnoreCaseAscii(value, "api")
         || containsIgnoreCaseAscii(value, "token")
         || containsIgnoreCaseAscii(value, "authorization")
-        || containsIgnoreCaseAscii(value, "pass")
-        || containsIgnoreCaseAscii(value, "pwd")
-        || value.indexOf('ậ') >= 0
-        || value.indexOf('Ậ') >= 0;
+        || containsIgnoreCaseAscii(value, "subscription")
+        || containsIgnoreCaseAscii(value, "key=");
+  }
+
+  private static boolean mightContainPassword(String value) {
+    if (containsIgnoreCaseAscii(value, "pwd") || containsVietnamesePassword(value)) {
+      return true;
+    }
+    return containsActionablePass(value);
+  }
+
+  private static boolean containsVietnamesePassword(String value) {
+    int len = value.length();
+    if (len < 8) return false;
+    int idx = 0;
+    while (idx < len) {
+      int pos = value.indexOf('ậ', idx);
+      int posUpper = value.indexOf('Ậ', idx);
+      if (pos < 0 || (posUpper >= 0 && posUpper < pos)) pos = posUpper;
+      if (pos < 0) return false;
+      // Check "mật khẩu" (case-insensitive) around 'ậ'/'Ậ' at index pos (offset 1 in "mật khẩu").
+      if (pos >= 1 && pos + 6 < len) {
+        char m = value.charAt(pos - 1);
+        char t = value.charAt(pos + 1);
+        char sp = value.charAt(pos + 2);
+        char k = value.charAt(pos + 3);
+        char h = value.charAt(pos + 4);
+        char a = value.charAt(pos + 5);
+        char u = value.charAt(pos + 6);
+        if ((m == 'm' || m == 'M')
+            && (t == 't' || t == 'T')
+            && sp == ' '
+            && (k == 'k' || k == 'K')
+            && (h == 'h' || h == 'H')
+            && (a == 'ẩ' || a == 'Ẩ')
+            && (u == 'u' || u == 'U')) {
+          return true;
+        }
+      }
+      idx = pos + 1;
+    }
+    return false;
+  }
+
+  /**
+   * Returns true if {@code value} contains "pass" (ASCII case-insensitive) that is NOT solely
+   * Android's benign AccessibilityNodeInfo dump fragment {@code password: true/false; checked:/scrollable:}.
+   */
+  private static boolean containsActionablePass(String value) {
+    int len = value.length();
+    int limit = len - 4;
+    if (limit < 0) return false;
+    for (int i = 0; i <= limit; i++) {
+      char c0 = value.charAt(i);
+      if (c0 != 'p' && c0 != 'P') continue;
+      char c1 = value.charAt(i + 1);
+      if (c1 != 'a' && c1 != 'A') continue;
+      char c2 = value.charAt(i + 2);
+      if (c2 != 's' && c2 != 'S') continue;
+      char c3 = value.charAt(i + 3);
+      if (c3 != 's' && c3 != 'S') continue;
+      if (!isBenignNodePasswordFlag(value, i, len)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private static boolean isBenignNodePasswordFlag(String value, int passIdx, int len) {
+    // Expect "password" followed by optional spaces, ':' or '=', optional spaces, "true;" or "false;"
+    // followed by optional spaces and "checked:" or "scrollable:".
+    if (passIdx + 16 > len) return false;
+    if (!regionMatchesAsciiIgnoreCase(value, passIdx + 4, "word")) return false;
+    int p = passIdx + 8;
+    while (p < len && (value.charAt(p) == ' ' || value.charAt(p) == '	')) p++;
+    if (p >= len || (value.charAt(p) != ':' && value.charAt(p) != '=')) return false;
+    p++;
+    while (p < len && (value.charAt(p) == ' ' || value.charAt(p) == '	')) p++;
+    if (regionMatchesAsciiIgnoreCase(value, p, "false;")) {
+      p += 6;
+    } else if (regionMatchesAsciiIgnoreCase(value, p, "true;")) {
+      p += 5;
+    } else {
+      return false;
+    }
+    while (p < len && (value.charAt(p) == ' ' || value.charAt(p) == '	')) p++;
+    return regionMatchesAsciiIgnoreCase(value, p, "checked:")
+        || regionMatchesAsciiIgnoreCase(value, p, "scrollable:");
+  }
+
+  private static boolean regionMatchesAsciiIgnoreCase(String s, int offset, String lower) {
+    int n = lower.length();
+    if (offset + n > s.length()) return false;
+    for (int j = 0; j < n; j++) {
+      char hc = s.charAt(offset + j);
+      char nc = lower.charAt(j);
+      if (hc != nc && (nc < 'a' || nc > 'z' || hc != (char) (nc - 32))) {
+        return false;
+      }
+    }
+    return true;
   }
 
   private static boolean containsIgnoreCaseAscii(String haystack, String needleLower) {

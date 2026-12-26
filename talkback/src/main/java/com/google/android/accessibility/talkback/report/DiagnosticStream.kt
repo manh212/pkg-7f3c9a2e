@@ -25,6 +25,8 @@ internal class DiagnosticStream(files: List<File>) : Closeable {
     }
   }
 
+  fun hasContent(): Boolean = parts.any { it.size > 0L }
+
   override fun close() {
     parts.forEach { it.input.close() }
   }
@@ -65,11 +67,86 @@ internal class DiagnosticStream(files: List<File>) : Closeable {
     return buildString { lines(limit) { appendLine(it) } }
   }
 
+  /**
+   * Fast raw-byte scan for legacy preference lines containing "(String)" so Pass 1 does not
+   * allocate hundreds of thousands of UTF-8 String objects across a 50 MB log file.
+   */
+  private fun scanLegacyPrefs(limit: Int, mask: DiagnosticCredentials.ExportMask) {
+    var skip = (parts.sumOf { it.size } - limit).coerceAtLeast(0L)
+    val buf = ByteArray(65536)
+    val lineBuf = java.io.ByteArrayOutputStream(512)
+    val needle = "(String)".toByteArray(Charsets.US_ASCII)
+    fun processLine(bytes: ByteArray, off: Int, len: Int) {
+      if (len < needle.size + 3) return
+      val maxStart = off + len - needle.size
+      var found = false
+      var i = off
+      while (i <= maxStart) {
+        if (bytes[i] == needle[0]) {
+          var ok = true
+          for (j in 1 until needle.size) {
+            if (bytes[i + j] != needle[j]) { ok = false; break }
+          }
+          if (ok) { found = true; break }
+        }
+        i++
+      }
+      if (found) {
+        mask.remember(String(bytes, off, len, Charsets.UTF_8))
+      }
+    }
+    for ((input, size) in parts) {
+      if (skip >= size) {
+        skip -= size
+        continue
+      }
+      val start = (skip - 1).coerceAtLeast(0L)
+      input.channel.position(start)
+      var remaining = size - start
+      var dropFirstLine = skip > 0
+      lineBuf.reset()
+      while (remaining > 0) {
+        val toRead = minOf(remaining, buf.size.toLong()).toInt()
+        val n = input.read(buf, 0, toRead)
+        if (n <= 0) break
+        remaining -= n
+        var segStart = 0
+        for (idx in 0 until n) {
+          if (buf[idx] == 10.toByte()) {
+            if (dropFirstLine) {
+              dropFirstLine = false
+              lineBuf.reset()
+            } else if (lineBuf.size() == 0) {
+              processLine(buf, segStart, idx - segStart)
+            } else {
+              lineBuf.write(buf, segStart, idx - segStart)
+              val arr = lineBuf.toByteArray()
+              processLine(arr, 0, arr.size)
+              lineBuf.reset()
+            }
+            segStart = idx + 1
+          }
+        }
+        if (segStart < n && !dropFirstLine) {
+          if (lineBuf.size() + (n - segStart) <= 8192) {
+            lineBuf.write(buf, segStart, n - segStart)
+          }
+        }
+      }
+      if (!dropFirstLine && lineBuf.size() > 0) {
+        val arr = lineBuf.toByteArray()
+        processLine(arr, 0, arr.size)
+        lineBuf.reset()
+      }
+      skip = 0L
+    }
+  }
+
   fun write(destination: OutputStream, limit: Int, header: String, system: String?) {
     val mask = DiagnosticCredentials.ExportMask()
     header.lineSequence().forEach(mask::remember)
     system?.lineSequence()?.forEach(mask::remember)
-    lines(limit, mask::remember)
+    scanLegacyPrefs(limit, mask)
     val output = destination.buffered(65536)
     fun sanitized(value: String) = value.lineSequence().joinToString("\n", transform = mask::line)
     val prefix = sanitized(header).toByteArray()
