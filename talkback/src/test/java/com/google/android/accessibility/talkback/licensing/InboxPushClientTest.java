@@ -46,4 +46,15 @@ public final class InboxPushClientTest {
     assertEquals(30_000L, InboxPushClient.nextBackoffMs(1));
     assertEquals(300_000L, InboxPushClient.nextBackoffMs(10));
   }
+
+  @Test
+  public void unsupportedInboxUsesFallbackCadenceWithoutChangingNormalBackoff() {
+    assertTrue(InboxPushClient.isUnsupportedHandshake("err", "invalid_code"));
+    assertFalse(InboxPushClient.isUnsupportedHandshake("err", "bad_hello"));
+    assertFalse(InboxPushClient.isUnsupportedHandshake("inbox_ready", "invalid_code"));
+    assertEquals(900_000L, InboxPushClient.reconnectDelayMs(0, true));
+    assertEquals(900_000L, InboxPushClient.reconnectDelayMs(10, true));
+    assertEquals(15_000L, InboxPushClient.reconnectDelayMs(0, false));
+    assertEquals(300_000L, InboxPushClient.reconnectDelayMs(10, false));
+  }
 }

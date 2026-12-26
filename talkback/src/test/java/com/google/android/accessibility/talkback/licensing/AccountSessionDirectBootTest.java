@@ -59,4 +59,41 @@ public class AccountSessionDirectBootTest {
     assertFalse(DeviceLicenseManager.isLicensed(context));
     assertFalse(ServerAssetVault.isCached(context, "sound_themes", "backtalk.zip"));
   }
+
+  @Test
+  public void validCachedLicenseDoesNotRefreshExpiredOnlineCredential() {
+    Context context = RuntimeEnvironment.getApplication();
+    Shadows.shadowOf(context.getSystemService(UserManager.class)).setUserUnlocked(true);
+    android.content.SharedPreferences prefs =
+        context.getSharedPreferences("meridian.vps.account", Context.MODE_PRIVATE);
+    android.os.SystemClock.setCurrentTimeMillis(1_800_000_000_000L);
+    long now = System.currentTimeMillis();
+    long day = 24L * 60L * 60L * 1000L;
+    prefs.edit().clear().putString("device", "test-device")
+        .putBoolean("bound", true).putString("last_mode", "paid")
+        .putLong("last_expires_at", (now + 30L * day) / 1000L)
+        .putLong("plugin_verified_at", now - 6L * day).commit();
+    org.robolectric.util.ReflectionHelpers.setStaticField(AccountSession.class, "bearer", "expired");
+    org.robolectric.util.ReflectionHelpers.setStaticField(AccountSession.class, "deadline", 0L);
+    org.robolectric.util.ReflectionHelpers.setStaticField(AccountSession.class, "nextCheck", 0L);
+    try {
+      assertFalse(AccountSession.active());
+      org.junit.Assert.assertTrue(AccountSession.hasValidLicense(context));
+      AccountSession.refreshIfDue(context);
+      AccountSession.onReconnected(context);
+      Long nextCheck = org.robolectric.util.ReflectionHelpers.getStaticField(AccountSession.class, "nextCheck");
+      assertEquals(0L, nextCheck.longValue());
+
+      org.robolectric.util.ReflectionHelpers.setStaticField(AccountSession.class, "nextCheck", Long.MAX_VALUE);
+      prefs.edit().putLong("plugin_verified_at", now - 7L * day - 10000L).commit();
+      assertFalse(AccountSession.hasValidLicense(context));
+      prefs.edit().putLong("last_expires_at", -1L).commit();
+      org.junit.Assert.assertTrue(AccountSession.hasValidLicense(context));
+    } finally {
+      prefs.edit().clear().commit();
+      org.robolectric.util.ReflectionHelpers.setStaticField(AccountSession.class, "bearer", null);
+      org.robolectric.util.ReflectionHelpers.setStaticField(AccountSession.class, "deadline", 0L);
+      org.robolectric.util.ReflectionHelpers.setStaticField(AccountSession.class, "nextCheck", 0L);
+    }
+  }
 }

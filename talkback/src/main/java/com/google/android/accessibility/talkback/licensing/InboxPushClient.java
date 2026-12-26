@@ -53,6 +53,7 @@ public final class InboxPushClient {
   private static Context appContext;
   private static volatile boolean running;
   private static int attempt;
+  private static boolean inboxUnsupported;
 
   private InboxPushClient() {}
 
@@ -64,6 +65,7 @@ public final class InboxPushClient {
       }
       running = true;
       attempt = 0;
+      inboxUnsupported = false;
       if (scheduler == null || scheduler.isShutdown()) {
         scheduler = Executors.newSingleThreadScheduledExecutor();
       }
@@ -121,6 +123,14 @@ public final class InboxPushClient {
     return BACKOFF_MS[idx];
   }
 
+  static long reconnectDelayMs(int failureCount, boolean unsupported) {
+    return unsupported ? 15L * 60L * 1000L : nextBackoffMs(failureCount);
+  }
+
+  static boolean isUnsupportedHandshake(String type, String code) {
+    return "err".equals(type) && "invalid_code".equals(code);
+  }
+
   private static OkHttpClient httpClient() {
     synchronized (LOCK) {
       if (client == null) {
@@ -151,7 +161,7 @@ public final class InboxPushClient {
       if (!running) {
         return;
       }
-      long delay = nextBackoffMs(attempt);
+      long delay = reconnectDelayMs(attempt, inboxUnsupported);
       attempt = Math.min(attempt + 1, BACKOFF_MS.length - 1);
       scheduleConnectLocked(delay);
     }
@@ -200,7 +210,6 @@ public final class InboxPushClient {
                           socket.close(1000, "superseded");
                           return;
                         }
-                        attempt = 0;
                       }
                       long lastId = loadCursor(app, deviceKey);
                       try {
@@ -219,7 +228,7 @@ public final class InboxPushClient {
                           return;
                         }
                       }
-                      handleMessage(app, deviceKey, text);
+                      handleMessage(app, deviceKey, socket, text);
                     }
 
                     @Override
@@ -258,10 +267,19 @@ public final class InboxPushClient {
     }
   }
 
-  private static void handleMessage(Context app, String deviceKey, String raw) {
+  private static void handleMessage(Context app, String deviceKey, WebSocket socket, String raw) {
     try {
       JSONObject msg = new JSONObject(raw);
       String type = msg.optString("t", "");
+      synchronized (LOCK) {
+        if (!running || activeSocket != socket) return;
+        if ("inbox_ready".equals(type)) {
+          attempt = 0;
+          inboxUnsupported = false;
+        } else if (isUnsupportedHandshake(type, msg.optString("c", ""))) {
+          inboxUnsupported = true;
+        }
+      }
       if ("inbox_ready".equals(type)) {
         long cursor = msg.optLong("cursor", 0L);
         if (cursor > loadCursor(app, deviceKey)) {

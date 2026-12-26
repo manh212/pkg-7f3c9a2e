@@ -575,10 +575,7 @@ public final class AccountSession {
     }
     return java.util.Collections.unmodifiableSet(set);
   }
-  static String status() {
-    if (active()) return state;
-    return bearer != null ? "Phiên trực tuyến đã hết hạn. Hãy xác thực lại." : state;
-  }
+  static String status() { return state; }
 
   static String inactiveReason(Context context) {
     if (inactiveReason != null && !inactiveReason.isEmpty()) return inactiveReason;
@@ -978,9 +975,14 @@ public final class AccountSession {
 
   private static boolean refreshing;
 
+  static void refreshIfDue(Context context) {
+    if (!isUserUnlocked(context) || device(context).isEmpty() || needsSignIn(context)) return;
+    if (!hasValidLicense(context)) refresh(context);
+  }
+
   static synchronized void onReconnected(Context context) {
     if (lastSubmitNetworkError) nextCheck = 0;
-    refresh(context);
+    refreshIfDue(context);
   }
 
   static synchronized void refresh(Context context) {

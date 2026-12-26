@@ -14,8 +14,8 @@ public final class ActivationReminder {
     @Override public void run() {
       AccessibilityService service = serviceRef.get();
       if (service == null) return;
-      if (UserManagerCompat.isUserUnlocked(service)) AccountSession.refresh(service);
-      MAIN.postDelayed(this, 45000L);
+      if (UserManagerCompat.isUserUnlocked(service)) AccountSession.refreshIfDue(service);
+      MAIN.postDelayed(this, 15L * 60L * 1000L);
     }
   };
 
@@ -61,6 +61,6 @@ public final class ActivationReminder {
       MAIN.removeCallbacks(TICK);
     }
   }
-  public static void resumeSettings(Activity activity) { AccountSession.refresh(activity); }
+  public static void resumeSettings(Activity activity) { AccountSession.refreshIfDue(activity); }
   public static void pauseSettings(Activity activity) { }
 }

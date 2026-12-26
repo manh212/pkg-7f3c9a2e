@@ -63,6 +63,7 @@ public final class AccountCenterActivity extends Activity {
 
     status = new TextView(this);
     status.setText("");
+    status.setVisibility(View.GONE);
     status.setTextSize(14);
     status.setTextColor(Color.parseColor("#1F2937"));
     status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -99,7 +100,7 @@ public final class AccountCenterActivity extends Activity {
       return;
     }
 
-    setStatus("Đang kiểm tra tài khoản");
+    setStatus(AccountSession.hasValidLicense(this) ? "" : "Đang kiểm tra tài khoản");
     Context app = getApplicationContext();
     worker.execute(() -> {
       try {
@@ -128,26 +129,35 @@ public final class AccountCenterActivity extends Activity {
                 || e instanceof java.net.SocketTimeoutException || e instanceof javax.net.ssl.SSLException
             ? AccountSession.connectionFailure(e) : e.getClass() == java.io.IOException.class && e.getMessage() != null
                 ? e.getMessage() : "Không thể tải thông tin tài khoản.";
-        String offline = AccountSession.hasValidLicense(app)
-            ? "Có thể sử dụng ngoại tuyến" : "Cần xác minh lại để sử dụng tiện ích trả phí";
+        boolean validLicense = AccountSession.hasValidLicense(app);
         runOnUiThread(() -> {
-          if (destroyed) return;
-          body.removeAllViews();
-          setStatus(msg);
-          cardColored("Tài khoản: " + AccountSession.username(this)
-              + "\n" + AccountSession.licenseSummary(this) + "\n" + offline, "#FEE2E2", "#FCA5A5");
-          button("Thử lại", this::loadCenter);
-          button("Đăng xuất", this::confirmLogout);
+          if (!destroyed) renderConnectionFailure(msg, validLicense);
         });
       }
     });
+  }
+
+  private void renderConnectionFailure(String message, boolean validLicense) {
+    body.removeAllViews();
+    String summary = "Tài khoản: " + AccountSession.username(this)
+        + "\n" + AccountSession.licenseSummary(this);
+    if (validLicense) {
+      setStatus("");
+      card(summary);
+    } else {
+      setStatus(message);
+      cardColored(summary + "\nCần xác minh lại để sử dụng tiện ích trả phí", "#FEE2E2", "#FCA5A5");
+    }
+    button("Thử lại", this::loadCenter);
+    button("Gia hạn và thanh toán", () -> startActivity(new Intent(this, PaymentInfoActivity.class)));
+    button("Đăng xuất", this::confirmLogout);
   }
 
   private void renderInactiveCenter() {
     body.removeAllViews();
     String username = AccountSession.username(this);
     String summary = AccountSession.licenseSummary(this);
-    setStatus("Không có phiên trực tuyến");
+    setStatus("");
     cardColored(
         "Tài khoản: " + (username.isEmpty() ? "(chưa rõ)" : username)
             + "\n" + summary,
@@ -173,7 +183,7 @@ public final class AccountCenterActivity extends Activity {
     boolean canModerate = caps != null && caps.optBoolean("forum_moderate", false);
     boolean isDev = caps != null && caps.optBoolean("developer_console", false);
 
-    setStatus("Phiên trực tuyến còn hạn");
+    setStatus("");
 
     String summary = "Tài khoản: " + username
         + "\nVai trò: " + roleLabel + (suspended ? " (Tạm khóa)" : "")
@@ -266,7 +276,9 @@ public final class AccountCenterActivity extends Activity {
   }
 
   private void setStatus(String s) {
-    if (status != null) status.setText(s);
+    if (status == null) return;
+    status.setText(s);
+    status.setVisibility(s.isEmpty() ? View.GONE : View.VISIBLE);
   }
 
   private int dp(int n) {
