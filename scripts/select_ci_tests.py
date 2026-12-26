@@ -135,6 +135,7 @@ TARGETED_SCRIPTS = {
     "scripts/dex_references.py": {"appstore"},
     "scripts/check_activation_obfuscation.py": {"licensing", "update"},
     "scripts/check_settings_key_contract.py": {"preference"},
+    "scripts/settings_key_contract_expected.txt": {"preference"},
     "scripts/pre-push-check.sh": {"preference"},
 }
 # Independent subprojects with their own Gradle build and dedicated CI workflows.

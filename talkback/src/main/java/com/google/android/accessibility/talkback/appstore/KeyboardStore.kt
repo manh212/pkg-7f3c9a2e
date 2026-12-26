@@ -179,14 +179,30 @@ internal object KeyboardStore {
     if (!release.isCompatible) throw IOException("The package requires a newer Meridian host")
     val catalog = KeyboardCatalog(app)
     val dependency = FeaturePlugins.packageDependency(release.id, release.minHostApi)
-    if (dependency != null && !PluginManager.isInstalled(app, dependency)) {
-      val required = cachedReleases[dependency] ?: catalog.fetchAll()[dependency]
-        ?: throw IOException("Missing required feature package")
-      val requiredFile = catalog.downloadPlugin(required) {}
-      try {
-        PluginManager.install(app, required.id, requiredFile, required.sha256)
-      } finally {
-        requiredFile.delete()
+    if (dependency != null) {
+      val installedDep = PluginManager.isInstalled(app, dependency)
+      val required =
+        cachedReleases[dependency]
+          ?: if (installedDep) {
+            runCatching { catalog.fetchAll(includeIncompatible = true)[dependency] }.getOrNull()
+          } else {
+            catalog.fetchAll(includeIncompatible = true)[dependency]
+          }
+      val needsInstall =
+        !installedDep ||
+          (required != null &&
+            required.isCompatible &&
+            PluginManager.installedVersion(app, dependency) < required.revision)
+      if (needsInstall) {
+        if (required == null || !required.isCompatible) {
+          throw IOException("Missing required feature package")
+        }
+        val requiredFile = catalog.downloadPlugin(required) {}
+        try {
+          PluginManager.install(app, required.id, requiredFile, required.sha256)
+        } finally {
+          requiredFile.delete()
+        }
       }
     }
     var previous = -1

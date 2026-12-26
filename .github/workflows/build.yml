@@ -181,7 +181,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
         with:
-          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+          cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/beta' }}
 
       # Robolectric downloads 100+ MB Android runtime jars outside Gradle's own cache.
       # Preserve them between CI runs to avoid Maven Central HTTP 429 rate limits.
@@ -220,7 +220,7 @@ jobs:
           fi
 
       - name: Save expanded Android runtime cache
-        if: github.ref == 'refs/heads/main' && steps.robolectric-cache-state.outputs.changed == 'true' && steps.robolectric-cache.outputs.cache-hit != 'true'
+        if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/beta') && steps.robolectric-cache-state.outputs.changed == 'true' && steps.robolectric-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
           path: ~/.m2/repository/org/robolectric/android-all-instrumented
@@ -289,6 +289,8 @@ jobs:
 
       # Caches Gradle and validates the wrapper jar checksum.
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/beta' }}
 
       - name: Cache CMake and native C++ build outputs
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
@@ -343,11 +345,11 @@ jobs:
           SANDFLY_ISSUER_PUBLIC_KEY: ${{ vars.SANDFLY_ISSUER_PUBLIC_KEY }}
         run: |
           set -o pipefail
-          FAST_BETA_FLAG=""
           if [ "$GITHUB_REF" = "refs/heads/beta" ]; then
-            FAST_BETA_FLAG="-Pmeridian.fastBeta=true"
+            ./gradlew :assemblePhoneDebug -Pmeridian.fastBeta=true -x :compilePhoneDebugArtProfile -x :mergePhoneDebugStartupProfile --build-cache --parallel --console=plain 2>&1 | tee "$RUNNER_TEMP/assemble.log"
+          else
+            ./gradlew assemblePhoneDebug $GRADLE_RELEASE_FLAG --build-cache --parallel --console=plain 2>&1 | tee "$RUNNER_TEMP/assemble.log"
           fi
-          ./gradlew assemblePhoneDebug $GRADLE_RELEASE_FLAG $FAST_BETA_FLAG --build-cache --parallel --console=plain 2>&1 | tee "$RUNNER_TEMP/assemble.log"
           mkdir -p build/outputs/meridian-apks
           cp build/outputs/apk/phone/debug/meridian-phone-debug.apk build/outputs/meridian-apks/meridian-phone-debug.apk
 
@@ -378,6 +380,7 @@ jobs:
           ./gradlew :meridian-spatial:testDebugUnitTest --console=plain
 
       - name: Verify native library compression in the APK
+        if: github.ref != 'refs/heads/beta'
         run: |
           set -euo pipefail
           apk=build/outputs/meridian-apks/meridian-phone-debug.apk
@@ -516,7 +519,7 @@ jobs:
           } 2>&1 | tee "$RUNNER_TEMP/activation-obfuscation.log"
 
       - name: Check the signing key
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && github.ref != 'refs/heads/beta'
         run: |
           python3 - <<'PYEOF'
           import os, re

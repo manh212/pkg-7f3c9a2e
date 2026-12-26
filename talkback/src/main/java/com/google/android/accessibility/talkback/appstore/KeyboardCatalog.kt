@@ -155,6 +155,14 @@ internal class KeyboardCatalog(private val context: Context) {
         .mapNotNull { pr -> pr.toKeyboardRelease()?.let { pr.module!! to it } }
         .toMap()
 
+    private val supportedTypes = setOf(
+      PluginManager.TYPE_KEYBOARD,
+      PluginManager.TYPE_APP,
+      PluginManager.TYPE_WEBAPP,
+      PluginManager.TYPE_SCRIPT,
+      PluginManager.TYPE_FEATURE,
+    )
+
     internal fun parseAll(
       json: String,
       hostApiVersion: Int = PluginManager.HOST_API_VERSION,
@@ -169,7 +177,7 @@ internal class KeyboardCatalog(private val context: Context) {
       while (keys.hasNext()) {
         val pluginId = keys.next()
         require(pluginId.matches(pluginIdPattern)) { "Invalid plugin id: $pluginId" }
-        if (pluginId == FeaturePlugins.VISION && hostApiVersion >= FeaturePlugins.STANDALONE_API) continue
+        if (!includeIncompatible && pluginId == FeaturePlugins.VISION && hostApiVersion >= FeaturePlugins.STANDALONE_API) continue
         val item = plugins.optJSONObject(pluginId) ?: continue
         val module = modulesById[pluginId]
         val versionCode = item.getInt("versionCode")
@@ -186,9 +194,7 @@ internal class KeyboardCatalog(private val context: Context) {
           } else {
             item.optNonBlank("type") ?: defaultType
           }
-        require(type in setOf(PluginManager.TYPE_KEYBOARD, PluginManager.TYPE_APP, PluginManager.TYPE_WEBAPP, PluginManager.TYPE_SCRIPT, PluginManager.TYPE_FEATURE)) {
-          "Unsupported plugin type for $pluginId: $type"
-        }
+        if (type !in supportedTypes) continue
         require(
           versionCode > 0 &&
             minHostApi >= 1 &&

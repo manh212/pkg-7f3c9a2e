@@ -200,10 +200,8 @@ object PluginManager {
   @JvmStatic
   fun activePluginDir(context: Context, pluginId: String): File? {
     init(context)
-    val state = readState(pluginDir(context, pluginId)) ?: return null
-    if (state.active <= 0) return null
-    val dir = versionDir(context, pluginId, state.active)
-    return if (File(dir, MANIFEST_FILE).isFile) dir else null
+    return resolveActivePluginDir(pluginDir(context, pluginId))
+      ?: resolveActivePluginDir(alternatePluginDir(context, pluginId))
   }
 
   @JvmStatic
@@ -981,6 +979,22 @@ object PluginManager {
       ),
       pluginId,
     )
+
+  private fun alternatePluginDir(context: Context, pluginId: String): File =
+    File(
+      File(
+        if (FeaturePlugins.usesNoBackupStorage(pluginId)) context.filesDir else context.noBackupFilesDir,
+        ROOT_DIR,
+      ),
+      pluginId,
+    )
+
+  private fun resolveActivePluginDir(root: File): File? {
+    val state = readState(root) ?: return null
+    if (state.active <= 0) return null
+    val dir = File(root, "v${state.active}")
+    return if (File(dir, MANIFEST_FILE).isFile) dir else null
+  }
 
   private fun versionDir(context: Context, pluginId: String, versionCode: Int): File =
     File(pluginDir(context, pluginId), "v$versionCode")

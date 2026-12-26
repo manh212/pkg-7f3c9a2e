@@ -92,6 +92,7 @@ object Updater {
   internal data class AvailableUpdates(
     val appUpdate: UpdateInfo?,
     val storeUpdates: List<KeyboardStore.StoreUpdate>,
+    val storeAccessDenied: Boolean = false,
   ) {
     val totalCount: Int
       get() = (if (appUpdate != null) 1 else 0) + storeUpdates.size
@@ -311,8 +312,9 @@ object Updater {
     }
     val appResult = runCatching { UpdateChecker.check(context) }
     val storeResult = runCatching { KeyboardStore.fetchAvailableUpdates(context) }
+    val storeAccessDenied = storeResult.exceptionOrNull() is VpsDistribution.AccessDenied
     if (appResult.isFailure && storeResult.getOrDefault(emptyList()).isEmpty() ||
-      storeResult.isFailure && storeResult.exceptionOrNull() !is VpsDistribution.AccessDenied && appResult.getOrNull() == null) {
+      storeResult.isFailure && !storeAccessDenied && appResult.getOrNull() == null) {
       throw (appResult.exceptionOrNull() ?: storeResult.exceptionOrNull() ?: IOException("Update check failed"))
     }
     appResult.exceptionOrNull()?.let { LogUtils.w(TAG, "Main app update check failed: %s", it) }
@@ -320,6 +322,7 @@ object Updater {
     return AvailableUpdates(
       appUpdate = appResult.getOrNull(),
       storeUpdates = storeResult.getOrDefault(emptyList()),
+      storeAccessDenied = storeAccessDenied,
     )
   }
 
@@ -389,6 +392,8 @@ object Updater {
         .apply()
       mainHandler.post {
         when {
+          available.isEmpty && available.storeAccessDenied ->
+            toast(context, R.string.plugin_update_sign_in_required, Toast.LENGTH_LONG)
           available.isEmpty -> toast(context, R.string.update_up_to_date)
           activity.isFinishing || activity.isDestroyed -> showUnifiedNotification(context, available)
           available.totalCount == 1 && available.appUpdate != null ->
@@ -509,7 +514,14 @@ object Updater {
     val storeItems = available.storeUpdates
     val appUpdate = available.appUpdate
     val total = available.totalCount
-    val checked = BooleanArray(total) { true }
+    val checked =
+      BooleanArray(total) { index ->
+        if (index < storeItems.size) {
+          appUpdate != null || storeItems[index].release.isCompatible
+        } else {
+          true
+        }
+      }
     val density = activity.resources.displayMetrics.density
     val padding = (20 * density).toInt()
     val minRowHeight = (48 * density).toInt()
@@ -522,6 +534,7 @@ object Updater {
 
     // Store updates are listed first and installed before the main app update.
     storeItems.forEachIndexed { index, item ->
+      val selectable = appUpdate != null || item.release.isCompatible
       val cb =
         CheckBox(activity).apply {
           text =
@@ -530,7 +543,8 @@ object Updater {
               item.displayName,
               item.release.versionName,
             ) + if (!item.release.isCompatible) " — " + activity.getString(R.string.plugin_update_requires_host) else ""
-          isChecked = true
+          isChecked = checked[index]
+          isEnabled = selectable
           minHeight = minRowHeight
           setOnCheckedChangeListener { _, isChecked -> checked[index] = isChecked }
         }
@@ -687,7 +701,7 @@ object Updater {
     currentDownloadPercent = -1
     currentStatusMessage = null
     toast(appContext, R.string.update_downloading)
-    val totalSteps = storeUpdates.size + (if (appUpdate != null) 1 else 0)
+    val totalSteps = immediate.size + (if (appUpdate != null) 1 else 0)
     downloadExecutor.execute {
       var succeeded = 0
       var failed = 0
