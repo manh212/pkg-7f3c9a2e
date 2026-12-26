@@ -8273,7 +8273,8 @@ public class FocusProcessorForLogicalNavigation {
     }
     if (nodeToFocus == null) {
       TraversalStrategy traversalStrategy =
-          buildBoundedTraversalStrategy(scrolledNode, TraversalStrategy.SEARCH_FOCUS_FORWARD);
+          TraversalStrategyUtils.getTraversalStrategy(
+              scrolledNode, focusFinder, TraversalStrategy.SEARCH_FOCUS_FORWARD);
       // Use TARGET_DEFAULT regardless of the current granularity.
       Filter<AccessibilityNodeInfoCompat> nodeFilter =
           composeNodeFilter(
@@ -8290,31 +8291,6 @@ public class FocusProcessorForLogicalNavigation {
     }
     if (nodeToFocus != null) {
       setAccessibilityFocusInternal(nodeToFocus, sourceAction, eventId);
-    }
-  }
-
-  private static boolean isRecyclerViewNode(@Nullable AccessibilityNodeInfoCompat node) {
-    if (node == null) {
-      return false;
-    }
-    CharSequence className = node.getClassName();
-    return className != null && className.toString().endsWith("RecyclerView");
-  }
-
-  private TraversalStrategy buildBoundedTraversalStrategy(
-      @NonNull AccessibilityNodeInfoCompat scrolledNode, @SearchDirection int direction) {
-    long start = SystemClock.uptimeMillis();
-    boolean budgetExceeded = false;
-    try {
-      return TraversalBudget.run(
-          start + ORDER_BUILD_BUDGET_MS,
-          () -> TraversalStrategyUtils.getTraversalStrategy(scrolledNode, focusFinder, direction));
-    } catch (CancellationException exhausted) {
-      budgetExceeded = true;
-      return new SimpleTraversalStrategy();
-    } finally {
-      TraversalTreeCache.noteSlowBuild(
-          scrolledNode.getWindowId(), SystemClock.uptimeMillis() - start, budgetExceeded);
     }
   }
 
@@ -8354,7 +8330,8 @@ public class FocusProcessorForLogicalNavigation {
     }
     // Local TraversalStrategy generated in sub-tree of a refreshed scrolledNode.
     TraversalStrategy localTraversalStrategy =
-        buildBoundedTraversalStrategy(scrolledNode, sourceAction.searchDirection);
+        TraversalStrategyUtils.getTraversalStrategy(
+            scrolledNode, focusFinder, sourceAction.searchDirection);
     if (refNode == null) {
       // Start from the first focusable node of the Scrollable by the traversal strategy direction.
       refNode =
@@ -8524,7 +8501,8 @@ public class FocusProcessorForLogicalNavigation {
     if (refNode == null) {
       // Local TraversalStrategy generated in sub-tree of a refreshed scrolledNode.
       TraversalStrategy localTraversalStrategy =
-          buildBoundedTraversalStrategy(scrolledNode, sourceAction.searchDirection);
+          TraversalStrategyUtils.getTraversalStrategy(
+              scrolledNode, focusFinder, sourceAction.searchDirection);
       // Start from the first focusable node of the Scrollable by the traversal strategy direction.
       refNode =
           TraversalStrategyUtils.findFirstFocusInNodeTree(
@@ -8706,8 +8684,7 @@ public class FocusProcessorForLogicalNavigation {
 
     AccessibilityNodeInfoCompat nodeToFocus = null;
     if (validAccessibilityFocus
-        && (TraversalTreeCache.shouldUseLiveTraversal(scrolledNode.getWindowId())
-            || isRecyclerViewNode(scrolledNode))
+        && TraversalTreeCache.shouldUseLiveTraversal(scrolledNode.getWindowId())
         && isMoveToNextOrPreviousItem(sourceAction)
         && TraversalStrategyUtils.isLogicalDirection(sourceAction.searchDirection)
         && !NodeOverrides.hasSource()) {
@@ -8717,9 +8694,7 @@ public class FocusProcessorForLogicalNavigation {
       AccessibilityNodeInfoCompat adjacent =
           TraversalStrategyUtils.searchFocus(
               live, focusBeforeScroll, sourceAction.searchDirection, filter);
-      if (adjacent != null
-          && !adjacent.equals(focusBeforeScroll)
-          && adjacent.isVisibleToUser()
+      if (adjacent != null && adjacent.isVisibleToUser()
           && AccessibilityNodeInfoUtils.hasAncestor(adjacent, scrolledNode)) {
         nodeToFocus = adjacent;
         TraversalTreeCache.noteLiveAnswer();
@@ -9059,42 +9034,29 @@ public class FocusProcessorForLogicalNavigation {
       return null;
     }
     final AccessibilityNodeInfoCompat targetItem = nearest;
-    SimpleTraversalStrategy liveItemStrategy = new SimpleTraversalStrategy();
+    TraversalStrategy itemStrategy;
+    try {
+      itemStrategy =
+          TraversalBudget.run(
+              deadline,
+              () ->
+                  TraversalStrategyUtils.getTraversalStrategy(
+                      targetItem, focusFinder, searchDirection));
+    } catch (CancellationException exhausted) {
+      return null;
+    }
     AccessibilityNodeInfoCompat candidate =
         TraversalStrategyUtils.findFirstFocusInNodeTree(
-            liveItemStrategy,
+            itemStrategy,
             nearest,
             searchDirection,
             composeNodeFilter(
-                NavigationTarget.TARGET_DEFAULT, liveItemStrategy.getSpeakingNodesCache()));
+                NavigationTarget.TARGET_DEFAULT, itemStrategy.getSpeakingNodesCache()));
     if (candidate == null
         || !AccessibilityNodeInfoUtils.isVisible(candidate)
         || candidate.equals(pivot)
         || AccessibilityNodeInfoUtils.hasAncestor(candidate, pivot)) {
-      TraversalStrategy itemStrategy;
-      try {
-        itemStrategy =
-            TraversalBudget.run(
-                deadline,
-                () ->
-                    TraversalStrategyUtils.getTraversalStrategy(
-                        targetItem, focusFinder, searchDirection));
-      } catch (CancellationException exhausted) {
-        return null;
-      }
-      candidate =
-          TraversalStrategyUtils.findFirstFocusInNodeTree(
-              itemStrategy,
-              nearest,
-              searchDirection,
-              composeNodeFilter(
-                  NavigationTarget.TARGET_DEFAULT, itemStrategy.getSpeakingNodesCache()));
-      if (candidate == null
-          || !AccessibilityNodeInfoUtils.isVisible(candidate)
-          || candidate.equals(pivot)
-          || AccessibilityNodeInfoUtils.hasAncestor(candidate, pivot)) {
-        return null;
-      }
+      return null;
     }
     Rect pivotBounds = new Rect();
     pivot.getBoundsInScreen(pivotBounds);
