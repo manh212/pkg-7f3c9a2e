@@ -36,6 +36,7 @@ public final class VpsTlsPinning {
 
   public static void apply(HttpsURLConnection connection) {
     if (connection == null) return;
+    connection.setInstanceFollowRedirects(false);
     SSLSocketFactory factory = socketFactory();
     if (factory != null) {
       connection.setSSLSocketFactory(factory);

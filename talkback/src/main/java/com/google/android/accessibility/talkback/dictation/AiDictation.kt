@@ -745,8 +745,10 @@ class AiDictation(
       }
       throw failure ?: IOException("No Gemini model")
     }
+    val address = provider.addressOf(prefs)
+    if (!AiService.isValidAddress(address)) return null
     return DictationRequests.askChat(
-      AiService.chatUrl(provider.addressOf(prefs)),
+      AiService.chatUrl(address),
       provider.apiKey(prefs),
       provider.model(prefs),
       prompt,

@@ -93,6 +93,8 @@ object RemoteControlManager {
 
   private val wsClient: OkHttpClient by lazy {
     val builder = OkHttpClient.Builder()
+      .followRedirects(false)
+      .followSslRedirects(false)
       .socketFactory(NoDelaySocketFactory())
       .pingInterval(20, TimeUnit.SECONDS)
       .connectTimeout(10, TimeUnit.SECONDS)

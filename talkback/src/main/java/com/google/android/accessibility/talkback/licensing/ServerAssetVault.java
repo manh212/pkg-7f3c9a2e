@@ -470,10 +470,26 @@ public final class ServerAssetVault {
     } catch (Exception e) {
       throw new IOException("Máy chủ HTTPS chưa được cấu hình.", e);
     }
-    if (url.startsWith("https://vps.meridian.local")) {
-      return origin + url.substring("https://vps.meridian.local".length());
+    return validateAssetUrl(origin, url);
+  }
+
+  static String validateAssetUrl(String origin, String url) throws IOException {
+    String resolved = url.startsWith("https://vps.meridian.local/api/v1/assets/")
+        ? origin + url.substring("https://vps.meridian.local".length()) : url;
+    try {
+      java.net.URI expected = new java.net.URI(origin);
+      java.net.URI target = new java.net.URI(resolved);
+      if (!"https".equalsIgnoreCase(target.getScheme())
+          || !expected.getHost().equalsIgnoreCase(target.getHost())
+          || (target.getPort() != -1 && target.getPort() != 443)
+          || target.getUserInfo() != null || target.getRawFragment() != null
+          || target.getRawPath() == null || !target.getRawPath().startsWith("/api/v1/assets/")) {
+        throw new IOException("Nguồn tài nguyên không thuộc máy chủ Meridian.");
+      }
+      return resolved;
+    } catch (java.net.URISyntaxException e) {
+      throw new IOException("Nguồn tài nguyên không hợp lệ.", e);
     }
-    return url;
   }
 
   public static HttpsURLConnection openVpsAssetConnection(@Nullable Context context, String url)

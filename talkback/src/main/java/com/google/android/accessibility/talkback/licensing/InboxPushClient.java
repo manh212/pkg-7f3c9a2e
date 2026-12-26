@@ -140,6 +140,8 @@ public final class InboxPushClient {
       if (client == null) {
         client =
             new OkHttpClient.Builder()
+                .followRedirects(false)
+                .followSslRedirects(false)
                 .sslSocketFactory(VpsTlsPinning.socketFactory(), VpsTlsPinning.trustManager())
                 .pingInterval(25, TimeUnit.SECONDS)
                 .connectTimeout(15, TimeUnit.SECONDS)

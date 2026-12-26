@@ -166,9 +166,9 @@ class ModelDownloader(private val context: Context) {
                     val pinClass = Class.forName("io.meridian.licensing.VpsTlsPinning")
                     pinClass.getMethod("trustManager").invoke(null) as? javax.net.ssl.X509TrustManager
                 }
-                if (sf != null && tm != null) {
-                    effectiveClient = client.newBuilder().sslSocketFactory(sf, tm).build()
-                }
+                check(effectiveUrl.startsWith("https://") && sf != null && tm != null)
+                effectiveClient = client.newBuilder().sslSocketFactory(sf, tm)
+                    .followRedirects(false).followSslRedirects(false).build()
             }
             val requestBuilder = Request.Builder()
                 .url(effectiveUrl)

@@ -78,7 +78,8 @@ public final class VpsLiveWebSocket {
                 .header("Authorization", "Bearer " + bearer)
                 .header("x-goog-api-key", apiKey)
                 .build();
-        WebSocket real = client.newWebSocket(request, new WebSocketListener() {
+        WebSocket real = client.newBuilder().followRedirects(false).followSslRedirects(false)
+            .build().newWebSocket(request, new WebSocketListener() {
           @Override public void onOpen(WebSocket ws, okhttp3.Response response) {
             listener.onOpen(ws, response);
           }

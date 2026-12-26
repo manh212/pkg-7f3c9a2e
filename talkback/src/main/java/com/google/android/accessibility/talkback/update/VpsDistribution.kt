@@ -153,8 +153,10 @@ object VpsDistribution {
       (url.startsWith("$ROOT/file/") && runCatching { fileUrl(url.removePrefix("$ROOT/file/")) == url }.getOrDefault(false))
     if (!valid) throw IOException("Nguồn tải không hợp lệ.")
     val target = URL(url)
-    val connection = (network?.openConnection(target) ?: target.openConnection()) as HttpURLConnection
-    if (connection is HttpsURLConnection) VpsTlsPinning.apply(connection)
+    if (target.protocol != "https") throw IOException("Nguồn tải phải sử dụng HTTPS.")
+    val connection = (network?.openConnection(target) ?: target.openConnection()) as? HttpsURLConnection
+      ?: throw IOException("Nguồn tải phải sử dụng HTTPS.")
+    VpsTlsPinning.apply(connection)
     connection.connectTimeout = connectTimeoutMs
     connection.readTimeout = readTimeoutMs
     connection.useCaches = false

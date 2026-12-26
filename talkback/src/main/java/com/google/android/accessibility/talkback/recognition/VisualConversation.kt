@@ -281,6 +281,9 @@ internal class VisualConversation(
   }
 
   private companion object {
-    val client by lazy { OkHttpClient.Builder().pingInterval(20, TimeUnit.SECONDS).build() }
+    val client by lazy {
+      OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
+        .pingInterval(20, TimeUnit.SECONDS).build()
+    }
   }
 }

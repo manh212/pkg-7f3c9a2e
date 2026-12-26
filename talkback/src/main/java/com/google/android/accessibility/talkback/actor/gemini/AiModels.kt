@@ -79,6 +79,7 @@ object AiModels {
     apiKey: String,
     context: android.content.Context? = null,
   ): List<GeminiModel.Choice> {
+    if (!AiService.isValidAddress(address)) throw IOException("Địa chỉ dịch vụ phải sử dụng HTTPS.")
     val targetUrl = modelsUrl(address)
     if (context != null && VpsAiProxy.shouldProxy(targetUrl)) {
       val headers = HashMap<String, String>()

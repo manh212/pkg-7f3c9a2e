@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
-    <base-config cleartextTrafficPermitted="false">
+    <base-config cleartextTrafficPermitted="true">
         <trust-anchors>
             <certificates src="system" />
         </trust-anchors>
     </base-config>
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="false">cdn1.aismile.dpdns.org</domain>
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="false">103.161.173.225</domain>
+        <domain includeSubdomains="false">vps.meridian.local</domain>
     </domain-config>
 </network-security-config>
