@@ -23,7 +23,9 @@ import android.view.KeyEvent
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
+import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.TalkBackService
+import com.google.android.accessibility.talkback.focusmanagement.FocusProcessorForTapAndTouchExploration
 import com.google.android.accessibility.talkback.clipboard.ClipboardHistory
 import com.google.android.accessibility.talkback.licensing.AccountSession
 import com.google.android.accessibility.utils.Performance
@@ -724,12 +726,12 @@ object RemoteControlManager {
         }
       }
       "g" -> {
-        // Host executes raw gestureId using HOST's own gesture configuration
         val gestureId = data.optInt("id", 0)
         if (gestureId != 0 && state.role == Role.HOST_CONNECTED && !isHostInputBlocked()) {
           mainHandler.post {
             val service = TalkBackService.getInstance() ?: return@post
             if (isHostInputBlocked()) return@post
+            clearHostExploreState()
             if (
               RemoteActionGuard.isActivationGesture(service, gestureId) &&
               maybeGuardHostAction(
@@ -740,6 +742,10 @@ object RemoteControlManager {
                 TalkBackService.getInstance()?.performRemoteGesture(gestureId)
               }
             ) {
+              return@post
+            }
+            if (shouldUseDirectScrollDrag(app, service, gestureId)) {
+              dispatchRemoteTwoFingerScroll(service, gestureId)
               return@post
             }
             service.performRemoteGesture(gestureId)
@@ -753,6 +759,7 @@ object RemoteControlManager {
           mainHandler.post {
             val service = TalkBackService.getInstance() ?: return@post
             if (isHostInputBlocked()) return@post
+            clearHostExploreState()
             if (
               RemoteActionGuard.isActivationAction(app, action) &&
               maybeGuardHostAction(
@@ -800,6 +807,7 @@ object RemoteControlManager {
             mainHandler.post {
               val service = TalkBackService.getInstance() ?: return@post
               if (isHostInputBlocked()) return@post
+              clearHostExploreState()
               val isEnterActivation = action == KeyEvent.ACTION_DOWN && (
                 keyCode == KeyEvent.KEYCODE_ENTER ||
                   keyCode == KeyEvent.KEYCODE_DPAD_CENTER ||
@@ -986,11 +994,65 @@ object RemoteControlManager {
     }
   }
 
+  private fun clearHostExploreState() {
+    lastExploredIsIme = false
+    lastExploredBounds = null
+  }
+
+  private fun shouldUseDirectScrollDrag(app: Context, service: TalkBackService, gestureId: Int): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return false
+    val isTwoFingerSwipe = gestureId == AccessibilityService.GESTURE_2_FINGER_SWIPE_LEFT ||
+      gestureId == AccessibilityService.GESTURE_2_FINGER_SWIPE_RIGHT ||
+      gestureId == AccessibilityService.GESTURE_2_FINGER_SWIPE_UP ||
+      gestureId == AccessibilityService.GESTURE_2_FINGER_SWIPE_DOWN
+    if (!isTwoFingerSwipe) return false
+    val mapped = service.gestureShortcutMapping?.getActionKeyFromGestureId(gestureId)
+    if (mapped.isNullOrBlank()) return true
+    return mapped == app.getString(R.string.shortcut_value_unassigned) ||
+      mapped == app.getString(R.string.shortcut_value_scroll_left) ||
+      mapped == app.getString(R.string.shortcut_value_scroll_right) ||
+      mapped == app.getString(R.string.shortcut_value_scroll_up) ||
+      mapped == app.getString(R.string.shortcut_value_scroll_down) ||
+      mapped == app.getString(R.string.shortcut_value_scroll_forward) ||
+      mapped == app.getString(R.string.shortcut_value_scroll_back)
+  }
+
+  private fun dispatchRemoteTwoFingerScroll(service: TalkBackService, gestureId: Int) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return
+    val (w, h) = getRealScreenSize(service)
+    val wf = w.toFloat()
+    val hf = h.toFloat()
+    val (startX, startY, endX, endY) = when (gestureId) {
+      AccessibilityService.GESTURE_2_FINGER_SWIPE_LEFT -> arrayOf(wf * 0.80f, hf * 0.50f, wf * 0.20f, hf * 0.50f)
+      AccessibilityService.GESTURE_2_FINGER_SWIPE_RIGHT -> arrayOf(wf * 0.20f, hf * 0.50f, wf * 0.80f, hf * 0.50f)
+      AccessibilityService.GESTURE_2_FINGER_SWIPE_UP -> arrayOf(wf * 0.50f, hf * 0.78f, wf * 0.50f, hf * 0.22f)
+      AccessibilityService.GESTURE_2_FINGER_SWIPE_DOWN -> arrayOf(wf * 0.50f, hf * 0.22f, wf * 0.50f, hf * 0.78f)
+      else -> return
+    }
+    val path = Path().apply {
+      moveTo(startX, startY)
+      lineTo(endX, endY)
+    }
+    val stroke = GestureDescription.StrokeDescription(path, 0L, 240L)
+    service.dispatchGesture(GestureDescription.Builder().addStroke(stroke).build(), null, null)
+  }
+
+  private fun isHostLiftToTypeEnabled(app: Context): Boolean {
+    val prefs = SharedPreferencesUtils.getSharedPreferences(app)
+    val typingMethod = SharedPreferencesUtils.getIntFromStringPref(
+      prefs,
+      app.resources,
+      R.string.pref_typing_confirmation_key,
+      R.string.pref_typing_confirmation_default,
+    )
+    return typingMethod != FocusProcessorForTapAndTouchExploration.DOUBLE_TAP
+  }
+
   private fun handleRemoteExploreUp(app: Context, nx: Float, ny: Float) {
     val wasIme = lastExploredIsIme
     lastExploredIsIme = false
     lastExploredBounds = null
-    if (!wasIme) return
+    if (!wasIme || !isHostLiftToTypeEnabled(app)) return
     val service = TalkBackService.getInstance() ?: return
     val (w, h) = getRealScreenSize(service)
     val hx = (nx * w).coerceIn(0f, (w - 1).toFloat())

@@ -16,18 +16,13 @@ import com.google.android.accessibility.talkback.TalkBackService
 import kotlin.math.abs
 import kotlin.math.hypot
 
-/**
- * Full-screen transparent accessibility overlay active ONLY on the controller phone when actively
- * controlling a remote device (unpaused).
- *
- * Uses TalkBackService's AccessibilityService context (required for TYPE_ACCESSIBILITY_OVERLAY)
- * and temporarily pauses local Touch Exploration so 100% of touches route straight to this overlay.
- */
 object RemoteTouchOverlay {
   private const val TAG = "RemoteTouchOverlay"
-  private const val EXPLORE_HOLD_MS = 100L
+  private const val EXPLORE_HOLD_MS = 200L
   private const val EXPLORE_THROTTLE_MS = 28L
-  private const val DOUBLE_TAP_TIMEOUT_MS = 300L
+  private const val DOUBLE_TAP_TIMEOUT_MS = 350L
+  private const val TAP_MAX_DURATION_MS = 280L
+  private const val SPLIT_TAP_MAX_DURATION_MS = 300L
   private const val MULTI_TAP_TIMEOUT_MS = 280L
   private const val LONG_PRESS_MS = 450L
 
@@ -99,8 +94,19 @@ object RemoteTouchOverlay {
     TalkBackService.getInstance()?.setRemoteTouchCaptureActive(false)
   }
 
+  internal fun computeCentroid(xs: FloatArray, ys: FloatArray): Pair<Float, Float> {
+    if (xs.isEmpty() || ys.isEmpty()) return Pair(0f, 0f)
+    val count = minOf(xs.size, ys.size)
+    var sx = 0f
+    var sy = 0f
+    for (i in 0 until count) {
+      sx += xs[i]
+      sy += ys[i]
+    }
+    return Pair(sx / count, sy / count)
+  }
+
   internal fun classifyMultiFingerTap(pointers: Int, tapCount: Int, isHold: Boolean): Int {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return 0
     if (isHold && tapCount >= 2) {
       return when (pointers) {
         2 -> AccessibilityService.GESTURE_2_FINGER_DOUBLE_TAP_AND_HOLD
@@ -133,12 +139,7 @@ object RemoteTouchOverlay {
   }
 
   internal fun classifyMultiFingerSwipe(pointers: Int, dx: Float, dy: Float): Int {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return 0
-    val dir = if (abs(dx) >= abs(dy)) {
-      if (dx < 0) 1 else 2
-    } else {
-      if (dy < 0) 3 else 4
-    }
+    val dir = dominantDir(dx, dy)
     return when (pointers) {
       2 -> when (dir) {
         1 -> AccessibilityService.GESTURE_2_FINGER_SWIPE_LEFT
@@ -165,10 +166,59 @@ object RemoteTouchOverlay {
     }
   }
 
+  internal fun dominantDir(dx: Float, dy: Float): Int {
+    return if (abs(dx) >= abs(dy)) {
+      if (dx < 0) 1 else 2
+    } else {
+      if (dy < 0) 3 else 4
+    }
+  }
+
+  internal fun classifySingleSwipe(
+    firstDir: Int,
+    dx: Float,
+    dy: Float,
+    turnDx: Float,
+    turnDy: Float,
+    angleTurnThreshold: Float,
+  ): Int {
+    if (firstDir != 0) {
+      val secondDist = hypot(turnDx.toDouble(), turnDy.toDouble()).toFloat()
+      if (secondDist >= angleTurnThreshold) {
+        val secondDir = dominantDir(turnDx, turnDy)
+        if (secondDir != firstDir) {
+          return when (firstDir to secondDir) {
+            1 to 2 -> AccessibilityService.GESTURE_SWIPE_LEFT_AND_RIGHT
+            2 to 1 -> AccessibilityService.GESTURE_SWIPE_RIGHT_AND_LEFT
+            3 to 4 -> AccessibilityService.GESTURE_SWIPE_UP_AND_DOWN
+            4 to 3 -> AccessibilityService.GESTURE_SWIPE_DOWN_AND_UP
+            1 to 3 -> AccessibilityService.GESTURE_SWIPE_LEFT_AND_UP
+            1 to 4 -> AccessibilityService.GESTURE_SWIPE_LEFT_AND_DOWN
+            2 to 3 -> AccessibilityService.GESTURE_SWIPE_RIGHT_AND_UP
+            2 to 4 -> AccessibilityService.GESTURE_SWIPE_RIGHT_AND_DOWN
+            3 to 1 -> AccessibilityService.GESTURE_SWIPE_UP_AND_LEFT
+            3 to 2 -> AccessibilityService.GESTURE_SWIPE_UP_AND_RIGHT
+            4 to 1 -> AccessibilityService.GESTURE_SWIPE_DOWN_AND_LEFT
+            4 to 2 -> AccessibilityService.GESTURE_SWIPE_DOWN_AND_RIGHT
+            else -> 0
+          }
+        }
+      }
+    }
+    return when (dominantDir(dx, dy)) {
+      1 -> AccessibilityService.GESTURE_SWIPE_LEFT
+      2 -> AccessibilityService.GESTURE_SWIPE_RIGHT
+      3 -> AccessibilityService.GESTURE_SWIPE_UP
+      4 -> AccessibilityService.GESTURE_SWIPE_DOWN
+      else -> 0
+    }
+  }
+
   private class TouchCaptureView(context: Context) : View(context) {
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop.toFloat().coerceAtLeast(18f)
     private val swipeThreshold = touchSlop * 2.4f
     private val angleTurnThreshold = touchSlop * 2.0f
+    private val doubleTapSlop = touchSlop * 5.0f
 
     private var downTime = 0L
     private var downX = 0f
@@ -191,31 +241,59 @@ object RemoteTouchOverlay {
     private var isSecondTap = false
     private var doubleTapHoldFired = false
 
-    // Multi-finger tap sequence state (2/3/4-finger single/double/triple tap & double-tap-and-hold)
+    private var hasPendingSingleTapExplore = false
+    private var pendingExploreX = 0f
+    private var pendingExploreY = 0f
+
+    private var splitTapPending = false
+    private var splitTapConsumed = false
+    private var splitTapPointerId = -1
+    private var splitTapDownTime = 0L
+    private var splitTapDownX = 0f
+    private var splitTapDownY = 0f
+
+    private var multiCentroidInitialized = false
+    private var multiStartX = 0f
+    private var multiStartY = 0f
+    private var multiLastX = 0f
+    private var multiLastY = 0f
+
     private var pendingMultiTapPointers = 0
     private var pendingMultiTapCount = 0
     private var pendingMultiTapLastUpTime = 0L
     private var multiTapHoldFired = false
 
     private val exploreRunnable = Runnable {
-      if (maxPointers == 1 && !exploring && !isSecondTap) {
+      if (maxPointers == 1 && !exploring && !isSecondTap && firstDir == 0) {
         val dist = hypot((lastX - downX).toDouble(), (lastY - downY).toDouble()).toFloat()
         if (dist < swipeThreshold) {
           commitPendingMultiTap()
+          cancelPendingSingleTapExplore()
           exploring = true
           sendExploreIfReady(lastX, lastY, force = true)
         }
       }
     }
 
+    private val pendingSingleTapExploreRunnable = Runnable {
+      if (hasPendingSingleTapExplore) {
+        val x = pendingExploreX
+        val y = pendingExploreY
+        hasPendingSingleTapExplore = false
+        val (nx, ny) = normalize(x, y)
+        sendExploreIfReady(x, y, force = true)
+        RemoteControlManager.sendExploreUp(nx, ny)
+        lastExploreNx = -1f
+        lastExploreNy = -1f
+      }
+    }
+
     private val doubleTapHoldRunnable = Runnable {
       if (isSecondTap && maxPointers == 1 && !doubleTapHoldFired) {
         val dist = hypot((lastX - downX).toDouble(), (lastY - downY).toDouble()).toFloat()
-        if (dist < touchSlop * 1.8f) {
+        if (dist < touchSlop * 2.2f) {
           doubleTapHoldFired = true
-          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            RemoteControlManager.sendRawGesture(AccessibilityService.GESTURE_DOUBLE_TAP_AND_HOLD)
-          }
+          RemoteControlManager.sendRawGesture(AccessibilityService.GESTURE_DOUBLE_TAP_AND_HOLD)
         }
       }
     }
@@ -231,18 +309,21 @@ object RemoteTouchOverlay {
         pendingMultiTapCount == 1 &&
         pendingMultiTapPointers == maxPointers
       ) {
-        val dist = hypot((lastX - downX).toDouble(), (lastY - downY).toDouble()).toFloat()
-        if (dist < touchSlop * 2.0f) {
+        val dist = hypot((multiLastX - multiStartX).toDouble(), (multiLastY - multiStartY).toDouble()).toFloat()
+        if (dist < touchSlop * 2.2f) {
           multiTapHoldFired = true
-          pendingMultiTapCount = 0
-          pendingMultiTapPointers = 0
-          pendingMultiTapLastUpTime = 0L
+          clearPendingMultiTap()
           val gestureId = classifyMultiFingerTap(maxPointers, tapCount = 2, isHold = true)
           if (gestureId != 0) {
             RemoteControlManager.sendRawGesture(gestureId)
           }
         }
       }
+    }
+
+    private fun cancelPendingSingleTapExplore() {
+      removeCallbacks(pendingSingleTapExploreRunnable)
+      hasPendingSingleTapExplore = false
     }
 
     private fun commitPendingMultiTap() {
@@ -268,6 +349,20 @@ object RemoteTouchOverlay {
       pendingMultiTapLastUpTime = 0L
     }
 
+    private fun eventCentroid(event: MotionEvent, excludeIndex: Int = -1): Pair<Float, Float> {
+      val count = event.pointerCount
+      val xs = FloatArray(if (excludeIndex in 0 until count) count - 1 else count)
+      val ys = FloatArray(xs.size)
+      var out = 0
+      for (i in 0 until count) {
+        if (i == excludeIndex) continue
+        xs[out] = event.getX(i)
+        ys[out] = event.getY(i)
+        out++
+      }
+      return computeCentroid(xs, ys)
+    }
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
       val now = SystemClock.uptimeMillis()
       when (event.actionMasked) {
@@ -287,6 +382,10 @@ object RemoteTouchOverlay {
           turnY = downY
           doubleTapHoldFired = false
           multiTapHoldFired = false
+          splitTapPending = false
+          splitTapConsumed = false
+          splitTapPointerId = -1
+          multiCentroidInitialized = false
 
           if (pendingMultiTapCount > 0 && (now - pendingMultiTapLastUpTime) > MULTI_TAP_TIMEOUT_MS) {
             commitPendingMultiTap()
@@ -296,8 +395,9 @@ object RemoteTouchOverlay {
           val tapDist = hypot((downX - lastTapX).toDouble(), (downY - lastTapY).toDouble()).toFloat()
           isSecondTap = pendingMultiTapCount == 0 &&
             sinceLastTap in 1..DOUBLE_TAP_TIMEOUT_MS &&
-            tapDist < touchSlop * 3.5f
+            tapDist < doubleTapSlop
           if (isSecondTap) {
+            cancelPendingSingleTapExplore()
             postDelayed(doubleTapHoldRunnable, LONG_PRESS_MS)
           } else {
             postDelayed(exploreRunnable, EXPLORE_HOLD_MS)
@@ -310,11 +410,32 @@ object RemoteTouchOverlay {
           removeCallbacks(doubleTapHoldRunnable)
           removeCallbacks(multiTapCommitRunnable)
           removeCallbacks(multiTapHoldRunnable)
+          cancelPendingSingleTapExplore()
+
+          if (exploring && event.pointerCount == 2 && !splitTapConsumed) {
+            val idx = event.actionIndex
+            splitTapPending = true
+            splitTapPointerId = event.getPointerId(idx)
+            splitTapDownTime = now
+            splitTapDownX = event.getX(idx)
+            splitTapDownY = event.getY(idx)
+            return true
+          }
+
           if (event.pointerCount > maxPointers) {
             maxPointers = event.pointerCount
           }
           exploring = false
           isSecondTap = false
+          splitTapPending = false
+          val (cx, cy) = eventCentroid(event)
+          if (!multiCentroidInitialized || event.pointerCount == maxPointers) {
+            multiStartX = cx
+            multiStartY = cy
+            multiCentroidInitialized = true
+          }
+          multiLastX = cx
+          multiLastY = cy
           if (
             maxPointers in 2..4 &&
             pendingMultiTapCount == 1 &&
@@ -329,10 +450,28 @@ object RemoteTouchOverlay {
         MotionEvent.ACTION_MOVE -> {
           lastX = event.x
           lastY = event.y
+          if (splitTapPending) {
+            val idx = event.findPointerIndex(splitTapPointerId)
+            if (idx >= 0) {
+              val sDist = hypot(
+                (event.getX(idx) - splitTapDownX).toDouble(),
+                (event.getY(idx) - splitTapDownY).toDouble(),
+              ).toFloat()
+              if (sDist > touchSlop * 2.5f) {
+                splitTapPending = false
+              }
+            }
+            return true
+          }
           if (maxPointers >= 2) {
-            val dist = hypot((lastX - downX).toDouble(), (lastY - downY).toDouble()).toFloat()
-            if (dist >= touchSlop * 2.0f) {
-              removeCallbacks(multiTapHoldRunnable)
+            if (event.pointerCount >= 2) {
+              val (cx, cy) = eventCentroid(event)
+              multiLastX = cx
+              multiLastY = cy
+              val dist = hypot((multiLastX - multiStartX).toDouble(), (multiLastY - multiStartY).toDouble()).toFloat()
+              if (dist >= touchSlop * 2.0f) {
+                removeCallbacks(multiTapHoldRunnable)
+              }
             }
             return true
           }
@@ -343,6 +482,12 @@ object RemoteTouchOverlay {
               if (firstDir == 0) {
                 val dx = event.x - downX
                 val dy = event.y - downY
+                if (abs(dx) > touchSlop * 1.4f || abs(dy) > touchSlop * 1.4f) {
+                  removeCallbacks(exploreRunnable)
+                  if (pendingMultiTapCount > 0) {
+                    commitPendingMultiTap()
+                  }
+                }
                 if (abs(dx) > swipeThreshold || abs(dy) > swipeThreshold) {
                   firstDir = dominantDir(dx, dy)
                   turnX = event.x
@@ -361,6 +506,31 @@ object RemoteTouchOverlay {
           return true
         }
 
+        MotionEvent.ACTION_POINTER_UP -> {
+          val liftedIdx = event.actionIndex
+          if (splitTapPending && event.getPointerId(liftedIdx) == splitTapPointerId) {
+            val sDist = hypot(
+              (event.getX(liftedIdx) - splitTapDownX).toDouble(),
+              (event.getY(liftedIdx) - splitTapDownY).toDouble(),
+            ).toFloat()
+            val sDur = now - splitTapDownTime
+            splitTapPending = false
+            splitTapPointerId = -1
+            if (sDist <= touchSlop * 2.5f && sDur <= SPLIT_TAP_MAX_DURATION_MS) {
+              splitTapConsumed = true
+              exploring = false
+              RemoteControlManager.sendRawGesture(AccessibilityService.GESTURE_DOUBLE_TAP)
+            }
+            return true
+          }
+          if (maxPointers >= 2 && event.pointerCount >= 2) {
+            val (cx, cy) = eventCentroid(event)
+            multiLastX = cx
+            multiLastY = cy
+          }
+          return true
+        }
+
         MotionEvent.ACTION_UP -> {
           removeCallbacks(exploreRunnable)
           removeCallbacks(doubleTapHoldRunnable)
@@ -372,7 +542,10 @@ object RemoteTouchOverlay {
           val dist = hypot(dx.toDouble(), dy.toDouble()).toFloat()
           val duration = now - downTime
 
-          if (doubleTapHoldFired || multiTapHoldFired) {
+          if (splitTapConsumed || doubleTapHoldFired || multiTapHoldFired) {
+            splitTapConsumed = false
+            splitTapPending = false
+            exploring = false
             lastTapUpTime = 0L
             return true
           }
@@ -389,9 +562,13 @@ object RemoteTouchOverlay {
 
           if (maxPointers >= 2) {
             lastTapUpTime = 0L
-            if (dist >= swipeThreshold) {
+            val mdx = if (multiCentroidInitialized) multiLastX - multiStartX else dx
+            val mdy = if (multiCentroidInitialized) multiLastY - multiStartY else dy
+            val mDist = hypot(mdx.toDouble(), mdy.toDouble()).toFloat()
+            multiCentroidInitialized = false
+            if (mDist >= swipeThreshold) {
               clearPendingMultiTap()
-              val gestureId = classifyMultiFingerSwipe(maxPointers, dx, dy)
+              val gestureId = classifyMultiFingerSwipe(maxPointers, mdx, mdy)
               if (gestureId != 0) {
                 RemoteControlManager.sendRawGesture(gestureId)
               }
@@ -424,33 +601,32 @@ object RemoteTouchOverlay {
             return true
           }
 
-          // Single-finger gesture: flush any pending multi-finger tap first
           if (pendingMultiTapCount > 0) {
             commitPendingMultiTap()
           }
 
           if (isSecondTap && dist < swipeThreshold) {
             lastTapUpTime = 0L
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-              RemoteControlManager.sendRawGesture(AccessibilityService.GESTURE_DOUBLE_TAP)
-            } else {
-              RemoteControlManager.sendActionFallback("click_current")
-            }
+            cancelPendingSingleTapExplore()
+            RemoteControlManager.sendRawGesture(AccessibilityService.GESTURE_DOUBLE_TAP)
             return true
           }
 
-          if (dist < swipeThreshold && duration < 250L) {
+          if (dist < swipeThreshold && duration < TAP_MAX_DURATION_MS) {
             lastTapUpTime = now
             lastTapX = upX
             lastTapY = upY
-            sendExploreIfReady(upX, upY, force = true)
-            lastExploreNx = -1f
-            lastExploreNy = -1f
+            hasPendingSingleTapExplore = true
+            pendingExploreX = upX
+            pendingExploreY = upY
+            removeCallbacks(pendingSingleTapExploreRunnable)
+            postDelayed(pendingSingleTapExploreRunnable, DOUBLE_TAP_TIMEOUT_MS)
             return true
           }
 
           lastTapUpTime = 0L
-          val gestureId = classifySingleSwipe(dx, dy, upX - turnX, upY - turnY)
+          cancelPendingSingleTapExplore()
+          val gestureId = classifySingleSwipe(firstDir, dx, dy, upX - turnX, upY - turnY, angleTurnThreshold)
           if (gestureId != 0) {
             RemoteControlManager.sendRawGesture(gestureId)
           }
@@ -460,9 +636,13 @@ object RemoteTouchOverlay {
         MotionEvent.ACTION_CANCEL -> {
           removeCallbacks(exploreRunnable)
           removeCallbacks(doubleTapHoldRunnable)
+          cancelPendingSingleTapExplore()
           clearPendingMultiTap()
           exploring = false
           isSecondTap = false
+          splitTapPending = false
+          splitTapConsumed = false
+          multiCentroidInitialized = false
           return true
         }
       }
@@ -486,47 +666,6 @@ object RemoteTouchOverlay {
       lastExploreNx = nx
       lastExploreNy = ny
       RemoteControlManager.sendExplore(nx, ny)
-    }
-
-    private fun dominantDir(dx: Float, dy: Float): Int {
-      return if (abs(dx) >= abs(dy)) {
-        if (dx < 0) 1 else 2
-      } else {
-        if (dy < 0) 3 else 4
-      }
-    }
-
-    private fun classifySingleSwipe(dx: Float, dy: Float, turnDx: Float, turnDy: Float): Int {
-      if (firstDir != 0) {
-        val secondDist = hypot(turnDx.toDouble(), turnDy.toDouble()).toFloat()
-        if (secondDist >= angleTurnThreshold) {
-          val secondDir = dominantDir(turnDx, turnDy)
-          if (secondDir != firstDir) {
-            return when (firstDir to secondDir) {
-              1 to 2 -> AccessibilityService.GESTURE_SWIPE_LEFT_AND_RIGHT
-              2 to 1 -> AccessibilityService.GESTURE_SWIPE_RIGHT_AND_LEFT
-              3 to 4 -> AccessibilityService.GESTURE_SWIPE_UP_AND_DOWN
-              4 to 3 -> AccessibilityService.GESTURE_SWIPE_DOWN_AND_UP
-              1 to 3 -> AccessibilityService.GESTURE_SWIPE_LEFT_AND_UP
-              1 to 4 -> AccessibilityService.GESTURE_SWIPE_LEFT_AND_DOWN
-              2 to 3 -> AccessibilityService.GESTURE_SWIPE_RIGHT_AND_UP
-              2 to 4 -> AccessibilityService.GESTURE_SWIPE_RIGHT_AND_DOWN
-              3 to 1 -> AccessibilityService.GESTURE_SWIPE_UP_AND_LEFT
-              3 to 2 -> AccessibilityService.GESTURE_SWIPE_UP_AND_RIGHT
-              4 to 1 -> AccessibilityService.GESTURE_SWIPE_DOWN_AND_LEFT
-              4 to 2 -> AccessibilityService.GESTURE_SWIPE_DOWN_AND_RIGHT
-              else -> 0
-            }
-          }
-        }
-      }
-      return when (dominantDir(dx, dy)) {
-        1 -> AccessibilityService.GESTURE_SWIPE_LEFT
-        2 -> AccessibilityService.GESTURE_SWIPE_RIGHT
-        3 -> AccessibilityService.GESTURE_SWIPE_UP
-        4 -> AccessibilityService.GESTURE_SWIPE_DOWN
-        else -> 0
-      }
     }
   }
 }
