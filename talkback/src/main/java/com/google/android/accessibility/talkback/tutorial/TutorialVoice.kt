@@ -133,7 +133,7 @@ object TutorialVoice {
           .setQueueMode(queueMode)
           .setCompletedAction { _ -> handler.post { onDone?.invoke() } }
       runCatching {
-        feedback.returnFeedback(EVENT_ID_UNTRACKED, Feedback.speech(text, options))
+        if (feedback.returnFeedback(EVENT_ID_UNTRACKED, Feedback.speech(text, options))) return
       }
     }
     if (onDone != null) {

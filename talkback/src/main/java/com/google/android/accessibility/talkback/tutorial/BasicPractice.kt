@@ -17,6 +17,8 @@ internal class BasicPractice(
   private val progress: LessonProgress,
 ) {
   private var target: View? = null
+  private var items = emptyList<View>()
+  private var motion = 0
   private var selected = false
   private var active = true
   private var waitingRead = false
@@ -55,6 +57,8 @@ internal class BasicPractice(
     usingSample = false
     pending = false
     target = null
+    items = emptyList()
+    destination = null
     val step = progress.step
     val number = progress.index + 1
     val title = "Bài $number trên 6. ${progress.lesson.title}."
@@ -112,12 +116,14 @@ internal class BasicPractice(
       }
       Skill.FORWARD, Skill.LAST, Skill.PREVIOUS -> {
         val names = listOf("Điện thoại", "Tin nhắn", "Danh bạ")
-        val start = progress.position
-        val end = if (start == 2) 1 else start + 1
-        val items = names.map { name -> host.button(name) { wrong() } }
-        target = items[start]
-        destination = items[end]
-        host.watch(items[end]) { if (moving) pass(current) }
+        items = names.map { name -> host.button(name) { wrong() } }
+        target = items[progress.position]
+        destination = items[if (current == Skill.LAST) 2 else 1]
+        items.forEach { item ->
+          host.watch(item) {
+            if (moving && destination === item) skill?.let { pass(it) }
+          }
+        }
       }
       Skill.BACK -> target = host.label("Trang mẫu. Lịch hẹn hôm nay.")
       Skill.STOP -> target = host.button("Nghe đoạn văn mẫu") { startPassage("") }
@@ -190,11 +196,9 @@ internal class BasicPractice(
   }
 
   fun resume() {
-    if (pending && !active) {
-      active = true
-      render()
-    }
+    val redraw = pending && !active
     active = true
+    if (redraw) render()
   }
 
   private fun wrong() {
@@ -209,7 +213,26 @@ internal class BasicPractice(
     if (!progress.complete(expected)) return
     host.save(progress)
     host.later {
-      if (active) render(result)
+      if (!active) return@later
+      val next = progress.step
+      when {
+        expected == Skill.FIND && next != null -> {
+          target?.setOnHoverListener(null)
+          target?.setOnTouchListener(null)
+          pending = false
+          host.instruction(next.prompt)
+        }
+        items.isNotEmpty() && next != null -> {
+          pending = false
+          target = destination
+          destination = items[if (next.skill == Skill.LAST) 2 else 1]
+          usingSample = false
+          val gesture = gestureLabel(next.skill)
+          val sample = if (usingSample) "Cử chỉ mẫu, chỉ dùng trong bài này. " else ""
+          host.instruction(sample + next.prompt.replace("%s", gesture).replaceFirstChar { it.uppercase() })
+        }
+        else -> render(result)
+      }
     }
   }
 
@@ -239,14 +262,15 @@ internal class BasicPractice(
       if (id == Gesture.GESTURE_DOUBLE_TAP || resolved == host.getString(R.string.shortcut_value_back)) return false
       if (resolved == host.getString(R.string.shortcut_value_next) ||
         resolved == host.getString(R.string.shortcut_value_previous)) return false
-      if (id > 0 && !startedRead && current != Skill.STOP) wrong()
+      if (id > 0 && !startedRead && current != Skill.STOP && (focus || current == Skill.MENU)) wrong()
       return false
     }
     when (current) {
       Skill.FORWARD, Skill.LAST, Skill.PREVIOUS -> {
         if (!focus) return false
         moving = true
-        host.later(800) { moving = false }
+        val move = ++motion
+        host.later(800) { if (move == motion) moving = false }
         if (usingSample) destination?.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
         return usingSample
       }

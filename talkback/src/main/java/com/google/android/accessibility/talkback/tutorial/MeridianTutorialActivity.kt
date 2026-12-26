@@ -222,6 +222,7 @@ class MeridianTutorialActivity : AppCompatActivity() {
     } else {
       topic = TopicPractice(this, target, mapping)
       topic?.render()
+      if (resumed) topic?.resume()
     }
   }
 
@@ -239,6 +240,7 @@ class MeridianTutorialActivity : AppCompatActivity() {
   }
 
   internal fun screen(title: String) {
+    TutorialVoice.stop(this)
     revision++
     focusChanged = false
     pendingFocus = null
@@ -320,6 +322,7 @@ class MeridianTutorialActivity : AppCompatActivity() {
   internal fun button(name: String, run: () -> Unit) = action(name, run).also { add(it) }
 
   internal fun navigation(progress: LessonProgress? = null, change: (Int) -> Unit = {}) {
+    bar.removeAllViews()
     fun nav(name: String, enabled: Boolean, run: () -> Unit) {
       val item = action(name, run)
       item.isEnabled = enabled

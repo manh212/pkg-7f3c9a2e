@@ -128,6 +128,11 @@ internal class EditingPractice(
     val needsMic = input && !hasMic()
     val needsData = input && !needsMic && missingData()
     setup.visibility = if (needsMic || needsData) View.VISIBLE else View.GONE
+    val directions = if (NavigationMode.isModeTwo(host)) "vuốt trái hoặc phải" else {
+      listOf(R.string.shortcut_value_selected_setting_previous_action, R.string.shortcut_value_selected_setting_next_action)
+        .mapNotNull { mapping.getGestureFromActionKey(host.getString(it)) }
+        .joinToString(" hoặc ").ifBlank { "dùng bộ điều hướng Thao tác" }
+    }
     val text = when (lesson.step) {
       EditStep.INPUT -> when {
         requestedSetup && (needsMic || needsData) ->
@@ -141,7 +146,7 @@ internal class EditingPractice(
           "Chạm vào ô nhập. Trong bộ điều hướng Thao tác, $gesture đến Nhập bằng giọng nói. Chạm nhanh hai lần, nói “Hẹn lúc ba giờ”, rồi chạm hai lần để dừng. Bạn cũng có thể gõ câu này."
         }
       }
-      EditStep.FIX -> "Tại ô nhập, chọn Chỉnh sửa chi tiết. Trong Chia theo, chọn Từ. Mở từ ba, sửa thành bốn, chọn OK rồi Lưu."
+      EditStep.FIX -> "Trong ô nhập, $directions để tìm Chỉnh sửa chi tiết. Chạm nhanh hai lần. Trong Chia theo, chọn Từ. Mở từ ba hoặc số 3. Sửa thành bốn, chọn OK rồi Lưu."
       EditStep.SELECT -> "Sao chép và cắt sẽ thay nội dung đang chờ dán trên máy. Trong ô nhập, tìm lệnh Chọn tất cả rồi chạm nhanh hai lần."
       EditStep.COPY -> "Đã chọn cả câu. Tìm Sao chép rồi chạm nhanh hai lần."
       EditStep.CLEAR -> "Câu đã được sao chép. Tìm Xóa tất cả nội dung trong ô nhập liệu. Chạm nhanh hai lần để xóa câu mẫu."

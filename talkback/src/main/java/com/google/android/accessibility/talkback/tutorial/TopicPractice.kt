@@ -22,6 +22,7 @@ import com.google.android.accessibility.talkback.licensing.AccountCenterActivity
 import com.google.android.accessibility.talkback.notifications.NotificationHistoryFragment
 import com.google.android.accessibility.talkback.preference.TalkBackPreferencesActivity
 import com.google.android.accessibility.talkback.preference.base.BackupItemsFragment
+import com.google.android.accessibility.talkback.preference.base.TalkBackPreferenceFragment
 import com.google.android.accessibility.talkback.remotecontrol.RemoteControlFragment
 import com.google.android.accessibility.talkback.selector.SelectorController
 import com.google.android.accessibility.talkback.update.UpdatesFragment
@@ -44,6 +45,7 @@ internal class TopicPractice(
   private var source: TalkBackService? = null
   private val observer = object : AccessibilityEventListener {
     override fun getEventTypes(): Int = when (topic) {
+      Topic.STORE -> AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED
       Topic.SWITCH -> AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
       Topic.ARTICLE -> AccessibilityEvent.TYPE_VIEW_TEXT_TRAVERSED_AT_MOVEMENT_GRANULARITY
       Topic.SOCIAL -> AccessibilityEvent.TYPE_VIEW_CLICKED or AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED or
@@ -143,15 +145,9 @@ internal class TopicPractice(
 
   private fun switchApps() {
     if (stage == 0) {
-      host.label("Cuộn danh sách bằng hai ngón tay để tìm nút Đồng hồ ở cuối.")
-      val list = listOf("Báo thức", "Lịch", "Ghi chú", "Đài phát thanh", "Âm nhạc",
-        "Sách", "Điện thoại", "Danh bạ", "Máy tính", "Máy ảnh", "Tin nhắn", "Bản đồ",
-        "Tệp", "Thời tiết", "Cài đặt", "Ứng dụng", "Ghi âm", "Hình ảnh", "Tin tức", "Thư viện")
-      list.forEach { host.label(it) }
-      host.button("Đồng hồ") {
-        stage = 1
-        render()
-      }
+      preferenceTask("Cài đặt Meridian", TalkBackPreferenceFragment::class.java,
+        "Vuốt hai ngón tay lên để cuộn danh sách. Tìm Trung tâm tài khoản ở cuối rồi quay lại.",
+        listOf("pref_account_center" to "Bạn đã đến Trung tâm tài khoản. Dùng Quay lại để tập đổi ứng dụng."))
     } else {
       host.label("Mở Ứng dụng gần đây. Chọn một ứng dụng khác, rồi mở lại Ứng dụng gần đây và chọn Meridian.")
       host.button("Ứng dụng gần đây") {
@@ -202,8 +198,13 @@ internal class TopicPractice(
       host.button("Mở Kho Meridian") { showStore() }
       return
     }
-    host.label("Mở trợ lý ngoại tuyến. Khi nghe tín hiệu, hỏi “Bây giờ là mấy giờ?”. Nghe xong, mở lại trợ lý và nói “Mở Đồng hồ”. Sau đó quay lại Meridian.")
-    host.button("Mở trợ lý ngoại tuyến") { serviceAction(R.string.shortcut_value_voice_commands) }
+    val instruction = host.label("Mở trợ lý ngoại tuyến. Khi nghe tín hiệu, hỏi “Bây giờ là mấy giờ?”.")
+    host.button("Mở trợ lý ngoại tuyến") {
+      if (TalkBackService.getInstance() != null) {
+        instruction.text = "Sau khi nghe câu trả lời, mở lại trợ lý và nói “Mở Đồng hồ”. Khi Đồng hồ mở, hãy quay lại Meridian."
+      }
+      serviceAction(R.string.shortcut_value_voice_commands)
+    }
   }
 
   private fun social() {
@@ -286,6 +287,7 @@ internal class TopicPractice(
     slider.progress = if (trial > initial) 0 else 1
     val start = slider.progress
     slider.isEnabled = false
+    ViewCompat.setStateDescription(slider, "$initial phần trăm")
     host.button("Nghe thử") {
       slider.isEnabled = true
       host.instruction("$sample Hãy $direction tốc độ một mức.", false)
@@ -296,13 +298,17 @@ internal class TopicPractice(
         if (!user || !slider.isEnabled) return
         if (value == start) {
           restore()
+          ViewCompat.setStateDescription(slider, "$initial phần trăm")
           slider.isEnabled = false
           host.instruction("Đã trở về tốc độ ban đầu, $initial phần trăm.")
         } else if (VoiceProfiles.activeId(prefs) == profile && prefs.getString(key, null) == previous) {
           actor.setSpeechRatePercent(trial)
+          ViewCompat.setStateDescription(slider, "$trial phần trăm")
           changed = prefs.getString(key, null)
           host.instruction("Hãy đưa tốc độ về $initial phần trăm.", false)
-          host.later(300) { host.speakSample("$sample Hãy đưa tốc độ về $initial phần trăm.") }
+          host.later(300) {
+            if (changed != null && host.hasWindowFocus()) host.speakSample("$sample Hãy đưa tốc độ về $initial phần trăm.")
+          }
         } else {
           slider.isEnabled = false
           host.instruction("Cấu hình giọng đã thay đổi. Hãy mở lại bài để nghe tốc độ mới.")
@@ -323,10 +329,10 @@ internal class TopicPractice(
     host.label("Hãy quan sát nắng vào buổi sáng và buổi chiều. Tránh để lá chạm vào kính khi trời nắng gắt.")
     heading("Chuẩn bị chậu")
     host.label("Đặt một chiếc đĩa bên dưới chậu có lỗ thoát nước. Đổ đất vừa đủ để rễ có chỗ phát triển.")
-    val heading = heading("Cách chăm sóc cây")
+    val goalHeading = heading("Cách chăm sóc cây")
     val sentence = host.label("Tưới nước khi đất khô.")
     task = sentence
-    host.watch(heading) {
+    host.watch(goalHeading) {
       if (stage == 0 && SelectorController.getCurrentSetting(host) == SelectorController.Setting.GRANULARITY_HEADINGS) {
         stage = 1
         host.instruction("Đến câu tiếp theo rồi chuyển công cụ đọc sang Từ.")
@@ -352,16 +358,31 @@ internal class TopicPractice(
   }
 
   fun event(event: AccessibilityEvent) {
-    if (stopped) return
+    if (stopped || event.isPassword) return
+    if (topic == Topic.STORE && !observed && host.hasWindowFocus() &&
+      event.packageName?.toString() == host.packageName) {
+      val primary = event.source ?: return
+      if (primary.viewIdResourceName?.substringAfterLast('/') != "detail_primary_button") return
+      val name = primary.text?.toString() ?: return
+      if (name.startsWith(host.getString(R.string.keyboard_store_btn_install_short))) {
+        observed = true
+        say("Bạn đã tìm được nút Cài đặt. Dùng Quay lại, bạn không cần cài tiện ích để học tiếp.")
+      } else if (name == host.getString(R.string.keyboard_store_btn_open_short)) {
+        observed = true
+        say("Tiện ích đã có trên máy. Chạm nhanh hai lần để mở rồi quay lại Meridian.")
+      }
+      return
+    }
     if (away) socialTask?.observe(event)?.let { say(it) }
     val type = event.eventType
-    if (topic == Topic.ARTICLE && stage == 2 && task?.let(host::focused) == true &&
+    if (topic == Topic.ARTICLE && host.hasWindowFocus() && stage == 2 && task?.let(host::focused) == true &&
       type == AccessibilityEvent.TYPE_VIEW_TEXT_TRAVERSED_AT_MOVEMENT_GRANULARITY &&
       event.movementGranularity == 2 && event.toIndex >= "Tưới nước khi đất khô".length) {
       stage = 3
       say("Bạn đã đọc đến cuối câu.")
     }
-    if (topic == Topic.SWITCH && stage == 1 && type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+    if (topic == Topic.SWITCH && stage == 1 && !host.hasWindowFocus() &&
+      type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
       val pkg = event.packageName?.toString() ?: return
       if (pkg != host.packageName && pkg != "com.android.systemui" && !pkg.contains("launcher")) appLaunched = true
     }
@@ -373,6 +394,7 @@ internal class TopicPractice(
       source = TalkBackService.getInstance()
       source?.addEventListener(observer)
     }
+    if (topic == Topic.RATE && resetRate == null) render()
     editor?.resume()
     binding?.resume()
     if (topic == Topic.SWITCH && stage == 1 && appLaunched) {
@@ -389,6 +411,14 @@ internal class TopicPractice(
         if (done) complete("Bạn đã thực hành và quay lại Meridian.")
         else say("Bạn đã trở về. Có thể chọn lại ứng dụng để tiếp tục.")
       }
+      Topic.SWITCH -> {
+        SettingsTourController.stopTour(host)
+        if (observed) {
+          stage = 1
+          render()
+          say("Mở Ứng dụng gần đây, chọn ứng dụng khác rồi dùng Ứng dụng gần đây để trở về Meridian.")
+        } else say("Hãy tìm Trung tâm tài khoản ở cuối danh sách cài đặt.")
+      }
       Topic.NOTICES -> complete("Bạn đã biết nơi xem lại thông báo.")
       Topic.CALL, Topic.REMOTE, Topic.BACKUP -> {
         SettingsTourController.stopTour(host)
@@ -403,11 +433,16 @@ internal class TopicPractice(
   }
 
   private fun showStore() {
+    observed = false
     host.showStore()
   }
 
   fun pause() {
     editor?.pause()
+    if (topic == Topic.RATE) {
+      resetRate?.invoke()
+      resetRate = null
+    }
   }
 
   fun dispose() {

@@ -15,7 +15,7 @@ object MeridianQuestCatalog {
     )),
     Lesson("core_back", "Quay lại và ngắt đọc", listOf(
       LessonStep(Skill.BACK, "Bạn đang ở trang mẫu. %s để quay lại bài học.", "Lệnh Quay lại chỉ đóng trang mẫu đang mở."),
-      LessonStep(Skill.STOP, "Khi nghe đoạn văn, %s để ngắt lời đọc.", "Chạm nhanh hai lần vào đoạn văn để nghe và thử lại."),
+      LessonStep(Skill.STOP, "Khi nghe đoạn văn, %s để ngắt lời đọc.", "Chọn Nghe đoạn văn mẫu rồi chạm nhanh hai lần để thử lại."),
     )),
     Lesson("core_up_down_unified", "Vuốt theo ngữ cảnh", listOf(
       LessonStep(Skill.LETTER, "Trên dòng chữ, %s để nghe ký tự tiếp theo.", "Tìm dòng Hẹn lúc ba giờ rồi dùng cử chỉ vừa nghe."),

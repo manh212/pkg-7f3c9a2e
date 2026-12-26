@@ -13,6 +13,7 @@ import com.google.android.accessibility.utils.SharedPreferencesUtils
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -60,9 +61,11 @@ class MeridianTutorialActivityTest {
     assertEquals(listOf("Đồng hồ", "Trước", "Tiếp theo", "Đóng"), names(activity))
     assertFalse(buttons(activity)[2].isEnabled)
     val event = MotionEvent.obtain(10, 10, MotionEvent.ACTION_DOWN, 2f, 2f, 0)
-    buttons(activity).first().dispatchTouchEvent(event)
+    val clock = buttons(activity).first()
+    clock.dispatchTouchEvent(event)
     event.recycle()
     shadowOf(Looper.getMainLooper()).idle()
+    assertSame(clock, buttons(activity).first())
     assertEquals("core_touch_safety/1", prefs.getString("meridian.basic.step.v2", null))
     buttons(activity).first().performClick()
     shadowOf(Looper.getMainLooper()).idle()
@@ -104,6 +107,28 @@ class MeridianTutorialActivityTest {
       assertEquals(index == 4, "Ký tự" in labels)
       buttons(activity).last().performClick()
       controller.pause().stop().destroy()
+    }
+  }
+
+  @Test fun returningToAnAssignedGestureShowsOnlyOneCloseAction() {
+    val keys = listOf("meridian.tutorial.binding", "meridian.tutorial.binding.label",
+      "meridian.tutorial.binding.inherited", "test.empty.gesture")
+    val menu = context.getString(com.google.android.accessibility.talkback.R.string.shortcut_value_talkback_breakout)
+    prefs.edit().putString(keys[0], keys[3]).putString(keys[1], "Vuốt mẫu")
+      .putBoolean(keys[2], true).putString(keys[3], menu).apply()
+    val controller = open(true)
+    try {
+      val activity = controller.get()
+      buttons(activity).first { it.text == Topic.GESTURE.title }.performClick()
+      assertEquals(listOf("Gỡ cử chỉ Vuốt mẫu", "Đóng"), names(activity))
+      buttons(activity).first().performClick()
+      assertEquals(listOf("Đóng"), names(activity))
+      assertFalse(prefs.contains(keys[3]))
+    } finally {
+      controller.pause().stop().destroy()
+      val edit = prefs.edit()
+      keys.forEach { edit.remove(it) }
+      edit.apply()
     }
   }
 }
