@@ -121,6 +121,7 @@ object CloudBackupClient {
     val conn = openConnection("$origin/api/v1/backups", "GET", bearer)
     try {
       val code = conn.responseCode
+      AccountSession.protectedResponse(app, bearer, code, conn.getHeaderField("X-Meridian-License-Recheck"), true)
       if (code != HttpURLConnection.HTTP_OK) {
         throw mapError(code, readErrorDetail(conn), routeMissing = true)
       }
@@ -177,6 +178,7 @@ object CloudBackupClient {
       }
       conn.outputStream.use { it.write(compressed) }
       val code = conn.responseCode
+      AccountSession.protectedResponse(app, bearer, code, conn.getHeaderField("X-Meridian-License-Recheck"), true)
       if (code != HttpURLConnection.HTTP_OK) {
         throw mapError(code, readErrorDetail(conn), routeMissing = true)
       }
@@ -196,6 +198,7 @@ object CloudBackupClient {
     try {
       conn.setRequestProperty("Accept", "application/gzip")
       val code = conn.responseCode
+      AccountSession.protectedResponse(app, bearer, code, conn.getHeaderField("X-Meridian-License-Recheck"), true)
       if (code != HttpURLConnection.HTTP_OK) {
         throw mapError(code, readErrorDetail(conn))
       }
@@ -250,6 +253,7 @@ object CloudBackupClient {
     val conn = openConnection("$origin/api/v1/backups/$slot", "DELETE", bearer)
     try {
       val code = conn.responseCode
+      AccountSession.protectedResponse(app, bearer, code, conn.getHeaderField("X-Meridian-License-Recheck"), true)
       if (code == HttpURLConnection.HTTP_NOT_FOUND) return false
       if (code != HttpURLConnection.HTTP_OK) {
         throw mapError(code, readErrorDetail(conn))
@@ -267,6 +271,7 @@ object CloudBackupClient {
     val conn = openConnection("$origin/api/v1/backups/devices", "GET", bearer)
     try {
       val code = conn.responseCode
+      AccountSession.protectedResponse(app, bearer, code, conn.getHeaderField("X-Meridian-License-Recheck"), true)
       if (code != HttpURLConnection.HTTP_OK) {
         throw mapError(code, readErrorDetail(conn), routeMissing = true)
       }
@@ -316,6 +321,7 @@ object CloudBackupClient {
       }
       conn.outputStream.use { it.write(compressed) }
       val code = conn.responseCode
+      AccountSession.protectedResponse(app, bearer, code, conn.getHeaderField("X-Meridian-License-Recheck"), true)
       if (code != HttpURLConnection.HTTP_OK) {
         throw mapError(code, readErrorDetail(conn), routeMissing = true)
       }
@@ -354,6 +360,7 @@ object CloudBackupClient {
       }
       conn.outputStream.use { it.write(payload) }
       val code = conn.responseCode
+      AccountSession.protectedResponse(app, bearer, code, conn.getHeaderField("X-Meridian-License-Recheck"), true)
       if (code != HttpURLConnection.HTTP_OK) {
         throw mapError(code, readErrorDetail(conn), routeMissing = true)
       }
@@ -371,6 +378,7 @@ object CloudBackupClient {
     val conn = openConnection("$origin/api/v1/backups/sync_relay", "GET", bearer)
     try {
       val code = conn.responseCode
+      AccountSession.protectedResponse(app, bearer, code, conn.getHeaderField("X-Meridian-License-Recheck"), true)
       if (code != HttpURLConnection.HTTP_OK) {
         throw mapError(code, readErrorDetail(conn), routeMissing = true)
       }
@@ -413,6 +421,7 @@ object CloudBackupClient {
         conn.setRequestProperty("X-Meridian-Relay-Up-To", upToId.toString())
       }
       val code = conn.responseCode
+      AccountSession.protectedResponse(app, bearer, code, conn.getHeaderField("X-Meridian-License-Recheck"), true)
       if (code != HttpURLConnection.HTTP_OK) {
         throw mapError(code, readErrorDetail(conn), routeMissing = true)
       }

@@ -201,7 +201,10 @@ public final class ServerAssetVault {
         conn.setReadTimeout(10000);
         conn.setRequestProperty("Authorization", "Bearer " + bearer);
         conn.setRequestProperty("Accept", "application/json");
-        if (conn.getResponseCode() != 200) return -1L;
+        int code = conn.getResponseCode();
+        AccountSession.protectedResponse(target, bearer, code,
+            conn.getHeaderField("X-Meridian-License-Recheck"), true);
+        if (code != 200) return -1L;
         byte[] raw = readAll(conn.getInputStream());
         org.json.JSONObject doc = new org.json.JSONObject(new String(raw, java.nio.charset.StandardCharsets.UTF_8));
         org.json.JSONArray packs = doc.optJSONArray("packs");
@@ -360,6 +363,8 @@ public final class ServerAssetVault {
       conn.setRequestProperty("Authorization", "Bearer " + bearer);
       conn.setRequestProperty("Accept", "application/octet-stream");
       int code = conn.getResponseCode();
+      AccountSession.protectedResponse(context, bearer, code,
+          conn.getHeaderField("X-Meridian-License-Recheck"), true);
       if (code != 200) {
         throw new IOException("Máy chủ từ chối tải gói tài nguyên (HTTP " + code + ").");
       }
@@ -488,6 +493,7 @@ public final class ServerAssetVault {
     HttpsURLConnection conn = (HttpsURLConnection) new URL(resolved).openConnection();
     VpsTlsPinning.apply(conn);
     conn.setRequestProperty("Authorization", "Bearer " + bearer);
+    AccountSession.trackProtectedConnection(ctx, conn, bearer);
     return conn;
   }
 

@@ -14,7 +14,11 @@ public final class ActivationReminder {
     @Override public void run() {
       AccessibilityService service = serviceRef.get();
       if (service == null) return;
-      if (UserManagerCompat.isUserUnlocked(service)) AccountSession.refreshIfDue(service);
+      if (UserManagerCompat.isUserUnlocked(service)) {
+        AccountSession.refreshIfDue(service);
+        LicenseWatchClient.accountStateChanged(service);
+        InboxPushClient.accountStateChanged(service);
+      }
       MAIN.postDelayed(this, 15L * 60L * 1000L);
     }
   };
@@ -27,6 +31,7 @@ public final class ActivationReminder {
             AccessibilityService service = serviceRef.get();
             if (service != null && UserManagerCompat.isUserUnlocked(service)) {
               AccountSession.onReconnected(service);
+              LicenseWatchClient.accountStateChanged(service);
             }
           });
         }
@@ -53,12 +58,14 @@ public final class ActivationReminder {
       networkManager = null;
     }
     TICK.run();
+    LicenseWatchClient.start(service);
   }
   public static void stopService(AccessibilityService service) {
     if (serviceRef.get() == service) {
       serviceRef.clear();
       stopWatchingNetwork();
       MAIN.removeCallbacks(TICK);
+      LicenseWatchClient.stop();
     }
   }
   public static void resumeSettings(Activity activity) { AccountSession.refreshIfDue(activity); }

@@ -31,7 +31,7 @@ final class RoleNotifications {
     Context app = context.getApplicationContext();
     long now = System.currentTimeMillis();
     if (!force && now - lastCheckMs < 45_000L) return;
-    if (AccountSession.device(app).isEmpty()) return;
+    if (AccountSession.device(app).isEmpty() || (!force && AccountSession.backgroundSuppressed(app))) return;
     lastCheckMs = now;
     WORKER.execute(() -> {
       try {

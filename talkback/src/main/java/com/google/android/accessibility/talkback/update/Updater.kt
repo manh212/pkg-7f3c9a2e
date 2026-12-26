@@ -1043,7 +1043,7 @@ object Updater {
         VpsDistribution.connection(VpsDistribution.fileUrl(expected.name), fast?.network)
       }
       try {
-        val code = connection.responseCode
+        val code = com.google.android.accessibility.talkback.licensing.AccountSession.protectedResponseCode(connection)
         if (code != HttpURLConnection.HTTP_OK) {
           throw IOException("Download returned HTTP $code")
         }

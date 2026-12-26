@@ -78,7 +78,20 @@ public final class VpsLiveWebSocket {
                 .header("Authorization", "Bearer " + bearer)
                 .header("x-goog-api-key", apiKey)
                 .build();
-        WebSocket real = client.newWebSocket(request, listener);
+        WebSocket real = client.newWebSocket(request, new WebSocketListener() {
+          @Override public void onOpen(WebSocket ws, okhttp3.Response response) {
+            listener.onOpen(ws, response);
+          }
+          @Override public void onMessage(WebSocket ws, String text) { listener.onMessage(ws, text); }
+          @Override public void onMessage(WebSocket ws, okio.ByteString bytes) { listener.onMessage(ws, bytes); }
+          @Override public void onClosing(WebSocket ws, int code, String reason) { listener.onClosing(ws, code, reason); }
+          @Override public void onClosed(WebSocket ws, int code, String reason) { listener.onClosed(ws, code, reason); }
+          @Override public void onFailure(WebSocket ws, Throwable error, okhttp3.Response response) {
+            if (response != null) com.google.android.accessibility.talkback.licensing.AccountSession.protectedResponse(ctx, bearer,
+                response.code(), response.header("X-Meridian-License-Recheck"), false);
+            listener.onFailure(ws, error, response);
+          }
+        });
         deferred.attach(real);
       } catch (Exception e) {
         if (!deferred.isCancelledOrClosed()) {

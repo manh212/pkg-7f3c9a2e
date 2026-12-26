@@ -165,6 +165,8 @@ public final class VpsAiProxy {
         out.write(payload);
       }
       int code = connection.getResponseCode();
+      AccountSession.protectedResponse(context, token, code,
+          connection.getHeaderField("X-Meridian-License-Recheck"), false);
       if (code != HttpsURLConnection.HTTP_OK) {
         throw new IOException("HTTP " + code);
       }
@@ -231,6 +233,8 @@ public final class VpsAiProxy {
         out.write(payload);
       }
       int code = connection.getResponseCode();
+      AccountSession.protectedResponse(context, token, code,
+          connection.getHeaderField("X-Meridian-License-Recheck"), false);
       if (code != HttpsURLConnection.HTTP_OK) {
         throw new IOException("HTTP " + code);
       }

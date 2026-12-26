@@ -55,6 +55,151 @@ public final class AccountSession {
   private static volatile long cachedSyncLength = -1L;
   private static volatile long lastSyncReadElapsed = -SYNC_RECHECK_MS;
   private static volatile SyncSnapshot cachedSync;
+  private static volatile long identityEpoch;
+  private static int sessionRequests;
+  private static SessionIdentity pendingRecheck;
+  private static SessionIdentity failedRecheckIdentity;
+  private static long nextForcedRecheck;
+  private static boolean recheckScheduled;
+
+  static final class SessionIdentity {
+    final String device;
+    final long epoch;
+    SessionIdentity(String device, long epoch) { this.device = device; this.epoch = epoch; }
+    boolean same(SessionIdentity other) {
+      return other != null && epoch == other.epoch && device.equals(other.device);
+    }
+  }
+
+  static synchronized SessionIdentity identity(Context context) {
+    return new SessionIdentity(device(context), identityEpoch);
+  }
+
+  static synchronized boolean isCurrent(Context context, SessionIdentity target) {
+    return target != null && !target.device.isEmpty() && target.same(identity(context));
+  }
+
+  static boolean backgroundSuppressed(Context context) {
+    return !isUserUnlocked(context) || device(context).isEmpty() || !inactiveReason(context).isEmpty();
+  }
+
+  static boolean requiresRecheck(int status, String marker, boolean legacyAccount401) {
+    return ((status == 401 || status == 403) && "1".equals(marker))
+        || (legacyAccount401 && status == 401);
+  }
+
+  public static synchronized boolean protectedResponse(Context context, String sentBearer,
+      int status, String marker, boolean legacyAccount401) {
+    if (!requiresRecheck(status, marker, legacyAccount401) || sentBearer == null
+        || !sentBearer.equals(bearer)) return false;
+    forceRecheck(context, identity(context));
+    return true;
+  }
+
+  public static void awaitLicenseRecheck() {
+    if (Looper.myLooper() == Looper.getMainLooper()) return;
+    try {
+      long until = SystemClock.elapsedRealtime() + 75_000L;
+      do {
+        long remaining = until - SystemClock.elapsedRealtime();
+        if (remaining <= 0) return;
+        WORKER.submit(() -> {}).get(remaining, java.util.concurrent.TimeUnit.MILLISECONDS);
+        synchronized (AccountSession.class) { if (sessionRequests == 0) return; }
+      } while (true);
+    }
+    catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+    catch (Exception ignored) {}
+  }
+
+  static synchronized void forceRecheck(Context context, SessionIdentity target) {
+    if (!isCurrent(context, target) || backgroundSuppressed(context)) return;
+    if (sessionRequests > 0) {
+      pendingRecheck = target;
+      return;
+    }
+    if (target.same(failedRecheckIdentity) && SystemClock.elapsedRealtime() < nextForcedRecheck) {
+      pendingRecheck = target;
+      if (!recheckScheduled) {
+        recheckScheduled = true;
+        Context app = context.getApplicationContext();
+        MAIN.postDelayed(() -> {
+          synchronized (AccountSession.class) {
+            recheckScheduled = false;
+            SessionIdentity pending = pendingRecheck;
+            pendingRecheck = null;
+            if (pending != null && isCurrent(app, pending)) forceRecheck(app, pending);
+          }
+        }, nextForcedRecheck - SystemClock.elapsedRealtime());
+      }
+      return;
+    }
+    submit(context, "session", "", "", null);
+  }
+
+  private static final java.util.Map<java.net.HttpURLConnection, ProtectedRequest> PROTECTED_CONNECTIONS =
+      java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+  private static final class ProtectedRequest {
+    final Context app;
+    final String token;
+    ProtectedRequest(Context app, String token) { this.app = app; this.token = token; }
+  }
+
+  public static void trackProtectedConnection(Context context, java.net.HttpURLConnection connection, String token) {
+    if (context == null || connection == null || token == null) return;
+    try {
+      java.net.URL origin = new java.net.URL(VpsConnection.resolveOrigin(context));
+      java.net.URL target = connection.getURL();
+      if (!"https".equals(target.getProtocol()) || !origin.getHost().equalsIgnoreCase(target.getHost())
+          || effectivePort(origin) != effectivePort(target)) return;
+      PROTECTED_CONNECTIONS.put(connection, new ProtectedRequest(context.getApplicationContext(), token));
+    } catch (Exception ignored) {}
+  }
+
+  private static int effectivePort(java.net.URL url) {
+    return url.getPort() < 0 ? url.getDefaultPort() : url.getPort();
+  }
+
+  public static int protectedResponseCode(java.net.HttpURLConnection connection) throws IOException {
+    int status = connection.getResponseCode();
+    ProtectedRequest tracked = PROTECTED_CONNECTIONS.remove(connection);
+    if (tracked != null) protectedResponse(tracked.app, tracked.token, status,
+        connection.getHeaderField("X-Meridian-License-Recheck"), true);
+    return status;
+  }
+
+  private static synchronized void finishSession(Context app, SessionIdentity target, boolean signedResult) {
+    sessionRequests--;
+    if (isCurrent(app, target)) {
+      failedRecheckIdentity = signedResult ? null : target;
+      nextForcedRecheck = signedResult ? 0 : SystemClock.elapsedRealtime() + 30_000L;
+    }
+    if (sessionRequests != 0) return;
+    SessionIdentity pending = pendingRecheck;
+    pendingRecheck = null;
+    if (pending != null && isCurrent(app, pending) && !backgroundSuppressed(app)) {
+      forceRecheck(app, pending);
+    }
+  }
+
+  private static final java.util.concurrent.CopyOnWriteArrayList<Consumer<Boolean>> LICENSE_LISTENERS =
+      new java.util.concurrent.CopyOnWriteArrayList<>();
+
+  static void addLicenseListener(Consumer<Boolean> listener) { LICENSE_LISTENERS.addIfAbsent(listener); }
+  static void removeLicenseListener(Consumer<Boolean> listener) { LICENSE_LISTENERS.remove(listener); }
+
+  private static void notifyAccountState(Context app, boolean valid) {
+    SessionIdentity target = identity(app);
+    MAIN.post(() -> {
+      LicenseWatchClient.accountStateChanged(app);
+      InboxPushClient.accountStateChanged(app);
+      if (target.same(identity(app))) {
+        for (Consumer<Boolean> listener : LICENSE_LISTENERS) {
+          try { listener.accept(valid); } catch (RuntimeException ignored) {}
+        }
+      }
+    });
+  }
 
   private static String computeSnapshotMac(
       String device,
@@ -669,28 +814,10 @@ public final class AccountSession {
     return "Chưa xác minh được phiên trực tuyến. Hãy thử lại.";
   }
 
-  private static void clearRejectedSession(Context app, String deviceId, String reason, String message) {
-    if (deviceId.isEmpty() || !deviceId.equals(device(app))) return;
-    bearer = null;
-    deadline = 0;
-    entitlements = null;
-    activeDevice = "";
-    licenseMode = "none";
-    expiresAtSec = null;
-    inactiveReason = reason;
-    state = message;
-    SharedPreferences p = prefs(app);
-    p.edit().putBoolean("bound", false).putString("last_mode", "none")
-        .putString("last_inactive_reason", reason).remove("last_expires_at")
-        .remove(KEY_VERIFIED_AT).remove(KEY_VERIFIED_ENTS).remove(KEY_LEASE_MAC).apply();
-    writeSyncSnapshot(app, deviceId, username(app), "none", false, 0L, null, -1L, -1L, -1,
-        p.getLong(KEY_HIGH_WATER_WALL, 0L));
-    PluginLicenseVault.onVerifiedLicenseState(app, false);
-    com.google.android.accessibility.talkback.update.Updater.clearDeveloperAccess(app);
-  }
-
-  static void logout(Context context) {
+  static synchronized void logout(Context context) {
     Context app = context.getApplicationContext();
+    identityEpoch++;
+    pendingRecheck = null;
     bearer = null;
     deadline = 0;
     entitlements = null;
@@ -719,17 +846,26 @@ public final class AccountSession {
     writeSyncSnapshot(app, "", "", "none", false, 0L, null, -1L, -1L, -1, highWater);
     PluginLicenseVault.onVerifiedLicenseState(app, false);
     com.google.android.accessibility.talkback.update.Updater.clearDeveloperAccess(app);
+    notifyAccountState(app, false);
   }
 
-  static void submit(Context context, String action, String name, String password, Consumer<String> callback) {
+  static synchronized void submit(Context context, String action, String name, String password, Consumer<String> callback) {
     Context app = context.getApplicationContext();
+    final boolean refreshRequest = "session".equals(action);
+    if (!refreshRequest) {
+      identityEpoch++;
+      pendingRecheck = null;
+    }
+    final SessionIdentity target = identity(app);
+    if (refreshRequest) sessionRequests++;
     WORKER.execute(() -> {
       String result;
-      String deviceId = "";
+      boolean signedResult = false;
+      String deviceId = target.device;
       try {
         if (!ApkSignatureVerifier.isOfficial(app)) throw new IOException("Bản cài đặt chưa được xác thực.");
-        boolean refresh = action.equals("session");
-        deviceId = device(app);
+        boolean refresh = refreshRequest;
+        if (refresh && !isCurrent(app, target)) throw new StaleSession();
         if (refresh && deviceId.isEmpty()) throw new IOException("Hãy đăng nhập hoặc tạo tài khoản.");
         if (!refresh) VpsConnection.ensureAttestedKey();
         VpsConnection c = new VpsConnection(app);
@@ -765,7 +901,8 @@ public final class AccountSession {
         long started = SystemClock.elapsedRealtime();
         JSONObject reply = c.post("accounts/" + action, data, null);
         VpsDistribution.verifySessionProof(reply, challenge.getString("challenge_id"));
-        if (refresh && !deviceId.equals(device(app))) throw new IOException("Thiết bị đã thay đổi.");
+        synchronized (AccountSession.class) {
+        if (target.epoch != identityEpoch || (refresh && !isCurrent(app, target))) throw new StaleSession();
         if (sentAttestation) attestationSent = true;
         String assigned = java.util.UUID.fromString(reply.getString("device_id")).toString();
         if (refresh && !deviceId.equals(assigned)) throw new IOException("Thiết bị không khớp.");
@@ -857,29 +994,38 @@ public final class AccountSession {
           }
           state = licenseSummary(app);
         }
+        signedResult = true;
         PluginLicenseVault.onVerifiedLicenseState(app, isActive);
         lastSubmitNetworkError = false;
         result = status();
+        notifyAccountState(app, isActive);
+        }
+      } catch (StaleSession ignored) {
+        result = "Tài khoản đã thay đổi.";
       } catch (VpsStore.AuthenticationExpired e) {
-        lastSubmitNetworkError = false;
-        result = action.equals("session") ? "Cần đăng nhập lại." : "Tên đăng nhập hoặc mật khẩu chưa đúng.";
-        if (action.equals("session")) clearRejectedSession(app, deviceId, "sign_in_required", result);
+        if (target.epoch == identityEpoch) lastSubmitNetworkError = refreshRequest;
+        result = refreshRequest ? "Chưa xác minh được tài khoản. Hãy thử lại." : "Tên đăng nhập hoặc mật khẩu chưa đúng.";
+        if (refreshRequest && isCurrent(app, target) && !active()) state = result;
       } catch (VpsStore.PermissionDenied e) {
-        lastSubmitNetworkError = false;
+        if (target.epoch == identityEpoch) lastSubmitNetworkError = refreshRequest;
         result = "Máy chủ từ chối xác thực.";
-        if (action.equals("session")) clearRejectedSession(app, deviceId, "access_denied", result);
+        if (refreshRequest && isCurrent(app, target) && !active()) state = result;
       } catch (Exception e) {
-        lastSubmitNetworkError = true;
+        if (target.epoch == identityEpoch) lastSubmitNetworkError = true;
         result = e.getClass() == IOException.class && e.getMessage() != null && e.getMessage().startsWith("Máy chủ HTTPS")
             ? "Chưa cấu hình HTTPS cho máy chủ." : e.getClass() == IOException.class &&
             ("Tên đăng nhập hoặc thiết bị đã được sử dụng.".equals(e.getMessage()) ||
              "Quá nhiều yêu cầu. Hãy thử lại sau.".equals(e.getMessage())) ? e.getMessage() : connectionFailure(e);
-        if (!active()) { bearer = null; state = result; }
+        if ((!refreshRequest || isCurrent(app, target)) && !active()) { bearer = null; state = result; }
+      } finally {
+        if (refreshRequest) finishSession(app, target, signedResult);
       }
       String message = result;
       if (callback != null) MAIN.post(() -> callback.accept(message));
     });
   }
+
+  private static final class StaleSession extends IOException {}
 
   private static volatile boolean lastSubmitNetworkError = false;
 
@@ -954,7 +1100,9 @@ public final class AccountSession {
     if (device(context).isEmpty()) throw new DownloadPermissionDenied();
     lastSubmitNetworkError = false;
     try {
-      submit(context, "session", "", "", null);
+      synchronized (AccountSession.class) {
+        if (sessionRequests == 0) submit(context, "session", "", "", null);
+      }
       WORKER.submit(() -> {}).get(75, java.util.concurrent.TimeUnit.SECONDS);
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
@@ -976,21 +1124,27 @@ public final class AccountSession {
   private static boolean refreshing;
 
   static void refreshIfDue(Context context) {
-    if (!isUserUnlocked(context) || device(context).isEmpty() || needsSignIn(context)) return;
+    if (backgroundSuppressed(context)) return;
     if (!hasValidLicense(context)) refresh(context);
   }
 
   static synchronized void onReconnected(Context context) {
-    if (lastSubmitNetworkError) nextCheck = 0;
+    if (lastSubmitNetworkError) {
+      nextCheck = 0;
+      nextForcedRecheck = 0;
+      SessionIdentity pending = pendingRecheck;
+      pendingRecheck = null;
+      if (pending != null && isCurrent(context, pending)) forceRecheck(context, pending);
+    }
     refreshIfDue(context);
   }
 
   static synchronized void refresh(Context context) {
-    if (!androidx.core.os.UserManagerCompat.isUserUnlocked(context) || device(context).isEmpty()) return;
+    if (backgroundSuppressed(context)) return;
     long now = SystemClock.elapsedRealtime();
-    if (refreshing || now < nextCheck) return;
+    if (refreshing || sessionRequests > 0 || now < nextCheck) return;
     refreshing = true;
-    nextCheck = now + 40000L;
+    nextCheck = now + 15L * 60L * 1000L;
     submit(context, "session", "", "", ignored -> {
       synchronized (AccountSession.class) {
         refreshing = false;

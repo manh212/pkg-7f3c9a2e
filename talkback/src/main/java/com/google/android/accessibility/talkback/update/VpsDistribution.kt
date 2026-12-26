@@ -164,8 +164,12 @@ object VpsDistribution {
   }
 
   @JvmOverloads
-  fun authorizedFileConnection(context: Context, url: String, network: Network? = null): HttpURLConnection =
-    connection(url, network = network, token = AccountSession.distributionBearer(context))
+  fun authorizedFileConnection(context: Context, url: String, network: Network? = null): HttpURLConnection {
+    val token = AccountSession.distributionBearer(context)
+    return connection(url, network = network, token = token).also {
+      AccountSession.trackProtectedConnection(context, it, token)
+    }
+  }
 
   fun update(network: Network? = null): JSONObject = fetch("$ROOT/update", null, network)
 
@@ -175,7 +179,7 @@ object VpsDistribution {
     } catch (_: AccountSession.DownloadPermissionDenied) {
       throw AccessDenied()
     }
-    return fetch("$ROOT/file/update-beta.json", token, network)
+    return fetch("$ROOT/file/update-beta.json", token, network, context)
   }
 
   fun catalog(context: Context): JSONObject {
@@ -185,12 +189,12 @@ object VpsDistribution {
       throw AccessDenied()
     }
     if (Updater.isDevBuildsEnabled(context)) {
-      runCatching { return fetch("$ROOT/file/catalog-beta.json", token) }
+      runCatching { return fetch("$ROOT/file/catalog-beta.json", token, context = context) }
     }
-    return fetch("$ROOT/catalog", token)
+    return fetch("$ROOT/catalog", token, context = context)
   }
 
-  private fun fetch(url: String, token: String?, network: Network? = null): JSONObject {
+  private fun fetch(url: String, token: String?, network: Network? = null, context: Context? = null): JSONObject {
     val label = url.removePrefix(ROOT).ifEmpty { "/" }
     val startedAt = SystemClock.elapsedRealtime()
     val connection =
@@ -203,6 +207,8 @@ object VpsDistribution {
       )
     try {
       val code = connection.responseCode
+      if (context != null && token != null) AccountSession.protectedResponse(context, token, code,
+        connection.getHeaderField("X-Meridian-License-Recheck"), true)
       if (token != null && (code == 401 || code == 403)) {
         LogUtils.w(TAG, "fetch %s denied (HTTP %d) in %dms", label, code, SystemClock.elapsedRealtime() - startedAt)
         throw AccessDenied()

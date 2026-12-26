@@ -59,7 +59,7 @@ internal object RemoteModelPackage {
             if (offset > 0) c.setRequestProperty("Range", "bytes=$offset-")
             var keep = false
             try {
-                val code = c.responseCode
+                val code = com.google.android.accessibility.talkback.licensing.AccountSession.protectedResponseCode(c)
                 if (code in listOf(301, 302, 303, 307, 308)) {
                     val location = c.getHeaderField("Location") ?: error("Thiếu địa chỉ chuyển hướng.")
                     val next = URL(URL(current), location).toString()

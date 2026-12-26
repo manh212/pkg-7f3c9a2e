@@ -54,6 +54,8 @@ public final class InboxPushClient {
   private static volatile boolean running;
   private static int attempt;
   private static boolean inboxUnsupported;
+  private static boolean pausedForLicense;
+  private static AccountSession.SessionIdentity connectedIdentity;
 
   private InboxPushClient() {}
 
@@ -66,6 +68,8 @@ public final class InboxPushClient {
       running = true;
       attempt = 0;
       inboxUnsupported = false;
+      pausedForLicense = false;
+      connectedIdentity = null;
       if (scheduler == null || scheduler.isShutdown()) {
         scheduler = Executors.newSingleThreadScheduledExecutor();
       }
@@ -158,7 +162,7 @@ public final class InboxPushClient {
 
   private static void scheduleReconnect() {
     synchronized (LOCK) {
-      if (!running) {
+      if (!running || pausedForLicense) {
         return;
       }
       long delay = reconnectDelayMs(attempt, inboxUnsupported);
@@ -170,23 +174,25 @@ public final class InboxPushClient {
   private static void connect() {
     Context app;
     synchronized (LOCK) {
-      if (!running || appContext == null) {
+      if (!running || pausedForLicense || appContext == null) {
         return;
       }
       app = appContext;
     }
+    AccountSession.SessionIdentity target = AccountSession.identity(app);
     try {
       if (!UserManagerCompat.isUserUnlocked(app) || !ApkSignatureVerifier.isOfficial(app)) {
         scheduleReconnect();
         return;
       }
       String deviceKey = AccountSession.device(app);
-      if (deviceKey == null || deviceKey.isEmpty()) {
-        scheduleReconnect();
+      if (AccountSession.backgroundSuppressed(app)) {
+        pauseForLicense();
         return;
       }
       String origin = VpsConnection.resolveOrigin(app);
       String bearer = AccountSession.distributionBearer(app);
+      if (!AccountSession.isCurrent(app, target)) return;
       String wsUrl = wsUrlFromOrigin(origin);
       if (wsUrl.isEmpty() || bearer == null || bearer.isEmpty()) {
         scheduleReconnect();
@@ -228,46 +234,81 @@ public final class InboxPushClient {
                           return;
                         }
                       }
-                      handleMessage(app, deviceKey, socket, text);
+                      if (AccountSession.isCurrent(app, target)) handleMessage(app, deviceKey, target, socket, text);
                     }
 
                     @Override
                     public void onClosed(WebSocket socket, int code, String reason) {
-                      clearIfActive(socket);
-                      scheduleReconnect();
+                      if (clearIfActive(socket)) scheduleReconnect();
                     }
 
                     @Override
                     public void onFailure(WebSocket socket, Throwable t, Response response) {
-                      clearIfActive(socket);
-                      scheduleReconnect();
+                      if (clearIfActive(socket)) scheduleReconnect();
                     }
                   });
       synchronized (LOCK) {
-        if (!running) {
+        if (!running || pausedForLicense || !AccountSession.isCurrent(app, target)) {
           ws.close(1000, "stop");
           return;
         }
         WebSocket old = activeSocket;
         activeSocket = ws;
+        connectedIdentity = target;
         if (old != null && old != ws) {
           old.close(1000, "replaced");
         }
       }
+    } catch (AccountSession.DownloadPermissionDenied denied) {
+      if (AccountSession.isCurrent(app, target)) pauseForLicense();
     } catch (Exception ignored) {
-      scheduleReconnect();
+      if (AccountSession.isCurrent(app, target)) scheduleReconnect();
     }
   }
 
-  private static void clearIfActive(WebSocket socket) {
+  private static boolean clearIfActive(WebSocket socket) {
     synchronized (LOCK) {
-      if (activeSocket == socket) {
+      if (activeSocket != socket) return false;
+      activeSocket = null;
+      return true;
+    }
+  }
+
+  private static void pauseForLicense() {
+    WebSocket old;
+    synchronized (LOCK) {
+      pausedForLicense = true;
+      if (reconnectTask != null) reconnectTask.cancel(false);
+      reconnectTask = null;
+      old = activeSocket;
+      activeSocket = null;
+      connectedIdentity = null;
+    }
+    if (old != null) old.close(1000, "license");
+  }
+
+  static void accountStateChanged(Context app) {
+    if (AccountSession.backgroundSuppressed(app)) {
+      pauseForLicense();
+      return;
+    }
+    AccountSession.SessionIdentity current = AccountSession.identity(app);
+    WebSocket old = null;
+    synchronized (LOCK) {
+      if (!running) return;
+      if (pausedForLicense || (activeSocket != null && (connectedIdentity == null || !connectedIdentity.same(current)))) {
+        old = activeSocket;
         activeSocket = null;
+        pausedForLicense = false;
+        inboxUnsupported = false;
+        attempt = 0;
+        scheduleConnectLocked(1000L);
       }
     }
+    if (old != null) old.close(1000, "account changed");
   }
 
-  private static void handleMessage(Context app, String deviceKey, WebSocket socket, String raw) {
+  private static void handleMessage(Context app, String deviceKey, AccountSession.SessionIdentity target, WebSocket socket, String raw) {
     try {
       JSONObject msg = new JSONObject(raw);
       String type = msg.optString("t", "");
@@ -303,7 +344,7 @@ public final class InboxPushClient {
         return;
       }
       if ("account_updated".equals(kind)) {
-        AccountSession.refresh(app);
+        AccountSession.forceRecheck(app, target);
       }
       postQuietNotification(app, eventId, kind, ref, title, body);
     } catch (Exception ignored) {

@@ -523,6 +523,8 @@ object RemoteControlManager {
         override fun onFailure(socket: WebSocket, t: Throwable, response: Response?) {
           if (webSocket !== socket) return
           val httpCode = response?.code() ?: 0
+          if (response != null) AccountSession.protectedResponse(app, bearer, httpCode,
+            response.header("X-Meridian-License-Recheck"), true)
           mainHandler.post {
             val wasActive = state.role != Role.IDLE
             if (!manualDisconnect && wasActive && httpCode != 401 && httpCode != 403 && httpCode != 429 && scheduleReconnect(app)) {

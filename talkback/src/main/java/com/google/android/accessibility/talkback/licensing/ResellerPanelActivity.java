@@ -80,6 +80,8 @@ public final class ResellerPanelActivity extends Activity {
         }
       }
       int code = conn.getResponseCode();
+      if (AccountSession.protectedResponse(context, bearer, code,
+          conn.getHeaderField("X-Meridian-License-Recheck"), true)) AccountSession.awaitLicenseRecheck();
       InputStream stream = code >= 200 && code < 300 ? conn.getInputStream() : conn.getErrorStream();
       String raw = stream != null ? readBounded(stream, 262144) : "";
       if (code < 200 || code >= 300) {

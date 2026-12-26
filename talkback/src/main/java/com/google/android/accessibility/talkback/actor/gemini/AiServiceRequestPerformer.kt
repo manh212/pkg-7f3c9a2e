@@ -151,7 +151,14 @@ internal class AiServiceRequestPerformer(
           errorHandler@{ error ->
             removeRequest(session, requestReference.get())
             if (!isActive(session)) return@errorHandler
-            val failure = GeminiFailure.fromVolleyError(error).fromAiService()
+            val response = error.networkResponse
+             if (vpsBearer != null && appContext != null && response != null &&
+               com.google.android.accessibility.talkback.licensing.AccountSession.protectedResponse(appContext, vpsBearer,
+                 response.statusCode, response.headers?.entries?.firstOrNull { it.key.equals("X-Meridian-License-Recheck", true) }?.value, false)) {
+               finishFailure(session, GeminiFailure.other("Cần xác minh lại tài khoản Meridian."))
+               return@errorHandler
+             }
+             val failure = GeminiFailure.fromVolleyError(error).fromAiService()
             val keyError =
               failure.kind == GeminiFailure.Kind.QUOTA || failure.kind == GeminiFailure.Kind.API_KEY
             if (keyError && apiKey.isNotEmpty()) {

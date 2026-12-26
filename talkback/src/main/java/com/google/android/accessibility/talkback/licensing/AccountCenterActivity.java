@@ -32,6 +32,9 @@ public final class AccountCenterActivity extends Activity {
   private LinearLayout body;
   private TextView status;
   private boolean destroyed;
+  private final java.util.function.Consumer<Boolean> licenseListener = valid -> {
+    if (!valid && !destroyed && !AccountSession.device(this).isEmpty()) renderInactiveCenter();
+  };
 
   @Override
   protected void onCreate(Bundle savedInstanceState) {
@@ -85,7 +88,14 @@ public final class AccountCenterActivity extends Activity {
   @Override
   protected void onResume() {
     super.onResume();
+    AccountSession.addLicenseListener(licenseListener);
     loadCenter();
+  }
+
+  @Override
+  protected void onPause() {
+    AccountSession.removeLicenseListener(licenseListener);
+    super.onPause();
   }
 
   private void loadCenter() {
@@ -117,7 +127,10 @@ public final class AccountCenterActivity extends Activity {
         RoleNotifications.checkAsync(app, false);
         final JSONObject finalSum = resellerSum;
         runOnUiThread(() -> {
-          if (!destroyed) renderCenter(me, finalSum);
+          if (!destroyed) {
+            if (AccountSession.hasValidLicense(this)) renderCenter(me, finalSum);
+            else renderInactiveCenter();
+          }
         });
       } catch (AccountSession.DownloadPermissionDenied e) {
         runOnUiThread(() -> {
@@ -131,7 +144,10 @@ public final class AccountCenterActivity extends Activity {
                 ? e.getMessage() : "Không thể tải thông tin tài khoản.";
         boolean validLicense = AccountSession.hasValidLicense(app);
         runOnUiThread(() -> {
-          if (!destroyed) renderConnectionFailure(msg, validLicense);
+          if (!destroyed) {
+            if (AccountSession.backgroundSuppressed(this)) renderInactiveCenter();
+            else renderConnectionFailure(msg, validLicense);
+          }
         });
       }
     });

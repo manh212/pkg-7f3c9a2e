@@ -76,7 +76,7 @@ class ModelDownloader(
         connection.connectTimeout = TIMEOUT_MS
         connection.readTimeout = TIMEOUT_MS
         if (have > 0) connection.setRequestProperty("Range", "bytes=$have-")
-        val code = connection.responseCode
+        val code = com.google.android.accessibility.talkback.licensing.AccountSession.protectedResponseCode(connection)
         if (code == HTTP_RANGE_NOT_SATISFIABLE && have > 0 && !retriedRange) {
           part.delete()
           have = 0L

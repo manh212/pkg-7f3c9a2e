@@ -326,6 +326,13 @@ public class GeminiRestRequestPerformer {
               if (!isActive(session)) {
                 return;
               }
+              com.android.volley.NetworkResponse denied = error.networkResponse;
+              if (vpsBearer != null && appContext != null && denied != null
+                  && com.google.android.accessibility.talkback.licensing.AccountSession.protectedResponse(appContext, vpsBearer, denied.statusCode,
+                      denied.headers == null ? null : denied.headers.get("X-Meridian-License-Recheck"), false)) {
+                finishFailure(session, GeminiFailure.other("Cần xác minh lại tài khoản Meridian."));
+                return;
+              }
               GeminiFailure failure = GeminiFailure.fromVolleyError(error);
               long now = SystemClock.uptimeMillis();
               GeminiFailure.Kind kind = failure.getKind();
