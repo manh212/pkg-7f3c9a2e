@@ -791,4 +791,26 @@ public final class SpeakWhileScrollingTest {
     assertFalse(FocusProcessorForLogicalNavigation.indexedScrollCanWake(2, 2, 100, 101, true));
     assertFalse(FocusProcessorForLogicalNavigation.indexedScrollCanWake(-1, -1, 100, 101, false));
   }
+
+  @Test
+  public void singleColumnBandAllowsNarrowChatBubblesAndRejectsMultiColumnGrids() {
+    android.graphics.Rect pivot = new android.graphics.Rect(16, 400, 520, 520);
+    android.graphics.Rect next = new android.graphics.Rect(280, 260, 1060, 390);
+    android.graphics.Rect otherRow = new android.graphics.Rect(16, 100, 500, 240);
+    assertTrue(
+        FocusProcessorForLogicalNavigation.isSingleColumnBand(
+            pivot, next, java.util.List.of(next, otherRow)));
+
+    android.graphics.Rect sideBySide = new android.graphics.Rect(560, 410, 1060, 510);
+    assertFalse(
+        FocusProcessorForLogicalNavigation.isSingleColumnBand(
+            pivot, next, java.util.List.of(next, sideBySide)));
+  }
+
+  @Test
+  public void watchedListStopsAtReducedWatchMaxMs() {
+    assertEquals(
+        FocusProcessorForLogicalNavigation.LIST_STOPPED,
+        FocusProcessorForLogicalNavigation.watchedListState(170, 5, 10));
+  }
 }

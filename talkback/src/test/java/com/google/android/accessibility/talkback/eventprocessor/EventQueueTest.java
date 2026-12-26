@@ -324,4 +324,14 @@ public class EventQueueTest {
     assertEquals("new", tagOf(queue.dequeue()));
     assertEquals(true, queue.isEmpty());
   }
+
+  @Test
+  public void hasOnlyReplaceableBackgroundUpdatesAllowsContentAndScrollOnly() {
+    assertEquals(true, queue.hasOnlyReplaceableBackgroundUpdates());
+    queue.enqueue(event(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED, "content"));
+    queue.enqueue(event(AccessibilityEvent.TYPE_VIEW_SCROLLED, "scroll"));
+    assertEquals(true, queue.hasOnlyReplaceableBackgroundUpdates());
+    queue.enqueue(event(AccessibilityEvent.TYPE_ANNOUNCEMENT, "announce"));
+    assertEquals(false, queue.hasOnlyReplaceableBackgroundUpdates());
+  }
 }
