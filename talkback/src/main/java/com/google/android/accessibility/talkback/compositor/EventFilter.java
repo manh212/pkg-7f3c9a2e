@@ -48,6 +48,9 @@ import com.google.android.accessibility.talkback.calls.CallAnnouncements;
 import com.google.android.accessibility.talkback.notifications.NotificationReader;
 import com.google.android.accessibility.talkback.notifications.Outcome;
 import com.google.android.accessibility.utils.AccessibilityEventUtils;
+import com.google.android.accessibility.utils.AccessibilityNodeInfoRef;
+import com.google.android.accessibility.utils.traversal.TraversalBudget;
+import java.util.concurrent.CancellationException;
 import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils;
 import com.google.android.accessibility.utils.AccessibilityWindowInfoUtils;
 import com.google.android.accessibility.utils.BuildVersionUtils;
@@ -1201,9 +1204,9 @@ public class EventFilter {
       AccessibilityNodeInfoCompat copy = AccessibilityNodeInfoCompat.obtain(pivot);
       long deadline = SystemClock.uptimeMillis() + WEB_READ_MS;
       TARGET_READER.execute(() -> {
-        String text;
+        AccessibilityNodeInfoCompat target = null;
         try {
-          text = adjacentWebText(copy, step, () -> pendingWeb != this
+          target = adjacentWebTarget(copy, step, () -> pendingWeb != this
               || SystemClock.uptimeMillis() >= deadline
               || LatencyExperiments.preparationInputIsActive(WEB_QUIET_MS));
         } catch (RuntimeException unavailable) {
@@ -1212,16 +1215,24 @@ public class EventFilter {
         } finally {
           copy.recycle();
         }
-        if (pendingWeb != this) return;
+        if (pendingWeb != this) {
+          if (target != null) target.recycle();
+          return;
+        }
         boolean timedOut = SystemClock.uptimeMillis() >= deadline;
+        AccessibilityNodeInfoCompat node = target;
         handler.post(() -> {
-          if (!ready()) return;
-          if (text == null) {
-            finish(timedOut ? PreparedSpeechWork.WEB_EXPIRED : PreparedSpeechWork.WEB_NO_SIBLING);
-            return;
+          try {
+            if (!ready()) return;
+            if (node == null) {
+              finish(timedOut ? PreparedSpeechWork.WEB_EXPIRED : PreparedSpeechWork.WEB_NO_SIBLING);
+              return;
+            }
+            finish(PreparedSpeechWork.WEB_PREPARE_TEXT);
+            prepareWebSpoken(node);
+          } finally {
+            if (node != null) node.recycle();
           }
-          finish(PreparedSpeechWork.WEB_PREPARE_TEXT);
-          compositor.prepareWebText(text, generation);
         });
       });
     }
@@ -1232,51 +1243,104 @@ public class EventFilter {
         || (android.os.Build.VERSION.SDK_INT >= 34 && node.unwrap().isAccessibilityDataSensitive());
   }
 
-  static @Nullable String adjacentWebText(
+  /**
+   * The next or previous web item a swipe would speak, or null when that item cannot be known
+   * without moving focus. The walk is the same depth-first order a swipe uses when it has no saved
+   * reading order. It stops at the first item the swipe would land on, including a control, and
+   * does not read past a password, an editor, or a hidden item. A wrong guess only wastes prepared
+   * audio: the real swipe asks the page to move and speaks that result.
+   */
+  static @Nullable AccessibilityNodeInfoCompat adjacentWebTarget(
       AccessibilityNodeInfoCompat pivot, int step, BooleanSupplier cancelled) {
     if ((step != 1 && step != -1) || cancelled.getAsBoolean() || excludedWebNode(pivot)
         || !WebInterfaceUtils.supportsWebActions(pivot) || TextUtils.isEmpty(pivot.getPackageName())) {
       return null;
     }
-    AccessibilityNodeInfoCompat parent = pivot.getParent();
-    if (parent == null || excludedWebNode(parent) || parent.getWindowId() != pivot.getWindowId()
-        || !TextUtils.equals(pivot.getPackageName(), parent.getPackageName())) return null;
-    int count = parent.getChildCount();
-    if (count < 2 || count > 8) return null;
-    boolean found = false;
-    for (int i = step > 0 ? 0 : count - 1; i >= 0 && i < count; i += step) {
-      if (cancelled.getAsBoolean()) return null;
-      boolean first = i == (step > 0 ? 0 : count - 1);
-      AccessibilityNodeInfoCompat node = first && count > 3 && BuildVersionUtils.isAtLeastT()
-          ? parent.getChild(i, AccessibilityNodeInfoCompat.FLAG_PREFETCH_SIBLINGS)
-          : parent.getChild(i);
-      if (node == null || cancelled.getAsBoolean()) return null;
-      if (!found) {
-        found = pivot.equals(node) && Objects.equals(pivot.getUniqueId(), node.getUniqueId());
-        continue;
-      }
-      if (excludedWebNode(node) || node.equals(pivot) || !node.isVisibleToUser()
-          || node.getWindowId() != pivot.getWindowId() || node.getChildCount() != 0
-          || !TextUtils.equals(pivot.getPackageName(), node.getPackageName())
-          || !WebInterfaceUtils.supportsWebActions(node) || node.isClickable() || node.isCheckable()
-          || node.isSelected() || node.isHeading() || !node.isEnabled()
-          || !TextUtils.isEmpty(node.getStateDescription()) || isDynamicTimestampOrProgressNode(node)) {
-        countWeb(PreparedSpeechWork.WEB_FILTERED);
+    if (cancelled.getAsBoolean()) return null;
+    AccessibilityNodeInfoRef cursor = AccessibilityNodeInfoRef.obtain(pivot);
+    try {
+      return TraversalBudget.run(SystemClock.uptimeMillis() + WEB_READ_MS, cancelled, () -> {
+        for (int steps = 0; steps < 32; steps++) {
+          TraversalBudget.check();
+          boolean moved = step > 0 ? cursor.nextInOrder() : cursor.previousInOrder();
+          if (!moved) return null;
+          AccessibilityNodeInfoCompat node = cursor.get();
+          if (node == null || node.equals(pivot)) continue;
+          if (node.getWindowId() != pivot.getWindowId()
+              || !TextUtils.equals(pivot.getPackageName(), node.getPackageName())
+              || !WebInterfaceUtils.supportsWebActions(node)) {
+            return null;
+          }
+          if (excludedWebNode(node) || !node.isVisibleToUser() || !node.isEnabled()
+              || isDynamicTimestampOrProgressNode(node)) {
+            return null;
+          }
+          if (Role.getRole(node) == Role.ROLE_WEB_VIEW) continue;
+          if (hasWebName(node) || node.isClickable() || node.isCheckable() || node.isHeading()
+              || node.isSelected()) {
+            return AccessibilityNodeInfoCompat.obtain(node);
+          }
+        }
         return null;
-      }
-      CharSequence text = node.getText();
-      if (TextUtils.isEmpty(text)) {
-        text = node.getContentDescription();
-      } else if (!TextUtils.isEmpty(node.getContentDescription())) {
-        return null;
-      }
-      if (text == null || text.length() < 2 || text.length() > 240
-          || (text instanceof android.text.Spanned spans
-              && spans.getSpans(0, text.length(), Object.class).length != 0)) return null;
+      });
+    } catch (CancellationException stopped) {
+      return null;
+    }
+  }
+
+  private static boolean hasWebName(AccessibilityNodeInfoCompat node) {
+    return !TextUtils.isEmpty(node.getText())
+        || !TextUtils.isEmpty(node.getContentDescription())
+        || !TextUtils.isEmpty(node.getStateDescription());
+  }
+
+  static @Nullable String adjacentWebText(
+      AccessibilityNodeInfoCompat pivot, int step, BooleanSupplier cancelled) {
+    AccessibilityNodeInfoCompat target = adjacentWebTarget(pivot, step, cancelled);
+    if (target == null) return null;
+    try {
+      CharSequence text = target.getText();
+      if (TextUtils.isEmpty(text)) text = target.getContentDescription();
+      if (TextUtils.isEmpty(text)) text = target.getStateDescription();
+      if (text == null) return null;
       String value = text.toString().trim();
       return value.isEmpty() ? null : value;
+    } finally {
+      target.recycle();
     }
-    return null;
+  }
+
+  /**
+   * Prepares the same sentence a swipe would speak for {@code node}, including its role and state,
+   * at the pitch the swipe uses. Web items are not spoken early, so this does not store a text
+   * snapshot and does not move focus.
+   */
+  private void prepareWebSpoken(AccessibilityNodeInfoCompat node) {
+    if (node.isPassword() || node.isEditable() || isDynamicTimestampOrProgressNode(node)
+        || globalVariables.hasSkipFocusProcessing()) {
+      Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.INELIGIBLE_NODE);
+      return;
+    }
+    AccessibilityEvent event = focusEventFor(node);
+    FocusActionInfo info =
+        FocusActionInfo.builder().setSourceAction(FocusActionInfo.LOGICAL_NAVIGATION).build();
+    GlobalVariables.SavedFocusState saved = globalVariables.saveFocusState();
+    EventFeedback feedback;
+    try {
+      globalVariables.updateStateFromFocusedNode(node);
+      globalVariables.updateCollectionStateFromFocusedNode(node, event);
+      feedback = getSwipeTargetFeedback(event, node, focusInterpretation(info));
+    } catch (RuntimeException failure) {
+      LogUtils.e(TAG, "Cannot prepare web focus speech: %s", failure);
+      return;
+    } finally {
+      globalVariables.restoreFocusState(saved);
+    }
+    if (hasSpeech(feedback)) {
+      compositor.prepareWebFeedback(feedback, preparationGeneration);
+    } else {
+      Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.EMPTY_SPEECH);
+    }
   }
 
   private void schedulePreparation() {

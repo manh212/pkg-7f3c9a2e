@@ -286,6 +286,12 @@ public class OrderedTraversalController {
         }
         continue;
       }
+      // A node that supports web actions is read with the page's own move actions. Fetching its
+      // traversal-before node waits on that page, about 100 ms in Chrome, and does not change the
+      // web swipe target.
+      if (WebInterfaceUtils.supportsWebActions(node)) {
+        continue;
+      }
       AccessibilityNodeInfoCompat beforeNode = node.getTraversalBefore();
       if (beforeNode != null) {
         WorkingTree targetTree = treeOrLongItem(beforeNode);

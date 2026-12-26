@@ -348,6 +348,20 @@ public final class BackgroundEventGate {
             return fgSubtreeBurstCount >= CHURNING_SUBTREE_STORM_THRESHOLD;
           }
         }
+        // A quiet page can still send a subtree event on every layout tick. At the low processing
+        // level, admit the start of a burst and keep only the latest event after that. Focus,
+        // clicks and subtree events that carry a scroll position stay immediate, and a higher
+        // processing level still receives every subtree event.
+        if (coalesceTouchingSubtree && !hasMeaningfulScrollPosition(event)) {
+          if (receivedAt < fgSubtreeBurstWindowStartMs
+              || receivedAt - fgSubtreeBurstWindowStartMs > FOREGROUND_STORM_WINDOW_MS) {
+            fgSubtreeBurstWindowStartMs = receivedAt;
+            fgSubtreeBurstCount = 1;
+            return false;
+          }
+          fgSubtreeBurstCount++;
+          return fgSubtreeBurstCount >= CHURNING_SUBTREE_STORM_THRESHOLD;
+        }
         return false;
       }
       if (touching || (lastInput > 0 && receivedAt - lastInput < INPUT_GRACE_MS)) {

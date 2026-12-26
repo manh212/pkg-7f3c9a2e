@@ -883,9 +883,20 @@ public class CursorGranularityManager {
     return supportedGranularities;
   }
 
+  private static boolean selectionNeedsClear(AccessibilityNodeInfoCompat node) {
+    int start = node.getTextSelectionStart();
+    int end = node.getTextSelectionEnd();
+    return start > 0 || end > 0;
+  }
+
   /**
    * Reset selection for root and granularity-traversable nodes under <strong>node description
    * tree</strong> of {@code root}.
+   *
+   * <p>Asking a node to clear its selection waits for the app. A node that merely offers the action,
+   * with the cursor already at the start, is left alone. Named nodes do not read their children, so
+   * those children are not walked. A wide container is not walked either: one child query can take
+   * as long as the speech the user is waiting for.
    *
    * @param root The root node of the node description tree. loop in the node tree.
    */
@@ -894,17 +905,22 @@ public class CursorGranularityManager {
     if (root == null) {
       return;
     }
-    if (AccessibilityNodeInfoUtils.supportsAction(root, ACTION_SET_SELECTION)) {
+    if (selectionNeedsClear(root)
+        && AccessibilityNodeInfoUtils.supportsAction(root, ACTION_SET_SELECTION)) {
       pipeline.returnFeedback(eventId, Feedback.nodeAction(root, ACTION_SET_SELECTION));
     }
+    if (!TextUtils.isEmpty(root.getContentDescription()) || root.getChildCount() <= 0
+        || root.getChildCount() > 8) {
+      return;
+    }
 
-    // Traverse whole subtree, resetting selection only on nodes that actually support it.
-    // Avoids firing dozens of failing ACTION_SET_SELECTION IPCs on Compose containers.
+    // Traverse the description tree, resetting selection only where a range is actually set.
     AccessibilityNodeInfoUtils.processSubtree(
         root,
         Filter.node(
             (node) ->
                 FILTER_NON_FOCUSABLE_VISIBLE_NODE.accept(node)
+                    && selectionNeedsClear(node)
                     && AccessibilityNodeInfoUtils.supportsAction(node, ACTION_SET_SELECTION)
                     && pipeline.returnFeedback(
                         eventId, Feedback.nodeAction(node, ACTION_SET_SELECTION))));

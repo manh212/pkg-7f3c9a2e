@@ -17,6 +17,7 @@
 package com.google.android.accessibility.utils.traversal;
 
 import android.graphics.Rect;
+import android.os.Build;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils;
 import com.google.android.accessibility.utils.LongItem;
@@ -78,8 +79,25 @@ public class NodeCachedBoundsCalculator {
       return cached;
     }
     int childCount = node.getChildCount();
-    List<AccessibilityNodeInfoCompat> children = new ArrayList<>(childCount);
-    for (int i = 0; i < childCount; i++) {
+    List<AccessibilityNodeInfoCompat> children = new ArrayList<>(Math.max(childCount, 0));
+    // One sibling prefetch replaces a Binder round trip per child. A single child query to Chrome
+    // can block the thread for about 100 ms, and the order build asks for every child.
+    int start = 0;
+    if (childCount > 1 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      beforeNodeRead.run();
+      TraversalBudget.check();
+      AccessibilityNodeInfoCompat prefetched = null;
+      try {
+        prefetched = node.getChild(0, AccessibilityNodeInfoCompat.FLAG_PREFETCH_SIBLINGS);
+      } catch (RuntimeException ignored) {
+        prefetched = null;
+      }
+      if (prefetched != null) {
+        children.add(prefetched);
+        start = 1;
+      }
+    }
+    for (int i = start; i < childCount; i++) {
       beforeNodeRead.run();
       TraversalBudget.check();
       AccessibilityNodeInfoCompat child = node.getChild(i);

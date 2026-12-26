@@ -778,6 +778,14 @@ public class Compositor {
     prepareText(text, 1f, 0, generation, true);
   }
 
+  /** Same sentence and pitch as a swipe, still marked as a web guess so a network voice is not used. */
+  void prepareWebFeedback(EventFeedback feedback, long generation) {
+    if (TranslationSettings.INSTANCE.auto(SharedPreferencesUtils.getSharedPreferences(mContext))) return;
+    CharSequence text = feedback.ttsOutput().orElse(null);
+    if (TextUtils.isEmpty(text)) return;
+    prepareText(text, (float) feedback.ttsPitch(), feedback.getOutputSpeechFlags(), generation, true);
+  }
+
   private void prepareText(
       CharSequence text, float pitch, int flags, long generation, boolean localOnly) {
     Bundle params = new Bundle();

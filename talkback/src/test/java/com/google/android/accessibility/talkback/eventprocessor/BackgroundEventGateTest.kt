@@ -594,6 +594,25 @@ class BackgroundEventGateTest {
     }
   }
 
+  @Test
+  fun lowLevelCoalescesASubtreeFloodAndStillAdmitsFocus() {
+    gate.setProcessingLevel("low")
+    LatencyExperiments.setEnabled(LatencyExperiments.Feature.INPUT_PRIORITY, true)
+    gate.onAccessibilityEvent(event(AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED, "com.android.chrome", 4))
+    assertTrue(gate.onAccessibilityEvent(structural(window = 4, pkg = "com.android.chrome")))
+    assertTrue(gate.onAccessibilityEvent(structural(window = 4, pkg = "com.android.chrome")))
+    assertFalse(gate.onAccessibilityEvent(structural(window = 4, pkg = "com.android.chrome")))
+    assertFalse(gate.onAccessibilityEvent(structural(window = 4, pkg = "com.android.chrome")))
+    assertTrue(gate.onAccessibilityEvent(
+      event(AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED, "com.android.chrome", 4)))
+    val position = structural(window = 4, pkg = "com.android.chrome").also {
+      it.fromIndex = 1
+      it.toIndex = 4
+      it.itemCount = 20
+    }
+    assertTrue(gate.onAccessibilityEvent(position))
+  }
+
   @Test fun touchInteractionStartPrunesStalePendingForegroundContentChange() {
     gate.setProcessingLevel("low")
     LatencyExperiments.setEnabled(LatencyExperiments.Feature.INPUT_PRIORITY, true)
