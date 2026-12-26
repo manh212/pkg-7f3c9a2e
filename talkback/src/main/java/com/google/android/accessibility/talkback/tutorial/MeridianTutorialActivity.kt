@@ -1,219 +1,226 @@
 package com.google.android.accessibility.talkback.tutorial
 
+import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.provider.Settings
-import android.text.Editable
-import android.text.TextWatcher
+import android.os.SystemClock
+import android.text.InputType
+import android.view.KeyEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
-import android.widget.CheckBox
-import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
-import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.edit
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.talkback.appstore.KeyboardModule
 import com.google.android.accessibility.talkback.appstore.KeyboardStoreFragment
 import com.google.android.accessibility.talkback.appstore.PluginManager
-import com.google.android.accessibility.talkback.assistantvoice.AssistantVoiceSpeaker
 import com.google.android.accessibility.talkback.backup.SettingsProfilesFragment
 import com.google.android.accessibility.talkback.calls.CallSettingsFragment
 import com.google.android.accessibility.talkback.clipboard.ClipboardHistoryFragment
 import com.google.android.accessibility.talkback.commands.AppGesturesFragment
-import com.google.android.accessibility.talkback.commands.CommandsFragment
 import com.google.android.accessibility.talkback.commands.GestureProfilesFragment
-import com.google.android.accessibility.talkback.commands.InputSettingsFragment
 import com.google.android.accessibility.talkback.dictation.DictationFragment
-import com.google.android.accessibility.talkback.directtouch.DirectTouchFragment
-import com.google.android.accessibility.talkback.floatingkeys.FloatingKeysSettingsFragment
 import com.google.android.accessibility.talkback.gesture.GestureShortcutMapping
-import com.google.android.accessibility.talkback.livescreencontrol.LiveScreenControlFragment
-import com.google.android.accessibility.talkback.monitor.FullScreenMonitorSettingsFragment
+import com.google.android.accessibility.talkback.notifications.InitialSetupFragment
 import com.google.android.accessibility.talkback.notifications.NotificationsFragment
 import com.google.android.accessibility.talkback.preference.TalkBackPreferencesActivity
-import com.google.android.accessibility.talkback.preference.base.AdvancedGroupFragment
-import com.google.android.accessibility.talkback.preference.base.AssistantsGroupFragment
 import com.google.android.accessibility.talkback.preference.base.AutomaticDescriptionsFragment
 import com.google.android.accessibility.talkback.preference.base.BackupResetFragment
 import com.google.android.accessibility.talkback.preference.base.DataSyncFragment
-import com.google.android.accessibility.talkback.preference.base.HelpCenterGroupFragment
-import com.google.android.accessibility.talkback.preference.base.NavigationGroupFragment
-import com.google.android.accessibility.talkback.preference.base.ScreenInfoGroupFragment
 import com.google.android.accessibility.talkback.preference.base.SelectorGroupsFragment
 import com.google.android.accessibility.talkback.preference.base.SelectorMenuFragment
 import com.google.android.accessibility.talkback.preference.base.SmartContextGestureSettingsFragment
 import com.google.android.accessibility.talkback.preference.base.SoundAndVibrationFragment
-import com.google.android.accessibility.talkback.preference.base.SpeechGroupFragment
 import com.google.android.accessibility.talkback.preference.base.TextToSpeechSettingsFragment
-import com.google.android.accessibility.talkback.preference.base.ToolsGroupFragment
-import com.google.android.accessibility.talkback.preference.base.TouchActivationFragment
 import com.google.android.accessibility.talkback.preference.base.TypingGroupFragment
 import com.google.android.accessibility.talkback.remotecontrol.RemoteControlFragment
+import com.google.android.accessibility.talkback.selector.SelectorController
 import com.google.android.accessibility.talkback.subtitles.SubtitleSettingsFragment
-import com.google.android.accessibility.talkback.taskassistant.TaskAssistantFragment
 import com.google.android.accessibility.talkback.translation.TranslationFragment
-import com.google.android.accessibility.talkback.update.UpdatesFragment
-import com.google.android.accessibility.utils.Performance
 import com.google.android.accessibility.utils.SharedPreferencesUtils
-import com.google.android.accessibility.utils.output.SpeechController
+import com.google.android.accessibility.utils.preference.PreferencesActivity
+import com.google.android.accessibility.utils.widget.KeyboardSafeEditText
 
 class MeridianTutorialActivity : AppCompatActivity() {
   private val handler = Handler(Looper.getMainLooper())
+  private lateinit var mapping: GestureShortcutMapping
   private lateinit var soundPlayer: TutorialSoundPlayer
-  private lateinit var gestureMapping: GestureShortcutMapping
   private lateinit var scrollView: ScrollView
-  private lateinit var rootContainer: LinearLayout
+  private lateinit var content: LinearLayout
   private lateinit var titleView: TextView
   private lateinit var progressView: TextView
-  private lateinit var instructionView: TextView
+  private lateinit var whyView: TextView
+  private lateinit var stepView: TextView
+  private lateinit var detailsView: TextView
+  private lateinit var detailsToggle: Button
   private lateinit var practiceContainer: LinearLayout
+  private lateinit var prevButton: Button
+  private lateinit var nextButton: Button
 
   private var chapterIndex = 0
   private var stepIndex = 0
-  private var showingMap = false
-  private var lastRegion: QuestRegion? = null
   private val stepHits = LinkedHashSet<String>()
-  private var returningFromExternalPractice = false
-  private var pendingReturnHitKey: String? = null
+  private var chapterDone = false
+  private var detailsExpanded = false
+  private var lastMoveGestureAt = 0L
+  private var lastFocusedCtx = ""
+  private var returningFromSettings = false
+  private var returningFromLiveApp = false
+  private var inMapView = false
+  private var inHandbookView = false
 
-  private val gestureHookListener =
+  private val nudgeRunnable = Runnable {
+    if (inMapView || inHandbookView || chapterDone) return@Runnable
+    if (TutorialVoice.isSpeaking()) {
+      scheduleNudge()
+      return@Runnable
+    }
+    val step = currentStep() ?: return@Runnable
+    soundPlayer.playNudge()
+    TutorialVoice.speak(this, resolve(step.nudgeRes), interrupt = false)
+  }
+
+  private val hooks =
     object : TutorialHooks.Listener {
-      override fun onGesture(gestureId: Int, action: String): Boolean {
-        if (showingMap) return false
-        val chapter = currentChapter()
-        return when (chapter.practice) {
-          QuestPractice.QS_SYSTEM_AND_READ -> handleSystemAndReadGesture(action)
-          QuestPractice.QS_MENU_AND_GRANULARITY -> handleMenuAndGranularityGesture(action)
-          else -> false
-        }
-      }
+      override fun onGesture(gestureId: Int, action: String): Boolean = handleCommand(action)
 
-      override fun onKeys(keys: String?, command: String): Boolean = false
+      override fun onKeys(keys: String?, command: String): Boolean = handleCommand(command)
 
       override fun onSystemKeys(keyCode: Int): Boolean = false
 
       override fun onBrowseMode(enabled: Boolean) {}
 
       override fun onContinuousReading(active: Boolean) {
-        if (
-          active &&
-            !showingMap &&
-            currentChapter().practice == QuestPractice.QS_SYSTEM_AND_READ &&
-            stepIndex == 1
-        ) {
-          handler.post {
-            soundPlayer.playActionPop()
-            recordHit("read_all")
-          }
+        if (!active) return
+        resetNudge()
+        val ch = currentChapter()
+        val st = currentStep() ?: return
+        if (ch.practice == QuestPractice.CORE_GROUPS_READING && st.id == "read_continuous") {
+          recordHit("read_continuous")
         }
       }
-    }
 
-  private val nudgeRunnable = Runnable {
-    val step = currentStep() ?: return@Runnable
-    soundPlayer.playNudge()
-    speakGuide(resolveGestureText(step.nudgeRes), interrupt = false)
-  }
+      override fun takesAllGestures(): Boolean = false
+    }
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    activeInstance = true
+    mapping = GestureShortcutMapping(this)
     soundPlayer = TutorialSoundPlayer(this)
-    gestureMapping = GestureShortcutMapping(this)
-    AssistantVoiceSpeaker.get(this).warmUp()
+    TutorialVoice.warmUp(this)
 
-    val basePad = dp(18)
+    val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    val pad = dp(16)
     scrollView =
       ScrollView(this).apply {
         isFocusable = false
-        isFocusableInTouchMode = false
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
       }
-    rootContainer =
+    content =
       LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(basePad, basePad, basePad, basePad)
+        setPadding(pad, pad, pad, pad)
       }
-    scrollView.addView(rootContainer)
-    setContentView(scrollView)
-
-    ViewCompat.setOnApplyWindowInsetsListener(scrollView) { _, insets ->
-      val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-      rootContainer.setPadding(
-        basePad + bars.left,
-        basePad + bars.top,
-        basePad + bars.right,
-        basePad + bars.bottom,
-      )
-      insets
-    }
-    ViewCompat.requestApplyInsets(scrollView)
-
     titleView =
       TextView(this).apply {
         textSize = 22f
         ViewCompat.setAccessibilityHeading(this, true)
       }
     progressView = TextView(this).apply { textSize = 14f }
-    instructionView =
+    whyView =
+      TextView(this).apply {
+        textSize = 15f
+        setPadding(0, dp(8), 0, dp(6))
+      }
+    stepView =
       TextView(this).apply {
         textSize = 16f
-        setPadding(0, dp(10), 0, dp(12))
+        setPadding(0, dp(6), 0, dp(8))
+      }
+    detailsToggle =
+      button(R.string.mtut_btn_details) {
+        detailsExpanded = !detailsExpanded
+        detailsView.visibility = if (detailsExpanded) View.VISIBLE else View.GONE
+        detailsToggle.setText(
+          if (detailsExpanded) R.string.mtut_btn_hide_details else R.string.mtut_btn_details
+        )
+        if (detailsExpanded) {
+          TutorialVoice.speak(this, detailsView.text.toString(), interrupt = true)
+        }
+      }
+    detailsView =
+      TextView(this).apply {
+        textSize = 14f
+        visibility = View.GONE
+        setPadding(dp(8), dp(4), dp(8), dp(8))
       }
     practiceContainer =
       LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(0, dp(8), 0, dp(16))
+        setPadding(0, dp(8), 0, dp(12))
       }
+    content.addView(titleView)
+    content.addView(progressView)
+    content.addView(whyView)
+    content.addView(stepView)
+    content.addView(detailsToggle)
+    content.addView(detailsView)
+    content.addView(practiceContainer)
+    scrollView.addView(content)
 
-    val navRowTop =
+    prevButton = button(R.string.mtut_btn_prev) { openChapter(chapterIndex - 1) }
+    nextButton = button(R.string.mtut_btn_next) { goNextChapter() }
+    val bottomBar =
       LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
-        addView(
-          createButton(R.string.mtut_btn_repeat) {
-            soundPlayer.playRepeatPing()
-            repeatCurrentPrompt()
-          }
-        )
-        addView(
-          createButton(R.string.mtut_btn_map) {
-            soundPlayer.playMapOpen()
-            showChapterMap()
-          }
-        )
+        setPadding(dp(6), dp(6), dp(6), dp(6))
+        addView(prevButton, weight())
+        addView(button(R.string.mtut_btn_repeat) { repeatPrompt() }, weight())
+        addView(button(R.string.mtut_btn_hint) { speakHint() }, weight())
+        addView(button(R.string.mtut_btn_map) { showChapterMap() }, weight())
+        addView(nextButton, weight())
       }
-
-    val navRowBottom =
-      LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        addView(createButton(R.string.mtut_btn_next) { goNextChapter() })
-        addView(createButton(R.string.mtut_btn_exit) { exitTutorialImmediately() })
-      }
-
-    rootContainer.addView(titleView)
-    rootContainer.addView(progressView)
-    rootContainer.addView(instructionView)
-    rootContainer.addView(practiceContainer)
-    rootContainer.addView(navRowTop)
-    rootContainer.addView(navRowBottom)
+    root.addView(scrollView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+    root.addView(bottomBar)
+    ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+      val bars =
+        insets.getInsets(
+          WindowInsetsCompat.Type.systemBars() or
+            WindowInsetsCompat.Type.displayCutout() or
+            WindowInsetsCompat.Type.ime()
+        )
+      v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+      WindowInsetsCompat.CONSUMED
+    }
+    setContentView(root)
 
     onBackPressedDispatcher.addCallback(
       this,
       object : OnBackPressedCallback(true) {
         override fun handleOnBackPressed() {
-          exitTutorialImmediately()
+          if (inMapView || inHandbookView) {
+            openChapter(chapterIndex)
+            return
+          }
+          confirmExit()
         }
       },
     )
@@ -221,336 +228,365 @@ class MeridianTutorialActivity : AppCompatActivity() {
     val requestedId = intent.getStringExtra(EXTRA_CHAPTER_ID)
     val startIdx = MeridianQuestCatalog.indexOf(requestedId)
     soundPlayer.playIntro()
-    if (startIdx >= 0) {
-      openChapter(startIdx)
-    } else if (intent.getBooleanExtra(EXTRA_OPEN_MAP, false)) {
-      showChapterMap()
-    } else {
-      openChapter(0)
+    when {
+      startIdx >= 0 -> openChapter(startIdx)
+      intent.getBooleanExtra(EXTRA_OPEN_MAP, false) -> showChapterMap()
+      else -> openChapter(0)
     }
   }
 
-  private fun handleSystemAndReadGesture(action: String): Boolean {
-    val backAction = getString(R.string.shortcut_value_back)
-    val readAction = getString(R.string.shortcut_value_read_from_current)
-    if (stepIndex == 0 && action == backAction) {
-      handler.post {
-        soundPlayer.playActionPop()
-        recordHit("back")
-      }
-      return true
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
+    val requestedId = intent.getStringExtra(EXTRA_CHAPTER_ID)
+    val idx = MeridianQuestCatalog.indexOf(requestedId)
+    when {
+      idx >= 0 -> openChapter(idx)
+      intent.getBooleanExtra(EXTRA_OPEN_MAP, false) -> showChapterMap()
     }
-    if (stepIndex == 1 && action == readAction) {
-      handler.post {
-        soundPlayer.playActionPop()
-        recordHit("read_all")
-      }
-      return true
-    }
-    return false
-  }
-
-  private fun handleMenuAndGranularityGesture(action: String): Boolean {
-    if (stepIndex != 0) return false
-    val menuAction = getString(R.string.shortcut_value_talkback_breakout)
-    val nextReading = getString(R.string.shortcut_value_select_next_setting)
-    val prevReading = getString(R.string.shortcut_value_select_previous_setting)
-    if (action == menuAction || action == nextReading || action == prevReading) {
-      handler.post {
-        soundPlayer.playActionPop()
-        recordHit("menu_gesture")
-      }
-      return true
-    }
-    return false
-  }
-
-  private fun createButton(
-    textRes: Int? = null,
-    label: CharSequence? = null,
-    onClick: (() -> Unit)? = null,
-  ): Button =
-    Button(this).apply {
-      isAllCaps = false
-      if (textRes != null) setText(textRes)
-      if (label != null) text = label
-      if (onClick != null) setOnClickListener { onClick() }
-    }
-
-  private fun addSectionHeading(text: CharSequence) {
-    practiceContainer.addView(
-      TextView(this).apply {
-        this.text = text
-        textSize = 17f
-        setPadding(0, dp(12), 0, dp(4))
-        ViewCompat.setAccessibilityHeading(this, true)
-      }
-    )
-  }
-
-  private fun addInfoText(text: CharSequence) {
-    practiceContainer.addView(
-      TextView(this).apply {
-        this.text = text
-        textSize = 15f
-        setPadding(0, dp(4), 0, dp(8))
-      }
-    )
-  }
-
-  private fun exitTutorialImmediately() {
-    handler.removeCallbacksAndMessages(null)
-    detachGestureHooks()
-    SettingsTourController.stopTour(this)
-    AssistantVoiceSpeaker.get(this).stop(AssistantVoiceSpeaker.OWNER_TUTORIAL)
-    soundPlayer.playExitSoft()
-    markTutorialFinished()
-    finish()
   }
 
   override fun onResume() {
     super.onResume()
-    TutorialHooks.listener = gestureHookListener
-    if (returningFromExternalPractice) {
-      returningFromExternalPractice = false
+    activeInstance = true
+    TutorialHooks.listener = hooks
+    if (returningFromLiveApp) {
+      returningFromLiveApp = false
+      LiveAppCoach.stop(this)
+      TutorialVoice.speakAfterFocus(this, getString(R.string.mtut_returned_from_app), delayMs = 600L)
+    }
+    if (returningFromSettings) {
+      returningFromSettings = false
       SettingsTourController.stopTour(this)
-      val hitKey = pendingReturnHitKey
-      pendingReturnHitKey = null
-      if (!showingMap) {
-        renderPractice(currentChapter().practice)
-        if (hitKey != null) {
-          recordHit(hitKey)
-        }
-      }
+      TutorialVoice.speakAfterFocus(
+        this,
+        getString(R.string.mtut_returned_from_settings),
+        delayMs = 600L,
+      )
+    }
+    if (!inMapView && !inHandbookView) {
+      scheduleNudge()
     }
   }
 
   override fun onPause() {
     super.onPause()
-    detachGestureHooks()
+    handler.removeCallbacks(nudgeRunnable)
+    if (TutorialHooks.listener === hooks) TutorialHooks.listener = null
   }
 
   override fun onStop() {
     super.onStop()
-    handler.removeCallbacks(nudgeRunnable)
-    if (!returningFromExternalPractice) {
-      AssistantVoiceSpeaker.get(this).stop(AssistantVoiceSpeaker.OWNER_TUTORIAL)
+    if (!returningFromSettings && !returningFromLiveApp) {
+      TutorialVoice.stop(this)
     }
   }
 
   override fun onDestroy() {
     super.onDestroy()
+    activeInstance = false
     handler.removeCallbacksAndMessages(null)
-    detachGestureHooks()
+    mapping.onUnbind()
+    if (!returningFromLiveApp) {
+      LiveAppCoach.stop(this)
+    }
     SettingsTourController.stopTour(this)
-    AssistantVoiceSpeaker.get(this).stop(AssistantVoiceSpeaker.OWNER_TUTORIAL)
+    TutorialVoice.stop(this)
     soundPlayer.release()
     TalkBackService.getInstance()?.onTutorialClosed()
   }
 
-  private fun detachGestureHooks() {
-    if (TutorialHooks.listener === gestureHookListener) {
-      TutorialHooks.listener = null
-    }
-  }
-
   private fun currentChapter(): QuestChapter = MeridianQuestCatalog.chapters[chapterIndex]
 
-  private fun currentStep(): QuestStep? = currentChapter().steps.getOrNull(stepIndex)
+  private fun currentStep(): QuestStep? =
+    if (chapterDone) null else currentChapter().steps.getOrNull(stepIndex)
+
+  private fun resolve(resId: Int): String =
+    TutorialGestureFormatter.replacePlaceholders(this, getString(resId), mapping)
 
   private fun openChapter(index: Int) {
-    showingMap = false
     chapterIndex = index.coerceIn(0, MeridianQuestCatalog.chapters.lastIndex)
     stepIndex = 0
     stepHits.clear()
+    chapterDone = false
+    detailsExpanded = false
+    inMapView = false
+    inHandbookView = false
     scrollView.scrollTo(0, 0)
     val chapter = currentChapter()
-    if (lastRegion != null && lastRegion != chapter.region) {
-      soundPlayer.playRegionEnter()
-    }
-    lastRegion = chapter.region
     titleView.text = getString(chapter.titleRes)
     progressView.text =
       getString(
         R.string.mtut_progress_format,
         chapterIndex + 1,
         MeridianQuestCatalog.chapters.size,
-        getString(chapter.region.titleRes),
+        getString(chapter.tier.titleRes),
       )
+    whyView.visibility = View.VISIBLE
+    whyView.text = resolve(chapter.whyRes)
+    detailsToggle.visibility = View.VISIBLE
+    detailsToggle.setText(R.string.mtut_btn_details)
+    detailsView.visibility = View.GONE
+    detailsView.text = resolve(chapter.detailsRes)
+    stepView.visibility = View.VISIBLE
     val firstStep = currentStep()
-    val introText =
-      if (firstStep != null) {
-        "${resolveGestureText(chapter.introRes)} ${resolveGestureText(firstStep.promptRes)}"
+    val stepText = if (firstStep != null) resolve(firstStep.promptRes) else ""
+    stepView.text = stepText
+    prevButton.isEnabled = chapterIndex > 0
+    nextButton.setText(
+      if (chapterIndex >= MeridianQuestCatalog.chapters.lastIndex) {
+        R.string.mtut_btn_finish
       } else {
-        resolveGestureText(chapter.introRes)
+        R.string.mtut_btn_next
       }
-    instructionView.text = introText
-    renderPractice(chapter.practice)
-    speakGuide(introText, interrupt = true)
-    prefetchChapterAudio(chapterIndex)
+    )
+    renderPractice(chapter)
+    val spoken = listOf(whyView.text.toString(), stepText).filter { it.isNotBlank() }.joinToString(" ")
+    TutorialVoice.speakAfterFocus(this, spoken, delayMs = 700L)
+    prefetchChapter(chapter)
     scheduleNudge()
     titleView.post {
       titleView.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
     }
   }
 
-  private fun resolveGestureText(@StringRes resId: Int): String {
-    var text = getString(resId)
-    if (text.contains("{gesture_back}")) {
-      text = text.replace("{gesture_back}", gestureLabel(R.string.shortcut_value_back, R.string.mtut_gesture_fallback_back))
+  private fun prefetchChapter(chapter: QuestChapter) {
+    val lines = ArrayList<String>()
+    lines.add(resolve(chapter.whyRes))
+    lines.add(resolve(chapter.detailsRes))
+    for (s in chapter.steps) {
+      lines.add(resolve(s.promptRes))
+      lines.add(resolve(s.nudgeRes))
+      lines.add(resolve(s.successRes))
     }
-    if (text.contains("{gesture_read}")) {
-      text = text.replace("{gesture_read}", gestureLabel(R.string.shortcut_value_read_from_current, R.string.mtut_gesture_fallback_read))
-    }
-    if (text.contains("{gesture_menu}")) {
-      text = text.replace("{gesture_menu}", gestureLabel(R.string.shortcut_value_talkback_breakout, R.string.mtut_gesture_fallback_menu))
-    }
-    if (text.contains("{gesture_nav}")) {
-      text = text.replace("{gesture_nav}", gestureLabel(R.string.shortcut_value_select_next_setting, R.string.mtut_gesture_fallback_nav))
-    }
-    return text
+    lines.add(resolve(chapter.outroRes))
+    TutorialVoice.prefetch(this, lines)
   }
 
-  private fun gestureLabel(@StringRes actionKeyRes: Int, @StringRes fallbackRes: Int): String {
-    val mapped = gestureMapping.getGestureFromActionKey(getString(actionKeyRes))
-    return if (mapped.isNullOrBlank()) getString(fallbackRes) else mapped
-  }
+  private fun handleCommand(action: String): Boolean {
+    resetNudge()
+    val nextAction = getString(R.string.shortcut_value_next)
+    val prevAction = getString(R.string.shortcut_value_previous)
+    if (action == nextAction || action == prevAction) {
+      lastMoveGestureAt = SystemClock.uptimeMillis()
+      return false
+    }
+    val ch = currentChapter()
+    val st = currentStep() ?: return false
+    val backAction = getString(R.string.shortcut_value_back)
+    val pauseSpeech = getString(R.string.shortcut_value_pause_or_resume_feedback)
+    val voiceAction = getString(R.string.shortcut_value_voice_commands)
+    val menuAction = getString(R.string.shortcut_value_talkback_breakout)
+    val actNext = getString(R.string.shortcut_value_selected_setting_next_action)
+    val actPrev = getString(R.string.shortcut_value_selected_setting_previous_action)
+    val selNext = getString(R.string.shortcut_value_select_next_setting)
+    val selPrev = getString(R.string.shortcut_value_select_previous_setting)
+    val grpNext = getString(R.string.shortcut_value_select_next_group)
+    val grpPrev = getString(R.string.shortcut_value_select_previous_group)
 
-  private fun prefetchChapterAudio(index: Int) {
-    val chapter = MeridianQuestCatalog.chapters.getOrNull(index) ?: return
-    val texts = ArrayList<String>()
-    chapter.steps.forEachIndexed { idx, step ->
-      texts.add(resolveGestureText(step.nudgeRes))
-      val next = chapter.steps.getOrNull(idx + 1)
-      if (next != null) {
-        texts.add("${resolveGestureText(step.successRes)} ${resolveGestureText(next.promptRes)}")
-      } else {
-        texts.add("${resolveGestureText(step.successRes)} ${resolveGestureText(chapter.outroRes)}")
+    if (ch.practice == QuestPractice.CORE_TOUCH_SAFETY) {
+      if (st.id == "safe_back" && action == backAction) {
+        handler.post { recordHit("safe_back") }
+        return true
+      }
+      if (st.id == "safe_pause_speech" && action == pauseSpeech) {
+        handler.post { recordHit("safe_pause_speech") }
+        return true
       }
     }
-    AssistantVoiceSpeaker.get(this).prefetch(*texts.toTypedArray())
+    if (ch.practice == QuestPractice.CORE_UP_DOWN_UNIFIED) {
+      val isVerticalAct = action == actNext || action == actPrev
+      val isSelectorSwitch = action == selNext || action == selPrev || action == grpNext || action == grpPrev
+      if (st.id == "ctx_text" && lastFocusedCtx == "ctx_text" && (isVerticalAct || isSelectorSwitch)) {
+        handler.post { recordHit("ctx_text") }
+      } else if (st.id == "ctx_quick_tool" && (isVerticalAct || isSelectorSwitch)) {
+        handler.post { recordHit("ctx_quick_tool") }
+      }
+    }
+    if (ch.practice == QuestPractice.CORE_GROUPS_READING) {
+      if (st.id == "switch_heading_mode" && (isSelectorSwitch(action))) {
+        handler.postDelayed(
+          {
+            if (SelectorController.getCurrentSetting(this) == SelectorController.Setting.GRANULARITY_HEADINGS) {
+              recordHit("switch_heading_mode")
+            }
+          },
+          150L,
+        )
+      }
+      if (st.id == "jump_heading" && action == actNext &&
+        SelectorController.getCurrentSetting(this) == SelectorController.Setting.GRANULARITY_HEADINGS
+      ) {
+        handler.post { recordHit("jump_heading") }
+      }
+    }
+    if (ch.practice == QuestPractice.CORE_ASSISTANT_ECOSYSTEM) {
+      if (st.id == "try_voice_gesture" && action == voiceAction) {
+        handler.post { recordHit("try_voice_gesture") }
+        return true
+      }
+      if (st.id == "try_menu_gesture" && action == menuAction) {
+        handler.post { recordHit("try_menu_gesture") }
+        return true
+      }
+    }
+    return false
   }
 
-  private fun showChapterMap() {
-    showingMap = true
-    handler.removeCallbacks(nudgeRunnable)
-    scrollView.scrollTo(0, 0)
-    titleView.setText(R.string.mtut_map_title)
-    progressView.setText(R.string.mtut_map_subtitle)
-    instructionView.setText(R.string.mtut_map_hint)
-    practiceContainer.removeAllViews()
-    val doneSet = completedChapters()
-    var renderedRegion: QuestRegion? = null
-    MeridianQuestCatalog.chapters.forEachIndexed { idx, ch ->
-      if (ch.region != renderedRegion) {
-        renderedRegion = ch.region
-        addSectionHeading(getString(ch.region.titleRes))
-      }
-      val mark = if (ch.id in doneSet) getString(R.string.mtut_done_suffix) else ""
-      practiceContainer.addView(
-        createButton(label = "${idx + 1}. ${getString(ch.titleRes)}$mark") {
-          soundPlayer.playNavFocus(idx)
-          openChapter(idx)
-        }
+  private fun isSelectorSwitch(action: String): Boolean =
+    action == getString(R.string.shortcut_value_select_next_setting) ||
+      action == getString(R.string.shortcut_value_select_previous_setting) ||
+      action == getString(R.string.shortcut_value_select_next_group) ||
+      action == getString(R.string.shortcut_value_select_previous_group)
+
+  private fun recordHit(key: String) {
+    val ch = currentChapter()
+    val st = currentStep() ?: return
+    resetNudge()
+    if (key in stepHits) return
+    stepHits.add(key)
+    if (stepHits.size < st.requiredCount) {
+      soundPlayer.playProgress(stepHits.size)
+      TutorialVoice.speak(
+        this,
+        getString(R.string.mtut_step_progress, stepHits.size, st.requiredCount),
+        interrupt = true,
       )
-    }
-    speakGuide(getString(R.string.mtut_map_hint), interrupt = true)
-    titleView.post {
-      titleView.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
-    }
-  }
-
-  private fun repeatCurrentPrompt() {
-    if (showingMap) {
-      speakGuide(getString(R.string.mtut_map_hint), interrupt = true)
       return
     }
-    val step = currentStep()
-    val text = step?.let { resolveGestureText(it.promptRes) } ?: resolveGestureText(currentChapter().introRes)
-    speakGuide(text, interrupt = true)
-    scheduleNudge()
+    stepHits.clear()
+    soundPlayer.playStepDone()
+    val doneMsg = resolve(st.successRes)
+    if (stepIndex + 1 < ch.steps.size) {
+      stepIndex++
+      val nextText = resolve(ch.steps[stepIndex].promptRes)
+      stepView.text = nextText
+      TutorialVoice.speak(this, "$doneMsg $nextText", interrupt = true)
+      scheduleNudge()
+    } else {
+      chapterDone = true
+      markChapterDone(ch.id)
+      val outro = resolve(ch.outroRes)
+      stepView.text = "$doneMsg\n$outro"
+      TutorialVoice.speak(this, "$doneMsg $outro", interrupt = true)
+    }
   }
 
   private fun goNextChapter() {
-    handler.removeCallbacks(nudgeRunnable)
-    if (showingMap) {
-      openChapter(chapterIndex)
-      return
-    }
-    if (chapterIndex + 1 < MeridianQuestCatalog.chapters.size) {
-      soundPlayer.playChapterClear()
+    if (chapterIndex >= MeridianQuestCatalog.chapters.lastIndex) {
+      exitTutorial()
+    } else {
       openChapter(chapterIndex + 1)
-    } else {
-      soundPlayer.playGraduation()
-      markTutorialFinished()
-      speakGuide(getString(R.string.mtut_all_done), interrupt = true) { finish() }
     }
   }
 
-  private fun recordHit(hitKey: String) {
-    val step = currentStep() ?: return
-    if (!stepHits.add(hitKey)) return
-    scheduleNudge()
-    if (stepHits.size < step.requiredCount) {
-      soundPlayer.playProgress(stepHits.size - 1)
+  private fun repeatPrompt() {
+    resetNudge()
+    if (inMapView || inHandbookView) {
+      TutorialVoice.speak(this, titleView.text.toString(), interrupt = true)
       return
     }
-    handler.removeCallbacks(nudgeRunnable)
-    stepHits.clear()
-    val chapter = currentChapter()
-    if (stepIndex + 1 < chapter.steps.size) {
-      stepIndex++
-      soundPlayer.playStepDone()
-      val nextStep = chapter.steps[stepIndex]
-      val msg = "${resolveGestureText(step.successRes)} ${resolveGestureText(nextStep.promptRes)}"
-      instructionView.text = msg
-      speakGuide(msg, interrupt = true)
-      scheduleNudge()
-    } else {
-      markChapterDone(chapter.id)
-      val isLast = chapterIndex == MeridianQuestCatalog.chapters.lastIndex
-      if (isLast) {
-        soundPlayer.playGraduation()
-        markTutorialFinished()
+    val ch = currentChapter()
+    val st = currentStep()
+    val text =
+      if (st != null) {
+        "${resolve(ch.whyRes)} ${resolve(st.promptRes)}"
       } else {
-        soundPlayer.playChapterClear()
+        resolve(ch.outroRes)
       }
-      val doneMsg = "${resolveGestureText(step.successRes)} ${resolveGestureText(chapter.outroRes)}"
-      instructionView.text = doneMsg
-      speakGuide(doneMsg, interrupt = true) {
-        if (!isDestroyed && !showingMap) {
-          if (isLast) finish() else openChapter(chapterIndex + 1)
-        }
-      }
-    }
+    TutorialVoice.speak(this, text, interrupt = true)
+    scheduleNudge()
   }
 
-  private fun renderPractice(practice: QuestPractice) {
+  private fun speakHint() {
+    resetNudge()
+    val st = currentStep()
+    val text = if (st != null) resolve(st.nudgeRes) else resolve(currentChapter().outroRes)
+    TutorialVoice.speak(this, text, interrupt = true)
+    scheduleNudge()
+  }
+
+  private fun confirmExit() {
+    AlertDialog.Builder(this)
+      .setTitle(R.string.mtut_exit_confirm_title)
+      .setMessage(R.string.mtut_exit_confirm_body)
+      .setNegativeButton(R.string.mtut_btn_stay, null)
+      .setPositiveButton(R.string.mtut_btn_exit) { _, _ -> exitTutorial() }
+      .show()
+  }
+
+  private fun exitTutorial() {
+    handler.removeCallbacksAndMessages(null)
+    LiveAppCoach.stop(this)
+    SettingsTourController.stopTour(this)
+    TutorialVoice.stop(this)
+    soundPlayer.playExitSoft()
+    markFinished()
+    finish()
+  }
+
+  private fun renderPractice(chapter: QuestChapter) {
     practiceContainer.removeAllViews()
-    when (practice) {
-      QuestPractice.QS_TOUCH_EXPLORE -> renderQsTouchExplore()
-      QuestPractice.QS_SYSTEM_AND_READ -> renderQsSystemAndRead()
-      QuestPractice.QS_CONTROLS_AND_SLIDER -> renderQsControlsAndSlider()
-      QuestPractice.QS_MENU_AND_GRANULARITY -> renderQsMenuAndGranularity()
-      QuestPractice.QS_TYPING_BASICS -> renderQsTypingBasics()
-      QuestPractice.TOPIC_NAV_GROUPS -> renderTopicNavGroups()
-      QuestPractice.TOPIC_NAV_ADVANCED -> renderTopicNavAdvanced()
-      QuestPractice.TOPIC_INPUT_CONTROLS -> renderTopicInputControls()
-      QuestPractice.TOPIC_VOICE_SOUND -> renderTopicVoiceSound()
-      QuestPractice.TOPIC_TYPING_CLIPBOARD -> renderTopicTypingClipboard()
-      QuestPractice.TOPIC_NOTIFICATIONS -> renderTopicNotifications()
-      QuestPractice.TOPIC_CALLS -> renderTopicCalls()
-      QuestPractice.TOPIC_ASSISTANTS -> renderTopicAssistants()
-      QuestPractice.TOPIC_VISION_OCR_TRANSLATE -> renderTopicVisionOcrTranslate()
-      QuestPractice.TOPIC_APP_OPTIMIZATION -> renderTopicAppOptimization()
-      QuestPractice.TOPIC_MONITOR_AND_TOOLS -> renderTopicMonitorAndTools()
-      QuestPractice.TOPIC_REMOTE_CONTROL -> renderTopicRemoteControl()
-      QuestPractice.TOPIC_STORE_ECOSYSTEM -> renderTopicStoreEcosystem()
-      QuestPractice.TOPIC_BACKUP_SYNC_HELP -> renderTopicBackupSyncHelp()
+    when (chapter.practice) {
+      QuestPractice.CORE_TOUCH_SAFETY -> renderCoreTouchSafety()
+      QuestPractice.CORE_UP_DOWN_UNIFIED -> renderCoreUpDownUnified()
+      QuestPractice.CORE_GROUPS_READING -> renderCoreGroupsReading()
+      QuestPractice.CORE_TYPING_CALLS_NOTIF -> renderCoreTypingCallsNotif()
+      QuestPractice.CORE_ASSISTANT_ECOSYSTEM -> renderCoreAssistantEcosystem()
+      QuestPractice.DEEP_SMART_CONTEXT ->
+        renderDeepSettings(
+          chapter.id,
+          R.string.mtut_open_smart_context,
+          SmartContextGestureSettingsFragment::class.java.name,
+          MeridianQuestCatalog.smartContextCoach,
+        )
+      QuestPractice.DEEP_SELECTOR_GROUPS ->
+        renderDeepSettings(
+          chapter.id,
+          R.string.mtut_open_selector_groups,
+          SelectorGroupsFragment::class.java.name,
+          MeridianQuestCatalog.selectorGroupsCoach,
+        )
+      QuestPractice.DEEP_SELECTOR_MENU ->
+        renderDeepSettings(
+          chapter.id,
+          R.string.mtut_open_selector_menu,
+          SelectorMenuFragment::class.java.name,
+          MeridianQuestCatalog.selectorMenuCoach,
+        )
+      QuestPractice.DEEP_CLIPBOARD ->
+        renderDeepSimpleFragment(
+          chapter.id,
+          R.string.mtut_open_clipboard,
+          ClipboardHistoryFragment::class.java.name,
+          R.string.mtut_coach_clipboard,
+        )
+      QuestPractice.DEEP_INPUT_PROFILES -> renderDeepInputProfiles(chapter.id)
+      QuestPractice.DEEP_VOICE_SOUND -> renderDeepVoiceSound(chapter.id)
+      QuestPractice.DEEP_TYPING_INPUT -> renderDeepTyping(chapter.id)
+      QuestPractice.DEEP_NOTIFICATIONS -> renderDeepNotifications(chapter.id)
+      QuestPractice.DEEP_CALLS ->
+        renderDeepSettings(
+          chapter.id,
+          R.string.mtut_open_calls,
+          CallSettingsFragment::class.java.name,
+          MeridianQuestCatalog.callsCoach,
+        )
+      QuestPractice.DEEP_VISION_OCR -> renderDeepVision(chapter.id)
+      QuestPractice.DEEP_REAL_APPS -> renderDeepRealApps(chapter.id)
+      QuestPractice.DEEP_REMOTE_CONTROL ->
+        renderDeepSettings(
+          chapter.id,
+          R.string.mtut_open_remote,
+          RemoteControlFragment::class.java.name,
+          MeridianQuestCatalog.remoteControlCoach,
+        )
+      QuestPractice.DEEP_BACKUP_SYNC -> renderDeepBackupSync(chapter.id)
+      QuestPractice.DEEP_STORE_APPS -> renderDeepStoreApps(chapter.id)
     }
   }
 
-  private fun renderQsTouchExplore() {
+  private fun renderCoreTouchSafety() {
     val items =
       listOf(
         "clock" to R.string.mtut_item_clock,
@@ -558,682 +594,742 @@ class MeridianTutorialActivity : AppCompatActivity() {
         "keys" to R.string.mtut_item_keys,
         "phone" to R.string.mtut_item_phone,
       )
-    items.forEachIndexed { idx, (key, resId) ->
-      practiceContainer.addView(
-        createButton(textRes = resId) {
-          if (stepIndex == 0) {
-            soundPlayer.playNavFocus(idx)
-            recordHit(key)
-          } else if (key == "phone") {
-            soundPlayer.playActionPop()
-            recordHit("activate_phone")
-          } else {
-            soundPlayer.playSoftBoundary()
+    for ((id, labelRes) in items) {
+      val btn =
+        button(labelRes) {
+          if (currentStep()?.id == "activate_target" && id == "phone") {
+            recordHit("activate_target")
           }
         }
-      )
+      btn.accessibilityDelegate =
+        object : View.AccessibilityDelegate() {
+          override fun sendAccessibilityEvent(host: View, eventType: Int) {
+            super.sendAccessibilityEvent(host, eventType)
+            if (eventType == android.view.accessibility.AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED) {
+              resetNudge()
+              val bySwipe = SystemClock.uptimeMillis() - lastMoveGestureAt < 1200L
+              if (currentStep()?.id == "touch_explore" && !bySwipe) {
+                recordHit(id)
+              }
+            }
+          }
+        }
+      practiceContainer.addView(btn)
     }
-  }
-
-  private fun renderQsSystemAndRead() {
     practiceContainer.addView(
-      createButton(textRes = R.string.mtut_qs2_btn_back_test) {
-        if (stepIndex == 0) {
-          soundPlayer.playActionPop()
-          recordHit("back")
-        } else {
-          soundPlayer.playSoftBoundary()
-        }
+      button(R.string.mtut_btn_confirm_back_done) {
+        if (currentStep()?.id == "safe_back") recordHit("safe_back")
       }
     )
-    addInfoText(getString(R.string.mtut_qs2_sample_paragraph))
     practiceContainer.addView(
-      createButton(textRes = R.string.mtut_qs2_btn_read_test) {
-        if (stepIndex == 1) {
-          soundPlayer.playActionPop()
-          recordHit("read_all")
-        } else {
-          soundPlayer.playSoftBoundary()
-        }
+      button(R.string.mtut_btn_confirm_pause_done) {
+        if (currentStep()?.id == "safe_pause_speech") recordHit("safe_pause_speech")
       }
     )
   }
 
-  private fun renderQsControlsAndSlider() {
+  private fun renderCoreUpDownUnified() {
+    addContextCard(
+      tag = "ctx_text",
+      headingRes = R.string.mtut_ctx1_title,
+      bodyRes = R.string.mtut_ctx1_body,
+    )
+    val textDemo =
+      TextView(this).apply {
+        text = getString(R.string.mtut_ctx1_sample)
+        textSize = 15f
+        isFocusable = true
+        setPadding(dp(12), dp(10), dp(12), dp(10))
+        accessibilityDelegate = focusWatcher("ctx_text")
+      }
+    practiceContainer.addView(textDemo)
     practiceContainer.addView(
-      CheckBox(this).apply {
-        setText(R.string.mtut_qs3_switch_label)
-        ViewCompat.setStateDescription(this, getString(R.string.mtut_state_unchecked))
-        setOnCheckedChangeListener { buttonView, isChecked ->
-          ViewCompat.setStateDescription(
-            buttonView,
-            getString(if (isChecked) R.string.mtut_state_checked else R.string.mtut_state_unchecked),
-          )
-          soundPlayer.playSwitch(isChecked)
-          if (stepIndex == 0) recordHit("toggle_switch")
-        }
+      button(R.string.mtut_ctx1_done_btn) {
+        if (currentStep()?.id == "ctx_text") recordHit("ctx_text")
       }
     )
-    practiceContainer.addView(
-      createButton(textRes = R.string.mtut_qs3_long_press_label).apply {
-        setOnLongClickListener {
-          if (stepIndex == 1) {
-            soundPlayer.playLongPressBell()
-            recordHit("long_press")
-            true
-          } else {
-            soundPlayer.playSoftBoundary()
-            false
-          }
-        }
-      }
+
+    addContextCard(
+      tag = "ctx_slider",
+      headingRes = R.string.mtut_ctx2_title,
+      bodyRes = R.string.mtut_ctx2_body,
     )
-    practiceContainer.addView(
+    val slider =
       SeekBar(this).apply {
         max = 100
         progress = 50
-        contentDescription = getString(R.string.mtut_qs3_slider_label)
+        contentDescription = getString(R.string.mtut_ctx2_slider_label)
         setOnSeekBarChangeListener(
           object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
-              if (fromUser) {
-                soundPlayer.playSliderTick(value, bar?.max ?: 100)
-                if (stepIndex == 2) recordHit("adjust_slider")
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+              if (fromUser && currentStep()?.id == "ctx_slider") {
+                recordHit("ctx_slider")
               }
             }
-            override fun onStartTrackingTouch(bar: SeekBar?) {}
-            override fun onStopTrackingTouch(bar: SeekBar?) {}
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
           }
         )
       }
-    )
-  }
+    practiceContainer.addView(slider)
 
-  private fun renderQsMenuAndGranularity() {
+    addContextCard(
+      tag = "ctx_card_action",
+      headingRes = R.string.mtut_ctx3_title,
+      bodyRes = R.string.mtut_ctx3_body,
+    )
+    val msgCard =
+      TextView(this).apply {
+        text = getString(R.string.mtut_ctx3_sample)
+        textSize = 15f
+        isFocusable = true
+        isClickable = false
+        setPadding(dp(12), dp(12), dp(12), dp(12))
+      }
+    ViewCompat.addAccessibilityAction(msgCard, getString(R.string.mtut_action_reply)) { _, _ ->
+      if (currentStep()?.id == "ctx_card_action") recordHit("ctx_card_action")
+      true
+    }
+    ViewCompat.addAccessibilityAction(msgCard, getString(R.string.mtut_action_pin)) { _, _ ->
+      if (currentStep()?.id == "ctx_card_action") recordHit("ctx_card_action")
+      true
+    }
+    ViewCompat.addAccessibilityAction(msgCard, getString(R.string.mtut_action_copy)) { _, _ ->
+      if (currentStep()?.id == "ctx_card_action") recordHit("ctx_card_action")
+      true
+    }
+    practiceContainer.addView(msgCard)
+
+    addContextCard(
+      tag = "ctx_smart_call",
+      headingRes = R.string.mtut_ctx4_title,
+      bodyRes = R.string.mtut_ctx4_body,
+    )
+    val callCard =
+      TextView(this).apply {
+        text = getString(R.string.mtut_ctx4_sample)
+        textSize = 15f
+        isFocusable = true
+        isClickable = false
+        setPadding(dp(12), dp(12), dp(12), dp(12))
+      }
+    ViewCompat.addAccessibilityAction(callCard, getString(R.string.mtut_action_answer)) { _, _ ->
+      if (currentStep()?.id == "ctx_smart_call") recordHit("ctx_smart_call")
+      true
+    }
+    ViewCompat.addAccessibilityAction(callCard, getString(R.string.mtut_action_decline)) { _, _ ->
+      if (currentStep()?.id == "ctx_smart_call") recordHit("ctx_smart_call")
+      true
+    }
+    practiceContainer.addView(callCard)
+
+    addContextCard(
+      tag = "ctx_quick_tool",
+      headingRes = R.string.mtut_ctx5_title,
+      bodyRes = R.string.mtut_ctx5_body,
+    )
     practiceContainer.addView(
-      createButton(textRes = R.string.mtut_qs4_btn_menu_test) {
-        if (stepIndex == 0) {
-          soundPlayer.playActionPop()
-          recordHit("menu_gesture")
-        } else {
-          soundPlayer.playSoftBoundary()
-        }
+      button(R.string.mtut_ctx5_done_btn) {
+        if (currentStep()?.id == "ctx_quick_tool") recordHit("ctx_quick_tool")
       }
     )
-    listOf(R.string.mtut_qs4_heading_1 to "h1", R.string.mtut_qs4_heading_2 to "h2").forEachIndexed {
-      idx,
-      (resId, key) ->
-      practiceContainer.addView(
-        createButton(textRes = resId) {
-          soundPlayer.playNavFocus(idx)
-          if (stepIndex == 1) recordHit(key)
-        }.apply {
-          ViewCompat.setAccessibilityHeading(this, true)
-        }
-      )
-    }
   }
 
-  private fun renderQsTypingBasics() {
-    practiceContainer.addView(
-      EditText(this).apply {
-        hint = getString(R.string.mtut_qs5_typing_hint)
-        addTextChangedListener(
-          object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {
-              if (!s.isNullOrBlank()) {
-                soundPlayer.playKeyTap()
-                recordHit("type_text")
+  private fun addContextCard(tag: String, headingRes: Int, bodyRes: Int) {
+    val head =
+      TextView(this).apply {
+        text = getString(headingRes)
+        textSize = 16f
+        setPadding(0, dp(10), 0, dp(2))
+        ViewCompat.setAccessibilityHeading(this, true)
+        accessibilityDelegate = focusWatcher(tag)
+      }
+    val body =
+      TextView(this).apply {
+        text = resolve(bodyRes)
+        textSize = 14f
+        setPadding(0, 0, 0, dp(4))
+      }
+    practiceContainer.addView(head)
+    practiceContainer.addView(body)
+  }
+
+  private fun focusWatcher(tag: String): View.AccessibilityDelegate =
+    object : View.AccessibilityDelegate() {
+      override fun sendAccessibilityEvent(host: View, eventType: Int) {
+        super.sendAccessibilityEvent(host, eventType)
+        if (eventType == android.view.accessibility.AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED) {
+          lastFocusedCtx = tag
+          resetNudge()
+        }
+      }
+    }
+
+  private fun renderCoreGroupsReading() {
+    val heading1 =
+      TextView(this).apply {
+        text = getString(R.string.mtut_c3_h1)
+        textSize = 17f
+        ViewCompat.setAccessibilityHeading(this, true)
+      }
+    val para1 = TextView(this).apply { text = getString(R.string.mtut_c3_p1); textSize = 15f }
+    val heading2 =
+      TextView(this).apply {
+        text = getString(R.string.mtut_c3_h2)
+        textSize = 17f
+        ViewCompat.setAccessibilityHeading(this, true)
+        accessibilityDelegate =
+          object : View.AccessibilityDelegate() {
+            override fun sendAccessibilityEvent(host: View, eventType: Int) {
+              super.sendAccessibilityEvent(host, eventType)
+              if (eventType == android.view.accessibility.AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED) {
+                resetNudge()
+                if (currentStep()?.id == "jump_heading" &&
+                  SelectorController.getCurrentSetting(this@MeridianTutorialActivity) ==
+                  SelectorController.Setting.GRANULARITY_HEADINGS
+                ) {
+                  recordHit("jump_heading")
+                }
               }
             }
-            override fun afterTextChanged(s: Editable?) {}
+          }
+      }
+    val para2 = TextView(this).apply { text = getString(R.string.mtut_c3_p2); textSize = 15f }
+    practiceContainer.addView(heading1)
+    practiceContainer.addView(para1)
+    practiceContainer.addView(heading2)
+    practiceContainer.addView(para2)
+
+    val listLabel =
+      TextView(this).apply {
+        text = getString(R.string.mtut_c3_list_label)
+        textSize = 15f
+        setPadding(0, dp(10), 0, dp(4))
+      }
+    practiceContainer.addView(listLabel)
+    val rows = (1..12).map { getString(R.string.mtut_c3_list_item, it) }
+    val recycler =
+      RecyclerView(this).apply {
+        layoutManager = LinearLayoutManager(this@MeridianTutorialActivity)
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(180))
+        adapter = SimpleTextAdapter(rows)
+        addOnScrollListener(
+          object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
+              if (dy != 0 && currentStep()?.id == "scroll_list") {
+                recordHit("scroll_list")
+              }
+            }
           }
         )
       }
-    )
+    practiceContainer.addView(recycler)
   }
 
-  private fun renderTopicNavGroups() {
-    addSettingsLaunchButton(
-      R.string.mtut_t1_open_groups,
-      SelectorGroupsFragment::class.java.name,
-      R.string.mtut_t1_coach_groups,
-      "nav_groups",
-    )
-    addSettingsLaunchButton(
-      R.string.mtut_t1_open_selector,
-      SelectorMenuFragment::class.java.name,
-      R.string.mtut_t1_coach_selector,
-      "nav_selector",
-    )
-  }
-
-  private fun renderTopicNavAdvanced() {
-    addSettingsLaunchButton(
-      R.string.mtut_t2_open_smart_context,
-      SmartContextGestureSettingsFragment::class.java.name,
-      R.string.mtut_t2_coach_smart_context,
-      "nav_smart",
-    )
-    addSettingsLaunchButton(
-      R.string.mtut_t2_open_direct_touch,
-      DirectTouchFragment::class.java.name,
-      R.string.mtut_t2_coach_direct_touch,
-      "nav_direct",
-    )
-    addSettingsLaunchButton(
-      R.string.mtut_t2_open_touch_activation,
-      TouchActivationFragment::class.java.name,
-      R.string.mtut_t2_coach_touch_activation,
-      "nav_touch",
-    )
-    addSettingsLaunchButton(
-      R.string.mtut_t2_open_navigation_all,
-      NavigationGroupFragment::class.java.name,
-      R.string.mtut_t2_coach_navigation_all,
-      "nav_all",
-    )
-  }
-
-  private fun renderTopicInputControls() {
-    addSettingsLaunchButton(
-      R.string.mtut_t3_open_input,
-      InputSettingsFragment::class.java.name,
-      R.string.mtut_t3_coach_input,
-      "input_main",
-    )
-    addSettingsLaunchButton(
-      R.string.mtut_t3_open_commands,
-      CommandsFragment::class.java.name,
-      R.string.mtut_t3_coach_commands,
-      "input_commands",
-    )
-    addSettingsLaunchButton(
-      R.string.mtut_t3_open_profiles,
-      GestureProfilesFragment::class.java.name,
-      R.string.mtut_t3_coach_profiles,
-      "input_profiles",
-    )
-    addSettingsLaunchButton(
-      R.string.mtut_t3_open_app_gestures,
-      AppGesturesFragment::class.java.name,
-      R.string.mtut_t3_coach_app_gestures,
-      "input_app_gestures",
-    )
-    addSettingsLaunchButton(
-      R.string.mtut_t3_open_floating_keys,
-      FloatingKeysSettingsFragment::class.java.name,
-      R.string.mtut_t3_coach_floating_keys,
-      "input_floating",
-    )
-  }
-
-  private fun renderTopicVoiceSound() {
-    addSettingsLaunchButton(
-      R.string.mtut_t4_open_voice,
-      TextToSpeechSettingsFragment::class.java.name,
-      R.string.mtut_t4_coach_voice,
-      "voice_tts",
-    )
-    addSettingsLaunchButton(
-      R.string.mtut_t4_open_reading,
-      SpeechGroupFragment::class.java.name,
-      R.string.mtut_t4_coach_reading,
-      "voice_reading",
-    )
-    addSettingsLaunchButton(
-      R.string.mtut_t4_open_sound,
-      SoundAndVibrationFragment::class.java.name,
-      R.string.mtut_t4_coach_sound,
-      "voice_sound",
-    )
-  }
-
-  private fun renderTopicTypingClipboard() {
-    val vnInstalled = KeyboardModule.VIETNAMESE.isInstalled(this)
-    val brailleInstalled = KeyboardModule.BRAILLE.isInstalled(this)
-    val dictationInstalled = PluginManager.isInstalled(this, "offline_dictation")
-
-    addModuleStatusButton(
-      getString(R.string.mtut_t5_vn_keyboard),
-      vnInstalled,
-      onReady = {
-        openSettingsScreen(
-          TypingGroupFragment::class.java.name,
-          getString(R.string.mtut_t5_coach_typing),
-          "typing_vn",
-        )
-      },
-      onMissing = {
-        openStoreWithCoach(getString(R.string.mtut_need_install_module, getString(R.string.mtut_t5_vn_keyboard)))
-      },
-    )
-    addModuleStatusButton(
-      getString(R.string.mtut_t5_braille_keyboard),
-      brailleInstalled,
-      onReady = {
-        openSettingsScreen(
-          TypingGroupFragment::class.java.name,
-          getString(R.string.mtut_t5_coach_braille),
-          "typing_braille",
-        )
-      },
-      onMissing = {
-        openStoreWithCoach(getString(R.string.mtut_need_install_module, getString(R.string.mtut_t5_braille_keyboard)))
-      },
-    )
-    addModuleStatusButton(
-      getString(R.string.mtut_t5_offline_dictation),
-      dictationInstalled,
-      onReady = {
-        openSettingsScreen(
-          DictationFragment::class.java.name,
-          getString(R.string.mtut_t5_coach_dictation),
-          "typing_dictation",
-        )
-      },
-      onMissing = {
-        openStoreWithCoach(getString(R.string.mtut_need_install_module, getString(R.string.mtut_t5_offline_dictation)))
-      },
-    )
-    addSettingsLaunchButton(
-      R.string.mtut_t5_open_clipboard,
-      ClipboardHistoryFragment::class.java.name,
-      R.string.mtut_t5_coach_clipboard,
-      "typing_clipboard",
-    )
-  }
-
-  private fun renderTopicNotifications() {
-    val hasAccess =
-      NotificationManagerCompat.getEnabledListenerPackages(this).contains(packageName)
-    if (!hasAccess) {
-      addInfoText(getString(R.string.mtut_t6_missing_permission))
-      practiceContainer.addView(
-        createButton(textRes = R.string.mtut_t6_open_permission) {
-          soundPlayer.playSettingsEnter()
-          returningFromExternalPractice = true
-          pendingReturnHitKey = null
-          SettingsTourController.startGuidedCoach(this, getString(R.string.mtut_t6_coach_permission))
-          runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
-        }
-      )
-      return
-    }
-    addInfoText(getString(R.string.mtut_t6_permission_ready))
-    addSettingsLaunchButton(
-      R.string.mtut_t6_open_notifications,
-      NotificationsFragment::class.java.name,
-      R.string.mtut_t6_coach_notifications,
-      "notifications_done",
-    )
-  }
-
-  private fun renderTopicCalls() {
-    addSettingsLaunchButton(
-      R.string.mtut_t7_open_calls,
-      CallSettingsFragment::class.java.name,
-      R.string.mtut_t7_coach_calls,
-      "calls_done",
-    )
-  }
-
-  private fun renderTopicAssistants() {
-    addSettingsLaunchButton(
-      R.string.mtut_t8_open_online,
-      LiveScreenControlFragment::class.java.name,
-      R.string.mtut_t8_coach_online,
-      "assistant_online",
-    )
-    val offlineInstalled = PluginManager.isInstalled(this, "meridian_assistant")
-    addModuleStatusButton(
-      getString(R.string.mtut_t8_offline_name),
-      offlineInstalled,
-      onReady = {
-        openSettingsScreen(
-          TaskAssistantFragment::class.java.name,
-          getString(R.string.mtut_t8_coach_offline),
-          "assistant_offline",
-        )
-      },
-      onMissing = {
-        openStoreWithCoach(getString(R.string.mtut_need_install_module, getString(R.string.mtut_t8_offline_name)))
-      },
-    )
-    addSettingsLaunchButton(
-      R.string.mtut_t8_open_all_assistants,
-      AssistantsGroupFragment::class.java.name,
-      R.string.mtut_t8_coach_all,
-      "assistant_all",
-    )
-  }
-
-  private fun renderTopicVisionOcrTranslate() {
-    val installed =
-      MeridianQuestCatalog.visionFeatureModules.filter { PluginManager.isInstalled(this, it.pluginId) }
-    val missing =
-      MeridianQuestCatalog.visionFeatureModules.filterNot { PluginManager.isInstalled(this, it.pluginId) }
-    addInfoText(
-      getString(
-        R.string.mtut_t9_module_summary,
-        installed.size,
-        MeridianQuestCatalog.visionFeatureModules.size,
-      )
-    )
-    if (missing.isNotEmpty()) {
-      practiceContainer.addView(
-        createButton(textRes = R.string.mtut_t9_open_store_missing) {
-          openStoreWithCoach(getString(R.string.mtut_t9_coach_store))
-        }
-      )
-    }
-    addSettingsLaunchButton(
-      R.string.mtut_t9_open_screen_info,
-      ScreenInfoGroupFragment::class.java.name,
-      R.string.mtut_t9_coach_screen_info,
-      "vision_screen_info",
-    )
-    addSettingsLaunchButton(
-      R.string.mtut_t9_open_auto_desc,
-      AutomaticDescriptionsFragment::class.java.name,
-      R.string.mtut_t9_coach_auto_desc,
-      "vision_auto_desc",
-    )
-    addSettingsLaunchButton(
-      R.string.mtut_t9_open_subtitles,
-      SubtitleSettingsFragment::class.java.name,
-      R.string.mtut_t9_coach_subtitles,
-      "vision_subtitles",
-    )
-    addSettingsLaunchButton(
-      R.string.mtut_t9_open_translation,
-      TranslationFragment::class.java.name,
-      R.string.mtut_t9_coach_translation,
-      "vision_translation",
-    )
-  }
-
-  private fun renderTopicAppOptimization() {
-    MeridianQuestCatalog.realAppTargets.forEach { target ->
-      val appName = getString(target.appNameRes)
-      val launchIntent = findAppLaunchIntent(target.packageNames)
-      val packInstalled = PluginManager.isInstalled(this, target.pluginId)
-      val statusLabel =
-        when {
-          launchIntent == null -> getString(R.string.mtut_app_status_not_installed, appName)
-          !packInstalled -> getString(R.string.mtut_app_status_need_pack, appName)
-          else -> getString(R.string.mtut_app_status_ready, appName)
-        }
-      practiceContainer.addView(
-        createButton(label = statusLabel) {
-          when {
-            launchIntent == null -> {
-              soundPlayer.playSoftBoundary()
-              speakGuide(getString(R.string.mtut_app_missing_msg, appName), interrupt = true)
-            }
-            !packInstalled -> {
-              soundPlayer.playSettingsEnter()
-              openStoreWithCoach(getString(R.string.mtut_app_need_pack_msg, appName))
-            }
-            else -> {
-              soundPlayer.playSettingsEnter()
-              returningFromExternalPractice = true
-              pendingReturnHitKey = "app_${target.id}"
-              SettingsTourController.startGuidedCoach(this, getString(target.coachRes))
-              runCatching { startActivity(launchIntent) }
-            }
-          }
-        }
-      )
-    }
-    addSectionHeading(getString(R.string.mtut_t10_other_apps_heading))
-    addInfoText(getString(R.string.mtut_t10_other_apps_list))
+  private fun renderCoreTypingCallsNotif() {
+    val edit =
+      KeyboardSafeEditText(this).apply {
+        hint = getString(R.string.mtut_c4_input_hint)
+        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        isSingleLine = true
+      }
+    practiceContainer.addView(edit)
     practiceContainer.addView(
-      createButton(textRes = R.string.mtut_open_store_btn) {
-        openStoreWithCoach(getString(R.string.mtut_t10_coach_store))
+      button(R.string.mtut_c4_send_btn) {
+        val text = edit.text?.toString()?.trim().orEmpty()
+        if (text.length < 2) {
+          TutorialVoice.speak(this, getString(R.string.mtut_c4_need_more_text), interrupt = true)
+          return@button
+        }
+        if (currentStep()?.id == "type_and_send") recordHit("type_and_send")
       }
     )
-  }
-
-  private fun renderTopicMonitorAndTools() {
-    addSettingsLaunchButton(
-      R.string.mtut_t11_open_monitor,
-      FullScreenMonitorSettingsFragment::class.java.name,
-      R.string.mtut_t11_coach_monitor,
-      "monitor_done",
-    )
-    addSettingsLaunchButton(
-      R.string.mtut_t11_open_tools,
-      ToolsGroupFragment::class.java.name,
-      R.string.mtut_t11_coach_tools,
-      "tools_done",
-    )
-  }
-
-  private fun renderTopicRemoteControl() {
-    addSettingsLaunchButton(
-      R.string.mtut_t12_open_remote,
-      RemoteControlFragment::class.java.name,
-      R.string.mtut_t12_coach_remote,
-      "remote_done",
-    )
-    addSettingsLaunchButton(
-      R.string.mtut_t12_open_clipboard,
-      ClipboardHistoryFragment::class.java.name,
-      R.string.mtut_t12_coach_clipboard,
-      "remote_clipboard",
-    )
-  }
-
-  private fun renderTopicStoreEcosystem() {
-    val installedApps =
-      MeridianQuestCatalog.storeCompanionApps.filter { PluginManager.isInstalled(this, it.pluginId) }
-    addInfoText(
-      getString(
-        R.string.mtut_t13_store_summary,
-        installedApps.size,
-        MeridianQuestCatalog.storeCompanionApps.size,
-      )
-    )
-    practiceContainer.addView(
-      createButton(textRes = R.string.mtut_open_store_btn) {
-        openStoreWithCoach(getString(R.string.mtut_t13_coach_store), hitKey = "store_opened")
-      }
-    )
-    installedApps.forEach { app ->
-      val appName = getString(app.nameRes)
-      practiceContainer.addView(
-        createButton(label = getString(R.string.mtut_t13_launch_installed, appName)) {
-          soundPlayer.playSettingsEnter()
-          returningFromExternalPractice = true
-          pendingReturnHitKey = "store_app_${app.pluginId}"
-          SettingsTourController.startGuidedCoach(
-            this,
-            getString(R.string.mtut_t13_coach_launch_app, appName),
-          )
-          runCatching { startActivity(PluginManager.launcherIntent(this, app.pluginId)) }
-        }
-      )
-    }
-  }
-
-  private fun renderTopicBackupSyncHelp() {
-    addSettingsLaunchButton(
-      R.string.mtut_t14_open_backup,
-      BackupResetFragment::class.java.name,
-      R.string.mtut_t14_coach_backup,
-      "backup_done",
-    )
-    addSettingsLaunchButton(
-      R.string.mtut_t14_open_sync,
-      DataSyncFragment::class.java.name,
-      R.string.mtut_t14_coach_sync,
-      "sync_done",
-    )
-    addSettingsLaunchButton(
-      R.string.mtut_t14_open_profiles,
-      SettingsProfilesFragment::class.java.name,
-      R.string.mtut_t14_coach_profiles,
-      "profiles_done",
-    )
-    addSettingsLaunchButton(
-      R.string.mtut_t14_open_updates,
-      UpdatesFragment::class.java.name,
-      R.string.mtut_t14_coach_updates,
-      "updates_done",
-    )
-    addSettingsLaunchButton(
-      R.string.mtut_t14_open_help_center,
-      HelpCenterGroupFragment::class.java.name,
-      R.string.mtut_t14_coach_help_center,
-      "help_center_done",
-    )
-    addSettingsLaunchButton(
-      R.string.mtut_t14_open_advanced,
-      AdvancedGroupFragment::class.java.name,
-      R.string.mtut_t14_coach_advanced,
-      "advanced_done",
-    )
-    practiceContainer.addView(
-      createButton(textRes = R.string.mtut_t14_open_live_settings) {
-        soundPlayer.playSettingsEnter()
-        returningFromExternalPractice = true
-        pendingReturnHitKey = "settings_tour_done"
-        SettingsTourController.startTour(this)
-        startActivity(Intent(this, TalkBackPreferencesActivity::class.java))
-      }
-    )
-  }
-
-  private fun addSettingsLaunchButton(
-    @StringRes labelRes: Int,
-    fragmentClassName: String,
-    @StringRes coachRes: Int,
-    hitKey: String,
-  ) {
-    practiceContainer.addView(
-      createButton(textRes = labelRes) {
-        openSettingsScreen(fragmentClassName, getString(coachRes), hitKey)
-      }
-    )
-  }
-
-  private fun addModuleStatusButton(
-    moduleName: String,
-    installed: Boolean,
-    onReady: () -> Unit,
-    onMissing: () -> Unit,
-  ) {
-    val label =
-      if (installed) {
-        getString(R.string.mtut_module_status_ready, moduleName)
+    var callAnswered = false
+    val callBtn = button(R.string.mtut_c4_answer_btn) {}
+    callBtn.setOnClickListener {
+      if (!callAnswered) {
+        callAnswered = true
+        callBtn.setText(R.string.mtut_c4_end_call_btn)
+        TutorialVoice.speak(this, getString(R.string.mtut_c4_call_active_spoken), interrupt = true)
       } else {
-        getString(R.string.mtut_module_status_missing, moduleName)
+        if (currentStep()?.id == "answer_end_call") recordHit("answer_end_call")
       }
+    }
+    practiceContainer.addView(callBtn)
     practiceContainer.addView(
-      createButton(label = label) {
-        if (installed) onReady() else onMissing()
+      button(R.string.mtut_c4_notif_btn) {
+        TutorialVoice.speak(this, getString(R.string.mtut_c4_notif_sample), interrupt = true)
+        if (currentStep()?.id == "review_notif") recordHit("review_notif")
       }
     )
   }
 
-  private fun openSettingsScreen(fragmentClassName: String, coachText: String, hitKey: String) {
-    soundPlayer.playSettingsEnter()
-    returningFromExternalPractice = true
-    pendingReturnHitKey = hitKey
-    SettingsTourController.startGuidedCoach(this, coachText)
-    val intent =
-      Intent(this, TalkBackPreferencesActivity.TalkBackSubSettings::class.java).apply {
-        putExtra(TalkBackPreferencesActivity.FRAGMENT_NAME, fragmentClassName)
+  private fun renderCoreAssistantEcosystem() {
+    practiceContainer.addView(
+      button(R.string.mtut_c5_open_setup) {
+        openSettingsScreen(InitialSetupFragment::class.java.name, R.string.mtut_coach_setup)
       }
-    runCatching { startActivity(intent) }
+    )
+    practiceContainer.addView(
+      button(R.string.mtut_btn_free_practice) {
+        startActivity(TutorialActivity.intent(this, TutorialLessons.PRACTICE_LESSON))
+      }
+    )
+    practiceContainer.addView(
+      button(R.string.mtut_btn_handbook) { showGestureHandbook() }
+    )
+    practiceContainer.addView(
+      button(R.string.mtut_btn_confirm_step) {
+        val st = currentStep() ?: return@button
+        recordHit(st.id)
+      }
+    )
   }
 
-  private fun openStoreWithCoach(coachText: String, hitKey: String? = null) {
-    soundPlayer.playSettingsEnter()
-    returningFromExternalPractice = true
-    pendingReturnHitKey = hitKey
-    SettingsTourController.startGuidedCoach(this, coachText)
-    val intent =
-      Intent(this, TalkBackPreferencesActivity.TalkBackSubSettings::class.java).apply {
-        putExtra(TalkBackPreferencesActivity.FRAGMENT_NAME, KeyboardStoreFragment::class.java.name)
+  private fun renderDeepSettings(
+    chapterId: String,
+    btnRes: Int,
+    fragmentClass: String,
+    profile: SettingsCoachProfile,
+  ) {
+    practiceContainer.addView(
+      button(btnRes) {
+        returningFromSettings = true
+        SettingsTourController.startFeatureCoach(this, profile)
+        startActivity(
+          Intent(this, TalkBackPreferencesActivity.TalkBackSubSettings::class.java)
+            .putExtra(PreferencesActivity.FRAGMENT_NAME, fragmentClass)
+        )
       }
-    runCatching { startActivity(intent) }
+    )
+    addMarkTopicDoneButton(chapterId)
   }
 
-  private fun findAppLaunchIntent(packageNames: List<String>): Intent? {
-    for (pkg in packageNames) {
-      val launch = packageManager.getLaunchIntentForPackage(pkg)
-      if (launch != null) {
-        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        return launch
-      }
-    }
-    return null
+  private fun renderDeepSimpleFragment(
+    chapterId: String,
+    btnRes: Int,
+    fragmentClass: String,
+    coachRes: Int,
+  ) {
+    practiceContainer.addView(
+      button(btnRes) { openSettingsScreen(fragmentClass, coachRes) }
+    )
+    addMarkTopicDoneButton(chapterId)
   }
 
-  private fun speakGuide(text: String, interrupt: Boolean, onDone: (() -> Unit)? = null) {
-    val handled =
-      AssistantVoiceSpeaker.get(this).speak(
-        ownerToken = AssistantVoiceSpeaker.OWNER_TUTORIAL,
-        text = text,
-        interrupt = interrupt,
-        onDone = onDone?.let { cb -> { if (!isDestroyed) cb() } },
+  private fun renderDeepInputProfiles(chapterId: String) {
+    practiceContainer.addView(
+      button(R.string.mtut_open_gesture_profiles) {
+        openSettingsScreen(GestureProfilesFragment::class.java.name, R.string.mtut_coach_profiles)
+      }
+    )
+    practiceContainer.addView(
+      button(R.string.mtut_open_app_gestures) {
+        openSettingsScreen(AppGesturesFragment::class.java.name, R.string.mtut_coach_app_gestures)
+      }
+    )
+    addMarkTopicDoneButton(chapterId)
+  }
+
+  private fun renderDeepVoiceSound(chapterId: String) {
+    practiceContainer.addView(
+      button(R.string.mtut_open_tts) {
+        openSettingsScreen(TextToSpeechSettingsFragment::class.java.name, R.string.mtut_coach_tts)
+      }
+    )
+    practiceContainer.addView(
+      button(R.string.mtut_open_sound) {
+        openSettingsScreen(SoundAndVibrationFragment::class.java.name, R.string.mtut_coach_sound)
+      }
+    )
+    addMarkTopicDoneButton(chapterId)
+  }
+
+  private fun renderDeepTyping(chapterId: String) {
+    val viOk = KeyboardModule.VIETNAMESE.isInstalled(this)
+    val brOk = KeyboardModule.BRAILLE.isInstalled(this)
+    val dicOk = PluginManager.isInstalled(this, "offline_dictation")
+    val status =
+      TextView(this).apply {
+        text =
+          getString(
+            R.string.mtut_typing_status,
+            statusLabel(viOk),
+            statusLabel(brOk),
+            statusLabel(dicOk),
+          )
+        textSize = 14f
+      }
+    practiceContainer.addView(status)
+    practiceContainer.addView(
+      button(R.string.mtut_open_dictation) {
+        openSettingsScreen(DictationFragment::class.java.name, R.string.mtut_coach_dictation)
+      }
+    )
+    practiceContainer.addView(
+      button(R.string.mtut_open_typing) {
+        openSettingsScreen(TypingGroupFragment::class.java.name, R.string.mtut_coach_typing)
+      }
+    )
+    if (!viOk || !brOk || !dicOk) {
+      practiceContainer.addView(
+        button(R.string.mtut_open_store) {
+          openSettingsScreen(KeyboardStoreFragment::class.java.name, R.string.mtut_coach_store)
+        }
       )
-    if (handled) return
-    val service = TalkBackService.getInstance()
-    if (service != null) {
-      val mode =
-        if (interrupt) SpeechController.QUEUE_MODE_INTERRUPT else SpeechController.QUEUE_MODE_QUEUE
-      val options = SpeechController.SpeakOptions.create().setQueueMode(mode)
-      if (onDone != null) {
-        options.setCompletedAction { handler.post { if (!isDestroyed) onDone() } }
-      }
-      service.speechController.speak(text, Performance.EVENT_ID_UNTRACKED, options)
-    } else {
-      @Suppress("DEPRECATION") window.decorView.announceForAccessibility(text)
-      if (onDone != null) handler.postDelayed(onDone, 1200L)
     }
+    addMarkTopicDoneButton(chapterId)
   }
+
+  private fun renderDeepNotifications(chapterId: String) {
+    val enabled =
+      NotificationManagerCompat.getEnabledListenerPackages(this).contains(packageName)
+    practiceContainer.addView(
+      TextView(this).apply {
+        text = getString(if (enabled) R.string.mtut_notif_perm_ok else R.string.mtut_notif_perm_missing)
+        textSize = 14f
+      }
+    )
+    if (!enabled) {
+      practiceContainer.addView(
+        button(R.string.mtut_open_notif_perm) {
+          returningFromSettings = true
+          SettingsTourController.startGuidedCoach(this, getString(R.string.mtut_coach_notif_perm))
+          runCatching {
+            startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
+          }
+        }
+      )
+    }
+    practiceContainer.addView(
+      button(R.string.mtut_open_notifications) {
+        returningFromSettings = true
+        SettingsTourController.startFeatureCoach(this, MeridianQuestCatalog.notificationsCoach)
+        startActivity(
+          Intent(this, TalkBackPreferencesActivity.TalkBackSubSettings::class.java)
+            .putExtra(PreferencesActivity.FRAGMENT_NAME, NotificationsFragment::class.java.name)
+        )
+      }
+    )
+    addMarkTopicDoneButton(chapterId)
+  }
+
+  private fun renderDeepVision(chapterId: String) {
+    val installed = MeridianQuestCatalog.visionFeatureModules.count { PluginManager.isInstalled(this, it.pluginId) }
+    practiceContainer.addView(
+      TextView(this).apply {
+        text =
+          getString(
+            R.string.mtut_vision_status,
+            installed,
+            MeridianQuestCatalog.visionFeatureModules.size,
+          )
+        textSize = 14f
+      }
+    )
+    practiceContainer.addView(
+      button(R.string.mtut_open_auto_desc) {
+        returningFromSettings = true
+        SettingsTourController.startFeatureCoach(this, MeridianQuestCatalog.autoDescCoach)
+        startActivity(
+          Intent(this, TalkBackPreferencesActivity.TalkBackSubSettings::class.java)
+            .putExtra(PreferencesActivity.FRAGMENT_NAME, AutomaticDescriptionsFragment::class.java.name)
+        )
+      }
+    )
+    practiceContainer.addView(
+      button(R.string.mtut_open_subtitles) {
+        returningFromSettings = true
+        SettingsTourController.startFeatureCoach(this, MeridianQuestCatalog.subtitleCoach)
+        startActivity(
+          Intent(this, TalkBackPreferencesActivity.TalkBackSubSettings::class.java)
+            .putExtra(PreferencesActivity.FRAGMENT_NAME, SubtitleSettingsFragment::class.java.name)
+        )
+      }
+    )
+    practiceContainer.addView(
+      button(R.string.mtut_open_translation) {
+        openSettingsScreen(TranslationFragment::class.java.name, R.string.mtut_coach_translation)
+      }
+    )
+    practiceContainer.addView(
+      button(R.string.mtut_open_store) {
+        openSettingsScreen(KeyboardStoreFragment::class.java.name, R.string.mtut_coach_store)
+      }
+    )
+    addMarkTopicDoneButton(chapterId)
+  }
+
+  private fun renderDeepRealApps(chapterId: String) {
+    for (script in MeridianQuestCatalog.realAppCoachScripts) {
+      val launchPkg = script.packageNames.firstOrNull { packageManager.getLaunchIntentForPackage(it) != null }
+      val pluginInstalled = PluginManager.isInstalled(this, script.pluginId)
+      val appName = getString(script.appNameRes)
+      val status =
+        when {
+          launchPkg == null -> getString(R.string.mtut_app_not_installed, appName)
+          !pluginInstalled -> getString(R.string.mtut_app_pack_missing, appName)
+          else -> getString(R.string.mtut_app_ready, appName)
+        }
+      practiceContainer.addView(TextView(this).apply { text = status; textSize = 14f })
+      if (launchPkg != null && pluginInstalled) {
+        practiceContainer.addView(
+          button(getString(R.string.mtut_btn_practice_in_app, appName)) {
+            val launchIntent = packageManager.getLaunchIntentForPackage(launchPkg) ?: return@button
+            returningFromLiveApp = true
+            LiveAppCoach.start(this, script, chapterId)
+            runCatching { startActivity(launchIntent) }
+          }
+        )
+      } else if (launchPkg != null) {
+        practiceContainer.addView(
+          button(getString(R.string.mtut_btn_install_pack, appName)) {
+            openSettingsScreen(KeyboardStoreFragment::class.java.name, R.string.mtut_coach_store)
+          }
+        )
+      }
+    }
+    addMarkTopicDoneButton(chapterId)
+  }
+
+  private fun renderDeepBackupSync(chapterId: String) {
+    practiceContainer.addView(
+      button(R.string.mtut_open_backup) {
+        returningFromSettings = true
+        SettingsTourController.startFeatureCoach(this, MeridianQuestCatalog.backupCoach)
+        startActivity(
+          Intent(this, TalkBackPreferencesActivity.TalkBackSubSettings::class.java)
+            .putExtra(PreferencesActivity.FRAGMENT_NAME, BackupResetFragment::class.java.name)
+        )
+      }
+    )
+    practiceContainer.addView(
+      button(R.string.mtut_open_sync) {
+        openSettingsScreen(DataSyncFragment::class.java.name, R.string.mtut_coach_sync)
+      }
+    )
+    practiceContainer.addView(
+      button(R.string.mtut_open_settings_profiles) {
+        openSettingsScreen(SettingsProfilesFragment::class.java.name, R.string.mtut_coach_settings_profiles)
+      }
+    )
+    addMarkTopicDoneButton(chapterId)
+  }
+
+  private fun renderDeepStoreApps(chapterId: String) {
+    val installedCount =
+      MeridianQuestCatalog.storeCompanionApps.count { PluginManager.isInstalled(this, it.pluginId) }
+    practiceContainer.addView(
+      TextView(this).apply {
+        text =
+          getString(
+            R.string.mtut_store_status,
+            installedCount,
+            MeridianQuestCatalog.storeCompanionApps.size,
+          )
+        textSize = 14f
+      }
+    )
+    practiceContainer.addView(
+      button(R.string.mtut_open_store) {
+        openSettingsScreen(KeyboardStoreFragment::class.java.name, R.string.mtut_coach_store)
+      }
+    )
+    addMarkTopicDoneButton(chapterId)
+  }
+
+  private fun addMarkTopicDoneButton(chapterId: String) {
+    val alreadyDone = chapterId in doneChapters()
+    val doneBtn =
+      button(if (alreadyDone) R.string.mtut_btn_topic_done_checked else R.string.mtut_btn_mark_done) {
+        chapterDone = true
+        markChapterDone(chapterId)
+        soundPlayer.playChapterClear()
+        TutorialVoice.speak(this, getString(R.string.mtut_d_done), interrupt = true)
+      }
+    practiceContainer.addView(doneBtn)
+  }
+
+  private fun openSettingsScreen(fragmentClass: String, coachRes: Int) {
+    returningFromSettings = true
+    SettingsTourController.startGuidedCoach(this, getString(coachRes))
+    startActivity(
+      Intent(this, TalkBackPreferencesActivity.TalkBackSubSettings::class.java)
+        .putExtra(PreferencesActivity.FRAGMENT_NAME, fragmentClass)
+    )
+  }
+
+  private fun showChapterMap() {
+    inMapView = true
+    inHandbookView = false
+    handler.removeCallbacks(nudgeRunnable)
+    titleView.setText(R.string.mtut_map_title)
+    progressView.text = getString(R.string.mtut_map_progress, doneChapters().size, MeridianQuestCatalog.chapters.size)
+    whyView.visibility = View.GONE
+    detailsToggle.visibility = View.GONE
+    detailsView.visibility = View.GONE
+    stepView.visibility = View.GONE
+    practiceContainer.removeAllViews()
+    val done = doneChapters()
+    var lastTier: TutorialTier? = null
+    MeridianQuestCatalog.chapters.forEachIndexed { idx, ch ->
+      if (ch.tier != lastTier) {
+        lastTier = ch.tier
+        practiceContainer.addView(
+          TextView(this).apply {
+            text = getString(ch.tier.titleRes)
+            textSize = 16f
+            setPadding(0, dp(10), 0, dp(4))
+            ViewCompat.setAccessibilityHeading(this, true)
+          }
+        )
+      }
+      val mark = if (ch.id in done) "✓ " else ""
+      practiceContainer.addView(button(mark + getString(ch.titleRes)) { openChapter(idx) })
+    }
+    practiceContainer.addView(
+      button(R.string.mtut_btn_free_practice) {
+        startActivity(TutorialActivity.intent(this, TutorialLessons.PRACTICE_LESSON))
+      }
+    )
+    practiceContainer.addView(button(R.string.mtut_btn_handbook) { showGestureHandbook() })
+    practiceContainer.addView(button(R.string.mtut_btn_exit) { exitTutorial() })
+    scrollView.scrollTo(0, 0)
+  }
+
+  private fun showGestureHandbook() {
+    inHandbookView = true
+    inMapView = false
+    handler.removeCallbacks(nudgeRunnable)
+    titleView.setText(R.string.mtut_btn_handbook)
+    progressView.text = getString(R.string.mtut_handbook_intro)
+    whyView.visibility = View.GONE
+    detailsToggle.visibility = View.GONE
+    detailsView.visibility = View.GONE
+    stepView.visibility = View.GONE
+    practiceContainer.removeAllViews()
+    val dirs = TutorialGestureFormatter.directionLabels(this)
+    val rows =
+      listOf(
+        getString(R.string.mtut_hb_move, dirs.moveNext, dirs.movePrevious),
+        getString(R.string.mtut_hb_act, dirs.actNext, dirs.actPrevious),
+        getString(R.string.mtut_hb_control, dirs.switchControlNext, dirs.switchControlPrevious),
+        getString(R.string.mtut_hb_group, dirs.switchGroupNext, dirs.switchGroupPrevious),
+        getString(R.string.mtut_hb_back, resolveText("{gesture_back}")),
+        getString(R.string.mtut_hb_home, resolveText("{gesture_home}")),
+        getString(R.string.mtut_hb_menu, resolveText("{gesture_menu}")),
+        getString(R.string.mtut_hb_read, resolveText("{gesture_read}")),
+        getString(R.string.mtut_hb_pause_speech, resolveText("{gesture_pause_speech}")),
+        getString(R.string.mtut_hb_pause_meridian, resolveText("{gesture_pause_meridian}")),
+        getString(R.string.mtut_hb_rate, resolveText("{gesture_rate_up}"), resolveText("{gesture_rate_down}")),
+        getString(R.string.mtut_hb_voice, resolveText("{gesture_voice}")),
+        getString(R.string.mtut_hb_dictate, resolveText("{gesture_dictate}")),
+        getString(R.string.mtut_hb_clipboard, resolveText("{gesture_clipboard}")),
+        getString(R.string.mtut_hb_live_rec, resolveText("{gesture_live_rec}")),
+      )
+    for (line in rows) {
+      practiceContainer.addView(
+        TextView(this).apply {
+          text = line
+          textSize = 15f
+          setPadding(0, dp(6), 0, dp(6))
+          isFocusable = true
+        }
+      )
+    }
+    practiceContainer.addView(button(R.string.mtut_btn_back_to_lesson) { openChapter(chapterIndex) })
+    scrollView.scrollTo(0, 0)
+  }
+
+  private fun resolveText(raw: String): String =
+    TutorialGestureFormatter.replacePlaceholders(this, raw, mapping)
 
   private fun scheduleNudge() {
     handler.removeCallbacks(nudgeRunnable)
-    handler.postDelayed(nudgeRunnable, NUDGE_DELAY_MS)
+    handler.postDelayed(nudgeRunnable, NUDGE_IDLE_MS)
   }
 
-  private fun completedChapters(): Set<String> =
-    SharedPreferencesUtils.getSharedPreferences(this)
-      .getStringSet(PREF_DONE_CHAPTERS, emptySet())
-      ?: emptySet()
-
-  private fun markChapterDone(id: String) {
-    val updated = LinkedHashSet(completedChapters()).apply { add(id) }
-    SharedPreferencesUtils.getSharedPreferences(this)
-      .edit()
-      .putStringSet(PREF_DONE_CHAPTERS, updated)
-      .apply()
+  private fun resetNudge() {
+    if (!inMapView && !inHandbookView && !chapterDone) {
+      scheduleNudge()
+    }
   }
 
-  private fun markTutorialFinished() {
-    SharedPreferencesUtils.getSharedPreferences(this)
-      .edit()
-      .putBoolean(TalkBackService.PREF_HAS_TRAINING_FINISHED, true)
-      .apply()
+  private fun statusLabel(installed: Boolean): String =
+    getString(if (installed) R.string.mtut_status_installed else R.string.mtut_status_missing)
+
+  private fun doneChapters(): Set<String> =
+    SharedPreferencesUtils.getSharedPreferences(this).getStringSet(PREF_DONE, emptySet()) ?: emptySet()
+
+  private fun markChapterDone(chapterId: String) {
+    val updated = HashSet(doneChapters())
+    updated.add(chapterId)
+    SharedPreferencesUtils.getSharedPreferences(this).edit { putStringSet(PREF_DONE, updated) }
   }
+
+  private fun markFinished() {
+    SharedPreferencesUtils.getSharedPreferences(this).edit {
+      putBoolean(TalkBackService.PREF_HAS_TRAINING_FINISHED, true)
+    }
+  }
+
+  private fun button(resId: Int, onClick: () -> Unit): Button = button(getString(resId), onClick)
+
+  private fun button(label: String, onClick: () -> Unit): Button =
+    Button(this).apply {
+      text = label
+      isAllCaps = false
+      setOnClickListener {
+        resetNudge()
+        onClick()
+      }
+    }
+
+  private fun weight(): LinearLayout.LayoutParams =
+    LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
 
   private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
+  private class SimpleTextAdapter(private val items: List<String>) :
+    RecyclerView.Adapter<SimpleTextAdapter.Holder>() {
+    class Holder(val text: TextView) : RecyclerView.ViewHolder(text)
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
+      val tv =
+        TextView(parent.context).apply {
+          textSize = 15f
+          isFocusable = true
+          val p = (12 * parent.resources.displayMetrics.density).toInt()
+          setPadding(p, p, p, p)
+        }
+      return Holder(tv)
+    }
+
+    override fun onBindViewHolder(holder: Holder, position: Int) {
+      holder.text.text = items[position]
+    }
+
+    override fun getItemCount(): Int = items.size
+  }
+
   companion object {
-    const val EXTRA_CHAPTER_ID = "meridian_chapter_id"
-    const val EXTRA_OPEN_MAP = "meridian_open_map"
-    private const val PREF_DONE_CHAPTERS = "meridian_tutorial_done_chapters"
-    private const val NUDGE_DELAY_MS = 10_000L
+    const val EXTRA_CHAPTER_ID = "chapter_id"
+    const val EXTRA_OPEN_MAP = "open_map"
+    private const val PREF_DONE = "meridian_tutorial_done_chapters"
+    private const val NUDGE_IDLE_MS = 22_000L
+
+    @Volatile private var activeInstance = false
+
+    @JvmStatic fun isActive(): Boolean = activeInstance
 
     @JvmStatic
+    @JvmOverloads
     fun intent(context: Context, chapterId: String? = null, openMap: Boolean = false): Intent =
-      Intent(context, MeridianTutorialActivity::class.java)
-        .putExtra(EXTRA_CHAPTER_ID, chapterId)
-        .putExtra(EXTRA_OPEN_MAP, openMap)
+      Intent(context, MeridianTutorialActivity::class.java).apply {
+        if (!chapterId.isNullOrBlank()) putExtra(EXTRA_CHAPTER_ID, chapterId)
+        putExtra(EXTRA_OPEN_MAP, openMap)
+      }
   }
 }
