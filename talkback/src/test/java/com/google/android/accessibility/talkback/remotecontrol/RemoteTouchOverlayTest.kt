@@ -3,7 +3,14 @@ package com.google.android.accessibility.talkback.remotecontrol
 import android.accessibilityservice.AccessibilityService
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.LooperMode
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+@LooperMode(LooperMode.Mode.PAUSED)
 class RemoteTouchOverlayTest {
   @Test
   fun computeCentroid_averagesPointerCoordinates() {
