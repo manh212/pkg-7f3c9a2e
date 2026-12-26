@@ -417,6 +417,32 @@ public class FocusManagerInternalTest {
   }
 
   @Test
+  public void shouldSuppressUnrelatedInputFocusFallback_protectsListFromEditTextHijack() {
+    AccessibilityNodeInfoCompat listItem =
+        AccessibilityNodeInfoCompat.wrap(AccessibilityNodeInfo.obtain());
+    listItem.setClassName("android.view.ViewGroup");
+    listItem.setEditable(false);
+
+    AccessibilityNodeInfoCompat composer =
+        AccessibilityNodeInfoCompat.wrap(AccessibilityNodeInfo.obtain());
+    composer.setClassName("android.widget.EditText");
+    composer.setEditable(true);
+
+    assertTrue(
+        FocusManagerInternal.shouldSuppressUnrelatedInputFocusFallback(
+            FocusActionInfo.SYNCED_INPUT_FOCUS, true, listItem, composer));
+    assertFalse(
+        FocusManagerInternal.shouldSuppressUnrelatedInputFocusFallback(
+            FocusActionInfo.SYNCED_INPUT_FOCUS, false, listItem, composer));
+    assertFalse(
+        FocusManagerInternal.shouldSuppressUnrelatedInputFocusFallback(
+            FocusActionInfo.SYNCED_INPUT_FOCUS, true, composer, composer));
+    assertFalse(
+        FocusManagerInternal.shouldSuppressUnrelatedInputFocusFallback(
+            FocusActionInfo.RESTORED_LAST_FOCUS, true, listItem, composer));
+  }
+
+  @Test
   public void shouldSuppressPostScrollFallbackFocus_protectsListFromUnrelatedEditTextJump() {
     // After a scroll on the current screen, do not jump to an unrelated EditText (SYNCED_INPUT_FOCUS),
     // requested initial node, or first focusable node.
