@@ -258,6 +258,7 @@ public class LogUtils {
     if (!shouldLog(priority)) {
       return;
     }
+    boolean isCriticalError = priority >= Log.ERROR;
 
     String prefixedTag = logTagPrefix + tag;
 
