@@ -5844,8 +5844,8 @@ public class FocusProcessorForLogicalNavigation {
    * focused the next item.
    */
   @android.annotation.SuppressLint("InlinedApi")
-  private static final long FOCUS_WHILE_SCROLLING_BUDGET_MS = 22L;
-  private static final long MAX_UPWARD_HIDDEN_PARTS_WAIT_MS = 120L;
+  private static final long FOCUS_WHILE_SCROLLING_BUDGET_MS = 35L;
+  private static final long MAX_UPWARD_HIDDEN_PARTS_WAIT_MS = 48L;
 
   private boolean focusNextItemIfShown(ScrollTrack track, long elapsed) {
     long deadline = SystemClock.uptimeMillis() + FOCUS_WHILE_SCROLLING_BUDGET_MS;
@@ -6321,8 +6321,13 @@ public class FocusProcessorForLogicalNavigation {
         itemBounds != null
             && itemBounds.width() * 10 >= track.listBounds.width() * 9
             && nearestBounds.width() * 10 >= track.listBounds.width() * 9;
+    boolean stillCutAtEdge =
+        itemBounds == null
+            || (track.itemsComeBelow
+                ? itemBounds.bottom >= track.listBounds.bottom - 1
+                : itemBounds.top <= track.listBounds.top + 1);
     if (itemBounds == null || SystemClock.uptimeMillis() >= deadline
-        || track.itemCutAtStart
+        || (track.itemCutAtStart && stillCutAtEdge)
         || track.pivotItem == null
         || (!fullWidth && !singleColumn)
         || !meetsItem(nearestBounds, itemBounds, track.itemsComeBelow, track.listBounds.height())) {
@@ -8245,28 +8250,44 @@ public class FocusProcessorForLogicalNavigation {
     }
     // 1. Visible, inside scrolledNode
     // 2. Invisible, no focus.
-    TraversalStrategy traversalStrategy =
-        TraversalStrategyUtils.getTraversalStrategy(
-            scrolledNode, focusFinder, TraversalStrategy.SEARCH_FOCUS_FORWARD);
-    // Use TARGET_DEFAULT regardless of the current granularity.
-    Filter<AccessibilityNodeInfoCompat> nodeFilter =
-        composeNodeFilter(
-            NavigationTarget.TARGET_DEFAULT, traversalStrategy.getSpeakingNodesCache());
     @SearchDirection
     int direction =
         (sourceAction.actionType == NavigationAction.SCROLL_FORWARD)
             ? TraversalStrategy.SEARCH_FOCUS_FORWARD
             : TraversalStrategy.SEARCH_FOCUS_BACKWARD;
-
-    AccessibilityNodeInfoCompat nodeToFocus;
-    if (hasValidA11yFocus) {
-      nodeToFocus =
-          TraversalStrategyUtils.searchFocus(
-              traversalStrategy, currentFocus, direction, nodeFilter);
-    } else {
-      nodeToFocus =
-          TraversalStrategyUtils.findFirstFocusInNodeTree(
-              traversalStrategy, scrolledNode, direction, nodeFilter);
+    // Fast direct traversal first so page scrolls speak immediately without waiting for a full
+    // OrderedTraversalStrategy rebuild over the entire list.
+    SimpleTraversalStrategy liveStrategy = new SimpleTraversalStrategy();
+    Filter<AccessibilityNodeInfoCompat> liveFilter =
+        composeNodeFilter(
+            NavigationTarget.TARGET_DEFAULT, liveStrategy.getSpeakingNodesCache());
+    AccessibilityNodeInfoCompat nodeToFocus =
+        hasValidA11yFocus
+            ? TraversalStrategyUtils.searchFocus(liveStrategy, currentFocus, direction, liveFilter)
+            : TraversalStrategyUtils.findFirstFocusInNodeTree(
+                liveStrategy, scrolledNode, direction, liveFilter);
+    if (nodeToFocus != null
+        && (!AccessibilityNodeInfoUtils.isVisible(nodeToFocus)
+            || !AccessibilityNodeInfoUtils.hasAncestor(nodeToFocus, scrolledNode))) {
+      nodeToFocus = null;
+    }
+    if (nodeToFocus == null) {
+      TraversalStrategy traversalStrategy =
+          TraversalStrategyUtils.getTraversalStrategy(
+              scrolledNode, focusFinder, TraversalStrategy.SEARCH_FOCUS_FORWARD);
+      // Use TARGET_DEFAULT regardless of the current granularity.
+      Filter<AccessibilityNodeInfoCompat> nodeFilter =
+          composeNodeFilter(
+              NavigationTarget.TARGET_DEFAULT, traversalStrategy.getSpeakingNodesCache());
+      if (hasValidA11yFocus) {
+        nodeToFocus =
+            TraversalStrategyUtils.searchFocus(
+                traversalStrategy, currentFocus, direction, nodeFilter);
+      } else {
+        nodeToFocus =
+            TraversalStrategyUtils.findFirstFocusInNodeTree(
+                traversalStrategy, scrolledNode, direction, nodeFilter);
+      }
     }
     if (nodeToFocus != null) {
       setAccessibilityFocusInternal(nodeToFocus, sourceAction, eventId);
