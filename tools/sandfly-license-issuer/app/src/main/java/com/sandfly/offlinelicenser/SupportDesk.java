@@ -500,9 +500,25 @@ final class SupportDesk {
     DOWNLOAD_IO.execute(() -> {
       try {
         SupportLogDownload.prepare(downloadStore(), ticket, id, entry, System.currentTimeMillis());
+        boolean zip = entry.optInt("logBytes") > 0;
+        if (zip) {
+          try {
+            org.json.JSONObject part0 = EnrollmentService.create(activity)
+                .get("supportLogChunks/" + ticket + "/" + id + "/chunk0");
+            String b64 = part0.optString("data", "");
+            if (b64.length() >= 8) {
+              byte[] head = android.util.Base64.decode(b64.substring(0, 8), android.util.Base64.DEFAULT);
+              zip = head.length >= 4 && head[0] == 0x50 && head[1] == 0x4b && head[2] == 0x03 && head[3] == 0x04;
+            }
+          } catch (Exception ignored) {
+            // Default to .zip for new compressed attachments if pre-check is skipped.
+          }
+        }
+        final String mime = zip ? "application/zip" : "text/plain";
+        final String title = "Meridian-log-" + id + (zip ? ".zip" : ".txt");
         ui(() -> {
           Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-            .setType("text/plain").putExtra(Intent.EXTRA_TITLE, "Meridian-log-" + id + ".txt");
+            .setType(mime).putExtra(Intent.EXTRA_TITLE, title);
           intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI,
               DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Download"));
           try { activity.startActivityForResult(intent, DOWNLOAD); }
