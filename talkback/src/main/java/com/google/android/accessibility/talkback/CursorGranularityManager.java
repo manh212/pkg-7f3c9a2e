@@ -577,6 +577,7 @@ public class CursorGranularityManager {
           && GranularityTraversal.shouldHandleLineGranularityTraversalInTalkback(
               currentNode, forward)) {
         if (granularityTraversal.traverseAtLineGranularity(currentNode, forward, eventId)) {
+          frameworkTextMoves.onCursorSet(currentNode);
           return SUCCESS;
         }
       } else if (requestedGranularity == CursorGranularity.WORD

@@ -715,12 +715,15 @@ public class FocusManagerInternal {
             || isRecentScrollInProgress(nowMs)
             || com.google.android.accessibility.talkback.focusmanagement.ScrollAhead
                 .recentlyScrolledAhead(root.getWindowId(), nowMs);
+    boolean alreadyFocusedOnScreen = focusedSinceScreenChange(stableScreenState);
     if ((type.get() == FocusActionInfo.FIRST_FOCUSABLE_NODE && lostInSwipe)
         || shouldSuppressPostScrollFallbackFocus(
-            type.get(), focusedSinceScreenChange(stableScreenState), recentScrollInWindow)) {
+            type.get(), alreadyFocusedOnScreen, recentScrollInWindow)
+        || shouldSuppressUnrelatedInputFocusFallback(
+            type.get(), alreadyFocusedOnScreen, lastFocus, nodeToFocus)) {
       LogUtils.d(
           TAG,
-          "%s: Skip fallback focus (type=%d) right after scroll in window %d.",
+          "%s: Skip fallback focus (type=%d) in window %d.",
           subTag,
           type.get(),
           root.getWindowId());
@@ -747,8 +750,31 @@ public class FocusManagerInternal {
         || initialFocusType == FocusActionInfo.FIRST_FOCUSABLE_NODE;
   }
 
+  /**
+   * Returns whether {@link #requestA11yFocusFromLastFocusRecord} should suppress jumping to an
+   * unrelated input-focused node (such as a chat message composer EditText) when the user was
+   * already focused on a different non-editable item on the same screen.
+   */
+  @VisibleForTesting
+  static boolean shouldSuppressUnrelatedInputFocusFallback(
+      int initialFocusType,
+      boolean focusedSinceScreenChange,
+      @Nullable AccessibilityNodeInfoCompat lastFocus,
+      @Nullable AccessibilityNodeInfoCompat nodeToFocus) {
+    if (initialFocusType != FocusActionInfo.SYNCED_INPUT_FOCUS
+        || !focusedSinceScreenChange
+        || lastFocus == null
+        || nodeToFocus == null) {
+      return false;
+    }
+    if (lastFocus.equals(nodeToFocus)) {
+      return false;
+    }
+    return !lastFocus.isEditable() && Role.getRole(lastFocus) != Role.ROLE_EDIT_TEXT;
+  }
+
   private static final long RECENT_USER_NAV_PANE_RESTORE_GUARD_MS = 1500L;
-  private static final long RECENT_SCROLL_RESTORE_GUARD_MS = 650L;
+  private static final long RECENT_SCROLL_RESTORE_GUARD_MS = 1200L;
 
   private boolean isRecentScrollInProgress(long nowMs) {
     if (actorState != null && actorState.scrollState != null) {
