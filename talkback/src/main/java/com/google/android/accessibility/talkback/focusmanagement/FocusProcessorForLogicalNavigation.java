@@ -6043,7 +6043,8 @@ public class FocusProcessorForLogicalNavigation {
     if (scrollCallback != track.callback) return true;
     AccessibilityNodeInfoCompat currentFocus = accessibilityFocusMonitor.getAccessibilityFocus(false);
     if (currentFocus != null && !currentFocus.equals(track.callback.pivot)
-        && !fellToContainer(currentFocus, list, track.callback.pivot)) {
+        && !fellToContainer(currentFocus, list, track.callback.pivot)
+        && !isPivotRecycledInList(currentFocus, list, track.callback.pivot)) {
       detachScrollCallback();
       Performance.getInstance().onNavigationFailed(track.eventId, "scroll_focus_changed");
       return true;
@@ -6718,10 +6719,26 @@ public class FocusProcessorForLogicalNavigation {
       }
       trackedCallback = null;
       if (state == LIST_NOT_SCROLLED) {
-        if (!moveOnFromUnscrolledListEnd(track.callback, track.scrollable, elapsed)) {
-          LogUtils.d(TAG, "The list sent no scroll event in %d ms; waiting for it.", elapsed);
+        boolean silentScroll = false;
+        if (track.node != null) {
+          AccessibilityNodeInfoCompat pivotNow = AccessibilityNodeInfoCompat.obtain(track.node);
+          boolean visible = pivotNow.refresh() && pivotNow.isVisibleToUser();
+          Rect nowBounds = new Rect();
+          if (visible) {
+            pivotNow.getBoundsInScreen(nowBounds);
+          }
+          silentScroll = pivotMovedOrVanished(track.last, nowBounds, visible);
         }
-        return;
+        if (!silentScroll) {
+          if (!moveOnFromUnscrolledListEnd(track.callback, track.scrollable, elapsed)) {
+            LogUtils.d(TAG, "The list sent no scroll event in %d ms; waiting for it.", elapsed);
+          }
+          return;
+        }
+        LogUtils.d(
+            TAG,
+            "List scrolled silently after %d ms (pivot moved or vanished without scroll event); searching now.",
+            elapsed);
       }
       int deltaY = scrollDeltaSumY - scrollStartDeltaSumY;
       Performance.getInstance().onNavigationDetail(track.eventId, "scroll_events", events);
@@ -6747,7 +6764,7 @@ public class FocusProcessorForLogicalNavigation {
       Performance.getInstance().onNavigationStage(track.eventId, "SCROLL_SEARCH");
       track.scrollable.refresh();
       readListAgain(track.scrollable);
-      onAutoScrolled(track.scrollable, track.eventId, 0, deltaY);
+      onAutoScrolled(track.scrollable, track.eventId, 0, deltaY != 0 ? deltaY : 1);
       return;
     }
     long interval = TRACK_CHECK_MS;
@@ -8017,6 +8034,7 @@ public class FocusProcessorForLogicalNavigation {
     if (focus != null
         && !focus.equals(callback.pivot)
         && !fellToContainer(focus, list, callback.pivot)
+        && !isPivotRecycledInList(focus, list, callback.pivot)
         && (currentRow == null || !currentRow.list().equals(list) || currentRow.row() != row)) {
       scrollCallback = null;
       resetScrollRecord(eventId);
@@ -8117,11 +8135,7 @@ public class FocusProcessorForLogicalNavigation {
           accessibilityFocusMonitor.getAccessibilityFocus(/* useInputFocusIfEmpty= */ false);
       final AutoScrollCallback autoScrollCallback = detachScrollCallback();
       boolean pivotRecycledInScrolledList =
-          currentFocus != null
-              && autoScrollCallback.pivot != null
-              && !currentFocus.equals(autoScrollCallback.pivot)
-              && AccessibilityNodeInfoUtils.hasAncestor(currentFocus, scrolledNode)
-              && !autoScrollCallback.pivot.refresh();
+          isPivotRecycledInList(currentFocus, scrolledNode, autoScrollCallback.pivot);
       if (currentFocus == null
           || currentFocus.equals(autoScrollCallback.pivot)
           || fellToContainer(currentFocus, scrolledNode, autoScrollCallback.pivot)
@@ -8145,6 +8159,38 @@ public class FocusProcessorForLogicalNavigation {
    * container after a scroll, and the search should keep going from the pivot's place instead of
    * taking the container as the new start.
    */
+  /**
+   * Returns whether the focused pivot was recycled by {@code list} during scrolling while Android
+   * shifted accessibility focus to another node inside the same list.
+   */
+  @VisibleForTesting
+  static boolean isPivotRecycledInList(
+      @Nullable AccessibilityNodeInfoCompat currentFocus,
+      AccessibilityNodeInfoCompat list,
+      @Nullable AccessibilityNodeInfoCompat pivot) {
+    return currentFocus != null
+        && pivot != null
+        && !currentFocus.equals(pivot)
+        && AccessibilityNodeInfoUtils.hasAncestor(currentFocus, list)
+        && !pivot.refresh();
+  }
+
+  /**
+   * Returns whether a watched pivot either disappeared/recycled off screen or changed its screen
+   * bounds since the scroll started, proving the list moved even if no scroll event arrived.
+   */
+  @VisibleForTesting
+  static boolean pivotMovedOrVanished(
+      Rect startBounds, @Nullable Rect currentBounds, boolean visible) {
+    if (!visible) {
+      return true;
+    }
+    return currentBounds != null
+        && !currentBounds.isEmpty()
+        && !startBounds.isEmpty()
+        && !startBounds.equals(currentBounds);
+  }
+
   private static boolean fellToContainer(
       AccessibilityNodeInfoCompat focus,
       AccessibilityNodeInfoCompat scrolledNode,
@@ -8559,7 +8605,8 @@ public class FocusProcessorForLogicalNavigation {
               accessibilityFocusMonitor.getAccessibilityFocus(/* useInputFocusIfEmpty= */ false);
           if (focus != null
               && !focus.equals(focusBeforeScroll)
-              && !fellToContainer(focus, scrolledNode, focusBeforeScroll)) {
+              && !fellToContainer(focus, scrolledNode, focusBeforeScroll)
+              && !isPivotRecycledInList(focus, scrolledNode, focusBeforeScroll)) {
             return;
           }
           scrolledNode.refresh();
@@ -8631,6 +8678,20 @@ public class FocusProcessorForLogicalNavigation {
         nodeToFocus = adjacent;
         TraversalTreeCache.noteLiveAnswer();
         Performance.getInstance().onNavigationDetail(eventId, "scroll_live_target", 1);
+      }
+    }
+    if (nodeToFocus == null
+        && validAccessibilityFocus
+        && isMoveToNextOrPreviousItem(sourceAction)
+        && TraversalStrategyUtils.isLogicalDirection(sourceAction.searchDirection)
+        && sourceAction.targetType == NavigationTarget.TARGET_DEFAULT
+        && !NodeOverrides.hasSource()) {
+      AccessibilityNodeInfoCompat directTarget =
+          findDirectAdjacentScrolledTarget(
+              scrolledNode, focusBeforeScroll, sourceAction.searchDirection);
+      if (directTarget != null) {
+        nodeToFocus = directTarget;
+        Performance.getInstance().onNavigationDetail(eventId, "scroll_direct_item", 1);
       }
     }
     // A RecyclerView can recycle focusBeforeScroll's view after a large or multi-step
@@ -8830,6 +8891,18 @@ public class FocusProcessorForLogicalNavigation {
         searchAgainWhenListMoves(scrolledNode, focusBeforeScroll, sourceAction, eventId,
             settleChecksLeft - 1);
       } else {
+        AccessibilityNodeInfoCompat recovered =
+            recoverFocusInScrolledContainer(
+                scrolledNode,
+                sourceAction.searchDirection,
+                sourceAction.targetType,
+                focusBeforeScroll);
+        if (recovered != null) {
+          LogUtils.d(TAG, "Recovered focus inside scrolled container after recycled pivot.");
+          finishAutoScrolledNavigation(
+              focusBeforeScroll, recovered, scrolledNode, navigationAction, eventId);
+          return;
+        }
         scrollFoundNothingUptime = SystemClock.uptimeMillis();
         scrollFoundNothingWindow = scrolledNode.getWindowId();
       }
@@ -8847,6 +8920,189 @@ public class FocusProcessorForLogicalNavigation {
     FocusProcessorForLogicalNavigation processor = current;
     return processor != null && processor.scrollFoundNothingWindow == windowId
         && processor.scrollFoundNothingUptime > record.getActionTime();
+  }
+
+  /**
+   * Resolves the immediate next/previous item after an auto-scroll by inspecting only the adjacent
+   * child of the scrollable container instead of building a full {@link OrderedTraversalStrategy}
+   * over the entire list. Returns {@code null} whenever the layout is multi-column, the pivot item
+   * has remaining inner focusables, or no adjacent item meets the pivot cleanly.
+   */
+  private @Nullable AccessibilityNodeInfoCompat findDirectAdjacentScrolledTarget(
+      AccessibilityNodeInfoCompat scrolledNode,
+      AccessibilityNodeInfoCompat pivot,
+      @SearchDirection int searchDirection) {
+    if (WebInterfaceUtils.supportsWebActions(scrolledNode)
+        || WebInterfaceUtils.supportsWebActions(pivot)) {
+      return null;
+    }
+    int logicalDirection =
+        TraversalStrategyUtils.getLogicalDirection(
+            searchDirection, WindowUtils.isScreenLayoutRTL(service));
+    if (logicalDirection != SEARCH_FOCUS_FORWARD && logicalDirection != SEARCH_FOCUS_BACKWARD) {
+      return null;
+    }
+    boolean itemsComeBelow = logicalDirection == SEARCH_FOCUS_FORWARD;
+    long deadline = SystemClock.uptimeMillis() + FOCUS_WHILE_SCROLLING_BUDGET_MS;
+    AccessibilityNodeInfoCompat itemParent = itemParentOf(scrolledNode, pivot);
+    AccessibilityNodeInfoCompat pivotItem = itemOf(pivot, itemParent);
+    if (pivotItem == null || !pivotItem.refresh() || !pivotItem.isVisibleToUser()) {
+      return null;
+    }
+    Rect listBounds = new Rect();
+    scrolledNode.getBoundsInScreen(listBounds);
+    Rect pivotItemBounds = new Rect();
+    pivotItem.getBoundsInScreen(pivotItemBounds);
+    if (listBounds.isEmpty() || pivotItemBounds.isEmpty()) {
+      return null;
+    }
+    List<AccessibilityNodeInfoCompat> children = childrenOf(itemParent, deadline);
+    if (SystemClock.uptimeMillis() >= deadline || children.isEmpty()) {
+      return null;
+    }
+    Rect bounds = new Rect();
+    AccessibilityNodeInfoCompat nearest = null;
+    Rect nearestBounds = new Rect();
+    int nearestGap = Integer.MAX_VALUE;
+    int pastItems = 0;
+    List<Rect> visibleChildBounds = new ArrayList<>(children.size());
+    for (AccessibilityNodeInfoCompat child : children) {
+      if (SystemClock.uptimeMillis() >= deadline) {
+        return null;
+      }
+      if (child.equals(pivotItem)) {
+        continue;
+      }
+      if (!child.isVisibleToUser()) {
+        continue;
+      }
+      child.getBoundsInScreen(bounds);
+      if (bounds.isEmpty()) {
+        continue;
+      }
+      visibleChildBounds.add(new Rect(bounds));
+      if (!isPastItem(bounds, pivotItemBounds, itemsComeBelow)) {
+        continue;
+      }
+      pastItems++;
+      int gap =
+          itemsComeBelow
+              ? bounds.top - pivotItemBounds.bottom
+              : pivotItemBounds.top - bounds.bottom;
+      if (nearest == null || gap < nearestGap) {
+        nearest = child;
+        nearestGap = gap;
+        nearestBounds.set(bounds);
+      }
+    }
+    if (nearest == null || SystemClock.uptimeMillis() >= deadline) {
+      return null;
+    }
+    boolean fullWidth =
+        pivotItemBounds.width() * 10 >= listBounds.width() * 9
+            && nearestBounds.width() * 10 >= listBounds.width() * 9;
+    boolean singleColumn = isSingleColumnBand(pivotItemBounds, nearestBounds, visibleChildBounds);
+    if ((!fullWidth && !singleColumn)
+        || !meetsItem(nearestBounds, pivotItemBounds, itemsComeBelow, listBounds.height())) {
+      return null;
+    }
+    if (pastItems > 1 && nearestBounds.height() <= meetSlack(listBounds.height())) {
+      return null;
+    }
+    if (hasPartsTakingFocus(pivotItem, AccessibilityNodeInfoCompat.obtain(pivot), deadline)) {
+      return null;
+    }
+    final AccessibilityNodeInfoCompat targetItem = nearest;
+    TraversalStrategy itemStrategy;
+    try {
+      itemStrategy =
+          TraversalBudget.run(
+              deadline,
+              () ->
+                  TraversalStrategyUtils.getTraversalStrategy(
+                      targetItem, focusFinder, searchDirection));
+    } catch (CancellationException exhausted) {
+      return null;
+    }
+    AccessibilityNodeInfoCompat candidate =
+        TraversalStrategyUtils.findFirstFocusInNodeTree(
+            itemStrategy,
+            nearest,
+            searchDirection,
+            composeNodeFilter(
+                NavigationTarget.TARGET_DEFAULT, itemStrategy.getSpeakingNodesCache()));
+    if (candidate == null
+        || !AccessibilityNodeInfoUtils.isVisible(candidate)
+        || candidate.equals(pivot)
+        || AccessibilityNodeInfoUtils.hasAncestor(candidate, pivot)) {
+      return null;
+    }
+    Rect pivotBounds = new Rect();
+    pivot.getBoundsInScreen(pivotBounds);
+    Rect candidateBounds = new Rect();
+    candidate.getBoundsInScreen(candidateBounds);
+    if (goesBackFromPivot(
+        candidateBounds, pivotBounds, itemsComeBelow, WindowUtils.isScreenLayoutRTL(service))) {
+      return null;
+    }
+    return keepRowOrder(scrolledNode, candidate, searchDirection, "Direct scroll target");
+  }
+
+  /**
+   * Last-resort container recovery when the focused pivot was recycled/detached during a scroll
+   * (e.g. backward scroll in dynamic RecyclerViews) and ordered-tree recovery found nothing.
+   * Refreshes the container and scans its visible children in scroll-entry order so focus is
+   * anchored inside the list instead of being dropped.
+   */
+  @VisibleForTesting
+  static @Nullable AccessibilityNodeInfoCompat recoverFocusInScrolledContainer(
+      AccessibilityNodeInfoCompat scrolledNode,
+      @SearchDirection int searchDirection,
+      Filter<AccessibilityNodeInfoCompat> nodeFilter,
+      @Nullable AccessibilityNodeInfoCompat previousPivot) {
+    SimpleTraversalStrategy live = new SimpleTraversalStrategy();
+    AccessibilityNodeInfoCompat recovered =
+        findFocusAfterInvalidPivot(
+            live, scrolledNode, searchDirection, nodeFilter, previousPivot);
+    if (recovered != null && AccessibilityNodeInfoUtils.isVisible(recovered)) {
+      return recovered;
+    }
+    int count = Math.min(scrolledNode.getChildCount(), MAX_LIST_CHILDREN_CHECKED);
+    boolean backward =
+        searchDirection == SEARCH_FOCUS_BACKWARD || searchDirection == SEARCH_FOCUS_UP;
+    for (int i = 0; i < count; i++) {
+      int index = backward ? (count - 1 - i) : i;
+      AccessibilityNodeInfoCompat child = scrolledNode.getChild(index);
+      if (child == null || !AccessibilityNodeInfoUtils.isVisible(child)) {
+        continue;
+      }
+      if (previousPivot != null && child.equals(previousPivot)) {
+        continue;
+      }
+      if (nodeFilter.accept(child)) {
+        return child;
+      }
+      AccessibilityNodeInfoCompat nested =
+          TraversalStrategyUtils.findFirstFocusInNodeTree(live, child, searchDirection, nodeFilter);
+      if (nested != null
+          && AccessibilityNodeInfoUtils.isVisible(nested)
+          && (previousPivot == null || !nested.equals(previousPivot))) {
+        return nested;
+      }
+    }
+    return null;
+  }
+
+  private @Nullable AccessibilityNodeInfoCompat recoverFocusInScrolledContainer(
+      AccessibilityNodeInfoCompat scrolledNode,
+      @SearchDirection int searchDirection,
+      @TargetType int targetType,
+      @Nullable AccessibilityNodeInfoCompat previousPivot) {
+    scrolledNode.refresh();
+    SimpleTraversalStrategy live = new SimpleTraversalStrategy();
+    Filter<AccessibilityNodeInfoCompat> filter =
+        composeNodeFilter(targetType, live.getSpeakingNodesCache());
+    return recoverFocusInScrolledContainer(scrolledNode, searchDirection, filter, previousPivot);
   }
 
   @VisibleForTesting
