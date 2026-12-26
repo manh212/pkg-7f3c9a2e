@@ -13,7 +13,7 @@
   <string name="mtut_btn_exit">Thoát hướng dẫn</string>
   <string name="mtut_state_checked">Đã bật</string>
   <string name="mtut_state_unchecked">Chưa bật</string>
-  <string name="mtut_map_title">Bản đồ 15 chặng Meridian</string>
+  <string name="mtut_map_title">Hướng dẫn Meridian</string>
   <string name="mtut_map_subtitle">Chọn chặng bạn muốn thực hành</string>
   <string name="mtut_map_hint">Bạn có thể đi lần lượt từ chặng 1, chọn trực tiếp phần mình quan tâm hoặc bấm Thoát hướng dẫn bất cứ lúc nào.</string>
   <string name="mtut_all_done">Bạn đã hoàn thành 15 chặng làm quen với Meridian. Bạn có thể mở lại hướng dẫn bất cứ lúc nào trong Trung tâm trợ giúp.</string>

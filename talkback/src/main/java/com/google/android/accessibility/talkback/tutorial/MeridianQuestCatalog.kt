@@ -3,195 +3,35 @@ package com.google.android.accessibility.talkback.tutorial
 import com.google.android.accessibility.talkback.R
 
 object MeridianQuestCatalog {
-  val chapters: List<QuestChapter> =
-    listOf(
-      QuestChapter(
-        id = "morning_desk",
-        region = QuestRegion.BASICS,
-        titleRes = R.string.mtut_ch1_title,
-        introRes = R.string.mtut_ch1_intro,
-        outroRes = R.string.mtut_ch1_outro,
-        practice = QuestPractice.MORNING_DESK,
-        steps =
-          listOf(
-            QuestStep("explore_items", R.string.mtut_ch1_s1_prompt, R.string.mtut_ch1_s1_nudge, R.string.mtut_ch1_s1_done, 4),
-            QuestStep("open_phone", R.string.mtut_ch1_s2_prompt, R.string.mtut_ch1_s2_nudge, R.string.mtut_ch1_s2_done),
-          ),
-      ),
-      QuestChapter(
-        id = "activate_and_pause",
-        region = QuestRegion.BASICS,
-        titleRes = R.string.mtut_ch2_title,
-        introRes = R.string.mtut_ch2_intro,
-        outroRes = R.string.mtut_ch2_outro,
-        practice = QuestPractice.CONTROLS_AND_STORY,
-        steps =
-          listOf(
-            QuestStep("toggle_switch", R.string.mtut_ch2_s1_prompt, R.string.mtut_ch2_s1_nudge, R.string.mtut_ch2_s1_done),
-            QuestStep("long_press_bell", R.string.mtut_ch2_s2_prompt, R.string.mtut_ch2_s2_nudge, R.string.mtut_ch2_s2_done),
-          ),
-      ),
-      QuestChapter(
-        id = "vn_news_reading",
-        region = QuestRegion.BASICS,
-        titleRes = R.string.mtut_ch3_title,
-        introRes = R.string.mtut_ch3_intro,
-        outroRes = R.string.mtut_ch3_outro,
-        practice = QuestPractice.VN_NEWS_ARTICLE,
-        steps =
-          listOf(
-            QuestStep("visit_headings", R.string.mtut_ch3_s1_prompt, R.string.mtut_ch3_s1_nudge, R.string.mtut_ch3_s1_done, 2),
-            QuestStep("continuous_read", R.string.mtut_ch3_s2_prompt, R.string.mtut_ch3_s2_nudge, R.string.mtut_ch3_s2_done),
-          ),
-      ),
-      QuestChapter(
-        id = "scroll_and_slider",
-        region = QuestRegion.BASICS,
-        titleRes = R.string.mtut_ch4_title,
-        introRes = R.string.mtut_ch4_intro,
-        outroRes = R.string.mtut_ch4_outro,
-        practice = QuestPractice.LIST_AND_SLIDER,
-        steps =
-          listOf(
-            QuestStep("adjust_slider", R.string.mtut_ch4_s1_prompt, R.string.mtut_ch4_s1_nudge, R.string.mtut_ch4_s1_done),
-            QuestStep("pick_song", R.string.mtut_ch4_s2_prompt, R.string.mtut_ch4_s2_nudge, R.string.mtut_ch4_s2_done),
-          ),
-      ),
-      QuestChapter(
-        id = "system_and_menu",
-        region = QuestRegion.BASICS,
-        titleRes = R.string.mtut_ch5_title,
-        introRes = R.string.mtut_ch5_intro,
-        outroRes = R.string.mtut_ch5_outro,
-        practice = QuestPractice.SYSTEM_AND_MENU,
-        steps =
-          listOf(
-            QuestStep("try_system_menu", R.string.mtut_ch5_s1_prompt, R.string.mtut_ch5_s1_nudge, R.string.mtut_ch5_s1_done, 2)
-          ),
-      ),
-      QuestChapter(
-        id = "hands_free_tricks",
-        region = QuestRegion.POWER_CONTROLS,
-        titleRes = R.string.mtut_ch6_title,
-        introRes = R.string.mtut_ch6_intro,
-        outroRes = R.string.mtut_ch6_outro,
-        practice = QuestPractice.HANDS_FREE_TRICKS,
-        steps =
-          listOf(
-            QuestStep("try_tricks", R.string.mtut_ch6_s1_prompt, R.string.mtut_ch6_s1_nudge, R.string.mtut_ch6_s1_done, 2)
-          ),
-      ),
-      QuestChapter(
-        id = "nav_groups_memory",
-        region = QuestRegion.POWER_CONTROLS,
-        titleRes = R.string.mtut_ch7_title,
-        introRes = R.string.mtut_ch7_intro,
-        outroRes = R.string.mtut_ch7_outro,
-        practice = QuestPractice.NAV_GROUPS_AND_MEMORY,
-        steps =
-          listOf(
-            QuestStep("test_nav_group", R.string.mtut_ch7_s1_prompt, R.string.mtut_ch7_s1_nudge, R.string.mtut_ch7_s1_done, 2)
-          ),
-      ),
-      QuestChapter(
-        id = "daily_tools",
-        region = QuestRegion.POWER_CONTROLS,
-        titleRes = R.string.mtut_ch8_title,
-        introRes = R.string.mtut_ch8_intro,
-        outroRes = R.string.mtut_ch8_outro,
-        practice = QuestPractice.DAILY_TOOLS_DEMO,
-        steps =
-          listOf(
-            QuestStep("try_daily_tools", R.string.mtut_ch8_s1_prompt, R.string.mtut_ch8_s1_nudge, R.string.mtut_ch8_s1_done, 2)
-          ),
-      ),
-      QuestChapter(
-        id = "vn_app_cards",
-        region = QuestRegion.VN_APPS_AND_TYPING,
-        titleRes = R.string.mtut_ch9_title,
-        introRes = R.string.mtut_ch9_intro,
-        outroRes = R.string.mtut_ch9_outro,
-        practice = QuestPractice.VN_APP_CARDS,
-        steps =
-          listOf(
-            QuestStep("zalo_quick_action", R.string.mtut_ch9_s1_prompt, R.string.mtut_ch9_s1_nudge, R.string.mtut_ch9_s1_done),
-            QuestStep("shopee_quick_action", R.string.mtut_ch9_s2_prompt, R.string.mtut_ch9_s2_nudge, R.string.mtut_ch9_s2_done),
-          ),
-      ),
-      QuestChapter(
-        id = "fast_typing_voice",
-        region = QuestRegion.VN_APPS_AND_TYPING,
-        titleRes = R.string.mtut_ch10_title,
-        introRes = R.string.mtut_ch10_intro,
-        outroRes = R.string.mtut_ch10_outro,
-        practice = QuestPractice.FAST_TYPING_AND_VOICE,
-        steps =
-          listOf(
-            QuestStep("type_or_simulate", R.string.mtut_ch10_s1_prompt, R.string.mtut_ch10_s1_nudge, R.string.mtut_ch10_s1_done)
-          ),
-      ),
-      QuestChapter(
-        id = "assistant_sandbox",
-        region = QuestRegion.ASSISTANT_AND_VISION,
-        titleRes = R.string.mtut_ch11_title,
-        introRes = R.string.mtut_ch11_intro,
-        outroRes = R.string.mtut_ch11_outro,
-        practice = QuestPractice.ASSISTANT_SANDBOX,
-        steps =
-          listOf(
-            QuestStep("try_assistant_cmd", R.string.mtut_ch11_s1_prompt, R.string.mtut_ch11_s1_nudge, R.string.mtut_ch11_s1_done)
-          ),
-      ),
-      QuestChapter(
-        id = "vision_sandbox",
-        region = QuestRegion.ASSISTANT_AND_VISION,
-        titleRes = R.string.mtut_ch12_title,
-        introRes = R.string.mtut_ch12_intro,
-        outroRes = R.string.mtut_ch12_outro,
-        practice = QuestPractice.VISION_SANDBOX,
-        steps =
-          listOf(
-            QuestStep("try_vision_tools", R.string.mtut_ch12_s1_prompt, R.string.mtut_ch12_s1_nudge, R.string.mtut_ch12_s1_done, 2)
-          ),
-      ),
-      QuestChapter(
-        id = "live_settings_tour",
-        region = QuestRegion.SETTINGS_AND_GRADUATION,
-        titleRes = R.string.mtut_ch13_title,
-        introRes = R.string.mtut_ch13_intro,
-        outroRes = R.string.mtut_ch13_outro,
-        practice = QuestPractice.LIVE_SETTINGS_TOUR,
-        steps =
-          listOf(
-            QuestStep("tour_settings", R.string.mtut_ch13_s1_prompt, R.string.mtut_ch13_s1_nudge, R.string.mtut_ch13_s1_done)
-          ),
-      ),
-      QuestChapter(
-        id = "ecosystem_hub",
-        region = QuestRegion.SETTINGS_AND_GRADUATION,
-        titleRes = R.string.mtut_ch14_title,
-        introRes = R.string.mtut_ch14_intro,
-        outroRes = R.string.mtut_ch14_outro,
-        practice = QuestPractice.ECOSYSTEM_HUB,
-        steps =
-          listOf(
-            QuestStep("explore_ecosystem", R.string.mtut_ch14_s1_prompt, R.string.mtut_ch14_s1_nudge, R.string.mtut_ch14_s1_done)
-          ),
-      ),
-      QuestChapter(
-        id = "graduation",
-        region = QuestRegion.SETTINGS_AND_GRADUATION,
-        titleRes = R.string.mtut_ch15_title,
-        introRes = R.string.mtut_ch15_intro,
-        outroRes = R.string.mtut_ch15_outro,
-        practice = QuestPractice.GRADUATION_CHALLENGE,
-        steps =
-          listOf(
-            QuestStep("final_mission", R.string.mtut_ch15_s1_prompt, R.string.mtut_ch15_s1_nudge, R.string.mtut_ch15_s1_done, 2)
-          ),
-      ),
-    )
-
+  val lessons = listOf(
+    Lesson("core_touch_safety", "Chạm và mở", listOf(
+      LessonStep(Skill.FIND, "Rê một ngón tay trên màn hình để tìm Đồng hồ. Khi nghe tên nút, nhấc tay lên.", "Rê chậm một ngón tay đến khi nghe Đồng hồ."),
+      LessonStep(Skill.OPEN, "Bạn đã tìm thấy Đồng hồ. Chạm nhanh hai lần bằng một ngón tay để mở.", "Chạm hai lần liên tiếp ở vị trí thuận tay. Không cần tìm lại nút."),
+    )),
+    Lesson("core_move", "Vuốt qua các mục", listOf(
+      LessonStep(Skill.FORWARD, "Bắt đầu ở Điện thoại. %s để đến Tin nhắn.", "Đặt một ngón tay xuống, vuốt nhanh rồi nhấc tay lên."),
+      LessonStep(Skill.LAST, "%s thêm một lần để đến Danh bạ.", "Từ Tin nhắn, vuốt đến mục kế tiếp."),
+      LessonStep(Skill.PREVIOUS, "Bây giờ, %s để trở về Tin nhắn.", "Vuốt theo chiều ngược lại để lùi một mục."),
+    )),
+    Lesson("core_back", "Quay lại và ngắt đọc", listOf(
+      LessonStep(Skill.BACK, "Bạn đang ở trang mẫu. %s để quay lại bài học.", "Lệnh Quay lại chỉ đóng trang mẫu đang mở."),
+      LessonStep(Skill.STOP, "Khi nghe đoạn văn, %s để ngắt lời đọc.", "Chạm nhanh hai lần vào đoạn văn để nghe và thử lại."),
+    )),
+    Lesson("core_up_down_unified", "Vuốt theo ngữ cảnh", listOf(
+      LessonStep(Skill.LETTER, "Trên dòng chữ, %s để nghe ký tự tiếp theo.", "Tìm dòng Hẹn lúc ba giờ rồi dùng cử chỉ vừa nghe."),
+      LessonStep(Skill.SLIDER, "Trên thanh âm lượng mẫu, %s để tăng một mức.", "Tìm thanh trượt rồi tăng từ 50 lên 60 phần trăm."),
+      LessonStep(Skill.PIN, "Trên tin nhắn của Minh, %s để chọn Ghim.", "Nghe tên Ghim rồi chạm nhanh hai lần vào màn hình."),
+      LessonStep(Skill.ANSWER, "Lan đang gọi trong bài tập. %s để chọn Trả lời.", "Nghe Trả lời rồi chạm nhanh hai lần. Đây là cuộc gọi mẫu."),
+      LessonStep(Skill.WORD, "Đang đọc theo ký tự. %s để đổi công cụ đọc sang Từ.", "Đổi công cụ đọc, sau đó bạn có thể nghe từng từ."),
+    )),
+    Lesson("core_read", "Đọc liên tục", listOf(
+      LessonStep(Skill.READ, "Chọn đoạn văn bên dưới. %s để đọc liên tục từ đó.", "Chạm vào đoạn văn, nhấc tay rồi dùng lệnh đọc từ mục đang chọn."),
+    )),
+    Lesson("core_menu", "Mở menu Meridian", listOf(
+      LessonStep(Skill.MENU, "%s để mở menu Meridian trong bài tập.", "Menu tập hợp các lệnh thường dùng của Meridian."),
+      LessonStep(Skill.DISMISS, "Bạn đã mở menu. %s để đóng menu và kết thúc bài học.", "Dùng lệnh Quay lại như ở bài ba."),
+    )),
+  )
   val settingsTourTopics: List<SettingsTourTopic> =
     listOf(
       SettingsTourTopic("tts", R.string.mtut_tour_voice),
@@ -211,5 +51,4 @@ object MeridianQuestCatalog {
       SettingsTourTopic("keyboard_store", R.string.mtut_tour_store),
     )
 
-  fun indexOf(id: String?): Int = chapters.indexOfFirst { it.id == id }
 }
