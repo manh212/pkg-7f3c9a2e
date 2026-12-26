@@ -3,6 +3,8 @@ package com.google.android.accessibility.talkback.update
 import android.content.Context
 import android.net.Network
 import com.google.android.accessibility.talkback.licensing.AccountSession
+import android.os.SystemClock
+import com.google.android.libraries.accessibility.utils.log.LogUtils
 import com.google.crypto.tink.subtle.Ed25519Verify
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -16,8 +18,13 @@ import org.json.JSONObject
 
 object VpsDistribution {
   val ROOT = io.meridian.licensing.EndpointCodec.decode("HeDHooIqAGFcvJjk2D4WaFSzkOzTMioRPAzyla_JOFI8B-fAuJJ6WiQD5Q", 117)
+  private const val TAG = "VpsDistribution"
   private const val MAX_ENVELOPE = 8 * 1024 * 1024
   private const val MAX_PAYLOAD = 4 * 1024 * 1024
+  private const val FILE_CONNECT_TIMEOUT_MS = 30_000
+  private const val FILE_READ_TIMEOUT_MS = 30_000
+  private const val METADATA_CONNECT_TIMEOUT_MS = 8_000
+  private const val METADATA_READ_TIMEOUT_MS = 10_000
   private val pinnedKey = Base64.getDecoder().decode("HoASgBV/drWoT04p3eZMsvRsPs+rhz09Ta6+XHY506c=")
   private val domain = "MERIDIAN-PUBLICATION-V1\n".toByteArray(Charsets.UTF_8)
   private val sessionDomain = "MERIDIAN-ACCOUNT-SESSION-V1\n".toByteArray(Charsets.UTF_8)
@@ -134,15 +141,21 @@ object VpsDistribution {
     return Artifact(name, size, hash)
   }
 
-  fun connection(url: String, network: Network? = null, token: String? = null): HttpURLConnection {
+  fun connection(
+    url: String,
+    network: Network? = null,
+    token: String? = null,
+    connectTimeoutMs: Int = FILE_CONNECT_TIMEOUT_MS,
+    readTimeoutMs: Int = FILE_READ_TIMEOUT_MS,
+  ): HttpURLConnection {
     val valid = url == "$ROOT/update" || url == "$ROOT/update/beta" || url == "$ROOT/catalog" ||
       (url.startsWith("$ROOT/file/") && runCatching { fileUrl(url.removePrefix("$ROOT/file/")) == url }.getOrDefault(false))
     if (!valid) throw IOException("Nguồn tải không hợp lệ.")
     val target = URL(url)
     val connection = (network?.openConnection(target) ?: target.openConnection()) as HttpURLConnection
     if (connection is HttpsURLConnection) VpsTlsPinning.apply(connection)
-    connection.connectTimeout = 30_000
-    connection.readTimeout = 30_000
+    connection.connectTimeout = connectTimeoutMs
+    connection.readTimeout = readTimeoutMs
     connection.useCaches = false
     connection.instanceFollowRedirects = false
     connection.setRequestProperty("Accept-Encoding", "identity")
@@ -178,11 +191,26 @@ object VpsDistribution {
   }
 
   private fun fetch(url: String, token: String?, network: Network? = null): JSONObject {
-    val connection = connection(url, network, token)
+    val label = url.removePrefix(ROOT).ifEmpty { "/" }
+    val startedAt = SystemClock.elapsedRealtime()
+    val connection =
+      connection(
+        url,
+        network = network,
+        token = token,
+        connectTimeoutMs = METADATA_CONNECT_TIMEOUT_MS,
+        readTimeoutMs = METADATA_READ_TIMEOUT_MS,
+      )
     try {
       val code = connection.responseCode
-      if (token != null && (code == 401 || code == 403)) throw AccessDenied()
-      if (code != HttpURLConnection.HTTP_OK) throw IOException("Máy chủ chưa cung cấp bản tải hợp lệ.")
+      if (token != null && (code == 401 || code == 403)) {
+        LogUtils.w(TAG, "fetch %s denied (HTTP %d) in %dms", label, code, SystemClock.elapsedRealtime() - startedAt)
+        throw AccessDenied()
+      }
+      if (code != HttpURLConnection.HTTP_OK) {
+        LogUtils.w(TAG, "fetch %s HTTP %d in %dms", label, code, SystemClock.elapsedRealtime() - startedAt)
+        throw IOException("Máy chủ chưa cung cấp bản tải hợp lệ.")
+      }
       val bytes = connection.inputStream.use { input ->
         val out = ByteArrayOutputStream()
         val buffer = ByteArray(8192)
@@ -194,7 +222,18 @@ object VpsDistribution {
         }
         out.toByteArray()
       }
-      return verifyEnvelope(bytes.toString(Charsets.UTF_8))
+      val result = verifyEnvelope(bytes.toString(Charsets.UTF_8))
+      LogUtils.i(TAG, "fetch %s OK (%d bytes) in %dms", label, bytes.size, SystemClock.elapsedRealtime() - startedAt)
+      return result
+    } catch (e: IOException) {
+      LogUtils.w(
+        TAG,
+        "fetch %s failed (%s) in %dms",
+        label,
+        e.javaClass.simpleName,
+        SystemClock.elapsedRealtime() - startedAt,
+      )
+      throw e
     } finally {
       connection.disconnect()
     }

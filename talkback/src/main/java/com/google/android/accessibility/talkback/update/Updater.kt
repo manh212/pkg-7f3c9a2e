@@ -189,6 +189,8 @@ object Updater {
 
   @JvmStatic
   fun clearDeveloperAccess(context: Context) {
+    lastCheckResult = null
+    lastCheckResultAtMs = 0L
     SharedPreferencesUtils.getSharedPreferences(context)
       .edit()
       .remove(PREF_VERIFIED_DEVELOPER)
@@ -226,8 +228,8 @@ object Updater {
           devPreference.isChecked = false
         }
       }
-      executor.execute {
-        val isDev = refreshVerifiedDeveloper(ctx)
+      parallelCheckExecutor.execute {
+        val isDev = refreshVerifiedDeveloper(ctx, force = false)
         mainHandler.post {
           if (fragment.isAdded) {
             if (!isDev && devPreference is androidx.preference.TwoStatePreference) {
@@ -325,16 +327,101 @@ object Updater {
   fun isDevBuildsEnabled(context: Context): Boolean =
     isVerifiedDeveloper(context) && isDevBuildsPrefRawEnabled(context)
 
+  private val RECENT_CHECK_CACHE_TTL_MS = TimeUnit.SECONDS.toMillis(15)
+  private val checkStateLock = Any()
+  private var inFlightCheck: java.util.concurrent.Future<AvailableUpdates>? = null
+  @Volatile private var lastCheckResult: AvailableUpdates? = null
+  @Volatile private var lastCheckResultAtMs: Long = 0L
+
+  private fun getOrRunCheckAll(context: Context, allowRecentCache: Boolean): AvailableUpdates {
+    val now = android.os.SystemClock.elapsedRealtime()
+    if (allowRecentCache) {
+      val cached = lastCheckResult
+      if (cached != null && now - lastCheckResultAtMs in 0..RECENT_CHECK_CACHE_TTL_MS) {
+        LogUtils.i(TAG, "Reusing recent update check result (%dms old)", now - lastCheckResultAtMs)
+        return cached
+      }
+    }
+    val future: java.util.concurrent.Future<AvailableUpdates>
+    val isOwner: Boolean
+    synchronized(checkStateLock) {
+      val existing = inFlightCheck
+      if (existing != null && !existing.isDone) {
+        future = existing
+        isOwner = false
+      } else {
+        val created =
+          parallelCheckExecutor.submit<AvailableUpdates> {
+            val result = checkAll(context)
+            lastCheckResult = result
+            lastCheckResultAtMs = android.os.SystemClock.elapsedRealtime()
+            result
+          }
+        inFlightCheck = created
+        future = created
+        isOwner = true
+      }
+    }
+    if (!isOwner) {
+      LogUtils.i(TAG, "Joining in-flight update check")
+    }
+    return try {
+      future.get()
+    } catch (e: java.util.concurrent.ExecutionException) {
+      val cause = e.cause
+      if (cause is Exception) throw cause else throw IOException("Update check failed", cause)
+    } finally {
+      if (isOwner) {
+        synchronized(checkStateLock) {
+          if (inFlightCheck === future) {
+            inFlightCheck = null
+          }
+        }
+      }
+    }
+  }
+
   private fun checkAll(context: Context): AvailableUpdates {
-    if (isDevBuildsPrefRawEnabled(context) || isVerifiedDeveloper(context)) {
-      refreshVerifiedDeveloper(context, force = false)
+    val startedAt = android.os.SystemClock.elapsedRealtime()
+    val needRoleCheck = isDevBuildsPrefRawEnabled(context) || isVerifiedDeveloper(context)
+    val alreadyVerifiedDev = isVerifiedDeveloper(context)
+    val roleFuture =
+      if (needRoleCheck && alreadyVerifiedDev) {
+        // Refresh cached developer role in parallel so it does not stall update checks.
+        parallelCheckExecutor.submit {
+          val roleStart = android.os.SystemClock.elapsedRealtime()
+          refreshVerifiedDeveloper(context, force = false)
+          LogUtils.i(TAG, "role refresh finished in %dms", android.os.SystemClock.elapsedRealtime() - roleStart)
+        }
+      } else {
+        if (needRoleCheck) {
+          val roleStart = android.os.SystemClock.elapsedRealtime()
+          refreshVerifiedDeveloper(context, force = false)
+          LogUtils.i(TAG, "role sync finished in %dms", android.os.SystemClock.elapsedRealtime() - roleStart)
+        }
+        null
+      }
+    val storeFuture = parallelCheckExecutor.submit<Pair<Result<List<KeyboardStore.StoreUpdate>>, Long>> {
+      val s = android.os.SystemClock.elapsedRealtime()
+      val r = runCatching { KeyboardStore.fetchAvailableUpdates(context) }
+      r to (android.os.SystemClock.elapsedRealtime() - s)
     }
-    val storeFuture = parallelCheckExecutor.submit<Result<List<KeyboardStore.StoreUpdate>>> {
-      runCatching { KeyboardStore.fetchAvailableUpdates(context) }
-    }
+    val appStart = android.os.SystemClock.elapsedRealtime()
     val appResult = runCatching { UpdateChecker.check(context) }
-    val storeResult = runCatching { storeFuture.get() }.getOrElse { Result.failure(it) }
+    val appMs = android.os.SystemClock.elapsedRealtime() - appStart
+    val (storeResult, storeMs) =
+      runCatching { storeFuture.get() }.getOrElse { Result.failure<List<KeyboardStore.StoreUpdate>>(it) to 0L }
+    roleFuture?.let { /* let parallel role refresh complete without blocking UI result */ }
     val storeAccessDenied = storeResult.exceptionOrNull() is VpsDistribution.AccessDenied
+    LogUtils.i(
+      TAG,
+      "checkAll done in %dms (app=%dms ok=%s, store=%dms ok=%s)",
+      android.os.SystemClock.elapsedRealtime() - startedAt,
+      appMs,
+      appResult.isSuccess,
+      storeMs,
+      storeResult.isSuccess,
+    )
     if (appResult.isFailure && storeResult.getOrDefault(emptyList()).isEmpty() ||
       storeResult.isFailure && !storeAccessDenied && appResult.getOrNull() == null) {
       throw (appResult.exceptionOrNull() ?: storeResult.exceptionOrNull() ?: IOException("Update check failed"))
@@ -363,7 +450,7 @@ object Updater {
     executor.execute {
       val available =
         try {
-          checkAll(context)
+          getOrRunCheckAll(context, allowRecentCache = false)
         } catch (e: Exception) {
           LogUtils.w(TAG, "Automatic update check failed: %s", e)
           return@execute
@@ -396,13 +483,14 @@ object Updater {
 
   /** Checks now for both Meridian and App Store updates, and offers to install them. */
   @JvmStatic
-  fun checkManually(activity: Activity) {
+  @JvmOverloads
+  fun checkManually(activity: Activity, allowRecentCache: Boolean = false) {
     val context = activity.applicationContext
     toast(context, R.string.update_checking)
-    executor.execute {
+    parallelCheckExecutor.execute {
       val available =
         try {
-          checkAll(context)
+          getOrRunCheckAll(context, allowRecentCache = allowRecentCache)
         } catch (e: Exception) {
           LogUtils.w(TAG, "Update check failed: %s", e)
           mainHandler.post { toast(context, R.string.update_check_failed) }

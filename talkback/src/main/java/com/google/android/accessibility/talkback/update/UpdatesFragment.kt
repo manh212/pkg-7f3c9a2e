@@ -29,7 +29,7 @@ class UpdatesFragment : TalkbackBaseFragment(R.xml.updates_preferences) {
     super.onCreatePreferences(savedInstanceState, rootKey)
     Updater.setUpPreferences(this)
     if (savedInstanceState == null) {
-      activity?.let { Updater.checkManually(it) }
+      activity?.let { Updater.checkManually(it, allowRecentCache = true) }
     }
   }
 }
