@@ -70,6 +70,7 @@ public final class BackgroundEventGate {
   private final Runnable releasePending = this::releasePending;
   private final Runnable clearStaleTouch = this::clearStaleTouch;
   private boolean strict;
+  private boolean coalesceTouchingSubtree = true;
   private boolean interactionPriorityEnabled;
   private boolean touching;
   private static final long MAX_BACKGROUND_WAIT_MS = 650;
@@ -106,6 +107,8 @@ public final class BackgroundEventGate {
 
   public void setProcessingLevel(String level) {
     boolean nextStrict = "very_low".equals(level);
+    coalesceTouchingSubtree =
+        !"medium".equals(level) && !"high".equals(level) && !"very_high".equals(level);
     if (strict != nextStrict) {
       boolean wasTouching = touching;
       clear();
@@ -329,7 +332,9 @@ public final class BackgroundEventGate {
         // không làm tắc hàng đợi và giữ độ trễ vuốt đồng đều như ứng dụng nhẹ.
         if (TraversalTreeCache.shouldUseLiveTraversal(event.getWindowId())) {
           if (!hasMeaningfulScrollPosition(event)
-              && (touching || (lastInput > 0 && receivedAt - lastInput < INPUT_GRACE_MS))) {
+              && (touching
+                  ? coalesceTouchingSubtree
+                  : lastInput > 0 && receivedAt - lastInput < INPUT_GRACE_MS)) {
             return true;
           }
           if (!touching) {

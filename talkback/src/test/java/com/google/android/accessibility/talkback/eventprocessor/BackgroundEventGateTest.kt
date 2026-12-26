@@ -294,6 +294,7 @@ class BackgroundEventGateTest {
   @Test
   fun foregroundSubtreeChangesAreAdmittedImmediatelyDuringTouch() {
     gate.setProcessingLevel("medium")
+    LatencyExperiments.setEnabled(LatencyExperiments.Feature.INPUT_PRIORITY, true)
     gate.setInteractionPriorityEnabled(true)
     advance(1000)
     repeat(4) { assertTrue(gate.onAccessibilityEvent(structural())) }
@@ -569,6 +570,28 @@ class BackgroundEventGateTest {
     }
     gate.onAccessibilityEvent(event(AccessibilityEvent.TYPE_TOUCH_INTERACTION_START, "chat", 9))
     assertFalse(gate.onAccessibilityEvent(structural(window = 9, pkg = "chat")))
+    val position = structural(window = 9, pkg = "chat").also {
+      it.fromIndex = 3
+      it.toIndex = 6
+      it.itemCount = 20
+    }
+    assertTrue(gate.onAccessibilityEvent(position))
+  }
+
+  @Test fun higherProcessingLevelsPreserveChurningSubtreeUpdatesDuringTouch() {
+    for (level in listOf("high", "very_high")) {
+      gate.clear()
+      gate.setProcessingLevel(level)
+      LatencyExperiments.setEnabled(LatencyExperiments.Feature.INPUT_PRIORITY, true)
+      gate.onAccessibilityEvent(event(AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED, "chat", 9))
+      repeat(12) {
+        gate.onAccessibilityEvent(structural(window = 9, pkg = "chat"))
+      }
+      gate.onAccessibilityEvent(event(AccessibilityEvent.TYPE_TOUCH_INTERACTION_START, "chat", 9))
+      repeat(5) {
+        assertTrue(gate.onAccessibilityEvent(structural(window = 9, pkg = "chat")))
+      }
+    }
   }
 
   @Test fun touchInteractionStartPrunesStalePendingForegroundContentChange() {
