@@ -346,59 +346,9 @@ public final class SemanticScreenKey {
       return "";
     }
     String s = raw.toString().trim();
-    if (s.isEmpty()) {
-      return "";
-    }
     s = DYNAMIC_COUNT_PATTERN.matcher(s).replaceAll(" ");
-    return collapseWhitespace(s).toLowerCase(Locale.ROOT);
-  }
-
-  @NonNull
-  private static String collapseWhitespace(@NonNull String input) {
-    int len = input.length();
-    int start = 0;
-    while (start < len && Character.isWhitespace(input.charAt(start))) {
-      start++;
-    }
-    int end = len;
-    while (end > start && Character.isWhitespace(input.charAt(end - 1))) {
-      end--;
-    }
-    if (start >= end) {
-      return "";
-    }
-    boolean needsCollapse = false;
-    boolean prevSpace = false;
-    for (int i = start; i < end; i++) {
-      char c = input.charAt(i);
-      if (Character.isWhitespace(c)) {
-        if (prevSpace || c != ' ') {
-          needsCollapse = true;
-          break;
-        }
-        prevSpace = true;
-      } else {
-        prevSpace = false;
-      }
-    }
-    if (!needsCollapse) {
-      return (start == 0 && end == len) ? input : input.substring(start, end);
-    }
-    StringBuilder out = new StringBuilder(end - start);
-    prevSpace = false;
-    for (int i = start; i < end; i++) {
-      char c = input.charAt(i);
-      if (Character.isWhitespace(c)) {
-        if (!prevSpace) {
-          out.append(' ');
-          prevSpace = true;
-        }
-      } else {
-        out.append(c);
-        prevSpace = false;
-      }
-    }
-    return out.toString();
+    s = s.replaceAll("\\s+", " ").trim();
+    return s.toLowerCase(Locale.ROOT);
   }
 
   @NonNull

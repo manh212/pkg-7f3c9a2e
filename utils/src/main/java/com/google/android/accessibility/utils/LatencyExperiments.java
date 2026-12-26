@@ -300,9 +300,6 @@ public final class LatencyExperiments {
   }
 
   public static long inputQuietDelay(long quietMillis) {
-    if (lastInput == 0L) {
-      return 0L;
-    }
     return Math.max(0, quietMillis - (SystemClock.uptimeMillis() - lastInput));
   }
 

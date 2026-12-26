@@ -2799,14 +2799,6 @@ public class AccessibilityNodeInfoUtils {
       AccessibilityNodeInfoCompat node,
       Filter<AccessibilityNodeInfoCompat> filter,
       @Nullable Filter<AccessibilityNodeInfoCompat> filterToSkip) {
-    return searchFromBfs(node, filter, filterToSkip, /* shouldStop= */ null);
-  }
-
-  public static @Nullable AccessibilityNodeInfoCompat searchFromBfs(
-      AccessibilityNodeInfoCompat node,
-      Filter<AccessibilityNodeInfoCompat> filter,
-      @Nullable Filter<AccessibilityNodeInfoCompat> filterToSkip,
-      java.util.function.@Nullable BooleanSupplier shouldStop) {
     if (node == null) {
       return null;
     }
@@ -2817,9 +2809,6 @@ public class AccessibilityNodeInfoUtils {
     queue.add(node);
 
     while (!queue.isEmpty()) {
-      if (shouldStop != null && shouldStop.getAsBoolean()) {
-        return null;
-      }
       final AccessibilityNodeInfoCompat item = queue.removeFirst();
       visitedNodes.add(item);
 
@@ -2831,15 +2820,9 @@ public class AccessibilityNodeInfoUtils {
         return item;
       }
 
-      if (shouldStop != null && shouldStop.getAsBoolean()) {
-        return null;
-      }
       final int childCount = item.getChildCount();
 
       for (int i = 0; i < childCount; i++) {
-        if (shouldStop != null && shouldStop.getAsBoolean()) {
-          return null;
-        }
         final AccessibilityNodeInfoCompat child = item.getChild(i);
 
         if (child != null && !visitedNodes.contains(child)) {

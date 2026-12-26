@@ -889,22 +889,12 @@ public class CursorGranularityManager {
    *
    * @param root The root node of the node description tree. loop in the node tree.
    */
-  private static boolean hasClearableSelection(AccessibilityNodeInfoCompat node) {
-    if (node.isEditable()) {
-      return true;
-    }
-    int start = node.getTextSelectionStart();
-    int end = node.getTextSelectionEnd();
-    return start >= 0 && start != end;
-  }
-
   private static void resetNavigableNodesSelection(
       AccessibilityNodeInfoCompat root, EventId eventId, Pipeline.FeedbackReturner pipeline) {
     if (root == null) {
       return;
     }
-    if (AccessibilityNodeInfoUtils.supportsAction(root, ACTION_SET_SELECTION)
-        && hasClearableSelection(root)) {
+    if (AccessibilityNodeInfoUtils.supportsAction(root, ACTION_SET_SELECTION)) {
       pipeline.returnFeedback(eventId, Feedback.nodeAction(root, ACTION_SET_SELECTION));
     }
 
@@ -916,7 +906,6 @@ public class CursorGranularityManager {
             (node) ->
                 FILTER_NON_FOCUSABLE_VISIBLE_NODE.accept(node)
                     && AccessibilityNodeInfoUtils.supportsAction(node, ACTION_SET_SELECTION)
-                    && hasClearableSelection(node)
                     && pipeline.returnFeedback(
                         eventId, Feedback.nodeAction(node, ACTION_SET_SELECTION))));
   }
