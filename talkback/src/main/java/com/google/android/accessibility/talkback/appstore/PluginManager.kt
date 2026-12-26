@@ -83,7 +83,7 @@ object PluginManager {
   )
   private val loaders = ConcurrentHashMap<String, LoadedPlugin>()
   private val lock = Any()
-  private val mainHandler = Handler(Looper.getMainLooper())
+  private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
   private val loadExecutor =
     Executors.newSingleThreadExecutor { runnable ->
       Thread(runnable, "meridian-plugin-load").apply { isDaemon = true }

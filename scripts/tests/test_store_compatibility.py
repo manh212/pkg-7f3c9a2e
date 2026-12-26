@@ -128,6 +128,32 @@ class StoreCompatibilityTests(unittest.TestCase):
     def test_missing_host_array_element_is_checked(self):
         self.assertTrue(self.missing(EMPTY, types=["[" + HOST]))
 
+    def test_shadowed_subtitle_buffer_cannot_be_used_as_a_repackaged_decoder_buffer(self):
+        subtitle = "Landroidx/media3/extractor/text/SubtitleOutputBuffer;"
+        base = "Lcom/apk/radio/internal/p6;"
+        time = (base, "timeUs", "J")
+        host = ({subtitle: (OBJECT, [])}, set(), set())
+        plugin = ({CLIENT: (OBJECT, []), subtitle: (base, []), base: (OBJECT, [])}, {time}, set())
+        platform = ({OBJECT: (None, [])}, set(), set())
+        call = (CLIENT, "getBuffer", "()" + subtitle)
+        refs = (set(), {time}, {call}, {CLIENT: (set(), {time}, {call})})
+        normal = check.loader_prefixes("other_app")
+        failures = check.missing_references(host, platform, plugin, refs, *normal, contract=set(), roots={CLIENT})
+        self.assertEqual([f"shadowed class {subtitle} loses plugin superclass {base} used by {CLIENT}"], failures)
+        radio = check.loader_prefixes("meridian_radio")
+        self.assertEqual([], check.missing_references(host, platform, plugin, refs, *radio,
+                                                      contract=set(), roots={CLIENT}))
+        self.assertEqual([], check.missing_references(host, platform, plugin, refs, *normal,
+                                                      contract=set(), roots={base}))
+
+    def test_unrelated_bundled_base_or_same_hierarchy_is_not_a_conflict(self):
+        shared = "Lcom/example/Shared;"
+        private = "Lcom/example/internal/Base;"
+        host = ({shared: (OBJECT, [])}, set(), set())
+        plugin = ({CLIENT: (OBJECT, []), shared: (OBJECT, []), private: (OBJECT, [])}, set(), set())
+        refs = (set(), set(), set(), {CLIENT: ({shared}, {(private, "value", "I")}, set())})
+        self.assertEqual([], check.missing_references(host, EMPTY, plugin, refs, contract=set()))
+
     def test_isolated_sdk_uses_its_bundled_class_before_the_host_copy(self):
         owner = "Lcom/google/mlkit/Api;"
         member = (owner, "newVersion", "()V")

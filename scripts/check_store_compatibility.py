@@ -94,6 +94,34 @@ def resolves(member, classes, declared):
     return False
 
 
+def shadowed_base_conflicts(plugin_classes, shadowed, callers, active):
+    duplicates = plugin_classes.keys() & shadowed
+    if not duplicates:
+        return []
+    conflicts = set()
+    for caller in active:
+        if caller not in callers:
+            continue
+        types, fields, methods = callers[caller]
+        members = fields | methods
+        receivers = {owner for owner, _, _ in members if owner in plugin_classes and owner not in shadowed}
+        if not receivers:
+            continue
+        used = {name.lstrip("[") for name in types}
+        for owner, _, signature in members:
+            used.add(owner)
+            used.update(re.findall(r"L[^;]+;", signature))
+        for duplicate in used & duplicates:
+            current, visited = duplicate, set()
+            while current in plugin_classes and current not in visited:
+                visited.add(current)
+                current = plugin_classes[current][0]
+                if current in receivers:
+                    conflicts.add(f"shadowed class {duplicate} loses plugin superclass {current} used by {caller}")
+                    break
+    return sorted(conflicts)
+
+
 def missing_references(host, platform, plugin, references, child_first=(), child_only=(), contract=None, statistics=None, roots=None):
     preferred = {owner for owner in plugin[0] if owner.startswith(child_first + child_only)}
     hidden = {owner for owner in host[0] if owner.startswith(child_only)} | preferred
@@ -170,7 +198,7 @@ def missing_references(host, platform, plugin, references, child_first=(), child
         if parent and (contract is None or shared(parent)):
             required.add(parent)
         required.update(value for value in interfaces if contract is None or shared(value))
-    missing = []
+    missing = shadowed_base_conflicts(plugin[0], shadowed, references[3], active) if len(references) == 4 else []
     for owner in sorted(required):
         if owner.startswith("["):
             continue
@@ -238,6 +266,22 @@ def file_hash(path):
         return hashlib.file_digest(data, "sha256").hexdigest()
 
 
+def loader_prefixes(plugin_id):
+    child_first = ()
+    if plugin_id == "meridian_radio":
+        child_first += ("Landroidx/media3/",)
+    if plugin_id in ("guided_photo", "offline_translation"):
+        child_first += ("Lcom/google/mlkit/", "Lcom/google/android/gms/", "Lcom/google/firebase/",
+                        "Lcom/google/android/datatransport/", "Landroidx/activity/",
+                        "Landroidx/collection/", "Landroidx/core/graphics/drawable/")
+    if plugin_id in ("guided_photo", "object_finder"):
+        child_first += ("Lcom/google/protobuf/",)
+    if plugin_id == "local_llm":
+        child_first += ("Lkotlinx/coroutines/",)
+    child_only = ("Lcom/google/android/libraries/assistant/soda/",) if plugin_id == "offline_dictation" else ()
+    return child_first, child_only
+
+
 def verify_package(path, host, platform, host_api, checksum=None, contract=None, seeds=None):
     if checksum and file_hash(path) != checksum:
         raise ValueError(f"Package checksum mismatch: {path.name}")
@@ -250,16 +294,7 @@ def verify_package(path, host, platform, host_api, checksum=None, contract=None,
         seeds.update(dependency_seeds(plugin, references))
     if manifest.get("dex") and dex_count == 0:
         raise ValueError(f"{manifest['id']} has no declared DEX")
-    child_first = ()
-    if manifest["id"] in ("guided_photo", "offline_translation"):
-        child_first += ("Lcom/google/mlkit/", "Lcom/google/android/gms/", "Lcom/google/firebase/",
-                        "Lcom/google/android/datatransport/", "Landroidx/activity/",
-                        "Landroidx/collection/", "Landroidx/core/graphics/drawable/")
-    if manifest["id"] in ("guided_photo", "object_finder"):
-        child_first += ("Lcom/google/protobuf/",)
-    if manifest["id"] == "local_llm":
-        child_first += ("Lkotlinx/coroutines/",)
-    child_only = ("Lcom/google/android/libraries/assistant/soda/",) if manifest["id"] == "offline_dictation" else ()
+    child_first, child_only = loader_prefixes(manifest["id"])
     entries = [manifest.get(key) for key in ("entryClass", "menuProviderClass", "diagnosticsClass")]
     entries.extend(item.get("actionClass") for item in manifest.get("commands", []))
     prefixes = list(HOST_PREFIXES)
