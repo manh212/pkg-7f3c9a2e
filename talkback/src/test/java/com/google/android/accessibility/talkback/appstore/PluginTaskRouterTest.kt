@@ -9,6 +9,7 @@ import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import java.util.function.Consumer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -30,6 +31,7 @@ class PluginTaskRouterTest {
 
   @Before
   fun enableReader() {
+    TestDelegate.instances.clear()
     app = RuntimeEnvironment.getApplication()
     Settings.Secure.putString(app.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
       ComponentName(app.packageName, "com.google.android.marvin.talkback.TalkBackService").flattenToString())
@@ -126,7 +128,6 @@ class PluginTaskRouterTest {
 
   @Test
   fun reopeningMusicAfterNewsKeepsMusicSessionAndOnlyNewsHandlesNewsBack() {
-    TestDelegate.instances.clear()
     val startMusic = requireNotNull(PluginTaskRouter.appIntent(app, MUSIC, null))
     val startNews = requireNotNull(PluginTaskRouter.appIntent(app, NEWS, null))
     val music = Robolectric.buildActivity(MusicFixture::class.java, startMusic).setup()
@@ -157,13 +158,53 @@ class PluginTaskRouterTest {
     }
   }
 
+  @Test
+  fun loadingMusicRoutesOnlyThePendingAudioIntentAfterAttachment() {
+    val start = requireNotNull(PluginTaskRouter.appIntent(app, MUSIC, null))
+    val host = Robolectric.buildActivity(LoadingMusicFixture::class.java, start).setup()
+    try {
+      val audio = Intent(start).setAction(Intent.ACTION_VIEW).putExtra("music.open_path", "/demo.mp3")
+      host.get().deliver(audio)
+      host.get().deliver(requireNotNull(PluginTaskRouter.appIntent(app, NEWS, null)))
+      assertFalse(TestDelegate.instances.containsKey(MUSIC))
+      host.get().completeLoad()
+      val ui = TestDelegate.instances.getValue(MUSIC)
+      assertEquals("/demo.mp3", ui.intents.single().getStringExtra("music.open_path"))
+      assertFalse(TestDelegate.instances.containsKey(NEWS))
+    } finally {
+      host.pause().stop().destroy()
+    }
+  }
+
+  @Test
+  fun destroyedMusicHostIgnoresLateLoadingResult() {
+    val start = requireNotNull(PluginTaskRouter.appIntent(app, MUSIC, null))
+    val host = Robolectric.buildActivity(LoadingMusicFixture::class.java, start).setup()
+    val screen = host.get()
+    host.pause().stop().destroy()
+    screen.completeLoad()
+    assertFalse(TestDelegate.instances.containsKey(MUSIC))
+  }
+
   private fun legacy(pluginId: String, target: String): Intent = Intent(app, PluginProxyActivity::class.java)
     .putExtra(PluginProxyActivity.EXTRA_PLUGIN_ID, pluginId)
     .putExtra(PluginProxyActivity.EXTRA_TARGET_CLASS, target)
 
   open class LegacyFixture : PluginProxyActivity() {
     override fun loadDelegateClass(pluginId: String, targetClass: String): Class<*> = TestDelegate::class.java
+    override fun loadDelegateClassAsync(pluginId: String, targetClass: String, onLoaded: Consumer<Class<*>?>) {
+      onLoaded.accept(loadDelegateClass(pluginId, targetClass))
+    }
     fun deliver(intent: Intent) = onNewIntent(intent)
+  }
+
+  class LoadingMusicFixture : LegacyFixture() {
+    private lateinit var pending: Consumer<Class<*>?>
+    override fun taskPluginId(): String = MUSIC
+    override fun loadDelegateClassAsync(pluginId: String, targetClass: String, onLoaded: Consumer<Class<*>?>) {
+      pending = onLoaded
+    }
+    fun completeLoad() = pending.accept(TestDelegate::class.java)
   }
 
   class MusicFixture : LegacyFixture() { override fun taskPluginId(): String = MUSIC }

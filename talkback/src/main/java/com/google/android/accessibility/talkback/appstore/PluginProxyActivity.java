@@ -8,6 +8,7 @@ import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import com.google.android.libraries.accessibility.utils.log.LogUtils;
+import java.util.function.Consumer;
 
 /**
  * Generic host Activity that runs any plugin screen implementing {@link PluginActivityDelegate}
@@ -66,8 +67,7 @@ public class PluginProxyActivity extends Activity {
     }
     delegateLoadingAsync = true;
     Bundle savedCopy = savedInstanceState != null ? new Bundle(savedInstanceState) : null;
-    PluginManager.loadClassAsync(
-        this,
+    loadDelegateClassAsync(
         pluginId,
         targetClass,
         loaded -> {
@@ -196,6 +196,11 @@ public class PluginProxyActivity extends Activity {
   @Nullable
   Class<?> loadDelegateClass(String pluginId, String targetClass) {
     return PluginManager.loadClassOrNull(this, pluginId, targetClass);
+  }
+
+  void loadDelegateClassAsync(
+      String pluginId, String targetClass, Consumer<Class<?>> onLoaded) {
+    PluginManager.loadClassAsync(this, pluginId, targetClass, onLoaded);
   }
 
   private boolean forwardTaskIntent(@Nullable Intent intent) {
