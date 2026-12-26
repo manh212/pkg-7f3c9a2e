@@ -570,4 +570,19 @@ class BackgroundEventGateTest {
     gate.onAccessibilityEvent(event(AccessibilityEvent.TYPE_TOUCH_INTERACTION_START, "chat", 9))
     assertFalse(gate.onAccessibilityEvent(structural(window = 9, pkg = "chat")))
   }
+
+  @Test fun touchInteractionStartPrunesStalePendingForegroundContentChange() {
+    gate.setProcessingLevel("low")
+    LatencyExperiments.setEnabled(LatencyExperiments.Feature.INPUT_PRIORITY, true)
+    gate.onAccessibilityEvent(event(AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED, "chat", 9))
+    repeat(12) {
+      gate.onAccessibilityEvent(structural(window = 9, pkg = "chat"))
+    }
+    // Deferred pendingForeground content change is pruned when a new touch starts.
+    assertFalse(gate.onAccessibilityEvent(structural(window = 9, pkg = "chat")))
+    assertTrue(gate.onAccessibilityEvent(event(AccessibilityEvent.TYPE_TOUCH_INTERACTION_START, "chat", 9)))
+    val deliveredBefore = delivered.size
+    advance(500)
+    assertEquals(deliveredBefore, delivered.size)
+  }
 }

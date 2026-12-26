@@ -1542,6 +1542,9 @@ public class TalkBackService extends AccessibilityServiceCompat
 
   private boolean isExpectedScrollResponse(AccessibilityEvent event) {
     if (pipeline == null) return false;
+    if (FocusProcessorForLogicalNavigation.isPendingSwipeScrollWindow(event.getWindowId())) {
+      return true;
+    }
     AutoScrollActor.StateReader scrollerState = pipeline.getActorState().getScrollerState();
     ScrollActionRecord record = scrollerState.get();
     if (record == null) {

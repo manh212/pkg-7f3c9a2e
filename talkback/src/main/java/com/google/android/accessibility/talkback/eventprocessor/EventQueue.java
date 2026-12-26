@@ -383,6 +383,32 @@ class EventQueue {
   }
 
   /**
+   * Prunes queued {@link AccessibilityEvent#TYPE_WINDOW_CONTENT_CHANGED} events when a new touch
+   * interaction starts so stale background content updates do not delay user gestures.
+   */
+  public int pruneStaleContentChanges() {
+    int removed = 0;
+    final Iterator<AccessibilityEvent> iterator = eventQueue.iterator();
+    while (iterator.hasNext()) {
+      final AccessibilityEvent next = iterator.next();
+      if (next.getEventType() == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
+        if (isCoalescible(next)) {
+          int count = qualifyingEvents.get(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED, 0);
+          if (count > 0) {
+            qualifyingEvents.put(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED, count - 1);
+          }
+        }
+        iterator.remove();
+        enqueueTimes.remove(next);
+        EventProcessingStats.coalesced(next);
+        next.recycle();
+        removed++;
+      }
+    }
+    return removed;
+  }
+
+  /**
    * Enforces that the event queue has no more than {@code maximumQualifyingEvents} events of each
    * coalescible type. The excessive events are pruned by removing the oldest event first, retaining
    * the newest state for that type.
