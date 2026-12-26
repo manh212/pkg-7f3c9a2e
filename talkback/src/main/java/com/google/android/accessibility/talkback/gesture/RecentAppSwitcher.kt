@@ -94,11 +94,22 @@ class RecentAppSwitcher @JvmOverloads constructor(
     !closed && UserManagerCompat.isUserUnlocked(service) &&
       service.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != true
 
+  private val deferredRefresh = Runnable {
+    refresh()
+  }
+
   fun onAccessibilityEvent(event: AccessibilityEvent) {
-    if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
-      event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
-      refresh()
+    val type = event.eventType
+    if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+      val pkg = event.packageName?.toString()
+      if (pkg != null && pkg == foregroundPackage && pkg == history.packages.firstOrNull()) {
+        return
+      }
+    } else if (type != AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
+      return
     }
+    handler.removeCallbacks(deferredRefresh)
+    handler.post(deferredRefresh)
   }
 
   fun refresh() {

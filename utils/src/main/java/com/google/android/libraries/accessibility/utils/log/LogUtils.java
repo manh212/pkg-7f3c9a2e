@@ -255,8 +255,7 @@ public class LogUtils {
       @Nullable Throwable throwable,
       @Nullable String format,
       @Nullable Object... args) {
-    boolean isCriticalError = priority >= Log.ERROR;
-    if (!debugLogEnabled && !isCriticalError) {
+    if (!shouldLog(priority)) {
       return;
     }
 

@@ -304,11 +304,42 @@ public final class SpeechCleanupUtils {
    * @param text The text to process
    * @return The text with consecutive identical characters collapsed
    */
+  private static boolean hasPotentialRepeatedRun(CharSequence text) {
+    int len = text.length();
+    if (len < 4) {
+      return false;
+    }
+    int highSurrogates = 0;
+    int run = 1;
+    char prev = text.charAt(0);
+    if (Character.isHighSurrogate(prev)) {
+      highSurrogates++;
+    }
+    for (int i = 1; i < len; i++) {
+      char c = text.charAt(i);
+      if (c == prev) {
+        if (++run >= 4) {
+          return true;
+        }
+      } else {
+        prev = c;
+        run = 1;
+      }
+      if (Character.isHighSurrogate(c) && ++highSurrogates >= 4) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   @VisibleForTesting
   static @Nullable CharSequence collapseRepeatedCharacters(
       Context context, @Nullable CharSequence text) {
     if (TextUtils.isEmpty(text)) {
       return null;
+    }
+    if (!hasPotentialRepeatedRun(text)) {
+      return text;
     }
 
     // TODO: Add tests
