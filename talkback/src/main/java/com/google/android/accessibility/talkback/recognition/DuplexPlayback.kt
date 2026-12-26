@@ -76,6 +76,7 @@ internal class DuplexPlayback(
   private val speech: (Int) -> Unit,
   private val failure: () -> Unit,
   private val onWritten: (AudioTrack, ByteArray, Int, Int, Int) -> Unit = { _, _, _, _, _ -> },
+  private val onFlushed: () -> Unit = {},
 ) : AutoCloseable {
   private val lock = Object()
   private val queue = NarrationBuffer()
@@ -198,5 +199,6 @@ internal class DuplexPlayback(
       runCatching { track?.flush() }
       lock.notifyAll()
     }
+    onFlushed()
   }
 }
