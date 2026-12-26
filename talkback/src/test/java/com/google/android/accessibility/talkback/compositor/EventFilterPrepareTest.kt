@@ -225,18 +225,7 @@ class EventFilterPrepareTest {
   }
 
   @Test
-  fun webAudioReadsTheNextControlInsteadOfSkippingIt() {
-    webTextRow()
-    focused.isClickable = true
-    focused.isCheckable = true
-    focused.stateDescription = "BẬT"
-    assertEquals("Focused item", EventFilter.adjacentWebText(prev, 1) { false })
-    focused.text = null
-    assertEquals("BẬT", EventFilter.adjacentWebText(prev, 1) { false })
-  }
-
-  @Test
-  fun webAudioDoesNotReadPastSensitiveOrHiddenText() {
+  fun webAudioDoesNotReadPastControlsOrSensitiveText() {
     webTextRow()
     focused.isPassword = true
     assertNull(EventFilter.adjacentWebText(prev, 1) { false })
@@ -244,6 +233,9 @@ class EventFilterPrepareTest {
     focused.isEditable = true
     assertNull(EventFilter.adjacentWebText(prev, 1) { false })
     focused.isEditable = false
+    focused.isClickable = true
+    assertNull(EventFilter.adjacentWebText(prev, 1) { false })
+    focused.isClickable = false
     focused.isVisibleToUser = false
     assertNull(EventFilter.adjacentWebText(prev, 1) { false })
     focused.isVisibleToUser = true

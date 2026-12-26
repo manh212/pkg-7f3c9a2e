@@ -1201,9 +1201,9 @@ public class EventFilter {
       AccessibilityNodeInfoCompat copy = AccessibilityNodeInfoCompat.obtain(pivot);
       long deadline = SystemClock.uptimeMillis() + WEB_READ_MS;
       TARGET_READER.execute(() -> {
-        AccessibilityNodeInfoCompat target = null;
+        String text;
         try {
-          target = adjacentWebTarget(copy, step, () -> pendingWeb != this
+          text = adjacentWebText(copy, step, () -> pendingWeb != this
               || SystemClock.uptimeMillis() >= deadline
               || LatencyExperiments.preparationInputIsActive(WEB_QUIET_MS));
         } catch (RuntimeException unavailable) {
@@ -1212,24 +1212,16 @@ public class EventFilter {
         } finally {
           copy.recycle();
         }
-        if (pendingWeb != this) {
-          if (target != null) target.recycle();
-          return;
-        }
+        if (pendingWeb != this) return;
         boolean timedOut = SystemClock.uptimeMillis() >= deadline;
-        AccessibilityNodeInfoCompat node = target;
         handler.post(() -> {
-          try {
-            if (!ready()) return;
-            if (node == null) {
-              finish(timedOut ? PreparedSpeechWork.WEB_EXPIRED : PreparedSpeechWork.WEB_NO_SIBLING);
-              return;
-            }
-            finish(PreparedSpeechWork.WEB_PREPARE_TEXT);
-            prepareWebSpoken(node);
-          } finally {
-            if (node != null) node.recycle();
+          if (!ready()) return;
+          if (text == null) {
+            finish(timedOut ? PreparedSpeechWork.WEB_EXPIRED : PreparedSpeechWork.WEB_NO_SIBLING);
+            return;
           }
+          finish(PreparedSpeechWork.WEB_PREPARE_TEXT);
+          compositor.prepareWebText(text, generation);
         });
       });
     }
@@ -1240,156 +1232,51 @@ public class EventFilter {
         || (android.os.Build.VERSION.SDK_INT >= 34 && node.unwrap().isAccessibilityDataSensitive());
   }
 
-  /**
-   * The next or previous web item a swipe would speak, or null when that item cannot be known
-   * without moving focus. The walk is the same depth-first order a swipe uses when it has no saved
-   * reading order. It stops at the first item the swipe would land on, including a control, and
-   * does not read past a password, an editor, or a hidden item. A wrong guess only wastes prepared
-   * audio: the real swipe asks the page to move and speaks that result.
-   */
-  static @Nullable AccessibilityNodeInfoCompat adjacentWebTarget(
+  static @Nullable String adjacentWebText(
       AccessibilityNodeInfoCompat pivot, int step, BooleanSupplier cancelled) {
     if ((step != 1 && step != -1) || cancelled.getAsBoolean() || excludedWebNode(pivot)
         || !WebInterfaceUtils.supportsWebActions(pivot) || TextUtils.isEmpty(pivot.getPackageName())) {
       return null;
     }
-    if (cancelled.getAsBoolean()) return null;
     AccessibilityNodeInfoCompat parent = pivot.getParent();
     if (parent == null || excludedWebNode(parent) || parent.getWindowId() != pivot.getWindowId()
-        || !TextUtils.equals(pivot.getPackageName(), parent.getPackageName())) {
-      return null;
-    }
+        || !TextUtils.equals(pivot.getPackageName(), parent.getPackageName())) return null;
     int count = parent.getChildCount();
-    if (count < 2) return null;
-    int index = -1;
-    int seen = 0;
-    int limit = Math.min(count, 32);
-    for (int i = 0; i < limit; i++) {
+    if (count < 2 || count > 8) return null;
+    boolean found = false;
+    for (int i = step > 0 ? 0 : count - 1; i >= 0 && i < count; i += step) {
       if (cancelled.getAsBoolean()) return null;
-      AccessibilityNodeInfoCompat child = webChild(parent, i, count);
-      seen++;
-      if (child != null && pivot.equals(child)
-          && Objects.equals(pivot.getUniqueId(), child.getUniqueId())) {
-        index = i;
-        break;
+      boolean first = i == (step > 0 ? 0 : count - 1);
+      AccessibilityNodeInfoCompat node = first && count > 3 && BuildVersionUtils.isAtLeastT()
+          ? parent.getChild(i, AccessibilityNodeInfoCompat.FLAG_PREFETCH_SIBLINGS)
+          : parent.getChild(i);
+      if (node == null || cancelled.getAsBoolean()) return null;
+      if (!found) {
+        found = pivot.equals(node) && Objects.equals(pivot.getUniqueId(), node.getUniqueId());
+        continue;
       }
-    }
-    if (index < 0) return null;
-    for (int i = index + step; i >= 0 && i < limit; i += step) {
-      if (cancelled.getAsBoolean()) return null;
-      AccessibilityNodeInfoCompat child = webChild(parent, i, count);
-      seen++;
-      WebStop stop = webStop(pivot, child, cancelled, 0, seen);
-      if (stop.halt) return null;
-      if (stop.node != null) return stop.node;
-    }
-    return null;
-  }
-
-  private static AccessibilityNodeInfoCompat webChild(
-      AccessibilityNodeInfoCompat parent, int index, int count) {
-    if (index == 0 && count > 3 && BuildVersionUtils.isAtLeastT()) {
-      try {
-        AccessibilityNodeInfoCompat prefetched =
-            parent.getChild(index, AccessibilityNodeInfoCompat.FLAG_PREFETCH_SIBLINGS);
-        if (prefetched != null) return prefetched;
-      } catch (RuntimeException ignored) {
-        // The plain child read below still works.
+      if (excludedWebNode(node) || node.equals(pivot) || !node.isVisibleToUser()
+          || node.getWindowId() != pivot.getWindowId() || node.getChildCount() != 0
+          || !TextUtils.equals(pivot.getPackageName(), node.getPackageName())
+          || !WebInterfaceUtils.supportsWebActions(node) || node.isClickable() || node.isCheckable()
+          || node.isSelected() || node.isHeading() || !node.isEnabled()
+          || !TextUtils.isEmpty(node.getStateDescription()) || isDynamicTimestampOrProgressNode(node)) {
+        countWeb(PreparedSpeechWork.WEB_FILTERED);
+        return null;
       }
-    }
-    return parent.getChild(index);
-  }
-
-  private static final class WebStop {
-    final boolean halt;
-    final @Nullable AccessibilityNodeInfoCompat node;
-
-    WebStop(boolean halt, @Nullable AccessibilityNodeInfoCompat node) {
-      this.halt = halt;
-      this.node = node;
-    }
-  }
-
-  /** The first item a swipe would land on, or a halt when reading further would skip that item. */
-  private static WebStop webStop(
-      AccessibilityNodeInfoCompat pivot, @Nullable AccessibilityNodeInfoCompat node,
-      BooleanSupplier cancelled, int depth, int seen) {
-    if (cancelled.getAsBoolean() || seen > 32 || depth > 4) return new WebStop(true, null);
-    if (node == null || node.equals(pivot) || excludedWebNode(node) || !node.isVisibleToUser()
-        || !node.isEnabled() || node.getWindowId() != pivot.getWindowId()
-        || !TextUtils.equals(pivot.getPackageName(), node.getPackageName())
-        || !WebInterfaceUtils.supportsWebActions(node)
-        || isDynamicTimestampOrProgressNode(node)) {
-      return new WebStop(true, null);
-    }
-    if (Role.getRole(node) == Role.ROLE_WEB_VIEW) return new WebStop(false, null);
-    if (hasWebName(node) || node.isClickable() || node.isCheckable() || node.isHeading()
-        || node.isSelected()) {
-      return new WebStop(false, AccessibilityNodeInfoCompat.obtain(node));
-    }
-    int count = node.getChildCount();
-    int limit = Math.min(count, 8);
-    for (int i = 0; i < limit; i++) {
-      if (cancelled.getAsBoolean()) return new WebStop(true, null);
-      WebStop nested = webStop(pivot, node.getChild(i), cancelled, depth + 1, seen + i + 1);
-      if (nested.halt || nested.node != null) return nested;
-    }
-    return new WebStop(false, null);
-  }
-
-  private static boolean hasWebName(AccessibilityNodeInfoCompat node) {
-    return !TextUtils.isEmpty(node.getText())
-        || !TextUtils.isEmpty(node.getContentDescription())
-        || !TextUtils.isEmpty(node.getStateDescription());
-  }
-
-  static @Nullable String adjacentWebText(
-      AccessibilityNodeInfoCompat pivot, int step, BooleanSupplier cancelled) {
-    AccessibilityNodeInfoCompat target = adjacentWebTarget(pivot, step, cancelled);
-    if (target == null) return null;
-    try {
-      CharSequence text = target.getText();
-      if (TextUtils.isEmpty(text)) text = target.getContentDescription();
-      if (TextUtils.isEmpty(text)) text = target.getStateDescription();
-      if (text == null) return null;
+      CharSequence text = node.getText();
+      if (TextUtils.isEmpty(text)) {
+        text = node.getContentDescription();
+      } else if (!TextUtils.isEmpty(node.getContentDescription())) {
+        return null;
+      }
+      if (text == null || text.length() < 2 || text.length() > 240
+          || (text instanceof android.text.Spanned spans
+              && spans.getSpans(0, text.length(), Object.class).length != 0)) return null;
       String value = text.toString().trim();
       return value.isEmpty() ? null : value;
-    } finally {
-      target.recycle();
     }
-  }
-
-  /**
-   * Prepares the same sentence a swipe would speak for {@code node}, including its role and state,
-   * at the pitch the swipe uses. Web items are not spoken early, so this does not store a text
-   * snapshot and does not move focus.
-   */
-  private void prepareWebSpoken(AccessibilityNodeInfoCompat node) {
-    if (node.isPassword() || node.isEditable() || isDynamicTimestampOrProgressNode(node)
-        || globalVariables.hasSkipFocusProcessing()) {
-      Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.INELIGIBLE_NODE);
-      return;
-    }
-    AccessibilityEvent event = focusEventFor(node);
-    FocusActionInfo info =
-        FocusActionInfo.builder().setSourceAction(FocusActionInfo.LOGICAL_NAVIGATION).build();
-    GlobalVariables.SavedFocusState saved = globalVariables.saveFocusState();
-    EventFeedback feedback;
-    try {
-      globalVariables.updateStateFromFocusedNode(node);
-      globalVariables.updateCollectionStateFromFocusedNode(node, event);
-      feedback = getSwipeTargetFeedback(event, node, focusInterpretation(info));
-    } catch (RuntimeException failure) {
-      LogUtils.e(TAG, "Cannot prepare web focus speech: %s", failure);
-      return;
-    } finally {
-      globalVariables.restoreFocusState(saved);
-    }
-    if (hasSpeech(feedback)) {
-      compositor.prepareWebFeedback(feedback, preparationGeneration);
-    } else {
-      Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.EMPTY_SPEECH);
-    }
+    return null;
   }
 
   private void schedulePreparation() {
