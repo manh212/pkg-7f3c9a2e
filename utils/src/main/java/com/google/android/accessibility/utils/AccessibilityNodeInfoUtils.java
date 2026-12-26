@@ -2806,7 +2806,7 @@ public class AccessibilityNodeInfoUtils {
       AccessibilityNodeInfoCompat node,
       Filter<AccessibilityNodeInfoCompat> filter,
       @Nullable Filter<AccessibilityNodeInfoCompat> filterToSkip,
-      @Nullable java.util.function.BooleanSupplier shouldStop) {
+      java.util.function.@Nullable BooleanSupplier shouldStop) {
     if (node == null) {
       return null;
     }
