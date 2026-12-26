@@ -22,7 +22,7 @@ open class RemoteControlFragment : TalkbackBaseFragment(R.xml.remote_control_pre
   override fun getTitle(): CharSequence = getString(R.string.title_pref_remote_control)
 
   override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
-    super.onCreatePreferences(savedInstanceState)
+    super.onCreatePreferences(savedInstanceState, rootKey)
     statusPref = findPreference("pref_remote_control_status")
     statusPref?.setOnPreferenceClickListener {
       if (RemoteControlManager.isActiveSession()) {

@@ -1510,8 +1510,7 @@ object RemoteControlManager {
     fileTipDialog = null
   }
 
-  private fun isHostInputBlocked(): Boolean = !state.sessionMode.allowsControl || waitingFileTipDismiss || waitingActionConfirm
-    state.paused || waitingFileTipDismiss || waitingActionConfirm
+  private fun isHostInputBlocked(): Boolean = !state.sessionMode.allowsControl || state.paused || waitingFileTipDismiss || waitingActionConfirm
 
   private fun maybeGuardHostAction(
     app: Context,
