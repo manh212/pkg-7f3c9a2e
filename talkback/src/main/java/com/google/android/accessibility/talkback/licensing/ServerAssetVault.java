@@ -493,7 +493,7 @@ public final class ServerAssetVault {
     HttpsURLConnection conn = (HttpsURLConnection) new URL(resolved).openConnection();
     VpsTlsPinning.apply(conn);
     conn.setRequestProperty("Authorization", "Bearer " + bearer);
-    AccountSession.trackProtectedConnection(ctx, conn, bearer);
+    ProtectedHttpResponse.trackProtectedConnection(ctx, conn, bearer);
     return conn;
   }
 

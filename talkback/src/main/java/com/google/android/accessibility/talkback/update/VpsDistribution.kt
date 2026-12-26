@@ -3,6 +3,7 @@ package com.google.android.accessibility.talkback.update
 import android.content.Context
 import android.net.Network
 import com.google.android.accessibility.talkback.licensing.AccountSession
+import com.google.android.accessibility.talkback.licensing.ProtectedHttpResponse
 import android.os.SystemClock
 import com.google.android.libraries.accessibility.utils.log.LogUtils
 import com.google.crypto.tink.subtle.Ed25519Verify
@@ -167,7 +168,7 @@ object VpsDistribution {
   fun authorizedFileConnection(context: Context, url: String, network: Network? = null): HttpURLConnection {
     val token = AccountSession.distributionBearer(context)
     return connection(url, network = network, token = token).also {
-      AccountSession.trackProtectedConnection(context, it, token)
+      ProtectedHttpResponse.trackProtectedConnection(context, it, token)
     }
   }
 
