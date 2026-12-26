@@ -126,7 +126,7 @@ class RemoteControlFileTransferTest {
     assertTrue(RemoteFileTransfer.sendFileOrFolderSyncForTest(context, srcFile))
     assertTrue("Expected multi-chunk frames (f0 + multiple f1 + f2)", frames.size >= 4)
 
-    for (raw in frames) {
+    for (raw in frames.toList()) {
       val obj = JSONObject(raw)
       RemoteFileTransfer.handleIncomingFrame(context, obj.getString("t"), obj)
     }
@@ -156,7 +156,7 @@ class RemoteControlFileTransferTest {
     assertTrue(RemoteFileTransfer.sendFileOrFolderSyncForTest(context, folder))
     assertTrue(frames.size >= 3)
 
-    for (raw in frames) {
+    for (raw in frames.toList()) {
       val obj = JSONObject(raw)
       RemoteFileTransfer.handleIncomingFrame(context, obj.getString("t"), obj)
     }
@@ -572,5 +572,64 @@ class RemoteControlFileTransferTest {
     assertEquals("Direct folder transfer must not create zip files in cacheDir", beforeZips, afterZips)
     assertEquals("alpha", File(downloadDir, "NoZipFolder/a.txt").readText())
     assertEquals("beta", File(downloadDir, "NoZipFolder/sub/b.txt").readText())
+  }
+
+  @Test
+  fun trustedDevicesStore_crudAndModeUpdate() {
+    RemoteTrustedDevices.clearAll(context)
+    assertTrue(RemoteTrustedDevices.list(context).isEmpty())
+
+    RemoteTrustedDevices.upsert(context, "dev_mom", "Máy Mẹ", RemoteSessionMode.FULL)
+    RemoteTrustedDevices.upsert(context, "dev_tech", "Máy Kỹ Thuật", RemoteSessionMode.VIEW_ONLY)
+    assertEquals(2, RemoteTrustedDevices.list(context).size)
+    assertEquals(RemoteSessionMode.FULL, RemoteTrustedDevices.find(context, "dev_mom")?.mode)
+    assertEquals(RemoteSessionMode.VIEW_ONLY, RemoteTrustedDevices.find(context, "dev_tech")?.mode)
+
+    RemoteTrustedDevices.updateMode(context, "dev_tech", RemoteSessionMode.CONTROL_ONLY)
+    assertEquals(RemoteSessionMode.CONTROL_ONLY, RemoteTrustedDevices.find(context, "dev_tech")?.mode)
+
+    RemoteTrustedDevices.remove(context, "dev_mom")
+    assertEquals(1, RemoteTrustedDevices.list(context).size)
+    assertTrue(RemoteTrustedDevices.find(context, "dev_mom") == null)
+
+    RemoteTrustedDevices.clearAll(context)
+    assertTrue(RemoteTrustedDevices.list(context).isEmpty())
+  }
+
+  @Test
+  fun sessionModes_enforceControlAndFileTransferRestrictions() {
+    val frames = mutableListOf<String>()
+    RemoteControlManager.frameSenderOverrideForTest = { f -> frames.add(f); true }
+    val sample = File(tempRoot, "mode_test.txt").apply { writeText("hello") }
+
+    // VIEW_ONLY: blocks gestures, explore, and file transfer
+    RemoteControlManager.setStateForTest(
+      RemoteControlManager.UiState(
+        role = RemoteControlManager.Role.CONTROLLER_CONNECTED,
+        paused = false,
+        sessionMode = RemoteSessionMode.VIEW_ONLY,
+      )
+    )
+    assertFalse(RemoteControlManager.isControlAllowed())
+    assertFalse(RemoteControlManager.isFileTransferAllowed())
+    assertFalse(RemoteControlManager.sendRawGesture(4))
+    assertFalse(RemoteControlManager.sendExplore(0.5f, 0.5f))
+    assertFalse(RemoteFileTransfer.sendFileOrFolderSyncForTest(context, sample))
+    assertTrue(frames.isEmpty())
+
+    // CONTROL_ONLY: allows gestures & explore, blocks file transfer
+    RemoteControlManager.setStateForTest(
+      RemoteControlManager.UiState(
+        role = RemoteControlManager.Role.CONTROLLER_CONNECTED,
+        paused = false,
+        sessionMode = RemoteSessionMode.CONTROL_ONLY,
+      )
+    )
+    assertTrue(RemoteControlManager.isControlAllowed())
+    assertFalse(RemoteControlManager.isFileTransferAllowed())
+    assertTrue(RemoteControlManager.sendRawGesture(4))
+    assertTrue(RemoteControlManager.sendExplore(0.5f, 0.5f))
+    assertFalse(RemoteFileTransfer.sendFileOrFolderSyncForTest(context, sample))
+    assertEquals(2, frames.size)
   }
 }

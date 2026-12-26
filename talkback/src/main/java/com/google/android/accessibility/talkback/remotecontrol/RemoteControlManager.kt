@@ -3,6 +3,9 @@ package com.google.android.accessibility.talkback.remotecontrol
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.app.AlertDialog
+import android.widget.CheckBox
+import android.widget.LinearLayout
+import android.widget.TextView
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -65,6 +68,7 @@ object RemoteControlManager {
     val peerName: String = "",
     val hostCode: String = "",
     val statusText: String = "Chưa kết nối",
+    val sessionMode: RemoteSessionMode = RemoteSessionMode.FULL,
   )
 
   private val mainHandler = Handler(Looper.getMainLooper())
@@ -105,6 +109,7 @@ object RemoteControlManager {
   @Volatile private var state: UiState = UiState()
   @Volatile private var wakeLock: PowerManager.WakeLock? = null
   @Volatile private var approvalDialog: AlertDialog? = null
+  @Volatile private var autoApprovedTrustedPeer: Pair<String, RemoteSessionMode>? = null
   @Volatile private var fileTipDialog: AlertDialog? = null
   @Volatile internal var waitingFileTipDismiss: Boolean = false
   @Volatile internal var waitingActionConfirm: Boolean = false
@@ -168,7 +173,11 @@ object RemoteControlManager {
     state.role == Role.CONTROLLER_CONNECTED || state.role == Role.HOST_CONNECTED
 
   @JvmStatic
-  fun isControllingRemote(): Boolean = state.role == Role.CONTROLLER_CONNECTED
+  fun isControllingRemote(): Boolean = state.role == Role.CONTROLLER_CONNECTED && state.sessionMode.allowsControl
+
+  fun isControlAllowed(): Boolean = isConnected() && state.sessionMode.allowsControl
+
+  fun isFileTransferAllowed(): Boolean = isConnected() && state.sessionMode.allowsFileTransfer
 
   fun startHost(context: Context, rawCode: String) {
     val app = context.applicationContext
@@ -236,7 +245,7 @@ object RemoteControlManager {
   @JvmStatic
   fun onRawGesture(gestureId: Int): Boolean {
     val cur = state
-    if (cur.role != Role.CONTROLLER_CONNECTED || cur.paused) return false
+    if (cur.role != Role.CONTROLLER_CONNECTED || cur.paused || !cur.sessionMode.allowsControl) return false
     return sendRawGesture(gestureId)
   }
 
@@ -334,19 +343,19 @@ object RemoteControlManager {
 
   fun sendRawGesture(gestureId: Int): Boolean {
     val cur = state
-    if (cur.role != Role.CONTROLLER_CONNECTED || cur.paused) return false
+    if (cur.role != Role.CONTROLLER_CONNECTED || cur.paused || !cur.sessionMode.allowsControl) return false
     return sendFastFrame("""{"t":"g","id":$gestureId}""")
   }
 
   fun sendActionFallback(action: String): Boolean {
     val cur = state
-    if (cur.role != Role.CONTROLLER_CONNECTED || cur.paused) return false
+    if (cur.role != Role.CONTROLLER_CONNECTED || cur.paused || !cur.sessionMode.allowsControl) return false
     return sendFastFrame(JSONObject().put("t", "a").put("k", action).toString())
   }
 
   fun sendExplore(nx: Float, ny: Float): Boolean {
     val cur = state
-    if (cur.role != Role.CONTROLLER_CONNECTED || cur.paused) return false
+    if (cur.role != Role.CONTROLLER_CONNECTED || cur.paused || !cur.sessionMode.allowsControl) return false
     val xStr = "%.4f".format(java.util.Locale.US, nx)
     val yStr = "%.4f".format(java.util.Locale.US, ny)
     return sendFastFrame("""{"t":"e","x":$xStr,"y":$yStr}""")
@@ -354,7 +363,7 @@ object RemoteControlManager {
 
   fun sendExploreUp(nx: Float, ny: Float): Boolean {
     val cur = state
-    if (cur.role != Role.CONTROLLER_CONNECTED || cur.paused) return false
+    if (cur.role != Role.CONTROLLER_CONNECTED || cur.paused || !cur.sessionMode.allowsControl) return false
     val xStr = "%.4f".format(java.util.Locale.US, nx)
     val yStr = "%.4f".format(java.util.Locale.US, ny)
     return sendFastFrame("""{"t":"u","x":$xStr,"y":$yStr}""")
@@ -385,7 +394,7 @@ object RemoteControlManager {
           updateState(
             cur.copy(
               paused = nextPaused,
-              statusText = buildConnectedStatus(cur.role, cur.peerName, nextPaused),
+              statusText = buildConnectedStatus(cur.role, cur.peerName, nextPaused, cur.sessionMode),
             )
           )
           sendFastFrame("""{"t":"p","on":$nextPaused}""")
@@ -407,7 +416,7 @@ object RemoteControlManager {
     }
 
     // All other hardware / Bluetooth keyboard keys -> forward to host when actively controlling
-    if (cur.role == Role.CONTROLLER_CONNECTED && !cur.paused) {
+    if (cur.role == Role.CONTROLLER_CONNECTED && !cur.paused && cur.sessionMode.allowsControl) {
       val payload = JSONObject()
         .put("t", "k")
         .put("a", keyEvent.action)
@@ -594,7 +603,23 @@ object RemoteControlManager {
       }
       "req" -> {
         val peer = data.optString("peer", "Thiết bị khác")
-        mainHandler.post { showApprovalDialog(app, peer) }
+        val peerId = data.optString("peer_id", "").trim()
+        mainHandler.post {
+          val trusted = if (peerId.isNotEmpty()) RemoteTrustedDevices.find(app, peerId) else null
+          if (trusted != null) {
+            RemoteTrustedDevices.upsert(app, peerId, peer, trusted.mode)
+            autoApprovedTrustedPeer = peer to trusted.mode
+            webSocket?.send(
+              JSONObject()
+                .put("t", "allow")
+                .put("mode", trusted.mode.wireValue)
+                .toString()
+            )
+          } else {
+            autoApprovedTrustedPeer = null
+            showApprovalDialog(app, peer, peerId)
+          }
+        }
       }
       "req_timeout" -> {
         mainHandler.post {
@@ -605,6 +630,7 @@ object RemoteControlManager {
       }
       "ready" -> {
         val peer = data.optString("peer", "Thiết bị khác")
+        val mode = RemoteSessionMode.fromWire(data.optString("mode", "full"))
         val iceSpecs = RemoteP2PTransport.parseIceServerSpecs(data.optJSONArray("ice"))
         RemoteP2PTransport.setExtraIceServers(iceSpecs)
         val isHost = state.role == Role.HOST_WAITING || state.role == Role.HOST_CONNECTED || lastIsHost
@@ -623,13 +649,29 @@ object RemoteControlManager {
               paused = false,
               peerName = peer,
               hostCode = state.hostCode.ifEmpty { lastCode },
-              statusText = buildConnectedStatus(newRole, peer, false),
+              statusText = buildConnectedStatus(newRole, peer, false, mode),
+              sessionMode = mode,
             )
           )
           playTone(ToneGenerator.TONE_PROP_ACK, 140)
-          val msg = "Đã kết nối. Nhấn phím giảm âm lượng để tạm dừng, nhấn phím tăng âm lượng để dừng hẳn."
+          val trustedAuto = autoApprovedTrustedPeer
+          autoApprovedTrustedPeer = null
+          val msg = when {
+            isHost && trustedAuto != null ->
+              "Thiết bị tin cậy ${trustedAuto.first} đã tự động kết nối ở chế độ ${mode.labelVi}. Nhấn phím tăng âm lượng để ngắt ngay."
+            mode == RemoteSessionMode.VIEW_ONLY && !isHost ->
+              "Đã kết nối ở chế độ chỉ nghe và hướng dẫn. Bạn không thể điều khiển thiết bị kia. Nhấn phím tăng âm lượng để ngắt."
+            mode == RemoteSessionMode.VIEW_ONLY && isHost ->
+              "$peer đã kết nối ở chế độ chỉ nghe và hướng dẫn. Nhấn phím tăng âm lượng để ngắt."
+            mode == RemoteSessionMode.CONTROL_ONLY ->
+              "Đã kết nối ở chế độ chỉ điều khiển, không gửi tệp. Nhấn phím giảm âm lượng để tạm dừng, nhấn phím tăng âm lượng để dừng hẳn."
+            else ->
+              "Đã kết nối. Nhấn phím giảm âm lượng để tạm dừng, nhấn phím tăng âm lượng để dừng hẳn."
+          }
           speakLocal(msg, interrupt = true)
-          maybeShowFileTransferTipDialog(app, peer)
+          if (mode.allowsFileTransfer) {
+            maybeShowFileTransferTipDialog(app, peer)
+          }
           registerNetworkCallback(app, session, sourceSocket, isHost)
           if (isHost) {
             installHostFeedbackMirror()
@@ -654,7 +696,7 @@ object RemoteControlManager {
               synchronized(fileSessionLock) {
                 val s = fileSession
                 if (s != null && s === session && isCurrentFileSessionLocked(s)) {
-                  RemoteFileTransfer.handleIncomingBinary(app, bytes)
+                  if (state.sessionMode.allowsFileTransfer) RemoteFileTransfer.handleIncomingBinary(app, bytes)
                 }
               }
             },
@@ -792,7 +834,7 @@ object RemoteControlManager {
       "c" -> {
         // Peer receives clipboard text (including passwords)
         val text = data.optString("v")
-        if (text.isNotEmpty() && isConnected()) {
+        if (text.isNotEmpty() && isControlAllowed()) {
           mainHandler.post {
             val cm = app.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
             cm?.setPrimaryClip(ClipData.newPlainText("Meridian", text))
@@ -820,6 +862,15 @@ object RemoteControlManager {
         }
       }
       "f0", "f1", "f2", "f_cancel", "f_ack", "f_reset", "f_mkdir" -> {
+        if (!state.sessionMode.allowsFileTransfer) {
+          if (type == "f0") {
+            val fid = data.optString("id")
+            if (fid.isNotEmpty()) {
+              sendFastFrame(JSONObject().put("t", "f_cancel").put("id", fid).toString())
+            }
+          }
+          return
+        }
         synchronized(fileSessionLock) {
           val session = fileSession
           if (session != null && session.socket === sourceSocket && isCurrentFileSessionLocked(session)) {
@@ -974,35 +1025,103 @@ object RemoteControlManager {
     return if (hasLabel || interactive) node else null
   }
 
-  private fun showApprovalDialog(app: Context, peerName: String) {
+  private fun applyAccessibilityDialogWindowType(dialog: AlertDialog) {
+    val win = dialog.window ?: return
+    val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) {
+      WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
+    } else {
+      @Suppress("DEPRECATION")
+      WindowManager.LayoutParams.TYPE_SYSTEM_ALERT
+    }
+    win.setType(type)
+  }
+
+  private fun showApprovalDialog(app: Context, peerName: String, peerId: String) {
     dismissApprovalDialog()
     playTone(ToneGenerator.TONE_PROP_BEEP2, 180)
-    speakLocal("$peerName đang yêu cầu điều khiển thiết bị của bạn. Chọn Cho phép hoặc Từ chối.", interrupt = true)
+    speakLocal("$peerName đang yêu cầu kết nối tới thiết bị của bạn. Chọn Kết nối hoặc Từ chối.", interrupt = true)
     try {
       val ctx = TalkBackService.getInstance() ?: app
-      val builder = AlertDialog.Builder(ctx)
-        .setTitle("Yêu cầu điều khiển từ xa")
-        .setMessage("$peerName muốn điều khiển thiết bị này. Bạn có cho phép không?")
+      val pad = (20 * ctx.resources.displayMetrics.density).toInt()
+      val container = LinearLayout(ctx).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(pad, pad / 2, pad, pad / 4)
+      }
+      val msgView = TextView(ctx).apply {
+        text = "Thiết bị muốn kết nối: $peerName"
+        textSize = 16f
+      }
+      val trustCheck = CheckBox(ctx).apply {
+        text = "Tự động kết nối lần sau"
+        isChecked = false
+      }
+      container.addView(msgView)
+      container.addView(trustCheck)
+
+      val dialog = AlertDialog.Builder(ctx)
+        .setTitle("Yêu cầu kết nối")
+        .setView(container)
         .setCancelable(false)
-        .setPositiveButton("Cho phép") { d, _ ->
+        .setPositiveButton("Kết nối") { d, _ ->
+          val trustNext = trustCheck.isChecked
           d.dismiss()
-          webSocket?.send("""{"t":"allow"}""")
+          approvalDialog = null
+          showApprovalModeDialog(app, peerName, peerId, trustNext)
         }
         .setNegativeButton("Từ chối") { d, _ ->
           d.dismiss()
+          approvalDialog = null
           webSocket?.send("""{"t":"deny"}""")
         }
-      val dialog = builder.create()
-      val win = dialog.window
-      if (win != null) {
-        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) {
-          WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
-        } else {
-          @Suppress("DEPRECATION")
-          WindowManager.LayoutParams.TYPE_SYSTEM_ALERT
+        .create()
+      applyAccessibilityDialogWindowType(dialog)
+      approvalDialog = dialog
+      dialog.show()
+    } catch (_: Throwable) {
+      webSocket?.send("""{"t":"deny"}""")
+    }
+  }
+
+  private fun showApprovalModeDialog(
+    app: Context,
+    peerName: String,
+    peerId: String,
+    trustNextTime: Boolean,
+  ) {
+    dismissApprovalDialog()
+    try {
+      val ctx = TalkBackService.getInstance() ?: app
+      val modes = RemoteSessionMode.values()
+      val labels = modes.map { it.dialogOptionVi }.toTypedArray()
+      val dialog = AlertDialog.Builder(ctx)
+        .setTitle("Chọn chế độ kết nối cho $peerName")
+        .setItems(labels) { d, which ->
+          val chosen = modes.getOrNull(which) ?: RemoteSessionMode.FULL
+          d.dismiss()
+          approvalDialog = null
+          if (trustNextTime && peerId.isNotEmpty()) {
+            RemoteTrustedDevices.upsert(app, peerId, peerName, chosen)
+          }
+          webSocket?.send(
+            JSONObject()
+              .put("t", "allow")
+              .put("mode", chosen.wireValue)
+              .toString()
+          )
         }
-        win.setType(type)
-      }
+        .setNeutralButton("Quay lại") { d, _ ->
+          d.dismiss()
+          approvalDialog = null
+          showApprovalDialog(app, peerName, peerId)
+        }
+        .setNegativeButton("Từ chối") { d, _ ->
+          d.dismiss()
+          approvalDialog = null
+          webSocket?.send("""{"t":"deny"}""")
+        }
+        .setCancelable(false)
+        .create()
+      applyAccessibilityDialogWindowType(dialog)
       approvalDialog = dialog
       dialog.show()
     } catch (_: Throwable) {
@@ -1054,7 +1173,10 @@ object RemoteControlManager {
     state = next
     val app = appContext
     if (app != null) {
-      val overlayActive = next.role == Role.CONTROLLER_CONNECTED && !next.paused && !waitingFileTipDismiss
+      val overlayActive = next.role == Role.CONTROLLER_CONNECTED &&
+        !next.paused &&
+        !waitingFileTipDismiss &&
+        next.sessionMode.allowsControl
       RemoteTouchOverlay.sync(app, overlayActive)
     }
     for (l in listeners) {
@@ -1066,18 +1188,35 @@ object RemoteControlManager {
     mainHandler.post {
       val cur = state
       if (cur.role == Role.CONTROLLER_CONNECTED || cur.role == Role.HOST_CONNECTED) {
-        updateState(cur.copy(statusText = buildConnectedStatus(cur.role, cur.peerName, cur.paused)))
+        updateState(cur.copy(statusText = buildConnectedStatus(cur.role, cur.peerName, cur.paused, cur.sessionMode)))
       }
     }
   }
 
-  private fun buildConnectedStatus(role: Role, peer: String, paused: Boolean): String {
+  private fun buildConnectedStatus(
+    role: Role,
+    peer: String,
+    paused: Boolean,
+    mode: RemoteSessionMode = RemoteSessionMode.FULL,
+  ): String {
     val link = if (RemoteP2PTransport.isCtrlOpen()) " (P2P trực tiếp)" else " (qua máy chủ)"
     return when {
-      role == Role.CONTROLLER_CONNECTED && paused -> "Tạm dừng (đang dùng máy mình) — kết nối với $peer$link"
-      role == Role.CONTROLLER_CONNECTED -> "Đang điều khiển $peer$link"
-      role == Role.HOST_CONNECTED && paused -> "Tạm dừng — $peer đang chờ$link"
-      role == Role.HOST_CONNECTED -> "$peer đang điều khiển thiết bị này$link"
+      mode == RemoteSessionMode.VIEW_ONLY && role == Role.CONTROLLER_CONNECTED ->
+        "Đang nghe và hướng dẫn $peer$link"
+      mode == RemoteSessionMode.VIEW_ONLY && role == Role.HOST_CONNECTED ->
+        "$peer đang nghe màn hình để hướng dẫn$link"
+      role == Role.CONTROLLER_CONNECTED && paused ->
+        "Tạm dừng (đang dùng máy mình) — kết nối với $peer$link"
+      role == Role.CONTROLLER_CONNECTED && mode == RemoteSessionMode.CONTROL_ONLY ->
+        "Đang chỉ điều khiển $peer$link"
+      role == Role.CONTROLLER_CONNECTED ->
+        "Đang điều khiển $peer$link"
+      role == Role.HOST_CONNECTED && paused ->
+        "Tạm dừng — $peer đang chờ$link"
+      role == Role.HOST_CONNECTED && mode == RemoteSessionMode.CONTROL_ONLY ->
+        "$peer đang chỉ điều khiển thiết bị này$link"
+      role == Role.HOST_CONNECTED ->
+        "$peer đang điều khiển thiết bị này$link"
       else -> "Chưa kết nối"
     }
   }
@@ -1213,7 +1352,7 @@ object RemoteControlManager {
         synchronized(fileSessionLock) {
           val s = fileSession
           if (s != null && s === session && isCurrentFileSessionLocked(s)) {
-            RemoteFileTransfer.handleIncomingBinary(app, bytes)
+            if (state.sessionMode.allowsFileTransfer) RemoteFileTransfer.handleIncomingBinary(app, bytes)
           }
         }
       },
@@ -1236,7 +1375,7 @@ object RemoteControlManager {
         synchronized(fileSessionLock) {
           val s = fileSession
           if (s != null && s === session && isCurrentFileSessionLocked(s)) {
-            RemoteFileTransfer.handleIncomingBinary(app, bytes)
+            if (state.sessionMode.allowsFileTransfer) RemoteFileTransfer.handleIncomingBinary(app, bytes)
           }
         }
       },
@@ -1333,16 +1472,16 @@ object RemoteControlManager {
           "Để chuyển tệp hoặc thư mục không giới hạn dung lượng giữa hai máy, hãy dùng ứng dụng Quản lý tệp Meridian.\n\n" +
             "Khi đứng tại một thư mục hoặc tệp bất kỳ, chỉ cần vuốt xuống là sẽ thấy thao tác gửi sang thiết bị đang kết nối. " +
             "Sau khi chuyển xong, tệp sẽ nằm trong thư mục Tải xuống (Downloads/MeridianRemote) của máy nhận.\n\n" +
-            "Nhấn Đồng ý để bắt đầu điều khiển."
+            "Nhấn OK để bắt đầu kết nối."
         )
         .setCancelable(false)
-        .setPositiveButton("Đồng ý") { d, _ ->
+        .setPositiveButton("OK") { d, _ ->
           d.dismiss()
           fileTipDialog = null
           markFileTransferTipShown(app, peerName)
           waitingFileTipDismiss = false
           val cur = state
-          val overlayActive = cur.role == Role.CONTROLLER_CONNECTED && !cur.paused
+          val overlayActive = cur.role == Role.CONTROLLER_CONNECTED && !cur.paused && cur.sessionMode.allowsControl
           RemoteTouchOverlay.sync(app, overlayActive)
         }
       val dialog = builder.create()
@@ -1371,7 +1510,7 @@ object RemoteControlManager {
     fileTipDialog = null
   }
 
-  private fun isHostInputBlocked(): Boolean =
+  private fun isHostInputBlocked(): Boolean = !state.sessionMode.allowsControl || waitingFileTipDismiss || waitingActionConfirm
     state.paused || waitingFileTipDismiss || waitingActionConfirm
 
   private fun maybeGuardHostAction(

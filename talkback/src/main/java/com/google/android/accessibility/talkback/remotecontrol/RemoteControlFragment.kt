@@ -14,6 +14,7 @@ import com.google.android.accessibility.utils.SharedPreferencesUtils
 open class RemoteControlFragment : TalkbackBaseFragment(R.xml.remote_control_preferences) {
 
   private var statusPref: Preference? = null
+  private var trustedDevicesPref: Preference? = null
   private val stateListener: (RemoteControlManager.UiState) -> Unit = { st ->
     updateStatusUi(st)
   }
@@ -21,7 +22,7 @@ open class RemoteControlFragment : TalkbackBaseFragment(R.xml.remote_control_pre
   override fun getTitle(): CharSequence = getString(R.string.title_pref_remote_control)
 
   override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
-    super.onCreatePreferences(savedInstanceState, rootKey)
+    super.onCreatePreferences(savedInstanceState)
     statusPref = findPreference("pref_remote_control_status")
     statusPref?.setOnPreferenceClickListener {
       if (RemoteControlManager.isActiveSession()) {
@@ -54,12 +55,20 @@ open class RemoteControlFragment : TalkbackBaseFragment(R.xml.remote_control_pre
       true
     }
 
+    trustedDevicesPref = findPreference("pref_remote_control_trusted_devices")
+    trustedDevicesPref?.setOnPreferenceClickListener {
+      showTrustedDevicesDialog(requireContext())
+      true
+    }
+
     updateStatusUi(RemoteControlManager.currentState())
+    refreshTrustedDevicesPreference()
   }
 
   override fun onResume() {
     super.onResume()
     RemoteControlManager.addListener(stateListener)
+    refreshTrustedDevicesPreference()
   }
 
   override fun onPause() {
@@ -70,6 +79,87 @@ open class RemoteControlFragment : TalkbackBaseFragment(R.xml.remote_control_pre
   private fun updateStatusUi(st: RemoteControlManager.UiState) {
     val pref = statusPref ?: return
     pref.summary = st.statusText
+  }
+
+  private fun refreshTrustedDevicesPreference() {
+    val ctx = context ?: return
+    val pref = trustedDevicesPref ?: return
+    val devices = RemoteTrustedDevices.list(ctx)
+    pref.isVisible = devices.isNotEmpty()
+  }
+
+  private fun showTrustedDevicesDialog(ctx: Context) {
+    val devices = RemoteTrustedDevices.list(ctx)
+    if (devices.isEmpty()) {
+      refreshTrustedDevicesPreference()
+      return
+    }
+    val labels = devices.map { "${it.name} — ${it.mode.labelVi}" }.toTypedArray()
+    val builder = AlertDialog.Builder(ctx)
+      .setTitle(getString(R.string.remote_control_trusted_devices_title))
+      .setItems(labels) { _, which ->
+        val selected = devices.getOrNull(which) ?: return@setItems
+        showSingleTrustedDeviceDialog(ctx, selected)
+      }
+      .setNegativeButton("Đóng", null)
+    if (devices.size >= 2) {
+      builder.setNeutralButton("Xóa tất cả") { _, _ ->
+        confirmClearAllTrustedDevices(ctx)
+      }
+    }
+    builder.show()
+  }
+
+  private fun showSingleTrustedDeviceDialog(ctx: Context, device: RemoteTrustedDevices.TrustedDevice) {
+    val actions = arrayOf(
+      "Đổi chế độ quyền (${device.mode.labelVi})",
+      "Xóa khỏi danh sách tin cậy",
+    )
+    AlertDialog.Builder(ctx)
+      .setTitle(device.name)
+      .setItems(actions) { _, which ->
+        when (which) {
+          0 -> showChangeTrustedModeDialog(ctx, device)
+          1 -> {
+            RemoteTrustedDevices.remove(ctx, device.deviceId)
+            refreshTrustedDevicesPreference()
+            if (RemoteTrustedDevices.list(ctx).isNotEmpty()) {
+              showTrustedDevicesDialog(ctx)
+            }
+          }
+        }
+      }
+      .setNegativeButton("Hủy", null)
+      .show()
+  }
+
+  private fun showChangeTrustedModeDialog(ctx: Context, device: RemoteTrustedDevices.TrustedDevice) {
+    val modes = RemoteSessionMode.values()
+    val labels = modes.map { it.dialogOptionVi }.toTypedArray()
+    val currentIdx = modes.indexOf(device.mode).coerceAtLeast(0)
+    AlertDialog.Builder(ctx)
+      .setTitle("Chọn chế độ cho ${device.name}")
+      .setSingleChoiceItems(labels, currentIdx) { dialog, which ->
+        val chosen = modes.getOrNull(which) ?: return@setSingleChoiceItems
+        RemoteTrustedDevices.updateMode(ctx, device.deviceId, chosen)
+        dialog.dismiss()
+        refreshTrustedDevicesPreference()
+        showTrustedDevicesDialog(ctx)
+      }
+      .setNegativeButton("Hủy", null)
+      .show()
+  }
+
+  private fun confirmClearAllTrustedDevices(ctx: Context) {
+    AlertDialog.Builder(ctx)
+      .setTitle("Xóa tất cả thiết bị tin cậy")
+      .setMessage("Các thiết bị trước đây sẽ cần bạn xác nhận lại khi kết nối. Bạn có chắc muốn xóa tất cả không?")
+      .setPositiveButton("Xóa tất cả") { _, _ ->
+        RemoteTrustedDevices.clearAll(ctx)
+        refreshTrustedDevicesPreference()
+      }
+      .setNegativeButton("Hủy", null)
+      .show()
   }
 
   private fun openHostCodeDialog(ctx: Context) {

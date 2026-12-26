@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
       android:key="pref_remote_control_status"
       android:title="@string/remote_control_status_title"
@@ -32,4 +33,9 @@
       android:defaultValue="true"
       android:key="pref_remote_control_confirm_important"
       android:title="@string/remote_control_confirm_important_title" />
+
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="pref_remote_control_trusted_devices"
+      android:title="@string/remote_control_trusted_devices_title"
+      app:isPreferenceVisible="false" />
 </PreferenceScreen>

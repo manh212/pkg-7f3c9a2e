@@ -120,6 +120,10 @@ object RemoteFileTransfer {
   private val batchRecvStates = ConcurrentHashMap<String, BatchRecvState>()
 
   fun sendFileOrFolder(context: Context, file: File): Boolean {
+    if (!RemoteControlManager.isFileTransferAllowed()) {
+      RemoteControlManager.speakLocal("Chế độ kết nối hiện tại không cho phép gửi tệp.", interrupt = true)
+      return false
+    }
     val session = RemoteControlManager.captureFileSession() ?: return false
     if (!file.exists()) return false
     val app = context.applicationContext
@@ -177,6 +181,9 @@ object RemoteFileTransfer {
   fun hasActiveIncomingTransfer(): Boolean = incoming.isNotEmpty()
 
   internal fun sendFileOrFolderSyncForTest(context: Context, file: File): Boolean {
+    if (!RemoteControlManager.isFileTransferAllowed()) {
+      return false
+    }
     val session = RemoteControlManager.captureFileSession() ?: return false
     if (!file.exists()) return false
     sendFileOrFolderInternal(context.applicationContext ?: context, file, session)
