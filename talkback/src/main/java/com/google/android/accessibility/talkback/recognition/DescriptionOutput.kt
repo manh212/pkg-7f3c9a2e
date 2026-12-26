@@ -91,12 +91,18 @@ internal class DescriptionOutput(
 
   private fun createPlayback(failure: () -> Unit): DuplexPlayback {
     lateinit var playback: DuplexPlayback
-    playback = DuplexPlayback(settings.copy(volume = volume), onWritten = reference::written, speech = { bytes ->
-      speechUntil = android.os.SystemClock.elapsedRealtime() + 320
-      ducking?.pcm(bytes)
-    }, failure = {
-      handler.post { if (!closed && duplex === playback) failure() }
-    })
+    playback = DuplexPlayback(
+      settings.copy(volume = volume),
+      onWritten = reference::written,
+      onFlushed = reference::flushed,
+      speech = { bytes ->
+        speechUntil = android.os.SystemClock.elapsedRealtime() + 320
+        ducking?.pcm(bytes)
+      },
+      failure = {
+        handler.post { if (!closed && duplex === playback) failure() }
+      },
+    )
     duplex = playback
     playback.start()
     return playback
@@ -141,6 +147,7 @@ internal class DescriptionOutput(
     player = null
     duplex?.close()
     duplex = null
+    reference.flushed()
     speechUntil = 0L
     ducking?.reset()
   }

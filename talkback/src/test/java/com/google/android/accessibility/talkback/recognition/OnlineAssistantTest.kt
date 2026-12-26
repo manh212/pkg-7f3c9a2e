@@ -35,6 +35,30 @@ class OnlineAssistantTest {
     assertEquals(350, playback.delayMs(9600))
   }
 
+  @Test fun renderQueuePacesFramesEmitsSilenceWhenIdleAndRespectsCapacity() {
+    val queue = RenderQueue(maxFrames = 2)
+    val idle = queue.pollOrSilence()
+    assertEquals(160, idle.size)
+    assertFalse(queue.hasAudio(idle))
+    queue.enqueue(FloatArray(160) { 100f })
+    queue.enqueue(FloatArray(160) { 200f })
+    queue.enqueue(FloatArray(160) { 300f })
+    assertEquals(2, queue.queuedFrames)
+    assertEquals(20, queue.queuedMs)
+    val first = queue.pollOrSilence()
+    assertEquals(200f, first[0], 0.01f)
+    assertTrue(queue.hasAudio(first))
+    queue.clear()
+    assertEquals(0, queue.queuedFrames)
+    assertFalse(queue.hasAudio(queue.pollOrSilence()))
+  }
+
+  @Test fun residualDelaySubtractsQueuedRenderFramesAndClampsToHardwareWindow() {
+    assertEquals(90, computeResidualDelayMs(170, 160))
+    assertEquals(80, computeResidualDelayMs(150, 170))
+    assertEquals(250, computeResidualDelayMs(350, 0))
+  }
+
   @Test fun idleProducesDigitalSilenceAndSpeechRecoversOnlyLatestQuarterSecond() {
     val preRoll = SpeechPreRoll()
     val audio = ByteArray(640 * 15) { it.toByte() }
@@ -81,6 +105,16 @@ class OnlineAssistantTest {
     assertTrue(gate.active)
     gate.update(0.1f, 0f, true, 996)
     assertFalse(gate.active)
+  }
+
+  @Test fun unconvergedEchoProtectionRaisesLoudspeakerThresholdUntilConverged() {
+    val gate = VoiceGate()
+    repeat(10) { gate.update(0.85f, 600f, true, it * 32L, echoProtected = false) }
+    assertFalse(gate.active)
+    repeat(4) { gate.update(0.85f, 1100f, true, 400L + it * 32L, echoProtected = false) }
+    assertFalse(gate.active)
+    gate.update(0.85f, 1100f, true, 528L, echoProtected = false)
+    assertTrue(gate.active)
   }
 
   @Test fun quietRouteAndFallbackHaveSeparateThresholds() {

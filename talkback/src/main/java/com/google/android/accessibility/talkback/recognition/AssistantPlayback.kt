@@ -12,8 +12,12 @@ import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.talkback.taskassistant.SileroSpeechProbability
 import com.google.android.accessibility.utils.output.FailoverTextToSpeech
 import java.util.ArrayDeque
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
+
+internal fun computeResidualDelayMs(trackQueuedMs: Int, renderQueueMs: Int): Int =
+  ((trackQueuedMs - renderQueueMs).coerceAtLeast(0) + 80).coerceIn(40, 250)
 
 internal class AssistantPlayback {
   @Volatile var meridianVoice = false
@@ -36,6 +40,11 @@ internal class AssistantPlayback {
     target.render(bytes, offset, length, 24000, queuedMs)
   }
 
+  fun flushed() {
+    val target = consumer ?: return
+    target.clearRender()
+  }
+
   internal fun delayMs(frames: Int): Int =
     if (frames <= 0) 100 else (frames / 24).coerceIn(20, 350)
 }
@@ -51,6 +60,16 @@ internal class RenderConverter(private val output: (FloatArray) -> Unit) {
   private var curr = 0f
   private var hasPrev = false
 
+  fun reset() {
+    index = 0
+    phase = 0
+    first = 0f
+    sum = 0f
+    prev = 0f
+    curr = 0f
+    hasPrev = false
+  }
+
   private fun emit(sample: Float) {
     frame[index++] = sample
     if (index == frame.size) {
@@ -62,12 +81,7 @@ internal class RenderConverter(private val output: (FloatArray) -> Unit) {
   fun append(bytes: ByteArray, start: Int, length: Int, sampleRate: Int) {
     if (sampleRate != rate) {
       rate = sampleRate
-      phase = 0
-      index = 0
-      sum = 0f
-      prev = 0f
-      curr = 0f
-      hasPrev = false
+      reset()
     }
     for (i in start until start + length - 1 step 2) {
       val sample = ((bytes[i].toInt() and 255) or (bytes[i + 1].toInt() shl 8)).toFloat()
@@ -107,6 +121,29 @@ internal class RenderConverter(private val output: (FloatArray) -> Unit) {
         }
       }
     }
+  }
+}
+
+internal class RenderQueue(private val maxFrames: Int = 45) {
+  private val frames = ArrayDeque<FloatArray>()
+  private val silence = FloatArray(160)
+  val queuedFrames: Int get() = frames.size
+  val queuedMs: Int get() = frames.size * 10
+
+  fun enqueue(samples: FloatArray) {
+    frames.addLast(samples.copyOf())
+    while (frames.size > maxFrames) frames.removeFirst()
+  }
+
+  fun pollOrSilence(): FloatArray = if (frames.isEmpty()) silence else frames.removeFirst()
+
+  fun clear() = frames.clear()
+
+  fun hasAudio(frame: FloatArray): Boolean {
+    for (sample in frame) {
+      if (abs(sample) >= 16f) return true
+    }
+    return false
   }
 }
 
@@ -151,15 +188,18 @@ internal class VoiceGate {
   var active = false
     private set
 
-  fun update(probability: Float?, level: Float, loudspeaker: Boolean, now: Long) {
+  fun update(probability: Float?, level: Float, loudspeaker: Boolean, now: Long, echoProtected: Boolean = true) {
+    val guarded = loudspeaker && !echoProtected
     val required = when {
-      probability == null -> if (loudspeaker) 6 else 2
+      probability == null -> if (guarded) 8 else if (loudspeaker) 6 else 2
+      guarded -> 5
       loudspeaker -> 4
       else -> 2
     }
     val detected = when {
-      probability == null -> level >= (if (loudspeaker) 900f else 180f)
-      active -> probability >= 0.35f && (!loudspeaker || level >= 160f)
+      probability == null -> level >= (if (guarded) 1400f else if (loudspeaker) 900f else 180f)
+      active -> probability >= (if (guarded) 0.45f else 0.35f) && (!loudspeaker || level >= (if (guarded) 350f else 160f))
+      guarded -> probability >= 0.80f && level >= 950f
       loudspeaker -> probability >= 0.68f && level >= 300f
       else -> probability >= 0.45f
     }
@@ -181,9 +221,20 @@ private class EchoFilter : AutoCloseable {
   private val control: Aec3EchoControl
   private val speaker: Aec3AudioBuffer
   private val microphone: Aec3AudioBuffer
+  private val queue = RenderQueue()
+  private val converter: RenderConverter
   private var rendered = 0L
   private var captured = 0L
-  private val converter: RenderConverter
+  private var lastTrackQueuedMs = 0
+  private var appliedDelayMs = -1
+  private var lastMetrics: Aec3Metrics? = null
+  var lastRenderActive = false
+    private set
+  val converged: Boolean
+    get() {
+      val metrics = lastMetrics ?: return false
+      return metrics.delayMs > 0 && metrics.echoReturnLossEnhancement >= 3.0
+    }
 
   init {
     try {
@@ -202,11 +253,7 @@ private class EchoFilter : AutoCloseable {
       cleanup.push { speaker.close() }
       microphone = createAec3AudioBuffer(16000, 1)
       cleanup.push { microphone.close() }
-      converter = RenderConverter { samples ->
-        speaker.writeChannel(0, samples)
-        control.analyzeRender(speaker)
-        rendered++
-      }
+      converter = RenderConverter { samples -> queue.enqueue(samples) }
     } catch (error: Throwable) {
       close()
       throw error
@@ -214,20 +261,46 @@ private class EchoFilter : AutoCloseable {
   }
 
   fun render(data: ByteArray, offset: Int, length: Int, rate: Int, delay: Int) {
-    control.setAudioBufferDelay(delay.coerceIn(0, 350))
+    lastTrackQueuedMs = delay.coerceIn(0, 350)
     converter.append(data, offset, length, rate)
   }
 
+  fun clearRender() {
+    queue.clear()
+    converter.reset()
+    lastRenderActive = false
+  }
+
   fun stats(): String {
-    val metrics = runCatching { control.getMetrics() }.getOrNull()
-    return "renderFrames=$rendered captureFrames=$captured erle=${metrics?.echoReturnLossEnhancement} delayMs=${metrics?.delayMs}"
+    val metrics = runCatching { control.getMetrics() }.getOrNull() ?: lastMetrics
+    return "renderFrames=$rendered captureFrames=$captured renderQueue=${queue.queuedFrames} " +
+      "appliedDelayMs=$appliedDelayMs erl=${metrics?.echoReturnLoss} " +
+      "erle=${metrics?.echoReturnLossEnhancement} delayMs=${metrics?.delayMs}"
   }
 
   fun clean(frame: FloatArray): FloatArray {
+    val renderFrame = queue.pollOrSilence()
+    lastRenderActive = queue.hasAudio(renderFrame)
+    if (appliedDelayMs < 0) {
+      appliedDelayMs = 80
+      control.setAudioBufferDelay(appliedDelayMs)
+    } else if (lastRenderActive || queue.queuedFrames > 0) {
+      val targetDelay = computeResidualDelayMs(lastTrackQueuedMs, queue.queuedMs)
+      if (abs(targetDelay - appliedDelayMs) >= 10) {
+        control.setAudioBufferDelay(targetDelay)
+        appliedDelayMs = targetDelay
+      }
+    }
+    speaker.writeChannel(0, renderFrame)
+    control.analyzeRender(speaker)
+    rendered++
     microphone.writeChannel(0, frame)
     control.analyzeCapture(microphone)
     control.processCapture(microphone, false)
     captured++
+    if (captured % 25L == 0L) {
+      lastMetrics = runCatching { control.getMetrics() }.getOrNull()
+    }
     return microphone.readChannel(0)
   }
 
@@ -289,8 +362,15 @@ internal class AssistantDuplex(context: Context, private val playback: Assistant
   private fun updateRoute(now: Long) {
     if (now - checkedAt >= 1500L) {
       checkedAt = now
-      bypass = headsetConnected()
+      val nextBypass = headsetConnected()
+      if (nextBypass && !bypass) filter?.clearRender()
+      bypass = nextBypass
     }
+  }
+
+  @Synchronized fun clearRender() {
+    if (closed) return
+    filter?.clearRender()
   }
 
   @Synchronized fun render(data: ByteArray, start: Int, length: Int, rate: Int, delay: Int, fromTts: Boolean = false) {
@@ -321,12 +401,16 @@ internal class AssistantDuplex(context: Context, private val playback: Assistant
     if (closed) return ByteArray(count * 2)
     updateRoute(now)
     if ((ttsObserved || playback.meridianVoice) && TalkBackService.getInstance()?.speechController?.isSpeaking == true) tail = now + 380
-    val strict = !bypass && now <= tail
     val bytes = ByteArray(count * 2)
     for (start in 0 until count step 160) {
       for (i in frame.indices) frame[i] = input[start + i].toFloat()
       val data = if (bypass) frame else runCatching { filter?.clean(frame) ?: frame }
         .getOrElse { dropFilter(); frame }
+      if (!bypass && filter?.lastRenderActive == true) {
+        tail = maxOf(tail, now + 350L)
+      }
+      val strict = !bypass && now <= tail
+      val echoProtected = filter?.converged == true
       var energy = 0.0
       for (i in frame.indices) {
         val value = data[i].roundToInt().coerceIn(-32768, 32767)
@@ -337,18 +421,25 @@ internal class AssistantDuplex(context: Context, private val playback: Assistant
       val rms = sqrt(energy / frame.size).toFloat()
       val model = vad
       if (model == null) {
-        gate.update(null, rms, strict, now)
+        gate.update(null, rms, strict, now, echoProtected)
         continue
       }
       for (sample in data) {
         window[filled++] = (sample / 32768f).coerceIn(-1f, 1f)
         if (filled == window.size) {
           filled = 0
+          var windowEnergy = 0.0
+          for (item in window) {
+            val scaled = item * 32768.0
+            windowEnergy += scaled * scaled
+          }
+          val windowRms = sqrt(windowEnergy / window.size).toFloat()
           val probability = runCatching { model.predict(window) }.getOrDefault(0f)
-          gate.update(probability, rms, strict, now)
+          gate.update(probability, windowRms, strict, now, echoProtected)
         }
       }
     }
+    val strict = !bypass && now <= tail
     if (strict && !speaking) preRoll.clear()
     if (speaking) passed++ else suppressed++
     return preRoll.accept(bytes, speaking)
