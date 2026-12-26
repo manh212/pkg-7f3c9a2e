@@ -368,6 +368,21 @@ class EventQueue {
   }
 
   /**
+   * Returns whether the queue contains no events that should be spoken before a confirmed
+   * navigation focus event (i.e. empty, or holding only replaceable content/scroll updates).
+   */
+  public boolean hasOnlyReplaceableBackgroundUpdates() {
+    for (int i = 0; i < eventQueue.size(); i++) {
+      int type = eventQueue.get(i).getEventType();
+      if (type != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+          && type != AccessibilityEvent.TYPE_VIEW_SCROLLED) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /**
    * Enforces that the event queue has no more than {@code maximumQualifyingEvents} events of each
    * coalescible type. The excessive events are pruned by removing the oldest event first, retaining
    * the newest state for that type.

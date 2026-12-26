@@ -559,4 +559,15 @@ class BackgroundEventGateTest {
       assertTrue(gate.onAccessibilityEvent(change))
     }
   }
+
+  @Test fun churningSubtreeUpdatesWithoutScrollPositionAreCoalescedWhileTouching() {
+    gate.setProcessingLevel("low")
+    LatencyExperiments.setEnabled(LatencyExperiments.Feature.INPUT_PRIORITY, true)
+    gate.onAccessibilityEvent(event(AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED, "chat", 9))
+    repeat(12) {
+      gate.onAccessibilityEvent(structural(window = 9, pkg = "chat"))
+    }
+    gate.onAccessibilityEvent(event(AccessibilityEvent.TYPE_TOUCH_INTERACTION_START, "chat", 9))
+    assertFalse(gate.onAccessibilityEvent(structural(window = 9, pkg = "chat")))
+  }
 }

@@ -111,12 +111,27 @@ public final class EventTypeWindowContentChangedFeedbackRule {
       return EMPTY_FEEDBACK;
     }
 
-    int eventSrcRole = Role.getSourceRole(event);
-    int nodeId = node.hashCode();
+    int contentChangeTypes = event.getContentChangeTypes();
+    int contentChangeType = getContentChangeType(contentChangeTypes);
     int nodeRole = Role.getRole(node);
     int nodeLiveRegion = node.getLiveRegion();
+    // Fast-path skip for pure structural SUBTREE updates on non-live-region native nodes.
+    // Avoids expensive getParent() Binder walks (isEventFromChrome / isSelfOrAncestorFocused)
+    // and locale lookups on churning lists (e.g., chat apps) that produce no spoken feedback.
+    if (nodeLiveRegion == ACCESSIBILITY_LIVE_REGION_NONE
+        && contentChangeType == -1
+        && nodeRole != Role.ROLE_PROGRESS_BAR
+        && !isChromePackageName(event)
+        && !WebInterfaceUtils.supportsWebActions(node)) {
+      return EMPTY_FEEDBACK;
+    }
+
+    int eventSrcRole = Role.getSourceRole(event);
+    int nodeId = node.hashCode();
     int queueMode = queueMode(nodeLiveRegion);
-    boolean isChromeEvent = isEventFromChrome(node, event);
+    boolean onlyAnnounceChangedLiveRegionNodes =
+        FeatureFlagReader.enableOnlyAnnounceChangedLiveRegionNodes(context);
+    Boolean cachedIsChromeEvent = null;
 
     CharSequence ttsOutput;
     // Do not handle the live region root node content change if the event comes from chrome. Chrome
@@ -128,14 +143,21 @@ public final class EventTypeWindowContentChangedFeedbackRule {
     // change for native Android components.
     // 3) Flag on + Chrome event -> do not handle live region root node content change. Instead,
     // handle the live region descendant node content change later.
-    if (nodeLiveRegion != ACCESSIBILITY_LIVE_REGION_NONE
-        && (!FeatureFlagReader.enableOnlyAnnounceChangedLiveRegionNodes(context)
-            || !isChromeEvent)) {
-      ttsOutput = treeNodesDescription.aggregateNodeTreeDescription(node, event);
+    if (nodeLiveRegion != ACCESSIBILITY_LIVE_REGION_NONE) {
+      boolean isChromeEvent =
+          onlyAnnounceChangedLiveRegionNodes
+              && (cachedIsChromeEvent = isEventFromChrome(node, event));
+      if (!onlyAnnounceChangedLiveRegionNodes || !isChromeEvent) {
+        ttsOutput = treeNodesDescription.aggregateNodeTreeDescription(node, event);
+      } else {
+        ttsOutput =
+            computeWindowContentChangedStateText(
+                node, event, contentChangeType, context, roleDescriptionExtractor, globalVariables);
+      }
     } else {
       ttsOutput =
           computeWindowContentChangedStateText(
-              node, event, context, roleDescriptionExtractor, globalVariables);
+              node, event, contentChangeType, context, roleDescriptionExtractor, globalVariables);
     }
 
     // Handle the live region node content change if the event comes from Chrome.
@@ -147,8 +169,10 @@ public final class EventTypeWindowContentChangedFeedbackRule {
     // that should be announced by TalkBack. This may include the root node or any of its
     // descendants.
     if (TextUtils.isEmpty(ttsOutput)
-        && FeatureFlagReader.enableOnlyAnnounceChangedLiveRegionNodes(context)
-        && isChromeEvent) {
+        && onlyAnnounceChangedLiveRegionNodes
+        && (cachedIsChromeEvent != null
+            ? cachedIsChromeEvent
+            : (isChromePackageName(event) || isEventFromChrome(node, event)))) {
       // Check whether `node` is a live region root node. If not, see if any of its ancestors are a
       // live region root node.
       Optional<AccessibilityNodeInfoCompat> liveRegionRootNode =
@@ -235,10 +259,18 @@ public final class EventTypeWindowContentChangedFeedbackRule {
         .setForceFeedbackEvenIfMicrophoneActive(forcedFeedback)
         .setForceFeedbackEvenIfSsbActive(forcedFeedback)
         .setEarcon(
-            EarconFeedbackUtils.getProgressBarChangeEarcon(
-                event, node, globalVariables.getPreferredLocaleByNode(node)))
-        .setEarconRate(EarconFeedbackUtils.getProgressBarChangeEarconRate(event, node))
-        .setEarconVolume(EarconFeedbackUtils.getProgressBarChangeEarconVolume(event, node))
+            nodeRole == Role.ROLE_PROGRESS_BAR
+                ? EarconFeedbackUtils.getProgressBarChangeEarcon(
+                    event, node, globalVariables.getPreferredLocaleByNode(node))
+                : -1)
+        .setEarconRate(
+            nodeRole == Role.ROLE_PROGRESS_BAR
+                ? EarconFeedbackUtils.getProgressBarChangeEarconRate(event, node)
+                : 1.0)
+        .setEarconVolume(
+            nodeRole == Role.ROLE_PROGRESS_BAR
+                ? EarconFeedbackUtils.getProgressBarChangeEarconVolume(event, node)
+                : 1.0)
         // The only sound here is the progress bar tone, which, as in TalkBack, does not vibrate.
         .setEarconVibrates(false)
         .build();
@@ -249,17 +281,25 @@ public final class EventTypeWindowContentChangedFeedbackRule {
   // Accessibility Tree structure to properly announce our live regions.
   // TODO: In the future, we have plans to improve live region support for native
   // events as well.
-  private static boolean isEventFromChrome(
-      AccessibilityNodeInfoCompat node, AccessibilityEvent event) {
-    // There are two ways to determine an event is from Chrome.
-    // (1) The name of the app package matches a version of Chrome:
-    String packageName = event.getPackageName() == null ? "" : event.getPackageName().toString();
-    if (packageName.equals("com.android.chrome") // Production Chrome
+  private static boolean isChromePackageName(AccessibilityEvent event) {
+    CharSequence pkg = event.getPackageName();
+    if (pkg == null) {
+      return false;
+    }
+    String packageName = pkg.toString();
+    return packageName.equals("com.android.chrome") // Production Chrome
         || packageName.equals("com.chrome.canary") // Production Chrome Canary
         || packageName.equals("com.chrome.dev") // Production Chrome Dev
         || packageName.equals("com.chrome.beta") // Production Chrome Beta
         || packageName.equals("com.google.android.apps.chrome") // Clankium
-        || packageName.equals("org.chromium.chrome")) { // Chromium
+        || packageName.equals("org.chromium.chrome"); // Chromium
+  }
+
+  private static boolean isEventFromChrome(
+      AccessibilityNodeInfoCompat node, AccessibilityEvent event) {
+    // There are two ways to determine an event is from Chrome.
+    // (1) The name of the app package matches a version of Chrome:
+    if (isChromePackageName(event)) {
       // If we can verify the event is from Chrome just from the package name, return early.
       return true;
     }
@@ -336,31 +376,20 @@ public final class EventTypeWindowContentChangedFeedbackRule {
   private static CharSequence computeWindowContentChangedStateText(
       AccessibilityNodeInfoCompat node,
       AccessibilityEvent event,
+      int contentChangeType,
       Context context,
       RoleDescriptionExtractor roleDescriptionExtractor,
       GlobalVariables globalVariables) {
+    if (contentChangeType == -1) {
+      return "";
+    }
     int nodeRole = Role.getRole(node);
-    int contentChangeType = getContentChangeType(event.getContentChangeTypes());
-    boolean isSelfOrAncestorFocused = AccessibilityNodeInfoUtils.isSelfOrAncestorFocused(node);
-
-    LogUtils.v(
-        TAG,
-        "  computeWindowContentChangedStateText: %s",
-        new StringBuilder()
-            .append(
-                String.format(
-                    "  eventContentChangeTypes=%s",
-                    AccessibilityEventUtils.contentChangeTypesToString(
-                        event.getContentChangeTypes())))
-            .append(
-                String.format(
-                    "  contentChangeType=%s",
-                    (contentChangeType != -1)
-                        ? AccessibilityEventUtils.contentChangeTypesToString(contentChangeType)
-                        : AccessibilityEventUtils.contentChangeTypesToString(
-                            event.getContentChangeTypes())))
-            .append(String.format(", isSelfOrAncestorFocused=%s", isSelfOrAncestorFocused))
-            .toString());
+    boolean needsFocusCheck =
+        contentChangeType == CONTENT_CHANGE_TYPE_CONTENT_DESCRIPTION
+            || contentChangeType == CONTENT_CHANGE_TYPE_TEXT
+            || contentChangeType == CONTENT_CHANGE_TYPE_STATE_DESCRIPTION;
+    boolean isSelfOrAncestorFocused =
+        needsFocusCheck && AccessibilityNodeInfoUtils.isSelfOrAncestorFocused(node);
 
     switch (contentChangeType) {
       case CONTENT_CHANGE_TYPE_CONTENT_DESCRIPTION -> {

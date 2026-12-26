@@ -117,7 +117,7 @@ public class ProcessorEventQueue implements AccessibilityEventListener {
           && !source.isEditable() && !source.isPassword() && EventQueue.focusPriorityEnabled
           && LatencyExperiments.Feature.INPUT_PRIORITY.enabled()
           && Performance.getInstance().isNavigationAwaitingSpeech(eventId)
-          && queueIsIdle()) {
+          && queueAllowsImmediateFocus()) {
         processConfirmedFocus(event, eventId, source);
         return;
       }
@@ -130,9 +130,9 @@ public class ProcessorEventQueue implements AccessibilityEventListener {
     }
   }
 
-  private boolean queueIsIdle() {
+  private boolean queueAllowsImmediateFocus() {
     synchronized (eventQueue) {
-      return eventQueue.isEmpty();
+      return eventQueue.hasOnlyReplaceableBackgroundUpdates();
     }
   }
 
