@@ -257,12 +257,29 @@ object Updater {
       R.bool.pref_dev_builds_default,
     )
 
-  private fun refreshVerifiedDeveloper(context: Context): Boolean {
+  private val DEV_ROLE_CACHE_TTL_MS = TimeUnit.MINUTES.toMillis(10)
+  @Volatile private var lastDevRoleVerifiedUser: String = ""
+  @Volatile private var lastDevRoleVerifiedAtMs: Long = 0L
+
+  private val parallelCheckExecutor =
+    Executors.newCachedThreadPool { runnable ->
+      Thread(runnable, "Updater-parallel").apply { isDaemon = true }
+    }
+
+  private fun refreshVerifiedDeveloper(context: Context, force: Boolean = true): Boolean {
     val user =
       com.google.android.accessibility.talkback.licensing.AccountSession.currentUsername(context)
     if (user.isEmpty()) {
+      lastDevRoleVerifiedUser = ""
+      lastDevRoleVerifiedAtMs = 0L
       clearDeveloperAccess(context)
       return false
+    }
+    val now = android.os.SystemClock.uptimeMillis()
+    if (!force &&
+      user.equals(lastDevRoleVerifiedUser, ignoreCase = true) &&
+      now - lastDevRoleVerifiedAtMs < DEV_ROLE_CACHE_TTL_MS) {
+      return isVerifiedDeveloper(context)
     }
     val prefs = SharedPreferencesUtils.getSharedPreferences(context)
     return try {
@@ -282,6 +299,8 @@ object Updater {
       } else {
         clearDeveloperAccess(context)
       }
+      lastDevRoleVerifiedUser = user
+      lastDevRoleVerifiedAtMs = android.os.SystemClock.uptimeMillis()
       isDev
     } catch (_: Throwable) {
       if (com.google.android.accessibility.talkback.licensing.AccountSession.currentUsername(context).isEmpty()) {
@@ -308,10 +327,13 @@ object Updater {
 
   private fun checkAll(context: Context): AvailableUpdates {
     if (isDevBuildsPrefRawEnabled(context) || isVerifiedDeveloper(context)) {
-      refreshVerifiedDeveloper(context)
+      refreshVerifiedDeveloper(context, force = false)
+    }
+    val storeFuture = parallelCheckExecutor.submit<Result<List<KeyboardStore.StoreUpdate>>> {
+      runCatching { KeyboardStore.fetchAvailableUpdates(context) }
     }
     val appResult = runCatching { UpdateChecker.check(context) }
-    val storeResult = runCatching { KeyboardStore.fetchAvailableUpdates(context) }
+    val storeResult = runCatching { storeFuture.get() }.getOrElse { Result.failure(it) }
     val storeAccessDenied = storeResult.exceptionOrNull() is VpsDistribution.AccessDenied
     if (appResult.isFailure && storeResult.getOrDefault(emptyList()).isEmpty() ||
       storeResult.isFailure && !storeAccessDenied && appResult.getOrNull() == null) {

@@ -607,8 +607,9 @@ public class GestureController {
         result = true;
       } else {
         result =
-            pipeline.returnFeedback(
-                eventId, Feedback.systemAction(GLOBAL_ACTION_KEYCODE_HEADSETHOOK));
+            MediaSeek.togglePlayPause(service)
+                || pipeline.returnFeedback(
+                    eventId, Feedback.systemAction(GLOBAL_ACTION_KEYCODE_HEADSETHOOK));
       }
     } else if (action.equals(service.getString(R.string.shortcut_value_media_previous))) {
       result = MediaSeek.skip(service, /* next= */ false);
@@ -966,8 +967,9 @@ public class GestureController {
         } else {
           LogUtils.d(LOG_TAG, "Voice input failed, try media control instead.");
           result =
-              pipeline.returnFeedback(
-                  eventId, Feedback.systemAction(GLOBAL_ACTION_KEYCODE_HEADSETHOOK));
+              MediaSeek.togglePlayPause(service)
+                  || pipeline.returnFeedback(
+                      eventId, Feedback.systemAction(GLOBAL_ACTION_KEYCODE_HEADSETHOOK));
         }
       }
     } else if (action.equals(service.getString(R.string.shortcut_value_smart_context_gesture_1))) {

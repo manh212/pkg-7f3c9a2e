@@ -65,4 +65,26 @@ class UpdateCheckerTest {
     assertFalse(UpdateChecker.isDataAsset(selected + "?other=1"))
     assertFalse(UpdateChecker.isDataAsset("https://github.com/example/app/releases/download/dev/meridian.apk"))
   }
+
+  @Test fun betaUpdateSkipsSha256WhenVersionDiffers() {
+    var shaComputed = false
+    val newer = UpdateChecker.parseBetaUpdate(release(base + 12, "meridian-beta.apk"), base + 10) {
+      shaComputed = true
+      "a".repeat(64)
+    }
+    assertEquals(12, newer!!.build)
+    assertFalse(shaComputed)
+
+    val sameHash = UpdateChecker.parseBetaUpdate(release(base + 10, "meridian-beta.apk"), base + 10) {
+      shaComputed = true
+      "a".repeat(64)
+    }
+    assertNull(sameHash)
+    assertTrue(shaComputed)
+
+    val diffHash = UpdateChecker.parseBetaUpdate(release(base + 10, "meridian-beta.apk"), base + 10) {
+      "b".repeat(64)
+    }
+    assertEquals(10, diffHash!!.build)
+  }
 }

@@ -41,6 +41,49 @@ object MediaSeek {
     return true
   }
 
+  /**
+   * Toggles play/pause directly on the active media session (works even when the media app is in
+   * the background). Returns false when no active media session is accessible so callers can fall
+   * back to system media/headset-hook actions.
+   */
+  @JvmStatic
+  fun togglePlayPause(context: Context): Boolean {
+    val controller = activeController(context) ?: return false
+    return togglePlayPause(controller)
+  }
+
+  internal fun togglePlayPause(controller: MediaController): Boolean {
+    val state = controller.playbackState
+    val actions = state?.actions ?: 0L
+    val playing =
+      state?.state == PlaybackState.STATE_PLAYING || state?.state == PlaybackState.STATE_BUFFERING
+    val controls = controller.transportControls
+    if (playing) {
+      if (actions and (PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE) != 0L) {
+        controls.pause()
+        return true
+      }
+      if (actions and PlaybackState.ACTION_STOP != 0L) {
+        controls.stop()
+        return true
+      }
+    } else if (state != null) {
+      if (actions and (PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PLAY_PAUSE) != 0L) {
+        controls.play()
+        return true
+      }
+    }
+    val down =
+      controller.dispatchMediaButtonEvent(
+        KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+      )
+    val up =
+      controller.dispatchMediaButtonEvent(
+        KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+      )
+    return down || up
+  }
+
   /** Skips to the next or previous media item via active session if accessible, else media key. */
   @JvmStatic
   fun skip(context: Context, next: Boolean): Boolean {
@@ -120,7 +163,11 @@ object MediaSeek {
         LogUtils.d(TAG, "No access to media sessions")
         return null
       }
-    return sessions.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+    return sessions.firstOrNull {
+      val st = it.playbackState?.state
+      st == PlaybackState.STATE_PLAYING || st == PlaybackState.STATE_BUFFERING
+    }
+      ?: sessions.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PAUSED }
       ?: sessions.firstOrNull()
   }
 }
