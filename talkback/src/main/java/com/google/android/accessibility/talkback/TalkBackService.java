@@ -470,7 +470,6 @@ public class TalkBackService extends AccessibilityServiceCompat
     @Override
     public boolean isTrainingRecentActive() {
       return serverOnDestroyListener != null
-          || com.google.android.accessibility.talkback.tutorial.MeridianTutorialActivity.isActive()
           || (clientDisconnectedTimeStamp > 0
               && (System.currentTimeMillis() - clientDisconnectedTimeStamp)
                   < TRAINING_ACTIVE_DISCONNECTED_TIMEOUT_MS);
