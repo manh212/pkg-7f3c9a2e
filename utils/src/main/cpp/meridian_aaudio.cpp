@@ -939,18 +939,27 @@ Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativePaus
     h->writeCv.notify_all();
   }
   aaudio_stream_state_t state = AAudioStream_getState(h->stream);
+  aaudio_stream_state_t afterState = state;
   if (state == AAUDIO_STREAM_STATE_STARTED || state == AAUDIO_STREAM_STATE_STARTING) {
     if (AAudioStream_requestPause(h->stream) == AAUDIO_OK) {
-      aaudio_stream_state_t nextState = state;
-      AAudioStream_waitForStateChange(h->stream, state, &nextState, 50'000'000LL);
-      AAudioStream_requestFlush(h->stream);
+      AAudioStream_waitForStateChange(h->stream, state, &afterState, 50'000'000LL);
+      if (afterState == AAUDIO_STREAM_STATE_PAUSED) {
+        AAudioStream_requestFlush(h->stream);
+      }
     }
   }
   if (h->useCallback) {
-    h->readPos.store(0, std::memory_order_relaxed);
-    h->writePos.store(0, std::memory_order_relaxed);
-    h->hasWrittenSinceStart.store(false, std::memory_order_relaxed);
-    h->stopping.store(false, std::memory_order_release);
+    const bool callbackStopped =
+        afterState != AAUDIO_STREAM_STATE_STARTED && afterState != AAUDIO_STREAM_STATE_STARTING;
+    if (callbackStopped) {
+      h->readPos.store(0, std::memory_order_relaxed);
+      h->writePos.store(0, std::memory_order_relaxed);
+      h->hasWrittenSinceStart.store(false, std::memory_order_relaxed);
+      h->stopping.store(false, std::memory_order_release);
+    } else {
+      // Stream did not pause in time; leave stopping=true so callback exits cleanly without racing.
+      h->disconnected.store(true, std::memory_order_release);
+    }
   }
 }
 

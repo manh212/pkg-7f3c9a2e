@@ -596,6 +596,8 @@ public class FailoverTextToSpeech {
 
   /** The audio mode last seen. */
   private volatile int lastAudioMode;
+  private volatile boolean audioModeListenerRegistered;
+  private @Nullable Object audioModeChangedListener;
 
   /** When the audio mode was last seen to change, or 0 if it hasn't changed. */
   private volatile long audioModeChangedAt;
@@ -830,6 +832,7 @@ public class FailoverTextToSpeech {
     initWakeLock(context);
     audioManager = (AudioManager) this.context.getSystemService(Context.AUDIO_SERVICE);
     lastAudioMode = audioManager.getMode();
+    registerAudioModeListener();
     telephonyManager = (TelephonyManager) this.context.getSystemService(Context.TELEPHONY_SERVICE);
   }
 
@@ -1369,7 +1372,7 @@ public class FailoverTextToSpeech {
   }
 
   private boolean callAudioEnding() {
-    int mode = audioManager.getMode();
+    int mode = getCachedAudioMode();
     if (mode != AudioManager.MODE_IN_CALL && mode != AudioManager.MODE_IN_COMMUNICATION) {
       callModeOutlasted = false;
       return false;
@@ -1554,6 +1557,7 @@ public class FailoverTextToSpeech {
     releaseLowLatencyAudio();
     speechChunks.clear();
     allowDeviceSleep();
+    unregisterAudioModeListener();
     context.unregisterReceiver(mediaStateMonitor);
     context.unregisterReceiver(screenReceiver);
     unregisterGoogleTtsFixCallbacks();
@@ -2725,9 +2729,53 @@ public class FailoverTextToSpeech {
         pcm && equalizerGains != null, pcm && compressorSettings != null);
   }
 
+  private void registerAudioModeListener() {
+    if (audioManager == null || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) {
+      return;
+    }
+    try {
+      AudioManager.OnModeChangedListener listener =
+          mode -> {
+            if (mode != lastAudioMode) {
+              lastAudioMode = mode;
+              audioModeChangedAt = SystemClock.uptimeMillis();
+            }
+          };
+      audioManager.addOnModeChangedListener(Runnable::run, listener);
+      audioModeChangedListener = listener;
+      audioModeListenerRegistered = true;
+    } catch (RuntimeException e) {
+      LogUtils.w(TAG, "Cannot register audio mode listener: %s", e);
+    }
+  }
+
+  private void unregisterAudioModeListener() {
+    if (audioManager == null
+        || audioModeChangedListener == null
+        || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) {
+      return;
+    }
+    try {
+      audioManager.removeOnModeChangedListener(
+          (AudioManager.OnModeChangedListener) audioModeChangedListener);
+    } catch (RuntimeException ignored) {
+    } finally {
+      audioModeChangedListener = null;
+      audioModeListenerRegistered = false;
+    }
+  }
+
+  /** Returns the cached audio mode on API 31+ to avoid blocking the main thread on Binder IPC. */
+  private int getCachedAudioMode() {
+    if (audioModeListenerRegistered) {
+      return lastAudioMode;
+    }
+    return audioManager == null ? AudioManager.MODE_NORMAL : audioManager.getMode();
+  }
+
   /** Whether a phone or voice call has the audio mode. */
   private boolean inCall() {
-    int mode = audioManager.getMode();
+    int mode = getCachedAudioMode();
     return mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION;
   }
 
@@ -2736,7 +2784,7 @@ public class FailoverTextToSpeech {
    * Meridian wasn't looking counts from now.
    */
   private void checkAudioMode() {
-    int mode = audioManager.getMode();
+    int mode = getCachedAudioMode();
     if (mode != lastAudioMode) {
       boolean callEnded =
           (lastAudioMode == AudioManager.MODE_IN_CALL

@@ -27,6 +27,7 @@ import android.media.AudioTimestamp
 import android.media.AudioTrack
 import android.os.Build
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
@@ -133,6 +134,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
   @Volatile private var aaudioStatus: String = "unattempted"
   @Volatile private var preferredAAudioProfile: Int = NativeAAudioOutput.PROFILE_UNSET
   @Volatile private var yieldedForExternalPlayback = false
+  @Volatile private var yieldedForCall = false
   @Volatile private var calibrationDeferredForExternalPlayback = false
   @Volatile private var manualProfileMode: Boolean = false
   @Volatile private var audioProbeSummary: String = ""
@@ -1033,6 +1035,40 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       NativeAAudioOutput.Companion.SpeedTier.VERY_FAST
   }
 
+  /** Temporarily yields any native AAudio stream (MMAP or non-MMAP) to AudioTrack during a call. */
+  private fun yieldAAudioForCall() {
+    val needsOffThreadRemake =
+      synchronized(lock) {
+        pendingAAudioRestore = false
+        if (released || broken || yieldedForCall) {
+          return
+        }
+        yieldedForCall = true
+        if (nativeOutput == null) {
+          return
+        }
+        if (thread != null) {
+          remakeTrack = true
+          interrupt(nativeOutput, track)
+          lock.notifyAll()
+          false
+        } else {
+          true
+        }
+      }
+    if (needsOffThreadRemake) {
+      ROUTES.execute {
+        if (inCall) remake()
+      }
+    }
+  }
+
+  private fun clearCallYield() {
+    synchronized(lock) {
+      yieldedForCall = false
+    }
+  }
+
   /** Temporarily yields AAudio MMAP to AudioTrack while external audio is playing. */
   private fun yieldMMapForExternalPlayback() {
     val needsOffThreadRemake =
@@ -1519,6 +1555,9 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     val manual = manualProfileMode
     if (calibratingAudioPath || (!manual && calibrationDeferredForExternalPlayback)) {
       aaudioStatus = "calibrating_audio_paths"
+    } else if (inCall) {
+      yieldedForCall = true
+      aaudioStatus = "yielded_for_call"
     } else if (!manual && externalPlayback.active &&
       (yieldedForExternalPlayback || isVeryFastAudioActive())) {
       yieldedForExternalPlayback = true
@@ -1572,6 +1611,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       }
       if (opened != null) {
         yieldedForExternalPlayback = false
+        yieldedForCall = false
         aaudioPermanentlyUnavailable = false
         if (fastFrames > 0) {
           opened.setBufferSizeInFrames(fastFrames)
@@ -1968,7 +2008,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
                     previousRoutedType = previousRoutedType,
                     routedType = routedType,
                     yieldingForExternalAudio =
-                      externalPlayback.active && yieldedForExternalPlayback,
+                      (externalPlayback.active && yieldedForExternalPlayback) || inCall || yieldedForCall,
                   ) &&
                   track === audioTrack &&
                   !released &&
@@ -2491,7 +2531,13 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
 
     private const val ROUTE_SETTLE_MS = 1_000L
 
-    private val routeHandler by lazy { Handler(Looper.getMainLooper()) }
+    private val routeHandler by lazy {
+      val thread = HandlerThread("LowLatencyAudioRoute").apply {
+        isDaemon = true
+        start()
+      }
+      Handler(thread.looper)
+    }
 
     private val ROUTES = singleThreadExecutor("LowLatencyAudio routes")
 
@@ -2603,16 +2649,28 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
 
     @JvmStatic
     fun remakeTracks() {
+      inCall = false
       val players = synchronized(instances) { instances.values.toList() }
       LogUtils.d(TAG, "A call ended, making %d low-latency tracks again", players.size)
       for (player in players) {
+        player.clearCallYield()
         if (player.broken) {
           ROUTES.execute { player.recoverAfterRouteChange() }
         } else {
-          player.remake()
+          ROUTES.execute { player.remake() }
         }
       }
     }
+
+    private fun yieldAllForCall() {
+      val players = synchronized(instances) { instances.values.toList() }
+      LogUtils.d(TAG, "A call started, yielding AAudio on %d low-latency tracks", players.size)
+      for (player in players) {
+        player.yieldAAudioForCall()
+      }
+    }
+
+    private fun hasYieldedForCall(): Boolean = players().any { it.yieldedForCall }
 
     @JvmStatic fun isAvoidingEarpiece(): Boolean = players().any { it.detour != null }
 
@@ -2676,8 +2734,13 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       val modeListener =
         AudioManager.OnModeChangedListener { mode ->
           val wasInCall = inCall
-          inCall = isCallMode(mode)
-          if (wasInCall && mode == AudioManager.MODE_NORMAL) remakeTracks()
+          val nowInCall = isCallMode(mode)
+          inCall = nowInCall
+          if (nowInCall && !wasInCall) {
+            yieldAllForCall()
+          } else if (!nowInCall && mode == AudioManager.MODE_NORMAL && (wasInCall || hasYieldedForCall())) {
+            remakeTracks()
+          }
           routeHandler.post { playbackWatcher?.let(::updateExternalPlayback) }
           followMediaAll()
         }
@@ -2713,8 +2776,14 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       }
     }
 
-    private fun isCallMode(mode: Int): Boolean =
+    @VisibleForTesting
+    @JvmStatic
+    fun isCallMode(mode: Int): Boolean =
       mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION
+
+    @VisibleForTesting
+    @JvmStatic
+    fun shouldYieldAAudioForCall(mode: Int): Boolean = isCallMode(mode)
 
     private val AAUDIO_RECHECK_TOKEN = Any()
     private val externalPlayback = ExternalPlaybackState()
@@ -2799,6 +2868,21 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     private fun updateExternalPlayback(watcher: PlaybackWatcher) {
       if (playbackWatcher !== watcher) return
       val now = SystemClock.uptimeMillis()
+      val mode = try { watcher.audioManager.mode } catch (_: RuntimeException) { AudioManager.MODE_NORMAL }
+      val wasInCall = inCall
+      val nowInCall = isCallMode(mode)
+      if (nowInCall != wasInCall) {
+        inCall = nowInCall
+        if (nowInCall) {
+          yieldAllForCall()
+        } else if (mode == AudioManager.MODE_NORMAL) {
+          remakeTracks()
+        }
+      } else if (nowInCall) {
+        yieldAllForCall()
+      } else if (mode == AudioManager.MODE_NORMAL && hasYieldedForCall()) {
+        remakeTracks()
+      }
       val ended = externalPlayback.observe(hasExternalPlaybackNow(watcher.audioManager), now)
       if (ended) {
         for (player in players()) player.resumeAfterExternalPlayback()

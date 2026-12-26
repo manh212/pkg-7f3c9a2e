@@ -192,4 +192,11 @@ class LowLatencyAudioRouteTest {
     assertFalse(isHeadphoneDeviceType(TYPE_BUILTIN_SPEAKER_SAFE))
     assertFalse(isHeadphoneDeviceType(null))
   }
+
+  @Test
+  fun callMode_yieldsAAudioDuringCallAndRestoresWhenNormal() {
+    assertTrue(LowLatencyAudio.shouldYieldAAudioForCall(MODE_IN_CALL))
+    assertTrue(LowLatencyAudio.shouldYieldAAudioForCall(MODE_IN_COMMUNICATION))
+    assertFalse(LowLatencyAudio.shouldYieldAAudioForCall(MODE_NORMAL))
+  }
 }

@@ -18,6 +18,8 @@ package com.google.android.accessibility.utils.output
 
 import android.media.AudioTrack
 import com.google.android.libraries.accessibility.utils.log.LogUtils
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.locks.ReentrantReadWriteLock
 
 /**
  * JNI wrapper around the native C++ AAudio MMAP low-latency output stream (`libmeridian_aaudio.so`).
@@ -27,37 +29,48 @@ import com.google.android.libraries.accessibility.utils.log.LogUtils
  * falls back to its `AudioTrack` backend.
  */
 internal class NativeAAudioOutput private constructor(@Volatile private var handle: Long) {
-  private val closeLock = Any()
+  private val handleLock = ReentrantReadWriteLock()
+  private val closed = AtomicBoolean(false)
 
   val sampleRate: Int = nativeGetSampleRate(handle)
   val framesPerBurst: Int = nativeGetFramesPerBurst(handle)
   val isMMapUsed: Boolean = nativeIsMMapUsed(handle)
   val deviceId: Int = nativeGetDeviceId(handle)
 
+  private inline fun <T> withHandle(defaultValue: T, block: (Long) -> T): T {
+    if (closed.get()) return defaultValue
+    val readLock = handleLock.readLock()
+    readLock.lock()
+    try {
+      val current = handle
+      if (current == 0L || closed.get()) return defaultValue
+      return block(current)
+    } finally {
+      readLock.unlock()
+    }
+  }
+
   val bufferSizeInFrames: Int
-    get() = synchronized(closeLock) { if (handle != 0L) nativeGetBufferSizeInFrames(handle) else -1 }
+    get() = withHandle(-1) { nativeGetBufferSizeInFrames(it) }
 
   val bufferCapacityInFrames: Int
-    get() =
-      synchronized(closeLock) { if (handle != 0L) nativeGetBufferCapacityInFrames(handle) else -1 }
+    get() = withHandle(-1) { nativeGetBufferCapacityInFrames(it) }
 
   val xRunCount: Int
-    get() = synchronized(closeLock) { if (handle != 0L) nativeGetXRunCount(handle) else 0 }
+    get() = withHandle(0) { nativeGetXRunCount(it) }
 
   val playState: Int
     get() =
-      synchronized(closeLock) {
-        if (handle != 0L && nativeIsPlaying(handle)) AudioTrack.PLAYSTATE_PLAYING
-        else AudioTrack.PLAYSTATE_PAUSED
+      withHandle(AudioTrack.PLAYSTATE_PAUSED) {
+        if (nativeIsPlaying(it)) AudioTrack.PLAYSTATE_PLAYING else AudioTrack.PLAYSTATE_PAUSED
       }
 
-  fun start(): Boolean = synchronized(closeLock) { handle != 0L && nativeStart(handle) }
+  fun start(): Boolean = withHandle(false) { nativeStart(it) }
 
   /** Writes [numFrames] stereo float frames; returns true if all frames were accepted. */
   fun write(samples: FloatArray, numFrames: Int): Boolean {
-    val current = handle
-    if (current == 0L) return false
-    val written = nativeWrite(current, samples, numFrames, WRITE_TIMEOUT_NANOS)
+    val written = withHandle(Int.MIN_VALUE) { nativeWrite(it, samples, numFrames, WRITE_TIMEOUT_NANOS) }
+    if (written == Int.MIN_VALUE) return false
     if (written != numFrames) {
       LogUtils.d(TAG, "AAudio write result=%d frames=%d device=%d", written, numFrames, deviceId)
     }
@@ -65,32 +78,38 @@ internal class NativeAAudioOutput private constructor(@Volatile private var hand
   }
 
   fun setBufferSizeInFrames(frames: Int): Int =
-    synchronized(closeLock) {
-      if (handle != 0L) nativeSetBufferSizeInFrames(handle, frames) else -1
-    }
+    withHandle(-1) { nativeSetBufferSizeInFrames(it, frames) }
 
-  fun getHardwareDelayNanos(): Long {
-    val current = handle
-    return if (current != 0L) nativeGetHardwareDelayNanos(current) else -1L
-  }
+  fun getHardwareDelayNanos(): Long = withHandle(-1L) { nativeGetHardwareDelayNanos(it) }
 
   fun pauseAndFlush() {
-    synchronized(closeLock) {
-      if (handle != 0L) nativePauseAndFlush(handle)
-    }
+    withHandle(Unit) { nativePauseAndFlush(it) }
   }
 
   /** Unblocks any in-flight blocking [write] so the audio thread can remake or exit. */
   fun requestStop() {
-    val current = handle
-    if (current != 0L) nativeStop(current)
+    withHandle(Unit) { nativeStop(it) }
   }
 
   fun close() {
+    if (!closed.compareAndSet(false, true)) return
+    // Signal any in-flight blocking write to exit before waiting for the exclusive write lock.
+    val readLock = handleLock.readLock()
+    readLock.lock()
+    try {
+      val current = handle
+      if (current != 0L) nativeStop(current)
+    } finally {
+      readLock.unlock()
+    }
     val toClose: Long
-    synchronized(closeLock) {
+    val writeLock = handleLock.writeLock()
+    writeLock.lock()
+    try {
       toClose = handle
       handle = 0L
+    } finally {
+      writeLock.unlock()
     }
     if (toClose != 0L) {
       nativeClose(toClose)
