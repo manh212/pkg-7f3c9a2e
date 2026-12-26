@@ -178,6 +178,7 @@ public class OrderedTraversalController {
       if (inView != null) {
         for (int i = inView.getFirst(); i <= inView.getLast(); i++) {
           beforeNodeRead.run();
+          TraversalBudget.check();
           AccessibilityNodeInfoCompat child = rootNode.getChild(i);
           if (child == null) {
             continue;

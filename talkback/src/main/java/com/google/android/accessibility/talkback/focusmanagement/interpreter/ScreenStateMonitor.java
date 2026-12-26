@@ -111,7 +111,7 @@ public class ScreenStateMonitor implements WindowEventHandler {
       areMainWindowsStable = true;
       AccessibilityWindowInfo activeWindow = interpretation.getReadyApplicationWindow();
       if (activeWindow == null) {
-        activeWindow = AccessibilityServiceCompatUtils.getActiveWidow(service);
+        activeWindow = findActiveWindow(service);
       }
       if (inputMethodMonitor.useInputWindowAsActiveWindow()
           && AccessibilityServiceCompatUtils.isInputWindowOnScreen(service)) {
@@ -126,6 +126,26 @@ public class ScreenStateMonitor implements WindowEventHandler {
               interpretation.isInterpretFirstTimeWhenWakeUp());
       onScreenStateChanged(stableScreenState, eventId);
     }
+  }
+
+  private static @Nullable AccessibilityWindowInfo findActiveWindow(
+      @NonNull AccessibilityService service) {
+    List<AccessibilityWindowInfo> windows = AccessibilityServiceCompatUtils.getWindows(service);
+    if (windows == null || windows.isEmpty()) {
+      return AccessibilityServiceCompatUtils.getActiveWidow(service);
+    }
+    AccessibilityWindowInfo fallbackActive = null;
+    for (AccessibilityWindowInfo window : windows) {
+      if (window != null && window.isActive()) {
+        if (window.getType() == AccessibilityWindowInfo.TYPE_APPLICATION) {
+          return window;
+        }
+        if (fallbackActive == null) {
+          fallbackActive = window;
+        }
+      }
+    }
+    return fallbackActive;
   }
 
   public void setWindowsDelegate(WindowsDelegate delegate) {
