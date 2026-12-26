@@ -319,20 +319,21 @@ public final class BackgroundEventGate {
         // Trên các ứng dụng nặng tự làm mới cây liên tục (TikTok, Shopee Voucher, Gemini đang đổ
         // chữ) đã vào trạng thái churning, gộp bớt bão SUBTREE khi người dùng không chạm tay để
         // không làm tắc hàng đợi và giữ độ trễ vuốt đồng đều như ứng dụng nhẹ.
-        if (!touching && TraversalTreeCache.shouldUseLiveTraversal(event.getWindowId())) {
+        if (TraversalTreeCache.shouldUseLiveTraversal(event.getWindowId())) {
           if (!hasMeaningfulScrollPosition(event)
-              && lastInput > 0
-              && receivedAt - lastInput < INPUT_GRACE_MS) {
+              && (touching || (lastInput > 0 && receivedAt - lastInput < INPUT_GRACE_MS))) {
             return true;
           }
-          if (receivedAt < fgSubtreeBurstWindowStartMs
-              || receivedAt - fgSubtreeBurstWindowStartMs > FOREGROUND_STORM_WINDOW_MS) {
-            fgSubtreeBurstWindowStartMs = receivedAt;
-            fgSubtreeBurstCount = 1;
-            return false;
+          if (!touching) {
+            if (receivedAt < fgSubtreeBurstWindowStartMs
+                || receivedAt - fgSubtreeBurstWindowStartMs > FOREGROUND_STORM_WINDOW_MS) {
+              fgSubtreeBurstWindowStartMs = receivedAt;
+              fgSubtreeBurstCount = 1;
+              return false;
+            }
+            fgSubtreeBurstCount++;
+            return fgSubtreeBurstCount >= CHURNING_SUBTREE_STORM_THRESHOLD;
           }
-          fgSubtreeBurstCount++;
-          return fgSubtreeBurstCount >= CHURNING_SUBTREE_STORM_THRESHOLD;
         }
         return false;
       }

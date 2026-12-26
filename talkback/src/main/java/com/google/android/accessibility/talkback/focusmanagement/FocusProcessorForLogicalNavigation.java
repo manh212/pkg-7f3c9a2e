@@ -5836,8 +5836,11 @@ public class FocusProcessorForLogicalNavigation {
    * focused the next item.
    */
   @android.annotation.SuppressLint("InlinedApi")
+  private static final long FOCUS_WHILE_SCROLLING_BUDGET_MS = 22L;
+  private static final long MAX_UPWARD_HIDDEN_PARTS_WAIT_MS = 120L;
+
   private boolean focusNextItemIfShown(ScrollTrack track, long elapsed) {
-    long deadline = SystemClock.uptimeMillis() + 12;
+    long deadline = SystemClock.uptimeMillis() + FOCUS_WHILE_SCROLLING_BUDGET_MS;
     AccessibilityNodeInfoCompat list = track.scrollable;
     boolean itemsRead = false;
     if (BuildVersionUtils.isAtLeastT()) {
@@ -5884,6 +5887,7 @@ public class FocusProcessorForLogicalNavigation {
     Rect nearestBounds = new Rect();
     int nearestGap = Integer.MAX_VALUE;
     int pastItems = 0;
+    List<Rect> visibleChildBounds = new ArrayList<>(children.size());
     for (AccessibilityNodeInfoCompat child : children) {
       if (SystemClock.uptimeMillis() >= deadline) return false;
       if (child.equals(track.pivotItem)) {
@@ -5894,6 +5898,9 @@ public class FocusProcessorForLogicalNavigation {
         continue;
       }
       fresh.getBoundsInScreen(bounds);
+      if (!bounds.isEmpty()) {
+        visibleChildBounds.add(new Rect(bounds));
+      }
       if (!isPastItem(bounds, itemBounds, track.itemsComeBelow)) {
         continue;
       }
@@ -5912,6 +5919,7 @@ public class FocusProcessorForLogicalNavigation {
       return false;
     }
     if (!track.itemsComeBelow
+        && elapsed < MAX_UPWARD_HIDDEN_PARTS_WAIT_MS
         && nearestBounds.top <= track.listBounds.top + 1
         && hasHiddenPartsTakingFocus(nearest, deadline)) {
       // Going back, the item before comes in from the top: its parts above the shown strip, such
@@ -5919,10 +5927,12 @@ public class FocusProcessorForLogicalNavigation {
       LogUtils.d(TAG, "While scrolling: the item before is still coming on screen; waiting.");
       return false;
     }
+    boolean singleColumn =
+        isSingleColumnBand(itemBounds, nearestBounds, visibleChildBounds);
     NavigationAction sourceAction = track.callback.sourceAction;
     AccessibilityNodeInfoCompat next = null;
     AccessibilityNodeInfoCompat shownItem =
-        fastPathItem(track, itemBounds, nearest, nearestBounds, pastItems, deadline);
+        fastPathItem(track, itemBounds, nearest, nearestBounds, pastItems, singleColumn, deadline);
     if (shownItem != null) {
       // The item next to the pivot's, which holds nothing else to focus, has come on screen: its
       // first part is the next stop. Reading only that item rather than the whole list kept the
@@ -6263,18 +6273,49 @@ public class FocusProcessorForLogicalNavigation {
    * the pivot's overlaps its band, the pivot's item wasn't cut off by the edge at the scroll's start
    * and holds nothing else that takes focus now. Otherwise null, and the whole list is searched.
    */
+  /**
+   * Returns whether neither {@code itemBounds} nor {@code nearestBounds} shares its vertical row
+   * band with another visible sibling in {@code visibleChildBounds}, meaning the list behaves as a
+   * single column even when individual chat bubbles or cards are narrower than 90% of the list.
+   */
+  @VisibleForTesting
+  static boolean isSingleColumnBand(
+      @Nullable Rect itemBounds, Rect nearestBounds, List<Rect> visibleChildBounds) {
+    if (itemBounds == null || itemBounds.isEmpty() || nearestBounds.isEmpty()) {
+      return false;
+    }
+    for (int i = 0; i < visibleChildBounds.size(); i++) {
+      Rect sibling = visibleChildBounds.get(i);
+      if (sibling.isEmpty() || sibling.equals(nearestBounds) || sibling.equals(itemBounds)) {
+        continue;
+      }
+      if (overlapsVertically(sibling, itemBounds) || overlapsVertically(sibling, nearestBounds)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private static boolean overlapsVertically(Rect a, Rect b) {
+    return Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > ROOM_PX;
+  }
+
   private @Nullable AccessibilityNodeInfoCompat fastPathItem(
       ScrollTrack track,
       @Nullable Rect itemBounds,
       AccessibilityNodeInfoCompat nearest,
       Rect nearestBounds,
       int pastItems,
+      boolean singleColumn,
       long deadline) {
+    boolean fullWidth =
+        itemBounds != null
+            && itemBounds.width() * 10 >= track.listBounds.width() * 9
+            && nearestBounds.width() * 10 >= track.listBounds.width() * 9;
     if (itemBounds == null || SystemClock.uptimeMillis() >= deadline
         || track.itemCutAtStart
         || track.pivotItem == null
-        || itemBounds.width() * 10 < track.listBounds.width() * 9
-        || nearestBounds.width() * 10 < track.listBounds.width() * 9
+        || (!fullWidth && !singleColumn)
         || !meetsItem(nearestBounds, itemBounds, track.itemsComeBelow, track.listBounds.height())) {
       return null;
     }
@@ -6848,7 +6889,7 @@ public class FocusProcessorForLogicalNavigation {
   // While the next item is watched for, a list counts as stopped once it has sent no scroll event
   // for LIST_STOPPED_MS, or WATCH_MAX_MS after the scroll.
   private static final long LIST_STOPPED_MS = 32;
-  private static final long WATCH_MAX_MS = 250;
+  private static final long WATCH_MAX_MS = 170;
 
   /**
    * Returns whether a list scrolled {@code elapsed} ms ago, which has sent {@code events} scroll
