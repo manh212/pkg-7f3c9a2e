@@ -116,7 +116,7 @@ public final class EventTypeNotificationStateChangedFeedbackRule {
           boolean isToastOrCall = isToast || isCall;
           return EventFeedback.builder()
               .setTtsOutput(Optional.of(ttsOutput))
-              .setQueueMode(isCall ? QUEUE_MODE_UNINTERRUPTIBLE_BY_NEW_SPEECH : QUEUE_MODE_QUEUE)
+              .setQueueMode(QUEUE_MODE_UNINTERRUPTIBLE_BY_NEW_SPEECH)
               .setTtsAddToHistory(true)
               .setForceFeedbackEvenIfAudioPlaybackActive(isToastOrCall)
               .setForceFeedbackEvenIfMicrophoneActive(isToastOrCall)

@@ -119,6 +119,11 @@ object Updater {
   private val STARTUP_DELAY_MS = TimeUnit.SECONDS.toMillis(30)
   // Lets the screen that opens be announced before the toast.
   private const val TOAST_AFTER_SCREEN_DELAY_MS = 1500L
+  // Only show the "Checking for updates" toast if the check takes longer than this,
+  // avoiding Android Toast queue delays and throttling when the server answers quickly.
+  private const val CHECKING_TOAST_DELAY_MS = 350L
+  private var activeToast: Toast? = null
+  private var pendingCheckingToast: Runnable? = null
   // Settings.ACTION_ACCESSIBILITY_DETAILS_SETTINGS and its permission, which the SDK hides.
   private const val ACTION_ACCESSIBILITY_DETAILS_SETTINGS =
     "android.settings.ACCESSIBILITY_DETAILS_SETTINGS"
@@ -486,14 +491,23 @@ object Updater {
   @JvmOverloads
   fun checkManually(activity: Activity, allowRecentCache: Boolean = false) {
     val context = activity.applicationContext
-    toast(context, R.string.update_checking)
+    cancelPendingCheckingToast()
+    val checkingToast = Runnable {
+      pendingCheckingToast = null
+      toast(context, R.string.update_checking)
+    }
+    pendingCheckingToast = checkingToast
+    mainHandler.postDelayed(checkingToast, CHECKING_TOAST_DELAY_MS)
     parallelCheckExecutor.execute {
       val available =
         try {
           getOrRunCheckAll(context, allowRecentCache = allowRecentCache)
         } catch (e: Exception) {
           LogUtils.w(TAG, "Update check failed: %s", e)
-          mainHandler.post { toast(context, R.string.update_check_failed) }
+          mainHandler.post {
+            cancelPendingCheckingToast()
+            toast(context, R.string.update_check_failed)
+          }
           return@execute
         }
       SharedPreferencesUtils.getSharedPreferences(context)
@@ -501,16 +515,24 @@ object Updater {
         .putLong(PREF_LAST_CHECK_TIME, System.currentTimeMillis())
         .apply()
       mainHandler.post {
+        cancelPendingCheckingToast()
         when {
           available.isEmpty && available.storeAccessDenied ->
             toast(context, R.string.plugin_update_sign_in_required, Toast.LENGTH_LONG)
           available.isEmpty -> toast(context, R.string.update_up_to_date)
           activity.isFinishing || activity.isDestroyed -> showUnifiedNotification(context, available)
-          available.totalCount == 1 && available.appUpdate != null ->
+          available.totalCount == 1 && available.appUpdate != null -> {
+            cancelActiveToast()
             showUpdateDialog(activity, available.appUpdate)
-          available.totalCount == 1 && available.storeUpdates.size == 1 ->
+          }
+          available.totalCount == 1 && available.storeUpdates.size == 1 -> {
+            cancelActiveToast()
             showSingleStoreUpdateDialog(activity, available.storeUpdates[0])
-          else -> showMultiUpdateDialog(activity, available)
+          }
+          else -> {
+            cancelActiveToast()
+            showMultiUpdateDialog(activity, available)
+          }
         }
       }
     }
@@ -1341,7 +1363,18 @@ object Updater {
     )
   }
 
+  private fun cancelPendingCheckingToast() {
+    pendingCheckingToast?.let { mainHandler.removeCallbacks(it) }
+    pendingCheckingToast = null
+  }
+
+  private fun cancelActiveToast() {
+    activeToast?.cancel()
+    activeToast = null
+  }
+
   private fun toast(context: Context, @StringRes message: Int, duration: Int = Toast.LENGTH_SHORT) {
-    Toast.makeText(context, message, duration).show()
+    cancelActiveToast()
+    activeToast = Toast.makeText(context, message, duration).also { it.show() }
   }
 }

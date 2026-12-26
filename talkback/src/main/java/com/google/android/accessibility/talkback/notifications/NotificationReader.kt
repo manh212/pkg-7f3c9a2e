@@ -102,7 +102,7 @@ object NotificationReader {
   private const val DND_CHECK_MS = 200L
   private const val DND_CHECKS = 5
   /** How long the notification listener waits for a notification's accessibility event. */
-  private const val EVENT_WAIT_MS = 1_500L
+  private const val EVENT_WAIT_MS = 350L
   /** How long a notification's accessibility event is remembered, and how many. */
   private const val EVENT_MEMORY_MS = 10_000L
   private const val MAX_RECENT_EVENTS = 50
@@ -114,6 +114,7 @@ object NotificationReader {
    */
   private const val TOUCH_WAIT_MS = 10_000L
   private const val SPEECH_CHECK_MS = 2_000L
+  private const val HELD_SPEECH_CHECK_MS = 350L
   private const val SPEECH_QUIET_MS = 6_000L
   private const val START_WAIT_MS = 60_000L
 
@@ -559,6 +560,7 @@ object NotificationReader {
     val maskSms = own && smsLocked(context)
     val key = eventKey(packageName, notification)
     val epoch = translationEpoch
+    val delayMs = if (readsFromListener()) 0L else EVENT_WAIT_MS
     handler.postAtTime(
       {
         if (epoch != translationEpoch || this.context == null || !TalkBackService.isServiceActive()) {
@@ -572,7 +574,7 @@ object NotificationReader {
         }
       },
       LISTENER_POST_TOKEN,
-      SystemClock.uptimeMillis() + EVENT_WAIT_MS,
+      SystemClock.uptimeMillis() + delayMs,
     )
   }
 
@@ -1211,10 +1213,19 @@ object NotificationReader {
     }
   }
 
+  /** Called when Meridian's main speech finishes or pauses so held notifications start immediately. */
+  @JvmStatic
+  @MainThread
+  fun onSandFlySpeechIdle() {
+    if (heldForSpeech.isEmpty()) return
+    releaseHeldForSpeech()
+  }
+
   private fun watchSpeech() {
     handler.removeCallbacks(checkSpeech)
     if (reading != null || queued.isNotEmpty() || heldForSpeech.isNotEmpty()) {
-      handler.postDelayed(checkSpeech, SPEECH_CHECK_MS)
+      val delay = if (heldForSpeech.isNotEmpty()) HELD_SPEECH_CHECK_MS else SPEECH_CHECK_MS
+      handler.postDelayed(checkSpeech, delay)
     }
   }
 

@@ -25,6 +25,11 @@ public class PluginProxyActivity extends Activity {
   @Nullable private String activeClass;
   @Nullable private Runnable releaseReaderWatch;
   @Nullable private Runnable unregisterBackCallback;
+  private boolean hostStarted;
+  private boolean hostResumed;
+  private boolean hostDestroyed;
+  private boolean delegateLoadingAsync;
+  @Nullable private Intent pendingNewIntent;
 
   @Override
   protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -55,10 +60,48 @@ public class PluginProxyActivity extends Activity {
     activeId = pluginId;
     activeClass = targetClass;
     releaseReaderWatch = MeridianReaderGate.watchScreen(this, pluginId);
-    Class<?> loaded = loadDelegateClass(pluginId, targetClass);
+    if (PluginManager.isLoaderCached(pluginId)) {
+      attachDelegate(pluginId, targetClass, loadDelegateClass(pluginId, targetClass), savedInstanceState);
+      return;
+    }
+    delegateLoadingAsync = true;
+    Bundle savedCopy = savedInstanceState != null ? new Bundle(savedInstanceState) : null;
+    PluginManager.loadClassAsync(
+        this,
+        pluginId,
+        targetClass,
+        loaded -> {
+          delegateLoadingAsync = false;
+          if (hostDestroyed || isFinishing() || isDestroyed()) {
+            return;
+          }
+          if (!attachDelegate(pluginId, targetClass, loaded, savedCopy)) {
+            return;
+          }
+          if (delegate != null && MeridianReaderGate.canResume(this, activeId)) {
+            if (hostStarted) {
+              delegate.onStart();
+            }
+            if (hostResumed) {
+              delegate.onResume();
+            }
+            if (pendingNewIntent != null) {
+              Intent queuedIntent = pendingNewIntent;
+              pendingNewIntent = null;
+              delegate.onNewIntent(queuedIntent);
+            }
+          }
+        });
+  }
+
+  private boolean attachDelegate(
+      String pluginId,
+      String targetClass,
+      @Nullable Class<?> loaded,
+      @Nullable Bundle savedInstanceState) {
     if (loaded == null) {
       finish();
-      return;
+      return false;
     }
     try {
       Object instance = loaded.getDeclaredConstructor().newInstance();
@@ -68,21 +111,26 @@ public class PluginProxyActivity extends Activity {
       if (instance instanceof PluginActivityDelegate) {
         delegate = (PluginActivityDelegate) instance;
         delegate.onCreate(this, savedInstanceState);
+        return true;
       } else if (instance instanceof PluginAppHost) {
         appHost = (PluginAppHost) instance;
         setContentView(appHost.onCreateView(this, savedInstanceState));
+        return true;
       } else {
         finish();
+        return false;
       }
     } catch (Throwable t) {
       LogUtils.e(TAG, t, "Failed to launch plugin UI %s/%s", pluginId, targetClass);
       finish();
+      return false;
     }
   }
 
   @Override
   protected void onStart() {
     super.onStart();
+    hostStarted = true;
     if (!MeridianReaderGate.canResume(this, activeId)) return;
     if (delegate != null) delegate.onStart();
   }
@@ -90,24 +138,29 @@ public class PluginProxyActivity extends Activity {
   @Override
   protected void onResume() {
     super.onResume();
+    hostResumed = true;
     if (!MeridianReaderGate.canResume(this, activeId)) return;
     if (delegate != null) delegate.onResume();
   }
 
   @Override
   protected void onPause() {
+    hostResumed = false;
     if (delegate != null) delegate.onPause();
     super.onPause();
   }
 
   @Override
   protected void onStop() {
+    hostStarted = false;
     if (delegate != null) delegate.onStop();
     super.onStop();
   }
 
   @Override
   protected void onDestroy() {
+    hostDestroyed = true;
+    pendingNewIntent = null;
     if (unregisterBackCallback != null) {
       unregisterBackCallback.run();
       unregisterBackCallback = null;
@@ -128,7 +181,11 @@ public class PluginProxyActivity extends Activity {
     if (!MeridianReaderGate.checkStart(this, activeId)) return;
     if (owner != null && PluginTaskRouter.isPlainReopen(intent)) return;
     setIntent(intent);
-    if (delegate != null) delegate.onNewIntent(intent);
+    if (delegate != null) {
+      delegate.onNewIntent(intent);
+    } else if (delegateLoadingAsync) {
+      pendingNewIntent = intent;
+    }
   }
 
   @Nullable

@@ -35,7 +35,10 @@ import java.io.IOException
 import java.io.InputStream
 import java.security.MessageDigest
 import java.util.UUID
+import android.os.Handler
+import android.os.Looper
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
 import java.util.zip.ZipInputStream
 import org.json.JSONObject
 
@@ -80,6 +83,11 @@ object PluginManager {
   )
   private val loaders = ConcurrentHashMap<String, LoadedPlugin>()
   private val lock = Any()
+  private val mainHandler = Handler(Looper.getMainLooper())
+  private val loadExecutor =
+    Executors.newSingleThreadExecutor { runnable ->
+      Thread(runnable, "meridian-plugin-load").apply { isDaemon = true }
+    }
 
   private val prefixToPluginId =
     mapOf(
@@ -432,6 +440,23 @@ object PluginManager {
   }
 
   @JvmStatic
+  fun isLoaderCached(pluginId: String): Boolean = loaders.containsKey(pluginId)
+
+  @JvmStatic
+  fun loadClassAsync(
+    context: Context,
+    pluginId: String,
+    className: String,
+    callback: java.util.function.Consumer<Class<*>?>,
+  ) {
+    val app = context.applicationContext ?: context
+    loadExecutor.execute {
+      val loaded = loadClassOrNull(app, pluginId, className)
+      mainHandler.post { callback.accept(loaded) }
+    }
+  }
+
+  @JvmStatic
   fun loadClassOrNull(context: Context, pluginId: String, className: String): Class<*>? {
     init(context)
     val loader = classLoaderFor(context, pluginId) ?: return null
@@ -660,6 +685,9 @@ object PluginManager {
       }
       if (pluginId == FeaturePlugins.LOCAL_LLM) {
         add("kotlinx.coroutines.")
+      }
+      if (pluginId == "meridian_radio") {
+        add("androidx.media3.")
       }
     }
 

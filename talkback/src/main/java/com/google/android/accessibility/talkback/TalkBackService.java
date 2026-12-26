@@ -1134,6 +1134,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     LyricsSessionHost.clear();
     CallLimitController.detach();
     CallAnnouncements.detach();
+    detachNotificationSpeechObserver();
     NotificationReader.detach();
     NotificationListService.onSandFlyStopped();
     com.google.android.accessibility.talkback.timer.TimerKeepAliveService.Companion.stop(this);
@@ -1264,6 +1265,7 @@ public class TalkBackService extends AccessibilityServiceCompat
     TutorialHooks.setFeedback(null);
     CallLimitController.detach();
     CallAnnouncements.detach();
+    detachNotificationSpeechObserver();
     NotificationReader.detach();
     NotificationListService.onSandFlyStopped();
     com.google.android.accessibility.talkback.timer.TimerKeepAliveService.Companion.stop(this);
@@ -6985,10 +6987,36 @@ public class TalkBackService extends AccessibilityServiceCompat
     }
   }
 
+  private SpeechController.@Nullable Observer notificationSpeechObserver;
+
+  private void detachNotificationSpeechObserver() {
+    if (speechController != null && notificationSpeechObserver != null) {
+      speechController.removeObserver(notificationSpeechObserver);
+    }
+    notificationSpeechObserver = null;
+  }
+
   private void startNotificationReader() {
     if (pipeline == null || speechController == null) {
       return;
     }
+    detachNotificationSpeechObserver();
+    notificationSpeechObserver =
+        new SpeechController.Observer() {
+          @Override
+          public void onSpeechStarting() {}
+
+          @Override
+          public void onSpeechCompleted() {
+            NotificationReader.onSandFlySpeechIdle();
+          }
+
+          @Override
+          public void onSpeechPaused() {
+            NotificationReader.onSandFlySpeechIdle();
+          }
+        };
+    speechController.addObserver(notificationSpeechObserver);
     NotificationReader.attach(
         this,
         pipeline.getFeedbackReturner(),

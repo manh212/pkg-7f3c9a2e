@@ -2097,16 +2097,21 @@ public class SpeechControllerImpl implements SpeechController {
       }
     }
 
+    boolean isGestureInterrupt =
+        item.getEventId() != null
+            && item.getEventId().getEventType() == Performance.EVENT_TYPE_GESTURE;
     if (!currentFeedbackInterrupted
         && currentFeedbackItem != null
         && speechMayCutAnnouncement(item)
         && !currentFeedbackItem.isInterruptibleByNewSpeech()
-        && !currentFeedbackItem.isGloballyUninterruptible()) {
+        && !currentFeedbackItem.isGloballyUninterruptible()
+        && (isGestureInterrupt || !isProtectedNotificationOrToast(currentFeedbackItem))) {
       ListIterator<FeedbackItem> iterator = feedbackQueue.listIterator(0);
       while (iterator.hasNext()) {
         FeedbackItem queuedItem = iterator.next();
         if (!queuedItem.isInterruptibleByNewSpeech()
-            && !queuedItem.isGloballyUninterruptible()) {
+            && !queuedItem.isGloballyUninterruptible()
+            && (isGestureInterrupt || !isProtectedNotificationOrToast(queuedItem))) {
           iterator.remove();
           notifyItemInterrupted(queuedItem);
         }
@@ -2114,7 +2119,7 @@ public class SpeechControllerImpl implements SpeechController {
       item.setFlushGlobalTtsQueue(true);
       notifyItemInterrupted(currentFeedbackItem);
       currentFeedbackInterrupted = true;
-      if (item.getEventId().getEventType() == Performance.EVENT_TYPE_GESTURE) {
+      if (isGestureInterrupt) {
         Performance.getInstance().onNavigationSpeechInterrupt();
       } else {
         Performance.getInstance().onWindowFocusSpeechInterrupt();
@@ -2197,7 +2202,11 @@ public class SpeechControllerImpl implements SpeechController {
       return;
     }
     FeedbackItem blocker = currentFeedbackItem;
-    if (blocker.hasFlag(FeedbackItem.FLAG_EXEMPT_FROM_SPEECH_WAIT_CAP)) {
+    boolean waitingIsGesture =
+        waiting.getEventId() != null
+            && waiting.getEventId().getEventType() == Performance.EVENT_TYPE_GESTURE;
+    if (blocker.hasFlag(FeedbackItem.FLAG_EXEMPT_FROM_SPEECH_WAIT_CAP)
+        || (!waitingIsGesture && isProtectedNotificationOrToast(blocker))) {
       if (wait.capSparedBlocker != blocker) {
         wait.capSparedBlocker = blocker;
         Performance.getInstance().onSpeechWaitCapHeld();
@@ -2232,6 +2241,19 @@ public class SpeechControllerImpl implements SpeechController {
 
   private boolean shouldPlayNonSpeechImmediately(FeedbackItem item, int queueMode) {
     return true;
+  }
+
+  private static boolean isProtectedNotificationOrToast(@Nullable FeedbackItem candidate) {
+    if (candidate == null) {
+      return false;
+    }
+    if (candidate.getUtteranceGroup() == UTTERANCE_GROUP_NOTIFICATIONS) {
+      return true;
+    }
+    EventId eventId = candidate.getEventId();
+    return eventId != null
+        && eventId.getEventType() == Performance.EVENT_TYPE_ACCESSIBILITY
+        && eventId.getEventSubtype() == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED;
   }
 
   static boolean speechMayCutAnnouncement(FeedbackItem item) {
