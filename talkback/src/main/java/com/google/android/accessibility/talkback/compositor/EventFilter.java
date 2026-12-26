@@ -1111,8 +1111,8 @@ public class EventFilter {
         || LatencyExperiments.preparePcm());
   }
 
-  private static final int WEB_QUIET_MS = 16;
-  private static final int WEB_READ_MS = 18;
+  private static final int WEB_QUIET_MS = 8;
+  private static final int WEB_READ_MS = 28;
   private static final int WEB_LIFETIME_MS = 600;
   private volatile @Nullable WebAudio pendingWeb;
 
@@ -1132,7 +1132,7 @@ public class EventFilter {
     WebAudio plan = new WebAudio(pivot, step);
     pendingWeb = plan;
     countWeb(PreparedSpeechWork.WEB_PLANNED);
-    handler.postDelayed(plan, 24);
+    handler.postDelayed(plan, 8);
     handler.postDelayed(plan.expire, WEB_LIFETIME_MS);
   }
 
@@ -1242,7 +1242,7 @@ public class EventFilter {
     if (parent == null || excludedWebNode(parent) || parent.getWindowId() != pivot.getWindowId()
         || !TextUtils.equals(pivot.getPackageName(), parent.getPackageName())) return null;
     int count = parent.getChildCount();
-    if (count < 2 || count > 8) return null;
+    if (count < 2 || count > 64) return null;
     boolean found = false;
     for (int i = step > 0 ? 0 : count - 1; i >= 0 && i < count; i += step) {
       if (cancelled.getAsBoolean()) return null;
