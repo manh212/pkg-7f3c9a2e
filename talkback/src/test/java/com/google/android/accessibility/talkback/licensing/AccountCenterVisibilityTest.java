@@ -30,7 +30,7 @@ public final class AccountCenterVisibilityTest {
     AccountCenterActivity activity = controller.get();
     try {
       TextView status = ReflectionHelpers.getField(activity, "status");
-      ViewGroup content = ReflectionHelpers.getField(activity, "content");
+      ViewGroup content = ReflectionHelpers.getField(activity, "body");
       for (String role : new String[] {"member", "admin", "developer"}) {
         JSONObject me = new JSONObject()
             .put("username", "sample")
