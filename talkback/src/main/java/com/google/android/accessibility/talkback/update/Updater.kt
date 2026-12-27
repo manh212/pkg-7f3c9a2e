@@ -247,7 +247,8 @@ object Updater {
     }
   }
 
-  private fun isVerifiedDeveloper(context: Context): Boolean {
+  @JvmStatic
+  fun isVerifiedDeveloper(context: Context): Boolean {
     val user =
       com.google.android.accessibility.talkback.licensing.AccountSession.currentUsername(context)
     if (user.isEmpty()) return false
@@ -273,7 +274,8 @@ object Updater {
       Thread(runnable, "Updater-parallel").apply { isDaemon = true }
     }
 
-  private fun refreshVerifiedDeveloper(context: Context, force: Boolean = true): Boolean {
+  @JvmStatic
+  fun refreshVerifiedDeveloper(context: Context, force: Boolean = true): Boolean {
     val user =
       com.google.android.accessibility.talkback.licensing.AccountSession.currentUsername(context)
     if (user.isEmpty()) {

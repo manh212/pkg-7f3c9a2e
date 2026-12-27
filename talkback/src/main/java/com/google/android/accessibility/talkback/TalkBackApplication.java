@@ -95,6 +95,7 @@ public class TalkBackApplication extends Application {
 
     runOptionalStep("diagnosticCredentialPrefs", () -> DiagnosticCredentialPrefs.install(this));
     runOptionalStep("registerAiTts", () -> AiTtsEngine.register(this));
+    runOptionalStep("registerDongLaoTts", () -> com.google.android.accessibility.talkback.aitts.DongLaoTtsBeta.register());
     runOptionalStep(
         "registerSpatialBridge",
         () ->
