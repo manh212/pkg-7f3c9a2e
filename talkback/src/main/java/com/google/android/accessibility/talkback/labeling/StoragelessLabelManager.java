@@ -67,6 +67,16 @@ public class StoragelessLabelManager extends TalkBackLabelManager {
   }
 
   @Override
+  public boolean hasCachedLabels() {
+    return false;
+  }
+
+  @Override
+  public boolean hasCachedSyntheticLabelsForPackage(String packageName) {
+    return false;
+  }
+
+  @Override
   public boolean canAddLabel(@Nullable AccessibilityNodeInfoCompat node) {
     return false;
   }

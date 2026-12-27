@@ -37,6 +37,14 @@ public interface LabelManager {
    */
   Label getLabelForViewIdFromCache(String resourceName);
 
+  default boolean hasCachedLabels() {
+    return true;
+  }
+
+  default boolean hasCachedSyntheticLabelsForPackage(String packageName) {
+    return hasCachedLabels();
+  }
+
   /** Read-only interface to pull state information. */
   interface State {
     public long getLabelIdForNode(AccessibilityNodeInfoCompat node);

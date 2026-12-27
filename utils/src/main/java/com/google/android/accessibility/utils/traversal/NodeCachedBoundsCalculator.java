@@ -77,7 +77,16 @@ public class NodeCachedBoundsCalculator {
       TraversalBudget.check();
       return cached;
     }
-    int childCount = node.getChildCount();
+    return getChildren(node, node.getChildCount());
+  }
+
+  List<AccessibilityNodeInfoCompat> getChildren(
+      AccessibilityNodeInfoCompat node, int childCount) {
+    List<AccessibilityNodeInfoCompat> cached = fetchedChildren.get(node);
+    if (cached != null) {
+      TraversalBudget.check();
+      return cached;
+    }
     List<AccessibilityNodeInfoCompat> children = new ArrayList<>(childCount);
     for (int i = 0; i < childCount; i++) {
       beforeNodeRead.run();

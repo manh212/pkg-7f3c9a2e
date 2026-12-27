@@ -10,6 +10,7 @@ import android.text.TextUtils;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils;
 import com.google.android.accessibility.utils.Role;
+import com.google.android.accessibility.utils.labeling.LabelManager;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -23,7 +24,30 @@ import org.checkerframework.checker.nullness.qual.Nullable;
  * Keys are scoped by application and screen; moving a control in an app may change its key.
  */
 public final class LabelNodeId {
+  public static final String SYNTHETIC_PREFIX = "sandfly_unlabeled_";
+  private static final int MAX_SPOKEN_LABEL_VISITED = 40;
+
   private LabelNodeId() {}
+
+  public static @Nullable String resourceNameForLookup(
+      @Nullable AccessibilityNodeInfoCompat node, @Nullable LabelManager labelManager) {
+    if (node == null || labelManager == null || !labelManager.hasCachedLabels()) {
+      return null;
+    }
+    String viewId = node.getViewIdResourceName();
+    CharSequence owner = node.getPackageName();
+    if (owner == null) {
+      return null;
+    }
+    String pkg = owner.toString();
+    if (!TextUtils.isEmpty(viewId) && viewId.startsWith(pkg + ":id/")) {
+      return viewId;
+    }
+    if (!labelManager.hasCachedSyntheticLabelsForPackage(pkg)) {
+      return null;
+    }
+    return resourceName(node);
+  }
 
   public static boolean isLabelableControl(@Nullable AccessibilityNodeInfoCompat node) {
     if (node == null) {
@@ -73,7 +97,8 @@ public final class LabelNodeId {
       AccessibilityNodeInfoCompat parent = child.getParent();
       int position = -1;
       if (parent != null) {
-        for (int index = 0; index < parent.getChildCount(); index++) {
+        int childCount = parent.getChildCount();
+        for (int index = 0; index < childCount; index++) {
           if (child.equals(parent.getChild(index))) {
             position = index;
             break;
@@ -90,18 +115,20 @@ public final class LabelNodeId {
     for (int index = path.size() - 1; index >= 0; index--) {
       identity.append('/').append(path.get(index));
     }
-    return packageName + ":id/sandfly_unlabeled_" + shortHash(identity.toString());
+    return packageName + ":id/" + SYNTHETIC_PREFIX + shortHash(identity.toString());
   }
 
   /** Returns true if a button or any of its descendants already provides readable text. */
   public static boolean hasSpokenLabel(@Nullable AccessibilityNodeInfoCompat node) {
-    return hasSpokenLabel(node, 0);
+    return hasSpokenLabel(node, 0, new int[] {0});
   }
 
-  private static boolean hasSpokenLabel(@Nullable AccessibilityNodeInfoCompat node, int depth) {
-    if (node == null) {
+  private static boolean hasSpokenLabel(
+      @Nullable AccessibilityNodeInfoCompat node, int depth, int[] visited) {
+    if (node == null || visited[0] >= MAX_SPOKEN_LABEL_VISITED) {
       return false;
     }
+    visited[0]++;
     if (!TextUtils.isEmpty(AccessibilityNodeInfoUtils.getNodeText(node))
         || !TextUtils.isEmpty(node.getHintText())) {
       return true;
@@ -109,8 +136,10 @@ public final class LabelNodeId {
     if (depth >= 8) {
       return false;
     }
-    for (int index = 0; index < node.getChildCount(); index++) {
-      if (hasSpokenLabel(node.getChild(index), depth + 1)) {
+    int childCount = node.getChildCount();
+    for (int index = 0; index < childCount && visited[0] < MAX_SPOKEN_LABEL_VISITED; index++) {
+      AccessibilityNodeInfoCompat child = node.getChild(index);
+      if (child != null && child.isVisibleToUser() && hasSpokenLabel(child, depth + 1, visited)) {
         return true;
       }
     }

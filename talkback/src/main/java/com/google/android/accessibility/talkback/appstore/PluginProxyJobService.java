@@ -5,6 +5,7 @@ import android.app.job.JobService;
 import android.os.PersistableBundle;
 import androidx.annotation.Keep;
 import com.google.android.libraries.accessibility.utils.log.LogUtils;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -18,6 +19,7 @@ public final class PluginProxyJobService extends JobService {
   public static final String EXTRA_TARGET_CLASS = PluginProxyActivity.EXTRA_TARGET_CLASS;
 
   private final ConcurrentHashMap<Integer, PluginJobHost> active = new ConcurrentHashMap<>();
+  private final Set<Integer> pendingJobs = ConcurrentHashMap.newKeySet();
 
   @Override
   public boolean onStartJob(JobParameters params) {
@@ -30,7 +32,29 @@ public final class PluginProxyJobService extends JobService {
       return false;
     }
     if (!MeridianReaderGate.canStart(this, pluginId)) return false;
-    Class<?> loaded = PluginManager.loadClassOrNull(this, pluginId, targetClass);
+    if (PluginManager.isLoaderCached(pluginId)) {
+      Class<?> loaded = PluginManager.loadClassOrNull(this, pluginId, targetClass);
+      return startLoadedJob(params, pluginId, targetClass, loaded);
+    }
+    int jobId = params.getJobId();
+    pendingJobs.add(jobId);
+    PluginManager.loadClassAsync(
+        this,
+        pluginId,
+        targetClass,
+        loaded -> {
+          if (!pendingJobs.remove(jobId)) {
+            return;
+          }
+          if (!startLoadedJob(params, pluginId, targetClass, loaded)) {
+            jobFinished(params, false);
+          }
+        });
+    return true;
+  }
+
+  private boolean startLoadedJob(
+      JobParameters params, String pluginId, String targetClass, Class<?> loaded) {
     if (loaded == null) return false;
     try {
       Object instance = loaded.getDeclaredConstructor().newInstance();
@@ -52,12 +76,16 @@ public final class PluginProxyJobService extends JobService {
   @Override
   public boolean onStopJob(JobParameters params) {
     if (params == null) return false;
-    PluginJobHost delegate = active.remove(params.getJobId());
+    int jobId = params.getJobId();
+    if (pendingJobs.remove(jobId)) {
+      return true;
+    }
+    PluginJobHost delegate = active.remove(jobId);
     if (delegate == null) return false;
     try {
       return delegate.onStopJob(this, params);
     } catch (Throwable t) {
-      LogUtils.e(TAG, t, "Failed to stop plugin job %d", params.getJobId());
+      LogUtils.e(TAG, t, "Failed to stop plugin job %d", jobId);
       return false;
     }
   }

@@ -103,15 +103,16 @@ public class ReorderedChildrenIterator implements Iterator<AccessibilityNodeInfo
     if (cachedOrder != null) {
       nodes = cachedOrder;
     } else {
-      nodes = new ArrayList<>(this.parent.getChildCount());
-      init(this.parent);
+      int childCount = this.parent.getChildCount();
+      nodes = new ArrayList<>(childCount);
+      init(this.parent, childCount);
       this.boundsCalculator.putChildOrder(parent, nodes);
     }
     currentIndex = this.isAscending ? 0 : nodes.size() - 1;
   }
 
-  private void init(AccessibilityNodeInfoCompat node) {
-    fillNodesFromParent();
+  private void init(AccessibilityNodeInfoCompat node, int childCount) {
+    fillNodesFromParent(childCount);
     if (!WebInterfaceUtils.isWebContainer(node) && needReordering(nodes)) {
       reorder(nodes);
     }
@@ -261,9 +262,8 @@ public class ReorderedChildrenIterator implements Iterator<AccessibilityNodeInfo
     return -1;
   }
 
-  private void fillNodesFromParent() {
-    int count = parent.getChildCount();
-    List<AccessibilityNodeInfoCompat> fetched = boundsCalculator.getChildren(parent);
+  private void fillNodesFromParent(int count) {
+    List<AccessibilityNodeInfoCompat> fetched = boundsCalculator.getChildren(parent, count);
     if (!fetched.isEmpty()) {
       nodes.addAll(fetched);
     }

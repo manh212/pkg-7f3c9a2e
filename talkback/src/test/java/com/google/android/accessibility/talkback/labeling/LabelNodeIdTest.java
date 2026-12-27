@@ -169,4 +169,99 @@ public class LabelNodeIdTest {
     node.setContentDescription("Save");
     assertTrue(LabelNodeId.hasSpokenLabel(node));
   }
+
+  @Test
+  public void lookupSkipsSyntheticTreeWalkWhenNoSyntheticLabelsCached() {
+    AccessibilityNodeInfoCompat node = button();
+    int[] parentReads = new int[1];
+    AccessibilityNodeInfoCompat spy =
+        new AccessibilityNodeInfoCompat(node.unwrap()) {
+          @Override
+          public AccessibilityNodeInfoCompat getParent() {
+            parentReads[0]++;
+            return null;
+          }
+        };
+    com.google.android.accessibility.utils.labeling.LabelManager noSynthetic =
+        new com.google.android.accessibility.utils.labeling.LabelManager() {
+          @Override
+          public com.google.android.accessibility.utils.labeling.Label getLabelForViewIdFromCache(
+              String resourceName) {
+            return null;
+          }
+
+          @Override
+          public boolean hasCachedLabels() {
+            return true;
+          }
+
+          @Override
+          public boolean hasCachedSyntheticLabelsForPackage(String packageName) {
+            return false;
+          }
+
+          @Override
+          public State stateReader() {
+            return null;
+          }
+        };
+    assertNull(LabelNodeId.resourceNameForLookup(spy, noSynthetic));
+    assertEquals(0, parentReads[0]);
+    spy.unwrap().setViewIdResourceName("com.example.app:id/save");
+    assertEquals("com.example.app:id/save", LabelNodeId.resourceNameForLookup(spy, noSynthetic));
+    assertEquals(0, parentReads[0]);
+  }
+
+  @Test
+  public void lookupComputesSyntheticIdWhenPackageHasSyntheticLabels() {
+    AccessibilityNodeInfoCompat node = button();
+    com.google.android.accessibility.utils.labeling.LabelManager withSynthetic =
+        new com.google.android.accessibility.utils.labeling.LabelManager() {
+          @Override
+          public com.google.android.accessibility.utils.labeling.Label getLabelForViewIdFromCache(
+              String resourceName) {
+            return null;
+          }
+
+          @Override
+          public boolean hasCachedLabels() {
+            return true;
+          }
+
+          @Override
+          public boolean hasCachedSyntheticLabelsForPackage(String packageName) {
+            return "com.example.app".equals(packageName);
+          }
+
+          @Override
+          public State stateReader() {
+            return null;
+          }
+        };
+    String id = LabelNodeId.resourceNameForLookup(node, withSynthetic);
+    assertTrue(id.startsWith("com.example.app:id/" + LabelNodeId.SYNTHETIC_PREFIX));
+  }
+
+  @Test
+  public void hasSpokenLabelCapsVisitedNodes() {
+    AccessibilityNodeInfoCompat leaf =
+        AccessibilityNodeInfoCompat.wrap(AccessibilityNodeInfo.obtain());
+    leaf.setVisibleToUser(true);
+    int[] childReads = new int[1];
+    AccessibilityNodeInfoCompat root =
+        new AccessibilityNodeInfoCompat(button().unwrap()) {
+          @Override
+          public int getChildCount() {
+            return 200;
+          }
+
+          @Override
+          public AccessibilityNodeInfoCompat getChild(int index) {
+            childReads[0]++;
+            return leaf;
+          }
+        };
+    assertFalse(LabelNodeId.hasSpokenLabel(root));
+    assertTrue(childReads[0] <= 40);
+  }
 }

@@ -105,21 +105,18 @@ class LowLatencyAudioHardwareDelayTest {
   }
 
   @Test
-  fun computeShrinkTargetFrames_raisesFloorAndDoublesCleanWritesAfterUnderrunEpisode() {
-    // After 1 underrun episode, floor rises from baseline (512) to baseline + step (768),
-    // so currentFrames == 768 will not shrink further.
+  fun computeShrinkTargetFrames_shrinksAllTheWayBackToBaselineAfterUnderrunEpisodes() {
     assertEquals(
-      0,
+      512,
       LowLatencyAudio.computeShrinkTargetFrames(
         currentFrames = 768,
         baselineFrames = 512,
         stepFrames = 256,
-        cleanWrites = LowLatencyAudio.AAUDIO_SHRINK_CLEAN_WRITES * 2,
+        cleanWrites = LowLatencyAudio.AAUDIO_SHRINK_CLEAN_WRITES,
         elapsedSinceGrowthMs = LowLatencyAudio.AAUDIO_SHRINK_MIN_ELAPSED_MS,
         sessionUnderrunEpisodes = 1,
       ),
     )
-    // From 1024 frames, normal cleanWrites (100) is not enough when sessionUnderrunEpisodes > 0.
     assertEquals(
       0,
       LowLatencyAudio.computeShrinkTargetFrames(
@@ -128,26 +125,33 @@ class LowLatencyAudioHardwareDelayTest {
         stepFrames = 256,
         cleanWrites = LowLatencyAudio.AAUDIO_SHRINK_CLEAN_WRITES,
         elapsedSinceGrowthMs = LowLatencyAudio.AAUDIO_SHRINK_MIN_ELAPSED_MS,
-        sessionUnderrunEpisodes = 1,
+        sessionUnderrunEpisodes = 2,
       ),
     )
-    // After 2x cleanWrites, shrinks one step down to the raised floor (768).
     assertEquals(
       768,
       LowLatencyAudio.computeShrinkTargetFrames(
         currentFrames = 1024,
         baselineFrames = 512,
         stepFrames = 256,
-        cleanWrites = LowLatencyAudio.AAUDIO_SHRINK_CLEAN_WRITES * 2,
+        cleanWrites = LowLatencyAudio.AAUDIO_SHRINK_CLEAN_WRITES * 3 / 2,
         elapsedSinceGrowthMs = LowLatencyAudio.AAUDIO_SHRINK_MIN_ELAPSED_MS,
-        sessionUnderrunEpisodes = 1,
+        sessionUnderrunEpisodes = 2,
       ),
     )
   }
 
   @Test
-  fun computeGrowTargetFrames_growsByOneStepOnSingleUnderrunAndTwoStepsOnBurstUnderrun() {
-    // Single underrun: 512 -> 768 -> 1024, then stops at limit 1024.
+  fun shouldGrowForJitter_ignoresIsolatedUnderrunsAndTriggersOnSustainedOrSevereJitter() {
+    assertEquals(false, LowLatencyAudio.shouldGrowForJitter(episodesInWindow = 1, newUnderruns = 1))
+    assertEquals(false, LowLatencyAudio.shouldGrowForJitter(episodesInWindow = 2, newUnderruns = 1))
+    assertEquals(false, LowLatencyAudio.shouldGrowForJitter(episodesInWindow = 1, newUnderruns = 2))
+    assertEquals(true, LowLatencyAudio.shouldGrowForJitter(episodesInWindow = 3, newUnderruns = 1))
+    assertEquals(true, LowLatencyAudio.shouldGrowForJitter(episodesInWindow = 1, newUnderruns = 4))
+  }
+
+  @Test
+  fun computeGrowTargetFrames_growsByOneStepAtATimeUpToLimit() {
     assertEquals(
       768,
       LowLatencyAudio.computeGrowTargetFrames(
@@ -155,6 +159,15 @@ class LowLatencyAudioHardwareDelayTest {
         stepFrames = 256,
         limitFrames = 1024,
         newUnderruns = 1,
+      ),
+    )
+    assertEquals(
+      768,
+      LowLatencyAudio.computeGrowTargetFrames(
+        currentFrames = 512,
+        stepFrames = 256,
+        limitFrames = 1152,
+        newUnderruns = 4,
       ),
     )
     assertEquals(
@@ -173,16 +186,6 @@ class LowLatencyAudioHardwareDelayTest {
         stepFrames = 256,
         limitFrames = 1024,
         newUnderruns = 1,
-      ),
-    )
-    // Multi-burst starvation (2+ underruns): jumps 512 -> 1024 immediately.
-    assertEquals(
-      1024,
-      LowLatencyAudio.computeGrowTargetFrames(
-        currentFrames = 512,
-        stepFrames = 256,
-        limitFrames = 1152,
-        newUnderruns = 2,
       ),
     )
     assertEquals(1, LowLatencyAudio.SMALL_BUFFER_SHORTFALL_LIMIT)

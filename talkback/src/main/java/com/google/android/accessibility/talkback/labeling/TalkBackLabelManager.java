@@ -95,7 +95,9 @@ public abstract class TalkBackLabelManager implements LabelManager, Accessibilit
   public static @Nullable CharSequence getNodeText(
       AccessibilityNodeInfoCompat node, TalkBackLabelManager labelManager) {
     if (labelManager != null && labelManager.isInitialized()) {
-      Label label = labelManager.getLabelForViewIdFromCache(LabelNodeId.resourceName(node));
+      String resourceName = LabelNodeId.resourceNameForLookup(node, labelManager);
+      Label label =
+          resourceName == null ? null : labelManager.getLabelForViewIdFromCache(resourceName);
       if (label != null) {
         return label.getText();
       }

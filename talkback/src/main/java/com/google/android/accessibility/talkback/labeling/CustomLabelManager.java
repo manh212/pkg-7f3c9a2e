@@ -41,10 +41,13 @@ import com.google.android.accessibility.utils.labeling.LabelProviderClient;
 import com.google.android.libraries.accessibility.utils.log.LogUtils;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.NavigableSet;
+import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Pattern;
 import org.checkerframework.checker.nullness.qual.Nullable;
@@ -87,8 +90,10 @@ public class CustomLabelManager extends TalkBackLabelManager {
   public class State implements LabelManager.State {
     @Override
     public long getLabelIdForNode(AccessibilityNodeInfoCompat node) {
+      String resourceName =
+          (node == null) ? null : LabelNodeId.resourceNameForLookup(node, CustomLabelManager.this);
       Label label =
-          (node == null) ? null : getLabelForViewIdFromCache(LabelNodeId.resourceName(node));
+          (resourceName == null) ? null : getLabelForViewIdFromCache(resourceName);
       if (label == null) {
         return Label.NO_ID;
       }
@@ -146,6 +151,8 @@ public class CustomLabelManager extends TalkBackLabelManager {
               return first.getViewName().compareTo(second.getViewName());
             }
           });
+  private volatile boolean hasCachedLabels;
+  private volatile Set<String> syntheticLabelPackages = Collections.emptySet();
 
   private final CacheRefreshReceiver refreshReceiver = new CacheRefreshReceiver();
   private final LocaleChangedReceiver localeChangedReceiver = new LocaleChangedReceiver();
@@ -286,6 +293,16 @@ public class CustomLabelManager extends TalkBackLabelManager {
     }
 
     return null;
+  }
+
+  @Override
+  public boolean hasCachedLabels() {
+    return hasCachedLabels;
+  }
+
+  @Override
+  public boolean hasCachedSyntheticLabelsForPackage(String packageName) {
+    return packageName != null && syntheticLabelPackages.contains(packageName);
   }
 
   /**
@@ -580,13 +597,26 @@ public class CustomLabelManager extends TalkBackLabelManager {
           @Override
           public void onLabelsFetched(List<Label> results) {
             labelCache.clear();
+            Set<String> syntheticPackages = new HashSet<>();
             String currentLocale = LocaleUtils.getDefaultLocale();
             for (Label newLabel : results) {
               String locale = newLabel.getLocale();
               if (locale != null && locale.startsWith(currentLocale)) {
                 labelCache.add(newLabel);
+                String viewName = newLabel.getViewName();
+                String packageName = newLabel.getPackageName();
+                if (packageName != null
+                    && viewName != null
+                    && viewName.startsWith(LabelNodeId.SYNTHETIC_PREFIX)) {
+                  syntheticPackages.add(packageName);
+                }
               }
             }
+            syntheticLabelPackages =
+                syntheticPackages.isEmpty()
+                    ? Collections.emptySet()
+                    : Collections.unmodifiableSet(syntheticPackages);
+            hasCachedLabels = !labelCache.isEmpty();
           }
         });
   }

@@ -4333,8 +4333,7 @@ public class FocusProcessorForLogicalNavigation {
     service.clearCachedSubtree(searchRoot.unwrap());
     searchRoot.refresh();
     TraversalStrategy strategy =
-        TraversalStrategyUtils.getTraversalStrategy(
-            searchRoot, focusFinder, callback.sourceAction.searchDirection);
+        buildBoundedTraversalStrategy(searchRoot, callback.sourceAction.searchDirection);
     Filter<AccessibilityNodeInfoCompat> nodeFilter =
         composeNodeFilter(callback.sourceAction.targetType, strategy.getSpeakingNodesCache());
     AccessibilityNodeInfoCompat target =
@@ -4344,8 +4343,7 @@ public class FocusProcessorForLogicalNavigation {
       service.clearCachedSubtree(scrolledNode.unwrap());
       scrolledNode.refresh();
       TraversalStrategy listStrategy =
-          TraversalStrategyUtils.getTraversalStrategy(
-              scrolledNode, focusFinder, callback.sourceAction.searchDirection);
+          buildBoundedTraversalStrategy(scrolledNode, callback.sourceAction.searchDirection);
       target =
           TraversalStrategyUtils.findFirstFocusInNodeTree(
               listStrategy,
@@ -9329,7 +9327,7 @@ public class FocusProcessorForLogicalNavigation {
 
   private TraversalStrategy createTraversal(
       @NonNull AccessibilityNodeInfoCompat node, @TraversalStrategy.SearchDirection int direction) {
-    return TraversalStrategyUtils.getTraversalStrategy(node, focusFinder, direction);
+    return buildBoundedTraversalStrategy(node, direction);
   }
 
   //////////////////////////////////////////////////////////////////////////////////////////////////
