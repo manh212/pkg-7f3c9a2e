@@ -50,7 +50,7 @@ class BoundedAlertDialogUtteranceTest {
     )
 
     val utterance = ScreenFeedbackManager.FeedbackComposer.collectBoundedAlertDialogUtterance(dialog)
-    assertEquals("Delete item?, This cannot be undone.", utterance)
+    assertEquals("Delete item? This cannot be undone.", utterance)
   }
 
   @Test
