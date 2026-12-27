@@ -49,15 +49,15 @@ public final class AccountCenterVisibilityTest {
         assertTrue(buttons.contains("Đổi mật khẩu"));
         assertTrue(buttons.contains("Gia hạn và thanh toán"));
         if ("member".equals(role)) {
-          assertFalse(buttons.contains("Kích hoạt bản quyền"));
+          assertFalse(buttons.contains("Kích hoạt tài khoản"));
           assertFalse(buttons.contains("Đối soát và tài chính"));
         } else if ("admin".equals(role)) {
-          assertTrue(buttons.contains("Kích hoạt bản quyền"));
+          assertTrue(buttons.contains("Kích hoạt tài khoản"));
           assertTrue(buttons.contains("Quản lý tài khoản"));
           assertTrue(buttons.contains("Thông báo hệ thống"));
           assertFalse(buttons.contains("Đối soát và tài chính"));
         } else {
-          assertTrue(buttons.contains("Kích hoạt bản quyền"));
+          assertTrue(buttons.contains("Kích hoạt tài khoản"));
           assertTrue(buttons.contains("Đối soát và tài chính"));
           assertTrue(buttons.contains("Nhật ký và chẩn đoán"));
         }

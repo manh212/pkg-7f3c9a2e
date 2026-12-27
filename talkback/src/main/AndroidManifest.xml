@@ -290,7 +290,7 @@
         <activity
             android:name="com.google.android.accessibility.talkback.licensing.ResellerPanelActivity"
             android:exported="false"
-            android:label="Kích hoạt bản quyền" />
+            android:label="Kích hoạt tài khoản" />
         <activity
             android:name="com.google.android.accessibility.talkback.licensing.AccountCenterActivity"
             android:exported="false"
