@@ -150,6 +150,7 @@ class DongLaoTeacherRuntime(private val directory: File, private val maxThreads:
     }
   }
 
+  @Throws(InterruptedException::class)
   fun warmUp(check: BooleanSupplier) {
     if (!warmed) {
       synthesizeInternal("Xin chào.", "bich-tinh", check, Consumer { }, true)
