@@ -131,11 +131,14 @@ internal class CloneForm(context: Context) : LinearLayout(context) {
 
 class AiVoiceCloneActivity : Activity() {
   companion object {
+    const val EXTRA_DONGLAO = "donglao_clone"
     const val EXTRA_QUALITY = "ai_voice_clone_quality"
     private const val PICK_AUDIO = 101
     private const val DEFAULT_MAX_SECONDS = AiVoiceCloner.MAX_REFERENCE_SECONDS // 30
   }
 
+  private val dongLao by lazy { intent.getBooleanExtra(EXTRA_DONGLAO, false) }
+  private val dongPreview = DongLaoPreview()
   private val selectedQuality by lazy {
     InternalAiTts.clampQuality(intent.getIntExtra(EXTRA_QUALITY, InternalAiTts.getGlobalQuality(this)))
   }
@@ -178,7 +181,11 @@ class AiVoiceCloneActivity : Activity() {
       return
     }
     title = getString(R.string.ai_tts_clone_title)
-    AiVoiceCloner.cleanStaleDrafts(this)
+    if (dongLao && !DongLaoEncoder.allowed(this)) {
+      finish()
+      return
+    }
+    if (!dongLao) AiVoiceCloner.cleanStaleDrafts(this)
 
     form = CloneForm(this)
     setContentView(ScrollView(this).apply { addView(form) })
@@ -203,6 +210,11 @@ class AiVoiceCloneActivity : Activity() {
       stopPlayback()
       invalidateDraft()
     }
+    if (dongLao) {
+      refreshVoiceList()
+      if (!DongLaoEncoder.ready(this)) confirmDongLaoDownload(false)
+      return
+    }
     AiVoiceModels.addTtsListener(ttsListener)
     AiVoiceModels.addCloneListener(cloneStateListener)
     if (!AiVoiceModels.isCloneReady(this) && !AiVoiceModels.downloading()) {
@@ -219,6 +231,36 @@ class AiVoiceCloneActivity : Activity() {
     refreshVoiceList()
   }
 
+  private fun confirmDongLaoDownload(pick: Boolean) {
+    com.google.android.accessibility.talkback.licensing.OnDemandAssetPrompt.confirmAction(
+      this, "Nhân bản giọng DongLao-TTS", 312.0,
+    ) {
+      if (processing || !DongLaoEncoder.allowed(this)) return@confirmAction
+      processing = true
+      form.enableControls(false)
+      message("Đang tải bộ mã hóa DongLao-TTS…")
+      val app = applicationContext
+      Thread({
+        val ok = runCatching { DongLaoEncoder.download(app) { !destroyed.get() } }.isSuccess
+        runOnUiThread {
+          if (destroyed.get() || isFinishing) return@runOnUiThread
+          processing = false
+          form.enableControls(true)
+          if (!ok) message("Không tải được bộ mã hóa. Hãy kiểm tra kết nối và dung lượng trống.")
+          else if (pick && DongLaoEncoder.allowed(this)) pickAudio()
+          else message("Đã tải bộ mã hóa DongLao-TTS.")
+        }
+      }, "donglao-encoder-download").start()
+    }
+  }
+
+  private fun discard(context: Context, id: String) {
+    if (dongLao) DongLaoVoices.discard(id) else AiVoiceCloner.discardDraft(context, id)
+  }
+
+  private fun savedVoices() =
+    if (dongLao) DongLaoVoices.list(this) else AiVoiceRegistry.clonedVoices(this)
+
   private fun message(text: CharSequence?) {
     if (!text.isNullOrBlank()) Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
   }
@@ -230,13 +272,19 @@ class AiVoiceCloneActivity : Activity() {
     encodedDraftId = null
     encodedConfigKey = null
     if (old != null) {
-      AiVoiceCloner.discardDraft(this, old)
+      discard(this, old)
     }
   }
 
   private fun onPickAudioClicked() {
     if (processing) return
     stopPlayback()
+    if (dongLao) {
+      if (!DongLaoEncoder.allowed(this)) finish()
+      else if (DongLaoEncoder.ready(this)) pickAudio()
+      else confirmDongLaoDownload(true)
+      return
+    }
     if (AiVoiceModels.isCloneReady(this)) pickAudio()
     else {
       val needHigh = !AiVoiceModels.isQualityInstalled(this, AiVoiceModels.CLONE_QUALITY)
@@ -406,7 +454,7 @@ class AiVoiceCloneActivity : Activity() {
   }
 
   private fun previewWhenReady(action: () -> Unit) {
-    if (AiVoiceModels.isQualityInstalled(this, selectedQuality)) {
+    if (dongLao || AiVoiceModels.isQualityInstalled(this, selectedQuality)) {
       action()
     } else {
       pendingPreview = action
@@ -422,7 +470,7 @@ class AiVoiceCloneActivity : Activity() {
     val version = ++previewVersion
     previewing = true
     form.preview.text = "Dừng nghe thử"
-    AiTtsEngine.speakWithVoiceId(this, text, voiceId, selectedQuality, stream = AudioManager.STREAM_MUSIC) { success ->
+    val completed: (Boolean) -> Unit = { success ->
       runOnUiThread {
         if (!destroyed.get() && !isFinishing && version == previewVersion) {
           previewing = false
@@ -431,6 +479,8 @@ class AiVoiceCloneActivity : Activity() {
         }
       }
     }
+    if (dongLao) dongPreview.play(this, text, voiceId, completed)
+    else AiTtsEngine.speakWithVoiceId(this, text, voiceId, selectedQuality, stream = AudioManager.STREAM_MUSIC) { completed(it) }
   }
 
   private fun onSaveClicked() {
@@ -450,7 +500,7 @@ class AiVoiceCloneActivity : Activity() {
     dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
       val name = input.text.toString().trim()
       try {
-        AiVoiceRegistry.validateName(this, name)
+        if (dongLao) DongLaoVoices.validate(this, name) else AiVoiceRegistry.validateName(this, name)
       } catch (e: IOException) {
         input.error = e.message
         input.requestFocus()
@@ -459,7 +509,7 @@ class AiVoiceCloneActivity : Activity() {
       dialog.dismiss()
       ensureEncodedDraftThen { draftId ->
         try {
-          AiVoiceRegistry.saveClonedDraft(this, draftId, name)
+          if (dongLao) DongLaoVoices.save(this, draftId, name) else AiVoiceRegistry.saveClonedDraft(this, draftId, name)
           encodedDraftId = null
           encodedConfigKey = null
           clearSample()
@@ -479,7 +529,11 @@ class AiVoiceCloneActivity : Activity() {
       message(getString(R.string.ai_tts_clone_need_file))
       return
     }
-    if (!AiVoiceModels.isCloneReady(this)) {
+    if (dongLao && !DongLaoEncoder.ready(this)) {
+      confirmDongLaoDownload(false)
+      return
+    }
+    if (!dongLao && !AiVoiceModels.isCloneReady(this)) {
       requestCloneData()
       return
     }
@@ -502,7 +556,9 @@ class AiVoiceCloneActivity : Activity() {
       var failure: String? = null
       var stage = "Đang chuẩn bị dữ liệu giọng nói…"
       try {
-        result = AiVoiceCloner.encodeFromUri(
+        result = if (dongLao) DongLaoEncoder.encode(
+          app, uri, sStart.toInt(), sEnd.toInt(), denoise, { !destroyed.get() }, { stage = it },
+        ) else AiVoiceCloner.encodeFromUri(
           context = app,
           uri = uri,
           startSeconds = sStart,
@@ -515,14 +571,14 @@ class AiVoiceCloneActivity : Activity() {
         failure = "Không đủ bộ nhớ. Hãy chọn đoạn ngắn hơn."
       } catch (e: Exception) {
         failure = when {
-          !AiVoiceModels.isCloneReady(app) -> "Dữ liệu nhân bản bị lỗi. Hãy chọn lại tệp để tải lại dữ liệu."
+          (if (dongLao) !DongLaoEncoder.ready(app) else !AiVoiceModels.isCloneReady(app)) -> "Dữ liệu nhân bản bị lỗi. Hãy chọn lại tệp để tải lại dữ liệu."
           e is IllegalArgumentException -> "Mẫu không hợp lệ. Hãy chọn đoạn có tiếng nói rõ từ 3 đến 30 giây."
           else -> "Không hoàn tất được bước «${stage.trimEnd('…')}». Hãy thử lại với mẫu khác."
         }
       }
       runOnUiThread {
         if (destroyed.get() || isFinishing) {
-          result?.let { AiVoiceCloner.discardDraft(app, it.draftId) }
+          result?.let { discard(app, it.draftId) }
           return@runOnUiThread
         }
         processing = false
@@ -542,18 +598,18 @@ class AiVoiceCloneActivity : Activity() {
     if (previewing) {
       previewing = false
       previewVersion++
-      AiTtsEngine.stop()
+      if (dongLao) dongPreview.stop() else AiTtsEngine.stop()
       form.preview.text = "Nghe thử"
     }
   }
 
   private fun refreshVoiceList() {
-    form.saved.visibility = if (AiVoiceRegistry.clonedVoices(this).isEmpty()) View.GONE else View.VISIBLE
+    form.saved.visibility = if (savedVoices().isEmpty()) View.GONE else View.VISIBLE
   }
 
   private fun showSavedVoices() {
     stopPlayback()
-    val voices = AiVoiceRegistry.clonedVoices(this)
+    val voices = savedVoices()
     AlertDialog.Builder(this)
       .setTitle("Giọng đã lưu")
       .setItems(voices.map { it.label }.toTypedArray()) { _, index -> showVoiceActionsDialog(voices[index]) }
@@ -593,7 +649,8 @@ class AiVoiceCloneActivity : Activity() {
       .setPositiveButton(android.R.string.ok) { _, _ ->
         val nextName = input.text.toString().trim()
         try {
-          AiVoiceRegistry.renameClonedVoice(this, entry.id, nextName)
+          if (dongLao) DongLaoVoices.save(this, entry.id, nextName, true)
+          else AiVoiceRegistry.renameClonedVoice(this, entry.id, nextName)
           message(getString(R.string.ai_tts_clone_renamed, nextName))
           refreshVoiceList()
         } catch (e: Exception) {
@@ -614,7 +671,7 @@ class AiVoiceCloneActivity : Activity() {
       .setMessage(getString(R.string.ai_tts_clone_delete_confirm, entry.label))
       .setPositiveButton(android.R.string.ok) { _, _ ->
         try {
-          AiVoiceRegistry.deleteClonedVoice(this, entry.id)
+          if (dongLao) DongLaoVoices.delete(this, entry.id) else AiVoiceRegistry.deleteClonedVoice(this, entry.id)
           message(getString(R.string.ai_tts_clone_deleted, entry.label))
           refreshVoiceList()
         } catch (e: Exception) {
@@ -638,10 +695,11 @@ class AiVoiceCloneActivity : Activity() {
   override fun onDestroy() {
     destroyed.set(true)
     stopPlayback()
-    AiVoiceModels.removeTtsListener(ttsListener)
+    dongPreview.close()
+    if (!dongLao) AiVoiceModels.removeTtsListener(ttsListener)
     AiVoiceCloner.deleteSample(selectedUri)
     invalidateDraft()
-    AiVoiceModels.removeCloneListener(cloneStateListener)
+    if (!dongLao) AiVoiceModels.removeCloneListener(cloneStateListener)
     super.onDestroy()
   }
 }

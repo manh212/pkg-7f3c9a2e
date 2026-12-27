@@ -260,9 +260,12 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
     cloneVoicePref.setVisible(false);
     cloneVoicePref.setOnPreferenceClickListener(
         preference -> {
+          boolean dongLao = InternalDongLaoTts.isEngine(activeEngineForVoices);
+          if (dongLao && !InternalDongLaoTts.allowed(requireContext())) return false;
           int quality = InternalAiTts.getProfileQuality(prefs, isDefault() ? null : id);
           startActivity(
               new Intent(requireContext(), AiVoiceCloneActivity.class)
+                  .putExtra(AiVoiceCloneActivity.EXTRA_DONGLAO, dongLao)
                   .putExtra(AiVoiceCloneActivity.EXTRA_QUALITY, quality));
           return true;
         });
@@ -381,6 +384,7 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
     }
     dongLaoAutoChecked = false;
     maybeCheckDongLaoPack();
+    if (InternalDongLaoTts.isEngine(activeEngineForVoices)) loadVoices(activeEngineForVoices);
     if (InternalAiTts.isAiEngine(activeEngineForVoices)) {
       voices = new ArrayList<>(InternalAiTts.getVoices(requireContext()));
       updateVoiceLists(profile().language());
@@ -831,7 +835,8 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
       }
     }
     if (cloneVoicePref != null) {
-      cloneVoicePref.setVisible(isAi);
+      cloneVoicePref.setVisible(isAi || (InternalDongLaoTts.isEngine(activeEngineForVoices)
+          && InternalDongLaoTts.allowed(requireContext()) && DongLaoTeacherPack.isInstalled(requireContext())));
     }
     if (isAi) {
       updateAiEngineProgressSummary(
@@ -1013,7 +1018,19 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
         && !hasVoice(effectiveLanguage, currentVoice)) {
       names.put(currentVoice, getString(R.string.voice_profile_not_installed, currentVoice));
     }
-    setEntries(voicePref, names);
+    if (InternalDongLaoTts.isEngine(activeEngineForVoices)) {
+      Map<String, String> ordered = new LinkedHashMap<>();
+      for (Map.Entry<String, String> entry : names.entrySet()) {
+        if (com.google.android.accessibility.talkback.aitts.DongLaoVoices.custom(entry.getKey())) {
+          ordered.put(entry.getKey(), entry.getValue());
+        }
+      }
+      ordered.putAll(names);
+      setEntries(voicePref, ordered);
+      voicePref.setValue(currentVoice);
+    } else {
+      setEntries(voicePref, names);
+    }
     if (isDefault()) {
       voicePref.setValue(currentVoice);
     }

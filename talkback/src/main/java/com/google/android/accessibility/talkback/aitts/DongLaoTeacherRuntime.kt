@@ -125,8 +125,14 @@ class DongLaoTeacherRuntime(private val directory: File, private val maxThreads:
     runCatching { options?.close() }
   }
 
-  fun preparePrompt(voice: String) {
+  fun preparePrompt(context: android.content.Context, voice: String) {
     require(voice.matches(Regex("[a-z0-9-]{1,64}")))
+    if (DongLaoVoices.custom(voice) && voice !in voicePromptCache) {
+      val values = DongLaoVoices.prompt(context, voice)
+      voicePromptCache.keys.removeAll { DongLaoVoices.custom(it) && it != voice }
+      voiceFrames.put(voice, values.size / 64)
+      voicePromptCache[voice] = values
+    }
     val frames = voiceFrames.getInt(voice)
     require(frames in 1..80)
     voicePrompt(voice, frames)

@@ -77,6 +77,7 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
     } catch (RejectedExecutionException ignored) {}
   };
   private List<Voice> catalogue;
+  private long catalogueRevision = -1;
   private final Map<String, String> labels = new HashMap<>();
 
   public DongLaoTtsBeta() { executor.allowCoreThreadTimeOut(true); }
@@ -178,7 +179,7 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
   private DongLaoTeacherRuntime loadRuntime(Context context, String voice) {
     synchronized (DongLaoTeacherPack.INSTANCE) {
       DongLaoTeacherRuntime model = loadInstalledRuntime(context);
-      model.preparePrompt(voice);
+      model.preparePrompt(context, voice);
       return model;
     }
   }
@@ -275,9 +276,16 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
   }
 
   @Override public synchronized List<Voice> voices(Context c) {
-    if (catalogue != null) return catalogue;
+    long revision = DongLaoVoices.revision();
+    if (catalogue != null && catalogueRevision == revision) return catalogue;
+    labels.clear();
     List<Voice> result = new ArrayList<>();
     try (InputStream stream = c.getAssets().open("donglao-beta/voices.json")) {
+      for (AiVoiceRegistry.VoiceEntry entry : DongLaoVoices.list(c)) {
+        labels.put(entry.getId(), entry.getLabel());
+        result.add(new Voice(entry.getId(), Locale.forLanguageTag("vi-VN"), Voice.QUALITY_HIGH,
+            Voice.LATENCY_HIGH, false, Collections.emptySet()));
+      }
       JSONArray entries = new JSONObject(new String(readBounded(stream, 200000),
           StandardCharsets.UTF_8)).getJSONArray("voices");
       for (int i = 0; i < entries.length(); i++) {
@@ -293,6 +301,7 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
       result.clear();
       labels.clear();
     }
+    catalogueRevision = revision;
     catalogue = Collections.unmodifiableList(result);
     return catalogue;
   }
@@ -373,6 +382,7 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
     if (!validPlaybackParameters(1f, pitch)) pitch = 1f;
     if (voice == null || voice.isEmpty()) voice = "bich-tinh";
     voices(c);
+    if (DongLaoVoices.custom(voice) && !labels.containsKey(voice)) voice = "bich-tinh";
     if (!labels.containsKey(voice)) return fallback("unknown voice");
     if (current != null) return fallback("previous utterance active");
     main.removeCallbacks(releaseIdle);
