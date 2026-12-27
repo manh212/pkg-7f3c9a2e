@@ -677,6 +677,9 @@ public class FailoverTextToSpeech {
             || PREF_SWITCH_DIALECTS_KEY.equals(key)) {
           readLanguageSwitches(sharedPrefs);
         } else if (key != null && key.startsWith(VoiceSwitching.SELECTED_PREFIX)) {
+          if (key.equals(VoiceSwitching.selectedKey(InternalDongLaoTts.ENGINE_ID))) {
+            prepareDongLao(sharedPrefs);
+          }
           if (key.equals(VoiceSwitching.selectedKey(InternalAiTts.ENGINE_ID))
               && InternalAiTts.isAiEngine(ttsEngine)) {
             InternalAiTts.clearReaderCache();
@@ -2531,11 +2534,24 @@ public class FailoverTextToSpeech {
 
   void prepareNavigationPcm(CharSequence text, @Nullable Locale locale, float pitch,
       float rate, boolean absoluteRate, long preparationGeneration, boolean localOnly) {
+    prepareNavigationPcm(text, locale, pitch, rate, absoluteRate, preparationGeneration, localOnly, false);
+  }
+
+  void prepareNavigationPcm(CharSequence text, @Nullable Locale locale, float pitch,
+      float rate, boolean absoluteRate, long preparationGeneration, boolean localOnly, boolean adjacent) {
     // Q11d: one counter (PREPARE_DROP_PCM_GATE) for every gate bail-out below. The
     // feature-off return is not counted: with preparation disabled nothing is dropped.
     // Performance.onPreparedSpeechWork is synchronized, so counting here — this runs on
     // the main thread — is thread-safe.
     if (!LatencyExperiments.preparePcm()) return;
+    VoiceProfile activeProfile = VoiceProfiles.active();
+    if (InternalDongLaoTts.isEngine(activeProfile == null ? preferredTtsEngine : activeProfile.engine())) {
+      if (adjacent && !localOnly && !TextUtils.isEmpty(text)
+          && LatencyExperiments.isCurrentPreparation(preparationGeneration)) {
+        InternalDongLaoTts.prepareAdjacent(context, text.toString(), preparationGeneration);
+      }
+      return;
+    }
     if (InternalAiTts.isAiEngine(ttsEngine)) {
       if (!TextUtils.isEmpty(text) && LatencyExperiments.isCurrentPreparation(preparationGeneration)) {
         InternalAiTts.prepareReaderSpeech(context, text.toString(), preparationGeneration);

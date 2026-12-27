@@ -2,6 +2,7 @@
 #include <jni.h>
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <condition_variable>
 #include <cstdint>
@@ -49,6 +50,47 @@ struct HeadW {
     ggml_tensor* ada_w;
     ggml_tensor* ada_b;
 };
+
+struct SynthesisCancelled {};
+
+class GraphCancellation {
+    using Clock = std::chrono::steady_clock;
+    ggml_backend_t backend;
+    JNIEnv* env;
+    jobject callback;
+    jmethodID active;
+    const std::thread::id caller = std::this_thread::get_id();
+    Clock::time_point next = Clock::now() + std::chrono::milliseconds(3);
+
+    static bool poll(void* data) {
+        auto& self = *static_cast<GraphCancellation*>(data);
+        if (std::this_thread::get_id() != self.caller) return false;
+        auto now = Clock::now();
+        if (now < self.next) return false;
+        self.next = now + std::chrono::milliseconds(3);
+        if (self.env->ExceptionCheck()) return true;
+        jboolean ok = self.env->CallBooleanMethod(self.callback, self.active);
+        return self.env->ExceptionCheck() || ok != JNI_TRUE;
+    }
+
+public:
+    GraphCancellation(ggml_backend_t cpu, JNIEnv* env, jobject callback, jmethodID active)
+        : backend(cpu), env(env), callback(callback), active(active) {
+        ggml_backend_cpu_set_abort_callback(backend, poll, this);
+    }
+
+    ~GraphCancellation() {
+        ggml_backend_cpu_set_abort_callback(backend, nullptr, nullptr);
+    }
+};
+
+void compute_checked(ggml_backend_t backend, ggml_cgraph* graph, ggml_context* context) {
+    auto status = ggml_backend_graph_compute(backend, graph);
+    if (status == GGML_STATUS_SUCCESS) return;
+    ggml_free(context);
+    if (status == GGML_STATUS_ABORTED) throw SynthesisCancelled{};
+    throw std::runtime_error("Teacher computation failed");
+}
 
 struct TeacherEngine {
     const dtts::Weights& W;
@@ -264,7 +306,7 @@ struct TeacherEngine {
             for (int i = 0; i < T; i++) pos[i] = i;
             ggml_backend_tensor_set(t_pos, pos.data(), 0, T * sizeof(int32_t));
             fill_causal_mask(t_mask, 0, T, T);
-            ggml_backend_graph_compute(backend, gf);
+            compute_checked(backend, gf, c);
             ggml_free(c);
             cached_voice_len = T;
         }
@@ -303,7 +345,7 @@ struct TeacherEngine {
             ggml_gallocr_alloc_graph(galloc_pre, gf);
             int32_t p0 = 0;
             ggml_backend_tensor_set(t_pos, &p0, 0, sizeof(int32_t));
-            ggml_backend_graph_compute(backend, gf);
+            compute_checked(backend, gf, c);
             ggml_free(c);
             cached_null0 = true;
         }
@@ -373,7 +415,7 @@ struct TeacherEngine {
         ggml_backend_tensor_set(t_pos, pos.data(), 0, T * sizeof(int32_t));
         if (t_tok) ggml_backend_tensor_set(t_tok, tokens, 0, nt * sizeof(int32_t));
         if (t_mask) fill_causal_mask(t_mask, pos0, T, n_kv);
-        ggml_backend_graph_compute(backend, gf);
+        compute_checked(backend, gf, c);
 
         z_out.resize(d);
         ggml_backend_tensor_get(z, z_out.data(), 0, d * sizeof(float));
@@ -404,7 +446,7 @@ struct TeacherEngine {
         ggml_backend_tensor_set(t_zc, zc, 0, d * sizeof(float));
         ggml_backend_tensor_set(t_zn, zn, 0, d * sizeof(float));
         ggml_backend_tensor_set(t_noise, noise, 0, ld * sizeof(float));
-        ggml_backend_graph_compute(backend, gf);
+        compute_checked(backend, gf, c);
         ggml_backend_tensor_get(lo, lat_out, 0, ld * sizeof(float));
         ggml_backend_tensor_get(eo, eos_out, 0, sizeof(float));
         ggml_free(c);
@@ -477,7 +519,7 @@ struct TeacherEngine {
         ggml_backend_tensor_set(t_noise, noise, 0, ld * sizeof(float));
         ggml_backend_tensor_set(t_pos_c, &pos_c, 0, sizeof(int32_t));
         ggml_backend_tensor_set(t_pos_n, &pos_n, 0, sizeof(int32_t));
-        ggml_backend_graph_compute(backend, gf);
+        compute_checked(backend, gf, c);
 
         ggml_backend_tensor_get(lo, lat_out, 0, ld * sizeof(float));
         ggml_backend_tensor_get(eo, eos_out, 0, sizeof(float));
@@ -586,8 +628,11 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeSy
         int limit_frames = std::min((int)maxFrames, max_allowed);
         int holdback = std::max(0, (int)holdbackSamples);
 
+        GraphCancellation cancellation(eng.backend, env, callback, isActiveMid);
         eng.set_threads(h->pre_threads);
         if (h->cached_voice_id != voice_id || eng.cached_voice_len != 1 + voiceFrames || !eng.cached_null0) {
+            h->cached_voice_id.clear();
+            eng.cached_voice_len = 0;
             eng.cache_voice_prefix(voice.data(), voiceFrames);
             h->cached_voice_id = voice_id;
         }
@@ -801,6 +846,8 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeSy
         if (cancelled.load() || !drained) return decode_error ? -1 : 1;
         if (decode_error || generated == 0) return -1;
         return 0;
+    } catch (const SynthesisCancelled&) {
+        return 1;
     } catch (...) {
         return -1;
     }

@@ -23,6 +23,7 @@ public final class InternalDongLaoTts {
     boolean speak(Context context, String text, String voice, float rate, float pitch,
         float volume, int stream, Runnable started, BiConsumer<Boolean, Integer> completed);
     default void prepare(Context context) {}
+    default void prepareAdjacent(Context context, String text, long generation) {}
     void stop();
   }
 
@@ -49,6 +50,19 @@ public final class InternalDongLaoTts {
   public static void prepare(Context c) {
     Provider p = provider;
     if (p != null && p.allowed(c)) p.prepare(c);
+  }
+  public static String selectedVoice(Context context) {
+    SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(context);
+    VoiceProfile profile = VoiceProfiles.readActive(prefs);
+    if (!isEngine(profile == null ? prefs.getString(FailoverTextToSpeech.PREF_TTS_ENGINE_KEY, "")
+        : profile.engine())) return null;
+    String voice = profile == null ? prefs.getString(VoiceSwitching.selectedKey(ENGINE_ID), "")
+        : profile.voice();
+    return voice == null || voice.isEmpty() ? "bich-tinh" : voice;
+  }
+  static void prepareAdjacent(Context context, String text, long generation) {
+    Provider p = provider;
+    if (p != null && p.allowed(context)) p.prepareAdjacent(context, text, generation);
   }
   public static void stop() {
     Provider p = provider;

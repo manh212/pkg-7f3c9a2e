@@ -51,6 +51,21 @@ final class DongLaoPlaybackStats {
   private final long[] cachedStarts = new long[128];
   private int uncachedCount;
   private int cachedCount;
+  private long predictions;
+  private long hits;
+  private long transitions;
+  private long buffered;
+
+  synchronized void prediction(boolean used) {
+    if (used) hits++;
+    else predictions++;
+  }
+
+  synchronized void nextChunk(long lead) {
+    transitions++;
+    if (lead > 0) buffered++;
+  }
+
   private long created;
   private long reused;
   private long interrupted;
@@ -106,6 +121,8 @@ final class DongLaoPlaybackStats {
       history.append(recent[(next + recent.length - 1 - i) % recent.length]).append('\n');
     }
     return "Last backend=" + backend + " sourceHz=24000 outputHz=" + rate + " performanceMode=" + mode
+        + "\nAdjacent prepared=" + predictions + " used=" + hits
+        + " transitions=" + transitions + " buffered=" + buffered
         + "\nTracks created=" + created + " reused=" + reused + " interrupted=" + interrupted
         + " failures=" + failed + " underrunDelta=" + underruns
         + "\nRequest to first write (ms), synthesized: " + latency(uncachedStarts, uncachedCount)

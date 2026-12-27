@@ -27,6 +27,7 @@ import java.util.concurrent.atomic.AtomicLongArray
 class NavigationPcmCache(context: Context) {
   class PreparationNotifier @JvmOverloads constructor(
     val flags: Int, val generation: Long, val localOnly: Boolean = false,
+    val adjacent: Boolean = false,
   ) : SpeechCacheManager.LoadSpeechResultNotifier {
     override fun onFinished(speechInfo: SpeechCachePlayer.SpeechInfo?, success: Boolean?) {}
   }

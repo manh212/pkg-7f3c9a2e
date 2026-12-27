@@ -202,4 +202,42 @@ class DongLaoTtsBetaTest {
     assertTrue(gain(3800) in 1.0..3.0)
     assertTrue(gain(9000) in .5..2.5)
   }
+
+  @Test
+  fun adjacentSkipsSensitiveAndUnboundedLabels() {
+    assertTrue(DongLaoAhead.eligible("Cài đặt, nút"))
+    for (label in listOf("", " ", "OTP", "Mật khẩu", "Mã xác minh", "Tin nhắn 123",
+        "***", "a@example.org", "a".repeat(65))) {
+      assertFalse(label, DongLaoAhead.eligible(label))
+    }
+  }
+
+  @Test
+  fun adjacentRequiresExactVoiceLabelModelAndRevisionBeforeExpiry() {
+    val prediction = DongLaoAhead("kim-vi", "Trở lại", 1L, 2L, 100L)
+    val samples = shortArrayOf(10, -10)
+    assertNull(prediction.match("sha", "kim-vi", "Trở lại", 2L, 101L))
+    prediction.complete("sha", samples)
+    assertArrayEquals(samples, prediction.match("sha", "kim-vi", "Trở lại", 2L, 8099L))
+    assertNull(prediction.match("other", "kim-vi", "Trở lại", 2L, 101L))
+    assertNull(prediction.match("sha", "other", "Trở lại", 2L, 101L))
+    assertNull(prediction.match("sha", "kim-vi", "Trở về", 2L, 101L))
+    assertNull(prediction.match("sha", "kim-vi", "Trở lại", 3L, 101L))
+    assertNull(prediction.match("sha", "kim-vi", "Trở lại", 2L, 8100L))
+  }
+
+  @Test
+  fun lookaheadOnlyCountsFullyPlayedChunksAcrossHeadWrap() {
+    val cursor = DongLaoPlaybackCursor(-100)
+    assertEquals(0L, cursor.append(100, 5))
+    assertEquals(100L, cursor.append(200, 7))
+    assertEquals(0, cursor.completed(-1))
+    assertEquals(5, cursor.completed(0))
+    assertEquals(5, cursor.completed(199))
+    assertEquals(300L, cursor.append(50, 3))
+    assertEquals(12, cursor.completed(200))
+    assertEquals(12, cursor.completed(249))
+    assertEquals(15, cursor.completed(250))
+    assertEquals(350L, cursor.end())
+  }
 }

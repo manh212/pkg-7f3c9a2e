@@ -29,7 +29,7 @@ class DongLaoTeacherRuntime(private val directory: File, private val maxThreads:
   private var decoder: OrtSession? = null
   private var ggufRuntime: DongLaoGgufRuntime? = null
   private var threads = maxThreads.coerceIn(1, 4)
-  private var warmed = false
+  private var warmedVoice: String? = null
   private var calibrated = false
   private val testedThreads = mutableSetOf(threads)
   private var phonemizer = 0L
@@ -222,10 +222,9 @@ class DongLaoTeacherRuntime(private val directory: File, private val maxThreads:
   }
 
   @Throws(InterruptedException::class)
-  fun warmUp(check: BooleanSupplier) {
-    if (!warmed) {
-      synthesizeInternal("Xin chào.", "bich-tinh", check, Consumer { }, true)
-      warmed = true
+  fun warmUp(voice: String, check: BooleanSupplier) {
+    if (warmedVoice != voice) {
+      synthesizeInternal("Xin chào.", voice, check, Consumer { }, true)
     }
     if (ggufRuntime != null || calibrated || !extraMemory) return
     active(check)
@@ -381,6 +380,7 @@ class DongLaoTeacherRuntime(private val directory: File, private val maxThreads:
     val prompt = voicePrompt(voice, frames)
     val nativeGguf = ggufRuntime
     if (nativeGguf != null) {
+      if (voice != warmedVoice) warmedVoice = null
       val intIds = IntArray(ids.size) { ids[it].toInt() }
       nativeGguf.synthesize(
         tokens = intIds,
@@ -397,7 +397,7 @@ class DongLaoTeacherRuntime(private val directory: File, private val maxThreads:
         check = check,
         audio = audio,
       )
-      warmed = true
+      warmedVoice = voice
       return
     }
     val random = Random()
@@ -505,7 +505,7 @@ class DongLaoTeacherRuntime(private val directory: File, private val maxThreads:
       require(generated > 0 && (remaining == 0 || warming)) { "Incomplete synthesis" }
       emit()
       decoderWorker.complete()
-      warmed = true
+      warmedVoice = voice
     } finally {
       decoderWorker.close()
       condPast?.close()
