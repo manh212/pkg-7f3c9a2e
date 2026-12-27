@@ -97,6 +97,29 @@ class ListEdgeScrollerTest {
   }
 
   @Test
+  fun automaticScrollDoesNotTurnPagerWhenPageSwitchingIsDisabled() {
+    val prior = com.google.android.accessibility.utils.AccessibilityNodeInfoUtils.isAutoSwitchPageEnabled()
+    com.google.android.accessibility.talkback.focusmanagement.FocusProcessorForLogicalNavigation.setAutoSwitchPage(false)
+    try {
+      val action = AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_PAGE_UP
+      setUpNode(action)
+      node.className = "androidx.viewpager.widget.ViewPager"
+      node.isScrollable = true
+      var requests = 0
+      scroller = ListEdgeScroller(service, Pipeline.FeedbackReturner { feedback ->
+        if (feedback.failovers().firstOrNull()?.scroll() != null) requests++
+        true
+      }, focusMonitor)
+      scroller.startAutomaticScroll(node, toStart = true, eventId = null)
+      advance(250)
+      assertEquals(0, requests)
+      assertFalse(ListEdgeScroller.isActive)
+    } finally {
+      com.google.android.accessibility.talkback.focusmanagement.FocusProcessorForLogicalNavigation.setAutoSwitchPage(prior)
+    }
+  }
+
+  @Test
   fun scrollToStartUsesScrollToPositionEvenWithoutCollectionInfo() {
     node.isVisibleToUser = true
     node.isScrollable = true

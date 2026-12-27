@@ -5,6 +5,10 @@ import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioTrack;
 import android.media.PlaybackParams;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -87,6 +91,20 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
     return labels.getOrDefault(id, id);
   }
 
+  static boolean isOnline(Context context) {
+    try {
+      ConnectivityManager manager = context.getSystemService(ConnectivityManager.class);
+      if (manager == null) return false;
+      Network active = manager.getActiveNetwork();
+      if (active == null) return false;
+      NetworkCapabilities capabilities = manager.getNetworkCapabilities(active);
+      return capabilities != null && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+          && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+    } catch (RuntimeException e) {
+      return false;
+    }
+  }
+
   private static boolean canSendFocusedSpeech() {
     TalkBackService service = TalkBackService.getInstance();
     if (service == null) return false;
@@ -95,7 +113,8 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
         AccessibilityNodeInfo node = service.findFocus(focus);
         if (node == null) continue;
         try {
-          if (node.isPassword() || node.isEditable()) return false;
+          if (node.isPassword() || node.isEditable()
+              || (Build.VERSION.SDK_INT >= 34 && node.isAccessibilityDataSensitive())) return false;
         } finally {
           node.recycle();
         }
@@ -111,7 +130,7 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
     if (Looper.myLooper() != Looper.getMainLooper() || !allowed(c)
         || SystemClock.elapsedRealtime() < retryAfter || text.trim().isEmpty()
         || text.codePointCount(0, text.length()) > 240 || rate < 0.5f || rate > 2f
-        || pitch < 0.5f || pitch > 2f || !canSendFocusedSpeech()) return false;
+        || pitch < 0.5f || pitch > 2f || !isOnline(c) || !canSendFocusedSpeech()) return false;
     if (voice == null || voice.isEmpty()) voice = "bich-tinh";
     voices(c);
     if (!labels.containsKey(voice) || current != null) return false;
@@ -205,7 +224,7 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
       boolean success = false;
       try {
         String token = VpsAiProxy.bearer(context);
-        if (!active() || !allowed(context)) return;
+        if (!active() || !allowed(context) || !isOnline(context)) return;
         JSONObject body = new JSONObject().put("service", "donglao-tts-beta")
             .put("text", text).put("voice", voice);
         byte[] request = body.toString().getBytes(StandardCharsets.UTF_8);
