@@ -42,10 +42,6 @@ import javax.net.ssl.HttpsURLConnection;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/**
- * Displays VPS-managed pricing plans, anti-sharing & transfer rules, and payment QR code.
- * Pricing, rules, and QR image are fetched live from the VPS so they can be updated centrally.
- */
 public final class PaymentInfoActivity extends Activity {
   private final ExecutorService worker = Executors.newSingleThreadExecutor();
   private LinearLayout body;
