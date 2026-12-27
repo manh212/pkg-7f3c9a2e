@@ -34,6 +34,8 @@ public final class AdminAccountsActivity extends Activity {
   private boolean devRolesMode;
   private boolean isDeveloper;
   private boolean destroyed;
+  private String listQuery = "";
+  private int listOffset;
 
   @Override
   protected void onCreate(Bundle savedInstanceState) {
@@ -123,7 +125,7 @@ public final class AdminAccountsActivity extends Activity {
         }
         JSONObject res = AccountCenterApi.postOp(app, "admin_account_lookup", new JSONObject().put("query", ""));
         runOnUiThread(() -> {
-          if (!destroyed) renderList(res.optJSONArray("accounts"));
+          if (!destroyed) renderList(res.optJSONArray("accounts"), "", 0, res.optInt("next_offset", -1));
         });
       } catch (Exception e) {
         String msg = e.getMessage() != null ? e.getMessage() : "Không thể tải danh sách tài khoản.";
@@ -135,20 +137,26 @@ public final class AdminAccountsActivity extends Activity {
   }
 
   private void runSearch(String query) {
+    loadPage(query, 0, true);
+  }
+
+  private void loadPage(String query, int offset, boolean openExact) {
     setStatus("");
     Context app = getApplicationContext();
     worker.execute(() -> {
       try {
         JSONObject res = AccountCenterApi.postOp(app, "admin_account_lookup",
-            new JSONObject().put("query", query));
+            new JSONObject().put("query", query).put("offset", offset));
         JSONObject detail = res.optJSONObject("detail");
         JSONArray list = res.optJSONArray("accounts");
         runOnUiThread(() -> {
           if (destroyed) return;
-          if (detail != null) {
+          listQuery = query;
+          listOffset = offset;
+          if (openExact && detail != null) {
             renderDetail(detail);
           } else {
-            renderList(list);
+            renderList(list, query, offset, res.optInt("next_offset", -1));
           }
         });
       } catch (Exception e) {
@@ -180,13 +188,18 @@ public final class AdminAccountsActivity extends Activity {
     });
   }
 
-  private void renderList(JSONArray list) {
+  private void renderList(JSONArray list, String query, int offset, int nextOffset) {
+    listQuery = query;
+    listOffset = offset;
     body.removeAllViews();
     if (!devRolesMode) {
       button("Kích hoạt tài khoản", () -> promptActivate("", null));
     }
+    if (offset > 0) {
+      button("Trang trước", () -> loadPage(query, Math.max(0, offset - 30), false));
+    }
     if (list == null || list.length() == 0) {
-      card(isDeveloper ? "Không tìm thấy tài khoản." : "Chưa có thành viên nào do bạn kích hoạt.");
+      card("Không tìm thấy tài khoản.");
       return;
     }
     for (int i = 0; i < list.length(); i++) {
@@ -194,8 +207,11 @@ public final class AdminAccountsActivity extends Activity {
       if (a == null) continue;
       String id = a.optString("id");
       String label = a.optString("username") + " · " + a.optString("role_label", "Thành viên")
-          + " · " + accountStateLabel(a);
+          + " · " + (a.optBoolean("can_manage", true) ? accountStateLabel(a) : "Chỉ xem");
       button(label, () -> openAccountDetail(id));
+    }
+    if (nextOffset > offset) {
+      button("Trang sau", () -> loadPage(query, nextOffset, false));
     }
   }
 
@@ -220,7 +236,13 @@ public final class AdminAccountsActivity extends Activity {
       }
     }
 
-    button("Quay lại danh sách", () -> runSearch(searchInput.getText().toString().trim()));
+    button("Quay lại danh sách", () -> loadPage(listQuery, listOffset, false));
+
+    if (!canManage) {
+      card("Tài khoản: " + uname + "\nVai trò: " + roleLabel);
+      card("Không thể chỉnh sửa tài khoản cùng cấp hoặc cấp cao hơn.");
+      return;
+    }
 
     StringBuilder sb = new StringBuilder();
     sb.append("Tài khoản: ").append(uname);
@@ -230,11 +252,6 @@ public final class AdminAccountsActivity extends Activity {
     if (exp > 0L) sb.append("\nHết hạn: ").append(AccountCenterApi.formatTime(exp));
     sb.append("\nThiết bị: ").append(boundCount).append("/").append(slots);
     card(sb.toString());
-
-    if (!canManage) {
-      card("Không thể chỉnh sửa tài khoản cùng cấp hoặc cấp cao hơn.");
-      return;
-    }
 
     if (isDeveloper) {
       button("Phân quyền vai trò", () -> promptSetRole(id, uname, role, d.optInt("commission_pct", 20), suspended));

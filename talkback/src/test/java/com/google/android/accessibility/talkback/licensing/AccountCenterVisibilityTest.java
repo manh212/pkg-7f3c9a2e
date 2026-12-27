@@ -11,6 +11,7 @@ import android.widget.Button;
 import android.widget.TextView;
 import java.util.ArrayList;
 import java.util.List;
+import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -91,6 +92,39 @@ public final class AccountCenterVisibilityTest {
     assertFalse(AccountSession.cachedDeveloper("developer:0", true, false));
     assertTrue(AccountSession.cachedDeveloper("developer:0", true, true));
     assertTrue(AccountSession.cachedDeveloper("developer:0", false, false));
+  }
+
+  @Test
+  public void adminAccountListHasMorePagesAndProtectedAccountsAreReadOnly() throws Exception {
+    ActivityController<AdminAccountsActivity> controller =
+        Robolectric.buildActivity(AdminAccountsActivity.class).create();
+    AdminAccountsActivity activity = controller.get();
+    try {
+      ViewGroup content = ReflectionHelpers.getField(activity, "body");
+      JSONObject member = new JSONObject().put("id", "member").put("username", "sample-member")
+          .put("role_label", "Thành viên").put("can_manage", true).put("mode", "paid");
+      JSONObject protectedAccount = new JSONObject().put("id", "developer").put("username", "sample-dev")
+          .put("role_label", "Nhà phát triển").put("can_manage", false);
+      JSONArray accounts = new JSONArray().put(member).put(protectedAccount);
+      ReflectionHelpers.callInstanceMethod(activity, "renderList",
+          from(JSONArray.class, accounts), from(String.class, ""), from(int.class, 30),
+          from(int.class, 60));
+      List<String> buttons = collectButtons(content);
+      assertTrue(buttons.contains("Trang trước"));
+      assertTrue(buttons.contains("Trang sau"));
+      assertTrue(buttons.contains("sample-dev · Nhà phát triển · Chỉ xem"));
+      ReflectionHelpers.callInstanceMethod(activity, "renderDetail",
+          from(JSONObject.class, protectedAccount));
+      assertEquals(java.util.Collections.singletonList("Quay lại danh sách"), collectButtons(content));
+      ReflectionHelpers.callInstanceMethod(activity, "renderDetail", from(JSONObject.class, member));
+      buttons = collectButtons(content);
+      assertTrue(buttons.contains("Kích hoạt gói"));
+      assertTrue(buttons.contains("Đặt lại mật khẩu"));
+      assertTrue(buttons.contains("Khóa tài khoản"));
+      assertFalse(buttons.contains("Phân quyền vai trò"));
+    } finally {
+      controller.destroy();
+    }
   }
 
   private static List<String> collectButtons(View root) {
