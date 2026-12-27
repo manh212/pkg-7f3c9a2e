@@ -35,7 +35,10 @@ add_library(donglao_teacher_jni SHARED
 
 target_include_directories(donglao_teacher_jni PRIVATE src)
 target_link_libraries(donglao_teacher_jni PRIVATE ggml ${CMAKE_DL_LIBS})
-target_compile_options(donglao_teacher_jni PRIVATE -O3)
+foreach(engine_target IN ITEMS ggml-base ggml-cpu ggml donglao_teacher_jni)
+    target_compile_options(${engine_target} PRIVATE -O3)
+    target_compile_definitions(${engine_target} PRIVATE NDEBUG)
+endforeach()
 target_link_options(donglao_teacher_jni PRIVATE -Wl,-z,max-page-size=16384)
 set_target_properties(donglao_teacher_jni PROPERTIES
     CXX_VISIBILITY_PRESET hidden

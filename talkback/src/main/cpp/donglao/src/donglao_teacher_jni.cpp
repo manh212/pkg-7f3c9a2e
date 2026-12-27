@@ -87,6 +87,7 @@ struct TeacherEngine {
 
     std::vector<ggml_tensor*> k_cache[2];
     std::vector<ggml_tensor*> v_cache[2];
+    ggml_threadpool_t pool = nullptr;
     int cached_voice_len = 0;
     bool cached_null0 = false;
     std::vector<float> bos_lat_vec;
@@ -155,6 +156,12 @@ struct TeacherEngine {
 
         galloc_step = ggml_gallocr_new(ggml_backend_get_default_buffer_type(backend));
         galloc_pre = ggml_gallocr_new(ggml_backend_get_default_buffer_type(backend));
+        if (threads > 1) {
+            auto params = ggml_threadpool_params_default(threads);
+            params.poll = 0;
+            pool = ggml_threadpool_new(&params);
+            if (pool) ggml_backend_cpu_set_threadpool(backend, pool);
+        }
     }
 
     ~TeacherEngine() {
@@ -163,6 +170,7 @@ struct TeacherEngine {
         ggml_backend_buffer_free(kvbuf);
         ggml_free(kvctx);
         ggml_backend_free(backend);
+        if (pool) ggml_threadpool_free(pool);
     }
 
     void set_threads(int n) {
