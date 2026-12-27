@@ -11,7 +11,7 @@ import java.util.function.BiConsumer;
 
 public final class InternalDongLaoTts {
   public static final String ENGINE_ID = "meridian_donglao_tts_beta";
-  public static final String DISPLAY_NAME = "DongLao-TTS (trực tuyến, miền Bắc)";
+  public static final String DISPLAY_NAME = "DongLao-TTS (ngoại tuyến, miền Bắc)";
   private static final String PREFIX = "pref_donglao_beta_fallback_";
   private static volatile Provider provider;
   private InternalDongLaoTts() {}
@@ -74,3 +74,4 @@ public final class InternalDongLaoTts {
         profile.volume(), profile.rate(), profile.pitch(), profile.phrases());
   }
 }
+

@@ -43,6 +43,7 @@ import com.google.android.accessibility.utils.SharedPreferencesUtils;
 import com.google.android.accessibility.utils.output.FailoverTextToSpeech;
 import com.google.android.accessibility.utils.output.InternalAiTts;
 import com.google.android.accessibility.utils.output.InternalDongLaoTts;
+import com.google.android.accessibility.talkback.aitts.DongLaoTeacherPack;
 import com.google.android.accessibility.utils.output.SpeechCompressor;
 import com.google.android.accessibility.utils.output.SpeechEqualizer;
 import com.google.android.accessibility.utils.output.VoiceProfiles;
@@ -106,6 +107,7 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
       };
   private @Nullable ListPreference voicePref;
   private String defaultEngine = "";
+  private boolean dongLaoMigrationPrompted;
   private @Nullable Preference moveUp;
   private @Nullable Preference moveDown;
   private @Nullable Preference adjustment;
@@ -375,6 +377,13 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
         mainHandler.post(() -> { if (isResumed()) refreshDongLaoChoices(); });
       });
     }
+    if (!dongLaoMigrationPrompted && InternalDongLaoTts.isEngine(activeEngineForVoices)
+        && InternalDongLaoTts.allowed(requireContext()) && !DongLaoTeacherPack.isInstalled(requireContext())) {
+      dongLaoMigrationPrompted = true;
+      DongLaoTeacherPack.confirmDownload(requireActivity(), () -> {
+        if (isAdded() && InternalDongLaoTts.isEngine(activeEngineForVoices)) loadVoices(activeEngineForVoices);
+      });
+    }
     if (InternalAiTts.isAiEngine(activeEngineForVoices)) {
       voices = new ArrayList<>(InternalAiTts.getVoices(requireContext()));
       updateVoiceLists(profile().language());
@@ -538,6 +547,17 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
               if (!InternalDongLaoTts.allowed(requireContext())) return false;
               InternalDongLaoTts.saveFallback(prefs, id, defaultEngine,
                   prefs.getString(VoiceSwitching.selectedKey(defaultEngine), ""), "");
+              if (!DongLaoTeacherPack.isInstalled(requireContext())) {
+                String previous = defaultEngine;
+                DongLaoTeacherPack.confirmDownload(requireActivity(), () -> {
+                  if (!isAdded() || !previous.equals(defaultEngine) || !InternalDongLaoTts.allowed(requireContext())) return;
+                  defaultEngine = engine;
+                  prefs.edit().putString(settingKey(VoiceProfiles.ENGINE), engine).apply();
+                  enginePref.setValue(engine);
+                  loadVoices(engine);
+                });
+                return false;
+              }
             }
             if (InternalAiTts.isAiEngine(engine)) {
               int q = InternalAiTts.getProfileQuality(prefs, null);
@@ -587,6 +607,15 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
             voicePref.setValue("");
             loadVoices(engine);
           };
+          if (InternalDongLaoTts.isEngine(engine) && !DongLaoTeacherPack.isInstalled(requireContext())) {
+            String previous = profile().engine();
+            DongLaoTeacherPack.confirmDownload(requireActivity(), () -> {
+              if (!isAdded() || !previous.equals(profile().engine()) || !InternalDongLaoTts.allowed(requireContext())) return;
+              if (InternalDongLaoTts.isEngine(previous)) loadVoices(engine);
+              else applyEngine.run();
+            });
+            return false;
+          }
           if (InternalAiTts.isAiEngine(engine)) {
             int q = InternalAiTts.getProfileQuality(prefs, id);
             if (!com.google.android.accessibility.talkback.aitts.AiVoiceModels.INSTANCE.isQualityInstalled(requireContext(), q)) {
@@ -979,3 +1008,4 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
         .show();
   }
 }
+
