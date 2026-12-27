@@ -314,6 +314,22 @@ class DongLaoTtsBetaTest {
   }
 
   @Test
+  fun liveReviewResumesOnlySuccessfulTuningAndKeepsBackoff() {
+    val schedule = DongLaoGgufRuntime.TuningSchedule()
+    assertEquals(0, schedule.delayAfter(0))
+    schedule.requestReview()
+    assertFalse(schedule.finished)
+    assertEquals(300, schedule.delayAfter(1))
+    schedule.requestReview()
+    assertEquals(600, schedule.delayAfter(1))
+    assertEquals(120, schedule.delayAfter(2))
+    assertEquals(0, schedule.delayAfter(-1))
+    schedule.requestReview()
+    assertTrue(schedule.finished)
+    assertEquals(0, schedule.delayAfter(2))
+  }
+
+  @Test
   fun busyInputBoundsRetriesButAllowsLaterSpeechToResumeTuning() {
     val schedule = DongLaoGgufRuntime.TuningSchedule()
     repeat(4) { assertTrue(schedule.delayAfter(1) > 0) }

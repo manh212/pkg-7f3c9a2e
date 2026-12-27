@@ -29,6 +29,14 @@ internal class DongLaoGgufRuntime(modelFile: File, maxThreads: Int) : Closeable 
     var finished = false
       private set
     private var interruptions = 0
+    private var failed = false
+
+    fun requestReview() {
+      if (finished && !failed) {
+        interruptions = 0
+        finished = false
+      }
+    }
 
     fun delayAfter(status: Int): Int {
       if (finished) return 0
@@ -41,7 +49,10 @@ internal class DongLaoGgufRuntime(modelFile: File, maxThreads: Int) : Closeable 
           if (interruptions >= 4) return 0
           return 300 shl interruptions++
         }
-        else -> finished = true
+        else -> {
+          failed = status < 0
+          finished = true
+        }
       }
       return 0
     }
@@ -103,6 +114,9 @@ internal class DongLaoGgufRuntime(modelFile: File, maxThreads: Int) : Closeable 
     return nativeTune(handle, tokens, check)
   }
 
+  fun observeSpeech(): Boolean = handle != 0L && nativeObserve(handle)
+
+  private external fun nativeObserve(handle: Long): Boolean
   private external fun nativeTune(handle: Long, tokens: IntArray, check: BooleanSupplier): Int
 
   override fun close() {

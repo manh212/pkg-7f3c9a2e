@@ -89,4 +89,70 @@ inline size_t challenger(const std::vector<Probe>& choices, size_t winner) {
     return best;
 }
 
+
+constexpr int shortLimit = 24;
+constexpr int shortTokens = 16;
+constexpr int longTokens = 40;
+
+struct LatencyWindow {
+    int observations = 0, reviews = 0, changes = 0;
+    int size = 0, slow = 0, cooldown = 0;
+    int pending = 0;
+    std::array<int, 7> lengths{};
+
+    void observe(int tokens, int64_t elapsed, int referenceTokens, int64_t reference) {
+        if (elapsed <= 0 || reference <= 0) return;
+        ++observations;
+        if (pending || reviews >= 2) return;
+        if (cooldown > 0) {
+            --cooldown;
+            return;
+        }
+        const int scale = referenceTokens ? tokens + 4 : 1;
+        const int base = referenceTokens ? referenceTokens + 4 : 1;
+        if (elapsed * base * 100 > reference * scale * 140) ++slow;
+        lengths[size++] = tokens;
+        if (size == (int)lengths.size()) {
+            if (slow >= 5) {
+                auto sorted = lengths;
+                std::sort(sorted.begin(), sorted.end());
+                pending = std::clamp(sorted[3], 1, 64);
+            }
+            slow = size = 0;
+        }
+    }
+
+    void complete(bool changed) {
+        if (changed) ++changes;
+        ++reviews;
+        cooldown = 24;
+        pending = 0;
+    }
+};
+
+inline std::vector<Probe> shortlist(const std::vector<Probe>& tests, Schedule current) {
+    auto ranked = validationCandidates(tests);
+    if (ranked.empty()) return {};
+    std::vector<Probe> choices{ranked.front()};
+    std::array<bool, 3> included{};
+    for (size_t i = 1; i < ranked.size(); ++i) {
+        const auto config = ranked[i].config;
+        if (!included[config.mode] || config.same(current)) {
+            choices.push_back({config});
+            included[config.mode] = true;
+        }
+    }
+    return choices;
+}
+
+inline size_t reviewWinner(const std::vector<Probe>& group, size_t current) {
+    if (!group[current].valid) return fastest(group);
+    size_t best = current;
+    for (size_t i = 0; i < group.size(); ++i) {
+        if (group[i].improves(group[current]) && group[i].worst() * 100 <= group[0].worst() * 110 &&
+            group[i].median() < group[best].median()) best = i;
+    }
+    return best;
+}
+
 }

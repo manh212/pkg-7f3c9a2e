@@ -340,7 +340,7 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
       if (!"GGUF".equals(model.backendName()) || !predictActive(item, epoch)) return;
       short[] buffer = new short[DongLaoAudioCache.MAX_ENTRY_SAMPLES];
       int[] length = {0};
-      model.synthesize(item.text, item.voice, () -> predictActive(item, epoch) && allowed(app), part -> {
+      model.predict(item.text, item.voice, () -> predictActive(item, epoch) && allowed(app), part -> {
         if (part.length > buffer.length - length[0]) throw new IllegalStateException("Prediction too long");
         System.arraycopy(part, 0, buffer, length[0], part.length);
         length[0] += part.length;
