@@ -1134,10 +1134,9 @@ public class FailoverTextToSpeech {
     SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(context);
     String profileId = params.get(SpeechControllerImpl.SPEECH_PARAM_VOICE_PROFILE);
     VoiceProfile requested = profileId != null && VoiceProfiles.ids(prefs).contains(profileId)
-        ? VoiceProfiles.read(prefs, profileId) : VoiceProfiles.active();
-    String requestedEngine = requested == null ? preferredTtsEngine : requested.engine();
-    if (InternalDongLaoTts.isEngine(requestedEngine) && InternalDongLaoTts.allowed(context)
-        && (locale == null || "vi".equals(locale.getLanguage()))) {
+        ? VoiceProfiles.read(prefs, profileId) : VoiceProfiles.readActive(prefs);
+    String requestedEngine = requested == null ? readPreferredEngine(prefs) : requested.engine();
+    if (InternalDongLaoTts.isEngine(requestedEngine) && InternalDongLaoTts.allowed(context)) {
       String voice = requested == null
           ? prefs.getString(VoiceSwitching.selectedKey(InternalDongLaoTts.ENGINE_ID), "")
           : requested.voice();

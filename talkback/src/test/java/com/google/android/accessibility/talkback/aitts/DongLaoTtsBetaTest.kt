@@ -5,6 +5,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -25,6 +26,18 @@ class DongLaoTtsBetaTest {
     assertTrue(voices.all { it.locale.toLanguageTag() == "vi-VN" })
     assertTrue(voices.all { provider.label(context, it.name).contains("miền Bắc") })
     assertTrue(voices.any { it.name == "bich-tinh" })
+  }
+
+  @Test
+  fun acceptsMeridianReadingSpeedAndPitchRanges() {
+    assertTrue(DongLaoTtsBeta.validPlaybackParameters(6f, 0.2f))
+    assertTrue(DongLaoTtsBeta.validPlaybackParameters(0.1f, 2f))
+    assertFalse(DongLaoTtsBeta.validPlaybackParameters(Float.NaN, 1f))
+    assertFalse(DongLaoTtsBeta.validPlaybackParameters(1f, Float.POSITIVE_INFINITY))
+    assertFalse(DongLaoTtsBeta.validPlaybackParameters(0f, 1f))
+    assertEquals(2f, DongLaoTtsBeta.boundedPlaybackParameter(6f), 0f)
+    assertEquals(0.5f, DongLaoTtsBeta.boundedPlaybackParameter(0.2f), 0f)
+    assertEquals(1.5f, DongLaoTtsBeta.boundedPlaybackParameter(1.5f), 0f)
   }
 
   private fun wav(): ByteArray = ByteBuffer.allocate(48).order(ByteOrder.LITTLE_ENDIAN)

@@ -13,6 +13,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.speech.tts.Voice;
+import android.util.Log;
 import android.view.accessibility.AccessibilityNodeInfo;
 import com.google.android.accessibility.talkback.TalkBackService;
 import com.google.android.accessibility.talkback.actor.gemini.VpsAiProxy;
@@ -35,8 +36,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
-import java.util.concurrent.SynchronousQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
@@ -50,13 +51,55 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
   private static final int REQUEST_TIMEOUT_MS = 3500;
   private final Handler main = new Handler(Looper.getMainLooper());
   private final ThreadPoolExecutor executor = new ThreadPoolExecutor(
-      0, 1, 10, TimeUnit.SECONDS, new SynchronousQueue<>());
+      1, 1, 10, TimeUnit.SECONDS, new ArrayBlockingQueue<>(1));
+  private static final String TAG = "DongLaoTtsBeta";
+  private String lastStatus = "";
+  private long lastStatusAt;
   private volatile Job current;
   private volatile long retryAfter;
   private List<Voice> catalogue;
   private final Map<String, String> labels = new HashMap<>();
 
+  public DongLaoTtsBeta() { executor.allowCoreThreadTimeOut(true); }
+
   public static void register() { InternalDongLaoTts.register(new DongLaoTtsBeta()); }
+
+  private synchronized void status(String reason) {
+    long now = SystemClock.elapsedRealtime();
+    if (!reason.equals(lastStatus) || now - lastStatusAt >= 15000) {
+      Log.i(TAG, reason);
+      lastStatus = reason;
+      lastStatusAt = now;
+    }
+  }
+
+  private boolean fallback(String reason) {
+    status("Local fallback: " + reason);
+    return false;
+  }
+
+  static boolean validPlaybackParameters(float rate, float pitch) {
+    return Float.isFinite(rate) && rate > 0f && Float.isFinite(pitch) && pitch > 0f;
+  }
+
+  static float boundedPlaybackParameter(float value) {
+    return Math.max(0.5f, Math.min(2f, value));
+  }
+
+  private static float applyPlaybackParameters(AudioTrack track, float rate, float pitch) {
+    if (rate == 1f && pitch == 1f) return 1f;
+    try {
+      track.setPlaybackParams(new PlaybackParams().setSpeed(rate).setPitch(pitch)
+          .setAudioFallbackMode(PlaybackParams.AUDIO_FALLBACK_MODE_FAIL));
+      return rate;
+    } catch (IllegalArgumentException e) {
+      float boundedRate = boundedPlaybackParameter(rate);
+      track.setPlaybackParams(new PlaybackParams().setSpeed(boundedRate)
+          .setPitch(boundedPlaybackParameter(pitch))
+          .setAudioFallbackMode(PlaybackParams.AUDIO_FALLBACK_MODE_FAIL));
+      return boundedRate;
+    }
+  }
 
   @Override public boolean allowed(Context c) {
     try { return Updater.isVerifiedDeveloper(c); }
@@ -98,8 +141,7 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
       Network active = manager.getActiveNetwork();
       if (active == null) return false;
       NetworkCapabilities capabilities = manager.getNetworkCapabilities(active);
-      return capabilities != null && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-          && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+      return capabilities != null && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
     } catch (RuntimeException e) {
       return false;
     }
@@ -125,38 +167,47 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
     }
   }
 
-  @Override public boolean speak(Context c, String text, String voice, float rate, float pitch,
+  @Override public synchronized boolean speak(Context c, String text, String voice, float rate, float pitch,
       float volume, int stream, Runnable started, Consumer<Boolean> completed) {
-    if (Looper.myLooper() != Looper.getMainLooper() || !allowed(c)
-        || SystemClock.elapsedRealtime() < retryAfter || text.trim().isEmpty()
-        || text.codePointCount(0, text.length()) > 240 || rate < 0.5f || rate > 2f
-        || pitch < 0.5f || pitch > 2f || !isOnline(c) || !canSendFocusedSpeech()) return false;
+    if (!allowed(c)) return fallback("developer role unavailable");
+    if (text.trim().isEmpty()) return false;
+    if (text.codePointCount(0, text.length()) > 240) return fallback("text limit");
+    if (!validPlaybackParameters(rate, pitch)) return fallback("invalid speed or pitch");
+    if (!isOnline(c)) return fallback("network unavailable");
+    if (!canSendFocusedSpeech()) return fallback("protected focus");
+    if (SystemClock.elapsedRealtime() < retryAfter) return fallback("retry cooldown");
     if (voice == null || voice.isEmpty()) voice = "bich-tinh";
     voices(c);
-    if (!labels.containsKey(voice) || current != null) return false;
+    if (!labels.containsKey(voice)) return fallback("unknown voice");
+    if (current != null) return fallback("previous utterance active");
     Job job = new Job(c.getApplicationContext(), text, voice, rate, pitch, volume, stream,
         started, completed);
     current = job;
     try { executor.execute(job); }
-    catch (RejectedExecutionException e) { current = null; return false; }
+    catch (RejectedExecutionException e) { current = null; return fallback("worker busy"); }
     main.postDelayed(job.timeout, REQUEST_TIMEOUT_MS);
     return true;
   }
 
-  @Override public void stop() {
+  @Override public synchronized void stop() {
     Job job = current;
     if (job != null) {
       current = null;
       main.removeCallbacks(job.timeout);
+      executor.remove(job);
       job.cancel();
     }
   }
 
-  private void finish(Job job, boolean success) {
+  private synchronized void finish(Job job, boolean success) {
     if (current != job) return;
     current = null;
     main.removeCallbacks(job.timeout);
-    if (!success) retryAfter = SystemClock.elapsedRealtime() + 10000;
+    if (!success) {
+      retryAfter = SystemClock.elapsedRealtime() + job.retryDelayMs;
+      status("Local fallback: " + job.failure);
+    }
+    executor.remove(job);
     job.cancel();
     job.completed.accept(success);
   }
@@ -199,6 +250,8 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
     volatile HttpsURLConnection connection;
     volatile AudioTrack track;
     volatile boolean cancelled;
+    volatile long retryDelayMs = 2000;
+    volatile String failure = "request timeout";
 
     Job(Context c, String text, String voice, float rate, float pitch, float volume,
         int stream, Runnable started, Consumer<Boolean> completed) {
@@ -224,7 +277,11 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
       boolean success = false;
       try {
         String token = VpsAiProxy.bearer(context);
-        if (!active() || !allowed(context) || !isOnline(context)) return;
+        if (!active()) return;
+        if (!allowed(context) || !isOnline(context)) {
+          failure = "role or network unavailable";
+          return;
+        }
         JSONObject body = new JSONObject().put("service", "donglao-tts-beta")
             .put("text", text).put("voice", voice);
         byte[] request = body.toString().getBytes(StandardCharsets.UTF_8);
@@ -246,7 +303,16 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
         AccountSession.protectedResponse(context, token, status,
             c.getHeaderField("X-Meridian-License-Recheck"), false);
         if (status == 403) VpsAiProxy.runAsync(() -> Updater.refreshVerifiedDeveloper(context, true));
-        if (status != 200 || !"audio/wav".equals(c.getContentType())) throw new IOException("TTS unavailable");
+        if (status != 200) {
+          failure = "HTTP " + status;
+          retryDelayMs = status == 401 || status == 403 ? 10000 : 2000;
+          return;
+        }
+        String contentType = c.getContentType();
+        if (contentType == null || !"audio/wav".equalsIgnoreCase(contentType.split(";", 2)[0].trim())) {
+          failure = "unexpected response format";
+          return;
+        }
         short[] samples;
         try (InputStream in = c.getInputStream()) { samples = pcm(readBounded(in, MAX_AUDIO)); }
         if (!active() || !allowed(context)) return;
@@ -263,17 +329,25 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
         if (a.getState() == AudioTrack.STATE_UNINITIALIZED
             || a.write(samples, 0, samples.length) != samples.length) throw new IOException("Audio unavailable");
         a.setVolume(Math.max(0f, Math.min(1f, volume)));
-        a.setPlaybackParams(new PlaybackParams().setSpeed(rate).setPitch(pitch));
+        float playbackRate = applyPlaybackParameters(a, rate, pitch);
+        if (playbackRate != rate) status("Online playback speed limited by device");
         if (!active() || !allowed(context)) return;
         main.removeCallbacks(timeout);
         a.play();
         if (!active() || !allowed(context)) return;
-        main.post(() -> { if (active()) started.run(); });
-        long until = SystemClock.elapsedRealtime() + 2000 + (long) (samples.length * 1000.0 / RATE / rate);
+        main.post(() -> {
+          if (active()) {
+            status("Online playback started");
+            started.run();
+          }
+        });
+        failure = "playback interrupted";
+        long until = SystemClock.elapsedRealtime() + 2000 + (long) (samples.length * 1000.0 / RATE / playbackRate);
         while (active() && allowed(context) && a.getPlaybackHeadPosition() < samples.length
             && SystemClock.elapsedRealtime() < until) Thread.sleep(15);
         success = active() && a.getPlaybackHeadPosition() >= samples.length;
-      } catch (Exception ignored) {
+      } catch (Exception e) {
+        failure = e.getClass().getSimpleName();
       } finally {
         HttpsURLConnection c = connection;
         connection = null;
