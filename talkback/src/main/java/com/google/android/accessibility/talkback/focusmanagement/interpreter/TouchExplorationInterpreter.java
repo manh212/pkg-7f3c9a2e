@@ -36,6 +36,8 @@ import com.google.android.accessibility.talkback.focusmanagement.action.TouchExp
 import com.google.android.accessibility.talkback.screenelements.ScreenElements;
 import com.google.android.accessibility.utils.AccessibilityEventListener;
 import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils;
+import com.google.android.accessibility.utils.UniversalAccessibilityHelper;
+import com.google.android.accessibility.utils.WebInterfaceUtils;
 import com.google.android.accessibility.utils.FeatureSupport;
 import com.google.android.accessibility.utils.Performance.EventId;
 import com.google.android.accessibility.utils.WeakReferenceHandler;
@@ -424,8 +426,12 @@ public class TouchExplorationInterpreter implements AccessibilityEventListener {
     boolean firstHover = lastTouchedNode == null;
     setLastTouchedNode(touchedNode);
 
+    boolean pierceEmptyOverlay =
+        firstHover
+            || (WebInterfaceUtils.supportsWebActions(touchedNode)
+                && UniversalAccessibilityHelper.shouldHideNode(touchedNode));
     AccessibilityNodeInfoCompat itemUnderFinger =
-        firstHover ? OverlayTouchTargetResolver.resolveEmptyContainer(touchedNode) : null;
+        pierceEmptyOverlay ? OverlayTouchTargetResolver.resolveEmptyContainer(touchedNode) : null;
 
     final AccessibilityNodeInfoCompat touchedFocusableNode =
         CollapseEngine.touchTarget(

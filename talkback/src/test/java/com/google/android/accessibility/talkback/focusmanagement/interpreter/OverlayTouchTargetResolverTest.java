@@ -1,6 +1,8 @@
 package com.google.android.accessibility.talkback.focusmanagement.interpreter;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -12,6 +14,8 @@ import android.view.View;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.FrameLayout;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
+import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils;
+import com.google.android.accessibility.utils.UniversalAccessibilityHelper;
 import java.util.Collections;
 import org.junit.Before;
 import org.junit.Test;
@@ -340,5 +344,112 @@ public class OverlayTouchTargetResolverTest {
     assertNull(
         OverlayTouchTargetResolver.findVisibleObscuringOverlay(
             AccessibilityNodeInfoCompat.wrap(rootInfo)));
+  }
+
+  private static final class TreeNode extends AccessibilityNodeInfoCompat {
+    private TreeNode parentNode;
+    private final java.util.List<TreeNode> childNodes = new java.util.ArrayList<>();
+
+    @SuppressWarnings("deprecation")
+    TreeNode(
+        String pkg,
+        String className,
+        String viewId,
+        String text,
+        Rect bounds,
+        boolean visible,
+        boolean clickable,
+        boolean focusable,
+        boolean webActions) {
+      super(AccessibilityNodeInfo.obtain());
+      unwrap().setPackageName(pkg);
+      unwrap().setClassName(className);
+      if (viewId != null) {
+        unwrap().setViewIdResourceName(viewId);
+      }
+      if (text != null) {
+        unwrap().setText(text);
+      }
+      unwrap().setBoundsInScreen(bounds);
+      unwrap().setVisibleToUser(visible);
+      unwrap().setClickable(clickable);
+      unwrap().setFocusable(focusable);
+      unwrap().setEnabled(true);
+      if (webActions) {
+        unwrap().addAction(AccessibilityNodeInfo.ACTION_NEXT_HTML_ELEMENT);
+      }
+    }
+
+    TreeNode add(TreeNode child) {
+      child.parentNode = this;
+      childNodes.add(child);
+      return child;
+    }
+
+    @Override
+    public AccessibilityNodeInfoCompat getParent() {
+      return parentNode;
+    }
+
+    @Override
+    public AccessibilityNodeInfoCompat getParent(int prefetchingStrategy) {
+      return parentNode;
+    }
+
+    @Override
+    public int getChildCount() {
+      return childNodes.size();
+    }
+
+    @Override
+    public AccessibilityNodeInfoCompat getChild(int index) {
+      return childNodes.get(index);
+    }
+  }
+
+  @Test
+  public void emptyWebViewAlertDialogAndBackdropAreHiddenAndPiercedThroughOffscreenComposeHost() {
+    String pkg = "vn.com.vng.zalopay";
+    TreeNode root =
+        new TreeNode(
+            pkg, "android.widget.FrameLayout", null, null, new Rect(0, 0, 1080, 2414),
+            true, false, false, false);
+    TreeNode composeHost =
+        root.add(
+            new TreeNode(
+                pkg, "androidx.compose.ui.viewinterop.ViewFactoryHolder", null, null,
+                new Rect(0, 0, 1080, 2366), false, false, false, false));
+    TreeNode webView =
+        composeHost.add(
+            new TreeNode(
+                pkg, "android.webkit.WebView", null, "",
+                new Rect(0, 0, 1080, 2366), true, false, true, true));
+    TreeNode backdrop =
+        webView.add(
+            new TreeNode(
+                pkg, "android.view.View", null, "",
+                new Rect(0, 0, 1080, 2366), true, true, false, true));
+    TreeNode alertDialog =
+        backdrop.add(
+            new TreeNode(
+                pkg, "android.app.AlertDialog", "radix-1", "",
+                new Rect(0, 204, 1080, 2366), true, false, true, true));
+    TreeNode dateCell =
+        alertDialog.add(
+            new TreeNode(
+                pkg, "android.view.View", null, "14",
+                new Rect(153, 1290, 309, 1509), true, false, false, true));
+
+    assertFalse(UniversalAccessibilityHelper.shouldHideNode(webView));
+    assertTrue(UniversalAccessibilityHelper.shouldHideNode(backdrop));
+    assertTrue(UniversalAccessibilityHelper.shouldHideNode(alertDialog));
+    assertFalse(UniversalAccessibilityHelper.shouldHideNode(dateCell));
+
+    assertFalse(AccessibilityNodeInfoUtils.shouldFocusNode(backdrop));
+    assertFalse(AccessibilityNodeInfoUtils.shouldFocusNode(alertDialog));
+    assertTrue(AccessibilityNodeInfoUtils.shouldFocusNode(dateCell));
+    assertEquals(dateCell, AccessibilityNodeInfoUtils.findFocusFromHover(dateCell));
+    assertNull(AccessibilityNodeInfoUtils.findFocusFromHover(alertDialog));
+    assertNull(AccessibilityNodeInfoUtils.findFocusFromHover(backdrop));
   }
 }

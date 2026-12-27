@@ -18,6 +18,7 @@ package com.google.android.accessibility.utils;
 
 import android.content.Context;
 import android.content.res.Resources;
+import android.graphics.Rect;
 import android.os.SystemClock;
 import android.text.TextUtils;
 import androidx.annotation.NonNull;
@@ -307,7 +308,56 @@ public final class UniversalAccessibilityHelper {
       return true;
     }
 
+    if (isEmptyWebOverlayContainer(node, text, desc)) {
+      return true;
+    }
+
     return false;
+  }
+
+  public static boolean isEmptyWebOverlayContainer(
+      @NonNull AccessibilityNodeInfoCompat node,
+      @Nullable CharSequence text,
+      @Nullable CharSequence desc) {
+    if (!WebInterfaceUtils.supportsWebActions(node)
+        || Role.getRole(node) == Role.ROLE_WEB_VIEW
+        || node.getChildCount() <= 0
+        || node.isEditable()
+        || node.isCheckable()
+        || !isEmptyTrimmed(text)
+        || !isEmptyTrimmed(desc)
+        || !isEmptyTrimmed(node.getStateDescription())) {
+      return false;
+    }
+    if (isDialogContainer(node)) {
+      return true;
+    }
+    AccessibilityNodeInfoCompat webContainer = WebInterfaceUtils.ascendToWebViewContainer(node);
+    if (webContainer == null) {
+      return false;
+    }
+    Rect webBounds = new Rect();
+    webContainer.getBoundsInScreen(webBounds);
+    long webArea = (long) webBounds.width() * (long) webBounds.height();
+    if (webArea <= 0L) {
+      return false;
+    }
+    Rect nodeBounds = new Rect();
+    node.getBoundsInScreen(nodeBounds);
+    long nodeArea = (long) nodeBounds.width() * (long) nodeBounds.height();
+    return nodeArea > 0L && nodeArea * 5L >= webArea * 3L;
+  }
+
+  private static boolean isDialogContainer(@NonNull AccessibilityNodeInfoCompat node) {
+    if (Role.getRole(node) == Role.ROLE_ALERT_DIALOG) {
+      return true;
+    }
+    CharSequence cls = node.getClassName();
+    if (cls == null) {
+      return false;
+    }
+    String name = cls.toString();
+    return name.endsWith(".AlertDialog") || name.endsWith(".Dialog");
   }
 
   /** Nhận diện các lớp giao diện của engine Lynx. */

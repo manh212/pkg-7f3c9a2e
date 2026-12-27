@@ -10,6 +10,8 @@ import com.google.android.accessibility.talkback.TouchInteractionMonitor;
 import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils;
 import com.google.android.accessibility.utils.Role;
 import com.google.android.accessibility.utils.TikTokAccessibilityHelper;
+import com.google.android.accessibility.utils.UniversalAccessibilityHelper;
+import com.google.android.accessibility.utils.WebInterfaceUtils;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
@@ -283,10 +285,14 @@ final class OverlayTouchTargetResolver {
     int x = TouchInteractionMonitor.getLastTouchX();
     int y = TouchInteractionMonitor.getLastTouchY();
     long ageMs = SystemClock.uptimeMillis() - TouchInteractionMonitor.getLastTouchUptimeMs();
+    boolean isWebOverlayContainer =
+        WebInterfaceUtils.supportsWebActions(touched) && touched.getChildCount() > 0;
     if (x == Integer.MIN_VALUE || y == Integer.MIN_VALUE || ageMs < 0
         || ageMs > MAX_TOUCH_COORD_AGE_MS
         || !android.text.TextUtils.isEmpty(AccessibilityNodeInfoUtils.getNodeText(touched))
-        || touched.isClickable() || touched.isLongClickable() || touched.isScreenReaderFocusable()) {
+        || (!isWebOverlayContainer && touched.isClickable())
+        || touched.isLongClickable()
+        || touched.isScreenReaderFocusable()) {
       return null;
     }
     androidx.core.view.accessibility.AccessibilityWindowInfoCompat window = touched.getWindow();
@@ -297,9 +303,14 @@ final class OverlayTouchTargetResolver {
     window.getBoundsInScreen(windowBounds);
     Rect bounds = new Rect();
     touched.getBoundsInScreen(bounds);
+    boolean isEmptyWebOverlay =
+        isWebOverlayContainer
+            && UniversalAccessibilityHelper.isEmptyWebOverlayContainer(
+                touched, touched.getText(), touched.getContentDescription());
     if (!windowBounds.contains(x, y) || !bounds.contains(x, y)
-        || (long) bounds.width() * bounds.height() * 4
-            < (long) windowBounds.width() * windowBounds.height() * 3) {
+        || (!isEmptyWebOverlay
+            && (long) bounds.width() * bounds.height() * 4
+                < (long) windowBounds.width() * windowBounds.height() * 3)) {
       return null;
     }
     AccessibilityNodeInfoCompat found = smallestDescendantAt(window.getRoot(), touched, x, y);
@@ -318,7 +329,7 @@ final class OverlayTouchTargetResolver {
     Rect bounds = new Rect();
     while (!pending.isEmpty() && SystemClock.uptimeMillis() < deadline) {
       AccessibilityNodeInfoCompat node = pending.removeFirst();
-      if (!node.isVisibleToUser() && !node.equals(root)) continue;
+      if (!node.isVisibleToUser() && !node.equals(root) && !isComposeInteropHost(node)) continue;
       node.getBoundsInScreen(bounds);
       if (!bounds.isEmpty() && !bounds.contains(x, y)) continue;
       if (!node.equals(touched) && !bounds.isEmpty()
@@ -333,6 +344,16 @@ final class OverlayTouchTargetResolver {
       }
     }
     return best == null ? null : best.node;
+  }
+
+  private static boolean isComposeInteropHost(AccessibilityNodeInfoCompat node) {
+    CharSequence cls = node.getClassName();
+    if (cls == null) {
+      return false;
+    }
+    String name = cls.toString();
+    return name.equals("androidx.compose.ui.viewinterop.ViewFactoryHolder")
+        || name.equals("androidx.compose.ui.viewinterop.AndroidViewHolder");
   }
 
   /**
