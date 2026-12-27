@@ -253,10 +253,10 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
 
     void beginWait() {
       failure = "audio timeout";
-      deadline = SystemClock.elapsedRealtime() + REQUEST_TIMEOUT_MS;
+      deadline = SystemClock.elapsedRealtime() + AUDIO_TIMEOUT_MS;
       waitingForAudio = true;
       main.removeCallbacks(timeout);
-      main.postDelayed(timeout, REQUEST_TIMEOUT_MS);
+      main.postDelayed(timeout, AUDIO_TIMEOUT_MS);
     }
 
     void endWait() {
