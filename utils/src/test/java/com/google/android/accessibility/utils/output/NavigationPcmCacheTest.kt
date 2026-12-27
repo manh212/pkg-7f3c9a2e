@@ -119,4 +119,12 @@ class NavigationPcmCacheTest {
     assertEquals(40_000L, NavigationPcmCache.timeoutBackoffMs(3))
     assertEquals(60_000L, NavigationPcmCache.timeoutBackoffMs(Int.MAX_VALUE))
   }
+
+  @Test
+  fun repeatedSynthFailuresAreRateLimited() {
+    assertEquals(30_000L, NavigationPcmCache.synthFailureBackoffMs(0))
+    assertEquals(60_000L, NavigationPcmCache.synthFailureBackoffMs(1))
+    assertEquals(120_000L, NavigationPcmCache.synthFailureBackoffMs(2))
+    assertEquals(300_000L, NavigationPcmCache.synthFailureBackoffMs(Int.MAX_VALUE))
+  }
 }

@@ -380,27 +380,41 @@ public class FocusProcessorForTapAndTouchExploration {
   }
 
   @Nullable
-  private static AccessibilityNodeInfoCompat findFocusedDescendant(
+  private AccessibilityNodeInfoCompat findFocusedDescendant(
       @Nullable AccessibilityNodeInfoCompat root) {
     if (root == null) {
       return null;
     }
-    java.util.ArrayDeque<AccessibilityNodeInfoCompat> queue = new java.util.ArrayDeque<>();
-    queue.add(root);
-    int visited = 0;
-    while (!queue.isEmpty() && visited < 64) {
-      AccessibilityNodeInfoCompat current = queue.poll();
-      visited++;
-      if (current.isAccessibilityFocused()) {
-        return current;
+    AccessibilityNodeInfoCompat candidate =
+        matchFocusedDescendant(lastFocusableNodeBeingTouched, root);
+    if (candidate != null) {
+      return candidate;
+    }
+    if (actorState != null && actorState.getFocusHistory() != null) {
+      com.google.android.accessibility.talkback.focusmanagement.record.FocusActionRecord record =
+          actorState.getFocusHistory().getLastFocusActionRecord();
+      if (record != null) {
+        return matchFocusedDescendant(record.getFocusedNode(), root);
       }
-      int count = current.getChildCount();
-      for (int i = 0; i < count; i++) {
-        AccessibilityNodeInfoCompat child = current.getChild(i);
-        if (child != null) {
-          queue.add(child);
-        }
-      }
+    }
+    return null;
+  }
+
+  @Nullable
+  private static AccessibilityNodeInfoCompat matchFocusedDescendant(
+      @Nullable AccessibilityNodeInfoCompat candidate,
+      AccessibilityNodeInfoCompat root) {
+    if (candidate == null
+        || candidate.equals(root)
+        || candidate.getWindowId() != root.getWindowId()) {
+      return null;
+    }
+    boolean focused = candidate.isAccessibilityFocused();
+    if (!focused) {
+      focused = candidate.refresh() && candidate.isAccessibilityFocused();
+    }
+    if (focused && AccessibilityNodeInfoUtils.hasAncestor(candidate, root)) {
+      return candidate;
     }
     return null;
   }

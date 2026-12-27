@@ -1127,10 +1127,9 @@ public class ScreenFeedbackManager
               AccessibilityNodeInfoUtils.getMatchingDescendantsOrRootUntilNode(
                   dialogNode, hasTextFilter, /* stopNode= */ focusedNode);
         }
-        case Role.ROLE_ALERT_DIALOG ->
-            // For alert dialogs, announce all content in the dialog.
-            childrenWithText =
-                AccessibilityNodeInfoUtils.getMatchingDescendantsOrRoot(dialogNode, hasTextFilter);
+        case Role.ROLE_ALERT_DIALOG -> {
+          return collectBoundedAlertDialogUtterance(dialogNode);
+        }
         default ->
             // Checking for isDialogOpenedEvent() should prevent this from happening.
             throw new IllegalStateException("Unexpected dialog role: " + dialogRole);
@@ -1150,6 +1149,75 @@ public class ScreenFeedbackManager
       }
 
       return "";
+    }
+
+    @VisibleForTesting
+    static String collectBoundedAlertDialogUtterance(
+        @Nullable AccessibilityNodeInfoCompat dialogNode) {
+      if (dialogNode == null) {
+        return "";
+      }
+      final int maxVisitedNodes = 32;
+      final int maxTextChars = 240;
+      final long maxTraversalMs = 35L;
+      long deadlineMs = SystemClock.uptimeMillis() + maxTraversalMs;
+      SpannableStringBuilder dialogContent = new SpannableStringBuilder();
+      java.util.ArrayDeque<AccessibilityNodeInfoCompat> queue = new java.util.ArrayDeque<>();
+      java.util.HashSet<AccessibilityNodeInfoCompat> visited = new java.util.HashSet<>();
+      queue.add(dialogNode);
+      visited.add(dialogNode);
+      int visitedCount = 0;
+      boolean complexDialog = false;
+      while (!queue.isEmpty()) {
+        if (visitedCount >= maxVisitedNodes || SystemClock.uptimeMillis() > deadlineMs) {
+          complexDialog = true;
+          break;
+        }
+        AccessibilityNodeInfoCompat current = queue.poll();
+        visitedCount++;
+        if (current != dialogNode) {
+          @RoleName int role = Role.getRole(current);
+          if (role == Role.ROLE_LIST || role == Role.ROLE_GRID || current.isScrollable()) {
+            complexDialog = true;
+            break;
+          }
+          if (role != Role.ROLE_DIALOG && role != Role.ROLE_ALERT_DIALOG) {
+            CharSequence text = current.getText();
+            if (!TextUtils.isEmpty(text)) {
+              if (dialogContent.length() + text.length() > maxTextChars) {
+                complexDialog = true;
+                break;
+              }
+              StringBuilderUtils.appendWithSeparator(dialogContent, text);
+            }
+          }
+        }
+        int childCount = current.getChildCount();
+        for (int i = 0; i < childCount; i++) {
+          if (visitedCount + queue.size() > maxVisitedNodes) {
+            complexDialog = true;
+            break;
+          }
+          AccessibilityNodeInfoCompat child = current.getChild(i);
+          if (child != null && visited.add(child)) {
+            queue.add(child);
+          }
+        }
+        if (complexDialog) {
+          break;
+        }
+      }
+      if (complexDialog) {
+        CharSequence label = dialogNode.getPaneTitle();
+        if (TextUtils.isEmpty(label)) {
+          label = dialogNode.getContentDescription();
+        }
+        if (TextUtils.isEmpty(label)) {
+          label = AccessibilityNodeInfoUtils.getNodeText(dialogNode);
+        }
+        return TextUtils.isEmpty(label) ? "" : label.toString();
+      }
+      return dialogContent.toString();
     }
   }
 

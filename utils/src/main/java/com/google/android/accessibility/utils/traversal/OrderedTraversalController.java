@@ -16,6 +16,7 @@
 
 package com.google.android.accessibility.utils.traversal;
 
+import android.graphics.Rect;
 import androidx.annotation.NonNull;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils;
@@ -248,6 +249,7 @@ public class OrderedTraversalController {
    * nodes
    */
   private void reorderTree(AccessibilityNodeInfoCompat compatRoot) {
+    reorderWebViewTopOverlays();
     Map<WorkingTree, ScriptedMove> scriptedMoves = findScriptedMoves();
     for (WorkingTree item : new HashSet<>(longItems.values())) {
       WorkingTree next = findAfterLongItem(item);
@@ -302,6 +304,63 @@ public class OrderedTraversalController {
         }
       }
     }
+  }
+
+  private void reorderWebViewTopOverlays() {
+    Rect webBounds = new Rect();
+    Rect overlayBounds = new Rect();
+    List<WorkingTree> snapshot = new ArrayList<>(nodeTreeMap.values());
+    for (WorkingTree subtree : snapshot) {
+      AccessibilityNodeInfoCompat node = subtree.getNode();
+      if (Role.getRole(node) != Role.ROLE_WEB_VIEW
+          || !WebInterfaceUtils.supportsWebActions(node)) {
+        continue;
+      }
+      WorkingTree webBranch = subtree;
+      while (webBranch.getParent() != null
+          && webBranch.getPreviousSibling() == null
+          && webBranch.getNextSibling() == null) {
+        webBranch = webBranch.getParent();
+      }
+      if (webBranch.getParent() == null || webBranch.getNextSibling() == null) {
+        continue;
+      }
+      node.getBoundsInScreen(webBounds);
+      if (webBounds.width() <= 0 || webBounds.height() <= 0) {
+        continue;
+      }
+      List<WorkingTree> overlaysToMove = new ArrayList<>();
+      for (WorkingTree sibling = webBranch.getNextSibling();
+          sibling != null;
+          sibling = sibling.getNextSibling()) {
+        AccessibilityNodeInfoCompat siblingNode = sibling.getNode();
+        if (siblingNode.getTraversalBefore() != null || siblingNode.getTraversalAfter() != null) {
+          continue;
+        }
+        siblingNode.getBoundsInScreen(overlayBounds);
+        if (isTopOverlayOfWebView(webBounds, overlayBounds)) {
+          overlaysToMove.add(sibling);
+        }
+      }
+      for (int i = overlaysToMove.size() - 1; i >= 0; i--) {
+        WorkingTree overlay = overlaysToMove.get(i);
+        noteMove(overlay, webBranch);
+        moveNodeBefore(overlay, webBranch);
+      }
+    }
+  }
+
+  static boolean isTopOverlayOfWebView(Rect webBounds, Rect overlayBounds) {
+    if (overlayBounds.width() <= 0 || overlayBounds.height() <= 0) {
+      return false;
+    }
+    int maxTopBandBottom = webBounds.top + (webBounds.height() / 3);
+    boolean intersectsHorizontally =
+        overlayBounds.right > webBounds.left && overlayBounds.left < webBounds.right;
+    return intersectsHorizontally
+        && overlayBounds.top >= webBounds.top - 16
+        && overlayBounds.bottom <= maxTopBandBottom
+        && overlayBounds.height() < (webBounds.height() / 3);
   }
 
   boolean movesOnlyAmongSiblings() {
