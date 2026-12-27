@@ -77,6 +77,8 @@ class ListEdgeScrollerTest {
   fun touchStopsAutomaticScrollingUp() {
     val action = AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_PAGE_UP
     setUpNode(action)
+    node.className = "android.widget.ScrollView"
+    node.isScrollable = true
     var requests = 0
     scroller = ListEdgeScroller(service, Pipeline.FeedbackReturner { feedback ->
       assertEquals(action.id, feedback.failovers().first().scroll()!!.nodeAction())
