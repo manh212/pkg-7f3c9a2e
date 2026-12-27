@@ -596,21 +596,18 @@ public class GestureController {
       result = manager != null;
       if (manager != null) manager.toggleArrowKeyNav();
     } else if (action.equals(service.getString(R.string.shortcut_value_media_control))) {
-      if (service.isSliderFocused()) {
-        // On a slider, the play/pause gesture opens the set-value dialog instead of
-        // toggling playback: the user types the exact percent the slider should go to.
-        SliderValueDialog.show(service);
-        result = true;
-      } else if (service.isPhoneCallActive()
-          && AnswerCall.answerOrEnd(
-              service, service.getVoiceActionMonitor().getCurrentCallState())) {
-        result = true;
-      } else {
-        result =
-            MediaSeek.togglePlayPause(service)
-                || pipeline.returnFeedback(
-                    eventId, Feedback.systemAction(GLOBAL_ACTION_KEYCODE_HEADSETHOOK));
-      }
+      result = CallMediaGesture.perform(
+          service,
+          () -> service.getVoiceActionMonitor().getCurrentCallState(),
+          () -> {
+            if (!service.isSliderFocused()) {
+              return false;
+            }
+            SliderValueDialog.show(service);
+            return true;
+          },
+          () -> pipeline.returnFeedback(
+              eventId, Feedback.systemAction(GLOBAL_ACTION_KEYCODE_HEADSETHOOK)));
     } else if (action.equals(service.getString(R.string.shortcut_value_media_previous))) {
       result = MediaSeek.skip(service, /* next= */ false);
     } else if (action.equals(service.getString(R.string.shortcut_value_media_next))) {
@@ -949,29 +946,22 @@ public class GestureController {
       }
     } else if (action.equals(
         service.getString(R.string.shortcut_value_media_control_or_voice_input))) {
-      result = false;
-      if (!service.isPhoneCallActive()) {
-        result = dictation.stopTextRecording();
-        AccessibilityNodeInfoCompat editor = result ? null : findEditorTarget();
-        if (editor != null) {
-          result = FeatureFlagReader.enableVoiceDictationShortcut(service)
-              && pipeline.returnFeedback(eventId, Feedback.edit(editor, TOGGLE_VOICE_DICTATION));
-          if (!result) result = dictation.start(editor);
-        }
-      }
-      if (!result) {
-        if (service.isPhoneCallActive()
-            && AnswerCall.answerOrEnd(
-                service, service.getVoiceActionMonitor().getCurrentCallState())) {
-          result = true;
-        } else {
-          LogUtils.d(LOG_TAG, "Voice input failed, try media control instead.");
-          result =
-              MediaSeek.togglePlayPause(service)
-                  || pipeline.returnFeedback(
-                      eventId, Feedback.systemAction(GLOBAL_ACTION_KEYCODE_HEADSETHOOK));
-        }
-      }
+      result = CallMediaGesture.perform(
+          service,
+          () -> service.getVoiceActionMonitor().getCurrentCallState(),
+          () -> {
+            if (dictation.stopTextRecording()) {
+              return true;
+            }
+            AccessibilityNodeInfoCompat editor = findEditorTarget();
+            return editor != null
+                && ((FeatureFlagReader.enableVoiceDictationShortcut(service)
+                    && pipeline.returnFeedback(
+                        eventId, Feedback.edit(editor, TOGGLE_VOICE_DICTATION)))
+                    || dictation.start(editor));
+          },
+          () -> pipeline.returnFeedback(
+              eventId, Feedback.systemAction(GLOBAL_ACTION_KEYCODE_HEADSETHOOK)));
     } else if (action.equals(service.getString(R.string.shortcut_value_smart_context_gesture_1))) {
       SmartContextGestures.perform(service, /* down= */ false);
     } else if (action.equals(service.getString(R.string.shortcut_value_smart_context_gesture_2))) {
