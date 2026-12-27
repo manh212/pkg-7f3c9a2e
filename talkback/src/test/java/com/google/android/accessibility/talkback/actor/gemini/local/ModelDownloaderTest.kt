@@ -82,6 +82,41 @@ class ModelDownloaderTest {
   }
 
   @Test
+  fun openingFailureKeepsPartialFileAndAllowsRetry() {
+    val target = File(dir, "retry.bin")
+    val partial = ModelFiles.partFile(target)
+    partial.writeBytes(data.copyOf(100))
+    var fail = true
+    val downloader = ModelDownloader { url ->
+      if (fail) throw java.io.IOException("Opening failed")
+      url.openConnection() as java.net.HttpURLConnection
+    }
+    fun download() = downloader.download(
+      "http://127.0.0.1:${server.address.port}/model", target, data.size.toLong(), sha, {}, { false }
+    )
+    assertEquals(ModelDownloader.Result.Failed(ModelFiles.Failure.NETWORK), download())
+    assertEquals(100L, partial.length())
+    assertFalse(target.exists())
+    fail = false
+    assertEquals(ModelDownloader.Result.Done, download())
+    assertEquals("bytes=100-", rangeRequests.single())
+    assertTrue(data.contentEquals(target.readBytes()))
+  }
+
+  @Test
+  fun deniedConnectionAndCancellationNeverInstallOrThrow() {
+    val target = File(dir, "denied.bin")
+    var cancelled = false
+    fun download(cancel: Boolean) = ModelDownloader {
+      cancelled = cancel
+      throw SecurityException("Denied")
+    }.download("https://example.invalid/model", target, data.size.toLong(), sha, {}, { cancelled })
+    assertEquals(ModelDownloader.Result.Failed(ModelFiles.Failure.HTTP), download(false))
+    assertEquals(ModelDownloader.Result.Cancelled, download(true))
+    assertFalse(target.exists())
+  }
+
+  @Test
   fun downloadsAndInstallsAVerifiedFile() {
     val target = File(dir, "m.litertlm")
     assertEquals(ModelDownloader.Result.Done, run(target))

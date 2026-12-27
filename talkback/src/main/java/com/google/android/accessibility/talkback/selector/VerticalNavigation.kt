@@ -28,6 +28,7 @@ import com.google.android.accessibility.talkback.Feedback
 import com.google.android.accessibility.talkback.Pipeline
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.focusmanagement.AccessibilityFocusMonitor
+import com.google.android.accessibility.talkback.focusmanagement.FocusProcessorForLogicalNavigation
 import com.google.android.accessibility.talkback.focusmanagement.NavigationTarget
 import com.google.android.accessibility.talkback.focusmanagement.WindowNodePrefetcher
 import com.google.android.accessibility.talkback.focusmanagement.record.FocusActionInfo
@@ -220,7 +221,8 @@ class VerticalNavigator(
     val action =
       if (forward) AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD
       else AccessibilityNodeInfoCompat.ACTION_SCROLL_BACKWARD
-    return AccessibilityNodeInfoUtils.supportsAction(list, action) &&
+    return !FocusProcessorForLogicalNavigation.blocksAutomaticPageTurn(null, list) &&
+      AccessibilityNodeInfoUtils.supportsAction(list, action) &&
       pipeline.returnFeedback(
         eventId,
         // Meridian's own scroll, so focus doesn't follow it as it would the user's scrolling.
@@ -476,8 +478,8 @@ object VerticalNavigation {
     if (!node.isVisibleToUser || !AccessibilityNodeInfoUtils.isScrollable(node)) return false
     when (Role.getRole(node)) {
       Role.ROLE_SEEK_CONTROL,
-      Role.ROLE_HORIZONTAL_SCROLL_VIEW,
-      Role.ROLE_PAGER -> return false
+      Role.ROLE_HORIZONTAL_SCROLL_VIEW -> return false
+      Role.ROLE_PAGER -> if (!AccessibilityNodeInfoUtils.isStandardScrollableContainer(node)) return false
     }
     val actions = node.actionList
     val vertical =

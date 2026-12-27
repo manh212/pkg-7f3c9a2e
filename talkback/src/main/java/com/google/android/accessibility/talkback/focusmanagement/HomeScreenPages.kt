@@ -90,13 +90,13 @@ object HomeScreenPages {
     if (!isHomePackage(context, node.packageName)) {
       return false
     }
-    if (isWorkspaceClass(node.className) || hasWorkspaceViewId(node)) {
-      return true
-    }
-    return node.isScrollable && coversWindow(node) && !isVerticalListContainer(node)
+    if (isWorkspaceClass(node.className)) return true
+    if (!node.isScrollable || isVerticalListContainer(node)) return false
+    return hasWorkspaceViewId(node)
   }
 
-  internal fun isWorkspaceClass(className: CharSequence?): Boolean {
+  @JvmStatic
+  fun isWorkspaceClass(className: CharSequence?): Boolean {
     val simpleName = className?.toString()?.substringAfterLast('.') ?: return false
     return simpleName == "Workspace" ||
       simpleName.endsWith("Workspace") ||
@@ -135,11 +135,7 @@ object HomeScreenPages {
     ) {
       return true
     }
-    val className = node.className?.toString() ?: return false
-    return className.contains("RecyclerView") ||
-      className.contains("ListView") ||
-      className.contains("GridView") ||
-      className.contains("ScrollView")
+    return AccessibilityNodeInfoUtils.isStandardScrollableContainer(node)
   }
 
   private fun homePackage(context: Context): String? {

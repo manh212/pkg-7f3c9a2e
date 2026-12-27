@@ -70,9 +70,12 @@ class ModelDownloader(
     var retriedRange = false
     while (have < expectedSize) {
       if (isCancelled()) return Result.Cancelled
-      val connection = connect(URL(url))
-      activeConnection.set(connection)
+      var opened: HttpURLConnection? = null
       try {
+        val connection = connect(URL(url))
+        opened = connection
+        activeConnection.set(connection)
+        if (isCancelled()) return Result.Cancelled
         connection.connectTimeout = TIMEOUT_MS
         connection.readTimeout = TIMEOUT_MS
         if (have > 0) connection.setRequestProperty("Range", "bytes=$have-")
@@ -92,12 +95,20 @@ class ModelDownloader(
         if (!append) have = 0L
         if (!copy(connection, part, append, have, onProgress, isCancelled)) return Result.Cancelled
         break
-      } catch (_: IOException) {
+      } catch (error: IOException) {
         if (isCancelled()) return Result.Cancelled
-        return Result.Failed(ModelFiles.Failure.NETWORK)
+        return Result.Failed(
+          if (error is com.google.android.accessibility.talkback.licensing.AccountSession.DownloadPermissionDenied)
+            ModelFiles.Failure.HTTP
+          else ModelFiles.Failure.NETWORK
+        )
+      } catch (_: SecurityException) {
+        return if (isCancelled()) Result.Cancelled else Result.Failed(ModelFiles.Failure.HTTP)
       } finally {
-        activeConnection.compareAndSet(connection, null)
-        connection.disconnect()
+        opened?.let {
+          activeConnection.compareAndSet(it, null)
+          it.disconnect()
+        }
       }
     }
     // Reading the file back for its hash can fail too, such as when storage is removed.

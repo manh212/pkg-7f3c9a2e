@@ -248,7 +248,6 @@ public class FocusProcessorForLogicalNavigation {
 
   private static boolean wrapAround = true;
   private static final int MAX_WRAP_SCROLL_STEPS = 25;
-  private static boolean autoSwitchPage = false;
 
   /** The last node that was scrolled while navigating with native macro granularity. */
   private @Nullable AccessibilityNodeInfoCompat lastScrolledNodeForNativeMacroGranularity;
@@ -674,7 +673,7 @@ public class FocusProcessorForLogicalNavigation {
       return null;
     }
     AccessibilityNodeInfoCompat list = scrollableNodeInfo.getNode();
-    if (!isItemList(list) || HomeScreenPages.isWorkspace(service, list)) {
+    if (!isItemList(list) || isPager(list) || HomeScreenPages.isWorkspace(service, list)) {
       return null;
     }
     AccessibilityNodeInfoCompat item = itemOf(focused, list);
@@ -913,6 +912,9 @@ public class FocusProcessorForLogicalNavigation {
 
   /** Scrolls {@code list} ahead of the focused item, as Meridian's own silent scroll. */
   boolean scrollListAhead(AccessibilityNodeInfoCompat list, int scrollAction) {
+    if (isPager(list) || HomeScreenPages.isWorkspace(service, list)) {
+      return false;
+    }
     countScrollAction();
     noteScrollWindow(list.getWindowId());
     return pipeline.returnFeedback(
@@ -1000,7 +1002,16 @@ public class FocusProcessorForLogicalNavigation {
     wrapAround = wrap;
   }
   public static void setAutoSwitchPage(boolean autoSwitch) {
-    autoSwitchPage = autoSwitch;
+    AccessibilityNodeInfoUtils.setAutoSwitchPage(autoSwitch);
+  }
+
+  public static boolean blocksAutomaticPageTurn(
+      @Nullable Context context, @NonNull AccessibilityNodeInfoCompat node) {
+    return !AccessibilityNodeInfoUtils.isAutoSwitchPageEnabled()
+        && (isPager(node)
+            || (context == null
+                ? HomeScreenPages.isWorkspaceClass(node.getClassName())
+                : HomeScreenPages.isWorkspace(context, node)));
   }
 
   @VisibleForTesting
@@ -1010,6 +1021,10 @@ public class FocusProcessorForLogicalNavigation {
     }
     if (isDirectPager(node)) {
       return true;
+    }
+    CharSequence className = node.getClassName();
+    if (className == null || !className.toString().contains("RecyclerView")) {
+      return false;
     }
     // ViewPager2 delegates scrolling to an internal RecyclerView child.
     AccessibilityNodeInfoCompat parent = node.getParent();
@@ -1032,19 +1047,6 @@ public class FocusProcessorForLogicalNavigation {
     return viewId == null || viewId.isEmpty();
   }
 
-  private static boolean isStandardScrollableContainer(AccessibilityNodeInfoCompat node) {
-    CharSequence className = node.getClassName();
-    if (className == null) {
-      return false;
-    }
-    String name = className.toString();
-    return name.contains("RecyclerView")
-        || name.contains("ListView")
-        || name.contains("GridView")
-        || name.contains("ScrollView")
-        || name.contains("WebView");
-  }
-
   private static boolean isDirectPager(AccessibilityNodeInfoCompat node) {
     CharSequence className = node.getClassName();
     if (className != null) {
@@ -1056,6 +1058,9 @@ public class FocusProcessorForLogicalNavigation {
         return true;
       }
     }
+    if (AccessibilityNodeInfoUtils.isStandardScrollableContainer(node)) {
+      return false;
+    }
     String viewId = node.getViewIdResourceName();
     if (viewId != null) {
       String lowerId = viewId.toLowerCase(java.util.Locale.ROOT);
@@ -1064,12 +1069,6 @@ public class FocusProcessorForLogicalNavigation {
           || lowerId.endsWith(":id/pager")) {
         return true;
       }
-    }
-    // Never classify standard scrollable containers (RecyclerView, ScrollView, ListView, etc.) as
-    // pagers even if they expose ACTION_PAGE_UP/DOWN/LEFT/RIGHT (which Role.getRole maps to
-    // ROLE_PAGER).
-    if (isStandardScrollableContainer(node)) {
-      return false;
     }
     if (Role.getRole(node) == Role.ROLE_PAGER) {
       return true;
@@ -4465,7 +4464,7 @@ public class FocusProcessorForLogicalNavigation {
       @Nullable Pair<Integer, Integer> targetPosition,
       NavigationAction navigationAction,
       EventId eventId) {
-    if (targetPosition == null) {
+    if (targetPosition == null || blocksAutomaticPageTurn(service, nodeInfo)) {
       return false;
     }
     long autoScrollUptimeBefore = lastAutoScrollUptime;
@@ -4740,8 +4739,7 @@ public class FocusProcessorForLogicalNavigation {
     AccessibilityNodeInfoCompat scrollableNode = scrollableNodeInfo.getNode();
     if (node.isVisibleToUser()
         && TraversalStrategyUtils.isLogicalDirection(searchDirection)
-        && (HomeScreenPages.isWorkspace(service, scrollableNode)
-            || (!autoSwitchPage && isPager(scrollableNode)))) {
+        && blocksAutomaticPageTurn(service, scrollableNode)) {
       return false;
     }
 
@@ -4946,8 +4944,7 @@ public class FocusProcessorForLogicalNavigation {
     }
     AccessibilityNodeInfoCompat scrollableNode = scrollableNodeInfo.getNode();
     if (TraversalStrategyUtils.isLogicalDirection(searchDirection)
-        && (HomeScreenPages.isWorkspace(service, scrollableNode)
-            || (!autoSwitchPage && isPager(scrollableNode)))) {
+        && blocksAutomaticPageTurn(service, scrollableNode)) {
       return;
     }
     Rect nodeInParent = new Rect();
@@ -4967,8 +4964,9 @@ public class FocusProcessorForLogicalNavigation {
       AccessibilityNodeInfoCompat scrollableNode,
       AccessibilityNodeInfoCompat nodeToFocus,
       EventId eventId) {
-    return pipeline.returnFeedback(
-        eventId, Feedback.scrollEnsureOnScreen(scrollableNode, nodeToFocus));
+    return !blocksAutomaticPageTurn(service, scrollableNode)
+        && pipeline.returnFeedback(
+            eventId, Feedback.scrollEnsureOnScreen(scrollableNode, nodeToFocus));
   }
 
   private boolean setAccessibilityFocusInternal(
@@ -5469,14 +5467,7 @@ public class FocusProcessorForLogicalNavigation {
     }
     AccessibilityNodeInfoCompat scrollableNode = scrollableNodeInfo.getNode();
 
-    if (navigationAction.inputMode == INPUT_MODE_TOUCH
-        && navigationAction.targetType == NavigationTarget.TARGET_DEFAULT
-        && TraversalStrategyUtils.isLogicalDirection(navigationAction.searchDirection)
-        && HomeScreenPages.isWorkspace(service, scrollableNode)) {
-      return REVEAL_NONE;
-    }
-
-    if (!autoSwitchPage && isPager(scrollableNode)) {
+    if (blocksAutomaticPageTurn(service, scrollableNode)) {
       return REVEAL_NONE;
     }
 
@@ -7898,8 +7889,7 @@ public class FocusProcessorForLogicalNavigation {
       @Nullable AutoScrollSuccessChecker autoScrollSuccessChecker,
       EventId eventId) {
     if (userAction == ScrollActionRecord.ACTION_AUTO_SCROLL
-        && (HomeScreenPages.isWorkspace(service, scrollableNode)
-            || (!autoSwitchPage && isPager(scrollableNode)))) {
+        && blocksAutomaticPageTurn(service, scrollableNode)) {
       return false;
     }
     long autoScrollUptimeBefore = lastAutoScrollUptime;

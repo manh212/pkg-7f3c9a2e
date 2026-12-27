@@ -854,9 +854,39 @@ public class TextEditActor implements VoiceDictationDelegate {
           return true;
         }
       }
-      moveCursor(node, selectionStart + textToInsert.length(), eventId);
+      int cursor = selectionStart + textToInsert.length();
+      if (!hasCollapsedCursor(node, cursor)
+          && !moveCursor(node, cursor, eventId)
+          && node.refresh()
+          && node.isFocused()
+          && !node.isPassword()
+          && !hasCollapsedCursor(node, cursor)
+          && TextUtils.equals(node.getText(), textUpdated)) {
+        restoreInsertionCursor(node, cursor);
+      }
     }
     return true;
+  }
+
+  private static boolean hasCollapsedCursor(AccessibilityNodeInfoCompat node, int cursor) {
+    return node.getTextSelectionStart() == cursor && node.getTextSelectionEnd() == cursor;
+  }
+
+  void restoreInsertionCursor(AccessibilityNodeInfoCompat node, int cursor) {
+    if (!FeatureSupport.supportInputConnectionByA11yService()) {
+      return;
+    }
+    try {
+      AccessibilityNodeInfo focused = service.findFocus(FOCUS_INPUT);
+      if (focused != null && node.unwrap().equals(focused)
+          && focused.getWindowId() == node.getWindowId()
+          && TextUtils.equals(focused.getText(), node.getText())
+          && !hasCollapsedCursor(AccessibilityNodeInfoCompat.wrap(focused), cursor)) {
+        performSelectText(cursor, cursor);
+      }
+    } catch (IllegalStateException unavailable) {
+      LogUtils.d(TAG, "Input connection changed after insertion.");
+    }
   }
 
   private static boolean isWebEditText(AccessibilityNodeInfoCompat node) {

@@ -18,6 +18,9 @@ package com.google.android.accessibility.talkback.focusmanagement
 
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils
+import com.google.android.accessibility.utils.ScrollableNodeInfo
+import com.google.android.accessibility.utils.traversal.TraversalStrategy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -31,6 +34,47 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class HomeScreenPagesAndPagerTest {
+
+  @Test
+  fun switchingPagesOnlyGatesAutomaticNavigationOnRealPages() {
+    val page = AccessibilityNodeInfo.obtain().apply {
+      className = "androidx.viewpager.widget.ViewPager"
+      isScrollable = true
+      isVisibleToUser = true
+      addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD)
+      addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD)
+    }
+    val feed = AccessibilityNodeInfo.obtain().apply {
+      className = "androidx.recyclerview.widget.RecyclerView"
+      packageName = "com.facebook.katana"
+      viewIdResourceName = "com.facebook.katana:id/viewpager_feed"
+      isVisibleToUser = true
+      isScrollable = true
+      addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD)
+      addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD)
+      addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_PAGE_DOWN)
+      addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_PAGE_UP)
+    }
+    Shadows.shadowOf(page).addChild(feed)
+    val pager = AccessibilityNodeInfoCompat.wrap(page)
+    val list = AccessibilityNodeInfoCompat.wrap(feed)
+    val saved = AccessibilityNodeInfoUtils.isAutoSwitchPageEnabled()
+    try {
+      for (enabled in listOf(false, true, false)) {
+        FocusProcessorForLogicalNavigation.setAutoSwitchPage(enabled)
+        assertEquals(!enabled, FocusProcessorForLogicalNavigation.blocksAutomaticPageTurn(null, pager))
+        assertFalse(FocusProcessorForLogicalNavigation.blocksAutomaticPageTurn(null, list))
+        for (direction in listOf(TraversalStrategy.SEARCH_FOCUS_FORWARD, TraversalStrategy.SEARCH_FOCUS_BACKWARD)) {
+          assertEquals(enabled, ScrollableNodeInfo.findScrollableNodeForDirection(direction, pager, true, false) != null)
+          assertEquals(list, ScrollableNodeInfo.findScrollableNodeForDirection(direction, list, true, false)?.node)
+        }
+        assertTrue(AccessibilityNodeInfoUtils.supportsAction(pager, AccessibilityNodeInfo.ACTION_SCROLL_FORWARD))
+        assertTrue(AccessibilityNodeInfoUtils.supportsAction(pager, AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD))
+      }
+    } finally {
+      FocusProcessorForLogicalNavigation.setAutoSwitchPage(saved)
+    }
+  }
 
   @Test
   fun workspaceClassDetectionCoversOemLaunchers() {

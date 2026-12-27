@@ -130,6 +130,54 @@ public class TextEditActorInsertTest {
   }
 
   @Test
+  public void dictationLeavesAnAlreadyCorrectCursorAlone() {
+    checkCursorRecovery(4, true, 0, 0);
+  }
+
+  @Test
+  public void dictationRecoversOnlyTheCursorWithoutInsertingTextTwice() {
+    checkCursorRecovery(6, true, 1, 1);
+    checkCursorRecovery(6, false, 1, 0);
+  }
+
+  private void checkCursorRecovery(int position, boolean focused, int moves, int retries) {
+    TestService service = Robolectric.buildService(TestService.class).get();
+    int[] calls = new int[3];
+    TextEditActor actor = new TextEditActor(service, null, null, null, null, null, null) {
+      @Override public boolean moveCursor(AccessibilityNodeInfoCompat node, int index, EventId id) {
+        assertEquals(4, index);
+        calls[1]++;
+        return false;
+      }
+
+      @Override void restoreInsertionCursor(AccessibilityNodeInfoCompat node, int index) {
+        assertEquals(4, index);
+        calls[2]++;
+      }
+    };
+    AccessibilityNodeInfo field = AccessibilityNodeInfo.obtain();
+    field.setClassName("android.widget.EditText");
+    field.setEditable(true);
+    field.setFocused(focused);
+    field.setText("abef");
+    field.setTextSelection(2, 2);
+    field.addAction(AccessibilityNodeInfo.ACTION_SET_SELECTION);
+    Shadows.shadowOf(field).setRefreshReturnValue(true);
+    Shadows.shadowOf(field).setOnPerformActionListener((action, args) -> {
+      assertEquals(AccessibilityNodeInfo.ACTION_SET_TEXT, action);
+      calls[0]++;
+      field.setText(args.getCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE));
+      field.setTextSelection(position, position);
+      return true;
+    });
+    assertTrue(actor.insert(AccessibilityNodeInfoCompat.wrap(field), "cd", null));
+    assertEquals("abcdef", field.getText().toString());
+    assertEquals(1, calls[0]);
+    assertEquals(moves, calls[1]);
+    assertEquals(retries, calls[2]);
+  }
+
+  @Test
   public void insertionReplacesOnlyTheSelection() {
     checkInsertion("Hi old bye", false, 3, 6, "Hi Did you book that lunch? bye", 27);
   }

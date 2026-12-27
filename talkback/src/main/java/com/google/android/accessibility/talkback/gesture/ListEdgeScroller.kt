@@ -35,6 +35,7 @@ import com.google.android.accessibility.talkback.Feedback
 import com.google.android.accessibility.talkback.Pipeline
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.focusmanagement.AccessibilityFocusMonitor
+import com.google.android.accessibility.talkback.focusmanagement.FocusProcessorForLogicalNavigation
 import com.google.android.accessibility.talkback.focusmanagement.NavigationTarget
 import com.google.android.accessibility.talkback.focusmanagement.record.FocusActionInfo
 import com.google.android.accessibility.talkback.selector.VerticalNavigation
@@ -133,8 +134,9 @@ class ListEdgeScroller(
       .setItems(choices) { _, which ->
         val target = automaticTarget(root, focus)
         if (target != null) startAutomaticScroll(target, which == 0, eventId)
-        else if (SyntheticTouches.isAvailable()) startAutomaticScroll(root, which == 0, eventId)
-        else pipeline.returnFeedback(eventId, Feedback.sound(R.raw.navigation_boundary))
+        else if (SyntheticTouches.isAvailable() && !hasBlockedPager(root)) {
+          startAutomaticScroll(root, which == 0, eventId)
+        } else pipeline.returnFeedback(eventId, Feedback.sound(R.raw.navigation_boundary))
       }
       .setNegativeButton(android.R.string.cancel, null)
       .create()
@@ -385,7 +387,8 @@ class ListEdgeScroller(
       cancel()
       return
     }
-    val target = if (current.refresh() && current.isVisibleToUser) current
+    val target = if (current.refresh() && current.isVisibleToUser &&
+      !FocusProcessorForLogicalNavigation.blocksAutomaticPageTurn(service, current)) current
     else automaticTarget(root, null)
     var performedAction = false
     if (target != null) {
@@ -423,7 +426,7 @@ class ListEdgeScroller(
   }
 
   private fun trySyntheticAutomaticScroll(root: AccessibilityNodeInfoCompat): Boolean {
-    if (!SyntheticTouches.isAvailable()) return false
+    if (!SyntheticTouches.isAvailable() || hasBlockedPager(root)) return false
     val window = AccessibilityNodeInfoUtils.getWindow(root.unwrap())
     if (window != null && window.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD) return false
     val metrics = service.resources.displayMetrics
@@ -435,6 +438,17 @@ class ListEdgeScroller(
     return PdfViewSwipe.send(service, line)
   }
 
+  private fun hasBlockedPager(root: AccessibilityNodeInfoCompat): Boolean {
+    if (AccessibilityNodeInfoUtils.isAutoSwitchPageEnabled()) return false
+    val focus = focusMonitor.getAccessibilityFocus(false)?.takeIf { it.windowId == root.windowId }
+    val container = AccessibilityNodeInfoUtils.getSelfOrMatchingAncestor(focus ?: root, filter {
+      it != null && it.isVisibleToUser && it.isScrollable &&
+        (VerticalNavigation.scrollsVertically(it) ||
+          FocusProcessorForLogicalNavigation.blocksAutomaticPageTurn(service, it))
+    })
+    return container != null && FocusProcessorForLogicalNavigation.blocksAutomaticPageTurn(service, container)
+  }
+
   private fun automaticTarget(
     root: AccessibilityNodeInfoCompat, focus: AccessibilityNodeInfoCompat?,
   ): AccessibilityNodeInfoCompat? {
@@ -442,7 +456,8 @@ class ListEdgeScroller(
       node != null && node.isVisibleToUser &&
         (VerticalNavigation.scrollsVertically(node) ||
           node.actionList.contains(AccessibilityActionCompat.ACTION_PAGE_UP) ||
-          node.actionList.contains(AccessibilityActionCompat.ACTION_PAGE_DOWN))
+          node.actionList.contains(AccessibilityActionCompat.ACTION_PAGE_DOWN)) &&
+        !FocusProcessorForLogicalNavigation.blocksAutomaticPageTurn(service, node)
     }
     val sameWindowFocus = focus?.takeIf { it.windowId == root.windowId }
     return AccessibilityNodeInfoUtils.getSelfOrMatchingAncestor(sameWindowFocus, vertical)

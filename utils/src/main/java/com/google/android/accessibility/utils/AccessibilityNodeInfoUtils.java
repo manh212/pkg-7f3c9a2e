@@ -519,6 +519,29 @@ public class AccessibilityNodeInfoUtils {
     };
   }
 
+  private static volatile boolean autoSwitchPage;
+
+  public static void setAutoSwitchPage(boolean enabled) {
+    autoSwitchPage = enabled;
+  }
+
+  public static boolean isAutoSwitchPageEnabled() {
+    return autoSwitchPage;
+  }
+
+  public static boolean isStandardScrollableContainer(AccessibilityNodeInfoCompat node) {
+    CharSequence className = node.getClassName();
+    if (className == null) {
+      return false;
+    }
+    String name = className.toString();
+    return name.contains("RecyclerView")
+        || name.contains("ListView")
+        || name.contains("GridView")
+        || name.contains("ScrollView")
+        || name.contains("WebView");
+  }
+
   /**
    * Filter that defines which types of views should be auto-scrolled. Generally speaking, only
    * accepts views that are capable of showing partially-visible data.
@@ -535,8 +558,7 @@ public class AccessibilityNodeInfoUtils {
    * </ul>
    *
    * <p>Specifically excludes {@link android.widget.AdapterViewAnimator} and sub-classes, since they
-   * represent overlapping views. Also excludes {@link androidx.viewpager.widget.ViewPager} since it
-   * exclusively represents off-screen views.
+   * represent overlapping views.
    */
   public static final Filter<AccessibilityNodeInfoCompat> FILTER_AUTO_SCROLL =
       new Filter<AccessibilityNodeInfoCompat>() {
@@ -548,6 +570,7 @@ public class AccessibilityNodeInfoUtils {
           @Role.RoleName int role = Role.getRole(node);
           // TODO: Check if we should include ROLE_ADAPTER_VIEW as a target Role.
           return role == Role.ROLE_DROP_DOWN_LIST
+              || (role == Role.ROLE_PAGER && (autoSwitchPage || isStandardScrollableContainer(node)))
               || role == Role.ROLE_LIST
               || role == Role.ROLE_GRID
               || role == Role.ROLE_SCROLL_VIEW
