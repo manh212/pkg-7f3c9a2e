@@ -557,6 +557,7 @@ static int64_t microsSince(Timer::time_point start) {
 }
 
 struct Timing {
+    std::atomic<int64_t> selectedInputUs{0}, selectedInputs{0};
     std::atomic<int64_t> selectedStepUs{0}, selectedSteps{0};
     std::atomic<int64_t> inputUs{0}, firstUs{0}, firstCount{0}, stepUs{0}, steps{0};
 };
@@ -609,7 +610,7 @@ struct Trials {
             auto start = Timer::now();
             run(probe.config, output);
             probe.times[round] = microsSince(start);
-            probe.valid = dtts::comparable(reference, output);
+            probe.valid = dtts::comparable(reference, output, &probe.maxRelativeError);
             if (!group.front().valid) throw std::runtime_error("Unstable reference");
         }
         return ++cursor == 3 * n;
@@ -640,6 +641,11 @@ void describe(Profile& profile, const std::vector<Probe>& tests) {
         profile.trials += "/" + std::to_string(test.config.threads) + "=";
         profile.trials += test.valid
             ? std::to_string(test.median()) + "/" + std::to_string(test.worst()) : "rejected";
+        if (test.maxRelativeError > 0) {
+            profile.trials += "(rms=" + std::to_string(test.maxRelativeError) + ")";
+        } else if (!test.valid) {
+            profile.trials += "(nonfinite-or-size)";
+        }
     }
 }
 
@@ -735,16 +741,28 @@ int calibrate(TeacherHandle& h, const std::vector<int32_t>& tokens,
     } else if (screen) {
         profile.trials += "\nInput screen (4 layers, median/max us):";
         describe(profile, group);
-        trials = Trials{};
-        trials.group.push_back({baseline});
-        if (!winner.config.same(baseline)) trials.group.push_back({winner.config});
+        Trials validation;
+        validation.group = dtts::validationCandidates(group);
+        trials = std::move(validation);
         profile.stage = "validation";
     } else {
+        const bool recheck = profile.stage == "input-confirm";
+        profile.trials += recheck ? "\nInput confirmation (all layers, median/max us):"
+                                  : "\nInput validation (all layers, median/max us):";
+        describe(profile, group);
+        if (!recheck && !selected && dtts::challenger(group, selected) != selected) {
+            Trials retry;
+            retry.group.push_back({baseline});
+            for (const auto& candidate : group) {
+                if (candidate.fasterMedian(group.front())) retry.group.push_back({candidate.config});
+            }
+            trials = std::move(retry);
+            profile.stage = "input-confirm";
+            return 2;
+        }
         profile.input = winner.config;
         profile.inputBase = group.front().median();
         profile.inputSelected = winner.median();
-        profile.trials += "\nInput validation (all layers, median/max us):";
-        describe(profile, group);
         profile.stage = "done";
         profile.done = true;
         trials = Trials{};
@@ -973,6 +991,10 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeSy
                 }
                 env->SetShortArrayRegion(arr, 0, (jsize)pcm.size(), pcm.data());
                 if (first && !trial && limit_frames > 2) {
+                    if (h->profile.done) {
+                        timing.selectedInputUs += inputUs;
+                        ++timing.selectedInputs;
+                    }
                     timing.inputUs += inputUs;
                     timing.firstUs += microsSince(started);
                     ++timing.firstCount;
@@ -1152,12 +1174,13 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeDi
     JNIEnv* env, jclass) {
     char line[768];
     const auto selected = timing.selectedSteps.load();
+    const auto inputs = timing.selectedInputs.load();
     const auto n = timing.firstCount.load(), steps = timing.steps.load();
     std::lock_guard<std::mutex> lock(profileLock);
     std::snprintf(line, sizeof(line),
         "GGUF Q8 tune=%s input=%s/%d step=%s/%d decoder=1, validation us input=%lld->%lld step=%lld->%lld\n"
         "Native means (us) n=%lld input=%lld firstPCM=%lld steps=%lld step=%lld\n"
-        "CPU slices=%d probes=%d interrupted=%d selectedSteps=%lld meanStepUs=%lld\n",
+        "CPU slices=%d probes=%d interrupted=%d selectedSteps=%lld meanStepUs=%lld selectedInputs=%lld meanInputUs=%lld\n",
         measured.stage.c_str(), kernelName(measured.input.mode),
         measured.input.threads, kernelName(measured.step.mode),
         measured.step.threads,
@@ -1167,6 +1190,7 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeDi
         (long long)(n ? timing.firstUs.load()/n : 0),
         (long long)steps, (long long)(steps ? timing.stepUs.load()/steps : 0),
         measured.slices, measured.completed, measured.interrupted, (long long)selected,
-        (long long)(selected ? timing.selectedStepUs.load()/selected : 0));
+        (long long)(selected ? timing.selectedStepUs.load()/selected : 0),
+        (long long)inputs, (long long)(inputs ? timing.selectedInputUs.load()/inputs : 0));
     return env->NewStringUTF((std::string(line) + measured.trials).c_str());
 }

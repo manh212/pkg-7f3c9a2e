@@ -20,6 +20,7 @@ struct Probe {
     Schedule config;
     std::array<int64_t, 3> times{};
     bool valid = true;
+    double maxRelativeError = 0;
 
     int64_t median() const {
         auto sorted = times;
@@ -41,7 +42,8 @@ struct Probe {
     }
 };
 
-inline bool comparable(const std::vector<float>& a, const std::vector<float>& b) {
+inline bool comparable(const std::vector<float>& a, const std::vector<float>& b,
+                       double* maximum = nullptr) {
     if (a.size() != b.size() || a.empty()) return false;
     double error = 0, energy = 0;
     for (size_t i = 0; i < a.size(); ++i) {
@@ -50,7 +52,23 @@ inline bool comparable(const std::vector<float>& a, const std::vector<float>& b)
         error += d * d;
         energy += (double)a[i] * a[i];
     }
-    return error <= 1e-4 * std::max(energy, 1e-12);
+    const double scale = std::max(energy, 1e-12);
+    if (maximum) *maximum = std::max(*maximum, std::sqrt(error / scale));
+    return error <= 1e-4 * scale;
+}
+
+inline std::vector<Probe> validationCandidates(const std::vector<Probe>& screening) {
+    std::vector<Probe> result;
+    if (screening.empty() || !screening.front().valid) return result;
+    result.push_back({screening.front().config});
+    std::vector<Probe> ranked(screening.begin() + 1, screening.end());
+    std::stable_sort(ranked.begin(), ranked.end(), [](const Probe& a, const Probe& b) {
+        return a.median() < b.median();
+    });
+    for (const auto& candidate : ranked) {
+        if (candidate.valid) result.push_back({candidate.config});
+    }
+    return result;
 }
 
 inline size_t fastest(const std::vector<Probe>& choices) {

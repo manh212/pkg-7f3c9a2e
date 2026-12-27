@@ -11,36 +11,70 @@ static inline float dl_scale(const block_q8_0 * b) {
     return (float)value;
 }
 
+static inline int8x16_t dl_lanes(const int8_t * p) {
+#if defined(__ARM_FEATURE_DOTPROD)
+    return vld1q_s8(p);
+#else
+    const uint8x16_t order = {0,1,8,9,2,3,10,11,4,5,12,13,6,7,14,15};
+    return vqtbl1q_s8(vld1q_s8(p), order);
+#endif
+}
+
 __attribute__((target("dotprod")))
 static float dl_dot(const block_q8_0 * x, const block_q8_0 * y, int k) {
     float32x4_t sums[2] = { vdupq_n_f32(0), vdupq_n_f32(0) };
     for (int i = 0; i < k; ++i) {
-        int32x4_t v = vdotq_s32(vdupq_n_s32(0), vld1q_s8(x[i].qs), vld1q_s8(y[i].qs));
-        v = vdotq_s32(v, vld1q_s8(x[i].qs + 16), vld1q_s8(y[i].qs + 16));
+        int32x4_t v = vdotq_s32(vdupq_n_s32(0), dl_lanes(x[i].qs), dl_lanes(y[i].qs));
+        v = vdotq_s32(v, dl_lanes(x[i].qs + 16), dl_lanes(y[i].qs + 16));
         sums[i & 1] = vmlaq_n_f32(sums[i & 1], vcvtq_f32_s32(v), dl_scale(x+i) * dl_scale(y+i));
     }
     return vaddvq_f32(sums[0]) + vaddvq_f32(sums[1]);
 }
 
-static inline int8x16_t dl_pair(const int8_t * a, const int8_t * b) {
-    return vcombine_s8(vld1_s8(a), vld1_s8(b));
+static inline int8x16x2_t dl_groups(const int8_t * p) {
+    int8x16x2_t data = {{vld1q_s8(p), vld1q_s8(p + 16)}};
+#if defined(__ARM_FEATURE_DOTPROD)
+    const uint8x16_t order = {0,1,2,3,16,17,18,19,4,5,6,7,20,21,22,23};
+    const uint8_t delta = 8;
+#else
+    const uint8x16_t order = {0,1,8,9,16,17,24,25,2,3,10,11,18,19,26,27};
+    const uint8_t delta = 4;
+#endif
+    int8x16x2_t groups = {{vqtbl2q_s8(data, order), vqtbl2q_s8(data, vaddq_u8(order, vdupq_n_u8(delta)))}};
+    return groups;
+}
+
+static inline int8x16_t dl_low(int8x16_t x, int8x16_t y) {
+    return vcombine_s8(vget_low_s8(x), vget_low_s8(y));
+}
+
+static inline int8x16_t dl_high(int8x16_t x, int8x16_t y) {
+    return vcombine_s8(vget_high_s8(x), vget_high_s8(y));
+}
+
+static inline float32x4_t dl_sum(const float32x4_t * lanes) {
+    return vaddq_f32(vaddq_f32(lanes[0], lanes[1]), vaddq_f32(lanes[2], lanes[3]));
 }
 
 __attribute__((target("i8mm")))
 static float32x4_t dl_tile(const block_q8_0 * a, const block_q8_0 * b,
                           const block_q8_0 * x, const block_q8_0 * y, int k) {
-    float32x4_t sums = vdupq_n_f32(0);
+    float32x4_t sums[2][4] = {0};
     for (int i = 0; i < k; ++i) {
-        int32x4_t v = vdupq_n_s32(0);
-        for (int j = 0; j < 32; j += 8) {
-            v = vmmlaq_s32(v, dl_pair(a[i].qs+j, b[i].qs+j), dl_pair(x[i].qs+j, y[i].qs+j));
-        }
+        int8x16x2_t wa = dl_groups(a[i].qs), wb = dl_groups(b[i].qs);
+        int8x16x2_t ix = dl_groups(x[i].qs), iy = dl_groups(y[i].qs);
         const float sa = dl_scale(a+i), sb = dl_scale(b+i);
         const float sx = dl_scale(x+i), sy = dl_scale(y+i);
         float32x4_t scales = {sa*sx, sa*sy, sb*sx, sb*sy};
-        sums = vmlaq_f32(sums, vcvtq_f32_s32(v), scales);
+        for (int j = 0; j < 2; ++j) {
+            int32x4_t lo = vmmlaq_s32(vdupq_n_s32(0), dl_low(wa.val[j], wb.val[j]), dl_low(ix.val[j], iy.val[j]));
+            int32x4_t hi = vmmlaq_s32(vdupq_n_s32(0), dl_high(wa.val[j], wb.val[j]), dl_high(ix.val[j], iy.val[j]));
+            float32x4_t * pair = sums[i & 1] + 2*j;
+            pair[0] = vmlaq_f32(pair[0], vcvtq_f32_s32(lo), scales);
+            pair[1] = vmlaq_f32(pair[1], vcvtq_f32_s32(hi), scales);
+        }
     }
-    return sums;
+    return vaddq_f32(dl_sum(sums[0]), dl_sum(sums[1]));
 }
 
 static int dl_mode;
