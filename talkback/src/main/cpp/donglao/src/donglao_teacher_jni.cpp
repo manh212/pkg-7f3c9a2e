@@ -1319,10 +1319,12 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeDi
         dtts::shortLimit, input.tokens, kernelName(longer.selected.mode), longer.selected.threads,
         longer.tokens, (long long)longer.baseline, (long long)longer.cost);
     report += line;
-    report += "\nLive n/pending/reviews/changes (short,long,step)";
+    report += "\nLive n/meanUs/pending/reviews/changes (short,long,step)";
     for (const auto& t : snapshot.tuning) {
         const auto& live = t.live;
-        std::snprintf(line, sizeof(line), " %d/%d/%d/%d", live.observations, live.pending, live.reviews, live.changes);
+        std::snprintf(line, sizeof(line), " %d/%lld/%d/%d/%d", live.observations,
+            (long long)(live.observations ? live.elapsedUs / live.observations : 0),
+            live.pending, live.reviews, live.changes);
         report += line;
     }
     report += "\nCaller CPU input/firstStep/firstDecode capacity/maxKHz (0=unknown)";

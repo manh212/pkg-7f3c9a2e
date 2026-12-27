@@ -89,13 +89,13 @@ inline size_t challenger(const std::vector<Probe>& choices, size_t winner) {
     return best;
 }
 
-
 constexpr int shortLimit = 24;
 constexpr int shortTokens = 16;
 constexpr int longTokens = 40;
 
 struct LatencyWindow {
     int observations = 0, reviews = 0, changes = 0;
+    int64_t elapsedUs = 0;
     int size = 0, slow = 0, cooldown = 0;
     int pending = 0;
     std::array<int, 7> lengths{};
@@ -103,6 +103,7 @@ struct LatencyWindow {
     void observe(int tokens, int64_t elapsed, int referenceTokens, int64_t reference) {
         if (elapsed <= 0 || reference <= 0) return;
         ++observations;
+        elapsedUs += elapsed;
         if (pending || reviews >= 2) return;
         if (cooldown > 0) {
             --cooldown;
@@ -134,12 +135,12 @@ inline std::vector<Probe> shortlist(const std::vector<Probe>& tests, Schedule cu
     auto ranked = validationCandidates(tests);
     if (ranked.empty()) return {};
     std::vector<Probe> choices{ranked.front()};
-    std::array<bool, 3> included{};
+    std::array<int, 3> included{};
     for (size_t i = 1; i < ranked.size(); ++i) {
         const auto config = ranked[i].config;
-        if (!included[config.mode] || config.same(current)) {
+        if (included[config.mode] < 2 || config.same(current)) {
             choices.push_back({config});
-            included[config.mode] = true;
+            ++included[config.mode];
         }
     }
     return choices;
