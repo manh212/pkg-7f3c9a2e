@@ -651,6 +651,7 @@ public class FailoverTextToSpeech {
       (sharedPrefs, key) -> {
         if (PREF_TTS_ENGINE_KEY.equals(key)) {
           preferredTtsEngine = readPreferredEngine(sharedPrefs);
+          prepareDongLao(sharedPrefs);
           updateDefaultEngine();
           updateWarmEngines();
         } else if (PREF_USE_ACCESSIBILITY_STREAM_KEY.equals(key)
@@ -831,6 +832,7 @@ public class FailoverTextToSpeech {
     alwaysInterruptSpeech = prefs.getBoolean(PREF_ALWAYS_INTERRUPT_SPEECH_KEY, true);
     readLanguageSwitches(prefs);
     VoiceProfiles.setActive(VoiceProfiles.readActive(prefs));
+    prepareDongLao(prefs);
     equalizerGains = SpeechEqualizer.inUse(prefs);
     compressorSettings = SpeechCompressor.inUse(prefs);
     prefs.registerOnSharedPreferenceChangeListener(preferenceChangeListener);
@@ -2057,6 +2059,13 @@ public class FailoverTextToSpeech {
         : speechCacheManager;
   }
 
+  private void prepareDongLao(SharedPreferences prefs) {
+    VoiceProfile profile = VoiceProfiles.readActive(prefs);
+    if (InternalDongLaoTts.isEngine(profile == null ? readPreferredEngine(prefs) : profile.engine())) {
+      InternalDongLaoTts.prepare(context);
+    }
+  }
+
   /**
    * Reads the voice profile in use, and moves to its engine and voice if they changed. Changes to
    * its volume, rate and pitch are applied by the speech controller.
@@ -2068,6 +2077,7 @@ public class FailoverTextToSpeech {
         || !profile.id().equals(previous.id()) || !profile.sameVoiceAs(previous);
     if (changed) InternalAiTts.clearReaderCache();
     VoiceProfiles.setActive(profile);
+    prepareDongLao(prefs);
     if (changed && InternalAiTts.isAiEngine(profile == null ? getTargetEngine() : profile.engine())) {
       InternalAiTts.ensureTtsModelDownloading(context);
     }
@@ -4937,3 +4947,4 @@ public class FailoverTextToSpeech {
       Locale locale, CharSequence text, int queueMode, Bundle bundle, String utteranceId) {}
 
 }
+

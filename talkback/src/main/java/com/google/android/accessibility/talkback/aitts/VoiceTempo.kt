@@ -7,11 +7,11 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-internal class VoiceTempo(speed: Float, pitch: Float) {
+internal class VoiceTempo @JvmOverloads constructor(speed: Float, pitch: Float, sampleRate: Int = AiTtsSynthesizer.SAMPLE_RATE) {
   private val sonic = if (speed == 1f && pitch == 1f) null else SonicAudioProcessor().apply {
     setSpeed(speed)
     setPitch(pitch)
-    configure(AudioProcessor.AudioFormat(AiTtsSynthesizer.SAMPLE_RATE, 1, C.ENCODING_PCM_16BIT))
+    configure(AudioProcessor.AudioFormat(sampleRate, 1, C.ENCODING_PCM_16BIT))
     flush(AudioProcessor.StreamMetadata.DEFAULT)
   }.takeIf { it.isActive }
 

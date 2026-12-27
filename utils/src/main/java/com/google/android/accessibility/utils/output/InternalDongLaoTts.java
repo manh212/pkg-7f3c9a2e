@@ -22,6 +22,7 @@ public final class InternalDongLaoTts {
     String label(Context context, String id);
     boolean speak(Context context, String text, String voice, float rate, float pitch,
         float volume, int stream, Runnable started, BiConsumer<Boolean, Integer> completed);
+    default void prepare(Context context) {}
     void stop();
   }
 
@@ -44,6 +45,10 @@ public final class InternalDongLaoTts {
     Provider p = provider;
     return p != null && p.allowed(c) && p.speak(c, text, voice, rate, pitch, volume,
         stream, started, completed);
+  }
+  public static void prepare(Context c) {
+    Provider p = provider;
+    if (p != null && p.allowed(c)) p.prepare(c);
   }
   public static void stop() {
     Provider p = provider;
@@ -74,4 +79,5 @@ public final class InternalDongLaoTts {
         profile.volume(), profile.rate(), profile.pitch(), profile.phrases());
   }
 }
+
 
