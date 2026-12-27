@@ -67,4 +67,92 @@ class DongLaoTtsBetaTest {
     assertNotNull(cache.get("bich-tinh", "Quay lại."))
     assertFalse(DongLaoAudioCache.isCacheableText("a".repeat(121)))
   }
+
+  @Test
+  fun interruptionsReuseHealthyTracksAndRealFailuresDiscardThem() {
+    assertFalse(DongLaoTtsBeta.discardTrack(true, true, false))
+    assertFalse(DongLaoTtsBeta.discardTrack(false, false, false))
+    assertTrue(DongLaoTtsBeta.discardTrack(true, true, true))
+    assertTrue(DongLaoTtsBeta.discardTrack(false, true, false))
+    assertEquals(48000, DongLaoTtsBeta.preferredRate("48000"))
+    assertEquals(24000, DongLaoTtsBeta.preferredRate("44100"))
+    assertEquals(24000, DongLaoTtsBeta.preferredRate(null))
+  }
+
+  @Test
+  fun streamedAudioMatchesWholeSignalAtEveryBoundary() {
+    val input = ShortArray(8501) { ((it * 2347) % 65536 - 32768).toShort() }
+    for (rate in listOf(24000, 48000)) {
+      val whole = DongLaoPcmOutput(rate).process(input, true)
+      val converter = DongLaoPcmOutput(rate)
+      var actual = shortArrayOf()
+      var offset = 0
+      for (end in listOf(1, 2, 15, 16, 17, 120, 1560, 3480, 5400, 8499, 8501)) {
+        actual += converter.process(input.copyOfRange(offset, end), false)
+        offset = end
+      }
+      actual += converter.process(shortArrayOf(), true)
+      assertEquals(input.size * (rate / 24000), actual.size)
+      assertArrayEquals(whole, actual)
+      assertTrue(actual.all { kotlin.math.abs(it.toInt()) <= 32400 })
+      assertTrue(converter.peaksLimited > 0)
+    }
+  }
+
+  @Test
+  fun firstBurstPlaysWithoutWaitingForAnotherDecoderFrame() {
+    val input = ShortArray(1560) { 14000 }
+    for (rate in listOf(24000, 48000)) {
+      val output = DongLaoPcmOutput(rate)
+      val first = output.process(input, false)
+      assertTrue(first.size >= rate * 64 / 1000)
+      assertEquals(0, first.first().toInt())
+      assertEquals(14000, first[rate / 200].toInt())
+      assertTrue(first.drop(rate / 100).all { it.toInt() == 14000 })
+      assertTrue(input.all { it.toInt() == 14000 })
+      assertEquals(0L, output.peaksLimited)
+    }
+  }
+
+  @Test
+  fun upsamplingPreservesSpeechBandPitchAndLevel() {
+    for (frequency in listOf(200, 1000, 4000, 8000, 9500)) {
+      val step = 2 * Math.PI * frequency / 48000.0
+      val signal = ShortArray(4800) { Math.round(16000 * Math.sin(2 * it * step)).toShort() }
+      val output = DongLaoPcmOutput(48000).process(signal, true)
+      assertEquals(9600, output.size)
+      var squaredError = 0.0
+      for (i in 480 until 9120) {
+        val delta = output[i] - 16000 * Math.sin(i * step)
+        squaredError += delta * delta
+      }
+      assertTrue("frequency=$frequency", Math.sqrt(squaredError / 8640) < 25.0)
+    }
+  }
+
+  @Test
+  fun shortTailAndSilenceNeverLeakIntoNextUtterance() {
+    for (n in 0..33) {
+      val stream = DongLaoPcmOutput(48000)
+      val head = stream.process(ShortArray(n) { Short.MAX_VALUE }, false)
+      val tail = stream.process(shortArrayOf(), true)
+      assertEquals(2 * n, head.size + tail.size)
+      assertEquals(n.toLong(), stream.inputAtRail)
+      assertArrayEquals(ShortArray(128), DongLaoPcmOutput(48000).process(ShortArray(64), true))
+    }
+  }
+
+  @Test
+  fun diagnosticsSeparateCacheHitsAndFreshSynthesis() {
+    val stats = DongLaoPlaybackStats()
+    stats.track(48000, 1, false)
+    stats.track(48000, 1, true)
+    stats.start("GGUF", true, 5, 3808)
+    stats.start("GGUF", false, 134, 3088)
+    stats.finish(true, false, 2)
+    val report = stats.snapshot()
+    assertTrue(report.contains("created=1 reused=1 interrupted=1 failures=0 underrunDelta=2"))
+    assertTrue(report.contains("synthesized: n=1 p50=134"))
+    assertTrue(report.contains("cache: n=1 p50=5"))
+  }
 }

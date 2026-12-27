@@ -260,6 +260,12 @@ object DiagnosticsExport {
       .append(com.google.android.accessibility.talkback.taskassistant.AssistantSpeechInput.diagnostics()).append('\n')
       .append(com.google.android.accessibility.talkback.taskassistant.AssistantWakeService.diagnostics(appContext))
     audioSnapshot(appContext, out)
+    if (com.google.android.accessibility.utils.output.InternalDongLaoTts.allowed(appContext)) {
+      out.append("== DongLao-TTS ==\n")
+      out.append(com.google.android.accessibility.talkback.aitts.DongLaoTeacherPack.installedDescription(appContext))
+        .append('\n')
+      out.append(com.google.android.accessibility.talkback.aitts.DongLaoTtsBeta.playbackDiagnostics())
+    }
     aiVoiceSnapshot(appContext, out)
     out.append("== Last crash ==\n")
     out.append(CrashLog.read(appContext) ?: "None recorded in the last 7 days.")

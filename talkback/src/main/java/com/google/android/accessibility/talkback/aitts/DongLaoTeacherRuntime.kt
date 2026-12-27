@@ -327,6 +327,8 @@ class DongLaoTeacherRuntime(private val directory: File, private val maxThreads:
     return checkNotNull(backbone).run(feeds)
   }
 
+  fun backendName(): String = if (ggufRuntime != null) "GGUF" else "ONNX"
+
   fun synthesize(text: String, voice: String, check: BooleanSupplier, audio: Consumer<ShortArray>) =
     synthesizeInternal(text, voice, check, audio, false)
 
@@ -362,7 +364,6 @@ class DongLaoTeacherRuntime(private val directory: File, private val maxThreads:
     var nullPast: OrtSession.Result? = null
     var nullPastOwned = false
     var decoderPast: OrtSession.Result? = null
-    var first = true
     var tail = ShortArray(0)
     var remaining = -1
     var generated = 0
@@ -388,10 +389,8 @@ class DongLaoTeacherRuntime(private val directory: File, private val maxThreads:
         val wave = read(next[0] as OnnxTensor)
         require(wave.size == count * 1920 && wave.all { it.isFinite() })
         val samples = ShortArray(wave.size) { i ->
-          val fade = if (first && i < 480) i / 480f else 1f
-          (wave[i].coerceIn(-1f, 1f) * 32767f * fade).toInt().toShort()
+          (wave[i].coerceIn(-1f, 1f) * 32767f).toInt().toShort()
         }
-        first = false
         val combined = tail + samples
         val emitCount = (combined.size - HOLDBACK_SAMPLES).coerceAtLeast(0)
         tail = combined.copyOfRange(emitCount, combined.size)
@@ -451,7 +450,12 @@ class DongLaoTeacherRuntime(private val directory: File, private val maxThreads:
               if (remaining == 0 && !warming) break
               pending.add(x)
               generated++
-              if (pending.size >= (if (generated <= 2) 1 else 4)) emit()
+              val batch = when {
+                generated <= 4 -> 1
+                generated <= 8 -> 2
+                else -> 4
+              }
+              if (pending.size >= batch) emit()
             }
           }
         }

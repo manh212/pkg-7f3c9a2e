@@ -590,11 +590,10 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeSy
         std::atomic<bool> cancelled{false};
         bool input_done = false;
         bool output_done = false;
-        bool decode_error = false;
+        std::atomic<bool> decode_error{false};
 
         dec.reset();
         std::thread dec_th([&]() {
-            bool first = true;
             std::vector<int16_t> tail;
             try {
                 while (true) {
@@ -619,11 +618,9 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeSy
                     combined.reserve(tail.size() + wave.size());
                     combined.insert(combined.end(), tail.begin(), tail.end());
                     for (size_t i = 0; i < wave.size(); i++) {
-                        float fade = (first && i < 480) ? (float)i / 480.0f : 1.0f;
-                        float s = std::max(-1.0f, std::min(1.0f, wave[i])) * 32767.0f * fade;
+                        float s = std::max(-1.0f, std::min(1.0f, wave[i])) * 32767.0f;
                         combined.push_back((int16_t)(int)s);
                     }
-                    first = false;
                     size_t emit_count = (combined.size() > (size_t)holdback) ? (combined.size() - (size_t)holdback) : 0;
                     tail.assign(combined.begin() + emit_count, combined.end());
                     if (emit_count > 0) {
@@ -648,9 +645,26 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeSy
             {
                 std::lock_guard<std::mutex> lk(qmu);
                 output_done = true;
+                cv_in_p.notify_one();
                 cv_out.notify_one();
             }
         });
+
+        struct DecoderGuard {
+            std::thread& worker;
+            std::atomic<bool>& cancelled;
+            std::mutex& mutex;
+            std::condition_variable& wake;
+            ~DecoderGuard() {
+                if (!worker.joinable()) return;
+                {
+                    std::lock_guard<std::mutex> lk(mutex);
+                    cancelled.store(true);
+                }
+                wake.notify_one();
+                worker.join();
+            }
+        } guard{dec_th, cancelled, qmu, cv_in_c};
 
         auto drain_audio = [&](bool wait_all) -> bool {
             while (true) {
@@ -688,7 +702,6 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeSy
         };
 
         auto push_dec = [&](std::vector<float>&& chunk) -> bool {
-            if (!drain_audio(false)) return false;
             std::unique_lock<std::mutex> lk(qmu);
             cv_in_p.wait(lk, [&]() { return in_q.size() < 2 || cancelled.load() || decode_error; });
             if (cancelled.load() || decode_error) return false;
@@ -711,9 +724,6 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeSy
         eng.run_branch_z(0, eng.cached_voice_len, toks.data(), nt, eng.bos_lat_vec.data(), zc, true);
         int pos_c = eng.cached_voice_len + nt + 1;
         if (!check_active()) {
-            cancelled.store(true);
-            cv_in_c.notify_one();
-            dec_th.join();
             return 1;
         }
         eng.run_branch_z(1, 1, nullptr, 0, eng.bos_lat_vec.data(), zn, false);
@@ -722,9 +732,6 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeSy
         auto noise0 = next_noise();
         eng.run_guided_head(zc.data(), zn.data(), noise0.data(), cur_lat.data(), &eos);
         if (!finite_vec(cur_lat.data(), 64) || !std::isfinite(eos)) {
-            cancelled.store(true);
-            cv_in_c.notify_one();
-            dec_th.join();
             return -1;
         }
 
@@ -735,9 +742,6 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeSy
         if (remaining != 0) {
             generated = 1;
             if (!push_dec(std::vector<float>(cur_lat))) {
-                cancelled.store(true);
-                cv_in_c.notify_one();
-                dec_th.join();
                 return decode_error ? -1 : 1;
             }
         }
@@ -755,17 +759,18 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeSy
                 cancelled.store(true);
                 break;
             }
+            if (!drain_audio(false) || decode_error) break;
             pos_c++;
             pos_n++;
             if (eos > eosThreshold && remaining < 0) remaining = (int)eosCountdown;
             if (remaining > 0) remaining--;
             if (remaining == 0) break;
             generated++;
-            if (generated <= 2) {
+            if (generated <= 4) {
                 if (!push_dec(std::vector<float>(cur_lat))) break;
             } else {
                 pending.insert(pending.end(), cur_lat.begin(), cur_lat.end());
-                if (pending.size() >= 4 * 64) {
+                if (pending.size() >= (generated <= 8 ? 2u : 4u) * 64) {
                     if (!push_dec(std::move(pending))) break;
                     pending.clear();
                 }
