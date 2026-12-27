@@ -218,7 +218,11 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
     return runtime;
   }
 
-  @Override public synchronized void prepare(Context context) {
+  @Override public void prepare(Context context) {
+    prepare(context, false);
+  }
+
+  private synchronized void prepare(Context context, boolean idle) {
     if (current != null || !allowed(context) || !DongLaoTeacherPack.isInstalled(context)) return;
     Context app = context.getApplicationContext();
     String voice = InternalDongLaoTts.selectedVoice(app);
@@ -235,8 +239,14 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
         try {
           if (current == null && idleEpoch == epoch && allowed(app)
               && voice.equals(InternalDongLaoTts.selectedVoice(app))) {
-            loadRuntime(app, voice).warmUp(voice,
-                () -> current == null && idleEpoch == epoch && allowed(app));
+            DongLaoTeacherRuntime model = loadRuntime(app, voice);
+            model.warmUp(voice, () -> current == null && idleEpoch == epoch && allowed(app));
+            if (idle) {
+              model.tuneIfIdle(() -> current == null && idleEpoch == epoch && pending == null
+                  && !LatencyExperiments.preparationInputIsActive(120) && allowed(app));
+            } else if (current == null && idleEpoch == epoch) {
+              schedulePrepare(app);
+            }
           }
         } catch (InterruptedException ignored) {
           Thread.interrupted();
@@ -260,7 +270,7 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
 
   private synchronized void schedulePrepare(Context context) {
     if (delayedPrepare != null) main.removeCallbacks(delayedPrepare);
-    delayedPrepare = () -> prepare(context);
+    delayedPrepare = () -> prepare(context, true);
     main.postDelayed(delayedPrepare, 2000);
   }
 
@@ -700,6 +710,10 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
             long elapsed = SystemClock.elapsedRealtime() - requestedAt;
             stats.start(model.backendName(), cached != null, elapsed, written[0]);
             if (predicted != null) stats.usedPrediction(elapsed);
+            if (cached == null) {
+              stats.fresh(DongLaoVoices.custom(voice),
+                  chunk.codePointCount(0, chunk.length()), rate, elapsed);
+            }
             main.post(() -> {
               if (active()) {
                 status("Offline playback started");

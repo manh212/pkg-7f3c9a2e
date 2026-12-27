@@ -81,14 +81,13 @@ int donglao_arm_mode(void) {
     return dl_mode;
 }
 
-static bool dl_matmul(const struct ggml_compute_params * params, struct ggml_tensor * dst) {
+static bool dl_matmul(const struct ggml_compute_params * params, struct ggml_tensor * dst, int mode) {
     const struct ggml_tensor * w = dst->src[0], * x = dst->src[1];
     if (params->use_ref || w->type != GGML_TYPE_Q8_0 || x->type != GGML_TYPE_F32 ||
         dst->type != GGML_TYPE_F32 || !ggml_is_matrix(w) || !ggml_is_matrix(x) ||
         !ggml_is_contiguous(w) || !ggml_is_contiguous(dst) ||
         w->ne[0] % 64 || w->ne[1] % 2 || w->ne[0] > 8192) return false;
-    int mode = donglao_arm_mode();
-    if (!mode) return false;
+    if (mode < 1 || mode > donglao_arm_mode()) return false;
     const int k = (int)(w->ne[0] / QK8_0);
     const int64_t m = w->ne[1], n = x->ne[1];
     const block_q8_0 * weights = w->data, * input = params->wdata;

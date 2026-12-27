@@ -1,0 +1,61 @@
+#pragma once
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <vector>
+
+namespace dtts {
+
+struct Schedule {
+    int mode = 0;
+    int threads = 1;
+
+    bool same(Schedule other) const {
+        return mode == other.mode && threads == other.threads;
+    }
+};
+
+struct Probe {
+    Schedule config;
+    std::array<int64_t, 3> times{};
+    bool valid = true;
+
+    int64_t median() const {
+        auto sorted = times;
+        std::sort(sorted.begin(), sorted.end());
+        return sorted[1];
+    }
+
+    int64_t worst() const {
+        return *std::max_element(times.begin(), times.end());
+    }
+
+    bool improves(const Probe& base) const {
+        return valid && base.valid && median() > 0 &&
+            median() * 100 <= base.median() * 90 && worst() * 100 <= base.worst() * 110;
+    }
+};
+
+inline bool comparable(const std::vector<float>& a, const std::vector<float>& b) {
+    if (a.size() != b.size() || a.empty()) return false;
+    double error = 0, energy = 0;
+    for (size_t i = 0; i < a.size(); ++i) {
+        if (!std::isfinite(a[i]) || !std::isfinite(b[i])) return false;
+        double d = (double)a[i] - b[i];
+        error += d * d;
+        energy += (double)a[i] * a[i];
+    }
+    return error <= 1e-4 * std::max(energy, 1e-12);
+}
+
+inline size_t fastest(const std::vector<Probe>& choices) {
+    size_t best = 0;
+    for (size_t i = 1; i < choices.size(); ++i) {
+        if (choices[i].improves(choices.front()) && choices[i].median() < choices[best].median())
+            best = i;
+    }
+    return best;
+}
+
+}

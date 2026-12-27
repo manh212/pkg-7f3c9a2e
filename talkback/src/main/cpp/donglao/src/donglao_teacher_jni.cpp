@@ -1,4 +1,9 @@
 #include "dtts.h"
+#include "donglao_tuning.h"
+#ifdef DONG_LAO_ARM_Q8
+extern "C" int donglao_arm_mode(void);
+extern "C" void donglao_select_mode(ggml_threadpool_t, int);
+#endif
 #include <jni.h>
 #include <algorithm>
 #include <array>
@@ -226,8 +231,11 @@ struct TeacherEngine {
         if (pool) ggml_threadpool_free(pool);
     }
 
-    void set_threads(int n) {
-        ggml_backend_cpu_set_n_threads(backend, std::max(1, n));
+    void configure(dtts::Schedule config) {
+#ifdef DONG_LAO_ARM_Q8
+        donglao_select_mode(pool, config.mode);
+#endif
+        ggml_backend_cpu_set_n_threads(backend, config.threads);
     }
 
     static void fill_causal_mask(ggml_tensor* t_mask, int pos0, int T, int n_kv) {
@@ -362,8 +370,8 @@ struct TeacherEngine {
         }
     }
 
-    void run_branch_z(int br, int pos0, const int32_t* tokens, int nt, const float* latent, std::vector<float>& z_out, bool is_prefill) {
-        const int d = hp.d_model, H = hp.n_heads, D = hp.head_dim, L = hp.n_layers, ld = hp.latent_dim;
+    void run_branch_z(int br, int pos0, const int32_t* tokens, int nt, const float* latent, std::vector<float>& z_out, bool is_prefill, int layersToRun = 24) {
+        const int d = hp.d_model, H = hp.n_heads, D = hp.head_dim, L = std::min((int)hp.n_layers, layersToRun), ld = hp.latent_dim;
         const int T = nt + 1;
         const int n_kv = pos0 + T;
 
@@ -555,76 +563,25 @@ struct Timing {
 
 Timing timing;
 
-struct ThreadChoice {
-    int samples = 0;
-    int winner = 2;
-    int64_t costs[2][7]{};
+using dtts::Probe;
+using dtts::Schedule;
 
-    int select() const {
-        if (samples >= 14) return winner;
-        return ((samples ^ (samples >> 1)) & 1) ? 1 : 2;
-    }
+const char* kernelName(int mode) {
+    return mode == 2 ? "I8MM" : mode == 1 ? "DotProd" : "GGML";
+}
 
-    void record(int workers, int64_t us) {
-        if (samples >= 14) return;
-        costs[workers-1][samples/2] = us;
-        if (++samples == 14) {
-            for (auto& row : costs) std::sort(row, row + 7);
-            winner = costs[1][3] * 105 < costs[0][3] * 100 ? 2 : 1;
-        }
-    }
+struct Profile {
+    Schedule input;
+    Schedule step;
+    int cores = 0;
+    int tested = 0;
+    int64_t inputBase = 0, inputSelected = 0, stepBase = 0, stepSelected = 0;
+    bool done = false;
+    std::string trials;
 };
 
-class AudioSink {
-    JNIEnv* owner;
-    JavaVM* vm = nullptr;
-    jobject callback = nullptr;
-    jmethodID method;
-    jthrowable failure = nullptr;
-    JNIEnv* worker = nullptr;
-public:
-    AudioSink(JNIEnv* env, jobject target, jmethodID onAudio) : owner(env), method(onAudio) {
-        if (env->GetJavaVM(&vm) == JNI_OK) callback = env->NewGlobalRef(target);
-    }
-
-    bool valid() const { return callback != nullptr; }
-
-    bool attach() {
-#ifdef __ANDROID__
-        return vm->AttachCurrentThread(&worker, nullptr) == JNI_OK;
-#else
-        return vm->AttachCurrentThread(reinterpret_cast<void**>(&worker), nullptr) == JNI_OK;
-#endif
-    }
-
-    bool write(const std::vector<int16_t>& pcm) {
-        jshortArray block = worker->NewShortArray((jsize)pcm.size());
-        if (block) {
-            worker->SetShortArrayRegion(block, 0, (jsize)pcm.size(), pcm.data());
-            if (!worker->ExceptionCheck()) worker->CallVoidMethod(callback, method, block);
-            worker->DeleteLocalRef(block);
-        }
-        if (!worker->ExceptionCheck()) return block != nullptr;
-        jthrowable cause = worker->ExceptionOccurred();
-        worker->ExceptionClear();
-        failure = (jthrowable)worker->NewGlobalRef(cause);
-        worker->DeleteLocalRef(cause);
-        if (worker->ExceptionCheck()) worker->ExceptionClear();
-        return false;
-    }
-
-    void detach() {
-        if (worker) vm->DetachCurrentThread();
-    }
-
-    ~AudioSink() {
-        if (failure) {
-            if (!owner->ExceptionCheck()) owner->Throw(failure);
-            owner->DeleteGlobalRef(failure);
-        }
-        if (callback) owner->DeleteGlobalRef(callback);
-    }
-};
+std::mutex profileLock;
+Profile measured;
 
 struct TeacherHandle {
     std::unique_ptr<dtts::Weights> weights;
@@ -632,11 +589,112 @@ struct TeacherHandle {
     std::unique_ptr<dtts::Decoder> decoder;
     std::mutex mu;
     std::string cached_voice_id;
-    int pre_threads = 2;
-    bool tune = false;
-    ThreadChoice steps;
+    Profile profile;
     std::vector<float> neutral;
 };
+
+template <class Run>
+void measure(std::vector<Probe>& group, Run run) {
+    std::vector<float> reference;
+    run(group[0].config, reference);
+    std::vector<float> actual;
+    for (int round = 0; round < 3; ++round) {
+        for (size_t i = 0; i < group.size(); ++i) {
+            size_t index = round == 1 ? group.size() - 1 - i : (i + round) % group.size();
+            auto& test = group[index];
+            if (!test.valid) continue;
+            const auto start = Timer::now();
+            run(test.config, actual);
+            test.times[round] = microsSince(start);
+            test.valid = dtts::comparable(reference, actual);
+        }
+    }
+    if (!group.front().valid) throw std::runtime_error("Unstable reference");
+}
+
+void describe(Profile& profile, const std::vector<Probe>& tests) {
+    for (const auto& test : tests) {
+        profile.trials += " ";
+        profile.trials += kernelName(test.config.mode);
+        profile.trials += "/" + std::to_string(test.config.threads) + "=";
+        profile.trials += test.valid ? std::to_string(test.median()) : "rejected";
+    }
+}
+
+void calibrate(TeacherHandle& h, const std::vector<int32_t>& tokens,
+               JNIEnv* env, jobject callback, jmethodID active) {
+    auto& eng = *h.engine;
+    const auto started = Timer::now();
+    auto check = [&] {
+        if (env->ExceptionCheck() || env->CallBooleanMethod(callback, active) != JNI_TRUE ||
+            env->ExceptionCheck() || microsSince(started) > 6000000) throw SynthesisCancelled{};
+    };
+    GraphCancellation cancel(eng.backend, env, callback, active);
+    int hardware = 0;
+#ifdef DONG_LAO_ARM_Q8
+    if (eng.pool) hardware = donglao_arm_mode();
+#endif
+    Profile result = h.profile;
+    const Schedule baseline{0, std::min(2, result.cores)};
+    const int pos = eng.cached_voice_len;
+    const int nt = (int)tokens.size();
+    auto input = [&](Schedule config, std::vector<float>& out, int layers) {
+        check();
+        eng.configure(config);
+        eng.run_branch_z(0, pos, tokens.data(), nt, eng.bos_lat_vec.data(), out, true, layers);
+    };
+    std::vector<Probe> group{{baseline}};
+    for (int mode = 0; mode <= hardware; ++mode) {
+        for (int threads = 1; threads <= std::min(4, result.cores); ++threads) {
+            Schedule config{mode, threads};
+            if (!baseline.same(config)) group.push_back({config});
+        }
+    }
+    measure(group, [&](Schedule config, std::vector<float>& out) { input(config, out, 4); });
+    result.tested = (int)group.size();
+    result.trials = "Input screen (4 layers, us):";
+    describe(result, group);
+    const size_t selected = dtts::fastest(group);
+    std::vector<Probe> finalists{{baseline}};
+    if (selected) finalists.push_back({group[selected].config});
+    measure(finalists, [&](Schedule config, std::vector<float>& out) { input(config, out, eng.hp.n_layers); });
+    const auto& winner = finalists[dtts::fastest(finalists)];
+    result.input = winner.config;
+    result.inputBase = finalists[0].median();
+    result.inputSelected = winner.median();
+    result.trials += "\nInput validation (all layers, us):";
+    describe(result, finalists);
+
+    std::vector<float> context;
+    input(result.input, context, eng.hp.n_layers);
+    std::array<float, 64> latent{}, noise{};
+    for (int i = 0; i < 64; ++i) {
+        latent[i] = (float)((i * 37) % 43 - 21) / 32;
+        noise[i] = (float)((i * 17) % 53 - 26) / 32;
+    }
+    std::vector<Probe> steps;
+    for (int mode = 0; mode <= hardware; ++mode) {
+        for (int threads = 1; threads <= (result.cores >= 3 ? 2 : 1); ++threads)
+            steps.push_back({Schedule{mode, threads}});
+    }
+    measure(steps, [&](Schedule config, std::vector<float>& out) {
+        check();
+        eng.configure(config);
+        out.resize(65);
+        eng.run_batched_cfg_step(pos + nt + 1, 2, latent.data(), noise.data(), out.data(), &out[64]);
+    });
+    const auto& step = steps[dtts::fastest(steps)];
+    result.step = step.config;
+    result.stepBase = steps[0].median();
+    result.stepSelected = step.median();
+    result.trials += "\nStep validation (us):";
+    describe(result, steps);
+    check();
+    result.done = true;
+    h.profile = result;
+    std::lock_guard<std::mutex> lock(profileLock);
+    measured = result;
+}
 
 bool finite_vec(const float* p, size_t n) {
     for (size_t i = 0; i < n; i++) {
@@ -659,15 +717,18 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeCr
     try {
         auto h = std::make_unique<TeacherHandle>();
         int mt = std::max(1, std::min(8, (int)maxThreads));
-        h->pre_threads = std::min(mt, 2);
-        h->tune = mt >= 3;
-        timing.pre = h->pre_threads;
+        h->profile.cores = mt;
+        h->profile.input.threads = std::min(mt, 2);
+        {
+            std::lock_guard<std::mutex> lock(profileLock);
+            if (measured.done && measured.cores == mt) h->profile = measured;
+        }
         const int dec_threads = 1;
         h->weights = std::make_unique<dtts::Weights>(path_str, true);
         if (h->weights->hp().n_layers != 24 || h->weights->hp().latent_dim != 64) {
             return 0;
         }
-        h->engine = std::make_unique<TeacherEngine>(*h->weights, h->pre_threads);
+        h->engine = std::make_unique<TeacherEngine>(*h->weights, std::min(4, mt));
         h->decoder = std::make_unique<dtts::Decoder>(*h->weights, dec_threads);
         return reinterpret_cast<jlong>(h.release());
     } catch (...) {
@@ -730,8 +791,13 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeSy
         int limit_frames = std::min((int)maxFrames, max_allowed);
         int holdback = std::max(0, (int)holdbackSamples);
 
+        std::atomic<bool> cancelled{false};
         GraphCancellation cancellation(eng.backend, env, callback, isActiveMid);
-        eng.set_threads(h->pre_threads);
+        eng.configure(h->profile.input);
+        if (!trial) {
+            timing.pre = h->profile.input.threads;
+            timing.step = h->profile.step.threads;
+        }
         if (h->cached_voice_id != voice_id || eng.cached_voice_len != 1 + voiceFrames || !eng.cached_null0) {
             h->cached_voice_id.clear();
             eng.cached_voice_len = 0;
@@ -740,14 +806,14 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeSy
         }
         if (!check_active()) return 1;
 
-        AudioSink sink(env, callback, onAudioMid);
-        if (!sink.valid()) return -1;
         const auto started = Timer::now();
-        std::atomic<int64_t> inputUs{0};
+        int64_t inputUs = 0;
         std::mutex qmu;
-        std::condition_variable cv_in_p, cv_in_c;
+        std::condition_variable cv_in_p, cv_in_c, cv_out;
+        std::deque<std::vector<int16_t>> out_q;
+        bool output_done = false;
+        bool first = true;
         std::deque<std::vector<float>> in_q;
-        std::atomic<bool> cancelled{false};
         bool input_done = false;
         std::atomic<bool> decode_error{false};
 
@@ -756,9 +822,7 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeSy
             std::vector<int16_t> tail;
             std::vector<float> wave;
             std::vector<int16_t> combined;
-            bool first = true;
             try {
-                if (!sink.attach()) throw std::runtime_error("Cannot attach PCM worker");
                 while (true) {
                     std::vector<float> chunk;
                     {
@@ -772,7 +836,7 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeSy
                     }
                     int nf = (int)chunk.size() / 64;
                     wave.resize((size_t)nf * 1920);
-                    dec.decode(chunk.data(), nf, wave.data());
+                    if (!dec.decode(chunk.data(), nf, wave.data(), &cancelled)) break;
                     if (!finite_vec(wave.data(), wave.size())) {
                         decode_error = true;
                         break;
@@ -789,17 +853,9 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeSy
                     if (emit_count > 0) {
                         combined.resize(emit_count);
                         if (cancelled.load()) break;
-                        const auto elapsed = microsSince(started);
-                        if (!sink.write(combined)) {
-                            cancelled.store(true);
-                            break;
-                        }
-                        if (first && !trial && limit_frames > 2) {
-                            timing.inputUs += inputUs.load();
-                            timing.firstUs += elapsed;
-                            ++timing.firstCount;
-                        }
-                        first = false;
+                        std::lock_guard<std::mutex> lk(qmu);
+                        out_q.push_back(std::move(combined));
+                        cv_out.notify_one();
                     }
                 }
                 if (!cancelled.load() && !decode_error && !tail.empty()) {
@@ -807,22 +863,25 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeSy
                     for (size_t i = 0; i < n; i++) {
                         tail[i] = (int16_t)(int)(tail[i] * ((float)(n - i) - 1.0f) / (float)n);
                     }
-                    if (!sink.write(tail)) cancelled.store(true);
+                    std::lock_guard<std::mutex> lk(qmu);
+                    out_q.push_back(std::move(tail));
+                    cv_out.notify_one();
                 }
             } catch (...) {
                 decode_error = true;
             }
-            sink.detach();
             std::lock_guard<std::mutex> lk(qmu);
+            output_done = true;
+            cv_out.notify_one();
             cv_in_p.notify_one();
         });
 
-        struct DecoderGuard {
+        struct WorkerGuard {
             std::thread& worker;
             std::atomic<bool>& cancelled;
             std::mutex& mutex;
             std::condition_variable& wake;
-            ~DecoderGuard() {
+            ~WorkerGuard() {
                 if (!worker.joinable()) return;
                 {
                     std::lock_guard<std::mutex> lk(mutex);
@@ -833,9 +892,53 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeSy
             }
         } guard{dec_th, cancelled, qmu, cv_in_c};
 
+        auto drain_audio = [&]() -> bool {
+            while (true) {
+                std::vector<int16_t> pcm;
+                {
+                    std::unique_lock<std::mutex> lk(qmu);
+                    if (!cv_out.wait_for(lk, std::chrono::milliseconds(3),
+                            [&]() { return !out_q.empty() || output_done || cancelled.load(); })) {
+                        lk.unlock();
+                        if (!check_active()) { cancelled.store(true); return false; }
+                        continue;
+                    }
+                    if (cancelled.load() || out_q.empty()) break;
+                    pcm = std::move(out_q.front());
+                    out_q.pop_front();
+                    cv_in_p.notify_one();
+                }
+                if (!check_active()) {
+                    cancelled.store(true);
+                    return false;
+                }
+                jshortArray arr = env->NewShortArray((jsize)pcm.size());
+                if (!arr) {
+                    cancelled.store(true);
+                    return false;
+                }
+                env->SetShortArrayRegion(arr, 0, (jsize)pcm.size(), pcm.data());
+                if (first && !trial && limit_frames > 2) {
+                    timing.inputUs += inputUs;
+                    timing.firstUs += microsSince(started);
+                    ++timing.firstCount;
+                }
+                first = false;
+                if (!env->ExceptionCheck()) env->CallVoidMethod(callback, onAudioMid, arr);
+                env->DeleteLocalRef(arr);
+                if (env->ExceptionCheck()) {
+                    cancelled.store(true);
+                    return false;
+                }
+            }
+            return true;
+        };
+
         auto push_dec = [&](std::vector<float>&& chunk) -> bool {
             std::unique_lock<std::mutex> lk(qmu);
-            cv_in_p.wait(lk, [&]() { return in_q.size() < 2 || cancelled.load() || decode_error; });
+            while ((in_q.size() >= 2 || out_q.size() >= 3) && !cancelled.load() && !decode_error) {
+                cv_in_p.wait_for(lk, std::chrono::milliseconds(3));
+            }
             if (cancelled.load() || decode_error) return false;
             in_q.push_back(std::move(chunk));
             cv_in_c.notify_one();
@@ -882,63 +985,68 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeSy
             }
         }
 
-        int activeThreads = h->pre_threads;
-        for (int step = 1; step < limit_frames && remaining != 0; step++) {
-            if (!check_active()) {
+        if (generated == 0) return -1;
+        ggml_backend_cpu_set_abort_callback(eng.backend, [](void* data) {
+            return static_cast<std::atomic<bool>*>(data)->load(std::memory_order_relaxed);
+        }, &cancelled);
+        std::thread producer([&] {
+            try {
+                eng.configure(h->profile.step);
+                for (int step = 1; step < limit_frames && remaining != 0; step++) {
+                    if (decode_error || cancelled.load()) break;
+                    auto nvec = next_noise();
+                    const auto stepStart = Timer::now();
+                    eng.run_batched_cfg_step(pos_c, pos_n, cur_lat.data(), nvec.data(), cur_lat.data(), &eos);
+                    if (!finite_vec(cur_lat.data(), 64) || !std::isfinite(eos)) {
+                        decode_error = true;
+                        cancelled.store(true);
+                        break;
+                    }
+                    if (decode_error || cancelled.load()) break;
+                    const auto cost = microsSince(stepStart);
+                    if (!trial && limit_frames > 2) {
+                        timing.stepUs += cost;
+                        ++timing.steps;
+                    }
+                    pos_c++;
+                    pos_n++;
+                    if (eos > eosThreshold && remaining < 0) remaining = (int)eosCountdown;
+                    if (remaining > 0) remaining--;
+                    if (remaining == 0) break;
+                    generated++;
+                    if (generated <= 4) {
+                        if (!push_dec(std::vector<float>(cur_lat))) break;
+                    } else {
+                        pending.insert(pending.end(), cur_lat.begin(), cur_lat.end());
+                        if (pending.size() >= (generated <= 8 ? 2u : 4u) * 64) {
+                            if (!push_dec(std::move(pending))) break;
+                            pending.clear();
+                        }
+                    }
+                }
+
+                if (!cancelled.load() && !decode_error && !pending.empty()) {
+                    push_dec(std::move(pending));
+                }
+            } catch (const SynthesisCancelled&) {
                 cancelled.store(true);
-                break;
-            }
-            if (decode_error || cancelled.load()) break;
-            const int threads = h->tune ? h->steps.select() : 1;
-            if (activeThreads != threads) {
-                eng.set_threads(threads);
-                activeThreads = threads;
-            }
-            auto nvec = next_noise();
-            const auto stepStart = Timer::now();
-            eng.run_batched_cfg_step(pos_c, pos_n, cur_lat.data(), nvec.data(), cur_lat.data(), &eos);
-            if (!finite_vec(cur_lat.data(), 64) || !std::isfinite(eos)) {
+            } catch (...) {
                 decode_error = true;
                 cancelled.store(true);
-                break;
             }
-            if (decode_error || cancelled.load()) break;
-            const auto cost = microsSince(stepStart);
-            if (h->tune && !trial && limit_frames > 2) h->steps.record(threads, cost);
-            timing.step = threads;
-            if (!trial && limit_frames > 2) {
-                timing.stepUs += cost;
-                ++timing.steps;
-            }
-            pos_c++;
-            pos_n++;
-            if (eos > eosThreshold && remaining < 0) remaining = (int)eosCountdown;
-            if (remaining > 0) remaining--;
-            if (remaining == 0) break;
-            generated++;
-            if (generated <= 4) {
-                if (!push_dec(std::vector<float>(cur_lat))) break;
-            } else {
-                pending.insert(pending.end(), cur_lat.begin(), cur_lat.end());
-                if (pending.size() >= (generated <= 8 ? 2u : 4u) * 64) {
-                    if (!push_dec(std::move(pending))) break;
-                    pending.clear();
-                }
-            }
-        }
-
-        if (!cancelled.load() && !decode_error && !pending.empty()) {
-            push_dec(std::move(pending));
-        }
-        {
             std::lock_guard<std::mutex> lk(qmu);
             input_done = true;
             cv_in_c.notify_one();
-        }
+            cv_out.notify_one();
+        });
+        WorkerGuard producerGuard{producer, cancelled, qmu, cv_in_p};
+        drain_audio();
+        cv_in_p.notify_one();
+        producer.join();
         dec_th.join();
 
         if (cancelled.load()) return decode_error ? -1 : 1;
-        if (decode_error || generated == 0) return -1;
+        if (decode_error) return -1;
         if (!check_active()) return 1;
         return 0;
     } catch (const SynthesisCancelled&) {
@@ -948,25 +1056,50 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeSy
     }
 }
 
-#ifdef DONG_LAO_ARM_Q8
-extern "C" int donglao_arm_mode(void);
-#endif
+extern "C" JNIEXPORT jint JNICALL
+Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeTune(
+    JNIEnv* env, jobject, jlong handle, jintArray input, jobject check) {
+    if (!handle || !input || !check) return -1;
+    auto* h = reinterpret_cast<TeacherHandle*>(handle);
+    std::lock_guard<std::mutex> lock(h->mu);
+    if (h->profile.done) return 0;
+    if (h->neutral.empty() || h->engine->cached_voice_len == 0) return 1;
+    const int count = env->GetArrayLength(input);
+    if (count <= 0 || count > 64) return -1;
+    auto klass = env->GetObjectClass(check);
+    if (!klass) return -1;
+    auto active = env->GetMethodID(klass, "getAsBoolean", "()Z");
+    env->DeleteLocalRef(klass);
+    if (!active) return -1;
+    try {
+        std::vector<int32_t> tokens(count);
+        env->GetIntArrayRegion(input, 0, count, tokens.data());
+        if (env->ExceptionCheck()) return -1;
+        calibrate(*h, tokens, env, check, active);
+        return 0;
+    } catch (const SynthesisCancelled&) {
+        return 1;
+    } catch (...) {
+        return -1;
+    }
+}
 
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeDiagnostics(
     JNIEnv* env, jclass) {
-    const char* kernel = "GGML";
-#ifdef DONG_LAO_ARM_Q8
-    const int mode = donglao_arm_mode();
-    if (mode == 2) kernel = "I8MM+DotProd";
-    else if (mode == 1) kernel = "DotProd";
-#endif
-    char line[320];
+    char line[512];
     const auto n = timing.firstCount.load(), steps = timing.steps.load();
+    std::lock_guard<std::mutex> lock(profileLock);
     std::snprintf(line, sizeof(line),
-        "GGUF Q8 CPU=%s threads(input/step/decoder)=%d/%d/1 native mean us: n=%lld input=%lld firstPCM=%lld steps=%lld step=%lld",
-        kernel, timing.pre.load(), timing.step.load(), (long long)n,
-        (long long)(n ? timing.inputUs.load()/n : 0), (long long)(n ? timing.firstUs.load()/n : 0),
+        "GGUF Q8 tune=%s input=%s/%d step=%s/%d decoder=1, validation us input=%lld->%lld step=%lld->%lld\n"
+        "Native means (us) n=%lld input=%lld firstPCM=%lld steps=%lld step=%lld\n",
+        measured.done ? "done" : "baseline", kernelName(measured.input.mode),
+        measured.done ? measured.input.threads : timing.pre.load(), kernelName(measured.step.mode),
+        measured.done ? measured.step.threads : timing.step.load(),
+        (long long)measured.inputBase, (long long)measured.inputSelected,
+        (long long)measured.stepBase, (long long)measured.stepSelected,
+        (long long)n, (long long)(n ? timing.inputUs.load()/n : 0),
+        (long long)(n ? timing.firstUs.load()/n : 0),
         (long long)steps, (long long)(steps ? timing.stepUs.load()/steps : 0));
-    return env->NewStringUTF(line);
+    return env->NewStringUTF((std::string(line) + measured.trials).c_str());
 }

@@ -514,7 +514,17 @@ struct ggml_threadpool {
     uint32_t     poll;        // Polling level (0 - no polling)
 
     enum ggml_status ec;
+#ifdef DONG_LAO_ARM_Q8
+    int donglao_mode;
+#endif
 };
+
+#ifdef DONG_LAO_ARM_Q8
+void donglao_select_mode(struct ggml_threadpool * pool, int mode);
+void donglao_select_mode(struct ggml_threadpool * pool, int mode) {
+    if (pool) pool->donglao_mode = mode;
+}
+#endif
 
 // Per-thread state
 struct ggml_compute_state {
@@ -1492,7 +1502,7 @@ UseGgmlGemm1:;
     ggml_barrier(params->threadpool);
 
 #ifdef DONG_LAO_ARM_Q8
-    if (dl_matmul(params, dst)) {
+    if (dl_matmul(params, dst, params->threadpool->donglao_mode)) {
         ggml_compute_forward_mul_mat_scale(params, dst);
         return;
     }
@@ -3531,6 +3541,9 @@ static struct ggml_threadpool * ggml_threadpool_new_impl(
         threadpool->poll             = tpp->poll;
         threadpool->prio             = tpp->prio;
         threadpool->ec               = GGML_STATUS_SUCCESS;
+#ifdef DONG_LAO_ARM_Q8
+        threadpool->donglao_mode     = 0;
+#endif
     }
 
     // Allocate and init workers state

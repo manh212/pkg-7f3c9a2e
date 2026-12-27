@@ -71,6 +71,13 @@ internal class DongLaoGgufRuntime(modelFile: File, maxThreads: Int) : Closeable 
     require(status == 0) { "GGUF synthesis failed" }
   }
 
+  fun tune(tokens: IntArray, check: BooleanSupplier): Int {
+    check(handle != 0L)
+    return nativeTune(handle, tokens, check)
+  }
+
+  private external fun nativeTune(handle: Long, tokens: IntArray, check: BooleanSupplier): Int
+
   override fun close() {
     val activeHandle = handle
     if (activeHandle != 0L) {

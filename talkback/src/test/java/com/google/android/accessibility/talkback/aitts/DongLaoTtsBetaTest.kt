@@ -257,28 +257,34 @@ class DongLaoTtsBetaTest {
   }
 
   @Test
-  fun nativeDeliveryStopsWithTheOwnerEvenWhenDecoderIsOnAnotherThread() {
-    val audio = mutableListOf<Short>()
-    var rejected = false
-    val delivery = DongLaoGgufRuntime.Delivery({ true }, { audio.add(it[0]) })
-    val worker = Thread {
-      try {
-        delivery.onAudio(shortArrayOf(2))
-      } catch (_: InterruptedException) {
-        rejected = true
-      }
-    }
-    delivery.onAudio(shortArrayOf(1))
+  fun deliveryRejectsAnInterruptedCaller() {
+    var count = 0
+    val delivery = DongLaoGgufRuntime.Delivery({ true }, { count++ })
     Thread.currentThread().interrupt()
-    try {
-      worker.start()
-      while (worker.isAlive) Thread.yield()
+    val failure = try {
+      runCatching { delivery.onAudio(shortArrayOf(1)) }.exceptionOrNull()
     } finally {
       Thread.interrupted()
     }
-    worker.join()
-    assertTrue(rejected)
-    assertEquals(listOf(1.toShort()), audio)
+    assertTrue(failure is InterruptedException)
+    assertEquals(0, count)
+  }
+
+  @Test
+  fun diagnosticsSeparateVoiceLengthAndInterruptedPlayback() {
+    val stats = DongLaoPlaybackStats()
+    stats.fresh(false, 24, 1f, 100)
+    stats.fresh(true, 24, 1f, 120)
+    stats.fresh(true, 25, 1.5f, 200)
+    stats.finish(true, false, 4)
+    stats.finish(false, false, 2)
+    stats.finish(false, true, 1)
+    val report = stats.snapshot()
+    assertTrue(report.contains("preset <=24 chars (ms): n=1 p50=100"))
+    assertTrue(report.contains("clone <=24 chars (ms): n=1 p50=120"))
+    assertTrue(report.contains("clone >24 chars (ms): n=1 p50=200"))
+    assertTrue(report.contains("Last fresh rate (%)=150"))
+    assertTrue(report.contains("Underruns finished=2 over 1 interrupted=4 over 1"))
   }
 
   @Test

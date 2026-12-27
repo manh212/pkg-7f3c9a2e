@@ -78,6 +78,30 @@ final class DongLaoPlaybackStats {
     if (lead > 0) buffered++;
   }
 
+  private final long[][] freshStarts = new long[4][128];
+  private final int[] freshCounts = new int[4];
+  private int lastRatePercent;
+  private long stoppedUnderruns;
+  private long finishedUnderruns;
+  private int finished;
+
+  synchronized void fresh(boolean clone, int length, float rate, long ms) {
+    int group = (clone ? 2 : 0) + (length <= 24 ? 0 : 1);
+    freshStarts[group][freshCounts[group]++ % freshStarts[group].length] = ms;
+    lastRatePercent = Math.round(rate * 100f);
+  }
+
+  private String breakdown() {
+    StringBuilder lines = new StringBuilder();
+    for (int i = 0; i < freshCounts.length; i++) {
+      if (freshCounts[i] == 0) continue;
+      lines.append("\nFresh ").append(i < 2 ? "preset" : "clone")
+          .append(i % 2 == 0 ? " <=24" : " >24").append(" chars (ms): ")
+          .append(latency(freshStarts[i], freshCounts[i]));
+    }
+    return lines.toString();
+  }
+
   private long created;
   private long reused;
   private long interrupted;
@@ -114,7 +138,13 @@ final class DongLaoPlaybackStats {
   }
 
   synchronized void finish(boolean cancelled, boolean error, int underrunDelta) {
-    if (cancelled) interrupted++;
+    if (cancelled) {
+      interrupted++;
+      stoppedUnderruns += Math.max(0, underrunDelta);
+    } else if (!error) {
+      finished++;
+      finishedUnderruns += Math.max(0, underrunDelta);
+    }
     if (error) failed++;
     underruns += Math.max(0, underrunDelta);
   }
@@ -139,6 +169,9 @@ final class DongLaoPlaybackStats {
         + "\nCancel to worker exit (ms): " + latency(stops, stopCount)
         + "\nTracks created=" + created + " reused=" + reused + " interrupted=" + interrupted
         + " failures=" + failed + " underrunDelta=" + underruns
+        + "\nUnderruns finished=" + finishedUnderruns + " over " + finished
+        + " interrupted=" + stoppedUnderruns + " over " + interrupted
+        + "\nLast fresh rate (%)=" + lastRatePercent + breakdown()
         + "\nRequest to first write (ms), synthesized: " + latency(uncachedStarts, uncachedCount)
         + "\nRequest to first write (ms), cache: " + latency(cachedStarts, cachedCount)
         + "\nLast initial frames=" + initialFrames + " max first-to-second PCM gap (ms)=" + worstGapMs

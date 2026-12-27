@@ -1,5 +1,6 @@
 // donglaotts C++ runtime (ggml). Public engine API grows with the phases; this header holds the model/weights/LM parts.
 #pragma once
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <functional>
@@ -86,7 +87,7 @@ public:
     Decoder(const Decoder&) = delete;
     Decoder& operator=(const Decoder&) = delete;
     void reset();  // new utterance: zero the causal state
-    int decode(const float* latents, int T, float* wav);  // returns the number of samples written (T * 1920)
+    int decode(const float* latents, int T, float* wav, std::atomic<bool>* cancelled = nullptr);
     void set_threads(int n);
 private:
     struct Impl;

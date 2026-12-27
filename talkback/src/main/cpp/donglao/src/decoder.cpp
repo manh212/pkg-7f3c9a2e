@@ -385,12 +385,19 @@ struct Decoder::Impl {
         plannedFrames = T;
     }
 
-    int decode(const float* latents, int T, float* wav) {
+    int decode(const float* latents, int T, float* wav, std::atomic<bool>* cancelled) {
         prepare(T);
         fin.parity = parity;
         ggml_backend_tensor_set(input, latents, 0, (size_t)T * 64 * sizeof(float));
-        if (ggml_backend_graph_compute(backend, graph) != GGML_STATUS_SUCCESS)
-            throw std::runtime_error("decoder compute failed");
+        if (cancelled) {
+            ggml_backend_cpu_set_abort_callback(backend, [](void* data) {
+                return static_cast<std::atomic<bool>*>(data)->load(std::memory_order_relaxed);
+            }, cancelled);
+        }
+        const auto status = ggml_backend_graph_compute(backend, graph);
+        if (cancelled) ggml_backend_cpu_set_abort_callback(backend, nullptr, nullptr);
+        if (status == GGML_STATUS_ABORTED && cancelled && cancelled->load()) return 0;
+        if (status != GGML_STATUS_SUCCESS) throw std::runtime_error("decoder compute failed");
         const int samples = (int)ggml_nelements(output);
         ggml_backend_tensor_get(output, wav, 0, (size_t)samples * sizeof(float));
         parity = 1 - parity;
@@ -402,6 +409,8 @@ Decoder::Decoder(const Weights& w, int n_threads, int poll) : p_(new Impl(w, n_t
 Decoder::~Decoder() = default;
 void Decoder::reset() { p_->reset(); }
 void Decoder::set_threads(int n) { p_->set_threads(n); }
-int Decoder::decode(const float* latents, int T, float* wav) { return p_->decode(latents, T, wav); }
+int Decoder::decode(const float* latents, int T, float* wav, std::atomic<bool>* cancelled) {
+    return p_->decode(latents, T, wav, cancelled);
+}
 
 }  // namespace dtts
