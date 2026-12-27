@@ -1,6 +1,8 @@
 #include "dtts.h"
 #include <jni.h>
 #include <algorithm>
+#include <array>
+#include <cstdio>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -84,6 +86,12 @@ public:
     }
 };
 
+void allocate_checked(ggml_gallocr_t allocator, ggml_cgraph* graph, ggml_context* context) {
+    if (ggml_gallocr_alloc_graph(allocator, graph)) return;
+    ggml_free(context);
+    throw std::runtime_error("Teacher graph allocation failed");
+}
+
 void compute_checked(ggml_backend_t backend, ggml_cgraph* graph, ggml_context* context) {
     auto status = ggml_backend_graph_compute(backend, graph);
     if (status == GGML_STATUS_SUCCESS) return;
@@ -103,6 +111,7 @@ struct TeacherEngine {
     ggml_backend_buffer_t kvbuf = nullptr;
     ggml_gallocr_t galloc_step = nullptr;
     ggml_gallocr_t galloc_pre = nullptr;
+    ggml_gallocr_t galloc_head = nullptr;
     std::vector<uint8_t> arena;
 
     ggml_tensor* tok_embd = nullptr;
@@ -198,6 +207,7 @@ struct TeacherEngine {
 
         galloc_step = ggml_gallocr_new(ggml_backend_get_default_buffer_type(backend));
         galloc_pre = ggml_gallocr_new(ggml_backend_get_default_buffer_type(backend));
+        galloc_head = ggml_gallocr_new(ggml_backend_get_default_buffer_type(backend));
         if (threads > 1) {
             auto params = ggml_threadpool_params_default(threads);
             params.poll = 0;
@@ -209,6 +219,7 @@ struct TeacherEngine {
     ~TeacherEngine() {
         ggml_gallocr_free(galloc_step);
         ggml_gallocr_free(galloc_pre);
+        ggml_gallocr_free(galloc_head);
         ggml_backend_buffer_free(kvbuf);
         ggml_free(kvctx);
         ggml_backend_free(backend);
@@ -300,7 +311,7 @@ struct TeacherEngine {
                     x = ggml_add(c, x, ggml_mul_mat(c, LW.down, ggml_gelu_erf(c, ggml_mul_mat(c, LW.up, h))));
                 }
             }
-            ggml_gallocr_alloc_graph(galloc_pre, gf);
+            allocate_checked(galloc_pre, gf, c);
             ggml_backend_tensor_set(t_voice, voice, 0, (size_t)nv * ld * sizeof(float));
             std::vector<int32_t> pos(T);
             for (int i = 0; i < T; i++) pos[i] = i;
@@ -342,7 +353,7 @@ struct TeacherEngine {
                     x = ggml_add(c, x, ggml_mul_mat(c, LW.down, ggml_gelu_erf(c, ggml_mul_mat(c, LW.up, h))));
                 }
             }
-            ggml_gallocr_alloc_graph(galloc_pre, gf);
+            allocate_checked(galloc_pre, gf, c);
             int32_t p0 = 0;
             ggml_backend_tensor_set(t_pos, &p0, 0, sizeof(int32_t));
             compute_checked(backend, gf, c);
@@ -400,15 +411,19 @@ struct TeacherEngine {
             ggml_tensor* K = ggml_view_3d(c, kc, D, n_kv, H, kc->nb[1], kc->nb[2], 0);
             ggml_tensor* V = ggml_view_3d(c, vc, D, n_kv, H, vc->nb[1], vc->nb[2], 0);
             ggml_tensor* att = ggml_flash_attn_ext(c, ggml_permute(c, q, 0, 2, 1, 3), K, V, t_mask, 1.0f, 0.0f, 0.0f);
-            x = ggml_add(c, x, ggml_mul_mat(c, LW.out, ggml_reshape_2d(c, att, d, T)));
+            ggml_tensor* rows = ggml_reshape_2d(c, att, d, T);
+            if (il == L - 1 && T > 1) {
+                x = ggml_view_2d(c, x, d, 1, x->nb[1], (size_t)(T - 1) * x->nb[1]);
+                rows = ggml_view_2d(c, rows, d, 1, rows->nb[1], (size_t)(T - 1) * rows->nb[1]);
+            }
+            x = ggml_add(c, x, ggml_mul_mat(c, LW.out, rows));
             h = layer_norm(c, x, LW.fn_w, LW.fn_b, 1e-5f);
             x = ggml_add(c, x, ggml_mul_mat(c, LW.down, ggml_gelu_erf(c, ggml_mul_mat(c, LW.up, h))));
         }
-        ggml_tensor* last = (T > 1) ? ggml_view_2d(c, x, d, 1, x->nb[1], (size_t)(T - 1) * x->nb[1]) : x;
-        ggml_tensor* z = layer_norm(c, last, out_norm_w, out_norm_b, 1e-5f);
+        ggml_tensor* z = layer_norm(c, x, out_norm_w, out_norm_b, 1e-5f);
         ggml_build_forward_expand(gf, z);
 
-        ggml_gallocr_alloc_graph(is_prefill ? galloc_pre : galloc_step, gf);
+        allocate_checked(is_prefill ? galloc_pre : galloc_step, gf, c);
         ggml_backend_tensor_set(t_lat, latent, 0, ld * sizeof(float));
         std::vector<int32_t> pos(T);
         for (int i = 0; i < T; i++) pos[i] = pos0 + i;
@@ -442,7 +457,7 @@ struct TeacherEngine {
         ggml_build_forward_expand(gf, lo);
         ggml_build_forward_expand(gf, eo);
 
-        ggml_gallocr_alloc_graph(galloc_pre, gf);
+        allocate_checked(galloc_head, gf, c);
         ggml_backend_tensor_set(t_zc, zc, 0, d * sizeof(float));
         ggml_backend_tensor_set(t_zn, zn, 0, d * sizeof(float));
         ggml_backend_tensor_set(t_noise, noise, 0, ld * sizeof(float));
@@ -514,7 +529,7 @@ struct TeacherEngine {
         ggml_build_forward_expand(gf, lo);
         ggml_build_forward_expand(gf, eo);
 
-        ggml_gallocr_alloc_graph(galloc_step, gf);
+        allocate_checked(galloc_step, gf, c);
         ggml_backend_tensor_set(t_lat, latent, 0, ld * sizeof(float));
         ggml_backend_tensor_set(t_noise, noise, 0, ld * sizeof(float));
         ggml_backend_tensor_set(t_pos_c, &pos_c, 0, sizeof(int32_t));
@@ -527,6 +542,90 @@ struct TeacherEngine {
     }
 };
 
+using Timer = std::chrono::steady_clock;
+
+static int64_t microsSince(Timer::time_point start) {
+    return std::chrono::duration_cast<std::chrono::microseconds>(Timer::now() - start).count();
+}
+
+struct Timing {
+    std::atomic<int> pre{0}, step{0};
+    std::atomic<int64_t> inputUs{0}, firstUs{0}, firstCount{0}, stepUs{0}, steps{0};
+};
+
+Timing timing;
+
+struct ThreadChoice {
+    int samples = 0;
+    int winner = 2;
+    int64_t costs[2][7]{};
+
+    int select() const {
+        if (samples >= 14) return winner;
+        return ((samples ^ (samples >> 1)) & 1) ? 1 : 2;
+    }
+
+    void record(int workers, int64_t us) {
+        if (samples >= 14) return;
+        costs[workers-1][samples/2] = us;
+        if (++samples == 14) {
+            for (auto& row : costs) std::sort(row, row + 7);
+            winner = costs[1][3] * 105 < costs[0][3] * 100 ? 2 : 1;
+        }
+    }
+};
+
+class AudioSink {
+    JNIEnv* owner;
+    JavaVM* vm = nullptr;
+    jobject callback = nullptr;
+    jmethodID method;
+    jthrowable failure = nullptr;
+    JNIEnv* worker = nullptr;
+public:
+    AudioSink(JNIEnv* env, jobject target, jmethodID onAudio) : owner(env), method(onAudio) {
+        if (env->GetJavaVM(&vm) == JNI_OK) callback = env->NewGlobalRef(target);
+    }
+
+    bool valid() const { return callback != nullptr; }
+
+    bool attach() {
+#ifdef __ANDROID__
+        return vm->AttachCurrentThread(&worker, nullptr) == JNI_OK;
+#else
+        return vm->AttachCurrentThread(reinterpret_cast<void**>(&worker), nullptr) == JNI_OK;
+#endif
+    }
+
+    bool write(const std::vector<int16_t>& pcm) {
+        jshortArray block = worker->NewShortArray((jsize)pcm.size());
+        if (block) {
+            worker->SetShortArrayRegion(block, 0, (jsize)pcm.size(), pcm.data());
+            if (!worker->ExceptionCheck()) worker->CallVoidMethod(callback, method, block);
+            worker->DeleteLocalRef(block);
+        }
+        if (!worker->ExceptionCheck()) return block != nullptr;
+        jthrowable cause = worker->ExceptionOccurred();
+        worker->ExceptionClear();
+        failure = (jthrowable)worker->NewGlobalRef(cause);
+        worker->DeleteLocalRef(cause);
+        if (worker->ExceptionCheck()) worker->ExceptionClear();
+        return false;
+    }
+
+    void detach() {
+        if (worker) vm->DetachCurrentThread();
+    }
+
+    ~AudioSink() {
+        if (failure) {
+            if (!owner->ExceptionCheck()) owner->Throw(failure);
+            owner->DeleteGlobalRef(failure);
+        }
+        if (callback) owner->DeleteGlobalRef(callback);
+    }
+};
+
 struct TeacherHandle {
     std::unique_ptr<dtts::Weights> weights;
     std::unique_ptr<TeacherEngine> engine;
@@ -534,7 +633,9 @@ struct TeacherHandle {
     std::mutex mu;
     std::string cached_voice_id;
     int pre_threads = 2;
-    int step_threads = 1;
+    bool tune = false;
+    ThreadChoice steps;
+    std::vector<float> neutral;
 };
 
 bool finite_vec(const float* p, size_t n) {
@@ -559,7 +660,8 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeCr
         auto h = std::make_unique<TeacherHandle>();
         int mt = std::max(1, std::min(8, (int)maxThreads));
         h->pre_threads = std::min(mt, 2);
-        h->step_threads = 1;
+        h->tune = mt >= 3;
+        timing.pre = h->pre_threads;
         const int dec_threads = 1;
         h->weights = std::make_unique<dtts::Weights>(path_str, true);
         if (h->weights->hp().n_layers != 24 || h->weights->hp().latent_dim != 64) {
@@ -638,19 +740,25 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeSy
         }
         if (!check_active()) return 1;
 
+        AudioSink sink(env, callback, onAudioMid);
+        if (!sink.valid()) return -1;
+        const auto started = Timer::now();
+        std::atomic<int64_t> inputUs{0};
         std::mutex qmu;
-        std::condition_variable cv_in_p, cv_in_c, cv_out;
+        std::condition_variable cv_in_p, cv_in_c;
         std::deque<std::vector<float>> in_q;
-        std::deque<std::vector<int16_t>> out_q;
         std::atomic<bool> cancelled{false};
         bool input_done = false;
-        bool output_done = false;
         std::atomic<bool> decode_error{false};
 
         dec.reset();
         std::thread dec_th([&]() {
             std::vector<int16_t> tail;
+            std::vector<float> wave;
+            std::vector<int16_t> combined;
+            bool first = true;
             try {
+                if (!sink.attach()) throw std::runtime_error("Cannot attach PCM worker");
                 while (true) {
                     std::vector<float> chunk;
                     {
@@ -663,13 +771,13 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeSy
                         cv_in_p.notify_one();
                     }
                     int nf = (int)chunk.size() / 64;
-                    std::vector<float> wave((size_t)nf * 1920);
+                    wave.resize((size_t)nf * 1920);
                     dec.decode(chunk.data(), nf, wave.data());
                     if (!finite_vec(wave.data(), wave.size())) {
                         decode_error = true;
                         break;
                     }
-                    std::vector<int16_t> combined;
+                    combined.clear();
                     combined.reserve(tail.size() + wave.size());
                     combined.insert(combined.end(), tail.begin(), tail.end());
                     for (size_t i = 0; i < wave.size(); i++) {
@@ -679,10 +787,19 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeSy
                     size_t emit_count = (combined.size() > (size_t)holdback) ? (combined.size() - (size_t)holdback) : 0;
                     tail.assign(combined.begin() + emit_count, combined.end());
                     if (emit_count > 0) {
-                        std::vector<int16_t> out_chunk(combined.begin(), combined.begin() + emit_count);
-                        std::lock_guard<std::mutex> lk(qmu);
-                        out_q.push_back(std::move(out_chunk));
-                        cv_out.notify_one();
+                        combined.resize(emit_count);
+                        if (cancelled.load()) break;
+                        const auto elapsed = microsSince(started);
+                        if (!sink.write(combined)) {
+                            cancelled.store(true);
+                            break;
+                        }
+                        if (first && !trial && limit_frames > 2) {
+                            timing.inputUs += inputUs.load();
+                            timing.firstUs += elapsed;
+                            ++timing.firstCount;
+                        }
+                        first = false;
                     }
                 }
                 if (!cancelled.load() && !decode_error && !tail.empty()) {
@@ -690,19 +807,14 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeSy
                     for (size_t i = 0; i < n; i++) {
                         tail[i] = (int16_t)(int)(tail[i] * ((float)(n - i) - 1.0f) / (float)n);
                     }
-                    std::lock_guard<std::mutex> lk(qmu);
-                    out_q.push_back(std::move(tail));
-                    cv_out.notify_one();
+                    if (!sink.write(tail)) cancelled.store(true);
                 }
             } catch (...) {
                 decode_error = true;
             }
-            {
-                std::lock_guard<std::mutex> lk(qmu);
-                output_done = true;
-                cv_in_p.notify_one();
-                cv_out.notify_one();
-            }
+            sink.detach();
+            std::lock_guard<std::mutex> lk(qmu);
+            cv_in_p.notify_one();
         });
 
         struct DecoderGuard {
@@ -721,41 +833,6 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeSy
             }
         } guard{dec_th, cancelled, qmu, cv_in_c};
 
-        auto drain_audio = [&](bool wait_all) -> bool {
-            while (true) {
-                std::vector<int16_t> pcm;
-                {
-                    std::unique_lock<std::mutex> lk(qmu);
-                    if (wait_all) {
-                        cv_out.wait(lk, [&]() { return !out_q.empty() || output_done || cancelled.load(); });
-                    }
-                    if (out_q.empty()) {
-                        if (!wait_all || output_done || cancelled.load()) break;
-                        continue;
-                    }
-                    pcm = std::move(out_q.front());
-                    out_q.pop_front();
-                }
-                if (!check_active()) {
-                    cancelled.store(true);
-                    return false;
-                }
-                jshortArray arr = env->NewShortArray((jsize)pcm.size());
-                if (!arr) {
-                    cancelled.store(true);
-                    return false;
-                }
-                env->SetShortArrayRegion(arr, 0, (jsize)pcm.size(), pcm.data());
-                env->CallVoidMethod(callback, onAudioMid, arr);
-                env->DeleteLocalRef(arr);
-                if (env->ExceptionCheck()) {
-                    cancelled.store(true);
-                    return false;
-                }
-            }
-            return true;
-        };
-
         auto push_dec = [&](std::vector<float>&& chunk) -> bool {
             std::unique_lock<std::mutex> lk(qmu);
             cv_in_p.wait(lk, [&]() { return in_q.size() < 2 || cancelled.load() || decode_error; });
@@ -769,7 +846,7 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeSy
         std::mt19937_64 rng(trial ? 303ULL : (((uint64_t)rd() << 32) ^ (uint64_t)rd()));
         std::normal_distribution<float> nd(0.0f, std::sqrt(std::max(1e-6f, (float)temperature)));
         auto next_noise = [&]() {
-            std::vector<float> z(64);
+            std::array<float, 64> z;
             for (int i = 0; i < 64; i++) z[i] = nd(rng);
             return z;
         };
@@ -777,15 +854,19 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeSy
         std::vector<float> zc, zn, cur_lat(64);
         float eos = -10.0f;
         eng.run_branch_z(0, eng.cached_voice_len, toks.data(), nt, eng.bos_lat_vec.data(), zc, true);
+        inputUs = microsSince(started);
         int pos_c = eng.cached_voice_len + nt + 1;
         if (!check_active()) {
             return 1;
         }
-        eng.run_branch_z(1, 1, nullptr, 0, eng.bos_lat_vec.data(), zn, false);
+        if (h->neutral.empty()) {
+            eng.run_branch_z(1, 1, nullptr, 0, eng.bos_lat_vec.data(), zn, false);
+            h->neutral = std::move(zn);
+        }
         int pos_n = 2;
 
         auto noise0 = next_noise();
-        eng.run_guided_head(zc.data(), zn.data(), noise0.data(), cur_lat.data(), &eos);
+        eng.run_guided_head(zc.data(), h->neutral.data(), noise0.data(), cur_lat.data(), &eos);
         if (!finite_vec(cur_lat.data(), 64) || !std::isfinite(eos)) {
             return -1;
         }
@@ -801,20 +882,34 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeSy
             }
         }
 
-        eng.set_threads(h->step_threads);
+        int activeThreads = h->pre_threads;
         for (int step = 1; step < limit_frames && remaining != 0; step++) {
             if (!check_active()) {
                 cancelled.store(true);
                 break;
             }
+            if (decode_error || cancelled.load()) break;
+            const int threads = h->tune ? h->steps.select() : 1;
+            if (activeThreads != threads) {
+                eng.set_threads(threads);
+                activeThreads = threads;
+            }
             auto nvec = next_noise();
+            const auto stepStart = Timer::now();
             eng.run_batched_cfg_step(pos_c, pos_n, cur_lat.data(), nvec.data(), cur_lat.data(), &eos);
             if (!finite_vec(cur_lat.data(), 64) || !std::isfinite(eos)) {
                 decode_error = true;
                 cancelled.store(true);
                 break;
             }
-            if (!drain_audio(false) || decode_error) break;
+            if (decode_error || cancelled.load()) break;
+            const auto cost = microsSince(stepStart);
+            if (h->tune && !trial && limit_frames > 2) h->steps.record(threads, cost);
+            timing.step = threads;
+            if (!trial && limit_frames > 2) {
+                timing.stepUs += cost;
+                ++timing.steps;
+            }
             pos_c++;
             pos_n++;
             if (eos > eosThreshold && remaining < 0) remaining = (int)eosCountdown;
@@ -840,15 +935,38 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeSy
             input_done = true;
             cv_in_c.notify_one();
         }
-        bool drained = drain_audio(true);
         dec_th.join();
 
-        if (cancelled.load() || !drained) return decode_error ? -1 : 1;
+        if (cancelled.load()) return decode_error ? -1 : 1;
         if (decode_error || generated == 0) return -1;
+        if (!check_active()) return 1;
         return 0;
     } catch (const SynthesisCancelled&) {
         return 1;
     } catch (...) {
         return -1;
     }
+}
+
+#ifdef DONG_LAO_ARM_Q8
+extern "C" int donglao_arm_mode(void);
+#endif
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeDiagnostics(
+    JNIEnv* env, jclass) {
+    const char* kernel = "GGML";
+#ifdef DONG_LAO_ARM_Q8
+    const int mode = donglao_arm_mode();
+    if (mode == 2) kernel = "I8MM+DotProd";
+    else if (mode == 1) kernel = "DotProd";
+#endif
+    char line[320];
+    const auto n = timing.firstCount.load(), steps = timing.steps.load();
+    std::snprintf(line, sizeof(line),
+        "GGUF Q8 CPU=%s threads(input/step/decoder)=%d/%d/1 native mean us: n=%lld input=%lld firstPCM=%lld steps=%lld step=%lld",
+        kernel, timing.pre.load(), timing.step.load(), (long long)n,
+        (long long)(n ? timing.inputUs.load()/n : 0), (long long)(n ? timing.firstUs.load()/n : 0),
+        (long long)steps, (long long)(steps ? timing.stepUs.load()/steps : 0));
+    return env->NewStringUTF(line);
 }

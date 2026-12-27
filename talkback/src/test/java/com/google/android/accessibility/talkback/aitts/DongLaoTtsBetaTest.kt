@@ -255,4 +255,41 @@ class DongLaoTtsBetaTest {
     assertTrue(report.contains("adjacent: n=1 p50=12 p90=12"))
     assertTrue(report.contains("Cancel to worker exit (ms): n=1 p50=4 p90=4"))
   }
+
+  @Test
+  fun nativeDeliveryStopsWithTheOwnerEvenWhenDecoderIsOnAnotherThread() {
+    val audio = mutableListOf<Short>()
+    var rejected = false
+    val delivery = DongLaoGgufRuntime.Delivery({ true }, { audio.add(it[0]) })
+    val worker = Thread {
+      try {
+        delivery.onAudio(shortArrayOf(2))
+      } catch (_: InterruptedException) {
+        rejected = true
+      }
+    }
+    delivery.onAudio(shortArrayOf(1))
+    Thread.currentThread().interrupt()
+    try {
+      worker.start()
+      while (worker.isAlive) Thread.yield()
+    } finally {
+      Thread.interrupted()
+    }
+    worker.join()
+    assertTrue(rejected)
+    assertEquals(listOf(1.toShort()), audio)
+  }
+
+  @Test
+  fun nativeDeliveryRechecksTheActiveJobBeforeEveryBlock() {
+    var active = true
+    var count = 0
+    val delivery = DongLaoGgufRuntime.Delivery({ active }, { count++ })
+    delivery.onAudio(shortArrayOf(12))
+    active = false
+    assertFalse(delivery.isActive())
+    assertTrue(runCatching { delivery.onAudio(shortArrayOf(30)) }.exceptionOrNull() is InterruptedException)
+    assertEquals(1, count)
+  }
 }

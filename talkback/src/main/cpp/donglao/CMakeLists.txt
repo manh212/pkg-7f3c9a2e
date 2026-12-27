@@ -33,6 +33,12 @@ add_library(donglao_teacher_jni SHARED
     src/donglao_teacher_jni.cpp
 )
 
+if(ANDROID AND CMAKE_ANDROID_ARCH_ABI STREQUAL "arm64-v8a")
+    target_include_directories(ggml-cpu PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    target_compile_definitions(ggml-cpu PRIVATE DONG_LAO_ARM_Q8=1)
+    target_compile_definitions(donglao_teacher_jni PRIVATE DONG_LAO_ARM_Q8=1)
+endif()
+
 target_include_directories(donglao_teacher_jni PRIVATE src)
 target_link_libraries(donglao_teacher_jni PRIVATE ggml ${CMAKE_DL_LIBS})
 foreach(engine_target IN ITEMS ggml-base ggml-cpu ggml donglao_teacher_jni)

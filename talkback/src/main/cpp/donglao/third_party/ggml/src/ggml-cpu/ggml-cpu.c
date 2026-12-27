@@ -15,6 +15,9 @@
 #include "ggml.h"
 #include "common.h"
 #include "tiled/tiled.h"
+#ifdef DONG_LAO_ARM_Q8
+#include "donglao_arm_q8.h"
+#endif
 
 #if defined(_MSC_VER) || defined(__MINGW32__)
 #include <malloc.h> // using malloc.h with MSC/MINGW
@@ -1487,6 +1490,13 @@ UseGgmlGemm1:;
     }
 
     ggml_barrier(params->threadpool);
+
+#ifdef DONG_LAO_ARM_Q8
+    if (dl_matmul(params, dst)) {
+        ggml_compute_forward_mul_mat_scale(params, dst);
+        return;
+    }
+#endif
 
 #if GGML_USE_LLAMAFILE
     if (!params->use_ref && src1->type != vec_dot_type) {

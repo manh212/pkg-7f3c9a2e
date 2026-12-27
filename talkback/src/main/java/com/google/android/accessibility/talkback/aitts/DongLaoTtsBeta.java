@@ -41,7 +41,7 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
   private static final DongLaoPlaybackStats stats = new DongLaoPlaybackStats();
 
   public static String playbackDiagnostics() {
-    return stats.snapshot();
+    return DongLaoGgufRuntime.diagnostics() + stats.snapshot();
   }
   private static final int AUDIO_TIMEOUT_MS = 15000;
   private static final int MAX_CHUNK_CODEPOINTS = 160;

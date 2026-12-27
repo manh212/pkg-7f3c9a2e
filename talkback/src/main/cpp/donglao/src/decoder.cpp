@@ -138,7 +138,10 @@ static void op_res(ggml_tensor* dst, int ith, int nth, void* ud) {
         const float* xr = (const float*)x->data + (size_t)t * C;
         const float* mr = (const float*)mm->data + (size_t)t * C;
         float* yr = (float*)dst->data + (size_t)t * C;
-        for (int c = 0; c < C; c++) yr[c] = xr[c] + (mr[c] + p->bias[c]);
+        int c = 0;
+        for (; c + 16 <= C; c += 16)
+            st16(yr+c, ld16(xr+c) + (ld16(mr+c) + ld16(p->bias+c)));
+        for (; c < C; c++) yr[c] = xr[c] + (mr[c] + p->bias[c]);
     }
 }
 // ---- out = mm + bias
@@ -150,7 +153,10 @@ static void op_bias(ggml_tensor* dst, int ith, int nth, void* ud) {
     for (int t = ith; t < T; t += nth) {
         const float* mr = (const float*)mm->data + (size_t)t * C;
         float* yr = (float*)dst->data + (size_t)t * C;
-        for (int c = 0; c < C; c++) yr[c] = mr[c] + p->bias[c];
+        int c = 0;
+        for (; c + 16 <= C; c += 16)
+            st16(yr+c, ld16(mr+c) + ld16(p->bias+c));
+        for (; c < C; c++) yr[c] = mr[c] + p->bias[c];
     }
 }
 
@@ -168,7 +174,18 @@ static void final_range(const FinalP* p, const float* x, const float* old_slot, 
         if (tau < 0) std::memcpy(row, old_slot + (size_t)(tau + 6) * C, C * sizeof(float));
         else snake_rows(row, x + (size_t)tau * C, p->s.alpha, p->s.inv, C);
     }
-    for (int t = 0; t < n; t++) {
+    int t = 0;
+    using Four = float __attribute__((vector_size(16)));
+    for (; t + 4 <= n; t += 4) {
+        const float* sr = &S[(size_t)t * C];
+        Four sum = {p->bias, p->bias, p->bias, p->bias};
+        for (int i = 0; i < 7 * C; ++i) {
+            Four window = {sr[i], sr[i+C], sr[i+2*C], sr[i+3*C]};
+            sum += window * p->w[i];
+        }
+        for (int j = 0; j < 4; ++j) y[t0+t+j] = std::tanh(sum[j]);
+    }
+    for (; t < n; t++) {
         const float* sr = &S[(size_t)t * C];  // rows t .. t+6 contiguous = the 7 taps
         float acc = p->bias;
         for (int i = 0; i < 7 * C; i++) acc += p->w[i] * sr[i];
@@ -297,7 +314,14 @@ struct Decoder::Impl {
         fin.bias = f32("dec.model.7.bias", 1)[0];
         reset();
     }
+    ggml_context* plan = nullptr;
+    ggml_cgraph* graph = nullptr;
+    ggml_tensor* input = nullptr;
+    ggml_tensor* output = nullptr;
+    int plannedFrames = 0;
+
     ~Impl() {
+        if (plan) ggml_free(plan);
         ggml_gallocr_free(galloc);
         ggml_backend_buffer_free(st_buf);
         ggml_free(st_ctx);
@@ -321,9 +345,14 @@ struct Decoder::Impl {
         parity = 0;
     }
 
-    int decode(const float* latents, int T, float* wav) {
+    void prepare(int T) {
+        if (plannedFrames == T) return;
+        if (plan) ggml_free(plan);
+        plan = nullptr;
+        plannedFrames = 0;
         ggml_init_params ip{arena.size(), arena.data(), true};
-        ggml_context* c = ggml_init(ip);
+        ggml_context* c = plan = ggml_init(ip);
+        if (!plan) throw std::runtime_error("Cannot create decoder graph");
         ggml_cgraph* gf = ggml_new_graph_custom(c, 4096, false);
         ggml_tensor* lat = ggml_new_tensor_2d(c, GGML_TYPE_F32, 64, T);
         ggml_set_input(lat);
@@ -346,17 +375,26 @@ struct Decoder::Impl {
                 x = custom(S.cout, Tn, {x, h}, op_res, S.res[j]);
             }
         }
-        fin.parity = parity;
         ggml_tensor* out = custom(1, Tn, {x, state_final}, op_final, &fin);
         ggml_set_output(out);
         ggml_build_forward_expand(gf, out);
         if (!ggml_gallocr_alloc_graph(galloc, gf)) throw std::runtime_error("decoder graph allocation failed");
-        ggml_backend_tensor_set(lat, latents, 0, (size_t)T * 64 * sizeof(float));
-        if (ggml_backend_graph_compute(backend, gf) != GGML_STATUS_SUCCESS) throw std::runtime_error("decoder compute failed");
-        ggml_backend_tensor_get(out, wav, 0, (size_t)Tn * sizeof(float));
+        graph = gf;
+        input = lat;
+        output = out;
+        plannedFrames = T;
+    }
+
+    int decode(const float* latents, int T, float* wav) {
+        prepare(T);
+        fin.parity = parity;
+        ggml_backend_tensor_set(input, latents, 0, (size_t)T * 64 * sizeof(float));
+        if (ggml_backend_graph_compute(backend, graph) != GGML_STATUS_SUCCESS)
+            throw std::runtime_error("decoder compute failed");
+        const int samples = (int)ggml_nelements(output);
+        ggml_backend_tensor_get(output, wav, 0, (size_t)samples * sizeof(float));
         parity = 1 - parity;
-        ggml_free(c);
-        return (int)Tn;
+        return samples;
     }
 };
 

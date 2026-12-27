@@ -11,6 +11,20 @@ internal class DongLaoGgufRuntime(modelFile: File, maxThreads: Int) : Closeable 
     fun onAudio(samples: ShortArray)
   }
 
+  internal class Delivery(
+    private val check: BooleanSupplier,
+    private val audio: Consumer<ShortArray>,
+    private val owner: Thread = Thread.currentThread(),
+  ) : StreamCallback {
+    override fun isActive(): Boolean =
+      !owner.isInterrupted && !Thread.currentThread().isInterrupted && check.asBoolean
+
+    override fun onAudio(samples: ShortArray) {
+      if (!isActive()) throw InterruptedException()
+      audio.accept(samples)
+    }
+  }
+
   private var handle: Long
 
   init {
@@ -37,13 +51,7 @@ internal class DongLaoGgufRuntime(modelFile: File, maxThreads: Int) : Closeable 
   ) {
     val activeHandle = handle
     check(activeHandle != 0L)
-    val callback = object : StreamCallback {
-      override fun isActive(): Boolean = check.asBoolean && !Thread.currentThread().isInterrupted
-      override fun onAudio(samples: ShortArray) {
-        if (!isActive()) throw InterruptedException()
-        audio.accept(samples)
-      }
-    }
+    val callback = Delivery(check, audio)
     val status = nativeSynthesize(
       activeHandle,
       tokens,
@@ -90,6 +98,11 @@ internal class DongLaoGgufRuntime(modelFile: File, maxThreads: Int) : Closeable 
   ): Int
 
   companion object {
+    @JvmStatic private external fun nativeDiagnostics(): String
+
+    @JvmStatic
+    fun diagnostics(): String = if (loaded) nativeDiagnostics() + "\n" else ""
+
     @Volatile private var loadAttempted = false
     @Volatile private var loaded = false
 
