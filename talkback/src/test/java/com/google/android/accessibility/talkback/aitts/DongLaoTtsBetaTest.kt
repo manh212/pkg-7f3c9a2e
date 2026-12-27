@@ -240,4 +240,19 @@ class DongLaoTtsBetaTest {
     assertEquals(15, cursor.completed(250))
     assertEquals(350L, cursor.end())
   }
+
+  @Test
+  fun diagnosticsDistinguishPredictedStartsFromUnusedPredictions() {
+    val stats = DongLaoPlaybackStats()
+    stats.prepared()
+    stats.prepared()
+    stats.usedPrediction(12L)
+    stats.stopped(4L)
+    stats.nextChunk(20L)
+    stats.nextChunk(0L)
+    val report = stats.snapshot()
+    assertTrue(report.contains("Adjacent prepared=2 used=1 transitions=2 buffered=1"))
+    assertTrue(report.contains("adjacent: n=1 p50=12 p90=12"))
+    assertTrue(report.contains("Cancel to worker exit (ms): n=1 p50=4 p90=4"))
+  }
 }

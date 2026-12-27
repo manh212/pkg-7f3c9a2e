@@ -51,14 +51,26 @@ final class DongLaoPlaybackStats {
   private final long[] cachedStarts = new long[128];
   private int uncachedCount;
   private int cachedCount;
+  private final long[] predictionStarts = new long[128];
+  private final long[] stops = new long[128];
+  private int predictionCount;
+  private int stopCount;
   private long predictions;
   private long hits;
   private long transitions;
   private long buffered;
 
-  synchronized void prediction(boolean used) {
-    if (used) hits++;
-    else predictions++;
+  synchronized void prepared() {
+    predictions++;
+  }
+
+  synchronized void usedPrediction(long elapsed) {
+    hits++;
+    predictionStarts[predictionCount++ % predictionStarts.length] = elapsed;
+  }
+
+  synchronized void stopped(long elapsed) {
+    stops[stopCount++ % stops.length] = elapsed;
   }
 
   synchronized void nextChunk(long lead) {
@@ -123,6 +135,8 @@ final class DongLaoPlaybackStats {
     return "Last backend=" + backend + " sourceHz=24000 outputHz=" + rate + " performanceMode=" + mode
         + "\nAdjacent prepared=" + predictions + " used=" + hits
         + " transitions=" + transitions + " buffered=" + buffered
+        + "\nRequest to first write (ms), adjacent: " + latency(predictionStarts, predictionCount)
+        + "\nCancel to worker exit (ms): " + latency(stops, stopCount)
         + "\nTracks created=" + created + " reused=" + reused + " interrupted=" + interrupted
         + " failures=" + failed + " underrunDelta=" + underruns
         + "\nRequest to first write (ms), synthesized: " + latency(uncachedStarts, uncachedCount)

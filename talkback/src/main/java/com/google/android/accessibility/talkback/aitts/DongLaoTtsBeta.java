@@ -321,7 +321,7 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
       synchronized (this) {
         if (!predictActive(item, epoch)) return;
         ready = item;
-        stats.prediction(false);
+        stats.prepared();
         main.removeCallbacks(expirePrediction);
         main.postDelayed(expirePrediction, DongLaoAhead.TTL_MS);
       }
@@ -344,10 +344,8 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
     DongLaoAhead item = ready;
     ready = null;
     if (item == null || !LatencyExperiments.preparePcm()) return null;
-    short[] result = item.match(runtimeSha256, voice, text, DongLaoVoices.revision(),
+    return item.match(runtimeSha256, voice, text, DongLaoVoices.revision(),
         SystemClock.elapsedRealtime());
-    if (result != null) stats.prediction(true);
-    return result;
   }
 
   static float tempoParameter(float value) {
@@ -563,6 +561,7 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
     private float trackRate = 1f;
     volatile String failure = "audio timeout";
     private Thread runner;
+    private long cancelledAt = -1;
     private boolean announced;
     private volatile boolean outputError;
     private boolean resetParams;
@@ -596,7 +595,10 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
     synchronized void cancel() {
       cancelled = true;
       endWait();
-      if (runner != null) runner.interrupt();
+      if (runner != null) {
+        cancelledAt = SystemClock.elapsedRealtime();
+        runner.interrupt();
+      }
       AudioTrack a = track;
       if (a != null) {
         try {
@@ -695,8 +697,9 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
           }
           if (!announced && written[0] > 0) {
             announced = true;
-            stats.start(model.backendName(), cached != null,
-                SystemClock.elapsedRealtime() - requestedAt, written[0]);
+            long elapsed = SystemClock.elapsedRealtime() - requestedAt;
+            stats.start(model.backendName(), cached != null, elapsed, written[0]);
+            if (predicted != null) stats.usedPrediction(elapsed);
             main.post(() -> {
               if (active()) {
                 status("Offline playback started");
@@ -831,7 +834,10 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
         }
         Thread.interrupted();
         endWait();
-        synchronized (this) { runner = null; }
+        synchronized (this) {
+          runner = null;
+          if (cancelledAt >= 0) stats.stopped(SystemClock.elapsedRealtime() - cancelledAt);
+        }
         boolean played = success;
         main.post(() -> finish(this, played));
       }

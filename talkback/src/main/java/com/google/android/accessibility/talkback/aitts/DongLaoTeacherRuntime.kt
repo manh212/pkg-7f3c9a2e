@@ -368,6 +368,7 @@ class DongLaoTeacherRuntime(private val directory: File, private val maxThreads:
 
   fun backendName(): String = if (ggufRuntime != null) "GGUF" else "ONNX"
 
+  @Throws(InterruptedException::class)
   fun synthesize(text: String, voice: String, check: BooleanSupplier, audio: Consumer<ShortArray>) =
     synthesizeInternal(text, voice, check, audio, false)
 
