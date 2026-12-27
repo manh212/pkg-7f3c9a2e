@@ -93,13 +93,24 @@ class NavigationPcmCache(context: Context) {
   @Volatile private var active: Request? = null
   private val failures = AtomicLong()
   private var consecutiveTimeouts = 0
+  private var consecutiveSynthFailures = 0
   private var disabledUntil = 0L
   private var timeoutResets = 0
+  private var synthFailureResets = 0
 
   private fun resetAfterTimeout() {
     queue.clear()
     resetBackgroundEngine(timeoutBackoffMs(timeoutResets))
     timeoutResets = (timeoutResets + 1).coerceAtMost(4)
+  }
+
+  private fun recordSynthFailure() {
+    consecutiveSynthFailures++
+    if (consecutiveSynthFailures >= MAX_CONSECUTIVE_SYNTH_FAILURES) {
+      queue.clear()
+      resetBackgroundEngine(synthFailureBackoffMs(synthFailureResets))
+      synthFailureResets = (synthFailureResets + 1).coerceAtMost(4)
+    }
   }
   private var engineGeneration = 0L
   private var initTimeout: Runnable? = null
@@ -126,6 +137,7 @@ class NavigationPcmCache(context: Context) {
     engine = null
     engineName = null
     consecutiveTimeouts = 0
+    consecutiveSynthFailures = 0
     if (backoffMs > 0L) {
       disabledUntil = SystemClock.uptimeMillis() + backoffMs
     }
@@ -213,6 +225,9 @@ class NavigationPcmCache(context: Context) {
           cache.clear()
           everQueuedKeys.clear()
           identity = current
+          disabledUntil = 0L
+          consecutiveSynthFailures = 0
+          synthFailureResets = 0
         }
       }
       val key = Key(current, spoken, parameters.getInt("pitch", 100), parameters.getInt("rate", 100))
@@ -546,13 +561,21 @@ class NavigationPcmCache(context: Context) {
       return
     }
     queue.removeFirst()
-    if (selectedVoice != request.voice &&
-      runCatching { engine?.setVoice(request.voice) }.getOrNull() != TextToSpeech.SUCCESS) {
-      selectedVoice = null
-      note(Work.FAILURE_SYNTH)
-      failures.incrementAndGet()
-      schedule(0)
-      return
+    if (selectedVoice != request.voice) {
+      val voiceResult = runCatching { engine?.setVoice(request.voice) }.getOrNull()
+      val languageOk = voiceResult == TextToSpeech.SUCCESS ||
+        (runCatching { engine?.setLanguage(request.voice.locale) }.getOrNull()
+          ?: TextToSpeech.LANG_NOT_SUPPORTED) >= TextToSpeech.LANG_AVAILABLE
+      if (!languageOk) {
+        selectedVoice = null
+        note(Work.FAILURE_SYNTH)
+        failures.incrementAndGet()
+        recordSynthFailure()
+        if (SystemClock.uptimeMillis() >= disabledUntil) {
+          schedule(0)
+        }
+        return
+      }
     }
     selectedVoice = request.voice
     val file = try { File.createTempFile("nav-pcm-", ".wav", appContext.cacheDir) }
@@ -590,6 +613,7 @@ class NavigationPcmCache(context: Context) {
     }
     if (result != TextToSpeech.SUCCESS) {
       finish(request.id, false, Work.FAILURE_SYNTH)
+      recordSynthFailure()
     } else {
       val timeout = Runnable {
         if (active === request) {
@@ -679,7 +703,9 @@ class NavigationPcmCache(context: Context) {
       }
     } else {
       consecutiveTimeouts = 0
+      consecutiveSynthFailures = 0
       timeoutResets = 0
+      synthFailureResets = 0
     }
     try {
       var stored = false
@@ -753,8 +779,11 @@ class NavigationPcmCache(context: Context) {
     internal const val FOREGROUND_SPEECH_QUIET_MS = 250L
     private const val ENGINE_INIT_TIMEOUT_MS = 5_000L
     internal const val MAX_CONSECUTIVE_TIMEOUTS = 2
+    internal const val MAX_CONSECUTIVE_SYNTH_FAILURES = 4
     internal fun timeoutBackoffMs(previousResets: Int): Long =
       (5_000L shl previousResets.coerceIn(0, 4)).coerceAtMost(60_000L)
+    internal fun synthFailureBackoffMs(previousResets: Int): Long =
+      (30_000L shl previousResets.coerceIn(0, 4)).coerceAtMost(300_000L)
     private const val ORPHAN_TEMP_FILE_AGE_MS = 10_000L
 
     internal fun isMaskedSensitiveText(text: CharSequence): Boolean {

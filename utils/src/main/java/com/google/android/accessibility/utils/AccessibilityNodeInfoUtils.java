@@ -1499,9 +1499,26 @@ public class AccessibilityNodeInfoUtils {
           public boolean accept(AccessibilityNodeInfoCompat node) {
             return node != null
                 && shouldFocusNode(node, speaking)
-                && Role.getRole(node) != Role.ROLE_WEB_VIEW;
+                && Role.getRole(node) != Role.ROLE_WEB_VIEW
+                && !isNonInteractiveWebContainer(node);
           }
         });
+  }
+
+  public static boolean isNonInteractiveWebContainer(@Nullable AccessibilityNodeInfoCompat node) {
+    if (node == null
+        || !WebInterfaceUtils.supportsWebActions(node)
+        || node.getChildCount() == 0) {
+      return false;
+    }
+    @RoleName int role = Role.getRole(node);
+    if (role == Role.ROLE_ALERT_DIALOG || role == Role.ROLE_DIALOG) {
+      return true;
+    }
+    return !node.isClickable()
+        && role == Role.ROLE_NONE
+        && TextUtils.isEmpty(node.getText())
+        && TextUtils.isEmpty(node.getContentDescription());
   }
 
   /**

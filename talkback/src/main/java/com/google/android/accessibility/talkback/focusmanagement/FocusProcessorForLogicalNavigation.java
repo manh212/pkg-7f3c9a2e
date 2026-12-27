@@ -1921,11 +1921,12 @@ public class FocusProcessorForLogicalNavigation {
             composeNodeFilter(
                 NavigationTarget.TARGET_DEFAULT, traversalStrategy.getSpeakingNodesCache()));
     if (target != null) {
-      // Navigate to the next focusable node if this node is Clank's WebView.
-      if (isNodeFromClank && Role.getRole(target) == Role.ROLE_WEB_VIEW) {
+      if (WebInterfaceUtils.supportsWebActions(target)
+          && (Role.getRole(target) == Role.ROLE_WEB_VIEW
+              || AccessibilityNodeInfoUtils.isNonInteractiveWebContainer(target))) {
         NavigationAction nextNavigationAction =
             new NavigationAction.Builder()
-                .setAction(NavigationAction.JUMP_TO_BOTTOM)
+                .setAction(navigationAction.actionType)
                 .setDirection(searchDirection)
                 .setTarget(NavigationTarget.TARGET_DEFAULT)
                 .setInputMode(INPUT_MODE_KEYBOARD)
@@ -3836,7 +3837,8 @@ public class FocusProcessorForLogicalNavigation {
     // If a JUMP_TO_BOTTOM action is being performed inside Clank container, let it traverse the
     // WebView so it can focus the last HTML item.
     boolean allowClankWebViewTraversal =
-        isNodeFromClank && navigationAction.actionType == NavigationAction.JUMP_TO_BOTTOM;
+        navigationAction.actionType == NavigationAction.JUMP_TO_TOP
+            || navigationAction.actionType == NavigationAction.JUMP_TO_BOTTOM;
 
     int searchDirection = navigationAction.searchDirection;
     int logicalDirection =
