@@ -1,6 +1,12 @@
 name: Export DongLao Teacher Beta
 
 on:
+  push:
+    branches:
+      - beta
+    paths:
+      - '.github/workflows/export-donglao-teacher-beta.yml'
+      - 'scripts/export_donglao_teacher_gguf.py'
   workflow_dispatch:
     inputs:
       gguf_only:
@@ -26,7 +32,7 @@ jobs:
         run: python3 -m pip install --upgrade numpy onnx gguf
       - name: Download current beta pack, export Teacher Q8_0 GGUF, and publish to VPS
         run: |
-          python3 - << 'EOF'
+          python3 - << 'PYEOF'
           import os
           import subprocess
           import sys
@@ -58,7 +64,8 @@ jobs:
               "--output-pack-zip",
               str(out_zip),
           ]
-          if os.environ.get("GGUF_ONLY", "true").lower() == "true":
+          gguf_only = (os.environ.get("GGUF_ONLY", "").strip() or "true").lower()
+          if gguf_only == "true":
               cmd.append("--gguf-only")
           subprocess.run(cmd, check=True)
           next_version = int(current.get("version", 0)) + 1
@@ -67,6 +74,6 @@ jobs:
               {"donglao-teacher-int8-beta.zip": out_zip},
               {"version": next_version, "model": "donglao-teacher-int8-v1"},
           )
-          EOF
+          PYEOF
         env:
           GGUF_ONLY: ${{ inputs.gguf_only }}
