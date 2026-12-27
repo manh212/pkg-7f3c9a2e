@@ -199,7 +199,6 @@ public final class AccountCenterActivity extends Activity {
 
     if (canAdmin) {
       button("Quản lý tài khoản", () -> startActivity(new Intent(this, AdminAccountsActivity.class)));
-      button("Kích hoạt tài khoản", () -> startActivity(new Intent(this, ResellerPanelActivity.class)));
       button("Thông báo hệ thống", () -> startActivity(new Intent(this, AdminAnnouncementsActivity.class)));
     }
 

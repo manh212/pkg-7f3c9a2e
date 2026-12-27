@@ -3,7 +3,6 @@ package com.google.android.accessibility.talkback.licensing;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
-import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -17,6 +16,8 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -29,6 +30,7 @@ public final class AdminAccountsActivity extends Activity {
   private LinearLayout body;
   private TextView status;
   private EditText searchInput;
+  private JSONArray plans = new JSONArray();
   private boolean devRolesMode;
   private boolean isDeveloper;
   private boolean destroyed;
@@ -111,6 +113,14 @@ public final class AdminAccountsActivity extends Activity {
         JSONObject me = ResellerPanelActivity.fetchMyRole(app);
         JSONObject caps = me.optJSONObject("capabilities");
         isDeveloper = caps != null && caps.optBoolean("developer_console", false);
+        if (!devRolesMode) {
+          try {
+            JSONObject summary = AccountCenterApi.get(app, "/api/v1/reseller/summary");
+            JSONArray p = summary.optJSONArray("plans");
+            if (p != null) plans = p;
+          } catch (Exception ignored) {
+          }
+        }
         JSONObject res = AccountCenterApi.postOp(app, "admin_account_lookup", new JSONObject().put("query", ""));
         runOnUiThread(() -> {
           if (!destroyed) renderList(res.optJSONArray("accounts"));
@@ -118,11 +128,7 @@ public final class AdminAccountsActivity extends Activity {
       } catch (Exception e) {
         String msg = e.getMessage() != null ? e.getMessage() : "Không thể tải danh sách tài khoản.";
         runOnUiThread(() -> {
-          if (!destroyed) {
-            body.removeAllViews();
-            setStatus(msg);
-            button("Thử lại", this::loadInitial);
-          }
+          if (!destroyed) setStatus(msg);
         });
       }
     });
@@ -133,20 +139,20 @@ public final class AdminAccountsActivity extends Activity {
     Context app = getApplicationContext();
     worker.execute(() -> {
       try {
-        JSONObject payload = new JSONObject();
-        payload.put("query", query.toLowerCase(Locale.ROOT));
-        JSONObject res = AccountCenterApi.postOp(app, "admin_account_lookup", payload);
+        JSONObject res = AccountCenterApi.postOp(app, "admin_account_lookup",
+            new JSONObject().put("query", query));
         JSONObject detail = res.optJSONObject("detail");
+        JSONArray list = res.optJSONArray("accounts");
         runOnUiThread(() -> {
           if (destroyed) return;
           if (detail != null) {
             renderDetail(detail);
           } else {
-            renderList(res.optJSONArray("accounts"));
+            renderList(list);
           }
         });
       } catch (Exception e) {
-        String msg = e.getMessage() != null ? e.getMessage() : "Không thể tìm tài khoản.";
+        String msg = e.getMessage() != null ? e.getMessage() : "Không thể tra cứu tài khoản.";
         runOnUiThread(() -> {
           if (!destroyed) setStatus(msg);
         });
@@ -159,14 +165,14 @@ public final class AdminAccountsActivity extends Activity {
     Context app = getApplicationContext();
     worker.execute(() -> {
       try {
-        JSONObject payload = new JSONObject().put("account_id", accountId);
-        JSONObject res = AccountCenterApi.postOp(app, "admin_account_lookup", payload);
+        JSONObject res = AccountCenterApi.postOp(app, "admin_account_lookup",
+            new JSONObject().put("account_id", accountId));
         JSONObject detail = res.optJSONObject("detail");
         runOnUiThread(() -> {
           if (!destroyed && detail != null) renderDetail(detail);
         });
       } catch (Exception e) {
-        String msg = e.getMessage() != null ? e.getMessage() : "Không thể tải hồ sơ tài khoản.";
+        String msg = e.getMessage() != null ? e.getMessage() : "Không thể mở chi tiết tài khoản.";
         runOnUiThread(() -> {
           if (!destroyed) setStatus(msg);
         });
@@ -176,6 +182,9 @@ public final class AdminAccountsActivity extends Activity {
 
   private void renderList(JSONArray list) {
     body.removeAllViews();
+    if (!devRolesMode) {
+      button("Kích hoạt tài khoản", () -> promptActivate("", null));
+    }
     if (list == null || list.length() == 0) {
       card(isDeveloper ? "Không tìm thấy tài khoản." : "Chưa có thành viên nào do bạn kích hoạt.");
       return;
@@ -202,6 +211,7 @@ public final class AdminAccountsActivity extends Activity {
     int slots = d.optInt("slots", 1);
     long exp = d.optLong("expires", -1L);
     JSONArray devs = d.optJSONArray("devices");
+    JSONArray orders = d.optJSONArray("orders");
     int boundCount = 0;
     if (devs != null) {
       for (int i = 0; i < devs.length(); i++) {
@@ -231,12 +241,7 @@ public final class AdminAccountsActivity extends Activity {
     }
 
     if (!devRolesMode) {
-      button("Kích hoạt gói", () -> {
-        Intent i = new Intent(this, ResellerPanelActivity.class);
-        i.putExtra(ResellerPanelActivity.EXTRA_AUTO_ACTIVATE, true);
-        i.putExtra(ResellerPanelActivity.EXTRA_TARGET_USERNAME, uname);
-        startActivity(i);
-      });
+      button("Kích hoạt gói", () -> promptActivate(uname, id));
       if (locked) {
         button("Mở khóa tài khoản", () -> confirmAction("Mở khóa " + uname + "?",
             () -> callAccountAction(id, "unlock", "")));
@@ -272,7 +277,170 @@ public final class AdminAccountsActivity extends Activity {
           }
         }
       }
+
+      if (orders != null && orders.length() > 0) {
+        for (int i = 0; i < orders.length(); i++) {
+          JSONObject o = orders.optJSONObject(i);
+          if (o == null) continue;
+          String orderId = o.optString("id");
+          boolean voided = o.optBoolean("voided", false);
+          boolean canVoid = o.optBoolean("can_void", false);
+          StringBuilder ob = new StringBuilder();
+          ob.append("Đơn ").append(o.optString("plan_label", o.optString("plan_code")))
+              .append(" (").append(o.optInt("days", 0)).append(" ngày)");
+          if (voided) {
+            ob.append(" · Đã hủy");
+          } else if (isDeveloper) {
+            ob.append(o.optBoolean("settled", false) ? " · Đã đối soát" : " · Chưa đối soát");
+          }
+          ob.append("\nThời gian: ").append(AccountCenterApi.formatTime(o.optLong("created", 0L)));
+          if (isDeveloper) {
+            String reseller = o.optString("reseller_username", "");
+            if (!reseller.isEmpty()) ob.append(" · Kích hoạt bởi ").append(reseller);
+          }
+          String note = o.optString("note", "");
+          if (!note.isEmpty()) ob.append("\nGhi chú: ").append(note);
+          card(ob.toString());
+          if (canVoid && !voided) {
+            button("Hủy đơn " + o.optString("plan_label", ""), () -> promptVoidOrder(orderId, id));
+          }
+        }
+      }
     }
+  }
+
+  private void promptActivate(String presetUsername, String refreshAccountId) {
+    if (plans == null || plans.length() == 0) {
+      setStatus("Chưa tải được danh sách gói cước.");
+      return;
+    }
+    List<String> labels = new ArrayList<>();
+    List<String> codes = new ArrayList<>();
+    for (int i = 0; i < plans.length(); i++) {
+      JSONObject p = plans.optJSONObject(i);
+      if (p == null) continue;
+      codes.add(p.optString("code"));
+      labels.add(p.optString("label") + " (" + p.optInt("days", 0) + " ngày, "
+          + p.optInt("slots", 1) + " thiết bị)");
+    }
+    if (codes.isEmpty()) {
+      setStatus("Không có gói cước đang mở bán.");
+      return;
+    }
+    LinearLayout box = new LinearLayout(this);
+    box.setOrientation(LinearLayout.VERTICAL);
+    box.setPadding(dp(16), dp(8), dp(16), dp(8));
+
+    EditText userEt = new EditText(this);
+    userEt.setHint("Tên đăng nhập khách hàng");
+    userEt.setSingleLine(true);
+    userEt.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+    if (presetUsername != null && !presetUsername.isEmpty()) {
+      userEt.setText(presetUsername);
+    }
+    box.addView(userEt);
+
+    final int[] picked = {0};
+    Button pickPlan = new Button(this);
+    pickPlan.setAllCaps(false);
+    pickPlan.setText("Gói: " + labels.get(0));
+    pickPlan.setOnClickListener(v -> new AlertDialog.Builder(this)
+        .setTitle("Chọn gói")
+        .setSingleChoiceItems(labels.toArray(new String[0]), picked[0], (d, which) -> {
+          picked[0] = which;
+          pickPlan.setText("Gói: " + labels.get(which));
+          d.dismiss();
+        })
+        .show());
+    box.addView(pickPlan);
+
+    EditText noteEt = new EditText(this);
+    noteEt.setHint("Ghi chú (tùy chọn)");
+    noteEt.setSingleLine(true);
+    box.addView(noteEt);
+
+    new AlertDialog.Builder(this)
+        .setTitle("Kích hoạt tài khoản")
+        .setView(box)
+        .setNegativeButton("Hủy", null)
+        .setPositiveButton("Xác nhận", (d, w) -> {
+          String cust = userEt.getText().toString().trim();
+          if (cust.length() < 3) {
+            setStatus("Nhập tên đăng nhập hợp lệ.");
+            return;
+          }
+          String code = codes.get(picked[0]);
+          String note = noteEt.getText().toString().trim();
+          confirmAction("Kích hoạt " + labels.get(picked[0]) + " cho " + cust + "?",
+              () -> submitActivate(cust, code, note, refreshAccountId));
+        })
+        .show();
+  }
+
+  private void submitActivate(String username, String planCode, String note, String refreshAccountId) {
+    Context app = getApplicationContext();
+    worker.execute(() -> {
+      try {
+        JSONObject payload = new JSONObject()
+            .put("username", username)
+            .put("plan_code", planCode)
+            .put("note", note);
+        JSONObject res = AccountCenterApi.post(app, "/api/v1/reseller/activate", payload);
+        String msg = "Đã kích hoạt " + res.optString("plan_label", planCode)
+            + " cho " + res.optString("customer", username) + ".";
+        runOnUiThread(() -> {
+          if (destroyed) return;
+          setStatus(msg);
+          if (refreshAccountId != null && !refreshAccountId.isEmpty()) {
+            openAccountDetail(refreshAccountId);
+          } else {
+            runSearch(searchInput.getText().toString().trim());
+          }
+        });
+      } catch (Exception e) {
+        String msg = e.getMessage() != null ? e.getMessage() : "Kích hoạt thất bại.";
+        runOnUiThread(() -> {
+          if (!destroyed) setStatus(msg);
+        });
+      }
+    });
+  }
+
+  private void promptVoidOrder(String orderId, String accountId) {
+    EditText reasonEt = new EditText(this);
+    reasonEt.setHint("Lý do hủy đơn");
+    reasonEt.setSingleLine(true);
+    new AlertDialog.Builder(this)
+        .setTitle("Hủy đơn kích hoạt?")
+        .setView(reasonEt)
+        .setNegativeButton("Hủy", null)
+        .setPositiveButton("Xác nhận", (d, w) -> {
+          String reason = reasonEt.getText().toString().trim();
+          if (reason.length() < 3) {
+            setStatus("Nhập lý do hủy ít nhất 3 ký tự.");
+            return;
+          }
+          Context app = getApplicationContext();
+          worker.execute(() -> {
+            try {
+              JSONObject payload = new JSONObject()
+                  .put("order_id", orderId)
+                  .put("reason", reason);
+              AccountCenterApi.postOp(app, "admin_order_void", payload);
+              runOnUiThread(() -> {
+                if (destroyed) return;
+                setStatus("Đã hủy đơn kích hoạt.");
+                openAccountDetail(accountId);
+              });
+            } catch (Exception e) {
+              String msg = e.getMessage() != null ? e.getMessage() : "Không thể hủy đơn.";
+              runOnUiThread(() -> {
+                if (!destroyed) setStatus(msg);
+              });
+            }
+          });
+        })
+        .show();
   }
 
   private void callAccountAction(String accountId, String action, String reason) {
@@ -328,7 +496,7 @@ public final class AdminAccountsActivity extends Activity {
                 if (detail != null) renderDetail(detail);
               });
             } catch (Exception e) {
-              String msg = e.getMessage() != null ? e.getMessage() : "Không thể đặt lại mật khẩu.";
+              String msg = e.getMessage() != null ? e.getMessage() : "Không đặt lại được mật khẩu.";
               runOnUiThread(() -> {
                 if (!destroyed) setStatus(msg);
               });
@@ -339,30 +507,41 @@ public final class AdminAccountsActivity extends Activity {
   }
 
   private void promptSlots(String accountId, String username, int currentSlots) {
-    String[] items = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10"};
-    int checked = Math.max(0, Math.min(9, currentSlots - 1));
-    final int[] picked = {checked};
+    EditText et = new EditText(this);
+    et.setInputType(InputType.TYPE_CLASS_NUMBER);
+    et.setText(String.valueOf(currentSlots));
+    et.setHint("Số thiết bị (1-10)");
     new AlertDialog.Builder(this)
-        .setTitle("Giới hạn thiết bị của " + username)
-        .setSingleChoiceItems(items, checked, (d, which) -> picked[0] = which)
+        .setTitle("Giới hạn thiết bị cho " + username)
+        .setView(et)
         .setNegativeButton("Hủy", null)
         .setPositiveButton("Xác nhận", (d, w) -> {
-          int slots = picked[0] + 1;
+          int val;
+          try {
+            val = Integer.parseInt(et.getText().toString().trim());
+          } catch (Exception ex) {
+            setStatus("Số thiết bị không hợp lệ.");
+            return;
+          }
+          if (val < 1 || val > 10) {
+            setStatus("Giới hạn thiết bị phải từ 1 đến 10.");
+            return;
+          }
           Context app = getApplicationContext();
           worker.execute(() -> {
             try {
               JSONObject payload = new JSONObject()
                   .put("account_id", accountId)
-                  .put("slots", slots);
+                  .put("slots", val);
               JSONObject res = AccountCenterApi.postOp(app, "admin_account_slots", payload);
               JSONObject detail = res.optJSONObject("detail");
               runOnUiThread(() -> {
                 if (destroyed) return;
-                setStatus("Đã đổi giới hạn thành " + slots + " thiết bị.");
+                setStatus("Đã cập nhật giới hạn thiết bị.");
                 if (detail != null) renderDetail(detail);
               });
             } catch (Exception e) {
-              String msg = e.getMessage() != null ? e.getMessage() : "Không thể đổi giới hạn.";
+              String msg = e.getMessage() != null ? e.getMessage() : "Không cập nhật được giới hạn.";
               runOnUiThread(() -> {
                 if (!destroyed) setStatus(msg);
               });
@@ -396,36 +575,39 @@ public final class AdminAccountsActivity extends Activity {
     });
   }
 
-  private void promptSetRole(String accountId, String username, String currentRole, int commPct, boolean suspended) {
-    final String[] codes = {"member", "admin"};
-    final String[] labels = {"Thành viên", "Quản trị viên"};
-    final int[] picked = {"admin".equals(currentRole) ? 1 : 0};
-
+  private void promptSetRole(String accountId, String username, String currentRole,
+      int currentComm, boolean currentSuspended) {
     LinearLayout box = new LinearLayout(this);
     box.setOrientation(LinearLayout.VERTICAL);
     box.setPadding(dp(16), dp(8), dp(16), dp(8));
 
-    Button roleBtn = new Button(this);
-    roleBtn.setText("Vai trò: " + labels[picked[0]]);
-    roleBtn.setAllCaps(false);
-    roleBtn.setOnClickListener(v -> new AlertDialog.Builder(this)
-        .setTitle("Chọn vai trò")
-        .setItems(labels, (d, which) -> {
-          picked[0] = which;
-          roleBtn.setText("Vai trò: " + labels[which]);
-        })
-        .show());
-    box.addView(roleBtn);
+    final String[] selectedRole = {"admin".equals(currentRole) ? "admin" : "member"};
+    Button rolePick = new Button(this);
+    rolePick.setAllCaps(false);
+    rolePick.setText("Vai trò: " + ("admin".equals(selectedRole[0]) ? "Quản trị viên" : "Thành viên"));
+    rolePick.setOnClickListener(v -> {
+      String[] labels = {"Thành viên", "Quản trị viên"};
+      int cur = "admin".equals(selectedRole[0]) ? 1 : 0;
+      new AlertDialog.Builder(this)
+          .setTitle("Chọn vai trò")
+          .setSingleChoiceItems(labels, cur, (d, which) -> {
+            selectedRole[0] = which == 1 ? "admin" : "member";
+            rolePick.setText("Vai trò: " + labels[which]);
+            d.dismiss();
+          })
+          .show();
+    });
+    box.addView(rolePick);
 
     EditText commEt = new EditText(this);
-    commEt.setHint("Hoa hồng đối soát (%)");
     commEt.setInputType(InputType.TYPE_CLASS_NUMBER);
-    commEt.setText(String.valueOf(commPct));
+    commEt.setHint("Chiết khấu % (0-50)");
+    commEt.setText(String.valueOf(currentComm));
     box.addView(commEt);
 
     CheckBox suspCb = new CheckBox(this);
     suspCb.setText("Tạm khóa quyền quản trị");
-    suspCb.setChecked(suspended);
+    suspCb.setChecked(currentSuspended);
     box.addView(suspCb);
 
     new AlertDialog.Builder(this)
@@ -433,31 +615,30 @@ public final class AdminAccountsActivity extends Activity {
         .setView(box)
         .setNegativeButton("Hủy", null)
         .setPositiveButton("Xác nhận", (d, w) -> {
-          int pct = commPct;
+          int comm = currentComm;
           try {
-            pct = Integer.parseInt(commEt.getText().toString().trim());
+            comm = Integer.parseInt(commEt.getText().toString().trim());
           } catch (Exception ignored) {
           }
-          final int finalPct = pct;
-          final String nextRole = codes[picked[0]];
-          final boolean nextSusp = suspCb.isChecked();
+          final int finalComm = Math.max(0, Math.min(50, comm));
+          final boolean finalSusp = suspCb.isChecked();
           Context app = getApplicationContext();
           worker.execute(() -> {
             try {
               JSONObject payload = new JSONObject()
                   .put("account_id", accountId)
-                  .put("role", nextRole)
-                  .put("commission_pct", finalPct)
-                  .put("suspended", nextSusp);
+                  .put("role", selectedRole[0])
+                  .put("commission_pct", finalComm)
+                  .put("suspended", finalSusp);
               JSONObject res = AccountCenterApi.postOp(app, "dev_set_role", payload);
               JSONObject detail = res.optJSONObject("detail");
               runOnUiThread(() -> {
                 if (destroyed) return;
-                setStatus("Đã cập nhật phân quyền.");
+                setStatus("Đã cập nhật vai trò.");
                 if (detail != null) renderDetail(detail);
               });
             } catch (Exception e) {
-              String msg = e.getMessage() != null ? e.getMessage() : "Không thể cập nhật phân quyền.";
+              String msg = e.getMessage() != null ? e.getMessage() : "Không thể cập nhật vai trò.";
               runOnUiThread(() -> {
                 if (!destroyed) setStatus(msg);
               });
@@ -477,16 +658,9 @@ public final class AdminAccountsActivity extends Activity {
 
   private static String accountStateLabel(JSONObject a) {
     if (a.optBoolean("locked", false)) return "Đang khóa";
-    String mode = a.optString("mode", "none");
-    long exp = a.optLong("expires", -1L);
-    long now = System.currentTimeMillis() / 1000L;
-    if ("paid".equals(mode)) {
-      if (exp <= 0L) return "Trả phí vĩnh viễn";
-      return exp > now ? "Trả phí" : "Hết hạn";
-    }
-    if ("trial".equals(mode)) {
-      return exp > now ? "Dùng thử" : "Hết dùng thử";
-    }
+    String mode = a.optString("mode", "none").toLowerCase(Locale.US);
+    if ("paid".equals(mode)) return "Đã kích hoạt";
+    if ("trial".equals(mode)) return "Dùng thử";
     return "Chưa kích hoạt";
   }
 
@@ -494,22 +668,12 @@ public final class AdminAccountsActivity extends Activity {
     TextView v = new TextView(this);
     v.setText(s);
     v.setTextSize(15);
-    v.setTextColor(Color.parseColor("#1F2937"));
-    v.setTextIsSelectable(true);
+    v.setTextColor(Color.parseColor("#111827"));
     v.setPadding(dp(12), dp(10), dp(12), dp(10));
-    v.setBackground(cardBg("#FFFFFF", "#D1D5DB"));
+    v.setBackground(cardBg("#FFFFFF", "#E5E7EB"));
     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-    lp.topMargin = dp(3);
-    lp.bottomMargin = dp(3);
+    lp.bottomMargin = dp(8);
     body.addView(v, lp);
-  }
-
-  private GradientDrawable cardBg(String fill, String stroke) {
-    GradientDrawable d = new GradientDrawable();
-    d.setColor(Color.parseColor(fill));
-    d.setCornerRadius(dp(8));
-    d.setStroke(dp(1), Color.parseColor(stroke));
-    return d;
   }
 
   private void button(String label, Runnable action) {
@@ -517,22 +681,33 @@ public final class AdminAccountsActivity extends Activity {
     b.setText(label);
     b.setAllCaps(false);
     b.setTextSize(15);
-    b.setMinHeight(dp(48));
     b.setOnClickListener(v -> action.run());
     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-    lp.topMargin = dp(3);
-    lp.bottomMargin = dp(3);
+    lp.bottomMargin = dp(8);
     body.addView(b, lp);
   }
 
   private void setStatus(String s) {
     if (status == null) return;
-    status.setText(s);
-    status.setVisibility(s.isEmpty() ? View.GONE : View.VISIBLE);
+    if (s == null || s.trim().isEmpty()) {
+      status.setText("");
+      status.setVisibility(View.GONE);
+    } else {
+      status.setText(s);
+      status.setVisibility(View.VISIBLE);
+    }
   }
 
-  private int dp(int n) {
-    return Math.round(n * getResources().getDisplayMetrics().density);
+  private GradientDrawable cardBg(String fill, String stroke) {
+    GradientDrawable d = new GradientDrawable();
+    d.setColor(Color.parseColor(fill));
+    d.setStroke(dp(1), Color.parseColor(stroke));
+    d.setCornerRadius(dp(10));
+    return d;
+  }
+
+  private int dp(int v) {
+    return Math.round(v * getResources().getDisplayMetrics().density);
   }
 
   @Override
