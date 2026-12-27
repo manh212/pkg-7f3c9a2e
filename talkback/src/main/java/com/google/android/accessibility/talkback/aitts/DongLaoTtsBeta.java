@@ -20,6 +20,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -38,6 +39,8 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
   private static final int RATE = 24000;
   private static final int AUDIO_TIMEOUT_MS = 15000;
   private static final int MAX_CHUNK_CODEPOINTS = 160;
+  private static final int FIRST_CHUNK_MIN_CODEPOINTS = 18;
+  private static final int FIRST_CHUNK_MAX_CODEPOINTS = 64;
   private static final int IDLE_RELEASE_MS = 180000;
   private final Handler main = new Handler(Looper.getMainLooper());
   private final ThreadPoolExecutor executor = new ThreadPoolExecutor(
@@ -47,11 +50,24 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
   private long lastStatusAt;
   private volatile Job current;
   private DongLaoTeacherRuntime runtime;
+  private final DongLaoAudioCache audioCache = new DongLaoAudioCache();
+  private final Object trackLock = new Object();
+  private AudioTrack pooledTrack;
+  private int pooledStream = Integer.MIN_VALUE;
   private volatile boolean preparing;
   private Runnable delayedPrepare;
   private final Runnable releaseIdle = () -> {
-    try { executor.execute(() -> { if (current == null && !preparing && runtime != null) { runtime.close(); runtime = null; } }); }
-    catch (RejectedExecutionException ignored) {}
+    try {
+      executor.execute(() -> {
+        if (current == null && !preparing) {
+          releasePooledTrack();
+          if (runtime != null) {
+            runtime.close();
+            runtime = null;
+          }
+        }
+      });
+    } catch (RejectedExecutionException ignored) {}
   };
   private List<Voice> catalogue;
   private final Map<String, String> labels = new HashMap<>();
@@ -59,6 +75,53 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
   public DongLaoTtsBeta() { executor.allowCoreThreadTimeOut(true); }
 
   public static void register() { InternalDongLaoTts.register(new DongLaoTtsBeta()); }
+
+  private AudioTrack acquireTrack(int stream) throws IOException {
+    synchronized (trackLock) {
+      if (pooledTrack != null && pooledStream == stream
+          && pooledTrack.getState() == AudioTrack.STATE_INITIALIZED) {
+        return pooledTrack;
+      }
+      releasePooledTrackLocked();
+      int buffer = Math.max(RATE / 5 * 2, AudioTrack.getMinBufferSize(RATE,
+          AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT));
+      AudioTrack track = new AudioTrack.Builder()
+          .setAudioAttributes(new AudioAttributes.Builder()
+              .setUsage(FailoverTextToSpeech.audioUsageForStream(stream))
+              .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+          .setAudioFormat(new AudioFormat.Builder().setSampleRate(RATE)
+              .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+              .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+          .setTransferMode(AudioTrack.MODE_STREAM).setBufferSizeInBytes(buffer)
+          .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY).build();
+      if (track.getState() == AudioTrack.STATE_UNINITIALIZED) {
+        track.release();
+        throw new IOException("Audio unavailable");
+      }
+      if (Build.VERSION.SDK_INT >= 31) {
+        try { track.setStartThresholdInFrames(1); }
+        catch (RuntimeException ignored) {}
+      }
+      pooledTrack = track;
+      pooledStream = stream;
+      return track;
+    }
+  }
+
+  private void releasePooledTrack() {
+    synchronized (trackLock) {
+      releasePooledTrackLocked();
+    }
+  }
+
+  private void releasePooledTrackLocked() {
+    if (pooledTrack != null) {
+      try { pooledTrack.pause(); pooledTrack.flush(); } catch (RuntimeException ignored) {}
+      try { pooledTrack.release(); } catch (RuntimeException ignored) {}
+      pooledTrack = null;
+      pooledStream = Integer.MIN_VALUE;
+    }
+  }
 
   private synchronized void status(String reason) {
     long now = SystemClock.elapsedRealtime();
@@ -222,6 +285,36 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
     return chunks;
   }
 
+  static List<String> splitTextForPlayback(String text) {
+    int totalCodePoints = text.codePointCount(0, text.length());
+    if (totalCodePoints <= FIRST_CHUNK_MAX_CODEPOINTS) {
+      return splitText(text);
+    }
+    int maxEnd = text.offsetByCodePoints(0, FIRST_CHUNK_MAX_CODEPOINTS);
+    int minEnd = text.offsetByCodePoints(0, FIRST_CHUNK_MIN_CODEPOINTS);
+    int sentence = -1;
+    int clause = -1;
+    for (int pos = maxEnd; pos > minEnd;) {
+      int cp = text.codePointBefore(pos);
+      if (cp == '.' || cp == '!' || cp == '?' || cp == ';' || cp == '\n') {
+        sentence = pos;
+        break;
+      }
+      if (clause < 0 && (cp == ',' || cp == ':')) {
+        clause = pos;
+      }
+      pos -= Character.charCount(cp);
+    }
+    int splitAt = sentence > 0 ? sentence : clause;
+    if (splitAt > 0 && splitAt < text.length()) {
+      List<String> chunks = new ArrayList<>();
+      chunks.add(text.substring(0, splitAt));
+      chunks.addAll(splitText(text.substring(splitAt)));
+      return chunks;
+    }
+    return splitText(text);
+  }
+
   @Override public synchronized boolean speak(Context c, String text, String voice, float rate, float pitch,
       float volume, int stream, Runnable started, BiConsumer<Boolean, Integer> completed) {
     if (!allowed(c)) return fallback("developer role unavailable");
@@ -336,88 +429,102 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
       }
     }
 
-    private boolean playChunk(DongLaoTeacherRuntime model, String chunk) throws Exception {
+    private boolean playChunk(DongLaoTeacherRuntime model, AudioTrack a, String chunk) throws Exception {
       if (!active() || !allowed(context)) return false;
-      int buffer = Math.max(RATE / 5 * 2, AudioTrack.getMinBufferSize(RATE,
-          AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT));
-      AudioTrack a = new AudioTrack.Builder()
-          .setAudioAttributes(new AudioAttributes.Builder()
-              .setUsage(FailoverTextToSpeech.audioUsageForStream(stream))
-              .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-          .setAudioFormat(new AudioFormat.Builder().setSampleRate(RATE)
-              .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-              .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-          .setTransferMode(AudioTrack.MODE_STREAM).setBufferSizeInBytes(buffer)
-          .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY).build();
-      track = a;
+      final long startHead = a.getPlaybackHeadPosition() & 0xFFFFFFFFL;
       final int[] written = {0};
-      final boolean[] playing = {false};
+      final boolean[] playing = {a.getPlayState() == AudioTrack.PLAYSTATE_PLAYING};
+      a.setVolume(Math.max(0f, Math.min(1f, volume)));
+      VoiceTempo processor = null;
+      float playbackRate = 1f;
       try {
-        if (a.getState() == AudioTrack.STATE_UNINITIALIZED) throw new IOException("Audio unavailable");
-        a.setVolume(Math.max(0f, Math.min(1f, volume)));
-        if (Build.VERSION.SDK_INT >= 31) {
-          try { a.setStartThresholdInFrames(1); }
-          catch (RuntimeException ignored) {}
-        }
-        VoiceTempo processor = null;
-        float playbackRate = 1f;
-        try {
-          processor = new VoiceTempo(tempoParameter(rate), tempoParameter(pitch), RATE);
-        } catch (RuntimeException e) {
-          playbackRate = applyPlaybackParameters(a, rate, pitch);
-        }
-        final VoiceTempo tempo = processor;
-        Consumer<short[]> writeSamples = samples -> {
-          if (samples.length == 0) return;
-          if (!active() || !allowed(context)) throw new IllegalStateException("Speech interrupted");
-          endWait();
-          int position = 0;
-          long lastWrite = SystemClock.elapsedRealtime();
-          while (position < samples.length && active() && allowed(context)) {
-            int n = a.write(samples, position, samples.length - position, AudioTrack.WRITE_NON_BLOCKING);
-            if (n < 0) throw new IllegalStateException("Audio write failed");
-            if (n == 0) {
-              if (SystemClock.elapsedRealtime() - lastWrite >= AUDIO_TIMEOUT_MS) {
-                throw new IllegalStateException("Audio write timeout");
-              }
-              try { Thread.sleep(8); }
-              catch (InterruptedException e) { throw new IllegalStateException(e); }
-            } else {
-              lastWrite = SystemClock.elapsedRealtime();
-              position += n;
-              written[0] += n;
-              if (!playing[0]) {
-                a.play();
-                playing[0] = true;
-              }
+        processor = new VoiceTempo(tempoParameter(rate), tempoParameter(pitch), RATE);
+        applyPlaybackParameters(a, 1f, 1f);
+      } catch (RuntimeException e) {
+        playbackRate = applyPlaybackParameters(a, rate, pitch);
+      }
+      final VoiceTempo tempo = processor;
+      Consumer<short[]> writeSamples = samples -> {
+        if (samples.length == 0) return;
+        if (!active() || !allowed(context)) throw new IllegalStateException("Speech interrupted");
+        endWait();
+        int position = 0;
+        long lastWrite = SystemClock.elapsedRealtime();
+        while (position < samples.length && active() && allowed(context)) {
+          int n = a.write(samples, position, samples.length - position, AudioTrack.WRITE_NON_BLOCKING);
+          if (n < 0) throw new IllegalStateException("Audio write failed");
+          if (n == 0) {
+            if (SystemClock.elapsedRealtime() - lastWrite >= AUDIO_TIMEOUT_MS) {
+              throw new IllegalStateException("Audio write timeout");
             }
-            if (!announced && written[0] > 0) {
-              announced = true;
-              main.post(() -> {
-                if (active()) {
-                  status("Offline playback started");
-                  started.run();
-                }
-              });
+            try { Thread.sleep(8); }
+            catch (InterruptedException e) { throw new IllegalStateException(e); }
+          } else {
+            lastWrite = SystemClock.elapsedRealtime();
+            position += n;
+            written[0] += n;
+            if (!playing[0]) {
+              a.play();
+              playing[0] = true;
             }
           }
-          beginWait();
-        };
-        model.synthesize(chunk, voice, () -> active() && allowed(context), samples ->
-            writeSamples.accept(tempo == null ? samples : tempo.process(samples, false)));
-        if (tempo != null) writeSamples.accept(tempo.process(new short[0], true));
-        endWait();
-        if (written[0] == 0) return false;
-        long until = SystemClock.elapsedRealtime() + 3000 +
-            (long) (written[0] * 1000.0 / RATE / playbackRate);
-        while (active() && allowed(context) && a.getPlaybackHeadPosition() < written[0]
-            && SystemClock.elapsedRealtime() < until) Thread.sleep(15);
-        return active() && a.getPlaybackHeadPosition() >= written[0];
-      } finally {
-        track = null;
-        try { a.stop(); } catch (RuntimeException ignored) {}
-        a.release();
+          if (!announced && written[0] > 0) {
+            announced = true;
+            main.post(() -> {
+              if (active()) {
+                status("Offline playback started");
+                started.run();
+              }
+            });
+          }
+        }
+        beginWait();
+      };
+      short[] cached = audioCache.get(voice, chunk);
+      if (cached != null) {
+        for (int off = 0; off < cached.length && active() && allowed(context); off += 1920) {
+          int len = Math.min(1920, cached.length - off);
+          short[] slice = (off == 0 && len == cached.length)
+              ? cached : Arrays.copyOfRange(cached, off, off + len);
+          writeSamples.accept(tempo == null ? slice : tempo.process(slice, false));
+        }
+      } else {
+        final boolean cacheable = DongLaoAudioCache.Companion.isCacheableText(chunk);
+        final ArrayList<short[]> recorded = cacheable ? new ArrayList<>() : null;
+        final int[] recordedSamples = {0};
+        final boolean[] recordOverflow = {false};
+        model.synthesize(chunk, voice, () -> active() && allowed(context), samples -> {
+          if (recorded != null && !recordOverflow[0]) {
+            if (recordedSamples[0] + samples.length <= DongLaoAudioCache.MAX_ENTRY_SAMPLES) {
+              recorded.add(samples);
+              recordedSamples[0] += samples.length;
+            } else {
+              recorded.clear();
+              recordOverflow[0] = true;
+            }
+          }
+          writeSamples.accept(tempo == null ? samples : tempo.process(samples, false));
+        });
+        if (recorded != null && !recordOverflow[0] && recordedSamples[0] > 0
+            && active() && allowed(context)) {
+          short[] combined = new short[recordedSamples[0]];
+          int dst = 0;
+          for (short[] part : recorded) {
+            System.arraycopy(part, 0, combined, dst, part.length);
+            dst += part.length;
+          }
+          audioCache.put(voice, chunk, combined);
+        }
       }
+      if (tempo != null) writeSamples.accept(tempo.process(new short[0], true));
+      endWait();
+      if (written[0] == 0) return false;
+      long until = SystemClock.elapsedRealtime() + 3000 +
+          (long) (written[0] * 1000.0 / RATE / playbackRate);
+      while (active() && allowed(context)
+          && ((a.getPlaybackHeadPosition() & 0xFFFFFFFFL) - startHead) < written[0]
+          && SystemClock.elapsedRealtime() < until) Thread.sleep(15);
+      return active() && ((a.getPlaybackHeadPosition() & 0xFFFFFFFFL) - startHead) >= written[0];
     }
 
     @Override public void run() {
@@ -426,21 +533,33 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
         runner = Thread.currentThread();
       }
       boolean success = false;
+      AudioTrack activeTrack = null;
+      boolean trackFailed = false;
       try {
         loadRuntime(context);
-        for (String chunk : splitText(text)) {
+        activeTrack = acquireTrack(stream);
+        track = activeTrack;
+        try { activeTrack.pause(); activeTrack.flush(); } catch (RuntimeException ignored) {}
+        for (String chunk : splitTextForPlayback(text)) {
           if (!active() || !allowed(context)) return;
           if (!chunk.trim().isEmpty()) {
             if (!waitingForAudio) beginWait();
-            if (!playChunk(runtime, chunk)) return;
+            if (!playChunk(runtime, activeTrack, chunk)) return;
           }
           completedChars += chunk.length();
         }
         success = active();
       } catch (Exception | LinkageError | OutOfMemoryError e) {
         failure = e.getClass().getSimpleName();
+        trackFailed = true;
         if (active() && runtime != null) { runtime.close(); runtime = null; }
       } finally {
+        track = null;
+        if (trackFailed) {
+          releasePooledTrack();
+        } else if (activeTrack != null) {
+          try { activeTrack.pause(); activeTrack.flush(); } catch (RuntimeException ignored) {}
+        }
         Thread.interrupted();
         endWait();
         synchronized (this) { runner = null; }
@@ -450,5 +569,3 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
     }
   }
 }
-
-

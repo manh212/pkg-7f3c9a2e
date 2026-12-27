@@ -17,7 +17,6 @@ dependencies {
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
     implementation libs.opencv
     implementation libs.androidx.customview
-    // WebSockets, for Rambler live transcription.
     implementation libs.okhttp
     implementation "io.getstream:stream-webrtc-android:1.3.10"
     implementation 'com.google.crypto.tink:tink-android:1.15.0'
@@ -25,7 +24,6 @@ dependencies {
     implementation libs.camera.camera2
     implementation libs.camera.lifecycle
     implementation libs.camera.view
-    // Grants the permissions that settings need through Shizuku, when it is installed and running.
     implementation libs.shizuku.api
     implementation libs.shizuku.provider
     testImplementation libs.junit
@@ -33,7 +31,6 @@ dependencies {
     testImplementation libs.robolectric
 }
 
-// Gemini settings come from local.properties, which is not committed, so each builder uses their own key.
 def localProperties = new Properties()
 def localPropertiesFile = rootProject.file('local.properties')
 if (localPropertiesFile.exists()) {
@@ -63,12 +60,17 @@ android {
             return java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(enc)
         }
         buildConfigField("String", "SANDFLY_RECOVERY_PUBLIC_KEY_ENC", '"' + encodeKey(recoveryPublicKey, 149) + '"')
-        // Omit git commit SHA from packaged builds so APK artifacts cannot be traced to source commits.
         buildConfigField("String", "COMMIT_HASH", '""')
         buildConfigField("int", "COMMIT_COUNT", String.valueOf(rootProject.gitCommitCount))
         buildConfigField("String", "MERIDIAN_VERSION", '"' + rootProject.meridianVersionName + '"')
     }
-    // Robolectric tests read the module's strings.
+    ndkVersion = "27.3.13750724"
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/donglao/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
     testOptions.unitTests.includeAndroidResources = true
     testOptions.unitTests.all {
         maxHeapSize = "2g"

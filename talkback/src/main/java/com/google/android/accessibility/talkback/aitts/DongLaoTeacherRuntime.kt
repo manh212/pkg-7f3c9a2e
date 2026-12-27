@@ -3,14 +3,14 @@ package com.google.android.accessibility.talkback.aitts
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
+import android.os.SystemClock
+import android.util.Log
 import java.io.Closeable
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
 import java.nio.LongBuffer
-import android.os.SystemClock
-import android.util.Log
 import java.util.Random
 import java.util.function.BooleanSupplier
 import java.util.function.Consumer
@@ -19,18 +19,19 @@ import org.json.JSONObject
 import vn.nghetruyen.app.audio.localtts.SeaPhonemizer
 
 class DongLaoTeacherRuntime(private val directory: File, private val maxThreads: Int, private val extraMemory: Boolean) : Closeable {
-  private val env = OrtEnvironment.getEnvironment()
   private val config = JSONObject(File(directory, "config.json").readText())
   private val sessions = linkedMapOf<OrtSession, OrtSession.SessionOptions>()
-  private val prefix: OrtSession
-  private var backbone: OrtSession
+  private var env: OrtEnvironment? = null
+  private var prefix: OrtSession? = null
+  private var backbone: OrtSession? = null
   private var fastBackbone: OrtSession? = null
+  private var guide: OrtSession? = null
+  private var decoder: OrtSession? = null
+  private var ggufRuntime: DongLaoGgufRuntime? = null
   private var threads = maxThreads.coerceIn(1, 4)
   private var warmed = false
   private var calibrated = false
   private val testedThreads = mutableSetOf(threads)
-  private val guide: OrtSession
-  private val decoder: OrtSession
   private var phonemizer = 0L
   private val heads = config.getInt("heads")
   private val headDim = config.getInt("head_dim")
@@ -39,15 +40,23 @@ class DongLaoTeacherRuntime(private val directory: File, private val maxThreads:
   private val noiseScale = sqrt(temperature)
   private val eosThreshold = config.getDouble("eos_threshold").toFloat()
   private val countdown = config.getInt("eos_countdown")
-  private val states = config.getJSONArray("decoder_states")
+  private val states = config.optJSONArray("decoder_states")
   private val voiceFrames = config.getJSONObject("voice_frames")
   private val symbols: Map<String, Long>
-  private val bos = readFloats(File(directory, "bos_latent.f32"), 64)
-  private val nullPrefix = readFloats(File(directory, "null_prefix.f32"), 512)
+  private var bos = FloatArray(0)
+  private var nullPrefix = FloatArray(0)
   private val pastNames = (0 until layers).flatMap { listOf("past_k_$it", "past_v_$it") }
+  private val voicePromptCache = HashMap<String, FloatArray>()
+  private val staticTensors = ArrayList<OnnxTensor>()
+  private var nullPrefixTensor: OnnxTensor? = null
+  private var emptyPrefixTensor: OnnxTensor? = null
+  private var emptyPastTensor: OnnxTensor? = null
+  private var initialDecoderStates: List<OnnxTensor> = emptyList()
+  private var cachedNullStep0: OrtSession.Result? = null
 
   init {
-    require(config.getString("variant") == "teacher" && config.getString("precision") == "int8-backbone-fp32-head-decoder")
+    val precision = config.getString("precision")
+    require(config.getString("variant") == "teacher" && (precision == "int8-backbone-fp32-head-decoder" || precision == "gguf-q8_0"))
     require(layers == 24 && heads == 8 && headDim == 64 && config.getDouble("cfg") == 2.0)
     require(config.getInt("sample_rate") == 24000 && config.getInt("frame_size") == 1920)
     require(countdown == 2 && temperature.isFinite() && temperature > 0.0)
@@ -57,15 +66,43 @@ class DongLaoTeacherRuntime(private val directory: File, private val maxThreads:
       check(SeaPhonemizer.ensureLoaded())
       phonemizer = SeaPhonemizer.open(File(directory, "sea_g2p.bin").absolutePath.toByteArray())
       check(phonemizer != 0L)
-      prefix = session("prefix.onnx", 1)
-      backbone = session("backbone_int8.onnx", threads)
-      guide = session("guided_head.onnx", 1)
-      decoder = session("decoder_stream.onnx", if (maxThreads >= 6) 2 else 1)
+      val ggufFile = DongLaoGgufRuntime.findModelFile(directory)
+      if (ggufFile != null && DongLaoGgufRuntime.ensureLoaded()) {
+        ggufRuntime = runCatching { DongLaoGgufRuntime(ggufFile, maxThreads) }.getOrNull()
+        if (ggufRuntime != null) {
+          Log.i("DongLaoTeacher", "Loaded native GGUF Teacher backend: ${ggufFile.name}")
+        }
+      }
+      if (ggufRuntime == null) {
+        bos = readFloats(File(directory, "bos_latent.f32"), 64)
+        nullPrefix = readFloats(File(directory, "null_prefix.f32"), 512)
+        env = OrtEnvironment.getEnvironment()
+        prefix = session("prefix.onnx", 1)
+        backbone = session("backbone_int8.onnx", threads)
+        guide = session("guided_head.onnx", 1)
+        decoder = session("decoder_stream.onnx", if (maxThreads >= 6) 2 else 1)
+        val zero = FloatArray(0)
+        nullPrefixTensor = floatTensor(nullPrefix, 1, 1, 512).also { staticTensors.add(it) }
+        emptyPrefixTensor = floatTensor(zero, 1, 0, 512).also { staticTensors.add(it) }
+        emptyPastTensor = floatTensor(zero, 1, heads.toLong(), 0, headDim.toLong()).also { staticTensors.add(it) }
+        val stateList = checkNotNull(states)
+        val decoderInit = ArrayList<OnnxTensor>(stateList.length())
+        for (i in 0 until stateList.length()) {
+          val dims = stateList.getJSONArray(i)
+          val c = dims.getInt(0)
+          val n = dims.getInt(1)
+          require(c in 1..4096 && n in 0..8192 && c.toLong() * n <= 8_000_000)
+          decoderInit.add(floatTensor(FloatArray(c * n), 1, c.toLong(), n.toLong()).also { staticTensors.add(it) })
+        }
+        initialDecoderStates = decoderInit
+      }
     } catch (e: Throwable) {
       close()
       throw e
     }
   }
+
+  private fun ortEnv(): OrtEnvironment = checkNotNull(env)
 
   private fun session(name: String, threadCount: Int, fast: Boolean = false): OrtSession {
     val opts = OrtSession.SessionOptions()
@@ -75,7 +112,7 @@ class DongLaoTeacherRuntime(private val directory: File, private val maxThreads:
       opts.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
       opts.addConfigEntry("session.intra_op.allow_spinning", "0")
       if (fast) opts.setSymbolicDimensionValue("prefix_frames", 0)
-      return env.createSession(File(directory, name).absolutePath, opts).also { sessions[it] = opts }
+      return ortEnv().createSession(File(directory, name).absolutePath, opts).also { sessions[it] = opts }
     } catch (error: Throwable) {
       opts.close()
       throw error
@@ -88,64 +125,82 @@ class DongLaoTeacherRuntime(private val directory: File, private val maxThreads:
     runCatching { options?.close() }
   }
 
+  private fun voicePrompt(voice: String, frames: Int): FloatArray {
+    return voicePromptCache.getOrPut(voice) {
+      readFloats(File(directory, "voices/$voice.f32"), frames * 64)
+    }
+  }
+
+  private fun nullStep0(): OrtSession.Result {
+    cachedNullStep0?.let { return it }
+    val result = floatTensor(bos, 1, 64).use { bosTensor ->
+      branch(checkNotNull(nullPrefixTensor), bosTensor, null, checkNotNull(emptyPastTensor), false)
+    }
+    cachedNullStep0 = result
+    return result
+  }
+
   private fun calibrationInputs(check: BooleanSupplier, use: (List<Map<String, OnnxTensor>>) -> Unit) {
     val ids = phonemes("Cài đặt.")
     val voice = "bich-tinh"
     val frames = voiceFrames.getInt(voice)
-    val prompt = readFloats(File(directory, "voices/$voice.f32"), frames * 64)
+    val prompt = voicePrompt(voice, frames)
     val random = Random(42L)
-    val zero = FloatArray(0)
     val owned = mutableListOf<OnnxTensor>()
     var conditioned: OrtSession.Result? = null
     var unconditioned: OrtSession.Result? = null
+    var unconditionedOwned = false
+    val empty = checkNotNull(emptyPrefixTensor)
+    val emptyPast = checkNotNull(emptyPastTensor)
     try {
-      OnnxTensor.createTensor(env, LongBuffer.wrap(ids), longArrayOf(1, ids.size.toLong())).use { tokens ->
+      OnnxTensor.createTensor(ortEnv(), LongBuffer.wrap(ids), longArrayOf(1, ids.size.toLong())).use { tokens ->
         floatTensor(prompt, 1, frames.toLong(), 64).use { voiceTensor ->
-          prefix.run(mapOf("tokens" to tokens, "voice" to voiceTensor)).use { pre ->
-            floatTensor(nullPrefix, 1, 1, 512).use { nullPre ->
-              val empty = floatTensor(zero, 1, 0, 512).also { owned.add(it) }
-              floatTensor(zero, 1, heads.toLong(), 0, headDim.toLong()).use { emptyPast ->
-                var x = bos
-                for (index in 0 until 4) {
-                  active(check)
-                  floatTensor(x, 1, 64).use { xTensor ->
-                    val a = branch(if (index == 0) pre[0] as OnnxTensor else empty, xTensor, conditioned, emptyPast, false)
-                    conditioned?.close()
-                    conditioned = a
-                    active(check)
-                    val b = branch(if (index == 0) nullPre else empty, xTensor, unconditioned, emptyPast, false)
-                    unconditioned?.close()
-                    unconditioned = b
-                    floatTensor(FloatArray(64) { (random.nextGaussian() * noiseScale).toFloat() }, 1, 64).use { noise ->
-                      guide.run(mapOf("conditioned" to a[0] as OnnxTensor, "unconditioned" to b[0] as OnnxTensor, "noise" to noise)).use { out ->
-                        x = read(out[0] as OnnxTensor)
-                      }
-                    }
-                  }
-                }
-                val latent = floatTensor(x, 1, 64).also { owned.add(it) }
-                fun copyInputs(result: OrtSession.Result): Map<String, OnnxTensor> {
-                  val feeds = mutableMapOf("prefix" to empty, "latent" to latent)
-                  pastNames.forEachIndexed { index, name ->
-                    val value = result[index + 1] as OnnxTensor
-                    feeds[name] = floatTensor(read(value), *value.info.shape).also { owned.add(it) }
-                  }
-                  return feeds
-                }
-                val feeds = listOf(copyInputs(checkNotNull(conditioned)), copyInputs(checkNotNull(unconditioned)))
+          checkNotNull(prefix).run(mapOf("tokens" to tokens, "voice" to voiceTensor)).use { pre ->
+            var x = bos
+            for (index in 0 until 4) {
+              active(check)
+              floatTensor(x, 1, 64).use { xTensor ->
+                val a = branch(if (index == 0) pre[0] as OnnxTensor else empty, xTensor, conditioned, emptyPast, false)
                 conditioned?.close()
-                conditioned = null
-                unconditioned?.close()
-                unconditioned = null
-                use(feeds)
+                conditioned = a
+                active(check)
+                val b = if (index == 0) {
+                  nullStep0()
+                } else {
+                  branch(empty, xTensor, unconditioned, emptyPast, false)
+                }
+                if (unconditionedOwned) unconditioned?.close()
+                unconditioned = b
+                unconditionedOwned = index > 0
+                floatTensor(FloatArray(64) { (random.nextGaussian() * noiseScale).toFloat() }, 1, 64).use { noise ->
+                  checkNotNull(guide).run(mapOf("conditioned" to a[0] as OnnxTensor, "unconditioned" to b[0] as OnnxTensor, "noise" to noise)).use { out ->
+                    x = read(out[0] as OnnxTensor)
+                  }
+                }
               }
             }
+            val latent = floatTensor(x, 1, 64).also { owned.add(it) }
+            fun copyInputs(result: OrtSession.Result): Map<String, OnnxTensor> {
+              val feeds = mutableMapOf("prefix" to empty, "latent" to latent)
+              pastNames.forEachIndexed { index, name ->
+                val value = result[index + 1] as OnnxTensor
+                feeds[name] = floatTensor(read(value), *value.info.shape).also { owned.add(it) }
+              }
+              return feeds
+            }
+            val feeds = listOf(copyInputs(checkNotNull(conditioned)), copyInputs(checkNotNull(unconditioned)))
+            conditioned?.close()
+            conditioned = null
+            if (unconditionedOwned) unconditioned?.close()
+            unconditioned = null
+            unconditionedOwned = false
+            use(feeds)
           }
         }
       }
     } finally {
       conditioned?.close()
-      unconditioned?.close()
+      if (unconditionedOwned) unconditioned?.close()
       owned.asReversed().forEach { it.close() }
     }
   }
@@ -156,7 +211,7 @@ class DongLaoTeacherRuntime(private val directory: File, private val maxThreads:
       synthesizeInternal("Xin chào.", "bich-tinh", check, Consumer { }, true)
       warmed = true
     }
-    if (calibrated || !extraMemory) return
+    if (ggufRuntime != null || calibrated || !extraMemory) return
     active(check)
     calibrationInputs(check) { feeds ->
       fun measure(candidate: OrtSession): Pair<Long, List<FloatArray>> {
@@ -188,7 +243,7 @@ class DongLaoTeacherRuntime(private val directory: File, private val maxThreads:
               kotlin.math.abs(x[i] - y[i]) <= 0.002f + 0.002f * kotlin.math.abs(x[i])
           }
         }
-      val baseline = measure(backbone)
+      val baseline = measure(checkNotNull(backbone))
       var best = baseline.first
       val reference = baseline.second
       val candidates = listOf(1, 2, 4, 6, 8).filter { it <= maxThreads && it !in testedThreads }
@@ -201,7 +256,7 @@ class DongLaoTeacherRuntime(private val directory: File, private val maxThreads:
           val trial = measure(candidate)
           testedThreads.add(count)
           if (same(reference, trial.second) && trial.first < best * 0.95) {
-            release(backbone)
+            release(checkNotNull(backbone))
             backbone = candidate
             threads = count
             best = trial.first
@@ -235,7 +290,7 @@ class DongLaoTeacherRuntime(private val directory: File, private val maxThreads:
   }
 
   private fun floatTensor(values: FloatArray, vararg shape: Long): OnnxTensor =
-    OnnxTensor.createTensor(env, FloatBuffer.wrap(values), shape)
+    OnnxTensor.createTensor(ortEnv(), FloatBuffer.wrap(values), shape)
 
   private fun readFloats(file: File, size: Int): FloatArray {
     require(file.length() == size.toLong() * 4)
@@ -269,7 +324,7 @@ class DongLaoTeacherRuntime(private val directory: File, private val maxThreads:
         fastBackbone = null
       }
     }
-    return backbone.run(feeds)
+    return checkNotNull(backbone).run(feeds)
   }
 
   fun synthesize(text: String, voice: String, check: BooleanSupplier, audio: Consumer<ShortArray>) =
@@ -281,40 +336,53 @@ class DongLaoTeacherRuntime(private val directory: File, private val maxThreads:
     val ids = phonemes(text)
     val frames = voiceFrames.getInt(voice)
     require(frames in 1..80)
-    val prompt = readFloats(File(directory, "voices/$voice.f32"), frames * 64)
+    val prompt = voicePrompt(voice, frames)
+    val nativeGguf = ggufRuntime
+    if (nativeGguf != null) {
+      val intIds = IntArray(ids.size) { ids[it].toInt() }
+      nativeGguf.synthesize(
+        tokens = intIds,
+        voiceId = voice,
+        voicePrompt = prompt,
+        voiceFrames = frames,
+        maxFrames = if (warming) 2 else 375,
+        temperature = temperature.toFloat(),
+        eosThreshold = eosThreshold,
+        eosCountdown = countdown,
+        holdbackSamples = HOLDBACK_SAMPLES,
+        check = check,
+        audio = audio,
+      )
+      warmed = true
+      return
+    }
     val random = Random()
-    val zero = FloatArray(0)
     val pending = ArrayList<FloatArray>(4)
-    val initialDecoderStates = ArrayList<OnnxTensor>()
     var condPast: OrtSession.Result? = null
     var nullPast: OrtSession.Result? = null
+    var nullPastOwned = false
     var decoderPast: OrtSession.Result? = null
     var first = true
     var tail = ShortArray(0)
     var remaining = -1
     var generated = 0
-    try {
-      for (i in 0 until states.length()) {
-        val dims = states.getJSONArray(i)
-        val c = dims.getInt(0)
-        val n = dims.getInt(1)
-        require(c in 1..4096 && n in 0..8192 && c.toLong()*n <= 8_000_000)
-        initialDecoderStates.add(floatTensor(FloatArray(c*n), 1, c.toLong(), n.toLong()))
-      }
-    } catch (error: Throwable) {
-      initialDecoderStates.forEach { it.close() }
-      throw error
-    }
+    val emptyPre = checkNotNull(emptyPrefixTensor)
+    val emptyPast = checkNotNull(emptyPastTensor)
+    val decoderInit = initialDecoderStates
+    val decoderSession = checkNotNull(decoder)
+    val prefixSession = checkNotNull(prefix)
+    val guideSession = checkNotNull(guide)
     val decoderWorker = DongLaoDecodePipeline(check, { flat ->
       active(check)
       val count = flat.size / 64
       val feeds = mutableMapOf<String, OnnxTensor>()
-      for (i in 0 until states.length()) {
-        feeds["state_$i"] = (decoderPast?.get(i+1) as? OnnxTensor) ?: initialDecoderStates[i]
+      val stateCount = checkNotNull(states).length()
+      for (i in 0 until stateCount) {
+        feeds["state_$i"] = (decoderPast?.get(i + 1) as? OnnxTensor) ?: decoderInit[i]
       }
       floatTensor(flat, 1, count.toLong(), 64).use { latents ->
         feeds["latents"] = latents
-        val next = decoder.run(feeds)
+        val next = decoderSession.run(feeds)
         decoderPast?.close()
         decoderPast = next
         val wave = read(next[0] as OnnxTensor)
@@ -325,7 +393,7 @@ class DongLaoTeacherRuntime(private val directory: File, private val maxThreads:
         }
         first = false
         val combined = tail + samples
-        val emitCount = (combined.size - 960).coerceAtLeast(0)
+        val emitCount = (combined.size - HOLDBACK_SAMPLES).coerceAtLeast(0)
         tail = combined.copyOfRange(emitCount, combined.size)
         if (emitCount > 0) {
           active(check)
@@ -341,7 +409,6 @@ class DongLaoTeacherRuntime(private val directory: File, private val maxThreads:
       }
     }, {
       decoderPast?.close()
-      initialDecoderStates.forEach { it.close() }
     })
     fun emit() {
       if (pending.isEmpty()) return
@@ -351,41 +418,40 @@ class DongLaoTeacherRuntime(private val directory: File, private val maxThreads:
       pending.clear()
     }
     try {
-      OnnxTensor.createTensor(env, LongBuffer.wrap(ids), longArrayOf(1, ids.size.toLong())).use { tokens ->
+      OnnxTensor.createTensor(ortEnv(), LongBuffer.wrap(ids), longArrayOf(1, ids.size.toLong())).use { tokens ->
         floatTensor(prompt, 1, frames.toLong(), 64).use { voiceTensor ->
-          prefix.run(mapOf("tokens" to tokens, "voice" to voiceTensor)).use { pre ->
-            floatTensor(nullPrefix, 1, 1, 512).use { nullPre ->
-              floatTensor(zero, 1, 0, 512).use { emptyPre ->
-                floatTensor(zero, 1, heads.toLong(), 0, headDim.toLong()).use { emptyPast ->
-                  var x = bos
-                  for (index in 0 until (if (warming) 2 else 375)) {
-                    active(check)
-                    val noise = FloatArray(64) { (random.nextGaussian() * noiseScale).toFloat() }
-                    floatTensor(x, 1, 64).use { lat ->
-                      val nextCond = branch(if (index == 0) pre[0] as OnnxTensor else emptyPre, lat, condPast, emptyPast, index > 0)
-                      condPast?.close()
-                      condPast = nextCond
-                      active(check)
-                      val nextNull = branch(if (index == 0) nullPre else emptyPre, lat, nullPast, emptyPast, index > 0)
-                      nullPast?.close()
-                      nullPast = nextNull
-                      floatTensor(noise, 1, 64).use { noiseTensor ->
-                        guide.run(mapOf("conditioned" to nextCond[0] as OnnxTensor, "unconditioned" to nextNull[0] as OnnxTensor, "noise" to noiseTensor)).use { out ->
-                          x = read(out[0] as OnnxTensor)
-                          val eos = read(out[1] as OnnxTensor).single()
-                          require(x.size == 64 && x.all { it.isFinite() } && eos.isFinite())
-                          if (eos > eosThreshold && remaining < 0) remaining = countdown
-                        }
-                      }
-                    }
-                    if (remaining > 0) remaining--
-                    if (remaining == 0 && !warming) break
-                    pending.add(x)
-                    generated++
-                    if (pending.size >= (if (generated <= 2) 1 else 4)) emit()
+          prefixSession.run(mapOf("tokens" to tokens, "voice" to voiceTensor)).use { pre ->
+            var x = bos
+            for (index in 0 until (if (warming) 2 else 375)) {
+              active(check)
+              val noise = FloatArray(64) { (random.nextGaussian() * noiseScale).toFloat() }
+              floatTensor(x, 1, 64).use { lat ->
+                val nextCond = branch(if (index == 0) pre[0] as OnnxTensor else emptyPre, lat, condPast, emptyPast, index > 0)
+                condPast?.close()
+                condPast = nextCond
+                active(check)
+                val nextNull = if (index == 0) {
+                  nullStep0()
+                } else {
+                  branch(emptyPre, lat, nullPast, emptyPast, true)
+                }
+                if (nullPastOwned) nullPast?.close()
+                nullPast = nextNull
+                nullPastOwned = index > 0
+                floatTensor(noise, 1, 64).use { noiseTensor ->
+                  guideSession.run(mapOf("conditioned" to nextCond[0] as OnnxTensor, "unconditioned" to nextNull[0] as OnnxTensor, "noise" to noiseTensor)).use { out ->
+                    x = read(out[0] as OnnxTensor)
+                    val eos = read(out[1] as OnnxTensor).single()
+                    require(x.size == 64 && x.all { it.isFinite() } && eos.isFinite())
+                    if (eos > eosThreshold && remaining < 0) remaining = countdown
                   }
                 }
               }
+              if (remaining > 0) remaining--
+              if (remaining == 0 && !warming) break
+              pending.add(x)
+              generated++
+              if (pending.size >= (if (generated <= 2) 1 else 4)) emit()
             }
           }
         }
@@ -397,16 +463,29 @@ class DongLaoTeacherRuntime(private val directory: File, private val maxThreads:
     } finally {
       decoderWorker.close()
       condPast?.close()
-      nullPast?.close()
+      if (nullPastOwned) nullPast?.close()
     }
   }
 
   override fun close() {
+    runCatching { ggufRuntime?.close() }
+    ggufRuntime = null
+    runCatching { cachedNullStep0?.close() }
+    cachedNullStep0 = null
+    staticTensors.asReversed().forEach { runCatching { it.close() } }
+    staticTensors.clear()
+    nullPrefixTensor = null
+    emptyPrefixTensor = null
+    emptyPastTensor = null
+    initialDecoderStates = emptyList()
     sessions.keys.toList().asReversed().forEach { release(it) }
     if (phonemizer != 0L) {
       SeaPhonemizer.close(phonemizer)
       phonemizer = 0L
     }
   }
-}
 
+  companion object {
+    private const val HOLDBACK_SAMPLES = 360
+  }
+}

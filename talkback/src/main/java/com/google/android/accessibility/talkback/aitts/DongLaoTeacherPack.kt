@@ -20,17 +20,26 @@ object DongLaoTeacherPack {
   private const val INDEX = "donglao-teacher-int8-beta.json"
   private const val ID = "donglao-teacher-int8-v1"
   private const val MAX = 700L * 1024 * 1024
-  private val expected = setOf("config.json", "prefix.onnx", "backbone_int8.onnx", "guided_head.onnx",
-    "decoder_stream.onnx", "bos_latent.f32", "null_prefix.f32", "vocab.json", "voices.json",
+  private val commonFiles = setOf("config.json", "vocab.json", "voices.json",
     "verification.json", "LICENSE", "NOTICE", "SEA_G2P_LICENSE", "sea_g2p.bin")
+  private val onnxFiles = setOf("prefix.onnx", "backbone_int8.onnx", "guided_head.onnx",
+    "decoder_stream.onnx", "bos_latent.f32", "null_prefix.f32")
+  private val ggufFiles = setOf("teacher-q8_0.gguf", "teacher.gguf")
+  private val allowedFiles = commonFiles + onnxFiles + ggufFiles
+  private val supportedPrecisions = setOf("int8-backbone-fp32-head-decoder", "gguf-q8_0")
   private val voiceFile = Regex("voices/[a-z0-9-]{1,64}\\.f32")
   private val shaPattern = Regex("[a-f0-9]{64}")
   private val worker = Executors.newSingleThreadExecutor()
   private val main = Handler(Looper.getMainLooper())
 
   private fun root(context: Context) = File(context.filesDir, ID)
-  @JvmStatic fun isInstalled(context: Context): Boolean =
-    File(root(context), ".ready").isFile && expected.all { File(root(context), it).isFile }
+  @JvmStatic fun isInstalled(context: Context): Boolean {
+    val dir = root(context)
+    if (!File(dir, ".ready").isFile || !commonFiles.all { File(dir, it).isFile }) return false
+    val hasOnnx = onnxFiles.all { File(dir, it).isFile }
+    val hasGguf = ggufFiles.any { File(dir, it).isFile }
+    return hasOnnx || hasGguf
+  }
 
   @JvmStatic fun directory(context: Context): File {
     check(isInstalled(context))
@@ -91,8 +100,10 @@ object DongLaoTeacherPack {
     ZipFile(zip).use { pack ->
       val entries = pack.entries().asSequence().toList()
       val names = entries.map { it.name }.toSet()
-      require(entries.size == names.size && entries.size <= 700 && names.containsAll(expected + "manifest.json"))
-      require(entries.all { !it.isDirectory && it.size in 1..MAX && (it.name in expected || it.name == "manifest.json" || voiceFile.matches(it.name)) })
+      val hasOnnx = names.containsAll(onnxFiles)
+      val hasGguf = ggufFiles.any { it in names }
+      require(entries.size == names.size && entries.size <= 700 && names.containsAll(commonFiles + "manifest.json") && (hasOnnx || hasGguf))
+      require(entries.all { !it.isDirectory && it.size in 1..MAX && (it.name in allowedFiles || it.name == "manifest.json" || voiceFile.matches(it.name)) })
       require(entries.sumOf { it.size } <= MAX)
       val manifestEntry = pack.getEntry("manifest.json")
       require(manifestEntry.size <= 2 * 1024 * 1024)
@@ -111,7 +122,7 @@ object DongLaoTeacherPack {
       require(seen == names - "manifest.json")
       val config = JSONObject(File(destination, "config.json").readText())
       require(config.getString("variant") == "teacher" && config.getInt("layers") == 24 &&
-        config.getString("precision") == "int8-backbone-fp32-head-decoder" && config.getDouble("cfg") == 2.0)
+        config.getString("precision") in supportedPrecisions && config.getDouble("cfg") == 2.0)
       val voices = config.getJSONObject("voice_frames")
       require(voices.length() > 10)
       for (id in voices.keys()) {

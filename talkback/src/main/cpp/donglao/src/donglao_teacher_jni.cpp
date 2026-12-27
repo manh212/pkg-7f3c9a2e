@@ -1,0 +1,792 @@
+#include "dtts.h"
+#include <jni.h>
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <condition_variable>
+#include <cstdint>
+#include <cstring>
+#include <deque>
+#include <memory>
+#include <mutex>
+#include <random>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace {
+
+ggml_tensor* layer_norm(ggml_context* c, ggml_tensor* x, ggml_tensor* w, ggml_tensor* b, float eps) {
+    ggml_tensor* y = ggml_norm(c, x, eps);
+    if (w) y = ggml_mul(c, y, w);
+    if (b) y = ggml_add(c, y, b);
+    return y;
+}
+
+ggml_tensor* linear(ggml_context* c, ggml_tensor* w, ggml_tensor* b, ggml_tensor* x) {
+    ggml_tensor* y = ggml_mul_mat(c, w, x);
+    return b ? ggml_add(c, y, b) : y;
+}
+
+struct LayerW {
+    ggml_tensor* an_w;
+    ggml_tensor* an_b;
+    ggml_tensor* qkv;
+    ggml_tensor* out;
+    ggml_tensor* fn_w;
+    ggml_tensor* fn_b;
+    ggml_tensor* up;
+    ggml_tensor* down;
+};
+
+struct HeadW {
+    ggml_tensor* ln_w;
+    ggml_tensor* ln_b;
+    ggml_tensor* m0_w;
+    ggml_tensor* m0_b;
+    ggml_tensor* m1_w;
+    ggml_tensor* m1_b;
+    ggml_tensor* ada_w;
+    ggml_tensor* ada_b;
+};
+
+struct TeacherEngine {
+    const dtts::Weights& W;
+    dtts::HParams hp;
+    int n_ctx = 512;
+    float cfg_coef = 2.0f;
+
+    ggml_backend_t backend = nullptr;
+    ggml_context* kvctx = nullptr;
+    ggml_backend_buffer_t kvbuf = nullptr;
+    ggml_gallocr_t galloc_step = nullptr;
+    ggml_gallocr_t galloc_pre = nullptr;
+    std::vector<uint8_t> arena;
+
+    ggml_tensor* tok_embd = nullptr;
+    ggml_tensor* voice_proj = nullptr;
+    ggml_tensor* bos_before_voice = nullptr;
+    ggml_tensor* bos_latent = nullptr;
+    ggml_tensor* in_proj = nullptr;
+    ggml_tensor* audio_cond = nullptr;
+    ggml_tensor* out_norm_w = nullptr;
+    ggml_tensor* out_norm_b = nullptr;
+    ggml_tensor* eos_w = nullptr;
+    ggml_tensor* eos_b = nullptr;
+    ggml_tensor* h_tcond = nullptr;
+    ggml_tensor* h_cond_w = nullptr;
+    ggml_tensor* h_cond_b = nullptr;
+    ggml_tensor* h_in_w = nullptr;
+    ggml_tensor* h_in_b = nullptr;
+    ggml_tensor* hf_ada_w = nullptr;
+    ggml_tensor* hf_ada_b = nullptr;
+    ggml_tensor* hf_lin_w = nullptr;
+    ggml_tensor* hf_lin_b = nullptr;
+    std::vector<LayerW> layers;
+    std::vector<HeadW> heads;
+
+    std::vector<ggml_tensor*> k_cache[2];
+    std::vector<ggml_tensor*> v_cache[2];
+    int cached_voice_len = 0;
+    bool cached_null0 = false;
+    std::vector<float> bos_lat_vec;
+
+    TeacherEngine(const dtts::Weights& w, int threads)
+        : W(w), hp(w.hp()), arena(6 * 1024 * 1024) {
+        backend = ggml_backend_cpu_init();
+        ggml_backend_cpu_set_n_threads(backend, threads);
+
+        tok_embd = W.get("tok_embd.weight");
+        voice_proj = W.get("voice_proj.weight");
+        bos_before_voice = W.get("bos_before_voice");
+        bos_latent = W.get("bos_latent");
+        in_proj = W.get("in_proj.weight");
+        audio_cond = W.get("audio_cond");
+        out_norm_w = W.get("out_norm.weight");
+        out_norm_b = W.get("out_norm.bias");
+        eos_w = W.get("eos.weight");
+        eos_b = W.get("eos.bias");
+        h_tcond = W.get("head.tcond");
+        h_cond_w = W.get("head.cond_embed.weight");
+        h_cond_b = W.get("head.cond_embed.bias");
+        h_in_w = W.get("head.in_proj.weight");
+        h_in_b = W.get("head.in_proj.bias");
+        hf_ada_w = W.get("head.final.ada.weight");
+        hf_ada_b = W.get("head.final.ada.bias");
+        hf_lin_w = W.get("head.final.linear.weight");
+        hf_lin_b = W.get("head.final.linear.bias");
+
+        layers.resize(hp.n_layers);
+        for (int i = 0; i < hp.n_layers; i++) {
+            std::string p = "blk." + std::to_string(i) + ".";
+            layers[i] = {
+                W.get(p + "attn_norm.weight"), W.get(p + "attn_norm.bias"),
+                W.get(p + "attn_qkv.weight"),  W.get(p + "attn_out.weight"),
+                W.get(p + "ffn_norm.weight"),  W.get(p + "ffn_norm.bias"),
+                W.get(p + "ffn_up.weight"),    W.get(p + "ffn_down.weight")
+            };
+        }
+        heads.resize(hp.head_blocks);
+        for (int b = 0; b < hp.head_blocks; b++) {
+            std::string p = "head.blk." + std::to_string(b) + ".";
+            heads[b] = {
+                W.get(p + "ln.weight"),   W.get(p + "ln.bias"),
+                W.get(p + "mlp0.weight"), W.get(p + "mlp0.bias"),
+                W.get(p + "mlp1.weight"), W.get(p + "mlp1.bias"),
+                W.get(p + "ada.weight"),  W.get(p + "ada.bias")
+            };
+        }
+
+        bos_lat_vec.resize(hp.latent_dim);
+        std::memcpy(bos_lat_vec.data(), bos_latent->data, hp.latent_dim * sizeof(float));
+
+        ggml_init_params kvp{ggml_tensor_overhead() * 4 * (size_t)hp.n_layers + 2048, nullptr, true};
+        kvctx = ggml_init(kvp);
+        for (int br = 0; br < 2; br++) {
+            k_cache[br].resize(hp.n_layers);
+            v_cache[br].resize(hp.n_layers);
+            for (int i = 0; i < hp.n_layers; i++) {
+                k_cache[br][i] = ggml_new_tensor_3d(kvctx, GGML_TYPE_F16, hp.head_dim, n_ctx, hp.n_heads);
+                v_cache[br][i] = ggml_new_tensor_3d(kvctx, GGML_TYPE_F16, hp.head_dim, n_ctx, hp.n_heads);
+            }
+        }
+        kvbuf = ggml_backend_alloc_ctx_tensors(kvctx, backend);
+        ggml_backend_buffer_clear(kvbuf, 0);
+
+        galloc_step = ggml_gallocr_new(ggml_backend_get_default_buffer_type(backend));
+        galloc_pre = ggml_gallocr_new(ggml_backend_get_default_buffer_type(backend));
+    }
+
+    ~TeacherEngine() {
+        ggml_gallocr_free(galloc_step);
+        ggml_gallocr_free(galloc_pre);
+        ggml_backend_buffer_free(kvbuf);
+        ggml_free(kvctx);
+        ggml_backend_free(backend);
+    }
+
+    void set_threads(int n) {
+        ggml_backend_cpu_set_n_threads(backend, std::max(1, n));
+    }
+
+    static void fill_causal_mask(ggml_tensor* t_mask, int pos0, int T, int n_kv) {
+        int rows = GGML_PAD(T, 16);
+        std::vector<ggml_fp16_t> m((size_t)n_kv * rows, ggml_fp32_to_fp16(-INFINITY));
+        ggml_fp16_t zero = ggml_fp32_to_fp16(0.0f);
+        for (int r = 0; r < T; r++) {
+            int max_k = pos0 + r;
+            for (int k = 0; k <= max_k && k < n_kv; k++) {
+                m[(size_t)r * n_kv + k] = zero;
+            }
+        }
+        ggml_backend_tensor_set(t_mask, m.data(), 0, m.size() * sizeof(ggml_fp16_t));
+    }
+
+    void build_head(ggml_context* c, ggml_tensor* z, ggml_tensor* t_noise, ggml_tensor*& lat_out, ggml_tensor*& eos_out) {
+        const int d = hp.d_model;
+        const size_t fs = sizeof(float);
+        eos_out = linear(c, ggml_reshape_2d(c, eos_w, d, 1), eos_b, z);
+        ggml_tensor* y = ggml_silu(c, ggml_add(c, linear(c, h_cond_w, h_cond_b, z), h_tcond));
+        ggml_tensor* hh = linear(c, h_in_w, h_in_b, t_noise);
+        for (int b = 0; b < hp.head_blocks; b++) {
+            const HeadW& HW = heads[b];
+            ggml_tensor* mod = linear(c, HW.ada_w, HW.ada_b, y);
+            ggml_tensor* shift = ggml_view_1d(c, mod, d, 0);
+            ggml_tensor* scale = ggml_view_1d(c, mod, d, d * fs);
+            ggml_tensor* gate = ggml_view_1d(c, mod, d, 2 * d * fs);
+            ggml_tensor* n = layer_norm(c, hh, HW.ln_w, HW.ln_b, 1e-6f);
+            n = ggml_add(c, ggml_add(c, n, ggml_mul(c, n, scale)), shift);
+            n = linear(c, HW.m0_w, HW.m0_b, n);
+            n = ggml_silu(c, n);
+            n = linear(c, HW.m1_w, HW.m1_b, n);
+            hh = ggml_add(c, hh, ggml_mul(c, gate, n));
+        }
+        ggml_tensor* fmod = linear(c, hf_ada_w, hf_ada_b, y);
+        ggml_tensor* fshift = ggml_view_1d(c, fmod, d, 0);
+        ggml_tensor* fscale = ggml_view_1d(c, fmod, d, d * fs);
+        ggml_tensor* fn = ggml_norm(c, hh, 1e-6f);
+        fn = ggml_add(c, ggml_add(c, fn, ggml_mul(c, fn, fscale)), fshift);
+        ggml_tensor* v = linear(c, hf_lin_w, hf_lin_b, fn);
+        lat_out = ggml_add(c, t_noise, v);
+    }
+
+    void cache_voice_prefix(const float* voice, int nv) {
+        const int d = hp.d_model, H = hp.n_heads, D = hp.head_dim, L = hp.n_layers, ld = hp.latent_dim;
+        {
+            int T = 1 + nv;
+            ggml_init_params ip{arena.size(), arena.data(), true};
+            ggml_context* c = ggml_init(ip);
+            ggml_cgraph* gf = ggml_new_graph_custom(c, 4096, false);
+            ggml_tensor* t_voice = ggml_new_tensor_2d(c, GGML_TYPE_F32, ld, nv);
+            ggml_set_input(t_voice);
+            ggml_tensor* t_pos = ggml_new_tensor_1d(c, GGML_TYPE_I32, T);
+            ggml_set_input(t_pos);
+            ggml_tensor* t_mask = ggml_new_tensor_2d(c, GGML_TYPE_F16, T, GGML_PAD(T, 16));
+            ggml_set_input(t_mask);
+
+            ggml_tensor* x = ggml_concat(c, ggml_reshape_2d(c, bos_before_voice, d, 1), ggml_mul_mat(c, voice_proj, t_voice), 1);
+            for (int il = 0; il < L; il++) {
+                const LayerW& LW = layers[il];
+                ggml_tensor* h = layer_norm(c, x, LW.an_w, LW.an_b, 1e-5f);
+                ggml_tensor* qkv = ggml_mul_mat(c, LW.qkv, h);
+                const size_t es = ggml_element_size(qkv);
+                ggml_tensor* q = ggml_view_3d(c, qkv, D, H, T, D * es, qkv->nb[1], 0);
+                ggml_tensor* k = ggml_view_3d(c, qkv, D, H, T, D * es, qkv->nb[1], d * es);
+                ggml_tensor* v = ggml_view_3d(c, qkv, D, H, T, D * es, qkv->nb[1], 2 * d * es);
+                q = ggml_rope_ext(c, q, t_pos, nullptr, D, GGML_ROPE_TYPE_NORMAL, 0, hp.rope_max_period, 1.f, 0.f, 1.f, 32.f, 1.f);
+                k = ggml_rope_ext(c, k, t_pos, nullptr, D, GGML_ROPE_TYPE_NORMAL, 0, hp.rope_max_period, 1.f, 0.f, 1.f, 32.f, 1.f);
+                ggml_tensor* kc = k_cache[0][il];
+                ggml_tensor* vc = v_cache[0][il];
+                ggml_tensor* k_dst = ggml_view_3d(c, kc, D, T, H, kc->nb[1], kc->nb[2], 0);
+                ggml_tensor* v_dst = ggml_view_3d(c, vc, D, T, H, vc->nb[1], vc->nb[2], 0);
+                ggml_build_forward_expand(gf, ggml_cpy(c, ggml_permute(c, k, 0, 2, 1, 3), k_dst));
+                ggml_build_forward_expand(gf, ggml_cpy(c, ggml_permute(c, v, 0, 2, 1, 3), v_dst));
+                if (il < L - 1) {
+                    ggml_tensor* K = ggml_view_3d(c, kc, D, T, H, kc->nb[1], kc->nb[2], 0);
+                    ggml_tensor* V = ggml_view_3d(c, vc, D, T, H, vc->nb[1], vc->nb[2], 0);
+                    ggml_tensor* att = ggml_flash_attn_ext(c, ggml_permute(c, q, 0, 2, 1, 3), K, V, t_mask, 1.0f, 0.0f, 0.0f);
+                    x = ggml_add(c, x, ggml_mul_mat(c, LW.out, ggml_reshape_2d(c, att, d, T)));
+                    h = layer_norm(c, x, LW.fn_w, LW.fn_b, 1e-5f);
+                    x = ggml_add(c, x, ggml_mul_mat(c, LW.down, ggml_gelu_erf(c, ggml_mul_mat(c, LW.up, h))));
+                }
+            }
+            ggml_gallocr_alloc_graph(galloc_pre, gf);
+            ggml_backend_tensor_set(t_voice, voice, 0, (size_t)nv * ld * sizeof(float));
+            std::vector<int32_t> pos(T);
+            for (int i = 0; i < T; i++) pos[i] = i;
+            ggml_backend_tensor_set(t_pos, pos.data(), 0, T * sizeof(int32_t));
+            fill_causal_mask(t_mask, 0, T, T);
+            ggml_backend_graph_compute(backend, gf);
+            ggml_free(c);
+            cached_voice_len = T;
+        }
+        if (!cached_null0) {
+            ggml_init_params ip{arena.size(), arena.data(), true};
+            ggml_context* c = ggml_init(ip);
+            ggml_cgraph* gf = ggml_new_graph_custom(c, 4096, false);
+            ggml_tensor* t_pos = ggml_new_tensor_1d(c, GGML_TYPE_I32, 1);
+            ggml_set_input(t_pos);
+            ggml_tensor* x = ggml_reshape_2d(c, bos_before_voice, d, 1);
+            for (int il = 0; il < L; il++) {
+                const LayerW& LW = layers[il];
+                ggml_tensor* h = layer_norm(c, x, LW.an_w, LW.an_b, 1e-5f);
+                ggml_tensor* qkv = ggml_mul_mat(c, LW.qkv, h);
+                const size_t es = ggml_element_size(qkv);
+                ggml_tensor* q = ggml_view_3d(c, qkv, D, H, 1, D * es, qkv->nb[1], 0);
+                ggml_tensor* k = ggml_view_3d(c, qkv, D, H, 1, D * es, qkv->nb[1], d * es);
+                ggml_tensor* v = ggml_view_3d(c, qkv, D, H, 1, D * es, qkv->nb[1], 2 * d * es);
+                q = ggml_rope_ext(c, q, t_pos, nullptr, D, GGML_ROPE_TYPE_NORMAL, 0, hp.rope_max_period, 1.f, 0.f, 1.f, 32.f, 1.f);
+                k = ggml_rope_ext(c, k, t_pos, nullptr, D, GGML_ROPE_TYPE_NORMAL, 0, hp.rope_max_period, 1.f, 0.f, 1.f, 32.f, 1.f);
+                ggml_tensor* kc = k_cache[1][il];
+                ggml_tensor* vc = v_cache[1][il];
+                ggml_tensor* k_dst = ggml_view_3d(c, kc, D, 1, H, kc->nb[1], kc->nb[2], 0);
+                ggml_tensor* v_dst = ggml_view_3d(c, vc, D, 1, H, vc->nb[1], vc->nb[2], 0);
+                ggml_build_forward_expand(gf, ggml_cpy(c, ggml_permute(c, k, 0, 2, 1, 3), k_dst));
+                ggml_build_forward_expand(gf, ggml_cpy(c, ggml_permute(c, v, 0, 2, 1, 3), v_dst));
+                if (il < L - 1) {
+                    ggml_tensor* K = ggml_view_3d(c, kc, D, 1, H, kc->nb[1], kc->nb[2], 0);
+                    ggml_tensor* V = ggml_view_3d(c, vc, D, 1, H, vc->nb[1], vc->nb[2], 0);
+                    ggml_tensor* att = ggml_flash_attn_ext(c, ggml_permute(c, q, 0, 2, 1, 3), K, V, nullptr, 1.0f, 0.0f, 0.0f);
+                    x = ggml_add(c, x, ggml_mul_mat(c, LW.out, ggml_reshape_2d(c, att, d, 1)));
+                    h = layer_norm(c, x, LW.fn_w, LW.fn_b, 1e-5f);
+                    x = ggml_add(c, x, ggml_mul_mat(c, LW.down, ggml_gelu_erf(c, ggml_mul_mat(c, LW.up, h))));
+                }
+            }
+            ggml_gallocr_alloc_graph(galloc_pre, gf);
+            int32_t p0 = 0;
+            ggml_backend_tensor_set(t_pos, &p0, 0, sizeof(int32_t));
+            ggml_backend_graph_compute(backend, gf);
+            ggml_free(c);
+            cached_null0 = true;
+        }
+    }
+
+    void run_branch_z(int br, int pos0, const int32_t* tokens, int nt, const float* latent, std::vector<float>& z_out, bool is_prefill) {
+        const int d = hp.d_model, H = hp.n_heads, D = hp.head_dim, L = hp.n_layers, ld = hp.latent_dim;
+        const int T = nt + 1;
+        const int n_kv = pos0 + T;
+
+        ggml_init_params ip{arena.size(), arena.data(), true};
+        ggml_context* c = ggml_init(ip);
+        ggml_cgraph* gf = ggml_new_graph_custom(c, 4096, false);
+
+        ggml_tensor* t_lat = ggml_new_tensor_2d(c, GGML_TYPE_F32, ld, 1);
+        ggml_set_input(t_lat);
+        ggml_tensor* t_pos = ggml_new_tensor_1d(c, GGML_TYPE_I32, T);
+        ggml_set_input(t_pos);
+        ggml_tensor* t_tok = nullptr;
+        ggml_tensor* t_mask = nullptr;
+
+        ggml_tensor* x_lat = ggml_add(c, linear(c, in_proj, nullptr, t_lat), audio_cond);
+        ggml_tensor* x = x_lat;
+        if (nt > 0) {
+            t_tok = ggml_new_tensor_1d(c, GGML_TYPE_I32, nt);
+            ggml_set_input(t_tok);
+            ggml_tensor* te = ggml_get_rows(c, tok_embd, t_tok);
+            x = ggml_concat(c, te, x_lat, 1);
+        }
+        if (T > 1) {
+            t_mask = ggml_new_tensor_2d(c, GGML_TYPE_F16, n_kv, GGML_PAD(T, 16));
+            ggml_set_input(t_mask);
+        }
+
+        for (int il = 0; il < L; il++) {
+            const LayerW& LW = layers[il];
+            ggml_tensor* h = layer_norm(c, x, LW.an_w, LW.an_b, 1e-5f);
+            ggml_tensor* qkv = ggml_mul_mat(c, LW.qkv, h);
+            const size_t es = ggml_element_size(qkv);
+            ggml_tensor* q = ggml_view_3d(c, qkv, D, H, T, D * es, qkv->nb[1], 0);
+            ggml_tensor* k = ggml_view_3d(c, qkv, D, H, T, D * es, qkv->nb[1], d * es);
+            ggml_tensor* v = ggml_view_3d(c, qkv, D, H, T, D * es, qkv->nb[1], 2 * d * es);
+            q = ggml_rope_ext(c, q, t_pos, nullptr, D, GGML_ROPE_TYPE_NORMAL, 0, hp.rope_max_period, 1.f, 0.f, 1.f, 32.f, 1.f);
+            k = ggml_rope_ext(c, k, t_pos, nullptr, D, GGML_ROPE_TYPE_NORMAL, 0, hp.rope_max_period, 1.f, 0.f, 1.f, 32.f, 1.f);
+            ggml_tensor* kc = k_cache[br][il];
+            ggml_tensor* vc = v_cache[br][il];
+            ggml_tensor* k_dst = ggml_view_3d(c, kc, D, T, H, kc->nb[1], kc->nb[2], (size_t)pos0 * kc->nb[1]);
+            ggml_tensor* v_dst = ggml_view_3d(c, vc, D, T, H, vc->nb[1], vc->nb[2], (size_t)pos0 * vc->nb[1]);
+            ggml_build_forward_expand(gf, ggml_cpy(c, ggml_permute(c, k, 0, 2, 1, 3), k_dst));
+            ggml_build_forward_expand(gf, ggml_cpy(c, ggml_permute(c, v, 0, 2, 1, 3), v_dst));
+
+            ggml_tensor* K = ggml_view_3d(c, kc, D, n_kv, H, kc->nb[1], kc->nb[2], 0);
+            ggml_tensor* V = ggml_view_3d(c, vc, D, n_kv, H, vc->nb[1], vc->nb[2], 0);
+            ggml_tensor* att = ggml_flash_attn_ext(c, ggml_permute(c, q, 0, 2, 1, 3), K, V, t_mask, 1.0f, 0.0f, 0.0f);
+            x = ggml_add(c, x, ggml_mul_mat(c, LW.out, ggml_reshape_2d(c, att, d, T)));
+            h = layer_norm(c, x, LW.fn_w, LW.fn_b, 1e-5f);
+            x = ggml_add(c, x, ggml_mul_mat(c, LW.down, ggml_gelu_erf(c, ggml_mul_mat(c, LW.up, h))));
+        }
+        ggml_tensor* last = (T > 1) ? ggml_view_2d(c, x, d, 1, x->nb[1], (size_t)(T - 1) * x->nb[1]) : x;
+        ggml_tensor* z = layer_norm(c, last, out_norm_w, out_norm_b, 1e-5f);
+        ggml_build_forward_expand(gf, z);
+
+        ggml_gallocr_alloc_graph(is_prefill ? galloc_pre : galloc_step, gf);
+        ggml_backend_tensor_set(t_lat, latent, 0, ld * sizeof(float));
+        std::vector<int32_t> pos(T);
+        for (int i = 0; i < T; i++) pos[i] = pos0 + i;
+        ggml_backend_tensor_set(t_pos, pos.data(), 0, T * sizeof(int32_t));
+        if (t_tok) ggml_backend_tensor_set(t_tok, tokens, 0, nt * sizeof(int32_t));
+        if (t_mask) fill_causal_mask(t_mask, pos0, T, n_kv);
+        ggml_backend_graph_compute(backend, gf);
+
+        z_out.resize(d);
+        ggml_backend_tensor_get(z, z_out.data(), 0, d * sizeof(float));
+        ggml_free(c);
+    }
+
+    void run_guided_head(const float* zc, const float* zn, const float* noise, float* lat_out, float* eos_out) {
+        const int d = hp.d_model, ld = hp.latent_dim;
+        ggml_init_params ip{arena.size(), arena.data(), true};
+        ggml_context* c = ggml_init(ip);
+        ggml_cgraph* gf = ggml_new_graph_custom(c, 512, false);
+
+        ggml_tensor* t_zc = ggml_new_tensor_2d(c, GGML_TYPE_F32, d, 1);
+        ggml_set_input(t_zc);
+        ggml_tensor* t_zn = ggml_new_tensor_2d(c, GGML_TYPE_F32, d, 1);
+        ggml_set_input(t_zn);
+        ggml_tensor* t_noise = ggml_new_tensor_2d(c, GGML_TYPE_F32, ld, 1);
+        ggml_set_input(t_noise);
+        ggml_tensor* z = ggml_add(c, t_zn, ggml_scale(c, ggml_sub(c, t_zc, t_zn), cfg_coef));
+
+        ggml_tensor* lo = nullptr;
+        ggml_tensor* eo = nullptr;
+        build_head(c, z, t_noise, lo, eo);
+        ggml_build_forward_expand(gf, lo);
+        ggml_build_forward_expand(gf, eo);
+
+        ggml_gallocr_alloc_graph(galloc_pre, gf);
+        ggml_backend_tensor_set(t_zc, zc, 0, d * sizeof(float));
+        ggml_backend_tensor_set(t_zn, zn, 0, d * sizeof(float));
+        ggml_backend_tensor_set(t_noise, noise, 0, ld * sizeof(float));
+        ggml_backend_graph_compute(backend, gf);
+        ggml_backend_tensor_get(lo, lat_out, 0, ld * sizeof(float));
+        ggml_backend_tensor_get(eo, eos_out, 0, sizeof(float));
+        ggml_free(c);
+    }
+
+    void run_batched_cfg_step(int pos_c, int pos_n, const float* latent, const float* noise, float* lat_out, float* eos_out) {
+        const int d = hp.d_model, H = hp.n_heads, D = hp.head_dim, L = hp.n_layers, ld = hp.latent_dim;
+        ggml_init_params ip{arena.size(), arena.data(), true};
+        ggml_context* c = ggml_init(ip);
+        ggml_cgraph* gf = ggml_new_graph_custom(c, 6144, false);
+
+        ggml_tensor* t_lat = ggml_new_tensor_2d(c, GGML_TYPE_F32, ld, 1);
+        ggml_set_input(t_lat);
+        ggml_tensor* t_noise = ggml_new_tensor_2d(c, GGML_TYPE_F32, ld, 1);
+        ggml_set_input(t_noise);
+        ggml_tensor* t_pos_c = ggml_new_tensor_1d(c, GGML_TYPE_I32, 1);
+        ggml_set_input(t_pos_c);
+        ggml_tensor* t_pos_n = ggml_new_tensor_1d(c, GGML_TYPE_I32, 1);
+        ggml_set_input(t_pos_n);
+
+        ggml_tensor* x1 = ggml_add(c, linear(c, in_proj, nullptr, t_lat), audio_cond);
+        ggml_tensor* x = ggml_concat(c, x1, x1, 1);
+
+        int pos_arr[2] = {pos_c, pos_n};
+        ggml_tensor* tpos_arr[2] = {t_pos_c, t_pos_n};
+        for (int il = 0; il < L; il++) {
+            const LayerW& LW = layers[il];
+            ggml_tensor* h = layer_norm(c, x, LW.an_w, LW.an_b, 1e-5f);
+            ggml_tensor* qkv = ggml_mul_mat(c, LW.qkv, h);
+            const size_t es = ggml_element_size(qkv);
+            ggml_tensor* att_br[2];
+            for (int br = 0; br < 2; br++) {
+                size_t col_off = (size_t)br * qkv->nb[1];
+                ggml_tensor* q = ggml_view_3d(c, qkv, D, H, 1, D * es, qkv->nb[1], col_off);
+                ggml_tensor* k = ggml_view_3d(c, qkv, D, H, 1, D * es, qkv->nb[1], col_off + d * es);
+                ggml_tensor* v = ggml_view_3d(c, qkv, D, H, 1, D * es, qkv->nb[1], col_off + 2 * d * es);
+                q = ggml_rope_ext(c, q, tpos_arr[br], nullptr, D, GGML_ROPE_TYPE_NORMAL, 0, hp.rope_max_period, 1.f, 0.f, 1.f, 32.f, 1.f);
+                k = ggml_rope_ext(c, k, tpos_arr[br], nullptr, D, GGML_ROPE_TYPE_NORMAL, 0, hp.rope_max_period, 1.f, 0.f, 1.f, 32.f, 1.f);
+                ggml_tensor* kc = k_cache[br][il];
+                ggml_tensor* vc = v_cache[br][il];
+                ggml_tensor* k_dst = ggml_view_3d(c, kc, D, 1, H, kc->nb[1], kc->nb[2], (size_t)pos_arr[br] * kc->nb[1]);
+                ggml_tensor* v_dst = ggml_view_3d(c, vc, D, 1, H, vc->nb[1], vc->nb[2], (size_t)pos_arr[br] * vc->nb[1]);
+                ggml_build_forward_expand(gf, ggml_cpy(c, ggml_permute(c, k, 0, 2, 1, 3), k_dst));
+                ggml_build_forward_expand(gf, ggml_cpy(c, ggml_permute(c, v, 0, 2, 1, 3), v_dst));
+                int nkv = pos_arr[br] + 1;
+                ggml_tensor* K = ggml_view_3d(c, kc, D, nkv, H, kc->nb[1], kc->nb[2], 0);
+                ggml_tensor* V = ggml_view_3d(c, vc, D, nkv, H, vc->nb[1], vc->nb[2], 0);
+                ggml_tensor* a = ggml_flash_attn_ext(c, ggml_permute(c, q, 0, 2, 1, 3), K, V, nullptr, 1.0f, 0.0f, 0.0f);
+                att_br[br] = ggml_reshape_2d(c, a, d, 1);
+            }
+            ggml_tensor* att = ggml_concat(c, att_br[0], att_br[1], 1);
+            x = ggml_add(c, x, ggml_mul_mat(c, LW.out, att));
+            h = layer_norm(c, x, LW.fn_w, LW.fn_b, 1e-5f);
+            x = ggml_add(c, x, ggml_mul_mat(c, LW.down, ggml_gelu_erf(c, ggml_mul_mat(c, LW.up, h))));
+        }
+
+        ggml_tensor* z2 = layer_norm(c, x, out_norm_w, out_norm_b, 1e-5f);
+        ggml_tensor* zc = ggml_view_2d(c, z2, d, 1, z2->nb[1], 0);
+        ggml_tensor* zn = ggml_view_2d(c, z2, d, 1, z2->nb[1], z2->nb[1]);
+        ggml_tensor* z = ggml_add(c, zn, ggml_scale(c, ggml_sub(c, zc, zn), cfg_coef));
+
+        ggml_tensor* lo = nullptr;
+        ggml_tensor* eo = nullptr;
+        build_head(c, z, t_noise, lo, eo);
+        ggml_build_forward_expand(gf, lo);
+        ggml_build_forward_expand(gf, eo);
+
+        ggml_gallocr_alloc_graph(galloc_step, gf);
+        ggml_backend_tensor_set(t_lat, latent, 0, ld * sizeof(float));
+        ggml_backend_tensor_set(t_noise, noise, 0, ld * sizeof(float));
+        ggml_backend_tensor_set(t_pos_c, &pos_c, 0, sizeof(int32_t));
+        ggml_backend_tensor_set(t_pos_n, &pos_n, 0, sizeof(int32_t));
+        ggml_backend_graph_compute(backend, gf);
+
+        ggml_backend_tensor_get(lo, lat_out, 0, ld * sizeof(float));
+        ggml_backend_tensor_get(eo, eos_out, 0, sizeof(float));
+        ggml_free(c);
+    }
+};
+
+struct TeacherHandle {
+    std::unique_ptr<dtts::Weights> weights;
+    std::unique_ptr<TeacherEngine> engine;
+    std::unique_ptr<dtts::Decoder> decoder;
+    std::mutex mu;
+    std::string cached_voice_id;
+    int pre_threads = 2;
+    int step_threads = 1;
+};
+
+bool finite_vec(const float* p, size_t n) {
+    for (size_t i = 0; i < n; i++) {
+        if (!std::isfinite(p[i])) return false;
+    }
+    return true;
+}
+
+}
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeCreate(
+    JNIEnv* env, jobject, jstring modelPath, jint maxThreads) {
+    if (!modelPath) return 0;
+    const char* path = env->GetStringUTFChars(modelPath, nullptr);
+    if (!path) return 0;
+    std::string path_str(path);
+    env->ReleaseStringUTFChars(modelPath, path);
+
+    try {
+        auto h = std::make_unique<TeacherHandle>();
+        int mt = std::max(1, std::min(8, (int)maxThreads));
+        h->pre_threads = std::min(mt, 4);
+        h->step_threads = (mt >= 6) ? 2 : 1;
+        int dec_threads = (mt >= 6) ? 2 : 1;
+        h->weights = std::make_unique<dtts::Weights>(path_str, true);
+        if (h->weights->hp().n_layers != 24 || h->weights->hp().latent_dim != 64) {
+            return 0;
+        }
+        h->engine = std::make_unique<TeacherEngine>(*h->weights, h->pre_threads);
+        h->decoder = std::make_unique<dtts::Decoder>(*h->weights, dec_threads);
+        return reinterpret_cast<jlong>(h.release());
+    } catch (...) {
+        return 0;
+    }
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeDestroy(
+    JNIEnv*, jobject, jlong handle) {
+    if (!handle) return;
+    delete reinterpret_cast<TeacherHandle*>(handle);
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeSynthesize(
+    JNIEnv* env, jobject, jlong handle, jintArray jTokens, jstring jVoiceId,
+    jfloatArray jVoicePrompt, jint voiceFrames, jint maxFrames,
+    jfloat temperature, jfloat eosThreshold, jint eosCountdown, jint holdbackSamples,
+    jobject callback) {
+    if (!handle || !jTokens || !jVoiceId || !jVoicePrompt || !callback) return -1;
+    auto* h = reinterpret_cast<TeacherHandle*>(handle);
+    std::lock_guard<std::mutex> run_lock(h->mu);
+
+    jclass cbClass = env->GetObjectClass(callback);
+    jmethodID isActiveMid = env->GetMethodID(cbClass, "isActive", "()Z");
+    jmethodID onAudioMid = env->GetMethodID(cbClass, "onAudio", "([S)V");
+    if (!isActiveMid || !onAudioMid) return -1;
+
+    auto check_active = [&]() -> bool {
+        if (env->ExceptionCheck()) return false;
+        jboolean ok = env->CallBooleanMethod(callback, isActiveMid);
+        return !env->ExceptionCheck() && ok == JNI_TRUE;
+    };
+
+    if (!check_active()) return 1;
+
+    jsize nt = env->GetArrayLength(jTokens);
+    jsize vlen = env->GetArrayLength(jVoicePrompt);
+    if (nt <= 0 || voiceFrames <= 0 || vlen != voiceFrames * 64) return -1;
+
+    std::vector<int32_t> toks((size_t)nt);
+    env->GetIntArrayRegion(jTokens, 0, nt, toks.data());
+
+    std::vector<float> voice((size_t)vlen);
+    env->GetFloatArrayRegion(jVoicePrompt, 0, vlen, voice.data());
+
+    const char* vid_c = env->GetStringUTFChars(jVoiceId, nullptr);
+    std::string voice_id = vid_c ? vid_c : "";
+    if (vid_c) env->ReleaseStringUTFChars(jVoiceId, vid_c);
+
+    try {
+        TeacherEngine& eng = *h->engine;
+        dtts::Decoder& dec = *h->decoder;
+
+        int max_allowed = eng.n_ctx - (1 + voiceFrames + nt + 2);
+        if (max_allowed <= 0) return -1;
+        int limit_frames = std::min((int)maxFrames, max_allowed);
+        int holdback = std::max(0, (int)holdbackSamples);
+
+        eng.set_threads(h->pre_threads);
+        if (h->cached_voice_id != voice_id || eng.cached_voice_len != 1 + voiceFrames || !eng.cached_null0) {
+            eng.cache_voice_prefix(voice.data(), voiceFrames);
+            h->cached_voice_id = voice_id;
+        }
+        if (!check_active()) return 1;
+
+        std::mutex qmu;
+        std::condition_variable cv_in_p, cv_in_c, cv_out;
+        std::deque<std::vector<float>> in_q;
+        std::deque<std::vector<int16_t>> out_q;
+        std::atomic<bool> cancelled{false};
+        bool input_done = false;
+        bool output_done = false;
+        bool decode_error = false;
+
+        dec.reset();
+        std::thread dec_th([&]() {
+            bool first = true;
+            std::vector<int16_t> tail;
+            try {
+                while (true) {
+                    std::vector<float> chunk;
+                    {
+                        std::unique_lock<std::mutex> lk(qmu);
+                        cv_in_c.wait(lk, [&]() { return !in_q.empty() || input_done || cancelled.load(); });
+                        if (cancelled.load()) break;
+                        if (in_q.empty() && input_done) break;
+                        chunk = std::move(in_q.front());
+                        in_q.pop_front();
+                        cv_in_p.notify_one();
+                    }
+                    int nf = (int)chunk.size() / 64;
+                    std::vector<float> wave((size_t)nf * 1920);
+                    dec.decode(chunk.data(), nf, wave.data());
+                    if (!finite_vec(wave.data(), wave.size())) {
+                        decode_error = true;
+                        break;
+                    }
+                    std::vector<int16_t> combined;
+                    combined.reserve(tail.size() + wave.size());
+                    combined.insert(combined.end(), tail.begin(), tail.end());
+                    for (size_t i = 0; i < wave.size(); i++) {
+                        float fade = (first && i < 480) ? (float)i / 480.0f : 1.0f;
+                        float s = std::max(-1.0f, std::min(1.0f, wave[i])) * 32767.0f * fade;
+                        combined.push_back((int16_t)(int)s);
+                    }
+                    first = false;
+                    size_t emit_count = (combined.size() > (size_t)holdback) ? (combined.size() - (size_t)holdback) : 0;
+                    tail.assign(combined.begin() + emit_count, combined.end());
+                    if (emit_count > 0) {
+                        std::vector<int16_t> out_chunk(combined.begin(), combined.begin() + emit_count);
+                        std::lock_guard<std::mutex> lk(qmu);
+                        out_q.push_back(std::move(out_chunk));
+                        cv_out.notify_one();
+                    }
+                }
+                if (!cancelled.load() && !decode_error && !tail.empty()) {
+                    size_t n = tail.size();
+                    for (size_t i = 0; i < n; i++) {
+                        tail[i] = (int16_t)(int)(tail[i] * ((float)(n - i) - 1.0f) / (float)n);
+                    }
+                    std::lock_guard<std::mutex> lk(qmu);
+                    out_q.push_back(std::move(tail));
+                    cv_out.notify_one();
+                }
+            } catch (...) {
+                decode_error = true;
+            }
+            {
+                std::lock_guard<std::mutex> lk(qmu);
+                output_done = true;
+                cv_out.notify_one();
+            }
+        });
+
+        auto drain_audio = [&](bool wait_all) -> bool {
+            while (true) {
+                std::vector<int16_t> pcm;
+                {
+                    std::unique_lock<std::mutex> lk(qmu);
+                    if (wait_all) {
+                        cv_out.wait(lk, [&]() { return !out_q.empty() || output_done || cancelled.load(); });
+                    }
+                    if (out_q.empty()) {
+                        if (!wait_all || output_done || cancelled.load()) break;
+                        continue;
+                    }
+                    pcm = std::move(out_q.front());
+                    out_q.pop_front();
+                }
+                if (!check_active()) {
+                    cancelled.store(true);
+                    return false;
+                }
+                jshortArray arr = env->NewShortArray((jsize)pcm.size());
+                if (!arr) {
+                    cancelled.store(true);
+                    return false;
+                }
+                env->SetShortArrayRegion(arr, 0, (jsize)pcm.size(), pcm.data());
+                env->CallVoidMethod(callback, onAudioMid, arr);
+                env->DeleteLocalRef(arr);
+                if (env->ExceptionCheck()) {
+                    cancelled.store(true);
+                    return false;
+                }
+            }
+            return true;
+        };
+
+        auto push_dec = [&](std::vector<float>&& chunk) -> bool {
+            if (!drain_audio(false)) return false;
+            std::unique_lock<std::mutex> lk(qmu);
+            cv_in_p.wait(lk, [&]() { return in_q.size() < 2 || cancelled.load() || decode_error; });
+            if (cancelled.load() || decode_error) return false;
+            in_q.push_back(std::move(chunk));
+            cv_in_c.notify_one();
+            return true;
+        };
+
+        std::random_device rd;
+        std::mt19937_64 rng(((uint64_t)rd() << 32) ^ (uint64_t)rd());
+        std::normal_distribution<float> nd(0.0f, std::sqrt(std::max(1e-6f, (float)temperature)));
+        auto next_noise = [&]() {
+            std::vector<float> z(64);
+            for (int i = 0; i < 64; i++) z[i] = nd(rng);
+            return z;
+        };
+
+        std::vector<float> zc, zn, cur_lat(64);
+        float eos = -10.0f;
+        eng.run_branch_z(0, eng.cached_voice_len, toks.data(), nt, eng.bos_lat_vec.data(), zc, true);
+        int pos_c = eng.cached_voice_len + nt + 1;
+        if (!check_active()) {
+            cancelled.store(true);
+            cv_in_c.notify_one();
+            dec_th.join();
+            return 1;
+        }
+        eng.run_branch_z(1, 1, nullptr, 0, eng.bos_lat_vec.data(), zn, false);
+        int pos_n = 2;
+
+        auto noise0 = next_noise();
+        eng.run_guided_head(zc.data(), zn.data(), noise0.data(), cur_lat.data(), &eos);
+        if (!finite_vec(cur_lat.data(), 64) || !std::isfinite(eos)) {
+            cancelled.store(true);
+            cv_in_c.notify_one();
+            dec_th.join();
+            return -1;
+        }
+
+        int remaining = (eos > eosThreshold) ? (int)eosCountdown : -1;
+        int generated = 0;
+        std::vector<float> pending;
+        if (remaining > 0) remaining--;
+        if (remaining != 0) {
+            generated = 1;
+            if (!push_dec(std::vector<float>(cur_lat))) {
+                cancelled.store(true);
+                cv_in_c.notify_one();
+                dec_th.join();
+                return decode_error ? -1 : 1;
+            }
+        }
+
+        eng.set_threads(h->step_threads);
+        for (int step = 1; step < limit_frames && remaining != 0; step++) {
+            if (!check_active()) {
+                cancelled.store(true);
+                break;
+            }
+            auto nvec = next_noise();
+            eng.run_batched_cfg_step(pos_c, pos_n, cur_lat.data(), nvec.data(), cur_lat.data(), &eos);
+            if (!finite_vec(cur_lat.data(), 64) || !std::isfinite(eos)) {
+                decode_error = true;
+                cancelled.store(true);
+                break;
+            }
+            pos_c++;
+            pos_n++;
+            if (eos > eosThreshold && remaining < 0) remaining = (int)eosCountdown;
+            if (remaining > 0) remaining--;
+            if (remaining == 0) break;
+            generated++;
+            if (generated <= 2) {
+                if (!push_dec(std::vector<float>(cur_lat))) break;
+            } else {
+                pending.insert(pending.end(), cur_lat.begin(), cur_lat.end());
+                if (pending.size() >= 4 * 64) {
+                    if (!push_dec(std::move(pending))) break;
+                    pending.clear();
+                }
+            }
+        }
+
+        if (!cancelled.load() && !decode_error && !pending.empty()) {
+            push_dec(std::move(pending));
+        }
+        {
+            std::lock_guard<std::mutex> lk(qmu);
+            input_done = true;
+            cv_in_c.notify_one();
+        }
+        bool drained = drain_audio(true);
+        dec_th.join();
+
+        if (cancelled.load() || !drained) return decode_error ? -1 : 1;
+        if (decode_error || generated == 0) return -1;
+        return 0;
+    } catch (...) {
+        return -1;
+    }
+}
