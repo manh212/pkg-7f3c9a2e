@@ -22,6 +22,7 @@ public final class ScreenFocusMemoryStore {
 
   private static final String TAG = "FocusMemoryV2Store";
   private static final int MAX_ENTRIES = 64;
+  private long generation;
 
   /**
    * Mục nhớ tiêu điểm cho một màn hình ngữ nghĩa.
@@ -77,7 +78,7 @@ public final class ScreenFocusMemoryStore {
    * Ghi nhận tiêu điểm mới vào bộ nhớ nếu xuất phát từ ý định người dùng.
    */
   @Nullable
-  public synchronized SemanticScreenKey recordIfUserIntentional(
+  public SemanticScreenKey recordIfUserIntentional(
       @Nullable AccessibilityNodeInfoCompat root,
       @Nullable AccessibilityNodeInfoCompat focusedNode,
       @Nullable FocusActionInfo focusActionInfo,
@@ -94,7 +95,7 @@ public final class ScreenFocusMemoryStore {
    * Ghi nhận trực tiếp một điểm nhớ (dùng cho kiểm thử hoặc khi người dùng xác nhận tương tác).
    */
   @Nullable
-  public synchronized SemanticScreenKey recordUnconditionally(
+  public SemanticScreenKey recordUnconditionally(
       @Nullable AccessibilityNodeInfoCompat root,
       @Nullable AccessibilityNodeInfoCompat focusedNode,
       @Nullable ScreenState screenState,
@@ -103,6 +104,7 @@ public final class ScreenFocusMemoryStore {
     if (root == null || focusedNode == null) {
       return null;
     }
+    long expectedGeneration = currentGeneration();
     SemanticScreenKey key = SemanticScreenKey.create(root, screenState, windowId);
     if (key == null) {
       return null;
@@ -113,8 +115,7 @@ public final class ScreenFocusMemoryStore {
       return null;
     }
 
-    storeEntry(key, fp, now);
-    return key;
+    return storeEntry(key, fp, now, expectedGeneration) ? key : null;
   }
 
   /**
@@ -122,7 +123,7 @@ public final class ScreenFocusMemoryStore {
    * so fast tap-to-open transitions never drop the focused item before the background thread runs.
    */
   @Nullable
-  public synchronized SemanticScreenKey recordPreCaptured(
+  public SemanticScreenKey recordPreCaptured(
       @Nullable AccessibilityNodeInfoCompat root,
       @Nullable FocusTargetFingerprint fingerprint,
       @Nullable ScreenState screenState,
@@ -131,23 +132,42 @@ public final class ScreenFocusMemoryStore {
     if (root == null || fingerprint == null) {
       return null;
     }
+    long expectedGeneration = currentGeneration();
     SemanticScreenKey key = SemanticScreenKey.create(root, screenState, windowId);
     if (key == null) {
       return null;
     }
     long now = actionTimeUptimeMs > 0 ? actionTimeUptimeMs : SystemClock.uptimeMillis();
-    storeEntry(key, fingerprint, now);
-    return key;
+    return storeEntry(key, fingerprint, now, expectedGeneration) ? key : null;
   }
 
-  private void storeEntry(
-      @NonNull SemanticScreenKey key, @NonNull FocusTargetFingerprint fp, long now) {
+  private synchronized long currentGeneration() {
+    return generation;
+  }
+
+  private synchronized boolean storeEntry(
+      @NonNull SemanticScreenKey key, @NonNull FocusTargetFingerprint fp, long now,
+      long expectedGeneration) {
+    MemoryEntry old = exactStore.get(key);
+    if (generation != expectedGeneration || (old != null && old.updatedAtUptimeMs > now)) {
+      return false;
+    }
     MemoryEntry entry = new MemoryEntry(key, fp, now);
     exactStore.put(key, entry);
     if (key.hasStructureSignature()) {
-      relaxedStore.put(key.withoutStructureSignature(), entry);
+      SemanticScreenKey relaxedKey = key.withoutStructureSignature();
+      MemoryEntry previous = relaxedStore.get(relaxedKey);
+      if (previous == null || previous.updatedAtUptimeMs <= now) {
+        relaxedStore.put(relaxedKey, entry);
+      }
     }
-    LogUtils.d(TAG, "Recorded %s -> %s", key, fp);
+    LogUtils.d(TAG, "Recorded focus memory.");
+    return true;
+  }
+
+  @Nullable
+  public synchronized MemoryEntry lookupExact(@Nullable SemanticScreenKey key) {
+    return key == null ? null : exactStore.get(key);
   }
 
   /**
@@ -266,6 +286,7 @@ public final class ScreenFocusMemoryStore {
   }
 
   public synchronized void clear() {
+    generation++;
     exactStore.clear();
     relaxedStore.clear();
   }

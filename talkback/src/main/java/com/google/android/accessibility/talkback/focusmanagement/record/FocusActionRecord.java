@@ -256,13 +256,22 @@ public class FocusActionRecord {
       @NonNull AccessibilityNodeInfoCompat documentRoot) {
     if (focusedNode.getWindowId() != documentRoot.getWindowId()
         || uniqueId == null || focusedNode.equals(documentRoot)
+        || WebInterfaceUtils.isWebDocumentRoot(focusedNode)
         || !WebInterfaceUtils.supportsWebActions(focusedNode)
-        || !"rootWebArea".contentEquals(
-            String.valueOf(AccessibilityNodeInfoUtils.getChromeRole(documentRoot)))) {
-      LogUtils.d(TAG, "Lost web focus: pivot preconditions differ, recordWindow=%d rootWindow=%d recordId=%s rootId=%s rootChromeRole=%s",
-          focusedNode.getWindowId(), documentRoot.getWindowId(), uniqueId,
-          documentRoot.getUniqueId(), AccessibilityNodeInfoUtils.getChromeRole(documentRoot));
+        || !WebInterfaceUtils.isWebDocumentRoot(documentRoot)) {
       return null;
+    }
+    if (!"rootWebArea".contentEquals(
+        String.valueOf(AccessibilityNodeInfoUtils.getChromeRole(documentRoot)))) {
+      if (documentRoot.getChildCount() != 1) {
+        return null;
+      }
+      AccessibilityNodeInfoCompat child = documentRoot.getChild(0);
+      if (child == null || !"rootWebArea".contentEquals(
+          String.valueOf(AccessibilityNodeInfoUtils.getChromeRole(child)))) {
+        return null;
+      }
+      documentRoot = child;
     }
     String documentId = compoundPackageNameAndUniqueId(documentRoot);
     if (documentId == null) return null;
@@ -276,7 +285,7 @@ public class FocusActionRecord {
       }
     }
     if (!sameDocument) {
-      LogUtils.d(TAG, "Lost web focus: no ready matching document %s", documentId);
+      LogUtils.d(TAG, "Lost web focus: no verified matching document.");
       return null;
     }
     // Do not search, wait for a path snapshot, or use a removed/recycled item as a pivot.

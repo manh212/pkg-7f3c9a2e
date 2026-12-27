@@ -24,6 +24,8 @@ import static com.google.android.accessibility.talkback.Feedback.Focus.Action.IN
 
 import android.accessibilityservice.AccessibilityService;
 import android.graphics.Rect;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.text.TextUtils;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -45,6 +47,8 @@ import com.google.android.accessibility.talkback.focusmanagement.FocusProcessorF
 import com.google.android.accessibility.talkback.focusmanagement.FocusProcessorForScreenStateChange;
 import com.google.android.accessibility.talkback.focusmanagement.interpreter.ScreenState;
 import com.google.android.accessibility.talkback.focusmanagement.interpreter.ScreenStateMonitor;
+import com.google.android.accessibility.talkback.focusmanagement.memory.FocusRestoreCoordinator;
+import com.google.android.accessibility.talkback.focusmanagement.memory.SemanticScreenKey;
 import com.google.android.accessibility.talkback.focusmanagement.record.AccessibilityFocusActionHistory;
 import com.google.android.accessibility.talkback.focusmanagement.record.AccessibilityFocusActionHistory.WindowIdentifier;
 import com.google.android.accessibility.talkback.focusmanagement.record.FocusActionInfo;
@@ -68,6 +72,8 @@ import com.google.android.accessibility.utils.traversal.TraversalStrategyUtils;
 import com.google.android.libraries.accessibility.utils.log.LogUtils;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.checkerframework.checker.nullness.qual.NonNull;
 import org.checkerframework.checker.nullness.qual.Nullable;
@@ -190,6 +196,7 @@ public class FocusManagerInternal {
   public void renewEnsureFocus() {
     skipRefocus = false;
     sameItemRestores = 0;
+    paneCheckGeneration++;
     history.getRestoreCoordinator().cancelOnUserInteraction();
   }
 
@@ -287,7 +294,10 @@ public class FocusManagerInternal {
         updateFocusActionInfoIfNecessary(focusActionInfo, newFocus);
 
     if (newFocus == null || pivot.equals(newFocus)
-        || (pivot.getWindowId() >= 0 && newFocus.getWindowId() != pivot.getWindowId())) {
+        || (pivot.getWindowId() >= 0 && newFocus.getWindowId() != pivot.getWindowId())
+        || (WebInterfaceUtils.supportsWebActions(pivot)
+            && !WebInterfaceUtils.isWebDocumentRoot(pivot)
+            && WebInterfaceUtils.isWebDocumentRoot(newFocus))) {
       // The focus should have been changed, otherwise we have to wait for the next
       // TYPE_VIEW_ACCESSIBILITY_FOCUSED event to get the correct focused node.
       // Usually this logic will not be invoked. A known case for this is navigating in Firefox.
@@ -387,6 +397,9 @@ public class FocusManagerInternal {
         activeWindow != null
             ? activeWindow.getId()
             : AccessibilityWindowInfoUtils.WINDOW_ID_NONE;
+    if (history.hasRecentPendingWebMove(activeWindowId, nowUptimeMs)) {
+      return true;
+    }
     if (activeWindowId != AccessibilityWindowInfoUtils.WINDOW_ID_NONE
         && activeWindowId == lastConfirmedWebFocusWindowId
         && (nowUptimeMs - lastConfirmedWebFocusUptimeMs) < WEB_ENSURE_ON_SCREEN_COOLDOWN_MS) {
@@ -420,11 +433,9 @@ public class FocusManagerInternal {
       // Has focus on screen. But when the pane changed since the last recorded focus — BACK
       // out of a chat returns to the list in the same window, so no window change runs the
       // restore — the app's landing may be the wrong item; restore the pane record instead.
-      if (maybeRestorePaneRecordAfterPaneChange(state, currentFocus, eventId)) {
-        lastConfirmedWebFocusUptimeMs = 0L;
-        return true;
-      }
-      if (WebInterfaceUtils.supportsWebActions(currentFocus)) {
+      schedulePaneRestoreIfNeeded(state, currentFocus, eventId);
+      if (WebInterfaceUtils.supportsWebActions(currentFocus)
+          && !WebInterfaceUtils.isWebDocumentRoot(currentFocus)) {
         lastConfirmedWebFocusUptimeMs = nowUptimeMs;
         lastConfirmedWebFocusWindowId = currentFocus.getWindowId();
       } else {
@@ -720,7 +731,14 @@ public class FocusManagerInternal {
         || shouldSuppressPostScrollFallbackFocus(
             type.get(), alreadyFocusedOnScreen, recentScrollInWindow)
         || shouldSuppressUnrelatedInputFocusFallback(
-            type.get(), alreadyFocusedOnScreen, lastFocus, nodeToFocus)) {
+            type.get(), alreadyFocusedOnScreen, lastFocus, nodeToFocus)
+        || (alreadyFocusedOnScreen
+            && record.getExtraInfo().sourceAction == FocusActionInfo.LOGICAL_NAVIGATION
+            && WebInterfaceUtils.supportsWebActions(lastFocus)
+            && !WebInterfaceUtils.isWebDocumentRoot(lastFocus)
+            && nowMs >= record.getActionTime()
+            && nowMs - record.getActionTime() < RECENT_USER_NAV_PANE_RESTORE_GUARD_MS
+            && type.get() != FocusActionInfo.RESTORED_LAST_FOCUS)) {
       LogUtils.d(
           TAG,
           "%s: Skip fallback focus (type=%d) in window %d.",
@@ -942,11 +960,21 @@ public class FocusManagerInternal {
    * keep the app's landing. It does not run while the user has turned off moving focus to new
    * windows, while the microphone is in use, while touch is passed to the app, while a swipe's
    * scroll is still to focus an item, or in the input method window.
-   *
-   * @return true if focus was restored to the pane record
    */
-  private static final long SAME_PANE_CHECK_THROTTLE_MS = 1200L;
+  private static final long PENDING_PANE_RETRY_THROTTLE_MS = 150L;
+  private static final long MAX_PANE_CHECK_AGE_MS = 1500L;
+  private static final ExecutorService PANE_CHECK_EXECUTOR =
+      Executors.newSingleThreadExecutor(r -> {
+        Thread thread = new Thread(r, "FocusPaneCheck");
+        thread.setDaemon(true);
+        return thread;
+      });
+  private final Handler paneCheckHandler = new Handler(Looper.getMainLooper());
+  private long paneCheckGeneration;
+  private boolean paneCheckInFlight;
   private long lastSamePaneCheckUptimeMs;
+  private long lastPaneCheckedTransitionTime = Long.MIN_VALUE;
+  @Nullable private WindowIdentifier lastSemanticCheckedPane;
   @Nullable private AccessibilityNodeInfoCompat lastPaneCheckedFocus;
 
 
@@ -976,23 +1004,23 @@ public class FocusManagerInternal {
     }
     return true;
   }
-  private boolean maybeRestorePaneRecordAfterPaneChange(
+  private void schedulePaneRestoreIfNeeded(
       ScreenState state, AccessibilityNodeInfoCompat currentFocus, EventId eventId) {
     if (!FocusProcessorForScreenStateChange.focusesNewWindows()) {
-      return false;
+      return;
     }
     if (LowLatencyAudio.isMicrophoneInUse() || TouchInteractionMonitor.isTouchPassedToApp()) {
-      return false;
+      return;
     }
     if (FocusProcessorForLogicalNavigation.swipeScrollPending()) {
-      return false;
+      return;
     }
     AccessibilityWindowInfo activeWindow = state.getActiveWindow();
     if (activeWindow == null || AccessibilityWindowInfoUtils.isImeWindow(activeWindow)) {
-      return false;
+      return;
     }
     if (!shouldAllowPaneRestoreForFocusedNode(currentFocus, activeWindow)) {
-      return false;
+      return;
     }
     WindowIdentifier currentPane = WindowIdentifier.create(activeWindow.getId(), state);
     long nowMs = SystemClock.uptimeMillis();
@@ -1001,10 +1029,15 @@ public class FocusManagerInternal {
     // onto the current node (including pending immediate records not yet flushed to history) or
     // just navigated within the same pane with no pending window restore active.
     if (!hasPendingSemanticRestore
-        && (isInsidePagerContainer(currentFocus)
-            || (isRecentScrollInProgress(nowMs)
-                && currentPane.equals(history.getLastRecordWindowIdentifier())))) {
-      return false;
+        && (WebInterfaceUtils.supportsWebActions(currentFocus)
+            || WebInterfaceUtils.isWebDocumentRoot(currentFocus)
+            || isOwnPackageNode(currentFocus))) {
+      rememberPaneCheck(state, currentPane, currentFocus, nowMs);
+      return;
+    }
+    if (LatencyExperiments.inputIsActive(0) || isRecentScrollInProgress(nowMs)
+        || isInsidePagerContainer(currentFocus)) {
+      return;
     }
     if (!hasPendingSemanticRestore) {
       FocusActionRecord latestRecord = history.reader.getLatestFocusActionRecordIncludingPending();
@@ -1012,7 +1045,7 @@ public class FocusManagerInternal {
           && (latestRecord.getExtraInfo().sourceAction == FocusActionInfo.LOGICAL_NAVIGATION
               || latestRecord.getExtraInfo().sourceAction == FocusActionInfo.TOUCH_EXPLORATION
               || latestRecord.getExtraInfo().sourceAction == FocusActionInfo.MANUAL_SCROLL)) {
-        boolean sameNode = currentFocus.equals(latestRecord.getFocusedNode());
+        boolean sameNode = samePaneFocus(currentFocus, latestRecord.getFocusedNode());
         boolean recentSamePaneNav =
             latestRecord.getFocusedNode() != null
                 && latestRecord.getFocusedNode().getWindowId() == activeWindow.getId()
@@ -1020,38 +1053,132 @@ public class FocusManagerInternal {
                 && (nowMs - latestRecord.getActionTime()) < RECENT_USER_NAV_PANE_RESTORE_GUARD_MS
                 && currentPane.equals(history.getLastRecordWindowIdentifier());
         if (sameNode || recentSamePaneNav) {
-          lastPaneCheckedFocus = currentFocus;
-          lastSamePaneCheckUptimeMs = nowMs;
-          return false;
+          if (sameNode) {
+            rememberPaneCheck(state, currentPane, currentFocus, nowMs);
+          }
+          return;
         }
       }
     }
-    // Avoid calling root.refresh() + full-tree SemanticScreenKey.create() on every 1-second timer
-    // SUBTREE_CHANGED tick while focus has not moved off the same node in the same pane.
-    if (!hasPendingSemanticRestore
-        && currentPane.equals(paneIdentifierLastCheckedForRestore)
-        && currentFocus.equals(lastPaneCheckedFocus)
-        && (nowMs - lastSamePaneCheckUptimeMs) < SAME_PANE_CHECK_THROTTLE_MS) {
-      return false;
+    boolean sameCheck = currentPane.equals(lastSemanticCheckedPane)
+        && samePaneFocus(currentFocus, lastPaneCheckedFocus)
+        && state.getScreenTransitionStartTime() == lastPaneCheckedTransitionTime;
+    if (!shouldSchedulePaneCheck(
+        paneCheckInFlight, sameCheck, hasPendingSemanticRestore,
+        nowMs - lastSamePaneCheckUptimeMs)) {
+      return;
     }
-    if (!hasPendingSemanticRestore && isOwnPackageNode(currentFocus)) {
-      lastPaneCheckedFocus = currentFocus;
-      lastSamePaneCheckUptimeMs = nowMs;
-      return false;
+    rememberPaneCheck(state, currentPane, currentFocus, nowMs);
+    long generation = paneCheckGeneration;
+    FocusActionRecord focusAtStart = history.reader.getLatestFocusActionRecordIncludingPending();
+    AccessibilityNodeInfoCompat focusCopy = AccessibilityNodeInfoCompat.obtain(currentFocus);
+    boolean needSemanticKey = history.getMemoryStore().hasAnyEntryForPackage(
+        currentFocus.getPackageName());
+    paneCheckInFlight = true;
+    PANE_CHECK_EXECUTOR.execute(() -> {
+      AccessibilityNodeInfoCompat root = null;
+      SemanticScreenKey key = null;
+      FocusRestoreCoordinator.PreparedMatch match = null;
+      try {
+        root = AccessibilityWindowInfoUtils.getRootCompat(activeWindow);
+        if (root != null && !safeRefresh(root)) {
+          root = null;
+        }
+        if (root != null && needSemanticKey) {
+          key = SemanticScreenKey.create(root, state, activeWindow.getId());
+          match = history.getRestoreCoordinator().prepareVisibleMatch(
+              root, focusCopy, key, hasPendingSemanticRestore);
+        }
+      } catch (RuntimeException e) {
+        root = null;
+        LogUtils.d(TAG, "Pane focus snapshot unavailable.");
+      }
+      AccessibilityNodeInfoCompat preparedRoot = root;
+      SemanticScreenKey preparedKey = key;
+      FocusRestoreCoordinator.PreparedMatch preparedMatch = match;
+      paneCheckHandler.post(() -> finishPaneCheck(
+          state, currentPane, focusCopy, focusAtStart, preparedRoot, preparedKey, preparedMatch,
+          generation, nowMs, eventId));
+    });
+  }
+
+  private void rememberPaneCheck(
+      ScreenState state, WindowIdentifier pane, AccessibilityNodeInfoCompat focus, long now) {
+    lastSemanticCheckedPane = pane;
+    lastPaneCheckedFocus = focus;
+    lastPaneCheckedTransitionTime = state.getScreenTransitionStartTime();
+    lastSamePaneCheckUptimeMs = now;
+  }
+
+  @VisibleForTesting
+  static boolean shouldSchedulePaneCheck(
+      boolean inFlight, boolean sameCheck, boolean pending, long elapsedMs) {
+    return !inFlight && (!sameCheck || (pending && elapsedMs >= PENDING_PANE_RETRY_THROTTLE_MS));
+  }
+
+  @VisibleForTesting
+  static boolean samePaneFocus(
+      @Nullable AccessibilityNodeInfoCompat first, @Nullable AccessibilityNodeInfoCompat second) {
+    return first != null && second != null
+        && first.getWindowId() == second.getWindowId()
+        && first.equals(second)
+        && TextUtils.equals(first.getPackageName(), second.getPackageName())
+        && TextUtils.equals(first.getUniqueId(), second.getUniqueId())
+        && (first.getUniqueId() != null
+            || (TextUtils.equals(first.getClassName(), second.getClassName())
+                && TextUtils.equals(first.getViewIdResourceName(), second.getViewIdResourceName())
+                && TextUtils.equals(first.getText(), second.getText())
+                && TextUtils.equals(first.getContentDescription(), second.getContentDescription())));
+  }
+
+  private void finishPaneCheck(
+      ScreenState originalState, WindowIdentifier currentPane,
+      AccessibilityNodeInfoCompat checkedFocus, @Nullable FocusActionRecord focusAtStart,
+      @Nullable AccessibilityNodeInfoCompat root, @Nullable SemanticScreenKey key,
+      @Nullable FocusRestoreCoordinator.PreparedMatch match,
+      long generation, long startedAt, EventId eventId) {
+    paneCheckInFlight = false;
+    long nowMs = SystemClock.uptimeMillis();
+    ScreenState state = screenState.getStableScreenState();
+    if (generation != paneCheckGeneration
+        || root == null || state == null || !screenState.areMainWindowsStable()
+        || nowMs - startedAt > MAX_PANE_CHECK_AGE_MS
+        || state.getScreenTransitionStartTime() != originalState.getScreenTransitionStartTime()
+        || state.getActiveWindow() == null
+        || root.getWindowId() != state.getActiveWindow().getId()
+        || !currentPane.equals(WindowIdentifier.create(root.getWindowId(), state))
+        || !FocusProcessorForScreenStateChange.focusesNewWindows()
+        || LowLatencyAudio.isMicrophoneInUse() || TouchInteractionMonitor.isTouchPassedToApp()
+        || LatencyExperiments.inputIsActive(0) || isRecentScrollInProgress(nowMs)
+        || FocusProcessorForLogicalNavigation.swipeScrollPending()
+        || history.hasRecentPendingWebMove(root.getWindowId(), nowMs)) {
+      return;
     }
-    lastSamePaneCheckUptimeMs = nowMs;
-    lastPaneCheckedFocus = currentFocus;
-    AccessibilityNodeInfoCompat root =
-        AccessibilityWindowInfoUtils.getRootCompat(activeWindow);
-    if (root == null || !safeRefresh(root)) {
-      return false;
+    FocusActionRecord latest = history.reader.getLatestFocusActionRecordIncludingPending();
+    if ((focusAtStart == null) != (latest == null)
+        || (latest != null && focusAtStart != null
+            && (latest.getActionTime() != focusAtStart.getActionTime()
+                || !samePaneFocus(latest.getFocusedNode(), focusAtStart.getFocusedNode())))) {
+      return;
     }
+    AccessibilityNodeInfoCompat currentFocus = focusFinder.findFocusCompat(FOCUS_ACCESSIBILITY);
+    if (currentFocus == null || !samePaneFocus(checkedFocus, currentFocus)
+        || !shouldAllowPaneRestoreForFocusedNode(currentFocus, state.getActiveWindow())
+        || (currentFocus.isEditable() && currentFocus.isFocused())) {
+      return;
+    }
+    applyPaneCheck(root, key, match, currentFocus, state, currentPane, nowMs, eventId);
+  }
+
+  private boolean applyPaneCheck(
+      AccessibilityNodeInfoCompat root, @Nullable SemanticScreenKey key,
+      @Nullable FocusRestoreCoordinator.PreparedMatch match,
+      AccessibilityNodeInfoCompat currentFocus, ScreenState state, WindowIdentifier currentPane,
+      long nowMs, EventId eventId) {
     AccessibilityNodeInfoCompat semanticTarget =
-        history
-            .getRestoreCoordinator()
-            .tryResolvePendingOrPaneChange(
-                root, currentFocus, state, activeWindow.getId(), nowMs);
-    if (semanticTarget != null) {
+        history.getRestoreCoordinator().tryResolvePreparedScreen(
+            root, currentFocus, key, root.getWindowId(), nowMs, match);
+    if (semanticTarget != null && !LatencyExperiments.inputIsActive(0)) {
       skipRefocus = true;
       return focusNodeFoundFromRecord(
           semanticTarget, FocusActionInfo.RESTORED_LAST_FOCUS, state, eventId);
@@ -1061,7 +1188,9 @@ public class FocusManagerInternal {
       paneIdentifierLastCheckedForRestore = currentPane;
       return false;
     }
-    if (currentPane.equals(paneIdentifierLastCheckedForRestore)) {
+    if (WebInterfaceUtils.isWebDocumentRoot(currentFocus)
+        || WebInterfaceUtils.supportsWebActions(currentFocus)
+        || currentPane.equals(paneIdentifierLastCheckedForRestore)) {
       return false;
     }
     paneIdentifierLastCheckedForRestore = currentPane;
@@ -1077,18 +1206,23 @@ public class FocusManagerInternal {
     // The restore is ensure-on-screen sourced, so a later loss of focus in this pane must
     // not re-announce the same node after every redraw; skipRefocus is re-armed by the
     // next touch or swipe.
-    skipRefocus = true;
-    AtomicInteger type = new AtomicInteger(FocusActionInfo.UNDEFINED);
-    AccessibilityNodeInfoCompat nodeToFocus =
-        findInitialFocusFromTargetWindowRoot(
-            service, root, state, history.reader, focusFinder, type);
-    if (type.get() != FocusActionInfo.RESTORED_LAST_FOCUS || nodeToFocus == null) {
+    AccessibilityNodeInfoCompat nodeToFocus;
+    history.startRefocus();
+    try {
+      nodeToFocus = history.reader.getFocusableNodeFromFocusRecord(root, focusFinder, paneRecord);
+    } finally {
+      history.endRefocus();
+    }
+    if (nodeToFocus == null || !nodeToFocus.isVisibleToUser()
+        || LatencyExperiments.inputIsActive(0)) {
       return false;
     }
+    skipRefocus = true;
     LogUtils.d(
         TAG,
         "EnsureOnScreen: pane changed since last focus, restoring pane record instead of the app's landing.");
-    return focusNodeFoundFromRecord(nodeToFocus, type.get(), state, eventId);
+    return focusNodeFoundFromRecord(
+        nodeToFocus, FocusActionInfo.RESTORED_LAST_FOCUS, state, eventId);
   }
 
   /** Focuses {@code item}, the focused item drawn again, without speaking it again. */

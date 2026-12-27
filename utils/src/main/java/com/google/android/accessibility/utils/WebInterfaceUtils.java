@@ -383,6 +383,13 @@ public class WebInterfaceUtils {
     return supportsWebActions(node);
   }
 
+  public static boolean isWebDocumentRoot(@Nullable AccessibilityNodeInfoCompat node) {
+    return node != null
+        && (Role.getRole(node) == Role.ROLE_WEB_VIEW
+            || "rootWebArea".contentEquals(
+                String.valueOf(AccessibilityNodeInfoUtils.getChromeRole(node))));
+  }
+
   /** Check if node is web container */
   public static boolean isWebContainer(@Nullable AccessibilityNodeInfoCompat node) {
     if (node == null) {

@@ -52,6 +52,7 @@ public final class FocusRestoreCoordinator {
   private final long retryWindowMs;
   @Nullable private PendingRestore pendingRestore;
   @Nullable private SemanticScreenKey lastCompletedScreenKey;
+  private long lastCompletedAtUptimeMs;
   private int lastRestoredWindowId = -1;
   private long lastRestoredAtUptimeMs = 0L;
   private int externalHijackRecoveries = 0;
@@ -134,6 +135,7 @@ public final class FocusRestoreCoordinator {
     lastCompletedScreenKey = screenKey;
     lastRestoredWindowId = windowId;
     lastRestoredAtUptimeMs = resolveNow(nowUptimeMs);
+    lastCompletedAtUptimeMs = lastRestoredAtUptimeMs;
     externalHijackRecoveries = 0;
     pendingRestore = null;
   }
@@ -145,6 +147,14 @@ public final class FocusRestoreCoordinator {
   public synchronized void noteUserFocusedScreen(@Nullable SemanticScreenKey screenKey) {
     if (screenKey != null) {
       lastCompletedScreenKey = screenKey;
+    }
+  }
+
+  public synchronized void noteUserFocusedScreen(
+      @Nullable SemanticScreenKey screenKey, long actionTime) {
+    if (screenKey != null && actionTime >= lastCompletedAtUptimeMs) {
+      lastCompletedScreenKey = screenKey;
+      lastCompletedAtUptimeMs = actionTime;
     }
   }
 
@@ -205,7 +215,7 @@ public final class FocusRestoreCoordinator {
    * @return node cần đưa tiêu điểm tới, hoặc {@code null} nếu không cần can thiệp.
    */
   @Nullable
-  public synchronized AccessibilityNodeInfoCompat tryResolvePendingOrPaneChange(
+  public AccessibilityNodeInfoCompat tryResolvePendingOrPaneChange(
       @Nullable AccessibilityNodeInfoCompat root,
       @Nullable AccessibilityNodeInfoCompat currentFocus,
       @Nullable ScreenState screenState,
@@ -214,9 +224,45 @@ public final class FocusRestoreCoordinator {
     if (root == null || store.isEmpty()) {
       return null;
     }
-    long now = resolveNow(nowUptimeMs);
     SemanticScreenKey currentKey = SemanticScreenKey.create(root, screenState, windowId);
-    if (currentKey == null || isTransientPopupKey(currentKey)) {
+    return tryResolvePreparedScreen(root, currentFocus, currentKey, windowId, nowUptimeMs);
+  }
+
+  public record PreparedMatch(
+      @Nullable ScreenFocusMemoryStore.MemoryEntry entry,
+      @Nullable AccessibilityNodeInfoCompat target) {}
+
+  public PreparedMatch prepareVisibleMatch(
+      @Nullable AccessibilityNodeInfoCompat root,
+      @Nullable AccessibilityNodeInfoCompat currentFocus,
+      @Nullable SemanticScreenKey key,
+      boolean pending) {
+    ScreenFocusMemoryStore.MemoryEntry entry =
+        pending ? store.lookup(key) : store.lookupExact(key);
+    return new PreparedMatch(entry, entry == null || entry.fingerprint.matchesNode(currentFocus)
+        ? null : entry.fingerprint.findBestMatch(root));
+  }
+
+  @Nullable
+  public AccessibilityNodeInfoCompat tryResolvePreparedScreen(
+      @Nullable AccessibilityNodeInfoCompat root,
+      @Nullable AccessibilityNodeInfoCompat currentFocus,
+      @Nullable SemanticScreenKey currentKey,
+      int windowId,
+      long nowUptimeMs) {
+    return tryResolvePreparedScreen(root, currentFocus, currentKey, windowId, nowUptimeMs, null);
+  }
+
+  @Nullable
+  public synchronized AccessibilityNodeInfoCompat tryResolvePreparedScreen(
+      @Nullable AccessibilityNodeInfoCompat root,
+      @Nullable AccessibilityNodeInfoCompat currentFocus,
+      @Nullable SemanticScreenKey currentKey,
+      int windowId,
+      long nowUptimeMs,
+      @Nullable PreparedMatch prepared) {
+    long now = resolveNow(nowUptimeMs);
+    if (root == null || currentKey == null || isTransientPopupKey(currentKey)) {
       return null;
     }
 
@@ -225,17 +271,18 @@ public final class FocusRestoreCoordinator {
       if (now > pendingRestore.deadlineUptimeMs || pendingRestore.attempts >= MAX_ATTEMPTS) {
         LogUtils.d(TAG, "Pending restore expired for %s", pendingRestore.screenKey);
         pendingRestore = null;
+        return null;
       } else if (!pendingRestore.screenKey.equals(currentKey)) {
         ScreenFocusMemoryStore.MemoryEntry currentEntry = store.lookup(currentKey);
-        if (currentEntry != null) {
-          ScreenFocusMemoryStore.MemoryEntry prevEntry = store.lookup(pendingRestore.screenKey);
-          long nextDeadline =
-              (prevEntry != null && prevEntry == currentEntry)
-                  ? Math.max(pendingRestore.deadlineUptimeMs, now + retryWindowMs)
-                  : now + retryWindowMs;
-          pendingRestore = new PendingRestore(currentKey, nextDeadline);
+        ScreenFocusMemoryStore.MemoryEntry prevEntry = store.lookup(pendingRestore.screenKey);
+        if (currentEntry != null && prevEntry == currentEntry) {
+          PendingRestore updated =
+              new PendingRestore(currentKey, pendingRestore.deadlineUptimeMs);
+          updated.attempts = pendingRestore.attempts;
+          pendingRestore = updated;
         } else {
           pendingRestore = null;
+          return null;
         }
       }
     }
@@ -249,7 +296,10 @@ public final class FocusRestoreCoordinator {
 
     // 3. Nếu chưa có pending nhưng người dùng vừa chuyển sang một màn hình ngữ nghĩa khác
     //    (ví dụ nhấn Back từ phòng chat ra danh sách chat trong cùng windowId) -> thử khôi phục.
-    ScreenFocusMemoryStore.MemoryEntry entry = store.lookup(currentKey);
+    ScreenFocusMemoryStore.MemoryEntry entry =
+        currentFocus != null && pendingRestore == null
+            ? store.lookupExact(currentKey)
+            : store.lookup(currentKey);
     boolean isPaneTransition =
         pendingRestore == null
             && !currentKey.equals(lastCompletedScreenKey)
@@ -289,10 +339,14 @@ public final class FocusRestoreCoordinator {
       pendingRestore.attempts++;
     }
 
-    AccessibilityNodeInfoCompat target = entry.fingerprint.findBestMatch(root);
+    AccessibilityNodeInfoCompat target =
+        prepared == null ? entry.fingerprint.findBestMatch(root)
+            : prepared.entry() == entry ? prepared.target() : null;
     if (target != null
         && target.refresh()
-        && ScreenFocusMemoryStore.ensureRestoreTargetVisible(target)) {
+        && (currentFocus != null
+            ? target.isVisibleToUser() && entry.fingerprint.matchesNode(target)
+            : ScreenFocusMemoryStore.ensureRestoreTargetVisible(target))) {
       LogUtils.d(TAG, "Resolved restore on %s -> %s", currentKey, entry.fingerprint);
       if (isEditTextHijack) {
         externalHijackRecoveries++;
@@ -303,7 +357,7 @@ public final class FocusRestoreCoordinator {
       return target;
     }
 
-    if (isPaneTransition) {
+    if (isPaneTransition && currentFocus == null) {
       armPendingRestore(currentKey, now);
     }
     return null;
@@ -320,6 +374,7 @@ public final class FocusRestoreCoordinator {
     }
     cancelOnUserInteraction();
     lastCompletedScreenKey = key;
+    lastCompletedAtUptimeMs = now;
     lastRestoredWindowId = windowId;
     return true;
   }

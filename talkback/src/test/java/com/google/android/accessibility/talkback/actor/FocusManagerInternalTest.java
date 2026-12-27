@@ -35,6 +35,9 @@ import android.view.accessibility.AccessibilityWindowInfo;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.accessibility.talkback.TouchInteractionMonitor;
 import com.google.android.accessibility.talkback.focusmanagement.AccessibilityFocusMonitor;
+import com.google.android.accessibility.talkback.focusmanagement.FocusProcessorForLogicalNavigation;
+import com.google.android.accessibility.talkback.focusmanagement.NavigationAction;
+import com.google.android.accessibility.talkback.focusmanagement.NavigationTarget;
 import com.google.android.accessibility.talkback.focusmanagement.interpreter.ScreenStateMonitor;
 import com.google.android.accessibility.talkback.focusmanagement.record.AccessibilityFocusActionHistory;
 import com.google.android.accessibility.talkback.focusmanagement.record.FocusActionInfo;
@@ -44,6 +47,7 @@ import com.google.android.accessibility.utils.FocusFinder;
 import com.google.android.accessibility.utils.FormFactorUtils;
 import com.google.android.accessibility.utils.input.WindowEventInterpreter;
 import com.google.android.accessibility.utils.output.LowLatencyAudio;
+import com.google.android.accessibility.utils.traversal.TraversalStrategy;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.Before;
@@ -251,6 +255,88 @@ public class FocusManagerInternalTest {
     assertNull(history.getPendingWebFocusActionInfo());
     assertNotNull(history.matchFocusActionRecordFromEvent(event));
     event.recycle();
+  }
+
+  private static NavigationAction directionalWebAction(int target, int action) {
+    return new NavigationAction.Builder()
+        .setAction(action)
+        .setTarget(target)
+        .setDirection(TraversalStrategy.SEARCH_FOCUS_FORWARD)
+        .build();
+  }
+
+  @Test
+  public void headingMoveDoesNotConfirmDocumentRootBeforeActualHeading() {
+    long start = SystemClock.uptimeMillis();
+    AccessibilityNodeInfoCompat pivot = node();
+    pivot.addAction(AccessibilityNodeInfoCompat.ACTION_NEXT_HTML_ELEMENT);
+    FocusActionInfo heading = FocusActionInfo.builder()
+        .setSourceAction(FocusActionInfo.LOGICAL_NAVIGATION)
+        .setNavigationAction(directionalWebAction(
+            NavigationTarget.TARGET_HEADING, NavigationAction.DIRECTIONAL_NAVIGATION))
+        .build();
+    history.onPendingAccessibilityFocusActionOnWebElement(heading, start, null, null, pivot);
+    AccessibilityNodeInfoCompat root = node();
+    root.setClassName("android.webkit.WebView");
+    root.getExtras().putString("AccessibilityNodeInfo.chromeRole", "rootWebArea");
+    AccessibilityEvent transientRoot = webEvent(root, start);
+    assertNull(history.matchFocusActionRecordFromEvent(transientRoot));
+    assertTrue(history.reader.isUnconfirmedWebRootEvent(transientRoot, root));
+    assertTrue(history.hasRecentPendingWebMove(7, start));
+    AccessibilityNodeInfoCompat actualHeading = node();
+    actualHeading.setHeading(true);
+    AccessibilityEvent actual = webEvent(actualHeading, start);
+    assertNotNull(history.matchFocusActionRecordFromEvent(actual));
+    assertNull(history.getPendingWebFocusActionInfo());
+    assertFalse(history.hasRecentPendingWebMove(7, start));
+    transientRoot.recycle();
+    actual.recycle();
+  }
+
+  @Test
+  public void deliberateEntryIntoWebDocumentCanConfirmRoot() {
+    long start = SystemClock.uptimeMillis();
+    FocusActionInfo entry = FocusActionInfo.builder()
+        .setSourceAction(FocusActionInfo.LOGICAL_NAVIGATION)
+        .setNavigationAction(directionalWebAction(
+            NavigationTarget.TARGET_DEFAULT, NavigationAction.DIRECTIONAL_NAVIGATION))
+        .build();
+    history.onPendingAccessibilityFocusActionOnWebElement(entry, start, null, null, node());
+    AccessibilityNodeInfoCompat root = node();
+    root.setClassName("android.webkit.WebView");
+    root.getExtras().putString("AccessibilityNodeInfo.chromeRole", "rootWebArea");
+    AccessibilityEvent event = webEvent(root, start);
+    assertNotNull(history.matchFocusActionRecordFromEvent(event));
+    assertFalse(history.reader.isUnconfirmedWebRootEvent(event, root));
+    event.recycle();
+  }
+
+  @Test
+  public void webPivotRecoveryIncludesHeadingAndLinkButNotExplicitScrollOrJump() {
+    for (int target : new int[] {
+        NavigationTarget.TARGET_DEFAULT, NavigationTarget.TARGET_HEADING,
+        NavigationTarget.TARGET_HTML_ELEMENT_HEADING_2, NavigationTarget.TARGET_LINK,
+        NavigationTarget.TARGET_CONTROL}) {
+      assertTrue(FocusProcessorForLogicalNavigation.canRecoverWebPivot(
+          directionalWebAction(target, NavigationAction.DIRECTIONAL_NAVIGATION)));
+    }
+    for (int action : new int[] {NavigationAction.JUMP_TO_TOP, NavigationAction.JUMP_TO_BOTTOM,
+        NavigationAction.SCROLL_FORWARD, NavigationAction.SCROLL_DOWN,
+        NavigationAction.SCROLL_BACKWARD}) {
+      assertFalse(FocusProcessorForLogicalNavigation.canRecoverWebPivot(
+          directionalWebAction(NavigationTarget.TARGET_DEFAULT, action)));
+    }
+    assertFalse(FocusProcessorForLogicalNavigation.canRecoverWebPivot(
+        directionalWebAction(NavigationTarget.TARGET_WINDOW, NavigationAction.DIRECTIONAL_NAVIGATION)));
+  }
+
+  @Test
+  public void stablePaneIsNotRescannedAndPendingRetryIsBounded() {
+    assertFalse(FocusManagerInternal.shouldSchedulePaneCheck(false, true, false, 10000));
+    assertFalse(FocusManagerInternal.shouldSchedulePaneCheck(true, false, true, 10000));
+    assertFalse(FocusManagerInternal.shouldSchedulePaneCheck(false, true, true, 149));
+    assertTrue(FocusManagerInternal.shouldSchedulePaneCheck(false, true, true, 150));
+    assertTrue(FocusManagerInternal.shouldSchedulePaneCheck(false, false, false, 0));
   }
 
   @Test

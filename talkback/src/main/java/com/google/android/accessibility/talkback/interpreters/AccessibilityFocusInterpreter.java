@@ -979,6 +979,26 @@ public class AccessibilityFocusInterpreter
   //////////////////////////////////////////////////////////////////////////////////////////////////
   // APIs used by other TalkBack components
 
+  private boolean isUnexpectedWebRootAfterNavigation(
+      AccessibilityEvent event, @Nullable AccessibilityNodeInfoCompat node) {
+    if (!WebInterfaceUtils.isWebDocumentRoot(node)
+        || touchMonitor.isUserTouchingScreen() || isWebScrollFocusPending()
+        || isRecentAutoScroll(500L)) {
+      return false;
+    }
+    FocusActionRecord last = actorState.getFocusHistory().getLatestFocusActionRecordIncludingPending();
+    if (last == null || last.getExtraInfo().sourceAction != FocusActionInfo.LOGICAL_NAVIGATION
+        || last.getActionTime() <= lastFingerWebScrollTime) {
+      return false;
+    }
+    long age = event.getEventTime() - last.getActionTime();
+    if (age < 0 || age > 2000L || node == null) {
+      return false;
+    }
+    AccessibilityNodeInfoCompat anchor = last.getSurvivingWebPivot(node);
+    return anchor != null && anchor.isVisibleToUser();
+  }
+
   /** Called by EventFilter. */
   @Override
   public @Nullable AccessibilityFocusEventInterpretation interpret(AccessibilityEvent event) {
@@ -997,6 +1017,15 @@ public class AccessibilityFocusInterpreter
     // caption.
     if (event.getEventType() == TYPE_VIEW_ACCESSIBILITY_FOCUSED) {
       AccessibilityNodeInfoCompat node = FocusEventSource.read(event);
+      if (info == null
+          && (actorState.getFocusHistory().isUnconfirmedWebRootEvent(event, node)
+              || isUnexpectedWebRootAfterNavigation(event, node))) {
+        ColumnWrap.takeWebFocus(event);
+        AccessibilityFocusEventInterpretation muted =
+            new AccessibilityFocusEventInterpretation(Compositor.toCompositorEvent(event));
+        muted.setShouldMuteFeedback(true);
+        return muted;
+      }
       if (context instanceof com.google.android.accessibility.talkback.TalkBackService service
           && service.getFeedSpeech().muteFocus(event, node, info)) {
         forceMuteFeedback = true;

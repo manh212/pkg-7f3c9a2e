@@ -1435,6 +1435,7 @@ public class FocusProcessorForLogicalNavigation {
             /* isCurrent= */ Filter.node(TraversalTreeCache::holds));
     if (pivot != null
         && pivot.isScrollable()
+        && !WebInterfaceUtils.isWebDocumentRoot(pivot)
         && isMoveToNextOrPreviousItem(navigationAction)
         && focusFellToListAfterNavigation(pivot)) {
       // The list itself has focus because the item focused in it went away: go on from the item's
@@ -1508,15 +1509,23 @@ public class FocusProcessorForLogicalNavigation {
       }
     }
 
-    if (pivot != null && !pivot.isAccessibilityFocused()
-        && isMoveToNextOrPreviousItem(navigationAction)
-        && Role.getRole(pivot) == Role.ROLE_WEB_VIEW
+    if (WebInterfaceUtils.isWebDocumentRoot(pivot)
+        && canRecoverWebPivot(navigationAction)
         && actorState != null && actorState.getFocusHistory() != null) {
-      FocusActionRecord record = actorState.getFocusHistory().getLastFocusActionRecord();
-      if (record != null && record.getExtraInfo().sourceAction == FocusActionInfo.LOGICAL_NAVIGATION) {
+      FocusActionRecord record =
+          actorState.getFocusHistory().getLatestFocusActionRecordIncludingPending();
+      ScreenState stableState = screenState.getStableScreenState();
+      long now = SystemClock.uptimeMillis();
+      if (record != null
+          && record.getExtraInfo().sourceAction == FocusActionInfo.LOGICAL_NAVIGATION
+          && now >= record.getActionTime()
+          && now - record.getActionTime() < LOST_PIVOT_MS
+          && stableState != null
+          && stableState.getActiveWindow() != null
+          && stableState.getActiveWindow().getId() == pivot.getWindowId()) {
         AccessibilityNodeInfoCompat surviving = record.getSurvivingWebPivot(pivot);
         if (surviving != null) {
-          LogUtils.d(TAG, "Continue in the same web document from surviving pivot %s", surviving);
+          LogUtils.d(TAG, "Continue in the same web document from the last confirmed element.");
           pivot = surviving;
         }
       }
@@ -5039,6 +5048,15 @@ public class FocusProcessorForLogicalNavigation {
         target,
         logicalDirection == TraversalStrategy.SEARCH_FOCUS_FORWARD,
         WindowUtils.isScreenLayoutRTL(service));
+  }
+
+  @VisibleForTesting
+  public static boolean canRecoverWebPivot(NavigationAction navigationAction) {
+    return navigationAction.actionType == NavigationAction.DIRECTIONAL_NAVIGATION
+        && TraversalStrategyUtils.isLogicalDirection(navigationAction.searchDirection)
+        && (navigationAction.targetType == NavigationTarget.TARGET_DEFAULT
+            || NavigationTarget.supportsWebNavigation(navigationAction.targetType)
+            || navigationAction.targetType == NavigationTarget.TARGET_CONTAINER);
   }
 
   /** Whether {@code navigationAction} moves to the next or previous item, as a swipe does. */

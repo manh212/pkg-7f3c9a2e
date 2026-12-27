@@ -95,6 +95,61 @@ public class BackFocusRestoreTest {
 
   @Test
   @Config(sdk = 34)
+  public void olderBackgroundRecordCannotReplaceNewerFocusMemory() {
+    ScreenFocusMemoryStore store = new ScreenFocusMemoryStore();
+    AccessibilityNodeInfoCompat root =
+        makeNode(null, "android.widget.FrameLayout", "", new Rect(0, 0, 1080, 2400));
+    AccessibilityNodeInfoCompat item =
+        makeNode(root, "android.widget.Button", "Hóa đơn", new Rect(0, 300, 1080, 450));
+    FocusTargetFingerprint fingerprint = FocusTargetFingerprint.capture(item, 5000L);
+    assertNotNull(fingerprint);
+    SemanticScreenKey key = store.recordPreCaptured(root, fingerprint, null, 7, 5000L);
+    assertNotNull(key);
+    assertNull(store.recordPreCaptured(root, fingerprint, null, 7, 4000L));
+    assertEquals(5000L, store.lookupExact(key).updatedAtUptimeMs);
+  }
+
+  @Test
+  @Config(sdk = 34)
+  public void pendingRestoreCannotMigrateToAnUnrelatedScreen() {
+    ScreenFocusMemoryStore store = new ScreenFocusMemoryStore();
+    FocusRestoreCoordinator coordinator = new FocusRestoreCoordinator(store, 900L);
+    AccessibilityNodeInfoCompat root =
+        makeNode(null, "android.widget.FrameLayout", "", new Rect(0, 0, 1080, 2400));
+    AccessibilityNodeInfoCompat item =
+        makeNode(root, "android.widget.Button", "Hóa đơn", new Rect(0, 300, 1080, 450));
+    SemanticScreenKey current = store.recordUnconditionally(root, item, null, 7, 5000L);
+    assertNotNull(current);
+    SemanticScreenKey previous = new SemanticScreenKey("other.app", "old", "", "", -1);
+    assertTrue(coordinator.armPendingRestore(previous, 5100L, true));
+    assertNull(coordinator.tryResolvePreparedScreen(root, item, current, 7, 5200L));
+    assertFalse(coordinator.hasPendingRestore());
+  }
+
+  @Test
+  @Config(sdk = 34)
+  public void preparedMatchIsDiscardedWhenMemoryChanges() {
+    ScreenFocusMemoryStore store = new ScreenFocusMemoryStore();
+    FocusRestoreCoordinator coordinator = new FocusRestoreCoordinator(store);
+    AccessibilityNodeInfoCompat root =
+        makeNode(null, "android.widget.FrameLayout", "", new Rect(0, 0, 1080, 2400));
+    AccessibilityNodeInfoCompat old =
+        makeNode(root, "android.widget.Button", "Cũ", new Rect(0, 300, 1080, 450));
+    AccessibilityNodeInfoCompat newer =
+        makeNode(root, "android.widget.Button", "Mới", new Rect(0, 450, 1080, 600));
+    AccessibilityNodeInfoCompat landing =
+        makeNode(root, "android.widget.Button", "Khác", new Rect(0, 600, 1080, 750));
+    SemanticScreenKey key = store.recordUnconditionally(root, old, null, 7, 5000L);
+    assertNotNull(key);
+    FocusRestoreCoordinator.PreparedMatch match =
+        coordinator.prepareVisibleMatch(root, landing, key, false);
+    assertNotNull(match.entry());
+    assertNotNull(store.recordUnconditionally(root, newer, null, 7, 5100L));
+    assertNull(coordinator.tryResolvePreparedScreen(root, landing, key, 7, 5200L, match));
+  }
+
+  @Test
+  @Config(sdk = 34)
   public void ensureRestoreTargetVisible_performsShowOnScreenWhenHidden() {
     AccessibilityNodeInfo visibleInfo = AccessibilityNodeInfo.obtain();
     visibleInfo.setVisibleToUser(true);

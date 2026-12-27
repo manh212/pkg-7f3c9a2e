@@ -26,6 +26,8 @@ import androidx.annotation.VisibleForTesting;
 import androidx.collection.LruCache;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.accessibility.talkback.FocusEventSource;
+import com.google.android.accessibility.talkback.focusmanagement.NavigationAction;
+import com.google.android.accessibility.talkback.focusmanagement.NavigationTarget;
 import com.google.android.accessibility.talkback.focusmanagement.interpreter.ScreenState;
 import com.google.android.accessibility.talkback.focusmanagement.memory.FocusRestoreCoordinator;
 import com.google.android.accessibility.talkback.focusmanagement.memory.ScreenFocusMemoryStore;
@@ -104,6 +106,11 @@ public final class AccessibilityFocusActionHistory {
 
     public FocusActionRecord matchFocusActionRecordFromEvent(AccessibilityEvent event) {
       return AccessibilityFocusActionHistory.this.matchFocusActionRecordFromEvent(event);
+    }
+
+    public boolean isUnconfirmedWebRootEvent(
+        AccessibilityEvent event, @Nullable AccessibilityNodeInfoCompat node) {
+      return AccessibilityFocusActionHistory.this.isUnconfirmedWebRootEvent(event, node);
     }
 
     public @Nullable FocusActionRecord getLastFocusActionRecordInWindow(
@@ -232,7 +239,7 @@ public final class AccessibilityFocusActionHistory {
   private @Nullable AccessibilityNodeInfoCompat cachedNodeToRestoreFocus;
 
   private record WebMove(FocusActionInfo info, long time, @Nullable ScreenState screen,
-      @Nullable EventId origin, int window, @Nullable String app) {}
+      @Nullable EventId origin, int window, @Nullable String app, boolean expectsWebElement) {}
 
   private final Handler historyHandler = new Handler(Looper.getMainLooper());
   private volatile long historyGeneration;
@@ -286,6 +293,11 @@ public final class AccessibilityFocusActionHistory {
       @NonNull FocusActionInfo extraData,
       long actionTime,
       @Nullable EventId originEventId) {
+    if (extraData.sourceAction == FocusActionInfo.TOUCH_EXPLORATION
+        || extraData.sourceAction == FocusActionInfo.LOGICAL_NAVIGATION
+        || extraData.sourceAction == FocusActionInfo.SCREEN_STATE_CHANGE) {
+      pendingWebMoves.removeIf(move -> move.time() <= actionTime);
+    }
     FocusActionRecord record =
         FocusActionRecord.createWithoutPath(node, extraData, actionTime, originEventId);
     pendingImmediateFocusRecords.offer(record);
@@ -358,6 +370,7 @@ public final class AccessibilityFocusActionHistory {
     windowIdentifierToFocusActionRecordMap.put(windowIdentifier, FocusActionRecord.copy(record));
 
     if (ScreenFocusMemoryStore.isUserIntentionalSource(extraData)
+        && !WebInterfaceUtils.isWebDocumentRoot(node)
         && currentScreenState != null
         && currentScreenState.getActiveWindow() != null
         && currentScreenState.getActiveWindow().getId() == windowId) {
@@ -432,7 +445,7 @@ public final class AccessibilityFocusActionHistory {
                     memoryStore.recordIfUserIntentional(
                         activeRoot, nodeCopy, extraData, currentScreenState, windowId, actionTime);
             if (recordedKey != null && generation == historyGeneration) {
-              restoreCoordinator.noteUserFocusedScreen(recordedKey);
+              restoreCoordinator.noteUserFocusedScreen(recordedKey, actionTime);
             }
           } catch (RuntimeException e) {
             LogUtils.d(TAG, "Skipped background focus memory record: %s", e.getMessage());
@@ -489,8 +502,16 @@ public final class AccessibilityFocusActionHistory {
       FocusActionInfo extraData, long actionTime, @Nullable ScreenState currentScreenState,
       @Nullable EventId originEventId, @Nullable AccessibilityNodeInfoCompat pivot) {
     CharSequence app = pivot == null ? null : pivot.getPackageName();
+    NavigationAction action = extraData.navigationAction;
+    boolean expectsWebElement =
+        action != null
+            && action.actionType == NavigationAction.DIRECTIONAL_NAVIGATION
+            && (action.targetType != NavigationTarget.TARGET_DEFAULT
+                || (WebInterfaceUtils.supportsWebActions(pivot)
+                    && !WebInterfaceUtils.isWebDocumentRoot(pivot)));
     pendingWebMoves.offer(new WebMove(extraData, actionTime, currentScreenState, originEventId,
-        pivot == null ? -1 : pivot.getWindowId(), app == null ? null : app.toString()));
+        pivot == null ? -1 : pivot.getWindowId(), app == null ? null : app.toString(),
+        expectsWebElement));
     if (pendingWebMoves.size() > MAXIMUM_RECORD_QUEUE_SIZE) pendingWebMoves.pollFirst();
   }
 
@@ -621,6 +642,9 @@ public final class AccessibilityFocusActionHistory {
     }
     long eventTime = SystemClock.uptimeMillis();
     tryMatchingPendingFocusAction(eventNode, eventTime, event);
+    if (isUnconfirmedWebRootEvent(event, eventNode)) {
+      return null;
+    }
 
     int tolerance = getTimeoutToleranceMs(eventNode);
     long rawTime = event.getEventTime();
@@ -668,11 +692,12 @@ public final class AccessibilityFocusActionHistory {
     Iterator<WebMove> moves = pendingWebMoves.descendingIterator();
     while (moves.hasNext()) {
       WebMove move = moves.next();
-      long elapsed = eventTime - move.time();
-      if (elapsed < 0 || elapsed >= WEB_TIMEOUT_TOLERANCE_MS
-          || (move.window() >= 0 && move.window() != node.getWindowId())
-          || (move.app() != null && !TextUtils.equals(move.app(), node.getPackageName()))) {
+      if (!matchesWebMove(move, node, eventTime)) {
         continue;
+      }
+      if (move.expectsWebElement() && WebInterfaceUtils.isWebDocumentRoot(node)) {
+        LogUtils.d(TAG, "Ignore document root while waiting for the web navigation target.");
+        return;
       }
       Performance.getInstance().onNavigationWebFocus(move.origin(), event);
       moves.remove();
@@ -681,6 +706,42 @@ public final class AccessibilityFocusActionHistory {
       recordAfterFeedback(node, move.info(), move.time(), move.screen(), move.origin());
       return;
     }
+  }
+
+  private static boolean matchesWebMove(
+      WebMove move, AccessibilityNodeInfoCompat node, long eventTime) {
+    long elapsed = eventTime - move.time();
+    return elapsed >= 0 && elapsed < WEB_TIMEOUT_TOLERANCE_MS
+        && (move.window() < 0 || move.window() == node.getWindowId())
+        && (move.app() == null || TextUtils.equals(move.app(), node.getPackageName()));
+  }
+
+  private boolean isUnconfirmedWebRootEvent(
+      AccessibilityEvent event, @Nullable AccessibilityNodeInfoCompat node) {
+    if (!WebInterfaceUtils.isWebDocumentRoot(node)) {
+      return false;
+    }
+    long now = SystemClock.uptimeMillis();
+    long raw = event.getEventTime();
+    long eventTime = raw > 0 && raw <= now ? raw : now;
+    Iterator<WebMove> moves = pendingWebMoves.descendingIterator();
+    while (moves.hasNext()) {
+      WebMove move = moves.next();
+      if (now - move.time() < 2500L && matchesWebMove(move, node, eventTime)) {
+        return move.expectsWebElement();
+      }
+    }
+    return false;
+  }
+
+  public boolean hasRecentPendingWebMove(int windowId, long now) {
+    for (WebMove move : pendingWebMoves) {
+      long elapsed = now - move.time();
+      if (move.window() == windowId && elapsed >= 0 && elapsed < WEB_TIMEOUT_TOLERANCE_MS) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**

@@ -218,6 +218,17 @@ public final class FocusMemoryV2Test {
   }
 
   @Test
+  public void lateBackgroundRecordDoesNotReplaceNewlyRestoredPane() {
+    FocusRestoreCoordinator coordinator = new FocusRestoreCoordinator(new ScreenFocusMemoryStore());
+    SemanticScreenKey current = new SemanticScreenKey("chat", "", "", "hdr:current", -1);
+    SemanticScreenKey old = new SemanticScreenKey("chat", "", "", "hdr:old", -1);
+    coordinator.markRestored(current, 9, 10000L);
+    coordinator.noteUserFocusedScreen(old, 9900L);
+    assertTrue(coordinator.isGuardedEditTextHijack(current, 9, 10100L));
+    assertFalse(coordinator.isGuardedEditTextHijack(old, 9, 10100L));
+  }
+
+  @Test
   public void activeReplyEditorSurvivesChangingButtonsWithoutExtendingHijackGuard() {
     FocusRestoreCoordinator coordinator = new FocusRestoreCoordinator(new ScreenFocusMemoryStore());
     SemanticScreenKey chat = new SemanticScreenKey("chat", "", "", "top:reply", -1);
