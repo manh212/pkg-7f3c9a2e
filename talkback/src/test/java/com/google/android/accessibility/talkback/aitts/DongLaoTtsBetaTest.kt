@@ -155,4 +155,24 @@ class DongLaoTtsBetaTest {
     assertTrue(report.contains("synthesized: n=1 p50=134"))
     assertTrue(report.contains("cache: n=1 p50=5"))
   }
+
+  @Test
+  fun signalDiagnosticsDistinguishMissingSilentAndWrittenSamples() {
+    val stats = DongLaoPlaybackStats()
+    val signal = DongLaoPlaybackStats.Signal()
+    signal.source.add(shortArrayOf(0, Short.MIN_VALUE, 0), 1, 1)
+    signal.afterTempo.add(ShortArray(6), 0, 6)
+    stats.record("GGUF", false, signal, 0.5f, 0L, 2, true)
+    val report = stats.snapshot()
+    assertTrue(report.contains("GGUF fresh source=1/32768/32768 tempo=6/0/0 written=0/0/0"))
+    assertTrue(report.contains("played=0 volume=0.5 deviceType=2 interrupted=true"))
+    val pcm = shortArrayOf(3000, -3000, 0, 0)
+    signal.written.add(pcm, 0, 1)
+    signal.written.add(pcm, 1, 3)
+    assertEquals("4/3000/2121", signal.written.describe())
+    repeat(6) { stats.record("ONNX", true, signal, 1f, it.toLong(), 2, false) }
+    val updated = stats.snapshot()
+    assertFalse(updated.contains("GGUF fresh"))
+    assertTrue(updated.indexOf("played=5") < updated.indexOf("played=0"))
+  }
 }

@@ -3,6 +3,50 @@ package com.google.android.accessibility.talkback.aitts;
 import java.util.Arrays;
 
 final class DongLaoPlaybackStats {
+  static final class Level {
+    private long count;
+    private long energy;
+    private int peak;
+
+    void add(short[] samples, int offset, int length) {
+      long sum = 0;
+      int max = peak;
+      for (int i = offset; i < offset + length; i++) {
+        int value = samples[i];
+        sum += value * value;
+        max = Math.max(max, Math.abs(value));
+      }
+      peak = max;
+      energy += sum;
+      count += length;
+    }
+
+    String describe() {
+      long rms = count > 0 ? Math.round(Math.sqrt((double) energy / count)) : 0;
+      return count + "/" + peak + "/" + rms;
+    }
+  }
+
+  static final class Signal {
+    final Level source = new Level();
+    final Level afterTempo = new Level();
+    final Level written = new Level();
+  }
+
+  private final String[] recent = new String[6];
+  private int next;
+  private int size;
+
+  synchronized void record(String engine, boolean cached, Signal signal, float gain, long played,
+      int deviceType, boolean cancelled) {
+    recent[next] = engine + (cached ? " cache" : " fresh")
+        + " source=" + signal.source.describe() + " tempo=" + signal.afterTempo.describe()
+        + " written=" + signal.written.describe() + " played=" + played
+        + " volume=" + gain + " deviceType=" + deviceType + " interrupted=" + cancelled;
+    next = (next + 1) % recent.length;
+    size = Math.min(size + 1, recent.length);
+  }
+
   private final long[] uncachedStarts = new long[128];
   private final long[] cachedStarts = new long[128];
   private int uncachedCount;
@@ -57,6 +101,10 @@ final class DongLaoPlaybackStats {
   }
 
   synchronized String snapshot() {
+    StringBuilder history = new StringBuilder();
+    for (int i = 0; i < size; i++) {
+      history.append(recent[(next + recent.length - 1 - i) % recent.length]).append('\n');
+    }
     return "Last backend=" + backend + " sourceHz=24000 outputHz=" + rate + " performanceMode=" + mode
         + "\nTracks created=" + created + " reused=" + reused + " interrupted=" + interrupted
         + " failures=" + failed + " underrunDelta=" + underruns
@@ -64,6 +112,7 @@ final class DongLaoPlaybackStats {
         + "\nRequest to first write (ms), cache: " + latency(cachedStarts, cachedCount)
         + "\nLast initial frames=" + initialFrames + " max first-to-second PCM gap (ms)=" + worstGapMs
         + "\nInput at PCM rail=" + rail + " output peaks limited=" + limited
-        + " output frames processed=" + frames + "\n\n";
+        + " output frames processed=" + frames
+        + "\nPCM count/peak/RMS, newest first, played in frames:\n" + history + "\n";
   }
 }

@@ -237,7 +237,6 @@ object DongLaoTeacherPack {
           error("Không thể lưu mô hình trên thiết bị.")
         }
       }
-      DongLaoTtsBeta.resetRuntime()
       backup.deleteRecursively()
     } finally {
       staging.deleteRecursively()

@@ -125,6 +125,13 @@ class DongLaoTeacherRuntime(private val directory: File, private val maxThreads:
     runCatching { options?.close() }
   }
 
+  fun preparePrompt(voice: String) {
+    require(voice.matches(Regex("[a-z0-9-]{1,64}")))
+    val frames = voiceFrames.getInt(voice)
+    require(frames in 1..80)
+    voicePrompt(voice, frames)
+  }
+
   private fun voicePrompt(voice: String, frames: Int): FloatArray {
     return voicePromptCache.getOrPut(voice) {
       readFloats(File(directory, "voices/$voice.f32"), frames * 64)
