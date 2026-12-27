@@ -508,7 +508,7 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
     private boolean playChunk(DongLaoTeacherRuntime model, AudioTrack a, String chunk) throws Exception {
       if (!active() || !allowed(context)) return false;
       final int outputRate = a.getSampleRate();
-      final DongLaoPcmOutput output = new DongLaoPcmOutput(outputRate);
+      final DongLaoPcmOutput output = DongLaoPcmOutput.forSpeech(outputRate);
       final short[] cached = audioCache.get(voice, chunk);
       final long[] firstBlockAt = {-1};
       final int[] firstGap = {0};

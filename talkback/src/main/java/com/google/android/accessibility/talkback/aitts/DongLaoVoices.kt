@@ -21,8 +21,9 @@ internal class DongLaoLibrary(private val root: File) {
     return File(root, id)
   }
 
-  private fun checksum(data: FloatArray): Long {
+  private fun checksum(data: FloatArray, tuned: Boolean): Long {
     val crc = CRC32()
+    if (tuned) crc.update(2)
     for (sample in data) {
       val bits = sample.toBits()
       for (shift in 0..24 step 8) crc.update(bits ushr shift)
@@ -30,21 +31,25 @@ internal class DongLaoLibrary(private val root: File) {
     return crc.value
   }
 
-  fun read(id: String): Pair<String, FloatArray> {
+  fun read(id: String): Pair<String, FloatArray> = load(id).let { it.first to it.second.values }
+
+  fun load(id: String): Pair<String, DongLaoPrompt> {
     val source = file(id)
     require(source.length() in 1L..22000L)
     return DataInputStream(source.inputStream().buffered()).use { input ->
-      require(input.readInt() == 1)
+      val version = input.readInt()
+      require(version in 1..2)
+      val tuned = version == 2
       val name = input.readUTF()
       val frames = input.readInt()
       require(frames in 1..80)
       val values = FloatArray(frames * 64) { input.readFloat() }
-      require(values.all { it.isFinite() } && input.readLong() == checksum(values) && input.read() == -1)
-      name to values
+      require(values.all { it.isFinite() } && input.readLong() == checksum(values, tuned) && input.read() == -1)
+      name to DongLaoPrompt(values, tuned)
     }
   }
 
-  fun write(id: String, name: String, data: FloatArray) {
+  fun write(id: String, name: String, data: FloatArray, tuned: Boolean = false) {
     val destination = file(id)
     require(data.size in 64..5120 && data.size % 64 == 0 && data.all { it.isFinite() } && data.any { it != 0f })
     require(name.isNotBlank() && name.length <= 60)
@@ -52,11 +57,11 @@ internal class DongLaoLibrary(private val root: File) {
     val temp = File.createTempFile("draft", ".tmp", root)
     try {
       DataOutputStream(temp.outputStream().buffered()).use { output ->
-        output.writeInt(1)
+        output.writeInt(if (tuned) 2 else 1)
         output.writeUTF(name)
         output.writeInt(data.size / 64)
         data.forEach { output.writeFloat(it) }
-        output.writeLong(checksum(data))
+        output.writeLong(checksum(data, tuned))
       }
       check(temp.renameTo(destination))
     } finally {
@@ -74,7 +79,7 @@ internal class DongLaoLibrary(private val root: File) {
 
 object DongLaoVoices {
   private var entries: List<AiVoiceRegistry.VoiceEntry>? = null
-  private val drafts = mutableMapOf<String, FloatArray>()
+  private val drafts = mutableMapOf<String, DongLaoPrompt>()
   @Volatile private var revision = 0L
 
   @JvmStatic fun revision() = revision
@@ -92,7 +97,7 @@ object DongLaoVoices {
     return entries ?: library(context).list().also { entries = it }
   }
 
-  @Synchronized fun draft(values: FloatArray): String {
+  @Synchronized internal fun draft(values: DongLaoPrompt): String {
     val id = "dc-" + UUID.randomUUID().toString().replace("-", "")
     drafts[id] = values
     return id
@@ -103,7 +108,10 @@ object DongLaoVoices {
   }
 
   @JvmStatic @Synchronized fun prompt(context: Context, id: String): FloatArray =
-    drafts[id] ?: library(context).read(id).second
+    profile(context, id).values
+
+  @Synchronized internal fun profile(context: Context, id: String): DongLaoPrompt =
+    drafts[id] ?: library(context).load(id).second
 
   @Synchronized fun validate(context: Context, name: String, except: String? = null) {
     if (name.isBlank() || name.length > 60 || name.any { Character.isISOControl(it) }) {
@@ -122,7 +130,8 @@ object DongLaoVoices {
     check(com.google.android.accessibility.talkback.update.Updater.isDevBuildsEnabled(context))
     validate(context, name, if (rename) id else null)
     val store = library(context)
-    store.write(id, name, if (rename) store.read(id).second else requireNotNull(drafts[id]))
+    val prompt = if (rename) store.load(id).second else requireNotNull(drafts[id])
+    store.write(id, name, prompt.values, prompt.tuned)
     drafts.remove(id)
     changed()
   }

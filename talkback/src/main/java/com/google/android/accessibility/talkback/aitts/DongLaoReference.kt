@@ -8,7 +8,10 @@ internal object DongLaoReference {
   private const val FRAME = 1920
   private const val FFT = 512
 
-  fun select(wave: FloatArray, denoise: Boolean, check: () -> Unit): FloatArray {
+  fun select(wave: FloatArray, denoise: Boolean, check: () -> Unit): FloatArray =
+    candidates(wave, denoise, check).first()
+
+  fun candidates(wave: FloatArray, denoise: Boolean, check: () -> Unit): List<FloatArray> {
     require(wave.size in 72000..720000 && wave.all { it.isFinite() })
     val n = wave.size / HOP
     val levels = DoubleArray(n)
@@ -56,25 +59,37 @@ internal object DongLaoReference {
       for (j in max(0, i - 2) until min(n, i + 2)) level += levels[j]
       return min(1.0, level / (4 * typical))
     }
-    var best = Double.NEGATIVE_INFINITY
-    var start = 0
-    var end = 0
+    data class Span(val start: Int, val end: Int, val score: Double)
+    val spans = ArrayList<Span>()
     for (i in 0..n - 296) {
       if (i % 32 == 0) check()
       val left = boundary(i)
+      var best = 0.0
+      var end = i
       for (length in 296..min(496, n - i) step 8) {
         val j = i + length
         if (active[j] - active[i] < 100) continue
         val value = score[j] - score[i] - 50 * (left + boundary(j))
         if (value > best) {
           best = value
-          start = i
           end = j
         }
       }
+      if (best > 0) spans.add(Span(i, end, best))
     }
-    require(end > start && best > 0)
-    val result = wave.copyOfRange(start * HOP, end * HOP)
+    require(spans.isNotEmpty())
+    val ranked = spans.sortedByDescending { it.score }
+    val selected = ArrayList<Span>()
+    for (span in ranked) {
+      if (span.score < ranked.first().score * .65 || selected.size == 3) break
+      if (selected.none { abs(span.start - it.start) < 90 }) selected.add(span)
+    }
+    return selected.map {
+      prepare(wave.copyOfRange(it.start * HOP, it.end * HOP), denoise, check)
+    }
+  }
+
+  private fun prepare(result: FloatArray, denoise: Boolean, check: () -> Unit): FloatArray {
     if (denoise) suppressNoise(result, check)
     for (i in 0 until 720) {
       result[result.lastIndex - i] *= i / 720f

@@ -175,4 +175,31 @@ class DongLaoTtsBetaTest {
     assertFalse(updated.contains("GGUF fresh"))
     assertTrue(updated.indexOf("played=5") < updated.indexOf("played=0"))
   }
+
+  @Test fun speechClarityIsContinuousAndDoesNotDelayTheFirstBlock() {
+    val input = ShortArray(7680) { (31000 * Math.sin(it * Math.PI / 3)).toInt().toShort() }
+    for (rate in listOf(24000, 48000)) {
+      val whole = DongLaoPcmOutput.forSpeech(rate).process(input, true)
+      val stream = DongLaoPcmOutput.forSpeech(rate)
+      val first = stream.process(input.copyOfRange(0, 1560), false)
+      assertTrue(first.size >= rate * 64 / 1000)
+      assertEquals(0, first.first().toInt())
+      assertArrayEquals(whole, first + stream.process(input.copyOfRange(1560, input.size), true))
+      assertEquals(input.size * (rate / 24000), whole.size)
+      assertTrue(whole.all { kotlin.math.abs(it.toInt()) <= 32400 })
+      assertArrayEquals(ShortArray(rate / 100), DongLaoPcmOutput.forSpeech(rate).process(ShortArray(240), true))
+    }
+  }
+
+  @Test fun speechFilterLiftsPresenceAndLimitsSibilance() {
+    fun gain(frequency: Int): Double {
+      val input = ShortArray(4800) { (8000 * Math.sin(it * frequency * Math.PI / 12000)).toInt().toShort() }
+      val output = DongLaoPcmOutput.forSpeech(24000).process(input, true)
+      fun energy(x: ShortArray) = (480 until x.size).sumOf { x[it].toDouble() * x[it] }
+      return 10 * Math.log10(energy(output) / energy(input))
+    }
+    assertTrue(gain(250) in -0.1..0.1)
+    assertTrue(gain(3800) in 1.0..3.0)
+    assertTrue(gain(9000) in .5..2.5)
+  }
 }

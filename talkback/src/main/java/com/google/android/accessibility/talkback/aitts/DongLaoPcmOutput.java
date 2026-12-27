@@ -9,6 +9,7 @@ final class DongLaoPcmOutput {
   private static final float KNEE = 30800f;
   private static final float ROOM = 1600f;
   private final boolean upsample;
+  private final DongLaoClarity clarity;
   private final float[] ring = new float[2 * HALF];
   private int position;
   private int rampIndex;
@@ -18,7 +19,16 @@ final class DongLaoPcmOutput {
   long peaksLimited;
   long outputFrames;
 
+  static DongLaoPcmOutput forSpeech(int outputRate) {
+    return new DongLaoPcmOutput(outputRate, new DongLaoClarity());
+  }
+
   DongLaoPcmOutput(int outputRate) {
+    this(outputRate, null);
+  }
+
+  private DongLaoPcmOutput(int outputRate, DongLaoClarity clarity) {
+    this.clarity = clarity;
     if (outputRate != SOURCE_RATE && outputRate != DOUBLE_RATE) throw new IllegalArgumentException();
     upsample = outputRate == DOUBLE_RATE;
   }
@@ -57,6 +67,7 @@ final class DongLaoPcmOutput {
     for (int i = 0; i < samples.length + padding; i++) {
       float value = i < samples.length ? samples[i] : 0;
       if (Math.abs(value) >= 32767f) inputAtRail++;
+      if (clarity != null && i < samples.length) value = clarity.apply(value / 32768f) * 32768f;
       if (rampIndex < RAMP) {
         float t = rampIndex++ / (float) RAMP;
         value *= t * t * (3f - 2f * t);

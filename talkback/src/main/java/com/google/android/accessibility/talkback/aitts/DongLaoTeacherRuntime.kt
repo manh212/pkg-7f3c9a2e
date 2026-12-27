@@ -46,6 +46,7 @@ class DongLaoTeacherRuntime(private val directory: File, private val maxThreads:
   private var bos = FloatArray(0)
   private var nullPrefix = FloatArray(0)
   private val pastNames = (0 until layers).flatMap { listOf("past_k_$it", "past_v_$it") }
+  private var tunedVoice: String? = null
   private val voicePromptCache = HashMap<String, FloatArray>()
   private val staticTensors = ArrayList<OnnxTensor>()
   private var nullPrefixTensor: OnnxTensor? = null
@@ -128,7 +129,9 @@ class DongLaoTeacherRuntime(private val directory: File, private val maxThreads:
   fun preparePrompt(context: android.content.Context, voice: String) {
     require(voice.matches(Regex("[a-z0-9-]{1,64}")))
     if (DongLaoVoices.custom(voice) && voice !in voicePromptCache) {
-      val values = DongLaoVoices.prompt(context, voice)
+      val profile = DongLaoVoices.profile(context, voice)
+      val values = profile.values
+      tunedVoice = if (profile.tuned) voice else null
       voicePromptCache.keys.removeAll { DongLaoVoices.custom(it) && it != voice }
       voiceFrames.put(voice, values.size / 64)
       voicePromptCache[voice] = values
@@ -340,6 +343,30 @@ class DongLaoTeacherRuntime(private val directory: File, private val maxThreads:
     return checkNotNull(backbone).run(feeds)
   }
 
+  internal fun calibrate(
+    reference: FloatArray,
+    candidates: List<FloatArray>,
+    guard: () -> Unit,
+    active: BooleanSupplier,
+  ): DongLaoPrompt {
+    val engine = ggufRuntime ?: return DongLaoPrompt(candidates.first(), false)
+    val ids = phonemes("Sáu giờ sáng, tiếng chuông điện thoại vang lên.")
+    val tokens = IntArray(ids.size) { ids[it].toInt() }
+    return DongLaoCalibration.choose(reference, candidates, guard) { index, prompt ->
+      val output = DongLaoPcmOutput.forSpeech(24000)
+      val samples = FloatArray(50 * 1920)
+      var count = 0
+      engine.synthesize(
+        tokens, "trial-$index", prompt.values, prompt.values.size / 64, 50,
+        prompt.temperature(temperature.toFloat()), prompt.guidance, true,
+        eosThreshold, countdown, HOLDBACK_SAMPLES, active,
+      ) { block ->
+        for (value in output.process(block, false)) samples[count++] = value / 32768f
+      }
+      samples.copyOf(count)
+    }
+  }
+
   fun backendName(): String = if (ggufRuntime != null) "GGUF" else "ONNX"
 
   fun synthesize(text: String, voice: String, check: BooleanSupplier, audio: Consumer<ShortArray>) =
@@ -361,7 +388,9 @@ class DongLaoTeacherRuntime(private val directory: File, private val maxThreads:
         voicePrompt = prompt,
         voiceFrames = frames,
         maxFrames = if (warming) 2 else 375,
-        temperature = temperature.toFloat(),
+        temperature = if (voice == tunedVoice) .45f else temperature.toFloat(),
+        guidance = if (voice == tunedVoice) 1.7f else 2f,
+        trial = false,
         eosThreshold = eosThreshold,
         eosCountdown = countdown,
         holdbackSamples = HOLDBACK_SAMPLES,

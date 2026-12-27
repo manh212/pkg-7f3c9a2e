@@ -74,4 +74,53 @@ class DongLaoCloneTest {
     store.delete(id)
     assertFalse(File(root, id).exists())
   }
+
+  @Test fun multipleCandidatesLeaveSourceUntouchedAndBoundTheSearch() {
+    val input = tone(10)
+    val original = input.clone()
+    val windows = DongLaoReference.candidates(input, false) {}
+    assertEquals(3, windows.size)
+    for (wave in windows) {
+      assertTrue(wave.size in 37 * 1920..62 * 1920)
+      assertEquals(0, wave.size % 1920)
+      val bright = DongLaoCalibration.brighten(wave)
+      assertEquals(wave.size, bright.size)
+      assertTrue(bright.all { abs(it) <= .981f })
+    }
+    assertArrayEquals(original, input, 0f)
+  }
+
+  @Test fun calibrationRejectsSilentTrialsAndKeepsTheBestPrompt() {
+    val options = listOf(floatArrayOf(1f), floatArrayOf(2f))
+    val input = tone(3)
+    val chosen = DongLaoCalibration.choose(input, options, {}) { _, prompt ->
+      if (prompt.values === options.last()) input else FloatArray(48000)
+    }
+    assertSame(options.last(), chosen.values)
+    assertTrue(chosen.tuned)
+    assertEquals(.45f, chosen.temperature(.7f), 0f)
+    assertEquals(1.7f, chosen.guidance, 0f)
+    val cancelled = runCatching {
+      DongLaoCalibration.choose(input, options, { throw InterruptedException() }) { _, _ -> input }
+    }
+    assertTrue(cancelled.exceptionOrNull() is InterruptedException)
+    assertTrue(runCatching {
+      DongLaoCalibration.choose(input, options, {}) { _, _ -> FloatArray(48000) }
+    }.isFailure)
+  }
+
+  @Test fun savedCalibrationSurvivesRenameAndLegacyVoicesKeepOriginalSettings() {
+    val root = folder.newFolder("profiles")
+    val id = "dc-" + "b".repeat(32)
+    val store = DongLaoLibrary(root)
+    val data = FloatArray(42 * 64) { .25f }
+    store.write(id, "Old", data)
+    assertFalse(store.load(id).second.tuned)
+    store.write(id, "New", data, true)
+    val prompt = store.load(id).second
+    store.write(id, "Renamed", prompt.values, prompt.tuned)
+    assertTrue(DongLaoLibrary(root).load(id).second.tuned)
+    java.io.RandomAccessFile(File(root, id), "rw").use { it.writeInt(1) }
+    assertTrue(runCatching { store.load(id) }.isFailure)
+  }
 }

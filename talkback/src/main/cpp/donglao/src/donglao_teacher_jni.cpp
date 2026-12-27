@@ -542,7 +542,7 @@ extern "C" JNIEXPORT jint JNICALL
 Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeSynthesize(
     JNIEnv* env, jobject, jlong handle, jintArray jTokens, jstring jVoiceId,
     jfloatArray jVoicePrompt, jint voiceFrames, jint maxFrames,
-    jfloat temperature, jfloat eosThreshold, jint eosCountdown, jint holdbackSamples,
+    jfloat temperature, jfloat guidance, jboolean trial, jfloat eosThreshold, jint eosCountdown, jint holdbackSamples,
     jobject callback) {
     if (!handle || !jTokens || !jVoiceId || !jVoicePrompt || !callback) return -1;
     auto* h = reinterpret_cast<TeacherHandle*>(handle);
@@ -579,6 +579,8 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeSy
         TeacherEngine& eng = *h->engine;
         dtts::Decoder& dec = *h->decoder;
 
+        if (!(guidance >= 1.0f && guidance <= 3.0f)) return -1;
+        eng.cfg_coef = guidance;
         int max_allowed = eng.n_ctx - (1 + voiceFrames + nt + 2);
         if (max_allowed <= 0) return -1;
         int limit_frames = std::min((int)maxFrames, max_allowed);
@@ -719,7 +721,7 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeSy
         };
 
         std::random_device rd;
-        std::mt19937_64 rng(((uint64_t)rd() << 32) ^ (uint64_t)rd());
+        std::mt19937_64 rng(trial ? 303ULL : (((uint64_t)rd() << 32) ^ (uint64_t)rd()));
         std::normal_distribution<float> nd(0.0f, std::sqrt(std::max(1e-6f, (float)temperature)));
         auto next_noise = [&]() {
             std::vector<float> z(64);

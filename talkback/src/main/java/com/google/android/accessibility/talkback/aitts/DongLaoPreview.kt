@@ -47,7 +47,9 @@ internal class DongLaoPreview {
             for (chunk in DongLaoTtsBeta.splitTextForPlayback(text)) {
               if (!active() || !DongLaoEncoder.allowed(app)) return@execute
               if (chunk.isBlank()) continue
-              model.synthesize(chunk, voice, { active() }) { samples ->
+              val output = DongLaoPcmOutput.forSpeech(24000)
+              model.synthesize(chunk, voice, { active() }) { raw ->
+                val samples = output.process(raw, false)
                 if (!DongLaoEncoder.allowed(app)) throw InterruptedException()
                 var offset = 0
                 var last = SystemClock.elapsedRealtime()

@@ -93,8 +93,12 @@ internal object DongLaoEncoder {
     val prepared = VoiceReferencePreparation.prepare(VoiceReferenceDecoder.decode(context, uri, range, guard), guard)
     val reference = prepared.reference
     stage("Đang chọn đoạn giọng rõ nhất…")
-    val wave = DongLaoReference.select(
-      VoiceCloneDsp.resample(reference.samples, reference.sampleRate, 24000, guard), denoise, guard)
+    val source = VoiceCloneDsp.resample(reference.samples, reference.sampleRate, 24000, guard)
+    val windows = DongLaoReference.candidates(source, denoise, guard)
+    val native = DongLaoGgufRuntime.findModelFile(DongLaoTeacherPack.directory(context)) != null
+    val waves = if (native) {
+      listOf(windows.first()) + windows.map { DongLaoCalibration.brighten(it) }
+    } else listOf(windows.first())
     val root = directory(context)
     stage("Đang kiểm tra bộ mã hóa…")
     for (asset in assets) {
@@ -111,19 +115,31 @@ internal object DongLaoEncoder {
       options.setInterOpNumThreads(1)
       options.addConfigEntry("session.intra_op.allow_spinning", "0")
       env.createSession(File(root, "encoder.onnx").absolutePath, options).use { session ->
-        guard()
-        OnnxTensor.createTensor(env, FloatBuffer.wrap(wave), longArrayOf(1, 1, wave.size.toLong())).use { input ->
-          session.run(mapOf("wave" to input)).use { result ->
-            val buffer = (result[0] as OnnxTensor).floatBuffer
-            buffer.rewind()
-            check(buffer.remaining() == wave.size / 1920 * 64)
-            FloatArray(buffer.remaining()).also { buffer.get(it) }
+        waves.map { wave ->
+          guard()
+          OnnxTensor.createTensor(env, FloatBuffer.wrap(wave), longArrayOf(1, 1, wave.size.toLong())).use { input ->
+            session.run(mapOf("wave" to input)).use { result ->
+              val buffer = (result[0] as OnnxTensor).floatBuffer
+              buffer.rewind()
+              check(buffer.remaining() == wave.size / 1920 * 64)
+              FloatArray(buffer.remaining()).also { buffer.get(it) }
+            }
           }
-        }
+        }.filter { data -> data.all { it.isFinite() } && data.any { it != 0f } }
       }
     }
     guard()
-    check(allowed(context) && values.all { it.isFinite() } && values.any { it != 0f })
-    return AiVoiceCloner.ClonedDraft(DongLaoVoices.draft(values), prepared.notes)
+    check(allowed(context) && values.isNotEmpty())
+    val selected = if (native) {
+      val runtime = synchronized(DongLaoTeacherPack) {
+        DongLaoTeacherRuntime(DongLaoTeacherPack.directory(context), 2, false)
+      }
+      runtime.use { model ->
+        model.calibrate(source, values, guard) { active() && allowed(context) }
+      }
+    } else DongLaoPrompt(values.first(), false)
+    guard()
+    check(allowed(context))
+    return AiVoiceCloner.ClonedDraft(DongLaoVoices.draft(selected), prepared.notes)
   }
 }
