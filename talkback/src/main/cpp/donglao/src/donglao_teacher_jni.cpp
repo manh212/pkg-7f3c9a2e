@@ -516,9 +516,9 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeCr
     try {
         auto h = std::make_unique<TeacherHandle>();
         int mt = std::max(1, std::min(8, (int)maxThreads));
-        h->pre_threads = std::min(mt, 4);
-        h->step_threads = (mt >= 6) ? 2 : 1;
-        int dec_threads = (mt >= 6) ? 2 : 1;
+        h->pre_threads = std::min(mt, 2);
+        h->step_threads = 1;
+        const int dec_threads = 1;
         h->weights = std::make_unique<dtts::Weights>(path_str, true);
         if (h->weights->hp().n_layers != 24 || h->weights->hp().latent_dim != 64) {
             return 0;
