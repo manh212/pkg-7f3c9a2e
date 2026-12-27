@@ -39,7 +39,8 @@ public final class AccountCenterVisibilityTest {
             .put("device_limit", 2)
             .put("capabilities", new JSONObject()
                 .put("developer_console", "developer".equals(role))
-                .put("reseller_panel", "admin".equals(role) || "developer".equals(role)));
+                .put("admin_manage_accounts", "admin".equals(role) || "developer".equals(role))
+                .put("reseller_activate", "admin".equals(role) || "developer".equals(role)));
         ReflectionHelpers.callInstanceMethod(activity, "renderCenter",
             from(JSONObject.class, me), from(JSONObject.class, null));
         assertEquals(View.GONE, status.getVisibility());
