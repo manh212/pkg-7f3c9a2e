@@ -31,9 +31,13 @@ struct Probe {
         return *std::max_element(times.begin(), times.end());
     }
 
-    bool improves(const Probe& base) const {
+    bool fasterMedian(const Probe& base) const {
         return valid && base.valid && median() > 0 &&
-            median() * 100 <= base.median() * 90 && worst() * 100 <= base.worst() * 110;
+            median() * 100 <= base.median() * 90;
+    }
+
+    bool improves(const Probe& base) const {
+        return fasterMedian(base) && worst() * 100 <= base.worst() * 110;
     }
 };
 
@@ -53,6 +57,15 @@ inline size_t fastest(const std::vector<Probe>& choices) {
     size_t best = 0;
     for (size_t i = 1; i < choices.size(); ++i) {
         if (choices[i].improves(choices.front()) && choices[i].median() < choices[best].median())
+            best = i;
+    }
+    return best;
+}
+
+inline size_t challenger(const std::vector<Probe>& choices, size_t winner) {
+    size_t best = winner;
+    for (size_t i = 1; i < choices.size(); ++i) {
+        if (choices[i].fasterMedian(choices.front()) && choices[i].median() < choices[best].median())
             best = i;
     }
     return best;

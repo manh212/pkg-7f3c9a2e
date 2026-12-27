@@ -638,7 +638,8 @@ void describe(Profile& profile, const std::vector<Probe>& tests) {
         profile.trials += " ";
         profile.trials += kernelName(test.config.mode);
         profile.trials += "/" + std::to_string(test.config.threads) + "=";
-        profile.trials += test.valid ? std::to_string(test.median()) : "rejected";
+        profile.trials += test.valid
+            ? std::to_string(test.median()) + "/" + std::to_string(test.worst()) : "rejected";
     }
 }
 
@@ -657,7 +658,10 @@ int calibrate(TeacherHandle& h, const std::vector<int32_t>& tokens,
     if (h.trialVoice != h.cached_voice_id) {
         h.trialVoice = h.cached_voice_id;
         trials = Trials{};
-        if (!profile.stepBase) profile.completed = 0;
+        if (!profile.stepBase) {
+            profile.completed = 0;
+            profile.trials.clear();
+        }
         auto oldScreen = profile.trials.find("\nInput screen");
         if (oldScreen != std::string::npos) profile.trials.resize(oldScreen);
     }
@@ -682,7 +686,8 @@ int calibrate(TeacherHandle& h, const std::vector<int32_t>& tokens,
     ++profile.slices;
     const int pos = eng.cached_voice_len;
     const int nt = (int)tokens.size();
-    const bool step = profile.stage == "step";
+    const bool confirming = profile.stage == "confirm";
+    const bool step = profile.stage == "step" || confirming;
     const bool screen = profile.stage == "screen";
     std::array<float, 64> latent{}, noise{};
     for (int i = 0; i < 64; ++i) {
@@ -707,17 +712,28 @@ int calibrate(TeacherHandle& h, const std::vector<int32_t>& tokens,
         if (microsSince(started) >= 450000) return 2;
     }
     auto& group = trials.group;
-    const auto winner = group[dtts::fastest(group)];
+    const size_t selected = dtts::fastest(group);
+    const auto winner = group[selected];
     if (step) {
+        profile.trials += confirming ? "\nStep confirmation (median/max us):" : "Step validation (median/max us):";
+        describe(profile, group);
+        size_t contender = dtts::challenger(group, selected);
+        if (!confirming && contender != selected) {
+            Trials retry;
+            retry.group.push_back({group.front().config});
+            retry.group.push_back({group[contender].config});
+            if (selected) retry.group.push_back({winner.config});
+            trials = std::move(retry);
+            profile.stage = "confirm";
+            return 2;
+        }
         profile.step = winner.config;
         profile.stepBase = group.front().median();
         profile.stepSelected = winner.median();
-        profile.trials = "Step validation (us):";
-        describe(profile, group);
         profile.stage = "screen";
         trials = Trials{};
     } else if (screen) {
-        profile.trials += "\nInput screen (4 layers, us):";
+        profile.trials += "\nInput screen (4 layers, median/max us):";
         describe(profile, group);
         trials = Trials{};
         trials.group.push_back({baseline});
@@ -727,7 +743,7 @@ int calibrate(TeacherHandle& h, const std::vector<int32_t>& tokens,
         profile.input = winner.config;
         profile.inputBase = group.front().median();
         profile.inputSelected = winner.median();
-        profile.trials += "\nInput validation (all layers, us):";
+        profile.trials += "\nInput validation (all layers, median/max us):";
         describe(profile, group);
         profile.stage = "done";
         profile.done = true;
