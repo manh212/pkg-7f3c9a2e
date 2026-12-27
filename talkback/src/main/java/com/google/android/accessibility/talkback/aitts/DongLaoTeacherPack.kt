@@ -33,12 +33,27 @@ object DongLaoTeacherPack {
   private val main = Handler(Looper.getMainLooper())
 
   private fun root(context: Context) = File(context.filesDir, ID)
+
   @JvmStatic fun isInstalled(context: Context): Boolean {
     val dir = root(context)
     if (!File(dir, ".ready").isFile || !commonFiles.all { File(dir, it).isFile }) return false
     val hasOnnx = onnxFiles.all { File(dir, it).isFile }
     val hasGguf = ggufFiles.any { File(dir, it).isFile }
     return hasOnnx || hasGguf
+  }
+
+  @JvmStatic fun hasGgufModel(context: Context): Boolean {
+    val dir = root(context)
+    return isInstalled(context) && ggufFiles.any { File(dir, it).isFile }
+  }
+
+  @JvmStatic fun needsDownloadOrUpdate(context: Context): Boolean =
+    !isInstalled(context) || !hasGgufModel(context)
+
+  private fun installedSha256(context: Context): String? {
+    val ready = File(root(context), ".ready")
+    if (!ready.isFile) return null
+    return runCatching { ready.readText().trim() }.getOrNull()
   }
 
   @JvmStatic fun directory(context: Context): File {
@@ -132,13 +147,15 @@ object DongLaoTeacherPack {
     }
   }
 
-  @Synchronized private fun install(context: Context, artifact: VpsDistribution.Artifact) {
+  @Synchronized private fun install(context: Context, artifact: VpsDistribution.Artifact, force: Boolean = false) {
     requireAccess(context)
-    if (isInstalled(context)) return
+    if (!force && isInstalled(context) && installedSha256(context) == artifact.sha256) return
     val dest = root(context)
     val staging = File(context.filesDir, "$ID-staging")
+    val backup = File(context.filesDir, "$ID-backup")
     val zip = File(context.filesDir, "$ID-download.zip")
     staging.deleteRecursively()
+    backup.deleteRecursively()
     zip.delete()
     require(context.filesDir.usableSpace > artifact.size + MAX) { "Không đủ dung lượng để cài mô hình." }
     try {
@@ -154,8 +171,16 @@ object DongLaoTeacherPack {
       unpack(zip, staging)
       requireAccess(context)
       File(staging, ".ready").writeText(artifact.sha256)
-      if (dest.exists()) dest.deleteRecursively()
-      check(staging.renameTo(dest)) { "Không thể lưu mô hình trên thiết bị." }
+      DongLaoTtsBeta.resetRuntime()
+      val hadExisting = dest.exists()
+      if (hadExisting) {
+        check(dest.renameTo(backup)) { "Không thể thay thế gói mô hình cũ." }
+      }
+      if (!staging.renameTo(dest)) {
+        if (hadExisting && backup.exists()) backup.renameTo(dest)
+        error("Không thể lưu mô hình trên thiết bị.")
+      }
+      backup.deleteRecursively()
     } finally {
       staging.deleteRecursively()
       zip.delete()
@@ -165,30 +190,58 @@ object DongLaoTeacherPack {
   @JvmStatic fun confirmDownload(activity: Activity, onReady: Runnable) {
     if (activity.isFinishing || activity.isDestroyed) return
     val app = activity.applicationContext
-    if (isInstalled(app)) { onReady.run(); return }
-    Toast.makeText(activity, "Đang kiểm tra gói DongLao-TTS...", Toast.LENGTH_SHORT).show()
+    val alreadyInstalled = isInstalled(app)
+    if (alreadyInstalled && hasGgufModel(app)) {
+      onReady.run()
+      return
+    }
+    if (!alreadyInstalled) {
+      Toast.makeText(activity, "Đang kiểm tra gói DongLao-TTS...", Toast.LENGTH_SHORT).show()
+    }
     worker.execute {
       val result = runCatching { metadata(app) }
       main.post {
         if (activity.isFinishing || activity.isDestroyed) return@post
         val artifact = result.getOrElse {
-          Toast.makeText(activity, "Chưa tải được thông tin DongLao-TTS. Hãy thử lại.", Toast.LENGTH_LONG).show()
+          if (alreadyInstalled) {
+            onReady.run()
+          } else {
+            Toast.makeText(activity, "Chưa tải được thông tin DongLao-TTS. Hãy thử lại.", Toast.LENGTH_LONG).show()
+          }
+          return@post
+        }
+        if (alreadyInstalled && installedSha256(app) == artifact.sha256) {
+          onReady.run()
           return@post
         }
         val mb = String.format(java.util.Locale.getDefault(), "%.1f", artifact.size / 1048576.0)
-        AlertDialog.Builder(activity).setTitle("Tải gói dữ liệu tính năng")
-          .setMessage("DongLao-TTS cần tải lần đầu từ máy chủ (khoảng $mb MB). Sau khi tải xong sẽ chạy ngoại tuyến. Bạn có muốn tải xuống không?")
-          .setNegativeButton("Để sau", null)
-          .setPositiveButton("Tải xuống") { _, _ ->
-            Toast.makeText(activity, "Đang tải DongLao-TTS...", Toast.LENGTH_LONG).show()
+        val title = if (alreadyInstalled) "Cập nhật gói DongLao-TTS" else "Tải gói dữ liệu tính năng"
+        val message = if (alreadyInstalled) {
+          "Đã có gói DongLao-TTS mới tối ưu tốc độ (khoảng $mb MB). Dữ liệu cũ sẽ được thay thế trực tiếp mà không cần gỡ ứng dụng. Bạn có muốn cập nhật không?"
+        } else {
+          "DongLao-TTS cần tải lần đầu từ máy chủ (khoảng $mb MB). Sau khi tải xong sẽ chạy ngoại tuyến. Bạn có muốn tải xuống không?"
+        }
+        val positive = if (alreadyInstalled) "Cập nhật" else "Tải xuống"
+        AlertDialog.Builder(activity).setTitle(title)
+          .setMessage(message)
+          .setNegativeButton("Để sau") { _, _ ->
+            if (alreadyInstalled) onReady.run()
+          }
+          .setPositiveButton(positive) { _, _ ->
+            val progressMsg = if (alreadyInstalled) "Đang cập nhật DongLao-TTS..." else "Đang tải DongLao-TTS..."
+            Toast.makeText(activity, progressMsg, Toast.LENGTH_LONG).show()
             worker.execute {
-              val installed = runCatching { install(app, artifact) }.isSuccess
+              val installed = runCatching { install(app, artifact, force = alreadyInstalled) }.isSuccess
               main.post {
                 if (activity.isFinishing || activity.isDestroyed) return@post
                 if (installed && Updater.isDevBuildsEnabled(app)) {
-                  Toast.makeText(activity, "Đã tải xong DongLao-TTS.", Toast.LENGTH_SHORT).show()
+                  val doneMsg = if (alreadyInstalled) "Đã cập nhật xong DongLao-TTS." else "Đã tải xong DongLao-TTS."
+                  Toast.makeText(activity, doneMsg, Toast.LENGTH_SHORT).show()
                   onReady.run()
-                } else Toast.makeText(activity, "Không cài được DongLao-TTS. Hãy kiểm tra dung lượng, quyền và kết nối rồi thử lại.", Toast.LENGTH_LONG).show()
+                } else {
+                  Toast.makeText(activity, "Không cài được DongLao-TTS. Hãy kiểm tra dung lượng, quyền và kết nối rồi thử lại.", Toast.LENGTH_LONG).show()
+                  if (alreadyInstalled) onReady.run()
+                }
               }
             }
           }.show()

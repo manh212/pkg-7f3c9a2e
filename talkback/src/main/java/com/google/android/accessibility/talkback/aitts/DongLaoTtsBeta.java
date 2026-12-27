@@ -74,7 +74,32 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
 
   public DongLaoTtsBeta() { executor.allowCoreThreadTimeOut(true); }
 
-  public static void register() { InternalDongLaoTts.register(new DongLaoTtsBeta()); }
+  private static volatile DongLaoTtsBeta instance;
+
+  public static void register() {
+    DongLaoTtsBeta provider = new DongLaoTtsBeta();
+    instance = provider;
+    InternalDongLaoTts.register(provider);
+  }
+
+  static void resetRuntime() {
+    DongLaoTtsBeta provider = instance;
+    if (provider != null) provider.clearLoadedRuntime();
+  }
+
+  private void clearLoadedRuntime() {
+    stop();
+    audioCache.clear();
+    try {
+      executor.execute(() -> {
+        releasePooledTrack();
+        if (runtime != null) {
+          runtime.close();
+          runtime = null;
+        }
+      });
+    } catch (RejectedExecutionException ignored) {}
+  }
 
   private AudioTrack acquireTrack(int stream) throws IOException {
     synchronized (trackLock) {
