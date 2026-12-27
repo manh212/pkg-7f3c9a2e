@@ -75,6 +75,8 @@ class ListEdgeScrollerTest {
 
   @Test
   fun touchStopsAutomaticScrollingUp() {
+    // A list with page actions is not a pager.
+    service.root.className = "androidx.recyclerview.widget.RecyclerView"
     val action = AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_PAGE_UP
     setUpNode(action)
     node.className = "android.widget.ScrollView"
