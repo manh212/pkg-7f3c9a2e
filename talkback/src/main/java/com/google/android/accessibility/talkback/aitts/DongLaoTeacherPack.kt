@@ -5,6 +5,7 @@ import android.app.AlertDialog
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.widget.Toast
 import com.google.android.accessibility.talkback.update.Updater
 import com.google.android.accessibility.talkback.update.VpsDistribution
@@ -12,6 +13,7 @@ import java.io.File
 import java.io.InputStream
 import java.security.MessageDigest
 import java.util.concurrent.Executors
+import java.util.function.BooleanSupplier
 import java.util.zip.ZipFile
 import org.json.JSONObject
 
@@ -47,13 +49,56 @@ object DongLaoTeacherPack {
     return isInstalled(context) && ggufFiles.any { File(dir, it).isFile }
   }
 
-  @JvmStatic fun needsDownloadOrUpdate(context: Context): Boolean =
-    !isInstalled(context) || !hasGgufModel(context)
-
-  private fun installedSha256(context: Context): String? {
+  @JvmStatic fun installedSha256(context: Context): String? {
     val ready = File(root(context), ".ready")
     if (!ready.isFile) return null
-    return runCatching { ready.readText().trim() }.getOrNull()
+    return runCatching { ready.readText().trim().takeIf { it.matches(shaPattern) } }.getOrNull()
+  }
+
+  internal data class Release(val version: Long, val artifact: VpsDistribution.Artifact)
+
+  internal fun releaseFromPayload(payload: JSONObject): Release {
+    require(payload.getString("channel") == "beta" && payload.getString("model") == ID)
+    val version = payload.getLong("version")
+    require(version > 0)
+    val artifact = VpsDistribution.artifact(payload, NAME)
+    require(artifact.size in 1..MAX)
+    return Release(version, artifact)
+  }
+
+  internal fun installedVersion(context: Context): Long? {
+    if (!isInstalled(context)) return null
+    val sha = installedSha256(context) ?: return null
+    return runCatching {
+      val fields = File(root(context), ".version").readText().trim().split(':')
+      if (fields.size == 2 && fields[0] == sha) fields[1].toLongOrNull()?.takeIf { it > 0 } else null
+    }.getOrNull()
+  }
+
+  private fun recordVersion(dir: File, release: Release) {
+    val marker = File(dir, ".version")
+    val temp = File(dir, ".version.tmp")
+    try {
+      temp.writeText("${release.artifact.sha256}:${release.version}")
+      check(temp.renameTo(marker))
+    } finally {
+      temp.delete()
+    }
+  }
+
+  internal fun matchesInstalledRelease(context: Context, release: Release): Boolean {
+    if (!isInstalled(context) || installedSha256(context) != release.artifact.sha256) return false
+    if (installedVersion(context) != release.version) {
+      runCatching { recordVersion(root(context), release) }
+    }
+    return true
+  }
+
+  @JvmStatic fun installedDescription(context: Context): String {
+    if (!isInstalled(context)) return "Chưa tải"
+    val format = if (hasGgufModel(context)) "GGUF Q8_0" else "ONNX INT8"
+    val version = installedVersion(context)
+    return if (version != null) "$format, phiên bản $version" else "$format, chưa xác định phiên bản"
   }
 
   @JvmStatic fun directory(context: Context): File {
@@ -77,16 +122,18 @@ object DongLaoTeacherPack {
     return out.toByteArray()
   }
 
-  private fun metadata(context: Context): VpsDistribution.Artifact {
+  private fun metadata(context: Context): Release {
     requireAccess(context)
     val connection = VpsDistribution.authorizedFileConnection(context, VpsDistribution.fileUrl(INDEX))
     try {
-      check(connection.responseCode == 200) { "Chưa thể tải mô hình DongLao-TTS beta." }
+      connection.connectTimeout = 8000
+      connection.readTimeout = 10000
+      val status = connection.responseCode
+      if (status != 200) Log.w("DongLaoTeacherPack", "Model metadata HTTP $status")
+      check(status == 200) { "Chưa thể tải mô hình DongLao-TTS beta." }
       val raw = connection.inputStream.use { readMetadata(it) }
       require(raw.size <= 2 * 1024 * 1024)
-      val payload = VpsDistribution.verifyEnvelope(raw.toString(Charsets.UTF_8))
-      require(payload.getString("channel") == "beta" && payload.getString("model") == ID)
-      return VpsDistribution.artifact(payload, NAME).also { require(it.size in 1..MAX) }
+      return releaseFromPayload(VpsDistribution.verifyEnvelope(raw.toString(Charsets.UTF_8)))
     } finally {
       connection.disconnect()
     }
@@ -136,8 +183,10 @@ object DongLaoTeacherPack {
       }
       require(seen == names - "manifest.json")
       val config = JSONObject(File(destination, "config.json").readText())
+      val precision = config.getString("precision")
       require(config.getString("variant") == "teacher" && config.getInt("layers") == 24 &&
-        config.getString("precision") in supportedPrecisions && config.getDouble("cfg") == 2.0)
+        precision in supportedPrecisions && config.getDouble("cfg") == 2.0 &&
+        (if (precision == "gguf-q8_0") hasGguf else hasOnnx && !hasGguf))
       val voices = config.getJSONObject("voice_frames")
       require(voices.length() > 10)
       for (id in voices.keys()) {
@@ -147,15 +196,20 @@ object DongLaoTeacherPack {
     }
   }
 
-  @Synchronized private fun install(context: Context, artifact: VpsDistribution.Artifact, force: Boolean = false) {
+  private fun install(context: Context, release: Release) {
     requireAccess(context)
-    if (!force && isInstalled(context) && installedSha256(context) == artifact.sha256) return
+    if (matchesInstalledRelease(context, release)) return
+    val artifact = release.artifact
     val dest = root(context)
     val staging = File(context.filesDir, "$ID-staging")
     val backup = File(context.filesDir, "$ID-backup")
     val zip = File(context.filesDir, "$ID-download.zip")
     staging.deleteRecursively()
-    backup.deleteRecursively()
+    if (backup.exists() && !dest.exists()) {
+      synchronized(this) { check(backup.renameTo(dest)) }
+    } else {
+      backup.deleteRecursively()
+    }
     zip.delete()
     require(context.filesDir.usableSpace > artifact.size + MAX) { "Không đủ dung lượng để cài mô hình." }
     try {
@@ -171,15 +225,19 @@ object DongLaoTeacherPack {
       unpack(zip, staging)
       requireAccess(context)
       File(staging, ".ready").writeText(artifact.sha256)
+      recordVersion(staging, release)
+      synchronized(this) {
+        requireAccess(context)
+        val hadExisting = dest.exists()
+        if (hadExisting) {
+          check(dest.renameTo(backup)) { "Không thể thay thế gói mô hình cũ." }
+        }
+        if (!staging.renameTo(dest)) {
+          if (hadExisting && backup.exists()) backup.renameTo(dest)
+          error("Không thể lưu mô hình trên thiết bị.")
+        }
+      }
       DongLaoTtsBeta.resetRuntime()
-      val hadExisting = dest.exists()
-      if (hadExisting) {
-        check(dest.renameTo(backup)) { "Không thể thay thế gói mô hình cũ." }
-      }
-      if (!staging.renameTo(dest)) {
-        if (hadExisting && backup.exists()) backup.renameTo(dest)
-        error("Không thể lưu mô hình trên thiết bị.")
-      }
       backup.deleteRecursively()
     } finally {
       staging.deleteRecursively()
@@ -187,64 +245,96 @@ object DongLaoTeacherPack {
     }
   }
 
-  @JvmStatic fun confirmDownload(activity: Activity, onReady: Runnable) {
-    if (activity.isFinishing || activity.isDestroyed) return
-    val app = activity.applicationContext
-    val alreadyInstalled = isInstalled(app)
-    if (alreadyInstalled && hasGgufModel(app)) {
-      onReady.run()
+  @JvmStatic fun confirmDownload(
+    activity: Activity,
+    isRelevant: BooleanSupplier,
+    onReady: Runnable,
+    onFinished: Runnable,
+  ) {
+    fun active() = !activity.isFinishing && !activity.isDestroyed &&
+      isRelevant.asBoolean && Updater.isDevBuildsEnabled(activity.applicationContext)
+    fun finish(useInstalled: Boolean) {
+      try {
+        if (useInstalled && active()) onReady.run()
+      } finally {
+        onFinished.run()
+      }
+    }
+
+    if (!active()) {
+      finish(false)
       return
     }
-    if (!alreadyInstalled) {
+    val app = activity.applicationContext
+    if (!isInstalled(app)) {
       Toast.makeText(activity, "Đang kiểm tra gói DongLao-TTS...", Toast.LENGTH_SHORT).show()
     }
     worker.execute {
-      val result = runCatching { metadata(app) }
+      val result = runCatching {
+        val release = metadata(app)
+        requireAccess(app)
+        release to matchesInstalledRelease(app, release)
+      }
       main.post {
-        if (activity.isFinishing || activity.isDestroyed) return@post
-        val artifact = result.getOrElse {
-          if (alreadyInstalled) {
-            onReady.run()
+        if (!active()) {
+          finish(false)
+          return@post
+        }
+        val alreadyInstalled = isInstalled(app)
+        val (release, matches) = result.getOrElse {
+          Log.w("DongLaoTeacherPack", "Model update check failed: ${it.javaClass.simpleName}")
+          val message = if (alreadyInstalled) {
+            "Không kiểm tra được cập nhật DongLao-TTS. Giữ gói đang cài."
           } else {
-            Toast.makeText(activity, "Chưa tải được thông tin DongLao-TTS. Hãy thử lại.", Toast.LENGTH_LONG).show()
+            "Chưa tải được thông tin DongLao-TTS. Hãy thử lại."
           }
+          Toast.makeText(activity, message, Toast.LENGTH_LONG).show()
+          finish(alreadyInstalled)
           return@post
         }
-        if (alreadyInstalled && installedSha256(app) == artifact.sha256) {
-          onReady.run()
+        if (matches) {
+          finish(true)
           return@post
         }
-        val mb = String.format(java.util.Locale.getDefault(), "%.1f", artifact.size / 1048576.0)
+        val mb = String.format(java.util.Locale.getDefault(), "%.1f", release.artifact.size / 1048576.0)
         val title = if (alreadyInstalled) "Cập nhật gói DongLao-TTS" else "Tải gói dữ liệu tính năng"
         val message = if (alreadyInstalled) {
-          "Đã có gói DongLao-TTS mới tối ưu tốc độ (khoảng $mb MB). Dữ liệu cũ sẽ được thay thế trực tiếp mà không cần gỡ ứng dụng. Bạn có muốn cập nhật không?"
+          "Có gói DongLao-TTS phiên bản ${release.version} (khoảng $mb MB). Bạn có muốn cập nhật không? Giọng đọc và thiết lập sẽ được giữ nguyên."
         } else {
-          "DongLao-TTS cần tải lần đầu từ máy chủ (khoảng $mb MB). Sau khi tải xong sẽ chạy ngoại tuyến. Bạn có muốn tải xuống không?"
+          "DongLao-TTS phiên bản ${release.version} cần tải khoảng $mb MB. Sau đó có thể đọc ngoại tuyến. Bạn có muốn tải xuống không?"
         }
         val positive = if (alreadyInstalled) "Cập nhật" else "Tải xuống"
+        var downloading = false
+        var useExisting = false
         AlertDialog.Builder(activity).setTitle(title)
           .setMessage(message)
-          .setNegativeButton("Để sau") { _, _ ->
-            if (alreadyInstalled) onReady.run()
-          }
+          .setNegativeButton("Để sau") { _, _ -> useExisting = alreadyInstalled }
           .setPositiveButton(positive) { _, _ ->
+            if (!active()) return@setPositiveButton
+            downloading = true
             val progressMsg = if (alreadyInstalled) "Đang cập nhật DongLao-TTS..." else "Đang tải DongLao-TTS..."
             Toast.makeText(activity, progressMsg, Toast.LENGTH_LONG).show()
             worker.execute {
-              val installed = runCatching { install(app, artifact, force = alreadyInstalled) }.isSuccess
+              val installed = runCatching { install(app, release) }.onFailure {
+                Log.w("DongLaoTeacherPack", "Model installation failed: ${it.javaClass.simpleName}")
+              }.isSuccess
               main.post {
-                if (activity.isFinishing || activity.isDestroyed) return@post
-                if (installed && Updater.isDevBuildsEnabled(app)) {
-                  val doneMsg = if (alreadyInstalled) "Đã cập nhật xong DongLao-TTS." else "Đã tải xong DongLao-TTS."
-                  Toast.makeText(activity, doneMsg, Toast.LENGTH_SHORT).show()
-                  onReady.run()
-                } else {
-                  Toast.makeText(activity, "Không cài được DongLao-TTS. Hãy kiểm tra dung lượng, quyền và kết nối rồi thử lại.", Toast.LENGTH_LONG).show()
-                  if (alreadyInstalled) onReady.run()
+                if (active()) {
+                  val doneMsg = if (installed) {
+                    if (alreadyInstalled) "Đã cập nhật DongLao-TTS." else "Đã tải xong DongLao-TTS."
+                  } else {
+                    "Không cài được DongLao-TTS. Hãy kiểm tra dung lượng, quyền và kết nối rồi thử lại."
+                  }
+                  Toast.makeText(activity, doneMsg, Toast.LENGTH_LONG).show()
                 }
+                finish(installed || isInstalled(app))
               }
             }
-          }.show()
+          }
+          .setOnDismissListener {
+            if (!downloading) finish(useExisting)
+          }
+          .show()
       }
     }
   }

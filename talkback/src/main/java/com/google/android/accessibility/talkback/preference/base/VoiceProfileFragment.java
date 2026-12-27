@@ -107,7 +107,9 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
       };
   private @Nullable ListPreference voicePref;
   private String defaultEngine = "";
-  private boolean dongLaoMigrationPrompted;
+  private boolean dongLaoAutoChecked;
+  private boolean dongLaoCheckInProgress;
+  private int dongLaoCheckGeneration;
   private @Nullable Preference moveUp;
   private @Nullable Preference moveDown;
   private @Nullable Preference adjustment;
@@ -377,13 +379,8 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
         mainHandler.post(() -> { if (isResumed()) refreshDongLaoChoices(); });
       });
     }
-    if (!dongLaoMigrationPrompted && InternalDongLaoTts.isEngine(activeEngineForVoices)
-        && InternalDongLaoTts.allowed(requireContext()) && DongLaoTeacherPack.needsDownloadOrUpdate(requireContext())) {
-      dongLaoMigrationPrompted = true;
-      DongLaoTeacherPack.confirmDownload(requireActivity(), () -> {
-        if (isAdded() && InternalDongLaoTts.isEngine(activeEngineForVoices)) loadVoices(activeEngineForVoices);
-      });
-    }
+    dongLaoAutoChecked = false;
+    maybeCheckDongLaoPack();
     if (InternalAiTts.isAiEngine(activeEngineForVoices)) {
       voices = new ArrayList<>(InternalAiTts.getVoices(requireContext()));
       updateVoiceLists(profile().language());
@@ -393,8 +390,51 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
     }
   }
 
+  private void maybeCheckDongLaoPack() {
+    if (dongLaoAutoChecked || dongLaoCheckInProgress || !isAdded() || !isResumed()
+        || !InternalDongLaoTts.isEngine(activeEngineForVoices)
+        || !InternalDongLaoTts.allowed(requireContext())) return;
+    checkDongLaoPack(() -> loadVoices(activeEngineForVoices));
+  }
+
+  private void checkDongLaoPack(Runnable onReady) {
+    if (dongLaoCheckInProgress) return;
+    dongLaoAutoChecked = true;
+    dongLaoCheckInProgress = true;
+    int generation = ++dongLaoCheckGeneration;
+    DongLaoTeacherPack.confirmDownload(
+        requireActivity(),
+        () -> isAdded() && isResumed() && generation == dongLaoCheckGeneration
+            && InternalDongLaoTts.allowed(requireContext()),
+        onReady,
+        () -> {
+          if (generation != dongLaoCheckGeneration) return;
+          dongLaoCheckInProgress = false;
+          if (isAdded() && InternalDongLaoTts.isEngine(activeEngineForVoices)) {
+            updateDongLaoPackSummary();
+          }
+        });
+  }
+
+  private void cancelDongLaoPackCheck() {
+    dongLaoCheckGeneration++;
+    dongLaoCheckInProgress = false;
+  }
+
+  private void updateDongLaoPackSummary() {
+    if (enginePrefRef == null || !isAdded()) return;
+    if (InternalDongLaoTts.isEngine(activeEngineForVoices)) {
+      enginePrefRef.setSummary(InternalDongLaoTts.DISPLAY_NAME + ", "
+          + DongLaoTeacherPack.installedDescription(requireContext()));
+    }
+  }
+
   private void updateAiEngineProgressSummary(@Nullable String statusText, boolean ready) {
     if (enginePrefRef == null) return;
+    if (InternalDongLaoTts.isEngine(activeEngineForVoices)) {
+      updateDongLaoPackSummary();
+      return;
+    }
     if (!InternalAiTts.isAiEngine(activeEngineForVoices)) {
       enginePrefRef.setSummary("%s");
       return;
@@ -547,18 +587,17 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
               if (!InternalDongLaoTts.allowed(requireContext())) return false;
               InternalDongLaoTts.saveFallback(prefs, id, defaultEngine,
                   prefs.getString(VoiceSwitching.selectedKey(defaultEngine), ""), "");
-              if (DongLaoTeacherPack.needsDownloadOrUpdate(requireContext())) {
-                String previous = defaultEngine;
-                DongLaoTeacherPack.confirmDownload(requireActivity(), () -> {
-                  if (!isAdded() || !previous.equals(defaultEngine) || !InternalDongLaoTts.allowed(requireContext())) return;
-                  defaultEngine = engine;
-                  prefs.edit().putString(settingKey(VoiceProfiles.ENGINE), engine).apply();
-                  enginePref.setValue(engine);
-                  loadVoices(engine);
-                });
-                return false;
-              }
+              String previous = defaultEngine;
+              checkDongLaoPack(() -> {
+                if (!previous.equals(defaultEngine)) return;
+                defaultEngine = engine;
+                prefs.edit().putString(settingKey(VoiceProfiles.ENGINE), engine).apply();
+                enginePref.setValue(engine);
+                loadVoices(engine);
+              });
+              return false;
             }
+            cancelDongLaoPackCheck();
             if (InternalAiTts.isAiEngine(engine)) {
               int q = InternalAiTts.getProfileQuality(prefs, null);
               if (!com.google.android.accessibility.talkback.aitts.AiVoiceModels.INSTANCE.isQualityInstalled(requireContext(), q)) {
@@ -607,15 +646,16 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
             voicePref.setValue("");
             loadVoices(engine);
           };
-          if (InternalDongLaoTts.isEngine(engine) && DongLaoTeacherPack.needsDownloadOrUpdate(requireContext())) {
+          if (InternalDongLaoTts.isEngine(engine)) {
             String previous = profile().engine();
-            DongLaoTeacherPack.confirmDownload(requireActivity(), () -> {
-              if (!isAdded() || !previous.equals(profile().engine()) || !InternalDongLaoTts.allowed(requireContext())) return;
+            checkDongLaoPack(() -> {
+              if (!previous.equals(profile().engine())) return;
               if (InternalDongLaoTts.isEngine(previous)) loadVoices(engine);
               else applyEngine.run();
             });
             return false;
           }
+          cancelDongLaoPackCheck();
           if (InternalAiTts.isAiEngine(engine)) {
             int q = InternalAiTts.getProfileQuality(prefs, id);
             if (!com.google.android.accessibility.talkback.aitts.AiVoiceModels.INSTANCE.isQualityInstalled(requireContext(), q)) {
@@ -684,6 +724,12 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
       if (languagePref != null) languagePref.setValue(profile().language());
       if (!isDefault() && voicePref != null) voicePref.setValue(profile().voice());
       loadVoices(current);
+    }
+    if (InternalDongLaoTts.isEngine(current)) {
+      updateDongLaoPackSummary();
+      maybeCheckDongLaoPack();
+    } else if (dongLaoCheckInProgress && !InternalDongLaoTts.allowed(context)) {
+      cancelDongLaoPackCheck();
     }
   }
 

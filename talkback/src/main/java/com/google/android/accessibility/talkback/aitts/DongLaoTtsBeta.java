@@ -50,6 +50,7 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
   private long lastStatusAt;
   private volatile Job current;
   private DongLaoTeacherRuntime runtime;
+  private String runtimeSha256;
   private final DongLaoAudioCache audioCache = new DongLaoAudioCache();
   private final Object trackLock = new Object();
   private AudioTrack pooledTrack;
@@ -171,15 +172,25 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
   }
 
   private DongLaoTeacherRuntime loadRuntime(Context context) {
-    if (runtime != null) return runtime;
-    ActivityManager manager = (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
-    ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();
-    if (manager != null) manager.getMemoryInfo(memory);
-    boolean extraMemory = manager != null && !manager.isLowRamDevice() && !memory.lowMemory
-        && memory.availMem >= 1024L * 1024 * 1024;
-    int processors = Math.max(1, Math.min(8, Runtime.getRuntime().availableProcessors()));
-    runtime = new DongLaoTeacherRuntime(DongLaoTeacherPack.directory(context), processors, extraMemory);
-    return runtime;
+    synchronized (DongLaoTeacherPack.INSTANCE) {
+      String sha = DongLaoTeacherPack.installedSha256(context);
+      if (sha == null) throw new IllegalStateException("Missing model checksum");
+      if (runtime != null && sha.equals(runtimeSha256)) return runtime;
+      if (runtime != null) {
+        runtime.close();
+        runtime = null;
+      }
+      if (!sha.equals(runtimeSha256)) audioCache.clear();
+      ActivityManager manager = (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
+      ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();
+      if (manager != null) manager.getMemoryInfo(memory);
+      boolean extraMemory = manager != null && !manager.isLowRamDevice() && !memory.lowMemory
+          && memory.availMem >= 1024L * 1024 * 1024;
+      int processors = Math.max(1, Math.min(8, Runtime.getRuntime().availableProcessors()));
+      runtime = new DongLaoTeacherRuntime(DongLaoTeacherPack.directory(context), processors, extraMemory);
+      runtimeSha256 = sha;
+      return runtime;
+    }
   }
 
   @Override public synchronized void prepare(Context context) {
