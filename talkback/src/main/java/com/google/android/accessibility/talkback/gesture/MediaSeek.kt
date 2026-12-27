@@ -7,6 +7,7 @@ import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
+import android.os.Build
 import android.os.SystemClock
 import android.view.KeyEvent
 import com.google.android.accessibility.talkback.notificationlist.NotificationListService
@@ -48,40 +49,85 @@ object MediaSeek {
    */
   @JvmStatic
   fun togglePlayPause(context: Context): Boolean {
-    val controller = activeController(context) ?: return false
+    val controller = playPauseController(context) ?: return false
     return togglePlayPause(controller)
   }
 
   internal fun togglePlayPause(controller: MediaController): Boolean {
-    val state = controller.playbackState
-    val actions = state?.actions ?: 0L
-    val playing =
-      state?.state == PlaybackState.STATE_PLAYING || state?.state == PlaybackState.STATE_BUFFERING
-    val controls = controller.transportControls
-    if (playing) {
-      if (actions and (PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE) != 0L) {
-        controls.pause()
-        return true
+    val state = try {
+      controller.playbackState
+    } catch (_: RuntimeException) {
+      return false
+    } ?: return false
+    val toggle = playbackToggle(state.state, state.actions) ?: return false
+    return try {
+      when (toggle) {
+        PlaybackToggle.PAUSE -> {
+          controller.transportControls.pause()
+          true
+        }
+        PlaybackToggle.PLAY -> {
+          controller.transportControls.play()
+          true
+        }
+        PlaybackToggle.MEDIA_KEY -> {
+          val down = controller.dispatchMediaButtonEvent(
+            KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+          )
+          val up = controller.dispatchMediaButtonEvent(
+            KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+          )
+          down || up
+        }
       }
-      if (actions and PlaybackState.ACTION_STOP != 0L) {
-        controls.stop()
-        return true
-      }
-    } else if (state != null) {
-      if (actions and (PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PLAY_PAUSE) != 0L) {
-        controls.play()
-        return true
-      }
+    } catch (_: RuntimeException) {
+      LogUtils.w(TAG, "Media toggle dispatch outcome unknown")
+      true
     }
-    val down =
-      controller.dispatchMediaButtonEvent(
-        KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
-      )
-    val up =
-      controller.dispatchMediaButtonEvent(
-        KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
-      )
-    return down || up
+  }
+
+  internal enum class PlaybackToggle { PLAY, PAUSE, MEDIA_KEY }
+
+  internal fun playbackToggle(state: Int, actions: Long): PlaybackToggle? =
+    when (state) {
+      PlaybackState.STATE_PLAYING, PlaybackState.STATE_BUFFERING ->
+        if (actions and (PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE) != 0L) {
+          PlaybackToggle.PAUSE
+        } else {
+          PlaybackToggle.MEDIA_KEY
+        }
+      PlaybackState.STATE_PAUSED ->
+        if (actions and (PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PLAY_PAUSE) != 0L) {
+          PlaybackToggle.PLAY
+        } else {
+          PlaybackToggle.MEDIA_KEY
+        }
+      else -> null
+    }
+
+  private fun playPauseController(context: Context): MediaController? {
+    val manager = context.getSystemService(MediaSessionManager::class.java) ?: return null
+    return try {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        manager.mediaKeyEventSession?.let { MediaController(context, it) }
+      } else {
+        val sessions = manager.getActiveSessions(
+          ComponentName(context, NotificationListService::class.java)
+        )
+        selectUnambiguousPlaybackIndex(sessions.map { it.playbackState?.state })
+          ?.let { sessions[it] }
+      }
+    } catch (_: RuntimeException) {
+      null
+    }
+  }
+
+  internal fun selectUnambiguousPlaybackIndex(states: List<Int?>): Int? {
+    val playing = states.indices.filter {
+      states[it] == PlaybackState.STATE_PLAYING || states[it] == PlaybackState.STATE_BUFFERING
+    }
+    if (playing.isNotEmpty()) return playing.singleOrNull()
+    return if (states.singleOrNull() == PlaybackState.STATE_PAUSED) 0 else null
   }
 
   /** Skips to the next or previous media item via active session if accessible, else media key. */

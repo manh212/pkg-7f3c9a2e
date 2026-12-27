@@ -54,6 +54,64 @@ class MediaSeekTest {
     assertEquals(65_000, MediaSeek.newPosition(55_000, MediaSeek.STEP_MS, duration = null))
   }
 
+  @Test
+  fun directPlayPauseUsesExplicitTransportForKnownState() {
+    assertEquals(
+      MediaSeek.PlaybackToggle.PAUSE,
+      MediaSeek.playbackToggle(PlaybackState.STATE_PLAYING, PlaybackState.ACTION_PAUSE)
+    )
+    assertEquals(
+      MediaSeek.PlaybackToggle.PAUSE,
+      MediaSeek.playbackToggle(PlaybackState.STATE_BUFFERING, PlaybackState.ACTION_PLAY_PAUSE)
+    )
+    assertEquals(
+      MediaSeek.PlaybackToggle.PLAY,
+      MediaSeek.playbackToggle(PlaybackState.STATE_PAUSED, PlaybackState.ACTION_PLAY)
+    )
+  }
+
+  @Test
+  fun unsupportedPauseUsesMediaKeyRatherThanStopping() {
+    assertEquals(
+      MediaSeek.PlaybackToggle.MEDIA_KEY,
+      MediaSeek.playbackToggle(PlaybackState.STATE_PLAYING, PlaybackState.ACTION_STOP)
+    )
+  }
+
+  @Test
+  fun unknownOrStoppedStateUsesSystemRouting() {
+    assertEquals(null, MediaSeek.playbackToggle(PlaybackState.STATE_NONE, PlaybackState.ACTION_PLAY))
+    assertEquals(null, MediaSeek.playbackToggle(PlaybackState.STATE_STOPPED, PlaybackState.ACTION_PLAY))
+  }
+
+  @Test
+  fun onePlayingSessionWinsOverPausedSessions() {
+    assertEquals(
+      1,
+      MediaSeek.selectUnambiguousPlaybackIndex(
+        listOf(PlaybackState.STATE_PAUSED, PlaybackState.STATE_PLAYING)
+      )
+    )
+  }
+
+  @Test
+  fun ambiguousSessionsDoNotChooseAnArbitraryApp() {
+    assertEquals(
+      null,
+      MediaSeek.selectUnambiguousPlaybackIndex(
+        listOf(PlaybackState.STATE_PAUSED, PlaybackState.STATE_PAUSED)
+      )
+    )
+    assertEquals(
+      null,
+      MediaSeek.selectUnambiguousPlaybackIndex(
+        listOf(PlaybackState.STATE_PLAYING, PlaybackState.STATE_BUFFERING)
+      )
+    )
+    assertEquals(null, MediaSeek.selectUnambiguousPlaybackIndex(listOf(null)))
+    assertEquals(0, MediaSeek.selectUnambiguousPlaybackIndex(listOf(PlaybackState.STATE_PAUSED)))
+  }
+
   private fun state(state: Int, position: Long, updated: Long, speed: Float): PlaybackState =
     PlaybackState.Builder()
       .setState(state, position, speed, updated)
