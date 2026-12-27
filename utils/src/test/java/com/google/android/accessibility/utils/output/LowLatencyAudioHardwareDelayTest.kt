@@ -155,6 +155,11 @@ class LowLatencyAudioHardwareDelayTest {
     assertEquals(true, LowLatencyAudio.shouldGrowForConsecutiveUnderruns(6, 1))
     assertEquals(false, LowLatencyAudio.shouldGrowForConsecutiveUnderruns(8, 2))
     assertEquals(true, LowLatencyAudio.shouldGrowForConsecutiveUnderruns(9, 2))
+    val slowStep = LowLatencyAudio.slowBufferStepFrames(burstFrames = 240, baselineFrames = 1920)
+    assertEquals(480, slowStep)
+    assertEquals(0, LowLatencyAudio.computeGrowthLevel(1920, 1920, slowStep))
+    assertEquals(1, LowLatencyAudio.computeGrowthLevel(2400, 1920, slowStep))
+    assertEquals(6, LowLatencyAudio.requiredUnderrunStreak(1))
   }
 
   @Test

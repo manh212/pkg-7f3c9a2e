@@ -1490,39 +1490,73 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
   }
 
   private fun keepUpNative(output: NativeAAudioOutput, audible: Boolean) {
+    val step = maxOf(1, output.framesPerBurst)
+    val baseline = QUEUED_BURSTS * step
+    val limit = minOf(output.bufferCapacityInFrames, maxFastFrames(step))
+    adaptBuffer(
+      currentCount = output.xRunCount,
+      audible = audible,
+      size = output.bufferSizeInFrames,
+      baseline = baseline,
+      step = step,
+      limit = limit,
+      persistFastFrames = true,
+      label = if (output.isMMapUsed) "AAudio MMAP" else "AAudio",
+      resize = output::setBufferSizeInFrames,
+    )
+  }
+
+  private fun adaptBuffer(
+    currentCount: Int,
+    audible: Boolean,
+    size: Int,
+    baseline: Int,
+    step: Int,
+    limit: Int,
+    persistFastFrames: Boolean,
+    label: String,
+    resize: (Int) -> Int,
+  ) {
     if (manualProfileMode) return
-    val count = output.xRunCount
     if (starting || settleWrites > 0) {
       starting = false
       if (settleWrites > 0) settleWrites--
-      underruns = count
+      underruns = currentCount
       consecutiveUnderruns = 0
       return
     }
     if (!audible) {
-      underruns = count
+      underruns = currentCount
       return
     }
-    val step = maxOf(1, output.framesPerBurst)
-    val size = output.bufferSizeInFrames
-    val baseline = QUEUED_BURSTS * step
-    if (count <= underruns) {
+    if (currentCount <= underruns) {
       consecutiveUnderruns = 0
       if (size > baseline) {
         cleanWritesSinceGrowth++
         val now = SystemClock.uptimeMillis()
-        val elapsed = if (lastBufferResizeUptimeMs > 0L) now - lastBufferResizeUptimeMs else AAUDIO_SHRINK_MIN_ELAPSED_MS
-        val target = computeShrinkTargetFrames(
-          size, baseline, step, cleanWritesSinceGrowth, elapsed, sessionUnderrunEpisodes)
+        val elapsed =
+          if (lastBufferResizeUptimeMs > 0L) now - lastBufferResizeUptimeMs
+          else AAUDIO_SHRINK_MIN_ELAPSED_MS
+        val target =
+          computeShrinkTargetFrames(
+            size,
+            baseline,
+            step,
+            cleanWritesSinceGrowth,
+            elapsed,
+            sessionUnderrunEpisodes,
+          )
         if (target > 0 && target < size) {
-          val actual = output.setBufferSizeInFrames(target)
+          val actual = resize(target)
           if (actual > 0 && actual < size) {
             settleWrites = 2 * actual / maxOf(1, burstFrames)
-            fastFrames = if (actual <= baseline) 0 else actual
+            if (persistFastFrames) {
+              fastFrames = if (actual <= baseline) 0 else actual
+            }
             if (actual <= baseline) sessionUnderrunEpisodes = 0
             cleanWritesSinceGrowth = 0
             lastBufferResizeUptimeMs = now
-            LogUtils.d(TAG, "AAudio ran clean, shrunk to %d frames", actual)
+            LogUtils.d(TAG, "%s ran clean, shrunk to %d frames", label, actual)
           }
         }
       } else {
@@ -1530,10 +1564,10 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       }
       return
     }
-    val newUnderruns = count - underruns
-    underruns = count
+    val newUnderruns = currentCount - underruns
+    underruns = currentCount
     cleanWritesSinceGrowth = 0
-    if (smallBufferEnabled && !outgrewSmallBuffer) {
+    if (smallBufferEnabled && !outgrewSmallBuffer && persistFastFrames) {
       smallShortfalls++
       if (smallShortfalls < SMALL_BUFFER_SHORTFALL_LIMIT) return
       outgrewSmallBuffer = true
@@ -1545,15 +1579,16 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     }
     consecutiveUnderruns = 0
     lastBufferResizeUptimeMs = SystemClock.uptimeMillis()
-    val limit = minOf(output.bufferCapacityInFrames, maxFastFrames(step))
     val grown = computeGrowTargetFrames(size, step, limit, newUnderruns)
     if (grown <= 0) return
-    val actual = output.setBufferSizeInFrames(grown)
+    val actual = resize(grown)
     if (actual > 0) {
       sessionUnderrunEpisodes++
       settleWrites = 2 * actual / maxOf(1, burstFrames)
-      fastFrames = actual
-      LogUtils.d(TAG, "AAudio ran short, now %d frames (episodes=%d)", actual, sessionUnderrunEpisodes)
+      if (persistFastFrames) {
+        fastFrames = actual
+      }
+      LogUtils.d(TAG, "%s ran short, now %d frames (episodes=%d)", label, actual, sessionUnderrunEpisodes)
     }
   }
 
@@ -1667,6 +1702,11 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
         aaudioPermanentlyUnavailable = true
       }
     }
+    fastFrames = 0
+    consecutiveUnderruns = 0
+    cleanWritesSinceGrowth = 0
+    lastBufferResizeUptimeMs = 0L
+    sessionUnderrunEpisodes = 0
     val fallback = createTrack()
     nativeOutput = null
     track = fallback
@@ -2086,6 +2126,10 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
         else sampleRate * SLOW_BUFFER_MS / 1000
       )
       underruns = output.underrunCount
+      consecutiveUnderruns = 0
+      cleanWritesSinceGrowth = 0
+      lastBufferResizeUptimeMs = 0L
+      sessionUnderrunEpisodes = 0
       fastPath = fast
       if (fast) everHadFastPath = true
       LogUtils.d(
@@ -2243,45 +2287,27 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
    * burst at a time on the fast path, and double without it.
    */
   private fun keepUp(output: AudioTrack, audible: Boolean) {
-    if (manualProfileMode) return
-    val count = output.underrunCount
-    if (starting || settleWrites > 0) {
-      starting = false
-      if (settleWrites > 0) settleWrites--
-      underruns = count
-      consecutiveUnderruns = 0
-      return
-    }
-    if (!audible) {
-      underruns = count
-      return
-    }
-    if (count <= underruns) {
-      consecutiveUnderruns = 0
-      return
-    }
-    underruns = count
-    if (fastPath && smallBufferEnabled && !outgrewSmallBuffer) {
-      smallShortfalls++
-      if (smallShortfalls < SMALL_BUFFER_SHORTFALL_LIMIT) return
-      outgrewSmallBuffer = true
-    }
-    val size = output.bufferSizeInFrames
-    val growthLevel =
-      if (fastPath) computeGrowthLevel(size, QUEUED_BURSTS * burstFrames, burstFrames) else 0
-    consecutiveUnderruns++
-    if (!shouldGrowForConsecutiveUnderruns(consecutiveUnderruns, growthLevel)) {
-      return
-    }
-    consecutiveUnderruns = 0
-    val limit = if (fastPath) minOf(maxFastFrames(burstFrames), output.bufferCapacityInFrames)
+    val fast = fastPath
+    val baseline =
+      if (fast) QUEUED_BURSTS * maxOf(1, burstFrames)
+      else sampleRate * SLOW_BUFFER_MS / 1000
+    val step =
+      if (fast) maxOf(1, burstFrames)
+      else slowBufferStepFrames(burstFrames, baseline)
+    val limit =
+      if (fast) minOf(maxFastFrames(burstFrames), output.bufferCapacityInFrames)
       else output.bufferCapacityInFrames
-    if (size >= limit) return
-    val grown = if (fastPath) size + burstFrames else size * 2
-    output.setBufferSizeInFrames(minOf(grown, limit))
-    settleWrites = 2 * output.bufferSizeInFrames / burstFrames
-    if (fastPath && !yieldedForExternalPlayback) fastFrames = output.bufferSizeInFrames
-    LogUtils.d(TAG, "Track ran short, now %d frames", output.bufferSizeInFrames)
+    adaptBuffer(
+      currentCount = output.underrunCount,
+      audible = audible,
+      size = output.bufferSizeInFrames,
+      baseline = baseline,
+      step = step,
+      limit = limit,
+      persistFastFrames = fast && !yieldedForExternalPlayback,
+      label = if (fast) "AudioTrack Fast" else "AudioTrack Slow",
+      resize = output::setBufferSizeInFrames,
+    )
   }
 
   /**
@@ -2463,6 +2489,9 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       consecutiveUnderruns: Int,
       growthLevel: Int,
     ): Boolean = consecutiveUnderruns >= requiredUnderrunStreak(growthLevel)
+
+    internal fun slowBufferStepFrames(burstFrames: Int, baselineFrames: Int): Int =
+      maxOf(maxOf(1, burstFrames), baselineFrames / 4)
 
     internal fun computeGrowTargetFrames(
       currentFrames: Int,
