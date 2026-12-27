@@ -1,0 +1,72 @@
+name: Export DongLao Teacher Beta
+
+on:
+  workflow_dispatch:
+    inputs:
+      gguf_only:
+        description: Omit ONNX files and publish slim GGUF Q8_0 pack
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  export-and-publish:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/beta'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install export dependencies
+        run: python3 -m pip install --upgrade numpy onnx gguf
+      - name: Download current beta pack, export Teacher Q8_0 GGUF, and publish to VPS
+        run: |
+          python3 - << 'EOF'
+          import os
+          import subprocess
+          import sys
+          from pathlib import Path
+
+          sys.path.insert(0, "scripts")
+          import vps_ci
+
+          work = Path("/tmp/donglao_beta_release")
+          work.mkdir(parents=True, exist_ok=True)
+          state = vps_ci.read_json("/state")
+          current = state.get("donglao_model_beta") or {}
+          files = current.get("files") or []
+          if len(files) != 1:
+              raise SystemExit("Current donglao_model_beta pack not found on VPS")
+          cur_file = files[0]
+          src_zip = vps_ci.download(cur_file["name"], work, cur_file["sha256"], cur_file["size"])
+          out_gguf = work / "teacher-q8_0.gguf"
+          out_zip = work / "donglao-teacher-int8-beta.zip"
+          cmd = [
+              sys.executable,
+              "scripts/export_donglao_teacher_gguf.py",
+              "--work-dir",
+              str(work / "hf"),
+              "--output",
+              str(out_gguf),
+              "--source-pack-zip",
+              str(src_zip),
+              "--output-pack-zip",
+              str(out_zip),
+          ]
+          if os.environ.get("GGUF_ONLY", "true").lower() == "true":
+              cmd.append("--gguf-only")
+          subprocess.run(cmd, check=True)
+          next_version = int(current.get("version", 0)) + 1
+          vps_ci.batch(
+              "model_beta",
+              {"donglao-teacher-int8-beta.zip": out_zip},
+              {"version": next_version, "model": "donglao-teacher-int8-v1"},
+          )
+          EOF
+        env:
+          GGUF_ONLY: ${{ inputs.gguf_only }}
