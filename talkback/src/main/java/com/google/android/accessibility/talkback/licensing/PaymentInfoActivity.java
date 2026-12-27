@@ -192,8 +192,7 @@ public final class PaymentInfoActivity extends Activity {
     if (qr != null && qr.length > 0) {
       Bitmap bmp = BitmapFactory.decodeByteArray(qr, 0, qr.length);
       if (bmp != null) {
-        heading("Mã QR thanh toán");
-        ImageView iv = new ImageView(this);
+          ImageView iv = new ImageView(this);
         iv.setImageBitmap(bmp);
         iv.setAdjustViewBounds(true);
         iv.setScaleType(ImageView.ScaleType.FIT_CENTER);

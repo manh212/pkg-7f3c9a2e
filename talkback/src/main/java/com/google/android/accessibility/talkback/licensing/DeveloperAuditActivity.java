@@ -116,7 +116,6 @@ public final class DeveloperAuditActivity extends Activity {
     card(sb.toString());
     button("Tải lại", this::loadAudit);
 
-    heading("Nhật ký gần đây");
     JSONArray events = res.optJSONArray("events");
     if (events == null || events.length() == 0) {
       card("Chưa có nhật ký.");
@@ -128,19 +127,6 @@ public final class DeveloperAuditActivity extends Activity {
       card(e.optString("kind") + "\n" + e.optString("subject")
           + "\n" + AccountCenterApi.formatTime(e.optLong("created", 0L)));
     }
-  }
-
-  private void heading(String s) {
-    TextView v = new TextView(this);
-    v.setText(s);
-    v.setTextSize(17);
-    v.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-    v.setTextColor(Color.parseColor("#1E3A8A"));
-    v.setAccessibilityHeading(true);
-    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-    lp.topMargin = dp(10);
-    lp.bottomMargin = dp(4);
-    body.addView(v, lp);
   }
 
   private void card(String s) {

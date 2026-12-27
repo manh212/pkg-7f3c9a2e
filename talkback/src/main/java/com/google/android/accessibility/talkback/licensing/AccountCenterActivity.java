@@ -198,14 +198,12 @@ public final class AccountCenterActivity extends Activity {
     card(sb.toString());
 
     if (canAdmin) {
-      heading("Quản trị");
       button("Quản lý tài khoản", () -> startActivity(new Intent(this, AdminAccountsActivity.class)));
       button("Kích hoạt tài khoản", () -> startActivity(new Intent(this, ResellerPanelActivity.class)));
       button("Thông báo hệ thống", () -> startActivity(new Intent(this, AdminAnnouncementsActivity.class)));
     }
 
     if (isDev) {
-      heading("Nhà phát triển");
       button("Đối soát và tài chính", () -> startActivity(new Intent(this, DeveloperFinanceActivity.class)));
       button("Phân quyền vai trò", () -> {
         Intent i = new Intent(this, AdminAccountsActivity.class);
@@ -215,7 +213,6 @@ public final class AccountCenterActivity extends Activity {
       button("Nhật ký và chẩn đoán", () -> startActivity(new Intent(this, DeveloperAuditActivity.class)));
     }
 
-    heading("Tài khoản");
     button(inboxCount > 0 ? "Hộp thư thông báo (" + inboxCount + ")" : "Hộp thư thông báo",
         () -> startActivity(new Intent(this, AccountInboxActivity.class)));
     button("Gia hạn và thanh toán", () -> startActivity(new Intent(this, PaymentInfoActivity.class)));
@@ -307,19 +304,6 @@ public final class AccountCenterActivity extends Activity {
           loadCenter();
         })
         .show();
-  }
-
-  private void heading(String s) {
-    TextView v = new TextView(this);
-    v.setText(s);
-    v.setTextSize(17);
-    v.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-    v.setTextColor(Color.parseColor("#1E3A8A"));
-    v.setAccessibilityHeading(true);
-    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-    lp.topMargin = dp(10);
-    lp.bottomMargin = dp(4);
-    body.addView(v, lp);
   }
 
   private void card(String s) {

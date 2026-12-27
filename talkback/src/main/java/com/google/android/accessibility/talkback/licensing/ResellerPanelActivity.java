@@ -135,7 +135,6 @@ public final class ResellerPanelActivity extends Activity {
       promptActivate(plans, prefillUsername);
     }
 
-    heading("Lịch sử kích hoạt");
     JSONArray orders = ordersObj.optJSONArray("orders");
     if (orders == null || orders.length() == 0) {
       card("Chưa có đơn kích hoạt.");
@@ -280,19 +279,6 @@ public final class ResellerPanelActivity extends Activity {
           });
         })
         .show();
-  }
-
-  private void heading(String s) {
-    TextView v = new TextView(this);
-    v.setText(s);
-    v.setTextSize(17);
-    v.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-    v.setTextColor(Color.parseColor("#1E3A8A"));
-    v.setAccessibilityHeading(true);
-    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-    lp.topMargin = dp(10);
-    lp.bottomMargin = dp(4);
-    body.addView(v, lp);
   }
 
   private void card(String s) {

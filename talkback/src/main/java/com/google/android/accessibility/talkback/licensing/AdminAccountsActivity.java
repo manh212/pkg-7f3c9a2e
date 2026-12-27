@@ -177,7 +177,7 @@ public final class AdminAccountsActivity extends Activity {
   private void renderList(JSONArray list) {
     body.removeAllViews();
     if (list == null || list.length() == 0) {
-      card("Không tìm thấy tài khoản.");
+      card(isDeveloper ? "Không tìm thấy tài khoản." : "Chưa có thành viên nào do bạn kích hoạt.");
       return;
     }
     for (int i = 0; i < list.length(); i++) {
@@ -250,7 +250,6 @@ public final class AdminAccountsActivity extends Activity {
       button("Đổi giới hạn thiết bị", () -> promptSlots(id, uname, slots));
 
       if (devs != null && devs.length() > 0) {
-        heading("Thiết bị");
         for (int i = 0; i < devs.length(); i++) {
           JSONObject dev = devs.optJSONObject(i);
           if (dev == null) continue;
@@ -489,19 +488,6 @@ public final class AdminAccountsActivity extends Activity {
       return exp > now ? "Dùng thử" : "Hết dùng thử";
     }
     return "Chưa kích hoạt";
-  }
-
-  private void heading(String s) {
-    TextView v = new TextView(this);
-    v.setText(s);
-    v.setTextSize(17);
-    v.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-    v.setTextColor(Color.parseColor("#1E3A8A"));
-    v.setAccessibilityHeading(true);
-    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-    lp.topMargin = dp(10);
-    lp.bottomMargin = dp(4);
-    body.addView(v, lp);
   }
 
   private void card(String s) {
