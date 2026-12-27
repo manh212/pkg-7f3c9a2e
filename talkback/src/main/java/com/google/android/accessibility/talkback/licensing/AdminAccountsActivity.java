@@ -278,32 +278,33 @@ public final class AdminAccountsActivity extends Activity {
         }
       }
 
-      if (orders != null && orders.length() > 0) {
-        for (int i = 0; i < orders.length(); i++) {
-          JSONObject o = orders.optJSONObject(i);
-          if (o == null) continue;
-          String orderId = o.optString("id");
-          boolean voided = o.optBoolean("voided", false);
-          boolean canVoid = o.optBoolean("can_void", false);
-          StringBuilder ob = new StringBuilder();
-          ob.append("Đơn ").append(o.optString("plan_label", o.optString("plan_code")))
-              .append(" (").append(o.optInt("days", 0)).append(" ngày)");
-          if (voided) {
-            ob.append(" · Đã hủy");
-          } else if (isDeveloper) {
-            ob.append(o.optBoolean("settled", false) ? " · Đã đối soát" : " · Chưa đối soát");
-          }
-          ob.append("\nThời gian: ").append(AccountCenterApi.formatTime(o.optLong("created", 0L)));
-          if (isDeveloper) {
-            String reseller = o.optString("reseller_username", "");
-            if (!reseller.isEmpty()) ob.append(" · Kích hoạt bởi ").append(reseller);
-          }
-          String note = o.optString("note", "");
-          if (!note.isEmpty()) ob.append("\nGhi chú: ").append(note);
-          card(ob.toString());
-          if (canVoid && !voided) {
-            button("Hủy đơn " + o.optString("plan_label", ""), () -> promptVoidOrder(orderId, id));
-          }
+    }
+    if ((canManage || isDeveloper) && orders != null && orders.length() > 0) {
+      for (int i = 0; i < orders.length(); i++) {
+        JSONObject o = orders.optJSONObject(i);
+        if (o == null) continue;
+        String orderId = o.optString("id");
+        boolean voided = o.optBoolean("voided", false);
+        boolean canVoid = o.optBoolean("can_void", false);
+        if (voided) continue;
+        StringBuilder ob = new StringBuilder();
+        int days = o.optInt("days", 0);
+        String dur = days == 0 ? "Vĩnh viễn" : days + " ngày";
+        ob.append("Đơn ").append(o.optString("plan_label", o.optString("plan_code")))
+            .append(" (").append(dur).append(")");
+        if (isDeveloper) {
+          ob.append(o.optBoolean("settled", false) ? " · Đã đối soát" : " · Chưa đối soát");
+        }
+        ob.append("\nThời gian: ").append(AccountCenterApi.formatTime(o.optLong("created", 0L)));
+        if (isDeveloper) {
+          String reseller = o.optString("reseller_username", "");
+          if (!reseller.isEmpty()) ob.append(" · Kích hoạt bởi ").append(reseller);
+        }
+        String note = o.optString("note", "");
+        if (!note.isEmpty()) ob.append("\nGhi chú: ").append(note);
+        card(ob.toString());
+        if (canVoid) {
+          button("Hủy đơn " + o.optString("plan_label", ""), () -> promptVoidOrder(orderId, id));
         }
       }
     }
@@ -408,7 +409,7 @@ public final class AdminAccountsActivity extends Activity {
 
   private void promptVoidOrder(String orderId, String accountId) {
     EditText reasonEt = new EditText(this);
-    reasonEt.setHint("Lý do hủy đơn");
+    reasonEt.setHint("Lý do hủy đơn (tùy chọn)");
     reasonEt.setSingleLine(true);
     new AlertDialog.Builder(this)
         .setTitle("Hủy đơn kích hoạt?")
@@ -416,10 +417,6 @@ public final class AdminAccountsActivity extends Activity {
         .setNegativeButton("Hủy", null)
         .setPositiveButton("Xác nhận", (d, w) -> {
           String reason = reasonEt.getText().toString().trim();
-          if (reason.length() < 3) {
-            setStatus("Nhập lý do hủy ít nhất 3 ký tự.");
-            return;
-          }
           Context app = getApplicationContext();
           worker.execute(() -> {
             try {
@@ -427,10 +424,22 @@ public final class AdminAccountsActivity extends Activity {
                   .put("order_id", orderId)
                   .put("reason", reason);
               AccountCenterApi.postOp(app, "admin_order_void", payload);
+              JSONObject detail = null;
+              try {
+                JSONObject res = AccountCenterApi.postOp(
+                    app, "admin_account_lookup", new JSONObject().put("account_id", accountId));
+                detail = res.optJSONObject("detail");
+              } catch (Exception ignored) {
+              }
+              JSONObject finalDetail = detail;
               runOnUiThread(() -> {
                 if (destroyed) return;
-                setStatus("Đã hủy đơn kích hoạt.");
-                openAccountDetail(accountId);
+                setStatus("Đã hủy đơn và hoàn lại gói.");
+                if (finalDetail != null) {
+                  renderDetail(finalDetail);
+                } else {
+                  runSearch(searchInput.getText().toString().trim());
+                }
               });
             } catch (Exception e) {
               String msg = e.getMessage() != null ? e.getMessage() : "Không thể hủy đơn.";

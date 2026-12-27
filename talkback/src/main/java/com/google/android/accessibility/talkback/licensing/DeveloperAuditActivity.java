@@ -124,7 +124,11 @@ public final class DeveloperAuditActivity extends Activity {
     for (int i = 0; i < events.length(); i++) {
       JSONObject e = events.optJSONObject(i);
       if (e == null) continue;
-      card(e.optString("kind") + "\n" + e.optString("subject")
+      String title = e.optString("title", "").trim();
+      if (title.isEmpty()) title = e.optString("kind", "");
+      String summary = e.optString("summary", "").trim();
+      if (summary.isEmpty()) summary = e.optString("subject", "");
+      card(title + "\n" + summary
           + "\n" + AccountCenterApi.formatTime(e.optLong("created", 0L)));
     }
   }
