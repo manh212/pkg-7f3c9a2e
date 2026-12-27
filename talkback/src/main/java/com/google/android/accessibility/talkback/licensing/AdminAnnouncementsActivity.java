@@ -115,8 +115,7 @@ public final class AdminAnnouncementsActivity extends Activity {
       String id = n.optString("id");
       String text = n.optString("text");
       long ts = n.optLong("updated_at", 0L);
-      card(text + "
-" + AccountCenterApi.formatTime(ts));
+      card(text + "\n" + AccountCenterApi.formatTime(ts));
       if (n.optBoolean("can_withdraw", false)) {
         button("Thu hồi thông báo", () -> confirmWithdraw(id));
       }

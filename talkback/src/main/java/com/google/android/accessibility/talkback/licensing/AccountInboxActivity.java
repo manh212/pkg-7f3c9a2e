@@ -119,13 +119,11 @@ public final class AccountInboxActivity extends Activity {
       StringBuilder sb = new StringBuilder();
       if (!title.isEmpty()) sb.append(title);
       if (!text.isEmpty()) {
-        if (sb.length() > 0) sb.append("
-");
+        if (sb.length() > 0) sb.append("\n");
         sb.append(text);
       }
       if (ts > 0L) {
-        sb.append("
-").append(AccountCenterApi.formatTime(ts));
+        sb.append("\n").append(AccountCenterApi.formatTime(ts));
       }
       card(sb.toString());
     }

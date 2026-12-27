@@ -214,15 +214,11 @@ public final class AdminAccountsActivity extends Activity {
 
     StringBuilder sb = new StringBuilder();
     sb.append("Tài khoản: ").append(uname);
-    sb.append("
-Vai trò: ").append(roleLabel);
+    sb.append("\nVai trò: ").append(roleLabel);
     if (suspended && !"developer".equals(role)) sb.append(" (Tạm khóa quyền)");
-    sb.append("
-Trạng thái: ").append(accountStateLabel(d));
-    if (exp > 0L) sb.append("
-Hết hạn: ").append(AccountCenterApi.formatTime(exp));
-    sb.append("
-Thiết bị: ").append(boundCount).append("/").append(slots);
+    sb.append("\nTrạng thái: ").append(accountStateLabel(d));
+    if (exp > 0L) sb.append("\nHết hạn: ").append(AccountCenterApi.formatTime(exp));
+    sb.append("\nThiết bị: ").append(boundCount).append("/").append(slots);
     card(sb.toString());
 
     if (!canManage) {
@@ -263,8 +259,7 @@ Thiết bị: ").append(boundCount).append("/").append(slots);
           String binding = dev.optString("binding", "");
           String st = "bound".equals(binding) ? "Đang liên kết"
               : "blocked".equals(binding) ? "Đang chặn" : "Đã gỡ";
-          card(devLabel + " · " + st + "
-Hoạt động: " + AccountCenterApi.formatTime(dev.optLong("last_seen", 0L)));
+          card(devLabel + " · " + st + "\nHoạt động: " + AccountCenterApi.formatTime(dev.optLong("last_seen", 0L)));
           if ("bound".equals(binding)) {
             button("Gỡ " + devLabel, () -> confirmAction("Gỡ thiết bị " + devLabel + "?",
                 () -> callDeviceAction(id, devId, "evict")));

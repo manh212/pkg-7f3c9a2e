@@ -136,8 +136,7 @@ public final class AccountCenterActivity extends Activity {
   private void renderConnectionFailure(String message, boolean validLicense) {
     body.removeAllViews();
     String summary = "Tài khoản: " + AccountSession.username(this)
-        + "
-" + AccountSession.licenseSummary(this);
+        + "\n" + AccountSession.licenseSummary(this);
     if (validLicense) {
       setStatus("");
       card(summary);
@@ -157,8 +156,7 @@ public final class AccountCenterActivity extends Activity {
     String summary = AccountSession.licenseSummary(this);
     setStatus("");
     cardColored(
-        "Tài khoản: " + (username.isEmpty() ? "(chưa rõ)" : username) + "
-" + summary,
+        "Tài khoản: " + (username.isEmpty() ? "(chưa rõ)" : username) + "\n" + summary,
         "#FEF3C7", "#F59E0B");
     button("Hộp thư thông báo", () -> startActivity(new Intent(this, AccountInboxActivity.class)));
     button("Gia hạn và thanh toán", () -> startActivity(new Intent(this, PaymentInfoActivity.class)));
@@ -188,18 +186,14 @@ public final class AccountCenterActivity extends Activity {
 
     StringBuilder sb = new StringBuilder();
     sb.append("Tài khoản: ").append(username);
-    sb.append("
-Vai trò: ").append(roleLabel);
+    sb.append("\nVai trò: ").append(roleLabel);
     if (suspended && !isDev) sb.append(" (Tạm khóa)");
-    sb.append("
-").append(AccountSession.licenseSummary(this));
+    sb.append("\n").append(AccountSession.licenseSummary(this));
     if (expSec > 0L) {
-      sb.append("
-Hết hạn: ").append(AccountCenterApi.formatTime(expSec));
+      sb.append("\nHết hạn: ").append(AccountCenterApi.formatTime(expSec));
     }
     if (devCount >= 0 && devLimit > 0) {
-      sb.append("
-Thiết bị: ").append(devCount).append("/").append(devLimit);
+      sb.append("\nThiết bị: ").append(devCount).append("/").append(devLimit);
     }
     card(sb.toString());
 

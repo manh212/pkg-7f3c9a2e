@@ -107,14 +107,12 @@ public final class DeveloperAuditActivity extends Activity {
     StringBuilder sb = new StringBuilder();
     sb.append("Máy chủ: ").append(AccountCenterApi.formatTime(serverTime));
     if (stats != null) {
-      sb.append("
-Tổng tài khoản: ").append(stats.optInt("total_accounts"))
+      sb.append("\nTổng tài khoản: ").append(stats.optInt("total_accounts"))
           .append(" · Trả phí: ").append(stats.optInt("active_paid"))
           .append(" · Dùng thử: ").append(stats.optInt("active_trial"))
           .append(" · Đang khóa: ").append(stats.optInt("locked_accounts"));
     }
-    sb.append("
-Phiên máy này: ").append(AccountSession.licenseSummary(this));
+    sb.append("\nPhiên máy này: ").append(AccountSession.licenseSummary(this));
     card(sb.toString());
     button("Tải lại", this::loadAudit);
 
@@ -127,10 +125,8 @@ Phiên máy này: ").append(AccountSession.licenseSummary(this));
     for (int i = 0; i < events.length(); i++) {
       JSONObject e = events.optJSONObject(i);
       if (e == null) continue;
-      card(e.optString("kind") + "
-" + e.optString("subject")
-          + "
-" + AccountCenterApi.formatTime(e.optLong("created", 0L)));
+      card(e.optString("kind") + "\n" + e.optString("subject")
+          + "\n" + AccountCenterApi.formatTime(e.optLong("created", 0L)));
     }
   }
 

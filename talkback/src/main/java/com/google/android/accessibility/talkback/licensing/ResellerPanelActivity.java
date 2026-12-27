@@ -148,8 +148,7 @@ public final class ResellerPanelActivity extends Activity {
       boolean voided = o.optBoolean("voided", false);
       String st = voided ? "Đã hủy" : "Đã kích hoạt";
       String txt = o.optString("customer_username") + " · " + o.optString("plan_label")
-          + "
-" + AccountCenterApi.formatTime(o.optLong("created", 0L)) + " · " + st;
+          + "\n" + AccountCenterApi.formatTime(o.optLong("created", 0L)) + " · " + st;
       if (voided) {
         cardColored(txt, "#F3F4F6", "#D1D5DB");
       } else {

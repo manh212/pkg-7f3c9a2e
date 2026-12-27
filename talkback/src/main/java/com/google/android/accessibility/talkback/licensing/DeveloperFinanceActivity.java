@@ -107,10 +107,8 @@ public final class DeveloperFinanceActivity extends Activity {
     if (totals != null) {
       card("Chưa đối soát: " + totals.optInt("unsettled_count") + " đơn · "
           + AccountCenterApi.formatMoney(totals.optLong("unsettled_due"))
-          + "
-Hoa hồng: " + AccountCenterApi.formatMoney(totals.optLong("total_commission"))
-          + "
-Đã đối soát: " + AccountCenterApi.formatMoney(totals.optLong("settled_total")));
+          + "\nHoa hồng: " + AccountCenterApi.formatMoney(totals.optLong("total_commission"))
+          + "\nĐã đối soát: " + AccountCenterApi.formatMoney(totals.optLong("settled_total")));
     }
 
     JSONArray staff = res.optJSONArray("staff");
@@ -125,10 +123,8 @@ Hoa hồng: " + AccountCenterApi.formatMoney(totals.optLong("total_commission"))
       String uname = s.optString("username");
       int uCount = s.optInt("unsettled_count");
       card(uname + " · " + s.optString("role_label") + " (" + s.optInt("commission_pct") + "%)"
-          + "
-Chưa đối soát: " + uCount + " đơn · " + AccountCenterApi.formatMoney(s.optLong("unsettled_due"))
-          + "
-Đã đối soát: " + AccountCenterApi.formatMoney(s.optLong("settled_total")));
+          + "\nChưa đối soát: " + uCount + " đơn · " + AccountCenterApi.formatMoney(s.optLong("unsettled_due"))
+          + "\nĐã đối soát: " + AccountCenterApi.formatMoney(s.optLong("settled_total")));
       button("Xem đơn " + uname, () -> loadOrders(accId, uname));
       if (uCount > 0) {
         button("Chốt toàn bộ " + uname, () -> confirmSettleAll(accId, uname));
@@ -170,11 +166,9 @@ Chưa đối soát: " + uCount + " đơn · " + AccountCenterApi.formatMoney(s.o
       boolean voided = o.optBoolean("voided", false);
       String st = voided ? "Đã hủy" : settled ? "Đã đối soát" : "Chưa đối soát";
       card(o.optString("customer_username") + " · " + o.optString("plan_label")
-          + "
-Thu về: " + AccountCenterApi.formatMoney(o.optLong("net_due"))
+          + "\nThu về: " + AccountCenterApi.formatMoney(o.optLong("net_due"))
           + " · Hoa hồng: " + AccountCenterApi.formatMoney(o.optLong("commission_amount"))
-          + "
-" + AccountCenterApi.formatTime(o.optLong("created", 0L)) + " · " + st);
+          + "\n" + AccountCenterApi.formatTime(o.optLong("created", 0L)) + " · " + st);
       if (!settled && !voided) {
         button("Chốt đơn " + o.optString("customer_username"), () -> confirmSettleOrder(oid, accountId, username));
       }

@@ -528,6 +528,7 @@ pref_online_assistant_control
 pref_open_accessibility_settings
 pref_order_cache
 pref_other_actions_category_key
+pref_payment_renewal_shortcut
 pref_phone_tool
 pref_physical_keyboard_key
 pref_prepare_adjacent_speech
