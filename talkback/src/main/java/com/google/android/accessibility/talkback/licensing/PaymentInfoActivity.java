@@ -148,6 +148,9 @@ public final class PaymentInfoActivity extends Activity {
 
     String username = AccountSession.username(this);
     String transferNote = username == null ? "" : username.trim();
+    if (!AccountSession.device(this).isEmpty()) {
+      card(AccountSession.licenseSummary(this));
+    }
 
     JSONArray plans = info.optJSONArray("plans");
     if (plans != null && plans.length() > 0) {
@@ -164,9 +167,23 @@ public final class PaymentInfoActivity extends Activity {
       card(sb.toString());
     }
 
+    String bankName = info.optString("bank_name", "Techcombank").trim();
+    String bankAcc = info.optString("bank_account", "8888 8803 72").trim();
+    String bankRaw = info.optString("bank_account_raw", bankAcc.replace(" ", "")).trim();
+    if (!bankAcc.isEmpty()) {
+      heading("Chuyển khoản");
+      card((bankName.isEmpty() ? "" : bankName + " ") + bankAcc);
+      button("Sao chép số tài khoản", () -> {
+        ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        if (cm != null) {
+          cm.setPrimaryClip(ClipData.newPlainText("Số tài khoản", bankRaw));
+          setStatus("Đã sao chép: " + bankRaw);
+        }
+      });
+    }
+
     if (!transferNote.isEmpty()) {
-      heading("Nội dung chuyển khoản");
-      card(transferNote);
+      card("Nội dung: " + transferNote);
       button("Sao chép nội dung chuyển khoản", () -> {
         ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
         if (cm != null) {
@@ -174,6 +191,25 @@ public final class PaymentInfoActivity extends Activity {
           setStatus("Đã sao chép: " + transferNote);
         }
       });
+    }
+
+    if (qr != null && qr.length > 0) {
+      Bitmap bmp = BitmapFactory.decodeByteArray(qr, 0, qr.length);
+      if (bmp != null) {
+        heading("Mã QR thanh toán");
+        ImageView iv = new ImageView(this);
+        iv.setImageBitmap(bmp);
+        iv.setAdjustViewBounds(true);
+        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        iv.setContentDescription("Mã QR thanh toán");
+        iv.setBackground(cardBg("#FFFFFF", "#D1D5DB"));
+        iv.setPadding(dp(8), dp(8), dp(8), dp(8));
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(-1, -2);
+        ilp.topMargin = dp(4);
+        ilp.bottomMargin = dp(6);
+        body.addView(iv, ilp);
+        button("Lưu ảnh mã QR", this::saveQrToGallery);
+      }
     }
 
     JSONArray rules = info.optJSONArray("rules");
@@ -194,26 +230,6 @@ public final class PaymentInfoActivity extends Activity {
       card(help);
     }
 
-    if (qr != null && qr.length > 0) {
-      Bitmap bmp = BitmapFactory.decodeByteArray(qr, 0, qr.length);
-      if (bmp != null) {
-        heading("Mã QR thanh toán");
-        ImageView iv = new ImageView(this);
-        iv.setImageBitmap(bmp);
-        iv.setAdjustViewBounds(true);
-        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        iv.setContentDescription("Mã QR thanh toán ShopeePay VietQR");
-        iv.setBackground(cardBg("#FFFFFF", "#D1D5DB"));
-        iv.setPadding(dp(8), dp(8), dp(8), dp(8));
-        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(-1, -2);
-        ilp.topMargin = dp(4);
-        ilp.bottomMargin = dp(6);
-        body.addView(iv, ilp);
-        button("Lưu ảnh mã QR", this::saveQrToGallery);
-      }
-    }
-    card("Techcombank 8888 8803 72");
-
     heading("Liên hệ hỗ trợ");
     JSONArray contacts = info.optJSONArray("contacts");
     if (contacts != null && contacts.length() > 0) {
@@ -229,7 +245,6 @@ public final class PaymentInfoActivity extends Activity {
         button(contact.label, () -> showContactChooser(contact));
       }
     }
-
   }
 
   private void saveQrToGallery() {
@@ -487,23 +502,23 @@ public final class PaymentInfoActivity extends Activity {
     List<String> labels = new ArrayList<>();
     List<Runnable> actions = new ArrayList<>();
     if (!contact.facebook.isEmpty()) {
-      labels.add("Liên hệ Facebook");
+      labels.add("Facebook");
       actions.add(() -> openExternalUrl(contact.facebook));
     }
     if (!contact.messenger.isEmpty()) {
-      labels.add("Liên hệ Messenger");
+      labels.add("Messenger");
       actions.add(() -> openExternalUrl(contact.messenger));
     }
     if (!contact.zalo.isEmpty()) {
-      labels.add("Liên hệ Zalo");
+      labels.add("Zalo");
       actions.add(() -> openExternalUrl(contact.zalo));
     }
     if (!contact.telegram.isEmpty()) {
-      labels.add("Liên hệ Telegram");
+      labels.add("Telegram");
       actions.add(() -> openExternalUrl(contact.telegram));
     }
     if (!contact.phone.isEmpty()) {
-      labels.add("Gọi số điện thoại (" + contact.phone + ")");
+      labels.add("Gọi " + contact.phone);
       actions.add(() -> openPhoneDialer(contact.phone));
     }
     if (labels.isEmpty()) {

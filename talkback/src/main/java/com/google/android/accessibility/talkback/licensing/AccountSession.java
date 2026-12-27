@@ -705,6 +705,29 @@ public final class AccountSession {
     return "device_unlinked".equals(reason) || "sign_in_required".equals(reason);
   }
 
+  public static boolean isExpiringOrExpired(Context context, int daysThreshold) {
+    if (!isUserUnlocked(context)) return false;
+    if (device(context).isEmpty()) return false;
+    if (!hasValidLicense(context)) return true;
+    SharedPreferences p;
+    try {
+      p = prefs(context);
+    } catch (IllegalStateException locked) {
+      return false;
+    }
+    String mode = licenseMode;
+    Long exp = expiresAtSec;
+    if ("none".equals(mode) && p.contains("last_mode")) {
+      mode = p.getString("last_mode", "none");
+      long savedExp = p.getLong("last_expires_at", -1L);
+      exp = savedExp >= 0 ? savedExp : null;
+    }
+    if ("paid".equals(mode) && exp == null) return false;
+    if (exp == null) return true;
+    long nowSec = System.currentTimeMillis() / 1000L;
+    return (exp - nowSec) <= (long) daysThreshold * 86400L;
+  }
+
   static String licenseSummary(Context context) {
     if (!isUserUnlocked(context)) return "Chưa mở khóa thiết bị";
     SharedPreferences p;

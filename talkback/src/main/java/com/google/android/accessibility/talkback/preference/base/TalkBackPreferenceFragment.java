@@ -31,6 +31,7 @@ import android.provider.Settings;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.preference.ListPreference;
 import androidx.preference.Preference;
+import com.google.android.accessibility.talkback.licensing.AccountSession;
 import androidx.preference.Preference.OnPreferenceChangeListener;
 import androidx.preference.PreferenceGroup;
 import androidx.preference.PreferenceGroupAdapter;
@@ -303,6 +304,10 @@ public class TalkBackPreferenceFragment extends TalkbackBaseFragment {
   @Override
   public void onResume() {
     super.onResume();
+    Preference renewalShortcut = findPreference("pref_payment_renewal_shortcut");
+    if (renewalShortcut != null && getContext() != null) {
+      renewalShortcut.setVisible(AccountSession.isExpiringOrExpired(getContext(), 3));
+    }
     updateSurveyOption();
     updatePhysicalKeyboardPreference();
     updateTtsOverlay();

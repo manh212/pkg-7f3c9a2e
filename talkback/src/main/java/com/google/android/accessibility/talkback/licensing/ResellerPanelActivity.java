@@ -15,106 +15,29 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import io.meridian.licensing.VpsConnection;
-import io.meridian.licensing.VpsTlsPinning;
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.net.URL;
-import java.nio.charset.StandardCharsets;
-import java.text.NumberFormat;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import javax.net.ssl.HttpsURLConnection;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/**
- * In-app Reseller & Role Panel for Meridian.
- * All role and credit-limit checks are enforced strictly on the VPS; tampered APKs cannot bypass them.
- */
 public final class ResellerPanelActivity extends Activity {
   static final String EXTRA_AUTO_ACTIVATE = "auto_activate";
+  static final String EXTRA_TARGET_USERNAME = "target_username";
   private boolean autoActivatePending;
-  private static final SimpleDateFormat FMT =
-      new SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault());
+  private String prefillUsername = "";
   private final ExecutorService worker = Executors.newSingleThreadExecutor();
   private LinearLayout body;
   private TextView status;
   private boolean destroyed;
 
-  /** Fetches the authenticated account's server-verified role record (/api/v1/roles/me). */
   public static JSONObject fetchMyRole(Context context) throws Exception {
-    return requestJson(context.getApplicationContext(), "GET", "/api/v1/roles/me", null);
+    return AccountCenterApi.get(context, "/api/v1/roles/me");
   }
 
   static JSONObject fetchResellerSummary(Context context) throws Exception {
-    return requestJson(context.getApplicationContext(), "GET", "/api/v1/reseller/summary", null);
-  }
-
-  private static JSONObject requestJson(
-      Context context, String method, String path, JSONObject payload) throws Exception {
-    String origin = VpsConnection.resolveOrigin(context);
-    String bearer = AccountSession.distributionBearer(context);
-    HttpsURLConnection conn = (HttpsURLConnection) new URL(origin + path).openConnection();
-    VpsTlsPinning.apply(conn);
-    try {
-      conn.setConnectTimeout(12000);
-      conn.setReadTimeout(20000);
-      conn.setUseCaches(false);
-      conn.setInstanceFollowRedirects(false);
-      conn.setRequestMethod(method);
-      conn.setRequestProperty("Authorization", "Bearer " + bearer);
-      if (payload != null) {
-        conn.setRequestProperty("Content-Type", "application/json");
-        conn.setDoOutput(true);
-        byte[] bytes = payload.toString().getBytes(StandardCharsets.UTF_8);
-        conn.setFixedLengthStreamingMode(bytes.length);
-        try (OutputStream out = conn.getOutputStream()) {
-          out.write(bytes);
-        }
-      }
-      int code = conn.getResponseCode();
-      if (AccountSession.protectedResponse(context, bearer, code,
-          conn.getHeaderField("X-Meridian-License-Recheck"), true)) AccountSession.awaitLicenseRecheck();
-      InputStream stream = code >= 200 && code < 300 ? conn.getInputStream() : conn.getErrorStream();
-      String raw = stream != null ? readBounded(stream, 262144) : "";
-      if (code < 200 || code >= 300) {
-        String detail = extractErrorDetail(raw, code);
-        throw new IOException(detail);
-      }
-      return new JSONObject(raw);
-    } finally {
-      conn.disconnect();
-    }
-  }
-
-  private static String readBounded(InputStream input, int limit) throws IOException {
-    ByteArrayOutputStream out = new ByteArrayOutputStream();
-    byte[] buf = new byte[4096];
-    for (int n; (n = input.read(buf)) != -1; ) {
-      if (out.size() + n > limit) throw new IOException("Phản hồi quá lớn.");
-      out.write(buf, 0, n);
-    }
-    return out.toString("UTF-8");
-  }
-
-  private static String extractErrorDetail(String raw, int code) {
-    try {
-      JSONObject obj = new JSONObject(raw);
-      String detail = obj.optString("detail", "").trim();
-      if (!detail.isEmpty()) return detail;
-    } catch (Exception ignored) {
-    }
-    if (code == 401) return "Phiên đăng nhập đã hết hạn. Hãy kiểm tra lại kích hoạt.";
-    if (code == 403) return "Tài khoản không có quyền thực hiện thao tác này.";
-    if (code == 429) return "Quá nhiều yêu cầu. Hãy thử lại sau.";
-    return "Máy chủ chưa xử lý được yêu cầu (mã " + code + ").";
+    return AccountCenterApi.get(context, "/api/v1/reseller/summary");
   }
 
   @Override
@@ -147,6 +70,7 @@ public final class ResellerPanelActivity extends Activity {
 
     status = new TextView(this);
     status.setText("");
+    status.setVisibility(View.GONE);
     status.setTextSize(14);
     status.setTextColor(Color.parseColor("#1F2937"));
     status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -164,6 +88,8 @@ public final class ResellerPanelActivity extends Activity {
     root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
     setContentView(root);
     autoActivatePending = getIntent().getBooleanExtra(EXTRA_AUTO_ACTIVATE, false);
+    String target = getIntent().getStringExtra(EXTRA_TARGET_USERNAME);
+    prefillUsername = target != null ? target.trim() : "";
   }
 
   @Override
@@ -177,8 +103,8 @@ public final class ResellerPanelActivity extends Activity {
     Context app = getApplicationContext();
     worker.execute(() -> {
       try {
-        JSONObject summary = requestJson(app, "GET", "/api/v1/reseller/summary", null);
-        JSONObject orders = requestJson(app, "GET", "/api/v1/reseller/orders", null);
+        JSONObject summary = AccountCenterApi.get(app, "/api/v1/reseller/summary");
+        JSONObject orders = AccountCenterApi.get(app, "/api/v1/reseller/orders");
         runOnUiThread(() -> {
           if (!destroyed) renderPanel(summary, orders);
         });
@@ -187,9 +113,8 @@ public final class ResellerPanelActivity extends Activity {
         runOnUiThread(() -> {
           if (destroyed) return;
           body.removeAllViews();
-          setStatus("Lỗi: " + msg);
-          cardColored(msg, "#FEE2E2", "#FCA5A5");
-          button("Thử tải lại", this::loadPanel);
+          setStatus(msg);
+          button("Thử lại", this::loadPanel);
         });
       }
     });
@@ -197,58 +122,46 @@ public final class ResellerPanelActivity extends Activity {
 
   private void renderPanel(JSONObject summary, JSONObject ordersObj) {
     body.removeAllViews();
-    String uname = summary.optString("username", "");
-    String roleLabel = summary.optString("role_label", "Cộng tác viên");
-    int comm = summary.optInt("commission_pct", 20);
-    long uDue = summary.optLong("unsettled_due", 0L);
-    int uCount = summary.optInt("unsettled_count", 0);
-    long settledTotal = summary.optLong("settled_total", 0L);
-    long totalComm = summary.optLong("total_commission", 0L);
     boolean susp = summary.optBoolean("suspended", false);
-
-    setStatus(uname);
-    String info = "Tài khoản: " + uname + " · " + roleLabel
-        + (susp ? "\nTạm khóa quyền kích hoạt" : "");
-    if (susp) {
-      cardColored(info, "#FEF3C7", "#FCD34D");
-    } else {
-      card(info);
+    boolean isDev = summary.optBoolean("is_developer", false);
+    if (susp && !isDev) {
+      cardColored("Quyền quản trị đang tạm khóa", "#FEF3C7", "#FCD34D");
     }
 
     JSONArray plans = summary.optJSONArray("plans");
-    button("Kích hoạt tài khoản mới", () -> promptActivate(plans, comm));
+    button("Kích hoạt tài khoản mới", () -> promptActivate(plans, prefillUsername));
     if (autoActivatePending) {
       autoActivatePending = false;
-      promptActivate(plans, comm);
+      promptActivate(plans, prefillUsername);
     }
 
     heading("Lịch sử kích hoạt");
     JSONArray orders = ordersObj.optJSONArray("orders");
     if (orders == null || orders.length() == 0) {
-      card("Chưa có tài khoản nào được kích hoạt.");
+      card("Chưa có đơn kích hoạt.");
       return;
     }
     for (int i = 0; i < orders.length(); i++) {
       JSONObject o = orders.optJSONObject(i);
       if (o == null) continue;
-      boolean settled = o.optBoolean("settled", false);
+      String oid = o.optString("id", "");
       boolean voided = o.optBoolean("voided", false);
-      String st = voided ? "Đã thu hồi" : "Đã kích hoạt";
+      String st = voided ? "Đã hủy" : "Đã kích hoạt";
       String txt = o.optString("customer_username") + " · " + o.optString("plan_label")
-          + "\n" + fmtTime(o.optLong("created", 0L)) + " · " + st;
+          + "
+" + AccountCenterApi.formatTime(o.optLong("created", 0L)) + " · " + st;
       if (voided) {
         cardColored(txt, "#F3F4F6", "#D1D5DB");
-      } else if (settled) {
-        cardColored(txt, "#ECFDF5", "#A7F3D0");
       } else {
         card(txt);
+        button("Hủy đơn " + o.optString("customer_username"), () -> promptVoidOrder(oid, o.optString("customer_username")));
       }
     }
   }
 
-  private void promptActivate(JSONArray plans, int commPct) {
+  private void promptActivate(JSONArray plans, String initialUser) {
     if (plans == null || plans.length() == 0) {
-      setStatus("Hiện chưa có gói cước nào đang mở bán.");
+      setStatus("Chưa có gói cước đang mở bán.");
       return;
     }
     ArrayList<String> codes = new ArrayList<>();
@@ -260,7 +173,7 @@ public final class ResellerPanelActivity extends Activity {
       labels.add(pl.optString("label"));
     }
     if (codes.isEmpty()) {
-      setStatus("Hiện chưa có gói cước nào đang mở bán.");
+      setStatus("Chưa có gói cước đang mở bán.");
       return;
     }
 
@@ -270,9 +183,10 @@ public final class ResellerPanelActivity extends Activity {
     box.setPadding(dp(16), dp(8), dp(16), dp(8));
 
     EditText custEt = new EditText(this);
-    custEt.setHint("Tên đăng nhập của khách");
+    custEt.setHint("Tên đăng nhập khách");
     custEt.setSingleLine(true);
     custEt.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+    if (initialUser != null && !initialUser.isEmpty()) custEt.setText(initialUser);
     box.addView(custEt);
 
     Button pickPlan = new Button(this);
@@ -283,11 +197,12 @@ public final class ResellerPanelActivity extends Activity {
         .setItems(labels.toArray(new String[0]), (d, which) -> {
           picked[0] = which;
           pickPlan.setText("Gói: " + labels.get(which));
-        }).show());
+        })
+        .show());
     box.addView(pickPlan);
 
     EditText noteEt = new EditText(this);
-    noteEt.setHint("Ghi chú (tùy chọn)");
+    noteEt.setHint("Ghi chú");
     noteEt.setSingleLine(true);
     box.addView(noteEt);
 
@@ -295,20 +210,19 @@ public final class ResellerPanelActivity extends Activity {
         .setTitle("Kích hoạt tài khoản mới")
         .setView(box)
         .setNegativeButton("Hủy", null)
-        .setPositiveButton("Kích hoạt", (d, w) -> {
+        .setPositiveButton("Xác nhận", (d, w) -> {
           String cust = custEt.getText().toString().trim().toLowerCase(Locale.ROOT);
           if (cust.length() < 3) {
-            setStatus("Tên đăng nhập của khách phải có ít nhất 3 ký tự.");
+            setStatus("Tên đăng nhập phải có ít nhất 3 ký tự.");
             return;
           }
-          String code = codes.get(picked[0]);
-          String note = noteEt.getText().toString().trim();
-          submitActivate(cust, code, note);
-        }).show();
+          submitActivate(cust, codes.get(picked[0]), noteEt.getText().toString().trim());
+        })
+        .show();
   }
 
   private void submitActivate(String customer, String planCode, String note) {
-    setStatus("Đang kích hoạt cho " + customer + "…");
+    setStatus("Đang kích hoạt");
     Context app = getApplicationContext();
     worker.execute(() -> {
       try {
@@ -316,9 +230,8 @@ public final class ResellerPanelActivity extends Activity {
         payload.put("username", customer);
         payload.put("plan_code", planCode);
         if (!note.isEmpty()) payload.put("note", note);
-        JSONObject res = requestJson(app, "POST", "/api/v1/reseller/activate", payload);
-        String msg = "Đã kích hoạt " + res.optString("plan_label")
-            + " cho " + res.optString("customer") + ".";
+        JSONObject res = AccountCenterApi.post(app, "/api/v1/reseller/activate", payload);
+        String msg = "Đã kích hoạt " + res.optString("plan_label") + " cho " + res.optString("customer") + ".";
         runOnUiThread(() -> {
           if (destroyed) return;
           setStatus(msg);
@@ -327,10 +240,47 @@ public final class ResellerPanelActivity extends Activity {
       } catch (Exception e) {
         String msg = e.getMessage() != null ? e.getMessage() : "Không thể kích hoạt.";
         runOnUiThread(() -> {
-          if (!destroyed) setStatus("Lỗi: " + msg);
+          if (!destroyed) setStatus(msg);
         });
       }
     });
+  }
+
+  private void promptVoidOrder(String orderId, String customer) {
+    EditText reasonEt = new EditText(this);
+    reasonEt.setHint("Lý do hủy đơn");
+    reasonEt.setSingleLine(true);
+    new AlertDialog.Builder(this)
+        .setTitle("Hủy đơn của " + customer + "?")
+        .setView(reasonEt)
+        .setNegativeButton("Hủy", null)
+        .setPositiveButton("Xác nhận", (d, w) -> {
+          String reason = reasonEt.getText().toString().trim();
+          if (reason.length() < 3) {
+            setStatus("Nhập lý do tối thiểu 3 ký tự.");
+            return;
+          }
+          Context app = getApplicationContext();
+          worker.execute(() -> {
+            try {
+              JSONObject payload = new JSONObject();
+              payload.put("order_id", orderId);
+              payload.put("reason", reason);
+              AccountCenterApi.postOp(app, "admin_order_void", payload);
+              runOnUiThread(() -> {
+                if (destroyed) return;
+                setStatus("Đã hủy đơn.");
+                loadPanel();
+              });
+            } catch (Exception e) {
+              String msg = e.getMessage() != null ? e.getMessage() : "Không thể hủy đơn.";
+              runOnUiThread(() -> {
+                if (!destroyed) setStatus(msg);
+              });
+            }
+          });
+        })
+        .show();
   }
 
   private void heading(String s) {
@@ -386,20 +336,13 @@ public final class ResellerPanelActivity extends Activity {
   }
 
   private void setStatus(String s) {
-    if (status != null) status.setText(s);
+    if (status == null) return;
+    status.setText(s);
+    status.setVisibility(s.isEmpty() ? View.GONE : View.VISIBLE);
   }
 
   private int dp(int n) {
     return Math.round(n * getResources().getDisplayMetrics().density);
-  }
-
-  private static String money(long v) {
-    return NumberFormat.getInstance(Locale.US).format(v) + " đ";
-  }
-
-  private static String fmtTime(long ts) {
-    if (ts <= 0L) return "Chưa đặt";
-    return FMT.format(new Date(ts * 1000L));
   }
 
   @Override

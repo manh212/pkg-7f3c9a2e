@@ -1,11 +1,16 @@
 package com.google.android.accessibility.talkback.licensing;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.util.ReflectionHelpers.ClassParameter.from;
 
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
 import android.widget.TextView;
+import java.util.ArrayList;
+import java.util.List;
 import org.json.JSONObject;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -25,13 +30,37 @@ public final class AccountCenterVisibilityTest {
     AccountCenterActivity activity = controller.get();
     try {
       TextView status = ReflectionHelpers.getField(activity, "status");
+      ViewGroup content = ReflectionHelpers.getField(activity, "content");
       for (String role : new String[] {"member", "admin", "developer"}) {
-        JSONObject me = new JSONObject().put("username", "sample").put("role", role)
-            .put("capabilities", new JSONObject().put("developer_console", "developer".equals(role)));
+        JSONObject me = new JSONObject()
+            .put("username", "sample")
+            .put("role", role)
+            .put("device_count", 1)
+            .put("device_limit", 2)
+            .put("capabilities", new JSONObject()
+                .put("developer_console", "developer".equals(role))
+                .put("reseller_panel", "admin".equals(role) || "developer".equals(role)));
         ReflectionHelpers.callInstanceMethod(activity, "renderCenter",
             from(JSONObject.class, me), from(JSONObject.class, null));
         assertEquals(View.GONE, status.getVisibility());
         assertTrue(status.getText().toString().isEmpty());
+        List<String> buttons = collectButtons(content);
+        assertTrue(buttons.contains("Hộp thư thông báo"));
+        assertTrue(buttons.contains("Đổi mật khẩu"));
+        assertTrue(buttons.contains("Gia hạn và thanh toán"));
+        if ("member".equals(role)) {
+          assertFalse(buttons.contains("Kích hoạt bản quyền"));
+          assertFalse(buttons.contains("Đối soát và tài chính"));
+        } else if ("admin".equals(role)) {
+          assertTrue(buttons.contains("Kích hoạt bản quyền"));
+          assertTrue(buttons.contains("Quản lý tài khoản"));
+          assertTrue(buttons.contains("Thông báo hệ thống"));
+          assertFalse(buttons.contains("Đối soát và tài chính"));
+        } else {
+          assertTrue(buttons.contains("Kích hoạt bản quyền"));
+          assertTrue(buttons.contains("Đối soát và tài chính"));
+          assertTrue(buttons.contains("Nhật ký và chẩn đoán"));
+        }
       }
       ReflectionHelpers.callInstanceMethod(activity, "renderConnectionFailure",
           from(String.class, "Không kết nối được"), from(boolean.class, true));
@@ -42,8 +71,25 @@ public final class AccountCenterVisibilityTest {
       assertEquals("Không kết nối được", status.getText().toString());
       ReflectionHelpers.callInstanceMethod(activity, "renderInactiveCenter");
       assertEquals(View.GONE, status.getVisibility());
+      List<String> inactiveButtons = collectButtons(content);
+      assertTrue(inactiveButtons.contains("Hộp thư thông báo"));
+      assertTrue(inactiveButtons.contains("Gia hạn và thanh toán"));
     } finally {
       controller.destroy();
     }
+  }
+
+  private static List<String> collectButtons(View root) {
+    List<String> labels = new ArrayList<>();
+    if (root instanceof Button) {
+      labels.add(((Button) root).getText().toString());
+    }
+    if (root instanceof ViewGroup) {
+      ViewGroup group = (ViewGroup) root;
+      for (int i = 0; i < group.getChildCount(); i++) {
+        labels.addAll(collectButtons(group.getChildAt(i)));
+      }
+    }
+    return labels;
   }
 }
