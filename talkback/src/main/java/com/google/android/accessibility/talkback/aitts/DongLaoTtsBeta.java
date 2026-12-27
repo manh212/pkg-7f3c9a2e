@@ -100,6 +100,17 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
     return "48000".equals(outputRate) ? DongLaoPcmOutput.DOUBLE_RATE : RATE;
   }
 
+  static int outputBufferBytes(int outputRate, int minimum, int sdk) {
+    int capacityMs = sdk >= 31 ? 450 : 200;
+    return Math.max(outputRate * 2 * capacityMs / 1000, minimum);
+  }
+
+  static int drainDelayMs(long remaining, int outputRate, float speed) {
+    double ms = remaining * 1000.0 / outputRate / speed;
+    if (ms <= 12) return 1;
+    return Math.min(8, (int) (ms - 8));
+  }
+
   static boolean discardTrack(boolean interrupted, boolean failure, boolean outputError) {
     return outputError || (failure && !interrupted);
   }
@@ -132,7 +143,7 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
     int min = AudioTrack.getMinBufferSize(outputRate,
         AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
     if (min <= 0) throw new IOException("Unsupported sample rate");
-    int buffer = Math.max(outputRate / 5 * 2, min);
+    int buffer = outputBufferBytes(outputRate, min, Build.VERSION.SDK_INT);
     AudioTrack track = new AudioTrack.Builder()
         .setAudioAttributes(new AudioAttributes.Builder()
             .setUsage(FailoverTextToSpeech.audioUsageForStream(stream))
@@ -241,12 +252,11 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
               && voice.equals(InternalDongLaoTts.selectedVoice(app))) {
             DongLaoTeacherRuntime model = loadRuntime(app, voice);
             model.warmUp(voice, () -> current == null && idleEpoch == epoch && allowed(app));
-            if (idle) {
-              model.tuneIfIdle(() -> current == null && idleEpoch == epoch && pending == null
-                  && !LatencyExperiments.preparationInputIsActive(120) && allowed(app));
-            } else if (current == null && idleEpoch == epoch) {
-              schedulePrepare(app);
-            }
+            int delay = idle
+                ? model.tuneIfIdle(() -> current == null && idleEpoch == epoch && pending == null
+                    && !LatencyExperiments.preparationInputIsActive(120) && allowed(app))
+                : 500;
+            if (delay > 0) schedulePrepare(app, epoch, delay);
           }
         } catch (InterruptedException ignored) {
           Thread.interrupted();
@@ -268,10 +278,19 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
     }
   }
 
-  private synchronized void schedulePrepare(Context context) {
+  private void schedulePrepare(Context context) {
+    schedulePrepare(context, idleEpoch, 500);
+  }
+
+  private synchronized void schedulePrepare(Context context, long epoch, int delay) {
+    if (current != null || idleEpoch != epoch) return;
     if (delayedPrepare != null) main.removeCallbacks(delayedPrepare);
-    delayedPrepare = () -> prepare(context, true);
-    main.postDelayed(delayedPrepare, 2000);
+    delayedPrepare = () -> {
+      synchronized (DongLaoTtsBeta.this) {
+        if (current == null && idleEpoch == epoch) prepare(context, true);
+      }
+    };
+    main.postDelayed(delayedPrepare, delay);
   }
 
   @Override public synchronized void prepareAdjacent(Context context, String text, long generation) {
@@ -788,7 +807,7 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
           + (long) (Math.max(0L, remaining) * 1000.0 / a.getSampleRate() / trackRate);
       while (active() && cursor.frames(head) < target && SystemClock.elapsedRealtime() < until) {
         if (!allowed(context)) return false;
-        Thread.sleep(8);
+        Thread.sleep(drainDelayMs(target - cursor.frames(head), a.getSampleRate(), trackRate));
         head = a.getPlaybackHeadPosition();
       }
       completedChars = cursor.completed(head);
@@ -804,6 +823,7 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
       AudioTrack activeTrack = null;
       boolean trackFailed = false;
       int underrunsBefore = 0;
+      int beforeDrain = -1;
       try {
         DongLaoTeacherRuntime model = loadRuntime(context, voice);
         if (!active()) return;
@@ -820,6 +840,7 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
             return;
           }
         }
+        beforeDrain = Math.max(0, activeTrack.getUnderrunCount() - underrunsBefore);
         success = waitUntilPlayed(activeTrack, cursor.end());
       } catch (Exception | LinkageError | OutOfMemoryError e) {
         failure = e.getClass().getSimpleName();
@@ -842,7 +863,7 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
           }
         }
         boolean interrupted = cancelled || !active();
-        stats.finish(interrupted, !interrupted && !success, underruns);
+        stats.finish(interrupted, !interrupted && !success, underruns, beforeDrain);
         if (resetParams || discardTrack(interrupted, trackFailed, outputError)) {
           releasePooledTrack();
         }

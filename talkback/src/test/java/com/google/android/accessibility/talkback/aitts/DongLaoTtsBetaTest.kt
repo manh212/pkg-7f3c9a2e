@@ -149,7 +149,7 @@ class DongLaoTtsBetaTest {
     stats.track(48000, 1, true)
     stats.start("GGUF", true, 5, 3808)
     stats.start("GGUF", false, 134, 3088)
-    stats.finish(true, false, 2)
+    stats.finish(true, false, 2, -1)
     val report = stats.snapshot()
     assertTrue(report.contains("created=1 reused=1 interrupted=1 failures=0 underrunDelta=2"))
     assertTrue(report.contains("synthesized: n=1 p50=134"))
@@ -276,9 +276,9 @@ class DongLaoTtsBetaTest {
     stats.fresh(false, 24, 1f, 100)
     stats.fresh(true, 24, 1f, 120)
     stats.fresh(true, 25, 1.5f, 200)
-    stats.finish(true, false, 4)
-    stats.finish(false, false, 2)
-    stats.finish(false, true, 1)
+    stats.finish(true, false, 4, -1)
+    stats.finish(false, false, 2, 1)
+    stats.finish(false, true, 1, -1)
     val report = stats.snapshot()
     assertTrue(report.contains("preset <=24 chars (ms): n=1 p50=100"))
     assertTrue(report.contains("clone <=24 chars (ms): n=1 p50=120"))
@@ -297,5 +297,60 @@ class DongLaoTtsBetaTest {
     assertFalse(delivery.isActive())
     assertTrue(runCatching { delivery.onAudio(shortArrayOf(30)) }.exceptionOrNull() is InterruptedException)
     assertEquals(1, count)
+  }
+
+  @Test
+  fun tuningResumesAfterACompletedSliceAndStopsAfterValidation() {
+    val schedule = DongLaoGgufRuntime.TuningSchedule()
+    repeat(12) { assertEquals(120, schedule.delayAfter(2)) }
+    assertEquals(300, schedule.delayAfter(1))
+    assertEquals(600, schedule.delayAfter(1))
+    assertEquals(120, schedule.delayAfter(2))
+    assertEquals(300, schedule.delayAfter(1))
+    assertFalse(schedule.finished)
+    assertEquals(0, schedule.delayAfter(0))
+    assertTrue(schedule.finished)
+    assertEquals(0, schedule.delayAfter(2))
+  }
+
+  @Test
+  fun busyInputBoundsRetriesButAllowsLaterSpeechToResumeTuning() {
+    val schedule = DongLaoGgufRuntime.TuningSchedule()
+    repeat(4) { assertTrue(schedule.delayAfter(1) > 0) }
+    assertEquals(0, schedule.delayAfter(1))
+    assertFalse(schedule.finished)
+    assertEquals(120, schedule.delayAfter(2))
+    assertEquals(0, schedule.delayAfter(-1))
+    assertTrue(schedule.finished)
+  }
+
+  @Test
+  fun playbackDrainChecksTheLastFramesWithoutPollingThroughoutSpeech() {
+    assertEquals(8, DongLaoTtsBeta.drainDelayMs(4800, 48000, 1f))
+    assertEquals(1, DongLaoTtsBeta.drainDelayMs(480, 48000, 1f))
+    assertEquals(1, DongLaoTtsBeta.drainDelayMs(480, 24000, 2f))
+    assertEquals(8, DongLaoTtsBeta.drainDelayMs(480, 24000, 1f))
+  }
+
+  @Test
+  fun underrunsDuringFinalDrainStaySeparateFromMidSpeechGaps() {
+    val stats = DongLaoPlaybackStats()
+    stats.finish(false, false, 5, 2)
+    stats.finish(true, false, 9, -1)
+    stats.finish(false, true, 7, -1)
+    stats.finish(false, false, 1, 4)
+    stats.finish(false, false, -1, 1)
+    val report = stats.snapshot()
+    assertTrue(report.contains("Underruns finished=6 over 3 interrupted=9 over 1"))
+    assertTrue(report.contains("Finished underruns before drain=3 during drain=3"))
+    assertTrue(report.contains("underrunDelta=22"))
+  }
+
+  @Test
+  fun extraLookaheadRequiresIndependentPlaybackStartThreshold() {
+    assertEquals(43200, DongLaoTtsBeta.outputBufferBytes(48000, 4096, 31))
+    assertEquals(21600, DongLaoTtsBeta.outputBufferBytes(24000, 4096, 36))
+    assertEquals(19200, DongLaoTtsBeta.outputBufferBytes(48000, 4096, 30))
+    assertEquals(24576, DongLaoTtsBeta.outputBufferBytes(24000, 24576, 29))
   }
 }

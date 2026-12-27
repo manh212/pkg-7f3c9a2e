@@ -83,6 +83,8 @@ final class DongLaoPlaybackStats {
   private int lastRatePercent;
   private long stoppedUnderruns;
   private long finishedUnderruns;
+  private long feedingUnderruns;
+  private long drainUnderruns;
   private int finished;
 
   synchronized void fresh(boolean clone, int length, float rate, long ms) {
@@ -137,13 +139,17 @@ final class DongLaoPlaybackStats {
     worstGapMs = Math.max(gapMs, worstGapMs);
   }
 
-  synchronized void finish(boolean cancelled, boolean error, int underrunDelta) {
+  synchronized void finish(boolean cancelled, boolean error, int underrunDelta, int beforeDrain) {
     if (cancelled) {
       interrupted++;
       stoppedUnderruns += Math.max(0, underrunDelta);
     } else if (!error) {
       finished++;
-      finishedUnderruns += Math.max(0, underrunDelta);
+      int total = Math.max(0, underrunDelta);
+      int feeding = Math.min(total, Math.max(0, beforeDrain));
+      finishedUnderruns += total;
+      feedingUnderruns += feeding;
+      drainUnderruns += total - feeding;
     }
     if (error) failed++;
     underruns += Math.max(0, underrunDelta);
@@ -171,6 +177,7 @@ final class DongLaoPlaybackStats {
         + " failures=" + failed + " underrunDelta=" + underruns
         + "\nUnderruns finished=" + finishedUnderruns + " over " + finished
         + " interrupted=" + stoppedUnderruns + " over " + interrupted
+        + "\nFinished underruns before drain=" + feedingUnderruns + " during drain=" + drainUnderruns
         + "\nLast fresh rate (%)=" + lastRatePercent + breakdown()
         + "\nRequest to first write (ms), synthesized: " + latency(uncachedStarts, uncachedCount)
         + "\nRequest to first write (ms), cache: " + latency(cachedStarts, cachedCount)

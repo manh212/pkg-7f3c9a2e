@@ -221,18 +221,19 @@ class DongLaoTeacherRuntime(private val directory: File, private val maxThreads:
     }
   }
 
-  private var tuningAttempts = 0
-  private var tuningComplete = false
-
-  fun tuneIfIdle(check: BooleanSupplier) {
-    val engine = ggufRuntime ?: return
-    if (tuningComplete || tuningAttempts >= 4 || !check.asBoolean) return
+  private val tuning = DongLaoGgufRuntime.TuningSchedule()
+  private val tuningTokens by lazy {
     val ids = phonemes("Cài đặt giọng nói.")
-    if (!check.asBoolean) return
-    val status = engine.tune(IntArray(ids.size) { ids[it].toInt() }, check)
-    tuningComplete = status != 1
-    if (!tuningComplete && check.asBoolean) tuningAttempts++
-    if (status < 0) Log.w("DongLaoTeacher", "CPU validation failed, retaining GGML")
+    IntArray(ids.size) { ids[it].toInt() }
+  }
+
+  fun tuneIfIdle(check: BooleanSupplier): Int {
+    val engine = ggufRuntime ?: return 0
+    if (tuning.finished) return 0
+    if (!check.asBoolean) return tuning.delayAfter(DongLaoGgufRuntime.TuningSchedule.INTERRUPTED)
+    val status = engine.tune(tuningTokens, check)
+    if (status < 0) Log.w("DongLaoTeacher", "CPU validation failed, keeping validated settings")
+    return tuning.delayAfter(status)
   }
 
   @Throws(InterruptedException::class)

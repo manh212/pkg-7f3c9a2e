@@ -25,6 +25,33 @@ internal class DongLaoGgufRuntime(modelFile: File, maxThreads: Int) : Closeable 
     }
   }
 
+  internal class TuningSchedule {
+    var finished = false
+      private set
+    private var interruptions = 0
+
+    fun delayAfter(status: Int): Int {
+      if (finished) return 0
+      when (status) {
+        MORE -> {
+          interruptions = 0
+          return 120
+        }
+        INTERRUPTED -> {
+          if (interruptions >= 4) return 0
+          return 300 shl interruptions++
+        }
+        else -> finished = true
+      }
+      return 0
+    }
+
+    companion object {
+      const val INTERRUPTED = 1
+      const val MORE = 2
+    }
+  }
+
   private var handle: Long
 
   init {

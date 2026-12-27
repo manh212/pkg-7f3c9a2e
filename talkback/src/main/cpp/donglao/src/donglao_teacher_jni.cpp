@@ -557,7 +557,7 @@ static int64_t microsSince(Timer::time_point start) {
 }
 
 struct Timing {
-    std::atomic<int> pre{0}, step{0};
+    std::atomic<int64_t> selectedStepUs{0}, selectedSteps{0};
     std::atomic<int64_t> inputUs{0}, firstUs{0}, firstCount{0}, stepUs{0}, steps{0};
 };
 
@@ -574,7 +574,8 @@ struct Profile {
     Schedule input;
     Schedule step;
     int cores = 0;
-    int tested = 0;
+    int slices = 0, completed = 0, interrupted = 0;
+    std::string stage = "waiting";
     int64_t inputBase = 0, inputSelected = 0, stepBase = 0, stepSelected = 0;
     bool done = false;
     std::string trials;
@@ -583,6 +584,38 @@ struct Profile {
 std::mutex profileLock;
 Profile measured;
 
+struct Trials {
+    std::vector<Probe> group;
+    std::vector<float> reference;
+    size_t cursor = 0;
+
+    template <class Run>
+    bool next(Run run) {
+        const size_t n = group.size();
+        if (!n) throw std::runtime_error("Missing CPU candidates");
+        if (reference.empty()) {
+            std::vector<float> output;
+            run(group.front().config, output);
+            if (!dtts::comparable(output, output)) throw std::runtime_error("Invalid reference");
+            reference = std::move(output);
+            return false;
+        }
+        size_t round = cursor / n;
+        size_t index = round == 1 ? n - 1 - cursor % n : (cursor + round) % n;
+        auto& probe = group[index];
+        if (probe.valid) {
+            std::vector<float> output;
+            output.reserve(reference.size());
+            auto start = Timer::now();
+            run(probe.config, output);
+            probe.times[round] = microsSince(start);
+            probe.valid = dtts::comparable(reference, output);
+            if (!group.front().valid) throw std::runtime_error("Unstable reference");
+        }
+        return ++cursor == 3 * n;
+    }
+};
+
 struct TeacherHandle {
     std::unique_ptr<dtts::Weights> weights;
     std::unique_ptr<TeacherEngine> engine;
@@ -590,26 +623,14 @@ struct TeacherHandle {
     std::mutex mu;
     std::string cached_voice_id;
     Profile profile;
+    Trials trials;
+    std::string trialVoice;
     std::vector<float> neutral;
 };
 
-template <class Run>
-void measure(std::vector<Probe>& group, Run run) {
-    std::vector<float> reference;
-    run(group[0].config, reference);
-    std::vector<float> actual;
-    for (int round = 0; round < 3; ++round) {
-        for (size_t i = 0; i < group.size(); ++i) {
-            size_t index = round == 1 ? group.size() - 1 - i : (i + round) % group.size();
-            auto& test = group[index];
-            if (!test.valid) continue;
-            const auto start = Timer::now();
-            run(test.config, actual);
-            test.times[round] = microsSince(start);
-            test.valid = dtts::comparable(reference, actual);
-        }
-    }
-    if (!group.front().valid) throw std::runtime_error("Unstable reference");
+void publishProfile(const Profile& profile) {
+    std::lock_guard<std::mutex> lock(profileLock);
+    measured = profile;
 }
 
 void describe(Profile& profile, const std::vector<Probe>& tests) {
@@ -621,79 +642,99 @@ void describe(Profile& profile, const std::vector<Probe>& tests) {
     }
 }
 
-void calibrate(TeacherHandle& h, const std::vector<int32_t>& tokens,
-               JNIEnv* env, jobject callback, jmethodID active) {
+int calibrate(TeacherHandle& h, const std::vector<int32_t>& tokens,
+              JNIEnv* env, jobject callback, jmethodID active) {
     auto& eng = *h.engine;
-    const auto started = Timer::now();
-    auto check = [&] {
-        if (env->ExceptionCheck() || env->CallBooleanMethod(callback, active) != JNI_TRUE ||
-            env->ExceptionCheck() || microsSince(started) > 6000000) throw SynthesisCancelled{};
-    };
+    auto& profile = h.profile;
+    auto& trials = h.trials;
+    auto started = Timer::now();
     GraphCancellation cancel(eng.backend, env, callback, active);
     int hardware = 0;
 #ifdef DONG_LAO_ARM_Q8
     if (eng.pool) hardware = donglao_arm_mode();
 #endif
-    Profile result = h.profile;
-    const Schedule baseline{0, std::min(2, result.cores)};
-    const int pos = eng.cached_voice_len;
-    const int nt = (int)tokens.size();
-    auto input = [&](Schedule config, std::vector<float>& out, int layers) {
-        check();
-        eng.configure(config);
-        eng.run_branch_z(0, pos, tokens.data(), nt, eng.bos_lat_vec.data(), out, true, layers);
-    };
-    std::vector<Probe> group{{baseline}};
-    for (int mode = 0; mode <= hardware; ++mode) {
-        for (int threads = 1; threads <= std::min(4, result.cores); ++threads) {
-            Schedule config{mode, threads};
-            if (!baseline.same(config)) group.push_back({config});
+    const Schedule baseline{0, std::min(2, profile.cores)};
+    if (h.trialVoice != h.cached_voice_id) {
+        h.trialVoice = h.cached_voice_id;
+        trials = Trials{};
+        if (!profile.stepBase) profile.completed = 0;
+        auto oldScreen = profile.trials.find("\nInput screen");
+        if (oldScreen != std::string::npos) profile.trials.resize(oldScreen);
+    }
+    if (trials.group.empty()) {
+        if (!profile.stepBase) {
+            profile.stage = "step";
+            for (int mode = 0; mode <= hardware; ++mode) {
+                for (int threads = 1; threads <= (profile.cores >= 3 ? 2 : 1); ++threads)
+                    trials.group.push_back({Schedule{mode, threads}});
+            }
+        } else {
+            profile.stage = "screen";
+            trials.group.push_back({baseline});
+            for (int mode = 0; mode <= hardware; ++mode) {
+                for (int threads = 1; threads <= std::min(4, profile.cores); ++threads) {
+                    Schedule config{mode, threads};
+                    if (!baseline.same(config)) trials.group.push_back({config});
+                }
+            }
         }
     }
-    measure(group, [&](Schedule config, std::vector<float>& out) { input(config, out, 4); });
-    result.tested = (int)group.size();
-    result.trials = "Input screen (4 layers, us):";
-    describe(result, group);
-    const size_t selected = dtts::fastest(group);
-    std::vector<Probe> finalists{{baseline}};
-    if (selected) finalists.push_back({group[selected].config});
-    measure(finalists, [&](Schedule config, std::vector<float>& out) { input(config, out, eng.hp.n_layers); });
-    const auto& winner = finalists[dtts::fastest(finalists)];
-    result.input = winner.config;
-    result.inputBase = finalists[0].median();
-    result.inputSelected = winner.median();
-    result.trials += "\nInput validation (all layers, us):";
-    describe(result, finalists);
-
-    std::vector<float> context;
-    input(result.input, context, eng.hp.n_layers);
+    ++profile.slices;
+    const int pos = eng.cached_voice_len;
+    const int nt = (int)tokens.size();
+    const bool step = profile.stage == "step";
+    const bool screen = profile.stage == "screen";
     std::array<float, 64> latent{}, noise{};
     for (int i = 0; i < 64; ++i) {
         latent[i] = (float)((i * 37) % 43 - 21) / 32;
         noise[i] = (float)((i * 17) % 53 - 26) / 32;
     }
-    std::vector<Probe> steps;
-    for (int mode = 0; mode <= hardware; ++mode) {
-        for (int threads = 1; threads <= (result.cores >= 3 ? 2 : 1); ++threads)
-            steps.push_back({Schedule{mode, threads}});
+    for (;;) {
+        if (env->ExceptionCheck() || env->CallBooleanMethod(callback, active) != JNI_TRUE ||
+            env->ExceptionCheck()) throw SynthesisCancelled{};
+        bool finished = trials.next([&](Schedule config, std::vector<float>& output) {
+            eng.configure(config);
+            if (step) {
+                output.resize(65);
+                eng.run_batched_cfg_step(pos, 2, latent.data(), noise.data(), output.data(), &output[64]);
+            } else {
+                eng.run_branch_z(0, pos, tokens.data(), nt, eng.bos_lat_vec.data(), output,
+                                 true, screen ? 4 : eng.hp.n_layers);
+            }
+        });
+        ++profile.completed;
+        if (finished) break;
+        if (microsSince(started) >= 450000) return 2;
     }
-    measure(steps, [&](Schedule config, std::vector<float>& out) {
-        check();
-        eng.configure(config);
-        out.resize(65);
-        eng.run_batched_cfg_step(pos + nt + 1, 2, latent.data(), noise.data(), out.data(), &out[64]);
-    });
-    const auto& step = steps[dtts::fastest(steps)];
-    result.step = step.config;
-    result.stepBase = steps[0].median();
-    result.stepSelected = step.median();
-    result.trials += "\nStep validation (us):";
-    describe(result, steps);
-    check();
-    result.done = true;
-    h.profile = result;
-    std::lock_guard<std::mutex> lock(profileLock);
-    measured = result;
+    auto& group = trials.group;
+    const auto winner = group[dtts::fastest(group)];
+    if (step) {
+        profile.step = winner.config;
+        profile.stepBase = group.front().median();
+        profile.stepSelected = winner.median();
+        profile.trials = "Step validation (us):";
+        describe(profile, group);
+        profile.stage = "screen";
+        trials = Trials{};
+    } else if (screen) {
+        profile.trials += "\nInput screen (4 layers, us):";
+        describe(profile, group);
+        trials = Trials{};
+        trials.group.push_back({baseline});
+        if (!winner.config.same(baseline)) trials.group.push_back({winner.config});
+        profile.stage = "validation";
+    } else {
+        profile.input = winner.config;
+        profile.inputBase = group.front().median();
+        profile.inputSelected = winner.median();
+        profile.trials += "\nInput validation (all layers, us):";
+        describe(profile, group);
+        profile.stage = "done";
+        profile.done = true;
+        trials = Trials{};
+        h.trialVoice.clear();
+    }
+    return profile.done ? 0 : 2;
 }
 
 bool finite_vec(const float* p, size_t n) {
@@ -730,6 +771,7 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeCr
         }
         h->engine = std::make_unique<TeacherEngine>(*h->weights, std::min(4, mt));
         h->decoder = std::make_unique<dtts::Decoder>(*h->weights, dec_threads);
+        publishProfile(h->profile);
         return reinterpret_cast<jlong>(h.release());
     } catch (...) {
         return 0;
@@ -794,10 +836,6 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeSy
         std::atomic<bool> cancelled{false};
         GraphCancellation cancellation(eng.backend, env, callback, isActiveMid);
         eng.configure(h->profile.input);
-        if (!trial) {
-            timing.pre = h->profile.input.threads;
-            timing.step = h->profile.step.threads;
-        }
         if (h->cached_voice_id != voice_id || eng.cached_voice_len != 1 + voiceFrames || !eng.cached_null0) {
             h->cached_voice_id.clear();
             eng.cached_voice_len = 0;
@@ -1007,6 +1045,10 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeSy
                     if (!trial && limit_frames > 2) {
                         timing.stepUs += cost;
                         ++timing.steps;
+                        if (h->profile.stepBase) {
+                            timing.selectedStepUs += cost;
+                            ++timing.selectedSteps;
+                        }
                     }
                     pos_c++;
                     pos_n++;
@@ -1075,11 +1117,16 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeTu
         std::vector<int32_t> tokens(count);
         env->GetIntArrayRegion(input, 0, count, tokens.data());
         if (env->ExceptionCheck()) return -1;
-        calibrate(*h, tokens, env, check, active);
-        return 0;
+        int result = calibrate(*h, tokens, env, check, active);
+        publishProfile(h->profile);
+        return result;
     } catch (const SynthesisCancelled&) {
+        ++h->profile.interrupted;
+        publishProfile(h->profile);
         return 1;
     } catch (...) {
+        h->profile.stage = "error";
+        publishProfile(h->profile);
         return -1;
     }
 }
@@ -1087,19 +1134,23 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeTu
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeDiagnostics(
     JNIEnv* env, jclass) {
-    char line[512];
+    char line[768];
+    const auto selected = timing.selectedSteps.load();
     const auto n = timing.firstCount.load(), steps = timing.steps.load();
     std::lock_guard<std::mutex> lock(profileLock);
     std::snprintf(line, sizeof(line),
         "GGUF Q8 tune=%s input=%s/%d step=%s/%d decoder=1, validation us input=%lld->%lld step=%lld->%lld\n"
-        "Native means (us) n=%lld input=%lld firstPCM=%lld steps=%lld step=%lld\n",
-        measured.done ? "done" : "baseline", kernelName(measured.input.mode),
-        measured.done ? measured.input.threads : timing.pre.load(), kernelName(measured.step.mode),
-        measured.done ? measured.step.threads : timing.step.load(),
+        "Native means (us) n=%lld input=%lld firstPCM=%lld steps=%lld step=%lld\n"
+        "CPU slices=%d probes=%d interrupted=%d selectedSteps=%lld meanStepUs=%lld\n",
+        measured.stage.c_str(), kernelName(measured.input.mode),
+        measured.input.threads, kernelName(measured.step.mode),
+        measured.step.threads,
         (long long)measured.inputBase, (long long)measured.inputSelected,
         (long long)measured.stepBase, (long long)measured.stepSelected,
         (long long)n, (long long)(n ? timing.inputUs.load()/n : 0),
         (long long)(n ? timing.firstUs.load()/n : 0),
-        (long long)steps, (long long)(steps ? timing.stepUs.load()/steps : 0));
+        (long long)steps, (long long)(steps ? timing.stepUs.load()/steps : 0),
+        measured.slices, measured.completed, measured.interrupted, (long long)selected,
+        (long long)(selected ? timing.selectedStepUs.load()/selected : 0));
     return env->NewStringUTF((std::string(line) + measured.trials).c_str());
 }
