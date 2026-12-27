@@ -57,7 +57,8 @@ final class RoleNotifications {
           : "Tài khoản của bạn đã được cập nhật sang thẻ: " + roleLabel + ".";
       notify(app, NOTIF_ROLE, "Cập nhật thẻ vai trò Meridian", msg);
     }
-    p.edit().putString("role_state", roleState).apply();
+    p.edit().putString("role_state", roleState)
+        .putBoolean("verified_developer_v2", "developer".equals(role) && !suspended).apply();
 
     JSONObject caps = me.optJSONObject("capabilities");
     if (caps != null && caps.optBoolean("reseller_activate", false)) {

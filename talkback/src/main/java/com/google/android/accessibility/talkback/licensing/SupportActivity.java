@@ -54,6 +54,7 @@ public final class SupportActivity extends Activity {
   private boolean editing, preparing, logReady, submitting;
   private int screen, generation;
   private boolean allHistory, listening, staffView;
+  private boolean pendingCompose, pendingLatestLog;
   private int inboxPage;
   private final BroadcastReceiver updates = new BroadcastReceiver() {
     @Override public void onReceive(Context context, Intent intent) {
@@ -78,8 +79,14 @@ public final class SupportActivity extends Activity {
     } else if (getIntent().hasExtra(SupportNotifications.TICKET)) {
       page("Trao đổi hỗ trợ");
       thread(getIntent().getStringExtra(SupportNotifications.TICKET), null);
-    } else if (getIntent().getBooleanExtra("compose", false) && !AccountSession.isCachedDeveloper(this)) {
-      compose(getIntent().getBooleanExtra("latestLog", false), null, null, null);
+    } else if (getIntent().getBooleanExtra("compose", false)) {
+      pendingLatestLog = getIntent().getBooleanExtra("latestLog", false);
+      if (AccountSession.isCachedDeveloper(this)) {
+        pendingCompose = true;
+        home();
+      } else {
+        compose(pendingLatestLog, null, null, null);
+      }
     } else home();
   }
 
@@ -191,9 +198,12 @@ public final class SupportActivity extends Activity {
   private void home() { home(false, 0); }
 
   private void home(boolean history, int pageNumber) {
+    home(history, pageNumber, AccountSession.isCachedDeveloper(this));
+  }
+
+  private void home(boolean history, int pageNumber, boolean cachedStaff) {
     allHistory = history;
     inboxPage = pageNumber;
-    boolean cachedStaff = AccountSession.isCachedDeveloper(this);
     page(cachedStaff
         ? (history ? "Toàn bộ thư báo lỗi & nhật ký" : "Thư báo lỗi & nhật ký người dùng")
         : (history ? "Toàn bộ lịch sử phản hồi" : "Hộp thư hỗ trợ"));
@@ -258,8 +268,15 @@ public final class SupportActivity extends Activity {
       ui(() -> {
         if (screen != 0 || editing) return;
         inboxPage = visiblePage;
-        if (isStaff && !cachedStaff) {
-          home(history, visiblePage);
+        if (pendingCompose) {
+          pendingCompose = false;
+          if (!isStaff) {
+            compose(pendingLatestLog, null, null, null);
+            return;
+          }
+        }
+        if (isStaff != cachedStaff) {
+          home(history, visiblePage, isStaff);
           return;
         }
         status.setText(showStaff
@@ -685,9 +702,6 @@ public final class SupportActivity extends Activity {
   private boolean isSupportStaff(VpsStore service) {
     try {
       if (service.flag("admins/" + service.uid())) return true;
-    } catch (Exception ignored) {}
-    try {
-      if (service.get("supportStaff/" + service.uid()).optBoolean("enabled", false)) return true;
     } catch (Exception ignored) {}
     try {
       return new ForumCommunityService(this).isOwner();

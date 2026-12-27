@@ -1033,14 +1033,17 @@ public final class AccountSession {
     if (!UserManagerCompat.isUserUnlocked(app)) return false;
     try {
       SharedPreferences p = app.getSharedPreferences("meridian.role.notifications", Context.MODE_PRIVATE);
-      if (p.getBoolean("is_developer", false)) return true;
-      String roleState = p.getString("role_state", "");
-      return roleState.startsWith("developer:")
-          || roleState.startsWith("owner:")
-          || roleState.startsWith("admin:");
+      return cachedDeveloper(p.getString("role_state", ""),
+          p.contains("verified_developer_v2"), p.getBoolean("verified_developer_v2", false));
     } catch (IllegalStateException ignored) {
       return false;
     }
+  }
+
+  static boolean cachedDeveloper(String roleState, boolean hasVerifiedRole, boolean verifiedDeveloper) {
+    boolean developerRole = "developer:0".equals(roleState) || "owner:0".equals(roleState);
+    if (!roleState.isEmpty() && !developerRole) return false;
+    return hasVerifiedRole ? verifiedDeveloper : developerRole;
   }
 
   public static void setCachedDeveloper(Context context, boolean value) {
@@ -1050,7 +1053,7 @@ public final class AccountSession {
     try {
       app.getSharedPreferences("meridian.role.notifications", Context.MODE_PRIVATE)
           .edit()
-          .putBoolean("is_developer", value)
+          .putBoolean("verified_developer_v2", value)
           .apply();
     } catch (IllegalStateException ignored) {
     }
@@ -1062,15 +1065,7 @@ public final class AccountSession {
     WORKER.execute(() -> {
       boolean dev = isCachedDeveloper(app);
       try {
-        boolean owner = new ForumCommunityService(app).isOwner();
-        boolean supportStaff = false;
-        if (!owner) {
-          try {
-            io.meridian.licensing.VpsStore support = Enrollment.support(app);
-            supportStaff = support.get("supportStaff/" + support.uid()).optBoolean("enabled", false);
-          } catch (Exception ignored) {}
-        }
-        dev = owner || supportStaff;
+        dev = new ForumCommunityService(app).isOwner();
         setCachedDeveloper(app, dev);
       } catch (Exception ignored) {
       }

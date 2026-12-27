@@ -39,6 +39,7 @@ public final class AccountCenterVisibilityTest {
             .put("device_limit", 2)
             .put("capabilities", new JSONObject()
                 .put("developer_console", "developer".equals(role))
+                .put("admin_announce", "developer".equals(role))
                 .put("admin_manage_accounts", "admin".equals(role) || "developer".equals(role))
                 .put("reseller_activate", "admin".equals(role) || "developer".equals(role)));
         ReflectionHelpers.callInstanceMethod(activity, "renderCenter",
@@ -55,12 +56,13 @@ public final class AccountCenterVisibilityTest {
         } else if ("admin".equals(role)) {
           assertFalse(buttons.contains("Kích hoạt tài khoản"));
           assertTrue(buttons.contains("Quản lý tài khoản"));
-          assertTrue(buttons.contains("Thông báo hệ thống"));
+          assertFalse(buttons.contains("Thông báo hệ thống"));
           assertFalse(buttons.contains("Đối soát và tài chính"));
         } else {
           assertFalse(buttons.contains("Kích hoạt tài khoản"));
           assertTrue(buttons.contains("Đối soát và tài chính"));
           assertTrue(buttons.contains("Nhật ký và chẩn đoán"));
+          assertTrue(buttons.contains("Thông báo hệ thống"));
         }
       }
       ReflectionHelpers.callInstanceMethod(activity, "renderConnectionFailure",
@@ -78,6 +80,17 @@ public final class AccountCenterVisibilityTest {
     } finally {
       controller.destroy();
     }
+  }
+
+  @Test
+  public void ordinaryAdministratorsNeverShareCachedDeveloperStatus() {
+    assertFalse(AccountSession.cachedDeveloper("admin:0", true, true));
+    assertFalse(AccountSession.cachedDeveloper("admin:1", true, true));
+    assertFalse(AccountSession.cachedDeveloper("member:0", true, true));
+    assertFalse(AccountSession.cachedDeveloper("developer:1", true, true));
+    assertFalse(AccountSession.cachedDeveloper("developer:0", true, false));
+    assertTrue(AccountSession.cachedDeveloper("developer:0", true, true));
+    assertTrue(AccountSession.cachedDeveloper("developer:0", false, false));
   }
 
   private static List<String> collectButtons(View root) {

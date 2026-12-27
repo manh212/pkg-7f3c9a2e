@@ -199,6 +199,8 @@ public final class AccountCenterActivity extends Activity {
 
     if (canAdmin) {
       button("Quản lý tài khoản", () -> startActivity(new Intent(this, AdminAccountsActivity.class)));
+    }
+    if (isDev && caps.optBoolean("admin_announce", false)) {
       button("Thông báo hệ thống", () -> startActivity(new Intent(this, AdminAnnouncementsActivity.class)));
     }
 
