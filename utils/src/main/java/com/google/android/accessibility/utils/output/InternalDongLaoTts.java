@@ -7,7 +7,7 @@ import com.google.android.accessibility.utils.SharedPreferencesUtils;
 import com.google.android.accessibility.utils.output.VoiceProfiles.VoiceProfile;
 import java.util.Collections;
 import java.util.List;
-import java.util.function.Consumer;
+import java.util.function.BiConsumer;
 
 public final class InternalDongLaoTts {
   public static final String ENGINE_ID = "meridian_donglao_tts_beta";
@@ -21,7 +21,7 @@ public final class InternalDongLaoTts {
     List<Voice> voices(Context context);
     String label(Context context, String id);
     boolean speak(Context context, String text, String voice, float rate, float pitch,
-        float volume, int stream, Runnable started, Consumer<Boolean> completed);
+        float volume, int stream, Runnable started, BiConsumer<Boolean, Integer> completed);
     void stop();
   }
 
@@ -40,7 +40,7 @@ public final class InternalDongLaoTts {
     return p == null ? id : p.label(c, id);
   }
   public static boolean speak(Context c, String text, String voice, float rate, float pitch,
-      float volume, int stream, Runnable started, Consumer<Boolean> completed) {
+      float volume, int stream, Runnable started, BiConsumer<Boolean, Integer> completed) {
     Provider p = provider;
     return p != null && p.allowed(c) && p.speak(c, text, voice, rate, pitch, volume,
         stream, started, completed);

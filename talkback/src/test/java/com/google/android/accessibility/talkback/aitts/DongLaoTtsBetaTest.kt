@@ -40,6 +40,23 @@ class DongLaoTtsBetaTest {
     assertEquals(1.5f, DongLaoTtsBeta.boundedPlaybackParameter(1.5f), 0f)
   }
 
+  @Test
+  fun splitsLongVietnameseSpeechWithoutLosingText() {
+    val text = "Xin chào bạn. Đây là giọng đọc miền Bắc của Meridian! ".repeat(18)
+    val chunks = DongLaoTtsBeta.splitText(text)
+    assertTrue(chunks.size > 1)
+    assertEquals(text, chunks.joinToString(""))
+    assertTrue(chunks.all { it.codePointCount(0, it.length) <= 160 })
+  }
+
+  @Test
+  fun splitsUnbrokenUnicodeWithoutBreakingSurrogatePairs() {
+    val text = "😀".repeat(401)
+    val chunks = DongLaoTtsBeta.splitText(text)
+    assertEquals(text, chunks.joinToString(""))
+    assertEquals(listOf(160, 160, 81), chunks.map { it.codePointCount(0, it.length) })
+  }
+
   private fun wav(): ByteArray = ByteBuffer.allocate(48).order(ByteOrder.LITTLE_ENDIAN)
     .putInt(0x46464952).putInt(40).putInt(0x45564157)
     .putInt(0x20746d66).putInt(16).putShort(1.toShort()).putShort(1.toShort())

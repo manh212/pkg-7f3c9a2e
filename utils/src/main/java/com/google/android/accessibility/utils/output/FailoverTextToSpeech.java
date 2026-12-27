@@ -1156,11 +1156,12 @@ public class FailoverTextToSpeech {
       boolean accepted = InternalDongLaoTts.speak(context, text.toString(), voice,
           effectiveRate, pitch * defaultPitch, volume, stream,
           () -> { if (utteranceId != null) mHandler.onUtteranceStarted(utteranceId); },
-          success -> {
-            if (success) {
+          (success, completedChars) -> {
+            if (success || completedChars >= fallbackText.length()) {
               if (utteranceId != null) mHandler.onUtteranceCompleted(utteranceId, true);
             } else {
-              dispatchLocalSpeech(fallbackText, locale, pitch, rate, copied, copiedFlags, stream,
+              dispatchLocalSpeech(fallbackText.subSequence(Math.max(0, completedChars), fallbackText.length()),
+                  locale, pitch, rate, copied, copiedFlags, stream,
                   fallbackVolume, preventDeviceSleep, flushGlobalTtsQueue, eventId);
             }
           });
