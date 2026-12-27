@@ -252,6 +252,7 @@ struct StreamHandle {
   std::atomic<uint64_t> writePos{0};
   std::atomic<int32_t> maxQueuedFrames{0};
   std::atomic<bool> hasWrittenSinceStart{false};
+  std::atomic<bool> lastWriteTailAudible{false};
   std::atomic<bool> stopping{false};
   std::atomic<bool> disconnected{false};
   std::atomic<int32_t> callbackUnderruns{0};
@@ -354,7 +355,7 @@ aaudio_data_callback_result_t onDataCallback(
       auto* out = static_cast<float*>(audioData) + offsetSamples;
       std::memset(out, 0, static_cast<size_t>(remaining) * kChannelCount * sizeof(float));
     }
-    if (h->hasWrittenSinceStart.load(std::memory_order_relaxed)) {
+    if (h->lastWriteTailAudible.load(std::memory_order_acquire)) {
       h->callbackUnderruns.fetch_add(1, std::memory_order_relaxed);
     }
   }
@@ -409,7 +410,13 @@ int32_t writeCallbackRing(
     const uint64_t w = h->writePos.load(std::memory_order_relaxed);
     const uint64_t r = h->readPos.load(std::memory_order_acquire);
     const uint64_t used = (w >= r) ? (w - r) : 0;
-    const uint64_t limit = static_cast<uint64_t>(std::max<int32_t>(1, h->maxQueuedFrames.load(std::memory_order_relaxed)));
+    const uint64_t safeRingMax =
+        h->ringCapacityFrames > static_cast<uint64_t>(std::max<int32_t>(1, h->framesPerBurst))
+            ? h->ringCapacityFrames - static_cast<uint64_t>(std::max<int32_t>(1, h->framesPerBurst))
+            : h->ringCapacityFrames;
+    const uint64_t desiredLimit = static_cast<uint64_t>(
+        std::max<int32_t>(numFrames, h->maxQueuedFrames.load(std::memory_order_relaxed)));
+    const uint64_t limit = std::min<uint64_t>(safeRingMax, desiredLimit);
     const uint64_t freeFrames = (limit > used) ? (limit - used) : 0;
 
     if (freeFrames > 0) {
@@ -426,6 +433,18 @@ int32_t writeCallbackRing(
         std::memcpy(h->ring.data(), src + count1, count2 * sizeof(float));
       }
 
+      const uint64_t tailFrames = std::min<uint64_t>(chunk, 16);
+      const size_t tailStart = static_cast<size_t>(chunk - tailFrames) * kChannelCount;
+      const size_t tailEnd = static_cast<size_t>(chunk) * kChannelCount;
+      bool tailAudible = false;
+      for (size_t i = tailStart; i < tailEnd; ++i) {
+        if (std::fabs(src[i]) > 1e-5f) {
+          tailAudible = true;
+          break;
+        }
+      }
+
+      h->lastWriteTailAudible.store(tailAudible, std::memory_order_release);
       h->writePos.store(w + chunk, std::memory_order_release);
       h->hasWrittenSinceStart.store(true, std::memory_order_relaxed);
       written += static_cast<int32_t>(chunk);
@@ -857,6 +876,7 @@ Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativeStar
   if (h->useCallback) {
     h->stopping.store(false, std::memory_order_release);
     h->hasWrittenSinceStart.store(false, std::memory_order_relaxed);
+    h->lastWriteTailAudible.store(false, std::memory_order_relaxed);
   }
 
   aaudio_result_t res = AAudioStream_requestStart(h->stream);
@@ -955,6 +975,7 @@ Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativePaus
       h->readPos.store(0, std::memory_order_relaxed);
       h->writePos.store(0, std::memory_order_relaxed);
       h->hasWrittenSinceStart.store(false, std::memory_order_relaxed);
+      h->lastWriteTailAudible.store(false, std::memory_order_relaxed);
       h->stopping.store(false, std::memory_order_release);
     } else {
       // Stream did not pause in time; leave stopping=true so callback exits cleanly without racing.

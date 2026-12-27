@@ -182,8 +182,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
   private var settleWrites = 0
   private var cleanWritesSinceGrowth = 0
   private var lastBufferResizeUptimeMs = 0L
-  private var growWindowEpisodes = 0
-  private var lastGrowEpisodeUptimeMs = 0L
+  private var consecutiveUnderruns = 0
   // The watchdog's checks, scheduled only while the audio thread runs.
   private var watchdog: ScheduledFuture<*>? = null
   private var thread: Thread? = null
@@ -1380,9 +1379,9 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       }
       val wrote =
         if (currentNative != null) {
-          !remakeTrack && playNative(currentNative) && writeNative(currentNative, buffer)
+          !remakeTrack && playNative(currentNative) && writeNative(currentNative, buffer, burstAudible)
         } else {
-          output != null && !remakeTrack && play(output) && write(output, buffer)
+          output != null && !remakeTrack && play(output) && write(output, buffer, burstAudible)
         }
       if (wrote) {
         consecutiveGiveUps = 0
@@ -1472,7 +1471,11 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     return true
   }
 
-  private fun writeNative(output: NativeAAudioOutput, buffer: FloatArray): Boolean {
+  private fun writeNative(
+    output: NativeAAudioOutput,
+    buffer: FloatArray,
+    audible: Boolean,
+  ): Boolean {
     inBlockingWrite = true
     val ok = try {
       output.write(buffer, burstFrames)
@@ -1482,23 +1485,29 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     if (!ok) return false
     lastWrite = SystemClock.uptimeMillis()
     waking = false
-    keepUpNative(output)
+    keepUpNative(output, audible)
     return true
   }
 
-  private fun keepUpNative(output: NativeAAudioOutput) {
+  private fun keepUpNative(output: NativeAAudioOutput, audible: Boolean) {
     if (manualProfileMode) return
     val count = output.xRunCount
     if (starting || settleWrites > 0) {
       starting = false
       if (settleWrites > 0) settleWrites--
       underruns = count
+      consecutiveUnderruns = 0
       return
     }
-    val step = maxOf(output.framesPerBurst, burstFrames)
+    if (!audible) {
+      underruns = count
+      return
+    }
+    val step = maxOf(1, output.framesPerBurst)
     val size = output.bufferSizeInFrames
+    val baseline = QUEUED_BURSTS * step
     if (count <= underruns) {
-      val baseline = QUEUED_BURSTS * step
+      consecutiveUnderruns = 0
       if (size > baseline) {
         cleanWritesSinceGrowth++
         val now = SystemClock.uptimeMillis()
@@ -1524,23 +1533,18 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     val newUnderruns = count - underruns
     underruns = count
     cleanWritesSinceGrowth = 0
-    val now = SystemClock.uptimeMillis()
     if (smallBufferEnabled && !outgrewSmallBuffer) {
       smallShortfalls++
       if (smallShortfalls < SMALL_BUFFER_SHORTFALL_LIMIT) return
       outgrewSmallBuffer = true
     }
-    if (lastGrowEpisodeUptimeMs == 0L || now - lastGrowEpisodeUptimeMs > AAUDIO_GROW_WINDOW_MS) {
-      growWindowEpisodes = 0
-    }
-    growWindowEpisodes++
-    lastGrowEpisodeUptimeMs = now
-    if (!shouldGrowForJitter(growWindowEpisodes, newUnderruns)) {
+    val growthLevel = computeGrowthLevel(size, baseline, step)
+    consecutiveUnderruns++
+    if (!shouldGrowForConsecutiveUnderruns(consecutiveUnderruns, growthLevel)) {
       return
     }
-    growWindowEpisodes = 0
-    lastGrowEpisodeUptimeMs = 0L
-    lastBufferResizeUptimeMs = now
+    consecutiveUnderruns = 0
+    lastBufferResizeUptimeMs = SystemClock.uptimeMillis()
     val limit = minOf(output.bufferCapacityInFrames, maxFastFrames(step))
     val grown = computeGrowTargetFrames(size, step, limit, newUnderruns)
     if (grown <= 0) return
@@ -1628,11 +1632,10 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
         yieldedForCall = false
         aaudioPermanentlyUnavailable = false
         fastFrames = 0
-        growWindowEpisodes = 0
-        lastGrowEpisodeUptimeMs = 0L
+        consecutiveUnderruns = 0
         cleanWritesSinceGrowth = 0
         lastBufferResizeUptimeMs = 0L
-        val openStep = maxOf(opened.framesPerBurst, burstFrames)
+        val openStep = maxOf(1, opened.framesPerBurst)
         val openBaseline = minOf(
           opened.bufferCapacityInFrames,
           fastBufferFrames(openStep, smallBufferEnabled && !outgrewSmallBuffer, 0),
@@ -1855,7 +1858,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
    * The thread sleeps while it waits, and wakes once for each burst played. A track that stops
    * taking audio is paused by the watchdog, which ends the wait.
    */
-  private fun write(output: AudioTrack, buffer: FloatArray): Boolean {
+  private fun write(output: AudioTrack, buffer: FloatArray, audible: Boolean): Boolean {
     var offset = 0
     var progressAt = SystemClock.uptimeMillis()
     while (offset < buffer.size) {
@@ -1884,7 +1887,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     }
     waking = false
     try {
-      keepUp(output)
+      keepUp(output, audible)
     } catch (e: IllegalStateException) {
       return false
     }
@@ -2060,7 +2063,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
   private fun refitBuffer() {
     val nativeOut = nativeOutput
     if (nativeOut != null) {
-      val burst = maxOf(nativeOut.framesPerBurst, burstFrames)
+      val burst = maxOf(1, nativeOut.framesPerBurst)
       val target = fastBufferFrames(
         burst, smallBufferEnabled && !outgrewSmallBuffer, minOf(fastFrames, maxFastFrames(burst)),
       )
@@ -2239,35 +2242,38 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
    * down. A full buffer delays new sound by its length, so it grows only as far as it has to: a
    * burst at a time on the fast path, and double without it.
    */
-  private fun keepUp(output: AudioTrack) {
+  private fun keepUp(output: AudioTrack, audible: Boolean) {
     if (manualProfileMode) return
     val count = output.underrunCount
     if (starting || settleWrites > 0) {
       starting = false
       if (settleWrites > 0) settleWrites--
       underruns = count
+      consecutiveUnderruns = 0
       return
     }
-    if (count <= underruns) return
-    val newUnderruns = count - underruns
+    if (!audible) {
+      underruns = count
+      return
+    }
+    if (count <= underruns) {
+      consecutiveUnderruns = 0
+      return
+    }
     underruns = count
     if (fastPath && smallBufferEnabled && !outgrewSmallBuffer) {
       smallShortfalls++
       if (smallShortfalls < SMALL_BUFFER_SHORTFALL_LIMIT) return
       outgrewSmallBuffer = true
     }
-    val now = SystemClock.uptimeMillis()
-    if (lastGrowEpisodeUptimeMs == 0L || now - lastGrowEpisodeUptimeMs > AAUDIO_GROW_WINDOW_MS) {
-      growWindowEpisodes = 0
-    }
-    growWindowEpisodes++
-    lastGrowEpisodeUptimeMs = now
-    if (!shouldGrowForJitter(growWindowEpisodes, newUnderruns)) {
+    val size = output.bufferSizeInFrames
+    val growthLevel =
+      if (fastPath) computeGrowthLevel(size, QUEUED_BURSTS * burstFrames, burstFrames) else 0
+    consecutiveUnderruns++
+    if (!shouldGrowForConsecutiveUnderruns(consecutiveUnderruns, growthLevel)) {
       return
     }
-    growWindowEpisodes = 0
-    lastGrowEpisodeUptimeMs = 0L
-    val size = output.bufferSizeInFrames
+    consecutiveUnderruns = 0
     val limit = if (fastPath) minOf(maxFastFrames(burstFrames), output.bufferCapacityInFrames)
       else output.bufferCapacityInFrames
     if (size >= limit) return
@@ -2436,19 +2442,27 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     internal const val INTERRUPT_FADE_OUT_MS = 4
     internal const val DC_BLOCKER_HZ = 20.0
     internal const val EDGE_SILENCE_EPS = 1e-5f
-    internal const val AAUDIO_GROW_MIN_EPISODES = 3
-    internal const val AAUDIO_GROW_WINDOW_MS = 10_000L
-    internal const val AAUDIO_SEVERE_BURST_UNDERRUNS = 4
+    internal const val AAUDIO_GROW_STREAK_STEP = 3
     internal const val AAUDIO_SHRINK_CLEAN_WRITES = 2000
     internal const val AAUDIO_SHRINK_MIN_ELAPSED_MS = 15_000L
     private const val DENORMAL = 1e-20f
 
-    internal fun shouldGrowForJitter(
-      episodesInWindow: Int,
-      newUnderruns: Int,
-    ): Boolean =
-      newUnderruns >= AAUDIO_SEVERE_BURST_UNDERRUNS ||
-        episodesInWindow >= AAUDIO_GROW_MIN_EPISODES
+    internal fun computeGrowthLevel(
+      currentFrames: Int,
+      baselineFrames: Int,
+      stepFrames: Int,
+    ): Int {
+      if (currentFrames <= baselineFrames || stepFrames <= 0) return 0
+      return (currentFrames - baselineFrames + stepFrames - 1) / stepFrames
+    }
+
+    internal fun requiredUnderrunStreak(growthLevel: Int): Int =
+      AAUDIO_GROW_STREAK_STEP * (maxOf(0, growthLevel) + 1)
+
+    internal fun shouldGrowForConsecutiveUnderruns(
+      consecutiveUnderruns: Int,
+      growthLevel: Int,
+    ): Boolean = consecutiveUnderruns >= requiredUnderrunStreak(growthLevel)
 
     internal fun computeGrowTargetFrames(
       currentFrames: Int,

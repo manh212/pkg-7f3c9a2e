@@ -142,12 +142,19 @@ class LowLatencyAudioHardwareDelayTest {
   }
 
   @Test
-  fun shouldGrowForJitter_ignoresIsolatedUnderrunsAndTriggersOnSustainedOrSevereJitter() {
-    assertEquals(false, LowLatencyAudio.shouldGrowForJitter(episodesInWindow = 1, newUnderruns = 1))
-    assertEquals(false, LowLatencyAudio.shouldGrowForJitter(episodesInWindow = 2, newUnderruns = 1))
-    assertEquals(false, LowLatencyAudio.shouldGrowForJitter(episodesInWindow = 1, newUnderruns = 2))
-    assertEquals(true, LowLatencyAudio.shouldGrowForJitter(episodesInWindow = 3, newUnderruns = 1))
-    assertEquals(true, LowLatencyAudio.shouldGrowForJitter(episodesInWindow = 1, newUnderruns = 4))
+  fun escalatingConsecutiveUnderrunThresholds_requireThreeThenSixThenNineConsecutiveShortfalls() {
+    assertEquals(0, LowLatencyAudio.computeGrowthLevel(192, 192, 96))
+    assertEquals(1, LowLatencyAudio.computeGrowthLevel(288, 192, 96))
+    assertEquals(2, LowLatencyAudio.computeGrowthLevel(384, 192, 96))
+    assertEquals(3, LowLatencyAudio.requiredUnderrunStreak(0))
+    assertEquals(6, LowLatencyAudio.requiredUnderrunStreak(1))
+    assertEquals(9, LowLatencyAudio.requiredUnderrunStreak(2))
+    assertEquals(false, LowLatencyAudio.shouldGrowForConsecutiveUnderruns(2, 0))
+    assertEquals(true, LowLatencyAudio.shouldGrowForConsecutiveUnderruns(3, 0))
+    assertEquals(false, LowLatencyAudio.shouldGrowForConsecutiveUnderruns(5, 1))
+    assertEquals(true, LowLatencyAudio.shouldGrowForConsecutiveUnderruns(6, 1))
+    assertEquals(false, LowLatencyAudio.shouldGrowForConsecutiveUnderruns(8, 2))
+    assertEquals(true, LowLatencyAudio.shouldGrowForConsecutiveUnderruns(9, 2))
   }
 
   @Test
