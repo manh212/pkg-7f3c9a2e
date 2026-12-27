@@ -26,7 +26,7 @@ import androidx.annotation.VisibleForTesting;
 import androidx.collection.LruCache;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.accessibility.talkback.FocusEventSource;
-import com.google.android.accessibility.talkback.focusmanagement.NavigationAction;
+import com.google.android.accessibility.talkback.focusmanagement.action.NavigationAction;
 import com.google.android.accessibility.talkback.focusmanagement.NavigationTarget;
 import com.google.android.accessibility.talkback.focusmanagement.interpreter.ScreenState;
 import com.google.android.accessibility.talkback.focusmanagement.memory.FocusRestoreCoordinator;

@@ -1135,7 +1135,7 @@ public class FocusManagerInternal {
       ScreenState originalState, WindowIdentifier currentPane,
       AccessibilityNodeInfoCompat checkedFocus, @Nullable FocusActionRecord focusAtStart,
       @Nullable AccessibilityNodeInfoCompat root, @Nullable SemanticScreenKey key,
-      @Nullable FocusRestoreCoordinator.PreparedMatch match,
+      FocusRestoreCoordinator.@Nullable PreparedMatch match,
       long generation, long startedAt, EventId eventId) {
     paneCheckInFlight = false;
     long nowMs = SystemClock.uptimeMillis();
@@ -1172,7 +1172,7 @@ public class FocusManagerInternal {
 
   private boolean applyPaneCheck(
       AccessibilityNodeInfoCompat root, @Nullable SemanticScreenKey key,
-      @Nullable FocusRestoreCoordinator.PreparedMatch match,
+      FocusRestoreCoordinator.@Nullable PreparedMatch match,
       AccessibilityNodeInfoCompat currentFocus, ScreenState state, WindowIdentifier currentPane,
       long nowMs, EventId eventId) {
     AccessibilityNodeInfoCompat semanticTarget =
