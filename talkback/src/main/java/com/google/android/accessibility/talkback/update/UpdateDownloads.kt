@@ -33,8 +33,15 @@ internal object UpdateDownloads {
     Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
       ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
 
+  internal fun apkName(beta: Boolean, version: Int, sha256: String): String {
+    require(version > 0 && sha256.matches(Regex("[0-9a-f]{64}")))
+    val channel = if (beta) "beta" else "stable"
+    return "meridian-$channel-$version-$sha256.apk"
+  }
+
   fun save(context: Context, apk: File): Uri {
-    val name = "meridian-${System.currentTimeMillis()}.apk"
+    val name = apk.name.takeIf { it.matches(Regex("meridian-(beta|stable)-[0-9]+-[0-9a-f]{64}[.]apk")) }
+      ?: "meridian-${System.currentTimeMillis()}.apk"
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
       val resolver = context.contentResolver
       val values = ContentValues().apply {

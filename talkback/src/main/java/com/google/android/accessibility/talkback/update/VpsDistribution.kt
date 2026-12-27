@@ -31,8 +31,8 @@ object VpsDistribution {
   private val sessionDomain = "MERIDIAN-ACCOUNT-SESSION-V1\n".toByteArray(Charsets.UTF_8)
   private val filePattern = Regex("[A-Za-z0-9._-]{1,160}")
   private val hashPattern = Regex("[a-f0-9]{64}")
-  private val apkSelection = Regex(Regex.escape(ROOT) + "/file/meridian\\.apk#([1-9][0-9]{0,9})")
-  private val betaApkSelection = Regex(Regex.escape(ROOT) + "/file/meridian-beta\\.apk#([1-9][0-9]{0,9})")
+  private val apkSelection = Regex(Regex.escape(ROOT) + "/file/meridian\\.apk#([1-9][0-9]{0,9})(?:-([a-f0-9]{64}))?")
+  private val betaApkSelection = Regex(Regex.escape(ROOT) + "/file/meridian-beta\\.apk#([1-9][0-9]{0,9})(?:-([a-f0-9]{64}))?")
 
   data class Artifact(val name: String, val size: Long, val sha256: String)
   class AccessDenied : IOException("Tài khoản chưa có quyền tải.")
@@ -51,6 +51,14 @@ object VpsDistribution {
     require(version > 0)
     return fileUrl("meridian-beta.apk") + "#$version"
   }
+
+  fun bindApk(url: String, sha256: String): String {
+    require(selectedVersion(url) != null && selectedHash(url) == null && hashPattern.matches(sha256))
+    return "$url-$sha256"
+  }
+
+  fun selectedHash(url: String): String? =
+    (apkSelection.matchEntire(url) ?: betaApkSelection.matchEntire(url))?.groups?.get(2)?.value
 
   fun isBetaApkUrl(url: String): Boolean = betaApkSelection.matches(url)
 

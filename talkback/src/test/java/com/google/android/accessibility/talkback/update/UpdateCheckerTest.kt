@@ -87,4 +87,44 @@ class UpdateCheckerTest {
     }
     assertEquals(10, diffHash!!.build)
   }
+
+  @Test fun betaDoesNotSelectNewerStableOrSwitchChannelsOnFailure() {
+    val selected = UpdateChecker.checkChannel(true, base + 4042, false,
+      { release(base + 4043, "meridian-beta.apk") }, { error("Stable must not be requested") }, { null })!!
+    assertEquals(4043, selected.build)
+    assertTrue(VpsDistribution.isBetaApkUrl(selected.downloadUrl))
+    assertEquals("a".repeat(64), VpsDistribution.selectedHash(selected.downloadUrl))
+    assertEquals(base + 4043, VpsDistribution.selectedVersion(selected.downloadUrl))
+    assertThrows(IOException::class.java) {
+      UpdateChecker.checkChannel(true, base + 4042, false,
+        { throw IOException() }, { release(base + 4044) }, { null })
+    }
+    assertNull(UpdateChecker.checkChannel(true, base + 4044, false,
+      { release(base + 4043, "meridian-beta.apk") }, { release(base + 4045) }, { null }))
+  }
+
+  @Test fun stableDoesNotFetchBetaAndRejectsInvalidHashSelections() {
+    val selected = UpdateChecker.checkChannel(false, base + 10, false,
+      { error("No developer access") }, { release(base + 12) }, { null })!!
+    assertFalse(VpsDistribution.isBetaApkUrl(selected.downloadUrl))
+    assertEquals("a".repeat(64), VpsDistribution.selectedHash(selected.downloadUrl))
+    assertFalse(UpdateChecker.isDataAsset(selected.downloadUrl.dropLast(1)))
+    assertFalse(UpdateChecker.isDataAsset(selected.downloadUrl + "b"))
+  }
+
+  @Test fun sameVersionDifferentBetaProducesDistinctNotificationsAndFiles() {
+    val version = base + 4044
+    fun selection(hash: String): Updater.AvailableUpdates {
+      val url = VpsDistribution.bindApk(VpsDistribution.selectedBetaApk(version), hash)
+      return Updater.AvailableUpdates(UpdateInfo(4044, url, emptyList()), emptyList())
+    }
+    val first = "a".repeat(64)
+    val next = "a".repeat(63) + "b"
+    assertFalse(selection(first).signature() == selection(next).signature())
+    assertFalse(UpdateDownloads.apkName(true, version, first) == UpdateDownloads.apkName(true, version, next))
+    assertFalse(UpdateDownloads.apkName(true, version, first) == UpdateDownloads.apkName(false, version, first))
+    assertThrows(IOException::class.java) {
+      UpdateChecker.parseBetaUpdate(release(version, "meridian-beta.apk"), version) { null }
+    }
+  }
 }

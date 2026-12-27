@@ -28,6 +28,27 @@ class UpdateDownloadsTest {
 
   @Before fun clear() { SharedPreferencesUtils.getSharedPreferences(context).edit().clear().commit() }
 
+  @Test fun installationRequiresMatchingVersionAndHashAfterReplacement() {
+    val expected = "a".repeat(64)
+    val info = context.packageManager.getPackageInfo(context.packageName, 0)
+    fun replace() {
+      info.lastUpdateTime += 1000L
+      shadowOf(context.packageManager).installPackage(info)
+    }
+    UpdateVerification.remember(context, info.versionCode, expected)
+    assertNull(UpdateVerification.verify(context) { error("No replacement") })
+    replace()
+    assertEquals(true, UpdateVerification.verify(context) { expected })
+    assertEquals("Đã xác minh APK", UpdateVerification.status(context))
+    UpdateVerification.remember(context, info.versionCode, expected)
+    replace()
+    assertEquals(false, UpdateVerification.verify(context) { "b".repeat(64) })
+    assertEquals("APK đã cài khác bản đã chọn", UpdateVerification.status(context))
+    UpdateVerification.remember(context, info.versionCode + 1, expected)
+    replace()
+    assertEquals(false, UpdateVerification.verify(context) { expected })
+  }
+
   @Test fun savingIsOffByDefaultAndDoesNotTouchSharedStorage() {
     assertFalse(UpdateDownloads.isEnabled(context))
     assertNull(UpdateDownloads.saveIfRequested(context, File("does-not-exist.apk"), false))

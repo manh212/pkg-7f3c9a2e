@@ -93,6 +93,7 @@ object Updater {
     val appUpdate: UpdateInfo?,
     val storeUpdates: List<KeyboardStore.StoreUpdate>,
     val storeAccessDenied: Boolean = false,
+    val betaChannel: Boolean = false,
   ) {
     val totalCount: Int
       get() = (if (appUpdate != null) 1 else 0) + storeUpdates.size
@@ -101,7 +102,10 @@ object Updater {
       get() = totalCount == 0
 
     fun signature(): String {
-      val appPart = appUpdate?.build ?: 0
+      val appPart = appUpdate?.let { update ->
+        val hash = VpsDistribution.selectedHash(update.downloadUrl)
+        if (hash == null) update.build.toString() else "${update.build}-$hash"
+      } ?: "0"
       val storePart =
         storeUpdates
           .sortedBy { it.release.id }
@@ -175,6 +179,11 @@ object Updater {
   @JvmStatic
   fun startAutomaticChecks(context: Context) {
     serviceContext = context.applicationContext
+    val appContext = context.applicationContext
+    parallelCheckExecutor.execute {
+      runCatching { UpdateVerification.verify(appContext) }
+        .onFailure { LogUtils.w(TAG, "Cannot verify installed APK: %s", it) }
+    }
     mainHandler.removeCallbacks(startupCheck)
     mainHandler.removeCallbacks(periodicCheck)
     mainHandler.postDelayed(startupCheck, STARTUP_DELAY_MS)
@@ -210,12 +219,28 @@ object Updater {
     val preference =
       fragment.findPreference<Preference>(fragment.getString(R.string.pref_check_for_updates_key))
     if (preference != null) {
-      preference.summary =
-        fragment.getString(
-          R.string.summary_pref_check_for_updates_version,
-          BuildConfig.MERIDIAN_VERSION,
-          BuildConfig.COMMIT_COUNT,
-        )
+      val channel = if (BuildConfig.MERIDIAN_BETA) "Beta" else "Chính thức"
+      val version = fragment.getString(
+        R.string.summary_pref_check_for_updates_version,
+        BuildConfig.MERIDIAN_VERSION,
+        BuildConfig.COMMIT_COUNT,
+      )
+      val summary = "$channel, $version"
+      preference.summary = summary
+      val appContext = preference.context.applicationContext
+      parallelCheckExecutor.execute {
+        val hash = UpdateChecker.installedApkSha256(appContext)?.take(8)
+        val status = runCatching {
+          UpdateVerification.verify(appContext)
+          UpdateVerification.status(appContext)
+        }.getOrDefault("")
+        mainHandler.post {
+          if (fragment.isAdded) {
+            preference.summary = listOfNotNull(summary, hash?.let { "Mã $it" }, status.ifEmpty { null })
+              .joinToString(". ")
+          }
+        }
+      }
       preference.setOnPreferenceClickListener {
         fragment.activity?.let { checkManually(it) }
         true
@@ -329,22 +354,23 @@ object Updater {
       R.bool.pref_auto_update_check_default,
     )
 
-  /** Returns true if development builds are offered as well as stable releases. */
   @JvmStatic
   fun isDevBuildsEnabled(context: Context): Boolean =
     isVerifiedDeveloper(context) && isDevBuildsPrefRawEnabled(context)
 
   private val RECENT_CHECK_CACHE_TTL_MS = TimeUnit.SECONDS.toMillis(15)
   private val checkStateLock = Any()
+  private var inFlightBeta = false
   private var inFlightCheck: java.util.concurrent.Future<AvailableUpdates>? = null
   @Volatile private var lastCheckResult: AvailableUpdates? = null
   @Volatile private var lastCheckResultAtMs: Long = 0L
 
   private fun getOrRunCheckAll(context: Context, allowRecentCache: Boolean): AvailableUpdates {
     val now = android.os.SystemClock.elapsedRealtime()
-    if (allowRecentCache) {
+    val beta = isDevBuildsEnabled(context)
+    if (allowRecentCache && !beta) {
       val cached = lastCheckResult
-      if (cached != null && now - lastCheckResultAtMs in 0..RECENT_CHECK_CACHE_TTL_MS) {
+      if (cached != null && !cached.betaChannel && now - lastCheckResultAtMs in 0..RECENT_CHECK_CACHE_TTL_MS) {
         LogUtils.i(TAG, "Reusing recent update check result (%dms old)", now - lastCheckResultAtMs)
         return cached
       }
@@ -353,7 +379,7 @@ object Updater {
     val isOwner: Boolean
     synchronized(checkStateLock) {
       val existing = inFlightCheck
-      if (existing != null && !existing.isDone) {
+      if (existing != null && !existing.isDone && inFlightBeta == beta) {
         future = existing
         isOwner = false
       } else {
@@ -364,6 +390,7 @@ object Updater {
             lastCheckResultAtMs = android.os.SystemClock.elapsedRealtime()
             result
           }
+        inFlightBeta = beta
         inFlightCheck = created
         future = created
         isOwner = true
@@ -373,7 +400,9 @@ object Updater {
       LogUtils.i(TAG, "Joining in-flight update check")
     }
     return try {
-      future.get()
+      val result = future.get()
+      if (result.betaChannel != isDevBuildsEnabled(context)) throw IOException("Kênh cập nhật đã thay đổi.")
+      result
     } catch (e: java.util.concurrent.ExecutionException) {
       val cause = e.cause
       if (cause is Exception) throw cause else throw IOException("Update check failed", cause)
@@ -414,6 +443,7 @@ object Updater {
       r to (android.os.SystemClock.elapsedRealtime() - s)
     }
     val appStart = android.os.SystemClock.elapsedRealtime()
+    val betaChannel = isDevBuildsEnabled(context)
     val appResult = runCatching { UpdateChecker.check(context) }
     val appMs = android.os.SystemClock.elapsedRealtime() - appStart
     val (storeResult, storeMs) =
@@ -439,6 +469,7 @@ object Updater {
       appUpdate = appResult.getOrNull(),
       storeUpdates = storeResult.getOrDefault(emptyList()),
       storeAccessDenied = storeAccessDenied,
+      betaChannel = betaChannel,
     )
   }
 
@@ -472,6 +503,7 @@ object Updater {
         lastSignature == null &&
           available.storeUpdates.isEmpty() &&
           available.appUpdate != null &&
+          VpsDistribution.selectedHash(available.appUpdate.downloadUrl) == null &&
           available.appUpdate.build <= prefs.getInt(PREF_LAST_NOTIFIED_BUILD, 0)
       if (signature != lastSignature && !appAlreadyNotifiedOnly) {
         // A notification that Android won't show doesn't count, so the updates are still announced
@@ -540,11 +572,17 @@ object Updater {
     }
   }
 
+  private fun releaseLabel(update: UpdateInfo): String {
+    val channel = if (VpsDistribution.isBetaApkUrl(update.downloadUrl)) "Beta" else "Chính thức"
+    val hash = VpsDistribution.selectedHash(update.downloadUrl)
+    return if (hash == null) channel else "$channel, mã ${hash.take(8)}"
+  }
+
   private fun notificationText(context: Context, update: UpdateInfo): String =
     if (update.move) {
       context.getString(R.string.update_move_notification_text)
     } else {
-      context.getString(R.string.update_notification_text, update.build)
+      context.getString(R.string.update_notification_text, update.build) + ". " + releaseLabel(update)
     }
 
   private fun describe(context: Context, update: UpdateInfo): String =
@@ -558,7 +596,7 @@ object Updater {
       message = activity.getString(R.string.update_move_dialog_message)
     } else {
       title = activity.getString(R.string.update_dialog_title, update.build)
-      message = activity.getString(R.string.update_dialog_summary, update.build)
+      message = activity.getString(R.string.update_dialog_summary, update.build) + ". " + releaseLabel(update)
     }
     val saveDownload = SwitchCompat(activity).apply {
       setText(R.string.update_save_downloads)
@@ -695,7 +733,7 @@ object Updater {
       val mainIndex = storeItems.size
       val mainCb =
         CheckBox(activity).apply {
-          text = activity.getString(R.string.update_item_main_app, appUpdate.build)
+          text = activity.getString(R.string.update_item_main_app, appUpdate.build) + ". " + releaseLabel(appUpdate)
           isChecked = true
           minHeight = minRowHeight
           setOnCheckedChangeListener { _, isChecked -> checked[mainIndex] = isChecked }
@@ -903,7 +941,7 @@ object Updater {
             }
           var keepApk = false
           try {
-            keepApk = installApk(appContext, apk, saveDownload) {
+            keepApk = installApk(appContext, apk, saveDownload, appUpdate.downloadUrl) {
               PendingPluginUpdates.remember(appContext, deferred.map { it.release })
             }
             succeeded++
@@ -932,6 +970,10 @@ object Updater {
                   .show()
             }
           }
+        }
+      } catch (e: ChangedUpdateException) {
+        mainHandler.post {
+          Toast.makeText(appContext, "Bản cập nhật đã thay đổi. Hãy kiểm tra lại.", Toast.LENGTH_LONG).show()
         }
       } catch (e: WrongPackageException) {
         LogUtils.e(TAG, "Refused the update: %s", e.message)
@@ -1003,11 +1045,15 @@ object Updater {
           }
         var keepApk = false
         try {
-          keepApk = installApk(appContext, apk, saveDownload)
+          keepApk = installApk(appContext, apk, saveDownload, downloadUrl)
         } finally {
           if (!keepApk) {
             apk.delete()
           }
+        }
+      } catch (e: ChangedUpdateException) {
+        mainHandler.post {
+          Toast.makeText(appContext, "Bản cập nhật đã thay đổi. Hãy kiểm tra lại.", Toast.LENGTH_LONG).show()
         }
       } catch (e: WrongPackageException) {
         LogUtils.e(TAG, "Refused the update: %s", e.message)
@@ -1031,14 +1077,17 @@ object Updater {
     if (!UpdateChecker.isDataAsset(url)) throw java.io.IOException("Nguồn cập nhật không hợp lệ.")
     val directory = File(context.cacheDir, "update")
     directory.mkdirs()
-    val file = File(directory, APK_FILE_NAME)
+    val isBeta = VpsDistribution.isBetaApkUrl(url)
+    val version = VpsDistribution.selectedVersion(url) ?: throw IOException("Phiên bản cập nhật không hợp lệ.")
+    val hash = VpsDistribution.selectedHash(url) ?: throw ChangedUpdateException()
+    if (isBeta != isDevBuildsEnabled(context)) throw ChangedUpdateException()
+    val file = File(directory, UpdateDownloads.apkName(isBeta, version, hash))
     val fast = if (FormFactorUtils.isAndroidWear()) FastNetwork.request(context) else null
     try {
-      val isBeta = VpsDistribution.isBetaApkUrl(url)
-      val version = VpsDistribution.selectedVersion(url) ?: throw IOException("Phiên bản cập nhật không hợp lệ.")
       val manifest = if (isBeta) VpsDistribution.betaUpdate(context, fast?.network) else VpsDistribution.update(fast?.network)
-      if (manifest.getInt("version") != version) throw IOException("Bản cập nhật đã thay đổi. Hãy kiểm tra lại.")
+      if (manifest.getInt("version") != version) throw ChangedUpdateException()
       val expected = VpsDistribution.artifact(manifest, if (isBeta) "meridian-beta.apk" else "meridian.apk")
+      if (expected.sha256 != hash) throw ChangedUpdateException()
       val connection = if (isBeta) {
         VpsDistribution.authorizedFileConnection(context, VpsDistribution.fileUrl(expected.name), fast?.network)
       } else {
@@ -1081,6 +1130,8 @@ object Updater {
       val archive = readArchive(context, file) ?: throw IOException("APK không hợp lệ.")
       if (archive.versionCode != version) throw IOException("Phiên bản APK không khớp.")
       if (!isSignedByMeridian(archive)) throw WrongPackageException("Chữ ký APK không hợp lệ.")
+      directory.listFiles()?.filter { it != file && it.name.startsWith("meridian") && it.extension == "apk" }
+        ?.forEach { it.delete() }
     } catch (e: Exception) {
       file.delete()
       throw e
@@ -1151,8 +1202,10 @@ object Updater {
 
   private class WrongPackageException(message: String) : Exception(message)
 
+  private class ChangedUpdateException : IOException()
+
   private fun installApk(
-    context: Context, apk: File, saveDownload: Boolean, beforeInstall: () -> Unit = {},
+    context: Context, apk: File, saveDownload: Boolean, selection: String, beforeInstall: () -> Unit = {},
   ): Boolean {
     val info = readArchive(context, apk)
     val apkPackage = info?.packageName
@@ -1172,6 +1225,7 @@ object Updater {
       }
       AppIdMove.InstallKind.UPDATE -> {}
     }
+    if (VpsDistribution.isBetaApkUrl(selection) != isDevBuildsEnabled(context)) throw ChangedUpdateException()
     beforeInstall()
     if (UpdateDownloads.saveIfRequested(context, apk, saveDownload) != null) {
       mainHandler.post { toast(context, R.string.update_saved_downloads, Toast.LENGTH_LONG) }
@@ -1180,6 +1234,7 @@ object Updater {
     // shell so that it keeps recording Google Play as the installer. If that fails, fall back to
     // the normal install.
     if (kind == AppIdMove.InstallKind.UPDATE) {
+      UpdateVerification.remember(context, requireNotNull(info).versionCode, requireNotNull(VpsDistribution.selectedHash(selection)))
       UpdateProcessManager.prepareForSelfUpdate(context)
     }
     // For same-package self-updates, hand the APK directly to the system package installer via

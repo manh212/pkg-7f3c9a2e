@@ -61,6 +61,7 @@ android {
         }
         buildConfigField("String", "SANDFLY_RECOVERY_PUBLIC_KEY_ENC", '"' + encodeKey(recoveryPublicKey, 149) + '"')
         buildConfigField("String", "COMMIT_HASH", '""')
+        buildConfigField("boolean", "MERIDIAN_BETA", String.valueOf(providers.environmentVariable("GITHUB_REF").getOrElse("") == "refs/heads/beta" || project.findProperty("meridian.fastBeta")?.toString()?.toBoolean() == true))
         buildConfigField("int", "COMMIT_COUNT", String.valueOf(rootProject.gitCommitCount))
         buildConfigField("String", "MERIDIAN_VERSION", '"' + rootProject.meridianVersionName + '"')
     }
