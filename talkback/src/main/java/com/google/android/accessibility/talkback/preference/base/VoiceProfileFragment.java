@@ -43,6 +43,7 @@ import com.google.android.accessibility.utils.SharedPreferencesUtils;
 import com.google.android.accessibility.utils.output.FailoverTextToSpeech;
 import com.google.android.accessibility.utils.output.InternalAiTts;
 import com.google.android.accessibility.utils.output.InternalDongLaoTts;
+import com.google.android.accessibility.talkback.aitts.DongLaoAudioSrPack;
 import com.google.android.accessibility.talkback.aitts.DongLaoTeacherPack;
 import com.google.android.accessibility.utils.output.SpeechCompressor;
 import com.google.android.accessibility.utils.output.SpeechEqualizer;
@@ -94,6 +95,12 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
   private @Nullable Preference cloneVoicePref;
   private @Nullable ListPreference enginePrefRef;
   private @Nullable ListPreference aiQualityPref;
+  private @Nullable ListPreference dongLaoQualityPref;
+  private final DongLaoAudioSrPack.DownloadListener dongLaoSrListener =
+      (downloading, percent, installed) -> {
+        if (!isAdded()) return;
+        updateDongLaoQualitySummary();
+      };
   private String activeEngineForVoices = "";
   private final InternalAiTts.DownloadListener aiDownloadListener =
       (statusText, percent, ready, failed) -> {
@@ -252,6 +259,85 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
           return false;
         });
 
+    dongLaoQualityPref = addList(
+        context,
+        screen,
+        isDefault()
+            ? InternalDongLaoTts.PREF_QUALITY
+            : VoiceProfiles.key(id, InternalDongLaoTts.PROFILE_FIELD_QUALITY),
+        R.string.ai_tts_quality_title);
+    dongLaoQualityPref.setPersistent(false);
+    dongLaoQualityPref.setEntries(new CharSequence[] {
+        getString(R.string.ai_tts_quality_low),
+        getString(R.string.ai_tts_quality_high)
+    });
+    dongLaoQualityPref.setEntryValues(new CharSequence[] {
+        String.valueOf(InternalDongLaoTts.QUALITY_LOW),
+        String.valueOf(InternalDongLaoTts.QUALITY_HIGH)
+    });
+    dongLaoQualityPref.setValue(
+        String.valueOf(InternalDongLaoTts.getProfileQuality(prefs, isDefault() ? null : id)));
+    dongLaoQualityPref.setSummary("%s");
+    dongLaoQualityPref.setVisible(false);
+    dongLaoQualityPref.setOnPreferenceChangeListener(
+        (preference, newValue) -> {
+          try {
+            int q = Integer.parseInt(String.valueOf(newValue));
+            String profileKey = isDefault() ? null : id;
+            if (q == InternalDongLaoTts.QUALITY_HIGH
+                && !DongLaoAudioSrPack.isInstalled(requireContext())) {
+              if (DongLaoAudioSrPack.isDownloading()) {
+                android.widget.Toast.makeText(
+                    requireContext(),
+                    "Đang tải mô hình nâng chất lượng 48 kHz...",
+                    android.widget.Toast.LENGTH_SHORT).show();
+                updateDongLaoQualitySummary();
+                return false;
+              }
+              com.google.android.accessibility.talkback.licensing.OnDemandAssetPrompt.confirmAction(
+                  requireActivity(),
+                  "nâng chất lượng giọng DongLao-TTS lên 48 kHz",
+                  DongLaoAudioSrPack.APPROX_SIZE_MB,
+                  () -> {
+                    Context app = requireContext().getApplicationContext();
+                    android.widget.Toast.makeText(
+                        requireContext(),
+                        "Đang tải mô hình 48 kHz...",
+                        android.widget.Toast.LENGTH_SHORT).show();
+                    DongLaoAudioSrPack.downloadAsync(app, ok -> {
+                      if (Boolean.TRUE.equals(ok)) {
+                        InternalDongLaoTts.setProfileQuality(
+                            prefs, profileKey, InternalDongLaoTts.QUALITY_HIGH);
+                        if (isAdded()) {
+                          if (dongLaoQualityPref != null) {
+                            dongLaoQualityPref.setValue(
+                                String.valueOf(InternalDongLaoTts.QUALITY_HIGH));
+                          }
+                          updateDongLaoQualitySummary();
+                          android.widget.Toast.makeText(
+                              requireContext(),
+                              "Đã tải xong mô hình 48 kHz.",
+                              android.widget.Toast.LENGTH_LONG).show();
+                        }
+                      } else if (isAdded()) {
+                        updateDongLaoQualitySummary();
+                        android.widget.Toast.makeText(
+                            requireContext(),
+                            "Không tải được mô hình 48 kHz. Hãy kiểm tra kết nối và thử lại.",
+                            android.widget.Toast.LENGTH_LONG).show();
+                      }
+                    });
+                    updateDongLaoQualitySummary();
+                  });
+              return false;
+            }
+            InternalDongLaoTts.setProfileQuality(prefs, profileKey, q);
+            dongLaoQualityPref.setValue(String.valueOf(InternalDongLaoTts.clampQuality(q)));
+            updateDongLaoQualitySummary();
+          } catch (NumberFormatException ignored) {}
+          return false;
+        });
+
     cloneVoicePref = new AccessibilitySuitePreference(context);
     cloneVoicePref.setKey("ai_voice_clone_action");
     cloneVoicePref.setTitle(R.string.ai_tts_clone_title);
@@ -375,6 +461,7 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
     updateSeekBars();
     updateEqualizerSummary();
     InternalAiTts.addDownloadListener(requireContext(), aiDownloadListener);
+    DongLaoAudioSrPack.addListener(dongLaoSrListener);
     Context appContext = requireContext().getApplicationContext();
     if (!com.google.android.accessibility.talkback.licensing.AccountSession.currentUsername(appContext).isEmpty()) {
       com.google.android.accessibility.talkback.actor.gemini.VpsAiProxy.runAsync(() -> {
@@ -433,6 +520,22 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
     }
   }
 
+  private void updateDongLaoQualitySummary() {
+    if (dongLaoQualityPref == null || !isAdded()) return;
+    if (DongLaoAudioSrPack.isDownloading()) {
+      int pct = DongLaoAudioSrPack.downloadProgressPercent();
+      dongLaoQualityPref.setSummary("Đang tải mô hình 48 kHz (" + pct + "%%)...");
+      return;
+    }
+    int q = InternalDongLaoTts.getProfileQuality(prefs, isDefault() ? null : id);
+    if (q == InternalDongLaoTts.QUALITY_HIGH && !DongLaoAudioSrPack.isInstalled(requireContext())) {
+      q = InternalDongLaoTts.QUALITY_LOW;
+      InternalDongLaoTts.setProfileQuality(prefs, isDefault() ? null : id, q);
+    }
+    dongLaoQualityPref.setValue(String.valueOf(q));
+    dongLaoQualityPref.setSummary("%s");
+  }
+
   private void updateAiEngineProgressSummary(@Nullable String statusText, boolean ready) {
     if (enginePrefRef == null) return;
     if (InternalDongLaoTts.isEngine(activeEngineForVoices)) {
@@ -460,6 +563,7 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
   @Override
   public void onPause() {
     InternalAiTts.removeDownloadListener(aiDownloadListener);
+    DongLaoAudioSrPack.removeListener(dongLaoSrListener);
     super.onPause();
     prefs.unregisterOnSharedPreferenceChangeListener(prefsListener);
   }
@@ -827,11 +931,19 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
     shutDownTts();
     activeEngineForVoices = (engine == null) ? "" : engine;
     boolean isAi = InternalAiTts.isAiEngine(activeEngineForVoices);
+    boolean isDongLao = InternalDongLaoTts.isEngine(activeEngineForVoices)
+        && InternalDongLaoTts.allowed(requireContext());
     if (aiQualityPref != null) {
       aiQualityPref.setVisible(isAi);
       if (isAi) {
         aiQualityPref.setValue(
             String.valueOf(InternalAiTts.getProfileQuality(prefs, isDefault() ? null : id)));
+      }
+    }
+    if (dongLaoQualityPref != null) {
+      dongLaoQualityPref.setVisible(isDongLao);
+      if (isDongLao) {
+        updateDongLaoQualitySummary();
       }
     }
     if (cloneVoicePref != null) {

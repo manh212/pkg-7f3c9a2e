@@ -57,6 +57,7 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
   private volatile Job current;
   private DongLaoTeacherRuntime runtime;
   private String runtimeSha256;
+  private DongLaoAudioSr audioSr;
   private final DongLaoAudioCache audioCache = new DongLaoAudioCache();
   private final Object trackLock = new Object();
   private AudioTrack pooledTrack;
@@ -81,6 +82,10 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
           if (runtime != null) {
             runtime.close();
             runtime = null;
+          }
+          if (audioSr != null) {
+            audioSr.close();
+            audioSr = null;
           }
         }
       });
@@ -115,17 +120,35 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
     return outputError || (failure && !interrupted);
   }
 
-  private AudioTrack acquireTrack(Context context, int stream) throws IOException {
+  private boolean shouldUseAudioSr(Context context) {
+    return InternalDongLaoTts.getActiveQuality(context) == InternalDongLaoTts.QUALITY_HIGH
+        && DongLaoAudioSrPack.isInstalled(context);
+  }
+
+  private DongLaoAudioSr loadAudioSr(Context context) {
+    if (audioSr != null) return audioSr;
+    synchronized (DongLaoAudioSrPack.INSTANCE) {
+      if (audioSr != null) return audioSr;
+      int processors = Math.max(1, Math.min(8, Runtime.getRuntime().availableProcessors()));
+      audioSr = new DongLaoAudioSr(DongLaoAudioSrPack.modelFile(context), processors);
+      return audioSr;
+    }
+  }
+
+  private AudioTrack acquireTrack(Context context, int stream, boolean require48k) throws IOException {
     synchronized (trackLock) {
+      AudioManager manager = context.getSystemService(AudioManager.class);
+      int outputRate = useSourceRate ? RATE
+          : (require48k ? DongLaoPcmOutput.DOUBLE_RATE
+              : (manager == null ? RATE
+                  : preferredRate(manager.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE))));
       if (pooledTrack != null && pooledStream == stream
-          && pooledTrack.getState() == AudioTrack.STATE_INITIALIZED) {
+          && pooledTrack.getState() == AudioTrack.STATE_INITIALIZED
+          && pooledTrack.getSampleRate() == outputRate) {
         stats.track(pooledTrack.getSampleRate(), pooledTrack.getPerformanceMode(), true);
         return pooledTrack;
       }
       releasePooledTrackLocked();
-      AudioManager manager = context.getSystemService(AudioManager.class);
-      int outputRate = useSourceRate || manager == null ? RATE
-          : preferredRate(manager.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE));
       try {
         pooledTrack = openTrack(stream, outputRate);
       } catch (RuntimeException | IOException e) {
@@ -653,9 +676,10 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
       }
     }
 
-    private boolean playChunk(DongLaoTeacherRuntime model, AudioTrack a, String chunk) throws Exception {
+    private boolean playChunk(DongLaoTeacherRuntime model, AudioTrack a, String chunk, boolean wantAudioSr) throws Exception {
       if (!active() || !allowed(context)) return false;
       final int outputRate = a.getSampleRate();
+      final boolean useAudioSr = wantAudioSr && outputRate == DongLaoPcmOutput.DOUBLE_RATE;
       final DongLaoPcmOutput output = DongLaoPcmOutput.forSpeech(outputRate);
       short[] predicted = announced ? null : takePrediction(voice, chunk);
       final short[] cached = predicted != null ? predicted : audioCache.get(voice, chunk);
@@ -681,18 +705,9 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
         resetParams = rate != 1f || pitch != 1f;
       }
       final VoiceTempo tempo = processor;
-      BiConsumer<short[], Boolean> writeSamples = (source, last) -> {
-        if (!last && source.length == 0) return;
-        if (!last && firstBlockAt[0] != -2) {
-          long now = SystemClock.elapsedRealtime();
-          if (firstBlockAt[0] == -1) firstBlockAt[0] = now;
-          else {
-            firstGap[0] = (int) (now - firstBlockAt[0]);
-            firstBlockAt[0] = -2;
-          }
-        }
-        signal.afterTempo.add(source, 0, source.length);
-        short[] samples = output.process(source, last);
+      final ArrayList<short[]> srChunks = useAudioSr ? new ArrayList<>() : null;
+      final int[] srSamples = {0};
+      java.util.function.Consumer<short[]> writeTrackPcm = samples -> {
         if (samples.length == 0) return;
         if (!active() || !allowed(context)) throw new IllegalStateException("Speech interrupted");
         endWait();
@@ -744,6 +759,47 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
           }
         }
         if (active()) beginWait();
+      };
+      BiConsumer<short[], Boolean> writeSamples = (source, last) -> {
+        if (!last && source.length == 0) return;
+        if (!last && firstBlockAt[0] != -2) {
+          long now = SystemClock.elapsedRealtime();
+          if (firstBlockAt[0] == -1) firstBlockAt[0] = now;
+          else {
+            firstGap[0] = (int) (now - firstBlockAt[0]);
+            firstBlockAt[0] = -2;
+          }
+        }
+        signal.afterTempo.add(source, 0, source.length);
+        if (useAudioSr) {
+          if (source.length > 0) {
+            srChunks.add(source);
+            srSamples[0] += source.length;
+          }
+          if (last && srSamples[0] > 0 && active() && allowed(context)) {
+            short[] pcm24k = new short[srSamples[0]];
+            int pos = 0;
+            for (short[] part : srChunks) {
+              System.arraycopy(part, 0, pcm24k, pos, part.length);
+              pos += part.length;
+            }
+            srChunks.clear();
+            short[] enhanced;
+            try {
+              enhanced = loadAudioSr(context).enhance24kTo48k(pcm24k, !announced);
+            } catch (Exception | LinkageError | OutOfMemoryError e) {
+              Log.w(TAG, "AudioSR failed, falling back to 24k output: " + e.getClass().getSimpleName());
+              if (audioSr != null) {
+                audioSr.close();
+                audioSr = null;
+              }
+              enhanced = output.process(pcm24k, true);
+            }
+            writeTrackPcm.accept(enhanced);
+          }
+          return;
+        }
+        writeTrackPcm.accept(output.process(source, last));
       };
       try {
         if (cached != null) {
@@ -829,7 +885,8 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
       try {
         DongLaoTeacherRuntime model = loadRuntime(context, voice);
         if (!active()) return;
-        activeTrack = acquireTrack(context, stream);
+        boolean wantAudioSr = shouldUseAudioSr(context);
+        activeTrack = acquireTrack(context, stream, wantAudioSr);
         underrunsBefore = activeTrack.getUnderrunCount();
         cursor = new DongLaoPlaybackCursor(activeTrack.getPlaybackHeadPosition());
         track = activeTrack;
@@ -837,7 +894,7 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
           if (!active() || !allowed(context)) return;
           if (!chunk.trim().isEmpty()) {
             if (!waitingForAudio) beginWait();
-            if (!playChunk(model, activeTrack, chunk)) return;
+            if (!playChunk(model, activeTrack, chunk, wantAudioSr)) return;
           } else if (!waitUntilPlayed(activeTrack, cursor.append(0, chunk.length()))) {
             return;
           }
