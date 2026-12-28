@@ -108,7 +108,7 @@ object AiTtsEngine : InternalAiTts.Provider {
   private val synthWorker = ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, synthTasks,
     java.util.concurrent.ThreadFactory { work ->
       Thread({
-        runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_MORE_FAVORABLE) }
+        runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO) }
         work.run()
       }, "ai-tts-synth").apply { isDaemon = true }
     })

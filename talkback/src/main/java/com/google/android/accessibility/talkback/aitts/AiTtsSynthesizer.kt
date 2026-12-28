@@ -153,7 +153,14 @@ class AiTtsSynthesizer(private val context: Context) {
   private fun obtainRuntime(model: LocalTtsModel, trace: AiVoiceTrace?, failure: String? = null): TurboLocalTtsBridge.RuntimeHandle {
     val current = activeRuntime
     val reason = failure ?: cpuOnly[model.id]?.takeIf { it.first == model.revision }?.second
-    if (failure == null && current != null && current.modelId == model.id && current.revision == model.revision) {
+    val wantHybrid = model.id == TurboLocalTtsBridge.MODEL_MEDIUM_ID &&
+      com.google.android.accessibility.utils.output.InternalAiTts.isMediumFastEnabled(context)
+    val backendMatches = current != null && (
+      reason != null ||
+        (wantHybrid && current.profile.backend == LocalTtsRuntimeBackend.HYBRID_CPU_XNNPACK) ||
+        (!wantHybrid && current.profile.backend != LocalTtsRuntimeBackend.HYBRID_CPU_XNNPACK)
+      )
+    if (failure == null && current != null && current.modelId == model.id && current.revision == model.revision && backendMatches) {
       trace?.mark("runtime_reuse", "${describe(current)} fallback=${reason ?: "none"}")
       return current
     }
@@ -161,7 +168,9 @@ class AiTtsSynthesizer(private val context: Context) {
     if (current != null) trace?.mark("runtime_release", describe(current))
     releaseRuntime()
     try {
-      val created = LocalTtsRuntimeProfiles.openVoice(
+      val opener: (LocalTtsModel, String?, () -> Boolean, (LocalTtsRuntimeProfile, String?) -> TurboLocalTtsBridge.RuntimeHandle) -> TurboLocalTtsBridge.RuntimeHandle =
+        if (wantHybrid) LocalTtsRuntimeProfiles::openHybridVoice else LocalTtsRuntimeProfiles::openVoice
+      val created = opener(
         model, reason, { OrtProvider.XNNPACK in OrtEnvironment.getAvailableProviders() },
       ) { profile, why ->
         if (why != null) {
@@ -303,7 +312,7 @@ class AiTtsSynthesizer(private val context: Context) {
           render(stream)
         } catch (error: OrtException) {
           if (!isActive()) return null
-          if (runtime.profile.backend != LocalTtsRuntimeBackend.XNNPACK) throw error
+          if (runtime.profile.backend != LocalTtsRuntimeBackend.XNNPACK && runtime.profile.backend != LocalTtsRuntimeBackend.HYBRID_CPU_XNNPACK) throw error
           runtime = obtainRuntime(model, trace, "inference_${error.code}")
           render(null)
         }

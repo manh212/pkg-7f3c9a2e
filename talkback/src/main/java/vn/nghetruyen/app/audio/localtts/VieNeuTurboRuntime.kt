@@ -684,7 +684,7 @@ internal class FrameWindow(
 
 internal object CodecWindowPlanner {
     const val SAMPLES_PER_FRAME = 3840
-    const val MAX_SINGLE_FRAMES = 26
+    const val MAX_SINGLE_FRAMES = 44
     const val STEP_FRAMES = 16
     const val LEFT_CONTEXT_FRAMES = 6
     const val RIGHT_CONTEXT_FRAMES = 2

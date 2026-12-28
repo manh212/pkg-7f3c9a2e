@@ -104,6 +104,31 @@ internal object LocalTtsRuntimeProfiles {
     fun cpuFallback(model: LocalTtsModel): LocalTtsRuntimeProfile =
         voiceProfile(model, LocalTtsRuntimeBackend.CPU)
 
+    fun hybrid(model: LocalTtsModel): LocalTtsRuntimeProfile =
+        voiceProfile(model, LocalTtsRuntimeBackend.HYBRID_CPU_XNNPACK)
+
+    internal fun <T> openHybridVoice(
+        model: LocalTtsModel,
+        cpuReason: String?,
+        hasXnnpack: () -> Boolean,
+        open: (LocalTtsRuntimeProfile, String?) -> T,
+    ): T {
+        val reason = when {
+            cpuReason != null -> cpuReason
+            !hasXnnpack() -> "provider_unavailable"
+            else -> try {
+                return open(hybrid(model), null)
+            } catch (error: XnnpackSetupFailure) {
+                val cause = error.cause
+                val code = if (cause is ai.onnxruntime.OrtException) cause.code.name else cause?.javaClass?.simpleName
+                "init_${error.stage}_$code"
+            } catch (error: ai.onnxruntime.OrtException) {
+                "init_${error.code}"
+            }
+        }
+        return open(voiceProfile(model, LocalTtsRuntimeBackend.CPU_R2_STAGED), reason)
+    }
+
     internal fun <T> openVoice(
         model: LocalTtsModel,
         cpuReason: String?,
