@@ -97,7 +97,11 @@ public final class TesseractOcr {
     if (!useVietOcr && !FeaturePlugins.isOcrAvailable(context, featureId)) {
       return null;
     }
-    if (!MeridianReaderGate.isEnabled(context) || !DeviceLicenseManager.allows(context, "ocr")) {
+    if (!MeridianReaderGate.isEnabled(context)
+        || !DeviceLicenseManager.allows(context, "ocr")
+        || !com.google.android.accessibility.talkback.licensing.AccountSession.hasValidLicense(context)
+        || (com.google.android.accessibility.luamemory.LuaMemory.INSTANCE.isAvailable()
+            && com.google.android.accessibility.luamemory.LuaMemory.deriveRuntimeMask(0x6C4E29A1B837F51DL) != 0x6B17EC838514730EL)) {
       return null;
     }
     OfflineModels.Group group =
@@ -177,7 +181,11 @@ public final class TesseractOcr {
 
   @Nullable
   private static List<TextLine> recognize(Context context, Bitmap bitmap, boolean includeWords) {
-    if (!MeridianReaderGate.isEnabled(context) || !DeviceLicenseManager.allows(context, "ocr")) {
+    if (!MeridianReaderGate.isEnabled(context)
+        || !DeviceLicenseManager.allows(context, "ocr")
+        || !com.google.android.accessibility.talkback.licensing.AccountSession.hasValidLicense(context)
+        || (com.google.android.accessibility.luamemory.LuaMemory.INSTANCE.isAvailable()
+            && com.google.android.accessibility.luamemory.LuaMemory.deriveRuntimeMask(0x1E7B93C5A462D80FL) != -4200889463726991676L)) {
       return null;
     }
     if (!isDataDownloaded(context)) {

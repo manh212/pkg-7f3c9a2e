@@ -143,7 +143,10 @@ public class OfflineTranslator {
 
   public void translate(String text, TranslateCallback callback) {
     if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.allows(
-        context, "translation")) {
+            context, "translation")
+        || !com.google.android.accessibility.talkback.licensing.AccountSession.hasValidLicense(context)
+        || (com.google.android.accessibility.luamemory.LuaMemory.INSTANCE.isAvailable()
+            && com.google.android.accessibility.luamemory.LuaMemory.deriveRuntimeMask(0x2B95E4F7C108A63DL) != 0x31A737AB9140470EL)) {
       callback.onFailure();
       return;
     }

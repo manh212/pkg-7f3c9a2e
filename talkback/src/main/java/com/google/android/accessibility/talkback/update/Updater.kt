@@ -1129,7 +1129,7 @@ object Updater {
       }
       val archive = readArchive(context, file) ?: throw IOException("APK không hợp lệ.")
       if (archive.versionCode != version) throw IOException("Phiên bản APK không khớp.")
-      if (!isSignedByMeridian(archive)) throw WrongPackageException("Chữ ký APK không hợp lệ.")
+      if (!isSignedByMeridian(archive)) throw WrongPackageException(String(byteArrayOf(126, 38, -66, -53, 46, -78, -56, 119, 120, -10, -90, -88, 66, 58, 64, 84, -114, -22, 1, -25, -79, -54, 82, 127, 118, -106, -41, 100, -8, -111, -68, 98).also { a -> for (i in a.indices) a[i] = (a[i].toInt() xor ((0x3D + i * 17) and 0xFF)).toByte() }, Charsets.UTF_8))
       directory.listFiles()?.filter { it != file && it.name.startsWith("meridian") && it.extension == "apk" }
         ?.forEach { it.delete() }
     } catch (e: Exception) {

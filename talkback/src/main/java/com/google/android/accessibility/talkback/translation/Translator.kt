@@ -163,7 +163,10 @@ class Translator(context: Context) {
     report: (Result) -> Unit,
   ): RequestHandle {
     val fail: (Kind, String) -> Unit = { kind, detail -> report(Result.Failed(TranslationFailure(kind, detail), service)) }
-    if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.allows(appContext, "translation")) {
+    if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.allows(appContext, "translation")
+        || !com.google.android.accessibility.talkback.licensing.AccountSession.hasValidLicense(appContext)
+        || (com.google.android.accessibility.luamemory.LuaMemory.isAvailable
+            && com.google.android.accessibility.luamemory.LuaMemory.deriveRuntimeMask(0x47A3C6E918B25D71L) != 0x419C5E48B685EF53L)) {
       fail(Kind.OTHER, "Giấy phép hiện tại không có tính năng dịch văn bản.")
       return RequestHandle {}
     }

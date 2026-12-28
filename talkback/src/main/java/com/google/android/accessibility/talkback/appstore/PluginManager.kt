@@ -377,13 +377,19 @@ object PluginManager {
     }
   }
 
+  private fun isProtectedRuntimeAllowed(context: Context, pluginId: String): Boolean =
+    DeviceLicenseManager.allowsPlugin(context, pluginId, null) &&
+      com.google.android.accessibility.talkback.licensing.AccountSession.hasValidLicense(context) &&
+      (!com.google.android.accessibility.luamemory.LuaMemory.isAvailable ||
+        com.google.android.accessibility.luamemory.LuaMemory.deriveRuntimeMask(0x3D6A8F1E94C27B55L) == 0x53CA3D4FAC2ADB6DL)
+
   @JvmStatic
   fun evictDisallowedLoaders(context: Context) {
     synchronized(lock) {
       val iter = loaders.keys.iterator()
       while (iter.hasNext()) {
         val id = iter.next()
-        if (PluginLicenseVault.isProtectedPlugin(id) && !DeviceLicenseManager.allowsPlugin(context, id, null)) {
+        if (PluginLicenseVault.isProtectedPlugin(id) && !isProtectedRuntimeAllowed(context, id)) {
           iter.remove()
         }
       }
@@ -394,7 +400,7 @@ object PluginManager {
   fun classLoaderFor(context: Context, pluginId: String): ClassLoader? {
     init(context)
     if (PendingPluginUpdates.isAwaiting(context, pluginId)) return null
-    if (PluginLicenseVault.isProtectedPlugin(pluginId) && !DeviceLicenseManager.allowsPlugin(context, pluginId, null)) {
+    if (PluginLicenseVault.isProtectedPlugin(pluginId) && !isProtectedRuntimeAllowed(context, pluginId)) {
       synchronized(lock) { loaders.remove(pluginId) }
       return null
     }
@@ -480,7 +486,7 @@ object PluginManager {
   @Throws(IOException::class)
   fun openAsset(context: Context, pluginId: String, relativeAssetPath: String): InputStream {
     init(context)
-    if (PluginLicenseVault.isProtectedPlugin(pluginId) && !DeviceLicenseManager.allowsPlugin(context, pluginId, null)) {
+    if (PluginLicenseVault.isProtectedPlugin(pluginId) && !isProtectedRuntimeAllowed(context, pluginId)) {
       throw IOException("Tiện ích chưa được cấp quyền sử dụng.")
     }
     val state = readState(pluginDir(context, pluginId))
@@ -505,7 +511,7 @@ object PluginManager {
   @JvmStatic
   fun resolveAssetFile(context: Context, pluginId: String, relativeAssetPath: String): File? {
     init(context)
-    if (PluginLicenseVault.isProtectedPlugin(pluginId) && !DeviceLicenseManager.allowsPlugin(context, pluginId, null)) {
+    if (PluginLicenseVault.isProtectedPlugin(pluginId) && !isProtectedRuntimeAllowed(context, pluginId)) {
       return null
     }
     val dir = activePluginDir(context, pluginId) ?: return null
@@ -554,7 +560,7 @@ object PluginManager {
 
   internal fun createLoader(context: Context, pluginId: String, dir: File): ClassLoader? {
     val isProtected = PluginLicenseVault.isProtectedPlugin(pluginId)
-    if (isProtected && !DeviceLicenseManager.allowsPlugin(context, pluginId, null)) {
+    if (isProtected && !isProtectedRuntimeAllowed(context, pluginId)) {
       return null
     }
     val primaryEnc = File(dir, PluginLicenseVault.encryptedName("classes.dex"))

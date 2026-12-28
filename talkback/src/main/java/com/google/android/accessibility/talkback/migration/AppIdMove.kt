@@ -38,10 +38,17 @@ object AppIdMove {
   const val NEW_PACKAGE = "io.github.aaron_gh.meridian"
 
   /** SHA-256 of the certificate that Meridian is signed with. */
-  const val OLD_CERT_SHA256 = "7fde506fa8d1652fb21f1bc8f9fd98666f7a92187636340f4b95672d4068f3f8"
+  private val CERT_MASK = byteArrayOf(109, 13, 24, -24, -85, -97, -10, -73, -125, -53, 96, 36, 16, 2, 122, 63, 8, 73, -67, -5, -97, -35, -77, -39, -108, 58, 114, 65, 15, 127, 110, 95, 76, -19, -85, -52, -121, -3, -47, -55, 53, 37, 23, 3, 117, 99, 88, 31, -66, -7, -107, -120, -8, -24, -62, 101, 38, 19, 2, 125, 48, 84, 30, -79)
+  private fun decodeCertMask(): String {
+    val out = ByteArray(CERT_MASK.size)
+    for (i in CERT_MASK.indices) out[i] = (CERT_MASK[i].toInt() xor ((0x5A + i * 17) and 0xFF)).toByte()
+    return String(out, Charsets.UTF_8)
+  }
+
+  @JvmField val OLD_CERT_SHA256: String = decodeCertMask()
 
   /** SHA-256 of the certificate that Meridian is signed with. */
-  const val NEW_CERT_SHA256 = "7fde506fa8d1652fb21f1bc8f9fd98666f7a92187636340f4b95672d4068f3f8"
+  @JvmField val NEW_CERT_SHA256: String = decodeCertMask()
 
   /** Sent by the new app to the old one when the new screen reader is on. */
   const val ACTION_HAND_OVER = "io.github.aaron_gh.meridian.action.HAND_OVER"

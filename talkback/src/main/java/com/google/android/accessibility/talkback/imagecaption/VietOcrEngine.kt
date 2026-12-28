@@ -232,6 +232,9 @@ internal class VietOcrEngine private constructor(context: Context) : AutoCloseab
 
     @JvmStatic fun recognize(context: Context, bitmap: Bitmap): List<TesseractOcr.TextLine>? {
       if (!DeviceLicenseManager.allows(context, "ocr") ||
+          !com.google.android.accessibility.talkback.licensing.AccountSession.hasValidLicense(context) ||
+          (com.google.android.accessibility.luamemory.LuaMemory.isAvailable &&
+              com.google.android.accessibility.luamemory.LuaMemory.deriveRuntimeMask(0x52D8F10A7C64E93BL) != 0x292A532483BDF85AL) ||
           !OfflineModels.isReady(context, OfflineModels.Group.CAMERA_VIETOCR)) return null
       synchronized(lock) {
         idle.removeCallbacks(release)

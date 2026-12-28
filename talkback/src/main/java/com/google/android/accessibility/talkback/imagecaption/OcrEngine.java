@@ -42,7 +42,11 @@ public final class OcrEngine {
   public static List<TesseractOcr.TextLine> recognize(
       Context context, Bitmap bitmap, boolean includeWords, String featureId) {
     OfflineModels.Group group = OfflineModels.ocrGroup(featureId);
-    if (!DeviceLicenseManager.allows(context, "ocr") || !OfflineModels.isReady(context, group)) {
+    if (!DeviceLicenseManager.allows(context, "ocr")
+        || !com.google.android.accessibility.talkback.licensing.AccountSession.hasValidLicense(context)
+        || (com.google.android.accessibility.luamemory.LuaMemory.INSTANCE.isAvailable()
+            && com.google.android.accessibility.luamemory.LuaMemory.deriveRuntimeMask(0x3A81C4D9E2057B63L) != 0x258F6DCA362E9411L)
+        || !OfflineModels.isReady(context, group)) {
       return null;
     }
     File detector = OcrModelDownload.detectorFile(context, group);

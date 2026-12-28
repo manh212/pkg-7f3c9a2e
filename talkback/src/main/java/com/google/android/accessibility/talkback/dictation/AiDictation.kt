@@ -157,6 +157,9 @@ class AiDictation(
   private fun startMode(node: AccessibilityNodeInfoCompat?, translating: Boolean): Boolean {
     if (phase == Phase.IDLE && !readerEnabled()) return false
     if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.allows(service, "dictation")
+      || !com.google.android.accessibility.talkback.licensing.AccountSession.hasValidLicense(service)
+      || (com.google.android.accessibility.luamemory.LuaMemory.isAvailable
+          && com.google.android.accessibility.luamemory.LuaMemory.deriveRuntimeMask(0x71E4A92C5F83B609L) != 0x1FCEFE3BB3A22456L)
       || (translating && !com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.allows(service, "translation"))) {
       speak("Giấy phép hiện tại không có tính năng này.")
       return false
@@ -255,7 +258,10 @@ class AiDictation(
     readyOnly: Boolean = false,
   ): Boolean {
     if (!readerEnabled() ||
-      !com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.allows(service, "dictation")
+      !com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.allows(service, "dictation") ||
+      !com.google.android.accessibility.talkback.licensing.AccountSession.hasValidLicense(service) ||
+      (com.google.android.accessibility.luamemory.LuaMemory.isAvailable &&
+          com.google.android.accessibility.luamemory.LuaMemory.deriveRuntimeMask(0x71E4A92C5F83B609L) != 0x1FCEFE3BB3A22456L)
     ) {
       callback(null)
       return false
