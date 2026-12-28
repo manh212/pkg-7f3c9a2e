@@ -128,6 +128,68 @@ internal object VieNeuNativeOps {
         }.getOrNull()
     }
 
+    fun createAcousticEngine(onnxPath: String): Long {
+        if (!isLoaded || onnxPath.isEmpty()) return 0L
+        return runCatching { nativeCreateAcousticEngine(onnxPath) }.getOrDefault(0L)
+    }
+
+    fun destroyAcousticEngine(handle: Long) {
+        if (handle != 0L && isLoaded) runCatching { nativeDestroyAcousticEngine(handle) }
+    }
+
+    fun generateFrame(
+        acousticHandle: Long,
+        headBankHandle: Long,
+        globalHidden: FloatArray,
+        speechStartEmb: FloatArray,
+        audioEmb: ByteBuffer?,
+        textEmb: ByteBuffer?,
+        speechEndId: Int,
+        audioVocab: Int,
+        codebooks: Int,
+        draws: DoubleArray,
+        historiesFlat: IntArray,
+        ringBufFlat: IntArray,
+        ringPos: IntArray,
+        ringSize: IntArray,
+        outCodes: IntArray,
+        penalty: Float = 1.2f,
+        temp: Float = 0.8f,
+        topK: Int = 25,
+        topP: Float = 0.95f,
+    ): Boolean? {
+        if (acousticHandle == 0L || headBankHandle == 0L || !isLoaded || audioEmb == null || !audioEmb.isDirect) return null
+        val safeText = if (textEmb != null && textEmb.isDirect) textEmb else null
+        val res = runCatching {
+            nativeGenerateFrame(
+                acousticHandle,
+                headBankHandle,
+                globalHidden,
+                speechStartEmb,
+                audioEmb,
+                safeText,
+                speechEndId,
+                audioVocab,
+                codebooks,
+                draws,
+                historiesFlat,
+                ringBufFlat,
+                ringPos,
+                ringSize,
+                penalty,
+                temp,
+                topK,
+                topP,
+                outCodes,
+            )
+        }.getOrDefault(-1)
+        return when (res) {
+            0 -> false
+            1 -> true
+            else -> null
+        }
+    }
+
     fun openGguf(path: String, maxThreads: Int = 4): Long {
         if (!isLoaded) return 0L
         return runCatching { nativeOpenGguf(path, maxThreads) }.getOrDefault(0L)
@@ -208,6 +270,29 @@ internal object VieNeuNativeOps {
         textEmb: ByteBuffer?,
         speechEndId: Int,
     ): Boolean
+    @JvmStatic private external fun nativeCreateAcousticEngine(onnxPath: String): Long
+    @JvmStatic private external fun nativeDestroyAcousticEngine(handle: Long)
+    @JvmStatic private external fun nativeGenerateFrame(
+        acousticHandle: Long,
+        headBankHandle: Long,
+        globalHidden: FloatArray,
+        speechStartEmb: FloatArray,
+        audioEmb: ByteBuffer,
+        textEmb: ByteBuffer?,
+        speechEndId: Int,
+        audioVocab: Int,
+        codebooks: Int,
+        draws: DoubleArray,
+        historiesFlat: IntArray,
+        ringBufFlat: IntArray,
+        ringPos: IntArray,
+        ringSize: IntArray,
+        penalty: Float,
+        temp: Float,
+        topK: Int,
+        topP: Float,
+        outCodes: IntArray,
+    ): Int
     @JvmStatic private external fun nativeOpenGguf(path: String, maxThreads: Int): Long
     @JvmStatic private external fun nativeCloseGguf(handle: Long)
     @JvmStatic private external fun nativeGgufSummary(handle: Long): String

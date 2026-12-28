@@ -1,4 +1,5 @@
 #include <jni.h>
+#include "vieneu_acoustic_engine.h"
 #include "vieneu_head_bank.h"
 #include "vieneu_sr_engine.h"
 #include <algorithm>
@@ -369,6 +370,140 @@ Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeIsSpeechEnd(
     const bool ended = bank->is_speech_end(slot, text_emb_fp32, speech_end_id);
     env->ReleaseFloatArrayElements(slot_arr, slot, JNI_ABORT);
     return ended ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jlong JNICALL
+Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeCreateAcousticEngine(
+    JNIEnv* env,
+    jclass,
+    jstring onnx_path_jstr
+) {
+    if (!onnx_path_jstr) return 0;
+    const char* raw = env->GetStringUTFChars(onnx_path_jstr, nullptr);
+    if (!raw) return 0;
+    std::string path(raw);
+    env->ReleaseStringUTFChars(onnx_path_jstr, raw);
+    auto* engine = new meridian_vieneu::NativeAcousticEngine(path);
+    if (!engine->valid()) {
+        delete engine;
+        return 0;
+    }
+    return reinterpret_cast<jlong>(engine);
+}
+
+JNIEXPORT void JNICALL
+Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeDestroyAcousticEngine(
+    JNIEnv*,
+    jclass,
+    jlong handle
+) {
+    if (handle != 0) {
+        delete reinterpret_cast<meridian_vieneu::NativeAcousticEngine*>(handle);
+    }
+}
+
+JNIEXPORT jint JNICALL
+Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeGenerateFrame(
+    JNIEnv* env,
+    jclass,
+    jlong acoustic_handle,
+    jlong head_bank_handle,
+    jfloatArray global_hidden_arr,
+    jfloatArray speech_start_arr,
+    jobject audio_emb_buf,
+    jobject text_emb_buf,
+    jint speech_end_id,
+    jint audio_vocab,
+    jint codebooks,
+    jdoubleArray draws_arr,
+    jintArray histories_flat_arr,
+    jintArray ring_buf_flat_arr,
+    jintArray ring_pos_arr,
+    jintArray ring_size_arr,
+    jfloat penalty,
+    jfloat temp,
+    jint top_k,
+    jfloat top_p,
+    jintArray out_codes_arr
+) {
+    if (acoustic_handle == 0 || head_bank_handle == 0 || !global_hidden_arr || !speech_start_arr ||
+        !audio_emb_buf || !draws_arr || !histories_flat_arr || !ring_buf_flat_arr ||
+        !ring_pos_arr || !ring_size_arr || !out_codes_arr || codebooks <= 0 || audio_vocab <= 0) {
+        return -1;
+    }
+    auto* acoustic = reinterpret_cast<meridian_vieneu::NativeAcousticEngine*>(acoustic_handle);
+    auto* bank = reinterpret_cast<meridian_vieneu::NativeHeadBank*>(head_bank_handle);
+    const int hidden = bank->hidden();
+    if (env->GetArrayLength(global_hidden_arr) < hidden ||
+        env->GetArrayLength(speech_start_arr) < hidden ||
+        env->GetArrayLength(draws_arr) < codebooks ||
+        env->GetArrayLength(histories_flat_arr) < codebooks * audio_vocab ||
+        env->GetArrayLength(ring_buf_flat_arr) < codebooks * 64 ||
+        env->GetArrayLength(ring_pos_arr) < codebooks ||
+        env->GetArrayLength(ring_size_arr) < codebooks ||
+        env->GetArrayLength(out_codes_arr) < codebooks) {
+        return -1;
+    }
+
+    const auto* audio_emb = static_cast<const float*>(env->GetDirectBufferAddress(audio_emb_buf));
+    const jlong audio_need = static_cast<jlong>(codebooks) * static_cast<jlong>(audio_vocab) * static_cast<jlong>(hidden) * static_cast<jlong>(sizeof(float));
+    if (!audio_emb || env->GetDirectBufferCapacity(audio_emb_buf) < audio_need) {
+        return -1;
+    }
+
+    const float* text_emb = nullptr;
+    if (text_emb_buf) {
+        const jlong text_need = static_cast<jlong>(bank->text_vocab()) * static_cast<jlong>(hidden) * static_cast<jlong>(sizeof(float));
+        if (env->GetDirectBufferCapacity(text_emb_buf) >= text_need) {
+            text_emb = static_cast<const float*>(env->GetDirectBufferAddress(text_emb_buf));
+        }
+    }
+
+    jfloat* global_hidden = env->GetFloatArrayElements(global_hidden_arr, nullptr);
+    jfloat* speech_start = env->GetFloatArrayElements(speech_start_arr, nullptr);
+    jdouble* draws = env->GetDoubleArrayElements(draws_arr, nullptr);
+    jint* histories_flat = env->GetIntArrayElements(histories_flat_arr, nullptr);
+    jint* ring_buf_flat = env->GetIntArrayElements(ring_buf_flat_arr, nullptr);
+    jint* ring_pos = env->GetIntArrayElements(ring_pos_arr, nullptr);
+    jint* ring_size = env->GetIntArrayElements(ring_size_arr, nullptr);
+    jint* out_codes = env->GetIntArrayElements(out_codes_arr, nullptr);
+
+    jint result = -1;
+    if (global_hidden && speech_start && draws && histories_flat && ring_buf_flat && ring_pos && ring_size && out_codes) {
+        bool ended = false;
+        const bool ok = acoustic->generate_frame(
+            *bank,
+            global_hidden,
+            speech_start,
+            audio_emb,
+            text_emb,
+            speech_end_id,
+            audio_vocab,
+            codebooks,
+            draws,
+            histories_flat,
+            ring_buf_flat,
+            ring_pos,
+            ring_size,
+            penalty,
+            temp,
+            top_k,
+            top_p,
+            out_codes,
+            &ended
+        );
+        if (ok) result = ended ? 1 : 0;
+    }
+
+    if (out_codes) env->ReleaseIntArrayElements(out_codes_arr, out_codes, result >= 0 ? 0 : JNI_ABORT);
+    if (ring_size) env->ReleaseIntArrayElements(ring_size_arr, ring_size, result >= 0 ? 0 : JNI_ABORT);
+    if (ring_pos) env->ReleaseIntArrayElements(ring_pos_arr, ring_pos, result >= 0 ? 0 : JNI_ABORT);
+    if (ring_buf_flat) env->ReleaseIntArrayElements(ring_buf_flat_arr, ring_buf_flat, result >= 0 ? 0 : JNI_ABORT);
+    if (histories_flat) env->ReleaseIntArrayElements(histories_flat_arr, histories_flat, result >= 0 ? 0 : JNI_ABORT);
+    if (draws) env->ReleaseDoubleArrayElements(draws_arr, draws, JNI_ABORT);
+    if (speech_start) env->ReleaseFloatArrayElements(speech_start_arr, speech_start, JNI_ABORT);
+    if (global_hidden) env->ReleaseFloatArrayElements(global_hidden_arr, global_hidden, JNI_ABORT);
+    return result;
 }
 
 JNIEXPORT jlong JNICALL

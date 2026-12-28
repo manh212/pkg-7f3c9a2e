@@ -67,6 +67,7 @@ internal class VieNeuTurboRuntime(
     private var textEmbedding: FloatBuffer = FloatBuffer.allocate(0)
     private var audioEmbedding: FloatBuffer = FloatBuffer.allocate(0)
     private var headBankHandle = 0L
+    private var acousticEngineHandle = 0L
     private lateinit var speakerWeight: FloatArray
     private lateinit var speakerBias: FloatArray
     private lateinit var speakerNormWeight: FloatArray
@@ -171,6 +172,9 @@ internal class VieNeuTurboRuntime(
                 if (VieNeuNativeOps.isLoaded) {
                     headBankHandle = VieNeuNativeOps.createHeadBank(
                         textEmbeddingBytes, audioEmbeddingBytes, textVocabulary, audioVocabulary, codebooks, hidden,
+                    )
+                    acousticEngineHandle = VieNeuNativeOps.createAcousticEngine(
+                        File(directory, "vieneu_acoustic_cached.onnx").absolutePath,
                     )
                 }
                 acousticPositions = List(codebooks) { channel ->
@@ -489,13 +493,46 @@ internal class VieNeuTurboRuntime(
                 } finally { input.close() }
                 val frames = mutableListOf<IntArray>()
                 var ended = false
-                val histories = Array(codebooks) { IntArray(audioVocabulary) }
-                val queues = Array(codebooks) { ArrayDeque<Int>() }
+                val useNativeAcoustic = useWindowedCodec && !usesFrameGraph && acousticEngineHandle != 0L && headBankHandle != 0L
+                val histories = if (useNativeAcoustic) emptyArray() else Array(codebooks) { IntArray(audioVocabulary) }
+                val queues = if (useNativeAcoustic) emptyArray() else Array(codebooks) { ArrayDeque<Int>() }
+                val historiesFlat = if (useNativeAcoustic) IntArray(codebooks * audioVocabulary) else IntArray(0)
+                val ringBufFlat = if (useNativeAcoustic) IntArray(codebooks * 64) else IntArray(0)
+                val ringPos = if (useNativeAcoustic) IntArray(codebooks) else IntArray(0)
+                val ringSize = if (useNativeAcoustic) IntArray(codebooks) else IntArray(0)
+                val draws = if (useNativeAcoustic) DoubleArray(codebooks) else DoubleArray(0)
                 for (index in 0 until limit) {
                     checkCurrent()
                     coroutineContext.ensureActive()
                     val frameStart = System.nanoTime()
-                    val (codes, finished) = frame(lastHiddenInto(state!!, hiddenScratch), histories, queues, samplingRandom)
+                    val globalHidden = lastHiddenInto(state!!, hiddenScratch)
+                    val (codes, finished) = if (useNativeAcoustic) {
+                        for (ch in 0 until codebooks) draws[ch] = samplingRandom.nextDouble()
+                        val frameCodes = IntArray(codebooks)
+                        val endedFlag = measure("native_acoustic_frame") {
+                            VieNeuNativeOps.generateFrame(
+                                acousticEngineHandle,
+                                headBankHandle,
+                                globalHidden,
+                                speechStartEmb,
+                                audioEmbeddingBytes,
+                                textEmbeddingBytes,
+                                speechEnd,
+                                audioVocabulary,
+                                codebooks,
+                                draws,
+                                historiesFlat,
+                                ringBufFlat,
+                                ringPos,
+                                ringSize,
+                                frameCodes,
+                            )
+                        }
+                        if (endedFlag != null) frameCodes to endedFlag
+                        else frame(globalHidden, Array(codebooks) { IntArray(audioVocabulary) }, Array(codebooks) { ArrayDeque<Int>() }, samplingRandom)
+                    } else {
+                        frame(globalHidden, histories, queues, samplingRandom)
+                    }
                     metrics?.record("frame_step", System.nanoTime() - frameStart)
                     checkCurrent()
                     frames += codes
@@ -567,11 +604,13 @@ internal class VieNeuTurboRuntime(
         metrics?.value("mediumMode", if (useWindowedCodec) "phase0" else "legacy")
         metrics?.value("nativeAccel", if (useWindowedCodec && VieNeuNativeOps.isLoaded) "on" else "off")
         metrics?.value("headBank", if (useWindowedCodec && headBankHandle != 0L) "int8_sdot" else "onnx")
+        metrics?.value("acousticEngine", if (useWindowedCodec && acousticEngineHandle != 0L && headBankHandle != 0L) "int8_sdot" else "onnx")
         metrics?.value("nativeCaps", VieNeuNativeOps.cpuCaps())
         return selected.samples
     }
 
     override fun close() {
+        if (acousticEngineHandle != 0L) { VieNeuNativeOps.destroyAcousticEngine(acousticEngineHandle); acousticEngineHandle = 0L }
         if (headBankHandle != 0L) { VieNeuNativeOps.destroyHeadBank(headBankHandle); headBankHandle = 0L }
         tokenizer?.close(); tokenizer = null
         if (phonemizer != 0L) { SeaPhonemizer.close(phonemizer); phonemizer = 0L }
