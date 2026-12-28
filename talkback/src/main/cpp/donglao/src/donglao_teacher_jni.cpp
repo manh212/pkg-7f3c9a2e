@@ -23,6 +23,8 @@ extern "C" void donglao_select_mode(ggml_threadpool_t, int);
 #include <memory>
 #include <mutex>
 #include <random>
+#include <functional>
+#include <sstream>
 #include <string>
 #include <thread>
 #include <vector>
@@ -687,7 +689,7 @@ struct Profile {
         return -1;
     }
     int cores = 0;
-    int slices = 0, completed = 0, interrupted = 0;
+    int slices = 0, completed = 0, interrupted = 0, restored = 0;
     std::string stage = "waiting";
     bool done = false;
     std::string trials;
@@ -762,9 +764,134 @@ struct TeacherHandle {
     Observation observation;
     int reviewing = -1;
     Trials trials;
-    std::string trialVoice;
+    uint64_t trialKey = 0;
     std::vector<float> neutral;
 };
+
+int availableMode(const TeacherEngine& engine) {
+#ifdef DONG_LAO_ARM_Q8
+    if (engine.pool) return donglao_arm_mode();
+#else
+    (void)engine;
+#endif
+    return 0;
+}
+
+uint64_t voiceKey(const TeacherHandle& h) {
+    return std::hash<std::string>{}(h.cached_voice_id + "/" + std::to_string(h.engine->cached_voice_len));
+}
+
+std::string saveTuning(const TeacherHandle& h) {
+    const auto& p = h.profile;
+    if (!p.completed || p.stage == "error") return {};
+    std::ostringstream out;
+    out << p.cores << ' ' << availableMode(*h.engine) << ' ' << p.stage << ' '
+        << p.completed << ' ' << h.reviewing;
+    auto schedule = [&](Schedule s) { out << ' ' << s.mode << ' ' << s.threads; };
+    for (const auto& t : p.tuning) {
+        out << ' ' << t.cost;
+        if (!t.cost) continue;
+        schedule(t.selected);
+        out << ' ' << t.tokens << ' ' << t.prefix << ' ' << t.baseline << ' ' << t.live.pending
+            << ' ' << t.candidates.size();
+        for (const auto& c : t.candidates) schedule(c.config);
+    }
+    out << ' ' << h.trials.group.size();
+    if (!h.trials.group.empty()) {
+        out << ' ' << h.trialKey << ' ' << h.trials.cursor;
+        for (const auto& c : h.trials.group) {
+            schedule(c.config);
+            out << ' ' << c.valid << ' ' << c.maxRelativeError;
+            for (auto elapsed : c.times) out << ' ' << elapsed;
+        }
+    }
+    return out.str();
+}
+
+bool restoreTuning(TeacherHandle& h, const std::string& data) {
+    if (h.profile.completed || h.profile.done || h.engine->cached_voice_len) return false;
+    std::istringstream in(data);
+    Profile p;
+    Trials trials;
+    int mode, review;
+    uint64_t key = 0;
+    if (!(in >> p.cores >> mode >> p.stage >> p.completed >> review) ||
+        p.cores != h.profile.cores || mode != availableMode(*h.engine) ||
+        p.completed <= 0 || p.completed > 10000000 || review < -1 || review > Step) return false;
+    p.tuning[ShortInput].selected.threads = std::min(p.cores, 2);
+    auto schedule = [&](Schedule& s, bool step) {
+        return (in >> s.mode >> s.threads) && s.mode >= 0 && s.mode <= (step ? std::min(mode, 2) : mode) &&
+            s.threads >= 1 && s.threads <= (step ? (p.cores >= 3 ? 2 : 1) : std::min(4, p.cores));
+    };
+    auto baseline = [&](bool step) { return Schedule{0, step ? 1 : std::min(2, p.cores)}; };
+    constexpr int64_t limit = 60000000;
+    for (int i = 0; i <= Step; ++i) {
+        auto& t = p.tuning[i];
+        const bool step = i == Step;
+        if (!(in >> t.cost) || t.cost < 0 || t.cost > limit) return false;
+        if (!t.cost) continue;
+        int count;
+        if (!schedule(t.selected, step) ||
+            !(in >> t.tokens >> t.prefix >> t.baseline >> t.live.pending >> count) ||
+            count < 1 || count > 20 || t.baseline <= 0 || t.baseline > limit) return false;
+        auto validLength = [&](int n) {
+            return i == ShortInput ? n >= 1 && n <= dtts::shortLimit : n > dtts::shortLimit && n <= 64;
+        };
+        if (step ? (t.tokens || t.prefix || t.live.pending < 0 || t.live.pending > 1)
+                 : (!validLength(t.tokens) || t.prefix < 1 || t.prefix >= h.engine->n_ctx ||
+                    (t.live.pending && !validLength(t.live.pending)))) return false;
+        bool found = false;
+        t.candidates.resize(count);
+        for (auto& c : t.candidates) {
+            if (!schedule(c.config, step)) return false;
+            found |= c.config.same(t.selected);
+        }
+        if (!found || !t.candidates.front().config.same(baseline(step))) return false;
+    }
+    const bool hasStep = p.tuning[Step].cost > 0;
+    const bool hasShort = p.tuning[ShortInput].cost > 0;
+    p.done = p.tuning[LongInput].cost > 0;
+    if ((hasShort && !hasStep) || (p.done && !hasShort)) return false;
+    const bool step = review >= 0 ? review == Step : !hasStep;
+    const auto& stage = p.stage;
+    int count;
+    if (!(in >> count) || count < 0 || count > 20) return false;
+    if (review >= 0) {
+        if (!p.done || !p.tuning[review].live.pending || !count ||
+            stage != (step ? "review-step" : review == ShortInput ? "review-short" : "review-long")) return false;
+    } else if (p.done) {
+        if (stage != "done" || count) return false;
+    } else {
+        if (p.pending() >= 0) return false;
+        if (step) {
+            if (!count || (stage != "step" && stage != "confirm")) return false;
+        } else if (stage != (hasShort ? "long-screen" : "screen") &&
+                   (!count || (stage != (hasShort ? "long-validation" : "validation") &&
+                               stage != (hasShort ? "long-confirm" : "input-confirm")))) return false;
+    }
+    if (count) {
+        if (!(in >> key >> trials.cursor) || trials.cursor >= 3u * count) return false;
+        trials.group.resize(count);
+        bool found = false;
+        for (auto& c : trials.group) {
+            if (!schedule(c.config, step) || !(in >> c.valid >> c.maxRelativeError) ||
+                !std::isfinite(c.maxRelativeError) || c.maxRelativeError < 0) return false;
+            if (review >= 0 && c.config.same(p.tuning[review].selected)) found = true;
+            for (auto& elapsed : c.times)
+                if (!(in >> elapsed) || elapsed < 0 || elapsed > limit) return false;
+        }
+        if ((review >= 0 && !found) || !trials.group.front().valid ||
+            !trials.group.front().config.same(baseline(step))) return false;
+    }
+    in >> std::ws;
+    if (!in.eof()) return false;
+    p.restored = p.completed;
+    h.profile = std::move(p);
+    h.trials = std::move(trials);
+    h.reviewing = review;
+    h.trialKey = key;
+    return true;
+}
 
 void publishProfile(const Profile& profile) {
     std::lock_guard<std::mutex> lock(profileLock);
@@ -793,15 +920,13 @@ int calibrate(TeacherHandle& h, const std::vector<int32_t>& tokens,
     auto& trials = h.trials;
     auto started = Timer::now();
     GraphCancellation cancel(eng.backend, env, callback, active);
-    int hardware = 0;
-#ifdef DONG_LAO_ARM_Q8
-    if (eng.pool) hardware = donglao_arm_mode();
-#endif
+    const int hardware = availableMode(eng);
     const Schedule baseline{0, std::min(2, profile.cores)};
     auto& stepTuning = profile.tuning[Step];
     auto& shortTuning = profile.tuning[ShortInput];
-    if (h.trialVoice != h.cached_voice_id) {
-        h.trialVoice = h.cached_voice_id;
+    const auto key = voiceKey(h);
+    if (h.trialKey != key) {
+        h.trialKey = key;
         trials = Trials{};
         if (!stepTuning.cost) {
             profile.completed = 0;
@@ -933,7 +1058,7 @@ int calibrate(TeacherHandle& h, const std::vector<int32_t>& tokens,
         profile.stage = longer ? "done" : "long-screen";
         profile.done = longer;
         trials = Trials{};
-        if (longer) h.trialVoice.clear();
+        if (longer) h.trialKey = 0;
     }
     return profile.done ? 0 : 2;
 }
@@ -961,10 +1086,6 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeCr
         int mt = std::max(1, std::min(8, (int)maxThreads));
         h->profile.cores = mt;
         h->profile.tuning[ShortInput].selected.threads = std::min(mt, 2);
-        {
-            std::lock_guard<std::mutex> lock(profileLock);
-            if (measured.done && measured.cores == mt) h->profile = measured;
-        }
         const int dec_threads = 1;
         h->weights = std::make_unique<dtts::Weights>(path_str, true);
         if (h->weights->hp().n_layers != 24 || h->weights->hp().latent_dim != 64) {
@@ -977,6 +1098,39 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeCr
     } catch (...) {
         return 0;
     }
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeCheckpoint(
+    JNIEnv* env, jobject, jlong handle) {
+    if (!handle) return nullptr;
+    auto& h = *reinterpret_cast<TeacherHandle*>(handle);
+    try {
+        std::lock_guard<std::mutex> lock(h.mu);
+        auto state = saveTuning(h);
+        return state.empty() ? nullptr : env->NewStringUTF(state.c_str());
+    } catch (...) {
+        return nullptr;
+    }
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeRestore(
+    JNIEnv* env, jobject, jlong handle, jstring state) {
+    if (!handle || !state || env->GetStringUTFLength(state) > 8192) return JNI_FALSE;
+    auto& h = *reinterpret_cast<TeacherHandle*>(handle);
+    const char* data = env->GetStringUTFChars(state, nullptr);
+    if (!data) return JNI_FALSE;
+    bool restored = false;
+    try {
+        std::lock_guard<std::mutex> lock(h.mu);
+        restored = restoreTuning(h, data);
+        if (restored) publishProfile(h.profile);
+    } catch (...) {
+        restored = false;
+    }
+    env->ReleaseStringUTFChars(state, data);
+    return restored ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT void JNICALL
@@ -1419,6 +1573,7 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeDi
         (long long)(selected ? timing.selectedStepUs.load()/selected : 0),
         (long long)inputs, (long long)(inputs ? timing.selectedInputUs.load()/inputs : 0));
     std::string report(line);
+    report += "CPU restoredProbes=" + std::to_string(snapshot.restored) + "\n";
     std::snprintf(line, sizeof(line), "Input split=%d tokens short=%d long=%s/%d tokens=%d us=%lld->%lld",
         dtts::shortLimit, input.tokens, kernelName(longer.selected.mode), longer.selected.threads,
         longer.tokens, (long long)longer.baseline, (long long)longer.cost);

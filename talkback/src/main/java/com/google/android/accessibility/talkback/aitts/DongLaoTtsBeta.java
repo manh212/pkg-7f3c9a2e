@@ -225,6 +225,7 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
         && memory.availMem >= 1024L * 1024 * 1024;
     int processors = Math.max(1, Math.min(8, Runtime.getRuntime().availableProcessors()));
     runtime = new DongLaoTeacherRuntime(DongLaoTeacherPack.directory(context), processors, extraMemory);
+    runtime.attachTuning(context, sha);
     runtimeSha256 = sha;
     return runtime;
   }
@@ -545,6 +546,7 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
       main.removeCallbacks(job.timeout);
       executor.remove(job);
       job.cancel();
+      schedulePrepare(job.context);
       main.removeCallbacks(releaseIdle);
       main.postDelayed(releaseIdle, IDLE_RELEASE_MS);
     }

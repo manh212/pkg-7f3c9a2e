@@ -4,6 +4,7 @@ import java.io.Closeable
 import java.io.File
 import java.util.function.BooleanSupplier
 import java.util.function.Consumer
+import java.util.zip.CRC32
 
 internal class DongLaoGgufRuntime(modelFile: File, maxThreads: Int) : Closeable {
   interface StreamCallback {
@@ -63,7 +64,26 @@ internal class DongLaoGgufRuntime(modelFile: File, maxThreads: Int) : Closeable 
     }
   }
 
+  internal class TuningCheckpoint(device: String, pack: String) {
+    private val identity = "gguf-cpu-v1\u0000$device\u0000$pack\u0000".toByteArray()
+
+    fun encode(state: String): String {
+      val checksum = CRC32()
+      checksum.update(identity)
+      checksum.update(state.toByteArray())
+      return "${checksum.value}:$state"
+    }
+
+    fun decode(record: String?): String? {
+      if (record == null || record.length > 8224) return null
+      val state = record.substringAfter(':', "")
+      return state.takeIf { it.isNotEmpty() && it.length <= 8192 && encode(it) == record }
+    }
+  }
+
   private var handle: Long
+  private var lastState: String? = null
+  private var persist: ((String) -> Unit)? = null
 
   init {
     check(ensureLoaded())
@@ -109,13 +129,33 @@ internal class DongLaoGgufRuntime(modelFile: File, maxThreads: Int) : Closeable 
     require(status == 0) { "GGUF synthesis failed" }
   }
 
+  fun attachCheckpoint(checkpoint: TuningCheckpoint, record: String?, save: (String) -> Unit) {
+    check(handle != 0L)
+    persist = { save(checkpoint.encode(it)) }
+    val state = checkpoint.decode(record) ?: return
+    if (nativeRestore(handle, state)) lastState = state
+  }
+
   fun tune(tokens: IntArray, check: BooleanSupplier): Int {
     check(handle != 0L)
-    return nativeTune(handle, tokens, check)
+    val status = nativeTune(handle, tokens, check)
+    val save = persist
+    if (status >= 0 && save != null) {
+      runCatching {
+        val state = nativeCheckpoint(handle)
+        if (state != null && state != lastState) {
+          save(state)
+          lastState = state
+        }
+      }
+    }
+    return status
   }
 
   fun observeSpeech(): Boolean = handle != 0L && nativeObserve(handle)
 
+  private external fun nativeRestore(handle: Long, state: String): Boolean
+  private external fun nativeCheckpoint(handle: Long): String?
   private external fun nativeObserve(handle: Long): Boolean
   private external fun nativeTune(handle: Long, tokens: IntArray, check: BooleanSupplier): Int
 

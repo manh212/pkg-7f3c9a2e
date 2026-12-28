@@ -300,6 +300,28 @@ class DongLaoTtsBetaTest {
   }
 
   @Test
+  fun checkpointIsBoundToDeviceAndPack() {
+    val cache = DongLaoGgufRuntime.TuningCheckpoint("device", "pack")
+    val state = "8 4 screen 79 -1 0 0 9040"
+    val saved = cache.encode(state)
+    assertEquals(state, DongLaoGgufRuntime.TuningCheckpoint("device", "pack").decode(saved))
+    assertNull(DongLaoGgufRuntime.TuningCheckpoint("other", "pack").decode(saved))
+    assertNull(DongLaoGgufRuntime.TuningCheckpoint("device", "updated").decode(saved))
+  }
+
+  @Test
+  fun damagedCheckpointDoesNotReplaceColdStart() {
+    val cache = DongLaoGgufRuntime.TuningCheckpoint("device", "pack")
+    val saved = cache.encode("8 4 done 254 -1")
+    assertNull(cache.decode(null))
+    assertNull(cache.decode(""))
+    assertNull(cache.decode(cache.encode("")))
+    assertNull(cache.decode(saved.dropLast(1)))
+    assertNull(cache.decode(saved.replace("254", "255")))
+    assertNull(cache.decode(cache.encode("1".repeat(8193))))
+  }
+
+  @Test
   fun tuningResumesAfterACompletedSliceAndStopsAfterValidation() {
     val schedule = DongLaoGgufRuntime.TuningSchedule()
     repeat(12) { assertEquals(120, schedule.delayAfter(2)) }

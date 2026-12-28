@@ -3,6 +3,8 @@ package com.google.android.accessibility.talkback.aitts
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
+import android.content.Context
+import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import java.io.Closeable
@@ -219,6 +221,17 @@ class DongLaoTeacherRuntime(private val directory: File, private val maxThreads:
       if (unconditionedOwned) unconditioned?.close()
       owned.asReversed().forEach { it.close() }
     }
+  }
+
+  fun attachTuning(context: Context, pack: String) {
+    val engine = ggufRuntime ?: return
+    runCatching {
+      val prefs = context.getSharedPreferences("donglao_cpu", Context.MODE_PRIVATE)
+      val checkpoint = DongLaoGgufRuntime.TuningCheckpoint(Build.FINGERPRINT, pack)
+      engine.attachCheckpoint(checkpoint, prefs.getString("checkpoint", null)) { record ->
+        prefs.edit().putString("checkpoint", record).apply()
+      }
+    }.onFailure { Log.w("DongLaoTeacher", "CPU checkpoint unavailable") }
   }
 
   private val tuning = DongLaoGgufRuntime.TuningSchedule()

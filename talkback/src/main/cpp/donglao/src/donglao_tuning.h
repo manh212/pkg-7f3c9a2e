@@ -132,10 +132,12 @@ inline size_t inputWinner(const std::vector<Probe>& group, size_t current = 0) {
         const Probe& p = group[i];
         if (p.config.mode == 4 && qualifies(p) && p.inputScore() < group[best].inputScore()) best = i;
     }
-    if (current && best != current) {
+    if (best != current) {
         const auto& active = group[current];
-        if (active.improves(base) && (active.config.mode != 4 || qualifies(active)) &&
-            group[best].inputScore() * 10 > active.inputScore() * 9) return current;
+        const auto& next = group[best];
+        const bool stable = active.valid && (active.config.mode != 4 || qualifies(active));
+        if (stable && (next.inputScore() * 10 > active.inputScore() * 9 ||
+                       next.worst() * 10 > active.worst() * 11)) return current;
     }
     return best;
 }
