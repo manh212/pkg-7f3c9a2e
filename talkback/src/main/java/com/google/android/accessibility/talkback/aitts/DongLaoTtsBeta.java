@@ -324,17 +324,24 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
               && voice.equals(InternalDongLaoTts.selectedVoice(app))) {
             DongLaoTeacherRuntime model = loadRuntime(app, voice);
             model.warmUp(voice, () -> current == null && idleEpoch == epoch && allowed(app));
-            int delay = idle
-                ? model.tuneIfIdle(() -> current == null && idleEpoch == epoch && pending == null
-                    && !LatencyExperiments.preparationInputIsActive(120) && allowed(app))
-                : 500;
-            if (delay == 0 && idle && current == null && idleEpoch == epoch && pending == null
-                && !LatencyExperiments.preparationInputIsActive(120) && allowed(app)) {
-              boolean moreKeys = DongLaoKeyBank.INSTANCE.warmNext(
-                  model, voice, audioCache, keyBankDir(app), runtimeSha256,
-                  () -> current == null && idleEpoch == epoch && pending == null
-                      && !LatencyExperiments.preparationInputIsActive(120) && allowed(app));
-              if (moreKeys) delay = 150;
+            int delay = 0;
+            boolean hasMissingKeys = DongLaoKeyBank.INSTANCE.nextMissing(voice, audioCache) != null;
+            if (hasMissingKeys) {
+              if (current == null && idleEpoch == epoch && pending == null
+                  && !LatencyExperiments.preparationInputIsActive(120) && allowed(app)) {
+                boolean moreKeys = DongLaoKeyBank.INSTANCE.warmNext(
+                    model, voice, audioCache, keyBankDir(app), runtimeSha256,
+                    () -> current == null && idleEpoch == epoch && pending == null
+                        && !LatencyExperiments.preparationInputIsActive(120) && allowed(app));
+                delay = moreKeys ? 40 : (idle ? 0 : 200);
+              } else {
+                delay = 250;
+              }
+            } else {
+              delay = idle
+                  ? model.tuneIfIdle(() -> current == null && idleEpoch == epoch && pending == null
+                      && !LatencyExperiments.preparationInputIsActive(120) && allowed(app))
+                  : 500;
             }
             if (delay > 0) schedulePrepare(app, epoch, delay);
           }
