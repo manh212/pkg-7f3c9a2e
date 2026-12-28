@@ -515,8 +515,9 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
   private void updateDongLaoPackSummary() {
     if (enginePrefRef == null || !isAdded()) return;
     if (InternalDongLaoTts.isEngine(activeEngineForVoices)) {
+      String sr = DongLaoAudioSrPack.isInstalled(requireContext()) ? ", 48 kHz" : "";
       enginePrefRef.setSummary(InternalDongLaoTts.DISPLAY_NAME + ", "
-          + DongLaoTeacherPack.installedDescription(requireContext()));
+          + DongLaoTeacherPack.installedDescription(requireContext()) + sr);
     }
   }
 
