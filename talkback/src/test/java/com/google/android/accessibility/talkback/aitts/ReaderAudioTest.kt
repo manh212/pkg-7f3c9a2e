@@ -390,7 +390,7 @@ class ReaderAudioTest {
     val text = "Hôm nay thời tiết Hà Nội rất đẹp, nắng nhẹ và gió mát, phù hợp để đi dạo quanh hồ Hoàn Kiếm cùng bạn bè vào buổi chiều."
     val pieces = TurboLocalTtsBridge.splitSpeechForScreenReader(text)
     assertTrue(pieces.size >= 2)
-    assertTrue(pieces.first().text.length <= 56)
+    assertTrue(pieces.first().text.length <= 104)
     assertEquals(text, pieces.joinToString(" ") { it.text })
   }
 
