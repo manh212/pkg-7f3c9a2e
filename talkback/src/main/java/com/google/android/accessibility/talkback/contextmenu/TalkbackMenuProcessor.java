@@ -1333,8 +1333,7 @@ public class TalkbackMenuProcessor {
     for (String commandValue : pinned) {
       if (commandValue == null
           || commandValue.isEmpty()
-          || commandValue.equals(service.getString(R.string.shortcut_value_voice_commands))
-          || commandValue.equals(service.getString(R.string.shortcut_value_task_assistant))) {
+          || commandValue.equals(service.getString(R.string.shortcut_value_voice_commands))) {
         continue;
       }
       String label =

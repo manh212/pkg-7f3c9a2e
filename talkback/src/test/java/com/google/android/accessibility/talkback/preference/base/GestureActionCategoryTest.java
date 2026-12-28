@@ -97,6 +97,7 @@ public class GestureActionCategoryTest {
     assertCategory(R.string.shortcut_value_read_notifications, R.string.gesture_group_notifications_status);
     assertCategory(R.string.shortcut_value_monitor_focus, R.string.gesture_group_touch_accessibility);
     assertCategory(R.string.shortcut_value_voice_commands, R.string.title_pref_group_assistants);
+    assertCategory(R.string.shortcut_value_task_assistant, R.string.title_pref_group_assistants);
     assertCategory(R.string.shortcut_value_smart_context_gesture_1, R.string.smart_context_title);
     assertCategory(R.string.shortcut_value_smart_context_gesture_2, R.string.smart_context_title);
   }
@@ -181,7 +182,7 @@ public class GestureActionCategoryTest {
           gestureMatches++;
         }
       }
-      assertEquals(3, assistantActions);
+      assertEquals(4, assistantActions);
       assertEquals(1, gestureMatches);
       int commandMatches = 0;
       for (Commands.Category category : Commands.categories(context)) {
