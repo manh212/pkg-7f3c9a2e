@@ -33,10 +33,10 @@ internal object DongLaoTextNormalizer {
   private val PREV_WORD = Regex("([\\p{L}]+)\\s*$")
   private val MODEL_PREFIXES = hashSetOf("iphone", "galaxy", "note", "pixel", "redmi", "xiaomi", "pro", "plus", "ultra", "max", "mini", "series")
 
-  private val DUP_HOUR = Regex("(?i)(\\d+\\s+giờ)(?:\\s+giờ)+\\b")
-  private val DUP_MIN = Regex("(?i)(\\d+\\s+phút)(?:\\s+phút)+\\b")
-  private val DUP_SEC = Regex("(?i)(\\d+\\s+giây)(?:\\s+giây)+\\b")
-  private val DUP_DAY = Regex("(?i)\\bngày\\s+ngày(?=\\s+\\d)")
+  private val DUP_HOUR = Regex("(?i)(\\d+\\s+giờ)(?:\\s+giờ)+(?![\\p{L}\\d])")
+  private val DUP_MIN = Regex("(?i)(\\d+\\s+phút)(?:\\s+phút)+(?![\\p{L}\\d])")
+  private val DUP_SEC = Regex("(?i)(\\d+\\s+giây)(?:\\s+giây)+(?![\\p{L}\\d])")
+  private val DUP_DAY = Regex("(?i)(?<![\\p{L}\\d])ngày\\s+ngày(?=\\s+\\d)")
 
   private val UNIT_COMPOUND = listOf(
     Regex("(?i)\\b3g\\b") to "ba gờ",
