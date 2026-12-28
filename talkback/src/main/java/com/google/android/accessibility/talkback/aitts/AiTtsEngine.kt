@@ -268,7 +268,13 @@ object AiTtsEngine : InternalAiTts.Provider {
       return it
     }
     val normalized = synth.prepareText(text, model, trace)
-    val pieces = TurboLocalTtsBridge.splitSpeech(normalized, READER_CHARS)
+    val mediumFast = model.id == TurboLocalTtsBridge.MODEL_MEDIUM_ID &&
+      appContext?.let { InternalAiTts.isMediumFastEnabled(it) } == true
+    val pieces = if (mediumFast) {
+      TurboLocalTtsBridge.splitSpeechForScreenReader(normalized)
+    } else {
+      TurboLocalTtsBridge.splitSpeech(normalized, READER_CHARS)
+    }
     if (session != null) synth.cache.remember(session, text, pieces)
     return pieces
   }
@@ -693,7 +699,9 @@ object AiTtsEngine : InternalAiTts.Provider {
           if (cached == null) buffering.observe(modelKey, SystemClock.elapsedRealtime() - started, clip.pcm.size)
           val sent = window?.sent ?: 0
           if (i == 0) {
-            startAfter = if (sent > 0 || cached != null) 1 else buffering.startup(modelKey, clampedRate)
+            val mediumFast = model.id == TurboLocalTtsBridge.MODEL_MEDIUM_ID &&
+              InternalAiTts.isMediumFastEnabled(app)
+            startAfter = if (sent > 0 || cached != null || mediumFast) 1 else buffering.startup(modelKey, clampedRate)
             trace?.mark("buffer", "startup=$startAfter capacity=$capacity streamed=$sent")
           }
           val padding = if (i == 0) 0 else {

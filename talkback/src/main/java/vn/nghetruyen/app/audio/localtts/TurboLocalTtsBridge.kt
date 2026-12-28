@@ -126,6 +126,15 @@ object TurboLocalTtsBridge {
             SpeechPiece(it.text, it.boundary.pauseMillis)
         }
 
+    fun splitSpeechForScreenReader(
+        text: String,
+        firstMaxChars: Int = 48,
+        maxChars: Int = 72,
+    ): List<SpeechPiece> =
+        TurboSpeechChunker.splitScreenReader(text, firstMaxChars, maxChars).map {
+            SpeechPiece(it.text, it.boundary.pauseMillis)
+        }
+
     fun pausePaddingSamples(previousTail: Int, next: FloatArray, sampleRate: Int, targetMillis: Int): Int =
         TurboAudioQuality.pausePadding(previousTail, next, sampleRate, targetMillis)
 

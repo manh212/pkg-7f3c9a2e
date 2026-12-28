@@ -401,12 +401,12 @@ internal class VieNeuTurboRuntime(
         if (isCurrent?.invoke() == false) throw kotlinx.coroutines.CancellationException("Speech interrupted")
     }
 
-    private fun decodeFrames(frames: List<IntArray>, startFrame: Int = 0): FloatArray {
-        val count = frames.size - startFrame
+    private fun decodeFrameRange(frames: List<IntArray>, startFrame: Int, endFrame: Int): FloatArray {
+        val count = endFrame - startFrame
         if (count <= 0) return FloatArray(0)
         val flat = IntArray(count * codebooks)
         var pos = 0
-        for (f in startFrame until frames.size) {
+        for (f in startFrame until endFrame) {
             val row = frames[f]
             System.arraycopy(row, 0, flat, pos, codebooks)
             pos += codebooks
@@ -440,6 +440,17 @@ internal class VieNeuTurboRuntime(
                 }
                 out
             }
+        }
+    }
+
+    private fun decodeFrames(frames: List<IntArray>, startFrame: Int = 0): FloatArray {
+        val count = frames.size - startFrame
+        if (count <= 0) return FloatArray(0)
+        if (!useWindowedCodec || count <= CodecWindowPlanner.MAX_SINGLE_FRAMES) {
+            return decodeFrameRange(frames, startFrame, frames.size)
+        }
+        return CodecWindowPlanner.decodeOverlapAdd(startFrame, frames.size) { winStart, winEnd ->
+            decodeFrameRange(frames, winStart, winEnd)
         }
     }
 
@@ -668,5 +679,73 @@ internal class FrameWindow(
         join(samples, 0)
         previous = null
         prefixChunks.clear()
+    }
+}
+
+internal object CodecWindowPlanner {
+    const val SAMPLES_PER_FRAME = 3840
+    const val MAX_SINGLE_FRAMES = 26
+    const val STEP_FRAMES = 16
+    const val LEFT_CONTEXT_FRAMES = 6
+    const val RIGHT_CONTEXT_FRAMES = 2
+    const val CROSSFADE_SAMPLES = 480
+
+    fun decodeOverlapAdd(
+        startFrame: Int,
+        endFrame: Int,
+        decodeRange: (Int, Int) -> FloatArray,
+    ): FloatArray {
+        val totalFrames = endFrame - startFrame
+        if (totalFrames <= 0) return FloatArray(0)
+        if (totalFrames <= MAX_SINGLE_FRAMES) return decodeRange(startFrame, endFrame)
+
+        val chunks = ArrayList<FloatArray>()
+        var totalSamples = 0
+        var emitFrame = startFrame
+        var prevTail: FloatArray? = null
+
+        while (emitFrame < endFrame) {
+            val isFirst = emitFrame == startFrame
+            val winStart = if (isFirst) startFrame else maxOf(startFrame, emitFrame - LEFT_CONTEXT_FRAMES)
+            val remaining = endFrame - emitFrame
+            val isLast = remaining <= STEP_FRAMES + RIGHT_CONTEXT_FRAMES
+            val nextEmit = if (isLast) endFrame else emitFrame + STEP_FRAMES
+            val winEnd = if (isLast) endFrame else minOf(endFrame, nextEmit + RIGHT_CONTEXT_FRAMES)
+
+            val winAudio = decodeRange(winStart, winEnd)
+            val expectedMin = (nextEmit - winStart) * SAMPLES_PER_FRAME
+            if (winAudio.size < expectedMin) {
+                return decodeRange(startFrame, endFrame)
+            }
+            val localStart = (emitFrame - winStart) * SAMPLES_PER_FRAME
+            val localEnd = if (isLast) winAudio.size else (nextEmit - winStart) * SAMPLES_PER_FRAME
+            val segLen = localEnd - localStart
+            if (segLen <= 0) return decodeRange(startFrame, endFrame)
+
+            val segment = winAudio.copyOfRange(localStart, localEnd)
+            val tail = prevTail
+            if (tail != null) {
+                val overlap = minOf(CROSSFADE_SAMPLES, tail.size, segment.size)
+                for (i in 0 until overlap) {
+                    val mix = i.toFloat() / overlap
+                    segment[i] = tail[i] * (1f - mix) + segment[i] * mix
+                }
+            }
+            chunks.add(segment)
+            totalSamples += segment.size
+            prevTail = if (!isLast && localEnd < winAudio.size) {
+                val tailLen = minOf(CROSSFADE_SAMPLES, winAudio.size - localEnd)
+                winAudio.copyOfRange(localEnd, localEnd + tailLen)
+            } else null
+            emitFrame = nextEmit
+        }
+
+        val combined = FloatArray(totalSamples)
+        var offset = 0
+        for (c in chunks) {
+            c.copyInto(combined, offset)
+            offset += c.size
+        }
+        return combined
     }
 }

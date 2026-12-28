@@ -113,4 +113,17 @@ internal object TurboSpeechChunker {
         }
         return result
     }
+
+    fun splitScreenReader(text: String, firstMaximum: Int = 48, restMaximum: Int = 72): List<Chunk> {
+        val base = split(text, restMaximum)
+        if (base.isEmpty()) return base
+        val first = base[0]
+        if (first.text.length <= firstMaximum + 8) return base
+        val headParts = longPieces(first, firstMaximum)
+        if (headParts.size <= 1) return base
+        val out = ArrayList<Chunk>(base.size + headParts.size - 1)
+        out.addAll(headParts)
+        for (i in 1 until base.size) out.add(base[i])
+        return out
+    }
 }

@@ -19,6 +19,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.shadows.ShadowAlertDialog
 import org.robolectric.annotation.Config
+import vn.nghetruyen.app.audio.localtts.CodecWindowPlanner
 import vn.nghetruyen.app.audio.localtts.FrameWindow
 import vn.nghetruyen.app.audio.localtts.LocalTtsRuntimeBackend
 import vn.nghetruyen.app.audio.localtts.TurboLocalTtsBridge
@@ -382,5 +383,31 @@ class ReaderAudioTest {
       assertTrue(first.any { it != 0.toShort() } && last.any { it != 0.toShort() })
     }
     assertTrue(copy.contentEquals(source))
+  }
+
+  @Test
+  fun screenReaderSplitKeepsFirstChunkShortAndPreservesText() {
+    val text = "Hôm nay thời tiết Hà Nội rất đẹp, nắng nhẹ và gió mát, phù hợp để đi dạo quanh hồ Hoàn Kiếm cùng bạn bè vào buổi chiều."
+    val pieces = TurboLocalTtsBridge.splitSpeechForScreenReader(text)
+    assertTrue(pieces.size >= 2)
+    assertTrue(pieces.first().text.length <= 56)
+    assertEquals(text, pieces.joinToString(" ") { it.text })
+  }
+
+  @Test
+  fun overlapAddCodecWindowPlannerPreservesExactSamplesAcrossWindows() {
+    val totalFrames = 53
+    val perFrame = CodecWindowPlanner.SAMPLES_PER_FRAME
+    val full = FloatArray(totalFrames * perFrame) { (it % 4096 - 2048) / 4096f }
+    val calls = mutableListOf<Pair<Int, Int>>()
+    val out = CodecWindowPlanner.decodeOverlapAdd(0, totalFrames) { start, end ->
+      calls.add(start to end)
+      full.copyOfRange(start * perFrame, end * perFrame)
+    }
+    assertTrue(calls.size >= 3)
+    assertEquals(full.size, out.size)
+    for (i in full.indices) {
+      assertEquals(full[i], out[i], 0.00001f)
+    }
   }
 }
