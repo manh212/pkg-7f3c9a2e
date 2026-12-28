@@ -103,6 +103,8 @@ class AiTtsSynthesizer(private val context: Context) {
   private val cpuOnly = mutableMapOf<String, Pair<String, String>>()
 
   internal val cache = ReaderAudioCache()
+  internal val keyBank = VieNeuKeyBank()
+  private val keyBankRoot = VieNeuKeyBank.rootDir(context.filesDir)
 
   private data class Key(val model: String, val revision: String, val voice: String) {
     fun matches(handle: TurboLocalTtsBridge.RuntimeHandle) =
@@ -203,15 +205,63 @@ class AiTtsSynthesizer(private val context: Context) {
         return
       }
       runBlocking { runtime.prepareVoice(voiceId) }
+      if (isCurrent()) {
+        val loaded = keyBank.loadFromDisk(keyBankRoot, model.id, model.revision, voiceId)
+        trace?.mark("keybank_loaded", "count=$loaded bytes=${keyBank.bytes}")
+      }
       trace?.mark(if (isCurrent()) "prewarm_ready" else "prewarm_superseded", describe(runtime))
     }
+  }
+
+  internal fun loadKeyBank(model: LocalTtsModel, voiceId: String): Int =
+    keyBank.loadFromDisk(keyBankRoot, model.id, model.revision, voiceId)
+
+  internal fun cachedKey(model: LocalTtsModel, voiceId: String, text: String): ReaderAudioCache.Clip? {
+    if (!DongLaoKeyBank.isPinned(text)) return null
+    return keyBank.get(model.id, model.revision, voiceId, text)
+  }
+
+  internal fun storeKey(model: LocalTtsModel, voiceId: String, text: String, clip: ReaderAudioCache.Clip) {
+    if (!DongLaoKeyBank.isPinned(text)) return
+    keyBank.activate(model.id, model.revision, voiceId)
+    if (keyBank.put(model.id, model.revision, voiceId, text, clip)) {
+      keyBank.saveToDisk(keyBankRoot, model.id, model.revision, voiceId, text, clip)
+    }
+  }
+
+  internal fun warmNextKey(
+    model: LocalTtsModel,
+    voiceId: String,
+    trace: AiVoiceTrace?,
+    isCurrent: () -> Boolean,
+  ): Boolean {
+    keyBank.loadFromDisk(keyBankRoot, model.id, model.revision, voiceId)
+    val target = keyBank.nextMissing(model.id, model.revision, voiceId) ?: return false
+    if (!isCurrent()) return true
+    val normalized = prepareText(target, model, trace)
+    if (!isCurrent()) return true
+    val clip = synthesizeClip(
+      chunk = normalized,
+      voiceId = voiceId,
+      model = model,
+      trace = trace,
+      session = null,
+      stream = null,
+      isActive = isCurrent,
+    ) ?: return isCurrent()
+    if (isCurrent()) {
+      storeKey(model, voiceId, target, clip)
+      trace?.mark("keybank_warmed", "key=$target samples=${clip.pcm.size} bytes=${keyBank.bytes}")
+    }
+    return keyBank.nextMissing(model.id, model.revision, voiceId) != null
   }
 
   internal fun prepareText(text: String, model: LocalTtsModel, trace: AiVoiceTrace?): String =
     synchronized(runtimeLock) {
       val runtime = obtainRuntime(model, trace)
       val start = SystemClock.uptimeMillis()
-      runtime.prepareText(text).also {
+      val preprocessed = DongLaoTextNormalizer.normalizePreservingCues(text)
+      runtime.prepareText(preprocessed).also {
         trace?.mark("normalized", "chars=${it.length} normalizeMs=${SystemClock.uptimeMillis() - start}")
       }
     }
@@ -289,6 +339,7 @@ class AiTtsSynthesizer(private val context: Context) {
 
   fun trimCache() {
     cache.clear()
+    keyBank.clear()
   }
 
   fun close() {

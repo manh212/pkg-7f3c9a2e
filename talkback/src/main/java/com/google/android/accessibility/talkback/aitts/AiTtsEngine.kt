@@ -194,7 +194,7 @@ object AiTtsEngine : InternalAiTts.Provider {
   }
 
   internal fun runtimeStatus(): String =
-    synthesizer?.let { "${it.status()} readerCacheBytes=${it.cache.bytes}" } ?: "unloaded"
+    synthesizer?.let { "${it.status()} readerCacheBytes=${it.cache.bytes} keyBankBytes=${it.keyBank.bytes}" } ?: "unloaded"
 
   override fun clearReaderCache() {
     prediction?.cancel()
@@ -293,12 +293,41 @@ object AiTtsEngine : InternalAiTts.Provider {
           synth.useVoice(model, voice).use {
             synth.prewarm(model, voice, trace) { !cloning.get() && version == warmVersion.get() }
           }
+          if (!cloning.get() && version == warmVersion.get() && !speaking.get()) {
+            scheduleKeyBankWarm(app, model, voice, version, 40L)
+          }
         }
       }.onFailure {
         trace?.mark("prewarm_failed", "type=${it.javaClass.simpleName}")
         LogUtils.e(TAG, it, "AI voice prewarm failed")
       }
     }
+  }
+
+  private fun scheduleKeyBankWarm(
+    app: Context,
+    model: LocalTtsModel,
+    voice: String,
+    version: Long,
+    delayMs: Long,
+  ) {
+    mainHandler.postDelayed({
+      if (cloning.get() || version != warmVersion.get() || speaking.get()) return@postDelayed
+      synthWorker.execute {
+        if (cloning.get() || version != warmVersion.get() || speaking.get()) return@execute
+        val synth = sharedSynth(app)
+        val hasMore = runCatching {
+          synth.useVoice(model, voice).use {
+            synth.warmNextKey(model, voice, AiVoiceTrace.start("keybank")) {
+              !cloning.get() && version == warmVersion.get() && !speaking.get()
+            }
+          }
+        }.getOrDefault(false)
+        if (hasMore && !cloning.get() && version == warmVersion.get() && !speaking.get()) {
+          scheduleKeyBankWarm(app, model, voice, version, 40L)
+        }
+      }
+    }, delayMs)
   }
 
   override fun getDisplayName(context: Context): String =
@@ -567,8 +596,9 @@ object AiTtsEngine : InternalAiTts.Provider {
     prediction?.claim(session, text)
     predictionVersion.incrementAndGet()
     val usage = streamToUsage(stream)
+    val pinnedKey = DongLaoKeyBank.isPinned(text)
     val clampedVolume = volume.coerceIn(0f, 2f)
-    val clampedRate = rate.coerceIn(0.5f, 3.0f)
+    val clampedRate = VieNeuKeyBank.capRate(text, rate.coerceIn(0.5f, 3.0f))
     val clampedPitch = pitch.coerceIn(0.5f, 2.0f)
     val modelKey = model.id + "/" + model.revision
     val capacity = buffering.capacity(modelKey, clampedRate)
@@ -578,13 +608,17 @@ object AiTtsEngine : InternalAiTts.Provider {
     val queuedAt = SystemClock.uptimeMillis()
     trace?.mark("queued", "generation=$myGen usage=$usage rate=$clampedRate pitch=$clampedPitch volume=$clampedVolume customVoice=${TurboLocalTtsBridge.isCustomVoiceId(voiceId)}")
     val plan = session?.let { synth.cache.plan(it, text) }
-    val ready = session?.let { synth.cache.ready(it, text) }
+    val keyHit = if (pinnedKey) synth.cachedKey(model, voiceId, text) else null
+    val ready = keyHit ?: session?.let { synth.cache.ready(it, text) }
     if (ready != null) {
-      trace?.mark("cache_hit", "early=true samples=${ready.pcm.size}")
+      trace?.mark(if (keyHit != null) "keybank_hit" else "cache_hit", "early=true samples=${ready.pcm.size}")
       playWorker.execute {
         if (generation.get() == myGen) {
           try {
-            val pcm = VoiceTempo(clampedRate, clampedPitch).process(ready.pcm, true)
+            val processed = VoiceTempo(clampedRate, clampedPitch).process(ready.pcm, true)
+            val pcm = if (pinnedKey && processed.isNotEmpty()) {
+              VieNeuKeyBank.padShortKey(processed, addLead = true, addTail = true)
+            } else processed
             if (pcm.isNotEmpty()) chunkQueue.offer(pcm)
           } catch (_: Exception) {
             packet.synthesisFailed.set(true)
@@ -632,7 +666,7 @@ object AiTtsEngine : InternalAiTts.Provider {
           trace?.mark("chunk", "index=$i chars=${piece.text.length}")
           val started = SystemClock.elapsedRealtime()
           val cached = session?.let { synth.cache.get(it, piece.text.trim()) }
-          val window = if (i == 0 && cached == null && buffering.canStream(modelKey, clampedRate, piece.text)) {
+          val window = if (i == 0 && cached == null && !pinnedKey && buffering.canStream(modelKey, clampedRate, piece.text)) {
             FrameWindow(clampedRate) { samples ->
               if (active()) {
                 val group = tempo.process(synth.floatToPcm16(samples), false)
@@ -673,7 +707,14 @@ object AiTtsEngine : InternalAiTts.Provider {
             padding == 0 -> clip.pcm
             else -> ShortArray(padding + clip.pcm.size).also { clip.pcm.copyInto(it, padding) }
           }
-          val pcm = tempo.process(source, i == pieces.lastIndex)
+          if (pinnedKey && cached == null && pieces.size == 1 && i == 0) {
+            synth.storeKey(model, voiceId, text, clip)
+            trace?.mark("keybank_store", "key=${text.trim()} samples=${clip.pcm.size} bytes=${synth.keyBank.bytes}")
+          }
+          val processedPcm = tempo.process(source, i == pieces.lastIndex)
+          val pcm = if (pinnedKey && processedPcm.isNotEmpty()) {
+            VieNeuKeyBank.padShortKey(processedPcm, addLead = i == 0, addTail = i == pieces.lastIndex)
+          } else processedPcm
           trace?.mark("tempo", "index=$i speed=$clampedRate pitch=$clampedPitch input=${source.size} output=${pcm.size}")
           if (pcm.isNotEmpty()) buffered.add(pcm)
           if (i + 1 < minOf(startAfter, pieces.size)) continue

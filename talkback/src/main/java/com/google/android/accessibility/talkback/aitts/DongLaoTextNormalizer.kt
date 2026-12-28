@@ -6,6 +6,7 @@ import java.util.Locale
 internal object DongLaoTextNormalizer {
   private val ZERO_WIDTH = Regex("[\\u200B-\\u200D\\uFEFF]")
   private val EMOTION_TAG = Regex("<\\|emotion_\\d+\\|>")
+  private val VIE_CUE_TAG = Regex("<\\|emotion_[123]\\|>")
   private val PAUSE_PUNCT = Regex("[—–•·|]+")
   private val URL_REGEX = Regex("(?i)\\b(?:https?://|www\\.)([a-z0-9-]+(?:\\.[a-z0-9-]+)+)(?:[/?#][^\\s,;]*?(?=[.,;!?]*(?:\\s|$)))?")
   private val EMAIL_REGEX = Regex("(?i)\\b([a-z0-9._%+-]+)@([a-z0-9-]+(?:\\.[a-z0-9-]+)+)\\b")
@@ -256,5 +257,33 @@ internal object DongLaoTextNormalizer {
     cleaned = WHITESPACE.replace(cleaned, " ").trim()
     if (cleaned.isEmpty()) return "."
     return if (cleaned.last() in listOf('.', '!', '?', '"', '\'')) cleaned else "$cleaned."
+  }
+
+  fun normalizePreservingCues(text: String): String {
+    if (!VIE_CUE_TAG.containsMatchIn(text)) return normalize(text)
+    val result = StringBuilder()
+    var cursor = 0
+    for (match in VIE_CUE_TAG.findAll(text)) {
+      val fragment = text.substring(cursor, match.range.first)
+      if (fragment.isNotBlank()) {
+        val cleaned = normalize(fragment).trimEnd('.', ' ')
+        if (cleaned.isNotEmpty() && cleaned != ".") {
+          if (result.isNotEmpty()) result.append(' ')
+          result.append(cleaned)
+        }
+      }
+      if (result.isNotEmpty()) result.append(' ')
+      result.append(match.value)
+      cursor = match.range.last + 1
+    }
+    val tail = text.substring(cursor)
+    if (tail.isNotBlank()) {
+      val cleaned = normalize(tail)
+      if (cleaned.isNotEmpty() && cleaned != ".") {
+        if (result.isNotEmpty()) result.append(' ')
+        result.append(cleaned)
+      }
+    }
+    return if (result.isEmpty()) "." else result.toString()
   }
 }
