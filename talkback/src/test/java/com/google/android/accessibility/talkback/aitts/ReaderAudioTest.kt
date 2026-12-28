@@ -79,8 +79,8 @@ class ReaderAudioTest {
     var now = 0L
     val fast = FrameWindow(2f, { now }) { throw AssertionError() }
     assertFalse(fast.due(8))
-    assertTrue(fast.due(14))
-    fast.offer(FloatArray(14 * 3840))
+    assertTrue(fast.due(10))
+    fast.offer(FloatArray(10 * 3840))
     assertEquals(0, fast.sent)
     val slow = FrameWindow(1f, { now }) { throw AssertionError() }
     assertTrue(slow.due(8))
@@ -88,7 +88,7 @@ class ReaderAudioTest {
     slow.offer(FloatArray(8 * 3840) { 0.25f })
     assertEquals(0, slow.sent)
     assertFalse(slow.due(14))
-    assertFalse(fast.due(26))
+    assertFalse(fast.due(18))
   }
 
   @Test

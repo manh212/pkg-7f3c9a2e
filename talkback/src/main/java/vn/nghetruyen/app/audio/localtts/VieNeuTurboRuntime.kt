@@ -527,7 +527,7 @@ internal class VieNeuTurboRuntime(
             try {
                 checkCurrent()
                 val nativeBackboneActive = useWindowedCodec && backboneEngineHandle != 0L &&
-                    promptLength + limit <= 512 &&
+                    promptLength + limit <= 1024 &&
                     measure("native_prefill") {
                         VieNeuNativeOps.backbonePrefill(backboneEngineHandle, prompt, promptLength, hiddenScratch)
                     }
@@ -697,7 +697,7 @@ internal class FrameWindow(
     private val started = clock()
     private var previousOffset = 0
     private val prefixChunks = ArrayList<FloatArray>()
-    private val framesBeforeStart = kotlin.math.ceil(6.0 * rate.coerceAtLeast(1f)).toInt()
+    private val framesBeforeStart = minOf(8, maxOf(6, kotlin.math.ceil(4.0 * rate.coerceAtLeast(1f)).toInt()))
     private var next = framesBeforeStart + 2
     private var previous: FloatArray? = null
     private var lastDelivery = started
@@ -707,7 +707,7 @@ internal class FrameWindow(
 
     fun due(frames: Int): Boolean {
         if (frames != next) return false
-        if (sent == 0 && clock() - started > framesBeforeStart * 80L * 0.65 / rate) {
+        if (sent == 0 && clock() - started > maxOf(400L, (framesBeforeStart * 80L * 0.85 / rate).toLong())) {
             next = Int.MAX_VALUE
             return false
         }
@@ -731,7 +731,7 @@ internal class FrameWindow(
     fun offerWindow(samples: FloatArray, offset: Int) {
         val now = clock()
         val end = offset + samples.size - 2 * 3840
-        if (end <= sent || (sent == 0 && now - started > end / 48.0 / rate * 0.65)) {
+        if (end <= sent || (sent == 0 && now - started > maxOf(400.0, end / 48.0 / rate * 0.85))) {
             next = Int.MAX_VALUE
             return
         }

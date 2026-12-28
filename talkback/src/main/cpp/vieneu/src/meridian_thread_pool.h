@@ -99,9 +99,10 @@ private:
         for (;;) {
             uint64_t cur = gen_.load(std::memory_order_acquire);
             if (cur == my_gen) {
-                const auto deadline = std::chrono::steady_clock::now() + std::chrono::microseconds(120);
+                const auto deadline = std::chrono::steady_clock::now() + std::chrono::microseconds(400);
+                int spins = 0;
                 while ((cur = gen_.load(std::memory_order_acquire)) == my_gen) {
-                    if (std::chrono::steady_clock::now() >= deadline) break;
+                    if ((++spins & 63) == 0 && std::chrono::steady_clock::now() >= deadline) break;
                 }
                 if (cur == my_gen) {
                     sleeping_.fetch_add(1, std::memory_order_seq_cst);

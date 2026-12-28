@@ -764,9 +764,13 @@ void NativeAcousticEngine::step_token(
         const size_t head_base = static_cast<size_t>(hd) * kMaxPos * kHeadDim;
         float* kh_slot = k_cache + head_base + static_cast<size_t>(kv_len) * kHeadDim;
         float* vh_slot = v_cache + head_base + static_cast<size_t>(kv_len) * kHeadDim;
-        rms_norm(q_raw + hd * kHeadDim, q_norm_w_, q_normed, kHeadDim, kEps);
         rms_norm(k_raw + hd * kHeadDim, k_norm_w_, kh_slot, kHeadDim, kEps);
         std::memcpy(vh_slot, v_raw + hd * kHeadDim, kHeadDim * sizeof(float));
+        if (seq == 1) {
+            std::memcpy(attn_out + hd * kHeadDim, v_raw + hd * kHeadDim, kHeadDim * sizeof(float));
+            continue;
+        }
+        rms_norm(q_raw + hd * kHeadDim, q_norm_w_, q_normed, kHeadDim, kEps);
 
         float scores[kMaxPos];
         float max_s = -1e30f;

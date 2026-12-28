@@ -30,7 +30,7 @@ private:
     static constexpr int kQkvDim = kHidden + 2 * kKvDim;
     static constexpr int kGqaGroup = kHeads / kKvHeads;
     static constexpr int kInter = 3072;
-    static constexpr int kMaxSeq = 512;
+    static constexpr int kMaxSeq = 1024;
     static constexpr float kEps = 1e-6f;
     static constexpr float kRopeTheta = 10000.0f;
 
