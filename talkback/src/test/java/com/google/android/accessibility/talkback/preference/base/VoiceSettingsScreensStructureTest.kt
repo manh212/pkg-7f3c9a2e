@@ -89,11 +89,16 @@ class VoiceSettingsScreensStructureTest {
       stream: Preference?,
     ) {
       val quality = profile.findPreference<Preference>(qualityKey)!!
+      val mediumMode = profile.findPreference<Preference>(
+        com.google.android.accessibility.utils.output.InternalAiTts.PREF_AI_MEDIUM_FAST,
+      )!!
       val clone = profile.findPreference<Preference>("ai_voice_clone_action")!!
       assertFalse(quality.isVisible)
+      assertFalse(mediumMode.isVisible)
       assertFalse(clone.isVisible)
       assertEquals(voice.order + 1, quality.order)
-      assertEquals(quality.order + 1, clone.order)
+      assertEquals(quality.order + 1, mediumMode.order)
+      assertEquals(mediumMode.order + 1, clone.order)
       if (stream != null) {
         assertEquals(clone.order + 1, stream.order)
       }
