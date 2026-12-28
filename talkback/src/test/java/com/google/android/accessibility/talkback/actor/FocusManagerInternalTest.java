@@ -294,6 +294,91 @@ public class FocusManagerInternalTest {
   }
 
   @Test
+  public void bothSwipeDirectionsKeepConfirmedElementAcrossTemporaryDocumentFocus() {
+    for (int direction : new int[] {
+        TraversalStrategy.SEARCH_FOCUS_FORWARD, TraversalStrategy.SEARCH_FOCUS_BACKWARD}) {
+      history.clear();
+      long start = SystemClock.uptimeMillis();
+      NavigationAction action = new NavigationAction.Builder()
+          .setAction(NavigationAction.DIRECTIONAL_NAVIGATION)
+          .setTarget(NavigationTarget.TARGET_DEFAULT)
+          .setDirection(direction).build();
+      FocusActionInfo swipe = FocusActionInfo.builder()
+          .setSourceAction(FocusActionInfo.LOGICAL_NAVIGATION).setNavigationAction(action).build();
+      AccessibilityNodeInfoCompat pivot = node();
+      pivot.addAction(AccessibilityNodeInfoCompat.ACTION_NEXT_HTML_ELEMENT);
+      history.recordAfterFeedback(pivot, swipe, start, null, null);
+      assertNotNull(history.reader.webReadingPosition(7, start));
+      assertNull(history.reader.webReadingPosition(8, start));
+      history.onPendingAccessibilityFocusActionOnWebElement(swipe, start, null, null, pivot);
+      AccessibilityNodeInfoCompat root = node();
+      root.setClassName("android.webkit.WebView");
+      root.getExtras().putString("AccessibilityNodeInfo.chromeRole", "rootWebArea");
+      AccessibilityEvent temporary = webEvent(root, start);
+      assertNull(history.matchFocusActionRecordFromEvent(temporary));
+      assertTrue(history.hasRecentPendingWebMove(7, start));
+      assertEquals(pivot, history.reader.webReadingPosition(7, start).getFocusedNode());
+      AccessibilityNodeInfoCompat next = node();
+      AccessibilityEvent result = webEvent(next, start);
+      assertNotNull(history.matchFocusActionRecordFromEvent(result));
+      assertEquals(next, history.reader.webReadingPosition(7, start).getFocusedNode());
+      assertNull(history.reader.webReadingPosition(7, start + 10_000));
+      history.reader.onManualWebScroll(7, start);
+      shadowOf(Looper.getMainLooper()).idle();
+      assertNull(history.reader.webReadingPosition(7, start + 1));
+      temporary.recycle();
+      result.recycle();
+    }
+  }
+
+  @Test
+  public void webReplacementMustBeUniqueAmongSiblingsAndWithinBudget() {
+    AccessibilityNodeInfoCompat before = node();
+    before.setText("paragraph");
+    before.addAction(AccessibilityNodeInfoCompat.ACTION_NEXT_HTML_ELEMENT);
+    FocusActionRecord record = FocusActionRecord.createWithoutPath(before, actionInfo(), 10L, null);
+    AccessibilityNodeInfoCompat parent = node();
+    AccessibilityNodeInfoCompat after = node();
+    after.setText("paragraph");
+    after.setVisibleToUser(true);
+    after.addAction(AccessibilityNodeInfoCompat.ACTION_NEXT_HTML_ELEMENT);
+    shadowOf(parent.unwrap()).addChild(after.unwrap());
+    assertNull(record.findWebReplacement(parent, 0L));
+    assertEquals(after, record.findWebReplacement(parent, Long.MAX_VALUE));
+    AccessibilityNodeInfoCompat duplicate = node();
+    duplicate.setText("paragraph");
+    duplicate.setVisibleToUser(true);
+    duplicate.addAction(AccessibilityNodeInfoCompat.ACTION_NEXT_HTML_ELEMENT);
+    shadowOf(parent.unwrap()).addChild(duplicate.unwrap());
+    assertNull(record.findWebReplacement(parent, Long.MAX_VALUE));
+  }
+
+  @Test
+  public void wrongRoleDoesNotConsumeHeadingMove() {
+    long start = SystemClock.uptimeMillis();
+    FocusActionInfo heading = FocusActionInfo.builder()
+        .setSourceAction(FocusActionInfo.LOGICAL_NAVIGATION)
+        .setNavigationAction(directionalWebAction(
+            NavigationTarget.TARGET_HEADING, NavigationAction.DIRECTIONAL_NAVIGATION))
+        .build();
+    AccessibilityNodeInfoCompat pivot = node();
+    pivot.addAction(AccessibilityNodeInfoCompat.ACTION_NEXT_HTML_ELEMENT);
+    history.onPendingAccessibilityFocusActionOnWebElement(heading, start, null, null, pivot);
+    AccessibilityNodeInfoCompat button = node();
+    button.getExtras().putString("AccessibilityNodeInfo.chromeRole", "button");
+    AccessibilityEvent intermediate = webEvent(button, start);
+    assertNull(history.matchFocusActionRecordFromEvent(intermediate));
+    assertTrue(history.hasRecentPendingWebMove(7, start));
+    AccessibilityNodeInfoCompat next = node();
+    next.setHeading(true);
+    AccessibilityEvent result = webEvent(next, start);
+    assertNotNull(history.matchFocusActionRecordFromEvent(result));
+    assertFalse(history.hasRecentPendingWebMove(7, start));
+    intermediate.recycle();
+    result.recycle();
+  }
+
+  @Test
   public void deliberateEntryIntoWebDocumentCanConfirmRoot() {
     long start = SystemClock.uptimeMillis();
     FocusActionInfo entry = FocusActionInfo.builder()

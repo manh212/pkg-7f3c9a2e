@@ -576,6 +576,26 @@ public final class SpeakWhileScrollingTest {
     return scrollNode(className, null, actions);
   }
 
+  @Test
+  public void chatMayTransferFocusToAnotherParagraphDuringScroll() {
+    AccessibilityNodeInfoCompat chat = list(1);
+    AccessibilityNodeInfoCompat oldParagraph = textNode("before", chat);
+    AccessibilityNodeInfoCompat newParagraph = textNode("after", chat);
+    assertTrue(FocusProcessorForLogicalNavigation.acceptsScrollFocusShift(
+        newParagraph, chat, oldParagraph, false, 64));
+    assertTrue(FocusProcessorForLogicalNavigation.acceptsScrollFocusShift(
+        oldParagraph, chat, newParagraph, false, 64));
+    assertFalse(FocusProcessorForLogicalNavigation.acceptsScrollFocusShift(
+        newParagraph, chat, oldParagraph, true, 64));
+    assertFalse(FocusProcessorForLogicalNavigation.acceptsScrollFocusShift(
+        newParagraph, chat, oldParagraph, false, 1500));
+    assertFalse(FocusProcessorForLogicalNavigation.acceptsScrollFocusShift(
+        textNode("outside", null), chat, oldParagraph, false, 64));
+    newParagraph.unwrap().setEditable(true);
+    assertFalse(FocusProcessorForLogicalNavigation.acceptsScrollFocusShift(
+        newParagraph, chat, oldParagraph, false, 64));
+  }
+
   private static AccessibilityNodeInfoCompat list(int columns) {
     AccessibilityNodeInfo raw = AccessibilityNodeInfo.obtain();
     raw.setClassName("androidx.recyclerview.widget.RecyclerView");

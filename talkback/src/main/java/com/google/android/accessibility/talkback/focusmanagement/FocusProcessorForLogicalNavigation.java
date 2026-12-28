@@ -320,6 +320,7 @@ public class FocusProcessorForLogicalNavigation {
 
   /** When the last auto scroll for a navigation started, in {@link SystemClock#uptimeMillis()}. */
   private long lastAutoScrollUptime;
+  private int scrollNavigationSerial;
 
   /** The scroll whose list a node is being followed for, which decides when to search. */
   private @Nullable AutoScrollCallback trackedCallback;
@@ -1134,6 +1135,10 @@ public class FocusProcessorForLogicalNavigation {
       return false;
     }
     Performance.getInstance().onNavigationApp(eventId, pivot.getPackageName());
+    if (navigationAction.actionType != NavigationAction.DIRECTIONAL_NAVIGATION
+        && actorState != null && actorState.getFocusHistory() != null) {
+      actorState.getFocusHistory().onManualWebScroll(pivot.getWindowId(), SystemClock.uptimeMillis());
+    }
     if (isMoveToNextOrPreviousItem(navigationAction)
         && TraversalStrategyUtils.getLogicalDirection(
             navigationAction.searchDirection, WindowUtils.isScreenLayoutRTL(service))
@@ -1426,13 +1431,29 @@ public class FocusProcessorForLogicalNavigation {
     // Focus lost in a list that was just navigated goes on from its place before input focus,
     // so input focus is not asked for yet when moving to the next or previous item.
     boolean recoverLostPivot =
-        navigationAction.useInputFocusAsPivotIfEmpty
-            && isMoveToNextOrPreviousItem(navigationAction);
+        navigationAction.useInputFocusAsPivotIfEmpty && canRecoverWebPivot(navigationAction);
     AccessibilityNodeInfoCompat pivot =
         accessibilityFocusMonitor.getAccessibilityFocus(
             recoverLostPivot ? false : navigationAction.useInputFocusAsPivotIfEmpty,
             /* requireEditable= */ false,
             /* isCurrent= */ Filter.node(TraversalTreeCache::holds));
+    if ((pivot == null || WebInterfaceUtils.isWebDocumentRoot(pivot))
+        && canRecoverWebPivot(navigationAction)
+        && actorState != null && actorState.getFocusHistory() != null) {
+      ScreenState stable = screenState.getStableScreenState();
+      AccessibilityWindowInfo window = stable == null ? null : stable.getActiveWindow();
+      if (window != null && (pivot == null || window.getId() == pivot.getWindowId())) {
+        FocusActionRecord last = actorState.getFocusHistory().webReadingPosition(
+            window.getId(), SystemClock.uptimeMillis());
+        if (last != null && last.getActionTime() >= stable.getScreenTransitionStartTime()) {
+          AccessibilityNodeInfoCompat recovered = last.getSurvivingWebPivot(pivot);
+          if (recovered != null) {
+            LogUtils.d(TAG, "Continuing web navigation from the verified reading position.");
+            return recovered;
+          }
+        }
+      }
+    }
     if (pivot != null
         && pivot.isScrollable()
         && !WebInterfaceUtils.isWebDocumentRoot(pivot)
@@ -1470,7 +1491,9 @@ public class FocusProcessorForLogicalNavigation {
       // Focus lost in a list that was just navigated, such as an item drawn again or scrolled
       // away, goes on from its place: a text field with input focus, such as a chat's message
       // field, would otherwise take over and every item between would be skipped.
-      pivot = recoverLostListPivot(navigationAction);
+      if (isMoveToNextOrPreviousItem(navigationAction)) {
+        pivot = recoverLostListPivot(navigationAction);
+      }
       if (pivot == null) {
         pivot =
             accessibilityFocusMonitor.getAccessibilityFocus(
@@ -1505,28 +1528,6 @@ public class FocusProcessorForLogicalNavigation {
             && AccessibilityNodeInfoUtils.isVisible(latest)) {
           LogUtils.d(TAG, "Continuing from the native focus set after the scroll.");
           pivot = latest;
-        }
-      }
-    }
-
-    if (WebInterfaceUtils.isWebDocumentRoot(pivot)
-        && canRecoverWebPivot(navigationAction)
-        && actorState != null && actorState.getFocusHistory() != null) {
-      FocusActionRecord record =
-          actorState.getFocusHistory().getLatestFocusActionRecordIncludingPending();
-      ScreenState stableState = screenState.getStableScreenState();
-      long now = SystemClock.uptimeMillis();
-      if (record != null
-          && record.getExtraInfo().sourceAction == FocusActionInfo.LOGICAL_NAVIGATION
-          && now >= record.getActionTime()
-          && now - record.getActionTime() < LOST_PIVOT_MS
-          && stableState != null
-          && stableState.getActiveWindow() != null
-          && stableState.getActiveWindow().getId() == pivot.getWindowId()) {
-        AccessibilityNodeInfoCompat surviving = record.getSurvivingWebPivot(pivot);
-        if (surviving != null) {
-          LogUtils.d(TAG, "Continue in the same web document from the last confirmed element.");
-          pivot = surviving;
         }
       }
     }
@@ -6053,7 +6054,7 @@ public class FocusProcessorForLogicalNavigation {
     AccessibilityNodeInfoCompat currentFocus = accessibilityFocusMonitor.getAccessibilityFocus(false);
     if (currentFocus != null && !currentFocus.equals(track.callback.pivot)
         && !fellToContainer(currentFocus, list, track.callback.pivot)
-        && !isPivotRecycledInList(currentFocus, list, track.callback.pivot)) {
+        && !canContinueAfterFocusShift(currentFocus, list, track.callback.pivot, sourceAction)) {
       detachScrollCallback();
       Performance.getInstance().onNavigationFailed(track.eventId, "scroll_focus_changed");
       return true;
@@ -8047,7 +8048,7 @@ public class FocusProcessorForLogicalNavigation {
     if (focus != null
         && !focus.equals(callback.pivot)
         && !fellToContainer(focus, list, callback.pivot)
-        && !isPivotRecycledInList(focus, list, callback.pivot)
+        && !canContinueAfterFocusShift(focus, list, callback.pivot, callback.sourceAction)
         && (currentRow == null || !currentRow.list().equals(list) || currentRow.row() != row)) {
       scrollCallback = null;
       resetScrollRecord(eventId);
@@ -8148,7 +8149,9 @@ public class FocusProcessorForLogicalNavigation {
           accessibilityFocusMonitor.getAccessibilityFocus(/* useInputFocusIfEmpty= */ false);
       final AutoScrollCallback autoScrollCallback = detachScrollCallback();
       boolean pivotRecycledInScrolledList =
-          isPivotRecycledInList(currentFocus, scrolledNode, autoScrollCallback.pivot);
+          currentFocus != null && !currentFocus.equals(autoScrollCallback.pivot)
+              && canContinueAfterFocusShift(currentFocus, scrolledNode, autoScrollCallback.pivot,
+                  autoScrollCallback.sourceAction);
       if (currentFocus == null
           || currentFocus.equals(autoScrollCallback.pivot)
           || fellToContainer(currentFocus, scrolledNode, autoScrollCallback.pivot)
@@ -8202,6 +8205,40 @@ public class FocusProcessorForLogicalNavigation {
         && !currentBounds.isEmpty()
         && !startBounds.isEmpty()
         && !startBounds.equals(currentBounds);
+  }
+
+  private boolean canContinueAfterFocusShift(
+      AccessibilityNodeInfoCompat focus, AccessibilityNodeInfoCompat list,
+      AccessibilityNodeInfoCompat pivot, NavigationAction action) {
+    if (!isMoveToNextOrPreviousItem(action)) {
+      return isPivotRecycledInList(focus, list, pivot);
+    }
+    FocusActionRecord latest = actorState == null || actorState.getFocusHistory() == null
+        ? null : actorState.getFocusHistory().getLatestFocusActionRecordIncludingPending();
+    boolean interrupted = scrollNavigationSerial != navigationSerial
+        || LatencyExperiments.inputIsActive(0)
+        || (latest != null && latest.getActionTime() >= lastAutoScrollUptime
+            && (!latest.getFocusedNode().equals(pivot)
+                || latest.getExtraInfo().sourceAction != FocusActionInfo.LOGICAL_NAVIGATION));
+    return acceptsScrollFocusShift(focus, list, pivot, interrupted,
+        SystemClock.uptimeMillis() - lastAutoScrollUptime);
+  }
+
+  @VisibleForTesting
+  static boolean acceptsScrollFocusShift(
+      AccessibilityNodeInfoCompat focus, AccessibilityNodeInfoCompat list,
+      AccessibilityNodeInfoCompat pivot, boolean interrupted, long elapsed) {
+    if (interrupted || elapsed < 0 || elapsed >= MAX_DEFER_MS
+        || focus.getWindowId() != list.getWindowId() || pivot.getWindowId() != list.getWindowId()
+        || focus.isEditable() || WebInterfaceUtils.supportsWebActions(focus)
+        || !AccessibilityNodeInfoUtils.hasAncestor(focus, list)) {
+      return false;
+    }
+    if (elapsed <= 500 && !WebInterfaceUtils.supportsWebActions(pivot)
+        && AccessibilityNodeInfoUtils.hasAncestor(pivot, list)) {
+      return true;
+    }
+    return !AccessibilityNodeInfoCompat.obtain(pivot).refresh();
   }
 
   private static boolean fellToContainer(
@@ -8657,7 +8694,7 @@ public class FocusProcessorForLogicalNavigation {
           if (focus != null
               && !focus.equals(focusBeforeScroll)
               && !fellToContainer(focus, scrolledNode, focusBeforeScroll)
-              && !isPivotRecycledInList(focus, scrolledNode, focusBeforeScroll)) {
+              && !canContinueAfterFocusShift(focus, scrolledNode, focusBeforeScroll, sourceAction)) {
             return;
           }
           scrolledNode.refresh();
@@ -9486,6 +9523,7 @@ public class FocusProcessorForLogicalNavigation {
       parent.checkOneEventScroll();
       // Each callback is created as its scroll starts. See listStillMoving().
       parent.lastAutoScrollUptime = SystemClock.uptimeMillis();
+      parent.scrollNavigationSerial = parent.navigationSerial;
       parent.priorRange = sourceAction.autoScrollAttempt > 0 ? parent.observedRange : null;
       parent.observedRange = null;
       parent.observedRangeChange = false;

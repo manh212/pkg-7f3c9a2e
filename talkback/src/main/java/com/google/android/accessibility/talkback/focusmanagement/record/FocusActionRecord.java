@@ -251,49 +251,96 @@ public class FocusActionRecord {
     return getAncestorIdentityPath().getSavedAncestorNodes();
   }
 
-  /** A still-existing item in this same document can anchor navigation if web focus vanishes. */
+  private static boolean isChromiumDocument(AccessibilityNodeInfoCompat node) {
+    return TextUtils.equals("rootWebArea", AccessibilityNodeInfoUtils.getChromeRole(node));
+  }
+
+  private static boolean sameWebNode(AccessibilityNodeInfoCompat saved, AccessibilityNodeInfoCompat live) {
+    if (saved.getWindowId() != live.getWindowId()
+        || !TextUtils.equals(saved.getPackageName(), live.getPackageName())) return false;
+    String id = saved.getUniqueId();
+    if (id != null) return id.equals(live.getUniqueId());
+    return saved.equals(live) && sameWebLabel(saved, live);
+  }
+
+  private static boolean sameWebLabel(AccessibilityNodeInfoCompat saved, AccessibilityNodeInfoCompat live) {
+    return (!TextUtils.isEmpty(saved.getText()) || !TextUtils.isEmpty(saved.getContentDescription()))
+        && TextUtils.equals(saved.getText(), live.getText())
+        && TextUtils.equals(saved.getContentDescription(), live.getContentDescription())
+        && TextUtils.equals(saved.getClassName(), live.getClassName())
+        && TextUtils.equals(AccessibilityNodeInfoUtils.getChromeRole(saved),
+            AccessibilityNodeInfoUtils.getChromeRole(live));
+  }
+
+  private static boolean belongsToDocument(AccessibilityNodeInfoCompat node,
+      AccessibilityNodeInfoCompat document, long deadline) {
+    for (int depth = 0; depth < 48 && node != null; depth++) {
+      if (isChromiumDocument(node)) return sameWebNode(document, node);
+      if (android.os.SystemClock.uptimeMillis() >= deadline) return false;
+      node = node.getParent();
+    }
+    return false;
+  }
+
   public @Nullable AccessibilityNodeInfoCompat getSurvivingWebPivot(
-      @NonNull AccessibilityNodeInfoCompat documentRoot) {
-    if (focusedNode.getWindowId() != documentRoot.getWindowId()
-        || uniqueId == null || focusedNode.equals(documentRoot)
-        || WebInterfaceUtils.isWebDocumentRoot(focusedNode)
-        || !WebInterfaceUtils.supportsWebActions(focusedNode)
-        || !WebInterfaceUtils.isWebDocumentRoot(documentRoot)) {
-      return null;
-    }
-    if (!"rootWebArea".contentEquals(
-        String.valueOf(AccessibilityNodeInfoUtils.getChromeRole(documentRoot)))) {
-      if (documentRoot.getChildCount() != 1) {
-        return null;
+      @Nullable AccessibilityNodeInfoCompat documentRoot) {
+    if (WebInterfaceUtils.isWebDocumentRoot(focusedNode)
+        || !WebInterfaceUtils.supportsWebActions(focusedNode)) return null;
+    long deadline = android.os.SystemClock.uptimeMillis() + 24;
+    if (documentRoot != null) {
+      if (documentRoot.getWindowId() != focusedNode.getWindowId()
+          || !WebInterfaceUtils.isWebDocumentRoot(documentRoot)
+          || !TextUtils.equals(documentRoot.getPackageName(), focusedNode.getPackageName())) return null;
+      if (!isChromiumDocument(documentRoot)) {
+        if (documentRoot.getChildCount() != 1) return null;
+        documentRoot = documentRoot.getChild(0);
+        if (documentRoot == null || !isChromiumDocument(documentRoot)) return null;
       }
-      AccessibilityNodeInfoCompat child = documentRoot.getChild(0);
-      if (child == null || !"rootWebArea".contentEquals(
-          String.valueOf(AccessibilityNodeInfoUtils.getChromeRole(child)))) {
-        return null;
-      }
-      documentRoot = child;
     }
-    String documentId = compoundPackageNameAndUniqueId(documentRoot);
-    if (documentId == null) return null;
-    boolean sameDocument = false;
-    for (AccessibilityNodeInfoCompat ancestor : getReadyAncestorNodes()) {
-      if ("rootWebArea".contentEquals(
-              String.valueOf(AccessibilityNodeInfoUtils.getChromeRole(ancestor)))
-          && documentId.equals(compoundPackageNameAndUniqueId(ancestor))) {
-        sameDocument = true;
+    List<AccessibilityNodeInfoCompat> path = getReadyAncestorNodes();
+    AccessibilityNodeInfoCompat savedDocument = null;
+    for (AccessibilityNodeInfoCompat ancestor : path) {
+      if (isChromiumDocument(ancestor)) {
+        savedDocument = ancestor;
         break;
       }
     }
-    if (!sameDocument) {
-      LogUtils.d(TAG, "Lost web focus: no verified matching document.");
-      return null;
+    if (documentRoot == null) {
+      if (savedDocument == null) return null;
+      documentRoot = AccessibilityNodeInfoCompat.obtain(savedDocument);
+      if (!documentRoot.refresh() || !isChromiumDocument(documentRoot)) return null;
     }
-    // Do not search, wait for a path snapshot, or use a removed/recycled item as a pivot.
-    AccessibilityNodeInfoCompat copy = AccessibilityNodeInfoCompat.obtain(focusedNode);
-    boolean exists = copy.refresh();
-    boolean sameItem = exists && uniqueId.equals(compoundPackageNameAndUniqueId(copy));
-    if (!sameItem) LogUtils.d(TAG, "Lost web focus: saved item exists=%s sameIdentity=%s", exists, sameItem);
-    return sameItem && WebInterfaceUtils.supportsWebActions(copy) ? copy : null;
+    if (savedDocument != null && !sameWebNode(savedDocument, documentRoot)) return null;
+    AccessibilityNodeInfoCompat live = AccessibilityNodeInfoCompat.obtain(focusedNode);
+    if (live.refresh() && sameWebNode(focusedNode, live)
+        && WebInterfaceUtils.supportsWebActions(live) && !WebInterfaceUtils.isWebDocumentRoot(live)
+        && belongsToDocument(live, documentRoot, deadline)) return live;
+    if (savedDocument == null || path.size() < 2 || !path.get(0).equals(focusedNode)
+        || android.os.SystemClock.uptimeMillis() >= deadline) return null;
+    AccessibilityNodeInfoCompat parent = AccessibilityNodeInfoCompat.obtain(path.get(1));
+    if (!parent.refresh() || !sameWebNode(path.get(1), parent)
+        || !belongsToDocument(parent, documentRoot, deadline)) return null;
+    return findWebReplacement(parent, deadline);
+  }
+
+  @androidx.annotation.VisibleForTesting
+  public @Nullable AccessibilityNodeInfoCompat findWebReplacement(
+      AccessibilityNodeInfoCompat parent, long deadline) {
+    int count = parent.getChildCount();
+    if (count > 32) return null;
+    AccessibilityNodeInfoCompat match = null;
+    for (int i = 0; i < count; i++) {
+      if (android.os.SystemClock.uptimeMillis() >= deadline) return null;
+      AccessibilityNodeInfoCompat child = parent.getChild(i);
+      if (child == null) return null;
+      if (child.getWindowId() != focusedNode.getWindowId()
+          || !TextUtils.equals(focusedNode.getPackageName(), child.getPackageName())
+          || !sameWebLabel(focusedNode, child) || !WebInterfaceUtils.supportsWebActions(child)
+          || WebInterfaceUtils.isWebDocumentRoot(child)) continue;
+      if (match != null) return null;
+      match = child;
+    }
+    return match != null && match.isVisibleToUser() ? match : null;
   }
 
   /** Returns extra information of the focus action. */

@@ -108,6 +108,14 @@ public final class AccessibilityFocusActionHistory {
       return AccessibilityFocusActionHistory.this.matchFocusActionRecordFromEvent(event);
     }
 
+    public @Nullable FocusActionRecord webReadingPosition(int window, long now) {
+      return AccessibilityFocusActionHistory.this.webReadingPosition(window, now);
+    }
+
+    public void onManualWebScroll(int window, long time) {
+      discardWebPosition(window, time);
+    }
+
     public boolean isUnconfirmedWebRootEvent(
         AccessibilityEvent event, @Nullable AccessibilityNodeInfoCompat node) {
       return AccessibilityFocusActionHistory.this.isUnconfirmedWebRootEvent(event, node);
@@ -239,7 +247,42 @@ public final class AccessibilityFocusActionHistory {
   private @Nullable AccessibilityNodeInfoCompat cachedNodeToRestoreFocus;
 
   private record WebMove(FocusActionInfo info, long time, @Nullable ScreenState screen,
-      @Nullable EventId origin, int window, @Nullable String app, boolean expectsWebElement) {}
+      @Nullable EventId origin, int window, @Nullable String app, boolean expectsWebElement,
+      @Nullable AccessibilityNodeInfoCompat start) {}
+
+  private @Nullable FocusActionRecord readingPosition;
+  private long lastPositionChange = -1;
+
+  private void rememberReadingPosition(FocusActionRecord record) {
+    long time = record.getActionTime();
+    if (time < lastPositionChange) return;
+    AccessibilityNodeInfoCompat node = record.getFocusedNode();
+    FocusActionInfo info = record.getExtraInfo();
+    if (info.isSourceEnsureOnScreen() && readingPosition != null
+        && readingPosition.getFocusedNode().getWindowId() == node.getWindowId()) return;
+    lastPositionChange = time;
+    readingPosition = info.sourceAction == FocusActionInfo.LOGICAL_NAVIGATION
+        && info.navigationAction != null
+        && info.navigationAction.actionType == NavigationAction.DIRECTIONAL_NAVIGATION
+        && WebInterfaceUtils.supportsWebActions(node)
+        && !WebInterfaceUtils.isWebDocumentRoot(node) && !node.isEditable() ? record : null;
+  }
+
+  private void discardWebPosition(int window, long time) {
+    pendingWebMoves.removeIf(move -> move.window() == window && move.time() <= time);
+    if (readingPosition != null && readingPosition.getFocusedNode().getWindowId() == window
+        && readingPosition.getActionTime() <= time) {
+      readingPosition = null;
+      lastPositionChange = Math.max(lastPositionChange, time + 1);
+    }
+  }
+
+  public @Nullable FocusActionRecord webReadingPosition(int window, long now) {
+    FocusActionRecord record = readingPosition;
+    if (record == null || record.getFocusedNode().getWindowId() != window) return null;
+    long age = now - record.getActionTime();
+    return age >= 0 && age < 10_000L ? record : null;
+  }
 
   private final Handler historyHandler = new Handler(Looper.getMainLooper());
   private volatile long historyGeneration;
@@ -300,6 +343,7 @@ public final class AccessibilityFocusActionHistory {
     }
     FocusActionRecord record =
         FocusActionRecord.createWithoutPath(node, extraData, actionTime, originEventId);
+    rememberReadingPosition(record);
     pendingImmediateFocusRecords.offer(record);
     if (pendingImmediateFocusRecords.size() > MAXIMUM_RECORD_QUEUE_SIZE) {
       pendingImmediateFocusRecords.pollFirst();
@@ -354,6 +398,7 @@ public final class AccessibilityFocusActionHistory {
     }
 
     // Add to the record queue.
+    rememberReadingPosition(record);
     focusActionRecordList.offer(record);
     if (focusActionRecordList.size() > MAXIMUM_RECORD_QUEUE_SIZE) {
       // Poll the eldest order if the queue grows up its maximum size.
@@ -511,7 +556,8 @@ public final class AccessibilityFocusActionHistory {
                     && !WebInterfaceUtils.isWebDocumentRoot(pivot)));
     pendingWebMoves.offer(new WebMove(extraData, actionTime, currentScreenState, originEventId,
         pivot == null ? -1 : pivot.getWindowId(), app == null ? null : app.toString(),
-        expectsWebElement));
+        expectsWebElement, expectsWebElement && pivot != null
+            ? AccessibilityNodeInfoCompat.obtain(pivot) : null));
     if (pendingWebMoves.size() > MAXIMUM_RECORD_QUEUE_SIZE) pendingWebMoves.pollFirst();
   }
 
@@ -695,8 +741,8 @@ public final class AccessibilityFocusActionHistory {
       if (!matchesWebMove(move, node, eventTime)) {
         continue;
       }
-      if (move.expectsWebElement() && WebInterfaceUtils.isWebDocumentRoot(node)) {
-        LogUtils.d(TAG, "Ignore document root while waiting for the web navigation target.");
+      if (move.expectsWebElement() && !isExpectedWebTarget(move, node)) {
+        LogUtils.d(TAG, "Ignoring intermediate web focus while waiting for the navigation target.");
         return;
       }
       Performance.getInstance().onNavigationWebFocus(move.origin(), event);
@@ -706,6 +752,25 @@ public final class AccessibilityFocusActionHistory {
       recordAfterFeedback(node, move.info(), move.time(), move.screen(), move.origin());
       return;
     }
+  }
+
+  private static boolean isExpectedWebTarget(WebMove move, AccessibilityNodeInfoCompat node) {
+    if (WebInterfaceUtils.isWebDocumentRoot(node) || node.equals(move.start())) return false;
+    if (move.info().navigationAction.targetType == NavigationTarget.TARGET_DEFAULT) return true;
+    CharSequence role = AccessibilityNodeInfoUtils.getChromeRole(node);
+    if (TextUtils.isEmpty(role)) return true;
+    int target = move.info().navigationAction.targetType;
+    return switch (target) {
+      case NavigationTarget.TARGET_HEADING, NavigationTarget.TARGET_HTML_ELEMENT_HEADING_1,
+          NavigationTarget.TARGET_HTML_ELEMENT_HEADING_2, NavigationTarget.TARGET_HTML_ELEMENT_HEADING_3,
+          NavigationTarget.TARGET_HTML_ELEMENT_HEADING_4, NavigationTarget.TARGET_HTML_ELEMENT_HEADING_5,
+          NavigationTarget.TARGET_HTML_ELEMENT_HEADING_6 ->
+          node.isHeading() || TextUtils.equals(role, "heading");
+      case NavigationTarget.TARGET_LINK, NavigationTarget.TARGET_HTML_ELEMENT_VISITED_LINK,
+          NavigationTarget.TARGET_HTML_ELEMENT_UNVISITED_LINK ->
+          TextUtils.equals(role, "link") || AccessibilityNodeInfoUtils.FILTER_LINK.accept(node);
+      default -> true;
+    };
   }
 
   private static boolean matchesWebMove(
@@ -718,9 +783,8 @@ public final class AccessibilityFocusActionHistory {
 
   private boolean isUnconfirmedWebRootEvent(
       AccessibilityEvent event, @Nullable AccessibilityNodeInfoCompat node) {
-    if (!WebInterfaceUtils.isWebDocumentRoot(node)) {
-      return false;
-    }
+    if (pendingWebMoves.isEmpty() || node == null || (!WebInterfaceUtils.isWebDocumentRoot(node)
+        && !WebInterfaceUtils.supportsWebActions(node))) return false;
     long now = SystemClock.uptimeMillis();
     long raw = event.getEventTime();
     long eventTime = raw > 0 && raw <= now ? raw : now;
@@ -728,7 +792,7 @@ public final class AccessibilityFocusActionHistory {
     while (moves.hasNext()) {
       WebMove move = moves.next();
       if (now - move.time() < 2500L && matchesWebMove(move, node, eventTime)) {
-        return move.expectsWebElement();
+        return move.expectsWebElement() && !isExpectedWebTarget(move, node);
       }
     }
     return false;
@@ -769,6 +833,8 @@ public final class AccessibilityFocusActionHistory {
     }
     focusActionRecordList.clear();
     pendingImmediateFocusRecords.clear();
+    readingPosition = null;
+    lastPositionChange = -1;
 
     // Clear the LruCache.
     windowIdentifierToFocusActionRecordMap.evictAll();

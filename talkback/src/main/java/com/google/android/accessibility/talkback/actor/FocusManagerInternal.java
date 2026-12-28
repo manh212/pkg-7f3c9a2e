@@ -429,6 +429,25 @@ public class FocusManagerInternal {
     }
 
     AccessibilityNodeInfoCompat currentFocus = focusFinder.findFocusCompat(FOCUS_ACCESSIBILITY);
+    if ((currentFocus == null || WebInterfaceUtils.isWebDocumentRoot(currentFocus))
+        && activeWindowId != AccessibilityWindowInfoUtils.WINDOW_ID_NONE) {
+      FocusActionRecord position = history.webReadingPosition(activeWindowId, nowUptimeMs);
+      if (position != null && position.getActionTime() >= state.getScreenTransitionStartTime()
+          && (currentFocus == null || currentFocus.getWindowId() == activeWindowId)
+          && !TouchInteractionMonitor.isTouchPassedToApp() && !LatencyExperiments.inputIsActive(0)
+          && !FocusProcessorForLogicalNavigation.swipeScrollPending()
+          && !LowLatencyAudio.isMicrophoneInUse()) {
+        AccessibilityNodeInfoCompat item = position.getSurvivingWebPivot(currentFocus);
+        if (item != null && item.isVisibleToUser()) {
+          lastConfirmedWebFocusUptimeMs = nowUptimeMs;
+          lastConfirmedWebFocusWindowId = activeWindowId;
+          return focusSameItem(item, eventId);
+        }
+        if (nowUptimeMs - position.getActionTime() < RECENT_USER_NAV_PANE_RESTORE_GUARD_MS) {
+          return true;
+        }
+      }
+    }
     if (currentFocus != null) {
       // Has focus on screen. But when the pane changed since the last recorded focus — BACK
       // out of a chat returns to the list in the same window, so no window change runs the

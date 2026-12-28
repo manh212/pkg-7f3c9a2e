@@ -413,6 +413,9 @@ public class AccessibilityFocusInterpreter
         lastFingerWebScrollTime = scrolled.equals(lastFingerScrolledWebSource)
             ? Math.max(lastFingerWebScrollTime, time) : time;
         lastFingerScrolledWebSource = AccessibilityNodeInfoCompat.obtain(scrolled);
+        if (actorState != null && actorState.getFocusHistory() != null) {
+          actorState.getFocusHistory().onManualWebScroll(scrolled.getWindowId(), time);
+        }
       }
       // Copy the event, because the framework may recycle it after dispatch.
       webScroll =
@@ -840,7 +843,7 @@ public class AccessibilityFocusInterpreter
 
   /** {@link #lastFocusActionTime} for telling whether the user scrolled the page. */
   private long focusTimeForUserScroll() {
-    FocusActionRecord record = actorState.getFocusHistory().getLastFocusActionRecord();
+    FocusActionRecord record = actorState.getFocusHistory().getLatestFocusActionRecordIncludingPending();
     return (record == null)
         ? -1
         : WebScrollFocus.focusTimeForUserScroll(
@@ -848,7 +851,7 @@ public class AccessibilityFocusInterpreter
   }
 
   private long lastFocusActionTime() {
-    FocusActionRecord record = actorState.getFocusHistory().getLastFocusActionRecord();
+    FocusActionRecord record = actorState.getFocusHistory().getLatestFocusActionRecordIncludingPending();
     return (record == null) ? -1 : record.getActionTime();
   }
 
@@ -986,7 +989,8 @@ public class AccessibilityFocusInterpreter
         || isRecentAutoScroll(500L)) {
       return false;
     }
-    FocusActionRecord last = actorState.getFocusHistory().getLatestFocusActionRecordIncludingPending();
+    FocusActionRecord last = actorState.getFocusHistory().webReadingPosition(
+        node.getWindowId(), SystemClock.uptimeMillis());
     if (last == null || last.getExtraInfo().sourceAction != FocusActionInfo.LOGICAL_NAVIGATION
         || last.getActionTime() <= lastFingerWebScrollTime) {
       return false;
