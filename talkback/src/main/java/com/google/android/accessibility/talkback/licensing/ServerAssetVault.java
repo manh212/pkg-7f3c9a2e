@@ -237,11 +237,14 @@ public final class ServerAssetVault {
           File enc = encryptedFile(target, "native_libs", "libopencv_java4.so");
           File digestFile = shaFile(target, "native_libs", "libopencv_java4.so");
           if (!digestFile.isFile()) {
-            return false;
+            enc.delete();
+            throw new IOException("OpenCV digest missing");
           }
           String expectedDigest = new String(readAll(new FileInputStream(digestFile)), java.nio.charset.StandardCharsets.UTF_8).trim();
           if (expectedDigest.length() != 64) {
-            return false;
+            enc.delete();
+            digestFile.delete();
+            throw new IOException("OpenCV digest invalid");
           }
           File cacheDir = new File(target.getNoBackupFilesDir(), "meridian-native-cache");
           if (!cacheDir.exists()) cacheDir.mkdirs();
@@ -280,7 +283,8 @@ public final class ServerAssetVault {
           System.load(out.getAbsolutePath());
           openCvLoaded = true;
           return true;
-        } catch (Throwable ignored) {
+        } catch (Throwable e) {
+          android.util.Log.w("ServerAssetVault", "Failed to load cached OpenCV", e);
         }
       }
     }
