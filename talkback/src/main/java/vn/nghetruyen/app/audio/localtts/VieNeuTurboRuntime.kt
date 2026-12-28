@@ -316,6 +316,7 @@ internal class VieNeuTurboRuntime(
 
     internal var stream: FrameWindow? = null
     internal var isCurrent: (() -> Boolean)? = null
+    internal var useWindowedCodec: Boolean = true
 
     private fun checkCurrent() {
         if (isCurrent?.invoke() == false) throw kotlinx.coroutines.CancellationException("Speech interrupted")
@@ -409,7 +410,7 @@ internal class VieNeuTurboRuntime(
                     if (finished) { ended = true; break }
                     val window = stream
                     if (window != null && window.due(frames.size)) {
-                        val sliceStart = if (window.sent == 0) 0 else maxOf(0, window.sent / 3840 - FrameWindow.CONTEXT_FRAMES)
+                        val sliceStart = if (!useWindowedCodec || window.sent == 0) 0 else maxOf(0, window.sent / 3840 - FrameWindow.CONTEXT_FRAMES)
                         val partial = try {
                             decodeFrames(frames, sliceStart)
                         } catch (_: ai.onnxruntime.OrtException) {
@@ -417,7 +418,10 @@ internal class VieNeuTurboRuntime(
                             null
                         }
                         checkCurrent()
-                        if (partial != null) window.offerWindow(partial, sliceStart * 3840)
+                        if (partial != null) {
+                            if (useWindowedCodec) window.offerWindow(partial, sliceStart * 3840)
+                            else window.offer(partial)
+                        }
                         checkCurrent()
                     }
                     embedInto(speechStart, codes, anchor, decodeEmbedArray, 0)
@@ -435,7 +439,7 @@ internal class VieNeuTurboRuntime(
                 state = null
                 checkCurrent()
                 val activeWindow = stream
-                val samples = if (activeWindow != null && activeWindow.sent > 0) {
+                val samples = if (useWindowedCodec && activeWindow != null && activeWindow.sent > 0) {
                     val sliceStart = maxOf(0, activeWindow.sent / 3840 - FrameWindow.CONTEXT_FRAMES)
                     val tail = decodeFrames(frames, sliceStart)
                     val outOffset = sliceStart * 3840
@@ -458,6 +462,7 @@ internal class VieNeuTurboRuntime(
         metrics?.value("frameLimit", limit)
         metrics?.value("stopReason", if (selected.ended) "EOS" else "FRAME_LIMIT")
         metrics?.value("qualityCheck", "off")
+        metrics?.value("mediumMode", if (useWindowedCodec) "phase0" else "legacy")
         return selected.samples
     }
 

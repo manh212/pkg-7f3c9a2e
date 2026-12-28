@@ -94,6 +94,7 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
   private @Nullable Preference cloneVoicePref;
   private @Nullable ListPreference enginePrefRef;
   private @Nullable ListPreference aiQualityPref;
+  private @Nullable ListPreference aiMediumModePref;
   private String activeEngineForVoices = "";
   private final InternalAiTts.DownloadListener aiDownloadListener =
       (statusText, percent, ready, failed) -> {
@@ -251,6 +252,25 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
           } catch (NumberFormatException ignored) {}
           return false;
         });
+
+    aiMediumModePref = new AccessibilitySuiteListPreference(context);
+    aiMediumModePref.setKey(InternalAiTts.PREF_AI_MEDIUM_FAST);
+    aiMediumModePref.setTitle("Chế độ Trung bình (lượng tử hóa 8)");
+    aiMediumModePref.setPersistent(false);
+    aiMediumModePref.setIconSpaceReserved(false);
+    aiMediumModePref.setEntries(new CharSequence[] {"Trung bình (cũ)", "Trung bình (mới)"});
+    aiMediumModePref.setEntryValues(new CharSequence[] {"legacy", "phase0"});
+    aiMediumModePref.setValue(InternalAiTts.isMediumFastEnabled(context) ? "phase0" : "legacy");
+    aiMediumModePref.setSummary("%s");
+    aiMediumModePref.setVisible(false);
+    aiMediumModePref.setOnPreferenceChangeListener(
+        (preference, newValue) -> {
+          boolean fast = "phase0".equals(String.valueOf(newValue));
+          InternalAiTts.setMediumFastEnabled(requireContext(), fast);
+          aiMediumModePref.setValue(fast ? "phase0" : "legacy");
+          return false;
+        });
+    screen.addPreference(aiMediumModePref);
 
     cloneVoicePref = new AccessibilitySuitePreference(context);
     cloneVoicePref.setKey("ai_voice_clone_action");
@@ -832,6 +852,12 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
       if (isAi) {
         aiQualityPref.setValue(
             String.valueOf(InternalAiTts.getProfileQuality(prefs, isDefault() ? null : id)));
+      }
+    }
+    if (aiMediumModePref != null) {
+      aiMediumModePref.setVisible(isAi);
+      if (isAi) {
+        aiMediumModePref.setValue(InternalAiTts.isMediumFastEnabled(requireContext()) ? "phase0" : "legacy");
       }
     }
     if (cloneVoicePref != null) {

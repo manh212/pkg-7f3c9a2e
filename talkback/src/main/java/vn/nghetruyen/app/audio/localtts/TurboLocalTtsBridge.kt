@@ -50,16 +50,19 @@ object TurboLocalTtsBridge {
             metrics: NeuralTtsMetrics?,
             isCurrent: () -> Boolean,
             stream: FrameWindow? = null,
+            useWindowedCodec: Boolean = true,
         ): FloatArray {
             runtime.metrics = metrics
             runtime.isCurrent = isCurrent
             runtime.stream = stream
+            runtime.useWindowedCodec = useWindowedCodec
             try {
                 return runtime.synthesize(text, voiceId)
             } finally {
                 runtime.stream = null
                 runtime.isCurrent = null
                 runtime.metrics = null
+                runtime.useWindowedCodec = true
             }
         }
 

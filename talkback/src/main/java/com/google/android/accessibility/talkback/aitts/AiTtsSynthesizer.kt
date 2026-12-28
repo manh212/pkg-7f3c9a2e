@@ -294,7 +294,8 @@ class AiTtsSynthesizer(private val context: Context) {
           val metrics = if (trace == null) null else NeuralTtsMetrics()
           val start = SystemClock.uptimeMillis()
           trace?.mark("synthesis_begin", "${describe(runtime)} cache=${if (session == null) "off" else "miss"} qualityCheck=off")
-          val samples = runBlocking { runtime.synthesize(trimmed, voiceId, metrics, isActive, window) }
+          val useWindowed = com.google.android.accessibility.utils.output.InternalAiTts.isMediumFastEnabled(context)
+          val samples = runBlocking { runtime.synthesize(trimmed, voiceId, metrics, isActive, window, useWindowed) }
           trace?.mark("synthesis_ready", "synthMs=${SystemClock.uptimeMillis() - start} samples=${samples.size} ${metrics?.attributes()}")
           return samples
         }
