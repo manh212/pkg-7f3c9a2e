@@ -505,6 +505,12 @@ jobs:
               --entrypoint com.google.android.accessibility.talkback.licensing.AccountCenterActivity \
               --entrypoint com.google.android.accessibility.talkback.licensing.PaymentInfoActivity \
               --entrypoint com.google.android.accessibility.talkback.licensing.AccountCenterEntryPreference \
+              --entrypoint com.google.android.accessibility.talkback.licensing.AccountInboxActivity \
+              --entrypoint com.google.android.accessibility.talkback.licensing.AdminAccountsActivity \
+              --entrypoint com.google.android.accessibility.talkback.licensing.AdminAnnouncementsActivity \
+              --entrypoint com.google.android.accessibility.talkback.licensing.DeveloperFinanceActivity \
+              --entrypoint com.google.android.accessibility.talkback.licensing.DeveloperAuditActivity \
+              --entrypoint com.google.android.accessibility.talkback.licensing.PaymentRenewalEntryPreference \
               --entrypoint com.google.android.accessibility.talkback.licensing.SupportActivity \
               --entrypoint com.google.android.accessibility.talkback.licensing.SupportJobService \
               --entrypoint com.google.android.accessibility.talkback.licensing.ForumActivity \
