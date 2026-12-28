@@ -64,6 +64,29 @@ internal object DongLaoTextNormalizer {
     Regex("(?i)(\\d+(?:[.,.]\\d+)*)\\s*(?:vnđ|vnd|đ)(?![\\p{L}\\d])") to "$1 đồng",
   )
 
+  private val SINGLE_LETTER_NAMES = hashMapOf(
+    "b" to "bê",
+    "c" to "xê",
+    "d" to "dê",
+    "f" to "ép",
+    "g" to "gờ",
+    "h" to "hát",
+    "j" to "giây",
+    "k" to "ca",
+    "l" to "e lờ",
+    "m" to "em mờ",
+    "n" to "en nờ",
+    "p" to "pê",
+    "q" to "quy",
+    "r" to "e rờ",
+    "s" to "ét",
+    "t" to "tê",
+    "v" to "vê",
+    "w" to "vê kép",
+    "x" to "ích",
+    "z" to "dét",
+  )
+
   private val TOKEN = Regex("[\\p{L}\\p{N}]+")
   private val WHITESPACE = Regex("\\s+")
 
@@ -167,6 +190,11 @@ internal object DongLaoTextNormalizer {
 
   fun normalize(text: String): String {
     var cleaned = Normalizer.normalize(text, Normalizer.Form.NFC)
+    val singleTrimmed = cleaned.trim()
+    if (singleTrimmed.length == 1) {
+      val letterName = SINGLE_LETTER_NAMES[singleTrimmed.lowercase(Locale.ROOT)]
+      if (letterName != null) return "$letterName."
+    }
     cleaned = ZERO_WIDTH.replace(cleaned, "")
     cleaned = EMOTION_TAG.replace(cleaned, " ")
     cleaned = cleaned

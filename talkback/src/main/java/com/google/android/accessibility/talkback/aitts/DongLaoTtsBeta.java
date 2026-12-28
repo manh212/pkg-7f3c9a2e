@@ -239,6 +239,16 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
     return Float.isFinite(rate) && rate > 0f && Float.isFinite(pitch) && pitch > 0f;
   }
 
+  static float effectiveSpeechRate(float rate, String chunk) {
+    if (chunk == null) return rate;
+    String trimmed = chunk.trim();
+    if (trimmed.isEmpty()) return rate;
+    if (trimmed.codePointCount(0, trimmed.length()) <= 2 && rate > 1.65f) {
+      return 1.65f;
+    }
+    return rate;
+  }
+
   static float boundedPlaybackParameter(float value) {
     return Math.max(0.5f, Math.min(2f, value));
   }
@@ -304,6 +314,14 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
                 ? model.tuneIfIdle(() -> current == null && idleEpoch == epoch && pending == null
                     && !LatencyExperiments.preparationInputIsActive(120) && allowed(app))
                 : 500;
+            if (delay == 0 && idle && current == null && idleEpoch == epoch && pending == null
+                && !LatencyExperiments.preparationInputIsActive(120) && allowed(app)) {
+              boolean moreKeys = DongLaoKeyBank.INSTANCE.warmNext(
+                  model, voice, audioCache,
+                  () -> current == null && idleEpoch == epoch && pending == null
+                      && !LatencyExperiments.preparationInputIsActive(120) && allowed(app));
+              if (moreKeys) delay = 150;
+            }
             if (delay > 0) schedulePrepare(app, epoch, delay);
           }
         } catch (InterruptedException ignored) {
@@ -717,16 +735,17 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
       a.setVolume(gain);
       VoiceTempo processor = null;
       trackRate = 1f;
+      final float chunkRate = effectiveSpeechRate(rate, chunk);
       try {
-        processor = new VoiceTempo(tempoParameter(rate), tempoParameter(pitch), RATE);
+        processor = new VoiceTempo(tempoParameter(chunkRate), tempoParameter(pitch), RATE);
         if (resetParams) {
           a.setPlaybackParams(new PlaybackParams().setSpeed(1f).setPitch(1f));
           resetParams = false;
         }
       } catch (RuntimeException e) {
         processor = null;
-        trackRate = applyPlaybackParameters(a, rate, pitch);
-        resetParams = rate != 1f || pitch != 1f;
+        trackRate = applyPlaybackParameters(a, chunkRate, pitch);
+        resetParams = chunkRate != 1f || pitch != 1f;
       }
       final VoiceTempo tempo = processor;
       BiConsumer<short[], Boolean> writeSamples = (source, last) -> {
@@ -795,13 +814,9 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
       };
       try {
         if (cached != null) {
-          for (int off = 0; off < cached.length && active() && allowed(context); off += 1920) {
-            int len = Math.min(1920, cached.length - off);
-            short[] slice = (off == 0 && len == cached.length)
-                ? cached : Arrays.copyOfRange(cached, off, off + len);
-            signal.source.add(slice, 0, slice.length);
-            writeSamples.accept(tempo == null ? slice : tempo.process(slice, false), false);
-          }
+          signal.source.add(cached, 0, cached.length);
+          short[] prepared = tempo == null ? cached : tempo.process(cached, false);
+          writeSamples.accept(prepared, false);
         } else {
           final boolean cacheable = DongLaoAudioCache.Companion.isCacheableText(chunk);
           final ArrayList<short[]> recorded = cacheable ? new ArrayList<>() : null;

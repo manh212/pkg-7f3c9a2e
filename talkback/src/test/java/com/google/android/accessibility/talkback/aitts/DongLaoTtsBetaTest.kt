@@ -448,4 +448,32 @@ class DongLaoTtsBetaTest {
     assertEquals("thành phố Hồ Chí Minh.", DongLaoTeacherRuntime.prepareInputText("TP.HCM"))
     assertEquals("oai phai và bốn gờ.", DongLaoTeacherRuntime.prepareInputText("Wi-Fi và 4G"))
   }
+
+  @Test
+  fun keyBankPinsSingleCharsAndSurvivesLongSentenceEviction() {
+    val cache = DongLaoAudioCache(maxBytes = 200, maxPinnedBytes = 2000)
+    val keyPcm = ShortArray(40) { 7 }
+    val longPcm = ShortArray(80) { 3 }
+    cache.put("bich-tinh", "b", keyPcm)
+    cache.put("bich-tinh", "xóa", keyPcm)
+    cache.put("bich-tinh", "Đây là một câu dài hơn hai ký tự để đẩy LRU.", longPcm)
+    cache.put("bich-tinh", "Một câu dài khác cũng nằm trong bộ nhớ đệm LRU.", longPcm)
+    assertArrayEquals(keyPcm, cache.get("bich-tinh", "b"))
+    assertArrayEquals(keyPcm, cache.get("bich-tinh", "xóa"))
+    assertTrue(DongLaoKeyBank.isPinned("đ"))
+    assertTrue(DongLaoKeyBank.isPinned("xóa"))
+    assertFalse(DongLaoKeyBank.isPinned("câu dài bình thường"))
+    assertEquals("a", DongLaoKeyBank.nextMissing("bich-tinh", cache))
+  }
+
+  @Test
+  fun singleLatinConsonantReadsWithVietnameseNameAndShortRateIsCapped() {
+    assertEquals("bê.", DongLaoTeacherRuntime.prepareInputText("b"))
+    assertEquals("dê.", DongLaoTeacherRuntime.prepareInputText("D"))
+    assertEquals("vê kép.", DongLaoTeacherRuntime.prepareInputText("w"))
+    assertEquals("bạn.", DongLaoTeacherRuntime.prepareInputText("bạn"))
+    assertEquals(1.65f, DongLaoTtsBeta.effectiveSpeechRate(2.28f, "b"), 0.001f)
+    assertEquals(1.30f, DongLaoTtsBeta.effectiveSpeechRate(1.30f, "b"), 0.001f)
+    assertEquals(2.28f, DongLaoTtsBeta.effectiveSpeechRate(2.28f, "Xin chào"), 0.001f)
+  }
 }
