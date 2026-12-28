@@ -198,8 +198,9 @@ class DongLaoTtsBetaTest {
       fun energy(x: ShortArray) = (480 until x.size).sumOf { x[it].toDouble() * x[it] }
       return 10 * Math.log10(energy(output) / energy(input))
     }
-    assertTrue(gain(60) < -5.0)
-    assertTrue(gain(250) in -0.2..0.1)
+    assertTrue(gain(30) < -4.0)
+    assertTrue(gain(60) in -1.2..0.0)
+    assertTrue(gain(250) in -0.1..0.1)
     assertTrue(gain(3800) in 2.8..4.0)
     assertTrue(gain(6500) in 1.5..2.8)
     assertTrue(gain(9000) in 1.8..3.2)

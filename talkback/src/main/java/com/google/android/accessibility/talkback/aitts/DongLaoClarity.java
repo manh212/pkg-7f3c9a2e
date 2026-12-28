@@ -21,8 +21,8 @@ final class DongLaoClarity {
     }
   }
 
-  private final Biquad highPass85 =
-      new Biquad(0.98438779, -1.96877558, 0.98438779, -1.96853182, 0.96901933);
+  private final Biquad highPass40 =
+      new Biquad(0.99262247, -1.98524495, 0.99262247, -1.98519052, 0.98529937);
   private final Biquad shelf2500 =
       new Biquad(1.23801757, -1.41625343, 0.49421976, -1.03619530, 0.35217919);
   private final Biquad presence3800 =
@@ -36,7 +36,7 @@ final class DongLaoClarity {
   private double amount = 1;
 
   float apply(float input) {
-    double clean = highPass85.step(input);
+    double clean = highPass40.step(input);
     double high = highPass5400.step(clean);
     highPower += 0.025 * (high * high - highPower);
     totalPower += 0.025 * (clean * clean - totalPower);
