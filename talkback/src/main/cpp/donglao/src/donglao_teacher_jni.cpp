@@ -703,6 +703,12 @@ struct Trials {
     std::vector<float> reference;
     size_t cursor = 0;
 
+    void restrictShortInput(Schedule selected) {
+        group.erase(std::remove_if(group.begin(), group.end(), [selected](const Probe& probe) {
+            return probe.config.mode == 4 && !probe.config.same(selected);
+        }), group.end());
+    }
+
     template <class Run>
     bool next(Run run) {
         const size_t n = group.size();
@@ -942,6 +948,7 @@ int calibrate(TeacherHandle& h, const std::vector<int32_t>& tokens,
     const bool step = review ? h.reviewing == Step : !stepTuning.cost;
     const bool longer = review ? h.reviewing == LongInput : shortTuning.cost && !step;
     auto& tuning = profile.tuning[step ? Step : longer ? LongInput : ShortInput];
+    const bool shortInput = !step && !longer;
     if (trials.group.empty()) {
         if (review) {
             profile.stage = step ? "review-step" : longer ? "review-long" : "review-short";
@@ -962,6 +969,7 @@ int calibrate(TeacherHandle& h, const std::vector<int32_t>& tokens,
                 }
             }
         }
+        if (shortInput) trials.restrictShortInput(tuning.selected);
     }
     ++profile.slices;
     const int pos = eng.cached_voice_len;
@@ -992,6 +1000,7 @@ int calibrate(TeacherHandle& h, const std::vector<int32_t>& tokens,
         if (finished) break;
         if (microsSince(started) >= 450000) return 2;
     }
+    if (shortInput && profile.restored) trials.restrictShortInput(tuning.selected);
     auto& group = trials.group;
     const size_t selected = step ? dtts::fastest(group) : dtts::inputWinner(group);
     const auto winner = group[selected];
