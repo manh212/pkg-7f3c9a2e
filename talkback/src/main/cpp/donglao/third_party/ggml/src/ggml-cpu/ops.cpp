@@ -9328,6 +9328,11 @@ static void ggml_compute_forward_flash_attn_ext_tiled(
         // - limited by head boundary (neq1 - iq1) to avoid crossing into next head
         const int tile_rows = MIN(Q_TILE_SZ, MIN((int)(ir1 - ir), (int)(neq1 - iq1)));
         GGML_ASSERT(tile_rows > 0);
+#ifdef DONG_LAO_ARM_Q8
+        const int compute_rows = tile_rows;
+#else
+        constexpr int compute_rows = Q_TILE_SZ;
+#endif
 
         const uint32_t h = iq2; // head index
         const float slope = (max_bias > 0.0f) ? h < n_head_log2 ? powf(m0, h + 1) : powf(m1, 2*(h - n_head_log2) + 1) : 1.0f;
@@ -9335,7 +9340,7 @@ static void ggml_compute_forward_flash_attn_ext_tiled(
         float S[Q_TILE_SZ];
         float M[Q_TILE_SZ];
 
-        for (int i = 0 ; i < Q_TILE_SZ; ++i) {
+        for (int i = 0 ; i < compute_rows; ++i) {
             S[i] = 0.;
             M[i] = -INFINITY;
         }
@@ -9356,8 +9361,8 @@ static void ggml_compute_forward_flash_attn_ext_tiled(
         float * V32    = VKQ32 + Q_TILE_SZ * DV;
         float * K_f32  = V32 + KV_TILE_SZ * DV;
 
-        memset(VKQ32, 0, Q_TILE_SZ * DV * sizeof(float));
-        memset(mask32, 0, Q_TILE_SZ * KV_TILE_SZ * sizeof(float));
+        memset(VKQ32, 0, compute_rows * DV * sizeof(float));
+        memset(mask32, 0, compute_rows * KV_TILE_SZ * sizeof(float));
 
         // k indices
         const int ik3 = iq3 / rk3;
@@ -9373,7 +9378,7 @@ static void ggml_compute_forward_flash_attn_ext_tiled(
                 const float * pq = (const float *) ((char *) q->data + ((iq1 + tq)*nbq1 + iq2*nbq2 + iq3*nbq3));
                 memcpy(Q_f32 + tq * DK, pq, DK * sizeof(float));
             }
-            for (int tq = tile_rows; tq < Q_TILE_SZ; tq++) {
+            for (int tq = tile_rows; tq < compute_rows; tq++) {
                 memset(Q_f32 + tq * DK, 0, DK * sizeof(float));
             }
         }
@@ -9429,18 +9434,18 @@ static void ggml_compute_forward_flash_attn_ext_tiled(
                     }
                 }
             }
-            memset(KQ, 0, Q_TILE_SZ * KV_TILE_SZ * sizeof(float));
-            simd_gemm(KQ, (const float *)Q_q, K_f32, Q_TILE_SZ, DK, KV_TILE_SZ);
-            ggml_vec_scale_f32(Q_TILE_SZ * KV_TILE_SZ, KQ, scale);
+            memset(KQ, 0, compute_rows * KV_TILE_SZ * sizeof(float));
+            simd_gemm(KQ, (const float *)Q_q, K_f32, compute_rows, DK, KV_TILE_SZ);
+            ggml_vec_scale_f32(compute_rows * KV_TILE_SZ, KQ, scale);
 
             if (logit_softcap != 0.0f) {
-                ggml_vec_tanh_f32(Q_TILE_SZ * KV_TILE_SZ, KQ, KQ);
-                ggml_vec_scale_f32(Q_TILE_SZ * KV_TILE_SZ, KQ, logit_softcap);
+                ggml_vec_tanh_f32(compute_rows * KV_TILE_SZ, KQ, KQ);
+                ggml_vec_scale_f32(compute_rows * KV_TILE_SZ, KQ, logit_softcap);
             }
 
             // Set padded KQ entries to -inf so softmax gives them zero weight
             if (kv_tile < KV_TILE_SZ) {
-                for (int tq = 0; tq < Q_TILE_SZ; tq++) {
+                for (int tq = 0; tq < compute_rows; tq++) {
                     for (int tk = kv_tile; tk < KV_TILE_SZ; tk++) {
                         KQ[tq * KV_TILE_SZ + tk] = -INFINITY;
                     }
@@ -9453,7 +9458,7 @@ static void ggml_compute_forward_flash_attn_ext_tiled(
 
             bool skip[Q_TILE_SZ] = {};
 
-            for (int tq = 0; tq < Q_TILE_SZ; tq++) {
+            for (int tq = 0; tq < compute_rows; tq++) {
                 float * kq_row = KQ + tq * KV_TILE_SZ;
 
                 float tile_max;
@@ -9488,12 +9493,12 @@ static void ggml_compute_forward_flash_attn_ext_tiled(
                     memcpy(V32 + tk * DV, v_data, DV * sizeof(float));
                 }
             }
-            for (int tq = 0; tq < Q_TILE_SZ; tq++) {
+            for (int tq = 0; tq < compute_rows; tq++) {
                 if (skip[tq]) {
                     memset(KQ + tq * KV_TILE_SZ, 0, KV_TILE_SZ * sizeof(float));
                 }
             }
-            simd_gemm(VKQ32, KQ, V32, Q_TILE_SZ, KV_TILE_SZ, DV);
+            simd_gemm(VKQ32, KQ, V32, compute_rows, KV_TILE_SZ, DV);
         }
 
         // sinks (apply only to valid rows in the tile)

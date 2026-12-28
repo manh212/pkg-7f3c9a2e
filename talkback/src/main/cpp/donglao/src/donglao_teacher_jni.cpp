@@ -608,6 +608,7 @@ using dtts::Probe;
 using dtts::Schedule;
 
 const char* kernelName(int mode) {
+    if (mode == 4) return "I8MM-4x4";
     return mode == 3 ? "I8MM-2x4" : mode == 2 ? "I8MM" : mode == 1 ? "DotProd" : "GGML";
 }
 
@@ -1160,7 +1161,7 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeSy
         std::vector<float> zc, zn, cur_lat(64);
         float eos = -10.0f;
         PrefillTimes prefill{};
-        const bool trace = measure && h->profile.done && input.live.observations % 4 == 0;
+        const bool trace = measure && h->profile.done && (input.prefill.samples == 0 || input.live.observations % 4 == 0);
         eng.run_branch_z(0, eng.cached_voice_len, toks.data(), nt, eng.bos_lat_vec.data(), zc,
                          true, eng.hp.n_layers, trace ? prefill.data() : nullptr);
         inputUs = microsSince(started);

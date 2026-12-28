@@ -119,12 +119,82 @@ static void dl_tile_2x4(const dl_pair * w, const dl_pair * x, int k, float * out
     dl_store(out+2*stride, stride, vaddq_f32(dl_sum(second[0]), dl_sum(second[1])));
 }
 
+__attribute__((target("i8mm")))
+static void dl_tile_4x4(const dl_pair * w, const dl_pair * x, int k, float * out, int64_t stride) {
+    float32x4_t even[4];
+    for (int p = 0; p < 2; ++p) {
+        float32x4_t aa[4] = {0}, ab[4] = {0}, ba[4] = {0}, bb[4] = {0};
+        for (int i = p; i < k; i += 2) {
+            const dl_pair * a = w+i, * b = a+k, * c = x+i, * d = c+k;
+            const float32x4_t ac = vmulq_f32(a->scale, c->scale);
+            const float32x4_t ad = vmulq_f32(a->scale, d->scale);
+            const float32x4_t bc = vmulq_f32(b->scale, c->scale);
+            const float32x4_t bd = vmulq_f32(b->scale, d->scale);
+            for (int j = 0; j < 4; ++j) {
+                const int8x16_t u = a->lanes[j], v = b->lanes[j];
+                const int8x16_t s = c->lanes[j], t = d->lanes[j];
+                const int32x4_t zero = vdupq_n_s32(0);
+                aa[j] = vmlaq_f32(aa[j], vcvtq_f32_s32(vmmlaq_s32(zero, u, s)), ac);
+                ab[j] = vmlaq_f32(ab[j], vcvtq_f32_s32(vmmlaq_s32(zero, u, t)), ad);
+                ba[j] = vmlaq_f32(ba[j], vcvtq_f32_s32(vmmlaq_s32(zero, v, s)), bc);
+                bb[j] = vmlaq_f32(bb[j], vcvtq_f32_s32(vmmlaq_s32(zero, v, t)), bd);
+            }
+        }
+        if (p == 0) {
+            even[0] = dl_sum(aa);
+            even[1] = dl_sum(ab);
+            even[2] = dl_sum(ba);
+            even[3] = dl_sum(bb);
+        } else {
+            dl_store(out, stride, vaddq_f32(even[0], dl_sum(aa)));
+            dl_store(out+2*stride, stride, vaddq_f32(even[1], dl_sum(ab)));
+            dl_store(out+2, stride, vaddq_f32(even[2], dl_sum(ba)));
+            dl_store(out+2*stride+2, stride, vaddq_f32(even[3], dl_sum(bb)));
+        }
+    }
+}
+
+__attribute__((target("i8mm")))
+static float32x4_t dl_packed_tail(const dl_pair * w, const dl_pair * x, int k) {
+    float32x4_t sums[2][4] = {0};
+    for (int i = 0; i < k; ++i) {
+        const float32x4_t scale = vmulq_f32(w[i].scale, x[i].scale);
+        for (int j = 0; j < 4; ++j) {
+            int32x4_t dot = vmmlaq_s32(vdupq_n_s32(0), w[i].lanes[j], x[i].lanes[j]);
+            sums[i & 1][j] = vmlaq_f32(sums[i & 1][j], vcvtq_f32_s32(dot), scale);
+        }
+    }
+    return vaddq_f32(dl_sum(sums[0]), dl_sum(sums[1]));
+}
+
+static void dl_wide_rows(const block_q8_0 * a, const dl_pair * input, int k, int rows,
+                         int64_t m, int64_t n, float * out) {
+    dl_pair weights[2 * (4096 / QK8_0)];
+    for (int r = 0; r < rows; r += 2) {
+        const block_q8_0 * row = a + r*k;
+        for (int i = 0; i < k; ++i) weights[r/2*k+i] = dl_pack(row+i, row+i+k, true);
+    }
+    int64_t col = 0;
+    for (; col+3 < n; col += 4) {
+        const dl_pair * x = input + col/2*k;
+        if (rows == 4) dl_tile_4x4(weights, x, k, out+col*m, m);
+        else dl_tile_2x4(weights, x, k, out+col*m, m);
+    }
+    for (; col < n; col += 2) {
+        for (int r = 0; r < rows; r += 2) {
+            float32x4_t v = dl_packed_tail(weights+r/2*k, input+col/2*k, k);
+            if (col+1 < n) dl_store(out+col*m+r, m, v);
+            else vst1_f32(out+col*m+r, vuzp1_f32(vget_low_f32(v), vget_high_f32(v)));
+        }
+    }
+}
+
 static size_t dl_packed_size(const struct ggml_tensor * dst) {
     const struct ggml_tensor * w = dst->src[0], * x = dst->src[1];
     if (w->type != GGML_TYPE_Q8_0 || x->type != GGML_TYPE_F32 || dst->type != GGML_TYPE_F32 ||
         !ggml_is_matrix(w) || !ggml_is_matrix(x) || !ggml_is_contiguous(w) || !ggml_is_contiguous(dst) ||
         w->ne[0] % 64 || w->ne[1] % 2 || w->ne[0] > 4096 || x->ne[1] < 4 || x->ne[1] > 512) return 0;
-    return (size_t)(x->ne[1] / 4 * 2) * (w->ne[0] / QK8_0) * sizeof(dl_pair);
+    return (size_t)((x->ne[1] + 1) / 2) * (w->ne[0] / QK8_0) * sizeof(dl_pair);
 }
 
 static dl_pair * dl_inputs(const struct ggml_compute_params * params, const struct ggml_tensor * dst) {
@@ -143,10 +213,11 @@ static void dl_pack_inputs(const struct ggml_compute_params * params, const stru
     const int first = params->ith * k / params->nth;
     const int last = (params->ith + 1) * k / params->nth;
     const block_q8_0 * input = params->wdata;
-    for (int col = 0; col < dst->src[1]->ne[1] / 4 * 4; col += 2) {
+    const int n = (int)dst->src[1]->ne[1];
+    for (int col = 0; col < n; col += 2) {
         for (int i = first; i < last; ++i) {
             const block_q8_0 * a = input + col*k + i;
-            packed[col/2*k + i] = dl_pack(a, a+k, false);
+            packed[col/2*k + i] = dl_pack(a, col+1 < n ? a+k : a, false);
         }
     }
 }
@@ -174,6 +245,29 @@ static bool dl_check_packed(void) {
         dl_store(expected+2*col, 2, dl_tile(data, data+4, b, b+4, 4));
     }
     dl_packed_row(data, inputs, 4, 2, 4, actual);
+    return memcmp(actual, expected, sizeof(actual)) == 0;
+}
+
+static bool dl_check_wide(void) {
+    block_q8_0 data[72];
+    for (int i = 0; i < 72; ++i) {
+        data[i].d = 0x2100 + i * 37;
+        for (int j = 0; j < 32; ++j) data[i].qs[j] = (int8_t)((i*19+j*47)%251-125);
+    }
+    dl_pair inputs[24];
+    float actual[28], expected[28];
+    for (int col = 0; col < 7; col += 2) {
+        const block_q8_0 * x = data + 24 + col*6;
+        for (int i = 0; i < 6; ++i) inputs[col*3+i] = dl_pack(x+i, col == 6 ? x+i : x+i+6, false);
+        for (int r = 0; r < 4; r += 2) {
+            const block_q8_0 * w = data + r*6;
+            if (col == 6) {
+                expected[col*4+r] = dl_dot(w, x, 6);
+                expected[col*4+r+1] = dl_dot(w+6, x, 6);
+            } else dl_store(expected+col*4+r, 4, dl_tile(w, w+6, x, x+6, 6));
+        }
+    }
+    dl_wide_rows(data, inputs, 6, 4, 4, 7, actual);
     return memcmp(actual, expected, sizeof(actual)) == 0;
 }
 
@@ -205,7 +299,9 @@ static void dl_probe(void) {
     float actual[4];
     vst1q_f32(actual, dl_tile(data, data+2, data+4, data+6, 2));
     for (int i = 0; i < 4; ++i) if (fabsf(actual[i] - expected[i]) > 0.03125f) return;
-    dl_mode = dl_check_packed() ? 3 : 2;
+    dl_mode = 2;
+    if (!dl_check_packed()) return;
+    dl_mode = dl_check_wide() ? 4 : 3;
 #endif
 }
 
@@ -228,7 +324,13 @@ static bool dl_matmul(const struct ggml_compute_params * params, struct ggml_ten
     float * output = dst->data;
     const int64_t start = (m / 2 * params->ith / params->nth) * 2;
     const int64_t end = (m / 2 * (params->ith + 1) / params->nth) * 2;
-    const dl_pair * packed = mode == 3 ? dl_inputs(params, dst) : NULL;
+    const dl_pair * packed = mode >= 3 ? dl_inputs(params, dst) : NULL;
+    if (packed && mode == 4) {
+        for (int64_t r = start; r < end; r += 4) {
+            dl_wide_rows(weights+r*k, packed, k, r+4 <= end ? 4 : 2, m, n, output+r);
+        }
+        return true;
+    }
     for (int64_t r = start; r < end; r += 2) {
         const block_q8_0 * a = weights + r*k;
         int64_t col = 0;

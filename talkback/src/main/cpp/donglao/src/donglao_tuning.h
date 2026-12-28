@@ -135,7 +135,7 @@ inline std::vector<Probe> shortlist(const std::vector<Probe>& tests, Schedule cu
     auto ranked = validationCandidates(tests);
     if (ranked.empty()) return {};
     std::vector<Probe> choices{ranked.front()};
-    std::array<int, 4> included{};
+    std::array<int, 5> included{};
     for (size_t i = 1; i < ranked.size(); ++i) {
         const auto config = ranked[i].config;
         if (included[config.mode] < 2 || config.same(current)) {

@@ -1512,7 +1512,7 @@ UseGgmlGemm1:;
     }
 
 #ifdef DONG_LAO_ARM_Q8
-    if (params->threadpool->donglao_mode == 3) dl_pack_inputs(params, dst);
+    if (params->threadpool->donglao_mode >= 3) dl_pack_inputs(params, dst);
 #endif
 
     if (ith == 0) {
@@ -1524,7 +1524,7 @@ UseGgmlGemm1:;
 
 #ifdef DONG_LAO_ARM_Q8
     if (dl_matmul(params, dst, params->threadpool->donglao_mode)) {
-        if (ith == 0 && params->threadpool->donglao_metrics && params->threadpool->donglao_mode == 3 &&
+        if (ith == 0 && params->threadpool->donglao_metrics && params->threadpool->donglao_mode >= 3 &&
                 dl_inputs(params, dst)) ++params->threadpool->donglao_metrics[DL_PACKED_CALLS];
         ggml_compute_forward_mul_mat_scale(params, dst);
         return;
@@ -3118,7 +3118,7 @@ struct ggml_cplan ggml_graph_plan(
                         // Workspace for tiled (see tiled.h)
                         cur = GGML_PAD(cur, 64);
 #ifdef DONG_LAO_ARM_Q8
-                        if (threadpool && threadpool->donglao_mode == 3) cur += dl_packed_size(node);
+                        if (threadpool && threadpool->donglao_mode >= 3) cur += dl_packed_size(node);
 #endif
                         cur += ggml_tiled_wdata_size(n_tasks, node);
                     } break;
