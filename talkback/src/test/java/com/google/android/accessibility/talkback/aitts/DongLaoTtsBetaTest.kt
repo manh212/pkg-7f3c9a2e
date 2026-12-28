@@ -399,7 +399,7 @@ class DongLaoTtsBetaTest {
   fun dongLaoPrepareInputTextNormalizesNfdAndUiPunctuation() {
     val nfd = java.text.Normalizer.normalize("Cài đặt • Tiếng Việt…", java.text.Normalizer.Form.NFD)
     val prepared = DongLaoTeacherRuntime.prepareInputText(nfd)
-    assertEquals("Cài đặt , Tiếng Việt.", prepared)
+    assertEquals("Cài đặt, Tiếng Việt.", prepared)
     assertEquals("Xin chào.", DongLaoTeacherRuntime.prepareInputText("<|emotion_1|> Xin chào"))
   }
 
