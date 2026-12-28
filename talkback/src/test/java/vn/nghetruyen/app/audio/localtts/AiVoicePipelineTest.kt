@@ -365,4 +365,40 @@ class AiVoicePipelineTest {
             }
         }
     }
+
+    @Test
+    fun referenceQualityKeepsCleanShortClipIntact() {
+        val rate = 24000
+        val wave = FloatArray(rate * 5) { (0.3 * kotlin.math.sin(2.0 * Math.PI * 220.0 * it / rate)).toFloat() }
+        val result = VoiceReferenceQuality.selectForCodec(wave, rate)
+        assertFalse(result.trimmed)
+        assertEquals(0, result.clippedFrames)
+        assertEquals(wave.size, result.samples.size)
+    }
+
+    @Test
+    fun referenceQualityAvoidsClippedSegmentAndTrimsLongClip() {
+        val rate = 24000
+        val total = rate * 14
+        val wave = FloatArray(total) { i ->
+            val sec = i.toDouble() / rate
+            when {
+                sec < 3.0 -> 1.0f
+                sec in 3.0..3.4 -> 0.0f
+                sec in 3.4..11.2 -> (0.3 * kotlin.math.sin(2.0 * Math.PI * 200.0 * i / rate)).toFloat()
+                sec in 11.2..11.6 -> 0.0f
+                else -> 1.0f
+            }
+        }
+        val codec = VoiceReferenceQuality.selectForCodec(wave, rate)
+        assertTrue(codec.trimmed)
+        assertTrue(codec.clippedFrames > 0)
+        assertTrue(codec.startSample >= (2.9 * rate).toInt())
+        assertTrue(codec.endSample <= (11.7 * rate).toInt())
+        assertEquals(0f, codec.samples.first(), 1e-6f)
+        assertEquals(0f, codec.samples.last(), 1e-6f)
+        val speaker = VoiceReferenceQuality.selectForSpeaker(wave, rate)
+        assertTrue(speaker.startSample >= (2.9 * rate).toInt())
+        assertTrue(speaker.endSample <= (11.7 * rate).toInt())
+    }
 }
