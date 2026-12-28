@@ -391,4 +391,19 @@ class DongLaoTtsBetaTest {
     assertEquals(19200, DongLaoTtsBeta.outputBufferBytes(48000, 4096, 30))
     assertEquals(24576, DongLaoTtsBeta.outputBufferBytes(24000, 24576, 29))
   }
+
+  @Test
+  fun dongLaoPrepareInputTextNormalizesNfdAndUiPunctuation() {
+    val nfd = java.text.Normalizer.normalize("Cài đặt • Tiếng Việt…", java.text.Normalizer.Form.NFD)
+    val prepared = DongLaoTeacherRuntime.prepareInputText(nfd)
+    assertEquals("Cài đặt , Tiếng Việt.", prepared)
+    assertEquals("Xin chào.", DongLaoTeacherRuntime.prepareInputText("<|emotion_1|> Xin chào"))
+  }
+
+  @Test
+  fun dongLaoEncodePhonemesUsesLongestMatchAndPunctuationFallback() {
+    val symbols = mapOf("tɕ" to 10L, "t" to 1L, "a" to 2L, "," to 3L, "." to 4L, " " to 5L)
+    val ids = DongLaoTeacherRuntime.encodePhonemes("tɕa; a…", symbols, 2)
+    assertArrayEquals(longArrayOf(10L, 2L, 3L, 5L, 2L, 4L), ids)
+  }
 }

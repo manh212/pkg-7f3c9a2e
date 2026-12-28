@@ -45,6 +45,7 @@ class DongLaoTeacherRuntime(private val directory: File, private val maxThreads:
   private val states = config.optJSONArray("decoder_states")
   private val voiceFrames = config.getJSONObject("voice_frames")
   private val symbols: Map<String, Long>
+  private val maxSymbolLength: Int
   private var bos = FloatArray(0)
   private var nullPrefix = FloatArray(0)
   private val pastNames = (0 until layers).flatMap { listOf("past_k_$it", "past_v_$it") }
@@ -65,6 +66,7 @@ class DongLaoTeacherRuntime(private val directory: File, private val maxThreads:
     require(countdown == 2 && temperature.isFinite() && temperature > 0.0)
     val vocab = JSONObject(File(directory, "vocab.json").readText()).getJSONArray("symbols")
     symbols = (0 until vocab.length()).associate { vocab.getString(it) to it.toLong() }
+    maxSymbolLength = symbols.keys.maxOfOrNull { it.length }?.coerceAtLeast(1) ?: 1
     try {
       check(SeaPhonemizer.ensureLoaded())
       phonemizer = SeaPhonemizer.open(File(directory, "sea_g2p.bin").absolutePath.toByteArray())
@@ -352,10 +354,10 @@ class DongLaoTeacherRuntime(private val directory: File, private val maxThreads:
   }
 
   private fun phonemes(text: String): LongArray {
-    val prepared = text.trim().let { if (it.lastOrNull() in listOf('.', '!', '?', '…', '"', '\'')) it else "$it." }
-    val normalized = SeaPhonemizer.normalize(phonemizer, prepared.toByteArray()) ?: error("Normalization failed")
+    val prepared = prepareInputText(text)
+    val normalized = SeaPhonemizer.normalize(phonemizer, prepared.toByteArray(Charsets.UTF_8)) ?: error("Normalization failed")
     val phones = SeaPhonemizer.phonemize(phonemizer, normalized)?.toString(Charsets.UTF_8) ?: error("Phonemization failed")
-    return phones.trim().replace(Regex("\\s+"), " ").mapNotNull { symbols[it.toString()] }.toLongArray().also { require(it.isNotEmpty()) }
+    return encodePhonemes(phones, symbols, maxSymbolLength).also { require(it.isNotEmpty()) }
   }
 
   private fun branch(prefixInput: OnnxTensor, latent: OnnxTensor, past: OrtSession.Result?, initial: OnnxTensor, incremental: Boolean): OrtSession.Result {
@@ -567,6 +569,63 @@ class DongLaoTeacherRuntime(private val directory: File, private val maxThreads:
   }
 
   companion object {
+
+    private val EMOTION_TAG = Regex("<\\|emotion_\\d+\\|>")
+    private val PAUSE_PUNCT = Regex("[—–•·|]+")
+    private val WHITESPACE = Regex("\\s+")
+
+    internal fun prepareInputText(text: String): String {
+      var cleaned = java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFC)
+      cleaned = EMOTION_TAG.replace(cleaned, " ")
+      cleaned = cleaned
+        .replace('…', '.')
+        .replace('“', '"')
+        .replace('”', '"')
+        .replace('‘', '\'')
+        .replace('’', '\'')
+      cleaned = PAUSE_PUNCT.replace(cleaned, ", ")
+      cleaned = WHITESPACE.replace(cleaned, " ").trim()
+      if (cleaned.isEmpty()) return "."
+      return if (cleaned.last() in listOf('.', '!', '?', '"', '\'')) cleaned else "$cleaned."
+    }
+
+    internal fun encodePhonemes(
+      phones: String,
+      symbols: Map<String, Long>,
+      maxSymbolLength: Int,
+    ): LongArray {
+      val clean = WHITESPACE.replace(
+        java.text.Normalizer.normalize(phones, java.text.Normalizer.Form.NFC),
+        " ",
+      ).trim()
+      val out = ArrayList<Long>(clean.length)
+      var i = 0
+      while (i < clean.length) {
+        var matched: Long? = null
+        var step = 1
+        val maxLen = minOf(maxSymbolLength, clean.length - i)
+        for (len in maxLen downTo 1) {
+          val id = symbols[clean.substring(i, i + len)]
+          if (id != null) {
+            matched = id
+            step = len
+            break
+          }
+        }
+        if (matched == null) {
+          val fallback = when (clean[i]) {
+            ';', ':', '—', '–' -> symbols[","]
+            '…' -> symbols["."]
+            else -> null
+          }
+          if (fallback != null) matched = fallback
+        }
+        if (matched != null) out.add(matched)
+        i += step
+      }
+      return out.toLongArray()
+    }
+  
     private const val HOLDBACK_SAMPLES = 360
   }
 }
