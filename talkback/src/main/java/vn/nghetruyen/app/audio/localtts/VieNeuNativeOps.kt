@@ -101,6 +101,31 @@ internal object VieNeuNativeOps {
         topK: Int,
         topP: Float,
     ): Int
+    fun openGguf(path: String, maxThreads: Int = 4): Long {
+        if (!isLoaded) return 0L
+        return runCatching { nativeOpenGguf(path, maxThreads) }.getOrDefault(0L)
+    }
+
+    fun closeGguf(handle: Long) {
+        if (handle != 0L && isLoaded) runCatching { nativeCloseGguf(handle) }
+    }
+
+    fun ggufSummary(handle: Long): String {
+        if (handle == 0L || !isLoaded) return "open=0"
+        return runCatching { nativeGgufSummary(handle) }.getOrDefault("open=0")
+    }
+
+    fun requestCancel(handle: Long) {
+        if (handle != 0L && isLoaded) runCatching { nativeRequestCancel(handle) }
+    }
+
+    fun clearCancel(handle: Long) {
+        if (handle != 0L && isLoaded) runCatching { nativeClearCancel(handle) }
+    }
+
+    fun isCancelled(handle: Long): Boolean =
+        handle != 0L && isLoaded && runCatching { nativeIsCancelled(handle) }.getOrDefault(false)
+
     @JvmStatic private external fun nativePlanarToMono(
         src: ByteBuffer,
         channels: Int,
@@ -108,4 +133,10 @@ internal object VieNeuNativeOps {
         length: Int,
         out: FloatArray,
     ): Boolean
+    @JvmStatic private external fun nativeOpenGguf(path: String, maxThreads: Int): Long
+    @JvmStatic private external fun nativeCloseGguf(handle: Long)
+    @JvmStatic private external fun nativeGgufSummary(handle: Long): String
+    @JvmStatic private external fun nativeRequestCancel(handle: Long)
+    @JvmStatic private external fun nativeClearCancel(handle: Long)
+    @JvmStatic private external fun nativeIsCancelled(handle: Long): Boolean
 }
