@@ -4,6 +4,8 @@
 #include <sys/auxv.h>
 #include <asm/hwcap.h>
 #include <pthread.h>
+#include <time.h>
+#include "donglao_prefill.h"
 
 static inline float dl_scale(const block_q8_0 * b) {
     __fp16 value;
@@ -167,12 +169,23 @@ static float32x4_t dl_packed_tail(const dl_pair * w, const dl_pair * x, int k) {
     return vaddq_f32(dl_sum(sums[0]), dl_sum(sums[1]));
 }
 
-static void dl_wide_rows(const block_q8_0 * a, const dl_pair * input, int k, int rows,
-                         int64_t m, int64_t n, float * out) {
+static inline int64_t dl_time_ns(void) {
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return (int64_t) now.tv_sec * 1000000000 + now.tv_nsec;
+}
+
+static void dl_packed_rows(const block_q8_0 * a, const dl_pair * input, int k, int rows,
+                         int64_t m, int64_t n, float * out, int64_t * metrics) {
     dl_pair weights[2 * (4096 / QK8_0)];
+    const int64_t started = metrics ? dl_time_ns() : 0;
     for (int r = 0; r < rows; r += 2) {
         const block_q8_0 * row = a + r*k;
         for (int i = 0; i < k; ++i) weights[r/2*k+i] = dl_pack(row+i, row+i+k, true);
+    }
+    if (metrics) {
+        metrics[DL_PACK_NS] += dl_time_ns() - started;
+        metrics[DL_PACK_PAIRS] += rows/2;
     }
     int64_t col = 0;
     for (; col+3 < n; col += 4) {
@@ -222,33 +235,7 @@ static void dl_pack_inputs(const struct ggml_compute_params * params, const stru
     }
 }
 
-static void dl_packed_row(const block_q8_0 * a, const dl_pair * input, int k,
-                          int64_t m, int64_t n, float * out) {
-    dl_pair weights[4096 / QK8_0];
-    for (int i = 0; i < k; ++i) weights[i] = dl_pack(a+i, a+i+k, true);
-    for (int64_t col = 0; col+3 < n; col += 4) {
-        dl_tile_2x4(weights, input+col/2*k, k, out+col*m, m);
-    }
-}
-
-static bool dl_check_packed(void) {
-    block_q8_0 data[24];
-    for (int i = 0; i < 24; ++i) {
-        data[i].d = 0x2800 + i * 71;
-        for (int j = 0; j < 32; ++j) data[i].qs[j] = (int8_t)((i*29+j*43)%251-125);
-    }
-    dl_pair inputs[8];
-    float actual[8], expected[8];
-    for (int col = 0; col < 4; col += 2) {
-        const block_q8_0 * b = data + 8 + col*4;
-        for (int i = 0; i < 4; ++i) inputs[col*2+i] = dl_pack(b+i, b+i+4, false);
-        dl_store(expected+2*col, 2, dl_tile(data, data+4, b, b+4, 4));
-    }
-    dl_packed_row(data, inputs, 4, 2, 4, actual);
-    return memcmp(actual, expected, sizeof(actual)) == 0;
-}
-
-static bool dl_check_wide(void) {
+static bool dl_check_packed(int rows) {
     block_q8_0 data[72];
     for (int i = 0; i < 72; ++i) {
         data[i].d = 0x2100 + i * 37;
@@ -267,7 +254,8 @@ static bool dl_check_wide(void) {
             } else dl_store(expected+col*4+r, 4, dl_tile(w, w+6, x, x+6, 6));
         }
     }
-    dl_wide_rows(data, inputs, 6, 4, 4, 7, actual);
+    for (int r = 0; r < 4; r += rows)
+        dl_packed_rows(data+r*6, inputs, 6, rows, 4, 7, actual+r, NULL);
     return memcmp(actual, expected, sizeof(actual)) == 0;
 }
 
@@ -300,8 +288,8 @@ static void dl_probe(void) {
     vst1q_f32(actual, dl_tile(data, data+2, data+4, data+6, 2));
     for (int i = 0; i < 4; ++i) if (fabsf(actual[i] - expected[i]) > 0.03125f) return;
     dl_mode = 2;
-    if (!dl_check_packed()) return;
-    dl_mode = dl_check_wide() ? 4 : 3;
+    if (!dl_check_packed(2)) return;
+    dl_mode = dl_check_packed(4) ? 4 : 3;
 #endif
 }
 
@@ -311,7 +299,7 @@ int donglao_arm_mode(void) {
     return dl_mode;
 }
 
-static bool dl_matmul(const struct ggml_compute_params * params, struct ggml_tensor * dst, int mode) {
+static bool dl_matmul(const struct ggml_compute_params * params, struct ggml_tensor * dst, int mode, int64_t * metrics) {
     const struct ggml_tensor * w = dst->src[0], * x = dst->src[1];
     if (params->use_ref || w->type != GGML_TYPE_Q8_0 || x->type != GGML_TYPE_F32 ||
         dst->type != GGML_TYPE_F32 || !ggml_is_matrix(w) || !ggml_is_matrix(x) ||
@@ -325,19 +313,17 @@ static bool dl_matmul(const struct ggml_compute_params * params, struct ggml_ten
     const int64_t start = (m / 2 * params->ith / params->nth) * 2;
     const int64_t end = (m / 2 * (params->ith + 1) / params->nth) * 2;
     const dl_pair * packed = mode >= 3 ? dl_inputs(params, dst) : NULL;
-    if (packed && mode == 4) {
-        for (int64_t r = start; r < end; r += 4) {
-            dl_wide_rows(weights+r*k, packed, k, r+4 <= end ? 4 : 2, m, n, output+r);
+    if (packed) {
+        const int width = mode == 4 ? 4 : 2;
+        for (int64_t r = start; r < end; r += width) {
+            const int rows = r+width <= end ? width : 2;
+            dl_packed_rows(weights+r*k, packed, k, rows, m, n, output+r, r == start ? metrics : NULL);
         }
         return true;
     }
     for (int64_t r = start; r < end; r += 2) {
         const block_q8_0 * a = weights + r*k;
         int64_t col = 0;
-        if (packed) {
-            dl_packed_row(a, packed, k, m, n, output+r);
-            col = n / 4 * 4;
-        }
         if (mode >= 2) {
             for (; col+1 < n; col += 2) {
                 const block_q8_0 * b = input + col*k;

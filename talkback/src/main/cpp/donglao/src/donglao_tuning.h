@@ -32,6 +32,10 @@ struct Probe {
         return *std::max_element(times.begin(), times.end());
     }
 
+    int64_t inputScore() const {
+        return 2 * median() + worst();
+    }
+
     bool fasterMedian(const Probe& base) const {
         return valid && base.valid && median() > 0 &&
             median() * 100 <= base.median() * 90;
@@ -85,6 +89,53 @@ inline size_t challenger(const std::vector<Probe>& choices, size_t winner) {
     for (size_t i = 1; i < choices.size(); ++i) {
         if (choices[i].fasterMedian(choices.front()) && choices[i].median() < choices[best].median())
             best = i;
+    }
+    return best;
+}
+
+inline std::vector<Probe> inputCandidates(const std::vector<Probe>& tested, Schedule current) {
+    if (tested.empty() || !tested.front().valid) return {};
+    std::vector<Probe> ranked(tested.begin() + 1, tested.end());
+    std::stable_sort(ranked.begin(), ranked.end(), [](const Probe& a, const Probe& b) {
+        return a.inputScore() < b.inputScore();
+    });
+    std::vector<Probe> result{{tested.front().config}};
+    std::array<int, 5> kept{};
+    for (const auto& probe : ranked) {
+        if (!probe.valid) continue;
+        const auto c = probe.config;
+        const bool packed = c.mode >= 3;
+        if (kept[c.mode] < (packed ? 2 : 1) || (packed && c.threads >= 3) || c.same(current)) {
+            result.push_back({c});
+            ++kept[c.mode];
+        }
+    }
+    return result;
+}
+
+inline size_t inputWinner(const std::vector<Probe>& group, size_t current = 0) {
+    const Probe& base = group.front();
+    size_t best = 0, reference = 0;
+    for (size_t i = 1; i < group.size(); ++i) {
+        const Probe& p = group[i];
+        if (!p.valid || p.median() <= 0 || p.config.mode == 4) continue;
+        if (p.config.mode == 3 && (!reference || p.inputScore() < group[reference].inputScore()))
+            reference = i;
+        if (p.improves(base) && p.inputScore() < group[best].inputScore()) best = i;
+    }
+    const auto qualifies = [&](const Probe& p) {
+        return reference && p.improves(base) && p.improves(group[reference]) &&
+            p.inputScore() * 10 <= group[reference].inputScore() * 9 &&
+            p.worst() * 10 <= p.median() * 16;
+    };
+    for (size_t i = 1; i < group.size(); ++i) {
+        const Probe& p = group[i];
+        if (p.config.mode == 4 && qualifies(p) && p.inputScore() < group[best].inputScore()) best = i;
+    }
+    if (current && best != current) {
+        const auto& active = group[current];
+        if (active.improves(base) && (active.config.mode != 4 || qualifies(active)) &&
+            group[best].inputScore() * 10 > active.inputScore() * 9) return current;
     }
     return best;
 }

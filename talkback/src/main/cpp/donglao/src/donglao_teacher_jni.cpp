@@ -83,7 +83,12 @@ struct PrefillStats {
             if (i) result += "/";
             result += std::to_string(totals[i] / samples);
         }
-        return result + " packedMatmuls=" + std::to_string(totals[DL_PACKED_CALLS]);
+        result += " packedMatmuls=" + std::to_string(totals[DL_PACKED_CALLS]);
+        if (totals[DL_PACK_PAIRS]) {
+            result += " sampledWeightPairs=" + std::to_string(totals[DL_PACK_PAIRS]) +
+                " meanPackNsPerPair=" + std::to_string(totals[DL_PACK_NS] / totals[DL_PACK_PAIRS]);
+        }
+        return result;
     }
 };
 
@@ -614,6 +619,43 @@ const char* kernelName(int mode) {
 
 enum Phase { ShortInput, LongInput, Step };
 
+struct InputSample {
+    int tokens = 0, prefix = 0;
+    int64_t setup = 0, graph = 0, first = 0;
+};
+
+struct RecentInputs {
+    std::array<InputSample, 48> data{};
+    size_t next = 0;
+
+    void add(InputSample sample) {
+        data[next] = sample;
+        next = (next + 1) % data.size();
+    }
+
+    std::string describe(int low, int high, int prefix) const {
+        std::vector<int64_t> setup, graph, first;
+        for (const auto& sample : data) {
+            if (sample.tokens < low || sample.tokens > high || sample.prefix != prefix) continue;
+            setup.push_back(sample.setup);
+            graph.push_back(sample.graph);
+            first.push_back(sample.first);
+        }
+        std::string result = " tokens=" + std::to_string(low);
+        if (low != high) result += "-" + std::to_string(high);
+        result += " prefix=" + std::to_string(prefix) + " n=" + std::to_string(graph.size());
+        if (graph.empty()) return low == high ? result : "";
+        auto stats = [](std::vector<int64_t>& values) {
+            std::sort(values.begin(), values.end());
+            const auto n = values.size();
+            return std::to_string((values[(n-1)/2] + values[n/2])/2) + "/" +
+                std::to_string(values[(9*n-1)/10]);
+        };
+        return result + " us p50/p90 setup=" + stats(setup) + " graph=" + stats(graph) +
+            " firstPCM=" + stats(first);
+    }
+};
+
 struct Tuning {
     Schedule selected;
     int tokens = 0;
@@ -621,14 +663,20 @@ struct Tuning {
     std::vector<Probe> candidates;
     dtts::LatencyWindow live;
     PrefillStats prefill;
+    RecentInputs recent;
+    int prefix = 0;
 
-    void accept(const std::vector<Probe>& group, size_t winner, int count) {
-        if (!selected.same(group[winner].config)) prefill = {};
+    void accept(const std::vector<Probe>& group, size_t winner, int count, int position = 0) {
+        if (!selected.same(group[winner].config) || position != prefix) {
+            prefill = {};
+            recent = {};
+        }
+        prefix = position;
         selected = group[winner].config;
         tokens = count;
         baseline = group.front().median();
         cost = group[winner].median();
-        candidates = dtts::shortlist(group, selected);
+        candidates = count ? dtts::inputCandidates(group, selected) : dtts::shortlist(group, selected);
     }
 };
 
@@ -681,8 +729,8 @@ struct Trials {
 };
 
 struct Observation {
-    int tokens = 0;
-    int64_t input = 0, step = 0;
+    InputSample input;
+    int64_t step = 0;
     PrefillTimes prefill{};
 };
 
@@ -820,16 +868,20 @@ int calibrate(TeacherHandle& h, const std::vector<int32_t>& tokens,
         if (microsSince(started) >= 450000) return 2;
     }
     auto& group = trials.group;
-    const size_t selected = dtts::fastest(group);
+    const size_t selected = step ? dtts::fastest(group) : dtts::inputWinner(group);
     const auto winner = group[selected];
     if (review) {
         size_t current = 0;
         while (current < group.size() && !group[current].config.same(tuning.selected)) ++current;
         if (current == group.size()) throw std::runtime_error("Missing validated CPU choice");
-        size_t best = dtts::reviewWinner(group, current);
+        size_t best = step ? dtts::reviewWinner(group, current) : dtts::inputWinner(group, current);
         profile.trials += "\n" + profile.stage + " tokens=" + std::to_string(nt);
         describe(profile, group);
-        tuning.accept(group, best, nt);
+        if (!step) {
+            profile.trials += "\nBefore review " + std::string(kernelName(tuning.selected.mode)) + "/" +
+                std::to_string(tuning.selected.threads) + tuning.recent.describe(nt, nt, pos);
+        }
+        tuning.accept(group, best, nt, step ? 0 : pos);
         tuning.live.complete(best != current);
         h.reviewing = -1;
         trials = Trials{};
@@ -857,8 +909,7 @@ int calibrate(TeacherHandle& h, const std::vector<int32_t>& tokens,
                                  : "\nInput screen (4 layers, median/max us):";
         describe(profile, group);
         Trials validation;
-        validation.group = longer ? dtts::shortlist(group, shortTuning.selected)
-                                  : dtts::validationCandidates(group);
+        validation.group = dtts::inputCandidates(group, longer ? shortTuning.selected : baseline);
         trials = std::move(validation);
         profile.stage = longer ? "long-validation" : "validation";
     } else {
@@ -871,13 +922,14 @@ int calibrate(TeacherHandle& h, const std::vector<int32_t>& tokens,
             Trials retry;
             retry.group.push_back({baseline});
             for (const auto& candidate : group) {
-                if (candidate.fasterMedian(group.front())) retry.group.push_back({candidate.config});
+                if (candidate.valid && (candidate.config.mode == 3 || candidate.fasterMedian(group.front())))
+                    retry.group.push_back({candidate.config});
             }
             trials = std::move(retry);
             profile.stage = longer ? "long-confirm" : "input-confirm";
             return 2;
         }
-        tuning.accept(group, selected, nt);
+        tuning.accept(group, selected, nt, pos);
         profile.stage = longer ? "done" : "long-screen";
         profile.done = longer;
         trials = Trials{};
@@ -1001,7 +1053,7 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeSy
 
         eng.configure(input.selected);
         const auto started = Timer::now();
-        int64_t inputUs = 0, stepUs = 0;
+        int64_t inputUs = 0, stepUs = 0, firstUs = 0;
         int stepCount = 0;
         std::mutex qmu;
         std::condition_variable cv_in_p, cv_in_c, cv_out;
@@ -1124,7 +1176,8 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeSy
                         ++timing.selectedInputs;
                     }
                     timing.inputUs += inputUs;
-                    timing.firstUs += microsSince(started);
+                    firstUs = microsSince(started);
+                    timing.firstUs += firstUs;
                     ++timing.firstCount;
                 }
                 first = false;
@@ -1162,6 +1215,7 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeSy
         float eos = -10.0f;
         PrefillTimes prefill{};
         const bool trace = measure && h->profile.done && (input.prefill.samples == 0 || input.live.observations % 4 == 0);
+        const int64_t setupUs = measure ? microsSince(started) : 0;
         eng.run_branch_z(0, eng.cached_voice_len, toks.data(), nt, eng.bos_lat_vec.data(), zc,
                          true, eng.hp.n_layers, trace ? prefill.data() : nullptr);
         inputUs = microsSince(started);
@@ -1266,7 +1320,8 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeSy
         if (decode_error) return -1;
         if (!check_active()) return 1;
         if (measure && h->profile.done) {
-            h->observation = {nt, inputUs, stepCount >= 4 ? stepUs / stepCount : 0, prefill};
+            h->observation = {{nt, eng.cached_voice_len, setupUs, inputUs - setupUs, firstUs},
+                              stepCount >= 4 ? stepUs / stepCount : 0, prefill};
         }
         return 0;
     } catch (const SynthesisCancelled&) {
@@ -1284,14 +1339,16 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeOb
     std::lock_guard<std::mutex> lock(h->mu);
     const auto sample = h->observation;
     h->observation = {};
-    if (!sample.tokens || !h->profile.done) return JNI_FALSE;
-    auto& input = h->profile.tuning[sample.tokens <= dtts::shortLimit ? ShortInput : LongInput];
+    if (!sample.input.first || !h->profile.done) return JNI_FALSE;
+    auto& input = h->profile.tuning[sample.input.tokens <= dtts::shortLimit ? ShortInput : LongInput];
     auto& step = h->profile.tuning[Step];
     input.prefill.add(sample.prefill);
-    input.live.observe(sample.tokens, sample.input, input.tokens, input.cost);
+    input.recent.add(sample.input);
+    input.live.observe(sample.input.tokens, sample.input.graph, input.tokens, input.cost);
     step.live.observe(1, sample.step, 0, step.cost);
     {
         std::lock_guard<std::mutex> guard(profileLock);
+        measured.tuning[sample.input.tokens <= dtts::shortLimit ? ShortInput : LongInput].recent = input.recent;
         for (int i = 0; i < 3; ++i) {
             measured.tuning[i].live = h->profile.tuning[i].live;
             measured.tuning[i].prefill = h->profile.tuning[i].prefill;
@@ -1373,6 +1430,19 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeDi
             (long long)(live.observations ? live.elapsedUs / live.observations : 0),
             live.pending, live.reviews, live.changes);
         report += line;
+    }
+    for (const auto* t : {&input, &longer}) {
+        if (!t->tokens) continue;
+        report += "\nMatched " + std::string(kernelName(t->selected.mode)) + "/" +
+            std::to_string(t->selected.threads) + " validationUs=" + std::to_string(t->cost) +
+            t->recent.describe(t->tokens, t->tokens, t->prefix);
+        int low = t == &input ? 1 : dtts::shortLimit + 1;
+        for (int high : {12, dtts::shortLimit, 40, 64, 512}) {
+            if (high < low || (t == &input && high > dtts::shortLimit)) continue;
+            const auto bucket = t->recent.describe(low, high, t->prefix);
+            if (!bucket.empty()) report += "\nRecent" + bucket;
+            low = high + 1;
+        }
     }
     report += "\nPrefill short" + input.prefill.describe();
     report += "\nPrefill long" + longer.prefill.describe();

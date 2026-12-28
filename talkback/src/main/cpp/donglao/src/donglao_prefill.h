@@ -10,5 +10,7 @@ enum dl_prefill_metric {
     DL_ACTIVATION,
     DL_OTHER,
     DL_PACKED_CALLS,
+    DL_PACK_NS,
+    DL_PACK_PAIRS,
     DL_METRICS
 };

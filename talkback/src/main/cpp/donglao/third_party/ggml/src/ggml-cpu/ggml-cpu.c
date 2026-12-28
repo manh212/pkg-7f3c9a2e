@@ -1523,7 +1523,8 @@ UseGgmlGemm1:;
     ggml_barrier(params->threadpool);
 
 #ifdef DONG_LAO_ARM_Q8
-    if (dl_matmul(params, dst, params->threadpool->donglao_mode)) {
+    if (dl_matmul(params, dst, params->threadpool->donglao_mode,
+                  ith == 0 ? params->threadpool->donglao_metrics : NULL)) {
         if (ith == 0 && params->threadpool->donglao_metrics && params->threadpool->donglao_mode >= 3 &&
                 dl_inputs(params, dst)) ++params->threadpool->donglao_metrics[DL_PACKED_CALLS];
         ggml_compute_forward_mul_mat_scale(params, dst);
