@@ -77,6 +77,106 @@ static float32x4_t dl_tile(const block_q8_0 * a, const block_q8_0 * b,
     return vaddq_f32(dl_sum(sums[0]), dl_sum(sums[1]));
 }
 
+typedef struct {
+    int8x16_t lanes[4];
+    float32x4_t scale;
+} dl_pair;
+
+static inline dl_pair dl_pack(const block_q8_0 * a, const block_q8_0 * b, bool weight) {
+    const int8x16x2_t x = dl_groups(a->qs), y = dl_groups(b->qs);
+    const float sa = dl_scale(a), sb = dl_scale(b);
+    dl_pair pair;
+    for (int j = 0; j < 2; ++j) {
+        pair.lanes[2*j] = dl_low(x.val[j], y.val[j]);
+        pair.lanes[2*j+1] = dl_high(x.val[j], y.val[j]);
+    }
+    pair.scale = weight ? (float32x4_t){sa,sa,sb,sb} : (float32x4_t){sa,sb,sa,sb};
+    return pair;
+}
+
+static inline void dl_store(float * out, int64_t stride, float32x4_t v) {
+    vst1_f32(out, vuzp1_f32(vget_low_f32(v), vget_high_f32(v)));
+    vst1_f32(out+stride, vuzp2_f32(vget_low_f32(v), vget_high_f32(v)));
+}
+
+__attribute__((target("i8mm")))
+static void dl_tile_2x4(const dl_pair * w, const dl_pair * x, int k, float * out, int64_t stride) {
+    float32x4_t first[2][4] = {0}, second[2][4] = {0};
+    for (int i = 0; i < k; i += 2) {
+        for (int p = 0; p < 2; ++p) {
+            const dl_pair * a = w+i+p, * b = x+i+p, * c = b+k;
+            const float32x4_t ab = vmulq_f32(a->scale, b->scale);
+            const float32x4_t ac = vmulq_f32(a->scale, c->scale);
+            for (int j = 0; j < 4; ++j) {
+                const int32x4_t u = vmmlaq_s32(vdupq_n_s32(0), a->lanes[j], b->lanes[j]);
+                const int32x4_t v = vmmlaq_s32(vdupq_n_s32(0), a->lanes[j], c->lanes[j]);
+                first[p][j] = vmlaq_f32(first[p][j], vcvtq_f32_s32(u), ab);
+                second[p][j] = vmlaq_f32(second[p][j], vcvtq_f32_s32(v), ac);
+            }
+        }
+    }
+    dl_store(out, stride, vaddq_f32(dl_sum(first[0]), dl_sum(first[1])));
+    dl_store(out+2*stride, stride, vaddq_f32(dl_sum(second[0]), dl_sum(second[1])));
+}
+
+static size_t dl_packed_size(const struct ggml_tensor * dst) {
+    const struct ggml_tensor * w = dst->src[0], * x = dst->src[1];
+    if (w->type != GGML_TYPE_Q8_0 || x->type != GGML_TYPE_F32 || dst->type != GGML_TYPE_F32 ||
+        !ggml_is_matrix(w) || !ggml_is_matrix(x) || !ggml_is_contiguous(w) || !ggml_is_contiguous(dst) ||
+        w->ne[0] % 64 || w->ne[1] % 2 || w->ne[0] > 4096 || x->ne[1] < 4 || x->ne[1] > 512) return 0;
+    return (size_t)(x->ne[1] / 4 * 2) * (w->ne[0] / QK8_0) * sizeof(dl_pair);
+}
+
+static dl_pair * dl_inputs(const struct ggml_compute_params * params, const struct ggml_tensor * dst) {
+    const size_t bytes = dl_packed_size(dst);
+    if (!bytes || params->use_ref) return NULL;
+    const struct ggml_tensor * x = dst->src[1];
+    const size_t offset = ((size_t)x->ne[1] * (x->ne[0] / QK8_0) * sizeof(block_q8_0) + 63) & ~(size_t)63;
+    if (offset + bytes > params->wsize) return NULL;
+    return (dl_pair *)((char *)params->wdata + offset);
+}
+
+static void dl_pack_inputs(const struct ggml_compute_params * params, const struct ggml_tensor * dst) {
+    dl_pair * packed = dl_inputs(params, dst);
+    if (!packed) return;
+    const int k = (int)(dst->src[0]->ne[0] / QK8_0);
+    const int first = params->ith * k / params->nth;
+    const int last = (params->ith + 1) * k / params->nth;
+    const block_q8_0 * input = params->wdata;
+    for (int col = 0; col < dst->src[1]->ne[1] / 4 * 4; col += 2) {
+        for (int i = first; i < last; ++i) {
+            const block_q8_0 * a = input + col*k + i;
+            packed[col/2*k + i] = dl_pack(a, a+k, false);
+        }
+    }
+}
+
+static void dl_packed_row(const block_q8_0 * a, const dl_pair * input, int k,
+                          int64_t m, int64_t n, float * out) {
+    dl_pair weights[4096 / QK8_0];
+    for (int i = 0; i < k; ++i) weights[i] = dl_pack(a+i, a+i+k, true);
+    for (int64_t col = 0; col+3 < n; col += 4) {
+        dl_tile_2x4(weights, input+col/2*k, k, out+col*m, m);
+    }
+}
+
+static bool dl_check_packed(void) {
+    block_q8_0 data[24];
+    for (int i = 0; i < 24; ++i) {
+        data[i].d = 0x2800 + i * 71;
+        for (int j = 0; j < 32; ++j) data[i].qs[j] = (int8_t)((i*29+j*43)%251-125);
+    }
+    dl_pair inputs[8];
+    float actual[8], expected[8];
+    for (int col = 0; col < 4; col += 2) {
+        const block_q8_0 * b = data + 8 + col*4;
+        for (int i = 0; i < 4; ++i) inputs[col*2+i] = dl_pack(b+i, b+i+4, false);
+        dl_store(expected+2*col, 2, dl_tile(data, data+4, b, b+4, 4));
+    }
+    dl_packed_row(data, inputs, 4, 2, 4, actual);
+    return memcmp(actual, expected, sizeof(actual)) == 0;
+}
+
 static int dl_mode;
 static pthread_once_t dl_init = PTHREAD_ONCE_INIT;
 
@@ -105,7 +205,7 @@ static void dl_probe(void) {
     float actual[4];
     vst1q_f32(actual, dl_tile(data, data+2, data+4, data+6, 2));
     for (int i = 0; i < 4; ++i) if (fabsf(actual[i] - expected[i]) > 0.03125f) return;
-    dl_mode = 2;
+    dl_mode = dl_check_packed() ? 3 : 2;
 #endif
 }
 
@@ -128,16 +228,19 @@ static bool dl_matmul(const struct ggml_compute_params * params, struct ggml_ten
     float * output = dst->data;
     const int64_t start = (m / 2 * params->ith / params->nth) * 2;
     const int64_t end = (m / 2 * (params->ith + 1) / params->nth) * 2;
+    const dl_pair * packed = mode == 3 ? dl_inputs(params, dst) : NULL;
     for (int64_t r = start; r < end; r += 2) {
         const block_q8_0 * a = weights + r*k;
         int64_t col = 0;
-        if (mode == 2 && n >= 2) {
+        if (packed) {
+            dl_packed_row(a, packed, k, m, n, output+r);
+            col = n / 4 * 4;
+        }
+        if (mode >= 2) {
             for (; col+1 < n; col += 2) {
                 const block_q8_0 * b = input + col*k;
                 float32x4_t v = dl_tile(a, a+k, b, b+k, k);
-                float * out = output + col*m + r;
-                vst1_f32(out, vuzp1_f32(vget_low_f32(v), vget_high_f32(v)));
-                vst1_f32(out+m, vuzp2_f32(vget_low_f32(v), vget_high_f32(v)));
+                dl_store(output + col*m + r, m, v);
             }
         }
         for (; col < n; ++col) {

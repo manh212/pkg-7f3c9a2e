@@ -17,6 +17,7 @@
 #include "tiled/tiled.h"
 #ifdef DONG_LAO_ARM_Q8
 #include "donglao_arm_q8.h"
+#include "donglao_prefill.h"
 #endif
 
 #if defined(_MSC_VER) || defined(__MINGW32__)
@@ -516,10 +517,26 @@ struct ggml_threadpool {
     enum ggml_status ec;
 #ifdef DONG_LAO_ARM_Q8
     int donglao_mode;
+    int64_t * donglao_metrics;
 #endif
 };
 
 #ifdef DONG_LAO_ARM_Q8
+void donglao_trace(struct ggml_threadpool * pool, int64_t * metrics);
+void donglao_trace(struct ggml_threadpool * pool, int64_t * metrics) {
+    if (pool) pool->donglao_metrics = metrics;
+}
+
+static enum dl_prefill_metric dl_metric(const struct ggml_tensor * node) {
+    if (node->op == GGML_OP_FLASH_ATTN_EXT) return DL_ATTENTION;
+    if (node->op == GGML_OP_UNARY) return DL_ACTIVATION;
+    if (node->op != GGML_OP_MUL_MAT || node->src[0]->ne[0] <= 64) return DL_OTHER;
+    const int64_t in = node->src[0]->ne[0], out = node->src[0]->ne[1];
+    if (out == 3 * in) return DL_QKV;
+    if (out == in) return DL_OUTPUT;
+    return out > in ? DL_EXPAND : DL_REDUCE;
+}
+
 void donglao_select_mode(struct ggml_threadpool * pool, int mode);
 void donglao_select_mode(struct ggml_threadpool * pool, int mode) {
     if (pool) pool->donglao_mode = mode;
@@ -1494,6 +1511,10 @@ UseGgmlGemm1:;
     #endif
     }
 
+#ifdef DONG_LAO_ARM_Q8
+    if (params->threadpool->donglao_mode == 3) dl_pack_inputs(params, dst);
+#endif
+
     if (ith == 0) {
         // Every thread starts at ith, so the first unprocessed chunk is nth.  This save a bit of coordination right at the start.
         atomic_store_explicit(&params->threadpool->current_chunk, nth, memory_order_relaxed);
@@ -1503,6 +1524,8 @@ UseGgmlGemm1:;
 
 #ifdef DONG_LAO_ARM_Q8
     if (dl_matmul(params, dst, params->threadpool->donglao_mode)) {
+        if (ith == 0 && params->threadpool->donglao_metrics && params->threadpool->donglao_mode == 3 &&
+                dl_inputs(params, dst)) ++params->threadpool->donglao_metrics[DL_PACKED_CALLS];
         ggml_compute_forward_mul_mat_scale(params, dst);
         return;
     }
@@ -3094,6 +3117,9 @@ struct ggml_cplan ggml_graph_plan(
                         }
                         // Workspace for tiled (see tiled.h)
                         cur = GGML_PAD(cur, 64);
+#ifdef DONG_LAO_ARM_Q8
+                        if (threadpool && threadpool->donglao_mode == 3) cur += dl_packed_size(node);
+#endif
                         cur += ggml_tiled_wdata_size(n_tasks, node);
                     } break;
                 case GGML_OP_MUL_MAT_ID:
@@ -3348,6 +3374,10 @@ static thread_ret_t ggml_graph_compute_thread(void * data) {
 
         // TODO: move fused-op detection into ggml_graph_plan so fusion decisions are made once at planning time
         // Try fused ops, fall back to normal compute
+#ifdef DONG_LAO_ARM_Q8
+        int64_t * metrics = state->ith == 0 ? tp->donglao_metrics : NULL;
+        const int64_t begin = metrics ? ggml_time_us() : 0;
+#endif
         const int n_fused = ggml_cpu_try_fuse_ops(cgraph, node_n, &params, cplan);
         if (n_fused > 0) {
             node_n += n_fused;
@@ -3364,6 +3394,9 @@ static thread_ret_t ggml_graph_compute_thread(void * data) {
         if (node_n + 1 < cgraph->n_nodes) {
             ggml_barrier(state->threadpool);
         }
+#ifdef DONG_LAO_ARM_Q8
+        if (metrics) metrics[dl_metric(node)] += ggml_time_us() - begin;
+#endif
     }
 
 #ifdef GGML_USE_OPENMP
@@ -3543,6 +3576,7 @@ static struct ggml_threadpool * ggml_threadpool_new_impl(
         threadpool->ec               = GGML_STATUS_SUCCESS;
 #ifdef DONG_LAO_ARM_Q8
         threadpool->donglao_mode     = 0;
+        threadpool->donglao_metrics  = NULL;
 #endif
     }
 

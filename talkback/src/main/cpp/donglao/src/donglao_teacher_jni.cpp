@@ -1,7 +1,9 @@
 #include "dtts.h"
 #include "donglao_tuning.h"
+#include "donglao_prefill.h"
 #ifdef DONG_LAO_ARM_Q8
 extern "C" int donglao_arm_mode(void);
+extern "C" void donglao_trace(ggml_threadpool_t, int64_t*);
 extern "C" void donglao_select_mode(ggml_threadpool_t, int);
 #endif
 #include <jni.h>
@@ -59,6 +61,30 @@ struct HeadW {
     ggml_tensor* m1_b;
     ggml_tensor* ada_w;
     ggml_tensor* ada_b;
+};
+
+using PrefillTimes = std::array<int64_t, DL_METRICS>;
+
+struct PrefillStats {
+    PrefillTimes totals{};
+    int samples = 0;
+
+    void add(const PrefillTimes& times) {
+        if (!times[DL_QKV]) return;
+        ++samples;
+        for (size_t i = 0; i < totals.size(); ++i) totals[i] += times[i];
+    }
+
+    std::string describe() const {
+        std::string result = " n=" + std::to_string(samples);
+        if (!samples) return result;
+        result += " meanUs setup/qkv/out/up/down/attn/activation/other=";
+        for (int i = 0; i < DL_PACKED_CALLS; ++i) {
+            if (i) result += "/";
+            result += std::to_string(totals[i] / samples);
+        }
+        return result + " packedMatmuls=" + std::to_string(totals[DL_PACKED_CALLS]);
+    }
 };
 
 struct SynthesisCancelled {};
@@ -373,7 +399,8 @@ struct TeacherEngine {
         }
     }
 
-    void run_branch_z(int br, int pos0, const int32_t* tokens, int nt, const float* latent, std::vector<float>& z_out, bool is_prefill, int layersToRun = 24) {
+    void run_branch_z(int br, int pos0, const int32_t* tokens, int nt, const float* latent, std::vector<float>& z_out, bool is_prefill, int layersToRun = 24, int64_t* metrics = nullptr) {
+        const auto setup = metrics ? ggml_time_us() : 0;
         const int d = hp.d_model, H = hp.n_heads, D = hp.head_dim, L = std::min((int)hp.n_layers, layersToRun), ld = hp.latent_dim;
         const int T = nt + 1;
         const int n_kv = pos0 + T;
@@ -443,6 +470,14 @@ struct TeacherEngine {
         ggml_backend_tensor_set(t_pos, pos.data(), 0, T * sizeof(int32_t));
         if (t_tok) ggml_backend_tensor_set(t_tok, tokens, 0, nt * sizeof(int32_t));
         if (t_mask) fill_causal_mask(t_mask, pos0, T, n_kv);
+        if (metrics) metrics[DL_SETUP] = ggml_time_us() - setup;
+#ifdef DONG_LAO_ARM_Q8
+        struct TraceGuard {
+            ggml_threadpool_t pool;
+            ~TraceGuard() { if (pool) donglao_trace(pool, nullptr); }
+        } trace{metrics ? pool : nullptr};
+        if (trace.pool) donglao_trace(trace.pool, metrics);
+#endif
         compute_checked(backend, gf, c);
 
         z_out.resize(d);
@@ -573,7 +608,7 @@ using dtts::Probe;
 using dtts::Schedule;
 
 const char* kernelName(int mode) {
-    return mode == 2 ? "I8MM" : mode == 1 ? "DotProd" : "GGML";
+    return mode == 3 ? "I8MM-2x4" : mode == 2 ? "I8MM" : mode == 1 ? "DotProd" : "GGML";
 }
 
 enum Phase { ShortInput, LongInput, Step };
@@ -584,8 +619,10 @@ struct Tuning {
     int64_t baseline = 0, cost = 0;
     std::vector<Probe> candidates;
     dtts::LatencyWindow live;
+    PrefillStats prefill;
 
     void accept(const std::vector<Probe>& group, size_t winner, int count) {
+        if (!selected.same(group[winner].config)) prefill = {};
         selected = group[winner].config;
         tokens = count;
         baseline = group.front().median();
@@ -645,6 +682,7 @@ struct Trials {
 struct Observation {
     int tokens = 0;
     int64_t input = 0, step = 0;
+    PrefillTimes prefill{};
 };
 
 struct Placement {
@@ -736,7 +774,7 @@ int calibrate(TeacherHandle& h, const std::vector<int32_t>& tokens,
             trials.group = tuning.candidates;
         } else if (step) {
             profile.stage = "step";
-            for (int mode = 0; mode <= hardware; ++mode) {
+            for (int mode = 0; mode <= std::min(hardware, 2); ++mode) {
                 for (int threads = 1; threads <= (profile.cores >= 3 ? 2 : 1); ++threads)
                     trials.group.push_back({Schedule{mode, threads}});
             }
@@ -948,18 +986,19 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeSy
         const auto& longer = h->profile.tuning[LongInput];
         const auto& input = nt > dtts::shortLimit && longer.cost ? longer : h->profile.tuning[ShortInput];
         const auto& steps = h->profile.tuning[Step];
-        eng.configure(input.selected);
         if (h->cached_voice_id != voice_id || eng.cached_voice_len != 1 + voiceFrames || !eng.cached_null0) {
             std::vector<float> voice((size_t)vlen);
             env->GetFloatArrayRegion(jVoicePrompt, 0, vlen, voice.data());
             if (env->ExceptionCheck()) return -1;
             h->cached_voice_id.clear();
             eng.cached_voice_len = 0;
+            eng.configure({std::min(input.selected.mode, 2), input.selected.threads});
             eng.cache_voice_prefix(voice.data(), voiceFrames);
             h->cached_voice_id = voice_id;
         }
         if (!check_active()) return 1;
 
+        eng.configure(input.selected);
         const auto started = Timer::now();
         int64_t inputUs = 0, stepUs = 0;
         int stepCount = 0;
@@ -1120,7 +1159,10 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeSy
 
         std::vector<float> zc, zn, cur_lat(64);
         float eos = -10.0f;
-        eng.run_branch_z(0, eng.cached_voice_len, toks.data(), nt, eng.bos_lat_vec.data(), zc, true);
+        PrefillTimes prefill{};
+        const bool trace = measure && h->profile.done && input.live.observations % 4 == 0;
+        eng.run_branch_z(0, eng.cached_voice_len, toks.data(), nt, eng.bos_lat_vec.data(), zc,
+                         true, eng.hp.n_layers, trace ? prefill.data() : nullptr);
         inputUs = microsSince(started);
         if (measure) inputCores.sample();
         int pos_c = eng.cached_voice_len + nt + 1;
@@ -1223,7 +1265,7 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeSy
         if (decode_error) return -1;
         if (!check_active()) return 1;
         if (measure && h->profile.done) {
-            h->observation = {nt, inputUs, stepCount >= 4 ? stepUs / stepCount : 0};
+            h->observation = {nt, inputUs, stepCount >= 4 ? stepUs / stepCount : 0, prefill};
         }
         return 0;
     } catch (const SynthesisCancelled&) {
@@ -1244,11 +1286,15 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeOb
     if (!sample.tokens || !h->profile.done) return JNI_FALSE;
     auto& input = h->profile.tuning[sample.tokens <= dtts::shortLimit ? ShortInput : LongInput];
     auto& step = h->profile.tuning[Step];
+    input.prefill.add(sample.prefill);
     input.live.observe(sample.tokens, sample.input, input.tokens, input.cost);
     step.live.observe(1, sample.step, 0, step.cost);
     {
         std::lock_guard<std::mutex> guard(profileLock);
-        for (int i = 0; i < 3; ++i) measured.tuning[i].live = h->profile.tuning[i].live;
+        for (int i = 0; i < 3; ++i) {
+            measured.tuning[i].live = h->profile.tuning[i].live;
+            measured.tuning[i].prefill = h->profile.tuning[i].prefill;
+        }
     }
     return h->profile.pending() >= 0 ? JNI_TRUE : JNI_FALSE;
 }
@@ -1327,6 +1373,8 @@ Java_com_google_android_accessibility_talkback_aitts_DongLaoGgufRuntime_nativeDi
             live.pending, live.reviews, live.changes);
         report += line;
     }
+    report += "\nPrefill short" + input.prefill.describe();
+    report += "\nPrefill long" + longer.prefill.describe();
     report += "\nCaller CPU input/firstStep/firstDecode capacity/maxKHz (0=unknown)";
     for (int i = 0; i < (int)inputCores.counts.size(); ++i) {
         int a = inputCores.counts[i], b = stepCores.counts[i], c = decoderCores.counts[i];
