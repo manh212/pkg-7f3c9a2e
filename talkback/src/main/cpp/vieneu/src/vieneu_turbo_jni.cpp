@@ -1,0 +1,270 @@
+#include <jni.h>
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <string>
+#include <vector>
+
+#if defined(__aarch64__) || defined(__ARM_NEON)
+#include <arm_neon.h>
+#define VIENEU_HAS_NEON 1
+#endif
+
+#if defined(__linux__) && defined(__aarch64__)
+#include <sys/auxv.h>
+#ifndef AT_HWCAP
+#define AT_HWCAP 16
+#endif
+#ifndef AT_HWCAP2
+#define AT_HWCAP2 26
+#endif
+#endif
+
+namespace {
+
+std::string detect_cpu_caps() {
+#if defined(__linux__) && defined(__aarch64__)
+    unsigned long hwcap = getauxval(AT_HWCAP);
+    unsigned long hwcap2 = getauxval(AT_HWCAP2);
+    std::string out = "NEON";
+    if (hwcap & (1UL << 9)) out += "+FPHP";
+    if (hwcap & (1UL << 20)) out += "+SDOT";
+    if (hwcap2 & (1UL << 1)) out += "+I8MM";
+    return out;
+#elif defined(VIENEU_HAS_NEON)
+    return "NEON";
+#else
+    return "SCALAR";
+#endif
+}
+
+inline void add_vec(float* dst, const float* src, int n) {
+    int i = 0;
+#ifdef VIENEU_HAS_NEON
+    for (; i + 4 <= n; i += 4) {
+        vst1q_f32(dst + i, vaddq_f32(vld1q_f32(dst + i), vld1q_f32(src + i)));
+    }
+#endif
+    for (; i < n; ++i) {
+        dst[i] += src[i];
+    }
+}
+
+inline void add_pair(float* dst, const float* a, const float* b, int n) {
+    int i = 0;
+#ifdef VIENEU_HAS_NEON
+    for (; i + 4 <= n; i += 4) {
+        vst1q_f32(dst + i, vaddq_f32(vld1q_f32(a + i), vld1q_f32(b + i)));
+    }
+#endif
+    for (; i < n; ++i) {
+        dst[i] = a[i] + b[i];
+    }
+}
+
+}
+
+extern "C" {
+
+JNIEXPORT jstring JNICALL
+Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeCpuCaps(JNIEnv* env, jclass) {
+    std::string caps = detect_cpu_caps();
+    return env->NewStringUTF(caps.c_str());
+}
+
+JNIEXPORT jboolean JNICALL
+Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeEmbedInto(
+    JNIEnv* env,
+    jclass,
+    jobject text_emb_buf,
+    jobject audio_emb_buf,
+    jint text_id,
+    jintArray codes_arr,
+    jint audio_pad,
+    jint audio_vocab,
+    jint hidden,
+    jfloatArray anchor_arr,
+    jfloatArray out_arr,
+    jint out_offset
+) {
+    if (!text_emb_buf || !anchor_arr || !out_arr || hidden <= 0 || out_offset < 0 || text_id < 0) {
+        return JNI_FALSE;
+    }
+    const auto* text_emb = static_cast<const float*>(env->GetDirectBufferAddress(text_emb_buf));
+    if (!text_emb) return JNI_FALSE;
+    const jlong text_cap = env->GetDirectBufferCapacity(text_emb_buf);
+    const jlong text_end = (static_cast<jlong>(text_id) + 1) * static_cast<jlong>(hidden) * static_cast<jlong>(sizeof(float));
+    if (text_cap < text_end) return JNI_FALSE;
+
+    const float* audio_emb = nullptr;
+    jlong audio_cap = 0;
+    if (codes_arr && audio_emb_buf) {
+        audio_emb = static_cast<const float*>(env->GetDirectBufferAddress(audio_emb_buf));
+        audio_cap = env->GetDirectBufferCapacity(audio_emb_buf);
+    }
+
+    jfloat* anchor = env->GetFloatArrayElements(anchor_arr, nullptr);
+    jfloat* out = env->GetFloatArrayElements(out_arr, nullptr);
+    if (!anchor || !out) {
+        if (anchor) env->ReleaseFloatArrayElements(anchor_arr, anchor, JNI_ABORT);
+        if (out) env->ReleaseFloatArrayElements(out_arr, out, JNI_ABORT);
+        return JNI_FALSE;
+    }
+
+    float* dst = out + out_offset;
+    add_pair(dst, text_emb + static_cast<size_t>(text_id) * static_cast<size_t>(hidden), anchor, hidden);
+
+    if (codes_arr && audio_emb) {
+        const jsize code_count = env->GetArrayLength(codes_arr);
+        jint* codes = env->GetIntArrayElements(codes_arr, nullptr);
+        if (codes) {
+            const jlong audio_floats = audio_cap / static_cast<jlong>(sizeof(float));
+            for (jsize ch = 0; ch < code_count; ++ch) {
+                const jint code = codes[ch];
+                if (code == audio_pad || code < 0 || code >= audio_vocab) continue;
+                const jlong off = (static_cast<jlong>(ch) * static_cast<jlong>(audio_vocab) + static_cast<jlong>(code)) * static_cast<jlong>(hidden);
+                if (off + hidden <= audio_floats) {
+                    add_vec(dst, audio_emb + off, hidden);
+                }
+            }
+            env->ReleaseIntArrayElements(codes_arr, codes, JNI_ABORT);
+        }
+    }
+
+    env->ReleaseFloatArrayElements(anchor_arr, anchor, JNI_ABORT);
+    env->ReleaseFloatArrayElements(out_arr, out, 0);
+    return JNI_TRUE;
+}
+
+JNIEXPORT jint JNICALL
+Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeSampleTopKP(
+    JNIEnv* env,
+    jclass,
+    jfloatArray logits_arr,
+    jintArray history_arr,
+    jdouble draw,
+    jfloat penalty,
+    jfloat temp,
+    jint top_k,
+    jfloat top_p
+) {
+    if (!logits_arr || !history_arr) return 0;
+    const jsize n = env->GetArrayLength(logits_arr);
+    if (n <= 0) return 0;
+    jfloat* logits = env->GetFloatArrayElements(logits_arr, nullptr);
+    jint* history = env->GetIntArrayElements(history_arr, nullptr);
+    if (!logits || !history) {
+        if (logits) env->ReleaseFloatArrayElements(logits_arr, logits, JNI_ABORT);
+        if (history) env->ReleaseIntArrayElements(history_arr, history, JNI_ABORT);
+        return 0;
+    }
+
+    const int k = std::max(1, std::min(static_cast<int>(top_k), static_cast<int>(n)));
+    const int k_cap = std::min(k, 64);
+    int cand_idx[64];
+    float cand_val[64];
+    int cand_count = 0;
+
+    for (jsize i = 0; i < n; ++i) {
+        float v = logits[i];
+        if (history[i] > 0) {
+            v = (v < 0.0f) ? (v * penalty) : (v / penalty);
+            logits[i] = v;
+        }
+        if (cand_count == k_cap && v <= cand_val[cand_count - 1]) {
+            continue;
+        }
+        int slot = cand_count;
+        while (slot > 0 && v > cand_val[slot - 1]) {
+            --slot;
+        }
+        if (slot < k_cap) {
+            const int end = std::min(cand_count, k_cap - 1);
+            for (int pos = end; pos > slot; --pos) {
+                cand_idx[pos] = cand_idx[pos - 1];
+                cand_val[pos] = cand_val[pos - 1];
+            }
+            cand_idx[slot] = static_cast<int>(i);
+            cand_val[slot] = v;
+            if (cand_count < k_cap) ++cand_count;
+        }
+    }
+
+    env->ReleaseIntArrayElements(history_arr, history, JNI_ABORT);
+    env->ReleaseFloatArrayElements(logits_arr, logits, 0);
+
+    const double inv_temp = (temp > 1e-6f) ? (1.0 / static_cast<double>(temp)) : 1.0;
+    const double max_scaled = static_cast<double>(cand_val[0]) * inv_temp;
+    double probs[64];
+    double total = 0.0;
+    for (int i = 0; i < cand_count; ++i) {
+        probs[i] = std::exp(static_cast<double>(cand_val[i]) * inv_temp - max_scaled);
+        total += probs[i];
+    }
+
+    double cumulative = 0.0;
+    int keep = 0;
+    double kept_sum = 0.0;
+    while (keep < cand_count && cumulative < static_cast<double>(top_p)) {
+        cumulative += probs[keep] / total;
+        kept_sum += probs[keep];
+        ++keep;
+    }
+    if (keep <= 0) keep = 1;
+
+    double target = draw * kept_sum;
+    for (int i = 0; i < keep; ++i) {
+        target -= probs[i];
+        if (target <= 0.0) return cand_idx[i];
+    }
+    return cand_idx[keep - 1];
+}
+
+JNIEXPORT jboolean JNICALL
+Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativePlanarToMono(
+    JNIEnv* env,
+    jclass,
+    jobject src_buf,
+    jint channels,
+    jint stride,
+    jint length,
+    jfloatArray out_arr
+) {
+    if (!src_buf || !out_arr || channels <= 0 || length <= 0 || stride < length) {
+        return JNI_FALSE;
+    }
+    const auto* src = static_cast<const float*>(env->GetDirectBufferAddress(src_buf));
+    if (!src) return JNI_FALSE;
+    const jlong cap_floats = env->GetDirectBufferCapacity(src_buf) / static_cast<jlong>(sizeof(float));
+    const jlong needed = static_cast<jlong>(channels - 1) * static_cast<jlong>(stride) + static_cast<jlong>(length);
+    if (cap_floats < needed) return JNI_FALSE;
+
+    jfloat* out = env->GetFloatArrayElements(out_arr, nullptr);
+    if (!out) return JNI_FALSE;
+
+    if (channels == 1) {
+        std::memcpy(out, src, static_cast<size_t>(length) * sizeof(float));
+    } else {
+        const float inv = 1.0f / static_cast<float>(channels);
+        std::memcpy(out, src, static_cast<size_t>(length) * sizeof(float));
+        for (int c = 1; c < channels; ++c) {
+            add_vec(out, src + static_cast<size_t>(c) * static_cast<size_t>(stride), length);
+        }
+        int i = 0;
+#ifdef VIENEU_HAS_NEON
+        const float32x4_t vinv = vdupq_n_f32(inv);
+        for (; i + 4 <= length; i += 4) {
+            vst1q_f32(out + i, vmulq_f32(vld1q_f32(out + i), vinv));
+        }
+#endif
+        for (; i < length; ++i) {
+            out[i] *= inv;
+        }
+    }
+
+    env->ReleaseFloatArrayElements(out_arr, out, 0);
+    return JNI_TRUE;
+}
+
+}

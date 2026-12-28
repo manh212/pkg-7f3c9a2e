@@ -57,3 +57,14 @@ set_target_properties(donglao_teacher_jni PROPERTIES
     CXX_VISIBILITY_PRESET hidden
     VISIBILITY_INLINES_HIDDEN ON
 )
+
+add_library(vieneu_turbo_jni SHARED
+    ../vieneu/src/vieneu_turbo_jni.cpp
+)
+target_compile_options(vieneu_turbo_jni PRIVATE -O3)
+target_compile_definitions(vieneu_turbo_jni PRIVATE NDEBUG)
+target_link_options(vieneu_turbo_jni PRIVATE -Wl,-z,max-page-size=16384)
+set_target_properties(vieneu_turbo_jni PROPERTIES
+    CXX_VISIBILITY_PRESET hidden
+    VISIBILITY_INLINES_HIDDEN ON
+)

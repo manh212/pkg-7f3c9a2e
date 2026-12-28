@@ -68,6 +68,7 @@ internal class VieNeuTurboRuntime(
     private var phonemizer = 0L
     private val speakerAnchors = mutableMapOf<String, FloatArray>()
     private val conditioning = mutableMapOf<String, TurboVoiceConditioning.Profile>()
+    private val refPromptCache = mutableMapOf<String, FloatArray>()
     private data class GeneratedAudio(val samples: FloatArray, val frames: Int, val ended: Boolean)
 
     private fun readFloats(tensor: OnnxTensor): FloatArray {
@@ -166,6 +167,7 @@ internal class VieNeuTurboRuntime(
     internal fun forgetVoice(voice: String) {
         speakerAnchors.remove(voice)
         conditioning.remove(voice)
+        refPromptCache.remove(voice)
     }
 
     override suspend fun prepareVoice(voice: String) {
@@ -173,7 +175,17 @@ internal class VieNeuTurboRuntime(
             val custom = customVoice(voice)
             TurboVoiceConditioning.resolve(custom ?: presets.getJSONObject(voice), custom != null)
         }
-        speakerAnchors.getOrPut(voice) { speakerAnchor(profile.speaker) }
+        val anchor = speakerAnchors.getOrPut(voice) { speakerAnchor(profile.speaker) }
+        refPromptCache.getOrPut(voice) { buildRefPrompt(profile.codes.take(referenceFrameLimit), anchor) }
+    }
+
+    private fun buildRefPrompt(references: List<IntArray>, anchor: FloatArray): FloatArray {
+        val out = FloatArray(references.size * hidden)
+        val refSlot = config.getInt("audio_ref_slot_token_id")
+        for (i in references.indices) {
+            embedInto(refSlot, references[i], anchor, out, i * hidden)
+        }
+        return out
     }
 
     override fun prepareText(text: String): String = TurboCueFrontend.transform(text) { (SeaPhonemizer.normalize(phonemizer, it.toByteArray())?.toString(Charsets.UTF_8) ?: it) }
@@ -213,6 +225,9 @@ internal class VieNeuTurboRuntime(
     }
 
     private fun sample(logits: FloatArray, history: IntArray, samplingRandom: Random): Int {
+        if (useWindowedCodec && VieNeuNativeOps.isLoaded) {
+            VieNeuNativeOps.sampleTopKP(logits, history, samplingRandom.nextDouble())?.let { return it }
+        }
         for (i in logits.indices) if (history[i] > 0) logits[i] = if (logits[i] < 0) logits[i] * 1.2f else logits[i] / 1.2f
         val candidates = IntArray(minOf(25, logits.size))
         var candidateCount = 0
@@ -341,18 +356,22 @@ internal class VieNeuTurboRuntime(
                 val stride = tensor.info.shape.last().toInt()
                 val channels = tensor.info.shape[1].toInt()
                 val out = FloatArray(length)
-                if (channels == 1) {
-                    samples.get(out, 0, length)
-                } else {
-                    val inv = 1f / channels
-                    for (i in 0 until length) {
-                        var sum = 0f
-                        var c = 0
-                        while (c < channels) {
-                            sum += samples.get(c * stride + i)
-                            c++
+                val usedNative = useWindowedCodec && VieNeuNativeOps.isLoaded &&
+                    VieNeuNativeOps.planarToMonoBytes(tensor.byteBuffer, channels, stride, length, out)
+                if (!usedNative) {
+                    if (channels == 1) {
+                        samples.get(out, 0, length)
+                    } else {
+                        val inv = 1f / channels
+                        for (i in 0 until length) {
+                            var sum = 0f
+                            var c = 0
+                            while (c < channels) {
+                                sum += samples.get(c * stride + i)
+                                c++
+                            }
+                            out[i] = sum * inv
                         }
-                        out[i] = sum * inv
                     }
                 }
                 out
@@ -381,10 +400,8 @@ internal class VieNeuTurboRuntime(
         val promptLength = textIds.size + references.size
         val prompt = FloatArray(promptLength * hidden)
         for (i in textIds.indices) embedInto(textIds[i].toInt(), null, anchor, prompt, i * hidden)
-        val refSlot = config.getInt("audio_ref_slot_token_id")
-        for (i in references.indices) {
-            embedInto(refSlot, references[i], anchor, prompt, (textIds.size + i) * hidden)
-        }
+        val refPrompt = refPromptCache.getOrPut(voice) { buildRefPrompt(references, anchor) }
+        System.arraycopy(refPrompt, 0, prompt, textIds.size * hidden, refPrompt.size)
         val limit = TurboAudioQuality.frameLimit(phones)
         suspend fun generate(): GeneratedAudio {
             val samplingRandom = Random(TurboVoiceStability.seed(profile.identity, phoneIds, 0))
@@ -463,6 +480,8 @@ internal class VieNeuTurboRuntime(
         metrics?.value("stopReason", if (selected.ended) "EOS" else "FRAME_LIMIT")
         metrics?.value("qualityCheck", "off")
         metrics?.value("mediumMode", if (useWindowedCodec) "phase0" else "legacy")
+        metrics?.value("nativeAccel", if (useWindowedCodec && VieNeuNativeOps.isLoaded) "on" else "off")
+        metrics?.value("nativeCaps", VieNeuNativeOps.cpuCaps())
         return selected.samples
     }
 
@@ -474,6 +493,7 @@ internal class VieNeuTurboRuntime(
         audioEmbedding = FloatBuffer.allocate(0)
         speakerAnchors.clear()
         conditioning.clear()
+        refPromptCache.clear()
         super.close()
     }
 }
