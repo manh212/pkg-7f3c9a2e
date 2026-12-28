@@ -118,7 +118,8 @@ internal object RemoteModelStore {
     internal fun isRetiredArchive(modelId: String, archiveSha256: String): Boolean =
         modelId == TurboInt8Variants.INT4_ID && (
             archiveSha256 == "52b7921b92650c150ec25f144153b26e7b747f61e5afa0494324884accbcd96e" ||
-                archiveSha256 == "a595a6ac3b86db1863320dedd5f0fcbd0c01086aa5c9695f6282a1429ea27a73"
+                archiveSha256 == "a595a6ac3b86db1863320dedd5f0fcbd0c01086aa5c9695f6282a1429ea27a73" ||
+                archiveSha256 == "04c338a170781dd2375da22888ba4b1ad51f2f006a1d438f1b9884a56be9c17b"
         )
 
     fun readRevision(context: Context, base: LocalTtsModel, revision: String,
@@ -127,7 +128,12 @@ internal object RemoteModelStore {
         val dir = File(root(context, base.id), revision)
         val release = RemoteModelRelease.parse(JSONObject(File(dir, "release.json").readText()), base, 100000200)
         require(release.model.revision == revision)
-        if (isRetiredArchive(base.id, release.archiveSha256)) return@runCatching onRetired()
+        if (isRetiredArchive(base.id, release.archiveSha256) ||
+            (base.id == TurboInt8Variants.INT4_ID && release.number < 6L)
+        ) {
+            dir.deleteRecursively()
+            return@runCatching onRetired()
+        }
         require(File(dir, "installed").isFile &&
             release.model.files.all { File(dir, it.path).let { f -> f.isFile && f.length() == it.size } })
         release.model

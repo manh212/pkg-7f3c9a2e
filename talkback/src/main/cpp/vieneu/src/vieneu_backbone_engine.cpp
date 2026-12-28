@@ -198,7 +198,7 @@ bool parse_node_matmul_weight(const uint8_t* buf, size_t start, size_t end, std:
             if (!skip_field(buf, end, pos, wt)) return false;
         }
     }
-    if (op_type == "MatMulInteger" && inputs.size() >= 2) {
+    if ((op_type == "MatMulInteger" || op_type == "MatMulIntegerToFloat" || op_type == "DynamicQuantizeMatMul") && inputs.size() >= 2) {
         out_weight_name = inputs[1];
         return true;
     }

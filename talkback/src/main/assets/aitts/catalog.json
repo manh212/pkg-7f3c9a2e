@@ -5,7 +5,7 @@
       "id": "vieneu-turbo-int4",
       "engine": "local:vieneu-turbo-int4",
       "name": "VieNeu-TTS Turbo · ONNX nhanh",
-      "revision": "int4-frame16-r3-quality6",
+      "revision": "int4-v10-r6-fp16",
       "defaultVoice": "Ngọc Huyền",
       "sampleRate": 48000,
       "voices": [
@@ -28,14 +28,14 @@
         {
           "path": "codec/moss_audio_tokenizer_decode_full.onnx",
           "url": "",
-          "size": 35089673,
-          "sha256": "ec3fd8078db49cf6f9899f739be314cd854e5b12e2ca084761a76ca8f2656256"
+          "size": 35087921,
+          "sha256": "eb272f1fc6760d071062e351a1bd8a40b191a6cdfefdd9a552661fa7cf1ce391"
         },
         {
           "path": "config.json",
           "url": "",
-          "size": 2251,
-          "sha256": "68df06f7b6f6173743f7ff50f3d1e489bbf5cac4d841904f06e57bf684b4e4d6"
+          "size": 2249,
+          "sha256": "ab7a2379f61030abf5843c5bccf877b3d0a61fa5865cd8f48ef61cb2759d1e0d"
         },
         {
           "path": "runtime/turbo_projection_gemm.onnx",
@@ -64,26 +64,26 @@
         {
           "path": "vieneu_decode_step.onnx",
           "url": "",
-          "size": 55427517,
-          "sha256": "926fd8cf13417babff080b8be84717806c91269e47e89b8fc51ed16305af0b18"
+          "size": 55532705,
+          "sha256": "9a6cdbec1fc06253254e9f5228b2c8d1b443849bb29f77cdf9fd9e4bbac20c99"
         },
         {
           "path": "vieneu_frame.onnx",
           "url": "",
-          "size": 65031435,
-          "sha256": "e017b9d0f3b92509bbf5634bcb0f632766e3120b1b1f73135d7708995223a540"
+          "size": 42023560,
+          "sha256": "23c2a88efc270a982aaefc1a1e9e83b13a1489d60c69b1d50131a00e2ec625a4"
         },
         {
           "path": "vieneu_prefill.onnx",
           "url": "",
-          "size": 1090823,
-          "sha256": "c6a80dabf67c820de798f8deb7d4e0f37d81b5d76e33fbe20ab5a67f2d371f4e"
+          "size": 1015834,
+          "sha256": "bec28dd9fbb9a795c186b964ad1feb24bc20a5f42fd5ba0a8c33bf56dcaf644e"
         },
         {
           "path": "vieneu_v3_heads.npz",
           "url": "",
-          "size": 52219622,
-          "sha256": "fb22484baa424bbb775133a6e5f0d00d6299b2b256fbe3312a864b85b9aed01e"
+          "size": 27053798,
+          "sha256": "eee054972551598bbd17c3a545d1591f1cc97af8e50a06c1e274017dd9ff4f69"
         },
         {
           "path": "voices.json",

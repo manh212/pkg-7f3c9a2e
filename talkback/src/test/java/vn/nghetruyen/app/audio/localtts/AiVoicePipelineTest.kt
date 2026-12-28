@@ -131,13 +131,14 @@ class AiVoicePipelineTest {
         val archived = listOf(
             "52b7921b92650c150ec25f144153b26e7b747f61e5afa0494324884accbcd96e",
             "a595a6ac3b86db1863320dedd5f0fcbd0c01086aa5c9695f6282a1429ea27a73",
+            "04c338a170781dd2375da22888ba4b1ad51f2f006a1d438f1b9884a56be9c17b",
         )
         for (hash in archived) {
             assertTrue(RemoteModelStore.isRetiredArchive(low, hash))
             assertFalse(RemoteModelStore.isRetiredArchive(TurboLocalTtsBridge.MODEL_MEDIUM_ID, hash))
             assertFalse(RemoteModelStore.isRetiredArchive(TurboLocalTtsBridge.MODEL_HIGH_ID, hash))
         }
-        assertFalse(RemoteModelStore.isRetiredArchive(low, "04c338a170781dd2375da22888ba4b1ad51f2f006a1d438f1b9884a56be9c17b"))
+        assertFalse(RemoteModelStore.isRetiredArchive(low, "7dd0152ad6d0950e04a8f2eda771dfc7537046a60269856b2aa0e1e2090113d2"))
     }
 
     @Test

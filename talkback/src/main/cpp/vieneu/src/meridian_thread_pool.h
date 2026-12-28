@@ -20,7 +20,6 @@ public:
 
     static int default_thread_count() {
         const unsigned int hw = std::thread::hardware_concurrency();
-        if (hw >= 8) return 6;
         if (hw >= 4) return 4;
         return hw > 0 ? static_cast<int>(hw) : 4;
     }
