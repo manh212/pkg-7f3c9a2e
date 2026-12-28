@@ -392,6 +392,51 @@ float dot_f32(const float* a, const float* b, int n) {
     return s;
 }
 
+
+inline float fast_silu_scalar(float x) {
+    return x / (1.0f + std::exp(-x));
+}
+
+#ifdef VIENEU_BB_NEON
+inline float32x4_t fast_exp_neg_neon(float32x4_t x) {
+    const float32x4_t lo = vdupq_n_f32(-88.0f);
+    const float32x4_t hi = vdupq_n_f32(88.0f);
+    float32x4_t z = vminq_f32(vmaxq_f32(vnegq_f32(x), lo), hi);
+    const float32x4_t log2e = vdupq_n_f32(1.4426950408889634f);
+    const float32x4_t ln2_hi = vdupq_n_f32(0.693359375f);
+    const float32x4_t ln2_lo = vdupq_n_f32(-2.12194440e-4f);
+    float32x4_t fx = vmulq_f32(z, log2e);
+    int32x4_t k = vcvtnq_s32_f32(fx);
+    float32x4_t fk = vcvtq_f32_s32(k);
+    float32x4_t r = vmlsq_f32(vmlsq_f32(z, fk, ln2_hi), fk, ln2_lo);
+    float32x4_t p = vdupq_n_f32(1.3888889e-3f);
+    p = vmlaq_f32(vdupq_n_f32(8.3333333e-3f), p, r);
+    p = vmlaq_f32(vdupq_n_f32(4.1666667e-2f), p, r);
+    p = vmlaq_f32(vdupq_n_f32(1.6666667e-1f), p, r);
+    p = vmlaq_f32(vdupq_n_f32(5.0000000e-1f), p, r);
+    p = vmlaq_f32(vdupq_n_f32(1.0f), p, r);
+    p = vmlaq_f32(vdupq_n_f32(1.0f), p, r);
+    int32x4_t pow2k = vshlq_n_s32(vaddq_s32(k, vdupq_n_s32(127)), 23);
+    return vmulq_f32(p, vreinterpretq_f32_s32(pow2k));
+}
+#endif
+
+void silu_mul_inplace(float* gate, const float* up, int n) {
+    int i = 0;
+#if defined(__aarch64__)
+    const float32x4_t one = vdupq_n_f32(1.0f);
+    for (; i + 4 <= n; i += 4) {
+        float32x4_t g = vld1q_f32(gate + i);
+        float32x4_t u = vld1q_f32(up + i);
+        float32x4_t denom = vaddq_f32(one, fast_exp_neg_neon(g));
+        vst1q_f32(gate + i, vdivq_f32(vmulq_f32(g, u), denom));
+    }
+#endif
+    for (; i < n; ++i) {
+        gate[i] = fast_silu_scalar(gate[i]) * up[i];
+    }
+}
+
 struct QuantAct {
     float scale;
     int32_t zp_shifted;
@@ -486,6 +531,10 @@ void gemv_i8_sdot(
         int32x4_t acc2 = vdupq_n_s32(0);
         int32x4_t acc3 = vdupq_n_s32(0);
         for (int j = 0; j < in_dim; j += 16) {
+            __builtin_prefetch(w0 + j + 128, 0, 0);
+            __builtin_prefetch(w1 + j + 128, 0, 0);
+            __builtin_prefetch(w2 + j + 128, 0, 0);
+            __builtin_prefetch(w3 + j + 128, 0, 0);
             const int8x16_t vx = vld1q_s8(qx + j);
             acc0 = vdotq_s32(acc0, vld1q_s8(w0 + j), vx);
             acc1 = vdotq_s32(acc1, vld1q_s8(w1 + j), vx);
@@ -508,45 +557,126 @@ void gemv_i8_sdot(
 }
 
 __attribute__((target("dotprod")))
-void gemm4_i8_sdot(
+void gemm_ws_sdot(
     const int8_t* w,
     const float* scales,
     const int32_t* row_sums,
+    int r0,
+    int r1,
     int out_dim,
     int in_dim,
-    const int8_t* qx0,
-    const int8_t* qx1,
-    const int8_t* qx2,
-    const int8_t* qx3,
-    QuantAct qa0,
-    QuantAct qa1,
-    QuantAct qa2,
-    QuantAct qa3,
-    float* out0,
-    float* out1,
-    float* out2,
-    float* out3
+    int batch,
+    const int8_t* qx_base,
+    const QuantAct* qas,
+    float* out_base
 ) {
     const size_t stride = static_cast<size_t>(in_dim);
-    for (int r = 0; r < out_dim; ++r) {
-        const int8_t* wr = w + static_cast<size_t>(r) * stride;
-        int32x4_t a0 = vdupq_n_s32(0);
-        int32x4_t a1 = vdupq_n_s32(0);
-        int32x4_t a2 = vdupq_n_s32(0);
-        int32x4_t a3 = vdupq_n_s32(0);
-        for (int j = 0; j < in_dim; j += 16) {
-            const int8x16_t vw = vld1q_s8(wr + j);
-            a0 = vdotq_s32(a0, vw, vld1q_s8(qx0 + j));
-            a1 = vdotq_s32(a1, vw, vld1q_s8(qx1 + j));
-            a2 = vdotq_s32(a2, vw, vld1q_s8(qx2 + j));
-            a3 = vdotq_s32(a3, vw, vld1q_s8(qx3 + j));
+    int r = r0;
+    for (; r + 4 <= r1; r += 4) {
+        const int8_t* w0 = w + static_cast<size_t>(r + 0) * stride;
+        const int8_t* w1 = w + static_cast<size_t>(r + 1) * stride;
+        const int8_t* w2 = w + static_cast<size_t>(r + 2) * stride;
+        const int8_t* w3 = w + static_cast<size_t>(r + 3) * stride;
+        const float s0 = scales[r + 0], s1 = scales[r + 1], s2 = scales[r + 2], s3 = scales[r + 3];
+        const int32_t rs0 = row_sums[r + 0], rs1 = row_sums[r + 1], rs2 = row_sums[r + 2], rs3 = row_sums[r + 3];
+
+        int b = 0;
+        for (; b + 4 <= batch; b += 4) {
+            const int8_t* x0 = qx_base + static_cast<size_t>(b + 0) * stride;
+            const int8_t* x1 = qx_base + static_cast<size_t>(b + 1) * stride;
+            const int8_t* x2 = qx_base + static_cast<size_t>(b + 2) * stride;
+            const int8_t* x3 = qx_base + static_cast<size_t>(b + 3) * stride;
+
+            int32x4_t c00 = vdupq_n_s32(0), c01 = vdupq_n_s32(0), c02 = vdupq_n_s32(0), c03 = vdupq_n_s32(0);
+            int32x4_t c10 = vdupq_n_s32(0), c11 = vdupq_n_s32(0), c12 = vdupq_n_s32(0), c13 = vdupq_n_s32(0);
+            int32x4_t c20 = vdupq_n_s32(0), c21 = vdupq_n_s32(0), c22 = vdupq_n_s32(0), c23 = vdupq_n_s32(0);
+            int32x4_t c30 = vdupq_n_s32(0), c31 = vdupq_n_s32(0), c32 = vdupq_n_s32(0), c33 = vdupq_n_s32(0);
+
+            for (int j = 0; j < in_dim; j += 16) {
+                const int8x16_t vx0 = vld1q_s8(x0 + j);
+                const int8x16_t vx1 = vld1q_s8(x1 + j);
+                const int8x16_t vx2 = vld1q_s8(x2 + j);
+                const int8x16_t vx3 = vld1q_s8(x3 + j);
+
+                const int8x16_t vw0 = vld1q_s8(w0 + j);
+                c00 = vdotq_s32(c00, vw0, vx0);
+                c01 = vdotq_s32(c01, vw0, vx1);
+                c02 = vdotq_s32(c02, vw0, vx2);
+                c03 = vdotq_s32(c03, vw0, vx3);
+
+                const int8x16_t vw1 = vld1q_s8(w1 + j);
+                c10 = vdotq_s32(c10, vw1, vx0);
+                c11 = vdotq_s32(c11, vw1, vx1);
+                c12 = vdotq_s32(c12, vw1, vx2);
+                c13 = vdotq_s32(c13, vw1, vx3);
+
+                const int8x16_t vw2 = vld1q_s8(w2 + j);
+                c20 = vdotq_s32(c20, vw2, vx0);
+                c21 = vdotq_s32(c21, vw2, vx1);
+                c22 = vdotq_s32(c22, vw2, vx2);
+                c23 = vdotq_s32(c23, vw2, vx3);
+
+                const int8x16_t vw3 = vld1q_s8(w3 + j);
+                c30 = vdotq_s32(c30, vw3, vx0);
+                c31 = vdotq_s32(c31, vw3, vx1);
+                c32 = vdotq_s32(c32, vw3, vx2);
+                c33 = vdotq_s32(c33, vw3, vx3);
+            }
+
+            float* o0 = out_base + static_cast<size_t>(b + 0) * out_dim + r;
+            float* o1 = out_base + static_cast<size_t>(b + 1) * out_dim + r;
+            float* o2 = out_base + static_cast<size_t>(b + 2) * out_dim + r;
+            float* o3 = out_base + static_cast<size_t>(b + 3) * out_dim + r;
+
+            o0[0] = static_cast<float>(vaddvq_s32(c00) - qas[b + 0].zp_shifted * rs0) * (s0 * qas[b + 0].scale);
+            o0[1] = static_cast<float>(vaddvq_s32(c10) - qas[b + 0].zp_shifted * rs1) * (s1 * qas[b + 0].scale);
+            o0[2] = static_cast<float>(vaddvq_s32(c20) - qas[b + 0].zp_shifted * rs2) * (s2 * qas[b + 0].scale);
+            o0[3] = static_cast<float>(vaddvq_s32(c30) - qas[b + 0].zp_shifted * rs3) * (s3 * qas[b + 0].scale);
+
+            o1[0] = static_cast<float>(vaddvq_s32(c01) - qas[b + 1].zp_shifted * rs0) * (s0 * qas[b + 1].scale);
+            o1[1] = static_cast<float>(vaddvq_s32(c11) - qas[b + 1].zp_shifted * rs1) * (s1 * qas[b + 1].scale);
+            o1[2] = static_cast<float>(vaddvq_s32(c21) - qas[b + 1].zp_shifted * rs2) * (s2 * qas[b + 1].scale);
+            o1[3] = static_cast<float>(vaddvq_s32(c31) - qas[b + 1].zp_shifted * rs3) * (s3 * qas[b + 1].scale);
+
+            o2[0] = static_cast<float>(vaddvq_s32(c02) - qas[b + 2].zp_shifted * rs0) * (s0 * qas[b + 2].scale);
+            o2[1] = static_cast<float>(vaddvq_s32(c12) - qas[b + 2].zp_shifted * rs1) * (s1 * qas[b + 2].scale);
+            o2[2] = static_cast<float>(vaddvq_s32(c22) - qas[b + 2].zp_shifted * rs2) * (s2 * qas[b + 2].scale);
+            o2[3] = static_cast<float>(vaddvq_s32(c32) - qas[b + 2].zp_shifted * rs3) * (s3 * qas[b + 2].scale);
+
+            o3[0] = static_cast<float>(vaddvq_s32(c03) - qas[b + 3].zp_shifted * rs0) * (s0 * qas[b + 3].scale);
+            o3[1] = static_cast<float>(vaddvq_s32(c13) - qas[b + 3].zp_shifted * rs1) * (s1 * qas[b + 3].scale);
+            o3[2] = static_cast<float>(vaddvq_s32(c23) - qas[b + 3].zp_shifted * rs2) * (s2 * qas[b + 3].scale);
+            o3[3] = static_cast<float>(vaddvq_s32(c33) - qas[b + 3].zp_shifted * rs3) * (s3 * qas[b + 3].scale);
         }
+        for (; b < batch; ++b) {
+            const int8_t* x0 = qx_base + static_cast<size_t>(b) * stride;
+            int32x4_t a0 = vdupq_n_s32(0), a1 = vdupq_n_s32(0), a2 = vdupq_n_s32(0), a3 = vdupq_n_s32(0);
+            for (int j = 0; j < in_dim; j += 16) {
+                const int8x16_t vx = vld1q_s8(x0 + j);
+                a0 = vdotq_s32(a0, vld1q_s8(w0 + j), vx);
+                a1 = vdotq_s32(a1, vld1q_s8(w1 + j), vx);
+                a2 = vdotq_s32(a2, vld1q_s8(w2 + j), vx);
+                a3 = vdotq_s32(a3, vld1q_s8(w3 + j), vx);
+            }
+            float* o0 = out_base + static_cast<size_t>(b) * out_dim + r;
+            o0[0] = static_cast<float>(vaddvq_s32(a0) - qas[b].zp_shifted * rs0) * (s0 * qas[b].scale);
+            o0[1] = static_cast<float>(vaddvq_s32(a1) - qas[b].zp_shifted * rs1) * (s1 * qas[b].scale);
+            o0[2] = static_cast<float>(vaddvq_s32(a2) - qas[b].zp_shifted * rs2) * (s2 * qas[b].scale);
+            o0[3] = static_cast<float>(vaddvq_s32(a3) - qas[b].zp_shifted * rs3) * (s3 * qas[b].scale);
+        }
+    }
+    for (; r < r1; ++r) {
+        const int8_t* wr = w + static_cast<size_t>(r) * stride;
         const float sr = scales[r];
         const int32_t rs = row_sums[r];
-        out0[r] = static_cast<float>(vaddvq_s32(a0) - qa0.zp_shifted * rs) * (sr * qa0.scale);
-        out1[r] = static_cast<float>(vaddvq_s32(a1) - qa1.zp_shifted * rs) * (sr * qa1.scale);
-        out2[r] = static_cast<float>(vaddvq_s32(a2) - qa2.zp_shifted * rs) * (sr * qa2.scale);
-        out3[r] = static_cast<float>(vaddvq_s32(a3) - qa3.zp_shifted * rs) * (sr * qa3.scale);
+        for (int b = 0; b < batch; ++b) {
+            const int8_t* x0 = qx_base + static_cast<size_t>(b) * stride;
+            int32x4_t acc = vdupq_n_s32(0);
+            for (int j = 0; j < in_dim; j += 16) {
+                acc = vdotq_s32(acc, vld1q_s8(wr + j), vld1q_s8(x0 + j));
+            }
+            out_base[static_cast<size_t>(b) * out_dim + r] = static_cast<float>(vaddvq_s32(acc) - qas[b].zp_shifted * rs) * (sr * qas[b].scale);
+        }
     }
 }
 #endif
@@ -643,34 +773,25 @@ void gemm_batch_i8(
     float* out_base
 ) {
     MeridianThreadPool::shared().parallel_for_chunks(out_dim, 16, [&](int r0, int r1) {
-        int b = 0;
 #if defined(__aarch64__)
         if (has_sdot) {
-            const int count = r1 - r0;
-            const size_t w_off = static_cast<size_t>(r0) * static_cast<size_t>(in_dim);
-            for (; b + 4 <= batch; b += 4) {
-                gemm4_i8_sdot(
-                    w + w_off, scales + r0, row_sums + r0, count, in_dim,
-                    qx_base + static_cast<size_t>(b + 0) * in_dim,
-                    qx_base + static_cast<size_t>(b + 1) * in_dim,
-                    qx_base + static_cast<size_t>(b + 2) * in_dim,
-                    qx_base + static_cast<size_t>(b + 3) * in_dim,
-                    qas[b + 0], qas[b + 1], qas[b + 2], qas[b + 3],
-                    out_base + static_cast<size_t>(b + 0) * out_dim + r0,
-                    out_base + static_cast<size_t>(b + 1) * out_dim + r0,
-                    out_base + static_cast<size_t>(b + 2) * out_dim + r0,
-                    out_base + static_cast<size_t>(b + 3) * out_dim + r0
-                );
-            }
+            gemm_ws_sdot(w, scales, row_sums, r0, r1, out_dim, in_dim, batch, qx_base, qas, out_base);
+            return;
         }
+#else
+        (void)has_sdot;
 #endif
-        for (; b < batch; ++b) {
-            gemv_i8_slice(
-                has_sdot, w, scales, row_sums, r0, r1, in_dim,
-                qx_base + static_cast<size_t>(b) * in_dim,
-                qas[b],
-                out_base + static_cast<size_t>(b) * out_dim + r0
-            );
+        const size_t stride = static_cast<size_t>(in_dim);
+        for (int r = r0; r < r1; ++r) {
+            const int8_t* wr = w + static_cast<size_t>(r) * stride;
+            const float sr = scales[r];
+            const int32_t rs = row_sums[r];
+            for (int b = 0; b < batch; ++b) {
+                const int8_t* xb = qx_base + static_cast<size_t>(b) * stride;
+                int32_t sum = 0;
+                for (int j = 0; j < in_dim; ++j) sum += static_cast<int32_t>(wr[j]) * static_cast<int32_t>(xb[j]);
+                out_base[static_cast<size_t>(b) * out_dim + r] = static_cast<float>(sum - qas[b].zp_shifted * rs) * (sr * qas[b].scale);
+            }
         }
     });
 }
@@ -696,10 +817,7 @@ void gemv_swiglu_i8(
             const int blk = std::min(512, r1 - p);
             gemv_i8_slice(has_sdot, wg, sg, rsg, p, p + blk, in_dim, qx, qa, out + p);
             gemv_i8_slice(has_sdot, wu, su, rsu, p, p + blk, in_dim, qx, qa, up_local);
-            for (int i = 0; i < blk; ++i) {
-                const float g = out[p + i];
-                out[p + i] = (g / (1.0f + std::exp(-g))) * up_local[i];
-            }
+            silu_mul_inplace(out + p, up_local, blk);
             p += blk;
         }
     });
@@ -992,10 +1110,7 @@ bool NativeBackboneEngine::prefill(const float* prompt_embeds, int prompt_len, f
         for (int t = 0; t < prompt_len; ++t) {
             float* gt = gate_buf.data() + static_cast<size_t>(t) * kInter;
             const float* ut = up_buf.data() + static_cast<size_t>(t) * kInter;
-            for (int i = 0; i < kInter; ++i) {
-                const float g = gt[i];
-                gt[i] = (g / (1.0f + std::exp(-g))) * ut[i];
-            }
+            silu_mul_inplace(gt, ut, kInter);
             qas[t] = quantize_vec_asym_i8(gt, kInter, qx_inter.data() + static_cast<size_t>(t) * kInter);
         }
 

@@ -548,7 +548,7 @@ internal class VieNeuTurboRuntime(
                     checkCurrent()
                     frames += codes
                     if (finished) { ended = true; break }
-                    val window = stream
+                    val window = if (nativeBackboneActive && useNativeAcoustic) null else stream
                     if (window != null && window.due(frames.size)) {
                         val sliceStart = if (!useWindowedCodec || window.sent == 0) 0 else maxOf(0, window.sent / 3840 - FrameWindow.CONTEXT_FRAMES)
                         val partial = try {

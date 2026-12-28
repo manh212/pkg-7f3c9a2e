@@ -33,7 +33,7 @@ internal object TurboSessionPolicy {
         if (profile.backend == LocalTtsRuntimeBackend.HYBRID_CPU_XNNPACK) {
             require(shared) { "Runtime này chưa có chính sách phân luồng VieNeu." }
             return when (role) {
-                VieNeuRuntimeCapabilities.Stage.CODEC -> Configuration(LocalTtsRuntimeBackend.XNNPACK, profile.threads)
+                VieNeuRuntimeCapabilities.Stage.CODEC -> Configuration(LocalTtsRuntimeBackend.XNNPACK, minOf(Runtime.getRuntime().availableProcessors().coerceAtLeast(profile.threads), 6))
                 VieNeuRuntimeCapabilities.Stage.SMALL_ITERATIVE -> Configuration(LocalTtsRuntimeBackend.CPU, 1)
                 VieNeuRuntimeCapabilities.Stage.PROJECTION -> Configuration(LocalTtsRuntimeBackend.CPU, profile.projectionThreads)
                 VieNeuRuntimeCapabilities.Stage.COMPUTE -> Configuration(LocalTtsRuntimeBackend.CPU, minOf(profile.threads, 4), 500)

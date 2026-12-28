@@ -222,6 +222,51 @@ void rms_norm(const float* x, const float* w, float* out, int n, float eps) {
     for (; i < n; ++i) out[i] = x[i] * inv * w[i];
 }
 
+
+inline float fast_silu_scalar(float x) {
+    return x / (1.0f + std::exp(-x));
+}
+
+#ifdef VIENEU_AC_NEON
+inline float32x4_t fast_exp_neg_neon(float32x4_t x) {
+    const float32x4_t lo = vdupq_n_f32(-88.0f);
+    const float32x4_t hi = vdupq_n_f32(88.0f);
+    float32x4_t z = vminq_f32(vmaxq_f32(vnegq_f32(x), lo), hi);
+    const float32x4_t log2e = vdupq_n_f32(1.4426950408889634f);
+    const float32x4_t ln2_hi = vdupq_n_f32(0.693359375f);
+    const float32x4_t ln2_lo = vdupq_n_f32(-2.12194440e-4f);
+    float32x4_t fx = vmulq_f32(z, log2e);
+    int32x4_t k = vcvtnq_s32_f32(fx);
+    float32x4_t fk = vcvtq_f32_s32(k);
+    float32x4_t r = vmlsq_f32(vmlsq_f32(z, fk, ln2_hi), fk, ln2_lo);
+    float32x4_t p = vdupq_n_f32(1.3888889e-3f);
+    p = vmlaq_f32(vdupq_n_f32(8.3333333e-3f), p, r);
+    p = vmlaq_f32(vdupq_n_f32(4.1666667e-2f), p, r);
+    p = vmlaq_f32(vdupq_n_f32(1.6666667e-1f), p, r);
+    p = vmlaq_f32(vdupq_n_f32(5.0000000e-1f), p, r);
+    p = vmlaq_f32(vdupq_n_f32(1.0f), p, r);
+    p = vmlaq_f32(vdupq_n_f32(1.0f), p, r);
+    int32x4_t pow2k = vshlq_n_s32(vaddq_s32(k, vdupq_n_s32(127)), 23);
+    return vmulq_f32(p, vreinterpretq_f32_s32(pow2k));
+}
+#endif
+
+void silu_mul_inplace(float* gate, const float* up, int n) {
+    int i = 0;
+#if defined(__aarch64__)
+    const float32x4_t one = vdupq_n_f32(1.0f);
+    for (; i + 4 <= n; i += 4) {
+        float32x4_t g = vld1q_f32(gate + i);
+        float32x4_t u = vld1q_f32(up + i);
+        float32x4_t denom = vaddq_f32(one, fast_exp_neg_neon(g));
+        vst1q_f32(gate + i, vdivq_f32(vmulq_f32(g, u), denom));
+    }
+#endif
+    for (; i < n; ++i) {
+        gate[i] = fast_silu_scalar(gate[i]) * up[i];
+    }
+}
+
 struct QuantAct {
     float scale;
     int32_t zp_shifted;
@@ -316,6 +361,10 @@ void gemv_i8_sdot(
         int32x4_t acc2 = vdupq_n_s32(0);
         int32x4_t acc3 = vdupq_n_s32(0);
         for (int j = 0; j < in_dim; j += 16) {
+            __builtin_prefetch(w0 + j + 128, 0, 0);
+            __builtin_prefetch(w1 + j + 128, 0, 0);
+            __builtin_prefetch(w2 + j + 128, 0, 0);
+            __builtin_prefetch(w3 + j + 128, 0, 0);
             const int8x16_t vx = vld1q_s8(qx + j);
             acc0 = vdotq_s32(acc0, vld1q_s8(w0 + j), vx);
             acc1 = vdotq_s32(acc1, vld1q_s8(w1 + j), vx);
@@ -438,10 +487,7 @@ void gemv_swiglu_i8(
             const int blk = std::min(512, r1 - p);
             gemv_i8_slice(has_sdot, wg, sg, rsg, p, p + blk, in_dim, qx, qa, out + p);
             gemv_i8_slice(has_sdot, wu, su, rsu, p, p + blk, in_dim, qx, qa, up_local);
-            for (int i = 0; i < blk; ++i) {
-                const float g = out[p + i];
-                out[p + i] = (g / (1.0f + std::exp(-g))) * up_local[i];
-            }
+            silu_mul_inplace(out + p, up_local, blk);
             p += blk;
         }
     });

@@ -14,8 +14,15 @@ namespace meridian_vieneu {
 class MeridianThreadPool {
 public:
     static MeridianThreadPool& shared() {
-        static MeridianThreadPool pool(4);
+        static MeridianThreadPool pool(default_thread_count());
         return pool;
+    }
+
+    static int default_thread_count() {
+        const unsigned int hw = std::thread::hardware_concurrency();
+        if (hw >= 8) return 6;
+        if (hw >= 4) return 4;
+        return hw > 0 ? static_cast<int>(hw) : 4;
     }
 
     explicit MeridianThreadPool(int num_threads)
