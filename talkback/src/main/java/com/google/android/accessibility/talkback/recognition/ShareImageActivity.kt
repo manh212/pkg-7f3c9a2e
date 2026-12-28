@@ -275,7 +275,7 @@ class ShareImageActivity : ComponentActivity() {
   private fun useVietOcr(): Boolean =
     prefs.getString(PREF_TEXT_ENGINE, ENGINE_TESSERACT) == ENGINE_VIETOCR
 
-  private fun runOfflineTextOcr() {
+  private fun runOfflineTextOcr(allowOpenCvPrompt: Boolean = true) {
     if (isFinishing || !MeridianReaderGate.check(this)) return
     val bmp = sharedBitmap ?: return
     if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.allows(this, "ocr")) {
@@ -292,12 +292,19 @@ class ShareImageActivity : ComponentActivity() {
           getString(R.string.optional_offline_ocr),
           forceReplace = installed,
         ) {
-          if (!destroyed && !isFinishing && !isDestroyed) runOfflineTextOcr()
+          if (!destroyed && !isFinishing && !isDestroyed) runOfflineTextOcr(allowOpenCvPrompt)
         }
         return
       }
     }
-    if (!com.google.android.accessibility.talkback.licensing.ServerAssetVault.ensureOpenCvLoaded(this)) {
+    if (allowOpenCvPrompt
+      && !com.google.android.accessibility.talkback.licensing.ServerAssetVault.ensureOpenCvLoaded(this)
+      && !com.google.android.accessibility.talkback.licensing.ServerAssetVault.isCached(
+        this,
+        "native_libs",
+        "libopencv_java4.so",
+      )
+    ) {
       com.google.android.accessibility.talkback.licensing.OnDemandAssetPrompt.confirmAndDownload(
         this,
         "OCR và căn lề tài liệu",
@@ -308,7 +315,7 @@ class ShareImageActivity : ComponentActivity() {
       ) {
         if (!destroyed && !isFinishing && !isDestroyed) {
           com.google.android.accessibility.talkback.licensing.ServerAssetVault.ensureOpenCvLoaded(this)
-          runOfflineTextOcr()
+          runOfflineTextOcr(allowOpenCvPrompt = false)
         }
       }
       return
