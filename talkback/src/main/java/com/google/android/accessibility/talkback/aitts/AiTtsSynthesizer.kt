@@ -14,6 +14,7 @@ import kotlinx.coroutines.runBlocking
 import vn.nghetruyen.app.audio.localtts.FrameWindow
 import vn.nghetruyen.app.audio.localtts.LocalTtsModel
 import vn.nghetruyen.app.audio.localtts.LocalTtsRuntimeBackend
+import vn.nghetruyen.app.audio.localtts.LocalTtsRuntimeProfile
 import vn.nghetruyen.app.audio.localtts.LocalTtsRuntimeProfiles
 import vn.nghetruyen.app.audio.localtts.NeuralTtsMetrics
 import vn.nghetruyen.app.audio.localtts.RemoteModelStore
@@ -168,18 +169,20 @@ class AiTtsSynthesizer(private val context: Context) {
     if (current != null) trace?.mark("runtime_release", describe(current))
     releaseRuntime()
     try {
-      val opener: (LocalTtsModel, String?, () -> Boolean, (LocalTtsRuntimeProfile, String?) -> TurboLocalTtsBridge.RuntimeHandle) -> TurboLocalTtsBridge.RuntimeHandle =
-        if (wantHybrid) LocalTtsRuntimeProfiles::openHybridVoice else LocalTtsRuntimeProfiles::openVoice
-      val created = opener(
-        model, reason, { OrtProvider.XNNPACK in OrtEnvironment.getAvailableProviders() },
-      ) { profile, why ->
+      val openWithProfile: (LocalTtsRuntimeProfile, String?) -> TurboLocalTtsBridge.RuntimeHandle = { profile, why ->
         if (why != null) {
-          trace?.mark("backend_fallback", "from=XNNPACK to=CPU threads=${profile.threads} reason=$why")
+          trace?.mark("backend_fallback", "from=XNNPACK to=${profile.backend} threads=${profile.threads} reason=$why")
         }
         trace?.mark("runtime_open", "model=${model.id} revision=${model.revision} backend=${profile.backend} threads=${profile.threads}")
         TurboLocalTtsBridge.openRuntime(context, model, profile).also {
           if (why != null) cpuOnly[model.id] = model.revision to why
         }
+      }
+      val hasXnnpack = { OrtProvider.XNNPACK in OrtEnvironment.getAvailableProviders() }
+      val created = if (wantHybrid) {
+        LocalTtsRuntimeProfiles.openHybridVoice(model, reason, hasXnnpack, openWithProfile)
+      } else {
+        LocalTtsRuntimeProfiles.openVoice(model, reason, hasXnnpack, openWithProfile)
       }
       activeRuntime = created
       trace?.mark("runtime_ready", "${describe(created)} loadMs=${SystemClock.uptimeMillis() - start}")
