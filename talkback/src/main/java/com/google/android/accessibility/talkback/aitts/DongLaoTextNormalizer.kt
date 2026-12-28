@@ -27,7 +27,7 @@ internal object DongLaoTextNormalizer {
 
   private val DATE_DMY = Regex("(?i)(?:\\b(ngày)\\s+)?(?<![\\d/])(\\d{1,2})[/-](\\d{1,2})[/-](\\d{4})(?![\\d/])")
   private val TIME_FULL = Regex("(?i)(?<![\\d/])(\\d{1,2})\\s*[:hg]\\s*(\\d{2})(?:\\s*(?:phút|ph|p)(?![\\p{L}\\d]))?(?:\\s*[:p]\\s*(\\d{2})(?:\\s*(?:giây|s)(?![\\p{L}\\d]))?)?(?![\\d])")
-  private val TIME_HOUR = Regex("(?i)(?<![\\d/\\p{L}])(\\d{1,2})\\s*[hg](?![\\p{L}\\d])(?:\\s*giờ(?![\\p{L}\\d]))?")
+  private val TIME_HOUR = Regex("(?<![\\d/\\p{L}])(\\d{1,2})\\s*[hHg](?![\\p{L}\\d])(?:(?i)\\s*giờ(?![\\p{L}\\d]))?")
   private val TIME_MIN = Regex("(?i)(?<![\\d/\\p{L}])(\\d{1,4})\\s*(?:ph|p)(?![\\p{L}\\d])(?:\\s*phút(?![\\p{L}\\d]))?")
   private val TIME_SEC = Regex("(?i)(?<![\\d/\\p{L}])(\\d{1,4})\\s*s(?![\\p{L}\\d])(?:\\s*giây(?![\\p{L}\\d]))?")
   private val PREV_WORD = Regex("([\\p{L}]+)\\s*$")
@@ -39,6 +39,10 @@ internal object DongLaoTextNormalizer {
   private val DUP_DAY = Regex("(?i)\\bngày\\s+ngày(?=\\s+\\d)")
 
   private val UNIT_COMPOUND = listOf(
+    Regex("(?i)\\b3g\\b") to "ba gờ",
+    Regex("(?i)\\b4g\\b") to "bốn gờ",
+    Regex("(?i)\\b5g\\b") to "năm gờ",
+    Regex("(?i)\\b6g\\b") to "sáu gờ",
     Regex("(?i)\\bkm/h\\b") to "ki lô mét trên giờ",
     Regex("(?i)\\bm/s\\b") to "mét trên giây",
     Regex("(?i)\\bkwh\\b") to "ki lô oát giờ",
