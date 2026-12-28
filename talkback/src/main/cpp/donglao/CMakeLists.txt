@@ -61,6 +61,7 @@ set_target_properties(donglao_teacher_jni PROPERTIES
 add_library(vieneu_turbo_jni SHARED
     ../vieneu/src/vieneu_turbo_jni.cpp
     ../vieneu/src/vieneu_sr_engine.cpp
+    ../vieneu/src/vieneu_head_bank.cpp
 )
 target_include_directories(vieneu_turbo_jni PRIVATE ../vieneu/src)
 target_link_libraries(vieneu_turbo_jni PRIVATE ggml ${CMAKE_DL_LIBS})

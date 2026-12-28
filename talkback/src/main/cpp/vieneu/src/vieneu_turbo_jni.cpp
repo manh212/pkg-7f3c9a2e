@@ -1,4 +1,5 @@
 #include <jni.h>
+#include "vieneu_head_bank.h"
 #include "vieneu_sr_engine.h"
 #include <algorithm>
 #include <cmath>
@@ -268,6 +269,107 @@ Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativePlanarToMono(
     return JNI_TRUE;
 }
 
+JNIEXPORT jlong JNICALL
+Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeCreateHeadBank(
+    JNIEnv* env,
+    jclass,
+    jobject text_emb_buf,
+    jobject audio_emb_buf,
+    jint text_vocab,
+    jint audio_vocab,
+    jint codebooks,
+    jint hidden
+) {
+    if (!text_emb_buf || !audio_emb_buf || text_vocab <= 0 || audio_vocab <= 0 || codebooks <= 0 || hidden <= 0) {
+        return 0;
+    }
+    const auto* text_emb = static_cast<const float*>(env->GetDirectBufferAddress(text_emb_buf));
+    const auto* audio_emb = static_cast<const float*>(env->GetDirectBufferAddress(audio_emb_buf));
+    if (!text_emb || !audio_emb) return 0;
+
+    const jlong text_need = static_cast<jlong>(text_vocab) * static_cast<jlong>(hidden) * static_cast<jlong>(sizeof(float));
+    const jlong audio_need = static_cast<jlong>(codebooks) * static_cast<jlong>(audio_vocab) * static_cast<jlong>(hidden) * static_cast<jlong>(sizeof(float));
+    if (env->GetDirectBufferCapacity(text_emb_buf) < text_need) return 0;
+    if (env->GetDirectBufferCapacity(audio_emb_buf) < audio_need) return 0;
+
+    auto* bank = new meridian_vieneu::NativeHeadBank(text_emb, audio_emb, text_vocab, audio_vocab, codebooks, hidden);
+    if (!bank->valid()) {
+        delete bank;
+        return 0;
+    }
+    return reinterpret_cast<jlong>(bank);
+}
+
+JNIEXPORT void JNICALL
+Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeDestroyHeadBank(
+    JNIEnv*,
+    jclass,
+    jlong handle
+) {
+    if (handle != 0) {
+        delete reinterpret_cast<meridian_vieneu::NativeHeadBank*>(handle);
+    }
+}
+
+JNIEXPORT jint JNICALL
+Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeProjectAndSampleAudio(
+    JNIEnv* env,
+    jclass,
+    jlong handle,
+    jint channel,
+    jfloatArray hidden_arr,
+    jintArray history_arr,
+    jdouble draw,
+    jfloat penalty,
+    jfloat temp,
+    jint top_k,
+    jfloat top_p
+) {
+    if (handle == 0 || !hidden_arr || !history_arr) return -1;
+    auto* bank = reinterpret_cast<meridian_vieneu::NativeHeadBank*>(handle);
+    if (env->GetArrayLength(hidden_arr) < bank->hidden() || env->GetArrayLength(history_arr) < bank->audio_vocab()) {
+        return -1;
+    }
+    jfloat* hidden = env->GetFloatArrayElements(hidden_arr, nullptr);
+    jint* history = env->GetIntArrayElements(history_arr, nullptr);
+    if (!hidden || !history) {
+        if (hidden) env->ReleaseFloatArrayElements(hidden_arr, hidden, JNI_ABORT);
+        if (history) env->ReleaseIntArrayElements(history_arr, history, JNI_ABORT);
+        return -1;
+    }
+    const int token = bank->project_and_sample_audio(channel, hidden, history, draw, penalty, temp, top_k, top_p);
+    env->ReleaseIntArrayElements(history_arr, history, JNI_ABORT);
+    env->ReleaseFloatArrayElements(hidden_arr, hidden, JNI_ABORT);
+    return token;
+}
+
+JNIEXPORT jboolean JNICALL
+Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeIsSpeechEnd(
+    JNIEnv* env,
+    jclass,
+    jlong handle,
+    jfloatArray slot_arr,
+    jobject text_emb_buf,
+    jint speech_end_id
+) {
+    if (handle == 0 || !slot_arr) return JNI_FALSE;
+    auto* bank = reinterpret_cast<meridian_vieneu::NativeHeadBank*>(handle);
+    if (env->GetArrayLength(slot_arr) < bank->hidden()) return JNI_FALSE;
+
+    const float* text_emb_fp32 = nullptr;
+    if (text_emb_buf) {
+        const jlong need = static_cast<jlong>(bank->text_vocab()) * static_cast<jlong>(bank->hidden()) * static_cast<jlong>(sizeof(float));
+        if (env->GetDirectBufferCapacity(text_emb_buf) >= need) {
+            text_emb_fp32 = static_cast<const float*>(env->GetDirectBufferAddress(text_emb_buf));
+        }
+    }
+
+    jfloat* slot = env->GetFloatArrayElements(slot_arr, nullptr);
+    if (!slot) return JNI_FALSE;
+    const bool ended = bank->is_speech_end(slot, text_emb_fp32, speech_end_id);
+    env->ReleaseFloatArrayElements(slot_arr, slot, JNI_ABORT);
+    return ended ? JNI_TRUE : JNI_FALSE;
+}
 
 JNIEXPORT jlong JNICALL
 Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeOpenGguf(

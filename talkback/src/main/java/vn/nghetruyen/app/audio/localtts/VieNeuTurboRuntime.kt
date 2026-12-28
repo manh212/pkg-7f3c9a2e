@@ -47,15 +47,26 @@ internal class VieNeuTurboRuntime(
     private val projectionBuffer = ByteBuffer.allocateDirect(hidden * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
     private lateinit var projectionInput: OnnxTensor
     private val decodeEmbedArray = FloatArray(hidden)
+    private val decodeTokenBuffer = ByteBuffer.allocateDirect(hidden * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+    private lateinit var decodeTokenTensor: OnnxTensor
+    private val decodePosBuffer = ByteBuffer.allocateDirect(8).order(ByteOrder.nativeOrder()).asLongBuffer()
+    private lateinit var decodePosTensor: OnnxTensor
     private val hiddenScratch = FloatArray(hidden)
     private val acousticStartArray = FloatArray(hidden * 2)
+    private val acousticStartBuffer = ByteBuffer.allocateDirect(hidden * 8).order(ByteOrder.nativeOrder()).asFloatBuffer()
+    private lateinit var acousticStartTensor: OnnxTensor
+    private val acousticTokenBuffer = ByteBuffer.allocateDirect(hidden * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+    private lateinit var acousticTokenTensor: OnnxTensor
     private val speechStartEmb = FloatArray(hidden)
     private val slotScratch = FloatArray(hidden)
     private lateinit var acousticPositions: List<OnnxTensor>
     private lateinit var emptyAcousticPast: Map<String, OnnxTensor>
     private var prefillExtraFeeds: Map<String, OnnxTensor> = emptyMap()
+    private var textEmbeddingBytes: ByteBuffer? = null
+    private var audioEmbeddingBytes: ByteBuffer? = null
     private var textEmbedding: FloatBuffer = FloatBuffer.allocate(0)
     private var audioEmbedding: FloatBuffer = FloatBuffer.allocate(0)
+    private var headBankHandle = 0L
     private lateinit var speakerWeight: FloatArray
     private lateinit var speakerBias: FloatArray
     private lateinit var speakerNormWeight: FloatArray
@@ -85,7 +96,7 @@ internal class VieNeuTurboRuntime(
             }
             ZipFile(File(directory, "vieneu_v3_heads.npz")).use { zip ->
                 fun load(name: String) = numpyFloats(zip.getInputStream(zip.getEntry("$name.npy")).use { it.readBytes() })
-                fun loadBuffer(name: String): FloatBuffer {
+                fun loadBuffer(name: String): Pair<ByteBuffer?, FloatBuffer> {
                     val entry = zip.getEntry("$name.npy")
                     val cache = File(directory, ".runtime-weights/$name.npy")
                     return try {
@@ -101,12 +112,18 @@ internal class VieNeuTurboRuntime(
                                 }
                             } finally { temporary.delete() }
                         }
-                        numpyFloatBuffer(cache)
+                        val bytes = numpyByteBuffer(cache)
+                        bytes to bytes.asFloatBuffer()
                     } catch (diagnosticCaughtError: IOException) {
- FloatBuffer.wrap(load(name)) }
+                        null to FloatBuffer.wrap(load(name))
+                    }
                 }
-                textEmbedding = loadBuffer("text_emb")
-                audioEmbedding = loadBuffer("audio_emb")
+                val (textBytes, textFloats) = loadBuffer("text_emb")
+                val (audioBytes, audioFloats) = loadBuffer("audio_emb")
+                textEmbeddingBytes = textBytes
+                audioEmbeddingBytes = audioBytes
+                textEmbedding = textFloats
+                audioEmbedding = audioFloats
                 for (c in 0 until hidden) speechStartEmb[c] = textEmbedding[speechStart * hidden + c]
                 speakerWeight = load("xvec_w")
                 speakerBias = load("xvec_b")
@@ -144,9 +161,18 @@ internal class VieNeuTurboRuntime(
             }
             acoustic = session(if (usesFrameGraph) "vieneu_frame.onnx" else "vieneu_acoustic_cached.onnx")
             codec = session("codec/moss_audio_tokenizer_decode_full.onnx")
+            decodeTokenTensor = floats(decodeTokenBuffer, 1, 1, hidden.toLong()).also { weights += it }
+            decodePosTensor = OnnxTensor.createTensor(environment, decodePosBuffer, longArrayOf(1, 1)).also { weights += it }
             if (!usesFrameGraph) {
                 projection = session(projectionGraph)
                 projectionInput = floats(projectionBuffer, hidden.toLong()).also { weights += it }
+                acousticStartTensor = floats(acousticStartBuffer, 1, 2, hidden.toLong()).also { weights += it }
+                acousticTokenTensor = floats(acousticTokenBuffer, 1, 1, hidden.toLong()).also { weights += it }
+                if (VieNeuNativeOps.isLoaded) {
+                    headBankHandle = VieNeuNativeOps.createHeadBank(
+                        textEmbeddingBytes, audioEmbeddingBytes, textVocabulary, audioVocabulary, codebooks, hidden,
+                    )
+                }
                 acousticPositions = List(codebooks) { channel ->
                     (if (channel == 0) longs(longArrayOf(0, 1), 1, 2)
                         else longs(longArrayOf((channel + 1).toLong()), 1, 1)).also { weights += it }
@@ -204,6 +230,12 @@ internal class VieNeuTurboRuntime(
     }
 
     private fun embedInto(text: Int, codes: IntArray?, anchor: FloatArray, out: FloatArray, outOffset: Int = 0) {
+        if (useWindowedCodec && VieNeuNativeOps.embedInto(
+                textEmbeddingBytes, audioEmbeddingBytes, text, codes, audioPad, audioVocabulary, hidden, anchor, out, outOffset,
+            )
+        ) {
+            return
+        }
         val textBase = text * hidden
         for (column in 0 until hidden) {
             var sum = textEmbedding[textBase + column] + anchor[column]
@@ -296,14 +328,24 @@ internal class VieNeuTurboRuntime(
             } finally { tensors.forEach { it.close() } }
         }
         var state: OrtSession.Result? = null
+        val useNativeHeads = useWindowedCodec && headBankHandle != 0L
         try {
-            val created = mutableListOf<OnnxTensor>()
-            fun own(tensor: OnnxTensor) = tensor.also { created += it }
-            System.arraycopy(globalHidden, 0, acousticStartArray, 0, hidden)
-            System.arraycopy(speechStartEmb, 0, acousticStartArray, hidden, hidden)
-            val feeds = emptyAcousticPast + mapOf("token_emb" to own(floats(acousticStartArray, 1, 2, hidden.toLong())),
-                "position_ids" to acousticPositions[0])
-            state = try { infer(acoustic, feeds) } finally { created.forEach { it.close() } }
+            if (useWindowedCodec) {
+                acousticStartBuffer.clear()
+                acousticStartBuffer.put(globalHidden)
+                acousticStartBuffer.put(speechStartEmb)
+                acousticStartBuffer.flip()
+                val feeds = emptyAcousticPast + mapOf("token_emb" to acousticStartTensor, "position_ids" to acousticPositions[0])
+                state = infer(acoustic, feeds)
+            } else {
+                val created = mutableListOf<OnnxTensor>()
+                fun own(tensor: OnnxTensor) = tensor.also { created += it }
+                System.arraycopy(globalHidden, 0, acousticStartArray, 0, hidden)
+                System.arraycopy(speechStartEmb, 0, acousticStartArray, hidden, hidden)
+                val feeds = emptyAcousticPast + mapOf("token_emb" to own(floats(acousticStartArray, 1, 2, hidden.toLong())),
+                    "position_ids" to acousticPositions[0])
+                state = try { infer(acoustic, feeds) } finally { created.forEach { it.close() } }
+            }
             floatView(state[0] as OnnxTensor).get(slotScratch, 0, hidden)
             val slot = slotScratch
             val codes = IntArray(codebooks)
@@ -312,18 +354,40 @@ internal class VieNeuTurboRuntime(
                 coroutineContext.ensureActive()
                 if (channel > 0) {
                     val offset = ((channel - 1) * audioVocabulary + codes[channel - 1]) * hidden
-                    val token = floats(audioEmbedding.duplicate().apply { position(offset); limit(offset + hidden) }.slice(), 1, 1, hidden.toLong())
                     val position = acousticPositions[channel]
-                    val next = try { infer(acoustic, pastFeeds(state!!, localLayers) + mapOf("token_emb" to token, "position_ids" to position)) }
-                        finally { token.close() }
+                    val next = if (useWindowedCodec) {
+                        val srcSlice = audioEmbedding.duplicate()
+                        srcSlice.position(offset)
+                        srcSlice.limit(offset + hidden)
+                        acousticTokenBuffer.clear()
+                        acousticTokenBuffer.put(srcSlice)
+                        acousticTokenBuffer.flip()
+                        infer(acoustic, pastFeeds(state!!, localLayers) + mapOf("token_emb" to acousticTokenTensor, "position_ids" to position))
+                    } else {
+                        val token = floats(audioEmbedding.duplicate().apply { position(offset); limit(offset + hidden) }.slice(), 1, 1, hidden.toLong())
+                        try { infer(acoustic, pastFeeds(state!!, localLayers) + mapOf("token_emb" to token, "position_ids" to position)) }
+                            finally { token.close() }
+                    }
                     state!!.close()
                     state = next
                 }
-                codes[channel] = sample(logits(lastHiddenInto(state!!, hiddenScratch), audioHeads[channel]), histories[channel], samplingRandom)
+                val stepHidden = lastHiddenInto(state!!, hiddenScratch)
+                val nativeToken = if (useNativeHeads) {
+                    measure("native_projection") {
+                        VieNeuNativeOps.projectAndSampleAudio(headBankHandle, channel, stepHidden, histories[channel], samplingRandom.nextDouble())
+                    }
+                } else null
+                codes[channel] = nativeToken ?: sample(logits(stepHidden, audioHeads[channel]), histories[channel], samplingRandom)
                 histories[channel][codes[channel]]++
                 queues[channel].addLast(codes[channel])
                 if (queues[channel].size > 64) histories[channel][queues[channel].removeFirst()]--
             }
+            val ended = if (useNativeHeads) {
+                measure("native_projection") {
+                    VieNeuNativeOps.isSpeechEnd(headBankHandle, slot, textEmbeddingBytes, speechEnd)
+                }
+            } else null
+            if (ended != null) return codes to ended
             val control = logits(slot, textHead)
             return codes to (control.indices.maxBy { control[it] } == speechEnd)
         } finally { state?.close() }
@@ -442,13 +506,23 @@ internal class VieNeuTurboRuntime(
                         checkCurrent()
                     }
                     embedInto(speechStart, codes, anchor, decodeEmbedArray, 0)
-                    val token = floats(decodeEmbedArray, 1, 1, hidden.toLong())
-                    val position = longs(longArrayOf((promptLength + index).toLong()), 1, 1)
-                    val next = try {
+                    val next = if (useWindowedCodec) {
+                        decodeTokenBuffer.clear()
+                        decodeTokenBuffer.put(decodeEmbedArray)
+                        decodeTokenBuffer.flip()
+                        decodePosBuffer.put(0, (promptLength + index).toLong())
                         measure("decode_step") {
-                            infer(decode, pastFeeds(state!!, layers) + mapOf("inputs_embeds" to token, "position_ids" to position), "vieneu_decode_step")
+                            infer(decode, pastFeeds(state!!, layers) + mapOf("inputs_embeds" to decodeTokenTensor, "position_ids" to decodePosTensor), "vieneu_decode_step")
                         }
-                    } finally { token.close(); position.close() }
+                    } else {
+                        val token = floats(decodeEmbedArray, 1, 1, hidden.toLong())
+                        val position = longs(longArrayOf((promptLength + index).toLong()), 1, 1)
+                        try {
+                            measure("decode_step") {
+                                infer(decode, pastFeeds(state!!, layers) + mapOf("inputs_embeds" to token, "position_ids" to position), "vieneu_decode_step")
+                            }
+                        } finally { token.close(); position.close() }
+                    }
                     state!!.close()
                     state = next
                 }
@@ -481,14 +555,18 @@ internal class VieNeuTurboRuntime(
         metrics?.value("qualityCheck", "off")
         metrics?.value("mediumMode", if (useWindowedCodec) "phase0" else "legacy")
         metrics?.value("nativeAccel", if (useWindowedCodec && VieNeuNativeOps.isLoaded) "on" else "off")
+        metrics?.value("headBank", if (useWindowedCodec && headBankHandle != 0L) "int8_sdot" else "onnx")
         metrics?.value("nativeCaps", VieNeuNativeOps.cpuCaps())
         return selected.samples
     }
 
     override fun close() {
+        if (headBankHandle != 0L) { VieNeuNativeOps.destroyHeadBank(headBankHandle); headBankHandle = 0L }
         tokenizer?.close(); tokenizer = null
         if (phonemizer != 0L) { SeaPhonemizer.close(phonemizer); phonemizer = 0L }
         weights.forEach { it.close() }; weights.clear()
+        textEmbeddingBytes = null
+        audioEmbeddingBytes = null
         textEmbedding = FloatBuffer.allocate(0)
         audioEmbedding = FloatBuffer.allocate(0)
         speakerAnchors.clear()

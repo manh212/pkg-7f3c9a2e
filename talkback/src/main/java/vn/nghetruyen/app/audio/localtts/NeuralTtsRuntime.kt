@@ -168,7 +168,7 @@ internal abstract class NeuralTtsRuntime(
         return FloatArray(buffer.remaining()).also { buffer.get(it) }
     }
 
-    protected fun numpyFloatBuffer(file: File): FloatBuffer = FileInputStream(file).use { input ->
+    protected fun numpyByteBuffer(file: File): ByteBuffer = FileInputStream(file).use { input ->
         val stream = DataInputStream(input)
         val prefix = ByteArray(8).also(stream::readFully)
         require(prefix.copyOfRange(1, 6).toString(Charsets.US_ASCII) == "NUMPY") { "Dữ liệu giọng không hợp lệ." }
@@ -182,7 +182,9 @@ internal abstract class NeuralTtsRuntime(
         val dataBytes = file.length() - offset
         require(dataBytes in 0..Int.MAX_VALUE.toLong() && dataBytes % 4 == 0L) { "Kích thước bảng trọng số không hợp lệ." }
         input.channel.map(FileChannel.MapMode.READ_ONLY, offset, dataBytes)
-            .order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
+            .order(ByteOrder.LITTLE_ENDIAN)
     }
+
+    protected fun numpyFloatBuffer(file: File): FloatBuffer = numpyByteBuffer(file).asFloatBuffer()
 }
 
