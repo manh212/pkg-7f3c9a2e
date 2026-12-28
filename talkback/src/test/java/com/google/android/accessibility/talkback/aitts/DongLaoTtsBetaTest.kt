@@ -450,30 +450,58 @@ class DongLaoTtsBetaTest {
   }
 
   @Test
-  fun keyBankPinsSingleCharsAndSurvivesLongSentenceEviction() {
-    val cache = DongLaoAudioCache(maxBytes = 200, maxPinnedBytes = 2000)
+  fun keyBankPinsVietnameseKeyboardKeysAndPersistsToDisk() {
+    val cache = DongLaoAudioCache(maxBytes = 200, maxPinnedBytes = 4000)
     val keyPcm = ShortArray(40) { 7 }
     val longPcm = ShortArray(80) { 3 }
-    cache.put("bich-tinh", "b", keyPcm)
+    cache.put("bich-tinh", "pê", keyPcm)
     cache.put("bich-tinh", "xóa", keyPcm)
+    cache.put("bich-tinh", "dấu cách", keyPcm)
     cache.put("bich-tinh", "Đây là một câu dài hơn hai ký tự để đẩy LRU.", longPcm)
     cache.put("bich-tinh", "Một câu dài khác cũng nằm trong bộ nhớ đệm LRU.", longPcm)
-    assertArrayEquals(keyPcm, cache.get("bich-tinh", "b"))
-    assertArrayEquals(keyPcm, cache.get("bich-tinh", "xóa"))
+    assertArrayEquals(keyPcm, cache.get("bich-tinh", "Pê"))
+    assertArrayEquals(keyPcm, cache.get("bich-tinh", "Xóa"))
+    assertArrayEquals(keyPcm, cache.get("bich-tinh", "Dấu cách"))
     assertTrue(DongLaoKeyBank.isPinned("đ"))
-    assertTrue(DongLaoKeyBank.isPinned("xóa"))
+    assertTrue(DongLaoKeyBank.isPinned("vê kép"))
+    assertTrue(DongLaoKeyBank.isPinned("i dài"))
+    assertTrue(DongLaoKeyBank.isPinned("rờ"))
+    assertTrue(DongLaoKeyBank.isPinned("hát"))
+    assertTrue(DongLaoKeyBank.isPinned("Chữ hoa"))
     assertFalse(DongLaoKeyBank.isPinned("câu dài bình thường"))
     assertEquals("a", DongLaoKeyBank.nextMissing("bich-tinh", cache))
+
+    val dir = java.nio.file.Files.createTempDirectory("donglao_keybank_test").toFile()
+    try {
+      DongLaoKeyBank.saveToDisk(dir, "abcdef1234567890", "bich-tinh", "pê", keyPcm)
+      DongLaoKeyBank.saveToDisk(dir, "abcdef1234567890", "bich-tinh", "Xóa", keyPcm)
+      val reloaded = DongLaoAudioCache()
+      val count = DongLaoKeyBank.loadFromDisk(dir, "abcdef1234567890", "bich-tinh", reloaded)
+      assertEquals(2, count)
+      assertArrayEquals(keyPcm, reloaded.get("bich-tinh", "pê"))
+      assertArrayEquals(keyPcm, reloaded.get("bich-tinh", "Xóa"))
+    } finally {
+      dir.deleteRecursively()
+    }
   }
 
   @Test
-  fun singleLatinConsonantReadsWithVietnameseNameAndShortRateIsCapped() {
+  fun singleLatinConsonantReadsWithVietnameseNameAndShortRateAndEosAreProtected() {
     assertEquals("bê.", DongLaoTeacherRuntime.prepareInputText("b"))
     assertEquals("dê.", DongLaoTeacherRuntime.prepareInputText("D"))
     assertEquals("vê kép.", DongLaoTeacherRuntime.prepareInputText("w"))
     assertEquals("bạn.", DongLaoTeacherRuntime.prepareInputText("bạn"))
-    assertEquals(1.65f, DongLaoTtsBeta.effectiveSpeechRate(2.28f, "b"), 0.001f)
-    assertEquals(1.30f, DongLaoTtsBeta.effectiveSpeechRate(1.30f, "b"), 0.001f)
+    assertEquals(1.35f, DongLaoTtsBeta.effectiveSpeechRate(2.28f, "b"), 0.001f)
+    assertEquals(1.35f, DongLaoTtsBeta.effectiveSpeechRate(1.86f, "pê"), 0.001f)
+    assertEquals(1.35f, DongLaoTtsBeta.effectiveSpeechRate(1.86f, "rờ"), 0.001f)
+    assertEquals(1.35f, DongLaoTtsBeta.effectiveSpeechRate(1.86f, "hát"), 0.001f)
+    assertEquals(1.35f, DongLaoTtsBeta.effectiveSpeechRate(1.86f, "Xóa"), 0.001f)
+    assertEquals(1.35f, DongLaoTtsBeta.effectiveSpeechRate(1.86f, "vê kép"), 0.001f)
+    assertEquals(1.20f, DongLaoTtsBeta.effectiveSpeechRate(1.20f, "b"), 0.001f)
     assertEquals(2.28f, DongLaoTtsBeta.effectiveSpeechRate(2.28f, "Xin chào"), 0.001f)
+    assertEquals(5, DongLaoTeacherRuntime.eosCountdownFor("i", 2))
+    assertEquals(5, DongLaoTeacherRuntime.eosCountdownFor("pê", 2))
+    assertEquals(5, DongLaoTeacherRuntime.eosCountdownFor("Xóa", 2))
+    assertEquals(2, DongLaoTeacherRuntime.eosCountdownFor("Xin chào bạn", 2))
   }
 }

@@ -58,8 +58,12 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
   private String lastStatus = "";
   private long lastStatusAt;
   private volatile Job current;
+  private static final float SHORT_KEY_MAX_RATE = 1.35f;
+  private static final int SHORT_KEY_LEAD_SILENCE_SAMPLES = 480;
+  private static final int SHORT_KEY_TAIL_SILENCE_SAMPLES = 960;
   private DongLaoTeacherRuntime runtime;
   private String runtimeSha256;
+  private String loadedKeyBankTag;
   private final DongLaoAudioCache audioCache = new DongLaoAudioCache();
   private final Object trackLock = new Object();
   private AudioTrack pooledTrack;
@@ -243,10 +247,14 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
     if (chunk == null) return rate;
     String trimmed = chunk.trim();
     if (trimmed.isEmpty()) return rate;
-    if (trimmed.codePointCount(0, trimmed.length()) <= 2 && rate > 1.65f) {
-      return 1.65f;
+    if (DongLaoKeyBank.INSTANCE.isPinned(trimmed) && rate > SHORT_KEY_MAX_RATE) {
+      return SHORT_KEY_MAX_RATE;
     }
     return rate;
+  }
+
+  private static File keyBankDir(Context context) {
+    return new File(context.getApplicationContext().getFilesDir(), "donglao-keybank");
   }
 
   static float boundedPlaybackParameter(float value) {
@@ -257,6 +265,11 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
     synchronized (DongLaoTeacherPack.INSTANCE) {
       DongLaoTeacherRuntime model = loadInstalledRuntime(context);
       model.preparePrompt(context, voice);
+      String tag = runtimeSha256 + "|" + voice;
+      if (!tag.equals(loadedKeyBankTag) && runtimeSha256 != null) {
+        DongLaoKeyBank.INSTANCE.loadFromDisk(keyBankDir(context), runtimeSha256, voice, audioCache);
+        loadedKeyBankTag = tag;
+      }
       return model;
     }
   }
@@ -272,6 +285,7 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
     if (!sha.equals(runtimeSha256)) {
       ready = null;
       audioCache.clear();
+      loadedKeyBankTag = null;
       releasePooledTrack();
     }
     ActivityManager manager = (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
@@ -317,7 +331,7 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
             if (delay == 0 && idle && current == null && idleEpoch == epoch && pending == null
                 && !LatencyExperiments.preparationInputIsActive(120) && allowed(app)) {
               boolean moreKeys = DongLaoKeyBank.INSTANCE.warmNext(
-                  model, voice, audioCache,
+                  model, voice, audioCache, keyBankDir(app), runtimeSha256,
                   () -> current == null && idleEpoch == epoch && pending == null
                       && !LatencyExperiments.preparationInputIsActive(120) && allowed(app));
               if (moreKeys) delay = 150;
@@ -735,6 +749,8 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
       a.setVolume(gain);
       VoiceTempo processor = null;
       trackRate = 1f;
+      final boolean pinnedKey = DongLaoKeyBank.INSTANCE.isPinned(chunk);
+      final boolean[] leadPadded = {!pinnedKey};
       final float chunkRate = effectiveSpeechRate(rate, chunk);
       try {
         processor = new VoiceTempo(tempoParameter(chunkRate), tempoParameter(pitch), RATE);
@@ -750,6 +766,12 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
       final VoiceTempo tempo = processor;
       BiConsumer<short[], Boolean> writeSamples = (source, last) -> {
         if (!last && source.length == 0) return;
+        if (!leadPadded[0] && source.length > 0) {
+          leadPadded[0] = true;
+          short[] padded = new short[SHORT_KEY_LEAD_SILENCE_SAMPLES + source.length];
+          System.arraycopy(source, 0, padded, SHORT_KEY_LEAD_SILENCE_SAMPLES, source.length);
+          source = padded;
+        }
         if (!last && firstBlockAt[0] != -2) {
           long now = SystemClock.elapsedRealtime();
           if (firstBlockAt[0] == -1) firstBlockAt[0] = now;
@@ -844,9 +866,17 @@ public final class DongLaoTtsBeta implements InternalDongLaoTts.Provider {
               dst += part.length;
             }
             audioCache.put(voice, chunk, combined);
+            if (pinnedKey && runtimeSha256 != null) {
+              DongLaoKeyBank.INSTANCE.saveToDisk(keyBankDir(context), runtimeSha256, voice, chunk, combined);
+            }
           }
         }
         short[] tail = tempo == null ? new short[0] : tempo.process(new short[0], true);
+        if (pinnedKey && written[0] > 0) {
+          short[] paddedTail = new short[tail.length + SHORT_KEY_TAIL_SILENCE_SAMPLES];
+          System.arraycopy(tail, 0, paddedTail, 0, tail.length);
+          tail = paddedTail;
+        }
         writeSamples.accept(tail, true);
         endWait();
         if (written[0] == 0) return false;

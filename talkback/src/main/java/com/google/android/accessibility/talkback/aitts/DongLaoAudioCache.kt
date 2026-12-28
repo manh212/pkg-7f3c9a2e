@@ -7,7 +7,7 @@ internal class DongLaoAudioCache(
   private val maxPinnedBytes: Int = DEFAULT_MAX_PINNED_BYTES,
 ) {
   private val entries = LinkedHashMap<String, ShortArray>(64, 0.75f, true)
-  private val pinnedEntries = HashMap<String, ShortArray>(64)
+  private val pinnedEntries = HashMap<String, ShortArray>(128)
   private var currentBytes = 0
   private var pinnedBytes = 0
 
@@ -70,7 +70,7 @@ internal class DongLaoAudioCache(
 
   companion object {
     const val DEFAULT_MAX_BYTES = 32 * 1024 * 1024
-    const val DEFAULT_MAX_PINNED_BYTES = 4 * 1024 * 1024
+    const val DEFAULT_MAX_PINNED_BYTES = 8 * 1024 * 1024
     const val MAX_ENTRY_CODEPOINTS = 120
     const val MAX_ENTRY_SAMPLES = 144_000
 
@@ -84,7 +84,8 @@ internal class DongLaoAudioCache(
       val trimmed = text.trim()
       if (trimmed.isEmpty()) return null
       if (trimmed.codePointCount(0, trimmed.length) > MAX_ENTRY_CODEPOINTS) return null
-      return "$voice\u0000$trimmed"
+      val normalized = if (DongLaoKeyBank.isPinned(trimmed)) DongLaoKeyBank.canonicalKey(trimmed) else trimmed
+      return "$voice\u0000$normalized"
     }
   }
 }

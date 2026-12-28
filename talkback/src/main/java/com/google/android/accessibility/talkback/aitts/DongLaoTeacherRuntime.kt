@@ -419,6 +419,7 @@ class DongLaoTeacherRuntime(private val directory: File, private val maxThreads:
     if (nativeGguf != null) {
       if (voice != warmedVoice) warmedVoice = null
       val intIds = IntArray(ids.size) { ids[it].toInt() }
+      val effectiveCountdown = if (warming) countdown else eosCountdownFor(text, countdown)
       nativeGguf.synthesize(
         tokens = intIds,
         voiceId = voice,
@@ -429,7 +430,7 @@ class DongLaoTeacherRuntime(private val directory: File, private val maxThreads:
         guidance = if (voice == tunedVoice) 1.7f else 2f,
         trial = false,
         eosThreshold = eosThreshold,
-        eosCountdown = countdown,
+        eosCountdown = effectiveCountdown,
         holdbackSamples = HOLDBACK_SAMPLES,
         check = check,
         audio = audio,
@@ -521,7 +522,7 @@ class DongLaoTeacherRuntime(private val directory: File, private val maxThreads:
                     x = read(out[0] as OnnxTensor)
                     val eos = read(out[1] as OnnxTensor).single()
                     require(x.size == 64 && x.all { it.isFinite() } && eos.isFinite())
-                    if (eos > eosThreshold && remaining < 0) remaining = countdown
+                    if (eos > eosThreshold && remaining < 0) remaining = if (warming) countdown else eosCountdownFor(text, countdown)
                   }
                 }
               }
@@ -612,5 +613,9 @@ class DongLaoTeacherRuntime(private val directory: File, private val maxThreads:
     }
   
     private const val HOLDBACK_SAMPLES = 360
+    private const val SHORT_KEY_EOS_COUNTDOWN = 5
+
+    internal fun eosCountdownFor(text: String, baseCountdown: Int): Int =
+      if (DongLaoKeyBank.isPinned(text)) maxOf(baseCountdown, SHORT_KEY_EOS_COUNTDOWN) else baseCountdown
   }
 }
