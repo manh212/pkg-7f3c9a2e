@@ -283,8 +283,20 @@ public class GeminiActor {
    * @param text The text content to be included in the Gemini session.
    * @param image The image to be associated with the Gemini session.
    */
-  public void requestOnlineGeminiCommand(int requestId, Action action, String text, Bitmap image) {
+  private boolean isAiRuntimeLicensed() {
     if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.allows(context, "ai")) {
+      return false;
+    }
+    if (!com.google.android.accessibility.talkback.licensing.AccountSession.hasValidLicense(context)) {
+      return false;
+    }
+    return !com.google.android.accessibility.luamemory.LuaMemory.INSTANCE.isAvailable()
+        || com.google.android.accessibility.luamemory.LuaMemory.deriveRuntimeMask(-8413178596933908733L)
+            == -1687298931950159025L;
+  }
+
+  public void requestOnlineGeminiCommand(int requestId, Action action, String text, Bitmap image) {
+    if (!isAiRuntimeLicensed()) {
       handleImageCaptionErrorResponse(requestId, DISABLED, true);
       return;
     }
@@ -333,7 +345,7 @@ public class GeminiActor {
    * @param request the request to be sent to Gemini.
    */
   public void requestScreenOverview(GeminiRequest request) {
-    if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.allows(context, "ai")) {
+    if (!isAiRuntimeLicensed()) {
       handleImageCaptionErrorResponse(request.requestId(), DISABLED, true);
       return;
     }
@@ -411,7 +423,7 @@ public class GeminiActor {
    * @param imageBytes The image to be associated with the Gemini session.
    */
   public void requestImageQna(Action action, String text, byte[] imageBytes) {
-    if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.allows(context, "ai")) return;
+    if (!isAiRuntimeLicensed()) return;
     GeminiResponseListener responseListener =
         new GeminiResponseListener() {
           @Override
@@ -502,7 +514,7 @@ public class GeminiActor {
    * waits. The listener gets the answer, or an error.
    */
   public void requestText(String prompt, GeminiResponseListener listener) {
-    if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.allows(context, "ai")) {
+    if (!isAiRuntimeLicensed()) {
       listener.onError(DISABLED);
       return;
     }
@@ -537,7 +549,7 @@ public class GeminiActor {
    */
   public boolean requestLabelSuggestion(
       String prompt, Bitmap image, GeminiResponseListener listener) {
-    if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.allows(context, "ai")) {
+    if (!isAiRuntimeLicensed()) {
       listener.onError(DISABLED);
       return false;
     }
@@ -579,7 +591,7 @@ public class GeminiActor {
    * @param manualTrigger Whether the request is triggered by user manually.
    */
   public void requestAiCoreImageCaptioning(int requestId, Bitmap image, boolean manualTrigger) {
-    if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.allows(context, "ai")) {
+    if (!isAiRuntimeLicensed()) {
       handleImageCaptionErrorResponse(requestId, DISABLED, manualTrigger);
       return;
     }

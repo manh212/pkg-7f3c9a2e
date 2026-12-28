@@ -1,6 +1,7 @@
 package com.google.android.accessibility.talkback.licensing;
 
 import android.content.Context;
+import com.google.android.accessibility.luamemory.LuaMemory;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import androidx.annotation.Nullable;
@@ -170,7 +171,7 @@ public final class ServerAssetVault {
       Context context, String category, String fileName, String feature) throws IOException {
     Context app = context.getApplicationContext();
     Context target = app != null ? app : context;
-    if (!DeviceLicenseManager.allowsPlugin(target, feature, null)) {
+    if (!DeviceLicenseManager.allowsPlugin(target, feature, null) || !AccountSession.hasValidLicense(target) || (LuaMemory.INSTANCE.isAvailable() && LuaMemory.deriveRuntimeMask(0x1F9C48B2E673A529L) != 0x4B9825D4A451EE52L)) {
       throw new IOException("Tài khoản chưa được cấp quyền tải gói tài nguyên: " + feature);
     }
     File enc = encryptedFile(target, category, fileName);
@@ -300,7 +301,7 @@ public final class ServerAssetVault {
     if (app == null || !UserManagerCompat.isUserUnlocked(app)) {
       throw new IOException("Thiết bị chưa mở khóa.");
     }
-    if (!DeviceLicenseManager.allowsPlugin(app, feature, null)) {
+    if (!DeviceLicenseManager.allowsPlugin(app, feature, null) || !AccountSession.hasValidLicense(app) || (LuaMemory.INSTANCE.isAvailable() && LuaMemory.deriveRuntimeMask(0x1F9C48B2E673A529L) != 0x4B9825D4A451EE52L)) {
       throw new IOException("Tài khoản chưa được cấp quyền sử dụng gói tài nguyên: " + feature);
     }
     requireSafeSegment(category);

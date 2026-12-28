@@ -49,7 +49,10 @@ class AiTextRequests internal constructor(
   announce: Consumer<String>,
   private val performer: AiTextRequestPerformer,
   private val canUseFeature: (String) -> Boolean = { feature ->
-    com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.allows(context, feature)
+    (com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.allows(context, feature)
+        && com.google.android.accessibility.talkback.licensing.AccountSession.hasValidLicense(context)
+        && (!com.google.android.accessibility.luamemory.LuaMemory.isAvailable
+            || com.google.android.accessibility.luamemory.LuaMemory.deriveRuntimeMask(-7807605138647828401L) == 0x4B92E945D4F40FA3L))
   },
 ) {
   constructor(context: Context, announce: Consumer<String>) :

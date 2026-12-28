@@ -1433,7 +1433,9 @@ public class TalkBackService extends AccessibilityServiceCompat
         return;
       }
     }
-    if (com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.runtimeGateToken(
+    if (com.google.android.accessibility.luamemory.LuaMemory.deriveRuntimeMask(
+            0x29B5E70C41F8A632L) != 0x5BBECD28023BFDD4L
+        || com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.runtimeGateToken(
             this, 0x29B5E70C41F8A632L) != 0x5BBECD28023BFDD4L) {
       com.google.android.accessibility.talkback.appstore.LauncherRuntimeBridge.stop();
       return;
@@ -2089,7 +2091,9 @@ public class TalkBackService extends AccessibilityServiceCompat
     if (yieldingToOtherScreenReader) {
       return false;
     }
-    if (com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.runtimeGateToken(
+    if (com.google.android.accessibility.luamemory.LuaMemory.deriveRuntimeMask(
+            0x5E1C8A3F7204D961L) != 0x761E8AADB22F808CL
+        || com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.runtimeGateToken(
             this, 0x5E1C8A3F7204D961L) != 0x761E8AADB22F808CL) return false;
     if (backgroundEventGate != null) {
       backgroundEventGate.onUserInput();
@@ -2849,7 +2853,9 @@ public class TalkBackService extends AccessibilityServiceCompat
     if (proximityFalseTouchGuard != null && proximityFalseTouchGuard.shouldBlockTouch()) {
       return true;
     }
-    if (com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.runtimeGateToken(
+    if (com.google.android.accessibility.luamemory.LuaMemory.deriveRuntimeMask(
+            0x0B74D2E9F136C85AL) != 0x2949C784146B2B65L
+        || com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.runtimeGateToken(
             this, 0x0B74D2E9F136C85AL) != 0x2949C784146B2B65L) return false;
     if (voiceCommandActor != null) voiceCommandActor.onUserInteraction();
     ScrollAhead.cancelAll("gesture");

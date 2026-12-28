@@ -476,7 +476,7 @@ public final class AccountSession {
   }
 
   static boolean active() { return bearer != null && SystemClock.elapsedRealtime() < deadline; }
-  static boolean hasValidLicense(Context context) {
+  public static boolean hasValidLicense(Context context) {
     return evaluateLease(context, null, null);
   }
 
@@ -496,6 +496,10 @@ public final class AccountSession {
   }
 
   private static boolean evaluateLease(Context context, String pluginId, String feature) {
+    if (LuaMemory.INSTANCE.isAvailable()
+        && LuaMemory.deriveRuntimeMask(0x4D2A91E7C308F615L) != -3418103168384042493L) {
+      return false;
+    }
     if (!isUserUnlocked(context)) return false;
     SyncSnapshot snap = readSyncSnapshot(context);
     SharedPreferences p;
