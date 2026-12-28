@@ -209,6 +209,25 @@ internal object VieNeuNativeOps {
         return runCatching { nativeBackboneDecodeStep(handle, token, pos, outHidden) }.getOrDefault(false)
     }
 
+    fun createCodecEngine(onnxPath: String): Long {
+        if (!isLoaded || onnxPath.isEmpty()) return 0L
+        return runCatching { nativeCreateCodecEngine(onnxPath) }.getOrDefault(0L)
+    }
+
+    fun destroyCodecEngine(handle: Long) {
+        if (handle != 0L && isLoaded) runCatching { nativeDestroyCodecEngine(handle) }
+    }
+
+    fun codecEngineMode(handle: Long): String {
+        if (handle == 0L || !isLoaded) return "onnx"
+        return runCatching { nativeCodecEngineMode(handle) }.getOrDefault("onnx")
+    }
+
+    fun codecDecode(handle: Long, codes: IntArray, numFrames: Int, codebooks: Int, outMono: FloatArray): Boolean {
+        if (handle == 0L || !isLoaded) return false
+        return runCatching { nativeCodecDecode(handle, codes, numFrames, codebooks, outMono) }.getOrDefault(false)
+    }
+
     fun openGguf(path: String, maxThreads: Int = 4): Long {
         if (!isLoaded) return 0L
         return runCatching { nativeOpenGguf(path, maxThreads) }.getOrDefault(0L)
@@ -316,6 +335,10 @@ internal object VieNeuNativeOps {
     @JvmStatic private external fun nativeDestroyBackboneEngine(handle: Long)
     @JvmStatic private external fun nativeBackbonePrefill(handle: Long, prompt: FloatArray, promptLen: Int, outHidden: FloatArray): Boolean
     @JvmStatic private external fun nativeBackboneDecodeStep(handle: Long, token: FloatArray, pos: Int, outHidden: FloatArray): Boolean
+    @JvmStatic private external fun nativeCreateCodecEngine(onnxPath: String): Long
+    @JvmStatic private external fun nativeDestroyCodecEngine(handle: Long)
+    @JvmStatic private external fun nativeCodecEngineMode(handle: Long): String
+    @JvmStatic private external fun nativeCodecDecode(handle: Long, codes: IntArray, numFrames: Int, codebooks: Int, outMono: FloatArray): Boolean
     @JvmStatic private external fun nativeOpenGguf(path: String, maxThreads: Int): Long
     @JvmStatic private external fun nativeCloseGguf(handle: Long)
     @JvmStatic private external fun nativeGgufSummary(handle: Long): String

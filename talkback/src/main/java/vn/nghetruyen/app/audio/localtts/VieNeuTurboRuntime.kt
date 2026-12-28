@@ -43,7 +43,7 @@ internal class VieNeuTurboRuntime(
     private val prefill: OrtSession by lazy { session("vieneu_prefill.onnx") }
     private val decode: OrtSession by lazy { if (shareBackboneSession) prefill else session("vieneu_decode_step.onnx") }
     private val acoustic: OrtSession by lazy { session(if (usesFrameGraph) "vieneu_frame.onnx" else "vieneu_acoustic_cached.onnx") }
-    private lateinit var codec: OrtSession
+    private var codec: OrtSession? = null
     private val projection: OrtSession by lazy { session(projectionGraph) }
     private val projectionBuffer = ByteBuffer.allocateDirect(hidden * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
     private lateinit var projectionInput: OnnxTensor
@@ -70,6 +70,7 @@ internal class VieNeuTurboRuntime(
     private var headBankHandle = 0L
     private var acousticEngineHandle = 0L
     private var backboneEngineHandle = 0L
+    private var codecEngineHandle = 0L
     private lateinit var speakerWeight: FloatArray
     private lateinit var speakerBias: FloatArray
     private lateinit var speakerNormWeight: FloatArray
@@ -159,7 +160,13 @@ internal class VieNeuTurboRuntime(
                     }
                 }
             }
-            codec = session("codec/moss_audio_tokenizer_decode_full.onnx")
+            val codecFile = File(directory, "codec/moss_audio_tokenizer_decode_full.onnx")
+            if (VieNeuNativeOps.isLoaded && codecFile.isFile) {
+                codecEngineHandle = VieNeuNativeOps.createCodecEngine(codecFile.absolutePath)
+            }
+            if (codecEngineHandle == 0L) {
+                codec = session("codec/moss_audio_tokenizer_decode_full.onnx")
+            }
             decodeTokenTensor = floats(decodeTokenBuffer, 1, 1, hidden.toLong()).also { weights += it }
             decodePosTensor = OnnxTensor.createTensor(environment, decodePosBuffer, longArrayOf(1, 1)).also { weights += it }
             if (VieNeuNativeOps.isLoaded) {
@@ -441,7 +448,14 @@ internal class VieNeuTurboRuntime(
             pos += codebooks
         }
         return measure("codec_decode") {
-            run(codec, mapOf("audio_codes" to ints(flat, 1, count.toLong(), codebooks.toLong()),
+            if (useWindowedCodec && codecEngineHandle != 0L) {
+                val nativeOut = FloatArray(count * 3840)
+                if (VieNeuNativeOps.codecDecode(codecEngineHandle, flat, count, codebooks, nativeOut)) {
+                    return@measure nativeOut
+                }
+            }
+            val session = codec ?: session("codec/moss_audio_tokenizer_decode_full.onnx").also { codec = it }
+            run(session, mapOf("audio_codes" to ints(flat, 1, count.toLong(), codebooks.toLong()),
                 "audio_code_lengths" to ints(intArrayOf(count), 1))) { output ->
                 val tensor = output[0] as OnnxTensor
                 val samples = floatView(tensor)
@@ -648,11 +662,13 @@ internal class VieNeuTurboRuntime(
         metrics?.value("headBank", if (useWindowedCodec && headBankHandle != 0L) "int8_sdot" else "onnx")
         metrics?.value("acousticEngine", if (useWindowedCodec && acousticEngineHandle != 0L && headBankHandle != 0L) "int8_sdot" else "onnx")
         metrics?.value("backboneEngine", if (useWindowedCodec && backboneEngineHandle != 0L) "int8_sdot" else "onnx")
+        metrics?.value("codecEngine", if (useWindowedCodec && codecEngineHandle != 0L) VieNeuNativeOps.codecEngineMode(codecEngineHandle) else "onnx")
         metrics?.value("nativeCaps", VieNeuNativeOps.cpuCaps())
         return selected.samples
     }
 
     override fun close() {
+        if (codecEngineHandle != 0L) { VieNeuNativeOps.destroyCodecEngine(codecEngineHandle); codecEngineHandle = 0L }
         if (backboneEngineHandle != 0L) { VieNeuNativeOps.destroyBackboneEngine(backboneEngineHandle); backboneEngineHandle = 0L }
         if (acousticEngineHandle != 0L) { VieNeuNativeOps.destroyAcousticEngine(acousticEngineHandle); acousticEngineHandle = 0L }
         if (headBankHandle != 0L) { VieNeuNativeOps.destroyHeadBank(headBankHandle); headBankHandle = 0L }

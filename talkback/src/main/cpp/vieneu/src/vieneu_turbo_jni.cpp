@@ -1,6 +1,7 @@
 #include <jni.h>
 #include "vieneu_acoustic_engine.h"
 #include "vieneu_backbone_engine.h"
+#include "vieneu_codec_engine.h"
 #include "vieneu_head_bank.h"
 #include "vieneu_sr_engine.h"
 #include <algorithm>
@@ -668,5 +669,78 @@ Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeIsCancelled(
 ) {
     if (handle == 0) return JNI_FALSE;
     return reinterpret_cast<meridian_vieneu::SrEngineHandle*>(handle)->cancel_token().cancelled() ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jlong JNICALL
+Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeCreateCodecEngine(
+    JNIEnv* env,
+    jclass,
+    jstring onnx_path
+) {
+    if (!onnx_path) return 0;
+    const char* raw = env->GetStringUTFChars(onnx_path, nullptr);
+    if (!raw) return 0;
+    std::string path(raw);
+    env->ReleaseStringUTFChars(onnx_path, raw);
+    auto* eng = new meridian_vieneu::NativeCodecEngine(path);
+    if (!eng->valid()) {
+        delete eng;
+        return 0;
+    }
+    return reinterpret_cast<jlong>(eng);
+}
+
+JNIEXPORT void JNICALL
+Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeDestroyCodecEngine(
+    JNIEnv*,
+    jclass,
+    jlong handle
+) {
+    if (handle != 0) {
+        delete reinterpret_cast<meridian_vieneu::NativeCodecEngine*>(handle);
+    }
+}
+
+JNIEXPORT jstring JNICALL
+Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeCodecEngineMode(
+    JNIEnv* env,
+    jclass,
+    jlong handle
+) {
+    if (handle == 0) return env->NewStringUTF("onnx");
+    auto* eng = reinterpret_cast<meridian_vieneu::NativeCodecEngine*>(handle);
+    const char* mode = eng->has_i8mm() ? "int8_i8mm" : (eng->has_sdot() ? "int8_sdot" : "neon_scalar");
+    return env->NewStringUTF(mode);
+}
+
+JNIEXPORT jboolean JNICALL
+Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeCodecDecode(
+    JNIEnv* env,
+    jclass,
+    jlong handle,
+    jintArray codes,
+    jint num_frames,
+    jint codebooks,
+    jfloatArray out_mono
+) {
+    if (handle == 0 || !codes || !out_mono || num_frames <= 0 || codebooks <= 0) return JNI_FALSE;
+    auto* eng = reinterpret_cast<meridian_vieneu::NativeCodecEngine*>(handle);
+    jint out_len = env->GetArrayLength(out_mono);
+    jint* c_ptr = env->GetIntArrayElements(codes, nullptr);
+    jfloat* o_ptr = env->GetFloatArrayElements(out_mono, nullptr);
+    if (!c_ptr || !o_ptr) {
+        if (c_ptr) env->ReleaseIntArrayElements(codes, c_ptr, JNI_ABORT);
+        if (o_ptr) env->ReleaseFloatArrayElements(out_mono, o_ptr, JNI_ABORT);
+        return JNI_FALSE;
+    }
+    bool ok = eng->decode(
+        reinterpret_cast<const int32_t*>(c_ptr),
+        static_cast<int32_t>(num_frames),
+        static_cast<int32_t>(codebooks),
+        o_ptr,
+        static_cast<int32_t>(out_len));
+    env->ReleaseIntArrayElements(codes, c_ptr, JNI_ABORT);
+    env->ReleaseFloatArrayElements(out_mono, o_ptr, ok ? 0 : JNI_ABORT);
+    return ok ? JNI_TRUE : JNI_FALSE;
 }
 }

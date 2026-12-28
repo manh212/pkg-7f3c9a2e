@@ -1,0 +1,1481 @@
+#include "vieneu_codec_engine.h"
+#include "meridian_thread_pool.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <unordered_map>
+#include <vector>
+
+#if defined(__aarch64__) || defined(__ARM_NEON)
+#include <arm_neon.h>
+#define VIENEU_CODEC_NEON 1
+#endif
+
+#if defined(__linux__) && defined(__aarch64__)
+#include <sys/auxv.h>
+#ifndef AT_HWCAP
+#define AT_HWCAP 16
+#endif
+#ifndef AT_HWCAP2
+#define AT_HWCAP2 26
+#endif
+#endif
+
+namespace meridian_vieneu {
+
+namespace {
+
+constexpr int32_t kNumQuantizers = 14;
+constexpr int32_t kCodebookSize = 1024;
+constexpr int32_t kCodeDim = 8;
+constexpr int32_t kRvqHidden = 512;
+constexpr int32_t kRvqOut = 768;
+constexpr int32_t kModelDim = 256;
+constexpr int32_t kNumHeads = 4;
+constexpr int32_t kHeadDim = 64;
+constexpr int32_t kFfnDim = 1024;
+constexpr float kAttnScale = 0.125f;
+constexpr float kLayerNormEps = 1e-5f;
+
+bool detect_sdot() {
+#if defined(__linux__) && defined(__aarch64__)
+    return (getauxval(AT_HWCAP) & (1UL << 20)) != 0;
+#else
+    return false;
+#endif
+}
+
+bool detect_i8mm() {
+#if defined(__linux__) && defined(__aarch64__)
+    return (getauxval(AT_HWCAP2) & (1UL << 1)) != 0;
+#else
+    return false;
+#endif
+}
+
+void* alloc64(size_t bytes) {
+    if (bytes == 0) return nullptr;
+    void* p = nullptr;
+    if (posix_memalign(&p, 64, bytes) != 0) return nullptr;
+    return p;
+}
+
+bool read_varint(const uint8_t* buf, size_t end, size_t& pos, uint64_t& out) {
+    out = 0;
+    int shift = 0;
+    while (pos < end) {
+        uint8_t b = buf[pos++];
+        out |= static_cast<uint64_t>(b & 0x7Fu) << shift;
+        if ((b & 0x80u) == 0) return true;
+        shift += 7;
+        if (shift > 63) return false;
+    }
+    return false;
+}
+
+bool skip_field(const uint8_t* buf, size_t end, size_t& pos, uint32_t wt) {
+    uint64_t v = 0;
+    if (wt == 0) return read_varint(buf, end, pos, v);
+    if (wt == 1) { if (pos + 8 > end) return false; pos += 8; return true; }
+    if (wt == 2) { if (!read_varint(buf, end, pos, v) || pos + v > end) return false; pos += static_cast<size_t>(v); return true; }
+    if (wt == 5) { if (pos + 4 > end) return false; pos += 4; return true; }
+    return false;
+}
+
+struct ParsedTensor {
+    std::string name;
+    int32_t dtype = 0;
+    std::vector<int64_t> dims;
+    std::vector<float> fdata;
+    std::vector<int32_t> idata;
+    const uint8_t* raw_ptr = nullptr;
+    size_t raw_len = 0;
+};
+
+struct ParsedNode {
+    std::string name;
+    std::string op_type;
+    std::vector<std::string> inputs;
+};
+
+bool parse_tensor(const uint8_t* buf, size_t start, size_t end, ParsedTensor& t) {
+    size_t pos = start;
+    while (pos < end) {
+        uint64_t tag = 0;
+        if (!read_varint(buf, end, pos, tag)) return false;
+        uint32_t fn = static_cast<uint32_t>(tag >> 3);
+        uint32_t wt = static_cast<uint32_t>(tag & 7u);
+        if (fn == 1 && wt == 0) {
+            uint64_t d = 0;
+            if (!read_varint(buf, end, pos, d)) return false;
+            t.dims.push_back(static_cast<int64_t>(d));
+        } else if (fn == 1 && wt == 2) {
+            uint64_t ln = 0;
+            if (!read_varint(buf, end, pos, ln) || pos + ln > end) return false;
+            size_t sub_end = pos + static_cast<size_t>(ln);
+            while (pos < sub_end) {
+                uint64_t d = 0;
+                if (!read_varint(buf, sub_end, pos, d)) return false;
+                t.dims.push_back(static_cast<int64_t>(d));
+            }
+        } else if (fn == 2 && wt == 0) {
+            uint64_t dt = 0;
+            if (!read_varint(buf, end, pos, dt)) return false;
+            t.dtype = static_cast<int32_t>(dt);
+        } else if (fn == 4 && wt == 5) {
+            if (pos + 4 > end) return false;
+            float f = 0.0f;
+            std::memcpy(&f, buf + pos, 4);
+            pos += 4;
+            t.fdata.push_back(f);
+        } else if (fn == 4 && wt == 2) {
+            uint64_t ln = 0;
+            if (!read_varint(buf, end, pos, ln) || pos + ln > end) return false;
+            size_t cnt = static_cast<size_t>(ln) / 4;
+            size_t base = t.fdata.size();
+            t.fdata.resize(base + cnt);
+            std::memcpy(t.fdata.data() + base, buf + pos, cnt * 4);
+            pos += static_cast<size_t>(ln);
+        } else if (fn == 5 && wt == 0) {
+            uint64_t v = 0;
+            if (!read_varint(buf, end, pos, v)) return false;
+            t.idata.push_back(static_cast<int32_t>(v));
+        } else if (fn == 5 && wt == 2) {
+            uint64_t ln = 0;
+            if (!read_varint(buf, end, pos, ln) || pos + ln > end) return false;
+            size_t sub_end = pos + static_cast<size_t>(ln);
+            while (pos < sub_end) {
+                uint64_t v = 0;
+                if (!read_varint(buf, sub_end, pos, v)) return false;
+                t.idata.push_back(static_cast<int32_t>(v));
+            }
+        } else if (fn == 8 && wt == 2) {
+            uint64_t ln = 0;
+            if (!read_varint(buf, end, pos, ln) || pos + ln > end) return false;
+            t.name.assign(reinterpret_cast<const char*>(buf + pos), static_cast<size_t>(ln));
+            pos += static_cast<size_t>(ln);
+        } else if (fn == 9 && wt == 2) {
+            uint64_t ln = 0;
+            if (!read_varint(buf, end, pos, ln) || pos + ln > end) return false;
+            t.raw_ptr = buf + pos;
+            t.raw_len = static_cast<size_t>(ln);
+            pos += static_cast<size_t>(ln);
+        } else {
+            if (!skip_field(buf, end, pos, wt)) return false;
+        }
+    }
+    return true;
+}
+
+bool parse_node(const uint8_t* buf, size_t start, size_t end, ParsedNode& n) {
+    size_t pos = start;
+    while (pos < end) {
+        uint64_t tag = 0;
+        if (!read_varint(buf, end, pos, tag)) return false;
+        uint32_t fn = static_cast<uint32_t>(tag >> 3);
+        uint32_t wt = static_cast<uint32_t>(tag & 7u);
+        if (fn == 1 && wt == 2) {
+            uint64_t ln = 0;
+            if (!read_varint(buf, end, pos, ln) || pos + ln > end) return false;
+            n.inputs.emplace_back(reinterpret_cast<const char*>(buf + pos), static_cast<size_t>(ln));
+            pos += static_cast<size_t>(ln);
+        } else if (fn == 3 && wt == 2) {
+            uint64_t ln = 0;
+            if (!read_varint(buf, end, pos, ln) || pos + ln > end) return false;
+            n.name.assign(reinterpret_cast<const char*>(buf + pos), static_cast<size_t>(ln));
+            pos += static_cast<size_t>(ln);
+        } else if (fn == 4 && wt == 2) {
+            uint64_t ln = 0;
+            if (!read_varint(buf, end, pos, ln) || pos + ln > end) return false;
+            n.op_type.assign(reinterpret_cast<const char*>(buf + pos), static_cast<size_t>(ln));
+            pos += static_cast<size_t>(ln);
+        } else {
+            if (!skip_field(buf, end, pos, wt)) return false;
+        }
+    }
+    return true;
+}
+
+bool parse_graph(
+    const uint8_t* buf,
+    size_t start,
+    size_t end,
+    std::unordered_map<std::string, ParsedTensor>& tensors,
+    std::unordered_map<std::string, ParsedNode>& nodes) {
+    size_t pos = start;
+    while (pos < end) {
+        uint64_t tag = 0;
+        if (!read_varint(buf, end, pos, tag)) return false;
+        uint32_t fn = static_cast<uint32_t>(tag >> 3);
+        uint32_t wt = static_cast<uint32_t>(tag & 7u);
+        if (fn == 1 && wt == 2) {
+            uint64_t ln = 0;
+            if (!read_varint(buf, end, pos, ln) || pos + ln > end) return false;
+            ParsedNode n;
+            if (!parse_node(buf, pos, pos + static_cast<size_t>(ln), n)) return false;
+            if (n.op_type == "Conv" || n.op_type == "MatMul" || n.op_type == "MatMulInteger") {
+                nodes.emplace(n.name, std::move(n));
+            }
+            pos += static_cast<size_t>(ln);
+        } else if (fn == 5 && wt == 2) {
+            uint64_t ln = 0;
+            if (!read_varint(buf, end, pos, ln) || pos + ln > end) return false;
+            ParsedTensor t;
+            if (!parse_tensor(buf, pos, pos + static_cast<size_t>(ln), t)) return false;
+            if (!t.name.empty()) {
+                tensors.emplace(t.name, std::move(t));
+            }
+            pos += static_cast<size_t>(ln);
+        } else {
+            if (!skip_field(buf, end, pos, wt)) return false;
+        }
+    }
+    return true;
+}
+
+bool parse_onnx_model(
+    const uint8_t* buf,
+    size_t len,
+    std::unordered_map<std::string, ParsedTensor>& tensors,
+    std::unordered_map<std::string, ParsedNode>& nodes) {
+    size_t pos = 0;
+    while (pos < len) {
+        uint64_t tag = 0;
+        if (!read_varint(buf, len, pos, tag)) return false;
+        uint32_t fn = static_cast<uint32_t>(tag >> 3);
+        uint32_t wt = static_cast<uint32_t>(tag & 7u);
+        if (fn == 7 && wt == 2) {
+            uint64_t ln = 0;
+            if (!read_varint(buf, len, pos, ln) || pos + ln > len) return false;
+            if (!parse_graph(buf, pos, pos + static_cast<size_t>(ln), tensors, nodes)) return false;
+            pos += static_cast<size_t>(ln);
+        } else {
+            if (!skip_field(buf, len, pos, wt)) return false;
+        }
+    }
+    return !tensors.empty();
+}
+
+bool extract_fp32(const ParsedTensor& t, std::vector<float>& out, size_t expected) {
+    if (t.dtype != 1) return false;
+    if (!t.fdata.empty()) {
+        if (t.fdata.size() != expected) return false;
+        out = t.fdata;
+        return true;
+    }
+    if (t.raw_ptr && t.raw_len == expected * sizeof(float)) {
+        out.resize(expected);
+        std::memcpy(out.data(), t.raw_ptr, expected * sizeof(float));
+        return true;
+    }
+    return false;
+}
+
+bool extract_int_as_fp32(const ParsedTensor& t, std::vector<float>& out, size_t expected) {
+    if (!t.idata.empty()) {
+        if (t.idata.size() != expected) return false;
+        out.resize(expected);
+        for (size_t i = 0; i < expected; ++i) {
+            if (t.dtype == 3) out[i] = static_cast<float>(static_cast<int8_t>(t.idata[i]));
+            else out[i] = static_cast<float>(static_cast<uint8_t>(t.idata[i]));
+        }
+        return true;
+    }
+    if (!t.raw_ptr || t.raw_len != expected) return false;
+    out.resize(expected);
+    if (t.dtype == 3) {
+        const int8_t* p = reinterpret_cast<const int8_t*>(t.raw_ptr);
+        for (size_t i = 0; i < expected; ++i) out[i] = static_cast<float>(p[i]);
+        return true;
+    }
+    if (t.dtype == 2) {
+        const uint8_t* p = t.raw_ptr;
+        for (size_t i = 0; i < expected; ++i) out[i] = static_cast<float>(p[i]);
+        return true;
+    }
+    return false;
+}
+
+inline float fast_expf(float x) {
+    if (x < -88.0f) return 0.0f;
+    if (x > 88.0f) x = 88.0f;
+    constexpr float kLog2e = 1.44269504088896341f;
+    constexpr float kLn2Hi = 0.693359375f;
+    constexpr float kLn2Lo = -2.12194440e-4f;
+    float fx = std::floor(x * kLog2e + 0.5f);
+    float r = (x - fx * kLn2Hi) - fx * kLn2Lo;
+    float r2 = r * r;
+    float p = 1.9875691500e-4f;
+    p = p * r + 1.3981999507e-3f;
+    p = p * r + 8.3334519073e-3f;
+    p = p * r + 4.1665795894e-2f;
+    p = p * r + 1.6666665459e-1f;
+    p = p * r + 5.0000001201e-1f;
+    float y = p * r2 + r + 1.0f;
+    int32_t emm0 = static_cast<int32_t>(fx) + 127;
+    uint32_t pow2n = static_cast<uint32_t>(emm0) << 23;
+    float scale = 0.0f;
+    std::memcpy(&scale, &pow2n, sizeof(float));
+    return y * scale;
+}
+
+#if defined(VIENEU_CODEC_NEON)
+inline float32x4_t fast_expq_f32(float32x4_t x) {
+    const float32x4_t vmin = vdupq_n_f32(-88.0f);
+    const float32x4_t vmax = vdupq_n_f32(88.0f);
+    x = vmaxq_f32(vmin, vminq_f32(vmax, x));
+    const float32x4_t log2e = vdupq_n_f32(1.44269504088896341f);
+    const float32x4_t ln2hi = vdupq_n_f32(0.693359375f);
+    const float32x4_t ln2lo = vdupq_n_f32(-2.12194440e-4f);
+    float32x4_t fx = vrndmq_f32(vfmaq_f32(vdupq_n_f32(0.5f), x, log2e));
+    float32x4_t r = vfmsq_f32(vfmsq_f32(x, fx, ln2hi), fx, ln2lo);
+    float32x4_t r2 = vmulq_f32(r, r);
+    float32x4_t p = vdupq_n_f32(1.9875691500e-4f);
+    p = vfmaq_f32(vdupq_n_f32(1.3981999507e-3f), p, r);
+    p = vfmaq_f32(vdupq_n_f32(8.3334519073e-3f), p, r);
+    p = vfmaq_f32(vdupq_n_f32(4.1665795894e-2f), p, r);
+    p = vfmaq_f32(vdupq_n_f32(1.6666665459e-1f), p, r);
+    p = vfmaq_f32(vdupq_n_f32(5.0000001201e-1f), p, r);
+    float32x4_t y = vfmaq_f32(vaddq_f32(r, vdupq_n_f32(1.0f)), p, r2);
+    int32x4_t emm0 = vaddq_s32(vcvtq_s32_f32(fx), vdupq_n_s32(127));
+    float32x4_t pow2n = vreinterpretq_f32_s32(vshlq_n_s32(emm0, 23));
+    return vmulq_f32(y, pow2n);
+}
+#endif
+
+void gelu_slice(float* data, int32_t begin, int32_t end) {
+    constexpr float kInvSqrt2 = 0.7071067811865475244f;
+    constexpr float kP = 0.3275911f;
+    constexpr float kA1 = 0.254829592f;
+    constexpr float kA2 = -0.284496736f;
+    constexpr float kA3 = 1.421413741f;
+    constexpr float kA4 = -1.453152027f;
+    constexpr float kA5 = 1.061405429f;
+    int32_t i = begin;
+#if defined(VIENEU_CODEC_NEON)
+    const float32x4_t vinv = vdupq_n_f32(kInvSqrt2);
+    const float32x4_t vp = vdupq_n_f32(kP);
+    const float32x4_t v1 = vdupq_n_f32(1.0f);
+    const float32x4_t vhalf = vdupq_n_f32(0.5f);
+    const float32x4_t va1 = vdupq_n_f32(kA1);
+    const float32x4_t va2 = vdupq_n_f32(kA2);
+    const float32x4_t va3 = vdupq_n_f32(kA3);
+    const float32x4_t va4 = vdupq_n_f32(kA4);
+    const float32x4_t va5 = vdupq_n_f32(kA5);
+    const uint32x4_t sign_mask = vdupq_n_u32(0x80000000u);
+    for (; i + 4 <= end; i += 4) {
+        float32x4_t x = vld1q_f32(data + i);
+        float32x4_t z = vmulq_f32(x, vinv);
+        float32x4_t az = vabsq_f32(z);
+        float32x4_t t = vdivq_f32(v1, vfmaq_f32(v1, vp, az));
+        float32x4_t poly = vfmaq_f32(va4, va5, t);
+        poly = vfmaq_f32(va3, poly, t);
+        poly = vfmaq_f32(va2, poly, t);
+        poly = vfmaq_f32(va1, poly, t);
+        float32x4_t e = fast_expq_f32(vnegq_f32(vmulq_f32(az, az)));
+        float32x4_t erf_abs = vfmsq_f32(v1, vmulq_f32(poly, t), e);
+        uint32x4_t sign = vandq_u32(vreinterpretq_u32_f32(z), sign_mask);
+        float32x4_t erf_val = vreinterpretq_f32_u32(vorrq_u32(vreinterpretq_u32_f32(erf_abs), sign));
+        float32x4_t out = vmulq_f32(vmulq_f32(vhalf, x), vaddq_f32(v1, erf_val));
+        vst1q_f32(data + i, out);
+    }
+#endif
+    for (; i < end; ++i) {
+        float x = data[i];
+        float z = x * kInvSqrt2;
+        float az = std::fabs(z);
+        float t = 1.0f / (1.0f + kP * az);
+        float poly = ((((kA5 * t + kA4) * t + kA3) * t + kA2) * t + kA1) * t;
+        float erf_abs = 1.0f - poly * fast_expf(-az * az);
+        float erf_val = z >= 0.0f ? erf_abs : -erf_abs;
+        data[i] = 0.5f * x * (1.0f + erf_val);
+    }
+}
+
+void gelu_inplace(float* data, int32_t total) {
+    if (total < 65536) {
+        gelu_slice(data, 0, total);
+        return;
+    }
+    MeridianThreadPool::shared().parallel_for_chunks(total, 64, [&](int b, int e) {
+        gelu_slice(data, b, e);
+    });
+}
+
+void layer_norm_rows(
+    const float* x,
+    const float* w,
+    const float* b,
+    float* out,
+    int32_t rows,
+    int32_t dim) {
+    auto work = [&](int32_t r0, int32_t r1) {
+        const float inv_dim = 1.0f / static_cast<float>(dim);
+        for (int32_t r = r0; r < r1; ++r) {
+            const float* xr = x + static_cast<size_t>(r) * dim;
+            float* yr = out + static_cast<size_t>(r) * dim;
+            float sum = 0.0f;
+            float sum2 = 0.0f;
+            int32_t j = 0;
+#if defined(VIENEU_CODEC_NEON)
+            float32x4_t vs0 = vdupq_n_f32(0.0f);
+            float32x4_t vs1 = vdupq_n_f32(0.0f);
+            float32x4_t vq0 = vdupq_n_f32(0.0f);
+            float32x4_t vq1 = vdupq_n_f32(0.0f);
+            for (; j + 8 <= dim; j += 8) {
+                float32x4_t a0 = vld1q_f32(xr + j);
+                float32x4_t a1 = vld1q_f32(xr + j + 4);
+                vs0 = vaddq_f32(vs0, a0);
+                vs1 = vaddq_f32(vs1, a1);
+                vq0 = vfmaq_f32(vq0, a0, a0);
+                vq1 = vfmaq_f32(vq1, a1, a1);
+            }
+            sum = vaddvq_f32(vaddq_f32(vs0, vs1));
+            sum2 = vaddvq_f32(vaddq_f32(vq0, vq1));
+#endif
+            for (; j < dim; ++j) {
+                sum += xr[j];
+                sum2 += xr[j] * xr[j];
+            }
+            float mean = sum * inv_dim;
+            float var = std::max(0.0f, sum2 * inv_dim - mean * mean);
+            float inv_std = 1.0f / std::sqrt(var + kLayerNormEps);
+            j = 0;
+#if defined(VIENEU_CODEC_NEON)
+            float32x4_t vmean = vdupq_n_f32(mean);
+            float32x4_t vinv = vdupq_n_f32(inv_std);
+            for (; j + 4 <= dim; j += 4) {
+                float32x4_t xv = vld1q_f32(xr + j);
+                float32x4_t wv = vld1q_f32(w + j);
+                float32x4_t bv = vld1q_f32(b + j);
+                float32x4_t nv = vmulq_f32(vsubq_f32(xv, vmean), vinv);
+                vst1q_f32(yr + j, vfmaq_f32(bv, nv, wv));
+            }
+#endif
+            for (; j < dim; ++j) {
+                yr[j] = (xr[j] - mean) * inv_std * w[j] + b[j];
+            }
+        }
+    };
+    if (rows < 256) {
+        work(0, rows);
+        return;
+    }
+    MeridianThreadPool::shared().parallel_for_chunks(rows, 16, [&](int r0, int r1) {
+        work(r0, r1);
+    });
+}
+
+void residual_scale_add(float* dst, const float* src, const float* scale, int32_t rows, int32_t dim) {
+    auto work = [&](int32_t r0, int32_t r1) {
+        for (int32_t r = r0; r < r1; ++r) {
+            float* d = dst + static_cast<size_t>(r) * dim;
+            const float* s = src + static_cast<size_t>(r) * dim;
+            int32_t j = 0;
+#if defined(VIENEU_CODEC_NEON)
+            for (; j + 8 <= dim; j += 8) {
+                float32x4_t d0 = vld1q_f32(d + j);
+                float32x4_t d1 = vld1q_f32(d + j + 4);
+                float32x4_t s0 = vld1q_f32(s + j);
+                float32x4_t s1 = vld1q_f32(s + j + 4);
+                float32x4_t g0 = vld1q_f32(scale + j);
+                float32x4_t g1 = vld1q_f32(scale + j + 4);
+                vst1q_f32(d + j, vfmaq_f32(d0, s0, g0));
+                vst1q_f32(d + j + 4, vfmaq_f32(d1, s1, g1));
+            }
+#endif
+            for (; j < dim; ++j) d[j] += s[j] * scale[j];
+        }
+    };
+    if (rows < 512) {
+        work(0, rows);
+        return;
+    }
+    MeridianThreadPool::shared().parallel_for_chunks(rows, 16, [&](int r0, int r1) {
+        work(r0, r1);
+    });
+}
+
+void gemm_fp32_slice(
+    const float* a,
+    const float* w,
+    float* out,
+    int32_t m0,
+    int32_t m1,
+    int32_t n_dim,
+    int32_t k_dim) {
+    int32_t m = m0;
+#if defined(VIENEU_CODEC_NEON)
+    for (; m + 4 <= m1; m += 4) {
+        const float* a0 = a + static_cast<size_t>(m + 0) * k_dim;
+        const float* a1 = a + static_cast<size_t>(m + 1) * k_dim;
+        const float* a2 = a + static_cast<size_t>(m + 2) * k_dim;
+        const float* a3 = a + static_cast<size_t>(m + 3) * k_dim;
+        float* y0 = out + static_cast<size_t>(m + 0) * n_dim;
+        float* y1 = out + static_cast<size_t>(m + 1) * n_dim;
+        float* y2 = out + static_cast<size_t>(m + 2) * n_dim;
+        float* y3 = out + static_cast<size_t>(m + 3) * n_dim;
+        int32_t n = 0;
+        for (; n + 4 <= n_dim; n += 4) {
+            const float* w0 = w + static_cast<size_t>(n + 0) * k_dim;
+            const float* w1 = w + static_cast<size_t>(n + 1) * k_dim;
+            const float* w2 = w + static_cast<size_t>(n + 2) * k_dim;
+            const float* w3 = w + static_cast<size_t>(n + 3) * k_dim;
+            float32x4_t c00 = vdupq_n_f32(0.0f), c01 = vdupq_n_f32(0.0f), c02 = vdupq_n_f32(0.0f), c03 = vdupq_n_f32(0.0f);
+            float32x4_t c10 = vdupq_n_f32(0.0f), c11 = vdupq_n_f32(0.0f), c12 = vdupq_n_f32(0.0f), c13 = vdupq_n_f32(0.0f);
+            float32x4_t c20 = vdupq_n_f32(0.0f), c21 = vdupq_n_f32(0.0f), c22 = vdupq_n_f32(0.0f), c23 = vdupq_n_f32(0.0f);
+            float32x4_t c30 = vdupq_n_f32(0.0f), c31 = vdupq_n_f32(0.0f), c32 = vdupq_n_f32(0.0f), c33 = vdupq_n_f32(0.0f);
+            int32_t k = 0;
+            for (; k + 4 <= k_dim; k += 4) {
+                float32x4_t va0 = vld1q_f32(a0 + k);
+                float32x4_t va1 = vld1q_f32(a1 + k);
+                float32x4_t va2 = vld1q_f32(a2 + k);
+                float32x4_t va3 = vld1q_f32(a3 + k);
+                float32x4_t vw0 = vld1q_f32(w0 + k);
+                c00 = vfmaq_f32(c00, va0, vw0);
+                c10 = vfmaq_f32(c10, va1, vw0);
+                c20 = vfmaq_f32(c20, va2, vw0);
+                c30 = vfmaq_f32(c30, va3, vw0);
+                float32x4_t vw1 = vld1q_f32(w1 + k);
+                c01 = vfmaq_f32(c01, va0, vw1);
+                c11 = vfmaq_f32(c11, va1, vw1);
+                c21 = vfmaq_f32(c21, va2, vw1);
+                c31 = vfmaq_f32(c31, va3, vw1);
+                float32x4_t vw2 = vld1q_f32(w2 + k);
+                c02 = vfmaq_f32(c02, va0, vw2);
+                c12 = vfmaq_f32(c12, va1, vw2);
+                c22 = vfmaq_f32(c22, va2, vw2);
+                c32 = vfmaq_f32(c32, va3, vw2);
+                float32x4_t vw3 = vld1q_f32(w3 + k);
+                c03 = vfmaq_f32(c03, va0, vw3);
+                c13 = vfmaq_f32(c13, va1, vw3);
+                c23 = vfmaq_f32(c23, va2, vw3);
+                c33 = vfmaq_f32(c33, va3, vw3);
+            }
+            float s00 = vaddvq_f32(c00), s01 = vaddvq_f32(c01), s02 = vaddvq_f32(c02), s03 = vaddvq_f32(c03);
+            float s10 = vaddvq_f32(c10), s11 = vaddvq_f32(c11), s12 = vaddvq_f32(c12), s13 = vaddvq_f32(c13);
+            float s20 = vaddvq_f32(c20), s21 = vaddvq_f32(c21), s22 = vaddvq_f32(c22), s23 = vaddvq_f32(c23);
+            float s30 = vaddvq_f32(c30), s31 = vaddvq_f32(c31), s32 = vaddvq_f32(c32), s33 = vaddvq_f32(c33);
+            for (; k < k_dim; ++k) {
+                s00 += a0[k] * w0[k]; s01 += a0[k] * w1[k]; s02 += a0[k] * w2[k]; s03 += a0[k] * w3[k];
+                s10 += a1[k] * w0[k]; s11 += a1[k] * w1[k]; s12 += a1[k] * w2[k]; s13 += a1[k] * w3[k];
+                s20 += a2[k] * w0[k]; s21 += a2[k] * w1[k]; s22 += a2[k] * w2[k]; s23 += a2[k] * w3[k];
+                s30 += a3[k] * w0[k]; s31 += a3[k] * w1[k]; s32 += a3[k] * w2[k]; s33 += a3[k] * w3[k];
+            }
+            y0[n + 0] = s00; y0[n + 1] = s01; y0[n + 2] = s02; y0[n + 3] = s03;
+            y1[n + 0] = s10; y1[n + 1] = s11; y1[n + 2] = s12; y1[n + 3] = s13;
+            y2[n + 0] = s20; y2[n + 1] = s21; y2[n + 2] = s22; y2[n + 3] = s23;
+            y3[n + 0] = s30; y3[n + 1] = s31; y3[n + 2] = s32; y3[n + 3] = s33;
+        }
+        for (; n < n_dim; ++n) {
+            const float* wn = w + static_cast<size_t>(n) * k_dim;
+            float s0 = 0.0f, s1 = 0.0f, s2 = 0.0f, s3 = 0.0f;
+            for (int32_t k = 0; k < k_dim; ++k) {
+                s0 += a0[k] * wn[k];
+                s1 += a1[k] * wn[k];
+                s2 += a2[k] * wn[k];
+                s3 += a3[k] * wn[k];
+            }
+            y0[n] = s0; y1[n] = s1; y2[n] = s2; y3[n] = s3;
+        }
+    }
+#endif
+    for (; m < m1; ++m) {
+        const float* am = a + static_cast<size_t>(m) * k_dim;
+        float* ym = out + static_cast<size_t>(m) * n_dim;
+        for (int32_t n = 0; n < n_dim; ++n) {
+            const float* wn = w + static_cast<size_t>(n) * k_dim;
+            float s = 0.0f;
+            for (int32_t k = 0; k < k_dim; ++k) s += am[k] * wn[k];
+            ym[n] = s;
+        }
+    }
+}
+
+void quantize_rows_sym_i8(
+    const float* x,
+    int8_t* qx,
+    float* x_scales,
+    int32_t m0,
+    int32_t m1,
+    int32_t k_dim) {
+    for (int32_t m = m0; m < m1; ++m) {
+        const float* xm = x + static_cast<size_t>(m) * k_dim;
+        int8_t* qm = qx + static_cast<size_t>(m) * k_dim;
+        float amax = 0.0f;
+        int32_t k = 0;
+#if defined(VIENEU_CODEC_NEON)
+        float32x4_t vmax0 = vdupq_n_f32(0.0f);
+        float32x4_t vmax1 = vdupq_n_f32(0.0f);
+        for (; k + 8 <= k_dim; k += 8) {
+            vmax0 = vmaxq_f32(vmax0, vabsq_f32(vld1q_f32(xm + k)));
+            vmax1 = vmaxq_f32(vmax1, vabsq_f32(vld1q_f32(xm + k + 4)));
+        }
+        amax = vmaxvq_f32(vmaxq_f32(vmax0, vmax1));
+#endif
+        for (; k < k_dim; ++k) {
+            float v = std::fabs(xm[k]);
+            if (v > amax) amax = v;
+        }
+        float scale = amax > 0.0f ? (amax / 127.0f) : 1.0f;
+        float inv = amax > 0.0f ? (127.0f / amax) : 0.0f;
+        x_scales[m] = scale;
+        k = 0;
+#if defined(VIENEU_CODEC_NEON)
+        float32x4_t vinv = vdupq_n_f32(inv);
+        for (; k + 8 <= k_dim; k += 8) {
+            int32x4_t q0 = vcvtnq_s32_f32(vmulq_f32(vld1q_f32(xm + k), vinv));
+            int32x4_t q1 = vcvtnq_s32_f32(vmulq_f32(vld1q_f32(xm + k + 4), vinv));
+            int16x8_t q16 = vcombine_s16(vqmovn_s32(q0), vqmovn_s32(q1));
+            int8x8_t q8 = vqmovn_s16(q16);
+            vst1_s8(qm + k, q8);
+        }
+#endif
+        for (; k < k_dim; ++k) {
+            int32_t q = static_cast<int32_t>(std::lrintf(xm[k] * inv));
+            if (q > 127) q = 127;
+            if (q < -127) q = -127;
+            qm[k] = static_cast<int8_t>(q);
+        }
+    }
+}
+
+#if defined(__aarch64__)
+__attribute__((target("i8mm")))
+void gemm_i8_i8mm_slice(
+    const int8_t* qx,
+    const float* x_scales,
+    const int8_t* w_packed,
+    const float* w_scales,
+    float* out,
+    int32_t m0,
+    int32_t m1,
+    int32_t n_dim,
+    int32_t k_dim) {
+    const int32_t k_tiles = k_dim / 8;
+    const int32_t n_tiles = n_dim / 2;
+    alignas(64) int8_t a_pack0[1024 * 2];
+    alignas(64) int8_t a_pack1[1024 * 2];
+    int32_t m = m0;
+    for (; m + 4 <= m1; m += 4) {
+        const int8_t* r0 = qx + static_cast<size_t>(m + 0) * k_dim;
+        const int8_t* r1 = qx + static_cast<size_t>(m + 1) * k_dim;
+        const int8_t* r2 = qx + static_cast<size_t>(m + 2) * k_dim;
+        const int8_t* r3 = qx + static_cast<size_t>(m + 3) * k_dim;
+        for (int32_t kt = 0; kt < k_tiles; ++kt) {
+            std::memcpy(a_pack0 + kt * 16 + 0, r0 + kt * 8, 8);
+            std::memcpy(a_pack0 + kt * 16 + 8, r1 + kt * 8, 8);
+            std::memcpy(a_pack1 + kt * 16 + 0, r2 + kt * 8, 8);
+            std::memcpy(a_pack1 + kt * 16 + 8, r3 + kt * 8, 8);
+        }
+        float xs0 = x_scales[m + 0];
+        float xs1 = x_scales[m + 1];
+        float xs2 = x_scales[m + 2];
+        float xs3 = x_scales[m + 3];
+        float* y0 = out + static_cast<size_t>(m + 0) * n_dim;
+        float* y1 = out + static_cast<size_t>(m + 1) * n_dim;
+        float* y2 = out + static_cast<size_t>(m + 2) * n_dim;
+        float* y3 = out + static_cast<size_t>(m + 3) * n_dim;
+        const size_t w_tile_stride = static_cast<size_t>(k_tiles) * 16;
+        int32_t nt = 0;
+        for (; nt + 4 <= n_tiles; nt += 4) {
+            const int8_t* wp0 = w_packed + static_cast<size_t>(nt + 0) * w_tile_stride;
+            const int8_t* wp1 = w_packed + static_cast<size_t>(nt + 1) * w_tile_stride;
+            const int8_t* wp2 = w_packed + static_cast<size_t>(nt + 2) * w_tile_stride;
+            const int8_t* wp3 = w_packed + static_cast<size_t>(nt + 3) * w_tile_stride;
+            int32x4_t c00 = vdupq_n_s32(0), c01 = vdupq_n_s32(0), c02 = vdupq_n_s32(0), c03 = vdupq_n_s32(0);
+            int32x4_t c10 = vdupq_n_s32(0), c11 = vdupq_n_s32(0), c12 = vdupq_n_s32(0), c13 = vdupq_n_s32(0);
+            for (int32_t kt = 0; kt < k_tiles; ++kt) {
+                int32_t off = kt * 16;
+                int8x16_t va0 = vld1q_s8(a_pack0 + off);
+                int8x16_t va1 = vld1q_s8(a_pack1 + off);
+                int8x16_t vw0 = vld1q_s8(wp0 + off);
+                c00 = vmmlaq_s32(c00, va0, vw0);
+                c10 = vmmlaq_s32(c10, va1, vw0);
+                int8x16_t vw1 = vld1q_s8(wp1 + off);
+                c01 = vmmlaq_s32(c01, va0, vw1);
+                c11 = vmmlaq_s32(c11, va1, vw1);
+                int8x16_t vw2 = vld1q_s8(wp2 + off);
+                c02 = vmmlaq_s32(c02, va0, vw2);
+                c12 = vmmlaq_s32(c12, va1, vw2);
+                int8x16_t vw3 = vld1q_s8(wp3 + off);
+                c03 = vmmlaq_s32(c03, va0, vw3);
+                c13 = vmmlaq_s32(c13, va1, vw3);
+            }
+            const int32_t n0 = nt * 2;
+            const float* ws = w_scales + n0;
+            int32_t t00[4], t01[4], t02[4], t03[4];
+            int32_t t10[4], t11[4], t12[4], t13[4];
+            vst1q_s32(t00, c00); vst1q_s32(t01, c01); vst1q_s32(t02, c02); vst1q_s32(t03, c03);
+            vst1q_s32(t10, c10); vst1q_s32(t11, c11); vst1q_s32(t12, c12); vst1q_s32(t13, c13);
+            y0[n0 + 0] = t00[0] * xs0 * ws[0]; y0[n0 + 1] = t00[1] * xs0 * ws[1];
+            y0[n0 + 2] = t01[0] * xs0 * ws[2]; y0[n0 + 3] = t01[1] * xs0 * ws[3];
+            y0[n0 + 4] = t02[0] * xs0 * ws[4]; y0[n0 + 5] = t02[1] * xs0 * ws[5];
+            y0[n0 + 6] = t03[0] * xs0 * ws[6]; y0[n0 + 7] = t03[1] * xs0 * ws[7];
+            y1[n0 + 0] = t00[2] * xs1 * ws[0]; y1[n0 + 1] = t00[3] * xs1 * ws[1];
+            y1[n0 + 2] = t01[2] * xs1 * ws[2]; y1[n0 + 3] = t01[3] * xs1 * ws[3];
+            y1[n0 + 4] = t02[2] * xs1 * ws[4]; y1[n0 + 5] = t02[3] * xs1 * ws[5];
+            y1[n0 + 6] = t03[2] * xs1 * ws[6]; y1[n0 + 7] = t03[3] * xs1 * ws[7];
+            y2[n0 + 0] = t10[0] * xs2 * ws[0]; y2[n0 + 1] = t10[1] * xs2 * ws[1];
+            y2[n0 + 2] = t11[0] * xs2 * ws[2]; y2[n0 + 3] = t11[1] * xs2 * ws[3];
+            y2[n0 + 4] = t12[0] * xs2 * ws[4]; y2[n0 + 5] = t12[1] * xs2 * ws[5];
+            y2[n0 + 6] = t13[0] * xs2 * ws[6]; y2[n0 + 7] = t13[1] * xs2 * ws[7];
+            y3[n0 + 0] = t10[2] * xs3 * ws[0]; y3[n0 + 1] = t10[3] * xs3 * ws[1];
+            y3[n0 + 2] = t11[2] * xs3 * ws[2]; y3[n0 + 3] = t11[3] * xs3 * ws[3];
+            y3[n0 + 4] = t12[2] * xs3 * ws[4]; y3[n0 + 5] = t12[3] * xs3 * ws[5];
+            y3[n0 + 6] = t13[2] * xs3 * ws[6]; y3[n0 + 7] = t13[3] * xs3 * ws[7];
+        }
+        for (; nt < n_tiles; ++nt) {
+            const int8_t* wp = w_packed + static_cast<size_t>(nt) * w_tile_stride;
+            int32x4_t c0 = vdupq_n_s32(0), c1 = vdupq_n_s32(0);
+            for (int32_t kt = 0; kt < k_tiles; ++kt) {
+                int32_t off = kt * 16;
+                int8x16_t vw = vld1q_s8(wp + off);
+                c0 = vmmlaq_s32(c0, vld1q_s8(a_pack0 + off), vw);
+                c1 = vmmlaq_s32(c1, vld1q_s8(a_pack1 + off), vw);
+            }
+            const int32_t n0 = nt * 2;
+            const float* ws = w_scales + n0;
+            int32_t t0[4], t1[4];
+            vst1q_s32(t0, c0); vst1q_s32(t1, c1);
+            y0[n0 + 0] = t0[0] * xs0 * ws[0]; y0[n0 + 1] = t0[1] * xs0 * ws[1];
+            y1[n0 + 0] = t0[2] * xs1 * ws[0]; y1[n0 + 1] = t0[3] * xs1 * ws[1];
+            y2[n0 + 0] = t1[0] * xs2 * ws[0]; y2[n0 + 1] = t1[1] * xs2 * ws[1];
+            y3[n0 + 0] = t1[2] * xs3 * ws[0]; y3[n0 + 1] = t1[3] * xs3 * ws[1];
+        }
+    }
+    for (; m < m1; m += 2) {
+        const bool has_second = (m + 1) < m1;
+        const int8_t* r0 = qx + static_cast<size_t>(m) * k_dim;
+        const int8_t* r1 = has_second ? (qx + static_cast<size_t>(m + 1) * k_dim) : r0;
+        for (int32_t kt = 0; kt < k_tiles; ++kt) {
+            std::memcpy(a_pack0 + kt * 16 + 0, r0 + kt * 8, 8);
+            std::memcpy(a_pack0 + kt * 16 + 8, r1 + kt * 8, 8);
+        }
+        float xs0 = x_scales[m];
+        float xs1 = has_second ? x_scales[m + 1] : 0.0f;
+        float* y0 = out + static_cast<size_t>(m) * n_dim;
+        float* y1 = has_second ? (out + static_cast<size_t>(m + 1) * n_dim) : nullptr;
+        const size_t w_tile_stride = static_cast<size_t>(k_tiles) * 16;
+        for (int32_t nt = 0; nt < n_tiles; ++nt) {
+            const int8_t* wp = w_packed + static_cast<size_t>(nt) * w_tile_stride;
+            int32x4_t c0 = vdupq_n_s32(0);
+            for (int32_t kt = 0; kt < k_tiles; ++kt) {
+                int32_t off = kt * 16;
+                c0 = vmmlaq_s32(c0, vld1q_s8(a_pack0 + off), vld1q_s8(wp + off));
+            }
+            const int32_t n0 = nt * 2;
+            const float* ws = w_scales + n0;
+            int32_t t0[4];
+            vst1q_s32(t0, c0);
+            y0[n0 + 0] = t0[0] * xs0 * ws[0]; y0[n0 + 1] = t0[1] * xs0 * ws[1];
+            if (y1) {
+                y1[n0 + 0] = t0[2] * xs1 * ws[0]; y1[n0 + 1] = t0[3] * xs1 * ws[1];
+            }
+        }
+    }
+}
+
+__attribute__((target("dotprod")))
+void gemm_i8_sdot_slice(
+    const int8_t* qx,
+    const float* x_scales,
+    const int8_t* w,
+    const float* w_scales,
+    float* out,
+    int32_t m0,
+    int32_t m1,
+    int32_t n_dim,
+    int32_t k_dim) {
+    int32_t m = m0;
+    for (; m + 4 <= m1; m += 4) {
+        const int8_t* x0 = qx + static_cast<size_t>(m + 0) * k_dim;
+        const int8_t* x1 = qx + static_cast<size_t>(m + 1) * k_dim;
+        const int8_t* x2 = qx + static_cast<size_t>(m + 2) * k_dim;
+        const int8_t* x3 = qx + static_cast<size_t>(m + 3) * k_dim;
+        float xs0 = x_scales[m + 0], xs1 = x_scales[m + 1], xs2 = x_scales[m + 2], xs3 = x_scales[m + 3];
+        float* y0 = out + static_cast<size_t>(m + 0) * n_dim;
+        float* y1 = out + static_cast<size_t>(m + 1) * n_dim;
+        float* y2 = out + static_cast<size_t>(m + 2) * n_dim;
+        float* y3 = out + static_cast<size_t>(m + 3) * n_dim;
+        int32_t n = 0;
+        for (; n + 4 <= n_dim; n += 4) {
+            const int8_t* w0 = w + static_cast<size_t>(n + 0) * k_dim;
+            const int8_t* w1 = w + static_cast<size_t>(n + 1) * k_dim;
+            const int8_t* w2 = w + static_cast<size_t>(n + 2) * k_dim;
+            const int8_t* w3 = w + static_cast<size_t>(n + 3) * k_dim;
+            int32x4_t c00 = vdupq_n_s32(0), c01 = vdupq_n_s32(0), c02 = vdupq_n_s32(0), c03 = vdupq_n_s32(0);
+            int32x4_t c10 = vdupq_n_s32(0), c11 = vdupq_n_s32(0), c12 = vdupq_n_s32(0), c13 = vdupq_n_s32(0);
+            int32x4_t c20 = vdupq_n_s32(0), c21 = vdupq_n_s32(0), c22 = vdupq_n_s32(0), c23 = vdupq_n_s32(0);
+            int32x4_t c30 = vdupq_n_s32(0), c31 = vdupq_n_s32(0), c32 = vdupq_n_s32(0), c33 = vdupq_n_s32(0);
+            for (int32_t k = 0; k < k_dim; k += 16) {
+                int8x16_t vx0 = vld1q_s8(x0 + k);
+                int8x16_t vx1 = vld1q_s8(x1 + k);
+                int8x16_t vx2 = vld1q_s8(x2 + k);
+                int8x16_t vx3 = vld1q_s8(x3 + k);
+                int8x16_t vw0 = vld1q_s8(w0 + k);
+                c00 = vdotq_s32(c00, vx0, vw0); c10 = vdotq_s32(c10, vx1, vw0);
+                c20 = vdotq_s32(c20, vx2, vw0); c30 = vdotq_s32(c30, vx3, vw0);
+                int8x16_t vw1 = vld1q_s8(w1 + k);
+                c01 = vdotq_s32(c01, vx0, vw1); c11 = vdotq_s32(c11, vx1, vw1);
+                c21 = vdotq_s32(c21, vx2, vw1); c31 = vdotq_s32(c31, vx3, vw1);
+                int8x16_t vw2 = vld1q_s8(w2 + k);
+                c02 = vdotq_s32(c02, vx0, vw2); c12 = vdotq_s32(c12, vx1, vw2);
+                c22 = vdotq_s32(c22, vx2, vw2); c32 = vdotq_s32(c32, vx3, vw2);
+                int8x16_t vw3 = vld1q_s8(w3 + k);
+                c03 = vdotq_s32(c03, vx0, vw3); c13 = vdotq_s32(c13, vx1, vw3);
+                c23 = vdotq_s32(c23, vx2, vw3); c33 = vdotq_s32(c33, vx3, vw3);
+            }
+            float ws0 = w_scales[n + 0], ws1 = w_scales[n + 1], ws2 = w_scales[n + 2], ws3 = w_scales[n + 3];
+            y0[n + 0] = vaddvq_s32(c00) * xs0 * ws0; y0[n + 1] = vaddvq_s32(c01) * xs0 * ws1;
+            y0[n + 2] = vaddvq_s32(c02) * xs0 * ws2; y0[n + 3] = vaddvq_s32(c03) * xs0 * ws3;
+            y1[n + 0] = vaddvq_s32(c10) * xs1 * ws0; y1[n + 1] = vaddvq_s32(c11) * xs1 * ws1;
+            y1[n + 2] = vaddvq_s32(c12) * xs1 * ws2; y1[n + 3] = vaddvq_s32(c13) * xs1 * ws3;
+            y2[n + 0] = vaddvq_s32(c20) * xs2 * ws0; y2[n + 1] = vaddvq_s32(c21) * xs2 * ws1;
+            y2[n + 2] = vaddvq_s32(c22) * xs2 * ws2; y2[n + 3] = vaddvq_s32(c23) * xs2 * ws3;
+            y3[n + 0] = vaddvq_s32(c30) * xs3 * ws0; y3[n + 1] = vaddvq_s32(c31) * xs3 * ws1;
+            y3[n + 2] = vaddvq_s32(c32) * xs3 * ws2; y3[n + 3] = vaddvq_s32(c33) * xs3 * ws3;
+        }
+        for (; n < n_dim; ++n) {
+            const int8_t* wn = w + static_cast<size_t>(n) * k_dim;
+            int32x4_t c0 = vdupq_n_s32(0), c1 = vdupq_n_s32(0), c2 = vdupq_n_s32(0), c3 = vdupq_n_s32(0);
+            for (int32_t k = 0; k < k_dim; k += 16) {
+                int8x16_t vw = vld1q_s8(wn + k);
+                c0 = vdotq_s32(c0, vld1q_s8(x0 + k), vw);
+                c1 = vdotq_s32(c1, vld1q_s8(x1 + k), vw);
+                c2 = vdotq_s32(c2, vld1q_s8(x2 + k), vw);
+                c3 = vdotq_s32(c3, vld1q_s8(x3 + k), vw);
+            }
+            float ws = w_scales[n];
+            y0[n] = vaddvq_s32(c0) * xs0 * ws;
+            y1[n] = vaddvq_s32(c1) * xs1 * ws;
+            y2[n] = vaddvq_s32(c2) * xs2 * ws;
+            y3[n] = vaddvq_s32(c3) * xs3 * ws;
+        }
+    }
+    for (; m < m1; ++m) {
+        const int8_t* xm = qx + static_cast<size_t>(m) * k_dim;
+        float xs = x_scales[m];
+        float* ym = out + static_cast<size_t>(m) * n_dim;
+        for (int32_t n = 0; n < n_dim; ++n) {
+            const int8_t* wn = w + static_cast<size_t>(n) * k_dim;
+            int32x4_t acc = vdupq_n_s32(0);
+            for (int32_t k = 0; k < k_dim; k += 16) {
+                acc = vdotq_s32(acc, vld1q_s8(xm + k), vld1q_s8(wn + k));
+            }
+            ym[n] = vaddvq_s32(acc) * xs * w_scales[n];
+        }
+    }
+}
+#endif
+
+void gemm_i8_scalar_slice(
+    const int8_t* qx,
+    const float* x_scales,
+    const int8_t* w,
+    const float* w_scales,
+    float* out,
+    int32_t m0,
+    int32_t m1,
+    int32_t n_dim,
+    int32_t k_dim) {
+    for (int32_t m = m0; m < m1; ++m) {
+        const int8_t* xm = qx + static_cast<size_t>(m) * k_dim;
+        float xs = x_scales[m];
+        float* ym = out + static_cast<size_t>(m) * n_dim;
+        for (int32_t n = 0; n < n_dim; ++n) {
+            const int8_t* wn = w + static_cast<size_t>(n) * k_dim;
+            int32_t acc = 0;
+            for (int32_t k = 0; k < k_dim; ++k) {
+                acc += static_cast<int32_t>(xm[k]) * static_cast<int32_t>(wn[k]);
+            }
+            ym[n] = static_cast<float>(acc) * xs * w_scales[n];
+        }
+    }
+}
+
+void unfold_tc(const float* in, float* out, int32_t t_in, int32_t c_in, int32_t factor) {
+    const int32_t c_out = c_in / factor;
+    for (int32_t t = 0; t < t_in; ++t) {
+        const float* src = in + static_cast<size_t>(t) * c_in;
+        for (int32_t f = 0; f < factor; ++f) {
+            float* dst = out + static_cast<size_t>(t * factor + f) * c_out;
+            for (int32_t c = 0; c < c_out; ++c) {
+                dst[c] = src[c * factor + f];
+            }
+        }
+    }
+}
+
+void build_rope_tables(int32_t seq_len, std::vector<float>& cos_tab, std::vector<float>& sin_tab) {
+    constexpr int32_t kHalf = kHeadDim / 2;
+    cos_tab.resize(static_cast<size_t>(seq_len) * kHalf);
+    sin_tab.resize(static_cast<size_t>(seq_len) * kHalf);
+    float inv_freq[kHalf];
+    const float kLogBase = -std::log(10000.0f) * 2.0f / static_cast<float>(kHeadDim);
+    for (int32_t k = 0; k < kHalf; ++k) {
+        inv_freq[k] = std::exp(static_cast<float>(k) * kLogBase);
+    }
+    for (int32_t pos = 0; pos < seq_len; ++pos) {
+        float* cp = cos_tab.data() + static_cast<size_t>(pos) * kHalf;
+        float* sp = sin_tab.data() + static_cast<size_t>(pos) * kHalf;
+        float fp = static_cast<float>(pos);
+        for (int32_t k = 0; k < kHalf; ++k) {
+            float ang = fp * inv_freq[k];
+            cp[k] = std::cos(ang);
+            sp[k] = std::sin(ang);
+        }
+    }
+}
+
+void flash_attn_head(
+    const float* q_h,
+    const float* k_h,
+    const float* v_h,
+    float* out_base,
+    int32_t head_idx,
+    int32_t seq_len,
+    int32_t local_window) {
+    constexpr int32_t kBlockK = 64;
+    alignas(64) float scores[kBlockK];
+    alignas(64) float acc[kHeadDim];
+    for (int32_t i = 0; i < seq_len; ++i) {
+        const float* qi = q_h + static_cast<size_t>(i) * kHeadDim;
+        const int32_t j_start = std::max(0, i - local_window);
+        const int32_t j_end = i + 1;
+        float row_max = -1e30f;
+        float row_sum = 0.0f;
+        std::memset(acc, 0, sizeof(acc));
+        for (int32_t jb = j_start; jb < j_end; jb += kBlockK) {
+            const int32_t je = std::min(j_end, jb + kBlockK);
+            const int32_t cnt = je - jb;
+            float blk_max = -1e30f;
+            int32_t j = 0;
+#if defined(VIENEU_CODEC_NEON)
+            for (; j + 4 <= cnt; j += 4) {
+                const float* k0 = k_h + static_cast<size_t>(jb + j + 0) * kHeadDim;
+                const float* k1 = k_h + static_cast<size_t>(jb + j + 1) * kHeadDim;
+                const float* k2 = k_h + static_cast<size_t>(jb + j + 2) * kHeadDim;
+                const float* k3 = k_h + static_cast<size_t>(jb + j + 3) * kHeadDim;
+                float32x4_t d0 = vdupq_n_f32(0.0f);
+                float32x4_t d1 = vdupq_n_f32(0.0f);
+                float32x4_t d2 = vdupq_n_f32(0.0f);
+                float32x4_t d3 = vdupq_n_f32(0.0f);
+                for (int32_t d = 0; d < kHeadDim; d += 4) {
+                    float32x4_t qv = vld1q_f32(qi + d);
+                    d0 = vfmaq_f32(d0, qv, vld1q_f32(k0 + d));
+                    d1 = vfmaq_f32(d1, qv, vld1q_f32(k1 + d));
+                    d2 = vfmaq_f32(d2, qv, vld1q_f32(k2 + d));
+                    d3 = vfmaq_f32(d3, qv, vld1q_f32(k3 + d));
+                }
+                float s0 = vaddvq_f32(d0);
+                float s1 = vaddvq_f32(d1);
+                float s2 = vaddvq_f32(d2);
+                float s3 = vaddvq_f32(d3);
+                scores[j + 0] = s0; if (s0 > blk_max) blk_max = s0;
+                scores[j + 1] = s1; if (s1 > blk_max) blk_max = s1;
+                scores[j + 2] = s2; if (s2 > blk_max) blk_max = s2;
+                scores[j + 3] = s3; if (s3 > blk_max) blk_max = s3;
+            }
+#endif
+            for (; j < cnt; ++j) {
+                const float* kj = k_h + static_cast<size_t>(jb + j) * kHeadDim;
+                float s = 0.0f;
+                for (int32_t d = 0; d < kHeadDim; ++d) s += qi[d] * kj[d];
+                scores[j] = s;
+                if (s > blk_max) blk_max = s;
+            }
+            float new_max = std::max(row_max, blk_max);
+            float corr = row_sum > 0.0f ? fast_expf(row_max - new_max) : 0.0f;
+            if (corr != 1.0f && row_sum > 0.0f) {
+                row_sum *= corr;
+#if defined(VIENEU_CODEC_NEON)
+                float32x4_t vc = vdupq_n_f32(corr);
+                for (int32_t d = 0; d < kHeadDim; d += 4) {
+                    vst1q_f32(acc + d, vmulq_f32(vld1q_f32(acc + d), vc));
+                }
+#else
+                for (int32_t d = 0; d < kHeadDim; ++d) acc[d] *= corr;
+#endif
+            }
+            row_max = new_max;
+            float blk_sum = 0.0f;
+            j = 0;
+#if defined(VIENEU_CODEC_NEON)
+            float32x4_t vnm = vdupq_n_f32(new_max);
+            for (; j + 4 <= cnt; j += 4) {
+                float32x4_t pv = fast_expq_f32(vsubq_f32(vld1q_f32(scores + j), vnm));
+                vst1q_f32(scores + j, pv);
+                blk_sum += vaddvq_f32(pv);
+            }
+#endif
+            for (; j < cnt; ++j) {
+                float p = fast_expf(scores[j] - new_max);
+                scores[j] = p;
+                blk_sum += p;
+            }
+            row_sum += blk_sum;
+#if defined(VIENEU_CODEC_NEON)
+            float32x4_t a0 = vld1q_f32(acc + 0), a1 = vld1q_f32(acc + 4);
+            float32x4_t a2 = vld1q_f32(acc + 8), a3 = vld1q_f32(acc + 12);
+            float32x4_t a4 = vld1q_f32(acc + 16), a5 = vld1q_f32(acc + 20);
+            float32x4_t a6 = vld1q_f32(acc + 24), a7 = vld1q_f32(acc + 28);
+            float32x4_t a8 = vld1q_f32(acc + 32), a9 = vld1q_f32(acc + 36);
+            float32x4_t a10 = vld1q_f32(acc + 40), a11 = vld1q_f32(acc + 44);
+            float32x4_t a12 = vld1q_f32(acc + 48), a13 = vld1q_f32(acc + 52);
+            float32x4_t a14 = vld1q_f32(acc + 56), a15 = vld1q_f32(acc + 60);
+            for (int32_t jj = 0; jj < cnt; ++jj) {
+                float32x4_t vp = vdupq_n_f32(scores[jj]);
+                const float* vj = v_h + static_cast<size_t>(jb + jj) * kHeadDim;
+                a0 = vfmaq_f32(a0, vld1q_f32(vj + 0), vp);
+                a1 = vfmaq_f32(a1, vld1q_f32(vj + 4), vp);
+                a2 = vfmaq_f32(a2, vld1q_f32(vj + 8), vp);
+                a3 = vfmaq_f32(a3, vld1q_f32(vj + 12), vp);
+                a4 = vfmaq_f32(a4, vld1q_f32(vj + 16), vp);
+                a5 = vfmaq_f32(a5, vld1q_f32(vj + 20), vp);
+                a6 = vfmaq_f32(a6, vld1q_f32(vj + 24), vp);
+                a7 = vfmaq_f32(a7, vld1q_f32(vj + 28), vp);
+                a8 = vfmaq_f32(a8, vld1q_f32(vj + 32), vp);
+                a9 = vfmaq_f32(a9, vld1q_f32(vj + 36), vp);
+                a10 = vfmaq_f32(a10, vld1q_f32(vj + 40), vp);
+                a11 = vfmaq_f32(a11, vld1q_f32(vj + 44), vp);
+                a12 = vfmaq_f32(a12, vld1q_f32(vj + 48), vp);
+                a13 = vfmaq_f32(a13, vld1q_f32(vj + 52), vp);
+                a14 = vfmaq_f32(a14, vld1q_f32(vj + 56), vp);
+                a15 = vfmaq_f32(a15, vld1q_f32(vj + 60), vp);
+            }
+            vst1q_f32(acc + 0, a0); vst1q_f32(acc + 4, a1);
+            vst1q_f32(acc + 8, a2); vst1q_f32(acc + 12, a3);
+            vst1q_f32(acc + 16, a4); vst1q_f32(acc + 20, a5);
+            vst1q_f32(acc + 24, a6); vst1q_f32(acc + 28, a7);
+            vst1q_f32(acc + 32, a8); vst1q_f32(acc + 36, a9);
+            vst1q_f32(acc + 40, a10); vst1q_f32(acc + 44, a11);
+            vst1q_f32(acc + 48, a12); vst1q_f32(acc + 52, a13);
+            vst1q_f32(acc + 56, a14); vst1q_f32(acc + 60, a15);
+#else
+            for (int32_t jj = 0; jj < cnt; ++jj) {
+                float p = scores[jj];
+                const float* vj = v_h + static_cast<size_t>(jb + jj) * kHeadDim;
+                for (int32_t d = 0; d < kHeadDim; ++d) acc[d] += p * vj[d];
+            }
+#endif
+        }
+        float inv_sum = row_sum > 0.0f ? (1.0f / row_sum) : 0.0f;
+        float* dst = out_base + static_cast<size_t>(i) * kModelDim + head_idx * kHeadDim;
+#if defined(VIENEU_CODEC_NEON)
+        float32x4_t vinv = vdupq_n_f32(inv_sum);
+        for (int32_t d = 0; d < kHeadDim; d += 4) {
+            vst1q_f32(dst + d, vmulq_f32(vld1q_f32(acc + d), vinv));
+        }
+#else
+        for (int32_t d = 0; d < kHeadDim; ++d) dst[d] = acc[d] * inv_sum;
+#endif
+    }
+}
+
+}
+
+void NativeCodecEngine::free_linear(LinearWeight& lw) {
+    std::free(lw.fp32); lw.fp32 = nullptr;
+    std::free(lw.i8); lw.i8 = nullptr;
+    std::free(lw.scales); lw.scales = nullptr;
+}
+
+NativeCodecEngine::~NativeCodecEngine() {
+    for (auto& st : stages_) {
+        free_linear(st.input_proj);
+        free_linear(st.output_proj);
+        for (auto& ly : st.layers) {
+            free_linear(ly.in_proj);
+            free_linear(ly.out_proj);
+            free_linear(ly.ffn0);
+            free_linear(ly.ffn2);
+        }
+    }
+}
+
+NativeCodecEngine::NativeCodecEngine(const std::string& onnx_path)
+    : has_sdot_(detect_sdot()), has_i8mm_(detect_i8mm()) {
+    std::ifstream ifs(onnx_path, std::ios::binary | std::ios::ate);
+    if (!ifs.is_open()) {
+        error_ = "open failed";
+        return;
+    }
+    std::streamsize sz = ifs.tellg();
+    if (sz <= 0) {
+        error_ = "empty file";
+        return;
+    }
+    std::vector<uint8_t> raw(static_cast<size_t>(sz));
+    ifs.seekg(0, std::ios::beg);
+    if (!ifs.read(reinterpret_cast<char*>(raw.data()), sz)) {
+        error_ = "read failed";
+        return;
+    }
+
+    std::unordered_map<std::string, ParsedTensor> tensors;
+    std::unordered_map<std::string, ParsedNode> nodes;
+    if (!parse_onnx_model(raw.data(), raw.size(), tensors, nodes)) {
+        error_ = "parse failed";
+        return;
+    }
+
+    auto get_fp32 = [&](const std::string& name, std::vector<float>& dst, size_t count) -> bool {
+        auto it = tensors.find(name);
+        if (it == tensors.end()) {
+            error_ = "missing tensor: " + name;
+            return false;
+        }
+        if (!extract_fp32(it->second, dst, count)) {
+            error_ = "bad fp32 tensor: " + name;
+            return false;
+        }
+        return true;
+    };
+
+    auto load_linear = [&](const std::string& node_substr, LinearWeight& lw, bool fuse_stereo_mono) -> bool {
+        const ParsedNode* found = nullptr;
+        for (const auto& kv : nodes) {
+            if ((kv.second.op_type == "MatMul" || kv.second.op_type == "MatMulInteger") &&
+                kv.first.find(node_substr) != std::string::npos) {
+                found = &kv.second;
+                break;
+            }
+        }
+        if (!found || found->inputs.size() < 2) {
+            error_ = "missing matmul node: " + node_substr;
+            return false;
+        }
+        const std::string& wname = found->inputs[1];
+        auto wit = tensors.find(wname);
+        if (wit == tensors.end() || wit->second.dims.size() != 2) {
+            error_ = "missing weight tensor: " + wname;
+            return false;
+        }
+        int32_t k_dim = static_cast<int32_t>(wit->second.dims[0]);
+        int32_t n_raw = static_cast<int32_t>(wit->second.dims[1]);
+        int32_t n_dim = fuse_stereo_mono ? (n_raw / 2) : n_raw;
+        std::vector<float> w_kn;
+        bool is_quant = (found->op_type == "MatMulInteger");
+        if (!is_quant) {
+            if (!extract_fp32(wit->second, w_kn, static_cast<size_t>(k_dim) * n_raw)) {
+                error_ = "bad fp32 matmul weight: " + wname;
+                return false;
+            }
+        } else {
+            const std::string suffix = "_quantized";
+            if (wname.size() <= suffix.size() || wname.compare(wname.size() - suffix.size(), suffix.size(), suffix) != 0) {
+                error_ = "unexpected quant weight name: " + wname;
+                return false;
+            }
+            std::string prefix = wname.substr(0, wname.size() - suffix.size());
+            std::vector<float> q_f, sc_f, zp_f;
+            if (!extract_int_as_fp32(wit->second, q_f, static_cast<size_t>(k_dim) * n_raw)) {
+                error_ = "bad int weight: " + wname;
+                return false;
+            }
+            if (!get_fp32(prefix + "_scale", sc_f, static_cast<size_t>(n_raw))) return false;
+            auto zpit = tensors.find(prefix + "_zero_point");
+            if (zpit == tensors.end() || !extract_int_as_fp32(zpit->second, zp_f, static_cast<size_t>(n_raw))) {
+                error_ = "bad zero_point: " + prefix;
+                return false;
+            }
+            w_kn.resize(static_cast<size_t>(k_dim) * n_raw);
+            for (int32_t k = 0; k < k_dim; ++k) {
+                for (int32_t n = 0; n < n_raw; ++n) {
+                    size_t idx = static_cast<size_t>(k) * n_raw + n;
+                    w_kn[idx] = (q_f[idx] - zp_f[n]) * sc_f[n];
+                }
+            }
+        }
+
+        std::vector<float> w_nk(static_cast<size_t>(n_dim) * k_dim);
+        if (fuse_stereo_mono) {
+            for (int32_t n = 0; n < n_dim; ++n) {
+                for (int32_t k = 0; k < k_dim; ++k) {
+                    float v0 = w_kn[static_cast<size_t>(k) * n_raw + (2 * n + 0)];
+                    float v1 = w_kn[static_cast<size_t>(k) * n_raw + (2 * n + 1)];
+                    w_nk[static_cast<size_t>(n) * k_dim + k] = 0.5f * (v0 + v1);
+                }
+            }
+        } else {
+            for (int32_t n = 0; n < n_dim; ++n) {
+                for (int32_t k = 0; k < k_dim; ++k) {
+                    w_nk[static_cast<size_t>(n) * k_dim + k] = w_kn[static_cast<size_t>(k) * n_raw + n];
+                }
+            }
+        }
+
+        lw.in_dim = k_dim;
+        lw.out_dim = n_dim;
+        lw.quantized = is_quant;
+        if (!is_quant) {
+            lw.fp32 = static_cast<float*>(alloc64(w_nk.size() * sizeof(float)));
+            if (!lw.fp32) { error_ = "oom"; return false; }
+            std::memcpy(lw.fp32, w_nk.data(), w_nk.size() * sizeof(float));
+        } else {
+            lw.scales = static_cast<float*>(alloc64(static_cast<size_t>(n_dim) * sizeof(float)));
+            if (!lw.scales) { error_ = "oom"; return false; }
+            std::vector<int8_t> q_nk(static_cast<size_t>(n_dim) * k_dim);
+            for (int32_t n = 0; n < n_dim; ++n) {
+                const float* row = w_nk.data() + static_cast<size_t>(n) * k_dim;
+                float amax = 0.0f;
+                for (int32_t k = 0; k < k_dim; ++k) {
+                    float v = std::fabs(row[k]);
+                    if (v > amax) amax = v;
+                }
+                float sc = amax > 0.0f ? (amax / 127.0f) : 1.0f;
+                float inv = amax > 0.0f ? (127.0f / amax) : 0.0f;
+                lw.scales[n] = sc;
+                int8_t* qrow = q_nk.data() + static_cast<size_t>(n) * k_dim;
+                for (int32_t k = 0; k < k_dim; ++k) {
+                    int32_t q = static_cast<int32_t>(std::lrintf(row[k] * inv));
+                    if (q > 127) q = 127;
+                    if (q < -127) q = -127;
+                    qrow[k] = static_cast<int8_t>(q);
+                }
+            }
+            lw.i8 = static_cast<int8_t*>(alloc64(q_nk.size()));
+            if (!lw.i8) { error_ = "oom"; return false; }
+            if (has_i8mm_ && (n_dim % 2 == 0) && (k_dim % 8 == 0) && (k_dim <= 1024)) {
+                lw.packed_i8mm = true;
+                int32_t n_tiles = n_dim / 2;
+                int32_t k_tiles = k_dim / 8;
+                size_t tile_stride = static_cast<size_t>(k_tiles) * 16;
+                for (int32_t nt = 0; nt < n_tiles; ++nt) {
+                    const int8_t* r0 = q_nk.data() + static_cast<size_t>(2 * nt + 0) * k_dim;
+                    const int8_t* r1 = q_nk.data() + static_cast<size_t>(2 * nt + 1) * k_dim;
+                    int8_t* dst = lw.i8 + static_cast<size_t>(nt) * tile_stride;
+                    for (int32_t kt = 0; kt < k_tiles; ++kt) {
+                        std::memcpy(dst + kt * 16 + 0, r0 + kt * 8, 8);
+                        std::memcpy(dst + kt * 16 + 8, r1 + kt * 8, 8);
+                    }
+                }
+            } else {
+                lw.packed_i8mm = false;
+                std::memcpy(lw.i8, q_nk.data(), q_nk.size());
+            }
+        }
+        return true;
+    };
+
+    quantizers_.resize(kNumQuantizers);
+    rvq_bias_sum_.assign(kRvqHidden, 0.0f);
+    for (int32_t q = 0; q < kNumQuantizers; ++q) {
+        std::string cb_name = "model.quantizer.quantizers." + std::to_string(q) + ".codebook.weight";
+        if (!get_fp32(cb_name, quantizers_[q].codebook, static_cast<size_t>(kCodebookSize) * kCodeDim)) return;
+        std::string conv_name = (q == 0) ? "/out_proj/Conv" : ("/out_proj_" + std::to_string(q) + "/Conv");
+        auto nit = nodes.find(conv_name);
+        if (nit == nodes.end() || nit->second.inputs.size() < 3) {
+            error_ = "missing conv: " + conv_name;
+            return;
+        }
+        if (!get_fp32(nit->second.inputs[1], quantizers_[q].out_proj, static_cast<size_t>(kRvqHidden) * kCodeDim)) return;
+        std::vector<float> bias;
+        if (!get_fp32(nit->second.inputs[2], bias, kRvqHidden)) return;
+        for (int32_t i = 0; i < kRvqHidden; ++i) rvq_bias_sum_[i] += bias[i];
+    }
+
+    auto out_conv_it = nodes.find("/output_proj/Conv");
+    if (out_conv_it == nodes.end() || out_conv_it->second.inputs.size() < 3) {
+        error_ = "missing /output_proj/Conv";
+        return;
+    }
+    if (!get_fp32(out_conv_it->second.inputs[1], rvq_out_w_, static_cast<size_t>(kRvqOut) * kRvqHidden)) return;
+    if (!get_fp32(out_conv_it->second.inputs[2], rvq_out_b_, kRvqOut)) return;
+
+    struct StageSpec {
+        const char* name;
+        int32_t up_factor;
+        int32_t num_layers;
+        int32_t local_window;
+        bool fuse_mono;
+    };
+    const StageSpec specs[4] = {
+        {"decoder.1", 4, 4, 499, false},
+        {"decoder.3", 2, 2, 799, false},
+        {"decoder.5", 2, 2, 1199, false},
+        {"decoder.7", 2, 4, 1599, true},
+    };
+    stages_.resize(4);
+    for (int32_t s = 0; s < 4; ++s) {
+        auto& st = stages_[s];
+        st.up_factor = specs[s].up_factor;
+        st.local_window = specs[s].local_window;
+        std::string sname = specs[s].name;
+        if (!load_linear("/" + sname + "/input_proj/", st.input_proj, false)) return;
+        if (!load_linear("/" + sname + "/output_proj/", st.output_proj, specs[s].fuse_mono)) return;
+        st.layers.resize(specs[s].num_layers);
+        for (int32_t l = 0; l < specs[s].num_layers; ++l) {
+            auto& ly = st.layers[l];
+            std::string tp = "model." + sname + ".transformer.layers." + std::to_string(l);
+            std::string np = "/" + sname + "/transformer/layers." + std::to_string(l);
+            if (!get_fp32(tp + ".norm1.weight", ly.norm1_w, kModelDim)) return;
+            if (!get_fp32(tp + ".norm1.bias", ly.norm1_b, kModelDim)) return;
+            if (!get_fp32(tp + ".norm2.weight", ly.norm2_w, kModelDim)) return;
+            if (!get_fp32(tp + ".norm2.bias", ly.norm2_b, kModelDim)) return;
+            if (!get_fp32(tp + ".layer_scale_1.scale", ly.scale1, kModelDim)) return;
+            if (!get_fp32(tp + ".layer_scale_2.scale", ly.scale2, kModelDim)) return;
+            if (!load_linear(np + "/self_attn/in_proj/", ly.in_proj, false)) return;
+            if (!load_linear(np + "/self_attn/out_proj/", ly.out_proj, false)) return;
+            if (!load_linear(np + "/ffn/ffn.0/", ly.ffn0, false)) return;
+            if (!load_linear(np + "/ffn/ffn.2/", ly.ffn2, false)) return;
+        }
+    }
+
+    valid_ = true;
+}
+
+bool NativeCodecEngine::decode(
+    const int32_t* codes,
+    int32_t num_frames,
+    int32_t codebooks,
+    float* out_mono,
+    int32_t out_capacity) {
+    if (!valid_ || !codes || !out_mono || num_frames <= 0 || codebooks < kNumQuantizers) {
+        return false;
+    }
+    const int32_t total_samples = num_frames * 3840;
+    if (out_capacity < total_samples) {
+        return false;
+    }
+
+    auto run_linear = [&](const float* in, const LinearWeight& lw, float* out, int32_t m_rows) {
+        if (!lw.quantized) {
+            if (m_rows < 32) {
+                gemm_fp32_slice(in, lw.fp32, out, 0, m_rows, lw.out_dim, lw.in_dim);
+                return;
+            }
+            MeridianThreadPool::shared().parallel_for_chunks(m_rows, 4, [&](int m0, int m1) {
+                gemm_fp32_slice(in, lw.fp32, out, m0, m1, lw.out_dim, lw.in_dim);
+            });
+            return;
+        }
+        buf_qi8_.resize(static_cast<size_t>(m_rows) * lw.in_dim);
+        buf_qscale_.resize(static_cast<size_t>(m_rows));
+        MeridianThreadPool::shared().parallel_for_chunks(m_rows, 4, [&](int m0, int m1) {
+            quantize_rows_sym_i8(in, buf_qi8_.data(), buf_qscale_.data(), m0, m1, lw.in_dim);
+#if defined(__aarch64__)
+            if (lw.packed_i8mm) {
+                gemm_i8_i8mm_slice(buf_qi8_.data(), buf_qscale_.data(), lw.i8, lw.scales, out, m0, m1, lw.out_dim, lw.in_dim);
+            } else if (has_sdot_) {
+                gemm_i8_sdot_slice(buf_qi8_.data(), buf_qscale_.data(), lw.i8, lw.scales, out, m0, m1, lw.out_dim, lw.in_dim);
+            } else {
+                gemm_i8_scalar_slice(buf_qi8_.data(), buf_qscale_.data(), lw.i8, lw.scales, out, m0, m1, lw.out_dim, lw.in_dim);
+            }
+#else
+            gemm_i8_scalar_slice(buf_qi8_.data(), buf_qscale_.data(), lw.i8, lw.scales, out, m0, m1, lw.out_dim, lw.in_dim);
+#endif
+        });
+    };
+
+    buf_a_.resize(static_cast<size_t>(num_frames) * kRvqHidden);
+    for (int32_t t = 0; t < num_frames; ++t) {
+        float* dst = buf_a_.data() + static_cast<size_t>(t) * kRvqHidden;
+        std::memcpy(dst, rvq_bias_sum_.data(), kRvqHidden * sizeof(float));
+        for (int32_t q = 0; q < kNumQuantizers; ++q) {
+            int32_t code = codes[static_cast<size_t>(t) * codebooks + q];
+            if (code < 0) code = 0;
+            if (code >= kCodebookSize) code = kCodebookSize - 1;
+            const float* emb = quantizers_[q].codebook.data() + static_cast<size_t>(code) * kCodeDim;
+            const float* w = quantizers_[q].out_proj.data();
+            for (int32_t o = 0; o < kRvqHidden; ++o) {
+                const float* wo = w + static_cast<size_t>(o) * kCodeDim;
+                float s = emb[0] * wo[0] + emb[1] * wo[1] + emb[2] * wo[2] + emb[3] * wo[3]
+                        + emb[4] * wo[4] + emb[5] * wo[5] + emb[6] * wo[6] + emb[7] * wo[7];
+                dst[o] += s;
+            }
+        }
+    }
+
+    buf_b_.resize(static_cast<size_t>(num_frames) * kRvqOut);
+    gemm_fp32_slice(buf_a_.data(), rvq_out_w_.data(), buf_b_.data(), 0, num_frames, kRvqOut, kRvqHidden);
+    for (int32_t t = 0; t < num_frames; ++t) {
+        float* dst = buf_b_.data() + static_cast<size_t>(t) * kRvqOut;
+        for (int32_t c = 0; c < kRvqOut; ++c) dst[c] += rvq_out_b_[c];
+    }
+
+    int32_t cur_t = num_frames;
+    int32_t cur_c = kRvqOut;
+
+    for (int32_t s = 0; s < 4; ++s) {
+        const auto& st = stages_[s];
+        int32_t next_t = cur_t * st.up_factor;
+        int32_t next_c = cur_c / st.up_factor;
+        buf_a_.resize(static_cast<size_t>(next_t) * next_c);
+        unfold_tc(buf_b_.data(), buf_a_.data(), cur_t, cur_c, st.up_factor);
+        cur_t = next_t;
+
+        buf_b_.resize(static_cast<size_t>(cur_t) * kModelDim);
+        run_linear(buf_a_.data(), st.input_proj, buf_b_.data(), cur_t);
+
+        build_rope_tables(cur_t, buf_rope_cos_, buf_rope_sin_);
+        buf_norm_.resize(static_cast<size_t>(cur_t) * kModelDim);
+        buf_qkv_.resize(static_cast<size_t>(cur_t) * (3 * kModelDim));
+        buf_q_.resize(static_cast<size_t>(kNumHeads) * cur_t * kHeadDim);
+        buf_k_.resize(static_cast<size_t>(kNumHeads) * cur_t * kHeadDim);
+        buf_v_.resize(static_cast<size_t>(kNumHeads) * cur_t * kHeadDim);
+        buf_attn_.resize(static_cast<size_t>(cur_t) * kModelDim);
+        buf_ffn_.resize(static_cast<size_t>(cur_t) * kFfnDim);
+
+        for (const auto& ly : st.layers) {
+            layer_norm_rows(buf_b_.data(), ly.norm1_w.data(), ly.norm1_b.data(), buf_norm_.data(), cur_t, kModelDim);
+            run_linear(buf_norm_.data(), ly.in_proj, buf_qkv_.data(), cur_t);
+
+            constexpr int32_t kHalf = kHeadDim / 2;
+            auto prep_qkv = [&](int32_t h) {
+                float* qh = buf_q_.data() + static_cast<size_t>(h) * cur_t * kHeadDim;
+                float* kh = buf_k_.data() + static_cast<size_t>(h) * cur_t * kHeadDim;
+                float* vh = buf_v_.data() + static_cast<size_t>(h) * cur_t * kHeadDim;
+                for (int32_t i = 0; i < cur_t; ++i) {
+                    const float* src = buf_qkv_.data() + static_cast<size_t>(i) * (3 * kModelDim);
+                    const float* qs = src + h * kHeadDim;
+                    const float* ks = src + kModelDim + h * kHeadDim;
+                    const float* vs = src + 2 * kModelDim + h * kHeadDim;
+                    const float* cp = buf_rope_cos_.data() + static_cast<size_t>(i) * kHalf;
+                    const float* sp = buf_rope_sin_.data() + static_cast<size_t>(i) * kHalf;
+                    float* qd = qh + static_cast<size_t>(i) * kHeadDim;
+                    float* kd = kh + static_cast<size_t>(i) * kHeadDim;
+                    float* vd = vh + static_cast<size_t>(i) * kHeadDim;
+                    for (int32_t k = 0; k < kHalf; ++k) {
+                        float c = cp[k];
+                        float sv = sp[k];
+                        float q0 = qs[2 * k], q1 = qs[2 * k + 1];
+                        qd[2 * k] = (q0 * c - q1 * sv) * kAttnScale;
+                        qd[2 * k + 1] = (q0 * sv + q1 * c) * kAttnScale;
+                        float k0 = ks[2 * k], k1 = ks[2 * k + 1];
+                        kd[2 * k] = k0 * c - k1 * sv;
+                        kd[2 * k + 1] = k0 * sv + k1 * c;
+                    }
+                    std::memcpy(vd, vs, kHeadDim * sizeof(float));
+                }
+                flash_attn_head(qh, kh, vh, buf_attn_.data(), h, cur_t, st.local_window);
+            };
+            MeridianThreadPool::shared().parallel_for_chunks(kNumHeads, 1, [&](int h0, int h1) {
+                for (int h = h0; h < h1; ++h) prep_qkv(h);
+            });
+
+            run_linear(buf_attn_.data(), ly.out_proj, buf_norm_.data(), cur_t);
+            residual_scale_add(buf_b_.data(), buf_norm_.data(), ly.scale1.data(), cur_t, kModelDim);
+
+            layer_norm_rows(buf_b_.data(), ly.norm2_w.data(), ly.norm2_b.data(), buf_norm_.data(), cur_t, kModelDim);
+            run_linear(buf_norm_.data(), ly.ffn0, buf_ffn_.data(), cur_t);
+            gelu_inplace(buf_ffn_.data(), cur_t * kFfnDim);
+            run_linear(buf_ffn_.data(), ly.ffn2, buf_norm_.data(), cur_t);
+            residual_scale_add(buf_b_.data(), buf_norm_.data(), ly.scale2.data(), cur_t, kModelDim);
+        }
+
+        cur_c = st.output_proj.out_dim;
+        buf_a_.resize(static_cast<size_t>(cur_t) * cur_c);
+        run_linear(buf_b_.data(), st.output_proj, buf_a_.data(), cur_t);
+        buf_b_.swap(buf_a_);
+    }
+
+    std::memcpy(out_mono, buf_b_.data(), static_cast<size_t>(total_samples) * sizeof(float));
+    return true;
+}
+
+}

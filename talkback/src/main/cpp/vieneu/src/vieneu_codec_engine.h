@@ -1,0 +1,96 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace meridian_vieneu {
+
+class NativeCodecEngine {
+public:
+    explicit NativeCodecEngine(const std::string& onnx_path);
+    ~NativeCodecEngine();
+
+    NativeCodecEngine(const NativeCodecEngine&) = delete;
+    NativeCodecEngine& operator=(const NativeCodecEngine&) = delete;
+
+    bool valid() const { return valid_; }
+    bool has_sdot() const { return has_sdot_; }
+    bool has_i8mm() const { return has_i8mm_; }
+    const std::string& error() const { return error_; }
+    int32_t samples_per_frame() const { return 3840; }
+
+    bool decode(
+        const int32_t* codes,
+        int32_t num_frames,
+        int32_t codebooks,
+        float* out_mono,
+        int32_t out_capacity);
+
+private:
+    struct LinearWeight {
+        int32_t in_dim = 0;
+        int32_t out_dim = 0;
+        bool quantized = false;
+        bool packed_i8mm = false;
+        float* fp32 = nullptr;
+        int8_t* i8 = nullptr;
+        float* scales = nullptr;
+    };
+
+    struct LayerWeights {
+        std::vector<float> norm1_w;
+        std::vector<float> norm1_b;
+        std::vector<float> norm2_w;
+        std::vector<float> norm2_b;
+        std::vector<float> scale1;
+        std::vector<float> scale2;
+        LinearWeight in_proj;
+        LinearWeight out_proj;
+        LinearWeight ffn0;
+        LinearWeight ffn2;
+    };
+
+    struct StageWeights {
+        int32_t up_factor = 1;
+        int32_t local_window = 0;
+        LinearWeight input_proj;
+        LinearWeight output_proj;
+        std::vector<LayerWeights> layers;
+    };
+
+    struct QuantizerWeights {
+        std::vector<float> codebook;
+        std::vector<float> out_proj;
+    };
+
+    void free_linear(LinearWeight& lw);
+
+    bool valid_ = false;
+    bool has_sdot_ = false;
+    bool has_i8mm_ = false;
+    std::string error_;
+
+    std::vector<QuantizerWeights> quantizers_;
+    std::vector<float> rvq_bias_sum_;
+    std::vector<float> rvq_out_w_;
+    std::vector<float> rvq_out_b_;
+    std::vector<StageWeights> stages_;
+
+    std::vector<float> buf_a_;
+    std::vector<float> buf_b_;
+    std::vector<float> buf_norm_;
+    std::vector<float> buf_qkv_;
+    std::vector<float> buf_q_;
+    std::vector<float> buf_k_;
+    std::vector<float> buf_v_;
+    std::vector<float> buf_attn_;
+    std::vector<float> buf_ffn_;
+    std::vector<float> buf_rope_cos_;
+    std::vector<float> buf_rope_sin_;
+    std::vector<int8_t> buf_qi8_;
+    std::vector<float> buf_qscale_;
+};
+
+}
