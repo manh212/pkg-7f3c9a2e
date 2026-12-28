@@ -258,6 +258,10 @@ object AiTtsEngine : InternalAiTts.Provider {
     }
   }
 
+  private fun isFastTier(app: Context, model: LocalTtsModel): Boolean =
+    (model.id == TurboLocalTtsBridge.MODEL_MEDIUM_ID && InternalAiTts.isMediumFastEnabled(app)) ||
+      (model.id == TurboLocalTtsBridge.MODEL_LOW_ID && InternalAiTts.isLowFastEnabled(app))
+
   private fun readerPieces(
     synth: AiTtsSynthesizer,
     session: ReaderAudioCache.Session?,
@@ -270,10 +274,7 @@ object AiTtsEngine : InternalAiTts.Provider {
       return it
     }
     val normalized = synth.prepareText(text, model, trace)
-    val tierFast = (model.id == TurboLocalTtsBridge.MODEL_MEDIUM_ID &&
-      appContext?.let { InternalAiTts.isMediumFastEnabled(it) } == true) ||
-      (model.id == TurboLocalTtsBridge.MODEL_LOW_ID &&
-      appContext?.let { InternalAiTts.isLowFastEnabled(it) } == true)
+    val tierFast = appContext?.let { isFastTier(it, model) } == true
     val pieces = if (tierFast) {
       TurboLocalTtsBridge.splitSpeechForScreenReader(normalized)
     } else {
@@ -633,10 +634,7 @@ object AiTtsEngine : InternalAiTts.Provider {
         val pieces = plan ?: readerPieces(synth, session, text, model, trace)
         prefix?.run()
         val tempo = prefix?.get() ?: VoiceTempo(clampedRate, clampedPitch)
-        val tierFast = (model.id == TurboLocalTtsBridge.MODEL_MEDIUM_ID &&
-          InternalAiTts.isMediumFastEnabled(app)) ||
-          (model.id == TurboLocalTtsBridge.MODEL_LOW_ID &&
-          InternalAiTts.isLowFastEnabled(app))
+        val tierFast = isFastTier(app, model)
         val buffered = ArrayList<ShortArray>(3)
         var startAfter = 1
         trace?.mark("split", "chunks=${pieces.size} navigation=$navigation cacheEnabled=${session != null}")
