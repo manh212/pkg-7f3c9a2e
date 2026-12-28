@@ -74,13 +74,14 @@ class CommandCatalogCoverageTest {
   }
 
   @Test
-  fun bothCatalogsExposeExactlyTheSameThreeAssistantCommandsOnce() {
+  fun bothCatalogsExposeExactlyTheSameFourAssistantCommandsOnce() {
     val categories = Commands.categoriesWithoutApps(context)
     val commands = categories.single { it.titleRes == R.string.title_pref_group_assistants }.commands
     val labels = listOf(
       "Mở cài đặt trợ lý",
       "Bắt đầu trợ lý trực tuyến",
       "Bắt đầu trợ lý ngoại tuyến",
+      "Nhập lệnh trợ lý ngoại tuyến",
     )
     assertEquals(labels, commands.map { it.label })
     val gestures = GestureListPreference.getAssignableGestureActions(context)
@@ -93,8 +94,9 @@ class CommandCatalogCoverageTest {
     val legacyCameraAction = ExtendedCommandActions.liveRecognitionModeAction(RecognitionMode.CAMERA_ASSISTANT)
     assertFalse(gestures.containsKey(legacyCameraAction))
     assertFalse(all.any { it.value == legacyCameraAction })
-    assertFalse(gestures.containsKey(context.getString(R.string.shortcut_value_task_assistant)))
-    assertFalse(all.any { it.value == context.getString(R.string.shortcut_value_task_assistant) })
+    val taskAssistant = context.getString(R.string.shortcut_value_task_assistant)
+    assertTrue(gestures.containsKey(taskAssistant))
+    assertTrue(all.any { it.value == taskAssistant })
   }
 
   @Test
