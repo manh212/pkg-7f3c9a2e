@@ -70,6 +70,7 @@ object ExtendedCommandActions {
     ACTION_OPEN_ASSISTANTS to R.string.assistant_open,
     ACTION_SCREEN_ASSISTANT to R.string.assistant_start_online,
     context.getString(R.string.shortcut_value_voice_commands) to R.string.assistant_start_offline,
+    context.getString(R.string.shortcut_value_task_assistant) to R.string.assistant_offline_text_input,
   )
 
   @JvmStatic
