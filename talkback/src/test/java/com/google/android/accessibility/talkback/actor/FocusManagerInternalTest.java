@@ -282,6 +282,10 @@ public class FocusManagerInternalTest {
     AccessibilityEvent transientRoot = webEvent(root, start);
     assertNull(history.matchFocusActionRecordFromEvent(transientRoot));
     assertTrue(history.reader.isUnconfirmedWebRootEvent(transientRoot, root));
+    assertEquals(start, history.reader.pendingWebMoveTime(7, start + 16));
+    assertEquals(-1L, history.reader.pendingWebMoveTime(8, start + 16));
+    assertEquals(-1L, history.reader.pendingWebMoveTime(7, start - 1));
+    assertEquals(-1L, history.reader.pendingWebMoveTime(7, start + 500));
     assertTrue(history.hasRecentPendingWebMove(7, start));
     AccessibilityNodeInfoCompat actualHeading = node();
     actualHeading.setHeading(true);

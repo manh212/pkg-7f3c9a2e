@@ -863,7 +863,8 @@ public class AccessibilityFocusInterpreter
         touchMonitor.isUserTouchingScreen(),
         touchMonitor.getPreviousTouchStartTime(),
         touchMonitor.getPreviousTouchEndTime(),
-        focusTimeForUserScroll());
+        Math.max(focusTimeForUserScroll(), actorState.getFocusHistory().pendingWebMoveTime(
+            interpretation.event().getWindowId(), interpretation.event().getEventTime())));
   }
 
   /**

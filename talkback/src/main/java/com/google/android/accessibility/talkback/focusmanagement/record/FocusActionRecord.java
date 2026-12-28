@@ -275,7 +275,7 @@ public class FocusActionRecord {
   private static boolean belongsToDocument(AccessibilityNodeInfoCompat node,
       AccessibilityNodeInfoCompat document, long deadline) {
     for (int depth = 0; depth < 48 && node != null; depth++) {
-      if (isChromiumDocument(node)) return sameWebNode(document, node);
+      if (isChromiumDocument(node) && sameWebNode(document, node)) return true;
       if (android.os.SystemClock.uptimeMillis() >= deadline) return false;
       node = node.getParent();
     }
@@ -300,10 +300,9 @@ public class FocusActionRecord {
     List<AccessibilityNodeInfoCompat> path = getReadyAncestorNodes();
     AccessibilityNodeInfoCompat savedDocument = null;
     for (AccessibilityNodeInfoCompat ancestor : path) {
-      if (isChromiumDocument(ancestor)) {
-        savedDocument = ancestor;
-        break;
-      }
+      if (!isChromiumDocument(ancestor)) continue;
+      savedDocument = ancestor;
+      if (documentRoot == null || sameWebNode(ancestor, documentRoot)) break;
     }
     if (documentRoot == null) {
       if (savedDocument == null) return null;
@@ -314,7 +313,8 @@ public class FocusActionRecord {
     AccessibilityNodeInfoCompat live = AccessibilityNodeInfoCompat.obtain(focusedNode);
     if (live.refresh() && sameWebNode(focusedNode, live)
         && WebInterfaceUtils.supportsWebActions(live) && !WebInterfaceUtils.isWebDocumentRoot(live)
-        && belongsToDocument(live, documentRoot, deadline)) return live;
+        && ((savedDocument != null && savedDocument.getUniqueId() != null && uniqueId != null)
+            || belongsToDocument(live, documentRoot, deadline))) return live;
     if (savedDocument == null || path.size() < 2 || !path.get(0).equals(focusedNode)
         || android.os.SystemClock.uptimeMillis() >= deadline) return null;
     AccessibilityNodeInfoCompat parent = AccessibilityNodeInfoCompat.obtain(path.get(1));
@@ -323,7 +323,7 @@ public class FocusActionRecord {
     return findWebReplacement(parent, deadline);
   }
 
-  @androidx.annotation.VisibleForTesting
+  @VisibleForTesting
   public @Nullable AccessibilityNodeInfoCompat findWebReplacement(
       AccessibilityNodeInfoCompat parent, long deadline) {
     int count = parent.getChildCount();

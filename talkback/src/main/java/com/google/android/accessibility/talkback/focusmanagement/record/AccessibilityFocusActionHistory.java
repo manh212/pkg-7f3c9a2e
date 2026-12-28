@@ -112,6 +112,18 @@ public final class AccessibilityFocusActionHistory {
       return AccessibilityFocusActionHistory.this.webReadingPosition(window, now);
     }
 
+    public long pendingWebMoveTime(int window, long eventTime) {
+      Iterator<WebMove> moves = pendingWebMoves.descendingIterator();
+      while (moves.hasNext()) {
+        WebMove move = moves.next();
+        long elapsed = eventTime - move.time();
+        if (move.window() == window && elapsed >= 0 && elapsed < WEB_TIMEOUT_TOLERANCE_MS) {
+          return move.time();
+        }
+      }
+      return -1;
+    }
+
     public void onManualWebScroll(int window, long time) {
       discardWebPosition(window, time);
     }
@@ -799,13 +811,7 @@ public final class AccessibilityFocusActionHistory {
   }
 
   public boolean hasRecentPendingWebMove(int windowId, long now) {
-    for (WebMove move : pendingWebMoves) {
-      long elapsed = now - move.time();
-      if (move.window() == windowId && elapsed >= 0 && elapsed < WEB_TIMEOUT_TOLERANCE_MS) {
-        return true;
-      }
-    }
-    return false;
+    return reader.pendingWebMoveTime(windowId, now) >= 0;
   }
 
   /**

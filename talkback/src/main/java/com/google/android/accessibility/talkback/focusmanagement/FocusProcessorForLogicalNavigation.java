@@ -1440,7 +1440,7 @@ public class FocusProcessorForLogicalNavigation {
     if ((pivot == null || WebInterfaceUtils.isWebDocumentRoot(pivot))
         && canRecoverWebPivot(navigationAction)
         && actorState != null && actorState.getFocusHistory() != null) {
-      ScreenState stable = screenState.getStableScreenState();
+      ScreenState stable = screenState == null ? null : screenState.getStableScreenState();
       AccessibilityWindowInfo window = stable == null ? null : stable.getActiveWindow();
       if (window != null && (pivot == null || window.getId() == pivot.getWindowId())) {
         FocusActionRecord last = actorState.getFocusHistory().webReadingPosition(
