@@ -167,15 +167,25 @@ internal class VieNeuTurboRuntime(
                     textEmbeddingBytes, audioEmbeddingBytes, textVocabulary, audioVocabulary, codebooks, hidden,
                 )
                 val cachedAcFile = File(directory, "vieneu_acoustic_cached.onnx")
+                val siblingAcFile = if (cachedAcFile.isFile) null else sequenceOf(
+                    directory.parentFile,
+                    directory.parentFile?.parentFile,
+                ).filterNotNull().flatMap { root ->
+                    root.walkTopDown().maxDepth(3).filter { it.isFile && it.name == "vieneu_acoustic_cached.onnx" }
+                }.firstOrNull()
                 val frameAcFile = File(directory, "vieneu_frame.onnx")
-                val acFile = if (cachedAcFile.isFile) cachedAcFile else frameAcFile
+                val acFile = when {
+                    cachedAcFile.isFile -> cachedAcFile
+                    siblingAcFile != null -> siblingAcFile
+                    else -> frameAcFile
+                }
                 if (acFile.isFile) {
                     acousticEngineHandle = VieNeuNativeOps.createAcousticEngine(acFile.absolutePath)
                 }
                 val prefillFile = File(directory, "vieneu_prefill.onnx")
                 val decFile = File(directory, "vieneu_decode_step.onnx")
                 val sharedFile = File(directory, "vieneu_backbone_shared.data")
-                if (!shareBackboneSession && sharedFile.isFile) {
+                if (sharedFile.isFile) {
                     if (prefillFile.isFile) {
                         backboneEngineHandle = VieNeuNativeOps.createBackboneEngine(
                             prefillFile.absolutePath, sharedFile.absolutePath,
