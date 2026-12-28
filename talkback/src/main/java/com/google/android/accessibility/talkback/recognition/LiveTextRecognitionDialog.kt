@@ -354,7 +354,7 @@ internal class LiveTextRecognitionDialog(
   private fun selectedGroup(): OfflineModels.Group =
     if (useVietOcr) OfflineModels.Group.CAMERA_VIETOCR else OfflineModels.Group.CAMERA_OCR
 
-  private fun ensureModelReady(startAfter: Boolean): Boolean {
+  private fun ensureModelReady(startAfter: Boolean, allowOpenCvPrompt: Boolean = true): Boolean {
     if (!useVietOcr) {
       val installed = com.google.android.accessibility.talkback.appstore.FeaturePlugins.isOfflineOcrInstalled(activity)
       if (!installed || com.google.android.accessibility.talkback.appstore.FeaturePlugins.loadOcr(activity) == null) {
@@ -365,7 +365,7 @@ internal class LiveTextRecognitionDialog(
           forceReplace = installed,
         ) {
           if (!dismissed && !activity.isFinishing && !activity.isDestroyed && startAfter) {
-            toggleLiveReading()
+            toggleLiveReading(allowOpenCvPrompt)
           }
         }
         if (!startAfter) liveRunning = false
@@ -373,7 +373,14 @@ internal class LiveTextRecognitionDialog(
         return false
       }
     }
-    if (!com.google.android.accessibility.talkback.licensing.ServerAssetVault.ensureOpenCvLoaded(activity)) {
+    if (allowOpenCvPrompt
+      && !com.google.android.accessibility.talkback.licensing.ServerAssetVault.ensureOpenCvLoaded(activity)
+      && !com.google.android.accessibility.talkback.licensing.ServerAssetVault.isCached(
+        activity,
+        "native_libs",
+        "libopencv_java4.so",
+      )
+    ) {
       com.google.android.accessibility.talkback.licensing.OnDemandAssetPrompt.confirmAndDownload(
         activity,
         "OCR và căn lề tài liệu",
@@ -384,7 +391,7 @@ internal class LiveTextRecognitionDialog(
       ) {
         if (!dismissed && !activity.isFinishing && !activity.isDestroyed) {
           com.google.android.accessibility.talkback.licensing.ServerAssetVault.ensureOpenCvLoaded(activity)
-          if (startAfter && !liveRunning) toggleLiveReading()
+          if (startAfter && !liveRunning) toggleLiveReading(allowOpenCvPrompt = false)
         }
       }
       if (!startAfter) liveRunning = false
@@ -405,7 +412,7 @@ internal class LiveTextRecognitionDialog(
     return false
   }
 
-  private fun toggleLiveReading() {
+  private fun toggleLiveReading(allowOpenCvPrompt: Boolean = true) {
     if (dismissed || !MeridianReaderGate.check(activity)) return
     if (liveRunning) {
       liveRunning = false
@@ -416,7 +423,7 @@ internal class LiveTextRecognitionDialog(
       speak(activity.getString(R.string.live_recognition_text_stop_live), true)
       return
     }
-    if (!ensureModelReady(startAfter = true)) {
+    if (!ensureModelReady(startAfter = true, allowOpenCvPrompt = allowOpenCvPrompt)) {
       liveRunning = true
       updateButtons()
       return
