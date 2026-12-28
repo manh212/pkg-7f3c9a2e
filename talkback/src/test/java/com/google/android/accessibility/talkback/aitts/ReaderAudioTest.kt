@@ -396,7 +396,7 @@ class ReaderAudioTest {
 
   @Test
   fun overlapAddCodecWindowPlannerPreservesExactSamplesAcrossWindows() {
-    val totalFrames = 53
+    val totalFrames = 115
     val perFrame = CodecWindowPlanner.SAMPLES_PER_FRAME
     val full = FloatArray(totalFrames * perFrame) { (it % 4096 - 2048) / 4096f }
     val calls = mutableListOf<Pair<Int, Int>>()

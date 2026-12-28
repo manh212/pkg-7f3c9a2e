@@ -268,9 +268,11 @@ object AiTtsEngine : InternalAiTts.Provider {
       return it
     }
     val normalized = synth.prepareText(text, model, trace)
-    val mediumFast = model.id == TurboLocalTtsBridge.MODEL_MEDIUM_ID &&
-      appContext?.let { InternalAiTts.isMediumFastEnabled(it) } == true
-    val pieces = if (mediumFast) {
+    val tierFast = (model.id == TurboLocalTtsBridge.MODEL_MEDIUM_ID &&
+      appContext?.let { InternalAiTts.isMediumFastEnabled(it) } == true) ||
+      (model.id == TurboLocalTtsBridge.MODEL_LOW_ID &&
+      appContext?.let { InternalAiTts.isLowFastEnabled(it) } == true)
+    val pieces = if (tierFast) {
       TurboLocalTtsBridge.splitSpeechForScreenReader(normalized)
     } else {
       TurboLocalTtsBridge.splitSpeech(normalized, READER_CHARS)
@@ -699,9 +701,11 @@ object AiTtsEngine : InternalAiTts.Provider {
           if (cached == null) buffering.observe(modelKey, SystemClock.elapsedRealtime() - started, clip.pcm.size)
           val sent = window?.sent ?: 0
           if (i == 0) {
-            val mediumFast = model.id == TurboLocalTtsBridge.MODEL_MEDIUM_ID &&
-              InternalAiTts.isMediumFastEnabled(app)
-            startAfter = if (sent > 0 || cached != null || mediumFast) 1 else buffering.startup(modelKey, clampedRate)
+            val tierFast = (model.id == TurboLocalTtsBridge.MODEL_MEDIUM_ID &&
+              InternalAiTts.isMediumFastEnabled(app)) ||
+              (model.id == TurboLocalTtsBridge.MODEL_LOW_ID &&
+              InternalAiTts.isLowFastEnabled(app))
+            startAfter = if (sent > 0 || cached != null || tierFast) 1 else buffering.startup(modelKey, clampedRate)
             trace?.mark("buffer", "startup=$startAfter capacity=$capacity streamed=$sent")
           }
           val padding = if (i == 0) 0 else {

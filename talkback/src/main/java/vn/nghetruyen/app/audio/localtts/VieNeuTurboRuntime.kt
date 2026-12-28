@@ -162,25 +162,36 @@ internal class VieNeuTurboRuntime(
             codec = session("codec/moss_audio_tokenizer_decode_full.onnx")
             decodeTokenTensor = floats(decodeTokenBuffer, 1, 1, hidden.toLong()).also { weights += it }
             decodePosTensor = OnnxTensor.createTensor(environment, decodePosBuffer, longArrayOf(1, 1)).also { weights += it }
-            if (!usesFrameGraph) {
-                projectionInput = floats(projectionBuffer, hidden.toLong()).also { weights += it }
-                acousticStartTensor = floats(acousticStartBuffer, 1, 2, hidden.toLong()).also { weights += it }
-                acousticTokenTensor = floats(acousticTokenBuffer, 1, 1, hidden.toLong()).also { weights += it }
-                if (VieNeuNativeOps.isLoaded) {
-                    headBankHandle = VieNeuNativeOps.createHeadBank(
-                        textEmbeddingBytes, audioEmbeddingBytes, textVocabulary, audioVocabulary, codebooks, hidden,
-                    )
-                    acousticEngineHandle = VieNeuNativeOps.createAcousticEngine(
-                        File(directory, "vieneu_acoustic_cached.onnx").absolutePath,
-                    )
-                    val decFile = File(directory, "vieneu_decode_step.onnx")
-                    val sharedFile = File(directory, "vieneu_backbone_shared.data")
-                    if (!shareBackboneSession && decFile.isFile && sharedFile.isFile) {
+            if (VieNeuNativeOps.isLoaded) {
+                headBankHandle = VieNeuNativeOps.createHeadBank(
+                    textEmbeddingBytes, audioEmbeddingBytes, textVocabulary, audioVocabulary, codebooks, hidden,
+                )
+                val cachedAcFile = File(directory, "vieneu_acoustic_cached.onnx")
+                val frameAcFile = File(directory, "vieneu_frame.onnx")
+                val acFile = if (cachedAcFile.isFile) cachedAcFile else frameAcFile
+                if (acFile.isFile) {
+                    acousticEngineHandle = VieNeuNativeOps.createAcousticEngine(acFile.absolutePath)
+                }
+                val prefillFile = File(directory, "vieneu_prefill.onnx")
+                val decFile = File(directory, "vieneu_decode_step.onnx")
+                val sharedFile = File(directory, "vieneu_backbone_shared.data")
+                if (!shareBackboneSession && sharedFile.isFile) {
+                    if (prefillFile.isFile) {
+                        backboneEngineHandle = VieNeuNativeOps.createBackboneEngine(
+                            prefillFile.absolutePath, sharedFile.absolutePath,
+                        )
+                    }
+                    if (backboneEngineHandle == 0L && decFile.isFile) {
                         backboneEngineHandle = VieNeuNativeOps.createBackboneEngine(
                             decFile.absolutePath, sharedFile.absolutePath,
                         )
                     }
                 }
+            }
+            if (!usesFrameGraph) {
+                projectionInput = floats(projectionBuffer, hidden.toLong()).also { weights += it }
+                acousticStartTensor = floats(acousticStartBuffer, 1, 2, hidden.toLong()).also { weights += it }
+                acousticTokenTensor = floats(acousticTokenBuffer, 1, 1, hidden.toLong()).also { weights += it }
                 acousticPositions = List(codebooks) { channel ->
                     (if (channel == 0) longs(longArrayOf(0, 1), 1, 2)
                         else longs(longArrayOf((channel + 1).toLong()), 1, 1)).also { weights += it }
@@ -491,7 +502,7 @@ internal class VieNeuTurboRuntime(
             var state: OrtSession.Result? = null
             try {
                 checkCurrent()
-                val nativeBackboneActive = useWindowedCodec && !usesFrameGraph && backboneEngineHandle != 0L &&
+                val nativeBackboneActive = useWindowedCodec && backboneEngineHandle != 0L &&
                     promptLength + limit <= 512 &&
                     measure("native_prefill") {
                         VieNeuNativeOps.backbonePrefill(backboneEngineHandle, prompt, promptLength, hiddenScratch)
@@ -504,7 +515,7 @@ internal class VieNeuTurboRuntime(
                 }
                 val frames = mutableListOf<IntArray>()
                 var ended = false
-                val useNativeAcoustic = useWindowedCodec && !usesFrameGraph && acousticEngineHandle != 0L && headBankHandle != 0L
+                val useNativeAcoustic = useWindowedCodec && acousticEngineHandle != 0L && headBankHandle != 0L
                 val histories = if (useNativeAcoustic) emptyArray() else Array(codebooks) { IntArray(audioVocabulary) }
                 val queues = if (useNativeAcoustic) emptyArray() else Array(codebooks) { ArrayDeque<Int>() }
                 val historiesFlat = if (useNativeAcoustic) IntArray(codebooks * audioVocabulary) else IntArray(0)
@@ -530,7 +541,7 @@ internal class VieNeuTurboRuntime(
                                 textEmbeddingBytes,
                                 speechEnd,
                                 audioVocabulary,
-                                codebooks,
+                                generatedCodebooks,
                                 draws,
                                 historiesFlat,
                                 ringBufFlat,
@@ -539,7 +550,10 @@ internal class VieNeuTurboRuntime(
                                 frameCodes,
                             )
                         }
-                        if (endedFlag != null) frameCodes to endedFlag
+                        if (endedFlag != null) {
+                            for (ch in generatedCodebooks until codebooks) frameCodes[ch] = audioPad
+                            frameCodes to endedFlag
+                        }
                         else frame(globalHidden, Array(codebooks) { IntArray(audioVocabulary) }, Array(codebooks) { ArrayDeque<Int>() }, samplingRandom)
                     } else {
                         frame(globalHidden, histories, queues, samplingRandom)
@@ -548,7 +562,7 @@ internal class VieNeuTurboRuntime(
                     checkCurrent()
                     frames += codes
                     if (finished) { ended = true; break }
-                    val window = if (nativeBackboneActive && useNativeAcoustic) null else stream
+                    val window = if (nativeBackboneActive) null else stream
                     if (window != null && window.due(frames.size)) {
                         val sliceStart = if (!useWindowedCodec || window.sent == 0) 0 else maxOf(0, window.sent / 3840 - FrameWindow.CONTEXT_FRAMES)
                         val partial = try {
@@ -619,7 +633,7 @@ internal class VieNeuTurboRuntime(
         metrics?.value("frameLimit", limit)
         metrics?.value("stopReason", if (selected.ended) "EOS" else "FRAME_LIMIT")
         metrics?.value("qualityCheck", "off")
-        metrics?.value("mediumMode", if (useWindowedCodec) "phase0" else "legacy")
+        metrics?.value(if (usesFrameGraph) "lowMode" else "mediumMode", if (useWindowedCodec) "phase0" else "legacy")
         metrics?.value("nativeAccel", if (useWindowedCodec && VieNeuNativeOps.isLoaded) "on" else "off")
         metrics?.value("headBank", if (useWindowedCodec && headBankHandle != 0L) "int8_sdot" else "onnx")
         metrics?.value("acousticEngine", if (useWindowedCodec && acousticEngineHandle != 0L && headBankHandle != 0L) "int8_sdot" else "onnx")
@@ -743,8 +757,8 @@ internal class FrameWindow(
 
 internal object CodecWindowPlanner {
     const val SAMPLES_PER_FRAME = 3840
-    const val MAX_SINGLE_FRAMES = 44
-    const val STEP_FRAMES = 16
+    const val MAX_SINGLE_FRAMES = 72
+    const val STEP_FRAMES = 32
     const val LEFT_CONTEXT_FRAMES = 6
     const val RIGHT_CONTEXT_FRAMES = 2
     const val CROSSFADE_SAMPLES = 480

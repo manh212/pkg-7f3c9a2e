@@ -94,6 +94,7 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
   private @Nullable Preference cloneVoicePref;
   private @Nullable ListPreference enginePrefRef;
   private @Nullable ListPreference aiQualityPref;
+  private @Nullable ListPreference aiLowModePref;
   private @Nullable ListPreference aiMediumModePref;
   private String activeEngineForVoices = "";
   private final InternalAiTts.DownloadListener aiDownloadListener =
@@ -252,6 +253,25 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
           } catch (NumberFormatException ignored) {}
           return false;
         });
+
+    aiLowModePref = new AccessibilitySuiteListPreference(context);
+    aiLowModePref.setKey(InternalAiTts.PREF_AI_LOW_FAST);
+    aiLowModePref.setTitle("Chế độ Thấp (lượng tử hóa 4)");
+    aiLowModePref.setPersistent(false);
+    aiLowModePref.setIconSpaceReserved(false);
+    aiLowModePref.setEntries(new CharSequence[] {"Thấp (cũ)", "Thấp (mới)"});
+    aiLowModePref.setEntryValues(new CharSequence[] {"legacy", "phase0"});
+    aiLowModePref.setValue(InternalAiTts.isLowFastEnabled(context) ? "phase0" : "legacy");
+    aiLowModePref.setSummary("%s");
+    aiLowModePref.setVisible(false);
+    aiLowModePref.setOnPreferenceChangeListener(
+        (preference, newValue) -> {
+          boolean fast = "phase0".equals(String.valueOf(newValue));
+          InternalAiTts.setLowFastEnabled(requireContext(), fast);
+          aiLowModePref.setValue(fast ? "phase0" : "legacy");
+          return false;
+        });
+    screen.addPreference(aiLowModePref);
 
     aiMediumModePref = new AccessibilitySuiteListPreference(context);
     aiMediumModePref.setKey(InternalAiTts.PREF_AI_MEDIUM_FAST);
@@ -852,6 +872,12 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
       if (isAi) {
         aiQualityPref.setValue(
             String.valueOf(InternalAiTts.getProfileQuality(prefs, isDefault() ? null : id)));
+      }
+    }
+    if (aiLowModePref != null) {
+      aiLowModePref.setVisible(isAi);
+      if (isAi) {
+        aiLowModePref.setValue(InternalAiTts.isLowFastEnabled(requireContext()) ? "phase0" : "legacy");
       }
     }
     if (aiMediumModePref != null) {

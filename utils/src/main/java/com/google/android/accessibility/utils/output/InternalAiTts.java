@@ -43,6 +43,7 @@ public final class InternalAiTts {
   public static final String PREF_AI_QUALITY = "pref_ai_tts_quality";
   public static final String PROFILE_FIELD_AI_QUALITY = "aiquality";
   public static final String PREF_AI_MEDIUM_FAST = "pref_ai_tts_medium_fast";
+  public static final String PREF_AI_LOW_FAST = "pref_ai_tts_low_fast";
 
   /** Callback for utterance lifecycle events emitted by the internal AI engine. */
   public interface UtteranceCallback {
@@ -183,6 +184,17 @@ public final class InternalAiTts {
   public static void setMediumFastEnabled(Context context, boolean enabled) {
     SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(context);
     prefs.edit().putBoolean(PREF_AI_MEDIUM_FAST, enabled).apply();
+    clearReaderCache();
+  }
+
+  public static boolean isLowFastEnabled(Context context) {
+    SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(context);
+    return prefs.getBoolean(PREF_AI_LOW_FAST, true);
+  }
+
+  public static void setLowFastEnabled(Context context, boolean enabled) {
+    SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(context);
+    prefs.edit().putBoolean(PREF_AI_LOW_FAST, enabled).apply();
     clearReaderCache();
   }
 
