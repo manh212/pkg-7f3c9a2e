@@ -409,4 +409,43 @@ class DongLaoTtsBetaTest {
     val ids = DongLaoTeacherRuntime.encodePhonemes("tɕa; a…", symbols, 2)
     assertArrayEquals(longArrayOf(10L, 2L, 3L, 5L, 2L, 4L), ids)
   }
+
+  @Test
+  fun textNormalizerExpandsTimesDatesAndAvoidsDuplicateUnits() {
+    assertEquals("8 giờ.", DongLaoTeacherRuntime.prepareInputText("8h"))
+    assertEquals("8 giờ.", DongLaoTeacherRuntime.prepareInputText("8 giờ"))
+    assertEquals("8 giờ.", DongLaoTeacherRuntime.prepareInputText("8h giờ"))
+    assertEquals("8 giờ.", DongLaoTeacherRuntime.prepareInputText("8 giờ giờ"))
+    assertEquals("8 giờ 30 phút.", DongLaoTeacherRuntime.prepareInputText("8h30"))
+    assertEquals("8 giờ 30 phút.", DongLaoTeacherRuntime.prepareInputText("8h30p"))
+    assertEquals("8 giờ 30 phút.", DongLaoTeacherRuntime.prepareInputText("8h30 phút"))
+    assertEquals("8 giờ 30 phút.", DongLaoTeacherRuntime.prepareInputText("8:30"))
+    assertEquals("08 giờ 30 phút 15 giây.", DongLaoTeacherRuntime.prepareInputText("08:30:15"))
+    assertEquals("8 giờ.", DongLaoTeacherRuntime.prepareInputText("8h00"))
+    assertEquals("3 phút.", DongLaoTeacherRuntime.prepareInputText("3p"))
+    assertEquals("3 phút.", DongLaoTeacherRuntime.prepareInputText("3p phút"))
+    assertEquals("3 phút.", DongLaoTeacherRuntime.prepareInputText("3 phút phút"))
+    assertEquals("15 giây.", DongLaoTeacherRuntime.prepareInputText("15s"))
+    assertEquals("15 giây.", DongLaoTeacherRuntime.prepareInputText("15s giây"))
+    assertEquals("15 giây.", DongLaoTeacherRuntime.prepareInputText("15 giây giây"))
+    assertEquals("iPhone 15s.", DongLaoTeacherRuntime.prepareInputText("iPhone 15s"))
+    assertEquals("ngày 06 tháng 08 năm 2026.", DongLaoTeacherRuntime.prepareInputText("06/08/2026"))
+    assertEquals("ngày 06 tháng 08 năm 2026.", DongLaoTeacherRuntime.prepareInputText("ngày 06/08/2026"))
+    assertEquals("ngày ngày đi làm.", DongLaoTeacherRuntime.prepareInputText("ngày ngày đi làm"))
+    assertEquals("100 ki lô mét trên giờ.", DongLaoTeacherRuntime.prepareInputText("100 km/h"))
+  }
+
+  @Test
+  fun textNormalizerCleansUrlsSymbolsAcronymsAndLexicon() {
+    assertEquals("vbee chấm vn.", DongLaoTeacherRuntime.prepareInputText("https://vbee.vn/"))
+    assertEquals("google chấm com.", DongLaoTeacherRuntime.prepareInputText("www.google.com/search?q=1"))
+    assertEquals("abc a còng gmail chấm com.", DongLaoTeacherRuntime.prepareInputText("abc@gmail.com"))
+    assertEquals("Xin chào, bạn khỏe không?", DongLaoTeacherRuntime.prepareInputText("Xin chào,,, bạn khỏe không???"))
+    assertEquals("Xin chào.", DongLaoTeacherRuntime.prepareInputText("@ # * ~ ^ Xin chào"))
+    assertEquals("50.000 đồng.", DongLaoTeacherRuntime.prepareInputText("50.000đ"))
+    assertEquals("64 ghi ga bai và TB mới.", DongLaoTeacherRuntime.prepareInputText("64 GB và TB mới"))
+    assertEquals("Mã ô tê pê từ da lô và ủy ban nhân dân.", DongLaoTeacherRuntime.prepareInputText("Mã OTP từ Zalo và UBND"))
+    assertEquals("thành phố Hồ Chí Minh.", DongLaoTeacherRuntime.prepareInputText("TP.HCM"))
+    assertEquals("oai phai và bốn gờ.", DongLaoTeacherRuntime.prepareInputText("Wi-Fi và 4G"))
+  }
 }

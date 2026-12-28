@@ -570,24 +570,9 @@ class DongLaoTeacherRuntime(private val directory: File, private val maxThreads:
 
   companion object {
 
-    private val EMOTION_TAG = Regex("<\\|emotion_\\d+\\|>")
-    private val PAUSE_PUNCT = Regex("[—–•·|]+")
     private val WHITESPACE = Regex("\\s+")
 
-    internal fun prepareInputText(text: String): String {
-      var cleaned = java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFC)
-      cleaned = EMOTION_TAG.replace(cleaned, " ")
-      cleaned = cleaned
-        .replace('…', '.')
-        .replace('“', '"')
-        .replace('”', '"')
-        .replace('‘', '\'')
-        .replace('’', '\'')
-      cleaned = PAUSE_PUNCT.replace(cleaned, ", ")
-      cleaned = WHITESPACE.replace(cleaned, " ").trim()
-      if (cleaned.isEmpty()) return "."
-      return if (cleaned.last() in listOf('.', '!', '?', '"', '\'')) cleaned else "$cleaned."
-    }
+    internal fun prepareInputText(text: String): String = DongLaoTextNormalizer.normalize(text)
 
     internal fun encodePhonemes(
       phones: String,
