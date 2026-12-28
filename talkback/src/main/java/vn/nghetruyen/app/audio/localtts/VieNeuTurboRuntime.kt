@@ -401,7 +401,9 @@ internal class VieNeuTurboRuntime(
                 for (index in 0 until limit) {
                     checkCurrent()
                     coroutineContext.ensureActive()
-                    val (codes, finished) = measure("frame_step") { frame(lastHiddenInto(state!!, hiddenScratch), histories, queues, samplingRandom) }
+                    val frameStart = System.nanoTime()
+                    val (codes, finished) = frame(lastHiddenInto(state!!, hiddenScratch), histories, queues, samplingRandom)
+                    metrics?.record("frame_step", System.nanoTime() - frameStart)
                     checkCurrent()
                     frames += codes
                     if (finished) { ended = true; break }

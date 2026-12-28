@@ -14,6 +14,11 @@ internal class NeuralTtsMetrics {
             stage.calls++
         }
     }
+    fun record(name: String, nanos: Long) {
+        val stage = stages.getOrPut(name) { Stage() }
+        stage.nanos += nanos
+        stage.calls++
+    }
     val onnxMs: Double get() = stages.filterKeys { it.startsWith("onnx_") }.values.sumOf { it.nanos } / 1_000_000.0
     val nativeGraphMs: Double get() = details["nativeGraphMs"]?.toDoubleOrNull() ?: 0.0
     fun attributes(): Map<String, String> = buildMap {
