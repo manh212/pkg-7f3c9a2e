@@ -15,6 +15,7 @@ public:
 
     bool valid() const { return valid_; }
     bool has_sdot() const { return has_sdot_; }
+    bool has_i8mm() const { return has_i8mm_; }
 
     bool prefill(const float* prompt_embeds, int prompt_len, float* out_last_hidden);
     bool decode_step(const float* token_embed, int pos, float* out_hidden);
@@ -55,6 +56,7 @@ private:
 
     bool valid_ = false;
     bool has_sdot_ = false;
+    bool has_i8mm_ = false;
     int kv_len_ = 0;
 
     Layer layers_[kLayers];
