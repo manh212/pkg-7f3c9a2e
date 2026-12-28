@@ -86,18 +86,14 @@ class VoiceSettingsScreensStructureTest {
       profile: VoiceProfileFragment,
       voice: Preference,
       qualityKey: String,
-      dongLaoQualityKey: String,
       stream: Preference?,
     ) {
       val quality = profile.findPreference<Preference>(qualityKey)!!
-      val dongLaoQuality = profile.findPreference<Preference>(dongLaoQualityKey)!!
       val clone = profile.findPreference<Preference>("ai_voice_clone_action")!!
       assertFalse(quality.isVisible)
-      assertFalse(dongLaoQuality.isVisible)
       assertFalse(clone.isVisible)
       assertEquals(voice.order + 1, quality.order)
-      assertEquals(quality.order + 1, dongLaoQuality.order)
-      assertEquals(dongLaoQuality.order + 1, clone.order)
+      assertEquals(quality.order + 1, clone.order)
       if (stream != null) {
         assertEquals(clone.order + 1, stream.order)
       }
@@ -109,7 +105,6 @@ class VoiceSettingsScreensStructureTest {
       fragment,
       fragment.findPreference<Preference>("default_profile_voice_picker")!!,
       com.google.android.accessibility.utils.output.InternalAiTts.PREF_AI_QUALITY,
-      com.google.android.accessibility.utils.output.InternalDongLaoTts.PREF_QUALITY,
       null,
     )
     assertNull(
@@ -146,9 +141,6 @@ class VoiceSettingsScreensStructureTest {
       voice,
       com.google.android.accessibility.utils.output.VoiceProfiles.key(
         id, com.google.android.accessibility.utils.output.InternalAiTts.PROFILE_FIELD_AI_QUALITY,
-      ),
-      com.google.android.accessibility.utils.output.VoiceProfiles.key(
-        id, com.google.android.accessibility.utils.output.InternalDongLaoTts.PROFILE_FIELD_QUALITY,
       ),
       stream,
     )

@@ -12,10 +12,6 @@ import java.util.function.BiConsumer;
 public final class InternalDongLaoTts {
   public static final String ENGINE_ID = "meridian_donglao_tts_beta";
   public static final String DISPLAY_NAME = "DongLao-TTS (ngoại tuyến, miền Bắc)";
-  public static final int QUALITY_LOW = 0;
-  public static final int QUALITY_HIGH = 1;
-  public static final String PREF_QUALITY = "pref_donglao_tts_quality";
-  public static final String PROFILE_FIELD_QUALITY = "donglaoquality";
   private static final String PREFIX = "pref_donglao_beta_fallback_";
   private static volatile Provider provider;
   private InternalDongLaoTts() {}
@@ -54,41 +50,6 @@ public final class InternalDongLaoTts {
   public static void prepare(Context c) {
     Provider p = provider;
     if (p != null && p.allowed(c)) p.prepare(c);
-  }
-  public static int clampQuality(int quality) {
-    return quality == QUALITY_HIGH ? QUALITY_HIGH : QUALITY_LOW;
-  }
-  public static int getActiveQuality(Context context) {
-    return activeQuality(SharedPreferencesUtils.getSharedPreferences(context));
-  }
-  public static int activeQuality(SharedPreferences prefs) {
-    return getProfileQuality(prefs, VoiceProfiles.activeId(prefs));
-  }
-  public static int getProfileQuality(SharedPreferences prefs, String profileId) {
-    String raw;
-    if (profileId == null || profileId.isEmpty() || "default".equals(profileId)) {
-      raw = prefs.getString(PREF_QUALITY, String.valueOf(QUALITY_LOW));
-    } else {
-      String key = VoiceProfiles.key(profileId, PROFILE_FIELD_QUALITY);
-      raw = prefs.getString(key, prefs.getString(PREF_QUALITY, String.valueOf(QUALITY_LOW)));
-    }
-    return parseQuality(raw);
-  }
-  public static void setProfileQuality(SharedPreferences prefs, String profileId, int quality) {
-    String val = String.valueOf(clampQuality(quality));
-    if (profileId == null || profileId.isEmpty() || "default".equals(profileId)) {
-      prefs.edit().putString(PREF_QUALITY, val).apply();
-    } else {
-      prefs.edit().putString(VoiceProfiles.key(profileId, PROFILE_FIELD_QUALITY), val).apply();
-    }
-  }
-  private static int parseQuality(String raw) {
-    if (raw == null || raw.isEmpty()) return QUALITY_LOW;
-    try {
-      return clampQuality(Integer.parseInt(raw.trim()));
-    } catch (NumberFormatException ignored) {
-      return QUALITY_LOW;
-    }
   }
   public static String selectedVoice(Context context) {
     SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(context);
@@ -132,3 +93,5 @@ public final class InternalDongLaoTts {
         profile.volume(), profile.rate(), profile.pitch(), profile.phrases());
   }
 }
+
+

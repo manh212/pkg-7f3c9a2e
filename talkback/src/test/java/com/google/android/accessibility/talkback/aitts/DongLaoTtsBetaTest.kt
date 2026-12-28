@@ -198,9 +198,11 @@ class DongLaoTtsBetaTest {
       fun energy(x: ShortArray) = (480 until x.size).sumOf { x[it].toDouble() * x[it] }
       return 10 * Math.log10(energy(output) / energy(input))
     }
-    assertTrue(gain(250) in -0.1..0.1)
-    assertTrue(gain(3800) in 1.0..3.0)
-    assertTrue(gain(9000) in .5..2.5)
+    assertTrue(gain(60) < -5.0)
+    assertTrue(gain(250) in -0.2..0.1)
+    assertTrue(gain(3800) in 2.8..4.0)
+    assertTrue(gain(6500) in 1.5..2.8)
+    assertTrue(gain(9000) in 1.8..3.2)
   }
 
   @Test
@@ -405,60 +407,5 @@ class DongLaoTtsBetaTest {
     val symbols = mapOf("tɕ" to 10L, "t" to 1L, "a" to 2L, "," to 3L, "." to 4L, " " to 5L)
     val ids = DongLaoTeacherRuntime.encodePhonemes("tɕa; a…", symbols, 2)
     assertArrayEquals(longArrayOf(10L, 2L, 3L, 5L, 2L, 4L), ids)
-  }
-
-  @Test fun audioSrFftRoundTripsRealSignal() {
-    val n = DongLaoAudioSr.N_FFT
-    val orig = FloatArray(n) { i ->
-      (0.6 * kotlin.math.sin(2.0 * Math.PI * 13 * i / n) +
-        0.3 * kotlin.math.cos(2.0 * Math.PI * 197 * i / n)).toFloat()
-    }
-    val re = orig.copyOf()
-    val im = FloatArray(n)
-    DongLaoAudioSr.fft(re, im, false)
-    DongLaoAudioSr.fft(re, im, true)
-    for (i in 0 until n) {
-      assertEquals(orig[i], re[i], 1e-4f)
-      assertEquals(0f, im[i], 1e-4f)
-    }
-  }
-
-  @Test fun audioSrKaiserUpsamplerPreservesDcAndSpeechSine() {
-    val dc = FloatArray(512) { 0.5f }
-    val dcUp = DongLaoAudioSr.upsample2xKaiser(dc)
-    assertEquals(1024, dcUp.size)
-    for (i in 160 until 864) {
-      assertEquals(0.5f, dcUp[i], 1e-4f)
-    }
-    for (freq in listOf(200, 1000, 8000)) {
-      val step = 2.0 * Math.PI * freq / 48000.0
-      val input = FloatArray(1024) { kotlin.math.sin(2.0 * it * step).toFloat() }
-      val up = DongLaoAudioSr.upsample2xKaiser(input)
-      assertEquals(2048, up.size)
-      var sqErr = 0.0
-      for (i in 200 until 1848) {
-        val diff = up[i] - kotlin.math.sin(i * step)
-        sqErr += diff * diff
-      }
-      assertTrue("freq=$freq", kotlin.math.sqrt(sqErr / 1648) < 2e-3)
-    }
-  }
-
-  @Test fun audioSrQuantizeAppliesFadeInAndSoftLimiter() {
-    val loud = FloatArray(400) { 1.5f }
-    val pcm = DongLaoAudioSr.quantize(loud, true)
-    assertEquals(400, pcm.size)
-    assertEquals(0, pcm[0].toInt())
-    assertTrue(pcm.all { kotlin.math.abs(it.toInt()) <= 32400 })
-    assertTrue(pcm[399] > 30800)
-  }
-
-  @Test fun dongLaoQualityAndPackConstantsAreValid() {
-    assertEquals(0, com.google.android.accessibility.utils.output.InternalDongLaoTts.clampQuality(-1))
-    assertEquals(0, com.google.android.accessibility.utils.output.InternalDongLaoTts.clampQuality(0))
-    assertEquals(1, com.google.android.accessibility.utils.output.InternalDongLaoTts.clampQuality(1))
-    assertEquals(0, com.google.android.accessibility.utils.output.InternalDongLaoTts.clampQuality(2))
-    assertEquals(55605500L, DongLaoAudioSrPack.MODEL_SIZE)
-    assertEquals(64, DongLaoAudioSrPack.MODEL_SHA256.length)
   }
 }

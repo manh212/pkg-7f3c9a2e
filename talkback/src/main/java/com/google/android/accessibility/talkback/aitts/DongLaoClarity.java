@@ -21,26 +21,29 @@ final class DongLaoClarity {
     }
   }
 
+  private final Biquad highPass85 =
+      new Biquad(0.98438779, -1.96877558, 0.98438779, -1.96853182, 0.96901933);
   private final Biquad shelf2500 =
-      new Biquad(1.21213601, -1.40202645, 0.50774833, -1.05975332, 0.37761122);
+      new Biquad(1.23801757, -1.41625343, 0.49421976, -1.03619530, 0.35217919);
   private final Biquad presence3800 =
-      new Biquad(1.00772054, -0.80127596, 0.46348498, -0.80127596, 0.47120552);
+      new Biquad(1.03329573, -0.84447606, 0.51722858, -0.84447606, 0.55052430);
   private final Biquad shelf6700 =
-      new Biquad(1.12255199, 0.15692223, 0.19647966, 0.28952385, 0.18643004);
-  private final Biquad highPass5000 =
-      new Biquad(0.37397788, -0.74795576, 0.37397788, -0.30756636, 0.18834516);
+      new Biquad(1.19116356, 0.11920411, 0.19140099, 0.32381609, 0.17795258);
+  private final Biquad highPass5400 =
+      new Biquad(0.34044664, -0.68089328, 0.34044664, -0.18421308, 0.17757348);
   private double highPower;
   private double totalPower;
   private double amount = 1;
 
   float apply(float input) {
-    double high = highPass5000.step(input);
+    double clean = highPass85.step(input);
+    double high = highPass5400.step(clean);
     highPower += 0.025 * (high * high - highPower);
-    totalPower += 0.025 * (input * input - totalPower);
+    totalPower += 0.025 * (clean * clean - totalPower);
     double ratio = highPower / (totalPower + 0.000035);
-    double target = 1 - 0.66 * Math.max(0, Math.min(1, (ratio - 0.30) * 1.7));
-    amount += (target < amount ? 0.044 : 0.0018) * (target - amount);
-    double bright = shelf6700.step(presence3800.step(shelf2500.step(input)));
-    return (float) (input + amount * (bright - input));
+    double target = 1 - 0.62 * Math.max(0, Math.min(1, (ratio - 0.32) * 1.9));
+    amount += (target < amount ? 0.048 : 0.0020) * (target - amount);
+    double bright = shelf6700.step(presence3800.step(shelf2500.step(clean)));
+    return (float) (clean + amount * (bright - clean));
   }
 }
