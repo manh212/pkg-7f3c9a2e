@@ -39,11 +39,12 @@ internal class VieNeuTurboRuntime(
     private val usesFrameGraph = profile.modelId == TurboInt8Variants.INT4_ID
     private val generatedCodebooks = if (usesFrameGraph) config.getInt("generated_codebooks") else codebooks
     private val referenceFrameLimit = if (usesFrameGraph) config.getInt("reference_frame_limit") else Int.MAX_VALUE
-    private lateinit var prefill: OrtSession
-    private lateinit var decode: OrtSession
-    private lateinit var acoustic: OrtSession
+    private val shareBackboneSession = config.optBoolean("share_backbone_session", false)
+    private val prefill: OrtSession by lazy { session("vieneu_prefill.onnx") }
+    private val decode: OrtSession by lazy { if (shareBackboneSession) prefill else session("vieneu_decode_step.onnx") }
+    private val acoustic: OrtSession by lazy { session(if (usesFrameGraph) "vieneu_frame.onnx" else "vieneu_acoustic_cached.onnx") }
     private lateinit var codec: OrtSession
-    private lateinit var projection: OrtSession
+    private val projection: OrtSession by lazy { session(projectionGraph) }
     private val projectionBuffer = ByteBuffer.allocateDirect(hidden * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
     private lateinit var projectionInput: OnnxTensor
     private val decodeEmbedArray = FloatArray(hidden)
@@ -68,6 +69,7 @@ internal class VieNeuTurboRuntime(
     private var audioEmbedding: FloatBuffer = FloatBuffer.allocate(0)
     private var headBankHandle = 0L
     private var acousticEngineHandle = 0L
+    private var backboneEngineHandle = 0L
     private lateinit var speakerWeight: FloatArray
     private lateinit var speakerBias: FloatArray
     private lateinit var speakerNormWeight: FloatArray
@@ -145,10 +147,7 @@ internal class VieNeuTurboRuntime(
             phonemizer = SeaPhonemizer.open(File(directory, "sea_g2p.bin").absolutePath.toByteArray())
             require(phonemizer != 0L) { "Không khởi tạo được bộ âm vị tiếng Việt." }
             tokenizer = ByteLevelBpeTokenizer.load(File(directory, "tokenizer.json"))
-            prefill = session("vieneu_prefill.onnx")
-            decode = if (config.optBoolean("share_backbone_session", false)) prefill
-                else session("vieneu_decode_step.onnx")
-            if (decode === prefill) {
+            if (shareBackboneSession) {
                 prefillExtraFeeds = buildMap {
                     put("position_ids", longs(longArrayOf(0), 1, 1).also { weights += it })
                     for (i in 0 until layers) {
@@ -160,12 +159,10 @@ internal class VieNeuTurboRuntime(
                     }
                 }
             }
-            acoustic = session(if (usesFrameGraph) "vieneu_frame.onnx" else "vieneu_acoustic_cached.onnx")
             codec = session("codec/moss_audio_tokenizer_decode_full.onnx")
             decodeTokenTensor = floats(decodeTokenBuffer, 1, 1, hidden.toLong()).also { weights += it }
             decodePosTensor = OnnxTensor.createTensor(environment, decodePosBuffer, longArrayOf(1, 1)).also { weights += it }
             if (!usesFrameGraph) {
-                projection = session(projectionGraph)
                 projectionInput = floats(projectionBuffer, hidden.toLong()).also { weights += it }
                 acousticStartTensor = floats(acousticStartBuffer, 1, 2, hidden.toLong()).also { weights += it }
                 acousticTokenTensor = floats(acousticTokenBuffer, 1, 1, hidden.toLong()).also { weights += it }
@@ -176,6 +173,13 @@ internal class VieNeuTurboRuntime(
                     acousticEngineHandle = VieNeuNativeOps.createAcousticEngine(
                         File(directory, "vieneu_acoustic_cached.onnx").absolutePath,
                     )
+                    val decFile = File(directory, "vieneu_decode_step.onnx")
+                    val sharedFile = File(directory, "vieneu_backbone_shared.data")
+                    if (!shareBackboneSession && decFile.isFile && sharedFile.isFile) {
+                        backboneEngineHandle = VieNeuNativeOps.createBackboneEngine(
+                            decFile.absolutePath, sharedFile.absolutePath,
+                        )
+                    }
                 }
                 acousticPositions = List(codebooks) { channel ->
                     (if (channel == 0) longs(longArrayOf(0, 1), 1, 2)
@@ -487,10 +491,17 @@ internal class VieNeuTurboRuntime(
             var state: OrtSession.Result? = null
             try {
                 checkCurrent()
-                val input = floats(prompt, 1, promptLength.toLong(), hidden.toLong())
-                state = try {
-                    measure("prefill") { infer(prefill, prefillExtraFeeds + mapOf("inputs_embeds" to input)) }
-                } finally { input.close() }
+                val nativeBackboneActive = useWindowedCodec && !usesFrameGraph && backboneEngineHandle != 0L &&
+                    promptLength + limit <= 512 &&
+                    measure("native_prefill") {
+                        VieNeuNativeOps.backbonePrefill(backboneEngineHandle, prompt, promptLength, hiddenScratch)
+                    }
+                if (!nativeBackboneActive) {
+                    val input = floats(prompt, 1, promptLength.toLong(), hidden.toLong())
+                    state = try {
+                        measure("prefill") { infer(prefill, prefillExtraFeeds + mapOf("inputs_embeds" to input)) }
+                    } finally { input.close() }
+                }
                 val frames = mutableListOf<IntArray>()
                 var ended = false
                 val useNativeAcoustic = useWindowedCodec && !usesFrameGraph && acousticEngineHandle != 0L && headBankHandle != 0L
@@ -505,7 +516,7 @@ internal class VieNeuTurboRuntime(
                     checkCurrent()
                     coroutineContext.ensureActive()
                     val frameStart = System.nanoTime()
-                    val globalHidden = lastHiddenInto(state!!, hiddenScratch)
+                    val globalHidden = if (nativeBackboneActive) hiddenScratch else lastHiddenInto(state!!, hiddenScratch)
                     val (codes, finished) = if (useNativeAcoustic) {
                         for (ch in 0 until codebooks) draws[ch] = samplingRandom.nextDouble()
                         val frameCodes = IntArray(codebooks)
@@ -554,25 +565,32 @@ internal class VieNeuTurboRuntime(
                         checkCurrent()
                     }
                     embedInto(speechStart, codes, anchor, decodeEmbedArray, 0)
-                    val next = if (useWindowedCodec) {
-                        decodeTokenBuffer.clear()
-                        decodeTokenBuffer.put(decodeEmbedArray)
-                        decodeTokenBuffer.flip()
-                        decodePosBuffer.put(0, (promptLength + index).toLong())
-                        measure("decode_step") {
-                            infer(decode, pastFeeds(state!!, layers) + mapOf("inputs_embeds" to decodeTokenTensor, "position_ids" to decodePosTensor), "vieneu_decode_step")
+                    if (nativeBackboneActive) {
+                        val stepOk = measure("native_decode_step") {
+                            VieNeuNativeOps.backboneDecodeStep(backboneEngineHandle, decodeEmbedArray, promptLength + index, hiddenScratch)
                         }
+                        if (!stepOk) break
                     } else {
-                        val token = floats(decodeEmbedArray, 1, 1, hidden.toLong())
-                        val position = longs(longArrayOf((promptLength + index).toLong()), 1, 1)
-                        try {
+                        val next = if (useWindowedCodec) {
+                            decodeTokenBuffer.clear()
+                            decodeTokenBuffer.put(decodeEmbedArray)
+                            decodeTokenBuffer.flip()
+                            decodePosBuffer.put(0, (promptLength + index).toLong())
                             measure("decode_step") {
-                                infer(decode, pastFeeds(state!!, layers) + mapOf("inputs_embeds" to token, "position_ids" to position), "vieneu_decode_step")
+                                infer(decode, pastFeeds(state!!, layers) + mapOf("inputs_embeds" to decodeTokenTensor, "position_ids" to decodePosTensor), "vieneu_decode_step")
                             }
-                        } finally { token.close(); position.close() }
+                        } else {
+                            val token = floats(decodeEmbedArray, 1, 1, hidden.toLong())
+                            val position = longs(longArrayOf((promptLength + index).toLong()), 1, 1)
+                            try {
+                                measure("decode_step") {
+                                    infer(decode, pastFeeds(state!!, layers) + mapOf("inputs_embeds" to token, "position_ids" to position), "vieneu_decode_step")
+                                }
+                            } finally { token.close(); position.close() }
+                        }
+                        state!!.close()
+                        state = next
                     }
-                    state!!.close()
-                    state = next
                 }
                 state?.close()
                 state = null
@@ -605,11 +623,13 @@ internal class VieNeuTurboRuntime(
         metrics?.value("nativeAccel", if (useWindowedCodec && VieNeuNativeOps.isLoaded) "on" else "off")
         metrics?.value("headBank", if (useWindowedCodec && headBankHandle != 0L) "int8_sdot" else "onnx")
         metrics?.value("acousticEngine", if (useWindowedCodec && acousticEngineHandle != 0L && headBankHandle != 0L) "int8_sdot" else "onnx")
+        metrics?.value("backboneEngine", if (useWindowedCodec && backboneEngineHandle != 0L) "int8_sdot" else "onnx")
         metrics?.value("nativeCaps", VieNeuNativeOps.cpuCaps())
         return selected.samples
     }
 
     override fun close() {
+        if (backboneEngineHandle != 0L) { VieNeuNativeOps.destroyBackboneEngine(backboneEngineHandle); backboneEngineHandle = 0L }
         if (acousticEngineHandle != 0L) { VieNeuNativeOps.destroyAcousticEngine(acousticEngineHandle); acousticEngineHandle = 0L }
         if (headBankHandle != 0L) { VieNeuNativeOps.destroyHeadBank(headBankHandle); headBankHandle = 0L }
         tokenizer?.close(); tokenizer = null

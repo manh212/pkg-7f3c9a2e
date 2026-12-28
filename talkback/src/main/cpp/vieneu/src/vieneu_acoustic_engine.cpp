@@ -1,4 +1,5 @@
 #include "vieneu_acoustic_engine.h"
+#include "meridian_thread_pool.h"
 
 #include <algorithm>
 #include <cmath>
@@ -375,6 +376,31 @@ void gemv_i8_fallback(
     }
 }
 
+void gemv_i8_slice(
+    bool has_sdot,
+    const int8_t* w,
+    const float* scales,
+    const int32_t* row_sums,
+    int r0,
+    int r1,
+    int in_dim,
+    const int8_t* qx,
+    QuantAct qa,
+    float* dst
+) {
+    const int count = r1 - r0;
+    const size_t off = static_cast<size_t>(r0) * static_cast<size_t>(in_dim);
+#if defined(__aarch64__)
+    if (has_sdot) {
+        gemv_i8_sdot(w + off, scales + r0, row_sums + r0, count, in_dim, qx, qa, dst);
+        return;
+    }
+#else
+    (void)has_sdot;
+#endif
+    gemv_i8_fallback(w + off, scales + r0, row_sums + r0, count, in_dim, qx, qa, dst);
+}
+
 void gemv_i8(
     bool has_sdot,
     const int8_t* w,
@@ -386,15 +412,39 @@ void gemv_i8(
     QuantAct qa,
     float* out
 ) {
-#if defined(__aarch64__)
-    if (has_sdot) {
-        gemv_i8_sdot(w, scales, row_sums, out_dim, in_dim, qx, qa, out);
-        return;
-    }
-#else
-    (void)has_sdot;
-#endif
-    gemv_i8_fallback(w, scales, row_sums, out_dim, in_dim, qx, qa, out);
+    MeridianThreadPool::shared().parallel_for_chunks(out_dim, 16, [&](int r0, int r1) {
+        gemv_i8_slice(has_sdot, w, scales, row_sums, r0, r1, in_dim, qx, qa, out + r0);
+    });
+}
+
+void gemv_swiglu_i8(
+    bool has_sdot,
+    const int8_t* wg,
+    const float* sg,
+    const int32_t* rsg,
+    const int8_t* wu,
+    const float* su,
+    const int32_t* rsu,
+    int out_dim,
+    int in_dim,
+    const int8_t* qx,
+    QuantAct qa,
+    float* out
+) {
+    MeridianThreadPool::shared().parallel_for_chunks(out_dim, 16, [&](int r0, int r1) {
+        alignas(64) float up_local[512];
+        int p = r0;
+        while (p < r1) {
+            const int blk = std::min(512, r1 - p);
+            gemv_i8_slice(has_sdot, wg, sg, rsg, p, p + blk, in_dim, qx, qa, out + p);
+            gemv_i8_slice(has_sdot, wu, su, rsu, p, p + blk, in_dim, qx, qa, up_local);
+            for (int i = 0; i < blk; ++i) {
+                const float g = out[p + i];
+                out[p + i] = (g / (1.0f + std::exp(-g))) * up_local[i];
+            }
+            p += blk;
+        }
+    });
 }
 
 float dot_f32(const float* a, const float* b, int n) {
@@ -648,7 +698,6 @@ void NativeAcousticEngine::step_token(
     alignas(64) float attn_out[kHidden];
     alignas(64) float o_out[kHidden];
     alignas(64) float gate[kInter];
-    alignas(64) float up[kInter];
 
     const float* pe = pos_emb_ + static_cast<size_t>(pos) * kHidden;
     for (int i = 0; i < kHidden; ++i) x[i] = token_emb[i] + pe[i];
@@ -709,13 +758,12 @@ void NativeAcousticEngine::step_token(
 
     rms_norm(x, norm2_w_, h, kHidden, kEps);
     const QuantAct qa3 = quantize_vec_asym_i8(h, kHidden, qx);
-    gemv_i8(has_sdot_, ff_gate_.w, ff_gate_.scales, ff_gate_.row_sums, kInter, kHidden, qx, qa3, gate);
-    gemv_i8(has_sdot_, ff_up_.w, ff_up_.scales, ff_up_.row_sums, kInter, kHidden, qx, qa3, up);
-
-    for (int i = 0; i < kInter; ++i) {
-        const float g = gate[i];
-        gate[i] = (g / (1.0f + std::exp(-g))) * up[i];
-    }
+    gemv_swiglu_i8(
+        has_sdot_,
+        ff_gate_.w, ff_gate_.scales, ff_gate_.row_sums,
+        ff_up_.w, ff_up_.scales, ff_up_.row_sums,
+        kInter, kHidden, qx, qa3, gate
+    );
 
     const QuantAct qa4 = quantize_vec_asym_i8(gate, kInter, qx);
     gemv_i8(has_sdot_, ff_down_.w, ff_down_.scales, ff_down_.row_sums, kHidden, kInter, qx, qa4, o_out);

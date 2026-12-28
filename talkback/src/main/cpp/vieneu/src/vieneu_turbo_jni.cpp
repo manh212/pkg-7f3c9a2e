@@ -1,5 +1,6 @@
 #include <jni.h>
 #include "vieneu_acoustic_engine.h"
+#include "vieneu_backbone_engine.h"
 #include "vieneu_head_bank.h"
 #include "vieneu_sr_engine.h"
 #include <algorithm>
@@ -504,6 +505,94 @@ Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeGenerateFrame(
     if (speech_start) env->ReleaseFloatArrayElements(speech_start_arr, speech_start, JNI_ABORT);
     if (global_hidden) env->ReleaseFloatArrayElements(global_hidden_arr, global_hidden, JNI_ABORT);
     return result;
+}
+
+JNIEXPORT jlong JNICALL
+Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeCreateBackboneEngine(
+    JNIEnv* env,
+    jclass,
+    jstring decode_onnx_jstr,
+    jstring shared_data_jstr
+) {
+    if (!decode_onnx_jstr || !shared_data_jstr) return 0;
+    const char* raw_onnx = env->GetStringUTFChars(decode_onnx_jstr, nullptr);
+    const char* raw_data = env->GetStringUTFChars(shared_data_jstr, nullptr);
+    if (!raw_onnx || !raw_data) {
+        if (raw_onnx) env->ReleaseStringUTFChars(decode_onnx_jstr, raw_onnx);
+        if (raw_data) env->ReleaseStringUTFChars(shared_data_jstr, raw_data);
+        return 0;
+    }
+    std::string onnx_path(raw_onnx);
+    std::string data_path(raw_data);
+    env->ReleaseStringUTFChars(decode_onnx_jstr, raw_onnx);
+    env->ReleaseStringUTFChars(shared_data_jstr, raw_data);
+    auto* engine = new meridian_vieneu::NativeBackboneEngine(onnx_path, data_path);
+    if (!engine->valid()) {
+        delete engine;
+        return 0;
+    }
+    return reinterpret_cast<jlong>(engine);
+}
+
+JNIEXPORT void JNICALL
+Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeDestroyBackboneEngine(
+    JNIEnv*,
+    jclass,
+    jlong handle
+) {
+    if (handle != 0) {
+        delete reinterpret_cast<meridian_vieneu::NativeBackboneEngine*>(handle);
+    }
+}
+
+JNIEXPORT jboolean JNICALL
+Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeBackbonePrefill(
+    JNIEnv* env,
+    jclass,
+    jlong handle,
+    jfloatArray prompt_arr,
+    jint prompt_len,
+    jfloatArray out_hidden_arr
+) {
+    if (handle == 0 || !prompt_arr || !out_hidden_arr || prompt_len <= 0) return JNI_FALSE;
+    if (env->GetArrayLength(prompt_arr) < prompt_len * 768 || env->GetArrayLength(out_hidden_arr) < 768) {
+        return JNI_FALSE;
+    }
+    auto* engine = reinterpret_cast<meridian_vieneu::NativeBackboneEngine*>(handle);
+    jfloat* prompt = env->GetFloatArrayElements(prompt_arr, nullptr);
+    jfloat* out = env->GetFloatArrayElements(out_hidden_arr, nullptr);
+    bool ok = false;
+    if (prompt && out) {
+        ok = engine->prefill(prompt, prompt_len, out);
+    }
+    if (out) env->ReleaseFloatArrayElements(out_hidden_arr, out, ok ? 0 : JNI_ABORT);
+    if (prompt) env->ReleaseFloatArrayElements(prompt_arr, prompt, JNI_ABORT);
+    return ok ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jboolean JNICALL
+Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeBackboneDecodeStep(
+    JNIEnv* env,
+    jclass,
+    jlong handle,
+    jfloatArray token_arr,
+    jint pos,
+    jfloatArray out_hidden_arr
+) {
+    if (handle == 0 || !token_arr || !out_hidden_arr || pos < 0) return JNI_FALSE;
+    if (env->GetArrayLength(token_arr) < 768 || env->GetArrayLength(out_hidden_arr) < 768) {
+        return JNI_FALSE;
+    }
+    auto* engine = reinterpret_cast<meridian_vieneu::NativeBackboneEngine*>(handle);
+    jfloat* tok = env->GetFloatArrayElements(token_arr, nullptr);
+    jfloat* out = env->GetFloatArrayElements(out_hidden_arr, nullptr);
+    bool ok = false;
+    if (tok && out) {
+        ok = engine->decode_step(tok, pos, out);
+    }
+    if (out) env->ReleaseFloatArrayElements(out_hidden_arr, out, ok ? 0 : JNI_ABORT);
+    if (tok) env->ReleaseFloatArrayElements(token_arr, tok, JNI_ABORT);
+    return ok ? JNI_TRUE : JNI_FALSE;
 }
 
 JNIEXPORT jlong JNICALL

@@ -190,6 +190,25 @@ internal object VieNeuNativeOps {
         }
     }
 
+    fun createBackboneEngine(decodeOnnxPath: String, sharedDataPath: String): Long {
+        if (!isLoaded || decodeOnnxPath.isEmpty() || sharedDataPath.isEmpty()) return 0L
+        return runCatching { nativeCreateBackboneEngine(decodeOnnxPath, sharedDataPath) }.getOrDefault(0L)
+    }
+
+    fun destroyBackboneEngine(handle: Long) {
+        if (handle != 0L && isLoaded) runCatching { nativeDestroyBackboneEngine(handle) }
+    }
+
+    fun backbonePrefill(handle: Long, prompt: FloatArray, promptLen: Int, outHidden: FloatArray): Boolean {
+        if (handle == 0L || !isLoaded) return false
+        return runCatching { nativeBackbonePrefill(handle, prompt, promptLen, outHidden) }.getOrDefault(false)
+    }
+
+    fun backboneDecodeStep(handle: Long, token: FloatArray, pos: Int, outHidden: FloatArray): Boolean {
+        if (handle == 0L || !isLoaded) return false
+        return runCatching { nativeBackboneDecodeStep(handle, token, pos, outHidden) }.getOrDefault(false)
+    }
+
     fun openGguf(path: String, maxThreads: Int = 4): Long {
         if (!isLoaded) return 0L
         return runCatching { nativeOpenGguf(path, maxThreads) }.getOrDefault(0L)
@@ -293,6 +312,10 @@ internal object VieNeuNativeOps {
         topP: Float,
         outCodes: IntArray,
     ): Int
+    @JvmStatic private external fun nativeCreateBackboneEngine(decodeOnnxPath: String, sharedDataPath: String): Long
+    @JvmStatic private external fun nativeDestroyBackboneEngine(handle: Long)
+    @JvmStatic private external fun nativeBackbonePrefill(handle: Long, prompt: FloatArray, promptLen: Int, outHidden: FloatArray): Boolean
+    @JvmStatic private external fun nativeBackboneDecodeStep(handle: Long, token: FloatArray, pos: Int, outHidden: FloatArray): Boolean
     @JvmStatic private external fun nativeOpenGguf(path: String, maxThreads: Int): Long
     @JvmStatic private external fun nativeCloseGguf(handle: Long)
     @JvmStatic private external fun nativeGgufSummary(handle: Long): String

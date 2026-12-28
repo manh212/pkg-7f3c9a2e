@@ -31,10 +31,13 @@ internal object VieNeuRuntimeCapabilities {
         Family.OTHER -> Stage.COMPUTE
     }
 
-    fun trimsEveryRun(profile: LocalTtsRuntimeProfile, label: String): Boolean = when (family(profile)) {
-        Family.TURBO -> label == "vieneu_prefill" || label == "moss_audio_tokenizer_decode_full"
-        Family.NANO -> label == "text_encoder" || label == "duration_predictor" || label == "codec_decoder"
-        Family.OTHER -> false
+    fun trimsEveryRun(profile: LocalTtsRuntimeProfile, label: String): Boolean {
+        if (profile.backend == LocalTtsRuntimeBackend.HYBRID_CPU_XNNPACK) return false
+        return when (family(profile)) {
+            Family.TURBO -> label == "vieneu_prefill" || label == "moss_audio_tokenizer_decode_full"
+            Family.NANO -> label == "text_encoder" || label == "duration_predictor" || label == "codec_decoder"
+            Family.OTHER -> false
+        }
     }
 
     fun trimsFirstRun(profile: LocalTtsRuntimeProfile, label: String): Boolean = when (family(profile)) {
