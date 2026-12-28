@@ -40,6 +40,7 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.math.roundToInt
@@ -92,6 +93,7 @@ object AiTtsEngine : InternalAiTts.Provider {
   private val warmVersion = AtomicLong()
   private val predictionVersion = AtomicLong()
   private val speaking = AtomicBoolean(false)
+  private val pendingSpeech = AtomicInteger(0)
   private val generation = AtomicLong(0L)
   private val downloadBridgeMap =
     ConcurrentHashMap<InternalAiTts.DownloadListener, (AiVoiceModels.DownloadState) -> Unit>()
@@ -206,7 +208,7 @@ object AiTtsEngine : InternalAiTts.Provider {
     val app = context.applicationContext
     val synth = synthesizer ?: return
     val version = predictionVersion.get()
-    fun current() = !cloning.get() && version == predictionVersion.get() && LatencyExperiments.isCurrentPreparation(generation)
+    fun current() = !cloning.get() && pendingSpeech.get() == 0 && !speaking.get() && version == predictionVersion.get() && LatencyExperiments.isCurrentPreparation(generation)
     if (!current() || text.isBlank()) return
     synthWorker.execute {
       if (!current()) return@execute
@@ -518,7 +520,7 @@ object AiTtsEngine : InternalAiTts.Provider {
       model = model,
       trace = trace,
       navigation = origin > 0,
-      urgent = origin > 0 && (flush || replaceNavigation),
+      urgent = flush || replaceNavigation,
       utteranceId = utteranceId,
       callback = callback,
     )
@@ -656,13 +658,19 @@ object AiTtsEngine : InternalAiTts.Provider {
         tempo
       }.also { playWorker.execute(it) }
     }
+    pendingSpeech.incrementAndGet()
     dispatchSynthesis(urgent) {
+      pendingSpeech.decrementAndGet()
       try {
         if (!active()) return@dispatchSynthesis
         trace?.mark("prepare", "queueMs=${SystemClock.uptimeMillis() - queuedAt}")
         val pieces = plan ?: readerPieces(synth, session, text, model, trace)
         prefix?.run()
         val tempo = prefix?.get() ?: VoiceTempo(clampedRate, clampedPitch)
+        val tierFast = (model.id == TurboLocalTtsBridge.MODEL_MEDIUM_ID &&
+          InternalAiTts.isMediumFastEnabled(app)) ||
+          (model.id == TurboLocalTtsBridge.MODEL_LOW_ID &&
+          InternalAiTts.isLowFastEnabled(app))
         val buffered = ArrayList<ShortArray>(3)
         var startAfter = 1
         trace?.mark("split", "chunks=${pieces.size} navigation=$navigation cacheEnabled=${session != null}")
@@ -701,16 +709,19 @@ object AiTtsEngine : InternalAiTts.Provider {
           if (cached == null) buffering.observe(modelKey, SystemClock.elapsedRealtime() - started, clip.pcm.size)
           val sent = window?.sent ?: 0
           if (i == 0) {
-            val tierFast = (model.id == TurboLocalTtsBridge.MODEL_MEDIUM_ID &&
-              InternalAiTts.isMediumFastEnabled(app)) ||
-              (model.id == TurboLocalTtsBridge.MODEL_LOW_ID &&
-              InternalAiTts.isLowFastEnabled(app))
             startAfter = if (sent > 0 || cached != null || tierFast) 1 else buffering.startup(modelKey, clampedRate)
             trace?.mark("buffer", "startup=$startAfter capacity=$capacity streamed=$sent")
           }
           val padding = if (i == 0) 0 else {
             val gap = pieces[i - 1].pauseMillis
-            val target = if (gap == 300) 100 else gap
+            val target = if (tierFast) when (gap) {
+              300 -> 30
+              500 -> 180
+              700 -> 280
+              else -> gap
+            } else {
+              if (gap == 300) 100 else gap
+            }
             (AiTtsSynthesizer.SAMPLE_RATE * target / 1000 - previousTail - clip.leading).coerceAtLeast(0)
           }
           previousTail = clip.trailing

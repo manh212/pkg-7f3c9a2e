@@ -128,8 +128,8 @@ object TurboLocalTtsBridge {
 
     fun splitSpeechForScreenReader(
         text: String,
-        firstMaxChars: Int = 48,
-        maxChars: Int = 72,
+        firstMaxChars: Int = 96,
+        maxChars: Int = 128,
     ): List<SpeechPiece> =
         TurboSpeechChunker.splitScreenReader(text, firstMaxChars, maxChars).map {
             SpeechPiece(it.text, it.boundary.pauseMillis)

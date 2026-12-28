@@ -941,14 +941,27 @@ void flash_attn_head(
     int32_t local_window) {
     constexpr int32_t kBlockK = 64;
     alignas(64) float scores[kBlockK];
+#if !defined(VIENEU_CODEC_NEON)
     alignas(64) float acc[kHeadDim];
+#endif
     for (int32_t i = 0; i < seq_len; ++i) {
         const float* qi = q_h + static_cast<size_t>(i) * kHeadDim;
         const int32_t j_start = std::max(0, i - local_window);
         const int32_t j_end = i + 1;
         float row_max = -1e30f;
         float row_sum = 0.0f;
+#if defined(VIENEU_CODEC_NEON)
+        float32x4_t a0 = vdupq_n_f32(0.0f), a1 = vdupq_n_f32(0.0f);
+        float32x4_t a2 = vdupq_n_f32(0.0f), a3 = vdupq_n_f32(0.0f);
+        float32x4_t a4 = vdupq_n_f32(0.0f), a5 = vdupq_n_f32(0.0f);
+        float32x4_t a6 = vdupq_n_f32(0.0f), a7 = vdupq_n_f32(0.0f);
+        float32x4_t a8 = vdupq_n_f32(0.0f), a9 = vdupq_n_f32(0.0f);
+        float32x4_t a10 = vdupq_n_f32(0.0f), a11 = vdupq_n_f32(0.0f);
+        float32x4_t a12 = vdupq_n_f32(0.0f), a13 = vdupq_n_f32(0.0f);
+        float32x4_t a14 = vdupq_n_f32(0.0f), a15 = vdupq_n_f32(0.0f);
+#else
         std::memset(acc, 0, sizeof(acc));
+#endif
         for (int32_t jb = j_start; jb < j_end; jb += kBlockK) {
             const int32_t je = std::min(j_end, jb + kBlockK);
             const int32_t cnt = je - jb;
@@ -994,9 +1007,14 @@ void flash_attn_head(
                 row_sum *= corr;
 #if defined(VIENEU_CODEC_NEON)
                 float32x4_t vc = vdupq_n_f32(corr);
-                for (int32_t d = 0; d < kHeadDim; d += 4) {
-                    vst1q_f32(acc + d, vmulq_f32(vld1q_f32(acc + d), vc));
-                }
+                a0 = vmulq_f32(a0, vc); a1 = vmulq_f32(a1, vc);
+                a2 = vmulq_f32(a2, vc); a3 = vmulq_f32(a3, vc);
+                a4 = vmulq_f32(a4, vc); a5 = vmulq_f32(a5, vc);
+                a6 = vmulq_f32(a6, vc); a7 = vmulq_f32(a7, vc);
+                a8 = vmulq_f32(a8, vc); a9 = vmulq_f32(a9, vc);
+                a10 = vmulq_f32(a10, vc); a11 = vmulq_f32(a11, vc);
+                a12 = vmulq_f32(a12, vc); a13 = vmulq_f32(a13, vc);
+                a14 = vmulq_f32(a14, vc); a15 = vmulq_f32(a15, vc);
 #else
                 for (int32_t d = 0; d < kHeadDim; ++d) acc[d] *= corr;
 #endif
@@ -1019,14 +1037,6 @@ void flash_attn_head(
             }
             row_sum += blk_sum;
 #if defined(VIENEU_CODEC_NEON)
-            float32x4_t a0 = vld1q_f32(acc + 0), a1 = vld1q_f32(acc + 4);
-            float32x4_t a2 = vld1q_f32(acc + 8), a3 = vld1q_f32(acc + 12);
-            float32x4_t a4 = vld1q_f32(acc + 16), a5 = vld1q_f32(acc + 20);
-            float32x4_t a6 = vld1q_f32(acc + 24), a7 = vld1q_f32(acc + 28);
-            float32x4_t a8 = vld1q_f32(acc + 32), a9 = vld1q_f32(acc + 36);
-            float32x4_t a10 = vld1q_f32(acc + 40), a11 = vld1q_f32(acc + 44);
-            float32x4_t a12 = vld1q_f32(acc + 48), a13 = vld1q_f32(acc + 52);
-            float32x4_t a14 = vld1q_f32(acc + 56), a15 = vld1q_f32(acc + 60);
             for (int32_t jj = 0; jj < cnt; ++jj) {
                 float32x4_t vp = vdupq_n_f32(scores[jj]);
                 const float* vj = v_h + static_cast<size_t>(jb + jj) * kHeadDim;
@@ -1047,14 +1057,6 @@ void flash_attn_head(
                 a14 = vfmaq_f32(a14, vld1q_f32(vj + 56), vp);
                 a15 = vfmaq_f32(a15, vld1q_f32(vj + 60), vp);
             }
-            vst1q_f32(acc + 0, a0); vst1q_f32(acc + 4, a1);
-            vst1q_f32(acc + 8, a2); vst1q_f32(acc + 12, a3);
-            vst1q_f32(acc + 16, a4); vst1q_f32(acc + 20, a5);
-            vst1q_f32(acc + 24, a6); vst1q_f32(acc + 28, a7);
-            vst1q_f32(acc + 32, a8); vst1q_f32(acc + 36, a9);
-            vst1q_f32(acc + 40, a10); vst1q_f32(acc + 44, a11);
-            vst1q_f32(acc + 48, a12); vst1q_f32(acc + 52, a13);
-            vst1q_f32(acc + 56, a14); vst1q_f32(acc + 60, a15);
 #else
             for (int32_t jj = 0; jj < cnt; ++jj) {
                 float p = scores[jj];
@@ -1067,9 +1069,14 @@ void flash_attn_head(
         float* dst = out_base + static_cast<size_t>(i) * kModelDim + head_idx * kHeadDim;
 #if defined(VIENEU_CODEC_NEON)
         float32x4_t vinv = vdupq_n_f32(inv_sum);
-        for (int32_t d = 0; d < kHeadDim; d += 4) {
-            vst1q_f32(dst + d, vmulq_f32(vld1q_f32(acc + d), vinv));
-        }
+        vst1q_f32(dst + 0, vmulq_f32(a0, vinv)); vst1q_f32(dst + 4, vmulq_f32(a1, vinv));
+        vst1q_f32(dst + 8, vmulq_f32(a2, vinv)); vst1q_f32(dst + 12, vmulq_f32(a3, vinv));
+        vst1q_f32(dst + 16, vmulq_f32(a4, vinv)); vst1q_f32(dst + 20, vmulq_f32(a5, vinv));
+        vst1q_f32(dst + 24, vmulq_f32(a6, vinv)); vst1q_f32(dst + 28, vmulq_f32(a7, vinv));
+        vst1q_f32(dst + 32, vmulq_f32(a8, vinv)); vst1q_f32(dst + 36, vmulq_f32(a9, vinv));
+        vst1q_f32(dst + 40, vmulq_f32(a10, vinv)); vst1q_f32(dst + 44, vmulq_f32(a11, vinv));
+        vst1q_f32(dst + 48, vmulq_f32(a12, vinv)); vst1q_f32(dst + 52, vmulq_f32(a13, vinv));
+        vst1q_f32(dst + 56, vmulq_f32(a14, vinv)); vst1q_f32(dst + 60, vmulq_f32(a15, vinv));
 #else
         for (int32_t d = 0; d < kHeadDim; ++d) dst[d] = acc[d] * inv_sum;
 #endif

@@ -783,8 +783,8 @@ internal class FrameWindow(
 
 internal object CodecWindowPlanner {
     const val SAMPLES_PER_FRAME = 3840
-    const val MAX_SINGLE_FRAMES = 72
-    const val STEP_FRAMES = 32
+    const val MAX_SINGLE_FRAMES = 40
+    const val STEP_FRAMES = 28
     const val LEFT_CONTEXT_FRAMES = 6
     const val RIGHT_CONTEXT_FRAMES = 2
     const val CROSSFADE_SAMPLES = 480
@@ -807,7 +807,7 @@ internal object CodecWindowPlanner {
             val isFirst = emitFrame == startFrame
             val winStart = if (isFirst) startFrame else maxOf(startFrame, emitFrame - LEFT_CONTEXT_FRAMES)
             val remaining = endFrame - emitFrame
-            val isLast = remaining <= STEP_FRAMES + RIGHT_CONTEXT_FRAMES
+            val isLast = remaining <= STEP_FRAMES + 8
             val nextEmit = if (isLast) endFrame else emitFrame + STEP_FRAMES
             val winEnd = if (isLast) endFrame else minOf(endFrame, nextEmit + RIGHT_CONTEXT_FRAMES)
 
