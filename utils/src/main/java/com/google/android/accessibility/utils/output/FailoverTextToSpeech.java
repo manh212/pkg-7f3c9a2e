@@ -4224,7 +4224,7 @@ public class FailoverTextToSpeech {
    * during the next call to {@link #trySpeak}.
    */
   private void updateDefaultRate() {
-    defaultRate = (Secure.getInt(resolver, Secure.TTS_DEFAULT_RATE, 100) / 100.0f);
+    defaultRate = 1.0f;
     cachedTtsVoiceName = null;
     cachedTtsVoiceEngine = null;
     if (navigationPcmCache != null) navigationPcmCache.invalidate();

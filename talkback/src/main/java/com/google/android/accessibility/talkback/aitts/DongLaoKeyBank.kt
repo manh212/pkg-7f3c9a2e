@@ -7,7 +7,7 @@ import java.util.Locale
 import java.util.function.BooleanSupplier
 
 internal object DongLaoKeyBank {
-  private const val CACHE_VERSION = "v2"
+  private const val CACHE_VERSION = "v3"
   private const val FILE_EXTENSION = ".pcm"
 
   val KEYS: List<String> = listOf(

@@ -613,7 +613,7 @@ class DongLaoTeacherRuntime(private val directory: File, private val maxThreads:
     }
   
     private const val HOLDBACK_SAMPLES = 360
-    private const val SHORT_KEY_EOS_COUNTDOWN = 5
+    private const val SHORT_KEY_EOS_COUNTDOWN = 3
 
     internal fun eosCountdownFor(text: String, baseCountdown: Int): Int =
       if (DongLaoKeyBank.isPinned(text)) maxOf(baseCountdown, SHORT_KEY_EOS_COUNTDOWN) else baseCountdown

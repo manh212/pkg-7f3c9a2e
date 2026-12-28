@@ -499,9 +499,9 @@ class DongLaoTtsBetaTest {
     assertEquals(1.35f, DongLaoTtsBeta.effectiveSpeechRate(1.86f, "vê kép"), 0.001f)
     assertEquals(1.20f, DongLaoTtsBeta.effectiveSpeechRate(1.20f, "b"), 0.001f)
     assertEquals(2.28f, DongLaoTtsBeta.effectiveSpeechRate(2.28f, "Xin chào"), 0.001f)
-    assertEquals(5, DongLaoTeacherRuntime.eosCountdownFor("i", 2))
-    assertEquals(5, DongLaoTeacherRuntime.eosCountdownFor("pê", 2))
-    assertEquals(5, DongLaoTeacherRuntime.eosCountdownFor("Xóa", 2))
+    assertEquals(3, DongLaoTeacherRuntime.eosCountdownFor("i", 2))
+    assertEquals(3, DongLaoTeacherRuntime.eosCountdownFor("pê", 2))
+    assertEquals(3, DongLaoTeacherRuntime.eosCountdownFor("Xóa", 2))
     assertEquals(2, DongLaoTeacherRuntime.eosCountdownFor("Xin chào bạn", 2))
   }
 }

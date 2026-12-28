@@ -486,7 +486,7 @@ class NotificationVoice(
     val profile = profile
     if (profile != null && InternalAiTts.isAiEngine(profile.engine)) {
       val resolver = context.contentResolver
-      val defaultRate = Settings.Secure.getInt(resolver, Settings.Secure.TTS_DEFAULT_RATE, 100) / 100f
+      val defaultRate = 1f
       val defaultPitch = Settings.Secure.getInt(resolver, Settings.Secure.TTS_DEFAULT_PITCH, 100) / 100f
       val minVolume = context.resources.getInteger(R.integer.pref_speech_volume_min)
       val volume = maxOf(profile.volume, minVolume) / 100f
@@ -546,7 +546,7 @@ class NotificationVoice(
     // As Meridian's own speech does, the profile's rate and pitch are multiples of Android's
     // default text-to-speech rate and pitch, which an engine connection of its own doesn't apply.
     val resolver = context.contentResolver
-    val defaultRate = Settings.Secure.getInt(resolver, Settings.Secure.TTS_DEFAULT_RATE, 100) / 100f
+    val defaultRate = 1f
     val defaultPitch = Settings.Secure.getInt(resolver, Settings.Secure.TTS_DEFAULT_PITCH, 100) / 100f
     tts.setSpeechRate((profile.rate * defaultRate).coerceIn(0.1f, 6f))
     tts.setPitch((profile.pitch * defaultPitch).coerceIn(0.2f, 2f))
