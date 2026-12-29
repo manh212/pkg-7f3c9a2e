@@ -1514,7 +1514,7 @@ public class FocusProcessorForLogicalNavigation {
         && actorState != null && actorState.getFocusHistory() != null) {
       FocusActionRecord record =
           actorState.getFocusHistory().getLatestFocusActionRecordIncludingPending();
-      ScreenState stableState = screenState.getStableScreenState();
+      ScreenState stableState = (screenState == null ? null : screenState.getStableScreenState());
       int targetWindowId =
           pivot != null
               ? pivot.getWindowId()

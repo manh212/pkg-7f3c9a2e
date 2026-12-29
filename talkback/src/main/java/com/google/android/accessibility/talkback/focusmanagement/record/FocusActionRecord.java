@@ -280,14 +280,12 @@ public class FocusActionRecord {
         if ("rootWebArea".contentEquals(
             String.valueOf(AccessibilityNodeInfoUtils.getChromeRole(ancestor)))) {
           String ancestorDocId = compoundPackageNameAndUniqueId(ancestor);
-          if (ancestorDocId != null && !documentId.equals(ancestorDocId)) {
-            LogUtils.d(TAG, "Lost web focus: recorded document mismatch.");
-            return null;
-          }
           if (documentId.equals(ancestorDocId)) {
             verifiedFromSavedAncestors = true;
+            break;
           }
-          break;
+        // A nested document root does not match the enclosing input document; keep
+        // scanning saved ancestors so its items can use the enclosing document.
         }
       }
     }
@@ -378,10 +376,11 @@ public class FocusActionRecord {
       }
       if ("rootWebArea".contentEquals(
           String.valueOf(AccessibilityNodeInfoUtils.getChromeRole(parent)))) {
-        if (documentId == null) {
-          return parent.equals(documentRoot);
+        if (documentId != null
+            && documentId.equals(compoundPackageNameAndUniqueId(parent))) {
+          return true;
         }
-        return documentId.equals(compoundPackageNameAndUniqueId(parent));
+        // Nested document root: keep walking toward the enclosing input document.
       }
       cursor = parent;
     }
