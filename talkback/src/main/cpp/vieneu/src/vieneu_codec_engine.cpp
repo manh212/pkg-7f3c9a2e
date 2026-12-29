@@ -103,6 +103,10 @@ struct ParsedTensor {
     std::vector<int32_t> idata;
     const uint8_t* raw_ptr = nullptr;
     size_t raw_len = 0;
+    bool external = false;
+    std::string ext_location;
+    size_t ext_offset = 0;
+    size_t ext_length = 0;
 };
 
 struct ParsedNode {
@@ -110,6 +114,27 @@ struct ParsedNode {
     std::string op_type;
     std::vector<std::string> inputs;
 };
+
+bool parse_kv(const uint8_t* buf, size_t start, size_t end, std::string& key, std::string& val) {
+    size_t pos = start;
+    while (pos < end) {
+        uint64_t tag = 0;
+        if (!read_varint(buf, end, pos, tag)) return false;
+        uint32_t fn = static_cast<uint32_t>(tag >> 3);
+        uint32_t wt = static_cast<uint32_t>(tag & 7u);
+        if ((fn == 1 || fn == 2) && wt == 2) {
+            uint64_t ln = 0;
+            if (!read_varint(buf, end, pos, ln) || pos + ln > end) return false;
+            std::string s(reinterpret_cast<const char*>(buf + pos), static_cast<size_t>(ln));
+            if (fn == 1) key = std::move(s);
+            else val = std::move(s);
+            pos += static_cast<size_t>(ln);
+        } else {
+            if (!skip_field(buf, end, pos, wt)) return false;
+        }
+    }
+    return true;
+}
 
 bool parse_tensor(const uint8_t* buf, size_t start, size_t end, ParsedTensor& t) {
     size_t pos = start;
@@ -173,6 +198,19 @@ bool parse_tensor(const uint8_t* buf, size_t start, size_t end, ParsedTensor& t)
             t.raw_ptr = buf + pos;
             t.raw_len = static_cast<size_t>(ln);
             pos += static_cast<size_t>(ln);
+        } else if (fn == 13 && wt == 2) {
+            uint64_t ln = 0;
+            if (!read_varint(buf, end, pos, ln) || pos + ln > end) return false;
+            std::string k, v;
+            if (!parse_kv(buf, pos, pos + static_cast<size_t>(ln), k, v)) return false;
+            if (k == "location") t.ext_location = std::move(v);
+            else if (k == "offset") t.ext_offset = static_cast<size_t>(std::stoull(v));
+            else if (k == "length") t.ext_length = static_cast<size_t>(std::stoull(v));
+            pos += static_cast<size_t>(ln);
+        } else if (fn == 14 && wt == 0) {
+            uint64_t v = 0;
+            if (!read_varint(buf, end, pos, v)) return false;
+            t.external = (v == 1);
         } else {
             if (!skip_field(buf, end, pos, wt)) return false;
         }
@@ -1850,6 +1888,49 @@ NativeCodecEngine::NativeCodecEngine(const std::string& onnx_path)
         return;
     }
 
+    std::string base_dir;
+    const size_t slash = onnx_path.find_last_of('/');
+    if (slash != std::string::npos) {
+        base_dir = onnx_path.substr(0, slash + 1);
+    }
+    std::unordered_map<std::string, std::vector<uint8_t>> ext_files;
+    for (auto& kv : tensors) {
+        ParsedTensor& t = kv.second;
+        if (!t.external) continue;
+        if (t.ext_location.empty() || t.ext_location.find("..") != std::string::npos || t.ext_location.find('/') != std::string::npos) {
+            error_ = "bad external location";
+            return;
+        }
+        auto it = ext_files.find(t.ext_location);
+        if (it == ext_files.end()) {
+            std::ifstream efs(base_dir + t.ext_location, std::ios::binary | std::ios::ate);
+            if (!efs.is_open()) {
+                error_ = "open external failed: " + t.ext_location;
+                return;
+            }
+            const std::streamsize esz = efs.tellg();
+            if (esz <= 0) {
+                error_ = "empty external: " + t.ext_location;
+                return;
+            }
+            std::vector<uint8_t> ebuf(static_cast<size_t>(esz));
+            efs.seekg(0, std::ios::beg);
+            if (!efs.read(reinterpret_cast<char*>(ebuf.data()), esz)) {
+                error_ = "read external failed: " + t.ext_location;
+                return;
+            }
+            it = ext_files.emplace(t.ext_location, std::move(ebuf)).first;
+        }
+        const std::vector<uint8_t>& ebuf = it->second;
+        const size_t elen = t.ext_length > 0 ? t.ext_length : (t.ext_offset <= ebuf.size() ? ebuf.size() - t.ext_offset : 0);
+        if (t.ext_offset > ebuf.size() || elen > ebuf.size() - t.ext_offset) {
+            error_ = "external bounds: " + t.name;
+            return;
+        }
+        t.raw_ptr = ebuf.data() + t.ext_offset;
+        t.raw_len = elen;
+    }
+
     auto get_fp32 = [&](const std::string& name, std::vector<float>& dst, size_t count) -> bool {
         auto it = tensors.find(name);
         if (it == tensors.end()) {
@@ -1939,6 +2020,7 @@ NativeCodecEngine::NativeCodecEngine(const std::string& onnx_path)
         lw.in_dim = k_dim;
         lw.out_dim = n_dim;
         lw.quantized = is_quant;
+        if (is_quant) has_quantized_ = true;
         lw.packed_fp16 = false;
         if (!is_quant) {
             if (allow_fp16_pack && has_fphp_ && (n_dim % 8 == 0) && (k_dim % 8 == 0)) {

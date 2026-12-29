@@ -19,6 +19,7 @@ public:
     bool has_sdot() const { return has_sdot_; }
     bool has_i8mm() const { return has_i8mm_; }
     bool has_fphp() const { return has_fphp_; }
+    bool has_quantized() const { return has_quantized_; }
     int32_t num_quantizers() const { return static_cast<int32_t>(quantizers_.size()); }
     const std::string& error() const { return error_; }
     int32_t samples_per_frame() const { return 3840; }
@@ -91,6 +92,7 @@ private:
     bool has_sdot_ = false;
     bool has_i8mm_ = false;
     bool has_fphp_ = false;
+    bool has_quantized_ = false;
     std::string error_;
 
     std::vector<QuantizerWeights> quantizers_;

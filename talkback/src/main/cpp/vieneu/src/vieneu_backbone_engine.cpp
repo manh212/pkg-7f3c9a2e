@@ -44,6 +44,14 @@ bool detect_i8mm() {
 #endif
 }
 
+bool detect_fphp() {
+#if defined(__linux__) && defined(__aarch64__)
+    return (getauxval(AT_HWCAP) & (1UL << 9)) != 0;
+#else
+    return false;
+#endif
+}
+
 void* alloc64(size_t bytes) {
     void* p = nullptr;
     if (posix_memalign(&p, 64, bytes == 0 ? 64 : bytes) != 0) return nullptr;
@@ -360,8 +368,10 @@ bool parse_node_info(
     size_t end,
     std::string& out_mm_weight,
     NBitsNode& out_nbits,
+    std::string& out_fp32_weight,
     bool& is_mm,
-    bool& is_nbits
+    bool& is_nbits,
+    bool& is_fp32_mm
 ) {
     size_t pos = start;
     std::string op_type;
@@ -369,6 +379,7 @@ bool parse_node_info(
     std::vector<std::string> inputs;
     is_mm = false;
     is_nbits = false;
+    is_fp32_mm = false;
     while (pos < end) {
         uint64_t tag = 0;
         if (!read_varint(buf, end, pos, tag)) return false;
@@ -402,6 +413,9 @@ bool parse_node_info(
         out_nbits.weight_name = inputs[1];
         out_nbits.scale_name = inputs[2];
         is_nbits = true;
+    } else if (op_type == "MatMul" && inputs.size() >= 2) {
+        out_fp32_weight = inputs[1];
+        is_fp32_mm = true;
     }
     return true;
 }
@@ -412,7 +426,8 @@ bool parse_graph_proto(
     size_t end,
     std::unordered_map<std::string, ParsedTensor>& inits,
     std::vector<std::string>& mm_weights,
-    std::unordered_map<std::string, NBitsNode>& nbits_nodes
+    std::unordered_map<std::string, NBitsNode>& nbits_nodes,
+    std::vector<std::string>& fp32_mm_weights
 ) {
     size_t pos = start;
     while (pos < end) {
@@ -424,12 +439,15 @@ bool parse_graph_proto(
             uint64_t ln = 0;
             if (!read_varint(buf, end, pos, ln) || pos + ln > end) return false;
             std::string w;
+            std::string fw;
             NBitsNode nb;
             bool is_mm = false;
             bool is_nb = false;
-            if (!parse_node_info(buf, pos, pos + static_cast<size_t>(ln), w, nb, is_mm, is_nb)) return false;
+            bool is_fp32 = false;
+            if (!parse_node_info(buf, pos, pos + static_cast<size_t>(ln), w, nb, fw, is_mm, is_nb, is_fp32)) return false;
             if (is_mm) mm_weights.push_back(std::move(w));
             if (is_nb && !nb.name.empty()) nbits_nodes[nb.name] = std::move(nb);
+            if (is_fp32) fp32_mm_weights.push_back(std::move(fw));
             pos += static_cast<size_t>(ln);
         } else if (fn == 5 && wt == 2) {
             uint64_t ln = 0;
@@ -479,6 +497,72 @@ bool extract_float_vec(
     std::free(out);
     out = nullptr;
     return false;
+}
+
+bool read_tensor_floats_stream(
+    const ParsedTensor& t,
+    std::ifstream& dfs,
+    size_t dfs_size,
+    size_t expected,
+    float* dst
+) {
+    if (t.dtype != 1) return false;
+    const size_t expected_bytes = expected * sizeof(float);
+    if (t.external) {
+        if (!dfs.is_open()) return false;
+        const size_t avail = t.ext_length > 0 ? t.ext_length : (t.ext_offset <= dfs_size ? dfs_size - t.ext_offset : 0);
+        if (avail < expected_bytes || t.ext_offset > dfs_size || expected_bytes > dfs_size - t.ext_offset) return false;
+        dfs.clear();
+        dfs.seekg(static_cast<std::streamoff>(t.ext_offset), std::ios::beg);
+        return static_cast<bool>(dfs.read(reinterpret_cast<char*>(dst), static_cast<std::streamsize>(expected_bytes)));
+    }
+    if (t.raw_ptr && t.raw_len >= expected_bytes) {
+        std::memcpy(dst, t.raw_ptr, expected_bytes);
+        return true;
+    }
+    if (t.float_vals.size() >= expected) {
+        std::memcpy(dst, t.float_vals.data(), expected_bytes);
+        return true;
+    }
+    return false;
+}
+
+bool extract_float_vec_stream(
+    const ParsedTensor& t,
+    std::ifstream& dfs,
+    size_t dfs_size,
+    size_t expected,
+    float*& out
+) {
+    out = static_cast<float*>(alloc64(expected * sizeof(float)));
+    if (!out) return false;
+    if (read_tensor_floats_stream(t, dfs, dfs_size, expected, out)) return true;
+    std::free(out);
+    out = nullptr;
+    return false;
+}
+
+bool transpose_f32_to_f16_stream(
+    const ParsedTensor& t,
+    std::ifstream& dfs,
+    size_t dfs_size,
+    int in_dim,
+    int out_dim,
+    std::vector<float>& scratch,
+    uint16_t* dst_w
+) {
+    const size_t total = static_cast<size_t>(in_dim) * static_cast<size_t>(out_dim);
+    if (scratch.size() < total) scratch.resize(total);
+    if (!read_tensor_floats_stream(t, dfs, dfs_size, total, scratch.data())) return false;
+    const float* src = scratch.data();
+    std::vector<float> row_tmp(static_cast<size_t>(in_dim));
+    for (int r = 0; r < out_dim; ++r) {
+        for (int c = 0; c < in_dim; ++c) {
+            row_tmp[static_cast<size_t>(c)] = src[static_cast<size_t>(c) * static_cast<size_t>(out_dim) + static_cast<size_t>(r)];
+        }
+        store_f32_to_f16(row_tmp.data(), dst_w + static_cast<size_t>(r) * static_cast<size_t>(in_dim), in_dim);
+    }
+    return true;
 }
 
 inline void pack_pair_k8(const int8_t* r0, const int8_t* r1, int in_dim, int8_t* dst) {
@@ -1668,12 +1752,246 @@ void gemv_q4_slice(
     gemv_q4_fallback(w_q4 + w_off, scales + s_off, count, in_dim, qx, x_scales, x_sums8, dst);
 }
 
+#if defined(__aarch64__)
+__attribute__((target("fp16")))
+inline float32x4_t hsum4_f16_bb(float16x8_t d0, float16x8_t d1, float16x8_t d2, float16x8_t d3) {
+    float16x8_t s = vpaddq_f16(vpaddq_f16(d0, d1), vpaddq_f16(d2, d3));
+    return vpaddq_f32(vcvt_f32_f16(vget_low_f16(s)), vcvt_f32_f16(vget_high_f16(s)));
+}
+
+__attribute__((target("fp16")))
+void gemv_f16_asimdhp(
+    const uint16_t* w_f16,
+    int out_dim,
+    int in_dim,
+    const uint16_t* x_f16,
+    float* out
+) {
+    const float16_t* wf = reinterpret_cast<const float16_t*>(w_f16);
+    const float16_t* xf = reinterpret_cast<const float16_t*>(x_f16);
+    const size_t stride = static_cast<size_t>(in_dim);
+    int r = 0;
+    for (; r + 4 <= out_dim; r += 4) {
+        const float16_t* w0 = wf + static_cast<size_t>(r + 0) * stride;
+        const float16_t* w1 = wf + static_cast<size_t>(r + 1) * stride;
+        const float16_t* w2 = wf + static_cast<size_t>(r + 2) * stride;
+        const float16_t* w3 = wf + static_cast<size_t>(r + 3) * stride;
+        float32x4_t vsum = vdupq_n_f32(0.0f);
+        for (int kb = 0; kb < in_dim; kb += 128) {
+            const int ke = std::min(in_dim, kb + 128);
+            float16x8_t a0 = vdupq_n_f16(0.0f), a1 = vdupq_n_f16(0.0f);
+            float16x8_t a2 = vdupq_n_f16(0.0f), a3 = vdupq_n_f16(0.0f);
+            for (int k = kb; k < ke; k += 8) {
+                if (k + 64 < in_dim) {
+                    __builtin_prefetch(w0 + k + 64, 0, 0);
+                    __builtin_prefetch(w1 + k + 64, 0, 0);
+                    __builtin_prefetch(w2 + k + 64, 0, 0);
+                    __builtin_prefetch(w3 + k + 64, 0, 0);
+                }
+                float16x8_t vx = vld1q_f16(xf + k);
+                a0 = vfmaq_f16(a0, vld1q_f16(w0 + k), vx);
+                a1 = vfmaq_f16(a1, vld1q_f16(w1 + k), vx);
+                a2 = vfmaq_f16(a2, vld1q_f16(w2 + k), vx);
+                a3 = vfmaq_f16(a3, vld1q_f16(w3 + k), vx);
+            }
+            vsum = vaddq_f32(vsum, hsum4_f16_bb(a0, a1, a2, a3));
+        }
+        vst1q_f32(out + r, vsum);
+    }
+    for (; r < out_dim; ++r) {
+        const float16_t* wr = wf + static_cast<size_t>(r) * stride;
+        float sum = 0.0f;
+        for (int kb = 0; kb < in_dim; kb += 128) {
+            const int ke = std::min(in_dim, kb + 128);
+            float16x8_t a0 = vdupq_n_f16(0.0f);
+            for (int k = kb; k < ke; k += 8) {
+                a0 = vfmaq_f16(a0, vld1q_f16(wr + k), vld1q_f16(xf + k));
+            }
+            float32x4_t s = vaddq_f32(vcvt_f32_f16(vget_low_f16(a0)), vcvt_f32_f16(vget_high_f16(a0)));
+            sum += vaddvq_f32(s);
+        }
+        out[r] = sum;
+    }
+}
+
+__attribute__((target("fp16")))
+void gemm_f16_asimdhp_slice(
+    const uint16_t* w_f16,
+    int r0,
+    int r1,
+    int out_dim,
+    int in_dim,
+    int batch,
+    const uint16_t* x_f16_base,
+    float* out_base
+) {
+    const float16_t* wf = reinterpret_cast<const float16_t*>(w_f16);
+    const float16_t* xf_base = reinterpret_cast<const float16_t*>(x_f16_base);
+    const size_t stride = static_cast<size_t>(in_dim);
+    int r = r0;
+    for (; r + 4 <= r1; r += 4) {
+        const float16_t* w0 = wf + static_cast<size_t>(r + 0) * stride;
+        const float16_t* w1 = wf + static_cast<size_t>(r + 1) * stride;
+        const float16_t* w2 = wf + static_cast<size_t>(r + 2) * stride;
+        const float16_t* w3 = wf + static_cast<size_t>(r + 3) * stride;
+        int b = 0;
+        for (; b + 4 <= batch; b += 4) {
+            const float16_t* x0 = xf_base + static_cast<size_t>(b + 0) * stride;
+            const float16_t* x1 = xf_base + static_cast<size_t>(b + 1) * stride;
+            const float16_t* x2 = xf_base + static_cast<size_t>(b + 2) * stride;
+            const float16_t* x3 = xf_base + static_cast<size_t>(b + 3) * stride;
+            float32x4_t acc0 = vdupq_n_f32(0.0f);
+            float32x4_t acc1 = vdupq_n_f32(0.0f);
+            float32x4_t acc2 = vdupq_n_f32(0.0f);
+            float32x4_t acc3 = vdupq_n_f32(0.0f);
+            for (int kb = 0; kb < in_dim; kb += 128) {
+                const int ke = std::min(in_dim, kb + 128);
+                float16x8_t c00 = vdupq_n_f16(0.0f), c01 = vdupq_n_f16(0.0f), c02 = vdupq_n_f16(0.0f), c03 = vdupq_n_f16(0.0f);
+                float16x8_t c10 = vdupq_n_f16(0.0f), c11 = vdupq_n_f16(0.0f), c12 = vdupq_n_f16(0.0f), c13 = vdupq_n_f16(0.0f);
+                float16x8_t c20 = vdupq_n_f16(0.0f), c21 = vdupq_n_f16(0.0f), c22 = vdupq_n_f16(0.0f), c23 = vdupq_n_f16(0.0f);
+                float16x8_t c30 = vdupq_n_f16(0.0f), c31 = vdupq_n_f16(0.0f), c32 = vdupq_n_f16(0.0f), c33 = vdupq_n_f16(0.0f);
+                for (int k = kb; k < ke; k += 8) {
+                    float16x8_t vw0 = vld1q_f16(w0 + k);
+                    float16x8_t vw1 = vld1q_f16(w1 + k);
+                    float16x8_t vw2 = vld1q_f16(w2 + k);
+                    float16x8_t vw3 = vld1q_f16(w3 + k);
+                    float16x8_t vx0 = vld1q_f16(x0 + k);
+                    c00 = vfmaq_f16(c00, vw0, vx0); c10 = vfmaq_f16(c10, vw1, vx0);
+                    c20 = vfmaq_f16(c20, vw2, vx0); c30 = vfmaq_f16(c30, vw3, vx0);
+                    float16x8_t vx1 = vld1q_f16(x1 + k);
+                    c01 = vfmaq_f16(c01, vw0, vx1); c11 = vfmaq_f16(c11, vw1, vx1);
+                    c21 = vfmaq_f16(c21, vw2, vx1); c31 = vfmaq_f16(c31, vw3, vx1);
+                    float16x8_t vx2 = vld1q_f16(x2 + k);
+                    c02 = vfmaq_f16(c02, vw0, vx2); c12 = vfmaq_f16(c12, vw1, vx2);
+                    c22 = vfmaq_f16(c22, vw2, vx2); c32 = vfmaq_f16(c32, vw3, vx2);
+                    float16x8_t vx3 = vld1q_f16(x3 + k);
+                    c03 = vfmaq_f16(c03, vw0, vx3); c13 = vfmaq_f16(c13, vw1, vx3);
+                    c23 = vfmaq_f16(c23, vw2, vx3); c33 = vfmaq_f16(c33, vw3, vx3);
+                }
+                acc0 = vaddq_f32(acc0, hsum4_f16_bb(c00, c10, c20, c30));
+                acc1 = vaddq_f32(acc1, hsum4_f16_bb(c01, c11, c21, c31));
+                acc2 = vaddq_f32(acc2, hsum4_f16_bb(c02, c12, c22, c32));
+                acc3 = vaddq_f32(acc3, hsum4_f16_bb(c03, c13, c23, c33));
+            }
+            vst1q_f32(out_base + static_cast<size_t>(b + 0) * out_dim + r, acc0);
+            vst1q_f32(out_base + static_cast<size_t>(b + 1) * out_dim + r, acc1);
+            vst1q_f32(out_base + static_cast<size_t>(b + 2) * out_dim + r, acc2);
+            vst1q_f32(out_base + static_cast<size_t>(b + 3) * out_dim + r, acc3);
+        }
+        for (; b < batch; ++b) {
+            const float16_t* x0 = xf_base + static_cast<size_t>(b) * stride;
+            float32x4_t acc0 = vdupq_n_f32(0.0f);
+            for (int kb = 0; kb < in_dim; kb += 128) {
+                const int ke = std::min(in_dim, kb + 128);
+                float16x8_t c0 = vdupq_n_f16(0.0f), c1 = vdupq_n_f16(0.0f);
+                float16x8_t c2 = vdupq_n_f16(0.0f), c3 = vdupq_n_f16(0.0f);
+                for (int k = kb; k < ke; k += 8) {
+                    float16x8_t vx0 = vld1q_f16(x0 + k);
+                    c0 = vfmaq_f16(c0, vld1q_f16(w0 + k), vx0);
+                    c1 = vfmaq_f16(c1, vld1q_f16(w1 + k), vx0);
+                    c2 = vfmaq_f16(c2, vld1q_f16(w2 + k), vx0);
+                    c3 = vfmaq_f16(c3, vld1q_f16(w3 + k), vx0);
+                }
+                acc0 = vaddq_f32(acc0, hsum4_f16_bb(c0, c1, c2, c3));
+            }
+            vst1q_f32(out_base + static_cast<size_t>(b) * out_dim + r, acc0);
+        }
+    }
+    for (; r < r1; ++r) {
+        const float16_t* wr = wf + static_cast<size_t>(r) * stride;
+        for (int b = 0; b < batch; ++b) {
+            const float16_t* x0 = xf_base + static_cast<size_t>(b) * stride;
+            float sum = 0.0f;
+            for (int kb = 0; kb < in_dim; kb += 128) {
+                const int ke = std::min(in_dim, kb + 128);
+                float16x8_t c0 = vdupq_n_f16(0.0f);
+                for (int k = kb; k < ke; k += 8) {
+                    c0 = vfmaq_f16(c0, vld1q_f16(wr + k), vld1q_f16(x0 + k));
+                }
+                float32x4_t s = vaddq_f32(vcvt_f32_f16(vget_low_f16(c0)), vcvt_f32_f16(vget_high_f16(c0)));
+                sum += vaddvq_f32(s);
+            }
+            out_base[static_cast<size_t>(b) * out_dim + r] = sum;
+        }
+    }
+}
+#endif
+
+void gemv_f16_fallback(
+    const uint16_t* w_f16,
+    int out_dim,
+    int in_dim,
+    const float* x_f32,
+    float* out
+) {
+    const size_t stride = static_cast<size_t>(in_dim);
+    for (int r = 0; r < out_dim; ++r) {
+        out[r] = dot_f32_f16(x_f32, w_f16 + static_cast<size_t>(r) * stride, in_dim);
+    }
+}
+
+void gemv_f16_slice(
+    bool has_fphp,
+    const uint16_t* w_f16,
+    int r0,
+    int r1,
+    int in_dim,
+    const uint16_t* x_f16,
+    const float* x_f32,
+    float* dst
+) {
+    const int count = r1 - r0;
+    const size_t off = static_cast<size_t>(r0) * static_cast<size_t>(in_dim);
+#if defined(__aarch64__)
+    if (has_fphp) {
+        gemv_f16_asimdhp(w_f16 + off, count, in_dim, x_f16, dst);
+        return;
+    }
+#else
+    (void)has_fphp;
+    (void)x_f16;
+#endif
+    gemv_f16_fallback(w_f16 + off, count, in_dim, x_f32, dst);
+}
+
+void gemm_f16_slice(
+    bool has_fphp,
+    const uint16_t* w_f16,
+    int r0,
+    int r1,
+    int out_dim,
+    int in_dim,
+    int batch,
+    const uint16_t* x_f16_base,
+    const float* x_f32_base,
+    float* out_base
+) {
+#if defined(__aarch64__)
+    if (has_fphp) {
+        gemm_f16_asimdhp_slice(w_f16, r0, r1, out_dim, in_dim, batch, x_f16_base, out_base);
+        return;
+    }
+#else
+    (void)has_fphp;
+    (void)x_f16_base;
+#endif
+    const size_t stride = static_cast<size_t>(in_dim);
+    for (int r = r0; r < r1; ++r) {
+        const uint16_t* wr = w_f16 + static_cast<size_t>(r) * stride;
+        for (int b = 0; b < batch; ++b) {
+            out_base[static_cast<size_t>(b) * out_dim + r] =
+                dot_f32_f16(x_f32_base + static_cast<size_t>(b) * stride, wr, in_dim);
+        }
+    }
+}
+
 }
 
 void NativeBackboneEngine::free_linear(QuantLinear& ql) {
     std::free(ql.w);
     std::free(ql.w_i8mm);
     std::free(ql.w_q4);
+    std::free(ql.w_f16);
     std::free(ql.scales);
     std::free(ql.row_sums);
     ql = QuantLinear{};
@@ -1700,7 +2018,7 @@ void NativeBackboneEngine::init_rope() {
 }
 
 NativeBackboneEngine::NativeBackboneEngine(const std::string& decode_onnx_path, const std::string& shared_data_path)
-    : has_sdot_(detect_sdot()), has_i8mm_(detect_i8mm()) {
+    : has_sdot_(detect_sdot()), has_i8mm_(detect_i8mm()), has_fphp_(detect_fphp()) {
     std::ifstream ofs(decode_onnx_path, std::ios::binary | std::ios::ate);
     if (!ofs.is_open()) return;
     const std::streamsize onnx_sz = ofs.tellg();
@@ -1712,6 +2030,7 @@ NativeBackboneEngine::NativeBackboneEngine(const std::string& decode_onnx_path, 
     std::unordered_map<std::string, ParsedTensor> inits;
     std::vector<std::string> mm_weights;
     std::unordered_map<std::string, NBitsNode> nbits_nodes;
+    std::vector<std::string> fp32_mm_raw;
     size_t pos = 0;
     const size_t end = onnx_buf.size();
     while (pos < end) {
@@ -1722,30 +2041,53 @@ NativeBackboneEngine::NativeBackboneEngine(const std::string& decode_onnx_path, 
         if (fn == 7 && wt == 2) {
             uint64_t ln = 0;
             if (!read_varint(onnx_buf.data(), end, pos, ln) || pos + ln > end) return;
-            if (!parse_graph_proto(onnx_buf.data(), pos, pos + static_cast<size_t>(ln), inits, mm_weights, nbits_nodes)) return;
+            if (!parse_graph_proto(onnx_buf.data(), pos, pos + static_cast<size_t>(ln), inits, mm_weights, nbits_nodes, fp32_mm_raw)) return;
             pos += static_cast<size_t>(ln);
         } else {
             if (!skip_field(onnx_buf.data(), end, pos, wt)) return;
         }
     }
 
+    std::vector<std::string> fp32_mm_weights;
+    if (nbits_nodes.size() < static_cast<size_t>(kLayers * 4) && mm_weights.size() != static_cast<size_t>(kLayers * 7)) {
+        for (const std::string& wname : fp32_mm_raw) {
+            auto it = inits.find(wname);
+            if (it != inits.end() && it->second.dtype == 1 && it->second.dims.size() == 2) {
+                fp32_mm_weights.push_back(wname);
+            }
+        }
+    }
+
     std::vector<uint8_t> ext_buf;
+    std::ifstream dfs;
+    size_t dfs_size = 0;
     if (nbits_nodes.size() >= static_cast<size_t>(kLayers * 4)) {
         is_q4_ = true;
-    } else {
-        if (mm_weights.size() != static_cast<size_t>(kLayers * 7)) return;
-        std::ifstream dfs(shared_data_path, std::ios::binary | std::ios::ate);
-        if (!dfs.is_open()) return;
-        const std::streamsize data_sz = dfs.tellg();
+    } else if (mm_weights.size() == static_cast<size_t>(kLayers * 7)) {
+        std::ifstream ifs_ext(shared_data_path, std::ios::binary | std::ios::ate);
+        if (!ifs_ext.is_open()) return;
+        const std::streamsize data_sz = ifs_ext.tellg();
         if (data_sz <= 0) return;
         ext_buf.resize(static_cast<size_t>(data_sz));
-        dfs.seekg(0, std::ios::beg);
-        if (!dfs.read(reinterpret_cast<char*>(ext_buf.data()), data_sz)) return;
+        ifs_ext.seekg(0, std::ios::beg);
+        if (!ifs_ext.read(reinterpret_cast<char*>(ext_buf.data()), data_sz)) return;
+    } else if (fp32_mm_weights.size() == static_cast<size_t>(kLayers * 7)) {
+        is_fp16_ = true;
+        if (!shared_data_path.empty()) {
+            dfs.open(shared_data_path, std::ios::binary | std::ios::ate);
+            if (!dfs.is_open()) return;
+            const std::streamsize data_sz = dfs.tellg();
+            if (data_sz <= 0) return;
+            dfs_size = static_cast<size_t>(data_sz);
+        }
+    } else {
+        return;
     }
 
     auto load_norm = [&](const std::string& name, size_t n, float*& dst) -> bool {
         auto it = inits.find(name);
         if (it == inits.end()) return false;
+        if (is_fp16_) return extract_float_vec_stream(it->second, dfs, dfs_size, n, dst);
         return extract_float_vec(it->second, ext_buf, n, dst);
     };
 
@@ -1789,6 +2131,56 @@ NativeBackboneEngine::NativeBackboneEngine(const std::string& decode_onnx_path, 
             if (!load_q4_slice(opt + "gu_mm", 0, kInter, kHidden, lay.gate_proj)) return;
             if (!load_q4_slice(opt + "gu_mm", kInter, kInter, kHidden, lay.up_proj)) return;
             if (!load_q4_slice(opt + "dn_mm", 0, kHidden, kInter, lay.down_proj)) return;
+        }
+    } else if (is_fp16_) {
+        std::vector<float> tmp_w;
+        auto alloc_fp16 = [&](QuantLinear& ql, int in_dim, int out_dim) -> bool {
+            ql.in_dim = in_dim;
+            ql.out_dim = out_dim;
+            ql.q4 = false;
+            ql.fp16 = true;
+            ql.w_f16 = static_cast<uint16_t*>(alloc64(static_cast<size_t>(out_dim) * static_cast<size_t>(in_dim) * sizeof(uint16_t)));
+            return ql.w_f16 != nullptr;
+        };
+
+        auto load_fp16_linear = [&](const std::string& w_name, int in_dim, int out_dim, QuantLinear& ql) -> bool {
+            auto tw = inits.find(w_name);
+            if (tw == inits.end()) return false;
+            if (!alloc_fp16(ql, in_dim, out_dim)) return false;
+            return transpose_f32_to_f16_stream(tw->second, dfs, dfs_size, in_dim, out_dim, tmp_w, ql.w_f16);
+        };
+
+        auto load_fp16_fused_qkv = [&](int base_idx, QuantLinear& qkv) -> bool {
+            if (!alloc_fp16(qkv, kHidden, kQkvDim)) return false;
+            const int dims[3] = {kHidden, kKvDim, kKvDim};
+            int row_off = 0;
+            for (int k = 0; k < 3; ++k) {
+                auto tw = inits.find(fp32_mm_weights[static_cast<size_t>(base_idx + k)]);
+                if (tw == inits.end()) return false;
+                if (!transpose_f32_to_f16_stream(
+                        tw->second, dfs, dfs_size, kHidden, dims[k], tmp_w,
+                        qkv.w_f16 + static_cast<size_t>(row_off) * kHidden)) {
+                    return false;
+                }
+                row_off += dims[k];
+            }
+            return true;
+        };
+
+        for (int l = 0; l < kLayers; ++l) {
+            const std::string pfx = "c.layers." + std::to_string(l) + ".";
+            Layer& lay = layers_[l];
+            if (!load_norm(pfx + "input_layernorm.weight", kHidden, lay.in_norm)) return;
+            if (!load_norm(pfx + "self_attn.q_norm.weight", kHeadDim, lay.q_norm)) return;
+            if (!load_norm(pfx + "self_attn.k_norm.weight", kHeadDim, lay.k_norm)) return;
+            if (!load_norm(pfx + "post_attention_layernorm.weight", kHidden, lay.post_norm)) return;
+
+            const int base = l * 7;
+            if (!load_fp16_fused_qkv(base, lay.qkv_proj)) return;
+            if (!load_fp16_linear(fp32_mm_weights[static_cast<size_t>(base + 3)], kHidden, kHidden, lay.o_proj)) return;
+            if (!load_fp16_linear(fp32_mm_weights[static_cast<size_t>(base + 4)], kHidden, kInter, lay.gate_proj)) return;
+            if (!load_fp16_linear(fp32_mm_weights[static_cast<size_t>(base + 5)], kHidden, kInter, lay.up_proj)) return;
+            if (!load_fp16_linear(fp32_mm_weights[static_cast<size_t>(base + 6)], kInter, kHidden, lay.down_proj)) return;
         }
     } else {
         auto alloc_linear = [&](QuantLinear& ql, int in_dim, int out_dim) -> bool {
@@ -1894,13 +2286,18 @@ bool NativeBackboneEngine::prefill(const float* prompt_embeds, int prompt_len, f
 
     if (scr_x_.size() < seq * kHidden) scr_x_.resize(seq * kHidden);
     if (scr_norm_.size() < seq * kHidden) scr_norm_.resize(seq * kHidden);
-    if (scr_qx_h_.size() < seq * kHidden) scr_qx_h_.resize(seq * kHidden);
-    if (scr_qx_i_.size() < seq * kInter) scr_qx_i_.resize(seq * kInter);
-    if (scr_xpack_.size() < static_cast<size_t>(b_pairs) * static_cast<size_t>(kInter) * 2) {
-        scr_xpack_.resize(static_cast<size_t>(b_pairs) * static_cast<size_t>(kInter) * 2);
+    if (is_fp16_) {
+        if (scr_xh_h_.size() < seq * kHidden) scr_xh_h_.resize(seq * kHidden);
+        if (scr_xh_i_.size() < seq * kInter) scr_xh_i_.resize(seq * kInter);
+    } else {
+        if (scr_qx_h_.size() < seq * kHidden) scr_qx_h_.resize(seq * kHidden);
+        if (scr_qx_i_.size() < seq * kInter) scr_qx_i_.resize(seq * kInter);
+        if (scr_xpack_.size() < static_cast<size_t>(b_pairs) * static_cast<size_t>(kInter) * 2) {
+            scr_xpack_.resize(static_cast<size_t>(b_pairs) * static_cast<size_t>(kInter) * 2);
+        }
+        if (scr_xscales_.size() < seq * max_nb) scr_xscales_.resize(seq * max_nb);
+        if (scr_xsums_.size() < seq * max_nb) scr_xsums_.resize(seq * max_nb);
     }
-    if (scr_xscales_.size() < seq * max_nb) scr_xscales_.resize(seq * max_nb);
-    if (scr_xsums_.size() < seq * max_nb) scr_xsums_.resize(seq * max_nb);
     if (scr_qkv_.size() < seq * kQkvDim) scr_qkv_.resize(seq * kQkvDim);
     if (scr_attn_.size() < seq * kHidden) scr_attn_.resize(seq * kHidden);
     if (scr_proj_.size() < seq * kHidden) scr_proj_.resize(seq * kHidden);
@@ -1933,10 +2330,14 @@ bool NativeBackboneEngine::prefill(const float* prompt_embeds, int prompt_len, f
             }
         };
 
-        auto run_gemm_slice = [&](const QuantLinear& ql, const int8_t* qx, float* out_base) {
+        auto run_gemm_slice = [&](const QuantLinear& ql, const int8_t* qx, const uint16_t* xh, const float* xf, float* out_base) {
             int r0 = 0, r1 = 0;
             split_range(ql.out_dim, 16, tid, nthreads, r0, r1);
             if (r0 >= r1) return;
+            if (ql.fp16) {
+                gemm_f16_slice(has_fphp_, ql.w_f16, r0, r1, ql.out_dim, ql.in_dim, prompt_len, xh, xf, out_base);
+                return;
+            }
             if (ql.q4) {
 #if defined(__aarch64__)
                 if (has_i8mm_ && prompt_len >= 4) {
@@ -1986,7 +2387,15 @@ bool NativeBackboneEngine::prefill(const float* prompt_embeds, int prompt_len, f
             }
         };
 
-        auto quantize_tokens = [&](const float* src, int in_dim, int8_t* qx) {
+        auto quantize_tokens = [&](const float* src, int in_dim, int8_t* qx, uint16_t* xh) {
+            if (is_fp16_) {
+                if (has_fphp_) {
+                    for (int t = t0; t < t1; ++t) {
+                        store_f32_to_f16(src + static_cast<size_t>(t) * in_dim, xh + static_cast<size_t>(t) * in_dim, in_dim);
+                    }
+                }
+                return;
+            }
             if (is_q4_) {
                 const int nb = in_dim / kQ4Block;
                 for (int t = t0; t < t1; ++t) {
@@ -2028,10 +2437,10 @@ bool NativeBackboneEngine::prefill(const float* prompt_embeds, int prompt_len, f
                     rms_norm(xt, lay.in_norm, scr_norm_.data() + static_cast<size_t>(t) * kHidden, kHidden, kEps);
                 }
             }
-            quantize_tokens(scr_norm_.data(), kHidden, scr_qx_h_.data());
+            quantize_tokens(scr_norm_.data(), kHidden, scr_qx_h_.data(), scr_xh_h_.data());
             barrier.wait();
 
-            run_gemm_slice(lay.qkv_proj, scr_qx_h_.data(), scr_qkv_.data());
+            run_gemm_slice(lay.qkv_proj, scr_qx_h_.data(), scr_xh_h_.data(), scr_norm_.data(), scr_qkv_.data());
             barrier.wait();
 
             for (int t = t0; t < t1; ++t) {
@@ -2115,10 +2524,10 @@ bool NativeBackboneEngine::prefill(const float* prompt_embeds, int prompt_len, f
             }
             barrier.wait();
 
-            quantize_tokens(scr_attn_.data(), kHidden, scr_qx_h_.data());
+            quantize_tokens(scr_attn_.data(), kHidden, scr_qx_h_.data(), scr_xh_h_.data());
             barrier.wait();
 
-            run_gemm_slice(lay.o_proj, scr_qx_h_.data(), scr_proj_.data());
+            run_gemm_slice(lay.o_proj, scr_qx_h_.data(), scr_xh_h_.data(), scr_attn_.data(), scr_proj_.data());
             barrier.wait();
 
             for (int t = t0; t < t1; ++t) {
@@ -2126,11 +2535,11 @@ bool NativeBackboneEngine::prefill(const float* prompt_embeds, int prompt_len, f
                 add_inplace(xt, scr_proj_.data() + static_cast<size_t>(t) * kHidden, kHidden);
                 rms_norm(xt, lay.post_norm, scr_norm_.data() + static_cast<size_t>(t) * kHidden, kHidden, kEps);
             }
-            quantize_tokens(scr_norm_.data(), kHidden, scr_qx_h_.data());
+            quantize_tokens(scr_norm_.data(), kHidden, scr_qx_h_.data(), scr_xh_h_.data());
             barrier.wait();
 
-            run_gemm_slice(lay.gate_proj, scr_qx_h_.data(), scr_gate_.data());
-            run_gemm_slice(lay.up_proj, scr_qx_h_.data(), scr_up_.data());
+            run_gemm_slice(lay.gate_proj, scr_qx_h_.data(), scr_xh_h_.data(), scr_norm_.data(), scr_gate_.data());
+            run_gemm_slice(lay.up_proj, scr_qx_h_.data(), scr_xh_h_.data(), scr_norm_.data(), scr_up_.data());
             barrier.wait();
 
             for (int t = t0; t < t1; ++t) {
@@ -2139,10 +2548,10 @@ bool NativeBackboneEngine::prefill(const float* prompt_embeds, int prompt_len, f
                     scr_up_.data() + static_cast<size_t>(t) * kInter,
                     kInter);
             }
-            quantize_tokens(scr_gate_.data(), kInter, scr_qx_i_.data());
+            quantize_tokens(scr_gate_.data(), kInter, scr_qx_i_.data(), scr_xh_i_.data());
             barrier.wait();
 
-            run_gemm_slice(lay.down_proj, scr_qx_i_.data(), scr_proj_.data());
+            run_gemm_slice(lay.down_proj, scr_qx_i_.data(), scr_xh_i_.data(), scr_gate_.data(), scr_proj_.data());
             barrier.wait();
         }
         for (int t = t0; t < t1; ++t) {
@@ -2183,6 +2592,7 @@ bool NativeBackboneEngine::decode_step(const float* token_embed, int pos, float*
 
         alignas(64) float x_loc[kHidden];
         alignas(64) float h_loc[kHidden];
+        alignas(64) uint16_t xh_loc[kInter];
         alignas(64) int8_t qx_loc[kInter];
         alignas(64) float xs_loc[kInter / kQ4Block];
         alignas(64) int32_t xm_loc[kInter / kQ4Block];
@@ -2194,12 +2604,26 @@ bool NativeBackboneEngine::decode_step(const float* token_embed, int pos, float*
         alignas(64) float v_loc[kHeadDim];
         alignas(64) float up_strip[64];
         QuantAct qa_loc{0.0f, 0};
+        const float* cur_x_f32 = h_loc;
 
         std::memcpy(x_loc, token_embed, kHidden * sizeof(float));
 
+        auto prep_act = [&](const float* src, int dim) {
+            cur_x_f32 = src;
+            if (is_fp16_) {
+                if (has_fphp_) store_f32_to_f16(src, xh_loc, dim);
+            } else if (is_q4_) {
+                quantize_vec_blk128(src, dim, qx_loc, xs_loc, xm_loc);
+            } else {
+                qa_loc = quantize_vec_asym_i8(src, dim, qx_loc);
+            }
+        };
+
         auto run_gemv_to = [&](const QuantLinear& ql, int r0, int r1, float* dst) {
             if (r0 >= r1) return;
-            if (ql.q4) {
+            if (ql.fp16) {
+                gemv_f16_slice(has_fphp_, ql.w_f16, r0, r1, ql.in_dim, xh_loc, cur_x_f32, dst);
+            } else if (ql.q4) {
                 gemv_q4_slice(has_sdot_, ql.w_q4, ql.scales, r0, r1, ql.in_dim, qx_loc, xs_loc, xm_loc, dst);
             } else {
                 gemv_i8_slice(has_sdot_, ql.w, ql.scales, ql.row_sums, r0, r1, ql.in_dim, qx_loc, qa_loc, dst);
@@ -2215,8 +2639,7 @@ bool NativeBackboneEngine::decode_step(const float* token_embed, int pos, float*
             const size_t layer_kv_base = static_cast<size_t>(l) * kKvHeads * kMaxSeq * kHeadDim;
 
             rms_norm(x_loc, lay.in_norm, h_loc, kHidden, kEps);
-            if (is_q4_) quantize_vec_blk128(h_loc, kHidden, qx_loc, xs_loc, xm_loc);
-            else qa_loc = quantize_vec_asym_i8(h_loc, kHidden, qx_loc);
+            prep_act(h_loc, kHidden);
 
             if (nthreads <= kKvHeads) {
                 for (int kvh = kv_r0; kvh < kv_r1; ++kvh) {
@@ -2303,21 +2726,22 @@ bool NativeBackboneEngine::decode_step(const float* token_embed, int pos, float*
             }
             barrier.wait();
 
-            if (is_q4_) quantize_vec_blk128(attn_out, kHidden, qx_loc, xs_loc, xm_loc);
-            else qa_loc = quantize_vec_asym_i8(attn_out, kHidden, qx_loc);
+            prep_act(attn_out, kHidden);
 
             run_gemv(lay.o_proj, hid_r0, hid_r1, o_out);
             barrier.wait();
 
             add_inplace(x_loc, o_out, kHidden);
             rms_norm(x_loc, lay.post_norm, h_loc, kHidden, kEps);
-            if (is_q4_) quantize_vec_blk128(h_loc, kHidden, qx_loc, xs_loc, xm_loc);
-            else qa_loc = quantize_vec_asym_i8(h_loc, kHidden, qx_loc);
+            prep_act(h_loc, kHidden);
 
             for (int blk = int_r0; blk < int_r1; blk += 64) {
                 const int end_r = std::min(blk + 64, int_r1);
                 const int cnt = end_r - blk;
-                if (lay.gate_proj.q4) {
+                if (lay.gate_proj.fp16) {
+                    gemv_f16_slice(has_fphp_, lay.gate_proj.w_f16, blk, end_r, kHidden, xh_loc, cur_x_f32, ffn + blk);
+                    gemv_f16_slice(has_fphp_, lay.up_proj.w_f16, blk, end_r, kHidden, xh_loc, cur_x_f32, up_strip);
+                } else if (lay.gate_proj.q4) {
                     gemv_q4_slice(has_sdot_, lay.gate_proj.w_q4, lay.gate_proj.scales, blk, end_r, kHidden, qx_loc, xs_loc, xm_loc, ffn + blk);
                     gemv_q4_slice(has_sdot_, lay.up_proj.w_q4, lay.up_proj.scales, blk, end_r, kHidden, qx_loc, xs_loc, xm_loc, up_strip);
                 } else {
@@ -2328,8 +2752,7 @@ bool NativeBackboneEngine::decode_step(const float* token_embed, int pos, float*
             }
             barrier.wait();
 
-            if (is_q4_) quantize_vec_blk128(ffn, kInter, qx_loc, xs_loc, xm_loc);
-            else qa_loc = quantize_vec_asym_i8(ffn, kInter, qx_loc);
+            prep_act(ffn, kInter);
 
             run_gemv(lay.down_proj, hid_r0, hid_r1, o_out);
             barrier.wait();

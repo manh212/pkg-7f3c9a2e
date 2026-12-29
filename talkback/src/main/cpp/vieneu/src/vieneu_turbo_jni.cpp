@@ -584,9 +584,11 @@ Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeBackboneEngineMode(
 ) {
     if (handle == 0) return env->NewStringUTF("onnx");
     auto* eng = reinterpret_cast<meridian_vieneu::NativeBackboneEngine*>(handle);
-    const char* mode = eng->is_q4()
-        ? (eng->has_i8mm() ? "int4_i8mm" : (eng->has_sdot() ? "int4_sdot" : "int4_scalar"))
-        : (eng->has_i8mm() ? "int8_i8mm" : (eng->has_sdot() ? "int8_sdot" : "neon_scalar"));
+    const char* mode = eng->is_fp16()
+        ? (eng->has_fphp() ? "fp16_asimdhp" : "fp16_neon")
+        : (eng->is_q4()
+            ? (eng->has_i8mm() ? "int4_i8mm" : (eng->has_sdot() ? "int4_sdot" : "int4_scalar"))
+            : (eng->has_i8mm() ? "int8_i8mm" : (eng->has_sdot() ? "int8_sdot" : "neon_scalar")));
     return env->NewStringUTF(mode);
 }
 
@@ -730,9 +732,11 @@ Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeCodecEngineMode(
 ) {
     if (handle == 0) return env->NewStringUTF("onnx");
     auto* eng = reinterpret_cast<meridian_vieneu::NativeCodecEngine*>(handle);
-    const char* mode = eng->has_i8mm()
-        ? (eng->has_fphp() ? "int8_i8mm_fp16" : "int8_i8mm")
-        : (eng->has_sdot() ? (eng->has_fphp() ? "int8_sdot_fp16" : "int8_sdot") : "neon_scalar");
+    const char* mode = !eng->has_quantized()
+        ? (eng->has_fphp() ? "fp16_asimdhp" : "fp32_neon")
+        : (eng->has_i8mm()
+            ? (eng->has_fphp() ? "int8_i8mm_fp16" : "int8_i8mm")
+            : (eng->has_sdot() ? (eng->has_fphp() ? "int8_sdot_fp16" : "int8_sdot") : "neon_scalar"));
     return env->NewStringUTF(mode);
 }
 
