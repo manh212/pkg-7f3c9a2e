@@ -204,11 +204,11 @@ internal class VieNeuTurboRuntime(
                 val sharedFile = File(directory, "vieneu_backbone_shared.data")
                 val sharedPath = if (sharedFile.isFile) sharedFile.absolutePath else ""
                 if (usesFrameGraph) {
-                    if (decFile.isFile) {
-                        backboneEngineHandle = VieNeuNativeOps.createBackboneEngine(decFile.absolutePath, sharedPath)
-                    }
-                    if (backboneEngineHandle == 0L && prefillFile.isFile && sharedFile.isFile) {
+                    if (prefillFile.isFile && sharedFile.isFile) {
                         backboneEngineHandle = VieNeuNativeOps.createBackboneEngine(prefillFile.absolutePath, sharedPath)
+                    }
+                    if (backboneEngineHandle == 0L && decFile.isFile) {
+                        backboneEngineHandle = VieNeuNativeOps.createBackboneEngine(decFile.absolutePath, sharedPath)
                     }
                 } else if (sharedFile.isFile) {
                     if (prefillFile.isFile) {
@@ -887,19 +887,11 @@ internal class VieNeuTurboRuntime(
             ).filterNotNull().flatMap { root ->
                 root.walkTopDown().maxDepth(3).filter { it.isFile && it.name == "vieneu_acoustic_cached.onnx" }
             }.firstOrNull()
-            val ordered = if (usesFrameGraph) {
-                listOfNotNull(
-                    frameAcFile.takeIf { it.isFile },
-                    cachedAcFile.takeIf { it.isFile },
-                    siblingAcFile,
-                )
-            } else {
-                listOfNotNull(
-                    cachedAcFile.takeIf { it.isFile },
-                    siblingAcFile,
-                    frameAcFile.takeIf { it.isFile },
-                )
-            }
+            val ordered = listOfNotNull(
+                cachedAcFile.takeIf { it.isFile },
+                siblingAcFile,
+                frameAcFile.takeIf { it.isFile },
+            )
             return ordered.distinctBy { it.absolutePath }
         }
     }

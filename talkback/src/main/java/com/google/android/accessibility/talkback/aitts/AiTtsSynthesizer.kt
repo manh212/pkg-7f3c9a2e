@@ -270,7 +270,12 @@ class AiTtsSynthesizer(private val context: Context) {
         if (!isActive()) return null
         stream?.finish(samples)
         val silence = TurboAudioQuality.edgeSilence(samples, SAMPLE_RATE)
-        val clip = ReaderAudioCache.Clip(floatToPcm16(samples), silence.first, silence.second, runtime.profile.backend)
+        val clip = ReaderAudioCache.Clip(
+          floatToPcm16(samples, model.id == TurboLocalTtsBridge.MODEL_HIGH_ID),
+          silence.first,
+          silence.second,
+          runtime.profile.backend,
+        )
         if (!isActive()) return null
         if (session != null) {
           cache.put(session, trimmed, clip)
@@ -289,7 +294,8 @@ class AiTtsSynthesizer(private val context: Context) {
     }
   }
 
-  fun floatToPcm16(samples: FloatArray): ShortArray = VieNeuClarity().toPcm16(samples)
+  fun floatToPcm16(samples: FloatArray, highTier: Boolean = false): ShortArray =
+    VieNeuClarity(highTier).toPcm16(samples)
 
   fun trimCache() {
     cache.clear()

@@ -4,7 +4,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.withSign
 
-internal class VieNeuClarity {
+internal class VieNeuClarity(highTier: Boolean = false) {
   private class Biquad(
     private val b0: Double,
     private val b1: Double,
@@ -23,26 +23,30 @@ internal class VieNeuClarity {
     }
   }
 
-  private val highPass40 = Biquad(0.99630444, -1.99260889, 0.99630444, -1.99259523, 0.99262254)
-  private val shelf2500 = Biquad(1.27591287, -1.98736472, 0.80811037, -1.49590254, 0.59256106)
-  private val presence3800 = Biquad(1.02097547, -1.50878982, 0.69586618, -1.50878982, 0.71684165)
-  private val shelf6700 = Biquad(1.31780825, -1.20068346, 0.41299112, -0.72590486, 0.25602077)
-  private val highPass5400 = Biquad(0.60319724, -1.20639449, 0.60319724, -1.04220229, 0.37058668)
-  private var highPower = 0.0
+  private val highPass65 = Biquad(0.99400166, -1.98800332, 0.99400166, -1.98796734, 0.98803930)
+  private val antiMud280 = Biquad(0.99816348, -1.95694060, 0.96009230, -1.95694060, 0.95825578)
+  private val clarity3200 = Biquad(1.06266339, -1.49899954, 0.57819588, -1.49899954, 0.64085928)
+  private val hfShape = if (highTier) {
+    Biquad(1.03651400, -0.10042024, 0.17955805, -0.05648514, 0.17213695)
+  } else {
+    Biquad(0.90879632, -0.02070243, 0.15600817, -0.13048215, 0.17458421)
+  }
+  private val sibilanceBand = Biquad(0.18010549, 0.0, -0.18010549, -1.04854506, 0.63978903)
+  private var sibilancePower = 0.0
   private var totalPower = 0.0
-  private var amount = 1.0
+  private var deEssAmount = 0.0
 
   fun apply(input: Float): Float {
-    val clean = highPass40.step(input.toDouble())
-    val high = highPass5400.step(clean)
-    highPower += 0.012579 * (high * high - highPower)
-    totalPower += 0.012579 * (clean * clean - totalPower)
-    val ratio = highPower / (totalPower + 0.000035)
-    val excess = ((ratio - 0.32) * 1.9).coerceIn(0.0, 1.0)
-    val target = 1.0 - 0.62 * excess
-    amount += (if (target < amount) 0.024295 else 0.0010005) * (target - amount)
-    val bright = shelf6700.step(presence3800.step(shelf2500.step(clean)))
-    return (clean + amount * (bright - clean)).toFloat()
+    val clean = highPass65.step(input.toDouble())
+    val shaped = hfShape.step(clarity3200.step(antiMud280.step(clean)))
+    val sibilant = sibilanceBand.step(shaped)
+    sibilancePower += 0.00692 * (sibilant * sibilant - sibilancePower)
+    totalPower += 0.00692 * (shaped * shaped - totalPower)
+    val ratio = sibilancePower / (totalPower + 0.000025)
+    val excess = ((ratio - 0.05) * 5.0).coerceIn(0.0, 1.0)
+    val target = 0.52 * excess
+    deEssAmount += (if (target > deEssAmount) 0.0138 else 0.00083) * (target - deEssAmount)
+    return (shaped - deEssAmount * sibilant).toFloat()
   }
 
   fun toPcm16(samples: FloatArray): ShortArray {
@@ -61,7 +65,7 @@ internal class VieNeuClarity {
   }
 
   companion object {
-    private const val KNEE = 30800f
-    private const val ROOM = 1600f
+    private const val KNEE = 30200f
+    private const val ROOM = 1800f
   }
 }

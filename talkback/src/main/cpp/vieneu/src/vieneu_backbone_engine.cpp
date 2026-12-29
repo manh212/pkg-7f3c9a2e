@@ -948,6 +948,45 @@ void gemv_i8_sdot(
 ) {
     const size_t stride = static_cast<size_t>(in_dim);
     int r = 0;
+    for (; r + 8 <= out_dim; r += 8) {
+        const int8_t* w0 = w + static_cast<size_t>(r + 0) * stride;
+        const int8_t* w1 = w + static_cast<size_t>(r + 1) * stride;
+        const int8_t* w2 = w + static_cast<size_t>(r + 2) * stride;
+        const int8_t* w3 = w + static_cast<size_t>(r + 3) * stride;
+        const int8_t* w4 = w + static_cast<size_t>(r + 4) * stride;
+        const int8_t* w5 = w + static_cast<size_t>(r + 5) * stride;
+        const int8_t* w6 = w + static_cast<size_t>(r + 6) * stride;
+        const int8_t* w7 = w + static_cast<size_t>(r + 7) * stride;
+        int32x4_t a0 = vdupq_n_s32(0), a1 = vdupq_n_s32(0), a2 = vdupq_n_s32(0), a3 = vdupq_n_s32(0);
+        int32x4_t a4 = vdupq_n_s32(0), a5 = vdupq_n_s32(0), a6 = vdupq_n_s32(0), a7 = vdupq_n_s32(0);
+        for (int j = 0; j + 16 <= in_dim; j += 16) {
+            if (j + 128 < in_dim) {
+                __builtin_prefetch(w0 + j + 128, 0, 0);
+                __builtin_prefetch(w1 + j + 128, 0, 0);
+                __builtin_prefetch(w2 + j + 128, 0, 0);
+                __builtin_prefetch(w3 + j + 128, 0, 0);
+                __builtin_prefetch(w4 + j + 128, 0, 0);
+                __builtin_prefetch(w5 + j + 128, 0, 0);
+                __builtin_prefetch(w6 + j + 128, 0, 0);
+                __builtin_prefetch(w7 + j + 128, 0, 0);
+            }
+            int8x16_t vx = vld1q_s8(qx + j);
+            a0 = vdotq_s32(a0, vld1q_s8(w0 + j), vx);
+            a1 = vdotq_s32(a1, vld1q_s8(w1 + j), vx);
+            a2 = vdotq_s32(a2, vld1q_s8(w2 + j), vx);
+            a3 = vdotq_s32(a3, vld1q_s8(w3 + j), vx);
+            a4 = vdotq_s32(a4, vld1q_s8(w4 + j), vx);
+            a5 = vdotq_s32(a5, vld1q_s8(w5 + j), vx);
+            a6 = vdotq_s32(a6, vld1q_s8(w6 + j), vx);
+            a7 = vdotq_s32(a7, vld1q_s8(w7 + j), vx);
+        }
+        int32x4_t sums0 = vpaddq_s32(vpaddq_s32(a0, a1), vpaddq_s32(a2, a3));
+        int32x4_t sums1 = vpaddq_s32(vpaddq_s32(a4, a5), vpaddq_s32(a6, a7));
+        float32x4_t fsum0 = vcvtq_f32_s32(vmlsq_n_s32(sums0, vld1q_s32(row_sums + r + 0), qa.zp_shifted));
+        float32x4_t fsum1 = vcvtq_f32_s32(vmlsq_n_s32(sums1, vld1q_s32(row_sums + r + 4), qa.zp_shifted));
+        vst1q_f32(out + r + 0, vmulq_f32(fsum0, vmulq_n_f32(vld1q_f32(scales + r + 0), qa.scale)));
+        vst1q_f32(out + r + 4, vmulq_f32(fsum1, vmulq_n_f32(vld1q_f32(scales + r + 4), qa.scale)));
+    }
     for (; r + 4 <= out_dim; r += 4) {
         const int8_t* w0 = w + static_cast<size_t>(r + 0) * stride;
         const int8_t* w1 = w + static_cast<size_t>(r + 1) * stride;

@@ -504,6 +504,22 @@ class ReaderAudioTest {
     }
     val limited = VieNeuClarity().toPcm16(hot)
     assertTrue(limited.all { kotlin.math.abs(it.toInt()) < 32400 })
+
+    fun rmsOfTone(freq: Double, amp: Double, highTier: Boolean): Double {
+      val tone = FloatArray(4800) { i -> (amp * kotlin.math.sin(2.0 * Math.PI * freq * i / sampleRate)).toFloat() }
+      val out = VieNeuClarity(highTier).toPcm16(tone)
+      var sum = 0.0
+      for (i in 2400 until out.size) {
+        val v = out[i].toDouble() / 32768.0
+        sum += v * v
+      }
+      return kotlin.math.sqrt(sum / (out.size - 2400))
+    }
+    val refRms = 0.2 / kotlin.math.sqrt(2.0)
+    assertTrue(rmsOfTone(3200.0, 0.2, false) > refRms * 1.25)
+    assertTrue(rmsOfTone(6700.0, 0.2, false) < refRms * 0.70)
+    assertTrue(rmsOfTone(14000.0, 0.2, false) < refRms * 0.92)
+    assertTrue(rmsOfTone(14000.0, 0.2, true) > refRms * 1.01)
   }
 
   @Test
@@ -521,16 +537,16 @@ class ReaderAudioTest {
   }
 
   @Test
-  fun frameGraphPrefersNativeQ4AcousticFileOverSiblingInt8Cache() {
+  fun frameGraphPrefersInt8AcousticCacheOverQ4FrameFile() {
     val root = java.nio.file.Files.createTempDirectory("vieneu-ac-select").toFile()
     try {
       val int4Dir = java.io.File(root, "vieneu-turbo-int4").apply { mkdirs() }
-      val int8Dir = java.io.File(root, "vieneu-turbo-int8").apply { mkdirs() }
+      val highDir = java.io.File(root, "vieneu-turbo-fp32").apply { mkdirs() }
       val frameFile = java.io.File(int4Dir, "vieneu_frame.onnx").apply { writeBytes(byteArrayOf(1)) }
-      val siblingCached = java.io.File(int8Dir, "vieneu_acoustic_cached.onnx").apply { writeBytes(byteArrayOf(2)) }
+      val siblingCached = java.io.File(highDir, "vieneu_acoustic_cached.onnx").apply { writeBytes(byteArrayOf(2)) }
 
       val int4Candidates = vn.nghetruyen.app.audio.localtts.VieNeuTurboRuntime.resolveNativeAcousticCandidates(int4Dir, true)
-      assertEquals(listOf(frameFile.absolutePath, siblingCached.absolutePath), int4Candidates.map { it.absolutePath })
+      assertEquals(listOf(siblingCached.absolutePath, frameFile.absolutePath), int4Candidates.map { it.absolutePath })
 
       val nonFrameCandidates = vn.nghetruyen.app.audio.localtts.VieNeuTurboRuntime.resolveNativeAcousticCandidates(int4Dir, false)
       assertEquals(listOf(siblingCached.absolutePath, frameFile.absolutePath), nonFrameCandidates.map { it.absolutePath })
