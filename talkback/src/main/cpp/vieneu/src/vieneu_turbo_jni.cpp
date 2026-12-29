@@ -810,7 +810,8 @@ Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeCodecDecodeStream(
     jintArray codes,
     jint num_frames,
     jint codebooks,
-    jfloatArray out_mono
+    jfloatArray out_mono,
+    jboolean use_fast_pool
 ) {
     if (handle == 0 || !codes || !out_mono || num_frames <= 0 || codebooks <= 0) return JNI_FALSE;
     auto* eng = reinterpret_cast<meridian_vieneu::NativeCodecEngine*>(handle);
@@ -827,7 +828,8 @@ Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeCodecDecodeStream(
         static_cast<int32_t>(num_frames),
         static_cast<int32_t>(codebooks),
         o_ptr,
-        static_cast<int32_t>(out_len));
+        static_cast<int32_t>(out_len),
+        use_fast_pool == JNI_TRUE);
     env->ReleaseIntArrayElements(codes, c_ptr, JNI_ABORT);
     env->ReleaseFloatArrayElements(out_mono, o_ptr, ok ? 0 : JNI_ABORT);
     return ok ? JNI_TRUE : JNI_FALSE;

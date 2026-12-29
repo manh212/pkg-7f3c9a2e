@@ -252,9 +252,18 @@ internal object VieNeuNativeOps {
         if (handle != 0L && isLoaded) runCatching { nativeCodecResetStream(handle) }
     }
 
-    fun codecDecodeStream(handle: Long, codes: IntArray, numFrames: Int, codebooks: Int, outMono: FloatArray): Boolean {
+    fun codecDecodeStream(
+        handle: Long,
+        codes: IntArray,
+        numFrames: Int,
+        codebooks: Int,
+        outMono: FloatArray,
+        useFastPool: Boolean = false,
+    ): Boolean {
         if (handle == 0L || !isLoaded) return false
-        return runCatching { nativeCodecDecodeStream(handle, codes, numFrames, codebooks, outMono) }.getOrDefault(false)
+        return runCatching {
+            nativeCodecDecodeStream(handle, codes, numFrames, codebooks, outMono, useFastPool)
+        }.getOrDefault(false)
     }
 
     fun openGguf(path: String, maxThreads: Int = 4): Long {
@@ -373,7 +382,14 @@ internal object VieNeuNativeOps {
     @JvmStatic private external fun nativeCodecEngineMode(handle: Long): String
     @JvmStatic private external fun nativeCodecDecode(handle: Long, codes: IntArray, numFrames: Int, codebooks: Int, outMono: FloatArray): Boolean
     @JvmStatic private external fun nativeCodecResetStream(handle: Long)
-    @JvmStatic private external fun nativeCodecDecodeStream(handle: Long, codes: IntArray, numFrames: Int, codebooks: Int, outMono: FloatArray): Boolean
+    @JvmStatic private external fun nativeCodecDecodeStream(
+        handle: Long,
+        codes: IntArray,
+        numFrames: Int,
+        codebooks: Int,
+        outMono: FloatArray,
+        useFastPool: Boolean,
+    ): Boolean
     @JvmStatic private external fun nativeOpenGguf(path: String, maxThreads: Int): Long
     @JvmStatic private external fun nativeCloseGguf(handle: Long)
     @JvmStatic private external fun nativeGgufSummary(handle: Long): String

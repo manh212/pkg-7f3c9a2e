@@ -467,6 +467,21 @@ class ReaderAudioTest {
   }
 
   @Test
+  fun fastNativeCausalFrameWindowCapsGroupAtEightAndContinuesPast110Frames() {
+    var now = 0L
+    val delivered = ArrayList<FloatArray>()
+    val window = FrameWindow(2.71f, clock = { now }) { delivered.add(it) }
+    window.enableCausal(fastNative = true)
+    now = 50L
+    window.offerCausal(FloatArray(4 * 3840) { 0.3f })
+    now = 90L
+    window.offerCausal(FloatArray(108 * 3840) { 0.4f })
+    assertEquals(112 * 3840, window.sent)
+    assertFalse(window.dueAtLeast(119))
+    assertTrue(window.dueAtLeast(120))
+  }
+
+  @Test
   fun vieneuClarityMatchesFullPassAcrossStreamedChunksAndLimitsPeaks() {
     val sampleRate = 48000.0
     val total = 4800

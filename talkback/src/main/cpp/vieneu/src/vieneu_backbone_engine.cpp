@@ -474,21 +474,25 @@ void repack_q4_rows_split64(
 ) {
     const int nb = in_dim / 128;
     const size_t row_bytes = static_cast<size_t>(nb) * 64;
-    for (int r = 0; r < out_dim; ++r) {
-        const size_t sr = static_cast<size_t>(row_offset + r);
-        std::memcpy(dst_scales + static_cast<size_t>(r) * nb, src_scales + sr * nb, static_cast<size_t>(nb) * sizeof(float));
-        const uint8_t* srow = src_q4 + sr * row_bytes;
-        uint8_t* drow = dst_q4 + static_cast<size_t>(r) * row_bytes;
+    for (int r = 0; r < out_dim; r += 4) {
+        const size_t grp_w = static_cast<size_t>(r) * nb * 64;
+        const size_t grp_s = static_cast<size_t>(r) * nb;
         for (int b = 0; b < nb; ++b) {
-            const uint8_t* sb = srow + b * 64;
-            uint8_t* db = drow + b * 64;
-            uint8_t tmp[128];
-            for (int i = 0; i < 64; ++i) {
-                tmp[2 * i + 0] = sb[i] & 0x0Fu;
-                tmp[2 * i + 1] = (sb[i] >> 4) & 0x0Fu;
-            }
-            for (int i = 0; i < 64; ++i) {
-                db[i] = static_cast<uint8_t>(tmp[i] | (tmp[i + 64] << 4));
+            uint8_t* dg = dst_q4 + grp_w + static_cast<size_t>(b) * 256;
+            float* ds = dst_scales + grp_s + static_cast<size_t>(b) * 4;
+            for (int lane = 0; lane < 4; ++lane) {
+                const size_t sr = static_cast<size_t>(row_offset + r + lane);
+                ds[lane] = src_scales[sr * nb + b];
+                const uint8_t* sb = src_q4 + sr * row_bytes + b * 64;
+                uint8_t* db = dg + lane * 64;
+                uint8_t tmp[128];
+                for (int i = 0; i < 64; ++i) {
+                    tmp[2 * i + 0] = sb[i] & 0x0Fu;
+                    tmp[2 * i + 1] = (sb[i] >> 4) & 0x0Fu;
+                }
+                for (int i = 0; i < 64; ++i) {
+                    db[i] = static_cast<uint8_t>(tmp[i] | (tmp[i + 64] << 4));
+                }
             }
         }
     }
@@ -851,23 +855,13 @@ void gemv_q4_sdot(
     float* out
 ) {
     const int nb = in_dim / 128;
-    const size_t row_bytes = static_cast<size_t>(nb) * 64;
     const uint8x16_t m0f = vdupq_n_u8(0x0Fu);
-    int r = 0;
-    for (; r + 4 <= out_dim; r += 4) {
-        const uint8_t* w0 = w_q4 + static_cast<size_t>(r + 0) * row_bytes;
-        const uint8_t* w1 = w_q4 + static_cast<size_t>(r + 1) * row_bytes;
-        const uint8_t* w2 = w_q4 + static_cast<size_t>(r + 2) * row_bytes;
-        const uint8_t* w3 = w_q4 + static_cast<size_t>(r + 3) * row_bytes;
-        const float* s0 = scales + static_cast<size_t>(r + 0) * nb;
-        const float* s1 = scales + static_cast<size_t>(r + 1) * nb;
-        const float* s2 = scales + static_cast<size_t>(r + 2) * nb;
-        const float* s3 = scales + static_cast<size_t>(r + 3) * nb;
-        float sum0 = 0.0f;
-        float sum1 = 0.0f;
-        float sum2 = 0.0f;
-        float sum3 = 0.0f;
-        for (int b = 0; b < nb; ++b) {
+    for (int r = 0; r + 4 <= out_dim; r += 4) {
+        const uint8_t* p = w_q4 + static_cast<size_t>(r) * nb * 64;
+        const float* sc = scales + static_cast<size_t>(r) * nb;
+        float32x4_t vsum = vdupq_n_f32(0.0f);
+        for (int b = 0; b < nb; ++b, p += 256, sc += 4) {
+            __builtin_prefetch(p + 512, 0, 0);
             const int8_t* xb = qx + b * 128;
             int8x16_t x0 = vld1q_s8(xb + 0);
             int8x16_t x1 = vld1q_s8(xb + 16);
@@ -878,55 +872,15 @@ void gemv_q4_sdot(
             int8x16_t x6 = vld1q_s8(xb + 96);
             int8x16_t x7 = vld1q_s8(xb + 112);
 
-            const uint8_t* p0 = w0 + b * 64;
-            const uint8_t* p1 = w1 + b * 64;
-            const uint8_t* p2 = w2 + b * 64;
-            const uint8_t* p3 = w3 + b * 64;
-            __builtin_prefetch(p0 + 128, 0, 0);
-            __builtin_prefetch(p1 + 128, 0, 0);
-            __builtin_prefetch(p2 + 128, 0, 0);
-            __builtin_prefetch(p3 + 128, 0, 0);
-
-            int32x4_t a0 = dot128_q4_sdot(p0, m0f, x0, x1, x2, x3, x4, x5, x6, x7);
-            int32x4_t a1 = dot128_q4_sdot(p1, m0f, x0, x1, x2, x3, x4, x5, x6, x7);
-            int32x4_t a2 = dot128_q4_sdot(p2, m0f, x0, x1, x2, x3, x4, x5, x6, x7);
-            int32x4_t a3 = dot128_q4_sdot(p3, m0f, x0, x1, x2, x3, x4, x5, x6, x7);
+            int32x4_t a0 = dot128_q4_sdot(p + 0, m0f, x0, x1, x2, x3, x4, x5, x6, x7);
+            int32x4_t a1 = dot128_q4_sdot(p + 64, m0f, x0, x1, x2, x3, x4, x5, x6, x7);
+            int32x4_t a2 = dot128_q4_sdot(p + 128, m0f, x0, x1, x2, x3, x4, x5, x6, x7);
+            int32x4_t a3 = dot128_q4_sdot(p + 192, m0f, x0, x1, x2, x3, x4, x5, x6, x7);
             int32x4_t dots = vpaddq_s32(vpaddq_s32(a0, a1), vpaddq_s32(a2, a3));
             dots = vsubq_s32(dots, vdupq_n_s32(x_sums8[b]));
-            const float xs = x_scales[b];
-            sum0 += static_cast<float>(vgetq_lane_s32(dots, 0)) * (s0[b] * xs);
-            sum1 += static_cast<float>(vgetq_lane_s32(dots, 1)) * (s1[b] * xs);
-            sum2 += static_cast<float>(vgetq_lane_s32(dots, 2)) * (s2[b] * xs);
-            sum3 += static_cast<float>(vgetq_lane_s32(dots, 3)) * (s3[b] * xs);
+            vsum = vfmaq_f32(vsum, vcvtq_f32_s32(dots), vmulq_n_f32(vld1q_f32(sc), x_scales[b]));
         }
-        out[r + 0] = sum0;
-        out[r + 1] = sum1;
-        out[r + 2] = sum2;
-        out[r + 3] = sum3;
-    }
-    for (; r < out_dim; ++r) {
-        const uint8_t* wr = w_q4 + static_cast<size_t>(r) * row_bytes;
-        const float* sr = scales + static_cast<size_t>(r) * nb;
-        float sum = 0.0f;
-        for (int b = 0; b < nb; ++b) {
-            const int8_t* xb = qx + b * 128;
-            const uint8_t* p = wr + b * 64;
-            uint8x16_t v0 = vld1q_u8(p + 0);
-            uint8x16_t v1 = vld1q_u8(p + 16);
-            uint8x16_t v2 = vld1q_u8(p + 32);
-            uint8x16_t v3 = vld1q_u8(p + 48);
-            int32x4_t acc = vdupq_n_s32(0);
-            acc = vdotq_s32(acc, vreinterpretq_s8_u8(vandq_u8(v0, m0f)), vld1q_s8(xb + 0));
-            acc = vdotq_s32(acc, vreinterpretq_s8_u8(vandq_u8(v1, m0f)), vld1q_s8(xb + 16));
-            acc = vdotq_s32(acc, vreinterpretq_s8_u8(vandq_u8(v2, m0f)), vld1q_s8(xb + 32));
-            acc = vdotq_s32(acc, vreinterpretq_s8_u8(vandq_u8(v3, m0f)), vld1q_s8(xb + 48));
-            acc = vdotq_s32(acc, vreinterpretq_s8_u8(vshrq_n_u8(v0, 4)), vld1q_s8(xb + 64));
-            acc = vdotq_s32(acc, vreinterpretq_s8_u8(vshrq_n_u8(v1, 4)), vld1q_s8(xb + 80));
-            acc = vdotq_s32(acc, vreinterpretq_s8_u8(vshrq_n_u8(v2, 4)), vld1q_s8(xb + 96));
-            acc = vdotq_s32(acc, vreinterpretq_s8_u8(vshrq_n_u8(v3, 4)), vld1q_s8(xb + 112));
-            sum += static_cast<float>(vaddvq_s32(acc) - x_sums8[b]) * (sr[b] * x_scales[b]);
-        }
-        out[r] = sum;
+        vst1q_f32(out + r, vsum);
     }
 }
 
@@ -1187,39 +1141,47 @@ void gemm_q4_i8mm_slice(
     float* out_base
 ) {
     const int nb = in_dim / 128;
-    const size_t row_bytes = static_cast<size_t>(nb) * 64;
     const size_t blk_pack_stride = 16 * 16;
     const size_t tok_pack_stride = static_cast<size_t>(nb) * blk_pack_stride;
     const int b_pairs = batch / 2;
     const bool has_tail_b = (batch & 1) != 0;
 
-    alignas(64) int8_t wp0[256];
-    alignas(64) int8_t wp1[256];
+    alignas(64) int8_t wp0_all[24 * 256];
+    alignas(64) int8_t wp1_all[24 * 256];
 
-    for (int b = 0; b < batch; ++b) {
-        std::memset(out_base + static_cast<size_t>(b) * out_dim + r0, 0, static_cast<size_t>(r1 - r0) * sizeof(float));
-    }
-
-    int r = r0;
-    for (; r + 4 <= r1; r += 4) {
-        const uint8_t* wr0 = w_q4 + static_cast<size_t>(r + 0) * row_bytes;
-        const uint8_t* wr1 = w_q4 + static_cast<size_t>(r + 1) * row_bytes;
-        const uint8_t* wr2 = w_q4 + static_cast<size_t>(r + 2) * row_bytes;
-        const uint8_t* wr3 = w_q4 + static_cast<size_t>(r + 3) * row_bytes;
-        const float* sc0 = scales + static_cast<size_t>(r + 0) * nb;
-        const float* sc1 = scales + static_cast<size_t>(r + 1) * nb;
-        const float* sc2 = scales + static_cast<size_t>(r + 2) * nb;
-        const float* sc3 = scales + static_cast<size_t>(r + 3) * nb;
-
+    for (int r = r0; r + 4 <= r1; r += 4) {
+        const uint8_t* p = w_q4 + static_cast<size_t>(r) * nb * 64;
+        const float* sc_base = scales + static_cast<size_t>(r) * nb;
         for (int blk = 0; blk < nb; ++blk) {
-            unpack_q4_pair_block128_i8mm(wr0 + blk * 64, wr1 + blk * 64, wp0);
-            unpack_q4_pair_block128_i8mm(wr2 + blk * 64, wr3 + blk * 64, wp1);
-            const float s0 = sc0[blk], s1 = sc1[blk], s2 = sc2[blk], s3 = sc3[blk];
+            const uint8_t* pg = p + static_cast<size_t>(blk) * 256;
+            unpack_q4_pair_block128_i8mm(pg + 0, pg + 64, wp0_all + static_cast<size_t>(blk) * 256);
+            unpack_q4_pair_block128_i8mm(pg + 128, pg + 192, wp1_all + static_cast<size_t>(blk) * 256);
+        }
 
-            int bp = 0;
-            for (; bp + 2 <= b_pairs; bp += 2) {
-                const int8_t* xp0 = x_pack + static_cast<size_t>(bp + 0) * tok_pack_stride + static_cast<size_t>(blk) * blk_pack_stride;
-                const int8_t* xp1 = x_pack + static_cast<size_t>(bp + 1) * tok_pack_stride + static_cast<size_t>(blk) * blk_pack_stride;
+        int bp = 0;
+        for (; bp + 2 <= b_pairs; bp += 2) {
+            const int8_t* xp0_base = x_pack + static_cast<size_t>(bp + 0) * tok_pack_stride;
+            const int8_t* xp1_base = x_pack + static_cast<size_t>(bp + 1) * tok_pack_stride;
+            const int b0 = bp * 2, b1 = b0 + 1, b2 = b0 + 2, b3 = b0 + 3;
+            const float* xs0_p = x_scales + static_cast<size_t>(b0) * nb;
+            const float* xs1_p = x_scales + static_cast<size_t>(b1) * nb;
+            const float* xs2_p = x_scales + static_cast<size_t>(b2) * nb;
+            const float* xs3_p = x_scales + static_cast<size_t>(b3) * nb;
+            const int32_t* xm0_p = x_sums8 + static_cast<size_t>(b0) * nb;
+            const int32_t* xm1_p = x_sums8 + static_cast<size_t>(b1) * nb;
+            const int32_t* xm2_p = x_sums8 + static_cast<size_t>(b2) * nb;
+            const int32_t* xm3_p = x_sums8 + static_cast<size_t>(b3) * nb;
+
+            float32x4_t acc0 = vdupq_n_f32(0.0f);
+            float32x4_t acc1 = vdupq_n_f32(0.0f);
+            float32x4_t acc2 = vdupq_n_f32(0.0f);
+            float32x4_t acc3 = vdupq_n_f32(0.0f);
+
+            for (int blk = 0; blk < nb; ++blk) {
+                const int8_t* wp0 = wp0_all + static_cast<size_t>(blk) * 256;
+                const int8_t* wp1 = wp1_all + static_cast<size_t>(blk) * 256;
+                const int8_t* xp0 = xp0_base + static_cast<size_t>(blk) * blk_pack_stride;
+                const int8_t* xp1 = xp1_base + static_cast<size_t>(blk) * blk_pack_stride;
                 int32x4_t c00 = vdupq_n_s32(0), c01 = vdupq_n_s32(0);
                 int32x4_t c10 = vdupq_n_s32(0), c11 = vdupq_n_s32(0);
                 for (int kt = 0; kt < 16; ++kt) {
@@ -1232,108 +1194,70 @@ void gemm_q4_i8mm_slice(
                     c10 = vmmlaq_s32(c10, va1, vb0);
                     c11 = vmmlaq_s32(c11, va1, vb1);
                 }
-                const int b0 = bp * 2, b1 = b0 + 1, b2 = b0 + 2, b3 = b0 + 3;
-                const float xs0 = x_scales[b0 * nb + blk], xs1 = x_scales[b1 * nb + blk];
-                const float xs2 = x_scales[b2 * nb + blk], xs3 = x_scales[b3 * nb + blk];
-                const int32_t xm0 = x_sums8[b0 * nb + blk], xm1 = x_sums8[b1 * nb + blk];
-                const int32_t xm2 = x_sums8[b2 * nb + blk], xm3 = x_sums8[b3 * nb + blk];
-                float* o0 = out_base + static_cast<size_t>(b0) * out_dim + r;
-                float* o1 = out_base + static_cast<size_t>(b1) * out_dim + r;
-                float* o2 = out_base + static_cast<size_t>(b2) * out_dim + r;
-                float* o3 = out_base + static_cast<size_t>(b3) * out_dim + r;
-                o0[0] += static_cast<float>(vgetq_lane_s32(c00, 0) - xm0) * (s0 * xs0);
-                o1[0] += static_cast<float>(vgetq_lane_s32(c00, 1) - xm1) * (s0 * xs1);
-                o0[1] += static_cast<float>(vgetq_lane_s32(c00, 2) - xm0) * (s1 * xs0);
-                o1[1] += static_cast<float>(vgetq_lane_s32(c00, 3) - xm1) * (s1 * xs1);
-                o0[2] += static_cast<float>(vgetq_lane_s32(c10, 0) - xm0) * (s2 * xs0);
-                o1[2] += static_cast<float>(vgetq_lane_s32(c10, 1) - xm1) * (s2 * xs1);
-                o0[3] += static_cast<float>(vgetq_lane_s32(c10, 2) - xm0) * (s3 * xs0);
-                o1[3] += static_cast<float>(vgetq_lane_s32(c10, 3) - xm1) * (s3 * xs1);
-
-                o2[0] += static_cast<float>(vgetq_lane_s32(c01, 0) - xm2) * (s0 * xs2);
-                o3[0] += static_cast<float>(vgetq_lane_s32(c01, 1) - xm3) * (s0 * xs3);
-                o2[1] += static_cast<float>(vgetq_lane_s32(c01, 2) - xm2) * (s1 * xs2);
-                o3[1] += static_cast<float>(vgetq_lane_s32(c01, 3) - xm3) * (s1 * xs3);
-                o2[2] += static_cast<float>(vgetq_lane_s32(c11, 0) - xm2) * (s2 * xs2);
-                o3[2] += static_cast<float>(vgetq_lane_s32(c11, 1) - xm3) * (s2 * xs3);
-                o2[3] += static_cast<float>(vgetq_lane_s32(c11, 2) - xm2) * (s3 * xs2);
-                o3[3] += static_cast<float>(vgetq_lane_s32(c11, 3) - xm3) * (s3 * xs3);
+                float32x4_t vs = vld1q_f32(sc_base + static_cast<size_t>(blk) * 4);
+                int32x4_t d0 = vsubq_s32(vuzp1q_s32(c00, c10), vdupq_n_s32(xm0_p[blk]));
+                int32x4_t d1 = vsubq_s32(vuzp2q_s32(c00, c10), vdupq_n_s32(xm1_p[blk]));
+                int32x4_t d2 = vsubq_s32(vuzp1q_s32(c01, c11), vdupq_n_s32(xm2_p[blk]));
+                int32x4_t d3 = vsubq_s32(vuzp2q_s32(c01, c11), vdupq_n_s32(xm3_p[blk]));
+                acc0 = vfmaq_f32(acc0, vcvtq_f32_s32(d0), vmulq_n_f32(vs, xs0_p[blk]));
+                acc1 = vfmaq_f32(acc1, vcvtq_f32_s32(d1), vmulq_n_f32(vs, xs1_p[blk]));
+                acc2 = vfmaq_f32(acc2, vcvtq_f32_s32(d2), vmulq_n_f32(vs, xs2_p[blk]));
+                acc3 = vfmaq_f32(acc3, vcvtq_f32_s32(d3), vmulq_n_f32(vs, xs3_p[blk]));
             }
-            for (; bp < b_pairs; ++bp) {
-                const int8_t* xp0 = x_pack + static_cast<size_t>(bp) * tok_pack_stride + static_cast<size_t>(blk) * blk_pack_stride;
-                int32x4_t c00 = vdupq_n_s32(0), c10 = vdupq_n_s32(0);
-                for (int kt = 0; kt < 16; ++kt) {
-                    int8x16_t vb0 = vld1q_s8(xp0 + kt * 16);
-                    c00 = vmmlaq_s32(c00, vld1q_s8(wp0 + kt * 16), vb0);
-                    c10 = vmmlaq_s32(c10, vld1q_s8(wp1 + kt * 16), vb0);
-                }
-                const int b0 = bp * 2, b1 = b0 + 1;
-                const float xs0 = x_scales[b0 * nb + blk], xs1 = x_scales[b1 * nb + blk];
-                const int32_t xm0 = x_sums8[b0 * nb + blk], xm1 = x_sums8[b1 * nb + blk];
-                float* o0 = out_base + static_cast<size_t>(b0) * out_dim + r;
-                float* o1 = out_base + static_cast<size_t>(b1) * out_dim + r;
-                o0[0] += static_cast<float>(vgetq_lane_s32(c00, 0) - xm0) * (s0 * xs0);
-                o1[0] += static_cast<float>(vgetq_lane_s32(c00, 1) - xm1) * (s0 * xs1);
-                o0[1] += static_cast<float>(vgetq_lane_s32(c00, 2) - xm0) * (s1 * xs0);
-                o1[1] += static_cast<float>(vgetq_lane_s32(c00, 3) - xm1) * (s1 * xs1);
-                o0[2] += static_cast<float>(vgetq_lane_s32(c10, 0) - xm0) * (s2 * xs0);
-                o1[2] += static_cast<float>(vgetq_lane_s32(c10, 1) - xm1) * (s2 * xs1);
-                o0[3] += static_cast<float>(vgetq_lane_s32(c10, 2) - xm0) * (s3 * xs0);
-                o1[3] += static_cast<float>(vgetq_lane_s32(c10, 3) - xm1) * (s3 * xs1);
-            }
-            if (has_tail_b) {
-                const int b0 = b_pairs * 2;
-                const int8_t* xp0 = x_pack + static_cast<size_t>(b_pairs) * tok_pack_stride + static_cast<size_t>(blk) * blk_pack_stride;
-                int32x4_t c00 = vdupq_n_s32(0), c10 = vdupq_n_s32(0);
-                for (int kt = 0; kt < 16; ++kt) {
-                    int8x16_t vb0 = vld1q_s8(xp0 + kt * 16);
-                    c00 = vmmlaq_s32(c00, vld1q_s8(wp0 + kt * 16), vb0);
-                    c10 = vmmlaq_s32(c10, vld1q_s8(wp1 + kt * 16), vb0);
-                }
-                const float xs0 = x_scales[b0 * nb + blk];
-                const int32_t xm0 = x_sums8[b0 * nb + blk];
-                float* o0 = out_base + static_cast<size_t>(b0) * out_dim + r;
-                o0[0] += static_cast<float>(vgetq_lane_s32(c00, 0) - xm0) * (s0 * xs0);
-                o0[1] += static_cast<float>(vgetq_lane_s32(c00, 2) - xm0) * (s1 * xs0);
-                o0[2] += static_cast<float>(vgetq_lane_s32(c10, 0) - xm0) * (s2 * xs0);
-                o0[3] += static_cast<float>(vgetq_lane_s32(c10, 2) - xm0) * (s3 * xs0);
-            }
+            vst1q_f32(out_base + static_cast<size_t>(b0) * out_dim + r, acc0);
+            vst1q_f32(out_base + static_cast<size_t>(b1) * out_dim + r, acc1);
+            vst1q_f32(out_base + static_cast<size_t>(b2) * out_dim + r, acc2);
+            vst1q_f32(out_base + static_cast<size_t>(b3) * out_dim + r, acc3);
         }
-    }
-    for (; r + 2 <= r1; r += 2) {
-        const uint8_t* wr0 = w_q4 + static_cast<size_t>(r + 0) * row_bytes;
-        const uint8_t* wr1 = w_q4 + static_cast<size_t>(r + 1) * row_bytes;
-        const float* sc0 = scales + static_cast<size_t>(r + 0) * nb;
-        const float* sc1 = scales + static_cast<size_t>(r + 1) * nb;
-        for (int blk = 0; blk < nb; ++blk) {
-            unpack_q4_pair_block128_i8mm(wr0 + blk * 64, wr1 + blk * 64, wp0);
-            const float s0 = sc0[blk], s1 = sc1[blk];
-            for (int bp = 0; bp < b_pairs; ++bp) {
-                const int8_t* xp0 = x_pack + static_cast<size_t>(bp) * tok_pack_stride + static_cast<size_t>(blk) * blk_pack_stride;
-                int32x4_t c00 = vdupq_n_s32(0);
+        for (; bp < b_pairs; ++bp) {
+            const int8_t* xp0_base = x_pack + static_cast<size_t>(bp) * tok_pack_stride;
+            const int b0 = bp * 2, b1 = b0 + 1;
+            const float* xs0_p = x_scales + static_cast<size_t>(b0) * nb;
+            const float* xs1_p = x_scales + static_cast<size_t>(b1) * nb;
+            const int32_t* xm0_p = x_sums8 + static_cast<size_t>(b0) * nb;
+            const int32_t* xm1_p = x_sums8 + static_cast<size_t>(b1) * nb;
+            float32x4_t acc0 = vdupq_n_f32(0.0f);
+            float32x4_t acc1 = vdupq_n_f32(0.0f);
+            for (int blk = 0; blk < nb; ++blk) {
+                const int8_t* wp0 = wp0_all + static_cast<size_t>(blk) * 256;
+                const int8_t* wp1 = wp1_all + static_cast<size_t>(blk) * 256;
+                const int8_t* xp0 = xp0_base + static_cast<size_t>(blk) * blk_pack_stride;
+                int32x4_t c00 = vdupq_n_s32(0), c10 = vdupq_n_s32(0);
                 for (int kt = 0; kt < 16; ++kt) {
-                    c00 = vmmlaq_s32(c00, vld1q_s8(wp0 + kt * 16), vld1q_s8(xp0 + kt * 16));
+                    int8x16_t vb0 = vld1q_s8(xp0 + kt * 16);
+                    c00 = vmmlaq_s32(c00, vld1q_s8(wp0 + kt * 16), vb0);
+                    c10 = vmmlaq_s32(c10, vld1q_s8(wp1 + kt * 16), vb0);
                 }
-                const int b0 = bp * 2, b1 = b0 + 1;
-                const float xs0 = x_scales[b0 * nb + blk], xs1 = x_scales[b1 * nb + blk];
-                const int32_t xm0 = x_sums8[b0 * nb + blk], xm1 = x_sums8[b1 * nb + blk];
-                out_base[static_cast<size_t>(b0) * out_dim + r + 0] += static_cast<float>(vgetq_lane_s32(c00, 0) - xm0) * (s0 * xs0);
-                out_base[static_cast<size_t>(b1) * out_dim + r + 0] += static_cast<float>(vgetq_lane_s32(c00, 1) - xm1) * (s0 * xs1);
-                out_base[static_cast<size_t>(b0) * out_dim + r + 1] += static_cast<float>(vgetq_lane_s32(c00, 2) - xm0) * (s1 * xs0);
-                out_base[static_cast<size_t>(b1) * out_dim + r + 1] += static_cast<float>(vgetq_lane_s32(c00, 3) - xm1) * (s1 * xs1);
+                float32x4_t vs = vld1q_f32(sc_base + static_cast<size_t>(blk) * 4);
+                int32x4_t d0 = vsubq_s32(vuzp1q_s32(c00, c10), vdupq_n_s32(xm0_p[blk]));
+                int32x4_t d1 = vsubq_s32(vuzp2q_s32(c00, c10), vdupq_n_s32(xm1_p[blk]));
+                acc0 = vfmaq_f32(acc0, vcvtq_f32_s32(d0), vmulq_n_f32(vs, xs0_p[blk]));
+                acc1 = vfmaq_f32(acc1, vcvtq_f32_s32(d1), vmulq_n_f32(vs, xs1_p[blk]));
             }
-            if (has_tail_b) {
-                const int b0 = b_pairs * 2;
-                const int8_t* xp0 = x_pack + static_cast<size_t>(b_pairs) * tok_pack_stride + static_cast<size_t>(blk) * blk_pack_stride;
-                int32x4_t c00 = vdupq_n_s32(0);
+            vst1q_f32(out_base + static_cast<size_t>(b0) * out_dim + r, acc0);
+            vst1q_f32(out_base + static_cast<size_t>(b1) * out_dim + r, acc1);
+        }
+        if (has_tail_b) {
+            const int b0 = b_pairs * 2;
+            const int8_t* xp0_base = x_pack + static_cast<size_t>(b_pairs) * tok_pack_stride;
+            const float* xs0_p = x_scales + static_cast<size_t>(b0) * nb;
+            const int32_t* xm0_p = x_sums8 + static_cast<size_t>(b0) * nb;
+            float32x4_t acc0 = vdupq_n_f32(0.0f);
+            for (int blk = 0; blk < nb; ++blk) {
+                const int8_t* wp0 = wp0_all + static_cast<size_t>(blk) * 256;
+                const int8_t* wp1 = wp1_all + static_cast<size_t>(blk) * 256;
+                const int8_t* xp0 = xp0_base + static_cast<size_t>(blk) * blk_pack_stride;
+                int32x4_t c00 = vdupq_n_s32(0), c10 = vdupq_n_s32(0);
                 for (int kt = 0; kt < 16; ++kt) {
-                    c00 = vmmlaq_s32(c00, vld1q_s8(wp0 + kt * 16), vld1q_s8(xp0 + kt * 16));
+                    int8x16_t vb0 = vld1q_s8(xp0 + kt * 16);
+                    c00 = vmmlaq_s32(c00, vld1q_s8(wp0 + kt * 16), vb0);
+                    c10 = vmmlaq_s32(c10, vld1q_s8(wp1 + kt * 16), vb0);
                 }
-                const float xs0 = x_scales[b0 * nb + blk];
-                const int32_t xm0 = x_sums8[b0 * nb + blk];
-                out_base[static_cast<size_t>(b0) * out_dim + r + 0] += static_cast<float>(vgetq_lane_s32(c00, 0) - xm0) * (s0 * xs0);
-                out_base[static_cast<size_t>(b0) * out_dim + r + 1] += static_cast<float>(vgetq_lane_s32(c00, 2) - xm0) * (s1 * xs0);
+                float32x4_t vs = vld1q_f32(sc_base + static_cast<size_t>(blk) * 4);
+                int32x4_t d0 = vsubq_s32(vuzp1q_s32(c00, c10), vdupq_n_s32(xm0_p[blk]));
+                acc0 = vfmaq_f32(acc0, vcvtq_f32_s32(d0), vmulq_n_f32(vs, xs0_p[blk]));
             }
+            vst1q_f32(out_base + static_cast<size_t>(b0) * out_dim + r, acc0);
         }
     }
 }
@@ -1386,23 +1310,29 @@ void gemv_q4_fallback(
     float* out
 ) {
     const int nb = in_dim / 128;
-    const size_t row_bytes = static_cast<size_t>(nb) * 64;
-    for (int r = 0; r < out_dim; ++r) {
-        const uint8_t* wr = w_q4 + static_cast<size_t>(r) * row_bytes;
-        const float* sr = scales + static_cast<size_t>(r) * nb;
-        float total = 0.0f;
-        for (int b = 0; b < nb; ++b) {
-            const uint8_t* p = wr + b * 64;
+    for (int r = 0; r + 4 <= out_dim; r += 4) {
+        const uint8_t* p = w_q4 + static_cast<size_t>(r) * nb * 64;
+        const float* sc = scales + static_cast<size_t>(r) * nb;
+        float totals[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+        for (int b = 0; b < nb; ++b, p += 256, sc += 4) {
             const int8_t* xb = qx + b * 128;
-            int32_t acc = 0;
-            for (int i = 0; i < 64; ++i) {
-                uint8_t byte = p[i];
-                acc += static_cast<int32_t>(byte & 0x0Fu) * static_cast<int32_t>(xb[i]);
-                acc += static_cast<int32_t>(byte >> 4) * static_cast<int32_t>(xb[i + 64]);
+            const int32_t xm = x_sums8[b];
+            const float xs = x_scales[b];
+            for (int lane = 0; lane < 4; ++lane) {
+                const uint8_t* pl = p + lane * 64;
+                int32_t acc = 0;
+                for (int i = 0; i < 64; ++i) {
+                    uint8_t byte = pl[i];
+                    acc += static_cast<int32_t>(byte & 0x0Fu) * static_cast<int32_t>(xb[i]);
+                    acc += static_cast<int32_t>(byte >> 4) * static_cast<int32_t>(xb[i + 64]);
+                }
+                totals[lane] += static_cast<float>(acc - xm) * (sc[lane] * xs);
             }
-            total += static_cast<float>(acc - x_sums8[b]) * (sr[b] * x_scales[b]);
         }
-        out[r] = total;
+        out[r + 0] = totals[0];
+        out[r + 1] = totals[1];
+        out[r + 2] = totals[2];
+        out[r + 3] = totals[3];
     }
 }
 
@@ -1903,18 +1833,11 @@ bool NativeBackboneEngine::prefill(const float* prompt_embeds, int prompt_len, f
 bool NativeBackboneEngine::decode_step(const float* token_embed, int pos, float* out_hidden) {
     if (!valid_ || !token_embed || !out_hidden || pos < 0 || pos >= kMaxSeq || kv_len_ >= kMaxSeq) return false;
 
-    alignas(64) float x[kHidden];
-    alignas(64) float h[kHidden];
-    alignas(64) int8_t qx[kInter];
-    alignas(64) float x_scales[kInter / kQ4Block];
-    alignas(64) int32_t x_sums8[kInter / kQ4Block];
-    QuantAct qa_shared{0.0f, 0};
+    alignas(64) float x_final[kHidden];
     alignas(64) float qkv[kQkvDim];
     alignas(64) float attn_out[kHidden];
     alignas(64) float o_out[kHidden];
     alignas(64) float ffn[kInter];
-
-    std::memcpy(x, token_embed, kHidden * sizeof(float));
 
     const int kv_slot = kv_len_;
     const int seq = kv_slot + 1;
@@ -1930,21 +1853,27 @@ bool NativeBackboneEngine::decode_step(const float* token_embed, int pos, float*
         split_range(kHidden, 16, tid, nthreads, hid_r0, hid_r1);
         int int_r0 = 0, int_r1 = 0;
         split_range(kInter, 16, tid, nthreads, int_r0, int_r1);
-        int hd_r0 = 0, hd_r1 = 0;
-        split_range(kHeads, 1, tid, nthreads, hd_r0, hd_r1);
         int kv_r0 = 0, kv_r1 = 0;
         split_range(kKvHeads, 1, tid, nthreads, kv_r0, kv_r1);
 
+        alignas(64) float x_loc[kHidden];
+        alignas(64) float h_loc[kHidden];
+        alignas(64) int8_t qx_loc[kInter];
+        alignas(64) float xs_loc[kInter / kQ4Block];
+        alignas(64) int32_t xm_loc[kInter / kQ4Block];
         alignas(64) float scores[kMaxSeq];
         alignas(64) float kh_tmp[kHeadDim];
         alignas(64) float up_strip[64];
+        QuantAct qa_loc{0.0f, 0};
+
+        std::memcpy(x_loc, token_embed, kHidden * sizeof(float));
 
         auto run_gemv = [&](const QuantLinear& ql, int r0, int r1, float* dst) {
             if (r0 >= r1) return;
             if (ql.q4) {
-                gemv_q4_slice(has_sdot_, ql.w_q4, ql.scales, r0, r1, ql.in_dim, qx, x_scales, x_sums8, dst + r0);
+                gemv_q4_slice(has_sdot_, ql.w_q4, ql.scales, r0, r1, ql.in_dim, qx_loc, xs_loc, xm_loc, dst + r0);
             } else {
-                gemv_i8_slice(has_sdot_, ql.w, ql.scales, ql.row_sums, r0, r1, ql.in_dim, qx, qa_shared, dst + r0);
+                gemv_i8_slice(has_sdot_, ql.w, ql.scales, ql.row_sums, r0, r1, ql.in_dim, qx_loc, qa_loc, dst + r0);
             }
         };
 
@@ -1952,12 +1881,9 @@ bool NativeBackboneEngine::decode_step(const float* token_embed, int pos, float*
             const Layer& lay = layers_[l];
             const size_t layer_kv_base = static_cast<size_t>(l) * kKvHeads * kMaxSeq * kHeadDim;
 
-            if (tid == 0) {
-                rms_norm(x, lay.in_norm, h, kHidden, kEps);
-                if (is_q4_) quantize_vec_blk128(h, kHidden, qx, x_scales, x_sums8);
-                else qa_shared = quantize_vec_asym_i8(h, kHidden, qx);
-            }
-            barrier.wait();
+            rms_norm(x_loc, lay.in_norm, h_loc, kHidden, kEps);
+            if (is_q4_) quantize_vec_blk128(h_loc, kHidden, qx_loc, xs_loc, xm_loc);
+            else qa_loc = quantize_vec_asym_i8(h_loc, kHidden, qx_loc);
 
             run_gemv(lay.qkv_proj, qkv_r0, qkv_r1, qkv);
             barrier.wait();
@@ -1970,83 +1896,72 @@ bool NativeBackboneEngine::decode_step(const float* token_embed, int pos, float*
                 apply_rope(kh_tmp, cos_p, sin_p, kHeadDim);
                 store_f32_to_f16(kh_tmp, k_cache_ + head_base + static_cast<size_t>(kv_slot) * kHeadDim, kHeadDim);
                 store_f32_to_f16(v_raw + kvh * kHeadDim, v_cache_ + head_base + static_cast<size_t>(kv_slot) * kHeadDim, kHeadDim);
-            }
-            barrier.wait();
 
-            for (int hd = hd_r0; hd < hd_r1; ++hd) {
-                float* qh = qkv + hd * kHeadDim;
-                rms_norm(qh, lay.q_norm, qh, kHeadDim, kEps);
-                apply_rope(qh, cos_p, sin_p, kHeadDim);
-
-                const int kvh = hd / kGqaGroup;
-                const size_t head_base = layer_kv_base + static_cast<size_t>(kvh) * kMaxSeq * kHeadDim;
                 const uint16_t* kc = k_cache_ + head_base;
                 const uint16_t* vc = v_cache_ + head_base;
+                const int hd_end = (kvh + 1) * kGqaGroup;
+                for (int hd = kvh * kGqaGroup; hd < hd_end; ++hd) {
+                    float* qh = qkv + hd * kHeadDim;
+                    rms_norm(qh, lay.q_norm, qh, kHeadDim, kEps);
+                    apply_rope(qh, cos_p, sin_p, kHeadDim);
 
-                float max_s = -1e30f;
-                for (int t = 0; t < seq; ++t) {
-                    float s = dot_f32_f16(qh, kc + static_cast<size_t>(t) * kHeadDim, kHeadDim) * inv_sqrt_d;
-                    scores[t] = s;
-                    if (s > max_s) max_s = s;
-                }
-                softmax_inplace(scores, seq, max_s);
-                float* ao = attn_out + hd * kHeadDim;
-                std::memset(ao, 0, kHeadDim * sizeof(float));
-                for (int t = 0; t < seq; ++t) {
-                    fmadd_f16_to_f32(ao, vc + static_cast<size_t>(t) * kHeadDim, scores[t], kHeadDim);
+                    float max_s = -1e30f;
+                    for (int t = 0; t < seq; ++t) {
+                        float s = dot_f32_f16(qh, kc + static_cast<size_t>(t) * kHeadDim, kHeadDim) * inv_sqrt_d;
+                        scores[t] = s;
+                        if (s > max_s) max_s = s;
+                    }
+                    softmax_inplace(scores, seq, max_s);
+                    float* ao = attn_out + hd * kHeadDim;
+                    std::memset(ao, 0, kHeadDim * sizeof(float));
+                    for (int t = 0; t < seq; ++t) {
+                        fmadd_f16_to_f32(ao, vc + static_cast<size_t>(t) * kHeadDim, scores[t], kHeadDim);
+                    }
                 }
             }
             barrier.wait();
 
-            if (tid == 0) {
-                if (is_q4_) quantize_vec_blk128(attn_out, kHidden, qx, x_scales, x_sums8);
-                else qa_shared = quantize_vec_asym_i8(attn_out, kHidden, qx);
-            }
-            barrier.wait();
+            if (is_q4_) quantize_vec_blk128(attn_out, kHidden, qx_loc, xs_loc, xm_loc);
+            else qa_loc = quantize_vec_asym_i8(attn_out, kHidden, qx_loc);
 
             run_gemv(lay.o_proj, hid_r0, hid_r1, o_out);
             barrier.wait();
 
-            if (tid == 0) {
-                add_inplace(x, o_out, kHidden);
-                rms_norm(x, lay.post_norm, h, kHidden, kEps);
-                if (is_q4_) quantize_vec_blk128(h, kHidden, qx, x_scales, x_sums8);
-                else qa_shared = quantize_vec_asym_i8(h, kHidden, qx);
-            }
-            barrier.wait();
+            add_inplace(x_loc, o_out, kHidden);
+            rms_norm(x_loc, lay.post_norm, h_loc, kHidden, kEps);
+            if (is_q4_) quantize_vec_blk128(h_loc, kHidden, qx_loc, xs_loc, xm_loc);
+            else qa_loc = quantize_vec_asym_i8(h_loc, kHidden, qx_loc);
 
             for (int blk = int_r0; blk < int_r1; blk += 64) {
                 const int end_r = std::min(blk + 64, int_r1);
                 const int cnt = end_r - blk;
                 if (lay.gate_proj.q4) {
-                    gemv_q4_slice(has_sdot_, lay.gate_proj.w_q4, lay.gate_proj.scales, blk, end_r, kHidden, qx, x_scales, x_sums8, ffn + blk);
-                    gemv_q4_slice(has_sdot_, lay.up_proj.w_q4, lay.up_proj.scales, blk, end_r, kHidden, qx, x_scales, x_sums8, up_strip);
+                    gemv_q4_slice(has_sdot_, lay.gate_proj.w_q4, lay.gate_proj.scales, blk, end_r, kHidden, qx_loc, xs_loc, xm_loc, ffn + blk);
+                    gemv_q4_slice(has_sdot_, lay.up_proj.w_q4, lay.up_proj.scales, blk, end_r, kHidden, qx_loc, xs_loc, xm_loc, up_strip);
                 } else {
-                    gemv_i8_slice(has_sdot_, lay.gate_proj.w, lay.gate_proj.scales, lay.gate_proj.row_sums, blk, end_r, kHidden, qx, qa_shared, ffn + blk);
-                    gemv_i8_slice(has_sdot_, lay.up_proj.w, lay.up_proj.scales, lay.up_proj.row_sums, blk, end_r, kHidden, qx, qa_shared, up_strip);
+                    gemv_i8_slice(has_sdot_, lay.gate_proj.w, lay.gate_proj.scales, lay.gate_proj.row_sums, blk, end_r, kHidden, qx_loc, qa_loc, ffn + blk);
+                    gemv_i8_slice(has_sdot_, lay.up_proj.w, lay.up_proj.scales, lay.up_proj.row_sums, blk, end_r, kHidden, qx_loc, qa_loc, up_strip);
                 }
                 silu_mul_inplace(ffn + blk, up_strip, cnt);
             }
             barrier.wait();
 
-            if (tid == 0) {
-                if (is_q4_) quantize_vec_blk128(ffn, kInter, qx, x_scales, x_sums8);
-                else qa_shared = quantize_vec_asym_i8(ffn, kInter, qx);
-            }
-            barrier.wait();
+            if (is_q4_) quantize_vec_blk128(ffn, kInter, qx_loc, xs_loc, xm_loc);
+            else qa_loc = quantize_vec_asym_i8(ffn, kInter, qx_loc);
 
             run_gemv(lay.down_proj, hid_r0, hid_r1, o_out);
             barrier.wait();
 
-            if (tid == 0) {
-                add_inplace(x, o_out, kHidden);
-            }
-            barrier.wait();
+            add_inplace(x_loc, o_out, kHidden);
+        }
+
+        if (tid == 0) {
+            std::memcpy(x_final, x_loc, kHidden * sizeof(float));
         }
     });
 
     kv_len_ = seq;
-    rms_norm(x, final_norm_, out_hidden, kHidden, kEps);
+    rms_norm(x_final, final_norm_, out_hidden, kHidden, kEps);
     return true;
 }
 

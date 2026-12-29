@@ -171,24 +171,18 @@ void gemv_topk_sdot_range(
     int r = r0;
     const size_t stride = static_cast<size_t>(hidden_pad);
     for (; r + 4 <= r1; r += 4) {
-        const int8_t* w0 = weights + static_cast<size_t>(r + 0) * stride;
-        const int8_t* w1 = weights + static_cast<size_t>(r + 1) * stride;
-        const int8_t* w2 = weights + static_cast<size_t>(r + 2) * stride;
-        const int8_t* w3 = weights + static_cast<size_t>(r + 3) * stride;
+        const int8_t* p = weights + static_cast<size_t>(r) * stride;
         int32x4_t acc0 = vdupq_n_s32(0);
         int32x4_t acc1 = vdupq_n_s32(0);
         int32x4_t acc2 = vdupq_n_s32(0);
         int32x4_t acc3 = vdupq_n_s32(0);
-        for (int j = 0; j < hidden_pad; j += 16) {
-            __builtin_prefetch(w0 + j + 128, 0, 0);
-            __builtin_prefetch(w1 + j + 128, 0, 0);
-            __builtin_prefetch(w2 + j + 128, 0, 0);
-            __builtin_prefetch(w3 + j + 128, 0, 0);
+        for (int j = 0; j < hidden_pad; j += 16, p += 64) {
+            __builtin_prefetch(p + 256, 0, 0);
             const int8x16_t vx = vld1q_s8(qx + j);
-            acc0 = vdotq_s32(acc0, vld1q_s8(w0 + j), vx);
-            acc1 = vdotq_s32(acc1, vld1q_s8(w1 + j), vx);
-            acc2 = vdotq_s32(acc2, vld1q_s8(w2 + j), vx);
-            acc3 = vdotq_s32(acc3, vld1q_s8(w3 + j), vx);
+            acc0 = vdotq_s32(acc0, vld1q_s8(p + 0), vx);
+            acc1 = vdotq_s32(acc1, vld1q_s8(p + 16), vx);
+            acc2 = vdotq_s32(acc2, vld1q_s8(p + 32), vx);
+            acc3 = vdotq_s32(acc3, vld1q_s8(p + 48), vx);
         }
         int32x4_t dots = vpaddq_s32(vpaddq_s32(acc0, acc1), vpaddq_s32(acc2, acc3));
         float32x4_t fvals = vmulq_f32(vcvtq_f32_s32(dots), vmulq_n_f32(vld1q_f32(scales + r), x_scale));
@@ -310,7 +304,52 @@ void gemv_topk_fallback_range(
     int& cand_count
 ) {
     const size_t stride = static_cast<size_t>(hidden_pad);
-    for (int r = r0; r < r1; ++r) {
+    int r = r0;
+    for (; r + 4 <= r1; r += 4) {
+        const int8_t* p = weights + static_cast<size_t>(r) * stride;
+        int32_t sums[4] = {0, 0, 0, 0};
+#ifdef VIENEU_HB_NEON
+        int32x4_t a0 = vdupq_n_s32(0), a1 = vdupq_n_s32(0), a2 = vdupq_n_s32(0), a3 = vdupq_n_s32(0);
+        for (int j = 0; j < hidden_pad; j += 16, p += 64) {
+            int8x16_t vx = vld1q_s8(qx + j);
+            int8x8_t vxl = vget_low_s8(vx), vxh = vget_high_s8(vx);
+            int8x16_t w0 = vld1q_s8(p + 0);
+            int8x16_t w1 = vld1q_s8(p + 16);
+            int8x16_t w2 = vld1q_s8(p + 32);
+            int8x16_t w3 = vld1q_s8(p + 48);
+            a0 = vpadalq_s16(a0, vmull_s8(vget_low_s8(w0), vxl)); a0 = vpadalq_s16(a0, vmull_s8(vget_high_s8(w0), vxh));
+            a1 = vpadalq_s16(a1, vmull_s8(vget_low_s8(w1), vxl)); a1 = vpadalq_s16(a1, vmull_s8(vget_high_s8(w1), vxh));
+            a2 = vpadalq_s16(a2, vmull_s8(vget_low_s8(w2), vxl)); a2 = vpadalq_s16(a2, vmull_s8(vget_high_s8(w2), vxh));
+            a3 = vpadalq_s16(a3, vmull_s8(vget_low_s8(w3), vxl)); a3 = vpadalq_s16(a3, vmull_s8(vget_high_s8(w3), vxh));
+        }
+#if defined(__aarch64__)
+        int32x4_t vs = vpaddq_s32(vpaddq_s32(a0, a1), vpaddq_s32(a2, a3));
+        vst1q_s32(sums, vs);
+#else
+        int32_t t0[4], t1[4], t2[4], t3[4];
+        vst1q_s32(t0, a0); vst1q_s32(t1, a1); vst1q_s32(t2, a2); vst1q_s32(t3, a3);
+        sums[0] = t0[0] + t0[1] + t0[2] + t0[3];
+        sums[1] = t1[0] + t1[1] + t1[2] + t1[3];
+        sums[2] = t2[0] + t2[1] + t2[2] + t2[3];
+        sums[3] = t3[0] + t3[1] + t3[2] + t3[3];
+#endif
+#else
+        for (int j = 0; j < hidden_pad; j += 16, p += 64) {
+            const int8_t* xj = qx + j;
+            for (int lane = 0; lane < 4; ++lane) {
+                const int8_t* pl = p + lane * 16;
+                int32_t s = 0;
+                for (int k = 0; k < 16; ++k) s += static_cast<int32_t>(pl[k]) * static_cast<int32_t>(xj[k]);
+                sums[lane] += s;
+            }
+        }
+#endif
+        for (int lane = 0; lane < 4; ++lane) {
+            float v = apply_penalty(static_cast<float>(sums[lane]) * (scales[r + lane] * x_scale), history[r + lane], penalty);
+            insert_topk(r + lane, v, k_cap, cand_idx, cand_val, cand_count);
+        }
+    }
+    for (; r < r1; ++r) {
         const int8_t* w = weights + static_cast<size_t>(r) * stride;
         int32_t sum = 0;
         int j = 0;
@@ -439,13 +478,37 @@ NativeHeadBank::NativeHeadBank(
             hidden_pad_
         );
     }
-    for (size_t r = 0; r < audio_rows; ++r) {
-        audio_scales_[r] = quantize_row_int8(
-            audio_emb + r * static_cast<size_t>(hidden),
-            hidden,
-            audio_q_ + r * stride,
-            hidden_pad_
-        );
+    std::vector<int8_t> tmp_rows(4 * stride);
+    for (int ch = 0; ch < codebooks; ++ch) {
+        const size_t head_base = static_cast<size_t>(ch) * static_cast<size_t>(audio_vocab);
+        int r = 0;
+        for (; r + 4 <= audio_vocab; r += 4) {
+            for (int lane = 0; lane < 4; ++lane) {
+                const size_t gr = head_base + static_cast<size_t>(r + lane);
+                audio_scales_[gr] = quantize_row_int8(
+                    audio_emb + gr * static_cast<size_t>(hidden),
+                    hidden,
+                    tmp_rows.data() + static_cast<size_t>(lane) * stride,
+                    hidden_pad_
+                );
+            }
+            int8_t* dst = audio_q_ + (head_base + static_cast<size_t>(r)) * stride;
+            for (int j = 0; j < hidden_pad_; j += 16) {
+                int8_t* blk = dst + static_cast<size_t>(j) * 4;
+                for (int lane = 0; lane < 4; ++lane) {
+                    std::memcpy(blk + lane * 16, tmp_rows.data() + static_cast<size_t>(lane) * stride + j, 16);
+                }
+            }
+        }
+        for (; r < audio_vocab; ++r) {
+            const size_t gr = head_base + static_cast<size_t>(r);
+            audio_scales_[gr] = quantize_row_int8(
+                audio_emb + gr * static_cast<size_t>(hidden),
+                hidden,
+                audio_q_ + gr * stride,
+                hidden_pad_
+            );
+        }
     }
 
     valid_ = true;

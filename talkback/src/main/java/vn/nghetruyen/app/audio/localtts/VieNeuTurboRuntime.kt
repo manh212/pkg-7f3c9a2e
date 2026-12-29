@@ -172,7 +172,10 @@ internal class VieNeuTurboRuntime(
                 codecEngineHandle = VieNeuNativeOps.createCodecEngine(codecFile.absolutePath)
                 if (codecEngineHandle != 0L && VieNeuNativeOps.hasIndependentCodecPool()) {
                     codecExecutor = Executors.newSingleThreadExecutor { runnable ->
-                        Thread(runnable, "meridian-codec-worker").apply { isDaemon = true }
+                        Thread(runnable, "meridian-codec-worker").apply {
+                            isDaemon = true
+                            priority = Thread.NORM_PRIORITY - 2
+                        }
                     }
                 }
             }
@@ -523,7 +526,7 @@ internal class VieNeuTurboRuntime(
         }
         return measure("codec_decode") {
             val nativeOut = FloatArray(count * 3840)
-            if (VieNeuNativeOps.codecDecodeStream(codecEngineHandle, flat, count, codebooks, nativeOut)) {
+            if (VieNeuNativeOps.codecDecodeStream(codecEngineHandle, flat, count, codebooks, nativeOut, useFastPool = true)) {
                 nativeOut
             } else {
                 null
@@ -652,13 +655,13 @@ internal class VieNeuTurboRuntime(
                         pendingCodec = exec.submit(Callable {
                             val t0 = System.nanoTime()
                             val nativeOut = FloatArray(count * 3840)
-                            val ok = VieNeuNativeOps.codecDecodeStream(handle, flat, count, cb, nativeOut)
+                            val ok = VieNeuNativeOps.codecDecodeStream(handle, flat, count, cb, nativeOut, useFastPool = false)
                             AsyncCodecChunk(if (ok) nativeOut else null, System.nanoTime() - t0)
                         })
                     } else {
                         val partial = measure("codec_decode") {
                             val nativeOut = FloatArray(count * 3840)
-                            if (VieNeuNativeOps.codecDecodeStream(codecEngineHandle, flat, count, codebooks, nativeOut)) {
+                            if (VieNeuNativeOps.codecDecodeStream(codecEngineHandle, flat, count, codebooks, nativeOut, useFastPool = true)) {
                                 nativeOut
                             } else {
                                 null
@@ -723,12 +726,13 @@ internal class VieNeuTurboRuntime(
                             checkCurrent()
                             val window = stream
                             if (window != null && window.causal) {
-                                if (pendingCodec == null && frames.size > causalSubmittedFrames && window.dueAtLeast(frames.size)) {
+                                val bgReady = asyncExecutor != null && window.sent > 0 && frames.size - causalSubmittedFrames >= 8
+                                if (pendingCodec == null && frames.size > causalSubmittedFrames && (window.dueAtLeast(frames.size) || bgReady)) {
                                     submitCausalCodecChunk(causalSubmittedFrames, frames.size)
                                     checkCurrent()
                                 }
                             } else if (asyncExecutor != null) {
-                                if (pendingCodec == null && frames.size - causalSubmittedFrames >= 12) {
+                                if (pendingCodec == null && frames.size - causalSubmittedFrames >= 8) {
                                     submitCausalCodecChunk(causalSubmittedFrames, frames.size)
                                 }
                             }
@@ -943,8 +947,9 @@ internal class FrameWindow(
         leadMs = (leadMs - (now - lastDelivery)).coerceAtLeast(0L) + duration
         lastDelivery = now
         val anchorFrame = maxOf(next, totalDecoded / 3840)
-        val group = minOf(anchorFrame, maxOf(causalFirstFrames, (leadMs * rate / 80f).toInt()))
-        next = if (anchorFrame >= 110) Int.MAX_VALUE else anchorFrame + group
+        val maxGroup = if (causalFirstFrames <= 4) 8 else anchorFrame
+        val group = minOf(maxGroup, minOf(anchorFrame, maxOf(causalFirstFrames, (leadMs * rate / 80f).toInt())))
+        next = if (causalFirstFrames > 4 && anchorFrame >= 110) Int.MAX_VALUE else anchorFrame + group
     }
 
     fun due(frames: Int): Boolean {

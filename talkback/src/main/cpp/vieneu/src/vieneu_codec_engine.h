@@ -37,7 +37,8 @@ public:
         int32_t num_frames,
         int32_t codebooks,
         float* out_mono,
-        int32_t out_capacity);
+        int32_t out_capacity,
+        bool use_fast_pool = false);
 
 private:
     struct LinearWeight {

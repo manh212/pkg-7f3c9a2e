@@ -1362,6 +1362,7 @@ void flash_attn_head_fp16_asimdhp(
             for (; j + 2 <= cnt; j += 2) {
                 const float16_t* k0 = reinterpret_cast<const float16_t*>(k_h + static_cast<size_t>(jb + j + 0) * kHeadDim);
                 const float16_t* k1 = reinterpret_cast<const float16_t*>(k_h + static_cast<size_t>(jb + j + 1) * kHeadDim);
+                __builtin_prefetch(k0 + 256, 0, 0);
                 float16x8_t d00 = vdupq_n_f16(0.0f), d01 = vdupq_n_f16(0.0f);
                 float16x8_t d10 = vdupq_n_f16(0.0f), d11 = vdupq_n_f16(0.0f);
                 float16x8_t d20 = vdupq_n_f16(0.0f), d21 = vdupq_n_f16(0.0f);
@@ -1419,8 +1420,15 @@ void flash_attn_head_fp16_asimdhp(
                         }
                     }
                 } else {
-                    float m = -1e30f;
-                    for (int32_t jj = 0; jj < cnt; ++jj) {
+                    float32x4_t vm0 = vdupq_n_f32(-1e30f);
+                    float32x4_t vm1 = vdupq_n_f32(-1e30f);
+                    int32_t jj = 0;
+                    for (; jj + 8 <= cnt; jj += 8) {
+                        vm0 = vmaxq_f32(vm0, vld1q_f32(scores[q] + jj));
+                        vm1 = vmaxq_f32(vm1, vld1q_f32(scores[q] + jj + 4));
+                    }
+                    float m = vmaxvq_f32(vmaxq_f32(vm0, vm1));
+                    for (; jj < cnt; ++jj) {
                         if (scores[q][jj] > m) m = scores[q][jj];
                     }
                     blk_max[q] = m;
@@ -1456,38 +1464,43 @@ void flash_attn_head_fp16_asimdhp(
                 row_sum[q] += blk_sum;
             }
 
-            for (int32_t d_off = 0; d_off < kHeadDim; d_off += 32) {
+            for (int32_t qb = 0; qb < 4; qb += 2) {
                 float16x8_t a00 = vdupq_n_f16(0.0f), a01 = vdupq_n_f16(0.0f), a02 = vdupq_n_f16(0.0f), a03 = vdupq_n_f16(0.0f);
+                float16x8_t a04 = vdupq_n_f16(0.0f), a05 = vdupq_n_f16(0.0f), a06 = vdupq_n_f16(0.0f), a07 = vdupq_n_f16(0.0f);
                 float16x8_t a10 = vdupq_n_f16(0.0f), a11 = vdupq_n_f16(0.0f), a12 = vdupq_n_f16(0.0f), a13 = vdupq_n_f16(0.0f);
-                float16x8_t a20 = vdupq_n_f16(0.0f), a21 = vdupq_n_f16(0.0f), a22 = vdupq_n_f16(0.0f), a23 = vdupq_n_f16(0.0f);
-                float16x8_t a30 = vdupq_n_f16(0.0f), a31 = vdupq_n_f16(0.0f), a32 = vdupq_n_f16(0.0f), a33 = vdupq_n_f16(0.0f);
+                float16x8_t a14 = vdupq_n_f16(0.0f), a15 = vdupq_n_f16(0.0f), a16 = vdupq_n_f16(0.0f), a17 = vdupq_n_f16(0.0f);
+                const float16_t* pq0 = p_h16[qb];
+                const float16_t* pq1 = p_h16[qb + 1];
                 for (int32_t jj = 0; jj < cnt; ++jj) {
-                    const float16_t* vj = reinterpret_cast<const float16_t*>(v_h + static_cast<size_t>(jb + jj) * kHeadDim + d_off);
+                    const float16_t* vj = reinterpret_cast<const float16_t*>(v_h + static_cast<size_t>(jb + jj) * kHeadDim);
+                    __builtin_prefetch(vj + 256, 0, 0);
+                    float16x8_t p0 = vdupq_n_f16(pq0[jj]);
+                    float16x8_t p1 = vdupq_n_f16(pq1[jj]);
                     float16x8_t v0 = vld1q_f16(vj + 0);
                     float16x8_t v1 = vld1q_f16(vj + 8);
                     float16x8_t v2 = vld1q_f16(vj + 16);
                     float16x8_t v3 = vld1q_f16(vj + 24);
-                    float16x8_t p0 = vdupq_n_f16(p_h16[0][jj]);
-                    a00 = vfmaq_f16(a00, v0, p0); a01 = vfmaq_f16(a01, v1, p0);
-                    a02 = vfmaq_f16(a02, v2, p0); a03 = vfmaq_f16(a03, v3, p0);
-                    float16x8_t p1 = vdupq_n_f16(p_h16[1][jj]);
-                    a10 = vfmaq_f16(a10, v0, p1); a11 = vfmaq_f16(a11, v1, p1);
-                    a12 = vfmaq_f16(a12, v2, p1); a13 = vfmaq_f16(a13, v3, p1);
-                    float16x8_t p2 = vdupq_n_f16(p_h16[2][jj]);
-                    a20 = vfmaq_f16(a20, v0, p2); a21 = vfmaq_f16(a21, v1, p2);
-                    a22 = vfmaq_f16(a22, v2, p2); a23 = vfmaq_f16(a23, v3, p2);
-                    float16x8_t p3 = vdupq_n_f16(p_h16[3][jj]);
-                    a30 = vfmaq_f16(a30, v0, p3); a31 = vfmaq_f16(a31, v1, p3);
-                    a32 = vfmaq_f16(a32, v2, p3); a33 = vfmaq_f16(a33, v3, p3);
+                    a00 = vfmaq_f16(a00, v0, p0); a10 = vfmaq_f16(a10, v0, p1);
+                    a01 = vfmaq_f16(a01, v1, p0); a11 = vfmaq_f16(a11, v1, p1);
+                    a02 = vfmaq_f16(a02, v2, p0); a12 = vfmaq_f16(a12, v2, p1);
+                    a03 = vfmaq_f16(a03, v3, p0); a13 = vfmaq_f16(a13, v3, p1);
+                    float16x8_t v4 = vld1q_f16(vj + 32);
+                    float16x8_t v5 = vld1q_f16(vj + 40);
+                    float16x8_t v6 = vld1q_f16(vj + 48);
+                    float16x8_t v7 = vld1q_f16(vj + 56);
+                    a04 = vfmaq_f16(a04, v4, p0); a14 = vfmaq_f16(a14, v4, p1);
+                    a05 = vfmaq_f16(a05, v5, p0); a15 = vfmaq_f16(a15, v5, p1);
+                    a06 = vfmaq_f16(a06, v6, p0); a16 = vfmaq_f16(a16, v6, p1);
+                    a07 = vfmaq_f16(a07, v7, p0); a17 = vfmaq_f16(a17, v7, p1);
                 }
-                add_h16_to_f32(row_acc[0] + d_off + 0, a00); add_h16_to_f32(row_acc[0] + d_off + 8, a01);
-                add_h16_to_f32(row_acc[0] + d_off + 16, a02); add_h16_to_f32(row_acc[0] + d_off + 24, a03);
-                add_h16_to_f32(row_acc[1] + d_off + 0, a10); add_h16_to_f32(row_acc[1] + d_off + 8, a11);
-                add_h16_to_f32(row_acc[1] + d_off + 16, a12); add_h16_to_f32(row_acc[1] + d_off + 24, a13);
-                add_h16_to_f32(row_acc[2] + d_off + 0, a20); add_h16_to_f32(row_acc[2] + d_off + 8, a21);
-                add_h16_to_f32(row_acc[2] + d_off + 16, a22); add_h16_to_f32(row_acc[2] + d_off + 24, a23);
-                add_h16_to_f32(row_acc[3] + d_off + 0, a30); add_h16_to_f32(row_acc[3] + d_off + 8, a31);
-                add_h16_to_f32(row_acc[3] + d_off + 16, a32); add_h16_to_f32(row_acc[3] + d_off + 24, a33);
+                add_h16_to_f32(row_acc[qb] + 0, a00); add_h16_to_f32(row_acc[qb] + 8, a01);
+                add_h16_to_f32(row_acc[qb] + 16, a02); add_h16_to_f32(row_acc[qb] + 24, a03);
+                add_h16_to_f32(row_acc[qb] + 32, a04); add_h16_to_f32(row_acc[qb] + 40, a05);
+                add_h16_to_f32(row_acc[qb] + 48, a06); add_h16_to_f32(row_acc[qb] + 56, a07);
+                add_h16_to_f32(row_acc[qb + 1] + 0, a10); add_h16_to_f32(row_acc[qb + 1] + 8, a11);
+                add_h16_to_f32(row_acc[qb + 1] + 16, a12); add_h16_to_f32(row_acc[qb + 1] + 24, a13);
+                add_h16_to_f32(row_acc[qb + 1] + 32, a14); add_h16_to_f32(row_acc[qb + 1] + 40, a15);
+                add_h16_to_f32(row_acc[qb + 1] + 48, a16); add_h16_to_f32(row_acc[qb + 1] + 56, a17);
             }
         }
 
@@ -1838,7 +1851,7 @@ bool NativeCodecEngine::decode(
     float* out_mono,
     int32_t out_capacity) {
     reset_stream();
-    return decode_stream(codes, num_frames, codebooks, out_mono, out_capacity);
+    return decode_stream(codes, num_frames, codebooks, out_mono, out_capacity, true);
 }
 
 void NativeCodecEngine::reset_stream() {
@@ -1853,7 +1866,8 @@ bool NativeCodecEngine::decode_stream(
     int32_t num_frames,
     int32_t codebooks,
     float* out_mono,
-    int32_t out_capacity) {
+    int32_t out_capacity,
+    bool use_fast_pool) {
     const int32_t max_q = static_cast<int32_t>(quantizers_.size());
     if (!valid_ || !codes || !out_mono || num_frames <= 0 || codebooks < 1 || max_q < 1) {
         return false;
@@ -1864,7 +1878,7 @@ bool NativeCodecEngine::decode_stream(
         return false;
     }
 
-    auto& pool = MeridianThreadPool::codec_pool();
+    auto& pool = use_fast_pool ? MeridianThreadPool::shared() : MeridianThreadPool::codec_pool();
     const int32_t nt = std::max(1, pool.num_threads());
 
     buf_a_.resize(static_cast<size_t>(num_frames) * kRvqHidden);

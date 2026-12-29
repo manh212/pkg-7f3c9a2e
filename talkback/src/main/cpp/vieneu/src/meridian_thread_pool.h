@@ -9,6 +9,11 @@
 #include <thread>
 #include <vector>
 
+#if defined(__linux__)
+#include <sys/resource.h>
+#include <sys/time.h>
+#endif
+
 namespace meridian_vieneu {
 
 inline void cpu_pause() noexcept {
@@ -23,10 +28,11 @@ inline void cpu_pause() noexcept {
 
 struct SpinBarrier {
     int nthreads;
+    int spin_limit;
     alignas(64) std::atomic<int> arrived{0};
     alignas(64) std::atomic<int> phase{0};
 
-    explicit SpinBarrier(int n) : nthreads(n) {}
+    explicit SpinBarrier(int n, int limit = 4096) : nthreads(n), spin_limit(limit) {}
 
     void wait() noexcept {
         if (nthreads <= 1) return;
@@ -37,7 +43,7 @@ struct SpinBarrier {
         } else {
             int spins = 0;
             while (phase.load(std::memory_order_acquire) == p) {
-                if (++spins < 16384) {
+                if (++spins < spin_limit) {
                     cpu_pause();
                 } else {
                     std::this_thread::yield();
@@ -58,14 +64,14 @@ inline void split_range(int total, int align, int tid, int nthreads, int& r0, in
 class MeridianThreadPool {
 public:
     static MeridianThreadPool& shared() {
-        static MeridianThreadPool pool(default_thread_count());
+        static MeridianThreadPool pool(default_thread_count(), 400, 0, 4096);
         return pool;
     }
 
     static MeridianThreadPool& codec_pool() {
         const unsigned int hw = std::thread::hardware_concurrency();
         if (hw >= 6) {
-            static MeridianThreadPool pool(hw >= 8 ? 4 : 2);
+            static MeridianThreadPool pool(hw >= 8 ? 4 : 2, 0, 6, 256);
             return pool;
         }
         return shared();
@@ -81,8 +87,11 @@ public:
         return hw > 0 ? static_cast<int>(hw) : 4;
     }
 
-    explicit MeridianThreadPool(int num_threads)
-        : num_threads_(num_threads < 1 ? 1 : (num_threads > 8 ? 8 : num_threads)) {
+    explicit MeridianThreadPool(int num_threads, int spin_us = 400, int nice_offset = 0, int barrier_spins = 4096)
+        : num_threads_(num_threads < 1 ? 1 : (num_threads > 8 ? 8 : num_threads)),
+          spin_us_(spin_us < 0 ? 0 : spin_us),
+          nice_offset_(nice_offset),
+          barrier_spins_(barrier_spins < 64 ? 64 : barrier_spins) {
         workers_.reserve(static_cast<size_t>(num_threads_ - 1));
         for (int t = 1; t < num_threads_; ++t) {
             workers_.emplace_back([this, t]() { worker_loop(t); });
@@ -110,12 +119,12 @@ public:
     void run_persistent(Fn&& fn) {
         const int nthreads = num_threads_;
         if (nthreads <= 1) {
-            SpinBarrier single(1);
+            SpinBarrier single(1, barrier_spins_);
             fn(0, 1, single);
             return;
         }
         std::lock_guard<std::mutex> call_lk(dispatch_mu_);
-        SpinBarrier barrier(nthreads);
+        SpinBarrier barrier(nthreads, barrier_spins_);
         struct PersistentCtx {
             Fn* f;
             int nthreads;
@@ -138,9 +147,10 @@ public:
         task_fn_(task_ctx_, 0);
 
         const int expected = nthreads - 1;
+        const int done_limit = barrier_spins_ * 2;
         int spins = 0;
         while (done_count_.load(std::memory_order_acquire) < expected) {
-            if (++spins < 16384) {
+            if (++spins < done_limit) {
                 cpu_pause();
             } else {
                 std::this_thread::yield();
@@ -185,9 +195,10 @@ public:
         task_fn_(task_ctx_, 0);
 
         const int expected = nthreads - 1;
+        const int done_limit = barrier_spins_ * 2;
         int spins = 0;
         while (done_count_.load(std::memory_order_acquire) < expected) {
-            if (++spins < 16384) {
+            if (++spins < done_limit) {
                 cpu_pause();
             } else {
                 std::this_thread::yield();
@@ -199,15 +210,22 @@ public:
 
 private:
     void worker_loop(int tid) {
+#if defined(__linux__)
+        if (nice_offset_ > 0) {
+            setpriority(PRIO_PROCESS, 0, nice_offset_);
+        }
+#endif
         uint64_t my_gen = 0;
         for (;;) {
             uint64_t cur = gen_.load(std::memory_order_acquire);
             if (cur == my_gen) {
-                const auto deadline = std::chrono::steady_clock::now() + std::chrono::microseconds(600);
-                int spins = 0;
-                while ((cur = gen_.load(std::memory_order_acquire)) == my_gen) {
-                    cpu_pause();
-                    if ((++spins & 127) == 0 && std::chrono::steady_clock::now() >= deadline) break;
+                if (spin_us_ > 0) {
+                    const auto deadline = std::chrono::steady_clock::now() + std::chrono::microseconds(spin_us_);
+                    int spins = 0;
+                    while ((cur = gen_.load(std::memory_order_acquire)) == my_gen) {
+                        cpu_pause();
+                        if ((++spins & 127) == 0 && std::chrono::steady_clock::now() >= deadline) break;
+                    }
                 }
                 if (cur == my_gen) {
                     sleeping_.fetch_add(1, std::memory_order_seq_cst);
@@ -230,6 +248,9 @@ private:
     }
 
     int num_threads_;
+    int spin_us_;
+    int nice_offset_;
+    int barrier_spins_;
     std::vector<std::thread> workers_;
     alignas(64) std::atomic<uint64_t> gen_{0};
     alignas(64) std::atomic<int> done_count_{0};
