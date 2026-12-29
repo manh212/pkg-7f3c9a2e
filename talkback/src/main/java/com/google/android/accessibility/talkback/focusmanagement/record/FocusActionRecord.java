@@ -391,11 +391,13 @@ public class FocusActionRecord {
       documentRoot = AccessibilityNodeInfoCompat.obtain(savedDocument);
       if (!documentRoot.refresh() || !isChromiumDocument(documentRoot)) return null;
     }
-    if (savedDocument != null && !sameWebNode(savedDocument, documentRoot)) return null;
+    // A nested document root does not match the enclosing input document; do not bail out,
+    // belongsToDocument keeps walking toward the enclosing document (main 1710067).
     AccessibilityNodeInfoCompat live = AccessibilityNodeInfoCompat.obtain(focusedNode);
     if (live.refresh() && sameWebNode(focusedNode, live)
         && WebInterfaceUtils.supportsWebActions(live) && !WebInterfaceUtils.isWebDocumentRoot(live)
-        && ((savedDocument != null && savedDocument.getUniqueId() != null && uniqueId != null)
+        && ((savedDocument != null && sameWebNode(savedDocument, documentRoot)
+                && savedDocument.getUniqueId() != null && uniqueId != null)
             || belongsToDocument(live, documentRoot, deadline))) return live;
     if (savedDocument == null || path.size() < 2 || !path.get(0).equals(focusedNode)
         || android.os.SystemClock.uptimeMillis() >= deadline) return null;
@@ -425,72 +427,6 @@ public class FocusActionRecord {
       match = child;
     }
     return match != null && match.isVisibleToUser() ? match : null;
-  public @Nullable AccessibilityNodeInfoCompat getSurvivingWebPivot(
-      @NonNull AccessibilityNodeInfoCompat documentRoot) {
-    if (focusedNode.getWindowId() != documentRoot.getWindowId()
-        || focusedNode.equals(documentRoot)
-        || WebInterfaceUtils.isWebDocumentRoot(focusedNode)
-        || !WebInterfaceUtils.supportsWebActions(focusedNode)
-        || !WebInterfaceUtils.isWebDocumentRoot(documentRoot)) {
-      return null;
-    }
-    if (!"rootWebArea".contentEquals(
-        String.valueOf(AccessibilityNodeInfoUtils.getChromeRole(documentRoot)))) {
-      if (documentRoot.getChildCount() != 1) {
-        return null;
-      }
-      AccessibilityNodeInfoCompat child = documentRoot.getChild(0);
-      if (child == null || !"rootWebArea".contentEquals(
-          String.valueOf(AccessibilityNodeInfoUtils.getChromeRole(child)))) {
-        return null;
-      }
-      documentRoot = child;
-    }
-    String documentId = compoundPackageNameAndUniqueId(documentRoot);
-    List<AccessibilityNodeInfoCompat> readyAncestors = getReadyAncestorNodes();
-    boolean verifiedFromSavedAncestors = false;
-    if (documentId != null) {
-      for (AccessibilityNodeInfoCompat ancestor : readyAncestors) {
-        if ("rootWebArea".contentEquals(
-            String.valueOf(AccessibilityNodeInfoUtils.getChromeRole(ancestor)))) {
-          String ancestorDocId = compoundPackageNameAndUniqueId(ancestor);
-          if (documentId.equals(ancestorDocId)) {
-            verifiedFromSavedAncestors = true;
-            break;
-          }
-        // A nested document root does not match the enclosing input document; keep
-        // scanning saved ancestors so its items can use the enclosing document.
-        }
-      }
-    }
-    AccessibilityNodeInfoCompat copy = AccessibilityNodeInfoCompat.obtain(focusedNode);
-    boolean exists = copy.refresh();
-    if (exists
-        && matchesSavedIdentity(copy, uniqueId)
-        && WebInterfaceUtils.supportsWebActions(copy)
-        && !WebInterfaceUtils.isWebDocumentRoot(copy)
-        && (verifiedFromSavedAncestors || belongsToWebDocument(copy, documentRoot, documentId))) {
-      return copy;
-    }
-    for (AccessibilityNodeInfoCompat ancestor : readyAncestors) {
-      if (ancestor == null
-          || ancestor.equals(focusedNode)
-          || ancestor.equals(documentRoot)
-          || WebInterfaceUtils.isWebDocumentRoot(ancestor)
-          || !WebInterfaceUtils.supportsWebActions(ancestor)) {
-        continue;
-      }
-      AccessibilityNodeInfoCompat candidate = AccessibilityNodeInfoCompat.obtain(ancestor);
-      if (candidate.refresh()
-          && WebInterfaceUtils.supportsWebActions(candidate)
-          && !WebInterfaceUtils.isWebDocumentRoot(candidate)
-          && candidate.getWindowId() == documentRoot.getWindowId()
-          && (verifiedFromSavedAncestors || belongsToWebDocument(candidate, documentRoot, documentId))) {
-        return candidate;
-      }
-    }
-    LogUtils.d(TAG, "Lost web focus: saved item exists=%s no surviving anchor", exists);
-    return null;
   }
 
   public @Nullable AccessibilityNodeInfoCompat getSurvivingWebPivotInWindow(int windowId) {
@@ -533,32 +469,6 @@ public class FocusActionRecord {
     }
     String currentId = compoundPackageNameAndUniqueId(refreshed);
     return currentId == null || expectedUniqueId.equals(currentId);
-  }
-
-  private static boolean belongsToWebDocument(
-      @NonNull AccessibilityNodeInfoCompat node,
-      @NonNull AccessibilityNodeInfoCompat documentRoot,
-      @Nullable String documentId) {
-    AccessibilityNodeInfoCompat cursor = node;
-    for (int depth = 0; depth < 40; depth++) {
-      AccessibilityNodeInfoCompat parent = cursor.getParent();
-      if (parent == null) {
-        return false;
-      }
-      if (parent.equals(documentRoot)) {
-        return true;
-      }
-      if ("rootWebArea".contentEquals(
-          String.valueOf(AccessibilityNodeInfoUtils.getChromeRole(parent)))) {
-        if (documentId != null
-            && documentId.equals(compoundPackageNameAndUniqueId(parent))) {
-          return true;
-        }
-        // Nested document root: keep walking toward the enclosing input document.
-      }
-      cursor = parent;
-    }
-    return false;
   }
 
   /** Returns extra information of the focus action. */
