@@ -2064,6 +2064,7 @@ bool NativeBackboneEngine::prefill(const float* prompt_embeds, int prompt_len, f
                         const float* qh2 = qh1 + kHeadDim;
                         float max0 = -1e30f, max1 = -1e30f, max2 = -1e30f;
                         for (int s = 0; s <= t; ++s) {
+                            if (s + 2 <= t) __builtin_prefetch(kc + static_cast<size_t>(s + 2) * kHeadDim, 0, 0);
                             float sc0, sc1, sc2;
                             dot3_f32_f16(qh0, qh1, qh2, kc + static_cast<size_t>(s) * kHeadDim, kHeadDim, sc0, sc1, sc2);
                             sc0 *= inv_sqrt_d; sc1 *= inv_sqrt_d; sc2 *= inv_sqrt_d;
@@ -2080,6 +2081,7 @@ bool NativeBackboneEngine::prefill(const float* prompt_embeds, int prompt_len, f
                         float* ao2 = ao1 + kHeadDim;
                         std::memset(ao0, 0, static_cast<size_t>(kGqaGroup * kHeadDim) * sizeof(float));
                         for (int s = 0; s <= t; ++s) {
+                            if (s + 2 <= t) __builtin_prefetch(vc + static_cast<size_t>(s + 2) * kHeadDim, 0, 0);
                             fmadd3_f16_to_f32(ao0, ao1, ao2, vc + static_cast<size_t>(s) * kHeadDim, scores0[s], scores1[s], scores2[s], kHeadDim);
                         }
                     }
@@ -2238,6 +2240,7 @@ bool NativeBackboneEngine::decode_step(const float* token_embed, int pos, float*
                     const uint16_t* vc = v_cache_ + head_base;
                     float max0 = -1e30f, max1 = -1e30f, max2 = -1e30f;
                     for (int t = 0; t < seq; ++t) {
+                        if (t + 2 < seq) __builtin_prefetch(kc + static_cast<size_t>(t + 2) * kHeadDim, 0, 0);
                         float s0, s1, s2;
                         dot3_f32_f16(q0, q1, q2, kc + static_cast<size_t>(t) * kHeadDim, kHeadDim, s0, s1, s2);
                         s0 *= inv_sqrt_d; s1 *= inv_sqrt_d; s2 *= inv_sqrt_d;
@@ -2254,6 +2257,7 @@ bool NativeBackboneEngine::decode_step(const float* token_embed, int pos, float*
                     float* ao2 = ao1 + kHeadDim;
                     std::memset(ao0, 0, static_cast<size_t>(kGqaGroup * kHeadDim) * sizeof(float));
                     for (int t = 0; t < seq; ++t) {
+                        if (t + 2 < seq) __builtin_prefetch(vc + static_cast<size_t>(t + 2) * kHeadDim, 0, 0);
                         fmadd3_f16_to_f32(ao0, ao1, ao2, vc + static_cast<size_t>(t) * kHeadDim, scores0[t], scores1[t], scores2[t], kHeadDim);
                     }
                 }
