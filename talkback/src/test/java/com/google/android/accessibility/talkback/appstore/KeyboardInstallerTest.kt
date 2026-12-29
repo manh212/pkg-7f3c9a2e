@@ -44,8 +44,8 @@ class KeyboardInstallerTest {
     KeyboardInstaller.install(app, KeyboardModule.BRAILLE, v2, sha256(v2))
     assertEquals(2, KeyboardModule.BRAILLE.revision(app))
 
-    val activeDex = File(app.filesDir, "meridian-plugins/braille_keyboard/v2/classes.dex")
-    val prevDex = File(app.filesDir, "meridian-plugins/braille_keyboard/v1/classes.dex")
+    val activeDex = File(app.noBackupFilesDir, "meridian-plugins/braille_keyboard/v2/classes.dex")
+    val prevDex = File(app.noBackupFilesDir, "meridian-plugins/braille_keyboard/v1/classes.dex")
     assertTrue(activeDex.isFile)
     assertFalse(activeDex.canWrite())
     assertTrue(prevDex.isFile)
