@@ -379,6 +379,17 @@ object MeridianAssistantIntegration {
           models.isInstalled() -> if (AssistantVoicePrefs.isEnabled(context)) "Giọng trợ lý" else "Giọng trình đọc màn hình"
           state is AssistantVoiceModels.State.Downloading ->
             context.getString(R.string.assistant_voice_downloading_summary, models.percent(state))
+          state is AssistantVoiceModels.State.Failed ->
+            when (state.failure) {
+              com.google.android.accessibility.talkback.actor.gemini.local.ModelFiles.Failure.LOW_SPACE ->
+                "Tải thất bại (không đủ bộ nhớ) · Nhấn để thử lại"
+              com.google.android.accessibility.talkback.actor.gemini.local.ModelFiles.Failure.NETWORK ->
+                "Tải thất bại (lỗi mạng) · Nhấn để tải tiếp"
+              com.google.android.accessibility.talkback.actor.gemini.local.ModelFiles.Failure.HTTP ->
+                "Tải thất bại (lỗi máy chủ hoặc tài khoản) · Nhấn để thử lại"
+              else ->
+                "Tải thất bại · Nhấn để thử lại"
+            }
           else -> "Giọng trình đọc màn hình"
         }
       }

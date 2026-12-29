@@ -77,6 +77,37 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     pendingAnswer?.let { showAnswerForm(pendingQuestion, "", it); return }
     if (engine?.busy == true) engine?.cancel()
     if (engine?.state == TaskState.PAUSED) { showPaused(); return }
+    val voiceModels = AssistantVoiceModels.get(service)
+    if (DeviceLicenseManager.isLicensed(service) &&
+        !AssistantVoicePrefs.isPrompted(service) &&
+        voiceModels.isDeviceSupported() &&
+        !voiceModels.isInstalled() &&
+        voiceModels.state !is AssistantVoiceModels.State.Downloading) {
+      val failedBefore = voiceModels.state is AssistantVoiceModels.State.Failed
+      val message =
+        if (failedBefore) {
+          service.getString(R.string.assistant_voice_prompt_message) +
+            "\n\nLần tải trước bị gián đoạn. Nhấn Tải xuống để tiếp tục tải từ đoạn đã lưu."
+        } else {
+          service.getString(R.string.assistant_voice_prompt_message)
+        }
+      display(
+        MaterialComponentUtils.alertDialogBuilder(service)
+          .setTitle(R.string.assistant_voice_prompt_title)
+          .setMessage(message)
+          .setPositiveButton(R.string.assistant_voice_download_confirm) { _, _ ->
+            AssistantVoicePrefs.setEnabled(service, true)
+            voiceModels.startDownload()
+            showEntry()
+          }
+          .setNegativeButton(R.string.task_close) { _, _ ->
+            AssistantVoicePrefs.markPrompted(service)
+            AssistantVoicePrefs.setEnabled(service, false)
+            showEntry()
+          }
+      )
+      return
+    }
     showEntry()
   }
 

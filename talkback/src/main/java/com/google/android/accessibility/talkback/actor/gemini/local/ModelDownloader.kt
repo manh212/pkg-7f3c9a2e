@@ -16,6 +16,9 @@
 
 package com.google.android.accessibility.talkback.actor.gemini.local
 
+import com.google.android.accessibility.talkback.licensing.AccountSession
+import com.google.android.accessibility.talkback.licensing.ProtectedHttpResponse
+import com.google.android.accessibility.talkback.licensing.ServerAssetVault
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -24,21 +27,34 @@ import java.net.URL
 import java.util.concurrent.atomic.AtomicReference
 
 /** Downloads a model file, resuming a partial download and checking the result. */
-class ModelDownloader(
-  private val connect: (URL) -> HttpURLConnection = { targetUrl ->
-    val raw = targetUrl.toString()
-    if (com.google.android.accessibility.talkback.licensing.ServerAssetVault.isVpsAssetUrl(raw)) {
-      com.google.android.accessibility.talkback.licensing.ServerAssetVault.openVpsAssetConnection(null, raw)
-    } else {
-      targetUrl.openConnection() as HttpURLConnection
-    }
-  }
+class ModelDownloader
+internal constructor(
+  private val maxRetries: Int,
+  private val retryDelayMs: (Int) -> Long,
+  private val sleepFn: (Long) -> Unit,
+  private val connect: (URL) -> HttpURLConnection,
 ) {
+  constructor(
+    connect: (URL) -> HttpURLConnection = { targetUrl ->
+      val raw = targetUrl.toString()
+      if (ServerAssetVault.isVpsAssetUrl(raw)) {
+        ServerAssetVault.openVpsAssetConnection(null, raw)
+      } else {
+        targetUrl.openConnection() as HttpURLConnection
+      }
+    }
+  ) : this(
+    maxRetries = DEFAULT_MAX_RETRIES,
+    retryDelayMs = { attempt -> 1_500L * (1 shl attempt.coerceAtMost(3)) },
+    sleepFn = Thread::sleep,
+    connect = connect,
+  )
   private val activeConnection = AtomicReference<HttpURLConnection?>(null)
 
   fun cancel() {
     activeConnection.getAndSet(null)?.disconnect()
   }
+
   sealed interface Result {
     data object Done : Result
 
@@ -68,8 +84,11 @@ class ModelDownloader(
       have = 0L
     }
     var retriedRange = false
+    var retriedAuth = false
+    var retries = 0
     while (have < expectedSize) {
       if (isCancelled()) return Result.Cancelled
+      val prevHave = have
       var opened: HttpURLConnection? = null
       try {
         val connection = connect(URL(url))
@@ -79,11 +98,22 @@ class ModelDownloader(
         connection.connectTimeout = TIMEOUT_MS
         connection.readTimeout = TIMEOUT_MS
         if (have > 0) connection.setRequestProperty("Range", "bytes=$have-")
-        val code = com.google.android.accessibility.talkback.licensing.ProtectedHttpResponse.protectedResponseCode(connection)
+        val code = ProtectedHttpResponse.protectedResponseCode(connection)
         if (code == HTTP_RANGE_NOT_SATISFIABLE && have > 0 && !retriedRange) {
           part.delete()
           have = 0L
           retriedRange = true
+          continue
+        }
+        if (code == HttpURLConnection.HTTP_UNAUTHORIZED && !retriedAuth && ServerAssetVault.isVpsAssetUrl(url)) {
+          retriedAuth = true
+          AccountSession.awaitLicenseRecheck()
+          if (sleepInterruptible(500L, isCancelled)) return Result.Cancelled
+          continue
+        }
+        if (isRetryableHttp(code) && retries < maxRetries) {
+          val delay = retryDelayMs(retries++)
+          if (sleepInterruptible(delay, isCancelled)) return Result.Cancelled
           continue
         }
         val append =
@@ -94,14 +124,33 @@ class ModelDownloader(
           }
         if (!append) have = 0L
         if (!copy(connection, part, append, have, onProgress, isCancelled)) return Result.Cancelled
+        val afterCopy = if (part.isFile) part.length() else 0L
+        have = afterCopy
+        if (have >= expectedSize) {
+          break
+        }
+        // Server closed the connection early before delivering all expected bytes.
+        // If progress was made, resume immediately via Range; if 0 bytes arrived, stop and verify.
+        if (afterCopy > prevHave) {
+          retries = 0
+          continue
+        }
         break
       } catch (error: IOException) {
         if (isCancelled()) return Result.Cancelled
-        return Result.Failed(
-          if (error is com.google.android.accessibility.talkback.licensing.AccountSession.DownloadPermissionDenied)
-            ModelFiles.Failure.HTTP
-          else ModelFiles.Failure.NETWORK
-        )
+        if (error is AccountSession.DownloadPermissionDenied) {
+          return Result.Failed(ModelFiles.Failure.HTTP)
+        }
+        have = if (part.isFile) part.length() else 0L
+        if (have > prevHave) {
+          retries = 0
+        }
+        if (retries < maxRetries) {
+          val delay = retryDelayMs(retries++)
+          if (sleepInterruptible(delay, isCancelled)) return Result.Cancelled
+          continue
+        }
+        return Result.Failed(ModelFiles.Failure.NETWORK)
       } catch (_: SecurityException) {
         return if (isCancelled()) Result.Cancelled else Result.Failed(ModelFiles.Failure.HTTP)
       } finally {
@@ -119,6 +168,31 @@ class ModelDownloader(
         ModelFiles.Failure.STORAGE
       }
     return if (failure == null) Result.Done else Result.Failed(failure)
+  }
+
+  private fun isRetryableHttp(code: Int): Boolean =
+    code == HttpURLConnection.HTTP_CLIENT_TIMEOUT ||
+      code == HTTP_TOO_MANY_REQUESTS ||
+      code == HttpURLConnection.HTTP_INTERNAL_ERROR ||
+      code == HttpURLConnection.HTTP_BAD_GATEWAY ||
+      code == HttpURLConnection.HTTP_UNAVAILABLE ||
+      code == HttpURLConnection.HTTP_GATEWAY_TIMEOUT
+
+  /** Sleeps up to [durationMs] in short slices; returns true if cancelled while waiting. */
+  private fun sleepInterruptible(durationMs: Long, isCancelled: () -> Boolean): Boolean {
+    var remaining = durationMs
+    while (remaining > 0L) {
+      if (isCancelled()) return true
+      val slice = minOf(remaining, 100L)
+      try {
+        sleepFn(slice)
+      } catch (_: InterruptedException) {
+        Thread.currentThread().interrupt()
+        return true
+      }
+      remaining -= slice
+    }
+    return isCancelled()
   }
 
   /** Returns false when cancelled. */
@@ -150,6 +224,8 @@ class ModelDownloader(
   private companion object {
     const val TIMEOUT_MS = 30_000
     const val BUFFER_SIZE = 64 * 1024
+    const val DEFAULT_MAX_RETRIES = 4
     const val HTTP_RANGE_NOT_SATISFIABLE = 416
+    const val HTTP_TOO_MANY_REQUESTS = 429
   }
 }

@@ -657,8 +657,14 @@ StreamHandle* tryOpenProfile(
     mmapUsed = isMMap(stream);
   }
   const int32_t capacity = std::max(burst, AAudioStream_getBufferCapacityInFrames(stream));
+  int32_t targetFrames = burst * std::max(1, static_cast<int32_t>(initialBursts));
+  if (mmapUsed && initialBursts >= 2) {
+    constexpr int32_t kMmapMinBaselineFrames = 700;
+    const int32_t mmapFloor = ((kMmapMinBaselineFrames + burst - 1) / burst) * burst;
+    targetFrames = std::max(targetFrames, mmapFloor);
+  }
   const int32_t requested = clampBufferFramesForDevice(
-      burst * std::max(1, static_cast<int32_t>(initialBursts)),
+      targetFrames,
       burst,
       capacity,
       mmapUsed,

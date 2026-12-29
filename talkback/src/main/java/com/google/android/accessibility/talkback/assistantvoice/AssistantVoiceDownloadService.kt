@@ -23,14 +23,26 @@ class AssistantVoiceDownloadService : Service() {
     models = AssistantVoiceModels.get(this)
     createChannel()
     val state = models.state as? AssistantVoiceModels.State.Downloading
-    ServiceCompat.startForeground(
-      this,
-      NOTIFICATION_ID,
-      buildNotification(state?.let { models.percent(it) } ?: 0),
-      ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
-    )
+    val started =
+      runCatching {
+        ServiceCompat.startForeground(
+          this,
+          NOTIFICATION_ID,
+          buildNotification(state?.let { models.percent(it) } ?: 0),
+          ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
+        )
+      }.isSuccess
+    if (!started) {
+      stopSelf()
+      return
+    }
     models.addListener(listener)
     updateNotification()
+  }
+
+  override fun onTimeout(startId: Int, fgsType: Int) {
+    models.cancelDownload()
+    stopSelf(startId)
   }
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

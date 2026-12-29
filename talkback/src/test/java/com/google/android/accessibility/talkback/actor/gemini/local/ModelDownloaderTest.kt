@@ -87,10 +87,15 @@ class ModelDownloaderTest {
     val partial = ModelFiles.partFile(target)
     partial.writeBytes(data.copyOf(100))
     var fail = true
-    val downloader = ModelDownloader { url ->
-      if (fail) throw java.io.IOException("Opening failed")
-      url.openConnection() as java.net.HttpURLConnection
-    }
+    val downloader = ModelDownloader(
+      maxRetries = 1,
+      retryDelayMs = { 0L },
+      sleepFn = {},
+      connect = { url ->
+        if (fail) throw java.io.IOException("Opening failed")
+        url.openConnection() as java.net.HttpURLConnection
+      },
+    )
     fun download() = downloader.download(
       "http://127.0.0.1:${server.address.port}/model", target, data.size.toLong(), sha, {}, { false }
     )
@@ -171,6 +176,68 @@ class ModelDownloaderTest {
   @Test
   fun anUnreachableServerIsANetworkFailure() {
     server.stop(0)
-    assertEquals(ModelDownloader.Result.Failed(ModelFiles.Failure.NETWORK), run())
+    val downloader = ModelDownloader(maxRetries = 1, retryDelayMs = { 0L }, sleepFn = {}, connect = { it.openConnection() as java.net.HttpURLConnection })
+    val target = File(dir, "unreachable.bin")
+    assertEquals(
+      ModelDownloader.Result.Failed(ModelFiles.Failure.NETWORK),
+      downloader.download("http://127.0.0.1:${server.address.port}/model", target, data.size.toLong(), sha, {}, { false }),
+    )
+  }
+
+  @Test
+  fun retriesTransientIoFailureAndResumesPartialFile() {
+    val target = File(dir, "transient.bin")
+    val partial = ModelFiles.partFile(target)
+    partial.writeBytes(data.copyOf(50_000))
+    var attempts = 0
+    val downloader = ModelDownloader(
+      maxRetries = 3,
+      retryDelayMs = { 0L },
+      sleepFn = {},
+      connect = { url ->
+        attempts++
+        if (attempts <= 2) throw java.io.IOException("Transient drop")
+        url.openConnection() as java.net.HttpURLConnection
+      },
+    )
+    val result = downloader.download(
+      "http://127.0.0.1:${server.address.port}/model",
+      target,
+      data.size.toLong(),
+      sha,
+      {},
+      { false },
+    )
+    assertEquals(ModelDownloader.Result.Done, result)
+    assertEquals(3, attempts)
+    assertEquals("bytes=50000-", rangeRequests.single())
+    assertTrue(data.contentEquals(target.readBytes()))
+  }
+
+  @Test
+  fun resumesWhenServerTruncatesStreamEarlyWithoutError() {
+    var calls = 0
+    server.createContext("/truncated") { ex ->
+      calls++
+      val range = ex.requestHeaders.getFirst("Range")
+      val start = range?.removePrefix("bytes=")?.removeSuffix("-")?.toInt() ?: 0
+      val end = if (calls == 1) minOf(start + 120_000, data.size) else data.size
+      val body = data.copyOfRange(start, end)
+      ex.sendResponseHeaders(if (start > 0) 206 else 200, body.size.toLong())
+      ex.responseBody.use { it.write(body) }
+    }
+    val target = File(dir, "truncated.bin")
+    val downloader = ModelDownloader(maxRetries = 2, retryDelayMs = { 0L }, sleepFn = {}, connect = { it.openConnection() as java.net.HttpURLConnection })
+    val result = downloader.download(
+      "http://127.0.0.1:${server.address.port}/truncated",
+      target,
+      data.size.toLong(),
+      sha,
+      {},
+      { false },
+    )
+    assertEquals(ModelDownloader.Result.Done, result)
+    assertEquals(2, calls)
+    assertTrue(data.contentEquals(target.readBytes()))
   }
 }

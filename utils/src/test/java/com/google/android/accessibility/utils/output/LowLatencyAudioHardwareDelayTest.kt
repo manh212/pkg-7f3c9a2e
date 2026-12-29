@@ -202,4 +202,39 @@ class LowLatencyAudioHardwareDelayTest {
     )
     assertEquals(1, LowLatencyAudio.SMALL_BUFFER_SHORTFALL_LIMIT)
   }
+
+  @Test
+  fun nativeBaselineFrames_startsAtLeast700OnMmapAndKeepsDefaultOnNonMmap() {
+    // AAudio MMAP (VERY_FAST): burst=96 -> 8 * 96 = 768 (>= 700)
+    assertEquals(768, LowLatencyAudio.nativeBaselineFrames(burstFrames = 96, mmapUsed = true))
+    assertEquals(768, LowLatencyAudio.fastBufferFrames(96, smallBuffer = false, rememberedFrames = 0, mmapUsed = true))
+    // Burst=192 -> 4 * 192 = 768; Burst=256 -> 3 * 256 = 768
+    assertEquals(768, LowLatencyAudio.nativeBaselineFrames(burstFrames = 192, mmapUsed = true))
+    assertEquals(768, LowLatencyAudio.nativeBaselineFrames(burstFrames = 256, mmapUsed = true))
+    // Non-MMAP (Legacy AAudio): keeps 2 * burst baseline (e.g. 512 on burst=256, 192 on burst=96)
+    assertEquals(512, LowLatencyAudio.nativeBaselineFrames(burstFrames = 256, mmapUsed = false))
+    assertEquals(192, LowLatencyAudio.nativeBaselineFrames(burstFrames = 96, mmapUsed = false))
+    assertEquals(512, LowLatencyAudio.fastBufferFrames(256, smallBuffer = false, rememberedFrames = 0, mmapUsed = false))
+    // Step-up from MMAP 768 baseline still advances one burst at a time up to limit
+    assertEquals(
+      864,
+      LowLatencyAudio.computeGrowTargetFrames(
+        currentFrames = 768,
+        stepFrames = 96,
+        limitFrames = 1152,
+        newUnderruns = 1,
+      ),
+    )
+    // Shrink never drops below MMAP 768 baseline
+    assertEquals(
+      0,
+      LowLatencyAudio.computeShrinkTargetFrames(
+        currentFrames = 768,
+        baselineFrames = 768,
+        stepFrames = 96,
+        cleanWrites = LowLatencyAudio.AAUDIO_SHRINK_CLEAN_WRITES,
+        elapsedSinceGrowthMs = LowLatencyAudio.AAUDIO_SHRINK_MIN_ELAPSED_MS,
+      ),
+    )
+  }
 }

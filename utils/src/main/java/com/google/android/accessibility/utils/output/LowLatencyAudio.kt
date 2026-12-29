@@ -1491,8 +1491,11 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
 
   private fun keepUpNative(output: NativeAAudioOutput, audible: Boolean) {
     val step = maxOf(1, output.framesPerBurst)
-    val baseline = QUEUED_BURSTS * step
-    val limit = minOf(output.bufferCapacityInFrames, maxFastFrames(step))
+    val baseline = minOf(
+      output.bufferCapacityInFrames,
+      nativeBaselineFrames(step, output.isMMapUsed),
+    )
+    val limit = minOf(output.bufferCapacityInFrames, maxFastFrames(step, output.isMMapUsed))
     adaptBuffer(
       currentCount = output.xRunCount,
       audible = audible,
@@ -1673,7 +1676,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
         val openStep = maxOf(1, opened.framesPerBurst)
         val openBaseline = minOf(
           opened.bufferCapacityInFrames,
-          fastBufferFrames(openStep, smallBufferEnabled && !outgrewSmallBuffer, 0),
+          fastBufferFrames(openStep, smallBufferEnabled && !outgrewSmallBuffer, 0, opened.isMMapUsed),
         )
         if (openBaseline > 0) {
           opened.setBufferSizeInFrames(openBaseline)
@@ -2104,8 +2107,14 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     val nativeOut = nativeOutput
     if (nativeOut != null) {
       val burst = maxOf(1, nativeOut.framesPerBurst)
-      val target = fastBufferFrames(
-        burst, smallBufferEnabled && !outgrewSmallBuffer, minOf(fastFrames, maxFastFrames(burst)),
+      val target = minOf(
+        nativeOut.bufferCapacityInFrames,
+        fastBufferFrames(
+          burst,
+          smallBufferEnabled && !outgrewSmallBuffer,
+          minOf(fastFrames, maxFastFrames(burst, nativeOut.isMMapUsed)),
+          nativeOut.isMMapUsed,
+        ),
       )
       nativeOut.setBufferSizeInFrames(target)
       return
@@ -2276,8 +2285,8 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     routeHandler.postAtTime({ ROUTES.execute { followMedia() } }, recheckToken, uptime)
   }
 
-  private fun maxFastFrames(burst: Int): Int =
-    maxOf(burst * QUEUED_BURSTS, sampleRate * MAX_FAST_BUFFER_MS / 1000)
+  private fun maxFastFrames(burst: Int, mmapUsed: Boolean = false): Int =
+    maxOf(nativeBaselineFrames(burst, mmapUsed), sampleRate * MAX_FAST_BUFFER_MS / 1000)
 
   private val recheckToken = Any()
 
@@ -2566,9 +2575,27 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       }
     const val SMALL_BUFFER_SHORTFALL_LIMIT = 1
 
+    internal const val MMAP_MIN_BASELINE_FRAMES = 700
+
     @JvmStatic
-    fun fastBufferFrames(burstFrames: Int, smallBuffer: Boolean, rememberedFrames: Int): Int =
-      if (smallBuffer) burstFrames else maxOf(burstFrames * QUEUED_BURSTS, rememberedFrames)
+    fun nativeBaselineFrames(burstFrames: Int, mmapUsed: Boolean): Int {
+      val step = maxOf(1, burstFrames)
+      val defaultBaseline = step * QUEUED_BURSTS
+      if (!mmapUsed) return defaultBaseline
+      val mmapFloor = ((MMAP_MIN_BASELINE_FRAMES + step - 1) / step) * step
+      return maxOf(defaultBaseline, mmapFloor)
+    }
+
+    @JvmStatic
+    @JvmOverloads
+    fun fastBufferFrames(
+      burstFrames: Int,
+      smallBuffer: Boolean,
+      rememberedFrames: Int,
+      mmapUsed: Boolean = false,
+    ): Int =
+      if (smallBuffer) burstFrames
+      else maxOf(nativeBaselineFrames(burstFrames, mmapUsed), rememberedFrames)
 
     // Two periods of a typical mixer without the fast path.
     private const val SLOW_BUFFER_MS = 40
