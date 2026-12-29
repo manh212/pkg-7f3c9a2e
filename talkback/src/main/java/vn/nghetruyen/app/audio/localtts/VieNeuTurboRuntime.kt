@@ -174,7 +174,7 @@ internal class VieNeuTurboRuntime(
                     codecExecutor = Executors.newSingleThreadExecutor { runnable ->
                         Thread(runnable, "meridian-codec-worker").apply {
                             isDaemon = true
-                            priority = Thread.NORM_PRIORITY - 2
+                            priority = Thread.NORM_PRIORITY - 1
                         }
                     }
                 }

@@ -628,6 +628,22 @@ void quantize_rows_sym_i8(
 
 #if defined(__aarch64__)
 __attribute__((target("i8mm")))
+inline void store_i8mm_pair4(
+    float* y_lo,
+    float* y_hi,
+    float xs_lo,
+    float xs_hi,
+    int32x4_t c0,
+    int32x4_t c1,
+    float32x4_t wsc
+) {
+    int32x4_t v_lo = vcombine_s32(vget_low_s32(c0), vget_low_s32(c1));
+    int32x4_t v_hi = vcombine_s32(vget_high_s32(c0), vget_high_s32(c1));
+    vst1q_f32(y_lo, vmulq_f32(vcvtq_f32_s32(v_lo), vmulq_n_f32(wsc, xs_lo)));
+    vst1q_f32(y_hi, vmulq_f32(vcvtq_f32_s32(v_hi), vmulq_n_f32(wsc, xs_hi)));
+}
+
+__attribute__((target("i8mm")))
 void gemm_i8_i8mm_slice(
     const int8_t* qx,
     const float* x_scales,
@@ -640,9 +656,107 @@ void gemm_i8_i8mm_slice(
     int32_t k_dim) {
     const int32_t k_tiles = k_dim / 8;
     const int32_t n_tiles = n_dim / 2;
+    const size_t w_tile_stride = static_cast<size_t>(k_tiles) * 16;
     alignas(64) int8_t a_pack0[1024 * 2];
     alignas(64) int8_t a_pack1[1024 * 2];
+    alignas(64) int8_t a_pack2[1024 * 2];
+    alignas(64) int8_t a_pack3[1024 * 2];
     int32_t m = m0;
+    for (; m + 8 <= m1; m += 8) {
+        const int8_t* r0 = qx + static_cast<size_t>(m + 0) * k_dim;
+        const int8_t* r1 = qx + static_cast<size_t>(m + 1) * k_dim;
+        const int8_t* r2 = qx + static_cast<size_t>(m + 2) * k_dim;
+        const int8_t* r3 = qx + static_cast<size_t>(m + 3) * k_dim;
+        const int8_t* r4 = qx + static_cast<size_t>(m + 4) * k_dim;
+        const int8_t* r5 = qx + static_cast<size_t>(m + 5) * k_dim;
+        const int8_t* r6 = qx + static_cast<size_t>(m + 6) * k_dim;
+        const int8_t* r7 = qx + static_cast<size_t>(m + 7) * k_dim;
+        for (int32_t kt = 0; kt < k_tiles; ++kt) {
+            std::memcpy(a_pack0 + kt * 16 + 0, r0 + kt * 8, 8);
+            std::memcpy(a_pack0 + kt * 16 + 8, r1 + kt * 8, 8);
+            std::memcpy(a_pack1 + kt * 16 + 0, r2 + kt * 8, 8);
+            std::memcpy(a_pack1 + kt * 16 + 8, r3 + kt * 8, 8);
+            std::memcpy(a_pack2 + kt * 16 + 0, r4 + kt * 8, 8);
+            std::memcpy(a_pack2 + kt * 16 + 8, r5 + kt * 8, 8);
+            std::memcpy(a_pack3 + kt * 16 + 0, r6 + kt * 8, 8);
+            std::memcpy(a_pack3 + kt * 16 + 8, r7 + kt * 8, 8);
+        }
+        float xs0 = x_scales[m + 0], xs1 = x_scales[m + 1], xs2 = x_scales[m + 2], xs3 = x_scales[m + 3];
+        float xs4 = x_scales[m + 4], xs5 = x_scales[m + 5], xs6 = x_scales[m + 6], xs7 = x_scales[m + 7];
+        float* y0 = out + static_cast<size_t>(m + 0) * n_dim;
+        float* y1 = out + static_cast<size_t>(m + 1) * n_dim;
+        float* y2 = out + static_cast<size_t>(m + 2) * n_dim;
+        float* y3 = out + static_cast<size_t>(m + 3) * n_dim;
+        float* y4 = out + static_cast<size_t>(m + 4) * n_dim;
+        float* y5 = out + static_cast<size_t>(m + 5) * n_dim;
+        float* y6 = out + static_cast<size_t>(m + 6) * n_dim;
+        float* y7 = out + static_cast<size_t>(m + 7) * n_dim;
+        int32_t nt = 0;
+        for (; nt + 4 <= n_tiles; nt += 4) {
+            const int8_t* wp0 = w_packed + static_cast<size_t>(nt + 0) * w_tile_stride;
+            const int8_t* wp1 = w_packed + static_cast<size_t>(nt + 1) * w_tile_stride;
+            const int8_t* wp2 = w_packed + static_cast<size_t>(nt + 2) * w_tile_stride;
+            const int8_t* wp3 = w_packed + static_cast<size_t>(nt + 3) * w_tile_stride;
+            int32x4_t c00 = vdupq_n_s32(0), c01 = vdupq_n_s32(0), c02 = vdupq_n_s32(0), c03 = vdupq_n_s32(0);
+            int32x4_t c10 = vdupq_n_s32(0), c11 = vdupq_n_s32(0), c12 = vdupq_n_s32(0), c13 = vdupq_n_s32(0);
+            int32x4_t c20 = vdupq_n_s32(0), c21 = vdupq_n_s32(0), c22 = vdupq_n_s32(0), c23 = vdupq_n_s32(0);
+            int32x4_t c30 = vdupq_n_s32(0), c31 = vdupq_n_s32(0), c32 = vdupq_n_s32(0), c33 = vdupq_n_s32(0);
+            for (int32_t kt = 0; kt < k_tiles; ++kt) {
+                int32_t off = kt * 16;
+                int8x16_t va0 = vld1q_s8(a_pack0 + off);
+                int8x16_t va1 = vld1q_s8(a_pack1 + off);
+                int8x16_t va2 = vld1q_s8(a_pack2 + off);
+                int8x16_t va3 = vld1q_s8(a_pack3 + off);
+                int8x16_t vw0 = vld1q_s8(wp0 + off);
+                c00 = vmmlaq_s32(c00, va0, vw0); c10 = vmmlaq_s32(c10, va1, vw0);
+                c20 = vmmlaq_s32(c20, va2, vw0); c30 = vmmlaq_s32(c30, va3, vw0);
+                int8x16_t vw1 = vld1q_s8(wp1 + off);
+                c01 = vmmlaq_s32(c01, va0, vw1); c11 = vmmlaq_s32(c11, va1, vw1);
+                c21 = vmmlaq_s32(c21, va2, vw1); c31 = vmmlaq_s32(c31, va3, vw1);
+                int8x16_t vw2 = vld1q_s8(wp2 + off);
+                c02 = vmmlaq_s32(c02, va0, vw2); c12 = vmmlaq_s32(c12, va1, vw2);
+                c22 = vmmlaq_s32(c22, va2, vw2); c32 = vmmlaq_s32(c32, va3, vw2);
+                int8x16_t vw3 = vld1q_s8(wp3 + off);
+                c03 = vmmlaq_s32(c03, va0, vw3); c13 = vmmlaq_s32(c13, va1, vw3);
+                c23 = vmmlaq_s32(c23, va2, vw3); c33 = vmmlaq_s32(c33, va3, vw3);
+            }
+            const int32_t n0 = nt * 2;
+            float32x4_t wsc0 = vld1q_f32(w_scales + n0);
+            float32x4_t wsc1 = vld1q_f32(w_scales + n0 + 4);
+            store_i8mm_pair4(y0 + n0, y1 + n0, xs0, xs1, c00, c01, wsc0);
+            store_i8mm_pair4(y0 + n0 + 4, y1 + n0 + 4, xs0, xs1, c02, c03, wsc1);
+            store_i8mm_pair4(y2 + n0, y3 + n0, xs2, xs3, c10, c11, wsc0);
+            store_i8mm_pair4(y2 + n0 + 4, y3 + n0 + 4, xs2, xs3, c12, c13, wsc1);
+            store_i8mm_pair4(y4 + n0, y5 + n0, xs4, xs5, c20, c21, wsc0);
+            store_i8mm_pair4(y4 + n0 + 4, y5 + n0 + 4, xs4, xs5, c22, c23, wsc1);
+            store_i8mm_pair4(y6 + n0, y7 + n0, xs6, xs7, c30, c31, wsc0);
+            store_i8mm_pair4(y6 + n0 + 4, y7 + n0 + 4, xs6, xs7, c32, c33, wsc1);
+        }
+        for (; nt < n_tiles; ++nt) {
+            const int8_t* wp = w_packed + static_cast<size_t>(nt) * w_tile_stride;
+            int32x4_t c0 = vdupq_n_s32(0), c1 = vdupq_n_s32(0), c2 = vdupq_n_s32(0), c3 = vdupq_n_s32(0);
+            for (int32_t kt = 0; kt < k_tiles; ++kt) {
+                int32_t off = kt * 16;
+                int8x16_t vw = vld1q_s8(wp + off);
+                c0 = vmmlaq_s32(c0, vld1q_s8(a_pack0 + off), vw);
+                c1 = vmmlaq_s32(c1, vld1q_s8(a_pack1 + off), vw);
+                c2 = vmmlaq_s32(c2, vld1q_s8(a_pack2 + off), vw);
+                c3 = vmmlaq_s32(c3, vld1q_s8(a_pack3 + off), vw);
+            }
+            const int32_t n0 = nt * 2;
+            const float* ws = w_scales + n0;
+            int32_t t0[4], t1[4], t2[4], t3[4];
+            vst1q_s32(t0, c0); vst1q_s32(t1, c1); vst1q_s32(t2, c2); vst1q_s32(t3, c3);
+            y0[n0 + 0] = t0[0] * xs0 * ws[0]; y0[n0 + 1] = t0[1] * xs0 * ws[1];
+            y1[n0 + 0] = t0[2] * xs1 * ws[0]; y1[n0 + 1] = t0[3] * xs1 * ws[1];
+            y2[n0 + 0] = t1[0] * xs2 * ws[0]; y2[n0 + 1] = t1[1] * xs2 * ws[1];
+            y3[n0 + 0] = t1[2] * xs3 * ws[0]; y3[n0 + 1] = t1[3] * xs3 * ws[1];
+            y4[n0 + 0] = t2[0] * xs4 * ws[0]; y4[n0 + 1] = t2[1] * xs4 * ws[1];
+            y5[n0 + 0] = t2[2] * xs5 * ws[0]; y5[n0 + 1] = t2[3] * xs5 * ws[1];
+            y6[n0 + 0] = t3[0] * xs6 * ws[0]; y6[n0 + 1] = t3[1] * xs6 * ws[1];
+            y7[n0 + 0] = t3[2] * xs7 * ws[0]; y7[n0 + 1] = t3[3] * xs7 * ws[1];
+        }
+    }
     for (; m + 4 <= m1; m += 4) {
         const int8_t* r0 = qx + static_cast<size_t>(m + 0) * k_dim;
         const int8_t* r1 = qx + static_cast<size_t>(m + 1) * k_dim;
@@ -654,15 +768,11 @@ void gemm_i8_i8mm_slice(
             std::memcpy(a_pack1 + kt * 16 + 0, r2 + kt * 8, 8);
             std::memcpy(a_pack1 + kt * 16 + 8, r3 + kt * 8, 8);
         }
-        float xs0 = x_scales[m + 0];
-        float xs1 = x_scales[m + 1];
-        float xs2 = x_scales[m + 2];
-        float xs3 = x_scales[m + 3];
+        float xs0 = x_scales[m + 0], xs1 = x_scales[m + 1], xs2 = x_scales[m + 2], xs3 = x_scales[m + 3];
         float* y0 = out + static_cast<size_t>(m + 0) * n_dim;
         float* y1 = out + static_cast<size_t>(m + 1) * n_dim;
         float* y2 = out + static_cast<size_t>(m + 2) * n_dim;
         float* y3 = out + static_cast<size_t>(m + 3) * n_dim;
-        const size_t w_tile_stride = static_cast<size_t>(k_tiles) * 16;
         int32_t nt = 0;
         for (; nt + 4 <= n_tiles; nt += 4) {
             const int8_t* wp0 = w_packed + static_cast<size_t>(nt + 0) * w_tile_stride;
@@ -676,40 +786,21 @@ void gemm_i8_i8mm_slice(
                 int8x16_t va0 = vld1q_s8(a_pack0 + off);
                 int8x16_t va1 = vld1q_s8(a_pack1 + off);
                 int8x16_t vw0 = vld1q_s8(wp0 + off);
-                c00 = vmmlaq_s32(c00, va0, vw0);
-                c10 = vmmlaq_s32(c10, va1, vw0);
+                c00 = vmmlaq_s32(c00, va0, vw0); c10 = vmmlaq_s32(c10, va1, vw0);
                 int8x16_t vw1 = vld1q_s8(wp1 + off);
-                c01 = vmmlaq_s32(c01, va0, vw1);
-                c11 = vmmlaq_s32(c11, va1, vw1);
+                c01 = vmmlaq_s32(c01, va0, vw1); c11 = vmmlaq_s32(c11, va1, vw1);
                 int8x16_t vw2 = vld1q_s8(wp2 + off);
-                c02 = vmmlaq_s32(c02, va0, vw2);
-                c12 = vmmlaq_s32(c12, va1, vw2);
+                c02 = vmmlaq_s32(c02, va0, vw2); c12 = vmmlaq_s32(c12, va1, vw2);
                 int8x16_t vw3 = vld1q_s8(wp3 + off);
-                c03 = vmmlaq_s32(c03, va0, vw3);
-                c13 = vmmlaq_s32(c13, va1, vw3);
+                c03 = vmmlaq_s32(c03, va0, vw3); c13 = vmmlaq_s32(c13, va1, vw3);
             }
             const int32_t n0 = nt * 2;
-            const float* ws = w_scales + n0;
-            int32_t t00[4], t01[4], t02[4], t03[4];
-            int32_t t10[4], t11[4], t12[4], t13[4];
-            vst1q_s32(t00, c00); vst1q_s32(t01, c01); vst1q_s32(t02, c02); vst1q_s32(t03, c03);
-            vst1q_s32(t10, c10); vst1q_s32(t11, c11); vst1q_s32(t12, c12); vst1q_s32(t13, c13);
-            y0[n0 + 0] = t00[0] * xs0 * ws[0]; y0[n0 + 1] = t00[1] * xs0 * ws[1];
-            y0[n0 + 2] = t01[0] * xs0 * ws[2]; y0[n0 + 3] = t01[1] * xs0 * ws[3];
-            y0[n0 + 4] = t02[0] * xs0 * ws[4]; y0[n0 + 5] = t02[1] * xs0 * ws[5];
-            y0[n0 + 6] = t03[0] * xs0 * ws[6]; y0[n0 + 7] = t03[1] * xs0 * ws[7];
-            y1[n0 + 0] = t00[2] * xs1 * ws[0]; y1[n0 + 1] = t00[3] * xs1 * ws[1];
-            y1[n0 + 2] = t01[2] * xs1 * ws[2]; y1[n0 + 3] = t01[3] * xs1 * ws[3];
-            y1[n0 + 4] = t02[2] * xs1 * ws[4]; y1[n0 + 5] = t02[3] * xs1 * ws[5];
-            y1[n0 + 6] = t03[2] * xs1 * ws[6]; y1[n0 + 7] = t03[3] * xs1 * ws[7];
-            y2[n0 + 0] = t10[0] * xs2 * ws[0]; y2[n0 + 1] = t10[1] * xs2 * ws[1];
-            y2[n0 + 2] = t11[0] * xs2 * ws[2]; y2[n0 + 3] = t11[1] * xs2 * ws[3];
-            y2[n0 + 4] = t12[0] * xs2 * ws[4]; y2[n0 + 5] = t12[1] * xs2 * ws[5];
-            y2[n0 + 6] = t13[0] * xs2 * ws[6]; y2[n0 + 7] = t13[1] * xs2 * ws[7];
-            y3[n0 + 0] = t10[2] * xs3 * ws[0]; y3[n0 + 1] = t10[3] * xs3 * ws[1];
-            y3[n0 + 2] = t11[2] * xs3 * ws[2]; y3[n0 + 3] = t11[3] * xs3 * ws[3];
-            y3[n0 + 4] = t12[2] * xs3 * ws[4]; y3[n0 + 5] = t12[3] * xs3 * ws[5];
-            y3[n0 + 6] = t13[2] * xs3 * ws[6]; y3[n0 + 7] = t13[3] * xs3 * ws[7];
+            float32x4_t wsc0 = vld1q_f32(w_scales + n0);
+            float32x4_t wsc1 = vld1q_f32(w_scales + n0 + 4);
+            store_i8mm_pair4(y0 + n0, y1 + n0, xs0, xs1, c00, c01, wsc0);
+            store_i8mm_pair4(y0 + n0 + 4, y1 + n0 + 4, xs0, xs1, c02, c03, wsc1);
+            store_i8mm_pair4(y2 + n0, y3 + n0, xs2, xs3, c10, c11, wsc0);
+            store_i8mm_pair4(y2 + n0 + 4, y3 + n0 + 4, xs2, xs3, c12, c13, wsc1);
         }
         for (; nt < n_tiles; ++nt) {
             const int8_t* wp = w_packed + static_cast<size_t>(nt) * w_tile_stride;
@@ -742,7 +833,6 @@ void gemm_i8_i8mm_slice(
         float xs1 = has_second ? x_scales[m + 1] : 0.0f;
         float* y0 = out + static_cast<size_t>(m) * n_dim;
         float* y1 = has_second ? (out + static_cast<size_t>(m + 1) * n_dim) : nullptr;
-        const size_t w_tile_stride = static_cast<size_t>(k_tiles) * 16;
         for (int32_t nt = 0; nt < n_tiles; ++nt) {
             const int8_t* wp = w_packed + static_cast<size_t>(nt) * w_tile_stride;
             int32x4_t c0 = vdupq_n_s32(0);
@@ -895,9 +985,16 @@ void unfold_tc(const float* in, float* out, int32_t t_in, int32_t c_in, int32_t 
 
 #if defined(__aarch64__)
 __attribute__((target("fp16")))
-inline void fold_f16x8_to_f32(float* dst, float16x8_t v) {
-    vst1q_f32(dst + 0, vaddq_f32(vld1q_f32(dst + 0), vcvt_f32_f16(vget_low_f16(v))));
-    vst1q_f32(dst + 4, vaddq_f32(vld1q_f32(dst + 4), vcvt_f32_f16(vget_high_f16(v))));
+inline void store_or_add_f16x8(float* dst, float16x8_t v, bool first_chunk) {
+    float32x4_t lo = vcvt_f32_f16(vget_low_f16(v));
+    float32x4_t hi = vcvt_f32_f16(vget_high_f16(v));
+    if (first_chunk) {
+        vst1q_f32(dst + 0, lo);
+        vst1q_f32(dst + 4, hi);
+    } else {
+        vst1q_f32(dst + 0, vaddq_f32(vld1q_f32(dst + 0), lo));
+        vst1q_f32(dst + 4, vaddq_f32(vld1q_f32(dst + 4), hi));
+    }
 }
 
 __attribute__((target("fp16")))
@@ -928,6 +1025,116 @@ void gemm_f16_asimdhp_slice(
     constexpr int32_t kChunkK = 256;
 
     int32_t r = 0;
+    for (; r + 8 <= rows; r += 8) {
+        const float16_t* x0 = xh + static_cast<size_t>(r + 0) * k_dim;
+        const float16_t* x1 = xh + static_cast<size_t>(r + 1) * k_dim;
+        const float16_t* x2 = xh + static_cast<size_t>(r + 2) * k_dim;
+        const float16_t* x3 = xh + static_cast<size_t>(r + 3) * k_dim;
+        const float16_t* x4 = xh + static_cast<size_t>(r + 4) * k_dim;
+        const float16_t* x5 = xh + static_cast<size_t>(r + 5) * k_dim;
+        const float16_t* x6 = xh + static_cast<size_t>(r + 6) * k_dim;
+        const float16_t* x7 = xh + static_cast<size_t>(r + 7) * k_dim;
+        float* y0 = out + static_cast<size_t>(m0 + r + 0) * n_dim;
+        float* y1 = out + static_cast<size_t>(m0 + r + 1) * n_dim;
+        float* y2 = out + static_cast<size_t>(m0 + r + 2) * n_dim;
+        float* y3 = out + static_cast<size_t>(m0 + r + 3) * n_dim;
+        float* y4 = out + static_cast<size_t>(m0 + r + 4) * n_dim;
+        float* y5 = out + static_cast<size_t>(m0 + r + 5) * n_dim;
+        float* y6 = out + static_cast<size_t>(m0 + r + 6) * n_dim;
+        float* y7 = out + static_cast<size_t>(m0 + r + 7) * n_dim;
+
+        int32_t n = 0;
+        for (; n + 16 <= n_dim; n += 16) {
+            const float16_t* wt0 = wp + static_cast<size_t>(n / 8) * tile_stride;
+            const float16_t* wt1 = wt0 + tile_stride;
+            for (int32_t kb = 0; kb < k_dim; kb += kChunkK) {
+                const int32_t ke = std::min(k_dim, kb + kChunkK);
+                const bool first = (kb == 0);
+                float16x8_t c00 = vdupq_n_f16(0.0f), c01 = vdupq_n_f16(0.0f);
+                float16x8_t c10 = vdupq_n_f16(0.0f), c11 = vdupq_n_f16(0.0f);
+                float16x8_t c20 = vdupq_n_f16(0.0f), c21 = vdupq_n_f16(0.0f);
+                float16x8_t c30 = vdupq_n_f16(0.0f), c31 = vdupq_n_f16(0.0f);
+                float16x8_t c40 = vdupq_n_f16(0.0f), c41 = vdupq_n_f16(0.0f);
+                float16x8_t c50 = vdupq_n_f16(0.0f), c51 = vdupq_n_f16(0.0f);
+                float16x8_t c60 = vdupq_n_f16(0.0f), c61 = vdupq_n_f16(0.0f);
+                float16x8_t c70 = vdupq_n_f16(0.0f), c71 = vdupq_n_f16(0.0f);
+                for (int32_t k = kb; k < ke; k += 8) {
+                    float16x8_t vx0 = vld1q_f16(x0 + k);
+                    float16x8_t vx1 = vld1q_f16(x1 + k);
+                    float16x8_t vx2 = vld1q_f16(x2 + k);
+                    float16x8_t vx3 = vld1q_f16(x3 + k);
+                    float16x8_t vx4 = vld1q_f16(x4 + k);
+                    float16x8_t vx5 = vld1q_f16(x5 + k);
+                    float16x8_t vx6 = vld1q_f16(x6 + k);
+                    float16x8_t vx7 = vld1q_f16(x7 + k);
+                    const float16_t* p0 = wt0 + static_cast<size_t>(k) * 8;
+                    const float16_t* p1 = wt1 + static_cast<size_t>(k) * 8;
+#define MERIDIAN_F16_STEP8(LANE) \
+                    do { \
+                        float16x8_t w0 = vld1q_f16(p0 + (LANE) * 8); \
+                        float16x8_t w1 = vld1q_f16(p1 + (LANE) * 8); \
+                        c00 = vfmaq_laneq_f16(c00, w0, vx0, LANE); c01 = vfmaq_laneq_f16(c01, w1, vx0, LANE); \
+                        c10 = vfmaq_laneq_f16(c10, w0, vx1, LANE); c11 = vfmaq_laneq_f16(c11, w1, vx1, LANE); \
+                        c20 = vfmaq_laneq_f16(c20, w0, vx2, LANE); c21 = vfmaq_laneq_f16(c21, w1, vx2, LANE); \
+                        c30 = vfmaq_laneq_f16(c30, w0, vx3, LANE); c31 = vfmaq_laneq_f16(c31, w1, vx3, LANE); \
+                        c40 = vfmaq_laneq_f16(c40, w0, vx4, LANE); c41 = vfmaq_laneq_f16(c41, w1, vx4, LANE); \
+                        c50 = vfmaq_laneq_f16(c50, w0, vx5, LANE); c51 = vfmaq_laneq_f16(c51, w1, vx5, LANE); \
+                        c60 = vfmaq_laneq_f16(c60, w0, vx6, LANE); c61 = vfmaq_laneq_f16(c61, w1, vx6, LANE); \
+                        c70 = vfmaq_laneq_f16(c70, w0, vx7, LANE); c71 = vfmaq_laneq_f16(c71, w1, vx7, LANE); \
+                    } while (0)
+                    MERIDIAN_F16_STEP8(0); MERIDIAN_F16_STEP8(1);
+                    MERIDIAN_F16_STEP8(2); MERIDIAN_F16_STEP8(3);
+                    MERIDIAN_F16_STEP8(4); MERIDIAN_F16_STEP8(5);
+                    MERIDIAN_F16_STEP8(6); MERIDIAN_F16_STEP8(7);
+#undef MERIDIAN_F16_STEP8
+                }
+                store_or_add_f16x8(y0 + n + 0, c00, first); store_or_add_f16x8(y0 + n + 8, c01, first);
+                store_or_add_f16x8(y1 + n + 0, c10, first); store_or_add_f16x8(y1 + n + 8, c11, first);
+                store_or_add_f16x8(y2 + n + 0, c20, first); store_or_add_f16x8(y2 + n + 8, c21, first);
+                store_or_add_f16x8(y3 + n + 0, c30, first); store_or_add_f16x8(y3 + n + 8, c31, first);
+                store_or_add_f16x8(y4 + n + 0, c40, first); store_or_add_f16x8(y4 + n + 8, c41, first);
+                store_or_add_f16x8(y5 + n + 0, c50, first); store_or_add_f16x8(y5 + n + 8, c51, first);
+                store_or_add_f16x8(y6 + n + 0, c60, first); store_or_add_f16x8(y6 + n + 8, c61, first);
+                store_or_add_f16x8(y7 + n + 0, c70, first); store_or_add_f16x8(y7 + n + 8, c71, first);
+            }
+        }
+        for (; n + 8 <= n_dim; n += 8) {
+            const float16_t* wt0 = wp + static_cast<size_t>(n / 8) * tile_stride;
+            for (int32_t kb = 0; kb < k_dim; kb += kChunkK) {
+                const int32_t ke = std::min(k_dim, kb + kChunkK);
+                const bool first = (kb == 0);
+                float16x8_t c0 = vdupq_n_f16(0.0f), c1 = vdupq_n_f16(0.0f);
+                float16x8_t c2 = vdupq_n_f16(0.0f), c3 = vdupq_n_f16(0.0f);
+                float16x8_t c4 = vdupq_n_f16(0.0f), c5 = vdupq_n_f16(0.0f);
+                float16x8_t c6 = vdupq_n_f16(0.0f), c7 = vdupq_n_f16(0.0f);
+                for (int32_t k = kb; k < ke; k += 8) {
+                    float16x8_t vx0 = vld1q_f16(x0 + k), vx1 = vld1q_f16(x1 + k);
+                    float16x8_t vx2 = vld1q_f16(x2 + k), vx3 = vld1q_f16(x3 + k);
+                    float16x8_t vx4 = vld1q_f16(x4 + k), vx5 = vld1q_f16(x5 + k);
+                    float16x8_t vx6 = vld1q_f16(x6 + k), vx7 = vld1q_f16(x7 + k);
+                    const float16_t* p0 = wt0 + static_cast<size_t>(k) * 8;
+#define MERIDIAN_F16_STEP8_1(LANE) \
+                    do { \
+                        float16x8_t w0 = vld1q_f16(p0 + (LANE) * 8); \
+                        c0 = vfmaq_laneq_f16(c0, w0, vx0, LANE); c1 = vfmaq_laneq_f16(c1, w0, vx1, LANE); \
+                        c2 = vfmaq_laneq_f16(c2, w0, vx2, LANE); c3 = vfmaq_laneq_f16(c3, w0, vx3, LANE); \
+                        c4 = vfmaq_laneq_f16(c4, w0, vx4, LANE); c5 = vfmaq_laneq_f16(c5, w0, vx5, LANE); \
+                        c6 = vfmaq_laneq_f16(c6, w0, vx6, LANE); c7 = vfmaq_laneq_f16(c7, w0, vx7, LANE); \
+                    } while (0)
+                    MERIDIAN_F16_STEP8_1(0); MERIDIAN_F16_STEP8_1(1);
+                    MERIDIAN_F16_STEP8_1(2); MERIDIAN_F16_STEP8_1(3);
+                    MERIDIAN_F16_STEP8_1(4); MERIDIAN_F16_STEP8_1(5);
+                    MERIDIAN_F16_STEP8_1(6); MERIDIAN_F16_STEP8_1(7);
+#undef MERIDIAN_F16_STEP8_1
+                }
+                store_or_add_f16x8(y0 + n, c0, first); store_or_add_f16x8(y1 + n, c1, first);
+                store_or_add_f16x8(y2 + n, c2, first); store_or_add_f16x8(y3 + n, c3, first);
+                store_or_add_f16x8(y4 + n, c4, first); store_or_add_f16x8(y5 + n, c5, first);
+                store_or_add_f16x8(y6 + n, c6, first); store_or_add_f16x8(y7 + n, c7, first);
+            }
+        }
+    }
+
     for (; r + 4 <= rows; r += 4) {
         const float16_t* x0 = xh + static_cast<size_t>(r + 0) * k_dim;
         const float16_t* x1 = xh + static_cast<size_t>(r + 1) * k_dim;
@@ -942,10 +1149,9 @@ void gemm_f16_asimdhp_slice(
         for (; n + 16 <= n_dim; n += 16) {
             const float16_t* wt0 = wp + static_cast<size_t>(n / 8) * tile_stride;
             const float16_t* wt1 = wt0 + tile_stride;
-            alignas(64) float acc[4][16];
-            std::memset(acc, 0, sizeof(acc));
             for (int32_t kb = 0; kb < k_dim; kb += kChunkK) {
                 const int32_t ke = std::min(k_dim, kb + kChunkK);
+                const bool first = (kb == 0);
                 float16x8_t c00 = vdupq_n_f16(0.0f), c01 = vdupq_n_f16(0.0f);
                 float16x8_t c10 = vdupq_n_f16(0.0f), c11 = vdupq_n_f16(0.0f);
                 float16x8_t c20 = vdupq_n_f16(0.0f), c21 = vdupq_n_f16(0.0f);
@@ -961,56 +1167,39 @@ void gemm_f16_asimdhp_slice(
                     do { \
                         float16x8_t w0 = vld1q_f16(p0 + (LANE) * 8); \
                         float16x8_t w1 = vld1q_f16(p1 + (LANE) * 8); \
-                        c00 = vfmaq_laneq_f16(c00, w0, vx0, LANE); \
-                        c01 = vfmaq_laneq_f16(c01, w1, vx0, LANE); \
-                        c10 = vfmaq_laneq_f16(c10, w0, vx1, LANE); \
-                        c11 = vfmaq_laneq_f16(c11, w1, vx1, LANE); \
-                        c20 = vfmaq_laneq_f16(c20, w0, vx2, LANE); \
-                        c21 = vfmaq_laneq_f16(c21, w1, vx2, LANE); \
-                        c30 = vfmaq_laneq_f16(c30, w0, vx3, LANE); \
-                        c31 = vfmaq_laneq_f16(c31, w1, vx3, LANE); \
+                        c00 = vfmaq_laneq_f16(c00, w0, vx0, LANE); c01 = vfmaq_laneq_f16(c01, w1, vx0, LANE); \
+                        c10 = vfmaq_laneq_f16(c10, w0, vx1, LANE); c11 = vfmaq_laneq_f16(c11, w1, vx1, LANE); \
+                        c20 = vfmaq_laneq_f16(c20, w0, vx2, LANE); c21 = vfmaq_laneq_f16(c21, w1, vx2, LANE); \
+                        c30 = vfmaq_laneq_f16(c30, w0, vx3, LANE); c31 = vfmaq_laneq_f16(c31, w1, vx3, LANE); \
                     } while (0)
-                    MERIDIAN_F16_STEP(0);
-                    MERIDIAN_F16_STEP(1);
-                    MERIDIAN_F16_STEP(2);
-                    MERIDIAN_F16_STEP(3);
-                    MERIDIAN_F16_STEP(4);
-                    MERIDIAN_F16_STEP(5);
-                    MERIDIAN_F16_STEP(6);
-                    MERIDIAN_F16_STEP(7);
+                    MERIDIAN_F16_STEP(0); MERIDIAN_F16_STEP(1);
+                    MERIDIAN_F16_STEP(2); MERIDIAN_F16_STEP(3);
+                    MERIDIAN_F16_STEP(4); MERIDIAN_F16_STEP(5);
+                    MERIDIAN_F16_STEP(6); MERIDIAN_F16_STEP(7);
 #undef MERIDIAN_F16_STEP
                 }
-                fold_f16x8_to_f32(acc[0] + 0, c00); fold_f16x8_to_f32(acc[0] + 8, c01);
-                fold_f16x8_to_f32(acc[1] + 0, c10); fold_f16x8_to_f32(acc[1] + 8, c11);
-                fold_f16x8_to_f32(acc[2] + 0, c20); fold_f16x8_to_f32(acc[2] + 8, c21);
-                fold_f16x8_to_f32(acc[3] + 0, c30); fold_f16x8_to_f32(acc[3] + 8, c31);
+                store_or_add_f16x8(y0 + n + 0, c00, first); store_or_add_f16x8(y0 + n + 8, c01, first);
+                store_or_add_f16x8(y1 + n + 0, c10, first); store_or_add_f16x8(y1 + n + 8, c11, first);
+                store_or_add_f16x8(y2 + n + 0, c20, first); store_or_add_f16x8(y2 + n + 8, c21, first);
+                store_or_add_f16x8(y3 + n + 0, c30, first); store_or_add_f16x8(y3 + n + 8, c31, first);
             }
-            std::memcpy(y0 + n, acc[0], 16 * sizeof(float));
-            std::memcpy(y1 + n, acc[1], 16 * sizeof(float));
-            std::memcpy(y2 + n, acc[2], 16 * sizeof(float));
-            std::memcpy(y3 + n, acc[3], 16 * sizeof(float));
         }
         for (; n + 8 <= n_dim; n += 8) {
             const float16_t* wt0 = wp + static_cast<size_t>(n / 8) * tile_stride;
-            alignas(64) float acc[4][8];
-            std::memset(acc, 0, sizeof(acc));
             for (int32_t kb = 0; kb < k_dim; kb += kChunkK) {
                 const int32_t ke = std::min(k_dim, kb + kChunkK);
+                const bool first = (kb == 0);
                 float16x8_t c0 = vdupq_n_f16(0.0f), c1 = vdupq_n_f16(0.0f);
                 float16x8_t c2 = vdupq_n_f16(0.0f), c3 = vdupq_n_f16(0.0f);
                 for (int32_t k = kb; k < ke; k += 8) {
-                    float16x8_t vx0 = vld1q_f16(x0 + k);
-                    float16x8_t vx1 = vld1q_f16(x1 + k);
-                    float16x8_t vx2 = vld1q_f16(x2 + k);
-                    float16x8_t vx3 = vld1q_f16(x3 + k);
+                    float16x8_t vx0 = vld1q_f16(x0 + k), vx1 = vld1q_f16(x1 + k);
+                    float16x8_t vx2 = vld1q_f16(x2 + k), vx3 = vld1q_f16(x3 + k);
                     const float16_t* p0 = wt0 + static_cast<size_t>(k) * 8;
 #define MERIDIAN_F16_STEP1(LANE) \
                     do { \
                         float16x8_t w0 = vld1q_f16(p0 + (LANE) * 8); \
-                        c0 = vfmaq_laneq_f16(c0, w0, vx0, LANE); \
-                        c1 = vfmaq_laneq_f16(c1, w0, vx1, LANE); \
-                        c2 = vfmaq_laneq_f16(c2, w0, vx2, LANE); \
-                        c3 = vfmaq_laneq_f16(c3, w0, vx3, LANE); \
+                        c0 = vfmaq_laneq_f16(c0, w0, vx0, LANE); c1 = vfmaq_laneq_f16(c1, w0, vx1, LANE); \
+                        c2 = vfmaq_laneq_f16(c2, w0, vx2, LANE); c3 = vfmaq_laneq_f16(c3, w0, vx3, LANE); \
                     } while (0)
                     MERIDIAN_F16_STEP1(0); MERIDIAN_F16_STEP1(1);
                     MERIDIAN_F16_STEP1(2); MERIDIAN_F16_STEP1(3);
@@ -1018,13 +1207,9 @@ void gemm_f16_asimdhp_slice(
                     MERIDIAN_F16_STEP1(6); MERIDIAN_F16_STEP1(7);
 #undef MERIDIAN_F16_STEP1
                 }
-                fold_f16x8_to_f32(acc[0], c0); fold_f16x8_to_f32(acc[1], c1);
-                fold_f16x8_to_f32(acc[2], c2); fold_f16x8_to_f32(acc[3], c3);
+                store_or_add_f16x8(y0 + n, c0, first); store_or_add_f16x8(y1 + n, c1, first);
+                store_or_add_f16x8(y2 + n, c2, first); store_or_add_f16x8(y3 + n, c3, first);
             }
-            std::memcpy(y0 + n, acc[0], 8 * sizeof(float));
-            std::memcpy(y1 + n, acc[1], 8 * sizeof(float));
-            std::memcpy(y2 + n, acc[2], 8 * sizeof(float));
-            std::memcpy(y3 + n, acc[3], 8 * sizeof(float));
         }
     }
 
@@ -1033,7 +1218,6 @@ void gemm_f16_asimdhp_slice(
         float* yr = out + static_cast<size_t>(m0 + r) * n_dim;
         for (int32_t n = 0; n + 8 <= n_dim; n += 8) {
             const float16_t* wt0 = wp + static_cast<size_t>(n / 8) * tile_stride;
-            alignas(32) float acc[8] = {0, 0, 0, 0, 0, 0, 0, 0};
             for (int32_t kb = 0; kb < k_dim; kb += kChunkK) {
                 const int32_t ke = std::min(k_dim, kb + kChunkK);
                 float16x8_t c0 = vdupq_n_f16(0.0f);
@@ -1049,9 +1233,8 @@ void gemm_f16_asimdhp_slice(
                     c0 = vfmaq_laneq_f16(c0, vld1q_f16(p0 + 48), vx, 6);
                     c0 = vfmaq_laneq_f16(c0, vld1q_f16(p0 + 56), vx, 7);
                 }
-                fold_f16x8_to_f32(acc, c0);
+                store_or_add_f16x8(yr + n, c0, kb == 0);
             }
-            std::memcpy(yr + n, acc, 8 * sizeof(float));
         }
     }
 }
@@ -1313,6 +1496,12 @@ inline float hsum_f16(float16x8_t v) {
 }
 
 __attribute__((target("fp16")))
+inline float32x4_t hsum4_f16(float16x8_t d0, float16x8_t d1, float16x8_t d2, float16x8_t d3) {
+    float16x8_t s = vpaddq_f16(vpaddq_f16(d0, d1), vpaddq_f16(d2, d3));
+    return vpaddq_f32(vcvt_f32_f16(vget_low_f16(s)), vcvt_f32_f16(vget_high_f16(s)));
+}
+
+__attribute__((target("fp16")))
 inline void add_h16_to_f32(float* dst, float16x8_t v) {
     vst1q_f32(dst + 0, vaddq_f32(vld1q_f32(dst + 0), vcvt_f32_f16(vget_low_f16(v))));
     vst1q_f32(dst + 4, vaddq_f32(vld1q_f32(dst + 4), vcvt_f32_f16(vget_high_f16(v))));
@@ -1329,6 +1518,7 @@ void flash_attn_head_fp16_asimdhp(
     int32_t local_window,
     int32_t cache_offset) {
     constexpr int32_t kBlockK = 64;
+    constexpr float kSkipMargin = 9.5f;
     alignas(64) float16_t q_tile[4][kHeadDim];
     alignas(64) float scores[4][kBlockK];
     alignas(64) float16_t p_h16[4][kBlockK];
@@ -1348,45 +1538,51 @@ void flash_attn_head_fp16_asimdhp(
         const int32_t pos3 = pos0 + 3;
         const int32_t j_start_all = std::max(0, pos0 - local_window);
         const int32_t j_end_all = pos3 + 1;
+        const int32_t nblk = (j_end_all - j_start_all + kBlockK - 1) / kBlockK;
 
         float row_max[4] = {-1e30f, -1e30f, -1e30f, -1e30f};
         float row_sum[4] = {0.0f, 0.0f, 0.0f, 0.0f};
         std::memset(row_acc, 0, sizeof(row_acc));
 
-        for (int32_t jb = j_start_all; jb < j_end_all; jb += kBlockK) {
+        for (int32_t bi = nblk - 1; bi >= 0; --bi) {
+            const int32_t jb = j_start_all + bi * kBlockK;
             const int32_t je = std::min(j_end_all, jb + kBlockK);
             const int32_t cnt = je - jb;
             float blk_max[4] = {-1e30f, -1e30f, -1e30f, -1e30f};
 
             int32_t j = 0;
-            for (; j + 2 <= cnt; j += 2) {
+            for (; j + 4 <= cnt; j += 4) {
                 const float16_t* k0 = reinterpret_cast<const float16_t*>(k_h + static_cast<size_t>(jb + j + 0) * kHeadDim);
-                const float16_t* k1 = reinterpret_cast<const float16_t*>(k_h + static_cast<size_t>(jb + j + 1) * kHeadDim);
-                __builtin_prefetch(k0 + 256, 0, 0);
-                float16x8_t d00 = vdupq_n_f16(0.0f), d01 = vdupq_n_f16(0.0f);
-                float16x8_t d10 = vdupq_n_f16(0.0f), d11 = vdupq_n_f16(0.0f);
-                float16x8_t d20 = vdupq_n_f16(0.0f), d21 = vdupq_n_f16(0.0f);
-                float16x8_t d30 = vdupq_n_f16(0.0f), d31 = vdupq_n_f16(0.0f);
+                const float16_t* k1 = k0 + kHeadDim;
+                const float16_t* k2 = k1 + kHeadDim;
+                const float16_t* k3 = k2 + kHeadDim;
+                __builtin_prefetch(k0 + 512, 0, 0);
+                float16x8_t d00 = vdupq_n_f16(0.0f), d01 = vdupq_n_f16(0.0f), d02 = vdupq_n_f16(0.0f), d03 = vdupq_n_f16(0.0f);
+                float16x8_t d10 = vdupq_n_f16(0.0f), d11 = vdupq_n_f16(0.0f), d12 = vdupq_n_f16(0.0f), d13 = vdupq_n_f16(0.0f);
+                float16x8_t d20 = vdupq_n_f16(0.0f), d21 = vdupq_n_f16(0.0f), d22 = vdupq_n_f16(0.0f), d23 = vdupq_n_f16(0.0f);
+                float16x8_t d30 = vdupq_n_f16(0.0f), d31 = vdupq_n_f16(0.0f), d32 = vdupq_n_f16(0.0f), d33 = vdupq_n_f16(0.0f);
                 for (int32_t d = 0; d < kHeadDim; d += 8) {
                     float16x8_t kv0 = vld1q_f16(k0 + d);
                     float16x8_t kv1 = vld1q_f16(k1 + d);
-                    float16x8_t qv0 = vld1q_f16(q_tile[0] + d);
-                    d00 = vfmaq_f16(d00, qv0, kv0);
-                    d01 = vfmaq_f16(d01, qv0, kv1);
-                    float16x8_t qv1 = vld1q_f16(q_tile[1] + d);
-                    d10 = vfmaq_f16(d10, qv1, kv0);
-                    d11 = vfmaq_f16(d11, qv1, kv1);
-                    float16x8_t qv2 = vld1q_f16(q_tile[2] + d);
-                    d20 = vfmaq_f16(d20, qv2, kv0);
-                    d21 = vfmaq_f16(d21, qv2, kv1);
-                    float16x8_t qv3 = vld1q_f16(q_tile[3] + d);
-                    d30 = vfmaq_f16(d30, qv3, kv0);
-                    d31 = vfmaq_f16(d31, qv3, kv1);
+                    float16x8_t kv2 = vld1q_f16(k2 + d);
+                    float16x8_t kv3 = vld1q_f16(k3 + d);
+                    float16x8_t qv = vld1q_f16(q_tile[0] + d);
+                    d00 = vfmaq_f16(d00, qv, kv0); d01 = vfmaq_f16(d01, qv, kv1);
+                    d02 = vfmaq_f16(d02, qv, kv2); d03 = vfmaq_f16(d03, qv, kv3);
+                    qv = vld1q_f16(q_tile[1] + d);
+                    d10 = vfmaq_f16(d10, qv, kv0); d11 = vfmaq_f16(d11, qv, kv1);
+                    d12 = vfmaq_f16(d12, qv, kv2); d13 = vfmaq_f16(d13, qv, kv3);
+                    qv = vld1q_f16(q_tile[2] + d);
+                    d20 = vfmaq_f16(d20, qv, kv0); d21 = vfmaq_f16(d21, qv, kv1);
+                    d22 = vfmaq_f16(d22, qv, kv2); d23 = vfmaq_f16(d23, qv, kv3);
+                    qv = vld1q_f16(q_tile[3] + d);
+                    d30 = vfmaq_f16(d30, qv, kv0); d31 = vfmaq_f16(d31, qv, kv1);
+                    d32 = vfmaq_f16(d32, qv, kv2); d33 = vfmaq_f16(d33, qv, kv3);
                 }
-                scores[0][j + 0] = hsum_f16(d00); scores[0][j + 1] = hsum_f16(d01);
-                scores[1][j + 0] = hsum_f16(d10); scores[1][j + 1] = hsum_f16(d11);
-                scores[2][j + 0] = hsum_f16(d20); scores[2][j + 1] = hsum_f16(d21);
-                scores[3][j + 0] = hsum_f16(d30); scores[3][j + 1] = hsum_f16(d31);
+                vst1q_f32(scores[0] + j, hsum4_f16(d00, d01, d02, d03));
+                vst1q_f32(scores[1] + j, hsum4_f16(d10, d11, d12, d13));
+                vst1q_f32(scores[2] + j, hsum4_f16(d20, d21, d22, d23));
+                vst1q_f32(scores[3] + j, hsum4_f16(d30, d31, d32, d33));
             }
             for (; j < cnt; ++j) {
                 const float16_t* k0 = reinterpret_cast<const float16_t*>(k_h + static_cast<size_t>(jb + j) * kHeadDim);
@@ -1406,6 +1602,7 @@ void flash_attn_head_fp16_asimdhp(
             }
 
             const bool edge_blk = (jb < pos3 - local_window) || (je > pos0 + 1);
+            bool active[4] = {false, false, false, false};
             for (int32_t q = 0; q < 4; ++q) {
                 const int32_t pq = pos0 + q;
                 const int32_t qs = std::max(0, pq - local_window);
@@ -1433,13 +1630,13 @@ void flash_attn_head_fp16_asimdhp(
                     }
                     blk_max[q] = m;
                 }
-                if (blk_max[q] <= -1e29f) {
-                    std::memset(p_h16[q], 0, static_cast<size_t>(cnt) * sizeof(float16_t));
+                if (blk_max[q] <= -1e29f || (row_sum[q] > 0.0f && blk_max[q] < row_max[q] - kSkipMargin)) {
                     continue;
                 }
+                active[q] = true;
                 float new_max = std::max(row_max[q], blk_max[q]);
-                float corr = row_sum[q] > 0.0f ? fast_expf(row_max[q] - new_max) : 0.0f;
-                if (corr != 1.0f && row_sum[q] > 0.0f) {
+                if (new_max > row_max[q] && row_sum[q] > 0.0f) {
+                    float corr = fast_expf(row_max[q] - new_max);
                     row_sum[q] *= corr;
                     float32x4_t vc = vdupq_n_f32(corr);
                     for (int32_t d = 0; d < kHeadDim; d += 4) {
@@ -1465,42 +1662,95 @@ void flash_attn_head_fp16_asimdhp(
             }
 
             for (int32_t qb = 0; qb < 4; qb += 2) {
-                float16x8_t a00 = vdupq_n_f16(0.0f), a01 = vdupq_n_f16(0.0f), a02 = vdupq_n_f16(0.0f), a03 = vdupq_n_f16(0.0f);
-                float16x8_t a04 = vdupq_n_f16(0.0f), a05 = vdupq_n_f16(0.0f), a06 = vdupq_n_f16(0.0f), a07 = vdupq_n_f16(0.0f);
-                float16x8_t a10 = vdupq_n_f16(0.0f), a11 = vdupq_n_f16(0.0f), a12 = vdupq_n_f16(0.0f), a13 = vdupq_n_f16(0.0f);
-                float16x8_t a14 = vdupq_n_f16(0.0f), a15 = vdupq_n_f16(0.0f), a16 = vdupq_n_f16(0.0f), a17 = vdupq_n_f16(0.0f);
-                const float16_t* pq0 = p_h16[qb];
-                const float16_t* pq1 = p_h16[qb + 1];
-                for (int32_t jj = 0; jj < cnt; ++jj) {
-                    const float16_t* vj = reinterpret_cast<const float16_t*>(v_h + static_cast<size_t>(jb + jj) * kHeadDim);
-                    __builtin_prefetch(vj + 256, 0, 0);
-                    float16x8_t p0 = vdupq_n_f16(pq0[jj]);
-                    float16x8_t p1 = vdupq_n_f16(pq1[jj]);
-                    float16x8_t v0 = vld1q_f16(vj + 0);
-                    float16x8_t v1 = vld1q_f16(vj + 8);
-                    float16x8_t v2 = vld1q_f16(vj + 16);
-                    float16x8_t v3 = vld1q_f16(vj + 24);
-                    a00 = vfmaq_f16(a00, v0, p0); a10 = vfmaq_f16(a10, v0, p1);
-                    a01 = vfmaq_f16(a01, v1, p0); a11 = vfmaq_f16(a11, v1, p1);
-                    a02 = vfmaq_f16(a02, v2, p0); a12 = vfmaq_f16(a12, v2, p1);
-                    a03 = vfmaq_f16(a03, v3, p0); a13 = vfmaq_f16(a13, v3, p1);
-                    float16x8_t v4 = vld1q_f16(vj + 32);
-                    float16x8_t v5 = vld1q_f16(vj + 40);
-                    float16x8_t v6 = vld1q_f16(vj + 48);
-                    float16x8_t v7 = vld1q_f16(vj + 56);
-                    a04 = vfmaq_f16(a04, v4, p0); a14 = vfmaq_f16(a14, v4, p1);
-                    a05 = vfmaq_f16(a05, v5, p0); a15 = vfmaq_f16(a15, v5, p1);
-                    a06 = vfmaq_f16(a06, v6, p0); a16 = vfmaq_f16(a16, v6, p1);
-                    a07 = vfmaq_f16(a07, v7, p0); a17 = vfmaq_f16(a17, v7, p1);
+                const bool a0 = active[qb];
+                const bool a1 = active[qb + 1];
+                if (!a0 && !a1) continue;
+                if (a0 && a1) {
+                    float16x8_t a00 = vdupq_n_f16(0.0f), a01 = vdupq_n_f16(0.0f), a02 = vdupq_n_f16(0.0f), a03 = vdupq_n_f16(0.0f);
+                    float16x8_t a04 = vdupq_n_f16(0.0f), a05 = vdupq_n_f16(0.0f), a06 = vdupq_n_f16(0.0f), a07 = vdupq_n_f16(0.0f);
+                    float16x8_t a10 = vdupq_n_f16(0.0f), a11 = vdupq_n_f16(0.0f), a12 = vdupq_n_f16(0.0f), a13 = vdupq_n_f16(0.0f);
+                    float16x8_t a14 = vdupq_n_f16(0.0f), a15 = vdupq_n_f16(0.0f), a16 = vdupq_n_f16(0.0f), a17 = vdupq_n_f16(0.0f);
+                    const float16_t* pq0 = p_h16[qb];
+                    const float16_t* pq1 = p_h16[qb + 1];
+                    int32_t jj = 0;
+                    for (; jj + 8 <= cnt; jj += 8) {
+                        float16x8_t vp0 = vld1q_f16(pq0 + jj);
+                        float16x8_t vp1 = vld1q_f16(pq1 + jj);
+                        const float16_t* vb = reinterpret_cast<const float16_t*>(v_h + static_cast<size_t>(jb + jj) * kHeadDim);
+#define MERIDIAN_PV2_STEP(LANE) \
+                        do { \
+                            const float16_t* vj = vb + (LANE) * kHeadDim; \
+                            __builtin_prefetch(vj + 256, 0, 0); \
+                            float16x8_t v0 = vld1q_f16(vj + 0); \
+                            float16x8_t v1 = vld1q_f16(vj + 8); \
+                            float16x8_t v2 = vld1q_f16(vj + 16); \
+                            float16x8_t v3 = vld1q_f16(vj + 24); \
+                            a00 = vfmaq_laneq_f16(a00, v0, vp0, LANE); a10 = vfmaq_laneq_f16(a10, v0, vp1, LANE); \
+                            a01 = vfmaq_laneq_f16(a01, v1, vp0, LANE); a11 = vfmaq_laneq_f16(a11, v1, vp1, LANE); \
+                            a02 = vfmaq_laneq_f16(a02, v2, vp0, LANE); a12 = vfmaq_laneq_f16(a12, v2, vp1, LANE); \
+                            a03 = vfmaq_laneq_f16(a03, v3, vp0, LANE); a13 = vfmaq_laneq_f16(a13, v3, vp1, LANE); \
+                            float16x8_t v4 = vld1q_f16(vj + 32); \
+                            float16x8_t v5 = vld1q_f16(vj + 40); \
+                            float16x8_t v6 = vld1q_f16(vj + 48); \
+                            float16x8_t v7 = vld1q_f16(vj + 56); \
+                            a04 = vfmaq_laneq_f16(a04, v4, vp0, LANE); a14 = vfmaq_laneq_f16(a14, v4, vp1, LANE); \
+                            a05 = vfmaq_laneq_f16(a05, v5, vp0, LANE); a15 = vfmaq_laneq_f16(a15, v5, vp1, LANE); \
+                            a06 = vfmaq_laneq_f16(a06, v6, vp0, LANE); a16 = vfmaq_laneq_f16(a16, v6, vp1, LANE); \
+                            a07 = vfmaq_laneq_f16(a07, v7, vp0, LANE); a17 = vfmaq_laneq_f16(a17, v7, vp1, LANE); \
+                        } while (0)
+                        MERIDIAN_PV2_STEP(0); MERIDIAN_PV2_STEP(1);
+                        MERIDIAN_PV2_STEP(2); MERIDIAN_PV2_STEP(3);
+                        MERIDIAN_PV2_STEP(4); MERIDIAN_PV2_STEP(5);
+                        MERIDIAN_PV2_STEP(6); MERIDIAN_PV2_STEP(7);
+#undef MERIDIAN_PV2_STEP
+                    }
+                    for (; jj < cnt; ++jj) {
+                        const float16_t* vj = reinterpret_cast<const float16_t*>(v_h + static_cast<size_t>(jb + jj) * kHeadDim);
+                        float16x8_t p0 = vdupq_n_f16(pq0[jj]);
+                        float16x8_t p1 = vdupq_n_f16(pq1[jj]);
+                        float16x8_t v0 = vld1q_f16(vj + 0), v1 = vld1q_f16(vj + 8);
+                        float16x8_t v2 = vld1q_f16(vj + 16), v3 = vld1q_f16(vj + 24);
+                        a00 = vfmaq_f16(a00, v0, p0); a10 = vfmaq_f16(a10, v0, p1);
+                        a01 = vfmaq_f16(a01, v1, p0); a11 = vfmaq_f16(a11, v1, p1);
+                        a02 = vfmaq_f16(a02, v2, p0); a12 = vfmaq_f16(a12, v2, p1);
+                        a03 = vfmaq_f16(a03, v3, p0); a13 = vfmaq_f16(a13, v3, p1);
+                        float16x8_t v4 = vld1q_f16(vj + 32), v5 = vld1q_f16(vj + 40);
+                        float16x8_t v6 = vld1q_f16(vj + 48), v7 = vld1q_f16(vj + 56);
+                        a04 = vfmaq_f16(a04, v4, p0); a14 = vfmaq_f16(a14, v4, p1);
+                        a05 = vfmaq_f16(a05, v5, p0); a15 = vfmaq_f16(a15, v5, p1);
+                        a06 = vfmaq_f16(a06, v6, p0); a16 = vfmaq_f16(a16, v6, p1);
+                        a07 = vfmaq_f16(a07, v7, p0); a17 = vfmaq_f16(a17, v7, p1);
+                    }
+                    add_h16_to_f32(row_acc[qb] + 0, a00); add_h16_to_f32(row_acc[qb] + 8, a01);
+                    add_h16_to_f32(row_acc[qb] + 16, a02); add_h16_to_f32(row_acc[qb] + 24, a03);
+                    add_h16_to_f32(row_acc[qb] + 32, a04); add_h16_to_f32(row_acc[qb] + 40, a05);
+                    add_h16_to_f32(row_acc[qb] + 48, a06); add_h16_to_f32(row_acc[qb] + 56, a07);
+                    add_h16_to_f32(row_acc[qb + 1] + 0, a10); add_h16_to_f32(row_acc[qb + 1] + 8, a11);
+                    add_h16_to_f32(row_acc[qb + 1] + 16, a12); add_h16_to_f32(row_acc[qb + 1] + 24, a13);
+                    add_h16_to_f32(row_acc[qb + 1] + 32, a14); add_h16_to_f32(row_acc[qb + 1] + 40, a15);
+                    add_h16_to_f32(row_acc[qb + 1] + 48, a16); add_h16_to_f32(row_acc[qb + 1] + 56, a17);
+                } else {
+                    const int32_t qs = a0 ? qb : (qb + 1);
+                    float16x8_t a00 = vdupq_n_f16(0.0f), a01 = vdupq_n_f16(0.0f), a02 = vdupq_n_f16(0.0f), a03 = vdupq_n_f16(0.0f);
+                    float16x8_t a04 = vdupq_n_f16(0.0f), a05 = vdupq_n_f16(0.0f), a06 = vdupq_n_f16(0.0f), a07 = vdupq_n_f16(0.0f);
+                    const float16_t* pq = p_h16[qs];
+                    for (int32_t jj = 0; jj < cnt; ++jj) {
+                        const float16_t* vj = reinterpret_cast<const float16_t*>(v_h + static_cast<size_t>(jb + jj) * kHeadDim);
+                        float16x8_t p0 = vdupq_n_f16(pq[jj]);
+                        a00 = vfmaq_f16(a00, vld1q_f16(vj + 0), p0);
+                        a01 = vfmaq_f16(a01, vld1q_f16(vj + 8), p0);
+                        a02 = vfmaq_f16(a02, vld1q_f16(vj + 16), p0);
+                        a03 = vfmaq_f16(a03, vld1q_f16(vj + 24), p0);
+                        a04 = vfmaq_f16(a04, vld1q_f16(vj + 32), p0);
+                        a05 = vfmaq_f16(a05, vld1q_f16(vj + 40), p0);
+                        a06 = vfmaq_f16(a06, vld1q_f16(vj + 48), p0);
+                        a07 = vfmaq_f16(a07, vld1q_f16(vj + 56), p0);
+                    }
+                    add_h16_to_f32(row_acc[qs] + 0, a00); add_h16_to_f32(row_acc[qs] + 8, a01);
+                    add_h16_to_f32(row_acc[qs] + 16, a02); add_h16_to_f32(row_acc[qs] + 24, a03);
+                    add_h16_to_f32(row_acc[qs] + 32, a04); add_h16_to_f32(row_acc[qs] + 40, a05);
+                    add_h16_to_f32(row_acc[qs] + 48, a06); add_h16_to_f32(row_acc[qs] + 56, a07);
                 }
-                add_h16_to_f32(row_acc[qb] + 0, a00); add_h16_to_f32(row_acc[qb] + 8, a01);
-                add_h16_to_f32(row_acc[qb] + 16, a02); add_h16_to_f32(row_acc[qb] + 24, a03);
-                add_h16_to_f32(row_acc[qb] + 32, a04); add_h16_to_f32(row_acc[qb] + 40, a05);
-                add_h16_to_f32(row_acc[qb] + 48, a06); add_h16_to_f32(row_acc[qb] + 56, a07);
-                add_h16_to_f32(row_acc[qb + 1] + 0, a10); add_h16_to_f32(row_acc[qb + 1] + 8, a11);
-                add_h16_to_f32(row_acc[qb + 1] + 16, a12); add_h16_to_f32(row_acc[qb + 1] + 24, a13);
-                add_h16_to_f32(row_acc[qb + 1] + 32, a14); add_h16_to_f32(row_acc[qb + 1] + 40, a15);
-                add_h16_to_f32(row_acc[qb + 1] + 48, a16); add_h16_to_f32(row_acc[qb + 1] + 56, a17);
             }
         }
 
@@ -2062,7 +2312,25 @@ bool NativeCodecEngine::decode_stream(
                         float* qd = qh + static_cast<size_t>(i) * kHeadDim;
                         uint16_t* kd = kh_base + static_cast<size_t>(cache_offset + i) * kHeadDim;
                         uint16_t* vd = vh_base + static_cast<size_t>(cache_offset + i) * kHeadDim;
-                        for (int32_t k = 0; k < kHalf; ++k) {
+                        int32_t k = 0;
+#if defined(VIENEU_CODEC_NEON)
+                        const float32x4_t vscale = vdupq_n_f32(kAttnScale);
+                        for (; k + 4 <= kHalf; k += 4) {
+                            float32x4_t vc = vld1q_f32(cp + k);
+                            float32x4_t vs_r = vld1q_f32(sp + k);
+                            float32x4x2_t qv = vld2q_f32(qs + 2 * k);
+                            float32x4x2_t kv = vld2q_f32(ks + 2 * k);
+                            float32x4x2_t qout;
+                            qout.val[0] = vmulq_f32(vfmsq_f32(vmulq_f32(qv.val[0], vc), qv.val[1], vs_r), vscale);
+                            qout.val[1] = vmulq_f32(vfmaq_f32(vmulq_f32(qv.val[0], vs_r), qv.val[1], vc), vscale);
+                            vst2q_f32(qd + 2 * k, qout);
+                            float32x4x2_t kout;
+                            kout.val[0] = vfmsq_f32(vmulq_f32(kv.val[0], vc), kv.val[1], vs_r);
+                            kout.val[1] = vfmaq_f32(vmulq_f32(kv.val[0], vs_r), kv.val[1], vc);
+                            vst2q_f32(k_rot + 2 * k, kout);
+                        }
+#endif
+                        for (; k < kHalf; ++k) {
                             float c = cp[k];
                             float sv = sp[k];
                             float q0 = qs[2 * k], q1 = qs[2 * k + 1];
