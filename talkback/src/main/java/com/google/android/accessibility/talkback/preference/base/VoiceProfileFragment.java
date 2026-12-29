@@ -504,7 +504,7 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
       entries.add(FailoverTextToSpeech.getEngineDisplayName(context, engine));
       values.add(engine);
     }
-    if (!current.isEmpty() && !engines.contains(current)) {
+    if (!current.isEmpty() && !engines.contains(current) && !InternalAiTts.isAiEngine(current)) {
       entries.add(getString(R.string.voice_profile_not_installed, current));
       values.add(current);
     }
@@ -583,7 +583,7 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
   }
 
   private List<String> enginesForProfile(Context context) {
-    return FailoverTextToSpeech.getInstalledTtsEngines(context.getPackageManager());
+    return FailoverTextToSpeech.getInstalledTtsEngines(context);
   }
 
   private ListPreference addList(

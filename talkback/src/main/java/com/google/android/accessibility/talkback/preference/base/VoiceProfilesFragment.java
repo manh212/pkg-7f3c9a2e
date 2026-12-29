@@ -337,7 +337,7 @@ public class VoiceProfilesFragment extends TalkbackBaseFragment {
     Context context = requireContext();
     String engine = FailoverTextToSpeech.getSelectedEngine(context);
     List<String> installed =
-        FailoverTextToSpeech.getInstalledTtsEngines(context.getPackageManager());
+        FailoverTextToSpeech.getInstalledTtsEngines(context);
     if ((engine == null || !installed.contains(engine)) && !installed.isEmpty()) {
       engine = installed.get(0);
     }

@@ -896,6 +896,17 @@ public class FailoverTextToSpeech {
     return engines;
   }
 
+  public static List<String> getInstalledTtsEngines(Context context) {
+    List<String> engines = new ArrayList<>();
+    TextToSpeechUtils.reloadInstalledTtsEngines(context.getPackageManager(), engines);
+    if (InternalAiTts.isRegistered()
+        && InternalAiTts.isLicensed(context)
+        && !engines.contains(InternalAiTts.ENGINE_ID)) {
+      engines.add(InternalAiTts.ENGINE_ID);
+    }
+    return engines;
+  }
+
   public static String getEngineDisplayName(Context context, String enginePackage) {
     if (InternalAiTts.isAiEngine(enginePackage)) {
       return InternalAiTts.getDisplayName(context);
@@ -973,7 +984,8 @@ public class FailoverTextToSpeech {
   public static @Nullable String getSelectedEngine(Context context) {
     SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(context);
     String preferred = readPreferredEngine(prefs);
-    if ("meridian_donglao_tts_beta".equals(preferred)) {
+    if ("meridian_donglao_tts_beta".equals(preferred)
+        || (InternalAiTts.isAiEngine(preferred) && !InternalAiTts.isLicensed(context))) {
       preferred = null;
     }
     return (preferred != null)

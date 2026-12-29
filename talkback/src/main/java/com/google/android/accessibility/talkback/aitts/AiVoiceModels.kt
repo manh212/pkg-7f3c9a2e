@@ -136,6 +136,29 @@ object AiVoiceModels {
     }
   }
 
+  const val PREF_AI_VOICE_ACTIVATE_ON_READY = "pref_ai_voice_activate_on_ready"
+  const val PREF_AI_VOICE_ACTIVATION_PROMPTED = "pref_ai_voice_activation_prompted"
+
+  fun requestDefaultAiVoiceActivation(context: Context) {
+    val app = context.applicationContext
+    if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.isLicensed(app)) return
+    val prefs = com.google.android.accessibility.utils.SharedPreferencesUtils.getSharedPreferences(app)
+    InternalAiTts.setProfileQuality(prefs, null, InternalAiTts.QUALITY_LOW)
+    AiVoiceRegistry.setSelectedVoiceId(app, AiVoiceRegistry.defaultVoiceId(app))
+    if (isQualityInstalled(app, InternalAiTts.QUALITY_LOW)) {
+      prefs.edit()
+        .putBoolean(PREF_AI_VOICE_ACTIVATE_ON_READY, false)
+        .putString(
+          com.google.android.accessibility.utils.output.FailoverTextToSpeech.PREF_TTS_ENGINE_KEY,
+          InternalAiTts.ENGINE_ID,
+        )
+        .apply()
+      return
+    }
+    prefs.edit().putBoolean(PREF_AI_VOICE_ACTIVATE_ON_READY, true).apply()
+    ensureQualityDownloading(app, InternalAiTts.QUALITY_LOW)
+  }
+
   fun ensureTtsDownloading(context: Context) {
     ensureQualityDownloading(context, InternalAiTts.getActiveQuality(context))
   }
@@ -183,6 +206,19 @@ object AiVoiceModels {
           throw IOException("Dữ liệu giọng nói tải về chưa đầy đủ.")
         }
         finishDownload(clamped, DownloadState.Ready)
+        if (clamped == InternalAiTts.QUALITY_LOW
+            && com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.isLicensed(app)) {
+          val prefs = com.google.android.accessibility.utils.SharedPreferencesUtils.getSharedPreferences(app)
+          if (prefs.getBoolean(PREF_AI_VOICE_ACTIVATE_ON_READY, false)) {
+            prefs.edit()
+              .putBoolean(PREF_AI_VOICE_ACTIVATE_ON_READY, false)
+              .putString(
+                com.google.android.accessibility.utils.output.FailoverTextToSpeech.PREF_TTS_ENGINE_KEY,
+                InternalAiTts.ENGINE_ID,
+              )
+              .apply()
+          }
+        }
         cues.finish(true)
       } catch (e: Exception) {
         LogUtils.e(TAG, e, "Failed to download voice data for quality=$clamped")

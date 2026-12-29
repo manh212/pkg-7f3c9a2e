@@ -84,7 +84,7 @@ object TurboLocalTtsBridge {
     }
 
     fun defaultVoiceId(context: Context): String =
-        LocalTtsCatalog.baseModels(context).firstOrNull()?.defaultVoice ?: "Ngọc Huyền"
+        LocalTtsCatalog.baseModels(context).firstOrNull()?.defaultVoice ?: "Đức Trí"
 
     fun listSavedClonedVoices(context: Context): List<ClonedVoice> =
         ClonedVoiceStore.listSaved(context)

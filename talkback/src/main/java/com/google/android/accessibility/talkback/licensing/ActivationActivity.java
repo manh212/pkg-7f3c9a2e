@@ -113,7 +113,44 @@ public final class ActivationActivity extends Activity {
       status.setText(message);
       syncAuthButtons();
       refreshRoleUi();
+      maybePromptAiScreenReaderVoice();
     });
+  }
+
+  private void maybePromptAiScreenReaderVoice() {
+    if (!DeviceLicenseManager.isLicensed(this)) return;
+    android.content.SharedPreferences prefs =
+        com.google.android.accessibility.utils.SharedPreferencesUtils.getSharedPreferences(this);
+    if (prefs.getBoolean(
+        com.google.android.accessibility.talkback.aitts.AiVoiceModels.PREF_AI_VOICE_ACTIVATION_PROMPTED,
+        false)) {
+      return;
+    }
+    String currentEngine =
+        com.google.android.accessibility.utils.output.FailoverTextToSpeech.getSelectedEngine(this);
+    if (com.google.android.accessibility.utils.output.InternalAiTts.isAiEngine(currentEngine)) {
+      prefs.edit()
+          .putBoolean(
+              com.google.android.accessibility.talkback.aitts.AiVoiceModels.PREF_AI_VOICE_ACTIVATION_PROMPTED,
+              true)
+          .apply();
+      return;
+    }
+    prefs.edit()
+        .putBoolean(
+            com.google.android.accessibility.talkback.aitts.AiVoiceModels.PREF_AI_VOICE_ACTIVATION_PROMPTED,
+            true)
+        .apply();
+    new android.app.AlertDialog.Builder(this)
+        .setTitle("Tải giọng nói AI cho trình đọc màn hình")
+        .setMessage("Tài khoản đã được kích hoạt. Bạn có muốn tải giọng nói AI dành cho trình đọc màn hình (khoảng 313 MB) và đặt làm giọng đọc mặc định không?")
+        .setNegativeButton("Để sau", null)
+        .setPositiveButton("Tải và đặt mặc định", (d, w) -> {
+          com.google.android.accessibility.talkback.aitts.AiVoiceModels.INSTANCE
+              .requestDefaultAiVoiceActivation(this);
+          status.setText("Đang tải giọng nói AI cho trình đọc màn hình…");
+        })
+        .show();
   }
 
   private void syncAuthButtons() {

@@ -3460,7 +3460,7 @@ public class SelectorController implements UserInputEventListener {
       return;
     }
     List<String> engines =
-        FailoverTextToSpeech.getInstalledTtsEngines(context.getPackageManager());
+        FailoverTextToSpeech.getInstalledTtsEngines(context);
     if (engines.size() <= 1) {
       String displayText =
           engines.size() == 1

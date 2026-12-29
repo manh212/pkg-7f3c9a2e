@@ -937,7 +937,7 @@ public final class PluginHostBridge {
   @NonNull
   public static List<String> getInstalledTtsEngines(@NonNull Context context) {
     return com.google.android.accessibility.utils.output.FailoverTextToSpeech
-        .getInstalledTtsEngines(context.getPackageManager());
+        .getInstalledTtsEngines(context);
   }
 
   @NonNull

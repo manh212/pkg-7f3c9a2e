@@ -77,26 +77,6 @@ class TaskAssistant private constructor(private val service: TalkBackService) : 
     pendingAnswer?.let { showAnswerForm(pendingQuestion, "", it); return }
     if (engine?.busy == true) engine?.cancel()
     if (engine?.state == TaskState.PAUSED) { showPaused(); return }
-    if (!AssistantVoicePrefs.isPrompted(service) &&
-        AssistantVoiceModels.get(service).isDeviceSupported() &&
-        !AssistantVoiceModels.get(service).isInstalled()) {
-      AssistantVoicePrefs.markPrompted(service)
-      display(
-        MaterialComponentUtils.alertDialogBuilder(service)
-          .setTitle(R.string.assistant_voice_prompt_title)
-          .setMessage(R.string.assistant_voice_prompt_message)
-          .setPositiveButton(R.string.assistant_voice_download_confirm) { _, _ ->
-            AssistantVoicePrefs.setEnabled(service, true)
-            AssistantVoiceModels.get(service).startDownload()
-            showEntry()
-          }
-          .setNegativeButton(R.string.task_close) { _, _ ->
-            AssistantVoicePrefs.setEnabled(service, false)
-            showEntry()
-          }
-      )
-      return
-    }
     showEntry()
   }
 

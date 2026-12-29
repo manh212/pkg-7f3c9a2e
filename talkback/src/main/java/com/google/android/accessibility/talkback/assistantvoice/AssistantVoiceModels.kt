@@ -79,6 +79,7 @@ class AssistantVoiceModels private constructor(context: Context) {
   @Synchronized
   fun startDownload(useForegroundService: Boolean = true) {
     com.google.android.accessibility.talkback.actor.gemini.VpsAiProxy.init(appContext)
+    if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.isLicensed(appContext)) return
     if (!isDeviceSupported() || state is State.Downloading) return
     directory.mkdirs()
     val remaining =

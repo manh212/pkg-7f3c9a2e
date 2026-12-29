@@ -85,7 +85,7 @@ class AiVoicePipelineTest {
 
         for (i in 0 until models.length()) {
             val m = models.getJSONObject(i)
-            assertEquals("Ngọc Huyền", m.getString("defaultVoice"))
+            assertEquals("Đức Trí", m.getString("defaultVoice"))
             val voices = m.getJSONArray("voices")
             assertEquals("Model ${m.getString("id")} must have strictly 2 voices", 2, voices.length())
             assertEquals("Ngọc Huyền", voices.getJSONObject(0).getString("id"))

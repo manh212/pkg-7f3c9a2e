@@ -76,7 +76,7 @@ class AssistantVoiceSpeaker private constructor(context: Context) {
     playExecutor.execute { if (!isSpeaking()) releaseTrack() }
   }
 
-  fun isAvailable(): Boolean = AssistantVoicePrefs.isEnabled(appContext) && models.isInstalled()
+  fun isAvailable(): Boolean = com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.isLicensed(appContext) && AssistantVoicePrefs.isEnabled(appContext) && models.isInstalled()
 
   fun isModelInstalled(): Boolean = models.isInstalled()
 

@@ -327,6 +327,7 @@ object MeridianAssistantIntegration {
         else "Cài hoặc cập nhật Trợ lý Meridian"
 
       override fun handleAssistantVoiceClick(context: Context, onStateChanged: Runnable) {
+        if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.isLicensed(context)) return
         val models = AssistantVoiceModels.get(context)
         when {
           models.state is AssistantVoiceModels.State.Downloading -> {

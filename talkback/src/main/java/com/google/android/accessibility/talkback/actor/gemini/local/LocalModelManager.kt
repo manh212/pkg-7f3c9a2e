@@ -118,6 +118,10 @@ class LocalModelManager private constructor(context: Context) {
    * the main thread. A model that no longer matches the settings is retired in the background.
    */
   fun llm(): LocalLlm? {
+    if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.isLicensed(appContext)) {
+      releaseLlm()
+      return null
+    }
     val model = activeModel() ?: return null
     val gpu = OnDeviceAiSettings.useGpu(prefs)
     val file = store.file(model)
@@ -150,6 +154,7 @@ class LocalModelManager private constructor(context: Context) {
   }
 
   fun startDownload(model: LocalModel) {
+    if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.isLicensed(appContext)) return
     if (state is State.Downloading || state == State.Importing) return
     val needed = model.sizeBytes - store.partialBytes(model)
     store.file(model).parentFile?.mkdirs()

@@ -319,7 +319,7 @@ object AiTtsEngine : InternalAiTts.Provider {
     context.getString(R.string.ai_tts_engine_name)
 
   override fun getVoices(context: Context): List<Voice> =
-    if (!UserManagerCompat.isUserUnlocked(context)) emptyList()
+    if (!UserManagerCompat.isUserUnlocked(context) || !isLicensed(context)) emptyList()
     else runCatching { AiVoiceRegistry.toAndroidVoices(context) }.getOrDefault(emptyList())
 
   override fun getVoiceDisplayLabel(context: Context, voiceId: String): String =
