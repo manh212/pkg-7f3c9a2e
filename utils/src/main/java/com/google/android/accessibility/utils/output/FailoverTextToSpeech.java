@@ -2481,6 +2481,7 @@ public class FailoverTextToSpeech {
     // Performance.onPreparedSpeechWork is synchronized, so counting here — this runs on
     // the main thread — is thread-safe.
     if (!LatencyExperiments.preparePcm()) return;
+    VoiceProfile activeProfile = VoiceProfiles.active();
     String activeEngine = activeProfile == null ? preferredTtsEngine : activeProfile.engine();
     if (InternalAiTts.isAiEngine(ttsEngine) || InternalAiTts.isAiEngine(activeEngine)) {
       if (!TextUtils.isEmpty(text) && LatencyExperiments.isCurrentPreparation(preparationGeneration)) {
