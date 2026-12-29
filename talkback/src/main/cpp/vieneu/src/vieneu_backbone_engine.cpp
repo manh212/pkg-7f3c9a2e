@@ -636,6 +636,10 @@ void apply_rope(float* v, const float* cos_p, const float* sin_p, int head_dim) 
 void add_inplace(float* dst, const float* src, int n) {
     int i = 0;
 #ifdef VIENEU_BB_NEON
+    for (; i + 8 <= n; i += 8) {
+        vst1q_f32(dst + i, vaddq_f32(vld1q_f32(dst + i), vld1q_f32(src + i)));
+        vst1q_f32(dst + i + 4, vaddq_f32(vld1q_f32(dst + i + 4), vld1q_f32(src + i + 4)));
+    }
     for (; i + 4 <= n; i += 4) {
         vst1q_f32(dst + i, vaddq_f32(vld1q_f32(dst + i), vld1q_f32(src + i)));
     }

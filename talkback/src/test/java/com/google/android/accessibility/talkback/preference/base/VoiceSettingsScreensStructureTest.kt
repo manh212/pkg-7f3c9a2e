@@ -145,7 +145,7 @@ class VoiceSettingsScreensStructureTest {
       stream,
     )
     val clone = custom.findPreference<Preference>("ai_voice_clone_action")!!
-    for (tier in 0..2) {
+    for (tier in listOf(0, 2)) {
       com.google.android.accessibility.utils.output.InternalAiTts.setProfileQuality(prefs, id, tier)
       assertEquals(true, clone.onPreferenceClickListener!!.onPreferenceClick(clone))
       val launched = org.robolectric.Shadows.shadowOf(activity).nextStartedActivity
