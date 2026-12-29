@@ -37,6 +37,8 @@ public final class InboxPushClient {
       new HashSet<>(
           Arrays.asList(
               "owner_chat",
+              "support_new",
+              "support_ticket",
               "support_reply",
               "support_status",
               "forum_notice",
@@ -348,6 +350,7 @@ public final class InboxPushClient {
       if ("account_updated".equals(kind)) {
         AccountSession.forceRecheck(app, target);
       }
+      recordUnread(app, eventId, kind, ref);
       postQuietNotification(app, eventId, kind, ref, title, body);
     } catch (Exception ignored) {
     }
@@ -371,6 +374,8 @@ public final class InboxPushClient {
       case "owner_chat":
         intent = new Intent(app, OwnerChatActivity.class);
         break;
+      case "support_new":
+      case "support_ticket":
       case "support_reply":
       case "support_status":
         intent = new Intent(app, SupportActivity.class);
@@ -398,6 +403,30 @@ public final class InboxPushClient {
             | Intent.FLAG_ACTIVITY_CLEAR_TOP
             | Intent.FLAG_ACTIVITY_SINGLE_TOP);
     return intent;
+  }
+
+  private static void recordUnread(Context app, long eventId, String kind, String ref) {
+    String key = (ref != null && !ref.isEmpty()) ? kind + ":" + ref : kind + ":" + eventId;
+    switch (kind) {
+      case "support_new":
+      case "support_ticket":
+      case "support_reply":
+      case "support_status":
+        HelpCenterUnreadStore.record(app, HelpCenterUnreadStore.BUCKET_SUPPORT, key);
+        break;
+      case "owner_chat":
+        HelpCenterUnreadStore.record(app, HelpCenterUnreadStore.BUCKET_CHAT, key);
+        break;
+      case "forum_notice":
+        HelpCenterUnreadStore.record(app, HelpCenterUnreadStore.BUCKET_FORUM, key);
+        break;
+      case "role_updated":
+      case "account_updated":
+        HelpCenterUnreadStore.record(app, HelpCenterUnreadStore.BUCKET_ACCOUNT, key);
+        break;
+      default:
+        break;
+    }
   }
 
   private static void postQuietNotification(

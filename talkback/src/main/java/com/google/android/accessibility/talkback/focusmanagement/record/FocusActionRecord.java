@@ -251,11 +251,10 @@ public class FocusActionRecord {
     return getAncestorIdentityPath().getSavedAncestorNodes();
   }
 
-  /** A still-existing item in this same document can anchor navigation if web focus vanishes. */
   public @Nullable AccessibilityNodeInfoCompat getSurvivingWebPivot(
       @NonNull AccessibilityNodeInfoCompat documentRoot) {
     if (focusedNode.getWindowId() != documentRoot.getWindowId()
-        || uniqueId == null || focusedNode.equals(documentRoot)
+        || focusedNode.equals(documentRoot)
         || WebInterfaceUtils.isWebDocumentRoot(focusedNode)
         || !WebInterfaceUtils.supportsWebActions(focusedNode)
         || !WebInterfaceUtils.isWebDocumentRoot(documentRoot)) {
@@ -274,26 +273,119 @@ public class FocusActionRecord {
       documentRoot = child;
     }
     String documentId = compoundPackageNameAndUniqueId(documentRoot);
-    if (documentId == null) return null;
-    boolean sameDocument = false;
-    for (AccessibilityNodeInfoCompat ancestor : getReadyAncestorNodes()) {
-      if ("rootWebArea".contentEquals(
-              String.valueOf(AccessibilityNodeInfoUtils.getChromeRole(ancestor)))
-          && documentId.equals(compoundPackageNameAndUniqueId(ancestor))) {
-        sameDocument = true;
-        break;
+    List<AccessibilityNodeInfoCompat> readyAncestors = getReadyAncestorNodes();
+    boolean verifiedFromSavedAncestors = false;
+    if (documentId != null) {
+      for (AccessibilityNodeInfoCompat ancestor : readyAncestors) {
+        if ("rootWebArea".contentEquals(
+            String.valueOf(AccessibilityNodeInfoUtils.getChromeRole(ancestor)))) {
+          String ancestorDocId = compoundPackageNameAndUniqueId(ancestor);
+          if (ancestorDocId != null && !documentId.equals(ancestorDocId)) {
+            LogUtils.d(TAG, "Lost web focus: recorded document mismatch.");
+            return null;
+          }
+          if (documentId.equals(ancestorDocId)) {
+            verifiedFromSavedAncestors = true;
+          }
+          break;
+        }
       }
     }
-    if (!sameDocument) {
-      LogUtils.d(TAG, "Lost web focus: no verified matching document.");
-      return null;
-    }
-    // Do not search, wait for a path snapshot, or use a removed/recycled item as a pivot.
     AccessibilityNodeInfoCompat copy = AccessibilityNodeInfoCompat.obtain(focusedNode);
     boolean exists = copy.refresh();
-    boolean sameItem = exists && uniqueId.equals(compoundPackageNameAndUniqueId(copy));
-    if (!sameItem) LogUtils.d(TAG, "Lost web focus: saved item exists=%s sameIdentity=%s", exists, sameItem);
-    return sameItem && WebInterfaceUtils.supportsWebActions(copy) ? copy : null;
+    if (exists
+        && matchesSavedIdentity(copy, uniqueId)
+        && WebInterfaceUtils.supportsWebActions(copy)
+        && !WebInterfaceUtils.isWebDocumentRoot(copy)
+        && (verifiedFromSavedAncestors || belongsToWebDocument(copy, documentRoot, documentId))) {
+      return copy;
+    }
+    for (AccessibilityNodeInfoCompat ancestor : readyAncestors) {
+      if (ancestor == null
+          || ancestor.equals(focusedNode)
+          || ancestor.equals(documentRoot)
+          || WebInterfaceUtils.isWebDocumentRoot(ancestor)
+          || !WebInterfaceUtils.supportsWebActions(ancestor)) {
+        continue;
+      }
+      AccessibilityNodeInfoCompat candidate = AccessibilityNodeInfoCompat.obtain(ancestor);
+      if (candidate.refresh()
+          && WebInterfaceUtils.supportsWebActions(candidate)
+          && !WebInterfaceUtils.isWebDocumentRoot(candidate)
+          && candidate.getWindowId() == documentRoot.getWindowId()
+          && (verifiedFromSavedAncestors || belongsToWebDocument(candidate, documentRoot, documentId))) {
+        return candidate;
+      }
+    }
+    LogUtils.d(TAG, "Lost web focus: saved item exists=%s no surviving anchor", exists);
+    return null;
+  }
+
+  public @Nullable AccessibilityNodeInfoCompat getSurvivingWebPivotInWindow(int windowId) {
+    if (windowId == -1
+        || focusedNode.getWindowId() != windowId
+        || WebInterfaceUtils.isWebDocumentRoot(focusedNode)
+        || !WebInterfaceUtils.supportsWebActions(focusedNode)) {
+      return null;
+    }
+    AccessibilityNodeInfoCompat copy = AccessibilityNodeInfoCompat.obtain(focusedNode);
+    if (copy.refresh()
+        && matchesSavedIdentity(copy, uniqueId)
+        && copy.getWindowId() == windowId
+        && WebInterfaceUtils.supportsWebActions(copy)
+        && !WebInterfaceUtils.isWebDocumentRoot(copy)) {
+      return copy;
+    }
+    for (AccessibilityNodeInfoCompat ancestor : getReadyAncestorNodes()) {
+      if (ancestor == null
+          || ancestor.equals(focusedNode)
+          || WebInterfaceUtils.isWebDocumentRoot(ancestor)
+          || !WebInterfaceUtils.supportsWebActions(ancestor)) {
+        continue;
+      }
+      AccessibilityNodeInfoCompat candidate = AccessibilityNodeInfoCompat.obtain(ancestor);
+      if (candidate.refresh()
+          && candidate.getWindowId() == windowId
+          && WebInterfaceUtils.supportsWebActions(candidate)
+          && !WebInterfaceUtils.isWebDocumentRoot(candidate)) {
+        return candidate;
+      }
+    }
+    return null;
+  }
+
+  private static boolean matchesSavedIdentity(
+      @NonNull AccessibilityNodeInfoCompat refreshed, @Nullable String expectedUniqueId) {
+    if (expectedUniqueId == null) {
+      return true;
+    }
+    String currentId = compoundPackageNameAndUniqueId(refreshed);
+    return currentId == null || expectedUniqueId.equals(currentId);
+  }
+
+  private static boolean belongsToWebDocument(
+      @NonNull AccessibilityNodeInfoCompat node,
+      @NonNull AccessibilityNodeInfoCompat documentRoot,
+      @Nullable String documentId) {
+    AccessibilityNodeInfoCompat cursor = node;
+    for (int depth = 0; depth < 40; depth++) {
+      AccessibilityNodeInfoCompat parent = cursor.getParent();
+      if (parent == null) {
+        return false;
+      }
+      if (parent.equals(documentRoot)) {
+        return true;
+      }
+      if ("rootWebArea".contentEquals(
+          String.valueOf(AccessibilityNodeInfoUtils.getChromeRole(parent)))) {
+        if (documentId == null) {
+          return parent.equals(documentRoot);
+        }
+        return documentId.equals(compoundPackageNameAndUniqueId(parent));
+      }
+      cursor = parent;
+    }
+    return false;
   }
 
   /** Returns extra information of the focus action. */

@@ -92,6 +92,7 @@ public final class SupportActivity extends Activity {
 
   @Override protected void onResume() {
     super.onResume();
+    HelpCenterUnreadStore.clear(this, HelpCenterUnreadStore.BUCKET_SUPPORT);
     SupportClient.opened(this);
     if (!listening) {
       ContextCompat.registerReceiver(this, updates, new IntentFilter(SupportNotifications.UPDATED),

@@ -373,6 +373,7 @@ public final class OwnerChatActivity extends Activity {
 
   @Override protected void onResume() {
     super.onResume();
+    HelpCenterUnreadStore.clear(this, HelpCenterUnreadStore.BUCKET_CHAT);
     foreground = true;
     autoRefresh.removeCallbacks(autoRefreshTask);
     if (currentChatUid != null || (send != null && send.getVisibility() == View.VISIBLE)) {

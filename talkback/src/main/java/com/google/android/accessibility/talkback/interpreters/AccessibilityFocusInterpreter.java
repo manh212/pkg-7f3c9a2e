@@ -979,24 +979,26 @@ public class AccessibilityFocusInterpreter
   //////////////////////////////////////////////////////////////////////////////////////////////////
   // APIs used by other TalkBack components
 
-  private boolean isUnexpectedWebRootAfterNavigation(
+  private long lastWebRootRecoveryUptimeMs;
+
+  private @Nullable AccessibilityNodeInfoCompat findUnexpectedWebRootAnchor(
       AccessibilityEvent event, @Nullable AccessibilityNodeInfoCompat node) {
     if (!WebInterfaceUtils.isWebDocumentRoot(node)
         || touchMonitor.isUserTouchingScreen() || isWebScrollFocusPending()
         || isRecentAutoScroll(500L)) {
-      return false;
+      return null;
     }
     FocusActionRecord last = actorState.getFocusHistory().getLatestFocusActionRecordIncludingPending();
     if (last == null || last.getExtraInfo().sourceAction != FocusActionInfo.LOGICAL_NAVIGATION
         || last.getActionTime() <= lastFingerWebScrollTime) {
-      return false;
+      return null;
     }
     long age = event.getEventTime() - last.getActionTime();
     if (age < 0 || age > 2000L || node == null) {
-      return false;
+      return null;
     }
     AccessibilityNodeInfoCompat anchor = last.getSurvivingWebPivot(node);
-    return anchor != null && anchor.isVisibleToUser();
+    return anchor != null && anchor.isVisibleToUser() ? anchor : null;
   }
 
   /** Called by EventFilter. */
@@ -1017,10 +1019,27 @@ public class AccessibilityFocusInterpreter
     // caption.
     if (event.getEventType() == TYPE_VIEW_ACCESSIBILITY_FOCUSED) {
       AccessibilityNodeInfoCompat node = FocusEventSource.read(event);
+      AccessibilityNodeInfoCompat unexpectedWebRootAnchor =
+          info == null ? findUnexpectedWebRootAnchor(event, node) : null;
       if (info == null
           && (actorState.getFocusHistory().isUnconfirmedWebRootEvent(event, node)
-              || isUnexpectedWebRootAfterNavigation(event, node))) {
+              || unexpectedWebRootAnchor != null)) {
         ColumnWrap.takeWebFocus(event);
+        long now = SystemClock.uptimeMillis();
+        if (unexpectedWebRootAnchor != null
+            && navigationFeedback != null
+            && !unexpectedWebRootAnchor.isAccessibilityFocused()
+            && now - lastWebRootRecoveryUptimeMs >= 300L) {
+          lastWebRootRecoveryUptimeMs = now;
+          navigationFeedback.returnFeedback(
+              Performance.getInstance().onEventReceivedIfAbsent(event),
+              Feedback.focus(
+                  unexpectedWebRootAnchor,
+                  FocusActionInfo.builder()
+                      .setSourceAction(FocusActionInfo.LOGICAL_NAVIGATION)
+                      .setForceMuteFeedback(true)
+                      .build()));
+        }
         AccessibilityFocusEventInterpretation muted =
             new AccessibilityFocusEventInterpretation(Compositor.toCompositorEvent(event));
         muted.setShouldMuteFeedback(true);

@@ -140,6 +140,7 @@ public final class ForumActivity extends ComponentActivity {
 
   @Override protected void onResume() {
     super.onResume();
+    HelpCenterUnreadStore.clear(this, HelpCenterUnreadStore.BUCKET_FORUM);
     foreground = true;
     autoRefresh.removeCallbacks(autoRefreshTask);
     if (screen == 0 && homeNotices != null) refreshNoticeCount(homeNotices);
