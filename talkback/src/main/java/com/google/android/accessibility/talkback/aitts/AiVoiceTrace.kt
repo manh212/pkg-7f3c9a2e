@@ -28,7 +28,7 @@ internal class AiVoiceTrace private constructor(
     }
     val tier = when (actual) {
       null -> "none"
-      else -> (0..2).firstOrNull { AiVoiceModels.modelIdForQuality(it) == actual }?.let { tierName(it) } ?: "unknown"
+      else -> listOf(0, 2).firstOrNull { AiVoiceModels.modelIdForQuality(it) == actual }?.let { tierName(it) } ?: "unknown"
     }
     mark("selection", "requested=${tierName(quality)} requestedModel=$requested actual=$tier model=$actual revision=${model?.revision} reason=$reason")
   }
@@ -39,8 +39,7 @@ internal class AiVoiceTrace private constructor(
       if (LogUtils.isEnabled()) AiVoiceTrace(kind, navigationMs) else null
 
     fun tierName(quality: Int): String = when (quality) {
-      0 -> "low"
-      1 -> "medium"
+      0 -> "normal"
       2 -> "high"
       else -> "unspecified"
     }

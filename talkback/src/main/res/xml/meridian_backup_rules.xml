@@ -10,4 +10,14 @@
     <exclude domain="sharedpref" path="meridian.vps.account.xml" />
     <exclude domain="sharedpref" path="meridian.role.notifications.xml" />
     <exclude domain="sharedpref" path="meridian.plugin.vault.xml" />
+    <exclude domain="file" path="zipformer" />
+    <exclude domain="file" path="vietocr-v1" />
+    <exclude domain="file" path="offline-ocr-v1" />
+    <exclude domain="file" path="assistant_voice" />
+    <exclude domain="file" path="assistant_greetings_cache" />
+    <exclude domain="file" path="models" />
+    <exclude domain="file" path="meridian-plugins" />
+    <exclude domain="file" path="ai_tts_fp32" />
+    <exclude domain="file" path="ai_tts_clone" />
+    <exclude domain="file" path="catalog" />
 </full-backup-content>

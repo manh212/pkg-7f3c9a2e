@@ -70,8 +70,6 @@ object AiVoiceModels {
 
   fun modelIdForQuality(quality: Int): String =
     when (InternalAiTts.clampQuality(quality)) {
-      InternalAiTts.QUALITY_LOW -> TurboLocalTtsBridge.MODEL_LOW_ID
-      InternalAiTts.QUALITY_MEDIUM -> TurboLocalTtsBridge.MODEL_MEDIUM_ID
       InternalAiTts.QUALITY_HIGH -> TurboLocalTtsBridge.MODEL_HIGH_ID
       else -> TurboLocalTtsBridge.MODEL_LOW_ID
     }
@@ -79,10 +77,8 @@ object AiVoiceModels {
   fun isQualityInstalled(context: Context, quality: Int): Boolean =
     TurboLocalTtsBridge.isModelInstalled(context, modelIdForQuality(quality))
 
-  /** True if at least one quality tier is installed and ready to speak. */
   fun isAnyTierReady(context: Context): Boolean =
     isQualityInstalled(context, InternalAiTts.QUALITY_LOW) ||
-      isQualityInstalled(context, InternalAiTts.QUALITY_MEDIUM) ||
       isQualityInstalled(context, InternalAiTts.QUALITY_HIGH)
 
   /** True when the requested quality (or any fallback tier) is ready to speak. */
@@ -105,9 +101,8 @@ object AiVoiceModels {
   internal fun <T : Any> selectInstalled(quality: Int, lookup: (String) -> T?): T? {
     val clamped = InternalAiTts.clampQuality(quality)
     lookup(modelIdForQuality(clamped))?.let { return it }
-    val second = if (clamped == InternalAiTts.QUALITY_MEDIUM) InternalAiTts.QUALITY_LOW else InternalAiTts.QUALITY_MEDIUM
-    val last = if (clamped == InternalAiTts.QUALITY_HIGH) InternalAiTts.QUALITY_LOW else InternalAiTts.QUALITY_HIGH
-    return lookup(modelIdForQuality(second)) ?: lookup(modelIdForQuality(last))
+    val fallback = if (clamped == InternalAiTts.QUALITY_HIGH) InternalAiTts.QUALITY_LOW else InternalAiTts.QUALITY_HIGH
+    return lookup(modelIdForQuality(fallback))
   }
 
   fun isCloneReady(context: Context): Boolean =
@@ -262,12 +257,36 @@ object AiVoiceModels {
     }
   }
 
-  private fun cleanupLegacyModelsOnce(app: Context) {
+  internal fun cleanupLegacyModelsOnce(app: Context) {
     if (legacyCleaned) return
     legacyCleaned = true
     cloneExecutor.execute {
-      runCatching { File(app.filesDir, "ai_tts_fp32").deleteRecursively() }
-      runCatching { File(app.filesDir, "ai_tts_clone").deleteRecursively() }
+      val legacyFiles = listOf(
+        "ai_tts_fp32",
+        "ai_tts_clone",
+        "donglao-audiosr-v1",
+        "donglao-audiosr-v1-staging",
+        "donglao-audiosr-v1-backup",
+        "donglao-teacher-int8-v1",
+        "donglao-teacher-int8-v1-staging",
+        "donglao-teacher-int8-v1-backup",
+        "donglao-teacher-int8-v1-download.zip",
+        "donglao-keybank",
+      )
+      for (name in legacyFiles) {
+        runCatching { File(app.filesDir, name).deleteRecursively() }
+      }
+      val legacyNoBackup = listOf(
+        "donglao-encoder-v1",
+        "donglao-clones-v1",
+        "local-tts/vieneu-turbo-int8-r2",
+        "local-tts/vieneu-turbo-int8",
+        "local-tts/vieneu-turbo-int8-optimized",
+        "local-tts/vieneu-turbo-gguf-q8",
+      )
+      for (name in legacyNoBackup) {
+        runCatching { File(app.noBackupFilesDir, name).deleteRecursively() }
+      }
     }
   }
 

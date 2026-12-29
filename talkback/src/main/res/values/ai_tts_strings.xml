@@ -5,9 +5,8 @@
   <string name="ai_tts_download_ready">Voice data is ready.</string>
   <string name="ai_tts_download_failed">Could not download voice data: %1$s</string>
   <string name="ai_tts_quality_title">Voice quality</string>
-  <string name="ai_tts_quality_low">Low (fastest)</string>
-  <string name="ai_tts_quality_medium">Medium (balanced)</string>
-  <string name="ai_tts_quality_high">High (smoothest)</string>
+  <string name="ai_tts_quality_low">Normal quality</string>
+  <string name="ai_tts_quality_high">High quality</string>
   <string name="ai_tts_clone_title">Manage cloned voices</string>
   <string name="ai_tts_clone_summary">Clone, preview, rename, or delete custom voices</string>
   <string name="ai_tts_clone_add_file">Add audio file</string>

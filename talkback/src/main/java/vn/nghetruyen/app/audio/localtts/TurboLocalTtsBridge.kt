@@ -15,9 +15,8 @@ import kotlin.coroutines.coroutineContext
  * without modifying internal visibility across the ported engine files.
  */
 object TurboLocalTtsBridge {
-    const val MODEL_LOW_ID = TurboInt8Variants.INT4_ID       // vieneu-turbo-int4
-    const val MODEL_MEDIUM_ID = TurboInt8Variants.ROUND2_ID  // vieneu-turbo-int8-r2
-    const val MODEL_HIGH_ID = TurboInt8Variants.FP32_ID      // vieneu-turbo-fp32
+    const val MODEL_LOW_ID = TurboInt8Variants.INT4_ID
+    const val MODEL_HIGH_ID = TurboInt8Variants.FP32_ID
     const val SAMPLE_RATE = 48_000
     const val MAX_VOICE_REFERENCE_SECONDS = VoiceReferencePreparation.MAX_SELECTION_SECONDS // 30s
 

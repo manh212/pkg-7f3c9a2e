@@ -151,11 +151,7 @@ class AiTtsSynthesizer(private val context: Context) {
   private fun obtainRuntime(model: LocalTtsModel, trace: AiVoiceTrace?, failure: String? = null): TurboLocalTtsBridge.RuntimeHandle {
     val current = activeRuntime
     val reason = failure ?: cpuOnly[model.id]?.takeIf { it.first == model.revision }?.second
-    val wantHybrid = when (model.id) {
-      TurboLocalTtsBridge.MODEL_MEDIUM_ID -> com.google.android.accessibility.utils.output.InternalAiTts.isMediumFastEnabled(context)
-      TurboLocalTtsBridge.MODEL_LOW_ID -> com.google.android.accessibility.utils.output.InternalAiTts.isLowFastEnabled(context)
-      else -> false
-    }
+    val wantHybrid = model.id == TurboLocalTtsBridge.MODEL_LOW_ID
     val backendMatches = current != null && (
       reason != null ||
         (wantHybrid && current.profile.backend == LocalTtsRuntimeBackend.HYBRID_CPU_XNNPACK) ||
@@ -258,11 +254,7 @@ class AiTtsSynthesizer(private val context: Context) {
           val metrics = if (trace == null) null else NeuralTtsMetrics()
           val start = SystemClock.uptimeMillis()
           trace?.mark("synthesis_begin", "${describe(runtime)} cache=${if (session == null) "off" else "miss"} qualityCheck=off")
-          val useWindowed = when (model.id) {
-            TurboLocalTtsBridge.MODEL_MEDIUM_ID -> com.google.android.accessibility.utils.output.InternalAiTts.isMediumFastEnabled(context)
-            TurboLocalTtsBridge.MODEL_LOW_ID -> com.google.android.accessibility.utils.output.InternalAiTts.isLowFastEnabled(context)
-            else -> true
-          }
+          val useWindowed = true
           val samples = runBlocking { runtime.synthesize(trimmed, voiceId, metrics, isActive, window, useWindowed) }
           trace?.mark("synthesis_ready", "synthMs=${SystemClock.uptimeMillis() - start} samples=${samples.size} ${metrics?.attributes()}")
           return samples

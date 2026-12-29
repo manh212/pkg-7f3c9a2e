@@ -200,22 +200,6 @@ public class FailoverTextToSpeech {
 
   public @Nullable String cycleVoice(boolean next) {
     if (!isReady() || !Objects.equals(ttsEngine, getTargetEngine())) return null;
-    VoiceProfile remoteProfile = VoiceProfiles.active();
-    if (InternalDongLaoTts.isEngine(remoteProfile == null ? preferredTtsEngine : remoteProfile.engine())
-        && InternalDongLaoTts.allowed(context)) {
-      SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(context);
-      String engine = InternalDongLaoTts.ENGINE_ID;
-      String configured = remoteProfile == null
-          ? prefs.getString(VoiceSwitching.selectedKey(engine), "") : remoteProfile.voice();
-      Voice chosen = VoiceSwitching.adjacent(VoiceSwitching.candidates(
-          InternalDongLaoTts.voices(context), null, VoiceSwitching.readOrder(prefs, engine)),
-          configured, next);
-      if (chosen == null) return null;
-      if (remoteProfile == null) prefs.edit().putString(VoiceSwitching.selectedKey(engine), chosen.getName()).apply();
-      else prefs.edit().putString(VoiceProfiles.key(remoteProfile.id(), VoiceProfiles.VOICE), chosen.getName())
-          .putString(VoiceProfiles.key(remoteProfile.id(), VoiceProfiles.LANGUAGE), chosen.getLocale().toLanguageTag()).apply();
-      return InternalDongLaoTts.label(context, chosen.getName());
-    }
     if (InternalAiTts.isAiEngine(ttsEngine)) {
       SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(context);
       VoiceProfile profile = VoiceProfiles.readActive(prefs);
@@ -651,7 +635,6 @@ public class FailoverTextToSpeech {
       (sharedPrefs, key) -> {
         if (PREF_TTS_ENGINE_KEY.equals(key)) {
           preferredTtsEngine = readPreferredEngine(sharedPrefs);
-          prepareDongLao(sharedPrefs);
           updateDefaultEngine();
           updateWarmEngines();
         } else if (PREF_USE_ACCESSIBILITY_STREAM_KEY.equals(key)
@@ -677,9 +660,6 @@ public class FailoverTextToSpeech {
             || PREF_SWITCH_DIALECTS_KEY.equals(key)) {
           readLanguageSwitches(sharedPrefs);
         } else if (key != null && key.startsWith(VoiceSwitching.SELECTED_PREFIX)) {
-          if (key.equals(VoiceSwitching.selectedKey(InternalDongLaoTts.ENGINE_ID))) {
-            prepareDongLao(sharedPrefs);
-          }
           if (key.equals(VoiceSwitching.selectedKey(InternalAiTts.ENGINE_ID))
               && InternalAiTts.isAiEngine(ttsEngine)) {
             InternalAiTts.clearReaderCache();
@@ -835,7 +815,6 @@ public class FailoverTextToSpeech {
     alwaysInterruptSpeech = prefs.getBoolean(PREF_ALWAYS_INTERRUPT_SPEECH_KEY, true);
     readLanguageSwitches(prefs);
     VoiceProfiles.setActive(VoiceProfiles.readActive(prefs));
-    prepareDongLao(prefs);
     equalizerGains = SpeechEqualizer.inUse(prefs);
     compressorSettings = SpeechCompressor.inUse(prefs);
     prefs.registerOnSharedPreferenceChangeListener(preferenceChangeListener);
@@ -902,9 +881,6 @@ public class FailoverTextToSpeech {
    * @return The localized name of the current engine.
    */
   public @Nullable CharSequence getEngineLabel() {
-    VoiceProfile profile = VoiceProfiles.active();
-    if (InternalDongLaoTts.isEngine(profile == null ? preferredTtsEngine : profile.engine())
-        && InternalDongLaoTts.allowed(context)) return InternalDongLaoTts.DISPLAY_NAME;
     if (InternalAiTts.isAiEngine(ttsEngine)) {
       return InternalAiTts.getDisplayName(context);
     }
@@ -921,7 +897,6 @@ public class FailoverTextToSpeech {
   }
 
   public static String getEngineDisplayName(Context context, String enginePackage) {
-    if (InternalDongLaoTts.isEngine(enginePackage)) return InternalDongLaoTts.DISPLAY_NAME;
     if (InternalAiTts.isAiEngine(enginePackage)) {
       return InternalAiTts.getDisplayName(context);
     }
@@ -998,9 +973,8 @@ public class FailoverTextToSpeech {
   public static @Nullable String getSelectedEngine(Context context) {
     SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(context);
     String preferred = readPreferredEngine(prefs);
-    if (InternalDongLaoTts.isEngine(preferred) && !InternalDongLaoTts.allowed(context)) {
-      preferred = InternalDongLaoTts.fallbackEngine(prefs, "");
-      if (TextUtils.isEmpty(preferred)) preferred = null;
+    if ("meridian_donglao_tts_beta".equals(preferred)) {
+      preferred = null;
     }
     return (preferred != null)
         ? preferred
@@ -1123,7 +1097,6 @@ public class FailoverTextToSpeech {
     LogUtils.i(TAG, "Speak: %s", text);
     BatteryUsageTracker.onTtsSpeakRequest(ttsEngine, text.length(), /* fromCache= */ false);
 
-    if (flushGlobalTtsQueue) InternalDongLaoTts.stop();
     if (flushGlobalTtsQueue
         && !params.containsKey(SpeechControllerImpl.SPEECH_PARAM_BILINGUAL_SEGMENT)) {
       stopBilingualSpeech();
@@ -1136,42 +1109,6 @@ public class FailoverTextToSpeech {
       BatteryUsageTracker.onWakeLockAcquire("FailoverTextToSpeech:WakeLock");
     }
 
-    SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(context);
-    String profileId = params.get(SpeechControllerImpl.SPEECH_PARAM_VOICE_PROFILE);
-    VoiceProfile requested = profileId != null && VoiceProfiles.ids(prefs).contains(profileId)
-        ? VoiceProfiles.read(prefs, profileId) : VoiceProfiles.readActive(prefs);
-    String requestedEngine = requested == null ? readPreferredEngine(prefs) : requested.engine();
-    if (InternalDongLaoTts.isEngine(requestedEngine) && InternalDongLaoTts.allowed(context)) {
-      String voice = requested == null
-          ? prefs.getString(VoiceSwitching.selectedKey(InternalDongLaoTts.ENGINE_ID), "")
-          : requested.voice();
-      float effectiveRate = customFlags != null && customFlags.get(RATE_PARAMETER_TYPE) != null
-          && customFlags.get(RATE_PARAMETER_TYPE) == ABSOLUTE ? rate : rate * defaultRate;
-      final CharSequence fallbackText = text;
-      final float fallbackVolume = volume;
-      Map<String, String> copied = new HashMap<>(params);
-      Map<String, Integer> copiedFlags = customFlags == null ? new HashMap<>() : new HashMap<>(customFlags);
-      if (flushGlobalTtsQueue) {
-        stopLowLatencySpeech();
-        InternalAiTts.stop();
-        if (tts != null) {
-          try { tts.stop(); } catch (RuntimeException ignored) {}
-        }
-      }
-      boolean accepted = InternalDongLaoTts.speak(context, text.toString(), voice,
-          effectiveRate, pitch * defaultPitch, volume, stream,
-          () -> { if (utteranceId != null) mHandler.onUtteranceStarted(utteranceId); },
-          (success, completedChars) -> {
-            if (success || completedChars >= fallbackText.length()) {
-              if (utteranceId != null) mHandler.onUtteranceCompleted(utteranceId, true);
-            } else {
-              dispatchLocalSpeech(fallbackText.subSequence(Math.max(0, completedChars), fallbackText.length()),
-                  locale, pitch, rate, copied, copiedFlags, stream,
-                  fallbackVolume, preventDeviceSleep, flushGlobalTtsQueue, eventId);
-            }
-          });
-      if (accepted) return;
-    }
     dispatchLocalSpeech(text, locale, pitch, rate, params, customFlags, stream, volume,
         preventDeviceSleep, flushGlobalTtsQueue, eventId);
   }
@@ -1264,8 +1201,8 @@ public class FailoverTextToSpeech {
       boolean preventDeviceSleep,
       boolean flush,
       EventId eventId) {
-    VoiceProfile directProfile = InternalDongLaoTts.localProfile(context, VoiceProfiles.read(
-        SharedPreferencesUtils.getSharedPreferences(context), id));
+    VoiceProfile directProfile = VoiceProfiles.read(
+        SharedPreferencesUtils.getSharedPreferences(context), id);
     if (InternalAiTts.isAiEngine(engineToUse(directProfile.engine()))) {
       String utteranceId = params.get(Engine.KEY_PARAM_UTTERANCE_ID);
       if (heldUtteranceId != null) {
@@ -1579,7 +1516,6 @@ public class FailoverTextToSpeech {
   /** Stops speech from all applications. No utterance callbacks will be sent. */
   public void stopAll() {
     speechGeneration.incrementAndGet();
-    InternalDongLaoTts.stop();
     InternalAiTts.stop();
     stopBilingualSpeech();
     dropAfterCallSpeech();
@@ -1598,7 +1534,6 @@ public class FailoverTextToSpeech {
 
   /** Stops all speech that originated from TalkBack. No utterance callbacks will be sent. */
   public void stopFromTalkBack() {
-    InternalDongLaoTts.stop();
     InternalAiTts.stop();
     stopBilingualSpeech();
     dropAfterCallSpeech();
@@ -1630,7 +1565,6 @@ public class FailoverTextToSpeech {
    * made to this object after calling this method.
    */
   public void shutdown() {
-    InternalDongLaoTts.stop();
     if (InternalAiTts.isAiEngine(ttsEngine)) InternalAiTts.clearReaderCache();
     if (navigationPcmCache != null) navigationPcmCache.shutdown();
     navigationPcmCache = null;
@@ -1761,7 +1695,7 @@ public class FailoverTextToSpeech {
         dropHeldSpeech();
       }
       SharedPreferences aiPrefs = SharedPreferencesUtils.getSharedPreferences(context);
-      VoiceProfile activeProfile = InternalDongLaoTts.localProfile(context, VoiceProfiles.active());
+      VoiceProfile activeProfile = VoiceProfiles.active();
       String chosenVoice = (activeProfile != null && InternalAiTts.isAiEngine(activeProfile.engine()))
           ? activeProfile.voice()
           : aiPrefs.getString(VoiceSwitching.selectedKey(InternalAiTts.ENGINE_ID), "");
@@ -2034,7 +1968,7 @@ public class FailoverTextToSpeech {
 
   /** Sets the voice profile's voice again, if it couldn't be set when its engine started. */
   private void retryProfileVoice() {
-    VoiceProfile profile = InternalDongLaoTts.localProfile(context, VoiceProfiles.active());
+    VoiceProfile profile = VoiceProfiles.active();
     synchronized (ttsLock) {
       if (unsetProfileVoice == null) {
         return;
@@ -2074,13 +2008,6 @@ public class FailoverTextToSpeech {
         : speechCacheManager;
   }
 
-  private void prepareDongLao(SharedPreferences prefs) {
-    VoiceProfile profile = VoiceProfiles.readActive(prefs);
-    if (InternalDongLaoTts.isEngine(profile == null ? readPreferredEngine(prefs) : profile.engine())) {
-      InternalDongLaoTts.prepare(context);
-    }
-  }
-
   /**
    * Reads the voice profile in use, and moves to its engine and voice if they changed. Changes to
    * its volume, rate and pitch are applied by the speech controller.
@@ -2092,7 +2019,6 @@ public class FailoverTextToSpeech {
         || !profile.id().equals(previous.id()) || !profile.sameVoiceAs(previous);
     if (changed) InternalAiTts.clearReaderCache();
     VoiceProfiles.setActive(profile);
-    prepareDongLao(prefs);
     if (changed && InternalAiTts.isAiEngine(profile == null ? getTargetEngine() : profile.engine())) {
       InternalAiTts.ensureTtsModelDownloading(context);
     }
@@ -2157,7 +2083,6 @@ public class FailoverTextToSpeech {
    * @return the voice's language, or null if no voice could be set
    */
   private @Nullable Locale attemptSetProfileVoice(VoiceProfile profile) {
-    profile = InternalDongLaoTts.localProfile(context, profile);
     if (tts == null) {
       return null;
     }
@@ -2556,14 +2481,6 @@ public class FailoverTextToSpeech {
     // Performance.onPreparedSpeechWork is synchronized, so counting here — this runs on
     // the main thread — is thread-safe.
     if (!LatencyExperiments.preparePcm()) return;
-    VoiceProfile activeProfile = VoiceProfiles.active();
-    if (InternalDongLaoTts.isEngine(activeProfile == null ? preferredTtsEngine : activeProfile.engine())) {
-      if (adjacent && !localOnly && !TextUtils.isEmpty(text)
-          && LatencyExperiments.isCurrentPreparation(preparationGeneration)) {
-        InternalDongLaoTts.prepareAdjacent(context, text.toString(), preparationGeneration);
-      }
-      return;
-    }
     String activeEngine = activeProfile == null ? preferredTtsEngine : activeProfile.engine();
     if (InternalAiTts.isAiEngine(ttsEngine) || InternalAiTts.isAiEngine(activeEngine)) {
       if (!TextUtils.isEmpty(text) && LatencyExperiments.isCurrentPreparation(preparationGeneration)) {
@@ -4034,9 +3951,8 @@ public class FailoverTextToSpeech {
   }
 
   private @Nullable String engineToUse(@Nullable String preferred, String profileId) {
-    if (InternalDongLaoTts.isEngine(preferred)) {
-      preferred = InternalDongLaoTts.fallbackEngine(
-          SharedPreferencesUtils.getSharedPreferences(context), profileId);
+    if ("meridian_donglao_tts_beta".equals(preferred)) {
+      preferred = null;
     }
     return (preferred != null && installedTtsEngines.contains(preferred))
         ? preferred

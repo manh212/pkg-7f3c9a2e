@@ -69,16 +69,15 @@ class AiVoicePipelineTest {
     }
 
     @Test
-    fun catalogHasExactlyThreeModelsAndTwoVoicesEach() {
+    fun catalogHasExactlyTwoModelsAndTwoVoicesEach() {
         val catalogJson = JSONObject(assetFile("aitts/catalog.json").readText(Charsets.UTF_8))
         val models = catalogJson.getJSONArray("models")
-        assertEquals(3, models.length())
+        assertEquals(2, models.length())
 
         val ids = (0 until models.length()).map { models.getJSONObject(it).getString("id") }
         assertEquals(
             listOf(
                 TurboLocalTtsBridge.MODEL_LOW_ID,
-                TurboLocalTtsBridge.MODEL_MEDIUM_ID,
                 TurboLocalTtsBridge.MODEL_HIGH_ID,
             ),
             ids,
@@ -95,13 +94,8 @@ class AiVoicePipelineTest {
             assertEquals("Giọng nam", voices.getJSONObject(1).getString("name"))
         }
 
-        // Verify Drive manifest URL resolution for each model
         assertTrue(
             RemoteModelRelease.manifestUrl(catalogJson, TurboLocalTtsBridge.MODEL_LOW_ID)
-                .contains("/api/v1/assets/voice-manifest"),
-        )
-        assertTrue(
-            RemoteModelRelease.manifestUrl(catalogJson, TurboLocalTtsBridge.MODEL_MEDIUM_ID)
                 .contains("/api/v1/assets/voice-manifest"),
         )
         assertTrue(
@@ -135,7 +129,6 @@ class AiVoicePipelineTest {
         )
         for (hash in archived) {
             assertTrue(RemoteModelStore.isRetiredArchive(low, hash))
-            assertFalse(RemoteModelStore.isRetiredArchive(TurboLocalTtsBridge.MODEL_MEDIUM_ID, hash))
             assertFalse(RemoteModelStore.isRetiredArchive(TurboLocalTtsBridge.MODEL_HIGH_ID, hash))
         }
         assertFalse(RemoteModelStore.isRetiredArchive(low, "7dd0152ad6d0950e04a8f2eda771dfc7537046a60269856b2aa0e1e2090113d2"))
@@ -155,16 +148,16 @@ class AiVoicePipelineTest {
         assertEquals(-1, InternalAiTts.QUALITY_DEFAULT)
         assertEquals(0, InternalAiTts.QUALITY_LOW)
         assertEquals(TurboLocalTtsBridge.MODEL_LOW_ID, AiVoiceModels.modelIdForQuality(InternalAiTts.QUALITY_LOW))
-        assertEquals(TurboLocalTtsBridge.MODEL_MEDIUM_ID, AiVoiceModels.modelIdForQuality(InternalAiTts.QUALITY_MEDIUM))
+        assertEquals(TurboLocalTtsBridge.MODEL_LOW_ID, AiVoiceModels.modelIdForQuality(1))
         assertEquals(TurboLocalTtsBridge.MODEL_HIGH_ID, AiVoiceModels.modelIdForQuality(InternalAiTts.QUALITY_HIGH))
         assertEquals(InternalAiTts.QUALITY_LOW, InternalAiTts.clampQuality(-5))
+        assertEquals(InternalAiTts.QUALITY_LOW, InternalAiTts.clampQuality(1))
         assertEquals(InternalAiTts.QUALITY_LOW, InternalAiTts.clampQuality(99))
     }
 
     @Test
     fun hardwareAndRuntimePoliciesMatchPerModelOptimizations() {
         assertEquals("aitts/turbo_projection.onnx", TurboInt8Variants.projectionAsset(TurboLocalTtsBridge.MODEL_LOW_ID))
-        assertEquals("aitts/turbo_projection_gemm.onnx", TurboInt8Variants.projectionAsset(TurboLocalTtsBridge.MODEL_MEDIUM_ID))
         assertEquals("aitts/turbo_projection_gemm.onnx", TurboInt8Variants.projectionAsset(TurboLocalTtsBridge.MODEL_HIGH_ID))
 
         val int4Policy = TurboSessionPolicy.resolve(
@@ -183,25 +176,26 @@ class AiVoicePipelineTest {
 
     @Test
     fun allInstalledTiersFollowEachRequestWithoutCheckingOtherModels() {
-        val ids = listOf(TurboLocalTtsBridge.MODEL_LOW_ID, TurboLocalTtsBridge.MODEL_MEDIUM_ID, TurboLocalTtsBridge.MODEL_HIGH_ID)
-        for (tier in listOf(0, 2, 1, 0, 1, 2, 0)) {
+        val normal = TurboLocalTtsBridge.MODEL_LOW_ID
+        val high = TurboLocalTtsBridge.MODEL_HIGH_ID
+        val ids = setOf(normal, high)
+        for ((tier, expected) in listOf(0 to normal, 2 to high, 1 to normal, 0 to normal, 2 to high)) {
             val reads = mutableListOf<String>()
             val selected = AiVoiceModels.selectInstalled(tier) { id ->
                 reads.add(id)
                 id.takeIf { it in ids }
             }
-            assertEquals(ids[tier], selected)
-            assertEquals(listOf(ids[tier]), reads)
+            assertEquals(expected, selected)
+            assertEquals(listOf(expected), reads)
         }
-        assertEquals(ids[1], AiVoiceModels.selectInstalled(2) { it.takeIf { id -> id != ids[2] } })
-        assertEquals(ids[0], AiVoiceModels.selectInstalled(1) { it.takeIf { id -> id != ids[1] } })
-        assertEquals(ids[2], AiVoiceModels.selectInstalled(0) { it.takeIf { id -> id == ids[2] } })
-        assertTrue(AiVoiceModels.selectInstalled<String>(1) { null } == null)
+        assertEquals(normal, AiVoiceModels.selectInstalled(2) { it.takeIf { id -> id != high } })
+        assertEquals(high, AiVoiceModels.selectInstalled(0) { it.takeIf { id -> id == high } })
+        assertTrue(AiVoiceModels.selectInstalled<String>(0) { null } == null)
     }
 
     @Test
     fun allTiersUseFourThreadsOnXnnpackAndOnCpuFallback() {
-        for (tier in 0..2) {
+        for (tier in listOf(0, 2)) {
             val model = LocalTtsModel(
                 id = AiVoiceModels.modelIdForQuality(tier), engine = "vieneu-turbo", name = "test",
                 revision = "r1", defaultVoice = "test", sampleRate = 48000, voices = emptyList(),
@@ -357,7 +351,7 @@ class AiVoicePipelineTest {
     fun userFacingStringsContainNoLeakedModelOrTechNames() {
         val forbidden = listOf(
             "vieneu", "turbo", "onnx", "int4", "int8", "fp32", "moss",
-            "sea-g2p", "huggingface", "google drive", "nghetruyen",
+            "sea-g2p", "huggingface", "google drive", "nghetruyen", "donglao", "lượng tử",
         )
         for (path in listOf("values/ai_tts_strings.xml", "values-vi/ai_tts_strings.xml")) {
             val xml = resFile(path).readText(Charsets.UTF_8).lowercase()

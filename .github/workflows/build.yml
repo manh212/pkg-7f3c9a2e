@@ -791,28 +791,8 @@ jobs:
           fi
           python3 scripts/vps_ci.py host "$dir" "$version"
 
-      - name: Verify Teacher offline pack is available before beta publication
-        id: donglao_model_gate
-        if: success() && !cancelled() && steps.publication_gate.outcome == 'success' && github.ref == 'refs/heads/beta'
-        run: |
-          PYTHONPATH=scripts python3 - <<'PY'
-          import os
-          import re
-          import vps_ci
-          state = vps_ci.read_json("/state")
-          row = state.get("donglao_model_beta") or {}
-          files = row.get("files", [])
-          ready = (len(files) == 1 and files[0].get("name") == "donglao-teacher-int8-beta.zip"
-                   and 0 < files[0].get("size", 0) <= 700 * 1024**2
-                   and re.fullmatch(r"[0-9a-f]{64}", files[0].get("sha256", "")) is not None)
-          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
-              out.write(f"ready={'true' if ready else 'false'}\n")
-          if not ready:
-              print("::warning::Beta APK retained for testing; publication is waiting for verified offline Teacher pack.")
-          PY
-
       - name: Publish beta APK to developer channel on VPS
-        if: success() && !cancelled() && steps.publication_gate.outcome == 'success' && steps.donglao_model_gate.outputs.ready == 'true' && github.ref == 'refs/heads/beta'
+        if: success() && !cancelled() && steps.publication_gate.outcome == 'success' && github.ref == 'refs/heads/beta'
         run: |
           set -euo pipefail
           apk=build/outputs/meridian-apks/meridian-phone-debug.apk

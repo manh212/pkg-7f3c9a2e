@@ -156,7 +156,6 @@ object OnDemandAssetPrompt {
   @JvmStatic
   fun approxAiTtsSizeMb(quality: Int): Double = when (quality) {
     2 -> 220.0
-    1 -> 130.0
     else -> 85.0
   }
 

@@ -35,7 +35,7 @@ internal data class RemoteModelRelease(
         return true
     }
     companion object {
-        val managedIds = setOf(TurboInt8Variants.ROUND2_ID, TurboInt8Variants.FP32_ID, TurboInt8Variants.INT4_ID)
+        val managedIds = setOf(TurboInt8Variants.FP32_ID, TurboInt8Variants.INT4_ID)
         private val sha = Regex("[a-f0-9]{64}")
         fun manifestUrl(catalog: JSONObject, modelId: String? = null): String {
             val models = catalog.getJSONArray("models")

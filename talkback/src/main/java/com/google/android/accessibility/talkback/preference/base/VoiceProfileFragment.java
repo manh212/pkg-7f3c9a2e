@@ -42,8 +42,6 @@ import com.google.android.accessibility.utils.FormFactorUtils;
 import com.google.android.accessibility.utils.SharedPreferencesUtils;
 import com.google.android.accessibility.utils.output.FailoverTextToSpeech;
 import com.google.android.accessibility.utils.output.InternalAiTts;
-import com.google.android.accessibility.utils.output.InternalDongLaoTts;
-import com.google.android.accessibility.talkback.aitts.DongLaoTeacherPack;
 import com.google.android.accessibility.utils.output.SpeechCompressor;
 import com.google.android.accessibility.utils.output.SpeechEqualizer;
 import com.google.android.accessibility.utils.output.VoiceProfiles;
@@ -94,8 +92,6 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
   private @Nullable Preference cloneVoicePref;
   private @Nullable ListPreference enginePrefRef;
   private @Nullable ListPreference aiQualityPref;
-  private @Nullable ListPreference aiLowModePref;
-  private @Nullable ListPreference aiMediumModePref;
   private String activeEngineForVoices = "";
   private final InternalAiTts.DownloadListener aiDownloadListener =
       (statusText, percent, ready, failed) -> {
@@ -109,18 +105,12 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
       };
   private @Nullable ListPreference voicePref;
   private String defaultEngine = "";
-  private boolean dongLaoAutoChecked;
-  private boolean dongLaoCheckInProgress;
-  private int dongLaoCheckGeneration;
   private @Nullable Preference moveUp;
   private @Nullable Preference moveDown;
   private @Nullable Preference adjustment;
 
   private final OnSharedPreferenceChangeListener prefsListener =
       (sharedPrefs, key) -> {
-        if (key != null && key.startsWith("meridian_verified_developer")) {
-          mainHandler.post(() -> { if (isResumed()) refreshDongLaoChoices(); });
-        }
         if (key != null && isRelevantKey(key)) {
           updateSeekBars();
           updateEqualizerSummary();
@@ -219,12 +209,10 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
     aiQualityPref.setPersistent(false);
     aiQualityPref.setEntries(new CharSequence[] {
         getString(R.string.ai_tts_quality_low),
-        getString(R.string.ai_tts_quality_medium),
         getString(R.string.ai_tts_quality_high)
     });
     aiQualityPref.setEntryValues(new CharSequence[] {
         String.valueOf(InternalAiTts.QUALITY_LOW),
-        String.valueOf(InternalAiTts.QUALITY_MEDIUM),
         String.valueOf(InternalAiTts.QUALITY_HIGH)
     });
     aiQualityPref.setValue(
@@ -254,44 +242,6 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
           return false;
         });
 
-    aiLowModePref = new AccessibilitySuiteListPreference(context);
-    aiLowModePref.setKey(InternalAiTts.PREF_AI_LOW_FAST);
-    aiLowModePref.setTitle("Chế độ Thấp (lượng tử hóa 4)");
-    aiLowModePref.setPersistent(false);
-    aiLowModePref.setIconSpaceReserved(false);
-    aiLowModePref.setEntries(new CharSequence[] {"Thấp (cũ)", "Thấp (mới)"});
-    aiLowModePref.setEntryValues(new CharSequence[] {"legacy", "phase0"});
-    aiLowModePref.setValue(InternalAiTts.isLowFastEnabled(context) ? "phase0" : "legacy");
-    aiLowModePref.setSummary("%s");
-    aiLowModePref.setVisible(false);
-    aiLowModePref.setOnPreferenceChangeListener(
-        (preference, newValue) -> {
-          boolean fast = "phase0".equals(String.valueOf(newValue));
-          InternalAiTts.setLowFastEnabled(requireContext(), fast);
-          aiLowModePref.setValue(fast ? "phase0" : "legacy");
-          return false;
-        });
-    screen.addPreference(aiLowModePref);
-
-    aiMediumModePref = new AccessibilitySuiteListPreference(context);
-    aiMediumModePref.setKey(InternalAiTts.PREF_AI_MEDIUM_FAST);
-    aiMediumModePref.setTitle("Chế độ Trung bình (lượng tử hóa 8)");
-    aiMediumModePref.setPersistent(false);
-    aiMediumModePref.setIconSpaceReserved(false);
-    aiMediumModePref.setEntries(new CharSequence[] {"Trung bình (cũ)", "Trung bình (mới)"});
-    aiMediumModePref.setEntryValues(new CharSequence[] {"legacy", "phase0"});
-    aiMediumModePref.setValue(InternalAiTts.isMediumFastEnabled(context) ? "phase0" : "legacy");
-    aiMediumModePref.setSummary("%s");
-    aiMediumModePref.setVisible(false);
-    aiMediumModePref.setOnPreferenceChangeListener(
-        (preference, newValue) -> {
-          boolean fast = "phase0".equals(String.valueOf(newValue));
-          InternalAiTts.setMediumFastEnabled(requireContext(), fast);
-          aiMediumModePref.setValue(fast ? "phase0" : "legacy");
-          return false;
-        });
-    screen.addPreference(aiMediumModePref);
-
     cloneVoicePref = new AccessibilitySuitePreference(context);
     cloneVoicePref.setKey("ai_voice_clone_action");
     cloneVoicePref.setTitle(R.string.ai_tts_clone_title);
@@ -300,12 +250,9 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
     cloneVoicePref.setVisible(false);
     cloneVoicePref.setOnPreferenceClickListener(
         preference -> {
-          boolean dongLao = InternalDongLaoTts.isEngine(activeEngineForVoices);
-          if (dongLao && !InternalDongLaoTts.allowed(requireContext())) return false;
           int quality = InternalAiTts.getProfileQuality(prefs, isDefault() ? null : id);
           startActivity(
               new Intent(requireContext(), AiVoiceCloneActivity.class)
-                  .putExtra(AiVoiceCloneActivity.EXTRA_DONGLAO, dongLao)
                   .putExtra(AiVoiceCloneActivity.EXTRA_QUALITY, quality));
           return true;
         });
@@ -415,16 +362,6 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
     updateSeekBars();
     updateEqualizerSummary();
     InternalAiTts.addDownloadListener(requireContext(), aiDownloadListener);
-    Context appContext = requireContext().getApplicationContext();
-    if (!com.google.android.accessibility.talkback.licensing.AccountSession.currentUsername(appContext).isEmpty()) {
-      com.google.android.accessibility.talkback.actor.gemini.VpsAiProxy.runAsync(() -> {
-        com.google.android.accessibility.talkback.update.Updater.refreshVerifiedDeveloper(appContext, false);
-        mainHandler.post(() -> { if (isResumed()) refreshDongLaoChoices(); });
-      });
-    }
-    dongLaoAutoChecked = false;
-    maybeCheckDongLaoPack();
-    if (InternalDongLaoTts.isEngine(activeEngineForVoices)) loadVoices(activeEngineForVoices);
     if (InternalAiTts.isAiEngine(activeEngineForVoices)) {
       voices = new ArrayList<>(InternalAiTts.getVoices(requireContext()));
       updateVoiceLists(profile().language());
@@ -434,51 +371,8 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
     }
   }
 
-  private void maybeCheckDongLaoPack() {
-    if (dongLaoAutoChecked || dongLaoCheckInProgress || !isAdded() || !isResumed()
-        || !InternalDongLaoTts.isEngine(activeEngineForVoices)
-        || !InternalDongLaoTts.allowed(requireContext())) return;
-    checkDongLaoPack(() -> loadVoices(activeEngineForVoices));
-  }
-
-  private void checkDongLaoPack(Runnable onReady) {
-    if (dongLaoCheckInProgress) return;
-    dongLaoAutoChecked = true;
-    dongLaoCheckInProgress = true;
-    int generation = ++dongLaoCheckGeneration;
-    DongLaoTeacherPack.confirmDownload(
-        requireActivity(),
-        () -> isAdded() && isResumed() && generation == dongLaoCheckGeneration
-            && InternalDongLaoTts.allowed(requireContext()),
-        onReady,
-        () -> {
-          if (generation != dongLaoCheckGeneration) return;
-          dongLaoCheckInProgress = false;
-          if (isAdded() && InternalDongLaoTts.isEngine(activeEngineForVoices)) {
-            updateDongLaoPackSummary();
-          }
-        });
-  }
-
-  private void cancelDongLaoPackCheck() {
-    dongLaoCheckGeneration++;
-    dongLaoCheckInProgress = false;
-  }
-
-  private void updateDongLaoPackSummary() {
-    if (enginePrefRef == null || !isAdded()) return;
-    if (InternalDongLaoTts.isEngine(activeEngineForVoices)) {
-      enginePrefRef.setSummary(InternalDongLaoTts.DISPLAY_NAME + ", "
-          + DongLaoTeacherPack.installedDescription(requireContext()));
-    }
-  }
-
   private void updateAiEngineProgressSummary(@Nullable String statusText, boolean ready) {
     if (enginePrefRef == null) return;
-    if (InternalDongLaoTts.isEngine(activeEngineForVoices)) {
-      updateDongLaoPackSummary();
-      return;
-    }
     if (!InternalAiTts.isAiEngine(activeEngineForVoices)) {
       enginePrefRef.setSummary("%s");
       return;
@@ -595,7 +489,6 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
   }
 
   private void addEngine(Context context, PreferenceScreen screen) {
-    restoreDongLaoWithoutRole(context);
     List<String> engines = enginesForProfile(context);
     String current = profile().engine();
     if (isDefault()) {
@@ -627,21 +520,6 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
       enginePref.setOnPreferenceChangeListener(
           (preference, newValue) -> {
             String engine = (String) newValue;
-            if (InternalDongLaoTts.isEngine(engine)) {
-              if (!InternalDongLaoTts.allowed(requireContext())) return false;
-              InternalDongLaoTts.saveFallback(prefs, id, defaultEngine,
-                  prefs.getString(VoiceSwitching.selectedKey(defaultEngine), ""), "");
-              String previous = defaultEngine;
-              checkDongLaoPack(() -> {
-                if (!previous.equals(defaultEngine)) return;
-                defaultEngine = engine;
-                prefs.edit().putString(settingKey(VoiceProfiles.ENGINE), engine).apply();
-                enginePref.setValue(engine);
-                loadVoices(engine);
-              });
-              return false;
-            }
-            cancelDongLaoPackCheck();
             if (InternalAiTts.isAiEngine(engine)) {
               int q = InternalAiTts.getProfileQuality(prefs, null);
               if (!com.google.android.accessibility.talkback.aitts.AiVoiceModels.INSTANCE.isQualityInstalled(requireContext(), q)) {
@@ -670,11 +548,6 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
     enginePref.setOnPreferenceChangeListener(
         (preference, newValue) -> {
           String engine = (String) newValue;
-          if (InternalDongLaoTts.isEngine(engine)) {
-            if (!InternalDongLaoTts.allowed(requireContext())) return false;
-            VoiceProfile old = profile();
-            InternalDongLaoTts.saveFallback(prefs, id, old.engine(), old.voice(), old.language());
-          }
           Runnable applyEngine = () -> {
             // Another engine has other languages and voices. All three are saved together, so that a
             // profile in use changes engine once, rather than first setting the old engine's voice.
@@ -690,16 +563,6 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
             voicePref.setValue("");
             loadVoices(engine);
           };
-          if (InternalDongLaoTts.isEngine(engine)) {
-            String previous = profile().engine();
-            checkDongLaoPack(() -> {
-              if (!previous.equals(profile().engine())) return;
-              if (InternalDongLaoTts.isEngine(previous)) loadVoices(engine);
-              else applyEngine.run();
-            });
-            return false;
-          }
-          cancelDongLaoPackCheck();
           if (InternalAiTts.isAiEngine(engine)) {
             int q = InternalAiTts.getProfileQuality(prefs, id);
             if (!com.google.android.accessibility.talkback.aitts.AiVoiceModels.INSTANCE.isQualityInstalled(requireContext(), q)) {
@@ -720,61 +583,7 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
   }
 
   private List<String> enginesForProfile(Context context) {
-    List<String> engines = FailoverTextToSpeech.getInstalledTtsEngines(context.getPackageManager());
-    if (InternalDongLaoTts.allowed(context)) engines.add(InternalDongLaoTts.ENGINE_ID);
-    return engines;
-  }
-
-  private void restoreDongLaoWithoutRole(Context context) {
-    if (InternalDongLaoTts.allowed(context)) return;
-    if (isDefault()) {
-      if (InternalDongLaoTts.isEngine(prefs.getString(settingKey(VoiceProfiles.ENGINE), ""))) {
-        prefs.edit().putString(settingKey(VoiceProfiles.ENGINE),
-            InternalDongLaoTts.fallbackEngine(prefs, id)).apply();
-      }
-    } else {
-      VoiceProfile old = profile();
-      if (InternalDongLaoTts.isEngine(old.engine())) {
-        VoiceProfile local = InternalDongLaoTts.localProfile(context, old);
-        prefs.edit().putString(settingKey(VoiceProfiles.ENGINE), local.engine())
-            .putString(settingKey(VoiceProfiles.LANGUAGE), local.language())
-            .putString(settingKey(VoiceProfiles.VOICE), local.voice()).apply();
-      }
-    }
-  }
-
-  private void refreshDongLaoChoices() {
-    if (!isAdded() || enginePrefRef == null) return;
-    Context context = requireContext();
-    restoreDongLaoWithoutRole(context);
-    List<String> engines = enginesForProfile(context);
-    String current = isDefault() ? FailoverTextToSpeech.getSelectedEngine(context) : profile().engine();
-    if (current == null) current = "";
-    List<CharSequence> names = new ArrayList<>();
-    List<CharSequence> values = new ArrayList<>();
-    for (String engine : engines) {
-      names.add(FailoverTextToSpeech.getEngineDisplayName(context, engine));
-      values.add(engine);
-    }
-    if (!current.isEmpty() && !engines.contains(current)) {
-      names.add(getString(R.string.voice_profile_not_installed, current));
-      values.add(current);
-    }
-    enginePrefRef.setEntries(names.toArray(new CharSequence[0]));
-    enginePrefRef.setEntryValues(values.toArray(new CharSequence[0]));
-    enginePrefRef.setValue(current);
-    if (isDefault()) defaultEngine = current;
-    if (!current.equals(activeEngineForVoices)) {
-      if (languagePref != null) languagePref.setValue(profile().language());
-      if (!isDefault() && voicePref != null) voicePref.setValue(profile().voice());
-      loadVoices(current);
-    }
-    if (InternalDongLaoTts.isEngine(current)) {
-      updateDongLaoPackSummary();
-      maybeCheckDongLaoPack();
-    } else if (dongLaoCheckInProgress && !InternalDongLaoTts.allowed(context)) {
-      cancelDongLaoPackCheck();
-    }
+    return FailoverTextToSpeech.getInstalledTtsEngines(context.getPackageManager());
   }
 
   private ListPreference addList(
@@ -874,21 +683,8 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
             String.valueOf(InternalAiTts.getProfileQuality(prefs, isDefault() ? null : id)));
       }
     }
-    if (aiLowModePref != null) {
-      aiLowModePref.setVisible(isAi);
-      if (isAi) {
-        aiLowModePref.setValue(InternalAiTts.isLowFastEnabled(requireContext()) ? "phase0" : "legacy");
-      }
-    }
-    if (aiMediumModePref != null) {
-      aiMediumModePref.setVisible(isAi);
-      if (isAi) {
-        aiMediumModePref.setValue(InternalAiTts.isMediumFastEnabled(requireContext()) ? "phase0" : "legacy");
-      }
-    }
     if (cloneVoicePref != null) {
-      cloneVoicePref.setVisible(isAi || (InternalDongLaoTts.isEngine(activeEngineForVoices)
-          && InternalDongLaoTts.allowed(requireContext()) && DongLaoTeacherPack.isInstalled(requireContext())));
+      cloneVoicePref.setVisible(isAi);
     }
     if (isAi) {
       updateAiEngineProgressSummary(
@@ -899,11 +695,6 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
       return;
     }
     updateAiEngineProgressSummary(null, true);
-    if (InternalDongLaoTts.isEngine(activeEngineForVoices)) {
-      voices = new ArrayList<>(InternalDongLaoTts.voices(requireContext()));
-      updateVoiceLists(profile().language());
-      return;
-    }
     voices = null;
     updateVoiceLists(profile().language());
     if (activeEngineForVoices.isEmpty()) {
@@ -1042,14 +833,13 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
     boolean isAi = InternalAiTts.isAiEngine(activeEngineForVoices);
     for (Voice voice : voices) {
       String tag = voice.getLocale().toLanguageTag();
-      boolean dongLao = InternalDongLaoTts.isEngine(activeEngineForVoices);
       String displayName = isAi
           ? InternalAiTts.getVoiceDisplayLabel(requireContext(), voice.getName())
-          : dongLao ? InternalDongLaoTts.label(requireContext(), voice.getName()) : voice.getName();
+          : voice.getName();
       if (effectiveLanguage.isEmpty()) {
         names.put(
             voice.getName(),
-            isAi || dongLao
+            isAi
                 ? displayName
                 : getString(
                     R.string.voice_profile_voice_in_language,
@@ -1070,19 +860,7 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
         && !hasVoice(effectiveLanguage, currentVoice)) {
       names.put(currentVoice, getString(R.string.voice_profile_not_installed, currentVoice));
     }
-    if (InternalDongLaoTts.isEngine(activeEngineForVoices)) {
-      Map<String, String> ordered = new LinkedHashMap<>();
-      for (Map.Entry<String, String> entry : names.entrySet()) {
-        if (com.google.android.accessibility.talkback.aitts.DongLaoVoices.custom(entry.getKey())) {
-          ordered.put(entry.getKey(), entry.getValue());
-        }
-      }
-      ordered.putAll(names);
-      setEntries(voicePref, ordered);
-      voicePref.setValue(currentVoice);
-    } else {
-      setEntries(voicePref, names);
-    }
+    setEntries(voicePref, names);
     if (isDefault()) {
       voicePref.setValue(currentVoice);
     }

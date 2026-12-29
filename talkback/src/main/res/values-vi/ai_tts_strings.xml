@@ -5,9 +5,8 @@
   <string name="ai_tts_download_ready">Đã tải xong dữ liệu giọng nói.</string>
   <string name="ai_tts_download_failed">Không tải được dữ liệu giọng nói: %1$s</string>
   <string name="ai_tts_quality_title">Chất lượng giọng nói</string>
-  <string name="ai_tts_quality_low">Thấp (nhanh nhất)</string>
-  <string name="ai_tts_quality_medium">Trung bình (cân bằng)</string>
-  <string name="ai_tts_quality_high">Cao (mượt nhất)</string>
+  <string name="ai_tts_quality_low">Chất lượng bình thường</string>
+  <string name="ai_tts_quality_high">Chất lượng cao</string>
   <string name="ai_tts_clone_title">Quản lý nhân bản giọng nói</string>
   <string name="ai_tts_clone_summary">Nhân bản, nghe thử, đổi tên hoặc xóa giọng nói</string>
   <string name="ai_tts_clone_add_file">Thêm tệp âm thanh</string>

@@ -34,16 +34,12 @@ public final class InternalAiTts {
   /** Internal virtual engine identifier used in preferences and voice profiles. */
   public static final String ENGINE_ID = "meridian_internal_ai_tts";
 
-  /** AI voice quality levels: Low (fastest), Medium (balanced default), High (smoothest). */
   public static final int QUALITY_DEFAULT = -1;
   public static final int QUALITY_LOW = 0;
-  public static final int QUALITY_MEDIUM = 1;
   public static final int QUALITY_HIGH = 2;
 
   public static final String PREF_AI_QUALITY = "pref_ai_tts_quality";
   public static final String PROFILE_FIELD_AI_QUALITY = "aiquality";
-  public static final String PREF_AI_MEDIUM_FAST = "pref_ai_tts_medium_fast";
-  public static final String PREF_AI_LOW_FAST = "pref_ai_tts_low_fast";
 
   /** Callback for utterance lifecycle events emitted by the internal AI engine. */
   public interface UtteranceCallback {
@@ -142,10 +138,7 @@ public final class InternalAiTts {
   }
 
   public static int clampQuality(int quality) {
-    if (quality < QUALITY_LOW || quality > QUALITY_HIGH) {
-      return QUALITY_LOW;
-    }
-    return quality;
+    return quality == QUALITY_HIGH ? QUALITY_HIGH : QUALITY_LOW;
   }
 
   public static int getGlobalQuality(Context context) {
@@ -174,28 +167,6 @@ public final class InternalAiTts {
     SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(context);
     prefs.edit().putString(PREF_AI_QUALITY, String.valueOf(clamped)).apply();
     ensureTtsModelDownloading(context, clamped);
-  }
-
-  public static boolean isMediumFastEnabled(Context context) {
-    SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(context);
-    return prefs.getBoolean(PREF_AI_MEDIUM_FAST, true);
-  }
-
-  public static void setMediumFastEnabled(Context context, boolean enabled) {
-    SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(context);
-    prefs.edit().putBoolean(PREF_AI_MEDIUM_FAST, enabled).apply();
-    clearReaderCache();
-  }
-
-  public static boolean isLowFastEnabled(Context context) {
-    SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(context);
-    return prefs.getBoolean(PREF_AI_LOW_FAST, true);
-  }
-
-  public static void setLowFastEnabled(Context context, boolean enabled) {
-    SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(context);
-    prefs.edit().putBoolean(PREF_AI_LOW_FAST, enabled).apply();
-    clearReaderCache();
   }
 
   public static int getProfileQuality(SharedPreferences prefs, @Nullable String profileId) {

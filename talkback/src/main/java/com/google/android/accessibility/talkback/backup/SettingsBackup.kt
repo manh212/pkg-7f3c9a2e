@@ -2056,7 +2056,7 @@ object SettingsBackup {
     if (!UserManagerCompat.isUserUnlocked(context)) return null
     val manifest = JSONObject()
     val tiers = JSONArray()
-    for (q in listOf(InternalAiTts.QUALITY_LOW, InternalAiTts.QUALITY_MEDIUM, InternalAiTts.QUALITY_HIGH)) {
+    for (q in listOf(InternalAiTts.QUALITY_LOW, InternalAiTts.QUALITY_HIGH)) {
       if (runCatching { AiVoiceModels.isQualityInstalled(context, q) }.getOrDefault(false)) {
         tiers.put(q)
       }
@@ -2126,14 +2126,16 @@ object SettingsBackup {
     if (tiers != null) {
       val seenTiers = HashSet<Int>()
       for (i in 0 until tiers.length()) {
-        val q = tiers.optInt(i, -1)
-        if (q !in 0..2 || !seenTiers.add(q)) continue
+        val rawQ = tiers.optInt(i, -1)
+        if (rawQ !in 0..2) continue
+        val q = InternalAiTts.clampQuality(rawQ)
+        if (!seenTiers.add(q)) continue
         if (!runCatching { AiVoiceModels.isQualityInstalled(context, q) }.getOrDefault(false)) {
           val label =
-            when (q) {
-              InternalAiTts.QUALITY_LOW -> "Giọng đọc AI (nhẹ)"
-              InternalAiTts.QUALITY_MEDIUM -> "Giọng đọc AI (cân bằng)"
-              else -> "Giọng đọc AI (chất lượng cao)"
+            if (q == InternalAiTts.QUALITY_HIGH) {
+              "Giọng nói AI (Chất lượng cao)"
+            } else {
+              "Giọng nói AI (Chất lượng bình thường)"
             }
           result += RestorableServerItem.AiVoiceTier(q, label)
         }

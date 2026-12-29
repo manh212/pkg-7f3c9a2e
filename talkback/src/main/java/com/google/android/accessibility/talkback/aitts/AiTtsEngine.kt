@@ -193,6 +193,9 @@ object AiTtsEngine : InternalAiTts.Provider {
     AiVoiceModels.addTtsListener(prewarmListener)
     app.registerComponentCallbacks(memoryCallbacks)
     InternalAiTts.register(this)
+    if (UserManagerCompat.isUserUnlocked(app)) {
+      AiVoiceModels.cleanupLegacyModelsOnce(app)
+    }
     prewarmAsync(app)
   }
 
@@ -259,9 +262,8 @@ object AiTtsEngine : InternalAiTts.Provider {
     }
   }
 
-  private fun isFastTier(app: Context, model: LocalTtsModel): Boolean =
-    (model.id == TurboLocalTtsBridge.MODEL_MEDIUM_ID && InternalAiTts.isMediumFastEnabled(app)) ||
-      (model.id == TurboLocalTtsBridge.MODEL_LOW_ID && InternalAiTts.isLowFastEnabled(app))
+  private fun isFastTier(model: LocalTtsModel): Boolean =
+    model.id == TurboLocalTtsBridge.MODEL_LOW_ID
 
   private fun readerPieces(
     synth: AiTtsSynthesizer,
@@ -275,7 +277,7 @@ object AiTtsEngine : InternalAiTts.Provider {
       return it
     }
     val normalized = synth.prepareText(text, model, trace)
-    val tierFast = appContext?.let { isFastTier(it, model) } == true
+    val tierFast = isFastTier(model)
     val pieces = if (tierFast) {
       TurboLocalTtsBridge.splitSpeechForScreenReader(normalized)
     } else {

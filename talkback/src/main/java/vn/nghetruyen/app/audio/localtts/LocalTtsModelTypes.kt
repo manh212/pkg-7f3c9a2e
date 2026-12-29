@@ -39,7 +39,7 @@ data class LocalTtsModel internal constructor(
 }
 
 internal object RemovedLocalTtsModels {
-    val ids = setOf("vieneu-turbo-gguf-q8", "vieneu-turbo-int8-optimized")
+    val ids = setOf("vieneu-turbo-gguf-q8", "vieneu-turbo-int8-optimized", "vieneu-turbo-int8-r2")
 }
 
 object LocalTtsCatalog {

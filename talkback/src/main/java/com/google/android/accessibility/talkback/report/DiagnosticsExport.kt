@@ -260,12 +260,6 @@ object DiagnosticsExport {
       .append(com.google.android.accessibility.talkback.taskassistant.AssistantSpeechInput.diagnostics()).append('\n')
       .append(com.google.android.accessibility.talkback.taskassistant.AssistantWakeService.diagnostics(appContext))
     audioSnapshot(appContext, out)
-    if (com.google.android.accessibility.utils.output.InternalDongLaoTts.allowed(appContext)) {
-      out.append("== DongLao-TTS ==\n")
-      out.append(com.google.android.accessibility.talkback.aitts.DongLaoTeacherPack.installedDescription(appContext))
-        .append('\n')
-      out.append(com.google.android.accessibility.talkback.aitts.DongLaoTtsBeta.playbackDiagnostics())
-    }
     aiVoiceSnapshot(appContext, out)
     out.append("== Last crash ==\n")
     out.append(CrashLog.read(appContext) ?: "None recorded in the last 7 days.")
@@ -875,10 +869,8 @@ object DiagnosticsExport {
     try {
       val registered = com.google.android.accessibility.utils.output.InternalAiTts.isRegistered()
       val quality = com.google.android.accessibility.utils.output.InternalAiTts.getGlobalQuality(context)
-      val lowInstalled = com.google.android.accessibility.talkback.aitts.AiVoiceModels.isQualityInstalled(
+      val normalInstalled = com.google.android.accessibility.talkback.aitts.AiVoiceModels.isQualityInstalled(
         context, com.google.android.accessibility.utils.output.InternalAiTts.QUALITY_LOW)
-      val medInstalled = com.google.android.accessibility.talkback.aitts.AiVoiceModels.isQualityInstalled(
-        context, com.google.android.accessibility.utils.output.InternalAiTts.QUALITY_MEDIUM)
       val highInstalled = com.google.android.accessibility.talkback.aitts.AiVoiceModels.isQualityInstalled(
         context, com.google.android.accessibility.utils.output.InternalAiTts.QUALITY_HIGH)
       val cloneReady = com.google.android.accessibility.talkback.aitts.AiVoiceModels.isCloneReady(context)
@@ -893,7 +885,7 @@ object DiagnosticsExport {
       out.append("Loaded runtime: ${com.google.android.accessibility.talkback.aitts.AiTtsEngine.runtimeStatus()}\n")
       out.append("Runtime preference: XNNPACK 4 threads, fallback CPU 4 threads, quality check off\n")
       out.append("Active voice: $activeVoiceLabel ($activeVoiceId)\n")
-      out.append("Installed tiers: low=$lowInstalled, medium=$medInstalled, high=$highInstalled\n")
+      out.append("Installed tiers: normal=$normalInstalled, high=$highInstalled\n")
       out.append("Voice clone ready: $cloneReady | Cloned voices: $clonedCount\n")
       out.append("Download state: tts=${com.google.android.accessibility.talkback.aitts.AiVoiceModels.ttsState}, clone=${com.google.android.accessibility.talkback.aitts.AiVoiceModels.cloneState}\n\n")
     } catch (e: Throwable) {
