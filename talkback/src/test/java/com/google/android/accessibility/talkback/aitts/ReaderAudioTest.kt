@@ -410,4 +410,32 @@ class ReaderAudioTest {
       assertEquals(full[i], out[i], 0.00001f)
     }
   }
+
+  @Test
+  fun causalFrameWindowEmitsAtEightFramesWithoutLookahead() {
+    var now = 0L
+    val delivered = ArrayList<FloatArray>()
+    val window = FrameWindow(2.71f, clock = { now }) { delivered.add(it) }
+    window.enableCausal()
+    assertTrue(window.causal)
+    assertFalse(window.due(7))
+    assertTrue(window.due(8))
+    now = 160L
+    val first = FloatArray(8 * 3840) { 0.25f }
+    window.offerCausal(first)
+    assertEquals(1, delivered.size)
+    assertEquals(8 * 3840, delivered[0].size)
+    assertEquals(8 * 3840, window.sent)
+    assertFalse(window.due(15))
+    assertTrue(window.due(16))
+    now = 240L
+    val second = FloatArray(8 * 3840) { 0.5f }
+    window.offerCausal(second)
+    assertEquals(2, delivered.size)
+    assertEquals(16 * 3840, window.sent)
+    val full = FloatArray(16 * 3840)
+    window.copyPrefixInto(full, full.size)
+    assertEquals(0.25f, full[0], 0f)
+    assertEquals(0.5f, full[8 * 3840], 0f)
+  }
 }

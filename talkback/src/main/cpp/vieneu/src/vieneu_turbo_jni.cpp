@@ -743,4 +743,46 @@ Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeCodecDecode(
     env->ReleaseFloatArrayElements(out_mono, o_ptr, ok ? 0 : JNI_ABORT);
     return ok ? JNI_TRUE : JNI_FALSE;
 }
+
+JNIEXPORT void JNICALL
+Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeCodecResetStream(
+    JNIEnv*,
+    jclass,
+    jlong handle
+) {
+    if (handle != 0) {
+        reinterpret_cast<meridian_vieneu::NativeCodecEngine*>(handle)->reset_stream();
+    }
+}
+
+JNIEXPORT jboolean JNICALL
+Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeCodecDecodeStream(
+    JNIEnv* env,
+    jclass,
+    jlong handle,
+    jintArray codes,
+    jint num_frames,
+    jint codebooks,
+    jfloatArray out_mono
+) {
+    if (handle == 0 || !codes || !out_mono || num_frames <= 0 || codebooks <= 0) return JNI_FALSE;
+    auto* eng = reinterpret_cast<meridian_vieneu::NativeCodecEngine*>(handle);
+    jint out_len = env->GetArrayLength(out_mono);
+    jint* c_ptr = env->GetIntArrayElements(codes, nullptr);
+    jfloat* o_ptr = env->GetFloatArrayElements(out_mono, nullptr);
+    if (!c_ptr || !o_ptr) {
+        if (c_ptr) env->ReleaseIntArrayElements(codes, c_ptr, JNI_ABORT);
+        if (o_ptr) env->ReleaseFloatArrayElements(out_mono, o_ptr, JNI_ABORT);
+        return JNI_FALSE;
+    }
+    bool ok = eng->decode_stream(
+        reinterpret_cast<const int32_t*>(c_ptr),
+        static_cast<int32_t>(num_frames),
+        static_cast<int32_t>(codebooks),
+        o_ptr,
+        static_cast<int32_t>(out_len));
+    env->ReleaseIntArrayElements(codes, c_ptr, JNI_ABORT);
+    env->ReleaseFloatArrayElements(out_mono, o_ptr, ok ? 0 : JNI_ABORT);
+    return ok ? JNI_TRUE : JNI_FALSE;
+}
 }

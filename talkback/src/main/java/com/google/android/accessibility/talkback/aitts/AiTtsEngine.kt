@@ -93,6 +93,7 @@ object AiTtsEngine : InternalAiTts.Provider {
   private val warmVersion = AtomicLong()
   private val predictionVersion = AtomicLong()
   private val speaking = AtomicBoolean(false)
+  private val synthesizing = AtomicBoolean(false)
   private val pendingSpeech = AtomicInteger(0)
   private val generation = AtomicLong(0L)
   private val downloadBridgeMap =
@@ -208,7 +209,7 @@ object AiTtsEngine : InternalAiTts.Provider {
     val app = context.applicationContext
     val synth = synthesizer ?: return
     val version = predictionVersion.get()
-    fun current() = !cloning.get() && pendingSpeech.get() == 0 && !speaking.get() && version == predictionVersion.get() && LatencyExperiments.isCurrentPreparation(generation)
+    fun current() = !cloning.get() && pendingSpeech.get() == 0 && !synthesizing.get() && version == predictionVersion.get() && LatencyExperiments.isCurrentPreparation(generation)
     if (!current() || text.isBlank()) return
     synthWorker.execute {
       if (!current()) return@execute
@@ -628,6 +629,7 @@ object AiTtsEngine : InternalAiTts.Provider {
     pendingSpeech.incrementAndGet()
     dispatchSynthesis(urgent) {
       pendingSpeech.decrementAndGet()
+      synthesizing.set(true)
       try {
         if (!active()) return@dispatchSynthesis
         trace?.mark("prepare", "queueMs=${SystemClock.uptimeMillis() - queuedAt}")
@@ -710,6 +712,7 @@ object AiTtsEngine : InternalAiTts.Provider {
         if (e !is Exception && e !is OutOfMemoryError && e !is LinkageError) throw e
         LogUtils.e(TAG, e, "AI TTS synthesis error")
       } finally {
+        synthesizing.set(false)
         send(END_MARKER)
       }
     }

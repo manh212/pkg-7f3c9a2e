@@ -1268,6 +1268,12 @@ public class FailoverTextToSpeech {
         SharedPreferencesUtils.getSharedPreferences(context), id));
     if (InternalAiTts.isAiEngine(engineToUse(directProfile.engine()))) {
       String utteranceId = params.get(Engine.KEY_PARAM_UTTERANCE_ID);
+      if (heldUtteranceId != null) {
+        if (resumeHeldSpeech(utteranceId, text)) {
+          return;
+        }
+        dropHeldSpeech();
+      }
       if (flush) {
         stopLowLatencySpeech();
         if (tts != null) {
@@ -1748,6 +1754,12 @@ public class FailoverTextToSpeech {
           : (rate * defaultRate);
       requestRate = aiRate;
       String utteranceId = params.get(Engine.KEY_PARAM_UTTERANCE_ID);
+      if (heldUtteranceId != null) {
+        if (resumeHeldSpeech(utteranceId, text)) {
+          return TextToSpeech.SUCCESS;
+        }
+        dropHeldSpeech();
+      }
       SharedPreferences aiPrefs = SharedPreferencesUtils.getSharedPreferences(context);
       VoiceProfile activeProfile = InternalDongLaoTts.localProfile(context, VoiceProfiles.active());
       String chosenVoice = (activeProfile != null && InternalAiTts.isAiEngine(activeProfile.engine()))
@@ -2552,7 +2564,8 @@ public class FailoverTextToSpeech {
       }
       return;
     }
-    if (InternalAiTts.isAiEngine(ttsEngine)) {
+    String activeEngine = activeProfile == null ? preferredTtsEngine : activeProfile.engine();
+    if (InternalAiTts.isAiEngine(ttsEngine) || InternalAiTts.isAiEngine(activeEngine)) {
       if (!TextUtils.isEmpty(text) && LatencyExperiments.isCurrentPreparation(preparationGeneration)) {
         InternalAiTts.prepareReaderSpeech(context, text.toString(), preparationGeneration);
       }

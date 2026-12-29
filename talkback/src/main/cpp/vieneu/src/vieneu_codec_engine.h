@@ -28,6 +28,15 @@ public:
         float* out_mono,
         int32_t out_capacity);
 
+    void reset_stream();
+
+    bool decode_stream(
+        const int32_t* codes,
+        int32_t num_frames,
+        int32_t codebooks,
+        float* out_mono,
+        int32_t out_capacity);
+
 private:
     struct LinearWeight {
         int32_t in_dim = 0;
@@ -50,6 +59,8 @@ private:
         LinearWeight out_proj;
         LinearWeight ffn0;
         LinearWeight ffn2;
+        std::vector<float> k_cache;
+        std::vector<float> v_cache;
     };
 
     struct StageWeights {
@@ -58,6 +69,9 @@ private:
         LinearWeight input_proj;
         LinearWeight output_proj;
         std::vector<LayerWeights> layers;
+        int32_t stream_pos = 0;
+        int32_t cache_len = 0;
+        int32_t kv_cap = 0;
     };
 
     struct QuantizerWeights {

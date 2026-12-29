@@ -486,6 +486,27 @@ internal class VieNeuTurboRuntime(
         }
     }
 
+    private fun decodeStreamRange(frames: List<IntArray>, startFrame: Int, endFrame: Int): FloatArray? {
+        val count = endFrame - startFrame
+        if (count <= 0) return FloatArray(0)
+        if (!useWindowedCodec || codecEngineHandle == 0L) return null
+        val flat = IntArray(count * codebooks)
+        var pos = 0
+        for (f in startFrame until endFrame) {
+            val row = frames[f]
+            System.arraycopy(row, 0, flat, pos, codebooks)
+            pos += codebooks
+        }
+        return measure("codec_decode") {
+            val nativeOut = FloatArray(count * 3840)
+            if (VieNeuNativeOps.codecDecodeStream(codecEngineHandle, flat, count, codebooks, nativeOut)) {
+                nativeOut
+            } else {
+                null
+            }
+        }
+    }
+
     private fun decodeFrames(frames: List<IntArray>, startFrame: Int = 0): FloatArray {
         val count = frames.size - startFrame
         if (count <= 0) return FloatArray(0)
@@ -547,6 +568,12 @@ internal class VieNeuTurboRuntime(
                 val ringPos = if (useNativeAcoustic) IntArray(codebooks) else IntArray(0)
                 val ringSize = if (useNativeAcoustic) IntArray(codebooks) else IntArray(0)
                 val draws = if (useNativeAcoustic) DoubleArray(codebooks) else DoubleArray(0)
+                val causalCodec = useWindowedCodec && codecEngineHandle != 0L
+                var causalDecodedFrames = 0
+                if (causalCodec && stream != null) {
+                    VieNeuNativeOps.codecResetStream(codecEngineHandle)
+                    stream?.enableCausal()
+                }
                 for (index in 0 until limit) {
                     checkCurrent()
                     coroutineContext.ensureActive()
@@ -588,19 +615,31 @@ internal class VieNeuTurboRuntime(
                     if (finished) { ended = true; break }
                     val window = stream
                     if (window != null && window.due(frames.size)) {
-                        val sliceStart = if (!useWindowedCodec || window.sent == 0) 0 else maxOf(0, window.sent / 3840 - FrameWindow.CONTEXT_FRAMES)
-                        val partial = try {
-                            decodeFrames(frames, sliceStart)
-                        } catch (_: ai.onnxruntime.OrtException) {
-                            stream = null
-                            null
+                        if (causalCodec && window.causal) {
+                            val partial = decodeStreamRange(frames, causalDecodedFrames, frames.size)
+                            checkCurrent()
+                            if (partial != null) {
+                                causalDecodedFrames = frames.size
+                                window.offerCausal(partial)
+                            } else {
+                                stream = null
+                            }
+                            checkCurrent()
+                        } else {
+                            val sliceStart = if (!useWindowedCodec || window.sent == 0) 0 else maxOf(0, window.sent / 3840 - FrameWindow.CONTEXT_FRAMES)
+                            val partial = try {
+                                decodeFrames(frames, sliceStart)
+                            } catch (_: ai.onnxruntime.OrtException) {
+                                stream = null
+                                null
+                            }
+                            checkCurrent()
+                            if (partial != null) {
+                                if (useWindowedCodec) window.offerWindow(partial, sliceStart * 3840)
+                                else window.offer(partial)
+                            }
+                            checkCurrent()
                         }
-                        checkCurrent()
-                        if (partial != null) {
-                            if (useWindowedCodec) window.offerWindow(partial, sliceStart * 3840)
-                            else window.offer(partial)
-                        }
-                        checkCurrent()
                     }
                     embedInto(speechStart, codes, anchor, decodeEmbedArray, 0)
                     if (nativeBackboneActive) {
@@ -634,7 +673,22 @@ internal class VieNeuTurboRuntime(
                 state = null
                 checkCurrent()
                 val activeWindow = stream
-                val samples = if (useWindowedCodec && activeWindow != null && activeWindow.sent > 0) {
+                val samples = if (causalCodec && activeWindow != null && activeWindow.causal && causalDecodedFrames > 0) {
+                    val prefixSamples = causalDecodedFrames * 3840
+                    val tail = if (causalDecodedFrames < frames.size) {
+                        decodeStreamRange(frames, causalDecodedFrames, frames.size)
+                    } else {
+                        FloatArray(0)
+                    }
+                    if (tail != null) {
+                        val full = FloatArray(prefixSamples + tail.size)
+                        activeWindow.copyPrefixInto(full, prefixSamples)
+                        if (tail.isNotEmpty()) tail.copyInto(full, prefixSamples)
+                        full
+                    } else {
+                        decodeFrames(frames, 0)
+                    }
+                } else if (useWindowedCodec && activeWindow != null && activeWindow.sent > 0) {
                     val sliceStart = maxOf(0, activeWindow.sent / 3840 - FrameWindow.CONTEXT_FRAMES)
                     val tail = decodeFrames(frames, sliceStart)
                     val outOffset = sliceStart * 3840
@@ -702,8 +756,46 @@ internal class FrameWindow(
     private var previous: FloatArray? = null
     private var lastDelivery = started
     private var leadMs = 0L
+    var causal = false
+        private set
     var sent = 0
         private set
+
+    fun enableCausal() {
+        if (!causal && sent == 0 && prefixChunks.isEmpty()) {
+            causal = true
+            next = framesBeforeStart
+        }
+    }
+
+    fun offerCausal(samples: FloatArray) {
+        if (samples.isEmpty()) return
+        val now = clock()
+        prefixChunks.add(samples)
+        val totalDecoded = prefixChunks.sumOf { it.size }
+        if (sent == 0 && now - started > maxOf(400.0, totalDecoded / 48.0 / rate * 0.85)) {
+            next = Int.MAX_VALUE
+            return
+        }
+        if (sent == 0 && !samples.containsSpeech(samples.size)) {
+            next += framesBeforeStart
+            return
+        }
+        val chunk = if (sent == 0 && prefixChunks.size > 1) {
+            val combined = FloatArray(totalDecoded)
+            copyPrefixInto(combined, totalDecoded)
+            combined
+        } else {
+            samples
+        }
+        val duration = (chunk.size / 48.0 / rate).toLong()
+        deliver(chunk)
+        sent = totalDecoded
+        leadMs = (leadMs - (now - lastDelivery)).coerceAtLeast(0L) + duration
+        lastDelivery = now
+        val group = minOf(next, maxOf(framesBeforeStart, (leadMs * rate / 80f).toInt()))
+        next = if (next >= 110) Int.MAX_VALUE else next + group
+    }
 
     fun due(frames: Int): Boolean {
         if (frames != next) return false
