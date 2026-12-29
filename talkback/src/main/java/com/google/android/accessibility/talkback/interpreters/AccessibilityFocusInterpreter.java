@@ -991,82 +991,34 @@ public class AccessibilityFocusInterpreter
   //////////////////////////////////////////////////////////////////////////////////////////////////
   // APIs used by other TalkBack components
 
-  private long lastWebRepair = -1L;
-  private @Nullable Runnable webRepair;
-
-  private boolean guardWebReadingPosition(AccessibilityEvent event, AccessibilityNodeInfoCompat node) {
-    if (node == null || navigationFeedback == null || node.isEditable()
-        || !WebInterfaceUtils.supportsWebActions(node) || touchMonitor.isUserTouchingScreen()
-        || isWebScrollFocusPending() || !screenState.areMainWindowsStable()) return false;
-    ScreenState stable = screenState.getStableScreenState();
-    int window = node.getWindowId();
-    if (stable == null || stable.getActiveWindow() == null
-        || stable.getActiveWindow().getId() != window) return false;
-    long now = SystemClock.uptimeMillis();
-    FocusActionRecord position = actorState.getFocusHistory().webReadingPosition(window, now);
-    if (position == null || position.getFocusedNode().equals(node)
-        || position.getActionTime() < stable.getScreenTransitionStartTime()
-        || position.getActionTime() <= lastFingerWebScrollTime
-        || position.getActionTime() > event.getEventTime()
-        || now - position.getActionTime() > 2000L) return false;
-    actorState.getFocusHistory().traceWebFocusChange(node, event.getEventTime(), false);
-    long time = position.getActionTime();
-    boolean pending = actorState.getFocusHistory().pendingWebMoveTime(window, now) >= 0;
-    boolean root = WebInterfaceUtils.isWebDocumentRoot(node);
-    boolean verified = !pending && (root ? position.getSurvivingWebPivot(node)
-        : actorState.getFocusHistory().recoverWebDrift(
-            node, now, stable.getScreenTransitionStartTime())) != null;
-    if (time == lastWebRepair) {
-      return false;
-    }
-    if (webRepair != null) handler.removeCallbacks(webRepair);
-    AccessibilityNodeInfoCompat observed = AccessibilityNodeInfoCompat.obtain(node);
-    webRepair = () -> {
-      webRepair = null;
-      long check = SystemClock.uptimeMillis();
-      if (navigationFeedback == null || actorState == null || touchMonitor.isUserTouchingScreen()
-          || isWebScrollFocusPending() || time <= lastFingerWebScrollTime
-          || !screenState.areMainWindowsStable() || stable != screenState.getStableScreenState()
-          || actorState.getFocusHistory().pendingWebMoveTime(window, check) >= 0) return;
-      FocusActionRecord last = actorState.getFocusHistory().webReadingPosition(window, check);
-      if (last == null || last.getActionTime() != time || check - time > 2500L) return;
-      AccessibilityNodeInfoCompat current = accessibilityFocusMonitor.getAccessibilityFocus(false);
-      if (current == null || !current.equals(observed) || !current.isAccessibilityFocused()) return;
-      AccessibilityNodeInfoCompat restored = root ? last.getSurvivingWebPivot(current)
-          : actorState.getFocusHistory().recoverWebDrift(
-              current, check, stable.getScreenTransitionStartTime());
-      if (restored == null || restored.equals(current) || restored.isEditable()) return;
-      lastWebRepair = time;
-      boolean accepted = navigationFeedback.returnFeedback(
-          Performance.EVENT_ID_UNTRACKED,
-          Feedback.focus(restored, FocusActionInfo.builder().setForceMuteFeedback(true)
-              .setSourceAction(FocusActionInfo.ENSURE_ON_SCREEN)
-              .setInitialFocusType(FocusActionInfo.RESTORED_LAST_FOCUS).build()));
-      if (accepted) actorState.getFocusHistory().traceWebFocusChange(restored, check, true);
-    };
-    handler.postDelayed(webRepair, pending ? 510L : 64L);
-    return verified;
-  }
-
-  private boolean isUnexpectedWebRootAfterNavigation(
+    traceRootEvent(event, info, sourceNode);
+    boolean rollbackToWebReadingPosition =
+        info == null && guardWebReadingPosition(sourceNode);
+    AccessibilityNodeInfoCompat unexpectedWebRootAnchor =
+        info == null ? findUnexpectedWebRootAnchor(sourceNode) : null;
+    if (rollbackToWebReadingPosition
+        || (info == null
+            && (isUnconfirmedWebRootAfterNavigation(sourceNode)
+                || isUnexpectedWebRootAfterNavigation(sourceNode)
+                || unexpectedWebRootAnchor != null))) {
       AccessibilityEvent event, @Nullable AccessibilityNodeInfoCompat node) {
     if (!WebInterfaceUtils.isWebDocumentRoot(node)
         || touchMonitor.isUserTouchingScreen() || isWebScrollFocusPending()
         || isRecentAutoScroll(500L)) {
-      return false;
+      return null;
     }
     FocusActionRecord last = actorState.getFocusHistory().webReadingPosition(
         node.getWindowId(), SystemClock.uptimeMillis());
     if (last == null || last.getExtraInfo().sourceAction != FocusActionInfo.LOGICAL_NAVIGATION
         || last.getActionTime() <= lastFingerWebScrollTime) {
-      return false;
+      return null;
     }
     long age = event.getEventTime() - last.getActionTime();
     if (age < 0 || age > 2000L || node == null) {
-      return false;
+      return null;
     }
     AccessibilityNodeInfoCompat anchor = last.getSurvivingWebPivot(node);
-    return anchor != null && anchor.isVisibleToUser();
+    return anchor != null && anchor.isVisibleToUser() ? anchor : null;
   }
 
   /** Called by EventFilter. */
@@ -1096,7 +1048,27 @@ public class AccessibilityFocusInterpreter
       if (rollback || (info == null
           && (actorState.getFocusHistory().isUnconfirmedWebRootEvent(event, node)
               || isUnexpectedWebRootAfterNavigation(event, node)))) {
+      AccessibilityNodeInfoCompat unexpectedWebRootAnchor =
+          info == null ? findUnexpectedWebRootAnchor(event, node) : null;
+      if (info == null
+          && (actorState.getFocusHistory().isUnconfirmedWebRootEvent(event, node)
+              || unexpectedWebRootAnchor != null)) {
         ColumnWrap.takeWebFocus(event);
+        long now = SystemClock.uptimeMillis();
+        if (unexpectedWebRootAnchor != null
+            && navigationFeedback != null
+            && !unexpectedWebRootAnchor.isAccessibilityFocused()
+            && now - lastWebRootRecoveryUptimeMs >= 300L) {
+          lastWebRootRecoveryUptimeMs = now;
+          navigationFeedback.returnFeedback(
+              Performance.getInstance().onEventReceivedIfAbsent(event),
+              Feedback.focus(
+                  unexpectedWebRootAnchor,
+                  FocusActionInfo.builder()
+                      .setSourceAction(FocusActionInfo.LOGICAL_NAVIGATION)
+                      .setForceMuteFeedback(true)
+                      .build()));
+        }
         AccessibilityFocusEventInterpretation muted =
             new AccessibilityFocusEventInterpretation(Compositor.toCompositorEvent(event));
         muted.setShouldMuteFeedback(true);

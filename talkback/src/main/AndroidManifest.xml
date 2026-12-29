@@ -95,6 +95,12 @@
     <!-- Required for haptic feedback. -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
+  <!-- Required by ContextCompat RECEIVER_NOT_EXPORTED before Android 13. -->
+  <permission
+      android:name="${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+      android:protectionLevel="signature" />
+  <uses-permission android:name="${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" />
+
     <!-- Required for back tap: accelerometer readings faster than 200 Hz. -->
     <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />
 

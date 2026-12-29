@@ -16,15 +16,31 @@
 
 package com.google.android.accessibility.talkback.preference.base;
 
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.os.Bundle;
+import androidx.core.content.ContextCompat;
 import androidx.preference.Preference;
 import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.talkback.licensing.AccountSession;
+import com.google.android.accessibility.talkback.licensing.HelpCenterUnreadStore;
+import com.google.android.accessibility.talkback.licensing.SupportNotifications;
 import com.google.android.accessibility.talkback.training.TutorialInitiator;
 import com.google.android.accessibility.utils.FormFactorUtils;
 
 /** Main settings group holding the tutorial, the about page, logs and community entries. */
 public class HelpCenterGroupFragment extends AdvancedSettingFragment {
+
+  private boolean unreadReceiverRegistered;
+  private final BroadcastReceiver unreadReceiver =
+      new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+          updateUnreadBadges();
+        }
+      };
 
   public HelpCenterGroupFragment() {
     super(R.xml.settings_group_help_center);
@@ -45,18 +61,68 @@ public class HelpCenterGroupFragment extends AdvancedSettingFragment {
   @Override
   public void onResume() {
     super.onResume();
-    applyDeveloperEntries(AccountSession.isCachedDeveloper(requireContext()));
+    Context ctx = requireContext();
+    if (!unreadReceiverRegistered) {
+      ContextCompat.registerReceiver(
+          ctx,
+          unreadReceiver,
+          new IntentFilter(HelpCenterUnreadStore.ACTION_CHANGED),
+          ContextCompat.RECEIVER_NOT_EXPORTED);
+      unreadReceiverRegistered = true;
+    }
+    applyDeveloperEntries(AccountSession.isCachedDeveloper(ctx));
+    updateUnreadBadges();
+    SupportNotifications.checkNowAsync(ctx);
     AccountSession.checkDeveloperAsync(
-        requireContext(),
+        ctx,
         isDeveloper -> {
           if (getActivity() != null && isAdded()) {
             getActivity().runOnUiThread(() -> {
               if (isAdded()) {
                 applyDeveloperEntries(isDeveloper);
+                updateUnreadBadges();
               }
             });
           }
         });
+  }
+
+  @Override
+  public void onPause() {
+    Context ctx = getContext();
+    if (ctx != null && unreadReceiverRegistered) {
+      try {
+        ctx.unregisterReceiver(unreadReceiver);
+      } catch (IllegalArgumentException ignored) {
+      }
+      unreadReceiverRegistered = false;
+    }
+    super.onPause();
+  }
+
+  private void updateUnreadBadges() {
+    Context ctx = getContext();
+    if (ctx == null || !isAdded()) {
+      return;
+    }
+    Preference supportPref = findPreference("support_screen");
+    if (supportPref != null) {
+      supportPref.setSummary(
+          HelpCenterUnreadStore.formatSummary(
+              HelpCenterUnreadStore.count(ctx, HelpCenterUnreadStore.BUCKET_SUPPORT)));
+    }
+    Preference forumPref = findPreference("forum_open");
+    if (forumPref != null) {
+      forumPref.setSummary(
+          HelpCenterUnreadStore.formatSummary(
+              HelpCenterUnreadStore.count(ctx, HelpCenterUnreadStore.BUCKET_FORUM)));
+    }
+    Preference chatPref = findPreference("meridian_owner_private_chat");
+    if (chatPref != null) {
+      chatPref.setSummary(
+          HelpCenterUnreadStore.formatSummary(
+              HelpCenterUnreadStore.count(ctx, HelpCenterUnreadStore.BUCKET_CHAT)));
+    }
   }
 
   private void applyDeveloperEntries(boolean isDeveloper) {

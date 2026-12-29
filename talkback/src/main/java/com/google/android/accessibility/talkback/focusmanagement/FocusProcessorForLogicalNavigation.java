@@ -1541,6 +1541,38 @@ public class FocusProcessorForLogicalNavigation {
       }
     }
 
+    if ((pivot == null || WebInterfaceUtils.isWebDocumentRoot(pivot))
+        && canRecoverWebPivot(navigationAction)
+        && actorState != null && actorState.getFocusHistory() != null) {
+      FocusActionRecord record =
+          actorState.getFocusHistory().getLatestFocusActionRecordIncludingPending();
+      ScreenState stableState = (screenState == null ? null : screenState.getStableScreenState());
+      int targetWindowId =
+          pivot != null
+              ? pivot.getWindowId()
+              : (rootForMissingPivot != null ? rootForMissingPivot.getWindowId() : -1);
+      boolean windowMatches =
+          targetWindowId != -1
+              && (stableState == null
+                  || stableState.getActiveWindow() == null
+                  || stableState.getActiveWindow().getId() == targetWindowId);
+      long now = SystemClock.uptimeMillis();
+      if (record != null
+          && record.getExtraInfo().sourceAction == FocusActionInfo.LOGICAL_NAVIGATION
+          && now >= record.getActionTime()
+          && now - record.getActionTime() < LOST_PIVOT_MS
+          && windowMatches) {
+        AccessibilityNodeInfoCompat surviving =
+            pivot != null
+                ? record.getSurvivingWebPivot(pivot)
+                : record.getSurvivingWebPivotInWindow(targetWindowId);
+        if (surviving != null) {
+          LogUtils.d(TAG, "Continue in the same web document from the last confirmed element.");
+          pivot = surviving;
+        }
+      }
+    }
+
     boolean skipKeyboard =
         navigationAction.actionType == NavigationAction.DIRECTIONAL_NAVIGATION
             && navigationAction.targetType != NavigationTarget.TARGET_WINDOW

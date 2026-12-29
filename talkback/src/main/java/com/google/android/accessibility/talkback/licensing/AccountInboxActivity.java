@@ -75,6 +75,7 @@ public final class AccountInboxActivity extends Activity {
   @Override
   protected void onResume() {
     super.onResume();
+    HelpCenterUnreadStore.clear(this, HelpCenterUnreadStore.BUCKET_ACCOUNT);
     loadInbox();
   }
 

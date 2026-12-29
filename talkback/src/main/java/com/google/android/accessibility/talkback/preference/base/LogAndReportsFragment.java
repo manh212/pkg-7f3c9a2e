@@ -1,13 +1,28 @@
 package com.google.android.accessibility.talkback.preference.base;
 
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.os.Bundle;
+import androidx.core.content.ContextCompat;
 import androidx.preference.Preference;
 import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.talkback.licensing.AccountSession;
+import com.google.android.accessibility.talkback.licensing.HelpCenterUnreadStore;
 import com.google.android.accessibility.talkback.licensing.SupportActivity;
+import com.google.android.accessibility.talkback.licensing.SupportNotifications;
 
 public final class LogAndReportsFragment extends TalkbackBaseFragment {
+  private boolean unreadReceiverRegistered;
+  private final BroadcastReceiver unreadReceiver =
+      new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+          updateUnreadBadge();
+        }
+      };
+
   public LogAndReportsFragment() { super(R.xml.log_and_reports_preferences); }
   @Override public CharSequence getTitle() { return getText(R.string.support_title); }
   @Override public void onCreatePreferences(Bundle state, String key) {
@@ -21,18 +36,55 @@ public final class LogAndReportsFragment extends TalkbackBaseFragment {
 
   @Override public void onResume() {
     super.onResume();
-    applyDeveloperVisibility(AccountSession.isCachedDeveloper(requireContext()));
+    Context ctx = requireContext();
+    if (!unreadReceiverRegistered) {
+      ContextCompat.registerReceiver(
+          ctx,
+          unreadReceiver,
+          new IntentFilter(HelpCenterUnreadStore.ACTION_CHANGED),
+          ContextCompat.RECEIVER_NOT_EXPORTED);
+      unreadReceiverRegistered = true;
+    }
+    applyDeveloperVisibility(AccountSession.isCachedDeveloper(ctx));
+    updateUnreadBadge();
+    SupportNotifications.checkNowAsync(ctx);
     AccountSession.checkDeveloperAsync(
-        requireContext(),
+        ctx,
         isDeveloper -> {
           if (getActivity() != null && isAdded()) {
             getActivity().runOnUiThread(() -> {
               if (isAdded()) {
                 applyDeveloperVisibility(isDeveloper);
+                updateUnreadBadge();
               }
             });
           }
         });
+  }
+
+  @Override public void onPause() {
+    Context ctx = getContext();
+    if (ctx != null && unreadReceiverRegistered) {
+      try {
+        ctx.unregisterReceiver(unreadReceiver);
+      } catch (IllegalArgumentException ignored) {
+      }
+      unreadReceiverRegistered = false;
+    }
+    super.onPause();
+  }
+
+  private void updateUnreadBadge() {
+    Context ctx = getContext();
+    if (ctx == null || !isAdded()) {
+      return;
+    }
+    Preference inbox = findPreference("support_inbox");
+    if (inbox != null) {
+      inbox.setSummary(
+          HelpCenterUnreadStore.formatSummary(
+              HelpCenterUnreadStore.count(ctx, HelpCenterUnreadStore.BUCKET_SUPPORT)));
+    }
   }
 
   private void applyDeveloperVisibility(boolean isDeveloper) {

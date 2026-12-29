@@ -81,6 +81,7 @@ public final class AccountCenterActivity extends Activity {
   @Override
   protected void onResume() {
     super.onResume();
+    HelpCenterUnreadStore.clear(this, HelpCenterUnreadStore.BUCKET_ACCOUNT);
     AccountSession.addLicenseListener(licenseListener);
     loadCenter();
   }
