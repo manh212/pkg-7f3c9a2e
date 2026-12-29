@@ -1,4 +1,5 @@
 #include "vieneu_head_bank.h"
+#include "meridian_thread_pool.h"
 
 #include <algorithm>
 #include <cmath>
@@ -40,15 +41,18 @@ float quantize_row_int8(const float* src, int hidden, int8_t* dst, int hidden_pa
     float max_abs = 0.0f;
     int j = 0;
 #ifdef VIENEU_HB_NEON
-    float32x4_t vmax = vdupq_n_f32(0.0f);
-    for (; j + 4 <= hidden; j += 4) {
-        vmax = vmaxq_f32(vmax, vabsq_f32(vld1q_f32(src + j)));
+    float32x4_t vmax0 = vdupq_n_f32(0.0f);
+    float32x4_t vmax1 = vdupq_n_f32(0.0f);
+    for (; j + 8 <= hidden; j += 8) {
+        vmax0 = vmaxq_f32(vmax0, vabsq_f32(vld1q_f32(src + j)));
+        vmax1 = vmaxq_f32(vmax1, vabsq_f32(vld1q_f32(src + j + 4)));
     }
+    vmax0 = vmaxq_f32(vmax0, vmax1);
 #if defined(__aarch64__)
-    max_abs = vmaxvq_f32(vmax);
+    max_abs = vmaxvq_f32(vmax0);
 #else
     float tmp[4];
-    vst1q_f32(tmp, vmax);
+    vst1q_f32(tmp, vmax0);
     max_abs = std::max(std::max(tmp[0], tmp[1]), std::max(tmp[2], tmp[3]));
 #endif
 #endif
@@ -127,7 +131,7 @@ inline void insert_topk(
         return;
     }
     int slot = cand_count;
-    while (slot > 0 && v > cand_val[slot - 1]) {
+    while (slot > 0 && (v > cand_val[slot - 1] || (v == cand_val[slot - 1] && idx < cand_idx[slot - 1]))) {
         --slot;
     }
     if (slot < k_cap) {
@@ -149,10 +153,11 @@ inline float apply_penalty(float v, int32_t hist, float penalty) {
 
 #if defined(__aarch64__)
 __attribute__((target("dotprod")))
-void gemv_topk_sdot(
+void gemv_topk_sdot_range(
     const int8_t* weights,
     const float* scales,
-    int rows,
+    int r0,
+    int r1,
     int hidden_pad,
     const int8_t* qx,
     float x_scale,
@@ -163,9 +168,9 @@ void gemv_topk_sdot(
     float* cand_val,
     int& cand_count
 ) {
-    int r = 0;
+    int r = r0;
     const size_t stride = static_cast<size_t>(hidden_pad);
-    for (; r + 4 <= rows; r += 4) {
+    for (; r + 4 <= r1; r += 4) {
         const int8_t* w0 = weights + static_cast<size_t>(r + 0) * stride;
         const int8_t* w1 = weights + static_cast<size_t>(r + 1) * stride;
         const int8_t* w2 = weights + static_cast<size_t>(r + 2) * stride;
@@ -175,22 +180,28 @@ void gemv_topk_sdot(
         int32x4_t acc2 = vdupq_n_s32(0);
         int32x4_t acc3 = vdupq_n_s32(0);
         for (int j = 0; j < hidden_pad; j += 16) {
+            __builtin_prefetch(w0 + j + 128, 0, 0);
+            __builtin_prefetch(w1 + j + 128, 0, 0);
+            __builtin_prefetch(w2 + j + 128, 0, 0);
+            __builtin_prefetch(w3 + j + 128, 0, 0);
             const int8x16_t vx = vld1q_s8(qx + j);
             acc0 = vdotq_s32(acc0, vld1q_s8(w0 + j), vx);
             acc1 = vdotq_s32(acc1, vld1q_s8(w1 + j), vx);
             acc2 = vdotq_s32(acc2, vld1q_s8(w2 + j), vx);
             acc3 = vdotq_s32(acc3, vld1q_s8(w3 + j), vx);
         }
-        float v0 = apply_penalty(static_cast<float>(vaddvq_s32(acc0)) * (scales[r + 0] * x_scale), history[r + 0], penalty);
-        float v1 = apply_penalty(static_cast<float>(vaddvq_s32(acc1)) * (scales[r + 1] * x_scale), history[r + 1], penalty);
-        float v2 = apply_penalty(static_cast<float>(vaddvq_s32(acc2)) * (scales[r + 2] * x_scale), history[r + 2], penalty);
-        float v3 = apply_penalty(static_cast<float>(vaddvq_s32(acc3)) * (scales[r + 3] * x_scale), history[r + 3], penalty);
+        int32x4_t dots = vpaddq_s32(vpaddq_s32(acc0, acc1), vpaddq_s32(acc2, acc3));
+        float32x4_t fvals = vmulq_f32(vcvtq_f32_s32(dots), vmulq_n_f32(vld1q_f32(scales + r), x_scale));
+        float v0 = apply_penalty(vgetq_lane_f32(fvals, 0), history[r + 0], penalty);
+        float v1 = apply_penalty(vgetq_lane_f32(fvals, 1), history[r + 1], penalty);
+        float v2 = apply_penalty(vgetq_lane_f32(fvals, 2), history[r + 2], penalty);
+        float v3 = apply_penalty(vgetq_lane_f32(fvals, 3), history[r + 3], penalty);
         insert_topk(r + 0, v0, k_cap, cand_idx, cand_val, cand_count);
         insert_topk(r + 1, v1, k_cap, cand_idx, cand_val, cand_count);
         insert_topk(r + 2, v2, k_cap, cand_idx, cand_val, cand_count);
         insert_topk(r + 3, v3, k_cap, cand_idx, cand_val, cand_count);
     }
-    for (; r < rows; ++r) {
+    for (; r < r1; ++r) {
         const int8_t* w = weights + static_cast<size_t>(r) * stride;
         int32x4_t acc = vdupq_n_s32(0);
         for (int j = 0; j < hidden_pad; j += 16) {
@@ -216,15 +227,13 @@ bool is_speech_end_sdot(
     float end_fp32
 ) {
     const size_t stride = static_cast<size_t>(hidden_pad);
-    const int8_t* we = weights + static_cast<size_t>(speech_end_id) * stride;
-    int32x4_t acce = vdupq_n_s32(0);
+    const int8_t* w_end = weights + static_cast<size_t>(speech_end_id) * stride;
+    int32x4_t end_acc = vdupq_n_s32(0);
     for (int j = 0; j < hidden_pad; j += 16) {
-        acce = vdotq_s32(acce, vld1q_s8(we + j), vld1q_s8(qx + j));
+        end_acc = vdotq_s32(end_acc, vld1q_s8(w_end + j), vld1q_s8(qx + j));
     }
-    const float end_approx = static_cast<float>(vaddvq_s32(acce)) * (scales[speech_end_id] * x_scale);
-    const float margin = std::fabs(end_approx) * 0.03f + 0.15f;
-    const float hi = end_approx + margin;
-    const float lo = end_approx - margin;
+    const float end_approx = static_cast<float>(vaddvq_s32(end_acc)) * (scales[speech_end_id] * x_scale);
+    const float margin = std::max(0.25f, std::fabs(end_approx) * 0.04f);
 
     int r = 0;
     for (; r + 4 <= rows; r += 4) {
@@ -243,21 +252,20 @@ bool is_speech_end_sdot(
             acc2 = vdotq_s32(acc2, vld1q_s8(w2 + j), vx);
             acc3 = vdotq_s32(acc3, vld1q_s8(w3 + j), vx);
         }
-        const float vals[4] = {
-            static_cast<float>(vaddvq_s32(acc0)) * (scales[r + 0] * x_scale),
-            static_cast<float>(vaddvq_s32(acc1)) * (scales[r + 1] * x_scale),
-            static_cast<float>(vaddvq_s32(acc2)) * (scales[r + 2] * x_scale),
-            static_cast<float>(vaddvq_s32(acc3)) * (scales[r + 3] * x_scale),
-        };
+        int32x4_t dots = vpaddq_s32(vpaddq_s32(acc0, acc1), vpaddq_s32(acc2, acc3));
+        float32x4_t fvals = vmulq_f32(vcvtq_f32_s32(dots), vmulq_n_f32(vld1q_f32(scales + r), x_scale));
+        float vals[4];
+        vst1q_f32(vals, fvals);
         for (int k = 0; k < 4; ++k) {
             const int idx = r + k;
             if (idx == speech_end_id) continue;
-            if (vals[k] > hi) return false;
-            if (vals[k] > lo) {
+            if (vals[k] >= end_approx - margin) {
                 if (text_emb_fp32) {
                     const float exact = dot_fp32(text_emb_fp32 + static_cast<size_t>(idx) * static_cast<size_t>(hidden), slot_vec, hidden);
-                    if (exact > end_fp32) return false;
-                } else if (vals[k] > end_approx) {
+                    if (exact > end_fp32 || (exact == end_fp32 && idx < speech_end_id)) {
+                        return false;
+                    }
+                } else if (vals[k] > end_approx || (vals[k] == end_approx && idx < speech_end_id)) {
                     return false;
                 }
             }
@@ -271,12 +279,13 @@ bool is_speech_end_sdot(
             acc = vdotq_s32(acc, vld1q_s8(w + j), vld1q_s8(qx + j));
         }
         const float v = static_cast<float>(vaddvq_s32(acc)) * (scales[r] * x_scale);
-        if (v > hi) return false;
-        if (v > lo) {
+        if (v >= end_approx - margin) {
             if (text_emb_fp32) {
                 const float exact = dot_fp32(text_emb_fp32 + static_cast<size_t>(r) * static_cast<size_t>(hidden), slot_vec, hidden);
-                if (exact > end_fp32) return false;
-            } else if (v > end_approx) {
+                if (exact > end_fp32 || (exact == end_fp32 && r < speech_end_id)) {
+                    return false;
+                }
+            } else if (v > end_approx || (v == end_approx && r < speech_end_id)) {
                 return false;
             }
         }
@@ -285,37 +294,11 @@ bool is_speech_end_sdot(
 }
 #endif
 
-int32_t dot_i8_fallback(const int8_t* w, const int8_t* qx, int hidden_pad) {
-    int32_t sum = 0;
-    int j = 0;
-#ifdef VIENEU_HB_NEON
-    int32x4_t acc = vdupq_n_s32(0);
-    for (; j + 16 <= hidden_pad; j += 16) {
-        int8x16_t vw = vld1q_s8(w + j);
-        int8x16_t vx = vld1q_s8(qx + j);
-        int16x8_t lo = vmull_s8(vget_low_s8(vw), vget_low_s8(vx));
-        int16x8_t hi = vmull_s8(vget_high_s8(vw), vget_high_s8(vx));
-        acc = vpadalq_s16(acc, lo);
-        acc = vpadalq_s16(acc, hi);
-    }
-#if defined(__aarch64__)
-    sum = vaddvq_s32(acc);
-#else
-    int32_t tmp[4];
-    vst1q_s32(tmp, acc);
-    sum = tmp[0] + tmp[1] + tmp[2] + tmp[3];
-#endif
-#endif
-    for (; j < hidden_pad; ++j) {
-        sum += static_cast<int32_t>(w[j]) * static_cast<int32_t>(qx[j]);
-    }
-    return sum;
-}
-
-void gemv_topk_fallback(
+void gemv_topk_fallback_range(
     const int8_t* weights,
     const float* scales,
-    int rows,
+    int r0,
+    int r1,
     int hidden_pad,
     const int8_t* qx,
     float x_scale,
@@ -327,9 +310,30 @@ void gemv_topk_fallback(
     int& cand_count
 ) {
     const size_t stride = static_cast<size_t>(hidden_pad);
-    for (int r = 0; r < rows; ++r) {
-        const int32_t d = dot_i8_fallback(weights + static_cast<size_t>(r) * stride, qx, hidden_pad);
-        const float v = apply_penalty(static_cast<float>(d) * (scales[r] * x_scale), history[r], penalty);
+    for (int r = r0; r < r1; ++r) {
+        const int8_t* w = weights + static_cast<size_t>(r) * stride;
+        int32_t sum = 0;
+        int j = 0;
+#ifdef VIENEU_HB_NEON
+        int32x4_t acc = vdupq_n_s32(0);
+        for (; j + 16 <= hidden_pad; j += 16) {
+            int8x16_t vw = vld1q_s8(w + j);
+            int8x16_t vx = vld1q_s8(qx + j);
+            acc = vpadalq_s16(acc, vmull_s8(vget_low_s8(vw), vget_low_s8(vx)));
+            acc = vpadalq_s16(acc, vmull_s8(vget_high_s8(vw), vget_high_s8(vx)));
+        }
+#if defined(__aarch64__)
+        sum = vaddvq_s32(acc);
+#else
+        int32_t tmp[4];
+        vst1q_s32(tmp, acc);
+        sum = tmp[0] + tmp[1] + tmp[2] + tmp[3];
+#endif
+#endif
+        for (; j < hidden_pad; ++j) {
+            sum += static_cast<int32_t>(w[j]) * static_cast<int32_t>(qx[j]);
+        }
+        float v = apply_penalty(static_cast<float>(sum) * (scales[r] * x_scale), history[r], penalty);
         insert_topk(r, v, k_cap, cand_idx, cand_val, cand_count);
     }
 }
@@ -348,22 +352,42 @@ bool is_speech_end_fallback(
     float end_fp32
 ) {
     const size_t stride = static_cast<size_t>(hidden_pad);
-    const float end_approx = static_cast<float>(dot_i8_fallback(
-        weights + static_cast<size_t>(speech_end_id) * stride, qx, hidden_pad)) * (scales[speech_end_id] * x_scale);
-    const float margin = std::fabs(end_approx) * 0.03f + 0.15f;
-    const float hi = end_approx + margin;
-    const float lo = end_approx - margin;
+    auto row_dot = [&](int row) -> float {
+        const int8_t* w = weights + static_cast<size_t>(row) * stride;
+        int32_t sum = 0;
+        int j = 0;
+#ifdef VIENEU_HB_NEON
+        int32x4_t acc = vdupq_n_s32(0);
+        for (; j + 16 <= hidden_pad; j += 16) {
+            int8x16_t vw = vld1q_s8(w + j);
+            int8x16_t vx = vld1q_s8(qx + j);
+            acc = vpadalq_s16(acc, vmull_s8(vget_low_s8(vw), vget_low_s8(vx)));
+            acc = vpadalq_s16(acc, vmull_s8(vget_high_s8(vw), vget_high_s8(vx)));
+        }
+#if defined(__aarch64__)
+        sum = vaddvq_s32(acc);
+#else
+        int32_t tmp[4];
+        vst1q_s32(tmp, acc);
+        sum = tmp[0] + tmp[1] + tmp[2] + tmp[3];
+#endif
+#endif
+        for (; j < hidden_pad; ++j) sum += static_cast<int32_t>(w[j]) * static_cast<int32_t>(qx[j]);
+        return static_cast<float>(sum) * (scales[row] * x_scale);
+    };
 
+    const float end_approx = row_dot(speech_end_id);
+    const float margin = std::max(0.25f, std::fabs(end_approx) * 0.04f);
     for (int r = 0; r < rows; ++r) {
         if (r == speech_end_id) continue;
-        const float v = static_cast<float>(dot_i8_fallback(
-            weights + static_cast<size_t>(r) * stride, qx, hidden_pad)) * (scales[r] * x_scale);
-        if (v > hi) return false;
-        if (v > lo) {
+        const float v = row_dot(r);
+        if (v >= end_approx - margin) {
             if (text_emb_fp32) {
                 const float exact = dot_fp32(text_emb_fp32 + static_cast<size_t>(r) * static_cast<size_t>(hidden), slot_vec, hidden);
-                if (exact > end_fp32) return false;
-            } else if (v > end_approx) {
+                if (exact > end_fp32 || (exact == end_fp32 && r < speech_end_id)) {
+                    return false;
+                }
+            } else if (v > end_approx || (v == end_approx && r < speech_end_id)) {
                 return false;
             }
         }
@@ -386,7 +410,7 @@ NativeHeadBank::NativeHeadBank(
     audio_vocab_(audio_vocab),
     codebooks_(codebooks),
     has_sdot_(detect_sdot_hwcap()) {
-    if (!text_emb || !audio_emb || hidden <= 0 || text_vocab <= 0 || audio_vocab <= 0 || codebooks <= 0) {
+    if (!text_emb || !audio_emb || text_vocab <= 0 || audio_vocab <= 0 || codebooks <= 0 || hidden <= 0) {
         return;
     }
 
@@ -434,49 +458,59 @@ NativeHeadBank::~NativeHeadBank() {
     std::free(audio_scales_);
 }
 
-int NativeHeadBank::project_and_sample_audio(
+float NativeHeadBank::quantize_hidden(const float* hidden_vec, int8_t* qx) const {
+    return quantize_row_int8(hidden_vec, hidden_, qx, hidden_pad_);
+}
+
+void NativeHeadBank::topk_audio_slice(
     int channel,
-    const float* hidden_vec,
+    const int8_t* qx,
+    float x_scale,
     const int32_t* history,
-    double draw,
     float penalty,
+    int r0,
+    int r1,
+    int k_cap,
+    int* cand_idx,
+    float* cand_val,
+    int& cand_count
+) const {
+    cand_count = 0;
+    if (!valid_ || r0 >= r1 || channel < 0 || channel >= codebooks_) return;
+    const size_t head_row_offset = static_cast<size_t>(channel) * static_cast<size_t>(audio_vocab_);
+    const int8_t* weights = audio_q_ + head_row_offset * static_cast<size_t>(hidden_pad_);
+    const float* scales = audio_scales_ + head_row_offset;
+#if defined(__aarch64__)
+    if (has_sdot_) {
+        gemv_topk_sdot_range(weights, scales, r0, r1, hidden_pad_, qx, x_scale, history, penalty, k_cap, cand_idx, cand_val, cand_count);
+        return;
+    }
+#endif
+    gemv_topk_fallback_range(weights, scales, r0, r1, hidden_pad_, qx, x_scale, history, penalty, k_cap, cand_idx, cand_val, cand_count);
+}
+
+int NativeHeadBank::sample_merged_topk(
+    const int* const* part_idx,
+    const float* const* part_val,
+    const int* part_cnt,
+    int num_parts,
+    double draw,
     float temp,
     int top_k,
     float top_p
 ) const {
-    if (!valid_ || !hidden_vec || !history || channel < 0 || channel >= codebooks_) {
-        return 0;
-    }
-
-    alignas(64) int8_t qx_stack[2048];
-    std::vector<int8_t> qx_heap;
-    int8_t* qx = qx_stack;
-    if (hidden_pad_ > static_cast<int>(sizeof(qx_stack))) {
-        qx_heap.resize(static_cast<size_t>(hidden_pad_));
-        qx = qx_heap.data();
-    }
-
-    const float x_scale = quantize_row_int8(hidden_vec, hidden_, qx, hidden_pad_);
-    const size_t head_row_offset = static_cast<size_t>(channel) * static_cast<size_t>(audio_vocab_);
-    const int8_t* weights = audio_q_ + head_row_offset * static_cast<size_t>(hidden_pad_);
-    const float* scales = audio_scales_ + head_row_offset;
-
-    const int k = std::max(1, std::min(top_k, audio_vocab_));
-    const int k_cap = std::min(k, 64);
+    const int k_cap = std::min(std::max(1, std::min(top_k, audio_vocab_)), 64);
     int cand_idx[64];
     float cand_val[64];
     int cand_count = 0;
-
-#if defined(__aarch64__)
-    if (has_sdot_) {
-        gemv_topk_sdot(weights, scales, audio_vocab_, hidden_pad_, qx, x_scale, history, penalty, k_cap, cand_idx, cand_val, cand_count);
-    } else {
-        gemv_topk_fallback(weights, scales, audio_vocab_, hidden_pad_, qx, x_scale, history, penalty, k_cap, cand_idx, cand_val, cand_count);
+    for (int p = 0; p < num_parts; ++p) {
+        const int cnt = part_cnt[p];
+        const int* idxs = part_idx[p];
+        const float* vals = part_val[p];
+        for (int i = 0; i < cnt; ++i) {
+            insert_topk(idxs[i], vals[i], k_cap, cand_idx, cand_val, cand_count);
+        }
     }
-#else
-    gemv_topk_fallback(weights, scales, audio_vocab_, hidden_pad_, qx, x_scale, history, penalty, k_cap, cand_idx, cand_val, cand_count);
-#endif
-
     if (cand_count <= 0) return 0;
 
     const double inv_temp = (temp > 1e-6f) ? (1.0 / static_cast<double>(temp)) : 1.0;
@@ -504,6 +538,52 @@ int NativeHeadBank::project_and_sample_audio(
         if (target <= 0.0) return cand_idx[i];
     }
     return cand_idx[keep - 1];
+}
+
+int NativeHeadBank::project_and_sample_audio(
+    int channel,
+    const float* hidden_vec,
+    const int32_t* history,
+    double draw,
+    float penalty,
+    float temp,
+    int top_k,
+    float top_p
+) const {
+    if (!valid_ || !hidden_vec || !history || channel < 0 || channel >= codebooks_) {
+        return 0;
+    }
+
+    alignas(64) int8_t qx_stack[2048];
+    std::vector<int8_t> qx_heap;
+    int8_t* qx = qx_stack;
+    if (hidden_pad_ > static_cast<int>(sizeof(qx_stack))) {
+        qx_heap.resize(static_cast<size_t>(hidden_pad_));
+        qx = qx_heap.data();
+    }
+
+    const float x_scale = quantize_row_int8(hidden_vec, hidden_, qx, hidden_pad_);
+    const int k_cap = std::min(std::max(1, std::min(top_k, audio_vocab_)), 64);
+
+    int part_idx_buf[8][64];
+    float part_val_buf[8][64];
+    int part_cnt[8] = {};
+    int used_parts = 1;
+
+    MeridianThreadPool::shared().run_persistent([&](int tid, int nthreads, SpinBarrier&) {
+        if (tid == 0) used_parts = nthreads;
+        int r0 = 0, r1 = 0;
+        split_range(audio_vocab_, 16, tid, nthreads, r0, r1);
+        topk_audio_slice(channel, qx, x_scale, history, penalty, r0, r1, k_cap, part_idx_buf[tid], part_val_buf[tid], part_cnt[tid]);
+    });
+
+    const int* p_idx[8];
+    const float* p_val[8];
+    for (int i = 0; i < used_parts; ++i) {
+        p_idx[i] = part_idx_buf[i];
+        p_val[i] = part_val_buf[i];
+    }
+    return sample_merged_topk(p_idx, p_val, part_cnt, used_parts, draw, temp, top_k, top_p);
 }
 
 bool NativeHeadBank::is_speech_end(

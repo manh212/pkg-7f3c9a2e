@@ -1,4 +1,5 @@
 #include <jni.h>
+#include "meridian_thread_pool.h"
 #include "vieneu_acoustic_engine.h"
 #include "vieneu_backbone_engine.h"
 #include "vieneu_codec_engine.h"
@@ -76,6 +77,11 @@ JNIEXPORT jstring JNICALL
 Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeCpuCaps(JNIEnv* env, jclass) {
     std::string caps = detect_cpu_caps();
     return env->NewStringUTF(caps.c_str());
+}
+
+JNIEXPORT jboolean JNICALL
+Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeHasIndependentCodecPool(JNIEnv*, jclass) {
+    return meridian_vieneu::MeridianThreadPool::has_independent_codec_pool() ? JNI_TRUE : JNI_FALSE;
 }
 
 JNIEXPORT jboolean JNICALL
@@ -508,6 +514,30 @@ Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeGenerateFrame(
     return result;
 }
 
+JNIEXPORT jint JNICALL
+Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeAcousticMaxCodebooks(
+    JNIEnv*,
+    jclass,
+    jlong handle
+) {
+    if (handle == 0) return 0;
+    return reinterpret_cast<meridian_vieneu::NativeAcousticEngine*>(handle)->max_codebooks();
+}
+
+JNIEXPORT jstring JNICALL
+Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeAcousticEngineMode(
+    JNIEnv* env,
+    jclass,
+    jlong handle
+) {
+    if (handle == 0) return env->NewStringUTF("onnx");
+    auto* eng = reinterpret_cast<meridian_vieneu::NativeAcousticEngine*>(handle);
+    const char* mode = eng->is_q4()
+        ? (eng->has_sdot() ? "int4_sdot" : "int4_scalar")
+        : (eng->has_sdot() ? "int8_sdot" : "neon_scalar");
+    return env->NewStringUTF(mode);
+}
+
 JNIEXPORT jlong JNICALL
 Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeCreateBackboneEngine(
     JNIEnv* env,
@@ -515,18 +545,19 @@ Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeCreateBackboneEngine
     jstring decode_onnx_jstr,
     jstring shared_data_jstr
 ) {
-    if (!decode_onnx_jstr || !shared_data_jstr) return 0;
+    if (!decode_onnx_jstr) return 0;
     const char* raw_onnx = env->GetStringUTFChars(decode_onnx_jstr, nullptr);
-    const char* raw_data = env->GetStringUTFChars(shared_data_jstr, nullptr);
-    if (!raw_onnx || !raw_data) {
-        if (raw_onnx) env->ReleaseStringUTFChars(decode_onnx_jstr, raw_onnx);
-        if (raw_data) env->ReleaseStringUTFChars(shared_data_jstr, raw_data);
-        return 0;
-    }
+    if (!raw_onnx) return 0;
     std::string onnx_path(raw_onnx);
-    std::string data_path(raw_data);
     env->ReleaseStringUTFChars(decode_onnx_jstr, raw_onnx);
-    env->ReleaseStringUTFChars(shared_data_jstr, raw_data);
+    std::string data_path;
+    if (shared_data_jstr) {
+        const char* raw_data = env->GetStringUTFChars(shared_data_jstr, nullptr);
+        if (raw_data) {
+            data_path.assign(raw_data);
+            env->ReleaseStringUTFChars(shared_data_jstr, raw_data);
+        }
+    }
     auto* engine = new meridian_vieneu::NativeBackboneEngine(onnx_path, data_path);
     if (!engine->valid()) {
         delete engine;
@@ -544,6 +575,20 @@ Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeDestroyBackboneEngin
     if (handle != 0) {
         delete reinterpret_cast<meridian_vieneu::NativeBackboneEngine*>(handle);
     }
+}
+
+JNIEXPORT jstring JNICALL
+Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeBackboneEngineMode(
+    JNIEnv* env,
+    jclass,
+    jlong handle
+) {
+    if (handle == 0) return env->NewStringUTF("onnx");
+    auto* eng = reinterpret_cast<meridian_vieneu::NativeBackboneEngine*>(handle);
+    const char* mode = eng->is_q4()
+        ? (eng->has_i8mm() ? "int4_i8mm" : (eng->has_sdot() ? "int4_sdot" : "int4_scalar"))
+        : (eng->has_i8mm() ? "int8_i8mm" : (eng->has_sdot() ? "int8_sdot" : "neon_scalar"));
+    return env->NewStringUTF(mode);
 }
 
 JNIEXPORT jboolean JNICALL
@@ -709,7 +754,9 @@ Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeCodecEngineMode(
 ) {
     if (handle == 0) return env->NewStringUTF("onnx");
     auto* eng = reinterpret_cast<meridian_vieneu::NativeCodecEngine*>(handle);
-    const char* mode = eng->has_i8mm() ? "int8_i8mm" : (eng->has_sdot() ? "int8_sdot" : "neon_scalar");
+    const char* mode = eng->has_i8mm()
+        ? (eng->has_fphp() ? "int8_i8mm_fp16" : "int8_i8mm")
+        : (eng->has_sdot() ? (eng->has_fphp() ? "int8_sdot_fp16" : "int8_sdot") : "neon_scalar");
     return env->NewStringUTF(mode);
 }
 

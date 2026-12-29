@@ -18,6 +18,8 @@ public:
     bool valid() const { return valid_; }
     bool has_sdot() const { return has_sdot_; }
     bool has_i8mm() const { return has_i8mm_; }
+    bool has_fphp() const { return has_fphp_; }
+    int32_t num_quantizers() const { return static_cast<int32_t>(quantizers_.size()); }
     const std::string& error() const { return error_; }
     int32_t samples_per_frame() const { return 3840; }
 
@@ -43,7 +45,9 @@ private:
         int32_t out_dim = 0;
         bool quantized = false;
         bool packed_i8mm = false;
+        bool packed_fp16 = false;
         float* fp32 = nullptr;
+        uint16_t* fp16 = nullptr;
         int8_t* i8 = nullptr;
         float* scales = nullptr;
     };
@@ -76,14 +80,16 @@ private:
 
     struct QuantizerWeights {
         std::vector<float> codebook;
-        std::vector<float> out_proj;
+        std::vector<float> out_proj_t;
     };
 
     void free_linear(LinearWeight& lw);
+    void ensure_rope_capacity(int32_t max_pos);
 
     bool valid_ = false;
     bool has_sdot_ = false;
     bool has_i8mm_ = false;
+    bool has_fphp_ = false;
     std::string error_;
 
     std::vector<QuantizerWeights> quantizers_;
@@ -91,6 +97,10 @@ private:
     std::vector<float> rvq_out_w_;
     std::vector<float> rvq_out_b_;
     std::vector<StageWeights> stages_;
+
+    int32_t rope_cap_ = 0;
+    std::vector<float> rope_cos_lut_;
+    std::vector<float> rope_sin_lut_;
 
     std::vector<float> buf_a_;
     std::vector<float> buf_b_;
@@ -101,10 +111,9 @@ private:
     std::vector<float> buf_v_;
     std::vector<float> buf_attn_;
     std::vector<float> buf_ffn_;
-    std::vector<float> buf_rope_cos_;
-    std::vector<float> buf_rope_sin_;
     std::vector<int8_t> buf_qi8_;
     std::vector<float> buf_qscale_;
+    std::vector<uint16_t> buf_f16_;
 };
 
 }

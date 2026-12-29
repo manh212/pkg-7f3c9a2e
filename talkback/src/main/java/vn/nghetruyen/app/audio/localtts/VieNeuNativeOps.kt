@@ -32,6 +32,11 @@ internal object VieNeuNativeOps {
         }
     }
 
+    fun hasIndependentCodecPool(): Boolean {
+        if (!isLoaded) return false
+        return runCatching { nativeHasIndependentCodecPool() }.getOrDefault(false)
+    }
+
     fun embedInto(
         textEmb: ByteBuffer?,
         audioEmb: ByteBuffer?,
@@ -137,6 +142,16 @@ internal object VieNeuNativeOps {
         if (handle != 0L && isLoaded) runCatching { nativeDestroyAcousticEngine(handle) }
     }
 
+    fun acousticMaxCodebooks(handle: Long): Int {
+        if (handle == 0L || !isLoaded) return 0
+        return runCatching { nativeAcousticMaxCodebooks(handle) }.getOrDefault(0)
+    }
+
+    fun acousticEngineMode(handle: Long): String {
+        if (handle == 0L || !isLoaded) return "onnx"
+        return runCatching { nativeAcousticEngineMode(handle) }.getOrDefault("onnx")
+    }
+
     fun generateFrame(
         acousticHandle: Long,
         headBankHandle: Long,
@@ -190,13 +205,18 @@ internal object VieNeuNativeOps {
         }
     }
 
-    fun createBackboneEngine(decodeOnnxPath: String, sharedDataPath: String): Long {
-        if (!isLoaded || decodeOnnxPath.isEmpty() || sharedDataPath.isEmpty()) return 0L
+    fun createBackboneEngine(decodeOnnxPath: String, sharedDataPath: String = ""): Long {
+        if (!isLoaded || decodeOnnxPath.isEmpty()) return 0L
         return runCatching { nativeCreateBackboneEngine(decodeOnnxPath, sharedDataPath) }.getOrDefault(0L)
     }
 
     fun destroyBackboneEngine(handle: Long) {
         if (handle != 0L && isLoaded) runCatching { nativeDestroyBackboneEngine(handle) }
+    }
+
+    fun backboneEngineMode(handle: Long): String {
+        if (handle == 0L || !isLoaded) return "onnx"
+        return runCatching { nativeBackboneEngineMode(handle) }.getOrDefault("onnx")
     }
 
     fun backbonePrefill(handle: Long, prompt: FloatArray, promptLen: Int, outHidden: FloatArray): Boolean {
@@ -263,6 +283,7 @@ internal object VieNeuNativeOps {
         handle != 0L && isLoaded && runCatching { nativeIsCancelled(handle) }.getOrDefault(false)
 
     @JvmStatic private external fun nativeCpuCaps(): String
+    @JvmStatic private external fun nativeHasIndependentCodecPool(): Boolean
     @JvmStatic private external fun nativeEmbedInto(
         textEmb: ByteBuffer,
         audioEmb: ByteBuffer?,
@@ -319,6 +340,8 @@ internal object VieNeuNativeOps {
     ): Boolean
     @JvmStatic private external fun nativeCreateAcousticEngine(onnxPath: String): Long
     @JvmStatic private external fun nativeDestroyAcousticEngine(handle: Long)
+    @JvmStatic private external fun nativeAcousticMaxCodebooks(handle: Long): Int
+    @JvmStatic private external fun nativeAcousticEngineMode(handle: Long): String
     @JvmStatic private external fun nativeGenerateFrame(
         acousticHandle: Long,
         headBankHandle: Long,
@@ -342,6 +365,7 @@ internal object VieNeuNativeOps {
     ): Int
     @JvmStatic private external fun nativeCreateBackboneEngine(decodeOnnxPath: String, sharedDataPath: String): Long
     @JvmStatic private external fun nativeDestroyBackboneEngine(handle: Long)
+    @JvmStatic private external fun nativeBackboneEngineMode(handle: Long): String
     @JvmStatic private external fun nativeBackbonePrefill(handle: Long, prompt: FloatArray, promptLen: Int, outHidden: FloatArray): Boolean
     @JvmStatic private external fun nativeBackboneDecodeStep(handle: Long, token: FloatArray, pos: Int, outHidden: FloatArray): Boolean
     @JvmStatic private external fun nativeCreateCodecEngine(onnxPath: String): Long

@@ -28,7 +28,7 @@ namespace meridian_vieneu {
 
 namespace {
 
-constexpr int32_t kNumQuantizers = 14;
+constexpr int32_t kMaxQuantizers = 16;
 constexpr int32_t kCodebookSize = 1024;
 constexpr int32_t kCodeDim = 8;
 constexpr int32_t kRvqHidden = 512;
@@ -51,6 +51,16 @@ bool detect_sdot() {
 bool detect_i8mm() {
 #if defined(__linux__) && defined(__aarch64__)
     return (getauxval(AT_HWCAP2) & (1UL << 1)) != 0;
+#else
+    return false;
+#endif
+}
+
+bool detect_fphp() {
+#if defined(__linux__) && defined(__aarch64__)
+    const unsigned long hwcap = getauxval(AT_HWCAP);
+    constexpr unsigned long kFp16Mask = (1UL << 9) | (1UL << 10);
+    return (hwcap & kFp16Mask) == kFp16Mask;
 #else
     return false;
 #endif
@@ -395,108 +405,81 @@ void gelu_slice(float* data, int32_t begin, int32_t end) {
     }
 }
 
-void gelu_inplace(float* data, int32_t total) {
-    if (total < 65536) {
-        gelu_slice(data, 0, total);
-        return;
-    }
-    MeridianThreadPool::shared().parallel_for_chunks(total, 64, [&](int b, int e) {
-        gelu_slice(data, b, e);
-    });
-}
-
-void layer_norm_rows(
+void layer_norm_rows_slice(
     const float* x,
     const float* w,
     const float* b,
     float* out,
-    int32_t rows,
+    int32_t r0,
+    int32_t r1,
     int32_t dim) {
-    auto work = [&](int32_t r0, int32_t r1) {
-        const float inv_dim = 1.0f / static_cast<float>(dim);
-        for (int32_t r = r0; r < r1; ++r) {
-            const float* xr = x + static_cast<size_t>(r) * dim;
-            float* yr = out + static_cast<size_t>(r) * dim;
-            float sum = 0.0f;
-            float sum2 = 0.0f;
-            int32_t j = 0;
+    const float inv_dim = 1.0f / static_cast<float>(dim);
+    for (int32_t r = r0; r < r1; ++r) {
+        const float* xr = x + static_cast<size_t>(r) * dim;
+        float* yr = out + static_cast<size_t>(r) * dim;
+        float sum = 0.0f;
+        float sum2 = 0.0f;
+        int32_t j = 0;
 #if defined(VIENEU_CODEC_NEON)
-            float32x4_t vs0 = vdupq_n_f32(0.0f);
-            float32x4_t vs1 = vdupq_n_f32(0.0f);
-            float32x4_t vq0 = vdupq_n_f32(0.0f);
-            float32x4_t vq1 = vdupq_n_f32(0.0f);
-            for (; j + 8 <= dim; j += 8) {
-                float32x4_t a0 = vld1q_f32(xr + j);
-                float32x4_t a1 = vld1q_f32(xr + j + 4);
-                vs0 = vaddq_f32(vs0, a0);
-                vs1 = vaddq_f32(vs1, a1);
-                vq0 = vfmaq_f32(vq0, a0, a0);
-                vq1 = vfmaq_f32(vq1, a1, a1);
-            }
-            sum = vaddvq_f32(vaddq_f32(vs0, vs1));
-            sum2 = vaddvq_f32(vaddq_f32(vq0, vq1));
-#endif
-            for (; j < dim; ++j) {
-                sum += xr[j];
-                sum2 += xr[j] * xr[j];
-            }
-            float mean = sum * inv_dim;
-            float var = std::max(0.0f, sum2 * inv_dim - mean * mean);
-            float inv_std = 1.0f / std::sqrt(var + kLayerNormEps);
-            j = 0;
-#if defined(VIENEU_CODEC_NEON)
-            float32x4_t vmean = vdupq_n_f32(mean);
-            float32x4_t vinv = vdupq_n_f32(inv_std);
-            for (; j + 4 <= dim; j += 4) {
-                float32x4_t xv = vld1q_f32(xr + j);
-                float32x4_t wv = vld1q_f32(w + j);
-                float32x4_t bv = vld1q_f32(b + j);
-                float32x4_t nv = vmulq_f32(vsubq_f32(xv, vmean), vinv);
-                vst1q_f32(yr + j, vfmaq_f32(bv, nv, wv));
-            }
-#endif
-            for (; j < dim; ++j) {
-                yr[j] = (xr[j] - mean) * inv_std * w[j] + b[j];
-            }
+        float32x4_t vs0 = vdupq_n_f32(0.0f);
+        float32x4_t vs1 = vdupq_n_f32(0.0f);
+        float32x4_t vq0 = vdupq_n_f32(0.0f);
+        float32x4_t vq1 = vdupq_n_f32(0.0f);
+        for (; j + 8 <= dim; j += 8) {
+            float32x4_t a0 = vld1q_f32(xr + j);
+            float32x4_t a1 = vld1q_f32(xr + j + 4);
+            vs0 = vaddq_f32(vs0, a0);
+            vs1 = vaddq_f32(vs1, a1);
+            vq0 = vfmaq_f32(vq0, a0, a0);
+            vq1 = vfmaq_f32(vq1, a1, a1);
         }
-    };
-    if (rows < 256) {
-        work(0, rows);
-        return;
+        sum = vaddvq_f32(vaddq_f32(vs0, vs1));
+        sum2 = vaddvq_f32(vaddq_f32(vq0, vq1));
+#endif
+        for (; j < dim; ++j) {
+            sum += xr[j];
+            sum2 += xr[j] * xr[j];
+        }
+        float mean = sum * inv_dim;
+        float var = std::max(0.0f, sum2 * inv_dim - mean * mean);
+        float inv_std = 1.0f / std::sqrt(var + kLayerNormEps);
+        j = 0;
+#if defined(VIENEU_CODEC_NEON)
+        float32x4_t vmean = vdupq_n_f32(mean);
+        float32x4_t vinv = vdupq_n_f32(inv_std);
+        for (; j + 4 <= dim; j += 4) {
+            float32x4_t xv = vld1q_f32(xr + j);
+            float32x4_t wv = vld1q_f32(w + j);
+            float32x4_t bv = vld1q_f32(b + j);
+            float32x4_t nv = vmulq_f32(vsubq_f32(xv, vmean), vinv);
+            vst1q_f32(yr + j, vfmaq_f32(bv, nv, wv));
+        }
+#endif
+        for (; j < dim; ++j) {
+            yr[j] = (xr[j] - mean) * inv_std * w[j] + b[j];
+        }
     }
-    MeridianThreadPool::shared().parallel_for_chunks(rows, 16, [&](int r0, int r1) {
-        work(r0, r1);
-    });
 }
 
-void residual_scale_add(float* dst, const float* src, const float* scale, int32_t rows, int32_t dim) {
-    auto work = [&](int32_t r0, int32_t r1) {
-        for (int32_t r = r0; r < r1; ++r) {
-            float* d = dst + static_cast<size_t>(r) * dim;
-            const float* s = src + static_cast<size_t>(r) * dim;
-            int32_t j = 0;
+void residual_scale_add_slice(float* dst, const float* src, const float* scale, int32_t r0, int32_t r1, int32_t dim) {
+    for (int32_t r = r0; r < r1; ++r) {
+        float* d = dst + static_cast<size_t>(r) * dim;
+        const float* s = src + static_cast<size_t>(r) * dim;
+        int32_t j = 0;
 #if defined(VIENEU_CODEC_NEON)
-            for (; j + 8 <= dim; j += 8) {
-                float32x4_t d0 = vld1q_f32(d + j);
-                float32x4_t d1 = vld1q_f32(d + j + 4);
-                float32x4_t s0 = vld1q_f32(s + j);
-                float32x4_t s1 = vld1q_f32(s + j + 4);
-                float32x4_t g0 = vld1q_f32(scale + j);
-                float32x4_t g1 = vld1q_f32(scale + j + 4);
-                vst1q_f32(d + j, vfmaq_f32(d0, s0, g0));
-                vst1q_f32(d + j + 4, vfmaq_f32(d1, s1, g1));
-            }
-#endif
-            for (; j < dim; ++j) d[j] += s[j] * scale[j];
+        for (; j + 8 <= dim; j += 8) {
+            float32x4_t d0 = vld1q_f32(d + j);
+            float32x4_t d1 = vld1q_f32(d + j + 4);
+            float32x4_t s0 = vld1q_f32(s + j);
+            float32x4_t s1 = vld1q_f32(s + j + 4);
+            float32x4_t g0 = vld1q_f32(scale + j);
+            float32x4_t g1 = vld1q_f32(scale + j + 4);
+            vst1q_f32(d + j, vfmaq_f32(d0, s0, g0));
+            vst1q_f32(d + j + 4, vfmaq_f32(d1, s1, g1));
         }
-    };
-    if (rows < 512) {
-        work(0, rows);
-        return;
+#endif
+        for (; j < dim; ++j) d[j] += s[j] * scale[j];
     }
-    MeridianThreadPool::shared().parallel_for_chunks(rows, 16, [&](int r0, int r1) {
-        work(r0, r1);
-    });
 }
 
 void gemm_fp32_slice(
@@ -910,184 +893,169 @@ void unfold_tc(const float* in, float* out, int32_t t_in, int32_t c_in, int32_t 
     }
 }
 
-void build_rope_tables_range(int32_t start_pos, int32_t seq_len, std::vector<float>& cos_tab, std::vector<float>& sin_tab) {
-    constexpr int32_t kHalf = kHeadDim / 2;
-    cos_tab.resize(static_cast<size_t>(seq_len) * kHalf);
-    sin_tab.resize(static_cast<size_t>(seq_len) * kHalf);
-    float inv_freq[kHalf];
-    const float kLogBase = -std::log(10000.0f) * 2.0f / static_cast<float>(kHeadDim);
-    for (int32_t k = 0; k < kHalf; ++k) {
-        inv_freq[k] = std::exp(static_cast<float>(k) * kLogBase);
-    }
-    for (int32_t i = 0; i < seq_len; ++i) {
-        float* cp = cos_tab.data() + static_cast<size_t>(i) * kHalf;
-        float* sp = sin_tab.data() + static_cast<size_t>(i) * kHalf;
-        float fp = static_cast<float>(start_pos + i);
-        for (int32_t k = 0; k < kHalf; ++k) {
-            float ang = fp * inv_freq[k];
-            cp[k] = std::cos(ang);
-            sp[k] = std::sin(ang);
+#if defined(__aarch64__)
+__attribute__((target("fp16")))
+inline void fold_f16x8_to_f32(float* dst, float16x8_t v) {
+    vst1q_f32(dst + 0, vaddq_f32(vld1q_f32(dst + 0), vcvt_f32_f16(vget_low_f16(v))));
+    vst1q_f32(dst + 4, vaddq_f32(vld1q_f32(dst + 4), vcvt_f32_f16(vget_high_f16(v))));
+}
+
+__attribute__((target("fp16")))
+void gemm_f16_asimdhp_slice(
+    const float* x,
+    uint16_t* x_h16_buf,
+    const uint16_t* w_packed,
+    float* out,
+    int32_t m0,
+    int32_t m1,
+    int32_t n_dim,
+    int32_t k_dim) {
+    const int32_t rows = m1 - m0;
+    if (rows <= 0) return;
+    float16_t* xh = reinterpret_cast<float16_t*>(x_h16_buf);
+    for (int32_t r = 0; r < rows; ++r) {
+        const float* xr = x + static_cast<size_t>(m0 + r) * k_dim;
+        float16_t* dst = xh + static_cast<size_t>(r) * k_dim;
+        for (int32_t k = 0; k < k_dim; k += 8) {
+            float16x4_t lo = vcvt_f16_f32(vld1q_f32(xr + k));
+            float16x4_t hi = vcvt_f16_f32(vld1q_f32(xr + k + 4));
+            vst1q_f16(dst + k, vcombine_f16(lo, hi));
         }
     }
-}
 
-void build_rope_tables(int32_t seq_len, std::vector<float>& cos_tab, std::vector<float>& sin_tab) {
-    build_rope_tables_range(0, seq_len, cos_tab, sin_tab);
-}
+    const float16_t* wp = reinterpret_cast<const float16_t*>(w_packed);
+    const size_t tile_stride = static_cast<size_t>(k_dim) * 8;
+    constexpr int32_t kChunkK = 256;
 
-void flash_attn_head(
-    const float* q_h,
-    const float* k_h,
-    const float* v_h,
-    float* out_base,
-    int32_t head_idx,
-    int32_t seq_len,
-    int32_t local_window,
-    int32_t cache_offset = 0) {
-    constexpr int32_t kBlockK = 64;
-    alignas(64) float scores[kBlockK];
-#if !defined(VIENEU_CODEC_NEON)
-    alignas(64) float acc[kHeadDim];
-#endif
-    for (int32_t i = 0; i < seq_len; ++i) {
-        const float* qi = q_h + static_cast<size_t>(i) * kHeadDim;
-        const int32_t pos = cache_offset + i;
-        const int32_t j_start = std::max(0, pos - local_window);
-        const int32_t j_end = pos + 1;
-        float row_max = -1e30f;
-        float row_sum = 0.0f;
-#if defined(VIENEU_CODEC_NEON)
-        float32x4_t a0 = vdupq_n_f32(0.0f), a1 = vdupq_n_f32(0.0f);
-        float32x4_t a2 = vdupq_n_f32(0.0f), a3 = vdupq_n_f32(0.0f);
-        float32x4_t a4 = vdupq_n_f32(0.0f), a5 = vdupq_n_f32(0.0f);
-        float32x4_t a6 = vdupq_n_f32(0.0f), a7 = vdupq_n_f32(0.0f);
-        float32x4_t a8 = vdupq_n_f32(0.0f), a9 = vdupq_n_f32(0.0f);
-        float32x4_t a10 = vdupq_n_f32(0.0f), a11 = vdupq_n_f32(0.0f);
-        float32x4_t a12 = vdupq_n_f32(0.0f), a13 = vdupq_n_f32(0.0f);
-        float32x4_t a14 = vdupq_n_f32(0.0f), a15 = vdupq_n_f32(0.0f);
-#else
-        std::memset(acc, 0, sizeof(acc));
-#endif
-        for (int32_t jb = j_start; jb < j_end; jb += kBlockK) {
-            const int32_t je = std::min(j_end, jb + kBlockK);
-            const int32_t cnt = je - jb;
-            float blk_max = -1e30f;
-            int32_t j = 0;
-#if defined(VIENEU_CODEC_NEON)
-            for (; j + 4 <= cnt; j += 4) {
-                const float* k0 = k_h + static_cast<size_t>(jb + j + 0) * kHeadDim;
-                const float* k1 = k_h + static_cast<size_t>(jb + j + 1) * kHeadDim;
-                const float* k2 = k_h + static_cast<size_t>(jb + j + 2) * kHeadDim;
-                const float* k3 = k_h + static_cast<size_t>(jb + j + 3) * kHeadDim;
-                float32x4_t d0 = vdupq_n_f32(0.0f);
-                float32x4_t d1 = vdupq_n_f32(0.0f);
-                float32x4_t d2 = vdupq_n_f32(0.0f);
-                float32x4_t d3 = vdupq_n_f32(0.0f);
-                for (int32_t d = 0; d < kHeadDim; d += 4) {
-                    float32x4_t qv = vld1q_f32(qi + d);
-                    d0 = vfmaq_f32(d0, qv, vld1q_f32(k0 + d));
-                    d1 = vfmaq_f32(d1, qv, vld1q_f32(k1 + d));
-                    d2 = vfmaq_f32(d2, qv, vld1q_f32(k2 + d));
-                    d3 = vfmaq_f32(d3, qv, vld1q_f32(k3 + d));
+    int32_t r = 0;
+    for (; r + 4 <= rows; r += 4) {
+        const float16_t* x0 = xh + static_cast<size_t>(r + 0) * k_dim;
+        const float16_t* x1 = xh + static_cast<size_t>(r + 1) * k_dim;
+        const float16_t* x2 = xh + static_cast<size_t>(r + 2) * k_dim;
+        const float16_t* x3 = xh + static_cast<size_t>(r + 3) * k_dim;
+        float* y0 = out + static_cast<size_t>(m0 + r + 0) * n_dim;
+        float* y1 = out + static_cast<size_t>(m0 + r + 1) * n_dim;
+        float* y2 = out + static_cast<size_t>(m0 + r + 2) * n_dim;
+        float* y3 = out + static_cast<size_t>(m0 + r + 3) * n_dim;
+
+        int32_t n = 0;
+        for (; n + 16 <= n_dim; n += 16) {
+            const float16_t* wt0 = wp + static_cast<size_t>(n / 8) * tile_stride;
+            const float16_t* wt1 = wt0 + tile_stride;
+            alignas(64) float acc[4][16];
+            std::memset(acc, 0, sizeof(acc));
+            for (int32_t kb = 0; kb < k_dim; kb += kChunkK) {
+                const int32_t ke = std::min(k_dim, kb + kChunkK);
+                float16x8_t c00 = vdupq_n_f16(0.0f), c01 = vdupq_n_f16(0.0f);
+                float16x8_t c10 = vdupq_n_f16(0.0f), c11 = vdupq_n_f16(0.0f);
+                float16x8_t c20 = vdupq_n_f16(0.0f), c21 = vdupq_n_f16(0.0f);
+                float16x8_t c30 = vdupq_n_f16(0.0f), c31 = vdupq_n_f16(0.0f);
+                for (int32_t k = kb; k < ke; k += 8) {
+                    float16x8_t vx0 = vld1q_f16(x0 + k);
+                    float16x8_t vx1 = vld1q_f16(x1 + k);
+                    float16x8_t vx2 = vld1q_f16(x2 + k);
+                    float16x8_t vx3 = vld1q_f16(x3 + k);
+                    const float16_t* p0 = wt0 + static_cast<size_t>(k) * 8;
+                    const float16_t* p1 = wt1 + static_cast<size_t>(k) * 8;
+#define MERIDIAN_F16_STEP(LANE) \
+                    do { \
+                        float16x8_t w0 = vld1q_f16(p0 + (LANE) * 8); \
+                        float16x8_t w1 = vld1q_f16(p1 + (LANE) * 8); \
+                        c00 = vfmaq_laneq_f16(c00, w0, vx0, LANE); \
+                        c01 = vfmaq_laneq_f16(c01, w1, vx0, LANE); \
+                        c10 = vfmaq_laneq_f16(c10, w0, vx1, LANE); \
+                        c11 = vfmaq_laneq_f16(c11, w1, vx1, LANE); \
+                        c20 = vfmaq_laneq_f16(c20, w0, vx2, LANE); \
+                        c21 = vfmaq_laneq_f16(c21, w1, vx2, LANE); \
+                        c30 = vfmaq_laneq_f16(c30, w0, vx3, LANE); \
+                        c31 = vfmaq_laneq_f16(c31, w1, vx3, LANE); \
+                    } while (0)
+                    MERIDIAN_F16_STEP(0);
+                    MERIDIAN_F16_STEP(1);
+                    MERIDIAN_F16_STEP(2);
+                    MERIDIAN_F16_STEP(3);
+                    MERIDIAN_F16_STEP(4);
+                    MERIDIAN_F16_STEP(5);
+                    MERIDIAN_F16_STEP(6);
+                    MERIDIAN_F16_STEP(7);
+#undef MERIDIAN_F16_STEP
                 }
-                float s0 = vaddvq_f32(d0);
-                float s1 = vaddvq_f32(d1);
-                float s2 = vaddvq_f32(d2);
-                float s3 = vaddvq_f32(d3);
-                scores[j + 0] = s0; if (s0 > blk_max) blk_max = s0;
-                scores[j + 1] = s1; if (s1 > blk_max) blk_max = s1;
-                scores[j + 2] = s2; if (s2 > blk_max) blk_max = s2;
-                scores[j + 3] = s3; if (s3 > blk_max) blk_max = s3;
+                fold_f16x8_to_f32(acc[0] + 0, c00); fold_f16x8_to_f32(acc[0] + 8, c01);
+                fold_f16x8_to_f32(acc[1] + 0, c10); fold_f16x8_to_f32(acc[1] + 8, c11);
+                fold_f16x8_to_f32(acc[2] + 0, c20); fold_f16x8_to_f32(acc[2] + 8, c21);
+                fold_f16x8_to_f32(acc[3] + 0, c30); fold_f16x8_to_f32(acc[3] + 8, c31);
             }
-#endif
-            for (; j < cnt; ++j) {
-                const float* kj = k_h + static_cast<size_t>(jb + j) * kHeadDim;
-                float s = 0.0f;
-                for (int32_t d = 0; d < kHeadDim; ++d) s += qi[d] * kj[d];
-                scores[j] = s;
-                if (s > blk_max) blk_max = s;
-            }
-            float new_max = std::max(row_max, blk_max);
-            float corr = row_sum > 0.0f ? fast_expf(row_max - new_max) : 0.0f;
-            if (corr != 1.0f && row_sum > 0.0f) {
-                row_sum *= corr;
-#if defined(VIENEU_CODEC_NEON)
-                float32x4_t vc = vdupq_n_f32(corr);
-                a0 = vmulq_f32(a0, vc); a1 = vmulq_f32(a1, vc);
-                a2 = vmulq_f32(a2, vc); a3 = vmulq_f32(a3, vc);
-                a4 = vmulq_f32(a4, vc); a5 = vmulq_f32(a5, vc);
-                a6 = vmulq_f32(a6, vc); a7 = vmulq_f32(a7, vc);
-                a8 = vmulq_f32(a8, vc); a9 = vmulq_f32(a9, vc);
-                a10 = vmulq_f32(a10, vc); a11 = vmulq_f32(a11, vc);
-                a12 = vmulq_f32(a12, vc); a13 = vmulq_f32(a13, vc);
-                a14 = vmulq_f32(a14, vc); a15 = vmulq_f32(a15, vc);
-#else
-                for (int32_t d = 0; d < kHeadDim; ++d) acc[d] *= corr;
-#endif
-            }
-            row_max = new_max;
-            float blk_sum = 0.0f;
-            j = 0;
-#if defined(VIENEU_CODEC_NEON)
-            float32x4_t vnm = vdupq_n_f32(new_max);
-            for (; j + 4 <= cnt; j += 4) {
-                float32x4_t pv = fast_expq_f32(vsubq_f32(vld1q_f32(scores + j), vnm));
-                vst1q_f32(scores + j, pv);
-                blk_sum += vaddvq_f32(pv);
-            }
-#endif
-            for (; j < cnt; ++j) {
-                float p = fast_expf(scores[j] - new_max);
-                scores[j] = p;
-                blk_sum += p;
-            }
-            row_sum += blk_sum;
-#if defined(VIENEU_CODEC_NEON)
-            for (int32_t jj = 0; jj < cnt; ++jj) {
-                float32x4_t vp = vdupq_n_f32(scores[jj]);
-                const float* vj = v_h + static_cast<size_t>(jb + jj) * kHeadDim;
-                a0 = vfmaq_f32(a0, vld1q_f32(vj + 0), vp);
-                a1 = vfmaq_f32(a1, vld1q_f32(vj + 4), vp);
-                a2 = vfmaq_f32(a2, vld1q_f32(vj + 8), vp);
-                a3 = vfmaq_f32(a3, vld1q_f32(vj + 12), vp);
-                a4 = vfmaq_f32(a4, vld1q_f32(vj + 16), vp);
-                a5 = vfmaq_f32(a5, vld1q_f32(vj + 20), vp);
-                a6 = vfmaq_f32(a6, vld1q_f32(vj + 24), vp);
-                a7 = vfmaq_f32(a7, vld1q_f32(vj + 28), vp);
-                a8 = vfmaq_f32(a8, vld1q_f32(vj + 32), vp);
-                a9 = vfmaq_f32(a9, vld1q_f32(vj + 36), vp);
-                a10 = vfmaq_f32(a10, vld1q_f32(vj + 40), vp);
-                a11 = vfmaq_f32(a11, vld1q_f32(vj + 44), vp);
-                a12 = vfmaq_f32(a12, vld1q_f32(vj + 48), vp);
-                a13 = vfmaq_f32(a13, vld1q_f32(vj + 52), vp);
-                a14 = vfmaq_f32(a14, vld1q_f32(vj + 56), vp);
-                a15 = vfmaq_f32(a15, vld1q_f32(vj + 60), vp);
-            }
-#else
-            for (int32_t jj = 0; jj < cnt; ++jj) {
-                float p = scores[jj];
-                const float* vj = v_h + static_cast<size_t>(jb + jj) * kHeadDim;
-                for (int32_t d = 0; d < kHeadDim; ++d) acc[d] += p * vj[d];
-            }
-#endif
+            std::memcpy(y0 + n, acc[0], 16 * sizeof(float));
+            std::memcpy(y1 + n, acc[1], 16 * sizeof(float));
+            std::memcpy(y2 + n, acc[2], 16 * sizeof(float));
+            std::memcpy(y3 + n, acc[3], 16 * sizeof(float));
         }
-        float inv_sum = row_sum > 0.0f ? (1.0f / row_sum) : 0.0f;
-        float* dst = out_base + static_cast<size_t>(i) * kModelDim + head_idx * kHeadDim;
-#if defined(VIENEU_CODEC_NEON)
-        float32x4_t vinv = vdupq_n_f32(inv_sum);
-        vst1q_f32(dst + 0, vmulq_f32(a0, vinv)); vst1q_f32(dst + 4, vmulq_f32(a1, vinv));
-        vst1q_f32(dst + 8, vmulq_f32(a2, vinv)); vst1q_f32(dst + 12, vmulq_f32(a3, vinv));
-        vst1q_f32(dst + 16, vmulq_f32(a4, vinv)); vst1q_f32(dst + 20, vmulq_f32(a5, vinv));
-        vst1q_f32(dst + 24, vmulq_f32(a6, vinv)); vst1q_f32(dst + 28, vmulq_f32(a7, vinv));
-        vst1q_f32(dst + 32, vmulq_f32(a8, vinv)); vst1q_f32(dst + 36, vmulq_f32(a9, vinv));
-        vst1q_f32(dst + 40, vmulq_f32(a10, vinv)); vst1q_f32(dst + 44, vmulq_f32(a11, vinv));
-        vst1q_f32(dst + 48, vmulq_f32(a12, vinv)); vst1q_f32(dst + 52, vmulq_f32(a13, vinv));
-        vst1q_f32(dst + 56, vmulq_f32(a14, vinv)); vst1q_f32(dst + 60, vmulq_f32(a15, vinv));
-#else
-        for (int32_t d = 0; d < kHeadDim; ++d) dst[d] = acc[d] * inv_sum;
-#endif
+        for (; n + 8 <= n_dim; n += 8) {
+            const float16_t* wt0 = wp + static_cast<size_t>(n / 8) * tile_stride;
+            alignas(64) float acc[4][8];
+            std::memset(acc, 0, sizeof(acc));
+            for (int32_t kb = 0; kb < k_dim; kb += kChunkK) {
+                const int32_t ke = std::min(k_dim, kb + kChunkK);
+                float16x8_t c0 = vdupq_n_f16(0.0f), c1 = vdupq_n_f16(0.0f);
+                float16x8_t c2 = vdupq_n_f16(0.0f), c3 = vdupq_n_f16(0.0f);
+                for (int32_t k = kb; k < ke; k += 8) {
+                    float16x8_t vx0 = vld1q_f16(x0 + k);
+                    float16x8_t vx1 = vld1q_f16(x1 + k);
+                    float16x8_t vx2 = vld1q_f16(x2 + k);
+                    float16x8_t vx3 = vld1q_f16(x3 + k);
+                    const float16_t* p0 = wt0 + static_cast<size_t>(k) * 8;
+#define MERIDIAN_F16_STEP1(LANE) \
+                    do { \
+                        float16x8_t w0 = vld1q_f16(p0 + (LANE) * 8); \
+                        c0 = vfmaq_laneq_f16(c0, w0, vx0, LANE); \
+                        c1 = vfmaq_laneq_f16(c1, w0, vx1, LANE); \
+                        c2 = vfmaq_laneq_f16(c2, w0, vx2, LANE); \
+                        c3 = vfmaq_laneq_f16(c3, w0, vx3, LANE); \
+                    } while (0)
+                    MERIDIAN_F16_STEP1(0); MERIDIAN_F16_STEP1(1);
+                    MERIDIAN_F16_STEP1(2); MERIDIAN_F16_STEP1(3);
+                    MERIDIAN_F16_STEP1(4); MERIDIAN_F16_STEP1(5);
+                    MERIDIAN_F16_STEP1(6); MERIDIAN_F16_STEP1(7);
+#undef MERIDIAN_F16_STEP1
+                }
+                fold_f16x8_to_f32(acc[0], c0); fold_f16x8_to_f32(acc[1], c1);
+                fold_f16x8_to_f32(acc[2], c2); fold_f16x8_to_f32(acc[3], c3);
+            }
+            std::memcpy(y0 + n, acc[0], 8 * sizeof(float));
+            std::memcpy(y1 + n, acc[1], 8 * sizeof(float));
+            std::memcpy(y2 + n, acc[2], 8 * sizeof(float));
+            std::memcpy(y3 + n, acc[3], 8 * sizeof(float));
+        }
+    }
+
+    for (; r < rows; ++r) {
+        const float16_t* xr = xh + static_cast<size_t>(r) * k_dim;
+        float* yr = out + static_cast<size_t>(m0 + r) * n_dim;
+        for (int32_t n = 0; n + 8 <= n_dim; n += 8) {
+            const float16_t* wt0 = wp + static_cast<size_t>(n / 8) * tile_stride;
+            alignas(32) float acc[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+            for (int32_t kb = 0; kb < k_dim; kb += kChunkK) {
+                const int32_t ke = std::min(k_dim, kb + kChunkK);
+                float16x8_t c0 = vdupq_n_f16(0.0f);
+                for (int32_t k = kb; k < ke; k += 8) {
+                    float16x8_t vx = vld1q_f16(xr + k);
+                    const float16_t* p0 = wt0 + static_cast<size_t>(k) * 8;
+                    c0 = vfmaq_laneq_f16(c0, vld1q_f16(p0 + 0), vx, 0);
+                    c0 = vfmaq_laneq_f16(c0, vld1q_f16(p0 + 8), vx, 1);
+                    c0 = vfmaq_laneq_f16(c0, vld1q_f16(p0 + 16), vx, 2);
+                    c0 = vfmaq_laneq_f16(c0, vld1q_f16(p0 + 24), vx, 3);
+                    c0 = vfmaq_laneq_f16(c0, vld1q_f16(p0 + 32), vx, 4);
+                    c0 = vfmaq_laneq_f16(c0, vld1q_f16(p0 + 40), vx, 5);
+                    c0 = vfmaq_laneq_f16(c0, vld1q_f16(p0 + 48), vx, 6);
+                    c0 = vfmaq_laneq_f16(c0, vld1q_f16(p0 + 56), vx, 7);
+                }
+                fold_f16x8_to_f32(acc, c0);
+            }
+            std::memcpy(yr + n, acc, 8 * sizeof(float));
+        }
     }
 }
+#endif
 
 inline uint16_t fp32_to_fp16_scalar(float f) {
     uint32_t x;
@@ -1113,6 +1081,7 @@ inline uint16_t fp32_to_fp16_scalar(float f) {
     return static_cast<uint16_t>(sign | exp | mant);
 }
 
+#if !defined(__aarch64__)
 inline float fp16_to_fp32_scalar(uint16_t h) {
     uint32_t sign = static_cast<uint32_t>(h & 0x8000u) << 16;
     uint32_t exp = (h >> 10) & 0x1Fu;
@@ -1139,6 +1108,7 @@ inline float fp16_to_fp32_scalar(uint16_t h) {
     std::memcpy(&f, &out, sizeof(f));
     return f;
 }
+#endif
 
 inline void store_fp32_to_fp16_row(uint16_t* dst, const float* src, int32_t count) {
     int32_t d = 0;
@@ -1335,10 +1305,221 @@ void flash_attn_head_fp16(
     }
 }
 
+#if defined(__aarch64__)
+__attribute__((target("fp16")))
+inline float hsum_f16(float16x8_t v) {
+    float32x4_t s = vaddq_f32(vcvt_f32_f16(vget_low_f16(v)), vcvt_f32_f16(vget_high_f16(v)));
+    return vaddvq_f32(s);
+}
+
+__attribute__((target("fp16")))
+inline void add_h16_to_f32(float* dst, float16x8_t v) {
+    vst1q_f32(dst + 0, vaddq_f32(vld1q_f32(dst + 0), vcvt_f32_f16(vget_low_f16(v))));
+    vst1q_f32(dst + 4, vaddq_f32(vld1q_f32(dst + 4), vcvt_f32_f16(vget_high_f16(v))));
+}
+
+__attribute__((target("fp16")))
+void flash_attn_head_fp16_asimdhp(
+    const float* q_h,
+    const uint16_t* k_h,
+    const uint16_t* v_h,
+    float* out_base,
+    int32_t head_idx,
+    int32_t seq_len,
+    int32_t local_window,
+    int32_t cache_offset) {
+    constexpr int32_t kBlockK = 64;
+    alignas(64) float16_t q_tile[4][kHeadDim];
+    alignas(64) float scores[4][kBlockK];
+    alignas(64) float16_t p_h16[4][kBlockK];
+    alignas(64) float row_acc[4][kHeadDim];
+
+    int32_t i = 0;
+    for (; i + 4 <= seq_len; i += 4) {
+        for (int32_t q = 0; q < 4; ++q) {
+            const float* qi = q_h + static_cast<size_t>(i + q) * kHeadDim;
+            for (int32_t d = 0; d < kHeadDim; d += 8) {
+                float16x4_t lo = vcvt_f16_f32(vld1q_f32(qi + d));
+                float16x4_t hi = vcvt_f16_f32(vld1q_f32(qi + d + 4));
+                vst1q_f16(q_tile[q] + d, vcombine_f16(lo, hi));
+            }
+        }
+        const int32_t pos0 = cache_offset + i;
+        const int32_t pos3 = pos0 + 3;
+        const int32_t j_start_all = std::max(0, pos0 - local_window);
+        const int32_t j_end_all = pos3 + 1;
+
+        float row_max[4] = {-1e30f, -1e30f, -1e30f, -1e30f};
+        float row_sum[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+        std::memset(row_acc, 0, sizeof(row_acc));
+
+        for (int32_t jb = j_start_all; jb < j_end_all; jb += kBlockK) {
+            const int32_t je = std::min(j_end_all, jb + kBlockK);
+            const int32_t cnt = je - jb;
+            float blk_max[4] = {-1e30f, -1e30f, -1e30f, -1e30f};
+
+            int32_t j = 0;
+            for (; j + 2 <= cnt; j += 2) {
+                const float16_t* k0 = reinterpret_cast<const float16_t*>(k_h + static_cast<size_t>(jb + j + 0) * kHeadDim);
+                const float16_t* k1 = reinterpret_cast<const float16_t*>(k_h + static_cast<size_t>(jb + j + 1) * kHeadDim);
+                float16x8_t d00 = vdupq_n_f16(0.0f), d01 = vdupq_n_f16(0.0f);
+                float16x8_t d10 = vdupq_n_f16(0.0f), d11 = vdupq_n_f16(0.0f);
+                float16x8_t d20 = vdupq_n_f16(0.0f), d21 = vdupq_n_f16(0.0f);
+                float16x8_t d30 = vdupq_n_f16(0.0f), d31 = vdupq_n_f16(0.0f);
+                for (int32_t d = 0; d < kHeadDim; d += 8) {
+                    float16x8_t kv0 = vld1q_f16(k0 + d);
+                    float16x8_t kv1 = vld1q_f16(k1 + d);
+                    float16x8_t qv0 = vld1q_f16(q_tile[0] + d);
+                    d00 = vfmaq_f16(d00, qv0, kv0);
+                    d01 = vfmaq_f16(d01, qv0, kv1);
+                    float16x8_t qv1 = vld1q_f16(q_tile[1] + d);
+                    d10 = vfmaq_f16(d10, qv1, kv0);
+                    d11 = vfmaq_f16(d11, qv1, kv1);
+                    float16x8_t qv2 = vld1q_f16(q_tile[2] + d);
+                    d20 = vfmaq_f16(d20, qv2, kv0);
+                    d21 = vfmaq_f16(d21, qv2, kv1);
+                    float16x8_t qv3 = vld1q_f16(q_tile[3] + d);
+                    d30 = vfmaq_f16(d30, qv3, kv0);
+                    d31 = vfmaq_f16(d31, qv3, kv1);
+                }
+                scores[0][j + 0] = hsum_f16(d00); scores[0][j + 1] = hsum_f16(d01);
+                scores[1][j + 0] = hsum_f16(d10); scores[1][j + 1] = hsum_f16(d11);
+                scores[2][j + 0] = hsum_f16(d20); scores[2][j + 1] = hsum_f16(d21);
+                scores[3][j + 0] = hsum_f16(d30); scores[3][j + 1] = hsum_f16(d31);
+            }
+            for (; j < cnt; ++j) {
+                const float16_t* k0 = reinterpret_cast<const float16_t*>(k_h + static_cast<size_t>(jb + j) * kHeadDim);
+                float16x8_t d0 = vdupq_n_f16(0.0f), d1 = vdupq_n_f16(0.0f);
+                float16x8_t d2 = vdupq_n_f16(0.0f), d3 = vdupq_n_f16(0.0f);
+                for (int32_t d = 0; d < kHeadDim; d += 8) {
+                    float16x8_t kv0 = vld1q_f16(k0 + d);
+                    d0 = vfmaq_f16(d0, vld1q_f16(q_tile[0] + d), kv0);
+                    d1 = vfmaq_f16(d1, vld1q_f16(q_tile[1] + d), kv0);
+                    d2 = vfmaq_f16(d2, vld1q_f16(q_tile[2] + d), kv0);
+                    d3 = vfmaq_f16(d3, vld1q_f16(q_tile[3] + d), kv0);
+                }
+                scores[0][j] = hsum_f16(d0);
+                scores[1][j] = hsum_f16(d1);
+                scores[2][j] = hsum_f16(d2);
+                scores[3][j] = hsum_f16(d3);
+            }
+
+            const bool edge_blk = (jb < pos3 - local_window) || (je > pos0 + 1);
+            for (int32_t q = 0; q < 4; ++q) {
+                const int32_t pq = pos0 + q;
+                const int32_t qs = std::max(0, pq - local_window);
+                const int32_t qe = pq + 1;
+                if (edge_blk) {
+                    for (int32_t jj = 0; jj < cnt; ++jj) {
+                        int32_t kp = jb + jj;
+                        if (kp < qs || kp >= qe) {
+                            scores[q][jj] = -1e30f;
+                        } else if (scores[q][jj] > blk_max[q]) {
+                            blk_max[q] = scores[q][jj];
+                        }
+                    }
+                } else {
+                    float m = -1e30f;
+                    for (int32_t jj = 0; jj < cnt; ++jj) {
+                        if (scores[q][jj] > m) m = scores[q][jj];
+                    }
+                    blk_max[q] = m;
+                }
+                if (blk_max[q] <= -1e29f) {
+                    std::memset(p_h16[q], 0, static_cast<size_t>(cnt) * sizeof(float16_t));
+                    continue;
+                }
+                float new_max = std::max(row_max[q], blk_max[q]);
+                float corr = row_sum[q] > 0.0f ? fast_expf(row_max[q] - new_max) : 0.0f;
+                if (corr != 1.0f && row_sum[q] > 0.0f) {
+                    row_sum[q] *= corr;
+                    float32x4_t vc = vdupq_n_f32(corr);
+                    for (int32_t d = 0; d < kHeadDim; d += 4) {
+                        vst1q_f32(row_acc[q] + d, vmulq_f32(vld1q_f32(row_acc[q] + d), vc));
+                    }
+                }
+                row_max[q] = new_max;
+                float blk_sum = 0.0f;
+                float32x4_t vnm = vdupq_n_f32(new_max);
+                int32_t jj = 0;
+                for (; jj + 8 <= cnt; jj += 8) {
+                    float32x4_t p0 = fast_expq_f32(vsubq_f32(vld1q_f32(scores[q] + jj), vnm));
+                    float32x4_t p1 = fast_expq_f32(vsubq_f32(vld1q_f32(scores[q] + jj + 4), vnm));
+                    blk_sum += vaddvq_f32(vaddq_f32(p0, p1));
+                    vst1q_f16(p_h16[q] + jj, vcombine_f16(vcvt_f16_f32(p0), vcvt_f16_f32(p1)));
+                }
+                for (; jj < cnt; ++jj) {
+                    float p = scores[q][jj] <= -1e29f ? 0.0f : fast_expf(scores[q][jj] - new_max);
+                    blk_sum += p;
+                    p_h16[q][jj] = static_cast<float16_t>(p);
+                }
+                row_sum[q] += blk_sum;
+            }
+
+            for (int32_t d_off = 0; d_off < kHeadDim; d_off += 32) {
+                float16x8_t a00 = vdupq_n_f16(0.0f), a01 = vdupq_n_f16(0.0f), a02 = vdupq_n_f16(0.0f), a03 = vdupq_n_f16(0.0f);
+                float16x8_t a10 = vdupq_n_f16(0.0f), a11 = vdupq_n_f16(0.0f), a12 = vdupq_n_f16(0.0f), a13 = vdupq_n_f16(0.0f);
+                float16x8_t a20 = vdupq_n_f16(0.0f), a21 = vdupq_n_f16(0.0f), a22 = vdupq_n_f16(0.0f), a23 = vdupq_n_f16(0.0f);
+                float16x8_t a30 = vdupq_n_f16(0.0f), a31 = vdupq_n_f16(0.0f), a32 = vdupq_n_f16(0.0f), a33 = vdupq_n_f16(0.0f);
+                for (int32_t jj = 0; jj < cnt; ++jj) {
+                    const float16_t* vj = reinterpret_cast<const float16_t*>(v_h + static_cast<size_t>(jb + jj) * kHeadDim + d_off);
+                    float16x8_t v0 = vld1q_f16(vj + 0);
+                    float16x8_t v1 = vld1q_f16(vj + 8);
+                    float16x8_t v2 = vld1q_f16(vj + 16);
+                    float16x8_t v3 = vld1q_f16(vj + 24);
+                    float16x8_t p0 = vdupq_n_f16(p_h16[0][jj]);
+                    a00 = vfmaq_f16(a00, v0, p0); a01 = vfmaq_f16(a01, v1, p0);
+                    a02 = vfmaq_f16(a02, v2, p0); a03 = vfmaq_f16(a03, v3, p0);
+                    float16x8_t p1 = vdupq_n_f16(p_h16[1][jj]);
+                    a10 = vfmaq_f16(a10, v0, p1); a11 = vfmaq_f16(a11, v1, p1);
+                    a12 = vfmaq_f16(a12, v2, p1); a13 = vfmaq_f16(a13, v3, p1);
+                    float16x8_t p2 = vdupq_n_f16(p_h16[2][jj]);
+                    a20 = vfmaq_f16(a20, v0, p2); a21 = vfmaq_f16(a21, v1, p2);
+                    a22 = vfmaq_f16(a22, v2, p2); a23 = vfmaq_f16(a23, v3, p2);
+                    float16x8_t p3 = vdupq_n_f16(p_h16[3][jj]);
+                    a30 = vfmaq_f16(a30, v0, p3); a31 = vfmaq_f16(a31, v1, p3);
+                    a32 = vfmaq_f16(a32, v2, p3); a33 = vfmaq_f16(a33, v3, p3);
+                }
+                add_h16_to_f32(row_acc[0] + d_off + 0, a00); add_h16_to_f32(row_acc[0] + d_off + 8, a01);
+                add_h16_to_f32(row_acc[0] + d_off + 16, a02); add_h16_to_f32(row_acc[0] + d_off + 24, a03);
+                add_h16_to_f32(row_acc[1] + d_off + 0, a10); add_h16_to_f32(row_acc[1] + d_off + 8, a11);
+                add_h16_to_f32(row_acc[1] + d_off + 16, a12); add_h16_to_f32(row_acc[1] + d_off + 24, a13);
+                add_h16_to_f32(row_acc[2] + d_off + 0, a20); add_h16_to_f32(row_acc[2] + d_off + 8, a21);
+                add_h16_to_f32(row_acc[2] + d_off + 16, a22); add_h16_to_f32(row_acc[2] + d_off + 24, a23);
+                add_h16_to_f32(row_acc[3] + d_off + 0, a30); add_h16_to_f32(row_acc[3] + d_off + 8, a31);
+                add_h16_to_f32(row_acc[3] + d_off + 16, a32); add_h16_to_f32(row_acc[3] + d_off + 24, a33);
+            }
+        }
+
+        for (int32_t q = 0; q < 4; ++q) {
+            float inv_sum = row_sum[q] > 0.0f ? (1.0f / row_sum[q]) : 0.0f;
+            float32x4_t vinv = vdupq_n_f32(inv_sum);
+            float* dst = out_base + static_cast<size_t>(i + q) * kModelDim + head_idx * kHeadDim;
+            for (int32_t d = 0; d < kHeadDim; d += 4) {
+                vst1q_f32(dst + d, vmulq_f32(vld1q_f32(row_acc[q] + d), vinv));
+            }
+        }
+    }
+
+    if (i < seq_len) {
+        flash_attn_head_fp16(
+            q_h + static_cast<size_t>(i) * kHeadDim,
+            k_h,
+            v_h,
+            out_base + static_cast<size_t>(i) * kModelDim,
+            head_idx,
+            seq_len - i,
+            local_window,
+            cache_offset + i);
+    }
+}
+#endif
+
 }
 
 void NativeCodecEngine::free_linear(LinearWeight& lw) {
     std::free(lw.fp32); lw.fp32 = nullptr;
+    std::free(lw.fp16); lw.fp16 = nullptr;
     std::free(lw.i8); lw.i8 = nullptr;
     std::free(lw.scales); lw.scales = nullptr;
 }
@@ -1356,8 +1537,32 @@ NativeCodecEngine::~NativeCodecEngine() {
     }
 }
 
+void NativeCodecEngine::ensure_rope_capacity(int32_t max_pos) {
+    if (max_pos <= rope_cap_) return;
+    int32_t new_cap = std::max(max_pos, rope_cap_ > 0 ? rope_cap_ * 2 : 8192);
+    constexpr int32_t kHalf = kHeadDim / 2;
+    rope_cos_lut_.resize(static_cast<size_t>(new_cap) * kHalf);
+    rope_sin_lut_.resize(static_cast<size_t>(new_cap) * kHalf);
+    float inv_freq[kHalf];
+    const float kLogBase = -std::log(10000.0f) * 2.0f / static_cast<float>(kHeadDim);
+    for (int32_t k = 0; k < kHalf; ++k) {
+        inv_freq[k] = std::exp(static_cast<float>(k) * kLogBase);
+    }
+    for (int32_t pos = rope_cap_; pos < new_cap; ++pos) {
+        float* cp = rope_cos_lut_.data() + static_cast<size_t>(pos) * kHalf;
+        float* sp = rope_sin_lut_.data() + static_cast<size_t>(pos) * kHalf;
+        float fp = static_cast<float>(pos);
+        for (int32_t k = 0; k < kHalf; ++k) {
+            float ang = fp * inv_freq[k];
+            cp[k] = std::cos(ang);
+            sp[k] = std::sin(ang);
+        }
+    }
+    rope_cap_ = new_cap;
+}
+
 NativeCodecEngine::NativeCodecEngine(const std::string& onnx_path)
-    : has_sdot_(detect_sdot()), has_i8mm_(detect_i8mm()) {
+    : has_sdot_(detect_sdot()), has_i8mm_(detect_i8mm()), has_fphp_(detect_fphp()) {
     std::ifstream ifs(onnx_path, std::ios::binary | std::ios::ate);
     if (!ifs.is_open()) {
         error_ = "open failed";
@@ -1395,7 +1600,7 @@ NativeCodecEngine::NativeCodecEngine(const std::string& onnx_path)
         return true;
     };
 
-    auto load_linear = [&](const std::string& node_substr, LinearWeight& lw, bool fuse_stereo_mono) -> bool {
+    auto load_linear = [&](const std::string& node_substr, LinearWeight& lw, bool fuse_stereo_mono, bool allow_fp16_pack) -> bool {
         const ParsedNode* found = nullptr;
         for (const auto& kv : nodes) {
             if ((kv.second.op_type == "MatMul" || kv.second.op_type == "MatMulInteger") &&
@@ -1471,10 +1676,28 @@ NativeCodecEngine::NativeCodecEngine(const std::string& onnx_path)
         lw.in_dim = k_dim;
         lw.out_dim = n_dim;
         lw.quantized = is_quant;
+        lw.packed_fp16 = false;
         if (!is_quant) {
-            lw.fp32 = static_cast<float*>(alloc64(w_nk.size() * sizeof(float)));
-            if (!lw.fp32) { error_ = "oom"; return false; }
-            std::memcpy(lw.fp32, w_nk.data(), w_nk.size() * sizeof(float));
+            if (allow_fp16_pack && has_fphp_ && (n_dim % 8 == 0) && (k_dim % 8 == 0)) {
+                lw.packed_fp16 = true;
+                lw.fp16 = static_cast<uint16_t*>(alloc64(static_cast<size_t>(n_dim) * k_dim * sizeof(uint16_t)));
+                if (!lw.fp16) { error_ = "oom"; return false; }
+                const int32_t n_tiles = n_dim / 8;
+                const size_t tile_stride = static_cast<size_t>(k_dim) * 8;
+                for (int32_t nt = 0; nt < n_tiles; ++nt) {
+                    uint16_t* dst = lw.fp16 + static_cast<size_t>(nt) * tile_stride;
+                    for (int32_t k = 0; k < k_dim; ++k) {
+                        for (int32_t lane = 0; lane < 8; ++lane) {
+                            dst[static_cast<size_t>(k) * 8 + lane] =
+                                fp32_to_fp16_scalar(w_nk[static_cast<size_t>(nt * 8 + lane) * k_dim + k]);
+                        }
+                    }
+                }
+            } else {
+                lw.fp32 = static_cast<float*>(alloc64(w_nk.size() * sizeof(float)));
+                if (!lw.fp32) { error_ = "oom"; return false; }
+                std::memcpy(lw.fp32, w_nk.data(), w_nk.size() * sizeof(float));
+            }
         } else {
             lw.scales = static_cast<float*>(alloc64(static_cast<size_t>(n_dim) * sizeof(float)));
             if (!lw.scales) { error_ = "oom"; return false; }
@@ -1521,21 +1744,40 @@ NativeCodecEngine::NativeCodecEngine(const std::string& onnx_path)
         return true;
     };
 
-    quantizers_.resize(kNumQuantizers);
-    rvq_bias_sum_.assign(kRvqHidden, 0.0f);
-    for (int32_t q = 0; q < kNumQuantizers; ++q) {
+    quantizers_.clear();
+    std::vector<float> running_bias(kRvqHidden, 0.0f);
+    rvq_bias_sum_.clear();
+    for (int32_t q = 0; q < kMaxQuantizers; ++q) {
         std::string cb_name = "model.quantizer.quantizers." + std::to_string(q) + ".codebook.weight";
-        if (!get_fp32(cb_name, quantizers_[q].codebook, static_cast<size_t>(kCodebookSize) * kCodeDim)) return;
+        if (tensors.find(cb_name) == tensors.end()) {
+            break;
+        }
+        QuantizerWeights qw;
+        if (!get_fp32(cb_name, qw.codebook, static_cast<size_t>(kCodebookSize) * kCodeDim)) return;
         std::string conv_name = (q == 0) ? "/out_proj/Conv" : ("/out_proj_" + std::to_string(q) + "/Conv");
         auto nit = nodes.find(conv_name);
         if (nit == nodes.end() || nit->second.inputs.size() < 3) {
             error_ = "missing conv: " + conv_name;
             return;
         }
-        if (!get_fp32(nit->second.inputs[1], quantizers_[q].out_proj, static_cast<size_t>(kRvqHidden) * kCodeDim)) return;
+        std::vector<float> out_proj_raw;
+        if (!get_fp32(nit->second.inputs[1], out_proj_raw, static_cast<size_t>(kRvqHidden) * kCodeDim)) return;
+        qw.out_proj_t.resize(static_cast<size_t>(kCodeDim) * kRvqHidden);
+        for (int32_t o = 0; o < kRvqHidden; ++o) {
+            for (int32_t c = 0; c < kCodeDim; ++c) {
+                qw.out_proj_t[static_cast<size_t>(c) * kRvqHidden + o] =
+                    out_proj_raw[static_cast<size_t>(o) * kCodeDim + c];
+            }
+        }
         std::vector<float> bias;
         if (!get_fp32(nit->second.inputs[2], bias, kRvqHidden)) return;
-        for (int32_t i = 0; i < kRvqHidden; ++i) rvq_bias_sum_[i] += bias[i];
+        for (int32_t i = 0; i < kRvqHidden; ++i) running_bias[i] += bias[i];
+        rvq_bias_sum_.insert(rvq_bias_sum_.end(), running_bias.begin(), running_bias.end());
+        quantizers_.push_back(std::move(qw));
+    }
+    if (quantizers_.empty()) {
+        error_ = "no quantizers found";
+        return;
     }
 
     auto out_conv_it = nodes.find("/output_proj/Conv");
@@ -1565,8 +1807,8 @@ NativeCodecEngine::NativeCodecEngine(const std::string& onnx_path)
         st.up_factor = specs[s].up_factor;
         st.local_window = specs[s].local_window;
         std::string sname = specs[s].name;
-        if (!load_linear("/" + sname + "/input_proj/", st.input_proj, false)) return;
-        if (!load_linear("/" + sname + "/output_proj/", st.output_proj, specs[s].fuse_mono)) return;
+        if (!load_linear("/" + sname + "/input_proj/", st.input_proj, false, false)) return;
+        if (!load_linear("/" + sname + "/output_proj/", st.output_proj, specs[s].fuse_mono, false)) return;
         st.layers.resize(specs[s].num_layers);
         for (int32_t l = 0; l < specs[s].num_layers; ++l) {
             auto& ly = st.layers[l];
@@ -1578,13 +1820,14 @@ NativeCodecEngine::NativeCodecEngine(const std::string& onnx_path)
             if (!get_fp32(tp + ".norm2.bias", ly.norm2_b, kModelDim)) return;
             if (!get_fp32(tp + ".layer_scale_1.scale", ly.scale1, kModelDim)) return;
             if (!get_fp32(tp + ".layer_scale_2.scale", ly.scale2, kModelDim)) return;
-            if (!load_linear(np + "/self_attn/in_proj/", ly.in_proj, false)) return;
-            if (!load_linear(np + "/self_attn/out_proj/", ly.out_proj, false)) return;
-            if (!load_linear(np + "/ffn/ffn.0/", ly.ffn0, false)) return;
-            if (!load_linear(np + "/ffn/ffn.2/", ly.ffn2, false)) return;
+            if (!load_linear(np + "/self_attn/in_proj/", ly.in_proj, false, true)) return;
+            if (!load_linear(np + "/self_attn/out_proj/", ly.out_proj, false, true)) return;
+            if (!load_linear(np + "/ffn/ffn.0/", ly.ffn0, false, true)) return;
+            if (!load_linear(np + "/ffn/ffn.2/", ly.ffn2, false, true)) return;
         }
     }
 
+    ensure_rope_capacity(8192);
     valid_ = true;
 }
 
@@ -1594,147 +1837,8 @@ bool NativeCodecEngine::decode(
     int32_t codebooks,
     float* out_mono,
     int32_t out_capacity) {
-    if (!valid_ || !codes || !out_mono || num_frames <= 0 || codebooks < kNumQuantizers) {
-        return false;
-    }
-    const int32_t total_samples = num_frames * 3840;
-    if (out_capacity < total_samples) {
-        return false;
-    }
-
-    auto run_linear = [&](const float* in, const LinearWeight& lw, float* out, int32_t m_rows) {
-        if (!lw.quantized) {
-            if (m_rows < 32) {
-                gemm_fp32_slice(in, lw.fp32, out, 0, m_rows, lw.out_dim, lw.in_dim);
-                return;
-            }
-            MeridianThreadPool::shared().parallel_for_chunks(m_rows, 4, [&](int m0, int m1) {
-                gemm_fp32_slice(in, lw.fp32, out, m0, m1, lw.out_dim, lw.in_dim);
-            });
-            return;
-        }
-        buf_qi8_.resize(static_cast<size_t>(m_rows) * lw.in_dim);
-        buf_qscale_.resize(static_cast<size_t>(m_rows));
-        MeridianThreadPool::shared().parallel_for_chunks(m_rows, 4, [&](int m0, int m1) {
-            quantize_rows_sym_i8(in, buf_qi8_.data(), buf_qscale_.data(), m0, m1, lw.in_dim);
-#if defined(__aarch64__)
-            if (lw.packed_i8mm) {
-                gemm_i8_i8mm_slice(buf_qi8_.data(), buf_qscale_.data(), lw.i8, lw.scales, out, m0, m1, lw.out_dim, lw.in_dim);
-            } else if (has_sdot_) {
-                gemm_i8_sdot_slice(buf_qi8_.data(), buf_qscale_.data(), lw.i8, lw.scales, out, m0, m1, lw.out_dim, lw.in_dim);
-            } else {
-                gemm_i8_scalar_slice(buf_qi8_.data(), buf_qscale_.data(), lw.i8, lw.scales, out, m0, m1, lw.out_dim, lw.in_dim);
-            }
-#else
-            gemm_i8_scalar_slice(buf_qi8_.data(), buf_qscale_.data(), lw.i8, lw.scales, out, m0, m1, lw.out_dim, lw.in_dim);
-#endif
-        });
-    };
-
-    buf_a_.resize(static_cast<size_t>(num_frames) * kRvqHidden);
-    for (int32_t t = 0; t < num_frames; ++t) {
-        float* dst = buf_a_.data() + static_cast<size_t>(t) * kRvqHidden;
-        std::memcpy(dst, rvq_bias_sum_.data(), kRvqHidden * sizeof(float));
-        for (int32_t q = 0; q < kNumQuantizers; ++q) {
-            int32_t code = codes[static_cast<size_t>(t) * codebooks + q];
-            if (code < 0) code = 0;
-            if (code >= kCodebookSize) code = kCodebookSize - 1;
-            const float* emb = quantizers_[q].codebook.data() + static_cast<size_t>(code) * kCodeDim;
-            const float* w = quantizers_[q].out_proj.data();
-            for (int32_t o = 0; o < kRvqHidden; ++o) {
-                const float* wo = w + static_cast<size_t>(o) * kCodeDim;
-                float s = emb[0] * wo[0] + emb[1] * wo[1] + emb[2] * wo[2] + emb[3] * wo[3]
-                        + emb[4] * wo[4] + emb[5] * wo[5] + emb[6] * wo[6] + emb[7] * wo[7];
-                dst[o] += s;
-            }
-        }
-    }
-
-    buf_b_.resize(static_cast<size_t>(num_frames) * kRvqOut);
-    gemm_fp32_slice(buf_a_.data(), rvq_out_w_.data(), buf_b_.data(), 0, num_frames, kRvqOut, kRvqHidden);
-    for (int32_t t = 0; t < num_frames; ++t) {
-        float* dst = buf_b_.data() + static_cast<size_t>(t) * kRvqOut;
-        for (int32_t c = 0; c < kRvqOut; ++c) dst[c] += rvq_out_b_[c];
-    }
-
-    int32_t cur_t = num_frames;
-    int32_t cur_c = kRvqOut;
-
-    for (int32_t s = 0; s < 4; ++s) {
-        const auto& st = stages_[s];
-        int32_t next_t = cur_t * st.up_factor;
-        int32_t next_c = cur_c / st.up_factor;
-        buf_a_.resize(static_cast<size_t>(next_t) * next_c);
-        unfold_tc(buf_b_.data(), buf_a_.data(), cur_t, cur_c, st.up_factor);
-        cur_t = next_t;
-
-        buf_b_.resize(static_cast<size_t>(cur_t) * kModelDim);
-        run_linear(buf_a_.data(), st.input_proj, buf_b_.data(), cur_t);
-
-        build_rope_tables(cur_t, buf_rope_cos_, buf_rope_sin_);
-        buf_norm_.resize(static_cast<size_t>(cur_t) * kModelDim);
-        buf_qkv_.resize(static_cast<size_t>(cur_t) * (3 * kModelDim));
-        buf_q_.resize(static_cast<size_t>(kNumHeads) * cur_t * kHeadDim);
-        buf_k_.resize(static_cast<size_t>(kNumHeads) * cur_t * kHeadDim);
-        buf_v_.resize(static_cast<size_t>(kNumHeads) * cur_t * kHeadDim);
-        buf_attn_.resize(static_cast<size_t>(cur_t) * kModelDim);
-        buf_ffn_.resize(static_cast<size_t>(cur_t) * kFfnDim);
-
-        for (const auto& ly : st.layers) {
-            layer_norm_rows(buf_b_.data(), ly.norm1_w.data(), ly.norm1_b.data(), buf_norm_.data(), cur_t, kModelDim);
-            run_linear(buf_norm_.data(), ly.in_proj, buf_qkv_.data(), cur_t);
-
-            constexpr int32_t kHalf = kHeadDim / 2;
-            auto prep_qkv = [&](int32_t h) {
-                float* qh = buf_q_.data() + static_cast<size_t>(h) * cur_t * kHeadDim;
-                float* kh = buf_k_.data() + static_cast<size_t>(h) * cur_t * kHeadDim;
-                float* vh = buf_v_.data() + static_cast<size_t>(h) * cur_t * kHeadDim;
-                for (int32_t i = 0; i < cur_t; ++i) {
-                    const float* src = buf_qkv_.data() + static_cast<size_t>(i) * (3 * kModelDim);
-                    const float* qs = src + h * kHeadDim;
-                    const float* ks = src + kModelDim + h * kHeadDim;
-                    const float* vs = src + 2 * kModelDim + h * kHeadDim;
-                    const float* cp = buf_rope_cos_.data() + static_cast<size_t>(i) * kHalf;
-                    const float* sp = buf_rope_sin_.data() + static_cast<size_t>(i) * kHalf;
-                    float* qd = qh + static_cast<size_t>(i) * kHeadDim;
-                    float* kd = kh + static_cast<size_t>(i) * kHeadDim;
-                    float* vd = vh + static_cast<size_t>(i) * kHeadDim;
-                    for (int32_t k = 0; k < kHalf; ++k) {
-                        float c = cp[k];
-                        float sv = sp[k];
-                        float q0 = qs[2 * k], q1 = qs[2 * k + 1];
-                        qd[2 * k] = (q0 * c - q1 * sv) * kAttnScale;
-                        qd[2 * k + 1] = (q0 * sv + q1 * c) * kAttnScale;
-                        float k0 = ks[2 * k], k1 = ks[2 * k + 1];
-                        kd[2 * k] = k0 * c - k1 * sv;
-                        kd[2 * k + 1] = k0 * sv + k1 * c;
-                    }
-                    std::memcpy(vd, vs, kHeadDim * sizeof(float));
-                }
-                flash_attn_head(qh, kh, vh, buf_attn_.data(), h, cur_t, st.local_window);
-            };
-            MeridianThreadPool::shared().parallel_for_chunks(kNumHeads, 1, [&](int h0, int h1) {
-                for (int h = h0; h < h1; ++h) prep_qkv(h);
-            });
-
-            run_linear(buf_attn_.data(), ly.out_proj, buf_norm_.data(), cur_t);
-            residual_scale_add(buf_b_.data(), buf_norm_.data(), ly.scale1.data(), cur_t, kModelDim);
-
-            layer_norm_rows(buf_b_.data(), ly.norm2_w.data(), ly.norm2_b.data(), buf_norm_.data(), cur_t, kModelDim);
-            run_linear(buf_norm_.data(), ly.ffn0, buf_ffn_.data(), cur_t);
-            gelu_inplace(buf_ffn_.data(), cur_t * kFfnDim);
-            run_linear(buf_ffn_.data(), ly.ffn2, buf_norm_.data(), cur_t);
-            residual_scale_add(buf_b_.data(), buf_norm_.data(), ly.scale2.data(), cur_t, kModelDim);
-        }
-
-        cur_c = st.output_proj.out_dim;
-        buf_a_.resize(static_cast<size_t>(cur_t) * cur_c);
-        run_linear(buf_b_.data(), st.output_proj, buf_a_.data(), cur_t);
-        buf_b_.swap(buf_a_);
-    }
-
-    std::memcpy(out_mono, buf_b_.data(), static_cast<size_t>(total_samples) * sizeof(float));
-    return true;
+    reset_stream();
+    return decode_stream(codes, num_frames, codebooks, out_mono, out_capacity);
 }
 
 void NativeCodecEngine::reset_stream() {
@@ -1750,58 +1854,44 @@ bool NativeCodecEngine::decode_stream(
     int32_t codebooks,
     float* out_mono,
     int32_t out_capacity) {
-    if (!valid_ || !codes || !out_mono || num_frames <= 0 || codebooks < kNumQuantizers) {
+    const int32_t max_q = static_cast<int32_t>(quantizers_.size());
+    if (!valid_ || !codes || !out_mono || num_frames <= 0 || codebooks < 1 || max_q < 1) {
         return false;
     }
+    const int32_t active_q = std::min(codebooks, max_q);
     const int32_t total_samples = num_frames * 3840;
     if (out_capacity < total_samples) {
         return false;
     }
 
-    auto run_linear = [&](const float* in, const LinearWeight& lw, float* out, int32_t m_rows) {
-        if (!lw.quantized) {
-            if (m_rows < 32) {
-                gemm_fp32_slice(in, lw.fp32, out, 0, m_rows, lw.out_dim, lw.in_dim);
-                return;
-            }
-            MeridianThreadPool::shared().parallel_for_chunks(m_rows, 4, [&](int m0, int m1) {
-                gemm_fp32_slice(in, lw.fp32, out, m0, m1, lw.out_dim, lw.in_dim);
-            });
-            return;
-        }
-        buf_qi8_.resize(static_cast<size_t>(m_rows) * lw.in_dim);
-        buf_qscale_.resize(static_cast<size_t>(m_rows));
-        MeridianThreadPool::shared().parallel_for_chunks(m_rows, 4, [&](int m0, int m1) {
-            quantize_rows_sym_i8(in, buf_qi8_.data(), buf_qscale_.data(), m0, m1, lw.in_dim);
-#if defined(__aarch64__)
-            if (lw.packed_i8mm) {
-                gemm_i8_i8mm_slice(buf_qi8_.data(), buf_qscale_.data(), lw.i8, lw.scales, out, m0, m1, lw.out_dim, lw.in_dim);
-            } else if (has_sdot_) {
-                gemm_i8_sdot_slice(buf_qi8_.data(), buf_qscale_.data(), lw.i8, lw.scales, out, m0, m1, lw.out_dim, lw.in_dim);
-            } else {
-                gemm_i8_scalar_slice(buf_qi8_.data(), buf_qscale_.data(), lw.i8, lw.scales, out, m0, m1, lw.out_dim, lw.in_dim);
-            }
-#else
-            gemm_i8_scalar_slice(buf_qi8_.data(), buf_qscale_.data(), lw.i8, lw.scales, out, m0, m1, lw.out_dim, lw.in_dim);
-#endif
-        });
-    };
+    auto& pool = MeridianThreadPool::codec_pool();
+    const int32_t nt = std::max(1, pool.num_threads());
 
     buf_a_.resize(static_cast<size_t>(num_frames) * kRvqHidden);
+    const float* rvq_bias_ptr = rvq_bias_sum_.data() + static_cast<size_t>(active_q - 1) * kRvqHidden;
     for (int32_t t = 0; t < num_frames; ++t) {
         float* dst = buf_a_.data() + static_cast<size_t>(t) * kRvqHidden;
-        std::memcpy(dst, rvq_bias_sum_.data(), kRvqHidden * sizeof(float));
-        for (int32_t q = 0; q < kNumQuantizers; ++q) {
+        std::memcpy(dst, rvq_bias_ptr, kRvqHidden * sizeof(float));
+        for (int32_t q = 0; q < active_q; ++q) {
             int32_t code = codes[static_cast<size_t>(t) * codebooks + q];
             if (code < 0) code = 0;
             if (code >= kCodebookSize) code = kCodebookSize - 1;
             const float* emb = quantizers_[q].codebook.data() + static_cast<size_t>(code) * kCodeDim;
-            const float* w = quantizers_[q].out_proj.data();
-            for (int32_t o = 0; o < kRvqHidden; ++o) {
-                const float* wo = w + static_cast<size_t>(o) * kCodeDim;
-                float s = emb[0] * wo[0] + emb[1] * wo[1] + emb[2] * wo[2] + emb[3] * wo[3]
-                        + emb[4] * wo[4] + emb[5] * wo[5] + emb[6] * wo[6] + emb[7] * wo[7];
-                dst[o] += s;
+            const float* wt = quantizers_[q].out_proj_t.data();
+            for (int32_t c = 0; c < kCodeDim; ++c) {
+                const float e = emb[c];
+                const float* wrow = wt + static_cast<size_t>(c) * kRvqHidden;
+                int32_t o = 0;
+#if defined(VIENEU_CODEC_NEON)
+                float32x4_t ve = vdupq_n_f32(e);
+                for (; o + 16 <= kRvqHidden; o += 16) {
+                    vst1q_f32(dst + o + 0, vfmaq_f32(vld1q_f32(dst + o + 0), vld1q_f32(wrow + o + 0), ve));
+                    vst1q_f32(dst + o + 4, vfmaq_f32(vld1q_f32(dst + o + 4), vld1q_f32(wrow + o + 4), ve));
+                    vst1q_f32(dst + o + 8, vfmaq_f32(vld1q_f32(dst + o + 8), vld1q_f32(wrow + o + 8), ve));
+                    vst1q_f32(dst + o + 12, vfmaq_f32(vld1q_f32(dst + o + 12), vld1q_f32(wrow + o + 12), ve));
+                }
+#endif
+                for (; o < kRvqHidden; ++o) dst[o] += e * wrow[o];
             }
         }
     }
@@ -1818,21 +1908,27 @@ bool NativeCodecEngine::decode_stream(
 
     for (int32_t s = 0; s < 4; ++s) {
         auto& st = stages_[s];
-        int32_t next_t = cur_t * st.up_factor;
-        int32_t next_c = cur_c / st.up_factor;
-        buf_a_.resize(static_cast<size_t>(next_t) * next_c);
+        const int32_t next_t = cur_t * st.up_factor;
+        const int32_t next_c = cur_c / st.up_factor;
+        const int32_t out_c = st.output_proj.out_dim;
+        buf_a_.resize(static_cast<size_t>(next_t) * std::max(next_c, out_c));
         unfold_tc(buf_b_.data(), buf_a_.data(), cur_t, cur_c, st.up_factor);
         cur_t = next_t;
 
+        ensure_rope_capacity(st.stream_pos + cur_t);
         buf_b_.resize(static_cast<size_t>(cur_t) * kModelDim);
-        run_linear(buf_a_.data(), st.input_proj, buf_b_.data(), cur_t);
-
-        build_rope_tables_range(st.stream_pos, cur_t, buf_rope_cos_, buf_rope_sin_);
         buf_norm_.resize(static_cast<size_t>(cur_t) * kModelDim);
         buf_qkv_.resize(static_cast<size_t>(cur_t) * (3 * kModelDim));
         buf_q_.resize(static_cast<size_t>(kNumHeads) * cur_t * kHeadDim);
         buf_attn_.resize(static_cast<size_t>(cur_t) * kModelDim);
         buf_ffn_.resize(static_cast<size_t>(cur_t) * kFfnDim);
+
+        const int32_t max_in_dim = std::max(kFfnDim, std::max(st.input_proj.in_dim, st.output_proj.in_dim));
+        buf_qi8_.resize(static_cast<size_t>(cur_t) * max_in_dim);
+        buf_qscale_.resize(static_cast<size_t>(cur_t) + static_cast<size_t>(nt) * 16);
+        if (has_fphp_) {
+            buf_f16_.resize(static_cast<size_t>(cur_t) * max_in_dim);
+        }
 
         if (st.cache_len + cur_t > st.kv_cap) {
             if (st.cache_len > st.local_window) {
@@ -1875,62 +1971,127 @@ bool NativeCodecEngine::decode_stream(
 
         const int32_t cache_offset = st.cache_len;
         const int32_t kv_cap = st.kv_cap;
+        const int32_t stream_pos = st.stream_pos;
+        const int32_t num_layers = static_cast<int32_t>(st.layers.size());
+        const float* rope_cos_stage = rope_cos_lut_.data() + static_cast<size_t>(stream_pos) * (kHeadDim / 2);
+        const float* rope_sin_stage = rope_sin_lut_.data() + static_cast<size_t>(stream_pos) * (kHeadDim / 2);
+        const bool use_fphp = has_fphp_;
+        const bool use_sdot = has_sdot_;
 
-        for (auto& ly : st.layers) {
-            layer_norm_rows(buf_b_.data(), ly.norm1_w.data(), ly.norm1_b.data(), buf_norm_.data(), cur_t, kModelDim);
-            run_linear(buf_norm_.data(), ly.in_proj, buf_qkv_.data(), cur_t);
+        pool.run_persistent([&](int tid, int active_nt, SpinBarrier& barrier) {
+            int r0 = 0;
+            int r1 = 0;
+            split_range(cur_t, (cur_t & 1) == 0 ? 2 : 1, tid, active_nt, r0, r1);
+            const int rows = r1 - r0;
+            int8_t* qx_t = buf_qi8_.data() + static_cast<size_t>(r0) * max_in_dim;
+            float* qs_t = buf_qscale_.data() + static_cast<size_t>(r0) + static_cast<size_t>(tid) * 16;
+#if defined(__aarch64__)
+            uint16_t* f16_t = use_fphp ? (buf_f16_.data() + static_cast<size_t>(r0) * max_in_dim) : nullptr;
+#endif
 
-            constexpr int32_t kHalf = kHeadDim / 2;
-            auto prep_qkv = [&](int32_t h) {
-                float* qh = buf_q_.data() + static_cast<size_t>(h) * cur_t * kHeadDim;
-                uint16_t* kh_base = ly.k_cache.data() + static_cast<size_t>(h) * kv_cap * kHeadDim;
-                uint16_t* vh_base = ly.v_cache.data() + static_cast<size_t>(h) * kv_cap * kHeadDim;
-                alignas(64) float k_rot[kHeadDim];
-                for (int32_t i = 0; i < cur_t; ++i) {
-                    const float* src = buf_qkv_.data() + static_cast<size_t>(i) * (3 * kModelDim);
-                    const float* qs = src + h * kHeadDim;
-                    const float* ks = src + kModelDim + h * kHeadDim;
-                    const float* vs = src + 2 * kModelDim + h * kHeadDim;
-                    const float* cp = buf_rope_cos_.data() + static_cast<size_t>(i) * kHalf;
-                    const float* sp = buf_rope_sin_.data() + static_cast<size_t>(i) * kHalf;
-                    float* qd = qh + static_cast<size_t>(i) * kHeadDim;
-                    uint16_t* kd = kh_base + static_cast<size_t>(cache_offset + i) * kHeadDim;
-                    uint16_t* vd = vh_base + static_cast<size_t>(cache_offset + i) * kHeadDim;
-                    for (int32_t k = 0; k < kHalf; ++k) {
-                        float c = cp[k];
-                        float sv = sp[k];
-                        float q0 = qs[2 * k], q1 = qs[2 * k + 1];
-                        qd[2 * k] = (q0 * c - q1 * sv) * kAttnScale;
-                        qd[2 * k + 1] = (q0 * sv + q1 * c) * kAttnScale;
-                        float k0 = ks[2 * k], k1 = ks[2 * k + 1];
-                        k_rot[2 * k] = k0 * c - k1 * sv;
-                        k_rot[2 * k + 1] = k0 * sv + k1 * c;
+            auto run_linear_slice = [&](const float* in, const LinearWeight& lw, float* out) {
+                if (rows <= 0) return;
+                if (!lw.quantized) {
+#if defined(__aarch64__)
+                    if (lw.packed_fp16 && f16_t) {
+                        gemm_f16_asimdhp_slice(in, f16_t, lw.fp16, out, r0, r1, lw.out_dim, lw.in_dim);
+                        return;
                     }
-                    store_fp32_to_fp16_row(kd, k_rot, kHeadDim);
-                    store_fp32_to_fp16_row(vd, vs, kHeadDim);
+#endif
+                    gemm_fp32_slice(in, lw.fp32, out, r0, r1, lw.out_dim, lw.in_dim);
+                    return;
                 }
-                flash_attn_head_fp16(qh, kh_base, vh_base, buf_attn_.data(), h, cur_t, st.local_window, cache_offset);
+                const float* in_sub = in + static_cast<size_t>(r0) * lw.in_dim;
+                float* out_sub = out + static_cast<size_t>(r0) * lw.out_dim;
+                quantize_rows_sym_i8(in_sub, qx_t, qs_t, 0, rows, lw.in_dim);
+#if defined(__aarch64__)
+                if (lw.packed_i8mm) {
+                    gemm_i8_i8mm_slice(qx_t, qs_t, lw.i8, lw.scales, out_sub, 0, rows, lw.out_dim, lw.in_dim);
+                } else if (use_sdot) {
+                    gemm_i8_sdot_slice(qx_t, qs_t, lw.i8, lw.scales, out_sub, 0, rows, lw.out_dim, lw.in_dim);
+                } else {
+                    gemm_i8_scalar_slice(qx_t, qs_t, lw.i8, lw.scales, out_sub, 0, rows, lw.out_dim, lw.in_dim);
+                }
+#else
+                (void)use_sdot;
+                gemm_i8_scalar_slice(qx_t, qs_t, lw.i8, lw.scales, out_sub, 0, rows, lw.out_dim, lw.in_dim);
+#endif
             };
-            MeridianThreadPool::shared().parallel_for_chunks(kNumHeads, 1, [&](int h0, int h1) {
-                for (int h = h0; h < h1; ++h) prep_qkv(h);
-            });
 
-            run_linear(buf_attn_.data(), ly.out_proj, buf_norm_.data(), cur_t);
-            residual_scale_add(buf_b_.data(), buf_norm_.data(), ly.scale1.data(), cur_t, kModelDim);
+            run_linear_slice(buf_a_.data(), st.input_proj, buf_b_.data());
 
-            layer_norm_rows(buf_b_.data(), ly.norm2_w.data(), ly.norm2_b.data(), buf_norm_.data(), cur_t, kModelDim);
-            run_linear(buf_norm_.data(), ly.ffn0, buf_ffn_.data(), cur_t);
-            gelu_inplace(buf_ffn_.data(), cur_t * kFfnDim);
-            run_linear(buf_ffn_.data(), ly.ffn2, buf_norm_.data(), cur_t);
-            residual_scale_add(buf_b_.data(), buf_norm_.data(), ly.scale2.data(), cur_t, kModelDim);
-        }
+            int h0 = 0;
+            int h1 = 0;
+            split_range(kNumHeads, 1, tid, active_nt, h0, h1);
+            constexpr int32_t kHalf = kHeadDim / 2;
+
+            for (int32_t l = 0; l < num_layers; ++l) {
+                auto& ly = st.layers[l];
+                if (rows > 0) {
+                    layer_norm_rows_slice(buf_b_.data(), ly.norm1_w.data(), ly.norm1_b.data(), buf_norm_.data(), r0, r1, kModelDim);
+                    run_linear_slice(buf_norm_.data(), ly.in_proj, buf_qkv_.data());
+                }
+                barrier.wait();
+
+                for (int32_t h = h0; h < h1; ++h) {
+                    float* qh = buf_q_.data() + static_cast<size_t>(h) * cur_t * kHeadDim;
+                    uint16_t* kh_base = ly.k_cache.data() + static_cast<size_t>(h) * kv_cap * kHeadDim;
+                    uint16_t* vh_base = ly.v_cache.data() + static_cast<size_t>(h) * kv_cap * kHeadDim;
+                    alignas(64) float k_rot[kHeadDim];
+                    for (int32_t i = 0; i < cur_t; ++i) {
+                        const float* src = buf_qkv_.data() + static_cast<size_t>(i) * (3 * kModelDim);
+                        const float* qs = src + h * kHeadDim;
+                        const float* ks = src + kModelDim + h * kHeadDim;
+                        const float* vs = src + 2 * kModelDim + h * kHeadDim;
+                        const float* cp = rope_cos_stage + static_cast<size_t>(i) * kHalf;
+                        const float* sp = rope_sin_stage + static_cast<size_t>(i) * kHalf;
+                        float* qd = qh + static_cast<size_t>(i) * kHeadDim;
+                        uint16_t* kd = kh_base + static_cast<size_t>(cache_offset + i) * kHeadDim;
+                        uint16_t* vd = vh_base + static_cast<size_t>(cache_offset + i) * kHeadDim;
+                        for (int32_t k = 0; k < kHalf; ++k) {
+                            float c = cp[k];
+                            float sv = sp[k];
+                            float q0 = qs[2 * k], q1 = qs[2 * k + 1];
+                            qd[2 * k] = (q0 * c - q1 * sv) * kAttnScale;
+                            qd[2 * k + 1] = (q0 * sv + q1 * c) * kAttnScale;
+                            float k0 = ks[2 * k], k1 = ks[2 * k + 1];
+                            k_rot[2 * k] = k0 * c - k1 * sv;
+                            k_rot[2 * k + 1] = k0 * sv + k1 * c;
+                        }
+                        store_fp32_to_fp16_row(kd, k_rot, kHeadDim);
+                        store_fp32_to_fp16_row(vd, vs, kHeadDim);
+                    }
+#if defined(__aarch64__)
+                    if (use_fphp) {
+                        flash_attn_head_fp16_asimdhp(qh, kh_base, vh_base, buf_attn_.data(), h, cur_t, st.local_window, cache_offset);
+                    } else {
+                        flash_attn_head_fp16(qh, kh_base, vh_base, buf_attn_.data(), h, cur_t, st.local_window, cache_offset);
+                    }
+#else
+                    (void)use_fphp;
+                    flash_attn_head_fp16(qh, kh_base, vh_base, buf_attn_.data(), h, cur_t, st.local_window, cache_offset);
+#endif
+                }
+                barrier.wait();
+
+                if (rows > 0) {
+                    run_linear_slice(buf_attn_.data(), ly.out_proj, buf_norm_.data());
+                    residual_scale_add_slice(buf_b_.data(), buf_norm_.data(), ly.scale1.data(), r0, r1, kModelDim);
+
+                    layer_norm_rows_slice(buf_b_.data(), ly.norm2_w.data(), ly.norm2_b.data(), buf_norm_.data(), r0, r1, kModelDim);
+                    run_linear_slice(buf_norm_.data(), ly.ffn0, buf_ffn_.data());
+                    gelu_slice(buf_ffn_.data(), r0 * kFfnDim, r1 * kFfnDim);
+                    run_linear_slice(buf_ffn_.data(), ly.ffn2, buf_norm_.data());
+                    residual_scale_add_slice(buf_b_.data(), buf_norm_.data(), ly.scale2.data(), r0, r1, kModelDim);
+                }
+            }
+
+            run_linear_slice(buf_b_.data(), st.output_proj, buf_a_.data());
+        });
 
         st.stream_pos += cur_t;
         st.cache_len += cur_t;
-
-        cur_c = st.output_proj.out_dim;
-        buf_a_.resize(static_cast<size_t>(cur_t) * cur_c);
-        run_linear(buf_b_.data(), st.output_proj, buf_a_.data(), cur_t);
+        cur_c = out_c;
         buf_b_.swap(buf_a_);
     }
 

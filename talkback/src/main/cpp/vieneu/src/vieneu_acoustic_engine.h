@@ -16,6 +16,8 @@ public:
 
     bool valid() const { return valid_; }
     bool has_sdot() const { return has_sdot_; }
+    bool is_q4() const { return is_q4_; }
+    int max_codebooks() const { return max_pos_ > 1 ? (max_pos_ - 1) : 0; }
 
     void step_token(
         const float* token_emb,
@@ -54,18 +56,23 @@ private:
     static constexpr int kHeadDim = 96;
     static constexpr int kInter = 2048;
     static constexpr int kMaxPos = 17;
+    static constexpr int kQ4Block = 128;
     static constexpr float kEps = 1e-6f;
 
     struct QuantLinear {
         int out_dim = 0;
         int in_dim = 0;
+        bool q4 = false;
         int8_t* w = nullptr;
+        uint8_t* w_q4 = nullptr;
         float* scales = nullptr;
         int32_t* row_sums = nullptr;
     };
 
     bool valid_ = false;
     bool has_sdot_ = false;
+    bool is_q4_ = false;
+    int max_pos_ = kMaxPos;
 
     float* pos_emb_ = nullptr;
     float* norm1_w_ = nullptr;

@@ -11,11 +11,68 @@
 
 namespace meridian_vieneu {
 
+inline void cpu_pause() noexcept {
+#if defined(__aarch64__)
+    asm volatile("yield" ::: "memory");
+#elif defined(__x86_64__) || defined(__i386__)
+    __builtin_ia32_pause();
+#else
+    std::this_thread::yield();
+#endif
+}
+
+struct SpinBarrier {
+    int nthreads;
+    alignas(64) std::atomic<int> arrived{0};
+    alignas(64) std::atomic<int> phase{0};
+
+    explicit SpinBarrier(int n) : nthreads(n) {}
+
+    void wait() noexcept {
+        if (nthreads <= 1) return;
+        const int p = phase.load(std::memory_order_relaxed);
+        if (arrived.fetch_add(1, std::memory_order_acq_rel) + 1 == nthreads) {
+            arrived.store(0, std::memory_order_relaxed);
+            phase.store(p + 1, std::memory_order_release);
+        } else {
+            int spins = 0;
+            while (phase.load(std::memory_order_acquire) == p) {
+                if (++spins < 16384) {
+                    cpu_pause();
+                } else {
+                    std::this_thread::yield();
+                }
+            }
+        }
+    }
+};
+
+inline void split_range(int total, int align, int tid, int nthreads, int& r0, int& r1) noexcept {
+    const int blocks = (total + align - 1) / align;
+    const int b_start = (blocks * tid) / nthreads;
+    const int b_end = (blocks * (tid + 1)) / nthreads;
+    r0 = b_start * align;
+    r1 = std::min(total, b_end * align);
+}
+
 class MeridianThreadPool {
 public:
     static MeridianThreadPool& shared() {
         static MeridianThreadPool pool(default_thread_count());
         return pool;
+    }
+
+    static MeridianThreadPool& codec_pool() {
+        const unsigned int hw = std::thread::hardware_concurrency();
+        if (hw >= 6) {
+            static MeridianThreadPool pool(hw >= 8 ? 4 : 2);
+            return pool;
+        }
+        return shared();
+    }
+
+    static bool has_independent_codec_pool() {
+        return std::thread::hardware_concurrency() >= 6;
     }
 
     static int default_thread_count() {
@@ -50,6 +107,50 @@ public:
     int num_threads() const { return num_threads_; }
 
     template <typename Fn>
+    void run_persistent(Fn&& fn) {
+        const int nthreads = num_threads_;
+        if (nthreads <= 1) {
+            SpinBarrier single(1);
+            fn(0, 1, single);
+            return;
+        }
+        std::lock_guard<std::mutex> call_lk(dispatch_mu_);
+        SpinBarrier barrier(nthreads);
+        struct PersistentCtx {
+            Fn* f;
+            int nthreads;
+            SpinBarrier* barrier;
+        } ctx{&fn, nthreads, &barrier};
+
+        task_fn_ = [](void* raw, int tid) {
+            auto* c = static_cast<PersistentCtx*>(raw);
+            (*(c->f))(tid, c->nthreads, *(c->barrier));
+        };
+        task_ctx_ = &ctx;
+        done_count_.store(0, std::memory_order_relaxed);
+        const uint64_t next_gen = gen_.load(std::memory_order_relaxed) + 1;
+        gen_.store(next_gen, std::memory_order_seq_cst);
+        if (sleeping_.load(std::memory_order_seq_cst) > 0) {
+            std::lock_guard<std::mutex> lk(mu_);
+            cv_.notify_all();
+        }
+
+        task_fn_(task_ctx_, 0);
+
+        const int expected = nthreads - 1;
+        int spins = 0;
+        while (done_count_.load(std::memory_order_acquire) < expected) {
+            if (++spins < 16384) {
+                cpu_pause();
+            } else {
+                std::this_thread::yield();
+            }
+        }
+        task_fn_ = nullptr;
+        task_ctx_ = nullptr;
+    }
+
+    template <typename Fn>
     void parallel_for_chunks(int total, int align, Fn&& fn) {
         if (total <= 0) return;
         const int nthreads = num_threads_;
@@ -67,11 +168,9 @@ public:
 
         task_fn_ = [](void* raw, int tid) {
             auto* c = static_cast<TaskCtx*>(raw);
-            const int blocks = (c->total + c->align - 1) / c->align;
-            const int b_start = (blocks * tid) / c->nthreads;
-            const int b_end = (blocks * (tid + 1)) / c->nthreads;
-            const int r0 = b_start * c->align;
-            const int r1 = std::min(c->total, b_end * c->align);
+            int r0 = 0;
+            int r1 = 0;
+            split_range(c->total, c->align, tid, c->nthreads, r0, r1);
             if (r0 < r1) (*(c->f))(r0, r1);
         };
         task_ctx_ = &ctx;
@@ -86,8 +185,13 @@ public:
         task_fn_(task_ctx_, 0);
 
         const int expected = nthreads - 1;
+        int spins = 0;
         while (done_count_.load(std::memory_order_acquire) < expected) {
-            std::this_thread::yield();
+            if (++spins < 16384) {
+                cpu_pause();
+            } else {
+                std::this_thread::yield();
+            }
         }
         task_fn_ = nullptr;
         task_ctx_ = nullptr;
@@ -99,10 +203,11 @@ private:
         for (;;) {
             uint64_t cur = gen_.load(std::memory_order_acquire);
             if (cur == my_gen) {
-                const auto deadline = std::chrono::steady_clock::now() + std::chrono::microseconds(400);
+                const auto deadline = std::chrono::steady_clock::now() + std::chrono::microseconds(600);
                 int spins = 0;
                 while ((cur = gen_.load(std::memory_order_acquire)) == my_gen) {
-                    if ((++spins & 63) == 0 && std::chrono::steady_clock::now() >= deadline) break;
+                    cpu_pause();
+                    if ((++spins & 127) == 0 && std::chrono::steady_clock::now() >= deadline) break;
                 }
                 if (cur == my_gen) {
                     sleeping_.fetch_add(1, std::memory_order_seq_cst);
@@ -126,9 +231,9 @@ private:
 
     int num_threads_;
     std::vector<std::thread> workers_;
-    std::atomic<uint64_t> gen_{0};
-    std::atomic<int> done_count_{0};
-    std::atomic<int> sleeping_{0};
+    alignas(64) std::atomic<uint64_t> gen_{0};
+    alignas(64) std::atomic<int> done_count_{0};
+    alignas(64) std::atomic<int> sleeping_{0};
     void (*task_fn_)(void*, int) = nullptr;
     void* task_ctx_ = nullptr;
     std::mutex dispatch_mu_;

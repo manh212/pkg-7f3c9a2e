@@ -12,6 +12,11 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.Random
 import java.util.ArrayDeque
+import java.util.concurrent.Callable
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
+import java.util.concurrent.TimeUnit
 import java.util.zip.ZipFile
 import kotlin.coroutines.coroutineContext
 import kotlin.math.exp
@@ -71,6 +76,7 @@ internal class VieNeuTurboRuntime(
     private var acousticEngineHandle = 0L
     private var backboneEngineHandle = 0L
     private var codecEngineHandle = 0L
+    private var codecExecutor: ExecutorService? = null
     private lateinit var speakerWeight: FloatArray
     private lateinit var speakerBias: FloatArray
     private lateinit var speakerNormWeight: FloatArray
@@ -85,6 +91,7 @@ internal class VieNeuTurboRuntime(
     private val conditioning = mutableMapOf<String, TurboVoiceConditioning.Profile>()
     private val refPromptCache = mutableMapOf<String, FloatArray>()
     private data class GeneratedAudio(val samples: FloatArray, val frames: Int, val ended: Boolean)
+    private data class AsyncCodecChunk(val samples: FloatArray?, val elapsedNs: Long)
 
     private fun readFloats(tensor: OnnxTensor): FloatArray {
         val buffer = floatView(tensor)
@@ -163,6 +170,11 @@ internal class VieNeuTurboRuntime(
             val codecFile = File(directory, "codec/moss_audio_tokenizer_decode_full.onnx")
             if (VieNeuNativeOps.isLoaded && codecFile.isFile) {
                 codecEngineHandle = VieNeuNativeOps.createCodecEngine(codecFile.absolutePath)
+                if (codecEngineHandle != 0L && VieNeuNativeOps.hasIndependentCodecPool()) {
+                    codecExecutor = Executors.newSingleThreadExecutor { runnable ->
+                        Thread(runnable, "meridian-codec-worker").apply { isDaemon = true }
+                    }
+                }
             }
             if (codecEngineHandle == 0L) {
                 codec = session("codec/moss_audio_tokenizer_decode_full.onnx")
@@ -187,21 +199,32 @@ internal class VieNeuTurboRuntime(
                     else -> frameAcFile
                 }
                 if (acFile.isFile) {
-                    acousticEngineHandle = VieNeuNativeOps.createAcousticEngine(acFile.absolutePath)
+                    val handle = VieNeuNativeOps.createAcousticEngine(acFile.absolutePath)
+                    if (handle != 0L) {
+                        if (VieNeuNativeOps.acousticMaxCodebooks(handle) >= generatedCodebooks) {
+                            acousticEngineHandle = handle
+                        } else {
+                            VieNeuNativeOps.destroyAcousticEngine(handle)
+                        }
+                    }
                 }
                 val prefillFile = File(directory, "vieneu_prefill.onnx")
                 val decFile = File(directory, "vieneu_decode_step.onnx")
                 val sharedFile = File(directory, "vieneu_backbone_shared.data")
-                if (sharedFile.isFile) {
+                val sharedPath = if (sharedFile.isFile) sharedFile.absolutePath else ""
+                if (usesFrameGraph) {
+                    if (decFile.isFile) {
+                        backboneEngineHandle = VieNeuNativeOps.createBackboneEngine(decFile.absolutePath, sharedPath)
+                    }
+                    if (backboneEngineHandle == 0L && prefillFile.isFile && sharedFile.isFile) {
+                        backboneEngineHandle = VieNeuNativeOps.createBackboneEngine(prefillFile.absolutePath, sharedPath)
+                    }
+                } else if (sharedFile.isFile) {
                     if (prefillFile.isFile) {
-                        backboneEngineHandle = VieNeuNativeOps.createBackboneEngine(
-                            prefillFile.absolutePath, sharedFile.absolutePath,
-                        )
+                        backboneEngineHandle = VieNeuNativeOps.createBackboneEngine(prefillFile.absolutePath, sharedPath)
                     }
                     if (backboneEngineHandle == 0L && decFile.isFile) {
-                        backboneEngineHandle = VieNeuNativeOps.createBackboneEngine(
-                            decFile.absolutePath, sharedFile.absolutePath,
-                        )
+                        backboneEngineHandle = VieNeuNativeOps.createBackboneEngine(decFile.absolutePath, sharedPath)
                     }
                 }
             }
@@ -570,137 +593,247 @@ internal class VieNeuTurboRuntime(
                 val ringSize = if (useNativeAcoustic) IntArray(codebooks) else IntArray(0)
                 val draws = if (useNativeAcoustic) DoubleArray(codebooks) else DoubleArray(0)
                 val causalCodec = useWindowedCodec && codecEngineHandle != 0L
+                val asyncExecutor = if (causalCodec) codecExecutor else null
+                val useCausalPipeline = causalCodec && (stream != null || asyncExecutor != null)
+                val decodedChunks = ArrayList<FloatArray>()
+                var causalSubmittedFrames = 0
                 var causalDecodedFrames = 0
-                if (causalCodec && stream != null) {
+                var pendingCodec: Future<AsyncCodecChunk>? = null
+                var pendingCodecCount = 0
+                var causalFailed = false
+                if (useCausalPipeline) {
                     VieNeuNativeOps.codecResetStream(codecEngineHandle)
-                    stream?.enableCausal()
+                    stream?.enableCausal(fastNative = nativeBackboneActive && useNativeAcoustic)
                 }
-                for (index in 0 until limit) {
-                    checkCurrent()
-                    coroutineContext.ensureActive()
-                    val frameStart = System.nanoTime()
-                    val globalHidden = if (nativeBackboneActive) hiddenScratch else lastHiddenInto(state!!, hiddenScratch)
-                    val (codes, finished) = if (useNativeAcoustic) {
-                        for (ch in 0 until codebooks) draws[ch] = samplingRandom.nextDouble()
-                        val frameCodes = IntArray(codebooks)
-                        val endedFlag = measure("native_acoustic_frame") {
-                            VieNeuNativeOps.generateFrame(
-                                acousticEngineHandle,
-                                headBankHandle,
-                                globalHidden,
-                                speechStartEmb,
-                                audioEmbeddingBytes,
-                                textEmbeddingBytes,
-                                speechEnd,
-                                audioVocabulary,
-                                generatedCodebooks,
-                                draws,
-                                historiesFlat,
-                                ringBufFlat,
-                                ringPos,
-                                ringSize,
-                                frameCodes,
-                            )
-                        }
-                        if (endedFlag != null) {
-                            for (ch in generatedCodebooks until codebooks) frameCodes[ch] = audioPad
-                            frameCodes to endedFlag
-                        }
-                        else frame(globalHidden, Array(codebooks) { IntArray(audioVocabulary) }, Array(codebooks) { ArrayDeque<Int>() }, samplingRandom)
-                    } else {
-                        frame(globalHidden, histories, queues, samplingRandom)
+                fun collectPendingCodec(wait: Boolean) {
+                    val fut = pendingCodec ?: return
+                    if (!wait && !fut.isDone) return
+                    pendingCodec = null
+                    val count = pendingCodecCount
+                    pendingCodecCount = 0
+                    val result = try {
+                        fut.get()
+                    } catch (_: Throwable) {
+                        AsyncCodecChunk(null, 0L)
                     }
-                    metrics?.record("frame_step", System.nanoTime() - frameStart)
-                    checkCurrent()
-                    frames += codes
-                    if (finished) { ended = true; break }
-                    val window = stream
-                    if (window != null && window.due(frames.size)) {
-                        if (causalCodec && window.causal) {
-                            val partial = decodeStreamRange(frames, causalDecodedFrames, frames.size)
-                            checkCurrent()
-                            if (partial != null) {
-                                causalDecodedFrames = frames.size
-                                window.offerCausal(partial)
-                            } else {
-                                stream = null
-                            }
-                            checkCurrent()
+                    if (result.elapsedNs > 0L) {
+                        metrics?.record("codec_decode", result.elapsedNs)
+                    }
+                    val partial = result.samples
+                    if (partial != null) {
+                        causalDecodedFrames += count
+                        val w = stream
+                        if (w != null && w.causal) {
+                            w.offerCausal(partial)
                         } else {
-                            val sliceStart = if (!useWindowedCodec || window.sent == 0) 0 else maxOf(0, window.sent / 3840 - FrameWindow.CONTEXT_FRAMES)
-                            val partial = try {
-                                decodeFrames(frames, sliceStart)
-                            } catch (_: ai.onnxruntime.OrtException) {
-                                stream = null
+                            decodedChunks.add(partial)
+                        }
+                    } else {
+                        causalFailed = true
+                        stream = null
+                    }
+                }
+                fun submitCausalCodecChunk(startFrame: Int, endFrame: Int) {
+                    collectPendingCodec(wait = true)
+                    if (causalFailed || endFrame <= startFrame) return
+                    val count = endFrame - startFrame
+                    val flat = IntArray(count * codebooks)
+                    var pos = 0
+                    for (f in startFrame until endFrame) {
+                        System.arraycopy(frames[f], 0, flat, pos, codebooks)
+                        pos += codebooks
+                    }
+                    causalSubmittedFrames = endFrame
+                    val exec = asyncExecutor
+                    if (exec != null) {
+                        val handle = codecEngineHandle
+                        val cb = codebooks
+                        pendingCodecCount = count
+                        pendingCodec = exec.submit(Callable {
+                            val t0 = System.nanoTime()
+                            val nativeOut = FloatArray(count * 3840)
+                            val ok = VieNeuNativeOps.codecDecodeStream(handle, flat, count, cb, nativeOut)
+                            AsyncCodecChunk(if (ok) nativeOut else null, System.nanoTime() - t0)
+                        })
+                    } else {
+                        val partial = measure("codec_decode") {
+                            val nativeOut = FloatArray(count * 3840)
+                            if (VieNeuNativeOps.codecDecodeStream(codecEngineHandle, flat, count, codebooks, nativeOut)) {
+                                nativeOut
+                            } else {
                                 null
                             }
-                            checkCurrent()
-                            if (partial != null) {
-                                if (useWindowedCodec) window.offerWindow(partial, sliceStart * 3840)
-                                else window.offer(partial)
-                            }
-                            checkCurrent()
                         }
-                    }
-                    embedInto(speechStart, codes, anchor, decodeEmbedArray, 0)
-                    if (nativeBackboneActive) {
-                        val stepOk = measure("native_decode_step") {
-                            VieNeuNativeOps.backboneDecodeStep(backboneEngineHandle, decodeEmbedArray, promptLength + index, hiddenScratch)
-                        }
-                        if (!stepOk) break
-                    } else {
-                        val next = if (useWindowedCodec) {
-                            decodeTokenBuffer.clear()
-                            decodeTokenBuffer.put(decodeEmbedArray)
-                            decodeTokenBuffer.flip()
-                            decodePosBuffer.put(0, (promptLength + index).toLong())
-                            measure("decode_step") {
-                                infer(decode, pastFeeds(state!!, layers) + mapOf("inputs_embeds" to decodeTokenTensor, "position_ids" to decodePosTensor), "vieneu_decode_step")
+                        if (partial != null) {
+                            causalDecodedFrames += count
+                            val w = stream
+                            if (w != null && w.causal) {
+                                w.offerCausal(partial)
+                            } else {
+                                decodedChunks.add(partial)
                             }
                         } else {
-                            val token = floats(decodeEmbedArray, 1, 1, hidden.toLong())
-                            val position = longs(longArrayOf((promptLength + index).toLong()), 1, 1)
-                            try {
-                                measure("decode_step") {
-                                    infer(decode, pastFeeds(state!!, layers) + mapOf("inputs_embeds" to token, "position_ids" to position), "vieneu_decode_step")
-                                }
-                            } finally { token.close(); position.close() }
+                            causalFailed = true
+                            stream = null
                         }
-                        state!!.close()
-                        state = next
                     }
                 }
-                state?.close()
-                state = null
-                checkCurrent()
-                val activeWindow = stream
-                val samples = if (causalCodec && activeWindow != null && activeWindow.causal && causalDecodedFrames > 0) {
-                    val prefixSamples = causalDecodedFrames * 3840
-                    val tail = if (causalDecodedFrames < frames.size) {
-                        decodeStreamRange(frames, causalDecodedFrames, frames.size)
-                    } else {
-                        FloatArray(0)
+                try {
+                    for (index in 0 until limit) {
+                        checkCurrent()
+                        coroutineContext.ensureActive()
+                        val frameStart = System.nanoTime()
+                        val globalHidden = if (nativeBackboneActive) hiddenScratch else lastHiddenInto(state!!, hiddenScratch)
+                        val (codes, finished) = if (useNativeAcoustic) {
+                            for (ch in 0 until codebooks) draws[ch] = samplingRandom.nextDouble()
+                            val frameCodes = IntArray(codebooks)
+                            val endedFlag = measure("native_acoustic_frame") {
+                                VieNeuNativeOps.generateFrame(
+                                    acousticEngineHandle,
+                                    headBankHandle,
+                                    globalHidden,
+                                    speechStartEmb,
+                                    audioEmbeddingBytes,
+                                    textEmbeddingBytes,
+                                    speechEnd,
+                                    audioVocabulary,
+                                    generatedCodebooks,
+                                    draws,
+                                    historiesFlat,
+                                    ringBufFlat,
+                                    ringPos,
+                                    ringSize,
+                                    frameCodes,
+                                )
+                            }
+                            if (endedFlag != null) {
+                                for (ch in generatedCodebooks until codebooks) frameCodes[ch] = audioPad
+                                frameCodes to endedFlag
+                            }
+                            else frame(globalHidden, Array(codebooks) { IntArray(audioVocabulary) }, Array(codebooks) { ArrayDeque<Int>() }, samplingRandom)
+                        } else {
+                            frame(globalHidden, histories, queues, samplingRandom)
+                        }
+                        metrics?.record("frame_step", System.nanoTime() - frameStart)
+                        checkCurrent()
+                        frames += codes
+                        if (finished) { ended = true; break }
+                        if (useCausalPipeline && !causalFailed) {
+                            collectPendingCodec(wait = false)
+                            checkCurrent()
+                            val window = stream
+                            if (window != null && window.causal) {
+                                if (pendingCodec == null && frames.size > causalSubmittedFrames && window.dueAtLeast(frames.size)) {
+                                    submitCausalCodecChunk(causalSubmittedFrames, frames.size)
+                                    checkCurrent()
+                                }
+                            } else if (asyncExecutor != null) {
+                                if (pendingCodec == null && frames.size - causalSubmittedFrames >= 12) {
+                                    submitCausalCodecChunk(causalSubmittedFrames, frames.size)
+                                }
+                            }
+                        } else {
+                            val window = stream
+                            if (window != null && window.due(frames.size)) {
+                                val sliceStart = if (!useWindowedCodec || window.sent == 0) 0 else maxOf(0, window.sent / 3840 - FrameWindow.CONTEXT_FRAMES)
+                                val partial = try {
+                                    decodeFrames(frames, sliceStart)
+                                } catch (_: ai.onnxruntime.OrtException) {
+                                    stream = null
+                                    null
+                                }
+                                checkCurrent()
+                                if (partial != null) {
+                                    if (useWindowedCodec) window.offerWindow(partial, sliceStart * 3840)
+                                    else window.offer(partial)
+                                }
+                                checkCurrent()
+                            }
+                        }
+                        embedInto(speechStart, codes, anchor, decodeEmbedArray, 0)
+                        if (nativeBackboneActive) {
+                            val stepOk = measure("native_decode_step") {
+                                VieNeuNativeOps.backboneDecodeStep(backboneEngineHandle, decodeEmbedArray, promptLength + index, hiddenScratch)
+                            }
+                            if (!stepOk) break
+                        } else {
+                            val next = if (useWindowedCodec) {
+                                decodeTokenBuffer.clear()
+                                decodeTokenBuffer.put(decodeEmbedArray)
+                                decodeTokenBuffer.flip()
+                                decodePosBuffer.put(0, (promptLength + index).toLong())
+                                measure("decode_step") {
+                                    infer(decode, pastFeeds(state!!, layers) + mapOf("inputs_embeds" to decodeTokenTensor, "position_ids" to decodePosTensor), "vieneu_decode_step")
+                                }
+                            } else {
+                                val token = floats(decodeEmbedArray, 1, 1, hidden.toLong())
+                                val position = longs(longArrayOf((promptLength + index).toLong()), 1, 1)
+                                try {
+                                    measure("decode_step") {
+                                        infer(decode, pastFeeds(state!!, layers) + mapOf("inputs_embeds" to token, "position_ids" to position), "vieneu_decode_step")
+                                    }
+                                } finally { token.close(); position.close() }
+                            }
+                            state!!.close()
+                            state = next
+                        }
                     }
-                    if (tail != null) {
-                        val full = FloatArray(prefixSamples + tail.size)
-                        activeWindow.copyPrefixInto(full, prefixSamples)
-                        if (tail.isNotEmpty()) tail.copyInto(full, prefixSamples)
+                    state?.close()
+                    state = null
+                    checkCurrent()
+                    collectPendingCodec(wait = true)
+                    checkCurrent()
+                    val activeWindow = stream
+                    val samples = if (useCausalPipeline && !causalFailed && causalDecodedFrames > 0) {
+                        val prefixSamples = causalDecodedFrames * 3840
+                        val tail = if (causalDecodedFrames < frames.size) {
+                            decodeStreamRange(frames, causalDecodedFrames, frames.size)
+                        } else {
+                            FloatArray(0)
+                        }
+                        if (tail != null) {
+                            val full = FloatArray(prefixSamples + tail.size)
+                            if (activeWindow != null && activeWindow.causal) {
+                                activeWindow.copyPrefixInto(full, prefixSamples)
+                            } else {
+                                var offset = 0
+                                for (chunk in decodedChunks) {
+                                    val copyLen = minOf(chunk.size, prefixSamples - offset)
+                                    if (copyLen > 0) {
+                                        chunk.copyInto(full, offset, 0, copyLen)
+                                        offset += copyLen
+                                    }
+                                }
+                            }
+                            if (tail.isNotEmpty()) tail.copyInto(full, prefixSamples)
+                            full
+                        } else {
+                            decodeFrames(frames, 0)
+                        }
+                    } else if (useCausalPipeline && !causalFailed && frames.isNotEmpty()) {
+                        decodeStreamRange(frames, 0, frames.size) ?: decodeFrames(frames, 0)
+                    } else if (useWindowedCodec && activeWindow != null && activeWindow.sent > 0) {
+                        val sliceStart = maxOf(0, activeWindow.sent / 3840 - FrameWindow.CONTEXT_FRAMES)
+                        val tail = decodeFrames(frames, sliceStart)
+                        val outOffset = sliceStart * 3840
+                        val full = FloatArray(outOffset + tail.size)
+                        activeWindow.copyPrefixInto(full, outOffset)
+                        tail.copyInto(full, outOffset)
                         full
                     } else {
                         decodeFrames(frames, 0)
                     }
-                } else if (useWindowedCodec && activeWindow != null && activeWindow.sent > 0) {
-                    val sliceStart = maxOf(0, activeWindow.sent / 3840 - FrameWindow.CONTEXT_FRAMES)
-                    val tail = decodeFrames(frames, sliceStart)
-                    val outOffset = sliceStart * 3840
-                    val full = FloatArray(outOffset + tail.size)
-                    activeWindow.copyPrefixInto(full, outOffset)
-                    tail.copyInto(full, outOffset)
-                    full
-                } else {
-                    decodeFrames(frames, 0)
+                    return GeneratedAudio(samples, frames.size, ended)
+                } finally {
+                    val inflight = pendingCodec
+                    if (inflight != null) {
+                        pendingCodec = null
+                        try {
+                            inflight.get()
+                        } catch (_: Throwable) {
+                        }
+                    }
                 }
-                return GeneratedAudio(samples, frames.size, ended)
             } finally { state?.close() }
         }
         val selected = generate()
@@ -715,14 +848,27 @@ internal class VieNeuTurboRuntime(
         metrics?.value(if (usesFrameGraph) "lowMode" else "mediumMode", if (useWindowedCodec) "phase0" else "legacy")
         metrics?.value("nativeAccel", if (useWindowedCodec && VieNeuNativeOps.isLoaded) "on" else "off")
         metrics?.value("headBank", if (useWindowedCodec && headBankHandle != 0L) "int8_sdot" else "onnx")
-        metrics?.value("acousticEngine", if (useWindowedCodec && acousticEngineHandle != 0L && headBankHandle != 0L) "int8_sdot" else "onnx")
-        metrics?.value("backboneEngine", if (useWindowedCodec && backboneEngineHandle != 0L) "int8_sdot" else "onnx")
+        metrics?.value("acousticEngine", if (useWindowedCodec && acousticEngineHandle != 0L && headBankHandle != 0L) VieNeuNativeOps.acousticEngineMode(acousticEngineHandle) else "onnx")
+        metrics?.value("backboneEngine", if (useWindowedCodec && backboneEngineHandle != 0L) VieNeuNativeOps.backboneEngineMode(backboneEngineHandle) else "onnx")
         metrics?.value("codecEngine", if (useWindowedCodec && codecEngineHandle != 0L) VieNeuNativeOps.codecEngineMode(codecEngineHandle) else "onnx")
+        metrics?.value("codecPipeline", if (useWindowedCodec && codecEngineHandle != 0L && codecExecutor != null) "async_pool" else "sync")
         metrics?.value("nativeCaps", VieNeuNativeOps.cpuCaps())
         return selected.samples
     }
 
     override fun close() {
+        val exec = codecExecutor
+        codecExecutor = null
+        if (exec != null) {
+            exec.shutdown()
+            try {
+                if (!exec.awaitTermination(2, TimeUnit.SECONDS)) {
+                    exec.shutdownNow()
+                }
+            } catch (_: InterruptedException) {
+                exec.shutdownNow()
+            }
+        }
         if (codecEngineHandle != 0L) { VieNeuNativeOps.destroyCodecEngine(codecEngineHandle); codecEngineHandle = 0L }
         if (backboneEngineHandle != 0L) { VieNeuNativeOps.destroyBackboneEngine(backboneEngineHandle); backboneEngineHandle = 0L }
         if (acousticEngineHandle != 0L) { VieNeuNativeOps.destroyAcousticEngine(acousticEngineHandle); acousticEngineHandle = 0L }
@@ -753,6 +899,7 @@ internal class FrameWindow(
     private var previousOffset = 0
     private val prefixChunks = ArrayList<FloatArray>()
     private val framesBeforeStart = minOf(8, maxOf(6, kotlin.math.ceil(4.0 * rate.coerceAtLeast(1f)).toInt()))
+    private var causalFirstFrames = framesBeforeStart
     private var next = framesBeforeStart + 2
     private var previous: FloatArray? = null
     private var lastDelivery = started
@@ -762,10 +909,11 @@ internal class FrameWindow(
     var sent = 0
         private set
 
-    fun enableCausal() {
+    fun enableCausal(fastNative: Boolean = false) {
         if (!causal && sent == 0 && prefixChunks.isEmpty()) {
             causal = true
-            next = framesBeforeStart
+            causalFirstFrames = if (fastNative) minOf(4, framesBeforeStart) else framesBeforeStart
+            next = causalFirstFrames
         }
     }
 
@@ -779,7 +927,7 @@ internal class FrameWindow(
             return
         }
         if (sent == 0 && !samples.containsSpeech(samples.size)) {
-            next += framesBeforeStart
+            next = maxOf(next, totalDecoded / 3840) + causalFirstFrames
             return
         }
         val chunk = if (sent == 0 && prefixChunks.size > 1) {
@@ -794,13 +942,23 @@ internal class FrameWindow(
         sent = totalDecoded
         leadMs = (leadMs - (now - lastDelivery)).coerceAtLeast(0L) + duration
         lastDelivery = now
-        val group = minOf(next, maxOf(framesBeforeStart, (leadMs * rate / 80f).toInt()))
-        next = if (next >= 110) Int.MAX_VALUE else next + group
+        val anchorFrame = maxOf(next, totalDecoded / 3840)
+        val group = minOf(anchorFrame, maxOf(causalFirstFrames, (leadMs * rate / 80f).toInt()))
+        next = if (anchorFrame >= 110) Int.MAX_VALUE else anchorFrame + group
     }
 
     fun due(frames: Int): Boolean {
         if (frames != next) return false
-        if (sent == 0 && clock() - started > maxOf(400L, (framesBeforeStart * 80L * 0.85 / rate).toLong())) {
+        if (sent == 0 && clock() - started > maxOf(400L, (causalFirstFrames * 80L * 0.85 / rate).toLong())) {
+            next = Int.MAX_VALUE
+            return false
+        }
+        return true
+    }
+
+    fun dueAtLeast(frames: Int): Boolean {
+        if (frames < next) return false
+        if (sent == 0 && clock() - started > maxOf(400L, (causalFirstFrames * 80L * 0.85 / rate).toLong())) {
             next = Int.MAX_VALUE
             return false
         }
