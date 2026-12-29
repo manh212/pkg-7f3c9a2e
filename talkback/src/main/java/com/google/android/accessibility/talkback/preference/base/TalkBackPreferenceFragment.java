@@ -17,8 +17,11 @@ package com.google.android.accessibility.talkback.preference.base;
 
 import static com.google.android.accessibility.talkback.trainingcommon.TrainingUtils.GUP_SUPPORT_PORTAL_URL;
 
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
+import androidx.core.content.ContextCompat;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.net.Uri;
@@ -32,6 +35,8 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 import com.google.android.accessibility.talkback.licensing.AccountSession;
+import com.google.android.accessibility.talkback.licensing.HelpCenterUnreadStore;
+import com.google.android.accessibility.talkback.licensing.SupportNotifications;
 import androidx.preference.Preference.OnPreferenceChangeListener;
 import androidx.preference.PreferenceGroup;
 import androidx.preference.PreferenceGroupAdapter;
@@ -76,6 +81,14 @@ public class TalkBackPreferenceFragment extends TalkbackBaseFragment {
   private PreferenceScreen rootSearchScreen;
 
   private Optional<HatsSurveyRequester> hatsSurveyRequester;
+  private boolean unreadReceiverRegistered;
+  private final BroadcastReceiver unreadReceiver =
+      new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context ctx, Intent intent) {
+          updateCenterNotificationBadges();
+        }
+      };
 
   public TalkBackPreferenceFragment() {
     super(R.xml.preferences);
@@ -304,13 +317,57 @@ public class TalkBackPreferenceFragment extends TalkbackBaseFragment {
   @Override
   public void onResume() {
     super.onResume();
+    Context ctx = getContext();
     Preference renewalShortcut = findPreference("pref_payment_renewal_shortcut");
-    if (renewalShortcut != null && getContext() != null) {
-      renewalShortcut.setVisible(AccountSession.isExpiringOrExpired(getContext(), 3));
+    if (renewalShortcut != null && ctx != null) {
+      renewalShortcut.setVisible(AccountSession.isExpiringOrExpired(ctx, 3));
+    }
+    if (ctx != null && !unreadReceiverRegistered) {
+      ContextCompat.registerReceiver(
+          ctx,
+          unreadReceiver,
+          new IntentFilter(HelpCenterUnreadStore.ACTION_CHANGED),
+          ContextCompat.RECEIVER_NOT_EXPORTED);
+      unreadReceiverRegistered = true;
+    }
+    updateCenterNotificationBadges();
+    if (ctx != null) {
+      SupportNotifications.checkNowAsync(ctx);
     }
     updateSurveyOption();
     updatePhysicalKeyboardPreference();
     updateTtsOverlay();
+  }
+
+  @Override
+  public void onPause() {
+    Context ctx = getContext();
+    if (ctx != null && unreadReceiverRegistered) {
+      try {
+        ctx.unregisterReceiver(unreadReceiver);
+      } catch (IllegalArgumentException ignored) {
+      }
+      unreadReceiverRegistered = false;
+    }
+    super.onPause();
+  }
+
+  private void updateCenterNotificationBadges() {
+    Context ctx = getContext();
+    if (ctx == null || !isAdded()) {
+      return;
+    }
+    Preference helpCenter = findPreferenceByResId(R.string.pref_settings_group_help_center_key);
+    if (helpCenter != null) {
+      helpCenter.setSummary(
+          HelpCenterUnreadStore.formatSummary(HelpCenterUnreadStore.totalHelpCenterCount(ctx)));
+    }
+    Preference accountCenter = findPreference("pref_account_center");
+    if (accountCenter != null) {
+      accountCenter.setSummary(
+          HelpCenterUnreadStore.formatSummary(
+              HelpCenterUnreadStore.count(ctx, HelpCenterUnreadStore.BUCKET_ACCOUNT)));
+    }
   }
 
   @Override

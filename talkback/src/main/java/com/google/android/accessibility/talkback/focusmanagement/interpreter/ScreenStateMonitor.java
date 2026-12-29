@@ -107,7 +107,8 @@ public class ScreenStateMonitor implements WindowEventHandler {
         interpretation.getMainWindowsChanged()
             || (interpretation.getInputMethodChanged()
                 && inputMethodMonitor.useInputWindowAsActiveWindow());
-    if (windowsChanged && interpretation.areWindowsStable()) {
+    boolean needsInitialState = stableScreenState == null;
+    if ((windowsChanged || needsInitialState) && interpretation.areWindowsStable()) {
       areMainWindowsStable = true;
       AccessibilityWindowInfo activeWindow = interpretation.getReadyApplicationWindow();
       if (activeWindow == null) {
@@ -124,7 +125,9 @@ public class ScreenStateMonitor implements WindowEventHandler {
               activeWindow,
               interpretation.getEventStartTime(),
               interpretation.isInterpretFirstTimeWhenWakeUp());
-      onScreenStateChanged(stableScreenState, eventId);
+      if (windowsChanged) {
+        onScreenStateChanged(stableScreenState, eventId);
+      }
     }
   }
 

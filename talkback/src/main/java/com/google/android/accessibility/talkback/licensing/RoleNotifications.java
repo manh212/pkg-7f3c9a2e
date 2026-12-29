@@ -84,6 +84,7 @@ final class RoleNotifications {
   }
 
   private static void notify(Context context, int id, String title, String body) {
+    HelpCenterUnreadStore.record(context, HelpCenterUnreadStore.BUCKET_ACCOUNT, "role:" + id + ":" + body.hashCode());
     NotificationManager nm = context.getSystemService(NotificationManager.class);
     if (nm == null) return;
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
