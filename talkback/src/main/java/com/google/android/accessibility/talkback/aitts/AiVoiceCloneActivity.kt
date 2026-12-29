@@ -79,7 +79,7 @@ internal class CloneForm(context: Context) : LinearLayout(context) {
   val end = CloneSlider(context)
   val denoise = Switch(context).apply {
     text = "Lọc ồn"
-    isChecked = true
+    isChecked = false
     minimumHeight = (48 * resources.displayMetrics.density).toInt()
   }
   val input = EditText(context).apply {
@@ -158,7 +158,7 @@ class AiVoiceCloneActivity : Activity() {
   private val ttsListener: (AiVoiceModels.DownloadState) -> Unit = listener@{ state ->
     val action = pendingPreview ?: return@listener
     if (destroyed.get() || isFinishing) return@listener
-    if (state is AiVoiceModels.DownloadState.Ready && AiVoiceModels.isQualityInstalled(this, selectedQuality)) {
+    if (state is AiVoiceModels.DownloadState.Ready && AiVoiceModels.isQualityInstalled(this, AiVoiceModels.CLONE_QUALITY)) {
       pendingPreview = null
       action()
     } else if (state is AiVoiceModels.DownloadState.Failed && !AiVoiceModels.downloading()) {
@@ -454,11 +454,11 @@ class AiVoiceCloneActivity : Activity() {
   }
 
   private fun previewWhenReady(action: () -> Unit) {
-    if (dongLao || AiVoiceModels.isQualityInstalled(this, selectedQuality)) {
+    if (dongLao || AiVoiceModels.isQualityInstalled(this, AiVoiceModels.CLONE_QUALITY)) {
       action()
     } else {
       pendingPreview = action
-      AiVoiceModels.ensureQualityDownloading(this, selectedQuality)
+      AiVoiceModels.ensureQualityDownloading(this, AiVoiceModels.CLONE_QUALITY)
       ttsListener(AiVoiceModels.ttsState)
     }
   }
@@ -480,7 +480,7 @@ class AiVoiceCloneActivity : Activity() {
       }
     }
     if (dongLao) dongPreview.play(this, text, voiceId, completed)
-    else AiTtsEngine.speakWithVoiceId(this, text, voiceId, selectedQuality, stream = AudioManager.STREAM_MUSIC) { completed(it) }
+    else AiTtsEngine.speakWithVoiceId(this, text, voiceId, AiVoiceModels.CLONE_QUALITY, stream = AudioManager.STREAM_MUSIC) { completed(it) }
   }
 
   private fun onSaveClicked() {

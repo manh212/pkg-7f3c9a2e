@@ -238,7 +238,8 @@ internal class VieNeuTurboRuntime(
             TurboVoiceConditioning.resolve(custom ?: presets.getJSONObject(voice), custom != null)
         }
         val anchor = speakerAnchors.getOrPut(voice) { speakerAnchor(profile.speaker) }
-        refPromptCache.getOrPut(voice) { buildRefPrompt(profile.codes.take(referenceFrameLimit), anchor) }
+        val references = if (profile.isCustom) profile.codes else profile.codes.take(referenceFrameLimit)
+        refPromptCache.getOrPut(voice) { buildRefPrompt(references, anchor) }
     }
 
     private fun buildRefPrompt(references: List<IntArray>, anchor: FloatArray): FloatArray {
@@ -530,7 +531,7 @@ internal class VieNeuTurboRuntime(
             val custom = customVoice(voice)
             TurboVoiceConditioning.resolve(custom ?: presets.getJSONObject(voice), custom != null)
         }
-        val references = profile.codes.take(referenceFrameLimit)
+        val references = if (profile.isCustom) profile.codes else profile.codes.take(referenceFrameLimit)
         val anchor = measure("speakerAnchor") {
             speakerAnchors.getOrPut(voice) { speakerAnchor(profile.speaker) }
         }

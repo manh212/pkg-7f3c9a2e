@@ -5,7 +5,7 @@ import java.nio.ByteBuffer
 import java.security.MessageDigest
 
 internal object TurboVoiceConditioning {
-    data class Profile(val speaker: FloatArray, val codes: List<IntArray>, val originalFrames: Int, val identity: String)
+    data class Profile(val speaker: FloatArray, val codes: List<IntArray>, val originalFrames: Int, val identity: String, val isCustom: Boolean = false)
 
     fun resolve(value: JSONObject, custom: Boolean): Profile {
         val vector = value.getJSONArray("speaker_emb")
@@ -28,6 +28,6 @@ internal object TurboVoiceConditioning {
         speaker.forEach { number(it.toRawBits()) }
         number(codes.size)
         codes.forEach { row -> row.forEach(::number) }
-        return Profile(speaker, codes, all.size, digest.digest().joinToString("") { "%02x".format(it) })
+        return Profile(speaker, codes, all.size, digest.digest().joinToString("") { "%02x".format(it) }, custom)
     }
 }

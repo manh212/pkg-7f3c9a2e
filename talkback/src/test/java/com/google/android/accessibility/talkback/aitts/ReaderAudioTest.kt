@@ -174,9 +174,9 @@ class ReaderAudioTest {
     assertEquals("Điểm bắt đầu", form.start.contentDescription)
     assertEquals("Điểm kết thúc", form.end.contentDescription)
     assertEquals("Lọc ồn", form.denoise.text.toString())
-    assertTrue(form.denoise.isChecked)
-    form.denoise.performClick()
     assertFalse(form.denoise.isChecked)
+    form.denoise.performClick()
+    assertTrue(form.denoise.isChecked)
     form.enableControls(false)
     assertFalse(form.denoise.isEnabled)
     form.enableControls(true)
@@ -189,7 +189,7 @@ class ReaderAudioTest {
     }
     assertTrue(form.start.performAccessibilityAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, null))
     assertEquals(CloneRange(66, 95), range)
-    assertFalse(form.denoise.isChecked)
+    assertTrue(form.denoise.isChecked)
     assertTrue(form.start.performAccessibilityAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD, null))
     assertEquals(CloneRange(65, 95), range)
     form.showSample(false)
@@ -462,5 +462,19 @@ class ReaderAudioTest {
     }
     val limited = VieNeuClarity().toPcm16(hot)
     assertTrue(limited.all { kotlin.math.abs(it.toInt()) < 32400 })
+  }
+
+  @Test
+  fun voiceReferencePreparationPreservesOriginalAudioWithoutGainOrChannelAlteration() {
+    val rate = 48000
+    val len = rate * 4
+    val quiet = FloatArray(len) { 0.01f * kotlin.math.sin(2.0 * Math.PI * 200.0 * it / rate).toFloat() }
+    val silent = FloatArray(len) { 0f }
+    val ref = vn.nghetruyen.app.audio.localtts.VoiceReference(quiet, rate, listOf(quiet, silent))
+    val prepared = vn.nghetruyen.app.audio.localtts.VoiceReferencePreparation.prepare(ref) {}
+    assertEquals("", prepared.notes)
+    assertEquals(len, prepared.reference.samples.size)
+    assertEquals(2, prepared.reference.channels.size)
+    assertEquals(quiet[100], prepared.reference.samples[100], 0f)
   }
 }

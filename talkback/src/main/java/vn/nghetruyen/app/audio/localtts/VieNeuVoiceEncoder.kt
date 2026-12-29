@@ -41,19 +41,9 @@ internal class VieNeuVoiceEncoder(private val directory: File, private val check
             VoiceReference(clean(VoiceCloneDsp.resample(prepared.reference.samples, prepared.reference.sampleRate, 44_100, check)), 44_100)
         } else prepared.reference
         check()
-        stage("Đang chọn đoạn giọng sạch nhất")
-        val speakerSelection = VoiceReferenceQuality.selectForSpeaker(wave.samples, wave.sampleRate, check)
-        val codecSelection = VoiceReferenceQuality.selectForCodec(wave.samples, wave.sampleRate, check = check)
-        val notes = buildList {
-            if (prepared.notes.isNotBlank()) add(prepared.notes)
-            if (codecSelection.trimmed) {
-                val startSec = codecSelection.startSample / wave.sampleRate.toDouble()
-                val endSec = codecSelection.endSample / wave.sampleRate.toDouble()
-                add(String.format(java.util.Locale.getDefault(), "Đã tự chọn đoạn sạch nhất (%.1f–%.1f giây)", startSec, endSec))
-            }
-        }.joinToString(" · ")
+        val notes = prepared.notes
         stage("Đang nhận diện giọng")
-        val input16 = VoiceCloneDsp.resample(speakerSelection.samples, wave.sampleRate, 16_000, check)
+        val input16 = VoiceCloneDsp.resample(wave.samples, wave.sampleRate, 16_000, check)
         val features = VoiceCloneDsp.fbank(input16, check)
         val speaker = graph("speaker_encoder.onnx", { mapOf("input" to floats(features, 1, (features.size / 80).toLong(), 80)) }) {
             array(it[0] as OnnxTensor)
@@ -61,7 +51,7 @@ internal class VieNeuVoiceEncoder(private val directory: File, private val check
         require(speaker.size == 192 && speaker.all { it.isFinite() }) { "Không nhận diện được giọng từ mẫu." }
         check()
         stage("Đang mã hóa âm thanh mẫu")
-        val input48 = VoiceCloneDsp.resample(codecSelection.samples, wave.sampleRate, 48_000, check)
+        val input48 = VoiceCloneDsp.resample(wave.samples, wave.sampleRate, 48_000, check)
         val count = ((input48.size + 3839) / 3840) * 3840
         val stereo = FloatArray(count * 2)
         input48.copyInto(stereo); input48.copyInto(stereo, count)
