@@ -67,7 +67,25 @@ class LocalModelManager private constructor(context: Context) {
   @Volatile private var llm: RemoteLocalLlm? = null
   private var llmKey: Triple<LocalModel, Boolean, Long>? = null
 
-  val store = LocalModelStore(File(appContext.filesDir, "models"))
+  val store = LocalModelStore(resolveModelsDir(appContext))
+
+  private fun resolveModelsDir(context: Context): File {
+    val target = File(context.noBackupFilesDir, "models")
+    val legacy = File(context.filesDir, "models")
+    if (legacy.isDirectory) {
+      if (!target.exists()) {
+        target.parentFile?.mkdirs()
+        if (legacy.renameTo(target)) return target
+      }
+      target.mkdirs()
+      legacy.listFiles()?.forEach { child ->
+        val dest = File(target, child.name)
+        if (!dest.exists()) child.renameTo(dest)
+      }
+      if (legacy.listFiles().isNullOrEmpty()) legacy.delete()
+    }
+    return target
+  }
 
   @Volatile
   var state: State = State.Idle

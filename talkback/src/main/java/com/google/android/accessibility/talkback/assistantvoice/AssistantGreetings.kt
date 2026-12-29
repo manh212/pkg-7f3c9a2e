@@ -306,8 +306,19 @@ object AssistantGreetings {
     (rapidReusePool + regularPool + morningPool + noonPool + afternoonPool +
       eveningPool + lateNightPool + longAbsencePool + aiFlavorPool + firstTimePool).distinct()
 
-  private fun cacheDir(context: Context): File =
-    File(context.applicationContext.filesDir, "assistant_greetings_cache")
+  private fun cacheDir(context: Context): File {
+    val app = context.applicationContext
+    val target = File(app.noBackupFilesDir, "assistant_greetings_cache")
+    val legacy = File(app.filesDir, "assistant_greetings_cache")
+    if (legacy.isDirectory) {
+      if (!target.exists()) {
+        legacy.renameTo(target)
+      } else {
+        legacy.deleteRecursively()
+      }
+    }
+    return target
+  }
 
   private fun wavFileFor(context: Context, greeting: String): File {
     val digest = MessageDigest.getInstance("SHA-256").digest(greeting.trim().toByteArray(Charsets.UTF_8))

@@ -357,6 +357,11 @@ object PluginManager {
         loaders.remove(expectedPluginId)
         if (expectedPluginId == "meridian_lyrics") PluginHostBridge.closeLyricsPanel()
         pruneOldVersions(root, keep = setOf(manifest.versionCode, previous))
+        val legacyRoot = alternatePluginDir(context, expectedPluginId)
+        if (legacyRoot.exists() && legacyRoot != root) {
+          makeWritableRecursive(legacyRoot)
+          legacyRoot.deleteRecursively()
+        }
       }
       CasioPackage.notifyChanged(context, expectedPluginId)
       return manifest
@@ -374,10 +379,11 @@ object PluginManager {
       loaders.remove(pluginId)
       if (pluginId == "meridian_lyrics") PluginHostBridge.closeLyricsPanel()
       PluginBootReceiver.unregister(context, pluginId)
-      val root = pluginDir(context, pluginId)
-      if (root.exists()) {
-        makeWritableRecursive(root)
-        root.deleteRecursively()
+      for (root in listOf(pluginDir(context, pluginId), alternatePluginDir(context, pluginId))) {
+        if (root.exists()) {
+          makeWritableRecursive(root)
+          root.deleteRecursively()
+        }
       }
     }
     CasioPackage.notifyChanged(context, pluginId)
@@ -423,7 +429,7 @@ object PluginManager {
       return null
     }
     synchronized(lock) {
-      val root = pluginDir(context, pluginId)
+      val root = existingPluginRoot(context, pluginId)
       var state = readState(root) ?: return null
       if (state.active <= 0) return null
       fun visionVersion(): Int =
@@ -507,9 +513,9 @@ object PluginManager {
     if (PluginLicenseVault.isProtectedPlugin(pluginId) && !isProtectedRuntimeAllowed(context, pluginId)) {
       throw IOException("Tiện ích chưa được cấp quyền sử dụng.")
     }
-    val state = readState(pluginDir(context, pluginId))
-    if (state != null && state.active > 0) {
-      val dir = File(versionDir(context, pluginId, state.active), "assets")
+    val activeDir = activePluginDir(context, pluginId)
+    if (activeDir != null) {
+      val dir = File(activeDir, "assets")
       val candidate = resolveSafe(dir, relativeAssetPath)
       val encrypted = File(candidate.parentFile, candidate.name + PluginLicenseVault.ENC_SUFFIX)
       if (encrypted.isFile) {
@@ -550,7 +556,7 @@ object PluginManager {
 
   private fun recordFailureAndRollback(context: Context, pluginId: String): Boolean {
     synchronized(lock) {
-      val root = pluginDir(context, pluginId)
+      val root = existingPluginRoot(context, pluginId)
       val state = readState(root) ?: return false
       val failures = state.bootFailures + 1
       if (failures >= MAX_BOOT_FAILURES && state.previous > 0 && state.previous != state.active) {
@@ -1040,6 +1046,14 @@ object PluginManager {
       ),
       pluginId,
     )
+
+  private fun existingPluginRoot(context: Context, pluginId: String): File {
+    val primary = pluginDir(context, pluginId)
+    if (resolveActivePluginDir(primary) != null) return primary
+    val alternate = alternatePluginDir(context, pluginId)
+    if (resolveActivePluginDir(alternate) != null) return alternate
+    return primary
+  }
 
   private fun resolveActivePluginDir(root: File): File? {
     val state = readState(root) ?: return null

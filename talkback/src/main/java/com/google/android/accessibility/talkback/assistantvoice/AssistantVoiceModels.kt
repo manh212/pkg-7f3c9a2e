@@ -45,10 +45,30 @@ class AssistantVoiceModels private constructor(context: Context) {
   }
 
   private val appContext = context.applicationContext
-  val directory = File(appContext.filesDir, "assistant_voice")
+  val directory = File(appContext.noBackupFilesDir, "assistant_voice")
 
   init {
+    migrateLegacyDirectory()
     com.google.android.accessibility.talkback.actor.gemini.VpsAiProxy.init(appContext)
+  }
+
+  private fun migrateLegacyDirectory() {
+    val legacy = File(appContext.filesDir, "assistant_voice")
+    if (!legacy.isDirectory) return
+    if (!directory.exists()) {
+      directory.parentFile?.mkdirs()
+      if (legacy.renameTo(directory)) return
+    }
+    directory.mkdirs()
+    legacy.listFiles()?.forEach { child ->
+      val dest = File(directory, child.name)
+      if (!dest.exists()) {
+        child.renameTo(dest)
+      }
+    }
+    if (legacy.listFiles().isNullOrEmpty()) {
+      legacy.delete()
+    }
   }
   private val main = Handler(Looper.getMainLooper())
   private val worker =

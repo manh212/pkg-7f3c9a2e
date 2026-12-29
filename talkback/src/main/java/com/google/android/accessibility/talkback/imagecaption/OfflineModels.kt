@@ -58,7 +58,7 @@ internal object OfflineModels {
     }
     return FeaturePlugins.bundledAsset(context, packageId, model.path)
       ?.takeIf { it.isFile && it.length() == model.size }
-      ?: File(context.filesDir, model.path)
+      ?: privateModelFile(context, model.path)
   }
 
   @JvmStatic fun ocrGroup(featureId: String): Group = when (featureId) {
@@ -87,9 +87,27 @@ internal object OfflineModels {
     if (group == Group.SCREEN_OCR) OcrModelDownload.update(value)
   }
 
+  private fun privateModelFile(context: Context, relativePath: String): File {
+    val target = File(context.noBackupFilesDir, relativePath)
+    if (!target.isFile) {
+      val legacy = File(context.filesDir, relativePath)
+      if (legacy.isFile) {
+        target.parentFile?.mkdirs()
+        if (!legacy.renameTo(target)) {
+          return legacy
+        }
+      }
+    }
+    return target
+  }
+
   @JvmStatic fun request(context: Context, group: Group) {
-    if (isReady(context, group) || !active.add(group)) return
     val app = context.applicationContext
+    if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.isLicensed(app)) {
+      publish(group, Status(failed = true))
+      return
+    }
+    if (isReady(context, group) || !active.add(group)) return
     com.google.android.accessibility.talkback.actor.gemini.VpsAiProxy.init(app)
     publish(group, Status(progress = 0))
     executor.execute {

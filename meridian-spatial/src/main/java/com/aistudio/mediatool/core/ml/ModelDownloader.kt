@@ -46,7 +46,23 @@ class ModelDownloader(private val context: Context) {
 
 
     private val modelDir: File
-        get() = File(context.filesDir, "models").apply { mkdirs() }
+        get() {
+            val target = File(context.noBackupFilesDir, "models")
+            val legacy = File(context.filesDir, "models")
+            if (legacy.isDirectory) {
+                if (!target.exists()) {
+                    target.parentFile?.mkdirs()
+                    if (legacy.renameTo(target)) return target
+                }
+                target.mkdirs()
+                legacy.listFiles()?.forEach { child ->
+                    val dest = File(target, child.name)
+                    if (!dest.exists()) child.renameTo(dest)
+                }
+                if (legacy.listFiles().isNullOrEmpty()) legacy.delete()
+            }
+            return target.apply { mkdirs() }
+        }
 
     fun modelFile(spec: ModelSpec): File = File(modelDir, spec.fileName)
 

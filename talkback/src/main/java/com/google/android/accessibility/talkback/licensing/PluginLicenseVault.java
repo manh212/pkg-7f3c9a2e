@@ -203,8 +203,39 @@ public final class PluginLicenseVault {
     if (!active) {
       PluginManager.evictProtectedLoaders();
       clearDecryptedAssetCache(context);
+      purgeUnlicensedDownloadedModelsAsync(context);
     } else {
       PluginManager.evictDisallowedLoaders(context);
+    }
+  }
+
+  private static void purgeUnlicensedDownloadedModelsAsync(Context context) {
+    Context app = context.getApplicationContext();
+    Context target = app != null ? app : context;
+    SEAL_EXECUTOR.execute(() -> purgeUnlicensedDownloadedModels(target));
+  }
+
+  private static void purgeUnlicensedDownloadedModels(Context context) {
+    if (!isUserUnlocked(context)) return;
+    String[] dirs = new String[] {
+        "assistant_voice",
+        "assistant_greetings_cache",
+        "offline-ocr-v1",
+        "vietocr-v1",
+        "recognition-models-v1",
+        "models",
+        "local-tts",
+        "meridian-native-cache",
+    };
+    File[] roots = new File[] { context.getNoBackupFilesDir(), context.getFilesDir() };
+    for (File root : roots) {
+      if (root == null) continue;
+      for (String name : dirs) {
+        try {
+          deleteRecursive(new File(root, name));
+        } catch (Exception ignored) {
+        }
+      }
     }
   }
 

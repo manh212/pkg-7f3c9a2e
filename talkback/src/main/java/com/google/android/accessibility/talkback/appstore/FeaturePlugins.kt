@@ -43,8 +43,7 @@ internal object FeaturePlugins {
   private const val OCR_CLASS = "$PACKAGE.TesseractPluginEngine"
   private val ocrEngines = mutableMapOf<String, Pair<Class<*>, OcrRecognizerPlugin>>()
 
-  fun usesNoBackupStorage(id: String): Boolean =
-    id in packagesInPrivateStorage || id.startsWith("a11y_")
+  fun usesNoBackupStorage(id: String): Boolean = true
 
   private val packagesInPrivateStorage = setOf(
     VnspeakIntegration.PLUGIN_ID, MeridianLauncherIntegration.PLUGIN_ID, RecorderIntegration.PLUGIN_ID, PhoneIntegration.PLUGIN_ID, MeridianAssistantIntegration.PLUGIN_ID, LOCAL_LLM, QR_BARCODE, OCR, GUIDED_PHOTO,
