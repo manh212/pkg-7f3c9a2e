@@ -156,6 +156,7 @@ object VpsDistribution {
     token: String? = null,
     connectTimeoutMs: Int = FILE_CONNECT_TIMEOUT_MS,
     readTimeoutMs: Int = FILE_READ_TIMEOUT_MS,
+    context: Context? = null,
   ): HttpURLConnection {
     val valid = url == "$ROOT/update" || url == "$ROOT/update/beta" || url == "$ROOT/catalog" ||
       (url.startsWith("$ROOT/file/") && runCatching { fileUrl(url.removePrefix("$ROOT/file/")) == url }.getOrDefault(false))
@@ -171,7 +172,7 @@ object VpsDistribution {
     connection.instanceFollowRedirects = false
     connection.setRequestProperty("Accept-Encoding", "identity")
     if (token != null) {
-      connection.setRequestProperty("X-Meridian-Proof", AccountSession.downloadProof(url, token))
+      connection.setRequestProperty("X-Meridian-Proof", AccountSession.downloadProof(checkNotNull(context), url, token))
       connection.setRequestProperty("Authorization", "Bearer $token")
     }
     return connection
@@ -180,7 +181,7 @@ object VpsDistribution {
   @JvmOverloads
   fun authorizedFileConnection(context: Context, url: String, network: Network? = null): HttpURLConnection {
     val token = AccountSession.distributionBearer(context)
-    return connection(url, network = network, token = token).also {
+    return connection(url, network = network, token = token, context = context).also {
       ProtectedHttpResponse.trackProtectedConnection(context, it, token)
     }
   }
@@ -216,6 +217,7 @@ object VpsDistribution {
         url,
         network = network,
         token = token,
+        context = context,
         connectTimeoutMs = METADATA_CONNECT_TIMEOUT_MS,
         readTimeoutMs = METADATA_READ_TIMEOUT_MS,
       )

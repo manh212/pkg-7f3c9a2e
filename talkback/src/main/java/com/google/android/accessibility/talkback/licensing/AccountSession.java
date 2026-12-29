@@ -1014,8 +1014,42 @@ public final class AccountSession {
     });
   }
 
-  public static String downloadProof(String url, String token) throws IOException {
-    return VpsConnection.downloadProof(url, token, 100000200 + com.google.android.accessibility.talkback.BuildConfig.COMMIT_COUNT);
+  private static final Object APK_DIGEST_LOCK = new Object();
+  private static String apkDigest;
+  private static String apkFileId;
+
+  private static String installedApkDigest(Context context) throws IOException {
+    File apk = new File(context.getApplicationInfo().sourceDir);
+    String fileId = apk.getPath() + ":" + apk.length() + ":" + apk.lastModified();
+    synchronized (APK_DIGEST_LOCK) {
+      if (fileId.equals(apkFileId) && apkDigest != null) return apkDigest;
+      try (FileInputStream input = new FileInputStream(apk)) {
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        byte[] buffer = new byte[65536];
+        int count;
+        while ((count = input.read(buffer)) != -1) digest.update(buffer, 0, count);
+        StringBuilder hex = new StringBuilder(64);
+        for (byte b : digest.digest()) hex.append(String.format(Locale.ROOT, "%02x", b));
+        apkDigest = hex.toString();
+        apkFileId = fileId;
+        return apkDigest;
+      } catch (java.security.NoSuchAlgorithmException e) {
+        throw new IOException("Không thể xác minh bản cài Meridian.", e);
+      }
+    }
+  }
+
+  public static String downloadProof(Context context, String url, String token) throws IOException {
+    if (Looper.myLooper() == Looper.getMainLooper()) throw new IOException("Yêu cầu tải phải chạy nền.");
+    try {
+      android.content.pm.PackageInfo info =
+          context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
+      return VpsConnection.downloadProof(url, token, info.versionCode,
+          com.google.android.accessibility.talkback.BuildConfig.MERIDIAN_BETA ? "beta" : "main",
+          installedApkDigest(context));
+    } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+      throw new IOException("Không đọc được phiên bản Meridian.", e);
+    }
   }
 
   public static String distributionBearer(Context context) throws IOException {

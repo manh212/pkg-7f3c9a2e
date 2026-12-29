@@ -201,7 +201,7 @@ public final class ServerAssetVault {
         conn.setConnectTimeout(8000);
         conn.setReadTimeout(10000);
         conn.setInstanceFollowRedirects(false);
-        conn.setRequestProperty("X-Meridian-Proof", AccountSession.downloadProof(conn.getURL().toString(), bearer));
+        conn.setRequestProperty("X-Meridian-Proof", AccountSession.downloadProof(target, conn.getURL().toString(), bearer));
         conn.setRequestProperty("Authorization", "Bearer " + bearer);
         conn.setRequestProperty("Accept", "application/json");
         int code = conn.getResponseCode();
@@ -368,7 +368,7 @@ public final class ServerAssetVault {
       conn.setConnectTimeout(15000);
       conn.setReadTimeout(30000);
       conn.setInstanceFollowRedirects(false);
-      conn.setRequestProperty("X-Meridian-Proof", AccountSession.downloadProof(conn.getURL().toString(), bearer));
+      conn.setRequestProperty("X-Meridian-Proof", AccountSession.downloadProof(context, conn.getURL().toString(), bearer));
       conn.setRequestProperty("Authorization", "Bearer " + bearer);
       conn.setRequestProperty("Accept", "application/octet-stream");
       int code = conn.getResponseCode();
@@ -519,7 +519,7 @@ public final class ServerAssetVault {
     HttpsURLConnection conn = (HttpsURLConnection) new URL(resolved).openConnection();
     VpsTlsPinning.apply(conn);
     conn.setInstanceFollowRedirects(false);
-    conn.setRequestProperty("X-Meridian-Proof", AccountSession.downloadProof(conn.getURL().toString(), bearer));
+    conn.setRequestProperty("X-Meridian-Proof", AccountSession.downloadProof(ctx, conn.getURL().toString(), bearer));
     conn.setRequestProperty("Authorization", "Bearer " + bearer);
     ProtectedHttpResponse.trackProtectedConnection(ctx, conn, bearer);
     return conn;
@@ -532,6 +532,6 @@ public final class ServerAssetVault {
     if (bearer == null || bearer.isEmpty()) {
       throw new IOException("Cần phiên đăng nhập hợp lệ để tải mô hình từ máy chủ.");
     }
-    return new String[] {resolved, bearer, AccountSession.downloadProof(resolved, bearer)};
+    return new String[] {resolved, bearer, AccountSession.downloadProof(ctx, resolved, bearer)};
   }
 }

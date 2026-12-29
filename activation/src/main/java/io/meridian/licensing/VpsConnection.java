@@ -57,7 +57,7 @@ public final class VpsConnection {
     return value;
   }
 
-  public static String downloadProof(String url, String token, int version) throws IOException {
+  public static String downloadProof(String url, String token, int version, String channel, String apkHash) throws IOException {
     try {
       URI target = new URI(url);
       String path = target.getPath();
@@ -73,12 +73,12 @@ public final class VpsConnection {
         hex.append(Character.forDigit((b >>> 4) & 15, 16));
         hex.append(Character.forDigit(b & 15, 16));
       }
-      String message = "meridian-download-v1\nGET\n" + path + "\n" + stamp + "\n" + nonce
-          + "\n" + version + "\n" + hex;
+      String message = "meridian-download-v2\nGET\n" + path + "\n" + stamp + "\n" + nonce
+          + "\n" + version + "\n" + channel + "\n" + apkHash + "\n" + hex;
       Signature signer = Signature.getInstance("SHA256withECDSA");
       signer.initSign(pair(null).getPrivate());
       signer.update(message.getBytes(StandardCharsets.UTF_8));
-      return "v1." + stamp + "." + nonce + "." + version + "."
+      return "v2." + stamp + "." + nonce + "." + version + "." + channel + "." + apkHash + "."
           + Base64.getEncoder().encodeToString(signer.sign());
     } catch (Exception e) {
       throw new IOException("Không xác minh được thiết bị. Hãy đăng nhập lại.", e);
