@@ -36,6 +36,7 @@
 #include <string>
 #include <thread>
 #include <time.h>
+#include <unordered_map>
 #include <vector>
 
 namespace {
@@ -228,6 +229,7 @@ const StreamProfile* findProfile(int32_t profileId) {
 }
 
 struct StreamHandle {
+  uintptr_t handleId = 0;
   AAudioStream* stream = nullptr;
   int32_t profileId = 0;
   bool useCallback = false;
@@ -261,8 +263,37 @@ struct StreamHandle {
   std::condition_variable writeCv;
 };
 
-StreamHandle* toHandle(jlong handle) {
-  return reinterpret_cast<StreamHandle*>(static_cast<uintptr_t>(handle));
+std::mutex gHandlesMutex;
+std::unordered_map<uintptr_t, std::shared_ptr<StreamHandle>> gActiveHandles;
+std::atomic<uintptr_t> gNextHandleId{1};
+
+uintptr_t registerHandle(const std::shared_ptr<StreamHandle>& handle) {
+  uintptr_t id = gNextHandleId.fetch_add(1, std::memory_order_relaxed);
+  if (id == 0) {
+    id = gNextHandleId.fetch_add(1, std::memory_order_relaxed);
+  }
+  handle->handleId = id;
+  std::lock_guard<std::mutex> lock(gHandlesMutex);
+  gActiveHandles.emplace(id, handle);
+  return id;
+}
+
+std::shared_ptr<StreamHandle> lookupHandle(uintptr_t id) {
+  if (id == 0) return nullptr;
+  std::lock_guard<std::mutex> lock(gHandlesMutex);
+  auto it = gActiveHandles.find(id);
+  return (it != gActiveHandles.end()) ? it->second : nullptr;
+}
+
+void unregisterHandle(uintptr_t id) {
+  if (id == 0) return;
+  std::lock_guard<std::mutex> lock(gHandlesMutex);
+  gActiveHandles.erase(id);
+}
+
+std::shared_ptr<StreamHandle> toHandle(jlong handle) {
+  if (handle == 0) return nullptr;
+  return lookupHandle(static_cast<uintptr_t>(handle));
 }
 
 void zeroOutput(void* audioData, aaudio_format_t format, int32_t numFrames) {
@@ -284,8 +315,11 @@ aaudio_data_callback_result_t onDataCallback(
     void* userData,
     void* audioData,
     int32_t numFrames) {
-  auto* h = static_cast<StreamHandle*>(userData);
-  if (h == nullptr || audioData == nullptr || numFrames <= 0) {
+  std::shared_ptr<StreamHandle> h = lookupHandle(reinterpret_cast<uintptr_t>(userData));
+  if (h == nullptr) {
+    return AAUDIO_CALLBACK_RESULT_STOP;
+  }
+  if (audioData == nullptr || numFrames <= 0) {
     return AAUDIO_CALLBACK_RESULT_CONTINUE;
   }
   if (h->stopping.load(std::memory_order_acquire) ||
@@ -370,7 +404,7 @@ void onErrorCallback(
     AAudioStream* /*stream*/,
     void* userData,
     aaudio_result_t error) {
-  auto* h = static_cast<StreamHandle*>(userData);
+  std::shared_ptr<StreamHandle> h = lookupHandle(reinterpret_cast<uintptr_t>(userData));
   if (h != nullptr) {
     h->disconnected.store(true, std::memory_order_release);
     h->writeCv.notify_all();
@@ -521,21 +555,29 @@ int64_t scoreHandle(const StreamHandle* h, const StreamProfile& profile) {
   return score;
 }
 
-void destroyHandle(StreamHandle* h) {
+void destroyHandle(const std::shared_ptr<StreamHandle>& h) {
   if (h == nullptr) return;
   if (h->useCallback) {
     h->stopping.store(true, std::memory_order_release);
+    h->disconnected.store(true, std::memory_order_release);
     h->writeCv.notify_all();
   }
-  if (h->stream != nullptr) {
-    // AAudioStream_close synchronously stops and joins the callback thread before returning.
-    AAudioStream_close(h->stream);
-    h->stream = nullptr;
+  unregisterHandle(h->handleId);
+  AAudioStream* stream = h->stream;
+  h->stream = nullptr;
+  if (stream != nullptr) {
+    aaudio_stream_state_t state = AAudioStream_getState(stream);
+    if (state == AAUDIO_STREAM_STATE_STARTED || state == AAUDIO_STREAM_STATE_STARTING) {
+      if (AAudioStream_requestStop(stream) == AAUDIO_OK) {
+        aaudio_stream_state_t nextState = state;
+        AAudioStream_waitForStateChange(stream, state, &nextState, 50'000'000LL);
+      }
+    }
+    AAudioStream_close(stream);
   }
-  delete h;
 }
 
-StreamHandle* tryOpenProfile(
+std::shared_ptr<StreamHandle> tryOpenProfile(
     const StreamProfile& profile,
     jint sampleRate,
     jint androidUsage,
@@ -558,10 +600,11 @@ StreamHandle* tryOpenProfile(
     return nullptr;
   }
 
-  auto handle = std::make_unique<StreamHandle>();
+  auto handle = std::make_shared<StreamHandle>();
   handle->profileId = profile.id;
   handle->useCallback = profile.useCallback;
   handle->format = profile.format;
+  const uintptr_t handleId = registerHandle(handle);
 
   AAudioStreamBuilder_setDirection(builder, AAUDIO_DIRECTION_OUTPUT);
   if (profile.format != AAUDIO_FORMAT_UNSPECIFIED) {
@@ -577,8 +620,9 @@ StreamHandle* tryOpenProfile(
     AAudioStreamBuilder_setDeviceId(builder, deviceId);
   }
   if (profile.useCallback) {
-    AAudioStreamBuilder_setDataCallback(builder, onDataCallback, handle.get());
-    AAudioStreamBuilder_setErrorCallback(builder, onErrorCallback, handle.get());
+    void* callbackToken = reinterpret_cast<void*>(handleId);
+    AAudioStreamBuilder_setDataCallback(builder, onDataCallback, callbackToken);
+    AAudioStreamBuilder_setErrorCallback(builder, onErrorCallback, callbackToken);
   }
 
   if (android_get_device_api_level() >= 28) {
@@ -601,6 +645,7 @@ StreamHandle* tryOpenProfile(
   AAudioStreamBuilder_delete(builder);
 
   if (res != AAUDIO_OK || stream == nullptr) {
+    unregisterHandle(handleId);
     std::ostringstream oss;
     oss << "open_err=" << res << "(" << AAudio_convertResultToText(res)
         << ",cb=" << (profile.useCallback ? 1 : 0)
@@ -622,6 +667,7 @@ StreamHandle* tryOpenProfile(
       actualFormat == AAUDIO_FORMAT_PCM_FLOAT || actualFormat == AAUDIO_FORMAT_PCM_I16 ||
       actualFormat == kFormatPcmI24Packed || actualFormat == kFormatPcmI32;
   if (!formatSupported) {
+    unregisterHandle(handleId);
     std::ostringstream oss;
     oss << "unsupported_fmt=" << actualFormat;
     outStatus = oss.str();
@@ -630,6 +676,7 @@ StreamHandle* tryOpenProfile(
   }
 
   if (perfMode != AAUDIO_PERFORMANCE_MODE_LOW_LATENCY) {
+    unregisterHandle(handleId);
     std::ostringstream oss;
     oss << "perf=" << perfMode << "(cb=" << (profile.useCallback ? 1 : 0)
         << ",share=" << sharingName(actualSharing)
@@ -643,6 +690,7 @@ StreamHandle* tryOpenProfile(
   }
 
   if (sampleRate > 0 && actualRate != sampleRate) {
+    unregisterHandle(handleId);
     std::ostringstream oss;
     oss << "rate=" << actualRate << "!=" << sampleRate;
     outStatus = oss.str();
@@ -699,7 +747,7 @@ StreamHandle* tryOpenProfile(
       std::ostringstream oss;
       oss << "start_err=" << startRes << "(state=" << nextState << ")";
       outStatus = oss.str();
-      destroyHandle(handle.release());
+      destroyHandle(handle);
       return nullptr;
     }
   }
@@ -719,7 +767,7 @@ StreamHandle* tryOpenProfile(
       "Opened AAudio stream: %s device=%d",
       outStatus.c_str(),
       AAudioStream_getDeviceId(stream));
-  return handle.release();
+  return handle;
 }
 
 }  // namespace
@@ -742,12 +790,12 @@ Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativeProb
   bool first = true;
   for (const auto& profile : kProfiles) {
     std::string status;
-    StreamHandle* h = tryOpenProfile(
+    std::shared_ptr<StreamHandle> h = tryOpenProfile(
         profile, sampleRate, androidUsage, deviceId, initialBursts, /*verifyStart=*/true, status);
     if (!first) report << "; ";
     first = false;
     if (h != nullptr) {
-      const int64_t score = scoreHandle(h, profile);
+      const int64_t score = scoreHandle(h.get(), profile);
       report << profile.label << "=OK(mmap=" << (h->mmapUsed ? 1 : 0)
              << ",cb=" << (h->useCallback ? 1 : 0)
              << ",share=" << sharingName(h->actualSharing)
@@ -797,7 +845,7 @@ Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativeOpen
     std::string status;
     const int maxAttempts = (strictProfile == JNI_TRUE) ? 3 : 1;
     for (int attempt = 0; attempt < maxAttempts; ++attempt) {
-      StreamHandle* h = tryOpenProfile(
+      std::shared_ptr<StreamHandle> h = tryOpenProfile(
           *preferred,
           sampleRate,
           androidUsage,
@@ -807,7 +855,7 @@ Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativeOpen
           status);
       if (h != nullptr) {
         setLastOpenStatus((strictProfile == JNI_TRUE ? "manual(" : "cached(") + status + ")");
-        return static_cast<jlong>(reinterpret_cast<uintptr_t>(h));
+        return static_cast<jlong>(h->handleId);
       }
       if (attempt + 1 < maxAttempts) {
         std::this_thread::sleep_for(std::chrono::milliseconds(30));
@@ -825,11 +873,11 @@ Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativeOpen
   for (const auto& profile : kProfiles) {
     if (profile.id == preferredProfileId) continue;
     std::string status;
-    StreamHandle* h = tryOpenProfile(
+    std::shared_ptr<StreamHandle> h = tryOpenProfile(
         profile, sampleRate, androidUsage, deviceId, initialBursts, /*verifyStart=*/false, status);
     if (h != nullptr) {
       setLastOpenStatus(status);
-      return static_cast<jlong>(reinterpret_cast<uintptr_t>(h));
+      return static_cast<jlong>(h->handleId);
     }
     failedSummary << " " << profile.label << "=" << status << ";";
   }
@@ -859,7 +907,7 @@ Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativeStar
     JNIEnv* /*env*/,
     jclass /*clazz*/,
     jlong handle) {
-  StreamHandle* h = toHandle(handle);
+  std::shared_ptr<StreamHandle> h = toHandle(handle);
   if (h == nullptr || h->stream == nullptr) return JNI_FALSE;
   if (h->useCallback && h->disconnected.load(std::memory_order_acquire)) {
     return JNI_FALSE;
@@ -898,7 +946,7 @@ Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativeWrit
     jfloatArray samples,
     jint numFrames,
     jlong timeoutNanos) {
-  StreamHandle* h = toHandle(handle);
+  std::shared_ptr<StreamHandle> h = toHandle(handle);
   if (h == nullptr || h->stream == nullptr || samples == nullptr || numFrames <= 0) {
     return AAUDIO_ERROR_ILLEGAL_ARGUMENT;
   }
@@ -912,7 +960,7 @@ Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativeWrit
   }
   aaudio_result_t written = 0;
   if (h->useCallback) {
-    written = writeCallbackRing(h, ptr, numFrames, timeoutNanos);
+    written = writeCallbackRing(h.get(), ptr, numFrames, timeoutNanos);
   } else if (h->format == AAUDIO_FORMAT_PCM_I16) {
     const size_t sampleCount = static_cast<size_t>(numFrames) * kChannelCount;
     if (h->i16Scratch.size() < sampleCount) {
@@ -952,7 +1000,7 @@ Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativePaus
     JNIEnv* /*env*/,
     jclass /*clazz*/,
     jlong handle) {
-  StreamHandle* h = toHandle(handle);
+  std::shared_ptr<StreamHandle> h = toHandle(handle);
   if (h == nullptr || h->stream == nullptr) return;
   if (h->useCallback) {
     h->stopping.store(true, std::memory_order_release);
@@ -989,7 +1037,7 @@ Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativeStop
     JNIEnv* /*env*/,
     jclass /*clazz*/,
     jlong handle) {
-  StreamHandle* h = toHandle(handle);
+  std::shared_ptr<StreamHandle> h = toHandle(handle);
   if (h == nullptr || h->stream == nullptr) return;
   if (h->useCallback) {
     h->stopping.store(true, std::memory_order_release);
@@ -1012,7 +1060,7 @@ Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativeGetS
     JNIEnv* /*env*/,
     jclass /*clazz*/,
     jlong handle) {
-  StreamHandle* h = toHandle(handle);
+  std::shared_ptr<StreamHandle> h = toHandle(handle);
   return (h != nullptr && h->stream != nullptr) ? AAudioStream_getSampleRate(h->stream) : 0;
 }
 
@@ -1021,7 +1069,7 @@ Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativeGetF
     JNIEnv* /*env*/,
     jclass /*clazz*/,
     jlong handle) {
-  StreamHandle* h = toHandle(handle);
+  std::shared_ptr<StreamHandle> h = toHandle(handle);
   return (h != nullptr && h->stream != nullptr) ? AAudioStream_getFramesPerBurst(h->stream) : 0;
 }
 
@@ -1030,7 +1078,7 @@ Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativeGetB
     JNIEnv* /*env*/,
     jclass /*clazz*/,
     jlong handle) {
-  StreamHandle* h = toHandle(handle);
+  std::shared_ptr<StreamHandle> h = toHandle(handle);
   return (h != nullptr && h->stream != nullptr) ? AAudioStream_getBufferSizeInFrames(h->stream) : -1;
 }
 
@@ -1039,7 +1087,7 @@ Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativeGetB
     JNIEnv* /*env*/,
     jclass /*clazz*/,
     jlong handle) {
-  StreamHandle* h = toHandle(handle);
+  std::shared_ptr<StreamHandle> h = toHandle(handle);
   return (h != nullptr && h->stream != nullptr) ? AAudioStream_getBufferCapacityInFrames(h->stream) : -1;
 }
 
@@ -1049,7 +1097,7 @@ Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativeSetB
     jclass /*clazz*/,
     jlong handle,
     jint requestedFrames) {
-  StreamHandle* h = toHandle(handle);
+  std::shared_ptr<StreamHandle> h = toHandle(handle);
   if (h == nullptr || h->stream == nullptr || requestedFrames <= 0) return -1;
   const int32_t burst = std::max(1, h->framesPerBurst);
   const int32_t capacity = std::max(burst, h->bufferCapacityFrames);
@@ -1072,7 +1120,7 @@ Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativeGetX
     JNIEnv* /*env*/,
     jclass /*clazz*/,
     jlong handle) {
-  StreamHandle* h = toHandle(handle);
+  std::shared_ptr<StreamHandle> h = toHandle(handle);
   if (h == nullptr || h->stream == nullptr) return 0;
   int32_t xruns = AAudioStream_getXRunCount(h->stream);
   if (h->useCallback) {
@@ -1086,7 +1134,7 @@ Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativeGetD
     JNIEnv* /*env*/,
     jclass /*clazz*/,
     jlong handle) {
-  StreamHandle* h = toHandle(handle);
+  std::shared_ptr<StreamHandle> h = toHandle(handle);
   return (h != nullptr && h->stream != nullptr) ? AAudioStream_getDeviceId(h->stream) : 0;
 }
 
@@ -1095,7 +1143,7 @@ Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativeIsPl
     JNIEnv* /*env*/,
     jclass /*clazz*/,
     jlong handle) {
-  StreamHandle* h = toHandle(handle);
+  std::shared_ptr<StreamHandle> h = toHandle(handle);
   if (h == nullptr || h->stream == nullptr) return JNI_FALSE;
   if (h->useCallback && h->disconnected.load(std::memory_order_acquire)) {
     return JNI_FALSE;
@@ -1111,7 +1159,7 @@ Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativeIsMM
     JNIEnv* /*env*/,
     jclass /*clazz*/,
     jlong handle) {
-  StreamHandle* h = toHandle(handle);
+  std::shared_ptr<StreamHandle> h = toHandle(handle);
   if (h == nullptr || h->stream == nullptr) return JNI_FALSE;
   if (auto isMMap = resolveIsMMapUsed()) {
     return isMMap(h->stream) ? JNI_TRUE : JNI_FALSE;
@@ -1124,7 +1172,7 @@ Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativeGetH
     JNIEnv* /*env*/,
     jclass /*clazz*/,
     jlong handle) {
-  StreamHandle* h = toHandle(handle);
+  std::shared_ptr<StreamHandle> h = toHandle(handle);
   if (h == nullptr || h->stream == nullptr) return -1;
   int64_t framePosition = 0;
   int64_t timeNanoseconds = 0;
