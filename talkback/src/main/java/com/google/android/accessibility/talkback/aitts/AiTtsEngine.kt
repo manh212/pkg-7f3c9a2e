@@ -638,7 +638,7 @@ object AiTtsEngine : InternalAiTts.Provider {
         val pieces = plan ?: readerPieces(synth, session, text, model, trace)
         prefix?.run()
         val tempo = prefix?.get() ?: VoiceTempo(clampedRate, clampedPitch)
-        val tierFast = isFastTier(app, model)
+        val tierFast = isFastTier(model)
         val buffered = ArrayList<ShortArray>(3)
         var startAfter = 1
         trace?.mark("split", "chunks=${pieces.size} navigation=$navigation cacheEnabled=${session != null}")
