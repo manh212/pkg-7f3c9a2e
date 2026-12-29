@@ -2751,8 +2751,10 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
 
     private fun yieldAllForCall() {
       val players = synchronized(instances) { instances.values.toList() }
-      LogUtils.d(TAG, "A call started, yielding AAudio on %d low-latency tracks", players.size)
-      for (player in players) {
+      val toYield = players.filter { !it.yieldedForCall && !it.released && !it.broken }
+      if (toYield.isEmpty()) return
+      LogUtils.d(TAG, "A call started, yielding AAudio on %d low-latency tracks", toYield.size)
+      for (player in toYield) {
         player.yieldAAudioForCall()
       }
     }
