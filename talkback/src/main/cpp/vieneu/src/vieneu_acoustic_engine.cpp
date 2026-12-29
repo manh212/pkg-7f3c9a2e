@@ -598,6 +598,80 @@ void gemv_q4_sdot(
         vst1q_f32(out + r, vsum);
     }
 }
+
+__attribute__((target("dotprod")))
+void gemv2_q4_sdot(
+    const uint8_t* w_q4,
+    const float* scales,
+    int out_dim,
+    int in_dim,
+    const int8_t* qx0,
+    const float* x_scales0,
+    const int32_t* x_sums8_0,
+    const int8_t* qx1,
+    const float* x_scales1,
+    const int32_t* x_sums8_1,
+    float* out0,
+    float* out1
+) {
+    const int nb = in_dim / 128;
+    const uint8x16_t m0f = vdupq_n_u8(0x0Fu);
+    for (int r = 0; r + 4 <= out_dim; r += 4) {
+        const uint8_t* p = w_q4 + static_cast<size_t>(r) * nb * 64;
+        const float* sc = scales + static_cast<size_t>(r) * nb;
+        float32x4_t vsum0 = vdupq_n_f32(0.0f);
+        float32x4_t vsum1 = vdupq_n_f32(0.0f);
+        for (int b = 0; b < nb; ++b, p += 256, sc += 4) {
+            __builtin_prefetch(p + 512, 0, 0);
+            const int8_t* xb0 = qx0 + b * 128;
+            const int8_t* xb1 = qx1 + b * 128;
+            int8x16_t x00 = vld1q_s8(xb0 + 0), x01 = vld1q_s8(xb0 + 16);
+            int8x16_t x02 = vld1q_s8(xb0 + 32), x03 = vld1q_s8(xb0 + 48);
+            int8x16_t x04 = vld1q_s8(xb0 + 64), x05 = vld1q_s8(xb0 + 80);
+            int8x16_t x06 = vld1q_s8(xb0 + 96), x07 = vld1q_s8(xb0 + 112);
+            int8x16_t x10 = vld1q_s8(xb1 + 0), x11 = vld1q_s8(xb1 + 16);
+            int8x16_t x12 = vld1q_s8(xb1 + 32), x13 = vld1q_s8(xb1 + 48);
+            int8x16_t x14 = vld1q_s8(xb1 + 64), x15 = vld1q_s8(xb1 + 80);
+            int8x16_t x16 = vld1q_s8(xb1 + 96), x17 = vld1q_s8(xb1 + 112);
+            int32x4_t a[4];
+            int32x4_t c[4];
+            for (int lane = 0; lane < 4; ++lane) {
+                const uint8_t* pl = p + lane * 64;
+                uint8x16_t v0 = vld1q_u8(pl + 0);
+                uint8x16_t v1 = vld1q_u8(pl + 16);
+                uint8x16_t v2 = vld1q_u8(pl + 32);
+                uint8x16_t v3 = vld1q_u8(pl + 48);
+                int8x16_t lo0 = vreinterpretq_s8_u8(vandq_u8(v0, m0f));
+                int8x16_t lo1 = vreinterpretq_s8_u8(vandq_u8(v1, m0f));
+                int8x16_t lo2 = vreinterpretq_s8_u8(vandq_u8(v2, m0f));
+                int8x16_t lo3 = vreinterpretq_s8_u8(vandq_u8(v3, m0f));
+                int8x16_t hi0 = vreinterpretq_s8_u8(vshrq_n_u8(v0, 4));
+                int8x16_t hi1 = vreinterpretq_s8_u8(vshrq_n_u8(v1, 4));
+                int8x16_t hi2 = vreinterpretq_s8_u8(vshrq_n_u8(v2, 4));
+                int8x16_t hi3 = vreinterpretq_s8_u8(vshrq_n_u8(v3, 4));
+                int32x4_t acc0 = vdupq_n_s32(0);
+                int32x4_t acc1 = vdupq_n_s32(0);
+                acc0 = vdotq_s32(acc0, lo0, x00); acc1 = vdotq_s32(acc1, lo0, x10);
+                acc0 = vdotq_s32(acc0, lo1, x01); acc1 = vdotq_s32(acc1, lo1, x11);
+                acc0 = vdotq_s32(acc0, lo2, x02); acc1 = vdotq_s32(acc1, lo2, x12);
+                acc0 = vdotq_s32(acc0, lo3, x03); acc1 = vdotq_s32(acc1, lo3, x13);
+                acc0 = vdotq_s32(acc0, hi0, x04); acc1 = vdotq_s32(acc1, hi0, x14);
+                acc0 = vdotq_s32(acc0, hi1, x05); acc1 = vdotq_s32(acc1, hi1, x15);
+                acc0 = vdotq_s32(acc0, hi2, x06); acc1 = vdotq_s32(acc1, hi2, x16);
+                acc0 = vdotq_s32(acc0, hi3, x07); acc1 = vdotq_s32(acc1, hi3, x17);
+                a[lane] = acc0;
+                c[lane] = acc1;
+            }
+            float32x4_t vsc = vld1q_f32(sc);
+            int32x4_t dots0 = vsubq_s32(vpaddq_s32(vpaddq_s32(a[0], a[1]), vpaddq_s32(a[2], a[3])), vdupq_n_s32(x_sums8_0[b]));
+            int32x4_t dots1 = vsubq_s32(vpaddq_s32(vpaddq_s32(c[0], c[1]), vpaddq_s32(c[2], c[3])), vdupq_n_s32(x_sums8_1[b]));
+            vsum0 = vfmaq_f32(vsum0, vcvtq_f32_s32(dots0), vmulq_n_f32(vsc, x_scales0[b]));
+            vsum1 = vfmaq_f32(vsum1, vcvtq_f32_s32(dots1), vmulq_n_f32(vsc, x_scales1[b]));
+        }
+        vst1q_f32(out0 + r, vsum0);
+        vst1q_f32(out1 + r, vsum1);
+    }
+}
 #endif
 
 void gemv_i8_fallback(
@@ -1175,6 +1249,16 @@ bool NativeAcousticEngine::generate_frame(
                 gemv_i8_fallback(ql.w + off, ql.scales + r0, ql.row_sums + r0, r1 - r0, ql.in_dim, qx0_loc, qa0_loc, dst0);
                 gemv_i8_fallback(ql.w + off, ql.scales + r0, ql.row_sums + r0, r1 - r0, ql.in_dim, qx1_loc, qa1_loc, dst1);
             } else {
+#if defined(__aarch64__)
+                if (has_sdot_) {
+                    const int nb = ql.in_dim / kQ4Block;
+                    const size_t w_off = static_cast<size_t>(r0) * nb * 64;
+                    const size_t s_off = static_cast<size_t>(r0) * nb;
+                    gemv2_q4_sdot(ql.w_q4 + w_off, ql.scales + s_off, r1 - r0, ql.in_dim,
+                        qx0_loc, xs0_loc, xm0_loc, qx1_loc, xs1_loc, xm1_loc, dst0, dst1);
+                    return;
+                }
+#endif
                 run_gemv1(ql, r0, r1, qx0_loc, qa0_loc, xs0_loc, xm0_loc, dst0);
                 run_gemv1(ql, r0, r1, qx1_loc, qa1_loc, xs1_loc, xm1_loc, dst1);
             }

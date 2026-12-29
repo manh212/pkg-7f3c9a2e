@@ -188,24 +188,12 @@ internal class VieNeuTurboRuntime(
                 headBankHandle = VieNeuNativeOps.createHeadBank(
                     textEmbeddingBytes, audioEmbeddingBytes, textVocabulary, audioVocabulary, codebooks, hidden,
                 )
-                val cachedAcFile = File(directory, "vieneu_acoustic_cached.onnx")
-                val siblingAcFile = if (cachedAcFile.isFile) null else sequenceOf(
-                    directory.parentFile,
-                    directory.parentFile?.parentFile,
-                ).filterNotNull().flatMap { root ->
-                    root.walkTopDown().maxDepth(3).filter { it.isFile && it.name == "vieneu_acoustic_cached.onnx" }
-                }.firstOrNull()
-                val frameAcFile = File(directory, "vieneu_frame.onnx")
-                val acFile = when {
-                    cachedAcFile.isFile -> cachedAcFile
-                    siblingAcFile != null -> siblingAcFile
-                    else -> frameAcFile
-                }
-                if (acFile.isFile) {
+                for (acFile in resolveNativeAcousticCandidates(directory, usesFrameGraph)) {
                     val handle = VieNeuNativeOps.createAcousticEngine(acFile.absolutePath)
                     if (handle != 0L) {
                         if (VieNeuNativeOps.acousticMaxCodebooks(handle) >= generatedCodebooks) {
                             acousticEngineHandle = handle
+                            break
                         } else {
                             VieNeuNativeOps.destroyAcousticEngine(handle)
                         }
@@ -897,6 +885,31 @@ internal class FrameWindow(
     private val deliver: (FloatArray) -> Unit,
 ) {
     companion object {
+        internal fun resolveNativeAcousticCandidates(directory: File, usesFrameGraph: Boolean): List<File> {
+            val frameAcFile = File(directory, "vieneu_frame.onnx")
+            val cachedAcFile = File(directory, "vieneu_acoustic_cached.onnx")
+            val siblingAcFile = if (cachedAcFile.isFile) null else sequenceOf(
+                directory.parentFile,
+                directory.parentFile?.parentFile,
+            ).filterNotNull().flatMap { root ->
+                root.walkTopDown().maxDepth(3).filter { it.isFile && it.name == "vieneu_acoustic_cached.onnx" }
+            }.firstOrNull()
+            val ordered = if (usesFrameGraph) {
+                listOfNotNull(
+                    frameAcFile.takeIf { it.isFile },
+                    cachedAcFile.takeIf { it.isFile },
+                    siblingAcFile,
+                )
+            } else {
+                listOfNotNull(
+                    cachedAcFile.takeIf { it.isFile },
+                    siblingAcFile,
+                    frameAcFile.takeIf { it.isFile },
+                )
+            }
+            return ordered.distinctBy { it.absolutePath }
+        }
+
         const val CONTEXT_FRAMES = 6
     }
     private val started = clock()

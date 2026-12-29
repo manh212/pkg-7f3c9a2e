@@ -519,4 +519,23 @@ class ReaderAudioTest {
     assertEquals(2, prepared.reference.channels.size)
     assertEquals(quiet[100], prepared.reference.samples[100], 0f)
   }
+
+  @Test
+  fun frameGraphPrefersNativeQ4AcousticFileOverSiblingInt8Cache() {
+    val root = java.nio.file.Files.createTempDirectory("vieneu-ac-select").toFile()
+    try {
+      val int4Dir = java.io.File(root, "vieneu-turbo-int4").apply { mkdirs() }
+      val int8Dir = java.io.File(root, "vieneu-turbo-int8").apply { mkdirs() }
+      val frameFile = java.io.File(int4Dir, "vieneu_frame.onnx").apply { writeBytes(byteArrayOf(1)) }
+      val siblingCached = java.io.File(int8Dir, "vieneu_acoustic_cached.onnx").apply { writeBytes(byteArrayOf(2)) }
+
+      val int4Candidates = vn.nghetruyen.app.audio.localtts.VieNeuTurboRuntime.resolveNativeAcousticCandidates(int4Dir, true)
+      assertEquals(listOf(frameFile.absolutePath, siblingCached.absolutePath), int4Candidates.map { it.absolutePath })
+
+      val nonFrameCandidates = vn.nghetruyen.app.audio.localtts.VieNeuTurboRuntime.resolveNativeAcousticCandidates(int4Dir, false)
+      assertEquals(listOf(siblingCached.absolutePath, frameFile.absolutePath), nonFrameCandidates.map { it.absolutePath })
+    } finally {
+      root.deleteRecursively()
+    }
+  }
 }

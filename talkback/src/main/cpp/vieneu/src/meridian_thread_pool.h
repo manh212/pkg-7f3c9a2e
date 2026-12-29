@@ -71,7 +71,7 @@ public:
     static MeridianThreadPool& codec_pool() {
         const unsigned int hw = std::thread::hardware_concurrency();
         if (hw >= 6) {
-            static MeridianThreadPool pool(hw >= 8 ? 4 : 2, 0, 6, 256);
+            static MeridianThreadPool pool(2, 0, 6, 256);
             return pool;
         }
         return shared();
