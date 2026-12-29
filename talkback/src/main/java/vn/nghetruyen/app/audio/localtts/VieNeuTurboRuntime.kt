@@ -877,13 +877,6 @@ internal class VieNeuTurboRuntime(
         refPromptCache.clear()
         super.close()
     }
-}
-
-internal class FrameWindow(
-    private val rate: Float,
-    private val clock: () -> Long = { System.nanoTime() / 1_000_000L },
-    private val deliver: (FloatArray) -> Unit,
-) {
     companion object {
         internal fun resolveNativeAcousticCandidates(directory: File, usesFrameGraph: Boolean): List<File> {
             val frameAcFile = File(directory, "vieneu_frame.onnx")
@@ -909,7 +902,15 @@ internal class FrameWindow(
             }
             return ordered.distinctBy { it.absolutePath }
         }
+    }
+}
 
+internal class FrameWindow(
+    private val rate: Float,
+    private val clock: () -> Long = { System.nanoTime() / 1_000_000L },
+    private val deliver: (FloatArray) -> Unit,
+) {
+    companion object {
         const val CONTEXT_FRAMES = 6
     }
     private val started = clock()
