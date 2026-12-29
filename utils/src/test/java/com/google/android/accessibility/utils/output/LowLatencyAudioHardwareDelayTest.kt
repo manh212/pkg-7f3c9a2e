@@ -142,99 +142,21 @@ class LowLatencyAudioHardwareDelayTest {
   }
 
   @Test
-  fun escalatingConsecutiveUnderrunThresholds_requireThreeThenSixThenNineConsecutiveShortfalls() {
-    assertEquals(0, LowLatencyAudio.computeGrowthLevel(192, 192, 96))
-    assertEquals(1, LowLatencyAudio.computeGrowthLevel(288, 192, 96))
-    assertEquals(2, LowLatencyAudio.computeGrowthLevel(384, 192, 96))
-    assertEquals(3, LowLatencyAudio.requiredUnderrunStreak(0))
-    assertEquals(6, LowLatencyAudio.requiredUnderrunStreak(1))
-    assertEquals(9, LowLatencyAudio.requiredUnderrunStreak(2))
-    assertEquals(false, LowLatencyAudio.shouldGrowForConsecutiveUnderruns(2, 0))
-    assertEquals(true, LowLatencyAudio.shouldGrowForConsecutiveUnderruns(3, 0))
-    assertEquals(false, LowLatencyAudio.shouldGrowForConsecutiveUnderruns(5, 1))
-    assertEquals(true, LowLatencyAudio.shouldGrowForConsecutiveUnderruns(6, 1))
-    assertEquals(false, LowLatencyAudio.shouldGrowForConsecutiveUnderruns(8, 2))
-    assertEquals(true, LowLatencyAudio.shouldGrowForConsecutiveUnderruns(9, 2))
-    val slowStep = LowLatencyAudio.slowBufferStepFrames(burstFrames = 240, baselineFrames = 1920)
-    assertEquals(480, slowStep)
-    assertEquals(0, LowLatencyAudio.computeGrowthLevel(1920, 1920, slowStep))
-    assertEquals(1, LowLatencyAudio.computeGrowthLevel(2400, 1920, slowStep))
-    assertEquals(6, LowLatencyAudio.requiredUnderrunStreak(1))
+  fun initialSizeUsesLiveBurstAndHonorsCapacity() {
+    assertEquals(192, LowLatencyAudio.initialFastFrames(96, false))
+    assertEquals(96, LowLatencyAudio.initialFastFrames(96, true))
+    assertEquals(384, LowLatencyAudio.initialFastFrames(192, false))
+    assertEquals(512, LowLatencyAudio.initialFastFrames(256, false))
+    assertEquals(96, AdaptiveAudioBuffer.initial(192, 96, 96, 1152))
+    assertEquals(192, AdaptiveAudioBuffer.initial(192, 2048, 96, 1152))
+    assertEquals(96, AdaptiveAudioBuffer.initial(192, 0, 96, 96))
+    assertEquals(480, LowLatencyAudio.slowBufferStepFrames(240, 1920))
   }
 
   @Test
-  fun computeGrowTargetFrames_growsByOneStepAtATimeUpToLimit() {
-    assertEquals(
-      768,
-      LowLatencyAudio.computeGrowTargetFrames(
-        currentFrames = 512,
-        stepFrames = 256,
-        limitFrames = 1024,
-        newUnderruns = 1,
-      ),
-    )
-    assertEquals(
-      768,
-      LowLatencyAudio.computeGrowTargetFrames(
-        currentFrames = 512,
-        stepFrames = 256,
-        limitFrames = 1152,
-        newUnderruns = 4,
-      ),
-    )
-    assertEquals(
-      1024,
-      LowLatencyAudio.computeGrowTargetFrames(
-        currentFrames = 768,
-        stepFrames = 256,
-        limitFrames = 1024,
-        newUnderruns = 1,
-      ),
-    )
-    assertEquals(
-      0,
-      LowLatencyAudio.computeGrowTargetFrames(
-        currentFrames = 1024,
-        stepFrames = 256,
-        limitFrames = 1024,
-        newUnderruns = 1,
-      ),
-    )
-    assertEquals(1, LowLatencyAudio.SMALL_BUFFER_SHORTFALL_LIMIT)
-  }
-
-  @Test
-  fun nativeBaselineFrames_startsAtLeast700OnMmapAndKeepsDefaultOnNonMmap() {
-    // AAudio MMAP (VERY_FAST): burst=96 -> 8 * 96 = 768 (>= 700)
-    assertEquals(768, LowLatencyAudio.nativeBaselineFrames(burstFrames = 96, mmapUsed = true))
-    assertEquals(768, LowLatencyAudio.fastBufferFrames(96, smallBuffer = false, rememberedFrames = 0, mmapUsed = true))
-    // Burst=192 -> 4 * 192 = 768; Burst=256 -> 3 * 256 = 768
-    assertEquals(768, LowLatencyAudio.nativeBaselineFrames(burstFrames = 192, mmapUsed = true))
-    assertEquals(768, LowLatencyAudio.nativeBaselineFrames(burstFrames = 256, mmapUsed = true))
-    // Non-MMAP (Legacy AAudio): keeps 2 * burst baseline (e.g. 512 on burst=256, 192 on burst=96)
-    assertEquals(512, LowLatencyAudio.nativeBaselineFrames(burstFrames = 256, mmapUsed = false))
-    assertEquals(192, LowLatencyAudio.nativeBaselineFrames(burstFrames = 96, mmapUsed = false))
-    assertEquals(512, LowLatencyAudio.fastBufferFrames(256, smallBuffer = false, rememberedFrames = 0, mmapUsed = false))
-    // Step-up from MMAP 768 baseline still advances one burst at a time up to limit
-    assertEquals(
-      864,
-      LowLatencyAudio.computeGrowTargetFrames(
-        currentFrames = 768,
-        stepFrames = 96,
-        limitFrames = 1152,
-        newUnderruns = 1,
-      ),
-    )
-    // Shrink never drops below MMAP 768 baseline
-    assertEquals(
-      0,
-      LowLatencyAudio.computeShrinkTargetFrames(
-        currentFrames = 768,
-        baselineFrames = 768,
-        stepFrames = 96,
-        cleanWrites = LowLatencyAudio.AAUDIO_SHRINK_CLEAN_WRITES,
-        elapsedSinceGrowthMs = LowLatencyAudio.AAUDIO_SHRINK_MIN_ELAPSED_MS,
-      ),
-    )
+  fun growthTakesOneStepUpToCapacity() {
+    assertEquals(768, LowLatencyAudio.computeGrowTargetFrames(512, 256, 1024))
+    assertEquals(900, LowLatencyAudio.computeGrowTargetFrames(768, 256, 900))
+    assertEquals(0, LowLatencyAudio.computeGrowTargetFrames(900, 256, 900))
   }
 }

@@ -68,8 +68,14 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
   /** Output frames per second. */
   val sampleRate: Int
 
-  private val burstFrames: Int
+  private val systemBurstFrames: Int
+  private var burstFrames: Int
+  @Volatile private var tuner: AdaptiveAudioBuffer? = null
+  @Volatile private var mixedSource: Any? = null
   private val appContext = context.applicationContext
+  private val tuningPrefs by lazy {
+    appContext.createDeviceProtectedStorageContext().getSharedPreferences("meridian_output_learning", Context.MODE_PRIVATE)
+  }
   private val audioManager = context.getSystemService(AudioManager::class.java)
   private val mainHandler = Handler(Looper.getMainLooper())
   private val lock = java.lang.Object()
@@ -159,30 +165,13 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
   @Volatile private var lastWrite = 0L
   // True only while the audio thread is inside a blocking write() call to AAudio/AudioTrack.
   @Volatile private var inBlockingWrite = false
-  // Counts underrun-triggered AAudio buffer growths in the current output session (hysteresis).
-  @Volatile private var sessionUnderrunEpisodes = 0
   // Set by the watchdog when the track has taken no audio for WRITE_STUCK_MS.
   @Volatile private var remakeTrack = false
   // Set when a paused track without the fast path starts, until its first write completes. An
   // output such as Bluetooth can take a second or more to wake from standby, which is not a stuck
   // track, so the watchdog gives it WAKE_STUCK_MS longer.
   @Volatile private var waking = false
-  // Whether the track has the fast path, and its underrun count when its buffer was last sized.
   @Volatile private var fastPath = false
-  @Volatile private var underruns = 0
-  // The fast path's buffer size, once it has had to grow, kept for new tracks and outputs.
-  @Volatile private var fastFrames = 0
-  private var smallShortfalls = 0
-  @Volatile private var outgrewSmallBuffer = false
-  // Set when the track starts, until its first write completes. Running short before that is only
-  // the track starting, not a buffer too small.
-  @Volatile private var starting = false
-  // Writes left before running short counts again after the buffer grew: the underruns of the same
-  // starvation can be counted after it grew, and would grow it again.
-  private var settleWrites = 0
-  private var cleanWritesSinceGrowth = 0
-  private var lastBufferResizeUptimeMs = 0L
-  private var consecutiveUnderruns = 0
   // The watchdog's checks, scheduled only while the audio thread runs.
   private var watchdog: ScheduledFuture<*>? = null
   private var thread: Thread? = null
@@ -200,17 +189,19 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
   private var detouredForEarpiece = false
   // When the track was last sent to the media output again after it went to the earpiece.
   private var lastResend = 0L
-  private val speechBuffer: FloatArray
-  private val silentBurst: FloatArray
+  private var speechBuffer: FloatArray
+  private var silentBurst: FloatArray
   private val speechDeclicker: SpeechDeclicker
 
   init {
     sampleRate =
       audioManager?.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)?.toIntOrNull()
         ?: DEFAULT_RATE
-    burstFrames =
+    systemBurstFrames =
       audioManager?.getProperty(AudioManager.PROPERTY_OUTPUT_FRAMES_PER_BUFFER)?.toIntOrNull()
+        ?.takeIf { it > 0 }
         ?: DEFAULT_BURST
+    burstFrames = systemBurstFrames
     speechBuffer = FloatArray(burstFrames * 2)
     silentBurst = FloatArray(burstFrames * 2)
     speechDeclicker = SpeechDeclicker(sampleRate)
@@ -705,6 +696,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     /** Stops this stream, whether or not it has started playing. */
     fun stop() {
       synchronized(lock) {
+        if (mixedSource === this) mixedSource = null
         if (streams.remove(this)) finish(completed = false)
       }
     }
@@ -713,6 +705,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     fun discard() {
       synchronized(lock) {
         recordGap(gaps.close(SpeechGapTracker.Kind.INTERRUPTED, SystemClock.uptimeMillis()))
+        if (mixedSource === this) mixedSource = null
         streams.remove(this)
         finished = true
         captureChunks = null
@@ -758,6 +751,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
   /** Stops every speech stream, which each report that they were stopped. */
   fun stopStreams() {
     synchronized(lock) {
+      mixedSource = null
       held = false
       while (streams.isNotEmpty()) streams.removeFirst().finish(completed = false)
     }
@@ -774,6 +768,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
   fun hold(): String? =
     synchronized(lock) {
       val head = streams.peekFirst() ?: return null
+      mixedSource = null
       held = true
       holdFull = false
       head.id
@@ -833,6 +828,11 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     val pendingShortages: Int,
     val dspWrites: String,
     val aaudioStatus: String = "unattempted",
+    val systemBurstFrames: Int = burstFrames,
+    val callbackUnderruns: Int = 0,
+    val confirmedGaps: Int = 0,
+    val increases: Int = 0,
+    val decreases: Int = 0,
   )
 
   /** This player's state now, for diagnostics. */
@@ -842,6 +842,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       val output = track
       var bufferSize = -1
       var bufferCapacity = -1
+      var callbackCount = 0
       var underrunCount = -1
       var playState = -1
       var deviceType: Int? = null
@@ -849,7 +850,9 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       if (nativeOut != null) {
         bufferSize = nativeOut.bufferSizeInFrames
         bufferCapacity = nativeOut.bufferCapacityInFrames
-        underrunCount = nativeOut.xRunCount
+        val counts = nativeOut.gapCounts
+        callbackCount = (counts ushr 32).toInt()
+        underrunCount = counts.toInt() + callbackCount
         playState = nativeOut.playState
         val suffix = if (nativeOut.isMMapUsed) " [AAudio MMAP]" else " [AAudio]"
         val routed =
@@ -882,6 +885,11 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
         usage = attributes.usage,
         sampleRate = sampleRate,
         burstFrames = burstFrames,
+        systemBurstFrames = systemBurstFrames,
+        callbackUnderruns = callbackCount,
+        confirmedGaps = tuner?.confirmedGaps ?: 0,
+        increases = tuner?.increases ?: 0,
+        decreases = tuner?.decreases ?: 0,
         broken = broken,
         released = released,
         audioThreadRunning = thread != null,
@@ -1264,7 +1272,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
 
   private fun run() {
     Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
-    val buffer = FloatArray(burstFrames * 2)
+    var buffer = FloatArray(burstFrames * 2)
     while (true) {
       val currentNative: NativeAAudioOutput?
       val output: AudioTrack?
@@ -1341,6 +1349,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
           ensureWatchdogLocked()
           continue
         }
+        if (buffer.size != burstFrames * 2) buffer = FloatArray(burstFrames * 2)
         if (currentNative == null && output != null && !fastPath) {
           // Silence queued without the fast path would delay the next sound by the whole buffer, so
           // silence plays only until the audio before it has been heard. Then the track pauses.
@@ -1463,8 +1472,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
   private fun playNative(output: NativeAAudioOutput): Boolean {
     if (output.playState != AudioTrack.PLAYSTATE_PLAYING) {
       if (!output.start()) return false
-      starting = true
-      settleWrites = 2 * output.bufferSizeInFrames / burstFrames
+      tuner?.restart(output.bufferSizeInFrames)
       // Prime the DAC/mixer with one silent burst so the hardware unmutes on silence.
       output.write(silentBurst, burstFrames)
     }
@@ -1485,114 +1493,39 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     if (!ok) return false
     lastWrite = SystemClock.uptimeMillis()
     waking = false
-    keepUpNative(output, audible)
+    adaptBuffer(output.gapCounts, output.bufferSizeInFrames, buffer, audible) {
+      output.setBufferSizeInFrames(it)
+    }
     return true
   }
 
-  private fun keepUpNative(output: NativeAAudioOutput, audible: Boolean) {
-    val step = maxOf(1, output.framesPerBurst)
-    val baseline = minOf(
-      output.bufferCapacityInFrames,
-      nativeBaselineFrames(step, output.isMMapUsed),
-    )
-    val limit = minOf(output.bufferCapacityInFrames, maxFastFrames(step, output.isMMapUsed))
-    adaptBuffer(
-      currentCount = output.xRunCount,
-      audible = audible,
-      size = output.bufferSizeInFrames,
-      baseline = baseline,
-      step = step,
-      limit = limit,
-      persistFastFrames = true,
-      label = if (output.isMMapUsed) "AAudio MMAP" else "AAudio",
-      resize = output::setBufferSizeInFrames,
-    )
-  }
-
-  private fun adaptBuffer(
-    currentCount: Int,
-    audible: Boolean,
+  private inline fun adaptBuffer(
+    counts: Long,
     size: Int,
-    baseline: Int,
-    step: Int,
-    limit: Int,
-    persistFastFrames: Boolean,
-    label: String,
+    samples: FloatArray,
+    audible: Boolean,
     resize: (Int) -> Int,
   ) {
-    if (manualProfileMode) return
-    if (starting || settleWrites > 0) {
-      starting = false
-      if (settleWrites > 0) settleWrites--
-      underruns = currentCount
-      consecutiveUnderruns = 0
-      return
-    }
-    if (!audible) {
-      underruns = currentCount
-      return
-    }
-    if (currentCount <= underruns) {
-      consecutiveUnderruns = 0
-      if (size > baseline) {
-        cleanWritesSinceGrowth++
-        val now = SystemClock.uptimeMillis()
-        val elapsed =
-          if (lastBufferResizeUptimeMs > 0L) now - lastBufferResizeUptimeMs
-          else AAUDIO_SHRINK_MIN_ELAPSED_MS
-        val target =
-          computeShrinkTargetFrames(
-            size,
-            baseline,
-            step,
-            cleanWritesSinceGrowth,
-            elapsed,
-            sessionUnderrunEpisodes,
-          )
-        if (target > 0 && target < size) {
-          val actual = resize(target)
-          if (actual > 0 && actual < size) {
-            settleWrites = 2 * actual / maxOf(1, burstFrames)
-            if (persistFastFrames) {
-              fastFrames = if (actual <= baseline) 0 else actual
-            }
-            if (actual <= baseline) sessionUnderrunEpisodes = 0
-            cleanWritesSinceGrowth = 0
-            lastBufferResizeUptimeMs = now
-            LogUtils.d(TAG, "%s ran clean, shrunk to %d frames", label, actual)
-          }
-        }
-      } else {
-        cleanWritesSinceGrowth = 0
-      }
-      return
-    }
-    val newUnderruns = currentCount - underruns
-    underruns = currentCount
-    cleanWritesSinceGrowth = 0
-    if (smallBufferEnabled && !outgrewSmallBuffer && persistFastFrames) {
-      smallShortfalls++
-      if (smallShortfalls < SMALL_BUFFER_SHORTFALL_LIMIT) return
-      outgrewSmallBuffer = true
-    }
-    val growthLevel = computeGrowthLevel(size, baseline, step)
-    consecutiveUnderruns++
-    if (!shouldGrowForConsecutiveUnderruns(consecutiveUnderruns, growthLevel)) {
-      return
-    }
-    consecutiveUnderruns = 0
-    lastBufferResizeUptimeMs = SystemClock.uptimeMillis()
-    val grown = computeGrowTargetFrames(size, step, limit, newUnderruns)
-    if (grown <= 0) return
-    val actual = resize(grown)
-    if (actual > 0) {
-      sessionUnderrunEpisodes++
-      settleWrites = 2 * actual / maxOf(1, burstFrames)
-      if (persistFastFrames) {
-        fastFrames = actual
-      }
-      LogUtils.d(TAG, "%s ran short, now %d frames (episodes=%d)", label, actual, sessionUnderrunEpisodes)
-    }
+    val current = tuner ?: return
+    val now = lastWrite
+    val source = if (audible && !remakeTrack) mixedSource else null
+    val target = current.next(
+      now, counts.toInt(), size, source,
+      source != null && AdaptiveAudioBuffer.edge(samples, 0),
+      source != null && AdaptiveAudioBuffer.edge(samples, maxOf(0, samples.size - 16)),
+      (counts ushr 32).toInt(),
+    )
+    if (target <= 0 || current !== tuner || remakeTrack || released) return
+    val actual = resize(target)
+    current.resized(now, size, target, actual)
+    LogUtils.d(TAG, "Audio buffer %d -> %d frames, gaps=%d", size, actual, current.confirmedGaps)
+  }
+
+  private fun setMixBlock(frames: Int) {
+    if (frames == burstFrames) return
+    burstFrames = frames
+    speechBuffer = FloatArray(frames * 2)
+    silentBurst = FloatArray(frames * 2)
   }
 
   private fun hasOutput(): Boolean = nativeOutput != null || track != null
@@ -1625,13 +1558,14 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     } else if (preferredAAudioProfile == NativeAAudioOutput.PROFILE_USE_AUDIOTRACK) {
       aaudioStatus = if (manual) "manual_audiotrack" else "calibrated_audiotrack"
     } else {
-      val requestedProfile = preferredAAudioProfile
+      val requestedProfile =
+        if (manual) preferredAAudioProfile else learnedProfile(preferredAAudioProfile)
       var opened =
         NativeAAudioOutput.open(
           sampleRate = sampleRate,
           androidUsage = attributes.usage,
           deviceId = detour?.id ?: 0,
-          initialBursts = if (smallBufferEnabled && !outgrewSmallBuffer) 1 else QUEUED_BURSTS,
+          initialBursts = if (smallBufferEnabled) 1 else QUEUED_BURSTS,
           preferredProfileId = requestedProfile,
           strictProfile = manual && requestedProfile > 0,
         )
@@ -1669,24 +1603,12 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
         yieldedForExternalPlayback = false
         yieldedForCall = false
         aaudioPermanentlyUnavailable = false
-        fastFrames = 0
-        consecutiveUnderruns = 0
-        cleanWritesSinceGrowth = 0
-        lastBufferResizeUptimeMs = 0L
-        val openStep = maxOf(1, opened.framesPerBurst)
-        val openBaseline = minOf(
-          opened.bufferCapacityInFrames,
-          fastBufferFrames(openStep, smallBufferEnabled && !outgrewSmallBuffer, 0, opened.isMMapUsed),
-        )
-        if (openBaseline > 0) {
-          opened.setBufferSizeInFrames(openBaseline)
-        }
+        setMixBlock(opened.framesPerBurst.takeIf { it > 0 } ?: systemBurstFrames)
+        fitNative(opened)
         nativeOutput = opened
         track = null
         fastPath = true
         everHadFastPath = true
-        underruns = opened.xRunCount
-        sessionUnderrunEpisodes = 0
         BatteryUsageTracker.onAudioBackendSelected(
           if (opened.isMMapUsed) "AAudio MMAP" else "AAudio"
         )
@@ -1705,11 +1627,8 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
         aaudioPermanentlyUnavailable = true
       }
     }
-    fastFrames = 0
-    consecutiveUnderruns = 0
-    cleanWritesSinceGrowth = 0
-    lastBufferResizeUptimeMs = 0L
-    sessionUnderrunEpisodes = 0
+    setMixBlock(systemBurstFrames)
+    tuner = null
     val fallback = createTrack()
     nativeOutput = null
     track = fallback
@@ -1783,7 +1702,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
           return@execute
         }
         calibrationDeferredForExternalPlayback = false
-        val initialBursts = if (smallBufferEnabled && !outgrewSmallBuffer) 1 else QUEUED_BURSTS
+        val initialBursts = if (smallBufferEnabled) 1 else QUEUED_BURSTS
         val bestProfile =
           probeAudioPath(
             sampleRate = sampleRate,
@@ -1880,8 +1799,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     try {
       if (output.playState != AudioTrack.PLAYSTATE_PLAYING) {
         output.play()
-        starting = true
-        settleWrites = 2 * output.bufferSizeInFrames / burstFrames
+        tuner?.restart(output.bufferSizeInFrames)
         if (fastPath) {
           // Prime the fast mixer with one silent burst (~5.3 ms at 48 kHz) so the DAC/amp
           // unmutes cleanly on silence rather than popping on the first speech sample.
@@ -1930,7 +1848,9 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     }
     waking = false
     try {
-      keepUp(output, audible)
+      adaptBuffer(output.underrunCount.toLong(), output.bufferSizeInFrames, buffer, audible) {
+        output.setBufferSizeInFrames(it)
+      }
     } catch (e: IllegalStateException) {
       return false
     }
@@ -1985,6 +1905,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
 
   /** Mixes the next burst of every sound and the speech stream at the head of the queue. */
   private fun mix(out: FloatArray) {
+    val firstClip = clips.firstOrNull()
     val iterator = clips.iterator()
     while (iterator.hasNext()) {
       val playing = iterator.next()
@@ -2028,6 +1949,11 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
         streamEnded = true
       }
     }
+    mixedSource = when {
+      head != null -> if (!streamEnded && speechWritten == burstFrames) head else null
+      clips.firstOrNull() === firstClip -> firstClip
+      else -> null
+    }
     speechDeclicker.processBurst(speechBuffer, burstFrames, head, speechWritten, streamEnded)
     for (i in out.indices) out[i] += speechBuffer[i]
     // NaN passes coerceIn. In a float track it plays as a full-scale pop and then silence.
@@ -2063,7 +1989,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
           it.addOnRoutingChangedListener(
             { routed ->
               val audioTrack = routed as AudioTrack
-              fitBuffer(audioTrack)
+              if (track === audioTrack) fitBuffer(audioTrack)
               val routedType = audioTrack.routedDevice?.type
               val previousRoutedType = lastRoutedDeviceType
               if (routedType != null) {
@@ -2096,60 +2022,97 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       null
     }
 
-  /**
-   * Queues two bursts on the fast path, so new sound waits no longer than that, or more if it ran
-   * short before. The burst Android reports can be smaller than the fast mixer's period, such as 144
-   * frames for a 192 frame period. Other outputs, such as Bluetooth without the fast path, mix a
-   * much larger period at a time, so the buffer starts at SLOW_BUFFER_MS there. Both grow in
-   * [keepUp] until the mixer stops running short.
-   */
+  private fun routeKey(device: AudioDeviceInfo?): String? {
+    if (device == null) return null
+    val address = if (Build.VERSION.SDK_INT >= 28) device.address.orEmpty() else ""
+    val id = address.ifEmpty { device.productName?.toString().orEmpty() }.ifEmpty { device.id.toString() }
+    return "${buildCalibrationStamp()}:${attributes.usage}:$sampleRate:${device.type}:${id.hashCode()}:$smallBufferEnabled"
+  }
+
+  private fun currentDevice(id: Int = 0): AudioDeviceInfo? = runCatching {
+    val outputs = audioManager?.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+    outputs?.firstOrNull { it.id == id && id > 0 } ?: detour ?:
+      (if (Build.VERSION.SDK_INT >= 33) audioManager?.getAudioDevicesForAttributes(attributes)?.firstOrNull()
+       else null) ?: outputs?.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+  }.getOrNull()
+
+  private fun learnedProfile(preferred: Int): Int {
+    if (preferred <= 0 || audioProbeSummary.isBlank()) return preferred
+    val route = routeKey(currentDevice()) ?: return preferred
+    val prefs = tuningPrefs
+    val score = prefs.getInt("$route:p$preferred", 0)
+    if (score == 0) return preferred
+    val candidates = NativeAAudioOutput.parseProbeSummary(audioProbeSummary)
+    return AdaptiveAudioBuffer.chooseProfile(preferred, score, candidates.map { it.profileId }) {
+      prefs.getInt("$route:p$it", 0)
+    }
+  }
+
+  private fun rememberBuffer(controller: AdaptiveAudioBuffer, frames: Int, unstable: Boolean) {
+    if (controller.key.isEmpty() || inCall || yieldedForExternalPlayback || calibratingAudioPath) return
+    ROUTES.execute {
+      if (controller !== tuner || released || calibratingAudioPath) return@execute
+      val editor = tuningPrefs.edit()
+      if (unstable) editor.remove(controller.key) else editor.putInt(controller.key, frames)
+      controller.profileKey?.let { editor.putInt(it, if (unstable) -1 else frames) }
+      editor.apply()
+    }
+  }
+
+  private fun configureBuffer(
+    device: AudioDeviceInfo?,
+    backend: String,
+    profile: Int,
+    fast: Boolean,
+    capacity: Int,
+    resize: (Int) -> Int,
+  ) {
+    val route = routeKey(device)
+    val block = burstFrames
+    val key = if (route == null) "" else "$route:$backend:$profile:$block:$capacity"
+    val slow = sampleRate * SLOW_BUFFER_MS / 1000
+    val step = if (fast) block else slowBufferStepFrames(block, slow)
+    val limit = if (fast) minOf(capacity, maxOf(block * 2, sampleRate * MAX_FAST_BUFFER_MS / 1000))
+                else capacity
+    if (limit <= 0) return
+    val floor = minOf(block, limit)
+    val default = if (fast) initialFastFrames(block, smallBufferEnabled) else slow
+    val learned = if (key.isEmpty()) 0 else tuningPrefs.getInt(key, 0)
+    val target = AdaptiveAudioBuffer.initial(default, learned, floor, limit)
+    val controller = AdaptiveAudioBuffer(
+      key, if (route != null && profile > 0) "$route:p$profile" else null,
+      floor, step, limit, sampleRate, block, ::rememberBuffer,
+    )
+    tuner = null
+    val actual = resize(target)
+    controller.restart(if (actual > 0) actual else target)
+    tuner = controller
+  }
+
+  private fun fitNative(output: NativeAAudioOutput) {
+    configureBuffer(
+      currentDevice(output.deviceId), if (output.isMMapUsed) "mmap" else "aaudio",
+      output.profileId, true, output.bufferCapacityInFrames, output::setBufferSizeInFrames,
+    )
+  }
+
   private fun refitBuffer() {
     val nativeOut = nativeOutput
-    if (nativeOut != null) {
-      val burst = maxOf(1, nativeOut.framesPerBurst)
-      val target = minOf(
-        nativeOut.bufferCapacityInFrames,
-        fastBufferFrames(
-          burst,
-          smallBufferEnabled && !outgrewSmallBuffer,
-          minOf(fastFrames, maxFastFrames(burst, nativeOut.isMMapUsed)),
-          nativeOut.isMMapUsed,
-        ),
-      )
-      nativeOut.setBufferSizeInFrames(target)
-      return
-    }
-    val output = track ?: return
-    fitBuffer(output)
+    if (nativeOut != null) fitNative(nativeOut) else track?.let { fitBuffer(it) }
   }
 
   private fun fitBuffer(output: AudioTrack) {
     try {
       val fast = output.performanceMode == AudioTrack.PERFORMANCE_MODE_LOW_LATENCY
-      output.setBufferSizeInFrames(
-        if (fast) fastBufferFrames(
-          burstFrames,
-          smallBufferEnabled && !outgrewSmallBuffer,
-          minOf(fastFrames, maxFastFrames(burstFrames)),
-        )
-        else sampleRate * SLOW_BUFFER_MS / 1000
+      configureBuffer(
+        output.routedDevice ?: detour, if (fast) "fast" else "slow", 0, fast,
+        output.bufferCapacityInFrames, output::setBufferSizeInFrames,
       )
-      underruns = output.underrunCount
-      consecutiveUnderruns = 0
-      cleanWritesSinceGrowth = 0
-      lastBufferResizeUptimeMs = 0L
-      sessionUnderrunEpisodes = 0
       fastPath = fast
       if (fast) everHadFastPath = true
-      LogUtils.d(
-        TAG,
-        "Track at %d Hz, %d frames, low latency=%b",
-        sampleRate,
-        output.bufferSizeInFrames,
-        fast,
-      )
+      LogUtils.d(TAG, "Track at %d Hz, %d frames, low latency=%b", sampleRate, output.bufferSizeInFrames, fast)
     } catch (e: IllegalStateException) {
-      // Released already.
+      return
     }
   }
 
@@ -2285,39 +2248,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     routeHandler.postAtTime({ ROUTES.execute { followMedia() } }, recheckToken, uptime)
   }
 
-  private fun maxFastFrames(burst: Int, mmapUsed: Boolean = false): Int =
-    maxOf(nativeBaselineFrames(burst, mmapUsed), sampleRate * MAX_FAST_BUFFER_MS / 1000)
-
   private val recheckToken = Any()
-
-  /**
-   * Grows the buffer after the mixer ran short, which otherwise pops, or crackles and slows audio
-   * down. A full buffer delays new sound by its length, so it grows only as far as it has to: a
-   * burst at a time on the fast path, and double without it.
-   */
-  private fun keepUp(output: AudioTrack, audible: Boolean) {
-    val fast = fastPath
-    val baseline =
-      if (fast) QUEUED_BURSTS * maxOf(1, burstFrames)
-      else sampleRate * SLOW_BUFFER_MS / 1000
-    val step =
-      if (fast) maxOf(1, burstFrames)
-      else slowBufferStepFrames(burstFrames, baseline)
-    val limit =
-      if (fast) minOf(maxFastFrames(burstFrames), output.bufferCapacityInFrames)
-      else output.bufferCapacityInFrames
-    adaptBuffer(
-      currentCount = output.underrunCount,
-      audible = audible,
-      size = output.bufferSizeInFrames,
-      baseline = baseline,
-      step = step,
-      limit = limit,
-      persistFastFrames = fast && !yieldedForExternalPlayback,
-      label = if (fast) "AudioTrack Fast" else "AudioTrack Slow",
-      resize = output::setBufferSizeInFrames,
-    )
-  }
 
   /**
    * Eliminates clicks and pops on the speech bus caused by abrupt stream cuts (interrupt/stop/
@@ -2477,27 +2408,9 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     internal const val INTERRUPT_FADE_OUT_MS = 4
     internal const val DC_BLOCKER_HZ = 20.0
     internal const val EDGE_SILENCE_EPS = 1e-5f
-    internal const val AAUDIO_GROW_STREAK_STEP = 3
     internal const val AAUDIO_SHRINK_CLEAN_WRITES = 2000
     internal const val AAUDIO_SHRINK_MIN_ELAPSED_MS = 15_000L
     private const val DENORMAL = 1e-20f
-
-    internal fun computeGrowthLevel(
-      currentFrames: Int,
-      baselineFrames: Int,
-      stepFrames: Int,
-    ): Int {
-      if (currentFrames <= baselineFrames || stepFrames <= 0) return 0
-      return (currentFrames - baselineFrames + stepFrames - 1) / stepFrames
-    }
-
-    internal fun requiredUnderrunStreak(growthLevel: Int): Int =
-      AAUDIO_GROW_STREAK_STEP * (maxOf(0, growthLevel) + 1)
-
-    internal fun shouldGrowForConsecutiveUnderruns(
-      consecutiveUnderruns: Int,
-      growthLevel: Int,
-    ): Boolean = consecutiveUnderruns >= requiredUnderrunStreak(growthLevel)
 
     internal fun slowBufferStepFrames(burstFrames: Int, baselineFrames: Int): Int =
       maxOf(maxOf(1, burstFrames), baselineFrames / 4)
@@ -2506,7 +2419,6 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       currentFrames: Int,
       stepFrames: Int,
       limitFrames: Int,
-      newUnderruns: Int = 1,
     ): Int {
       if (currentFrames <= 0 || stepFrames <= 0 || currentFrames >= limitFrames) return 0
       val grown = minOf(currentFrames + stepFrames, limitFrames)
@@ -2573,31 +2485,9 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
         field = value
         for (player in players()) player.refitBuffer()
       }
-    const val SMALL_BUFFER_SHORTFALL_LIMIT = 1
+    internal fun initialFastFrames(burst: Int, small: Boolean): Int =
+      maxOf(1, burst) * if (small) 1 else QUEUED_BURSTS
 
-    internal const val MMAP_MIN_BASELINE_FRAMES = 700
-
-    @JvmStatic
-    fun nativeBaselineFrames(burstFrames: Int, mmapUsed: Boolean): Int {
-      val step = maxOf(1, burstFrames)
-      val defaultBaseline = step * QUEUED_BURSTS
-      if (!mmapUsed) return defaultBaseline
-      val mmapFloor = ((MMAP_MIN_BASELINE_FRAMES + step - 1) / step) * step
-      return maxOf(defaultBaseline, mmapFloor)
-    }
-
-    @JvmStatic
-    @JvmOverloads
-    fun fastBufferFrames(
-      burstFrames: Int,
-      smallBuffer: Boolean,
-      rememberedFrames: Int,
-      mmapUsed: Boolean = false,
-    ): Int =
-      if (smallBuffer) burstFrames
-      else maxOf(nativeBaselineFrames(burstFrames, mmapUsed), rememberedFrames)
-
-    // Two periods of a typical mixer without the fast path.
     private const val SLOW_BUFFER_MS = 40
     private const val MAX_FAST_BUFFER_MS = 24
     // How long the audio thread waits for the engine's speech at a time, well within WRITE_STUCK_MS.
@@ -3114,13 +3004,6 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
           .apply()
       }
       smallBufferEnabled = enabled
-      for (player in players()) {
-        player.outgrewSmallBuffer = false
-        player.smallShortfalls = 0
-        ROUTES.execute {
-          if (!player.released) player.refitBuffer()
-        }
-      }
     }
 
     @JvmStatic
@@ -3256,13 +3139,15 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
 
     @Volatile private var calibrationNoticeStamp: String? = null
 
-    private fun buildCalibrationStamp(): String = "v5"
+    private fun buildCalibrationStamp(): String = "v6-${Build.FINGERPRINT.hashCode()}"
 
     /** Clears saved audio-path calibration and re-runs the probe immediately on demand. */
     @JvmStatic
     fun recalibrateAudioPathNow(context: Context) {
       val appContext = context.applicationContext
       runCatching {
+        appContext.createDeviceProtectedStorageContext().getSharedPreferences("meridian_output_learning", Context.MODE_PRIVATE)
+          .edit().clear().apply()
         val prefs = SharedPreferencesUtils.getSharedPreferences(appContext)
         val editor = prefs.edit().remove(PREF_AUDIO_PROBE_STAMP).putBoolean(PREF_AUDIO_MANUAL_MODE, false)
         for (key in prefs.all.keys) {

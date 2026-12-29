@@ -36,6 +36,7 @@ internal class NativeAAudioOutput private constructor(@Volatile private var hand
   val framesPerBurst: Int = nativeGetFramesPerBurst(handle)
   val isMMapUsed: Boolean = nativeIsMMapUsed(handle)
   val deviceId: Int = nativeGetDeviceId(handle)
+  val profileId: Int = nativeGetProfileId(handle)
 
   private inline fun <T> withHandle(defaultValue: T, block: (Long) -> T): T {
     if (closed.get()) return defaultValue
@@ -56,8 +57,8 @@ internal class NativeAAudioOutput private constructor(@Volatile private var hand
   val bufferCapacityInFrames: Int
     get() = withHandle(-1) { nativeGetBufferCapacityInFrames(it) }
 
-  val xRunCount: Int
-    get() = withHandle(0) { nativeGetXRunCount(it) }
+  val gapCounts: Long
+    get() = withHandle(0L) { nativeGetGapCounts(it) }
 
   val playState: Int
     get() =
@@ -305,7 +306,9 @@ internal class NativeAAudioOutput private constructor(@Volatile private var hand
     @JvmStatic
     private external fun nativeSetBufferSizeInFrames(handle: Long, requestedFrames: Int): Int
 
-    @JvmStatic private external fun nativeGetXRunCount(handle: Long): Int
+    @JvmStatic private external fun nativeGetGapCounts(handle: Long): Long
+
+    @JvmStatic private external fun nativeGetProfileId(handle: Long): Int
 
     @JvmStatic private external fun nativeGetDeviceId(handle: Long): Int
 

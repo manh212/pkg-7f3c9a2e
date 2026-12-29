@@ -253,8 +253,8 @@ struct StreamHandle {
   std::atomic<uint64_t> readPos{0};
   std::atomic<uint64_t> writePos{0};
   std::atomic<int32_t> maxQueuedFrames{0};
-  std::atomic<bool> hasWrittenSinceStart{false};
-  std::atomic<bool> lastWriteTailAudible{false};
+  std::atomic<bool> gapPending{false};
+  std::atomic<bool> lastReadTailAudible{false};
   std::atomic<bool> stopping{false};
   std::atomic<bool> disconnected{false};
   std::atomic<int32_t> callbackUnderruns{0};
@@ -370,6 +370,14 @@ aaudio_data_callback_result_t onDataCallback(
         std::memcpy(out + count1, src2, count2 * sizeof(float));
       }
     }
+    const auto audibleFrame = [&](uint64_t frame) {
+      const size_t index = static_cast<size_t>(frame & h->ringMask) * kChannelCount;
+      return std::fabs(h->ring[index]) > 1e-4f || std::fabs(h->ring[index + 1]) > 1e-4f;
+    };
+    if (h->gapPending.exchange(false, std::memory_order_relaxed) && audibleFrame(r)) {
+      h->callbackUnderruns.fetch_add(1, std::memory_order_relaxed);
+    }
+    h->lastReadTailAudible.store(audibleFrame(r + toCopy - 1), std::memory_order_relaxed);
     h->readPos.store(r + toCopy, std::memory_order_release);
   }
 
@@ -389,8 +397,8 @@ aaudio_data_callback_result_t onDataCallback(
       auto* out = static_cast<float*>(audioData) + offsetSamples;
       std::memset(out, 0, static_cast<size_t>(remaining) * kChannelCount * sizeof(float));
     }
-    if (h->lastWriteTailAudible.load(std::memory_order_acquire)) {
-      h->callbackUnderruns.fetch_add(1, std::memory_order_relaxed);
+    if (h->lastReadTailAudible.exchange(false, std::memory_order_relaxed)) {
+      h->gapPending.store(true, std::memory_order_relaxed);
     }
   }
 
@@ -467,20 +475,7 @@ int32_t writeCallbackRing(
         std::memcpy(h->ring.data(), src + count1, count2 * sizeof(float));
       }
 
-      const uint64_t tailFrames = std::min<uint64_t>(chunk, 16);
-      const size_t tailStart = static_cast<size_t>(chunk - tailFrames) * kChannelCount;
-      const size_t tailEnd = static_cast<size_t>(chunk) * kChannelCount;
-      bool tailAudible = false;
-      for (size_t i = tailStart; i < tailEnd; ++i) {
-        if (std::fabs(src[i]) > 1e-5f) {
-          tailAudible = true;
-          break;
-        }
-      }
-
-      h->lastWriteTailAudible.store(tailAudible, std::memory_order_release);
       h->writePos.store(w + chunk, std::memory_order_release);
-      h->hasWrittenSinceStart.store(true, std::memory_order_relaxed);
       written += static_cast<int32_t>(chunk);
       continue;
     }
@@ -705,12 +700,7 @@ std::shared_ptr<StreamHandle> tryOpenProfile(
     mmapUsed = isMMap(stream);
   }
   const int32_t capacity = std::max(burst, AAudioStream_getBufferCapacityInFrames(stream));
-  int32_t targetFrames = burst * std::max(1, static_cast<int32_t>(initialBursts));
-  if (mmapUsed && initialBursts >= 2) {
-    constexpr int32_t kMmapMinBaselineFrames = 700;
-    const int32_t mmapFloor = ((kMmapMinBaselineFrames + burst - 1) / burst) * burst;
-    targetFrames = std::max(targetFrames, mmapFloor);
-  }
+  const int32_t targetFrames = burst * std::max(1, static_cast<int32_t>(initialBursts));
   const int32_t requested = clampBufferFramesForDevice(
       targetFrames,
       burst,
@@ -735,7 +725,7 @@ std::shared_ptr<StreamHandle> tryOpenProfile(
     handle->ring.assign(static_cast<size_t>(handle->ringCapacityFrames) * kChannelCount, 0.0f);
     const int32_t maxRingQueue = static_cast<int32_t>(
         std::min<uint64_t>(static_cast<uint64_t>(INT32_MAX), handle->ringCapacityFrames - burst));
-    const int32_t minRingQueue = std::min(std::max(burst, maxRingQueue), burst * 2);
+    const int32_t minRingQueue = burst;
     handle->maxQueuedFrames.store(std::clamp(actualBuf, minRingQueue, std::max(minRingQueue, maxRingQueue)),
                                   std::memory_order_relaxed);
   }
@@ -929,8 +919,8 @@ Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativeStar
 
   if (h->useCallback) {
     h->stopping.store(false, std::memory_order_release);
-    h->hasWrittenSinceStart.store(false, std::memory_order_relaxed);
-    h->lastWriteTailAudible.store(false, std::memory_order_relaxed);
+    h->gapPending.store(false, std::memory_order_relaxed);
+    h->lastReadTailAudible.store(false, std::memory_order_relaxed);
   }
 
   aaudio_result_t res = AAudioStream_requestStart(h->stream);
@@ -1028,8 +1018,8 @@ Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativePaus
     if (callbackStopped) {
       h->readPos.store(0, std::memory_order_relaxed);
       h->writePos.store(0, std::memory_order_relaxed);
-      h->hasWrittenSinceStart.store(false, std::memory_order_relaxed);
-      h->lastWriteTailAudible.store(false, std::memory_order_relaxed);
+      h->gapPending.store(false, std::memory_order_relaxed);
+      h->lastReadTailAudible.store(false, std::memory_order_relaxed);
       h->stopping.store(false, std::memory_order_release);
     } else {
       // Stream did not pause in time; leave stopping=true so callback exits cleanly without racing.
@@ -1113,7 +1103,7 @@ Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativeSetB
   if (h->useCallback && actual > 0 && h->ringCapacityFrames > static_cast<uint64_t>(burst)) {
     const int32_t maxRingQueue = static_cast<int32_t>(
         std::min<uint64_t>(static_cast<uint64_t>(INT32_MAX), h->ringCapacityFrames - burst));
-    const int32_t minRingQueue = std::min(std::max(burst, maxRingQueue), burst * 2);
+    const int32_t minRingQueue = burst;
     h->maxQueuedFrames.store(
         std::clamp(actual, minRingQueue, std::max(minRingQueue, maxRingQueue)),
         std::memory_order_relaxed);
@@ -1121,18 +1111,21 @@ Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativeSetB
   return actual;
 }
 
-JNIEXPORT jint JNICALL
-Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativeGetXRunCount(
-    JNIEnv* /*env*/,
-    jclass /*clazz*/,
-    jlong handle) {
+JNIEXPORT jlong JNICALL
+Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativeGetGapCounts(
+    JNIEnv*, jclass, jlong handle) {
   std::shared_ptr<StreamHandle> h = toHandle(handle);
   if (h == nullptr || h->stream == nullptr) return 0;
-  int32_t xruns = AAudioStream_getXRunCount(h->stream);
-  if (h->useCallback) {
-    xruns += h->callbackUnderruns.load(std::memory_order_relaxed);
-  }
-  return xruns;
+  const int32_t hardware = std::max(0, AAudioStream_getXRunCount(h->stream));
+  const int32_t callback = h->callbackUnderruns.load(std::memory_order_relaxed);
+  return (static_cast<jlong>(callback) << 32) | hardware;
+}
+
+JNIEXPORT jint JNICALL
+Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativeGetProfileId(
+    JNIEnv*, jclass, jlong handle) {
+  std::shared_ptr<StreamHandle> h = toHandle(handle);
+  return h == nullptr ? 0 : h->profileId;
 }
 
 JNIEXPORT jint JNICALL

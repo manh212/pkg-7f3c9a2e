@@ -612,6 +612,7 @@ object DiagnosticsExport {
         out.append("Low-latency player ${index + 1} (usage: ${usageName(snapshot.usage)}):\n")
         out.append("  Sample rate: ${snapshot.sampleRate} Hz\n")
         out.append("  Burst: ${snapshot.burstFrames} frames\n")
+        out.append("  System burst: ${snapshot.systemBurstFrames} frames\n")
         out.append("  Fast path: ${if (snapshot.fastPath) "yes" else "no"}\n")
         out.append("  AAudio: ${snapshot.aaudioStatus}\n")
         out.append("  Resumed PCM shortages: ${snapshot.resumedShortages}\n")
@@ -629,6 +630,9 @@ object DiagnosticsExport {
           )
           out.append("  Buffer capacity: ${snapshot.bufferCapacityInFrames} frames\n")
           out.append("  Underruns: ${snapshot.underrunCount}\n")
+          out.append("  Callback gaps: ${snapshot.callbackUnderruns}\n")
+          out.append("  Active audio gaps: ${snapshot.confirmedGaps}\n")
+          out.append("  Buffer increases: ${snapshot.increases}, decreases: ${snapshot.decreases}\n")
           out.append("  Play state: ${playStateName(snapshot.playState)}\n")
         } else {
           out.append("  Track: none (the player has no track now)\n")
