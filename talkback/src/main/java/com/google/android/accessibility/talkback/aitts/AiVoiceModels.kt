@@ -64,6 +64,9 @@ object AiVoiceModels {
 
   private val ttsLock = Any()
   private val cloneLock = Any()
+  private val normalAcousticExecutor =
+    Executors.newSingleThreadExecutor { Thread(it, "ai-tts-ac-dl").apply { isDaemon = true } }
+  private val normalAcousticUpgrading = java.util.concurrent.atomic.AtomicBoolean(false)
   @Volatile private var waitingForHigh: Context? = null
   internal const val DOWNLOAD_LABEL = "Đang tải dữ liệu giọng nói"
   const val CLONE_QUALITY = InternalAiTts.QUALITY_HIGH
@@ -176,11 +179,31 @@ object AiVoiceModels {
     val lowFirst = clamped != InternalAiTts.QUALITY_LOW && !installed && !isAnyTierReady(app)
     synchronized(ttsLock) {
       if (installed) {
+        if (clamped == InternalAiTts.QUALITY_LOW) {
+          ensureNormalInt8AcousticInBackground(app)
+        }
         if (pendingTtsDownloads.isEmpty()) updateTtsState(DownloadState.Ready)
         return
       }
       if (lowFirst) enqueueQuality(app, InternalAiTts.QUALITY_LOW)
       enqueueQuality(app, clamped)
+    }
+  }
+
+  internal fun ensureNormalInt8AcousticInBackground(context: Context) {
+    val app = context.applicationContext
+    if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.isLicensed(app)) return
+    val model = exactModel(app, InternalAiTts.QUALITY_LOW) ?: return
+    if (TurboLocalTtsBridge.hasLocalInt8Acoustic(app, model)) return
+    if (!normalAcousticUpgrading.compareAndSet(false, true)) return
+    normalAcousticExecutor.execute {
+      try {
+        runBlocking { TurboLocalTtsBridge.ensureLocalInt8Acoustic(app, model) }
+      } catch (e: Exception) {
+        LogUtils.w(TAG, "Deferred normal-tier INT8 acoustic fetch failed: ${e.javaClass.simpleName}")
+      } finally {
+        normalAcousticUpgrading.set(false)
+      }
     }
   }
 

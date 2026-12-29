@@ -34,6 +34,7 @@ object TurboLocalTtsBridge {
         private val runtime: VieNeuTurboRuntime,
     ) : AutoCloseable {
         val sampleRate: Int get() = runtime.sampleRate
+        internal val hasInt8Acoustic: Boolean get() = runtime.hasInt8Acoustic
 
         fun prepareText(text: String): String = runtime.prepareText(text)
 
@@ -76,6 +77,18 @@ object TurboLocalTtsBridge {
     fun activeModel(context: Context, modelId: String): LocalTtsModel? {
         val base = LocalTtsCatalog.baseModels(context).firstOrNull { it.id == modelId } ?: return null
         return RemoteModelStore.active(context, base)
+    }
+
+    fun hasLocalInt8Acoustic(context: Context, model: LocalTtsModel): Boolean =
+        LocalTtsRemoteModels.hasLocalInt8Acoustic(LocalTtsCatalog.directory(context, model))
+
+    suspend fun ensureLocalInt8Acoustic(context: Context, model: LocalTtsModel) = withContext(Dispatchers.IO) {
+        val activeContext = coroutineContext
+        LocalTtsRemoteModels.ensureInt8Acoustic(
+            context,
+            LocalTtsCatalog.directory(context, model),
+            { activeContext.ensureActive() },
+        )
     }
 
     fun builtInVoices(context: Context): List<LocalModelVoice> {
@@ -166,16 +179,37 @@ object TurboLocalTtsBridge {
         if (release != null) {
             val current = RemoteModelStore.active(context, base)
             if (!release.requiresInstall(current)) {
+                if (modelId == MODEL_LOW_ID && current != null) {
+                    LocalTtsRemoteModels.ensureInt8Acoustic(
+                        context,
+                        LocalTtsCatalog.directory(context, current),
+                        { activeContext.ensureActive() },
+                    )
+                }
                 onProgress(100)
                 return@withContext
             }
             val candidate = LocalTtsRemoteModels.stage(context, release, onProgress) { activeContext.ensureActive() }
+            if (modelId == MODEL_LOW_ID) {
+                LocalTtsRemoteModels.ensureInt8Acoustic(
+                    context,
+                    LocalTtsCatalog.directory(context, candidate),
+                    { activeContext.ensureActive() },
+                )
+            }
             RemoteModelStore.activate(context, candidate, base)
             onProgress(100)
             return@withContext
         }
         if (LocalTtsRemoteModels.hasDirectUrls(base)) {
             LocalTtsRemoteModels.stageCatalog(context, base, onProgress) { activeContext.ensureActive() }
+            if (modelId == MODEL_LOW_ID) {
+                LocalTtsRemoteModels.ensureInt8Acoustic(
+                    context,
+                    LocalTtsCatalog.directory(context, base),
+                    { activeContext.ensureActive() },
+                )
+            }
             RemoteModelStore.activateCatalog(context, base)
             onProgress(100)
             return@withContext

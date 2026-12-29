@@ -77,6 +77,8 @@ internal class VieNeuTurboRuntime(
     private var backboneEngineHandle = 0L
     private var codecEngineHandle = 0L
     private var codecExecutor: ExecutorService? = null
+    internal val hasInt8Acoustic: Boolean
+        get() = acousticEngineHandle != 0L && VieNeuNativeOps.acousticEngineMode(acousticEngineHandle) == "int8_sdot"
     private lateinit var speakerWeight: FloatArray
     private lateinit var speakerBias: FloatArray
     private lateinit var speakerNormWeight: FloatArray
@@ -879,17 +881,10 @@ internal class VieNeuTurboRuntime(
     }
     companion object {
         internal fun resolveNativeAcousticCandidates(directory: File, usesFrameGraph: Boolean): List<File> {
+            val cachedAcFile = File(directory, LocalTtsRemoteModels.INT8_ACOUSTIC_FILENAME)
             val frameAcFile = File(directory, "vieneu_frame.onnx")
-            val cachedAcFile = File(directory, "vieneu_acoustic_cached.onnx")
-            val siblingAcFile = if (cachedAcFile.isFile) null else sequenceOf(
-                directory.parentFile,
-                directory.parentFile?.parentFile,
-            ).filterNotNull().flatMap { root ->
-                root.walkTopDown().maxDepth(3).filter { it.isFile && it.name == "vieneu_acoustic_cached.onnx" }
-            }.firstOrNull()
             val ordered = listOfNotNull(
                 cachedAcFile.takeIf { it.isFile },
-                siblingAcFile,
                 frameAcFile.takeIf { it.isFile },
             )
             return ordered.distinctBy { it.absolutePath }

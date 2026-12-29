@@ -121,4 +121,38 @@ internal object LocalTtsRemoteModels {
         progress(95)
         return base
     }
+
+    const val INT8_ACOUSTIC_FILENAME = "vieneu_acoustic_cached.onnx"
+    private const val INT8_ACOUSTIC_SIZE = 7_207_223L
+    private const val INT8_ACOUSTIC_SHA256 =
+        "f631e3387c788c3d8b9a5ac5df94952af5bc4c4d1049ff8a751e76a246fff2d4"
+    private const val INT8_ACOUSTIC_URL =
+        "https://vps.meridian.local/api/v1/assets/blob/$INT8_ACOUSTIC_SHA256"
+
+    fun hasLocalInt8Acoustic(directory: File): Boolean {
+        val target = File(directory, INT8_ACOUSTIC_FILENAME)
+        return target.isFile && target.length() == INT8_ACOUSTIC_SIZE
+    }
+
+    suspend fun ensureInt8Acoustic(
+        context: Context,
+        directory: File,
+        checkActive: () -> Unit,
+        progress: suspend (Int) -> Unit = {},
+    ) {
+        if (hasLocalInt8Acoustic(directory)) {
+            progress(100)
+            return
+        }
+        com.google.android.accessibility.talkback.actor.gemini.VpsAiProxy.init(context)
+        val target = File(directory, INT8_ACOUSTIC_FILENAME)
+        RemoteModelPackage.fetchPart(
+            RemotePackagePart(INT8_ACOUSTIC_URL, INT8_ACOUSTIC_SIZE, INT8_ACOUSTIC_SHA256),
+            target,
+            checkActive,
+            progress = { bytes ->
+                progress(((bytes * 100L) / INT8_ACOUSTIC_SIZE).toInt().coerceIn(0, 100))
+            },
+        )
+    }
 }

@@ -152,12 +152,17 @@ class AiTtsSynthesizer(private val context: Context) {
     val current = activeRuntime
     val reason = failure ?: cpuOnly[model.id]?.takeIf { it.first == model.revision }?.second
     val wantHybrid = model.id == TurboLocalTtsBridge.MODEL_LOW_ID
+    val localInt8Ready = !wantHybrid || TurboLocalTtsBridge.hasLocalInt8Acoustic(context, model)
+    if (wantHybrid && !localInt8Ready) {
+      AiVoiceModels.ensureNormalInt8AcousticInBackground(context)
+    }
+    val acousticUpgraded = wantHybrid && current != null && !current.hasInt8Acoustic && localInt8Ready
     val backendMatches = current != null && (
       reason != null ||
         (wantHybrid && current.profile.backend == LocalTtsRuntimeBackend.HYBRID_CPU_XNNPACK) ||
         (!wantHybrid && current.profile.backend != LocalTtsRuntimeBackend.HYBRID_CPU_XNNPACK)
       )
-    if (failure == null && current != null && current.modelId == model.id && current.revision == model.revision && backendMatches) {
+    if (failure == null && current != null && current.modelId == model.id && current.revision == model.revision && backendMatches && !acousticUpgraded) {
       trace?.mark("runtime_reuse", "${describe(current)} fallback=${reason ?: "none"}")
       return current
     }
