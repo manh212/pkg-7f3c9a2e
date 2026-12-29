@@ -46,6 +46,20 @@ class ReaderAudioTest {
     assertTrue(policy.canStream("fast", 1f, "Mở tin nhắn mới"))
     assertFalse(policy.canStream("fast", 3f, "Mở tin nhắn mới"))
     assertFalse(policy.canStream("slow", 1f, "Mở tin nhắn mới"))
+    assertTrue(policy.shouldStreamChunk(1, "fast", 2.46f, "record_1798375016102_8c1d459f-"))
+    assertFalse(policy.shouldStreamChunk(1, "fast", 2.46f, "Tệp"))
+  }
+
+  @Test
+  fun readerStopDoesNotCancelPreviewGenerationAndPreviewStopDoesNotCancelReader() {
+    val readerBefore = AiTtsEngine.currentReaderGeneration()
+    val previewBefore = AiTtsEngine.currentPreviewGeneration()
+    AiTtsEngine.stop()
+    assertEquals(readerBefore + 1, AiTtsEngine.currentReaderGeneration())
+    assertEquals(previewBefore, AiTtsEngine.currentPreviewGeneration())
+    AiTtsEngine.stopPreview()
+    assertEquals(readerBefore + 1, AiTtsEngine.currentReaderGeneration())
+    assertEquals(previewBefore + 1, AiTtsEngine.currentPreviewGeneration())
   }
 
   @Test

@@ -549,7 +549,7 @@ class AiVoiceCloneActivity : Activity() {
     if (previewing) {
       previewing = false
       previewVersion++
-      AiTtsEngine.stop()
+      AiTtsEngine.stopPreview()
       form.preview.text = "Nghe thử"
     }
   }
