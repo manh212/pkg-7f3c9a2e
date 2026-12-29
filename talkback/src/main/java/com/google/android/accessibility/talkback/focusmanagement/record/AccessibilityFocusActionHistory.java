@@ -154,6 +154,10 @@ public final class AccessibilityFocusActionHistory {
       return -1;
     }
 
+    public void traceWebFocusChange(AccessibilityNodeInfoCompat current, long time, boolean repair) {
+      traceWeb(repair ? "restore" : "changed", current, null, time);
+    }
+
     public void onWebActivation(int window, long time) {
       discardWebPosition(window, time);
     }
@@ -295,6 +299,28 @@ public final class AccessibilityFocusActionHistory {
   private record WebMove(FocusActionInfo info, long time, @Nullable ScreenState screen,
       @Nullable EventId origin, int window, @Nullable String app, boolean expectsWebElement,
       @Nullable AccessibilityNodeInfoCompat start) {}
+
+  private static final Deque<String> webTrace = new ArrayDeque<>();
+
+  public static String webTraceSummary() {
+    synchronized (webTrace) {
+      if (!LogUtils.isEnabled() || webTrace.isEmpty()) return "";
+      return "\n" + String.join("\n", webTrace);
+    }
+  }
+
+  private static void traceWeb(String stage, AccessibilityNodeInfoCompat node,
+      @Nullable NavigationAction action, long time) {
+    if (!LogUtils.isEnabled() || node.isPassword() || node.isEditable()) return;
+    String line = "WEB_FOCUS " + stage + " time=" + time + " window=" + node.getWindowId()
+        + " node=" + node.hashCode() + " root=" + WebInterfaceUtils.isWebDocumentRoot(node)
+        + (action == null ? "" : " direction=" + action.searchDirection + " target=" + action.targetType);
+    synchronized (webTrace) {
+      if (line.equals(webTrace.peekLast())) return;
+      if (webTrace.size() >= 96) webTrace.removeFirst();
+      webTrace.addLast(line);
+    }
+  }
 
   private final Context context;
   private final Deque<String> earlierWebItems = new ArrayDeque<>();
@@ -660,9 +686,7 @@ public final class AccessibilityFocusActionHistory {
                 || (WebInterfaceUtils.supportsWebActions(pivot)
                     && !WebInterfaceUtils.isWebDocumentRoot(pivot)));
     if (pivot != null && action != null) {
-      LogUtils.d(TAG, "Web move window=%d from=%d root=%s direction=%d target=%d time=%d",
-          pivot.getWindowId(), pivot.hashCode(), WebInterfaceUtils.isWebDocumentRoot(pivot),
-          action.searchDirection, action.targetType, actionTime);
+      traceWeb("request", pivot, action, actionTime);
     }
     pendingWebMoves.offer(new WebMove(extraData, actionTime, currentScreenState, originEventId,
         pivot == null ? -1 : pivot.getWindowId(), app == null ? null : app.toString(),
@@ -852,14 +876,12 @@ public final class AccessibilityFocusActionHistory {
         continue;
       }
       if (move.expectsWebElement() && !isExpectedWebTarget(move, node)) {
-        LogUtils.d(TAG, "Web intermediate window=%d node=%d root=%s time=%d",
-            node.getWindowId(), node.hashCode(), WebInterfaceUtils.isWebDocumentRoot(node), move.time());
+        traceWeb("intermediate", node, null, eventTime);
         return;
       }
       if (readingPosition != null && move.time() < readingPosition.getActionTime()) return;
       advanceWebOrder(move, node);
-      LogUtils.d(TAG, "Web confirmed window=%d node=%d time=%d",
-          node.getWindowId(), node.hashCode(), move.time());
+      traceWeb("confirmed", node, null, eventTime);
       Performance.getInstance().onNavigationWebFocus(move.origin(), event);
       moves.remove();
       pendingWebMoves.removeIf(older -> older.window() == move.window()
@@ -935,6 +957,9 @@ public final class AccessibilityFocusActionHistory {
 
   /** Clears all the action records. */
   public void clear() {
+    synchronized (webTrace) {
+      webTrace.clear();
+    }
     historyGeneration++;
     historyHandler.removeCallbacksAndMessages(null);
     pendingMemoryRecord.set(null);

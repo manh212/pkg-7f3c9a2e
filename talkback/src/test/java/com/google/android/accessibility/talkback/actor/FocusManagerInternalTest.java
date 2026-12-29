@@ -48,6 +48,7 @@ import com.google.android.accessibility.utils.FormFactorUtils;
 import com.google.android.accessibility.utils.input.WindowEventInterpreter;
 import com.google.android.accessibility.utils.output.LowLatencyAudio;
 import com.google.android.accessibility.utils.traversal.TraversalStrategy;
+import com.google.android.libraries.accessibility.utils.log.LogUtils;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.Before;
@@ -390,6 +391,29 @@ public class FocusManagerInternalTest {
         assertNotNull(deliverWebItem(b, time));
         assertEquals("second", history.reader.webReadingPosition(7, time).getFocusedNode().getUniqueId());
       }
+    }
+  }
+
+  @Test
+  public void webTraceRequiresDebugAndNeverCopiesPageText() {
+    boolean enabled = LogUtils.isEnabled();
+    try {
+      history.clear();
+      AccessibilityNodeInfoCompat item = webItem("private-id");
+      item.setText("private text");
+      LogUtils.setEnabled(false);
+      history.reader.traceWebFocusChange(item, 100L, false);
+      assertTrue(AccessibilityFocusActionHistory.webTraceSummary().isEmpty());
+      LogUtils.setEnabled(true);
+      history.reader.traceWebFocusChange(item, 200L, false);
+      String trace = AccessibilityFocusActionHistory.webTraceSummary();
+      assertTrue(trace.contains("WEB_FOCUS changed time=200"));
+      assertFalse(trace.contains("private"));
+      assertFalse(trace.contains("time=100"));
+      history.clear();
+      assertTrue(AccessibilityFocusActionHistory.webTraceSummary().isEmpty());
+    } finally {
+      LogUtils.setEnabled(enabled);
     }
   }
 

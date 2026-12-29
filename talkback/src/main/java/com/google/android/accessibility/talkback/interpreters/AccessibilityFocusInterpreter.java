@@ -1001,6 +1001,7 @@ public class AccessibilityFocusInterpreter
         || position.getActionTime() <= lastFingerWebScrollTime
         || position.getActionTime() > event.getEventTime()
         || now - position.getActionTime() > 2000L) return false;
+    actorState.getFocusHistory().traceWebFocusChange(node, event.getEventTime(), false);
     long time = position.getActionTime();
     boolean pending = actorState.getFocusHistory().pendingWebMoveTime(window, now) >= 0;
     boolean root = WebInterfaceUtils.isWebDocumentRoot(node);
@@ -1028,13 +1029,12 @@ public class AccessibilityFocusInterpreter
               current, check, stable.getScreenTransitionStartTime());
       if (restored == null || restored.equals(current) || restored.isEditable()) return;
       lastWebRepair = time;
-      LogUtils.d(TAG, "Web restore window=%d from=%d to=%d time=%d",
-          window, current.hashCode(), restored.hashCode(), time);
-      navigationFeedback.returnFeedback(
+      boolean accepted = navigationFeedback.returnFeedback(
           Performance.EVENT_ID_UNTRACKED,
           Feedback.focus(restored, FocusActionInfo.builder().setForceMuteFeedback(true)
               .setSourceAction(FocusActionInfo.ENSURE_ON_SCREEN)
               .setInitialFocusType(FocusActionInfo.RESTORED_LAST_FOCUS).build()));
+      if (accepted) actorState.getFocusHistory().traceWebFocusChange(restored, check, true);
     };
     handler.postDelayed(webRepair, pending ? 510L : 64L);
     return verified;

@@ -87,6 +87,23 @@ class SurvivingWebPivotTest {
     assertNull(saved.recoverFromWebItem(first))
   }
 
+  @Test fun rebuiltItemRequiresBothOriginalNeighborsInTheSameOrder() {
+    val root = Node("page", true)
+    val left = Node("before").apply { owner = root }
+    val old = Node("old").apply { owner = root }
+    val right = Node("after").apply { owner = root }
+    root.items = listOf(left, old, right)
+    val path = NodePathDescription.obtainWithoutSiblingContext(old)
+    val replacement = Node("new").apply { owner = root }
+    root.items = listOf(left, replacement, right)
+    assertEquals("new", path.betweenWebNeighbors(root, old, Long.MAX_VALUE)?.uniqueId)
+    assertNull(path.betweenWebNeighbors(root, old, 0L))
+    root.items = listOf(left, replacement, Node("other"))
+    assertNull(path.betweenWebNeighbors(root, old, Long.MAX_VALUE))
+    root.items = listOf(right, replacement, left)
+    assertNull(path.betweenWebNeighbors(root, old, Long.MAX_VALUE))
+  }
+
   @Test fun anOrdinaryInputFocusDoesNotUseTheWebFallback() {
     val root = Node("document", document = true)
     val leaf = Node("item").apply { owner = root }

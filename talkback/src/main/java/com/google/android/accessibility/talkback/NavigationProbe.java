@@ -7,6 +7,7 @@ import android.os.SystemClock;
 import android.text.TextUtils;
 import android.view.accessibility.AccessibilityNodeInfo;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
+import com.google.android.accessibility.talkback.focusmanagement.record.AccessibilityFocusActionHistory;
 import com.google.android.accessibility.utils.Performance.EventId;
 import com.google.android.accessibility.utils.WebInterfaceUtils;
 import java.util.concurrent.Executors;
@@ -56,7 +57,7 @@ final class NavigationProbe {
         + " same=" + webSame + " foreign=" + webForeign + " hidden=" + webHidden
         + " excluded=" + webExcluded + " unsupported=" + webUnsupported
         + " warm_ms=" + webWarmTotalMs + ")"
-        + " failures=" + failed;
+        + " failures=" + failed + AccessibilityFocusActionHistory.webTraceSummary();
   }
 
   void cancel() {
