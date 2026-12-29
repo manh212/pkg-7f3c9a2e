@@ -65,7 +65,7 @@ class MainScreenIntentTest {
 
   @After
   fun tearDown() {
-    controller.pause().stop().destroy()
+    if (::controller.isInitialized) controller.pause().stop().destroy()
     SharedPreferencesUtils.getSharedPreferences(context).edit().clear().commit()
   }
 
