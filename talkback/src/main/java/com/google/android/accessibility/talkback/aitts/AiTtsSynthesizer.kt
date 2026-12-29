@@ -22,7 +22,6 @@ import vn.nghetruyen.app.audio.localtts.TurboAudioQuality
 import vn.nghetruyen.app.audio.localtts.TurboLocalTtsBridge
 import java.io.Closeable
 import java.util.concurrent.Executors
-import kotlin.math.roundToInt
 
 internal class VoiceIdleTimer<K>(
   private val clock: () -> Long,
@@ -298,14 +297,7 @@ class AiTtsSynthesizer(private val context: Context) {
     }
   }
 
-  fun floatToPcm16(samples: FloatArray): ShortArray {
-    val out = ShortArray(samples.size)
-    for (i in samples.indices) {
-      val clamped = samples[i].coerceIn(-1f, 1f)
-      out[i] = (clamped * 32767f).roundToInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
-    }
-    return out
-  }
+  fun floatToPcm16(samples: FloatArray): ShortArray = VieNeuClarity().toPcm16(samples)
 
   fun trimCache() {
     cache.clear()

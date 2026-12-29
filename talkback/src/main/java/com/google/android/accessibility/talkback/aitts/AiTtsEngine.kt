@@ -649,9 +649,10 @@ object AiTtsEngine : InternalAiTts.Provider {
           val started = SystemClock.elapsedRealtime()
           val cached = session?.let { synth.cache.get(it, piece.text.trim()) }
           val window = if (i == 0 && cached == null && buffering.canStream(modelKey, clampedRate, piece.text)) {
+            val clarity = VieNeuClarity()
             FrameWindow(clampedRate) { samples ->
               if (active()) {
-                val group = tempo.process(synth.floatToPcm16(samples), false)
+                val group = tempo.process(clarity.toPcm16(samples), false)
                 if (group.isNotEmpty()) {
                   trace?.mark("frame_group", "samples=${group.size}")
                   send(group)

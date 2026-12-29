@@ -59,8 +59,8 @@ private:
         LinearWeight out_proj;
         LinearWeight ffn0;
         LinearWeight ffn2;
-        std::vector<float> k_cache;
-        std::vector<float> v_cache;
+        std::vector<uint16_t> k_cache;
+        std::vector<uint16_t> v_cache;
     };
 
     struct StageWeights {

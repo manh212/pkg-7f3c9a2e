@@ -438,4 +438,29 @@ class ReaderAudioTest {
     assertEquals(0.25f, full[0], 0f)
     assertEquals(0.5f, full[8 * 3840], 0f)
   }
+
+  @Test
+  fun vieneuClarityMatchesFullPassAcrossStreamedChunksAndLimitsPeaks() {
+    val sampleRate = 48000.0
+    val total = 4800
+    val signal = FloatArray(total) { i ->
+      val t = i / sampleRate
+      (0.35 * kotlin.math.sin(2.0 * Math.PI * 220.0 * t) +
+          0.25 * kotlin.math.sin(2.0 * Math.PI * 3800.0 * t) +
+          0.15 * kotlin.math.sin(2.0 * Math.PI * 7500.0 * t)).toFloat()
+    }
+    val full = VieNeuClarity().toPcm16(signal)
+    val streamed = VieNeuClarity()
+    val part1 = streamed.toPcm16(signal.copyOfRange(0, 1920))
+    val part2 = streamed.toPcm16(signal.copyOfRange(1920, total))
+    assertEquals(full.size, part1.size + part2.size)
+    for (i in part1.indices) assertEquals(full[i], part1[i])
+    for (i in part2.indices) assertEquals(full[1920 + i], part2[i])
+
+    val hot = FloatArray(1024) { i ->
+      kotlin.math.sin(2.0 * Math.PI * 3800.0 * i / sampleRate).toFloat()
+    }
+    val limited = VieNeuClarity().toPcm16(hot)
+    assertTrue(limited.all { kotlin.math.abs(it.toInt()) < 32400 })
+  }
 }
