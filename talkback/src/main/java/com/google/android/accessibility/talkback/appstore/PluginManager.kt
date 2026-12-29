@@ -248,6 +248,13 @@ object PluginManager {
   ): Manifest {
     init(context)
     require(expectedPluginId.matches(pluginIdPattern)) { "Invalid plugin id: $expectedPluginId" }
+    fun checkInstallLicense() {
+      if (PluginLicenseVault.isProtectedPlugin(expectedPluginId) &&
+        !isProtectedRuntimeAllowed(context, expectedPluginId)) {
+        throw IOException("Cần bản quyền còn hạn để cài tiện ích.")
+      }
+    }
+    checkInstallLicense()
     if (expectedSha256 != null) {
       val actual = sha256(mpkFile)
       if (!actual.equals(expectedSha256, ignoreCase = true)) {
@@ -315,19 +322,13 @@ object PluginManager {
       }
       // Android 14+ Safer Dynamic Code Loading requires DEX files to be read-only before loading.
       if (PluginLicenseVault.isProtectedPlugin(expectedPluginId)) {
-        PluginLicenseVault.sealDirectory(staging, expectedPluginId)
+        PluginLicenseVault.sealForInstall(staging, expectedPluginId)
       }
       markReadOnlyRecursive(staging)
 
       synchronized(lock) {
+        checkInstallLicense()
         val targetDir = versionDir(context, expectedPluginId, manifest.versionCode)
-        if (targetDir.exists()) {
-          makeWritableRecursive(targetDir)
-          targetDir.deleteRecursively()
-        }
-        if (!staging.renameTo(targetDir)) {
-          throw IOException("Failed to move staged plugin into ${targetDir.name}")
-        }
         val oldState = readState(root)
         val previous =
           if (oldState != null && oldState.active > 0 && oldState.active != manifest.versionCode) {
@@ -335,7 +336,24 @@ object PluginManager {
           } else {
             oldState?.previous ?: 0
           }
-        writeState(root, SlotState(active = manifest.versionCode, previous = previous, bootFailures = 0))
+        val backup = File(root, "backup-" + UUID.randomUUID())
+        val replaced = targetDir.exists()
+        if (replaced && !targetDir.renameTo(backup)) throw IOException("Không thể giữ bản tiện ích cũ.")
+        try {
+          if (!staging.renameTo(targetDir)) throw IOException("Không thể cài tiện ích.")
+          writeState(root, SlotState(active = manifest.versionCode, previous = previous, bootFailures = 0))
+        } catch (e: Exception) {
+          if (targetDir.exists()) {
+            makeWritableRecursive(targetDir)
+            targetDir.deleteRecursively()
+          }
+          if (replaced && !backup.renameTo(targetDir)) throw IOException("Không thể khôi phục tiện ích.", e)
+          throw e
+        }
+        if (replaced) {
+          makeWritableRecursive(backup)
+          backup.deleteRecursively()
+        }
         loaders.remove(expectedPluginId)
         if (expectedPluginId == "meridian_lyrics") PluginHostBridge.closeLyricsPanel()
         pruneOldVersions(root, keep = setOf(manifest.versionCode, previous))

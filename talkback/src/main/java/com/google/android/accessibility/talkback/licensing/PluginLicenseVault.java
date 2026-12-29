@@ -104,6 +104,16 @@ public final class PluginLicenseVault {
     }
   }
 
+  public static void sealForInstall(File dir, String pluginId) throws java.io.IOException {
+    synchronized (LOCK) {
+      try {
+        lockDir(dir, vaultKey(), pluginId);
+      } catch (Exception failure) {
+        throw new java.io.IOException("Không thể bảo vệ dữ liệu tiện ích.", failure);
+      }
+    }
+  }
+
   public static byte[] decryptDexToMemory(File encFile) throws Exception {
     return decryptBytesToMemory(encFile);
   }
@@ -264,7 +274,7 @@ public final class PluginLicenseVault {
     File out = new File(dir, f.getName() + ENC_SUFFIX);
     if (out.isFile() && out.length() >= 4 + GCM_IV_LEN + 16) {
       f.setWritable(true);
-      f.delete();
+      if (!f.delete()) throw new java.io.IOException("Không thể bảo vệ tệp tiện ích.");
       return;
     }
     byte[] plain = readAll(f);
@@ -281,11 +291,11 @@ public final class PluginLicenseVault {
     tmp.setReadOnly();
     if (!tmp.renameTo(out)) {
       tmp.delete();
-      return;
+      throw new java.io.IOException("Không thể lưu tệp tiện ích.");
     }
     out.setReadOnly();
     f.setWritable(true);
-    f.delete();
+    if (!f.delete()) throw new java.io.IOException("Không thể bảo vệ tệp tiện ích.");
   }
 
   private static byte[] readAll(File f) throws Exception {

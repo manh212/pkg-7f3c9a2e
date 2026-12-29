@@ -170,7 +170,10 @@ object VpsDistribution {
     connection.useCaches = false
     connection.instanceFollowRedirects = false
     connection.setRequestProperty("Accept-Encoding", "identity")
-    if (token != null) connection.setRequestProperty("Authorization", "Bearer $token")
+    if (token != null) {
+      connection.setRequestProperty("X-Meridian-Proof", AccountSession.downloadProof(url, token))
+      connection.setRequestProperty("Authorization", "Bearer $token")
+    }
     return connection
   }
 

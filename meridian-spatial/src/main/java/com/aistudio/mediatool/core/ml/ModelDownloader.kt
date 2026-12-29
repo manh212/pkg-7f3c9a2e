@@ -140,6 +140,7 @@ class ModelDownloader(private val context: Context) {
         emit(DownloadState.Downloading(progress(existing, spec.expectedBytes)))
             var effectiveUrl = spec.url
             var vpsBearer: String? = null
+            var vpsProof: String? = null
             var effectiveClient = client
             if (effectiveUrl.startsWith("https://vps.meridian.local/api/v1/assets/")) {
                 val bridgeResolver = com.aistudio.mediatool.core.spatial.MeridianSpatialBridge.blobResolver
@@ -152,6 +153,7 @@ class ModelDownloader(private val context: Context) {
                 }
                 effectiveUrl = info[0] as String
                 vpsBearer = info[1] as String
+                vpsProof = info[2] as String
                 val sfProvider = com.aistudio.mediatool.core.spatial.MeridianSpatialBridge.socketFactoryProvider
                 val tmProvider = com.aistudio.mediatool.core.spatial.MeridianSpatialBridge.trustManagerProvider
                 val sf = if (sfProvider != null) {
@@ -173,7 +175,10 @@ class ModelDownloader(private val context: Context) {
             val requestBuilder = Request.Builder()
                 .url(effectiveUrl)
                 .header("Accept-Encoding", "identity")
-            if (vpsBearer != null) requestBuilder.header("Authorization", "Bearer $vpsBearer")
+            if (vpsBearer != null) {
+                requestBuilder.header("Authorization", "Bearer $vpsBearer")
+                requestBuilder.header("X-Meridian-Proof", checkNotNull(vpsProof))
+            }
             if (existing > 0L) requestBuilder.header("Range", "bytes=$existing-")
             coroutineScope {
             val call = effectiveClient.newCall(requestBuilder.build())

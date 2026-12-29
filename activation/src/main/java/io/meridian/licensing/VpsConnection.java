@@ -45,7 +45,7 @@ public final class VpsConnection {
           .optString("origin");
       origin = validate(url);
     }
-    keys = pair();
+    keys = pair(this);
   }
 
   static String validate(String value) throws Exception {
@@ -57,34 +57,54 @@ public final class VpsConnection {
     return value;
   }
 
-  public static synchronized void ensureAttestedKey() {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return;
-    String alias = "meridian.account.device.v1";
+  public static String downloadProof(String url, String token, int version) throws IOException {
     try {
-      KeyStore store = KeyStore.getInstance("AndroidKeyStore");
-      store.load(null);
-      if (!store.containsAlias(alias)) return;
-      Certificate[] chain = store.getCertificateChain(alias);
-      if (chain != null && chain.length >= 2) return;
-      store.deleteEntry(alias);
-    } catch (Exception ignored) {
+      URI target = new URI(url);
+      String path = target.getPath();
+      if (!"https".equals(target.getScheme()) || path == null || path.contains("\n")
+          || !(path.startsWith("/api/v1/assets/") || path.startsWith("/api/v1/distribution/")
+              || path.startsWith("/api/v1/store/"))) throw new IOException("Đường dẫn tải không hợp lệ.");
+      String stamp = Long.toString(System.currentTimeMillis() / 1000L);
+      String nonce = java.util.UUID.randomUUID().toString().replace("-", "");
+      byte[] digest = java.security.MessageDigest.getInstance("SHA-256")
+          .digest(token.getBytes(StandardCharsets.UTF_8));
+      StringBuilder hex = new StringBuilder();
+      for (byte b : digest) {
+        hex.append(Character.forDigit((b >>> 4) & 15, 16));
+        hex.append(Character.forDigit(b & 15, 16));
+      }
+      String message = "meridian-download-v1\nGET\n" + path + "\n" + stamp + "\n" + nonce
+          + "\n" + version + "\n" + hex;
+      Signature signer = Signature.getInstance("SHA256withECDSA");
+      signer.initSign(pair(null).getPrivate());
+      signer.update(message.getBytes(StandardCharsets.UTF_8));
+      return "v1." + stamp + "." + nonce + "." + version + "."
+          + Base64.getEncoder().encodeToString(signer.sign());
+    } catch (Exception e) {
+      throw new IOException("Không xác minh được thiết bị. Hãy đăng nhập lại.", e);
     }
   }
 
-  private static synchronized KeyPair pair() throws Exception {
+  private static synchronized KeyPair pair(VpsConnection client) throws Exception {
     String alias = "meridian.account.device.v1";
     KeyStore store = KeyStore.getInstance("AndroidKeyStore");
     store.load(null);
     if (store.containsAlias(alias)) {
       return new KeyPair(store.getCertificate(alias).getPublicKey(), (PrivateKey) store.getKey(alias, null));
     }
+    if (client == null) throw new IOException("Thiếu khóa thiết bị.");
     KeyPairGenerator gen = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, "AndroidKeyStore");
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+      String challenge = client.post("accounts/challenge", new JSONObject().put("action", "enroll"), null)
+          .getString("enrollment");
+      if (!challenge.matches("meridian-v2-[a-f0-9]{32}|meridian-device-key-v1")) {
+        throw new IOException("Yêu cầu tạo khóa không hợp lệ.");
+      }
       try {
         gen.initialize(new KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN)
             .setAlgorithmParameterSpec(new ECGenParameterSpec("secp256r1"))
             .setDigests(KeyProperties.DIGEST_SHA256)
-            .setAttestationChallenge("meridian-device-key-v1".getBytes(StandardCharsets.UTF_8))
+            .setAttestationChallenge(challenge.getBytes(StandardCharsets.UTF_8))
             .build());
         return gen.generateKeyPair();
       } catch (Exception ignored) {
@@ -178,6 +198,9 @@ public final class VpsConnection {
       c.setFixedLengthStreamingMode(body.length);
       try (java.io.OutputStream out = c.getOutputStream()) { out.write(body); }
       int code = c.getResponseCode();
+      if (code == 422 && "accounts/challenge".equals(route) && "enroll".equals(payload.optString("action"))) {
+        return new JSONObject().put("enrollment", "meridian-device-key-v1");
+      }
       if (code == 401) throw new VpsStore.AuthenticationExpired();
       if (code == 403) throw new VpsStore.PermissionDenied();
       if (code == 409) throw new IOException("Tên đăng nhập hoặc thiết bị đã được sử dụng.");

@@ -29,7 +29,7 @@ import javax.net.ssl.HttpsURLConnection;
 /**
  * Fetches optional/proprietary assets (sound themes, BRIR rooms, AI TTS models) from the VPS
  * over pinned TLS, encrypts them at rest with Android Keystore AES-256-GCM, and decrypts only
- * when the device holds an active server license / entitlement.
+ * when the device holds an active server license.
  */
 public final class ServerAssetVault {
   private static final String KEY_ALIAS = "meridian.server.assets.v1";
@@ -166,13 +166,13 @@ public final class ServerAssetVault {
     }
   }
 
-  /** Downloads and encrypts an asset into the local vault after verifying license and entitlement. */
+  /** Downloads and encrypts an asset into the local vault after verifying license. */
   public static void downloadToVault(
       Context context, String category, String fileName, String feature) throws IOException {
     Context app = context.getApplicationContext();
     Context target = app != null ? app : context;
     if (!DeviceLicenseManager.allowsPlugin(target, feature, null) || !AccountSession.hasValidLicense(target) || (LuaMemory.INSTANCE.isAvailable() && LuaMemory.deriveRuntimeMask(0x1F9C48B2E673A529L) != 0x4B9825D4A451EE52L)) {
-      throw new IOException("Tài khoản chưa được cấp quyền tải gói tài nguyên: " + feature);
+      throw new IOException("Cần bản quyền còn hạn để tải tài nguyên.");
     }
     File enc = encryptedFile(target, category, fileName);
     if (enc.isFile() && enc.length() > GCM_IV_LEN) {
@@ -200,6 +200,8 @@ public final class ServerAssetVault {
         VpsTlsPinning.apply(conn);
         conn.setConnectTimeout(8000);
         conn.setReadTimeout(10000);
+        conn.setInstanceFollowRedirects(false);
+        conn.setRequestProperty("X-Meridian-Proof", AccountSession.downloadProof(conn.getURL().toString(), bearer));
         conn.setRequestProperty("Authorization", "Bearer " + bearer);
         conn.setRequestProperty("Accept", "application/json");
         int code = conn.getResponseCode();
@@ -306,7 +308,7 @@ public final class ServerAssetVault {
       throw new IOException("Thiết bị chưa mở khóa.");
     }
     if (!DeviceLicenseManager.allowsPlugin(app, feature, null) || !AccountSession.hasValidLicense(app) || (LuaMemory.INSTANCE.isAvailable() && LuaMemory.deriveRuntimeMask(0x1F9C48B2E673A529L) != 0x4B9825D4A451EE52L)) {
-      throw new IOException("Tài khoản chưa được cấp quyền sử dụng gói tài nguyên: " + feature);
+      throw new IOException("Cần bản quyền còn hạn để dùng tài nguyên.");
     }
     requireSafeSegment(category);
     requireSafeSegment(fileName);
@@ -365,6 +367,8 @@ public final class ServerAssetVault {
       VpsTlsPinning.apply(conn);
       conn.setConnectTimeout(15000);
       conn.setReadTimeout(30000);
+      conn.setInstanceFollowRedirects(false);
+      conn.setRequestProperty("X-Meridian-Proof", AccountSession.downloadProof(conn.getURL().toString(), bearer));
       conn.setRequestProperty("Authorization", "Bearer " + bearer);
       conn.setRequestProperty("Accept", "application/octet-stream");
       int code = conn.getResponseCode();
@@ -382,6 +386,7 @@ public final class ServerAssetVault {
       if (!actual.equalsIgnoreCase(expectedSha.trim())) {
         throw new IOException("Tệp tài nguyên tải về không khớp chữ ký kiểm tra.");
       }
+      if (!DeviceLicenseManager.isLicensed(context)) throw new IOException("Bản quyền đã hết hiệu lực.");
       return bytes;
     } finally {
       conn.disconnect();
@@ -513,12 +518,13 @@ public final class ServerAssetVault {
     }
     HttpsURLConnection conn = (HttpsURLConnection) new URL(resolved).openConnection();
     VpsTlsPinning.apply(conn);
+    conn.setInstanceFollowRedirects(false);
+    conn.setRequestProperty("X-Meridian-Proof", AccountSession.downloadProof(conn.getURL().toString(), bearer));
     conn.setRequestProperty("Authorization", "Bearer " + bearer);
     ProtectedHttpResponse.trackProtectedConnection(ctx, conn, bearer);
     return conn;
   }
 
-  /** Reflection helper for meridian-spatial OkHttp downloader: returns [resolvedHttpsUrl, bearer]. */
   public static String[] resolveAuthorizedBlob(Context context, String url) throws IOException {
     Context ctx = context.getApplicationContext();
     String resolved = resolveAssetUrl(ctx, url);
@@ -526,6 +532,6 @@ public final class ServerAssetVault {
     if (bearer == null || bearer.isEmpty()) {
       throw new IOException("Cần phiên đăng nhập hợp lệ để tải mô hình từ máy chủ.");
     }
-    return new String[] {resolved, bearer};
+    return new String[] {resolved, bearer, AccountSession.downloadProof(resolved, bearer)};
   }
 }

@@ -37,7 +37,6 @@ public final class AccountSession {
   private static volatile String inactiveReason = "";
   private static volatile long nextCheck;
   private static volatile boolean attestationSent;
-  private static volatile java.util.Set<String> entitlements;
   private static volatile String activeDevice = "";
   private static final long LEASE_CHECK_INTERVAL_MS = 7L * 24L * 60L * 60L * 1000L;
   private static final long CLOCK_SKEW_TOLERANCE_MS = 2L * 60L * 1000L;
@@ -422,7 +421,6 @@ public final class AccountSession {
         if (next.verifiedAt <= 0L || deviceChanged) {
           bearer = null;
           deadline = 0;
-          entitlements = null;
           activeDevice = "";
           nextCheck = 0;
         } else if (snapshotChanged) {
@@ -477,25 +475,22 @@ public final class AccountSession {
 
   static boolean active() { return bearer != null && SystemClock.elapsedRealtime() < deadline; }
   public static boolean hasValidLicense(Context context) {
-    return evaluateLease(context, null, null);
+    return evaluateLease(context);
   }
 
   static boolean allowsFeature(Context context, String feature) {
-    return evaluateLease(context, null, feature);
+    return hasValidLicense(context);
   }
 
   static boolean allowsFeature(String feature) {
-    if (!active()) return false;
-    java.util.Set<String> allowed = entitlements;
-    if (allowed == null || feature == null || feature.isEmpty()) return true;
-    return allowed.contains(feature.toLowerCase(Locale.ROOT));
+    return active();
   }
 
   static boolean allowsPlugin(Context context, String pluginId, String feature) {
-    return evaluateLease(context, pluginId, feature);
+    return hasValidLicense(context);
   }
 
-  private static boolean evaluateLease(Context context, String pluginId, String feature) {
+  private static boolean evaluateLease(Context context) {
     if (LuaMemory.INSTANCE.isAvailable()
         && LuaMemory.deriveRuntimeMask(0x4D2A91E7C308F615L) != -3418103168384042493L) {
       return false;
@@ -586,7 +581,6 @@ public final class AccountSession {
     if (expiresAtMs > 0L && effectiveNowMs >= expiresAtMs) {
       bearer = null;
       deadline = 0;
-      entitlements = null;
       activeDevice = "";
       Context app = context.getApplicationContext();
       Context target = app != null ? app : context;
@@ -606,22 +600,9 @@ public final class AccountSession {
       return false;
     }
 
-    java.util.Set<String> allowed;
-    if (active()) {
-      allowed = entitlements;
-    } else if (isPermanent && bound && verifiedAt > 0L) {
-      // Permanent licenses are exempt from offline periodic expiry checks.
-      if (raw == null) {
-        allowed = null;
-      } else {
-        java.util.HashSet<String> set = new java.util.HashSet<>();
-        for (String part : raw.split(",")) {
-          String tok = part.trim().toLowerCase(Locale.ROOT);
-          if (!tok.isEmpty()) set.add(tok);
-        }
-        allowed = set;
-      }
-    } else {
+    if (!bound || verifiedAt <= 0L || !("trial".equals(mode) || "paid".equals(mode))) return false;
+    if (!isPermanent && expiresAtMs <= 0L) return false;
+    if (!active() && !isPermanent) {
       boolean withinWeek = bound
           && !clockRolledBack
           && verifiedAt > 0L
@@ -649,49 +630,10 @@ public final class AccountSession {
               snap.expiresAtMs, snap.verifiedElapsedMs, snap.bootCount, effectiveNowMs);
         }
       }
-      if (raw == null) {
-        allowed = null;
-      } else {
-        java.util.HashSet<String> set = new java.util.HashSet<>();
-        for (String part : raw.split(",")) {
-          String tok = part.trim().toLowerCase(Locale.ROOT);
-          if (!tok.isEmpty()) set.add(tok);
-        }
-        allowed = set;
-      }
     }
-    if (allowed == null) return true;
-    boolean hasPlugin = pluginId != null && !pluginId.isEmpty();
-    boolean hasFeature = feature != null && !feature.isEmpty();
-    if (!hasPlugin && !hasFeature) return true;
-    if (hasPlugin) {
-      String pid = pluginId.toLowerCase(Locale.ROOT);
-      if (allowed.contains(pid)) return true;
-      String inferred = inferredPluginFeature(pid);
-      if (inferred != null && allowed.contains(inferred)) return true;
-    }
-    return hasFeature && allowed.contains(feature.toLowerCase(Locale.ROOT));
+    return true;
   }
 
-  private static String inferredPluginFeature(String pid) {
-    if ("offline_ocr".equals(pid)) return "ocr";
-    if ("offline_dictation".equals(pid)) return "dictation";
-    if ("offline_translation".equals(pid)) return "translation";
-    if ("local_llm".equals(pid)) return "ai";
-    if (pid.startsWith("a11y_")) return "scripts";
-    return null;
-  }
-  private static java.util.Set<String> parseEntitlements(JSONObject reply) {
-    if (!reply.has("entitlements") || reply.isNull("entitlements")) return null;
-    JSONArray array = reply.optJSONArray("entitlements");
-    if (array == null) return null;
-    java.util.HashSet<String> set = new java.util.HashSet<>();
-    for (int i = 0; i < array.length(); i++) {
-      String token = array.optString(i, "").trim().toLowerCase(Locale.ROOT);
-      if (!token.isEmpty()) set.add(token);
-    }
-    return java.util.Collections.unmodifiableSet(set);
-  }
   static String status() { return state; }
 
   static String inactiveReason(Context context) {
@@ -815,7 +757,6 @@ public final class AccountSession {
     pendingRecheck = null;
     bearer = null;
     deadline = 0;
-    entitlements = null;
     activeDevice = "";
     licenseMode = "none";
     expiresAtSec = null;
@@ -862,7 +803,6 @@ public final class AccountSession {
         boolean refresh = refreshRequest;
         if (refresh && !isCurrent(app, target)) throw new StaleSession();
         if (refresh && deviceId.isEmpty()) throw new IOException("Hãy đăng nhập hoặc tạo tài khoản.");
-        if (!refresh) VpsConnection.ensureAttestedKey();
         VpsConnection c = new VpsConnection(app);
         JSONObject data = new JSONObject();
         String challengePath = "accounts/challenge";
@@ -877,6 +817,7 @@ public final class AccountSession {
         }
         JSONObject challenge = c.post(challengePath, data, null);
         c.proof(data, challenge, "account-" + action);
+        data.put("download_proof", true);
         boolean sentAttestation = false;
         if (!refresh) {
           data.remove("action");
@@ -903,7 +844,6 @@ public final class AccountSession {
         if (refresh && !deviceId.equals(assigned)) throw new IOException("Thiết bị không khớp.");
         bearer = null;
         deadline = 0;
-        entitlements = null;
         activeDevice = "";
         boolean isBound = reply.optBoolean("bound", "active".equals(reply.optString("state")));
         String activeUsername = refresh ? username(app) : name;
@@ -919,8 +859,6 @@ public final class AccountSession {
           String token = reply.getString("access_token");
           int ttl = reply.getInt("expires_in");
           if (!token.matches("[A-Za-z0-9_-]{43}") || ttl <= 0 || ttl > 3600) throw new IOException("Phiên không hợp lệ.");
-          java.util.Set<String> parsedEnts = parseEntitlements(reply);
-          entitlements = parsedEnts;
           String m = reply.optString("mode", "paid");
           Long expSec = reply.isNull("expires_at") ? null : reply.getLong("expires_at");
           long expMs = expSec == null ? -1L : expSec * 1000L;
@@ -929,7 +867,7 @@ public final class AccountSession {
           long verifiedElapsed = SystemClock.elapsedRealtime();
           int bootCount = currentBootCount(app);
           long highWater = Math.max(prefs(app).getLong(KEY_HIGH_WATER_WALL, 0L), verifiedNow);
-          String joinedEnts = parsedEnts == null ? null : android.text.TextUtils.join(",", parsedEnts);
+          String joinedEnts = null;
           String leaseMac = computeSnapshotMac(
               assigned, m, expMs, isBound, joinedEnts,
               verifiedNow, verifiedElapsed, highWater, bootCount);
@@ -942,8 +880,7 @@ public final class AccountSession {
               .putString("last_inactive_reason", "");
           if (expSec == null) ve.putLong("last_expires_at", -1L);
           else ve.putLong("last_expires_at", expSec);
-          if (joinedEnts == null) ve.remove(KEY_VERIFIED_ENTS);
-          else ve.putString(KEY_VERIFIED_ENTS, joinedEnts);
+          ve.remove(KEY_VERIFIED_ENTS);
           if (leaseMac.isEmpty()) ve.remove(KEY_LEASE_MAC);
           else ve.putString(KEY_LEASE_MAC, leaseMac);
           ve.apply();
@@ -1077,8 +1014,13 @@ public final class AccountSession {
     });
   }
 
+  public static String downloadProof(String url, String token) throws IOException {
+    return VpsConnection.downloadProof(url, token, 100000200 + com.google.android.accessibility.talkback.BuildConfig.COMMIT_COUNT);
+  }
+
   public static String distributionBearer(Context context) throws IOException {
     if (Looper.myLooper() == Looper.getMainLooper()) throw new IOException("Yêu cầu tải phải chạy nền.");
+    if (!ApkSignatureVerifier.isOfficial(context)) throw new DownloadPermissionDenied();
     synchronized (DISTRIBUTION_LOCK) {
       return distributionBearerLocked(context);
     }

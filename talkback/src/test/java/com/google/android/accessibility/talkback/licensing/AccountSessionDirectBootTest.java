@@ -79,6 +79,12 @@ public class AccountSessionDirectBootTest {
     try {
       assertFalse(AccountSession.active());
       org.junit.Assert.assertTrue(AccountSession.hasValidLicense(context));
+      for (String legacy : new String[]{"", "ocr", "invalid"}) {
+        prefs.edit().putString("plugin_verified_ents", legacy).commit();
+        org.junit.Assert.assertTrue(AccountSession.allowsFeature(context, "ai"));
+        org.junit.Assert.assertTrue(AccountSession.allowsPlugin(context, "meridian_music", null));
+      }
+      prefs.edit().remove("plugin_verified_ents").commit();
       AccountSession.refreshIfDue(context);
       AccountSession.onReconnected(context);
       Long nextCheck = org.robolectric.util.ReflectionHelpers.getStaticField(AccountSession.class, "nextCheck");
