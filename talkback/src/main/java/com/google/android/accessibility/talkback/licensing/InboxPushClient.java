@@ -206,7 +206,8 @@ public final class InboxPushClient {
       Request req =
           new Request.Builder()
               .url(wsUrl)
-              .header("Authorization", "Bearer " + bearer)
+              .header("X-Meridian-Action", VpsConnection.actionProof("WS", wsUrl, bearer, null, null))
+          .header("Authorization", "Bearer " + bearer)
               .build();
       WebSocket ws =
           httpClient()

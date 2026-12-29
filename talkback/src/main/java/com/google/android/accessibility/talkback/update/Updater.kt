@@ -94,6 +94,7 @@ object Updater {
     val storeUpdates: List<KeyboardStore.StoreUpdate>,
     val storeAccessDenied: Boolean = false,
     val betaChannel: Boolean = false,
+    val denialReason: String? = null,
   ) {
     val totalCount: Int
       get() = (if (appUpdate != null) 1 else 0) + storeUpdates.size
@@ -469,6 +470,7 @@ object Updater {
       appUpdate = appResult.getOrNull(),
       storeUpdates = storeResult.getOrDefault(emptyList()),
       storeAccessDenied = storeAccessDenied,
+      denialReason = (storeResult.exceptionOrNull() as? VpsDistribution.AccessDenied)?.message,
       betaChannel = betaChannel,
     )
   }
@@ -551,6 +553,10 @@ object Updater {
       mainHandler.post {
         cancelPendingCheckingToast()
         when {
+          available.isEmpty && available.denialReason != null -> {
+            cancelActiveToast()
+            activeToast = Toast.makeText(context, available.denialReason, Toast.LENGTH_LONG).also { it.show() }
+          }
           available.isEmpty && available.storeAccessDenied ->
             toast(context, R.string.plugin_update_sign_in_required, Toast.LENGTH_LONG)
           available.isEmpty -> toast(context, R.string.update_up_to_date)

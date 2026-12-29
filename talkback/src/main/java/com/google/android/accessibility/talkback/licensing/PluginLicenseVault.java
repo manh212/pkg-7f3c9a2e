@@ -147,18 +147,15 @@ public final class PluginLicenseVault {
     File parent = out.getParentFile();
     if (parent != null) parent.mkdirs();
     byte[] plain = decryptBytesToMemory(encFile);
-    File tmp = new File(parent, out.getName() + ".tmp");
-    try (FileOutputStream fos = new FileOutputStream(tmp)) {
-      fos.write(plain);
-      fos.getFD().sync();
-    }
-    if (out.exists()) {
-      out.setWritable(true);
-      out.delete();
-    }
-    if (!tmp.renameTo(out)) {
+    File tmp = File.createTempFile("asset-", ".tmp", parent);
+    try {
+      try (FileOutputStream fos = new FileOutputStream(tmp)) {
+        fos.write(plain);
+        fos.getFD().sync();
+      }
+      if (!tmp.renameTo(out)) throw new IllegalStateException("Failed to stage decrypted asset");
+    } finally {
       tmp.delete();
-      throw new IllegalStateException("Failed to stage decrypted asset");
     }
     return out;
   }
@@ -217,26 +214,55 @@ public final class PluginLicenseVault {
 
   private static void purgeUnlicensedDownloadedModels(Context context) {
     if (!isUserUnlocked(context)) return;
-    String[] dirs = new String[] {
-        "assistant_voice",
-        "assistant_greetings_cache",
-        "offline-ocr-v1",
-        "vietocr-v1",
-        "recognition-models-v1",
-        "models",
-        "local-tts",
-        "meridian-native-cache",
+    if (AccountSession.hasValidLicense(context)) return;
+    for (File root : new File[] {context.getNoBackupFilesDir(), context.getFilesDir()}) {
+      if (root == null || AccountSession.hasValidLicense(context)) return;
+      purgeManagedFiles(root);
+    }
+  }
+
+  static void purgeManagedFiles(File root) {
+    String[] files = {
+        "assistant_voice/kokoro_vi.onnx", "assistant_voice/sea_g2p.bin",
+        "offline-ocr-v1/inference.onnx", "offline-ocr-v1/tessdata/vie.traineddata",
+        "vietocr-v1/encoder.onnx", "vietocr-v1/decoder.onnx", "vietocr-v1/vietocr.json",
+        "recognition-models-v1/currency.tflite", "recognition-models-v1/objects.tflite",
+        "recognition-models-v1/guided-objects-lite2.tflite",
+        "meridian-native-cache/libopencv_java4.so",
+        "models/demucs-4stems-49fcb820b3fa39937e955dda5cef1ad35dec1f7c.onnx",
+        "models/UVR-MDX-NET-Voc_FT-2ea6124-fp16acc.tflite",
+        "models/melband-roformer-kim-d9d3f27-int8.onnx",
+        "models/scnet-small-8b5c0b0-T476-f16w.onnx"
     };
-    File[] roots = new File[] { context.getNoBackupFilesDir(), context.getFilesDir() };
-    for (File root : roots) {
-      if (root == null) continue;
-      for (String name : dirs) {
-        try {
-          deleteRecursive(new File(root, name));
-        } catch (Exception ignored) {
+    for (String path : files) {
+      for (String suffix : new String[] {"", ".tmp", ".part", ENC_SUFFIX, ENC_SUFFIX + ".tmp"}) {
+        File file = new File(root, path + suffix);
+        if (file.isFile()) file.delete();
+      }
+    }
+    deleteRecursive(new File(root, "assistant_greetings_cache"));
+    File[] models = new File(root, "local-tts").listFiles();
+    if (models == null) return;
+    for (File model : models) {
+      File[] versions = model.listFiles();
+      if (versions == null) continue;
+      for (File version : versions) {
+        if (version.getName().matches("remote-[0-9]+-[a-f0-9]{24}")
+            && new File(version, "installed").isFile() && new File(version, "release.json").isFile()) {
+          deleteRecursive(version);
         }
       }
     }
+  }
+
+  public static void sealRecognitionModel(Context context, File model) throws Exception {
+    if (!model.getParentFile().equals(new File(context.getNoBackupFilesDir(), "recognition-models-v1"))
+        || !model.getName().endsWith(".tflite") || model.length() > 8L * 1024 * 1024) return;
+    if (!AccountSession.hasValidLicense(context)) {
+      model.delete();
+      throw new java.io.IOException("Bản quyền đã hết hạn.");
+    }
+    encryptSingleFile(model, vaultKey());
   }
 
   private static void ensureAllSealed(Context context, boolean forceScan) {
@@ -303,26 +329,22 @@ public final class PluginLicenseVault {
     File dir = f.getParentFile();
     if (dir == null) return;
     File out = new File(dir, f.getName() + ENC_SUFFIX);
-    if (out.isFile() && out.length() >= 4 + GCM_IV_LEN + 16) {
-      f.setWritable(true);
-      if (!f.delete()) throw new java.io.IOException("Không thể bảo vệ tệp tiện ích.");
-      return;
-    }
     byte[] plain = readAll(f);
     Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
     cipher.init(Cipher.ENCRYPT_MODE, key);
     byte[] iv = cipher.getIV();
     byte[] encrypted = cipher.doFinal(plain);
     File tmp = new File(dir, out.getName() + ".tmp");
-    try (FileOutputStream fos = new FileOutputStream(tmp)) {
-      fos.write(ByteBuffer.allocate(4 + iv.length).putInt(iv.length).put(iv).array());
-      fos.write(encrypted);
-      fos.getFD().sync();
-    }
-    tmp.setReadOnly();
-    if (!tmp.renameTo(out)) {
+    try {
+      try (FileOutputStream fos = new FileOutputStream(tmp)) {
+        fos.write(ByteBuffer.allocate(4 + iv.length).putInt(iv.length).put(iv).array());
+        fos.write(encrypted);
+        fos.getFD().sync();
+      }
+      tmp.setReadOnly();
+      if (!tmp.renameTo(out)) throw new java.io.IOException("Không thể lưu tệp tiện ích.");
+    } finally {
       tmp.delete();
-      throw new java.io.IOException("Không thể lưu tệp tiện ích.");
     }
     out.setReadOnly();
     f.setWritable(true);

@@ -375,6 +375,8 @@ public final class ServerAssetVault {
       AccountSession.protectedResponse(context, bearer, code,
           conn.getHeaderField("X-Meridian-License-Recheck"), true);
       if (code != 200) {
+        if (code == 401 || code == 403) throw new IOException(AccountSession.denialMessage(
+            conn.getHeaderField("X-Meridian-Reason"), code));
         throw new IOException("Máy chủ từ chối tải gói tài nguyên (HTTP " + code + ").");
       }
       String expectedSha = conn.getHeaderField("X-Asset-Sha256");
@@ -398,14 +400,16 @@ public final class ServerAssetVault {
     cipher.init(Cipher.ENCRYPT_MODE, key());
     byte[] iv = cipher.getIV();
     byte[] ct = cipher.doFinal(plain);
-    File tmp = new File(target.getParentFile(), target.getName() + ".tmp");
-    try (FileOutputStream out = new FileOutputStream(tmp)) {
-      out.write(iv);
-      out.write(ct);
-    }
-    if (!tmp.renameTo(target)) {
+    File tmp = File.createTempFile("sealed-", ".tmp", target.getParentFile());
+    try {
+      try (FileOutputStream out = new FileOutputStream(tmp)) {
+        out.write(iv);
+        out.write(ct);
+        out.getFD().sync();
+      }
+      if (!tmp.renameTo(target)) throw new IOException("Không thể lưu gói tài nguyên.");
+    } finally {
       tmp.delete();
-      throw new IOException("Rename failed");
     }
   }
 

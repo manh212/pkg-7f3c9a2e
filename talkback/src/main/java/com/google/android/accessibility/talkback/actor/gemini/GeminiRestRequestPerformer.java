@@ -401,6 +401,12 @@ public class GeminiRestRequestPerformer {
           public Map<String, String> getHeaders() throws AuthFailureError {
             if (vpsBearer != null) {
               Map<String, String> headers = new HashMap<>(super.getHeaders());
+              try {
+                headers.put("X-Meridian-Action", io.meridian.licensing.VpsConnection.actionProof(
+                    "POST", getUrl(), vpsBearer, getBody(), null));
+              } catch (java.io.IOException e) {
+                throw new AuthFailureError(e.getMessage(), e);
+              }
               headers.put("Authorization", "Bearer " + vpsBearer);
               return headers;
             }

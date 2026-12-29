@@ -474,6 +474,26 @@ public final class AccountSession {
   }
 
   static boolean active() { return bearer != null && SystemClock.elapsedRealtime() < deadline; }
+  public static String denialMessage(String reason, int status) {
+    switch (reason == null ? "" : reason) {
+      case "expired": return "Yêu cầu quá hạn. Hãy kiểm tra ngày giờ tự động trên điện thoại.";
+      case "reused": return "Yêu cầu đã dùng. Hãy thử lại.";
+      case "missing":
+      case "version":
+      case "update_required": return "Hãy cập nhật Meridian rồi thử lại.";
+      case "build":
+      case "withdrawn": return "Bản cài chưa được chấp nhận. Hãy tải bản chính thức mới nhất.";
+      case "invalid": return "Chữ ký yêu cầu không hợp lệ. Hãy đăng nhập lại.";
+      case "identity": return "Chưa xác minh được bản cài hoặc trạng thái khởi động của thiết bị.";
+      case "unknown": return "Thiết bị thiếu chứng thực phần cứng. Hãy liên hệ hỗ trợ.";
+      case "revoked": return "Chứng chỉ thiết bị đã bị thu hồi hoặc tạm ngưng. Hãy liên hệ hỗ trợ.";
+      case "unavailable": return "Chưa kiểm tra được chứng chỉ thiết bị. Hãy thử lại sau.";
+      case "expired_license": return "Bản quyền đã hết hạn. Hãy kiểm tra tài khoản.";
+      default: return status == 401 ? "Hãy kiểm tra phiên đăng nhập trong Tài khoản."
+          : "Tài khoản chưa có quyền thực hiện yêu cầu này.";
+    }
+  }
+
   public static boolean hasValidLicense(Context context) {
     return evaluateLease(context);
   }
@@ -817,7 +837,7 @@ public final class AccountSession {
         }
         JSONObject challenge = c.post(challengePath, data, null);
         c.proof(data, challenge, "account-" + action);
-        data.put("download_proof", true);
+        data.put("download_proof", true).put("action_proof", true);
         boolean sentAttestation = false;
         if (!refresh) {
           data.remove("action");

@@ -175,6 +175,12 @@ internal class AiServiceRequestPerformer(
           val headers = HashMap(super.getHeaders())
           // Sent in a header rather than the address, which Volley and the system log.
           if (vpsBearer != null) {
+            try {
+              headers["X-Meridian-Action"] = io.meridian.licensing.VpsConnection.actionProof(
+                "POST", targetUrl, vpsBearer, getBody(), null)
+            } catch (e: java.io.IOException) {
+              throw com.android.volley.AuthFailureError(e.message, e)
+            }
             headers["Authorization"] = "Bearer $vpsBearer"
           } else if (apiKey.isNotEmpty()) {
             headers["Authorization"] = "Bearer $apiKey"

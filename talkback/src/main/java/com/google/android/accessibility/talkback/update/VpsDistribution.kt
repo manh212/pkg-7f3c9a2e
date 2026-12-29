@@ -35,7 +35,7 @@ object VpsDistribution {
   private val betaApkSelection = Regex(Regex.escape(ROOT) + "/file/meridian-beta\\.apk#([1-9][0-9]{0,9})(?:-([a-f0-9]{64}))?")
 
   data class Artifact(val name: String, val size: Long, val sha256: String)
-  class AccessDenied : IOException("Tài khoản chưa có quyền tải.")
+  class AccessDenied(message: String = "Tài khoản chưa có quyền tải.") : IOException(message)
 
   fun fileUrl(name: String): String {
     require(name.matches(filePattern) && name != "." && name != "..")
@@ -227,7 +227,7 @@ object VpsDistribution {
         connection.getHeaderField("X-Meridian-License-Recheck"), true)
       if (token != null && (code == 401 || code == 403)) {
         LogUtils.w(TAG, "fetch %s denied (HTTP %d) in %dms", label, code, SystemClock.elapsedRealtime() - startedAt)
-        throw AccessDenied()
+        throw AccessDenied(AccountSession.denialMessage(connection.getHeaderField("X-Meridian-Reason"), code))
       }
       if (code != HttpURLConnection.HTTP_OK) {
         LogUtils.w(TAG, "fetch %s HTTP %d in %dms", label, code, SystemClock.elapsedRealtime() - startedAt)

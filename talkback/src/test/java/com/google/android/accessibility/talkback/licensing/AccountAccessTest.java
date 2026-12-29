@@ -16,6 +16,24 @@ import org.robolectric.annotation.Config;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34)
 public final class AccountAccessTest {
+  @Test public void modelCleanupPreservesPersonalData() throws Exception {
+    java.io.File root = java.nio.file.Files.createTempDirectory("models").toFile();
+    for (String path : new String[] {"local-tts/manual-runtime-profiles.json", "models/personal.onnx",
+        "assistant_voice/personal.wav", "assistant_voice/kokoro_vi.onnx.part", "recognition-models-v1/objects.tflite"}) {
+      java.io.File file = new java.io.File(root, path);
+      file.getParentFile().mkdirs();
+      assertTrue(file.createNewFile());
+    }
+    PluginLicenseVault.purgeManagedFiles(root);
+    assertTrue(new java.io.File(root, "local-tts/manual-runtime-profiles.json").isFile());
+    assertTrue(new java.io.File(root, "models/personal.onnx").isFile());
+    assertTrue(new java.io.File(root, "assistant_voice/personal.wav").isFile());
+    assertFalse(new java.io.File(root, "assistant_voice/kokoro_vi.onnx.part").exists());
+    assertFalse(new java.io.File(root, "recognition-models-v1/objects.tflite").exists());
+    assertTrue(AccountSession.denialMessage("expired", 403).contains("ngày giờ"));
+    assertFalse(AccountSession.denialMessage("untrusted", 403).contains("untrusted"));
+  }
+
   @Test public void shortCredentialsAndLegacyLogin() {
     assertTrue(ActivationActivity.validUsername("abc", true));
     assertTrue(ActivationActivity.validUsername("x".repeat(30), true));

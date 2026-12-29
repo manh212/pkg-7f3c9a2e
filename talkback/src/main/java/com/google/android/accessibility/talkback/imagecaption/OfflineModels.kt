@@ -5,6 +5,8 @@ import androidx.lifecycle.MutableLiveData
 import com.google.android.accessibility.talkback.actor.gemini.local.ModelDownloader
 import com.google.android.accessibility.talkback.appstore.FeaturePlugins
 import com.google.android.accessibility.talkback.update.VpsDistribution
+import com.google.android.accessibility.talkback.licensing.PluginLicenseVault
+import com.google.android.accessibility.talkback.licensing.AccountSession
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
@@ -58,7 +60,19 @@ internal object OfflineModels {
     }
     return FeaturePlugins.bundledAsset(context, packageId, model.path)
       ?.takeIf { it.isFile && it.length() == model.size }
-      ?: privateModelFile(context, model.path)
+      ?: privateModelFile(context, model)
+  }
+
+  private fun privateModelFile(context: Context, model: Model): File {
+    val target = privateModelFile(context, model.path)
+    if (!model.path.startsWith("recognition-models-v1/") || target.isFile) return target
+    val sealed = File(PluginLicenseVault.encryptedName(target.path))
+    if (!sealed.isFile || !AccountSession.hasValidLicense(context)) return target
+    return synchronized(fileLocks.getOrPut(model.path) { Any() }) {
+      runCatching {
+        PluginLicenseVault.materializeDecryptedAsset(context, "recognition", model.sha256, sealed)
+      }.getOrDefault(target)
+    }
   }
 
   @JvmStatic fun ocrGroup(featureId: String): Group = when (featureId) {
@@ -77,7 +91,11 @@ internal object OfflineModels {
   }
 
   @JvmStatic fun isReady(context: Context, group: Group): Boolean =
-    models(group).all { model -> file(context, model, group).let { it.isFile && it.length() == model.size } }
+    models(group).all { model ->
+      val encrypted = model.path.startsWith("recognition-models-v1/") &&
+        File(context.noBackupFilesDir, PluginLicenseVault.encryptedName(model.path)).length() == model.size + 32L
+      encrypted || file(context, model, group).let { it.isFile && it.length() == model.size }
+    }
 
   fun state(group: Group): Status = states[group] ?: Status()
 
@@ -143,6 +161,9 @@ internal object OfflineModels {
               },
               isCancelled = { false },
             ) == ModelDownloader.Result.Done
+            if (result && !ready && model.path.startsWith("recognition-models-v1/")) {
+              PluginLicenseVault.sealRecognitionModel(app, target)
+            }
             if (result) completed += model.size
             result
           }

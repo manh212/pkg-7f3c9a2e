@@ -1,5 +1,6 @@
 import argparse
 import hashlib
+from http.client import IncompleteRead
 import json
 import os
 from pathlib import Path
@@ -149,6 +150,20 @@ def download(name,directory,expected=None,size=None):
                 cached_copy(cache,target)
                 print("Verified content cache hit:",name)
                 return target
+    for attempt in range(3):
+        try:
+            return receive(name,directory,target,expected,size,identity,cache,stamp)
+        except (IncompleteRead,ConnectionError,TimeoutError,URLError) as error:
+            if isinstance(error,HTTPError) and error.code not in (408,429,500,502,503,504):
+                raise
+            if isinstance(getattr(error,"reason",None),ssl.SSLError):
+                raise
+            print(f"{name}: {type(error).__name__}, attempt {attempt+1}/3",file=sys.stderr)
+            if attempt==2:
+                raise
+            time.sleep(2**attempt)
+
+def receive(name,directory,target,expected,size,identity,cache,stamp):
     with tempfile.NamedTemporaryFile(dir=directory,delete=False) as tmp:
         path=Path(tmp.name)
         try:
@@ -158,10 +173,15 @@ def download(name,directory,expected=None,size=None):
                     n+=len(chunk)
                     if n>700*1024**2: raise ValueError("File too large")
                     tmp.write(chunk)
-                if int(r.headers["Content-Length"])!=n: raise ValueError("Incomplete file")
+                length=int(r.headers["Content-Length"])
+                if n<length:
+                    print(f"{name}: received {n}/{length} bytes",file=sys.stderr)
+                    raise IncompleteRead(b"",length-n)
+                if n!=length:
+                    raise ValueError(f"{name}: unexpected length")
             tmp.close()
             if expected is not None and not matches(path,expected,size):
-                raise ValueError("Downloaded file hash or size mismatch")
+                raise ValueError(f"{name}: downloaded file hash or size mismatch")
             if identity is not None:
                 current=read_json("/state")["host"]
                 if not current or current["apk_sha256"]!=identity:

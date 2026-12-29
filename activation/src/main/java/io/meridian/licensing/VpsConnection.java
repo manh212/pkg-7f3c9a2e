@@ -57,6 +57,42 @@ public final class VpsConnection {
     return value;
   }
 
+  private static String sha256(byte[] data) throws Exception {
+    StringBuilder result = new StringBuilder(64);
+    for (byte b : java.security.MessageDigest.getInstance("SHA-256").digest(data)) {
+      result.append(Character.forDigit((b >>> 4) & 15, 16));
+      result.append(Character.forDigit(b & 15, 16));
+    }
+    return result.toString();
+  }
+
+  public static String actionProof(String method, String url, String token, byte[] body,
+      java.net.HttpURLConnection connection) throws IOException {
+    try {
+      URI target = new URI(url);
+      String path = target.getPath();
+      if (!("https".equals(target.getScheme()) || "wss".equals(target.getScheme()))
+          || path == null || !path.startsWith("/api/v1/") || path.contains("\n")
+          || target.getRawQuery() != null) throw new IOException("Đường dẫn không hợp lệ.");
+      String stamp = Long.toString(System.currentTimeMillis() / 1000L);
+      String nonce = java.util.UUID.randomUUID().toString().replace("-", "");
+      StringBuilder payload = new StringBuilder("meridian-action-v1\n").append(method).append('\n')
+          .append(path).append('\n').append(stamp).append('\n').append(nonce).append('\n')
+          .append(sha256(token.getBytes(StandardCharsets.UTF_8))).append('\n')
+          .append(sha256(body == null ? new byte[0] : body));
+      for (String suffix : new String[] {"Kind", "Slot", "Target", "Up-To"}) {
+        String value = connection == null ? null : connection.getRequestProperty("X-Meridian-Relay-" + suffix);
+        payload.append('\n').append(value == null ? "" : value.trim());
+      }
+      Signature signer = Signature.getInstance("SHA256withECDSA");
+      signer.initSign(pair(null).getPrivate());
+      signer.update(payload.toString().getBytes(StandardCharsets.UTF_8));
+      return "v1." + stamp + "." + nonce + "." + Base64.getEncoder().encodeToString(signer.sign());
+    } catch (Exception e) {
+      throw new IOException("Không ký được yêu cầu. Hãy kiểm tra khóa thiết bị.", e);
+    }
+  }
+
   public static String downloadProof(String url, String token, int version, String channel, String apkHash) throws IOException {
     try {
       URI target = new URI(url);

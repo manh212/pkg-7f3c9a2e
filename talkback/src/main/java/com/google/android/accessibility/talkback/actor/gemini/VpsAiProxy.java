@@ -160,6 +160,8 @@ public final class VpsAiProxy {
       connection.setInstanceFollowRedirects(false);
       connection.setRequestProperty("Content-Type", "application/json");
       connection.setRequestProperty("Accept", "application/json");
+      connection.setRequestProperty("X-Meridian-Action",
+          VpsConnection.actionProof("POST", endpoint, token, payload, null));
       connection.setRequestProperty("Authorization", "Bearer " + token);
       try (OutputStream out = connection.getOutputStream()) {
         out.write(payload);
@@ -228,6 +230,8 @@ public final class VpsAiProxy {
       connection.setInstanceFollowRedirects(false);
       connection.setRequestProperty("Content-Type", "application/json");
       connection.setRequestProperty("Accept", "application/json");
+      connection.setRequestProperty("X-Meridian-Action",
+          VpsConnection.actionProof("POST", endpoint, token, payload, null));
       connection.setRequestProperty("Authorization", "Bearer " + token);
       try (OutputStream out = connection.getOutputStream()) {
         out.write(payload);

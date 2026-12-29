@@ -144,6 +144,7 @@ final class LicenseWatchClient {
       String url = InboxPushClient.wsUrlFromOrigin(VpsConnection.resolveOrigin(context));
       if (!url.startsWith("wss://")) return;
       Request request = new Request.Builder().url(url)
+          .header("X-Meridian-Action", VpsConnection.actionProof("WS", url, token, null, null))
           .header("Authorization", "Bearer " + token).build();
       synchronized (LOCK) {
         if (!currentLocked(expectedCycle, target)) return;

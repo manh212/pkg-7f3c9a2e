@@ -75,7 +75,8 @@ public final class VpsLiveWebSocket {
         Request request =
             new Request.Builder()
                 .url(wsUrl)
-                .header("Authorization", "Bearer " + bearer)
+                .header("X-Meridian-Action", VpsConnection.actionProof("WS", wsUrl, bearer, null, null))
+          .header("Authorization", "Bearer " + bearer)
                 .header("x-goog-api-key", apiKey)
                 .build();
         WebSocket real = client.newBuilder().followRedirects(false).followSslRedirects(false)

@@ -120,6 +120,7 @@ object CloudBackupClient {
     val (origin, bearer) = requireOriginAndBearer(app)
     val conn = openConnection("$origin/api/v1/backups", "GET", bearer)
     try {
+      sign(conn, bearer, null)
       val code = conn.responseCode
       AccountSession.protectedResponse(app, bearer, code, conn.getHeaderField("X-Meridian-License-Recheck"), true)
       if (code != HttpURLConnection.HTTP_OK) {
@@ -176,6 +177,7 @@ object CloudBackupClient {
       if (label.isNotEmpty()) {
         conn.setRequestProperty("X-Meridian-Device-Label", label)
       }
+      sign(conn, bearer, compressed)
       conn.outputStream.use { it.write(compressed) }
       val code = conn.responseCode
       AccountSession.protectedResponse(app, bearer, code, conn.getHeaderField("X-Meridian-License-Recheck"), true)
@@ -197,6 +199,7 @@ object CloudBackupClient {
     val conn = openConnection("$origin/api/v1/backups/$slot", "GET", bearer)
     try {
       conn.setRequestProperty("Accept", "application/gzip")
+      sign(conn, bearer, null)
       val code = conn.responseCode
       AccountSession.protectedResponse(app, bearer, code, conn.getHeaderField("X-Meridian-License-Recheck"), true)
       if (code != HttpURLConnection.HTTP_OK) {
@@ -252,6 +255,7 @@ object CloudBackupClient {
     val (origin, bearer) = requireOriginAndBearer(app)
     val conn = openConnection("$origin/api/v1/backups/$slot", "DELETE", bearer)
     try {
+      sign(conn, bearer, null)
       val code = conn.responseCode
       AccountSession.protectedResponse(app, bearer, code, conn.getHeaderField("X-Meridian-License-Recheck"), true)
       if (code == HttpURLConnection.HTTP_NOT_FOUND) return false
@@ -270,6 +274,7 @@ object CloudBackupClient {
     val (origin, bearer) = requireOriginAndBearer(app)
     val conn = openConnection("$origin/api/v1/backups/devices", "GET", bearer)
     try {
+      sign(conn, bearer, null)
       val code = conn.responseCode
       AccountSession.protectedResponse(app, bearer, code, conn.getHeaderField("X-Meridian-License-Recheck"), true)
       if (code != HttpURLConnection.HTTP_OK) {
@@ -319,6 +324,7 @@ object CloudBackupClient {
       if (label.isNotEmpty()) {
         conn.setRequestProperty("X-Meridian-Device-Label", label)
       }
+      sign(conn, bearer, compressed)
       conn.outputStream.use { it.write(compressed) }
       val code = conn.responseCode
       AccountSession.protectedResponse(app, bearer, code, conn.getHeaderField("X-Meridian-License-Recheck"), true)
@@ -358,6 +364,7 @@ object CloudBackupClient {
       if (label.isNotEmpty()) {
         conn.setRequestProperty("X-Meridian-Device-Label", label)
       }
+      sign(conn, bearer, payload)
       conn.outputStream.use { it.write(payload) }
       val code = conn.responseCode
       AccountSession.protectedResponse(app, bearer, code, conn.getHeaderField("X-Meridian-License-Recheck"), true)
@@ -377,6 +384,7 @@ object CloudBackupClient {
     val (origin, bearer) = requireOriginAndBearer(app)
     val conn = openConnection("$origin/api/v1/backups/sync_relay", "GET", bearer)
     try {
+      sign(conn, bearer, null)
       val code = conn.responseCode
       AccountSession.protectedResponse(app, bearer, code, conn.getHeaderField("X-Meridian-License-Recheck"), true)
       if (code != HttpURLConnection.HTTP_OK) {
@@ -420,6 +428,7 @@ object CloudBackupClient {
       if (upToId > 0L) {
         conn.setRequestProperty("X-Meridian-Relay-Up-To", upToId.toString())
       }
+      sign(conn, bearer, null)
       val code = conn.responseCode
       AccountSession.protectedResponse(app, bearer, code, conn.getHeaderField("X-Meridian-License-Recheck"), true)
       if (code != HttpURLConnection.HTTP_OK) {
@@ -451,6 +460,11 @@ object CloudBackupClient {
         throw IOException("Máy chủ HTTPS chưa được cấu hình.", e)
       }
     return origin to bearer
+  }
+
+  private fun sign(conn: HttpsURLConnection, bearer: String, payload: ByteArray?) {
+    conn.setRequestProperty("X-Meridian-Action", VpsConnection.actionProof(
+      conn.requestMethod, conn.url.toString(), bearer, payload, conn))
   }
 
   private fun openConnection(url: String, method: String, bearer: String): HttpsURLConnection {

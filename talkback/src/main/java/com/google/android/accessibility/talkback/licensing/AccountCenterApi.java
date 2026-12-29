@@ -55,6 +55,9 @@ final class AccountCenterApi {
         conn.setRequestProperty("Content-Type", "application/json");
         conn.setDoOutput(true);
         byte[] bytes = payload.toString().getBytes(StandardCharsets.UTF_8);
+        if (path.equals("/api/v1/reseller/activate")) {
+          conn.setRequestProperty("X-Meridian-Action", VpsConnection.actionProof(method, origin + path, bearer, bytes, null));
+        }
         conn.setFixedLengthStreamingMode(bytes.length);
         try (OutputStream out = conn.getOutputStream()) {
           out.write(bytes);

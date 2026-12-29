@@ -483,8 +483,19 @@ object RemoteControlManager {
         return@Thread
       }
       val wsUrl = origin.replaceFirst("^https://", "wss://").trimEnd('/') + "/api/v1/remote/ws"
+      val action = try {
+        VpsConnection.actionProof("WS", wsUrl, bearer, null, null)
+      } catch (_: java.io.IOException) {
+        mainHandler.post {
+          manualDisconnect = true
+          disconnectInternal(notifyPeer = false, announce = false)
+          speakLocal("Không xác minh được thiết bị. Hãy đăng nhập lại.", interrupt = true)
+        }
+        return@Thread
+      }
       val req = Request.Builder()
         .url(wsUrl)
+        .header("X-Meridian-Action", action)
         .header("Authorization", "Bearer $bearer")
         .build()
 
