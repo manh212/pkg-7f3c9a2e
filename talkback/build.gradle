@@ -66,6 +66,12 @@ android {
         buildConfigField("String", "MERIDIAN_VERSION", '"' + rootProject.meridianVersionName + '"')
     }
     ndkVersion = "27.3.13750724"
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/vieneu/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
     testOptions.unitTests.includeAndroidResources = true
     testOptions.unitTests.all {
         maxHeapSize = "2g"

@@ -4,7 +4,6 @@
 #include "vieneu_backbone_engine.h"
 #include "vieneu_codec_engine.h"
 #include "vieneu_head_bank.h"
-#include "vieneu_sr_engine.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -643,77 +642,54 @@ Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeBackboneDecodeStep(
 
 JNIEXPORT jlong JNICALL
 Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeOpenGguf(
-    JNIEnv* env,
+    JNIEnv*,
     jclass,
-    jstring path_jstr,
-    jint max_threads
+    jstring,
+    jint
 ) {
-    if (!path_jstr) return 0;
-    const char* raw = env->GetStringUTFChars(path_jstr, nullptr);
-    if (!raw) return 0;
-    std::string path(raw);
-    env->ReleaseStringUTFChars(path_jstr, raw);
-    auto* engine = new meridian_vieneu::SrEngineHandle(path, max_threads);
-    if (!engine->valid()) {
-        delete engine;
-        return 0;
-    }
-    return reinterpret_cast<jlong>(engine);
+    return 0;
 }
 
 JNIEXPORT void JNICALL
 Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeCloseGguf(
     JNIEnv*,
     jclass,
-    jlong handle
+    jlong
 ) {
-    if (handle != 0) {
-        delete reinterpret_cast<meridian_vieneu::SrEngineHandle*>(handle);
-    }
 }
 
 JNIEXPORT jstring JNICALL
 Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeGgufSummary(
     JNIEnv* env,
     jclass,
-    jlong handle
+    jlong
 ) {
-    if (handle == 0) return env->NewStringUTF("open=0");
-    auto* engine = reinterpret_cast<meridian_vieneu::SrEngineHandle*>(handle);
-    std::string s = engine->summary();
-    return env->NewStringUTF(s.c_str());
+    return env->NewStringUTF("open=0");
 }
 
 JNIEXPORT void JNICALL
 Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeRequestCancel(
     JNIEnv*,
     jclass,
-    jlong handle
+    jlong
 ) {
-    if (handle != 0) {
-        reinterpret_cast<meridian_vieneu::SrEngineHandle*>(handle)->cancel_token().cancel();
-    }
 }
 
 JNIEXPORT void JNICALL
 Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeClearCancel(
     JNIEnv*,
     jclass,
-    jlong handle
+    jlong
 ) {
-    if (handle != 0) {
-        reinterpret_cast<meridian_vieneu::SrEngineHandle*>(handle)->cancel_token().reset();
-    }
 }
 
 JNIEXPORT jboolean JNICALL
 Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeIsCancelled(
     JNIEnv*,
     jclass,
-    jlong handle
+    jlong
 ) {
-    if (handle == 0) return JNI_FALSE;
-    return reinterpret_cast<meridian_vieneu::SrEngineHandle*>(handle)->cancel_token().cancelled() ? JNI_TRUE : JNI_FALSE;
+    return JNI_FALSE;
 }
 
 JNIEXPORT jlong JNICALL
