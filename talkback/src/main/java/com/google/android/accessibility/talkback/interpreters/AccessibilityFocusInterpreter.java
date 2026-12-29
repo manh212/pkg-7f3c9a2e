@@ -983,6 +983,63 @@ public class AccessibilityFocusInterpreter
   //////////////////////////////////////////////////////////////////////////////////////////////////
   // APIs used by other TalkBack components
 
+  private long lastWebRepair = -1L;
+  private @Nullable Runnable webRepair;
+
+  private boolean guardWebReadingPosition(AccessibilityEvent event, AccessibilityNodeInfoCompat node) {
+    if (node == null || navigationFeedback == null || node.isEditable()
+        || !WebInterfaceUtils.supportsWebActions(node) || touchMonitor.isUserTouchingScreen()
+        || isWebScrollFocusPending() || !screenState.areMainWindowsStable()) return false;
+    ScreenState stable = screenState.getStableScreenState();
+    int window = node.getWindowId();
+    if (stable == null || stable.getActiveWindow() == null
+        || stable.getActiveWindow().getId() != window) return false;
+    long now = SystemClock.uptimeMillis();
+    FocusActionRecord position = actorState.getFocusHistory().webReadingPosition(window, now);
+    if (position == null || position.getFocusedNode().equals(node)
+        || position.getActionTime() < stable.getScreenTransitionStartTime()
+        || position.getActionTime() <= lastFingerWebScrollTime
+        || position.getActionTime() > event.getEventTime()
+        || now - position.getActionTime() > 2000L) return false;
+    long time = position.getActionTime();
+    boolean pending = actorState.getFocusHistory().pendingWebMoveTime(window, now) >= 0;
+    boolean root = WebInterfaceUtils.isWebDocumentRoot(node);
+    boolean verified = !pending && (root ? position.getSurvivingWebPivot(node)
+        : actorState.getFocusHistory().recoverWebDrift(
+            node, now, stable.getScreenTransitionStartTime())) != null;
+    if (time == lastWebRepair) {
+      return false;
+    }
+    if (webRepair != null) handler.removeCallbacks(webRepair);
+    AccessibilityNodeInfoCompat observed = AccessibilityNodeInfoCompat.obtain(node);
+    webRepair = () -> {
+      webRepair = null;
+      long check = SystemClock.uptimeMillis();
+      if (navigationFeedback == null || actorState == null || touchMonitor.isUserTouchingScreen()
+          || isWebScrollFocusPending() || time <= lastFingerWebScrollTime
+          || !screenState.areMainWindowsStable() || stable != screenState.getStableScreenState()
+          || actorState.getFocusHistory().pendingWebMoveTime(window, check) >= 0) return;
+      FocusActionRecord last = actorState.getFocusHistory().webReadingPosition(window, check);
+      if (last == null || last.getActionTime() != time || check - time > 2500L) return;
+      AccessibilityNodeInfoCompat current = accessibilityFocusMonitor.getAccessibilityFocus(false);
+      if (current == null || !current.equals(observed) || !current.isAccessibilityFocused()) return;
+      AccessibilityNodeInfoCompat restored = root ? last.getSurvivingWebPivot(current)
+          : actorState.getFocusHistory().recoverWebDrift(
+              current, check, stable.getScreenTransitionStartTime());
+      if (restored == null || restored.equals(current) || restored.isEditable()) return;
+      lastWebRepair = time;
+      LogUtils.d(TAG, "Web restore window=%d from=%d to=%d time=%d",
+          window, current.hashCode(), restored.hashCode(), time);
+      navigationFeedback.returnFeedback(
+          Performance.EVENT_ID_UNTRACKED,
+          Feedback.focus(restored, FocusActionInfo.builder().setForceMuteFeedback(true)
+              .setSourceAction(FocusActionInfo.ENSURE_ON_SCREEN)
+              .setInitialFocusType(FocusActionInfo.RESTORED_LAST_FOCUS).build()));
+    };
+    handler.postDelayed(webRepair, pending ? 510L : 64L);
+    return verified;
+  }
+
   private boolean isUnexpectedWebRootAfterNavigation(
       AccessibilityEvent event, @Nullable AccessibilityNodeInfoCompat node) {
     if (!WebInterfaceUtils.isWebDocumentRoot(node)
@@ -1022,9 +1079,11 @@ public class AccessibilityFocusInterpreter
     // caption.
     if (event.getEventType() == TYPE_VIEW_ACCESSIBILITY_FOCUSED) {
       AccessibilityNodeInfoCompat node = FocusEventSource.read(event);
-      if (info == null
+      boolean rollback = (info == null || info.sourceAction == FocusActionInfo.LOGICAL_NAVIGATION)
+          && guardWebReadingPosition(event, node);
+      if (rollback || (info == null
           && (actorState.getFocusHistory().isUnconfirmedWebRootEvent(event, node)
-              || isUnexpectedWebRootAfterNavigation(event, node))) {
+              || isUnexpectedWebRootAfterNavigation(event, node)))) {
         ColumnWrap.takeWebFocus(event);
         AccessibilityFocusEventInterpretation muted =
             new AccessibilityFocusEventInterpretation(Compositor.toCompositorEvent(event));

@@ -255,7 +255,65 @@ public class FocusActionRecord {
     return TextUtils.equals("rootWebArea", AccessibilityNodeInfoUtils.getChromeRole(node));
   }
 
-  private static boolean sameWebNode(AccessibilityNodeInfoCompat saved, AccessibilityNodeInfoCompat live) {
+  boolean isOppositeWebTarget(AccessibilityNodeInfoCompat candidate, int direction,
+      boolean unsolicited) {
+    if (candidate.getUniqueId() == null || focusedNode.getUniqueId() == null) return false;
+    if (!unsolicited) {
+      android.graphics.Rect start = new android.graphics.Rect();
+      android.graphics.Rect end = new android.graphics.Rect();
+      focusedNode.getBoundsInScreen(start);
+      candidate.getBoundsInScreen(end);
+      if (start.isEmpty() || end.isEmpty()
+          || (direction > 0 ? end.bottom > start.top : end.top < start.bottom)) return false;
+    }
+    List<AccessibilityNodeInfoCompat> saved = getReadyAncestorNodes();
+    if (saved.size() < 2 || !sameWebNode(saved.get(0), focusedNode)) return false;
+    long deadline = android.os.SystemClock.uptimeMillis() + 8;
+    AccessibilityNodeInfoCompat branch = candidate;
+    for (int depth = 0; depth < 32 && android.os.SystemClock.uptimeMillis() < deadline; depth++) {
+      if (isChromiumDocument(branch)) return false;
+      AccessibilityNodeInfoCompat parent = branch.getParent();
+      if (parent == null || parent.getUniqueId() == null) return false;
+      for (int i = 1; i < saved.size(); i++) {
+        if (!sameWebNode(saved.get(i), parent)) continue;
+        AccessibilityNodeInfoCompat oldBranch = saved.get(i - 1);
+        if (sameWebNode(oldBranch, branch)) return false;
+        int from = -1;
+        int to = -1;
+        for (int j = 0; j < Math.min(32, parent.getChildCount()); j++) {
+          if (android.os.SystemClock.uptimeMillis() >= deadline) return false;
+          AccessibilityNodeInfoCompat child = parent.getChild(j);
+          if (child == null) return false;
+          if (sameWebNode(child, oldBranch)) from = j;
+          if (sameWebNode(child, branch)) to = j;
+          if (from >= 0 && to >= 0) return direction > 0 ? to < from : to > from;
+        }
+        return false;
+      }
+      branch = parent;
+    }
+    return false;
+  }
+
+  @Nullable AccessibilityNodeInfoCompat recoverFromWebItem(AccessibilityNodeInfoCompat current) {
+    long deadline = android.os.SystemClock.uptimeMillis() + 12;
+    for (int depth = 0; depth < 48 && current != null; depth++) {
+      if (android.os.SystemClock.uptimeMillis() >= deadline) break;
+      if (isChromiumDocument(current)) {
+        if (current.getUniqueId() == null) return null;
+        for (AccessibilityNodeInfoCompat saved : getReadyAncestorNodes()) {
+          if (isChromiumDocument(saved)) {
+            return sameWebNode(saved, current) ? getSurvivingWebPivot(current) : null;
+          }
+        }
+        return null;
+      }
+      current = current.getParent();
+    }
+    return null;
+  }
+
+  static boolean sameWebNode(AccessibilityNodeInfoCompat saved, AccessibilityNodeInfoCompat live) {
     if (saved.getWindowId() != live.getWindowId()
         || !TextUtils.equals(saved.getPackageName(), live.getPackageName())) return false;
     String id = saved.getUniqueId();
@@ -320,7 +378,9 @@ public class FocusActionRecord {
     AccessibilityNodeInfoCompat parent = AccessibilityNodeInfoCompat.obtain(path.get(1));
     if (!parent.refresh() || !sameWebNode(path.get(1), parent)
         || !belongsToDocument(parent, documentRoot, deadline)) return null;
-    return findWebReplacement(parent, deadline);
+    AccessibilityNodeInfoCompat neighborMatch =
+        getAncestorIdentityPath().betweenWebNeighbors(parent, focusedNode, deadline);
+    return neighborMatch != null ? neighborMatch : findWebReplacement(parent, deadline);
   }
 
   @VisibleForTesting

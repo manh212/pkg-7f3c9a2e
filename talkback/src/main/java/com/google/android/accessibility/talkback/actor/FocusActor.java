@@ -247,8 +247,11 @@ public class FocusActor implements UserInputEventListener {
     return recordClick(node, simulateClickOnNode(service, node, eventId));
   }
 
-  private static boolean recordClick(@Nullable AccessibilityNodeInfoCompat target, boolean activated) {
+  private boolean recordClick(@Nullable AccessibilityNodeInfoCompat target, boolean activated) {
     if (activated && target != null) {
+      if (WebInterfaceUtils.supportsWebActions(target)) {
+        history.reader.onWebActivation(target.getWindowId(), SystemClock.uptimeMillis());
+      }
       AccessibilityNodeInfo unwrapped = target.unwrap();
       com.google.android.accessibility.talkback.gesture.TapTextSequenceRunner.onUserClick(unwrapped);
       LauncherRuntimeBridge.onUserClick(unwrapped);

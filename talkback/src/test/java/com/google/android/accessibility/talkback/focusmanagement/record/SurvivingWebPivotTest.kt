@@ -19,6 +19,9 @@ class SurvivingWebPivotTest {
   private class Node(id: String, document: Boolean = false) : AccessibilityNodeInfoCompat(
     AccessibilityNodeInfo.obtain(View(RuntimeEnvironment.getApplication()))) {
     var owner: Node? = null
+    var items = listOf<Node>()
+    override fun getChildCount(): Int = items.size
+    override fun getChild(index: Int): AccessibilityNodeInfoCompat? = items.getOrNull(index)
     init {
       uniqueId = id
       packageName = "example.web"
@@ -66,6 +69,22 @@ class SurvivingWebPivotTest {
     val record = record(leaf)
     shadowOf(leaf.unwrap()).setRefreshReturnValue(false)
     assertNull(record.getSurvivingWebPivot(root))
+  }
+
+  @Test fun aRealEarlierItemIsDetectedAndRecoveryRespectsDocumentIdentity() {
+    val root = Node("page", true)
+    val first = Node("first").apply { owner = root }
+    val middle = Node("middle").apply { owner = root }
+    val last = Node("last").apply { owner = root }
+    val saved = record(middle)
+    root.items = listOf(first, middle, last)
+    assertTrue(saved.isOppositeWebTarget(first, 1, true))
+    assertFalse(saved.isOppositeWebTarget(last, 1, true))
+    assertTrue(saved.isOppositeWebTarget(last, -1, true))
+    assertFalse(saved.isOppositeWebTarget(first, -1, true))
+    assertEquals("middle", saved.recoverFromWebItem(first)?.uniqueId)
+    first.owner = Node("different-page", true)
+    assertNull(saved.recoverFromWebItem(first))
   }
 
   @Test fun anOrdinaryInputFocusDoesNotUseTheWebFallback() {

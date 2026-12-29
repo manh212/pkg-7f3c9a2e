@@ -538,6 +538,36 @@ public final class NodePathDescription {
     return (targetDown == null) ? targetUp.obtainCopyCompat() : targetDown.obtainCopyCompat();
   }
 
+  @Nullable AccessibilityNodeInfoCompat betweenWebNeighbors(AccessibilityNodeInfoCompat parent,
+      AccessibilityNodeInfoCompat old, long deadline) {
+    if (nodeDescriptions.isEmpty() || old.isPassword() || old.isEditable()) return null;
+    NodeDescription leaf = nodeDescriptions.get(0);
+    int index = leaf.rawIndexInParent;
+    if (index <= 0 || index + 1 >= parent.getChildCount()
+        || TextUtils.isEmpty(leaf.previousSiblingText) || TextUtils.isEmpty(leaf.nextSiblingText)
+        || TextUtils.equals(leaf.previousSiblingText, NodeDescription.OUT_OF_RANGE)
+        || TextUtils.equals(leaf.nextSiblingText, NodeDescription.OUT_OF_RANGE)
+        || TextUtils.equals(leaf.previousSiblingText, leaf.nextSiblingText)
+        || SystemClock.uptimeMillis() >= deadline) return null;
+    AccessibilityNodeInfoCompat item = parent.getChild(index);
+    if (item == null || item.isEditable() || item.isPassword()
+        || !WebInterfaceUtils.supportsWebActions(item) || WebInterfaceUtils.isWebDocumentRoot(item)
+        || !TextUtils.equals(old.getClassName(), item.getClassName())
+        || !TextUtils.equals(old.getPackageName(), item.getPackageName())
+        || old.getWindowId() != item.getWindowId()
+        || !TextUtils.equals(AccessibilityNodeInfoUtils.getChromeRole(old),
+            AccessibilityNodeInfoUtils.getChromeRole(item))) return null;
+    for (int delta : new int[] {-1, 1}) {
+      if (SystemClock.uptimeMillis() >= deadline) return null;
+      AccessibilityNodeInfoCompat sibling = parent.getChild(index + delta);
+      if (sibling == null || sibling.isPassword() || sibling.isEditable()
+          || !TextUtils.equals(delta < 0 ? leaf.previousSiblingText : leaf.nextSiblingText,
+              NodeDescription.getText(AccessibilityNode.takeOwnership(sibling), true,
+                  new Deadline(deadline)))) return null;
+    }
+    return SystemClock.uptimeMillis() < deadline ? item : null;
+  }
+
   boolean matchesLeafText(AccessibilityNodeInfoCompat node) {
     if (nodeDescriptions.isEmpty()) return false;
     NodeDescription leaf = nodeDescriptions.get(0);

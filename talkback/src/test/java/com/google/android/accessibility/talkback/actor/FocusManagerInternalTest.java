@@ -335,6 +335,82 @@ public class FocusManagerInternalTest {
     }
   }
 
+  private static AccessibilityNodeInfoCompat webItem(String id) {
+    AccessibilityNodeInfoCompat item = node();
+    item.setUniqueId(id);
+    item.addAction(AccessibilityNodeInfoCompat.ACTION_NEXT_HTML_ELEMENT);
+    item.setHeading(true);
+    item.getExtras().putString("AccessibilityNodeInfo.chromeRole", "heading");
+    return item;
+  }
+
+  private FocusActionInfo webSwipe(int direction, int target) {
+    return FocusActionInfo.builder().setSourceAction(FocusActionInfo.LOGICAL_NAVIGATION)
+        .setNavigationAction(new NavigationAction.Builder()
+            .setAction(NavigationAction.DIRECTIONAL_NAVIGATION)
+            .setTarget(target).setDirection(direction).build()).build();
+  }
+
+  private FocusActionRecord deliverWebItem(AccessibilityNodeInfoCompat item, long time) {
+    AccessibilityEvent event = webEvent(item, time);
+    try {
+      return history.matchFocusActionRecordFromEvent(event);
+    } finally {
+      event.recycle();
+    }
+  }
+
+  @Test
+  public void oldItemCannotConsumeNextSwipeOrHeadingAndReversalStillWorks() {
+    for (int target : new int[] {NavigationTarget.TARGET_DEFAULT, NavigationTarget.TARGET_HEADING}) {
+      for (int direction : new int[] {
+          TraversalStrategy.SEARCH_FOCUS_FORWARD, TraversalStrategy.SEARCH_FOCUS_BACKWARD}) {
+        history.clear();
+        long time = SystemClock.uptimeMillis();
+        int reverse = direction == TraversalStrategy.SEARCH_FOCUS_FORWARD
+            ? TraversalStrategy.SEARCH_FOCUS_BACKWARD : TraversalStrategy.SEARCH_FOCUS_FORWARD;
+        FocusActionInfo swipe = webSwipe(direction, target);
+        AccessibilityNodeInfoCompat a = webItem("first");
+        AccessibilityNodeInfoCompat b = webItem("second");
+        AccessibilityNodeInfoCompat c = webItem("third");
+        history.onPendingAccessibilityFocusActionOnWebElement(swipe, time, null, null, a);
+        assertNotNull(deliverWebItem(b, time));
+        SystemClock.sleep(10);
+        time = SystemClock.uptimeMillis();
+        history.onPendingAccessibilityFocusActionOnWebElement(swipe, time, null, null, b);
+        assertNull(deliverWebItem(a, time));
+        assertTrue(history.hasRecentPendingWebMove(7, time));
+        assertEquals("second", history.reader.webReadingPosition(7, time).getFocusedNode().getUniqueId());
+        assertNotNull(deliverWebItem(c, time));
+        assertFalse(history.hasRecentPendingWebMove(7, time));
+        SystemClock.sleep(10);
+        time = SystemClock.uptimeMillis();
+        history.onPendingAccessibilityFocusActionOnWebElement(
+            webSwipe(reverse, target), time, null, null, c);
+        assertNotNull(deliverWebItem(b, time));
+        assertEquals("second", history.reader.webReadingPosition(7, time).getFocusedNode().getUniqueId());
+      }
+    }
+  }
+
+  @Test
+  public void activationInvalidatesOrderAndDeferredPosition() {
+    long time = SystemClock.uptimeMillis();
+    FocusActionInfo swipe = webSwipe(TraversalStrategy.SEARCH_FOCUS_FORWARD,
+        NavigationTarget.TARGET_DEFAULT);
+    AccessibilityNodeInfoCompat a = webItem("a");
+    AccessibilityNodeInfoCompat b = webItem("b");
+    history.onPendingAccessibilityFocusActionOnWebElement(swipe, time, null, null, a);
+    assertNotNull(deliverWebItem(b, time));
+    history.reader.onWebActivation(7, time);
+    shadowOf(Looper.getMainLooper()).idle();
+    assertNull(history.reader.webReadingPosition(7, time));
+    SystemClock.sleep(10);
+    time = SystemClock.uptimeMillis();
+    history.onPendingAccessibilityFocusActionOnWebElement(swipe, time, null, null, b);
+    assertNotNull(deliverWebItem(a, time));
+  }
+
   @Test
   public void webReplacementMustBeUniqueAmongSiblingsAndWithinBudget() {
     AccessibilityNodeInfoCompat before = node();
