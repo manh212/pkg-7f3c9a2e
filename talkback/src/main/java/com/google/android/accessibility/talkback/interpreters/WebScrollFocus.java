@@ -45,6 +45,12 @@ final class WebScrollFocus {
 
   private WebScrollFocus() {}
 
+  static boolean isNavigationScroll(long scroll, long lastMove, boolean monitored,
+      long lastAppGesture) {
+    return monitored && lastMove >= 0 && scroll >= lastMove && scroll - lastMove <= 650L
+        && lastAppGesture < lastMove;
+  }
+
   static boolean isPlainTouchNavigation(@Nullable NavigationAction action) {
     return action != null && action.actionType == NavigationAction.DIRECTIONAL_NAVIGATION
         && action.targetType == NavigationTarget.TARGET_DEFAULT

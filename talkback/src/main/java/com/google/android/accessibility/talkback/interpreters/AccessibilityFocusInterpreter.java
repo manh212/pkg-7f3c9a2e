@@ -30,6 +30,7 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.accessibility.talkback.FocusEventSource;
 import com.google.android.accessibility.talkback.ActorState;
 import com.google.android.accessibility.talkback.Feedback;
+import com.google.android.accessibility.talkback.TouchInteractionMonitor;
 import com.google.android.accessibility.talkback.Interpretation;
 import com.google.android.accessibility.talkback.Interpretation.ManualScroll;
 import com.google.android.accessibility.talkback.Pipeline;
@@ -856,6 +857,13 @@ public class AccessibilityFocusInterpreter
   }
 
   private boolean isUserScroll(ManualScrollInterpretation interpretation) {
+    long scroll = interpretation.event().getEventTime();
+    int window = interpretation.event().getWindowId();
+    FocusActionRecord position = actorState.getFocusHistory().webReadingPosition(window, scroll);
+    if (position != null && WebScrollFocus.isNavigationScroll(scroll, position.getActionTime(),
+        TouchInteractionMonitor.isActive(), TouchInteractionMonitor.lastAppScrollGesture())) {
+      return false;
+    }
     return WebScrollFocus.isUserScroll(
         interpretation.event().getEventTime(),
         touchMonitor.getTouchStartTime(),
@@ -1079,6 +1087,10 @@ public class AccessibilityFocusInterpreter
     // caption.
     if (event.getEventType() == TYPE_VIEW_ACCESSIBILITY_FOCUSED) {
       AccessibilityNodeInfoCompat node = FocusEventSource.read(event);
+      if (WebInterfaceUtils.isWebDocumentRoot(node)) {
+        actorState.getFocusHistory().traceRootEvent(node, event.getEventTime(),
+            info == null ? FocusActionInfo.UNKNOWN : info.sourceAction);
+      }
       boolean rollback = (info == null || info.sourceAction == FocusActionInfo.LOGICAL_NAVIGATION)
           && guardWebReadingPosition(event, node);
       if (rollback || (info == null

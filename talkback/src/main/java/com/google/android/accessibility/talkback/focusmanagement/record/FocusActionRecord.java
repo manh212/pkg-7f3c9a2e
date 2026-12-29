@@ -340,6 +340,30 @@ public class FocusActionRecord {
     return false;
   }
 
+  @Nullable AccessibilityNodeInfoCompat liveWebItemInRoot(AccessibilityNodeInfoCompat root) {
+    if (focusedNode.isEditable() || focusedNode.isPassword()
+        || root.getWindowId() != focusedNode.getWindowId()
+        || !TextUtils.equals(root.getPackageName(), focusedNode.getPackageName())
+        || !WebInterfaceUtils.isWebDocumentRoot(root)) return null;
+    long deadline = android.os.SystemClock.uptimeMillis() + 20L;
+    AccessibilityNodeInfoCompat live = AccessibilityNodeInfoCompat.obtain(focusedNode);
+    if (!live.refresh() || !sameWebNode(focusedNode, live) || live.isEditable()
+        || !WebInterfaceUtils.supportsWebActions(live) || WebInterfaceUtils.isWebDocumentRoot(live)) {
+      return null;
+    }
+    AccessibilityNodeInfoCompat parent = live;
+    for (int i = 0; i < 64 && android.os.SystemClock.uptimeMillis() < deadline; i++) {
+      parent = i == 0 ? parent.getParent(AccessibilityNodeInfoCompat.FLAG_PREFETCH_ANCESTORS)
+          : parent.getParent();
+      if (parent == null || parent.getWindowId() != root.getWindowId()) return null;
+      if (parent.equals(root) && TextUtils.equals(parent.getPackageName(), root.getPackageName())
+          && TextUtils.equals(parent.getUniqueId(), root.getUniqueId())
+          && WebInterfaceUtils.isWebDocumentRoot(parent)) return live;
+      if (isChromiumDocument(parent) && isChromiumDocument(root)) return null;
+    }
+    return null;
+  }
+
   public @Nullable AccessibilityNodeInfoCompat getSurvivingWebPivot(
       @Nullable AccessibilityNodeInfoCompat documentRoot) {
     if (WebInterfaceUtils.isWebDocumentRoot(focusedNode)

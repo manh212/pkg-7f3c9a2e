@@ -154,6 +154,25 @@ public final class AccessibilityFocusActionHistory {
       return -1;
     }
 
+    public AccessibilityNodeInfoCompat webStart(
+        AccessibilityNodeInfoCompat requested, NavigationAction action, long now) {
+      if (requested == null || !WebInterfaceUtils.isWebDocumentRoot(requested)
+          || action == null || action.actionType != NavigationAction.DIRECTIONAL_NAVIGATION) {
+        return requested;
+      }
+      AccessibilityNodeInfoCompat anchor = recoverWebRoot(requested, now);
+      if (anchor == null) {
+        traceWeb("enter-root", requested, action, now);
+        return requested;
+      }
+      traceWeb("redirect-root", anchor, action, now);
+      return anchor;
+    }
+
+    public void traceRootEvent(AccessibilityNodeInfoCompat root, long time, int source) {
+      traceWeb("root-event-" + source, root, null, time);
+    }
+
     public void traceWebFocusChange(AccessibilityNodeInfoCompat current, long time, boolean repair) {
       traceWeb(repair ? "restore" : "changed", current, null, time);
     }
@@ -379,6 +398,26 @@ public final class AccessibilityFocusActionHistory {
     return readingPosition.isOppositeWebTarget(node, direction, false);
   }
 
+  public @Nullable AccessibilityNodeInfoCompat recoverWebRoot(
+      AccessibilityNodeInfoCompat root, long now) {
+    if (!WebInterfaceUtils.isWebDocumentRoot(root)) return null;
+    FocusActionRecord position = webReadingPosition(root.getWindowId(), now);
+    if (position == null || !TextUtils.equals(
+        position.getFocusedNode().getPackageName(), root.getPackageName())) return null;
+    AccessibilityNodeInfoCompat anchor = position.getSurvivingWebPivot(root);
+    if (anchor == null) anchor = position.liveWebItemInRoot(root);
+    if (anchor == null) traceWeb("anchor-unavailable", position.getFocusedNode(), null, now);
+    return anchor;
+  }
+
+  public static boolean automaticWebRoot(AccessibilityNodeInfoCompat node, FocusActionInfo info) {
+    return (info.sourceAction == FocusActionInfo.ENSURE_ON_SCREEN
+        || info.sourceAction == FocusActionInfo.SCREEN_STATE_CHANGE
+        || info.sourceAction == FocusActionInfo.FOCUS_SYNCHRONIZATION
+        || info.sourceAction == FocusActionInfo.MANUAL_SCROLL)
+        && WebInterfaceUtils.isWebDocumentRoot(node);
+  }
+
   private long lastPositionChange = -1;
 
   private void rememberReadingPosition(FocusActionRecord record) {
@@ -388,19 +427,31 @@ public final class AccessibilityFocusActionHistory {
     FocusActionInfo info = record.getExtraInfo();
     if (info.isSourceEnsureOnScreen() && readingPosition != null
         && readingPosition.getFocusedNode().getWindowId() == node.getWindowId()) return;
+    if (readingPosition != null && automaticWebRoot(node, info)
+        && readingPosition.getFocusedNode().getWindowId() == node.getWindowId()
+        && TextUtils.equals(readingPosition.getFocusedNode().getPackageName(), node.getPackageName())) {
+      traceWeb("automatic-root-" + info.sourceAction, node, null, time);
+      return;
+    }
     lastPositionChange = time;
     readingPosition = info.sourceAction == FocusActionInfo.LOGICAL_NAVIGATION
         && info.navigationAction != null
         && info.navigationAction.actionType == NavigationAction.DIRECTIONAL_NAVIGATION
         && WebInterfaceUtils.supportsWebActions(node)
         && !WebInterfaceUtils.isWebDocumentRoot(node) && !node.isEditable() ? record : null;
-    if (readingPosition == null) clearWebOrder();
+    if (readingPosition == null) {
+      if (WebInterfaceUtils.isWebDocumentRoot(node)) {
+        traceWeb("reset-" + info.sourceAction, node, info.navigationAction, time);
+      }
+      clearWebOrder();
+    }
   }
 
   private void discardWebPosition(int window, long time) {
     pendingWebMoves.removeIf(move -> move.window() == window && move.time() <= time);
     if (readingPosition != null && readingPosition.getFocusedNode().getWindowId() == window
         && readingPosition.getActionTime() <= time) {
+      traceWeb("manual-reset", readingPosition.getFocusedNode(), null, time);
       readingPosition = null;
       clearWebOrder();
       lastPositionChange = Math.max(lastPositionChange, time + 1);

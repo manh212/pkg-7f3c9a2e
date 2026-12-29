@@ -133,7 +133,7 @@ public class FocusActor implements UserInputEventListener {
     focusManagerInternal =
         new FocusManagerInternal(
             service, focusFinder, screenState, history, accessibilityFocusMonitor);
-    webActor = new WebActor(service, this::updateFocusHistory);
+    webActor = new WebActor(service, this::updateFocusHistory, history == null ? null : history.reader);
   }
 
   public void setActorState(ActorStateWritable actorState) {

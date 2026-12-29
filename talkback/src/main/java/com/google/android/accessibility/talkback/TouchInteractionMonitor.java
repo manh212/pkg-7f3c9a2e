@@ -60,6 +60,11 @@ public class TouchInteractionMonitor implements TouchInteractionController.Callb
 
   /** Whether a touch is passed to the app, such as the hold of a double-tap and hold. */
   private static volatile boolean touchPassedToApp;
+  private static volatile long lastAppScrollGesture = -1L;
+
+  public static long lastAppScrollGesture() {
+    return lastAppScrollGesture;
+  }
 
   private static volatile int lastTouchX = Integer.MIN_VALUE;
   private static volatile int lastTouchY = Integer.MIN_VALUE;
@@ -110,6 +115,7 @@ public class TouchInteractionMonitor implements TouchInteractionController.Callb
   /** Stops listening and clears the passed-to-app state. */
   public void stop() {
     active = false;
+    lastAppScrollGesture = -1L;
     try {
       controller.unregisterCallback(this);
     } catch (RuntimeException ignored) {
@@ -187,6 +193,9 @@ public class TouchInteractionMonitor implements TouchInteractionController.Callb
   public void onStateChanged(int state) {
     touchPassedToApp = state == TouchInteractionController.STATE_DELEGATING;
     exploringTouch = state == TouchInteractionController.STATE_TOUCH_EXPLORING;
+    if (touchPassedToApp || state == TouchInteractionController.STATE_DRAGGING) {
+      lastAppScrollGesture = SystemClock.uptimeMillis();
+    }
     if (touchPassedToApp && syntheticToken != 0L) {
       SyntheticTouches.delegated(syntheticToken);
     }

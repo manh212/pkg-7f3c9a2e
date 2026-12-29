@@ -38,6 +38,14 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class WebScrollFocusTest {
+  @Test fun chromeAutoScrollOverlappingNextSwipeStillBelongsToNavigation() {
+    assertTrue(WebScrollFocus.isNavigationScroll(1439L, 1000L, true, -1L))
+    assertTrue(WebScrollFocus.isNavigationScroll(1524L, 1000L, true, 800L))
+    assertFalse(WebScrollFocus.isNavigationScroll(1524L, 1000L, true, 1300L))
+    assertFalse(WebScrollFocus.isNavigationScroll(1439L, 1000L, false, -1L))
+    assertFalse(WebScrollFocus.isNavigationScroll(2500L, 1000L, true, -1L))
+  }
+
   private val viewport = Rect(0, 100, 1000, 2000)
   private var reads = 0
 

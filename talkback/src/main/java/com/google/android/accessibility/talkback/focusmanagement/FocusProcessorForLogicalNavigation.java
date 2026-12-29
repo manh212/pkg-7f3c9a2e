@@ -1437,8 +1437,12 @@ public class FocusProcessorForLogicalNavigation {
             recoverLostPivot ? false : navigationAction.useInputFocusAsPivotIfEmpty,
             /* requireEditable= */ false,
             /* isCurrent= */ Filter.node(TraversalTreeCache::holds));
-    if ((pivot == null || WebInterfaceUtils.isWebDocumentRoot(pivot)
-            || WebInterfaceUtils.supportsWebActions(pivot))
+    if (WebInterfaceUtils.isWebDocumentRoot(pivot) && canRecoverWebPivot(navigationAction)
+        && actorState != null && actorState.getFocusHistory() != null) {
+      AccessibilityNodeInfoCompat item = actorState.getFocusHistory().webStart(
+          pivot, navigationAction, SystemClock.uptimeMillis());
+      if (item != pivot && item != null) return item;
+    } else if ((pivot == null || WebInterfaceUtils.supportsWebActions(pivot))
         && canRecoverWebPivot(navigationAction)
         && actorState != null && actorState.getFocusHistory() != null) {
       ScreenState stable = screenState == null ? null : screenState.getStableScreenState();
@@ -1448,8 +1452,8 @@ public class FocusProcessorForLogicalNavigation {
             window.getId(), SystemClock.uptimeMillis());
         if (last != null && last.getActionTime() >= stable.getScreenTransitionStartTime()) {
           AccessibilityNodeInfoCompat recovered =
-              pivot == null || WebInterfaceUtils.isWebDocumentRoot(pivot)
-                  ? last.getSurvivingWebPivot(pivot)
+              pivot == null
+                  ? last.getSurvivingWebPivot(null)
                   : actorState.getFocusHistory().recoverWebDrift(
                       pivot, SystemClock.uptimeMillis(), stable.getScreenTransitionStartTime());
           if (recovered != null) {

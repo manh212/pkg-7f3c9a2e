@@ -219,6 +219,15 @@ public class FocusManagerInternal {
       boolean forceRefocusIfAlreadyFocused,
       @NonNull FocusActionInfo focusActionInfo,
       @Nullable EventId eventId) {
+    if (history != null && AccessibilityFocusActionHistory.automaticWebRoot(node, focusActionInfo)
+        && !TouchInteractionMonitor.isTouchPassedToApp()) {
+      AccessibilityNodeInfoCompat item = history.recoverWebRoot(node, SystemClock.uptimeMillis());
+      if (item != null) {
+        history.reader.traceWebFocusChange(node, SystemClock.uptimeMillis(), false);
+        if (item.isAccessibilityFocused()) return true;
+        return focusSameItem(item, eventId);
+      }
+    }
     if (focusActionInfo.sourceAction == FocusActionInfo.FOCUS_SYNCHRONIZATION) {
       long now = SystemClock.uptimeMillis();
       if (history.getRestoreCoordinator().shouldSuppressInputFocusSync(node.getWindowId(), now)

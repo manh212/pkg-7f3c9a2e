@@ -618,6 +618,7 @@ public class DirectionNavigationActor implements UserInputEventListener, EventFi
 
     NavigationAction action =
         new NavigationAction.Builder()
+            .setAction(NavigationAction.DIRECTIONAL_NAVIGATION)
             .setDirection(direction)
             .setTarget(targetType)
             .setInputMode(inputMode)

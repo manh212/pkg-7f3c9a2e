@@ -2,6 +2,9 @@
 package com.google.android.accessibility.talkback.focusmanagement.record
 
 import android.view.View
+import com.google.android.accessibility.talkback.focusmanagement.NavigationTarget
+import com.google.android.accessibility.talkback.focusmanagement.action.NavigationAction
+import com.google.android.accessibility.utils.traversal.TraversalStrategy
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import org.junit.Assert.*
@@ -102,6 +105,54 @@ class SurvivingWebPivotTest {
     assertNull(path.betweenWebNeighbors(root, old, Long.MAX_VALUE))
     root.items = listOf(right, replacement, left)
     assertNull(path.betweenWebNeighbors(root, old, Long.MAX_VALUE))
+  }
+
+  private fun move(direction: Int, target: Int) = NavigationAction.Builder()
+    .setAction(NavigationAction.DIRECTIONAL_NAVIGATION)
+    .setDirection(direction)
+    .setTarget(target)
+    .build()
+
+  @Test fun confirmedItemSurvivesAnAutomaticRootBeforeTheNextGesture() {
+    val forward = TraversalStrategy.SEARCH_FOCUS_FORWARD
+    val backward = TraversalStrategy.SEARCH_FOCUS_BACKWARD
+    val root = Node("3176714", true)
+    val next = move(forward, NavigationTarget.TARGET_DEFAULT)
+    for ((id, wait, previous) in listOf(
+      Triple("3157897", 439L, move(backward, NavigationTarget.TARGET_HEADING)),
+      Triple("3462317", 524L, next))) {
+      for (source in listOf(FocusActionInfo.SCREEN_STATE_CHANGE, FocusActionInfo.FOCUS_SYNCHRONIZATION,
+        FocusActionInfo.ENSURE_ON_SCREEN, FocusActionInfo.MANUAL_SCROLL)) {
+        val history = AccessibilityFocusActionHistory(RuntimeEnvironment.getApplication())
+        val item = Node(id).apply { owner = root }
+        history.onAccessibilityFocusAction(item, FocusActionInfo.builder()
+          .setSourceAction(FocusActionInfo.LOGICAL_NAVIGATION).setNavigationAction(previous).build(),
+          1000L, null)
+        history.onAccessibilityFocusAction(root, FocusActionInfo.builder()
+          .setSourceAction(source).build(), 1230L, null)
+        assertEquals(id, history.reader.webStart(root, next, 1000L + wait).uniqueId)
+        assertEquals(id, history.reader.webStart(root, move(backward, NavigationTarget.TARGET_DEFAULT),
+          1000L + wait).uniqueId)
+        val other = Node("new-document", true)
+        assertSame(other, history.reader.webStart(other, next, 1000L + wait))
+        history.reader.onManualWebScroll(root.windowId, 1600L)
+        assertSame(root, history.reader.webStart(root, next, 1700L))
+        history.clear()
+      }
+    }
+  }
+
+  @Test fun deliberateTouchOnDocumentAllowsStartingOver() {
+    val history = AccessibilityFocusActionHistory(RuntimeEnvironment.getApplication())
+    val root = Node("page", true)
+    val item = Node("paragraph").apply { owner = root }
+    val next = move(TraversalStrategy.SEARCH_FOCUS_FORWARD, NavigationTarget.TARGET_DEFAULT)
+    history.onAccessibilityFocusAction(item, FocusActionInfo.builder()
+      .setSourceAction(FocusActionInfo.LOGICAL_NAVIGATION).setNavigationAction(next).build(), 100L, null)
+    history.onAccessibilityFocusAction(root, FocusActionInfo.builder()
+      .setSourceAction(FocusActionInfo.TOUCH_EXPLORATION).build(), 150L, null)
+    assertSame(root, history.reader.webStart(root, next, 200L))
+    history.clear()
   }
 
   @Test fun anOrdinaryInputFocusDoesNotUseTheWebFallback() {

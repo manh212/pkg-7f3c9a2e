@@ -25,6 +25,7 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.accessibility.talkback.Feedback.WebAction;
 import com.google.android.accessibility.talkback.focusmanagement.NavigationTarget;
 import com.google.android.accessibility.talkback.focusmanagement.action.NavigationAction;
+import com.google.android.accessibility.talkback.focusmanagement.record.AccessibilityFocusActionHistory;
 import com.google.android.accessibility.talkback.focusmanagement.record.FocusActionInfo;
 import com.google.android.accessibility.utils.PerformActionUtils;
 import com.google.android.accessibility.utils.Performance;
@@ -47,6 +48,7 @@ public class WebActor {
   }
 
   private final UpdateFocusHistory focusHistory;
+  private final AccessibilityFocusActionHistory.Reader webHistory;
 
   //////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -56,6 +58,12 @@ public class WebActor {
   private final AccessibilityService service;
 
   public WebActor(AccessibilityService service, UpdateFocusHistory focusHistory) {
+    this(service, focusHistory, null);
+  }
+
+  public WebActor(AccessibilityService service, UpdateFocusHistory focusHistory,
+      AccessibilityFocusActionHistory.Reader webHistory) {
+    this.webHistory = webHistory;
     this.service = service;
     this.focusHistory = focusHistory;
   }
@@ -94,6 +102,9 @@ public class WebActor {
       NavigationAction navigationAction,
       Performance.EventId eventId) {
 
+    if (webHistory != null && WebInterfaceUtils.isWebDocumentRoot(start)) {
+      start = webHistory.webStart(start, navigationAction, android.os.SystemClock.uptimeMillis());
+    }
     String htmlElementType = NavigationTarget.targetTypeToHtmlElement(navigationAction.targetType);
     if (htmlElementType == null) {
       LogUtils.w(
