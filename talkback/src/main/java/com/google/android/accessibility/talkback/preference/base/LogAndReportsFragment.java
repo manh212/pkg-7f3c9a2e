@@ -38,12 +38,17 @@ public final class LogAndReportsFragment extends TalkbackBaseFragment {
     super.onResume();
     Context ctx = requireContext();
     if (!unreadReceiverRegistered) {
-      ContextCompat.registerReceiver(
-          ctx,
-          unreadReceiver,
-          new IntentFilter(HelpCenterUnreadStore.ACTION_CHANGED),
-          ContextCompat.RECEIVER_NOT_EXPORTED);
-      unreadReceiverRegistered = true;
+      try {
+        ContextCompat.registerReceiver(
+            ctx,
+            unreadReceiver,
+            new IntentFilter(HelpCenterUnreadStore.ACTION_CHANGED),
+            ContextCompat.RECEIVER_NOT_EXPORTED);
+        unreadReceiverRegistered = true;
+      } catch (RuntimeException ignored) {
+        // Before Android 13 ContextCompat requires the dynamic-receiver permission to be
+        // visible to PackageManager; if it is not, badges still refresh on resume.
+      }
     }
     applyDeveloperVisibility(AccountSession.isCachedDeveloper(ctx));
     updateUnreadBadge();
