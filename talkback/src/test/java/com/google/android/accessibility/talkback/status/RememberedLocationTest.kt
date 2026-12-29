@@ -2,6 +2,7 @@ package com.google.android.accessibility.talkback.status
 
 import android.content.Context
 import android.location.Location
+import java.io.File
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
@@ -15,7 +16,11 @@ import org.robolectric.annotation.Config
 class RememberedLocationTest {
   private val context: Context get() = RuntimeEnvironment.getApplication()
   private val now = 1_800_000_000_000L
-  @Before fun clear() { context.getSharedPreferences(RememberedLocation.PREFS, Context.MODE_PRIVATE).edit().clear().commit() }
+
+  @Before fun clear() {
+    context.getSharedPreferences(RememberedLocation.PREFS, Context.MODE_PRIVATE).edit().clear().commit()
+    File(context.filesDir, RememberedLocation.FILE_NAME).delete()
+  }
 
   private fun fix(lat: Double, lon: Double, time: Long) = Location("gps").apply {
     latitude = lat
@@ -33,7 +38,9 @@ class RememberedLocationTest {
   @Test fun movingUpdatesTheUserPositionAndClearsThePreviousPlaceLabel() {
     RememberedLocation.remember(context, fix(10.7, 106.6, now - 60_000L), now)
     val prefs = context.getSharedPreferences(RememberedLocation.PREFS, Context.MODE_PRIVATE)
-    prefs.edit().putString("w_last_gps_place", "Old place").commit()
+    prefs.edit().putString("w_last_gps_lat", "10.7").putString("w_last_gps_lon", "106.6")
+      .putLong("w_last_gps_ts", now - 60_000L).putLong("w_last_gps_sample_ts", now - 60_000L)
+      .putString("w_last_gps_place", "Old place").commit()
     RememberedLocation.remember(context, fix(21.0, 105.8, now), now)
     val stored = RememberedLocation.read(context, now)!!
     assertEquals(21.0, stored.latitude, 0.0)
@@ -57,16 +64,17 @@ class RememberedLocationTest {
     assertFalse(RememberedLocation.read(context, now)!!.recent(now))
     val verified = RememberedLocation.remember(context, fix(10.7, 106.6, now - 5000), now)!!
     assertTrue(verified.recent(now))
-    assertEquals(now - 5000, prefs.getLong("w_last_gps_sample_ts", 0L))
+    assertEquals(now - 5000, verified.timestamp)
     assertEquals("", verified.label)
-    prefs.edit().putLong("w_last_gps_ts", now).commit()
-    assertFalse(RememberedLocation.read(context, now)!!.recent(now))
+    assertEquals(verified, RememberedLocation.read(context, now))
   }
 
   @Test fun retainLabelOnlyAtIdenticalCoordinatesAndRejectLateFixes() {
     RememberedLocation.remember(context, fix(10.7, 106.6, now - 3000), now)
     val prefs = context.getSharedPreferences(RememberedLocation.PREFS, Context.MODE_PRIVATE)
-    prefs.edit().putString("w_last_gps_place", "Place").commit()
+    prefs.edit().putString("w_last_gps_lat", "10.7").putString("w_last_gps_lon", "106.6")
+      .putLong("w_last_gps_ts", now - 3000).putLong("w_last_gps_sample_ts", now - 3000)
+      .putString("w_last_gps_place", "Place").commit()
     val same = RememberedLocation.remember(context, fix(10.7, 106.6, now - 2000), now)!!
     assertEquals("Place", same.label)
     assertEquals(same, RememberedLocation.remember(context, fix(11.0, 107.0, now - 2000), now))
@@ -74,5 +82,16 @@ class RememberedLocationTest {
     assertEquals("", moved.label)
     assertTrue(moved.recent(now + 60_000))
     assertFalse(moved.recent(now + 60_001))
+  }
+
+  @Test fun rememberDoesNotClobberLauncherWeatherPrefs() {
+    val prefs = context.getSharedPreferences(RememberedLocation.PREFS, Context.MODE_PRIVATE)
+    prefs.edit().putString("w_weather_summary", "Thời tiết Hà Nội: 25°C")
+      .putLong("w_weather_ts", now).commit()
+    val stored = RememberedLocation.remember(context, fix(21.0285, 105.8542, now), now)!!
+    assertEquals("Thời tiết Hà Nội: 25°C", prefs.getString("w_weather_summary", ""))
+    assertEquals(now, prefs.getLong("w_weather_ts", 0L))
+    assertFalse(prefs.contains("w_last_gps_lat"))
+    assertEquals(stored, RememberedLocation.read(context, now))
   }
 }
