@@ -263,7 +263,7 @@ class SpeechArchive(
       val stats = (old ?: waiting[id] ?: Usage(now)).played(now)
       if (old != null) {
         if (stats != old) db.execSQL("UPDATE speech SET day=?,days=?,uses=?,daily=? WHERE id=?",
-          arrayOf(stats.day, stats.days, stats.uses, stats.daily, id))
+          arrayOf<Any>(stats.day, stats.days, stats.uses, stats.daily, id))
         charged[id] = stats.daily
         return false
       }
@@ -287,7 +287,7 @@ class SpeechArchive(
         }
         if (free() < need) return false
         db.execSQL("INSERT INTO speech VALUES(?,?,?,?,?,?,?,?)",
-          arrayOf(id, group, stats.day, stats.days, stats.uses, stats.daily, blob.size, blob))
+          arrayOf<Any>(id, group, stats.day, stats.days, stats.uses, stats.daily, blob.size, blob))
         db.setTransactionSuccessful()
       } finally {
         db.endTransaction()
