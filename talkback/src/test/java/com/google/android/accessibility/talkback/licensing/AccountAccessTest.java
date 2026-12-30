@@ -16,6 +16,13 @@ import org.robolectric.annotation.Config;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34)
 public final class AccountAccessTest {
+  @Test public void attestationRetriesOnlyOnServerRequestAfterFirstSend() {
+    assertTrue(AccountSession.shouldSendAttestation(false, true, false));
+    assertTrue(AccountSession.shouldSendAttestation(true, false, false));
+    assertFalse(AccountSession.shouldSendAttestation(true, true, false));
+    assertTrue(AccountSession.shouldSendAttestation(true, true, true));
+  }
+
   @Test public void modelCleanupPreservesPersonalData() throws Exception {
     java.io.File root = java.nio.file.Files.createTempDirectory("models").toFile();
     for (String path : new String[] {"local-tts/manual-runtime-profiles.json", "models/personal.onnx",

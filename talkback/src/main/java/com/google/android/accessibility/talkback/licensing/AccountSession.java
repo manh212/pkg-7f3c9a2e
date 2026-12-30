@@ -805,6 +805,10 @@ public final class AccountSession {
     notifyAccountState(app, false);
   }
 
+  static boolean shouldSendAttestation(boolean refresh, boolean sent, boolean requested) {
+    return !refresh || !sent || requested;
+  }
+
   static synchronized void submit(Context context, String action, String name, String password, Consumer<String> callback) {
     Context app = context.getApplicationContext();
     final boolean refreshRequest = "session".equals(action);
@@ -838,20 +842,17 @@ public final class AccountSession {
         JSONObject challenge = c.post(challengePath, data, null);
         c.proof(data, challenge, "account-" + action);
         data.put("download_proof", true).put("action_proof", true);
-        boolean sentAttestation = false;
+        boolean attemptedAttestation = false;
         if (!refresh) {
           data.remove("action");
           data.put("password", password).put("label", Build.MODEL);
+        }
+        if (shouldSendAttestation(refresh, attestationSent, challenge.optBoolean("request_attestation"))) {
+          attemptedAttestation = true;
+          if (refresh) data.put("attestation_attempted", true);
           JSONArray chain = c.attestationChain();
           if (chain != null) {
             data.put("attestation_chain", chain);
-            sentAttestation = true;
-          }
-        } else if (!attestationSent) {
-          JSONArray chain = c.attestationChain();
-          if (chain != null) {
-            data.put("attestation_chain", chain);
-            sentAttestation = true;
           }
         }
         long started = SystemClock.elapsedRealtime();
@@ -859,7 +860,7 @@ public final class AccountSession {
         VpsDistribution.verifySessionProof(reply, challenge.getString("challenge_id"));
         synchronized (AccountSession.class) {
         if (target.epoch != identityEpoch || (refresh && !isCurrent(app, target))) throw new StaleSession();
-        if (sentAttestation) attestationSent = true;
+        if (attemptedAttestation) attestationSent = true;
         String assigned = java.util.UUID.fromString(reply.getString("device_id")).toString();
         if (refresh && !deviceId.equals(assigned)) throw new IOException("Thiết bị không khớp.");
         bearer = null;
