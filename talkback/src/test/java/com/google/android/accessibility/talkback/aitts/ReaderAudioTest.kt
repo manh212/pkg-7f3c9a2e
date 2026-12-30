@@ -180,11 +180,11 @@ class ReaderAudioTest {
   fun sampleActionsAndLabeledSlidersAreAdjacentAndAdjustByOneSecond() {
     val form = CloneForm(RuntimeEnvironment.getApplication())
     fun visible() = (0 until form.childCount).map { form.getChildAt(it) }.filter { it.visibility == View.VISIBLE }
-    assertEquals(listOf(form.pick), visible())
+    assertEquals(listOf(form.pick, form.importVoices), visible())
     var range = CloneRange(65, 95)
     form.display(range, 120)
     form.showSample(true)
-    assertEquals(listOf(form.pick, form.listen, form.remove, form.start, form.end, form.denoise, form.input, form.preview, form.save), visible())
+    assertEquals(listOf(form.pick, form.listen, form.remove, form.start, form.end, form.denoise, form.input, form.preview, form.save, form.importVoices), visible())
     assertEquals("Điểm bắt đầu", form.start.contentDescription)
     assertEquals("Điểm kết thúc", form.end.contentDescription)
     assertEquals("Lọc ồn", form.denoise.text.toString())
@@ -207,7 +207,7 @@ class ReaderAudioTest {
     assertTrue(form.start.performAccessibilityAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD, null))
     assertEquals(CloneRange(65, 95), range)
     form.showSample(false)
-    assertEquals(listOf(form.pick), visible())
+    assertEquals(listOf(form.pick, form.importVoices), visible())
   }
 
   @Test
