@@ -61,26 +61,10 @@ jobs:
       - name: Read published dev baseline
         id: baseline
         run: |
-          if [[ "$GITHUB_REF" == refs/heads/main ]]; then
+          if [[ "$GITHUB_REF" == refs/heads/main || "$GITHUB_REF" == refs/heads/beta ]]; then
             python3 scripts/vps_ci.py baseline > "$RUNNER_TEMP/published-dev-name.txt"
             if grep -Eq '^Development build [1-9][0-9]* \([a-f0-9]{40}\)$' "$RUNNER_TEMP/published-dev-name.txt"; then
               echo 'verified=true' >> "$GITHUB_OUTPUT"
-            fi
-          elif [[ "$GITHUB_REF" == refs/heads/beta ]]; then
-            event_before="${{ github.event.before }}"
-            base_sha=""
-            if [[ "$event_before" =~ ^[a-f0-9]{40}$ && "$event_before" != "0000000000000000000000000000000000000000" ]]; then
-              if git merge-base --is-ancestor "$event_before" HEAD 2>/dev/null; then
-                base_sha="$event_before"
-              fi
-            fi
-            if [[ -z "$base_sha" || "$base_sha" == "$(git rev-parse HEAD)" ]]; then
-              base_sha=$(git rev-parse HEAD~1 2>/dev/null || true)
-            fi
-            if [[ "$base_sha" =~ ^[a-f0-9]{40}$ ]]; then
-              echo "Development build 1 ($base_sha)" > "$RUNNER_TEMP/published-dev-name.txt"
-            else
-              : > "$RUNNER_TEMP/published-dev-name.txt"
             fi
           else
             : > "$RUNNER_TEMP/published-dev-name.txt"

@@ -19,6 +19,19 @@ class PublicationBranchTests(unittest.TestCase):
                     vps_ci.token()
                 connect.assert_not_called()
 
+    def test_publication_baseline_is_isolated_per_channel(self):
+        state = {"host": {"source_commit": "a" * 40, "version": 10},
+                 "host_beta": {"source_commit": "b" * 40, "version": 9}}
+        for branch, expected in (("main", "host"), ("beta", "host_beta")):
+            with self.subTest(branch=branch), patch.dict(os.environ, {"GITHUB_REF": "refs/heads/" + branch}), \
+                    patch.object(vps_ci, "read_json", return_value=state) as read:
+                record = state[expected]
+                self.assertEqual(vps_ci.baseline(), f"Development build {record['version']} ({record['source_commit']})")
+                read.assert_called_once_with("/state")
+        with patch.dict(os.environ, {"GITHUB_REF": "refs/heads/beta"}), \
+                patch.object(vps_ci, "read_json", return_value={"host": state["host"]}):
+            self.assertEqual(vps_ci.baseline(), "")
+
     def test_main_can_request_oidc_with_correct_audience(self):
         for ref in ("refs/heads/main", "refs/heads/beta"):
             env = {"GITHUB_REF": ref,

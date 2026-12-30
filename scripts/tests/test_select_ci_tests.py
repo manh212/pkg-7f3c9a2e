@@ -338,6 +338,19 @@ class BaselineTests(unittest.TestCase):
         self.assertTrue(plan["validation"])
         self.assertIn(path, plan["changed"])
 
+    def test_beta_test_fix_keeps_unpublished_application_in_scope(self):
+        source = PREFIX + "directtouch/DirectTouchPolicy.kt"
+        test = TEST_PREFIX + "update/UpdaterTest.kt"
+        for path in (source, test):
+            target = self.root / path
+            target.write_text(target.read_text() + "\nval updated = true\n")
+            self.commit(path)
+        plan = selector.create_plan(self.root, {}, "push", "refs/heads/beta", self.published_name, narrow_mode=True)
+        self.assertEqual(self.base, plan["base"])
+        self.assertEqual({source, test}, set(plan["changed"]))
+        self.assertTrue(plan["application"])
+        self.assertTrue(plan["validation"])
+
     def test_documents_after_published_baseline_skip_build(self):
         (self.root / "README.md").write_text("Documentation")
         self.commit("Documentation")

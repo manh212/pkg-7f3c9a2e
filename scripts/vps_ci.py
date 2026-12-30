@@ -52,7 +52,8 @@ def ready():
 
 def baseline():
     try:
-        result=read_json("/state")["host"]
+        channel = "host_beta" if os.environ.get("GITHUB_REF") == "refs/heads/beta" else "host"
+        result = read_json("/state")[channel]
         if result is None:
             return ""
         commit=result["source_commit"]
