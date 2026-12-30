@@ -1,0 +1,2173 @@
+about
+about meridian
+accessibility shortcut
+accessibility volume
+action
+actions
+actions for current item
+actions only
+activate
+adaptive brightness
+add app tile
+add control
+add item to group
+add label
+add navigation group
+add or edit labels
+add or remove from offline videos
+add or remove from watch later
+add system tile
+add voice profile
+adjust reading control down
+adjust reading control up
+adjust slider
+adjust the volume
+adjust value
+adjustable widgets
+advanced
+advanced settings
+after cell data
+ai label suggestions
+ai service for dictation
+airplane mode
+alarm volume
+all
+all apps
+all icons
+all images
+alt
+always
+always interrupt speech
+always show this message
+always show this warning
+always speak number of list items
+android speech recognition
+announce keyboard keys faster
+announce row and column numbers for table cells
+announcement style
+announcing text formatting
+answer call
+app name
+appear installed from google play
+apps
+aria landmark
+arrow down
+arrow left
+arrow right
+arrow up
+ask
+ask about the image
+ask by voice
+assistants
+audio ducking
+audio output device
+auto-rotate
+automatic
+automatic descriptions
+automatic descriptions for text in images
+automatic icon descriptions
+automatic icon descriptions deleted
+automatic image descriptions
+automatic image descriptions deleted
+automatic image descriptions downloaded
+automatic translation
+automatic translation off
+automatic translation on
+automatically switch pages
+back
+background volume level when ducking
+backspace
+basic navigation
+battery
+battery level unknown
+battery optimization can stop meridian
+battery saver
+battery saver on
+before cell data
+biểu tượng cảm xúc
+bluetooth
+bluetooth audio device
+bold
+both keys
+brightness
+browse mode off
+browse mode on
+button
+bàn phím
+bàn phím thực
+bàn phím ảo
+báo cáo vấn đề về cử chỉ
+báo vi phạm
+bản chép lời trực tiếp của rambler
+bảng
+bảng cài đặt nhanh
+bật
+bật bộ cân bằng giọng nói
+bật bộ nén đa dải
+bật gỡ lỗi cây nút
+bật hoặc tắt chế độ duyệt
+bật hoặc tắt chế độ duyệt web
+bật hoặc tắt duyệt bằng cách chạm
+bật hoặc tắt giọng nói
+bật hoặc tắt tính năng đọc to thời gian
+bật lớp phủ nhật ký gỡ lỗi
+bật nhóm
+bật quyền truy cập thông báo
+bật theo dõi chi tiết mức sử dụng pin
+bật thống kê hiệu suất
+bật tính năng mô tả hình ảnh trong phần cài đặt
+bật tất cả
+bật và tắt màn hình
+bật đo chi tiết mức sử dụng pin
+bắt buộc
+bắt đầu hoặc kết thúc chế độ lựa chọn
+bắt đầu hoặc kết thúc nhập bằng giọng nói của gboard
+bỏ qua
+bỏ qua cử chỉ meridian để dùng cử chỉ hệ thống
+bỏ qua cử chỉ meridian để sử dụng cử chỉ hệ thống
+bỏ qua thao tác nhấn phím tiếp theo
+bố cục mới cho cài đặt
+bộ cân bằng giọng nói
+bộ máy đọc để tùy chỉnh danh sách giọng
+bộ nén đa dải
+bộ phông chữ
+bộ điều hướng
+bộ điều hướng tiếp theo
+bộ điều hướng trước đó
+bộ đệm âm thanh nhỏ
+bộ đọc và kênh giọng nói
+call volume
+calls
+camera
+camera access
+cancel
+cannot describe image
+cannot summarize screen
+cao
+cao độ giọng nói
+cao độ giọng nói mức cao nhất
+cao độ giọng nói mức thấp nhất
+capital letters
+change how emoji are read
+change how quickly meridian speaks
+change pitch
+change reading control automatically
+change reading control in selection mode
+change spoken language
+change typing preference
+change where lifting your finger activates an item
+characters
+characters and words
+charger connected
+check connection
+checkbox
+checking notifications
+chi tiết thông báo
+chia sẻ
+chia sẻ ý kiến phản hồi của bạn
+chia sẻ ảnh chụp màn hình
+cho các thay đổi như in đậm và in nghiêng
+choose a keymap
+choose a preset
+choose group items
+choose how you would like to interact with meridian
+choose input method
+choose items
+choose modifier key
+choose voice profile
+choose where to play meridian sound
+chrome
+chung
+chung cho cả bộ
+chuyển con trỏ đọc sang cửa sổ mới
+chuyển giữa các bảng trên trang web
+chuyển giữa các cột trong bảng
+chuyển giữa các danh sách trên trang web
+chuyển giữa các hàng trong bảng
+chuyển giữa các hàng và cột trong một bảng
+chuyển giữa các mục có thể chọn trên trang web
+chuyển giữa các mục trong danh sách trên trang web
+chuyển giữa các mục điều khiển
+chuyển giữa các nhóm mục
+chuyển giữa các nút chọn trên trang web
+chuyển giữa các nút trên trang web
+chuyển giữa các tiêu đề
+chuyển giữa các ô nhập trên trang web
+chuyển giữa các ô đánh dấu trên các trang web
+chuyển giữa hình ảnh và video trên trang web
+chuyển kênh giọng nói
+chuyển mục
+chuyển mục đang chọn đến phần tử
+chuyển sang mục kế tiếp trong bộ điều hướng
+chuyển sang thao tác trên bảng khi vào bảng
+chuyển thẳng sang hệ thống
+chuyển tới bảng tiếp theo
+chuyển tới bảng trước
+chuyển tới danh sách chọn tiếp theo
+chuyển tới danh sách chọn trước
+chuyển tới danh sách tiếp theo
+chuyển tới danh sách trước
+chuyển tới hình ảnh tiếp theo
+chuyển tới hình ảnh trước
+chuyển tới ký tự tiếp theo
+chuyển tới ký tự trước
+chuyển tới liên kết tiếp theo
+chuyển tới liên kết trước
+chuyển tới mốc aria tiếp theo
+chuyển tới mốc aria trước
+chuyển tới mục danh sách tiếp theo
+chuyển tới mục danh sách trước
+chuyển tới nút tiếp theo
+chuyển tới nút trước
+chuyển tới tiêu đề tiếp theo
+chuyển tới tiêu đề trước
+chuyển tới từ tiếp theo
+chuyển tới từ trước
+chuyển tới ô nhập tiếp theo
+chuyển tới ô nhập trước
+chuyển tới ô đánh dấu tiếp theo
+chuyển tới ô đánh dấu trước
+chuyển tới điều khiển tiếp theo
+chuyển tới điều khiển trước
+chuyển văn bản sang lời nói
+chuyển về cột trước
+chuyển về cửa sổ hoặc thành phần hệ thống trước
+chuyển về dòng trước
+chuyển về hàng trước
+chuyển về liên kết đã truy cập trước
+chuyển đến cuối bảng
+chuyển đến cuối cột hiện tại
+chuyển đến cuối hàng hiện tại
+chuyển đến các kết quả tìm kiếm khác trên màn hình
+chuyển đến cột tiếp theo
+chuyển đến cửa sổ hoặc thành phần hệ thống tiếp theo
+chuyển đến dòng tiếp theo
+chuyển đến hàng tiếp theo
+chuyển đến liên kết chưa truy cập tiếp theo
+chuyển đến liên kết chưa truy cập trước đó
+chuyển đến liên kết đã truy cập tiếp theo
+chuyển đến mục cuối cùng
+chuyển đến mục cuối cùng trên màn hình
+chuyển đến mục tiếp theo
+chuyển đến mục trước
+chuyển đến mục đầu tiên
+chuyển đến mục đầu tiên trên màn hình
+chuyển đến nhóm mục tiếp theo
+chuyển đến nhóm mục trước
+chuyển đến nút chọn tiếp theo
+chuyển đến nút chọn trước
+chuyển đến phần cài đặt
+chuyển đến phần tất cả ứng dụng và cài đặt nhanh
+chuyển đến đầu bảng
+chuyển đến đầu cột hiện tại
+chuyển đến đầu hàng hiện tại
+chuyển đổi giữa các công cụ lời nói đã cài đặt
+chuyển đổi giữa các đề xuất chính tả và ngữ pháp
+chuyển đổi tuần tự mức phản hồi âm thanh khi gõ phím
+chuyển đổi tổ hợp cử chỉ
+chuông báo tiếp theo
+chào mừng bạn đến với meridian
+chào mừng bạn đến với meridian phiên bản mới
+chính sách quyền riêng tư
+chưa chọn mục nào
+chưa có lịch sử bộ nhớ tạm
+chưa có lịch sử câu đã nói
+chưa gán
+chưa kết nối thiết bị bluetooth hoặc có dây nào
+chưa tải
+chưa tải gói dịch
+chưa tải gói ngôn ngữ
+chưa tải xuống
+chạm hai lần
+chạm hai lần và giữ
+chạm hai lần để thay thế văn bản
+chạm hai lần để thực hiện thao tác
+chạm và giữ
+chạm và kích hoạt
+chạm để khám phá
+chạm để mở
+chậm
+chẳng hạn như nút hoặc ô đánh dấu
+chế độ chuông
+chế độ chẩn đoán
+chế độ chọn chi tiết
+chế độ duyệt web thông minh
+chế độ duyệt web đang bật
+chế độ duyệt web đang tắt
+chế độ thanh trượt
+chế độ trên máy bay
+chế độ âm thanh
+chỉ có thao tác
+chỉ giọng nói
+chỉ giữ lại các thành phần thiết yếu
+chỉ khi một cửa sổ mở ra
+chỉ khả dụng khi giọng đọc dùng kênh trợ năng
+chỉ những biểu tượng chưa gắn nhãn
+chỉ những hình ảnh chưa gắn nhãn
+chỉ trên thanh điều hướng
+chỉ âm thanh
+chỉnh màu
+chỉnh sửa
+chỉnh sửa cách di chuyển
+chỉnh sửa cách đọc văn bản
+chỉnh sửa nhãn
+chỉnh sửa văn bản
+chọn
+chọn bàn phím
+chọn bộ điều hướng tiếp theo
+chọn bộ điều hướng trước đó
+chọn cách bạn muốn tương tác với meridian
+chọn hồ sơ giọng nói
+chọn một giá trị đặt trước
+chọn mục
+chọn mục trong nhóm
+chọn nơi phát âm thanh của meridian
+chọn phím bổ trợ
+chọn phương thức nhập
+chọn sơ đồ bàn phím
+chọn sự kiện để ghi
+chọn tất cả
+chọn văn bản
+chụm hai ngón tay hai lần
+chụm hai ngón tay và giữ
+chụp màn hình
+chụp ảnh mục đang chọn
+chụp ảnh thất bại
+chữ cái viết hoa
+classic keymap is no longer supported
+clear
+clear all
+clear all history
+clear all text
+clear bad response
+clear good response
+clear input
+clear selection
+clear shortcut
+clipboard history
+close
+close search
+close tutorial
+collapse
+collapsed
+color correction
+color inversion
+column
+column boundary
+columns
+combobox
+command copied
+connected
+connected bluetooth device or wired
+contact the developer
+contacts
+container
+container item
+content
+continue
+continue anyways
+control
+control meridian with your voice
+controls
+copy
+copy command
+copy focused item
+copy last spoken phrase
+copy log
+copy more
+correct dictation with ai
+could not open
+could not paste
+count repeated emoji
+count repeated symbols
+cover proximity sensor to stop speech
+create group
+create navigation group
+ctrl
+custom
+custom labels
+cuộc gọi
+cuộn lên
+cuộn lên đầu
+cuộn lùi
+cuộn sang phải
+cuộn sang trái
+cuộn tới
+cuộn xuống
+cuộn xuống cuối
+cycle punctuation level
+cycle typing echo
+cài đặt
+cài đặt chuyển văn bản sang lời nói của hệ thống
+cài đặt cách di chuyển tiếp theo
+cài đặt cách di chuyển trước
+cài đặt meridian
+cài đặt meridian rồi vào phần cài đặt nâng cao
+cài đặt meridian rồi vào phần hướng dẫn về meridian
+cài đặt meridian rồi vào phần phím tắt
+cài đặt nhanh
+cài đặt nhanh của hệ thống
+cài đặt nhà phát triển
+cài đặt nhà phát triển đã được mở khóa
+cài đặt nâng cao
+các chế độ kiểm soát
+các mục điều khiển
+các thay đổi khác
+cách di chuyển
+cách di chuyển cơ bản
+cách di chuyển khi đọc
+cách di chuyển mặc định
+cách hoạt động của chế độ đọc liên tục
+cách thức hoạt động của meridian
+cách xác nhận phím khi nhập
+cân bằng
+có
+có sơ đồ bàn phím mới
+có thông báo
+công cụ
+công cụ cho nhà phát triển
+công cụ chuyển văn bản sang lời nói
+công cụ lời nói
+công cụ nhận dạng văn bản
+công tắc
+cường độ rung
+cạnh màn hình
+cả hai phím
+cấu hình sẵn
+cấu hình âm thanh
+cần bật âm thanh độ trễ thấp
+cần quyền để trả lời cuộc gọi
+cần tải nội dung mô tả tự động về biểu tượng
+cập nhật
+cập nhật sơ đồ bàn phím meridian
+cập nhật trong google play
+cắt
+cột
+cột tiếp
+cột trước
+cỡ chữ
+cử chỉ
+cử chỉ gạt qua hệ thống
+cử chỉ không xác định
+cử chỉ mới trong meridian
+cử chỉ và phím tắt
+cử chỉ vân tay
+cửa sổ
+cửa sổ tiếp theo
+cửa sổ trước
+danh bạ
+danh sách
+danh sách chọn
+danh sách tiếp theo
+danh sách trước
+dark theme
+data saver
+debug log deleted
+decrease contextual volume
+decrease media volume
+decrease speech pitch
+decrease speech rate
+decrease speech volume
+default
+default keymap
+default navigation
+delete
+delete debug log
+delete download
+delete group
+delete voice profile
+describe image
+describe screen
+describe text formatting
+detailed focus mode
+detailed focus mode off
+detailed focus mode on
+detailed image descriptions
+developer settings
+developer settings are already unlocked
+developer settings unlocked
+di chuyển
+di chuyển bằng tính năng tìm kiếm trên màn hình
+di chuyển con trỏ
+di chuyển con trỏ về đầu
+di chuyển con trỏ đến cuối
+di chuyển giữa các liên kết
+di chuyển giữa các tiêu đề
+di chuyển lên
+di chuyển trên trang
+di chuyển trên trang web
+di chuyển về phía trước hoặc về phía sau
+di chuyển xuống
+diagnosis mode
+diagnostics copied
+diagnostics could not be saved
+diagnostics saved to downloads
+dictate
+dictation
+direct input on finger lift
+direct key input
+direct long press
+direct tap
+disable all
+disabled
+disconnected
+dismiss
+display speech output
+do công cụ chuyển văn bản sang lời nói đọc
+do meridian đọc
+do not disturb
+do not read
+do not show this again
+do nothing
+done
+double click
+double-pinch
+double-tap
+double-tap and hold
+double-tap to perform the action
+double-tap to replace text
+download
+download failed
+download language pack
+download needed for automatic icon descriptions
+download needed for automatic image descriptions
+downloaded
+downloading automatic icon descriptions
+downloading automatic image descriptions
+drag your finger to explore
+ducking and muting
+duyệt bằng cách chạm
+dán
+dán văn bản vào đây
+dùng cài đặt nhanh của meridian
+dùng danh sách thông báo của meridian
+dùng loa ngoài khi đưa điện thoại ra xa tai
+dùng loa điện thoại với các thiết bị này
+dùng tay che cảm biến độ gần để tắt tiếng
+dùng trợ lý meridian bằng giọng nói
+dùng tính năng tìm kiếm trên màn hình
+dùng ô nhập
+dùng định dạng thời gian trên thiết bị
+dấu câu
+dịch câu vừa nói cuối cùng
+dịch cụm từ gần đây nhất mà meridian nói
+dịch cụm từ được nói gần đây nhất
+dịch ngoại tuyến
+dịch thất bại
+dịch tự động
+dịch vụ ai cho tính năng nhập bằng giọng nói
+dừng
+dừng lời nói khi chạm vào màn hình
+dừng nghe
+dữ liệu di động
+echo recognized speech
+edges
+edit
+edit field
+edit label
+edit navigation options
+edit spoken text
+emoji
+enable all
+enable debug log overlay
+enable group
+enable node tree debugging
+enable performance statistics
+enabled
+end selection mode
+enhanced keymap
+enter a search term to find that text on the screen
+enter text here
+entire screen
+entry deleted
+everyday tasks
+exit tutorial
+expand
+expanded
+explore by touch
+export custom labels
+export debug log
+export log to downloads
+export settings
+extra dim
+facebook
+feedback
+feedback sounds
+filter accessibility event logging
+filter by app
+filter focus content
+find on screen
+fingerprint gestures
+finish
+finish tutorial
+fix stuck touch exploration
+fixing touch exploration
+flashlight
+flashlight brightness
+focus on first item on screen
+focus on last item on screen
+focusable item
+font family
+font size
+for changes like bold and italic
+formatting options
+gemini is disabled
+gemini response parsing error
+general
+general reading options
+gesture set
+gestures
+gestures and shortcuts
+ghi nhật ký gỡ lỗi
+ghi nhớ chế độ duyệt trong từng ứng dụng
+ghi đè
+giao diện tối
+giá trị mã màu hex của chữ
+giám sát mục đang chọn
+giảm cao độ giọng nói
+giảm tốc độ lời nói
+giảm âm cao
+giảm âm chói
+giảm âm lượng
+giảm âm lượng giọng nói
+giảm âm lượng nội dung nghe nhìn
+giảm âm lượng theo ngữ cảnh
+giảm âm lượng trợ năng
+giảm âm thanh
+giảm âm trầm
+giảm âm và tắt tiếng
+giảm âm xì
+giảm độ trễ
+giọng cho từng tính năng
+giọng nói
+giọng nói và tiện ích nhanh
+giọng nói và âm thanh
+giọng rõ hơn
+giọng ấm
+giống như tính năng tự động mô tả
+giới thiệu
+giới thiệu về meridian
+giờ
+giữ màn hình bật khi đang đọc
+giữ phím tắt trợ năng
+global actions
+gmail
+go to all apps and quick settings
+go to settings
+google on-device speech recognition
+got it
+group name
+gói ngôn ngữ
+gõ ba lần mặt lưng
+gõ hai lần mặt lưng
+gõ mặt lưng
+gạch chân
+gạch ngang chữ
+gần đây
+gọi
+gọi điện và nhận cuộc gọi
+gợi ý nhãn bằng ai
+gửi
+gửi tin nhắn
+heading
+headings
+hear a summary of the content on the screen
+hear descriptions when you focus on an icon
+hear the last phrase that meridian said again
+help
+help center
+hide or show screen
+hide screen
+high
+highest speech pitch
+history cleared
+hiển thị các thao tác tùy chỉnh
+hiển thị khi bạn chọn một mục chưa gắn nhãn
+hiển thị là được cài đặt từ google play
+hiển thị menu meridian
+hiển thị ngôn ngữ được cài đặt
+hiển thị thao tác
+hiện danh sách bảng
+hiện danh sách liên kết
+hiện danh sách nút điều khiển
+hiện danh sách phím tắt
+hiện danh sách tiêu đề
+hiện danh sách điểm mốc
+hiện khi con trỏ ở vị trí có lỗi chính tả
+hiện phụ đề lời đọc trên màn hình
+hiện rõ màn hình
+hiện tất cả
+hiệu chỉnh giọng nói
+hiệu chỉnh văn bản
+hold accessibility shortcut
+home
+hotspot
+how continuous reading works
+how meridian works
+how to confirm keys
+hoàn tất
+hoàn tất hướng dẫn
+huỷ
+hàng
+hàng tiếp
+hàng trước
+hành động
+hình ảnh hoặc video
+hơi chậm
+hướng dẫn
+hướng dẫn dùng bàn phím
+hướng dẫn dùng màn hình cảm ứng
+hướng dẫn và trợ giúp
+hướng dẫn về meridian
+hầu hết
+hẹn giờ và đồng hồ bấm giờ
+hệ thống và trợ giúp
+hỏi
+hỏi bằng giọng nói
+hỏi về hình ảnh
+hồ sơ giọng nói
+hồ sơ giọng nói tiếp theo
+hồ sơ giọng nói trước
+hồ sơ giọng nói đang dùng
+hỗ trợ nhiều tổ hợp cử chỉ
+hủy
+i agree
+icon descriptions downloaded
+ignoring next key press
+im lặng khi ghi âm
+image description
+image descriptions
+image or video
+import custom labels
+import custom labels to meridian
+import settings
+imported labels reverted
+in cây nút
+in edit fields
+in nghiêng
+in đậm
+increase contextual volume
+increase media volume
+increase or decrease accessibility volume
+increase speech pitch
+increase speech rate
+increase speech volume
+input by double-tap
+interrupt speech on enter
+interrupt speech when typing
+intonation and reading style
+italic
+jump between buttons on web pages
+jump between checkboxes on web pages
+jump between columns in a table
+jump between containers
+jump between controls
+jump between edit fields on web pages
+jump between focusable items on web pages
+jump between headings
+jump between images and videos on web pages
+jump between links
+jump between list items on web pages
+jump between lists on web pages
+jump between radio buttons on web pages
+jump between rows and columns in a table
+jump between rows in a table
+jump between spelling and grammar suggestions
+jump between tables on web pages
+jump focus to element
+jump to other screen search results
+keep on
+keep only essential elements
+keep reviewing
+key already in use
+keyboard
+keyboard echo
+keyboard shortcut is
+keyboard shortcuts
+keyboard tutorial
+keymap
+khi bạn bật màn hình
+khi màn hình bật
+khi màn hình tắt
+khi một phím thay đổi âm lượng
+khi mở khoá điện thoại
+khi đọc phím
+kho meridian
+khoá màn hình
+khu vực tiếp theo
+khu vực trước
+khác
+khôi phục nhãn đã nhập
+không
+không bao giờ
+không có
+không có chuông báo
+không có cuộc gọi đến
+không có gì để dịch
+không có gì để sao chép
+không có hồ sơ giọng nói
+không có kết quả
+không có kết quả nào phù hợp trên màn hình này
+không có kết quả tiếp theo trên trang này
+không có kết quả trước trên trang này
+không có mục đang chọn để giám sát
+không có nhật ký để xóa
+không có nội dung nghe nhìn
+không có thông báo
+không có tiêu đề cột
+không có tiêu đề hàng
+không có tính năng chụp ảnh màn hình
+không có tính năng nhận dạng giọng nói
+không có url nào
+không có văn bản nào được chọn
+không có ô hệ thống nào để thêm
+không có ô nhập để dán
+không dán được
+không dùng được
+không hiện lại hộp thoại này
+không hiện lại thông báo này
+không hỗ trợ phím tắt
+không hỗ trợ điều hướng bảng
+không khả dụng
+không làm gì cả
+không làm phiền
+không lưu được chẩn đoán
+không lấy được gợi ý nhãn
+không mô tả biểu tượng
+không mô tả hình ảnh
+không mở được
+không nhanh lắm
+không nhận dạng được màn hình
+không nhận dạng được nội dung nào
+không nhập được nhãn
+không nén
+không phát âm thanh
+không quan tâm
+không rung
+không rõ mức pin
+không thể chỉnh sửa
+không thể chọn
+không thể mô tả hình ảnh
+không tìm thấy nội dung trên màn hình
+không tìm thấy url nào
+không tìm thấy ứng dụng nào để nhập nhãn
+không tóm tắt được màn hình
+không tải được tính năng tự động mô tả biểu tượng
+không tải được tính năng tự động mô tả hình ảnh
+không xuất được cài đặt
+không xuất được nhãn
+không xử lý được hình ảnh này
+không đề xuất kênh này
+không đọc
+không đọc to thời gian
+không đồng ý
+kiểm soát trước
+kiểm tra kết nối
+kiểm tra thông báo
+kiểu thông báo
+kéo ngón tay để khám phá
+kênh giọng nói
+kênh thông báo của meridian
+kích hoạt
+ký tự
+ký tự và từ
+kết quả tìm kiếm
+kết thúc chế độ chọn
+kết thúc cuộc gọi
+label export failed
+label import failed
+label removed
+label text
+labels
+landmarks
+language
+language and voice selection
+language pack
+language pack not downloaded
+languages
+learn more
+learn more about keymaps
+lift to activate
+like button or checkbox
+link
+links
+links and controls only in web content
+links found
+list
+list item
+listen in youtube music
+listening
+liên hệ nhà phát triển
+liên kết
+liên kết chưa truy cập
+liên kết đã truy cập
+loa nhỏ
+loa điện thoại
+loading
+location
+lock screen
+log output level
+look for specific items on screen
+low
+low-latency audio
+lowest speech pitch
+loại
+loại bỏ
+luân phiên thay đổi mức dấu câu
+luôn hiển thị cảnh báo này
+luôn hiển thị thông báo này
+luôn luôn
+luôn ngắt câu đang nói
+luôn đọc số mục trong danh sách
+làm mới
+lưu
+lưu nhóm
+lưu vào danh sách phát
+lệnh thoại
+lịch
+lịch sử bộ nhớ tạm
+lịch sử câu đã nói
+lọc ghi sự kiện trợ năng
+lọc nội dung mục đang chọn
+lọc theo ứng dụng
+lỗi phân tích cú pháp phản hồi của gemini
+lựa chọn định dạng
+lựa chọn định dạng văn bản
+manage custom labels
+manage label
+mark as a bad response
+mark as a good response
+media
+media output
+media volume
+menu and controls
+menu meridian
+menu nguồn
+menu và các tùy chọn điều khiển
+menu và điều khiển đọc
+menus and reading controls
+meridian
+meridian accessibility service has hidden the screen
+meridian can still describe text in images
+meridian default
+meridian is off
+meridian is on
+meridian manages volume keys
+meridian menu
+meridian music
+meridian quản lý phím âm lượng
+meridian settings
+meridian settings then advanced settings
+meridian settings then keyboard shortcuts
+meridian settings then meridian tutorial
+meridian shortcut
+meridian tutorial
+meridian vẫn có thể mô tả các văn bản trong hình ảnh
+meridian đang bật
+meridian đang tắt
+meridian đang ẩn màn hình
+messages
+messenger
+microphone access
+mobile data
+monitor focused item
+monitoring focused item
+more
+more information about your modifier key
+most
+move
+move cursor to beginning
+move cursor to end
+move down
+move focus to new windows
+move item
+move reading control down or forward
+move reading control up or backward
+move selected item down
+move selected item up
+move to item above
+move to item below
+move up
+moving the cursor
+mute
+màn hình chính
+màn hình khóa
+màn hình tiếp theo
+màn hình trước
+màn hình đang bật
+màn hình đang tắt
+máy ảnh
+mã phiên bản
+mô hình whisper
+mô tả chi tiết về hình ảnh
+mô tả hình ảnh
+mô tả nội dung trên màn hình
+mô tả định dạng văn bản
+mũi tên lên
+mũi tên phải
+mũi tên trái
+mũi tên xuống
+mặc định
+mặc định của hệ thống
+mặc định của meridian
+mẹo
+mốc
+mốc aria
+một số
+mở
+mở danh sách phím tắt
+mở hướng dẫn
+mở menu
+mở menu meridian
+mở màn hình chính
+mở phần cài đặt
+mở phần cài đặt chuyển văn bản sang lời nói
+mở phần cài đặt meridian
+mở phần hướng dẫn
+mở rộng
+mở thanh thông báo hệ thống
+mở trung tâm điều khiển hệ thống
+mở trợ lý meridian
+mở tổng quan
+mở ứng dụng
+mở ứng dụng gần đây
+mục có thể chọn
+mục danh sách
+mục tiếp theo
+mục trong nhóm mục
+mục trước
+mức ghi nhật ký
+mức âm lượng nền khi giảm
+mức độ đọc chi tiết
+name
+navigate by screen search
+navigate to beginning of current column
+navigate to beginning of current row
+navigate to beginning of table
+navigate to end of current column
+navigate to end of current row
+navigate to end of table
+navigate to first item
+navigate to last item
+navigate to next aria landmark
+navigate to next button
+navigate to next character
+navigate to next checkbox
+navigate to next column
+navigate to next combo box
+navigate to next container
+navigate to next control
+navigate to next edit field
+navigate to next focusable item
+navigate to next graphic
+navigate to next heading
+navigate to next item
+navigate to next line
+navigate to next link
+navigate to next list
+navigate to next list item
+navigate to next radio button
+navigate to next row
+navigate to next table
+navigate to next unvisited link
+navigate to next visited link
+navigate to next window or system element
+navigate to next word
+navigate to previous aria landmark
+navigate to previous button
+navigate to previous character
+navigate to previous checkbox
+navigate to previous column
+navigate to previous combo box
+navigate to previous container
+navigate to previous control
+navigate to previous edit field
+navigate to previous focusable item
+navigate to previous graphic
+navigate to previous heading
+navigate to previous item
+navigate to previous line
+navigate to previous link
+navigate to previous list
+navigate to previous list item
+navigate to previous radio button
+navigate to previous row
+navigate to previous table
+navigate to previous unvisited link
+navigate to previous visited link
+navigate to previous window or system element
+navigate to previous word
+navigate up
+navigation
+navigation actions
+navigation groups
+never
+new features in meridian
+new gestures in meridian
+new keymap available
+new settings layout
+next
+next alarm
+next column
+next container
+next control
+next item
+next list
+next media
+next navigation setting
+next page
+next reading control
+next row
+next screen
+next section
+next voice profile
+next window
+nfc
+nghe bản tóm tắt nội dung trên màn hình
+nghe lại cụm từ gần đây nhất mà meridian nói
+nghe nhạc trên youtube music
+ngôn ngữ
+ngôn ngữ nguồn
+ngôn ngữ nói
+ngôn ngữ và chọn giọng đọc
+ngôn ngữ đích
+ngưỡng nén
+ngắt lời nói khi nhấn enter
+ngắt lời nói khi nhập
+ngữ điệu và cách đọc
+nhanh
+nhãn
+nhãn tùy chỉnh
+nhóm mục
+nhóm người dùng
+nhóm điều hướng và menu
+nhóm điều khiển đọc tiếp theo
+nhóm điều khiển đọc trước
+nhấc ngón tay để kích hoạt
+nhấn giữ dài phím giảm âm lượng
+nhấn giữ dài phím tăng âm lượng
+nhấn giữ ngắn phím giảm âm lượng
+nhấn giữ ngắn phím giảm âm lượng ở màn hình khóa
+nhấn giữ ngắn phím tăng âm lượng
+nhấn giữ ngắn phím tăng âm lượng ở màn hình khóa
+nhấn giữ trực tiếp
+nhấn một lần để kích hoạt
+nhấn phím giảm âm lượng
+nhấn phím tăng âm lượng
+nhấn thêm lần nữa để tắt
+nhấn trực tiếp
+nhấn để gán
+nhận dạng giọng nói
+nhận dạng giọng nói của android
+nhận dạng giọng nói của google trên thiết bị
+nhận dạng màn hình
+nhập
+nhập bằng chạm hai lần
+nhập bằng giọng nói
+nhập cài đặt
+nhập câu hỏi
+nhập liệu
+nhập mọi phím khi nhấc ngón tay
+nhập nhãn tùy chỉnh
+nhập nhãn tùy chỉnh vào meridian
+nhập phím chữ cái khi nhấc ngón tay
+nhập phím trực tiếp
+nhập trực tiếp khi nhấc ngón tay
+nhập vào đây
+nhập văn bản
+nhập văn bản vào đây
+nhật ký
+nhắc lại cụm từ được nói gần đây nhất
+nhắc lại và dịch lời đọc
+những cách nhập khác
+night light
+no
+no alarm
+no applications found to import labels
+no bluetooth or wired devices connected yet
+no clipboard history
+no column header
+no debug log to delete
+no incoming call
+no input field to paste into
+no items selected
+no matches on this screen
+no media
+no next result on this page
+no notifications
+no previous result on this page
+no results
+no row header
+no sound
+no speech history
+no system tiles to add
+no text selected
+no thanks
+no url available
+no url found
+no vibration
+no voice profiles
+none
+not available
+not downloaded
+not editable
+not interested
+not now
+not selectable
+nothing focused to monitor
+nothing recognized
+nothing to copy
+nothing to translate
+notification access is off
+notification available
+notification details
+notification volume
+notifications
+nâng cao
+nén nhẹ
+nói câu hỏi
+nói gợi ý sử dụng
+nói phần trăm pin
+nói tiêu đề cột
+nói tiêu đề hàng
+nói văn bản và biểu tượng trong một hình ảnh đã chọn
+nói với trợ lý meridian
+nút
+nút chọn
+nội dung
+nội dung mô tả hình ảnh
+nội dung mô tả tự động về biểu tượng
+nội dung nghe nhìn
+nội dung nhãn
+nội dung trình đọc màn hình đang đọc
+off
+offline translation
+ok
+on
+on keyboard echo
+on-screen information
+on-screen keyboard
+on-screen keyboard echo
+only on navigation bar
+only when a window opens
+open
+open app
+open list of keyboard shortcuts
+open menu
+open meridian menu
+open meridian settings
+open settings
+open text-to-speech settings
+open tutorial
+open voice commands
+opened on your phone
+order of item details
+original text
+other
+other actions
+other changes
+other ways to type
+others
+output and latency
+override
+page down
+page left
+page navigation
+page right
+page up
+pass through system gesture
+pass through to system
+pass through to system gesture
+paste
+paste text here
+pasted
+pause
+pause or resume speech
+paused
+perform actions
+perform click
+perform double click
+perform long click
+permission needed to answer calls
+phone
+phone control assistant
+phone speaker
+phone speaker with these devices
+physical keyboard
+physical keyboard echo
+phát
+phát cuối cùng trong danh sách chờ
+phát hoặc tạm dừng nội dung nghe nhìn
+phát tiếp theo trong danh sách chờ
+phát trên thiết bị khác
+phát âm thanh
+phím backspace
+phím tắt
+phím tắt cho tính năng nhập liệu bằng giọng nói
+phím tắt là
+phím tắt meridian
+phím tắt trợ năng
+phím âm lượng
+phím âm lượng di chuyển con trỏ
+phím âm lượng điều chỉnh thanh trượt
+phím đã được sử dụng
+phương tiện tiếp theo
+phương tiện trước đó
+phản hồi
+phần tiếp theo
+phần trước
+pin
+pin đã đầy
+pinch and hold
+play
+play last in queue
+play next in queue
+play on another device
+play or pause media
+play sound
+playing
+playing or paused
+power menu
+powered by generative ai
+practice gestures
+practice keyboard shortcuts
+previous
+previous column
+previous container
+previous control
+previous item
+previous list
+previous media
+previous navigation setting
+previous page
+previous reading control
+previous row
+previous screen
+previous section
+previous voice profile
+previous window
+print node tree
+privacy policy
+proofread
+proofreading
+punctuation
+quay lại
+quay lại mục trước trong bộ điều hướng
+quay vòng
+quick settings
+quick settings panel
+quiet while recording
+quyền truy cập micrô
+quyền truy cập máy ảnh
+quyền truy cập thông báo đang tắt
+quản lý mức sử dụng pin
+quản lý nhãn
+quản lý nhãn tuỳ chỉnh
+radio button
+rambler live transcription
+ranh giới của bảng
+ranh giới của cột
+ranh giới của hàng
+read by meridian
+read by speech engine
+read column headers
+read from focused item
+read from top
+read hints
+read one character at a time
+read one item at a time
+read one line at a time
+read one paragraph at a time
+read one word at a time
+reader and speech stream
+reading
+reading control options
+reading controls
+reading navigation
+ready
+recent apps
+recents
+reduce delay
+refresh
+remember browse mode in each app
+remove
+remove item from group
+remove label
+rename
+reorder group items
+repeat last spoken phrase
+report
+report gesture issue
+required
+reset
+reset all delay settings
+reset gesture settings
+reset speech rate and pitch
+reset the keymap
+revert imported labels
+ring volume
+ringer mode
+row
+row boundary
+rung
+rung phản hồi
+rõ tiếng
+rất nhanh
+same as automatic descriptions
+sao chép
+sao chép cụm từ được nói gần đây nhất
+sao chép lệnh
+sao chép mục đang chọn
+sao chép nhật ký
+sao chép nối tiếp vào bộ nhớ tạm
+sau dữ liệu ô
+save
+save group
+save to playlist
+saved spoken text for all apps
+say the id of buttons that have no label
+say the new volume after you press the volume keys
+say when the ringer is set to vibrate or silent
+say which items are showing after every scroll
+screen capture unavailable
+screen description
+screen description assistant
+screen hidden
+screen off
+screen on
+screen on and off
+screen search
+screen timeout
+screenshot failed
+screenshot of focused item
+scroll
+scroll back
+scroll down
+scroll forward
+scroll forward or backward
+scroll left
+scroll right
+scroll to bottom
+scroll to top
+scroll up
+search
+search controls
+search headings
+search history
+search landmarks
+search links
+search result
+search screen
+search tables
+search the screen for an item
+secondary palm-in pinch
+secondary palm-in swipe left
+secondary palm-in swipe right
+select events to log
+select next reading control
+select previous reading control
+selecting text
+send
+sending messages
+settings
+settings could not be exported
+settings imported
+share
+share screenshot
+share your feedback
+shift
+shortcut for voice typing
+shortcut not supported
+show actions
+show all
+show controls list
+show custom actions
+show gboard to use voice dictation
+show headings list
+show installed languages
+show keyboard shortcuts list
+show landmarks list
+show less
+show links list
+show meridian menu
+show screen
+show tables list
+showing screen
+shows when the cursor is on a typo
+shows when you select an unlabeled item
+significantly increases battery usage
+single-tap to activate
+siêu tối
+skip
+skip meridian gestures to use system gestures
+slider mode
+smart browse mode
+some
+sound
+sound and vibration
+sound feedback
+sound feedback volume
+sound mode
+sound only
+sounds for each feature
+source language
+soạn tin nhắn
+speak all progress updates
+speak battery percentage
+speak column header
+speak container info
+speak current date and time
+speak current focus
+speak deleted letters in a higher-pitched voice
+speak element ids
+speak instead
+speak item type
+speak items before they scroll into view
+speak letters phonetically
+speak letters with examples
+speak navigation bar buttons
+speak notifications
+speak page url
+speak punctuation and symbols
+speak question
+speak row and column numbers
+speak row header
+speak text and icons within a selected image
+speak text formatting
+speak time
+speak time off
+speak time on
+speak url
+speak usage hints
+speak volume changes
+speak window title
+speaker when away from your ear
+special features
+speech
+speech and sound
+speech engine
+speech history
+speech only
+speech pitch
+speech rate
+speech recognition
+speech recognition unavailable
+speech volume
+spell last spoken phrase
+split-tap everywhere
+spoken language
+start or end gboard voice input
+start or end selection mode
+start voice command
+started
+state
+stay in tutorial
+stop
+stop listening
+stop speech when touching the screen
+stopped
+stopped monitoring
+strikethrough
+suggestions available
+summarize the screen with action buttons
+support multiple gesture sets
+swipe down
+swipe down on fingerprint sensor
+swipe down then left
+swipe down then right
+swipe down then up
+swipe left
+swipe left on fingerprint sensor
+swipe left then down
+swipe left then right
+swipe left then up
+swipe right
+swipe right now to find the next button
+swipe right on fingerprint sensor
+swipe right then down
+swipe right then left
+swipe right then up
+swipe up
+swipe up on fingerprint sensor
+swipe up then down
+swipe up then left
+swipe up then right
+switch
+switch between installed speech engines
+switch dialect automatically
+switch gesture set
+switch language automatically
+switch to table navigation in tables
+system actions
+system and help
+system default
+system quick settings
+system text-to-speech settings
+system volume
+sơ đồ bàn phím
+sơ đồ bàn phím kiểu cũ không còn được hỗ trợ
+sơ đồ bàn phím mặc định
+sơ đồ bàn phím nâng cao
+sắp xếp mục trong nhóm
+sẵn sàng
+số cột
+sử dụng
+sử dụng ai tạo sinh
+sử dụng bàn phím ngoài
+sử dụng các menu và mục điều khiển
+sử dụng các thay đổi độ cao
+sử dụng thiết bị điều khiển từ xa của bạn
+sửa lỗi chính tả
+sửa lỗi duyệt bằng cách chạm bị treo
+sửa nội dung nhập bằng giọng nói bằng ai
+table
+table boundary
+table navigation not supported
+table reading
+tables
+tai nghe có dây
+tai nghe có micrô có dây
+tai nghe usb
+take screenshot
+tap again to turn off
+tap to assign
+target language
+terms of service
+text
+text color hex value
+text color name
+text editing
+text formatting announcements
+text formatting options
+text replaced
+text size
+text spoken by meridian
+text-to-speech
+text-to-speech engine
+thao tác
+thao tác cho mục hiện tại
+thao tác chung
+thao tác di chuyển
+thao tác di chuyển trên web
+thao tác hệ thống
+thao tác khác
+thao tác trên hệ thống
+thay đổi bộ điều hướng trong chế độ chọn
+thay đổi cao độ
+thay đổi cách đọc biểu tượng cảm xúc
+thay đổi lựa chọn kiểu nhập ưu tiên
+thay đổi ngôn ngữ nói
+thay đổi nơi nhấc ngón tay sẽ kích hoạt một mục
+thay đổi tùy chọn đọc to dấu câu và các ký hiệu
+thay đổi tốc độ nói của meridian
+the notification channel of meridian
+this is a text box
+this will reset all delay settings to default
+thiết bị bluetooth hoặc có dây đã kết nối
+thiết bị âm thanh bluetooth
+thiết bị âm thanh usb
+thiết bị đầu ra âm thanh
+thoát khỏi một nhóm mục như danh sách hoặc lưới
+thoát khỏi phần hướng dẫn
+thu gọn
+thêm hoặc chỉnh sửa nhãn
+thêm hoặc xóa khỏi video ngoại tuyến
+thêm hoặc xóa khỏi xem sau
+thêm hồ sơ giọng nói
+thêm mục vào nhóm
+thêm mục điều khiển
+thêm nhãn
+thêm nhóm điều hướng
+thêm tùy chọn
+thêm ô của ứng dụng
+thêm ô hệ thống
+thông báo
+thông báo các phím trên bàn phím nhanh hơn
+thông báo khi pin đầy
+thông báo về định dạng văn bản
+thông tin khác về phím bổ trợ của bạn
+thông tin mức độ đọc chi tiết
+thông tin trên màn hình
+thư viện
+thấp
+thời gian
+thời gian chờ khoá màn hình
+thứ tự chi tiết của mục
+thử nghe nội dung mô tả hình ảnh
+thực hiện các thao tác
+thực hành cử chỉ
+thực hành sử dụng các phím tắt
+tiktok
+time
+time format
+timer and stopwatch
+tin nhắn
+tip
+title
+tiêu đề
+tiếp theo
+tiếp tục
+tiếp tục bật
+tiếp tục xem
+tiếp tục đọc khi khóa màn hình
+tools
+touch and activation
+touch and hold
+touch and hold delay when typing
+touch exploration fixed
+touch exploration off
+touch exploration on
+touch explore
+touch tutorial
+toàn bộ màn hình
+trang chủ
+trang dưới
+trang phải
+trang tiếp theo
+trang trái
+trang trên
+trang trước
+translate last spoken phrase
+translate last spoken utterance
+translate the last phrase that meridian said
+translation failed
+translation pack not downloaded
+trong ô nhập
+trung tâm trợ giúp
+try different gestures to learn what they do
+try getting descriptions of images
+try getting image descriptions
+trình duyệt
+trình tiết kiệm dữ liệu
+trình tiết kiệm pin
+trình tiết kiệm pin đang bật
+trước
+trước dữ liệu ô
+trạng thái
+trả lời
+trả lời cuộc gọi
+trợ giúp
+trợ giúp và phản hồi
+trợ lý
+trợ lý mô tả màn hình
+trợ lý điều khiển điện thoại
+tts engine for voice switching list
+turn browse mode on or off
+turn off
+turn off animations
+turn off latency extras
+turn off meridian
+turn off pinned latency mechanisms
+turn on
+turn on image descriptions in settings
+turn on notification access
+turn on to enable screen understanding with gemini
+turn speech on or off
+turn touch exploration on or off
+tutorial
+tuỳ chỉnh
+type
+type a question
+type any key on finger lift
+type here
+type letter keys on finger lift
+typing
+typing text
+tài khoản
+tên
+tên cửa sổ
+tên màu chữ
+tên nhóm
+tên ứng dụng
+tìm bảng
+tìm các mục cụ thể trên màn hình
+tìm hiểu thêm
+tìm hiểu thêm về sơ đồ bàn phím
+tìm kiếm
+tìm kiếm mục trên màn hình
+tìm kiếm trong lịch sử
+tìm kiếm trên màn hình
+tìm liên kết
+tìm mục điều khiển
+tìm tiêu đề
+tìm trên màn hình
+tìm điểm mốc
+tính năng khác
+tính năng mới trong meridian
+tính năng tối ưu hoá pin có thể dừng meridian
+tính năng đặc biệt
+tính năng đọc to thời gian đang bật
+tính năng đọc to thời gian đang tắt
+tóm tắt màn hình bằng các nút hành động
+tôi hiểu
+tôi đồng ý
+tùy chỉnh
+tùy chọn chung khi đọc
+tùy chọn khác
+tùy chọn điều khiển đọc
+tăng cao độ giọng nói
+tăng hoặc giảm âm lượng của dịch vụ trợ năng
+tăng tốc độ lời nói
+tăng âm cao
+tăng âm lượng
+tăng âm lượng giọng nói
+tăng âm lượng nội dung nghe nhìn
+tăng âm lượng theo ngữ cảnh
+tăng âm lượng trợ năng
+tăng âm trầm
+tăng đáng kể mức sử dụng pin
+tạm dừng
+tạm dừng hoặc tiếp tục giọng nói
+tạo nhóm
+tạo nhóm điều hướng
+tải dữ liệu nhận dạng
+tải gói ngôn ngữ
+tải thất bại
+tải xuống
+tải xuống thất bại
+tất cả
+tất cả biểu tượng
+tất cả hình ảnh
+tất cả ứng dụng
+tắt
+tắt cơ chế ghim độ trễ
+tắt hiệu ứng động
+tắt meridian
+tắt tiếng
+tắt tất cả
+tắt việc phụ gây trễ
+tỉ lệ nén
+tốc độ bắt nén
+tốc độ lời nói
+tốc độ nhả nén
+tổ hợp cử chỉ
+từ
+từ chối
+tự động
+tự động chuyển ngôn ngữ
+tự động chuyển phương ngữ
+tự động chuyển trang
+tự động mô tả
+tự động mô tả biểu tượng
+tự động mô tả hình ảnh
+tự động mô tả văn bản có trong hình ảnh
+tự động thay đổi bộ điều hướng
+tự động xoay
+unassigned
+unavailable
+underline
+unknown gesture
+unlabelled icons only
+unlabelled images only
+unvisited link
+update gboard to use voice input
+update in google play
+update your meridian keymap
+usb audio device
+usb headset
+use a screen reader to hear items spoken aloud
+use device time format
+use external keyboard
+use google text-to-speech to use this feature
+use menus and controls
+use pitch changes
+use the actions list for supported apps
+use voice commands
+use voice commands to control meridian
+user group
+using screen search
+using text boxes
+using your remote
+verbosity
+verbosity details
+version code
+vertical navigation
+vibrate
+vibration
+vibration feedback
+vibration strength
+view system keyboard shortcuts
+visited link
+việc hằng ngày
+voice
+voice commands
+voice profile
+voice profile in use
+voice profiles
+voices for each feature
+volume down
+volume down long hold
+volume down press
+volume down short hold
+volume down short hold on the lock screen
+volume keys
+volume keys adjust sliders
+volume keys move the cursor
+volume up
+volume up long hold
+volume up press
+volume up short hold
+volume up short hold on the lock screen
+vuốt lên
+vuốt lên rồi sang phải
+vuốt lên rồi sang trái
+vuốt lên rồi vuốt xuống
+vuốt lên trên cảm biến vân tay
+vuốt ngay sang phải để tìm nút tiếp theo
+vuốt sang phải
+vuốt sang phải khi lòng bàn tay phụ hướng vào trong
+vuốt sang phải rồi lên trên
+vuốt sang phải rồi vuốt sang trái
+vuốt sang phải rồi xuống dưới
+vuốt sang phải trên cảm biến vân tay
+vuốt sang trái
+vuốt sang trái khi lòng bàn tay phụ hướng vào trong
+vuốt sang trái rồi lên trên
+vuốt sang trái rồi vuốt sang phải
+vuốt sang trái rồi xuống dưới
+vuốt sang trái trên cảm biến vân tay
+vuốt xuống
+vuốt xuống rồi sang phải
+vuốt xuống rồi sang trái
+vuốt xuống rồi vuốt lên
+vuốt xuống trên cảm biến vân tay
+vào phần cài đặt
+văn bản
+văn bản gốc
+vẫn tiếp tục
+vị trí
+web navigation
+web navigation actions
+welcome to meridian
+welcome to the updated meridian
+when a key changes the volume
+when the phone is unlocked
+when the screen turns off
+when the screen turns on
+when you turn on the screen
+wi-fi
+window
+window names
+wired headphones
+wired headset
+words
+wrap around
+wrap around off
+wrap around on
+xem báo cáo mức sử dụng pin chi tiết
+xem các phím tắt của hệ thống
+xong
+xoá
+xoá câu trả lời không tốt
+xoá câu trả lời tốt
+xoá hồ sơ giọng nói
+xoá lựa chọn
+xoá tất cả
+xoá tệp tải xuống
+xuất cài đặt
+xuất nhãn tùy chỉnh
+xuất nhật ký
+xuất nhật ký vào tải xuống
+xuất tệp
+xóa
+xóa hết lịch sử
+xóa mục khỏi nhóm
+xóa nhãn
+xóa nhóm
+xóa nhật ký
+xóa phím tắt
+xóa tất cả nội dung trong ô nhập liệu
+xóa văn bản nhập
+yes
+youtube
+zalo
+ánh sáng đêm
+âm lượng
+âm lượng bù
+âm lượng chuông
+âm lượng chuông báo
+âm lượng cuộc gọi
+âm lượng của dịch vụ trợ năng
+âm lượng giọng nói
+âm lượng giọng đọc
+âm lượng hệ thống
+âm lượng nội dung nghe nhìn
+âm lượng thông báo
+âm lượng trợ năng
+âm lượng âm thanh phản hồi
+âm lượng đa phương tiện
+âm thanh
+âm thanh cho từng tính năng
+âm thanh có độ trễ thấp
+âm thanh phản hồi
+âm thanh và rung
+ô nhập
+ô đánh dấu
+đang bật
+đang chỉnh sửa
+đang giám sát mục đang chọn
+đang hiện rõ màn hình
+đang lắng nghe
+đang nhận dạng màn hình
+đang phát
+đang phát hoặc tạm dừng
+đang sửa lỗi duyệt bằng cách chạm
+đang tải
+đang tải tính năng tự động mô tả biểu tượng
+đang tải tính năng tự động mô tả hình ảnh
+đang tải xuống
+đang tắt
+đi đến tin nhắn được trích dẫn
+điều chỉnh bộ điều hướng lên phía trên
+điều chỉnh bộ điều hướng xuống phía dưới
+điều chỉnh giá trị
+điều chỉnh thanh trượt
+điều chỉnh tiện ích
+điều chỉnh âm lượng
+điều hướng
+điều hướng dọc
+điều hướng dọc lên
+điều hướng dọc xuống
+điều hướng web
+điều khiển
+điều khiển meridian bằng giọng nói
+điều khiển tiếp theo
+điều khiển đọc
+điều khoản dịch vụ
+điều khoản dịch vụ của google
+điểm phát sóng
+điện thoại
+đo chi tiết mức sử dụng pin
+đo lại nguồn âm thanh tốt nhất
+đánh dấu là câu trả lời không tốt
+đánh dấu là câu trả lời tốt
+đánh vần cụm từ được nói gần đây nhất
+đây là một ô nhập
+đã bật
+đã bật chế độ chọn chi tiết
+đã bật duyệt bằng cách chạm
+đã bật dịch tự động
+đã bật quay vòng
+đã bắt đầu
+đã chọn
+đã dán
+đã dừng
+đã dừng giám sát
+đã khôi phục nhãn đã nhập
+đã kết nối
+đã kết nối bộ sạc
+đã làm mờ màn hình
+đã lưu chẩn đoán vào tải xuống
+đã lưu cách đọc mới cho tất cả ứng dụng
+đã mở khóa cài đặt nhà phát triển
+đã mở rộng
+đã mở trên điện thoại của bạn
+đã ngắt kết nối
+đã nhập cài đặt
+đã sao chép chẩn đoán
+đã sao chép lệnh
+đã sửa lỗi duyệt bằng cách chạm
+đã thay thế văn bản
+đã thu gọn
+đã tạm dừng
+đã tải nội dung mô tả biểu tượng
+đã tải tính năng tự động mô tả hình ảnh
+đã tải xuống
+đã tắt
+đã tắt chế độ chọn chi tiết
+đã tắt duyệt bằng cách chạm
+đã tắt dịch tự động
+đã tắt gemini
+đã tắt màn hình
+đã tắt nhận dạng màn hình
+đã tắt quay vòng
+đã xoá tính năng tự động mô tả biểu tượng
+đã xoá tính năng tự động mô tả hình ảnh
+đã xóa hết lịch sử
+đã xóa mục
+đã xóa nhãn
+đã xóa nhật ký
+đèn pin
+đóng
+đóng hướng dẫn
+đóng tìm kiếm
+đưa mục đã chọn lên trước
+đưa mục đã chọn xuống sau
+đảo màu
+đầu ra nội dung nghe nhìn
+đầu ra và độ trễ
+đặt lại
+đặt lại cài đặt cử chỉ
+đặt lại mọi cài đặt độ trễ
+đặt lại mốc đo
+đặt lại sơ đồ bàn phím
+đặt lại tốc độ và cao độ lời nói
+đếm biểu tượng cảm xúc lặp lại
+đếm các ký hiệu lặp lại
+đến mục có thể chọn tiếp theo
+đến mục có thể chọn trước
+đề xuất có sẵn
+đều tiếng
+để sau
+định dạng thời gian
+đọc
+đọc báo
+đọc bảng
+đọc chữ cái theo phiên âm
+đọc các chữ cái cùng với ví dụ minh hoạ
+đọc các chữ cái đã xoá bằng giọng có âm vực cao hơn
+đọc các mục trước khi chúng được cuộn vào màn hình
+đọc các mục đang hiển thị sau mỗi lần cuộn
+đọc các nút trên thanh điều hướng
+đọc dấu câu và ký hiệu
+đọc gợi ý
+đọc khi chuông được đặt ở chế độ rung hoặc im lặng
+đọc ký tự bàn phím
+đọc liên tục
+đọc loại mục
+đọc lại mục đang chọn
+đọc lại văn bản đã nhận dạng
+đọc mã nhận dạng của các nút không có nhãn
+đọc mọi nội dung cập nhật tiến trình
+đọc ngày và giờ hiện tại
+đọc phím trên bàn phím vật lý
+đọc phím trên bàn phím ảo
+đọc số hàng và số cột
+đọc số hàng và số cột của các ô trong bảng
+đọc thay đổi âm lượng
+đọc thành
+đọc thông báo
+đọc thông tin về nhóm mục
+đọc tiêu đề cột
+đọc tiêu đề cửa sổ
+đọc to thời gian
+đọc tên thành phần
+đọc từ mục đang chọn
+đọc từ trên cùng
+đọc từng dòng một
+đọc từng ký tự một
+đọc từng mục một
+đọc từng từ một
+đọc từng đoạn một
+đọc âm lượng mới sau khi bạn nhấn phím âm lượng
+đọc địa chỉ liên kết
+đọc địa chỉ trang web
+đọc định dạng văn bản
+đồng hồ
+đồng ý
+đồng ý và tiếp tục
+đổi tên
+độ nhạy khi gõ mặt lưng
+độ sáng
+độ sáng thích ứng
+độ sáng đèn pin
+độ trễ của thao tác chạm và giữ khi nhập
+độ trễ nhấn giữ dài
+độ trễ nhấn giữ ngắn
+ẩn bớt
+ẩn hoặc hiện màn hình
+ẩn màn hình
+ẩn màn hình của bạn để người khác không thấy được
+ở lại phần hướng dẫn
+ứng dụng
+ứng dụng gần đây

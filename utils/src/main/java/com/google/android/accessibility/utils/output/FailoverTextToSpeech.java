@@ -611,7 +611,8 @@ public class FailoverTextToSpeech {
   private final Set<String> unfinishedUtterances = ConcurrentHashMap.newKeySet();
 
   /** What each low-latency utterance said, to say it again the usual way if it gives no audio. */
-  private record LowLatencyRequest(CharSequence text, Bundle bundle, long generation) {}
+  private record LowLatencyRequest(
+      CharSequence text, Bundle bundle, long generation, NavigationPcmCache.@Nullable Playback saved) {}
   private final AtomicLong speechGeneration = new AtomicLong();
   private final Map<String, LowLatencyRequest> lowLatencyRequests =
       new ConcurrentHashMap<>();
@@ -2608,6 +2609,7 @@ public class FailoverTextToSpeech {
       LatencyExperiments.setInputListener(cache::onInput, cache::advanceGeneration);
       cache.onForegroundSpeech(utteranceId);
     }
+    NavigationPcmCache.@Nullable Playback saved = null;
     @Nullable String cacheVoiceName = null;
     @Nullable Locale cacheLocale = null;
     if (pcmCacheEligible && cache != null) {
@@ -2628,6 +2630,9 @@ public class FailoverTextToSpeech {
       // An unnamed voice must not reuse another profile's prepared speech.
       float[] prepared = cacheVoiceName == null ? null : cache.find(
           text, ttsEngine, cacheLocale, bundle, player.getSampleRate(), chunkIndex, cacheVoiceName);
+      if (cacheVoiceName != null && cacheLocale != null && chunkIndex == 0 && requestedGain > 0f) {
+        saved = cache.playback(text, ttsEngine, cacheLocale, bundle, player.getSampleRate(), cacheVoiceName, prepared);
+      }
       Performance.getInstance().onNavigationPcmCacheResult(utteranceId, prepared != null);
       if (prepared != null) {
         if (queueMode != QUEUE_ADD) {
@@ -2646,7 +2651,7 @@ public class FailoverTextToSpeech {
         logSpeechOutput(requestedStream, requestedGain, requestedGain, true);
         BatteryUsageTracker.onTtsCacheHitReclassify();
         lowLatencyStreams.put(utteranceId, stream);
-        lowLatencyRequests.put(utteranceId, new LowLatencyRequest(text, bundle, generation));
+        lowLatencyRequests.put(utteranceId, new LowLatencyRequest(text, bundle, generation, saved));
         Performance.getInstance().onFeedbackAudioAvailable(utteranceId, SystemClock.uptimeMillis());
         Performance.getInstance().onFeedbackOutput(utteranceId, true);
         preparedAudioUtterances.add(utteranceId);
@@ -2712,7 +2717,7 @@ public class FailoverTextToSpeech {
     }
     logSpeechOutput(requestedStream, requestedGain, requestedGain, true);
     lowLatencyStreams.put(utteranceId, stream);
-    lowLatencyRequests.put(utteranceId, new LowLatencyRequest(text, bundle, generation));
+    lowLatencyRequests.put(utteranceId, new LowLatencyRequest(text, bundle, generation, saved));
     // A flush makes the engine drop queued pieces without a callback, so their finished streams
     // would stay. They are kept for a while, so that late callbacks are still ignored.
     if (lowLatencyStreams.size() > MAX_LOW_LATENCY_STREAMS) {
@@ -3096,6 +3101,8 @@ public class FailoverTextToSpeech {
         @Override
         public void onAudioSubmitted(String id, long uptimeMs) {
           recordPlaybackStart(id, uptimeMs, true);
+          LowLatencyRequest request = lowLatencyRequests.get(id);
+          if (request != null && request.saved() != null) request.saved().submitted();
         }
 
         @Override
@@ -3412,6 +3419,10 @@ public class FailoverTextToSpeech {
           LowLatencyAudio.@Nullable SpeechStream stream = lowLatencyStreams.get(utteranceId);
           if (stream != null) {
             stream.begin(sampleRateInHz, audioFormat, channelCount);
+            LowLatencyRequest request = lowLatencyRequests.get(utteranceId);
+            if (request != null && request.saved() != null) {
+              request.saved().begin(sampleRateInHz, audioFormat, channelCount);
+            }
           } else {
             utteranceProgressCallback.onBeginSynthesis(
                 reported, sampleRateInHz, audioFormat, channelCount);
@@ -3436,6 +3447,8 @@ public class FailoverTextToSpeech {
           LowLatencyAudio.@Nullable SpeechStream stream = lowLatencyStreams.get(utteranceId);
           if (stream != null) {
             stream.write(audio);
+            LowLatencyRequest request = lowLatencyRequests.get(utteranceId);
+            if (request != null && request.saved() != null) request.saved().append(audio);
             NavigationPcmCache cache = navigationPcmCache;
             if (cache != null && audio.length > 0) cache.onForegroundAudio(utteranceId);
           }
@@ -3466,6 +3479,8 @@ public class FailoverTextToSpeech {
           String reported = reportedId(utteranceId, /* finished= */ true);
           LowLatencyAudio.@Nullable SpeechStream stream = lowLatencyStreams.remove(utteranceId);
           if (stream != null) {
+            LowLatencyRequest request = lowLatencyRequests.get(utteranceId);
+            if (request != null && request.saved() != null) request.saved().finish();
             stream.end();
           } else {
             utteranceProgressCallback.onDone(reported);

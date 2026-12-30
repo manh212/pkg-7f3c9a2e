@@ -19,6 +19,8 @@ import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.utils.LatencyExperiments
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 import com.google.android.accessibility.utils.output.VoiceProfiles
+import com.google.android.accessibility.utils.output.SpeechArchive
+import vn.nghetruyen.app.audio.localtts.LocalTtsRuntimeBackend
 import com.google.android.accessibility.utils.output.FailoverTextToSpeech
 import com.google.android.accessibility.utils.output.InternalAiTts
 import com.google.android.accessibility.utils.output.LowLatencyAudio
@@ -182,6 +184,58 @@ object AiTtsEngine : InternalAiTts.Provider {
     }
   }
 
+  private class SavedLabel(private val archive: SpeechArchive, private val text: String) {
+    private var played = false
+    private var clip: ReaderAudioCache.Clip? = null
+
+    @Synchronized fun submitted() {
+      played = true
+      save()
+    }
+
+    @Synchronized fun ready(value: ReaderAudioCache.Clip) {
+      clip = value
+      save()
+    }
+
+    private fun save() {
+      if (!played) return
+      val audio = clip ?: return
+      clip = null
+      archive.played(text) {
+        SpeechArchive.Audio(
+          shortsToLittleEndianBytes(audio.pcm), AiTtsSynthesizer.SAMPLE_RATE, 1,
+          AudioFormat.ENCODING_PCM_16BIT, audio.leading, audio.trailing, audio.backend.name,
+        )
+      }
+    }
+  }
+
+  private fun archive(
+    app: Context, cache: ReaderAudioCache, session: ReaderAudioCache.Session, text: String,
+  ): SpeechArchive? {
+    if (!SpeechArchive.eligible(text)) return null
+    val key = session.voice
+    val disk = session.archive ?: synchronized(session) {
+      session.archive ?: SpeechArchive(
+        app, InternalAiTts.ENGINE_ID,
+        SpeechArchive.identity(key.profile, key.voice, key.model, key.revision),
+      ).also { session.archive = it }
+    }
+    if (cache.ready(session, text) == null) {
+      disk.restore(text, { cache.active(session) }) { label, audio ->
+        if (audio.rate == AiTtsSynthesizer.SAMPLE_RATE && audio.channels == 1 &&
+            audio.encoding == AudioFormat.ENCODING_PCM_16BIT && audio.pcm.size % 2 == 0) {
+          val pcm = ShortArray(audio.pcm.size / 2)
+          ByteBuffer.wrap(audio.pcm).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(pcm)
+          val backend = LocalTtsRuntimeBackend.valueOf(audio.backend)
+          cache.restore(session, label, ReaderAudioCache.Clip(pcm, audio.leading, audio.trailing, backend))
+        }
+      }
+    }
+    return disk
+  }
+
   private class UtterancePacket(
     val gen: Long,
     val utteranceId: String?,
@@ -190,6 +244,7 @@ object AiTtsEngine : InternalAiTts.Provider {
     val callback: InternalAiTts.UtteranceCallback,
     val queue: LinkedBlockingQueue<ShortArray>,
     val trace: AiVoiceTrace?,
+    val saved: SavedLabel?,
     val playbackEnded: AtomicBoolean = AtomicBoolean(false),
     val synthesisFailed: AtomicBoolean = AtomicBoolean(false),
   )
@@ -200,6 +255,7 @@ object AiTtsEngine : InternalAiTts.Provider {
   fun register(context: Context) {
     val app = context.applicationContext
     appContext = app
+    SpeechArchive.prepare(app)
     sharedSynth(app)
     (app as? android.app.Application)?.let { VoiceDownloadDialog().register(it) }
     AiVoiceModels.addTtsListener(prewarmListener)
@@ -243,6 +299,8 @@ object AiTtsEngine : InternalAiTts.Provider {
         val session = synth.cache.activateIfCurrent(
           ReaderAudioCache.Voice(profile, voice, model.id, model.revision), ::current,
         ) ?: return@execute
+        archive(app, synth.cache, session, text)
+        if (synth.cache.ready(session, text) != null) return@execute
         val usage = synth.useVoice(model, voice)
         val work = ReaderPrediction(session, text)
         prediction = work
@@ -722,13 +780,17 @@ object AiTtsEngine : InternalAiTts.Provider {
     val modelKey = model.id + "/" + model.revision
     val capacity = buffering.capacity(modelKey, clampedRate)
     val chunkQueue = LinkedBlockingQueue<ShortArray>(capacity)
-    val packet = UtterancePacket(myGen, utteranceId, usage, clampedVolume, callback, chunkQueue, trace)
+    val saved = session?.takeIf { clampedVolume > 0f }?.let {
+      archive(app, synth.cache, it, text)?.let { disk -> SavedLabel(disk, text) }
+    }
+    val packet = UtterancePacket(myGen, utteranceId, usage, clampedVolume, callback, chunkQueue, trace, saved)
 
     val queuedAt = SystemClock.uptimeMillis()
     trace?.mark("queued", "generation=$myGen usage=$usage rate=$clampedRate pitch=$clampedPitch volume=$clampedVolume customVoice=${TurboLocalTtsBridge.isCustomVoiceId(voiceId)}")
     val plan = session?.let { synth.cache.plan(it, text) }
     val ready = session?.let { synth.cache.ready(it, text) }
     if (ready != null) {
+      saved?.ready(ready)
       trace?.mark("cache_hit", "early=true samples=${ready.pcm.size}")
       playWorker.execute {
         if (generation.get() == myGen) {
@@ -770,6 +832,13 @@ object AiTtsEngine : InternalAiTts.Provider {
       try {
         if (!active()) return@dispatchSynthesis
         trace?.mark("prepare", "queueMs=${SystemClock.uptimeMillis() - queuedAt}")
+        val restored = session?.let { synth.cache.ready(it, text) }
+        if (restored != null) {
+          saved?.ready(restored)
+          val pcm = VoiceTempo(clampedRate, clampedPitch).process(restored.pcm, true)
+          if (pcm.isNotEmpty()) send(pcm)
+          return@dispatchSynthesis
+        }
         val pieces = plan ?: readerPieces(synth, session, text, model, trace)
         prefix?.run()
         val tempo = prefix?.get() ?: VoiceTempo(clampedRate, clampedPitch)
@@ -844,6 +913,7 @@ object AiTtsEngine : InternalAiTts.Provider {
             trace?.mark("chunk_skipped", "index=$i")
             continue
           }
+          if (pieces.size == 1) saved?.ready(clip)
           if (cached == null) buffering.observe(modelKey, SystemClock.elapsedRealtime() - started, clip.pcm.size)
           val sent = window?.sent ?: 0
           if (i == 0) {
@@ -952,6 +1022,7 @@ object AiTtsEngine : InternalAiTts.Provider {
           val streamId = packet.utteranceId ?: "ai-tts-$myGen"
           val listener = object : LowLatencyAudio.StreamListener {
             override fun onAudioSubmitted(id: String, uptimeMs: Long) {
+              packet.saved?.submitted()
               trace?.mark("audio_submitted", "route=mixer", uptimeMs)
             }
             override fun onStarted(id: String) { trace?.mark("mixer_started") }
@@ -1028,6 +1099,7 @@ object AiTtsEngine : InternalAiTts.Provider {
         }
         val firstOut = if (packet.volume == 1f) initialPcm else applyVolume(initialPcm, packet.volume)
         writeAll(track, firstOut, trace) { generation.get() == myGen }
+        if (generation.get() == myGen && firstOut.isNotEmpty()) packet.saved?.submitted()
         while (generation.get() == myGen) {
           val pcm = packet.queue.poll(25L, TimeUnit.MILLISECONDS) ?: continue
           if (pcm === END_MARKER) break

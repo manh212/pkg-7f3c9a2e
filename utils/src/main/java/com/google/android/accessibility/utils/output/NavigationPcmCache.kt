@@ -63,7 +63,7 @@ class NavigationPcmCache(context: Context) {
     var channels = 0
   }
 
-  private val appContext = context.applicationContext
+  private val appContext = context.applicationContext.also { SpeechArchive.prepare(it) }
   private val thread = HandlerThread("NavigationPcm").apply { start() }
   private val handler = Handler(thread.looper).apply {
     post {
@@ -72,6 +72,8 @@ class NavigationPcmCache(context: Context) {
     }
   }
   private val cache = PreparedPcmStore<Key>(MAX_CACHE_BYTES, MAX_CACHE_ENTRIES)
+  private val originals = java.util.Collections.synchronizedMap(java.util.WeakHashMap<FloatArray, SpeechArchive.Audio>())
+  private val archives = LinkedHashMap<String, SpeechArchive>(4, 0.75f, true)
   private val queue = ArrayDeque<Request>()
   private val epoch = AtomicLong()
   private val configuration = AtomicLong()
@@ -238,6 +240,7 @@ class NavigationPcmCache(context: Context) {
         Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.PREPARE_DROP_DEDUP)
         return@post
       }
+      if (SpeechArchive.eligible(key.text)) restore(key, archive(key))
       if (queue.size >= MAX_QUEUE_SIZE) {
         note(Work.QUEUE_FULL)
         return@post
@@ -395,6 +398,104 @@ class NavigationPcmCache(context: Context) {
     return true
   }
 
+  private fun archive(key: Key): SpeechArchive {
+    val voice = key.identity
+    val scope = SpeechArchive.identity(
+      voice.voice, voice.locale, key.pitch.toString(), key.rate.toString(),
+    )
+    val id = SpeechArchive.identity(voice.engine, scope, voice.configuration.toString(), voice.outputRate.toString())
+    return synchronized(archives) {
+      archives[id] ?: SpeechArchive(appContext, voice.engine, scope).also {
+        if (archives.size >= 4) archives.remove(archives.keys.first())
+        archives[id] = it
+      }
+    }
+  }
+
+  private fun restore(key: Key, disk: SpeechArchive) {
+    val voice = key.identity
+    fun valid() = !closed && configuration.get() == voice.configuration && identity == voice
+    disk.restore(key.text, ::valid) accept@{ label, audio ->
+      val target = key.copy(text = label)
+      if (!valid() || cache.contains(target) ||
+          !SpatialSoundPlayer.isSupportedFormat(audio.rate, audio.channels) ||
+          !AudioDecoder.isSupportedEncoding(audio.encoding)) return@accept
+      val decoded = AudioDecoder.FloatList()
+      AudioDecoder.toFloats(ByteBuffer.wrap(audio.pcm), audio.encoding, decoded)
+      val resampler = SincResampler(audio.rate, voice.outputRate, audio.channels)
+      val converted = resampler.process(decoded.toArray()) + resampler.flush()
+      val stereo = LowLatencyAudio.toStereo(converted, audio.channels)
+      synchronized(this) {
+        if (valid() && !cache.contains(target) && stereo.any { it != 0f }) {
+          cache.put(target, stereo, PreparedPcmStore.Origin.CAPTURED)
+        }
+      }
+    }
+  }
+
+  fun playback(
+    text: CharSequence, engine: String, locale: Locale, params: Bundle, outputRate: Int,
+    voice: String, prepared: FloatArray?,
+  ): Playback? {
+    if (closed || voice.isBlank() || !SpeechArchive.eligible(text.toString())) return null
+    val current = Identity(engine, voice, locale.toLanguageTag(), outputRate, configuration.get())
+    synchronized(this) { if (identity == null) identity = current }
+    val key = Key(current, text.toString(), params.getInt("pitch", 100), params.getInt("rate", 100))
+    val disk = archive(key)
+    if (prepared == null) restore(key, disk)
+    return Playback(disk, key.text, prepared != null, prepared?.let { originals[it] })
+  }
+
+  class Playback internal constructor(
+    private val disk: SpeechArchive, private val text: String,
+    private var complete: Boolean, private var source: SpeechArchive.Audio?,
+  ) {
+    private var bytes: ByteArrayOutputStream? = null
+    private var rate = 0
+    private var encoding = 0
+    private var channels = 0
+    private var submitted = false
+    private var sent = false
+
+    @Synchronized fun begin(hz: Int, format: Int, count: Int) {
+      if (complete || !SpatialSoundPlayer.isSupportedFormat(hz, count) ||
+          !AudioDecoder.isSupportedEncoding(format)) return
+      rate = hz
+      encoding = format
+      channels = count
+      bytes = ByteArrayOutputStream()
+    }
+
+    @Synchronized fun append(audio: ByteArray) {
+      val buffer = bytes ?: return
+      if (buffer.size() + audio.size <= 768000) buffer.write(audio) else bytes = null
+    }
+
+    @Synchronized fun finish() {
+      complete = true
+      dispatch()
+    }
+
+    @Synchronized fun submitted() {
+      submitted = true
+      dispatch()
+    }
+
+    private fun dispatch() {
+      if (!complete || !submitted || sent) return
+      sent = true
+      val buffer = bytes
+      bytes = null
+      val original = source
+      source = null
+      disk.played(text) {
+        original ?: buffer?.takeIf { it.size() > 0 }?.let {
+          SpeechArchive.Audio(it.toByteArray(), rate, channels, encoding)
+        }
+      }
+    }
+  }
+
   fun onForegroundSpeech(id: String?) {
     foregroundState.set(Foreground(id, SystemClock.uptimeMillis(), false))
   }
@@ -437,6 +538,7 @@ class NavigationPcmCache(context: Context) {
   }
 
   @Synchronized fun invalidate() {
+    originals.clear()
     configuration.incrementAndGet()
     identity = null
     cache.clear()
@@ -447,6 +549,7 @@ class NavigationPcmCache(context: Context) {
   @Synchronized fun shutdown() {
     if (closed) return
     closed = true
+    originals.clear()
     epoch.incrementAndGet()
     cache.clear()
     everQueuedKeys.clear()
@@ -477,7 +580,7 @@ class NavigationPcmCache(context: Context) {
   }
 
   fun summary(): String =
-    "Navigation PCM cache: hits=${hits.get()}, misses=${misses.get()}, " +
+    SpeechArchive.summary() + "\n" + "Navigation PCM cache: hits=${hits.get()}, misses=${misses.get()}, " +
       "prepared=${prepared.get()}, captured=${captured.get()}, cancelled=${cancelled.get()}, failures=${failures.get()}, bytes=${cache.byteCount()}\n" +
       "Navigation PCM work: " + Work.entries.joinToString { "${it.name}=${work.get(it.ordinal)}" }
 
@@ -714,7 +817,8 @@ class NavigationPcmCache(context: Context) {
         SpatialSoundPlayer.isSupportedFormat(request.rate, request.channels) &&
         AudioDecoder.isSupportedEncoding(request.encoding)) {
         val decoded = AudioDecoder.FloatList()
-        AudioDecoder.toFloats(ByteBuffer.wrap(request.bytes.toByteArray()), request.encoding, decoded)
+        val original = request.bytes.toByteArray()
+        AudioDecoder.toFloats(ByteBuffer.wrap(original), request.encoding, decoded)
         val samples = decoded.toArray()
         val duration = samples.size.toLong() * 1000 / request.channels / request.rate
         if (duration <= 6000 && samples.any { it != 0f }) {
@@ -725,6 +829,10 @@ class NavigationPcmCache(context: Context) {
           if (size <= MAX_CACHE_BYTES && request.epoch == epoch.get()) {
             if (request.key.identity.configuration == configuration.get() &&
               cache.put(request.key, stereo, request.origin)) {
+              if (SpeechArchive.eligible(request.key.text) && original.size <= 768000) {
+                if (originals.size >= 32) originals.clear()
+                originals[stereo] = SpeechArchive.Audio(original, request.rate, request.channels, request.encoding)
+              }
               if (request.origin == PreparedPcmStore.Origin.WEB) note(Work.STORED_WEB_PREDICTION)
               stored = true
               prepared.incrementAndGet()

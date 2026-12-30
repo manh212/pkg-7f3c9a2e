@@ -5,7 +5,9 @@ import vn.nghetruyen.app.audio.localtts.TurboLocalTtsBridge.SpeechPiece
 
 internal class ReaderAudioCache(private val maximumBytes: Int = 50 * 1024 * 1024) {
   data class Voice(val profile: String, val voice: String, val model: String, val revision: String)
-  class Session(val voice: Voice)
+  class Session(val voice: Voice) {
+    @Volatile var archive: com.google.android.accessibility.utils.output.SpeechArchive? = null
+  }
   data class Clip(
     val pcm: ShortArray,
     val leading: Int,
@@ -47,8 +49,15 @@ internal class ReaderAudioCache(private val maximumBytes: Int = 50 * 1024 * 1024
 
   @Synchronized
   fun ready(session: Session, source: String): Clip? {
+    if (!active(session)) return null
+    clips["\u0000$source"]?.let { return it }
     val piece = plan(session, source)?.singleOrNull() ?: return null
     return get(session, piece.text.trim())
+  }
+
+  @Synchronized
+  fun restore(session: Session, source: String, clip: Clip) {
+    if (active(session) && ready(session, source) == null) put(session, "\u0000$source", clip)
   }
 
   private fun cost(text: String, clip: Clip) = 192 + 2 * (text.length + clip.pcm.size)
