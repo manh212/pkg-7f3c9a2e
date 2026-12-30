@@ -573,20 +573,6 @@ inline void pack_pair_k8(const int8_t* r0, const int8_t* r1, int in_dim, int8_t*
     }
 }
 
-void prepack_i8mm_matrix(const int8_t* w, int out_dim, int in_dim, int8_t*& dst) {
-    if ((out_dim & 1) != 0 || (in_dim & 7) != 0) return;
-    const size_t total = static_cast<size_t>(out_dim) * static_cast<size_t>(in_dim);
-    dst = static_cast<int8_t*>(alloc64(total));
-    if (!dst) return;
-    const int r_pairs = out_dim / 2;
-    const size_t tile_stride = static_cast<size_t>(in_dim) * 2;
-    for (int rp = 0; rp < r_pairs; ++rp) {
-        const int8_t* r0 = w + static_cast<size_t>(rp * 2) * static_cast<size_t>(in_dim);
-        const int8_t* r1 = r0 + in_dim;
-        pack_pair_k8(r0, r1, in_dim, dst + static_cast<size_t>(rp) * tile_stride);
-    }
-}
-
 bool transpose_i8_into(
     const ParsedTensor& w_t,
     const ParsedTensor& s_t,
@@ -598,6 +584,7 @@ bool transpose_i8_into(
     int32_t* dst_sums
 ) {
     if (w_t.dtype != 3 || s_t.dtype != 1) return false;
+    if ((out_dim & 3) != 0 || (in_dim & 15) != 0) return false;
     const size_t w_bytes = static_cast<size_t>(in_dim) * static_cast<size_t>(out_dim);
     const uint8_t* raw = resolve_tensor_bytes(w_t, ext_buf, w_bytes);
     if (!raw) return false;
@@ -613,15 +600,30 @@ bool transpose_i8_into(
     }
 
     const auto* src = reinterpret_cast<const int8_t*>(raw);
-    for (int r = 0; r < out_dim; ++r) {
-        int8_t* row = dst_w + static_cast<size_t>(r) * static_cast<size_t>(in_dim);
-        int32_t rsum = 0;
-        for (int c = 0; c < in_dim; ++c) {
-            int8_t v = src[static_cast<size_t>(c) * static_cast<size_t>(out_dim) + static_cast<size_t>(r)];
-            row[c] = v;
-            rsum += static_cast<int32_t>(v);
+    for (int r = 0; r < out_dim; r += 4) {
+        int8_t* p = dst_w + static_cast<size_t>(r) * static_cast<size_t>(in_dim);
+        int32_t rs0 = 0, rs1 = 0, rs2 = 0, rs3 = 0;
+        for (int j = 0; j < in_dim; j += 16, p += 64) {
+            for (int k = 0; k < 16; ++k) {
+                const size_t base = static_cast<size_t>(j + k) * static_cast<size_t>(out_dim) + static_cast<size_t>(r);
+                const int8_t v0 = src[base + 0];
+                const int8_t v1 = src[base + 1];
+                const int8_t v2 = src[base + 2];
+                const int8_t v3 = src[base + 3];
+                p[0 + k] = v0;
+                p[16 + k] = v1;
+                p[32 + k] = v2;
+                p[48 + k] = v3;
+                rs0 += static_cast<int32_t>(v0);
+                rs1 += static_cast<int32_t>(v1);
+                rs2 += static_cast<int32_t>(v2);
+                rs3 += static_cast<int32_t>(v3);
+            }
         }
-        dst_sums[r] = rsum;
+        dst_sums[r + 0] = rs0;
+        dst_sums[r + 1] = rs1;
+        dst_sums[r + 2] = rs2;
+        dst_sums[r + 3] = rs3;
     }
     return true;
 }
@@ -818,8 +820,20 @@ QuantAct quantize_vec_asym_i8(const float* x, int n, int8_t* qx) {
     float max_v = 0.0f;
     int j = 0;
 #ifdef VIENEU_BB_NEON
-    float32x4_t vmin = vdupq_n_f32(0.0f);
-    float32x4_t vmax = vdupq_n_f32(0.0f);
+    float32x4_t vmin0 = vdupq_n_f32(0.0f);
+    float32x4_t vmin1 = vdupq_n_f32(0.0f);
+    float32x4_t vmax0 = vdupq_n_f32(0.0f);
+    float32x4_t vmax1 = vdupq_n_f32(0.0f);
+    for (; j + 8 <= n; j += 8) {
+        float32x4_t v0 = vld1q_f32(x + j);
+        float32x4_t v1 = vld1q_f32(x + j + 4);
+        vmin0 = vminq_f32(vmin0, v0);
+        vmin1 = vminq_f32(vmin1, v1);
+        vmax0 = vmaxq_f32(vmax0, v0);
+        vmax1 = vmaxq_f32(vmax1, v1);
+    }
+    float32x4_t vmin = vminq_f32(vmin0, vmin1);
+    float32x4_t vmax = vmaxq_f32(vmax0, vmax1);
     for (; j + 4 <= n; j += 4) {
         float32x4_t v = vld1q_f32(x + j);
         vmin = vminq_f32(vmin, v);
@@ -946,39 +960,46 @@ void gemv_i8_sdot(
     QuantAct qa,
     float* out
 ) {
-    const size_t stride = static_cast<size_t>(in_dim);
+    const size_t grp_stride = static_cast<size_t>(4) * static_cast<size_t>(in_dim);
     int r = 0;
     for (; r + 8 <= out_dim; r += 8) {
-        const int8_t* w0 = w + static_cast<size_t>(r + 0) * stride;
-        const int8_t* w1 = w + static_cast<size_t>(r + 1) * stride;
-        const int8_t* w2 = w + static_cast<size_t>(r + 2) * stride;
-        const int8_t* w3 = w + static_cast<size_t>(r + 3) * stride;
-        const int8_t* w4 = w + static_cast<size_t>(r + 4) * stride;
-        const int8_t* w5 = w + static_cast<size_t>(r + 5) * stride;
-        const int8_t* w6 = w + static_cast<size_t>(r + 6) * stride;
-        const int8_t* w7 = w + static_cast<size_t>(r + 7) * stride;
+        const int8_t* p0 = w + static_cast<size_t>(r) * static_cast<size_t>(in_dim);
+        const int8_t* p1 = p0 + grp_stride;
         int32x4_t a0 = vdupq_n_s32(0), a1 = vdupq_n_s32(0), a2 = vdupq_n_s32(0), a3 = vdupq_n_s32(0);
         int32x4_t a4 = vdupq_n_s32(0), a5 = vdupq_n_s32(0), a6 = vdupq_n_s32(0), a7 = vdupq_n_s32(0);
-        for (int j = 0; j + 16 <= in_dim; j += 16) {
-            if (j + 128 < in_dim) {
-                __builtin_prefetch(w0 + j + 128, 0, 0);
-                __builtin_prefetch(w1 + j + 128, 0, 0);
-                __builtin_prefetch(w2 + j + 128, 0, 0);
-                __builtin_prefetch(w3 + j + 128, 0, 0);
-                __builtin_prefetch(w4 + j + 128, 0, 0);
-                __builtin_prefetch(w5 + j + 128, 0, 0);
-                __builtin_prefetch(w6 + j + 128, 0, 0);
-                __builtin_prefetch(w7 + j + 128, 0, 0);
-            }
+        int j = 0;
+        for (; j + 32 <= in_dim; j += 32, p0 += 128, p1 += 128) {
+            __builtin_prefetch(p0 + 512, 0, 0);
+            __builtin_prefetch(p1 + 512, 0, 0);
+            int8x16_t vx0 = vld1q_s8(qx + j);
+            int8x16_t vx1 = vld1q_s8(qx + j + 16);
+            a0 = vdotq_s32(a0, vld1q_s8(p0 + 0), vx0);
+            a1 = vdotq_s32(a1, vld1q_s8(p0 + 16), vx0);
+            a2 = vdotq_s32(a2, vld1q_s8(p0 + 32), vx0);
+            a3 = vdotq_s32(a3, vld1q_s8(p0 + 48), vx0);
+            a4 = vdotq_s32(a4, vld1q_s8(p1 + 0), vx0);
+            a5 = vdotq_s32(a5, vld1q_s8(p1 + 16), vx0);
+            a6 = vdotq_s32(a6, vld1q_s8(p1 + 32), vx0);
+            a7 = vdotq_s32(a7, vld1q_s8(p1 + 48), vx0);
+            a0 = vdotq_s32(a0, vld1q_s8(p0 + 64), vx1);
+            a1 = vdotq_s32(a1, vld1q_s8(p0 + 80), vx1);
+            a2 = vdotq_s32(a2, vld1q_s8(p0 + 96), vx1);
+            a3 = vdotq_s32(a3, vld1q_s8(p0 + 112), vx1);
+            a4 = vdotq_s32(a4, vld1q_s8(p1 + 64), vx1);
+            a5 = vdotq_s32(a5, vld1q_s8(p1 + 80), vx1);
+            a6 = vdotq_s32(a6, vld1q_s8(p1 + 96), vx1);
+            a7 = vdotq_s32(a7, vld1q_s8(p1 + 112), vx1);
+        }
+        for (; j < in_dim; j += 16, p0 += 64, p1 += 64) {
             int8x16_t vx = vld1q_s8(qx + j);
-            a0 = vdotq_s32(a0, vld1q_s8(w0 + j), vx);
-            a1 = vdotq_s32(a1, vld1q_s8(w1 + j), vx);
-            a2 = vdotq_s32(a2, vld1q_s8(w2 + j), vx);
-            a3 = vdotq_s32(a3, vld1q_s8(w3 + j), vx);
-            a4 = vdotq_s32(a4, vld1q_s8(w4 + j), vx);
-            a5 = vdotq_s32(a5, vld1q_s8(w5 + j), vx);
-            a6 = vdotq_s32(a6, vld1q_s8(w6 + j), vx);
-            a7 = vdotq_s32(a7, vld1q_s8(w7 + j), vx);
+            a0 = vdotq_s32(a0, vld1q_s8(p0 + 0), vx);
+            a1 = vdotq_s32(a1, vld1q_s8(p0 + 16), vx);
+            a2 = vdotq_s32(a2, vld1q_s8(p0 + 32), vx);
+            a3 = vdotq_s32(a3, vld1q_s8(p0 + 48), vx);
+            a4 = vdotq_s32(a4, vld1q_s8(p1 + 0), vx);
+            a5 = vdotq_s32(a5, vld1q_s8(p1 + 16), vx);
+            a6 = vdotq_s32(a6, vld1q_s8(p1 + 32), vx);
+            a7 = vdotq_s32(a7, vld1q_s8(p1 + 48), vx);
         }
         int32x4_t sums0 = vpaddq_s32(vpaddq_s32(a0, a1), vpaddq_s32(a2, a3));
         int32x4_t sums1 = vpaddq_s32(vpaddq_s32(a4, a5), vpaddq_s32(a6, a7));
@@ -988,41 +1009,19 @@ void gemv_i8_sdot(
         vst1q_f32(out + r + 4, vmulq_f32(fsum1, vmulq_n_f32(vld1q_f32(scales + r + 4), qa.scale)));
     }
     for (; r + 4 <= out_dim; r += 4) {
-        const int8_t* w0 = w + static_cast<size_t>(r + 0) * stride;
-        const int8_t* w1 = w + static_cast<size_t>(r + 1) * stride;
-        const int8_t* w2 = w + static_cast<size_t>(r + 2) * stride;
-        const int8_t* w3 = w + static_cast<size_t>(r + 3) * stride;
-        int32x4_t a0 = vdupq_n_s32(0);
-        int32x4_t a1 = vdupq_n_s32(0);
-        int32x4_t a2 = vdupq_n_s32(0);
-        int32x4_t a3 = vdupq_n_s32(0);
-        int j = 0;
-        for (; j + 16 <= in_dim; j += 16) {
-            __builtin_prefetch(w0 + j + 128, 0, 0);
-            __builtin_prefetch(w1 + j + 128, 0, 0);
-            __builtin_prefetch(w2 + j + 128, 0, 0);
-            __builtin_prefetch(w3 + j + 128, 0, 0);
+        const int8_t* p = w + static_cast<size_t>(r) * static_cast<size_t>(in_dim);
+        int32x4_t a0 = vdupq_n_s32(0), a1 = vdupq_n_s32(0), a2 = vdupq_n_s32(0), a3 = vdupq_n_s32(0);
+        for (int j = 0; j < in_dim; j += 16, p += 64) {
+            __builtin_prefetch(p + 256, 0, 0);
             int8x16_t vx = vld1q_s8(qx + j);
-            a0 = vdotq_s32(a0, vld1q_s8(w0 + j), vx);
-            a1 = vdotq_s32(a1, vld1q_s8(w1 + j), vx);
-            a2 = vdotq_s32(a2, vld1q_s8(w2 + j), vx);
-            a3 = vdotq_s32(a3, vld1q_s8(w3 + j), vx);
+            a0 = vdotq_s32(a0, vld1q_s8(p + 0), vx);
+            a1 = vdotq_s32(a1, vld1q_s8(p + 16), vx);
+            a2 = vdotq_s32(a2, vld1q_s8(p + 32), vx);
+            a3 = vdotq_s32(a3, vld1q_s8(p + 48), vx);
         }
-        int32x4_t p01 = vpaddq_s32(a0, a1);
-        int32x4_t p23 = vpaddq_s32(a2, a3);
-        int32x4_t sums = vpaddq_s32(p01, p23);
-        int32x4_t rsums = vld1q_s32(row_sums + r);
-        float32x4_t fsum = vcvtq_f32_s32(vmlsq_n_s32(sums, rsums, qa.zp_shifted));
-        float32x4_t sc = vmulq_n_f32(vld1q_f32(scales + r), qa.scale);
-        vst1q_f32(out + r, vmulq_f32(fsum, sc));
-    }
-    for (; r < out_dim; ++r) {
-        const int8_t* wr = w + static_cast<size_t>(r) * stride;
-        int32x4_t acc = vdupq_n_s32(0);
-        for (int j = 0; j + 16 <= in_dim; j += 16) {
-            acc = vdotq_s32(acc, vld1q_s8(wr + j), vld1q_s8(qx + j));
-        }
-        out[r] = static_cast<float>(vaddvq_s32(acc) - qa.zp_shifted * row_sums[r]) * (scales[r] * qa.scale);
+        int32x4_t sums = vpaddq_s32(vpaddq_s32(a0, a1), vpaddq_s32(a2, a3));
+        float32x4_t fsum = vcvtq_f32_s32(vmlsq_n_s32(sums, vld1q_s32(row_sums + r), qa.zp_shifted));
+        vst1q_f32(out + r, vmulq_f32(fsum, vmulq_n_f32(vld1q_f32(scales + r), qa.scale)));
     }
 }
 
@@ -1146,14 +1145,12 @@ void gemm_ws_sdot(
     float* out_base
 ) {
     const size_t stride = static_cast<size_t>(in_dim);
-    int r = r0;
-    for (; r + 4 <= r1; r += 4) {
-        const int8_t* w0 = w + static_cast<size_t>(r + 0) * stride;
-        const int8_t* w1 = w + static_cast<size_t>(r + 1) * stride;
-        const int8_t* w2 = w + static_cast<size_t>(r + 2) * stride;
-        const int8_t* w3 = w + static_cast<size_t>(r + 3) * stride;
+    for (int r = r0; r + 4 <= r1; r += 4) {
+        const int8_t* w_grp = w + static_cast<size_t>(r) * stride;
         const float s0 = scales[r + 0], s1 = scales[r + 1], s2 = scales[r + 2], s3 = scales[r + 3];
         const int32_t rs0 = row_sums[r + 0], rs1 = row_sums[r + 1], rs2 = row_sums[r + 2], rs3 = row_sums[r + 3];
+        const int32x4_t vrs = {rs0, rs1, rs2, rs3};
+        const float32x4_t vs = {s0, s1, s2, s3};
         int b = 0;
         for (; b + 4 <= batch; b += 4) {
             const int8_t* x0 = qx_base + static_cast<size_t>(b + 0) * stride;
@@ -1164,11 +1161,12 @@ void gemm_ws_sdot(
             int32x4_t c10 = vdupq_n_s32(0), c11 = vdupq_n_s32(0), c12 = vdupq_n_s32(0), c13 = vdupq_n_s32(0);
             int32x4_t c20 = vdupq_n_s32(0), c21 = vdupq_n_s32(0), c22 = vdupq_n_s32(0), c23 = vdupq_n_s32(0);
             int32x4_t c30 = vdupq_n_s32(0), c31 = vdupq_n_s32(0), c32 = vdupq_n_s32(0), c33 = vdupq_n_s32(0);
-            for (int j = 0; j + 16 <= in_dim; j += 16) {
-                int8x16_t vw0 = vld1q_s8(w0 + j);
-                int8x16_t vw1 = vld1q_s8(w1 + j);
-                int8x16_t vw2 = vld1q_s8(w2 + j);
-                int8x16_t vw3 = vld1q_s8(w3 + j);
+            const int8_t* p = w_grp;
+            for (int j = 0; j < in_dim; j += 16, p += 64) {
+                int8x16_t vw0 = vld1q_s8(p + 0);
+                int8x16_t vw1 = vld1q_s8(p + 16);
+                int8x16_t vw2 = vld1q_s8(p + 32);
+                int8x16_t vw3 = vld1q_s8(p + 48);
                 int8x16_t vx0 = vld1q_s8(x0 + j);
                 c00 = vdotq_s32(c00, vw0, vx0); c10 = vdotq_s32(c10, vw1, vx0);
                 c20 = vdotq_s32(c20, vw2, vx0); c30 = vdotq_s32(c30, vw3, vx0);
@@ -1182,8 +1180,6 @@ void gemm_ws_sdot(
                 c03 = vdotq_s32(c03, vw0, vx3); c13 = vdotq_s32(c13, vw1, vx3);
                 c23 = vdotq_s32(c23, vw2, vx3); c33 = vdotq_s32(c33, vw3, vx3);
             }
-            const int32x4_t vrs = {rs0, rs1, rs2, rs3};
-            const float32x4_t vs = {s0, s1, s2, s3};
             auto store_col = [&](int bi, int32x4_t a0, int32x4_t a1, int32x4_t a2, int32x4_t a3) {
                 int32x4_t sums = vpaddq_s32(vpaddq_s32(a0, a1), vpaddq_s32(a2, a3));
                 float32x4_t f = vcvtq_f32_s32(vmlsq_n_s32(sums, vrs, qas[bi].zp_shifted));
@@ -1197,39 +1193,24 @@ void gemm_ws_sdot(
         for (; b < batch; ++b) {
             const int8_t* x0 = qx_base + static_cast<size_t>(b) * stride;
             int32x4_t c0 = vdupq_n_s32(0), c1 = vdupq_n_s32(0), c2 = vdupq_n_s32(0), c3 = vdupq_n_s32(0);
-            for (int j = 0; j + 16 <= in_dim; j += 16) {
+            const int8_t* p = w_grp;
+            for (int j = 0; j < in_dim; j += 16, p += 64) {
                 int8x16_t vx0 = vld1q_s8(x0 + j);
-                c0 = vdotq_s32(c0, vld1q_s8(w0 + j), vx0);
-                c1 = vdotq_s32(c1, vld1q_s8(w1 + j), vx0);
-                c2 = vdotq_s32(c2, vld1q_s8(w2 + j), vx0);
-                c3 = vdotq_s32(c3, vld1q_s8(w3 + j), vx0);
+                c0 = vdotq_s32(c0, vld1q_s8(p + 0), vx0);
+                c1 = vdotq_s32(c1, vld1q_s8(p + 16), vx0);
+                c2 = vdotq_s32(c2, vld1q_s8(p + 32), vx0);
+                c3 = vdotq_s32(c3, vld1q_s8(p + 48), vx0);
             }
             int32x4_t sums = vpaddq_s32(vpaddq_s32(c0, c1), vpaddq_s32(c2, c3));
-            const int32x4_t vrs = {rs0, rs1, rs2, rs3};
-            const float32x4_t vs = {s0, s1, s2, s3};
             float32x4_t f = vcvtq_f32_s32(vmlsq_n_s32(sums, vrs, qas[b].zp_shifted));
             vst1q_f32(out_base + static_cast<size_t>(b) * out_dim + r, vmulq_f32(f, vmulq_n_f32(vs, qas[b].scale)));
-        }
-    }
-    for (; r < r1; ++r) {
-        const int8_t* wr = w + static_cast<size_t>(r) * stride;
-        const float sr = scales[r];
-        const int32_t rs = row_sums[r];
-        for (int b = 0; b < batch; ++b) {
-            const int8_t* x0 = qx_base + static_cast<size_t>(b) * stride;
-            int32x4_t c0 = vdupq_n_s32(0);
-            for (int j = 0; j + 16 <= in_dim; j += 16) {
-                c0 = vdotq_s32(c0, vld1q_s8(wr + j), vld1q_s8(x0 + j));
-            }
-            out_base[static_cast<size_t>(b) * out_dim + r] =
-                static_cast<float>(vaddvq_s32(c0) - qas[b].zp_shifted * rs) * (sr * qas[b].scale);
         }
     }
 }
 
 __attribute__((target("i8mm")))
 void gemm_prepacked_i8mm(
-    const int8_t* w_i8mm,
+    const int8_t* w_pack4,
     const float* scales,
     const int32_t* row_sums,
     int r0,
@@ -1246,10 +1227,8 @@ void gemm_prepacked_i8mm(
     const int b_pairs = batch / 2;
     const bool has_tail_b = (batch & 1) != 0;
 
-    int r = r0;
-    for (; r + 4 <= r1; r += 4) {
-        const int8_t* wp0 = w_i8mm + static_cast<size_t>(r / 2 + 0) * tile_stride;
-        const int8_t* wp1 = w_i8mm + static_cast<size_t>(r / 2 + 1) * tile_stride;
+    for (int r = r0; r + 4 <= r1; r += 4) {
+        const int8_t* wp_base = w_pack4 + static_cast<size_t>(r) * static_cast<size_t>(in_dim);
         const float s0 = scales[r + 0], s1 = scales[r + 1], s2 = scales[r + 2], s3 = scales[r + 3];
         const int32_t rs0 = row_sums[r + 0], rs1 = row_sums[r + 1], rs2 = row_sums[r + 2], rs3 = row_sums[r + 3];
 
@@ -1259,15 +1238,28 @@ void gemm_prepacked_i8mm(
             const int8_t* xp1 = x_pack + static_cast<size_t>(bp + 1) * tile_stride;
             int32x4_t c00 = vdupq_n_s32(0), c01 = vdupq_n_s32(0);
             int32x4_t c10 = vdupq_n_s32(0), c11 = vdupq_n_s32(0);
-            for (int kt = 0; kt < k_tiles; ++kt) {
-                int8x16_t va0 = vld1q_s8(wp0 + kt * 16);
-                int8x16_t va1 = vld1q_s8(wp1 + kt * 16);
-                int8x16_t vb0 = vld1q_s8(xp0 + kt * 16);
-                int8x16_t vb1 = vld1q_s8(xp1 + kt * 16);
-                c00 = vmmlaq_s32(c00, va0, vb0);
-                c01 = vmmlaq_s32(c01, va0, vb1);
-                c10 = vmmlaq_s32(c10, va1, vb0);
-                c11 = vmmlaq_s32(c11, va1, vb1);
+            const int8_t* p = wp_base;
+            for (int kt = 0; kt < k_tiles; kt += 2, p += 64) {
+                int64x2_t w0 = vreinterpretq_s64_s8(vld1q_s8(p + 0));
+                int64x2_t w1 = vreinterpretq_s64_s8(vld1q_s8(p + 16));
+                int64x2_t w2 = vreinterpretq_s64_s8(vld1q_s8(p + 32));
+                int64x2_t w3 = vreinterpretq_s64_s8(vld1q_s8(p + 48));
+                int8x16_t va0_lo = vreinterpretq_s8_s64(vtrn1q_s64(w0, w1));
+                int8x16_t va0_hi = vreinterpretq_s8_s64(vtrn2q_s64(w0, w1));
+                int8x16_t va1_lo = vreinterpretq_s8_s64(vtrn1q_s64(w2, w3));
+                int8x16_t va1_hi = vreinterpretq_s8_s64(vtrn2q_s64(w2, w3));
+                int8x16_t vb0_lo = vld1q_s8(xp0 + kt * 16);
+                int8x16_t vb1_lo = vld1q_s8(xp1 + kt * 16);
+                c00 = vmmlaq_s32(c00, va0_lo, vb0_lo);
+                c01 = vmmlaq_s32(c01, va0_lo, vb1_lo);
+                c10 = vmmlaq_s32(c10, va1_lo, vb0_lo);
+                c11 = vmmlaq_s32(c11, va1_lo, vb1_lo);
+                int8x16_t vb0_hi = vld1q_s8(xp0 + (kt + 1) * 16);
+                int8x16_t vb1_hi = vld1q_s8(xp1 + (kt + 1) * 16);
+                c00 = vmmlaq_s32(c00, va0_hi, vb0_hi);
+                c01 = vmmlaq_s32(c01, va0_hi, vb1_hi);
+                c10 = vmmlaq_s32(c10, va1_hi, vb0_hi);
+                c11 = vmmlaq_s32(c11, va1_hi, vb1_hi);
             }
             const int b0 = bp * 2, b1 = b0 + 1, b2 = b0 + 2, b3 = b0 + 3;
             float* o0 = out_base + static_cast<size_t>(b0) * out_dim + r;
@@ -1295,10 +1287,18 @@ void gemm_prepacked_i8mm(
         for (; bp < b_pairs; ++bp) {
             const int8_t* xp0 = x_pack + static_cast<size_t>(bp) * tile_stride;
             int32x4_t c00 = vdupq_n_s32(0), c10 = vdupq_n_s32(0);
-            for (int kt = 0; kt < k_tiles; ++kt) {
-                int8x16_t vb0 = vld1q_s8(xp0 + kt * 16);
-                c00 = vmmlaq_s32(c00, vld1q_s8(wp0 + kt * 16), vb0);
-                c10 = vmmlaq_s32(c10, vld1q_s8(wp1 + kt * 16), vb0);
+            const int8_t* p = wp_base;
+            for (int kt = 0; kt < k_tiles; kt += 2, p += 64) {
+                int64x2_t w0 = vreinterpretq_s64_s8(vld1q_s8(p + 0));
+                int64x2_t w1 = vreinterpretq_s64_s8(vld1q_s8(p + 16));
+                int64x2_t w2 = vreinterpretq_s64_s8(vld1q_s8(p + 32));
+                int64x2_t w3 = vreinterpretq_s64_s8(vld1q_s8(p + 48));
+                int8x16_t vb0_lo = vld1q_s8(xp0 + kt * 16);
+                int8x16_t vb0_hi = vld1q_s8(xp0 + (kt + 1) * 16);
+                c00 = vmmlaq_s32(c00, vreinterpretq_s8_s64(vtrn1q_s64(w0, w1)), vb0_lo);
+                c10 = vmmlaq_s32(c10, vreinterpretq_s8_s64(vtrn1q_s64(w2, w3)), vb0_lo);
+                c00 = vmmlaq_s32(c00, vreinterpretq_s8_s64(vtrn2q_s64(w0, w1)), vb0_hi);
+                c10 = vmmlaq_s32(c10, vreinterpretq_s8_s64(vtrn2q_s64(w2, w3)), vb0_hi);
             }
             const int b0 = bp * 2, b1 = b0 + 1;
             float* o0 = out_base + static_cast<size_t>(b0) * out_dim + r;
@@ -1316,43 +1316,24 @@ void gemm_prepacked_i8mm(
             const int b0 = b_pairs * 2;
             const int8_t* xp_last = x_pack + static_cast<size_t>(b_pairs) * tile_stride;
             int32x4_t c00 = vdupq_n_s32(0), c10 = vdupq_n_s32(0);
-            for (int kt = 0; kt < k_tiles; ++kt) {
-                int8x16_t vb0 = vld1q_s8(xp_last + kt * 16);
-                c00 = vmmlaq_s32(c00, vld1q_s8(wp0 + kt * 16), vb0);
-                c10 = vmmlaq_s32(c10, vld1q_s8(wp1 + kt * 16), vb0);
+            const int8_t* p = wp_base;
+            for (int kt = 0; kt < k_tiles; kt += 2, p += 64) {
+                int64x2_t w0 = vreinterpretq_s64_s8(vld1q_s8(p + 0));
+                int64x2_t w1 = vreinterpretq_s64_s8(vld1q_s8(p + 16));
+                int64x2_t w2 = vreinterpretq_s64_s8(vld1q_s8(p + 32));
+                int64x2_t w3 = vreinterpretq_s64_s8(vld1q_s8(p + 48));
+                int8x16_t vb0_lo = vld1q_s8(xp_last + kt * 16);
+                int8x16_t vb0_hi = vld1q_s8(xp_last + (kt + 1) * 16);
+                c00 = vmmlaq_s32(c00, vreinterpretq_s8_s64(vtrn1q_s64(w0, w1)), vb0_lo);
+                c10 = vmmlaq_s32(c10, vreinterpretq_s8_s64(vtrn1q_s64(w2, w3)), vb0_lo);
+                c00 = vmmlaq_s32(c00, vreinterpretq_s8_s64(vtrn2q_s64(w0, w1)), vb0_hi);
+                c10 = vmmlaq_s32(c10, vreinterpretq_s8_s64(vtrn2q_s64(w2, w3)), vb0_hi);
             }
             float* o0 = out_base + static_cast<size_t>(b0) * out_dim + r;
             o0[0] = static_cast<float>(vgetq_lane_s32(c00, 0) - qas[b0].zp_shifted * rs0) * (s0 * qas[b0].scale);
             o0[1] = static_cast<float>(vgetq_lane_s32(c00, 2) - qas[b0].zp_shifted * rs1) * (s1 * qas[b0].scale);
             o0[2] = static_cast<float>(vgetq_lane_s32(c10, 0) - qas[b0].zp_shifted * rs2) * (s2 * qas[b0].scale);
             o0[3] = static_cast<float>(vgetq_lane_s32(c10, 2) - qas[b0].zp_shifted * rs3) * (s3 * qas[b0].scale);
-        }
-    }
-    for (; r + 2 <= r1; r += 2) {
-        const int8_t* wp0 = w_i8mm + static_cast<size_t>(r / 2) * tile_stride;
-        const float s0 = scales[r + 0], s1 = scales[r + 1];
-        const int32_t rs0 = row_sums[r + 0], rs1 = row_sums[r + 1];
-        for (int bp = 0; bp < b_pairs; ++bp) {
-            const int8_t* xp0 = x_pack + static_cast<size_t>(bp) * tile_stride;
-            int32x4_t c00 = vdupq_n_s32(0);
-            for (int kt = 0; kt < k_tiles; ++kt) {
-                c00 = vmmlaq_s32(c00, vld1q_s8(wp0 + kt * 16), vld1q_s8(xp0 + kt * 16));
-            }
-            const int b0 = bp * 2, b1 = b0 + 1;
-            out_base[static_cast<size_t>(b0) * out_dim + r + 0] = static_cast<float>(vgetq_lane_s32(c00, 0) - qas[b0].zp_shifted * rs0) * (s0 * qas[b0].scale);
-            out_base[static_cast<size_t>(b1) * out_dim + r + 0] = static_cast<float>(vgetq_lane_s32(c00, 1) - qas[b1].zp_shifted * rs0) * (s0 * qas[b1].scale);
-            out_base[static_cast<size_t>(b0) * out_dim + r + 1] = static_cast<float>(vgetq_lane_s32(c00, 2) - qas[b0].zp_shifted * rs1) * (s1 * qas[b0].scale);
-            out_base[static_cast<size_t>(b1) * out_dim + r + 1] = static_cast<float>(vgetq_lane_s32(c00, 3) - qas[b1].zp_shifted * rs1) * (s1 * qas[b1].scale);
-        }
-        if (has_tail_b) {
-            const int b0 = b_pairs * 2;
-            const int8_t* xp_last = x_pack + static_cast<size_t>(b_pairs) * tile_stride;
-            int32x4_t c00 = vdupq_n_s32(0);
-            for (int kt = 0; kt < k_tiles; ++kt) {
-                c00 = vmmlaq_s32(c00, vld1q_s8(wp0 + kt * 16), vld1q_s8(xp_last + kt * 16));
-            }
-            out_base[static_cast<size_t>(b0) * out_dim + r + 0] = static_cast<float>(vgetq_lane_s32(c00, 0) - qas[b0].zp_shifted * rs0) * (s0 * qas[b0].scale);
-            out_base[static_cast<size_t>(b0) * out_dim + r + 1] = static_cast<float>(vgetq_lane_s32(c00, 2) - qas[b0].zp_shifted * rs1) * (s1 * qas[b0].scale);
         }
     }
 }
@@ -1676,29 +1657,44 @@ void gemv_i8_fallback(
     QuantAct qa,
     float* out
 ) {
-    const size_t stride = static_cast<size_t>(in_dim);
-    for (int r = 0; r < out_dim; ++r) {
-        const int8_t* wr = w + static_cast<size_t>(r) * stride;
-        int32_t sum = 0;
-        int j = 0;
+    for (int r = 0; r + 4 <= out_dim; r += 4) {
+        const int8_t* p = w + static_cast<size_t>(r) * static_cast<size_t>(in_dim);
+        int32_t sums[4] = {0, 0, 0, 0};
 #ifdef VIENEU_BB_NEON
-        int32x4_t acc = vdupq_n_s32(0);
-        for (; j + 16 <= in_dim; j += 16) {
-            int8x16_t vw = vld1q_s8(wr + j);
+        int32x4_t a0 = vdupq_n_s32(0), a1 = vdupq_n_s32(0), a2 = vdupq_n_s32(0), a3 = vdupq_n_s32(0);
+        for (int j = 0; j < in_dim; j += 16, p += 64) {
             int8x16_t vx = vld1q_s8(qx + j);
-            acc = vpadalq_s16(acc, vmull_s8(vget_low_s8(vw), vget_low_s8(vx)));
-            acc = vpadalq_s16(acc, vmull_s8(vget_high_s8(vw), vget_high_s8(vx)));
+            int8x8_t vxl = vget_low_s8(vx), vxh = vget_high_s8(vx);
+            int8x16_t w0 = vld1q_s8(p + 0), w1 = vld1q_s8(p + 16), w2 = vld1q_s8(p + 32), w3 = vld1q_s8(p + 48);
+            a0 = vpadalq_s16(a0, vmull_s8(vget_low_s8(w0), vxl)); a0 = vpadalq_s16(a0, vmull_s8(vget_high_s8(w0), vxh));
+            a1 = vpadalq_s16(a1, vmull_s8(vget_low_s8(w1), vxl)); a1 = vpadalq_s16(a1, vmull_s8(vget_high_s8(w1), vxh));
+            a2 = vpadalq_s16(a2, vmull_s8(vget_low_s8(w2), vxl)); a2 = vpadalq_s16(a2, vmull_s8(vget_high_s8(w2), vxh));
+            a3 = vpadalq_s16(a3, vmull_s8(vget_low_s8(w3), vxl)); a3 = vpadalq_s16(a3, vmull_s8(vget_high_s8(w3), vxh));
         }
 #if defined(__aarch64__)
-        sum = vaddvq_s32(acc);
+        vst1q_s32(sums, vpaddq_s32(vpaddq_s32(a0, a1), vpaddq_s32(a2, a3)));
 #else
-        int32_t tmp[4];
-        vst1q_s32(tmp, acc);
-        sum = tmp[0] + tmp[1] + tmp[2] + tmp[3];
+        int32_t t0[4], t1[4], t2[4], t3[4];
+        vst1q_s32(t0, a0); vst1q_s32(t1, a1); vst1q_s32(t2, a2); vst1q_s32(t3, a3);
+        sums[0] = t0[0] + t0[1] + t0[2] + t0[3];
+        sums[1] = t1[0] + t1[1] + t1[2] + t1[3];
+        sums[2] = t2[0] + t2[1] + t2[2] + t2[3];
+        sums[3] = t3[0] + t3[1] + t3[2] + t3[3];
 #endif
+#else
+        for (int j = 0; j < in_dim; j += 16, p += 64) {
+            const int8_t* xj = qx + j;
+            for (int lane = 0; lane < 4; ++lane) {
+                const int8_t* pl = p + lane * 16;
+                int32_t acc = sums[lane];
+                for (int k = 0; k < 16; ++k) acc += static_cast<int32_t>(pl[k]) * static_cast<int32_t>(xj[k]);
+                sums[lane] = acc;
+            }
+        }
 #endif
-        for (; j < in_dim; ++j) sum += static_cast<int32_t>(wr[j]) * static_cast<int32_t>(qx[j]);
-        out[r] = static_cast<float>(sum - qa.zp_shifted * row_sums[r]) * (scales[r] * qa.scale);
+        for (int lane = 0; lane < 4; ++lane) {
+            out[r + lane] = static_cast<float>(sums[lane] - qa.zp_shifted * row_sums[r + lane]) * (scales[r + lane] * qa.scale);
+        }
     }
 }
 
@@ -2028,7 +2024,6 @@ void gemm_f16_slice(
 
 void NativeBackboneEngine::free_linear(QuantLinear& ql) {
     std::free(ql.w);
-    std::free(ql.w_i8mm);
     std::free(ql.w_q4);
     std::free(ql.w_f16);
     std::free(ql.scales);
@@ -2240,7 +2235,6 @@ NativeBackboneEngine::NativeBackboneEngine(const std::string& decode_onnx_path, 
             if (tw == inits.end() || ts == inits.end()) return false;
             if (!alloc_linear(ql, in_dim, out_dim)) return false;
             if (!transpose_i8_into(tw->second, ts->second, ext_buf, in_dim, out_dim, ql.w, ql.scales, ql.row_sums)) return false;
-            if (has_i8mm_) prepack_i8mm_matrix(ql.w, out_dim, in_dim, ql.w_i8mm);
             return true;
         };
 
@@ -2264,7 +2258,6 @@ NativeBackboneEngine::NativeBackboneEngine(const std::string& decode_onnx_path, 
                 }
                 row_off += dims[k];
             }
-            if (has_i8mm_) prepack_i8mm_matrix(qkv.w, kQkvDim, kHidden, qkv.w_i8mm);
             return true;
         };
 
@@ -2398,9 +2391,9 @@ bool NativeBackboneEngine::prefill(const float* prompt_embeds, int prompt_len, f
                 return;
             }
 #if defined(__aarch64__)
-            if (has_i8mm_ && ql.w_i8mm && prompt_len >= 4) {
+            if (has_i8mm_ && ql.w && prompt_len >= 4) {
                 gemm_prepacked_i8mm(
-                    ql.w_i8mm, ql.scales, ql.row_sums, r0, r1, ql.out_dim, ql.in_dim, prompt_len,
+                    ql.w, ql.scales, ql.row_sums, r0, r1, ql.out_dim, ql.in_dim, prompt_len,
                     scr_xpack_.data(), qas.data(), out_base);
                 return;
             }
@@ -2412,16 +2405,26 @@ bool NativeBackboneEngine::prefill(const float* prompt_embeds, int prompt_len, f
             }
 #endif
             const size_t stride = static_cast<size_t>(ql.in_dim);
-            for (int r = r0; r < r1; ++r) {
-                const int8_t* wr = ql.w + static_cast<size_t>(r) * stride;
-                const float sr = ql.scales[r];
-                const int32_t rs = ql.row_sums[r];
+            for (int r = r0; r + 4 <= r1; r += 4) {
+                const int8_t* w_grp = ql.w + static_cast<size_t>(r) * stride;
                 for (int b = 0; b < prompt_len; ++b) {
                     const int8_t* xb = qx + static_cast<size_t>(b) * stride;
-                    int32_t sum = 0;
-                    for (int j = 0; j < ql.in_dim; ++j) sum += static_cast<int32_t>(wr[j]) * static_cast<int32_t>(xb[j]);
-                    out_base[static_cast<size_t>(b) * ql.out_dim + r] =
-                        static_cast<float>(sum - qas[b].zp_shifted * rs) * (sr * qas[b].scale);
+                    int32_t sums[4] = {0, 0, 0, 0};
+                    const int8_t* p = w_grp;
+                    for (int j = 0; j < ql.in_dim; j += 16, p += 64) {
+                        const int8_t* xj = xb + j;
+                        for (int lane = 0; lane < 4; ++lane) {
+                            const int8_t* pl = p + lane * 16;
+                            int32_t acc = sums[lane];
+                            for (int k = 0; k < 16; ++k) acc += static_cast<int32_t>(pl[k]) * static_cast<int32_t>(xj[k]);
+                            sums[lane] = acc;
+                        }
+                    }
+                    float* ob = out_base + static_cast<size_t>(b) * ql.out_dim + r;
+                    for (int lane = 0; lane < 4; ++lane) {
+                        ob[lane] = static_cast<float>(sums[lane] - qas[b].zp_shifted * ql.row_sums[r + lane]) *
+                            (ql.scales[r + lane] * qas[b].scale);
+                    }
                 }
             }
         };

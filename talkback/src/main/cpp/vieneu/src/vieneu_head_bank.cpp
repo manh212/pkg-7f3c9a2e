@@ -168,8 +168,77 @@ void gemv_topk_sdot_range(
     float* cand_val,
     int& cand_count
 ) {
-    int r = r0;
+    const bool no_penalty = (penalty <= 1.0f);
+    const bool monotone_penalty = (penalty >= 1.0f);
     const size_t stride = static_cast<size_t>(hidden_pad);
+    const size_t grp_stride = static_cast<size_t>(4) * stride;
+
+    auto process_quad = [&](int base_r, float32x4_t fvals) {
+        if (monotone_penalty && cand_count == k_cap && vmaxvq_f32(fvals) <= cand_val[k_cap - 1]) {
+            return;
+        }
+        float v[4];
+        vst1q_f32(v, fvals);
+        if (no_penalty) {
+            insert_topk(base_r + 0, v[0], k_cap, cand_idx, cand_val, cand_count);
+            insert_topk(base_r + 1, v[1], k_cap, cand_idx, cand_val, cand_count);
+            insert_topk(base_r + 2, v[2], k_cap, cand_idx, cand_val, cand_count);
+            insert_topk(base_r + 3, v[3], k_cap, cand_idx, cand_val, cand_count);
+        } else {
+            insert_topk(base_r + 0, apply_penalty(v[0], history[base_r + 0], penalty), k_cap, cand_idx, cand_val, cand_count);
+            insert_topk(base_r + 1, apply_penalty(v[1], history[base_r + 1], penalty), k_cap, cand_idx, cand_val, cand_count);
+            insert_topk(base_r + 2, apply_penalty(v[2], history[base_r + 2], penalty), k_cap, cand_idx, cand_val, cand_count);
+            insert_topk(base_r + 3, apply_penalty(v[3], history[base_r + 3], penalty), k_cap, cand_idx, cand_val, cand_count);
+        }
+    };
+
+    int r = r0;
+    for (; r + 8 <= r1; r += 8) {
+        const int8_t* p0 = weights + static_cast<size_t>(r) * stride;
+        const int8_t* p1 = p0 + grp_stride;
+        int32x4_t a0 = vdupq_n_s32(0), a1 = vdupq_n_s32(0), a2 = vdupq_n_s32(0), a3 = vdupq_n_s32(0);
+        int32x4_t a4 = vdupq_n_s32(0), a5 = vdupq_n_s32(0), a6 = vdupq_n_s32(0), a7 = vdupq_n_s32(0);
+        int j = 0;
+        for (; j + 32 <= hidden_pad; j += 32, p0 += 128, p1 += 128) {
+            __builtin_prefetch(p0 + 512, 0, 0);
+            __builtin_prefetch(p1 + 512, 0, 0);
+            const int8x16_t vx0 = vld1q_s8(qx + j);
+            const int8x16_t vx1 = vld1q_s8(qx + j + 16);
+            a0 = vdotq_s32(a0, vld1q_s8(p0 + 0), vx0);
+            a1 = vdotq_s32(a1, vld1q_s8(p0 + 16), vx0);
+            a2 = vdotq_s32(a2, vld1q_s8(p0 + 32), vx0);
+            a3 = vdotq_s32(a3, vld1q_s8(p0 + 48), vx0);
+            a4 = vdotq_s32(a4, vld1q_s8(p1 + 0), vx0);
+            a5 = vdotq_s32(a5, vld1q_s8(p1 + 16), vx0);
+            a6 = vdotq_s32(a6, vld1q_s8(p1 + 32), vx0);
+            a7 = vdotq_s32(a7, vld1q_s8(p1 + 48), vx0);
+            a0 = vdotq_s32(a0, vld1q_s8(p0 + 64), vx1);
+            a1 = vdotq_s32(a1, vld1q_s8(p0 + 80), vx1);
+            a2 = vdotq_s32(a2, vld1q_s8(p0 + 96), vx1);
+            a3 = vdotq_s32(a3, vld1q_s8(p0 + 112), vx1);
+            a4 = vdotq_s32(a4, vld1q_s8(p1 + 64), vx1);
+            a5 = vdotq_s32(a5, vld1q_s8(p1 + 80), vx1);
+            a6 = vdotq_s32(a6, vld1q_s8(p1 + 96), vx1);
+            a7 = vdotq_s32(a7, vld1q_s8(p1 + 112), vx1);
+        }
+        for (; j < hidden_pad; j += 16, p0 += 64, p1 += 64) {
+            const int8x16_t vx = vld1q_s8(qx + j);
+            a0 = vdotq_s32(a0, vld1q_s8(p0 + 0), vx);
+            a1 = vdotq_s32(a1, vld1q_s8(p0 + 16), vx);
+            a2 = vdotq_s32(a2, vld1q_s8(p0 + 32), vx);
+            a3 = vdotq_s32(a3, vld1q_s8(p0 + 48), vx);
+            a4 = vdotq_s32(a4, vld1q_s8(p1 + 0), vx);
+            a5 = vdotq_s32(a5, vld1q_s8(p1 + 16), vx);
+            a6 = vdotq_s32(a6, vld1q_s8(p1 + 32), vx);
+            a7 = vdotq_s32(a7, vld1q_s8(p1 + 48), vx);
+        }
+        int32x4_t dots0 = vpaddq_s32(vpaddq_s32(a0, a1), vpaddq_s32(a2, a3));
+        int32x4_t dots1 = vpaddq_s32(vpaddq_s32(a4, a5), vpaddq_s32(a6, a7));
+        float32x4_t fvals0 = vmulq_f32(vcvtq_f32_s32(dots0), vmulq_n_f32(vld1q_f32(scales + r + 0), x_scale));
+        float32x4_t fvals1 = vmulq_f32(vcvtq_f32_s32(dots1), vmulq_n_f32(vld1q_f32(scales + r + 4), x_scale));
+        process_quad(r + 0, fvals0);
+        process_quad(r + 4, fvals1);
+    }
     for (; r + 4 <= r1; r += 4) {
         const int8_t* p = weights + static_cast<size_t>(r) * stride;
         int32x4_t acc0 = vdupq_n_s32(0);
@@ -186,14 +255,7 @@ void gemv_topk_sdot_range(
         }
         int32x4_t dots = vpaddq_s32(vpaddq_s32(acc0, acc1), vpaddq_s32(acc2, acc3));
         float32x4_t fvals = vmulq_f32(vcvtq_f32_s32(dots), vmulq_n_f32(vld1q_f32(scales + r), x_scale));
-        float v0 = apply_penalty(vgetq_lane_f32(fvals, 0), history[r + 0], penalty);
-        float v1 = apply_penalty(vgetq_lane_f32(fvals, 1), history[r + 1], penalty);
-        float v2 = apply_penalty(vgetq_lane_f32(fvals, 2), history[r + 2], penalty);
-        float v3 = apply_penalty(vgetq_lane_f32(fvals, 3), history[r + 3], penalty);
-        insert_topk(r + 0, v0, k_cap, cand_idx, cand_val, cand_count);
-        insert_topk(r + 1, v1, k_cap, cand_idx, cand_val, cand_count);
-        insert_topk(r + 2, v2, k_cap, cand_idx, cand_val, cand_count);
-        insert_topk(r + 3, v3, k_cap, cand_idx, cand_val, cand_count);
+        process_quad(r, fvals);
     }
     for (; r < r1; ++r) {
         const int8_t* w = weights + static_cast<size_t>(r) * stride;
@@ -228,6 +290,7 @@ bool is_speech_end_sdot(
     }
     const float end_approx = static_cast<float>(vaddvq_s32(end_acc)) * (scales[speech_end_id] * x_scale);
     const float margin = std::max(0.25f, std::fabs(end_approx) * 0.04f);
+    const float threshold = end_approx - margin;
 
     int r = 0;
     for (; r + 4 <= rows; r += 4) {
@@ -248,12 +311,13 @@ bool is_speech_end_sdot(
         }
         int32x4_t dots = vpaddq_s32(vpaddq_s32(acc0, acc1), vpaddq_s32(acc2, acc3));
         float32x4_t fvals = vmulq_f32(vcvtq_f32_s32(dots), vmulq_n_f32(vld1q_f32(scales + r), x_scale));
+        if (vmaxvq_f32(fvals) < threshold) continue;
         float vals[4];
         vst1q_f32(vals, fvals);
         for (int k = 0; k < 4; ++k) {
             const int idx = r + k;
             if (idx == speech_end_id) continue;
-            if (vals[k] >= end_approx - margin) {
+            if (vals[k] >= threshold) {
                 if (text_emb_fp32) {
                     const float exact = dot_fp32(text_emb_fp32 + static_cast<size_t>(idx) * static_cast<size_t>(hidden), slot_vec, hidden);
                     if (exact > end_fp32 || (exact == end_fp32 && idx < speech_end_id)) {

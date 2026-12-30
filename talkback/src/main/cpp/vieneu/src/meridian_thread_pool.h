@@ -64,14 +64,14 @@ inline void split_range(int total, int align, int tid, int nthreads, int& r0, in
 class MeridianThreadPool {
 public:
     static MeridianThreadPool& shared() {
-        static MeridianThreadPool pool(default_thread_count(), 200, 0, 4096);
+        static MeridianThreadPool pool(default_thread_count(), 300, 0, 4096);
         return pool;
     }
 
     static MeridianThreadPool& codec_pool() {
         const unsigned int hw = std::thread::hardware_concurrency();
         if (hw >= 6) {
-            static MeridianThreadPool pool(hw >= 8 ? 4 : 2, 0, 1, 1024);
+            static MeridianThreadPool pool(2, 0, 2, 256);
             return pool;
         }
         return shared();

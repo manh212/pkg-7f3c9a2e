@@ -45,7 +45,6 @@ private:
         bool q4 = false;
         bool fp16 = false;
         int8_t* w = nullptr;
-        int8_t* w_i8mm = nullptr;
         uint8_t* w_q4 = nullptr;
         uint16_t* w_f16 = nullptr;
         float* scales = nullptr;
