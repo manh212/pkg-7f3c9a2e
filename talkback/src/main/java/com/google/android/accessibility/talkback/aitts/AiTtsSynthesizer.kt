@@ -245,6 +245,8 @@ class AiTtsSynthesizer(private val context: Context) {
     trace: AiVoiceTrace?,
     session: ReaderAudioCache.Session? = null,
     stream: FrameWindow? = null,
+    streamClarity: VieNeuClarity? = null,
+    streamedPcm: List<ShortArray>? = null,
     isActive: () -> Boolean,
   ): ReaderAudioCache.Clip? {
     if (!isActive()) return null
@@ -282,8 +284,28 @@ class AiTtsSynthesizer(private val context: Context) {
         if (!isActive()) return null
         stream?.finish(samples)
         val silence = TurboAudioQuality.edgeSilence(samples, SAMPLE_RATE)
+        val sent = stream?.sent ?: 0
+        val pcm = if (sent > 0 && sent <= samples.size && streamClarity != null &&
+          streamedPcm != null && streamedPcm.sumOf { it.size } == sent
+        ) {
+          val tail = if (sent < samples.size) {
+            streamClarity.toPcm16(samples.copyOfRange(sent, samples.size))
+          } else {
+            ShortArray(0)
+          }
+          ShortArray(sent + tail.size).also { out ->
+            var pos = 0
+            for (part in streamedPcm) {
+              part.copyInto(out, pos)
+              pos += part.size
+            }
+            if (tail.isNotEmpty()) tail.copyInto(out, pos)
+          }
+        } else {
+          floatToPcm16(samples, model.id == TurboLocalTtsBridge.MODEL_HIGH_ID)
+        }
         val clip = ReaderAudioCache.Clip(
-          floatToPcm16(samples, model.id == TurboLocalTtsBridge.MODEL_HIGH_ID),
+          pcm,
           silence.first,
           silence.second,
           runtime.profile.backend,

@@ -76,6 +76,8 @@ class ReaderAudioTest {
     assertFalse(policy.canStream("slow", 1f, "Mở tin nhắn mới"))
     assertTrue(policy.shouldStreamChunk(1, "fast", 2.46f, "record_1798375016102_8c1d459f-"))
     assertFalse(policy.shouldStreamChunk(1, "fast", 2.46f, "Tệp"))
+    assertFalse(policy.shouldStreamChunk(1, "slow", 1f, "record_1798375016102_8c1d459f-"))
+    assertFalse(policy.shouldStreamChunk(1, "fast", 3f, "record_1798375016102_8c1d459f-"))
   }
 
   @Test
@@ -521,6 +523,20 @@ class ReaderAudioTest {
     assertEquals(112 * 3840, window.sent)
     assertFalse(window.dueAtLeast(119))
     assertTrue(window.dueAtLeast(120))
+  }
+
+  @Test
+  fun fastNativeCausalFrameWindowStaysBufferedWhenSlowerThanRealTime() {
+    var now = 0L
+    val delivered = ArrayList<FloatArray>()
+    val window = FrameWindow(2.0f, clock = { now }) { delivered.add(it) }
+    window.enableCausal(fastNative = true)
+    // 4 frames at 2.0x = 160ms audio; budget is 136ms. At 200ms it is slower than real-time.
+    now = 200L
+    assertFalse(window.dueAtLeast(4))
+    window.offerCausal(FloatArray(4 * 3840) { 0.3f })
+    assertEquals(0, delivered.size)
+    assertEquals(0, window.sent)
   }
 
   @Test

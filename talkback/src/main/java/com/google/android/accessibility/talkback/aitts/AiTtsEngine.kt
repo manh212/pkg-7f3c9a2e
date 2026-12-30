@@ -882,11 +882,13 @@ object AiTtsEngine : InternalAiTts.Provider {
           var streamedPauseApplied = false
           val streamChunk = cached == null && buffered.isEmpty() &&
             buffering.shouldStreamChunk(i, modelKey, clampedRate, piece.text)
-          val window = if (streamChunk) {
-            val clarity = VieNeuClarity(highTier = !tierFast)
+          val streamClarity = if (streamChunk) VieNeuClarity(highTier = !tierFast) else null
+          val streamedRawPcm = if (streamChunk) ArrayList<ShortArray>() else null
+          val window = if (streamChunk && streamClarity != null && streamedRawPcm != null) {
             FrameWindow(clampedRate) { samples ->
               if (active()) {
-                val rawPcm = clarity.toPcm16(samples)
+                val rawPcm = streamClarity.toPcm16(samples)
+                streamedRawPcm.add(rawPcm)
                 val groupInput = if (!streamedPauseApplied && targetGapMs > 0) {
                   streamedPauseApplied = true
                   val pad = (AiTtsSynthesizer.SAMPLE_RATE * targetGapMs / 1000 - previousTail).coerceAtLeast(0)
@@ -912,6 +914,8 @@ object AiTtsEngine : InternalAiTts.Provider {
               trace = trace,
               session = session,
               stream = window,
+              streamClarity = streamClarity,
+              streamedPcm = streamedRawPcm,
               isActive = ::active,
             )
           } catch (chunkError: Exception) {
@@ -929,7 +933,8 @@ object AiTtsEngine : InternalAiTts.Provider {
           if (cached == null) buffering.observe(modelKey, SystemClock.elapsedRealtime() - started, clip.pcm.size)
           val sent = window?.sent ?: 0
           if (i == 0) {
-            startAfter = if (sent > 0 || cached != null || tierFast) 1 else buffering.startup(modelKey, clampedRate)
+            val policyStartup = buffering.startup(modelKey, clampedRate)
+            startAfter = if (sent > 0 || cached != null || (tierFast && policyStartup < 3)) 1 else policyStartup
             trace?.mark("buffer", "startup=$startAfter capacity=$capacity streamed=$sent")
           }
           val padding = if (i == 0 || !producedAudio) 0 else {
@@ -1017,7 +1022,39 @@ object AiTtsEngine : InternalAiTts.Provider {
         return
       }
 
-      trace?.mark("first_pcm_dequeued", "samples=${initialPcm.size}")
+      val prebuffered = ArrayList<ShortArray>(4)
+      prebuffered.add(initialPcm)
+      var prebufferedSamples = initialPcm.size
+      var reachedEnd = false
+      val prebufferTarget = AiTtsSynthesizer.SAMPLE_RATE * 320 / 1000
+      if (prebufferedSamples < prebufferTarget) {
+        val prebufferDeadline = SystemClock.uptimeMillis() + 160L
+        while (generation.get() == myGen && prebufferedSamples < prebufferTarget) {
+          val remain = prebufferDeadline - SystemClock.uptimeMillis()
+          if (remain <= 0L) break
+          val next = packet.queue.poll(minOf(15L, remain), TimeUnit.MILLISECONDS) ?: continue
+          if (next === END_MARKER) {
+            reachedEnd = true
+            break
+          }
+          if (next.isNotEmpty()) {
+            prebuffered.add(next)
+            prebufferedSamples += next.size
+          }
+        }
+      }
+      val startupPcm = if (prebuffered.size == 1) {
+        initialPcm
+      } else {
+        ShortArray(prebufferedSamples).also { merged ->
+          var pos = 0
+          for (part in prebuffered) {
+            part.copyInto(merged, pos)
+            pos += part.size
+          }
+        }
+      }
+      trace?.mark("first_pcm_dequeued", "samples=${startupPcm.size} chunks=${prebuffered.size}")
       packet.callback.onStart(packet.utteranceId)
       if (generation.get() != myGen) return
       val app = appContext
@@ -1066,10 +1103,10 @@ object AiTtsEngine : InternalAiTts.Provider {
           return
         }
         llStream.begin(AiTtsSynthesizer.SAMPLE_RATE, AudioFormat.ENCODING_PCM_16BIT, 1)
-        llStream.write(shortsToLittleEndianBytes(initialPcm))
+        llStream.write(shortsToLittleEndianBytes(startupPcm))
         var lastProgress = SystemClock.uptimeMillis()
         var lastQueued = Long.MAX_VALUE
-        while (generation.get() == myGen && llDone.count != 0L) {
+        while (!reachedEnd && generation.get() == myGen && llDone.count != 0L) {
           val queued = llStream.queuedMillis()
           if (queued < lastQueued) lastProgress = SystemClock.uptimeMillis()
           lastQueued = queued
@@ -1109,10 +1146,10 @@ object AiTtsEngine : InternalAiTts.Provider {
         if (track.playState != AudioTrack.PLAYSTATE_PLAYING) {
           track.play()
         }
-        val firstOut = if (packet.volume == 1f) initialPcm else applyVolume(initialPcm, packet.volume)
+        val firstOut = if (packet.volume == 1f) startupPcm else applyVolume(startupPcm, packet.volume)
         writeAll(track, firstOut, trace) { generation.get() == myGen }
         if (generation.get() == myGen && firstOut.isNotEmpty()) packet.saved?.submitted()
-        while (generation.get() == myGen) {
+        while (!reachedEnd && generation.get() == myGen) {
           val pcm = packet.queue.poll(25L, TimeUnit.MILLISECONDS) ?: continue
           if (pcm === END_MARKER) break
           if (generation.get() != myGen) break
@@ -1519,6 +1556,7 @@ internal class SpeechBufferPolicy {
   @Synchronized
   fun shouldStreamChunk(index: Int, model: String, speed: Float, text: String): Boolean {
     if (canStream(model, speed, text)) return true
+    if ((ratios[model] ?: 0f) * speed >= 0.85f) return false
     return index > 0 && text.trim().length >= 20
   }
 }

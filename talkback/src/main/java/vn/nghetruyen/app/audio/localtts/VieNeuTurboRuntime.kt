@@ -987,7 +987,7 @@ internal class FrameWindow(
         val now = clock()
         prefixChunks.add(samples)
         val totalDecoded = prefixChunks.sumOf { it.size }
-        if (sent == 0 && now - started > maxOf(400.0, totalDecoded / 48.0 / rate * 0.85)) {
+        if (sent == 0 && now - started > totalDecoded / 48.0 / rate * 0.85) {
             next = Int.MAX_VALUE
             return
         }
@@ -1015,7 +1015,7 @@ internal class FrameWindow(
 
     fun due(frames: Int): Boolean {
         if (frames != next) return false
-        if (sent == 0 && clock() - started > maxOf(400L, (causalFirstFrames * 80L * 0.85 / rate).toLong())) {
+        if (sent == 0 && clock() - started > (causalFirstFrames * 80L * 0.85 / rate).toLong()) {
             next = Int.MAX_VALUE
             return false
         }
@@ -1024,7 +1024,7 @@ internal class FrameWindow(
 
     fun dueAtLeast(frames: Int): Boolean {
         if (frames < next) return false
-        if (sent == 0 && clock() - started > maxOf(400L, (causalFirstFrames * 80L * 0.85 / rate).toLong())) {
+        if (sent == 0 && clock() - started > (causalFirstFrames * 80L * 0.85 / rate).toLong()) {
             next = Int.MAX_VALUE
             return false
         }
@@ -1048,7 +1048,7 @@ internal class FrameWindow(
     fun offerWindow(samples: FloatArray, offset: Int) {
         val now = clock()
         val end = offset + samples.size - 2 * 3840
-        if (end <= sent || (sent == 0 && now - started > maxOf(400.0, end / 48.0 / rate * 0.85))) {
+        if (end <= sent || (sent == 0 && now - started > end / 48.0 / rate * 0.85)) {
             next = Int.MAX_VALUE
             return
         }
