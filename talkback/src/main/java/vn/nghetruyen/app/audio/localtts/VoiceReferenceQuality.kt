@@ -1,6 +1,7 @@
 package vn.nghetruyen.app.audio.localtts
 
 import kotlin.math.abs
+import kotlin.math.asin
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
@@ -26,14 +27,15 @@ internal object VoiceReferenceQuality {
     val hop = max(1, sampleRate / 100)
     val n = wave.size / hop
     val levels = DoubleArray(n)
-    val quality = DoubleArray(n)
+    val freqHz = DoubleArray(n)
+    val clipped = BooleanArray(n)
+    val clipThreshold = max(6, hop / 25)
     var clippedFrames = 0
 
     for (i in 0 until n) {
       if (i % 64 == 0) check()
       var power = 0.0
       var delta = 0.0
-      var crossings = 0
       var clips = 0
       var sum = 0.0
       val start = i * hop
@@ -42,22 +44,20 @@ internal object VoiceReferenceQuality {
         val value = wave[j].toDouble()
         sum += value
         power += value * value
-        if (abs(value) >= 0.998) clips++
-        if (j > 0) {
+        if (abs(value) >= 0.999) clips++
+        if (j > start) {
           val diff = value - wave[j - 1]
           delta += diff * diff
-          if (value * wave[j - 1] < 0) crossings++
         }
       }
       val ac = max(0.0, power - sum * sum / hop)
       levels[i] = sqrt(ac / hop)
-      if (clips > 1) clippedFrames++
-      val zcr = crossings.toDouble() / hop
-      quality[i] = when {
-        clips > 1 -> -4.0
-        zcr > 0.36 || delta > ac * 1.1 -> -0.4
-        else -> 1.0
+      if (clips >= clipThreshold) {
+        clipped[i] = true
+        clippedFrames++
       }
+      val ratio = if (ac > 1e-12) min(1.0, 0.5 * sqrt(delta / ac)) else 0.0
+      freqHz[i] = (sampleRate / Math.PI) * asin(ratio)
     }
 
     val minFrames = max(1, (minSeconds * 100).toInt())
@@ -71,14 +71,33 @@ internal object VoiceReferenceQuality {
     if (typical <= 0.0001) {
       return Selection(0, wave.size, wave, false, clippedFrames, 0.0)
     }
-    val gate = max(typical * 0.045, 0.0001)
+    val gate = max(typical * 0.05, 0.0001)
+    val refLevel = max(typical * 0.75, 1e-6)
 
     val score = DoubleArray(n + 1)
     val active = IntArray(n + 1)
     for (i in 0 until n) {
-      val voiced = levels[i] > gate && quality[i] > 0.0
+      val level = levels[i]
+      val frameScore = when {
+        clipped[i] -> -3.0
+        level < gate -> -0.20
+        else -> {
+          val levelNorm = min(1.0, level / refLevel)
+          val f = freqHz[i]
+          val clarity = when {
+            f > 6500.0 && levelNorm < 0.55 -> -0.60
+            f > 6500.0 -> -0.15
+            f in 1200.0..4500.0 -> 0.55 * levelNorm
+            f in 700.0..1200.0 -> 0.55 * levelNorm * ((f - 700.0) / 500.0)
+            f in 4500.0..6500.0 -> 0.55 * levelNorm * ((6500.0 - f) / 2000.0)
+            else -> 0.0
+          }
+          0.35 + 0.65 * levelNorm + clarity
+        }
+      }
+      val voiced = !clipped[i] && level > gate && frameScore > 0.0
       active[i + 1] = active[i] + if (voiced) 1 else 0
-      score[i + 1] = score[i] + if (levels[i] < gate) -0.15 else quality[i]
+      score[i + 1] = score[i] + frameScore
     }
 
     fun boundary(i: Int): Double {

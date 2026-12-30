@@ -315,13 +315,15 @@ internal object ClonedVoiceStore {
             return@synchronized
         }
         val existing = current.optJSONArray("best_range")
-        if (existing != null && existing.length() == 2 &&
+        if (current.optInt("best_range_v", 0) == TurboVoiceConditioning.BEST_RANGE_VERSION &&
+            existing != null && existing.length() == 2 &&
             existing.optInt(0, -1) == startFrame && existing.optInt(1, -1) == endFrame
         ) {
             return@synchronized
         }
         val copy = JSONObject(current.toString())
         copy.put("best_range", JSONArray().put(startFrame).put(endFrame))
+        copy.put("best_range_v", TurboVoiceConditioning.BEST_RANGE_VERSION)
         write(context, id, copy)
     }
 
@@ -488,15 +490,20 @@ internal object ClonedVoiceStore {
             copy.put("createdAt", System.currentTimeMillis())
         }
         val bestRange = copy.optJSONArray("best_range")
+        val bestRangeVersion = copy.optInt("best_range_v", 0)
         if (bestRange != null) {
             val s = if (bestRange.length() == 2) bestRange.optInt(0, -1) else -1
             val e = if (bestRange.length() == 2) bestRange.optInt(1, -1) else -1
-            if (s !in 0 until codes.length() ||
+            if (bestRangeVersion != TurboVoiceConditioning.BEST_RANGE_VERSION ||
+                s !in 0 until codes.length() ||
                 e !in (s + 1)..codes.length() ||
                 e - s > VieNeuTurboRuntime.CUSTOM_REFERENCE_FRAME_LIMIT
             ) {
                 copy.remove("best_range")
+                copy.remove("best_range_v")
             }
+        } else {
+            copy.remove("best_range_v")
         }
         return copy
     }

@@ -49,6 +49,7 @@ class ClonedVoiceTransferTest {
       put("codes", codes)
       if (bestRange != null) {
         put("best_range", JSONArray().put(bestRange.first).put(bestRange.second))
+        put("best_range_v", TurboVoiceConditioning.BEST_RANGE_VERSION)
       }
     }
   }

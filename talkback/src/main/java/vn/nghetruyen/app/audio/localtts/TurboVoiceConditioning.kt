@@ -5,6 +5,8 @@ import java.nio.ByteBuffer
 import java.security.MessageDigest
 
 internal object TurboVoiceConditioning {
+    const val BEST_RANGE_VERSION = 2
+
     data class Profile(
         val speaker: FloatArray,
         val codes: List<IntArray>,
@@ -29,10 +31,12 @@ internal object TurboVoiceConditioning {
             IntArray(16) { channel -> row.getInt(channel).also { require(it in 0..1023) { "Mã âm thanh giọng không hợp lệ." } } }
         }
         val codes = all
+        val rangeVersion = value.optInt("best_range_v", 0)
         val rangeArray = value.optJSONArray("best_range")
         val parsedStart = if (rangeArray != null && rangeArray.length() == 2) rangeArray.optInt(0, -1) else -1
         val parsedEnd = if (rangeArray != null && rangeArray.length() == 2) rangeArray.optInt(1, -1) else -1
-        val validRange = parsedStart in 0 until all.size &&
+        val validRange = rangeVersion == BEST_RANGE_VERSION &&
+            parsedStart in 0 until all.size &&
             parsedEnd in (parsedStart + 1)..all.size &&
             parsedEnd - parsedStart <= VieNeuTurboRuntime.CUSTOM_REFERENCE_FRAME_LIMIT
         val digest = MessageDigest.getInstance("SHA-256")

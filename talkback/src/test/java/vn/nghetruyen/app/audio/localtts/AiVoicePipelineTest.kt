@@ -444,6 +444,36 @@ class AiVoicePipelineTest {
     }
 
     @Test
+    fun selectFrameRangePrefersBrightClearSpeechOverDarkSegment() {
+        val rate = 48_000
+        val frameSamples = 3840
+        val totalFrames = 225
+        val wave = FloatArray(totalFrames * frameSamples) { i ->
+            val sec = i.toDouble() / rate
+            when {
+                sec in 0.3..8.3 ->
+                    (0.24 * kotlin.math.sin(2.0 * Math.PI * 180.0 * i / rate)).toFloat()
+                sec in 8.8..16.8 -> {
+                    val base = 0.22 * kotlin.math.sin(2.0 * Math.PI * 220.0 * i / rate) +
+                        0.18 * kotlin.math.sin(2.0 * Math.PI * 2200.0 * i / rate) +
+                        0.08 * kotlin.math.sin(2.0 * Math.PI * 3400.0 * i / rate)
+                    if (i % 480 == 240) 0.999f else base.toFloat()
+                }
+                else -> 0f
+            }
+        }
+        val frameRange = VoiceReferenceQuality.selectFrameRange(
+            wave = wave,
+            sampleRate = rate,
+            frameSamples = frameSamples,
+            totalFrames = totalFrames,
+            maxFrames = VieNeuTurboRuntime.CUSTOM_REFERENCE_FRAME_LIMIT,
+        )
+        assertTrue("Expected bright second half, got $frameRange", frameRange.first >= 100)
+        assertTrue(frameRange.last - frameRange.first + 1 in 80..100)
+    }
+
+    @Test
     fun conditioningParsesValidBestRangeAndIgnoresInvalidRange() {
         val speaker = org.json.JSONArray((0 until 192).map { if (it == 0) 0.5 else 0.01 })
         val codes = org.json.JSONArray((0 until 160).map { org.json.JSONArray(List(16) { ch -> (it + ch) % 1024 }) })
@@ -458,13 +488,20 @@ class AiVoicePipelineTest {
         assertEquals(0, withoutRange.bestStart)
         assertEquals(160, withoutRange.bestEnd)
 
-        val validObj = JSONObject(base.toString()).put("best_range", org.json.JSONArray().put(25).put(125))
+        val legacyV1 = JSONObject(base.toString()).put("best_range", org.json.JSONArray().put(25).put(125))
+        assertFalse(TurboVoiceConditioning.resolve(legacyV1, custom = true).hasBestRange)
+
+        val validObj = JSONObject(base.toString())
+            .put("best_range", org.json.JSONArray().put(25).put(125))
+            .put("best_range_v", TurboVoiceConditioning.BEST_RANGE_VERSION)
         val withValid = TurboVoiceConditioning.resolve(validObj, custom = true)
         assertTrue(withValid.hasBestRange)
         assertEquals(25, withValid.bestStart)
         assertEquals(125, withValid.bestEnd)
 
-        val tooLongObj = JSONObject(base.toString()).put("best_range", org.json.JSONArray().put(0).put(150))
+        val tooLongObj = JSONObject(base.toString())
+            .put("best_range", org.json.JSONArray().put(0).put(150))
+            .put("best_range_v", TurboVoiceConditioning.BEST_RANGE_VERSION)
         val withTooLong = TurboVoiceConditioning.resolve(tooLongObj, custom = true)
         assertFalse(withTooLong.hasBestRange)
     }
@@ -485,6 +522,7 @@ class AiVoicePipelineTest {
                 put("codes", codes)
                 if (bestRange != null) {
                     put("best_range", org.json.JSONArray().put(bestRange.first).put(bestRange.second))
+                    put("best_range_v", TurboVoiceConditioning.BEST_RANGE_VERSION)
                 }
             }
         }
@@ -503,6 +541,7 @@ class AiVoicePipelineTest {
         assertEquals(2, parsedWrapper.size)
         assertEquals(10, parsedWrapper[0].getJSONArray("best_range").getInt(0))
         assertEquals(110, parsedWrapper[0].getJSONArray("best_range").getInt(1))
+        assertEquals(TurboVoiceConditioning.BEST_RANGE_VERSION, parsedWrapper[0].getInt("best_range_v"))
         assertFalse(parsedWrapper[1].has("best_range"))
 
         val parsedArray = ClonedVoiceStore.parseExportedVoices(org.json.JSONArray().put(v1).toString())
