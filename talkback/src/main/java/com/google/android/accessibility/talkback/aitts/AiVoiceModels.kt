@@ -175,7 +175,6 @@ object AiVoiceModels {
         val model = resolveModel(app, InternalAiTts.QUALITY_LOW) ?: return@execute
         val directory = vn.nghetruyen.app.audio.localtts.LocalTtsCatalog.directory(app, model)
         runCatching { DefaultVoicePack.migrate(app, directory) }
-        if (!com.google.android.accessibility.talkback.licensing.AccountSession.isCachedDeveloper(app)) return@execute
         val changed = DefaultVoicePack.refresh(app, required = false)
         if (changed.isNotEmpty()) {
           changed.forEach { AiTtsEngine.forgetVoice(it) }

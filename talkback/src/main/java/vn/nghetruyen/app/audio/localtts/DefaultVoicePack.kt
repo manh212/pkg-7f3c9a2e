@@ -17,6 +17,7 @@ internal object DefaultVoicePack {
     private const val CHANNEL = "beta"
     private const val LIMIT = 1024 * 1024
     private const val SCOPE = "defaults-v1-beta"
+    private const val LEGACY_SIZE = 180332
     private const val LEGACY_HASH = "e1f13cd2c2e0d29fdab5e15bfd7a30f3d7b768e6132bb43dd2b853f8efefdce9"
     private val original = listOf("Ngọc Huyền", "Đức Trí")
     private val presetId = Regex("preset_[a-f0-9]{32}")
@@ -102,8 +103,8 @@ internal object DefaultVoicePack {
         }
     }
 
-    private fun read(context: Context, suffix: String, limit: Int): ByteArray {
-        val url = "https://vps.meridian.local/api/v1/assets/pack/aitts/defaults-$CHANNEL.$suffix"
+    private fun read(context: Context, path: String, limit: Int): ByteArray {
+        val url = "https://vps.meridian.local/api/v1/assets/$path"
         val connection = ServerAssetVault.openVpsAssetConnection(context, url)
         try {
             connection.connectTimeout = 8000
@@ -141,24 +142,27 @@ internal object DefaultVoicePack {
         }
         nextCheck = SystemClock.elapsedRealtime() + 60000L
         try {
-            val meta = VpsDistribution.verifyEnvelope(read(context, "json", 16384).toString(Charsets.UTF_8))
+            val meta = VpsDistribution.verifyEnvelope(read(context, "pack/aitts/defaults-$CHANNEL.json", 16384).toString(Charsets.UTF_8))
             val (version, digest) = descriptor(meta)
             val changed: Set<String> = if (previous != null && version <= previous.version) {
                 require(version == previous.version && digest == previous.digest)
                 emptySet()
             } else {
-                val raw = read(context, "bin", meta.getInt("size"))
+                val raw = read(context, "pack/aitts/defaults-$CHANNEL.bin", meta.getInt("size"))
                 require(raw.size == meta.getInt("size") && RemoteModelPackage.hash(raw) == digest)
                 install(context, version, digest, validate(JSONObject(raw.toString(Charsets.UTF_8)), version))
             }
             nextCheck = SystemClock.elapsedRealtime() + 6 * 3600000L
             runCatching { removeLegacy(context) }
             changed
-        } catch (failure: Exception) {
-            if (required && (previous == null || previous.version == 0L)) {
-                throw IOException("Chưa tải được gói giọng mặc định. Hãy thử lại.", failure)
+        } catch (_: Exception) {
+            if (!required || previous != null) return@synchronized emptySet()
+            try {
+                val bytes = read(context, "blob/$LEGACY_HASH", LEGACY_SIZE)
+                installLegacy(context, bytes)
+            } catch (legacyFailure: Exception) {
+                throw IOException("Chưa tải được gói giọng mặc định. Hãy thử lại.", legacyFailure)
             }
-            emptySet()
         }
     }
 
@@ -167,7 +171,7 @@ internal object DefaultVoicePack {
             RemoteModelStore.root(context, model.id).listFiles().orEmpty().forEach { folder ->
                 if (File(folder, "installed").isFile) {
                     val previous = File(folder, "voices.json")
-                    if (previous.length() == 180332L && RemoteModelPackage.hash(previous) == LEGACY_HASH) previous.delete()
+                    if (previous.length() == LEGACY_SIZE.toLong() && RemoteModelPackage.hash(previous) == LEGACY_HASH) previous.delete()
                 }
             }
         }
@@ -177,15 +181,22 @@ internal object DefaultVoicePack {
     fun migrate(context: Context, directory: File) {
         if (current(context) != null) return
         val file = File(directory, "voices.json")
-        if (!file.isFile || file.length() != 180332L) return
-        val bytes = file.readBytes()
-        require(RemoteModelPackage.hash(bytes) == LEGACY_HASH)
+        if (!file.isFile || file.length() != LEGACY_SIZE.toLong()) return
+        installLegacy(context, file.readBytes())
+    }
+
+    internal fun legacyVoices(bytes: ByteArray): List<JSONObject> {
+        require(bytes.size == LEGACY_SIZE && RemoteModelPackage.hash(bytes) == LEGACY_HASH)
         val presets = JSONObject(bytes.toString(Charsets.UTF_8)).getJSONObject("presets")
-        val voices = original.map { id ->
+        return original.map { id ->
             presets.getJSONObject(id).put("name", id).put("id", id).also { TurboVoiceConditioning.resolve(it, false) }
         }
-        install(context, 0, LEGACY_HASH, voices)
+    }
+
+    private fun installLegacy(context: Context, bytes: ByteArray): Set<String> {
+        val changed = install(context, 0, LEGACY_HASH, legacyVoices(bytes))
         runCatching { removeLegacy(context) }
+        return changed
     }
 
     fun profile(context: Context, id: String, revision: String): JSONObject {

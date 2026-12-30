@@ -545,6 +545,12 @@ class AiVoicePipelineTest {
     }
 
     @Test
+    fun legacyVoiceFallbackRejectsUnverifiedBytes() {
+        assertTrue(runCatching { DefaultVoicePack.legacyVoices(ByteArray(0)) }.isFailure)
+        assertTrue(runCatching { DefaultVoicePack.legacyVoices(ByteArray(180332)) }.isFailure)
+    }
+
+    @Test
     fun independentVoicePackPreservesOriginalIdsAndRejectsCustomOrMalformedRecords() {
         val list = org.json.JSONArray()
         val names = listOf("Ngọc Huyền", "Đức Trí") + List(16) { "Test $it" }
