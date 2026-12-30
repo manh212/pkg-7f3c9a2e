@@ -474,6 +474,30 @@ class AiVoicePipelineTest {
     }
 
     @Test
+    fun selectForSpeakerGathersCleanSpeechUpToThirtySecondsAroundClippedGap() {
+        val rate = 16_000
+        val wave = FloatArray(rate * 30) { i ->
+            val sec = i.toDouble() / rate
+            when {
+                sec in 0.0..12.0 ->
+                    (0.26 * kotlin.math.sin(2.0 * Math.PI * 240.0 * i / rate) +
+                        0.12 * kotlin.math.sin(2.0 * Math.PI * 1800.0 * i / rate)).toFloat()
+                sec in 12.0..13.5 -> 1.0f
+                sec in 13.5..15.0 -> 0.0f
+                else ->
+                    (0.26 * kotlin.math.sin(2.0 * Math.PI * 240.0 * i / rate) +
+                        0.12 * kotlin.math.sin(2.0 * Math.PI * 1800.0 * i / rate)).toFloat()
+            }
+        }
+        val speaker = VoiceReferenceQuality.selectForSpeaker(wave, rate)
+        assertTrue(speaker.trimmed)
+        assertTrue(speaker.clippedFrames > 0)
+        assertTrue("Expected >= 25s gathered clean speech, got ${speaker.samples.size.toDouble() / rate}s", speaker.samples.size >= rate * 25)
+        assertTrue(speaker.samples.size <= rate * 30)
+        assertTrue(speaker.samples.all { kotlin.math.abs(it) < 0.95f })
+    }
+
+    @Test
     fun conditioningParsesValidBestRangeAndIgnoresInvalidRange() {
         val speaker = org.json.JSONArray((0 until 192).map { if (it == 0) 0.5 else 0.01 })
         val codes = org.json.JSONArray((0 until 160).map { org.json.JSONArray(List(16) { ch -> (it + ch) % 1024 }) })
