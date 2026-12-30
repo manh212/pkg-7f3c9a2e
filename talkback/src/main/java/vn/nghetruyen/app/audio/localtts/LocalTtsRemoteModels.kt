@@ -28,7 +28,7 @@ internal object LocalTtsRemoteModels {
         val base = LocalTtsCatalog.baseModels(context).first { it.id == release.model.id }
         val existing = RemoteModelStore.readRevision(context, base, release.model.revision)
         if (existing != null && existing.files.all { f ->
-            RemoteModelPackage.hash(File(RemoteModelStore.directory(context, existing), f.path), checkActive) == f.sha256
+            f.path == "voices.json" || RemoteModelPackage.hash(File(RemoteModelStore.directory(context, existing), f.path), checkActive) == f.sha256
         }) { progress(95); return existing }
 
         val invalidCandidate = RemoteModelStore.directory(context, release.model)

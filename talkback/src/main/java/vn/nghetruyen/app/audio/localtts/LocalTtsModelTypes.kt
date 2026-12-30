@@ -205,7 +205,18 @@ internal object ClonedVoiceStore {
             val path = file(context, id).absolutePath
             val loaded = profiles[path]
                 ?: runCatching {
-                    JSONObject(AtomicFile(File(path)).openRead().bufferedReader().use { it.readText() })
+                    val bytes = AtomicFile(File(path)).readFully()
+                    val encrypted = VoiceVault.isSealed(bytes)
+                    val raw = if (encrypted) VoiceVault.decrypt("clone/$id", bytes) else bytes
+                    val voice = JSONObject(raw.toString(Charsets.UTF_8))
+                    require(voice.getString("id") == id && voice.getString("format") == PROFILE_FORMAT)
+                    if (!encrypted) {
+                        TurboVoiceConditioning.resolve(voice, true)
+                        if (runCatching { write(context, id, voice) }.isFailure) {
+                            return@synchronized voice.takeIf { it.optString("revision") == expectedRevision }
+                        }
+                    }
+                    voice
                 }.getOrNull()?.also { value ->
                     profiles[path] = value
                     while (profiles.size > 16) profiles.remove(profiles.keys.first())
@@ -237,10 +248,11 @@ internal object ClonedVoiceStore {
 
     private fun write(context: Context, id: String, value: JSONObject) {
         val target = file(context, id)
+        val bytes = VoiceVault.encrypt("clone/$id", value.toString().toByteArray(Charsets.UTF_8))
         val atomic = AtomicFile(target)
         val output = atomic.startWrite()
         try {
-            output.write(value.toString().toByteArray(Charsets.UTF_8))
+            output.write(bytes)
             atomic.finishWrite(output)
         } catch (error: Throwable) {
             atomic.failWrite(output)
@@ -337,6 +349,7 @@ internal object ClonedVoiceStore {
         val target = file(context, id)
         profiles.remove(target.absolutePath)
         AtomicFile(target).delete()
+        if (target.exists() || File(target.path + ".bak").exists()) throw IOException("Không xóa được giọng đã lưu.")
     }
 
     fun exportVoiceJson(
@@ -531,6 +544,7 @@ internal object ClonedVoiceStore {
             if (matchById != null || matchByName != null) {
                 overwritten++
             }
+            write(context, id, copy)
             if (matchByName != null && matchByName.id != id) {
                 remove(context, matchByName.id)
                 affectedIds.add(matchByName.id)
@@ -541,7 +555,6 @@ internal object ClonedVoiceStore {
             if (matchById != null) {
                 existingByNameLower.remove(matchById.name.lowercase(Locale.ROOT))
             }
-            write(context, id, copy)
             affectedIds.add(id)
             val entry = ClonedVoice(
                 id = id,
@@ -606,6 +619,9 @@ internal object ClonedVoiceStore {
             copy.put("saved", true)
             parsed[id] = copy
         }
+        for ((id, obj) in parsed) {
+            write(context, id, obj)
+        }
         if (!merge) {
             directory(context).listFiles().orEmpty()
                 .filter { it.extension == "json" && isCustom(it.nameWithoutExtension) }
@@ -615,9 +631,6 @@ internal object ClonedVoiceStore {
                         remove(context, f.nameWithoutExtension)
                     }
                 }
-        }
-        for ((id, obj) in parsed) {
-            write(context, id, obj)
         }
         true
     }

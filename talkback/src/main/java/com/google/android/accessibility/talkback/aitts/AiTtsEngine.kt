@@ -219,7 +219,9 @@ object AiTtsEngine : InternalAiTts.Provider {
     val disk = session.archive ?: synchronized(session) {
       session.archive ?: SpeechArchive(
         app, InternalAiTts.ENGINE_ID,
-        SpeechArchive.identity(key.profile, key.voice, key.model, key.revision),
+        SpeechArchive.identity(key.profile, key.voice, key.model,
+          if (TurboLocalTtsBridge.isCustomVoiceId(key.voice)) key.revision else
+            key.revision + "/" + vn.nghetruyen.app.audio.localtts.DefaultVoicePack.cacheRevision()),
       ).also { session.archive = it }
     }
     if (cache.ready(session, text) == null) {
@@ -365,6 +367,7 @@ object AiTtsEngine : InternalAiTts.Provider {
 
   private fun prewarmAsync(app: Context) {
     if (!UserManagerCompat.isUserUnlocked(app)) return
+    AiVoiceModels.checkVoicePack(app)
     val version = warmVersion.incrementAndGet()
     val trace = AiVoiceTrace.start("prewarm")
     trace?.mark("queued", "version=$version")
@@ -396,7 +399,10 @@ object AiTtsEngine : InternalAiTts.Provider {
 
   override fun getVoices(context: Context): List<Voice> =
     if (!UserManagerCompat.isUserUnlocked(context) || !isLicensed(context)) emptyList()
-    else runCatching { AiVoiceRegistry.toAndroidVoices(context) }.getOrDefault(emptyList())
+    else runCatching {
+      AiVoiceModels.checkVoicePack(context)
+      AiVoiceRegistry.toAndroidVoices(context)
+    }.getOrDefault(emptyList())
 
   override fun getVoiceDisplayLabel(context: Context, voiceId: String): String =
     AiVoiceRegistry.labelFor(context, voiceId)

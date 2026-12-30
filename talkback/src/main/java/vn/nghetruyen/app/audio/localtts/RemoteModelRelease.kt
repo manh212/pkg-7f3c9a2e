@@ -135,7 +135,7 @@ internal object RemoteModelStore {
             return@runCatching onRetired()
         }
         require(File(dir, "installed").isFile &&
-            release.model.files.all { File(dir, it.path).let { f -> f.isFile && f.length() == it.size } })
+            release.model.files.all { it.path == "voices.json" || File(dir, it.path).let { f -> f.isFile && f.length() == it.size } })
         release.model
     }.getOrNull()
     private data class Verified(val model: LocalTtsModel, val at: Long)

@@ -1,0 +1,197 @@
+package vn.nghetruyen.app.audio.localtts
+
+import android.content.Context
+import android.os.SystemClock
+import com.google.android.accessibility.talkback.licensing.ServerAssetVault
+import com.google.android.accessibility.talkback.update.VpsDistribution
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.IOException
+import java.util.Base64
+import java.util.Locale
+import org.json.JSONArray
+import org.json.JSONObject
+
+internal object DefaultVoicePack {
+    private const val KIND = "meridian-default-voices"
+    private const val CHANNEL = "beta"
+    private const val LIMIT = 1024 * 1024
+    private const val SCOPE = "defaults-v1-beta"
+    private const val LEGACY_HASH = "e1f13cd2c2e0d29fdab5e15bfd7a30f3d7b768e6132bb43dd2b853f8efefdce9"
+    private val original = listOf("Ngọc Huyền", "Đức Trí")
+    private val presetId = Regex("preset_[a-f0-9]{32}")
+    private val updateLock = Any()
+    private data class Pack(val path: File, val version: Long, val digest: String,
+        val entries: List<LocalModelVoice>, val profiles: Map<String, String>)
+    @Volatile private var loaded: Pack? = null
+    @Volatile private var nextCheck = 0L
+
+    private fun target(context: Context) = File(context.noBackupFilesDir, "voice-packs/defaults.v1")
+
+    private fun unpack(file: File, encrypted: ByteArray): Pack {
+        val index = JSONObject(VoiceVault.decrypt(SCOPE, encrypted).toString(Charsets.UTF_8))
+        val voices = index.getJSONArray("voices")
+        val profiles = linkedMapOf<String, String>()
+        val entries = List(voices.length()) { i ->
+            val v = voices.getJSONObject(i)
+            val id = v.getString("id")
+            profiles[id] = v.getString("sealed")
+            LocalModelVoice(id, v.getString("name"))
+        }
+        return Pack(file, index.getLong("version"), index.getString("digest"), entries, profiles)
+    }
+
+    private fun current(context: Context): Pack? {
+        val file = target(context)
+        loaded?.takeIf { it.path == file }?.let { return it }
+        if (!file.isFile) return null
+        return synchronized(this) {
+            loaded?.takeIf { it.path == file } ?: runCatching {
+                require(file.length() in 1..(LIMIT * 3L))
+                unpack(file, file.readBytes()).also { loaded = it }
+            }.getOrNull()
+        }
+    }
+
+    fun available(context: Context, directory: File): Boolean =
+        loaded?.path == target(context) || target(context).isFile || File(directory, "voices.json").isFile
+
+    fun cacheRevision(): String = loaded?.digest ?: LEGACY_HASH
+
+    fun entries(context: Context): List<LocalModelVoice>? = current(context)?.entries
+
+    internal fun validate(json: JSONObject, version: Long): List<JSONObject> {
+        require(json.getString("kind") == KIND && json.getLong("version") == version)
+        require(json.getString("revision") == ClonedVoiceStore.UPSTREAM_REVISION)
+        val array = json.getJSONArray("voices")
+        require(array.length() in 2..128)
+        val ids = mutableSetOf<String>()
+        val names = mutableSetOf<String>()
+        val result = List(array.length()) { i ->
+            val voice = array.getJSONObject(i)
+            val id = voice.getString("id")
+            val name = voice.getString("name")
+            require(if (id in original) name == id else presetId.matches(id))
+            require(name.isNotBlank() && name == name.trim() && name.length <= 60 && name.none { Character.isISOControl(it) })
+            require(ids.add(id) && names.add(name.lowercase(Locale.ROOT)))
+            TurboVoiceConditioning.resolve(voice, false)
+            voice
+        }
+        require(ids.containsAll(original))
+        return result
+    }
+
+    private fun install(context: Context, version: Long, digest: String, voices: List<JSONObject>): Set<String> {
+        val rows = JSONArray()
+        for (voice in voices) {
+            val id = voice.getString("id")
+            val ciphertext = VoiceVault.encrypt("$SCOPE/$version/$id", voice.toString().toByteArray())
+            rows.put(JSONObject().put("id", id).put("name", voice.getString("name"))
+                .put("sealed", Base64.getEncoder().encodeToString(ciphertext)))
+        }
+        val index = JSONObject().put("version", version).put("digest", digest).put("voices", rows)
+        val bytes = VoiceVault.encrypt(SCOPE, index.toString().toByteArray())
+        val file = target(context)
+        val candidate = unpack(file, bytes)
+        return synchronized(this) {
+            val old = current(context)
+            if (old != null && old.version >= version) return@synchronized emptySet()
+            RemoteModelPackage.atomicWrite(file, bytes)
+            loaded = candidate
+            old?.profiles?.keys.orEmpty() + candidate.profiles.keys
+        }
+    }
+
+    private fun read(context: Context, suffix: String, limit: Int): ByteArray {
+        val url = "https://vps.meridian.local/api/v1/assets/pack/aitts/defaults-$CHANNEL.$suffix"
+        val connection = ServerAssetVault.openVpsAssetConnection(context, url)
+        try {
+            connection.connectTimeout = 8000
+            connection.readTimeout = 15000
+            if (connection.responseCode != 200) throw IOException("Không tải được gói giọng mặc định.")
+            return connection.inputStream.use { stream ->
+                val buffer = ByteArray(16384)
+                val output = ByteArrayOutputStream()
+                while (true) {
+                    val n = stream.read(buffer)
+                    if (n < 0) break
+                    require(output.size() + n <= limit)
+                    output.write(buffer, 0, n)
+                }
+                output.toByteArray()
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    internal fun descriptor(doc: JSONObject): Pair<Long, String> {
+        require(doc.getString("kind") == KIND && doc.getString("channel") == CHANNEL)
+        require(doc.getLong("size") in 1..LIMIT.toLong())
+        val version = doc.getLong("version")
+        val digest = doc.getString("sha256")
+        require(version in 1..999999999999L && digest.matches(Regex("[a-f0-9]{64}")))
+        return version to digest
+    }
+
+    fun refresh(context: Context, required: Boolean): Set<String> = synchronized(updateLock) {
+        val previous = current(context)
+        if (SystemClock.elapsedRealtime() < nextCheck && (!required || (previous?.version ?: 0) > 0)) {
+            return@synchronized emptySet()
+        }
+        nextCheck = SystemClock.elapsedRealtime() + 60000L
+        try {
+            val meta = VpsDistribution.verifyEnvelope(read(context, "json", 16384).toString(Charsets.UTF_8))
+            val (version, digest) = descriptor(meta)
+            val changed: Set<String> = if (previous != null && version <= previous.version) {
+                require(version == previous.version && digest == previous.digest)
+                emptySet()
+            } else {
+                val raw = read(context, "bin", meta.getInt("size"))
+                require(raw.size == meta.getInt("size") && RemoteModelPackage.hash(raw) == digest)
+                install(context, version, digest, validate(JSONObject(raw.toString(Charsets.UTF_8)), version))
+            }
+            nextCheck = SystemClock.elapsedRealtime() + 6 * 3600000L
+            runCatching { removeLegacy(context) }
+            changed
+        } catch (failure: Exception) {
+            if (required && (previous == null || previous.version == 0L)) {
+                throw IOException("Chưa tải được gói giọng mặc định. Hãy thử lại.", failure)
+            }
+            emptySet()
+        }
+    }
+
+    private fun removeLegacy(context: Context) {
+        for (model in LocalTtsCatalog.baseModels(context)) {
+            RemoteModelStore.root(context, model.id).listFiles().orEmpty().forEach { folder ->
+                if (File(folder, "installed").isFile) {
+                    val previous = File(folder, "voices.json")
+                    if (previous.length() == 180332L && RemoteModelPackage.hash(previous) == LEGACY_HASH) previous.delete()
+                }
+            }
+        }
+    }
+
+    @Synchronized
+    fun migrate(context: Context, directory: File) {
+        if (current(context) != null) return
+        val file = File(directory, "voices.json")
+        if (!file.isFile || file.length() != 180332L) return
+        val bytes = file.readBytes()
+        require(RemoteModelPackage.hash(bytes) == LEGACY_HASH)
+        val presets = JSONObject(bytes.toString(Charsets.UTF_8)).getJSONObject("presets")
+        val voices = original.map { id ->
+            presets.getJSONObject(id).put("name", id).put("id", id).also { TurboVoiceConditioning.resolve(it, false) }
+        }
+        install(context, 0, LEGACY_HASH, voices)
+        runCatching { removeLegacy(context) }
+    }
+
+    fun profile(context: Context, id: String, revision: String): JSONObject {
+        require(revision == ClonedVoiceStore.UPSTREAM_REVISION)
+        val pack = requireNotNull(current(context))
+        val bytes = Base64.getDecoder().decode(requireNotNull(pack.profiles[id]))
+        return JSONObject(VoiceVault.decrypt("$SCOPE/${pack.version}/$id", bytes).toString(Charsets.UTF_8))
+    }
+}

@@ -15,7 +15,7 @@ import java.io.File
 /**
  * End-to-end JVM unit tests for the 3-model AI Voice upgrade:
  * - Pure-Kotlin ByteLevelBpeTokenizer exact token parity
- * - catalog.json 3-model & strictly 2-voice (Giọng nữ / Giọng nam) integrity
+ * - catalog.json 3-model & strictly 2-voice (Ngọc Huyền / Đức Trí) integrity
  * - voice_clone.json & bundled ONNX assets integrity
  * - Quality-tier mapping, hardware session policies, Vietnamese chunking & audio pause alignment
  * - Voice cloning 3..30s trim bounds validation
@@ -86,12 +86,14 @@ class AiVoicePipelineTest {
         for (i in 0 until models.length()) {
             val m = models.getJSONObject(i)
             assertEquals("Đức Trí", m.getString("defaultVoice"))
+            val files = m.getJSONArray("files")
+            assertFalse((0 until files.length()).any { files.getJSONObject(it).getString("path") == "voices.json" })
             val voices = m.getJSONArray("voices")
             assertEquals("Model ${m.getString("id")} must have strictly 2 voices", 2, voices.length())
             assertEquals("Ngọc Huyền", voices.getJSONObject(0).getString("id"))
-            assertEquals("Giọng nữ", voices.getJSONObject(0).getString("name"))
+            assertEquals("Ngọc Huyền", voices.getJSONObject(0).getString("name"))
             assertEquals("Đức Trí", voices.getJSONObject(1).getString("id"))
-            assertEquals("Giọng nam", voices.getJSONObject(1).getString("name"))
+            assertEquals("Đức Trí", voices.getJSONObject(1).getString("name"))
         }
 
         assertTrue(
@@ -528,6 +530,44 @@ class AiVoicePipelineTest {
             .put("best_range_v", TurboVoiceConditioning.BEST_RANGE_VERSION)
         val withTooLong = TurboVoiceConditioning.resolve(tooLongObj, custom = true)
         assertFalse(withTooLong.hasBestRange)
+    }
+
+    @Test
+    fun voiceStorageAuthenticatesBothProfileIdentityAndContent() {
+        val key = javax.crypto.KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        val raw = "private-profile".toByteArray()
+        val encrypted = VoiceVault.encrypt("clone/a", raw, key)
+        assertFalse(raw.contentEquals(encrypted))
+        assertArrayEquals(raw, VoiceVault.decrypt("clone/a", encrypted, key))
+        assertTrue(runCatching { VoiceVault.decrypt("clone/b", encrypted, key) }.isFailure)
+        encrypted[encrypted.lastIndex] = (encrypted.last().toInt() xor 1).toByte()
+        assertTrue(runCatching { VoiceVault.decrypt("clone/a", encrypted, key) }.isFailure)
+    }
+
+    @Test
+    fun independentVoicePackPreservesOriginalIdsAndRejectsCustomOrMalformedRecords() {
+        val list = org.json.JSONArray()
+        val names = listOf("Ngọc Huyền", "Đức Trí") + List(16) { "Test $it" }
+        for ((i, name) in names.withIndex()) {
+            val id = if (i < 2) name else "preset_" + i.toString().padStart(32, '0')
+            list.put(JSONObject().put("id", id).put("name", name)
+                .put("speaker_emb", org.json.JSONArray(List(192) { 0.1 }))
+                .put("codes", org.json.JSONArray().put(org.json.JSONArray(List(16) { 12 }))))
+        }
+        val pack = JSONObject().put("kind", "meridian-default-voices").put("version", 1)
+            .put("revision", ClonedVoiceStore.UPSTREAM_REVISION).put("voices", list)
+        assertEquals(18, DefaultVoicePack.validate(pack, 1).size)
+        assertTrue(runCatching { DefaultVoicePack.validate(pack, 2) }.isFailure)
+        list.getJSONObject(2).put("id", "custom_" + "a".repeat(32))
+        assertTrue(runCatching { DefaultVoicePack.validate(pack, 1) }.isFailure)
+        list.getJSONObject(2).put("id", "preset_" + "a".repeat(32)).put("name", "Đức Trí")
+        assertTrue(runCatching { DefaultVoicePack.validate(pack, 1) }.isFailure)
+        list.getJSONObject(2).put("name", "Test").put("codes", org.json.JSONArray())
+        assertTrue(runCatching { DefaultVoicePack.validate(pack, 1) }.isFailure)
+        val meta = JSONObject().put("kind", "meridian-default-voices").put("channel", "beta")
+            .put("version", 1).put("size", 1200).put("sha256", "a".repeat(64))
+        assertEquals(1L, DefaultVoicePack.descriptor(meta).first)
+        assertTrue(runCatching { DefaultVoicePack.descriptor(meta.put("channel", "main")) }.isFailure)
     }
 
     @Test

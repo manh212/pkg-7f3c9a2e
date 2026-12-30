@@ -90,6 +90,7 @@ internal class CloneForm(context: Context) : LinearLayout(context) {
   val save = button("Lưu")
   val saved = button("Giọng đã lưu")
   val exportAll = button(context.getString(R.string.ai_tts_clone_export_all))
+  val deleteAll = button("Xóa tất cả giọng đã nhân bản")
   val importVoices = button(context.getString(R.string.ai_tts_clone_import))
   private val sampleControls = listOf<View>(listen, remove, start, end, denoise, input, preview, save)
 
@@ -101,10 +102,28 @@ internal class CloneForm(context: Context) : LinearLayout(context) {
     for (control in sampleControls) addView(control, -1, -2)
     addView(saved, -1, -2)
     addView(exportAll, -1, -2)
+    addView(deleteAll, -1, -2)
     addView(importVoices, -1, -2)
-    saved.visibility = GONE
-    exportAll.visibility = GONE
+    showSaved(false)
     showSample(false)
+  }
+
+  fun showSaved(present: Boolean) {
+    val state = if (present) VISIBLE else GONE
+    saved.visibility = state
+    exportAll.visibility = state
+    deleteAll.visibility = state
+  }
+
+  fun confirmDeleteAll(count: Int, onDelete: () -> Unit) {
+    require(count > 0)
+    AlertDialog.Builder(context)
+      .setTitle("Xóa tất cả giọng đã nhân bản?")
+      .setMessage("Sẽ xóa $count giọng đã lưu trên máy. Các giọng mặc định vẫn được giữ. Thao tác này không thể hoàn tác.")
+      .setNegativeButton("Hủy", null)
+      .setPositiveButton("Xóa tất cả") { _, _ -> onDelete() }
+      .setOnDismissListener { if (deleteAll.isEnabled && deleteAll.isShown) deleteAll.requestFocus() }
+      .show()
   }
 
   fun showSample(present: Boolean) {
@@ -211,6 +230,7 @@ class AiVoiceCloneActivity : Activity() {
     form.save.setOnClickListener { onSaveClicked() }
     form.saved.setOnClickListener { showSavedVoices() }
     form.exportAll.setOnClickListener { onExportAllClicked() }
+    form.deleteAll.setOnClickListener { onDeleteAllClicked() }
     form.importVoices.setOnClickListener { onImportClicked() }
     fun move(seconds: Int, start: Boolean) {
       val next = range.move(seconds, start, audioDurationSeconds)
@@ -743,9 +763,36 @@ class AiVoiceCloneActivity : Activity() {
   }
 
   private fun refreshVoiceList() {
-    val visibility = if (savedVoices().isEmpty()) View.GONE else View.VISIBLE
-    form.saved.visibility = visibility
-    form.exportAll.visibility = visibility
+    form.showSaved(savedVoices().isNotEmpty())
+  }
+
+  private fun onDeleteAllClicked() {
+    if (processing) return
+    val ids = savedVoices().map { it.id }.toSet()
+    if (ids.isEmpty()) {
+      form.showSaved(false)
+      return
+    }
+    form.confirmDeleteAll(ids.size) {
+      stopPlayback()
+      processing = true
+      form.enableControls(false)
+      val app = applicationContext
+      Thread({
+        val result = runCatching { AiVoiceRegistry.deleteSavedClones(app, ids) }
+        runOnUiThread {
+          if (destroyed.get() || isFinishing) return@runOnUiThread
+          processing = false
+          form.enableControls(true)
+          refreshVoiceList()
+          val target = if (form.deleteAll.isShown) form.deleteAll else form.importVoices
+          target.requestFocus()
+          target.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
+          message(if (result.isSuccess) "Đã xóa ${ids.size} giọng đã nhân bản." else
+            "Chưa xóa được tất cả giọng. Hãy kiểm tra lại danh sách.")
+        }
+      }, "ai-voice-delete").start()
+    }
   }
 
   private fun showSavedVoices() {

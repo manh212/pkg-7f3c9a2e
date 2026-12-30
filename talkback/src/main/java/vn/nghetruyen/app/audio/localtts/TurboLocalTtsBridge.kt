@@ -72,11 +72,12 @@ object TurboLocalTtsBridge {
     }
 
     fun isModelInstalled(context: Context, modelId: String): Boolean =
-        LocalTtsCatalog.isRemoteInstalled(context, modelId)
+        activeModel(context, modelId) != null
 
     fun activeModel(context: Context, modelId: String): LocalTtsModel? {
         val base = LocalTtsCatalog.baseModels(context).firstOrNull { it.id == modelId } ?: return null
-        return RemoteModelStore.active(context, base)
+        val model = RemoteModelStore.active(context, base) ?: return null
+        return model.takeIf { DefaultVoicePack.available(context, LocalTtsCatalog.directory(context, it)) }
     }
 
     fun hasLocalInt8Acoustic(context: Context, model: LocalTtsModel): Boolean =
@@ -93,7 +94,7 @@ object TurboLocalTtsBridge {
 
     fun builtInVoices(context: Context): List<LocalModelVoice> {
         val first = LocalTtsCatalog.baseModels(context).firstOrNull() ?: return emptyList()
-        return first.voices
+        return DefaultVoicePack.entries(context) ?: first.voices
     }
 
     fun defaultVoiceId(context: Context): String =
@@ -182,6 +183,10 @@ object TurboLocalTtsBridge {
         val activeContext = coroutineContext
         val base = LocalTtsCatalog.baseModels(context).firstOrNull { it.id == modelId }
             ?: throw IOException("Không tìm thấy cấu hình dữ liệu giọng nói.")
+        require(base.upstreamRevision == ClonedVoiceStore.UPSTREAM_REVISION)
+        val updated = DefaultVoicePack.refresh(context, required = true)
+        updated.forEach { com.google.android.accessibility.talkback.aitts.AiTtsEngine.forgetVoice(it) }
+        activeContext.ensureActive()
         var manifestError: Exception? = null
         val release = try {
             LocalTtsRemoteModels.fetch(context, modelId) { activeContext.ensureActive() }
@@ -193,6 +198,9 @@ object TurboLocalTtsBridge {
             null
         }
         if (release != null) {
+            require(release.model.upstreamRevision == ClonedVoiceStore.UPSTREAM_REVISION) {
+                "Mô hình chưa tương thích với gói giọng mặc định."
+            }
             val current = RemoteModelStore.active(context, base)
             if (!release.requiresInstall(current)) {
                 if (modelId == MODEL_LOW_ID && current != null) {
@@ -237,12 +245,14 @@ object TurboLocalTtsBridge {
         val app = context.applicationContext
         require(profile.modelId == model.id && profile.modelRevision == model.revision)
         val directory = LocalTtsCatalog.directory(app, model)
+        DefaultVoicePack.migrate(app, directory)
         val projectionBytes = model.runtimeDefaults?.projectionPath
             ?.let { File(directory, it).takeIf(File::isFile)?.readBytes() }
             ?: app.assets.open(TurboInt8Variants.projectionAsset(model.id)).use { it.readBytes() }
         val runtime = VieNeuTurboRuntime(
             directory = directory,
             projectionGraph = projectionBytes,
+            presetVoice = { voiceId -> DefaultVoicePack.profile(app, voiceId, model.upstreamRevision) },
             customVoice = { voiceId -> ClonedVoiceStore.profile(app, voiceId, model.upstreamRevision) },
             profile = profile,
             persistBestRange = { voiceId, startFrame, endFrame ->

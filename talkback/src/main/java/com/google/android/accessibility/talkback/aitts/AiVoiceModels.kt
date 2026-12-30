@@ -15,6 +15,7 @@ import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.utils.output.InternalAiTts
 import com.google.android.libraries.accessibility.utils.log.LogUtils
 import kotlinx.coroutines.runBlocking
+import vn.nghetruyen.app.audio.localtts.DefaultVoicePack
 import vn.nghetruyen.app.audio.localtts.LocalTtsModel
 import vn.nghetruyen.app.audio.localtts.TurboLocalTtsBridge
 import java.io.File
@@ -162,6 +163,31 @@ object AiVoiceModels {
     ensureQualityDownloading(app, InternalAiTts.QUALITY_LOW)
   }
 
+  private val checkingPack = java.util.concurrent.atomic.AtomicBoolean(false)
+  @Volatile private var nextPackAttempt = 0L
+
+  internal fun checkVoicePack(context: Context) {
+    if (SystemClock.elapsedRealtime() < nextPackAttempt || !checkingPack.compareAndSet(false, true)) return
+    val app = context.applicationContext
+    ttsExecutor.execute {
+      try {
+        if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.isLicensed(app)) return@execute
+        val model = resolveModel(app, InternalAiTts.QUALITY_LOW) ?: return@execute
+        val directory = vn.nghetruyen.app.audio.localtts.LocalTtsCatalog.directory(app, model)
+        runCatching { DefaultVoicePack.migrate(app, directory) }
+        if (!com.google.android.accessibility.talkback.licensing.AccountSession.isCachedDeveloper(app)) return@execute
+        val changed = DefaultVoicePack.refresh(app, required = false)
+        if (changed.isNotEmpty()) {
+          changed.forEach { AiTtsEngine.forgetVoice(it) }
+          main.post { if (!downloading()) ttsListeners.forEach { it(DownloadState.Ready) } }
+        }
+      } finally {
+        nextPackAttempt = SystemClock.elapsedRealtime() + 60000L
+        checkingPack.set(false)
+      }
+    }
+  }
+
   fun ensureTtsDownloading(context: Context) {
     ensureQualityDownloading(context, InternalAiTts.getActiveQuality(context))
   }
@@ -179,6 +205,7 @@ object AiVoiceModels {
     val lowFirst = clamped != InternalAiTts.QUALITY_LOW && !installed && !isAnyTierReady(app)
     synchronized(ttsLock) {
       if (installed) {
+        checkVoicePack(app)
         if (clamped == InternalAiTts.QUALITY_LOW) {
           ensureNormalInt8AcousticInBackground(app)
         }
@@ -320,6 +347,7 @@ object AiVoiceModels {
     if (legacyCleaned) return
     legacyCleaned = true
     cloneExecutor.execute {
+      runCatching { TurboLocalTtsBridge.cleanStaleDrafts(app) }
       val legacyFiles = listOf(
         "ai_tts_fp32",
         "ai_tts_clone",

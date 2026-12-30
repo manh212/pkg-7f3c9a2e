@@ -28,6 +28,34 @@ import vn.nghetruyen.app.audio.localtts.TurboLocalTtsBridge
 @Config(sdk = [34])
 class ReaderAudioTest {
   @Test
+  fun deletingSavedClonesIsAdjacentToExportAndRequiresConfirmation() {
+    val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+    val form = CloneForm(activity)
+    activity.setContentView(form)
+    assertEquals(View.GONE, form.deleteAll.visibility)
+    form.showSaved(true)
+    assertSame(form.deleteAll, form.getChildAt(form.indexOfChild(form.exportAll) + 1))
+    val node = form.deleteAll.createAccessibilityNodeInfo()
+    assertEquals("Xóa tất cả giọng đã nhân bản", node.text.toString())
+    assertNull(node.contentDescription)
+    var deleted = 0
+    form.deleteAll.setOnClickListener { form.confirmDeleteAll(3) { deleted++ } }
+    assertTrue(form.deleteAll.performClick())
+    val cancel = requireNotNull(ShadowAlertDialog.getLatestAlertDialog())
+    requireNotNull(cancel.getButton(android.content.DialogInterface.BUTTON_NEGATIVE)).performClick()
+    org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+    assertEquals(0, deleted)
+    form.deleteAll.performClick()
+    val confirm = requireNotNull(ShadowAlertDialog.getLatestAlertDialog())
+    requireNotNull(confirm.getButton(android.content.DialogInterface.BUTTON_POSITIVE)).performClick()
+    org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+    assertEquals(1, deleted)
+    form.showSaved(false)
+    assertEquals(View.GONE, form.deleteAll.visibility)
+    assertEquals(View.VISIBLE, form.importVoices.visibility)
+  }
+
+  @Test
   fun preparationTracksGenerationTimePerModelAndPlaybackSpeed() {
     val policy = SpeechBufferPolicy()
     val second = AiTtsSynthesizer.SAMPLE_RATE

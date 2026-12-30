@@ -25,13 +25,13 @@ import kotlin.math.sqrt
 internal class VieNeuTurboRuntime(
     directory: File,
     projectionGraph: ByteArray,
+    private val presetVoice: (String) -> JSONObject,
     private val customVoice: (String) -> JSONObject? = { null },
     profile: LocalTtsRuntimeProfile,
     private val persistBestRange: (String, Int, Int) -> Unit = { _, _, _ -> },
 ) : NeuralTtsRuntime(directory, profile) {
     override val sampleRate = 48_000
     private val config = JSONObject(File(directory, "config.json").readText())
-    private val presets = JSONObject(File(directory, "voices.json").readText()).getJSONObject("presets")
     private val hidden = config.getInt("hidden_size")
     private val layers = config.getInt("num_hidden_layers")
     private val localLayers = config.getInt("local_num_hidden_layers")
@@ -259,13 +259,13 @@ internal class VieNeuTurboRuntime(
     private fun resolveProfile(voice: String): TurboVoiceConditioning.Profile =
         conditioning.getOrPut(voice) {
             val custom = customVoice(voice)
-            val base = TurboVoiceConditioning.resolve(custom ?: presets.getJSONObject(voice), custom != null)
+            val base = TurboVoiceConditioning.resolve(custom ?: presetVoice(voice), custom != null || voice.startsWith("preset_"))
             if (base.isCustom && !base.hasBestRange && base.codes.size > CUSTOM_REFERENCE_FRAME_LIMIT) {
                 val best = detectBestCustomRange(base.codes)
                 if (best != null) {
                     val start = best.first
                     val end = best.last + 1
-                    runCatching { persistBestRange(voice, start, end) }
+                    if (custom != null) runCatching { persistBestRange(voice, start, end) }
                     base.copy(bestStart = start, bestEnd = end, hasBestRange = true)
                 } else {
                     base

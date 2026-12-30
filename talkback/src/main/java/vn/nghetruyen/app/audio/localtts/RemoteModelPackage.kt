@@ -160,6 +160,23 @@ internal object RemoteModelPackage {
                 }
                 val spec = expected[entry.name] ?: error("Gói chứa tệp ngoài manifest: ${entry.name}")
                 require(seen.add(entry.name)) { "Tệp lặp trong gói." }
+                if (spec.path == "voices.json") {
+                    require(spec.size <= 1024 * 1024)
+                    val legacy = MessageDigest.getInstance("SHA-256")
+                    val buffer = ByteArray(16384)
+                    var size = 0L
+                    while (true) {
+                        checkActive()
+                        val n = zip.read(buffer)
+                        if (n < 0) break
+                        size += n
+                        require(size <= spec.size)
+                        legacy.update(buffer, 0, n)
+                    }
+                    require(size == spec.size && legacy.digest().joinToString("") { "%02x".format(it) } == spec.sha256)
+                    zip.closeEntry()
+                    continue
+                }
                 val target = File(staging, spec.path)
                 require(target.canonicalPath.startsWith(staging.canonicalPath + File.separator))
                 target.parentFile?.mkdirs(); var size = 0L

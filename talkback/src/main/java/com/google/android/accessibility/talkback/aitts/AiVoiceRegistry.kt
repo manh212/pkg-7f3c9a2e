@@ -55,7 +55,11 @@ object AiVoiceRegistry {
 
   fun labelFor(context: Context, voiceId: String?): String {
     if (voiceId.isNullOrEmpty()) return ""
-    val found = allEntries(context).firstOrNull { it.id == voiceId }
+    val found = if (TurboLocalTtsBridge.isCustomVoiceId(voiceId)) {
+      clonedVoices(context).firstOrNull { it.id == voiceId }
+    } else {
+      builtInVoices(context).firstOrNull { it.id == voiceId }
+    }
     return found?.label ?: voiceId
   }
 
@@ -131,6 +135,14 @@ object AiVoiceRegistry {
     if (selectedVoiceId(context) == voiceId) {
       setSelectedVoiceId(context, defaultVoiceId(context))
     }
+  }
+
+  @Synchronized
+  @Throws(IOException::class)
+  internal fun deleteSavedClones(context: Context, ids: Set<String>) {
+    val saved = clonedVoices(context).map { it.id }.toSet()
+    require(saved == ids && ids.all { TurboLocalTtsBridge.isCustomVoiceId(it) })
+    for (id in ids) deleteClonedVoice(context, id)
   }
 
   @Synchronized

@@ -11,11 +11,11 @@
       "voices": [
         {
           "id": "Ngọc Huyền",
-          "name": "Giọng nữ"
+          "name": "Ngọc Huyền"
         },
         {
           "id": "Đức Trí",
-          "name": "Giọng nam"
+          "name": "Đức Trí"
         }
       ],
       "files": [
@@ -84,12 +84,6 @@
           "url": "",
           "size": 27053798,
           "sha256": "eee054972551598bbd17c3a545d1591f1cc97af8e50a06c1e274017dd9ff4f69"
-        },
-        {
-          "path": "voices.json",
-          "url": "",
-          "size": 180332,
-          "sha256": "e1f13cd2c2e0d29fdab5e15bfd7a30f3d7b768e6132bb43dd2b853f8efefdce9"
         }
       ],
       "familyId": "vieneu-turbo",
@@ -108,11 +102,11 @@
       "voices": [
         {
           "id": "Ngọc Huyền",
-          "name": "Giọng nữ"
+          "name": "Ngọc Huyền"
         },
         {
           "id": "Đức Trí",
-          "name": "Giọng nam"
+          "name": "Đức Trí"
         }
       ],
       "files": [
@@ -175,12 +169,6 @@
           "url": "https://vps.meridian.local/api/v1/assets/blob/3e291c883bb7d11ff2fe8e964e3e495519760358859f35c951254c7741592731",
           "size": 17036,
           "sha256": "3e291c883bb7d11ff2fe8e964e3e495519760358859f35c951254c7741592731"
-        },
-        {
-          "path": "voices.json",
-          "url": "https://vps.meridian.local/api/v1/assets/blob/e1f13cd2c2e0d29fdab5e15bfd7a30f3d7b768e6132bb43dd2b853f8efefdce9",
-          "size": 180332,
-          "sha256": "e1f13cd2c2e0d29fdab5e15bfd7a30f3d7b768e6132bb43dd2b853f8efefdce9"
         },
         {
           "path": "sea_g2p.bin",

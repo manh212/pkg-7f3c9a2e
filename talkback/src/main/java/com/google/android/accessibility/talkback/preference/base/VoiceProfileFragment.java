@@ -101,6 +101,10 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
         if (root == null || statusText == null || !InternalAiTts.isAiEngine(activeEngineForVoices)) {
           return;
         }
+        if (ready && !failed && percent == 100) {
+          voices = new ArrayList<>(InternalAiTts.getVoices(requireContext()));
+          updateVoiceLists(profile().language());
+        }
         if (failed) root.announceForAccessibility(statusText);
       };
   private @Nullable ListPreference voicePref;

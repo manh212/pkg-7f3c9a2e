@@ -1566,7 +1566,6 @@ object SettingsBackup {
         backupContactsJson(context)?.let { root.put(PHONE_CONTACTS_KEY, it) }
       }
     }
-    backupAiClonedVoicesJson(context)?.let { root.put(AI_CLONED_VOICES_KEY, it) }
     backupServerAssetsManifest(context)?.let { root.put(SERVER_ASSETS_KEY, it) }
     backupLocalModelsManifest(context)?.let { root.put(LOCAL_MODELS_KEY, it) }
     return root.toString(2)
@@ -1583,7 +1582,6 @@ object SettingsBackup {
     when {
       item == BackupItem.SETTINGS -> {
         root.put("files", exportFiles(context, includeSecrets = false))
-        backupAiClonedVoicesJson(context)?.let { root.put(AI_CLONED_VOICES_KEY, it) }
       }
       item.isPrefSubset -> {
         root.put(
@@ -2041,15 +2039,6 @@ object SettingsBackup {
     } catch (e: Throwable) {
       LogUtils.w(TAG, "Failed to re-apply plugin settings after reinstall: %s", e)
     }
-  }
-
-  private fun backupAiClonedVoicesJson(context: Context): JSONArray? {
-    if (!UserManagerCompat.isUserUnlocked(context)) return null
-    return runCatching {
-        val arr = JSONArray(TurboLocalTtsBridge.backupClonedVoicesJson(context))
-        if (arr.length() > 0) arr else null
-      }
-      .getOrNull()
   }
 
   private fun backupServerAssetsManifest(context: Context): JSONObject? {
