@@ -26,12 +26,18 @@ internal class VieNeuClarity(highTier: Boolean = false) {
   }
 
   private val highPass65 = Biquad(0.99400166, -1.98800332, 0.99400166, -1.98796734, 0.98803930)
-  private val antiMud280 = Biquad(0.99816348, -1.95694060, 0.96009230, -1.95694060, 0.95825578)
-  private val clarity3200 = Biquad(1.06266339, -1.49899954, 0.57819588, -1.49899954, 0.64085928)
+  // Chest warmth (+1.5 dB @ 155 Hz, Q=1.1) and tight anti-mud cut (-1.5 dB @ 350 Hz, Q=1.4)
+  private val warmth155 = Biquad(1.00158116, -1.98281576, 0.98164279, -1.98281576, 0.98322395)
+  private val antiMud350 = Biquad(0.99722133, -1.96289921, 0.96773976, -1.96289921, 0.96496108)
+  // Articulate presence (+2.6 dB @ 3.3 kHz, Q=1.05)
+  private val clarity3300 = Biquad(1.05112385, -1.55019632, 0.65587166, -1.55019632, 0.70699551)
+  // Normal tier: bright vocal air (+1.3 dB @ 9.0 kHz) while gently rolling off >13.2 kHz INT8 grit.
+  // High tier: smooth open air shelf (+1.6 dB @ 9.5 kHz).
+  private val normalAir9000 = if (highTier) null else Biquad(1.03251015, -0.61124854, 0.56475927, -0.61124854, 0.59726942)
   private val hfShape = if (highTier) {
-    Biquad(1.03651400, -0.10042024, 0.17955805, -0.05648514, 0.17213695)
+    Biquad(1.11543807, -0.47098369, 0.18525434, -0.32195364, 0.15166236)
   } else {
-    Biquad(0.90879632, -0.02070243, 0.15600817, -0.13048215, 0.17458421)
+    Biquad(0.88673377, 0.23117343, 0.16281606, 0.10712116, 0.17360211)
   }
   private val sibilanceBand = Biquad(0.18010549, 0.0, -0.18010549, -1.04854506, 0.63978903)
   private var sibilancePower = 0.0
@@ -42,7 +48,10 @@ internal class VieNeuClarity(highTier: Boolean = false) {
 
   fun apply(input: Float): Float {
     val clean = highPass65.step(input.toDouble())
-    val shaped = hfShape.step(clarity3200.step(antiMud280.step(clean)))
+    val body = antiMud350.step(warmth155.step(clean))
+    val present = clarity3300.step(body)
+    val bright = normalAir9000?.step(present) ?: present
+    val shaped = hfShape.step(bright)
     val sibilant = sibilanceBand.step(shaped)
     sibilancePower += 0.00692 * (sibilant * sibilant - sibilancePower)
     totalPower += 0.00692 * (shaped * shaped - totalPower)
