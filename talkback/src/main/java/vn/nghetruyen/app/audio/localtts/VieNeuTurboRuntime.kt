@@ -267,7 +267,10 @@ internal class VieNeuTurboRuntime(
         return out
     }
 
-    override fun prepareText(text: String): String = TurboCueFrontend.transform(text) { (SeaPhonemizer.normalize(phonemizer, it.toByteArray())?.toString(Charsets.UTF_8) ?: it) }
+    override fun prepareText(text: String): String = TurboCueFrontend.transform(text) {
+        val vi = VietnameseSpeechNormalizer.normalize(it)
+        SeaPhonemizer.normalize(phonemizer, vi.toByteArray())?.toString(Charsets.UTF_8) ?: vi
+    }
 
     private fun speakerAnchor(speaker: FloatArray): FloatArray {
         val vector = FloatArray(hidden) { row ->
@@ -538,7 +541,12 @@ internal class VieNeuTurboRuntime(
     override suspend fun synthesize(text: String, voice: String): FloatArray {
         checkCurrent()
         coroutineContext.ensureActive()
-        val phones = measure("phonemize") { TurboCueFrontend.transform(text) { (SeaPhonemizer.phonemize(phonemizer, it.toByteArray())?.toString(Charsets.UTF_8) ?: "") } }
+        val phones = measure("phonemize") {
+            TurboCueFrontend.transform(text) {
+                val vi = VietnameseSpeechNormalizer.normalize(it)
+                SeaPhonemizer.phonemize(phonemizer, vi.toByteArray())?.toString(Charsets.UTF_8) ?: ""
+            }
+        }
         val phoneIds = measure("tokenize") {
             tokenizer!!.encode(phones)
         }

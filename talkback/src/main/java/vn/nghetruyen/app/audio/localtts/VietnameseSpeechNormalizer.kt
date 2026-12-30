@@ -1,0 +1,570 @@
+package vn.nghetruyen.app.audio.localtts
+
+import java.util.Locale
+
+internal object VietnameseSpeechNormalizer {
+
+    private val DIGITS = arrayOf("không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín")
+    private val SCALES = arrayOf("", "nghìn", "triệu", "tỷ", "nghìn tỷ", "triệu tỷ")
+
+    private val LETTER_MAP = mapOf(
+        'ă' to "á",
+        'â' to "ớ",
+        'b' to "bờ",
+        'c' to "cờ",
+        'd' to "dờ",
+        'đ' to "đờ",
+        'f' to "ép",
+        'g' to "gờ",
+        'h' to "hờ",
+        'j' to "di",
+        'k' to "ca",
+        'l' to "lờ",
+        'm' to "mờ",
+        'n' to "nờ",
+        'p' to "pờ",
+        'q' to "cu",
+        'r' to "rờ",
+        's' to "sờ",
+        't' to "tờ",
+        'v' to "vờ",
+        'w' to "vê kép",
+        'x' to "ích",
+        'z' to "dét",
+    )
+
+    private val UPPER_VOWEL_LOWER = setOf('A', 'E', 'I', 'O', 'U', 'Y')
+    private val DATE_PREFIX_WORDS = setOf("ngày", "mùng", "mồng", "hôm", "sáng", "chiều", "tối", "đêm", "lễ", "dịp")
+
+    private val TAG_REGEX = Regex("""<en>|</en>|<\|emotion_[123]\|>""", RegexOption.IGNORE_CASE)
+
+    private val PHONE_INTL_REGEX = Regex("""(?<![\p{L}\d])\+84(?:[ .-]?\d){9,10}(?![\p{L}\d])""")
+    private val PHONE_LOCAL_REGEX = Regex("""(?<![\p{L}\d])0[1-9]\d?(?:[ .-]?\d{2,4}){2,4}(?![\p{L}\d])""")
+    private val PHONE_HOTLINE_REGEX = Regex("""(?<![\p{L}\d])1[89]00(?:[ .-]?\d){4,6}(?![\p{L}\d])""")
+
+    private val FULL_DATE_REGEX = Regex("""(?<!\d)(\d{1,2})([/\-.])(\d{1,2})\2(\d{4})(?!\d)""")
+    private val ISO_DATE_REGEX = Regex("""(?<!\d)(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)""")
+    private val MONTH_YEAR_REGEX = Regex("""(?<!\d)(\d{1,2})/(\d{4})(?!\d)""")
+    private val DAY_MONTH_REGEX = Regex("""(?<!\d)(\d{1,2})/(\d{1,2})(?!\d)""")
+
+    private val TIME_HMS_REGEX = Regex("""(?<!\d)(\d{1,2}):(\d{2}):(\d{2})(?!\d)""")
+    private val TIME_HM_REGEX = Regex("""(?<!\d)(\d{1,2}):(\d{2})(?:\s*(AM|PM|a\.m\.|p\.m\.))?(?![\p{L}\d])""", RegexOption.IGNORE_CASE)
+    private val TIME_H_SHORT_REGEX = Regex("""(?<![\p{L}\d])(\d{1,2})[hH](\d{2})(?![\p{L}\d])""")
+    private val TIME_H_ONLY_REGEX = Regex("""(?<![\p{L}\d])(\d{1,2})[hH](?![\p{L}\d])""")
+
+    private val VERSION_V_REGEX = Regex("""(?<![\p{L}\d])[vV](\d+(?:\.\d+)+)(?![\p{L}\d])""")
+    private val VERSION_MULTI_DOT_REGEX = Regex("""(?<![\p{L}\d])(\d+(?:\.\d+){2,})(?![\p{L}\d])""")
+
+    private val CURRENCY_PREFIX_REGEX = Regex("""(?<![\p{L}\d])([\$€£¥₫])\s*(\d+(?:[.,]\d+)*)(?![\p{L}\d])""")
+    private val NETWORK_GEN_REGEX = Regex("""(?<![\p{L}\d])([2-6])G(?![\p{L}\d])""")
+    private val RESOLUTION_K_REGEX = Regex("""(?<![\p{L}\d])([248])K(?![\p{L}\d])""")
+
+    private val UNIT_SUFFIX_REGEX = Regex(
+        """(?<![\p{L}\d])((?:(?<=^|[\s(\[{=,:;])-)?\d+(?:[.,]\d+)*)\s*(Gbps|Mbps|kbps|Kbps|TB|tb|GB|gb|MB|mb|KB|kb|GHz|MHz|kHz|KHz|Hz|mAh|fps|FPS|km/h|m/s|km²|km2|m²|m2|m³|m3|km|cm|mm|kg|mg|ml|mL|ms|px|°C|℃|°F|℉|°|%|VNĐ|VND|vnd|USD|usd|₫|đ)(?![\p{L}\d])"""
+    )
+    private val TIGHT_UNIT_SUFFIX_REGEX = Regex(
+        """(?<![\p{L}\d])((?:(?<=^|[\s(\[{=,:;])-)?\d+(?:[.,]\d+)*)(tr|g|l|L|m|s|k|K|W|V)(?![\p{L}\d])"""
+    )
+
+    private val ALPHANUM_REGEX = Regex("""(?<![\p{L}\d])(?=[\p{L}\d]*[\p{L}])(?=[\p{L}\d]*\d)[\p{L}\d]+(?![\p{L}\d])""")
+    private val ALPHANUM_RUN_REGEX = Regex("""[\p{L}]+|\d+""")
+
+    private val RANGE_REGEX = Regex("""(?<![\p{L}\d])(\d+(?:[.,]\d+)*)-(\d+(?:[.,]\d+)*)(?![\p{L}\d])""")
+    private val FRACTION_REGEX = Regex("""(?<![\p{L}\d])(\d+)/(\d+)(?![\p{L}\d])""")
+    private val NEGATIVE_NUM_REGEX = Regex("""(?<=^|[\s(\[{=,:;])-(\d+(?:[.,]\d+)*)(?![\p{L}\d])""")
+    private val NUMBER_REGEX = Regex("""(?<![\p{L}\d])(\d+(?:[.,]\d+)*)(?![\p{L}\d])""")
+
+    private val STANDALONE_LETTER_REGEX = Regex("""(?<![\p{L}])(?<![\p{L}]['’])([\p{L}])(?![\p{L}])(?!['’][\p{L}])""")
+    private val SYMBOL_PLUS_REGEX = Regex("""(?<=\S)\+(?=\S)|(?<=^|\s)\+(?=\s|$|\d)""")
+    private val MULTI_SPACE_REGEX = Regex("""[ \t\u00A0]+""")
+    private val SPACE_BEFORE_PUNC_REGEX = Regex(""" +([,.;:!?…])""")
+    private val LAST_WORD_REGEX = Regex("""([\p{L}]+)\s*$""")
+    private val VOWEL_CHECK_REGEX = Regex("""[aeiouyăâêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]""", RegexOption.IGNORE_CASE)
+
+    fun normalize(input: String): String {
+        if (input.isBlank()) return input
+        if (!TAG_REGEX.containsMatchIn(input)) return normalizeSegment(input).trim()
+        val out = StringBuilder(input.length + 32)
+        var cursor = 0
+        for (m in TAG_REGEX.findAll(input)) {
+            if (m.range.first > cursor) {
+                out.append(normalizeSegment(input.substring(cursor, m.range.first)))
+            }
+            out.append(m.value)
+            cursor = m.range.last + 1
+        }
+        if (cursor < input.length) {
+            out.append(normalizeSegment(input.substring(cursor)))
+        }
+        return out.toString().trim()
+    }
+
+    private fun normalizeSegment(input: String): String {
+        var text = input
+        text = replacePhones(text)
+        text = replaceDates(text)
+        text = replaceTimes(text)
+        text = replaceVersions(text)
+        text = replaceCurrencyPrefix(text)
+        text = NETWORK_GEN_REGEX.replace(text) { "${readInteger(it.groupValues[1])} gờ" }
+        text = RESOLUTION_K_REGEX.replace(text) { "${readInteger(it.groupValues[1])} ca" }
+        text = replaceUnits(text)
+        text = replaceAlphanumeric(text)
+        text = replaceRangesAndFractions(text)
+        text = NEGATIVE_NUM_REGEX.replace(text) { "âm ${readNumberToken(it.groupValues[1])}" }
+        text = NUMBER_REGEX.replace(text) { readNumberToken(it.groupValues[1]) }
+        text = replaceSymbols(text)
+        text = replaceStandaloneLetters(text)
+        return cleanupSpaces(text)
+    }
+
+    private fun replacePhones(input: String): String {
+        var text = PHONE_INTL_REGEX.replace(input) { m ->
+            val raw = m.value.removePrefix("+84")
+            val digits = raw.filter(Char::isDigit)
+            if (digits.length in 9..10) {
+                "cộng tám bốn, ${spellPhoneGroups(raw.trim())}"
+            } else {
+                m.value
+            }
+        }
+        text = PHONE_HOTLINE_REGEX.replace(text) { m ->
+            val digits = m.value.filter(Char::isDigit)
+            if (digits.length in 8..10) {
+                spellPhoneGroups(m.value)
+            } else {
+                m.value
+            }
+        }
+        text = PHONE_LOCAL_REGEX.replace(text) { m ->
+            val digits = m.value.filter(Char::isDigit)
+            if (digits.length in 10..11) {
+                spellPhoneGroups(m.value)
+            } else {
+                m.value
+            }
+        }
+        return text
+    }
+
+    private fun spellPhoneGroups(raw: String): String {
+        val parts = raw.split(Regex("""[\s.-]+""")).filter { it.isNotEmpty() }
+        if (parts.size >= 2) {
+            return parts.joinToString(", ") { readDigits(it) }
+        }
+        val digits = raw.filter(Char::isDigit)
+        val chunks = when (digits.length) {
+            10 -> listOf(digits.substring(0, 4), digits.substring(4, 7), digits.substring(7))
+            11 -> listOf(digits.substring(0, 4), digits.substring(4, 7), digits.substring(7))
+            9 -> listOf(digits.substring(0, 3), digits.substring(3, 6), digits.substring(6))
+            8 -> listOf(digits.substring(0, 4), digits.substring(4))
+            else -> listOf(digits)
+        }
+        return chunks.joinToString(", ") { readDigits(it) }
+    }
+
+    private fun replaceDates(input: String): String {
+        var text = FULL_DATE_REGEX.replace(input) { m ->
+            val d = m.groupValues[1].toIntOrNull() ?: return@replace m.value
+            val mo = m.groupValues[3].toIntOrNull() ?: return@replace m.value
+            val y = m.groupValues[4].toIntOrNull() ?: return@replace m.value
+            if (d !in 1..31 || mo !in 1..12 || y !in 1000..2999) return@replace m.value
+            val prev = previousWord(input, m.range.first)
+            val prefix = if (prev == "ngày") "" else "ngày "
+            "$prefix${readInteger(d.toString())} tháng ${readMonth(mo)} năm ${readInteger(y.toString())}"
+        }
+        text = ISO_DATE_REGEX.replace(text) { m ->
+            val y = m.groupValues[1].toIntOrNull() ?: return@replace m.value
+            val mo = m.groupValues[2].toIntOrNull() ?: return@replace m.value
+            val d = m.groupValues[3].toIntOrNull() ?: return@replace m.value
+            if (y !in 1900..2999 || mo !in 1..12 || d !in 1..31) return@replace m.value
+            val prev = previousWord(text, m.range.first)
+            val prefix = if (prev == "ngày") "" else "ngày "
+            "$prefix${readInteger(d.toString())} tháng ${readMonth(mo)} năm ${readInteger(y.toString())}"
+        }
+        text = MONTH_YEAR_REGEX.replace(text) { m ->
+            val mo = m.groupValues[1].toIntOrNull() ?: return@replace m.value
+            val y = m.groupValues[2].toIntOrNull() ?: return@replace m.value
+            if (mo !in 1..12 || y !in 1900..2999) return@replace m.value
+            val prev = previousWord(text, m.range.first)
+            val prefix = if (prev == "tháng") "" else "tháng "
+            "$prefix${readMonth(mo)} năm ${readInteger(y.toString())}"
+        }
+        text = DAY_MONTH_REGEX.replace(text) { m ->
+            val dStr = m.groupValues[1]
+            val mStr = m.groupValues[2]
+            val d = dStr.toIntOrNull() ?: return@replace m.value
+            val mo = mStr.toIntOrNull() ?: return@replace m.value
+            if (d !in 1..31 || mo !in 1..12) return@replace m.value
+            val prev = previousWord(text, m.range.first)
+            val hasLeadingZero = (dStr.length == 2 && dStr[0] == '0') || (mStr.length == 2 && mStr[0] == '0')
+            val isDate = prev in DATE_PREFIX_WORDS || d > mo || hasLeadingZero
+            if (!isDate) return@replace m.value
+            "${readInteger(d.toString())} tháng ${readMonth(mo)}"
+        }
+        return text
+    }
+
+    private fun replaceTimes(input: String): String {
+        var text = TIME_HMS_REGEX.replace(input) { m ->
+            val h = m.groupValues[1].toIntOrNull() ?: return@replace m.value
+            val min = m.groupValues[2].toIntOrNull() ?: return@replace m.value
+            val sec = m.groupValues[3].toIntOrNull() ?: return@replace m.value
+            if (h !in 0..23 || min !in 0..59 || sec !in 0..59) return@replace m.value
+            "${readInteger(h.toString())} giờ ${readInteger(min.toString())} phút ${readInteger(sec.toString())} giây"
+        }
+        text = TIME_HM_REGEX.replace(text) { m ->
+            val h = m.groupValues[1].toIntOrNull() ?: return@replace m.value
+            val min = m.groupValues[2].toIntOrNull() ?: return@replace m.value
+            if (h !in 0..23 || min !in 0..59) return@replace m.value
+            val meridiem = m.groupValues[3].lowercase(Locale.ROOT).replace(".", "")
+            val suffix = when (meridiem) {
+                "am" -> " sáng"
+                "pm" -> if (h in 7..11) " tối" else " chiều"
+                else -> ""
+            }
+            if (min == 0) {
+                "${readInteger(h.toString())} giờ$suffix"
+            } else {
+                "${readInteger(h.toString())} giờ ${readInteger(min.toString())} phút$suffix"
+            }
+        }
+        text = TIME_H_SHORT_REGEX.replace(text) { m ->
+            val h = m.groupValues[1].toIntOrNull() ?: return@replace m.value
+            val min = m.groupValues[2].toIntOrNull() ?: return@replace m.value
+            if (h !in 0..23 || min !in 0..59) return@replace m.value
+            if (min == 0) "${readInteger(h.toString())} giờ"
+            else "${readInteger(h.toString())} giờ ${readInteger(min.toString())}"
+        }
+        text = TIME_H_ONLY_REGEX.replace(text) { m ->
+            val h = m.groupValues[1].toIntOrNull() ?: return@replace m.value
+            if (h !in 0..24) return@replace m.value
+            "${readInteger(h.toString())} giờ"
+        }
+        return text
+    }
+
+    private fun replaceVersions(input: String): String {
+        var text = VERSION_V_REGEX.replace(input) { m ->
+            val parts = m.groupValues[1].split('.')
+            "vờ " + parts.joinToString(" chấm ") { readVersionSegment(it) }
+        }
+        text = VERSION_MULTI_DOT_REGEX.replace(text) { m ->
+            val token = m.groupValues[1]
+            val parts = token.split('.')
+            val isThousands = parts.size >= 2 &&
+                parts[0].length in 1..3 &&
+                !parts[0].startsWith('0') &&
+                parts.drop(1).all { it.length == 3 }
+            if (isThousands) {
+                m.value
+            } else {
+                parts.joinToString(" chấm ") { readVersionSegment(it) }
+            }
+        }
+        return text
+    }
+
+    private fun readVersionSegment(seg: String): String {
+        if (seg.length > 1 && seg[0] == '0') return readDigits(seg)
+        return readInteger(seg)
+    }
+
+    private fun replaceCurrencyPrefix(input: String): String =
+        CURRENCY_PREFIX_REGEX.replace(input) { m ->
+            val unit = when (m.groupValues[1]) {
+                "$" -> "đô la"
+                "€" -> "ơ rô"
+                "£" -> "bảng Anh"
+                "¥" -> "yên"
+                "₫" -> "đồng"
+                else -> ""
+            }
+            "${readNumberToken(m.groupValues[2], currencyContext = true)} $unit"
+        }
+
+    private fun replaceUnits(input: String): String {
+        var text = UNIT_SUFFIX_REGEX.replace(input) { m ->
+            val numStr = m.groupValues[1]
+            val unit = m.groupValues[2]
+            val isCurrency = unit in setOf("VNĐ", "VND", "vnd", "USD", "usd", "₫", "đ")
+            val spokenUnit = when (unit) {
+                "TB", "tb" -> "terabyte"
+                "GB", "gb" -> "gigabyte"
+                "MB", "mb" -> "megabyte"
+                "KB", "kb" -> "kilobyte"
+                "Gbps" -> "gigabit trên giây"
+                "Mbps" -> "megabit trên giây"
+                "kbps", "Kbps" -> "kilobit trên giây"
+                "GHz" -> "gigahertz"
+                "MHz" -> "megahertz"
+                "kHz", "KHz" -> "kilohertz"
+                "Hz" -> "héc"
+                "mAh" -> "mi li am pe giờ"
+                "fps", "FPS" -> "khung hình trên giây"
+                "km/h" -> "ki lô mét trên giờ"
+                "m/s" -> "mét trên giây"
+                "km²", "km2" -> "ki lô mét vuông"
+                "m²", "m2" -> "mét vuông"
+                "m³", "m3" -> "mét khối"
+                "km" -> "ki lô mét"
+                "cm" -> "xen ti mét"
+                "mm" -> "mi li mét"
+                "kg" -> "ki lô gam"
+                "mg" -> "mi li gam"
+                "ml", "mL" -> "mi li lít"
+                "ms" -> "mi li giây"
+                "px" -> "điểm ảnh"
+                "°C", "℃" -> "độ xê"
+                "°F", "℉" -> "độ ép"
+                "°" -> "độ"
+                "%" -> "phần trăm"
+                "VNĐ", "VND", "vnd", "₫", "đ" -> "đồng"
+                "USD", "usd" -> "đô la"
+                else -> unit
+            }
+            "${readSignedNumber(numStr, currencyContext = isCurrency)} $spokenUnit"
+        }
+        text = TIGHT_UNIT_SUFFIX_REGEX.replace(text) { m ->
+            val numStr = m.groupValues[1]
+            val unit = m.groupValues[2]
+            val isCurrency = unit == "tr" || unit == "k" || unit == "K"
+            val spokenUnit = when (unit) {
+                "g" -> "gam"
+                "l", "L" -> "lít"
+                "m" -> "mét"
+                "s" -> "giây"
+                "k", "K" -> "nghìn"
+                "tr" -> "triệu"
+                "W" -> "oát"
+                "V" -> "vôn"
+                else -> unit
+            }
+            "${readSignedNumber(numStr, currencyContext = isCurrency)} $spokenUnit"
+        }
+        return text
+    }
+
+    private fun replaceAlphanumeric(input: String): String =
+        ALPHANUM_REGEX.replace(input) { m ->
+            val runs = ALPHANUM_RUN_REGEX.findAll(m.value).map { it.value }.toList()
+            runs.joinToString(" ") { run ->
+                if (run[0].isDigit()) {
+                    if (run.length > 1 && run[0] == '0') readDigits(run) else readInteger(run)
+                } else if (run.length == 1) {
+                    spellSingleLetter(run[0])
+                } else if (run.all { it.isUpperCase() } && !VOWEL_CHECK_REGEX.containsMatchIn(run)) {
+                    run.map { spellSingleLetter(it) }.joinToString(" ")
+                } else {
+                    run
+                }
+            }
+        }
+
+    private fun replaceRangesAndFractions(input: String): String {
+        var text = RANGE_REGEX.replace(input) { m ->
+            "${readNumberToken(m.groupValues[1])} đến ${readNumberToken(m.groupValues[2])}"
+        }
+        text = FRACTION_REGEX.replace(text) { m ->
+            "${readInteger(m.groupValues[1])} trên ${readInteger(m.groupValues[2])}"
+        }
+        return text
+    }
+
+    private fun replaceSymbols(input: String): String {
+        var text = SYMBOL_PLUS_REGEX.replace(input, " cộng ")
+        val sb = StringBuilder(text.length + 16)
+        for (ch in text) {
+            when (ch) {
+                '@' -> sb.append(" a còng ")
+                '#' -> sb.append(" thăng ")
+                '&' -> sb.append(" và ")
+                '%' -> sb.append(" phần trăm ")
+                '×' -> sb.append(" nhân ")
+                '÷' -> sb.append(" chia ")
+                '=' -> sb.append(" bằng ")
+                '~' -> sb.append(" ngã ")
+                '_' -> sb.append(" gạch dưới ")
+                '°' -> sb.append(" độ ")
+                '€' -> sb.append(" ơ rô ")
+                '£' -> sb.append(" bảng Anh ")
+                '¥' -> sb.append(" yên ")
+                '$' -> sb.append(" đô la ")
+                '₫' -> sb.append(" đồng ")
+                else -> sb.append(ch)
+            }
+        }
+        return sb.toString()
+    }
+
+    private fun replaceStandaloneLetters(input: String): String =
+        STANDALONE_LETTER_REGEX.replace(input) { m ->
+            spellSingleLetter(m.groupValues[1][0])
+        }
+
+    private fun spellSingleLetter(ch: Char): String {
+        val lower = ch.lowercaseChar()
+        LETTER_MAP[lower]?.let { return it }
+        if (ch in UPPER_VOWEL_LOWER) return lower.toString()
+        return ch.toString()
+    }
+
+    private fun cleanupSpaces(input: String): String {
+        var text = MULTI_SPACE_REGEX.replace(input, " ")
+        text = SPACE_BEFORE_PUNC_REGEX.replace(text, "$1")
+        return text
+    }
+
+    private fun previousWord(text: String, offset: Int): String {
+        if (offset <= 0) return ""
+        val prefix = text.substring(0, offset)
+        val match = LAST_WORD_REGEX.find(prefix) ?: return ""
+        return match.groupValues[1].lowercase(Locale.ROOT)
+    }
+
+    private fun readMonth(month: Int): String =
+        if (month == 4) "tư" else readInteger(month.toString())
+
+    private fun readSignedNumber(token: String, currencyContext: Boolean = false): String =
+        if (token.startsWith('-')) {
+            "âm ${readNumberToken(token.substring(1), currencyContext)}"
+        } else {
+            readNumberToken(token, currencyContext)
+        }
+
+    internal fun readNumberToken(token: String, currencyContext: Boolean = false): String {
+        if (token.isEmpty()) return ""
+        val dotCount = token.count { it == '.' }
+        val commaCount = token.count { it == ',' }
+
+        if (dotCount > 0 && commaCount > 0) {
+            val lastDot = token.lastIndexOf('.')
+            val lastComma = token.lastIndexOf(',')
+            val decSep = if (lastComma > lastDot) ',' else '.'
+            val thouSep = if (decSep == ',') '.' else ','
+            val idx = token.lastIndexOf(decSep)
+            val intPart = token.substring(0, idx).replace(thouSep.toString(), "")
+            val fracPart = token.substring(idx + 1)
+            return "${readInteger(intPart)} phẩy ${readFraction(fracPart)}"
+        }
+
+        if (dotCount >= 2) {
+            val parts = token.split('.')
+            if (parts[0].length in 1..3 && !parts[0].startsWith('0') && parts.drop(1).all { it.length == 3 }) {
+                return readInteger(parts.joinToString(""))
+            }
+            return parts.joinToString(" chấm ") { readVersionSegment(it) }
+        }
+
+        if (commaCount >= 2) {
+            val parts = token.split(',')
+            if (parts[0].length in 1..3 && !parts[0].startsWith('0') && parts.drop(1).all { it.length == 3 }) {
+                return readInteger(parts.joinToString(""))
+            }
+            return parts.joinToString(" phẩy ") { readVersionSegment(it) }
+        }
+
+        if (dotCount == 1) {
+            val parts = token.split('.')
+            val intPart = parts[0]
+            val fracPart = parts[1]
+            val isThousands = fracPart.length == 3 && intPart.length in 1..3 && !intPart.startsWith('0')
+            if (isThousands) {
+                return readInteger(intPart + fracPart)
+            }
+            return "${readInteger(intPart)} phẩy ${readFraction(fracPart)}"
+        }
+
+        if (commaCount == 1) {
+            val parts = token.split(',')
+            val intPart = parts[0]
+            val fracPart = parts[1]
+            val isThousands = currencyContext && fracPart.length == 3 && intPart.length in 1..3 && !intPart.startsWith('0')
+            if (isThousands) {
+                return readInteger(intPart + fracPart)
+            }
+            return "${readInteger(intPart)} phẩy ${readFraction(fracPart)}"
+        }
+
+        if (token.length > 1 && token[0] == '0') {
+            return readDigits(token)
+        }
+        return readInteger(token)
+    }
+
+    private fun readFraction(frac: String): String {
+        if (frac.isEmpty()) return ""
+        if (frac.length <= 2 && !frac.startsWith('0')) {
+            return readInteger(frac)
+        }
+        return readDigits(frac)
+    }
+
+    internal fun readDigits(digits: String): String =
+        digits.filter(Char::isDigit).map { DIGITS[it - '0'] }.joinToString(" ")
+
+    internal fun readInteger(raw: String): String {
+        val digits = raw.filter(Char::isDigit)
+        if (digits.isEmpty()) return ""
+        val trimmed = digits.trimStart('0')
+        if (trimmed.isEmpty()) return "không"
+        if (trimmed.length > SCALES.size * 3) return readDigits(trimmed)
+
+        val groups = ArrayList<Int>()
+        var end = trimmed.length
+        while (end > 0) {
+            val start = (end - 3).coerceAtLeast(0)
+            groups.add(trimmed.substring(start, end).toInt())
+            end = start
+        }
+
+        val parts = ArrayList<String>()
+        var emittedHigher = false
+        for (i in groups.size - 1 downTo 0) {
+            val g = groups[i]
+            if (g == 0) continue
+            val chunk = readThreeDigits(g, emittedHigher)
+            if (chunk.isNotEmpty()) {
+                val scale = SCALES[i]
+                parts.add(if (scale.isEmpty()) chunk else "$chunk $scale")
+                emittedHigher = true
+            }
+        }
+        return parts.joinToString(" ")
+    }
+
+    private fun readThreeDigits(n: Int, needFullHundreds: Boolean): String {
+        val h = n / 100
+        val t = (n % 100) / 10
+        val u = n % 10
+        val out = ArrayList<String>(4)
+        if (h > 0 || needFullHundreds) {
+            out.add("${DIGITS[h]} trăm")
+        }
+        when {
+            t == 0 && u > 0 -> {
+                if (h > 0 || needFullHundreds) out.add("linh")
+                out.add(DIGITS[u])
+            }
+            t == 1 -> {
+                out.add("mười")
+                when (u) {
+                    0 -> Unit
+                    5 -> out.add("lăm")
+                    else -> out.add(DIGITS[u])
+                }
+            }
+            t > 1 -> {
+                out.add("${DIGITS[t]} mươi")
+                when (u) {
+                    0 -> Unit
+                    1 -> out.add("mốt")
+                    4 -> out.add("tư")
+                    5 -> out.add("lăm")
+                    else -> out.add(DIGITS[u])
+                }
+            }
+        }
+        return out.joinToString(" ")
+    }
+}

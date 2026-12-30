@@ -3,6 +3,7 @@ package com.google.android.accessibility.talkback.assistantvoice
 import android.content.Context
 import org.json.JSONObject
 import vn.nghetruyen.app.audio.localtts.SeaPhonemizer
+import vn.nghetruyen.app.audio.localtts.VietnameseSpeechNormalizer
 import java.io.Closeable
 
 internal class KokoroPhonemes private constructor(
@@ -14,11 +15,12 @@ internal class KokoroPhonemes private constructor(
     if (g2pHandle == 0L) return LongArray(0)
     val cleaned = sentence.trim().replace(WHITESPACE_REGEX, " ")
     if (cleaned.isEmpty()) return LongArray(0)
+    val viText = VietnameseSpeechNormalizer.normalize(cleaned)
     val normalized =
       runCatching {
-        SeaPhonemizer.normalize(g2pHandle, cleaned.toByteArray(Charsets.UTF_8))
+        SeaPhonemizer.normalize(g2pHandle, viText.toByteArray(Charsets.UTF_8))
           ?.toString(Charsets.UTF_8)
-      }.getOrNull() ?: cleaned
+      }.getOrNull() ?: viText
     val rawPhonemes =
       runCatching {
         SeaPhonemizer.phonemize(g2pHandle, normalized.toByteArray(Charsets.UTF_8))
