@@ -27,6 +27,7 @@ internal class VieNeuTurboRuntime(
     projectionGraph: ByteArray,
     private val customVoice: (String) -> JSONObject? = { null },
     profile: LocalTtsRuntimeProfile,
+    private val persistBestRange: (String, Int, Int) -> Unit = { _, _, _ -> },
 ) : NeuralTtsRuntime(directory, profile) {
     override val sampleRate = 48_000
     private val config = JSONObject(File(directory, "config.json").readText())
@@ -249,18 +250,63 @@ internal class VieNeuTurboRuntime(
     }
 
     override suspend fun prepareVoice(voice: String) {
-        val profile = conditioning.getOrPut(voice) {
-            val custom = customVoice(voice)
-            TurboVoiceConditioning.resolve(custom ?: presets.getJSONObject(voice), custom != null)
-        }
+        val profile = resolveProfile(voice)
         val anchor = speakerAnchors.getOrPut(voice) { speakerAnchor(profile.speaker) }
         val references = selectReferences(profile)
         refPromptCache.getOrPut(voice) { buildRefPrompt(references, anchor) }
     }
 
+    private fun resolveProfile(voice: String): TurboVoiceConditioning.Profile =
+        conditioning.getOrPut(voice) {
+            val custom = customVoice(voice)
+            val base = TurboVoiceConditioning.resolve(custom ?: presets.getJSONObject(voice), custom != null)
+            if (base.isCustom && !base.hasBestRange && base.codes.size > CUSTOM_REFERENCE_FRAME_LIMIT) {
+                val best = detectBestCustomRange(base.codes)
+                if (best != null) {
+                    val start = best.first
+                    val end = best.last + 1
+                    runCatching { persistBestRange(voice, start, end) }
+                    base.copy(bestStart = start, bestEnd = end, hasBestRange = true)
+                } else {
+                    base
+                }
+            } else {
+                base
+            }
+        }
+
+    private fun detectBestCustomRange(codes: List<IntArray>): IntRange? {
+        val savedMetrics = metrics
+        metrics = null
+        return try {
+            runCatching {
+                val wave = decodeFrames(codes, 0)
+                if (wave.size < sampleRate * 3) return@runCatching null
+                VoiceReferenceQuality.selectFrameRange(
+                    wave = wave,
+                    sampleRate = sampleRate,
+                    frameSamples = 3840,
+                    totalFrames = codes.size,
+                    minSeconds = 3.0,
+                    maxSeconds = 8.0,
+                    maxFrames = CUSTOM_REFERENCE_FRAME_LIMIT,
+                )
+            }.getOrNull()
+        } finally {
+            metrics = savedMetrics
+        }
+    }
+
     private fun selectReferences(profile: TurboVoiceConditioning.Profile): List<IntArray> =
-        if (profile.isCustom) profile.codes.take(CUSTOM_REFERENCE_FRAME_LIMIT)
-        else profile.codes.take(referenceFrameLimit)
+        if (profile.isCustom) {
+            if (profile.hasBestRange) {
+                profile.codes.subList(profile.bestStart, profile.bestEnd)
+            } else {
+                profile.codes.take(CUSTOM_REFERENCE_FRAME_LIMIT)
+            }
+        } else {
+            profile.codes.take(referenceFrameLimit)
+        }
 
     private fun buildRefPrompt(references: List<IntArray>, anchor: FloatArray): FloatArray {
         val out = FloatArray(references.size * hidden)
@@ -555,10 +601,7 @@ internal class VieNeuTurboRuntime(
             tokenizer!!.encode(phones)
         }
         metrics?.value("textTokens", phoneIds.size)
-        val profile = conditioning.getOrPut(voice) {
-            val custom = customVoice(voice)
-            TurboVoiceConditioning.resolve(custom ?: presets.getJSONObject(voice), custom != null)
-        }
+        val profile = resolveProfile(voice)
         val references = selectReferences(profile)
         val anchor = measure("speakerAnchor") {
             speakerAnchors.getOrPut(voice) { speakerAnchor(profile.speaker) }

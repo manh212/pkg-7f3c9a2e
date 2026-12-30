@@ -414,4 +414,128 @@ class AiVoicePipelineTest {
         assertTrue(speaker.endSample <= (11.7 * rate).toInt())
         assertEquals(100, VieNeuTurboRuntime.CUSTOM_REFERENCE_FRAME_LIMIT)
     }
+
+    @Test
+    fun selectFrameRangeFindsCleanWindowForExistingLongVoice() {
+        val rate = 48_000
+        val frameSamples = 3840
+        val totalFrames = 200
+        val wave = FloatArray(totalFrames * frameSamples) { i ->
+            val sec = i.toDouble() / rate
+            when {
+                sec < 4.0 -> 1.0f
+                sec in 4.0..4.3 -> 0.0f
+                sec in 4.3..12.0 -> (0.28 * kotlin.math.sin(2.0 * Math.PI * 210.0 * i / rate)).toFloat()
+                sec in 12.0..12.3 -> 0.0f
+                else -> 1.0f
+            }
+        }
+        val frameRange = VoiceReferenceQuality.selectFrameRange(
+            wave = wave,
+            sampleRate = rate,
+            frameSamples = frameSamples,
+            totalFrames = totalFrames,
+            maxFrames = VieNeuTurboRuntime.CUSTOM_REFERENCE_FRAME_LIMIT,
+        )
+        val count = frameRange.last - frameRange.first + 1
+        assertTrue(count in 38..100)
+        assertTrue(frameRange.first >= 48)
+        assertTrue(frameRange.last <= 156)
+    }
+
+    @Test
+    fun conditioningParsesValidBestRangeAndIgnoresInvalidRange() {
+        val speaker = org.json.JSONArray((0 until 192).map { if (it == 0) 0.5 else 0.01 })
+        val codes = org.json.JSONArray((0 until 160).map { org.json.JSONArray(List(16) { ch -> (it + ch) % 1024 }) })
+        val base = JSONObject().apply {
+            put("format", ClonedVoiceStore.PROFILE_FORMAT)
+            put("revision", ClonedVoiceStore.UPSTREAM_REVISION)
+            put("speaker_emb", speaker)
+            put("codes", codes)
+        }
+        val withoutRange = TurboVoiceConditioning.resolve(base, custom = true)
+        assertFalse(withoutRange.hasBestRange)
+        assertEquals(0, withoutRange.bestStart)
+        assertEquals(160, withoutRange.bestEnd)
+
+        val validObj = JSONObject(base.toString()).put("best_range", org.json.JSONArray().put(25).put(125))
+        val withValid = TurboVoiceConditioning.resolve(validObj, custom = true)
+        assertTrue(withValid.hasBestRange)
+        assertEquals(25, withValid.bestStart)
+        assertEquals(125, withValid.bestEnd)
+
+        val tooLongObj = JSONObject(base.toString()).put("best_range", org.json.JSONArray().put(0).put(150))
+        val withTooLong = TurboVoiceConditioning.resolve(tooLongObj, custom = true)
+        assertFalse(withTooLong.hasBestRange)
+    }
+
+    @Test
+    fun parseExportedVoicesAcceptsWrapperArrayAndSingleObjectAndValidates() {
+        fun sampleVoice(id: String, name: String, bestRange: Pair<Int, Int>? = null): JSONObject {
+            val speaker = org.json.JSONArray((0 until 192).map { 0.25 })
+            val codes = org.json.JSONArray((0 until 120).map { org.json.JSONArray(List(16) { 12 }) })
+            return JSONObject().apply {
+                put("format", ClonedVoiceStore.PROFILE_FORMAT)
+                put("revision", ClonedVoiceStore.UPSTREAM_REVISION)
+                put("id", id)
+                put("name", name)
+                put("saved", true)
+                put("createdAt", 1700000000000L)
+                put("speaker_emb", speaker)
+                put("codes", codes)
+                if (bestRange != null) {
+                    put("best_range", org.json.JSONArray().put(bestRange.first).put(bestRange.second))
+                }
+            }
+        }
+
+        val id1 = "custom_0123456789abcdef0123456789abcdef"
+        val id2 = "custom_fedcba9876543210fedcba9876543210"
+        val v1 = sampleVoice(id1, "Giọng An", 10 to 110)
+        val v2 = sampleVoice(id2, "Giọng Bình", 0 to 119)
+
+        val wrapper = JSONObject().apply {
+            put("kind", "meridian_cloned_voices")
+            put("version", 1)
+            put("voices", org.json.JSONArray().put(v1).put(v2))
+        }.toString()
+        val parsedWrapper = ClonedVoiceStore.parseExportedVoices(wrapper, reservedNames = setOf("Giọng nam", "Đức Trí"))
+        assertEquals(2, parsedWrapper.size)
+        assertEquals(10, parsedWrapper[0].getJSONArray("best_range").getInt(0))
+        assertEquals(110, parsedWrapper[0].getJSONArray("best_range").getInt(1))
+        assertFalse(parsedWrapper[1].has("best_range"))
+
+        val parsedArray = ClonedVoiceStore.parseExportedVoices(org.json.JSONArray().put(v1).toString())
+        assertEquals(1, parsedArray.size)
+        assertEquals(id1, parsedArray[0].getString("id"))
+
+        val parsedSingle = ClonedVoiceStore.parseExportedVoices(v1.toString())
+        assertEquals(1, parsedSingle.size)
+        assertEquals("Giọng An", parsedSingle[0].getString("name"))
+
+        val reservedConflict = sampleVoice(id1, "Giọng nam").toString()
+        try {
+            ClonedVoiceStore.parseExportedVoices(reservedConflict, reservedNames = setOf("Giọng nam"))
+            fail("Expected IOException for reserved built-in voice name")
+        } catch (_: java.io.IOException) {
+        }
+
+        try {
+            ClonedVoiceStore.parseExportedVoices("{not valid json")
+            fail("Expected IOException for corrupt JSON")
+        } catch (_: java.io.IOException) {
+        }
+    }
+
+    @Test
+    fun exportFileNameSanitizesInvalidCharacters() {
+        assertEquals(
+            "Giong-cua-toi.json",
+            com.google.android.accessibility.talkback.aitts.AiVoiceCloneActivity.buildExportFileName("Giong/cua:toi"),
+        )
+        assertEquals(
+            "giong-nhan-ban.json",
+            com.google.android.accessibility.talkback.aitts.AiVoiceCloneActivity.buildExportFileName("   ///...  "),
+        )
+    }
 }

@@ -134,6 +134,13 @@ class AiTtsSynthesizer(private val context: Context) {
     }
   }
 
+  internal fun forgetVoice(voiceId: String) {
+    synchronized(runtimeLock) {
+      cache.forgetVoice(voiceId)
+      activeRuntime?.forgetVoice(voiceId)
+    }
+  }
+
   internal fun loaded(model: LocalTtsModel): Boolean =
     activeRuntime?.let { it.modelId == model.id && it.revision == model.revision } == true
 

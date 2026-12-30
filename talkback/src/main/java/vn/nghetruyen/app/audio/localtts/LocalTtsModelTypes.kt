@@ -5,6 +5,7 @@ import android.util.AtomicFile
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 import java.util.Locale
 import java.util.UUID
 
@@ -173,6 +174,13 @@ data class ClonedVoice(
     val createdAt: Long = 0L,
 )
 
+data class ClonedVoiceImportResult(
+    val importedCount: Int,
+    val overwrittenCount: Int,
+    val affectedIds: List<String>,
+    val replacedIds: Map<String, String> = emptyMap(),
+)
+
 internal object ClonedVoiceStore {
     const val PROFILE_FORMAT = "turbo-v3-update-moss16-192-v1"
     const val UPSTREAM_REVISION = "61b85e3d937fbbacb387714180e8182823512523"
@@ -291,6 +299,32 @@ internal object ClonedVoiceStore {
         write(context, id, value)
     }
 
+    fun updateBestRange(
+        context: Context,
+        id: String,
+        startFrame: Int,
+        endFrame: Int,
+        expectedRevision: String = UPSTREAM_REVISION,
+    ) = synchronized(monitor) {
+        val current = profile(context, id, expectedRevision) ?: return@synchronized
+        val codes = current.optJSONArray("codes") ?: return@synchronized
+        if (startFrame !in 0 until codes.length() ||
+            endFrame !in (startFrame + 1)..codes.length() ||
+            endFrame - startFrame > VieNeuTurboRuntime.CUSTOM_REFERENCE_FRAME_LIMIT
+        ) {
+            return@synchronized
+        }
+        val existing = current.optJSONArray("best_range")
+        if (existing != null && existing.length() == 2 &&
+            existing.optInt(0, -1) == startFrame && existing.optInt(1, -1) == endFrame
+        ) {
+            return@synchronized
+        }
+        val copy = JSONObject(current.toString())
+        copy.put("best_range", JSONArray().put(startFrame).put(endFrame))
+        write(context, id, copy)
+    }
+
     fun discardDraft(context: Context, id: String) = synchronized(monitor) {
         if (profile(context, id)?.optBoolean("saved") == false) {
             remove(context, id)
@@ -301,6 +335,222 @@ internal object ClonedVoiceStore {
         val target = file(context, id)
         profiles.remove(target.absolutePath)
         AtomicFile(target).delete()
+    }
+
+    fun exportVoiceJson(
+        context: Context,
+        id: String,
+        expectedRevision: String = UPSTREAM_REVISION,
+    ): String = synchronized(monitor) {
+        val obj = profile(context, id, expectedRevision)?.takeIf { it.optBoolean("saved") }
+            ?: throw IOException("Không tìm thấy giọng cần xuất.")
+        JSONObject().apply {
+            put("kind", EXPORT_KIND)
+            put("version", EXPORT_VERSION)
+            put("voices", JSONArray().put(JSONObject(obj.toString())))
+        }.toString()
+    }
+
+    fun exportAllJson(
+        context: Context,
+        expectedRevision: String = UPSTREAM_REVISION,
+    ): String = synchronized(monitor) {
+        val entries = listSaved(context, expectedRevision)
+        if (entries.isEmpty()) {
+            throw IOException("Chưa có giọng nhân bản nào để xuất.")
+        }
+        val array = JSONArray()
+        for (entry in entries) {
+            val obj = profile(context, entry.id, expectedRevision)
+            if (obj != null && obj.optBoolean("saved")) {
+                array.put(JSONObject(obj.toString()))
+            }
+        }
+        if (array.length() == 0) {
+            throw IOException("Chưa có giọng nhân bản nào để xuất.")
+        }
+        JSONObject().apply {
+            put("kind", EXPORT_KIND)
+            put("version", EXPORT_VERSION)
+            put("voices", array)
+        }.toString()
+    }
+
+    internal fun parseExportedVoices(
+        json: String,
+        expectedRevision: String = UPSTREAM_REVISION,
+        reservedNames: Set<String> = emptySet(),
+    ): List<JSONObject> {
+        val trimmed = json.trim()
+        if (trimmed.isEmpty()) {
+            throw IOException("Tệp giọng nói trống.")
+        }
+        val rawList = ArrayList<JSONObject>()
+        try {
+            if (trimmed.startsWith("[")) {
+                val arr = JSONArray(trimmed)
+                for (i in 0 until arr.length()) {
+                    val item = arr.optJSONObject(i) ?: throw IOException("Tệp giọng nói không hợp lệ.")
+                    rawList.add(item)
+                }
+            } else {
+                val root = JSONObject(trimmed)
+                val voicesArray = root.optJSONArray("voices")
+                if (voicesArray != null) {
+                    for (i in 0 until voicesArray.length()) {
+                        val item = voicesArray.optJSONObject(i) ?: throw IOException("Tệp giọng nói không hợp lệ.")
+                        rawList.add(item)
+                    }
+                } else {
+                    rawList.add(root)
+                }
+            }
+        } catch (e: IOException) {
+            throw e
+        } catch (_: Exception) {
+            throw IOException("Tệp không đúng định dạng giọng nhân bản.")
+        }
+        if (rawList.isEmpty()) {
+            throw IOException("Tệp không có giọng nhân bản nào.")
+        }
+        val reservedLower = reservedNames.map { it.trim().lowercase(Locale.ROOT) }.toSet()
+        val dedupById = LinkedHashMap<String, JSONObject>()
+        val idByNameLower = HashMap<String, String>()
+        for (item in rawList) {
+            val copy = validateImportedVoice(item, expectedRevision, reservedLower)
+            val id = copy.getString("id")
+            val nameLower = copy.getString("name").lowercase(Locale.ROOT)
+            val previousSameNameId = idByNameLower[nameLower]
+            if (previousSameNameId != null && previousSameNameId != id) {
+                dedupById.remove(previousSameNameId)
+            }
+            val previousSameId = dedupById[id]
+            if (previousSameId != null) {
+                idByNameLower.remove(previousSameId.getString("name").lowercase(Locale.ROOT))
+            }
+            dedupById[id] = copy
+            idByNameLower[nameLower] = id
+        }
+        return dedupById.values.toList()
+    }
+
+    private fun validateImportedVoice(
+        obj: JSONObject,
+        expectedRevision: String,
+        reservedLower: Set<String>,
+    ): JSONObject {
+        val id = obj.optString("id", "")
+        val name = obj.optString("name", "").trim()
+        val format = obj.optString("format", "")
+        val revision = obj.optString("revision", "")
+        if (!isCustom(id) || format != PROFILE_FORMAT || revision != expectedRevision) {
+            throw IOException("Tệp giọng nói không tương thích với phiên bản hiện tại.")
+        }
+        if (name.isEmpty() || name.length > 60 || name.any { Character.isISOControl(it) }) {
+            throw IOException("Tên giọng trong tệp không hợp lệ.")
+        }
+        if (name.lowercase(Locale.ROOT) in reservedLower) {
+            throw IOException("Tên giọng \"$name\" trùng với giọng mặc định.")
+        }
+        val speaker = obj.optJSONArray("speaker_emb")
+        if (speaker == null || speaker.length() != 192) {
+            throw IOException("Dữ liệu giọng \"$name\" không hợp lệ.")
+        }
+        var anyNonZero = false
+        for (i in 0 until 192) {
+            val v = speaker.optDouble(i, Double.NaN)
+            if (!v.isFinite()) throw IOException("Dữ liệu giọng \"$name\" bị hỏng.")
+            if (v != 0.0) anyNonZero = true
+        }
+        if (!anyNonZero) {
+            throw IOException("Dữ liệu giọng \"$name\" không hợp lệ.")
+        }
+        val codes = obj.optJSONArray("codes")
+        if (codes == null || codes.length() !in 1..375) {
+            throw IOException("Dữ liệu âm thanh của giọng \"$name\" không hợp lệ.")
+        }
+        for (f in 0 until codes.length()) {
+            val row = codes.optJSONArray(f)
+            if (row == null || row.length() != 16) {
+                throw IOException("Dữ liệu âm thanh của giọng \"$name\" bị hỏng.")
+            }
+            for (c in 0 until 16) {
+                val token = row.optInt(c, -1)
+                if (token !in 0..1023) {
+                    throw IOException("Dữ liệu âm thanh của giọng \"$name\" bị hỏng.")
+                }
+            }
+        }
+        val copy = JSONObject(obj.toString())
+        copy.put("name", name)
+        copy.put("saved", true)
+        if (!copy.has("createdAt") || copy.optLong("createdAt", 0L) <= 0L) {
+            copy.put("createdAt", System.currentTimeMillis())
+        }
+        val bestRange = copy.optJSONArray("best_range")
+        if (bestRange != null) {
+            val s = if (bestRange.length() == 2) bestRange.optInt(0, -1) else -1
+            val e = if (bestRange.length() == 2) bestRange.optInt(1, -1) else -1
+            if (s !in 0 until codes.length() ||
+                e !in (s + 1)..codes.length() ||
+                e - s > VieNeuTurboRuntime.CUSTOM_REFERENCE_FRAME_LIMIT
+            ) {
+                copy.remove("best_range")
+            }
+        }
+        return copy
+    }
+
+    @Throws(IOException::class)
+    fun importVoicesJson(
+        context: Context,
+        json: String,
+        reservedNames: Set<String> = emptySet(),
+        expectedRevision: String = UPSTREAM_REVISION,
+    ): ClonedVoiceImportResult = synchronized(monitor) {
+        val validated = parseExportedVoices(json, expectedRevision, reservedNames)
+        val existingList = listSaved(context, expectedRevision)
+        val existingById = existingList.associateByTo(HashMap()) { it.id }
+        val existingByNameLower = existingList.associateByTo(HashMap()) { it.name.lowercase(Locale.ROOT) }
+        var overwritten = 0
+        val affectedIds = LinkedHashSet<String>()
+        val replacedIds = LinkedHashMap<String, String>()
+        for (copy in validated) {
+            val id = copy.getString("id")
+            val name = copy.getString("name")
+            val nameLower = name.lowercase(Locale.ROOT)
+            val matchById = existingById[id]
+            val matchByName = existingByNameLower[nameLower]
+            if (matchById != null || matchByName != null) {
+                overwritten++
+            }
+            if (matchByName != null && matchByName.id != id) {
+                remove(context, matchByName.id)
+                affectedIds.add(matchByName.id)
+                replacedIds[matchByName.id] = id
+                existingById.remove(matchByName.id)
+                existingByNameLower.remove(nameLower)
+            }
+            if (matchById != null) {
+                existingByNameLower.remove(matchById.name.lowercase(Locale.ROOT))
+            }
+            write(context, id, copy)
+            affectedIds.add(id)
+            val entry = ClonedVoice(
+                id = id,
+                name = name,
+                revision = expectedRevision,
+                createdAt = copy.optLong("createdAt"),
+            )
+            existingById[id] = entry
+            existingByNameLower[nameLower] = entry
+        }
+        ClonedVoiceImportResult(
+            importedCount = validated.size,
+            overwrittenCount = overwritten,
+            affectedIds = affectedIds.toList(),
+            replacedIds = replacedIds,
+        )
     }
 
     fun backupJson(context: Context, expectedRevision: String = UPSTREAM_REVISION): String =
@@ -377,4 +627,7 @@ internal object ClonedVoiceStore {
                 }
             }
     }
+
+    private const val EXPORT_KIND = "meridian_cloned_voices"
+    private const val EXPORT_VERSION = 1
 }

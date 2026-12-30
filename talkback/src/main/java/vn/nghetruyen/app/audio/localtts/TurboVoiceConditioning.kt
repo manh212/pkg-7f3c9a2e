@@ -5,7 +5,16 @@ import java.nio.ByteBuffer
 import java.security.MessageDigest
 
 internal object TurboVoiceConditioning {
-    data class Profile(val speaker: FloatArray, val codes: List<IntArray>, val originalFrames: Int, val identity: String, val isCustom: Boolean = false)
+    data class Profile(
+        val speaker: FloatArray,
+        val codes: List<IntArray>,
+        val originalFrames: Int,
+        val identity: String,
+        val isCustom: Boolean = false,
+        val bestStart: Int = 0,
+        val bestEnd: Int = codes.size,
+        val hasBestRange: Boolean = false,
+    )
 
     fun resolve(value: JSONObject, custom: Boolean): Profile {
         val vector = value.getJSONArray("speaker_emb")
@@ -20,6 +29,12 @@ internal object TurboVoiceConditioning {
             IntArray(16) { channel -> row.getInt(channel).also { require(it in 0..1023) { "Mã âm thanh giọng không hợp lệ." } } }
         }
         val codes = all
+        val rangeArray = value.optJSONArray("best_range")
+        val parsedStart = if (rangeArray != null && rangeArray.length() == 2) rangeArray.optInt(0, -1) else -1
+        val parsedEnd = if (rangeArray != null && rangeArray.length() == 2) rangeArray.optInt(1, -1) else -1
+        val validRange = parsedStart in 0 until all.size &&
+            parsedEnd in (parsedStart + 1)..all.size &&
+            parsedEnd - parsedStart <= VieNeuTurboRuntime.CUSTOM_REFERENCE_FRAME_LIMIT
         val digest = MessageDigest.getInstance("SHA-256")
         digest.update("vieneu-turbo-conditioning-v2".toByteArray(Charsets.UTF_8))
         digest.update(value.optString("revision").toByteArray(Charsets.UTF_8))
@@ -28,6 +43,15 @@ internal object TurboVoiceConditioning {
         speaker.forEach { number(it.toRawBits()) }
         number(codes.size)
         codes.forEach { row -> row.forEach(::number) }
-        return Profile(speaker, codes, all.size, digest.digest().joinToString("") { "%02x".format(it) }, custom)
+        return Profile(
+            speaker = speaker,
+            codes = codes,
+            originalFrames = all.size,
+            identity = digest.digest().joinToString("") { "%02x".format(it) },
+            isCustom = custom,
+            bestStart = if (validRange) parsedStart else 0,
+            bestEnd = if (validRange) parsedEnd else all.size,
+            hasBestRange = validRange,
+        )
     }
 }

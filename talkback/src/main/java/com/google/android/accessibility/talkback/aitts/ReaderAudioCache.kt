@@ -84,6 +84,12 @@ internal class ReaderAudioCache(private val maximumBytes: Int = 50 * 1024 * 1024
   }
 
   @Synchronized
+  fun forgetVoice(voiceId: String) {
+    val key = current?.voice ?: return
+    if (key.voice == voiceId) clear()
+  }
+
+  @Synchronized
   fun clear() {
     current = null
     plans.clear()

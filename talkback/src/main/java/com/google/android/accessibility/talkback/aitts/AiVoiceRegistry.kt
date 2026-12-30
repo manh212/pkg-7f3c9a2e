@@ -127,8 +127,34 @@ object AiVoiceRegistry {
   @Throws(IOException::class)
   fun deleteClonedVoice(context: Context, voiceId: String) {
     TurboLocalTtsBridge.deleteClonedVoice(context, voiceId)
+    AiTtsEngine.forgetVoice(voiceId)
     if (selectedVoiceId(context) == voiceId) {
       setSelectedVoiceId(context, defaultVoiceId(context))
     }
+  }
+
+  @Synchronized
+  @Throws(IOException::class)
+  fun exportClonedVoiceJson(context: Context, voiceId: String): String =
+    TurboLocalTtsBridge.exportClonedVoiceJson(context, voiceId)
+
+  @Synchronized
+  @Throws(IOException::class)
+  fun exportAllClonedVoicesJson(context: Context): String =
+    TurboLocalTtsBridge.exportAllClonedVoicesJson(context)
+
+  @Synchronized
+  @Throws(IOException::class)
+  fun importClonedVoicesJson(context: Context, json: String): vn.nghetruyen.app.audio.localtts.ClonedVoiceImportResult {
+    val reserved = builtInVoices(context).flatMap { listOf(it.id, it.label) }.toSet()
+    val result = TurboLocalTtsBridge.importClonedVoicesJson(context, json, reservedNames = reserved)
+    val currentSelected = selectedVoiceId(context)
+    result.replacedIds[currentSelected]?.let { replacementId ->
+      setSelectedVoiceId(context, replacementId)
+    }
+    for (voiceId in result.affectedIds) {
+      AiTtsEngine.forgetVoice(voiceId)
+    }
+    return result
   }
 }

@@ -129,6 +129,22 @@ object TurboLocalTtsBridge {
     fun restoreClonedVoicesJson(context: Context, json: String, merge: Boolean = false): Boolean =
         ClonedVoiceStore.restoreBackup(context, json, merge = merge)
 
+    @Throws(IOException::class)
+    fun exportClonedVoiceJson(context: Context, id: String): String =
+        ClonedVoiceStore.exportVoiceJson(context, id)
+
+    @Throws(IOException::class)
+    fun exportAllClonedVoicesJson(context: Context): String =
+        ClonedVoiceStore.exportAllJson(context)
+
+    @Throws(IOException::class)
+    fun importClonedVoicesJson(
+        context: Context,
+        json: String,
+        reservedNames: Set<String> = emptySet(),
+    ): ClonedVoiceImportResult =
+        ClonedVoiceStore.importVoicesJson(context, json, reservedNames = reservedNames)
+
     fun cleanStaleDrafts(context: Context) {
         ClonedVoiceStore.cleanStaleDrafts(context)
     }
@@ -229,6 +245,9 @@ object TurboLocalTtsBridge {
             projectionGraph = projectionBytes,
             customVoice = { voiceId -> ClonedVoiceStore.profile(app, voiceId, model.upstreamRevision) },
             profile = profile,
+            persistBestRange = { voiceId, startFrame, endFrame ->
+                ClonedVoiceStore.updateBestRange(app, voiceId, startFrame, endFrame, model.upstreamRevision)
+            },
         )
         return RuntimeHandle(model.id, model.revision, profile, runtime)
     }

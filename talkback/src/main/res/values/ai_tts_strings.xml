@@ -36,4 +36,14 @@
   <string name="ai_tts_clone_processing">Processing audio sample…</string>
   <string name="ai_tts_clone_processed">Ready to preview or save.</string>
   <string name="ai_tts_clone_saved">Saved and selected voice %1$s.</string>
+  <string name="ai_tts_clone_export_one">Export voice</string>
+  <string name="ai_tts_clone_export_all">Export all voices</string>
+  <string name="ai_tts_clone_import">Import voices</string>
+  <string name="ai_tts_clone_exported_one">Exported voice %1$s.</string>
+  <string name="ai_tts_clone_exported_all">Exported %1$d voices.</string>
+  <string name="ai_tts_clone_imported">Imported %1$d voices.</string>
+  <string name="ai_tts_clone_imported_overwritten">Imported %1$d voices (replaced %2$d duplicates).</string>
+  <string name="ai_tts_clone_export_failed">Could not export voices. Check write permission and free storage.</string>
+  <string name="ai_tts_clone_import_failed">Could not import voice file.</string>
+  <string name="ai_tts_clone_file_too_large">Voice file is too large.</string>
 </resources>

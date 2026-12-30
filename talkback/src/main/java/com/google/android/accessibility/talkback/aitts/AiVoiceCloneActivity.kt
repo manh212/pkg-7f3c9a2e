@@ -89,6 +89,8 @@ internal class CloneForm(context: Context) : LinearLayout(context) {
   val preview = button("Nghe thử")
   val save = button("Lưu")
   val saved = button("Giọng đã lưu")
+  val exportAll = button(context.getString(R.string.ai_tts_clone_export_all))
+  val importVoices = button(context.getString(R.string.ai_tts_clone_import))
   private val sampleControls = listOf<View>(listen, remove, start, end, denoise, input, preview, save)
 
   init {
@@ -98,7 +100,10 @@ internal class CloneForm(context: Context) : LinearLayout(context) {
     addView(pick, -1, -2)
     for (control in sampleControls) addView(control, -1, -2)
     addView(saved, -1, -2)
+    addView(exportAll, -1, -2)
+    addView(importVoices, -1, -2)
     saved.visibility = GONE
+    exportAll.visibility = GONE
     showSample(false)
   }
 
@@ -133,7 +138,20 @@ class AiVoiceCloneActivity : Activity() {
   companion object {
     const val EXTRA_QUALITY = "ai_voice_clone_quality"
     private const val PICK_AUDIO = 101
-    private const val DEFAULT_MAX_SECONDS = AiVoiceCloner.MAX_REFERENCE_SECONDS // 30
+    private const val EXPORT_VOICES = 102
+    private const val IMPORT_VOICES = 103
+    private const val MAX_IMPORT_BYTES = 50 * 1024 * 1024
+    private const val STATE_EXPORT_ID = "pending_export_id"
+    private const val STATE_EXPORT_LABEL = "pending_export_label"
+    private const val DEFAULT_MAX_SECONDS = AiVoiceCloner.MAX_REFERENCE_SECONDS
+
+    internal fun buildExportFileName(label: String): String {
+      val clean = label.trim()
+        .replace(Regex("[\\\\/:*?\"<>|\\s]+"), "-")
+        .trim('-', '.')
+        .take(48)
+      return (if (clean.isEmpty()) "giong-nhan-ban" else clean) + ".json"
+    }
   }
 
   private val selectedQuality by lazy {
@@ -144,6 +162,8 @@ class AiVoiceCloneActivity : Activity() {
   @Volatile private var processing = false
   @Volatile private var previewing = false
   private var pendingPickAfterDownload = false
+  private var pendingExportId: String? = null
+  private var pendingExportLabel: String? = null
   private var selectedUri: Uri? = null
   private var audioDurationSeconds = DEFAULT_MAX_SECONDS
   private var range = CloneRange(0, DEFAULT_MAX_SECONDS)
@@ -178,6 +198,8 @@ class AiVoiceCloneActivity : Activity() {
       return
     }
     title = getString(R.string.ai_tts_clone_title)
+    pendingExportId = savedInstanceState?.getString(STATE_EXPORT_ID)
+    pendingExportLabel = savedInstanceState?.getString(STATE_EXPORT_LABEL)
     AiVoiceCloner.cleanStaleDrafts(this)
 
     form = CloneForm(this)
@@ -188,6 +210,8 @@ class AiVoiceCloneActivity : Activity() {
     form.preview.setOnClickListener { onPreviewClicked() }
     form.save.setOnClickListener { onSaveClicked() }
     form.saved.setOnClickListener { showSavedVoices() }
+    form.exportAll.setOnClickListener { onExportAllClicked() }
+    form.importVoices.setOnClickListener { onImportClicked() }
     fun move(seconds: Int, start: Boolean) {
       val next = range.move(seconds, start, audioDurationSeconds)
       if (next != range) {
@@ -357,9 +381,173 @@ class AiVoiceCloneActivity : Activity() {
     }
   }
 
+  override fun onSaveInstanceState(outState: Bundle) {
+    super.onSaveInstanceState(outState)
+    pendingExportId?.let { outState.putString(STATE_EXPORT_ID, it) }
+    pendingExportLabel?.let { outState.putString(STATE_EXPORT_LABEL, it) }
+  }
+
+  private fun onExportSingleClicked(entry: AiVoiceRegistry.VoiceEntry) {
+    if (processing) return
+    stopPlayback()
+    pendingExportId = entry.id
+    pendingExportLabel = entry.label
+    launchExportDocument(buildExportFileName(entry.label))
+  }
+
+  private fun onExportAllClicked() {
+    if (processing) return
+    stopPlayback()
+    if (savedVoices().isEmpty()) {
+      message(getString(R.string.ai_tts_clone_empty))
+      return
+    }
+    pendingExportId = null
+    pendingExportLabel = null
+    launchExportDocument("giong-nhan-ban.json")
+  }
+
+  private fun launchExportDocument(fileName: String) {
+    val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+      addCategory(Intent.CATEGORY_OPENABLE)
+      type = "application/json"
+      putExtra(Intent.EXTRA_TITLE, fileName)
+    }
+    try {
+      startActivityForResult(intent, EXPORT_VOICES)
+    } catch (_: Exception) {
+      pendingExportId = null
+      pendingExportLabel = null
+      message(getString(R.string.ai_tts_clone_export_failed))
+    }
+  }
+
+  private fun onImportClicked() {
+    if (processing) return
+    stopPlayback()
+    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+      addCategory(Intent.CATEGORY_OPENABLE)
+      type = "*/*"
+      putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/json", "text/plain", "application/octet-stream"))
+    }
+    try {
+      startActivityForResult(intent, IMPORT_VOICES)
+    } catch (_: Exception) {
+      message(getString(R.string.ai_tts_clone_import_failed))
+    }
+  }
+
+  private fun performExport(uri: Uri, singleVoiceId: String?, singleVoiceLabel: String?) {
+    stopPlayback()
+    processing = true
+    form.enableControls(false)
+    val app = applicationContext
+    Thread({
+      var successText: String? = null
+      var failureText: String? = null
+      try {
+        val json = if (singleVoiceId != null) {
+          AiVoiceRegistry.exportClonedVoiceJson(app, singleVoiceId)
+        } else {
+          AiVoiceRegistry.exportAllClonedVoicesJson(app)
+        }
+        val count = if (singleVoiceId != null) 1 else org.json.JSONObject(json).getJSONArray("voices").length()
+        val out = app.contentResolver.openOutputStream(uri, "wt")
+          ?: app.contentResolver.openOutputStream(uri)
+          ?: throw IOException(getString(R.string.ai_tts_clone_export_failed))
+        out.use { stream ->
+          stream.write(json.toByteArray(Charsets.UTF_8))
+          stream.flush()
+        }
+        successText = if (singleVoiceId != null && !singleVoiceLabel.isNullOrBlank()) {
+          getString(R.string.ai_tts_clone_exported_one, singleVoiceLabel)
+        } else {
+          getString(R.string.ai_tts_clone_exported_all, count)
+        }
+      } catch (e: IOException) {
+        failureText = e.message?.takeIf { it.isNotBlank() } ?: getString(R.string.ai_tts_clone_export_failed)
+      } catch (_: Exception) {
+        failureText = getString(R.string.ai_tts_clone_export_failed)
+      }
+      runOnUiThread {
+        if (destroyed.get() || isFinishing) return@runOnUiThread
+        processing = false
+        form.enableControls(true)
+        message(successText ?: failureText)
+      }
+    }, "ai-voice-export").start()
+  }
+
+  private fun performImport(uri: Uri) {
+    stopPlayback()
+    processing = true
+    form.enableControls(false)
+    val app = applicationContext
+    Thread({
+      var successText: String? = null
+      var failureText: String? = null
+      try {
+        val json = readUtf8WithLimit(app, uri, MAX_IMPORT_BYTES)
+        val result = AiVoiceRegistry.importClonedVoicesJson(app, json)
+        successText = if (result.overwrittenCount > 0) {
+          getString(R.string.ai_tts_clone_imported_overwritten, result.importedCount, result.overwrittenCount)
+        } else {
+          getString(R.string.ai_tts_clone_imported, result.importedCount)
+        }
+      } catch (e: IOException) {
+        failureText = e.message?.takeIf { it.isNotBlank() } ?: getString(R.string.ai_tts_clone_import_failed)
+      } catch (_: Exception) {
+        failureText = getString(R.string.ai_tts_clone_import_failed)
+      }
+      runOnUiThread {
+        if (destroyed.get() || isFinishing) return@runOnUiThread
+        processing = false
+        form.enableControls(true)
+        refreshVoiceList()
+        message(successText ?: failureText)
+      }
+    }, "ai-voice-import").start()
+  }
+
+  private fun readUtf8WithLimit(context: Context, uri: Uri, maxBytes: Int): String {
+    val input = context.contentResolver.openInputStream(uri)
+      ?: throw IOException(getString(R.string.ai_tts_clone_import_failed))
+    return input.use { stream ->
+      val out = java.io.ByteArrayOutputStream()
+      val buf = ByteArray(16 * 1024)
+      var total = 0
+      while (true) {
+        val n = stream.read(buf)
+        if (n < 0) break
+        total += n
+        if (total > maxBytes) {
+          throw IOException(getString(R.string.ai_tts_clone_file_too_large))
+        }
+        out.write(buf, 0, n)
+      }
+      out.toString(Charsets.UTF_8.name())
+    }
+  }
+
   @Deprecated("Deprecated in Java")
   override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
     super.onActivityResult(requestCode, resultCode, data)
+    if (requestCode == EXPORT_VOICES) {
+      val singleId = pendingExportId
+      val singleLabel = pendingExportLabel
+      pendingExportId = null
+      pendingExportLabel = null
+      if (resultCode != RESULT_OK) return
+      val uri = data?.data ?: return
+      performExport(uri, singleId, singleLabel)
+      return
+    }
+    if (requestCode == IMPORT_VOICES) {
+      if (resultCode != RESULT_OK) return
+      val uri = data?.data ?: return
+      performImport(uri)
+      return
+    }
     if (requestCode != PICK_AUDIO || resultCode != RESULT_OK) return
     val uri = data?.data ?: return
     stopPlayback()
@@ -555,7 +743,9 @@ class AiVoiceCloneActivity : Activity() {
   }
 
   private fun refreshVoiceList() {
-    form.saved.visibility = if (savedVoices().isEmpty()) View.GONE else View.VISIBLE
+    val visibility = if (savedVoices().isEmpty()) View.GONE else View.VISIBLE
+    form.saved.visibility = visibility
+    form.exportAll.visibility = visibility
   }
 
   private fun showSavedVoices() {
@@ -572,6 +762,7 @@ class AiVoiceCloneActivity : Activity() {
     val actions = arrayOf(
       getString(R.string.ai_tts_clone_preview_play),
       getString(R.string.ai_tts_clone_rename),
+      getString(R.string.ai_tts_clone_export_one),
       getString(R.string.ai_tts_clone_delete),
     )
     AlertDialog.Builder(this)
@@ -580,7 +771,8 @@ class AiVoiceCloneActivity : Activity() {
         when (which) {
           0 -> previewWhenReady { playPreview(entry.id) }
           1 -> showRenameDialog(entry)
-          2 -> showDeleteDialog(entry)
+          2 -> onExportSingleClicked(entry)
+          3 -> showDeleteDialog(entry)
         }
       }
       .setNegativeButton(android.R.string.cancel, null)

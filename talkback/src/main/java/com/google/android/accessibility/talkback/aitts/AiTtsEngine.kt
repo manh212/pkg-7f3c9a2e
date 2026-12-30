@@ -276,6 +276,12 @@ object AiTtsEngine : InternalAiTts.Provider {
     synthesizer?.trimCache()
   }
 
+  internal fun forgetVoice(voiceId: String) {
+    prediction?.cancel()
+    predictionVersion.incrementAndGet()
+    synthesizer?.forgetVoice(voiceId)
+  }
+
   override fun prepareReaderSpeech(context: Context, text: String, generation: Long) {
     val app = context.applicationContext
     val synth = synthesizer ?: return

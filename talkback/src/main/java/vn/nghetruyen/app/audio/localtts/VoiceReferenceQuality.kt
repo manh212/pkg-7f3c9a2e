@@ -142,4 +142,35 @@ internal object VoiceReferenceQuality {
     maxSeconds = 30.0,
     check = check,
   )
+
+  fun selectFrameRange(
+    wave: FloatArray,
+    sampleRate: Int,
+    frameSamples: Int,
+    totalFrames: Int,
+    minSeconds: Double = 3.0,
+    maxSeconds: Double = 8.0,
+    maxFrames: Int = 100,
+    check: () -> Unit = {},
+  ): IntRange {
+    require(frameSamples > 0 && totalFrames > 0 && maxFrames > 0)
+    val limit = min(maxFrames, totalFrames)
+    if (wave.size < sampleRate * 3) {
+      return 0 until limit
+    }
+    val selection = selectForCodec(
+      wave = wave,
+      sampleRate = sampleRate,
+      minSeconds = minSeconds,
+      maxSeconds = maxSeconds,
+      check = check,
+    )
+    val startFrame = (selection.startSample / frameSamples).coerceIn(0, totalFrames - 1)
+    var endFrame = ((selection.endSample + frameSamples / 2) / frameSamples)
+      .coerceIn(startFrame + 1, totalFrames)
+    if (endFrame - startFrame > limit) {
+      endFrame = startFrame + limit
+    }
+    return startFrame until endFrame
+  }
 }
