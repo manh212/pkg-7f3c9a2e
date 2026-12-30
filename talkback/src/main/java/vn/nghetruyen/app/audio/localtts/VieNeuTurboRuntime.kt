@@ -633,6 +633,7 @@ internal class VieNeuTurboRuntime(
                         measure("prefill") { infer(prefill, prefillExtraFeeds + mapOf("inputs_embeds" to input)) }
                     } finally { input.close() }
                 }
+                stream?.markDecodeStart()
                 val frames = mutableListOf<IntArray>()
                 var ended = false
                 val useNativeAcoustic = useWindowedCodec && acousticEngineHandle != 0L && headBankHandle != 0L
@@ -960,7 +961,7 @@ internal class FrameWindow(
     companion object {
         const val CONTEXT_FRAMES = 6
     }
-    private val started = clock()
+    private var started = clock()
     private var previousOffset = 0
     private val prefixChunks = ArrayList<FloatArray>()
     private val framesBeforeStart = minOf(8, maxOf(6, kotlin.math.ceil(4.0 * rate.coerceAtLeast(1f)).toInt()))
@@ -973,6 +974,14 @@ internal class FrameWindow(
         private set
     var sent = 0
         private set
+
+    fun markDecodeStart() {
+        if (sent == 0 && prefixChunks.isEmpty()) {
+            val now = clock()
+            started = now
+            lastDelivery = now
+        }
+    }
 
     fun enableCausal(fastNative: Boolean = false) {
         if (!causal && sent == 0 && prefixChunks.isEmpty()) {
