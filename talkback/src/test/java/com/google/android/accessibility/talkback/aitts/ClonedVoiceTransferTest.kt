@@ -5,6 +5,7 @@ import android.view.View
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
+import org.junit.Before
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -17,15 +18,60 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import vn.nghetruyen.app.audio.localtts.ClonedVoiceStore
 import vn.nghetruyen.app.audio.localtts.TurboVoiceConditioning
+import vn.nghetruyen.app.audio.localtts.VoiceVault
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.security.Key
+import java.security.KeyStoreSpi
+import java.security.Provider
+import java.security.Security
+import java.security.cert.Certificate
+import java.util.Collections
+import java.util.Date
+import javax.crypto.KeyGenerator
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "vi")
 class ClonedVoiceTransferTest {
   private val context: Context = RuntimeEnvironment.getApplication()
 
+  class TestVoiceStore : KeyStoreSpi() {
+    private val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+    override fun engineLoad(stream: InputStream?, password: CharArray?) = Unit
+    override fun engineGetKey(alias: String, password: CharArray?): Key? = key.takeIf { engineContainsAlias(alias) }
+    override fun engineGetCertificateChain(alias: String): Array<Certificate>? = null
+    override fun engineGetCertificate(alias: String): Certificate? = null
+    override fun engineGetCreationDate(alias: String) = Date(0L)
+    override fun engineGetCertificateAlias(cert: Certificate): String? = null
+    override fun engineSize() = 1
+    override fun engineAliases() = Collections.enumeration(listOf("meridian.ai.voices.v1"))
+    override fun engineContainsAlias(alias: String) = alias == "meridian.ai.voices.v1"
+    override fun engineIsKeyEntry(alias: String) = engineContainsAlias(alias)
+    override fun engineIsCertificateEntry(alias: String) = false
+    override fun engineSetKeyEntry(alias: String, key: Key, password: CharArray?, chain: Array<Certificate>?): Unit =
+      throw UnsupportedOperationException()
+    override fun engineSetKeyEntry(alias: String, key: ByteArray, chain: Array<Certificate>?): Unit =
+      throw UnsupportedOperationException()
+    override fun engineSetCertificateEntry(alias: String, cert: Certificate): Unit = throw UnsupportedOperationException()
+    override fun engineDeleteEntry(alias: String): Unit = throw UnsupportedOperationException()
+    override fun engineStore(stream: OutputStream, password: CharArray?): Unit = throw UnsupportedOperationException()
+  }
+
+  private val provider = object : Provider("MeridianVoiceTest", 1.0, "Voice transfer test") {
+    init {
+      put("KeyStore.AndroidKeyStore", TestVoiceStore::class.java.name)
+    }
+  }
+
+  @Before
+  fun installStore() {
+    check(Security.insertProviderAt(provider, 1) > 0)
+  }
+
   @After
   fun cleanup() {
+    if (Security.getProvider(provider.name) === provider) Security.removeProvider(provider.name)
     ClonedVoiceStore.directory(context).listFiles().orEmpty().forEach { it.delete() }
   }
 
@@ -69,6 +115,9 @@ class ClonedVoiceTransferTest {
     assertEquals(2, seedResult.importedCount)
     assertEquals(0, seedResult.overwrittenCount)
 
+    val stored = ClonedVoiceStore.directory(context).resolve("$idA.json").readBytes()
+    assertTrue(VoiceVault.isSealed(stored))
+    assertTrue(runCatching { VoiceVault.decrypt("clone/$idB", stored) }.isFailure)
     ClonedVoiceStore.updateBestRange(context, idA, 20, 120)
     val profileA = TurboVoiceConditioning.resolve(ClonedVoiceStore.profile(context, idA)!!, custom = true)
     assertTrue(profileA.hasBestRange)
@@ -123,11 +172,13 @@ class ClonedVoiceTransferTest {
     val idA = "custom_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     AiVoiceRegistry.importClonedVoicesJson(context, voiceJson(idA, "Giọng riêng").toString())
 
-    val conflict = voiceJson("custom_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "Giọng nam").toString()
-    try {
-      AiVoiceRegistry.importClonedVoicesJson(context, conflict)
-      fail("Expected IOException for built-in voice name collision")
-    } catch (_: IOException) {
+    for (name in listOf("Đức Trí", "Ngọc Huyền")) {
+      val conflict = voiceJson("custom_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", name).toString()
+      try {
+        AiVoiceRegistry.importClonedVoicesJson(context, conflict)
+        fail("Expected IOException for built-in voice name collision")
+      } catch (_: IOException) {
+      }
     }
     assertEquals(listOf("Giọng riêng"), AiVoiceRegistry.clonedVoices(context).map { it.label })
   }
@@ -138,21 +189,29 @@ class ClonedVoiceTransferTest {
     val children = (0 until form.childCount).map { form.getChildAt(it) }
     val savedIndex = children.indexOf(form.saved)
     val exportIndex = children.indexOf(form.exportAll)
+    val deleteIndex = children.indexOf(form.deleteAll)
     val importIndex = children.indexOf(form.importVoices)
 
     assertTrue(savedIndex >= 0)
     assertEquals(savedIndex + 1, exportIndex)
-    assertEquals(exportIndex + 1, importIndex)
+    assertEquals(exportIndex + 1, deleteIndex)
+    assertEquals(deleteIndex + 1, importIndex)
 
     assertEquals(View.GONE, form.saved.visibility)
     assertEquals(View.GONE, form.exportAll.visibility)
+    assertEquals(View.GONE, form.deleteAll.visibility)
+    form.showSaved(true)
+    assertEquals(View.VISIBLE, form.deleteAll.visibility)
     assertEquals(View.VISIBLE, form.importVoices.visibility)
 
     assertEquals("Xuất tất cả giọng", form.exportAll.text.toString())
+    assertEquals("Xóa tất cả giọng đã nhân bản", form.deleteAll.text.toString())
     assertEquals("Nhập giọng", form.importVoices.text.toString())
     assertNull(form.exportAll.contentDescription)
+    assertNull(form.deleteAll.contentDescription)
     assertNull(form.importVoices.contentDescription)
     assertFalse(form.exportAll.isAllCaps)
+    assertFalse(form.deleteAll.isAllCaps)
     assertFalse(form.importVoices.isAllCaps)
   }
 }
