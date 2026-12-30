@@ -484,6 +484,10 @@ public final class AccountSession {
       case "build":
       case "withdrawn": return "Bản cài chưa được chấp nhận. Hãy tải bản chính thức mới nhất.";
       case "invalid": return "Chữ ký yêu cầu không hợp lệ. Hãy đăng nhập lại.";
+      case "certificate_expired": return "Chứng chỉ thiết bị đã hết hạn. Meridian sẽ thử xác minh lại khi làm mới phiên.";
+      case "package_mismatch": return "Tên gói ứng dụng không khớp bản Meridian chính thức.";
+      case "signer_mismatch": return "Chưa xác minh được chữ ký ứng dụng Meridian.";
+      case "boot_unverified": return "Chưa xác minh được khởi động an toàn của thiết bị.";
       case "identity": return "Chưa xác minh được bản cài hoặc trạng thái khởi động của thiết bị.";
       case "unknown": return "Thiết bị thiếu chứng thực phần cứng. Hãy liên hệ hỗ trợ.";
       case "revoked": return "Chứng chỉ thiết bị đã bị thu hồi hoặc tạm ngưng. Hãy liên hệ hỗ trợ.";
@@ -805,6 +809,14 @@ public final class AccountSession {
     notifyAccountState(app, false);
   }
 
+  static boolean attachRenewal(JSONObject data, JSONObject renewal) throws org.json.JSONException {
+    if (renewal == null) return false;
+    data.put("renewal", renewal);
+    if (data.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8).length <= 8192) return true;
+    data.remove("renewal");
+    return false;
+  }
+
   static boolean shouldSendAttestation(boolean refresh, boolean sent, boolean requested) {
     return !refresh || !sent || requested;
   }
@@ -847,7 +859,16 @@ public final class AccountSession {
           data.remove("action");
           data.put("password", password).put("label", Build.MODEL);
         }
-        if (shouldSendAttestation(refresh, attestationSent, challenge.optBoolean("request_attestation"))) {
+        if (challenge.optBoolean("renew_attestation") && (refresh || "login".equals(action))) {
+          attemptedAttestation = true;
+          if (!attachRenewal(data, c.renewal(challenge.getString("challenge_id")))) {
+            if (refresh) data.put("renewal_unavailable", true);
+            else {
+              JSONArray original = c.attestationChain();
+              if (original != null) data.put("attestation_chain", original);
+            }
+          }
+        } else if (shouldSendAttestation(refresh, attestationSent, challenge.optBoolean("request_attestation"))) {
           attemptedAttestation = true;
           if (refresh) data.put("attestation_attempted", true);
           JSONArray chain = c.attestationChain();

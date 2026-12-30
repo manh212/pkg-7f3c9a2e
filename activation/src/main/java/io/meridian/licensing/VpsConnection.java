@@ -157,11 +157,15 @@ public final class VpsConnection {
   }
 
   public JSONArray attestationChain() {
+    return attestationChain("meridian.account.device.v1");
+  }
+
+  private static JSONArray attestationChain(String alias) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return null;
     try {
       KeyStore store = KeyStore.getInstance("AndroidKeyStore");
       store.load(null);
-      Certificate[] chain = store.getCertificateChain("meridian.account.device.v1");
+      Certificate[] chain = store.getCertificateChain(alias);
       if (chain == null || chain.length < 2 || chain.length > 6) return null;
       String[] encoded = new String[chain.length];
       int total = 0;
@@ -182,6 +186,48 @@ public final class VpsConnection {
       return out;
     } catch (Exception ignored) {
       return null;
+    }
+  }
+
+  private static String signRenewal(KeyPair pair, byte[] message) throws Exception {
+    Signature signer = Signature.getInstance("SHA256withECDSA");
+    signer.initSign(pair.getPrivate());
+    signer.update(message);
+    return Base64.getEncoder().encodeToString(signer.sign());
+  }
+
+  private static final Object RENEWAL_LOCK = new Object();
+
+  public JSONObject renewal(String challengeId) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return null;
+    String alias = "meridian.account.renew." + android.os.Process.myPid();
+    synchronized (RENEWAL_LOCK) {
+      try {
+        if (!java.util.UUID.fromString(challengeId).toString().equals(challengeId)) return null;
+        String challenge = "meridian-renew-v1:" + challengeId + ":" + sha256(keys.getPublic().getEncoded());
+        KeyPairGenerator generator = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, "AndroidKeyStore");
+        generator.initialize(new KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN)
+            .setAlgorithmParameterSpec(new ECGenParameterSpec("secp256r1"))
+            .setDigests(KeyProperties.DIGEST_SHA256)
+            .setAttestationChallenge(challenge.getBytes(StandardCharsets.UTF_8)).build());
+        KeyPair fresh = generator.generateKeyPair();
+        JSONArray chain = attestationChain(alias);
+        if (chain == null) return null;
+        byte[] publicKey = fresh.getPublic().getEncoded();
+        byte[] message = (challenge + ":" + sha256(publicKey)).getBytes(StandardCharsets.UTF_8);
+        return new JSONObject().put("public_key", Base64.getEncoder().encodeToString(publicKey))
+            .put("link", signRenewal(keys, message)).put("proof", signRenewal(fresh, message))
+            .put("chain", chain);
+      } catch (Exception unavailable) {
+        return null;
+      } finally {
+        try {
+          KeyStore store = KeyStore.getInstance("AndroidKeyStore");
+          store.load(null);
+          store.deleteEntry(alias);
+        } catch (Exception ignored) {
+        }
+      }
     }
   }
 

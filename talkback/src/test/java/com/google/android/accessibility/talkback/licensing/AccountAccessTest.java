@@ -23,6 +23,21 @@ public final class AccountAccessTest {
     assertTrue(AccountSession.shouldSendAttestation(true, true, true));
   }
 
+  @Test public void renewalKeepsSessionProofAndRespectsBodyLimit() throws Exception {
+    org.json.JSONObject data = new org.json.JSONObject().put("signature", "proof");
+    assertFalse(AccountSession.attachRenewal(data, null));
+    assertFalse(AccountSession.attachRenewal(data, new org.json.JSONObject().put("chain", "á".repeat(5000))));
+    assertFalse(data.has("renewal"));
+    assertEquals("proof", data.getString("signature"));
+    assertTrue(AccountSession.attachRenewal(data, new org.json.JSONObject().put("link", "link")));
+    assertFalse(data.has("attestation_chain"));
+    assertEquals("link", data.getJSONObject("renewal").getString("link"));
+    assertTrue(AccountSession.denialMessage("certificate_expired", 403).contains("Chứng chỉ"));
+    assertTrue(AccountSession.denialMessage("boot_unverified", 403).contains("khởi động"));
+    assertTrue(AccountSession.denialMessage("package_mismatch", 403).contains("gói"));
+    assertTrue(AccountSession.denialMessage("signer_mismatch", 403).contains("chữ ký"));
+  }
+
   @Test public void modelCleanupPreservesPersonalData() throws Exception {
     java.io.File root = java.nio.file.Files.createTempDirectory("models").toFile();
     for (String path : new String[] {"local-tts/manual-runtime-profiles.json", "models/personal.onnx",
