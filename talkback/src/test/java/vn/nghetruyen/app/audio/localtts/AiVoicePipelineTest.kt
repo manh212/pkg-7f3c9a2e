@@ -249,6 +249,22 @@ class AiVoicePipelineTest {
     }
 
     @Test
+    fun longFileNamesSplitIntoShortChunksWithoutLosingTrailingMetadata() {
+        val text = "Tệp\n\nrecord_1798375016102_8c1d459f-a948-4b4d-8b7d-153655ba42ed.wav\n2,0 MB ｜ 27 tháng 12 19:37"
+        val pieces = TurboLocalTtsBridge.splitSpeechForScreenReader(text)
+        assertTrue(pieces.size >= 4)
+        assertEquals("Tệp", pieces.first().text)
+        assertEquals("2,0 MB ｜ 27 tháng 12 19:37", pieces.last().text)
+        val filePieces = pieces.subList(1, pieces.size - 1)
+        assertTrue(filePieces.size >= 2)
+        assertTrue(filePieces.all { it.text.length <= 36 })
+        assertEquals(
+            "record_1798375016102_8c1d459f-a948-4b4d-8b7d-153655ba42ed.wav",
+            filePieces.joinToString("") { it.text },
+        )
+    }
+
+    @Test
     fun vietnameseSpeechChunkerAndAudioQualityWork() {
         val text = "Xin chào bạn. Đây là câu kiểm thử thứ nhất, có dấu phẩy để ngắt nhịp! Còn đây là câu thứ hai?"
         val pieces = TurboLocalTtsBridge.splitSpeech(text, 60)
