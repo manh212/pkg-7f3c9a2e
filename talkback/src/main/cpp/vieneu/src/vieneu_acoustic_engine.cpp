@@ -643,8 +643,31 @@ void gemv2_i8_sdot(
         const int8_t* p = w + static_cast<size_t>(r) * static_cast<size_t>(in_dim);
         int32x4_t a0 = vdupq_n_s32(0), a1 = vdupq_n_s32(0), a2 = vdupq_n_s32(0), a3 = vdupq_n_s32(0);
         int32x4_t b0 = vdupq_n_s32(0), b1 = vdupq_n_s32(0), b2 = vdupq_n_s32(0), b3 = vdupq_n_s32(0);
-        for (int j = 0; j < in_dim; j += 16, p += 64) {
-            __builtin_prefetch(p + 256, 0, 0);
+        int j = 0;
+        for (; j + 32 <= in_dim; j += 32, p += 128) {
+            __builtin_prefetch(p + 512, 0, 0);
+            int8x16_t vx0a = vld1q_s8(qx0 + j);
+            int8x16_t vx1a = vld1q_s8(qx1 + j);
+            int8x16_t vw0 = vld1q_s8(p + 0);
+            int8x16_t vw1 = vld1q_s8(p + 16);
+            int8x16_t vw2 = vld1q_s8(p + 32);
+            int8x16_t vw3 = vld1q_s8(p + 48);
+            a0 = vdotq_s32(a0, vw0, vx0a); b0 = vdotq_s32(b0, vw0, vx1a);
+            a1 = vdotq_s32(a1, vw1, vx0a); b1 = vdotq_s32(b1, vw1, vx1a);
+            a2 = vdotq_s32(a2, vw2, vx0a); b2 = vdotq_s32(b2, vw2, vx1a);
+            a3 = vdotq_s32(a3, vw3, vx0a); b3 = vdotq_s32(b3, vw3, vx1a);
+            int8x16_t vx0b = vld1q_s8(qx0 + j + 16);
+            int8x16_t vx1b = vld1q_s8(qx1 + j + 16);
+            vw0 = vld1q_s8(p + 64);
+            vw1 = vld1q_s8(p + 80);
+            vw2 = vld1q_s8(p + 96);
+            vw3 = vld1q_s8(p + 112);
+            a0 = vdotq_s32(a0, vw0, vx0b); b0 = vdotq_s32(b0, vw0, vx1b);
+            a1 = vdotq_s32(a1, vw1, vx0b); b1 = vdotq_s32(b1, vw1, vx1b);
+            a2 = vdotq_s32(a2, vw2, vx0b); b2 = vdotq_s32(b2, vw2, vx1b);
+            a3 = vdotq_s32(a3, vw3, vx0b); b3 = vdotq_s32(b3, vw3, vx1b);
+        }
+        for (; j < in_dim; j += 16, p += 64) {
             int8x16_t vw0 = vld1q_s8(p + 0);
             int8x16_t vw1 = vld1q_s8(p + 16);
             int8x16_t vw2 = vld1q_s8(p + 32);

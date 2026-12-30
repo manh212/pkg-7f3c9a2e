@@ -254,9 +254,13 @@ internal class VieNeuTurboRuntime(
             TurboVoiceConditioning.resolve(custom ?: presets.getJSONObject(voice), custom != null)
         }
         val anchor = speakerAnchors.getOrPut(voice) { speakerAnchor(profile.speaker) }
-        val references = if (profile.isCustom) profile.codes else profile.codes.take(referenceFrameLimit)
+        val references = selectReferences(profile)
         refPromptCache.getOrPut(voice) { buildRefPrompt(references, anchor) }
     }
+
+    private fun selectReferences(profile: TurboVoiceConditioning.Profile): List<IntArray> =
+        if (profile.isCustom) profile.codes.take(CUSTOM_REFERENCE_FRAME_LIMIT)
+        else profile.codes.take(referenceFrameLimit)
 
     private fun buildRefPrompt(references: List<IntArray>, anchor: FloatArray): FloatArray {
         val out = FloatArray(references.size * hidden)
@@ -555,7 +559,7 @@ internal class VieNeuTurboRuntime(
             val custom = customVoice(voice)
             TurboVoiceConditioning.resolve(custom ?: presets.getJSONObject(voice), custom != null)
         }
-        val references = if (profile.isCustom) profile.codes else profile.codes.take(referenceFrameLimit)
+        val references = selectReferences(profile)
         val anchor = measure("speakerAnchor") {
             speakerAnchors.getOrPut(voice) { speakerAnchor(profile.speaker) }
         }
@@ -888,6 +892,8 @@ internal class VieNeuTurboRuntime(
         super.close()
     }
     companion object {
+        internal const val CUSTOM_REFERENCE_FRAME_LIMIT = 100
+
         internal fun resolveNativeAcousticCandidates(directory: File, usesFrameGraph: Boolean): List<File> {
             val cachedAcFile = File(directory, LocalTtsRemoteModels.INT8_ACOUSTIC_FILENAME)
             val frameAcFile = File(directory, "vieneu_frame.onnx")

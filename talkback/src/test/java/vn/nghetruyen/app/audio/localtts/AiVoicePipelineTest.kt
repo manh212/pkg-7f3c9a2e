@@ -406,10 +406,12 @@ class AiVoicePipelineTest {
         assertTrue(codec.clippedFrames > 0)
         assertTrue(codec.startSample >= (2.9 * rate).toInt())
         assertTrue(codec.endSample <= (11.7 * rate).toInt())
+        assertTrue(codec.samples.size <= 8 * rate)
         assertEquals(0f, codec.samples.first(), 1e-6f)
         assertEquals(0f, codec.samples.last(), 1e-6f)
         val speaker = VoiceReferenceQuality.selectForSpeaker(wave, rate)
         assertTrue(speaker.startSample >= (2.9 * rate).toInt())
         assertTrue(speaker.endSample <= (11.7 * rate).toInt())
+        assertEquals(100, VieNeuTurboRuntime.CUSTOM_REFERENCE_FRAME_LIMIT)
     }
 }

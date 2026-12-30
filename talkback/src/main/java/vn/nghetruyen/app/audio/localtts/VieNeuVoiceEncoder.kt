@@ -43,7 +43,8 @@ internal class VieNeuVoiceEncoder(private val directory: File, private val check
         check()
         val notes = prepared.notes
         stage("Đang nhận diện giọng")
-        val input16 = VoiceCloneDsp.resample(wave.samples, wave.sampleRate, 16_000, check)
+        val speakerSelection = VoiceReferenceQuality.selectForSpeaker(wave.samples, wave.sampleRate, check)
+        val input16 = VoiceCloneDsp.resample(speakerSelection.samples, wave.sampleRate, 16_000, check)
         val features = VoiceCloneDsp.fbank(input16, check)
         val speaker = graph("speaker_encoder.onnx", { mapOf("input" to floats(features, 1, (features.size / 80).toLong(), 80)) }) {
             array(it[0] as OnnxTensor)
@@ -51,7 +52,8 @@ internal class VieNeuVoiceEncoder(private val directory: File, private val check
         require(speaker.size == 192 && speaker.all { it.isFinite() }) { "Không nhận diện được giọng từ mẫu." }
         check()
         stage("Đang mã hóa âm thanh mẫu")
-        val input48 = VoiceCloneDsp.resample(wave.samples, wave.sampleRate, 48_000, check)
+        val codecSelection = VoiceReferenceQuality.selectForCodec(wave.samples, wave.sampleRate, minSeconds = 3.0, maxSeconds = 8.0, check = check)
+        val input48 = VoiceCloneDsp.resample(codecSelection.samples, wave.sampleRate, 48_000, check)
         val count = ((input48.size + 3839) / 3840) * 3840
         val stereo = FloatArray(count * 2)
         input48.copyInto(stereo); input48.copyInto(stereo, count)
@@ -64,7 +66,12 @@ internal class VieNeuVoiceEncoder(private val directory: File, private val check
             require(buffer.remaining() >= frames * 16) { "Bộ mã hóa mẫu trả thiếu dữ liệu." }
             IntArray(frames * 16).also { buffer.get(it) }
         }
-        return EncodedVoice(speaker, codes, count / 3840, prepared.offsetSamples, prepared.reference.samples.size, prepared.reference.sampleRate, notes)
+        val offsetSamples = if (wave.sampleRate == prepared.reference.sampleRate) {
+            prepared.offsetSamples + codecSelection.startSample
+        } else {
+            codecSelection.startSample
+        }
+        return EncodedVoice(speaker, codes, count / 3840, offsetSamples, codecSelection.samples.size, wave.sampleRate, notes)
     }
 
     private fun clean(input: FloatArray): FloatArray {

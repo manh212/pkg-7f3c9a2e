@@ -228,6 +228,48 @@ inline void fmadd3_f16_to_f32(
     }
 }
 
+inline void fmadd3_2x_f16_to_f32(
+    float* acc0,
+    float* acc1,
+    float* acc2,
+    const uint16_t* va,
+    const uint16_t* vb,
+    float wa0,
+    float wa1,
+    float wa2,
+    float wb0,
+    float wb1,
+    float wb2,
+    int n
+) {
+    int i = 0;
+#if defined(__aarch64__)
+    const float32x4_t vwa0 = vdupq_n_f32(wa0), vwa1 = vdupq_n_f32(wa1), vwa2 = vdupq_n_f32(wa2);
+    const float32x4_t vwb0 = vdupq_n_f32(wb0), vwb1 = vdupq_n_f32(wb1), vwb2 = vdupq_n_f32(wb2);
+    for (; i + 8 <= n; i += 8) {
+        float16x8_t hva = vreinterpretq_f16_u16(vld1q_u16(va + i));
+        float16x8_t hvb = vreinterpretq_f16_u16(vld1q_u16(vb + i));
+        float32x4_t val = vcvt_f32_f16(vget_low_f16(hva));
+        float32x4_t vah = vcvt_f32_f16(vget_high_f16(hva));
+        float32x4_t vbl = vcvt_f32_f16(vget_low_f16(hvb));
+        float32x4_t vbh = vcvt_f32_f16(vget_high_f16(hvb));
+        vst1q_f32(acc0 + i, vfmaq_f32(vfmaq_f32(vld1q_f32(acc0 + i), val, vwa0), vbl, vwb0));
+        vst1q_f32(acc0 + i + 4, vfmaq_f32(vfmaq_f32(vld1q_f32(acc0 + i + 4), vah, vwa0), vbh, vwb0));
+        vst1q_f32(acc1 + i, vfmaq_f32(vfmaq_f32(vld1q_f32(acc1 + i), val, vwa1), vbl, vwb1));
+        vst1q_f32(acc1 + i + 4, vfmaq_f32(vfmaq_f32(vld1q_f32(acc1 + i + 4), vah, vwa1), vbh, vwb1));
+        vst1q_f32(acc2 + i, vfmaq_f32(vfmaq_f32(vld1q_f32(acc2 + i), val, vwa2), vbl, vwb2));
+        vst1q_f32(acc2 + i + 4, vfmaq_f32(vfmaq_f32(vld1q_f32(acc2 + i + 4), vah, vwa2), vbh, vwb2));
+    }
+#endif
+    for (; i < n; ++i) {
+        const float vfa = f16_to_f32_scalar(va[i]);
+        const float vfb = f16_to_f32_scalar(vb[i]);
+        acc0[i] = (acc0[i] + wa0 * vfa) + wb0 * vfb;
+        acc1[i] = (acc1[i] + wa1 * vfa) + wb1 * vfb;
+        acc2[i] = (acc2[i] + wa2 * vfa) + wb2 * vfb;
+    }
+}
+
 bool read_varint(const uint8_t* buf, size_t end, size_t& pos, uint64_t& out) {
     uint64_t val = 0;
     int shift = 0;
@@ -2634,8 +2676,18 @@ bool NativeBackboneEngine::prefill(const float* prompt_embeds, int prompt_len, f
                         float* ao1 = ao0 + kHeadDim;
                         float* ao2 = ao1 + kHeadDim;
                         std::memset(ao0, 0, static_cast<size_t>(kGqaGroup * kHeadDim) * sizeof(float));
-                        for (int s = 0; s <= t; ++s) {
-                            if (s + 2 <= t) __builtin_prefetch(vc + static_cast<size_t>(s + 2) * kHeadDim, 0, 0);
+                        int s = 0;
+                        for (; s + 1 <= t; s += 2) {
+                            if (s + 4 <= t) __builtin_prefetch(vc + static_cast<size_t>(s + 4) * kHeadDim, 0, 0);
+                            fmadd3_2x_f16_to_f32(
+                                ao0, ao1, ao2,
+                                vc + static_cast<size_t>(s) * kHeadDim,
+                                vc + static_cast<size_t>(s + 1) * kHeadDim,
+                                scores0[s], scores1[s], scores2[s],
+                                scores0[s + 1], scores1[s + 1], scores2[s + 1],
+                                kHeadDim);
+                        }
+                        if (s <= t) {
                             fmadd3_f16_to_f32(ao0, ao1, ao2, vc + static_cast<size_t>(s) * kHeadDim, scores0[s], scores1[s], scores2[s], kHeadDim);
                         }
                     }
@@ -2901,8 +2953,18 @@ bool NativeBackboneEngine::decode_step(const float* token_embed, int pos, float*
                     float* ao1 = ao0 + kHeadDim;
                     float* ao2 = ao1 + kHeadDim;
                     std::memset(ao0, 0, static_cast<size_t>(kGqaGroup * kHeadDim) * sizeof(float));
-                    for (int t = 0; t < seq; ++t) {
-                        if (t + 2 < seq) __builtin_prefetch(vc + static_cast<size_t>(t + 2) * kHeadDim, 0, 0);
+                    int t = 0;
+                    for (; t + 1 < seq; t += 2) {
+                        if (t + 4 < seq) __builtin_prefetch(vc + static_cast<size_t>(t + 4) * kHeadDim, 0, 0);
+                        fmadd3_2x_f16_to_f32(
+                            ao0, ao1, ao2,
+                            vc + static_cast<size_t>(t) * kHeadDim,
+                            vc + static_cast<size_t>(t + 1) * kHeadDim,
+                            scores0[t], scores1[t], scores2[t],
+                            scores0[t + 1], scores1[t + 1], scores2[t + 1],
+                            kHeadDim);
+                    }
+                    if (t < seq) {
                         fmadd3_f16_to_f32(ao0, ao1, ao2, vc + static_cast<size_t>(t) * kHeadDim, scores0[t], scores1[t], scores2[t], kHeadDim);
                     }
                 }

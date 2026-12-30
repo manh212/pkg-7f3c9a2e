@@ -647,12 +647,20 @@ void quantize_rows_sym_i8(
         k = 0;
 #if defined(VIENEU_CODEC_NEON)
         float32x4_t vinv = vdupq_n_f32(inv);
+        for (; k + 16 <= k_dim; k += 16) {
+            int32x4_t q0 = vcvtnq_s32_f32(vmulq_f32(vld1q_f32(xm + k + 0), vinv));
+            int32x4_t q1 = vcvtnq_s32_f32(vmulq_f32(vld1q_f32(xm + k + 4), vinv));
+            int32x4_t q2 = vcvtnq_s32_f32(vmulq_f32(vld1q_f32(xm + k + 8), vinv));
+            int32x4_t q3 = vcvtnq_s32_f32(vmulq_f32(vld1q_f32(xm + k + 12), vinv));
+            int16x8_t s01 = vcombine_s16(vqmovn_s32(q0), vqmovn_s32(q1));
+            int16x8_t s23 = vcombine_s16(vqmovn_s32(q2), vqmovn_s32(q3));
+            vst1q_s8(qm + k, vcombine_s8(vqmovn_s16(s01), vqmovn_s16(s23)));
+        }
         for (; k + 8 <= k_dim; k += 8) {
             int32x4_t q0 = vcvtnq_s32_f32(vmulq_f32(vld1q_f32(xm + k), vinv));
             int32x4_t q1 = vcvtnq_s32_f32(vmulq_f32(vld1q_f32(xm + k + 4), vinv));
             int16x8_t q16 = vcombine_s16(vqmovn_s32(q0), vqmovn_s32(q1));
-            int8x8_t q8 = vqmovn_s16(q16);
-            vst1_s8(qm + k, q8);
+            vst1_s8(qm + k, vqmovn_s16(q16));
         }
 #endif
         for (; k < k_dim; ++k) {
@@ -665,6 +673,20 @@ void quantize_rows_sym_i8(
 }
 
 #if defined(__aarch64__)
+inline void pack_pair_k8_neon(const int8_t* r0, const int8_t* r1, int32_t k_tiles, int8_t* dst) {
+    int32_t kt = 0;
+    for (; kt + 2 <= k_tiles; kt += 2) {
+        int64x2_t v0 = vreinterpretq_s64_s8(vld1q_s8(r0 + kt * 8));
+        int64x2_t v1 = vreinterpretq_s64_s8(vld1q_s8(r1 + kt * 8));
+        vst1q_s8(dst + kt * 16, vreinterpretq_s8_s64(vtrn1q_s64(v0, v1)));
+        vst1q_s8(dst + (kt + 1) * 16, vreinterpretq_s8_s64(vtrn2q_s64(v0, v1)));
+    }
+    for (; kt < k_tiles; ++kt) {
+        std::memcpy(dst + kt * 16 + 0, r0 + kt * 8, 8);
+        std::memcpy(dst + kt * 16 + 8, r1 + kt * 8, 8);
+    }
+}
+
 __attribute__((target("i8mm")))
 inline void store_i8mm_pair4(
     float* y_lo,
@@ -709,16 +731,10 @@ void gemm_i8_i8mm_slice(
         const int8_t* r5 = qx + static_cast<size_t>(m + 5) * k_dim;
         const int8_t* r6 = qx + static_cast<size_t>(m + 6) * k_dim;
         const int8_t* r7 = qx + static_cast<size_t>(m + 7) * k_dim;
-        for (int32_t kt = 0; kt < k_tiles; ++kt) {
-            std::memcpy(a_pack0 + kt * 16 + 0, r0 + kt * 8, 8);
-            std::memcpy(a_pack0 + kt * 16 + 8, r1 + kt * 8, 8);
-            std::memcpy(a_pack1 + kt * 16 + 0, r2 + kt * 8, 8);
-            std::memcpy(a_pack1 + kt * 16 + 8, r3 + kt * 8, 8);
-            std::memcpy(a_pack2 + kt * 16 + 0, r4 + kt * 8, 8);
-            std::memcpy(a_pack2 + kt * 16 + 8, r5 + kt * 8, 8);
-            std::memcpy(a_pack3 + kt * 16 + 0, r6 + kt * 8, 8);
-            std::memcpy(a_pack3 + kt * 16 + 8, r7 + kt * 8, 8);
-        }
+        pack_pair_k8_neon(r0, r1, k_tiles, a_pack0);
+        pack_pair_k8_neon(r2, r3, k_tiles, a_pack1);
+        pack_pair_k8_neon(r4, r5, k_tiles, a_pack2);
+        pack_pair_k8_neon(r6, r7, k_tiles, a_pack3);
         float xs0 = x_scales[m + 0], xs1 = x_scales[m + 1], xs2 = x_scales[m + 2], xs3 = x_scales[m + 3];
         float xs4 = x_scales[m + 4], xs5 = x_scales[m + 5], xs6 = x_scales[m + 6], xs7 = x_scales[m + 7];
         float* y0 = out + static_cast<size_t>(m + 0) * n_dim;
@@ -739,7 +755,48 @@ void gemm_i8_i8mm_slice(
             int32x4_t c10 = vdupq_n_s32(0), c11 = vdupq_n_s32(0), c12 = vdupq_n_s32(0), c13 = vdupq_n_s32(0);
             int32x4_t c20 = vdupq_n_s32(0), c21 = vdupq_n_s32(0), c22 = vdupq_n_s32(0), c23 = vdupq_n_s32(0);
             int32x4_t c30 = vdupq_n_s32(0), c31 = vdupq_n_s32(0), c32 = vdupq_n_s32(0), c33 = vdupq_n_s32(0);
-            for (int32_t kt = 0; kt < k_tiles; ++kt) {
+            int32_t kt = 0;
+            for (; kt + 2 <= k_tiles; kt += 2) {
+                int32_t off0 = kt * 16;
+                int32_t off1 = off0 + 16;
+                __builtin_prefetch(wp0 + off0 + 256, 0, 0);
+                __builtin_prefetch(wp1 + off0 + 256, 0, 0);
+                __builtin_prefetch(wp2 + off0 + 256, 0, 0);
+                __builtin_prefetch(wp3 + off0 + 256, 0, 0);
+                int8x16_t va0 = vld1q_s8(a_pack0 + off0);
+                int8x16_t va1 = vld1q_s8(a_pack1 + off0);
+                int8x16_t va2 = vld1q_s8(a_pack2 + off0);
+                int8x16_t va3 = vld1q_s8(a_pack3 + off0);
+                int8x16_t vw0 = vld1q_s8(wp0 + off0);
+                c00 = vmmlaq_s32(c00, va0, vw0); c10 = vmmlaq_s32(c10, va1, vw0);
+                c20 = vmmlaq_s32(c20, va2, vw0); c30 = vmmlaq_s32(c30, va3, vw0);
+                int8x16_t vw1 = vld1q_s8(wp1 + off0);
+                c01 = vmmlaq_s32(c01, va0, vw1); c11 = vmmlaq_s32(c11, va1, vw1);
+                c21 = vmmlaq_s32(c21, va2, vw1); c31 = vmmlaq_s32(c31, va3, vw1);
+                int8x16_t vw2 = vld1q_s8(wp2 + off0);
+                c02 = vmmlaq_s32(c02, va0, vw2); c12 = vmmlaq_s32(c12, va1, vw2);
+                c22 = vmmlaq_s32(c22, va2, vw2); c32 = vmmlaq_s32(c32, va3, vw2);
+                int8x16_t vw3 = vld1q_s8(wp3 + off0);
+                c03 = vmmlaq_s32(c03, va0, vw3); c13 = vmmlaq_s32(c13, va1, vw3);
+                c23 = vmmlaq_s32(c23, va2, vw3); c33 = vmmlaq_s32(c33, va3, vw3);
+                va0 = vld1q_s8(a_pack0 + off1);
+                va1 = vld1q_s8(a_pack1 + off1);
+                va2 = vld1q_s8(a_pack2 + off1);
+                va3 = vld1q_s8(a_pack3 + off1);
+                vw0 = vld1q_s8(wp0 + off1);
+                c00 = vmmlaq_s32(c00, va0, vw0); c10 = vmmlaq_s32(c10, va1, vw0);
+                c20 = vmmlaq_s32(c20, va2, vw0); c30 = vmmlaq_s32(c30, va3, vw0);
+                vw1 = vld1q_s8(wp1 + off1);
+                c01 = vmmlaq_s32(c01, va0, vw1); c11 = vmmlaq_s32(c11, va1, vw1);
+                c21 = vmmlaq_s32(c21, va2, vw1); c31 = vmmlaq_s32(c31, va3, vw1);
+                vw2 = vld1q_s8(wp2 + off1);
+                c02 = vmmlaq_s32(c02, va0, vw2); c12 = vmmlaq_s32(c12, va1, vw2);
+                c22 = vmmlaq_s32(c22, va2, vw2); c32 = vmmlaq_s32(c32, va3, vw2);
+                vw3 = vld1q_s8(wp3 + off1);
+                c03 = vmmlaq_s32(c03, va0, vw3); c13 = vmmlaq_s32(c13, va1, vw3);
+                c23 = vmmlaq_s32(c23, va2, vw3); c33 = vmmlaq_s32(c33, va3, vw3);
+            }
+            for (; kt < k_tiles; ++kt) {
                 int32_t off = kt * 16;
                 int8x16_t va0 = vld1q_s8(a_pack0 + off);
                 int8x16_t va1 = vld1q_s8(a_pack1 + off);
@@ -800,12 +857,8 @@ void gemm_i8_i8mm_slice(
         const int8_t* r1 = qx + static_cast<size_t>(m + 1) * k_dim;
         const int8_t* r2 = qx + static_cast<size_t>(m + 2) * k_dim;
         const int8_t* r3 = qx + static_cast<size_t>(m + 3) * k_dim;
-        for (int32_t kt = 0; kt < k_tiles; ++kt) {
-            std::memcpy(a_pack0 + kt * 16 + 0, r0 + kt * 8, 8);
-            std::memcpy(a_pack0 + kt * 16 + 8, r1 + kt * 8, 8);
-            std::memcpy(a_pack1 + kt * 16 + 0, r2 + kt * 8, 8);
-            std::memcpy(a_pack1 + kt * 16 + 8, r3 + kt * 8, 8);
-        }
+        pack_pair_k8_neon(r0, r1, k_tiles, a_pack0);
+        pack_pair_k8_neon(r2, r3, k_tiles, a_pack1);
         float xs0 = x_scales[m + 0], xs1 = x_scales[m + 1], xs2 = x_scales[m + 2], xs3 = x_scales[m + 3];
         float* y0 = out + static_cast<size_t>(m + 0) * n_dim;
         float* y1 = out + static_cast<size_t>(m + 1) * n_dim;

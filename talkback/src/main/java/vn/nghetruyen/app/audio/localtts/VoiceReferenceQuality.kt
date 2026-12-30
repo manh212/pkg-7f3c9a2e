@@ -19,7 +19,7 @@ internal object VoiceReferenceQuality {
     wave: FloatArray,
     sampleRate: Int,
     minSeconds: Double = 3.0,
-    maxSeconds: Double = 10.0,
+    maxSeconds: Double = 8.0,
     check: () -> Unit = {},
   ): Selection {
     require(sampleRate in 8000..384000 && wave.size >= sampleRate * 3)
