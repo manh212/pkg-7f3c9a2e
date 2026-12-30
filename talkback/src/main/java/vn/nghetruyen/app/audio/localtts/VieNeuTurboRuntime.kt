@@ -716,13 +716,13 @@ internal class VieNeuTurboRuntime(
                             checkCurrent()
                             val window = stream
                             if (window != null && window.causal) {
-                                val bgReady = asyncExecutor != null && window.sent > 0 && frames.size - causalSubmittedFrames >= 8
+                                val bgReady = asyncExecutor != null && window.sent > 0 && frames.size - causalSubmittedFrames >= 6
                                 if (pendingCodec == null && frames.size > causalSubmittedFrames && (window.dueAtLeast(frames.size) || bgReady)) {
                                     submitCausalCodecChunk(causalSubmittedFrames, frames.size)
                                     checkCurrent()
                                 }
                             } else if (asyncExecutor != null) {
-                                if (pendingCodec == null && frames.size - causalSubmittedFrames >= 8) {
+                                if (pendingCodec == null && frames.size - causalSubmittedFrames >= 6) {
                                     submitCausalCodecChunk(causalSubmittedFrames, frames.size)
                                 }
                             }
