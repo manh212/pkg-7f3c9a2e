@@ -300,12 +300,15 @@ internal class VieNeuTurboRuntime(
     private fun selectReferences(profile: TurboVoiceConditioning.Profile): List<IntArray> =
         if (profile.isCustom) {
             if (profile.hasBestRange) {
-                profile.codes.subList(profile.bestStart, profile.bestEnd)
+                TurboVoiceConditioning.selectReferenceFrames(
+                    profile.codes.subList(profile.bestStart, profile.bestEnd),
+                    Int.MAX_VALUE,
+                )
             } else {
-                profile.codes.take(CUSTOM_REFERENCE_FRAME_LIMIT)
+                TurboVoiceConditioning.selectReferenceFrames(profile.codes, CUSTOM_REFERENCE_FRAME_LIMIT)
             }
         } else {
-            profile.codes.take(referenceFrameLimit)
+            TurboVoiceConditioning.selectReferenceFrames(profile.codes, referenceFrameLimit)
         }
 
     private fun buildRefPrompt(references: List<IntArray>, anchor: FloatArray): FloatArray {
@@ -1035,7 +1038,7 @@ internal class FrameWindow(
         if (curStart < 0 || prevStart < 0) return
         val overlap = minOf(480, samples.size - curStart, before.size - prevStart)
         for (i in 0 until overlap) {
-            val mix = i.toFloat() / overlap
+            val mix = CodecWindowPlanner.cosineFade(i, overlap)
             samples[curStart + i] = before[prevStart + i] * (1f - mix) + samples[curStart + i] * mix
         }
     }
@@ -1102,6 +1105,13 @@ internal object CodecWindowPlanner {
     const val LEFT_CONTEXT_FRAMES = 6
     const val RIGHT_CONTEXT_FRAMES = 2
     const val CROSSFADE_SAMPLES = 480
+    private val COSINE_480 = FloatArray(CROSSFADE_SAMPLES) { i ->
+        (0.5 * (1.0 - kotlin.math.cos(Math.PI * i / CROSSFADE_SAMPLES))).toFloat()
+    }
+
+    internal fun cosineFade(index: Int, length: Int): Float =
+        if (length == CROSSFADE_SAMPLES) COSINE_480[index]
+        else (0.5 * (1.0 - kotlin.math.cos(Math.PI * index / length))).toFloat()
 
     fun decodeOverlapAdd(
         startFrame: Int,
@@ -1140,7 +1150,7 @@ internal object CodecWindowPlanner {
             if (tail != null) {
                 val overlap = minOf(CROSSFADE_SAMPLES, tail.size, segment.size)
                 for (i in 0 until overlap) {
-                    val mix = i.toFloat() / overlap
+                    val mix = cosineFade(i, overlap)
                     segment[i] = tail[i] * (1f - mix) + segment[i] * mix
                 }
             }

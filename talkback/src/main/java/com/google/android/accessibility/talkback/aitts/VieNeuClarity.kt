@@ -1,7 +1,9 @@
 package com.google.android.accessibility.talkback.aitts
 
 import kotlin.math.abs
+import kotlin.math.pow
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 import kotlin.math.withSign
 
 internal class VieNeuClarity(highTier: Boolean = false) {
@@ -35,6 +37,8 @@ internal class VieNeuClarity(highTier: Boolean = false) {
   private var sibilancePower = 0.0
   private var totalPower = 0.0
   private var deEssAmount = 0.0
+  private var voiceEnv = 0.0
+  private var levelGain = 1.0
 
   fun apply(input: Float): Float {
     val clean = highPass65.step(input.toDouble())
@@ -46,7 +50,23 @@ internal class VieNeuClarity(highTier: Boolean = false) {
     val excess = ((ratio - 0.05) * 5.0).coerceIn(0.0, 1.0)
     val target = 0.52 * excess
     deEssAmount += (if (target > deEssAmount) 0.0138 else 0.00083) * (target - deEssAmount)
-    return (shaped - deEssAmount * sibilant).toFloat()
+    val deEssed = shaped - deEssAmount * sibilant
+
+    // Gentle 1-pole speech leveler: lifts quiet syllables/endings without raising silence floor
+    // and softly tames hot peaks before the limiter.
+    val sq = deEssed * deEssed
+    voiceEnv += (if (sq > voiceEnv) 0.0026 else 0.00017) * (sq - voiceEnv)
+    val rms = sqrt(voiceEnv + 1e-12)
+    val desiredGain = when {
+      rms > 0.018 && rms < 0.12 -> {
+        val blend = ((rms - 0.018) / 0.02).coerceAtMost(1.0)
+        1.0 + blend * ((0.12 / rms).pow(0.30) - 1.0).coerceAtMost(0.23)
+      }
+      rms > 0.28 -> (0.28 / rms).pow(0.35)
+      else -> 1.0
+    }
+    levelGain += (if (desiredGain < levelGain) 0.0035 else 0.0005) * (desiredGain - levelGain)
+    return (deEssed * levelGain).toFloat()
   }
 
   fun toPcm16(samples: FloatArray): ShortArray {

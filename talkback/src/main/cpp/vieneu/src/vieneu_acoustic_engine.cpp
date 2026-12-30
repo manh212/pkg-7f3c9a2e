@@ -1542,8 +1542,13 @@ bool NativeAcousticEngine::generate_frame(
                 : ((ch < 4) ? (1.0f + 0.25f * (penalty - 1.0f)) : 1.0f);
             const float ch_temp = (ch == 0)
                 ? temp
-                : ((ch < 4) ? (temp * 0.90f) : (temp * 0.82f));
-            const float ch_top_p = (ch < 4) ? top_p : std::min(top_p, 0.90f);
+                : ((ch < 4) ? (temp * 0.90f) : ((ch < 8) ? (temp * 0.80f) : (temp * 0.68f)));
+            const float ch_top_p = (ch < 4)
+                ? top_p
+                : ((ch < 8) ? std::min(top_p, 0.90f) : std::min(top_p, 0.85f));
+            const float ch_min_p = (ch == 0)
+                ? 0.0f
+                : ((ch < 4) ? 0.03f : ((ch < 8) ? 0.05f : 0.07f));
             int32_t* hist = histories_flat + static_cast<size_t>(ch) * static_cast<size_t>(audio_vocab);
             head_bank.topk_audio_slice(ch, hb_qx_loc, hb_xscale_loc, hist, ch_penalty, hb_r0, hb_r1, k_cap, part_idx[tid], part_val[tid], part_cnt[tid]);
             barrier.wait();
@@ -1555,7 +1560,7 @@ bool NativeAcousticEngine::generate_frame(
                     p_idx[t] = part_idx[t];
                     p_val[t] = part_val[t];
                 }
-                const int token = head_bank.sample_merged_topk(p_idx, p_val, part_cnt, nthreads, draws[ch], ch_temp, top_k, ch_top_p);
+                const int token = head_bank.sample_merged_topk(p_idx, p_val, part_cnt, nthreads, draws[ch], ch_temp, top_k, ch_top_p, ch_min_p);
                 out_codes[ch] = token;
             }
             if (ch + 1 >= codebooks) break;

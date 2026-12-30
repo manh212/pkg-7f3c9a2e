@@ -58,4 +58,54 @@ internal object TurboVoiceConditioning {
             hasBestRange = validRange,
         )
     }
+
+    private const val SILENCE_CB0_TOKEN = 482
+
+    /**
+     * Strips leading/trailing codec silence frames (cb0 == 482) and, when a voice reference exceeds
+     * [limit], chooses the earliest speech-dense window so short reference budgets (e.g. 16 frames)
+     * never consist of silence.
+     */
+    fun selectReferenceFrames(codes: List<IntArray>, limit: Int): List<IntArray> {
+        if (codes.isEmpty() || limit <= 0) return emptyList()
+        var start = 0
+        var end = codes.size
+        while (start < end && codes[start][0] == SILENCE_CB0_TOKEN) start++
+        while (end > start && codes[end - 1][0] == SILENCE_CB0_TOKEN) end--
+        if (start >= end) return codes.take(limit)
+        val trimmed = if (start == 0 && end == codes.size) codes else codes.subList(start, end)
+        if (trimmed.size <= limit) return trimmed
+
+        fun silCount(offset: Int, window: Int): Int {
+            val stop = minOf(trimmed.size, offset + window)
+            var count = 0
+            for (i in offset until stop) if (trimmed[i][0] == SILENCE_CB0_TOKEN) count++
+            return count
+        }
+
+        val probe = minOf(32, limit)
+        if (silCount(0, probe) == 0) return trimmed.take(limit)
+
+        val maxOffset = trimmed.size - limit
+        var bestOffset = 0
+        var bestShort = silCount(0, minOf(16, limit))
+        var bestProbe = silCount(0, probe)
+        var bestFull = silCount(0, limit)
+        for (offset in 1..maxOffset) {
+            if (trimmed[offset][0] == SILENCE_CB0_TOKEN) continue
+            val sShort = silCount(offset, minOf(16, limit))
+            if (sShort > bestShort) continue
+            val sProbe = silCount(offset, probe)
+            if (sShort == bestShort && sProbe > bestProbe) continue
+            val sFull = silCount(offset, limit)
+            if (sShort < bestShort || sProbe < bestProbe || sFull < bestFull) {
+                bestOffset = offset
+                bestShort = sShort
+                bestProbe = sProbe
+                bestFull = sFull
+                if (bestFull == 0) break
+            }
+        }
+        return trimmed.subList(bestOffset, bestOffset + limit)
+    }
 }

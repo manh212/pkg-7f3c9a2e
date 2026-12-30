@@ -624,7 +624,8 @@ int NativeHeadBank::sample_merged_topk(
     double draw,
     float temp,
     int top_k,
-    float top_p
+    float top_p,
+    float min_p
 ) const {
     const int k_cap = std::min(std::max(1, std::min(top_k, audio_vocab_)), 64);
     int cand_idx[64];
@@ -642,12 +643,20 @@ int NativeHeadBank::sample_merged_topk(
 
     const double inv_temp = (temp > 1e-6f) ? (1.0 / static_cast<double>(temp)) : 1.0;
     const double max_scaled = static_cast<double>(cand_val[0]) * inv_temp;
+    const double min_p_thresh = (min_p > 0.0f && min_p < 1.0f) ? static_cast<double>(min_p) : 0.0;
     double probs[64];
     double total = 0.0;
+    int valid_count = cand_count;
     for (int i = 0; i < cand_count; ++i) {
-        probs[i] = std::exp(static_cast<double>(cand_val[i]) * inv_temp - max_scaled);
-        total += probs[i];
+        const double p = std::exp(static_cast<double>(cand_val[i]) * inv_temp - max_scaled);
+        if (i > 0 && min_p_thresh > 0.0 && p < min_p_thresh) {
+            valid_count = i;
+            break;
+        }
+        probs[i] = p;
+        total += p;
     }
+    cand_count = valid_count;
 
     double cumulative = 0.0;
     int keep = 0;

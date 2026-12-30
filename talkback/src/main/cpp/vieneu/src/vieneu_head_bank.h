@@ -53,7 +53,8 @@ public:
         double draw,
         float temp,
         int top_k,
-        float top_p
+        float top_p,
+        float min_p = 0.0f
     ) const;
 
     int project_and_sample_audio(
