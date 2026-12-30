@@ -751,6 +751,11 @@ class AiVoiceCloneActivity : Activity() {
   private fun showSavedVoices() {
     stopPlayback()
     val voices = savedVoices()
+    if (voices.isEmpty()) {
+      refreshVoiceList()
+      message(getString(R.string.ai_tts_clone_empty))
+      return
+    }
     AlertDialog.Builder(this)
       .setTitle("Giọng đã lưu")
       .setItems(voices.map { it.label }.toTypedArray()) { _, index -> showVoiceActionsDialog(voices[index]) }
@@ -816,6 +821,9 @@ class AiVoiceCloneActivity : Activity() {
           AiVoiceRegistry.deleteClonedVoice(this, entry.id)
           message(getString(R.string.ai_tts_clone_deleted, entry.label))
           refreshVoiceList()
+          if (savedVoices().isEmpty()) {
+            form.pick.requestFocus()
+          }
         } catch (e: Exception) {
           message(if (e is IOException && e.message?.startsWith("Tên giọng") == true) {
             e.message
