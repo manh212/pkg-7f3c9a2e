@@ -24,6 +24,9 @@
 #ifndef AT_HWCAP2
 #define AT_HWCAP2 26
 #endif
+#ifndef HWCAP2_I8MM
+#define HWCAP2_I8MM (1UL << 13)
+#endif
 #endif
 
 namespace {
@@ -35,7 +38,7 @@ std::string detect_cpu_caps() {
     std::string out = "NEON";
     if (hwcap & (1UL << 9)) out += "+FPHP";
     if (hwcap & (1UL << 20)) out += "+SDOT";
-    if (hwcap2 & (1UL << 1)) out += "+I8MM";
+    if (hwcap2 & HWCAP2_I8MM) out += "+I8MM";
     return out;
 #elif defined(VIENEU_HAS_NEON)
     return "NEON";

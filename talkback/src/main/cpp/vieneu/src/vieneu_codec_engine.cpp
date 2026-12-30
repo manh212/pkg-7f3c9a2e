@@ -48,9 +48,13 @@ bool detect_sdot() {
 #endif
 }
 
+#ifndef HWCAP2_I8MM
+#define HWCAP2_I8MM (1UL << 13)
+#endif
+
 bool detect_i8mm() {
 #if defined(__linux__) && defined(__aarch64__)
-    return (getauxval(AT_HWCAP2) & (1UL << 1)) != 0;
+    return (getauxval(AT_HWCAP2) & HWCAP2_I8MM) != 0;
 #else
     return false;
 #endif

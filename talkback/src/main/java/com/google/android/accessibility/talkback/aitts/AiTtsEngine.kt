@@ -247,6 +247,8 @@ object AiTtsEngine : InternalAiTts.Provider {
     val queue: LinkedBlockingQueue<ShortArray>,
     val trace: AiVoiceTrace?,
     val saved: SavedLabel?,
+    val prebufferTargetMs: Int = 120,
+    val prebufferWaitMs: Long = 40L,
     val playbackEnded: AtomicBoolean = AtomicBoolean(false),
     val synthesisFailed: AtomicBoolean = AtomicBoolean(false),
   )
@@ -795,7 +797,23 @@ object AiTtsEngine : InternalAiTts.Provider {
     val saved = session?.takeIf { clampedVolume > 0f }?.let {
       archive(app, synth.cache, it, text)?.let { disk -> SavedLabel(disk, text) }
     }
-    val packet = UtterancePacket(myGen, utteranceId, usage, clampedVolume, callback, chunkQueue, trace, saved)
+    val (prebufMs, waitMs) = when (buffering.startup(modelKey, clampedRate)) {
+      1 -> 120 to 40L
+      2 -> 220 to 100L
+      else -> 320 to 160L
+    }
+    val packet = UtterancePacket(
+      myGen,
+      utteranceId,
+      usage,
+      clampedVolume,
+      callback,
+      chunkQueue,
+      trace,
+      saved,
+      prebufferTargetMs = prebufMs,
+      prebufferWaitMs = waitMs,
+    )
 
     val queuedAt = SystemClock.uptimeMillis()
     trace?.mark("queued", "generation=$myGen usage=$usage rate=$clampedRate pitch=$clampedPitch volume=$clampedVolume customVoice=${TurboLocalTtsBridge.isCustomVoiceId(voiceId)}")
@@ -1026,9 +1044,20 @@ object AiTtsEngine : InternalAiTts.Provider {
       prebuffered.add(initialPcm)
       var prebufferedSamples = initialPcm.size
       var reachedEnd = false
-      val prebufferTarget = AiTtsSynthesizer.SAMPLE_RATE * 320 / 1000
-      if (prebufferedSamples < prebufferTarget) {
-        val prebufferDeadline = SystemClock.uptimeMillis() + 160L
+      val prebufferTarget = AiTtsSynthesizer.SAMPLE_RATE * packet.prebufferTargetMs / 1000
+      while (generation.get() == myGen && prebufferedSamples < prebufferTarget) {
+        val readyNext = packet.queue.poll() ?: break
+        if (readyNext === END_MARKER) {
+          reachedEnd = true
+          break
+        }
+        if (readyNext.isNotEmpty()) {
+          prebuffered.add(readyNext)
+          prebufferedSamples += readyNext.size
+        }
+      }
+      if (!reachedEnd && prebufferedSamples < prebufferTarget && packet.prebufferWaitMs > 0L) {
+        val prebufferDeadline = SystemClock.uptimeMillis() + packet.prebufferWaitMs
         while (generation.get() == myGen && prebufferedSamples < prebufferTarget) {
           val remain = prebufferDeadline - SystemClock.uptimeMillis()
           if (remain <= 0L) break
@@ -1054,7 +1083,7 @@ object AiTtsEngine : InternalAiTts.Provider {
           }
         }
       }
-      trace?.mark("first_pcm_dequeued", "samples=${startupPcm.size} chunks=${prebuffered.size}")
+      trace?.mark("first_pcm_dequeued", "samples=${startupPcm.size} chunks=${prebuffered.size} targetMs=${packet.prebufferTargetMs}")
       packet.callback.onStart(packet.utteranceId)
       if (generation.get() != myGen) return
       val app = appContext
