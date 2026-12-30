@@ -20,6 +20,8 @@ import android.app.Application;
 import android.content.Context;
 import android.os.Build;
 import android.util.Log;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import com.google.android.accessibility.talkback.appstore.KeyboardModule;
 import com.google.android.accessibility.talkback.appstore.PluginManager;
 import com.google.android.accessibility.talkback.appstore.PluginStateCleaner;
@@ -52,12 +54,24 @@ public class TalkBackApplication extends Application {
     PluginManager.init(this);
   }
 
+  private static final ExecutorService STARTUP_SYNC_EXECUTOR =
+      Executors.newSingleThreadExecutor(
+          r -> {
+            Thread t = new Thread(r, "meridian-plugin-sync");
+            t.setDaemon(true);
+            return t;
+          });
+
   static void runOptionalStep(String step, Runnable action) {
     try {
       action.run();
     } catch (RuntimeException | LinkageError error) {
       Log.e("MeridianStartup", "Failed startup step " + step + " (" + error.getClass().getName() + ")");
     }
+  }
+
+  public static void runPluginSyncAsync(String step, Runnable action) {
+    STARTUP_SYNC_EXECUTOR.execute(() -> runOptionalStep(step, action));
   }
 
   @Override
@@ -74,15 +88,32 @@ public class TalkBackApplication extends Application {
       runOptionalStep("resumePendingHostUpdates", () -> com.google.android.accessibility.talkback.appstore.KeyboardStore.resumePendingHostUpdates(this));
       AccessibilityBindingDiagnostics.onApplicationCreate(this);
       runOptionalStep("registerLauncherBadges", () -> com.google.android.accessibility.talkback.appstore.LauncherBadgeReceiver.register(this));
-      runOptionalStep("syncComponents", () -> KeyboardModule.syncComponents(this));
-      runOptionalStep("syncService", () -> VnspeakIntegration.syncService(this));
-      runOptionalStep("syncLauncher", () -> MeridianLauncherIntegration.syncLauncher(this));
-      runOptionalStep("syncAssistant", () -> com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.syncAssistant(this));
-      runOptionalStep("syncSms", () -> MeridianSmsIntegration.syncSms(this));
-      runOptionalStep("syncNews", () -> com.google.android.accessibility.talkback.appstore.DocBaoShareActivity.syncComponent(this));
-      runOptionalStep("syncMusic", () -> com.google.android.accessibility.talkback.appstore.MusicOpenActivity.syncComponent(this));
-      runOptionalStep("syncRecorder", () -> RecorderIntegration.syncRecorder(this));
-      runOptionalStep("syncPhone", () -> PhoneIntegration.syncPhone(this));
+      final android.content.Context appContext = getApplicationContext();
+      runPluginSyncAsync(
+          "applicationPluginSync",
+          () -> {
+            runOptionalStep("syncComponents", () -> KeyboardModule.syncComponents(appContext));
+            runOptionalStep("syncService", () -> VnspeakIntegration.syncService(appContext));
+            runOptionalStep("syncLauncher", () -> MeridianLauncherIntegration.syncLauncher(appContext));
+            runOptionalStep(
+                "syncAssistant",
+                () ->
+                    com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration
+                        .syncAssistant(appContext));
+            runOptionalStep("syncSms", () -> MeridianSmsIntegration.syncSms(appContext));
+            runOptionalStep(
+                "syncNews",
+                () ->
+                    com.google.android.accessibility.talkback.appstore.DocBaoShareActivity
+                        .syncComponent(appContext));
+            runOptionalStep(
+                "syncMusic",
+                () ->
+                    com.google.android.accessibility.talkback.appstore.MusicOpenActivity
+                        .syncComponent(appContext));
+            runOptionalStep("syncRecorder", () -> RecorderIntegration.syncRecorder(appContext));
+            runOptionalStep("syncPhone", () -> PhoneIntegration.syncPhone(appContext));
+          });
       runOptionalStep("importSettings", () -> SettingsImporter.importIfNeeded(this));
       runOptionalStep("applyInitialDefaultsIfNeeded", () -> SettingsBackup.applyInitialDefaultsIfNeeded(this));
       runOptionalStep("pruneUninstalled", () -> PluginStateCleaner.pruneUninstalled(this));

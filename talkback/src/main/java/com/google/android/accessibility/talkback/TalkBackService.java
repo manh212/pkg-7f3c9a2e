@@ -1182,7 +1182,9 @@ public class TalkBackService extends AccessibilityServiceCompat
     AccessibilityBindingDiagnostics.onServiceDestroy();
     LyricsSessionHost.clear();
     recentAppSwitcher.close();
-    PluginManager.evictProtectedLoaders();
+    // Keep protected plugin ClassLoaders warm across service restarts/volume-key toggles so
+    // restarting Meridian does not re-decrypt all .menc plugins. License revocation/expiry
+    // still evicts loaders immediately in PluginLicenseVault.onVerifiedLicenseState().
     unregisterBatteryStateReceiver();
     PerformanceHintHelper.close();
     fullScreenMonitor.stop();
@@ -6945,14 +6947,35 @@ public class TalkBackService extends AccessibilityServiceCompat
     }
     unlockedBootCompleted = true;
     unlockedBootHandler.removeCallbacks(checkUnlockedBoot);
-    com.google.android.accessibility.talkback.appstore.KeyboardModule.syncComponents(this);
-    com.google.android.accessibility.talkback.appstore.VnspeakIntegration.syncService(this);
-    com.google.android.accessibility.talkback.appstore.MeridianLauncherIntegration.syncLauncher(this);
-    com.google.android.accessibility.talkback.appstore.MeridianSmsIntegration.syncSms(this);
-    com.google.android.accessibility.talkback.appstore.RecorderIntegration.syncRecorder(this);
-    com.google.android.accessibility.talkback.appstore.PhoneIntegration.syncPhone(this);
-          com.google.android.accessibility.talkback.appstore.AppEnhancementIntegration.sync(this);
-          com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.syncAssistant(this);
+    final Context appContext = getApplicationContext();
+    TalkBackApplication.runPluginSyncAsync(
+        "unlockedBootPluginSync",
+        () -> {
+          TalkBackApplication.runOptionalStep(
+              "syncComponents",
+              () -> com.google.android.accessibility.talkback.appstore.KeyboardModule.syncComponents(appContext));
+          TalkBackApplication.runOptionalStep(
+              "syncService",
+              () -> com.google.android.accessibility.talkback.appstore.VnspeakIntegration.syncService(appContext));
+          TalkBackApplication.runOptionalStep(
+              "syncLauncher",
+              () -> com.google.android.accessibility.talkback.appstore.MeridianLauncherIntegration.syncLauncher(appContext));
+          TalkBackApplication.runOptionalStep(
+              "syncSms",
+              () -> com.google.android.accessibility.talkback.appstore.MeridianSmsIntegration.syncSms(appContext));
+          TalkBackApplication.runOptionalStep(
+              "syncRecorder",
+              () -> com.google.android.accessibility.talkback.appstore.RecorderIntegration.syncRecorder(appContext));
+          TalkBackApplication.runOptionalStep(
+              "syncPhone",
+              () -> com.google.android.accessibility.talkback.appstore.PhoneIntegration.syncPhone(appContext));
+          TalkBackApplication.runOptionalStep(
+              "syncAppEnhancements",
+              () -> com.google.android.accessibility.talkback.appstore.AppEnhancementIntegration.sync(appContext));
+          TalkBackApplication.runOptionalStep(
+              "syncAssistant",
+              () -> com.google.android.accessibility.talkback.appstore.MeridianAssistantIntegration.syncAssistant(appContext));
+        });
     com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.prepareDirectBoot(this);
     com.google.android.accessibility.talkback.actor.gemini.VpsLiveWebSocket.init(this);
     com.google.android.accessibility.talkback.licensing.ActivationReminder.startService(this);

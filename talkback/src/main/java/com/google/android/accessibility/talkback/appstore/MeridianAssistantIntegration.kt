@@ -57,6 +57,7 @@ object MeridianAssistantIntegration {
   @Volatile private var cachedPlugin: AssistantPluginBridge? = null
   @Volatile private var cachedVersion: Int = -1
   private val inPluginDispatch = ThreadLocal<Boolean>()
+  private val syncLock = Any()
 
   private fun releasePlugin(context: Context) {
     val previous = cachedPlugin ?: return
@@ -98,47 +99,49 @@ object MeridianAssistantIntegration {
 
   @JvmStatic
   fun syncAssistant(context: Context) {
-    val app = context.applicationContext
-    syncComponents(app)
-    if (!UserManagerCompat.isUserUnlocked(app)) return
-    if (!PluginManager.isInstalled(app, PLUGIN_ID)) {
-      releasePlugin(app)
-      cachedPlugin = null
-      cachedVersion = -1
-      com.google.android.accessibility.talkback.taskassistant.AssistantRuntimeBridge.refresh(app)
-      return
-    }
-    val version = PluginManager.installedVersion(app, PLUGIN_ID)
-    if (cachedPlugin != null && cachedVersion == version) {
-      if (com.google.android.accessibility.talkback.taskassistant.AssistantRuntimeBridge.available(app) == null) {
+    synchronized(syncLock) {
+      val app = context.applicationContext
+      syncComponents(app)
+      if (!UserManagerCompat.isUserUnlocked(app)) return
+      if (!PluginManager.isInstalled(app, PLUGIN_ID)) {
+        releasePlugin(app)
+        cachedPlugin = null
+        cachedVersion = -1
         com.google.android.accessibility.talkback.taskassistant.AssistantRuntimeBridge.refresh(app)
+        return
       }
-      if (com.google.android.accessibility.talkback.taskassistant.AssistantRuntimeBridge.available(app) == null) {
-        KeyboardStore.autoReplaceIncompatiblePlugin(app, PLUGIN_ID, forceReplace = true)
+      val version = PluginManager.installedVersion(app, PLUGIN_ID)
+      if (cachedPlugin != null && cachedVersion == version) {
+        if (com.google.android.accessibility.talkback.taskassistant.AssistantRuntimeBridge.available(app) == null) {
+          com.google.android.accessibility.talkback.taskassistant.AssistantRuntimeBridge.refresh(app)
+        }
+        if (com.google.android.accessibility.talkback.taskassistant.AssistantRuntimeBridge.available(app) == null) {
+          KeyboardStore.autoReplaceIncompatiblePlugin(app, PLUGIN_ID, forceReplace = true)
+        }
+        return
       }
-      return
-    }
-    releasePlugin(app)
-    val entryClass =
-      PluginManager.readManifest(app, PLUGIN_ID)?.entryClass?.takeIf { it.isNotBlank() }
-        ?: ENTRY_CLASS
-    cachedPlugin =
-      try {
-        val clazz = PluginManager.loadClassOrNull(app, PLUGIN_ID, entryClass)
-        if (clazz != null && FeaturePlugins.isContractCompatible(clazz, AssistantPluginBridge::class.java)) {
-          clazz.getDeclaredConstructor().newInstance() as? AssistantPluginBridge
-        } else {
+      releasePlugin(app)
+      val entryClass =
+        PluginManager.readManifest(app, PLUGIN_ID)?.entryClass?.takeIf { it.isNotBlank() }
+          ?: ENTRY_CLASS
+      cachedPlugin =
+        try {
+          val clazz = PluginManager.loadClassOrNull(app, PLUGIN_ID, entryClass)
+          if (clazz != null && FeaturePlugins.isContractCompatible(clazz, AssistantPluginBridge::class.java)) {
+            clazz.getDeclaredConstructor().newInstance() as? AssistantPluginBridge
+          } else {
+            null
+          }
+        } catch (t: Throwable) {
+          LogUtils.e(TAG, t, "Failed to load meridian_assistant plugin (%s)", entryClass)
           null
         }
-      } catch (t: Throwable) {
-        LogUtils.e(TAG, t, "Failed to load meridian_assistant plugin (%s)", entryClass)
-        null
+      cachedVersion = if (cachedPlugin != null) version else -1
+      com.google.android.accessibility.talkback.taskassistant.AssistantRuntimeBridge.refresh(app)
+      if (cachedPlugin == null ||
+          com.google.android.accessibility.talkback.taskassistant.AssistantRuntimeBridge.available(app) == null) {
+        KeyboardStore.autoReplaceIncompatiblePlugin(app, PLUGIN_ID, forceReplace = true)
       }
-    cachedVersion = if (cachedPlugin != null) version else -1
-    com.google.android.accessibility.talkback.taskassistant.AssistantRuntimeBridge.refresh(app)
-    if (cachedPlugin == null ||
-        com.google.android.accessibility.talkback.taskassistant.AssistantRuntimeBridge.available(app) == null) {
-      KeyboardStore.autoReplaceIncompatiblePlugin(app, PLUGIN_ID, forceReplace = true)
     }
   }
 

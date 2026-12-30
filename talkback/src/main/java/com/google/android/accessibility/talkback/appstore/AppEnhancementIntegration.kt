@@ -17,6 +17,8 @@
 package com.google.android.accessibility.talkback.appstore
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import com.google.android.accessibility.talkback.collapse.CollapseScript
 import com.google.android.accessibility.talkback.collapse.CollapseScripts
 import com.google.android.accessibility.talkback.focusmanagement.TraversalTreeCache
@@ -58,6 +60,7 @@ object AppEnhancementIntegration {
   val ALL_PLUGIN_IDS: Set<String> = SPECS.map { it.id }.toSet()
 
   @JvmStatic
+  @Synchronized
   fun sync(context: Context) {
     val app = context.applicationContext
     var installedMask = 0
@@ -109,6 +112,12 @@ object AppEnhancementIntegration {
 
     AppEnhancementPlugins.setPlugins(installedMask, dynamicMask, loaded)
     CollapseScripts.setDynamicScripts(dynamicCollapse)
-    TraversalTreeCache.clear("app_enhancement_plugins_synced")
+    if (Looper.myLooper() == Looper.getMainLooper()) {
+      TraversalTreeCache.clear("app_enhancement_plugins_synced")
+    } else {
+      Handler(Looper.getMainLooper()).post {
+        TraversalTreeCache.clear("app_enhancement_plugins_synced")
+      }
+    }
   }
 }
