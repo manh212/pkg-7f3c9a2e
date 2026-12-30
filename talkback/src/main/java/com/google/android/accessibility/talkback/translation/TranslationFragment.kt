@@ -53,7 +53,6 @@ class TranslationFragment : TalkbackBaseFragment(R.xml.translation_preferences) 
   override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
     super.onCreatePreferences(savedInstanceState, rootKey)
     prefs = SharedPreferencesUtils.getSharedPreferences(requireContext())
-    onClick("pref_offline_translation_download_pack") { downloadSelectedLanguages() }
     onClick("pref_translation_service_choice") { chooseService() }
     onClick("pref_offline_translation_source_language") { chooseSource() }
     onClick("pref_offline_translation_target_language") { chooseTarget() }
@@ -117,23 +116,20 @@ class TranslationFragment : TalkbackBaseFragment(R.xml.translation_preferences) 
     }
     find("pref_translation_swap_action").isVisible = source != null
 
+    val autoActive = autoServiceUsed()
     findPreference<Preference>("pref_translation_auto_service_choice")!!.apply {
-      isEnabled = autoServiceUsed()
+      isVisible = autoActive
+      isEnabled = autoActive
       summary = serviceSummary(autoService())
     }
     findPreference<Preference>("pref_translation_untranslated_choice")!!.apply {
-      isEnabled = autoServiceUsed()
+      isVisible = autoActive
+      isEnabled = autoActive
       val untranslated = TranslationSettings.untranslated(prefs)
       summary =
         if (untranslated.isEmpty()) getString(R.string.translation_untranslated_none)
         else ListFormatter.getInstance().format(TranslationLanguages.sorted(untranslated).map { TranslationLanguages.name(it) })
     }
-    find("pref_offline_translation_pack_status").apply {
-      isVisible = onDevice != null
-      summary = getString(if (selectedLanguages().all { it in downloaded })
-          R.string.offline_translation_pack_ready else R.string.offline_translation_pack_not_downloaded)
-    }
-    find("pref_offline_translation_download_pack").isVisible = onDevice != null
     refreshServiceSettings()
   }
 
@@ -147,60 +143,86 @@ class TranslationFragment : TalkbackBaseFragment(R.xml.translation_preferences) 
     val services = buildList {
       add(service())
       if (autoServiceUsed()) add(autoService())
-    }.distinct().filter { it != TranslationService.AI }
-    for ((index, service) in services.withIndex()) {
+    }.distinct()
+    var categoryIndex = 0
+    for (service in services) {
+      val items = buildServicePreferences(service)
+      if (items.isEmpty()) continue
       val category =
         AccessibilitySuitePreferenceCategory(requireContext()).apply {
           key = "pref_translation_${service.id}_settings"
-          order = SERVICE_CATEGORY_ORDER + index
+          order = SERVICE_CATEGORY_ORDER + categoryIndex++
           title = getString(R.string.title_ai_provider_settings, getString(service.label))
         }
       preferenceScreen.addPreference(category)
       serviceCategories += category.key
-      if (service == TranslationService.LIBRETRANSLATE) {
-        category.addPreference(row(getString(R.string.ai_provider_address), TranslationSettings.libreTranslateAddress(prefs)) { askAddress() })
-      }
-      if (service.needsKey || service == TranslationService.LIBRETRANSLATE) {
-        val set = TranslationSettings.apiKey(prefs, service).isNotEmpty()
-        category.addPreference(
-          row(
-            getString(R.string.title_pref_gemini_api_key_of, getString(service.label)),
-            getString(if (set) R.string.ai_provider_set else R.string.ai_provider_not_set),
-          ) {
-            askKey(service)
-          }
-        )
-      }
-      if (service == TranslationService.MICROSOFT) {
-        category.addPreference(
-          row(
-            getString(R.string.title_pref_translation_region),
-            TranslationSettings.microsoftRegion(prefs).ifEmpty { getString(R.string.translation_region_global) },
-          ) {
-            askRegion()
-          }
-        )
-      }
-      if (service == TranslationService.ON_DEVICE) {
-        val summary =
-          if (downloaded.isEmpty()) null
-          else
-            getString(
-              R.string.translation_languages_summary,
-              ListFormatter.getInstance().format(TranslationLanguages.sorted(downloaded).map { TranslationLanguages.name(it) }),
-            )
-        category.addPreference(row(getString(R.string.title_pref_translation_languages), summary) { chooseOnDeviceLanguage() })
-        category.addPreference(downloadAllRow())
-        category.addPreference(
-          AccessibilitySuiteSwitchPreference(requireContext()).apply {
-            key = TranslationSettings.PREF_WIFI_ONLY
-            setDefaultValue(false)
-            isIconSpaceReserved = false
-            setTitle(R.string.title_pref_translation_wifi_only)
-          }
-        )
-      }
+      for (item in items) category.addPreference(item)
     }
+  }
+
+  private fun buildServicePreferences(service: TranslationService): List<Preference> {
+    val items = mutableListOf<Preference>()
+    if (service == TranslationService.LIBRETRANSLATE) {
+      items += row(getString(R.string.ai_provider_address), TranslationSettings.libreTranslateAddress(prefs)) { askAddress() }
+    }
+    if (service.needsKey || service == TranslationService.LIBRETRANSLATE) {
+      val set = TranslationSettings.apiKey(prefs, service).isNotEmpty()
+      items +=
+        row(
+          getString(R.string.title_pref_gemini_api_key_of, getString(service.label)),
+          getString(if (set) R.string.ai_provider_set else R.string.ai_provider_not_set),
+        ) {
+          askKey(service)
+        }
+    }
+    if (service == TranslationService.MICROSOFT) {
+      items +=
+        row(
+          getString(R.string.title_pref_translation_region),
+          TranslationSettings.microsoftRegion(prefs).ifEmpty { getString(R.string.translation_region_global) },
+        ) {
+          askRegion()
+        }
+    }
+    if (service == TranslationService.ON_DEVICE && onDevice != null) {
+      val selectedReady = selectedLanguages().all { it in downloaded }
+      items +=
+        AccessibilitySuitePreference(requireContext()).apply {
+          key = "pref_offline_translation_pack_status"
+          isPersistent = false
+          isSelectable = false
+          isIconSpaceReserved = false
+          setTitle(R.string.title_pref_offline_translation_pack_status)
+          summary =
+            getString(
+              if (selectedReady) R.string.offline_translation_pack_ready
+              else R.string.offline_translation_pack_not_downloaded
+            )
+        }
+      if (!selectedReady) {
+        items +=
+          row(getString(R.string.title_pref_offline_translation_download_pack), null) {
+            downloadSelectedLanguages()
+          }.apply { key = "pref_offline_translation_download_pack" }
+      }
+      val summary =
+        if (downloaded.isEmpty()) null
+        else
+          getString(
+            R.string.translation_languages_summary,
+            ListFormatter.getInstance().format(TranslationLanguages.sorted(downloaded).map { TranslationLanguages.name(it) }),
+          )
+      items += row(getString(R.string.title_pref_translation_languages), summary) { chooseOnDeviceLanguage() }
+      items += downloadAllRow()
+      items +=
+        AccessibilitySuiteSwitchPreference(requireContext()).apply {
+          key = TranslationSettings.PREF_WIFI_ONLY
+          setDefaultValue(false)
+          isIconSpaceReserved = false
+          setTitle(R.string.title_pref_translation_wifi_only)
+        }
+    }
+    return items
   }
 
   private fun downloadAllRow(): Preference {

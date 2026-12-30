@@ -2,6 +2,7 @@ package com.google.android.accessibility.talkback.translation
 
 import android.content.SharedPreferences
 import android.os.Bundle
+import androidx.preference.Preference
 import androidx.preference.PreferenceScreen
 import com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
 import com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
@@ -14,8 +15,10 @@ import com.google.android.accessibility.utils.output.VoiceProfiles
 
 class BilingualTranslationFragment : TalkbackBaseFragment() {
   private lateinit var prefs: SharedPreferences
+  private lateinit var enabledSwitch: AccessibilitySuiteSwitchPreference
   private lateinit var original: AccessibilitySuiteListPreference
   private lateinit var translated: AccessibilitySuiteListPreference
+  private lateinit var dependentPreferences: List<Preference>
 
   override fun getTitle(): CharSequence = getString(R.string.title_pref_translation_bilingual)
 
@@ -24,12 +27,17 @@ class BilingualTranslationFragment : TalkbackBaseFragment() {
     preferenceManager.setStorageDeviceProtected()
     val screen: PreferenceScreen = preferenceManager.createPreferenceScreen(requireContext())
 
-    screen.addPreference(AccessibilitySuiteSwitchPreference(requireContext()).apply {
+    enabledSwitch = AccessibilitySuiteSwitchPreference(requireContext()).apply {
       key = TranslationSettings.PREF_BILINGUAL
       setTitle(R.string.title_pref_translation_bilingual_enabled)
       setDefaultValue(false)
       isIconSpaceReserved = false
-    })
+      setOnPreferenceChangeListener { _, newValue ->
+        updateOptionVisibility(newValue == true)
+        true
+      }
+    }
+    screen.addPreference(enabledSwitch)
 
     original = profilePreference(
       TranslationSettings.PREF_BILINGUAL_ORIGINAL_PROFILE,
@@ -43,7 +51,7 @@ class BilingualTranslationFragment : TalkbackBaseFragment() {
     )
     screen.addPreference(translated)
 
-    screen.addPreference(AccessibilitySuiteListPreference(requireContext()).apply {
+    val orderPreference = AccessibilitySuiteListPreference(requireContext()).apply {
       key = TranslationSettings.PREF_BILINGUAL_ORDER
       setTitle(R.string.title_pref_translation_bilingual_order)
       entries = arrayOf(
@@ -59,9 +67,10 @@ class BilingualTranslationFragment : TalkbackBaseFragment() {
       setDefaultValue(TranslationSettings.BILINGUAL_ORIGINAL_FIRST)
       summary = "%s"
       isIconSpaceReserved = false
-    })
+    }
+    screen.addPreference(orderPreference)
 
-    screen.addPreference(AccessibilitySuiteListPreference(requireContext()).apply {
+    val streamPreference = AccessibilitySuiteListPreference(requireContext()).apply {
       key = TranslationSettings.PREF_BILINGUAL_STREAM
       setTitle(R.string.title_pref_translation_bilingual_stream)
       entries = arrayOf(
@@ -79,21 +88,36 @@ class BilingualTranslationFragment : TalkbackBaseFragment() {
       setDefaultValue("")
       summary = "%s"
       isIconSpaceReserved = false
-    })
+    }
+    screen.addPreference(streamPreference)
 
-    screen.addPreference(AccessibilitySuiteSwitchPreference(requireContext()).apply {
+    val swapProfilesPreference = AccessibilitySuiteSwitchPreference(requireContext()).apply {
       key = TranslationSettings.PREF_BILINGUAL_SWAP_PROFILES
       setTitle(R.string.title_pref_translation_bilingual_swap_profiles)
       setDefaultValue(false)
       isIconSpaceReserved = false
-    })
+    }
+    screen.addPreference(swapProfilesPreference)
 
+    dependentPreferences = listOf(
+      original,
+      translated,
+      orderPreference,
+      streamPreference,
+      swapProfilesPreference,
+    )
     preferenceScreen = screen
+    updateOptionVisibility(TranslationSettings.bilingual(prefs))
   }
 
   override fun onResume() {
     super.onResume()
     updateProfiles()
+    updateOptionVisibility(TranslationSettings.bilingual(prefs))
+  }
+
+  private fun updateOptionVisibility(enabled: Boolean) {
+    for (pref in dependentPreferences) pref.isVisible = enabled
   }
 
   private fun profilePreference(keyName: String, title: Int): AccessibilitySuiteListPreference =
