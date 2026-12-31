@@ -1694,7 +1694,6 @@ public class FailoverTextToSpeech {
         }
         return TextToSpeech.ERROR;
       }
-      float aiPitch = (pitch * defaultPitch);
       float aiRate = (customFlags.containsKey(RATE_PARAMETER_TYPE)
           && customFlags.get(RATE_PARAMETER_TYPE) == ABSOLUTE)
           ? rate
@@ -1720,7 +1719,7 @@ public class FailoverTextToSpeech {
           text.toString(),
           chosenVoice,
           aiRate,
-          aiPitch,
+          pitch,
           volume,
           stream,
           flushGlobalTtsQueue,
