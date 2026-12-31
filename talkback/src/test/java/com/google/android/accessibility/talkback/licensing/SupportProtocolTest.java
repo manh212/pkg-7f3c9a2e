@@ -236,4 +236,14 @@ public final class SupportProtocolTest {
     assertEquals(writes, backend.messageWrites);
   }
 
+
+  @Test public void categoriesMatchTypeAndPersistOnHeader() throws Exception {
+    assertEquals("Chọn danh mục", SupportProtocol.categoriesForType("")[0]);
+    assertEquals(1, SupportProtocol.categoriesForType("").length);
+    assertTrue(SupportProtocol.categoriesForType("bug").length > 2);
+    assertTrue(SupportProtocol.categoriesForType("feedback").length > 2);
+    JSONObject d = draft().put("category", "Giọng nói và đọc văn bản");
+    JSONObject header = SupportProtocol.header("alice", d);
+    assertEquals("Giọng nói và đọc văn bản", header.getString("category"));
+  }
 }

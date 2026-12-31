@@ -100,8 +100,14 @@ public final class LogAndReportsFragment extends TalkbackBaseFragment {
     Preference inbox = findPreference("support_inbox");
     if (inbox != null) {
       inbox.setTitle(
-          isDeveloper ? "Thư báo lỗi & nhật ký người dùng" : getString(R.string.support_inbox));
+          isDeveloper ? "Thư báo lỗi và nhật ký người dùng" : getString(R.string.support_inbox));
     }
+    Preference export = findPreference(getString(R.string.pref_export_diagnostics_to_downloads_key));
+    if (export != null) export.setVisible(isDeveloper);
+    Preference copy = findPreference(getString(R.string.pref_copy_diagnostics_key));
+    if (copy != null) copy.setVisible(isDeveloper);
+    Preference delete = findPreference(getString(R.string.pref_delete_debug_log_key));
+    if (delete != null) delete.setVisible(isDeveloper);
   }
 
   private void bind(String key, boolean compose, boolean log) {

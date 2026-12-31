@@ -50,6 +50,8 @@ public class LogUtils {
 
   public static final String LOG_OLD_FILE_NAME = "debug-log-old.txt";
 
+  public static final String ERROR_LOG_FILE_NAME = "error-log.txt";
+
   public static final long LOG_MAX_BYTES = 25L * 1024 * 1024;
 
   private static final AsyncLogFileWriter logFileWriter =
@@ -327,16 +329,7 @@ public class LogUtils {
     if (logLevel >= Log.ERROR) {
       return true;
     }
-    if (!debugLogEnabled) {
-      return false;
-    }
-    if (logLevel < Log.WARN
-        && com.google.android.accessibility.utils.LatencyExperiments.Feature.LIGHT_LOGGING.enabled()
-        && com.google.android.accessibility.utils.LatencyExperiments.inputIsActive(
-            LIGHT_LOGGING_WINDOW_MS)) {
-      return false;
-    }
-    return true;
+    return debugLogEnabled;
   }
 
   public static void setLogFile(@Nullable File file) {
@@ -349,6 +342,10 @@ public class LogUtils {
 
   public static @Nullable File getLogOldFile() {
     return logFileWriter.getOldFile();
+  }
+
+  public static @Nullable File getErrorLogFile() {
+    return logFileWriter.getErrorFile();
   }
 
   @WorkerThread

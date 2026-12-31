@@ -86,7 +86,7 @@ public class AsyncLogFileWriterTest {
 
     List<String> lines = Files.readAllLines(file.toPath(), StandardCharsets.UTF_8);
     assertEquals(300, lines.size());
-    SimpleDateFormat format = new SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.ROOT);
+    SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.ROOT);
     String expectedThread = Thread.currentThread().getName();
     for (int i = 0; i < lines.size(); i++) {
       assertEquals(
@@ -112,18 +112,22 @@ public class AsyncLogFileWriterTest {
   }
 
   @Test
-  public void disablingDrainsEarlierLinesAndRejectsNewOnes() throws Exception {
-    writer.append(1, 'D', "Log", "accepted before disabling");
+  public void disablingDeletesVerboseLogsAndRejectsNewVerboseLines() throws Exception {
+    long now = System.currentTimeMillis();
+    writer.append(now, 'D', "Log", "accepted before disabling");
+    writer.append(now, 'E', "main", "Log", "error kept after disabling", true);
+    assertTrue(writer.flush());
+    assertTrue(file.exists());
+
     writer.setEnabled(false);
-    writer.append(2, 'D', "Log", "rejected while disabled");
+    writer.append(now + 1, 'D', "Log", "rejected while disabled");
 
     assertTrue(writer.flush());
-    String text = read(file);
-    assertTrue(text.contains("accepted before disabling"));
-    assertFalse(text.contains("rejected while disabled"));
+    assertFalse(file.exists());
+    assertTrue(read(writer.getErrorFile()).contains("error kept after disabling"));
 
     writer.setEnabled(true);
-    writer.append(3, 'D', "Log", "accepted after enabling");
+    writer.append(now + 2, 'D', "Log", "accepted after enabling");
     assertTrue(writer.flush());
     assertTrue(read(file).contains("accepted after enabling"));
   }
@@ -205,15 +209,21 @@ public class AsyncLogFileWriterTest {
   }
 
   @Test
-  public void forceWriteRecordsCriticalErrorsEvenWhenDisabled() throws Exception {
+  public void forceWriteRecordsCriticalErrorsEvenWhenDisabledAndPrunesOlderThanSevenDays()
+      throws Exception {
+    long now = System.currentTimeMillis();
+    long eightDaysAgo = now - (8L * 24L * 60L * 60L * 1000L);
     writer.setEnabled(false);
-    writer.append(1, 'D', "main", "Log", "debug skipped while off", false);
-    writer.append(2, 'E', "main", "Log", "critical error kept while off", true);
+    writer.append(now, 'D', "main", "Log", "debug skipped while off", false);
+    writer.append(eightDaysAgo, 'E', "main", "Log", "expired error older than seven days", true);
+    writer.append(now, 'E', "main", "Log", "critical error kept while off", true);
 
     assertTrue(writer.flush());
-    String text = read(file);
-    assertFalse(text.contains("debug skipped while off"));
-    assertTrue(text.contains("[main] E/Log: critical error kept while off"));
+    assertFalse(file.exists());
+    String errorText = read(writer.getErrorFile());
+    assertFalse(errorText.contains("debug skipped while off"));
+    assertFalse(errorText.contains("expired error older than seven days"));
+    assertTrue(errorText.contains("[main] E/Log: critical error kept while off"));
   }
 
   private static String read(File file) throws IOException {

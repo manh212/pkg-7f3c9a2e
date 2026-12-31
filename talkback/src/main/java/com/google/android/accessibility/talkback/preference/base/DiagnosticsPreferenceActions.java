@@ -52,7 +52,11 @@ public final class DiagnosticsPreferenceActions {
     if (export != null) {
       export.setOnPreferenceClickListener(
           preference -> {
-            exportToDownloads(fragment.requireContext().getApplicationContext());
+            Context appCtx = fragment.requireContext().getApplicationContext();
+            if (!com.google.android.accessibility.talkback.licensing.AccountSession.isCachedDeveloper(appCtx)) {
+              return true;
+            }
+            exportToDownloads(appCtx);
             return true;
           });
     }
@@ -61,7 +65,11 @@ public final class DiagnosticsPreferenceActions {
     if (copy != null) {
       copy.setOnPreferenceClickListener(
           preference -> {
-            copyToClipboard(fragment.requireContext().getApplicationContext());
+            Context appCtx = fragment.requireContext().getApplicationContext();
+            if (!com.google.android.accessibility.talkback.licensing.AccountSession.isCachedDeveloper(appCtx)) {
+              return true;
+            }
+            copyToClipboard(appCtx);
             return true;
           });
     }
@@ -70,7 +78,11 @@ public final class DiagnosticsPreferenceActions {
     if (delete != null) {
       delete.setOnPreferenceClickListener(
           preference -> {
-            deleteDebugLog(fragment.requireContext().getApplicationContext());
+            Context appCtx = fragment.requireContext().getApplicationContext();
+            if (!com.google.android.accessibility.talkback.licensing.AccountSession.isCachedDeveloper(appCtx)) {
+              return true;
+            }
+            deleteDebugLog(appCtx);
             return true;
           });
     }
@@ -188,7 +200,9 @@ public final class DiagnosticsPreferenceActions {
     EXECUTOR.execute(
         () -> {
           com.google.android.accessibility.talkback.livescreencontrol.LiveControlTrace.clear();
-          boolean deleted = LogUtils.clearLogFiles();
+          boolean hadCrash = com.google.android.accessibility.talkback.report.CrashLog.recent(context) != null;
+          com.google.android.accessibility.talkback.report.CrashLog.clear(context);
+          boolean deleted = LogUtils.clearLogFiles() || hadCrash;
           if (deleted) {
             lastLogClearedUptimeMs = SystemClock.uptimeMillis();
           }

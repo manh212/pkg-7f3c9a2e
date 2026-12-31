@@ -731,7 +731,13 @@ object DiagnosticsExport {
   private fun openDebugLog(context: Context): DiagnosticStream {
     LogUtils.flushLogFile()
     val dir = (ContextCompat.createDeviceProtectedStorageContext(context) ?: context).filesDir
-    return DiagnosticStream(listOf(File(dir, LogUtils.LOG_OLD_FILE_NAME), File(dir, LogUtils.LOG_FILE_NAME)))
+    return DiagnosticStream(
+      listOf(
+        File(dir, LogUtils.ERROR_LOG_FILE_NAME),
+        File(dir, LogUtils.LOG_OLD_FILE_NAME),
+        File(dir, LogUtils.LOG_FILE_NAME),
+      )
+    )
   }
 
   /** Reads this process's Android logcat buffer (captures native, framework, and android.util.Log). */

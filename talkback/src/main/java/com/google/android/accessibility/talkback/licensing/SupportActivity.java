@@ -2,19 +2,20 @@ package com.google.android.accessibility.talkback.licensing;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.content.Intent;
-import android.content.IntentFilter;
 import android.content.BroadcastReceiver;
 import android.content.ContentValues;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.net.Uri;
-import androidx.core.content.ContextCompat;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.text.InputFilter;
 import android.text.InputType;
+import android.view.View;
+import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
@@ -22,15 +23,17 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Spinner;
-import com.google.android.accessibility.utils.widget.AccessibleSpinner;
 import android.widget.TextView;
+import androidx.core.content.ContextCompat;
+import androidx.core.view.ViewCompat;
 import com.google.android.accessibility.talkback.BuildConfig;
 import com.google.android.accessibility.talkback.report.DiagnosticsExport;
-import io.meridian.licensing.VpsStore;
-import io.meridian.licensing.SupportProtocol;
+import com.google.android.accessibility.utils.widget.AccessibleSpinner;
+import io.meridian.licensing.PrivateLogFiles;
 import io.meridian.licensing.SupportAttachment;
 import io.meridian.licensing.SupportInbox;
-import io.meridian.licensing.PrivateLogFiles;
+import io.meridian.licensing.SupportProtocol;
+import io.meridian.licensing.VpsStore;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
@@ -45,9 +48,10 @@ import org.json.JSONObject;
 public final class SupportActivity extends Activity {
   private LinearLayout root;
   private TextView status;
-  private EditText name, subject, description, steps;
+  private TextView detailsLabel;
+  private EditText summaryInput, detailsInput;
   private CheckBox attach;
-  private Spinner type;
+  private Spinner typeSpinner, categorySpinner;
   private Button send;
   private String snapshotFile = "", replyTicket;
   private JSONObject replyHeader;
@@ -68,7 +72,7 @@ public final class SupportActivity extends Activity {
   @Override public void onCreate(Bundle saved) {
     super.onCreate(saved);
     if (!ApkSignatureVerifier.isOfficial(this)) {
-      page("Nhật ký và báo lỗi"); status.setText("Bản cài đặt chưa được xác thực."); return;
+      page("Nhật ký và báo lỗi"); setStatus("Bản cài đặt chưa được xác thực."); return;
     }
     if (saved != null && saved.getBoolean("submitting")) queue();
     else if (saved != null && saved.getBoolean("editing")) {
@@ -133,10 +137,14 @@ public final class SupportActivity extends Activity {
   @Override protected void onSaveInstanceState(Bundle out) {
     super.onSaveInstanceState(out);
     if (!editing) return;
-    out.putBoolean("editing", true); out.putBoolean("submitting", submitting); out.putBoolean("attached", attach.isChecked());
-    out.putString("name", name.getText().toString()); out.putString("subject", subject.getText().toString());
-    out.putString("description", description.getText().toString()); out.putString("steps", steps == null ? "" : steps.getText().toString());
-    out.putInt("type", type.getSelectedItemPosition()); out.putString("snapshotFile", snapshotFile);
+    out.putBoolean("editing", true);
+    out.putBoolean("submitting", submitting);
+    out.putBoolean("attached", attach != null && attach.isChecked());
+    out.putString("summary", summaryInput == null ? "" : summaryInput.getText().toString());
+    out.putString("details", detailsInput == null ? "" : detailsInput.getText().toString());
+    out.putInt("type", typeSpinner == null ? 0 : typeSpinner.getSelectedItemPosition());
+    out.putInt("category", categorySpinner == null ? 0 : categorySpinner.getSelectedItemPosition());
+    out.putString("snapshotFile", snapshotFile);
     out.putString("replyTicket", replyTicket);
     if (replyHeader != null) out.putString("replyHeader", replyHeader.toString());
   }
@@ -156,7 +164,7 @@ public final class SupportActivity extends Activity {
     executor.execute(() -> {
       sourceGeneration.set(expected);
       try { action.run(); }
-      catch (Exception e) { ui(() -> status.setText(SupportClient.error(e))); }
+      catch (Exception e) { ui(() -> setStatus(SupportClient.error(e))); }
       finally { sourceGeneration.remove(); }
     });
   }
@@ -173,8 +181,21 @@ public final class SupportActivity extends Activity {
     root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
     int padding = (int) (20 * getResources().getDisplayMetrics().density);
     root.setPadding(padding, padding, padding, padding); scroll.addView(root); setContentView(scroll);
-    TextView heading = text(title); heading.setTextSize(22);
+    TextView heading = text(title);
+    heading.setTextSize(22);
+    heading.setTextIsSelectable(false);
+    ViewCompat.setAccessibilityHeading(heading, true);
     status = text("");
+    status.setTextIsSelectable(false);
+    status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+    status.setVisibility(View.GONE);
+  }
+
+  private void setStatus(String value) {
+    if (status == null) return;
+    String textValue = value == null ? "" : value.trim();
+    status.setText(textValue);
+    status.setVisibility(textValue.isEmpty() ? View.GONE : View.VISIBLE);
   }
 
   private TextView text(String value) {
@@ -189,7 +210,7 @@ public final class SupportActivity extends Activity {
 
   private EditText field(String title, String value, int limit, boolean multiline) {
     TextView label = text(title); label.setTextIsSelectable(false);
-    EditText input = new EditText(this); input.setId(android.view.View.generateViewId()); label.setLabelFor(input.getId());
+    EditText input = new EditText(this); input.setId(View.generateViewId()); label.setLabelFor(input.getId());
     input.setInputType(InputType.TYPE_CLASS_TEXT | (multiline ? InputType.TYPE_TEXT_FLAG_MULTI_LINE : 0));
     input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(limit)}); input.setText(value); root.addView(input); return input;
   }
@@ -206,8 +227,8 @@ public final class SupportActivity extends Activity {
     allHistory = history;
     inboxPage = pageNumber;
     page(cachedStaff
-        ? (history ? "Toàn bộ thư báo lỗi & nhật ký" : "Thư báo lỗi & nhật ký người dùng")
-        : (history ? "Toàn bộ lịch sử phản hồi" : "Hộp thư hỗ trợ"));
+        ? (history ? "Toàn bộ thư báo lỗi và nhật ký" : "Thư báo lỗi và nhật ký người dùng")
+        : (history ? "Toàn bộ lịch sử hỗ trợ" : "Hộp thư hỗ trợ"));
     screen = 0;
     if (!cachedStaff) {
       button("Hàng chờ gửi", this::queue);
@@ -218,14 +239,14 @@ public final class SupportActivity extends Activity {
           startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
               .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName()));
         } catch (android.content.ActivityNotFoundException unavailable) {
-          status.setText("Hãy mở cài đặt Android và bật thông báo cho Meridian.");
+          setStatus("Hãy mở cài đặt Android và bật thông báo cho Meridian.");
         }
       });
     }
     button(cachedStaff
-        ? (history ? "Thư chưa xử lý" : "Toàn bộ thư báo lỗi & nhật ký")
-        : (history ? "Hộp thư hỗ trợ" : "Toàn bộ lịch sử phản hồi"), () -> home(!history, 0));
-    status.setText("");
+        ? (history ? "Thư chưa xử lý" : "Toàn bộ thư báo lỗi và nhật ký")
+        : (history ? "Thư chưa hoàn tất" : "Toàn bộ lịch sử hỗ trợ"), () -> home(!history, 0));
+    setStatus("");
     work(() -> {
       VpsStore service = Enrollment.support(this);
       boolean isStaff = isSupportStaff(service);
@@ -280,9 +301,6 @@ public final class SupportActivity extends Activity {
           home(history, visiblePage, isStaff);
           return;
         }
-        status.setText(showStaff
-            ? (history ? "Toàn bộ thư báo lỗi và nhật ký người dùng gửi đến, mới nhất trước." : "Thư báo lỗi và nhật ký người dùng chưa xử lý, mới nhất trước.")
-            : (history ? "Toàn bộ yêu cầu, mới nhất trước." : "Các yêu cầu chưa hoàn tất, mới nhất trước."));
         for (int index = start; index < Math.min(start + 20, keys.size()); index++) {
           String id = keys.get(index);
           JSONObject item = items.optJSONObject(id);
@@ -303,11 +321,12 @@ public final class SupportActivity extends Activity {
   }
 
   private void thread(String id, String before) {
-    generation++; screen = 1; status.setText("");
+    generation++; screen = 1; setStatus("");
     work(() -> {
       VpsStore service = Enrollment.support(this);
       String myUid = service.uid();
       boolean isStaff = isSupportStaff(service);
+      AccountSession.setCachedDeveloper(this, isStaff);
       JSONObject header = service.get("supportIndex/" + id);
       JSONObject publicState = new JSONObject();
       try { publicState = service.get("supportUsers/" + myUid + "/" + id); } catch (Exception ignored) {}
@@ -354,12 +373,19 @@ public final class SupportActivity extends Activity {
         if (editing) return;
         page(header.optString("subject", "Trao đổi hỗ trợ")); screen = 1;
         if (isStaff) {
-          button("Quay lại Phản hồi & nhật ký", () -> home(allHistory, inboxPage));
+          button("Quay lại thư báo lỗi và nhật ký", () -> home(allHistory, inboxPage));
         }
+        String category = header.optString("category", "").trim();
         String info = "Mã phản hồi: " + id
-            + "\nTrạng thái: " + SupportProtocol.stateName(finalState.optString("status", "new"));
-        if (!finalOwnerDisplay.isEmpty()) {
-          info += "\nNgười gửi: " + finalOwnerDisplay;
+            + "
+Trạng thái: " + SupportProtocol.stateName(finalState.optString("status", "new"));
+        if (!category.isEmpty()) {
+          info += "
+Danh mục: " + category;
+        }
+        if (isStaff && !finalOwnerDisplay.isEmpty()) {
+          info += "
+Người gửi: " + finalOwnerDisplay;
         }
         text(info);
         List<String> ids = SupportProtocol.keys(messages); if (before != null) ids.remove(before);
@@ -381,38 +407,41 @@ public final class SupportActivity extends Activity {
           } else {
             author = (displayName.isEmpty() ? "Người dùng" : displayName) + badge;
           }
-          text(author + " · " + date(message.optLong("createdAt")) + "\n" + message.optString("text"));
+          text(author + " · " + date(message.optLong("createdAt")) + "
+" + message.optString("text"));
           if (SupportAttachment.present(message)) {
-            long logBytes = message.optLong("logBytes", 0L);
-            String viewLabel = logBytes > 0
-                ? "Xem nhật ký (" + Math.max(1L, logBytes / 1024L) + " KB)"
-                : "Xem nhật ký đã gửi";
-            LinearLayout logRow = new LinearLayout(this);
-            logRow.setOrientation(LinearLayout.HORIZONTAL);
-            Button viewBtn = new Button(this);
-            viewBtn.setAllCaps(false);
-            viewBtn.setText(viewLabel);
-            viewBtn.setOnClickListener(v -> receivedLog(id, messageId, message));
-            LinearLayout.LayoutParams lp1 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-            logRow.addView(viewBtn, lp1);
-            Button dlBtn = new Button(this);
-            dlBtn.setAllCaps(false);
-            dlBtn.setText("Tải xuống nhật ký");
-            dlBtn.setOnClickListener(v -> downloadReceivedLog(id, messageId, message));
-            LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-            logRow.addView(dlBtn, lp2);
-            root.addView(logRow);
+            if (isStaff) {
+              long logBytes = message.optLong("logBytes", 0L);
+              String viewLabel = logBytes > 0
+                  ? "Xem nhật ký (" + Math.max(1L, logBytes / 1024L) + " KB)"
+                  : "Xem nhật ký đã gửi";
+              LinearLayout logRow = new LinearLayout(this);
+              logRow.setOrientation(LinearLayout.HORIZONTAL);
+              Button viewBtn = new Button(this);
+              viewBtn.setAllCaps(false);
+              viewBtn.setText(viewLabel);
+              viewBtn.setOnClickListener(v -> receivedLog(id, messageId, message));
+              LinearLayout.LayoutParams lp1 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+              logRow.addView(viewBtn, lp1);
+              Button dlBtn = new Button(this);
+              dlBtn.setAllCaps(false);
+              dlBtn.setText("Tải xuống nhật ký");
+              dlBtn.setOnClickListener(v -> downloadReceivedLog(id, messageId, message));
+              LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+              logRow.addView(dlBtn, lp2);
+              root.addView(logRow);
+            } else {
+              TextView attachedNote = text("Đã đính kèm nhật ký");
+              attachedNote.setTextIsSelectable(false);
+            }
           }
         }
         if (ids.isEmpty()) text("Nội dung đang được đồng bộ.");
         if (isStaff) {
-          EditText replyInput = new EditText(this);
-          replyInput.setHint("Nhập nội dung trả lời người dùng...");
-          replyInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
-          root.addView(replyInput);
+          EditText replyInput = field("Phản hồi", "", SupportProtocol.TEXT_LIMIT, true);
           button("Gửi trả lời", () -> sendStaffReply(id, header, replyInput.getText().toString().trim()));
           button("Đánh dấu Đang xử lý", () -> updateStaffState(id, header, "working"));
-          button("Đánh dấu Đã xong", () -> updateStaffState(id, header, "resolved"));
+          button("Đánh dấu Đã hoàn tất", () -> updateStaffState(id, header, "resolved"));
           button("Đánh dấu Cần thêm thông tin", () -> updateStaffState(id, header, "need_info"));
         } else {
           button("Trả lời", () -> compose(false, id, header, null));
@@ -425,49 +454,103 @@ public final class SupportActivity extends Activity {
   }
 
   private void compose(boolean latestLog, String ticket, JSONObject header, Bundle saved) {
-    page(ticket == null ? "Gửi góp ý, nhật ký hoặc báo lỗi" : "Trả lời hỗ trợ");
+    String pageTitle = ticket != null
+        ? "Trả lời hỗ trợ"
+        : (latestLog ? "Gửi nhật ký cho nhà phát triển" : "Gửi báo lỗi hoặc đóng góp ý kiến");
+    page(pageTitle);
     editing = true; screen = 2; replyTicket = ticket; replyHeader = header;
-    snapshotFile = saved == null ? "" : saved.getString("snapshotFile", ""); logReady = !snapshotFile.isEmpty(); preparing = false; submitting = false;
-    name = field("Tên hiển thị", saved == null ? "" : saved.getString("name", ""), 80, false);
-    TextView kindLabel = text("Loại phản hồi"); kindLabel.setTextIsSelectable(false);
-    type = new AccessibleSpinner(this); type.setId(android.view.View.generateViewId()); kindLabel.setLabelFor(type.getId());
-    type.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item,
-        new String[]{"Góp ý", "Báo lỗi", "Nhật ký"})); root.addView(type);
-    type.setSelection(saved != null ? saved.getInt("type", 0) : latestLog ? 2 : 0);
-    subject = field("Tiêu đề", saved != null ? saved.getString("subject", "")
-        : header != null ? header.optString("subject") : latestLog ? "Nhật ký mới nhất" : "", 160, false);
-    subject.setEnabled(ticket == null); type.setEnabled(ticket == null);
-    description = field("Nội dung hoặc mô tả lỗi", saved == null ? "" : saved.getString("description", ""), 6000, true);
-    steps = ticket == null ? field("Các bước tái hiện lỗi, nếu biết", saved == null ? "" : saved.getString("steps", ""), 1800, true) : null;
-    attach = new CheckBox(this); attach.setText("Đính kèm nhật ký chẩn đoán mới nhất"); root.addView(attach);
-    text("Nhật ký được nén ZIP mức tối đa trước khi gửi (tối đa 50 MB). Tệp có thể chứa văn bản đã đọc, nội dung màn hình và thông tin cá nhân. Hãy xem trước và chỉ bấm Gửi nếu bạn đồng ý.");
-    button("Xem trước nhật ký đính kèm", () -> { if (logReady) showLog(snapshotFile, false); else status.setText("Chọn đính kèm và chờ nhật ký được chuẩn bị."); });
-    button("Chuẩn bị lại nhật ký", () -> {
-      if (preparing || submitting) return;
-      logReady = false; send.setEnabled(!attach.isChecked()); prepareLog();
-    });
+    snapshotFile = saved == null ? "" : saved.getString("snapshotFile", "");
+    logReady = !snapshotFile.isEmpty(); preparing = false; submitting = false;
+    typeSpinner = null; categorySpinner = null; summaryInput = null; detailsInput = null; detailsLabel = null;
+
+    if (ticket == null) {
+      TextView typeLabel = text("Loại gửi"); typeLabel.setTextIsSelectable(false);
+      typeSpinner = new AccessibleSpinner(this);
+      typeSpinner.setId(View.generateViewId());
+      typeLabel.setLabelFor(typeSpinner.getId());
+      typeSpinner.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item,
+          SupportProtocol.TYPE_OPTIONS));
+      root.addView(typeSpinner);
+
+      TextView categoryLabel = text("Danh mục"); categoryLabel.setTextIsSelectable(false);
+      categorySpinner = new AccessibleSpinner(this);
+      categorySpinner.setId(View.generateViewId());
+      categoryLabel.setLabelFor(categorySpinner.getId());
+      root.addView(categorySpinner);
+
+      int initialType = saved != null ? saved.getInt("type", 0) : (latestLog ? 1 : 0);
+      int initialCategory = saved != null ? saved.getInt("category", 0) : 0;
+
+      summaryInput = field("Mô tả", saved == null ? "" : saved.getString("summary", ""), 140, false);
+
+      detailsLabel = text("Mô tả chi tiết"); detailsLabel.setTextIsSelectable(false);
+      detailsInput = new EditText(this);
+      detailsInput.setId(View.generateViewId());
+      detailsLabel.setLabelFor(detailsInput.getId());
+      detailsInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+      detailsInput.setFilters(new InputFilter[]{new InputFilter.LengthFilter(6000)});
+      detailsInput.setText(saved == null ? "" : saved.getString("details", ""));
+      root.addView(detailsInput);
+
+      updateCategoryOptions(initialType, initialCategory);
+      final int[] lastType = {initialType};
+      typeSpinner.setSelection(initialType, false);
+      typeSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+        @Override public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+          if (position != lastType[0]) {
+            lastType[0] = position;
+            updateCategoryOptions(position, 0);
+          }
+        }
+        @Override public void onNothingSelected(AdapterView<?> parent) {}
+      });
+    } else {
+      detailsInput = field("Nội dung trả lời", saved == null ? "" : saved.getString("details", ""), 6000, true);
+    }
+
+    attach = new CheckBox(this);
+    attach.setText("Đính kèm nhật ký");
+    root.addView(attach);
+
     send = button("Gửi", this::send);
-    button("Hàng chờ gửi", this::queue); button("Về hộp thư", this::home);
-    attach.setOnCheckedChangeListener((button, checked) -> {
+
+    attach.setOnCheckedChangeListener((buttonView, checked) -> {
       send.setEnabled(!checked || logReady);
       if (checked && !logReady) prepareLog();
     });
-    attach.setChecked(latestLog);
+    attach.setChecked(saved != null ? saved.getBoolean("attached", false) : latestLog);
+
     String accUser = AccountSession.username(this);
-    if (!accUser.isEmpty()) {
-      name.setText(accUser);
-      name.setEnabled(false);
-    } else {
-      name.setText("");
-      name.setEnabled(false);
+    if (accUser.isEmpty()) {
       send.setEnabled(false);
-      status.setText("Hãy đăng ký và đăng nhập tài khoản Meridian để gửi góp ý, báo lỗi hoặc nhật ký.");
+      setStatus("Hãy đăng nhập tài khoản Meridian trước khi gửi.");
+    }
+  }
+
+  private void updateCategoryOptions(int typePos, int selectedCategory) {
+    String code = (typePos >= 0 && typePos < SupportProtocol.TYPE_CODES.length)
+        ? SupportProtocol.TYPE_CODES[typePos] : "";
+    String[] categories = SupportProtocol.categoriesForType(code);
+    if (categorySpinner != null) {
+      categorySpinner.setAdapter(new ArrayAdapter<>(this,
+          android.R.layout.simple_spinner_dropdown_item, categories));
+      int safeIndex = (selectedCategory >= 0 && selectedCategory < categories.length) ? selectedCategory : 0;
+      categorySpinner.setSelection(safeIndex, false);
+    }
+    if (detailsLabel != null) {
+      if ("bug".equals(code)) {
+        detailsLabel.setText("Các bước tái hiện lỗi");
+      } else if ("feedback".equals(code)) {
+        detailsLabel.setText("Chi tiết mong muốn");
+      } else {
+        detailsLabel.setText("Mô tả chi tiết");
+      }
     }
   }
 
   private void prepareLog() {
     if (preparing) return;
-    preparing = true; status.setText("Đang chuẩn bị nhật ký mới nhất…");
+    preparing = true; setStatus("Đang chuẩn bị nhật ký...");
     int expected = generation;
     SupportClient.WORKER.execute(() -> {
       try {
@@ -477,13 +560,13 @@ public final class SupportActivity extends Activity {
         runOnUiThread(() -> {
           if (isFinishing() || isDestroyed() || generation != expected) { discard(result); return; }
           discard(snapshotFile); snapshotFile = result; logReady = true; preparing = false; send.setEnabled(true);
-          status.setText("Đã chuẩn bị nguyên bản nhật ký. Bạn có thể xem trước rồi bấm Gửi.");
+          setStatus("Đã sẵn sàng đính kèm nhật ký.");
         });
       } catch (Exception e) {
         runOnUiThread(() -> {
           if (isFinishing() || isDestroyed() || generation != expected) return;
           preparing = false; attach.setChecked(false); send.setEnabled(true);
-          status.setText(e instanceof IllegalArgumentException ? e.getMessage() : "Chưa đọc được nhật ký. Chọn đính kèm để thử lại.");
+          setStatus(e instanceof IllegalArgumentException ? e.getMessage() : "Không đọc được nhật ký.");
         });
       }
     });
@@ -493,30 +576,70 @@ public final class SupportActivity extends Activity {
     try {
       String accUser = AccountSession.username(this);
       if (accUser.isEmpty()) {
-        status.setText("Hãy đăng ký và đăng nhập tài khoản Meridian để gửi góp ý, báo lỗi hoặc nhật ký.");
+        setStatus("Hãy đăng nhập tài khoản Meridian trước khi gửi.");
         return;
       }
-      String body = description.getText().toString().trim();
-      if (steps != null && !steps.getText().toString().trim().isEmpty()) body += "\n\nCác bước tái hiện:\n" + steps.getText().toString().trim();
+      if (attach.isChecked() && (!logReady || preparing)) {
+        setStatus("Đang chuẩn bị nhật ký...");
+        return;
+      }
       String logFile = attach.isChecked() ? snapshotFile : "";
-      SupportProtocol.text(body, SupportProtocol.TEXT_LIMIT, logFile.isEmpty());
-      String title = SupportProtocol.text(subject.getText().toString(), 160, true);
-      JSONObject draft = new JSONObject().put("ticket", replyTicket == null ? SupportProtocol.id() : replyTicket)
-          .put("message", SupportProtocol.id()).put("name", accUser)
-          .put("subject", title).put("type", replyHeader == null
-              ? new String[]{"feedback", "bug", "log"}[type.getSelectedItemPosition()] : replyHeader.getString("type"))
-          .put("request", DeviceLicenseManager.recoveryRequest(this)).put("appVersion", BuildConfig.MERIDIAN_VERSION)
+      String title;
+      String body;
+      String typeCode;
+      String categoryName = "";
+      if (replyTicket == null) {
+        int typePos = typeSpinner == null ? 0 : typeSpinner.getSelectedItemPosition();
+        int categoryPos = categorySpinner == null ? 0 : categorySpinner.getSelectedItemPosition();
+        String summary = summaryInput == null ? "" : summaryInput.getText().toString().trim();
+        String details = detailsInput == null ? "" : detailsInput.getText().toString().trim();
+        if (typePos <= 0 || categoryPos <= 0 || summary.isEmpty() || details.isEmpty()) {
+          setStatus("Hãy nhập đầy đủ thông tin");
+          return;
+        }
+        typeCode = SupportProtocol.TYPE_CODES[typePos];
+        categoryName = String.valueOf(categorySpinner.getSelectedItem());
+        String rawTitle = "[" + categoryName + "] " + summary;
+        title = SupportProtocol.text(rawTitle.length() > 160 ? rawTitle.substring(0, 160) : rawTitle, 160, true);
+        String detailHeading = "bug".equals(typeCode) ? "Các bước tái hiện lỗi" : "Chi tiết mong muốn";
+        body = "Danh mục: " + categoryName + "
+Mô tả: " + summary + "
+
+" + detailHeading + ":
+" + details;
+      } else {
+        String replyText = detailsInput == null ? "" : detailsInput.getText().toString().trim();
+        if (replyText.isEmpty()) {
+          setStatus("Hãy nhập đầy đủ thông tin");
+          return;
+        }
+        typeCode = replyHeader != null ? replyHeader.optString("type", "feedback") : "feedback";
+        title = SupportProtocol.text(replyHeader != null ? replyHeader.optString("subject", "Trả lời hỗ trợ") : "Trả lời hỗ trợ", 160, true);
+        body = replyText;
+      }
+      SupportProtocol.text(body, SupportProtocol.TEXT_LIMIT, true);
+      JSONObject draft = new JSONObject()
+          .put("ticket", replyTicket == null ? SupportProtocol.id() : replyTicket)
+          .put("message", SupportProtocol.id())
+          .put("name", accUser)
+          .put("subject", title)
+          .put("type", typeCode)
+          .put("category", categoryName)
+          .put("request", DeviceLicenseManager.recoveryRequest(this))
+          .put("appVersion", BuildConfig.MERIDIAN_VERSION)
           .put("androidVersion", Build.VERSION.RELEASE + " (SDK " + Build.VERSION.SDK_INT + ")")
-          .put("text", body).put("log", "").put("logFile", logFile);
+          .put("text", body)
+          .put("log", "")
+          .put("logFile", logFile);
       send.setEnabled(false); submitting = true;
       int expected = generation;
       SupportClient.enqueue(this, draft, (saved, message) -> ui(() -> {
         if (generation != expected) { if (!saved) discard(logFile); return; }
         submitting = false;
         if (saved) queue(); else send.setEnabled(true);
-        status.setText(message);
+        setStatus(message);
       }));
-    } catch (Exception e) { status.setText(SupportClient.error(e)); }
+    } catch (Exception e) { setStatus(SupportClient.error(e)); }
   }
 
   private void preview(String value) {
@@ -537,18 +660,19 @@ public final class SupportActivity extends Activity {
   }
 
   private void receivedLog(String ticket, String message, JSONObject entry) {
+    if (!staffView && !AccountSession.isCachedDeveloper(this)) return;
     if (entry.optInt("logBytes") == 0) {
       preview(entry.optString("log"), () -> downloadReceivedLog(ticket, message, entry));
       return;
     }
-    status.setText("Đang tải nhật ký đính kèm...");
+    setStatus("Đang tải nhật ký đính kèm...");
     int expected = generation;
     work(() -> {
       String file = new SupportStore(this).logs().write(destination ->
           SupportAttachment.download(Enrollment.support(this), ticket, message, entry, destination));
       runOnUiThread(() -> {
         if (isFinishing() || isDestroyed() || generation != expected) { discard(file); return; }
-        status.setText("");
+        setStatus("");
         showLog(file, true, () -> downloadReceivedLog(ticket, message, entry));
       });
     });
@@ -558,124 +682,158 @@ public final class SupportActivity extends Activity {
     byte[] magic = new byte[4];
     try (java.io.FileInputStream in = new java.io.FileInputStream(file)) {
       return in.read(magic) == 4
-          && magic[0] == 0x50 && magic[1] == 0x4b && magic[2] == 0x03 && magic[3] == 0x04;
+          && magic[0] == 0x50 && magic[1] == 0x4B && magic[2] == 0x03 && magic[3] == 0x04;
     } catch (Exception ignored) {
       return false;
     }
   }
 
-  private static void copyFileToStream(File source, OutputStream out) throws Exception {
-    byte[] buffer = new byte[64 * 1024];
-    try (java.io.FileInputStream in = new java.io.FileInputStream(source)) {
-      int n;
-      while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
+  private static String readLogPreviewText(File file) throws Exception {
+    final int MAX_PREVIEW_BYTES = 128 * 1024;
+    if (isZipFile(file)) {
+      try (java.util.zip.ZipInputStream zin = new java.util.zip.ZipInputStream(new java.io.FileInputStream(file))) {
+        java.util.zip.ZipEntry ze = zin.getNextEntry();
+        if (ze == null) return "";
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int n;
+        long total = 0;
+        boolean truncated = false;
+        while ((n = zin.read(buf)) > 0) {
+          if (out.size() < MAX_PREVIEW_BYTES) {
+            int take = Math.min(n, MAX_PREVIEW_BYTES - out.size());
+            out.write(buf, 0, take);
+          } else {
+            truncated = true;
+          }
+          total += n;
+        }
+        String text = new String(out.toByteArray(), StandardCharsets.UTF_8);
+        if (truncated) {
+          text += "
+
+... (Đã rút gọn để xem nhanh. Tổng dung lượng gốc: " + Math.max(1L, total / 1024L)
+              + " KB — bấm Tải xuống để xem trọn tệp.)";
+        }
+        return text;
+      }
+    }
+    byte[] data = new byte[(int) Math.min(file.length(), MAX_PREVIEW_BYTES)];
+    try (java.io.FileInputStream in = new java.io.FileInputStream(file)) {
+      int read = 0;
+      while (read < data.length) {
+        int n = in.read(data, read, data.length - read);
+        if (n < 0) break;
+        read += n;
+      }
+      String text = new String(data, 0, read, StandardCharsets.UTF_8);
+      if (file.length() > MAX_PREVIEW_BYTES) {
+        text += "
+
+... (Đã rút gọn để xem nhanh. Tổng dung lượng: " + Math.max(1L, file.length() / 1024L)
+            + " KB — bấm Tải xuống để xem trọn tệp.)";
+      }
+      return text;
     }
   }
 
   private void downloadReceivedLog(String ticket, String message, JSONObject entry) {
-    status.setText("Đang tải xuống nhật ký...");
-    String safeTicket = ticket.replaceAll("[^A-Za-z0-9_-]", "");
-    String safeMsg = message.replaceAll("[^A-Za-z0-9_-]", "");
+    if (!staffView && !AccountSession.isCachedDeveloper(this)) return;
+    setStatus("Đang tải nhật ký xuống thư mục Tải xuống...");
+    int expected = generation;
     work(() -> {
-      File tempFile = File.createTempFile("meridian-dl-", ".tmp", getCacheDir());
-      String savedInfo;
+      File temp = File.createTempFile("meridian-support-dl-", ".tmp", getCacheDir());
       try {
-        try (FileOutputStream tempOut = new FileOutputStream(tempFile)) {
-          writeLogToStream(ticket, message, entry, tempOut);
-        }
-        boolean zip = isZipFile(tempFile);
-        String fileName = "meridian-log-" + safeTicket + "-" + safeMsg + (zip ? ".zip" : ".txt");
-        String mimeType = zip ? "application/zip" : "text/plain";
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-          ContentValues values = new ContentValues();
-          values.put(MediaStore.Downloads.DISPLAY_NAME, fileName);
-          values.put(MediaStore.Downloads.MIME_TYPE, mimeType);
-          values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
-          Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
-          if (uri == null) throw new IllegalStateException("Không tạo được tệp trong thư mục Tải xuống.");
-          try (OutputStream out = getContentResolver().openOutputStream(uri)) {
-            if (out == null) throw new IllegalStateException("Không mở được luồng ghi tệp.");
-            copyFileToStream(tempFile, out);
-          } catch (Exception e) {
-            try { getContentResolver().delete(uri, null, null); } catch (Exception ignored) {}
-            throw e;
+        if (entry.optInt("logBytes") == 0) {
+          try (FileOutputStream out = new FileOutputStream(temp)) {
+            out.write(entry.optString("log").getBytes(StandardCharsets.UTF_8));
           }
-          savedInfo = "Đã lưu vào Tải xuống/" + fileName;
         } else {
-          File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
-          if (dir == null) dir = getFilesDir();
-          if (!dir.exists()) dir.mkdirs();
-          File outFile = new File(dir, fileName);
-          try (FileOutputStream fos = new FileOutputStream(outFile)) {
-            copyFileToStream(tempFile, fos);
+          try (FileOutputStream out = new FileOutputStream(temp)) {
+            SupportAttachment.download(Enrollment.support(this), ticket, message, entry, out);
           }
-          savedInfo = "Đã lưu: " + outFile.getAbsolutePath();
         }
+        boolean zip = isZipFile(temp);
+        String ext = zip ? ".zip" : ".txt";
+        String mime = zip ? "application/zip" : "text/plain";
+        String safeTicket = ticket.replaceAll("[^A-Za-z0-9_-]", "_");
+        String fileName = "meridian-log-" + safeTicket + ext;
+        String savedLocation = saveToDownloads(temp, fileName, mime);
+        runOnUiThread(() -> {
+          if (isFinishing() || isDestroyed() || generation != expected) return;
+          setStatus("Đã tải xuống nhật ký: " + savedLocation);
+        });
       } finally {
-        tempFile.delete();
+        temp.delete();
       }
-      final String info = savedInfo;
-      ui(() -> {
-        status.setText(info);
-        android.widget.Toast.makeText(this, info, android.widget.Toast.LENGTH_LONG).show();
+    });
+  }
+
+  private String saveToDownloads(File source, String fileName, String mimeType) throws Exception {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+      ContentValues values = new ContentValues();
+      values.put(MediaStore.Downloads.DISPLAY_NAME, fileName);
+      values.put(MediaStore.Downloads.MIME_TYPE, mimeType);
+      values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+      Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+      if (uri == null) throw new IllegalStateException("Không tạo được tệp trong thư mục Tải xuống.");
+      try (java.io.FileInputStream in = new java.io.FileInputStream(source);
+           OutputStream out = getContentResolver().openOutputStream(uri)) {
+        if (out == null) throw new IllegalStateException("Không mở được tệp trong thư mục Tải xuống.");
+        byte[] buf = new byte[16384];
+        int n;
+        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+      }
+      return "Tải xuống/" + fileName;
+    } else {
+      File dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+      if (!dir.exists()) dir.mkdirs();
+      File dest = new File(dir, fileName);
+      try (java.io.FileInputStream in = new java.io.FileInputStream(source);
+           FileOutputStream out = new FileOutputStream(dest)) {
+        byte[] buf = new byte[16384];
+        int n;
+        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+      }
+      return dest.getAbsolutePath();
+    }
+  }
+
+  private void showLog(String file, boolean deleteAfter) {
+    showLog(file, deleteAfter, null);
+  }
+
+  private void showLog(String file, boolean deleteAfter, Runnable onDownload) {
+    if (!staffView && !AccountSession.isCachedDeveloper(this)) return;
+    int expected = generation;
+    work(SupportClient.LOCAL, () -> {
+      SupportStore store = new SupportStore(this);
+      File temp = File.createTempFile("meridian-log-preview-", ".tmp", getCacheDir());
+      String text;
+      try {
+        PrivateLogFiles.Source source = store.logs().source(file);
+        try (FileOutputStream out = new FileOutputStream(temp)) {
+          source.copyTo(out);
+        }
+        text = readLogPreviewText(temp);
+      } finally {
+        temp.delete();
+        if (deleteAfter) store.discardLog(file);
+      }
+      runOnUiThread(() -> {
+        if (!isFinishing() && !isDestroyed() && generation == expected) preview(text, onDownload);
       });
     });
   }
 
-  private void writeLogToStream(String ticket, String message, JSONObject entry, OutputStream out)
-      throws Exception {
-    if (entry.optInt("logBytes") == 0) {
-      String inlineLog = entry.optString("log", "");
-      if (inlineLog.isEmpty()) throw new IllegalStateException("Nhật ký trống.");
-      out.write(inlineLog.getBytes(StandardCharsets.UTF_8));
-    } else {
-      SupportAttachment.download(Enrollment.support(this), ticket, message, entry, out);
-    }
-  }
-
-  private void showLog(String file, boolean temporary) {
-    showLog(file, temporary, null);
-  }
-
-  private void showLog(String file, boolean temporary, Runnable onDownload) {
-    LinearLayout column = new LinearLayout(this); column.setOrientation(LinearLayout.VERTICAL);
-    TextView label = new TextView(this); column.addView(label);
-    ScrollView scroll = new ScrollView(this); TextView content = new TextView(this);
-    content.setTextIsSelectable(true); content.setTextSize(16); content.setPadding(16, 16, 16, 16); scroll.addView(content);
-    column.addView(scroll, new LinearLayout.LayoutParams(-1, (int) (getResources().getDisplayMetrics().heightPixels * 0.45f)));
-    Button previous = new Button(this), next = new Button(this);
-    previous.setText("Trang nhật ký trước"); next.setText("Trang nhật ký tiếp theo"); column.addView(previous); column.addView(next);
-    AlertDialog.Builder dialogBuilder = new AlertDialog.Builder(this)
-        .setTitle("Nhật ký nguyên bản")
-        .setView(column)
-        .setPositiveButton("Đóng", null);
-    if (onDownload != null) {
-      dialogBuilder.setNeutralButton("Tải xuống", (d, w) -> onDownload.run());
-    }
-    AlertDialog dialog = dialogBuilder.create();
-    int[] page = {0}; Runnable[] load = new Runnable[1];
-    load[0] = () -> {
-      previous.setEnabled(false); next.setEnabled(false); label.setText("Đang đọc trang nhật ký…");
-      SupportClient.LOCAL.execute(() -> {
-        try {
-          String value = new SupportStore(this).logs().page(file, page[0]);
-          runOnUiThread(() -> {
-            if (!dialog.isShowing()) return;
-            label.setText("Trang nhật ký " + (page[0] + 1));
-            content.setText(value.substring(0, Math.min(value.length(), PrivateLogFiles.PAGE_CHARS)));
-            scroll.scrollTo(0, 0); previous.setEnabled(page[0] > 0); next.setEnabled(value.length() > PrivateLogFiles.PAGE_CHARS);
-          });
-        } catch (Exception e) { runOnUiThread(() -> { if (dialog.isShowing()) label.setText("Không đọc được nhật ký. Hãy chuẩn bị hoặc tải lại tệp."); }); }
-      });
-    };
-    previous.setOnClickListener(v -> { page[0]--; load[0].run(); }); next.setOnClickListener(v -> { page[0]++; load[0].run(); });
-    if (temporary) dialog.setOnDismissListener(d -> discard(file));
-    dialog.show(); load[0].run();
-  }
-
   private void queue() {
     page("Hàng chờ gửi"); screen = 3;
+    button("Gửi lại ngay", () -> {
+      setStatus("Đang thử gửi hàng chờ...");
+      work(() -> { SupportClient.drain(this, () -> false); ui(this::queue); });
+    });
     button("Về hộp thư", this::home);
+    boolean isDev = staffView || AccountSession.isCachedDeveloper(this);
     work(SupportClient.LOCAL, () -> {
       JSONObject queue = new SupportStore(this).queue();
       ui(() -> {
@@ -685,14 +843,17 @@ public final class SupportActivity extends Activity {
           JSONObject item = queue.optJSONObject(id); if (item == null) continue;
           boolean sending = SupportClient.sending(id);
           text(item.optString("subject") + (sending ? " · Đang gửi" : " · Chờ gửi")
-              + (item.optString("error").isEmpty() ? "" : "\n" + item.optString("error")));
-          button("Xem nội dung chờ gửi", () -> preview(item.optString("text") + "\n\n" + item.optString("log")));
-          if (!item.optString("logFile").isEmpty()) button("Xem nhật ký chờ gửi", () -> showLog(item.optString("logFile"), false));
+              + (item.optString("error").isEmpty() ? "" : "
+" + item.optString("error")));
+          button("Xem nội dung chờ gửi", () -> preview(item.optString("text")));
+          if (isDev && !item.optString("logFile").isEmpty()) {
+            button("Xem nhật ký chờ gửi", () -> showLog(item.optString("logFile"), false));
+          }
           button("Hủy nội dung chờ gửi", () -> {
             int expected = generation;
             SupportClient.cancel(this, id, message -> ui(() -> {
               if (expected != generation) return;
-              queue(); status.setText(message);
+              queue(); setStatus(message);
             }));
           }).setEnabled(!sending);
         }
@@ -713,50 +874,27 @@ public final class SupportActivity extends Activity {
 
   private void sendStaffReply(String ticketId, JSONObject header, String body) {
     if (body.isEmpty()) {
-      status.setText("Hãy nhập nội dung trả lời.");
+      setStatus("Hãy nhập đầy đủ thông tin");
       return;
     }
-    status.setText("Đang gửi trả lời...");
+    setStatus("Đang gửi trả lời...");
     work(() -> {
       VpsStore service = Enrollment.support(this);
       String msgId = SupportProtocol.id();
       String sender = AccountSession.username(this);
       if (sender.isEmpty()) sender = "Nhà phát triển";
-      JSONObject msg = new JSONObject()
-          .put("uid", service.uid())
-          .put("kind", "staff")
-          .put("name", sender)
-          .put("text", body)
-          .put("createdAt", VpsStore.timestamp());
-      service.put("supportMessages/" + ticketId + "/" + msgId, msg);
-      service.put("supportIndex/" + ticketId + "/lastAt", VpsStore.timestamp());
-      String ownerUid = header.optString("owner");
-      if (!ownerUid.isEmpty()) {
-        try {
-          service.patch("supportUsers/" + ownerUid + "/" + ticketId,
-              new JSONObject().put("lastAt", VpsStore.timestamp()));
-        } catch (Exception ignored) {}
-      }
+      SupportProtocol.publishReply(service, ticketId, msgId, sender, body);
       ui(() -> thread(ticketId, null));
     });
   }
 
   private void updateStaffState(String ticketId, JSONObject header, String chosen) {
-    status.setText("Đang cập nhật trạng thái...");
+    setStatus("Đang cập nhật trạng thái...");
     work(() -> {
       VpsStore service = Enrollment.support(this);
-      service.put("supportStates/" + ticketId,
-          new JSONObject()
-              .put("state", chosen)
-              .put("by", service.uid())
-              .put("updatedAt", VpsStore.timestamp()));
-      String ownerUid = header.optString("owner");
-      if (!ownerUid.isEmpty()) {
-        try {
-          service.patch("supportUsers/" + ownerUid + "/" + ticketId,
-              new JSONObject().put("status", chosen).put("lastAt", VpsStore.timestamp()));
-        } catch (Exception ignored) {}
-      }
+      String sender = AccountSession.username(this);
+      if (sender.isEmpty()) sender = "Nhà phát triển";
+      SupportProtocol.changeState(service, ticketId, chosen, sender);
       ui(() -> thread(ticketId, null));
     });
   }

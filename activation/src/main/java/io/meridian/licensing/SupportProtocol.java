@@ -15,6 +15,29 @@ public final class SupportProtocol {
   public static final int INLINE_LOG_LIMIT = 32000;
   public static final String[] STATES = {"new", "working", "need_info", "resolved"};
   public static final String[] STATE_NAMES = {"Mới nhận", "Đang xử lý", "Cần thêm thông tin", "Đã hoàn tất"};
+  public static final String[] TYPE_OPTIONS = {"Chọn loại gửi", "Báo lỗi", "Đóng góp ý kiến"};
+  public static final String[] TYPE_CODES = {"", "bug", "feedback"};
+  public static final String[] EMPTY_CATEGORIES = {"Chọn danh mục"};
+  public static final String[] BUG_CATEGORIES = {
+    "Chọn danh mục",
+    "Giọng nói và đọc văn bản",
+    "Cử chỉ và điều hướng",
+    "Tính năng AI và nhận diện",
+    "Sập ứng dụng hoặc treo máy",
+    "Tương thích ứng dụng khác",
+    "Tiện ích mở rộng và cài đặt",
+    "Tài khoản và bản quyền",
+    "Khác"
+  };
+  public static final String[] FEEDBACK_CATEGORIES = {
+    "Chọn danh mục",
+    "Đề xuất tính năng mới",
+    "Cải thiện tính năng hiện có",
+    "Cải thiện giao diện và trợ năng",
+    "Cải thiện giọng nói và đọc văn bản",
+    "Tiện ích mở rộng mới",
+    "Khác"
+  };
   private static final SecureRandom RANDOM = new SecureRandom();
 
   private SupportProtocol() {}
@@ -36,7 +59,13 @@ public final class SupportProtocol {
   }
 
   public static String typeName(String type) {
-    return type.equals("bug") ? "Báo lỗi" : type.equals("log") ? "Nhật ký" : "Góp ý";
+    return type.equals("bug") ? "Báo lỗi" : type.equals("log") ? "Nhật ký" : "Đóng góp ý kiến";
+  }
+
+  public static String[] categoriesForType(String type) {
+    if ("bug".equals(type)) return BUG_CATEGORIES;
+    if ("feedback".equals(type)) return FEEDBACK_CATEGORIES;
+    return EMPTY_CATEGORIES;
   }
 
   public static String stateName(String state) {
@@ -48,13 +77,16 @@ public final class SupportProtocol {
     RecoveryProtocol.deviceId(draft.getString("request"));
     String type = draft.getString("type");
     if (!Arrays.asList("feedback", "bug", "log").contains(type)) throw new IllegalArgumentException("Loại phản hồi không hợp lệ.");
-    return new JSONObject().put("owner", text(uid, 128, true))
+    JSONObject result = new JSONObject().put("owner", text(uid, 128, true))
         .put("name", text(draft.optString("name"), 80, false))
         .put("subject", text(draft.getString("subject"), 160, true)).put("type", type)
         .put("request", draft.getString("request"))
         .put("appVersion", text(draft.optString("appVersion"), 100, true))
         .put("androidVersion", text(draft.optString("androidVersion"), 100, true))
         .put("createdAt", VpsStore.timestamp()).put("lastAt", VpsStore.timestamp());
+    String category = text(draft.optString("category"), 80, false);
+    if (!category.isEmpty()) result.put("category", category);
+    return result;
   }
 
   public static JSONObject message(String uid, String name, String kind, String text, String log) throws Exception {
