@@ -766,7 +766,10 @@ public final class AccountSession {
     return "Chưa kích hoạt bản quyền";
   }
 
+  private static final class EnrollmentRetry extends IOException {}
+
   static String connectionFailure(Throwable error) {
+    if (error instanceof EnrollmentRetry) return "Chưa xác minh được phần cứng. Hãy thử lại.";
     if (error instanceof java.net.SocketTimeoutException) return "Máy chủ phản hồi quá chậm. Hãy thử lại.";
     if (error instanceof java.net.UnknownHostException || error instanceof java.net.SocketException) {
       return "Mất kết nối với máy chủ. Hãy kiểm tra mạng.";
@@ -817,6 +820,14 @@ public final class AccountSession {
     return false;
   }
 
+  static boolean attachRequestedRenewal(JSONObject data, JSONObject renewal, String action)
+      throws IOException, org.json.JSONException {
+    if (attachRenewal(data, renewal)) return true;
+    if ("register".equals(action)) throw new EnrollmentRetry();
+    if ("session".equals(action)) data.put("renewal_unavailable", true);
+    return false;
+  }
+
   static boolean shouldSendAttestation(boolean refresh, boolean sent, boolean requested) {
     return !refresh || !sent || requested;
   }
@@ -851,6 +862,11 @@ public final class AccountSession {
           data.put("username", name).put("public_key", c.publicKey()).put("action", action)
               .put("android_id", String.format(Locale.ROOT, "%16s", androidId).replace(' ', '0'));
         }
+        if ("register".equals(action)) {
+          c.prepareEnrollment();
+        } else if ("login".equals(action) || (refresh && "hw_attestation_required".equals(inactiveReason(app)))) {
+          try { c.prepareEnrollment(); } catch (Exception ignored) {}
+        }
         JSONObject challenge = c.post(challengePath, data, null);
         c.proof(data, challenge, "account-" + action);
         data.put("download_proof", true).put("action_proof", true);
@@ -859,14 +875,11 @@ public final class AccountSession {
           data.remove("action");
           data.put("password", password).put("label", Build.MODEL);
         }
-        if (challenge.optBoolean("renew_attestation") && (refresh || "login".equals(action))) {
+        if (challenge.optBoolean("renew_attestation")) {
           attemptedAttestation = true;
-          if (!attachRenewal(data, c.renewal(challenge.getString("challenge_id")))) {
-            if (refresh) data.put("renewal_unavailable", true);
-            else {
-              JSONArray original = c.attestationChain();
-              if (original != null) data.put("attestation_chain", original);
-            }
+          if (!attachRequestedRenewal(data, c.renewal(challenge.getString("challenge_id")), action) && !refresh) {
+            JSONArray original = c.attestationChain();
+            if (original != null) data.put("attestation_chain", original);
           }
         } else if (shouldSendAttestation(refresh, attestationSent, challenge.optBoolean("request_attestation"))) {
           attemptedAttestation = true;
