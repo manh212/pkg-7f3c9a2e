@@ -44,7 +44,12 @@ final class YouTubeCollapseScript extends CollapseScript {
    * prefix because the video title follows.
    */
   private static final String[] MENU_DESCRIPTION_PREFIXES = {
-    "Action menu", "Trình đơn thao tác", "Menu tác vụ",
+    "Action menu",
+    "Trình đơn thao tác",
+    "Menu tác vụ",
+    "Tùy chọn khác",
+    "Thêm tùy chọn",
+    "More options",
   };
 
   /** Wording of the neighbouring go-to-channel button's description, from the same trees. */
@@ -131,6 +136,28 @@ final class YouTubeCollapseScript extends CollapseScript {
 
   YouTubeCollapseScript() {
     super(PACKAGE_NAME, Pattern.PRIMARY_CHILD, /* maxActions= */ 8);
+  }
+
+  @Override
+  protected boolean isCandidateRoot(AccessibilityNodeInfoCompat node) {
+    if (super.isCandidateRoot(node)) {
+      return true;
+    }
+    AccessibilityNodeInfoCompat parent = node.getParent();
+    if (parent == null || !parent.isScrollable()) {
+      return false;
+    }
+    CharSequence parentClass = parent.getClassName();
+    if (parentClass != null && parentClass.toString().endsWith("RecyclerView")) {
+      return true;
+    }
+    String parentId = parent.getViewIdResourceName();
+    return parentId != null && parentId.endsWith(":id/results");
+  }
+
+  @Override
+  public float primaryMinAreaFraction() {
+    return 0.45f;
   }
 
   @Override

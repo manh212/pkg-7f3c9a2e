@@ -791,16 +791,18 @@ public class AccessibilityEventProcessor implements DisplayStateChangedListener 
       return false;
     }
     AccessibilityNodeInfo source = event.getSource();
-    if (source == null) {
-      return false;
+    int role = Role.ROLE_NONE;
+    boolean isKeyboard = false;
+    if (source != null) {
+      AccessibilityNodeInfoCompat sourceCompat = AccessibilityNodeInfoUtils.toCompat(source);
+      role = Role.getRole(sourceCompat);
+      isKeyboard = AccessibilityNodeInfoUtils.isKeyboard(sourceCompat);
     }
-    AccessibilityNodeInfoCompat sourceCompat = AccessibilityNodeInfoUtils.toCompat(source);
     return isUnsolicitedMessengerSelectedEvent(
         packageName,
-        Role.getRole(sourceCompat),
-        sourceCompat.isFocused(),
-        sourceCompat.isAccessibilityFocused(),
-        AccessibilityNodeInfoUtils.isKeyboard(sourceCompat),
+        role,
+        event.getClassName(),
+        isKeyboard,
         event.getItemCount(),
         event.getCurrentItemIndex());
   }
@@ -809,19 +811,32 @@ public class AccessibilityEventProcessor implements DisplayStateChangedListener 
   static boolean isUnsolicitedMessengerSelectedEvent(
       @Nullable CharSequence packageName,
       int role,
-      boolean isFocused,
-      boolean isAccessibilityFocused,
+      @Nullable CharSequence className,
       boolean isKeyboard,
       int itemCount,
       int currentItemIndex) {
     if (packageName == null || !MESSENGER_PACKAGE.contentEquals(packageName)) {
       return false;
     }
-    if (isFocused || isAccessibilityFocused || isKeyboard) {
+    if (isKeyboard) {
       return false;
     }
-    if (role == Role.ROLE_PROGRESS_BAR || role == Role.ROLE_SEEK_CONTROL) {
+    if (role == Role.ROLE_PROGRESS_BAR
+        || role == Role.ROLE_SEEK_CONTROL
+        || role == Role.ROLE_EDIT_TEXT
+        || role == Role.ROLE_DROP_DOWN_LIST
+        || role == Role.ROLE_NUMBER_PICKER) {
       return false;
+    }
+    if (className != null) {
+      String name = className.toString();
+      if (name.contains("SeekBar")
+          || name.contains("ProgressBar")
+          || name.contains("Spinner")
+          || name.contains("Picker")
+          || name.contains("EditText")) {
+        return false;
+      }
     }
     return itemCount < 0 && currentItemIndex < 0;
   }

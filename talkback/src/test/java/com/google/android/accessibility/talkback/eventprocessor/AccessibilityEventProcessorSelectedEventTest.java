@@ -60,37 +60,49 @@ public final class AccessibilityEventProcessorSelectedEventTest {
   }
 
   @Test
-  public void unsolicitedMessengerSelectedEvent_dropsUnfocusedChatRowAndTab() {
+  public void unsolicitedMessengerSelectedEvent_dropsNullSourceAndViewGroupChatRows() {
+    // Messenger fires TYPE_VIEW_SELECTED with eventSourceNode=null and ViewGroup className.
     assertTrue(
         AccessibilityEventProcessor.isUnsolicitedMessengerSelectedEvent(
-            "com.facebook.orca", Role.ROLE_NONE, false, false, false, -1, -1));
+            "com.facebook.orca", Role.ROLE_NONE, "android.view.ViewGroup", false, -1, -1));
     assertTrue(
         AccessibilityEventProcessor.isUnsolicitedMessengerSelectedEvent(
-            "com.facebook.orca", Role.ROLE_TAB_BAR, false, false, false, -1, -1));
+            "com.facebook.orca", Role.ROLE_TAB_BAR, "android.view.ViewGroup", false, -1, -1));
+    assertTrue(
+        AccessibilityEventProcessor.isUnsolicitedMessengerSelectedEvent(
+            "com.facebook.orca", Role.ROLE_BUTTON, "android.widget.Button", false, -1, -1));
   }
 
   @Test
-  public void unsolicitedMessengerSelectedEvent_keepsFocusedOrInteractiveControlsAndOtherApps() {
+  public void unsolicitedMessengerSelectedEvent_keepsInteractiveControlsAndOtherApps() {
     assertFalse(
         AccessibilityEventProcessor.isUnsolicitedMessengerSelectedEvent(
-            "com.facebook.orca", Role.ROLE_TAB_BAR, false, true, false, -1, -1));
+            "com.facebook.orca", Role.ROLE_SEEK_CONTROL, "android.widget.SeekBar", false, -1, -1));
     assertFalse(
         AccessibilityEventProcessor.isUnsolicitedMessengerSelectedEvent(
-            "com.facebook.orca", Role.ROLE_NONE, true, false, false, -1, -1));
+            "com.facebook.orca", Role.ROLE_NONE, "android.widget.SeekBar", false, -1, -1));
     assertFalse(
         AccessibilityEventProcessor.isUnsolicitedMessengerSelectedEvent(
-            "com.facebook.orca", Role.ROLE_SEEK_CONTROL, false, false, false, -1, -1));
+            "com.facebook.orca",
+            Role.ROLE_PROGRESS_BAR,
+            "android.widget.ProgressBar",
+            false,
+            -1,
+            -1));
     assertFalse(
         AccessibilityEventProcessor.isUnsolicitedMessengerSelectedEvent(
-            "com.facebook.orca", Role.ROLE_PROGRESS_BAR, false, false, false, -1, -1));
+            "com.facebook.orca", Role.ROLE_EDIT_TEXT, "android.widget.EditText", false, -1, -1));
     assertFalse(
         AccessibilityEventProcessor.isUnsolicitedMessengerSelectedEvent(
-            "com.facebook.orca", Role.ROLE_NONE, false, false, true, -1, -1));
+            "com.facebook.orca", Role.ROLE_NONE, "android.widget.Spinner", false, -1, -1));
     assertFalse(
         AccessibilityEventProcessor.isUnsolicitedMessengerSelectedEvent(
-            "com.facebook.orca", Role.ROLE_NONE, false, false, false, 5, 1));
+            "com.facebook.orca", Role.ROLE_NONE, "android.view.ViewGroup", true, -1, -1));
     assertFalse(
         AccessibilityEventProcessor.isUnsolicitedMessengerSelectedEvent(
-            "com.whatsapp", Role.ROLE_NONE, false, false, false, -1, -1));
+            "com.facebook.orca", Role.ROLE_NONE, "android.view.ViewGroup", false, 5, 1));
+    assertFalse(
+        AccessibilityEventProcessor.isUnsolicitedMessengerSelectedEvent(
+            "com.whatsapp", Role.ROLE_NONE, "android.view.ViewGroup", false, -1, -1));
   }
 }

@@ -342,12 +342,66 @@ public class YouTubeCollapseScriptTest {
   }
 
   @Test
-  public void primaryCoveringOnlyHalfTheItem_doesNotMatch() {
+  public void primaryCoveringLessThanThreshold_doesNotMatch() {
+    AccessibilityNodeInfoCompat list = CollapseTestTrees.list(CollapseTestTrees.YOUTUBE_PACKAGE);
+    YouTubeTree tree = CollapseTestTrees.youTubeItem(list, 0);
+    CollapseTestTrees.bounds(tree.primary, 0, 0, 1080, 200);
+
+    assertNull(CollapseEngine.matchItemRoot(tree.item, SCRIPTS));
+  }
+
+  @Test
+  public void primaryCoveringHalfTheItem_tallerActionRow_matches() {
     AccessibilityNodeInfoCompat list = CollapseTestTrees.list(CollapseTestTrees.YOUTUBE_PACKAGE);
     YouTubeTree tree = CollapseTestTrees.youTubeItem(list, 0);
     CollapseTestTrees.bounds(tree.primary, 0, 0, 1080, 300);
 
-    assertNull(CollapseEngine.matchItemRoot(tree.item, SCRIPTS));
+    CollapsedItem item = CollapseEngine.matchItemRoot(tree.item, SCRIPTS);
+
+    assertNotNull(item);
+    assertEquals(tree.primary, item.representative());
+  }
+
+  @Test
+  public void recyclerViewWithoutCollectionInfo_matchesAndExpandsMenu() {
+    AccessibilityNodeInfoCompat recycler =
+        CollapseTestTrees.node(null, "android.support.v7.widget.RecyclerView");
+    recycler.setScrollable(true);
+    recycler.setViewIdResourceName("com.google.android.youtube:id/results");
+    AccessibilityNodeInfoCompat itemRoot =
+        CollapseTestTrees.node(recycler, "android.view.ViewGroup");
+    itemRoot.setFocusable(true);
+    CollapseTestTrees.bounds(itemRoot, 0, 0, 1080, 800);
+    AccessibilityNodeInfoCompat primary =
+        CollapseTestTrees.node(itemRoot, "android.view.View");
+    primary.setClickable(true);
+    primary.setFocusable(true);
+    primary.setContentDescription("LIVE 173 - phát video");
+    CollapseTestTrees.bounds(primary, 0, 0, 1080, 480);
+
+    String[] labels = {
+      "Chuyển đến kênh Chuyện Ma Vũ Mập",
+      "Thích video này",
+      "Bình luận",
+      "Lưu vào danh sách phát",
+      "Trình đơn thao tác cho LIVE 173",
+    };
+    for (int i = 0; i < labels.length; i++) {
+      AccessibilityNodeInfoCompat btn =
+          CollapseTestTrees.node(itemRoot, "android.widget.Button");
+      btn.setClickable(true);
+      btn.setFocusable(true);
+      btn.setContentDescription(labels[i]);
+      CollapseTestTrees.bounds(btn, 40 + i * 200, 620, 180 + i * 200, 740);
+    }
+    CollapseTestTrees.applyPackage(recycler, CollapseTestTrees.YOUTUBE_PACKAGE);
+
+    CollapsedItem item = CollapseEngine.matchItemRoot(itemRoot, SCRIPTS);
+
+    assertNotNull(item);
+    assertEquals(primary, item.representative());
+    assertEquals(16, item.actions().size());
+    assertEquals(ChildAction.Kind.MENU_OPEN, item.actions().get(15).kind);
   }
 
   @Test
