@@ -38,6 +38,7 @@ VIETNAMESE_ACTIONS = {
     "keyboard_store_btn_remove_short": "Gỡ cài đặt",
     "keyboard_store_check_updates": "Kiểm tra cập nhật",
     "keyboard_store_retry": "Thử lại",
+    "keyboard_store_reviews_all": "Xem tất cả đánh giá",
     "keyboard_store_reviews_write_button": "Viết đánh giá",
     "keyboard_store_search": "Tìm kiếm",
     "keyboard_store_search_close": "Đóng tìm kiếm",

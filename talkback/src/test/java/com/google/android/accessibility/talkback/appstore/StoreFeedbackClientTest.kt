@@ -1,7 +1,7 @@
 package com.google.android.accessibility.talkback.appstore
 
 import android.content.Context
-import androidx.test.core.app.ApplicationProvider
+import org.robolectric.RuntimeEnvironment
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -13,7 +13,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "vi")
 class StoreFeedbackClientTest {
-  private val context: Context = ApplicationProvider.getApplicationContext()
+  private val context: Context = RuntimeEnvironment.getApplication()
 
   @Test
   fun noRatingsOrDownloadsHaveNoSpokenValue() {
