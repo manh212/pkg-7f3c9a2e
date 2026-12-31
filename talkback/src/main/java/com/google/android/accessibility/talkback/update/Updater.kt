@@ -214,31 +214,28 @@ object Updater {
       .apply()
   }
 
+  internal fun installedVersionSummary(context: Context, versionName: String): String =
+    context.getString(R.string.talkback_preferences_subtitle, versionName)
+
   /** Sets up the "Check for updates" preference in the updates settings screen. */
   @JvmStatic
   fun setUpPreferences(fragment: PreferenceFragmentCompat) {
     val preference =
       fragment.findPreference<Preference>(fragment.getString(R.string.pref_check_for_updates_key))
     if (preference != null) {
-      val channel = if (BuildConfig.MERIDIAN_BETA) "Beta" else "Chính thức"
-      val version = fragment.getString(
-        R.string.summary_pref_check_for_updates_version,
-        BuildConfig.MERIDIAN_VERSION,
-        BuildConfig.COMMIT_COUNT,
-      )
-      val summary = "$channel, $version"
+      val summary = installedVersionSummary(preference.context, BuildConfig.MERIDIAN_VERSION)
       preference.summary = summary
       val appContext = preference.context.applicationContext
       parallelCheckExecutor.execute {
-        val hash = UpdateChecker.installedApkSha256(appContext)?.take(8)
-        val status = runCatching {
+        val warning = runCatching {
           UpdateVerification.verify(appContext)
-          UpdateVerification.status(appContext)
+          UpdateVerification.status(appContext, includeSuccess = false)
         }.getOrDefault("")
-        mainHandler.post {
-          if (fragment.isAdded) {
-            preference.summary = listOfNotNull(summary, hash?.let { "Mã $it" }, status.ifEmpty { null })
-              .joinToString(". ")
+        if (warning.isNotEmpty()) {
+          mainHandler.post {
+            if (fragment.isAdded) {
+              preference.summary = "$summary. $warning"
+            }
           }
         }
       }

@@ -41,10 +41,14 @@ internal object UpdateVerification {
     return matches
   }
 
-  fun status(context: Context): String {
+  fun status(context: Context, includeSuccess: Boolean = true): String {
     val prefs = state(context)
     val current = context.packageManager.getPackageInfo(context.packageName, 0)
     if (prefs.getLong("checked", -1L) != current.lastUpdateTime) return ""
-    return if (prefs.getBoolean("matches", false)) "Đã xác minh APK" else "APK đã cài khác bản đã chọn"
+    return if (prefs.getBoolean("matches", false)) {
+      if (includeSuccess) "Đã xác minh APK" else ""
+    } else {
+      "APK đã cài khác bản đã chọn"
+    }
   }
 }

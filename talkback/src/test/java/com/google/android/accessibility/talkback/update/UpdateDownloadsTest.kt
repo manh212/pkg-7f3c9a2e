@@ -3,6 +3,7 @@ package com.google.android.accessibility.talkback.update
 import android.Manifest
 import android.content.ContentProvider
 import android.content.ContentValues
+import android.content.res.Configuration
 import android.database.Cursor
 import android.net.Uri
 import android.os.Environment
@@ -20,6 +21,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowContentResolver
 import java.io.File
 import java.io.IOException
+import java.util.Locale
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -27,6 +29,15 @@ class UpdateDownloadsTest {
   private val context get() = RuntimeEnvironment.getApplication()
 
   @Before fun clear() { SharedPreferencesUtils.getSharedPreferences(context).edit().clear().commit() }
+
+  @Test fun installedVersionSummaryUsesOnlyTheVersionName() {
+    val configuration = Configuration(context.resources.configuration).apply {
+      setLocale(Locale.forLanguageTag("vi"))
+    }
+    val vietnameseContext = context.createConfigurationContext(configuration)
+    assertEquals("Phiên bản 26.1", Updater.installedVersionSummary(vietnameseContext, "26.1"))
+    assertEquals("Phiên bản 26.1-dev.1", Updater.installedVersionSummary(vietnameseContext, "26.1-dev.1"))
+  }
 
   @Test fun installationRequiresMatchingVersionAndHashAfterReplacement() {
     val expected = "a".repeat(64)
@@ -40,10 +51,12 @@ class UpdateDownloadsTest {
     replace()
     assertEquals(true, UpdateVerification.verify(context) { expected })
     assertEquals("Đã xác minh APK", UpdateVerification.status(context))
+    assertEquals("", UpdateVerification.status(context, includeSuccess = false))
     UpdateVerification.remember(context, info.versionCode, expected)
     replace()
     assertEquals(false, UpdateVerification.verify(context) { "b".repeat(64) })
     assertEquals("APK đã cài khác bản đã chọn", UpdateVerification.status(context))
+    assertEquals("APK đã cài khác bản đã chọn", UpdateVerification.status(context, includeSuccess = false))
     UpdateVerification.remember(context, info.versionCode + 1, expected)
     replace()
     assertEquals(false, UpdateVerification.verify(context) { expected })
