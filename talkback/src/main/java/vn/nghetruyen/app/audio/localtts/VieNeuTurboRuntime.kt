@@ -777,7 +777,12 @@ internal class VieNeuTurboRuntime(
                             if (window != null && window.causal) {
                                 val bgReady = asyncExecutor != null && window.sent > 0 && frames.size - causalSubmittedFrames >= 6
                                 if (pendingCodec == null && frames.size > causalSubmittedFrames && (window.dueAtLeast(frames.size) || bgReady)) {
-                                    submitCausalCodecChunk(causalSubmittedFrames, frames.size)
+                                    val batchEnd = if (window.sent > 0 && causalSubmittedFrames <= 12) {
+                                        minOf(frames.size, causalSubmittedFrames + 6)
+                                    } else {
+                                        frames.size
+                                    }
+                                    submitCausalCodecChunk(causalSubmittedFrames, batchEnd)
                                     checkCurrent()
                                 }
                             } else if (asyncExecutor != null) {
@@ -986,7 +991,8 @@ internal class FrameWindow(
     fun enableCausal(fastNative: Boolean = false) {
         if (!causal && sent == 0 && prefixChunks.isEmpty()) {
             causal = true
-            causalFirstFrames = if (fastNative) minOf(4, framesBeforeStart) else framesBeforeStart
+            val fastTarget = kotlin.math.ceil(2.5 * rate.coerceAtLeast(1f)).toInt().coerceIn(4, 6)
+            causalFirstFrames = if (fastNative) minOf(fastTarget, framesBeforeStart) else framesBeforeStart
             next = causalFirstFrames
         }
     }
@@ -1017,9 +1023,9 @@ internal class FrameWindow(
         leadMs = (leadMs - (now - lastDelivery)).coerceAtLeast(0L) + duration
         lastDelivery = now
         val anchorFrame = maxOf(next, totalDecoded / 3840)
-        val maxGroup = if (causalFirstFrames <= 4) 8 else anchorFrame
+        val maxGroup = if (causalFirstFrames <= 6) 8 else anchorFrame
         val group = minOf(maxGroup, minOf(anchorFrame, maxOf(causalFirstFrames, (leadMs * rate / 80f).toInt())))
-        next = if (causalFirstFrames > 4 && anchorFrame >= 110) Int.MAX_VALUE else anchorFrame + group
+        next = if (causalFirstFrames > 6 && anchorFrame >= 110) Int.MAX_VALUE else anchorFrame + group
     }
 
     fun due(frames: Int): Boolean {

@@ -798,8 +798,8 @@ object AiTtsEngine : InternalAiTts.Provider {
       archive(app, synth.cache, it, text)?.let { disk -> SavedLabel(disk, text) }
     }
     val (prebufMs, waitMs) = when (buffering.startup(modelKey, clampedRate)) {
-      1 -> 120 to 40L
-      2 -> 220 to 100L
+      1 -> 180 to 50L
+      2 -> 240 to 100L
       else -> 320 to 160L
     }
     val packet = UtterancePacket(
