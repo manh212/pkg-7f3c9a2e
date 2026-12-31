@@ -118,13 +118,9 @@ class KeyboardStoreAboutFragment : Fragment() {
     }
 
     val versionLines = mutableListOf<String>()
-    val versionName = release?.versionName ?: manifest?.versionCode?.toString()
+    val versionName = release?.versionName ?: manifest?.versionName
     if (versionName != null) {
       versionLines += getString(R.string.keyboard_store_version_label, versionName)
-    }
-    val revision = release?.revision ?: mod?.revision(context) ?: PluginManager.installedVersion(context, pluginId)
-    if (revision > 0) {
-      versionLines += getString(R.string.keyboard_store_revision_label, revision)
     }
     if (release != null && release.bytes > 0L) {
       versionLines += getString(

@@ -49,6 +49,7 @@ class KeyboardStoreFragment : Fragment() {
     UPDATED_NEWEST(R.string.keyboard_store_sort_updated_newest),
     RELEASED_NEWEST(R.string.keyboard_store_sort_released_newest),
     SIZE_ASC(R.string.keyboard_store_sort_size_asc),
+    POPULAR(R.string.keyboard_store_sort_popular),
   }
 
   private data class StoreEntry(
@@ -81,6 +82,7 @@ class KeyboardStoreFragment : Fragment() {
   private var developerFilter: String? = null
   private var activeTab = Tab.APPS
   private var sortMode = SortMode.DEFAULT
+  private var selectedCategory: String? = null
   private var searchVisible = false
   private var searchQuery = ""
 
@@ -128,7 +130,8 @@ class KeyboardStoreFragment : Fragment() {
     emptyCheckButton.setOnClickListener { KeyboardStore.refresh(requireContext()) }
 
     sortButton.setOnClickListener { showSortDialog() }
-    categoryButton.visibility = View.GONE
+    categoryButton.setOnClickListener { showCategoryDialog() }
+    categoryButton.visibility = View.VISIBLE
     searchButton.visibility = View.GONE
 
     searchClose.setOnClickListener { hideSearch() }
@@ -151,6 +154,7 @@ class KeyboardStoreFragment : Fragment() {
       bottomNav.visibility = View.VISIBLE
       bottomNav.selectedItemId = R.id.store_tab_available
       bottomNav.setOnItemSelectedListener { item ->
+        selectedCategory = null
         activeTab =
           when (item.itemId) {
             R.id.store_tab_utilities -> Tab.UTILITIES
@@ -182,6 +186,7 @@ class KeyboardStoreFragment : Fragment() {
         Lifecycle.State.RESUMED,
       )
 
+    KeyboardStore.clearFeedback()
     KeyboardStore.state.observe(viewLifecycleOwner) { render(it) }
   }
 
@@ -193,8 +198,8 @@ class KeyboardStoreFragment : Fragment() {
     } else {
       activity?.setTitle(R.string.keyboard_store_title)
     }
-    render(KeyboardStore.state.value ?: KeyboardStore.State())
     KeyboardStore.refresh(requireContext())
+    render(KeyboardStore.state.value ?: KeyboardStore.State())
   }
 
   private fun showSearch() {
@@ -232,6 +237,29 @@ class KeyboardStoreFragment : Fragment() {
       .show()
   }
 
+  private fun showCategoryDialog() {
+    val context = requireContext()
+    val state = KeyboardStore.state.value ?: KeyboardStore.State()
+    val entries = collectEntries(context, state).filter { entry ->
+      !isInstalled(context, entry) && when (activeTab) {
+        Tab.APPS -> StoreApps.isAppTabEntry(entry.id, entry.release?.type ?: entry.installedManifest?.type)
+        Tab.UTILITIES -> StoreApps.isUtilityTabEntry(entry.id, entry.release?.type ?: entry.installedManifest?.type)
+        else -> true
+      }
+    }
+    val values = listOf<String?>(null) + entries.map { categoryLabel(context, it) }.distinct().sorted()
+    val labels = values.map { it ?: getString(R.string.keyboard_store_category_all) }.toTypedArray()
+    AlertDialog.Builder(context)
+      .setTitle(R.string.keyboard_store_category_dialog_title)
+      .setSingleChoiceItems(labels, values.indexOf(selectedCategory).coerceAtLeast(0)) { dialog, which ->
+        selectedCategory = values[which]
+        dialog.dismiss()
+        render(KeyboardStore.state.value ?: KeyboardStore.State())
+      }
+      .setNegativeButton(android.R.string.cancel, null)
+      .show()
+  }
+
   private fun collectEntries(context: Context, state: KeyboardStore.State): List<StoreEntry> {
     val map = LinkedHashMap<String, StoreEntry>()
     val installedById = PluginManager.listInstalledPlugins(context).associateBy { it.id }
@@ -255,6 +283,14 @@ class KeyboardStoreFragment : Fragment() {
   private fun categoryLabel(context: Context, entry: StoreEntry): String {
     entry.release?.category?.takeIf { it.isNotBlank() }?.let { return it }
     val type = entry.release?.type ?: entry.installedManifest?.type
+    val specific = when (entry.id) {
+      "meridian_music", "meridian_radio", "meridian_lyrics", "meridian_instrumental", "meridian_recorder" -> R.string.keyboard_store_category_audio
+      "meridian_docbao" -> R.string.keyboard_store_category_news
+      "meridian_phone", "meridian_sms" -> R.string.keyboard_store_category_communication
+      "meridian_launcher", "meridian_file_manager", "casio_calculator" -> R.string.keyboard_store_category_productivity
+      else -> null
+    }
+    if (specific != null) return context.getString(specific)
     return when {
       entry.module != null || type == PluginManager.TYPE_KEYBOARD ->
         context.getString(R.string.keyboard_store_category_keyboard)
@@ -311,6 +347,8 @@ class KeyboardStoreFragment : Fragment() {
     if (showBrowseControls) {
       sortButton.text =
         getString(R.string.keyboard_store_sort_button, getString(sortMode.labelRes))
+      categoryButton.setText(R.string.keyboard_store_category_dialog_title)
+      ViewCompat.setStateDescription(categoryButton, selectedCategory ?: getString(R.string.keyboard_store_category_all))
     }
 
     val showUpdatesToolbar = devName == null && activeTab == Tab.INSTALLED && installedEntries.isNotEmpty()
@@ -338,10 +376,12 @@ class KeyboardStoreFragment : Fragment() {
         else -> availableAppEntries
       }
 
-    val searchFiltered = filterEntries(context, sourceEntries)
+    val categoryFiltered = if (showBrowseControls && selectedCategory != null && searchQuery.isEmpty())
+      sourceEntries.filter { categoryLabel(context, it) == selectedCategory } else sourceEntries
+    val searchFiltered = filterEntries(context, categoryFiltered)
     val finalEntries =
       if (showBrowseControls && searchQuery.isEmpty()) {
-        sortEntries(context, searchFiltered)
+        sortEntries(context, searchFiltered, state)
       } else {
         searchFiltered
       }
@@ -374,7 +414,7 @@ class KeyboardStoreFragment : Fragment() {
     }
   }
 
-  private fun sortEntries(context: Context, entries: List<StoreEntry>): List<StoreEntry> =
+  private fun sortEntries(context: Context, entries: List<StoreEntry>, state: KeyboardStore.State): List<StoreEntry> =
     when (sortMode) {
       SortMode.DEFAULT -> entries
       SortMode.NAME_ASC ->
@@ -387,8 +427,9 @@ class KeyboardStoreFragment : Fragment() {
         }
       SortMode.RELEASED_NEWEST ->
         entries.sortedByDescending {
-          it.release?.releasedAt ?: it.release?.updatedAt ?: it.release?.revision?.toLong() ?: 0L
+          it.release?.releasedAt ?: 0L
         }
+      SortMode.POPULAR -> entries.sortedByDescending { state.feedback[it.id]?.popularity ?: 0L }
       SortMode.SIZE_ASC ->
         entries.sortedBy { it.release?.bytes ?: Long.MAX_VALUE }
     }
@@ -492,10 +533,15 @@ class KeyboardStoreFragment : Fragment() {
     release?.author?.let { metaParts += it }
     metaParts += categoryLabel(context, entry)
     if (installed) {
-      metaParts += "v$installedRev"
+      val installedName = entry.installedManifest?.versionName ?: release?.takeIf { it.revision == installedRev }?.versionName
+      if (!installedName.isNullOrBlank()) metaParts += "v$installedName"
     } else if (release != null) {
       metaParts += "v${release.versionName}"
       metaParts += Formatter.formatShortFileSize(context, release.bytes)
+    }
+    state.feedback[entry.id]?.let { feedback ->
+      feedback.ratingText(context)?.let { metaParts += it }
+      feedback.downloadLabel?.let { metaParts += getString(R.string.keyboard_store_download_count, it) }
     }
     val metaLine = metaParts.joinToString(" • ")
     card.findViewById<TextView>(R.id.app_card_meta).text = metaLine

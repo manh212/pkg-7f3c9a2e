@@ -94,7 +94,8 @@
     <string name="keyboard_store_sort_name_asc">Tên từ A đến Z</string>
     <string name="keyboard_store_sort_name_desc">Tên từ Z đến A</string>
     <string name="keyboard_store_sort_updated_newest">Cập nhật mới nhất</string>
-    <string name="keyboard_store_sort_released_newest">Phát hành mới nhất</string>
+    <string name="keyboard_store_sort_released_newest">Ứng dụng mới</string>
+    <string name="keyboard_store_sort_popular">Ứng dụng phổ biến</string>
     <string name="keyboard_store_sort_size_asc">Dung lượng nhỏ đến lớn</string>
 
     <string name="keyboard_store_category_button">Thể loại: %1$s</string>
@@ -127,4 +128,27 @@
     <string name="keyboard_store_reviews_empty_body">Đánh giá và bình luận của người dùng sẽ hiển thị tại đây.</string>
     <string name="keyboard_store_reviews_write_button">Viết đánh giá</string>
     <string name="keyboard_store_reviews_coming_soon">Tính năng gửi đánh giá và bình luận sẽ sớm ra mắt.</string>
+    <string name="keyboard_store_category_audio">Âm thanh và âm nhạc</string>
+    <string name="keyboard_store_category_news">Tin tức</string>
+    <string name="keyboard_store_category_communication">Liên lạc</string>
+    <string name="keyboard_store_category_productivity">Công cụ</string>
+    <string name="keyboard_store_rating_summary">%1$s sao, %2$d đánh giá</string>
+    <string name="keyboard_store_download_count">%1$s lượt tải</string>
+    <string name="keyboard_store_reviews_all">Xem tất cả đánh giá</string>
+    <string name="keyboard_store_review_stars">%1$d sao</string>
+    <string name="keyboard_store_review_choose">Chọn số sao</string>
+    <string name="keyboard_store_review_comment">Nhận xét (không bắt buộc)</string>
+    <string name="keyboard_store_review_send">Gửi đánh giá</string>
+    <string name="keyboard_store_review_save">Lưu đánh giá</string>
+    <string name="keyboard_store_review_delete">Xóa đánh giá</string>
+    <string name="keyboard_store_review_delete_confirm">Xóa đánh giá của bạn?</string>
+    <string name="keyboard_store_review_report">Báo cáo đánh giá</string>
+    <string name="keyboard_store_review_report_confirm">Báo cáo đánh giá này?</string>
+    <string name="keyboard_store_review_reported">Đã gửi báo cáo.</string>
+    <string name="keyboard_store_review_saved">Đã lưu đánh giá.</string>
+    <string name="keyboard_store_review_deleted">Đã xóa đánh giá.</string>
+    <string name="keyboard_store_review_own">Đánh giá của bạn</string>
+    <string name="keyboard_store_review_more">Xem thêm đánh giá</string>
+    <string name="keyboard_store_review_error">Không tải được đánh giá. Hãy thử lại.</string>
+    <string name="keyboard_store_review_action_error">Chưa thực hiện được. Hãy thử lại.</string>
 </resources>

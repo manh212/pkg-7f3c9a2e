@@ -1,6 +1,5 @@
 package com.google.android.accessibility.talkback.appstore
 
-import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
@@ -40,7 +39,10 @@ class KeyboardStoreDetailFragment : Fragment() {
 
   private lateinit var aboutCard: MaterialCardView
   private lateinit var aboutPreviewView: TextView
+  private lateinit var reviewsSection: LinearLayout
   private lateinit var reviewsHeading: TextView
+  private lateinit var reviewsAverage: TextView
+  private lateinit var reviewsAllButton: MaterialButton
   private lateinit var reviewsWriteButton: MaterialButton
 
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -75,7 +77,10 @@ class KeyboardStoreDetailFragment : Fragment() {
 
     aboutCard = view.findViewById(R.id.detail_about_card)
     aboutPreviewView = view.findViewById(R.id.detail_about_preview)
+    reviewsSection = view.findViewById(R.id.detail_reviews_section)
     reviewsHeading = view.findViewById(R.id.detail_reviews_heading)
+    reviewsAverage = view.findViewById(R.id.detail_reviews_average)
+    reviewsAllButton = view.findViewById(R.id.detail_reviews_all_button)
     reviewsWriteButton = view.findViewById(R.id.detail_reviews_write_button)
 
     ViewCompat.setAccessibilityHeading(titleView, true)
@@ -95,26 +100,22 @@ class KeyboardStoreDetailFragment : Fragment() {
     )
 
     aboutCard.setOnClickListener { openAbout() }
-    reviewsWriteButton.setOnClickListener {
-      AlertDialog.Builder(requireContext())
-        .setTitle(R.string.keyboard_store_reviews_write_button)
-        .setMessage(R.string.keyboard_store_reviews_coming_soon)
-        .setPositiveButton(android.R.string.ok, null)
-        .show()
-    }
+    reviewsWriteButton.setOnClickListener { openReviews(true) }
+    reviewsAllButton.setOnClickListener { openReviews(false) }
 
     val mod = module
     val iconRes =
       mod?.let { KeyboardStoreMeta.infoFor(it).iconRes } ?: R.drawable.ic_store_tab_available
     iconView.setImageResource(iconRes)
 
+    KeyboardStore.clearFeedback()
     KeyboardStore.state.observe(viewLifecycleOwner) { render(it) }
   }
 
   override fun onResume() {
     super.onResume()
-    render(KeyboardStore.state.value ?: KeyboardStore.State())
     KeyboardStore.refresh(requireContext())
+    render(KeyboardStore.state.value ?: KeyboardStore.State())
   }
 
   private fun render(state: KeyboardStore.State) {
@@ -161,13 +162,22 @@ class KeyboardStoreDetailFragment : Fragment() {
     val (statusText, _) = KeyboardStoreMeta.statusForPlugin(context, pluginId, mod, state)
     val metaParts = mutableListOf<String>()
     if (installed) {
-      metaParts += "v$installedRev"
+      val installedName = manifest?.versionName ?: release?.takeIf { it.revision == installedRev }?.versionName
+      if (!installedName.isNullOrBlank()) metaParts += "v$installedName"
     } else if (release != null) {
       metaParts += "v${release.versionName}"
       metaParts += Formatter.formatShortFileSize(context, release.bytes)
     }
+    val feedback = state.feedback[pluginId]
+    val rating = feedback?.ratingText(context)
+    feedback?.downloadLabel?.let { metaParts += getString(R.string.keyboard_store_download_count, it) }
     metaParts += statusText
     metaLineView.text = metaParts.joinToString(" • ")
+    reviewsSection.visibility = if (feedback != null) View.VISIBLE else View.GONE
+    reviewsHeading.visibility = if (rating != null) View.VISIBLE else View.GONE
+    reviewsAverage.visibility = if (rating != null) View.VISIBLE else View.GONE
+    reviewsAverage.text = rating
+    reviewsAllButton.visibility = if (rating != null) View.VISIBLE else View.GONE
 
     if (isWorking) {
       val label = KeyboardStoreMeta.progressLabel(context, state)
@@ -264,6 +274,14 @@ class KeyboardStoreDetailFragment : Fragment() {
     } else {
       secondaryRow.visibility = View.GONE
     }
+  }
+
+  private fun openReviews(compose: Boolean) {
+    val containerId = (view?.parent as? ViewGroup)?.id ?: return
+    parentFragmentManager.beginTransaction()
+      .replace(containerId, KeyboardStoreReviewFragment.newInstance(pluginId, compose))
+      .addToBackStack(null)
+      .commit()
   }
 
   private fun openAbout() {

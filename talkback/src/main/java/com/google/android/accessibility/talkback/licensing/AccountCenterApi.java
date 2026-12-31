@@ -18,7 +18,7 @@ import javax.net.ssl.HttpsURLConnection;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-final class AccountCenterApi {
+public final class AccountCenterApi {
   private static final String CACHE_PREFS = "meridian.account.center.cache";
   private static final String KEY_INBOX = "inbox_items_json";
 
@@ -32,6 +32,13 @@ final class AccountCenterApi {
     JSONObject payload = extra != null ? new JSONObject(extra.toString()) : new JSONObject();
     payload.put("op", op);
     return request(context.getApplicationContext(), "POST", "/api/v1/reseller/activate", payload);
+  }
+
+  public static JSONObject storeOperation(Context context, String op, JSONObject extra) throws Exception {
+    if (!op.matches("store_(summary|reviews|review_save|review_delete|review_report)")) {
+      throw new IllegalArgumentException("Invalid Store operation");
+    }
+    return postOp(context, op, extra);
   }
 
   static JSONObject post(Context context, String path, JSONObject payload) throws Exception {

@@ -127,10 +127,14 @@ class AboutFragmentTest {
     fragment.listView.adapter as PreferenceGroupAdapter
 
   private fun bindRow(position: Int): View {
-    val adapter = adapter()
-    val holder = adapter.createViewHolder(fragment.listView, adapter.getItemViewType(position))
-    adapter.bindViewHolder(holder, position)
-    return holder.itemView
+    val listView = fragment.listView
+    listView.measure(
+      View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+      View.MeasureSpec.makeMeasureSpec(10000, View.MeasureSpec.EXACTLY),
+    )
+    listView.layout(0, 0, 1080, 10000)
+    shadowOf(Looper.getMainLooper()).idle()
+    return requireNotNull(listView.findViewHolderForAdapterPosition(position)).itemView
   }
 }
 

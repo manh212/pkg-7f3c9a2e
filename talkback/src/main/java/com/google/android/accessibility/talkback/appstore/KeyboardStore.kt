@@ -29,6 +29,7 @@ internal object KeyboardStore {
   data class State(
     val releases: Map<KeyboardModule, KeyboardCatalog.Release> = emptyMap(),
     val pluginReleases: Map<String, KeyboardCatalog.PluginRelease> = emptyMap(),
+    val feedback: Map<String, StoreFeedbackClient.Summary> = emptyMap(),
     val fetching: Boolean = false,
     val unavailable: Boolean = false,
     val working: KeyboardModule? = null,
@@ -66,20 +67,27 @@ internal object KeyboardStore {
     }
   }
 
+  fun clearFeedback() {
+    val current = state.value ?: return
+    if (current.feedback.isNotEmpty()) state.value = current.copy(feedback = emptyMap())
+  }
+
   fun refresh(context: Context) {
     val current = state.value ?: State()
     if (current.fetching || current.workingPluginId != null) return
     val app = context.applicationContext
-    state.value = current.copy(fetching = true, unavailable = false, failure = false)
+    state.value = current.copy(feedback = emptyMap(), fetching = true, unavailable = false, failure = false)
     executor.execute {
       val fetched = runCatching { KeyboardCatalog(app).fetchAll(includeIncompatible = true) }
       val allPlugins = fetched.getOrDefault(current.pluginReleases)
+      val feedback = if (fetched.isSuccess) runCatching { StoreFeedbackClient.summaries(app) }.getOrDefault(emptyMap()) else emptyMap()
       val keyboardReleases =
         allPlugins.values.mapNotNull { pr -> pr.toKeyboardRelease()?.let { pr.module!! to it } }.toMap()
       state.postValue(
         current.copy(
           releases = keyboardReleases,
           pluginReleases = allPlugins,
+          feedback = feedback,
           fetching = false,
           unavailable = fetched.isFailure,
         )
@@ -118,6 +126,7 @@ internal object KeyboardStore {
       return emptyList()
     }
     val allPlugins = KeyboardCatalog(app).fetchAll(includeIncompatible = true)
+    val feedback = runCatching { StoreFeedbackClient.summaries(app) }.getOrDefault(emptyMap())
     val keyboardReleases =
       allPlugins.values.mapNotNull { pr -> pr.toKeyboardRelease()?.let { pr.module!! to it } }.toMap()
     val current = state.value ?: State()
@@ -125,6 +134,7 @@ internal object KeyboardStore {
       current.copy(
         releases = keyboardReleases,
         pluginReleases = allPlugins,
+        feedback = feedback,
         unavailable = false,
       )
     )
@@ -401,6 +411,7 @@ internal object KeyboardStore {
         progress = null,
         failure = !success,
       )
+    if (success) refresh(context)
     if (!success) {
       Toast.makeText(context, R.string.keyboard_store_failed, Toast.LENGTH_LONG).show()
     } else if (!displayName.isNullOrEmpty()) {
