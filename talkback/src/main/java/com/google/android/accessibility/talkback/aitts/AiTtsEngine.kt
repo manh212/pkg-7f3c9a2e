@@ -648,6 +648,8 @@ object AiTtsEngine : InternalAiTts.Provider {
       try {
         if (!active()) return@execute
         trace?.mark("prepare", "queueMs=${SystemClock.uptimeMillis() - queuedAt}")
+        val verifyClone = TurboLocalTtsBridge.isCustomVoiceId(voiceId) &&
+          vn.nghetruyen.app.audio.localtts.ClonedVoiceStore.profile(app, voiceId)?.has("clone_search") == true
         fun playWith(synth: AiTtsSynthesizer): Boolean {
           if (!active()) return false
           return synth.useVoice(model, voiceId).use {
@@ -667,8 +669,11 @@ object AiTtsEngine : InternalAiTts.Provider {
                 model = model,
                 trace = trace,
                 isActive = ::active,
-              ) ?: continue
+              ) ?: return@use false
               if (!active()) break
+              if (verifyClone && !CloneOptimizer.verifyPreview(app, pieces[i].text, clip.pcm, ::active)) {
+                return@use false
+              }
               val padding = if (i == 0 || !produced) 0 else {
                 val gap = pieces[i - 1].pauseMillis
                 val target = if (gap == 300) 100 else gap

@@ -1,0 +1,78 @@
+package vn.nghetruyen.app.audio.localtts
+
+import java.io.File
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CloneTrialsTest {
+    @Test fun expandedSearchIsAutomaticAndPreservesSettings() {
+        for (n in listOf(1, 2, 6, 14)) {
+            val choices = CloneTrials.schedule(n)
+            assertEquals(96, choices.size)
+            assertEquals(96, choices.distinct().size)
+            for (source in 0 until n) {
+                val keys = choices.filter { it.source == source }.map { it.sampling.topK }
+                assertTrue(keys.containsAll(listOf(8, 10, 32)))
+            }
+            for (choice in choices) {
+                val stored = JSONObject().put("tuning", CloneTrials.tuning(choice.sampling))
+                assertEquals(choice.sampling, VoiceTuning.parse(stored)?.normal)
+            }
+        }
+    }
+
+    @Test fun strictTranscriptAndAudioGate() {
+        assertTrue(CloneTrials.matches("Cảm ơn!", "CẢM ƠN"))
+        assertFalse(CloneTrials.matches("Cảm ơn!", "Cảm ơn nhé"))
+        assertFalse(CloneTrials.matches("Cảm ơn!", "Cảm ơn cảm ơn"))
+        assertFalse(CloneTrials.matches("Cảm ơn!", "Cám ơn"))
+        assertFalse(CloneTrials.matches("Cảm ơn!", null))
+        assertFalse(CloneTrials.acceptable(ShortArray(48000), "Cảm ơn"))
+        val random = java.util.Random(34)
+        val part = ShortArray(24000) { if (it < 21120) (random.nextInt(10000) - 5000).toShort() else 0 }
+        assertTrue(CloneTrials.acceptable(part, "Cảm ơn"))
+        assertFalse(CloneTrials.acceptable(part + part, "Cảm ơn"))
+        assertEquals(1.0, CloneTrials.cosine(floatArrayOf(1f, 2f), floatArrayOf(2f, 4f)), 0.00001)
+    }
+
+    @Test fun aHighScoreNeverOverridesARejectedSentence() {
+        val steps = mutableListOf<Int>()
+        val options = CloneTrials.schedule(2)
+        val best = CloneTrials.select(2, { true }, { steps.add(it) }) { option, text ->
+            when (option) {
+                options[0] -> if (text == CloneTrials.validation.last()) null else 1.0
+                options[1] -> 0.7
+                else -> 0.4
+            }
+        }
+        assertEquals(options[1], best?.option)
+        assertEquals(5, best?.scores?.size)
+        assertTrue(steps.zipWithNext().all { it.second >= it.first })
+        assertEquals(99, steps.last())
+        assertNull(CloneTrials.select(2, { true }, {}) { _, _ -> null })
+    }
+
+    @Test(expected = InterruptedException::class)
+    fun cancellationDoesNotReturnAnIncompleteWinner() {
+        var count = 0
+        CloneTrials.select(3, { count < 10 }, {}) { _, _ -> count += 1; 0.8 }
+    }
+
+    @Test fun rejectsIncompleteOrChangedDownload() {
+        val file = File.createTempFile("voice-check", ".bin")
+        try {
+            file.writeText("abc")
+            val digest = RemoteModelPackage.hash(file)
+            assertTrue(CloneTrials.verifiedFile(file, 3L, digest) {})
+            assertFalse(CloneTrials.verifiedFile(file, 4L, digest) {})
+            file.writeText("xyz")
+            assertFalse(CloneTrials.verifiedFile(file, 3L, digest) {})
+        } finally {
+            file.delete()
+        }
+    }
+}

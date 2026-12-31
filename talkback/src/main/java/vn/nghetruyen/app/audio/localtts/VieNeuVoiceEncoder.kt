@@ -102,11 +102,7 @@ internal class VieNeuVoiceEncoder(private val directory: File, private val check
         val notes = prepared.notes
         stage("Đang nhận diện giọng")
         val input16 = VoiceCloneDsp.resample(wave.samples, wave.sampleRate, 16_000, check)
-        val features = VoiceCloneDsp.fbank(input16, check)
-        val speaker = graph("speaker_encoder.onnx", { mapOf("input" to floats(features, 1, (features.size / 80).toLong(), 80)) }) {
-            array(it[0] as OnnxTensor)
-        }
-        require(speaker.size == 192 && speaker.all { it.isFinite() }) { "Không nhận diện được giọng từ mẫu." }
+        val speaker = identify(input16)
         check()
         stage("Đang mã hóa âm thanh mẫu")
         val input48 = VoiceCloneDsp.resample(wave.samples, wave.sampleRate, 48_000, check)
@@ -117,6 +113,15 @@ internal class VieNeuVoiceEncoder(private val directory: File, private val check
         ) else null
         val codes = encodeBlocks(input48, frames, selected)
         return EncodedVoice(speaker, codes, frames, 0, wave.samples.size, wave.sampleRate, notes, selected)
+    }
+
+    fun identify(input16: FloatArray): FloatArray {
+        val features = VoiceCloneDsp.fbank(input16, check)
+        val speaker = graph("speaker_encoder.onnx", { mapOf("input" to floats(features, 1, (features.size / 80).toLong(), 80)) }) {
+            array(it[0] as OnnxTensor)
+        }
+        require(speaker.size == 192 && speaker.all { it.isFinite() }) { "Không nhận diện được giọng từ mẫu." }
+        return speaker
     }
 
     private fun clean(input: FloatArray): FloatArray {
