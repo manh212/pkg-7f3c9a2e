@@ -8,6 +8,7 @@ internal object CleanSpeech {
     private const val TICK = 100
     private const val HOP = RATE / 10
     private const val CAPACITY = 72 * RATE
+    internal const val SPLICE_GAP = RATE * 45 / 1000
     data class Part(
         val at: Long,
         val raw: FloatArray,
@@ -26,10 +27,18 @@ internal object CleanSpeech {
             val result = FloatArray(length)
             var skip = offset
             var written = 0
+            var previousEndMs: Long? = null
             for (piece in pieces) {
                 if (skip >= piece.raw.size) {
                     skip -= piece.raw.size
                     continue
+                }
+                val pieceStartMs = piece.at + skip * 1000L / RATE
+                if (written > 0 && previousEndMs != null &&
+                    abs(pieceStartMs - previousEndMs) > TICK &&
+                    length - written > SPLICE_GAP + 440
+                ) {
+                    written += SPLICE_GAP
                 }
                 val count = minOf(piece.raw.size - skip, length - written)
                 val fade = minOf(220, count / 2)
@@ -40,6 +49,7 @@ internal object CleanSpeech {
                     result[written + j] = if (edge < fade) value * edge / fade else value
                 }
                 written += count
+                previousEndMs = piece.at + (skip + count) * 1000L / RATE
                 if (written == length) break
                 skip = 0
             }

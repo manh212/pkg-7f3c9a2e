@@ -20,7 +20,9 @@ class CleanSpeechTest {
         val parts = CleanSpeech.find(52000L, raw, clean, activity) {}
         assertEquals(listOf(52000L, 54000L, 56000L, 58000L), parts.map { it.at })
         val sample = CleanSpeech.candidates(parts, 30).first { it.seconds == 5.0 }
-        assertEquals(5 * rate, sample.audio().size)
+        val audio = sample.audio()
+        assertEquals(5 * rate, audio.size)
+        assertTrue((rate until rate + CleanSpeech.SPLICE_GAP).all { audio[it] == 0f })
         assertEquals(58000L to 60000L, sample.intervals().last())
         assertTrue(original.contentEquals(raw))
     }
