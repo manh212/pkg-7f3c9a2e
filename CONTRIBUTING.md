@@ -133,7 +133,7 @@ changes concise. Ask only about behavior that remains unclear.
   or accesses VPS publication APIs.
 - A successful application task delivers the VPS build. Create a stable release
   only when the owner explicitly requests it.
-- The stable version name starts at `26.1` and changes only when the owner
+- The stable version name starts at `2027.1` and changes only when the owner
   changes `meridianVersion` in `version.gradle`. Beta uses
   `<version>-dev.<sequence>` derived from first-parent Git history, beginning at
   zero on a new version and its promotion to main. Rebuilding a commit with the

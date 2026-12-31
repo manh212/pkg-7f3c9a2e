@@ -35,8 +35,11 @@ class UpdateDownloadsTest {
       setLocale(Locale.forLanguageTag("vi"))
     }
     val vietnameseContext = context.createConfigurationContext(configuration)
-    assertEquals("Phiên bản 26.1", Updater.installedVersionSummary(vietnameseContext, "26.1"))
-    assertEquals("Phiên bản 26.1-dev.1", Updater.installedVersionSummary(vietnameseContext, "26.1-dev.1"))
+    assertEquals("Phiên bản 2027.1", Updater.installedVersionSummary(vietnameseContext, "2027.1"))
+    assertEquals("Phiên bản 2027.1-dev.1", Updater.installedVersionSummary(vietnameseContext, "2027.1-dev.1"))
+    assertEquals("Phiên bản 2027.1", Updater.availableVersionSummary(
+      vietnameseContext, UpdateInfo(4220, "", emptyList(), versionName = "2027.1")))
+    assertNull(Updater.availableVersionSummary(vietnameseContext, UpdateInfo(4220, "", emptyList())))
   }
 
   @Test fun installationRequiresMatchingVersionAndHashAfterReplacement() {
@@ -51,12 +54,10 @@ class UpdateDownloadsTest {
     replace()
     assertEquals(true, UpdateVerification.verify(context) { expected })
     assertEquals("Đã xác minh APK", UpdateVerification.status(context))
-    assertEquals("", UpdateVerification.status(context, includeSuccess = false))
     UpdateVerification.remember(context, info.versionCode, expected)
     replace()
     assertEquals(false, UpdateVerification.verify(context) { "b".repeat(64) })
     assertEquals("APK đã cài khác bản đã chọn", UpdateVerification.status(context))
-    assertEquals("APK đã cài khác bản đã chọn", UpdateVerification.status(context, includeSuccess = false))
     UpdateVerification.remember(context, info.versionCode + 1, expected)
     replace()
     assertEquals(false, UpdateVerification.verify(context) { expected })

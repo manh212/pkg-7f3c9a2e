@@ -24,7 +24,7 @@ Tài liệu này mô tả đầy đủ kiến trúc, nhánh phát triển, quy t
 - **Số phiên bản (`versionCode`) trên `pkg-7f3c9a2e`:**
   - `version.gradle` khóa `versionCode` của `beta` bằng đúng số commit của `origin/main` (không tự tăng số phiên bản trên `beta`).
   - Khi cùng `versionCode`, ứng dụng so sánh thêm SHA-256 của APK để nhận biết bản beta mới và cài đè trực tiếp.
-  - `versionName` chính thức bắt đầu từ `26.1` (chỉ chủ dự án đổi `meridianVersion`); beta hiển thị `26.1-dev.0`, `26.1-dev.1`… Bộ đếm dựa trên lịch sử Git, đặt lại khi đổi phiên bản nền hoặc đồng bộ bản chính thức mới; không đặt lại `versionCode`.
+  - `versionName` chính thức bắt đầu từ `2027.1` (chỉ chủ dự án đổi `meridianVersion`); beta hiển thị `2027.1-dev.0`, `2027.1-dev.1`… Bộ đếm dựa trên lịch sử Git, đặt lại khi đổi phiên bản nền hoặc đồng bộ bản chính thức mới; không đặt lại `versionCode`.
 
 ---
 

@@ -30,6 +30,7 @@ data class UpdateInfo(
   val downloadUrl: String,
   val changes: List<String>,
   val move: Boolean = false,
+  val versionName: String? = null,
 )
 
 object UpdateChecker {
@@ -91,13 +92,18 @@ object UpdateChecker {
     hash
   }.getOrNull()
 
+  private fun versionName(payload: JSONObject): String? =
+    payload.optString("version_name", "").takeIf {
+      it.length <= 64 && it.matches(Regex("""[0-9]+(?:\.[0-9]+)+(?:-dev\.[0-9]+)?"""))
+    }
+
   @VisibleForTesting
   internal fun parseUpdate(payload: JSONObject, currentVersion: Int, move: Boolean = false): UpdateInfo? {
     val version = payload.getInt("version")
     if (version <= VERSION_BASE) throw IOException("Phiên bản cập nhật không hợp lệ.")
     val artifact = VpsDistribution.artifact(payload, "meridian.apk")
     if (!move && version <= currentVersion) return null
-    return UpdateInfo(version - VERSION_BASE, VpsDistribution.bindApk(VpsDistribution.selectedApk(version), artifact.sha256), emptyList(), move)
+    return UpdateInfo(version - VERSION_BASE, VpsDistribution.bindApk(VpsDistribution.selectedApk(version), artifact.sha256), emptyList(), move, versionName(payload))
   }
 
   @VisibleForTesting
@@ -128,7 +134,7 @@ object UpdateChecker {
         }
       }
     }
-    return UpdateInfo(version - VERSION_BASE, VpsDistribution.bindApk(VpsDistribution.selectedBetaApk(version), artifact.sha256), emptyList(), move)
+    return UpdateInfo(version - VERSION_BASE, VpsDistribution.bindApk(VpsDistribution.selectedBetaApk(version), artifact.sha256), emptyList(), move, versionName(payload))
   }
 
   internal fun isDataAsset(url: String): Boolean = VpsDistribution.selectedVersion(url) != null

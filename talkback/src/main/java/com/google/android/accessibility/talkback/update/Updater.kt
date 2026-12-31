@@ -223,21 +223,11 @@ object Updater {
     val preference =
       fragment.findPreference<Preference>(fragment.getString(R.string.pref_check_for_updates_key))
     if (preference != null) {
-      val summary = installedVersionSummary(preference.context, BuildConfig.MERIDIAN_VERSION)
-      preference.summary = summary
+      preference.summary = installedVersionSummary(preference.context, BuildConfig.MERIDIAN_VERSION)
       val appContext = preference.context.applicationContext
       parallelCheckExecutor.execute {
-        val warning = runCatching {
-          UpdateVerification.verify(appContext)
-          UpdateVerification.status(appContext, includeSuccess = false)
-        }.getOrDefault("")
-        if (warning.isNotEmpty()) {
-          mainHandler.post {
-            if (fragment.isAdded) {
-              preference.summary = "$summary. $warning"
-            }
-          }
-        }
+        runCatching { UpdateVerification.verify(appContext) }
+          .onFailure { LogUtils.w(TAG, "Cannot verify installed APK: %s", it) }
       }
       preference.setOnPreferenceClickListener {
         fragment.activity?.let { checkManually(it) }
@@ -575,17 +565,15 @@ object Updater {
     }
   }
 
-  private fun releaseLabel(update: UpdateInfo): String {
-    val channel = if (VpsDistribution.isBetaApkUrl(update.downloadUrl)) "Beta" else "Chính thức"
-    val hash = VpsDistribution.selectedHash(update.downloadUrl)
-    return if (hash == null) channel else "$channel, mã ${hash.take(8)}"
-  }
+  internal fun availableVersionSummary(context: Context, update: UpdateInfo): String? =
+    update.versionName?.let { installedVersionSummary(context, it) }
 
   private fun notificationText(context: Context, update: UpdateInfo): String =
     if (update.move) {
       context.getString(R.string.update_move_notification_text)
     } else {
-      context.getString(R.string.update_notification_text, update.build) + ". " + releaseLabel(update)
+      availableVersionSummary(context, update)?.let { "Meridian, $it" }
+        ?: context.getString(R.string.update_notification_title)
     }
 
   private fun describe(context: Context, update: UpdateInfo): String =
@@ -593,13 +581,13 @@ object Updater {
 
   private fun showUpdateDialog(activity: Activity, update: UpdateInfo) {
     val title: String
-    val message: String
+    val message: String?
     if (update.move) {
       title = activity.getString(R.string.update_move_title)
       message = activity.getString(R.string.update_move_dialog_message)
     } else {
-      title = activity.getString(R.string.update_dialog_title, update.build)
-      message = activity.getString(R.string.update_dialog_summary, update.build) + ". " + releaseLabel(update)
+      title = activity.getString(R.string.update_notification_title)
+      message = availableVersionSummary(activity, update)
     }
     val saveDownload = SwitchCompat(activity).apply {
       setText(R.string.update_save_downloads)
@@ -614,13 +602,13 @@ object Updater {
     val builder =
       A11yAlertDialogWrapper.materialDialogBuilder(activity)
         .setTitle(title)
-        .setMessage(message)
         .setView(options)
         .setPositiveButton(R.string.update_dialog_install) { _, _ ->
           install(activity, update.downloadUrl)
         }
         .setNegativeButton(R.string.update_dialog_cancel) { dialog, _ -> dialog.dismiss() }
         .setCancelable(true)
+    if (message != null) builder.setMessage(message)
     if (!update.move) {
       builder.setNeutralButton(R.string.update_dialog_changelog) { _, _ ->
         mainHandler.post {
@@ -736,7 +724,7 @@ object Updater {
       val mainIndex = storeItems.size
       val mainCb =
         CheckBox(activity).apply {
-          text = activity.getString(R.string.update_item_main_app, appUpdate.build) + ". " + releaseLabel(appUpdate)
+          text = availableVersionSummary(activity, appUpdate)?.let { "Meridian, $it" } ?: "Meridian"
           isChecked = true
           minHeight = minRowHeight
           setOnCheckedChangeListener { _, isChecked -> checked[mainIndex] = isChecked }

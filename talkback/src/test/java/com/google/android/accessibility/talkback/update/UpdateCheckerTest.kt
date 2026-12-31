@@ -46,6 +46,17 @@ class UpdateCheckerTest {
     assertFalse(update.move)
   }
 
+  @Test fun updateNameIsOptionalAndDoesNotReplaceTheInternalVersion() {
+    val stable = UpdateChecker.parseUpdate(release(base + 11).put("version_name", "2027.1"), base + 10)!!
+    assertEquals("2027.1", stable.versionName)
+    assertEquals(11, stable.build)
+    val beta = UpdateChecker.parseBetaUpdate(
+      release(base + 12, "meridian-beta.apk").put("version_name", "2027.1-dev.2"), base + 10)!!
+    assertEquals("2027.1-dev.2", beta.versionName)
+    assertNull(UpdateChecker.parseUpdate(release(base + 11), base + 10)!!.versionName)
+    assertNull(UpdateChecker.parseUpdate(release(base + 11).put("version_name", "build 4220"), base + 10)!!.versionName)
+  }
+
   @Test fun moveIsOfferedWhateverTheBuild() {
     assertTrue(UpdateChecker.parseUpdate(release(base + 5), base + 10, true)!!.move)
   }

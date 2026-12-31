@@ -1,7 +1,7 @@
 ext { talkbackVersionName = "TfPu_release_16_2" }
 
 ext {
-    meridianVersion = "26.1"
+    meridianVersion = "2027.1"
 }
 
 // Git details for the in-app updater. Builds outside a git checkout fall back to build 1 and no hash.

@@ -37,7 +37,7 @@ CI results and owner observations separate.
 - **Branches (`main` and `beta`):**
   - `main` is the stable release branch for all users (full R8, all automated tests, mandatory lint, Store compatibility check, and direct publication to the VPS `host` channel).
   - `beta` is the fast developer testing channel (`-Pmeridian.fastBeta=true` with R8 disabled and the same signing key for in-place install, `versionCode` locked to `origin/main` commit count in `version.gradle`, and direct publication to the developer-only `/api/v1/distribution/file/update-beta.json` & `meridian-beta.apk` channel).
-  - The stable version name is set in `version.gradle` (starting at `26.1`); beta uses `<version>-dev.<sequence>`, resetting the sequence on a new base version and its promotion to main. The internal Android version code is not reset.
+  - The stable version name is set in `version.gradle` (starting at `2027.1`); beta uses `<version>-dev.<sequence>`, resetting the sequence on a new base version and its promotion to main. The internal Android version code is not reset.
   - Every push to `main` is automatically synced to `beta` by `.github/workflows/sync-beta.yml`. Do not use `kich-hoat` or create pull requests/feature branches unless requested.
 - **Strict publish gate:** Never publish an APK to VPS if required validation fails. Both channels keep signed APKs on the build runner and publish only after their required jobs pass; no APK is uploaded as a public Actions artifact.
 - **TalkBackService dialogs:** Any `AlertDialog` opened from `TalkBackService` (non-Activity context) must use `MaterialComponentUtils.alertDialogBuilder(ContextThemeWrapper(context, R.style.TalkbackBaseTheme))` and safe error handling so it never crashes the screen reader.
