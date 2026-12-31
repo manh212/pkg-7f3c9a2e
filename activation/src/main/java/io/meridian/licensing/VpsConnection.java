@@ -24,6 +24,7 @@ import org.json.JSONObject;
 public final class VpsConnection {
   private final String origin;
   private final KeyPair keys;
+  private boolean enrollmentPrepared;
   private volatile boolean cancelled;
   private volatile HttpsURLConnection current;
 
@@ -136,14 +137,26 @@ public final class VpsConnection {
       if (!challenge.matches("meridian-v2-[a-f0-9]{32}|meridian-device-key-v1")) {
         throw new IOException("Yêu cầu tạo khóa không hợp lệ.");
       }
+      KeyPair generated = null;
       try {
         gen.initialize(new KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN)
             .setAlgorithmParameterSpec(new ECGenParameterSpec("secp256r1"))
             .setDigests(KeyProperties.DIGEST_SHA256)
             .setAttestationChallenge(challenge.getBytes(StandardCharsets.UTF_8))
             .build());
-        return gen.generateKeyPair();
+        generated = gen.generateKeyPair();
       } catch (Exception ignored) {
+      }
+      if (generated != null) {
+        if (challenge.startsWith("meridian-v2-")) {
+          try {
+            client.prepareEnrollment(generated);
+          } catch (Exception ignored) {
+          }
+        } else {
+          client.enrollmentPrepared = true;
+        }
+        return generated;
       }
     }
     gen.initialize(new KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN)
@@ -187,6 +200,26 @@ public final class VpsConnection {
     } catch (Exception ignored) {
       return null;
     }
+  }
+
+  static JSONObject enrollmentClaim(KeyPair pair, JSONArray chain) throws Exception {
+    String leaf = sha256(Base64.getDecoder().decode(chain.getString(0)));
+    byte[] message = ("meridian-enroll-confirm-v1:" + leaf).getBytes(StandardCharsets.UTF_8);
+    return new JSONObject().put("action", "claim_enrollment")
+        .put("public_key", Base64.getEncoder().encodeToString(pair.getPublic().getEncoded()))
+        .put("attestation_chain", chain)
+        .put("signature", signRenewal(pair, message));
+  }
+
+  public void prepareEnrollment() throws Exception {
+    prepareEnrollment(keys);
+  }
+
+  private synchronized void prepareEnrollment(KeyPair pair) throws Exception {
+    if (enrollmentPrepared) return;
+    JSONArray chain = attestationChain();
+    if (chain != null) post("accounts/challenge", enrollmentClaim(pair, chain), null);
+    enrollmentPrepared = true;
   }
 
   private static String signRenewal(KeyPair pair, byte[] message) throws Exception {
@@ -282,6 +315,9 @@ public final class VpsConnection {
       int code = c.getResponseCode();
       if (code == 422 && "accounts/challenge".equals(route) && "enroll".equals(payload.optString("action"))) {
         return new JSONObject().put("enrollment", "meridian-device-key-v1");
+      }
+      if (code == 422 && "accounts/challenge".equals(route) && "claim_enrollment".equals(payload.optString("action"))) {
+        return new JSONObject().put("claimed", false).put("renew_attestation", false);
       }
       if (code == 401) throw new VpsStore.AuthenticationExpired();
       if (code == 403) throw new VpsStore.PermissionDenied();

@@ -38,6 +38,35 @@ public final class AccountAccessTest {
     assertTrue(AccountSession.denialMessage("signer_mismatch", 403).contains("chữ ký"));
   }
 
+  @Test public void registrationUsesOnlyFreshRenewalWhenRequested() throws Exception {
+    org.json.JSONObject data = new org.json.JSONObject().put("signature", "account-proof");
+    org.json.JSONObject renewal = new org.json.JSONObject().put("chain", "new-chain");
+    assertTrue(AccountSession.attachRequestedRenewal(data, renewal, "register"));
+    assertEquals("account-proof", data.getString("signature"));
+    assertEquals("new-chain", data.getJSONObject("renewal").getString("chain"));
+    assertFalse(data.has("attestation_chain"));
+    assertFalse(data.has("renewal_unavailable"));
+  }
+
+  @Test public void registrationDoesNotSubmitWithoutRequestedFreshProof() throws Exception {
+    org.json.JSONObject data = new org.json.JSONObject().put("signature", "account-proof");
+    for (org.json.JSONObject renewal : new org.json.JSONObject[] {
+        null, new org.json.JSONObject().put("chain", "á".repeat(5000))}) {
+      try {
+        AccountSession.attachRequestedRenewal(data, renewal, "register");
+        fail("Missing or oversized renewal must not submit registration");
+      } catch (java.io.IOException retry) {
+        assertTrue(AccountSession.connectionFailure(retry).contains("phần cứng"));
+      }
+      assertFalse(data.has("renewal"));
+      assertEquals("account-proof", data.getString("signature"));
+    }
+    assertFalse(AccountSession.attachRequestedRenewal(data, null, "login"));
+    assertFalse(data.has("renewal_unavailable"));
+    assertFalse(AccountSession.attachRequestedRenewal(data, null, "session"));
+    assertTrue(data.getBoolean("renewal_unavailable"));
+  }
+
   @Test public void modelCleanupPreservesPersonalData() throws Exception {
     java.io.File root = java.nio.file.Files.createTempDirectory("models").toFile();
     for (String path : new String[] {"local-tts/manual-runtime-profiles.json", "models/personal.onnx",
