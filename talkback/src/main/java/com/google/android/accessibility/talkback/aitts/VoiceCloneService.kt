@@ -23,7 +23,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
 class VoiceCloneService : Service() {
-  sealed class State {
+  internal sealed class State {
     object Idle : State()
     data class Running(val sampleUri: Uri, val progress: Int) : State()
     data class Completed(val sampleUri: Uri, val winners: List<CloneOptimizer.Winner>) : State()
@@ -135,7 +135,7 @@ class VoiceCloneService : Service() {
     private const val WAKE_LOCK_TIMEOUT_MS = 20L * 60L * 1000L
     private const val NOTIFY_MIN_INTERVAL_MS = 250L
 
-    @Volatile var state: State = State.Idle
+    @Volatile internal var state: State = State.Idle
       private set
 
     private val listeners = CopyOnWriteArraySet<(State) -> Unit>()
@@ -143,17 +143,17 @@ class VoiceCloneService : Service() {
     private val cancelled = AtomicBoolean(false)
     private val runId = AtomicLong(0L)
 
-    fun isRunning(): Boolean = state is State.Running
+    internal fun isRunning(): Boolean = state is State.Running
 
-    fun addListener(listener: (State) -> Unit) {
+    internal fun addListener(listener: (State) -> Unit) {
       listeners.add(listener)
     }
 
-    fun removeListener(listener: (State) -> Unit) {
+    internal fun removeListener(listener: (State) -> Unit) {
       listeners.remove(listener)
     }
 
-    fun start(context: Context, sampleUri: Uri, duration: Double) {
+    internal fun start(context: Context, sampleUri: Uri, duration: Double) {
       val app = context.applicationContext
       clearDoneNotification(app)
       val previous = state
@@ -177,7 +177,7 @@ class VoiceCloneService : Service() {
       }
     }
 
-    fun cancel(context: Context) {
+    internal fun cancel(context: Context) {
       val app = context.applicationContext
       cancelled.set(true)
       clearDoneNotification(app)
@@ -189,7 +189,7 @@ class VoiceCloneService : Service() {
       }
     }
 
-    fun consumeResult(context: Context) {
+    internal fun consumeResult(context: Context) {
       clearDoneNotification(context.applicationContext)
       if (state !is State.Running) {
         state = State.Idle
