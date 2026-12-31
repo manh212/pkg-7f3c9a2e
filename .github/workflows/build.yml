@@ -803,7 +803,7 @@ jobs:
               --vps --proof-cache "$RUNNER_TEMP/store-compatibility-proofs" --report "$input/report.json"
             cp "$input/catalog-sha256.txt" "$dir/catalog-sha256.txt"
           fi
-          python3 scripts/vps_ci.py host "$dir" "$version"
+          python3 scripts/vps_ci.py host "$dir" "$version" "$version_name"
 
       - name: Publish beta APK to developer channel on VPS
         if: success() && !cancelled() && steps.publication_gate.outcome == 'success' && github.ref == 'refs/heads/beta'
@@ -826,7 +826,7 @@ jobs:
           fi
           echo "Meridian APK version: $version_name"
           host_api=$(python3 -c 'import re; from pathlib import Path; print(re.search(r"HOST_API_VERSION = (\d+)", Path("talkback/src/main/java/com/google/android/accessibility/talkback/appstore/PluginManager.kt").read_text()).group(1))')
-          python3 scripts/vps_ci.py host-beta "$apk" "$version" "$host_api"
+          python3 scripts/vps_ci.py host-beta "$apk" "$version" "$host_api" "$version_name"
 
   lint:
     needs: plan

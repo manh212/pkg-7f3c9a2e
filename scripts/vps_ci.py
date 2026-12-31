@@ -274,7 +274,13 @@ def batch(role,files,metadata):
         raise ValueError("Unexpected receipt")
     print("VPS publication verified:",", ".join(result["published"]))
 
-def publish_host(directory,version):
+def validated_version_name(name,beta=False):
+    pattern=r"[0-9]+(?:\.[0-9]+)+"+(r"-dev\.[0-9]+" if beta else "")
+    if not isinstance(name,str) or len(name)>64 or not re.fullmatch(pattern,name):
+        raise ValueError("Invalid APK version name")
+    return name
+
+def publish_host(directory,version,version_name):
     apk=directory/"meridian-phone-debug.apk"
     files={"meridian.apk":apk}
     for name in ("meridian-spatial-relink.zip","meridian-codec-sources.zip","spatial-sources.sha256","meridian-host-stubs.jar","meridian-plugin-compatibility.zip"):
@@ -283,11 +289,11 @@ def publish_host(directory,version):
         contract=json.loads(z.read("contract.json"))
     if contract["apk_sha256"]!=digest(apk) or contract["source_commit"]!=os.environ["GITHUB_SHA"]:
         raise ValueError("APK and SDK mismatch")
-    batch("host",files,{"version":version,"host_api":int(contract["host_api"]),
+    batch("host",files,{"version":version,"version_name":validated_version_name(version_name),"host_api":int(contract["host_api"]),
                       "apk_certificate_sha256":CERT,"catalog_sha256":(directory/"catalog-sha256.txt").read_text().strip()})
 
-def publish_host_beta(apk,version,host_api):
-    batch("host_beta",{"meridian-beta.apk":apk},{"version":version,"host_api":host_api,"apk_certificate_sha256":CERT})
+def publish_host_beta(apk,version,host_api,version_name):
+    batch("host_beta",{"meridian-beta.apk":apk},{"version":version,"version_name":validated_version_name(version_name,True),"host_api":host_api,"apk_certificate_sha256":CERT})
 
 def publish_data(catalog,report,packages):
     if not packages:
@@ -312,8 +318,8 @@ def main():
     g=sub.add_parser("get");g.add_argument("name");g.add_argument("directory",type=Path)
     cs=sub.add_parser("catalog-snapshot");cs.add_argument("directory",type=Path)
     g=sub.add_parser("catalog-packages");g.add_argument("directory",type=Path);g.add_argument("host_api",type=int)
-    h=sub.add_parser("host");h.add_argument("directory",type=Path);h.add_argument("version",type=int)
-    hb=sub.add_parser("host-beta");hb.add_argument("apk",type=Path);hb.add_argument("version",type=int);hb.add_argument("host_api",type=int)
+    h=sub.add_parser("host");h.add_argument("directory",type=Path);h.add_argument("version",type=int);h.add_argument("version_name")
+    hb=sub.add_parser("host-beta");hb.add_argument("apk",type=Path);hb.add_argument("version",type=int);hb.add_argument("host_api",type=int);hb.add_argument("version_name")
     d=sub.add_parser("data");d.add_argument("catalog",type=Path);d.add_argument("report",type=Path);d.add_argument("packages",type=Path,nargs="*")
     a=p.parse_args()
     try:
@@ -322,8 +328,8 @@ def main():
         elif a.action=="get": download(a.name,a.directory)
         elif a.action=="catalog-snapshot": catalog_snapshot(a.directory)
         elif a.action=="catalog-packages": catalog_packages(a.directory,a.host_api)
-        elif a.action=="host": publish_host(a.directory,a.version)
-        elif a.action=="host-beta": publish_host_beta(a.apk,a.version,a.host_api)
+        elif a.action=="host": publish_host(a.directory,a.version,a.version_name)
+        elif a.action=="host-beta": publish_host_beta(a.apk,a.version,a.host_api,a.version_name)
         elif a.action=="data": publish_data(a.catalog,a.report,a.packages)
     except HTTPError as error:
         raise SystemExit(f"VPS rejected request: HTTP {error.code}") from None
