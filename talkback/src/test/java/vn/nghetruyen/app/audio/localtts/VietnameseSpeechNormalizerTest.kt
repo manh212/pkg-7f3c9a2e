@@ -42,12 +42,12 @@ class VietnameseSpeechNormalizerTest {
         assertEquals("vê", VietnameseSpeechNormalizer.normalize("V"))
         assertEquals("vê kép", VietnameseSpeechNormalizer.normalize("W"))
         assertEquals("ích", VietnameseSpeechNormalizer.normalize("X"))
-        assertEquals("i dài", VietnameseSpeechNormalizer.normalize("Y"))
-        assertEquals("i dài", VietnameseSpeechNormalizer.normalize("y"))
+        assertEquals("i", VietnameseSpeechNormalizer.normalize("Y"))
+        assertEquals("i", VietnameseSpeechNormalizer.normalize("y"))
         assertEquals("dét", VietnameseSpeechNormalizer.normalize("Z"))
         assertEquals("chữ hoa e", VietnameseSpeechNormalizer.normalize("chữ hoa E"))
         assertEquals("chữ hoa u", VietnameseSpeechNormalizer.normalize("chữ hoa U"))
-        assertEquals("chữ hoa i dài", VietnameseSpeechNormalizer.normalize("chữ hoa Y"))
+        assertEquals("chữ hoa i", VietnameseSpeechNormalizer.normalize("chữ hoa Y"))
         assertEquals("y tế và đông y", VietnameseSpeechNormalizer.normalize("y tế và đông y"))
         assertEquals("chữ giê và chữ bê", VietnameseSpeechNormalizer.normalize("chữ G và chữ B"))
         assertEquals("don't touch it's fine", VietnameseSpeechNormalizer.normalize("don't touch it's fine"))
@@ -295,12 +295,13 @@ class VietnameseSpeechNormalizerTest {
         )
 
         val vowelPhones = VietnameseSpeechNormalizer.extractVietnameseVowelPhones { word ->
+            // SeaPhonemizer.phonemize appends a trailing '.' on each utterance
             when (word) {
-                "đa" -> "ɗaː1"
-                "đe" -> "ɗɛ1"
-                "đi" -> "ɗi1"
-                "đo" -> "ɗɔ1"
-                "đu" -> "ɗu1"
+                "đa" -> "ɗaː1."
+                "đe" -> "ɗɛ1."
+                "đi" -> "ɗi1."
+                "đo" -> "ɗɔ1."
+                "đu" -> "ɗu1."
                 else -> ""
             }
         }
@@ -308,10 +309,24 @@ class VietnameseSpeechNormalizerTest {
 
         val phonemizedL = VietnameseSpeechNormalizer.transformPreservingStandaloneVowels(
             input = "e lờ",
-            transformChunk = { chunk -> if (chunk.trim() == "lờ") "lɤ2" else chunk },
+            transformChunk = { chunk -> if (chunk.trim() == "lờ") "lɤ2." else chunk },
             transformVowel = { ch -> vowelPhones[ch]!! },
         )
-        assertEquals("ɛ1 lɤ2", phonemizedL)
+        assertEquals("ɛ1 lɤ2.", phonemizedL)
+
+        val phonemizedR = VietnameseSpeechNormalizer.transformPreservingStandaloneVowels(
+            input = "e rờ",
+            transformChunk = { chunk -> if (chunk.trim() == "rờ") "zɤ2." else chunk },
+            transformVowel = { ch -> vowelPhones[ch]!! },
+        )
+        assertEquals("ɛ1 zɤ2.", phonemizedR)
+
+        val phonemizedCapE = VietnameseSpeechNormalizer.transformPreservingStandaloneVowels(
+            input = "chữ hoa e",
+            transformChunk = { chunk -> if (chunk.trim() == "chữ hoa") "tɕɯ4 hwaː1." else chunk },
+            transformVowel = { ch -> vowelPhones[ch]!! },
+        )
+        assertEquals("tɕɯ4 hwaː1 ɛ1", phonemizedCapE)
 
         // English sentences and <en> tags should not intercept 'a' or 'i'
         val enPreserved = VietnameseSpeechNormalizer.transformPreservingStandaloneVowels(

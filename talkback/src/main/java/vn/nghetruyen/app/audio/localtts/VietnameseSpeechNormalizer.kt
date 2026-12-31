@@ -4,7 +4,7 @@ import java.util.Locale
 
 internal object VietnameseSpeechNormalizer {
 
-    internal const val CACHE_REVISION = "std-letters-symbols-v3"
+    internal const val CACHE_REVISION = "std-letters-symbols-v4"
 
     private val DIGITS = arrayOf("không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín")
     private val SCALES = arrayOf("", "nghìn", "triệu", "tỷ", "nghìn tỷ", "triệu tỷ")
@@ -526,7 +526,7 @@ internal object VietnameseSpeechNormalizer {
 
     private fun spellSingleLetter(ch: Char, spellY: Boolean = false): String {
         val lower = ch.lowercaseChar()
-        if (spellY && lower == 'y') return "i dài"
+        if (spellY && lower == 'y') return "i"
         LETTER_MAP[lower]?.let { return it }
         if (ch.isUpperCase()) return lower.toString()
         return ch.toString()
@@ -566,8 +566,9 @@ internal object VietnameseSpeechNormalizer {
         if (matches.isEmpty()) return transformChunk(input).trim()
 
         val out = StringBuilder(input.length + 16)
-        fun appendPart(part: String) {
-            val trimmed = part.trim()
+        fun appendPart(part: String, stripSyntheticPeriod: Boolean = false) {
+            var trimmed = part.trim()
+            if (stripSyntheticPeriod) trimmed = trimmed.trimEnd('.', ' ')
             if (trimmed.isEmpty()) return
             if (out.isNotEmpty() && trimmed.first() !in ".,!?;:…)]}\"'’”" && out.last() !in "([{\"'‘“") out.append(' ')
             out.append(trimmed)
@@ -576,9 +577,13 @@ internal object VietnameseSpeechNormalizer {
         for (m in matches) {
             if (m.range.first > cursor) {
                 val before = input.substring(cursor, m.range.first)
-                if (before.isNotBlank()) appendPart(transformChunk(before))
+                if (before.isNotBlank()) {
+                    val stripPeriod = before.trimEnd().lastOrNull()?.isLetterOrDigit() == true
+                    appendPart(transformChunk(before), stripSyntheticPeriod = stripPeriod)
+                }
             }
-            appendPart(transformVowel(m.groupValues[1][0].lowercaseChar()))
+            val hasMore = m.range.last + 1 < input.length && input.substring(m.range.last + 1).isNotBlank()
+            appendPart(transformVowel(m.groupValues[1][0].lowercaseChar()), stripSyntheticPeriod = hasMore)
             cursor = m.range.last + 1
         }
         if (cursor < input.length) {
@@ -590,7 +595,7 @@ internal object VietnameseSpeechNormalizer {
 
     internal fun extractVietnameseVowelPhones(phonemize: (String) -> String): Map<Char, String> {
         val pairs = listOf('a' to "đa", 'e' to "đe", 'i' to "đi", 'o' to "đo", 'u' to "đu")
-        val raw = pairs.map { (ch, word) -> ch to phonemize(word).trim() }
+        val raw = pairs.map { (ch, word) -> ch to phonemize(word).trim().trimEnd('.', ' ') }
         if (raw.any { it.second.isEmpty() || it.second.contains(' ') }) return emptyMap()
         val first = raw[0].second
         var prefixLen = 0
