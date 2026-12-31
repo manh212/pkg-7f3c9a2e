@@ -84,14 +84,18 @@ internal class VieNeuClarity(
     val body = antiMud.step(warmth.step(clean))
     val present = presence.step(body)
     val shaped = shelf?.step(present) ?: present
-    val sibilant = sibilanceBand.step(shaped)
-    sibilancePower += 0.00692 * (sibilant * sibilant - sibilancePower)
-    totalPower += 0.00692 * (shaped * shaped - totalPower)
-    val ratio = sibilancePower / (totalPower + 0.000025)
-    val excess = ((ratio - 0.16) * 2.5).coerceIn(0.0, 1.0)
-    val target = maxCut * excess
-    deEssAmount += (if (target > deEssAmount) 0.008 else 0.0016) * (target - deEssAmount)
-    val deEssed = shaped - deEssAmount * sibilant
+    val deEssed = if (maxCut == 0.0) {
+      shaped
+    } else {
+      val sibilant = sibilanceBand.step(shaped)
+      sibilancePower += 0.00692 * (sibilant * sibilant - sibilancePower)
+      totalPower += 0.00692 * (shaped * shaped - totalPower)
+      val ratio = sibilancePower / (totalPower + 0.000025)
+      val excess = ((ratio - 0.16) * 2.5).coerceIn(0.0, 1.0)
+      val target = maxCut * excess
+      deEssAmount += (if (target > deEssAmount) 0.008 else 0.0016) * (target - deEssAmount)
+      shaped - deEssAmount * sibilant
+    }
 
     val peakSample = abs(deEssed)
     voiceEnv += (if (peakSample > voiceEnv) COMP_ENV_ATTACK else COMP_ENV_RELEASE) * (peakSample - voiceEnv)

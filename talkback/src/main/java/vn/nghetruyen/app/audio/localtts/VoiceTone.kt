@@ -11,7 +11,7 @@ internal data class VoiceTone(
     val presenceHz: Double = 3300.0,
     val presenceDb: Double = 0.70,
     val sibilanceHz: Double = 6700.0,
-    val reductionDb: Double = 0.45,
+    val reductionDb: Double = 0.0,
     val thresholdDb: Double = -16.0,
     val ratio: Double = 2.2,
     val makeupDb: Double = 1.8,
@@ -89,21 +89,20 @@ internal data class VoiceBalance(val tone: VoiceTone, val brightness: Double) {
             fun db(x: Double) = 10.0 * log10(x + 1e-12)
             val warm = db(body / mid)
             val high = db(presence / mid)
-            val hiss = db(band / top.size * voiced.size / (body + mid))
             val loud = db(voiced[voiced.lastIndex * 9 / 10].first)
             val range = loud - db(voiced[voiced.lastIndex / 4].first)
             val tone = VoiceTone(
                 ((4..13).sumOf { it * total[it] } * 48000 / size / body).coerceIn(135.0, 250.0),
-                (1.25 - 0.08 * warm).coerceIn(0.45, 1.4),
+                (1.45 - 0.07 * warm).coerceIn(0.65, 2.30),
                 (3250 + 50 * (high + 18)).coerceIn(2900.0, 3650.0),
-                (1.10 - 0.06 * (high + 18)).coerceIn(0.3, 1.5),
+                (1.65 - 0.08 * (high + 18)).coerceIn(0.55, 2.65),
                 (top.sumOf { it.second } * 48000 / size / band).coerceIn(5500.0, 8200.0),
-                (0.48 + 0.024 * (hiss + 10)).coerceIn(0.24, 0.72),
-                (loud - 2.0).coerceIn(-21.0, -14.0),
-                (2.1 + 0.06 * (range - 8)).coerceIn(1.9, 2.6),
-                (2.1 - 0.14 * (loud + 15)).coerceIn(1.2, 2.8),
+                0.0,
+                (loud - 1.5).coerceIn(-19.5, -13.5),
+                (2.55 + 0.05 * (range - 8)).coerceIn(2.35, 3.05),
+                (3.40 - 0.16 * (loud + 15)).coerceIn(2.20, 4.80),
             )
-            return VoiceBalance(tone, (0.55 - 0.04 * (high + 18)).coerceIn(0.15, 0.9))
+            return VoiceBalance(tone, (0.80 - 0.055 * (high + 18)).coerceIn(0.25, 1.35))
         }
     }
 }

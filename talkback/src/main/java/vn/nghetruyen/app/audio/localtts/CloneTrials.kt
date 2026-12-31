@@ -101,8 +101,24 @@ internal object CloneTrials {
     private fun words(value: String) =
         word.findAll(Normalizer.normalize(value, Normalizer.Form.NFC).lowercase(Locale.ROOT)).map { it.value }.toList()
 
-    fun matches(text: String, heard: String?): Boolean =
-        !heard.isNullOrBlank() && words(text).let { it.isNotEmpty() && it == words(heard) }
+    fun matches(text: String, heard: String?): Boolean {
+        if (heard.isNullOrBlank()) return false
+        val expected = words(text)
+        if (expected.isEmpty()) return false
+        val actual = words(heard)
+        if (expected.size <= 4) return expected == actual
+        if (actual.size !in (expected.size - 1)..(expected.size + 1)) return false
+        val dp = IntArray(actual.size + 1)
+        for (i in expected.indices) {
+            var prev = 0
+            for (j in actual.indices) {
+                val cur = dp[j + 1]
+                dp[j + 1] = if (expected[i] == actual[j]) prev + 1 else maxOf(cur, dp[j])
+                prev = cur
+            }
+        }
+        return dp[actual.size] >= expected.size - 1
+    }
 
     fun verifiedFile(file: java.io.File, bytes: Long, digest: String, poll: () -> Unit): Boolean {
         poll()

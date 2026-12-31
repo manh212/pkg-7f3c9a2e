@@ -42,9 +42,24 @@ internal object CleanSpeech {
                 }
                 val count = minOf(piece.raw.size - skip, length - written)
                 val fade = minOf(220, count / 2)
+                var sumSq = 0.0
+                var piecePeak = 0f
                 for (j in 0 until count) {
                     val i = j + skip
                     val value = piece.raw[i] * (1f - mix) + piece.clean[i] * mix
+                    sumSq += value.toDouble() * value.toDouble()
+                    val mag = abs(value)
+                    if (mag > piecePeak) piecePeak = mag
+                }
+                val pieceRms = if (count > 0) sqrt(sumSq / count).toFloat() else 0f
+                val pieceGain = if (pieceRms > 1e-4f && piecePeak > 1e-4f) {
+                    minOf((0.141f / pieceRms).coerceIn(0.25f, 12f), 0.85f / piecePeak)
+                } else {
+                    1f
+                }
+                for (j in 0 until count) {
+                    val i = j + skip
+                    val value = (piece.raw[i] * (1f - mix) + piece.clean[i] * mix) * pieceGain
                     val edge = minOf(j, count - j - 1)
                     result[written + j] = if (edge < fade) value * edge / fade else value
                 }
@@ -56,8 +71,10 @@ internal object CleanSpeech {
             require(written == length)
             val peak = result.maxOf { abs(it) }
             require(peak.isFinite() && peak > 1e-4f)
-            val gain = minOf(12f, 0.85f / peak)
-            for (i in result.indices) result[i] *= gain
+            if (peak > 0.85f) {
+                val gain = 0.85f / peak
+                for (i in result.indices) result[i] *= gain
+            }
             return result
         }
 

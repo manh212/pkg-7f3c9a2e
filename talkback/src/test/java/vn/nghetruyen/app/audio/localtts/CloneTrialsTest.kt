@@ -48,6 +48,9 @@ class CloneTrialsTest {
         assertFalse(CloneTrials.matches("Cảm ơn!", "Cảm ơn cảm ơn"))
         assertFalse(CloneTrials.matches("Cảm ơn!", "Cám ơn"))
         assertFalse(CloneTrials.matches("Cảm ơn!", null))
+        assertTrue(CloneTrials.matches("Hôm qua tôi gặp lại một người bạn cũ.", "Hôm qua tôi gặp lại một người bạn"))
+        assertTrue(CloneTrials.matches("Hôm qua tôi gặp lại một người bạn cũ.", "Hôm qua tôi gặp lại 1 người bạn cũ"))
+        assertFalse(CloneTrials.matches("Hôm qua tôi gặp lại một người bạn cũ.", "Hôm qua tôi đi đâu vậy"))
         assertFalse(CloneTrials.acceptable(ShortArray(48000), "Cảm ơn"))
         val random = java.util.Random(34)
         val part = ShortArray(24000) { if (it < 21120) (random.nextInt(10000) - 5000).toShort() else 0 }

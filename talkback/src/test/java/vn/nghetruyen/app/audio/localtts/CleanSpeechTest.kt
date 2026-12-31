@@ -60,4 +60,19 @@ class CleanSpeechTest {
         bank.add(CleanSpeech.find(0, input, input, null) {})
         assertTrue(CleanSpeech.candidates(bank.best(), 30).isEmpty())
     }
+
+    @Test fun levelsQuietPiecesWithoutClipping() {
+        val loud = FloatArray(rate) { (0.40 * sin(it * 0.04)).toFloat() }
+        val quiet = FloatArray(rate) { (0.04 * sin(it * 0.04)).toFloat() }
+        val parts = listOf(
+            CleanSpeech.Part(0L, loud, loud, 0.9, false),
+            CleanSpeech.Part(3000L, quiet, quiet, 0.9, false),
+        )
+        val audio = CleanSpeech.Sample(parts, 0, 2 * rate + CleanSpeech.SPLICE_GAP, 1f).audio()
+        val firstRms = kotlin.math.sqrt((0 until rate).sumOf { audio[it].toDouble() * audio[it] } / rate)
+        val secondStart = rate + CleanSpeech.SPLICE_GAP
+        val secondRms = kotlin.math.sqrt((secondStart until secondStart + rate).sumOf { audio[it].toDouble() * audio[it] } / rate)
+        assertTrue(kotlin.math.abs(firstRms - secondRms) < 0.03)
+        assertTrue(audio.all { kotlin.math.abs(it) <= 0.851f })
+    }
 }
