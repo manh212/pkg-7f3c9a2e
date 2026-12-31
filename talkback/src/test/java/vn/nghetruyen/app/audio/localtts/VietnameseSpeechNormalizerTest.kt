@@ -226,4 +226,24 @@ class VietnameseSpeechNormalizerTest {
             assertEquals("Idempotency failed for: $sample", once, twice)
         }
     }
+
+    @Test
+    fun normalizesLongTechnicalFileNamesAndFullwidthSeparatorsWithoutHugeCardinals() {
+        val sample = "Tệp\n\nrecord_1798375016102_8c1d459f-a948-4b4d-8b7d-153655ba42ed.wav\n2,0\u00A0MB ｜ 27 tháng 12 19:37"
+        val normalized = normalizeLinesPreservingBoundaries(sample) { line ->
+            VietnameseSpeechNormalizer.normalize(line)
+        }
+        val lines = normalized.split('\n')
+        assertEquals(3, lines.size)
+        assertEquals("Tệp", lines[0])
+        assertEquals(
+            "hai phẩy không megabyte, hai mươi bảy tháng mười hai mười chín giờ ba mươi bảy phút",
+            lines[2],
+        )
+        org.junit.Assert.assertFalse(lines[1].contains("nghìn tỷ"))
+        org.junit.Assert.assertFalse(lines[1].contains("gạch dưới"))
+        org.junit.Assert.assertTrue(lines[1].contains("record"))
+        org.junit.Assert.assertTrue(lines[1].endsWith("chấm wav"))
+        assertEquals(normalized, normalizeLinesPreservingBoundaries(normalized) { VietnameseSpeechNormalizer.normalize(it) })
+    }
 }

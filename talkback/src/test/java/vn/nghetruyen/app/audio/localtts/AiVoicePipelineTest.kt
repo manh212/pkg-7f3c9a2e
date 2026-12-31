@@ -264,6 +264,19 @@ class AiVoicePipelineTest {
             "record_1798375016102_8c1d459f-a948-4b4d-8b7d-153655ba42ed.wav",
             filePieces.joinToString("") { it.text },
         )
+
+        val normalized = normalizeLinesPreservingBoundaries(text) { line ->
+            VietnameseSpeechNormalizer.normalize(line)
+        }
+        val normalizedPieces = TurboLocalTtsBridge.splitSpeechForScreenReader(normalized)
+        assertTrue(normalizedPieces.size >= 4)
+        assertEquals("Tệp", normalizedPieces.first().text)
+        assertEquals(
+            "hai phẩy không megabyte, hai mươi bảy tháng mười hai mười chín giờ ba mươi bảy phút",
+            normalizedPieces.last().text,
+        )
+        assertTrue(normalizedPieces.all { it.text.length <= 128 })
+        assertFalse(normalizedPieces.any { it.text.contains("nghìn tỷ") || it.text.contains("｜") })
     }
 
     @Test

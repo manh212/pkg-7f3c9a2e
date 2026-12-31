@@ -37,6 +37,9 @@ internal object VietnameseSpeechNormalizer {
     private val DATE_PREFIX_WORDS = setOf("ngày", "mùng", "mồng", "hôm", "sáng", "chiều", "tối", "đêm", "lễ", "dịp")
 
     private val TAG_REGEX = Regex("""<en>|</en>|<\|emotion_[123]\|>""", RegexOption.IGNORE_CASE)
+    private val TECHNICAL_TOKEN_REGEX = Regex("""\S+""")
+    private val TECHNICAL_EXT_REGEX = Regex("""^(.+)\.([A-Za-z][A-Za-z0-9]{1,4})$""")
+    private val TECHNICAL_SPLIT_REGEX = Regex("""[_\-/\\]+""")
 
     private val PHONE_INTL_REGEX = Regex("""(?<![\p{L}\d])\+84(?:[ .-]?\d){9,10}(?![\p{L}\d])""")
     private val PHONE_LOCAL_REGEX = Regex("""(?<![\p{L}\d])0[1-9]\d?(?:[ .-]?\d{2,4}){2,4}(?![\p{L}\d])""")
@@ -101,6 +104,7 @@ internal object VietnameseSpeechNormalizer {
 
     private fun normalizeSegment(input: String): String {
         var text = input
+        text = replaceTechnicalTokens(text)
         text = replacePhones(text)
         text = replaceDates(text)
         text = replaceTimes(text)
@@ -116,6 +120,93 @@ internal object VietnameseSpeechNormalizer {
         text = replaceSymbols(text)
         text = replaceStandaloneLetters(text)
         return cleanupSpaces(text)
+    }
+
+    private fun replaceTechnicalTokens(input: String): String =
+        TECHNICAL_TOKEN_REGEX.replace(input) { m ->
+            val raw = m.value
+            var start = 0
+            var end = raw.length
+            while (start < end && raw[start] in "([{\"'“«") start++
+            while (end > start && raw[end - 1] in ")]}\"'”».,;:!?…") end--
+            val core = raw.substring(start, end)
+            if (!isTechnicalIdentifier(core)) {
+                raw
+            } else {
+                raw.substring(0, start) + formatTechnicalIdentifier(core) + raw.substring(end)
+            }
+        }
+
+    private fun isTechnicalIdentifier(token: String): Boolean {
+        if (token.length < 16) return false
+        var hasLetter = false
+        var hasDigit = false
+        var sepCount = 0
+        var hasUnderscore = false
+        for (ch in token) {
+            when {
+                ch.isDigit() -> hasDigit = true
+                ch.isLetter() -> hasLetter = true
+                ch == '_' -> {
+                    hasUnderscore = true
+                    sepCount++
+                }
+                ch == '-' || ch == '/' || ch == '\\' -> sepCount++
+            }
+        }
+        if (!hasLetter || !hasDigit) return false
+        if (sepCount >= 2) return true
+        return hasUnderscore && TECHNICAL_EXT_REGEX.matches(token)
+    }
+
+    private fun formatTechnicalIdentifier(token: String): String {
+        val extMatch = TECHNICAL_EXT_REGEX.matchEntire(token)
+        val stem = extMatch?.groupValues?.get(1) ?: token
+        val ext = extMatch?.groupValues?.get(2)
+        val parts = TECHNICAL_SPLIT_REGEX.split(stem).filter { it.isNotEmpty() }
+        val spoken = ArrayList<String>(parts.size + 1)
+        for (part in parts) {
+            val formatted = formatTechnicalPart(part)
+            if (formatted.isNotEmpty()) spoken.add(formatted)
+        }
+        if (!ext.isNullOrEmpty()) {
+            spoken.add("chấm ${formatTechnicalPart(ext)}")
+        }
+        return spoken.joinToString(", ")
+    }
+
+    private fun formatTechnicalPart(part: String): String {
+        val runs = ALPHANUM_RUN_REGEX.findAll(part).map { it.value }.toList()
+        if (runs.isEmpty()) return part
+        return runs.joinToString(" ") { run ->
+            if (run[0].isDigit()) {
+                formatTechnicalDigits(run)
+            } else if (run.length == 1) {
+                spellSingleLetter(run[0])
+            } else if (run.all { it.isUpperCase() } && !VOWEL_CHECK_REGEX.containsMatchIn(run)) {
+                run.map { spellSingleLetter(it) }.joinToString(" ")
+            } else {
+                run
+            }
+        }
+    }
+
+    private fun formatTechnicalDigits(digits: String): String {
+        if (digits.length <= 4) return readDigits(digits)
+        val groups = ArrayList<String>((digits.length + 2) / 3)
+        var i = 0
+        while (i < digits.length) {
+            val remaining = digits.length - i
+            val step = when {
+                remaining == 4 -> 4
+                remaining == 5 -> 2
+                remaining > 4 && i == 0 && remaining % 3 == 1 -> 4
+                else -> minOf(3, remaining)
+            }
+            groups.add(readDigits(digits.substring(i, i + step)))
+            i += step
+        }
+        return groups.joinToString(", ")
     }
 
     private fun replacePhones(input: String): String {
@@ -385,6 +476,7 @@ internal object VietnameseSpeechNormalizer {
                 '=' -> sb.append(" bằng ")
                 '~' -> sb.append(" ngã ")
                 '_' -> sb.append(" gạch dưới ")
+                '｜', '|' -> sb.append(", ")
                 '°' -> sb.append(" độ ")
                 '€' -> sb.append(" ơ rô ")
                 '£' -> sb.append(" bảng Anh ")

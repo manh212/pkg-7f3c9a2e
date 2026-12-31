@@ -320,10 +320,14 @@ internal class VieNeuTurboRuntime(
         return out
     }
 
-    override fun prepareText(text: String): String = TurboCueFrontend.transform(text) {
-        val vi = VietnameseSpeechNormalizer.normalize(it)
-        SeaPhonemizer.normalize(phonemizer, vi.toByteArray())?.toString(Charsets.UTF_8) ?: vi
-    }
+    override fun prepareText(text: String): String =
+        normalizeLinesPreservingBoundaries(text) { line ->
+            TurboCueFrontend.transform(line) {
+                val vi = VietnameseSpeechNormalizer.normalize(it)
+                val normalized = SeaPhonemizer.normalize(phonemizer, vi.toByteArray())?.toString(Charsets.UTF_8)?.trim()
+                if (!normalized.isNullOrEmpty()) normalized else vi
+            }
+        }
 
     private fun speakerAnchor(speaker: FloatArray): FloatArray {
         val vector = FloatArray(hidden) { row ->
@@ -1111,6 +1115,25 @@ internal class FrameWindow(
         previous = null
         prefixChunks.clear()
     }
+}
+
+internal fun normalizeLinesPreservingBoundaries(text: String, transform: (String) -> String): String {
+    if (!text.contains('\n') && !text.contains('\r')) {
+        return transform(text)
+    }
+    val lines = text.split(Regex("\\r?\\n"))
+    val out = ArrayList<String>(lines.size)
+    for (rawLine in lines) {
+        val trimmed = rawLine.trim()
+        if (trimmed.isEmpty()) continue
+        val normalized = transform(trimmed).trim()
+        if (normalized.isNotEmpty()) {
+            out.add(normalized)
+        } else {
+            out.add(trimmed)
+        }
+    }
+    return out.joinToString("\n")
 }
 
 internal object CodecWindowPlanner {
