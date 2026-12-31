@@ -12,6 +12,9 @@ import com.google.android.libraries.accessibility.utils.log.LogUtils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import vn.nghetruyen.app.audio.localtts.FrameWindow
+import vn.nghetruyen.app.audio.localtts.VoiceTuning
+import vn.nghetruyen.app.audio.localtts.DefaultVoicePack
+import vn.nghetruyen.app.audio.localtts.ClonedVoiceStore
 import vn.nghetruyen.app.audio.localtts.LocalTtsModel
 import vn.nghetruyen.app.audio.localtts.LocalTtsRuntimeBackend
 import vn.nghetruyen.app.audio.localtts.LocalTtsRuntimeProfile
@@ -238,6 +241,15 @@ class AiTtsSynthesizer(private val context: Context) {
       }
     }
 
+  internal fun clarity(voiceId: String): VieNeuClarity {
+    val tuning = if (ClonedVoiceStore.isCustom(voiceId)) {
+      ClonedVoiceStore.profile(context, voiceId)?.let { VoiceTuning.parse(it) }
+    } else {
+      DefaultVoicePack.tuning(context, voiceId)
+    }
+    return VieNeuClarity(tuning?.brightness ?: 1.6)
+  }
+
   internal fun synthesizeClip(
     chunk: String,
     voiceId: String,
@@ -246,6 +258,7 @@ class AiTtsSynthesizer(private val context: Context) {
     session: ReaderAudioCache.Session? = null,
     stream: FrameWindow? = null,
     streamedPcm: List<ShortArray>? = null,
+    streamClarity: VieNeuClarity? = null,
     isActive: () -> Boolean,
   ): ReaderAudioCache.Clip? {
     if (!isActive()) return null
@@ -284,11 +297,11 @@ class AiTtsSynthesizer(private val context: Context) {
         stream?.finish(samples)
         val silence = TurboAudioQuality.edgeSilence(samples, SAMPLE_RATE)
         val sent = stream?.sent ?: 0
-        val pcm = if (sent > 0 && sent <= samples.size &&
+        val pcm = if (sent > 0 && sent <= samples.size && streamClarity != null &&
           streamedPcm != null && streamedPcm.sumOf { it.size } == sent
         ) {
           val tail = if (sent < samples.size) {
-            VieNeuClarity.toPcm16(samples.copyOfRange(sent, samples.size))
+            streamClarity.toPcm16(samples.copyOfRange(sent, samples.size))
           } else {
             ShortArray(0)
           }
@@ -301,7 +314,7 @@ class AiTtsSynthesizer(private val context: Context) {
             if (tail.isNotEmpty()) tail.copyInto(out, pos)
           }
         } else {
-          VieNeuClarity.toPcm16(samples)
+          clarity(voiceId).toPcm16(samples)
         }
         val clip = ReaderAudioCache.Clip(
           pcm,

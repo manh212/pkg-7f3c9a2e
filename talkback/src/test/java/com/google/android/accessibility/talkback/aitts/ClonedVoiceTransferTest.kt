@@ -172,8 +172,9 @@ class ClonedVoiceTransferTest {
     val tune = requireNotNull(profile.tuning)
     assertEquals(1.2, tune.brightness, 0.001)
     assertEquals(8, tune.sampling("Bạn có muốn đi không?").topK)
-    assertEquals(32, tune.sampling("Cảm ơn.").topK)
-    assertFalse(tune.sampling("Vâng.").useReference)
+    assertEquals(32, requireNotNull(tune.short).topK)
+    assertEquals(8, tune.sampling("Cảm ơn.").topK)
+    assertTrue(tune.sampling("Vâng.").useReference)
     assertTrue(tune.sampling("Hẹn gặp lại.").useReference)
     val serverProfile = TurboVoiceConditioning.resolve(official, false)
     assertEquals(serverProfile.identity, profile.identity)
@@ -194,15 +195,15 @@ class ClonedVoiceTransferTest {
   }
 
   @Test
-  fun neutralPcmPreservesSampleCountAndStreamingBoundaries() {
+  fun processedPcmPreservesSampleCountAndStreamingBoundaries() {
     val signal = FloatArray(2401) { if (it % 12 < 6) 0.22f else -0.21f }
-    val reference = VieNeuClarity.toPcm16(signal)
-    val streaming = VieNeuClarity
+    val reference = VieNeuClarity(1.2).toPcm16(signal)
+    val streaming = VieNeuClarity(1.2)
     val split = streaming.toPcm16(signal.copyOfRange(0, 317)) +
       streaming.toPcm16(signal.copyOfRange(317, signal.size))
     assertEquals(signal.size, split.size)
     assertTrue(reference.contentEquals(split))
-    assertEquals(4096, VieNeuClarity.toPcm16(floatArrayOf(0.125f)).single().toInt())
+    assertTrue(reference.contentEquals(VieNeuClarity(1.2).toPcm16(signal)))
   }
 
   @Test

@@ -222,7 +222,7 @@ object AiTtsEngine : InternalAiTts.Provider {
             vn.nghetruyen.app.audio.localtts.ClonedVoiceStore.cacheKey(app, key.voice) else
             key.revision + "/" + vn.nghetruyen.app.audio.localtts.DefaultVoicePack.cacheRevision()) +
             "/" + vn.nghetruyen.app.audio.localtts.VietnameseSpeechNormalizer.CACHE_REVISION +
-            "/neutral-pcm-v1"),
+            "/uniform-clarity-v1"),
       ).also { session.archive = it }
     }
     if (cache.ready(session, text) == null) {
@@ -935,10 +935,11 @@ object AiTtsEngine : InternalAiTts.Provider {
           val streamChunk = cached == null && buffered.isEmpty() &&
             buffering.shouldStreamChunk(i, modelKey, clampedRate, piece.text)
           val streamedRawPcm = if (streamChunk) ArrayList<ShortArray>() else null
-          val window = if (streamChunk && streamedRawPcm != null) {
+          val streamClarity = if (streamChunk) synth.clarity(voiceId) else null
+          val window = if (streamClarity != null && streamedRawPcm != null) {
             FrameWindow(clampedRate) { samples ->
               if (active()) {
-                val rawPcm = VieNeuClarity.toPcm16(samples)
+                val rawPcm = streamClarity.toPcm16(samples)
                 streamedRawPcm.add(rawPcm)
                 val groupInput = if (!streamedPauseApplied && targetGapMs > 0) {
                   streamedPauseApplied = true
@@ -966,6 +967,7 @@ object AiTtsEngine : InternalAiTts.Provider {
               session = session,
               stream = window,
               streamedPcm = streamedRawPcm,
+              streamClarity = streamClarity,
               isActive = ::active,
             )
           } catch (chunkError: Exception) {

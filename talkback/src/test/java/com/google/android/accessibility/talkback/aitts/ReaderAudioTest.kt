@@ -545,10 +545,14 @@ class ReaderAudioTest {
   }
 
   @Test
-  fun pcmConversionPreservesEverySampleBelowTheLimiter() {
-    val signal = FloatArray(60001) { (it - 30000) / 32768f }
-    val expected = ShortArray(signal.size) { (it - 30000).toShort() }
-    assertTrue(expected.contentEquals(VieNeuClarity.toPcm16(signal)))
+  fun clarityKeepsSilenceAndUsesVoiceBrightnessWithoutBypassingWarmth() {
+    assertTrue(VieNeuClarity().toPcm16(FloatArray(4096)).all { it.toInt() == 0 })
+    val tone = FloatArray(4800) { (0.2 * sin(2 * PI * 3300 * it / 48000)).toFloat() }
+    fun energy(db: Double) = VieNeuClarity(db).toPcm16(tone).drop(2400).sumOf {
+      it.toDouble() * it.toDouble()
+    }
+    assertTrue(energy(1.6) > energy(0.4))
+    assertTrue(energy(0.4) > energy(0.0))
   }
 
   @Test
@@ -561,8 +565,8 @@ class ReaderAudioTest {
           0.25 * kotlin.math.sin(2.0 * Math.PI * 3800.0 * t) +
           0.15 * kotlin.math.sin(2.0 * Math.PI * 7500.0 * t)).toFloat()
     }
-    val full = VieNeuClarity.toPcm16(signal)
-    val streamed = VieNeuClarity
+    val full = VieNeuClarity().toPcm16(signal)
+    val streamed = VieNeuClarity()
     val part1 = streamed.toPcm16(signal.copyOfRange(0, 1920))
     val part2 = streamed.toPcm16(signal.copyOfRange(1920, total))
     assertEquals(full.size, part1.size + part2.size)
@@ -572,12 +576,12 @@ class ReaderAudioTest {
     val hot = FloatArray(1024) { i ->
       kotlin.math.sin(2.0 * Math.PI * 3800.0 * i / sampleRate).toFloat()
     }
-    val limited = VieNeuClarity.toPcm16(hot)
+    val limited = VieNeuClarity().toPcm16(hot)
     assertTrue(limited.all { kotlin.math.abs(it.toInt()) < 32400 })
 
     fun rmsOfTone(freq: Double, amp: Double): Double {
       val tone = FloatArray(4800) { i -> (amp * kotlin.math.sin(2.0 * Math.PI * freq * i / sampleRate)).toFloat() }
-      val out = VieNeuClarity.toPcm16(tone)
+      val out = VieNeuClarity().toPcm16(tone)
       var sum = 0.0
       for (i in 2400 until out.size) {
         val v = out[i].toDouble() / 32768.0
@@ -586,9 +590,9 @@ class ReaderAudioTest {
       return kotlin.math.sqrt(sum / (out.size - 2400))
     }
     val refRms = 0.2 / kotlin.math.sqrt(2.0)
-    for (frequency in listOf(100.0, 220.0, 3200.0, 6700.0, 14000.0)) {
-      assertEquals(refRms, rmsOfTone(frequency, 0.2), 0.00002)
-    }
+    assertTrue(rmsOfTone(155.0, 0.2) > refRms)
+    assertTrue(rmsOfTone(3300.0, 0.2) > refRms)
+    assertTrue(rmsOfTone(1000.0, 0.8) < 3.5 * rmsOfTone(1000.0, 0.2))
   }
 
   @Test

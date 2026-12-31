@@ -19,7 +19,10 @@ class VoiceBrightnessTest {
         val tuning = CloneTrials.tuning(normal).put("brightness_db", 1.6).put("short_text", CloneTrials.tuning(short).put("max_words", 2))
         val profile = requireNotNull(VoiceTuning.parse(JSONObject().put("tuning", tuning)))
         assertEquals(normal, profile.sampling("Chiều nay mẹ về lúc mấy giờ?"))
-        assertEquals(short, profile.sampling("Cảm ơn."))
+        assertEquals(short, profile.short)
+        for (text in listOf("Xuân", "Xuân Hoa", "Xuân Hoa Trần")) {
+            assertEquals(normal, profile.sampling(text))
+        }
         assertEquals(1.6, profile.brightness, 0.00001)
         for (option in CloneTrials.schedule(3)) {
             val stored = CloneTrials.tuning(option.sampling)

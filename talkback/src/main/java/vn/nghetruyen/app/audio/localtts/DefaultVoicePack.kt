@@ -24,7 +24,9 @@ internal object DefaultVoicePack {
     private val presetId = Regex("preset_[a-f0-9]{32}")
     private val updateLock = Any()
     private data class Pack(val path: File, val version: Long, val digest: String,
-        val entries: List<LocalModelVoice>, val profiles: Map<String, String>)
+        val entries: List<LocalModelVoice>, val profiles: Map<String, String>) {
+        val settings = mutableMapOf<String, VoiceTuning?>()
+    }
     @Volatile private var loaded: Pack? = null
 
     private fun target(context: Context) = File(context.noBackupFilesDir, "voice-packs/defaults.v1")
@@ -56,6 +58,18 @@ internal object DefaultVoicePack {
 
     fun available(context: Context, directory: File): Boolean =
         loaded?.path == target(context) || target(context).isFile || File(directory, "voices.json").isFile
+
+    fun tuning(context: Context, id: String): VoiceTuning? {
+        val pack = current(context) ?: return null
+        return synchronized(pack) {
+            if (id !in pack.settings && id in pack.profiles) {
+                val bytes = Base64.getDecoder().decode(pack.profiles.getValue(id))
+                val data = VoiceVault.decrypt("$SCOPE/${pack.version}/$id", bytes)
+                pack.settings[id] = VoiceTuning.parse(JSONObject(data.toString(Charsets.UTF_8)))
+            }
+            pack.settings[id]
+        }
+    }
 
     fun cacheRevision(): String = loaded?.digest ?: LEGACY_HASH
 

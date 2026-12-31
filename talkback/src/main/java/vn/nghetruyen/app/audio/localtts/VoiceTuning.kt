@@ -16,13 +16,11 @@ internal data class VoiceTuning(
     val short: VoiceSampling?,
     val brightness: Double,
 ) {
-    private fun count(text: String) = words.findAll(text).take(3).count()
-
-    fun sampling(text: String): VoiceSampling =
-        if (short != null && count(text) in 1..2) short else normal
+    // Validate legacy short_text on import, but keep a single sampling profile at playback.
+    @Suppress("UNUSED_PARAMETER")
+    fun sampling(text: String): VoiceSampling = normal
 
     companion object {
-        private val words = Regex("[\\p{L}\\p{M}\\p{N}]+")
         private fun number(value: JSONObject, key: String, range: ClosedFloatingPointRange<Double>): Double {
             val field = value.get(key) as? Number ?: error("Cấu hình giọng không hợp lệ.")
             return field.toDouble().also { require(it in range) }
@@ -45,7 +43,7 @@ internal data class VoiceTuning(
                 require(it.get("max_words") == 2 && !it.has("short_text"))
                 read(it)
             } else null
-            val gain = if (value.has("brightness_db")) number(value, "brightness_db", 0.0..1.6) else 0.0
+            val gain = if (value.has("brightness_db")) number(value, "brightness_db", 0.0..1.6) else 1.6
             if (value.has("length_eq_db")) {
                 val legacy = value.getJSONArray("length_eq_db")
                 require(legacy.length() == 3)
