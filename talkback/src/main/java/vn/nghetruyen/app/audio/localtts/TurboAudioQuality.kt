@@ -24,7 +24,8 @@ internal object TurboAudioQuality {
         if (word.any(Char::isLetter)) count.coerceAtLeast(1) else 0
     }
 
-    fun isClone(voice: String) = voice.startsWith("preset_") || voice.startsWith("custom_")
+    fun isClone(voice: String) = voice.startsWith("preset_") || voice.startsWith("custom_") ||
+        voice == "Ngọc Huyền" || voice == "Đức Trí"
 
     fun completePrompt(voice: String, phones: String, text: String = "", vowels: Map<Char, Int> = emptyMap()): String {
         val trimmed = phones.trim()
@@ -44,7 +45,7 @@ internal object TurboAudioQuality {
             }
         }
         if (trimmed.last() in ".,;:!?…") return phones
-        return if (syllables(trimmed) in 1..2) "$trimmed." else phones
+        return if (syllables(trimmed) in 1..3) "$trimmed." else phones
     }
 
     fun guardShort(voice: String, phones: String): Boolean =

@@ -17,6 +17,12 @@ class VoiceToneTest {
         val b = requireNotNull(VoiceBalance.measure(listOf(speech(230, 0.065))) {})
         assertTrue(a.tone.warmthHz < b.tone.warmthHz)
         assertTrue(a.tone.reductionDb < b.tone.reductionDb)
+        for (balance in listOf(a, b)) {
+            assertTrue(balance.tone.reductionDb in 0.2..0.75)
+            assertTrue(balance.tone.ratio in 2.1..2.6)
+            assertTrue(balance.tone.makeupDb in 1.5..3.0)
+            assertEquals(balance.tone, VoiceTone.read(balance.tone.json()))
+        }
         assertNull(VoiceBalance.measure(listOf(FloatArray(96000))) {})
         assertNull(VoiceBalance.measure(listOf(floatArrayOf(0.1f))) {})
         assertTrue(runCatching { VoiceBalance.measure(listOf(speech(200, 0.02))) { throw InterruptedException() } }.isFailure)
@@ -35,6 +41,43 @@ class VoiceToneTest {
             invalid.getJSONObject("tuning").getJSONObject("tone").put(key, value)
             assertTrue(runCatching { VoiceTuning.parse(invalid) }.isFailure)
         }
+    }
+
+    @Test fun packagedVoicesCompleteThreeSyllablesAndUseShortChecks() {
+        for (id in listOf("Ngọc Huyền", "Đức Trí", "preset_test", "custom_test")) {
+            assertTrue(TurboAudioQuality.guardShort(id, "i."))
+            assertTrue(TurboAudioQuality.guardShort(id, "ma ma ma"))
+            assertEquals("ma ma ma.", TurboAudioQuality.completePrompt(id, "ma ma ma"))
+            assertEquals("ma ma ma!", TurboAudioQuality.completePrompt(id, "ma ma ma!"))
+            assertEquals("ma ma ma ma", TurboAudioQuality.completePrompt(id, "ma ma ma ma"))
+            assertFalse(TurboAudioQuality.guardShort(id, "<|emotion_2|> ma"))
+            assertFalse(TurboAudioQuality.guardShort(id, "ma ma ma ma"))
+        }
+    }
+
+    @Test fun verifiedPronunciationsAreBoundedAndLocalToOnePrompt() {
+        val variants = JSONObject().put("i.", 3).put("ma ma ma.", 1)
+        val tuning = CloneTrials.tuning(VoiceSampling())
+        val raw = JSONObject().put("tuning", tuning)
+        assertEquals(0L, requireNotNull(VoiceTuning.parse(raw)).variantMask("i."))
+        tuning.put("short_variants", variants)
+        val parsed = requireNotNull(VoiceTuning.parse(JSONObject(raw.toString())))
+        assertEquals(3L shl 32, parsed.variantMask("i."))
+        assertEquals(1L shl 32, parsed.variantMask("ma ma ma."))
+        assertEquals(0L, parsed.variantMask("ma."))
+        for (bad in listOf(JSONObject().put("i.", 16), JSONObject().put("i.", "1"),
+            JSONObject().put("ma ma ma ma.", 1), JSONObject().put("<|emotion_1|> i", 2))) {
+            tuning.put("short_variants", bad)
+            assertTrue(runCatching { VoiceTuning.parse(raw) }.isFailure)
+        }
+    }
+
+    @Test fun finalistOrderRewardsConsistencyAndShortChecks() {
+        val option = CloneTrials.Option(0, VoiceSampling())
+        val same = CloneTrials.Result(option, listOf(0.85, 0.85), shortChecks = 4)
+        val lower = same.copy(scores = listOf(0.84, 0.84), shortChecks = 5)
+        val weak = same.copy(scores = listOf(0.50, 0.50), shortChecks = 5)
+        assertEquals(listOf(lower, same, weak), listOf(same, weak, lower).sortedWith(CloneTrials.playbackOrder))
     }
 
     @Test fun shortPromptsKeepDefaultVoicesAndDetectExtraBursts() {

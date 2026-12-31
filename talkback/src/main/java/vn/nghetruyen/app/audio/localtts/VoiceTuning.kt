@@ -17,10 +17,13 @@ internal data class VoiceTuning(
     val brightness: Double,
     val tone: VoiceTone = VoiceTone(),
     val vowels: Map<Char, Int> = emptyMap(),
+    val shortVariants: Map<String, Int> = emptyMap(),
 ) {
     // Validate legacy short_text on import, but keep a single sampling profile at playback.
     @Suppress("UNUSED_PARAMETER")
     fun sampling(text: String): VoiceSampling = normal
+
+    fun variantMask(phones: String): Long = (shortVariants[phones.trim()] ?: 0).toLong() shl 32
 
     companion object {
         private fun number(value: JSONObject, key: String, range: ClosedFloatingPointRange<Double>): Double {
@@ -61,7 +64,19 @@ internal data class VoiceTuning(
                     vowels[key[0]] = mode
                 }
             }
-            return VoiceTuning(read(value), short, gain, tone, vowels)
+            val selected = mutableMapOf<String, Int>()
+            if (value.has("short_variants")) {
+                val variants = value.getJSONObject("short_variants")
+                require(variants.length() <= 64)
+                for (key in variants.keys()) {
+                    val index = variants.get(key)
+                    require(key.length in 1..96 && key == key.trim() && key.none { it.isISOControl() })
+                    require(!key.contains("<|") && TurboAudioQuality.syllables(key) in 1..3)
+                    require(index is Int && index in 1..15)
+                    selected[key] = index
+                }
+            }
+            return VoiceTuning(read(value), short, gain, tone, vowels, selected)
         }
     }
 }

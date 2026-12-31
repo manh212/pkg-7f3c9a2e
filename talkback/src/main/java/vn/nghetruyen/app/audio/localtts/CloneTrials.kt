@@ -13,10 +13,15 @@ internal object CloneTrials {
     val validation = listOf("Chúng ta về thôi.", "Buổi sáng nắng nhẹ trải dài trên con đường nhỏ ven sông.", "Cảm ơn.")
     data class Option(val source: Int, val sampling: VoiceSampling)
     data class Result(val option: Option, val scores: List<Double>, val attempts: Int = 0,
-                      val brightnessMatch: Double? = null, val balance: VoiceBalance? = null) {
+                      val brightnessMatch: Double? = null, val balance: VoiceBalance? = null,
+                      val shortChecks: Int = 0) {
         val mean = scores.average()
         val rank = mean - 0.25 * sqrt(scores.map { (it - mean) * (it - mean) }.average())
     }
+
+    val playbackOrder = compareByDescending<Result> {
+        it.rank + 0.04 * (it.brightnessMatch ?: 0.0) + 0.022 * it.shortChecks
+    }.thenByDescending { it.mean }
 
     fun schedule(sources: Int): List<Option> {
         require(sources in 1..LIMIT / 3)

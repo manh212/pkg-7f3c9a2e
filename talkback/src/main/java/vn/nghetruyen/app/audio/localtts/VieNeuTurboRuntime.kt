@@ -637,6 +637,7 @@ internal class VieNeuTurboRuntime(
         val profile = resolveProfile(voice)
         val phones = TurboAudioQuality.completePrompt(voice, spokenPhones, text, profile.tuning?.vowels.orEmpty())
         val guarded = TurboAudioQuality.guardShort(voice, phones)
+        val variantMask = if (guarded) profile.tuning?.variantMask(phones) ?: 0L else 0L
         if (guarded) stream = null
         val phoneIds = measure("tokenize") {
             tokenizer!!.encode(phones)
@@ -661,7 +662,7 @@ internal class VieNeuTurboRuntime(
         }
         val limit = TurboAudioQuality.frameLimit(phones)
         suspend fun generate(attempt: Int): GeneratedAudio {
-            val samplingRandom = Random(TurboVoiceStability.seed(profile.identity, phoneIds, attempt))
+            val samplingRandom = Random(TurboVoiceStability.seed(profile.identity, phoneIds, attempt) xor variantMask)
             var state: OrtSession.Result? = null
             try {
                 checkCurrent()
