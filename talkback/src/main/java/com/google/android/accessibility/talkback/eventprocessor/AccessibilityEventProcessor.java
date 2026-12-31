@@ -47,6 +47,7 @@ import com.google.android.accessibility.talkback.monitor.RingerModeAndScreenMoni
 import com.google.android.accessibility.utils.AccessibilityEventListener;
 import com.google.android.accessibility.utils.AccessibilityEventUtils;
 import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils;
+import com.google.android.accessibility.utils.AppEnhancementPlugins;
 import com.google.android.accessibility.utils.AccessibilityServiceCompatUtils;
 import com.google.android.accessibility.utils.FormFactorUtils;
 import com.google.android.accessibility.utils.LatencyExperiments;
@@ -451,6 +452,12 @@ public class AccessibilityEventProcessor implements DisplayStateChangedListener 
       return true;
     }
 
+    if (AppEnhancementPlugins.isEnabled(AppEnhancementPlugins.MESSENGER)
+        && isBlockedMessengerNewMessageEvent(event)) {
+      LogUtils.v(TAG, "Drop blocked Messenger 'new message from' event");
+      return true;
+    }
+
     // If touch exploration is enabled, drop automatically generated events
     // that are sent immediately after a window state change... unless we
     // decide to keep the event.
@@ -783,6 +790,74 @@ public class AccessibilityEventProcessor implements DisplayStateChangedListener 
     }
     CharSequence className = event.getClassName();
     return className != null && className.toString().startsWith(LYNX_CLASS_PREFIX);
+  }
+
+  private boolean isBlockedMessengerNewMessageEvent(final AccessibilityEvent event) {
+    CharSequence packageName = event.getPackageName();
+    if (packageName == null || !MESSENGER_PACKAGE.contentEquals(packageName)) {
+      return false;
+    }
+    int eventType = event.getEventType();
+    if (!isMessengerAutoSpeechEventType(eventType)) {
+      return false;
+    }
+    if (isBlockedMessengerNewMessagePhrase(
+        packageName, eventType, event.getContentDescription(), event.getText())) {
+      return true;
+    }
+    if (eventType == AccessibilityEvent.TYPE_ANNOUNCEMENT
+        || eventType == AccessibilityEvent.TYPE_VIEW_SELECTED) {
+      AccessibilityNodeInfo source = event.getSource();
+      if (source != null) {
+        CharSequence sourceText = source.getText();
+        List<CharSequence> sourceTexts =
+            sourceText == null ? null : java.util.Collections.singletonList(sourceText);
+        return isBlockedMessengerNewMessagePhrase(
+            packageName, eventType, source.getContentDescription(), sourceTexts);
+      }
+    }
+    return false;
+  }
+
+  private static boolean isMessengerAutoSpeechEventType(int eventType) {
+    return eventType == AccessibilityEvent.TYPE_ANNOUNCEMENT
+        || eventType == AccessibilityEvent.TYPE_VIEW_SELECTED
+        || eventType == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED
+        || eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+        || eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED;
+  }
+
+  @VisibleForTesting
+  static boolean isBlockedMessengerNewMessagePhrase(
+      @Nullable CharSequence packageName,
+      int eventType,
+      @Nullable CharSequence contentDescription,
+      @Nullable List<? extends CharSequence> texts) {
+    if (packageName == null || !MESSENGER_PACKAGE.contentEquals(packageName)) {
+      return false;
+    }
+    if (!isMessengerAutoSpeechEventType(eventType)) {
+      return false;
+    }
+    if (containsBlockedMessengerPhrase(contentDescription)) {
+      return true;
+    }
+    if (texts != null) {
+      for (CharSequence text : texts) {
+        if (containsBlockedMessengerPhrase(text)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  private static boolean containsBlockedMessengerPhrase(@Nullable CharSequence raw) {
+    if (raw == null) {
+      return false;
+    }
+    String normalized = raw.toString().trim().toLowerCase(java.util.Locale.ROOT).replaceAll("\s+", " ");
+    return normalized.contains("tin nhắn mới từ") || normalized.contains("new message from");
   }
 
   private boolean isUnsolicitedMessengerSelectedEvent(final AccessibilityEvent event) {

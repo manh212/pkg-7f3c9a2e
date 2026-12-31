@@ -20,6 +20,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import com.google.android.accessibility.talkback.eventprocessor.AccessibilityEventProcessor.RecentSelectedTracker;
+import android.view.accessibility.AccessibilityEvent;
 import com.google.android.accessibility.utils.Role;
 import java.util.Arrays;
 import java.util.Collections;
@@ -104,5 +105,55 @@ public final class AccessibilityEventProcessorSelectedEventTest {
     assertFalse(
         AccessibilityEventProcessor.isUnsolicitedMessengerSelectedEvent(
             "com.whatsapp", Role.ROLE_NONE, "android.view.ViewGroup", false, -1, -1));
+  }
+
+  @Test
+  public void blockedMessengerNewMessagePhrase_blocksVietnameseAndEnglishAutoEvents() {
+    assertTrue(
+        AccessibilityEventProcessor.isBlockedMessengerNewMessagePhrase(
+            "com.facebook.orca",
+            AccessibilityEvent.TYPE_ANNOUNCEMENT,
+            null,
+            Collections.singletonList("Tin nhắn mới từ Hoàng Thế Vũ")));
+    assertTrue(
+        AccessibilityEventProcessor.isBlockedMessengerNewMessagePhrase(
+            "com.facebook.orca",
+            AccessibilityEvent.TYPE_VIEW_SELECTED,
+            "Có  tin nhắn mới từ   một người khác",
+            Collections.emptyList()));
+    assertTrue(
+        AccessibilityEventProcessor.isBlockedMessengerNewMessagePhrase(
+            "com.facebook.orca",
+            AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED,
+            null,
+            Collections.singletonList("New message from Alice")));
+    assertTrue(
+        AccessibilityEventProcessor.isBlockedMessengerNewMessagePhrase(
+            "com.facebook.orca",
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
+            "Tin nhắn mới từ người lạ",
+            null));
+  }
+
+  @Test
+  public void blockedMessengerNewMessagePhrase_keepsFocusEventsAndOtherApps() {
+    assertFalse(
+        AccessibilityEventProcessor.isBlockedMessengerNewMessagePhrase(
+            "com.facebook.orca",
+            AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED,
+            "Tin nhắn mới từ Hoàng Thế Vũ",
+            Collections.emptyList()));
+    assertFalse(
+        AccessibilityEventProcessor.isBlockedMessengerNewMessagePhrase(
+            "com.zing.zalo",
+            AccessibilityEvent.TYPE_ANNOUNCEMENT,
+            "Tin nhắn mới từ Hoàng Thế Vũ",
+            Collections.emptyList()));
+    assertFalse(
+        AccessibilityEventProcessor.isBlockedMessengerNewMessagePhrase(
+            "com.facebook.orca",
+            AccessibilityEvent.TYPE_VIEW_SELECTED,
+            "Đoạn chat",
+            Collections.emptyList()));
   }
 }
