@@ -68,7 +68,7 @@ internal object OfflineModels {
       FeaturePlugins.isInstalled(context, packageId)) {
       request(context, required, forceCheck = true)
     }
-    return File(target.parentFile, target.name + ".unavailable")
+    return if (target.exists()) File(target.parentFile, target.name + ".unavailable") else target
   }
 
   private fun packageFor(context: Context, model: Model, group: Group?): String = when {

@@ -803,15 +803,15 @@ class LiveRecognitionActivity : ComponentActivity() {
       return
     }
     if (!requireCameraPermission(RecognitionMode.GUIDED_PHOTO)) return
-    if (allowOpenCvPrompt &&
-      !com.google.android.accessibility.talkback.licensing.ServerAssetVault.isOpenCvLoaded()) {
-      prepareOpenCvFor(RecognitionMode.GUIDED_PHOTO) { openPhotoDialog(false) }
-      return
-    }
     if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P &&
       checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
       pendingPhotoStorage = true
       photoStoragePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+      return
+    }
+    if (allowOpenCvPrompt &&
+      !com.google.android.accessibility.talkback.licensing.ServerAssetVault.isOpenCvLoaded()) {
+      prepareOpenCvFor(RecognitionMode.GUIDED_PHOTO) { openPhotoDialog(false) }
       return
     }
     prepareForDialog()

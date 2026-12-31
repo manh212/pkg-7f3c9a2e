@@ -278,7 +278,7 @@ class RemoteControlFileTransferTest {
       )
     )
     RemoteFileTransfer.progressMinBytesForTest = 100 * 1024L
-    val milestones = mutableListOf<Pair<String, Int>>()
+    val milestones = java.util.concurrent.CopyOnWriteArrayList<Pair<String, Int>>()
     RemoteFileTransfer.progressMilestonesListenerForTest = { dir, pct ->
       milestones += dir to pct
     }

@@ -45,7 +45,7 @@ class OfflineRecognitionModelsTest {
 
   @Test fun partialAndWrongSizedModelsNeverCountAsReady() {
     val context = RuntimeEnvironment.getApplication()
-    val target = OfflineModels.file(context, OfflineModels.currency)
+    val target = File(context.noBackupFilesDir, OfflineModels.currency.path)
     target.parentFile!!.mkdirs()
     target.delete()
     RandomAccessFile(File(target.path + ".part"), "rw").use { it.setLength(OfflineModels.currency.size) }
@@ -59,13 +59,13 @@ class OfflineRecognitionModelsTest {
 
   @Test fun cameraRequiresLegacyVietnameseDataEvenIfVietOcrWasPreviouslyDownloaded() {
     val context = RuntimeEnvironment.getApplication()
-    val oldData = OfflineModels.file(context, OfflineModels.vietnamese)
+    val oldData = File(context.noBackupFilesDir, OfflineModels.vietnamese.path)
     val installed = listOf(OfflineModels.detector, OfflineModels.encoder,
       OfflineModels.decoder, OfflineModels.vocabulary)
     oldData.delete()
     try {
       installed.forEach { model ->
-        OfflineModels.file(context, model).let { file ->
+        File(context.noBackupFilesDir, model.path).let { file ->
           file.parentFile!!.mkdirs()
           RandomAccessFile(file, "rw").use { it.setLength(model.size) }
         }
@@ -76,12 +76,12 @@ class OfflineRecognitionModelsTest {
       assertTrue(OfflineModels.isReady(context, OfflineModels.Group.CAMERA_OCR))
       assertTrue(OfflineModels.isReady(context, OfflineModels.Group.SCREEN_OCR))
       listOf(OfflineModels.encoder, OfflineModels.decoder, OfflineModels.vocabulary).forEach {
-        OfflineModels.file(context, it).delete()
+        File(context.noBackupFilesDir, it.path).delete()
       }
       assertTrue(OfflineModels.isReady(context, OfflineModels.Group.CAMERA_OCR))
     } finally {
       oldData.delete()
-      installed.forEach { OfflineModels.file(context, it).delete() }
+      installed.forEach { File(context.noBackupFilesDir, it.path).delete() }
     }
   }
 }
