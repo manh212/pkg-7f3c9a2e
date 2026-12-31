@@ -1,7 +1,6 @@
 package com.google.android.accessibility.talkback.imagecaption
 
-import android.content.Context
-import androidx.test.core.app.ApplicationProvider
+import org.robolectric.RuntimeEnvironment
 import com.google.android.accessibility.talkback.licensing.PluginLicenseVault
 import java.io.File
 import java.io.RandomAccessFile
@@ -16,7 +15,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34])
 class OfflineModelsTest {
   @Test fun encryptedModelReadinessDoesNotMaterializeOrDecryptIt() {
-    val context = ApplicationProvider.getApplicationContext<Context>()
+    val context = RuntimeEnvironment.getApplication()
     val model = OfflineModels.guidedObjects
     val plain = File(context.noBackupFilesDir, model.path)
     val encrypted = File(PluginLicenseVault.encryptedName(plain.path))
