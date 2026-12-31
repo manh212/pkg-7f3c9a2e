@@ -428,7 +428,7 @@ class AiVoicePipelineTest {
         val speaker = VoiceReferenceQuality.selectForSpeaker(wave, rate)
         assertTrue(speaker.startSample >= (2.9 * rate).toInt())
         assertTrue(speaker.endSample <= (11.7 * rate).toInt())
-        assertEquals(100, VieNeuTurboRuntime.CUSTOM_REFERENCE_FRAME_LIMIT)
+        assertEquals(150, VieNeuTurboRuntime.CUSTOM_REFERENCE_FRAME_LIMIT)
     }
 
     @Test
@@ -540,7 +540,7 @@ class AiVoicePipelineTest {
         assertEquals(125, withValid.bestEnd)
 
         val tooLongObj = JSONObject(base.toString())
-            .put("best_range", org.json.JSONArray().put(0).put(150))
+            .put("best_range", org.json.JSONArray().put(0).put(155))
             .put("best_range_v", TurboVoiceConditioning.BEST_RANGE_VERSION)
         val withTooLong = TurboVoiceConditioning.resolve(tooLongObj, custom = true)
         assertFalse(withTooLong.hasBestRange)

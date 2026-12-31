@@ -108,8 +108,9 @@ internal class VieNeuVoiceEncoder(private val directory: File, private val check
         val input48 = VoiceCloneDsp.resample(wave.samples, wave.sampleRate, 48_000, check)
         val frames = (input48.size + 3839) / 3840
         require(frames in 1..375)
-        val selected = if (frames > 100) VoiceReferenceQuality.selectFrameRange(
-            wave = input48, sampleRate = 48000, frameSamples = 3840, totalFrames = frames, check = check,
+        val selected = if (frames > VieNeuTurboRuntime.CUSTOM_REFERENCE_FRAME_LIMIT) VoiceReferenceQuality.selectFrameRange(
+            wave = input48, sampleRate = 48000, frameSamples = 3840, totalFrames = frames,
+            maxSeconds = 12.0, maxFrames = VieNeuTurboRuntime.CUSTOM_REFERENCE_FRAME_LIMIT, check = check,
         ) else null
         val codes = encodeBlocks(input48, frames, selected)
         return EncodedVoice(speaker, codes, frames, 0, wave.samples.size, wave.sampleRate, notes, selected)

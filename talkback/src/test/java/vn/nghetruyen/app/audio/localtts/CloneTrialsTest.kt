@@ -16,11 +16,13 @@ class CloneTrialsTest {
             assertTrue(choices.map { it.sampling.style }.toSet().containsAll(listOf(16, 17)))
             for (source in 0 until n) {
                 val keys = choices.filter { it.source == source }.map { it.sampling.topK }
-                assertTrue(keys.containsAll(listOf(8, 10, 12)))
+                assertTrue(keys.containsAll(listOf(8, 10)))
             }
             for (choice in choices) {
                 assertTrue(choice.sampling.useReference)
                 assertTrue(choice.sampling.style in listOf(16, 17))
+                assertEquals(0.95f, choice.sampling.topP)
+                assertTrue(choice.sampling.penalty in 1.0f..1.08f)
                 val stored = JSONObject().put("tuning", CloneTrials.tuning(choice.sampling))
                 assertEquals(choice.sampling, VoiceTuning.parse(stored)?.normal)
             }

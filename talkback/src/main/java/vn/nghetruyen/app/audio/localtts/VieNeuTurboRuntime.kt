@@ -299,7 +299,7 @@ internal class VieNeuTurboRuntime(
                     frameSamples = 3840,
                     totalFrames = codes.size,
                     minSeconds = 3.0,
-                    maxSeconds = 8.0,
+                    maxSeconds = 12.0,
                     maxFrames = CUSTOM_REFERENCE_FRAME_LIMIT,
                 )
             }.getOrNull()
@@ -1013,7 +1013,7 @@ internal class VieNeuTurboRuntime(
         super.close()
     }
     companion object {
-        internal const val CUSTOM_REFERENCE_FRAME_LIMIT = 100
+        internal const val CUSTOM_REFERENCE_FRAME_LIMIT = 150
 
         internal fun resolveNativeAcousticCandidates(directory: File, usesFrameGraph: Boolean): List<File> {
             val cachedAcFile = File(directory, LocalTtsRemoteModels.INT8_ACOUSTIC_FILENAME)

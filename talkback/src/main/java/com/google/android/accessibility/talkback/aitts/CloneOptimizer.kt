@@ -22,6 +22,7 @@ import vn.nghetruyen.app.audio.localtts.ClonedVoiceStore
 import vn.nghetruyen.app.audio.localtts.EncodedVoice
 import vn.nghetruyen.app.audio.localtts.LocalTtsCatalog
 import vn.nghetruyen.app.audio.localtts.LocalTtsModel
+import vn.nghetruyen.app.audio.localtts.VieNeuTurboRuntime
 import vn.nghetruyen.app.audio.localtts.VieNeuVoiceEncoder
 import vn.nghetruyen.app.audio.localtts.VoiceCloneDsp
 import vn.nghetruyen.app.audio.localtts.VoiceReferenceDecoder
@@ -109,12 +110,13 @@ internal object CloneOptimizer {
       val consistent = anchors.filter { CloneTrials.cosine(center, it) >= 0.55 }
       val target = FloatArray(192) { i -> consistent.map { it[i].toDouble() }.average().toFloat() }
       val sortedSources = sources.sortedWith(
-        compareByDescending<Source> { minOf(it.encoded.frames, 100) }
+        compareByDescending<Source> { minOf(it.encoded.frames, VieNeuTurboRuntime.CUSTOM_REFERENCE_FRAME_LIMIT) }
           .thenByDescending { CloneTrials.cosine(target, it.encoded.speaker) }
       )
       val searchSources = buildList {
-        sortedSources.firstOrNull { it.sample.mix == 1f }?.let(::add)
-        sortedSources.firstOrNull { it.sample.mix != 1f && it !in this }?.let(::add)
+        sortedSources.firstOrNull { it.sample.mix in 0.4f..0.75f }?.let(::add)
+        sortedSources.firstOrNull { it.sample.mix == 1f && it !in this }?.let(::add)
+        sortedSources.firstOrNull { it.sample.mix == 0f && it !in this }?.let(::add)
         for (candidate in sortedSources) {
           if (size >= 3) break
           if (candidate !in this) add(candidate)

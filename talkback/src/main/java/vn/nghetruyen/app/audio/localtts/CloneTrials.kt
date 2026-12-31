@@ -11,8 +11,8 @@ internal object CloneTrials {
     const val REFINEMENTS = 8
     const val VALIDATION_LIMIT = 4
     const val FINALISTS_LIMIT = 2
-    val screening = listOf("Buổi sáng nắng nhẹ trải dài trên con đường nhỏ ven sông.")
-    val validation = listOf("Hôm qua tôi gặp lại một người bạn cũ.", "Chiều nay mẹ về lúc mấy giờ?")
+    val screening = listOf("Buổi sáng nắng nhẹ trải dài trên con đường nhỏ ven sông.", "Hôm qua tôi gặp lại một người bạn cũ.")
+    val validation = listOf("Chiều nay mẹ về lúc mấy giờ?")
     data class Option(val source: Int, val sampling: VoiceSampling)
     data class Result(val option: Option, val scores: List<Double>, val attempts: Int = 0,
                       val brightnessMatch: Double? = null, val balance: VoiceBalance? = null,
@@ -28,9 +28,9 @@ internal object CloneTrials {
     fun schedule(sources: Int): List<Option> {
         require(sources in 1..LIMIT)
         val profiles = listOf(
-            Triple(10, 0.55f, 0.95f) to 1.20f,
-            Triple(8, 0.45f, 0.92f) to 1.15f,
-            Triple(12, 0.60f, 0.95f) to 1.20f,
+            Triple(10, 0.55f, 0.95f) to 1.00f,
+            Triple(8, 0.45f, 0.95f) to 1.00f,
+            Triple(10, 0.55f, 0.95f) to 1.08f,
         )
         val choices = linkedSetOf<Option>()
         for (style in listOf(16, 17)) {
@@ -82,7 +82,7 @@ internal object CloneTrials {
                     topK = raw.topK.coerceIn(4, 32),
                     temperature = raw.temperature.coerceIn(0.25f, 0.85f),
                     topP = raw.topP.coerceIn(0.85f, 1.0f),
-                    penalty = raw.penalty.coerceIn(1.05f, 1.35f),
+                    penalty = raw.penalty.coerceIn(1.00f, 1.30f),
                     useReference = true,
                 )
                 choices.add(item.option.copy(sampling = adjusted))
