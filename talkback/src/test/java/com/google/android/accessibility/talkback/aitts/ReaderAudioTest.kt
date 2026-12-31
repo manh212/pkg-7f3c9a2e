@@ -619,4 +619,16 @@ class ReaderAudioTest {
       root.deleteRecursively()
     }
   }
+
+  @Test
+  fun blankAndUnspeakableFragmentsCompleteWithoutAbortingRemainingFragments() {
+    assertTrue(isBlankUtterance(""))
+    assertTrue(isBlankUtterance("\n"))
+    assertTrue(isBlankUtterance("\r\n  \t"))
+    assertFalse(isBlankUtterance("Tệp\n"))
+
+    assertTrue(shouldTreatEmptyPcmAsSuccess(noSpeakableContent = true, synthesisFailed = false))
+    assertFalse(shouldTreatEmptyPcmAsSuccess(noSpeakableContent = false, synthesisFailed = false))
+    assertFalse(shouldTreatEmptyPcmAsSuccess(noSpeakableContent = true, synthesisFailed = true))
+  }
 }

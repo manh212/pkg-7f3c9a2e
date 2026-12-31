@@ -251,6 +251,7 @@ object AiTtsEngine : InternalAiTts.Provider {
     val prebufferWaitMs: Long = 40L,
     val playbackEnded: AtomicBoolean = AtomicBoolean(false),
     val synthesisFailed: AtomicBoolean = AtomicBoolean(false),
+    val noSpeakableContent: AtomicBoolean = AtomicBoolean(false),
   )
 
   private val END_MARKER = ShortArray(0)
@@ -549,6 +550,12 @@ object AiTtsEngine : InternalAiTts.Provider {
     val replaceNavigation = priority == NavigationQueue.Priority.NEW
     if (flush || replaceNavigation) stop()
     if (origin > 0) navigationQueue.begin(origin)
+    if (isBlankUtterance(text)) {
+      trace?.mark("blank_text")
+      callback.onStart(utteranceId)
+      callback.onDone(utteranceId, true)
+      return
+    }
     val myGen = generation.get()
 
     val resolvedQuality =
@@ -876,6 +883,10 @@ object AiTtsEngine : InternalAiTts.Provider {
         val buffered = ArrayList<ShortArray>(3)
         var startAfter = 1
         trace?.mark("split", "chunks=${pieces.size} navigation=$navigation cacheEnabled=${session != null}")
+        if (pieces.isEmpty()) {
+          packet.noSpeakableContent.set(true)
+          return@dispatchSynthesis
+        }
         var previousTail = first?.trailing ?: 0
         var producedAudio = first != null
         var tempoEnded = false
@@ -1034,8 +1045,13 @@ object AiTtsEngine : InternalAiTts.Provider {
       val initialPcm = firstChunk
       if (initialPcm == null || initialPcm === END_MARKER || generation.get() != myGen) {
         if (generation.get() == myGen) {
-          trace?.mark("no_pcm")
-          success = false
+          if (shouldTreatEmptyPcmAsSuccess(packet.noSpeakableContent.get(), packet.synthesisFailed.get())) {
+            trace?.mark("no_speakable_content")
+            packet.callback.onStart(packet.utteranceId)
+          } else {
+            trace?.mark("no_pcm")
+            success = false
+          }
         }
         return
       }
@@ -1532,6 +1548,11 @@ object AiTtsEngine : InternalAiTts.Provider {
 
 internal fun separateWavModel(readerQuality: Int, model: String) =
   AiVoiceModels.modelIdForQuality(readerQuality) != model
+
+internal fun isBlankUtterance(text: String): Boolean = text.isBlank()
+
+internal fun shouldTreatEmptyPcmAsSuccess(noSpeakableContent: Boolean, synthesisFailed: Boolean): Boolean =
+  noSpeakableContent && !synthesisFailed
 
 internal class NavigationQueue {
   enum class Priority { STALE, NEW, CONTINUE }
