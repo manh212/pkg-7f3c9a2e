@@ -103,7 +103,7 @@ internal object VietnameseSpeechNormalizer {
     }
 
     private fun normalizeSegment(input: String): String {
-        var text = input
+        var text = input.replace('\u00A0', ' ').replace('\u202F', ' ')
         text = replaceTechnicalTokens(text)
         text = replacePhones(text)
         text = replaceDates(text)

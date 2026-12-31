@@ -485,29 +485,35 @@ class ReaderAudioTest {
 
   @Test
   fun fastNativeCausalFrameWindowEmitsAtFourFramesAndAdvancesFromDecodedAnchor() {
+    val normalRateWindow = FrameWindow(1.2f, clock = { 0L }) {}
+    normalRateWindow.enableCausal(fastNative = true)
+    assertTrue(normalRateWindow.causal)
+    assertFalse(normalRateWindow.dueAtLeast(3))
+    assertTrue(normalRateWindow.dueAtLeast(4))
+
     var now = 0L
     val delivered = ArrayList<FloatArray>()
     val window = FrameWindow(2.71f, clock = { now }) { delivered.add(it) }
     window.enableCausal(fastNative = true)
     assertTrue(window.causal)
-    assertFalse(window.dueAtLeast(3))
-    assertTrue(window.dueAtLeast(4))
+    assertFalse(window.dueAtLeast(5))
+    assertTrue(window.dueAtLeast(6))
     now = 55L
-    val first = FloatArray(4 * 3840) { 0.3f }
+    val first = FloatArray(6 * 3840) { 0.3f }
     window.offerCausal(first)
     assertEquals(1, delivered.size)
-    assertEquals(4 * 3840, delivered[0].size)
-    assertEquals(4 * 3840, window.sent)
-    assertFalse(window.dueAtLeast(7))
-    assertTrue(window.dueAtLeast(8))
-    assertTrue(window.dueAtLeast(9))
+    assertEquals(6 * 3840, delivered[0].size)
+    assertEquals(6 * 3840, window.sent)
+    assertFalse(window.dueAtLeast(11))
+    assertTrue(window.dueAtLeast(12))
+    assertTrue(window.dueAtLeast(13))
     now = 110L
-    val second = FloatArray(5 * 3840) { 0.6f }
+    val second = FloatArray(7 * 3840) { 0.6f }
     window.offerCausal(second)
     assertEquals(2, delivered.size)
-    assertEquals(9 * 3840, window.sent)
-    assertFalse(window.dueAtLeast(15))
-    assertTrue(window.dueAtLeast(16))
+    assertEquals(13 * 3840, window.sent)
+    assertFalse(window.dueAtLeast(20))
+    assertTrue(window.dueAtLeast(21))
   }
 
   @Test
