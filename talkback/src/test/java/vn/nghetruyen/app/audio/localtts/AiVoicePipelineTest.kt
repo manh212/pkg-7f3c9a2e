@@ -617,7 +617,7 @@ class AiVoicePipelineTest {
     fun parseExportedVoicesAcceptsWrapperArrayAndSingleObjectAndValidates() {
         fun sampleVoice(id: String, name: String, bestRange: Pair<Int, Int>? = null): JSONObject {
             val speaker = org.json.JSONArray((0 until 192).map { 0.25 })
-            val codes = org.json.JSONArray((0 until 120).map { org.json.JSONArray(List(16) { 12 }) })
+            val codes = org.json.JSONArray((0 until 160).map { org.json.JSONArray(List(16) { 12 }) })
             return JSONObject().apply {
                 put("format", ClonedVoiceStore.PROFILE_FORMAT)
                 put("revision", ClonedVoiceStore.UPSTREAM_REVISION)
@@ -637,7 +637,7 @@ class AiVoicePipelineTest {
         val id1 = "custom_0123456789abcdef0123456789abcdef"
         val id2 = "custom_fedcba9876543210fedcba9876543210"
         val v1 = sampleVoice(id1, "Giọng An", 10 to 110)
-        val v2 = sampleVoice(id2, "Giọng Bình", 0 to 119)
+        val v2 = sampleVoice(id2, "Giọng Bình", 0 to 155)
 
         val wrapper = JSONObject().apply {
             put("kind", "meridian_cloned_voices")
