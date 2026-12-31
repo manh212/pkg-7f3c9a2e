@@ -244,10 +244,11 @@ class AiTtsSynthesizer(private val context: Context) {
     }
 
   internal fun clarity(voiceId: String): VieNeuClarity {
-    if (!ClonedVoiceStore.isCustom(voiceId)) {
-      return VieNeuClarity.transparent()
+    val tuning = if (ClonedVoiceStore.isCustom(voiceId)) {
+      ClonedVoiceStore.profile(context, voiceId)?.let { VoiceTuning.parse(it) }
+    } else {
+      DefaultVoicePack.tuning(context, voiceId)?.takeIf { it.applyPresetTone }
     }
-    val tuning = ClonedVoiceStore.profile(context, voiceId)?.let { VoiceTuning.parse(it) }
     return if (tuning == null) VieNeuClarity.transparent() else VieNeuClarity(tuning.brightness, tuning.tone)
   }
 

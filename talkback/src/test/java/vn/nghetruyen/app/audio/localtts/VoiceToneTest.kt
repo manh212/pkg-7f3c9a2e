@@ -28,6 +28,28 @@ class VoiceToneTest {
         assertTrue(runCatching { VoiceBalance.measure(listOf(speech(200, 0.02))) { throw InterruptedException() } }.isFailure)
     }
 
+    @Test fun presetToneIsOptInAndRequiresACompleteProfile() {
+        val balance = VoiceBalance(VoiceTone(ratio = 2.35, reductionDb = 0.31), 1.43)
+        val data = CloneTrials.tuning(VoiceSampling(), balance)
+        val preset = JSONObject().put("tuning", data)
+        fun parsed() = requireNotNull(VoiceTuning.parse(JSONObject(preset.toString())))
+        assertFalse(parsed().applyPresetTone)
+        data.put("apply_tone", true)
+        assertTrue(parsed().applyPresetTone)
+        assertEquals(balance.tone, parsed().tone)
+        data.put("apply_tone", false)
+        assertFalse(parsed().applyPresetTone)
+        assertEquals(balance.tone, parsed().tone)
+        data.put("apply_tone", "true")
+        assertTrue(runCatching { parsed() }.isFailure)
+        data.put("apply_tone", true)
+        data.remove("tone")
+        assertTrue(runCatching { parsed() }.isFailure)
+        data.put("tone", balance.tone.json())
+        data.remove("brightness_db")
+        assertTrue(runCatching { parsed() }.isFailure)
+    }
+
     @Test fun savedProfileSurvivesTransferAndRejectsInvalidParameters() {
         val balance = VoiceBalance(VoiceTone(ratio = 2.0, reductionDb = 1.2), 0.8)
         val sampling = VoiceSampling(topK = 8)

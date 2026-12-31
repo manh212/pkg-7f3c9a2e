@@ -18,6 +18,7 @@ internal data class VoiceTuning(
     val tone: VoiceTone = VoiceTone(),
     val vowels: Map<Char, Int> = emptyMap(),
     val shortVariants: Map<String, Int> = emptyMap(),
+    val applyPresetTone: Boolean = false,
 ) {
     // Validate legacy short_text on import, but keep a single sampling profile at playback.
     @Suppress("UNUSED_PARAMETER")
@@ -76,7 +77,13 @@ internal data class VoiceTuning(
                     selected[key] = index
                 }
             }
-            return VoiceTuning(read(value), short, gain, tone, vowels, selected)
+            val enabled = if (value.has("apply_tone")) {
+                val flag = value.get("apply_tone")
+                require(flag is Boolean)
+                require(!flag || (value.has("tone") && value.has("brightness_db")))
+                flag
+            } else false
+            return VoiceTuning(read(value), short, gain, tone, vowels, selected, enabled)
         }
     }
 }
