@@ -90,6 +90,7 @@ internal class VieNeuTurboRuntime(
     private lateinit var audioHeads: List<OnnxTensor>
     private var tokenizer: ByteLevelBpeTokenizer? = null
     private var phonemizer = 0L
+    private var vietnameseVowelPhones: Map<Char, String>? = null
     private val speakerAnchors = mutableMapOf<String, FloatArray>()
     private val conditioning = mutableMapOf<String, TurboVoiceConditioning.Profile>()
     private val refPromptCache = mutableMapOf<String, FloatArray>()
@@ -321,12 +322,27 @@ internal class VieNeuTurboRuntime(
         return out
     }
 
+    private fun resolveVietnameseVowelPhones(): Map<Char, String> {
+        vietnameseVowelPhones?.let { return it }
+        if (phonemizer == 0L) return emptyMap()
+        return VietnameseSpeechNormalizer.extractVietnameseVowelPhones { word ->
+            SeaPhonemizer.phonemize(phonemizer, word.toByteArray())?.toString(Charsets.UTF_8) ?: ""
+        }.also { vietnameseVowelPhones = it }
+    }
+
     override fun prepareText(text: String): String =
         normalizeLinesPreservingBoundaries(text) { line ->
             TurboCueFrontend.transform(line) {
                 val vi = VietnameseSpeechNormalizer.normalize(it)
-                val normalized = SeaPhonemizer.normalize(phonemizer, vi.toByteArray())?.toString(Charsets.UTF_8)?.trim()
-                if (!normalized.isNullOrEmpty()) normalized else vi
+                val normalized = VietnameseSpeechNormalizer.transformPreservingStandaloneVowels(
+                    input = vi,
+                    transformChunk = { chunk ->
+                        SeaPhonemizer.normalize(phonemizer, chunk.toByteArray())?.toString(Charsets.UTF_8)?.trim()
+                            ?.takeIf { s -> s.isNotEmpty() } ?: chunk.trim()
+                    },
+                    transformVowel = { ch -> ch.toString() },
+                )
+                normalized.ifEmpty { vi }
             }
         }
 
@@ -601,9 +617,20 @@ internal class VieNeuTurboRuntime(
         checkCurrent()
         coroutineContext.ensureActive()
         val phones = measure("phonemize") {
+            val vowelPhones = resolveVietnameseVowelPhones()
             TurboCueFrontend.transform(text) {
                 val vi = VietnameseSpeechNormalizer.normalize(it)
-                SeaPhonemizer.phonemize(phonemizer, vi.toByteArray())?.toString(Charsets.UTF_8) ?: ""
+                VietnameseSpeechNormalizer.transformPreservingStandaloneVowels(
+                    input = vi,
+                    transformChunk = { chunk ->
+                        SeaPhonemizer.phonemize(phonemizer, chunk.toByteArray())?.toString(Charsets.UTF_8) ?: ""
+                    },
+                    transformVowel = { ch ->
+                        vowelPhones[ch]
+                            ?: SeaPhonemizer.phonemize(phonemizer, ch.toString().toByteArray())?.toString(Charsets.UTF_8)
+                            ?: ""
+                    },
+                )
             }
         }
         val phoneIds = measure("tokenize") {
@@ -945,6 +972,7 @@ internal class VieNeuTurboRuntime(
         if (headBankHandle != 0L) { VieNeuNativeOps.destroyHeadBank(headBankHandle); headBankHandle = 0L }
         tokenizer?.close(); tokenizer = null
         if (phonemizer != 0L) { SeaPhonemizer.close(phonemizer); phonemizer = 0L }
+        vietnameseVowelPhones = null
         weights.forEach { it.close() }; weights.clear()
         textEmbeddingBytes = null
         audioEmbeddingBytes = null

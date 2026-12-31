@@ -220,9 +220,10 @@ object AiTtsEngine : InternalAiTts.Provider {
       session.archive ?: SpeechArchive(
         app, InternalAiTts.ENGINE_ID,
         SpeechArchive.identity(key.profile, key.voice, key.model,
-          if (TurboLocalTtsBridge.isCustomVoiceId(key.voice)) key.revision + "/" +
+          (if (TurboLocalTtsBridge.isCustomVoiceId(key.voice)) key.revision + "/" +
             vn.nghetruyen.app.audio.localtts.ClonedVoiceStore.cacheKey(app, key.voice) else
-            key.revision + "/" + vn.nghetruyen.app.audio.localtts.DefaultVoicePack.cacheRevision()),
+            key.revision + "/" + vn.nghetruyen.app.audio.localtts.DefaultVoicePack.cacheRevision()) +
+            "/" + vn.nghetruyen.app.audio.localtts.VietnameseSpeechNormalizer.CACHE_REVISION),
       ).also { session.archive = it }
     }
     if (cache.ready(session, text) == null) {

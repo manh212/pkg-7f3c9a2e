@@ -4,36 +4,39 @@ import java.util.Locale
 
 internal object VietnameseSpeechNormalizer {
 
+    internal const val CACHE_REVISION = "std-letters-v2"
+
     private val DIGITS = arrayOf("không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín")
     private val SCALES = arrayOf("", "nghìn", "triệu", "tỷ", "nghìn tỷ", "triệu tỷ")
 
+    // Standard Vietnamese letter names (Kiểu tên chữ cái chuẩn: a, á, ớ, bê, xê, dê, đê...)
     private val LETTER_MAP = mapOf(
         'ă' to "á",
         'â' to "ớ",
-        'b' to "bờ",
-        'c' to "cờ",
-        'd' to "dờ",
-        'đ' to "đờ",
+        'b' to "bê",
+        'c' to "xê",
+        'd' to "dê",
+        'đ' to "đê",
         'f' to "ép",
-        'g' to "gờ",
-        'h' to "hờ",
+        'g' to "giê",
+        'h' to "hát",
         'j' to "di",
         'k' to "ca",
-        'l' to "lờ",
-        'm' to "mờ",
-        'n' to "nờ",
-        'p' to "pờ",
-        'q' to "cu",
-        'r' to "rờ",
-        's' to "sờ",
-        't' to "tờ",
-        'v' to "vờ",
+        'l' to "e lờ",
+        'm' to "em mờ",
+        'n' to "en nờ",
+        'p' to "pê",
+        'q' to "qui",
+        'r' to "e rờ",
+        's' to "ét",
+        't' to "tê",
+        'v' to "vê",
         'w' to "vê kép",
         'x' to "ích",
         'z' to "dét",
     )
 
-    private val UPPER_VOWEL_LOWER = setOf('A', 'E', 'I', 'O', 'U', 'Y')
+    private val Y_SPELL_PREFIX_WORDS = setOf("chữ", "hoa", "cái", "tự")
     private val DATE_PREFIX_WORDS = setOf("ngày", "mùng", "mồng", "hôm", "sáng", "chiều", "tối", "đêm", "lễ", "dịp")
 
     private val TAG_REGEX = Regex("""<en>|</en>|<\|emotion_[123]\|>""", RegexOption.IGNORE_CASE)
@@ -78,10 +81,14 @@ internal object VietnameseSpeechNormalizer {
     private val NUMBER_REGEX = Regex("""(?<![\p{L}\d])(\d+(?:[.,]\d+)*)(?![\p{L}\d])""")
 
     private val STANDALONE_LETTER_REGEX = Regex("""(?<![\p{L}])(?<![\p{L}]['’])([\p{L}])(?![\p{L}])(?!['’][\p{L}])""")
+    private val PROTECTED_VOWEL_REGEX = Regex("""(?<![\p{L}])(?<![\p{L}]['’])([aeiouAEIOU])(?![\p{L}])(?!['’][\p{L}])""")
+    private val EN_BLOCK_REGEX = Regex("""<en>.*?</en>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
     private val SYMBOL_PLUS_REGEX = Regex("""(?<=\S)\+(?=\S)|(?<=^|\s)\+(?=\s|$|\d)""")
     private val MULTI_SPACE_REGEX = Regex("""[ \t\u00A0]+""")
     private val SPACE_BEFORE_PUNC_REGEX = Regex(""" +([,.;:!?…])""")
     private val LAST_WORD_REGEX = Regex("""([\p{L}]+)\s*$""")
+    private val NEXT_WORD_REGEX = Regex("""^\s*([\p{L}]+)""")
+    private val ASCII_WORD_REGEX = Regex("""^[A-Za-z]{2,}$""")
     private val VOWEL_CHECK_REGEX = Regex("""[aeiouyăâêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]""", RegexOption.IGNORE_CASE)
 
     fun normalize(input: String): String {
@@ -182,9 +189,9 @@ internal object VietnameseSpeechNormalizer {
             if (run[0].isDigit()) {
                 formatTechnicalDigits(run)
             } else if (run.length == 1) {
-                spellSingleLetter(run[0])
+                spellSingleLetter(run[0], spellY = true)
             } else if (run.all { it.isUpperCase() } && !VOWEL_CHECK_REGEX.containsMatchIn(run)) {
-                run.map { spellSingleLetter(it) }.joinToString(" ")
+                run.map { spellSingleLetter(it, spellY = true) }.joinToString(" ")
             } else {
                 run
             }
@@ -338,7 +345,7 @@ internal object VietnameseSpeechNormalizer {
     private fun replaceVersions(input: String): String {
         var text = VERSION_V_REGEX.replace(input) { m ->
             val parts = m.groupValues[1].split('.')
-            "vờ " + parts.joinToString(" chấm ") { readVersionSegment(it) }
+            "vê " + parts.joinToString(" chấm ") { readVersionSegment(it) }
         }
         text = VERSION_MULTI_DOT_REGEX.replace(text) { m ->
             val token = m.groupValues[1]
@@ -443,9 +450,9 @@ internal object VietnameseSpeechNormalizer {
                 if (run[0].isDigit()) {
                     if (run.length > 1 && run[0] == '0') readDigits(run) else readInteger(run)
                 } else if (run.length == 1) {
-                    spellSingleLetter(run[0])
+                    spellSingleLetter(run[0], spellY = true)
                 } else if (run.all { it.isUpperCase() } && !VOWEL_CHECK_REGEX.containsMatchIn(run)) {
-                    run.map { spellSingleLetter(it) }.joinToString(" ")
+                    run.map { spellSingleLetter(it, spellY = true) }.joinToString(" ")
                 } else {
                     run
                 }
@@ -489,16 +496,91 @@ internal object VietnameseSpeechNormalizer {
         return sb.toString()
     }
 
-    private fun replaceStandaloneLetters(input: String): String =
-        STANDALONE_LETTER_REGEX.replace(input) { m ->
-            spellSingleLetter(m.groupValues[1][0])
+    private fun replaceStandaloneLetters(input: String): String {
+        val singleCharInput = input.trim().length == 1
+        return STANDALONE_LETTER_REGEX.replace(input) { m ->
+            val ch = m.groupValues[1][0]
+            val spellY = singleCharInput || previousWord(input, m.range.first) in Y_SPELL_PREFIX_WORDS
+            spellSingleLetter(ch, spellY = spellY)
         }
+    }
 
-    private fun spellSingleLetter(ch: Char): String {
+    private fun spellSingleLetter(ch: Char, spellY: Boolean = false): String {
         val lower = ch.lowercaseChar()
+        if (spellY && lower == 'y') return "i dài"
         LETTER_MAP[lower]?.let { return it }
-        if (ch in UPPER_VOWEL_LOWER) return lower.toString()
+        if (ch.isUpperCase()) return lower.toString()
         return ch.toString()
+    }
+
+    private fun nextWord(text: String, offset: Int): String {
+        if (offset >= text.length) return ""
+        val match = NEXT_WORD_REGEX.find(text.substring(offset)) ?: return ""
+        return match.groupValues[1].lowercase(Locale.ROOT)
+    }
+
+    private fun shouldProtectStandaloneVowel(text: String, match: MatchResult): Boolean {
+        val ch = match.groupValues[1][0].lowercaseChar()
+        if (ch == 'e' || ch == 'o' || ch == 'u') return true
+        if (text.trim().length == 1) return true
+        val prev = previousWord(text, match.range.first)
+        if (prev in Y_SPELL_PREFIX_WORDS) return true
+        val next = nextWord(text, match.range.last + 1)
+        if (ch == 'i' && (next == "dài" || next == "ngắn")) return true
+        if (ch == 'a' && next == "còng") return true
+        val prevAsciiEn = prev.isNotEmpty() && ASCII_WORD_REGEX.matches(prev)
+        val nextAsciiEn = next.isNotEmpty() && ASCII_WORD_REGEX.matches(next)
+        return !(prevAsciiEn || nextAsciiEn)
+    }
+
+    internal fun transformPreservingStandaloneVowels(
+        input: String,
+        transformChunk: (String) -> String,
+        transformVowel: (Char) -> String,
+    ): String {
+        if (input.isBlank()) return ""
+        val enRanges = EN_BLOCK_REGEX.findAll(input).map { it.range }.toList()
+        val matches = PROTECTED_VOWEL_REGEX.findAll(input).filter { m ->
+            enRanges.none { m.range.first >= it.first && m.range.last <= it.last } &&
+                shouldProtectStandaloneVowel(input, m)
+        }.toList()
+        if (matches.isEmpty()) return transformChunk(input).trim()
+
+        val out = StringBuilder(input.length + 16)
+        fun appendPart(part: String) {
+            val trimmed = part.trim()
+            if (trimmed.isEmpty()) return
+            if (out.isNotEmpty() && trimmed.first() !in ".,!?;:…)]}\"'’”" && out.last() !in "([{\"'‘“") out.append(' ')
+            out.append(trimmed)
+        }
+        var cursor = 0
+        for (m in matches) {
+            if (m.range.first > cursor) {
+                val before = input.substring(cursor, m.range.first)
+                if (before.isNotBlank()) appendPart(transformChunk(before))
+            }
+            appendPart(transformVowel(m.groupValues[1][0].lowercaseChar()))
+            cursor = m.range.last + 1
+        }
+        if (cursor < input.length) {
+            val tail = input.substring(cursor)
+            if (tail.isNotBlank()) appendPart(transformChunk(tail))
+        }
+        return out.toString()
+    }
+
+    internal fun extractVietnameseVowelPhones(phonemize: (String) -> String): Map<Char, String> {
+        val pairs = listOf('a' to "đa", 'e' to "đe", 'i' to "đi", 'o' to "đo", 'u' to "đu")
+        val raw = pairs.map { (ch, word) -> ch to phonemize(word).trim() }
+        if (raw.any { it.second.isEmpty() || it.second.contains(' ') }) return emptyMap()
+        val first = raw[0].second
+        var prefixLen = 0
+        while (prefixLen < first.length && raw.all { prefixLen < it.second.length && it.second[prefixLen] == first[prefixLen] }) {
+            prefixLen++
+        }
+        if (prefixLen <= 0) return emptyMap()
+        val result = raw.associate { (ch, phones) -> ch to phones.substring(prefixLen) }
+        return if (result.values.all { it.isNotEmpty() }) result else emptyMap()
     }
 
     private fun cleanupSpaces(input: String): String {

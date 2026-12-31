@@ -6,34 +6,50 @@ import org.junit.Test
 class VietnameseSpeechNormalizerTest {
 
     @Test
-    fun spellsStandaloneLettersInPureVietnameseConsonantStyle() {
-        assertEquals("gờ", VietnameseSpeechNormalizer.normalize("G"))
-        assertEquals("gờ", VietnameseSpeechNormalizer.normalize("g"))
-        assertEquals("bờ", VietnameseSpeechNormalizer.normalize("B"))
-        assertEquals("cờ", VietnameseSpeechNormalizer.normalize("C"))
-        assertEquals("dờ", VietnameseSpeechNormalizer.normalize("D"))
-        assertEquals("đờ", VietnameseSpeechNormalizer.normalize("Đ"))
-        assertEquals("ép", VietnameseSpeechNormalizer.normalize("F"))
-        assertEquals("hờ", VietnameseSpeechNormalizer.normalize("H"))
-        assertEquals("di", VietnameseSpeechNormalizer.normalize("J"))
-        assertEquals("ca", VietnameseSpeechNormalizer.normalize("K"))
-        assertEquals("lờ", VietnameseSpeechNormalizer.normalize("L"))
-        assertEquals("mờ", VietnameseSpeechNormalizer.normalize("M"))
-        assertEquals("nờ", VietnameseSpeechNormalizer.normalize("N"))
-        assertEquals("pờ", VietnameseSpeechNormalizer.normalize("P"))
-        assertEquals("cu", VietnameseSpeechNormalizer.normalize("Q"))
-        assertEquals("rờ", VietnameseSpeechNormalizer.normalize("R"))
-        assertEquals("sờ", VietnameseSpeechNormalizer.normalize("S"))
-        assertEquals("tờ", VietnameseSpeechNormalizer.normalize("T"))
-        assertEquals("vờ", VietnameseSpeechNormalizer.normalize("V"))
-        assertEquals("vê kép", VietnameseSpeechNormalizer.normalize("W"))
-        assertEquals("ích", VietnameseSpeechNormalizer.normalize("X"))
-        assertEquals("dét", VietnameseSpeechNormalizer.normalize("Z"))
+    fun spellsStandaloneLettersInStandardVietnameseLetterStyle() {
+        assertEquals("a", VietnameseSpeechNormalizer.normalize("A"))
+        assertEquals("a", VietnameseSpeechNormalizer.normalize("a"))
         assertEquals("á", VietnameseSpeechNormalizer.normalize("Ă"))
         assertEquals("ớ", VietnameseSpeechNormalizer.normalize("Â"))
-        assertEquals("a", VietnameseSpeechNormalizer.normalize("A"))
+        assertEquals("bê", VietnameseSpeechNormalizer.normalize("B"))
+        assertEquals("xê", VietnameseSpeechNormalizer.normalize("C"))
+        assertEquals("dê", VietnameseSpeechNormalizer.normalize("D"))
+        assertEquals("đê", VietnameseSpeechNormalizer.normalize("Đ"))
+        assertEquals("e", VietnameseSpeechNormalizer.normalize("E"))
+        assertEquals("e", VietnameseSpeechNormalizer.normalize("e"))
+        assertEquals("ê", VietnameseSpeechNormalizer.normalize("Ê"))
+        assertEquals("ép", VietnameseSpeechNormalizer.normalize("F"))
+        assertEquals("giê", VietnameseSpeechNormalizer.normalize("G"))
+        assertEquals("giê", VietnameseSpeechNormalizer.normalize("g"))
+        assertEquals("hát", VietnameseSpeechNormalizer.normalize("H"))
         assertEquals("i", VietnameseSpeechNormalizer.normalize("I"))
-        assertEquals("chữ gờ và chữ bờ", VietnameseSpeechNormalizer.normalize("chữ G và chữ B"))
+        assertEquals("di", VietnameseSpeechNormalizer.normalize("J"))
+        assertEquals("ca", VietnameseSpeechNormalizer.normalize("K"))
+        assertEquals("e lờ", VietnameseSpeechNormalizer.normalize("L"))
+        assertEquals("em mờ", VietnameseSpeechNormalizer.normalize("M"))
+        assertEquals("en nờ", VietnameseSpeechNormalizer.normalize("N"))
+        assertEquals("o", VietnameseSpeechNormalizer.normalize("O"))
+        assertEquals("ô", VietnameseSpeechNormalizer.normalize("Ô"))
+        assertEquals("ơ", VietnameseSpeechNormalizer.normalize("Ơ"))
+        assertEquals("pê", VietnameseSpeechNormalizer.normalize("P"))
+        assertEquals("qui", VietnameseSpeechNormalizer.normalize("Q"))
+        assertEquals("e rờ", VietnameseSpeechNormalizer.normalize("R"))
+        assertEquals("ét", VietnameseSpeechNormalizer.normalize("S"))
+        assertEquals("tê", VietnameseSpeechNormalizer.normalize("T"))
+        assertEquals("u", VietnameseSpeechNormalizer.normalize("U"))
+        assertEquals("u", VietnameseSpeechNormalizer.normalize("u"))
+        assertEquals("ư", VietnameseSpeechNormalizer.normalize("Ư"))
+        assertEquals("vê", VietnameseSpeechNormalizer.normalize("V"))
+        assertEquals("vê kép", VietnameseSpeechNormalizer.normalize("W"))
+        assertEquals("ích", VietnameseSpeechNormalizer.normalize("X"))
+        assertEquals("i dài", VietnameseSpeechNormalizer.normalize("Y"))
+        assertEquals("i dài", VietnameseSpeechNormalizer.normalize("y"))
+        assertEquals("dét", VietnameseSpeechNormalizer.normalize("Z"))
+        assertEquals("chữ hoa e", VietnameseSpeechNormalizer.normalize("chữ hoa E"))
+        assertEquals("chữ hoa u", VietnameseSpeechNormalizer.normalize("chữ hoa U"))
+        assertEquals("chữ hoa i dài", VietnameseSpeechNormalizer.normalize("chữ hoa Y"))
+        assertEquals("y tế và đông y", VietnameseSpeechNormalizer.normalize("y tế và đông y"))
+        assertEquals("chữ giê và chữ bê", VietnameseSpeechNormalizer.normalize("chữ G và chữ B"))
         assertEquals("don't touch it's fine", VietnameseSpeechNormalizer.normalize("don't touch it's fine"))
     }
 
@@ -42,14 +58,14 @@ class VietnameseSpeechNormalizerTest {
         assertEquals("năm gờ", VietnameseSpeechNormalizer.normalize("5G"))
         assertEquals("bốn gờ", VietnameseSpeechNormalizer.normalize("4G"))
         assertEquals("a một", VietnameseSpeechNormalizer.normalize("A1"))
-        assertEquals("bờ hai", VietnameseSpeechNormalizer.normalize("B2"))
+        assertEquals("bê hai", VietnameseSpeechNormalizer.normalize("B2"))
         assertEquals("ca mười hai", VietnameseSpeechNormalizer.normalize("K12"))
-        assertEquals("gờ bảy", VietnameseSpeechNormalizer.normalize("G7"))
+        assertEquals("giê bảy", VietnameseSpeechNormalizer.normalize("G7"))
         assertEquals("Android mười bảy", VietnameseSpeechNormalizer.normalize("Android 17"))
         assertEquals("Android mười bảy", VietnameseSpeechNormalizer.normalize("Android17"))
         assertEquals("Facebook và YouTube", VietnameseSpeechNormalizer.normalize("Facebook và YouTube"))
         assertEquals("bốn ca", VietnameseSpeechNormalizer.normalize("4K"))
-        assertEquals("mờ pờ ba", VietnameseSpeechNormalizer.normalize("MP3"))
+        assertEquals("em mờ pê ba", VietnameseSpeechNormalizer.normalize("MP3"))
     }
 
     @Test
@@ -93,7 +109,7 @@ class VietnameseSpeechNormalizerTest {
         assertEquals("âm mười hai", VietnameseSpeechNormalizer.normalize("-12"))
         assertEquals("mười đến hai mươi", VietnameseSpeechNormalizer.normalize("10-20"))
         assertEquals("một chấm bốn chấm bốn", VietnameseSpeechNormalizer.normalize("1.4.4"))
-        assertEquals("vờ một chấm bốn chấm bốn", VietnameseSpeechNormalizer.normalize("v1.4.4"))
+        assertEquals("vê một chấm bốn chấm bốn", VietnameseSpeechNormalizer.normalize("v1.4.4"))
         assertEquals("một trên năm", VietnameseSpeechNormalizer.normalize("1/5"))
     }
 
@@ -245,5 +261,71 @@ class VietnameseSpeechNormalizerTest {
         org.junit.Assert.assertTrue(lines[1].contains("record"))
         org.junit.Assert.assertTrue(lines[1].endsWith("chấm wav"))
         assertEquals(normalized, normalizeLinesPreservingBoundaries(normalized) { VietnameseSpeechNormalizer.normalize(it) })
+    }
+
+    @Test
+    fun protectsStandaloneVietnameseVowelsFromForeignOrWrongLetterRewrites() {
+        val mockSeaNormalize: (String) -> String = { chunk ->
+            // Simulate sea_g2p_rs corrupting standalone 'e' -> 'ê' and 'u' -> English
+            chunk.replace(Regex("""\be\b"""), "ê").replace(Regex("""\bu\b"""), "__start_en__u__end_en__")
+        }
+        assertEquals(
+            "e",
+            VietnameseSpeechNormalizer.transformPreservingStandaloneVowels("e", mockSeaNormalize) { it.toString() },
+        )
+        assertEquals(
+            "u",
+            VietnameseSpeechNormalizer.transformPreservingStandaloneVowels("u", mockSeaNormalize) { it.toString() },
+        )
+        assertEquals(
+            "e lờ",
+            VietnameseSpeechNormalizer.transformPreservingStandaloneVowels("e lờ", mockSeaNormalize) { it.toString() },
+        )
+        assertEquals(
+            "e rờ",
+            VietnameseSpeechNormalizer.transformPreservingStandaloneVowels("e rờ", mockSeaNormalize) { it.toString() },
+        )
+        assertEquals(
+            "chữ hoa e",
+            VietnameseSpeechNormalizer.transformPreservingStandaloneVowels("chữ hoa e", mockSeaNormalize) { it.toString() },
+        )
+        assertEquals(
+            "chữ hoa u",
+            VietnameseSpeechNormalizer.transformPreservingStandaloneVowels("chữ hoa u", mockSeaNormalize) { it.toString() },
+        )
+
+        val vowelPhones = VietnameseSpeechNormalizer.extractVietnameseVowelPhones { word ->
+            when (word) {
+                "đa" -> "ɗaː1"
+                "đe" -> "ɗɛ1"
+                "đi" -> "ɗi1"
+                "đo" -> "ɗɔ1"
+                "đu" -> "ɗu1"
+                else -> ""
+            }
+        }
+        assertEquals(mapOf('a' to "aː1", 'e' to "ɛ1", 'i' to "i1", 'o' to "ɔ1", 'u' to "u1"), vowelPhones)
+
+        val phonemizedL = VietnameseSpeechNormalizer.transformPreservingStandaloneVowels(
+            input = "e lờ",
+            transformChunk = { chunk -> if (chunk.trim() == "lờ") "lɤ2" else chunk },
+            transformVowel = { ch -> vowelPhones[ch]!! },
+        )
+        assertEquals("ɛ1 lɤ2", phonemizedL)
+
+        // English sentences and <en> tags should not intercept 'a' or 'i'
+        val enPreserved = VietnameseSpeechNormalizer.transformPreservingStandaloneVowels(
+            input = "This is a test",
+            transformChunk = { it },
+            transformVowel = { "VI_$it" },
+        )
+        assertEquals("This is a test", enPreserved)
+
+        val enTagPreserved = VietnameseSpeechNormalizer.transformPreservingStandaloneVowels(
+            input = "<en>e u</en>",
+            transformChunk = { it },
+            transformVowel = { "VI_$it" },
+        )
+        assertEquals("<en>e u</en>", enTagPreserved)
     }
 }
