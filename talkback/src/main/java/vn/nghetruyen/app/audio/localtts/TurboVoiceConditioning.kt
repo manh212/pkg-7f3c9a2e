@@ -47,7 +47,9 @@ internal object TurboVoiceConditioning {
             parsedEnd - parsedStart <= VieNeuTurboRuntime.CUSTOM_REFERENCE_FRAME_LIMIT
         val digest = MessageDigest.getInstance("SHA-256")
         digest.update("vieneu-turbo-conditioning-v2".toByteArray(Charsets.UTF_8))
-        digest.update(value.optString("revision").toByteArray(Charsets.UTF_8))
+        if (tuning == null && !value.has("preset_source")) {
+            digest.update(value.optString("revision").toByteArray(Charsets.UTF_8))
+        }
         val buffer = ByteBuffer.allocate(4)
         fun number(value: Int) { buffer.clear(); buffer.putInt(value); digest.update(buffer.array()) }
         speaker.forEach { number(it.toRawBits()) }
@@ -58,7 +60,7 @@ internal object TurboVoiceConditioning {
             codes = codes,
             originalFrames = all.size,
             identity = digest.digest().joinToString("") { "%02x".format(it) },
-            isCustom = custom,
+            isCustom = custom || tuning != null,
             bestStart = if (validRange) parsedStart else 0,
             bestEnd = if (validRange) parsedEnd else all.size,
             hasBestRange = validRange,
