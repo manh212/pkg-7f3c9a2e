@@ -799,9 +799,11 @@ public final class SupportActivity extends Activity {
       File temp = File.createTempFile("meridian-log-preview-", ".tmp", getCacheDir());
       String text;
       try {
-        PrivateLogFiles.Source source = store.logs().source(file);
-        try (FileOutputStream out = new FileOutputStream(temp)) {
-          source.copyTo(out);
+        try (java.io.InputStream in = store.logs().source(file).open();
+             FileOutputStream out = new FileOutputStream(temp)) {
+          byte[] buf = new byte[16384];
+          int n;
+          while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
         }
         text = readLogPreviewText(temp);
       } finally {

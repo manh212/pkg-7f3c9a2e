@@ -200,7 +200,7 @@ public final class DiagnosticsPreferenceActions {
     EXECUTOR.execute(
         () -> {
           com.google.android.accessibility.talkback.livescreencontrol.LiveControlTrace.clear();
-          boolean hadCrash = com.google.android.accessibility.talkback.report.CrashLog.recent(context) != null;
+          boolean hadCrash = com.google.android.accessibility.talkback.report.CrashLog.read(context) != null;
           com.google.android.accessibility.talkback.report.CrashLog.clear(context);
           boolean deleted = LogUtils.clearLogFiles() || hadCrash;
           if (deleted) {

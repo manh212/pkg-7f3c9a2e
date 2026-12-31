@@ -256,7 +256,6 @@ pref_capital_letters
 pref_category_battery_management
 pref_category_developer
 pref_category_diagnostics
-pref_category_diagnostics_logs
 pref_category_group_advanced_key
 pref_category_group_help_center_key
 pref_category_group_navigation_key
@@ -266,7 +265,6 @@ pref_category_group_tools_key
 pref_category_group_typing_key
 pref_category_group_voice_key
 pref_category_manage_selector_menu
-pref_category_support_actions
 pref_category_voice_general_key
 pref_check_for_updates
 pref_clipboard_history_screen
