@@ -10,11 +10,37 @@ import kotlin.math.*
 
 internal data class EncodedVoice(val speaker: FloatArray, val codes: IntArray, val frames: Int, val referenceOffsetSamples: Int = 0, val referenceSamples: Int = 0, val referenceSampleRate: Int = 0, val preparationNotes: String = "", val selected: IntRange? = null)
 
+internal data class ReferenceBlock(val start: Int, val end: Int, val keepStart: Int, val keepEnd: Int)
+
+internal fun referenceBlocks(frames: Int, selected: IntRange?): List<ReferenceBlock> {
+    require(frames in 1..375)
+    val focus = selected ?: (0 until frames)
+    require(!focus.isEmpty() && focus.first >= 0 && focus.last < frames && focus.count() <= 100)
+    val blocks = mutableListOf(ReferenceBlock(focus.first, focus.last + 1, focus.first, focus.last + 1))
+    fun addRegion(from: Int, until: Int) {
+        var first = from
+        while (first < until) {
+            val last = minOf(until, first + 76)
+            var start = maxOf(0, first - 12)
+            var end = minOf(frames, last + 12)
+            if (end - start < 38) {
+                start = maxOf(0, end - 38)
+                end = minOf(frames, start + 38)
+            }
+            blocks.add(ReferenceBlock(start, end, first, last))
+            first = last
+        }
+    }
+    addRegion(0, focus.first)
+    addRegion(focus.last + 1, frames)
+    return blocks
+}
+
 internal class VieNeuVoiceEncoder(private val directory: File, private val check: () -> Unit, private val codecGraph: File = File(directory, "codec/moss_audio_tokenizer_encode.onnx")) {
     private val environment = OrtEnvironment.getEnvironment()
     private fun floats(values: FloatArray, vararg shape: Long) = OnnxTensor.createTensor(environment, FloatBuffer.wrap(values), shape)
     private fun integers(values: IntArray, vararg shape: Long) = OnnxTensor.createTensor(environment, IntBuffer.wrap(values), shape)
-    private fun <T> graph(name: String, feeds: () -> Map<String, OnnxTensor>, result: (OrtSession.Result) -> T): T {
+    private fun <T> withGraph(name: String, action: (OrtSession) -> T): T {
         check()
         return OrtSession.SessionOptions().use { options ->
             options.setIntraOpNumThreads(
@@ -25,12 +51,44 @@ internal class VieNeuVoiceEncoder(private val directory: File, private val check
             options.addConfigEntry("session.intra_op.allow_spinning", "0")
             options.setMemoryPatternOptimization(false)
             environment.createSession((if (name == "codec/moss_audio_tokenizer_encode.onnx") codecGraph else File(directory, name)).absolutePath, options).use { session ->
-                val values = feeds()
-                try { session.run(values).use { check(); result(it) } }
-                finally { values.values.toSet().forEach { it.close() } }
+                action(session)
             }
         }
     }
+    private fun <T> graph(name: String, feeds: () -> Map<String, OnnxTensor>, result: (OrtSession.Result) -> T): T =
+        withGraph(name) { session ->
+            val values = feeds()
+            try { session.run(values).use { check(); result(it) } }
+            finally { values.values.toSet().forEach { it.close() } }
+        }
+
+    private fun encodeBlocks(samples: FloatArray, frames: Int, selected: IntRange?): IntArray =
+        withGraph("codec/moss_audio_tokenizer_encode.onnx") { session ->
+            val result = IntArray(frames * 16)
+            for (block in referenceBlocks(frames, selected)) {
+                check()
+                val offset = block.start * 3840
+                val count = (block.end - block.start) * 3840
+                val stereo = FloatArray(2 * count)
+                samples.copyInto(stereo, 0, offset, minOf(offset + count, samples.size))
+                stereo.copyInto(stereo, count, 0, count)
+                floats(stereo, 1, 2, count.toLong()).use { wave ->
+                    integers(intArrayOf(count), 1).use { lengths ->
+                        session.run(mapOf("waveform" to wave, "input_lengths" to lengths)).use { output ->
+                            val codes = (output[0] as OnnxTensor).intBuffer
+                            require(codes.remaining() >= (block.end - block.start) * 16) {
+                                "Bộ mã hóa mẫu trả thiếu dữ liệu."
+                            }
+                            codes.position((block.keepStart - block.start) * 16)
+                            codes.get(result, block.keepStart * 16, (block.keepEnd - block.keepStart) * 16)
+                        }
+                    }
+                }
+            }
+            check()
+            result
+        }
+
     private fun array(value: OnnxTensor): FloatArray = value.floatBuffer.let { buffer -> FloatArray(buffer.remaining()).also { buffer.get(it) } }
 
     fun encode(reference: VoiceReference, denoise: Boolean, stage: (String) -> Unit): EncodedVoice {
@@ -52,23 +110,12 @@ internal class VieNeuVoiceEncoder(private val directory: File, private val check
         check()
         stage("Đang mã hóa âm thanh mẫu")
         val input48 = VoiceCloneDsp.resample(wave.samples, wave.sampleRate, 48_000, check)
-        val count = ((input48.size + 3839) / 3840) * 3840
-        val stereo = FloatArray(count * 2)
-        input48.copyInto(stereo); input48.copyInto(stereo, count)
-        val codes = graph("codec/moss_audio_tokenizer_encode.onnx", {
-            mapOf("waveform" to floats(stereo, 1, 2, count.toLong()), "input_lengths" to integers(intArrayOf(count), 1))
-        }) { outputs ->
-            val tensor = outputs[0] as OnnxTensor
-            val buffer = tensor.intBuffer
-            val frames = count / 3840
-            require(buffer.remaining() >= frames * 16) { "Bộ mã hóa mẫu trả thiếu dữ liệu." }
-            IntArray(frames * 16).also { buffer.get(it) }
-        }
-        val frames = count / 3840
+        val frames = (input48.size + 3839) / 3840
         require(frames in 1..375)
         val selected = if (frames > 100) VoiceReferenceQuality.selectFrameRange(
             wave = input48, sampleRate = 48000, frameSamples = 3840, totalFrames = frames, check = check,
         ) else null
+        val codes = encodeBlocks(input48, frames, selected)
         return EncodedVoice(speaker, codes, frames, 0, wave.samples.size, wave.sampleRate, notes, selected)
     }
 

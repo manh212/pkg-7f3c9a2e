@@ -103,6 +103,25 @@ class ClonedVoiceTransferTest {
   }
 
   @Test
+  fun referenceWindowsKeepEveryFrameOnceWithoutSplittingTheSelectedPrompt() {
+    for (frames in 38..375) {
+      val ranges = if (frames <= 100) listOf<IntRange?>(null)
+        else listOf(0 until 100, frames - 38 until frames, (frames - 80) / 2 until (frames - 80) / 2 + 80)
+      for (range in ranges) {
+        val blocks = vn.nghetruyen.app.audio.localtts.referenceBlocks(frames, range)
+        assertEquals(range ?: (0 until frames), blocks.first().start until blocks.first().end)
+        val seen = IntArray(frames)
+        for (block in blocks) {
+          assertTrue(block.start >= 0 && block.end <= frames && block.end - block.start in 38..100)
+          assertTrue(block.keepStart >= block.start && block.keepEnd <= block.end)
+          for (i in block.keepStart until block.keepEnd) seen[i]++
+        }
+        assertTrue(seen.all { it == 1 })
+      }
+    }
+  }
+
+  @Test
   fun tunedDefaultsKeepEveryFrameAndSettingsOnLocalTransfer() {
     val settings = JSONObject().put("style_token_id", 17).put("top_k", 8).put("temperature", 0.45)
       .put("top_p", 0.95).put("use_ref_codes", true).put("repetition_penalty", 1.2)
