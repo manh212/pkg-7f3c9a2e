@@ -62,7 +62,9 @@ import com.google.android.accessibility.utils.output.Utterance;
 import com.google.android.libraries.accessibility.utils.log.LogUtils;
 import java.lang.reflect.Method;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.checkerframework.checker.initialization.qual.UnderInitialization;
 import org.checkerframework.checker.nullness.qual.Nullable;
@@ -117,7 +119,9 @@ public class AccessibilityEventProcessor implements DisplayStateChangedListener 
    * selected event over and over, such as Samsung's equalizer about every 10 ms, and each one
    * would be spoken. Each repeat starts the time over, so a steady stream stays quiet.
    */
-  @VisibleForTesting static final long REPEATED_SELECTED_MS = 1000;
+  @VisibleForTesting static final long REPEATED_SELECTED_MS = 2000;
+  private static final int MAX_RECENT_SELECTED_SIGNATURES = 8;
+  private static final String MESSENGER_PACKAGE = "com.facebook.orca";
   private static final long DELAY_LYNX_SELECTED_AFTER_A11Y_FOCUS_MS = 250;
   private static final String LYNX_CLASS_PREFIX = "com.lynx.tasm.";
   private static final long REPEATED_PANE_MS = 2000L;
@@ -180,9 +184,8 @@ public class AccessibilityEventProcessor implements DisplayStateChangedListener 
   private AccessibilityEvent lastFocusedEvent;
   private long lastA11yFocusedTimeMs = 0L;
   @Nullable private CharSequence lastA11yFocusedPackage;
-  private @Nullable String lastSelectedSignature;
-  private @Nullable AccessibilityNodeInfo lastSelectedSource;
-  private long lastSelectedTime;
+  private final RecentSelectedTracker recentSelectedTracker =
+      new RecentSelectedTracker(REPEATED_SELECTED_MS, MAX_RECENT_SELECTED_SIGNATURES);
 
   private boolean speakWhenScreenOff = false;
 
@@ -685,16 +688,64 @@ public class AccessibilityEventProcessor implements DisplayStateChangedListener 
    * position, within {@link #REPEATED_SELECTED_MS} of the last selected event.
    */
   private boolean isRepeatedSelectedEvent(AccessibilityEvent event) {
-    String signature = selectedSignature(event);
-    long time = event.getEventTime();
-    boolean sameAsLast =
-        signature.equals(lastSelectedSignature) && time - lastSelectedTime < REPEATED_SELECTED_MS;
-    @Nullable AccessibilityNodeInfo source = event.getSource();
-    sameAsLast = sameAsLast && source != null && source.equals(lastSelectedSource);
-    lastSelectedSignature = signature;
-    lastSelectedSource = source;
-    lastSelectedTime = time;
-    return sameAsLast;
+    if (!hasSelectedAnnouncementText(event.getContentDescription(), event.getText())) {
+      return false;
+    }
+    return recentSelectedTracker.recordAndCheckRepeated(
+        selectedSignature(event), event.getEventTime());
+  }
+
+  @VisibleForTesting
+  static boolean hasSelectedAnnouncementText(
+      @Nullable CharSequence contentDescription, @Nullable List<? extends CharSequence> text) {
+    if (contentDescription != null && contentDescription.toString().trim().length() > 0) {
+      return true;
+    }
+    if (text != null) {
+      for (CharSequence item : text) {
+        if (item != null && item.toString().trim().length() > 0) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  @VisibleForTesting
+  static final class RecentSelectedTracker {
+    private final long windowMs;
+    private final int maxEntries;
+    private final LinkedHashMap<String, Long> recentTimes = new LinkedHashMap<>();
+
+    RecentSelectedTracker(long windowMs, int maxEntries) {
+      this.windowMs = windowMs;
+      this.maxEntries = maxEntries;
+    }
+
+    boolean recordAndCheckRepeated(String signature, long eventTimeMs) {
+      Long previousTime = recentTimes.remove(signature);
+      boolean repeated =
+          previousTime != null
+              && eventTimeMs >= previousTime
+              && (eventTimeMs - previousTime) < windowMs;
+      Iterator<Map.Entry<String, Long>> it = recentTimes.entrySet().iterator();
+      while (it.hasNext()) {
+        Map.Entry<String, Long> entry = it.next();
+        long age = eventTimeMs - entry.getValue();
+        if (age < 0 || age >= windowMs) {
+          it.remove();
+        }
+      }
+      recentTimes.put(signature, eventTimeMs);
+      while (recentTimes.size() > maxEntries) {
+        Iterator<String> oldest = recentTimes.keySet().iterator();
+        if (oldest.hasNext()) {
+          oldest.next();
+          oldest.remove();
+        }
+      }
+      return repeated;
+    }
   }
 
   private static String selectedSignature(AccessibilityEvent event) {
@@ -734,8 +785,52 @@ public class AccessibilityEventProcessor implements DisplayStateChangedListener 
     return className != null && className.toString().startsWith(LYNX_CLASS_PREFIX);
   }
 
+  private boolean isUnsolicitedMessengerSelectedEvent(final AccessibilityEvent event) {
+    CharSequence packageName = event.getPackageName();
+    if (packageName == null || !MESSENGER_PACKAGE.contentEquals(packageName)) {
+      return false;
+    }
+    AccessibilityNodeInfo source = event.getSource();
+    if (source == null) {
+      return false;
+    }
+    AccessibilityNodeInfoCompat sourceCompat = AccessibilityNodeInfoUtils.toCompat(source);
+    return isUnsolicitedMessengerSelectedEvent(
+        packageName,
+        Role.getRole(sourceCompat),
+        sourceCompat.isFocused(),
+        sourceCompat.isAccessibilityFocused(),
+        AccessibilityNodeInfoUtils.isKeyboard(sourceCompat),
+        event.getItemCount(),
+        event.getCurrentItemIndex());
+  }
+
+  @VisibleForTesting
+  static boolean isUnsolicitedMessengerSelectedEvent(
+      @Nullable CharSequence packageName,
+      int role,
+      boolean isFocused,
+      boolean isAccessibilityFocused,
+      boolean isKeyboard,
+      int itemCount,
+      int currentItemIndex) {
+    if (packageName == null || !MESSENGER_PACKAGE.contentEquals(packageName)) {
+      return false;
+    }
+    if (isFocused || isAccessibilityFocused || isKeyboard) {
+      return false;
+    }
+    if (role == Role.ROLE_PROGRESS_BAR || role == Role.ROLE_SEEK_CONTROL) {
+      return false;
+    }
+    return itemCount < 0 && currentItemIndex < 0;
+  }
+
   private boolean shouldKeepViewSelectedEvent(final AccessibilityEvent event) {
     if (isSpuriousLynxSelectedAfterA11yFocus(event)) {
+      return false;
+    }
+    if (isUnsolicitedMessengerSelectedEvent(event)) {
       return false;
     }
     if (lastFocusedEvent == null) {
