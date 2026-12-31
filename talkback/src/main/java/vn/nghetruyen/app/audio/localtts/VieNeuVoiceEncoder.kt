@@ -44,7 +44,7 @@ internal class VieNeuVoiceEncoder(private val directory: File, private val check
         check()
         return OrtSession.SessionOptions().use { options ->
             options.setIntraOpNumThreads(
-                (Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1)
+                Runtime.getRuntime().availableProcessors().coerceIn(2, 8)
             )
             options.setInterOpNumThreads(1)
             options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)

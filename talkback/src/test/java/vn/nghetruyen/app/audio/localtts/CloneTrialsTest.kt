@@ -9,10 +9,10 @@ import org.junit.Test
 
 class CloneTrialsTest {
     @Test fun expandedSearchIsAutomaticAndPreservesSettings() {
-        for (n in listOf(1, 2, 6, 14, 80)) {
+        for (n in listOf(1, 2, 6, 14, 24)) {
             val choices = CloneTrials.schedule(n)
-            assertEquals(384, choices.size)
-            assertEquals(384, choices.distinct().size)
+            assertEquals(144, choices.size)
+            assertEquals(144, choices.distinct().size)
             for (source in 0 until n) {
                 val keys = choices.filter { it.source == source }.map { it.sampling.topK }
                 assertTrue(keys.containsAll(listOf(8, 10, 32)))
@@ -38,7 +38,7 @@ class CloneTrialsTest {
                 else -> 0.65
             }
         }
-        assertEquals(512, all.size)
+        assertEquals(180, all.size)
         assertEquals(improved, winner.first().option)
     }
 
@@ -67,9 +67,9 @@ class CloneTrialsTest {
             }
         }
         assertEquals(options[1], best.first().option)
-        assertEquals(4, best.size)
+        assertEquals(2, best.size)
         assertFalse(best.any { it.option == options[0] })
-        assertEquals(512, best.first().attempts)
+        assertEquals(180, best.first().attempts)
         assertEquals(5, best.first().scores.size)
         assertTrue(steps.zipWithNext().all { it.second >= it.first })
         assertEquals(99, steps.last())
@@ -88,9 +88,19 @@ class CloneTrialsTest {
         for (n in 1..6) {
             val available = options.take(n).zip(scores).toMap()
             val result = CloneTrials.selectTop(1, { true }, {}) { option, _ -> available[option] }
-            assertEquals(available.keys.sortedByDescending { available[it] }.take(4), result.map { it.option })
+            assertEquals(available.keys.sortedByDescending { available[it] }.take(2), result.map { it.option })
             assertTrue(result.all { it.scores.size == 5 })
         }
+    }
+
+    @Test fun validatesOnlyTopCandidatesToReduceLatency() {
+        val validated = mutableSetOf<CloneTrials.Option>()
+        val result = CloneTrials.selectTop(3, { true }, {}) { option, prompt ->
+            if (prompt in CloneTrials.validation) validated.add(option)
+            0.75
+        }
+        assertEquals(CloneTrials.VALIDATION_LIMIT, validated.size)
+        assertEquals(CloneTrials.FINALISTS_LIMIT, result.size)
     }
 
     @Test fun rejectsIncompleteOrChangedDownload() {

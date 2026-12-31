@@ -7,8 +7,10 @@ import kotlin.math.sqrt
 import org.json.JSONObject
 
 internal object CloneTrials {
-    const val LIMIT = 384
-    const val REFINEMENTS = 128
+    const val LIMIT = 144
+    const val REFINEMENTS = 36
+    const val VALIDATION_LIMIT = 24
+    const val FINALISTS_LIMIT = 2
     val screening = listOf("Hôm qua tôi gặp lại một người bạn cũ.", "Chiều nay mẹ về lúc mấy giờ?")
     val validation = listOf("Chúng ta về thôi.", "Buổi sáng nắng nhẹ trải dài trên con đường nhỏ ven sông.", "Cảm ơn.")
     data class Option(val source: Int, val sampling: VoiceSampling)
@@ -202,15 +204,16 @@ internal object CloneTrials {
         screen(initial, 40, 28)
         val extra = refine(initial, screened.sortedByDescending { it.rank }, sources)
         screen(extra, 68, 12)
+        val candidates = screened.sortedByDescending { it.rank }.take(VALIDATION_LIMIT)
         val finalists = mutableListOf<Result>()
-        for ((i, item) in screened.sortedByDescending { it.rank }.withIndex()) {
+        for ((i, item) in candidates.withIndex()) {
             val candidate = evaluate(item.option, validation, item.scores)
             if (candidate != null) finalists.add(candidate)
-            progress(80 + (i + 1) * 19 / screened.size)
+            progress(80 + (i + 1) * 19 / candidates.size)
         }
         if (!active()) throw InterruptedException()
         return finalists.sortedWith(compareByDescending<Result> { it.mean }.thenByDescending { it.rank })
-            .take(4)
+            .take(FINALISTS_LIMIT)
             .map { it.copy(attempts = initial.size + extra.size) }
     }
 }

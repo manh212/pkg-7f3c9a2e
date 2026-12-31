@@ -225,8 +225,8 @@ internal object CleanSpeech {
                 add(ordered, total - length, length)
             }
         }
-        val mixes = if (filtered) listOf(1f) else listOf(1f, 0f, 0.65f, 0.35f)
-        val samples = selected.values.take(20)
+        val mixes = if (filtered) listOf(1f) else listOf(1f, 0f, 0.65f)
+        val samples = selected.values.take(8)
         return mixes.flatMap { mix -> samples.map { it.copy(mix = mix) } }
     }
 }

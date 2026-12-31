@@ -177,7 +177,7 @@ internal class CloneWordCheck(
 
   private fun open(part: ZipformerModels.Part): OrtSession =
     OrtSession.SessionOptions().use { options ->
-      options.setIntraOpNumThreads(2)
+      options.setIntraOpNumThreads((Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 4))
       options.setInterOpNumThreads(1)
       options.addConfigEntry("session.intra_op.allow_spinning", "0")
       env.createSession(File(directory, part.fileName).absolutePath, options).also { sessions.add(it) }

@@ -164,6 +164,12 @@ class AiVoiceCloneActivity : Activity() {
     }
   }
 
+  private val cloneJobListener: (VoiceCloneService.State) -> Unit = { state ->
+    if (!destroyed.get() && !isFinishing) {
+      syncCloneJobState(state)
+    }
+  }
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.isLicensed(this)) {
@@ -174,7 +180,9 @@ class AiVoiceCloneActivity : Activity() {
     title = getString(R.string.ai_tts_clone_title)
     pendingExportId = savedInstanceState?.getString(STATE_EXPORT_ID)
     pendingExportLabel = savedInstanceState?.getString(STATE_EXPORT_LABEL)
-    AiVoiceCloner.cleanStaleDrafts(this)
+    if (VoiceCloneService.state is VoiceCloneService.State.Idle) {
+      AiVoiceCloner.cleanStaleDrafts(this)
+    }
 
     form = CloneForm(this)
     setContentView(ScrollView(this).apply { addView(form) })
@@ -615,7 +623,10 @@ class AiVoiceCloneActivity : Activity() {
     processing = true
     form.enableControls(false)
     stopSearch.set(false)
-    modal = CloneProcessingDialog(this) { stopSearch.set(true) }.also { it.show() }
+    modal = CloneProcessingDialog(this) {
+      stopSearch.set(true)
+      VoiceCloneService.cancel(this)
+    }.also { it.show() }
   }
 
   private fun endSearch() {
@@ -627,57 +638,51 @@ class AiVoiceCloneActivity : Activity() {
   }
 
   private fun search(uri: Uri, duration: Double) {
-    val app = applicationContext
-    Thread({
-      var result: List<CloneOptimizer.Winner> = emptyList()
-      var failure: String? = null
-      try {
-        android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
-        var last = -1
-        result = CloneOptimizer.run(
-          app, uri, duration,
-          active = { !destroyed.get() && !stopSearch.get() },
-          progress = { percent ->
-            if (percent > last) {
-              last = percent
-              runOnUiThread {
-                if (!destroyed.get() && !stopSearch.get()) modal?.bar?.progress = percent
-              }
-            }
-          },
-        )
-      } catch (_: OutOfMemoryError) {
-        failure = "Không đủ bộ nhớ. Hãy chọn tệp ngắn hơn."
-      } catch (e: Exception) {
-        failure = when {
-          !AiVoiceModels.isCloneReady(app) -> "Dữ liệu nhân bản bị lỗi. Hãy chọn lại tệp để tải lại dữ liệu."
-          e is IllegalArgumentException -> "Cần ít nhất 3 giây tiếng nói rõ. Hãy chọn mẫu khác."
-          e is CloneOptimizer.NoMatch -> "Không có bản đọc nào đạt yêu cầu. Hãy chọn mẫu khác."
-          else -> "Không thể kiểm tra giọng. Hãy kiểm tra dữ liệu tải xuống và thử lại."
+    VoiceCloneService.start(this, uri, duration)
+  }
+
+  private fun syncCloneJobState(state: VoiceCloneService.State) {
+    when (state) {
+      is VoiceCloneService.State.Running -> {
+        if (selectedUri != state.sampleUri) {
+          selectedUri = state.sampleUri
+          form.showSample(true)
         }
+        beginSearch()
+        modal?.bar?.progress = state.progress
       }
-      runOnUiThread {
-        if (destroyed.get() || isFinishing || stopSearch.get() || selectedUri != uri) {
-          result.forEach { discard(app, it.draftId) }
-          if (!destroyed.get() && !isFinishing) {
-            endSearch()
-            form.pick.requestFocus()
-          }
-          return@runOnUiThread
-        }
-        winners = result
-        form.setOptions(result.map { it.similarity }, result.map { it.label })
+      is VoiceCloneService.State.Completed -> {
+        selectedUri = state.sampleUri
+        form.showSample(true)
+        winners = state.winners
+        form.setOptions(state.winners.map { it.similarity }, state.winners.map { it.label })
         endSearch()
-        if (result.isNotEmpty()) {
+        VoiceCloneService.consumeResult(this)
+        if (state.winners.isNotEmpty()) {
           val first = form.options.getChildAt(0)
           first.requestFocus()
           first.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
-        } else {
-          form.pick.requestFocus()
-          message(failure ?: "Không tạo được giọng nói.")
         }
       }
-    }, "ai-voice-clone-encode").start()
+      is VoiceCloneService.State.Failed -> {
+        selectedUri = state.sampleUri
+        form.showSample(true)
+        endSearch()
+        VoiceCloneService.consumeResult(this)
+        form.pick.requestFocus()
+        message(state.message)
+      }
+      is VoiceCloneService.State.Cancelled -> {
+        endSearch()
+        VoiceCloneService.consumeResult(this)
+        if (winners.isEmpty()) {
+          selectedUri = null
+          form.showSample(false)
+        }
+        form.pick.requestFocus()
+      }
+      is VoiceCloneService.State.Idle -> Unit
+    }
   }
 
   private fun stopPreview() {
@@ -819,7 +824,14 @@ class AiVoiceCloneActivity : Activity() {
     super.onBackPressed()
   }
 
+  override fun onStart() {
+    super.onStart()
+    VoiceCloneService.addListener(cloneJobListener)
+    syncCloneJobState(VoiceCloneService.state)
+  }
+
   override fun onStop() {
+    VoiceCloneService.removeListener(cloneJobListener)
     previewVersion++
     stopPlayback()
     super.onStop()
@@ -827,12 +839,15 @@ class AiVoiceCloneActivity : Activity() {
 
   override fun onDestroy() {
     destroyed.set(true)
+    VoiceCloneService.removeListener(cloneJobListener)
     modal?.finish()
     modal = null
     stopPlayback()
     AiVoiceModels.removeTtsListener(ttsListener)
-    AiVoiceCloner.deleteSample(selectedUri)
-    discardOptions()
+    if (isFinishing && !VoiceCloneService.isRunning()) {
+      AiVoiceCloner.deleteSample(selectedUri)
+      discardOptions()
+    }
     AiVoiceModels.removeCloneListener(cloneStateListener)
     super.onDestroy()
   }

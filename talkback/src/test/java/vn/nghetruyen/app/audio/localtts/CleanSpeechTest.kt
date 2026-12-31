@@ -48,8 +48,9 @@ class CleanSpeechTest {
         assertEquals(126000L, bank.best().first().at)
         val samples = CleanSpeech.candidates(bank.best(), 30)
         assertTrue(samples.map { it.seconds }.containsAll(listOf(8.0, 10.0, 32.0)))
-        assertTrue(samples.size <= 80)
-        assertTrue(samples.map { it.mix }.containsAll(listOf(0f, 0.35f, 0.65f, 1f)))
+        assertTrue(samples.size <= 24)
+        assertTrue(samples.map { it.mix }.containsAll(listOf(0f, 0.65f, 1f)))
+        assertFalse(samples.any { it.mix == 0.35f })
         assertFalse(CleanSpeech.candidates(bank.best(), 10).any { it.seconds > 10 })
     }
 
