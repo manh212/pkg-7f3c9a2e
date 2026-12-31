@@ -6,6 +6,8 @@ internal object TurboFrameState {
     const val GENERATED_CODEBOOKS = 14
     const val REFERENCE_FRAMES = 16
 
+    fun useFixedFrame(int4: Boolean, tuned: Boolean) = int4 && !tuned
+
     fun validatePolicy(generatedCodebooks: Int, referenceFrames: Int) {
         require(generatedCodebooks == 14 || generatedCodebooks == 16)
         require(referenceFrames in 16..128)

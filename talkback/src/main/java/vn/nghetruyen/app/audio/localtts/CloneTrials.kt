@@ -12,7 +12,8 @@ internal object CloneTrials {
     val screening = listOf("Hôm qua tôi gặp lại một người bạn cũ.", "Chiều nay mẹ về lúc mấy giờ?")
     val validation = listOf("Chúng ta về thôi.", "Buổi sáng nắng nhẹ trải dài trên con đường nhỏ ven sông.", "Cảm ơn.")
     data class Option(val source: Int, val sampling: VoiceSampling)
-    data class Result(val option: Option, val scores: List<Double>, val attempts: Int = 0) {
+    data class Result(val option: Option, val scores: List<Double>, val attempts: Int = 0,
+                      val brightnessDb: Double = 0.0, val brightnessMatch: Double? = null) {
         val mean = scores.average()
         val rank = mean - 0.25 * sqrt(scores.map { (it - mean) * (it - mean) }.average())
     }
@@ -75,7 +76,8 @@ internal object CloneTrials {
         return choices.drop(initial.size)
     }
 
-    fun tuning(s: VoiceSampling): JSONObject = JSONObject()
+    fun tuning(s: VoiceSampling, brightnessDb: Double = 0.0): JSONObject = JSONObject()
+        .put("brightness_db", brightnessDb.also { require(it in 0.0..1.6) })
         .put("style_token_id", s.style)
         .put("top_k", s.topK)
         .put("temperature", s.temperature.toDouble())
@@ -156,6 +158,34 @@ internal object CloneTrials {
             }
         }
         return false
+    }
+
+    fun balance(
+        original: Result,
+        target: Double?,
+        levels: List<Double>,
+        check: (Double, String) -> Pair<Double, Double>?,
+    ): Result {
+        val prompts = screening + validation
+        if (target == null || levels.size != prompts.size) return original
+        val actual = VoiceBrightness.median(levels)
+        var best = original.copy(brightnessMatch = VoiceBrightness.match(target, actual))
+        for (db in VoiceBrightness.gains(target, actual)) {
+            val valid = mutableListOf<Pair<Double, Double>>()
+            for (text in prompts) {
+                val measurement = check(db, text) ?: break
+                if (measurement.first !in -1.0..1.0 || !measurement.second.isFinite()) break
+                valid.add(measurement)
+            }
+            if (valid.size != prompts.size) continue
+            val similarity = valid.map { it.first }
+            val fit = VoiceBrightness.match(target, VoiceBrightness.median(valid.map { it.second }))
+            if (similarity.average() < original.mean - 0.005) continue
+            if (fit > requireNotNull(best.brightnessMatch)) {
+                best = original.copy(scores = similarity, brightnessDb = db, brightnessMatch = fit)
+            }
+        }
+        return best
     }
 
     fun selectTop(

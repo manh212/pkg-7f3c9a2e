@@ -46,6 +46,7 @@ public:
         float temp,
         int top_k,
         float top_p,
+        bool tuned,
         int32_t* out_codes,
         bool* out_ended
     ) const;

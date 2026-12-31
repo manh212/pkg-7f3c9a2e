@@ -1349,6 +1349,7 @@ bool NativeAcousticEngine::generate_frame(
     float temp,
     int top_k,
     float top_p,
+    bool tuned,
     int32_t* out_codes,
     bool* out_ended
 ) const {
@@ -1537,16 +1538,16 @@ bool NativeAcousticEngine::generate_frame(
         hb_xscale_loc = head_bank.quantize_hidden(step_hidden_loc, hb_qx_loc);
 
         for (int ch = 0; ch < codebooks; ++ch) {
-            const float ch_penalty = (ch == 0)
+            const float ch_penalty = (tuned || ch == 0)
                 ? penalty
                 : ((ch < 4) ? (1.0f + 0.25f * (penalty - 1.0f)) : 1.0f);
-            const float ch_temp = (ch == 0)
+            const float ch_temp = (tuned || ch == 0)
                 ? temp
                 : ((ch < 4) ? (temp * 0.90f) : ((ch < 8) ? (temp * 0.80f) : (temp * 0.68f)));
-            const float ch_top_p = (ch < 4)
+            const float ch_top_p = (tuned || ch < 4)
                 ? top_p
                 : ((ch < 8) ? std::min(top_p, 0.90f) : std::min(top_p, 0.85f));
-            const float ch_min_p = (ch == 0)
+            const float ch_min_p = (tuned || ch == 0)
                 ? 0.0f
                 : ((ch < 4) ? 0.03f : ((ch < 8) ? 0.05f : 0.07f));
             int32_t* hist = histories_flat + static_cast<size_t>(ch) * static_cast<size_t>(audio_vocab);

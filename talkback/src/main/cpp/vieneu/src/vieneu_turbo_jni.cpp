@@ -434,6 +434,7 @@ Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeGenerateFrame(
     jfloat temp,
     jint top_k,
     jfloat top_p,
+    jboolean tuned,
     jintArray out_codes_arr
 ) {
     if (acoustic_handle == 0 || head_bank_handle == 0 || !global_hidden_arr || !speech_start_arr ||
@@ -499,6 +500,7 @@ Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeGenerateFrame(
             temp,
             top_k,
             top_p,
+            tuned == JNI_TRUE,
             out_codes,
             &ended
         );

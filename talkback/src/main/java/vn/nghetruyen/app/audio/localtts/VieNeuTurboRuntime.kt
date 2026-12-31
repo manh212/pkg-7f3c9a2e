@@ -48,7 +48,7 @@ internal class VieNeuTurboRuntime(
     private val shareBackboneSession = config.optBoolean("share_backbone_session", false)
     private val prefill: OrtSession by lazy { session("vieneu_prefill.onnx") }
     private val decode: OrtSession by lazy { if (shareBackboneSession) prefill else session("vieneu_decode_step.onnx") }
-    private val acoustic: OrtSession by lazy { session(if (usesFrameGraph) "vieneu_frame.onnx" else "vieneu_acoustic_cached.onnx") }
+    private val fixedFrame: OrtSession by lazy { session("vieneu_frame.onnx") }
     private var codec: OrtSession? = null
     private val projection: OrtSession by lazy { session(projectionGraph) }
     private val projectionBuffer = ByteBuffer.allocateDirect(hidden * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
@@ -96,6 +96,33 @@ internal class VieNeuTurboRuntime(
     private val refPromptCache = mutableMapOf<String, FloatArray>()
     private data class GeneratedAudio(val samples: FloatArray, val frames: Int, val ended: Boolean)
     private data class AsyncCodecChunk(val samples: FloatArray?, val elapsedNs: Long)
+
+    private val acoustic: OrtSession by lazy {
+        val graph = session(LocalTtsRemoteModels.INT8_ACOUSTIC_FILENAME)
+        textHead = floats(textEmbedding, textVocabulary.toLong(), hidden.toLong()).also { weights += it }
+        audioHeads = List(codebooks) { channel ->
+            val size = audioVocabulary * hidden
+            val matrix = audioEmbedding.duplicate().apply { position(channel * size); limit((channel + 1) * size) }.slice()
+            OnnxTensor.createTensor(environment, matrix,
+                longArrayOf(audioVocabulary.toLong(), hidden.toLong())).also { weights += it }
+        }
+        projectionInput = floats(projectionBuffer, hidden.toLong()).also { weights += it }
+        acousticStartTensor = floats(acousticStartBuffer, 1, 2, hidden.toLong()).also { weights += it }
+        acousticTokenTensor = floats(acousticTokenBuffer, 1, 1, hidden.toLong()).also { weights += it }
+        acousticPositions = List(codebooks) { channel ->
+            (if (channel == 0) longs(longArrayOf(0, 1), 1, 2)
+                else longs(longArrayOf((channel + 1).toLong()), 1, 1)).also { weights += it }
+        }
+        emptyAcousticPast = buildMap {
+            for (i in 0 until localLayers) {
+                put("past_k_$i", floats(FloatArray(0), 1, localHeads.toLong(), 0,
+                    (hidden / localHeads).toLong()).also { weights += it })
+                put("past_v_$i", floats(FloatArray(0), 1, localHeads.toLong(), 0,
+                    (hidden / localHeads).toLong()).also { weights += it })
+            }
+        }
+        graph
+    }
 
     private fun readFloats(tensor: OnnxTensor): FloatArray {
         val buffer = floatView(tensor)
@@ -145,15 +172,6 @@ internal class VieNeuTurboRuntime(
                 speakerNormWeight = load("xvec_ln_w")
                 speakerNormBias = load("xvec_ln_b")
                 normEpsilon = load("xvec_ln_eps")[0]
-            }
-            if (!usesFrameGraph) {
-                textHead = floats(textEmbedding, textVocabulary.toLong(), hidden.toLong()).also { weights += it }
-                audioHeads = List(codebooks) { channel ->
-                    val size = audioVocabulary * hidden
-                    val matrix = audioEmbedding.duplicate().apply { position(channel * size); limit((channel + 1) * size) }.slice()
-                    OnnxTensor.createTensor(environment, matrix,
-                        longArrayOf(audioVocabulary.toLong(), hidden.toLong())).also { weights += it }
-                }
             }
             check(SeaPhonemizer.ensureLoaded()) { "Không thể nạp thư viện phiên âm." }
             phonemizer = SeaPhonemizer.open(File(directory, "sea_g2p.bin").absolutePath.toByteArray())
@@ -220,23 +238,6 @@ internal class VieNeuTurboRuntime(
                     }
                     if (backboneEngineHandle == 0L && decFile.isFile) {
                         backboneEngineHandle = VieNeuNativeOps.createBackboneEngine(decFile.absolutePath, sharedPath)
-                    }
-                }
-            }
-            if (!usesFrameGraph) {
-                projectionInput = floats(projectionBuffer, hidden.toLong()).also { weights += it }
-                acousticStartTensor = floats(acousticStartBuffer, 1, 2, hidden.toLong()).also { weights += it }
-                acousticTokenTensor = floats(acousticTokenBuffer, 1, 1, hidden.toLong()).also { weights += it }
-                acousticPositions = List(codebooks) { channel ->
-                    (if (channel == 0) longs(longArrayOf(0, 1), 1, 2)
-                        else longs(longArrayOf((channel + 1).toLong()), 1, 1)).also { weights += it }
-                }
-                emptyAcousticPast = buildMap {
-                    for (i in 0 until localLayers) {
-                        put("past_k_$i", floats(FloatArray(0), 1, localHeads.toLong(), 0,
-                            (hidden / localHeads).toLong()).also { weights += it })
-                        put("past_v_$i", floats(FloatArray(0), 1, localHeads.toLong(), 0,
-                            (hidden / localHeads).toLong()).also { weights += it })
                     }
                 }
             }
@@ -435,20 +436,19 @@ internal class VieNeuTurboRuntime(
         }
     }
 
-    private suspend fun frame(globalHidden: FloatArray, histories: Array<IntArray>, queues: Array<ArrayDeque<Int>>, samplingRandom: Random, params: VoiceSampling): Pair<IntArray, Boolean> {
-        if (usesFrameGraph) {
+    private suspend fun frame(globalHidden: FloatArray, histories: Array<IntArray>, queues: Array<ArrayDeque<Int>>, draws: DoubleArray, params: VoiceSampling, tuned: Boolean): Pair<IntArray, Boolean> {
+        if (TurboFrameState.useFixedFrame(usesFrameGraph, tuned)) {
             coroutineContext.ensureActive()
             val tensors = mutableListOf<OnnxTensor>()
             fun own(tensor: OnnxTensor) = tensor.also { tensors += it }
             try {
                 val history = IntArray(codebooks * audioVocabulary) { histories[it / audioVocabulary][it % audioVocabulary] }
-                val draws = DoubleArray(codebooks) { samplingRandom.nextDouble() }
                 val feeds = mapOf(
                     "global_hidden" to own(floats(globalHidden, 1, 1, hidden.toLong())),
                     "histories" to own(ints(history, codebooks.toLong(), audioVocabulary.toLong())),
                     "random_draws" to own(OnnxTensor.createTensor(environment, DoubleBuffer.wrap(draws), longArrayOf(codebooks.toLong()))),
                 )
-                return infer(acoustic, feeds).use { output ->
+                return infer(fixedFrame, feeds).use { output ->
                     val codes = outputLongs(output[0] as OnnxTensor).map { it.toInt() }.toIntArray()
                     val finished = ((output[1] as OnnxTensor).value as BooleanArray).single()
                     TurboFrameState.update(codes, histories, queues, audioPad, generatedCodebooks)
@@ -458,6 +458,7 @@ internal class VieNeuTurboRuntime(
             } finally { tensors.forEach { it.close() } }
         }
         var state: OrtSession.Result? = null
+        val decoder = acoustic
         val useNativeHeads = useWindowedCodec && headBankHandle != 0L
         try {
             if (useWindowedCodec) {
@@ -466,7 +467,7 @@ internal class VieNeuTurboRuntime(
                 acousticStartBuffer.put(speechStartEmb)
                 acousticStartBuffer.flip()
                 val feeds = emptyAcousticPast + mapOf("token_emb" to acousticStartTensor, "position_ids" to acousticPositions[0])
-                state = infer(acoustic, feeds)
+                state = infer(decoder, feeds)
             } else {
                 val created = mutableListOf<OnnxTensor>()
                 fun own(tensor: OnnxTensor) = tensor.also { created += it }
@@ -474,12 +475,12 @@ internal class VieNeuTurboRuntime(
                 System.arraycopy(speechStartEmb, 0, acousticStartArray, hidden, hidden)
                 val feeds = emptyAcousticPast + mapOf("token_emb" to own(floats(acousticStartArray, 1, 2, hidden.toLong())),
                     "position_ids" to acousticPositions[0])
-                state = try { infer(acoustic, feeds) } finally { created.forEach { it.close() } }
+                state = try { infer(decoder, feeds) } finally { created.forEach { it.close() } }
             }
             floatView(state[0] as OnnxTensor).get(slotScratch, 0, hidden)
             val slot = slotScratch
-            val codes = IntArray(codebooks)
-            for (channel in 0 until codebooks) {
+            val codes = IntArray(codebooks) { audioPad }
+            for (channel in 0 until generatedCodebooks) {
                 checkCurrent()
                 coroutineContext.ensureActive()
                 if (channel > 0) {
@@ -492,17 +493,17 @@ internal class VieNeuTurboRuntime(
                         acousticTokenBuffer.clear()
                         acousticTokenBuffer.put(srcSlice)
                         acousticTokenBuffer.flip()
-                        infer(acoustic, pastFeeds(state!!, localLayers) + mapOf("token_emb" to acousticTokenTensor, "position_ids" to position))
+                        infer(decoder, pastFeeds(state!!, localLayers) + mapOf("token_emb" to acousticTokenTensor, "position_ids" to position))
                     } else {
                         val token = floats(audioEmbedding.duplicate().apply { position(offset); limit(offset + hidden) }.slice(), 1, 1, hidden.toLong())
-                        try { infer(acoustic, pastFeeds(state!!, localLayers) + mapOf("token_emb" to token, "position_ids" to position)) }
+                        try { infer(decoder, pastFeeds(state!!, localLayers) + mapOf("token_emb" to token, "position_ids" to position)) }
                             finally { token.close() }
                     }
                     state!!.close()
                     state = next
                 }
                 val stepHidden = lastHiddenInto(state!!, hiddenScratch)
-                val draw = samplingRandom.nextDouble()
+                val draw = draws[channel]
                 val nativeToken = if (useNativeHeads) {
                     measure("native_projection") {
                         VieNeuNativeOps.projectAndSampleAudio(headBankHandle, channel, stepHidden, histories[channel], draw, params.penalty, params.temperature, params.topK, params.topP)
@@ -638,10 +639,11 @@ internal class VieNeuTurboRuntime(
         }
         metrics?.value("textTokens", phoneIds.size)
         val profile = resolveProfile(voice)
+        val tuned = profile.tuning != null
         val params = profile.tuning?.sampling(text) ?: VoiceSampling(style = config.getInt("default_style_token_id"))
         val references = if (params.useReference) selectReferences(profile) else emptyList()
         metrics?.value("style", params.style)
-        metrics?.value("sampling", if (usesFrameGraph && !(useWindowedCodec && acousticEngineHandle != 0L && headBankHandle != 0L)) "model" else "k${params.topK}/${params.temperature}")
+        metrics?.value("sampling", if (TurboFrameState.useFixedFrame(usesFrameGraph, tuned) && !(useWindowedCodec && acousticEngineHandle != 0L && headBankHandle != 0L)) "model" else "k${params.topK}/${params.temperature}")
         val anchor = measure("speakerAnchor") {
             speakerAnchors.getOrPut(voice) { speakerAnchor(profile.speaker) }
         }
@@ -674,14 +676,14 @@ internal class VieNeuTurboRuntime(
                 stream?.markDecodeStart()
                 val frames = mutableListOf<IntArray>()
                 var ended = false
-                val useNativeAcoustic = useWindowedCodec && acousticEngineHandle != 0L && headBankHandle != 0L
-                val histories = if (useNativeAcoustic) emptyArray() else Array(codebooks) { IntArray(audioVocabulary) }
-                val queues = if (useNativeAcoustic) emptyArray() else Array(codebooks) { ArrayDeque<Int>() }
+                var useNativeAcoustic = useWindowedCodec && acousticEngineHandle != 0L && headBankHandle != 0L
+                val histories = Array(codebooks) { IntArray(audioVocabulary) }
+                val queues = Array(codebooks) { ArrayDeque<Int>() }
                 val historiesFlat = if (useNativeAcoustic) IntArray(codebooks * audioVocabulary) else IntArray(0)
                 val ringBufFlat = if (useNativeAcoustic) IntArray(codebooks * 64) else IntArray(0)
                 val ringPos = if (useNativeAcoustic) IntArray(codebooks) else IntArray(0)
                 val ringSize = if (useNativeAcoustic) IntArray(codebooks) else IntArray(0)
-                val draws = if (useNativeAcoustic) DoubleArray(codebooks) else DoubleArray(0)
+                val draws = DoubleArray(codebooks)
                 val causalCodec = useWindowedCodec && codecEngineHandle != 0L
                 val asyncExecutor = if (causalCodec) codecExecutor else null
                 val useCausalPipeline = causalCodec && (stream != null || asyncExecutor != null)
@@ -774,8 +776,8 @@ internal class VieNeuTurboRuntime(
                         coroutineContext.ensureActive()
                         val frameStart = System.nanoTime()
                         val globalHidden = if (nativeBackboneActive) hiddenScratch else lastHiddenInto(state!!, hiddenScratch)
+                        for (ch in draws.indices) draws[ch] = samplingRandom.nextDouble()
                         val (codes, finished) = if (useNativeAcoustic) {
-                            for (ch in 0 until codebooks) draws[ch] = samplingRandom.nextDouble()
                             val frameCodes = IntArray(codebooks)
                             val endedFlag = measure("native_acoustic_frame") {
                                 VieNeuNativeOps.generateFrame(
@@ -794,16 +796,22 @@ internal class VieNeuTurboRuntime(
                                     ringPos,
                                     ringSize,
                                     frameCodes,
-                                    params.penalty, params.temperature, params.topK, params.topP,
+                                    params.penalty, params.temperature, params.topK, params.topP, tuned,
                                 )
                             }
                             if (endedFlag != null) {
                                 for (ch in generatedCodebooks until codebooks) frameCodes[ch] = audioPad
                                 frameCodes to endedFlag
                             }
-                            else frame(globalHidden, Array(codebooks) { IntArray(audioVocabulary) }, Array(codebooks) { ArrayDeque<Int>() }, samplingRandom, params)
+                            else {
+                                useNativeAcoustic = false
+                                for (previous in frames.takeLast(64)) {
+                                    TurboFrameState.update(previous, histories, queues, audioPad, generatedCodebooks)
+                                }
+                                frame(globalHidden, histories, queues, draws, params, tuned)
+                            }
                         } else {
-                            frame(globalHidden, histories, queues, samplingRandom, params)
+                            frame(globalHidden, histories, queues, draws, params, tuned)
                         }
                         metrics?.record("frame_step", System.nanoTime() - frameStart)
                         checkCurrent()

@@ -172,6 +172,7 @@ internal object VieNeuNativeOps {
         temp: Float = 0.8f,
         topK: Int = 25,
         topP: Float = 0.95f,
+        tuned: Boolean = false,
     ): Boolean? {
         if (acousticHandle == 0L || headBankHandle == 0L || !isLoaded || audioEmb == null || !audioEmb.isDirect) return null
         val safeText = if (textEmb != null && textEmb.isDirect) textEmb else null
@@ -195,6 +196,7 @@ internal object VieNeuNativeOps {
                 temp,
                 topK,
                 topP,
+                tuned,
                 outCodes,
             )
         }.getOrDefault(-1)
@@ -370,6 +372,7 @@ internal object VieNeuNativeOps {
         temp: Float,
         topK: Int,
         topP: Float,
+        tuned: Boolean,
         outCodes: IntArray,
     ): Int
     @JvmStatic private external fun nativeCreateBackboneEngine(decodeOnnxPath: String, sharedDataPath: String): Long
