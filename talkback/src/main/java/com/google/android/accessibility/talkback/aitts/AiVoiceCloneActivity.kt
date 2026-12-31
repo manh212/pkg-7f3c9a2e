@@ -39,7 +39,7 @@ internal class CloneForm(context: Context) : LinearLayout(context) {
     get() = (0 until options.childCount).firstOrNull { options.getChildAt(it).id == options.checkedRadioButtonId } ?: -1
 
   fun setOptions(scores: List<Double>, labels: List<String> = emptyList()) {
-    require(scores.size <= 4)
+    require(scores.size <= 5)
     options.clearCheck()
     options.removeAllViews()
     for ((index, score) in scores.withIndex()) {

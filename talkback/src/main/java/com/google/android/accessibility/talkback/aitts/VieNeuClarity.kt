@@ -10,9 +10,9 @@ import kotlin.math.sqrt
 import kotlin.math.withSign
 
 internal class VieNeuClarity(
-  brightness: Double = 0.8,
+  brightness: Double = 0.35,
   tone: VoiceTone = VoiceTone(),
-  private val transparentMode: Boolean = false,
+  private val transparentMode: Boolean = brightness == 0.0 && tone.isTransparent,
 ) {
   private class Biquad(
     private val b0: Double,
@@ -44,7 +44,7 @@ internal class VieNeuClarity(
   }
 
   private val warmth = peak(tone.warmthHz, tone.warmthDb, 1.1)
-  private val antiMud = peak(380.0, -1.0, 1.35)
+  private val antiMud = peak(380.0, -0.6, 1.35)
   private val presence = peak(tone.presenceHz, tone.presenceDb, 1.05)
   private val sibilanceBand = run {
     val angle = 2.0 * Math.PI * tone.sibilanceHz / 48000.0
@@ -61,8 +61,6 @@ internal class VieNeuClarity(
   private var deEssAmount = 0.0
   private var voiceEnv = 0.0
   private var levelGain = 1.0
-  private var desiredGain = 1.0
-  private var levelCountdown = 0
   private var limEnv = 0.0
   private var limGain = 1.0
 
@@ -95,17 +93,10 @@ internal class VieNeuClarity(
     deEssAmount += (if (target > deEssAmount) 0.008 else 0.0016) * (target - deEssAmount)
     val deEssed = shaped - deEssAmount * sibilant
 
-    val sq = deEssed * deEssed
-    voiceEnv += (if (sq > voiceEnv) 0.0045 else 0.00045) * (sq - voiceEnv)
-    if (levelCountdown == 0) {
-      levelCountdown = 63
-      val rms = sqrt(voiceEnv + 1e-12)
-      val lift = 1.0 + (makeup - 1.0) * ((rms - 0.009) / 0.035).coerceIn(0.0, 1.0)
-      desiredGain = if (rms > threshold) lift * (threshold / rms).pow(slope) else lift
-    } else {
-      levelCountdown--
-    }
-    levelGain += (if (desiredGain < levelGain) 0.0065 else 0.0009) * (desiredGain - levelGain)
+    val peakSample = abs(deEssed)
+    voiceEnv += (if (peakSample > voiceEnv) COMP_ENV_ATTACK else COMP_ENV_RELEASE) * (peakSample - voiceEnv)
+    val targetGain = if (voiceEnv > threshold) makeup * (threshold / voiceEnv).pow(slope) else makeup
+    levelGain += (if (targetGain < levelGain) COMP_GAIN_ATTACK else COMP_GAIN_RELEASE) * (targetGain - levelGain)
     return (deEssed * levelGain).toFloat()
   }
 
@@ -142,6 +133,10 @@ internal class VieNeuClarity(
     private const val LIM_CEILING = 0.7943282347242815 // -2.0 dBFS
     private const val LIM_ATTACK = 0.04081054851185535 // 1 - exp(-1 / (0.0005 * 48000))
     private const val LIM_RELEASE = 0.0003471619753039991 // 1 - exp(-1 / (0.060 * 48000))
+    private const val COMP_ENV_ATTACK = 0.01721162247394997 // 1 - exp(-1 / (0.0012 * 48000))
+    private const val COMP_ENV_RELEASE = 0.0002314545861822974 // 1 - exp(-1 / (0.090 * 48000))
+    private const val COMP_GAIN_ATTACK = 0.01379282269925435 // 1 - exp(-1 / (0.0015 * 48000))
+    private const val COMP_GAIN_RELEASE = 0.0002603828290982373 // 1 - exp(-1 / (0.080 * 48000))
 
     fun transparent(): VieNeuClarity = VieNeuClarity(brightness = 0.0, transparentMode = true)
   }

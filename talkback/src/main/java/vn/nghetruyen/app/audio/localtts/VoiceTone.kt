@@ -6,22 +6,25 @@ import kotlin.math.log10
 import org.json.JSONObject
 
 internal data class VoiceTone(
-    val warmthHz: Double = 170.0,
-    val warmthDb: Double = 2.0,
+    val warmthHz: Double = 200.0,
+    val warmthDb: Double = 0.85,
     val presenceHz: Double = 3300.0,
-    val presenceDb: Double = 1.4,
-    val sibilanceHz: Double = 6800.0,
-    val reductionDb: Double = 0.52,
-    val thresholdDb: Double = -19.5,
-    val ratio: Double = 2.8,
-    val makeupDb: Double = 2.6,
+    val presenceDb: Double = 0.70,
+    val sibilanceHz: Double = 6700.0,
+    val reductionDb: Double = 0.45,
+    val thresholdDb: Double = -16.0,
+    val ratio: Double = 2.2,
+    val makeupDb: Double = 1.8,
 ) {
     init {
         require(warmthHz in 120.0..275.0 && warmthDb in 0.0..2.8)
         require(presenceHz in 2600.0..4100.0 && presenceDb in 0.0..3.2)
         require(sibilanceHz in 5200.0..8500.0 && reductionDb in 0.0..3.0)
-        require(thresholdDb in -26.0..-12.0 && ratio in 1.0..3.6 && makeupDb in 0.0..4.0)
+        require(thresholdDb in -26.0..-10.0 && ratio in 1.0..4.5 && makeupDb in 0.0..6.0)
     }
+
+    val isTransparent: Boolean
+        get() = warmthDb == 0.0 && presenceDb == 0.0 && reductionDb == 0.0 && ratio == 1.0 && makeupDb == 0.0
 
     fun json(): JSONObject = JSONObject().put("version", 1)
         .put("warm_hz", warmthHz).put("warm_db", warmthDb)
@@ -91,16 +94,16 @@ internal data class VoiceBalance(val tone: VoiceTone, val brightness: Double) {
             val range = loud - db(voiced[voiced.lastIndex / 4].first)
             val tone = VoiceTone(
                 ((4..13).sumOf { it * total[it] } * 48000 / size / body).coerceIn(135.0, 250.0),
-                (2.25 - 0.14 * warm).coerceIn(1.2, 2.75),
+                (1.25 - 0.08 * warm).coerceIn(0.45, 1.4),
                 (3250 + 50 * (high + 18)).coerceIn(2900.0, 3650.0),
-                (1.45 - 0.09 * (high + 18)).coerceIn(0.4, 2.1),
+                (1.10 - 0.06 * (high + 18)).coerceIn(0.3, 1.5),
                 (top.sumOf { it.second } * 48000 / size / band).coerceIn(5500.0, 8200.0),
                 (0.48 + 0.024 * (hiss + 10)).coerceIn(0.24, 0.72),
-                (loud - 5.0).coerceIn(-24.0, -16.0),
-                (2.65 + 0.10 * (range - 8)).coerceIn(2.4, 3.2),
-                (2.85 - 0.22 * (loud + 15)).coerceIn(1.8, 3.6),
+                (loud - 2.0).coerceIn(-21.0, -14.0),
+                (2.1 + 0.06 * (range - 8)).coerceIn(1.9, 2.6),
+                (2.1 - 0.14 * (loud + 15)).coerceIn(1.2, 2.8),
             )
-            return VoiceBalance(tone, (0.75 - 0.07 * (high + 18)).coerceIn(0.15, 1.15))
+            return VoiceBalance(tone, (0.55 - 0.04 * (high + 18)).coerceIn(0.15, 0.9))
         }
     }
 }

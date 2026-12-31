@@ -197,24 +197,40 @@ internal object CloneOptimizer {
       }
       if (ranked.isEmpty()) throw NoMatch()
       val lead = ranked.first()
-      val baseBalance = lead.balance ?: VoiceBalance(VoiceTone(), 0.8)
+      val baseBalance = lead.balance ?: VoiceBalance(VoiceTone(), 0.35)
+      val transparentBalance = VoiceBalance(
+        VoiceTone(
+          warmthHz = baseBalance.tone.warmthHz,
+          warmthDb = 0.0,
+          presenceHz = baseBalance.tone.presenceHz,
+          presenceDb = 0.0,
+          sibilanceHz = baseBalance.tone.sibilanceHz,
+          reductionDb = 0.0,
+          thresholdDb = -12.0,
+          ratio = 1.0,
+          makeupDb = 0.0,
+        ),
+        0.0,
+      )
       val distinctProfiles = listOf(
+        "Gần giọng gốc nhất" to transparentBalance,
         "Cân bằng" to baseBalance,
         "Ấm và dày" to baseBalance.copy(
-          brightness = (baseBalance.brightness * 0.55).coerceIn(0.0, 1.6),
+          brightness = 0.15,
           tone = baseBalance.tone.copy(
-            warmthDb = (baseBalance.tone.warmthDb + 0.55).coerceAtMost(2.8),
-            presenceDb = (baseBalance.tone.presenceDb - 0.45).coerceAtLeast(0.2))),
+            warmthDb = (baseBalance.tone.warmthDb + 0.9).coerceIn(1.45, 2.05),
+            presenceDb = 0.25)),
         "Sáng và rõ lời" to baseBalance.copy(
-          brightness = (baseBalance.brightness + 0.5).coerceAtMost(1.55),
+          brightness = (baseBalance.brightness + 0.8).coerceIn(1.05, 1.45),
           tone = baseBalance.tone.copy(
-            warmthDb = (baseBalance.tone.warmthDb - 0.35).coerceAtLeast(0.4),
-            presenceDb = (baseBalance.tone.presenceDb + 0.6).coerceAtMost(2.8))),
+            warmthDb = 0.35,
+            presenceDb = (baseBalance.tone.presenceDb + 1.25).coerceIn(1.75, 2.4),
+            reductionDb = maxOf(baseBalance.tone.reductionDb, 0.55))),
         "Nén chắc đều tiếng" to baseBalance.copy(
           tone = baseBalance.tone.copy(
-            thresholdDb = (baseBalance.tone.thresholdDb - 3.0).coerceAtLeast(-26.0),
-            ratio = (baseBalance.tone.ratio + 0.6).coerceAtMost(3.6),
-            makeupDb = (baseBalance.tone.makeupDb + 1.1).coerceAtMost(4.0))),
+            thresholdDb = (baseBalance.tone.thresholdDb - 3.5).coerceAtLeast(-22.0),
+            ratio = (baseBalance.tone.ratio + 1.2).coerceIn(3.2, 4.2),
+            makeupDb = (baseBalance.tone.makeupDb + 2.4).coerceAtMost(5.5))),
       )
       val drafts = mutableListOf<String>()
       val previews = mutableMapOf<Int, FloatArray>()
