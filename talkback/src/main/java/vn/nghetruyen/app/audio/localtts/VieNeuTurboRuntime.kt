@@ -80,6 +80,8 @@ internal class VieNeuTurboRuntime(
     private var codecExecutor: ExecutorService? = null
     internal val hasInt8Acoustic: Boolean
         get() = acousticEngineHandle != 0L && VieNeuNativeOps.acousticEngineMode(acousticEngineHandle) == "int8_sdot"
+    internal var hasFp32Codec: Boolean = false
+        private set
     private lateinit var speakerWeight: FloatArray
     private lateinit var speakerBias: FloatArray
     private lateinit var speakerNormWeight: FloatArray
@@ -189,20 +191,26 @@ internal class VieNeuTurboRuntime(
                     }
                 }
             }
-            val codecFile = File(directory, "codec/moss_audio_tokenizer_decode_full.onnx")
+            val fp32CodecAvailable = LocalTtsRemoteModels.hasLocalFp32Codec(directory)
+            val codecRelPath = if (fp32CodecAvailable) LocalTtsRemoteModels.FP32_CODEC_ONNX_PATH else "codec/moss_audio_tokenizer_decode_full.onnx"
+            val codecFile = File(directory, codecRelPath)
             if (VieNeuNativeOps.isLoaded && codecFile.isFile) {
                 codecEngineHandle = VieNeuNativeOps.createCodecEngine(codecFile.absolutePath)
-                if (codecEngineHandle != 0L && VieNeuNativeOps.hasIndependentCodecPool()) {
-                    codecExecutor = Executors.newSingleThreadExecutor { runnable ->
-                        Thread(runnable, "meridian-codec-worker").apply {
-                            isDaemon = true
-                            priority = Thread.NORM_PRIORITY - 1
+                if (codecEngineHandle != 0L) {
+                    hasFp32Codec = fp32CodecAvailable
+                    if (VieNeuNativeOps.hasIndependentCodecPool()) {
+                        codecExecutor = Executors.newSingleThreadExecutor { runnable ->
+                            Thread(runnable, "meridian-codec-worker").apply {
+                                isDaemon = true
+                                priority = Thread.NORM_PRIORITY - 1
+                            }
                         }
                     }
                 }
             }
             if (codecEngineHandle == 0L) {
                 codec = session("codec/moss_audio_tokenizer_decode_full.onnx")
+                hasFp32Codec = false
             }
             decodeTokenTensor = floats(decodeTokenBuffer, 1, 1, hidden.toLong()).also { weights += it }
             decodePosTensor = OnnxTensor.createTensor(environment, decodePosBuffer, longArrayOf(1, 1)).also { weights += it }

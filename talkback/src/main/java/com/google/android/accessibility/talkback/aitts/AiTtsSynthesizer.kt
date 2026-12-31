@@ -163,16 +163,18 @@ class AiTtsSynthesizer(private val context: Context) {
     val reason = failure ?: cpuOnly[model.id]?.takeIf { it.first == model.revision }?.second
     val wantHybrid = model.id == TurboLocalTtsBridge.MODEL_LOW_ID
     val localInt8Ready = !wantHybrid || TurboLocalTtsBridge.hasLocalInt8Acoustic(context, model)
-    if (wantHybrid && !localInt8Ready) {
+    val localFp32CodecReady = !wantHybrid || TurboLocalTtsBridge.hasLocalFp32Codec(context, model)
+    if (wantHybrid && (!localInt8Ready || !localFp32CodecReady)) {
       AiVoiceModels.ensureNormalInt8AcousticInBackground(context)
     }
     val acousticUpgraded = wantHybrid && current != null && !current.hasInt8Acoustic && localInt8Ready
+    val codecUpgraded = wantHybrid && current != null && !current.hasFp32Codec && localFp32CodecReady
     val backendMatches = current != null && (
       reason != null ||
         (wantHybrid && current.profile.backend == LocalTtsRuntimeBackend.HYBRID_CPU_XNNPACK) ||
         (!wantHybrid && current.profile.backend != LocalTtsRuntimeBackend.HYBRID_CPU_XNNPACK)
       )
-    if (failure == null && current != null && current.modelId == model.id && current.revision == model.revision && backendMatches && !acousticUpgraded) {
+    if (failure == null && current != null && current.modelId == model.id && current.revision == model.revision && backendMatches && !acousticUpgraded && !codecUpgraded) {
       trace?.mark("runtime_reuse", "${describe(current)} fallback=${reason ?: "none"}")
       return current
     }
@@ -242,12 +244,11 @@ class AiTtsSynthesizer(private val context: Context) {
     }
 
   internal fun clarity(voiceId: String): VieNeuClarity {
-    val tuning = if (ClonedVoiceStore.isCustom(voiceId)) {
-      ClonedVoiceStore.profile(context, voiceId)?.let { VoiceTuning.parse(it) }
-    } else {
-      DefaultVoicePack.tuning(context, voiceId)
+    if (!ClonedVoiceStore.isCustom(voiceId)) {
+      return VieNeuClarity.transparent()
     }
-    return if (tuning == null) VieNeuClarity() else VieNeuClarity(tuning.brightness, tuning.tone)
+    val tuning = ClonedVoiceStore.profile(context, voiceId)?.let { VoiceTuning.parse(it) }
+    return if (tuning == null) VieNeuClarity.transparent() else VieNeuClarity(tuning.brightness, tuning.tone)
   }
 
   internal fun synthesizeClip(

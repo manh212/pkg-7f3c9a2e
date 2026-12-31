@@ -2271,14 +2271,22 @@ bool NativeCodecEngine::decode_stream(
     const int32_t nt = std::max(1, pool.num_threads());
 
     buf_a_.resize(static_cast<size_t>(num_frames) * kRvqHidden);
-    const float* rvq_bias_ptr = rvq_bias_sum_.data() + static_cast<size_t>(active_q - 1) * kRvqHidden;
     for (int32_t t = 0; t < num_frames; ++t) {
         float* dst = buf_a_.data() + static_cast<size_t>(t) * kRvqHidden;
+        int32_t frame_q = 0;
+        while (frame_q < active_q) {
+            int32_t c0 = codes[static_cast<size_t>(t) * codebooks + frame_q];
+            if (c0 < 0 || c0 >= kCodebookSize) break;
+            ++frame_q;
+        }
+        if (frame_q <= 0) {
+            std::memset(dst, 0, kRvqHidden * sizeof(float));
+            continue;
+        }
+        const float* rvq_bias_ptr = rvq_bias_sum_.data() + static_cast<size_t>(frame_q - 1) * kRvqHidden;
         std::memcpy(dst, rvq_bias_ptr, kRvqHidden * sizeof(float));
-        for (int32_t q = 0; q < active_q; ++q) {
+        for (int32_t q = 0; q < frame_q; ++q) {
             int32_t code = codes[static_cast<size_t>(t) * codebooks + q];
-            if (code < 0) code = 0;
-            if (code >= kCodebookSize) code = kCodebookSize - 1;
             const float* emb = quantizers_[q].codebook.data() + static_cast<size_t>(code) * kCodeDim;
             const float* wt = quantizers_[q].out_proj_t.data();
             for (int32_t c = 0; c < kCodeDim; ++c) {

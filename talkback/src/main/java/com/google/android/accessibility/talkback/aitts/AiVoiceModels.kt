@@ -289,13 +289,18 @@ object AiVoiceModels {
     val app = context.applicationContext
     if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.isLicensed(app)) return
     val model = exactModel(app, InternalAiTts.QUALITY_LOW) ?: return
-    if (TurboLocalTtsBridge.hasLocalInt8Acoustic(app, model)) return
+    val needInt8 = !TurboLocalTtsBridge.hasLocalInt8Acoustic(app, model)
+    val needFp32Codec = !TurboLocalTtsBridge.hasLocalFp32Codec(app, model)
+    if (!needInt8 && !needFp32Codec) return
     if (!normalAcousticUpgrading.compareAndSet(false, true)) return
     normalAcousticExecutor.execute {
       try {
-        runBlocking { TurboLocalTtsBridge.ensureLocalInt8Acoustic(app, model) }
+        runBlocking {
+          if (needInt8) TurboLocalTtsBridge.ensureLocalInt8Acoustic(app, model)
+          if (needFp32Codec) TurboLocalTtsBridge.ensureLocalFp32Codec(app, model)
+        }
       } catch (e: Exception) {
-        LogUtils.w(TAG, "Deferred normal-tier INT8 acoustic fetch failed: ${e.javaClass.simpleName}")
+        LogUtils.w(TAG, "Deferred normal-tier sidecar fetch failed: ${e.javaClass.simpleName}")
       } finally {
         normalAcousticUpgrading.set(false)
       }

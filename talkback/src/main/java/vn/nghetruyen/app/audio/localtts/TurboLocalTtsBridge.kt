@@ -35,6 +35,7 @@ object TurboLocalTtsBridge {
     ) : AutoCloseable {
         val sampleRate: Int get() = runtime.sampleRate
         internal val hasInt8Acoustic: Boolean get() = runtime.hasInt8Acoustic
+        internal val hasFp32Codec: Boolean get() = runtime.hasFp32Codec
 
         fun prepareText(text: String): String = runtime.prepareText(text)
 
@@ -86,6 +87,18 @@ object TurboLocalTtsBridge {
     suspend fun ensureLocalInt8Acoustic(context: Context, model: LocalTtsModel) = withContext(Dispatchers.IO) {
         val activeContext = coroutineContext
         LocalTtsRemoteModels.ensureInt8Acoustic(
+            context,
+            LocalTtsCatalog.directory(context, model),
+            { activeContext.ensureActive() },
+        )
+    }
+
+    fun hasLocalFp32Codec(context: Context, model: LocalTtsModel): Boolean =
+        LocalTtsRemoteModels.hasLocalFp32Codec(LocalTtsCatalog.directory(context, model))
+
+    suspend fun ensureLocalFp32Codec(context: Context, model: LocalTtsModel) = withContext(Dispatchers.IO) {
+        val activeContext = coroutineContext
+        LocalTtsRemoteModels.ensureFp32Codec(
             context,
             LocalTtsCatalog.directory(context, model),
             { activeContext.ensureActive() },
@@ -205,22 +218,18 @@ object TurboLocalTtsBridge {
             val current = RemoteModelStore.active(context, base)
             if (!release.requiresInstall(current)) {
                 if (modelId == MODEL_LOW_ID && current != null) {
-                    LocalTtsRemoteModels.ensureInt8Acoustic(
-                        context,
-                        LocalTtsCatalog.directory(context, current),
-                        { activeContext.ensureActive() },
-                    )
+                    val dir = LocalTtsCatalog.directory(context, current)
+                    LocalTtsRemoteModels.ensureInt8Acoustic(context, dir, { activeContext.ensureActive() })
+                    runCatching { LocalTtsRemoteModels.ensureFp32Codec(context, dir, { activeContext.ensureActive() }) }
                 }
                 onProgress(100)
                 return@withContext
             }
             val candidate = LocalTtsRemoteModels.stage(context, release, onProgress) { activeContext.ensureActive() }
             if (modelId == MODEL_LOW_ID) {
-                LocalTtsRemoteModels.ensureInt8Acoustic(
-                    context,
-                    LocalTtsCatalog.directory(context, candidate),
-                    { activeContext.ensureActive() },
-                )
+                val dir = LocalTtsCatalog.directory(context, candidate)
+                LocalTtsRemoteModels.ensureInt8Acoustic(context, dir, { activeContext.ensureActive() })
+                runCatching { LocalTtsRemoteModels.ensureFp32Codec(context, dir, { activeContext.ensureActive() }) }
             }
             RemoteModelStore.activate(context, candidate, base)
             onProgress(100)
@@ -229,11 +238,9 @@ object TurboLocalTtsBridge {
         if (LocalTtsRemoteModels.hasDirectUrls(base)) {
             LocalTtsRemoteModels.stageCatalog(context, base, onProgress) { activeContext.ensureActive() }
             if (modelId == MODEL_LOW_ID) {
-                LocalTtsRemoteModels.ensureInt8Acoustic(
-                    context,
-                    LocalTtsCatalog.directory(context, base),
-                    { activeContext.ensureActive() },
-                )
+                val dir = LocalTtsCatalog.directory(context, base)
+                LocalTtsRemoteModels.ensureInt8Acoustic(context, dir, { activeContext.ensureActive() })
+                runCatching { LocalTtsRemoteModels.ensureFp32Codec(context, dir, { activeContext.ensureActive() }) }
             }
             RemoteModelStore.activateCatalog(context, base)
             onProgress(100)

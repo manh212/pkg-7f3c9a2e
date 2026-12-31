@@ -155,4 +155,46 @@ internal object LocalTtsRemoteModels {
             },
         )
     }
+
+    const val FP32_CODEC_ONNX_PATH = "codec_fp32/moss_audio_tokenizer_decode_full.onnx"
+    private const val FP32_CODEC_ONNX_SIZE = 681_902L
+    private const val FP32_CODEC_ONNX_SHA256 =
+        "0fbbafe3fd4afa2a019af5c5ced204af6e2d1db044fa40f021525d2aee95b4ac"
+    private const val FP32_CODEC_ONNX_URL =
+        "https://vps.meridian.local/api/v1/assets/blob/$FP32_CODEC_ONNX_SHA256"
+
+    private const val FP32_CODEC_DATA_PATH = "codec_fp32/moss_audio_tokenizer_decode_shared.data"
+    private const val FP32_CODEC_DATA_SIZE = 44_198_912L
+    private const val FP32_CODEC_DATA_SHA256 =
+        "e69d52e0f4e84ca27850557ee54face46632d3a5a16c89bd246c7c408466dcad"
+    private const val FP32_CODEC_DATA_URL =
+        "https://vps.meridian.local/api/v1/assets/blob/$FP32_CODEC_DATA_SHA256"
+
+    fun hasLocalFp32Codec(directory: File): Boolean {
+        val onnx = File(directory, FP32_CODEC_ONNX_PATH)
+        val data = File(directory, FP32_CODEC_DATA_PATH)
+        return onnx.isFile && onnx.length() == FP32_CODEC_ONNX_SIZE &&
+            data.isFile && data.length() == FP32_CODEC_DATA_SIZE
+    }
+
+    suspend fun ensureFp32Codec(
+        context: Context,
+        directory: File,
+        checkActive: () -> Unit,
+    ) {
+        if (hasLocalFp32Codec(directory)) return
+        com.google.android.accessibility.talkback.actor.gemini.VpsAiProxy.init(context)
+        val onnxTarget = File(directory, FP32_CODEC_ONNX_PATH)
+        val dataTarget = File(directory, FP32_CODEC_DATA_PATH)
+        RemoteModelPackage.fetchPart(
+            RemotePackagePart(FP32_CODEC_DATA_URL, FP32_CODEC_DATA_SIZE, FP32_CODEC_DATA_SHA256),
+            dataTarget,
+            checkActive,
+        )
+        RemoteModelPackage.fetchPart(
+            RemotePackagePart(FP32_CODEC_ONNX_URL, FP32_CODEC_ONNX_SIZE, FP32_CODEC_ONNX_SHA256),
+            onnxTarget,
+            checkActive,
+        )
+    }
 }

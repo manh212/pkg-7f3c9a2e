@@ -596,6 +596,35 @@ class ReaderAudioTest {
   }
 
   @Test
+  fun transparentClarityPreservesSilenceMatchesStreamingAndLimitsPeaksWithoutEqBoost() {
+    assertTrue(VieNeuClarity.transparent().toPcm16(FloatArray(2048)).all { it.toInt() == 0 })
+    val sampleRate = 48000.0
+    val signal = FloatArray(4800) { i ->
+      val t = i / sampleRate
+      (0.35 * kotlin.math.sin(2.0 * Math.PI * 220.0 * t) +
+          0.20 * kotlin.math.sin(2.0 * Math.PI * 3800.0 * t)).toFloat()
+    }
+    val full = VieNeuClarity.transparent().toPcm16(signal)
+    val streamed = VieNeuClarity.transparent()
+    val part1 = streamed.toPcm16(signal.copyOfRange(0, 1920))
+    val part2 = streamed.toPcm16(signal.copyOfRange(1920, signal.size))
+    assertEquals(full.size, part1.size + part2.size)
+    for (i in part1.indices) assertEquals(full[i], part1[i])
+    for (i in part2.indices) assertEquals(full[1920 + i], part2[i])
+
+    val hot = FloatArray(2400) { i ->
+      kotlin.math.sin(2.0 * Math.PI * 1000.0 * i / sampleRate).toFloat()
+    }
+    val limited = VieNeuClarity.transparent().toPcm16(hot)
+    assertTrue(limited.drop(480).all { kotlin.math.abs(it.toInt()) < 28000 })
+
+    val tone = FloatArray(4800) { (0.2 * sin(2 * PI * 3300 * it / 48000)).toFloat() }
+    val cleanEnergy = VieNeuClarity.transparent().toPcm16(tone).drop(2400).sumOf { it.toDouble() * it.toDouble() }
+    val boostedEnergy = VieNeuClarity(1.6).toPcm16(tone).drop(2400).sumOf { it.toDouble() * it.toDouble() }
+    assertTrue(cleanEnergy < boostedEnergy)
+  }
+
+  @Test
   fun voiceReferencePreparationPreservesOriginalAudioWithoutGainOrChannelAlteration() {
     val rate = 48000
     val len = rate * 4

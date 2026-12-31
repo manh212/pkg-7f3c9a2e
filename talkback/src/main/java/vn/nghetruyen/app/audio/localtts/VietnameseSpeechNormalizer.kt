@@ -4,7 +4,7 @@ import java.util.Locale
 
 internal object VietnameseSpeechNormalizer {
 
-    internal const val CACHE_REVISION = "std-letters-symbols-v4"
+    internal const val CACHE_REVISION = "std-letters-symbols-v5-fp32codec"
 
     private val DIGITS = arrayOf("không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín")
     private val SCALES = arrayOf("", "nghìn", "triệu", "tỷ", "nghìn tỷ", "triệu tỷ")

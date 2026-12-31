@@ -9,7 +9,11 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import kotlin.math.withSign
 
-internal class VieNeuClarity(brightness: Double = 1.6, tone: VoiceTone = VoiceTone()) {
+internal class VieNeuClarity(
+  brightness: Double = 1.6,
+  tone: VoiceTone = VoiceTone(),
+  private val transparentMode: Boolean = false,
+) {
   private class Biquad(
     private val b0: Double,
     private val b1: Double,
@@ -59,6 +63,8 @@ internal class VieNeuClarity(brightness: Double = 1.6, tone: VoiceTone = VoiceTo
   private var levelGain = 1.0
   private var desiredGain = 1.0
   private var levelCountdown = 0
+  private var limEnv = 0.0
+  private var limGain = 1.0
 
   private val shelf = brightness.takeIf { it > 0.0 }?.let {
     val a = 10.0.pow(it / 40.0)
@@ -105,6 +111,18 @@ internal class VieNeuClarity(brightness: Double = 1.6, tone: VoiceTone = VoiceTo
 
   fun toPcm16(samples: FloatArray): ShortArray {
     val out = ShortArray(samples.size)
+    if (transparentMode) {
+      for (i in samples.indices) {
+        val clean = highPass65.step(samples[i].coerceIn(-1f, 1f).toDouble())
+        val av = abs(clean)
+        limEnv += (if (av > limEnv) LIM_ATTACK else LIM_RELEASE) * (av - limEnv)
+        val targetLim = if (limEnv > LIM_CEILING) LIM_CEILING / limEnv else 1.0
+        limGain += (if (targetLim < limGain) 0.25 else 0.002) * (targetLim - limGain)
+        val finalVal = (clean * limGain).coerceIn(-0.98, 0.98)
+        out[i] = (finalVal * 32767.0).roundToInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+      }
+      return out
+    }
     for (i in samples.indices) {
       val clamped = samples[i].coerceIn(-1f, 1f)
       var scaled = apply(clamped) * 32768f
@@ -121,5 +139,10 @@ internal class VieNeuClarity(brightness: Double = 1.6, tone: VoiceTone = VoiceTo
   companion object {
     private const val KNEE = 30200f
     private const val ROOM = 1800f
+    private const val LIM_CEILING = 0.7943282347242815 // -2.0 dBFS
+    private const val LIM_ATTACK = 0.04081054851185535 // 1 - exp(-1 / (0.0005 * 48000))
+    private const val LIM_RELEASE = 0.0003471619753039991 // 1 - exp(-1 / (0.060 * 48000))
+
+    fun transparent(): VieNeuClarity = VieNeuClarity(brightness = 0.0, transparentMode = true)
   }
 }
