@@ -9,17 +9,18 @@ import org.junit.Test
 
 class CloneTrialsTest {
     @Test fun expandedSearchIsAutomaticAndPreservesSettings() {
-        for (n in listOf(1, 2, 6, 14, 24)) {
+        for (n in listOf(1, 2, 3, 6)) {
             val choices = CloneTrials.schedule(n)
-            assertEquals(144, choices.size)
-            assertEquals(144, choices.distinct().size)
+            assertEquals(n * 6, choices.size)
+            assertEquals(n * 6, choices.distinct().size)
+            assertTrue(choices.map { it.sampling.style }.toSet().containsAll(listOf(16, 17)))
             for (source in 0 until n) {
                 val keys = choices.filter { it.source == source }.map { it.sampling.topK }
-                assertTrue(keys.containsAll(listOf(8, 10, 32)))
+                assertTrue(keys.containsAll(listOf(8, 10, 12)))
             }
             for (choice in choices) {
                 assertTrue(choice.sampling.useReference)
-                assertEquals(16, choice.sampling.style)
+                assertTrue(choice.sampling.style in listOf(16, 17))
                 val stored = JSONObject().put("tuning", CloneTrials.tuning(choice.sampling))
                 assertEquals(choice.sampling, VoiceTuning.parse(stored)?.normal)
             }
@@ -29,16 +30,18 @@ class CloneTrialsTest {
     @Test fun fineTuningCanWinAndDoesNotRepeatTheOriginalChoices() {
         val all = mutableSetOf<CloneTrials.Option>()
         val initial = CloneTrials.schedule(3)
-        val improved = initial.first().let { it.copy(sampling = it.sampling.copy(temperature = 0.65f - 0.03f)) }
+        val styleWinner = initial.first { it.sampling.style == 17 }
+        val improved = styleWinner.copy(sampling = styleWinner.sampling.copy(temperature = styleWinner.sampling.temperature - 0.04f))
         val winner = CloneTrials.selectTop(3, { true }, {}) { option, prompt ->
             if (prompt == CloneTrials.screening.first()) assertTrue(all.add(option))
             when (option) {
-                improved -> 0.86
-                initial.first() -> 0.80
+                improved -> 0.88
+                styleWinner -> 0.82
                 else -> 0.65
             }
         }
-        assertEquals(180, all.size)
+        assertEquals(initial.size + CloneTrials.REFINEMENTS, all.size)
+        assertEquals(17, winner.first().option.sampling.style)
         assertEquals(improved, winner.first().option)
     }
 
@@ -72,8 +75,8 @@ class CloneTrialsTest {
         assertEquals(options[1], best.first().option)
         assertEquals(2, best.size)
         assertFalse(best.any { it.option == options[0] })
-        assertEquals(180, best.first().attempts)
-        assertEquals(5, best.first().scores.size)
+        assertEquals(options.size + CloneTrials.REFINEMENTS, best.first().attempts)
+        assertEquals(CloneTrials.screening.size + CloneTrials.validation.size, best.first().scores.size)
         assertTrue(steps.zipWithNext().all { it.second >= it.first })
         assertEquals(99, steps.last())
         assertTrue(CloneTrials.selectTop(2, { true }, {}) { _, _ -> null }.isEmpty())
@@ -92,7 +95,7 @@ class CloneTrialsTest {
             val available = options.take(n).zip(scores).toMap()
             val result = CloneTrials.selectTop(1, { true }, {}) { option, _ -> available[option] }
             assertEquals(available.keys.sortedByDescending { available[it] }.take(2), result.map { it.option })
-            assertTrue(result.all { it.scores.size == 5 })
+            assertTrue(result.all { it.scores.size == CloneTrials.screening.size + CloneTrials.validation.size })
         }
     }
 

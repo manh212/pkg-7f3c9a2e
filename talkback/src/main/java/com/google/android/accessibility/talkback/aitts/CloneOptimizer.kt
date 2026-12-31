@@ -108,14 +108,38 @@ internal object CloneOptimizer {
       val center = anchors.maxBy { a -> anchors.sumOf { b -> CloneTrials.cosine(a, b) } }
       val consistent = anchors.filter { CloneTrials.cosine(center, it) >= 0.55 }
       val target = FloatArray(192) { i -> consistent.map { it[i].toDouble() }.average().toFloat() }
+      val sortedSources = sources.sortedWith(
+        compareByDescending<Source> { minOf(it.encoded.frames, 100) }
+          .thenByDescending { CloneTrials.cosine(target, it.encoded.speaker) }
+      )
+      val searchSources = buildList {
+        sortedSources.firstOrNull { it.sample.mix == 1f }?.let(::add)
+        sortedSources.firstOrNull { it.sample.mix != 1f && it !in this }?.let(::add)
+        for (candidate in sortedSources) {
+          if (size >= 3) break
+          if (candidate !in this) add(candidate)
+        }
+      }
+      fun concat16k(clips: List<FloatArray>): FloatArray {
+        val gap = 2400
+        val total = clips.sumOf { it.size } + gap * (clips.size - 1)
+        val out = FloatArray(total)
+        var pos = 0
+        for ((i, clip) in clips.withIndex()) {
+          clip.copyInto(out, pos)
+          pos += clip.size
+          if (i < clips.lastIndex) pos += gap
+        }
+        return out
+      }
       val synth = AiTtsSynthesizer(context)
       val rankedPair = try {
         CloneWordCheck(root, active).use { reader ->
           val levels = mutableMapOf<CloneTrials.Option, MutableList<Double>>()
           fun render(option: CloneTrials.Option, text: String, balance: VoiceBalance? = null, capture: ((FloatArray) -> Unit)? = null): FloatArray? {
             poll()
-            val data = sources[option.source].encoded
-            val id = ClonedVoiceStore.createDraft(context, data.speaker, data.codes, data.frames,
+            val data = searchSources[option.source].encoded
+            val id = ClonedVoiceStore.createDraft(context, target, data.codes, data.frames,
               model.upstreamRevision, data.selected, option.sampling, balance = balance)
             try {
               val clip = synth.synthesizeClip(text, id, model, null, captureDry = capture, isActive = active) ?: return null
@@ -128,7 +152,7 @@ internal object CloneOptimizer {
               try { synth.forgetVoice(id) } finally { ClonedVoiceStore.discardDraft(context, id) }
             }
           }
-          val finalists = CloneTrials.selectTop(sources.size, active, { n ->
+          val finalists = CloneTrials.selectTop(searchSources.size, active, { n ->
             progress(40 + (n - 40) * 50 / 59)
           }) { option, text ->
             val samples = render(option, text) ?: return@selectTop null
@@ -166,6 +190,7 @@ internal object CloneOptimizer {
             val candidates = mutableListOf<CloneTrials.Result>()
             for (setting in variants) {
               val scores = mutableListOf<Double>()
+              val chunks = mutableListOf<FloatArray>()
               val bands = mutableListOf<Double>()
               for ((j, samples) in dry.withIndex()) {
                 poll()
@@ -174,10 +199,17 @@ internal object CloneOptimizer {
                 val score = CloneTrials.cosine(target, encoder.identify(checked))
                 if (score !in -1.0..1.0) break
                 scores.add(score)
+                chunks.add(checked)
                 VoiceBrightness.measure16k(checked)?.let { bands.add(it) }
               }
               if (scores.size == prompts.size) {
-                candidates.add(CloneTrials.measureBrightness(result.copy(scores = scores,
+                val combined = if (chunks.size >= 2) {
+                  CloneTrials.cosine(target, encoder.identify(concat16k(chunks)))
+                } else {
+                  scores.average()
+                }
+                val scored = if (combined.isFinite() && combined in -1.0..1.0) List(scores.size) { combined } else scores
+                candidates.add(CloneTrials.measureBrightness(result.copy(scores = scored,
                   balance = setting, brightnessMatch = null), brightTarget, bands))
               }
             }
@@ -187,7 +219,7 @@ internal object CloneOptimizer {
           finalists.mapIndexed { index, result ->
             val source = result.option.source
             val reference = references.getOrPut(source) {
-              val audio = sources[source].sample.audio()
+              val audio = searchSources[source].sample.audio()
               VoiceBrightness.measure16k(VoiceCloneDsp.resample(audio, CleanSpeech.RATE, 16000, poll))
             }
             val measured = CloneTrials.measureBrightness(result, reference, levels[result.option].orEmpty())
@@ -248,14 +280,25 @@ internal object CloneOptimizer {
       fun scoreProfile(profileBalance: VoiceBalance): Pair<Double, List<Double>> {
         if (leadDry.isEmpty()) return lead.mean to lead.scores
         val scores = mutableListOf<Double>()
+        val chunks = mutableListOf<FloatArray>()
         for (clip in leadDry) {
           poll()
           val pcm = VieNeuClarity(profileBalance.brightness, profileBalance.tone).toPcm16(clip)
           val pcm16k = VoiceCloneDsp.resample(FloatArray(pcm.size) { pcm[it] / 32768f }, 48000, 16000, poll)
           val score = CloneTrials.cosine(target, encoder.identify(pcm16k))
-          if (score in -1.0..1.0) scores.add(score)
+          if (score in -1.0..1.0) {
+            scores.add(score)
+            chunks.add(pcm16k)
+          }
         }
-        return if (scores.isNotEmpty()) scores.average() to scores else lead.mean to lead.scores
+        if (scores.isEmpty()) return lead.mean to lead.scores
+        val combined = if (chunks.size >= 2) {
+          CloneTrials.cosine(target, encoder.identify(concat16k(chunks)))
+        } else {
+          scores.average()
+        }
+        val mean = if (combined.isFinite() && combined in -1.0..1.0) combined else scores.average()
+        return mean to scores
       }
       val drafts = mutableListOf<String>()
       val previews = mutableMapOf<Int, FloatArray>()
@@ -263,7 +306,7 @@ internal object CloneOptimizer {
         val winners = distinctProfiles.mapIndexed { index, (profileLabel, profileBalance) ->
           poll()
           if (!DeviceLicenseManager.isLicensed(context)) throw IOException()
-          val source = sources[lead.option.source]
+          val source = searchSources[lead.option.source]
           val data = source.encoded
           val (profileMean, profileScores) = scoreProfile(profileBalance)
           val record = JSONObject()
@@ -283,7 +326,7 @@ internal object CloneOptimizer {
             .put("scores", JSONArray(profileScores))
             .put("configurations", lead.attempts)
             .put("short_checks", lead.shortChecks)
-          val id = ClonedVoiceStore.createDraft(context, data.speaker, data.codes, data.frames,
+          val id = ClonedVoiceStore.createDraft(context, target, data.codes, data.frames,
             model.upstreamRevision, data.selected, lead.option.sampling, record, profileBalance)
           drafts.add(id)
           Winner(id, previews.getOrPut(lead.option.source) { source.sample.audio() }, profileMean, profileLabel)

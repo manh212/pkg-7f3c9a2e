@@ -7,12 +7,12 @@ import kotlin.math.sqrt
 import org.json.JSONObject
 
 internal object CloneTrials {
-    const val LIMIT = 144
-    const val REFINEMENTS = 36
-    const val VALIDATION_LIMIT = 24
+    const val LIMIT = 24
+    const val REFINEMENTS = 8
+    const val VALIDATION_LIMIT = 4
     const val FINALISTS_LIMIT = 2
-    val screening = listOf("Hôm qua tôi gặp lại một người bạn cũ.", "Chiều nay mẹ về lúc mấy giờ?")
-    val validation = listOf("Chúng ta về thôi.", "Buổi sáng nắng nhẹ trải dài trên con đường nhỏ ven sông.", "Cảm ơn.")
+    val screening = listOf("Buổi sáng nắng nhẹ trải dài trên con đường nhỏ ven sông.")
+    val validation = listOf("Hôm qua tôi gặp lại một người bạn cũ.", "Chiều nay mẹ về lúc mấy giờ?")
     data class Option(val source: Int, val sampling: VoiceSampling)
     data class Result(val option: Option, val scores: List<Double>, val attempts: Int = 0,
                       val brightnessMatch: Double? = null, val balance: VoiceBalance? = null,
@@ -26,60 +26,69 @@ internal object CloneTrials {
     }.thenByDescending { it.mean }
 
     fun schedule(sources: Int): List<Option> {
-        require(sources in 1..LIMIT / 3)
+        require(sources in 1..LIMIT)
+        val profiles = listOf(
+            Triple(10, 0.55f, 0.95f) to 1.20f,
+            Triple(8, 0.45f, 0.92f) to 1.15f,
+            Triple(12, 0.60f, 0.95f) to 1.20f,
+        )
         val choices = linkedSetOf<Option>()
-        for (k in listOf(10, 8, 32)) {
-            for (source in 0 until sources) {
-                choices.add(Option(source, VoiceSampling(topK = k, temperature = 0.65f)))
+        for (style in listOf(16, 17)) {
+            for ((triple, penalty) in profiles) {
+                val (topK, temperature, topP) = triple
+                for (source in 0 until sources) {
+                    choices.add(
+                        Option(
+                            source,
+                            VoiceSampling(
+                                style = style,
+                                topK = topK,
+                                temperature = temperature,
+                                topP = topP,
+                                penalty = penalty,
+                                useReference = true,
+                            ),
+                        )
+                    )
+                }
             }
         }
-        extend(choices, sources, LIMIT, 2026L)
         return choices.toList()
     }
 
-    private fun extend(choices: MutableSet<Option>, sources: Int, size: Int, seed: Long) {
-        val random = java.util.Random(seed)
-        val keys = intArrayOf(8, 10, 12, 16, 20, 24, 25, 28, 32)
-        var index = 0
-        while (choices.size < size) {
-            val params = VoiceSampling(
-                style = 16,
-                topK = keys[random.nextInt(keys.size)],
-                temperature = (48 + random.nextInt(29)) / 100f,
-                topP = (86 + random.nextInt(13)) / 100f,
-                penalty = (108 + random.nextInt(21)) / 100f,
-                useReference = true,
-            )
-            if (choices.add(Option(index % sources, params))) index++
-        }
-    }
-
     private fun refine(initial: List<Option>, ranked: List<Result>, sources: Int): List<Option> {
+        if (ranked.isEmpty() || sources <= 0) return emptyList()
         val choices = LinkedHashSet(initial)
         val limit = initial.size + REFINEMENTS
-        val winners = ranked.take(16)
+        val winners = ranked.take(4)
         for (step in 0..11) {
             for (item in winners) {
                 val p = item.option.sampling
-                val adjusted = when (step) {
-                    0 -> p.copy(temperature = p.temperature - 0.03f)
-                    1 -> p.copy(temperature = p.temperature + 0.03f)
-                    2 -> p.copy(topK = maxOf(1, p.topK - 2))
-                    3 -> p.copy(topK = minOf(64, p.topK + 2))
-                    4 -> p.copy(penalty = maxOf(1f, p.penalty - 0.035f))
-                    5 -> p.copy(penalty = p.penalty + 0.035f)
+                val raw = when (step) {
+                    0 -> p.copy(temperature = p.temperature - 0.04f)
+                    1 -> p.copy(temperature = p.temperature + 0.04f)
+                    2 -> p.copy(topK = p.topK - 2)
+                    3 -> p.copy(topK = p.topK + 2)
+                    4 -> p.copy(penalty = p.penalty - 0.04f)
+                    5 -> p.copy(penalty = p.penalty + 0.04f)
                     6 -> p.copy(topP = p.topP - 0.025f)
-                    7 -> p.copy(topP = minOf(1f, p.topP + 0.025f))
-                    8 -> p.copy(temperature = p.temperature - 0.015f)
-                    9 -> p.copy(temperature = p.temperature + 0.015f)
-                    10 -> p.copy(temperature = p.temperature - 0.06f)
-                    else -> p.copy(temperature = p.temperature + 0.06f)
-                }.copy(style = 16, useReference = true)
+                    7 -> p.copy(topP = p.topP + 0.025f)
+                    8 -> p.copy(temperature = p.temperature - 0.02f)
+                    9 -> p.copy(temperature = p.temperature + 0.02f)
+                    10 -> p.copy(topK = p.topK - 4)
+                    else -> p.copy(topK = p.topK + 4)
+                }
+                val adjusted = raw.copy(
+                    topK = raw.topK.coerceIn(4, 32),
+                    temperature = raw.temperature.coerceIn(0.25f, 0.85f),
+                    topP = raw.topP.coerceIn(0.85f, 1.0f),
+                    penalty = raw.penalty.coerceIn(1.05f, 1.35f),
+                    useReference = true,
+                )
                 choices.add(item.option.copy(sampling = adjusted))
                 if (choices.size == limit) return choices.drop(initial.size)
             }
         }
-        extend(choices, sources, limit, 2027L)
         return choices.drop(initial.size)
     }
 
@@ -189,7 +198,7 @@ internal object CloneTrials {
     }
 
     fun measureBrightness(original: Result, target: Double?, levels: List<Double>): Result {
-        if (target == null || levels.size != screening.size + validation.size) return original
+        if (target == null || levels.size < screening.size + validation.size) return original
         return original.copy(brightnessMatch = VoiceBrightness.match(target, VoiceBrightness.median(levels)))
     }
 
