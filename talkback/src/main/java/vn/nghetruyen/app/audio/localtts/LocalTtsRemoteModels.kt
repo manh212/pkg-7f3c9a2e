@@ -190,11 +190,13 @@ internal object LocalTtsRemoteModels {
             RemotePackagePart(FP32_CODEC_DATA_URL, FP32_CODEC_DATA_SIZE, FP32_CODEC_DATA_SHA256),
             dataTarget,
             checkActive,
+            progress = {},
         )
         RemoteModelPackage.fetchPart(
             RemotePackagePart(FP32_CODEC_ONNX_URL, FP32_CODEC_ONNX_SIZE, FP32_CODEC_ONNX_SHA256),
             onnxTarget,
             checkActive,
+            progress = {},
         )
     }
 }
