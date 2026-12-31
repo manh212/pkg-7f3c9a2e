@@ -291,9 +291,11 @@ object AiTtsEngine : InternalAiTts.Provider {
 
   override fun prepareReaderSpeech(context: Context, text: String, generation: Long) {
     val app = context.applicationContext
+    val ticket = AiVoiceModels.checkVoicePack(app)
+    if (!AiVoiceModels.permits(ticket)) return
     val synth = synthesizer ?: return
     val version = predictionVersion.get()
-    fun current() = !cloning.get() && pendingSpeech.get() == 0 && !synthesizing.get() && version == predictionVersion.get() && LatencyExperiments.isCurrentPreparation(generation)
+    fun current() = AiVoiceModels.permits(ticket) && !cloning.get() && pendingSpeech.get() == 0 && !synthesizing.get() && version == predictionVersion.get() && LatencyExperiments.isCurrentPreparation(generation)
     if (!current() || text.isBlank()) return
     synthWorker.execute {
       if (!current()) return@execute
@@ -367,12 +369,18 @@ object AiTtsEngine : InternalAiTts.Provider {
 
   private fun prewarmAsync(app: Context) {
     if (!UserManagerCompat.isUserUnlocked(app)) return
-    AiVoiceModels.checkVoicePack(app)
+    val ticket = AiVoiceModels.checkVoicePack(app)
+    ticket.whenReady { ok ->
+      if (ok && AiVoiceModels.permits(ticket)) prewarmVerified(app, ticket)
+    }
+  }
+
+  private fun prewarmVerified(app: Context, ticket: VoicePackGate.Ticket) {
     val version = warmVersion.incrementAndGet()
     val trace = AiVoiceTrace.start("prewarm")
     trace?.mark("queued", "version=$version")
     synthWorker.execute {
-      if (cloning.get() || version != warmVersion.get()) {
+      if (!AiVoiceModels.permits(ticket) || cloning.get() || version != warmVersion.get()) {
         trace?.mark("superseded")
         return@execute
       }
@@ -384,7 +392,7 @@ object AiTtsEngine : InternalAiTts.Provider {
           val voice = AiVoiceRegistry.resolveVoiceId(app, InternalAiTts.getActiveVoice(app))
           val synth = sharedSynth(app)
           synth.useVoice(model, voice).use {
-            synth.prewarm(model, voice, trace) { !cloning.get() && version == warmVersion.get() }
+            synth.prewarm(model, voice, trace) { AiVoiceModels.permits(ticket) && !cloning.get() && version == warmVersion.get() }
           }
         }
       }.onFailure {
@@ -538,7 +546,7 @@ object AiTtsEngine : InternalAiTts.Provider {
       callback.onDone(utteranceId, false)
       return
     }
-    AiVoiceModels.checkVoicePack(app)
+    val ticket = AiVoiceModels.checkVoicePack(app)
     val priority = navigationQueue.priority(origin)
     if (priority == NavigationQueue.Priority.STALE) {
       trace?.mark("stale_navigation")
@@ -556,38 +564,49 @@ object AiTtsEngine : InternalAiTts.Provider {
     }
     val myGen = generation.get()
 
-    val resolvedQuality =
-      if (quality < 0) InternalAiTts.getActiveQuality(app) else InternalAiTts.clampQuality(quality)
+    fun startVerified() {
+      if (myGen != generation.get() || !AiVoiceModels.permits(ticket) || !isLicensed(app)) {
+        callback.onDone(utteranceId, false)
+        return
+      }
+      val resolvedQuality =
+        if (quality < 0) InternalAiTts.getActiveQuality(app) else InternalAiTts.clampQuality(quality)
 
-    val resolvedVoiceId = AiVoiceRegistry.resolveVoiceId(app, voiceId)
-    val model = if (TurboLocalTtsBridge.isCustomVoiceId(resolvedVoiceId)) {
-      AiVoiceModels.exactModel(app, resolvedQuality)
+      val resolvedVoiceId = AiVoiceRegistry.resolveVoiceId(app, voiceId)
+      val model = if (TurboLocalTtsBridge.isCustomVoiceId(resolvedVoiceId)) {
+        AiVoiceModels.exactModel(app, resolvedQuality)
+      } else {
+        AiVoiceModels.resolveModel(app, resolvedQuality)
+      }
+      trace?.selected(resolvedQuality, model)
+      if (model == null) {
+        trace?.mark("download_pending")
+        callback.onStart(utteranceId)
+        callback.onDone(utteranceId, true)
+        return
+      }
+      enqueueSynthesis(
+        app = app,
+        myGen = myGen,
+        text = text,
+        voiceId = resolvedVoiceId,
+        rate = rate,
+        pitch = pitch,
+        volume = volume,
+        stream = stream,
+        model = model,
+        trace = trace,
+        navigation = origin > 0,
+        urgent = flush || replaceNavigation,
+        utteranceId = utteranceId,
+        callback = callback,
+      )
+    }
+    if (ticket.finished) {
+      startVerified()
     } else {
-      AiVoiceModels.resolveModel(app, resolvedQuality)
+      ticket.whenReady { mainHandler.post { startVerified() } }
     }
-    trace?.selected(resolvedQuality, model)
-    if (model == null) {
-      trace?.mark("download_pending")
-      callback.onStart(utteranceId)
-      callback.onDone(utteranceId, true)
-      return
-    }
-    enqueueSynthesis(
-      app = app,
-      myGen = myGen,
-      text = text,
-      voiceId = resolvedVoiceId,
-      rate = rate,
-      pitch = pitch,
-      volume = volume,
-      stream = stream,
-      model = model,
-      trace = trace,
-      navigation = origin > 0,
-      urgent = flush || replaceNavigation,
-      utteranceId = utteranceId,
-      callback = callback,
-    )
   }
 
   @JvmStatic
@@ -622,7 +641,7 @@ object AiTtsEngine : InternalAiTts.Provider {
       onDone?.invoke(false)
       return
     }
-    AiVoiceModels.checkVoicePack(app)
+    val ticket = AiVoiceModels.checkVoicePack(app)
     val myPreviewGen = previewGeneration.get()
     val selectedQuality = InternalAiTts.clampQuality(quality)
     val trace = AiVoiceTrace.start("preview")
@@ -639,11 +658,11 @@ object AiTtsEngine : InternalAiTts.Provider {
     val queuedAt = SystemClock.uptimeMillis()
     trace?.mark("queued", "previewGeneration=$myPreviewGen usage=$usage rate=$clampedRate pitch=$clampedPitch volume=$clampedVolume customVoice=${TurboLocalTtsBridge.isCustomVoiceId(voiceId)}")
     previewWorker.execute {
-      fun active() = previewGeneration.get() == myPreviewGen && !cloning.get()
+      fun active() = AiVoiceModels.permits(ticket) && previewGeneration.get() == myPreviewGen && !cloning.get()
       var completed = false
       var track: AudioTrack? = null
       try {
-        if (!active()) return@execute
+        if (!ticket.await() || !active()) return@execute
         trace?.mark("prepare", "queueMs=${SystemClock.uptimeMillis() - queuedAt}")
         val verifyClone = TurboLocalTtsBridge.isCustomVoiceId(voiceId) &&
           vn.nghetruyen.app.audio.localtts.ClonedVoiceStore.profile(app, voiceId)?.has("clone_search") == true
@@ -1416,7 +1435,9 @@ object AiTtsEngine : InternalAiTts.Provider {
   ): Boolean {
     val app = context.applicationContext
     if (!isLicensed(app)) return false
-    AiVoiceModels.checkVoicePack(app)
+    val ticket = AiVoiceModels.checkVoicePack(app)
+    if (!ticket.finished && Looper.myLooper() == Looper.getMainLooper()) return false
+    if (!ticket.await() || !AiVoiceModels.permits(ticket)) return false
     val trace = AiVoiceTrace.start("wav")
     val resolvedQuality = if (quality < 0) InternalAiTts.getActiveQuality(app) else InternalAiTts.clampQuality(quality)
     val caller = Thread.currentThread()
@@ -1425,7 +1446,7 @@ object AiTtsEngine : InternalAiTts.Provider {
       else AiVoiceModels.exactModel(app, resolvedQuality)
     trace?.selected(resolvedQuality, model)
     if (model == null) return false
-    fun active() = !caller.isInterrupted && !cloning.get()
+    fun active() = AiVoiceModels.permits(ticket) && !caller.isInterrupted && !cloning.get()
     fun writeSpeech(synth: AiTtsSynthesizer, resolvedVoiceId: String): Boolean {
       if (!active()) return false
       val prepared = synth.prepareText(text, model, trace)

@@ -140,6 +140,7 @@ public class VoiceProfilesFragment extends TalkbackBaseFragment {
   @Override
   public void onResume() {
     super.onResume();
+    com.google.android.accessibility.talkback.aitts.AiVoiceModels.openVoicePack(requireContext());
     // A profile may have been renamed, removed or switched to meanwhile.
     VoiceProfileNames.saveNames(requireContext(), prefs);
     reloadRows();

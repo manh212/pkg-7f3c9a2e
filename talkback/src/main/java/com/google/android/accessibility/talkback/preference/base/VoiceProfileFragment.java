@@ -362,6 +362,13 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
   @Override
   public void onResume() {
     super.onResume();
+    com.google.android.accessibility.talkback.aitts.AiVoiceModels.openVoicePack(
+        requireContext(),
+        () -> {
+          if (!isResumed() || !InternalAiTts.isAiEngine(activeEngineForVoices)) return;
+          voices = new ArrayList<>(InternalAiTts.getVoices(requireContext()));
+          updateVoiceLists(profile().language());
+        });
     prefs.registerOnSharedPreferenceChangeListener(prefsListener);
     updateSeekBars();
     updateEqualizerSummary();

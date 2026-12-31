@@ -1,7 +1,6 @@
 package vn.nghetruyen.app.audio.localtts
 
 import android.content.Context
-import android.os.SystemClock
 import com.google.android.accessibility.talkback.licensing.ServerAssetVault
 import com.google.android.accessibility.talkback.update.VpsDistribution
 import java.io.ByteArrayOutputStream
@@ -27,7 +26,6 @@ internal object DefaultVoicePack {
     private data class Pack(val path: File, val version: Long, val digest: String,
         val entries: List<LocalModelVoice>, val profiles: Map<String, String>)
     @Volatile private var loaded: Pack? = null
-    @Volatile private var nextCheck = 0L
 
     private fun target(context: Context) = File(context.noBackupFilesDir, "voice-packs/defaults.v1")
 
@@ -114,6 +112,8 @@ internal object DefaultVoicePack {
         val url = "https://vps.meridian.local/api/v1/assets/$path"
         val connection = ServerAssetVault.openVpsAssetConnection(context, url)
         try {
+            connection.useCaches = false
+            connection.setRequestProperty("Cache-Control", "no-cache, no-store")
             connection.connectTimeout = 8000
             connection.readTimeout = 15000
             if (connection.responseCode != 200) throw IOException("Không tải được gói giọng mặc định.")
@@ -145,38 +145,36 @@ internal object DefaultVoicePack {
     internal fun satisfiesMinimum(version: Long, digest: String): Boolean =
         version > REQUIRED_VERSION || (version == REQUIRED_VERSION && digest == REQUIRED_SHA256)
 
-    fun needsUpgrade(context: Context): Boolean =
-        current(context)?.let { !satisfiesMinimum(it.version, it.digest) } ?: true
+    fun hasLocalPack(context: Context): Boolean = current(context) != null
 
-    fun refresh(context: Context, required: Boolean): Set<String> = synchronized(updateLock) {
+    private fun latest(context: Context): JSONObject =
+        VpsDistribution.verifyEnvelope(read(context, "pack/aitts/defaults-$CHANNEL.json", 16384).toString(Charsets.UTF_8))
+
+    internal fun matches(version: Long, digest: String, advertised: Pair<Long, String>): Boolean =
+        satisfiesMinimum(version, digest) && advertised.first == version && advertised.second == digest
+
+    fun refresh(context: Context): Set<String> = synchronized(updateLock) {
         val previous = current(context)
-        if (previous != null && satisfiesMinimum(previous.version, previous.digest) &&
-            SystemClock.elapsedRealtime() < nextCheck) {
+        val meta = latest(context)
+        val advertised = descriptor(meta)
+        val (version, digest) = advertised
+        require(satisfiesMinimum(version, digest))
+        if (previous != null && matches(previous.version, previous.digest, advertised)) {
             return@synchronized emptySet()
         }
-        nextCheck = SystemClock.elapsedRealtime() + 60000L
-        try {
-            val meta = VpsDistribution.verifyEnvelope(read(context, "pack/aitts/defaults-$CHANNEL.json", 16384).toString(Charsets.UTF_8))
-            val (version, digest) = descriptor(meta)
-            require(satisfiesMinimum(version, digest))
-            val changed: Set<String> = if (previous != null && version <= previous.version &&
-                satisfiesMinimum(previous.version, previous.digest)) {
-                require(version == previous.version && digest == previous.digest)
-                emptySet()
-            } else {
-                val raw = read(context, "pack/aitts/defaults-$CHANNEL.bin", meta.getInt("size"))
-                require(raw.size == meta.getInt("size") && RemoteModelPackage.hash(raw) == digest)
-                val document = JSONObject(raw.toString(Charsets.UTF_8))
-                require(document.has("tuning_version"))
-                install(context, version, digest, validate(document, version))
-            }
-            nextCheck = SystemClock.elapsedRealtime() + 15 * 60_000L
-            runCatching { removeLegacy(context) }
-            changed
-        } catch (_: Exception) {
-            if (!required || previous != null) return@synchronized emptySet()
-            throw IOException("Chưa tải được gói giọng mặc định mới. Hãy thử lại.")
-        }
+        require(previous == null || previous.version < version ||
+            previous.version == version && !satisfiesMinimum(previous.version, previous.digest))
+        val raw = read(context, "pack/aitts/defaults-$CHANNEL.bin", meta.getInt("size"))
+        require(raw.size == meta.getInt("size") && RemoteModelPackage.hash(raw) == digest)
+        val document = JSONObject(raw.toString(Charsets.UTF_8))
+        require(document.has("tuning_version"))
+        val voices = validate(document, version)
+        require(descriptor(latest(context)) == advertised)
+        val changed = install(context, version, digest, voices)
+        val installed = requireNotNull(current(context))
+        require(matches(installed.version, installed.digest, advertised))
+        runCatching { removeLegacy(context) }
+        changed
     }
 
     private fun removeLegacy(context: Context) {

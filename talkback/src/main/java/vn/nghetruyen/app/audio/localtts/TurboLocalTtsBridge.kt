@@ -184,8 +184,9 @@ object TurboLocalTtsBridge {
         val base = LocalTtsCatalog.baseModels(context).firstOrNull { it.id == modelId }
             ?: throw IOException("Không tìm thấy cấu hình dữ liệu giọng nói.")
         require(base.upstreamRevision == ClonedVoiceStore.UPSTREAM_REVISION)
-        val updated = DefaultVoicePack.refresh(context, required = true)
-        updated.forEach { com.google.android.accessibility.talkback.aitts.AiTtsEngine.forgetVoice(it) }
+        if (!com.google.android.accessibility.talkback.aitts.AiVoiceModels.awaitVoicePack(context, opening = true)) {
+            throw IOException("Chưa tải được gói giọng mặc định mới. Hãy thử lại.")
+        }
         activeContext.ensureActive()
         var manifestError: Exception? = null
         val release = try {

@@ -4815,6 +4815,7 @@ public class TalkBackService extends AccessibilityServiceCompat
    * #onServiceConnected} and when TalkBack resumes from a suspended state.
    */
   private void resumeInfrastructure() {
+    com.google.android.accessibility.talkback.aitts.AiVoiceModels.openVoicePack(this);
 
     LogUtils.setLogFile(LogUtils.defaultLogFile(this));
     // Load debug-log preference early, so that we can log it and use it during startup.

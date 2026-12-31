@@ -180,70 +180,80 @@ object AiVoiceModels {
     ensureQualityDownloading(app, InternalAiTts.QUALITY_LOW)
   }
 
-  private val checkingPack = java.util.concurrent.atomic.AtomicBoolean(false)
-  @Volatile private var nextPackAttempt = 0L
+  private val packWorker =
+    Executors.newSingleThreadExecutor { Thread(it, "ai-voice-pack").apply { isDaemon = true } }
+  private val packGate = VoicePackGate(packWorker) {
+    AiTtsEngine.stop()
+    AiTtsEngine.stopPreview()
+    AiTtsEngine.clearReaderCache()
+  }
+  private val unknownNetwork = Any()
+  private val watching = java.util.concurrent.atomic.AtomicBoolean(false)
 
-  private val reconnectPending = java.util.concurrent.atomic.AtomicBoolean(false)
-  private var packWatcher: ConnectivityManager.NetworkCallback? = null
-  private var packRetry: Runnable? = null
+  private fun network(app: Context): Any? {
+    val manager = app.getSystemService(ConnectivityManager::class.java) ?: return unknownNetwork
+    return runCatching<Any?> { manager.activeNetwork }.getOrDefault(unknownNetwork)
+  }
 
-  private fun watchUpgrade(app: Context, manager: ConnectivityManager?, pending: Boolean) {
-    packRetry?.let { main.removeCallbacks(it) }
-    packRetry = null
-    if (!pending) {
-      packWatcher?.let { runCatching { manager?.unregisterNetworkCallback(it) } }
-      packWatcher = null
-      return
-    }
-    val retry = Runnable { checkVoicePack(app, immediate = true) }
-    packRetry = retry
-    main.postDelayed(retry, 60_000L)
-    if (manager == null || packWatcher != null) return
+  private fun watchNetwork(app: Context) {
+    val manager = app.getSystemService(ConnectivityManager::class.java) ?: return
+    if (!watching.compareAndSet(false, true)) return
     val watcher = object : ConnectivityManager.NetworkCallback() {
       private val state = VoicePackNetworkState<Network>()
 
+      override fun onAvailable(network: Network) {
+        checkVoicePack(app)
+      }
+
       override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
         if (state.changed(network, capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))) {
-          checkVoicePack(app, immediate = true)
+          checkVoicePack(app)
         }
       }
 
       override fun onLost(network: Network) {
         state.changed(network, false)
+        checkVoicePack(app)
       }
     }
-    runCatching { manager.registerDefaultNetworkCallback(watcher) }.onSuccess { packWatcher = watcher }
+    runCatching { manager.registerDefaultNetworkCallback(watcher) }.onFailure { watching.set(false) }
   }
 
-  internal fun checkVoicePack(context: Context, immediate: Boolean = false) {
-    if (immediate) reconnectPending.set(true)
-    if (!immediate && SystemClock.elapsedRealtime() < nextPackAttempt) return
-    if (!checkingPack.compareAndSet(false, true)) return
-    val app = context.applicationContext
-    ttsExecutor.execute {
-      reconnectPending.set(false)
-      val manager = app.getSystemService(ConnectivityManager::class.java)
-      var pending = false
-      try {
-        if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.isLicensed(app)) return@execute
-        val model = resolveModel(app, InternalAiTts.QUALITY_LOW) ?: return@execute
-        val directory = vn.nghetruyen.app.audio.localtts.LocalTtsCatalog.directory(app, model)
-        runCatching { DefaultVoicePack.migrate(app, directory) }
-        pending = DefaultVoicePack.needsUpgrade(app)
-        if (manager != null && runCatching { manager.activeNetwork == null }.getOrDefault(false)) return@execute
-        val changed = DefaultVoicePack.refresh(app, required = false)
-        pending = DefaultVoicePack.needsUpgrade(app)
-        if (changed.isNotEmpty()) {
-          changed.forEach { AiTtsEngine.forgetVoice(it) }
-          main.post { if (!downloading()) ttsListeners.forEach { it(DownloadState.Ready) } }
-        }
-      } finally {
-        watchUpgrade(app, manager, pending)
-        nextPackAttempt = SystemClock.elapsedRealtime() + 60000L
-        checkingPack.set(false)
-        if (pending && reconnectPending.get()) checkVoicePack(app, immediate = true)
-      }
+  @JvmStatic
+  @JvmOverloads
+  fun openVoicePack(context: Context, ready: Runnable? = null) {
+    if (!androidx.core.os.UserManagerCompat.isUserUnlocked(context)) return
+    val ticket = checkVoicePack(context, immediate = true)
+    if (ready != null) ticket.whenReady { ok ->
+      if (ok) main.post { if (permits(ticket)) ready.run() }
     }
+  }
+
+  internal fun checkVoicePack(context: Context, immediate: Boolean = false): VoicePackGate.Ticket {
+    val app = context.applicationContext
+    val connection = network(app)
+    return packGate.request(connection, immediate) {
+      if (!androidx.core.os.UserManagerCompat.isUserUnlocked(app) ||
+        !com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.isLicensed(app)) return@request false
+      watchNetwork(app)
+      if (connection == null) {
+        resolveModel(app, InternalAiTts.QUALITY_LOW)?.let { model ->
+          DefaultVoicePack.migrate(app, vn.nghetruyen.app.audio.localtts.LocalTtsCatalog.directory(app, model))
+        }
+      } else {
+        val changed = DefaultVoicePack.refresh(app)
+        changed.forEach { AiTtsEngine.forgetVoice(it) }
+      }
+      DefaultVoicePack.hasLocalPack(app) && network(app) == connection
+    }
+  }
+
+  internal fun permits(ticket: VoicePackGate.Ticket): Boolean = packGate.permits(ticket)
+
+  internal fun awaitVoicePack(context: Context, opening: Boolean = false): Boolean {
+    val ticket = checkVoicePack(context, opening)
+    if (!ticket.finished && Looper.myLooper() == Looper.getMainLooper()) return false
+    return ticket.await() && permits(ticket)
   }
 
   fun ensureTtsDownloading(context: Context) {
@@ -619,6 +629,13 @@ internal class VoiceDownloadDialog : Application.ActivityLifecycleCallbacks {
   override fun onActivityDestroyed(activity: Activity) = onActivityPaused(activity)
   override fun onActivityCreated(activity: Activity, state: Bundle?) {}
   override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) {}
-  override fun onActivityStarted(activity: Activity) {}
-  override fun onActivityStopped(activity: Activity) {}
+  private var started = 0
+
+  override fun onActivityStarted(activity: Activity) {
+    if (started++ == 0 || activity is AiVoiceCloneActivity) AiVoiceModels.openVoicePack(activity)
+  }
+
+  override fun onActivityStopped(activity: Activity) {
+    started = (started - 1).coerceAtLeast(0)
+  }
 }

@@ -56,6 +56,7 @@ public class VoiceFeatureVoicesFragment extends TalkBackPreferenceFragment {
   @Override
   public void onResume() {
     super.onResume();
+    com.google.android.accessibility.talkback.aitts.AiVoiceModels.openVoicePack(requireContext());
     updateSummaries();
   }
 
