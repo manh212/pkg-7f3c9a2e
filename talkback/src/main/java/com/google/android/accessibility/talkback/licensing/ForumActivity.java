@@ -51,6 +51,18 @@ import org.json.JSONObject;
 
 public final class ForumActivity extends ComponentActivity {
   private static final String TAG = "ForumActivity";
+  private static final int SCREEN_NOTICES = 1;
+  private static final int SCREEN_TOPICS = 2;
+  private static final int SCREEN_THREAD = 3;
+  private static final int SCREEN_COMPOSE_TOPIC = 4;
+  private static final int SCREEN_COMPOSE_POST = 5;
+  private static final int SCREEN_MODERATION = 6;
+  private static final int SCREEN_MANAGE_CONTENT = 7;
+  private static final int SCREEN_MOD_TOPICS = 8;
+  private static final int SCREEN_MOD_COMMENTS = 9;
+  private static final int SCREEN_PROFILE = 10;
+  private static final int SCREEN_BANNED_USERS = 11;
+  private static final int SCREEN_MOD_LOG = 12;
   private static final ExecutorService IO = Executors.newSingleThreadExecutor();
   private static final Set<String> PUBLISHING_DRAFTS = new HashSet<>();
   private LinearLayout root;
@@ -143,11 +155,11 @@ public final class ForumActivity extends ComponentActivity {
     HelpCenterUnreadStore.clear(this, HelpCenterUnreadStore.BUCKET_FORUM);
     foreground = true;
     autoRefresh.removeCallbacks(autoRefreshTask);
-    if (screen == 0 && homeNotices != null) refreshNoticeCount(homeNotices);
-    else if (screen == 1) notices();
-    else if (screen == 2) topics(category, null);
-    else if (screen == 3 && !topic.isEmpty()) thread(topic, null);
-    else if (screen == 6) moderation();
+    if (screen == SCREEN_NOTICES) notices();
+    else if (screen == SCREEN_TOPICS) topics(category, null);
+    else if (screen == SCREEN_THREAD && !topic.isEmpty()) thread(topic, null);
+    else if (screen == SCREEN_MODERATION) moderation();
+    else if (screen == SCREEN_PROFILE) profile();
     autoRefresh.postDelayed(autoRefreshTask, 15000);
   }
 
@@ -158,13 +170,13 @@ public final class ForumActivity extends ComponentActivity {
   }
 
   private void back() {
-    if (screen == 7) moderatorTopics(null);
-    else if (screen == 8) moderation();
-    else if (screen == 9) manageContent(topic, "");
-    else if (screen == 3) topics(category, null);
-    else if (screen == 5) thread(topic, null);
-    else if (screen == 4) topics(category, null);
-    else if (screen == 1 || screen == 6) topics(category, null);
+    if (screen == SCREEN_MANAGE_CONTENT) moderatorTopics(null);
+    else if (screen == SCREEN_MOD_TOPICS || screen == SCREEN_BANNED_USERS || screen == SCREEN_MOD_LOG) moderation();
+    else if (screen == SCREEN_MOD_COMMENTS) manageContent(topic, "");
+    else if (screen == SCREEN_THREAD) topics(category, null);
+    else if (screen == SCREEN_COMPOSE_POST) thread(topic, null);
+    else if (screen == SCREEN_COMPOSE_TOPIC) topics(category, null);
+    else if (screen == SCREEN_NOTICES || screen == SCREEN_PROFILE || screen == SCREEN_MODERATION) topics(category, null);
     else finish();
   }
 
@@ -220,15 +232,15 @@ public final class ForumActivity extends ComponentActivity {
     tabTopicsButton = findViewById(R.id.forum_tab_topics);
     tabNoticesButton = findViewById(R.id.forum_tab_notices);
     tabProfileButton = findViewById(R.id.forum_tab_profile);
-    boolean showTabs = screen == 0 || screen == 1 || screen == 2 || screen == 6;
+    boolean showTabs = screen == SCREEN_TOPICS || screen == SCREEN_NOTICES || screen == SCREEN_PROFILE;
     bottomTabs.setVisibility(showTabs ? View.VISIBLE : View.GONE);
     bottomDivider.setVisibility(showTabs ? View.VISIBLE : View.GONE);
     if (showTabs) {
       int activeColor = ContextCompat.getColor(this, R.color.store_icon_tint);
       int idleColor = ContextCompat.getColor(this, R.color.store_text_secondary);
-      boolean isTopics = screen == 0 || screen == 2;
-      boolean isNotices = screen == 6;
-      boolean isProfile = screen == 1;
+      boolean isTopics = screen == SCREEN_TOPICS;
+      boolean isNotices = screen == SCREEN_NOTICES;
+      boolean isProfile = screen == SCREEN_PROFILE;
       styleTab(tabTopicsButton, isTopics, activeColor, idleColor, () -> topics(category, null));
       styleTab(tabNoticesButton, isNotices, activeColor, idleColor, this::notices);
       styleTab(tabProfileButton, isProfile, activeColor, idleColor, this::profile);
@@ -316,14 +328,12 @@ public final class ForumActivity extends ComponentActivity {
     return view;
   }
 
-  private TextView forumItem(String label, Runnable primaryAction) {
+  private LinearLayout forumItem(String label, Runnable primaryAction) {
     LinearLayout card = cardContainer(primaryAction);
     TextView view = cardText(card, label, 15, false, R.color.store_text_primary);
     view.setLineSpacing(dp(3), 1f);
-    view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
-    view.setFocusable(false);
     card.setContentDescription(label);
-    return view;
+    return card;
   }
 
   private static String normalizeVietnamese(String input) {
@@ -369,7 +379,19 @@ public final class ForumActivity extends ComponentActivity {
     return DateFormat.getDateTimeInstance().format(new Date(millis));
   }
 
+  private int roleLevelOf(VpsStore service, String uid, Map<String,Integer> roleLevels) {
+    if (roleLevels.containsKey(uid)) return roleLevels.get(uid);
+    int level = ForumCommunityService.roleLevel(service, uid);
+    roleLevels.put(uid, level);
+    return level;
+  }
+
   private String displayName(VpsStore service, String uid, Map<String,String> names) {
+    return displayName(service, uid, names, null);
+  }
+
+  private String displayName(VpsStore service, String uid, Map<String,String> names,
+      Map<String,Integer> roleLevels) {
     if (names.containsKey(uid)) return names.get(uid);
     String name = "Thành viên";
     try {
@@ -377,9 +399,29 @@ public final class ForumActivity extends ComponentActivity {
       String candidate = profile.optString("name");
       if (!candidate.isEmpty()) name = candidate;
     } catch (Exception ignored) {}
-    name += ForumCommunityService.publicBadge(service, uid);
+    int level = roleLevels != null ? roleLevelOf(service, uid, roleLevels)
+        : ForumCommunityService.roleLevel(service, uid);
+    name += ForumCommunityService.badgeForLevel(level);
     names.put(uid, name);
     return name;
+  }
+
+  private void confirmAction(String title, String message, String confirmLabel, Runnable onConfirm) {
+    new AlertDialog.Builder(this)
+        .setTitle(title)
+        .setMessage(message)
+        .setPositiveButton(confirmLabel, (dialog, which) -> onConfirm.run())
+        .setNegativeButton("Hủy", null)
+        .show();
+  }
+
+  private void showRatingDialog(String topicId) {
+    String[] labels = {"1 sao", "2 sao", "3 sao", "4 sao", "5 sao"};
+    new AlertDialog.Builder(this)
+        .setTitle("Đánh giá bài viết")
+        .setItems(labels, (dialog, which) -> inlineRate(topicId, which + 1))
+        .setNegativeButton("Hủy", null)
+        .show();
   }
 
 
@@ -408,7 +450,7 @@ public final class ForumActivity extends ComponentActivity {
         if (!self.equals(post.optString("uid"))) count++;
       }
       String oldest = posts.get(posts.size() - 1);
-      if (finished || posts.size() < 100 || oldest.equals(before)) break;
+      if (finished || posts.size() < 50 || oldest.equals(before)) break;
       before = oldest;
     }
     return count;
@@ -464,8 +506,8 @@ public final class ForumActivity extends ComponentActivity {
   }
 
   private void profile() {
-    screen = 1;
-    page("Tên hiển thị của tôi");
+    screen = SCREEN_PROFILE;
+    page("Cá nhân");
     EditText field = input("Tên hiển thị", 60, false);
     button("Lưu tên hiển thị", () -> {
       String value;
@@ -487,6 +529,7 @@ public final class ForumActivity extends ComponentActivity {
       boolean owner = client.isOwner();
       boolean staff = owner || client.isModerator();
       ui(ticket, () -> {
+        text("Vai trò: " + (owner ? "Nhà phát triển" : staff ? "Quản trị viên" : "Thành viên"));
         if (staff) button("Điều hành", this::moderation);
         if (owner) {
           button("Hộp thư thành viên",
@@ -595,17 +638,19 @@ public final class ForumActivity extends ComponentActivity {
         return time != 0 ? time : right.compareTo(left);
       });
       Map<String,String> names = new HashMap<>();
+      Map<String,Integer> roleLevels = new HashMap<>();
       String self = service.uid();
       ForumCommunityService roles = new ForumCommunityService(this);
       boolean owner = roles.isOwner();
       boolean staff = owner || roles.isModerator();
-      JSONObject bans = owner ? service.get("forumBans") : new JSONObject();
+      JSONObject bans = staff ? service.get("forumBans") : new JSONObject();
+      JSONObject announcements = owner ? service.get("forumAnnouncements") : new JSONObject();
       List<String> labels = new ArrayList<>(), visible = new ArrayList<>();
       List<Boolean> likedStates = new ArrayList<>();
       for (String id : ids) {
         JSONObject record = records.optJSONObject(id);
         if (record == null || (!selected.isEmpty() && !selected.equals(record.optString("category")))) continue;
-        String author = displayName(service, record.optString("uid"), names);
+        String author = displayName(service, record.optString("uid"), names, roleLevels);
         if (!topicSearchQuery.isEmpty()) {
           String needle = normalizeVietnamese(topicSearchQuery);
           String haystack = normalizeVietnamese(record.optString("title") + " " + author);
@@ -661,7 +706,9 @@ public final class ForumActivity extends ComponentActivity {
             forumAction(item, "Báo cáo người đăng",
                 () -> reportPerson(id, "", authorUid));
           }
-          if (staff) {
+          int authorLevel = roleLevels.getOrDefault(authorUid, 0);
+          boolean canMod = ForumCommunityService.canModerateTarget(owner, staff, authorLevel, self, authorUid);
+          if (canMod) {
             boolean pinnedItem = pinned.has(id);
             forumAction(item, pinnedItem ? "Bỏ ghim bài viết" : "Ghim bài viết",
                 () -> inlinePin(id, "", !pinnedItem, "list:" + id, selected, before));
@@ -669,16 +716,36 @@ public final class ForumActivity extends ComponentActivity {
               String neighbor = i + 1 < visible.size() ? visible.get(i + 1)
                   : i > 0 ? visible.get(i - 1) : "";
               forumAction(item, "Xóa bài viết",
-                  () -> removeAsModerator(id, "", neighbor.isEmpty() ? null : "list:" + neighbor,
-                      selected, before));
+                  () -> confirmAction("Xóa bài viết", "Bạn có chắc muốn xóa bài viết này khỏi diễn đàn?", "Xóa",
+                      () -> removeAsModerator(id, "", neighbor.isEmpty() ? null : "list:" + neighbor,
+                          selected, before)));
             }
             forumAction(item, locked ? "Mở khóa bài viết" : "Khóa bài viết",
                 () -> changeTopicLockInList(id, !locked, selected, before));
+            forumAction(item, "Đánh giá bài viết", () -> showRatingDialog(id));
           }
-          if (owner && !self.equals(authorUid)) {
+          if (owner) {
+            boolean announced = announcements.has(id);
+            forumAction(item, announced ? "Gỡ thông báo quan trọng" : "Đặt làm thông báo quan trọng",
+                () -> toggleAnnouncement(id, !announced, "list:" + id, selected, before));
+          }
+          if (ForumCommunityService.canBlockTarget(owner, staff, authorLevel, self, authorUid)) {
             boolean blocked = bans.has(authorUid);
             forumAction(item, blocked ? "Bỏ chặn người đăng" : "Chặn người đăng",
-                () -> blockMember(authorUid, !blocked));
+                () -> {
+                  if (blocked) {
+                    blockMember(authorUid, false, () -> {
+                      focusAfterRefresh = "list:" + id;
+                      topics(selected, before);
+                    });
+                  } else {
+                    confirmAction("Chặn thành viên", "Chặn người dùng này đăng bài và bình luận trên diễn đàn?", "Chặn",
+                        () -> blockMember(authorUid, true, () -> {
+                          focusAfterRefresh = "list:" + id;
+                          topics(selected, before);
+                        }));
+                  }
+                });
           }
           if (own) {
             forumAction(item, "Sửa bài viết",
@@ -686,8 +753,9 @@ public final class ForumActivity extends ComponentActivity {
             String nextItem = i + 1 < visible.size() ? visible.get(i + 1)
                 : i > 0 ? visible.get(i - 1) : "";
             forumAction(item, "Xóa bài viết",
-                () -> deleteNow(id, "", nextItem.isEmpty() ? null : "list:" + nextItem));
-            if (!staff && !record.optBoolean("moderationLocked")) {
+                () -> confirmAction("Xóa bài viết", "Bạn có chắc muốn xóa bài viết này?", "Xóa",
+                    () -> deleteNow(id, "", nextItem.isEmpty() ? null : "list:" + nextItem)));
+            if (!canMod && !record.optBoolean("moderationLocked")) {
               forumAction(item, locked ? "Mở khóa bài viết" : "Khóa bài viết",
                   () -> changeTopicLockInList(id, !locked, selected, before));
             }
@@ -777,10 +845,9 @@ public final class ForumActivity extends ComponentActivity {
 
   private void thread(String id, String before) {
     if (!ForumProtocol.validId(id)) return;
-    screen = 3;
+    screen = SCREEN_THREAD;
     topic = id;
     page("Chủ đề");
-    button("Quay lại", () -> topics(category, null));
     int target = generation;
     work(() -> {
       VpsStore service = Enrollment.service(this);
@@ -788,7 +855,8 @@ public final class ForumActivity extends ComponentActivity {
       ForumCommunityService roles = new ForumCommunityService(this);
       boolean owner = roles.isOwner();
       boolean staff = owner || roles.isModerator();
-      JSONObject bans = owner ? service.get("forumBans") : new JSONObject();
+      JSONObject bans = staff ? service.get("forumBans") : new JSONObject();
+      boolean announced = owner && service.get("forumAnnouncements/" + id).length() > 0;
       JSONObject data = service.get("forumTopics/" + id);
       if (data.length() == 0) throw new IllegalStateException("Không tìm thấy chủ đề.");
       if (data.has("pollOptions")) {
@@ -817,14 +885,15 @@ public final class ForumActivity extends ComponentActivity {
         return priority == 0 ? b.compareTo(a) : priority;
       });
       Map<String,String> names = new HashMap<>();
-      String author = displayName(service, data.optString("uid"), names);
+      Map<String,Integer> roleLevels = new HashMap<>();
+      String author = displayName(service, data.optString("uid"), names, roleLevels);
       Map<String,Boolean> liked = new HashMap<>();
       Map<String,String> replyContext = new HashMap<>();
       boolean topicLiked = service.get("forumTopicLikes/" + id + "/" + self).length() > 0;
       for (String post : ids) {
         JSONObject item = records.optJSONObject(post);
         if (item == null) continue;
-        displayName(service, item.optString("uid"), names);
+        displayName(service, item.optString("uid"), names, roleLevels);
         liked.put(post, service.get("forumPostLikes/" + id + "/" + post + "/" + self).length() > 0);
         String parent = item.optString("parent");
         if (ForumProtocol.validId(parent)) {
@@ -887,37 +956,55 @@ public final class ForumActivity extends ComponentActivity {
           forumAction(articleCard, "Báo cáo người đăng",
               () -> reportPerson(id, "", topicAuthorUid));
         }
-        if (staff) {
+        int topicAuthorLevel = roleLevels.getOrDefault(topicAuthorUid, 0);
+        boolean canModTopic = ForumCommunityService.canModerateTarget(owner, staff, topicAuthorLevel, self, topicAuthorUid);
+        if (canModTopic) {
           forumAction(articleCard, pinned ? "Bỏ ghim bài viết" : "Ghim bài viết",
               () -> inlinePin(id, "", !pinned, "topic:" + id, "", null));
           if (!own) {
             forumAction(articleCard, "Xóa bài viết",
-                () -> removeAsModerator(id, "", null, category, null));
+                () -> confirmAction("Xóa bài viết", "Bạn có chắc muốn xóa bài viết này khỏi diễn đàn?", "Xóa",
+                    () -> removeAsModerator(id, "", null, category, null)));
           }
           forumAction(articleCard, locked ? "Mở khóa bài viết" : "Khóa bài viết",
               () -> changeLocked(id, !locked));
-          for (int stars = 1; stars <= 5; stars++) {
-            int selected = stars;
-            forumAction(articleCard, selected + " sao",
-                () -> inlineRate(id, selected));
-          }
+          forumAction(articleCard, "Đánh giá bài viết", () -> showRatingDialog(id));
         }
-        if (owner && !self.equals(topicAuthorUid)) {
+        if (owner) {
+          forumAction(articleCard, announced ? "Gỡ thông báo quan trọng" : "Đặt làm thông báo quan trọng",
+              () -> toggleAnnouncement(id, !announced, "topic:" + id, "", null));
+        }
+        if (ForumCommunityService.canBlockTarget(owner, staff, topicAuthorLevel, self, topicAuthorUid)) {
           boolean blocked = bans.has(topicAuthorUid);
           forumAction(articleCard, blocked ? "Bỏ chặn người đăng" : "Chặn người đăng",
-              () -> blockMember(topicAuthorUid, !blocked));
+              () -> {
+                if (blocked) {
+                  blockMember(topicAuthorUid, false, () -> {
+                    focusAfterRefresh = "topic:" + id;
+                    thread(id, null);
+                  });
+                } else {
+                  confirmAction("Chặn thành viên", "Chặn người dùng này đăng bài và bình luận trên diễn đàn?", "Chặn",
+                      () -> blockMember(topicAuthorUid, true, () -> {
+                        focusAfterRefresh = "topic:" + id;
+                        thread(id, null);
+                      }));
+                }
+              });
         }
         if (own) {
           forumAction(articleCard, "Sửa bài viết",
               () -> edit(id, "", data.optString("title"), data.optString("body")));
-          forumAction(articleCard, "Xóa bài viết", () -> deleteNow(id, ""));
-          if (!staff && !data.optBoolean("moderationLocked")) {
+          forumAction(articleCard, "Xóa bài viết",
+              () -> confirmAction("Xóa bài viết", "Bạn có chắc muốn xóa bài viết này?", "Xóa",
+                  () -> deleteNow(id, "")));
+          if (!canModTopic && !data.optBoolean("moderationLocked")) {
             forumAction(articleCard, locked ? "Mở khóa bài viết" : "Khóa bài viết",
                 () -> changeLocked(id, !locked));
           }
         }
         if (!locked) forumAction(articleCard, "Bình luận", () -> composePost(id, "", ""));
-        showPoll(id, data, own || staff, voted, article);
+        showPoll(id, data, own || canModTopic, voted, articleCard, article);
         restoreForumFocus(articleCard, "topic:" + id);
         TextView commentsHeading = text(getString(R.string.forum_comments_heading, ids.size()));
         commentsHeading.setTextSize(17);
@@ -929,7 +1016,7 @@ public final class ForumActivity extends ComponentActivity {
           if (post == null) continue;
           String postAuthor = names.get(post.optString("uid"));
           boolean commentPinned = pinnedPosts.has(postId);
-          TextView comment = forumItem(
+          LinearLayout comment = forumItem(
               (commentPinned ? "Đã ghim · " : "") + postAuthor + ": " + post.optString("text")
                   + (post.has("editedAt") ? " · Đã chỉnh sửa" : "")
                   + replyContext.getOrDefault(postId, ""),
@@ -951,7 +1038,10 @@ public final class ForumActivity extends ComponentActivity {
             forumAction(comment, "Trả lời " + postAuthor,
                 () -> composePost(id, postId, commentAuthorUid));
           }
-          if (staff) {
+          int commentAuthorLevel = roleLevels.getOrDefault(commentAuthorUid, 0);
+          boolean canModComment = ForumCommunityService.canModerateTarget(
+              owner, staff, commentAuthorLevel, self, commentAuthorUid);
+          if (canModComment) {
             forumAction(comment, commentPinned ? "Bỏ ghim bình luận" : "Ghim bình luận",
                 () -> inlinePin(id, postId, !commentPinned, "post:" + postId, "", null));
             if (!self.equals(commentAuthorUid)) {
@@ -959,14 +1049,28 @@ public final class ForumActivity extends ComponentActivity {
               String neighbor = index + 1 < ids.size() ? ids.get(index + 1)
                   : index > 0 ? ids.get(index - 1) : "";
               forumAction(comment, "Xóa bình luận",
-                  () -> removeAsModerator(id, postId,
-                      neighbor.isEmpty() ? "topic:" + id : "post:" + neighbor, "", null));
+                  () -> confirmAction("Xóa bình luận", "Bạn có chắc muốn xóa bình luận này?", "Xóa",
+                      () -> removeAsModerator(id, postId,
+                          neighbor.isEmpty() ? "topic:" + id : "post:" + neighbor, "", null)));
             }
           }
-          if (owner && !self.equals(commentAuthorUid)) {
+          if (ForumCommunityService.canBlockTarget(owner, staff, commentAuthorLevel, self, commentAuthorUid)) {
             boolean blocked = bans.has(commentAuthorUid);
             forumAction(comment, blocked ? "Bỏ chặn người bình luận" : "Chặn người bình luận",
-                () -> blockMember(commentAuthorUid, !blocked));
+                () -> {
+                  if (blocked) {
+                    blockMember(commentAuthorUid, false, () -> {
+                      focusAfterRefresh = "post:" + postId;
+                      thread(id, null);
+                    });
+                  } else {
+                    confirmAction("Chặn thành viên", "Chặn người dùng này đăng bài và bình luận trên diễn đàn?", "Chặn",
+                        () -> blockMember(commentAuthorUid, true, () -> {
+                          focusAfterRefresh = "post:" + postId;
+                          thread(id, null);
+                        }));
+                  }
+                });
           }
           if (self.equals(commentAuthorUid)) {
             forumAction(comment, "Sửa bình luận",
@@ -975,8 +1079,9 @@ public final class ForumActivity extends ComponentActivity {
             String neighbor = index + 1 < ids.size() ? ids.get(index + 1)
                 : index > 0 ? ids.get(index - 1) : "";
             forumAction(comment, "Xóa bình luận",
-                () -> deleteNow(id, postId,
-                    neighbor.isEmpty() ? "topic:" + id : "post:" + neighbor));
+                () -> confirmAction("Xóa bình luận", "Bạn có chắc muốn xóa bình luận này?", "Xóa",
+                    () -> deleteNow(id, postId,
+                        neighbor.isEmpty() ? "topic:" + id : "post:" + neighbor)));
           }
           restoreForumFocus(comment, "post:" + postId);
         }
@@ -985,8 +1090,8 @@ public final class ForumActivity extends ComponentActivity {
     });
   }
 
-  private void showPoll(String id, JSONObject topicData, boolean own, boolean voted,
-      TextView article) {
+  private void showPoll(String id, JSONObject topicData, boolean canClose, boolean voted,
+      View articleCard, TextView article) {
     JSONArray options = topicData.optJSONArray("pollOptions");
     if (options == null) return;
     boolean closed = topicData.optBoolean("pollClosed");
@@ -996,10 +1101,12 @@ public final class ForumActivity extends ComponentActivity {
       pollLabel.append("\n").append(options.optString(i));
     }
     article.append(pollLabel.toString());
+    CharSequence existingDesc = articleCard.getContentDescription();
+    articleCard.setContentDescription((existingDesc == null ? "" : existingDesc) + pollLabel.toString());
     if (!closed && !voted) {
       for (int i = 0; i < options.length(); i++) {
         int selected = i;
-        forumAction(article, "Bỏ phiếu: " + options.optString(i), () -> {
+        forumAction(articleCard, "Bỏ phiếu: " + options.optString(i), () -> {
           int expected = generation;
           work(() -> {
             new ForumCommunityService(this).castVote(id, selected);
@@ -1011,7 +1118,7 @@ public final class ForumActivity extends ComponentActivity {
         });
       }
     }
-    forumAction(article, "Xem kết quả bình chọn", () -> {
+    forumAction(articleCard, "Xem kết quả bình chọn", () -> {
       int expected = generation;
       work(() -> {
         JSONObject votes = Enrollment.service(this).get("forumPollVotes/" + id);
@@ -1028,8 +1135,8 @@ public final class ForumActivity extends ComponentActivity {
         ui(expected, () -> setStatusText(result.toString()));
       });
     });
-    if (own && !closed) {
-      forumAction(article, "Kết thúc bình chọn", () -> {
+    if (canClose && !closed) {
+      forumAction(articleCard, "Kết thúc bình chọn", () -> {
         int expected = generation;
         work(() -> {
           new ForumCommunityService(this).closePoll(id);
@@ -1256,12 +1363,27 @@ public final class ForumActivity extends ComponentActivity {
     });
   }
 
-  private void blockMember(String memberUid, boolean blocked) {
+  private void blockMember(String memberUid, boolean blocked, Runnable onDone) {
     int expected = generation;
     work(() -> {
       new ForumCommunityService(this).blockUser(memberUid, blocked);
-      ui(expected, () -> setStatusText(blocked ? "Đã chặn thành viên."
-          : "Đã bỏ chặn thành viên."));
+      ui(expected, () -> {
+        setStatusText(blocked ? "Đã chặn thành viên." : "Đã bỏ chặn thành viên.");
+        if (onDone != null) onDone.run();
+      });
+    });
+  }
+
+  private void toggleAnnouncement(String id, boolean announced, String focus,
+      String selected, Long before) {
+    int expected = generation;
+    work(() -> {
+      new ForumCommunityService(this).setAnnouncement(id, announced);
+      ui(expected, () -> {
+        focusAfterRefresh = focus;
+        if (focus.startsWith("list:")) topics(selected, before);
+        else thread(id, null);
+      });
     });
   }
 
@@ -1367,54 +1489,200 @@ public final class ForumActivity extends ComponentActivity {
   }
 
   private void moderation() {
-    screen = 6;
+    screen = SCREEN_MODERATION;
     page("Điều hành");
-    button("Chủ đề", () -> moderatorTopics(null));
+    button("Quản trị chủ đề", () -> moderatorTopics(null));
+    button("Thành viên đang bị chặn", this::bannedUsers);
     int expected = generation;
     work(() -> {
       VpsStore service = Enrollment.service(this);
       ForumCommunityService client = new ForumCommunityService(this);
-      if (!client.isModerator() && !client.isOwner()) {
+      boolean owner = client.isOwner();
+      boolean staff = owner || client.isModerator();
+      if (!staff) {
         ui(expected, () -> setStatusText("Không thực hiện được."));
         return;
       }
+      String self = service.uid();
       JSONObject topics = service.get("forumReports");
-      boolean owner = client.isOwner();
-      List<String> items = new ArrayList<>(), posts = new ArrayList<>(),
-          labels = new ArrayList<>(), reportedUsers = new ArrayList<>();
+      Map<String,String> names = new HashMap<>();
+      Map<String,Integer> roleLevels = new HashMap<>();
+      List<String> topicIds = new ArrayList<>(), reportIds = new ArrayList<>(),
+          posts = new ArrayList<>(), labels = new ArrayList<>(), reportedUsers = new ArrayList<>();
+      List<Boolean> canModList = new ArrayList<>(), canBlockList = new ArrayList<>();
       for (java.util.Iterator<String> keys = topics.keys(); keys.hasNext();) {
-        String thread = keys.next();
-        JSONObject reports = topics.optJSONObject(thread);
-        if (reports == null || !ForumProtocol.validId(thread)) continue;
+        String threadId = keys.next();
+        JSONObject reports = topics.optJSONObject(threadId);
+        if (reports == null || !ForumProtocol.validId(threadId)) continue;
+        JSONObject topicData = service.get("forumTopics/" + threadId);
+        String topicTitle = topicData.optString("title", "Chủ đề đã ẩn");
         for (java.util.Iterator<String> rk = reports.keys(); rk.hasNext();) {
-          JSONObject report = reports.optJSONObject(rk.next());
+          String reportId = rk.next();
+          if (!ForumProtocol.validId(reportId)) continue;
+          JSONObject report = reports.optJSONObject(reportId);
           if (report == null) continue;
           String post = report.optString("post");
-          String key = thread + "/" + post + "/" + report.optString("targetUid");
-          if (items.contains(key)) continue;
-          items.add(key);
-          posts.add(post);
           String reported = report.optString("targetUid");
+          String targetAuthor = reported;
+          String snippet = topicTitle;
+          if (!post.isEmpty()) {
+            JSONObject postData = service.get("forumPosts/" + threadId + "/" + post);
+            if (targetAuthor.isEmpty()) targetAuthor = postData.optString("uid");
+            String body = postData.optString("text", "Bình luận đã ẩn");
+            if (body.length() > 100) body = body.substring(0, 100) + "…";
+            snippet = topicTitle + " · " + body;
+          } else if (targetAuthor.isEmpty()) {
+            targetAuthor = topicData.optString("uid");
+          }
+          int targetLevel = ForumProtocol.validUid(targetAuthor)
+              ? roleLevelOf(service, targetAuthor, roleLevels) : 0;
+          String who = ForumProtocol.validUid(targetAuthor)
+              ? displayName(service, targetAuthor, names, roleLevels) : "";
+          String kindLabel = ForumProtocol.validUid(reported) ? "Báo cáo người dùng"
+              : post.isEmpty() ? "Báo cáo chủ đề" : "Báo cáo bình luận";
+          topicIds.add(threadId);
+          reportIds.add(reportId);
+          posts.add(post);
           reportedUsers.add(reported);
-          labels.add(ForumProtocol.validUid(reported) ? "Báo cáo người dùng"
-              : post.isEmpty() ? "Báo cáo chủ đề" : "Báo cáo bình luận");
+          labels.add(kindLabel + (who.isEmpty() ? "" : " · " + who) + " · " + snippet);
+          canModList.add(ForumCommunityService.canModerateTarget(owner, staff, targetLevel, self, targetAuthor));
+          canBlockList.add(ForumCommunityService.canBlockTarget(owner, staff, targetLevel, self, reported));
         }
       }
       ui(expected, () -> {
-        if (items.isEmpty()) setStatusText("Không có báo cáo.");
-        for (int i = 0; i < items.size(); i++) {
-          String[] parts = items.get(i).split("/", -1);
-          String id = parts[0], post = posts.get(i);
+        if (owner) {
+          button("Nhật ký điều hành", this::moderationLogScreen);
+        }
+        if (topicIds.isEmpty()) setStatusText("Không có báo cáo.");
+        for (int i = 0; i < topicIds.size(); i++) {
+          String id = topicIds.get(i), rid = reportIds.get(i), post = posts.get(i);
           String reportedUid = reportedUsers.get(i);
+          boolean canMod = canModList.get(i);
+          boolean canBlock = canBlockList.get(i);
           text(labels.get(i));
           button("Xem chủ đề", () -> thread(id, null));
-          button(post.isEmpty() ? "Ẩn chủ đề" : "Ẩn bình luận", () -> hide(id, post));
-          if (ForumProtocol.validUid(reportedUid) && owner) {
-            button("Chặn người dùng", () -> blockMember(reportedUid, true));
+          if (canMod) {
+            button(post.isEmpty() ? "Ẩn chủ đề" : "Ẩn bình luận",
+                () -> confirmAction("Ẩn nội dung", "Bạn có chắc muốn ẩn nội dung bị báo cáo này?", "Ẩn",
+                    () -> {
+                      int ticket = generation;
+                      work(() -> {
+                        ForumCommunityService svc = new ForumCommunityService(this);
+                        svc.hide(id, post);
+                        try { svc.dismissReport(id, rid); } catch (Exception ignored) {}
+                        ui(ticket, this::moderation);
+                      });
+                    }));
           }
+          if (canBlock) {
+            button("Chặn người dùng",
+                () -> confirmAction("Chặn thành viên", "Chặn người dùng này trên diễn đàn?", "Chặn",
+                    () -> blockMember(reportedUid, true, this::moderation)));
+          }
+          button("Đã xử lý", () -> {
+            int ticket = generation;
+            work(() -> {
+              new ForumCommunityService(this).dismissReport(id, rid);
+              ui(ticket, this::moderation);
+            });
+          });
         }
       });
     });
+  }
+
+  private void bannedUsers() {
+    screen = SCREEN_BANNED_USERS;
+    page("Thành viên đang bị chặn");
+    int expected = generation;
+    work(() -> {
+      VpsStore service = Enrollment.service(this);
+      ForumCommunityService client = new ForumCommunityService(this);
+      boolean owner = client.isOwner();
+      boolean staff = owner || client.isModerator();
+      if (!staff) {
+        ui(expected, () -> setStatusText("Không thực hiện được."));
+        return;
+      }
+      String self = service.uid();
+      JSONObject bans = service.get("forumBans");
+      Map<String,String> names = new HashMap<>();
+      Map<String,Integer> roleLevels = new HashMap<>();
+      List<String> bannedIds = new ArrayList<>(), bannedLabels = new ArrayList<>();
+      for (java.util.Iterator<String> keys = bans.keys(); keys.hasNext();) {
+        String memberUid = keys.next();
+        if (!ForumProtocol.validUid(memberUid)) continue;
+        int level = roleLevelOf(service, memberUid, roleLevels);
+        if (!ForumCommunityService.canBlockTarget(owner, staff, level, self, memberUid)) continue;
+        bannedIds.add(memberUid);
+        bannedLabels.add(displayName(service, memberUid, names, roleLevels));
+      }
+      ui(expected, () -> {
+        if (bannedIds.isEmpty()) setStatusText("Không có thành viên nào đang bị chặn.");
+        for (int i = 0; i < bannedIds.size(); i++) {
+          String memberUid = bannedIds.get(i);
+          String memberName = bannedLabels.get(i);
+          text(memberName);
+          button("Bỏ chặn " + memberName, () -> blockMember(memberUid, false, this::bannedUsers));
+        }
+      });
+    });
+  }
+
+  private void moderationLogScreen() {
+    screen = SCREEN_MOD_LOG;
+    page("Nhật ký điều hành");
+    int expected = generation;
+    work(() -> {
+      VpsStore service = Enrollment.service(this);
+      ForumCommunityService client = new ForumCommunityService(this);
+      if (!client.isOwner()) {
+        ui(expected, () -> setStatusText("Chỉ nhà phát triển mới được xem nhật ký điều hành."));
+        return;
+      }
+      JSONObject allLogs = service.get("forumModerationLog");
+      Map<String,String> names = new HashMap<>();
+      List<Long> times = new ArrayList<>();
+      List<String> lines = new ArrayList<>();
+      for (java.util.Iterator<String> targetKeys = allLogs.keys(); targetKeys.hasNext();) {
+        String targetKey = targetKeys.next();
+        JSONObject bucket = allLogs.optJSONObject(targetKey);
+        if (bucket == null) continue;
+        for (java.util.Iterator<String> logKeys = bucket.keys(); logKeys.hasNext();) {
+          JSONObject entry = bucket.optJSONObject(logKeys.next());
+          if (entry == null) continue;
+          long ts = entry.optLong("createdAt", 0L);
+          String actor = displayName(service, entry.optString("by"), names);
+          String action = modActionLabel(entry.optString("action"));
+          times.add(ts);
+          lines.add(actor + " · " + action + (ts > 0 ? " · " + date(ts) : ""));
+        }
+      }
+      List<Integer> order = new ArrayList<>();
+      for (int i = 0; i < times.size(); i++) order.add(i);
+      order.sort((a, b) -> Long.compare(times.get(b), times.get(a)));
+      int limit = Math.min(order.size(), 50);
+      List<String> sorted = new ArrayList<>(limit);
+      for (int i = 0; i < limit; i++) sorted.add(lines.get(order.get(i)));
+      ui(expected, () -> {
+        if (sorted.isEmpty()) setStatusText("Chưa có nhật ký điều hành.");
+        for (String line : sorted) text(line);
+      });
+    });
+  }
+
+  private static String modActionLabel(String action) {
+    if ("pin".equals(action)) return "Ghim nội dung";
+    if ("unpin".equals(action)) return "Bỏ ghim nội dung";
+    if ("lock".equals(action)) return "Khóa chủ đề";
+    if ("unlock".equals(action)) return "Mở khóa chủ đề";
+    if ("hide_topic".equals(action)) return "Ẩn chủ đề";
+    if ("hide_post".equals(action)) return "Ẩn bình luận";
+    if ("ban_user".equals(action)) return "Chặn thành viên";
+    if ("unban_user".equals(action)) return "Bỏ chặn thành viên";
+    if ("announce".equals(action)) return "Đặt thông báo quan trọng";
+    if ("unannounce".equals(action)) return "Gỡ thông báo quan trọng";
+    return action;
   }
 
   private void refreshNoticeCount(Button noticeButton) {

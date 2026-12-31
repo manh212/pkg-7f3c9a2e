@@ -47,14 +47,35 @@ final class ForumCommunityService {
     return name + publicBadge(storeApi, author);
   }
 
-  static String publicBadge(VpsStore service, String author) {
-    if (!ForumProtocol.validUid(author)) return "";
+  static int roleLevel(VpsStore service, String author) {
+    if (!ForumProtocol.validUid(author)) return 0;
     try {
-      JSONObject role = service.get("forumPublicRoles/" + author);
-      if ("developer".equals(role.optString("badge"))) return " · Thẻ Nhà phát triển";
-      if ("moderator".equals(role.optString("badge"))) return " · Thẻ Quản trị viên";
+      String badge = service.get("forumPublicRoles/" + author).optString("badge");
+      if ("developer".equals(badge)) return 2;
+      if ("moderator".equals(badge)) return 1;
     } catch (Exception ignored) {}
+    return 0;
+  }
+
+  static String badgeForLevel(int level) {
+    if (level >= 2) return " · Thẻ Nhà phát triển";
+    if (level == 1) return " · Thẻ Quản trị viên";
     return "";
+  }
+
+  static String publicBadge(VpsStore service, String author) {
+    return badgeForLevel(roleLevel(service, author));
+  }
+
+  static boolean canModerateTarget(boolean owner, boolean staff, int targetLevel, String selfUid, String targetUid) {
+    if (!staff) return false;
+    if (owner) return true;
+    return selfUid.equals(targetUid) || targetLevel == 0;
+  }
+
+  static boolean canBlockTarget(boolean owner, boolean staff, int targetLevel, String selfUid, String targetUid) {
+    if (!staff || selfUid.equals(targetUid) || !ForumProtocol.validUid(targetUid)) return false;
+    return owner || targetLevel == 0;
   }
 
   int topicRating(String topic) throws Exception {
@@ -265,7 +286,6 @@ final class ForumCommunityService {
     storeApi.put("forumReports/" + topic + "/" + id,
         new JSONObject().put("uid", uid).put("post", post)
             .put("createdAt", VpsStore.timestamp()));
-    if (isModerator() || isOwner()) hide(topic, post);
   }
 
   void reportUser(String topic, String post, String target) throws Exception {
@@ -285,18 +305,54 @@ final class ForumCommunityService {
   }
 
   void blockUser(String target, boolean blocked) throws Exception {
-    if (!isOwner() || !ForumProtocol.validUid(target) || uid.equals(target)) {
+    boolean owner = isOwner();
+    boolean staff = owner || isModerator();
+    if (!staff || !ForumProtocol.validUid(target) || uid.equals(target)) {
       throw new SecurityException("Không thực hiện được.");
     }
-    String fingerprint = storeApi.get("forumIdentity/" + target).optString("fingerprint");
+    if (!owner && roleLevel(storeApi, target) > 0) {
+      throw new SecurityException("Không thể chặn quản trị viên hoặc nhà phát triển.");
+    }
+    String fingerprint = "";
+    try {
+      fingerprint = storeApi.get("forumIdentity/" + target).optString("fingerprint");
+    } catch (Exception ignored) {}
     String own = storeApi.get("forumIdentity/" + uid).optString("fingerprint");
-    if (!fingerprint.matches("[0-9a-f]{64}") || fingerprint.equals(own)) {
+    JSONObject changes = new JSONObject()
+        .put("forumBans/" + target, blocked ? true : JSONObject.NULL);
+    if (fingerprint.matches("[0-9a-f]{64}") && !fingerprint.equals(own)) {
+      changes.put("forumDeviceBans/" + fingerprint, blocked ? true : JSONObject.NULL);
+    } else if (blocked) {
       throw new IllegalStateException("Không tìm thấy thiết bị người dùng.");
     }
-    JSONObject changes = new JSONObject()
-        .put("forumBans/" + target, blocked ? true : JSONObject.NULL)
-        .put("forumDeviceBans/" + fingerprint, blocked ? true : JSONObject.NULL);
     storeApi.update(changes);
+    moderationLog(target, blocked ? "ban_user" : "unban_user");
+  }
+
+  void dismissReport(String topic, String reportId) throws Exception {
+    if (!ForumProtocol.validId(topic) || !ForumProtocol.validId(reportId)) {
+      throw new IllegalArgumentException("Báo cáo không hợp lệ.");
+    }
+    if (!isModerator() && !isOwner()) {
+      throw new SecurityException("Không thực hiện được.");
+    }
+    storeApi.deleteForumContent("forumReports/" + topic + "/" + reportId);
+  }
+
+  void setAnnouncement(String topic, boolean announced) throws Exception {
+    if (!ForumProtocol.validId(topic)) {
+      throw new IllegalArgumentException("Chủ đề không hợp lệ.");
+    }
+    if (!isOwner()) {
+      throw new SecurityException("Chỉ nhà phát triển mới được đặt thông báo quan trọng.");
+    }
+    if (announced) {
+      storeApi.put("forumAnnouncements/" + topic,
+          new JSONObject().put("by", uid).put("createdAt", VpsStore.timestamp()));
+    } else {
+      storeApi.deleteForumContent("forumAnnouncements/" + topic);
+    }
+    moderationLog(topic, announced ? "announce" : "unannounce");
   }
 
   void updateOwnTopic(String topic, String newTitle, String newBody) throws Exception {
@@ -391,13 +447,14 @@ final class ForumCommunityService {
   void changeLock(String topic, boolean locked) throws Exception {
     if (!ForumProtocol.validId(topic)) throw new IllegalArgumentException("Chủ đề không hợp lệ.");
     ensureCanWrite();
-    if (isModerator() || isOwner()) {
+    boolean staff = isModerator() || isOwner();
+    if (staff) {
       storeApi.patch("forumTopics/" + topic,
           new JSONObject().put("locked", locked).put("moderationLocked", locked));
+      moderationLog(topic, locked ? "lock" : "unlock");
     } else {
       storeApi.putBoolean("forumTopics/" + topic + "/locked", locked);
     }
-    moderationLog(topic, locked ? "lock" : "unlock");
   }
 
   void setPinned(String topic, String post, boolean pinned) throws Exception {

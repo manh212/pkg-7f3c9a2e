@@ -56,4 +56,29 @@ public final class ForumProtocolTest {
     assertFalse(ForumProtocol.validId("../etc/passwd"));
     assertFalse(ForumProtocol.validUid("a/b"));
   }
+
+  @Test public void threeTierForumModerationAndBlockingHierarchy() {
+    String devUid = "u_dev_001";
+    String adminUid = "u_adm_001";
+    String otherAdminUid = "u_adm_002";
+    String memberUid = "u_mem_001";
+    // Member cannot moderate or block anyone.
+    assertFalse(ForumCommunityService.canModerateTarget(false, false, 0, memberUid, memberUid));
+    assertFalse(ForumCommunityService.canBlockTarget(false, false, 0, memberUid, adminUid));
+    // Admin can moderate own content & member content, and block members only.
+    assertTrue(ForumCommunityService.canModerateTarget(false, true, 1, adminUid, adminUid));
+    assertTrue(ForumCommunityService.canModerateTarget(false, true, 0, adminUid, memberUid));
+    assertFalse(ForumCommunityService.canModerateTarget(false, true, 1, adminUid, otherAdminUid));
+    assertFalse(ForumCommunityService.canModerateTarget(false, true, 2, adminUid, devUid));
+    assertTrue(ForumCommunityService.canBlockTarget(false, true, 0, adminUid, memberUid));
+    assertFalse(ForumCommunityService.canBlockTarget(false, true, 1, adminUid, otherAdminUid));
+    assertFalse(ForumCommunityService.canBlockTarget(false, true, 2, adminUid, devUid));
+    assertFalse(ForumCommunityService.canBlockTarget(false, true, 1, adminUid, adminUid));
+    // Developer has highest authority: can moderate everyone and block both members and admins (never self).
+    assertTrue(ForumCommunityService.canModerateTarget(true, true, 0, devUid, memberUid));
+    assertTrue(ForumCommunityService.canModerateTarget(true, true, 1, devUid, adminUid));
+    assertTrue(ForumCommunityService.canBlockTarget(true, true, 0, devUid, memberUid));
+    assertTrue(ForumCommunityService.canBlockTarget(true, true, 1, devUid, adminUid));
+    assertFalse(ForumCommunityService.canBlockTarget(true, true, 2, devUid, devUid));
+  }
 }
