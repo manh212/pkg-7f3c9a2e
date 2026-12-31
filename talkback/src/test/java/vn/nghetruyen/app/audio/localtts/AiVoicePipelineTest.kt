@@ -1,6 +1,7 @@
 package vn.nghetruyen.app.audio.localtts
 
 import com.google.android.accessibility.talkback.aitts.AiVoiceModels
+import com.google.android.accessibility.talkback.aitts.VoicePackNetworkState
 import com.google.android.accessibility.utils.output.InternalAiTts
 import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
@@ -555,6 +556,29 @@ class AiVoicePipelineTest {
         assertTrue(runCatching { VoiceVault.decrypt("clone/b", encrypted, key) }.isFailure)
         encrypted[encrypted.lastIndex] = (encrypted.last().toInt() xor 1).toByte()
         assertTrue(runCatching { VoiceVault.decrypt("clone/a", encrypted, key) }.isFailure)
+    }
+
+    @Test
+    fun voiceUpgradeRetriesOnReconnectWithoutRepeatedCapabilityDownloads() {
+        val state = VoicePackNetworkState<String>()
+        assertFalse(state.changed("wifi", false))
+        assertTrue(state.changed("wifi", true))
+        assertFalse(state.changed("wifi", true))
+        assertTrue(state.changed("mobile", true))
+        assertFalse(state.changed("wifi", false))
+        assertFalse(state.changed("mobile", true))
+        assertFalse(state.changed("mobile", false))
+        assertTrue(state.changed("mobile", true))
+    }
+
+    @Test
+    fun onlyTheApprovedPackOrANewerSignedReleaseMeetsTheVoiceMinimum() {
+        val approved = "0241e47645313c767c359cd3cd40a2f4d46ac2436ff92ef63349343147ffcc29"
+        assertFalse(DefaultVoicePack.satisfiesMinimum(0L, approved))
+        assertFalse(DefaultVoicePack.satisfiesMinimum(26L, approved))
+        assertFalse(DefaultVoicePack.satisfiesMinimum(27L, "a".repeat(64)))
+        assertTrue(DefaultVoicePack.satisfiesMinimum(27L, approved))
+        assertTrue(DefaultVoicePack.satisfiesMinimum(28L, "b".repeat(64)))
     }
 
     @Test

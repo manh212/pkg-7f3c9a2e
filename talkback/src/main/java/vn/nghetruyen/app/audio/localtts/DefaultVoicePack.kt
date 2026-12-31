@@ -19,6 +19,8 @@ internal object DefaultVoicePack {
     private const val SCOPE = "defaults-v1-beta"
     private const val LEGACY_SIZE = 180332
     private const val LEGACY_HASH = "e1f13cd2c2e0d29fdab5e15bfd7a30f3d7b768e6132bb43dd2b853f8efefdce9"
+    private const val REQUIRED_VERSION = 27L
+    private const val REQUIRED_SHA256 = "0241e47645313c767c359cd3cd40a2f4d46ac2436ff92ef63349343147ffcc29"
     private val original = listOf("Ngọc Huyền", "Đức Trí")
     private val presetId = Regex("preset_[a-f0-9]{32}")
     private val updateLock = Any()
@@ -114,7 +116,8 @@ internal object DefaultVoicePack {
         val candidate = unpack(file, bytes)
         return synchronized(this) {
             val old = current(context)
-            if (old != null && old.version >= version) return@synchronized emptySet()
+            if (old != null && (old.version > version || (old.version == version &&
+                    (old.digest == digest || !satisfiesMinimum(version, digest))))) return@synchronized emptySet()
             RemoteModelPackage.atomicWrite(file, bytes)
             loaded = candidate
             old?.profiles?.keys.orEmpty() + candidate.profiles.keys
@@ -153,34 +156,40 @@ internal object DefaultVoicePack {
         return version to digest
     }
 
+    internal fun satisfiesMinimum(version: Long, digest: String): Boolean =
+        version > REQUIRED_VERSION || (version == REQUIRED_VERSION && digest == REQUIRED_SHA256)
+
+    fun needsUpgrade(context: Context): Boolean =
+        current(context)?.let { !satisfiesMinimum(it.version, it.digest) } ?: true
+
     fun refresh(context: Context, required: Boolean): Set<String> = synchronized(updateLock) {
         val previous = current(context)
-        if (SystemClock.elapsedRealtime() < nextCheck && (!required || (previous?.version ?: 0) > 0)) {
+        if (previous != null && satisfiesMinimum(previous.version, previous.digest) &&
+            SystemClock.elapsedRealtime() < nextCheck) {
             return@synchronized emptySet()
         }
         nextCheck = SystemClock.elapsedRealtime() + 60000L
         try {
             val meta = VpsDistribution.verifyEnvelope(read(context, "pack/aitts/defaults-$CHANNEL.json", 16384).toString(Charsets.UTF_8))
             val (version, digest) = descriptor(meta)
-            val changed: Set<String> = if (previous != null && version <= previous.version) {
+            require(satisfiesMinimum(version, digest))
+            val changed: Set<String> = if (previous != null && version <= previous.version &&
+                satisfiesMinimum(previous.version, previous.digest)) {
                 require(version == previous.version && digest == previous.digest)
                 emptySet()
             } else {
                 val raw = read(context, "pack/aitts/defaults-$CHANNEL.bin", meta.getInt("size"))
                 require(raw.size == meta.getInt("size") && RemoteModelPackage.hash(raw) == digest)
-                install(context, version, digest, validate(JSONObject(raw.toString(Charsets.UTF_8)), version))
+                val document = JSONObject(raw.toString(Charsets.UTF_8))
+                require(document.has("tuning_version"))
+                install(context, version, digest, validate(document, version))
             }
             nextCheck = SystemClock.elapsedRealtime() + 6 * 3600000L
             runCatching { removeLegacy(context) }
             changed
         } catch (_: Exception) {
             if (!required || previous != null) return@synchronized emptySet()
-            try {
-                val bytes = read(context, "blob/$LEGACY_HASH", LEGACY_SIZE)
-                installLegacy(context, bytes)
-            } catch (legacyFailure: Exception) {
-                throw IOException("Chưa tải được gói giọng mặc định. Hãy thử lại.", legacyFailure)
-            }
+            throw IOException("Chưa tải được gói giọng mặc định mới. Hãy thử lại.")
         }
     }
 

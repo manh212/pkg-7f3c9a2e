@@ -7,6 +7,9 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -27,6 +30,20 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
+
+internal class VoicePackNetworkState<T : Any> {
+  private var online: T? = null
+
+  fun changed(network: T, validated: Boolean): Boolean {
+    if (!validated) {
+      if (online == network) online = null
+      return false
+    }
+    if (online == network) return false
+    online = network
+    return true
+  }
+}
 
 /**
  * Manages on-demand downloads of the 3 quality tiers (Low / Medium / High) from their custom
@@ -166,23 +183,65 @@ object AiVoiceModels {
   private val checkingPack = java.util.concurrent.atomic.AtomicBoolean(false)
   @Volatile private var nextPackAttempt = 0L
 
-  internal fun checkVoicePack(context: Context) {
-    if (SystemClock.elapsedRealtime() < nextPackAttempt || !checkingPack.compareAndSet(false, true)) return
+  private val reconnectPending = java.util.concurrent.atomic.AtomicBoolean(false)
+  private var packWatcher: ConnectivityManager.NetworkCallback? = null
+  private var packRetry: Runnable? = null
+
+  private fun watchUpgrade(app: Context, manager: ConnectivityManager?, pending: Boolean) {
+    packRetry?.let { main.removeCallbacks(it) }
+    packRetry = null
+    if (!pending) {
+      packWatcher?.let { runCatching { manager?.unregisterNetworkCallback(it) } }
+      packWatcher = null
+      return
+    }
+    val retry = Runnable { checkVoicePack(app, immediate = true) }
+    packRetry = retry
+    main.postDelayed(retry, 60_000L)
+    if (manager == null || packWatcher != null) return
+    val watcher = object : ConnectivityManager.NetworkCallback() {
+      private val state = VoicePackNetworkState<Network>()
+
+      override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+        if (state.changed(network, capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))) {
+          checkVoicePack(app, immediate = true)
+        }
+      }
+
+      override fun onLost(network: Network) {
+        state.changed(network, false)
+      }
+    }
+    runCatching { manager.registerDefaultNetworkCallback(watcher) }.onSuccess { packWatcher = watcher }
+  }
+
+  internal fun checkVoicePack(context: Context, immediate: Boolean = false) {
+    if (immediate) reconnectPending.set(true)
+    if (!immediate && SystemClock.elapsedRealtime() < nextPackAttempt) return
+    if (!checkingPack.compareAndSet(false, true)) return
     val app = context.applicationContext
     ttsExecutor.execute {
+      reconnectPending.set(false)
+      val manager = app.getSystemService(ConnectivityManager::class.java)
+      var pending = false
       try {
         if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.isLicensed(app)) return@execute
         val model = resolveModel(app, InternalAiTts.QUALITY_LOW) ?: return@execute
         val directory = vn.nghetruyen.app.audio.localtts.LocalTtsCatalog.directory(app, model)
         runCatching { DefaultVoicePack.migrate(app, directory) }
+        pending = DefaultVoicePack.needsUpgrade(app)
+        if (manager != null && runCatching { manager.activeNetwork == null }.getOrDefault(false)) return@execute
         val changed = DefaultVoicePack.refresh(app, required = false)
+        pending = DefaultVoicePack.needsUpgrade(app)
         if (changed.isNotEmpty()) {
           changed.forEach { AiTtsEngine.forgetVoice(it) }
           main.post { if (!downloading()) ttsListeners.forEach { it(DownloadState.Ready) } }
         }
       } finally {
+        watchUpgrade(app, manager, pending)
         nextPackAttempt = SystemClock.elapsedRealtime() + 60000L
         checkingPack.set(false)
+        if (pending && reconnectPending.get()) checkVoicePack(app, immediate = true)
       }
     }
   }

@@ -543,6 +543,7 @@ object AiTtsEngine : InternalAiTts.Provider {
       callback.onDone(utteranceId, false)
       return
     }
+    AiVoiceModels.checkVoicePack(app)
     val priority = navigationQueue.priority(origin)
     if (priority == NavigationQueue.Priority.STALE) {
       trace?.mark("stale_navigation")
