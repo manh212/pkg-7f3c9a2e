@@ -41,9 +41,8 @@ internal class LiveLightDialog(
   private val speak: (String, Boolean) -> Unit,
   private val onClosed: () -> Unit,
 ) {
-  private val lightTone = FeaturePlugins.newEngine(
-    activity, FeaturePlugins.LIGHT, FeaturePlugins.LIGHT_CLASS, LiveLightPlugin::class.java
-  )
+  private val loader = java.util.concurrent.Executors.newSingleThreadExecutor()
+  @Volatile private var lightTone: LiveLightPlugin? = null
   private val announcements = RecognitionAnnouncements()
 
   private var dialog: AlertDialog? = null
@@ -76,6 +75,13 @@ internal class LiveLightDialog(
   }
 
   fun show() {
+    loader.execute {
+      val engine = runCatching {
+        FeaturePlugins.newEngine(activity.applicationContext, FeaturePlugins.LIGHT,
+          FeaturePlugins.LIGHT_CLASS, LiveLightPlugin::class.java)
+      }.getOrNull()
+      activity.runOnUiThread { if (!dismissed) lightTone = engine else engine?.reset() }
+    }
     val density = activity.resources.displayMetrics.density
     val pad = (16 * density).toInt()
     val column = LinearLayout(activity).apply {
@@ -166,6 +172,7 @@ internal class LiveLightDialog(
   private fun cleanup() {
     if (dismissed) return
     dismissed = true
+    loader.shutdownNow()
     stopSensor()
     onClosed()
   }

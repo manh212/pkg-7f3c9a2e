@@ -16,6 +16,7 @@
 
 package com.google.android.accessibility.talkback.update
 
+import vn.nghetruyen.app.audio.localtts.VoiceModelUpdates
 import android.app.Activity
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -95,9 +96,13 @@ object Updater {
     val storeAccessDenied: Boolean = false,
     val betaChannel: Boolean = false,
     val denialReason: String? = null,
+    val assetUpdates: List<AssetUpdates.Pack> = emptyList(),
+    val voiceUpdates: List<VoiceModelUpdates.Selection> = emptyList(),
   ) {
+    val componentCount: Int get() = assetUpdates.size + voiceUpdates.size
+
     val totalCount: Int
-      get() = (if (appUpdate != null) 1 else 0) + storeUpdates.size
+      get() = (if (appUpdate != null) 1 else 0) + storeUpdates.size + (if (componentCount > 0) 1 else 0)
 
     val isEmpty: Boolean
       get() = totalCount == 0
@@ -111,7 +116,12 @@ object Updater {
         storeUpdates
           .sortedBy { it.release.id }
           .joinToString(",") { "${it.release.id}:${it.release.revision}" }
-      return "app:$appPart|store:$storePart"
+      val assets = assetUpdates.sortedWith(compareBy({ it.category }, { it.file }))
+        .joinToString(",") { "${it.category}/${it.file}:${it.sha256}" }
+      val voices = voiceUpdates.sortedBy { it.id }.joinToString(",") { "${it.id}:${it.revision}" }
+      return "app:$appPart|store:$storePart" +
+        (if (assets.isNotEmpty()) "|assets:$assets" else "") +
+        (if (voices.isNotEmpty()) "|voices:$voices" else "")
     }
   }
   private const val APK_FILE_NAME = "meridian.apk"
@@ -430,6 +440,12 @@ object Updater {
       val r = runCatching { KeyboardStore.fetchAvailableUpdates(context) }
       r to (android.os.SystemClock.elapsedRealtime() - s)
     }
+    val assetFuture = parallelCheckExecutor.submit<Result<List<AssetUpdates.Pack>>> {
+      runCatching { AssetUpdates.fetch(context) }
+    }
+    val voiceFuture = parallelCheckExecutor.submit<Result<List<VoiceModelUpdates.Selection>>> {
+      runCatching { VoiceModelUpdates.fetch(context) }
+    }
     val appStart = android.os.SystemClock.elapsedRealtime()
     val betaChannel = isDevBuildsEnabled(context)
     val appResult = runCatching { UpdateChecker.check(context) }
@@ -437,6 +453,10 @@ object Updater {
     val (storeResult, storeMs) =
       runCatching { storeFuture.get() }.getOrElse { Result.failure<List<KeyboardStore.StoreUpdate>>(it) to 0L }
     roleFuture?.let { /* let parallel role refresh complete without blocking UI result */ }
+    val assetResult = runCatching { assetFuture.get() }.getOrElse { Result.failure(it) }
+    val assets = assetResult.getOrDefault(emptyList())
+    val voiceResult = runCatching { voiceFuture.get() }.getOrElse { Result.failure(it) }
+    val voices = voiceResult.getOrDefault(emptyList())
     val storeAccessDenied = storeResult.exceptionOrNull() is VpsDistribution.AccessDenied
     LogUtils.i(
       TAG,
@@ -447,10 +467,14 @@ object Updater {
       storeMs,
       storeResult.isSuccess,
     )
-    if (appResult.isFailure && storeResult.getOrDefault(emptyList()).isEmpty() ||
-      storeResult.isFailure && !storeAccessDenied && appResult.getOrNull() == null) {
-      throw (appResult.exceptionOrNull() ?: storeResult.exceptionOrNull() ?: IOException("Update check failed"))
+    if (assets.isEmpty() && voices.isEmpty() && storeResult.getOrDefault(emptyList()).isEmpty() &&
+      appResult.getOrNull() == null &&
+      (appResult.isFailure || (storeResult.isFailure && !storeAccessDenied) || assetResult.isFailure || voiceResult.isFailure)) {
+      throw (appResult.exceptionOrNull() ?: storeResult.exceptionOrNull() ?: assetResult.exceptionOrNull()
+        ?: voiceResult.exceptionOrNull() ?: IOException("Update check failed"))
     }
+    voiceResult.exceptionOrNull()?.let { LogUtils.w(TAG, "Voice update check failed: %s", it.javaClass.simpleName) }
+    assetResult.exceptionOrNull()?.let { LogUtils.w(TAG, "Asset update check failed: %s", it.javaClass.simpleName) }
     appResult.exceptionOrNull()?.let { LogUtils.w(TAG, "Main app update check failed: %s", it) }
     storeResult.exceptionOrNull()?.let { LogUtils.w(TAG, "Store update check failed: %s", it) }
     return AvailableUpdates(
@@ -459,6 +483,8 @@ object Updater {
       storeAccessDenied = storeAccessDenied,
       denialReason = (storeResult.exceptionOrNull() as? VpsDistribution.AccessDenied)?.message,
       betaChannel = betaChannel,
+      assetUpdates = assets,
+      voiceUpdates = voices,
     )
   }
 
@@ -490,7 +516,7 @@ object Updater {
       val lastSignature = prefs.getString(PREF_LAST_NOTIFIED_SIGNATURE, null)
       val appAlreadyNotifiedOnly =
         lastSignature == null &&
-          available.storeUpdates.isEmpty() &&
+          available.storeUpdates.isEmpty() && available.componentCount == 0 &&
           available.appUpdate != null &&
           VpsDistribution.selectedHash(available.appUpdate.downloadUrl) == null &&
           available.appUpdate.build <= prefs.getInt(PREF_LAST_NOTIFIED_BUILD, 0)
@@ -677,6 +703,7 @@ object Updater {
     val storeItems = available.storeUpdates
     val appUpdate = available.appUpdate
     val total = available.totalCount
+    val assetIndex = storeItems.size + (if (appUpdate != null) 1 else 0)
     val checked =
       BooleanArray(total) { index ->
         if (index < storeItems.size) {
@@ -753,6 +780,16 @@ object Updater {
       )
     }
 
+    if (available.componentCount > 0) {
+      container.addView(CheckBox(activity).apply {
+        text = "Dữ liệu tính năng (${available.componentCount})"
+        isChecked = true
+        minHeight = minRowHeight
+        setOnCheckedChangeListener { _, selected -> checked[assetIndex] = selected }
+      }, LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+      ))
+    }
     if (storeItems.any { !it.release.isCompatible }) {
       container.addView(TextView(activity).apply {
         setText(R.string.plugin_update_select_host)
@@ -766,11 +803,14 @@ object Updater {
       .setPositiveButton(R.string.update_multi_dialog_update) { _, _ ->
         val selectedStore = storeItems.filterIndexed { i, _ -> checked[i] }
         val selectedApp = if (appUpdate != null && checked[storeItems.size]) appUpdate else null
-        if (selectedStore.isEmpty() && selectedApp == null) {
+        val selectedComponents = available.componentCount > 0 && checked[assetIndex]
+        val selectedAssets = if (selectedComponents) available.assetUpdates else emptyList()
+        val selectedVoices = if (selectedComponents) available.voiceUpdates else emptyList()
+        if (selectedStore.isEmpty() && selectedApp == null && selectedAssets.isEmpty() && selectedVoices.isEmpty()) {
           toast(activity, R.string.update_multi_select_at_least_one)
           return@setPositiveButton
         }
-        installBatch(activity, selectedStore, selectedApp)
+        installBatch(activity, selectedStore, selectedApp, selectedAssets, selectedVoices)
       }
       .setNegativeButton(R.string.update_dialog_cancel) { dialog, _ -> dialog.dismiss() }
       .setCancelable(true)
@@ -807,6 +847,7 @@ object Updater {
           val names = buildList {
             available.storeUpdates.forEach { add(it.displayName) }
             if (available.appUpdate != null) add("Meridian")
+            if (available.componentCount > 0) add("Dữ liệu tính năng")
           }
           context.getString(R.string.update_notification_multi_text, names.joinToString(", "))
         }
@@ -831,6 +872,8 @@ object Updater {
     context: Context,
     storeUpdates: List<KeyboardStore.StoreUpdate>,
     appUpdate: UpdateInfo?,
+    assetUpdates: List<AssetUpdates.Pack> = emptyList(),
+    voiceUpdates: List<VoiceModelUpdates.Selection> = emptyList(),
   ) {
     val deferred = storeUpdates.filter { !it.release.isCompatible }
     if (deferred.isNotEmpty() && appUpdate == null) {
@@ -838,11 +881,11 @@ object Updater {
       return
     }
     val immediate = storeUpdates.filter { it.release.isCompatible }
-    if (storeUpdates.isEmpty() && appUpdate != null) {
+    if (storeUpdates.isEmpty() && assetUpdates.isEmpty() && voiceUpdates.isEmpty() && appUpdate != null) {
       install(context, appUpdate.downloadUrl)
       return
     }
-    if (storeUpdates.isEmpty()) return
+    if (storeUpdates.isEmpty() && assetUpdates.isEmpty() && voiceUpdates.isEmpty()) return
 
     val appContext = context.applicationContext
     val saveDownload = UpdateDownloads.isEnabled(appContext)
@@ -853,6 +896,8 @@ object Updater {
           .putExtra(UpdateStoragePermissionActivity.EXTRA_STORE_UPDATES,
             PendingPluginUpdates.encode(storeUpdates.map { it.release }))
           .putExtra(UpdateStoragePermissionActivity.EXTRA_APP_BUILD, appUpdate.build)
+          .putExtra(UpdateStoragePermissionActivity.EXTRA_ASSET_UPDATES, AssetUpdates.encode(assetUpdates))
+          .putExtra(UpdateStoragePermissionActivity.EXTRA_VOICE_UPDATES, VoiceModelUpdates.encode(voiceUpdates))
           .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
       )
       return
@@ -864,7 +909,7 @@ object Updater {
     currentDownloadPercent = -1
     currentStatusMessage = null
     toast(appContext, R.string.update_downloading)
-    val totalSteps = immediate.size + (if (appUpdate != null) 1 else 0)
+    val totalSteps = immediate.size + assetUpdates.size + voiceUpdates.size + (if (appUpdate != null) 1 else 0)
     downloadExecutor.execute {
       var succeeded = 0
       var failed = 0
@@ -894,7 +939,41 @@ object Updater {
           }
         }
 
+        assetUpdates.forEachIndexed { index, pack ->
+          val label = appContext.getString(R.string.update_batch_downloading,
+            immediate.size + index + 1, totalSteps, "Dữ liệu tính năng")
+          currentStatusMessage = label
+          showProgress(appContext, -1, label)
+          try {
+            AssetUpdates.install(appContext, pack)
+            succeeded++
+          } catch (e: Exception) {
+            failed++
+            LogUtils.w(TAG, "Cannot update feature data: %s", e.javaClass.simpleName)
+          }
+        }
+
+        voiceUpdates.forEachIndexed { index, voice ->
+          val label = appContext.getString(R.string.update_batch_downloading,
+            immediate.size + assetUpdates.size + index + 1, totalSteps, "Dữ liệu giọng nói")
+          currentStatusMessage = label
+          showProgress(appContext, -1, label)
+          try {
+            VoiceModelUpdates.install(appContext, voice)
+            succeeded++
+          } catch (e: Exception) {
+            failed++
+            LogUtils.w(TAG, "Cannot update voice model: %s", e.javaClass.simpleName)
+          }
+        }
+
         if (appUpdate != null) {
+          if (failed != 0) {
+            mainHandler.post {
+              Toast.makeText(appContext, "Một số thành phần chưa cập nhật được. Hãy kiểm tra lại.", Toast.LENGTH_LONG).show()
+            }
+            return@execute
+          }
           val throughShizuku = false
           if (!throughShizuku && !appContext.packageManager.canRequestPackageInstalls()) {
             mainHandler.post {

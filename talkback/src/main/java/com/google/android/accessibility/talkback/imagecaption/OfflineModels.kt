@@ -44,23 +44,107 @@ internal object OfflineModels {
   private val executor = Executors.newFixedThreadPool(2)
   private val active = ConcurrentHashMap.newKeySet<Group>()
   private val states = ConcurrentHashMap<Group, Status>()
+  private val retryAt = ConcurrentHashMap<Group, Long>()
   private val fileLocks = ConcurrentHashMap<String, Any>()
   val status = MutableLiveData<Map<Group, Status>>(emptyMap())
 
   @JvmStatic
   @JvmOverloads
   fun file(context: Context, model: Model, group: Group? = null): File {
-    val packageId = when {
-      group == Group.DOCUMENT_LABEL -> FeaturePlugins.ocrSource(context, FeaturePlugins.DOCUMENT_LABEL)
-      group == Group.QR_IDENTITY -> FeaturePlugins.ocrSource(context, FeaturePlugins.QR_BARCODE)
-      model == currency -> FeaturePlugins.CURRENCY
-      model == objects -> FeaturePlugins.OBJECT_FINDER
-      model == guidedObjects -> FeaturePlugins.GUIDED_PHOTO
-      else -> FeaturePlugins.OCR
+    val packageId = packageFor(context, model, group)
+    val bundled = FeaturePlugins.bundledAsset(context, packageId, model.path)
+    if (bundled != null && verified(bundled, model)) return bundled
+    val cached = privateModelFile(context, model)
+    if (verified(cached, model)) return cached
+    val target = privateModelFile(context, model.path)
+    val required = group ?: when (model) {
+      currency -> Group.CURRENCY
+      objects -> Group.OBJECTS
+      guidedObjects -> Group.GUIDED_PHOTO
+      encoder, decoder, vocabulary -> Group.CAMERA_VIETOCR
+      else -> Group.CAMERA_OCR
     }
-    return FeaturePlugins.bundledAsset(context, packageId, model.path)
-      ?.takeIf { it.isFile && it.length() == model.size }
-      ?: privateModelFile(context, model)
+    if (target.exists() || File(PluginLicenseVault.encryptedName(target.path)).exists() ||
+      FeaturePlugins.isInstalled(context, packageId)) {
+      request(context, required, forceCheck = true)
+    }
+    return File(target.parentFile, target.name + ".unavailable")
+  }
+
+  private fun packageFor(context: Context, model: Model, group: Group?): String = when {
+    group == Group.DOCUMENT_LABEL -> FeaturePlugins.ocrSource(context, FeaturePlugins.DOCUMENT_LABEL)
+    group == Group.QR_IDENTITY -> FeaturePlugins.ocrSource(context, FeaturePlugins.QR_BARCODE)
+    model == currency -> FeaturePlugins.CURRENCY
+    model == objects -> FeaturePlugins.OBJECT_FINDER
+    model == guidedObjects -> FeaturePlugins.GUIDED_PHOTO
+    else -> FeaturePlugins.OCR
+  }
+
+  private data class VerifiedFile(val length: Long, val modified: Long, val digest: String)
+  private val verifiedFiles = ConcurrentHashMap<String, VerifiedFile>()
+
+  private fun verified(file: File, model: Model): Boolean {
+    if (!file.isFile || file.length() != model.size) return false
+    val key = file.absolutePath
+    val stamp = VerifiedFile(file.length(), file.lastModified(), model.sha256)
+    if (verifiedFiles[key] == stamp) return true
+    val matches = runCatching {
+      val digest = java.security.MessageDigest.getInstance("SHA-256")
+      file.inputStream().buffered().use { input ->
+        val bytes = ByteArray(64 * 1024)
+        while (true) {
+          val count = input.read(bytes)
+          if (count < 0) break
+          digest.update(bytes, 0, count)
+        }
+      }
+      digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) } == model.sha256
+    }.getOrDefault(false)
+    if (matches) verifiedFiles[key] = stamp else verifiedFiles.remove(key)
+    return matches
+  }
+
+  private fun existingVerifiedFile(context: Context, model: Model, group: Group): File? {
+    val bundled = FeaturePlugins.bundledAsset(context, packageFor(context, model, group), model.path)
+    if (bundled != null && verified(bundled, model)) return bundled
+    val cached = privateModelFile(context, model)
+    return cached.takeIf { verified(it, model) }
+  }
+
+  @JvmStatic
+  fun prepareOcrFiles(context: Context, group: Group): File? {
+    val detectorFile = file(context, detector, group)
+    val vietnameseFile = file(context, vietnamese, group)
+    if (!verified(detectorFile, detector) || !verified(vietnameseFile, vietnamese)) return null
+    if (File(detectorFile.parentFile, "tessdata/vie.traineddata") == vietnameseFile) {
+      return detectorFile
+    }
+    val root = File(context.cacheDir, "meridian-asset-vault/runtime-ocr-${group.name}")
+    return synchronized(fileLocks.getOrPut("ocr-" + group.name) { Any() }) {
+      runCatching {
+        fun stage(source: File, model: Model): File {
+          val path = model.path.removePrefix("offline-ocr-v1/")
+          val target = File(root, path)
+          if (!verified(target, model)) {
+            target.parentFile?.mkdirs()
+            val atomic = android.util.AtomicFile(target)
+            val output = atomic.startWrite()
+            try {
+              source.inputStream().use { input -> input.copyTo(output) }
+              atomic.finishWrite(output)
+            } catch (failure: Exception) {
+              atomic.failWrite(output)
+              throw failure
+            }
+          }
+          check(verified(target, model))
+          return target
+        }
+        val stagedDetector = stage(detectorFile, detector)
+        stage(vietnameseFile, vietnamese)
+        stagedDetector
+      }.getOrNull()
+    }
   }
 
   private fun privateModelFile(context: Context, model: Model): File {
@@ -92,10 +176,15 @@ internal object OfflineModels {
 
   @JvmStatic fun isReady(context: Context, group: Group): Boolean =
     models(group).all { model ->
+      val target = File(context.noBackupFilesDir, model.path)
+      val legacy = File(context.filesDir, model.path)
       val encrypted = model.path.startsWith("recognition-models-v1/") &&
-        File(context.noBackupFilesDir, PluginLicenseVault.encryptedName(model.path)).length() == model.size + 32L
-      encrypted || file(context, model, group).let { it.isFile && it.length() == model.size }
-    }
+        File(PluginLicenseVault.encryptedName(target.path)).length() == model.size + 32L
+      encrypted || listOf(target, legacy).any { it.isFile && it.length() == model.size } ||
+        com.google.android.accessibility.talkback.appstore.PluginManager.hasModelAsset(
+          context, packageFor(context, model, group), model.path, model.size
+        )
+    } && states[group]?.failed != true && states[group]?.progress == null
 
   fun state(group: Group): Status = states[group] ?: Status()
 
@@ -119,13 +208,15 @@ internal object OfflineModels {
     return target
   }
 
-  @JvmStatic fun request(context: Context, group: Group) {
+  @JvmStatic @JvmOverloads fun request(context: Context, group: Group, forceCheck: Boolean = false) {
     val app = context.applicationContext
     if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.isLicensed(app)) {
       publish(group, Status(failed = true))
       return
     }
-    if (isReady(context, group) || !active.add(group)) return
+    if ((!forceCheck && isReady(context, group)) ||
+      (retryAt[group] ?: 0L) > android.os.SystemClock.elapsedRealtime() ||
+      !active.add(group)) return
     com.google.android.accessibility.talkback.actor.gemini.VpsAiProxy.init(app)
     publish(group, Status(progress = 0))
     executor.execute {
@@ -135,9 +226,9 @@ internal object OfflineModels {
       var shown = -1
       val success = try {
         required.all { model ->
-          val target = file(app, model, group)
           synchronized(fileLocks.getOrPut(model.path) { Any() }) {
-            val ready = target.isFile && target.length() == model.size
+            val ready = existingVerifiedFile(app, model, group) != null
+            val target = privateModelFile(app, model.path)
             val downloader = if (model == currency && !ready) {
               val signed = VpsDistribution.artifact(VpsDistribution.catalog(app), "vn_currency_yolo11n.tflite")
               if (signed.size != model.size || signed.sha256 != model.sha256) throw java.io.IOException("Mô hình không khớp bản kê đã ký.")
@@ -149,6 +240,9 @@ internal object OfflineModels {
               } else {
                 targetUrl.openConnection() as java.net.HttpURLConnection
               }
+            }
+            if (!ready && target.isFile && !verified(target, model)) {
+              target.delete()
             }
             val result = ready || downloader.download(
               model.url, target, model.size, model.sha256,
@@ -171,8 +265,10 @@ internal object OfflineModels {
       } catch (_: Exception) {
         false
       }
-      active.remove(group)
+      if (success) retryAt.remove(group)
+      else retryAt[group] = android.os.SystemClock.elapsedRealtime() + 10_000L
       publish(group, Status(failed = !success))
+      active.remove(group)
     }
   }
 }

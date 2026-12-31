@@ -79,6 +79,7 @@ internal class LivePointAndSpeakDialog(
   private var running = false
   private var dismissed = false
   @Volatile private var sessionToken = 0
+  private var aiReconnectAttempts = 0
 
   fun show() {
     val density = activity.resources.displayMetrics.density
@@ -167,6 +168,7 @@ internal class LivePointAndSpeakDialog(
   private fun startRecognition() {
     if (dismissed || !MeridianReaderGate.check(activity)) return
     running = true
+    aiReconnectAttempts = 0
     announcements.clear()
     updateButtons()
     val token = ++sessionToken
@@ -208,7 +210,21 @@ internal class LivePointAndSpeakDialog(
           language,
           onReady = { if (!dismissed && sessionToken == token) resultText?.setText(R.string.live_recognition_camera_on) },
           onResult = onResult,
-          onFailure = { stopAi(activity.getString(it)) },
+          onFailure = { error ->
+            if (!dismissed && sessionToken == token && running &&
+              error == R.string.live_recognition_connection_error && aiReconnectAttempts < 2) {
+              aiReconnectAttempts++
+              describer?.close()
+              describer = null
+              resultText?.setText(R.string.live_recognition_connecting)
+              handler.postDelayed({
+                if (!dismissed && sessionToken == token && running) {
+                  describer = createDescriber(token)
+                  if (describer == null) stopAi(activity.getString(error))
+                }
+              }, 2_000L * aiReconnectAttempts)
+            } else stopAi(activity.getString(error))
+          },
         )
       }
       AiBackend.ON_DEVICE, AiBackend.SERVICE -> {

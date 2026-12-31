@@ -149,11 +149,12 @@ internal class GuidedPhotoDialog(
   private fun updateModelStatus() {
     val ready = OfflineModels.isReady(activity, OfflineModels.Group.GUIDED_PHOTO)
     val state = OfflineModels.state(OfflineModels.Group.GUIDED_PHOTO)
-    modelStatus.setText(when {
-      ready -> R.string.guided_photo_objects_ready
-      state.failed -> R.string.guided_photo_objects_failed
-      else -> R.string.guided_photo_objects_downloading
-    })
+    when {
+      ready -> modelStatus.setText(R.string.guided_photo_objects_ready)
+      state.failed -> modelStatus.setText(R.string.guided_photo_objects_failed)
+      state.progress != null -> modelStatus.setText(R.string.guided_photo_objects_downloading)
+      else -> modelStatus.text = "Đang chuẩn bị dữ liệu nhận dạng."
+    }
     modelButton.visibility = if (!ready && state.failed) View.VISIBLE else View.GONE
   }
 

@@ -129,6 +129,13 @@ internal object LocalTtsRemoteModels {
     private const val INT8_ACOUSTIC_URL =
         "https://vps.meridian.local/api/v1/assets/blob/$INT8_ACOUSTIC_SHA256"
 
+    fun hasPriorInt8Acoustic(directory: File): Boolean =
+        File(directory, INT8_ACOUSTIC_FILENAME).exists()
+
+    fun hasPriorFp32Codec(directory: File): Boolean =
+        File(directory, FP32_CODEC_ONNX_PATH).exists() ||
+            File(directory, FP32_CODEC_DATA_PATH).exists()
+
     fun hasLocalInt8Acoustic(directory: File): Boolean {
         val target = File(directory, INT8_ACOUSTIC_FILENAME)
         return target.isFile && target.length() == INT8_ACOUSTIC_SIZE

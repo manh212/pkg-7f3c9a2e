@@ -55,7 +55,7 @@ internal class LiveLotteryDialog(
   private val cameraWorker = Executors.newSingleThreadExecutor()
   private val lookupWorker = Executors.newSingleThreadExecutor()
   private val onlineQuery = OnlineImageQuery(activity)
-  private val addon = lotteryEngine(activity)
+  @Volatile private var addon: LotteryPlugin? = null
 
   private var dialog: AlertDialog? = null
   private var cameraProvider: ProcessCameraProvider? = null
@@ -83,6 +83,20 @@ internal class LiveLotteryDialog(
       activity.getString(R.string.live_recognition_lottery))
 
   fun show() {
+    lookupWorker.execute {
+      val engine = runCatching { lotteryEngine(activity.applicationContext) }.getOrNull()
+      handler.post {
+        if (dismissed || activity.isFinishing || activity.isDestroyed) {
+          cleanup()
+          return@post
+        }
+        addon = engine
+        showReady()
+      }
+    }
+  }
+
+  private fun showReady() {
     if (addon == null) {
       val stale =
         com.google.android.accessibility.talkback.appstore.PluginManager.isInstalled(
@@ -179,7 +193,7 @@ internal class LiveLotteryDialog(
   }
 
   fun dismiss() {
-    dialog?.dismiss()
+    if (dialog?.isShowing == true) dialog?.dismiss() else cleanup()
   }
 
   private fun captureTicket() {

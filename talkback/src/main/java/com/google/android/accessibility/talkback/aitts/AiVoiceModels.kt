@@ -289,8 +289,11 @@ object AiVoiceModels {
     val app = context.applicationContext
     if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.isLicensed(app)) return
     val model = exactModel(app, InternalAiTts.QUALITY_LOW) ?: return
-    val needInt8 = !TurboLocalTtsBridge.hasLocalInt8Acoustic(app, model)
-    val needFp32Codec = !TurboLocalTtsBridge.hasLocalFp32Codec(app, model)
+    val dir = vn.nghetruyen.app.audio.localtts.LocalTtsCatalog.directory(app, model)
+    val needInt8 = vn.nghetruyen.app.audio.localtts.LocalTtsRemoteModels.hasPriorInt8Acoustic(dir) &&
+      !TurboLocalTtsBridge.hasLocalInt8Acoustic(app, model)
+    val needFp32Codec = vn.nghetruyen.app.audio.localtts.LocalTtsRemoteModels.hasPriorFp32Codec(dir) &&
+      !TurboLocalTtsBridge.hasLocalFp32Codec(app, model)
     if (!needInt8 && !needFp32Codec) return
     if (!normalAcousticUpgrading.compareAndSet(false, true)) return
     normalAcousticExecutor.execute {

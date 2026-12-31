@@ -119,6 +119,14 @@ class GeminiLiveSessionTest {
       R.string.live_recognition_session_ended), failures)
   }
 
+  @Test fun gatewayDenialDoesNotReportItAsAnInvalidProviderKey() {
+    connect()
+    listener.onFailure(socket, java.io.IOException("403"), Response.Builder()
+      .request(socket.request()).code(403).protocol(Protocol.HTTP_1_1).message("Forbidden").build())
+    shadowOf(Looper.getMainLooper()).idle()
+    assertEquals(listOf(R.string.live_recognition_gateway_denied), failures)
+  }
+
   @Test fun closingCancelsCaptureTrafficAndDiscardsLateCallbacks() {
     val session = connect()
     session.close()

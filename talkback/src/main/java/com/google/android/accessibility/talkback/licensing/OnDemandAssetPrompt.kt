@@ -19,6 +19,54 @@ object OnDemandAssetPrompt {
   private val main = Handler(Looper.getMainLooper())
 
   @JvmStatic
+  fun prepareOpenCv(activity: Activity, onFinished: (Boolean) -> Unit) {
+    if (activity.isFinishing || activity.isDestroyed) return
+    if (ServerAssetVault.isOpenCvLoaded()) {
+      onFinished(true)
+      return
+    }
+    val app = activity.applicationContext
+    val category = "native_libs"
+    val file = "libopencv_java4.so"
+    val finish: (Boolean) -> Unit = { ready ->
+      main.post {
+        if (!activity.isFinishing && !activity.isDestroyed) onFinished(ready)
+      }
+    }
+    val prepare: () -> Unit = {
+      worker.execute {
+        val ready = runCatching {
+          ServerAssetVault.downloadToVault(app, category, file, "ocr")
+          ServerAssetVault.ensureOpenCvLoaded(app)
+        }.getOrDefault(false)
+        finish(ready)
+      }
+    }
+    worker.execute {
+      if (ServerAssetVault.ensureOpenCvLoaded(app)) {
+        finish(true)
+      } else if (ServerAssetVault.wasDownloaded(app, category, file)) {
+        prepare()
+      } else {
+        main.post {
+          if (activity.isFinishing || activity.isDestroyed) return@post
+          if (!DeviceLicenseManager.allowsPlugin(app, "ocr", null)) {
+            onFinished(false)
+            return@post
+          }
+          AlertDialog.Builder(activity)
+            .setTitle("Tải gói dữ liệu tính năng")
+            .setMessage("Cần tải dữ liệu căn lề tài liệu một lần để sử dụng ngoại tuyến.")
+            .setNegativeButton("Để sau") { _, _ -> onFinished(false) }
+            .setPositiveButton("Tải xuống") { _, _ -> prepare() }
+            .setOnCancelListener { onFinished(false) }
+            .show()
+        }
+      }
+    }
+  }
+
+  @JvmStatic
   fun downloadSilently(
     activity: Activity,
     featureTitle: String,
@@ -29,8 +77,15 @@ object OnDemandAssetPrompt {
   ) {
     if (activity.isFinishing || activity.isDestroyed) return
     val app = activity.applicationContext
-    if (ServerAssetVault.isCached(app, category, fileName)) {
-      onReady.run()
+    if (ServerAssetVault.wasDownloaded(app, category, fileName)) {
+      worker.execute {
+        val result = runCatching { ServerAssetVault.downloadToVault(app, category, fileName, feature) }
+        main.post {
+          if (activity.isFinishing || activity.isDestroyed) return@post
+          if (result.isSuccess) onReady.run()
+          else Toast.makeText(activity, "Không thể khôi phục dữ liệu $featureTitle.", Toast.LENGTH_LONG).show()
+        }
+      }
       return
     }
     if (!DeviceLicenseManager.allowsPlugin(app, feature, null)) {
@@ -92,8 +147,15 @@ object OnDemandAssetPrompt {
   ) {
     if (activity.isFinishing || activity.isDestroyed) return
     val app = activity.applicationContext
-    if (ServerAssetVault.isCached(app, category, fileName)) {
-      onReady.run()
+    if (ServerAssetVault.wasDownloaded(app, category, fileName)) {
+      worker.execute {
+        val result = runCatching { ServerAssetVault.downloadToVault(app, category, fileName, feature) }
+        main.post {
+          if (activity.isFinishing || activity.isDestroyed) return@post
+          if (result.isSuccess) onReady.run()
+          else Toast.makeText(activity, "Không thể khôi phục dữ liệu $featureTitle.", Toast.LENGTH_LONG).show()
+        }
+      }
       return
     }
     if (!DeviceLicenseManager.allowsPlugin(app, feature, null)) {

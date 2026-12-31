@@ -81,7 +81,7 @@ internal class GeminiLiveSession(
       override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
         LogUtils.w(TAG, "Connection failed: %s, HTTP %s", t.javaClass.simpleName, response?.code())
         handler.post { fail(if (response?.code() in listOf(401, 403))
-          R.string.gemini_error_api_key else R.string.live_recognition_connection_error) }
+          R.string.live_recognition_gateway_denied else R.string.live_recognition_connection_error) }
       }
       override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
         LogUtils.w(TAG, "Closed by Gemini: %d %s", code, reason)

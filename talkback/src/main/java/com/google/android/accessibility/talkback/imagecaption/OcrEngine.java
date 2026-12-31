@@ -45,14 +45,25 @@ public final class OcrEngine {
     if (!DeviceLicenseManager.allows(context, "ocr")
         || !com.google.android.accessibility.talkback.licensing.AccountSession.hasValidLicense(context)
         || (com.google.android.accessibility.luamemory.LuaMemory.INSTANCE.isAvailable()
-            && com.google.android.accessibility.luamemory.LuaMemory.deriveRuntimeMask(0x3A81C4D9E2057B63L) != 0x258F6DCA362E9411L)
-        || !OfflineModels.isReady(context, group)) {
+            && com.google.android.accessibility.luamemory.LuaMemory.deriveRuntimeMask(0x3A81C4D9E2057B63L) != 0x258F6DCA362E9411L)) {
+      android.util.Log.w("CameraOcr", "OCR runtime not authorized");
       return null;
     }
-    File detector = OcrModelDownload.detectorFile(context, group);
+    if (!OfflineModels.isReady(context, group)) {
+      OfflineModels.request(context, group);
+      return null;
+    }
+    File detector = OfflineModels.prepareOcrFiles(context, group);
+    if (detector == null) {
+      android.util.Log.w("CameraOcr", "OCR model unavailable or failed integrity check");
+      return null;
+    }
     OcrRecognizerPlugin plugin = FeaturePlugins.loadOcr(context, featureId);
-    return plugin == null ? null : plugin.recognize(
-        context, detector, detector.getParentFile(), bitmap, includeWords);
+    if (plugin == null) {
+      android.util.Log.w("CameraOcr", "OCR engine unavailable");
+      return null;
+    }
+    return plugin.recognize(context, detector, detector.getParentFile(), bitmap, includeWords);
   }
 
   public static Rect projectWord(int[] box, float[] corners, int lineWidth, int width, int height) {

@@ -532,6 +532,17 @@ object PluginManager {
     return context.assets.open(relativeAssetPath)
   }
 
+  fun hasModelAsset(context: Context, pluginId: String, relativeAssetPath: String, size: Long): Boolean {
+    val dir = activePluginDir(context, pluginId) ?: return false
+    if (PluginLicenseVault.isProtectedPlugin(pluginId) && !isProtectedRuntimeAllowed(context, pluginId)) return false
+    return runCatching {
+      val candidate = resolveSafe(File(dir, "assets"), relativeAssetPath)
+      val encrypted = File(candidate.parentFile, candidate.name + PluginLicenseVault.ENC_SUFFIX)
+      (candidate.isFile && candidate.length() == size) ||
+        (encrypted.isFile && encrypted.length() == size + 32L)
+    }.getOrDefault(false)
+  }
+
   @JvmStatic
   fun resolveAssetFile(context: Context, pluginId: String, relativeAssetPath: String): File? {
     init(context)

@@ -100,6 +100,8 @@ class LiveRecognitionActivity : ComponentActivity() {
   private val documentTextTracker = CameraTextTracker()
   private val waitingModels = mutableSetOf<OfflineModels.Group>()
   private var modelProgressBucket = 0
+  private var lastDocumentErrorAt = -30_000L
+  private var aiReconnectAttempts = 0
   private var qrOcrRequested = false
   private var qrOcrFailed = false
   private var cachedColorEngine: LiveColorPlugin? = null
@@ -265,18 +267,6 @@ class LiveRecognitionActivity : ComponentActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
-    if (!com.google.android.accessibility.talkback.licensing.ServerAssetVault.ensureOpenCvLoaded(this)) {
-      com.google.android.accessibility.talkback.licensing.OnDemandAssetPrompt.confirmAndDownload(
-        this,
-        "OCR và căn lề tài liệu",
-        "native_libs",
-        "libopencv_java4.so",
-        "ocr",
-        18.0,
-      ) {
-        com.google.android.accessibility.talkback.licensing.ServerAssetVault.ensureOpenCvLoaded(this)
-      }
-    }
     val requestedMode = parseMode(intent)
     cameraAssistantOnly =
       intent.getBooleanExtra(EXTRA_CAMERA_ASSISTANT_ONLY, false) ||
@@ -606,6 +596,7 @@ class LiveRecognitionActivity : ComponentActivity() {
   }
 
   internal fun toggle(mode: RecognitionMode) {
+    if (mode.usesAi) aiReconnectAttempts = 0
     if (!beginRecognition()) return
     if (!mode.isAvailable(this) && !isEnabled(mode)) {
       val pid = mode.pluginId
@@ -674,6 +665,12 @@ class LiveRecognitionActivity : ComponentActivity() {
     if (mode in OCR_MODES && !DeviceLicenseManager.allows(this, "ocr")) {
       updateSwitches()
       report(R.string.live_recognition_ocr_unlicensed)
+      return
+    }
+    if (mode == RecognitionMode.DOCUMENT_LABEL &&
+      !com.google.android.accessibility.talkback.licensing.ServerAssetVault.isOpenCvLoaded()) {
+      prepareOpenCvFor(mode) { if (mode !in enabled) toggle(mode) }
+      updateSwitches()
       return
     }
     if (mode == RecognitionMode.CAMERA_ASSISTANT) {
@@ -786,12 +783,31 @@ class LiveRecognitionActivity : ComponentActivity() {
     }.also { it.show() }
   }
 
-  private fun openPhotoDialog() {
+  private var preparingOpenCv = false
+
+  private fun prepareOpenCvFor(mode: RecognitionMode, action: () -> Unit) {
+    if (preparingOpenCv) return
+    preparingOpenCv = true
+    val requestedGeneration = generation
+    com.google.android.accessibility.talkback.licensing.OnDemandAssetPrompt.prepareOpenCv(this) { ready ->
+      preparingOpenCv = false
+      if (!resumed || isFinishing || isDestroyed || generation != requestedGeneration) return@prepareOpenCv
+      if (ready || mode == RecognitionMode.GUIDED_PHOTO) action()
+      else report("Không thể chuẩn bị dữ liệu căn lề tài liệu.")
+    }
+  }
+
+  private fun openPhotoDialog(allowOpenCvPrompt: Boolean = true) {
     if (!isRecognitionLicensed(this)) {
       report("Tính năng chụp ảnh hướng dẫn yêu cầu bản quyền Meridian đang hoạt động.")
       return
     }
     if (!requireCameraPermission(RecognitionMode.GUIDED_PHOTO)) return
+    if (allowOpenCvPrompt &&
+      !com.google.android.accessibility.talkback.licensing.ServerAssetVault.isOpenCvLoaded()) {
+      prepareOpenCvFor(RecognitionMode.GUIDED_PHOTO) { openPhotoDialog(false) }
+      return
+    }
     if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P &&
       checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
       pendingPhotoStorage = true
@@ -1018,7 +1034,16 @@ class LiveRecognitionActivity : ComponentActivity() {
           language,
           onReady = { if (generation == token) status.setText(R.string.live_recognition_camera_on) },
           onResult = onResult,
-          onFailure = { stopAi(getString(it)) },
+          onFailure = { error ->
+            if (generation == token && resumed &&
+              error == R.string.live_recognition_connection_error && aiReconnectAttempts < 2) {
+              aiReconnectAttempts++
+              status.setText(R.string.live_recognition_connecting)
+              handler.postDelayed({
+                if (generation == token && resumed && enabled.any { it.usesAi }) reconcile()
+              }, 2_000L * aiReconnectAttempts)
+            } else stopAi(getString(error))
+          },
         )
       }
       AiBackend.ON_DEVICE, AiBackend.SERVICE -> {
@@ -1126,6 +1151,15 @@ class LiveRecognitionActivity : ComponentActivity() {
     report(R.string.live_recognition_camera_error)
   }
 
+  private fun reportDocumentRetry() {
+    val now = SystemClock.elapsedRealtime()
+    if (now - lastDocumentErrorAt >= 15_000L) {
+      lastDocumentErrorAt = now
+      status.text = "Nhận dạng văn bản chưa thành công. Đang thử lại."
+      speak(status.text.toString(), false)
+    }
+  }
+
   private fun processFrame(bitmap: Bitmap, jpeg: String?, token: Int) {
     fun release() { bitmap.recycle(); processing.set(false) }
     if (generation != token || !resumed || !MeridianReaderGate.isEnabled(this)) { release(); return }
@@ -1217,16 +1251,16 @@ class LiveRecognitionActivity : ComponentActivity() {
                 val confirmedDoc = rawDocText?.let {
                   documentTextTracker.observe(it.take(MAX_TEXT_LENGTH), SystemClock.elapsedRealtime())
                 }
+                val speech = confirmedDoc?.let {
+                  documentLabelEngine?.formatDocumentSpeech(it, MAX_TEXT_LENGTH) ?: it.take(MAX_TEXT_LENGTH)
+                }
                 handler.post {
                   if (generation != token || !resumed || RecognitionMode.DOCUMENT_LABEL !in enabled) return@post
                   if (rawDocText == null) {
-                    enabled.remove(RecognitionMode.DOCUMENT_LABEL)
-                    reconcile()
-                    report(R.string.live_recognition_ocr_error)
-                  } else if (confirmedDoc != null) {
+                    reportDocumentRetry()
+                  } else if (confirmedDoc != null && speech != null) {
                     RecognitionTaskBridge.publish(this, RecognitionMode.DOCUMENT_LABEL, rawDocText)
-                    announceResult(SOURCE_DOCUMENT, documentLabelEngine?.formatDocumentSpeech(confirmedDoc, MAX_TEXT_LENGTH)
-                      ?: confirmedDoc.take(MAX_TEXT_LENGTH))
+                    announceResult(SOURCE_DOCUMENT, speech)
                   } else {
                     pendingResults.remove(SOURCE_DOCUMENT)
                     status.setText(R.string.live_recognition_text_confirming)
@@ -1240,9 +1274,7 @@ class LiveRecognitionActivity : ComponentActivity() {
           LogUtils.e(TAG, "Local recognition frame failed: %s", error.javaClass.simpleName)
           if (runDoc) handler.post {
             if (generation == token && resumed) {
-              enabled.removeAll(OCR_MODES)
-              reconcile()
-              report(R.string.live_recognition_ocr_error)
+              reportDocumentRetry()
             }
           }
         } catch (error: OutOfMemoryError) {

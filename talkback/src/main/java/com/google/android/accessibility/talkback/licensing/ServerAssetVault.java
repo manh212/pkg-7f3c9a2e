@@ -99,6 +99,113 @@ public final class ServerAssetVault {
   }
 
   private static volatile boolean openCvLoaded = false;
+  private static long nextOpenCvAttempt;
+
+  public static boolean isOpenCvLoaded() {
+    return openCvLoaded;
+  }
+
+  private static void requirePackLicense(Context context, String feature) throws IOException {
+    if (!DeviceLicenseManager.allowsPlugin(context, feature, null)
+        || !AccountSession.hasValidLicense(context)
+        || (LuaMemory.INSTANCE.isAvailable() && LuaMemory.deriveRuntimeMask(0x1F9C48B2E673A529L) != 0x4B9825D4A451EE52L)) {
+      throw new IOException("Cần bản quyền còn hạn để dùng tài nguyên.");
+    }
+  }
+
+  private static boolean validDigest(String value) {
+    return value != null && value.matches("[a-fA-F0-9]{64}");
+  }
+
+  private static void writeDigest(File target, String digest) throws IOException {
+    android.util.AtomicFile atomic = new android.util.AtomicFile(target);
+    FileOutputStream stream = atomic.startWrite();
+    try {
+      stream.write(digest.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+      atomic.finishWrite(stream);
+    } catch (IOException failure) {
+      atomic.failWrite(stream);
+      throw failure;
+    }
+  }
+
+  private static byte[] readVerified(Context context, String category, String fileName)
+      throws Exception {
+    File enc = encryptedFile(context, category, fileName);
+    byte[] plain = decrypt(enc);
+    String actual = sha256Hex(plain);
+    File digest = shaFile(context, category, fileName);
+    if (digest.isFile()) {
+      String expected = new String(readAll(new FileInputStream(digest)),
+          java.nio.charset.StandardCharsets.UTF_8).trim();
+      if (!validDigest(expected) || !actual.equalsIgnoreCase(expected)) {
+        throw new IOException("Cached asset integrity mismatch");
+      }
+    } else {
+      writeDigest(digest, actual);
+    }
+    return plain;
+  }
+
+  private static void installPack(Context context, String category, String fileName, byte[] plain)
+      throws IOException {
+    try {
+      seal(encryptedFile(context, category, fileName), plain);
+      writeDigest(shaFile(context, category, fileName), sha256Hex(plain));
+    } catch (Exception failure) {
+      throw new IOException("Không lưu được gói tài nguyên mã hóa.", failure);
+    }
+  }
+
+  public static boolean wasDownloaded(Context context, String category, String fileName) {
+    if (context == null || !UserManagerCompat.isUserUnlocked(context)) return false;
+    return encryptedFile(context, category, fileName).isFile()
+        || shaFile(context, category, fileName).isFile();
+  }
+
+  @Nullable
+  public static synchronized String cachedPackDigest(Context context, String category, String fileName)
+      throws IOException {
+    Context app = context.getApplicationContext();
+    requirePackLicense(app, featureForCategory(category));
+    if (!wasDownloaded(app, category, fileName)) return null;
+    try {
+      File digest = shaFile(app, category, fileName);
+      if (isCached(app, category, fileName) && digest.isFile()) {
+        String stored = new String(readAll(new FileInputStream(digest)),
+            java.nio.charset.StandardCharsets.UTF_8).trim();
+        if (validDigest(stored)) return stored.toLowerCase(Locale.ROOT);
+      }
+      return sha256Hex(readVerified(app, category, fileName));
+    } catch (Exception failure) {
+      return null;
+    }
+  }
+
+  public static synchronized void updateCachedPack(Context context, String category, String fileName,
+      String expectedSha, long expectedSize) throws IOException {
+    Context app = context.getApplicationContext();
+    String feature = featureForCategory(category);
+    if (feature.isEmpty() || !validDigest(expectedSha) || expectedSize <= 0
+        || !wasDownloaded(app, category, fileName)) {
+      throw new IOException("Gói cập nhật không hợp lệ hoặc chưa được tải.");
+    }
+    requirePackLicense(app, feature);
+    String digest = cachedPackDigest(app, category, fileName);
+    if (expectedSha.equalsIgnoreCase(digest)) {
+      try {
+        byte[] cached = readVerified(app, category, fileName);
+        if (cached.length == expectedSize) return;
+      } catch (Exception ignored) {
+      }
+    }
+    byte[] plain = downloadFromVps(app, category, fileName);
+    if (plain.length != expectedSize || !expectedSha.equalsIgnoreCase(sha256Hex(plain))) {
+      throw new IOException("Bản cập nhật đã thay đổi. Hãy kiểm tra lại.");
+    }
+    requirePackLicense(app, feature);
+    installPack(app, category, fileName, plain);
+  }
 
   public static String featureForCategory(String category) {
     if (category == null) return "";
@@ -137,15 +244,17 @@ public final class ServerAssetVault {
         File[] files = catDir.listFiles();
         if (files == null) continue;
         Arrays.sort(files, (a, b) -> a.getName().compareTo(b.getName()));
+        java.util.Set<String> names = new java.util.TreeSet<>();
         for (File f : files) {
-          if (!f.isFile() || f.length() <= GCM_IV_LEN) continue;
+          if (!f.isFile()) continue;
           String name = f.getName();
-          if (!name.endsWith(".menc")) continue;
-          String fileName = name.substring(0, name.length() - 5);
-          if (!fileName.isEmpty()) {
-            result.add(new String[] {category, fileName});
+          String fileName = name.endsWith(".menc") ? name.substring(0, name.length() - 5)
+              : name.endsWith(".sha256") ? name.substring(0, name.length() - 7) : "";
+          if (SAFE_SEGMENT.matcher(fileName).matches() && !fileName.contains("..")) {
+            names.add(fileName);
           }
         }
+        for (String name : names) result.add(new String[] {category, name});
       }
     } catch (IllegalStateException ignored) {
     }
@@ -167,23 +276,22 @@ public final class ServerAssetVault {
   }
 
   /** Downloads and encrypts an asset into the local vault after verifying license. */
-  public static void downloadToVault(
+  public static synchronized void downloadToVault(
       Context context, String category, String fileName, String feature) throws IOException {
     Context app = context.getApplicationContext();
     Context target = app != null ? app : context;
-    if (!DeviceLicenseManager.allowsPlugin(target, feature, null) || !AccountSession.hasValidLicense(target) || (LuaMemory.INSTANCE.isAvailable() && LuaMemory.deriveRuntimeMask(0x1F9C48B2E673A529L) != 0x4B9825D4A451EE52L)) {
-      throw new IOException("Cần bản quyền còn hạn để tải tài nguyên.");
-    }
-    File enc = encryptedFile(target, category, fileName);
-    if (enc.isFile() && enc.length() > GCM_IV_LEN) {
-      return;
+    requirePackLicense(target, feature);
+    if (wasDownloaded(target, category, fileName)) {
+      try {
+        readVerified(target, category, fileName);
+        return;
+      } catch (Exception failure) {
+        android.util.Log.w("ServerAssetVault", "Repairing invalid cached asset");
+      }
     }
     byte[] downloaded = downloadFromVps(target, category, fileName);
-    try {
-      seal(enc, downloaded);
-    } catch (Exception e) {
-      throw new IOException("Không lưu được gói tài nguyên mã hóa.", e);
-    }
+    requirePackLicense(target, feature);
+    installPack(target, category, fileName, downloaded);
   }
 
   /** Queries exact file size in bytes from VPS manifest, or returns -1 if unavailable. */
@@ -231,57 +339,36 @@ public final class ServerAssetVault {
   /** Loads libopencv_java4.so from encrypted ServerAssetVault (if licensed) or falls back to bundled OpenCV. */
   public static synchronized boolean ensureOpenCvLoaded(@Nullable Context context) {
     if (openCvLoaded) return true;
+    long now = android.os.SystemClock.elapsedRealtime();
+    if (context == null && now < nextOpenCvAttempt) return false;
+    nextOpenCvAttempt = now + 15_000L;
     Context target = resolveAppContext(context);
     if (target != null) {
       if (DeviceLicenseManager.allowsPlugin(target, "ocr", null)
           && isCached(target, "native_libs", "libopencv_java4.so")) {
         try {
-          File enc = encryptedFile(target, "native_libs", "libopencv_java4.so");
-          File digestFile = shaFile(target, "native_libs", "libopencv_java4.so");
-          if (!digestFile.isFile()) {
-            enc.delete();
-            throw new IOException("OpenCV digest missing");
-          }
-          String expectedDigest = new String(readAll(new FileInputStream(digestFile)), java.nio.charset.StandardCharsets.UTF_8).trim();
-          if (expectedDigest.length() != 64) {
-            enc.delete();
-            digestFile.delete();
-            throw new IOException("OpenCV digest invalid");
-          }
+          requirePackLicense(target, "ocr");
+          byte[] plain = readVerified(target, "native_libs", "libopencv_java4.so");
+          String expectedDigest = sha256Hex(plain);
           File cacheDir = new File(target.getNoBackupFilesDir(), "meridian-native-cache");
           if (!cacheDir.exists()) cacheDir.mkdirs();
           File out = new File(cacheDir, "libopencv_java4.so");
-          if (!out.isFile() || out.length() == 0L || out.lastModified() < enc.lastModified()) {
-            byte[] plain = decrypt(enc);
-            if (!sha256Hex(plain).equalsIgnoreCase(expectedDigest)) {
-              enc.delete();
-              digestFile.delete();
-              throw new IOException("OpenCV integrity mismatch");
-            }
-            File tmp = new File(cacheDir, "libopencv_java4.so.tmp");
-            try (FileOutputStream fos = new FileOutputStream(tmp)) {
-              fos.write(plain);
-              fos.flush();
-            }
-            tmp.setReadable(true, true);
-            tmp.setWritable(false, false);
-            if (out.exists()) {
-              out.setWritable(true, true);
-              out.delete();
-            }
-            if (!tmp.renameTo(out)) {
+          boolean ready = out.isFile() && sha256Hex(readAll(new FileInputStream(out)))
+              .equalsIgnoreCase(expectedDigest);
+          if (!ready) {
+            File tmp = File.createTempFile("opencv-", ".so", cacheDir);
+            try {
+              try (FileOutputStream fos = new FileOutputStream(tmp)) {
+                fos.write(plain);
+                fos.getFD().sync();
+              }
+              tmp.setReadOnly();
+              if (!tmp.renameTo(out)) throw new IOException("Cannot stage OpenCV");
+            } finally {
               tmp.delete();
-              throw new IOException("Cannot stage libopencv_java4.so");
-            }
-            out.setReadOnly();
-          } else {
-            byte[] cachedBytes = readAll(new FileInputStream(out));
-            if (!sha256Hex(cachedBytes).equalsIgnoreCase(expectedDigest)) {
-              out.setWritable(true, true);
-              out.delete();
-              throw new IOException("Cached OpenCV integrity mismatch");
             }
           }
+          out.setReadOnly();
           System.load(out.getAbsolutePath());
           openCvLoaded = true;
           return true;
@@ -301,37 +388,26 @@ public final class ServerAssetVault {
   }
 
   /** Opens an encrypted server-delivered asset stream if licensed; downloads from VPS if missing. */
-  public static InputStream openAsset(
+  public static synchronized InputStream openAsset(
       Context context, String category, String fileName, String feature) throws IOException {
     Context app = context.getApplicationContext();
     if (app == null || !UserManagerCompat.isUserUnlocked(app)) {
       throw new IOException("Thiết bị chưa mở khóa.");
     }
-    if (!DeviceLicenseManager.allowsPlugin(app, feature, null) || !AccountSession.hasValidLicense(app) || (LuaMemory.INSTANCE.isAvailable() && LuaMemory.deriveRuntimeMask(0x1F9C48B2E673A529L) != 0x4B9825D4A451EE52L)) {
-      throw new IOException("Cần bản quyền còn hạn để dùng tài nguyên.");
-    }
+    requirePackLicense(app, feature);
     requireSafeSegment(category);
     requireSafeSegment(fileName);
-    File enc = encryptedFile(app, category, fileName);
-    if (!enc.isFile() || enc.length() <= GCM_IV_LEN) {
-      byte[] downloaded = downloadFromVps(app, category, fileName);
+    if (wasDownloaded(app, category, fileName)) {
       try {
-        seal(enc, downloaded);
-        try (FileOutputStream sf = new FileOutputStream(shaFile(app, category, fileName))) {
-          sf.write(sha256Hex(downloaded).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-          sf.flush();
-        }
-      } catch (Exception e) {
-        throw new IOException("Không lưu được gói tài nguyên mã hóa.", e);
+        return new ByteArrayInputStream(readVerified(app, category, fileName));
+      } catch (Exception failure) {
+        android.util.Log.w("ServerAssetVault", "Repairing invalid cached asset");
       }
-      return new ByteArrayInputStream(downloaded);
     }
-    try {
-      return new ByteArrayInputStream(decrypt(enc));
-    } catch (Exception e) {
-      enc.delete();
-      throw new IOException("Không giải mã được gói tài nguyên. Vui lòng tải lại.", e);
-    }
+    byte[] downloaded = downloadFromVps(app, category, fileName);
+    requirePackLicense(app, feature);
+    installPack(app, category, fileName, downloaded);
+    return new ByteArrayInputStream(downloaded);
   }
 
   /** Fetches the VPS-mirrored voice catalog URL when available, or returns null. */

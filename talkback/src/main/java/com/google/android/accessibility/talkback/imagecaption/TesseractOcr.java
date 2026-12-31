@@ -95,6 +95,7 @@ public final class TesseractOcr {
   public static String recognizeCameraText(
       Context context, Bitmap bitmap, boolean useVietOcr, String featureId) {
     if (!useVietOcr && !FeaturePlugins.isOcrAvailable(context, featureId)) {
+      LogUtils.w("CameraOcr", "OCR package unavailable");
       return null;
     }
     if (!MeridianReaderGate.isEnabled(context)
@@ -107,11 +108,13 @@ public final class TesseractOcr {
     OfflineModels.Group group =
         useVietOcr ? OfflineModels.Group.CAMERA_VIETOCR : OfflineModels.ocrGroup(featureId);
     if (!OfflineModels.isReady(context, group)) {
+      LogUtils.w("CameraOcr", "OCR model not ready");
       OfflineModels.request(context, group);
       return null;
     }
     List<TextLine> lines = RemoteOcr.recognize(context, bitmap, false, useVietOcr, featureId);
     if (lines == null) {
+      LogUtils.w("CameraOcr", "OCR engine returned no result");
       return null;
     }
     List<String> text = filterCameraLines(lines, useVietOcr ? 65 : MIN_CAMERA_LINE_CONFIDENCE);

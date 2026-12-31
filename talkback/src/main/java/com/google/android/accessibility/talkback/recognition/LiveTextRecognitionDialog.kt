@@ -354,10 +354,12 @@ internal class LiveTextRecognitionDialog(
   private fun selectedGroup(): OfflineModels.Group =
     if (useVietOcr) OfflineModels.Group.CAMERA_VIETOCR else OfflineModels.Group.CAMERA_OCR
 
+  private var openCvRequested = false
+
   private fun ensureModelReady(startAfter: Boolean, allowOpenCvPrompt: Boolean = true): Boolean {
     if (!useVietOcr) {
       val installed = com.google.android.accessibility.talkback.appstore.FeaturePlugins.isOfflineOcrInstalled(activity)
-      if (!installed || com.google.android.accessibility.talkback.appstore.FeaturePlugins.loadOcr(activity) == null) {
+      if (!installed) {
         com.google.android.accessibility.talkback.appstore.OnDemandPluginPrompt.autoInstall(
           activity,
           com.google.android.accessibility.talkback.appstore.FeaturePlugins.OCR,
@@ -373,30 +375,10 @@ internal class LiveTextRecognitionDialog(
         return false
       }
     }
-    if (allowOpenCvPrompt
-      && !com.google.android.accessibility.talkback.licensing.ServerAssetVault.ensureOpenCvLoaded(activity)
-      && !com.google.android.accessibility.talkback.licensing.ServerAssetVault.isCached(
-        activity,
-        "native_libs",
-        "libopencv_java4.so",
-      )
-    ) {
-      com.google.android.accessibility.talkback.licensing.OnDemandAssetPrompt.confirmAndDownload(
-        activity,
-        "OCR và căn lề tài liệu",
-        "native_libs",
-        "libopencv_java4.so",
-        "ocr",
-        18.0,
-      ) {
-        if (!dismissed && !activity.isFinishing && !activity.isDestroyed) {
-          com.google.android.accessibility.talkback.licensing.ServerAssetVault.ensureOpenCvLoaded(activity)
-          if (startAfter && !liveRunning) toggleLiveReading(allowOpenCvPrompt = false)
-        }
-      }
-      if (!startAfter) liveRunning = false
-      updateButtons()
-      return false
+    if (allowOpenCvPrompt && !openCvRequested &&
+      !com.google.android.accessibility.talkback.licensing.ServerAssetVault.isOpenCvLoaded()) {
+      openCvRequested = true
+      com.google.android.accessibility.talkback.licensing.OnDemandAssetPrompt.prepareOpenCv(activity) { }
     }
     val group = selectedGroup()
     if (OfflineModels.isReady(activity, group)) {

@@ -1,5 +1,6 @@
 package com.google.android.accessibility.talkback.update
 
+import vn.nghetruyen.app.audio.localtts.VoiceModelUpdates
 import android.Manifest
 import android.app.Activity
 import android.content.pm.PackageManager
@@ -14,6 +15,8 @@ class UpdateStoragePermissionActivity : Activity() {
   companion object {
     internal const val EXTRA_STORE_UPDATES = "selected_store_updates"
     internal const val EXTRA_APP_BUILD = "selected_app_build"
+    internal const val EXTRA_VOICE_UPDATES = "selected_voice_updates"
+    internal const val EXTRA_ASSET_UPDATES = "selected_asset_updates"
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -31,11 +34,17 @@ class UpdateStoragePermissionActivity : Activity() {
         Updater.install(applicationContext, url)
       } else {
         val releases = runCatching { PendingPluginUpdates.decode(selected).values }.getOrNull()
-        if (releases != null) {
+        val assets = runCatching {
+          AssetUpdates.decode(intent.getStringExtra(EXTRA_ASSET_UPDATES) ?: "[]")
+        }.getOrNull()
+        val voices = runCatching {
+          VoiceModelUpdates.decode(intent.getStringExtra(EXTRA_VOICE_UPDATES) ?: "[]")
+        }.getOrNull()
+        if (releases != null && assets != null && voices != null) {
           Updater.installBatch(applicationContext, releases.map { release ->
             KeyboardStore.StoreUpdate(release, release.name ?: release.id,
               PluginManager.installedVersion(this, release.id))
-          }, UpdateInfo(intent.getIntExtra(EXTRA_APP_BUILD, 0), url, emptyList()))
+          }, UpdateInfo(intent.getIntExtra(EXTRA_APP_BUILD, 0), url, emptyList()), assets, voices)
         } else {
           Toast.makeText(this, R.string.update_install_failed, Toast.LENGTH_LONG).show()
         }
