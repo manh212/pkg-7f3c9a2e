@@ -190,10 +190,10 @@ internal object CleanSpeech {
         }
     }
 
-    fun candidates(parts: List<Part>, forceFilter: Boolean, maxSeconds: Int): List<Sample> {
+    fun candidates(parts: List<Part>, maxSeconds: Int): List<Sample> {
         val total = parts.sumOf { it.raw.size }
         if (total < 3 * RATE) return emptyList()
-        val filtered = forceFilter || parts.any { it.filteredOnly }
+        val filtered = parts.any { it.filteredOnly }
         val selected = linkedMapOf<List<Pair<Long, Long>>, Sample>()
         fun add(pieces: List<Part>, offset: Int, size: Int) {
             if (size < 3 * RATE || size > maxSeconds * RATE && !(size == 32 * RATE && maxSeconds >= 16)) return

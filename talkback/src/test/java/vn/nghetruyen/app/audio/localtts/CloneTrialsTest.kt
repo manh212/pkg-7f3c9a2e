@@ -4,7 +4,6 @@ import java.io.File
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -29,7 +28,7 @@ class CloneTrialsTest {
         val all = mutableSetOf<CloneTrials.Option>()
         val initial = CloneTrials.schedule(3)
         val improved = initial.first().let { it.copy(sampling = it.sampling.copy(temperature = 0.65f - 0.03f)) }
-        val winner = CloneTrials.select(3, { true }, {}) { option, prompt ->
+        val winner = CloneTrials.selectTop(3, { true }, {}) { option, prompt ->
             if (prompt == CloneTrials.screening.first()) assertTrue(all.add(option))
             when (option) {
                 improved -> 0.86
@@ -38,7 +37,7 @@ class CloneTrialsTest {
             }
         }
         assertEquals(512, all.size)
-        assertEquals(improved, winner?.option)
+        assertEquals(improved, winner.first().option)
     }
 
     @Test fun strictTranscriptAndAudioGate() {
@@ -58,25 +57,38 @@ class CloneTrialsTest {
     @Test fun aHighScoreNeverOverridesARejectedSentence() {
         val steps = mutableListOf<Int>()
         val options = CloneTrials.schedule(2)
-        val best = CloneTrials.select(2, { true }, { steps.add(it) }) { option, text ->
+        val best = CloneTrials.selectTop(2, { true }, { steps.add(it) }) { option, text ->
             when (option) {
                 options[0] -> if (text == CloneTrials.validation.last()) null else 1.0
                 options[1] -> 0.7
                 else -> 0.4
             }
         }
-        assertEquals(options[1], best?.option)
-        assertEquals(512, best?.attempts)
-        assertEquals(5, best?.scores?.size)
+        assertEquals(options[1], best.first().option)
+        assertEquals(4, best.size)
+        assertFalse(best.any { it.option == options[0] })
+        assertEquals(512, best.first().attempts)
+        assertEquals(5, best.first().scores.size)
         assertTrue(steps.zipWithNext().all { it.second >= it.first })
         assertEquals(99, steps.last())
-        assertNull(CloneTrials.select(2, { true }, {}) { _, _ -> null })
+        assertTrue(CloneTrials.selectTop(2, { true }, {}) { _, _ -> null }.isEmpty())
     }
 
     @Test(expected = InterruptedException::class)
     fun cancellationDoesNotReturnAnIncompleteWinner() {
         var count = 0
-        CloneTrials.select(3, { count < 10 }, {}) { _, _ -> count += 1; 0.8 }
+        CloneTrials.selectTop(3, { count < 10 }, {}) { _, _ -> count += 1; 0.8 }
+    }
+
+    @Test fun onlyReturnsQualifiedDistinctProfilesInScoreOrder() {
+        val options = CloneTrials.schedule(1).take(6)
+        val scores = listOf(0.57, 0.94, 0.76, 0.83, 0.78, 0.85)
+        for (n in 1..6) {
+            val available = options.take(n).zip(scores).toMap()
+            val result = CloneTrials.selectTop(1, { true }, {}) { option, _ -> available[option] }
+            assertEquals(available.keys.sortedByDescending { available[it] }.take(4), result.map { it.option })
+            assertTrue(result.all { it.scores.size == 5 })
+        }
     }
 
     @Test fun rejectsIncompleteOrChangedDownload() {

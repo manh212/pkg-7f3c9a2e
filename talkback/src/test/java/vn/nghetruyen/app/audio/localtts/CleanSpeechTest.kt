@@ -19,7 +19,7 @@ class CleanSpeechTest {
         val activity = FloatArray(250) { 0.95f }
         val parts = CleanSpeech.find(52000L, raw, clean, activity) {}
         assertEquals(listOf(52000L, 54000L, 56000L, 58000L), parts.map { it.at })
-        val sample = CleanSpeech.candidates(parts, false, 30).first { it.seconds == 5.0 }
+        val sample = CleanSpeech.candidates(parts, 30).first { it.seconds == 5.0 }
         assertEquals(5 * rate, sample.audio().size)
         assertEquals(58000L to 60000L, sample.intervals().last())
         assertTrue(original.contentEquals(raw))
@@ -31,7 +31,7 @@ class CleanSpeechTest {
         val clean = FloatArray(raw.size) { raw[it] * 0.3f }
         val bank = CleanSpeech.Bank()
         bank.add(CleanSpeech.find(0, raw, clean, FloatArray(157) { 0.9f }) {})
-        val samples = CleanSpeech.candidates(bank.best(), false, 30)
+        val samples = CleanSpeech.candidates(bank.best(), 30)
         assertTrue(samples.isNotEmpty())
         assertTrue(samples.all { it.mix == 1f })
         bank.add(CleanSpeech.find(80000L, raw, raw, null) {})
@@ -44,17 +44,17 @@ class CleanSpeechTest {
         for (i in 0..14) bank.add(CleanSpeech.find(i * 9000L, raw, raw, FloatArray(250) { 0.6f + i * 0.02f }) {})
         assertTrue(bank.best().sumOf { it.raw.size } <= 72 * rate)
         assertEquals(126000L, bank.best().first().at)
-        val samples = CleanSpeech.candidates(bank.best(), false, 30)
+        val samples = CleanSpeech.candidates(bank.best(), 30)
         assertTrue(samples.map { it.seconds }.containsAll(listOf(8.0, 10.0, 32.0)))
         assertTrue(samples.size <= 80)
         assertTrue(samples.map { it.mix }.containsAll(listOf(0f, 0.35f, 0.65f, 1f)))
-        assertFalse(CleanSpeech.candidates(bank.best(), true, 10).any { it.seconds > 10 || it.mix != 1f })
+        assertFalse(CleanSpeech.candidates(bank.best(), 10).any { it.seconds > 10 })
     }
 
     @Test fun rejectsTooLittleUsableSpeechAndNeverRepeatsItToFillTheMinimum() {
         val input = tone(2)
         val bank = CleanSpeech.Bank()
         bank.add(CleanSpeech.find(0, input, input, null) {})
-        assertTrue(CleanSpeech.candidates(bank.best(), false, 30).isEmpty())
+        assertTrue(CleanSpeech.candidates(bank.best(), 30).isEmpty())
     }
 }

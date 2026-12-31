@@ -158,12 +158,12 @@ internal object CloneTrials {
         return false
     }
 
-    fun select(
+    fun selectTop(
         sources: Int,
         active: () -> Boolean,
         progress: (Int) -> Unit,
         score: (Option, String) -> Double?,
-    ): Result? {
+    ): List<Result> {
         fun evaluate(option: Option, sentences: List<String>, initial: List<Double>): Result? {
             val scores = initial.toMutableList()
             for (text in sentences) {
@@ -192,6 +192,8 @@ internal object CloneTrials {
             progress(80 + (i + 1) * 19 / screened.size)
         }
         if (!active()) throw InterruptedException()
-        return finalists.maxByOrNull { it.rank }?.copy(attempts = initial.size + extra.size)
+        return finalists.sortedWith(compareByDescending<Result> { it.mean }.thenByDescending { it.rank })
+            .take(4)
+            .map { it.copy(attempts = initial.size + extra.size) }
     }
 }

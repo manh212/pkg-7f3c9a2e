@@ -2,7 +2,6 @@ package com.google.android.accessibility.talkback.aitts
 
 import android.app.Activity
 import android.view.View
-import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.TextView
 import com.google.android.accessibility.utils.LatencyExperiments
 import kotlin.math.PI
@@ -195,49 +194,49 @@ class ReaderAudioTest {
   }
 
   @Test
-  fun cloneSelectionCanMoveAcrossTwoMinutesInEitherDirection() {
-    val initial = CloneRange(0, 30)
-    val later = initial.move(95, false, 120)
-    assertEquals(CloneRange(65, 95), later)
-    assertEquals(CloneRange(82, 95), later.move(82, true, 120))
-    assertEquals(CloneRange(117, 120), later.move(120, true, 120))
-    assertEquals(CloneRange(0, 3), later.move(1, false, 120))
-    assertEquals(later, initial.move(65, true, 120).move(95, false, 120))
-    assertEquals(CloneRange(0, 3), CloneRange(0, 3).move(5, true, 3))
-  }
-
-  @Test
-  fun sampleActionsAndLabeledSlidersAreAdjacentAndAdjustByOneSecond() {
+  fun cloneResultsAreLimitedToAvailableChoicesAndClearWithTheSample() {
     val form = CloneForm(RuntimeEnvironment.getApplication())
     fun visible() = (0 until form.childCount).map { form.getChildAt(it) }.filter { it.visibility == View.VISIBLE }
     assertEquals(listOf(form.pick, form.importVoices), visible())
-    var range = CloneRange(65, 95)
-    form.display(range, 120)
     form.showSample(true)
-    assertEquals(listOf(form.pick, form.listen, form.remove, form.start, form.end, form.denoise, form.input, form.preview, form.save, form.importVoices), visible())
-    assertEquals("Điểm bắt đầu", form.start.contentDescription)
-    assertEquals("Điểm kết thúc", form.end.contentDescription)
-    assertEquals("Lọc ồn", form.denoise.text.toString())
-    assertFalse(form.denoise.isChecked)
-    form.denoise.performClick()
-    assertTrue(form.denoise.isChecked)
-    form.enableControls(false)
-    assertFalse(form.denoise.isEnabled)
-    form.enableControls(true)
-    assertEquals("65 giây", form.start.stateDescription)
-    assertEquals("95 giây", form.end.stateDescription)
+    assertEquals(listOf(form.pick, form.listen, form.remove, form.importVoices), visible())
+    assertEquals(-1, form.selectedIndex)
+    form.setOptions(listOf(0.875, 0.75))
+    assertEquals(listOf(form.pick, form.listen, form.remove, form.input, form.options, form.preview, form.save, form.importVoices), visible())
     assertEquals("Văn bản nghe thử", form.input.hint.toString())
-    form.start.onMove = {
-      range = range.move(it, true, 120)
-      form.display(range, 120)
-    }
-    assertTrue(form.start.performAccessibilityAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, null))
-    assertEquals(CloneRange(66, 95), range)
-    assertTrue(form.denoise.isChecked)
-    assertTrue(form.start.performAccessibilityAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD, null))
-    assertEquals(CloneRange(65, 95), range)
+    assertEquals("Áp dụng", form.save.text.toString())
+    assertEquals(2, form.options.childCount)
+    assertEquals(0, form.selectedIndex)
+    assertEquals("Cấu hình 1, độ giống ước tính 87,5%", (form.options.getChildAt(0) as TextView).text.toString())
     form.showSample(false)
+    assertEquals(0, form.options.childCount)
+    assertEquals(-1, form.selectedIndex)
     assertEquals(listOf(form.pick, form.importVoices), visible())
+  }
+
+  @Test
+  fun fourChoicesUseOnePreviewTextAndExactlyOneSelection() {
+    val form = CloneForm(RuntimeEnvironment.getApplication())
+    form.showSample(true)
+    form.input.setText("Mời bạn nghe thử.")
+    form.setOptions(listOf(0.96, 0.93, 0.87, 0.75))
+    assertEquals(4, form.options.childCount)
+    for (i in 0..3) {
+      val choice = form.options.getChildAt(i) as android.widget.RadioButton
+      choice.performClick()
+      assertTrue(choice.isChecked)
+      assertEquals(i, form.selectedIndex)
+      assertEquals("Mời bạn nghe thử.", form.input.text.toString())
+      assertTrue(choice.text.toString().startsWith("Cấu hình ${i + 1},"))
+    }
+    form.enableControls(false)
+    assertFalse(form.options.getChildAt(3).isEnabled)
+    assertFalse(form.save.isEnabled)
+    form.enableControls(true)
+    assertEquals(3, form.selectedIndex)
+    form.setOptions(listOf(0.71))
+    assertEquals(0, form.selectedIndex)
+    assertEquals(1, form.options.childCount)
   }
 
   @Test
