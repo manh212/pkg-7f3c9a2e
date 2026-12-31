@@ -1,7 +1,30 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto">
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
       android:title="@string/meridian_intro_title"
-      android:summary="@string/meridian_intro" />
+      android:summary="@string/meridian_intro"
+      android:persistent="false"
+      android:selectable="false" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:key="pref_about_info"
+      android:title="@string/meridian_about_info_title"
+      android:persistent="false"
+      android:selectable="false" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory
+      android:title="@string/meridian_about_community_title">
+    <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+        android:key="pref_about_telegram"
+        android:title="@string/meridian_about_telegram_title"
+        android:persistent="false" />
+  </com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory>
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:title="@string/meridian_about_credits_title"
+      android:summary="@string/meridian_about_credits"
+      android:persistent="false"
+      android:selectable="false" />
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
+      android:title="@string/meridian_about_licenses_title"
+      android:summary="@string/meridian_about_licenses"
+      android:persistent="false"
+      android:selectable="false" />
 </PreferenceScreen>

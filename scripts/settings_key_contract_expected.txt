@@ -160,7 +160,9 @@ meridian_assistant_install_prompt
 meridian_braille_settings
 meridian_owner_private_chat
 pref_a11y_hints
+pref_about_info
 pref_about_screen
+pref_about_telegram
 pref_account_center
 pref_ai_dictation
 pref_ai_label_suggestion_key

@@ -103,6 +103,18 @@ public class SettingsSearchIndexTest {
   }
 
   @Test
+  public void telegramCommunityLinkIsIndexedUnderAbout() {
+    Context context = RuntimeEnvironment.getApplication();
+    List<SettingsSearchIndex.Entry> entries = build(context);
+    assertTrue(
+        SettingsSearchIndex.search(entries, "tham gia nhom telegram meridian").stream()
+            .anyMatch(
+                entry -> entry.key.equals("pref_about_telegram")
+                    && entry.fragment.endsWith("AboutFragment")
+                    && entry.title.equals("Tham gia nhóm Telegram Meridian")));
+  }
+
+  @Test
   public void loggingAndFeedbackAreIndexedUnderTheirOwnSettingsPage() {
     Context context = RuntimeEnvironment.getApplication();
     List<SettingsSearchIndex.Entry> entries = build(context);

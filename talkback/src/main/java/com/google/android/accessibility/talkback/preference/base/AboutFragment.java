@@ -16,6 +16,13 @@
 
 package com.google.android.accessibility.talkback.preference.base;
 
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Bundle;
+import android.widget.Toast;
+import androidx.preference.Preference;
+import com.google.android.accessibility.talkback.BuildConfig;
 import com.google.android.accessibility.talkback.R;
 
 /** Fragment to display the Meridian introduction and the developer contact. */
@@ -23,6 +30,31 @@ public class AboutFragment extends TalkbackBaseFragment {
 
   public AboutFragment() {
     super(R.xml.about_preferences);
+  }
+
+  @Override
+  public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
+    super.onCreatePreferences(savedInstanceState, rootKey);
+    Preference info = findPreference("pref_about_info");
+    if (info != null) {
+      String version = BuildConfig.MERIDIAN_VERSION.replaceFirst("-dev$", "");
+      info.setSummary(getString(R.string.meridian_about_info, version));
+    }
+    Preference telegram = findPreference("pref_about_telegram");
+    if (telegram != null) {
+      telegram.setOnPreferenceClickListener(
+          preference -> {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/Meridian123vn"));
+            try {
+              requireActivity().startActivity(intent);
+              rememberReturnFocus(preference.getKey());
+            } catch (ActivityNotFoundException | SecurityException exception) {
+              Toast.makeText(requireContext(), R.string.meridian_about_telegram_error, Toast.LENGTH_SHORT)
+                  .show();
+            }
+            return true;
+          });
+    }
   }
 
   @Override
