@@ -16,13 +16,13 @@ class VoiceBrightnessTest {
         assertTrue(TurboFrameState.useFixedFrame(true, false))
         val normal = VoiceSampling(17, 10, 0.65f, 0.95f, 1.2f, true)
         val short = VoiceSampling(16, 8, 0.45f, 0.95f, 1.2f, false)
-        val tuning = CloneTrials.tuning(normal, 1.6).put("short_text", CloneTrials.tuning(short).put("max_words", 2))
+        val tuning = CloneTrials.tuning(normal).put("brightness_db", 1.6).put("short_text", CloneTrials.tuning(short).put("max_words", 2))
         val profile = requireNotNull(VoiceTuning.parse(JSONObject().put("tuning", tuning)))
         assertEquals(normal, profile.sampling("Chiều nay mẹ về lúc mấy giờ?"))
         assertEquals(short, profile.sampling("Cảm ơn."))
         assertEquals(1.6, profile.brightness, 0.00001)
         for (option in CloneTrials.schedule(3)) {
-            val stored = CloneTrials.tuning(option.sampling, 0.8)
+            val stored = CloneTrials.tuning(option.sampling)
             val saved = requireNotNull(VoiceTuning.parse(JSONObject().put("tuning", stored)))
             assertEquals(option.sampling, saved.sampling("Cảm ơn."))
             assertEquals(option.sampling, saved.sampling("Chúng ta về thôi."))
@@ -39,23 +39,12 @@ class VoiceBrightnessTest {
         assertNull(VoiceBrightness.measure16k(FloatArray(16000)))
     }
 
-    @Test fun rechecksEveryPromptAndKeepsTheWinningSampling() {
+    @Test fun brightnessIsScoredWithoutModifyingTheSelectedVoice() {
         val original = CloneTrials.Result(CloneTrials.schedule(1).first(), List(5) { 0.8 }, 512)
-        val checked = mutableListOf<String>()
-        val balanced = CloneTrials.balance(original, -15.0, List(5) { -17.0 }) { gain, text ->
-            if (gain == 1.2) checked.add(text)
-            when {
-                gain == 1.6 && text == "Cảm ơn." -> null
-                gain == 1.4 -> 0.71 to -15.0
-                else -> 0.8 to (-17.0 + gain)
-            }
-        }
-        assertEquals(1.2, balanced.brightnessDb, 0.0001)
-        assertEquals(original.option, balanced.option)
-        assertEquals(512, balanced.attempts)
-        assertEquals(CloneTrials.screening + CloneTrials.validation, checked)
-        assertTrue(requireNotNull(balanced.brightnessMatch) > VoiceBrightness.match(-15.0, -17.0))
-        val untouched = CloneTrials.balance(original, -20.0, List(5) { -17.0 }) { _, _ -> error("Unexpected boost") }
-        assertEquals(0.0, untouched.brightnessDb, 0.0)
+        val measured = CloneTrials.measureBrightness(original, -15.0, List(5) { -17.0 })
+        assertEquals(VoiceBrightness.match(-15.0, -17.0), requireNotNull(measured.brightnessMatch), 0.0001)
+        assertEquals(original, measured.copy(brightnessMatch = null))
+        assertEquals(original, CloneTrials.measureBrightness(original, null, List(5) { -17.0 }))
+        assertEquals(original, CloneTrials.measureBrightness(original, -15.0, emptyList()))
     }
 }

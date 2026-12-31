@@ -194,15 +194,15 @@ class ClonedVoiceTransferTest {
   }
 
   @Test
-  fun tunedShelfPreservesSampleCountAndStreamingState() {
+  fun neutralPcmPreservesSampleCountAndStreamingBoundaries() {
     val signal = FloatArray(2401) { if (it % 12 < 6) 0.22f else -0.21f }
-    val reference = VieNeuClarity(true, 1.6).toPcm16(signal)
-    val streaming = VieNeuClarity(true, 1.6)
+    val reference = VieNeuClarity.toPcm16(signal)
+    val streaming = VieNeuClarity
     val split = streaming.toPcm16(signal.copyOfRange(0, 317)) +
       streaming.toPcm16(signal.copyOfRange(317, signal.size))
     assertEquals(signal.size, split.size)
     assertTrue(reference.contentEquals(split))
-    assertEquals(0.125f, VieNeuClarity(true, 0.0).apply(0.125f), 0f)
+    assertEquals(4096, VieNeuClarity.toPcm16(floatArrayOf(0.125f)).single().toInt())
   }
 
   @Test

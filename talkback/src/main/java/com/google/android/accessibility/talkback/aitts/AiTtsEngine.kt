@@ -56,8 +56,6 @@ import kotlin.math.roundToInt
 object AiTtsEngine : InternalAiTts.Provider {
   private const val TAG = "AiTtsEngine"
   private const val IDLE_TRACK_RELEASE_MS = 15_000L
-  private const val CHUNK_MAX_CHARS = 140
-  private const val READER_CHARS = 88
 
   @Volatile private var appContext: Context? = null
   @Volatile private var synthesizer: AiTtsSynthesizer? = null
@@ -224,7 +222,7 @@ object AiTtsEngine : InternalAiTts.Provider {
             vn.nghetruyen.app.audio.localtts.ClonedVoiceStore.cacheKey(app, key.voice) else
             key.revision + "/" + vn.nghetruyen.app.audio.localtts.DefaultVoicePack.cacheRevision()) +
             "/" + vn.nghetruyen.app.audio.localtts.VietnameseSpeechNormalizer.CACHE_REVISION +
-            "/length-eq-v2"),
+            "/neutral-pcm-v1"),
       ).also { session.archive = it }
     }
     if (cache.ready(session, text) == null) {
@@ -362,12 +360,7 @@ object AiTtsEngine : InternalAiTts.Provider {
       return it
     }
     val normalized = synth.prepareText(text, model, trace)
-    val tierFast = isFastTier(model)
-    val pieces = if (tierFast) {
-      TurboLocalTtsBridge.splitSpeechForScreenReader(normalized)
-    } else {
-      TurboLocalTtsBridge.splitSpeech(normalized, READER_CHARS)
-    }
+    val pieces = TurboLocalTtsBridge.splitSpeechForScreenReader(normalized)
     if (session != null) synth.cache.remember(session, text, pieces)
     return pieces
   }
@@ -629,6 +622,7 @@ object AiTtsEngine : InternalAiTts.Provider {
       onDone?.invoke(false)
       return
     }
+    AiVoiceModels.checkVoicePack(app)
     val myPreviewGen = previewGeneration.get()
     val selectedQuality = InternalAiTts.clampQuality(quality)
     val trace = AiVoiceTrace.start("preview")
@@ -657,7 +651,7 @@ object AiTtsEngine : InternalAiTts.Provider {
           if (!active()) return false
           return synth.useVoice(model, voiceId).use {
             val prepared = synth.prepareText(text, model, trace)
-            val pieces = TurboLocalTtsBridge.splitSpeech(prepared, CHUNK_MAX_CHARS)
+            val pieces = TurboLocalTtsBridge.splitSpeechForScreenReader(prepared)
             if (pieces.isEmpty()) return@use false
             val tempo = VoiceTempo(clampedRate, clampedPitch)
             var previousTail = 0
@@ -921,12 +915,11 @@ object AiTtsEngine : InternalAiTts.Provider {
           var streamedPauseApplied = false
           val streamChunk = cached == null && buffered.isEmpty() &&
             buffering.shouldStreamChunk(i, modelKey, clampedRate, piece.text)
-          val streamClarity = if (streamChunk) synth.clarity(voiceId, !tierFast, piece.text.trim()) else null
           val streamedRawPcm = if (streamChunk) ArrayList<ShortArray>() else null
-          val window = if (streamChunk && streamClarity != null && streamedRawPcm != null) {
+          val window = if (streamChunk && streamedRawPcm != null) {
             FrameWindow(clampedRate) { samples ->
               if (active()) {
-                val rawPcm = streamClarity.toPcm16(samples)
+                val rawPcm = VieNeuClarity.toPcm16(samples)
                 streamedRawPcm.add(rawPcm)
                 val groupInput = if (!streamedPauseApplied && targetGapMs > 0) {
                   streamedPauseApplied = true
@@ -953,7 +946,6 @@ object AiTtsEngine : InternalAiTts.Provider {
               trace = trace,
               session = session,
               stream = window,
-              streamClarity = streamClarity,
               streamedPcm = streamedRawPcm,
               isActive = ::active,
             )
@@ -1424,6 +1416,7 @@ object AiTtsEngine : InternalAiTts.Provider {
   ): Boolean {
     val app = context.applicationContext
     if (!isLicensed(app)) return false
+    AiVoiceModels.checkVoicePack(app)
     val trace = AiVoiceTrace.start("wav")
     val resolvedQuality = if (quality < 0) InternalAiTts.getActiveQuality(app) else InternalAiTts.clampQuality(quality)
     val caller = Thread.currentThread()
@@ -1436,7 +1429,7 @@ object AiTtsEngine : InternalAiTts.Provider {
     fun writeSpeech(synth: AiTtsSynthesizer, resolvedVoiceId: String): Boolean {
       if (!active()) return false
       val prepared = synth.prepareText(text, model, trace)
-      val pieces = TurboLocalTtsBridge.splitSpeech(prepared, CHUNK_MAX_CHARS)
+      val pieces = TurboLocalTtsBridge.splitSpeechForScreenReader(prepared)
       val pcmParts = ArrayList<ShortArray>(pieces.size * 2)
       var totalSamples = 0
       var previousTail = 0

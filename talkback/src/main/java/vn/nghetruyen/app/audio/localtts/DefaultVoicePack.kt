@@ -25,9 +25,7 @@ internal object DefaultVoicePack {
     private val presetId = Regex("preset_[a-f0-9]{32}")
     private val updateLock = Any()
     private data class Pack(val path: File, val version: Long, val digest: String,
-        val entries: List<LocalModelVoice>, val profiles: Map<String, String>) {
-        val settings = mutableMapOf<String, VoiceTuning?>()
-    }
+        val entries: List<LocalModelVoice>, val profiles: Map<String, String>)
     @Volatile private var loaded: Pack? = null
     @Volatile private var nextCheck = 0L
 
@@ -64,18 +62,6 @@ internal object DefaultVoicePack {
     fun cacheRevision(): String = loaded?.digest ?: LEGACY_HASH
 
     fun entries(context: Context): List<LocalModelVoice>? = current(context)?.entries
-
-    fun tuning(context: Context, id: String): VoiceTuning? {
-        val pack = current(context) ?: return null
-        return synchronized(pack) {
-            if (id !in pack.settings && id in pack.profiles) {
-                val bytes = Base64.getDecoder().decode(pack.profiles.getValue(id))
-                val data = VoiceVault.decrypt("$SCOPE/${pack.version}/$id", bytes)
-                pack.settings[id] = VoiceTuning.parse(JSONObject(data.toString(Charsets.UTF_8)))
-            }
-            pack.settings[id]
-        }
-    }
 
     internal fun validate(json: JSONObject, version: Long): List<JSONObject> {
         require(json.getString("kind") == KIND && json.getLong("version") == version)
@@ -184,7 +170,7 @@ internal object DefaultVoicePack {
                 require(document.has("tuning_version"))
                 install(context, version, digest, validate(document, version))
             }
-            nextCheck = SystemClock.elapsedRealtime() + 6 * 3600000L
+            nextCheck = SystemClock.elapsedRealtime() + 15 * 60_000L
             runCatching { removeLegacy(context) }
             changed
         } catch (_: Exception) {

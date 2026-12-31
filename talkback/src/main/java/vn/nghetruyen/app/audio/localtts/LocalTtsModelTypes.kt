@@ -280,8 +280,6 @@ internal object ClonedVoiceStore {
         selected: IntRange? = null,
         sampling: VoiceSampling? = null,
         search: JSONObject? = null,
-        brightnessDb: Double = 0.0,
-        lengthEq: VoiceLengthEq = VoiceLengthEq.NONE,
     ): String = synchronized(monitor) {
         val id = "custom_" + UUID.randomUUID().toString().replace("-", "")
         val rows = JSONArray()
@@ -300,7 +298,7 @@ internal object ClonedVoiceStore {
                 put("createdAt", System.currentTimeMillis())
                 put("speaker_emb", JSONArray(speaker.toList()))
                 put("codes", rows)
-                if (sampling != null) put("tuning", CloneTrials.tuning(sampling, brightnessDb, lengthEq))
+                if (sampling != null) put("tuning", CloneTrials.tuning(sampling))
                 if (search != null) put("clone_search", search)
                 if (selected != null) {
                     require(!selected.isEmpty() && selected.first >= 0 && selected.last < frames && selected.count() <= 100)

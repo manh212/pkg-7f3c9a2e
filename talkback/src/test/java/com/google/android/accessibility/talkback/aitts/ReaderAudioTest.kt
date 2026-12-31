@@ -545,15 +545,10 @@ class ReaderAudioTest {
   }
 
   @Test
-  fun tunedShelfIsIdenticalAcrossBothTiersAndStreamingBoundaries() {
-    val signal = FloatArray(4800) { (0.87 * sin(2 * PI * 4100 * it / 48000)).toFloat() }
-    val full = VieNeuClarity(true, 5.2).toPcm16(signal)
-    val stream = VieNeuClarity(false, 5.2)
-    val start = stream.toPcm16(signal.copyOfRange(0, 1357))
-    val end = stream.toPcm16(signal.copyOfRange(1357, signal.size))
-    assertTrue(full.contentEquals(start + end))
-    assertTrue(full.all { it.toInt() in -32000..32000 })
-    assertFalse(full.contentEquals(VieNeuClarity(true, 1.6).toPcm16(signal)))
+  fun pcmConversionPreservesEverySampleBelowTheLimiter() {
+    val signal = FloatArray(60001) { (it - 30000) / 32768f }
+    val expected = ShortArray(signal.size) { (it - 30000).toShort() }
+    assertTrue(expected.contentEquals(VieNeuClarity.toPcm16(signal)))
   }
 
   @Test
@@ -566,8 +561,8 @@ class ReaderAudioTest {
           0.25 * kotlin.math.sin(2.0 * Math.PI * 3800.0 * t) +
           0.15 * kotlin.math.sin(2.0 * Math.PI * 7500.0 * t)).toFloat()
     }
-    val full = VieNeuClarity().toPcm16(signal)
-    val streamed = VieNeuClarity()
+    val full = VieNeuClarity.toPcm16(signal)
+    val streamed = VieNeuClarity
     val part1 = streamed.toPcm16(signal.copyOfRange(0, 1920))
     val part2 = streamed.toPcm16(signal.copyOfRange(1920, total))
     assertEquals(full.size, part1.size + part2.size)
@@ -577,12 +572,12 @@ class ReaderAudioTest {
     val hot = FloatArray(1024) { i ->
       kotlin.math.sin(2.0 * Math.PI * 3800.0 * i / sampleRate).toFloat()
     }
-    val limited = VieNeuClarity().toPcm16(hot)
+    val limited = VieNeuClarity.toPcm16(hot)
     assertTrue(limited.all { kotlin.math.abs(it.toInt()) < 32400 })
 
-    fun rmsOfTone(freq: Double, amp: Double, highTier: Boolean): Double {
+    fun rmsOfTone(freq: Double, amp: Double): Double {
       val tone = FloatArray(4800) { i -> (amp * kotlin.math.sin(2.0 * Math.PI * freq * i / sampleRate)).toFloat() }
-      val out = VieNeuClarity(highTier).toPcm16(tone)
+      val out = VieNeuClarity.toPcm16(tone)
       var sum = 0.0
       for (i in 2400 until out.size) {
         val v = out[i].toDouble() / 32768.0
@@ -591,10 +586,9 @@ class ReaderAudioTest {
       return kotlin.math.sqrt(sum / (out.size - 2400))
     }
     val refRms = 0.2 / kotlin.math.sqrt(2.0)
-    assertTrue(rmsOfTone(3200.0, 0.2, false) > refRms * 1.25)
-    assertTrue(rmsOfTone(6700.0, 0.2, false) < refRms * 0.70)
-    assertTrue(rmsOfTone(14000.0, 0.2, false) < refRms * 0.92)
-    assertTrue(rmsOfTone(14000.0, 0.2, true) > refRms * 1.01)
+    for (frequency in listOf(100.0, 220.0, 3200.0, 6700.0, 14000.0)) {
+      assertEquals(refRms, rmsOfTone(frequency, 0.2), 0.00002)
+    }
   }
 
   @Test

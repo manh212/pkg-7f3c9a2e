@@ -1,6 +1,5 @@
 package vn.nghetruyen.app.audio.localtts
 
-import android.content.Context
 import org.json.JSONObject
 
 internal data class VoiceSampling(
@@ -16,14 +15,11 @@ internal data class VoiceTuning(
     val normal: VoiceSampling,
     val short: VoiceSampling?,
     val brightness: Double,
-    val lengthEq: VoiceLengthEq = VoiceLengthEq.NONE,
 ) {
     private fun count(text: String) = words.findAll(text).take(3).count()
 
     fun sampling(text: String): VoiceSampling =
         if (short != null && count(text) in 1..2) short else normal
-
-    fun brightnessFor(text: String): Double = brightness + lengthEq.offset(count(text))
 
     companion object {
         private val words = Regex("[\\p{L}\\p{M}\\p{N}]+")
@@ -50,14 +46,12 @@ internal data class VoiceTuning(
                 read(it)
             } else null
             val gain = if (value.has("brightness_db")) number(value, "brightness_db", 0.0..1.6) else 0.0
-            val normal = read(value)
-            val eq = if (value.has("length_eq_db")) VoiceLengthEq.read(value.getJSONArray("length_eq_db"))
-                else PresetLengthEq.lookup(voice, normal, short, gain)
-            return VoiceTuning(normal, short, gain, eq)
+            if (value.has("length_eq_db")) {
+                val legacy = value.getJSONArray("length_eq_db")
+                require(legacy.length() == 3)
+                for (i in 0..2) require((legacy.get(i) as Number).toDouble() in 0.0..3.6)
+            }
+            return VoiceTuning(read(value), short, gain)
         }
-
-        fun lookup(context: Context, id: String): VoiceTuning? =
-            if (ClonedVoiceStore.isCustom(id)) ClonedVoiceStore.profile(context, id)?.let { parse(it) }
-            else DefaultVoicePack.tuning(context, id)
     }
 }

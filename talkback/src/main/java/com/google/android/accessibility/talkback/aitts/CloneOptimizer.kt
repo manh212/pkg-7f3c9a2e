@@ -15,7 +15,6 @@ import org.json.JSONObject
 import vn.nghetruyen.app.audio.localtts.CleanSpeech
 import vn.nghetruyen.app.audio.localtts.VoiceReference
 import vn.nghetruyen.app.audio.localtts.VoiceBrightness
-import vn.nghetruyen.app.audio.localtts.VoiceLengthEq
 import vn.nghetruyen.app.audio.localtts.CloneTrials
 import vn.nghetruyen.app.audio.localtts.ClonedVoiceStore
 import vn.nghetruyen.app.audio.localtts.EncodedVoice
@@ -111,11 +110,11 @@ internal object CloneOptimizer {
       val ranked = try {
         CloneWordCheck(root, active).use { reader ->
           val levels = mutableMapOf<CloneTrials.Option, MutableList<Double>>()
-          fun render(option: CloneTrials.Option, text: String, db: Double, eq: VoiceLengthEq): FloatArray? {
+          fun render(option: CloneTrials.Option, text: String): FloatArray? {
             poll()
             val data = sources[option.source].encoded
             val id = ClonedVoiceStore.createDraft(context, data.speaker, data.codes, data.frames,
-              model.upstreamRevision, data.selected, option.sampling, brightnessDb = db, lengthEq = eq)
+              model.upstreamRevision, data.selected, option.sampling)
             try {
               val clip = synth.synthesizeClip(text, id, model, null, isActive = active) ?: return null
               return verifiedSamples(clip.pcm, text, reader, active)
@@ -123,16 +122,12 @@ internal object CloneOptimizer {
               try { synth.forgetVoice(id) } finally { ClonedVoiceStore.discardDraft(context, id) }
             }
           }
-          fun score(option: CloneTrials.Option, text: String, db: Double,
-                    eq: VoiceLengthEq = VoiceLengthEq.NONE, onBand: (Double) -> Unit): Double? {
-            val samples = render(option, text, db, eq) ?: return null
-            VoiceBrightness.measure16k(samples)?.let(onBand)
-            return CloneTrials.cosine(target, encoder.identify(samples))
-          }
           val finalists = CloneTrials.selectTop(sources.size, active, { n ->
             progress(40 + (n - 40) * 50 / 59)
           }) { option, text ->
-            score(option, text, 0.0) { levels.getOrPut(option) { mutableListOf() }.add(it) }
+            val samples = render(option, text) ?: return@selectTop null
+            VoiceBrightness.measure16k(samples)?.let { levels.getOrPut(option) { mutableListOf() }.add(it) }
+            CloneTrials.cosine(target, encoder.identify(samples))
           }
           val references = mutableMapOf<Int, Double?>()
           finalists.mapIndexed { index, result ->
@@ -141,29 +136,11 @@ internal object CloneOptimizer {
               val audio = sources[source].sample.audio()
               VoiceBrightness.measure16k(VoiceCloneDsp.resample(audio, CleanSpeech.RATE, 16000, poll))
             }
-            val balanced = CloneTrials.balance(result, reference, levels[result.option].orEmpty()) { db, text ->
-              var band: Double? = null
-              val similarity = score(result.option, text, db) { band = it }
-              if (similarity == null) null else band?.let { similarity to it }
-            }
-            val eq = VoiceLengthEq.calibrate { text, settings ->
-              render(result.option, text, balanced.brightnessDb, settings)
-            }
-            val adjusted = if (eq == VoiceLengthEq.NONE) balanced else {
-              val bands = mutableListOf<Double>()
-              val prompts = CloneTrials.screening + CloneTrials.validation
-              val scores = prompts.mapNotNull { text ->
-                score(result.option, text, balanced.brightnessDb, eq) { bands.add(it) }
-              }
-              if (scores.size == prompts.size && bands.size == prompts.size &&
-                scores.average() >= maxOf(result.mean, balanced.mean) - 0.005) {
-                balanced.copy(scores = scores, lengthEq = eq,
-                  brightnessMatch = reference?.let { VoiceBrightness.match(it, VoiceBrightness.median(bands)) })
-              } else balanced
-            }
+            val measured = CloneTrials.measureBrightness(result, reference, levels[result.option].orEmpty())
             progress(90 + (index + 1) * 9 / finalists.size)
-            adjusted
-          }.sortedWith(compareByDescending<CloneTrials.Result> { it.mean }.thenByDescending { it.rank })
+            measured
+          }.sortedWith(compareByDescending<CloneTrials.Result> { it.mean }
+            .thenByDescending { it.rank }.thenByDescending { it.brightnessMatch })
         }
       } finally {
         synth.close()
@@ -178,9 +155,7 @@ internal object CloneOptimizer {
           val source = sources[best.option.source]
           val data = source.encoded
           val record = JSONObject()
-            .put("version", 4)
-            .put("length_eq_db", best.lengthEq.json())
-            .put("brightness_db", best.brightnessDb)
+            .put("version", 5)
             .put("brightness_match", best.brightnessMatch ?: JSONObject.NULL)
             .put("position", index + 1)
             .put("metric", "vieneu-speaker-cosine")
@@ -195,7 +170,7 @@ internal object CloneOptimizer {
             .put("scores", JSONArray(best.scores))
             .put("configurations", best.attempts)
           val id = ClonedVoiceStore.createDraft(context, data.speaker, data.codes, data.frames,
-            model.upstreamRevision, data.selected, best.option.sampling, record, best.brightnessDb, best.lengthEq)
+            model.upstreamRevision, data.selected, best.option.sampling, record)
           drafts.add(id)
           Winner(id, previews.getOrPut(best.option.source) { source.sample.audio() }, best.mean)
         }

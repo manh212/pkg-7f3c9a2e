@@ -245,7 +245,6 @@ class AiTtsSynthesizer(private val context: Context) {
     trace: AiVoiceTrace?,
     session: ReaderAudioCache.Session? = null,
     stream: FrameWindow? = null,
-    streamClarity: VieNeuClarity? = null,
     streamedPcm: List<ShortArray>? = null,
     isActive: () -> Boolean,
   ): ReaderAudioCache.Clip? {
@@ -285,11 +284,11 @@ class AiTtsSynthesizer(private val context: Context) {
         stream?.finish(samples)
         val silence = TurboAudioQuality.edgeSilence(samples, SAMPLE_RATE)
         val sent = stream?.sent ?: 0
-        val pcm = if (sent > 0 && sent <= samples.size && streamClarity != null &&
+        val pcm = if (sent > 0 && sent <= samples.size &&
           streamedPcm != null && streamedPcm.sumOf { it.size } == sent
         ) {
           val tail = if (sent < samples.size) {
-            streamClarity.toPcm16(samples.copyOfRange(sent, samples.size))
+            VieNeuClarity.toPcm16(samples.copyOfRange(sent, samples.size))
           } else {
             ShortArray(0)
           }
@@ -302,7 +301,7 @@ class AiTtsSynthesizer(private val context: Context) {
             if (tail.isNotEmpty()) tail.copyInto(out, pos)
           }
         } else {
-          clarity(voiceId, model.id == TurboLocalTtsBridge.MODEL_HIGH_ID, trimmed).toPcm16(samples)
+          VieNeuClarity.toPcm16(samples)
         }
         val clip = ReaderAudioCache.Clip(
           pcm,
@@ -327,14 +326,6 @@ class AiTtsSynthesizer(private val context: Context) {
       }
     }
   }
-
-  internal fun clarity(voiceId: String, highTier: Boolean, text: String): VieNeuClarity {
-    val tuning = vn.nghetruyen.app.audio.localtts.VoiceTuning.lookup(context, voiceId)
-    return VieNeuClarity(highTier, tuning?.brightnessFor(text))
-  }
-
-  fun floatToPcm16(samples: FloatArray, highTier: Boolean = false): ShortArray =
-    VieNeuClarity(highTier).toPcm16(samples)
 
   fun trimCache() {
     cache.clear()

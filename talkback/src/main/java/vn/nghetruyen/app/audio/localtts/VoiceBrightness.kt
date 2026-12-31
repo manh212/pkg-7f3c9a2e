@@ -54,11 +54,4 @@ internal object VoiceBrightness {
 
     fun match(target: Double, observed: Double) =
         (1.0 - abs(target - observed) / 12.0).coerceIn(0.0, 1.0)
-
-    fun gains(target: Double, observed: Double): List<Double> {
-        if (target - observed < 0.2) return emptyList()
-        return (1..8).map { it / 5.0 }
-            .filter { match(target, observed + it * 0.85) > match(target, observed) }
-            .sortedByDescending { match(target, observed + it * 0.85) }
-    }
 }
