@@ -368,6 +368,7 @@ public class YouTubeCollapseScriptTest {
         CollapseTestTrees.node(null, "android.support.v7.widget.RecyclerView");
     recycler.setScrollable(true);
     recycler.setViewIdResourceName("com.google.android.youtube:id/results");
+    recycler.setPackageName(CollapseTestTrees.YOUTUBE_PACKAGE);
     AccessibilityNodeInfoCompat itemRoot =
         CollapseTestTrees.node(recycler, "android.view.ViewGroup");
     itemRoot.setFocusable(true);
