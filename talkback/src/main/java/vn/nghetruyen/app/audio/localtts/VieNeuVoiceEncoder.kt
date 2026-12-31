@@ -8,7 +8,7 @@ import java.nio.FloatBuffer
 import java.nio.IntBuffer
 import kotlin.math.*
 
-internal data class EncodedVoice(val speaker: FloatArray, val codes: IntArray, val frames: Int, val referenceOffsetSamples: Int = 0, val referenceSamples: Int = 0, val referenceSampleRate: Int = 0, val preparationNotes: String = "")
+internal data class EncodedVoice(val speaker: FloatArray, val codes: IntArray, val frames: Int, val referenceOffsetSamples: Int = 0, val referenceSamples: Int = 0, val referenceSampleRate: Int = 0, val preparationNotes: String = "", val selected: IntRange? = null)
 
 internal class VieNeuVoiceEncoder(private val directory: File, private val check: () -> Unit, private val codecGraph: File = File(directory, "codec/moss_audio_tokenizer_encode.onnx")) {
     private val environment = OrtEnvironment.getEnvironment()
@@ -43,8 +43,7 @@ internal class VieNeuVoiceEncoder(private val directory: File, private val check
         check()
         val notes = prepared.notes
         stage("Đang nhận diện giọng")
-        val speakerSelection = VoiceReferenceQuality.selectForSpeaker(wave.samples, wave.sampleRate, check)
-        val input16 = VoiceCloneDsp.resample(speakerSelection.samples, wave.sampleRate, 16_000, check)
+        val input16 = VoiceCloneDsp.resample(wave.samples, wave.sampleRate, 16_000, check)
         val features = VoiceCloneDsp.fbank(input16, check)
         val speaker = graph("speaker_encoder.onnx", { mapOf("input" to floats(features, 1, (features.size / 80).toLong(), 80)) }) {
             array(it[0] as OnnxTensor)
@@ -52,8 +51,7 @@ internal class VieNeuVoiceEncoder(private val directory: File, private val check
         require(speaker.size == 192 && speaker.all { it.isFinite() }) { "Không nhận diện được giọng từ mẫu." }
         check()
         stage("Đang mã hóa âm thanh mẫu")
-        val codecSelection = VoiceReferenceQuality.selectForCodec(wave.samples, wave.sampleRate, minSeconds = 3.0, maxSeconds = 8.0, check = check)
-        val input48 = VoiceCloneDsp.resample(codecSelection.samples, wave.sampleRate, 48_000, check)
+        val input48 = VoiceCloneDsp.resample(wave.samples, wave.sampleRate, 48_000, check)
         val count = ((input48.size + 3839) / 3840) * 3840
         val stereo = FloatArray(count * 2)
         input48.copyInto(stereo); input48.copyInto(stereo, count)
@@ -66,12 +64,12 @@ internal class VieNeuVoiceEncoder(private val directory: File, private val check
             require(buffer.remaining() >= frames * 16) { "Bộ mã hóa mẫu trả thiếu dữ liệu." }
             IntArray(frames * 16).also { buffer.get(it) }
         }
-        val offsetSamples = if (wave.sampleRate == prepared.reference.sampleRate) {
-            prepared.offsetSamples + codecSelection.startSample
-        } else {
-            codecSelection.startSample
-        }
-        return EncodedVoice(speaker, codes, count / 3840, offsetSamples, codecSelection.samples.size, wave.sampleRate, notes)
+        val frames = count / 3840
+        require(frames in 1..375)
+        val selected = if (frames > 100) VoiceReferenceQuality.selectFrameRange(
+            wave = input48, sampleRate = 48000, frameSamples = 3840, totalFrames = frames, check = check,
+        ) else null
+        return EncodedVoice(speaker, codes, frames, 0, wave.samples.size, wave.sampleRate, notes, selected)
     }
 
     private fun clean(input: FloatArray): FloatArray {

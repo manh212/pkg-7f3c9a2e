@@ -6,7 +6,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import kotlin.math.withSign
 
-internal class VieNeuClarity(highTier: Boolean = false) {
+internal class VieNeuClarity(highTier: Boolean = false, private val brightness: Double? = null) {
   private class Biquad(
     private val b0: Double,
     private val b1: Double,
@@ -48,7 +48,23 @@ internal class VieNeuClarity(highTier: Boolean = false) {
   private var desiredGain = 1.0
   private var levelCountdown = 0
 
+  private val shelf = brightness?.takeIf { it > 0.0 }?.let {
+    val a = 10.0.pow(it / 40.0)
+    val w = 2.0 * Math.PI * 2400.0 / 48000.0
+    val c = kotlin.math.cos(w)
+    val b = sqrt(2.0 * a) * kotlin.math.sin(w)
+    val scale = a + 1 - (a - 1) * c + b
+    Biquad(
+      a * (a + 1 + (a - 1) * c + b) / scale,
+      -2 * a * (a - 1 + (a + 1) * c) / scale,
+      a * (a + 1 + (a - 1) * c - b) / scale,
+      2 * (a - 1 - (a + 1) * c) / scale,
+      (a + 1 - (a - 1) * c - b) / scale,
+    )
+  }
+
   fun apply(input: Float): Float {
+    if (brightness != null) return shelf?.step(input.toDouble())?.toFloat() ?: input
     val clean = highPass65.step(input.toDouble())
     val body = antiMud350.step(warmth155.step(clean))
     val present = clarity3300.step(body)

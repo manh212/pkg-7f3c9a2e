@@ -16,6 +16,7 @@ internal object TurboVoiceConditioning {
         val bestStart: Int = 0,
         val bestEnd: Int = codes.size,
         val hasBestRange: Boolean = false,
+        val tuning: VoiceTuning? = null,
     )
 
     fun resolve(value: JSONObject, custom: Boolean): Profile {
@@ -28,8 +29,13 @@ internal object TurboVoiceConditioning {
         val all = List(references.length()) { index ->
             val row = references.getJSONArray(index)
             require(row.length() == 16) { "Mã giọng không có đủ 16 kênh." }
-            IntArray(16) { channel -> row.getInt(channel).also { require(it in 0..1023) { "Mã âm thanh giọng không hợp lệ." } } }
+            IntArray(16) { channel ->
+                val token = row.get(channel)
+                require(token is Int && token in 0..1023) { "Mã âm thanh giọng không hợp lệ." }
+                token
+            }
         }
+        val tuning = VoiceTuning.parse(value)
         val codes = all
         val rangeVersion = value.optInt("best_range_v", 0)
         val rangeArray = value.optJSONArray("best_range")
@@ -56,6 +62,7 @@ internal object TurboVoiceConditioning {
             bestStart = if (validRange) parsedStart else 0,
             bestEnd = if (validRange) parsedEnd else all.size,
             hasBestRange = validRange,
+            tuning = tuning,
         )
     }
 

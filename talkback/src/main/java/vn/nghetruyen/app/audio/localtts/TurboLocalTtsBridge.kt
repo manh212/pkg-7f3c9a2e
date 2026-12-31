@@ -352,7 +352,7 @@ object TurboLocalTtsBridge {
         val check: () -> Unit = {
             if (!isActive()) throw InterruptedException("Đã hủy xử lý.")
         }
-        val range = VoiceReferenceRange.fromBounds(String.format(java.util.Locale.US, "%.2f", startSeconds), String.format(java.util.Locale.US, "%.2f", endSeconds))
+        val range = VoiceReferenceRange.fromBounds(startSeconds.toString(), endSeconds.toString())
         range.requireWithinLimit(model.maxVoiceReferenceSeconds, "")
         onStage("Đang kiểm tra dữ liệu nhân bản…")
         for (file in aux.files) {
@@ -368,7 +368,7 @@ object TurboLocalTtsBridge {
             .encode(reference, denoise, onStage)
         check()
         onStage("Đang lưu bản nháp…")
-        val draftId = ClonedVoiceStore.createDraft(app, encoded.speaker, encoded.codes, encoded.frames, model.upstreamRevision)
+        val draftId = ClonedVoiceStore.createDraft(app, encoded.speaker, encoded.codes, encoded.frames, model.upstreamRevision, encoded.selected)
         return EncodedVoiceResult(draftId = draftId, notes = encoded.preparationNotes)
     }
 }

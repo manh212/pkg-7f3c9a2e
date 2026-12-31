@@ -1,5 +1,7 @@
 package com.google.android.accessibility.talkback.aitts
 
+import vn.nghetruyen.app.audio.localtts.VoiceTransfer
+import vn.nghetruyen.app.audio.localtts.DefaultVoicePack
 import android.content.Context
 import android.view.View
 import org.json.JSONArray
@@ -98,6 +100,84 @@ class ClonedVoiceTransferTest {
         put("best_range_v", TurboVoiceConditioning.BEST_RANGE_VERSION)
       }
     }
+  }
+
+  @Test
+  fun tunedDefaultsKeepEveryFrameAndSettingsOnLocalTransfer() {
+    val settings = JSONObject().put("style_token_id", 17).put("top_k", 8).put("temperature", 0.45)
+      .put("top_p", 0.95).put("use_ref_codes", true).put("repetition_penalty", 1.2)
+    val quick = JSONObject(settings.toString()).put("style_token_id", 18).put("top_k", 32)
+      .put("max_words", 2).put("use_ref_codes", false)
+    settings.put("short_text", quick).put("brightness_db", 1.2)
+    val rows = JSONArray()
+    for (name in listOf("Ngọc Huyền", "Đức Trí")) {
+      val voice = voiceJson(name, name, frames = 375, bestRange = 91 to 190)
+      voice.remove("format")
+      voice.remove("revision")
+      rows.put(voice.put("tuning", JSONObject(settings.toString())))
+    }
+    val pack = JSONObject().put("kind", "meridian-default-voices").put("version", 27)
+      .put("revision", ClonedVoiceStore.UPSTREAM_REVISION).put("voices", rows).put("tuning_version", 1)
+    fun zip(hash: String): ByteArray {
+      val buffer = java.io.ByteArrayOutputStream()
+      java.util.zip.ZipOutputStream(buffer).use {
+        it.putNextEntry(java.util.zip.ZipEntry("aitts/presets/voices-beta-27-$hash.json"))
+        it.write(pack.toString().toByteArray())
+        it.closeEntry()
+      }
+      return buffer.toByteArray()
+    }
+    val hash = vn.nghetruyen.app.audio.localtts.RemoteModelPackage.hash(pack.toString().toByteArray())
+    val bytes = zip(hash)
+    val text = VoiceTransfer.decode(bytes)
+    assertTrue(runCatching { VoiceTransfer.decode(bytes.copyOf(bytes.size - 1)) }.isFailure)
+    assertTrue(runCatching { VoiceTransfer.decode(zip("a".repeat(64))) }.isFailure)
+    val official = DefaultVoicePack.validate(pack, 27L).first()
+    val reserved = setOf("Ngọc Huyền", "Đức Trí")
+    val first = ClonedVoiceStore.importVoicesJson(context, text, reserved)
+    assertEquals(2, first.importedCount)
+    val again = ClonedVoiceStore.importVoicesJson(context, text, reserved)
+    assertEquals(first.affectedIds, again.affectedIds)
+    assertEquals(2, again.overwrittenCount)
+    val id = first.affectedIds.first()
+    assertTrue(ClonedVoiceStore.isCustom(id))
+    val originalKey = ClonedVoiceStore.cacheKey(context, id)
+    val exported = ClonedVoiceStore.exportVoiceJson(context, id)
+    val copy = ClonedVoiceStore.parseExportedVoices(exported).single()
+    val profile = TurboVoiceConditioning.resolve(copy, true)
+    assertEquals(375, profile.codes.size)
+    assertEquals(91, profile.bestStart)
+    assertEquals(190, profile.bestEnd)
+    assertEquals(official.getJSONArray("codes").toString(), copy.getJSONArray("codes").toString())
+    assertEquals(official.getJSONArray("speaker_emb").toString(), copy.getJSONArray("speaker_emb").toString())
+    val tune = requireNotNull(profile.tuning)
+    assertEquals(1.2, tune.brightness, 0.001)
+    assertEquals(8, tune.sampling("Bạn có muốn đi không?").topK)
+    assertEquals(32, tune.sampling("Cảm ơn.").topK)
+    assertFalse(tune.sampling("Vâng.").useReference)
+    assertTrue(tune.sampling("Hẹn gặp lại.").useReference)
+    assertEquals(TurboVoiceConditioning.resolve(official, false).identity, profile.identity)
+    rows.getJSONObject(0).getJSONObject("tuning").put("top_k", 0)
+    assertTrue(runCatching { ClonedVoiceStore.importVoicesJson(context, pack.toString(), reserved) }.isFailure)
+    assertEquals(originalKey, ClonedVoiceStore.cacheKey(context, id))
+    rows.getJSONObject(0).getJSONObject("tuning").put("top_k", 10)
+    ClonedVoiceStore.importVoicesJson(context, pack.toString(), reserved)
+    assertFalse(originalKey == ClonedVoiceStore.cacheKey(context, id))
+    ClonedVoiceStore.importVoicesJson(context, exported, reserved)
+    assertEquals(8, requireNotNull(TurboVoiceConditioning.resolve(
+      requireNotNull(ClonedVoiceStore.profile(context, id)), true).tuning).normal.topK)
+  }
+
+  @Test
+  fun tunedShelfPreservesSampleCountAndStreamingState() {
+    val signal = FloatArray(2401) { if (it % 12 < 6) 0.22f else -0.21f }
+    val reference = VieNeuClarity(true, 1.6).toPcm16(signal)
+    val streaming = VieNeuClarity(true, 1.6)
+    val split = streaming.toPcm16(signal.copyOfRange(0, 317)) +
+      streaming.toPcm16(signal.copyOfRange(317, signal.size))
+    assertEquals(signal.size, split.size)
+    assertTrue(reference.contentEquals(split))
+    assertEquals(0.125f, VieNeuClarity(true, 0.0).apply(0.125f), 0f)
   }
 
   @Test

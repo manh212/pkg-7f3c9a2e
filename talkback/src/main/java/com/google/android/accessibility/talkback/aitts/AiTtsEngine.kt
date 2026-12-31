@@ -220,7 +220,8 @@ object AiTtsEngine : InternalAiTts.Provider {
       session.archive ?: SpeechArchive(
         app, InternalAiTts.ENGINE_ID,
         SpeechArchive.identity(key.profile, key.voice, key.model,
-          if (TurboLocalTtsBridge.isCustomVoiceId(key.voice)) key.revision else
+          if (TurboLocalTtsBridge.isCustomVoiceId(key.voice)) key.revision + "/" +
+            vn.nghetruyen.app.audio.localtts.ClonedVoiceStore.cacheKey(app, key.voice) else
             key.revision + "/" + vn.nghetruyen.app.audio.localtts.DefaultVoicePack.cacheRevision()),
       ).also { session.archive = it }
     }
@@ -285,6 +286,7 @@ object AiTtsEngine : InternalAiTts.Provider {
     prediction?.cancel()
     predictionVersion.incrementAndGet()
     synthesizer?.forgetVoice(voiceId)
+    wavSynthesizer?.forgetVoice(voiceId)
   }
 
   override fun prepareReaderSpeech(context: Context, text: String, generation: Long) {
@@ -911,7 +913,7 @@ object AiTtsEngine : InternalAiTts.Provider {
           var streamedPauseApplied = false
           val streamChunk = cached == null && buffered.isEmpty() &&
             buffering.shouldStreamChunk(i, modelKey, clampedRate, piece.text)
-          val streamClarity = if (streamChunk) VieNeuClarity(highTier = !tierFast) else null
+          val streamClarity = if (streamChunk) synth.clarity(voiceId, !tierFast) else null
           val streamedRawPcm = if (streamChunk) ArrayList<ShortArray>() else null
           val window = if (streamChunk && streamClarity != null && streamedRawPcm != null) {
             FrameWindow(clampedRate) { samples ->

@@ -252,6 +252,7 @@ internal class VieNeuTurboRuntime(
     override suspend fun prepareVoice(voice: String) {
         val profile = resolveProfile(voice)
         val anchor = speakerAnchors.getOrPut(voice) { speakerAnchor(profile.speaker) }
+        if (profile.tuning?.normal?.useReference == false && profile.tuning.short?.useReference != true) return
         val references = selectReferences(profile)
         refPromptCache.getOrPut(voice) { buildRefPrompt(references, anchor) }
     }
@@ -369,12 +370,12 @@ internal class VieNeuTurboRuntime(
         return infer(projection, mapOf("matrix" to matrix, "vector" to projectionInput)).use { readFloats(it[0] as OnnxTensor) }
     }
 
-    private fun sample(logits: FloatArray, history: IntArray, samplingRandom: Random): Int {
+    private fun sample(logits: FloatArray, history: IntArray, random: Double, params: VoiceSampling): Int {
         if (useWindowedCodec && VieNeuNativeOps.isLoaded) {
-            VieNeuNativeOps.sampleTopKP(logits, history, samplingRandom.nextDouble())?.let { return it }
+            VieNeuNativeOps.sampleTopKP(logits, history, random, params.penalty, params.temperature, params.topK, params.topP)?.let { return it }
         }
-        for (i in logits.indices) if (history[i] > 0) logits[i] = if (logits[i] < 0) logits[i] * 1.2f else logits[i] / 1.2f
-        val candidates = IntArray(minOf(25, logits.size))
+        for (i in logits.indices) if (history[i] > 0) logits[i] = if (logits[i] < 0) logits[i] * params.penalty else logits[i] / params.penalty
+        val candidates = IntArray(minOf(params.topK, logits.size))
         var candidateCount = 0
         for (index in logits.indices) {
 
@@ -390,16 +391,16 @@ internal class VieNeuTurboRuntime(
                 if (candidateCount < candidates.size) candidateCount++
             }
         }
-        val maximum = logits[candidates[0]] / 0.8f
-        val probabilities = DoubleArray(candidates.size) { exp((logits[candidates[it]] / 0.8f - maximum).toDouble()) }
+        val maximum = logits[candidates[0]] / params.temperature
+        val probabilities = DoubleArray(candidates.size) { exp((logits[candidates[it]] / params.temperature - maximum).toDouble()) }
         val total = probabilities.sum()
         var cumulative = 0.0
         var count = 0
-        while (count < probabilities.size && cumulative < 0.95) {
+        while (count < probabilities.size && cumulative < params.topP) {
             cumulative += probabilities[count] / total
             count++
         }
-        var draw = samplingRandom.nextDouble() * (0 until count).sumOf { probabilities[it] }
+        var draw = random * (0 until count).sumOf { probabilities[it] }
         for (i in 0 until count) { draw -= probabilities[i]; if (draw <= 0) return candidates[i] }
         return candidates[count - 1]
     }
@@ -418,7 +419,7 @@ internal class VieNeuTurboRuntime(
         }
     }
 
-    private suspend fun frame(globalHidden: FloatArray, histories: Array<IntArray>, queues: Array<ArrayDeque<Int>>, samplingRandom: Random): Pair<IntArray, Boolean> {
+    private suspend fun frame(globalHidden: FloatArray, histories: Array<IntArray>, queues: Array<ArrayDeque<Int>>, samplingRandom: Random, params: VoiceSampling): Pair<IntArray, Boolean> {
         if (usesFrameGraph) {
             coroutineContext.ensureActive()
             val tensors = mutableListOf<OnnxTensor>()
@@ -485,12 +486,13 @@ internal class VieNeuTurboRuntime(
                     state = next
                 }
                 val stepHidden = lastHiddenInto(state!!, hiddenScratch)
+                val draw = samplingRandom.nextDouble()
                 val nativeToken = if (useNativeHeads) {
                     measure("native_projection") {
-                        VieNeuNativeOps.projectAndSampleAudio(headBankHandle, channel, stepHidden, histories[channel], samplingRandom.nextDouble())
+                        VieNeuNativeOps.projectAndSampleAudio(headBankHandle, channel, stepHidden, histories[channel], draw, params.penalty, params.temperature, params.topK, params.topP)
                     }
                 } else null
-                codes[channel] = nativeToken ?: sample(logits(stepHidden, audioHeads[channel]), histories[channel], samplingRandom)
+                codes[channel] = nativeToken ?: sample(logits(stepHidden, audioHeads[channel]), histories[channel], draw, params)
                 histories[channel][codes[channel]]++
                 queues[channel].addLast(codes[channel])
                 if (queues[channel].size > 64) histories[channel][queues[channel].removeFirst()]--
@@ -609,17 +611,22 @@ internal class VieNeuTurboRuntime(
         }
         metrics?.value("textTokens", phoneIds.size)
         val profile = resolveProfile(voice)
-        val references = selectReferences(profile)
+        val params = profile.tuning?.sampling(text) ?: VoiceSampling(style = config.getInt("default_style_token_id"))
+        val references = if (params.useReference) selectReferences(profile) else emptyList()
+        metrics?.value("style", params.style)
+        metrics?.value("sampling", if (usesFrameGraph && !(useWindowedCodec && acousticEngineHandle != 0L && headBankHandle != 0L)) "model" else "k${params.topK}/${params.temperature}")
         val anchor = measure("speakerAnchor") {
             speakerAnchors.getOrPut(voice) { speakerAnchor(profile.speaker) }
         }
-        val textIds = longArrayOf(config.getLong("default_style_token_id"), config.getLong("text_prompt_start_token_id")) +
+        val textIds = longArrayOf(params.style.toLong(), config.getLong("text_prompt_start_token_id")) +
             phoneIds + longArrayOf(config.getLong("text_prompt_end_token_id"))
         val promptLength = textIds.size + references.size
         val prompt = FloatArray(promptLength * hidden)
         for (i in textIds.indices) embedInto(textIds[i].toInt(), null, anchor, prompt, i * hidden)
-        val refPrompt = refPromptCache.getOrPut(voice) { buildRefPrompt(references, anchor) }
-        System.arraycopy(refPrompt, 0, prompt, textIds.size * hidden, refPrompt.size)
+        if (references.isNotEmpty()) {
+            val refPrompt = refPromptCache.getOrPut(voice) { buildRefPrompt(references, anchor) }
+            System.arraycopy(refPrompt, 0, prompt, textIds.size * hidden, refPrompt.size)
+        }
         val limit = TurboAudioQuality.frameLimit(phones)
         suspend fun generate(): GeneratedAudio {
             val samplingRandom = Random(TurboVoiceStability.seed(profile.identity, phoneIds, 0))
@@ -760,15 +767,16 @@ internal class VieNeuTurboRuntime(
                                     ringPos,
                                     ringSize,
                                     frameCodes,
+                                    params.penalty, params.temperature, params.topK, params.topP,
                                 )
                             }
                             if (endedFlag != null) {
                                 for (ch in generatedCodebooks until codebooks) frameCodes[ch] = audioPad
                                 frameCodes to endedFlag
                             }
-                            else frame(globalHidden, Array(codebooks) { IntArray(audioVocabulary) }, Array(codebooks) { ArrayDeque<Int>() }, samplingRandom)
+                            else frame(globalHidden, Array(codebooks) { IntArray(audioVocabulary) }, Array(codebooks) { ArrayDeque<Int>() }, samplingRandom, params)
                         } else {
-                            frame(globalHidden, histories, queues, samplingRandom)
+                            frame(globalHidden, histories, queues, samplingRandom, params)
                         }
                         metrics?.record("frame_step", System.nanoTime() - frameStart)
                         checkCurrent()

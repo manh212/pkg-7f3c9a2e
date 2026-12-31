@@ -134,18 +134,21 @@ internal class CloneForm(context: Context) : LinearLayout(context) {
     for (i in 0 until childCount) getChildAt(i).isEnabled = enabled
   }
 
-  fun display(range: CloneRange, duration: Int) {
-    start.max = duration - AiVoiceCloner.MIN_REFERENCE_SECONDS
+  fun display(range: CloneRange, duration: Int, exact: Double = duration.toDouble()) {
+    start.max = floor(exact).toInt() - AiVoiceCloner.MIN_REFERENCE_SECONDS
     end.max = duration
     if (Build.VERSION.SDK_INT >= 26) end.min = AiVoiceCloner.MIN_REFERENCE_SECONDS
     fun update(slider: SeekBar, label: String, seconds: Int) {
+      val spoken = if (slider === end && exact < seconds) {
+        java.math.BigDecimal.valueOf(exact).stripTrailingZeros().toPlainString().replace('.', ',')
+      } else seconds.toString()
       slider.keyProgressIncrement = 1
       slider.progress = seconds
       if (Build.VERSION.SDK_INT >= 30) {
         slider.contentDescription = label
-        slider.stateDescription = "$seconds giây"
+        slider.stateDescription = "$spoken giây"
       } else {
-        slider.contentDescription = "$label, $seconds giây"
+        slider.contentDescription = "$label, $spoken giây"
       }
     }
     update(start, "Điểm bắt đầu", range.start)
@@ -184,7 +187,9 @@ class AiVoiceCloneActivity : Activity() {
   private var pendingExportId: String? = null
   private var pendingExportLabel: String? = null
   private var selectedUri: Uri? = null
+  private var exactDuration = DEFAULT_MAX_SECONDS.toDouble()
   private var audioDurationSeconds = DEFAULT_MAX_SECONDS
+  private fun sampleEnd() = minOf(range.end.toDouble(), exactDuration)
   private var range = CloneRange(0, DEFAULT_MAX_SECONDS)
   private var encodedDraftId: String? = null
   private var encodedConfigKey: String? = null
@@ -239,7 +244,7 @@ class AiVoiceCloneActivity : Activity() {
         invalidateDraft()
         range = next
       }
-      form.display(range, audioDurationSeconds)
+      form.display(range, audioDurationSeconds, exactDuration)
     }
     form.start.onMove = { move(it, true) }
     form.end.onMove = { move(it, false) }
@@ -345,7 +350,7 @@ class AiVoiceCloneActivity : Activity() {
   private val checkSampleEnd = object : Runnable {
     override fun run() {
       val active = player ?: return
-      val left = runCatching { range.end * 1000L - active.currentPosition }.getOrDefault(0L)
+      val left = runCatching { (sampleEnd() * 1000).toLong() - active.currentPosition }.getOrDefault(0L)
       if (left <= 0L) stopSample() else form.listen.postDelayed(this, minOf(left, 100L))
     }
   }
@@ -448,7 +453,7 @@ class AiVoiceCloneActivity : Activity() {
     val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
       addCategory(Intent.CATEGORY_OPENABLE)
       type = "*/*"
-      putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/json", "text/plain", "application/octet-stream"))
+      putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/json", "application/zip", "application/x-zip-compressed", "text/plain", "application/octet-stream"))
     }
     try {
       startActivityForResult(intent, IMPORT_VOICES)
@@ -545,7 +550,7 @@ class AiVoiceCloneActivity : Activity() {
         }
         out.write(buf, 0, n)
       }
-      out.toString(Charsets.UTF_8.name())
+      vn.nghetruyen.app.audio.localtts.VoiceTransfer.decode(out.toByteArray())
     }
   }
 
@@ -600,9 +605,10 @@ class AiVoiceCloneActivity : Activity() {
         invalidateDraft()
         AiVoiceCloner.deleteSample(selectedUri)
         selectedUri = sample
-        audioDurationSeconds = floor(duration).toInt()
+        exactDuration = duration
+        audioDurationSeconds = kotlin.math.ceil(duration).toInt()
         range = CloneRange(0, minOf(DEFAULT_MAX_SECONDS, audioDurationSeconds))
-        form.display(range, audioDurationSeconds)
+        form.display(range, audioDurationSeconds, exactDuration)
         form.showSample(true)
       }
     }, "ai-voice-probe").start()
@@ -710,7 +716,7 @@ class AiVoiceCloneActivity : Activity() {
 
     val app = applicationContext
     val sStart = range.start.toFloat()
-    val sEnd = range.end.toFloat()
+    val sEnd = sampleEnd().toFloat()
     val denoise = form.denoise.isChecked
     Thread({
       var result: AiVoiceCloner.ClonedDraft? = null

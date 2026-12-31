@@ -187,6 +187,15 @@ internal object ClonedVoiceStore {
 
     private val monitor = Any()
     private val profiles = linkedMapOf<String, JSONObject>()
+    private val keys = mutableMapOf<String, String>()
+
+    fun cacheKey(context: Context, id: String): String = synchronized(monitor) {
+        val path = file(context, id).absolutePath
+        keys.getOrPut(path) {
+            val voice = profile(context, id) ?: return@synchronized "missing"
+            RemoteModelPackage.hash(voice.toString().toByteArray())
+        }
+    }
 
     fun directory(context: Context): File =
         File(context.applicationContext.noBackupFilesDir, "cloned-voices/turbo-v3-update")
@@ -258,6 +267,7 @@ internal object ClonedVoiceStore {
             atomic.failWrite(output)
             throw error
         }
+        keys.remove(target.absolutePath)
         profiles.remove(target.absolutePath)
     }
 
@@ -267,6 +277,7 @@ internal object ClonedVoiceStore {
         codes: IntArray,
         frames: Int,
         revision: String = UPSTREAM_REVISION,
+        selected: IntRange? = null,
     ): String = synchronized(monitor) {
         val id = "custom_" + UUID.randomUUID().toString().replace("-", "")
         val rows = JSONArray()
@@ -285,6 +296,11 @@ internal object ClonedVoiceStore {
                 put("createdAt", System.currentTimeMillis())
                 put("speaker_emb", JSONArray(speaker.toList()))
                 put("codes", rows)
+                if (selected != null) {
+                    require(!selected.isEmpty() && selected.first >= 0 && selected.last < frames && selected.count() <= 100)
+                    put("best_range", JSONArray().put(selected.first).put(selected.last + 1))
+                    put("best_range_v", TurboVoiceConditioning.BEST_RANGE_VERSION)
+                }
             },
         )
         id
@@ -347,6 +363,7 @@ internal object ClonedVoiceStore {
 
     fun remove(context: Context, id: String) = synchronized(monitor) {
         val target = file(context, id)
+        keys.remove(target.absolutePath)
         profiles.remove(target.absolutePath)
         AtomicFile(target).delete()
         if (target.exists() || File(target.path + ".bak").exists()) throw IOException("Không xóa được giọng đã lưu.")
@@ -395,6 +412,7 @@ internal object ClonedVoiceStore {
         json: String,
         expectedRevision: String = UPSTREAM_REVISION,
         reservedNames: Set<String> = emptySet(),
+        existing: List<ClonedVoice> = emptyList(),
     ): List<JSONObject> {
         val trimmed = json.trim()
         if (trimmed.isEmpty()) {
@@ -411,7 +429,9 @@ internal object ClonedVoiceStore {
             } else {
                 val root = JSONObject(trimmed)
                 val voicesArray = root.optJSONArray("voices")
-                if (voicesArray != null) {
+                if (root.optString("kind") == "meridian-default-voices") {
+                    rawList.addAll(VoiceTransfer.copies(root, reservedNames, existing))
+                } else if (voicesArray != null) {
                     for (i in 0 until voicesArray.length()) {
                         val item = voicesArray.optJSONObject(i) ?: throw IOException("Tệp giọng nói không hợp lệ.")
                         rawList.add(item)
@@ -496,6 +516,14 @@ internal object ClonedVoiceStore {
                 }
             }
         }
+        if (obj.has("tuning")) {
+            try {
+                val decoded = TurboVoiceConditioning.resolve(obj, true)
+                require(!obj.has("best_range") || decoded.hasBestRange)
+            } catch (e: Exception) {
+                throw IOException("Cấu hình giọng không hợp lệ.", e)
+            }
+        }
         val copy = JSONObject(obj.toString())
         copy.put("name", name)
         copy.put("saved", true)
@@ -528,8 +556,8 @@ internal object ClonedVoiceStore {
         reservedNames: Set<String> = emptySet(),
         expectedRevision: String = UPSTREAM_REVISION,
     ): ClonedVoiceImportResult = synchronized(monitor) {
-        val validated = parseExportedVoices(json, expectedRevision, reservedNames)
         val existingList = listSaved(context, expectedRevision)
+        val validated = parseExportedVoices(json, expectedRevision, reservedNames, existingList)
         val existingById = existingList.associateByTo(HashMap()) { it.id }
         val existingByNameLower = existingList.associateByTo(HashMap()) { it.name.lowercase(Locale.ROOT) }
         var overwritten = 0
@@ -614,6 +642,7 @@ internal object ClonedVoiceStore {
             ) {
                 return@synchronized false
             }
+            if (runCatching { TurboVoiceConditioning.resolve(obj, true) }.isFailure) return@synchronized false
             val copy = JSONObject(obj.toString())
             copy.put("name", name)
             copy.put("saved", true)

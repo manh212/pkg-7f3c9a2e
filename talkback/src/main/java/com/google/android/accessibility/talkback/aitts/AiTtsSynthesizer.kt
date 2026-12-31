@@ -302,7 +302,7 @@ class AiTtsSynthesizer(private val context: Context) {
             if (tail.isNotEmpty()) tail.copyInto(out, pos)
           }
         } else {
-          floatToPcm16(samples, model.id == TurboLocalTtsBridge.MODEL_HIGH_ID)
+          clarity(voiceId, model.id == TurboLocalTtsBridge.MODEL_HIGH_ID).toPcm16(samples)
         }
         val clip = ReaderAudioCache.Clip(
           pcm,
@@ -326,6 +326,11 @@ class AiTtsSynthesizer(private val context: Context) {
         null
       }
     }
+  }
+
+  internal fun clarity(voiceId: String, highTier: Boolean): VieNeuClarity {
+    val tuning = vn.nghetruyen.app.audio.localtts.VoiceTuning.lookup(context, voiceId)
+    return VieNeuClarity(highTier, tuning?.brightness)
   }
 
   fun floatToPcm16(samples: FloatArray, highTier: Boolean = false): ShortArray =

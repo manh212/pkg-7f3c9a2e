@@ -23,7 +23,9 @@ internal object DefaultVoicePack {
     private val presetId = Regex("preset_[a-f0-9]{32}")
     private val updateLock = Any()
     private data class Pack(val path: File, val version: Long, val digest: String,
-        val entries: List<LocalModelVoice>, val profiles: Map<String, String>)
+        val entries: List<LocalModelVoice>, val profiles: Map<String, String>) {
+        val settings = mutableMapOf<String, VoiceTuning?>()
+    }
     @Volatile private var loaded: Pack? = null
     @Volatile private var nextCheck = 0L
 
@@ -61,9 +63,23 @@ internal object DefaultVoicePack {
 
     fun entries(context: Context): List<LocalModelVoice>? = current(context)?.entries
 
+    fun tuning(context: Context, id: String): VoiceTuning? {
+        val pack = current(context) ?: return null
+        return synchronized(pack) {
+            if (id !in pack.settings && id in pack.profiles) {
+                val bytes = Base64.getDecoder().decode(pack.profiles.getValue(id))
+                val data = VoiceVault.decrypt("$SCOPE/${pack.version}/$id", bytes)
+                pack.settings[id] = VoiceTuning.parse(JSONObject(data.toString(Charsets.UTF_8)))
+            }
+            pack.settings[id]
+        }
+    }
+
     internal fun validate(json: JSONObject, version: Long): List<JSONObject> {
         require(json.getString("kind") == KIND && json.getLong("version") == version)
         require(json.getString("revision") == ClonedVoiceStore.UPSTREAM_REVISION)
+        val tuned = json.has("tuning_version")
+        if (tuned) require(json.get("tuning_version") == 1)
         val array = json.getJSONArray("voices")
         require(array.length() in 2..128)
         val ids = mutableSetOf<String>()
@@ -75,7 +91,9 @@ internal object DefaultVoicePack {
             require(if (id in original) name == id else presetId.matches(id))
             require(name.isNotBlank() && name == name.trim() && name.length <= 60 && name.none { Character.isISOControl(it) })
             require(ids.add(id) && names.add(name.lowercase(Locale.ROOT)))
-            TurboVoiceConditioning.resolve(voice, false)
+            require(voice.has("tuning") == tuned)
+            val profile = TurboVoiceConditioning.resolve(voice, false)
+            if (tuned && (voice.has("best_range") || voice.has("best_range_v"))) require(profile.hasBestRange)
             voice
         }
         require(ids.containsAll(original))
