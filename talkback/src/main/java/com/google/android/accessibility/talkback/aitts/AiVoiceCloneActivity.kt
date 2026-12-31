@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.text.InputFilter
 import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -669,7 +670,7 @@ class AiVoiceCloneActivity : Activity() {
         if (result.isNotEmpty()) {
           val first = form.options.getChildAt(0)
           first.requestFocus()
-          first.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
+          first.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
         } else {
           form.pick.requestFocus()
           message(failure ?: "Không tạo được giọng nói.")
