@@ -22,7 +22,7 @@ internal data class VoiceLengthEq(val single: Double, val pair: Double, val sent
     companion object {
         val NONE = VoiceLengthEq(0.0, 0.0, 0.0)
         private val probes = listOf("Hôm qua tôi về", "Buổi sáng trời xanh",
-            "Cảm ơn rất nhiều", "Chúng ta về thôi")
+            "Cảm ơn rất nhiều", "Chúng ta về thôi", "Xin chào các bạn", "Đọc tin nhắn mới")
 
         fun read(values: JSONArray): VoiceLengthEq {
             require(values.length() == 3)
@@ -60,7 +60,7 @@ internal data class VoiceLengthEq(val single: Double, val pair: Double, val sent
             return result.copyOf(cursor)
         }
 
-        private data class Gaps(val one: Double?, val two: Double?) {
+        private data class Gaps(val one: Double?, val two: Double?, val meanAbs: Double) {
             val error get() = abs(one ?: 0.0) + abs(two ?: 0.0)
         }
 
@@ -91,14 +91,17 @@ internal data class VoiceLengthEq(val single: Double, val pair: Double, val sent
                     if (eq == NONE && included.isNotEmpty()) usable[line] = included
                 }
                 fun median(values: List<Double>) = if (values.size >= 2) VoiceBrightness.median(values) else null
-                return Gaps(median(diff[0]), median(diff[1]))
+                val samples = diff.flatten()
+                if (samples.isEmpty()) return null
+                return Gaps(median(diff[0]), median(diff[1]), samples.map { abs(it) }.average())
             }
             val before = compare(NONE) ?: return NONE
             val gain = fromGaps(before.one, before.two)
             if (gain == NONE) return NONE
             val after = compare(gain) ?: return NONE
             fun safe(a: Double?, b: Double?) = a == null || (b != null && abs(b) <= abs(a) + 0.2)
-            return if (after.error < before.error && safe(before.one, after.one) && safe(before.two, after.two))
+            return if (after.error < before.error && after.meanAbs < before.meanAbs &&
+                safe(before.one, after.one) && safe(before.two, after.two))
                 gain else NONE
         }
     }

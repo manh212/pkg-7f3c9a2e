@@ -224,7 +224,7 @@ object AiTtsEngine : InternalAiTts.Provider {
             vn.nghetruyen.app.audio.localtts.ClonedVoiceStore.cacheKey(app, key.voice) else
             key.revision + "/" + vn.nghetruyen.app.audio.localtts.DefaultVoicePack.cacheRevision()) +
             "/" + vn.nghetruyen.app.audio.localtts.VietnameseSpeechNormalizer.CACHE_REVISION +
-            "/length-eq-v1"),
+            "/length-eq-v2"),
       ).also { session.archive = it }
     }
     if (cache.ready(session, text) == null) {

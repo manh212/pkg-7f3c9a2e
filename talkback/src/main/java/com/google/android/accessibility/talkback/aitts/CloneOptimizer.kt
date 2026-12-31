@@ -156,7 +156,7 @@ internal object CloneOptimizer {
                 score(result.option, text, balanced.brightnessDb, eq) { bands.add(it) }
               }
               if (scores.size == prompts.size && bands.size == prompts.size &&
-                scores.average() >= balanced.mean - 0.005) {
+                scores.average() >= maxOf(result.mean, balanced.mean) - 0.005) {
                 balanced.copy(scores = scores, lengthEq = eq,
                   brightnessMatch = reference?.let { VoiceBrightness.match(it, VoiceBrightness.median(bands)) })
               } else balanced

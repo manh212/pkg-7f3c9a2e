@@ -32,6 +32,26 @@ class VoiceLengthEqTest {
         }
     }
 
+    @Test fun calibrationRequiresVerifiedImprovementOnTheSameWords() {
+        fun probe(text: String, eq: VoiceLengthEq): FloatArray {
+            val n = text.split(' ').size
+            val gap = (if (n < 3) 2.0 else 0.0) + eq.offset(n) * 0.85
+            val air = 0.04 * Math.pow(10.0, gap / 20.0)
+            return FloatArray(3200 * n) {
+                val phase = 2.0 * Math.PI * it / 16000
+                (0.2 * kotlin.math.sin(500 * phase) + air * kotlin.math.sin(4000 * phase)).toFloat()
+            }
+        }
+        val eq = VoiceLengthEq.calibrate(::probe)
+        assertTrue(eq.sentence in 2.2..2.5)
+        assertEquals(0.0, eq.single, 0.0)
+        assertEquals(0.0, eq.pair, 0.0)
+        val rejected = VoiceLengthEq.calibrate { text, gain ->
+            if (gain != VoiceLengthEq.NONE) null else probe(text, gain)
+        }
+        assertEquals(VoiceLengthEq.NONE, rejected)
+    }
+
     @Test fun correctsOnlyDarkerGroupsWithinBounds() {
         assertEquals(VoiceLengthEq.NONE, VoiceLengthEq.fromGaps(null, null))
         assertEquals(VoiceLengthEq.NONE, VoiceLengthEq.fromGaps(0.15, -0.1))
