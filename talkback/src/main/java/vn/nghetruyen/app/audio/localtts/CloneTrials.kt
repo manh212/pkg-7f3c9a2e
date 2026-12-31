@@ -37,16 +37,16 @@ internal object CloneTrials {
 
     private fun extend(choices: MutableSet<Option>, sources: Int, size: Int, seed: Long) {
         val random = java.util.Random(seed)
-        val keys = intArrayOf(4, 6, 8, 10, 12, 16, 20, 24, 25, 28, 32, 40, 48, 64)
+        val keys = intArrayOf(8, 10, 12, 16, 20, 24, 25, 28, 32)
         var index = 0
         while (choices.size < size) {
             val params = VoiceSampling(
-                style = 16 + random.nextInt(3),
+                style = 16,
                 topK = keys[random.nextInt(keys.size)],
-                temperature = (42 + random.nextInt(49)) / 100f,
-                topP = (84 + random.nextInt(16)) / 100f,
-                penalty = (104 + random.nextInt(29)) / 100f,
-                useReference = random.nextInt(4) != 0,
+                temperature = (48 + random.nextInt(29)) / 100f,
+                topP = (86 + random.nextInt(13)) / 100f,
+                penalty = (108 + random.nextInt(21)) / 100f,
+                useReference = true,
             )
             if (choices.add(Option(index % sources, params))) index++
         }
@@ -68,11 +68,11 @@ internal object CloneTrials {
                     5 -> p.copy(penalty = p.penalty + 0.035f)
                     6 -> p.copy(topP = p.topP - 0.025f)
                     7 -> p.copy(topP = minOf(1f, p.topP + 0.025f))
-                    8 -> p.copy(useReference = !p.useReference)
-                    9 -> p.copy(style = if (p.style == 18) 16 else p.style + 1)
+                    8 -> p.copy(temperature = p.temperature - 0.015f)
+                    9 -> p.copy(temperature = p.temperature + 0.015f)
                     10 -> p.copy(temperature = p.temperature - 0.06f)
                     else -> p.copy(temperature = p.temperature + 0.06f)
-                }
+                }.copy(style = 16, useReference = true)
                 choices.add(item.option.copy(sampling = adjusted))
                 if (choices.size == limit) return choices.drop(initial.size)
             }

@@ -7,20 +7,20 @@ import org.json.JSONObject
 
 internal data class VoiceTone(
     val warmthHz: Double = 170.0,
-    val warmthDb: Double = 1.4,
+    val warmthDb: Double = 2.0,
     val presenceHz: Double = 3300.0,
-    val presenceDb: Double = 2.0,
+    val presenceDb: Double = 1.4,
     val sibilanceHz: Double = 6800.0,
     val reductionDb: Double = 0.52,
-    val thresholdDb: Double = -17.5,
-    val ratio: Double = 2.2,
-    val makeupDb: Double = 2.05,
+    val thresholdDb: Double = -19.5,
+    val ratio: Double = 2.8,
+    val makeupDb: Double = 2.6,
 ) {
     init {
         require(warmthHz in 120.0..275.0 && warmthDb in 0.0..2.8)
         require(presenceHz in 2600.0..4100.0 && presenceDb in 0.0..3.2)
         require(sibilanceHz in 5200.0..8500.0 && reductionDb in 0.0..3.0)
-        require(thresholdDb in -22.0..-12.0 && ratio in 1.0..2.6 && makeupDb in 0.0..3.0)
+        require(thresholdDb in -26.0..-12.0 && ratio in 1.0..3.6 && makeupDb in 0.0..4.0)
     }
 
     fun json(): JSONObject = JSONObject().put("version", 1)
@@ -91,16 +91,16 @@ internal data class VoiceBalance(val tone: VoiceTone, val brightness: Double) {
             val range = loud - db(voiced[voiced.lastIndex / 4].first)
             val tone = VoiceTone(
                 ((4..13).sumOf { it * total[it] } * 48000 / size / body).coerceIn(135.0, 250.0),
-                (1.9 - 0.14 * warm).coerceIn(0.8, 2.65),
+                (2.25 - 0.14 * warm).coerceIn(1.2, 2.75),
                 (3250 + 50 * (high + 18)).coerceIn(2900.0, 3650.0),
-                (2.35 - 0.14 * (high + 18)).coerceIn(0.95, 3.15),
+                (1.45 - 0.09 * (high + 18)).coerceIn(0.4, 2.1),
                 (top.sumOf { it.second } * 48000 / size / band).coerceIn(5500.0, 8200.0),
                 (0.48 + 0.024 * (hiss + 10)).coerceIn(0.24, 0.72),
-                (loud - 3.65).coerceIn(-21.7, -15.0),
-                (2.38 + 0.04 * (range - 9)).coerceIn(2.16, 2.6),
-                (2.65 - 0.21 * (loud + 15)).coerceIn(1.55, 3.0),
+                (loud - 5.0).coerceIn(-24.0, -16.0),
+                (2.65 + 0.10 * (range - 8)).coerceIn(2.4, 3.2),
+                (2.85 - 0.22 * (loud + 15)).coerceIn(1.8, 3.6),
             )
-            return VoiceBalance(tone, (1.38 - 0.10 * (high + 18)).coerceIn(0.7, 1.6))
+            return VoiceBalance(tone, (0.75 - 0.07 * (high + 18)).coerceIn(0.15, 1.15))
         }
     }
 }

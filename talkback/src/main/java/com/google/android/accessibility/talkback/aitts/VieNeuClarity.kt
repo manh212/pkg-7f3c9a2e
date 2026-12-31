@@ -10,7 +10,7 @@ import kotlin.math.sqrt
 import kotlin.math.withSign
 
 internal class VieNeuClarity(
-  brightness: Double = 1.6,
+  brightness: Double = 0.8,
   tone: VoiceTone = VoiceTone(),
   private val transparentMode: Boolean = false,
 ) {
@@ -96,7 +96,7 @@ internal class VieNeuClarity(
     val deEssed = shaped - deEssAmount * sibilant
 
     val sq = deEssed * deEssed
-    voiceEnv += (if (sq > voiceEnv) 0.0026 else 0.00022) * (sq - voiceEnv)
+    voiceEnv += (if (sq > voiceEnv) 0.0045 else 0.00045) * (sq - voiceEnv)
     if (levelCountdown == 0) {
       levelCountdown = 63
       val rms = sqrt(voiceEnv + 1e-12)
@@ -105,7 +105,7 @@ internal class VieNeuClarity(
     } else {
       levelCountdown--
     }
-    levelGain += (if (desiredGain < levelGain) 0.0035 else 0.0005) * (desiredGain - levelGain)
+    levelGain += (if (desiredGain < levelGain) 0.0065 else 0.0009) * (desiredGain - levelGain)
     return (deEssed * levelGain).toFloat()
   }
 

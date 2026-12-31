@@ -19,8 +19,8 @@ class VoiceToneTest {
         assertTrue(a.tone.reductionDb < b.tone.reductionDb)
         for (balance in listOf(a, b)) {
             assertTrue(balance.tone.reductionDb in 0.2..0.75)
-            assertTrue(balance.tone.ratio in 2.1..2.6)
-            assertTrue(balance.tone.makeupDb in 1.5..3.0)
+            assertTrue(balance.tone.ratio in 2.4..3.2)
+            assertTrue(balance.tone.makeupDb in 1.8..3.6)
             assertEquals(balance.tone, VoiceTone.read(balance.tone.json()))
         }
         assertNull(VoiceBalance.measure(listOf(FloatArray(96000))) {})

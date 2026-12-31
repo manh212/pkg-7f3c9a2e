@@ -18,6 +18,8 @@ class CloneTrialsTest {
                 assertTrue(keys.containsAll(listOf(8, 10, 32)))
             }
             for (choice in choices) {
+                assertTrue(choice.sampling.useReference)
+                assertEquals(16, choice.sampling.style)
                 val stored = JSONObject().put("tuning", CloneTrials.tuning(choice.sampling))
                 assertEquals(choice.sampling, VoiceTuning.parse(stored)?.normal)
             }

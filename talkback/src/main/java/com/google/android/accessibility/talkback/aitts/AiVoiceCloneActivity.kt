@@ -38,15 +38,16 @@ internal class CloneForm(context: Context) : LinearLayout(context) {
   val selectedIndex: Int
     get() = (0 until options.childCount).firstOrNull { options.getChildAt(it).id == options.checkedRadioButtonId } ?: -1
 
-  fun setOptions(scores: List<Double>) {
+  fun setOptions(scores: List<Double>, labels: List<String> = emptyList()) {
     require(scores.size <= 4)
     options.clearCheck()
     options.removeAllViews()
     for ((index, score) in scores.withIndex()) {
       val percent = String.format(java.util.Locale.forLanguageTag("vi-VN"), "%.1f", score.coerceIn(0.0, 1.0) * 100)
+      val name = labels.getOrNull(index).orEmpty().ifBlank { "Cấu hình ${index + 1}" }
       options.addView(RadioButton(context).apply {
         id = View.generateViewId()
-        text = "Cấu hình ${index + 1}, độ giống ước tính $percent%"
+        text = "$name, độ giống ước tính $percent%"
         minimumHeight = (48 * resources.displayMetrics.density).toInt()
         isSaveEnabled = false
       }, -1, -2)
@@ -665,7 +666,7 @@ class AiVoiceCloneActivity : Activity() {
           return@runOnUiThread
         }
         winners = result
-        form.setOptions(result.map { it.similarity })
+        form.setOptions(result.map { it.similarity }, result.map { it.label })
         endSearch()
         if (result.isNotEmpty()) {
           val first = form.options.getChildAt(0)
