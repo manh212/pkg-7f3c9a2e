@@ -617,7 +617,7 @@ internal class VieNeuTurboRuntime(
     override suspend fun synthesize(text: String, voice: String): FloatArray {
         checkCurrent()
         coroutineContext.ensureActive()
-        val phones = measure("phonemize") {
+        val spokenPhones = measure("phonemize") {
             val vowelPhones = resolveVietnameseVowelPhones()
             TurboCueFrontend.transform(text) {
                 val vi = VietnameseSpeechNormalizer.normalize(it)
@@ -634,11 +634,14 @@ internal class VieNeuTurboRuntime(
                 )
             }
         }
+        val profile = resolveProfile(voice)
+        val phones = TurboAudioQuality.completePrompt(voice, spokenPhones, text, profile.tuning?.vowels.orEmpty())
+        val guarded = TurboAudioQuality.guardShort(voice, phones)
+        if (guarded) stream = null
         val phoneIds = measure("tokenize") {
             tokenizer!!.encode(phones)
         }
         metrics?.value("textTokens", phoneIds.size)
-        val profile = resolveProfile(voice)
         val tuned = profile.tuning != null
         val params = profile.tuning?.sampling(text) ?: VoiceSampling(style = config.getInt("default_style_token_id"))
         val references = if (params.useReference) selectReferences(profile) else emptyList()
@@ -657,8 +660,8 @@ internal class VieNeuTurboRuntime(
             System.arraycopy(refPrompt, 0, prompt, textIds.size * hidden, refPrompt.size)
         }
         val limit = TurboAudioQuality.frameLimit(phones)
-        suspend fun generate(): GeneratedAudio {
-            val samplingRandom = Random(TurboVoiceStability.seed(profile.identity, phoneIds, 0))
+        suspend fun generate(attempt: Int): GeneratedAudio {
+            val samplingRandom = Random(TurboVoiceStability.seed(profile.identity, phoneIds, attempt))
             var state: OrtSession.Result? = null
             try {
                 checkCurrent()
@@ -941,7 +944,16 @@ internal class VieNeuTurboRuntime(
                 }
             } finally { state?.close() }
         }
-        val selected = generate()
+        var selected = generate(0)
+        var attempt = 0
+        if (guarded) {
+            while (TurboAudioQuality.needsRetry(selected.samples, phones, limit, selected.frames, selected.ended)) {
+                if (++attempt > 2) throw UnusableSpeech()
+                checkCurrent()
+                coroutineContext.ensureActive()
+                selected = generate(attempt)
+            }
+        }
         metrics?.value("frames", selected.frames)
         metrics?.value("codebooks", generatedCodebooks)
         metrics?.value("promptTokens", promptLength)
@@ -949,7 +961,7 @@ internal class VieNeuTurboRuntime(
         metrics?.value("originalReferenceFrames", profile.originalFrames)
         metrics?.value("frameLimit", limit)
         metrics?.value("stopReason", if (selected.ended) "EOS" else "FRAME_LIMIT")
-        metrics?.value("qualityCheck", "off")
+        metrics?.value("qualityCheck", if (guarded) "short:$attempt" else "off")
         metrics?.value(if (usesFrameGraph) "lowMode" else "mediumMode", if (useWindowedCodec) "phase0" else "legacy")
         metrics?.value("nativeAccel", if (useWindowedCodec && VieNeuNativeOps.isLoaded) "on" else "off")
         metrics?.value("headBank", if (useWindowedCodec && headBankHandle != 0L) "int8_sdot" else "onnx")

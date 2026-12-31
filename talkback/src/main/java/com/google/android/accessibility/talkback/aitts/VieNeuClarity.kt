@@ -1,12 +1,15 @@
 package com.google.android.accessibility.talkback.aitts
 
+import vn.nghetruyen.app.audio.localtts.VoiceTone
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import kotlin.math.withSign
 
-internal class VieNeuClarity(brightness: Double = 1.6) {
+internal class VieNeuClarity(brightness: Double = 1.6, tone: VoiceTone = VoiceTone()) {
   private class Biquad(
     private val b0: Double,
     private val b1: Double,
@@ -26,13 +29,29 @@ internal class VieNeuClarity(brightness: Double = 1.6) {
   }
 
   private val highPass65 = Biquad(0.99400166, -1.98800332, 0.99400166, -1.98796734, 0.98803930)
-  // Chest warmth (+1.5 dB @ 155 Hz, Q=1.1) and tight anti-mud cut (-1.5 dB @ 350 Hz, Q=1.4)
-  private val warmth155 = Biquad(1.00158116, -1.98281576, 0.98164279, -1.98281576, 0.98322395)
-  private val antiMud350 = Biquad(0.99722133, -1.96289921, 0.96773976, -1.96289921, 0.96496108)
-  // Articulate presence (+2.6 dB @ 3.3 kHz, Q=1.05)
-  private val clarity3300 = Biquad(1.05112385, -1.55019632, 0.65587166, -1.55019632, 0.70699551)
-  // One 48 kHz chain per clip, shared by every frame and the final tail.
-  private val sibilanceBand = Biquad(0.18010549, 0.0, -0.18010549, -1.04854506, 0.63978903)
+  private fun peak(hz: Double, gain: Double, q: Double): Biquad {
+    val angle = 2.0 * Math.PI * hz / 48000.0
+    val a = 10.0.pow(gain / 40.0)
+    val alpha = sin(angle) / (2.0 * q)
+    val inv = 1.0 / (1.0 + alpha / a)
+    val mid = -2.0 * cos(angle) * inv
+    return Biquad((1.0 + alpha * a) * inv, mid, (1.0 - alpha * a) * inv,
+      mid, (1.0 - alpha / a) * inv)
+  }
+
+  private val warmth = peak(tone.warmthHz, tone.warmthDb, 1.1)
+  private val antiMud = peak(380.0, -1.0, 1.35)
+  private val presence = peak(tone.presenceHz, tone.presenceDb, 1.05)
+  private val sibilanceBand = run {
+    val angle = 2.0 * Math.PI * tone.sibilanceHz / 48000.0
+    val alpha = sin(angle) / 3.4
+    val inv = 1.0 / (1.0 + alpha)
+    Biquad(alpha * inv, 0.0, -alpha * inv, -2.0 * cos(angle) * inv, (1.0 - alpha) * inv)
+  }
+  private val maxCut = 1.0 - 10.0.pow(-tone.reductionDb / 20.0)
+  private val threshold = 10.0.pow(tone.thresholdDb / 20.0)
+  private val slope = 1.0 - 1.0 / tone.ratio
+  private val makeup = 10.0.pow(tone.makeupDb / 20.0)
   private var sibilancePower = 0.0
   private var totalPower = 0.0
   private var deEssAmount = 0.0
@@ -58,33 +77,25 @@ internal class VieNeuClarity(brightness: Double = 1.6) {
 
   private fun apply(input: Float): Float {
     val clean = highPass65.step(input.toDouble())
-    val body = antiMud350.step(warmth155.step(clean))
-    val present = clarity3300.step(body)
+    val body = antiMud.step(warmth.step(clean))
+    val present = presence.step(body)
     val shaped = shelf?.step(present) ?: present
     val sibilant = sibilanceBand.step(shaped)
     sibilancePower += 0.00692 * (sibilant * sibilant - sibilancePower)
     totalPower += 0.00692 * (shaped * shaped - totalPower)
     val ratio = sibilancePower / (totalPower + 0.000025)
-    val excess = ((ratio - 0.05) * 5.0).coerceIn(0.0, 1.0)
-    val target = 0.52 * excess
-    deEssAmount += (if (target > deEssAmount) 0.0138 else 0.00083) * (target - deEssAmount)
+    val excess = ((ratio - 0.16) * 2.5).coerceIn(0.0, 1.0)
+    val target = maxCut * excess
+    deEssAmount += (if (target > deEssAmount) 0.008 else 0.0016) * (target - deEssAmount)
     val deEssed = shaped - deEssAmount * sibilant
 
-    // Gentle 1-pole speech leveler: lifts quiet syllables/endings without raising silence floor
-    // and softly tames hot peaks before the limiter.
     val sq = deEssed * deEssed
-    voiceEnv += (if (sq > voiceEnv) 0.0026 else 0.00017) * (sq - voiceEnv)
+    voiceEnv += (if (sq > voiceEnv) 0.0026 else 0.00022) * (sq - voiceEnv)
     if (levelCountdown == 0) {
       levelCountdown = 63
       val rms = sqrt(voiceEnv + 1e-12)
-      desiredGain = when {
-        rms > 0.018 && rms < 0.12 -> {
-          val blend = ((rms - 0.018) / 0.02).coerceAtMost(1.0)
-          1.0 + blend * ((0.12 / rms).pow(0.30) - 1.0).coerceAtMost(0.23)
-        }
-        rms > 0.28 -> (0.28 / rms).pow(0.35)
-        else -> 1.0
-      }
+      val lift = 1.0 + (makeup - 1.0) * ((rms - 0.009) / 0.035).coerceIn(0.0, 1.0)
+      desiredGain = if (rms > threshold) lift * (threshold / rms).pow(slope) else lift
     } else {
       levelCountdown--
     }

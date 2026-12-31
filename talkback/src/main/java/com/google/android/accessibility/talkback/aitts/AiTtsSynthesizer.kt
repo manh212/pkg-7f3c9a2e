@@ -247,7 +247,7 @@ class AiTtsSynthesizer(private val context: Context) {
     } else {
       DefaultVoicePack.tuning(context, voiceId)
     }
-    return VieNeuClarity(tuning?.brightness ?: 1.6)
+    return if (tuning == null) VieNeuClarity() else VieNeuClarity(tuning.brightness, tuning.tone)
   }
 
   internal fun synthesizeClip(
@@ -259,6 +259,7 @@ class AiTtsSynthesizer(private val context: Context) {
     stream: FrameWindow? = null,
     streamedPcm: List<ShortArray>? = null,
     streamClarity: VieNeuClarity? = null,
+    captureDry: ((FloatArray) -> Unit)? = null,
     isActive: () -> Boolean,
   ): ReaderAudioCache.Clip? {
     if (!isActive()) return null
@@ -279,7 +280,7 @@ class AiTtsSynthesizer(private val context: Context) {
           if (!isActive()) throw CancellationException("Interrupted")
           val metrics = if (trace == null) null else NeuralTtsMetrics()
           val start = SystemClock.uptimeMillis()
-          trace?.mark("synthesis_begin", "${describe(runtime)} cache=${if (session == null) "off" else "miss"} qualityCheck=off")
+          trace?.mark("synthesis_begin", "${describe(runtime)} cache=${if (session == null) "off" else "miss"}")
           val useWindowed = true
           val samples = runBlocking { runtime.synthesize(trimmed, voiceId, metrics, isActive, window, useWindowed) }
           trace?.mark("synthesis_ready", "synthMs=${SystemClock.uptimeMillis() - start} samples=${samples.size} ${metrics?.attributes()}")
@@ -294,6 +295,7 @@ class AiTtsSynthesizer(private val context: Context) {
           render(null)
         }
         if (!isActive()) return null
+        captureDry?.invoke(samples)
         stream?.finish(samples)
         val silence = TurboAudioQuality.edgeSilence(samples, SAMPLE_RATE)
         val sent = stream?.sent ?: 0
@@ -328,6 +330,9 @@ class AiTtsSynthesizer(private val context: Context) {
           trace?.mark("cache_store", "bytes=${cache.bytes}")
         }
         clip
+      } catch (_: vn.nghetruyen.app.audio.localtts.UnusableSpeech) {
+        trace?.mark("synthesis_rejected")
+        null
       } catch (_: CancellationException) {
         trace?.mark("synthesis_cancelled")
         null

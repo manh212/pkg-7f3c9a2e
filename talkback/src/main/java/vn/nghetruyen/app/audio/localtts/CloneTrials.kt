@@ -13,7 +13,7 @@ internal object CloneTrials {
     val validation = listOf("Chúng ta về thôi.", "Buổi sáng nắng nhẹ trải dài trên con đường nhỏ ven sông.", "Cảm ơn.")
     data class Option(val source: Int, val sampling: VoiceSampling)
     data class Result(val option: Option, val scores: List<Double>, val attempts: Int = 0,
-                      val brightnessMatch: Double? = null) {
+                      val brightnessMatch: Double? = null, val balance: VoiceBalance? = null) {
         val mean = scores.average()
         val rank = mean - 0.25 * sqrt(scores.map { (it - mean) * (it - mean) }.average())
     }
@@ -76,13 +76,19 @@ internal object CloneTrials {
         return choices.drop(initial.size)
     }
 
-    fun tuning(s: VoiceSampling): JSONObject = JSONObject()
+    fun tuning(s: VoiceSampling, balance: VoiceBalance? = null): JSONObject = JSONObject()
         .put("style_token_id", s.style)
         .put("top_k", s.topK)
         .put("temperature", s.temperature.toDouble())
         .put("top_p", s.topP.toDouble())
         .put("repetition_penalty", s.penalty.toDouble())
         .put("use_ref_codes", s.useReference)
+        .apply {
+            if (balance != null) {
+                put("tone", balance.tone.json())
+                put("brightness_db", balance.brightness)
+            }
+        }
 
     private val word = Regex("[\\p{L}\\p{M}\\p{N}]+")
     private fun words(value: String) =

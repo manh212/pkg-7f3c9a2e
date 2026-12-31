@@ -15,6 +15,8 @@ internal data class VoiceTuning(
     val normal: VoiceSampling,
     val short: VoiceSampling?,
     val brightness: Double,
+    val tone: VoiceTone = VoiceTone(),
+    val vowels: Map<Char, Int> = emptyMap(),
 ) {
     // Validate legacy short_text on import, but keep a single sampling profile at playback.
     @Suppress("UNUSED_PARAMETER")
@@ -49,7 +51,17 @@ internal data class VoiceTuning(
                 require(legacy.length() == 3)
                 for (i in 0..2) require((legacy.get(i) as Number).toDouble() in 0.0..3.6)
             }
-            return VoiceTuning(read(value), short, gain)
+            val tone = if (value.has("tone")) VoiceTone.read(value.getJSONObject("tone")) else VoiceTone()
+            val vowels = mutableMapOf<Char, Int>()
+            if (value.has("vowels")) {
+                val variants = value.getJSONObject("vowels")
+                for (key in variants.keys()) {
+                    val mode = variants.get(key)
+                    require(key.length == 1 && key[0] in "ioe" && mode is Int && mode in 0..3)
+                    vowels[key[0]] = mode
+                }
+            }
+            return VoiceTuning(read(value), short, gain, tone, vowels)
         }
     }
 }

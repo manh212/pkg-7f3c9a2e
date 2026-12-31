@@ -2,6 +2,8 @@ package vn.nghetruyen.app.audio.localtts
 
 import kotlin.math.*
 
+internal class UnusableSpeech : RuntimeException()
+
 internal object TurboAudioQuality {
     private val markup = Regex("<\\|emotion_\\d+\\|>|</?en>", RegexOption.IGNORE_CASE)
     private val vowels = "aeiouyæɐɑɒɔəɘɛɜɤɯɵøœʉʊʌɪɨɚɝᵻᵿ"
@@ -20,6 +22,52 @@ internal object TurboAudioQuality {
             }
         }
         if (word.any(Char::isLetter)) count.coerceAtLeast(1) else 0
+    }
+
+    fun isClone(voice: String) = voice.startsWith("preset_") || voice.startsWith("custom_")
+
+    fun completePrompt(voice: String, phones: String, text: String = "", vowels: Map<Char, Int> = emptyMap()): String {
+        val trimmed = phones.trim()
+        if (!isClone(voice) || trimmed.isEmpty() || trimmed.contains("<|")) return phones
+        val key = text.trim().singleOrNull()?.lowercaseChar()?.let { if (it == 'y') 'i' else it }
+        if (key != null && key in "ioe") {
+            val symbol = when (key) {
+                'i' -> "i"
+                'o' -> "ɔ"
+                else -> "ɛ"
+            }
+            return when (vowels[key]) {
+                1 -> "ˈ$symbol."
+                2 -> "${symbol}ː."
+                3 -> "ˈ${symbol}ː."
+                else -> "$symbol."
+            }
+        }
+        if (trimmed.last() in ".,;:!?…") return phones
+        return if (syllables(trimmed) in 1..2) "$trimmed." else phones
+    }
+
+    fun guardShort(voice: String, phones: String): Boolean =
+        isClone(voice) && !phones.contains("<|") && syllables(phones) in 1..3
+
+    fun needsRetry(audio: FloatArray, phones: String, cap: Int, frames: Int, ended: Boolean): Boolean {
+        val check = assess(audio, 48000, phones, cap, frames, ended)
+        if (check.suspect) return true
+        if (check.syllables == 1 && frames >= 11 || check.syllables == 2 && frames >= 15) return true
+        if (check.syllables == 3 && frames >= 20) return true
+        if (audio.size < 960) return true
+        var peak = 0.0
+        var tail = 0.0
+        for (start in 0..(audio.size - 960) step 960) {
+            var energy = 0.0
+            for (i in start until start + 960) {
+                val x = audio[i].toDouble()
+                energy += x * x
+            }
+            peak = maxOf(peak, energy)
+            tail = energy
+        }
+        return !peak.isFinite() || peak < 1e-5 || tail > peak * 0.08
     }
 
     fun frameLimit(phones: String): Int {
