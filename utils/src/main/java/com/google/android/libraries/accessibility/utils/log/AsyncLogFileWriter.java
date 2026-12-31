@@ -193,8 +193,7 @@ final class AsyncLogFileWriter {
             + tag
             + ": "
             + message
-            + "
-";
+            + "\n";
     byte[] bytes = line.getBytes(StandardCharsets.UTF_8);
 
     if (writeVerbose) {
@@ -287,8 +286,7 @@ final class AsyncLogFileWriter {
         }
         if (keepCurrentEntry) {
           writer.write(line);
-          writer.write('
-');
+          writer.write('\n');
           keptAny = true;
         } else {
           droppedAny = true;

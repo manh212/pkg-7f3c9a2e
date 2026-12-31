@@ -377,15 +377,12 @@ public final class SupportActivity extends Activity {
         }
         String category = header.optString("category", "").trim();
         String info = "Mã phản hồi: " + id
-            + "
-Trạng thái: " + SupportProtocol.stateName(finalState.optString("status", "new"));
+            + "\nTrạng thái: " + SupportProtocol.stateName(finalState.optString("status", "new"));
         if (!category.isEmpty()) {
-          info += "
-Danh mục: " + category;
+          info += "\nDanh mục: " + category;
         }
         if (isStaff && !finalOwnerDisplay.isEmpty()) {
-          info += "
-Người gửi: " + finalOwnerDisplay;
+          info += "\nNgười gửi: " + finalOwnerDisplay;
         }
         text(info);
         List<String> ids = SupportProtocol.keys(messages); if (before != null) ids.remove(before);
@@ -407,8 +404,7 @@ Người gửi: " + finalOwnerDisplay;
           } else {
             author = (displayName.isEmpty() ? "Người dùng" : displayName) + badge;
           }
-          text(author + " · " + date(message.optLong("createdAt")) + "
-" + message.optString("text"));
+          text(author + " · " + date(message.optLong("createdAt")) + "\n" + message.optString("text"));
           if (SupportAttachment.present(message)) {
             if (isStaff) {
               long logBytes = message.optLong("logBytes", 0L);
@@ -602,11 +598,7 @@ Người gửi: " + finalOwnerDisplay;
         String rawTitle = "[" + categoryName + "] " + summary;
         title = SupportProtocol.text(rawTitle.length() > 160 ? rawTitle.substring(0, 160) : rawTitle, 160, true);
         String detailHeading = "bug".equals(typeCode) ? "Các bước tái hiện lỗi" : "Chi tiết mong muốn";
-        body = "Danh mục: " + categoryName + "
-Mô tả: " + summary + "
-
-" + detailHeading + ":
-" + details;
+        body = "Danh mục: " + categoryName + "\nMô tả: " + summary + "\n\n" + detailHeading + ":\n" + details;
       } else {
         String replyText = detailsInput == null ? "" : detailsInput.getText().toString().trim();
         if (replyText.isEmpty()) {
@@ -710,9 +702,7 @@ Mô tả: " + summary + "
         }
         String text = new String(out.toByteArray(), StandardCharsets.UTF_8);
         if (truncated) {
-          text += "
-
-... (Đã rút gọn để xem nhanh. Tổng dung lượng gốc: " + Math.max(1L, total / 1024L)
+          text += "\n\n... (Đã rút gọn để xem nhanh. Tổng dung lượng gốc: " + Math.max(1L, total / 1024L)
               + " KB — bấm Tải xuống để xem trọn tệp.)";
         }
         return text;
@@ -728,9 +718,7 @@ Mô tả: " + summary + "
       }
       String text = new String(data, 0, read, StandardCharsets.UTF_8);
       if (file.length() > MAX_PREVIEW_BYTES) {
-        text += "
-
-... (Đã rút gọn để xem nhanh. Tổng dung lượng: " + Math.max(1L, file.length() / 1024L)
+        text += "\n\n... (Đã rút gọn để xem nhanh. Tổng dung lượng: " + Math.max(1L, file.length() / 1024L)
             + " KB — bấm Tải xuống để xem trọn tệp.)";
       }
       return text;
@@ -843,8 +831,7 @@ Mô tả: " + summary + "
           JSONObject item = queue.optJSONObject(id); if (item == null) continue;
           boolean sending = SupportClient.sending(id);
           text(item.optString("subject") + (sending ? " · Đang gửi" : " · Chờ gửi")
-              + (item.optString("error").isEmpty() ? "" : "
-" + item.optString("error")));
+              + (item.optString("error").isEmpty() ? "" : "\n" + item.optString("error")));
           button("Xem nội dung chờ gửi", () -> preview(item.optString("text")));
           if (isDev && !item.optString("logFile").isEmpty()) {
             button("Xem nhật ký chờ gửi", () -> showLog(item.optString("logFile"), false));
