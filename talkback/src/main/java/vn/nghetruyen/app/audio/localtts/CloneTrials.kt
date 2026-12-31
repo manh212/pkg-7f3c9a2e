@@ -13,7 +13,8 @@ internal object CloneTrials {
     val validation = listOf("Chúng ta về thôi.", "Buổi sáng nắng nhẹ trải dài trên con đường nhỏ ven sông.", "Cảm ơn.")
     data class Option(val source: Int, val sampling: VoiceSampling)
     data class Result(val option: Option, val scores: List<Double>, val attempts: Int = 0,
-                      val brightnessDb: Double = 0.0, val brightnessMatch: Double? = null) {
+                      val brightnessDb: Double = 0.0, val brightnessMatch: Double? = null,
+                      val lengthEq: VoiceLengthEq = VoiceLengthEq.NONE) {
         val mean = scores.average()
         val rank = mean - 0.25 * sqrt(scores.map { (it - mean) * (it - mean) }.average())
     }
@@ -76,7 +77,9 @@ internal object CloneTrials {
         return choices.drop(initial.size)
     }
 
-    fun tuning(s: VoiceSampling, brightnessDb: Double = 0.0): JSONObject = JSONObject()
+    fun tuning(s: VoiceSampling, brightnessDb: Double = 0.0,
+               lengthEq: VoiceLengthEq = VoiceLengthEq.NONE): JSONObject = JSONObject()
+        .put("length_eq_db", lengthEq.json())
         .put("brightness_db", brightnessDb.also { require(it in 0.0..1.6) })
         .put("style_token_id", s.style)
         .put("top_k", s.topK)

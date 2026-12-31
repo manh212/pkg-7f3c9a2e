@@ -545,6 +545,18 @@ class ReaderAudioTest {
   }
 
   @Test
+  fun tunedShelfIsIdenticalAcrossBothTiersAndStreamingBoundaries() {
+    val signal = FloatArray(4800) { (0.87 * sin(2 * PI * 4100 * it / 48000)).toFloat() }
+    val full = VieNeuClarity(true, 5.2).toPcm16(signal)
+    val stream = VieNeuClarity(false, 5.2)
+    val start = stream.toPcm16(signal.copyOfRange(0, 1357))
+    val end = stream.toPcm16(signal.copyOfRange(1357, signal.size))
+    assertTrue(full.contentEquals(start + end))
+    assertTrue(full.all { it.toInt() in -32000..32000 })
+    assertFalse(full.contentEquals(VieNeuClarity(true, 1.6).toPcm16(signal)))
+  }
+
+  @Test
   fun vieneuClarityMatchesFullPassAcrossStreamedChunksAndLimitsPeaks() {
     val sampleRate = 48000.0
     val total = 4800

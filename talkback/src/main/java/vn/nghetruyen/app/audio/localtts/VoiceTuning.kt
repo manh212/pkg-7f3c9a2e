@@ -16,9 +16,14 @@ internal data class VoiceTuning(
     val normal: VoiceSampling,
     val short: VoiceSampling?,
     val brightness: Double,
+    val lengthEq: VoiceLengthEq = VoiceLengthEq.NONE,
 ) {
+    private fun count(text: String) = words.findAll(text).take(3).count()
+
     fun sampling(text: String): VoiceSampling =
-        if (short != null && words.findAll(text).take(3).count() in 1..2) short else normal
+        if (short != null && count(text) in 1..2) short else normal
+
+    fun brightnessFor(text: String): Double = brightness + lengthEq.offset(count(text))
 
     companion object {
         private val words = Regex("[\\p{L}\\p{M}\\p{N}]+")
@@ -45,7 +50,10 @@ internal data class VoiceTuning(
                 read(it)
             } else null
             val gain = if (value.has("brightness_db")) number(value, "brightness_db", 0.0..1.6) else 0.0
-            return VoiceTuning(read(value), short, gain)
+            val normal = read(value)
+            val eq = if (value.has("length_eq_db")) VoiceLengthEq.read(value.getJSONArray("length_eq_db"))
+                else PresetLengthEq.lookup(voice, normal, short, gain)
+            return VoiceTuning(normal, short, gain, eq)
         }
 
         fun lookup(context: Context, id: String): VoiceTuning? =

@@ -223,7 +223,8 @@ object AiTtsEngine : InternalAiTts.Provider {
           (if (TurboLocalTtsBridge.isCustomVoiceId(key.voice)) key.revision + "/" +
             vn.nghetruyen.app.audio.localtts.ClonedVoiceStore.cacheKey(app, key.voice) else
             key.revision + "/" + vn.nghetruyen.app.audio.localtts.DefaultVoicePack.cacheRevision()) +
-            "/" + vn.nghetruyen.app.audio.localtts.VietnameseSpeechNormalizer.CACHE_REVISION),
+            "/" + vn.nghetruyen.app.audio.localtts.VietnameseSpeechNormalizer.CACHE_REVISION +
+            "/length-eq-v1"),
       ).also { session.archive = it }
     }
     if (cache.ready(session, text) == null) {
@@ -920,7 +921,7 @@ object AiTtsEngine : InternalAiTts.Provider {
           var streamedPauseApplied = false
           val streamChunk = cached == null && buffered.isEmpty() &&
             buffering.shouldStreamChunk(i, modelKey, clampedRate, piece.text)
-          val streamClarity = if (streamChunk) synth.clarity(voiceId, !tierFast) else null
+          val streamClarity = if (streamChunk) synth.clarity(voiceId, !tierFast, piece.text.trim()) else null
           val streamedRawPcm = if (streamChunk) ArrayList<ShortArray>() else null
           val window = if (streamChunk && streamClarity != null && streamedRawPcm != null) {
             FrameWindow(clampedRate) { samples ->
