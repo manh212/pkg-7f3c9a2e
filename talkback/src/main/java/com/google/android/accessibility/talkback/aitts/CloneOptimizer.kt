@@ -4,11 +4,16 @@ import android.content.Context
 import android.net.Uri
 import com.google.android.accessibility.talkback.dictation.ZipformerModels
 import com.google.android.accessibility.talkback.licensing.DeviceLicenseManager
+import com.google.android.accessibility.talkback.licensing.ServerAssetVault
+import com.google.android.accessibility.talkback.taskassistant.AssistantRecognition
+import com.google.android.accessibility.talkback.taskassistant.SileroSpeechProbability
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import org.json.JSONArray
 import org.json.JSONObject
+import vn.nghetruyen.app.audio.localtts.CleanSpeech
+import vn.nghetruyen.app.audio.localtts.VoiceReference
 import vn.nghetruyen.app.audio.localtts.CloneTrials
 import vn.nghetruyen.app.audio.localtts.ClonedVoiceStore
 import vn.nghetruyen.app.audio.localtts.EncodedVoice
@@ -21,7 +26,8 @@ import vn.nghetruyen.app.audio.localtts.VoiceReferenceRange
 
 internal object CloneOptimizer {
   private val busy = AtomicBoolean(false)
-  private data class Source(val encoded: EncodedVoice, val start: Float, val seconds: Float, val clean: Boolean)
+  data class Winner(val draftId: String, val preview: FloatArray)
+  private data class Source(val encoded: EncodedVoice, val sample: CleanSpeech.Sample)
 
   private fun ensureActive(active: () -> Boolean) {
     if (!active()) throw InterruptedException()
@@ -72,13 +78,12 @@ internal object CloneOptimizer {
   fun run(
     context: Context,
     uri: Uri,
-    start: Float,
-    end: Float,
-    include32: Boolean,
+    start: Double,
+    end: Double,
     denoise: Boolean,
     active: () -> Boolean,
     progress: (Int) -> Unit,
-  ): AiVoiceCloner.ClonedDraft {
+  ): Winner {
     check(busy.compareAndSet(false, true))
     try {
       ensureActive(active)
@@ -96,10 +101,12 @@ internal object CloneOptimizer {
       }
       progress(9)
       val encoder = VieNeuVoiceEncoder(directory, poll, LocalTtsCatalog.blockedCodecGraph(context, directory))
-      val sources = prepare(context, uri, start, end, include32, denoise, model, encoder, poll, progress)
+      val sources = prepare(context, uri, start, end, denoise, model, encoder, root, active, poll, progress)
       poll()
-      val anchors = sources.filter { !it.clean }.ifEmpty { sources }.map { it.encoded.speaker }
-      val target = FloatArray(192) { i -> anchors.map { it[i].toDouble() }.average().toFloat() }
+      val anchors = sources.filter { it.sample.mix == 1f }.ifEmpty { sources }.map { it.encoded.speaker }
+      val center = anchors.maxBy { a -> anchors.sumOf { b -> CloneTrials.cosine(a, b) } }
+      val consistent = anchors.filter { CloneTrials.cosine(center, it) >= 0.55 }
+      val target = FloatArray(192) { i -> consistent.map { it[i].toDouble() }.average().toFloat() }
       val synth = AiTtsSynthesizer(context)
       val best = try {
         CloneWordCheck(root, active).use { reader ->
@@ -126,21 +133,26 @@ internal object CloneOptimizer {
       val source = sources[best.option.source]
       val data = source.encoded
       val record = JSONObject()
-        .put("version", 1)
+        .put("version", 2)
         .put("metric", "vieneu-speaker-cosine")
-        .put("start", source.start.toDouble())
-        .put("seconds", source.seconds.toDouble())
-        .put("denoise", source.clean)
+        .put("segments_ms", JSONArray().apply {
+          for ((a, b) in source.sample.intervals()) put(JSONArray().put(a).put(b))
+        })
+        .put("seconds", source.sample.seconds)
+        .put("denoise", source.sample.mix > 0f)
+        .put("denoise_mix", source.sample.mix.toDouble())
         .put("mean", best.mean)
         .put("rank", best.rank)
         .put("scores", JSONArray(best.scores))
-        .put("configurations", CloneTrials.LIMIT)
+        .put("configurations", best.attempts)
       val id = ClonedVoiceStore.createDraft(context, data.speaker, data.codes, data.frames,
         model.upstreamRevision, data.selected, best.option.sampling, record)
       try {
         poll()
+        val preview = source.sample.audio()
+        poll()
         progress(100)
-        return AiVoiceCloner.ClonedDraft(id, data.preparationNotes)
+        return Winner(id, preview)
       } catch (error: Throwable) {
         ClonedVoiceStore.discardDraft(context, id)
         throw error
@@ -152,60 +164,107 @@ internal object CloneOptimizer {
 
   class NoMatch : IOException()
 
-  private fun prepare(
+  private fun scan(
     context: Context,
     uri: Uri,
-    start: Float,
-    end: Float,
-    include32: Boolean,
-    denoise: Boolean,
-    model: LocalTtsModel,
+    start: Double,
+    end: Double,
     encoder: VieNeuVoiceEncoder,
     poll: () -> Unit,
     progress: (Int) -> Unit,
+  ): List<CleanSpeech.Part> {
+    val bank = CleanSpeech.Bank()
+    val from = (start * 1000).toLong()
+    val until = (end * 1000).toLong()
+    require(until - from >= 3000)
+    var cursor = from
+    val vad = try {
+      AssistantRecognition.voiceActivityModel(context)?.let { SileroSpeechProbability(it) }
+        ?: ServerAssetVault.openAsset(context, "models", "silero_vad.onnx", "assistant").use {
+          SileroSpeechProbability(it.readBytes())
+        }
+    } catch (_: Exception) {
+      null
+    }
+    try {
+      while (cursor < until) {
+        poll()
+        val next = if (until - cursor <= 12000) until else cursor + 8000
+        val bounds = VoiceReferenceRange.fromBounds((cursor / 1000.0).toString(), (next / 1000.0).toString())
+        val decoded = try {
+          VoiceReferenceDecoder.decode(context, uri, bounds, poll)
+        } catch (_: IllegalArgumentException) {
+          poll()
+          null
+        }
+        if (decoded != null) {
+          val raw = VoiceCloneDsp.resample(decoded.samples, decoded.sampleRate, CleanSpeech.RATE, poll)
+          if (raw.any { kotlin.math.abs(it) >= 0.00065f }) {
+            val clean = encoder.clean(raw)
+            val activity = vad?.let { model ->
+              val data = VoiceCloneDsp.resample(clean, CleanSpeech.RATE, 16000, poll)
+              val frame = FloatArray(512)
+              FloatArray((data.size + 511) / 512) { i ->
+                poll()
+                frame.fill(0f)
+                data.copyInto(frame, 0, i * 512, minOf(data.size, (i + 1) * 512))
+                model.predict(frame)
+              }
+            }
+            bank.add(CleanSpeech.find(cursor, raw, clean, activity, poll))
+          }
+        }
+        cursor = next
+        progress(9 + ((cursor - from) * 16 / (until - from)).toInt())
+      }
+    } finally {
+      vad?.close()
+    }
+    return bank.best()
+  }
+
+  private fun prepare(
+    context: Context,
+    uri: Uri,
+    start: Double,
+    end: Double,
+    denoise: Boolean,
+    model: LocalTtsModel,
+    encoder: VieNeuVoiceEncoder,
+    root: File,
+    active: () -> Boolean,
+    poll: () -> Unit,
+    progress: (Int) -> Unit,
   ): List<Source> {
-    val seconds = end - start
-    val windows = linkedSetOf<Pair<Float, Float>>()
-    for (n in listOf(8f, 10f, 5f, 16f, seconds)) {
-      if (n <= seconds && n <= model.maxVoiceReferenceSeconds) windows.add(start to (start + n).coerceAtMost(end))
-    }
-    if (seconds > 8f) windows.add((end - 8f) to end)
+    val parts = scan(context, uri, start, end, encoder, poll, progress)
+    val samples = CleanSpeech.candidates(parts, denoise, model.maxVoiceReferenceSeconds)
     val sources = mutableListOf<Source>()
-    fun encode(from: Float, to: Float, clean: Boolean): EncodedVoice {
-      poll()
-      val range = VoiceReferenceRange.fromBounds(from.toString(), to.toString())
-      range.requireWithinLimit(model.maxVoiceReferenceSeconds, "")
-      return encoder.encode(VoiceReferenceDecoder.decode(context, uri, range, poll), clean) {}
-    }
-    val filters = if (denoise) listOf(true) else listOf(false, true)
-    for ((index, window) in windows.withIndex()) {
-      val (from, to) = window
-      for (clean in filters) {
+    fun encode(input: FloatArray) = encoder.encode(VoiceReference(input, CleanSpeech.RATE), false) {}
+    CloneWordCheck(root, active).use { reader ->
+      for ((index, sample) in samples.withIndex()) {
         poll()
         try {
-          val encoded = encode(from, to, clean)
-          sources.add(Source(encoded, from, to - from, clean))
+          val input = sample.audio()
+          val heard = reader.read(VoiceCloneDsp.resample(input, CleanSpeech.RATE, 16000, poll))
+          poll()
+          if (heard != null && heard.split(Regex("\\s+")).count { w -> w.any { it.isLetter() } } >= 2) {
+            val encoded = if (sample.length == 32 * CleanSpeech.RATE) {
+              val half = input.size / 2
+              val first = encode(input.copyOfRange(0, half))
+              val second = encode(input.copyOfRange(half, input.size))
+              require(CloneTrials.cosine(first.speaker, second.speaker) >= 0.45)
+              first.copy(speaker = FloatArray(192) { (first.speaker[it] + second.speaker[it]) * 0.5f })
+            } else encode(input)
+            require(encoded.speaker.any { it != 0f })
+            sources.add(Source(encoded, sample))
+          }
         } catch (_: IllegalArgumentException) {
           poll()
         }
-      }
-      progress(10 + (index + 1) * 8 / windows.size)
-    }
-    if (include32 && start == 0f && model.maxVoiceReferenceSeconds >= 16) {
-      for (clean in filters) {
-        val first = sources.firstOrNull { it.start == 0f && it.seconds == 16f && it.clean == clean } ?: continue
-        try {
-          val second = encode(16f, 32f, clean)
-          val a = first.encoded
-          val pooled = FloatArray(192) { (a.speaker[it] + second.speaker[it]) * 0.5f }
-          sources.add(Source(a.copy(speaker = pooled), 0f, 32f, clean))
-        } catch (_: IllegalArgumentException) {
-          poll()
-        }
+        progress(25 + (index + 1) * 15 / samples.size)
       }
     }
     require(sources.isNotEmpty())
-    progress(20)
     return sources
   }
 }

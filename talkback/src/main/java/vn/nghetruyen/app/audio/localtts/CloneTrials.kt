@@ -7,40 +7,72 @@ import kotlin.math.sqrt
 import org.json.JSONObject
 
 internal object CloneTrials {
-    const val LIMIT = 96
+    const val LIMIT = 384
+    const val REFINEMENTS = 128
     val screening = listOf("Hôm qua tôi gặp lại một người bạn cũ.", "Chiều nay mẹ về lúc mấy giờ?")
     val validation = listOf("Chúng ta về thôi.", "Buổi sáng nắng nhẹ trải dài trên con đường nhỏ ven sông.", "Cảm ơn.")
     data class Option(val source: Int, val sampling: VoiceSampling)
-    data class Result(val option: Option, val scores: List<Double>) {
+    data class Result(val option: Option, val scores: List<Double>, val attempts: Int = 0) {
         val mean = scores.average()
         val rank = mean - 0.25 * sqrt(scores.map { (it - mean) * (it - mean) }.average())
     }
 
     fun schedule(sources: Int): List<Option> {
-        require(sources > 0)
-        val result = mutableListOf<Option>()
-        for (round in 0 until LIMIT) {
-            val k = listOf(10, 8, 32, 16, 25, 20)[round % 6]
-            val group = if (round < 3) 0 else 1 + (round - 3) / 3
-            val params = VoiceSampling(
-                style = if (group < 4) 16 else 17 + group % 2,
-                topK = k,
-                temperature = listOf(0.65f, 0.55f, 0.72f, 0.8f, 0.48f, 0.61f, 0.68f, 0.76f)[group % 8],
-                topP = listOf(0.95f, 0.9f, 0.98f)[group % 3],
-                penalty = listOf(1.2f, 1.12f, 1.06f, 1.25f)[group % 4],
-                useReference = group % 4 != 2,
-            )
-            for (s in 0 until sources) {
-                val current = if (round < 3) params else params.copy(
-                    temperature = (params.temperature + 0.025f * (s % 5 - 2) + 0.001f * round).coerceIn(0.38f, 0.94f),
-                    penalty = if (s % 3 == 0) 1.18f else params.penalty,
-                    useReference = if (s % 5 == 1) !params.useReference else params.useReference,
-                )
-                result.add(Option((s + round) % sources, current))
-                if (result.size == LIMIT) return result
+        require(sources in 1..LIMIT / 3)
+        val choices = linkedSetOf<Option>()
+        for (k in listOf(10, 8, 32)) {
+            for (source in 0 until sources) {
+                choices.add(Option(source, VoiceSampling(topK = k, temperature = 0.65f)))
             }
         }
-        return result
+        extend(choices, sources, LIMIT, 2026L)
+        return choices.toList()
+    }
+
+    private fun extend(choices: MutableSet<Option>, sources: Int, size: Int, seed: Long) {
+        val random = java.util.Random(seed)
+        val keys = intArrayOf(4, 6, 8, 10, 12, 16, 20, 24, 25, 28, 32, 40, 48, 64)
+        var index = 0
+        while (choices.size < size) {
+            val params = VoiceSampling(
+                style = 16 + random.nextInt(3),
+                topK = keys[random.nextInt(keys.size)],
+                temperature = (42 + random.nextInt(49)) / 100f,
+                topP = (84 + random.nextInt(16)) / 100f,
+                penalty = (104 + random.nextInt(29)) / 100f,
+                useReference = random.nextInt(4) != 0,
+            )
+            if (choices.add(Option(index % sources, params))) index++
+        }
+    }
+
+    private fun refine(initial: List<Option>, ranked: List<Result>, sources: Int): List<Option> {
+        val choices = LinkedHashSet(initial)
+        val limit = initial.size + REFINEMENTS
+        val winners = ranked.take(16)
+        for (step in 0..11) {
+            for (item in winners) {
+                val p = item.option.sampling
+                val adjusted = when (step) {
+                    0 -> p.copy(temperature = p.temperature - 0.03f)
+                    1 -> p.copy(temperature = p.temperature + 0.03f)
+                    2 -> p.copy(topK = maxOf(1, p.topK - 2))
+                    3 -> p.copy(topK = minOf(64, p.topK + 2))
+                    4 -> p.copy(penalty = maxOf(1f, p.penalty - 0.035f))
+                    5 -> p.copy(penalty = p.penalty + 0.035f)
+                    6 -> p.copy(topP = p.topP - 0.025f)
+                    7 -> p.copy(topP = minOf(1f, p.topP + 0.025f))
+                    8 -> p.copy(useReference = !p.useReference)
+                    9 -> p.copy(style = if (p.style == 18) 16 else p.style + 1)
+                    10 -> p.copy(temperature = p.temperature - 0.06f)
+                    else -> p.copy(temperature = p.temperature + 0.06f)
+                }
+                choices.add(item.option.copy(sampling = adjusted))
+                if (choices.size == limit) return choices.drop(initial.size)
+            }
+        }
+        extend(choices, sources, limit, 2027L)
+        return choices.drop(initial.size)
     }
 
     fun tuning(s: VoiceSampling): JSONObject = JSONObject()
@@ -142,18 +174,24 @@ internal object CloneTrials {
             }
             return Result(option, scores)
         }
-        val screened = schedule(sources).mapIndexedNotNull { index, option ->
-            val result = evaluate(option, screening, emptyList())
-            progress(20 + (index + 1) * 55 / LIMIT)
-            result
-        }.sortedByDescending { it.rank }
+        val initial = schedule(sources)
+        val screened = mutableListOf<Result>()
+        fun screen(options: List<Option>, from: Int, span: Int) {
+            for ((index, option) in options.withIndex()) {
+                evaluate(option, screening, emptyList())?.let { screened.add(it) }
+                progress(from + (index + 1) * span / options.size)
+            }
+        }
+        screen(initial, 40, 28)
+        val extra = refine(initial, screened.sortedByDescending { it.rank }, sources)
+        screen(extra, 68, 12)
         val finalists = mutableListOf<Result>()
-        for ((i, item) in screened.withIndex()) {
+        for ((i, item) in screened.sortedByDescending { it.rank }.withIndex()) {
             val candidate = evaluate(item.option, validation, item.scores)
             if (candidate != null) finalists.add(candidate)
-            progress(75 + (i + 1) * 24 / screened.size)
+            progress(80 + (i + 1) * 19 / screened.size)
         }
         if (!active()) throw InterruptedException()
-        return finalists.maxByOrNull { it.rank }
+        return finalists.maxByOrNull { it.rank }?.copy(attempts = initial.size + extra.size)
     }
 }

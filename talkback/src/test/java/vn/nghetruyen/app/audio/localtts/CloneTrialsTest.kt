@@ -10,10 +10,10 @@ import org.junit.Test
 
 class CloneTrialsTest {
     @Test fun expandedSearchIsAutomaticAndPreservesSettings() {
-        for (n in listOf(1, 2, 6, 14)) {
+        for (n in listOf(1, 2, 6, 14, 80)) {
             val choices = CloneTrials.schedule(n)
-            assertEquals(96, choices.size)
-            assertEquals(96, choices.distinct().size)
+            assertEquals(384, choices.size)
+            assertEquals(384, choices.distinct().size)
             for (source in 0 until n) {
                 val keys = choices.filter { it.source == source }.map { it.sampling.topK }
                 assertTrue(keys.containsAll(listOf(8, 10, 32)))
@@ -23,6 +23,22 @@ class CloneTrialsTest {
                 assertEquals(choice.sampling, VoiceTuning.parse(stored)?.normal)
             }
         }
+    }
+
+    @Test fun fineTuningCanWinAndDoesNotRepeatTheOriginalChoices() {
+        val all = mutableSetOf<CloneTrials.Option>()
+        val initial = CloneTrials.schedule(3)
+        val improved = initial.first().let { it.copy(sampling = it.sampling.copy(temperature = 0.65f - 0.03f)) }
+        val winner = CloneTrials.select(3, { true }, {}) { option, prompt ->
+            if (prompt == CloneTrials.screening.first()) assertTrue(all.add(option))
+            when (option) {
+                improved -> 0.86
+                initial.first() -> 0.80
+                else -> 0.65
+            }
+        }
+        assertEquals(512, all.size)
+        assertEquals(improved, winner?.option)
     }
 
     @Test fun strictTranscriptAndAudioGate() {
@@ -50,6 +66,7 @@ class CloneTrialsTest {
             }
         }
         assertEquals(options[1], best?.option)
+        assertEquals(512, best?.attempts)
         assertEquals(5, best?.scores?.size)
         assertTrue(steps.zipWithNext().all { it.second >= it.first })
         assertEquals(99, steps.last())

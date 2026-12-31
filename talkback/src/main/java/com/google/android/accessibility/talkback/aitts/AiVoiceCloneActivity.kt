@@ -72,14 +72,6 @@ internal class CloneForm(context: Context) : LinearLayout(context) {
     isAllCaps = false
   }
 
-  val progress = android.widget.ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal).apply {
-    visibility = GONE
-    isIndeterminate = false
-    max = 100
-    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
-    isFocusable = true
-    accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-  }
   val pick = button("Thêm mẫu âm thanh")
   val listen = button("Nghe mẫu âm thanh hiện tại")
   val remove = button("Xóa mẫu âm thanh")
@@ -107,7 +99,6 @@ internal class CloneForm(context: Context) : LinearLayout(context) {
     val pad = (16 * resources.displayMetrics.density).toInt()
     setPadding(pad, pad, pad, pad)
     addView(pick, -1, -2)
-    addView(progress, -1, -2)
     for (control in sampleControls) addView(control, -1, -2)
     addView(saved, -1, -2)
     addView(exportAll, -1, -2)
@@ -140,7 +131,7 @@ internal class CloneForm(context: Context) : LinearLayout(context) {
   }
 
   fun enableControls(enabled: Boolean) {
-    for (i in 0 until childCount) getChildAt(i).isEnabled = enabled || getChildAt(i) === progress
+    for (i in 0 until childCount) getChildAt(i).isEnabled = enabled
   }
 
   fun display(range: CloneRange, duration: Int, exact: Double = duration.toDouble()) {
@@ -202,7 +193,8 @@ class AiVoiceCloneActivity : Activity() {
   private var range = CloneRange(0, DEFAULT_MAX_SECONDS)
   private var automaticWindow = false
   private val stopSearch = AtomicBoolean(false)
-  private var searching = false
+  private var modal: CloneProcessingDialog? = null
+  private var chosenAudio: FloatArray? = null
   private var encodedDraftId: String? = null
   private var encodedConfigKey: String? = null
   private lateinit var form: CloneForm
@@ -294,6 +286,7 @@ class AiVoiceCloneActivity : Activity() {
   private fun currentConfigKey() = "${selectedUri}|${range.start}|${range.end}|${form.denoise.isChecked}"
 
   private fun invalidateDraft() {
+    chosenAudio = null
     val old = encodedDraftId
     encodedDraftId = null
     encodedConfigKey = null
@@ -378,6 +371,7 @@ class AiVoiceCloneActivity : Activity() {
       message("Không phát được mẫu âm thanh.")
     }
     try {
+      val chosen = chosenAudio
       val active = MediaPlayer()
       player = active
       form.listen.text = "Dừng nghe mẫu âm thanh"
@@ -397,12 +391,14 @@ class AiVoiceCloneActivity : Activity() {
       active.setOnPreparedListener { mp ->
         if (player === mp) {
           try {
-            if (Build.VERSION.SDK_INT >= 26) mp.seekTo(range.start * 1000L, MediaPlayer.SEEK_CLOSEST)
+            if (chosen != null) mp.start()
+            else if (Build.VERSION.SDK_INT >= 26) mp.seekTo(range.start * 1000L, MediaPlayer.SEEK_CLOSEST)
             else mp.seekTo(range.start * 1000)
           } catch (_: IllegalStateException) { failed() }
         }
       }
-      active.setDataSource(this, uri)
+      if (chosen == null) active.setDataSource(this, uri)
+      else active.setDataSource(ChosenSample(chosen))
       active.prepareAsync()
     } catch (_: Exception) { failed() }
   }
@@ -589,25 +585,30 @@ class AiVoiceCloneActivity : Activity() {
     if (requestCode != PICK_AUDIO || resultCode != RESULT_OK) return
     val uri = data?.data ?: return
     stopPlayback()
-    processing = true
-    form.enableControls(false)
+    beginSearch()
     val app = applicationContext
     Thread({
       val sample = try {
-        AiVoiceCloner.copySample(app, uri) { !destroyed.get() }
+        AiVoiceCloner.copySample(app, uri) { !destroyed.get() && !stopSearch.get() }
       } catch (_: Exception) {
         null
       }
-      val duration = sample?.let { AiVoiceCloner.probeDurationSeconds(app, it) }
+      val duration = try {
+        sample?.takeUnless { stopSearch.get() }?.let { AiVoiceCloner.probeDurationSeconds(app, it) }
+      } catch (_: Exception) {
+        null
+      }
       runOnUiThread {
         if (destroyed.get() || isFinishing) {
           AiVoiceCloner.deleteSample(sample)
           return@runOnUiThread
         }
-        processing = false
-        form.enableControls(true)
-        if (sample == null || duration == null || duration < AiVoiceCloner.MIN_REFERENCE_SECONDS) {
+        if (stopSearch.get() || sample == null || duration == null || !duration.isFinite() ||
+          duration < AiVoiceCloner.MIN_REFERENCE_SECONDS) {
           AiVoiceCloner.deleteSample(sample)
+          endSearch()
+          form.pick.requestFocus()
+          if (stopSearch.get()) return@runOnUiThread
           message(when {
             sample == null -> "Không sao chép được tệp mẫu. Hãy kiểm tra quyền đọc và dung lượng trống."
             duration == null -> "Không đọc được thời lượng tệp mẫu."
@@ -709,51 +710,62 @@ class AiVoiceCloneActivity : Activity() {
     }
   }
 
+  private fun beginSearch() {
+    if (modal != null) return
+    processing = true
+    form.enableControls(false)
+    stopSearch.set(false)
+    modal = CloneProcessingDialog(this) { stopSearch.set(true) }.also { it.show() }
+  }
+
+  private fun endSearch() {
+    val current = modal ?: return
+    modal = null
+    current.finish()
+    processing = false
+    form.enableControls(true)
+  }
+
   private fun ensureEncodedDraftThen(onReady: (String) -> Unit) {
     val uri = selectedUri
     if (uri == null) {
+      endSearch()
       message(getString(R.string.ai_tts_clone_need_file))
       return
     }
     if (!AiVoiceModels.isCloneReady(this)) {
+      endSearch()
       requestCloneData()
       return
     }
     val key = currentConfigKey()
     val cached = encodedDraftId
     if (cached != null && encodedConfigKey == key) {
+      endSearch()
       onReady(cached)
       return
     }
     invalidateDraft()
-    processing = true
-    form.enableControls(false)
+    beginSearch()
 
     val app = applicationContext
-    val sStart = range.start.toFloat()
-    val sEnd = sampleEnd().toFloat()
+    val sStart = range.start.toDouble()
+    val sEnd = if (automaticWindow) exactDuration else sampleEnd()
     val denoise = form.denoise.isChecked
-    val include32 = automaticWindow && exactDuration >= 32.0
-    stopSearch.set(false)
-    searching = true
-    form.progress.progress = 0
-    form.progress.visibility = View.VISIBLE
-    form.progress.requestFocus()
-    form.keepScreenOn = true
     Thread({
-      var result: AiVoiceCloner.ClonedDraft? = null
+      var result: CloneOptimizer.Winner? = null
       var failure: String? = null
       try {
         android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
         var last = -1
         result = CloneOptimizer.run(
-          app, uri, sStart, sEnd, include32, denoise,
+          app, uri, sStart, sEnd, denoise,
           active = { !destroyed.get() && !stopSearch.get() },
           progress = { percent ->
             if (percent > last) {
               last = percent
               runOnUiThread {
-                if (!destroyed.get() && searching && !stopSearch.get()) form.progress.progress = percent
+                if (!destroyed.get() && !stopSearch.get()) modal?.bar?.progress = percent
               }
             }
           },
@@ -763,7 +775,7 @@ class AiVoiceCloneActivity : Activity() {
       } catch (e: Exception) {
         failure = when {
           !AiVoiceModels.isCloneReady(app) -> "Dữ liệu nhân bản bị lỗi. Hãy chọn lại tệp để tải lại dữ liệu."
-          e is IllegalArgumentException -> "Mẫu không hợp lệ. Hãy chọn đoạn có tiếng nói rõ từ 3 đến 30 giây."
+          e is IllegalArgumentException -> "Cần ít nhất 3 giây tiếng nói rõ. Hãy chọn mẫu khác."
           e is CloneOptimizer.NoMatch -> "Không có bản đọc nào đạt yêu cầu. Hãy chọn mẫu khác."
           else -> "Không thể kiểm tra giọng. Hãy kiểm tra dữ liệu tải xuống và thử lại."
         }
@@ -773,17 +785,14 @@ class AiVoiceCloneActivity : Activity() {
           result?.let { discard(app, it.draftId) }
           return@runOnUiThread
         }
-        processing = false
-        searching = false
-        form.keepScreenOn = false
-        form.progress.visibility = View.GONE
-        form.enableControls(true)
+        endSearch()
         if (stopSearch.get() || currentConfigKey() != key) {
           result?.let { discard(app, it.draftId) }
           form.pick.requestFocus()
           return@runOnUiThread
         }
         if (result != null) {
+          chosenAudio = result.preview
           encodedDraftId = result.draftId
           encodedConfigKey = key
           onReady(result.draftId)
@@ -927,7 +936,10 @@ class AiVoiceCloneActivity : Activity() {
 
   @Suppress("DEPRECATION")
   override fun onBackPressed() {
-    if (searching && !stopSearch.getAndSet(true)) return
+    if (modal != null) {
+      stopSearch.set(true)
+      return
+    }
     super.onBackPressed()
   }
 
@@ -939,6 +951,8 @@ class AiVoiceCloneActivity : Activity() {
 
   override fun onDestroy() {
     destroyed.set(true)
+    modal?.finish()
+    modal = null
     stopPlayback()
     AiVoiceModels.removeTtsListener(ttsListener)
     AiVoiceCloner.deleteSample(selectedUri)

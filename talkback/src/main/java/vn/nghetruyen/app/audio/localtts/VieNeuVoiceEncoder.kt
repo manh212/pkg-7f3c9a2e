@@ -124,7 +124,7 @@ internal class VieNeuVoiceEncoder(private val directory: File, private val check
         return speaker
     }
 
-    private fun clean(input: FloatArray): FloatArray {
+    internal fun clean(input: FloatArray): FloatArray {
         val originalPeak = max(1e-7, input.maxOf { abs(it.toDouble()) })
         val padded = DoubleArray(input.size + 441) { if (it < input.size) input[it] / originalPeak else 0.0 }
         val normalizedPeak = padded.maxOf { abs(it) } + 1e-7
