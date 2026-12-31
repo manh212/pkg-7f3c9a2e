@@ -44,12 +44,29 @@ final class YouTubeCollapseScript extends CollapseScript {
    * prefix because the video title follows.
    */
   private static final String[] MENU_DESCRIPTION_PREFIXES = {
-    "Action menu for", "Trình đơn thao tác cho",
+    "Action menu", "Trình đơn thao tác", "Menu tác vụ",
   };
 
   /** Wording of the neighbouring go-to-channel button's description, from the same trees. */
   private static final String[] CHANNEL_DESCRIPTION_PREFIXES = {
-    "Go to channel", "Chuyển đến kênh",
+    "Go to channel", "Chuyển đến kênh", "Truy cập kênh",
+  };
+
+  /** Known inline feed action buttons that may sit between the channel and overflow buttons. */
+  private static final String[] FEED_ACTION_DESCRIPTION_PREFIXES = {
+    "Like",
+    "Dislike",
+    "Comment",
+    "Comments",
+    "Save to",
+    "Share",
+    "Subscribe",
+    "Thích",
+    "Không thích",
+    "Bình luận",
+    "Lưu vào",
+    "Chia sẻ",
+    "Đăng ký",
   };
 
   /**
@@ -113,7 +130,7 @@ final class YouTubeCollapseScript extends CollapseScript {
           R.string.title_collapse_menu_open);
 
   YouTubeCollapseScript() {
-    super(PACKAGE_NAME, Pattern.PRIMARY_CHILD, /* maxActions= */ 4);
+    super(PACKAGE_NAME, Pattern.PRIMARY_CHILD, /* maxActions= */ 8);
   }
 
   @Override
@@ -143,7 +160,8 @@ final class YouTubeCollapseScript extends CollapseScript {
     if (startsWithAny(label, MENU_DESCRIPTION_PREFIXES)) {
       return true;
     }
-    if (startsWithAny(label, CHANNEL_DESCRIPTION_PREFIXES)) {
+    if (startsWithAny(label, CHANNEL_DESCRIPTION_PREFIXES)
+        || startsWithAny(label, FEED_ACTION_DESCRIPTION_PREFIXES)) {
       return false;
     }
     return isLastSecondaryAfterChannelButtons(node, itemRoot);
@@ -202,13 +220,16 @@ final class YouTubeCollapseScript extends CollapseScript {
     if (secondaries.size() < 2 || !secondaries.get(secondaries.size() - 1).equals(node)) {
       return false;
     }
+    boolean sawChannel = false;
     for (int i = 0; i < secondaries.size() - 1; i++) {
-      if (!startsWithAny(
-          ItemScan.spokenLabel(secondaries.get(i)), CHANNEL_DESCRIPTION_PREFIXES)) {
+      CharSequence prevLabel = ItemScan.spokenLabel(secondaries.get(i));
+      if (startsWithAny(prevLabel, CHANNEL_DESCRIPTION_PREFIXES)) {
+        sawChannel = true;
+      } else if (!startsWithAny(prevLabel, FEED_ACTION_DESCRIPTION_PREFIXES)) {
         return false;
       }
     }
-    return true;
+    return sawChannel;
   }
 
   private static boolean startsWithAny(CharSequence label, String[] prefixes) {

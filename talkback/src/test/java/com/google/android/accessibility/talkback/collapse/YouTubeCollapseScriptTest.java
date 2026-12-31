@@ -237,16 +237,104 @@ public class YouTubeCollapseScriptTest {
   }
 
   @Test
-  public void fiveChildButtons_doesNotMatch() {
+  public void fiveChildButtons_newFeedLayout_matchesAndExpandsMenu() {
     AccessibilityNodeInfoCompat list = CollapseTestTrees.list(CollapseTestTrees.YOUTUBE_PACKAGE);
     YouTubeTree tree = CollapseTestTrees.youTubeItem(list, 0);
-    for (int i = 0; i < 3; i++) {
+    tree.channel.setContentDescription("Chuyển đến kênh Vui Vẻ");
+    tree.menu.setContentDescription("Trình đơn thao tác cho Video title");
+    String[] inlineLabels = {"Thích video này", "Bình luận", "Lưu vào danh sách phát"};
+    for (int i = 0; i < inlineLabels.length; i++) {
+      AccessibilityNodeInfoCompat extra =
+          CollapseTestTrees.node(tree.item, "android.widget.Button");
+      extra.setClickable(true);
+      extra.setFocusable(true);
+      extra.setContentDescription(inlineLabels[i]);
+      CollapseTestTrees.bounds(extra, 500 + i * 100, 500, 580 + i * 100, 580);
+      extra.setPackageName(CollapseTestTrees.YOUTUBE_PACKAGE);
+    }
+
+    CollapsedItem item = CollapseEngine.matchItemRoot(tree.item, SCRIPTS);
+
+    assertNotNull(item);
+    assertEquals(tree.primary, item.representative());
+    // 4 direct buttons (channel + like + comment + save) + 11 catalog items + open menu fallback.
+    assertEquals(16, item.actions().size());
+    assertEquals(ChildAction.Kind.MENU_OPEN, item.actions().get(15).kind);
+  }
+
+  @Test
+  public void podcastCardWithMenuTacVuAndTruyCapKenh_matchesAndExpandsMenu() {
+    AccessibilityNodeInfoCompat list = CollapseTestTrees.list(CollapseTestTrees.YOUTUBE_PACKAGE);
+    YouTubeTree tree = CollapseTestTrees.youTubeItem(list, 0);
+    tree.channel.setContentDescription("Truy cập kênh");
+    tree.menu.setContentDescription("Menu tác vụ");
+    AccessibilityNodeInfoCompat save =
+        CollapseTestTrees.node(tree.item, "android.widget.Button");
+    save.setClickable(true);
+    save.setFocusable(true);
+    save.setContentDescription("Lưu vào thư viện");
+    CollapseTestTrees.bounds(save, 700, 500, 780, 580);
+    save.setPackageName(CollapseTestTrees.YOUTUBE_PACKAGE);
+
+    CollapsedItem item = CollapseEngine.matchItemRoot(tree.item, SCRIPTS);
+
+    assertNotNull(item);
+    assertEquals(14, item.actions().size());
+    assertEquals(ChildAction.Kind.MENU_OPEN, item.actions().get(13).kind);
+  }
+
+  @Test
+  public void fiveChildButtons_unrecordedMenuWording_expandsByStructure() {
+    AccessibilityNodeInfoCompat list = CollapseTestTrees.list(CollapseTestTrees.YOUTUBE_PACKAGE);
+    AccessibilityNodeInfoCompat itemRoot = CollapseTestTrees.item(list);
+    itemRoot.setFocusable(true);
+    CollapseTestTrees.bounds(itemRoot, 0, 0, 1080, 600);
+    AccessibilityNodeInfoCompat primary =
+        CollapseTestTrees.node(itemRoot, "android.view.View");
+    primary.setClickable(true);
+    primary.setFocusable(true);
+    primary.setContentDescription("Video title - 10 minutes - play video");
+    CollapseTestTrees.bounds(primary, 0, 0, 1080, 600);
+
+    String[] labels = {
+      "Chuyển đến kênh Vui Vẻ",
+      "Thích video này",
+      "Bình luận",
+      "Lưu vào danh sách phát",
+      "More options for Video title",
+    };
+    AccessibilityNodeInfoCompat last = null;
+    for (int i = 0; i < labels.length; i++) {
+      AccessibilityNodeInfoCompat button =
+          CollapseTestTrees.node(itemRoot, "android.widget.Button");
+      button.setClickable(true);
+      button.setFocusable(true);
+      button.setContentDescription(labels[i]);
+      CollapseTestTrees.bounds(button, 100 + i * 150, 500, 180 + i * 150, 580);
+      last = button;
+    }
+    CollapseTestTrees.applyPackage(itemRoot, CollapseTestTrees.YOUTUBE_PACKAGE);
+
+    CollapsedItem item = CollapseEngine.matchItemRoot(itemRoot, SCRIPTS);
+
+    assertNotNull(item);
+    assertEquals(16, item.actions().size());
+    assertEquals(ChildAction.Kind.MENU_ITEM, item.actions().get(4).kind);
+    assertEquals(last, item.actions().get(4).node);
+    assertEquals(ChildAction.Kind.MENU_OPEN, item.actions().get(15).kind);
+  }
+
+  @Test
+  public void nineChildButtons_doesNotMatch() {
+    AccessibilityNodeInfoCompat list = CollapseTestTrees.list(CollapseTestTrees.YOUTUBE_PACKAGE);
+    YouTubeTree tree = CollapseTestTrees.youTubeItem(list, 0);
+    for (int i = 0; i < 7; i++) {
       AccessibilityNodeInfoCompat extra =
           CollapseTestTrees.node(tree.primary, "android.widget.Button");
       extra.setClickable(true);
       extra.setFocusable(true);
       extra.setContentDescription("Extra button " + i);
-      CollapseTestTrees.bounds(extra, 400 + i * 100, 500, 480 + i * 100, 580);
+      CollapseTestTrees.bounds(extra, 100 + i * 100, 500, 180 + i * 100, 580);
       extra.setPackageName(CollapseTestTrees.YOUTUBE_PACKAGE);
     }
 
