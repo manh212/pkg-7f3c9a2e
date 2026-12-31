@@ -4,7 +4,7 @@ import java.util.Locale
 
 internal object VietnameseSpeechNormalizer {
 
-    internal const val CACHE_REVISION = "std-letters-v2"
+    internal const val CACHE_REVISION = "std-letters-symbols-v3"
 
     private val DIGITS = arrayOf("không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín")
     private val SCALES = arrayOf("", "nghìn", "triệu", "tỷ", "nghìn tỷ", "triệu tỷ")
@@ -83,7 +83,6 @@ internal object VietnameseSpeechNormalizer {
     private val STANDALONE_LETTER_REGEX = Regex("""(?<![\p{L}])(?<![\p{L}]['’])([\p{L}])(?![\p{L}])(?!['’][\p{L}])""")
     private val PROTECTED_VOWEL_REGEX = Regex("""(?<![\p{L}])(?<![\p{L}]['’])([aeiouAEIOU])(?![\p{L}])(?!['’][\p{L}])""")
     private val EN_BLOCK_REGEX = Regex("""<en>.*?</en>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
-    private val SYMBOL_PLUS_REGEX = Regex("""(?<=\S)\+(?=\S)|(?<=^|\s)\+(?=\s|$|\d)""")
     private val MULTI_SPACE_REGEX = Regex("""[ \t\u00A0]+""")
     private val SPACE_BEFORE_PUNC_REGEX = Regex(""" +([,.;:!?…])""")
     private val LAST_WORD_REGEX = Regex("""([\p{L}]+)\s*$""")
@@ -470,10 +469,10 @@ internal object VietnameseSpeechNormalizer {
     }
 
     private fun replaceSymbols(input: String): String {
-        var text = SYMBOL_PLUS_REGEX.replace(input, " cộng ")
-        val sb = StringBuilder(text.length + 16)
-        for (ch in text) {
+        val sb = StringBuilder(input.length + 16)
+        for (ch in input) {
             when (ch) {
+                '+' -> sb.append(" cộng ")
                 '@' -> sb.append(" a còng ")
                 '#' -> sb.append(" thăng ")
                 '&' -> sb.append(" và ")
@@ -481,6 +480,15 @@ internal object VietnameseSpeechNormalizer {
                 '×' -> sb.append(" nhân ")
                 '÷' -> sb.append(" chia ")
                 '=' -> sb.append(" bằng ")
+                '±' -> sb.append(" cộng trừ ")
+                '≠' -> sb.append(" không bằng ")
+                '≈', '≒' -> sb.append(" xấp xỉ ")
+                '≤' -> sb.append(" nhỏ hơn hoặc bằng ")
+                '≥' -> sb.append(" lớn hơn hoặc bằng ")
+                '√' -> sb.append(" căn ")
+                '∞' -> sb.append(" vô cực ")
+                '∆', 'Δ' -> sb.append(" đen ta ")
+                'π' -> sb.append(" pi ")
                 '~' -> sb.append(" ngã ")
                 '_' -> sb.append(" gạch dưới ")
                 '｜', '|' -> sb.append(", ")
@@ -490,6 +498,17 @@ internal object VietnameseSpeechNormalizer {
                 '¥' -> sb.append(" yên ")
                 '$' -> sb.append(" đô la ")
                 '₫' -> sb.append(" đồng ")
+                '¢' -> sb.append(" xen ")
+                '₹' -> sb.append(" ru pi ")
+                '₩', '￦' -> sb.append(" uôn ")
+                '₱' -> sb.append(" pê sô ")
+                '©' -> sb.append(" bản quyền ")
+                '®' -> sb.append(" nhãn hiệu đã đăng ký ")
+                '™' -> sb.append(" nhãn hiệu ")
+                '→' -> sb.append(" mũi tên phải ")
+                '←' -> sb.append(" mũi tên trái ")
+                '↑' -> sb.append(" mũi tên lên ")
+                '↓' -> sb.append(" mũi tên xuống ")
                 else -> sb.append(ch)
             }
         }

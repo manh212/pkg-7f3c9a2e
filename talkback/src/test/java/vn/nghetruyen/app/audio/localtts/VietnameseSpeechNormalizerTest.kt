@@ -328,4 +328,24 @@ class VietnameseSpeechNormalizerTest {
         )
         assertEquals("<en>e u</en>", enTagPreserved)
     }
+
+    @Test
+    fun normalizesCommonAndMathSymbolsCleanlyInVietnamese() {
+        assertEquals("cộng", VietnameseSpeechNormalizer.normalize("+"))
+        assertEquals("mười tám cộng", VietnameseSpeechNormalizer.normalize("18+"))
+        assertEquals("a cộng", VietnameseSpeechNormalizer.normalize("A+"))
+        assertEquals("xê cộng cộng", VietnameseSpeechNormalizer.normalize("C++"))
+        assertEquals("mười cộng trừ hai", VietnameseSpeechNormalizer.normalize("10 ± 2"))
+        assertEquals("ích nhỏ hơn hoặc bằng năm", VietnameseSpeechNormalizer.normalize("x ≤ 5"))
+        assertEquals("ích lớn hơn hoặc bằng không", VietnameseSpeechNormalizer.normalize("x ≥ 0"))
+        assertEquals("a không bằng bê", VietnameseSpeechNormalizer.normalize("a ≠ b"))
+        assertEquals("xấp xỉ một trăm", VietnameseSpeechNormalizer.normalize("≈ 100"))
+        assertEquals("căn chín", VietnameseSpeechNormalizer.normalize("√9"))
+        assertEquals("vô cực", VietnameseSpeechNormalizer.normalize("∞"))
+        assertEquals("đen ta", VietnameseSpeechNormalizer.normalize("∆"))
+        assertEquals("bản quyền hai nghìn không trăm hai mươi sáu", VietnameseSpeechNormalizer.normalize("© 2026"))
+        assertEquals("một trăm uôn", VietnameseSpeechNormalizer.normalize("100₩"))
+        assertEquals("năm mươi ru pi", VietnameseSpeechNormalizer.normalize("50₹"))
+        assertEquals("a mũi tên phải bê", VietnameseSpeechNormalizer.normalize("A → B"))
+    }
 }

@@ -9,7 +9,7 @@
   <string name="symbol_backslash">Dấu gạch chéo ngược</string>
   <string name="symbol_bullet">Dấu đầu dòng</string>
   <string name="symbol_caret">Dấu mũ</string>
-  <string name="symbol_cent">Ký hiệu đồng cent</string>
+  <string name="symbol_cent">Ký hiệu đồng xen</string>
   <string name="symbol_colon">Dấu hai chấm</string>
   <string name="symbol_comma">Dấu phẩy</string>
   <string name="symbol_copyright">Bản quyền</string>
@@ -21,7 +21,7 @@
   <string name="symbol_ellipsis">Dấu ba chấm</string>
   <string name="symbol_em_dash">Dấu gạch ngang dài</string>
   <string name="symbol_en_dash">Dấu gạch ngang ngắn</string>
-  <string name="symbol_euro">Ký hiệu Euro</string>
+  <string name="symbol_euro">Ký hiệu ơ rô</string>
   <string name="symbol_exclamation_mark">Dấu chấm than</string>
   <string name="symbol_grave_accent">Dấu huyền</string>
   <string name="symbol_hyphen_minus">Gạch ngang</string>
@@ -35,9 +35,9 @@
   <string name="symbol_period">Dấu chấm</string>
   <string name="symbol_pi">Số Pi</string>
   <string name="symbol_pound">Dấu thăng</string>
-  <string name="symbol_hash">Hàm băm</string>
+  <string name="symbol_hash">Dấu thăng</string>
   <string name="symbol_pound_sterling">Ký hiệu đồng bảng Anh</string>
-  <string name="symbol_currency_peso">Ký hiệu đồng Pêsô</string>
+  <string name="symbol_currency_peso">Ký hiệu đồng pê sô</string>
   <string name="symbol_currency_dong">Ký hiệu đồng</string>
   <string name="symbol_question_mark">Dấu chấm hỏi</string>
   <string name="symbol_quotation_mark">Dấu ngoặc kép</string>
@@ -55,18 +55,18 @@
   <string name="symbol_yen">Yên</string>
   <string name="symbol_not_sign">Ký hiệu phủ định</string>
   <string name="symbol_broken_bar">Thanh đứt quãng</string>
-  <string name="symbol_micro_sign">Ký hiệu micro (một phần triệu)</string>
+  <string name="symbol_micro_sign">Ký hiệu mi cờ rô (một phần triệu)</string>
   <string name="symbol_almost_equals">Xấp xỉ</string>
   <string name="symbol_not_equals">Không bằng</string>
   <string name="symbol_currency_sign">Ký hiệu tiền tệ</string>
   <string name="symbol_section_sign">Ký hiệu phần</string>
   <string name="symbol_upwards_arrow">Mũi tên lên trên</string>
   <string name="symbol_leftwards_arrow">Mũi tên sang trái</string>
-  <string name="symbol_rupee">Rupee</string>
+  <string name="symbol_rupee">Đồng ru pi</string>
   <string name="symbol_black_heart">Hình trái tim màu đen</string>
   <string name="symbol_tilde">Dấu sóng</string>
   <string name="symbol_equal">Dấu bằng</string>
-  <string name="symbol_won">Ký hiệu đồng won</string>
+  <string name="symbol_won">Ký hiệu đồng uôn</string>
   <string name="symbol_reference">Dấu tham khảo</string>
   <string name="symbol_white_star">Hình ngôi sao màu trắng</string>
   <string name="symbol_black_star">Hình ngôi sao màu đen</string>
@@ -88,9 +88,9 @@
   <string name="symbol_white_left_pointing_triangle">Hình tam giác trỏ sang trái màu trắng</string>
   <string name="symbol_white_right_pointing_triangle">Hình tam giác trỏ sang phải màu trắng</string>
   <string name="symbol_white_diamond">Kim cương màu trắng</string>
-  <string name="symbol_quarter_note">Dấu móc</string>
+  <string name="symbol_quarter_note">Nốt đen</string>
   <string name="symbol_eighth_note">Nốt móc đơn</string>
-  <string name="symbol_beamed_sixteenth_note">Nốt móc đôi được chiếu</string>
+  <string name="symbol_beamed_sixteenth_note">Nốt móc kép nối đuôi</string>
   <string name="symbol_female">Biểu tượng nữ</string>
   <string name="symbol_male">Biểu tượng nam</string>
   <string name="symbol_left_black_lenticular_bracket">Dấu ngoặc cong đậm trái</string>
@@ -117,7 +117,7 @@
   <string name="symbol_right_angle_bracket">Dấu ngoặc góc phải đôi</string>
   <string name="symbol_inverted_exclamation_mark">Dấu chấm than ngược</string>
   <string name="symbol_inverted_question_mark">Dấu hỏi ngược</string>
-  <string name="symbol_won_sign">Ký hiệu đồng won</string>
+  <string name="symbol_won_sign">Ký hiệu đồng uôn</string>
   <string name="symbol_full_width_comma">Dấu phẩy rộng</string>
   <string name="symbol_full_width_exclamation_mark">Dấu chấm than rộng</string>
   <string name="symbol_full_width_ideographic_full_stop">Dấu chấm hết câu tượng hình</string>
@@ -135,12 +135,12 @@
   <string name="symbol_full_width_right_parenthesis">Dấu ngoặc tròn phải rộng</string>
   <string name="symbol_full_width_asterisk">Dấu sao rộng</string>
   <string name="symbol_full_width_underscore">Dấu gạch dưới rộng</string>
-  <string name="symbol_right_single_quotation_mark">Dấu ngoặc đơn phải</string>
+  <string name="symbol_right_single_quotation_mark">Dấu nháy đơn phải</string>
   <string name="symbol_full_width_left_curly_bracket">Dấu ngoặc nhọn trái rộng</string>
   <string name="symbol_full_width_right_curly_bracket">Dấu ngoặc nhọn phải rộng</string>
   <string name="symbol_full_width_less_than_sign">Dấu nhỏ hơn rộng</string>
   <string name="symbol_full_width_greater_than_sign">Dấu lớn hơn rộng</string>
-  <string name="symbol_left_single_quotation_mark">Dấu ngoặc đơn trái</string>
+  <string name="symbol_left_single_quotation_mark">Dấu nháy đơn trái</string>
 
   <string name="symbol_fatha">Dấu fat-ha (a ngắn)</string>
   <string name="symbol_kasra">Dấu kas-ra (i ngắn)</string>
@@ -150,4 +150,11 @@
   <string name="symbol_dammatan">Dấu tanwin dam-ma</string>
   <string name="symbol_shadda">Dấu shadda (phụ âm đôi)</string>
   <string name="symbol_sukun">Dấu sukun (không có nguyên âm)</string>
+  <string name="symbol_plus">Dấu cộng</string>
+  <string name="symbol_delta">Đen ta</string>
+  <string name="symbol_less_than_or_equal">Nhỏ hơn hoặc bằng</string>
+  <string name="symbol_greater_than_or_equal">Lớn hơn hoặc bằng</string>
+  <string name="symbol_infinity">Vô cực</string>
+  <string name="symbol_left_guillemet">Dấu ngoặc kép nhọn trái</string>
+  <string name="symbol_right_guillemet">Dấu ngoặc kép nhọn phải</string>
 </resources>
