@@ -38,7 +38,7 @@ class FullScreenMonitorTest {
   }
 
   @Test
-  fun serviceStartClearsLegacyAndTemporaryMonitoringButKeepsAppsAndLiveDetection() {
+  fun serviceStartClearsLegacyAndTemporaryMonitoringWithoutAutoEnablingLiveApps() {
     val prefs = SharedPreferencesUtils.getSharedPreferences(context)
     val legacySource = "pref_full_screen_monitor_manual_from_gesture"
     prefs.edit()
@@ -50,13 +50,16 @@ class FullScreenMonitorTest {
     FullScreenMonitor.resetManualOnServiceStart(context)
     assertFalse(prefs.contains(legacySource))
     assertFalse(FullScreenMonitor.enabled(prefs, "com.example.other"))
+    assertFalse(FullScreenMonitor.enabled(prefs, "com.google.android.youtube"))
+    assertFalse(FullScreenMonitor.enabled(prefs, "com.zhiliaoapp.musically"))
+    assertFalse(FullScreenMonitor.enabled(prefs, "com.facebook.katana"))
     assertTrue(FullScreenMonitor.toggle(context))
     assertTrue(FullScreenMonitor.enabled(prefs, "com.example.other"))
 
     FullScreenMonitor.resetManualOnServiceStart(context)
     assertFalse(FullScreenMonitor.enabled(prefs, "com.example.other"))
     assertTrue(FullScreenMonitor.enabled(prefs, "com.example.chat"))
-    assertTrue(FullScreenMonitor.enabled(prefs, "com.google.android.youtube"))
+    assertFalse(FullScreenMonitor.enabled(prefs, "com.google.android.youtube"))
   }
 
   @Test
@@ -403,7 +406,7 @@ class FullScreenMonitorTest {
   fun prioritizesVipKeywordsAndAppliesBurstDigestInLiveRooms() {
     val prefs = SharedPreferencesUtils.getSharedPreferences(context)
     prefs.edit()
-      .putBoolean(FullScreenMonitor.KEY_MANUAL, false)
+      .putBoolean(FullScreenMonitor.KEY_MANUAL, true)
       .putStringSet(FullScreenMonitor.KEY_APPS, emptySet())
       .commit()
     MonitorConfig.saveVipKeywords(prefs, listOf("chốt đơn"))
@@ -517,7 +520,7 @@ class FullScreenMonitorTest {
   }
 
   @Test
-  fun autoDetectsTikTokLiveCommentsAndCleansAuthorWithoutManualToggle() {
+  fun detectsTikTokLiveCommentsOnlyWhenMonitoringIsEnabled() {
     val prefs = SharedPreferencesUtils.getSharedPreferences(context)
     prefs.edit()
       .putBoolean(FullScreenMonitor.KEY_MANUAL, false)
@@ -534,6 +537,10 @@ class FullScreenMonitorTest {
 
     try {
       sendForPackage(monitor, pipeline, "com.zhiliaoapp.musically", waitMs = 750)
+      assertTrue(spoken.isEmpty())
+
+      FullScreenMonitor.setManualEnabled(context, true)
+      sendForPackage(monitor, pipeline, "com.zhiliaoapp.musically")
       assertEquals(listOf("Minh Anh đã bình luận: Chào mọi người nhé"), spoken)
 
       rows.add(listOf("✨𝐌𝐢𝐧𝐡_𝐁𝐨𝐲✨", "Áo này giá sao shop?"))
@@ -557,7 +564,7 @@ class FullScreenMonitorTest {
   fun interruptsLiveSpeechWhenLeavingLiveRoomAndResetsOnRoomSwipe() {
     val prefs = SharedPreferencesUtils.getSharedPreferences(context)
     prefs.edit()
-      .putBoolean(FullScreenMonitor.KEY_MANUAL, false)
+      .putBoolean(FullScreenMonitor.KEY_MANUAL, true)
       .putStringSet(FullScreenMonitor.KEY_APPS, emptySet())
       .commit()
 
@@ -641,7 +648,7 @@ class FullScreenMonitorTest {
     val mainProfile = VoiceProfiles.create(prefs, "Giọng chính", "", "100", "1", "1", false)
     val eventProfile = VoiceProfiles.create(prefs, "Giọng sự kiện", "", "100", "1", "1", false)
     prefs.edit()
-      .putBoolean(FullScreenMonitor.KEY_MANUAL, false)
+      .putBoolean(FullScreenMonitor.KEY_MANUAL, true)
       .putString(FullScreenMonitor.KEY_VOICE_PROFILE, mainProfile)
       .putString(FullScreenMonitor.KEY_EVENT_VOICE_PROFILE, eventProfile)
       .commit()

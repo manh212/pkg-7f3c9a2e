@@ -6,7 +6,7 @@
   <string name="shortcut_value_full_screen_monitor_mode" translatable="false">full_screen_monitor_cycle_mode</string>
   <string name="shortcut_value_full_screen_monitor_region" translatable="false">full_screen_monitor_cycle_region</string>
   <string name="full_screen_monitor_summary" tools:ignore="MissingTranslation">Tự động đọc các nội dung mới khi ứng dụng thay đổi, ưu tiên bình luận, phụ đề và tin nhắn. Chọn ứng dụng luôn giám sát hoặc bật tắt bằng cử chỉ.</string>
-  <string name="full_screen_monitor_note" tools:ignore="MissingTranslation">Chỉ đọc thay đổi mà ứng dụng cung cấp cho dịch vụ trợ năng. Bình luận trong phòng phát trực tiếp trên TikTok, Facebook và YouTube sẽ tự động được nhận diện và đọc mà không cần bật bên dưới; nhấn vào một ứng dụng bên dưới để bật giám sát luôn hoặc tùy chỉnh chế độ riêng.</string>
+  <string name="full_screen_monitor_note" tools:ignore="MissingTranslation">Chỉ đọc thay đổi mà ứng dụng cung cấp cho dịch vụ trợ năng. Khi đã bật giám sát ở chế độ tự động, phòng phát trực tiếp trên TikTok, Facebook và YouTube sẽ được nhận diện để đọc bình luận và người tham gia; nhấn vào một ứng dụng bên dưới để bật giám sát luôn hoặc tùy chỉnh chế độ riêng.</string>
   <string name="full_screen_monitor_toggle_command" tools:ignore="MissingTranslation">Bật hoặc tắt giám sát toàn màn hình tạm thời</string>
   <string name="full_screen_monitor_default_mode_title" tools:ignore="MissingTranslation">Chế độ giám sát mặc định</string>
   <string name="full_screen_monitor_default_region_title" tools:ignore="MissingTranslation">Vùng giám sát mặc định</string>

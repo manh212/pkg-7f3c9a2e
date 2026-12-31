@@ -59,7 +59,6 @@ class FullScreenMonitor(
 
     private const val SUBTITLE_DELAY_MS = 60L
     private const val BATCH_DELAY_MS = 180L
-    private const val LIVE_IDLE_DELAY_MS = 700L
     private const val STREAMING_TAIL_DELAY_MS = 600L
     private const val TOUCH_DEFER_DELAY_MS = 250L
     private const val TOUCH_YIELD_MAX_MS = 1500L
@@ -119,13 +118,10 @@ class FullScreenMonitor(
     @JvmStatic
     fun isLivePackage(packageName: String): Boolean = packageName in LIVE_PACKAGES
 
-    private fun manuallyOrSelectedEnabled(prefs: SharedPreferences, packageName: String): Boolean =
-      prefs.getBoolean(KEY_MANUAL, false) ||
-        prefs.getStringSet(KEY_APPS, emptySet()).orEmpty().contains(packageName)
-
     @JvmStatic
     fun enabled(prefs: SharedPreferences, packageName: String): Boolean =
-      manuallyOrSelectedEnabled(prefs, packageName) || isLivePackage(packageName)
+      prefs.getBoolean(KEY_MANUAL, false) ||
+        prefs.getStringSet(KEY_APPS, emptySet()).orEmpty().contains(packageName)
 
     @JvmStatic
     fun shouldDeferRegularNotifications(context: Context): Boolean {
@@ -285,14 +281,6 @@ class FullScreenMonitor(
     ) {
       return SUBTITLE_DELAY_MS
     }
-    if (
-      isLivePackage(packageName) &&
-        !liveWindowActive &&
-        !manuallyOrSelectedEnabled(prefs, packageName) &&
-        eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
-    ) {
-      return LIVE_IDLE_DELAY_MS
-    }
     return BATCH_DELAY_MS
   }
 
@@ -408,7 +396,6 @@ class FullScreenMonitor(
               SystemClock.uptimeMillis() + LIVE_CONTEXT_BUDGET_MS,
             )
             if (!isInLiveRoom(packageName, fastContext)) {
-              if (!manuallyOrSelectedEnabled(prefs, packageName)) return
               flushNonLive(
                 root = root,
                 currentWindow = currentWindow,
@@ -442,9 +429,6 @@ class FullScreenMonitor(
           }
           if (liveWindowActive) {
             exitLiveRoom(pipeline)
-          }
-          if (!manuallyOrSelectedEnabled(prefs, packageName)) {
-            return
           }
         }
 
@@ -1333,7 +1317,7 @@ class FullScreenMonitor(
       if (
         packageName == context.packageName ||
           isOverlayOrKeyboardPackage(packageName) ||
-          !manuallyOrSelectedEnabled(prefs, packageName) ||
+          !enabled(prefs, packageName) ||
           handledByNotificationReader(packageName)
       ) {
         continue
