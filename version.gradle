@@ -1,10 +1,7 @@
 ext { talkbackVersionName = "TfPu_release_16_2" }
 
-// Meridian's version. A stable release is built with -Pmeridian.release=true and tagged
-// v<version>; other builds are <version>-dev. Raise it after each stable release.
 ext {
-    meridianVersion = "1.1"
-    meridianVersionName = meridianVersion + (providers.gradleProperty("meridian.release").getOrElse("false") == "true" ? "" : "-dev")
+    meridianVersion = "26.1"
 }
 
 // Git details for the in-app updater. Builds outside a git checkout fall back to build 1 and no hash.
@@ -32,6 +29,19 @@ def taskBranchBuild = buildRef == "refs/heads/feat/vietnamese-task-assistant" ||
     (buildRef.isEmpty() && branchName == "feat/vietnamese-task-assistant")
 def betaBranchBuild = buildRef == "refs/heads/beta" ||
     (buildRef.isEmpty() && branchName == "beta")
+def mainBranchBuild = buildRef == "refs/heads/main" ||
+    (buildRef.isEmpty() && branchName == "main")
+def stableBuild = mainBranchBuild || providers.gradleProperty("meridian.release").getOrElse("false") == "true"
+def betaSequence = ""
+if (betaBranchBuild) {
+    betaSequence = providers.exec {
+        workingDir(rootDir)
+        commandLine("python3", new File(rootDir, "scripts/beta_version.py").absolutePath, meridianVersion)
+    }.standardOutput.asText.get().trim()
+    if (!(betaSequence ==~ /0|[1-9][0-9]*/)) {
+        throw new GradleException("Invalid beta version sequence")
+    }
+}
 def effectiveCommitCount = commitCount.isInteger() ? Math.max(commitCount.toInteger(), 1) : 1
 if (betaBranchBuild) {
     def mainCount = gitOutput(['rev-list', '--count', "${buildNumberBase}..refs/remotes/origin/main"])
@@ -46,6 +56,7 @@ if (betaBranchBuild) {
     effectiveCommitCount = Math.max(effectiveCommitCount, mainCount.toInteger() + 1)
 }
 ext {
+    meridianVersionName = meridianVersion + (betaBranchBuild ? "-dev.${betaSequence}" : (stableBuild ? "" : "-dev"))
     gitCommitCount = effectiveCommitCount
     gitCommitHash = commitHash ==~ /[0-9a-f]{40}/ ? commitHash : ''
 }

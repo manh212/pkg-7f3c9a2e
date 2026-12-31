@@ -1,0 +1,69 @@
+name: Standalone verification
+description: Run one standalone host or protocol test target.
+inputs:
+  target:
+    description: Standalone test target
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Validate test target
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+      run: |
+        case "$TARGET" in
+          audio|luamemory|report-worker|protocols) ;;
+          *) exit 1 ;;
+        esac
+    - name: Run spatial tests
+      if: inputs.target == 'audio'
+      shell: bash
+      run: bash meridian-spatial/test-host-cpp.sh "$RUNNER_TEMP"
+    - name: Run audio analysis with the bundled libraries
+      if: inputs.target == 'audio' && (success() || failure())
+      working-directory: meridian-spatial/src/main/cpp/audio_analysis
+      shell: bash
+      run: |
+        set -eu
+        ebur=third_party/libebur128/ebur128
+        fft=third_party/pffft
+        gcc -std=gnu99 -O2 -I"$ebur" -I"$ebur/queue" -c "$ebur/ebur128.c"
+        gcc -O3 -DPFFFT_STATIC_DEFINE -I"$fft/include/pffft" -I"$fft/src" -c "$fft/src"/{pffft,pffft_common}.c
+        g++ -std=c++17 -O2 -DPFFFT_STATIC_DEFINE -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/linux" \
+          -I"$ebur" -I"$fft/include/pffft" tests/analyzer_test.cpp ebur128.o pffft.o pffft_common.o \
+          -lm -o "$RUNNER_TEMP/analyzer-test"
+        "$RUNNER_TEMP/analyzer-test"
+    - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00
+      if: inputs.target == 'luamemory' || inputs.target == 'protocols'
+      with:
+        distribution: temurin
+        java-version: '17'
+    - name: Run Lua memory budget C host tests
+      if: inputs.target == 'luamemory'
+      shell: bash
+      run: sh luamemory/test-host-c.sh "$RUNNER_TEMP"
+    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      if: inputs.target == 'report-worker'
+      with:
+        node-version: '22'
+    - name: Run report worker unit tests
+      if: inputs.target == 'report-worker'
+      working-directory: tools/report-worker
+      shell: bash
+      run: npm test
+    - uses: gradle/actions/setup-gradle@017a9effdb900e5b5b2fddfb590a105619dca3c3
+      if: inputs.target == 'protocols'
+      with:
+        gradle-version: '8.11.1'
+        cache-read-only: true
+    - name: Run every issuer unit test without signing or packaging
+      if: inputs.target == 'protocols'
+      shell: bash
+      run: gradle -p tools/sandfly-license-issuer :app:testDebugUnitTest --no-daemon --console=plain
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      if: always() && inputs.target == 'protocols'
+      with:
+        name: protocol-test-reports
+        path: tools/sandfly-license-issuer/app/build/test-results/testDebugUnitTest/*.xml
+        if-no-files-found: error

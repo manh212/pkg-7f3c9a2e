@@ -19,6 +19,15 @@ class PublicationBranchTests(unittest.TestCase):
                     vps_ci.token()
                 connect.assert_not_called()
 
+    def test_scheduled_main_never_requests_oidc_or_readiness(self):
+        env = {"GITHUB_REF": "refs/heads/main", "GITHUB_EVENT_NAME": "schedule"}
+        with patch.dict(os.environ, env, clear=True), patch.object(vps_ci.OPENER, "open") as connect:
+            self.assertFalse(vps_ci.ready())
+            self.assertEqual("", vps_ci.baseline())
+            with self.assertRaisesRegex(ValueError, "Scheduled validation"):
+                vps_ci.token()
+            connect.assert_not_called()
+
     def test_publication_baseline_is_isolated_per_channel(self):
         state = {"host": {"source_commit": "a" * 40, "version": 10},
                  "host_beta": {"source_commit": "b" * 40, "version": 9}}

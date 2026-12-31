@@ -34,7 +34,7 @@ def digest(path):
         return hashlib.file_digest(f,"sha256").hexdigest()
 
 def ready():
-    if os.environ.get("GITHUB_REF") not in BRANCHES:
+    if os.environ.get("GITHUB_REF") not in BRANCHES or os.environ.get("GITHUB_EVENT_NAME") == "schedule":
         return False
     try:
         with OPENER.open(BASE+"/ready",timeout=15) as response:
@@ -65,6 +65,8 @@ def baseline():
     return ""
 
 def token():
+    if os.environ.get("GITHUB_EVENT_NAME") == "schedule":
+        raise ValueError("Scheduled validation does not access VPS publication")
     if os.environ.get("GITHUB_REF") not in BRANCHES:
         raise ValueError("VPS publication requires main or beta")
     endpoint=os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"]

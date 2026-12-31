@@ -13,7 +13,10 @@ class VpsValidationGateTests(unittest.TestCase):
     run_id = 42
     attempt = 2
     sha = "a" * 40
-    required = {"plan", "tests (1)", "tests (2)", "lint"}
+    standalone = {"standalone (audio)", "standalone (luamemory)",
+                  "standalone (report-worker)", "standalone (protocols)"}
+    cleanup = {"purge-exposed-r8-mappings", "purge-public-installers"}
+    required = {"plan", "tests (1)", "tests (2)", "lint"} | standalone | cleanup
 
     def job(self, name, **overrides):
         return {
@@ -56,23 +59,26 @@ class VpsValidationGateTests(unittest.TestCase):
         )
 
     def test_required_jobs_follow_plan_and_channel(self):
-        self.assertEqual(self.required, gate.required_jobs("main", "true", [1, 2]))
-        self.assertEqual({"plan", "tests (1)", "lint"}, gate.required_jobs("main", "true", [1]))
-        self.assertEqual({"plan", "tests (1)"}, gate.required_jobs("beta", "true", [1]))
-        self.assertEqual({"plan"}, gate.required_jobs("beta", "false", [1]))
+        self.assertEqual(self.required, gate.required_jobs("main", "true", [1, 2], "push", "true"))
+        self.assertEqual({"plan", "tests (1)", "lint"} | self.standalone | self.cleanup,
+                         gate.required_jobs("main", "true", [1], "push", "true"))
+        self.assertEqual({"plan", "tests (1)", "lint"} | self.standalone,
+                         gate.required_jobs("main", "true", [1], "workflow_dispatch", ""))
+        self.assertEqual({"plan", "tests (1)"}, gate.required_jobs("beta", "true", [1], "push", "true"))
+        self.assertEqual({"plan"}, gate.required_jobs("beta", "false", [1], "push", ""))
         for args in (("main", "false", [1]), ("beta", "", [1]), ("beta", "true", [])):
             with self.subTest(args=args), self.assertRaises(gate.ValidationBlocked):
-                gate.required_jobs(*args)
+                gate.required_jobs(*args, "push", "")
 
     def test_accepts_all_exact_successful_jobs(self):
         self.assertEqual(set(), self.pending(*(self.job(name) for name in self.required)))
 
     def test_missing_and_running_jobs_do_not_allow_publication(self):
         pending = self.pending(self.job("plan"), self.job("tests (1)", status="in_progress", conclusion=None))
-        self.assertEqual({"tests (1)", "tests (2)", "lint"}, pending)
+        self.assertEqual(self.required - {"plan"}, pending)
 
     def test_required_test_and_lint_fail_closed(self):
-        for name in ("tests (1)", "lint"):
+        for name in ("tests (1)", "lint", *self.standalone, *self.cleanup):
             for conclusion in ("failure", "cancelled", "skipped", "neutral", "timed_out"):
                 with self.subTest(name=name, conclusion=conclusion), self.assertRaises(gate.ValidationBlocked):
                     self.pending(self.job(name, conclusion=conclusion))
@@ -100,7 +106,7 @@ class VpsValidationGateTests(unittest.TestCase):
             )
 
     def test_beta_no_android_tests_only_when_plan_explicitly_skips(self):
-        checks = gate.required_jobs("beta", "false", [1])
+        checks = gate.required_jobs("beta", "false", [1], "push", "")
         plan = self.job("plan", head_branch="beta")
         skipped = self.job("tests", head_branch="beta", conclusion="skipped")
         self.assertEqual(set(), gate.pending_jobs(

@@ -125,6 +125,10 @@ SCRIPT_TEST_TRIGGERS = PLANNER_FILES | {
     "scripts/export_plugin_host_stubs.py",
     "scripts/pre-push-check.sh",
     "scripts/wait_vps_validation.py",
+    "scripts/beta_version.py",
+    "version.gradle",
+    ".github/actions/standalone-check/action.yml",
+    ".github/workflows/standalone-tests.yml",
 }
 # Scripts outside Gradle modules that only touch a specific subsystem (or APK packaging checks)
 # rather than global build/test infrastructure.
@@ -348,7 +352,7 @@ def specific_symbols(info):
     return {stem} | (info["symbols"] - GENERIC_INNER_SYMBOLS)
 
 
-def plan_tests(changed, files, previous=None, force_all=None, narrow_mode=False):
+def plan_tests(changed, files, previous=None, force_all=None, narrow_mode=False, full_main=False):
     previous = previous or {}
     modules = module_directories(files) | module_directories(previous)
     names = module_names(files)
@@ -371,6 +375,9 @@ def plan_tests(changed, files, previous=None, force_all=None, narrow_mode=False)
     if force_all:
         whole_modules |= all_modules
         reasons.append(force_all)
+    if full_main and relevant:
+        whole_modules |= all_modules
+        reasons.append("Main validation covers all test modules")
     for path in relevant:
         module = module_for(path, modules)
         info = sources.get(path) or source_info(path, previous.get(path, ""))
@@ -502,7 +509,7 @@ def plan_tests(changed, files, previous=None, force_all=None, narrow_mode=False)
     return {
         "application": bool(force_all or any(not test_only_change(path) for path in relevant)),
         "validation": bool(commands),
-        "planner_tests": bool(set(changed) & SCRIPT_TEST_TRIGGERS) or any(path.startswith("scripts/tests/") for path in changed),
+        "planner_tests": (full_main and bool(relevant or force_all)) or bool(set(changed) & SCRIPT_TEST_TRIGGERS) or any(path.startswith("scripts/tests/") for path in changed),
         "changed": sorted(changed),
         "reasons": reasons or ["Documentation or standalone tool only; no application tests, build or release"],
         "commands": commands,
@@ -563,7 +570,16 @@ def create_plan(root, event, event_name, ref, published_name=None, narrow_mode=F
             force_all = "Manual validation without a narrower change set; all test modules"
     else:
         changed = [path for path in git(root, "ls-files", "-z").split("\0") if path]
-    plan = plan_tests(changed, repository_files(root), previous, force_all, narrow_mode=narrow_mode)
+    plan = plan_tests(
+        changed, repository_files(root), previous, force_all,
+        narrow_mode=narrow_mode, full_main=ref == "refs/heads/main",
+    )
+    if ref == "refs/heads/main" and (plan["application"] or plan["validation"]):
+        if (not plan["validation"] or plan["test_classes"] != plan["available_test_classes"]
+                or any(command["scope"] != "module" for command in plan["commands"])):
+            raise ValueError("Main validation requires every discovered test module")
+    if event_name == "schedule":
+        plan["application"] = False
     plan["base"] = base
     plan["head"] = git(root, "rev-parse", "HEAD").strip()
     return plan

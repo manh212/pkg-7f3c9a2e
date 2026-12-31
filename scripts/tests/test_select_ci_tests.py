@@ -337,6 +337,9 @@ class BaselineTests(unittest.TestCase):
         self.assertTrue(plan["application"])
         self.assertTrue(plan["validation"])
         self.assertIn(path, plan["changed"])
+        self.assertEqual(plan["available_test_classes"], plan["test_classes"])
+        self.assertTrue(all(command["scope"] == "module" for command in plan["commands"]))
+        self.assertTrue(plan["planner_tests"])
 
     def test_beta_test_fix_keeps_unpublished_application_in_scope(self):
         source = PREFIX + "directtouch/DirectTouchPolicy.kt"
@@ -364,7 +367,8 @@ class BaselineTests(unittest.TestCase):
         plan = selector.create_plan(self.root, {}, "push", "refs/heads/main", self.published_name)
         self.assertFalse(plan["application"])
         self.assertTrue(plan["validation"])
-        self.assertEqual(1, plan["test_classes"])
+        self.assertEqual(plan["available_test_classes"], plan["test_classes"])
+        self.assertTrue(plan["planner_tests"])
 
     def test_missing_release_metadata_broadens_coverage(self):
         plan = selector.create_plan(self.root, {}, "push", "refs/heads/main")
@@ -380,6 +384,11 @@ class BaselineTests(unittest.TestCase):
         base, reason = selector.comparison_base(self.root, {}, "schedule", "refs/heads/main", self.published_name)
         self.assertIsNone(base)
         self.assertIn("Scheduled", reason)
+        plan = selector.create_plan(self.root, {}, "schedule", "refs/heads/main", self.published_name)
+        self.assertTrue(plan["validation"])
+        self.assertTrue(plan["planner_tests"])
+        self.assertEqual(plan["available_test_classes"], plan["test_classes"])
+        self.assertFalse(plan["application"])
 
     def test_stable_tag_covers_all_modules(self):
         base, reason = selector.comparison_base(self.root, {}, "push", "refs/tags/v1.2", self.published_name)

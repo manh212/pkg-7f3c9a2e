@@ -17,17 +17,19 @@ exceptions.
    modules. In exchange, upstream syncs may need manual conflict resolution.
 4. **Definition of done.** Write and review the code, push it, and monitor GitHub
    Actions for that commit. GitHub Actions runs the repository checks, builds,
-   relevant unit tests, lint, signing and packaging. Do not run builds, tests,
+   selected tests on beta, all automated tests and mandatory lint on main,
+   signing and packaging. Do not run builds, tests,
    lint or packaging on the coding machine. If CI fails, read the failure output,
    fix the cause and push again until it succeeds. Issues already recorded in
    `lint-baseline.xml` are allowed. For `main`, completion also requires the
    APK to be published successfully to the VPS for application changes. Changes
    limited to documentation follow the exception under Test scope. Then report
    the result to the owner.
-5. **Branches.** All work, including large reorganizations, is committed and
-   pushed directly to `main`. Preserve `beta` for validation and reviewed upstream changes; do not publish installers from it. Do not create feature branches or pull requests.
-   If CI fails, read the failure output and fix forward on `main` until the
-   build and dev publication succeed.
+5. **Branches.** Use `beta` for approved development and testing; publish only
+   to its developer-only channel. Advance `main` for official releases only
+   when the owner explicitly requests it. Main synchronizes back to beta.
+   Do not create feature branches or pull requests unless requested. Fix CI
+   failures on the approved branch.
 6. **Interface work.** Any change that adds or alters user interface must also
    follow [docs/ux-guidelines.md](docs/ux-guidelines.md).
 
@@ -56,15 +58,13 @@ changes concise. Ask only about behavior that remains unclear.
 
 ## Test scope
 
-- Run only tests related to the requested feature or change. Include regression
-  coverage for shared behavior affected by the change; leave unrelated tests out.
-- Choose the specific test classes, methods or module tasks from the affected
-  code and agreed acceptance criteria. Do not run the entire test suite by
-  default or use an unfiltered unit-test task merely for convenience.
-- Broaden coverage only when a newly identified dependency, failure or shared
-  change makes additional tests relevant. Explain the reason and report which
-  tests ran and what they do not cover. A focused green run is not a full-suite
-  result.
+- On beta, run only tests related to the approved change, including regression
+  coverage for affected shared behavior. Broaden only for relevant dependencies,
+  failures or shared changes. A focused green run is not a full-suite result.
+- Main application validation requires all discovered Android unit-test modules,
+  repository Python tests and standalone test targets. Main publication also
+  requires lint and every applicable build, compatibility and security check.
+  A failed, cancelled, missing or unexpectedly skipped required job blocks release.
 - Keep automated execution in GitHub Actions. Do not run tests, builds, lint or
   packaging on the coding machine. App builds, signing and publication still
   follow the existing delivery rules for application changes.
@@ -82,12 +82,10 @@ changes concise. Ask only about behavior that remains unclear.
 
 ## Working agreements
 
-- After the required feature approval, work directly on `main` for every fix
-  and feature. Review the code and diff before pushing, then monitor CI and dev
-  publication for application changes.
-  When a `main` build fails, read its `gradle-log-tail` artifact before
-  diagnosing, and fix forward; the dev channel stays paused until `main` is
-  green again.
+- After the required feature approval, review the code and diff, push to the
+  approved branch and monitor CI and its channel publication. Never promote
+  beta to main without the owner's explicit approval. Read failure evidence and
+  fix forward on the approved branch.
 - GitHub Actions runs `scripts/pre-push-check.sh` and
   `scripts/check_settings_key_contract.py` for pushes to `main` and pull
   requests when application work is selected. These checks are not required on
@@ -129,10 +127,17 @@ changes concise. Ask only about behavior that remains unclear.
 ## Builds and releases
 
 - Pushing application changes to `main` builds the app in GitHub Actions and
-  publishes the verified APK to the VPS using OIDC. Other branches and version tags validate without publishing installers.
+  publishes the verified APK to the VPS using OIDC after all required checks.
+  Beta publishes only to the developer channel; other branches and version tags
+  validate without publishing installers. Scheduled validation never publishes
+  or accesses VPS publication APIs.
 - A successful application task delivers the VPS build. Create a stable release
   only when the owner explicitly requests it.
-- The dev build number is a cumulative counter and can jump between releases;
-  a jump is normal, not a missing build.
+- The stable version name starts at `26.1` and changes only when the owner
+  changes `meridianVersion` in `version.gradle`. Beta uses
+  `<version>-dev.<sequence>` derived from first-parent Git history, beginning at
+  zero on a new version and its promotion to main. Rebuilding a commit with the
+  same main baseline gives the same sequence; unbuilt commits can cause gaps.
+  The internal Android version code remains cumulative and is never reset.
 - Builds are signed with this fork's own signing key (stored as Actions secrets),
   so published builds update in place on a device.

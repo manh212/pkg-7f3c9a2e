@@ -14,7 +14,7 @@ on:
     - cron: '0 19 * * *'
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}${{ github.event_name == 'schedule' && '-nightly' || '' }}
   cancel-in-progress: true
 
 env:
@@ -61,7 +61,7 @@ jobs:
       - name: Read published dev baseline
         id: baseline
         run: |
-          if [[ "$GITHUB_REF" == refs/heads/main || "$GITHUB_REF" == refs/heads/beta ]]; then
+          if [[ "$GITHUB_EVENT_NAME" != schedule && ( "$GITHUB_REF" == refs/heads/main || "$GITHUB_REF" == refs/heads/beta ) ]]; then
             python3 scripts/vps_ci.py baseline > "$RUNNER_TEMP/published-dev-name.txt"
             if grep -Eq '^Development build [1-9][0-9]* \([a-f0-9]{40}\)$' "$RUNNER_TEMP/published-dev-name.txt"; then
               echo 'verified=true' >> "$GITHUB_OUTPUT"
@@ -240,9 +240,28 @@ jobs:
           path: gradle-log-tail-tests.txt
           if-no-files-found: ignore
 
+  standalone:
+    needs: plan
+    if: github.ref == 'refs/heads/main' && needs.plan.outputs.validation == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [audio, luamemory, report-worker, protocols]
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/standalone-check
+        with:
+          target: ${{ matrix.target }}
+
   build:
     needs: plan
-    if: needs.plan.outputs.application == 'true'
+    if: needs.plan.outputs.application == 'true' && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -310,12 +329,15 @@ jobs:
             echo "No signing key secret, so the build uses a new debug key."
           fi
 
-      # A tag v<version> builds the stable release of that version.
       - name: Check the release version
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
         run: |
           version=$(sed -n 's/^ *meridianVersion = "\(.*\)"/\1/p' version.gradle)
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+          if [[ ! "$version" =~ ^[0-9]+(\.[0-9]+)+$ ]]; then
+            echo "Invalid Meridian release version." >&2
+            exit 1
+          fi
+          if [[ "$GITHUB_REF" == refs/tags/v* && "v$version" != "$GITHUB_REF_NAME" ]]; then
             echo "The tag is $GITHUB_REF_NAME, but version.gradle says $version." >&2
             exit 1
           fi
@@ -745,6 +767,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           MERIDIAN_CI_VALIDATION: ${{ needs.plan.outputs.validation }}
           MERIDIAN_CI_SHARDS: ${{ needs.plan.outputs.shards }}
+          MERIDIAN_CI_BASELINE_VERIFIED: ${{ needs.plan.outputs.vps_baseline_verified }}
         run: python3 scripts/wait_vps_validation.py
 
       - name: Verify signing identity and upload to VPS
@@ -760,6 +783,13 @@ jobs:
           aapt=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -n 1)
           version=$("$aapt" dump badging "$apk" | sed -n "s/.*versionCode='\\([0-9]*\\)'.*/\\1/p")
           [[ "$version" =~ ^[0-9]+$ ]]
+          version_name=$("$aapt" dump badging "$apk" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
+          expected_name=$(sed -n 's/^ *meridianVersion = "\(.*\)"/\1/p' version.gradle)
+          if [[ "$version_name" != "$expected_name" ]]; then
+            echo "APK versionName does not match the stable release version." >&2
+            exit 1
+          fi
+          echo "Meridian APK version: $version_name"
           # The Store may have changed during APK CI. Recheck only changed packages,
           # rather than rebuilding the APK or accepting a stale catalog.
           input="$RUNNER_TEMP/vps-publish-catalog"
@@ -787,12 +817,20 @@ jobs:
           aapt=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -n 1)
           version=$("$aapt" dump badging "$apk" | sed -n "s/.*versionCode='\\([0-9]*\\)'.*/\\1/p")
           [[ "$version" =~ ^[0-9]+$ ]]
+          base_version=$(sed -n 's/^ *meridianVersion = "\(.*\)"/\1/p' version.gradle)
+          beta_sequence=$(python3 scripts/beta_version.py "$base_version")
+          version_name=$("$aapt" dump badging "$apk" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
+          if [[ "$version_name" != "$base_version-dev.$beta_sequence" ]]; then
+            echo "APK versionName does not match beta numbering." >&2
+            exit 1
+          fi
+          echo "Meridian APK version: $version_name"
           host_api=$(python3 -c 'import re; from pathlib import Path; print(re.search(r"HOST_API_VERSION = (\d+)", Path("talkback/src/main/java/com/google/android/accessibility/talkback/appstore/PluginManager.kt").read_text()).group(1))')
           python3 scripts/vps_ci.py host-beta "$apk" "$version" "$host_api"
 
   lint:
     needs: plan
-    if: needs.plan.outputs.application == 'true' && github.ref != 'refs/heads/beta'
+    if: github.ref != 'refs/heads/beta' && (needs.plan.outputs.application == 'true' || github.event_name == 'schedule')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -808,16 +846,15 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
         with:
-          cache-read-only: true
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
       - name: Run lint
         id: lint
-        continue-on-error: true
         run: |
           set -o pipefail
           log="$RUNNER_TEMP/lint.log"
           for attempt in 1 2 3; do
-            if ./gradlew :lintPhoneDebug --console=plain 2>&1 | tee "$log"; then
+            if ./gradlew :lintPhoneDebug --build-cache --parallel --console=plain 2>&1 | tee "$log"; then
               exit 0
             fi
             if [[ "$attempt" == 3 ]] || ! grep -q 'Received status code 429 from server' "$log"; then
@@ -837,7 +874,7 @@ jobs:
               echo 'Android lint passed.' >> "$GITHUB_STEP_SUMMARY"
               ;;
             failure)
-              echo '::warning::Android lint failed. See the lint job log and artifacts.'
+              echo '::error::Android lint failed. See the lint job log and artifacts.'
               echo 'Android lint failed. See the lint job log and artifacts.' >> "$GITHUB_STEP_SUMMARY"
               ;;
             *)

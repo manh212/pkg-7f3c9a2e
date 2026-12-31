@@ -26,19 +26,18 @@ CI results and owner observations separate.
   the agreed behavior and wait for explicit approval before implementation.
   Read-only investigation may support these questions. Do not treat silence or
   the initial feature request as approval of an unconfirmed design.
-- Run only tests relevant to the approved feature or change, including affected
-  shared behavior. Do not run the full suite automatically. Select and report
-  the specific CI tests and their scope. GitHub Actions selects the tests
-  automatically using `scripts/select_ci_tests.py`. Review the run's
-  test-selection summary and artifact. Uncertain changes automatically broaden
-  to the affected modules; shared build or CI changes may require every test
-  module.
+- On `beta`, keep the existing related-test selection, including affected
+  shared behavior. On `main`, run all discovered Android unit test modules,
+  repository Python tests and standalone test targets for application validation.
+  GitHub Actions selects and reports coverage using `scripts/select_ci_tests.py`.
+  Review the run's test-selection summary and artifact.
 - Write clear code without adding code comments. Keep code identifiers,
   documentation and commit messages in English. Write new or changed interface
   text in Vietnamese; unrelated existing text does not need to be converted.
 - **Branches (`main` and `beta`):**
-  - `main` is the stable release branch for all users (full R8, tests, lint, Store compatibility check, and direct publication to the VPS `host` channel).
+  - `main` is the stable release branch for all users (full R8, all automated tests, mandatory lint, Store compatibility check, and direct publication to the VPS `host` channel).
   - `beta` is the fast developer testing channel (`-Pmeridian.fastBeta=true` with R8 disabled and the same signing key for in-place install, `versionCode` locked to `origin/main` commit count in `version.gradle`, and direct publication to the developer-only `/api/v1/distribution/file/update-beta.json` & `meridian-beta.apk` channel).
+  - The stable version name is set in `version.gradle` (starting at `26.1`); beta uses `<version>-dev.<sequence>`, resetting the sequence on a new base version and its promotion to main. The internal Android version code is not reset.
   - Every push to `main` is automatically synced to `beta` by `.github/workflows/sync-beta.yml`. Do not use `kich-hoat` or create pull requests/feature branches unless requested.
 - **Strict publish gate:** Never publish an APK to VPS if required validation fails. Both channels keep signed APKs on the build runner and publish only after their required jobs pass; no APK is uploaded as a public Actions artifact.
 - **TalkBackService dialogs:** Any `AlertDialog` opened from `TalkBackService` (non-Activity context) must use `MaterialComponentUtils.alertDialogBuilder(ContextThemeWrapper(context, R.style.TalkbackBaseTheme))` and safe error handling so it never crashes the screen reader.

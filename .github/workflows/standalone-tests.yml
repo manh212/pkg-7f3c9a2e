@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/standalone-tests.yml'
+      - '.github/actions/standalone-check/action.yml'
       - 'meridian-spatial/test-host-cpp.sh'
       - 'meridian-spatial/src/main/cpp/**'
       - 'luamemory/src/main/cpp/**'
@@ -16,6 +17,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/standalone-tests.yml'
+      - '.github/actions/standalone-check/action.yml'
       - 'meridian-spatial/test-host-cpp.sh'
       - 'meridian-spatial/src/main/cpp/**'
       - 'luamemory/src/main/cpp/**'
@@ -35,21 +37,9 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Run spatial tests
-        run: bash meridian-spatial/test-host-cpp.sh "$RUNNER_TEMP"
-      - name: Run audio analysis with the bundled libraries
-        if: success() || failure()
-        working-directory: meridian-spatial/src/main/cpp/audio_analysis
-        run: |
-          set -eu
-          ebur=third_party/libebur128/ebur128
-          fft=third_party/pffft
-          gcc -std=gnu99 -O2 -I"$ebur" -I"$ebur/queue" -c "$ebur/ebur128.c"
-          gcc -O3 -DPFFFT_STATIC_DEFINE -I"$fft/include/pffft" -I"$fft/src" -c "$fft/src"/{pffft,pffft_common}.c
-          g++ -std=c++17 -O2 -DPFFFT_STATIC_DEFINE -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/linux" \
-            -I"$ebur" -I"$fft/include/pffft" tests/analyzer_test.cpp ebur128.o pffft.o pffft_common.o \
-            -lm -o "$RUNNER_TEMP/analyzer-test"
-          "$RUNNER_TEMP/analyzer-test"
+      - uses: ./.github/actions/standalone-check
+        with:
+          target: audio
 
   luamemory:
     runs-on: ubuntu-latest
@@ -58,12 +48,9 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00
+      - uses: ./.github/actions/standalone-check
         with:
-          distribution: temurin
-          java-version: '17'
-      - name: Run Lua memory budget C host tests
-        run: sh luamemory/test-host-c.sh "$RUNNER_TEMP"
+          target: luamemory
 
   report-worker:
     runs-on: ubuntu-latest
@@ -72,12 +59,9 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: ./.github/actions/standalone-check
         with:
-          node-version: '22'
-      - name: Run report worker unit tests
-        working-directory: tools/report-worker
-        run: npm test
+          target: report-worker
 
   protocols:
     runs-on: ubuntu-latest
@@ -86,20 +70,6 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00
+      - uses: ./.github/actions/standalone-check
         with:
-          distribution: temurin
-          java-version: '17'
-      - uses: gradle/actions/setup-gradle@017a9effdb900e5b5b2fddfb590a105619dca3c3
-        with:
-          gradle-version: '8.11.1'
-          cache-read-only: true
-      - name: Run every issuer unit test without signing or packaging
-        run: gradle -p tools/sandfly-license-issuer :app:testDebugUnitTest --no-daemon --console=plain
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
-        with:
-          name: protocol-test-reports
-          path: tools/sandfly-license-issuer/app/build/test-results/testDebugUnitTest/*.xml
-          if-no-files-found: error
-
+          target: protocols

@@ -7,7 +7,7 @@ the selected classes, module scopes and reasons for widening coverage.
 
 ## Additional checks for a full audit
 
-The Android selection counts unit test classes. Run [Standalone tests](../.github/workflows/standalone-tests.yml) as well when checking the entire repository. It runs spatial and analyzer C++ tests, the issuer's complete protocol suite including PluginPackagerTest. This workflow has read-only repository access and does not build a release. Check the main Build workflow separately for the application result. Tests in androidTest still need a device.
+The Android selection counts unit test classes. Main's Build workflow also runs all four standalone targets (spatial and analyzer C++, Lua memory, report worker and the issuer's complete protocol suite). These use the same checks as [Standalone tests](../.github/workflows/standalone-tests.yml), which remains available separately. Tests in androidTest still need a device.
 
 ## Comparison baseline
 
@@ -19,10 +19,16 @@ branches have no authenticated publication baseline and broaden coverage.
 For a pull request, use the merge base with its target commit. Version tags require every test module but do not publish installers. Missing or unrelated release metadata broadens
 coverage to every test module. A manual run with no narrower change set also
 validates every test module. A scheduled run (nightly, 02:00 Asia/Saigon)
-always validates every test module, so breakage that per-change selection
-cannot see is still caught within a day; it never builds a release.
+validates all Android, Python and standalone tests and runs lint, without building
+an APK, reading authenticated VPS publication data or publishing. Nightly
+validation is isolated from the publishing workflow's concurrency group.
 
 ## Selection rules
+
+Main validates every discovered test module and the repository Python suite for
+application or test changes. Documentation-only changes still skip application
+work when no unpublished application changes exist. The table describes the
+related-test selection retained for beta and other focused validation contexts.
 
 | Change | Selected application tests |
 | --- | --- |
@@ -69,10 +75,10 @@ Application changes cannot pass
 with an empty test plan. Gradle's failure when a class filter matches no tests
 is retained.
 
-The validation job runs repository checks, the settings key contract and selected
-unit tests. If only tests change, this validation job runs
-without APK assembly, lint or publication. Application changes start APK assembly
-and lint in separate GitHub Actions jobs in parallel with validation.
+The validation job runs repository checks, the settings key contract and planned
+unit tests. Main also runs the standalone targets in parallel. If only tests
+change, validation runs without APK assembly or publication. Application changes
+start APK assembly and main lint in parallel with validation.
 
 Large module-wide TalkBack test selections run in two GitHub Actions shards. Each selected
 TalkBack test class is assigned to one shard. Smaller module tasks run once in the final shard.
@@ -80,12 +86,15 @@ Focused selections keep a single job.
 
 APK assembly, validation and main lint run in parallel. The build runner keeps
 signed APKs locally and uploads directly to the VPS only after successful build,
-signature checks and the required jobs of the same run attempt. A partial rerun
+signature checks and the required jobs of the same run attempt. Main requires
+all standalone targets, lint and applicable artifact-cleanup jobs to pass as
+well. A partial rerun
 that lacks the required current-attempt results needs a full workflow rerun.
 The beta channel skips Android tests only when the plan explicitly selects none.
 No signed APK is uploaded as a GitHub Actions artifact.
-Lint runs independently and records its outcome in the Actions summary.
-Lint failures include a warning and retain any available reports and logs.
+Lint runs independently, uses Gradle caching on main, and records its outcome in
+the Actions summary. Lint failures block main publication and retain available
+reports and logs.
 The selector's own Python tests run in CI when its scripts or
 workflow change. Gradle caches are restored separately on each runner, so
 parallelization can trade more runner usage for a shorter elapsed build time.
@@ -98,10 +107,10 @@ application change.
 
 ## Limits and maintenance
 
-This is a source-reference heuristic, not a complete
-runtime dependency analysis. Reflection, script dispatch and indirect behavior
-can break tests that per-change selection does not run; the nightly scheduled
-run covers every test module to catch that breakage. When introducing such a dependency,
+Beta selection is a source-reference heuristic, not a complete runtime dependency
+analysis. Reflection, script dispatch and indirect behavior can break tests that
+per-change selection does not run; main application validation and nightly runs
+cover every discovered test module. When introducing such a dependency,
 extend the feature groups and their CI tests, or retain the module fallback.
 Review the selection reasons for resource and manifest changes. The application build also runs the Spatial debug unit tests during payload verification.
 
@@ -123,5 +132,5 @@ Read the matching logs before diagnosing a failed run.
 
 Record the run, revision, selected and executed tests, any skipped work and
 lint outcome in the [delivery record](work-templates.md#6-delivery-record).
-The scheduled run covers discovered unit-test modules. Device tests and
-independent tool workflows need separate evidence.
+The scheduled run covers discovered unit-test modules and the four standalone
+targets. Device tests need separate evidence.

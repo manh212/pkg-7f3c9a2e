@@ -9,9 +9,11 @@ class ValidationBlocked(RuntimeError):
     pass
 
 
-def required_jobs(branch, validation, shards):
+def required_jobs(branch, validation, shards, event, baseline_verified):
     if (
         branch not in {"main", "beta"}
+        or event not in {"push", "workflow_dispatch"}
+        or baseline_verified not in {"", "true", "false"}
         or shards not in ([1], [1, 2])
         or any(type(shard) is not int for shard in shards)
     ):
@@ -22,7 +24,12 @@ def required_jobs(branch, validation, shards):
     elif not (branch == "beta" and validation == "false" and shards == [1]):
         raise ValidationBlocked("Tests were not selected for this publication")
     if branch == "main":
-        required.add("lint")
+        required.update({"lint", "standalone (audio)", "standalone (luamemory)",
+                         "standalone (report-worker)", "standalone (protocols)"})
+        if event == "push":
+            required.add("purge-exposed-r8-mappings")
+        if baseline_verified == "true":
+            required.add("purge-public-installers")
     return required
 
 
@@ -135,8 +142,10 @@ def main():
         branch,
         os.environ["MERIDIAN_CI_VALIDATION"],
         json.loads(os.environ["MERIDIAN_CI_SHARDS"]),
+        event,
+        os.environ["MERIDIAN_CI_BASELINE_VERIFIED"],
     )
-    wait(repo, run_id, attempt, sha, branch, event, jobs)
+    wait(repo, run_id, attempt, sha, branch, event, jobs, timeout=1800 if branch == "main" else 900)
 
 
 if __name__ == "__main__":

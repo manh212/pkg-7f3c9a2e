@@ -24,6 +24,7 @@ Tài liệu này mô tả đầy đủ kiến trúc, nhánh phát triển, quy t
 - **Số phiên bản (`versionCode`) trên `pkg-7f3c9a2e`:**
   - `version.gradle` khóa `versionCode` của `beta` bằng đúng số commit của `origin/main` (không tự tăng số phiên bản trên `beta`).
   - Khi cùng `versionCode`, ứng dụng so sánh thêm SHA-256 của APK để nhận biết bản beta mới và cài đè trực tiếp.
+  - `versionName` chính thức bắt đầu từ `26.1` (chỉ chủ dự án đổi `meridianVersion`); beta hiển thị `26.1-dev.0`, `26.1-dev.1`… Bộ đếm dựa trên lịch sử Git, đặt lại khi đổi phiên bản nền hoặc đồng bộ bản chính thức mới; không đặt lại `versionCode`.
 
 ---
 
@@ -32,12 +33,13 @@ Tài liệu này mô tả đầy đủ kiến trúc, nhánh phát triển, quy t
 > **Nguyên tắc bắt buộc:** Nếu bất kỳ bài kiểm thử (`tests`) nào thất bại thì **TUYỆT ĐỐI KHÔNG ĐƯỢC PHÁT HÀNH** lên VPS (áp dụng cho cả `main` và `beta` trên cả 3 kho).
 
 ### 3.1. Ứng dụng chính (`pkg-7f3c9a2e` — `.github/workflows/build.yml`)
-- **Nhánh `main`**: bật R8 đầy đủ, chạy toàn bộ `tests`, `lint`, kiểm tra tương thích Store và `check_activation_obfuscation.py` → chỉ khi tất cả đạt mới gửi APK trực tiếp từ máy biên dịch lên VPS (role `host`).
+- **Nhánh `main`**: bật R8 đầy đủ, chạy toàn bộ bài kiểm thử Android, Python và standalone (native, report worker, giao thức), bắt buộc `lint`, kiểm tra tương thích Store và `check_activation_obfuscation.py` → chỉ khi tất cả đạt mới gửi APK trực tiếp từ máy biên dịch lên VPS (role `host`).
 - **Nhánh `beta`**:
   - Bật `-Pmeridian.fastBeta=true` (tắt R8 để build nhanh, giữ nguyên khóa ký để cài đè).
   - Cache CMake 3.22.1, `.cxx`, Gradle (`--build-cache --parallel`).
   - Chạy `tests` song song cho các phần bị ảnh hưởng bởi thay đổi.
   - Chỉ gửi `meridian-beta.apk` trực tiếp từ máy biên dịch lên VPS (role `host_beta`) sau khi biên dịch và các bài kiểm tra được chọn đạt; bỏ qua bài kiểm tra Android chỉ khi kế hoạch CI xác nhận không có bài nào cần chạy.
+- Kiểm thử định kỳ trên `main` chạy đầy đủ kiểm thử và Lint, không tạo APK hay truy cập API phát hành VPS.
 - Hai kênh vẫn biên dịch và chạy kiểm tra song song, giữ APK trên máy biên dịch và không lưu APK trong GitHub Actions công khai.
 
 ### 3.2. Kho plugin/dữ liệu (`pkg-3b9e6f20`)
