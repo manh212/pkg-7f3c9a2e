@@ -108,6 +108,7 @@ import com.google.android.accessibility.talkback.focusmanagement.record.FocusAct
 import com.google.android.accessibility.talkback.gesture.CopyTextUtils;
 import com.google.android.accessibility.talkback.gesture.GestureHints;
 import com.google.android.accessibility.talkback.gesture.GestureShortcutMapping;
+import com.google.android.accessibility.talkback.gesture.ReverseSwipeSettings;
 import com.google.android.accessibility.talkback.gesture.GestureProfiles;
 import com.google.android.accessibility.talkback.keyboardecho.KeyboardEchoSettings;
 import com.google.android.accessibility.talkback.menurules.NodeMenuRuleCreator;
@@ -853,6 +854,7 @@ public class SelectorController implements UserInputEventListener {
               || TextUtils.equals(key, BrowseModeApps.PREF_MODE)) {
             handler.removeCallbacks(switchAfterTouch);
             lastFocusedNode = null;
+            modeTwoActions.clear();
             readingMemory.invalidate();
             syncReadingControlForAppTransition(accessibilityFocusMonitor.getAccessibilityFocus(false));
           }
@@ -1439,6 +1441,7 @@ public class SelectorController implements UserInputEventListener {
     clipboardHistorySetting.reset();
     // Reset currentActionId to the default action.
     resetActionMenuToDefault();
+    handleModeTwoFocusChange(nodeInfo);
 
     handler.removeCallbacks(restoreMessengerReplyFocus);
     if (nodeInfo != null) {
@@ -1645,6 +1648,7 @@ public class SelectorController implements UserInputEventListener {
 
   private final ReadingControlWindows readingWindows = new ReadingControlWindows();
   private final ReadingControlMemory readingMemory;
+  private final ModeTwoActionsNavigator modeTwoActions = new ModeTwoActionsNavigator();
   private @Nullable AccessibilityNodeInfo restoredFocus;
   private @Nullable String suspendedGroupItem;
   private boolean updatingSelector;
@@ -1842,6 +1846,51 @@ public class SelectorController implements UserInputEventListener {
     List<Setting> settings = getFilteredSettings();
     List<ScriptReadingControl> controls = Scripts.readingControls();
 
+    if (NavigationMode.isModeTwo(context)) {
+      AccessibilityNodeInfoCompat focusedNode =
+          accessibilityFocusMonitor.getAccessibilityFocus(false);
+      ArrayList<String> cycleItems = new ArrayList<>();
+      for (Setting setting : settings) {
+        if (setting != ACTIONS) {
+          cycleItems.add(SelectorGroupManager.itemId(context, setting));
+        }
+      }
+      for (ScriptReadingControl control : controls) {
+        cycleItems.add("script:" + control.getKey());
+      }
+      String actionsId = SelectorGroupManager.itemId(context, ACTIONS);
+      String defaultId = SelectorGroupManager.itemId(context, Setting.GRANULARITY_DEFAULT);
+      boolean actionsAvailable =
+          !hiddenSettings.contains(ACTIONS) && allowedSetting(ACTIONS, focusedNode);
+      ModeTwoActionsNavigator.@Nullable StepResult step =
+          modeTwoActions.step(
+              cycleItems,
+              currentItemId(),
+              actionsId,
+              defaultId,
+              actionsAvailable,
+              isNext,
+              focusedNode == null ? null : focusedNode.unwrap());
+      if (step == null) {
+        return false;
+      }
+      smartContextAutomaticallySelected = false;
+      smartContextSuspendedByElementSetting = false;
+      settingToRestore = null;
+      suppressSmartContextForCurrentWindow();
+      pipeline.returnFeedback(
+          eventId,
+          Feedback.sound(isNext ? R.id.next_reading_control : R.id.previous_reading_control));
+      if (!applyGroupItem(eventId, step.itemId, announceType, showOverlay, !step.jumpedToActions)) {
+        return false;
+      }
+      suspendedGroupItem = null;
+      if (!step.jumpedToActions) {
+        readingMemory.save("", currentItemId());
+      }
+      return true;
+    }
+
     int settingsSize = settings.size() + controls.size();
     if (settingsSize == 0) {
       return false;
@@ -1891,6 +1940,7 @@ public class SelectorController implements UserInputEventListener {
     if (!SelectorGroupManager.isSupported()) {
       return false;
     }
+    modeTwoActions.clear();
     clearEditTextActionsRestore();
     List<SelectorGroupManager.Group> groups = SelectorGroupManager.getGroups(context);
     if (groups.size() < 2) {
@@ -1944,7 +1994,32 @@ public class SelectorController implements UserInputEventListener {
     if (group == null || !group.enabled) {
       return false;
     }
-    List<String> availableItems = availableGroupItems(group);
+    AccessibilityNodeInfoCompat focusedNode =
+        accessibilityFocusMonitor.getAccessibilityFocus(false);
+    List<String> availableItems = availableGroupItems(group, focusedNode);
+    if (NavigationMode.isModeTwo(context)) {
+      String actionsId = SelectorGroupManager.itemId(context, ACTIONS);
+      String defaultId = SelectorGroupManager.itemId(context, Setting.GRANULARITY_DEFAULT);
+      boolean actionsAvailable =
+          !hiddenSettings.contains(ACTIONS) && allowedSetting(ACTIONS, focusedNode);
+      ModeTwoActionsNavigator.@Nullable StepResult step =
+          modeTwoActions.step(
+              availableItems,
+              currentItemId(),
+              actionsId,
+              defaultId,
+              actionsAvailable,
+              isNext,
+              focusedNode == null ? null : focusedNode.unwrap());
+      if (step == null) {
+        return false;
+      }
+      pipeline.returnFeedback(
+          eventId,
+          Feedback.sound(isNext ? R.id.next_reading_control : R.id.previous_reading_control));
+      return selectGroupItem(
+          eventId, group, step.itemId, announceType, showOverlay, !step.jumpedToActions);
+    }
     if (availableItems.isEmpty()) {
       return false;
     }
@@ -1983,18 +2058,13 @@ public class SelectorController implements UserInputEventListener {
         }
       }
     }
-    if (NavigationMode.isModeTwo(context)
-        && !hiddenSettings.contains(ACTIONS)
-        && allowedSetting(ACTIONS, node)) {
-      String actionsId = SelectorGroupManager.itemId(context, ACTIONS);
-      availableItems.remove(actionsId);
+    if (NavigationMode.isModeTwo(context)) {
       String defaultId = SelectorGroupManager.itemId(context, Setting.GRANULARITY_DEFAULT);
-      int defaultIdx = availableItems.indexOf(defaultId);
-      if (defaultIdx > 0) {
-        availableItems.add(defaultIdx, actionsId);
-      } else {
-        availableItems.add(actionsId);
+      if (!hiddenSettings.contains(Setting.GRANULARITY_DEFAULT)
+          && !availableItems.contains(defaultId)) {
+        availableItems.add(0, defaultId);
       }
+      availableItems.remove(SelectorGroupManager.itemId(context, ACTIONS));
     }
     return availableItems;
   }
@@ -2092,9 +2162,51 @@ public class SelectorController implements UserInputEventListener {
     announceSetting(eventId, groupItemAnnouncement(groupId, itemId), null);
   }
 
+  private void handleModeTwoFocusChange(@Nullable AccessibilityNodeInfo nodeInfo) {
+    if (!NavigationMode.isModeTwo(context)) {
+      modeTwoActions.clear();
+      return;
+    }
+    if (modeTwoActions.isSameFocusedNode(nodeInfo)) {
+      return;
+    }
+    @Nullable String restoreItem = modeTwoActions.onFocusChanged(nodeInfo);
+    if (scriptControlKey != null
+        || customControlId != null
+        || getCurrentSetting(context, prefs) != ACTIONS) {
+      return;
+    }
+    String defaultId = SelectorGroupManager.itemId(context, Setting.GRANULARITY_DEFAULT);
+    if (SelectorGroupManager.isSupported()) {
+      SelectorGroupManager.Group group = SelectorGroupManager.currentGroup(context);
+      if (group != null && group.enabled) {
+        AccessibilityNodeInfoCompat compat =
+            nodeInfo == null ? null : AccessibilityNodeInfoCompat.wrap(nodeInfo);
+        List<String> available = availableGroupItems(group, compat);
+        String target =
+            (restoreItem != null && available.contains(restoreItem))
+                ? restoreItem
+                : (available.contains(defaultId)
+                    ? defaultId
+                    : (available.isEmpty() ? null : available.get(0)));
+        if (target != null) {
+          selectGroupItem(EVENT_ID_UNTRACKED, group, target, AnnounceType.SILENCE, false, false);
+          return;
+        }
+      }
+    }
+    if (restoreItem != null
+        && applyGroupItem(EVENT_ID_UNTRACKED, restoreItem, AnnounceType.SILENCE, false, false)) {
+      return;
+    }
+    setCurrentSetting(
+        EVENT_ID_UNTRACKED, Setting.GRANULARITY_DEFAULT, AnnounceType.SILENCE, false);
+  }
+
   private void ensureCurrentGroupSelection() {
     if (NavigationMode.isModeTwo(context)
-        && getCurrentSetting(context, prefs) == Setting.GRANULARITY_DEFAULT) {
+        && (getCurrentSetting(context, prefs) == Setting.GRANULARITY_DEFAULT
+            || getCurrentSetting(context, prefs) == ACTIONS)) {
       return;
     }
     SelectorGroupManager.Group group = SelectorGroupManager.currentGroup(context);
@@ -2357,6 +2469,7 @@ public class SelectorController implements UserInputEventListener {
     customControlId = null;
     suspendedGroupItem = null;
     settingToRestore = null;
+    modeTwoActions.clear();
     actionsSettingActivatedForEditText = false;
     smartContextAutomaticallySelected = false;
     smartContextSuspendedByElementSetting = false;
@@ -2551,6 +2664,7 @@ public class SelectorController implements UserInputEventListener {
 
     // Respect the smart context visibility switch even when reading-control groups are active.
     if ((!SelectorGroupManager.isSupported() || setting == Setting.SMART_CONTEXT_GESTURES)
+        && !(NavigationMode.isModeTwo(context) && setting == Setting.GRANULARITY_DEFAULT)
         && !prefs.getBoolean(
             preferenceKey, context.getResources().getBoolean(setting.defaultValueResId))) {
       return false;
@@ -2675,6 +2789,12 @@ public class SelectorController implements UserInputEventListener {
 
   /** Returns {@code true} if the reading control contains the {@code setting}. */
   public boolean isSettingAvailable(Setting setting) {
+    if (NavigationMode.isModeTwo(context)
+        && setting == ACTIONS
+        && !hiddenSettings.contains(ACTIONS)
+        && allowedSetting(ACTIONS)) {
+      return true;
+    }
     return getFilteredSettings().contains(setting);
   }
 
@@ -2684,7 +2804,7 @@ public class SelectorController implements UserInputEventListener {
    */
   @VisibleForTesting
   ImmutableList<Setting> getFilteredSettings() {
-    ImmutableList.Builder<Setting> filteredSettingsBuilder = ImmutableList.builder();
+    ArrayList<Setting> filtered = new ArrayList<>();
     @Nullable AccessibilityNodeInfoCompat node =
         accessibilityFocusMonitor.getAccessibilityFocus(false);
 
@@ -2694,21 +2814,25 @@ public class SelectorController implements UserInputEventListener {
         if (setting != null
             && !hiddenSettings.contains(setting)
             && allowedSetting(setting, node)) {
-          filteredSettingsBuilder.add(setting);
+          filtered.add(setting);
         }
       }
-      return filteredSettingsBuilder.build();
-    }
-
-    for (Setting setting : orderedSettings()) {
-      if (hiddenSettings.contains(setting)) {
-        continue;
+    } else {
+      for (Setting setting : orderedSettings()) {
+        if (hiddenSettings.contains(setting)) {
+          continue;
+        }
+        if (allowedSetting(setting, node)) {
+          filtered.add(setting);
+        }
       }
-      if (allowedSetting(setting, node)) {
-        filteredSettingsBuilder.add(setting);
-      }
     }
-    return filteredSettingsBuilder.build();
+    if (NavigationMode.isModeTwo(context)
+        && !hiddenSettings.contains(Setting.GRANULARITY_DEFAULT)
+        && !filtered.contains(Setting.GRANULARITY_DEFAULT)) {
+      filtered.add(0, Setting.GRANULARITY_DEFAULT);
+    }
+    return ImmutableList.copyOf(filtered);
   }
 
   @Nullable private String orderedSettingsSource;
@@ -2863,7 +2987,10 @@ public class SelectorController implements UserInputEventListener {
   @NonNull
   private String getAdjustSelectedSettingGestureNames() {
     if (NavigationMode.isModeTwo(context)) {
-      return context.getString(R.string.navigation_mode_two_adjust_hint);
+      return context.getString(
+          ReverseSwipeSettings.isEnabled(prefs)
+              ? R.string.navigation_mode_two_reversed_adjust_hint
+              : R.string.navigation_mode_two_adjust_hint);
     }
     String adjustSelectedSettingGestureNames = cachedAdjustSelectedSettingGestureNames;
     if (adjustSelectedSettingGestureNames == null) {

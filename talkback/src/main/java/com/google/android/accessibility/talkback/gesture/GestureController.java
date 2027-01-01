@@ -1601,7 +1601,7 @@ public class GestureController {
       return;
     }
     if (NavigationMode.isModeTwo(service)) {
-      switch (NavigationMode.swipeAction(gestureId)) {
+      switch (NavigationMode.swipeAction(actionGestureId)) {
         case SELECT_PREVIOUS -> {
           performAction(service.getString(R.string.shortcut_value_select_previous_setting), eventId);
           return;

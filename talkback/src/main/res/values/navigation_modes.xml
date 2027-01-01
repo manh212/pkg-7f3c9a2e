@@ -4,6 +4,7 @@
     <string name="navigation_mode_one" translatable="false">Chế độ điều hướng 1</string>
     <string name="navigation_mode_two" translatable="false">Chế độ điều hướng 2</string>
     <string name="navigation_mode_two_adjust_hint" translatable="false">Vuốt trái hoặc phải</string>
+    <string name="navigation_mode_two_reversed_adjust_hint" translatable="false">Vuốt lên hoặc xuống</string>
     <string-array name="navigation_mode_entries" translatable="false">
         <item>@string/navigation_mode_one</item>
         <item>@string/navigation_mode_two</item>
