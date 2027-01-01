@@ -1587,15 +1587,21 @@ public class AccessibilityNodeInfoUtils {
       @Nullable Map<AccessibilityNodeInfoCompat, Boolean> speakingNodesCache,
       @NonNull Set<AccessibilityNodeInfoCompat> visitedNodes) {
     final int childCount = node.getChildCount();
-    // Retain the invisible nodes found by the first scan. Scanning the same children a
-    // second time sends another binder request per child on uncached, frequently changing
-    // windows and can stall both touch exploration and swipe navigation.
+    final boolean skipTopLevelScrollChild =
+        !(isClickable(node) || isLongClickable(node)) && isScrollItem(node);
+    final boolean prefetchSiblings = BuildVersionUtils.isAtLeastT() && childCount > 1;
     final List<AccessibilityNodeInfoCompat> invisibleChildren = new ArrayList<>();
     AccessibilityNodeInfoCompat child;
 
     for (int i = 0; i < childCount; i++) {
       TraversalBudget.check();
-      child = node.getChild(i);
+      child =
+          (i == 0 && prefetchSiblings)
+              ? node.getChild(
+                  0,
+                  AccessibilityNodeInfoCompat.FLAG_PREFETCH_SIBLINGS
+                      | AccessibilityNodeInfoCompat.FLAG_PREFETCH_DESCENDANTS_HYBRID)
+              : node.getChild(i);
 
       if (child == null) {
         LogUtils.v(TAG, "Child %d is null, skipping it", i);
@@ -1606,30 +1612,22 @@ public class AccessibilityNodeInfoUtils {
         return false;
       }
 
-      // Ignore invisible nodes.
       if (!isVisible(child)) {
         invisibleChildren.add(child);
         LogUtils.v(TAG, "Child %d, %s is invisible, skipping it", i, printId(node));
         continue;
       }
 
-      // Ignore focusable nodes
       if (isFocusableOrClickable(child)) {
         LogUtils.v(TAG, "Child %d, %s is focusable or clickable, skipping it", i, printId(node));
         continue;
       }
 
-      // Ignore top level scroll items that 1) are speaking and 2) have non-clickable parents. This
-      // means that a scrollable container that is clickable should get focus before its children.
-      if ((isTopLevelScrollItem(child) && isSpeakingNode(child, speakingNodesCache, visitedNodes))
-          && !(isClickable(node) || isLongClickable(node))) {
-
-        LogUtils.v(TAG, "Child %d, %s is a top level scroll item, skipping it", i, printId(node));
-        continue;
-      }
-
-      // Recursively check non-focusable child nodes.
       if (isSpeakingNode(child, speakingNodesCache, visitedNodes)) {
+        if (skipTopLevelScrollChild) {
+          LogUtils.v(TAG, "Child %d, %s is a top level scroll item, skipping it", i, printId(node));
+          continue;
+        }
         LogUtils.v(TAG, "Does have actionable speaking children (child %d, %s)", i, printId(node));
         return true;
       }
@@ -2144,15 +2142,20 @@ public class AccessibilityNodeInfoUtils {
       return null;
     }
 
-    final boolean webAncestors = BuildVersionUtils.isAtLeastT()
-        && WebInterfaceUtils.supportsWebActions(node);
-    final int parentFlags = AccessibilityNodeInfoCompat.FLAG_PREFETCH_ANCESTORS
-        | AccessibilityNodeInfoCompat.FLAG_PREFETCH_UNINTERRUPTIBLE;
+    final boolean canPrefetchAncestors = BuildVersionUtils.isAtLeastT();
+    final boolean webAncestors =
+        canPrefetchAncestors && WebInterfaceUtils.supportsWebActions(node);
+    final int parentFlags =
+        AccessibilityNodeInfoCompat.FLAG_PREFETCH_ANCESTORS
+            | AccessibilityNodeInfoCompat.FLAG_PREFETCH_UNINTERRUPTIBLE;
     final HashSet<AccessibilityNodeInfoCompat> ancestors = new HashSet<>();
 
     ancestors.add(node);
     TraversalBudget.check();
-    node = webAncestors ? webParent(node, parentFlags) : node.getParent();
+    node =
+        webAncestors
+            ? webParent(node, parentFlags)
+            : (canPrefetchAncestors ? node.getParent(parentFlags) : node.getParent());
 
     while (node != null) {
       if (!ancestors.add(node)) {

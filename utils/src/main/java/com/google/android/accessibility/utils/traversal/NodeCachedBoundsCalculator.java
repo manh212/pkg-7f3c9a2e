@@ -19,6 +19,7 @@ package com.google.android.accessibility.utils.traversal;
 import android.graphics.Rect;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils;
+import com.google.android.accessibility.utils.BuildVersionUtils;
 import com.google.android.accessibility.utils.LongItem;
 import com.google.android.libraries.accessibility.utils.log.LogUtils;
 import java.util.ArrayList;
@@ -88,10 +89,17 @@ public class NodeCachedBoundsCalculator {
       return cached;
     }
     List<AccessibilityNodeInfoCompat> children = new ArrayList<>(childCount);
+    boolean prefetchSiblings = BuildVersionUtils.isAtLeastT() && childCount > 1;
     for (int i = 0; i < childCount; i++) {
       beforeNodeRead.run();
       TraversalBudget.check();
-      AccessibilityNodeInfoCompat child = node.getChild(i);
+      AccessibilityNodeInfoCompat child =
+          (i == 0 && prefetchSiblings)
+              ? node.getChild(
+                  0,
+                  AccessibilityNodeInfoCompat.FLAG_PREFETCH_SIBLINGS
+                      | AccessibilityNodeInfoCompat.FLAG_PREFETCH_DESCENDANTS_HYBRID)
+              : node.getChild(i);
       if (child != null) {
         children.add(child);
       }

@@ -1,10 +1,12 @@
 package com.google.android.accessibility.talkback.focusmanagement.memory;
 
+import android.os.SystemClock;
 import android.view.accessibility.AccessibilityWindowInfo;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.accessibility.talkback.focusmanagement.interpreter.ScreenState;
+import com.google.android.accessibility.utils.BuildVersionUtils;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -30,6 +32,7 @@ public final class SemanticScreenKey {
 
   private static final int MAX_SIGNATURE_SCAN_NODES = 80;
   private static final int MAX_SIGNATURE_TOKENS = 4;
+  private static final long MAX_SIGNATURE_SCAN_MS = 25L;
 
   // Loại bỏ số đếm động trong tiêu đề/tab Việt & Anh:
   // "(3)", "(99+)", "21 chat chưa đọc", "2 tin nhắn mới", "1 lượt nhắc", "5 unread", v.v.
@@ -168,8 +171,13 @@ public final class SemanticScreenKey {
     List<AccessibilityNodeInfoCompat> queue = new ArrayList<>(MAX_SIGNATURE_SCAN_NODES);
     queue.add(root);
 
+    long deadline = SystemClock.uptimeMillis() + MAX_SIGNATURE_SCAN_MS;
     int scanned = 0;
-    for (int i = 0; i < queue.size() && scanned < MAX_SIGNATURE_SCAN_NODES; i++) {
+    for (int i = 0;
+        i < queue.size()
+            && scanned < MAX_SIGNATURE_SCAN_NODES
+            && SystemClock.uptimeMillis() < deadline;
+        i++) {
       AccessibilityNodeInfoCompat node = queue.get(i);
       scanned++;
       if (node == null) {
@@ -185,6 +193,9 @@ public final class SemanticScreenKey {
         if (!token.isEmpty() && !primaryTokens.contains(token)) {
           primaryTokens.add(token);
         }
+      }
+      if (primaryTokens.size() >= MAX_SIGNATURE_TOKENS) {
+        break;
       }
 
       if (landmarkTokens.size() < 2) {
@@ -205,8 +216,15 @@ public final class SemanticScreenKey {
       }
 
       int childCount = node.getChildCount();
+      boolean prefetchSiblings = BuildVersionUtils.isAtLeastT() && childCount > 1;
       for (int c = 0; c < childCount && queue.size() < MAX_SIGNATURE_SCAN_NODES; c++) {
-        AccessibilityNodeInfoCompat child = node.getChild(c);
+        if (SystemClock.uptimeMillis() >= deadline) {
+          break;
+        }
+        AccessibilityNodeInfoCompat child =
+            (c == 0 && prefetchSiblings)
+                ? node.getChild(0, AccessibilityNodeInfoCompat.FLAG_PREFETCH_SIBLINGS)
+                : node.getChild(c);
         if (child != null) {
           queue.add(child);
         }

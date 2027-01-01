@@ -21,6 +21,9 @@ import com.google.android.accessibility.utils.SharedPreferencesUtils
 import com.google.android.accessibility.utils.output.FeedbackItem
 import com.google.android.accessibility.utils.output.SpeechController
 import java.util.ArrayDeque
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.function.Supplier
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -45,6 +48,11 @@ class ProgressBarAnnouncer(
   private var nextScan = 0L
   private var scanScheduled = false
   private var activeWindow: Int? = null
+  private val scanExecutor = Executors.newSingleThreadExecutor { task ->
+    Thread(task, "ProgressBarScan").apply { isDaemon = true }
+  }
+  private val scanInFlight = AtomicBoolean(false)
+  private val scanGeneration = AtomicInteger(0)
   private val scan = Runnable {
     scanScheduled = false
     nextScan = SystemClock.uptimeMillis() + SCAN_INTERVAL_MS
@@ -117,6 +125,7 @@ class ProgressBarAnnouncer(
   }
 
   fun stop() {
+    scanGeneration.incrementAndGet()
     handler.removeCallbacksAndMessages(null)
     previous.clear()
     phrases.clear()
@@ -139,33 +148,71 @@ class ProgressBarAnnouncer(
 
   private fun scanWindow() {
     if (!canReport() || !enabled(prefs)) return
-    val first = root.get() ?: return
-    val window = first.windowId
-    if (activeWindow != window) {
-      previous.keys.filter { it.window != null && it.window != window }.forEach(::forget)
-      activeWindow = window
-    }
-    val queue = ArrayDeque<AccessibilityNodeInfo>()
-    queue.add(first)
-    val deadline = SystemClock.uptimeMillis() + 25L
-    var visited = 0
-    try {
-      while (queue.isNotEmpty() && visited < MAX_NODES && SystemClock.uptimeMillis() < deadline) {
-        val node = queue.removeFirst()
-        visited++
+    if (!scanInFlight.compareAndSet(false, true)) return
+    val generation = scanGeneration.get()
+    scanExecutor.execute {
+      var window = -1
+      val found = mutableListOf<Triple<Source, ProgressReading, AccessibilityNodeInfo>>()
+      val queue = ArrayDeque<AccessibilityNodeInfo>()
+      var hasRoot = false
+      try {
+        val first = root.get() ?: return@execute
+        hasRoot = true
+        window = first.windowId
+        queue.add(first)
+        val deadline = SystemClock.uptimeMillis() + 25L
+        var visited = 0
+        while (queue.isNotEmpty() && visited < MAX_NODES && SystemClock.uptimeMillis() < deadline) {
+          val node = queue.removeFirst()
+          visited++
+          try {
+            if (node.isVisibleToUser && Role.getRole(node) == Role.ROLE_PROGRESS_BAR) {
+              val reading = ProgressReading.fromNode(node, null)
+              val key = Source(node.windowId, node.hashCode().toString())
+              found.add(Triple(key, reading, AccessibilityNodeInfo.obtain(node)))
+            }
+            val children = minOf(node.childCount, MAX_NODES - visited - queue.size)
+            for (index in 0 until children) {
+              if (SystemClock.uptimeMillis() >= deadline) break
+              node.getChild(index)?.let(queue::addLast)
+            }
+          } finally {
+            node.recycle()
+          }
+        }
+      } catch (_: RuntimeException) {
+        found.forEach { it.third.recycle() }
+        found.clear()
+        return@execute
+      } finally {
+        queue.forEach { it.recycle() }
+        scanInFlight.set(false)
+      }
+      if (!hasRoot || generation != scanGeneration.get()) {
+        found.forEach { it.third.recycle() }
+        return@execute
+      }
+      val posted = handler.post {
         try {
-          observe(node)
-          val children = minOf(node.childCount, MAX_NODES - visited - queue.size)
-          for (index in 0 until children) {
-            if (SystemClock.uptimeMillis() >= deadline) break
-            node.getChild(index)?.let(queue::addLast)
+          if (generation != scanGeneration.get() || !canReport() || !enabled(prefs)) return@post
+          if (activeWindow != window) {
+            previous.keys.filter { it.window != null && it.window != window }.forEach(::forget)
+            activeWindow = window
+          }
+          for ((key, reading, barNode) in found) {
+            if (previous[key]?.percent != null && reading.percent == null) continue
+            record(key, reading)
+            if (key in phrases && service.feedSpeech.inFeed(AccessibilityNodeInfoCompat.wrap(barNode))) {
+              phrases.remove(key)
+            }
           }
         } finally {
-          node.recycle()
+          found.forEach { it.third.recycle() }
         }
       }
-    } finally {
-      queue.forEach { it.recycle() }
+      if (!posted) {
+        found.forEach { it.third.recycle() }
+      }
     }
   }
 
