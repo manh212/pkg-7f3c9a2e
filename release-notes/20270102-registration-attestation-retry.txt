@@ -1,0 +1,1 @@
+Cải thiện xác minh thiết bị khi đăng ký tài khoản. Meridian tự thử lại bằng chứng thực mới khi chưa xác minh được tên gói, nếu thiết bị chưa được liên kết. Nếu vẫn không thể xác minh, ứng dụng thông báo rõ nguyên nhân mà không giảm yêu cầu bảo mật.

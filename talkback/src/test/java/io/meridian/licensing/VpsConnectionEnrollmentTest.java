@@ -33,6 +33,16 @@ public final class VpsConnectionEnrollmentTest {
     return verifier.verify(signature);
   }
 
+  @Test public void enrollmentRetryRequiresExplicitPermissionAndUnlinkedDevice() {
+    VpsConnection.PackageUnverified allowed = new VpsConnection.PackageUnverified(true);
+    VpsConnection.PackageUnverified denied = new VpsConnection.PackageUnverified(false);
+    assertTrue(VpsConnection.canRetryRegistration(allowed, false, 0));
+    assertTrue(VpsConnection.canRetryRegistration(allowed, false, 1));
+    assertFalse(VpsConnection.canRetryRegistration(allowed, false, 2));
+    assertFalse(VpsConnection.canRetryRegistration(allowed, true, 0));
+    assertFalse(VpsConnection.canRetryRegistration(denied, false, 0));
+  }
+
   @Test public void claimBindsExactLeafAndOriginalDeviceKey() throws Exception {
     KeyPairGenerator generator = KeyPairGenerator.getInstance("EC");
     generator.initialize(new ECGenParameterSpec("secp256r1"));

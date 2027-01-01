@@ -23,7 +23,10 @@ import org.json.JSONObject;
 
 public final class VpsConnection {
   private final String origin;
-  private final KeyPair keys;
+  private static final String DEVICE_ALIAS = "meridian.account.device.v1";
+  private static final String RETRY_ALIAS = "meridian.account.device.retry.v1";
+  private KeyPair keys;
+  private boolean retryEnrollmentKey;
   private EnrollmentPreparation enrollmentPreparation;
   private volatile boolean cancelled;
   private volatile HttpsURLConnection current;
@@ -123,9 +126,10 @@ public final class VpsConnection {
   }
 
   private static synchronized KeyPair pair(VpsConnection client) throws Exception {
-    String alias = "meridian.account.device.v1";
     KeyStore store = KeyStore.getInstance("AndroidKeyStore");
     store.load(null);
+    String alias = store.containsAlias(RETRY_ALIAS) ? RETRY_ALIAS : DEVICE_ALIAS;
+    if (client != null) client.retryEnrollmentKey = RETRY_ALIAS.equals(alias);
     if (store.containsAlias(alias)) {
       return new KeyPair(store.getCertificate(alias).getPublicKey(), (PrivateKey) store.getKey(alias, null));
     }
@@ -170,7 +174,57 @@ public final class VpsConnection {
   }
 
   public JSONArray attestationChain() {
-    return attestationChain("meridian.account.device.v1");
+    return attestationChain(retryEnrollmentKey ? RETRY_ALIAS : DEVICE_ALIAS);
+  }
+
+  public boolean isRetryEnrollmentKey() {
+    return retryEnrollmentKey;
+  }
+
+  public static final class PackageUnverified extends IOException {
+    private final boolean retryAllowed;
+
+    PackageUnverified(boolean retryAllowed) {
+      super("Chưa xác minh được tên gói ứng dụng. Hãy liên hệ bộ phận hỗ trợ nếu lỗi tiếp diễn.");
+      this.retryAllowed = retryAllowed;
+    }
+  }
+
+  public static boolean canRetryRegistration(PackageUnverified failure, boolean linkedDevice, int attempts) {
+    return failure.retryAllowed && !linkedDevice && attempts < 2;
+  }
+
+  public void retryUnlinkedEnrollment(PackageUnverified failure) throws Exception {
+    if (!failure.retryAllowed || Build.VERSION.SDK_INT < Build.VERSION_CODES.N || cancelled) throw failure;
+    synchronized (VpsConnection.class) {
+      KeyStore store = KeyStore.getInstance("AndroidKeyStore");
+      store.load(null);
+      String currentAlias = store.containsAlias(RETRY_ALIAS) ? RETRY_ALIAS : DEVICE_ALIAS;
+      if (!store.containsAlias(currentAlias)
+          || !java.util.Arrays.equals(store.getCertificate(currentAlias).getPublicKey().getEncoded(),
+              keys.getPublic().getEncoded())) throw failure;
+      String challenge = post("accounts/challenge", new JSONObject().put("action", "enroll"), null)
+          .getString("enrollment");
+      if (!challenge.matches("meridian-v2-[a-f0-9]{32}")) throw failure;
+      if (store.containsAlias(RETRY_ALIAS)) store.deleteEntry(RETRY_ALIAS);
+      KeyPair fresh;
+      try {
+        KeyPairGenerator generator = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, "AndroidKeyStore");
+        generator.initialize(new KeyGenParameterSpec.Builder(RETRY_ALIAS, KeyProperties.PURPOSE_SIGN)
+            .setAlgorithmParameterSpec(new ECGenParameterSpec("secp256r1"))
+            .setDigests(KeyProperties.DIGEST_SHA256)
+            .setAttestationChallenge(challenge.getBytes(StandardCharsets.UTF_8))
+            .build());
+        fresh = generator.generateKeyPair();
+      } catch (Exception unavailable) {
+        try { store.deleteEntry(RETRY_ALIAS); } catch (Exception ignored) {}
+        throw failure;
+      }
+      keys = fresh;
+      retryEnrollmentKey = true;
+      enrollmentPreparation = null;
+      prepareEnrollment();
+    }
   }
 
   private static JSONArray attestationChain(String alias) {
@@ -331,6 +385,10 @@ public final class VpsConnection {
         return new JSONObject().put("claimed", false).put("renew_attestation", false);
       }
       if (code == 401) throw new VpsStore.AuthenticationExpired();
+      if (code == 403 && "attestation_package_unverified".equals(c.getHeaderField("X-Meridian-Reason"))) {
+        throw new PackageUnverified("accounts/register".equals(route)
+            && "1".equals(c.getHeaderField("X-Meridian-Retry-Enrollment")));
+      }
       if (code == 403) throw new VpsStore.PermissionDenied();
       if (code == 409) throw new IOException("Tên đăng nhập hoặc thiết bị đã được sử dụng.");
       if (code == 429) throw new IOException("Quá nhiều yêu cầu. Hãy thử lại sau.");

@@ -938,6 +938,7 @@ public final class AccountSession {
         if (!refresh) {
           data.remove("action");
           data.put("password", password).put("label", Build.MODEL);
+          if ("register".equals(action) && c.isRetryEnrollmentKey()) data.put("retry_enrollment", true);
         }
         if (challenge.optBoolean("renew_attestation")) {
           attemptedAttestation = true;
@@ -954,8 +955,36 @@ public final class AccountSession {
             data.put("attestation_chain", chain);
           }
         }
-        long started = SystemClock.elapsedRealtime();
-        JSONObject reply = c.post("accounts/" + action, data, null);
+        long started;
+        JSONObject reply;
+        int enrollmentRetries = 0;
+        while (true) {
+          try {
+            started = SystemClock.elapsedRealtime();
+            reply = c.post("accounts/" + action, data, null);
+            break;
+          } catch (VpsConnection.PackageUnverified failure) {
+            if (!"register".equals(action) || target.epoch != identityEpoch
+                || !VpsConnection.canRetryRegistration(failure, !device(app).isEmpty(), enrollmentRetries)) {
+              throw failure;
+            }
+            enrollmentRetries++;
+            c.retryUnlinkedEnrollment(failure);
+            if (target.epoch != identityEpoch || !device(app).isEmpty()) throw new StaleSession();
+            JSONObject retryIdentity = new JSONObject().put("username", name)
+                .put("public_key", c.publicKey()).put("android_id", data.getString("android_id"))
+                .put("action", "register");
+            challenge = c.post("accounts/challenge", retryIdentity, null);
+            retryIdentity.remove("action");
+            retryIdentity.put("password", password).put("label", Build.MODEL)
+                .put("download_proof", true).put("action_proof", true).put("retry_enrollment", true);
+            c.proof(retryIdentity, challenge, "account-register");
+            JSONArray chain = c.attestationChain();
+            if (chain != null) retryIdentity.put("attestation_chain", chain);
+            data = retryIdentity;
+            attemptedAttestation = true;
+          }
+        }
         VpsDistribution.verifySessionProof(reply, challenge.getString("challenge_id"));
         synchronized (AccountSession.class) {
         if (target.epoch != identityEpoch || (refresh && !isCurrent(app, target))) throw new StaleSession();
@@ -1057,6 +1086,10 @@ public final class AccountSession {
       } catch (VpsStore.AuthenticationExpired e) {
         if (target.epoch == identityEpoch) lastSubmitNetworkError = refreshRequest;
         result = refreshRequest ? "Chưa xác minh được tài khoản. Hãy thử lại." : "Tên đăng nhập hoặc mật khẩu chưa đúng.";
+        if (refreshRequest && isCurrent(app, target) && !active()) state = result;
+      } catch (VpsConnection.PackageUnverified e) {
+        if (target.epoch == identityEpoch) lastSubmitNetworkError = refreshRequest;
+        result = e.getMessage();
         if (refreshRequest && isCurrent(app, target) && !active()) state = result;
       } catch (VpsStore.PermissionDenied e) {
         if (target.epoch == identityEpoch) lastSubmitNetworkError = refreshRequest;
