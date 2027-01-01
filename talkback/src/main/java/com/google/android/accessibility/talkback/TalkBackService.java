@@ -6360,6 +6360,10 @@ public class TalkBackService extends AccessibilityServiceCompat
     if (activeApp != null && !TikTokAccessibilityHelper.isTikTokPackage(activeApp)) {
       return false;
     }
+    List<AccessibilityWindowInfo> windows = getWindows();
+    if (hasInputMethodWindow(windows)) {
+      return false;
+    }
     AccessibilityNodeInfoCompat root =
         AccessibilityServiceCompatUtils.getRootInActiveWindow(this);
     AccessibilityNodeInfoCompat overlay =
@@ -6368,7 +6372,6 @@ public class TalkBackService extends AccessibilityServiceCompat
       return false;
     }
     List<AccessibilityNodeInfoCompat> systemRoots = new ArrayList<>();
-    List<AccessibilityWindowInfo> windows = getWindows();
     if (windows != null) {
       Rect winBounds = new Rect();
       for (int i = 0; i < windows.size(); i++) {
@@ -6389,6 +6392,19 @@ public class TalkBackService extends AccessibilityServiceCompat
     }
     return touchExplorationInterpreter.tryStartVirtualOverlayExploration(
         root, overlay, systemRoots, rawX, rawY);
+  }
+
+  @VisibleForTesting
+  static boolean hasInputMethodWindow(@Nullable List<AccessibilityWindowInfo> windows) {
+    if (windows == null) {
+      return false;
+    }
+    for (AccessibilityWindowInfo window : windows) {
+      if (window != null && window.getType() == AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
+        return true;
+      }
+    }
+    return false;
   }
 
   public void onVirtualOverlayExplorationMove(int rawX, int rawY) {

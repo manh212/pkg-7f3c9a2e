@@ -1,0 +1,1 @@
+Sửa lỗi trên một số thiết bị khi nhập bình luận TikTok: Meridian nhận diện nhầm vùng bàn phím thành video, không đọc hoặc không nhập được ký tự.
