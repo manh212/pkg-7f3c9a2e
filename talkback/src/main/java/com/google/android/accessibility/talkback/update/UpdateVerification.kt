@@ -34,6 +34,7 @@ internal object UpdateVerification {
       SharedPreferencesUtils.getSharedPreferences(context).edit()
         .remove(Updater.PREF_LAST_NOTIFIED_SIGNATURE)
         .remove(Updater.PREF_LAST_NOTIFIED_BUILD)
+        .remove(Updater.PREF_LAST_NOTIFIED_STABLE_BUILD)
         .apply()
     }
     prefs.edit().clear().putLong("checked", current.lastUpdateTime)

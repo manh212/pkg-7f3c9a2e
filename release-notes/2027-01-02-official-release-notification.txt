@@ -1,0 +1,1 @@
+Khi bật tự động kiểm tra cập nhật, Meridian thông báo ngay khi có bản chính thức mới, nếu đang dùng kênh chính thức. Không tự tải APK.

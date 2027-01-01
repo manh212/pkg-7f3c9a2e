@@ -227,6 +227,7 @@ public final class InboxPushClient {
                         JSONObject hello = new JSONObject();
                         hello.put("t", "inbox");
                         hello.put("since", lastId);
+                        hello.put("stable_updates", 1);
                         socket.send(hello.toString());
                       } catch (Exception ignored) {
                       }
@@ -330,6 +331,13 @@ public final class InboxPushClient {
         long cursor = msg.optLong("cursor", 0L);
         if (cursor > loadCursor(app, deviceKey)) {
           saveCursor(app, deviceKey, cursor);
+        }
+        return;
+      }
+      if ("stable_update".equals(type)) {
+        int version = msg.optInt("version", 0);
+        if (msg.optInt("v", 0) == 1 && version > 100000200) {
+          com.google.android.accessibility.talkback.update.Updater.onStableReleaseSignal(app, version);
         }
         return;
       }

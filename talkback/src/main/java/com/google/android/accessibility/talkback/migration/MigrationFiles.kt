@@ -107,6 +107,7 @@ object MigrationFiles {
       Updater.PREF_LAST_CHECK_TIME,
       Updater.PREF_LAST_NOTIFIED_BUILD,
       Updater.PREF_LAST_NOTIFIED_SIGNATURE,
+      Updater.PREF_LAST_NOTIFIED_STABLE_BUILD,
       AdminAnnouncement.KEY_SEEN,
       "meridian_verified_developer",
       "meridian_verified_developer_user",

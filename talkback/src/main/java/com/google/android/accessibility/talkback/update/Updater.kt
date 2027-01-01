@@ -88,6 +88,9 @@ object Updater {
   internal const val PREF_LAST_CHECK_TIME = "update_last_check_time"
   internal const val PREF_LAST_NOTIFIED_BUILD = "update_last_notified_build"
   internal const val PREF_LAST_NOTIFIED_SIGNATURE = "update_last_notified_signature"
+  internal const val PREF_LAST_NOTIFIED_STABLE_BUILD = "update_last_notified_stable_build"
+  private var pendingStableVersion = 0
+  private var stableSignalTask: Runnable? = null
 
   internal data class AvailableUpdates(
     val appUpdate: UpdateInfo?,
@@ -205,6 +208,9 @@ object Updater {
   fun stopAutomaticChecks() {
     mainHandler.removeCallbacks(startupCheck)
     mainHandler.removeCallbacks(periodicCheck)
+    stableSignalTask?.let(mainHandler::removeCallbacks)
+    stableSignalTask = null
+    pendingStableVersion = 0
     serviceContext = null
   }
 
@@ -487,6 +493,51 @@ object Updater {
     )
   }
 
+  private fun shouldCheckStableSignal(context: Context, version: Int): Boolean {
+    if (!isAutomaticCheckEnabled(context) || isDevBuildsEnabled(context)) return false
+    val installed = runCatching {
+      context.packageManager.getPackageInfo(context.packageName, 0).versionCode
+    }.getOrDefault(Int.MAX_VALUE)
+    val build = UpdateChecker.signalBuild(version)
+    val prefs = SharedPreferencesUtils.getSharedPreferences(context)
+    return build > 0 && version > installed &&
+      !UpdateChecker.stableBuildAlreadyNotified(build, prefs.getInt(PREF_LAST_NOTIFIED_STABLE_BUILD, 0))
+  }
+
+  @JvmStatic
+  fun onStableReleaseSignal(context: Context, version: Int) {
+    val app = context.applicationContext
+    mainHandler.post {
+      if (serviceContext == null || !shouldCheckStableSignal(app, version)) return@post
+      if (version <= pendingStableVersion && stableSignalTask != null) return@post
+      pendingStableVersion = version
+      stableSignalTask?.let(mainHandler::removeCallbacks)
+      val task = Runnable {
+        val expected = pendingStableVersion
+        pendingStableVersion = 0
+        stableSignalTask = null
+        executor.execute {
+          if (!shouldCheckStableSignal(app, expected)) return@execute
+          val update = runCatching { UpdateChecker.checkStable(app) }.getOrNull() ?: return@execute
+          if (update.build < UpdateChecker.signalBuild(expected) ||
+            !isAutomaticCheckEnabled(app) || isDevBuildsEnabled(app)) return@execute
+          val prefs = SharedPreferencesUtils.getSharedPreferences(app)
+          if (UpdateChecker.stableBuildAlreadyNotified(update.build, prefs.getInt(PREF_LAST_NOTIFIED_STABLE_BUILD, 0))) return@execute
+          if (UpdateChecker.stableSignatureAlreadyNotified(update, prefs.getString(PREF_LAST_NOTIFIED_SIGNATURE, null))) {
+            prefs.edit().putInt(PREF_LAST_NOTIFIED_STABLE_BUILD, update.build).apply()
+            return@execute
+          }
+          if (!NotificationManagerCompat.from(app).areNotificationsEnabled()) return@execute
+          if (runCatching { showUnifiedNotification(app, AvailableUpdates(update, emptyList())) }.isSuccess) {
+            prefs.edit().putInt(PREF_LAST_NOTIFIED_STABLE_BUILD, update.build).apply()
+          }
+        }
+      }
+      stableSignalTask = task
+      mainHandler.postDelayed(task, (0L..5000L).random())
+    }
+  }
+
   private fun checkAutomatically(context: Context, ignoreInterval: Boolean) {
     if (!isAutomaticCheckEnabled(context)) {
       return
@@ -511,6 +562,11 @@ object Updater {
       if (available.isEmpty) {
         return@execute
       }
+      val stableApp = if (available.betaChannel) null else available.appUpdate
+      val stableAlreadyNotified = stableApp != null &&
+        UpdateChecker.stableBuildAlreadyNotified(stableApp.build, prefs.getInt(PREF_LAST_NOTIFIED_STABLE_BUILD, 0))
+      val toNotify = if (stableAlreadyNotified) available.copy(appUpdate = null) else available
+      if (toNotify.isEmpty) return@execute
       val signature = available.signature()
       val lastSignature = prefs.getString(PREF_LAST_NOTIFIED_SIGNATURE, null)
       val appAlreadyNotifiedOnly =
@@ -528,8 +584,9 @@ object Updater {
         }
         val editor = prefs.edit().putString(PREF_LAST_NOTIFIED_SIGNATURE, signature)
         available.appUpdate?.let { editor.putInt(PREF_LAST_NOTIFIED_BUILD, it.build) }
+        stableApp?.let { editor.putInt(PREF_LAST_NOTIFIED_STABLE_BUILD, it.build) }
+        showUnifiedNotification(context, toNotify)
         editor.apply()
-        showUnifiedNotification(context, available)
       }
     }
   }

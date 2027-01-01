@@ -56,6 +56,23 @@ object UpdateChecker {
     )
   }
 
+  @WorkerThread
+  internal fun checkStable(context: Context): UpdateInfo? {
+    if (FormFactorUtils.isAndroidWear()) return null
+    val current = context.packageManager.getPackageInfo(context.packageName, 0)
+    return parseUpdate(VpsDistribution.update(), current.versionCode, context.packageName == AppIdMove.OLD_PACKAGE)
+  }
+
+  internal fun signalBuild(version: Int): Int = if (version > VERSION_BASE) version - VERSION_BASE else 0
+
+  internal fun stableBuildAlreadyNotified(build: Int, lastStableBuild: Int): Boolean =
+    build <= lastStableBuild
+
+  internal fun stableSignatureAlreadyNotified(update: UpdateInfo, lastSignature: String?): Boolean {
+    val hash = VpsDistribution.selectedHash(update.downloadUrl) ?: return false
+    return lastSignature?.substringBefore('|') == "app:${update.build}-$hash"
+  }
+
   internal fun checkChannel(
     beta: Boolean,
     currentVersion: Int,

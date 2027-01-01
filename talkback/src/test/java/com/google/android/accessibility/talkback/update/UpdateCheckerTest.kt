@@ -34,6 +34,16 @@ class UpdateCheckerTest {
       "files", JSONArray().put(JSONObject().put("name", name).put("size", 500).put("sha256", "a".repeat(64)))
     )
 
+  @Test fun stableSignalAndDailyNotificationShareBuildWatermark() {
+    val update = UpdateChecker.parseUpdate(release(base + 11), base + 10)!!
+    assertEquals(11, UpdateChecker.signalBuild(base + 11))
+    assertEquals(0, UpdateChecker.signalBuild(base))
+    assertTrue(UpdateChecker.stableBuildAlreadyNotified(update.build, 11))
+    assertFalse(UpdateChecker.stableBuildAlreadyNotified(update.build, 10))
+    assertTrue(UpdateChecker.stableSignatureAlreadyNotified(update, "app:11-${"a".repeat(64)}|store:"))
+    assertFalse(UpdateChecker.stableSignatureAlreadyNotified(update, "app:11-${"b".repeat(64)}|store:"))
+  }
+
   @Test fun olderOrSameBuildIsNotAnUpdate() {
     assertNull(UpdateChecker.parseUpdate(release(base + 10), base + 10))
     assertNull(UpdateChecker.parseUpdate(release(base + 9), base + 10))
