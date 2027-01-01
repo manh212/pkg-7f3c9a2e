@@ -29,10 +29,11 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import com.google.android.accessibility.test.FlaggedNodeShadow;
 import org.robolectric.annotation.Config;
 
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = 34)
+@Config(sdk = 34, shadows = FlaggedNodeShadow.class)
 public class FacebookFeedCollapseScriptTest {
   private static final String AUTHOR = "Trang thử nghiệm";
   private static final String TIME = "Có dùng AI•4 ngày•Chia sẻ với: Công khai";

@@ -15,12 +15,13 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import com.google.android.accessibility.test.FlaggedNodeShadow
 import org.robolectric.annotation.Config
 import org.robolectric.util.ReflectionHelpers
 
 /** A row can still be visible when the independently focused control inside it has left. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+@Config(sdk = [35], shadows = [FlaggedNodeShadow::class])
 class ScrollAncestorRecoveryTest {
   private var nextId = 1L
 
@@ -40,11 +41,13 @@ class ScrollAncestorRecoveryTest {
     var parentReads = 0
 
     override fun refresh() = valid
+    override fun getParent(prefetchingStrategy: Int): AccessibilityNodeInfoCompat? = getParent()
     override fun getParent(): AccessibilityNodeInfoCompat? {
       parentReads++
       return parentNode
     }
     override fun getChildCount() = children.size
+    override fun getChild(index: Int, prefetchingStrategy: Int): AccessibilityNodeInfoCompat = getChild(index)
     override fun getChild(index: Int): AccessibilityNodeInfoCompat = children[index]
 
     fun add(vararg nodes: Node): Node {

@@ -14,6 +14,7 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.Accessibilit
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import com.google.android.accessibility.test.FlaggedNodeShadow;
 import org.robolectric.annotation.Config;
 
 @RunWith(RobolectricTestRunner.class)
@@ -37,7 +38,7 @@ public class BackFocusRestoreTest {
   }
 
   @Test
-  @Config(sdk = 34)
+  @Config(sdk = 34, shadows = FlaggedNodeShadow.class)
   public void findBestMatch_rejectsAmbiguousPrimaryTokenTie() {
     AccessibilityNodeInfoCompat root =
         makeNode(null, "android.widget.FrameLayout", "", new Rect(0, 0, 1080, 2400));
@@ -62,7 +63,7 @@ public class BackFocusRestoreTest {
   }
 
   @Test
-  @Config(sdk = 34)
+  @Config(sdk = 34, shadows = FlaggedNodeShadow.class)
   public void recordPreCaptured_andArmPendingRestore_preserveFastTapTarget() {
     ScreenFocusMemoryStore store = new ScreenFocusMemoryStore();
     FocusRestoreCoordinator coordinator = new FocusRestoreCoordinator(store);
@@ -94,7 +95,7 @@ public class BackFocusRestoreTest {
   }
 
   @Test
-  @Config(sdk = 34)
+  @Config(sdk = 34, shadows = FlaggedNodeShadow.class)
   public void olderBackgroundRecordCannotReplaceNewerFocusMemory() {
     ScreenFocusMemoryStore store = new ScreenFocusMemoryStore();
     AccessibilityNodeInfoCompat root =
@@ -110,7 +111,7 @@ public class BackFocusRestoreTest {
   }
 
   @Test
-  @Config(sdk = 34)
+  @Config(sdk = 34, shadows = FlaggedNodeShadow.class)
   public void pendingRestoreCannotMigrateToAnUnrelatedScreen() {
     ScreenFocusMemoryStore store = new ScreenFocusMemoryStore();
     FocusRestoreCoordinator coordinator = new FocusRestoreCoordinator(store, 900L);
@@ -127,7 +128,7 @@ public class BackFocusRestoreTest {
   }
 
   @Test
-  @Config(sdk = 34)
+  @Config(sdk = 34, shadows = FlaggedNodeShadow.class)
   public void preparedMatchIsDiscardedWhenMemoryChanges() {
     ScreenFocusMemoryStore store = new ScreenFocusMemoryStore();
     FocusRestoreCoordinator coordinator = new FocusRestoreCoordinator(store);
@@ -149,7 +150,7 @@ public class BackFocusRestoreTest {
   }
 
   @Test
-  @Config(sdk = 34)
+  @Config(sdk = 34, shadows = FlaggedNodeShadow.class)
   public void ensureRestoreTargetVisible_performsShowOnScreenWhenHidden() {
     AccessibilityNodeInfo visibleInfo = AccessibilityNodeInfo.obtain();
     visibleInfo.setVisibleToUser(true);

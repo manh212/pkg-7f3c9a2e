@@ -39,6 +39,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import com.google.android.accessibility.test.FlaggedNodeShadow;
 import org.robolectric.annotation.Config;
 
 /**
@@ -64,7 +65,7 @@ import org.robolectric.annotation.Config;
  * for the actions that still use them.
  */
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = 34)
+@Config(sdk = 34, shadows = FlaggedNodeShadow.class)
 public class CollapsedItemActivationTest {
 
   /** A pipeline seam that performs feedback parts under the device contract above. */

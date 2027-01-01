@@ -51,6 +51,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import com.google.android.accessibility.test.FlaggedNodeShadow;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowLog;
 import org.robolectric.shadows.ShadowLog.LogItem;
@@ -69,7 +70,7 @@ import org.robolectric.shadows.ShadowLog.LogItem;
  * per-group close behaviour, the honest failures, and the kill-axis log stages.
  */
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = 34)
+@Config(sdk = 34, shadows = FlaggedNodeShadow.class)
 public class CollapsedItemTrayActivationTest {
 
   /** One performed node action, in emission order. */

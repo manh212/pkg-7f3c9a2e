@@ -41,11 +41,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import com.google.android.accessibility.test.FlaggedNodeShadow
 import org.robolectric.annotation.Config
 import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+@Config(sdk = [35], shadows = [FlaggedNodeShadow::class])
 class EdgeSearchReuseTest {
   private lateinit var processor: FocusProcessorForLogicalNavigation
   private val feedback = ArrayList<Feedback>()
@@ -63,6 +64,8 @@ class EdgeSearchReuseTest {
     override fun refresh(): Boolean = true
 
     override fun getChildCount(): Int = children.size
+
+    override fun getChild(index: Int, prefetchingStrategy: Int): AccessibilityNodeInfoCompat? = getChild(index)
 
     override fun getChild(index: Int): AccessibilityNodeInfoCompat? = children[index]
 

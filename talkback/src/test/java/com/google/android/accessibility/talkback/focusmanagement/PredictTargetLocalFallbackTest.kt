@@ -37,6 +37,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import com.google.android.accessibility.test.FlaggedNodeShadow
 import org.robolectric.annotation.Config
 import org.robolectric.util.ReflectionHelpers
 
@@ -49,7 +50,7 @@ import org.robolectric.util.ReflectionHelpers
  * nothing, so it can never steer a real swipe.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], shadows = [FlaggedNodeShadow::class])
 class PredictTargetLocalFallbackTest {
 
   private lateinit var service: TalkBackService

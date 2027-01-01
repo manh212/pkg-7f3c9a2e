@@ -23,11 +23,12 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import com.google.android.accessibility.test.FlaggedNodeShadow
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], shadows = [FlaggedNodeShadow::class])
 @LooperMode(LooperMode.Mode.PAUSED)
 class ListEdgeScrollerTest {
   class ScrollService : AccessibilityService() {

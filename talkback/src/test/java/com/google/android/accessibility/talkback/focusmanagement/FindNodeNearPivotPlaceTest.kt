@@ -26,6 +26,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import com.google.android.accessibility.test.FlaggedNodeShadow
 import org.robolectric.annotation.Config
 import org.robolectric.util.ReflectionHelpers
 
@@ -38,7 +39,7 @@ import org.robolectric.util.ReflectionHelpers
  * nearest node.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], shadows = [FlaggedNodeShadow::class])
 class FindNodeNearPivotPlaceTest {
   private var nextId = 1L
 
@@ -57,7 +58,11 @@ class FindNodeNearPivotPlaceTest {
 
     override fun getChildCount(): Int = kids.size
 
+    override fun getChild(index: Int, prefetchingStrategy: Int): AccessibilityNodeInfoCompat? = getChild(index)
+
     override fun getChild(index: Int): AccessibilityNodeInfoCompat? = kids[index]
+
+    override fun getParent(prefetchingStrategy: Int): AccessibilityNodeInfoCompat? = getParent()
 
     override fun getParent(): AccessibilityNodeInfoCompat? = up
   }

@@ -35,11 +35,12 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import com.google.android.accessibility.test.FlaggedNodeShadow
 import org.robolectric.annotation.Config
 
 /** What a table cell says about its row and column, for each of the table reading settings. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], shadows = [FlaggedNodeShadow::class])
 class TableItemTransitionDescriptionTest {
   private lateinit var context: Context
   private val state = CollectionState()

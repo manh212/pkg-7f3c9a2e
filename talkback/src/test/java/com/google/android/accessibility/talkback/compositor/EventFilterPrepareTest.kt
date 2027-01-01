@@ -49,6 +49,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import com.google.android.accessibility.test.FlaggedNodeShadow
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 import org.robolectric.util.ReflectionHelpers
@@ -70,7 +71,7 @@ import org.robolectric.util.ReflectionHelpers
  * by the pass reaching the predictor with no order at all.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], shadows = [FlaggedNodeShadow::class])
 @LooperMode(LooperMode.Mode.PAUSED)
 class EventFilterPrepareTest {
 
