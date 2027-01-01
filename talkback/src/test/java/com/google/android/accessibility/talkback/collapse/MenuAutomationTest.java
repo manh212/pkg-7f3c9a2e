@@ -44,10 +44,11 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import com.google.android.accessibility.test.FlaggedNodeShadow;
 import org.robolectric.annotation.Config;
 
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = 34)
+@Config(sdk = 34, shadows = FlaggedNodeShadow.class)
 public class MenuAutomationTest {
   private static final String SHEET_ID = CollapseTestTrees.YOUTUBE_MENU_LABEL_VIEW_ID;
   private static final String ORIGIN_LABEL =

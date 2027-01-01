@@ -23,6 +23,7 @@ class OrderedTraversalBudgetTest {
     var delay = 0L
     init { text = label; className = "android.widget.TextView"; isVisibleToUser = true }
     override fun getChildCount() = children.size
+    override fun getChild(index: Int, prefetchingStrategy: Int): AccessibilityNodeInfoCompat? = getChild(index)
     override fun getChild(index: Int): AccessibilityNodeInfoCompat? {
       reads++
       if (delay > 0) ShadowSystemClock.advanceBy(Duration.ofMillis(delay))

@@ -42,6 +42,8 @@ class OrderedTraversalMissingChildrenTest {
     AccessibilityNodeInfoCompat(info()) {
     override fun getChildCount(): Int = children.size
 
+    override fun getChild(index: Int, prefetchingStrategy: Int): AccessibilityNodeInfoCompat? = getChild(index)
+
     override fun getChild(index: Int): AccessibilityNodeInfoCompat? = children[index]
   }
 

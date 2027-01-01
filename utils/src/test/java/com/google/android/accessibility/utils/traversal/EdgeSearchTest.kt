@@ -44,9 +44,13 @@ class EdgeSearchTest {
     var parentNode: Node? = null
     val children = mutableListOf<Node>()
 
+    override fun getParent(prefetchingStrategy: Int): AccessibilityNodeInfoCompat? = getParent()
+
     override fun getParent(): AccessibilityNodeInfoCompat? = parentNode
 
     override fun getChildCount(): Int = children.size
+
+    override fun getChild(index: Int, prefetchingStrategy: Int): AccessibilityNodeInfoCompat? = getChild(index)
 
     override fun getChild(index: Int): AccessibilityNodeInfoCompat? = children[index]
 

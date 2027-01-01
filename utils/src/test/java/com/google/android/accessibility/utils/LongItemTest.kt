@@ -41,7 +41,11 @@ class LongItemTest {
 
     override fun getChildCount() = nodes.size
 
+    override fun getChild(index: Int, prefetchingStrategy: Int): AccessibilityNodeInfoCompat = getChild(index)
+
     override fun getChild(index: Int): AccessibilityNodeInfoCompat = nodes[index].also { it.reads++ }
+
+    override fun getParent(prefetchingStrategy: Int): AccessibilityNodeInfoCompat? = getParent()
 
     override fun getParent(): AccessibilityNodeInfoCompat? = above
 

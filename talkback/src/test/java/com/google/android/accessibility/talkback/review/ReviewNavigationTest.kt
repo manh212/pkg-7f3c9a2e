@@ -39,8 +39,10 @@ class ReviewNavigationTest {
       setBoundsInScreen(if (container == null) Rect(0, 0, 1000, 1000) else Rect(0, top, 500, top + 50))
       container?.children?.add(this)
     }
+    override fun getParent(prefetchingStrategy: Int): AccessibilityNodeInfoCompat? = getParent()
     override fun getParent(): AccessibilityNodeInfoCompat? = container
     override fun getChildCount(): Int = children.size
+    override fun getChild(index: Int, prefetchingStrategy: Int): AccessibilityNodeInfoCompat? = getChild(index)
     override fun getChild(index: Int): AccessibilityNodeInfoCompat? = children.getOrNull(index)
     override fun refresh(): Boolean = true
     override fun performAction(action: Int): Boolean { actions += action; return true }

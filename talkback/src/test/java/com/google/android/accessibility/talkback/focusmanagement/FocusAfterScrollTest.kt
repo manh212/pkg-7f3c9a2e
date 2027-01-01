@@ -15,10 +15,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import com.google.android.accessibility.test.FlaggedNodeShadow
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+@Config(sdk = [35], shadows = [FlaggedNodeShadow::class])
 class FocusAfterScrollTest {
   @Test
   fun invalidPivotFocusesFirstVisibleItemInScrollDirection() {

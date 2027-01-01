@@ -58,7 +58,11 @@ class ListItemNavigationTest {
 
     override fun getChildCount(): Int = kids.size
 
+    override fun getChild(index: Int, prefetchingStrategy: Int): AccessibilityNodeInfoCompat? = getChild(index)
+
     override fun getChild(index: Int): AccessibilityNodeInfoCompat? = kids[index]
+
+    override fun getParent(prefetchingStrategy: Int): AccessibilityNodeInfoCompat? = getParent()
 
     override fun getParent(): AccessibilityNodeInfoCompat? = up
 

@@ -44,6 +44,8 @@ class OrderedTraversalChildFetchCountTest {
 
     override fun getChildCount(): Int = kids.size
 
+    override fun getChild(index: Int, prefetchingStrategy: Int): AccessibilityNodeInfoCompat? = getChild(index)
+
     override fun getChild(index: Int): AccessibilityNodeInfoCompat? {
       childReads++
       return kids.getOrNull(index)

@@ -47,6 +47,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import com.google.android.accessibility.test.FlaggedNodeShadow
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
@@ -57,7 +58,7 @@ import org.robolectric.shadows.ShadowAccessibilityWindowInfo
  * waits for the window's app, which is busy drawing the new screen.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], shadows = [FocusActorForScreenStateChangeTest.RootsShadow::class])
+@Config(sdk = [34], shadows = [FlaggedNodeShadow::class, FocusActorForScreenStateChangeTest.RootsShadow::class])
 class FocusActorForScreenStateChangeTest {
 
   class TestService : AccessibilityService() {

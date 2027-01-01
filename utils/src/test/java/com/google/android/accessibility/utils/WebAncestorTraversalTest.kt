@@ -39,11 +39,14 @@ class WebAncestorTraversalTest {
     assertEquals(0, leaf.ordinaryReads + middle.ordinaryReads)
   }
 
-  @Test fun nativeAncestorSearchAndCycleDetectionAreUnchanged() {
+  @Test fun nativeAncestorSearchPrefetchesFirstReadAndDetectsCycles() {
     val a = Node(); val b = Node(); a.owner = b; b.owner = a
     assertNull(AccessibilityNodeInfoUtils.getMatchingAncestor(a, Filter.node { false }))
-    assertEquals(1, a.ordinaryReads)
+    assertEquals(0, a.ordinaryReads)
     assertEquals(1, b.ordinaryReads)
-    assertTrue(a.flags.isEmpty() && b.flags.isEmpty())
+    val wanted = AccessibilityNodeInfoCompat.FLAG_PREFETCH_ANCESTORS or
+      AccessibilityNodeInfoCompat.FLAG_PREFETCH_UNINTERRUPTIBLE
+    assertEquals(listOf(wanted), a.flags)
+    assertTrue(b.flags.isEmpty())
   }
 }

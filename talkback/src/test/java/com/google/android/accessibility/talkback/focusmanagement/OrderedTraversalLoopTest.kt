@@ -99,6 +99,8 @@ class OrderedTraversalLoopTest {
 
     override fun getChildCount() = children.size
 
+    override fun getChild(index: Int, prefetchingStrategy: Int): AccessibilityNodeInfoCompat = getChild(index)
+
     override fun getChild(index: Int): AccessibilityNodeInfoCompat = children[index]
 
     override fun getTraversalBefore(): AccessibilityNodeInfoCompat? = before
