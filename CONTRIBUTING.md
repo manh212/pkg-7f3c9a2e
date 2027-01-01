@@ -41,9 +41,10 @@ exceptions.
   what is new, what changed, or what existing problem was fixed. Omit internal
   implementation details, tests, and regressions introduced and fixed during
   the same work. Never reuse or edit the ID of a published note.
-- Keep commit messages in English. A short subject is fine. Include a concise
-  description in the commit body when the subject alone does not explain the
-  change and its user impact sufficiently for AI to prepare release notes.
+- Keep commit messages in English. A short subject is fine, but every commit
+  must include a non-empty, concise description in its body. Describe what
+  changed and, where applicable, why it matters to users, with enough context
+  for AI to prepare release notes.
 - These are working agreements for the host application repository only. Do
   not add a GitHub Actions check or publication gate for missing release notes.
   The existing server-side AI summarization remains a fallback.
