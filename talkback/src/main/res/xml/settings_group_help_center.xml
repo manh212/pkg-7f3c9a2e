@@ -12,7 +12,7 @@
         android:title="@string/title_pref_tutorial" />
     <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
         android:key="pref_release_notes_history"
-        android:title="Lịch sử cập nhật" />
+        android:title="@string/title_release_notes_history" />
     <com.google.android.accessibility.material.preference.AccessibilitySuitePreference
         android:fragment="com.google.android.accessibility.talkback.preference.base.AboutFragment"
         android:key="pref_about_screen"
