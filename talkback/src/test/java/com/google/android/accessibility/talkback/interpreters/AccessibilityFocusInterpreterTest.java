@@ -126,7 +126,7 @@ public class AccessibilityFocusInterpreterTest {
     touchMonitor.onAccessibilityEvent(
         AccessibilityEvent.obtain(AccessibilityEvent.TYPE_TOUCH_INTERACTION_END));
     interpreter.onTouchInteractionEnded();
-    shadowOf(Looper.getMainLooper()).idleFor(63, TimeUnit.MILLISECONDS);
+    shadowOf(Looper.getMainLooper()).idleFor(31, TimeUnit.MILLISECONDS);
     assertTrue(receiver.interpretations.isEmpty());
     shadowOf(Looper.getMainLooper()).idleFor(1, TimeUnit.MILLISECONDS);
     assertEquals(1, receiver.interpretations.size());
@@ -145,7 +145,7 @@ public class AccessibilityFocusInterpreterTest {
     interpreter.onManualScroll(interpretation);
     assertTrue(interpreter.isManualScrollPending());
 
-    shadowOf(Looper.getMainLooper()).idleFor(179, TimeUnit.MILLISECONDS);
+    shadowOf(Looper.getMainLooper()).idleFor(89, TimeUnit.MILLISECONDS);
     assertTrue(receiver.interpretations.isEmpty());
     assertTrue(interpreter.isManualScrollPending());
 
