@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import ssl
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -296,6 +297,64 @@ def collect_release_notes(root=None):
         notes.append({"id": path.stem, "text": text})
     return notes
 
+def filter_commit_summaries(subjects):
+    ignored_prefixes = ("merge ", "document ", "align ", "test ", "fix test", "update test")
+    ignored_terms = ("fixture", "robolectric", "ci retry", "settings_key_contract", "release-notes")
+    result = []
+    seen = set()
+    for raw in subjects:
+        text = " ".join(str(raw).split()).strip()
+        if not text:
+            continue
+        low = text.lower()
+        if low.startswith(ignored_prefixes) or any(term in low for term in ignored_terms):
+            continue
+        if len(text) > 400:
+            text = text[:397].rstrip() + "..."
+        if text not in seen:
+            seen.add(text)
+            result.append(text)
+        if len(result) >= 100:
+            break
+    return result
+
+def collect_commit_summaries(previous_commit=None, repo_root=None):
+    cwd = repo_root or Path(__file__).resolve().parents[1]
+    rev_args = ["-n", "15", "HEAD"]
+    if isinstance(previous_commit, str) and re.fullmatch(r"[a-f0-9]{40}", previous_commit):
+        check = subprocess.run(
+            ["git", "cat-file", "-e", f"{previous_commit}^{{commit}}"],
+            cwd=cwd, capture_output=True, text=True, check=False,
+        )
+        if check.returncode == 0:
+            rev_args = [f"{previous_commit}..HEAD"]
+    proc = subprocess.run(
+        ["git", "log", "--no-merges", "--pretty=format:%s", *rev_args],
+        cwd=cwd, capture_output=True, text=True, check=False,
+    )
+    if proc.returncode != 0:
+        return []
+    return filter_commit_summaries(proc.stdout.splitlines())
+
+def previous_published_commit(beta=False):
+    try:
+        channel = "host_beta" if beta else "host"
+        entry = read_json("/state").get(channel)
+        if not isinstance(entry, dict):
+            return None
+        commit = entry.get("source_commit")
+        if isinstance(commit, str) and re.fullmatch(r"[a-f0-9]{40}", commit):
+            return commit
+    except (OSError, ValueError, KeyError):
+        return None
+    return None
+
+def build_auto_beta_note(sha, summaries):
+    if not summaries:
+        return None
+    short = re.sub(r"[^a-z0-9]", "", (sha or "beta").lower())[:12] or "beta"
+    return {"id": f"auto-{short}", "text": "\n".join(f"- {s}" for s in summaries[:15])}
+
 def publish_host(directory,version,version_name):
     apk=directory/"meridian-phone-debug.apk"
     files={"meridian.apk":apk}
@@ -307,10 +366,16 @@ def publish_host(directory,version,version_name):
         raise ValueError("APK and SDK mismatch")
     batch("host",files,{"version":version,"version_name":validated_version_name(version_name),"host_api":int(contract["host_api"]),
                       "apk_certificate_sha256":CERT,"catalog_sha256":(directory/"catalog-sha256.txt").read_text().strip(),
-                      "release_notes":collect_release_notes()})
+                      "release_notes":collect_release_notes(),
+                      "commit_summaries":collect_commit_summaries(previous_published_commit(beta=False))})
 
 def publish_host_beta(apk,version,host_api,version_name):
-    batch("host_beta",{"meridian-beta.apk":apk},{"version":version,"version_name":validated_version_name(version_name,True),"host_api":host_api,"apk_certificate_sha256":CERT,"release_notes":collect_release_notes()})
+    notes=collect_release_notes()
+    summaries=collect_commit_summaries(previous_published_commit(beta=True))
+    auto_note=build_auto_beta_note(os.environ.get("GITHUB_SHA","beta"),summaries)
+    if auto_note and all(item["id"]!=auto_note["id"] for item in notes):
+        notes.append(auto_note)
+    batch("host_beta",{"meridian-beta.apk":apk},{"version":version,"version_name":validated_version_name(version_name,True),"host_api":host_api,"apk_certificate_sha256":CERT,"release_notes":notes})
 
 def publish_data(catalog,report,packages):
     if not packages:
