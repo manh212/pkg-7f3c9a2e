@@ -90,6 +90,9 @@ signature checks and the required jobs of the same run attempt. Main requires
 all standalone targets, lint and applicable artifact-cleanup jobs to pass as
 well. A partial rerun
 that lacks the required current-attempt results needs a full workflow rerun.
+After a VPS outage, confirm publication readiness and that the catalog endpoint
+is reachable before rerunning the complete workflow; an unauthenticated catalog
+request must remain denied.
 The beta channel skips Android tests only when the plan explicitly selects none.
 No signed APK is uploaded as a GitHub Actions artifact.
 Lint runs independently, uses Gradle caching on main, and records its outcome in
