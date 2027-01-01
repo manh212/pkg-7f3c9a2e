@@ -346,7 +346,8 @@
     <provider
         android:name="ai.onnxruntime.TelemetryInitializer"
         android:authorities="remove"
-        tools:node="remove" />
+        tools:node="remove"
+        tools:ignore="MissingClass" />
   </application>
 
 </manifest>
