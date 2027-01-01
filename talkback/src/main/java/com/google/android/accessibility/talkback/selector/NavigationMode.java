@@ -60,10 +60,19 @@ public final class NavigationMode {
         .putString(gestureKey, restoredAction)
         .putString(PREF_KEY, next);
     if (MODE_TWO.equals(next)) {
+      String defaultItem =
+          context.getString(SelectorController.Setting.GRANULARITY_DEFAULT.prefValueResId);
       editor.putString(
-          context.getString(R.string.pref_current_selector_setting_key),
-          context.getString(SelectorController.Setting.GRANULARITY_DEFAULT.prefValueResId));
+          context.getString(R.string.pref_current_selector_setting_key), defaultItem);
     }
     editor.apply();
+    if (MODE_TWO.equals(next) && SelectorGroupManager.isSupported()) {
+      String defaultItemId =
+          SelectorGroupManager.itemId(context, SelectorController.Setting.GRANULARITY_DEFAULT);
+      String groupId = SelectorGroupManager.enabledGroupContaining(context, defaultItemId);
+      if (groupId != null) {
+        SelectorGroupManager.setCurrentGroup(context, groupId);
+      }
+    }
   }
 }

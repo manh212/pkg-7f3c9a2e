@@ -219,4 +219,17 @@ public class AccessibilityFocusInterpreterTest {
     node.setText(".");
     assertTrue(!AccessibilityFocusInterpreter.isDecorativeWebMarker(node));
   }
+
+  @Test
+  public void isAutoScrollBlockingManualTouch_respectsNewTouchAndWindow() {
+    assertTrue(AccessibilityFocusInterpreter.isAutoScrollBlockingManualTouch(1000L, 900L, 1200L, 500L));
+    assertTrue(
+        AccessibilityFocusInterpreter.isAutoScrollBlockingManualTouch(1000L, 1000L, 1499L, 500L));
+    assertFalse(
+        AccessibilityFocusInterpreter.isAutoScrollBlockingManualTouch(1000L, 1001L, 1200L, 500L));
+    assertFalse(
+        AccessibilityFocusInterpreter.isAutoScrollBlockingManualTouch(1000L, 900L, 1500L, 500L));
+    assertFalse(
+        AccessibilityFocusInterpreter.isAutoScrollBlockingManualTouch(0L, 0L, 100L, 500L));
+  }
 }

@@ -1,0 +1,3 @@
+Sửa cả ba chế độ ghi nhớ điều khiển đọc và chế độ duyệt (luôn giữ, theo từng ứng dụng, không ghi nhớ) để chuyển ứng dụng giữ đúng lựa chọn, khôi phục đúng theo từng ứng dụng hoặc đặt về mặc định; luôn hiển thị mục cài đặt này trên thiết bị dùng cảm ứng và hoãn chọn điều khiển web cho đến khi nội dung web tải xong.
+Đồng bộ nhóm và mục điều khiển đọc mặc định khi chuyển sang Chế độ 2, đồng thời giữ tiêu điểm trên tab đang chọn khi nội dung tab tải chậm.
+Tăng tốc cuộn tự động, cuộn trang và cuộn bằng hai ngón tay; kích hoạt cuộn trước sớm hơn từ mục hiển thị áp chót và cho phép thao tác cuộn hai ngón tay mới tiếp quản ngay sau khi vừa cuộn tự động.

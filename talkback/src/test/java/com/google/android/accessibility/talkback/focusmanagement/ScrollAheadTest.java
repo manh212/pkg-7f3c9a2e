@@ -210,8 +210,8 @@ public final class ScrollAheadTest {
 
   @Test
   public void scrollAheadWaitsForTheListToStop() {
-    assertFalse(ScrollAhead.isQuiet(1099, 1000));
-    assertTrue(ScrollAhead.isQuiet(1100, 1000));
+    assertFalse(ScrollAhead.isQuiet(1059, 1000));
+    assertTrue(ScrollAhead.isQuiet(1060, 1000));
   }
 
   @Test

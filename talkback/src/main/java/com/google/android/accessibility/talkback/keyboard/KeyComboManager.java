@@ -767,7 +767,17 @@ public class KeyComboManager
       return;
     }
     focusedPackage = app;
-    if (!BrowseModeApps.isOn(context)) {
+    String rememberMode = BrowseModeApps.mode(context);
+    if (BrowseModeApps.ALWAYS.equals(rememberMode)) {
+      return;
+    }
+    if (BrowseModeApps.NONE.equals(rememberMode)) {
+      browseModeTurnedOffByUser = false;
+      if (KeyComboManagerHelper.isSmartBrowseModeEnabled(context)
+          && AccessibilityNodeInfoUtils.isSelfOrAncestorRoleWebView(source)) {
+        return;
+      }
+      setBrowseModeEnabledInternal(false, false);
       return;
     }
     Boolean remembered = BrowseModeApps.remembered(context, app);
@@ -777,11 +787,10 @@ public class KeyComboManager
     if (remembered == null
         && KeyComboManagerHelper.isSmartBrowseModeEnabled(context)
         && AccessibilityNodeInfoUtils.isSelfOrAncestorRoleWebView(source)) {
-      // Smart browse mode turns it on for this web content.
       return;
     }
     setBrowseModeEnabledInternal(
-        Boolean.TRUE.equals(remembered), /* makeSpeechFeedbackInterruptive= */ false);
+        Boolean.TRUE.equals(remembered), false);
   }
 
   /**

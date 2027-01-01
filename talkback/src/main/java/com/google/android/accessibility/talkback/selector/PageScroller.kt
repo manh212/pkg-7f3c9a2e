@@ -187,13 +187,11 @@ class PageScroller(
   }
 
   companion object {
-    /** How long a list has to start moving after its scroll action. */
-    private const val CHECK_DELAY_MS = 600L
+    private const val CHECK_DELAY_MS = 250L
 
-    /** How long the gesture that adjusted the reading control has to end. */
     private const val GESTURE_END_WAIT_MS = 150L
 
-    private const val SWIPE_DURATION_MS = 300L
+    private const val SWIPE_DURATION_MS = 160L
 
     /** The list's items compared to tell whether it moved. */
     private const val MAX_CHILDREN = 12

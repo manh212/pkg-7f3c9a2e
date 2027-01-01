@@ -101,9 +101,9 @@ public class AccessibilityFocusInterpreter
   // node tree over IPC on the main thread. Waiting for scrolling to settle keeps touch responsive.
   // 100 ms matches the framework's own scroll-event grouping interval, so a shorter wait would
   // mostly fire between the grouped events of a scroll that is still moving.
-  private static final long MANUAL_SCROLL_SETTLE_MS = 64;
+  private static final long MANUAL_SCROLL_SETTLE_MS = 32;
   private static final long FAST_NATIVE_SCROLL_SETTLE_MS = 24;
-  private static final long CONTENT_CHANGED_SCROLL_SETTLE_MS = 180;
+  private static final long CONTENT_CHANGED_SCROLL_SETTLE_MS = 90;
   private static final long HOME_CONTENT_CHANGED_SCROLL_SETTLE_MS = 450;
 
   ////////////////////////////////////////////////////////////////////////////////////////////////
@@ -276,7 +276,7 @@ public class AccessibilityFocusInterpreter
     if (onWebScroll(interpretation)) {
       return;
     }
-    if (!touchMonitor.isUserTouchingScreen() && isRecentAutoScroll(500L)) {
+    if (!touchMonitor.isUserTouchingScreen() && isRecentAutoScrollWithoutNewTouch(500L)) {
       return;
     }
     if (pendingManualScroll == null
@@ -306,19 +306,40 @@ public class AccessibilityFocusInterpreter
         && onWebScroll(interpretation);
   }
 
-  private boolean isRecentAutoScroll(long windowMs) {
-    if (actorState == null || actorState.getScrollerState() == null) {
+  private boolean isRecentAutoScrollWithoutNewTouch(long windowMs) {
+    long latestAutoScroll = latestAutoScrollTime(windowMs);
+    if (latestAutoScroll < 0L) {
       return false;
     }
+    return isAutoScrollBlockingManualTouch(
+        latestAutoScroll, touchMonitor.getTouchStartTime(), SystemClock.uptimeMillis(), windowMs);
+  }
+
+  static boolean isAutoScrollBlockingManualTouch(
+      long autoScrollTimeMs, long touchStartTimeMs, long nowMs, long windowMs) {
+    if (autoScrollTimeMs <= 0L || nowMs < autoScrollTimeMs || (nowMs - autoScrollTimeMs) >= windowMs) {
+      return false;
+    }
+    return touchStartTimeMs <= autoScrollTimeMs;
+  }
+
+  private long latestAutoScrollTime(long windowMs) {
+    if (actorState == null || actorState.getScrollerState() == null) {
+      return -1L;
+    }
     long nowMs = SystemClock.uptimeMillis();
+    long latest = -1L;
     com.google.android.accessibility.utils.output.ScrollActionRecord active =
         actorState.getScrollerState().get();
     if (active != null && (nowMs - active.autoScrolledTime) < windowMs) {
-      return true;
+      latest = active.autoScrolledTime;
     }
     com.google.android.accessibility.utils.output.ScrollActionRecord finished =
         actorState.getScrollerState().getFinishedScrollActionRecord();
-    return finished != null && (nowMs - finished.autoScrolledTime) < windowMs;
+    if (finished != null && (nowMs - finished.autoScrolledTime) < windowMs) {
+      latest = Math.max(latest, finished.autoScrolledTime);
+    }
+    return latest;
   }
 
   private void schedulePendingManualScroll() {
@@ -462,7 +483,7 @@ public class AccessibilityFocusInterpreter
         && startWebFocusRecovery(interpretation, currentA11yFocusedNode, stripScrolled)) {
       return;
     }
-    if (!FormFactorUtils.isAndroidWear() && isRecentAutoScroll(500L)) {
+    if (!FormFactorUtils.isAndroidWear() && isRecentAutoScrollWithoutNewTouch(500L)) {
       return;
     }
     if (!FormFactorUtils.isAndroidWear() && actorState != null) {
@@ -1052,7 +1073,7 @@ public class AccessibilityFocusInterpreter
       AccessibilityEvent event, @Nullable AccessibilityNodeInfoCompat node) {
     if (!WebInterfaceUtils.isWebDocumentRoot(node)
         || touchMonitor.isUserTouchingScreen() || isWebScrollFocusPending()
-        || isRecentAutoScroll(500L)) {
+        || isRecentAutoScrollWithoutNewTouch(500L)) {
       return false;
     }
     FocusActionRecord last = actorState.getFocusHistory().webReadingPosition(
