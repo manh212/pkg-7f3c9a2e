@@ -170,6 +170,11 @@ class MeridianTutorialActivity : AppCompatActivity() {
     finish()
   }
 
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    com.google.android.accessibility.talkback.assistantvoice.TutorialVoicePrompt.continueWithOffer(this, true) {}
+  }
+
   override fun onResume() {
     super.onResume()
     if (returningFromSettingsTour) {

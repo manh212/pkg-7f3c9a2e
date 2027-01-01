@@ -165,12 +165,16 @@ object AiVoiceModels {
     val app = context.applicationContext
     val prefs = com.google.android.accessibility.utils.SharedPreferencesUtils.getSharedPreferences(app)
     val marker = java.io.File(app.noBackupFilesDir, PREF_AI_VOICE_ACTIVATION_PROMPTED)
-    return ActivationVoicePrompt.claim(
+    val claimed = ActivationVoicePrompt.claim(
       marker,
       prefs.getBoolean(PREF_AI_VOICE_ACTIVATION_PROMPTED, false),
       isAnyTierReady(app),
       ttsState is DownloadState.Downloading || synchronized(ttsLock) { pendingTtsDownloads.isNotEmpty() },
     )
+    if (marker.exists() && prefs.contains(PREF_AI_VOICE_ACTIVATION_PROMPTED)) {
+      prefs.edit().remove(PREF_AI_VOICE_ACTIVATION_PROMPTED).apply()
+    }
+    return claimed
   }
 
   fun requestDefaultAiVoiceActivation(context: Context) {
