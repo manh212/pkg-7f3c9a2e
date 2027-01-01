@@ -19,6 +19,9 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.LocaleSpan
 import android.view.KeyEvent
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
@@ -38,6 +41,7 @@ import io.meridian.licensing.VpsConnection
 import io.meridian.licensing.VpsTlsPinning
 import java.net.InetAddress
 import java.net.Socket
+import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import javax.net.SocketFactory
@@ -449,12 +453,15 @@ object RemoteControlManager {
     lastSpeechText = content
     lastSpeechAt = now
     val mode = if ((queueMode and SpeechController.QUEUE_MODE_BIT_INTERRUPT) != 0) "f" else "q"
-    val payload = JSONObject()
+    val payloadObj = JSONObject()
       .put("t", "s")
       .put("m", mode)
       .put("v", content)
-      .toString()
-    sendFastFrame(payload)
+    val langTag = resolveSpeechLanguageTag(text)
+    if (!langTag.isNullOrBlank()) {
+      payloadObj.put("l", langTag)
+    }
+    sendFastFrame(payloadObj.toString())
     val ctx = appContext ?: return false
     return !isHostSpeakEnabled(ctx)
   }
@@ -847,11 +854,11 @@ object RemoteControlManager {
         }
       }
       "s" -> {
-        // Controller speaks host's TTS immediately
         val text = data.optString("v")
         if (text.isNotBlank() && state.role == Role.CONTROLLER_CONNECTED && !state.paused) {
           val interrupt = data.optString("m", "f") == "f"
-          mainHandler.post { speakLocal(text, interrupt = interrupt) }
+          val langTag = data.optString("l").takeIf { it.isNotBlank() }
+          mainHandler.post { speakLocal(text, interrupt = interrupt, languageTag = langTag) }
         }
       }
       "c" -> {
@@ -1328,9 +1335,32 @@ object RemoteControlManager {
     }
   }
 
-  fun speakLocal(text: String, interrupt: Boolean) {
+  internal fun resolveSpeechLanguageTag(text: CharSequence?): String? {
+    if (text is Spanned) {
+      val spans = text.getSpans(0, text.length, LocaleSpan::class.java)
+      val spanLocale = spans.firstOrNull()?.locale
+      if (spanLocale != null && spanLocale.language.isNotBlank() && spanLocale.language != "und") {
+        return spanLocale.toLanguageTag()
+      }
+    }
+    val preferred = runCatching { TalkBackService.getInstance()?.userPreferredLocale }.getOrNull()
+    val locale = preferred ?: Locale.getDefault()
+    return locale.takeIf { it.language.isNotBlank() && it.language != "und" }?.toLanguageTag()
+  }
+
+  internal fun wrapWithLanguageTag(text: String, languageTag: String?): CharSequence {
+    if (languageTag.isNullOrBlank()) return text
+    val locale = Locale.forLanguageTag(languageTag.trim())
+    if (locale.language.isBlank() || locale.language == "und") return text
+    return SpannableString(text).apply {
+      setSpan(LocaleSpan(locale), 0, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    }
+  }
+
+  @JvmOverloads
+  fun speakLocal(text: String, interrupt: Boolean, languageTag: String? = null) {
     if (Looper.myLooper() != Looper.getMainLooper()) {
-      mainHandler.post { speakLocal(text, interrupt) }
+      mainHandler.post { speakLocal(text, interrupt, languageTag) }
       return
     }
     val service = TalkBackService.getInstance() ?: return
@@ -1339,7 +1369,7 @@ object RemoteControlManager {
       .setQueueMode(if (interrupt) SpeechController.QUEUE_MODE_INTERRUPT else SpeechController.QUEUE_MODE_QUEUE)
     val params = Bundle().apply { putBoolean(ECHO_GUARD_KEY, true) }
     opts.setSpeechParams(params)
-    sc.speak(text, Performance.EVENT_ID_UNTRACKED, opts)
+    sc.speak(wrapWithLanguageTag(text, languageTag), Performance.EVENT_ID_UNTRACKED, opts)
   }
 
   internal fun handleFeedbackPolicyFrame(data: JSONObject) {
