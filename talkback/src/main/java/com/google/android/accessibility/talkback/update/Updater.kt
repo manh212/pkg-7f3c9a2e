@@ -34,7 +34,6 @@ import android.os.Looper
 import android.provider.Settings
 import android.view.ViewGroup
 import android.widget.CheckBox
-import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Toast
@@ -605,60 +604,62 @@ object Updater {
   private fun describe(context: Context, update: UpdateInfo): String =
     notificationText(context, update)
 
-  private fun showUpdateDialog(activity: Activity, update: UpdateInfo) {
-    val title: String
-    val message: String?
-    if (update.move) {
-      title = activity.getString(R.string.update_move_title)
-      message = activity.getString(R.string.update_move_dialog_message)
-    } else {
-      title = activity.getString(R.string.update_notification_title)
-      message = availableVersionSummary(activity, update)
+  private fun addReleaseNotes(activity: Activity, container: LinearLayout, update: UpdateInfo) {
+    val gap = (12 * activity.resources.displayMetrics.density).toInt()
+    container.addView(TextView(activity).apply {
+      text = "Nhật ký cập nhật"
+      textSize = 18f
+      androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
+      setPadding(0, gap, 0, gap)
+    })
+    val changes = update.changes.ifEmpty { listOf("Chưa có nhật ký cập nhật.") }
+    changes.forEach { change ->
+      container.addView(TextView(activity).apply {
+        text = change
+        textSize = 16f
+        setPadding(0, 0, 0, gap)
+      })
     }
-    val saveDownload = SwitchCompat(activity).apply {
+  }
+
+  private fun showFixedActions(activity: Activity, dialog: A11yAlertDialogWrapper) {
+    dialog.show()
+    val density = activity.resources.displayMetrics.density
+    listOf(android.content.DialogInterface.BUTTON_NEGATIVE, android.content.DialogInterface.BUTTON_POSITIVE).forEach { which ->
+      dialog.getButton(which)?.apply {
+        minHeight = (56 * density).toInt()
+        minimumWidth = (112 * density).toInt()
+        isAllCaps = false
+      }
+    }
+  }
+
+  private fun showUpdateDialog(activity: Activity, update: UpdateInfo) {
+    val title = if (update.move) activity.getString(R.string.update_move_title)
+      else update.versionName?.let { "Phiên bản $it" } ?: activity.getString(R.string.update_notification_title)
+    val padding = (24 * activity.resources.displayMetrics.density).toInt()
+    val container = LinearLayout(activity).apply {
+      orientation = LinearLayout.VERTICAL
+      setPadding(padding, 0, padding, padding)
+    }
+    if (update.move) {
+      container.addView(TextView(activity).apply { setText(R.string.update_move_dialog_message) })
+    } else {
+      addReleaseNotes(activity, container, update)
+    }
+    container.addView(SwitchCompat(activity).apply {
       setText(R.string.update_save_downloads)
       isChecked = UpdateDownloads.isEnabled(activity)
       setOnCheckedChangeListener { _, checked -> UpdateDownloads.setEnabled(activity, checked) }
-    }
-    val padding = (24 * activity.resources.displayMetrics.density).toInt()
-    val options = FrameLayout(activity).apply {
-      setPadding(padding, 0, padding, 0)
-      addView(saveDownload)
-    }
-    val builder =
-      A11yAlertDialogWrapper.materialDialogBuilder(activity)
-        .setTitle(title)
-        .setView(options)
-        .setPositiveButton(R.string.update_dialog_install) { _, _ ->
-          install(activity, update.downloadUrl)
-        }
-        .setNegativeButton(R.string.update_dialog_cancel) { dialog, _ -> dialog.dismiss() }
-        .setCancelable(true)
-    if (message != null) builder.setMessage(message)
-    if (!update.move) {
-      builder.setNeutralButton(R.string.update_dialog_changelog) { _, _ ->
-        mainHandler.post {
-          if (!activity.isFinishing && !activity.isDestroyed) {
-            showChangelogDialog(activity, update)
-          }
-        }
-      }
-    }
-    builder.create().show()
-  }
-
-  private fun showChangelogDialog(activity: Activity, update: UpdateInfo) {
-    val changes =
-      update.changes.joinToString("\n").ifEmpty {
-        activity.getString(R.string.update_changelog_empty)
-      }
-    A11yAlertDialogWrapper.materialDialogBuilder(activity)
-      .setTitle(R.string.update_changelog_title)
-      .setMessage(changes)
-      .setPositiveButton(R.string.update_dialog_close, null)
+    })
+    val dialog = A11yAlertDialogWrapper.materialDialogBuilder(activity)
+      .setTitle(title)
+      .setView(ScrollView(activity).apply { addView(container) })
+      .setPositiveButton("Cập nhật") { _, _ -> install(activity, update.downloadUrl) }
+      .setNegativeButton("Hủy") { d, _ -> d.dismiss() }
       .setCancelable(true)
       .create()
-      .show()
+    showFixedActions(activity, dialog)
   }
 
   private fun showSingleStoreUpdateDialog(activity: Activity, item: KeyboardStore.StoreUpdate) {
@@ -721,6 +722,8 @@ object Updater {
         orientation = LinearLayout.VERTICAL
         setPadding(padding, (8 * density).toInt(), padding, (8 * density).toInt())
       }
+
+    if (appUpdate != null && !appUpdate.move) addReleaseNotes(activity, container, appUpdate)
 
     // Store updates are listed first and installed before the main app update.
     storeItems.forEachIndexed { index, item ->
@@ -797,8 +800,9 @@ object Updater {
       })
     }
     val scroll = ScrollView(activity).apply { addView(container) }
-    A11yAlertDialogWrapper.materialDialogBuilder(activity)
-      .setTitle(activity.getString(R.string.update_multi_dialog_title, total))
+    val dialog = A11yAlertDialogWrapper.materialDialogBuilder(activity)
+      .setTitle(appUpdate?.versionName?.let { "Phiên bản $it" }
+        ?: activity.getString(R.string.update_multi_dialog_title, total))
       .setView(scroll)
       .setPositiveButton(R.string.update_multi_dialog_update) { _, _ ->
         val selectedStore = storeItems.filterIndexed { i, _ -> checked[i] }
@@ -815,7 +819,7 @@ object Updater {
       .setNegativeButton(R.string.update_dialog_cancel) { dialog, _ -> dialog.dismiss() }
       .setCancelable(true)
       .create()
-      .show()
+    showFixedActions(activity, dialog)
   }
 
   private fun showUnifiedNotification(context: Context, available: AvailableUpdates) {

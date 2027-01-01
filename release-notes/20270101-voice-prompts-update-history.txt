@@ -1,0 +1,4 @@
+Khi đăng nhập hoặc đăng ký, Meridian chỉ đề nghị tải giọng đọc AI một lần nếu thiết bị chưa có giọng đọc.
+Khi mở hướng dẫn, Meridian đề nghị tải giọng trợ lý ngoại tuyến nếu chưa có; bạn vẫn có thể học bình thường khi từ chối hoặc trong lúc tải.
+Hộp thoại cập nhật hiển thị phiên bản và nhật ký thay đổi ngay trong nội dung, với hai nút Hủy và Cập nhật cố định ở dưới cùng.
+Trung tâm trợ giúp có mục Lịch sử cập nhật để xem các thay đổi theo từng phiên bản.

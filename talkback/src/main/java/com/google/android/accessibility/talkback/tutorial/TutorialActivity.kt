@@ -262,7 +262,9 @@ class TutorialActivity : AppCompatActivity() {
       },
     )
 
-    openStartLesson(intent)
+    com.google.android.accessibility.talkback.assistantvoice.TutorialVoicePrompt.continueWithOffer(this, savedInstanceState == null) {
+      openStartLesson(intent)
+    }
   }
 
   /** Opens the lesson that [intent] asks for, or the one the tutorial was on. */
@@ -283,6 +285,12 @@ class TutorialActivity : AppCompatActivity() {
     super.onNewIntent(intent)
     // What the tutorial shows now, for when the activity is made again.
     setIntent(intent)
+    com.google.android.accessibility.talkback.assistantvoice.TutorialVoicePrompt.continueWithOffer(this, true) {
+      resumeIntent(intent)
+    }
+  }
+
+  private fun resumeIntent(intent: Intent) {
     // Brought back from the background, where Android restores focus to the item that last had
     // it: the heading gets focus when the window does, as when the tutorial first opens.
     if (!hasWindowFocus()) shown = false

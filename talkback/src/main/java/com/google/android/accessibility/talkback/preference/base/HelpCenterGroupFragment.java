@@ -55,6 +55,13 @@ public class HelpCenterGroupFragment extends AdvancedSettingFragment {
   public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
     super.onCreatePreferences(savedInstanceState, rootKey);
     assignTutorialIntent();
+    Preference history = findPreference("pref_release_notes_history");
+    if (history != null) {
+      history.setOnPreferenceClickListener(pref -> {
+        com.google.android.accessibility.talkback.update.ReleaseNotesHistory.open(requireActivity());
+        return true;
+      });
+    }
     applyDeveloperEntries(AccountSession.isCachedDeveloper(requireContext()));
   }
 

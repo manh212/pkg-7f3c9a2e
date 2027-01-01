@@ -48,10 +48,11 @@ object UpdateChecker {
   @WorkerThread
   fun check(context: Context): UpdateInfo? {
     if (FormFactorUtils.isAndroidWear()) throw IOException("Máy chủ chưa có bản cập nhật dành cho đồng hồ.")
-    val currentVersion = context.packageManager.getPackageInfo(context.packageName, 0).versionCode
+    val current = context.packageManager.getPackageInfo(context.packageName, 0)
+    val currentVersion = current.versionCode
     return checkChannel(
       Updater.isDevBuildsEnabled(context), currentVersion, context.packageName == AppIdMove.OLD_PACKAGE,
-      { VpsDistribution.betaUpdate(context) }, { VpsDistribution.update() }, { installedApkSha256(context) },
+      { VpsDistribution.betaUpdate(context) }, { VpsDistribution.update() }, { installedApkSha256(context) }, current.versionName,
     )
   }
 
@@ -62,8 +63,9 @@ object UpdateChecker {
     betaPayload: () -> JSONObject,
     stablePayload: () -> JSONObject,
     installedHash: () -> String?,
+    installedName: String? = null,
   ): UpdateInfo? =
-    if (beta) parseBetaUpdate(betaPayload(), currentVersion, move, installedHash)
+    if (beta) parseBetaUpdateWithName(betaPayload(), currentVersion, move, installedName, installedHash)
     else parseUpdate(stablePayload(), currentVersion, move)
 
   @Synchronized
@@ -103,7 +105,7 @@ object UpdateChecker {
     if (version <= VERSION_BASE) throw IOException("Phiên bản cập nhật không hợp lệ.")
     val artifact = VpsDistribution.artifact(payload, "meridian.apk")
     if (!move && version <= currentVersion) return null
-    return UpdateInfo(version - VERSION_BASE, VpsDistribution.bindApk(VpsDistribution.selectedApk(version), artifact.sha256), emptyList(), move, versionName(payload))
+    return UpdateInfo(version - VERSION_BASE, VpsDistribution.bindApk(VpsDistribution.selectedApk(version), artifact.sha256), ReleaseNotes.changes(payload, if (move) 0 else currentVersion), move, versionName(payload))
   }
 
   @VisibleForTesting
@@ -120,6 +122,14 @@ object UpdateChecker {
     currentVersion: Int,
     move: Boolean = false,
     installedApkSha256Provider: () -> String?,
+  ): UpdateInfo? = parseBetaUpdateWithName(payload, currentVersion, move, null, installedApkSha256Provider)
+
+  private fun parseBetaUpdateWithName(
+    payload: JSONObject,
+    currentVersion: Int,
+    move: Boolean,
+    installedName: String?,
+    installedApkSha256Provider: () -> String?,
   ): UpdateInfo? {
     val version = payload.getInt("version")
     if (version <= VERSION_BASE) throw IOException("Phiên bản cập nhật không hợp lệ.")
@@ -134,7 +144,7 @@ object UpdateChecker {
         }
       }
     }
-    return UpdateInfo(version - VERSION_BASE, VpsDistribution.bindApk(VpsDistribution.selectedBetaApk(version), artifact.sha256), emptyList(), move, versionName(payload))
+    return UpdateInfo(version - VERSION_BASE, VpsDistribution.bindApk(VpsDistribution.selectedBetaApk(version), artifact.sha256), ReleaseNotes.changes(payload, if (move) 0 else currentVersion, installedName, true), move, versionName(payload))
   }
 
   internal fun isDataAsset(url: String): Boolean = VpsDistribution.selectedVersion(url) != null

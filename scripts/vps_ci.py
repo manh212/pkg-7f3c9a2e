@@ -280,6 +280,22 @@ def validated_version_name(name,beta=False):
         raise ValueError("Invalid APK version name")
     return name
 
+def collect_release_notes(root=None):
+    root = root or Path(__file__).resolve().parents[1] / "release-notes"
+    notes = []
+    size = 0
+    for path in sorted(root.glob("*.txt")):
+        if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,79}", path.stem) or path.is_symlink():
+            raise ValueError("Invalid release note filename")
+        text = path.read_text(encoding="utf-8").strip()
+        if not 0 < len(text) <= 20000 or any(ord(ch) < 32 and ch not in "\n\t" for ch in text):
+            raise ValueError("Invalid release note text")
+        size += len(text.encode("utf-8"))
+        if len(notes) >= 1000 or size > 500000:
+            raise ValueError("Release note limit exceeded")
+        notes.append({"id": path.stem, "text": text})
+    return notes
+
 def publish_host(directory,version,version_name):
     apk=directory/"meridian-phone-debug.apk"
     files={"meridian.apk":apk}
@@ -290,10 +306,11 @@ def publish_host(directory,version,version_name):
     if contract["apk_sha256"]!=digest(apk) or contract["source_commit"]!=os.environ["GITHUB_SHA"]:
         raise ValueError("APK and SDK mismatch")
     batch("host",files,{"version":version,"version_name":validated_version_name(version_name),"host_api":int(contract["host_api"]),
-                      "apk_certificate_sha256":CERT,"catalog_sha256":(directory/"catalog-sha256.txt").read_text().strip()})
+                      "apk_certificate_sha256":CERT,"catalog_sha256":(directory/"catalog-sha256.txt").read_text().strip(),
+                      "release_notes":collect_release_notes()})
 
 def publish_host_beta(apk,version,host_api,version_name):
-    batch("host_beta",{"meridian-beta.apk":apk},{"version":version,"version_name":validated_version_name(version_name,True),"host_api":host_api,"apk_certificate_sha256":CERT})
+    batch("host_beta",{"meridian-beta.apk":apk},{"version":version,"version_name":validated_version_name(version_name,True),"host_api":host_api,"apk_certificate_sha256":CERT,"release_notes":collect_release_notes()})
 
 def publish_data(catalog,report,packages):
     if not packages:

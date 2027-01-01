@@ -160,6 +160,19 @@ object AiVoiceModels {
   const val PREF_AI_VOICE_ACTIVATE_ON_READY = "pref_ai_voice_activate_on_ready"
   const val PREF_AI_VOICE_ACTIVATION_PROMPTED = "pref_ai_voice_activation_prompted"
 
+  @Synchronized
+  fun claimActivationPrompt(context: Context): Boolean {
+    val app = context.applicationContext
+    val prefs = com.google.android.accessibility.utils.SharedPreferencesUtils.getSharedPreferences(app)
+    val marker = java.io.File(app.noBackupFilesDir, PREF_AI_VOICE_ACTIVATION_PROMPTED)
+    return ActivationVoicePrompt.claim(
+      marker,
+      prefs.getBoolean(PREF_AI_VOICE_ACTIVATION_PROMPTED, false),
+      isAnyTierReady(app),
+      ttsState is DownloadState.Downloading || synchronized(ttsLock) { pendingTtsDownloads.isNotEmpty() },
+    )
+  }
+
   fun requestDefaultAiVoiceActivation(context: Context) {
     val app = context.applicationContext
     if (!com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.isLicensed(app)) return

@@ -139,15 +139,17 @@ class MeridianTutorialActivity : AppCompatActivity() {
       },
     )
 
-    val requestedId = intent.getStringExtra(EXTRA_CHAPTER_ID)
-    val startIdx = MeridianQuestCatalog.indexOf(requestedId)
-    soundPlayer.playIntro()
-    if (startIdx >= 0) {
-      openChapter(startIdx)
-    } else if (intent.getBooleanExtra(EXTRA_OPEN_MAP, false)) {
-      showChapterMap()
-    } else {
-      openChapter(0)
+    com.google.android.accessibility.talkback.assistantvoice.TutorialVoicePrompt.continueWithOffer(this, savedInstanceState == null) {
+      val requestedId = intent.getStringExtra(EXTRA_CHAPTER_ID)
+      val startIdx = MeridianQuestCatalog.indexOf(requestedId)
+      soundPlayer.playIntro()
+      if (startIdx >= 0) {
+        openChapter(startIdx)
+      } else if (intent.getBooleanExtra(EXTRA_OPEN_MAP, false)) {
+        showChapterMap()
+      } else {
+        openChapter(0)
+      }
     }
   }
 

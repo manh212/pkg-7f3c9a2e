@@ -20,6 +20,15 @@ CI results and owner observations separate.
 
 ## Workflow essentials
 
+- For every user-facing change, add a uniquely named UTF-8 `release-notes/<date>-<slug>.txt`
+  entry containing accurate, concise Vietnamese descriptions of the observable changes.
+  Do not include internal refactors, test details, credentials, or fixes to regressions introduced
+  only within the same development work. Never edit or reuse a published note ID; add a new note
+  for a new change. GitHub Actions aggregates the entries from the checked-out revision and
+  sends them only with a verified publication. The server groups and deduplicates them by release
+  version and channel. Administrators can revise the displayed text without changing source history.
+
+
 - Before implementing any requested feature, clarify its related behavior with
   the owner. Ask one question at a time, wait for each answer, and continue until
   the behavior, scope, edge cases and acceptance criteria are clear. Summarize
