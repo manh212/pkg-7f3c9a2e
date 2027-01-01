@@ -76,7 +76,7 @@ public final class NodePathDescription {
    * several web views, rebuilt by its app, answers slowly enough for an unbounded search to hold up
    * input for seconds.
    */
-  static final long SEARCH_TIME_LIMIT_MS = 120;
+  static final long SEARCH_TIME_LIMIT_MS = 50;
 
   /** The time at which a search for the node to refocus stops asking the app for nodes. */
   static final class Deadline {
@@ -569,11 +569,15 @@ public final class NodePathDescription {
   }
 
   boolean matchesLeafText(AccessibilityNodeInfoCompat node) {
-    if (nodeDescriptions.isEmpty()) return false;
+    return matchesLeafText(node, Deadline.none());
+  }
+
+  boolean matchesLeafText(AccessibilityNodeInfoCompat node, Deadline deadline) {
+    if (nodeDescriptions.isEmpty() || deadline.shouldStop()) return false;
     NodeDescription leaf = nodeDescriptions.get(0);
     return leaf.identityMatches(node)
         && isTextMatchingNonEmptyText(
-            leaf.text, NodeDescription.getText(AccessibilityNode.takeOwnership(node), true));
+            leaf.text, NodeDescription.getText(AccessibilityNode.takeOwnership(node), true, deadline));
   }
 
   /**
@@ -597,7 +601,9 @@ public final class NodePathDescription {
 
   @Nullable AccessibilityNodeInfoCompat findUniqueCollectionItem(
       AccessibilityNodeInfoCompat root, CharSequence packageName, Deadline deadline) {
-    if (nodeDescriptions.isEmpty() || TextUtils.isEmpty(nodeDescriptions.get(0).text)) {
+    if (nodeDescriptions.isEmpty()
+        || TextUtils.isEmpty(nodeDescriptions.get(0).text)
+        || deadline.shouldStop()) {
       return null;
     }
     ArrayList<AccessibilityNodeInfoCompat> matches = new ArrayList<>(2);
@@ -607,7 +613,7 @@ public final class NodePathDescription {
             node -> {
               if (deadline.shouldStop()) return true;
               if (TextUtils.equals(packageName, node.getPackageName())
-                  && matchesLeafText(node)
+                  && matchesLeafText(node, deadline)
                   && AccessibilityNodeInfoUtils.shouldFocusNode(node)
                   && (AccessibilityNodeInfoUtils.isInCollection(node)
                       || AccessibilityNodeInfoUtils.hasMatchingAncestor(

@@ -24,6 +24,7 @@ object ConcurrentNodeQueries {
   private const val THREADS = 8
   private const val PATH_WAIT_MS = 80L
   private const val TREE_WAIT_MS = 300L
+  private const val NATIVE_TREE_WAIT_MS = 35L
   private const val FLAGS = AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_HYBRID or
     AccessibilityNodeInfo.FLAG_PREFETCH_UNINTERRUPTIBLE
   private val executor = NodeQueryExecutor(TAG, THREADS, 16)
@@ -119,8 +120,15 @@ object ConcurrentNodeQueries {
 
   @JvmStatic
   fun hasMatchingDescendant(root: AccessibilityNodeInfoCompat, filter: Filter<AccessibilityNodeInfoCompat>): Boolean {
-    if (!eligible(root) || !WebInterfaceUtils.supportsWebActions(root)) {
+    if (!eligible(root)) {
       return AccessibilityNodeInfoUtils.hasMatchingDescendant(root, filter)
+    }
+    if (!WebInterfaceUtils.supportsWebActions(root)) {
+      if (!executor.isAccepting) {
+        return AccessibilityNodeInfoUtils.hasMatchingDescendant(root, filter)
+      }
+      if (root.childCount <= 0) return false
+      return walk(root, true, 1, NATIVE_TREE_WAIT_MS) { filter.accept(it) }.matches > 0
     }
     return walk(root, true, 1, TREE_WAIT_MS) { filter.accept(it) }.matches > 0
   }

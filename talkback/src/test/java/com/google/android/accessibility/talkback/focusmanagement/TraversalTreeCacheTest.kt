@@ -217,13 +217,25 @@ class TraversalTreeCacheTest {
     val (_, child) = savedOrder()
     assertTrue(TraversalTreeCache.holdsCurrent(child))
 
-    TraversalTreeCache.onCacheOnlyEvent(event(
-      AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED, AccessibilityEvent.CONTENT_CHANGE_TYPE_TEXT))
+    assertFalse(
+      TraversalTreeCache.onCacheOnlyEvent(
+        event(
+          AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
+          AccessibilityEvent.CONTENT_CHANGE_TYPE_TEXT,
+        )
+      )
+    )
     assertTrue(TraversalTreeCache.holds(child))
     assertFalse(TraversalTreeCache.holdsCurrent(child))
 
-    TraversalTreeCache.onCacheOnlyEvent(event(
-      AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED, AccessibilityEvent.CONTENT_CHANGE_TYPE_SUBTREE))
+    assertTrue(
+      TraversalTreeCache.onCacheOnlyEvent(
+        event(
+          AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
+          AccessibilityEvent.CONTENT_CHANGE_TYPE_SUBTREE,
+        )
+      )
+    )
     assertFalse(TraversalTreeCache.holds(child))
   }
 

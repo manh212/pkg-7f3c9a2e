@@ -963,9 +963,7 @@ object TraversalTreeCache {
   fun onAccessibilityEvent(event: AccessibilityEvent): Boolean = applyEvent(event, cacheOnly = false)
 
   @JvmStatic
-  fun onCacheOnlyEvent(event: AccessibilityEvent) {
-    applyEvent(event, cacheOnly = true)
-  }
+  fun onCacheOnlyEvent(event: AccessibilityEvent): Boolean = applyEvent(event, cacheOnly = true)
 
   private fun applyEvent(event: AccessibilityEvent, cacheOnly: Boolean): Boolean {
     val type = event.eventType

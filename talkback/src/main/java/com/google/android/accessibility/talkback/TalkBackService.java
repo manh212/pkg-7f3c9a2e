@@ -1529,13 +1529,17 @@ public class TalkBackService extends AccessibilityServiceCompat
 
   private void invalidateFilteredEvent(AccessibilityEvent event) {
     if (backgroundEventGate.isStrict()) {
-      TraversalTreeCache.onCacheOnlyEvent(event);
+      if (TraversalTreeCache.onCacheOnlyEvent(event)) {
+        prefetchWindowOfClearedOrder(event);
+      }
       if (rootNode == null || WindowCachePolicy.affectsRoot(event, rootNode.getWindowId())) {
         setRootDirty(true);
       }
     } else {
       AsyncTraversalOrder.onEvent(event);
-      TraversalTreeCache.onAccessibilityEvent(event);
+      if (TraversalTreeCache.onAccessibilityEvent(event)) {
+        prefetchWindowOfClearedOrder(event);
+      }
       markRootDirtyForEvent(event);
     }
     PreparedFocusSpeech.onAccessibilityEvent(event);

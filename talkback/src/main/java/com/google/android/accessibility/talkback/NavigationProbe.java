@@ -44,6 +44,8 @@ final class NavigationProbe {
   private volatile int generation;
   private boolean waitingForWeb;
   private int consecutiveWinTimeouts;
+  private int consecutiveUnconfirmed;
+  private int lastRejectedCandidate = -1;
   private long winBackoffUntilUptime;
 
   static String summary() {
@@ -178,6 +180,7 @@ final class NavigationProbe {
       return;
     }
     windows.incrementAndGet();
+    lastRejectedCandidate = -1;
     check(service, previous, started, eventId, generation, 0);
   }
 
@@ -187,6 +190,18 @@ final class NavigationProbe {
     if (timeouts >= 3) {
       long backoffMs = Math.min(30_000L, 5_000L * (timeouts - 2));
       winBackoffUntilUptime = SystemClock.uptimeMillis() + backoffMs;
+    }
+    recordWinUnconfirmed();
+  }
+
+  private void recordWinUnconfirmed() {
+    int unconfirmed = ++consecutiveUnconfirmed;
+    if (ready.get() == 0 && unconfirmed >= 6) {
+      long backoffMs = Math.min(120_000L, 15_000L * (unconfirmed - 5));
+      long until = SystemClock.uptimeMillis() + backoffMs;
+      if (until > winBackoffUntilUptime) {
+        winBackoffUntilUptime = until;
+      }
     }
   }
 
@@ -235,16 +250,20 @@ final class NavigationProbe {
         }
         if (!service.probingWindow(previous)) {
           winNotProbing.incrementAndGet();
+          recordWinUnconfirmed();
           return;
         }
-        if (candidate >= 0) {
+        if (candidate >= 0 && candidate != lastRejectedCandidate) {
           if (service.confirmWindow(previous, candidate, started, eventId)) {
             consecutiveWinTimeouts = 0;
+            consecutiveUnconfirmed = 0;
+            lastRejectedCandidate = -1;
             winBackoffUntilUptime = 0L;
             ready.incrementAndGet();
             winConfirmTotalMs.addAndGet((int) Math.max(0L, SystemClock.uptimeMillis() - started));
             return;
           }
+          lastRejectedCandidate = candidate;
           winConfirmRejected.incrementAndGet();
         }
         check(service, previous, started, eventId, token, step + 1);

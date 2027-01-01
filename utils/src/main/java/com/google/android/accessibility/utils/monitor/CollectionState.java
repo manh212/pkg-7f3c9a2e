@@ -17,6 +17,7 @@
 package com.google.android.accessibility.utils.monitor;
 
 import android.os.Build.VERSION;
+import android.os.SystemClock;
 import android.text.TextUtils;
 import android.util.SparseArray;
 import android.view.accessibility.AccessibilityEvent;
@@ -106,6 +107,12 @@ public class CollectionState {
   private SparseArray<CharSequence> mRowHeaders = new SparseArray<>();
   private SparseArray<CharSequence> mColumnHeaders = new SparseArray<>();
   private int mCollectionLevel = -1;
+  private static final long SHOULD_ENTER_CACHE_TTL_MS = 1500L;
+  private static @Nullable AccessibilityNodeInfoCompat cachedShouldEnterRoot;
+  private static int cachedShouldEnterWindowId = -1;
+  private static int cachedShouldEnterChildCount = -1;
+  private static long cachedShouldEnterTimestampMs;
+  private static boolean cachedShouldEnterResult;
 
   // Automotive sets these strings into the content description to indicate the view is
   // a rotary container, a scrollable container and can be scrolled horizontally by the
@@ -1007,10 +1014,26 @@ public class CollectionState {
     // If the collection is flat and contains other flat collections, then we discard it.
     // We only announce hierarchies of collections if they are explicitly marked hierarchical.
     // Otherwise we announce only the innermost collection.
-    if (FILTER_FLAT_COLLECTION.accept(collectionRoot)
-        && ConcurrentNodeQueries.hasMatchingDescendant(
-            collectionRoot, FILTER_FLAT_COLLECTION)) {
-      return false;
+    if (FILTER_FLAT_COLLECTION.accept(collectionRoot)) {
+      int windowId = collectionRoot.getWindowId();
+      int childCount = collectionRoot.getChildCount();
+      long now = SystemClock.uptimeMillis();
+      if (cachedShouldEnterRoot != null
+          && cachedShouldEnterWindowId == windowId
+          && cachedShouldEnterChildCount == childCount
+          && now >= cachedShouldEnterTimestampMs
+          && now - cachedShouldEnterTimestampMs < SHOULD_ENTER_CACHE_TTL_MS
+          && collectionRoot.equals(cachedShouldEnterRoot)) {
+        return cachedShouldEnterResult;
+      }
+      boolean enter =
+          !ConcurrentNodeQueries.hasMatchingDescendant(collectionRoot, FILTER_FLAT_COLLECTION);
+      cachedShouldEnterRoot = AccessibilityNodeInfoCompat.obtain(collectionRoot);
+      cachedShouldEnterWindowId = windowId;
+      cachedShouldEnterChildCount = childCount;
+      cachedShouldEnterTimestampMs = now;
+      cachedShouldEnterResult = enter;
+      return enter;
     }
 
     return true;

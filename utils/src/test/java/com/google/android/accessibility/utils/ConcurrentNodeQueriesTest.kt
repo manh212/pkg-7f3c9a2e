@@ -98,4 +98,22 @@ class ConcurrentNodeQueriesTest {
       work.forEach { assertTrue(it.get(2, TimeUnit.SECONDS)) }
     } finally { release.countDown() }
   }
+
+  private fun nativeNode() = AccessibilityNodeInfoCompat.wrap(
+    AccessibilityNodeInfo.obtain(View(RuntimeEnvironment.getApplication())).apply {
+      packageName = "example.native"
+      ReflectionHelpers.setField(this, "mWindowId", 4)
+    })
+
+  @Test fun nativeHasMatchingDescendantSkipsEmptyTree() {
+    val checks = AtomicInteger()
+    val result = ConcurrentNodeQueries.hasMatchingDescendant(nativeNode(), object : Filter<AccessibilityNodeInfoCompat>() {
+      override fun accept(node: AccessibilityNodeInfoCompat): Boolean {
+        checks.incrementAndGet()
+        return true
+      }
+    })
+    assertFalse(result)
+    assertEquals(0, checks.get())
+  }
 }

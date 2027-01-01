@@ -701,7 +701,11 @@ public class FocusActionRecord {
         nodeAtSamePosition = null;
       }
       boolean collection = focusActionRecord.isCollectionPath(nodePath);
-      if (collection && (nodeAtSamePosition == null || !nodePath.matchesLeafText(nodeAtSamePosition))) {
+      boolean leafMatches =
+          collection
+              && nodeAtSamePosition != null
+              && nodePath.matchesLeafText(nodeAtSamePosition, searchDeadline);
+      if (collection && !searchDeadline.shouldStop() && !leafMatches) {
         AccessibilityNodeInfoCompat matchingItem =
             nodePath.findUniqueCollectionItem(
                 root, lastFocusedNode.getPackageName(), searchDeadline);
@@ -710,7 +714,7 @@ public class FocusActionRecord {
         }
       }
       if (nodeAtSamePosition != null
-          && ((collection && !nodePath.matchesLeafText(nodeAtSamePosition))
+          && ((collection && !leafMatches)
               || nodePath.hasDifferentNonEmptyLeafText(nodeAtSamePosition))) {
         // The node at the recorded position shows different content — the list re-sorted
         // while the user was away, or the recorded row scrolled off-screen and is unbound

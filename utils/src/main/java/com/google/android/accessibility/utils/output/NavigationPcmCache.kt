@@ -882,12 +882,12 @@ class NavigationPcmCache(context: Context) {
     private const val BASE_SYNTHESIS_TIMEOUT_MS = 2_000L
     private const val SYNTHESIS_TIMEOUT_PER_CHAR_MS = 2L
     private const val MAX_SYNTHESIS_TIMEOUT_MS = 4_000L
-    private const val STREAMING_PROGRESS_TIMEOUT_MS = 2_000L
+    private const val STREAMING_PROGRESS_TIMEOUT_MS = 2_500L
     private const val MAX_TOTAL_SYNTHESIS_MS = 6_000L
     private const val PROGRESS_REFRESH_MIN_INTERVAL_MS = 500L
     internal const val FOREGROUND_SPEECH_QUIET_MS = 250L
     private const val ENGINE_INIT_TIMEOUT_MS = 5_000L
-    internal const val MAX_CONSECUTIVE_TIMEOUTS = 2
+    internal const val MAX_CONSECUTIVE_TIMEOUTS = 3
     internal const val MAX_CONSECUTIVE_SYNTH_FAILURES = 4
     internal fun timeoutBackoffMs(previousResets: Int): Long =
       (5_000L shl previousResets.coerceIn(0, 4)).coerceAtMost(60_000L)
