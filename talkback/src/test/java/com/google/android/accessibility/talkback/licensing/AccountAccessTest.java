@@ -67,6 +67,80 @@ public final class AccountAccessTest {
     assertTrue(data.getBoolean("renewal_unavailable"));
   }
 
+  @Test public void explicitSessionRepairUsesOneFreshChallengeWhenServerRequestsIt() throws Exception {
+    org.json.JSONObject first = new org.json.JSONObject().put("prepare_enrollment", true);
+    org.json.JSONObject fresh = new org.json.JSONObject().put("renew_attestation", true);
+    java.util.List<String> calls = new java.util.ArrayList<>();
+    AccountSession.SessionChallengeAttempt attempt = AccountSession.recoverEnrollmentChallenge(
+        first, true, () -> true,
+        () -> {
+          calls.add("claim");
+          return io.meridian.licensing.VpsConnection.EnrollmentPreparation.RENEWAL_READY;
+        },
+        () -> { calls.add("challenge"); return fresh; });
+    assertSame(fresh, attempt.challenge);
+    assertEquals(java.util.Arrays.asList("claim", "challenge"), calls);
+    assertFalse(attempt.sendClaimedAttestation);
+  }
+
+  @Test public void alreadyClaimedProofCanBeSentWithoutAnotherChallenge() throws Exception {
+    org.json.JSONObject first = new org.json.JSONObject().put("prepare_enrollment", true);
+    AccountSession.SessionChallengeAttempt attempt = AccountSession.recoverEnrollmentChallenge(
+        first, true, () -> true,
+        () -> io.meridian.licensing.VpsConnection.EnrollmentPreparation.CLAIMED,
+        () -> { throw new AssertionError("No replacement challenge"); });
+    assertSame(first, attempt.challenge);
+    assertTrue(attempt.sendClaimedAttestation);
+  }
+
+  @Test public void backgroundAndLegacySessionsDoNotPreflightRepair() throws Exception {
+    org.json.JSONObject first = new org.json.JSONObject().put("prepare_enrollment", true);
+    org.json.JSONObject normal = new org.json.JSONObject();
+    org.json.JSONObject renewing = new org.json.JSONObject()
+        .put("prepare_enrollment", true).put("renew_attestation", true);
+    for (org.json.JSONObject input : new org.json.JSONObject[] {first, normal, renewing}) {
+      AccountSession.SessionChallengeAttempt attempt = AccountSession.recoverEnrollmentChallenge(
+          input, input != first, () -> true,
+          () -> { throw new AssertionError("No enrollment claim"); },
+          () -> { throw new AssertionError("No replacement challenge"); });
+      assertSame(input, attempt.challenge);
+      assertFalse(attempt.sendClaimedAttestation);
+    }
+  }
+
+  @Test public void failedRepairDoesNotInterruptSession() throws Exception {
+    org.json.JSONObject first = new org.json.JSONObject().put("prepare_enrollment", true);
+    for (AccountSession.EnrollmentPreflight preflight : new AccountSession.EnrollmentPreflight[] {
+        () -> { throw new java.io.IOException("Network"); },
+        () -> io.meridian.licensing.VpsConnection.EnrollmentPreparation.UNAVAILABLE,
+        () -> io.meridian.licensing.VpsConnection.EnrollmentPreparation.RENEWAL_READY}) {
+      AccountSession.SessionChallengeAttempt attempt = AccountSession.recoverEnrollmentChallenge(
+          first, true, () -> true, preflight, () -> { throw new java.io.IOException("Network"); });
+      assertSame(first, attempt.challenge);
+      assertFalse(attempt.sendClaimedAttestation);
+    }
+  }
+
+  @Test public void changedIdentityCannotStartOrContinueSessionRepair() throws Exception {
+    org.json.JSONObject first = new org.json.JSONObject().put("prepare_enrollment", true);
+    java.util.concurrent.atomic.AtomicBoolean current = new java.util.concurrent.atomic.AtomicBoolean();
+    for (boolean initiallyCurrent : new boolean[] {false, true}) {
+      current.set(initiallyCurrent);
+      try {
+        AccountSession.recoverEnrollmentChallenge(first, true, current::get,
+            () -> {
+              assertTrue(initiallyCurrent);
+              current.set(false);
+              return io.meridian.licensing.VpsConnection.EnrollmentPreparation.RENEWAL_READY;
+            },
+            () -> { throw new AssertionError("Identity no longer current"); });
+        fail("Changed identity must stop session repair");
+      } catch (java.io.IOException expected) {
+        assertFalse(current.get());
+      }
+    }
+  }
+
   @Test public void modelCleanupPreservesPersonalData() throws Exception {
     java.io.File root = java.nio.file.Files.createTempDirectory("models").toFile();
     for (String path : new String[] {"local-tts/manual-runtime-profiles.json", "models/personal.onnx",
