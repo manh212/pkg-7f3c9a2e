@@ -197,6 +197,70 @@ class FocusActorForScreenStateChangeTest {
     assertEquals(1, RootsShadow.rootRequests)
   }
 
+  @Test
+  fun initialFocusSkipsWindowTitleButKeepsToolbarNavigateUpButton() {
+    val root = root()
+    val app = window(APP, AccessibilityWindowInfo.TYPE_APPLICATION, root)
+    shadowOf(service).setWindows(listOf(app))
+
+    val titleNode = AccessibilityNodeInfo.obtain(View(service)).apply {
+      packageName = APP_PACKAGE
+      className = "android.widget.TextView"
+      text = "Window $APP"
+      isVisibleToUser = true
+      isEnabled = true
+      isFocusable = false
+      isClickable = false
+      setBoundsInScreen(Rect(200, 0, 800, 120))
+      shadowOf(this).setAccessibilityWindowInfo(app)
+      shadowOf(root).addChild(this)
+    }
+    assertNotNull(titleNode)
+
+    val toolbar = AccessibilityNodeInfo.obtain(View(service)).apply {
+      packageName = APP_PACKAGE
+      className = "androidx.appcompat.widget.Toolbar"
+      isVisibleToUser = true
+      isEnabled = true
+      setBoundsInScreen(Rect(0, 0, 1080, 150))
+      shadowOf(this).setAccessibilityWindowInfo(app)
+      shadowOf(root).addChild(this)
+    }
+
+    val upButton = AccessibilityNodeInfo.obtain(View(service)).apply {
+      packageName = APP_PACKAGE
+      className = "android.widget.ImageButton"
+      contentDescription = "Quay lại"
+      isVisibleToUser = true
+      isEnabled = true
+      isClickable = true
+      isFocusable = true
+      setBoundsInScreen(Rect(0, 0, 120, 120))
+      shadowOf(this).setAccessibilityWindowInfo(app)
+      shadowOf(toolbar).addChild(this)
+    }
+    assertNotNull(upButton)
+
+    val firstContent = AccessibilityNodeInfo.obtain(View(service)).apply {
+      packageName = APP_PACKAGE
+      className = "android.widget.Button"
+      text = "Mục nội dung"
+      isVisibleToUser = true
+      isEnabled = true
+      isClickable = true
+      isFocusable = true
+      setBoundsInScreen(Rect(0, 200, 1080, 350))
+      shadowOf(this).setAccessibilityWindowInfo(app)
+      shadowOf(root).addChild(this)
+    }
+    assertNotNull(firstContent)
+
+    assertTrue(
+      actor.focusOnRequestInitialNodeOrFirstFocusableNonTitleNode(screen(app), EVENT_ID_UNTRACKED)
+    )
+    assertEquals(listOf("Quay lại"), focused.map { it?.contentDescription?.toString() })
+  }
+
   /** Restores the last focus into [active], counting only the roots that fetches. */
   private fun restore(active: AccessibilityWindowInfo): Boolean {
     val memoryRecorder = AccessibilityFocusActionHistory::class.java

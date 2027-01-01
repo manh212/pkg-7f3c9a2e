@@ -1,0 +1,3 @@
+Khi vào cửa sổ mới, Meridian không còn bỏ qua nút Quay lại trên thanh công cụ và chặn các nút bấm thường hoặc ô nhập liệu tự cướp tiêu điểm khi bạn vừa vuốt hoặc chạm mục khác.
+Cải thiện độ ổn định khi ghi nhớ và khôi phục tiêu điểm lúc quay lại màn hình trước hoặc chuyển giữa các ứng dụng, kể cả khi thao tác nhanh, bật hoạt ảnh hệ thống hoặc màn hình có nhiều phần tử và thanh tab ở cuối.
+Tự động khôi phục tiêu điểm im lặng sau thời gian hồi nếu ứng dụng vẽ lại giao diện liên tục làm mất tiêu điểm, và cải thiện độ ổn định phản hồi tiêu điểm trên trang web nặng.

@@ -30,7 +30,9 @@ import com.google.android.accessibility.talkback.focusmanagement.action.Navigati
 import com.google.android.accessibility.talkback.focusmanagement.NavigationTarget;
 import com.google.android.accessibility.talkback.focusmanagement.interpreter.ScreenState;
 import com.google.android.accessibility.talkback.focusmanagement.memory.FocusRestoreCoordinator;
+import com.google.android.accessibility.talkback.focusmanagement.memory.FocusTargetFingerprint;
 import com.google.android.accessibility.talkback.focusmanagement.memory.ScreenFocusMemoryStore;
+import com.google.android.accessibility.talkback.focusmanagement.memory.SemanticScreenKey;
 import com.google.android.accessibility.utils.AccessibilityEventUtils;
 import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils;
 import com.google.android.accessibility.utils.AccessibilityWindowInfoUtils;
@@ -46,12 +48,12 @@ import com.google.auto.value.AutoValue;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
 import org.checkerframework.checker.nullness.qual.NonNull;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
@@ -267,7 +269,7 @@ public final class AccessibilityFocusActionHistory {
    *
    * <p>It needs more time for webview to focus on the new element.
    */
-  static final int WEB_TIMEOUT_TOLERANCE_MS = 500;
+  static final int WEB_TIMEOUT_TOLERANCE_MS = 800;
 
   /**
    * Maximum difference between action time and event time on TV, within which we think the event
@@ -598,13 +600,17 @@ public final class AccessibilityFocusActionHistory {
 
     if (ScreenFocusMemoryStore.isUserIntentionalSource(extraData)
         && !WebInterfaceUtils.isWebDocumentRoot(node)
+        && !PackageManagerUtils.isTalkBackPackage(node.getPackageName())
         && currentScreenState != null
         && currentScreenState.getActiveWindow() != null
         && currentScreenState.getActiveWindow().getId() == windowId) {
+      FocusTargetFingerprint preCaptured = FocusTargetFingerprint.capture(node, actionTime);
       scheduleMemoryStoreRecord(
           AccessibilityNodeInfoCompat.obtain(node),
+          preCaptured,
           extraData,
           currentScreenState,
+          windowIdentifier,
           windowId,
           actionTime);
     }
@@ -615,10 +621,6 @@ public final class AccessibilityFocusActionHistory {
     }
   }
 
-  /**
-   * Single-thread background executor for Focus Memory v2 recording. Uses latest-wins coalescing
-   * so rapid swipes never queue redundant Binder IPCs or block the main thread.
-   */
   private static final ExecutorService MEMORY_RECORD_EXECUTOR =
       Executors.newSingleThreadExecutor(
           r -> {
@@ -627,65 +629,109 @@ public final class AccessibilityFocusActionHistory {
             return t;
           });
 
-  private final AtomicReference<Runnable> pendingMemoryRecord = new AtomicReference<>();
+  private final Object pendingMemoryLock = new Object();
+  private final LinkedHashMap<Integer, Runnable> pendingMemoryRecordsByWindow =
+      new LinkedHashMap<>();
+  private boolean memoryRecordWorkerRunning = false;
+  private final LruCache<WindowIdentifier, SemanticScreenKey> lastKnownScreenKeyByWindow =
+      new LruCache<>(MAXIMUM_WINDOW_MAP_SIZE);
 
   private void scheduleMemoryStoreRecord(
       @NonNull AccessibilityNodeInfoCompat nodeCopy,
+      @Nullable FocusTargetFingerprint preCaptured,
       @NonNull FocusActionInfo extraData,
       @NonNull ScreenState currentScreenState,
+      @NonNull WindowIdentifier windowIdentifier,
       int windowId,
       long actionTime) {
     long generation = historyGeneration;
     Runnable task =
         () -> {
           try {
-            if (generation != historyGeneration || currentScreenState.getActiveWindow() == null
-                || currentScreenState.getActiveWindow().getId() != windowId) {
+            if (generation != historyGeneration
+                || PackageManagerUtils.isTalkBackPackage(nodeCopy.getPackageName())) {
               return;
             }
-            if (PackageManagerUtils.isTalkBackPackage(nodeCopy.getPackageName())) {
-              // Avoid forcing uncached Binder IPCs (getRootCompat / refresh) back onto Meridian's
-              // own main thread while scrolling or navigating its Settings/Commands RecyclerViews.
-              return;
-            }
+            boolean sameActiveWindow =
+                currentScreenState.getActiveWindow() != null
+                    && currentScreenState.getActiveWindow().getId() == windowId;
             AccessibilityNodeInfoCompat activeRoot =
-                AccessibilityWindowInfoUtils.getRootCompat(currentScreenState.getActiveWindow());
-            if (activeRoot == null || generation != historyGeneration) return;
+                sameActiveWindow
+                    ? AccessibilityWindowInfoUtils.getRootCompat(
+                        currentScreenState.getActiveWindow())
+                    : null;
+            if (generation != historyGeneration) {
+              return;
+            }
             boolean visible = nodeCopy.refresh() && nodeCopy.isVisibleToUser();
-            if (generation != historyGeneration || !visible) {
+            if (generation != historyGeneration) {
               return;
             }
             int refreshedWindowId = nodeCopy.getWindowId();
-            if (refreshedWindowId != -1 && refreshedWindowId != windowId) {
-              return;
-            }
-            // Verify window membership without O(N) top-down hasDescendant() tree traversal.
-            if (!nodeCopy.equals(activeRoot) && refreshedWindowId != windowId) {
-              AccessibilityNodeInfoCompat nodeRoot = AccessibilityNodeInfoUtils.getRoot(nodeCopy);
-              if (nodeRoot == null || !nodeRoot.equals(activeRoot)) {
+            boolean validWindow = refreshedWindowId == -1 || refreshedWindowId == windowId;
+            if (activeRoot != null && visible && validWindow) {
+              if (!nodeCopy.equals(activeRoot) && refreshedWindowId != windowId) {
+                AccessibilityNodeInfoCompat nodeRoot = AccessibilityNodeInfoUtils.getRoot(nodeCopy);
+                if (nodeRoot == null || !nodeRoot.equals(activeRoot)) {
+                  return;
+                }
+              }
+              if (generation != historyGeneration) {
                 return;
               }
+              SemanticScreenKey recordedKey =
+                  preCaptured != null
+                      ? memoryStore.recordPreCaptured(
+                          activeRoot, preCaptured, currentScreenState, windowId, actionTime)
+                      : memoryStore.recordIfUserIntentional(
+                          activeRoot, nodeCopy, extraData, currentScreenState, windowId, actionTime);
+              if (recordedKey != null && generation == historyGeneration) {
+                lastKnownScreenKeyByWindow.put(windowIdentifier, recordedKey);
+                restoreCoordinator.noteUserFocusedScreen(recordedKey, actionTime);
+              }
+              return;
             }
-            if (generation != historyGeneration) return;
-            com.google.android.accessibility.talkback.focusmanagement.memory.SemanticScreenKey
-                recordedKey =
-                    memoryStore.recordIfUserIntentional(
-                        activeRoot, nodeCopy, extraData, currentScreenState, windowId, actionTime);
-            if (recordedKey != null && generation == historyGeneration) {
-              restoreCoordinator.noteUserFocusedScreen(recordedKey, actionTime);
+            if (preCaptured != null) {
+              SemanticScreenKey cachedKey = lastKnownScreenKeyByWindow.get(windowIdentifier);
+              CharSequence pkg = nodeCopy.getPackageName();
+              String normalizedPkg =
+                  pkg == null ? "" : pkg.toString().trim().toLowerCase(java.util.Locale.ROOT);
+              if (cachedKey != null
+                  && (normalizedPkg.isEmpty()
+                      || cachedKey.getPackageName().equals(normalizedPkg))) {
+                SemanticScreenKey recordedKey =
+                    memoryStore.recordForKey(cachedKey, preCaptured, actionTime);
+                if (recordedKey != null && generation == historyGeneration) {
+                  restoreCoordinator.noteUserFocusedScreen(recordedKey, actionTime);
+                }
+              }
             }
           } catch (RuntimeException e) {
             LogUtils.d(TAG, "Skipped background focus memory record: %s", e.getMessage());
           }
         };
-    boolean wasIdle = pendingMemoryRecord.getAndSet(task) == null;
-    if (wasIdle) {
+    boolean startWorker;
+    synchronized (pendingMemoryLock) {
+      pendingMemoryRecordsByWindow.put(windowId, task);
+      startWorker = !memoryRecordWorkerRunning;
+      if (startWorker) {
+        memoryRecordWorkerRunning = true;
+      }
+    }
+    if (startWorker) {
       MEMORY_RECORD_EXECUTOR.execute(
           () -> {
             while (true) {
-              Runnable next = pendingMemoryRecord.getAndSet(null);
-              if (next == null) {
-                return;
+              Runnable next;
+              synchronized (pendingMemoryLock) {
+                Iterator<Map.Entry<Integer, Runnable>> iterator =
+                    pendingMemoryRecordsByWindow.entrySet().iterator();
+                if (!iterator.hasNext()) {
+                  memoryRecordWorkerRunning = false;
+                  return;
+                }
+                next = iterator.next().getValue();
+                iterator.remove();
               }
               next.run();
             }
@@ -1013,7 +1059,10 @@ public final class AccessibilityFocusActionHistory {
     }
     historyGeneration++;
     historyHandler.removeCallbacksAndMessages(null);
-    pendingMemoryRecord.set(null);
+    synchronized (pendingMemoryLock) {
+      pendingMemoryRecordsByWindow.clear();
+    }
+    lastKnownScreenKeyByWindow.evictAll();
     for (FocusActionRecord record : focusActionRecordList) {
       if (record.isPathCapturePending()) record.cancelPathCapture();
     }

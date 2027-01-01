@@ -652,7 +652,7 @@ public class FocusManagerInternalTest {
   }
 
   @Test
-  public void userIntentFocusGuard_suppressesSameWindowSyncFor500MsButAllowsEditableFocus() {
+  public void userIntentFocusGuard_suppressesSameWindowSyncIncludingUnrelatedEditText() {
     AccessibilityNodeInfoCompat touched = node();
     long t0 = SystemClock.uptimeMillis();
     assertTrue(
@@ -677,9 +677,8 @@ public class FocusManagerInternalTest {
     AccessibilityWindowInfo sameWin = new AccessibilityWindowInfo();
     shadowOf(sameWin).setId(7);
     shadowOf(editableInfo).setAccessibilityWindowInfo(sameWin);
-    assertFalse(
-        focusManager.shouldSuppressInputFocusSyncForUserIntent(
-            AccessibilityNodeInfoCompat.wrap(editableInfo), t0 + 100L));
+    AccessibilityNodeInfoCompat unrelatedEdit = AccessibilityNodeInfoCompat.wrap(editableInfo);
+    assertTrue(focusManager.shouldSuppressInputFocusSyncForUserIntent(unrelatedEdit, t0 + 100L));
 
     AccessibilityNodeInfo otherWinInfo = AccessibilityNodeInfo.obtain();
     otherWinInfo.setPackageName("com.example.other");
@@ -689,6 +688,13 @@ public class FocusManagerInternalTest {
     assertFalse(
         focusManager.shouldSuppressInputFocusSyncForUserIntent(
             AccessibilityNodeInfoCompat.wrap(otherWinInfo), t0 + 100L));
+
+    assertTrue(
+        focusManager.performAccessibilityFocusActionInternal(
+            unrelatedEdit,
+            FocusActionInfo.builder().setSourceAction(FocusActionInfo.TOUCH_EXPLORATION).build(),
+            null));
+    assertFalse(focusManager.shouldSuppressInputFocusSyncForUserIntent(unrelatedEdit, t0 + 100L));
   }
 
   @Test
@@ -744,5 +750,168 @@ public class FocusManagerInternalTest {
     assertFalse(
         FocusManagerInternal.shouldSuppressPostScrollFallbackFocus(
             FocusActionInfo.SYNCED_INPUT_FOCUS, true, false));
+  }
+
+  @Test
+  public void findInitialFocusFromTargetWindowRoot_skipsTitleAndNonEditableInputFocusKeepsUpButton() {
+    AccessibilityWindowInfo window = new AccessibilityWindowInfo();
+    shadowOf(window).setId(15);
+    shadowOf(window).setType(AccessibilityWindowInfo.TYPE_APPLICATION);
+    shadowOf(window).setActive(true);
+    shadowOf(window).setFocused(true);
+    shadowOf(window).setBoundsInScreen(new Rect(0, 0, 1080, 2340));
+
+    AccessibilityNodeInfo root = AccessibilityNodeInfo.obtain();
+    root.setPackageName("com.example.app");
+    root.setClassName("android.widget.FrameLayout");
+    root.setVisibleToUser(true);
+    root.setBoundsInScreen(new Rect(0, 0, 1080, 2340));
+    shadowOf(root).setAccessibilityWindowInfo(window);
+    shadowOf(window).setRoot(root);
+
+    AccessibilityNodeInfo title = AccessibilityNodeInfo.obtain();
+    title.setPackageName("com.example.app");
+    title.setClassName("android.widget.TextView");
+    title.setText("Cài đặt");
+    title.setVisibleToUser(true);
+    title.setEnabled(true);
+    title.setFocusable(false);
+    title.setClickable(false);
+    title.setBoundsInScreen(new Rect(200, 0, 800, 120));
+    shadowOf(title).setAccessibilityWindowInfo(window);
+    shadowOf(root).addChild(title);
+
+    AccessibilityNodeInfo upButton = AccessibilityNodeInfo.obtain();
+    upButton.setPackageName("com.example.app");
+    upButton.setClassName("android.widget.ImageButton");
+    upButton.setContentDescription("Quay lại");
+    upButton.setVisibleToUser(true);
+    upButton.setEnabled(true);
+    upButton.setFocusable(true);
+    upButton.setClickable(true);
+    upButton.setBoundsInScreen(new Rect(0, 0, 120, 120));
+    shadowOf(upButton).setAccessibilityWindowInfo(window);
+    shadowOf(root).addChild(upButton);
+
+    AccessibilityNodeInfo nonEditableFocused = AccessibilityNodeInfo.obtain();
+    nonEditableFocused.setPackageName("com.example.app");
+    nonEditableFocused.setClassName("android.widget.Button");
+    nonEditableFocused.setText("Nút khác");
+    nonEditableFocused.setVisibleToUser(true);
+    nonEditableFocused.setEnabled(true);
+    nonEditableFocused.setFocusable(true);
+    nonEditableFocused.setClickable(true);
+    nonEditableFocused.setFocused(true);
+    nonEditableFocused.setBoundsInScreen(new Rect(0, 300, 500, 450));
+    shadowOf(nonEditableFocused).setAccessibilityWindowInfo(window);
+    shadowOf(root).addChild(nonEditableFocused);
+
+    com.google.android.accessibility.utils.input.WindowsDelegate windows =
+        new com.google.android.accessibility.utils.input.WindowsDelegate() {
+          @Override
+          public CharSequence getWindowTitle(int windowId) {
+            return "Cài đặt";
+          }
+
+          @Override
+          public CharSequence getAccessibilityPaneTitle(int windowId) {
+            return "";
+          }
+
+          @Override
+          public boolean isSplitScreenMode(int displayId) {
+            return false;
+          }
+
+          @Override
+          public boolean hasAccessibilityPane(int windowId) {
+            return false;
+          }
+        };
+
+    com.google.android.accessibility.talkback.focusmanagement.interpreter.ScreenState state =
+        new com.google.android.accessibility.talkback.focusmanagement.interpreter.ScreenState(
+            windows, window, SystemClock.uptimeMillis());
+    AtomicInteger type = new AtomicInteger(FocusActionInfo.UNDEFINED);
+    FocusFinder finder =
+        new FocusFinder(service) {
+          @Override
+          public AccessibilityNodeInfoCompat findFocusCompat(int focusType) {
+            if (focusType == AccessibilityNodeInfo.FOCUS_INPUT) {
+              return AccessibilityNodeInfoCompat.wrap(nonEditableFocused);
+            }
+            return null;
+          }
+        };
+
+    AccessibilityNodeInfoCompat result =
+        FocusManagerInternal.findInitialFocusFromTargetWindowRoot(
+            service, AccessibilityNodeInfoCompat.wrap(root), state, history.reader, finder, type);
+    assertNotNull(result);
+    assertEquals("Quay lại", result.getContentDescription().toString());
+    assertEquals(FocusActionInfo.FIRST_FOCUSABLE_NODE, type.get());
+  }
+
+  @Test
+  public void ensureFocusOnScreen_allowsSilentRecoveryAfterSkipRefocusCooldown() {
+    driveStableScreenState();
+    focusManager.setActorState(
+        new com.google.android.accessibility.talkback.ActorStateWritable(
+            null, null, null, null, history.reader, null, null, null, null, null, null, null, null,
+            null));
+    java.util.List<FocusActionInfo> emitted = new java.util.ArrayList<>();
+    focusManager.setPipeline(
+        feedback -> {
+          if (feedback.failovers().size() > 0 && feedback.failovers().get(0).focus() != null) {
+            emitted.add(feedback.failovers().get(0).focus().focusActionInfo());
+          }
+          return true;
+        });
+
+    AccessibilityWindowInfo window = new AccessibilityWindowInfo();
+    shadowOf(window).setId(7);
+    shadowOf(window).setType(AccessibilityWindowInfo.TYPE_APPLICATION);
+    shadowOf(window).setActive(true);
+    shadowOf(window).setBoundsInScreen(new Rect(0, 0, 1080, 2340));
+
+    AccessibilityNodeInfo root = AccessibilityNodeInfo.obtain();
+    root.setPackageName("com.example.chat");
+    root.setClassName("android.widget.FrameLayout");
+    root.setVisibleToUser(true);
+    root.setBoundsInScreen(new Rect(0, 0, 1080, 2340));
+    shadowOf(root).setAccessibilityWindowInfo(window);
+    shadowOf(root).setRefreshReturnValue(true);
+    shadowOf(window).setRoot(root);
+
+    AccessibilityNodeInfo item = AccessibilityNodeInfo.obtain();
+    item.setPackageName("com.example.chat");
+    item.setClassName("android.widget.Button");
+    item.setText("Tin nhắn");
+    item.setVisibleToUser(true);
+    item.setEnabled(true);
+    item.setFocusable(true);
+    item.setClickable(true);
+    item.setBoundsInScreen(new Rect(0, 200, 1080, 350));
+    shadowOf(item).setAccessibilityWindowInfo(window);
+    shadowOf(item).setRefreshReturnValue(true);
+    shadowOf(root).addChild(item);
+
+    long t0 = SystemClock.uptimeMillis();
+    history.onAccessibilityFocusAction(
+        AccessibilityNodeInfoCompat.wrap(item),
+        FocusActionInfo.builder().setSourceAction(FocusActionInfo.ENSURE_ON_SCREEN).build(),
+        t0,
+        screenStateMonitor.state.getStableScreenState());
+
+    assertTrue(focusManager.ensureAccessibilityFocusOnScreen(null));
+    assertEquals(1, emitted.size());
+    assertFalse(emitted.get(0).forceMuteFeedback);
+
+    assertFalse(focusManager.ensureAccessibilityFocusOnScreen(null));
+
+    shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(1600));
+    assertTrue(focusManager.ensureAccessibilityFocusOnScreen(null));
+    assertEquals(2, emitted.size());
+    assertTrue(emitted.get(1).forceMuteFeedback);
   }
 }

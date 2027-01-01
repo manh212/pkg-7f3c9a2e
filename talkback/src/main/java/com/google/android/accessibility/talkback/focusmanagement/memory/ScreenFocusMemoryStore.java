@@ -141,6 +141,19 @@ public final class ScreenFocusMemoryStore {
     return storeEntry(key, fingerprint, now, expectedGeneration) ? key : null;
   }
 
+  @Nullable
+  public SemanticScreenKey recordForKey(
+      @Nullable SemanticScreenKey key,
+      @Nullable FocusTargetFingerprint fingerprint,
+      long actionTimeUptimeMs) {
+    if (key == null || fingerprint == null) {
+      return null;
+    }
+    long expectedGeneration = currentGeneration();
+    long now = actionTimeUptimeMs > 0 ? actionTimeUptimeMs : SystemClock.uptimeMillis();
+    return storeEntry(key, fingerprint, now, expectedGeneration) ? key : null;
+  }
+
   private synchronized long currentGeneration() {
     return generation;
   }

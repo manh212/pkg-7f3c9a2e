@@ -28,7 +28,7 @@ import java.util.regex.Pattern;
  */
 public final class FocusTargetFingerprint {
 
-  private static final int MAX_TREE_SCAN_NODES = 350;
+  private static final int MAX_TREE_SCAN_NODES = 600;
 
   private static final Pattern DYNAMIC_STATUS_PATTERN =
       Pattern.compile(

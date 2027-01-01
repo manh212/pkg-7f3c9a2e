@@ -201,4 +201,78 @@ public class BackFocusRestoreTest {
 
     assertFalse(ScreenFocusMemoryStore.ensureRestoreTargetVisible(stuckHidden));
   }
+
+  @Test
+  @Config(sdk = 34, shadows = FlaggedNodeShadow.class)
+  public void recordForKey_storesPreCapturedTargetForFastTransitionFallback() {
+    ScreenFocusMemoryStore store = new ScreenFocusMemoryStore();
+    SemanticScreenKey key =
+        new SemanticScreenKey("com.example.app", "danh sách", "", "hdr:tin nhắn", -1);
+    AccessibilityNodeInfoCompat root =
+        makeNode(null, "android.widget.FrameLayout", "", new Rect(0, 0, 1080, 2400));
+    root.setFocusable(false);
+    root.setClickable(false);
+    AccessibilityNodeInfoCompat item =
+        makeNode(root, "android.widget.Button", "Cuộc trò chuyện A", new Rect(0, 300, 1080, 450));
+    FocusTargetFingerprint fp = FocusTargetFingerprint.capture(item, 6000L);
+    assertNotNull(fp);
+
+    assertEquals(key, store.recordForKey(key, fp, 6000L));
+    ScreenFocusMemoryStore.MemoryEntry entry = store.lookupExact(key);
+    assertNotNull(entry);
+    assertEquals("cuộc trò chuyện a", entry.fingerprint.getNormalizedLabel());
+  }
+
+  @Test
+  @Config(sdk = 34, shadows = FlaggedNodeShadow.class)
+  public void semanticScreenKey_capturesTrailingSelectedTabBeyondFirst160Nodes() {
+    AccessibilityNodeInfoCompat root =
+        makeNode(null, "android.widget.FrameLayout", "", new Rect(0, 0, 1080, 2400));
+    root.setFocusable(false);
+    root.setClickable(false);
+    AccessibilityNodeInfoCompat content =
+        makeNode(root, "android.widget.LinearLayout", "", new Rect(0, 0, 1080, 2200));
+    content.setFocusable(false);
+    content.setClickable(false);
+    for (int i = 0; i < 180; i++) {
+      AccessibilityNodeInfoCompat filler =
+          makeNode(content, "android.view.View", "", new Rect(0, i * 10, 100, i * 10 + 10));
+      filler.setFocusable(false);
+      filler.setClickable(false);
+    }
+    AccessibilityNodeInfoCompat bottomNav =
+        makeNode(root, "android.widget.FrameLayout", "", new Rect(0, 2200, 1080, 2400));
+    bottomNav.setFocusable(false);
+    bottomNav.setClickable(false);
+    AccessibilityNodeInfoCompat tab =
+        makeNode(bottomNav, "android.widget.Button", "Trang chủ", new Rect(0, 2200, 300, 2400));
+    tab.setSelected(true);
+
+    SemanticScreenKey key = SemanticScreenKey.create(root, null, 11);
+    assertNotNull(key);
+    assertTrue(key.getStructureSignature().contains("sel:trang chủ"));
+  }
+
+  @Test
+  @Config(sdk = 34, shadows = FlaggedNodeShadow.class)
+  public void findBestMatch_locatesTargetBeyondOld350NodeCap() {
+    AccessibilityNodeInfoCompat root =
+        makeNode(null, "android.widget.FrameLayout", "", new Rect(0, 0, 1080, 2400));
+    root.setFocusable(false);
+    root.setClickable(false);
+    for (int i = 0; i < 400; i++) {
+      AccessibilityNodeInfoCompat filler =
+          makeNode(root, "android.view.View", "", new Rect(0, 0, 10, 10));
+      filler.setFocusable(false);
+      filler.setClickable(false);
+    }
+    AccessibilityNodeInfoCompat target =
+        makeNode(root, "android.widget.Button", "Mục nằm sâu 401", new Rect(0, 1500, 1080, 1650));
+    FocusTargetFingerprint fp = FocusTargetFingerprint.capture(target, 1000L);
+    assertNotNull(fp);
+
+    AccessibilityNodeInfoCompat found = fp.findBestMatch(root);
+    assertNotNull(found);
+    assertEquals("Mục nằm sâu 401", found.getText().toString());
+  }
 }

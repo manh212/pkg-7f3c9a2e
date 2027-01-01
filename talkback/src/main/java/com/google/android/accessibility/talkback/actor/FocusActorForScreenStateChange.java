@@ -521,33 +521,10 @@ public class FocusActorForScreenStateChange {
           AccessibilityNodeInfoUtils.getFilterExcludingSmallTopAndBottomBorderNode(service)
               .and(nodeFilter);
     }
-    Filter<AccessibilityNodeInfoCompat> fallbackNodeFilter = nodeFilter;
 
-    if (!TextUtils.isEmpty(windowTitle)) {
-      String windowTitleString = windowTitle.toString();
-      // Do not set initial focus on window title node.
-      nodeFilter =
-          new Filter<AccessibilityNodeInfoCompat>() {
-            @Override
-            public boolean accept(AccessibilityNodeInfoCompat node) {
-              // We wants to set focus on first non-title node. However, we might also accept a
-              // node even if its description is identical to window title.
-              // This is in case that WINDOW_STATE_CHANGED event is not reliable, and we might
-              // cache some fake titles.
-              //
-              // We do some post-hand validation here: if we know that the node must not be a
-              // title node(matches FILTER_ILLEGAL_TITLE_NODE_ANCESTOR), even if the text is
-              // identical to window title, we'll accept it.
-              CharSequence nodeDescription = getSimpleNodeTreeDescription(node);
-              return (nodeDescription == null)
-                  || !nodeDescription.toString().equalsIgnoreCase(windowTitleString)
-                  || AccessibilityNodeInfoUtils.isOrHasMatchingAncestor(
-                      node, AccessibilityNodeInfoUtils.getFilterIllegalTitleNodeAncestor(service));
-            }
-          }.and(nodeFilter);
-    }
+    nodeFilter =
+        createWindowTitleExcludingFilter(service, focusFinder, windowTitle, nodeFilter);
 
-    // Finds focus from the requested node, then the first non-title node.
     AccessibilityNodeInfoCompat nodeToFocus = traversalStrategy.focusInitial(root);
 
     boolean firstTime = screenState.isInterpretFirstTimeWhenWakeUp();
@@ -562,9 +539,6 @@ public class FocusActorForScreenStateChange {
       nodeToFocus =
           TraversalStrategyUtils.findFirstFocusInNodeTree(
               traversalStrategy, root, SEARCH_FOCUS_FORWARD, nodeFilter);
-      nodeToFocus =
-          preferFirstContentOverToolbarUpButton(
-              nodeToFocus, traversalStrategy, nodeFilter, fallbackNodeFilter);
       nodeToFocus = com.google.android.accessibility.talkback.focusmanagement.TikTokFeed
           .firstContentAfterCover(nodeToFocus, root, traversalStrategy, nodeFilter);
       nodeToFocus = AppEnhancementPlugins.preferInitialFocus(nodeToFocus, root);
@@ -599,75 +573,29 @@ public class FocusActorForScreenStateChange {
     return success;
   }
 
-  private @Nullable AccessibilityNodeInfoCompat preferFirstContentOverToolbarUpButton(
-      @Nullable AccessibilityNodeInfoCompat candidate,
-      TraversalStrategy traversalStrategy,
-      Filter<AccessibilityNodeInfoCompat> nodeFilter,
-      Filter<AccessibilityNodeInfoCompat> fallbackNodeFilter) {
-    if (candidate == null || !isToolbarNavigateUpButton(candidate)) {
-      return candidate;
+  static Filter<AccessibilityNodeInfoCompat> createWindowTitleExcludingFilter(
+      @NonNull AccessibilityService service,
+      @NonNull FocusFinder focusFinder,
+      @Nullable CharSequence windowTitle,
+      @NonNull Filter<AccessibilityNodeInfoCompat> baseFilter) {
+    if (TextUtils.isEmpty(windowTitle)) {
+      return baseFilter;
     }
-    AccessibilityNodeInfoCompat next =
-        TraversalStrategyUtils.searchFocus(
-            traversalStrategy, candidate, SEARCH_FOCUS_FORWARD, nodeFilter);
-    if (next != null) {
-      return next;
-    }
-    AccessibilityNodeInfoCompat nextFocusable =
-        TraversalStrategyUtils.searchFocus(
-            traversalStrategy, candidate, SEARCH_FOCUS_FORWARD, fallbackNodeFilter);
-    return nextFocusable != null ? nextFocusable : candidate;
-  }
-
-  private static boolean isToolbarNavigateUpButton(@NonNull AccessibilityNodeInfoCompat node) {
-    int role = Role.getRole(node);
-    if (role != Role.ROLE_IMAGE_BUTTON && role != Role.ROLE_BUTTON) {
-      return false;
-    }
-    CharSequence desc = node.getContentDescription();
-    if (!TextUtils.isEmpty(desc)) {
-      String text = desc.toString().trim().toLowerCase(java.util.Locale.ROOT);
-      if (text.equals("navigate up")
-          || text.equals("di chuyển lên")
-          || text.equals("quay lại")
-          || text.equals("back")) {
-        return true;
+    String windowTitleString = windowTitle.toString();
+    return new Filter<AccessibilityNodeInfoCompat>() {
+      @Override
+      public boolean accept(AccessibilityNodeInfoCompat node) {
+        CharSequence nodeDescription = getSimpleNodeTreeDescription(node, focusFinder);
+        return (nodeDescription == null)
+            || !nodeDescription.toString().equalsIgnoreCase(windowTitleString)
+            || AccessibilityNodeInfoUtils.isOrHasMatchingAncestor(
+                node, AccessibilityNodeInfoUtils.getFilterIllegalTitleNodeAncestor(service));
       }
-    }
-    return isInsideToolbar(node) && role == Role.ROLE_IMAGE_BUTTON;
+    }.and(baseFilter);
   }
 
-  private static boolean isInsideToolbar(@NonNull AccessibilityNodeInfoCompat node) {
-    AccessibilityNodeInfoCompat parent = node.getParent();
-    int depth = 0;
-    while (parent != null && depth < 3) {
-      CharSequence className = parent.getClassName();
-      if (className != null) {
-        String name = className.toString();
-        if (name.contains("Toolbar") || name.contains("ActionBar")) {
-          parent.recycle();
-          return true;
-        }
-      }
-      AccessibilityNodeInfoCompat nextParent = parent.getParent();
-      parent.recycle();
-      parent = nextParent;
-      depth++;
-    }
-    if (parent != null) {
-      parent.recycle();
-    }
-    return false;
-  }
-
-  /**
-   * Lazily gets description of node tree.
-   *
-   * <p>In most use cases, window title is represented by a text view, or a view group containing
-   * some text views. Thus we don't want to apply heavy rules to compose node tree description like
-   * Compositor. Instead, we pickup the description of the first node in the node tree with text.
-   */
-  private CharSequence getSimpleNodeTreeDescription(AccessibilityNodeInfoCompat node) {
+  private static CharSequence getSimpleNodeTreeDescription(
+      AccessibilityNodeInfoCompat node, FocusFinder focusFinder) {
     CharSequence nodeText = AccessibilityNodeInfoUtils.getNodeText(node);
     if (!TextUtils.isEmpty(nodeText)) {
       return nodeText;

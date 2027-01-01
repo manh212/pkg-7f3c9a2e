@@ -11,7 +11,7 @@ import androidx.annotation.NonNull;
  */
 public final class WindowFocusRestoreOrchestrator {
   public static final long FAST_RESTORE_RETRY_DELAY_MS = 120L;
-  public static final long FAST_TRANSITION_WINDOW_MS = 150L;
+  public static final long MAX_TRANSITION_RETRY_AGE_MS = 1200L;
 
   private final Handler handler = new Handler(Looper.getMainLooper());
   private boolean inDeferredRetry;
@@ -26,7 +26,9 @@ public final class WindowFocusRestoreOrchestrator {
       long nowMs,
       @NonNull FocusRestoreCoordinator coordinator,
       @NonNull Runnable retryAction) {
-    if (!armed || inDeferredRetry || (nowMs - transitionStartTimeMs) >= FAST_TRANSITION_WINDOW_MS) {
+    if (!armed
+        || inDeferredRetry
+        || (nowMs - transitionStartTimeMs) >= MAX_TRANSITION_RETRY_AGE_MS) {
       return false;
     }
     handler.removeCallbacksAndMessages(null);

@@ -219,10 +219,18 @@ public class InputFocusInterpreter
       // focus is the main navigation mechanism, so it is still followed there.
       if (a11yFocusableNode != null
           && (!inImeWindow || FormFactorUtils.isAndroidTv())
-          && followsInputFocus(event)) {
+          && followsInputFocus(event)
+          && (FormFactorUtils.isAndroidTv()
+              || isEditField(a11yFocusableNode)
+              || isRecentHardwareKeyInput(event))) {
         targetViewChangeListener.onViewTargeted(eventId, event, a11yFocusableNode);
       }
     }
+  }
+
+  private static boolean isRecentHardwareKeyInput(AccessibilityEvent event) {
+    long keyTime = lastKeyDownTime;
+    return keyTime > 0 && (event.getEventTime() - keyTime) < INPUT_FOCUS_ACTION_TIMEOUT;
   }
 
   /**
@@ -232,7 +240,7 @@ public class InputFocusInterpreter
    */
   private static boolean followsInputFocus(AccessibilityEvent event) {
     return FocusProcessorForScreenStateChange.focusesNewWindows()
-        || (event.getEventTime() - lastKeyDownTime < INPUT_FOCUS_ACTION_TIMEOUT);
+        || isRecentHardwareKeyInput(event);
   }
 
   /**
@@ -316,7 +324,10 @@ public class InputFocusInterpreter
         && (!AccessibilityWindowInfoUtils.isImeWindow(
                 AccessibilityNodeInfoUtils.getWindow(selectedNode))
             || FormFactorUtils.isAndroidTv())
-        && followsInputFocus(event)) {
+        && followsInputFocus(event)
+        && (FormFactorUtils.isAndroidTv()
+            || isEditField(selectedNode)
+            || isRecentHardwareKeyInput(event))) {
       targetViewChangeListener.onViewTargeted(eventId, event, selectedNode);
     }
   }

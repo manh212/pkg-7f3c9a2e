@@ -56,6 +56,7 @@ import com.google.android.accessibility.talkback.focusmanagement.record.FocusAct
 import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils;
 import com.google.android.accessibility.utils.AccessibilityServiceCompatUtils;
 import com.google.android.accessibility.utils.AccessibilityWindowInfoUtils;
+import com.google.android.accessibility.utils.AppEnhancementPlugins;
 import com.google.android.accessibility.utils.Filter;
 import com.google.android.accessibility.utils.FocusFinder;
 import com.google.android.accessibility.utils.FormFactorUtils;
@@ -109,6 +110,7 @@ public class FocusManagerInternal {
   // the new flag to determine the validity of source action; suppose when user touch the screen,
   // the ensure focus would need perform again.
   private boolean skipRefocus = false;
+  private long skipRefocusSetUptimeMs = 0L;
 
   // Cooldown to avoid flooding WebView/Chrome with synchronous findFocusCompat Binder IPC on
   // every SUBTREE_CHANGED burst when focus was just confirmed inside the same WebView window.
@@ -135,6 +137,7 @@ public class FocusManagerInternal {
   @VisibleForTesting static final long USER_INTENT_FOCUS_GUARD_MS = 500L;
   private long lastUserIntentFocusUptimeMs = 0L;
   private int lastUserIntentWindowId = AccessibilityWindowInfoUtils.WINDOW_ID_NONE;
+  private @Nullable AccessibilityNodeInfoCompat lastUserIntentFocusedNode;
 
   ////////////////////////////////////////////////////////////////////////////////////////////////
   // Construction methods
@@ -195,6 +198,7 @@ public class FocusManagerInternal {
 
   public void renewEnsureFocus() {
     skipRefocus = false;
+    skipRefocusSetUptimeMs = 0L;
     sameItemRestores = 0;
     paneCheckGeneration++;
     history.getRestoreCoordinator().cancelOnUserInteraction();
@@ -687,9 +691,13 @@ public class FocusManagerInternal {
 
     final String subTag = "EnsureOnScreen";
     long nowMs = SystemClock.uptimeMillis();
+    boolean cooldownElapsed =
+        (nowMs - Math.max(skipRefocusSetUptimeMs, lastSameItemRestoreTimeMs))
+            >= SAME_ITEM_RESTORE_COOLDOWN_MS;
     if (sameItemRestores > 0 && (nowMs - lastSameItemRestoreTimeMs) >= SAME_ITEM_RESTORE_COOLDOWN_MS) {
       sameItemRestores = 0;
     }
+    boolean silentRecovery = false;
     if (skipRefocus
         && record.getExtraInfo().isSourceEnsureOnScreen()
         && sameItemRestores < MAX_SAME_ITEM_RESTORES) {
@@ -704,17 +712,22 @@ public class FocusManagerInternal {
       }
     }
     if (skipRefocus && record.getExtraInfo().isSourceEnsureOnScreen()) {
-      ensureRequestBlockedBySkipRefocus = true;
-      // If the last focus record is also from the source ENSURE_ON_SCREEN, doesn't request to
-      // ensure the focus repeatedly.
-      LogUtils.w(
-          TAG,
-          String.format(
-              "%s: App UI (%s) is not stable so stop searching focus on it.",
-              subTag, lastFocus.getPackageName()));
-      return false;
+      if (cooldownElapsed) {
+        sameItemRestores = 0;
+        skipRefocusSetUptimeMs = nowMs;
+        silentRecovery = true;
+      } else {
+        ensureRequestBlockedBySkipRefocus = true;
+        LogUtils.w(
+            TAG,
+            String.format(
+                "%s: App UI (%s) is not stable so stop searching focus on it.",
+                subTag, lastFocus.getPackageName()));
+        return false;
+      }
     }
     skipRefocus = true;
+    skipRefocusSetUptimeMs = nowMs;
 
     AccessibilityNodeInfoCompat root = AccessibilityNodeInfoUtils.getRoot(lastFocus);
     if (root == null || !safeRefresh(root)) {
@@ -734,11 +747,12 @@ public class FocusManagerInternal {
       AccessibilityNodeInfoCompat sameItem = findSameItemNearby(root, lastFocus);
       if (sameItem != null) {
         LogUtils.d(TAG, "%s: Focus returns to the item drawn again as a new node.", subTag);
+        lastSameItemRestoreTimeMs = nowMs;
         sameItemRestores++;
         return focusSameItem(sameItem, eventId);
       }
       // The record lookup failed. Try semantic memory before using the input or first node.
-      if (tryRestoreSemanticMemory(stableScreenState, root, eventId)) {
+      if (tryRestoreSemanticMemory(stableScreenState, root, eventId, silentRecovery)) {
         return true;
       }
     }
@@ -775,7 +789,8 @@ public class FocusManagerInternal {
           root.getWindowId());
       return true;
     }
-    return focusNodeFoundFromRecord(nodeToFocus, type.get(), stableScreenState, eventId);
+    return focusNodeFoundFromRecord(
+        nodeToFocus, type.get(), stableScreenState, eventId, silentRecovery);
   }
 
   /**
@@ -884,9 +899,16 @@ public class FocusManagerInternal {
         && (nowMs - latestRecord.getActionTime()) < RECENT_USER_NAV_PANE_RESTORE_GUARD_MS;
   }
 
-  /** Tries semantic memory in the active window before the normal initial-focus failovers. */
   private boolean tryRestoreSemanticMemory(
       @Nullable ScreenState state, @Nullable AccessibilityNodeInfoCompat root, EventId eventId) {
+    return tryRestoreSemanticMemory(state, root, eventId, false);
+  }
+
+  private boolean tryRestoreSemanticMemory(
+      @Nullable ScreenState state,
+      @Nullable AccessibilityNodeInfoCompat root,
+      EventId eventId,
+      boolean forceMuteOverride) {
     if (state == null
         || !FocusProcessorForScreenStateChange.focusesNewWindows()
         || history.getMemoryStore().isEmpty()) {
@@ -917,20 +939,26 @@ public class FocusManagerInternal {
       return false;
     }
     skipRefocus = true;
+    skipRefocusSetUptimeMs = nowMs;
     return focusNodeFoundFromRecord(
-        nodeToFocus, FocusActionInfo.RESTORED_LAST_FOCUS, state, eventId);
+        nodeToFocus, FocusActionInfo.RESTORED_LAST_FOCUS, state, eventId, forceMuteOverride);
   }
 
-  /**
-   * Focuses a node found from the last focus record, with the ensure-on-screen info.
-   * Extracted from {@link #requestA11yFocusFromLastFocusRecord} so the pane-change restore
-   * below focuses its node the same way.
-   */
   private boolean focusNodeFoundFromRecord(
       @Nullable AccessibilityNodeInfoCompat nodeToFocus,
       int initialFocusType,
       @Nullable ScreenState stableScreenState,
       EventId eventId) {
+    return focusNodeFoundFromRecord(
+        nodeToFocus, initialFocusType, stableScreenState, eventId, false);
+  }
+
+  private boolean focusNodeFoundFromRecord(
+      @Nullable AccessibilityNodeInfoCompat nodeToFocus,
+      int initialFocusType,
+      @Nullable ScreenState stableScreenState,
+      EventId eventId,
+      boolean forceMuteOverride) {
     if (nodeToFocus == null) {
       return false;
     }
@@ -941,7 +969,6 @@ public class FocusManagerInternal {
             || hasInvalidOffscreenBounds(nodeToFocus))) {
       return false;
     }
-    // Never restore focus onto a suppressed child inside a collapsed section/item.
     AccessibilityNodeInfoCompat collapsedRep = CollapseEngine.touchTarget(service, nodeToFocus);
     if (collapsedRep != null && collapsedRep.isVisibleToUser()) {
       nodeToFocus = collapsedRep;
@@ -949,9 +976,9 @@ public class FocusManagerInternal {
 
     boolean firstTime =
         stableScreenState != null && stableScreenState.isInterpretFirstTimeWhenWakeUp();
-    // Cell broadcast is an emergent announcement, so we don't mute it.
     boolean forceMuteFeedback =
-        FocusActorHelper.shouldMuteFeedbackForFocusedNode(nodeToFocus, stableScreenState);
+        forceMuteOverride
+            || FocusActorHelper.shouldMuteFeedbackForFocusedNode(nodeToFocus, stableScreenState);
 
     FocusActionInfo focusActionInfo =
         FocusActionInfo.builder()
@@ -1208,6 +1235,7 @@ public class FocusManagerInternal {
             root, currentFocus, key, root.getWindowId(), nowMs, match);
     if (semanticTarget != null && !LatencyExperiments.inputIsActive(0)) {
       skipRefocus = true;
+      skipRefocusSetUptimeMs = nowMs;
       return focusNodeFoundFromRecord(
           semanticTarget, FocusActionInfo.RESTORED_LAST_FOCUS, state, eventId);
     }
@@ -1246,6 +1274,7 @@ public class FocusManagerInternal {
       return false;
     }
     skipRefocus = true;
+    skipRefocusSetUptimeMs = nowMs;
     LogUtils.d(
         TAG,
         "EnsureOnScreen: pane changed since last focus, restoring pane record instead of the app's landing.");
@@ -1385,9 +1414,6 @@ public class FocusManagerInternal {
       }
     }
 
-    // If couldn't restore the focus from the record directly, then try to find focus node
-    // on the same root. The priority: input focus > requested initial focus > the first non-title
-    // node.
     if (nodeToFocus == null) {
       Filter<AccessibilityNodeInfoCompat> nodeFilter =
           Filter.node((node) -> AccessibilityNodeInfoUtils.shouldFocusNode(node));
@@ -1397,9 +1423,21 @@ public class FocusManagerInternal {
                 .and(nodeFilter);
       }
 
+      @Nullable CharSequence windowTitle =
+          screenState != null ? screenState.getWindowTitle(windowRoot.getWindowId()) : null;
+      nodeFilter =
+          FocusActorForScreenStateChange.createWindowTitleExcludingFilter(
+              service, focusFinder, windowTitle, nodeFilter);
+
       AccessibilityNodeInfoCompat inputFocusNode =
           focusFinder.findFocusCompat(AccessibilityNodeInfo.FOCUS_INPUT);
-      if (AccessibilityNodeInfoUtils.hasAncestor(inputFocusNode, windowRoot)
+      boolean allowInputSync =
+          inputFocusNode != null
+              && (FormFactorUtils.isAndroidTv()
+                  || inputFocusNode.isEditable()
+                  || Role.getRole(inputFocusNode) == Role.ROLE_EDIT_TEXT);
+      if (allowInputSync
+          && AccessibilityNodeInfoUtils.hasAncestor(inputFocusNode, windowRoot)
           && nodeFilter.accept(inputFocusNode)) {
         nodeToFocus = inputFocusNode;
         initialFocusType.set(FocusActionInfo.SYNCED_INPUT_FOCUS);
@@ -1414,6 +1452,7 @@ public class FocusManagerInternal {
                   strategy, windowRoot, TraversalStrategy.SEARCH_FOCUS_FORWARD, nodeFilter);
           nodeToFocus = com.google.android.accessibility.talkback.focusmanagement.TikTokFeed
               .firstContentAfterCover(nodeToFocus, windowRoot, strategy, nodeFilter);
+          nodeToFocus = AppEnhancementPlugins.preferInitialFocus(nodeToFocus, windowRoot);
           initialFocusType.set(FocusActionInfo.FIRST_FOCUSABLE_NODE);
         }
       }
@@ -1512,7 +1551,9 @@ public class FocusManagerInternal {
         || node.getWindowId() != lastUserIntentWindowId) {
       return false;
     }
-    if (node.isEditable() && node.isFocused()) {
+    if ((node.isEditable() || Role.getRole(node) == Role.ROLE_EDIT_TEXT)
+        && lastUserIntentFocusedNode != null
+        && lastUserIntentFocusedNode.equals(node)) {
       return false;
     }
     long elapsed = nowUptimeMs - lastUserIntentFocusUptimeMs;
@@ -1527,9 +1568,11 @@ public class FocusManagerInternal {
         || focusActionInfo.sourceAction == FocusActionInfo.LOGICAL_NAVIGATION) {
       lastUserIntentFocusUptimeMs = actionTimeMs;
       lastUserIntentWindowId = node.getWindowId();
+      lastUserIntentFocusedNode = AccessibilityNodeInfoCompat.obtain(node);
     } else if (focusActionInfo.sourceAction == FocusActionInfo.SCREEN_STATE_CHANGE) {
       lastUserIntentFocusUptimeMs = 0L;
       lastUserIntentWindowId = AccessibilityWindowInfoUtils.WINDOW_ID_NONE;
+      lastUserIntentFocusedNode = null;
     }
   }
 

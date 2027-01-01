@@ -51,29 +51,26 @@ public class MaintainabilityRefactorTest {
   }
 
   @Test
-  public void windowFocusRestoreOrchestrator_respectsArmedAndFastWindowGuards() {
+  public void windowFocusRestoreOrchestrator_respectsArmedAndRetryAgeGuards() {
     WindowFocusRestoreOrchestrator orchestrator = new WindowFocusRestoreOrchestrator();
     FocusRestoreCoordinator coordinator = new FocusRestoreCoordinator(new ScreenFocusMemoryStore());
     AtomicInteger runs = new AtomicInteger(0);
 
-    // Not armed -> never schedules.
     assertFalse(
         orchestrator.scheduleFastRestoreRetry(
             false, 1_000L, 1_050L, coordinator, runs::incrementAndGet));
 
-    // Past the 150ms fast-transition window -> never schedules.
     assertFalse(
         orchestrator.scheduleFastRestoreRetry(
             true,
             1_000L,
-            1_000L + WindowFocusRestoreOrchestrator.FAST_TRANSITION_WINDOW_MS,
+            1_000L + WindowFocusRestoreOrchestrator.MAX_TRANSITION_RETRY_AGE_MS,
             coordinator,
             runs::incrementAndGet));
 
-    // Armed within window -> schedules and can be cancelled cleanly.
     assertTrue(
         orchestrator.scheduleFastRestoreRetry(
-            true, 1_000L, 1_050L, coordinator, runs::incrementAndGet));
+            true, 1_000L, 1_550L, coordinator, runs::incrementAndGet));
     orchestrator.cancelPendingRetry();
     assertEquals(0, runs.get());
   }

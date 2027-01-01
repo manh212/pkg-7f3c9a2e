@@ -30,7 +30,8 @@ import java.util.regex.Pattern;
  */
 public final class SemanticScreenKey {
 
-  private static final int MAX_SIGNATURE_SCAN_NODES = 80;
+  private static final int MAX_SIGNATURE_SCAN_NODES = 160;
+  private static final int MAX_TRAILING_TAB_SCAN_NODES = 32;
   private static final int MAX_SIGNATURE_TOKENS = 4;
   private static final long MAX_SIGNATURE_SCAN_MS = 25L;
 
@@ -231,6 +232,13 @@ public final class SemanticScreenKey {
       }
     }
 
+    if (!hasSelectedToken(primaryTokens)
+        && primaryTokens.size() < MAX_SIGNATURE_TOKENS
+        && root.getChildCount() > 0
+        && SystemClock.uptimeMillis() < deadline) {
+      scanTrailingSelectedTabs(root, primaryTokens, deadline);
+    }
+
     if (!primaryTokens.isEmpty()) {
       return joinWithPipe(primaryTokens);
     }
@@ -250,6 +258,60 @@ public final class SemanticScreenKey {
       landmarkTokens.add("mode:input");
     }
     return landmarkTokens.isEmpty() ? "" : joinWithPipe(landmarkTokens);
+  }
+
+  private static boolean hasSelectedToken(@NonNull List<String> tokens) {
+    for (String token : tokens) {
+      if (token.startsWith("sel:")) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private static void scanTrailingSelectedTabs(
+      @NonNull AccessibilityNodeInfoCompat root,
+      @NonNull List<String> primaryTokens,
+      long deadline) {
+    AccessibilityNodeInfoCompat lastChild = root.getChild(root.getChildCount() - 1);
+    if (lastChild == null) {
+      return;
+    }
+    List<AccessibilityNodeInfoCompat> queue = new ArrayList<>(MAX_TRAILING_TAB_SCAN_NODES);
+    queue.add(lastChild);
+    int scanned = 0;
+    for (int i = 0;
+        i < queue.size()
+            && scanned < MAX_TRAILING_TAB_SCAN_NODES
+            && primaryTokens.size() < MAX_SIGNATURE_TOKENS
+            && SystemClock.uptimeMillis() < deadline;
+        i++) {
+      AccessibilityNodeInfoCompat node = queue.get(i);
+      scanned++;
+      if (node == null) {
+        continue;
+      }
+      if (node.isSelected()) {
+        String label = normalizeTitle(extractDirectLabel(node));
+        if (!label.isEmpty()) {
+          String token = "sel:" + truncate(label, 32);
+          if (!primaryTokens.contains(token)) {
+            primaryTokens.add(token);
+            return;
+          }
+        }
+      }
+      int childCount = node.getChildCount();
+      for (int c = childCount - 1; c >= 0 && queue.size() < MAX_TRAILING_TAB_SCAN_NODES; c--) {
+        if (SystemClock.uptimeMillis() >= deadline) {
+          return;
+        }
+        AccessibilityNodeInfoCompat child = node.getChild(c);
+        if (child != null) {
+          queue.add(child);
+        }
+      }
+    }
   }
 
   @NonNull
