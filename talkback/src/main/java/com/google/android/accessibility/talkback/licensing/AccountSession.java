@@ -957,11 +957,12 @@ public final class AccountSession {
         }
         long started;
         JSONObject reply;
+        JSONObject attemptData = data;
         int enrollmentRetries = 0;
         while (true) {
           try {
             started = SystemClock.elapsedRealtime();
-            reply = c.post("accounts/" + action, data, null);
+            reply = c.post("accounts/" + action, attemptData, null);
             break;
           } catch (VpsConnection.PackageUnverified failure) {
             if (!"register".equals(action) || target.epoch != identityEpoch
@@ -981,7 +982,7 @@ public final class AccountSession {
             c.proof(retryIdentity, challenge, "account-register");
             JSONArray chain = c.attestationChain();
             if (chain != null) retryIdentity.put("attestation_chain", chain);
-            data = retryIdentity;
+            attemptData = retryIdentity;
             attemptedAttestation = true;
           }
         }
