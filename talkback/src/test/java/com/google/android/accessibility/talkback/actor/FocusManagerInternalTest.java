@@ -69,7 +69,12 @@ import org.robolectric.shadow.api.Shadow;
  * event exactly as the synchronous record did.
  */
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = 34, shadows = FocusManagerInternalTest.TouchShadow.class)
+@Config(
+    sdk = 34,
+    shadows = {
+      FocusManagerInternalTest.TouchShadow.class,
+      com.google.android.accessibility.test.FlaggedNodeShadow.class
+    })
 public class FocusManagerInternalTest {
 
   /** Minimal service for Robolectric to instantiate the collaborators against. */
@@ -286,7 +291,8 @@ public class FocusManagerInternalTest {
     assertEquals(start, history.reader.pendingWebMoveTime(7, start + 16));
     assertEquals(-1L, history.reader.pendingWebMoveTime(8, start + 16));
     assertEquals(-1L, history.reader.pendingWebMoveTime(7, start - 1));
-    assertEquals(-1L, history.reader.pendingWebMoveTime(7, start + 500));
+    assertEquals(start, history.reader.pendingWebMoveTime(7, start + 500));
+    assertEquals(-1L, history.reader.pendingWebMoveTime(7, start + 800));
     assertTrue(history.hasRecentPendingWebMove(7, start));
     AccessibilityNodeInfoCompat actualHeading = node();
     actualHeading.setHeading(true);
@@ -854,6 +860,28 @@ public class FocusManagerInternalTest {
 
   @Test
   public void ensureFocusOnScreen_allowsSilentRecoveryAfterSkipRefocusCooldown() {
+    screenStateMonitor.setWindowsDelegate(
+        new com.google.android.accessibility.utils.input.WindowsDelegate() {
+          @Override
+          public CharSequence getWindowTitle(int windowId) {
+            return "Chat";
+          }
+
+          @Override
+          public CharSequence getAccessibilityPaneTitle(int windowId) {
+            return "";
+          }
+
+          @Override
+          public boolean isSplitScreenMode(int displayId) {
+            return false;
+          }
+
+          @Override
+          public boolean hasAccessibilityPane(int windowId) {
+            return false;
+          }
+        });
     driveStableScreenState();
     focusManager.setActorState(
         new com.google.android.accessibility.talkback.ActorStateWritable(
