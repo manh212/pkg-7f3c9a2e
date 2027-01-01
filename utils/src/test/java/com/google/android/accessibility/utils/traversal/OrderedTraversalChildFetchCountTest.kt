@@ -11,6 +11,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import com.google.android.accessibility.test.FlaggedNodeShadow
 import org.robolectric.annotation.Config
 
 /**
@@ -20,7 +21,7 @@ import org.robolectric.annotation.Config
  * [ReorderedChildrenIterator].
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+@Config(sdk = [35], shadows = [FlaggedNodeShadow::class])
 class OrderedTraversalChildFetchCountTest {
 
   private class CountingNode(

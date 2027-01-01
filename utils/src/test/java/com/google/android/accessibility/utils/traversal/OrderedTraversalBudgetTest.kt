@@ -11,11 +11,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import com.google.android.accessibility.test.FlaggedNodeShadow
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowSystemClock
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+@Config(sdk = [35], shadows = [FlaggedNodeShadow::class])
 class OrderedTraversalBudgetTest {
   private class Node(label: String, val children: List<Node> = emptyList()) :
     AccessibilityNodeInfoCompat(AccessibilityNodeInfo.obtain(View(RuntimeEnvironment.getApplication()))) {
