@@ -1,0 +1,1 @@
+Điều khiển từ xa vẫn yêu cầu bản quyền hoặc thời gian dùng thử còn hạn, nhưng không cần chứng thực phần cứng khi kết nối.

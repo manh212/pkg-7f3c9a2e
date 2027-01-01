@@ -131,6 +131,7 @@ object RemoteControlManager {
   @Volatile private var lastCode = ""
   @Volatile private var reconnectAttempt = 0
   private var reconnectRunnable: Runnable? = null
+  private val socketAttempt = java.util.concurrent.atomic.AtomicLong()
 
   // TTS deduplication
   @Volatile private var lastSpeechText = ""
@@ -478,26 +479,44 @@ object RemoteControlManager {
   }
 
   private fun openSocket(app: Context, isHost: Boolean, code: String) {
+    val attempt = socketAttempt.incrementAndGet()
+    fun fail(message: String) {
+      mainHandler.post {
+        if (socketAttempt.get() != attempt) return@post
+        manualDisconnect = true
+        disconnectInternal(notifyPeer = false, announce = false)
+        speakLocal(message, interrupt = true)
+      }
+    }
     Thread {
-      val origin: String? = runCatching { VpsConnection.resolveOrigin(app) }.getOrNull()
-      val bearer: String? = runCatching { AccountSession.distributionBearer(app) }.getOrNull()
-      if (origin.isNullOrBlank() || bearer.isNullOrBlank()) {
-        mainHandler.post {
-          manualDisconnect = true
-          disconnectInternal(notifyPeer = false, announce = false)
-          speakLocal("Bạn cần đăng nhập tài khoản Meridian đã kích hoạt dùng thử hoặc bản quyền để dùng điều khiển từ xa.", interrupt = true)
-        }
+      val origin = runCatching { VpsConnection.resolveOrigin(app) }.getOrNull()
+      if (origin.isNullOrBlank()) {
+        fail("Không thể kết nối máy chủ điều khiển từ xa.")
         return@Thread
       }
+      val credential = try {
+        AccountSession.remoteBearer(app)
+      } catch (_: AccountSession.RemotePermissionDenied) {
+        fail("Bạn cần đăng nhập tài khoản Meridian đã kích hoạt dùng thử hoặc bản quyền để dùng điều khiển từ xa.")
+        return@Thread
+      } catch (_: AccountSession.RemoteServerUnsupported) {
+        fail("Máy chủ chưa hỗ trợ phiên điều khiển từ xa mới.")
+        return@Thread
+      } catch (_: Exception) {
+        fail("Không xác minh được phiên điều khiển từ xa. Hãy thử lại.")
+        return@Thread
+      }
+      if (socketAttempt.get() != attempt) return@Thread
+      if (!credential.isCurrent(app)) {
+        fail("Tài khoản đã thay đổi. Hãy kết nối lại.")
+        return@Thread
+      }
+      val bearer = credential.token
       val wsUrl = origin.replaceFirst("^https://", "wss://").trimEnd('/') + "/api/v1/remote/ws"
       val action = try {
         VpsConnection.actionProof("WS", wsUrl, bearer, null, null)
       } catch (_: java.io.IOException) {
-        mainHandler.post {
-          manualDisconnect = true
-          disconnectInternal(notifyPeer = false, announce = false)
-          speakLocal("Không xác minh được thiết bị. Hãy đăng nhập lại.", interrupt = true)
-        }
+        fail("Không xác minh được thiết bị. Hãy đăng nhập lại.")
         return@Thread
       }
       val req = Request.Builder()
@@ -507,8 +526,20 @@ object RemoteControlManager {
         .build()
 
       val deviceName = Build.MODEL?.takeIf { it.isNotBlank() } ?: "Thiết bị Meridian"
-      val ws = wsClient.newWebSocket(req, object : WebSocketListener() {
+      val client = wsClient
+      mainHandler.post connection@ {
+        if (socketAttempt.get() != attempt) return@connection
+        if (!credential.isCurrent(app)) {
+          fail("Tài khoản đã thay đổi. Hãy kết nối lại.")
+          return@connection
+        }
+        val ws = client.newWebSocket(req, object : WebSocketListener() {
         override fun onOpen(socket: WebSocket, response: Response) {
+          if (socketAttempt.get() != attempt || !credential.isCurrent(app)) {
+            socket.cancel()
+            fail("Tài khoản đã thay đổi. Hãy kết nối lại.")
+            return
+          }
           if (webSocket !== socket) return
           reconnectAttempt = 0
           val hello = JSONObject().apply {
@@ -525,12 +556,24 @@ object RemoteControlManager {
           handleIncoming(app, text, socket)
         }
 
+        override fun onClosing(socket: WebSocket, code: Int, reason: String) {
+          if (code != 1008 || webSocket !== socket) return
+          mainHandler.post policy@ {
+            if (socketAttempt.get() != attempt || webSocket !== socket) return@policy
+            manualDisconnect = true
+            cancelReconnect()
+            disconnectInternal(notifyPeer = false, announce = false)
+            speakLocal("Tài khoản hoặc thiết bị không còn quyền điều khiển từ xa.", interrupt = true)
+          }
+        }
+
         override fun onClosed(socket: WebSocket, code: Int, reason: String) {
           if (webSocket !== socket) return
-          mainHandler.post {
+          mainHandler.post closed@ {
+            if (socketAttempt.get() != attempt || webSocket !== socket) return@closed
             val wasActive = state.role != Role.IDLE
-            if (!manualDisconnect && wasActive && scheduleReconnect(app)) {
-              return@post
+            if (!manualDisconnect && wasActive && code != 1008 && scheduleReconnect(app)) {
+              return@closed
             }
             disconnectInternal(notifyPeer = false, announce = false)
             if (wasActive) {
@@ -543,12 +586,11 @@ object RemoteControlManager {
         override fun onFailure(socket: WebSocket, t: Throwable, response: Response?) {
           if (webSocket !== socket) return
           val httpCode = response?.code() ?: 0
-          if (response != null) AccountSession.protectedResponse(app, bearer, httpCode,
-            response.header("X-Meridian-License-Recheck"), true)
-          mainHandler.post {
+          mainHandler.post failed@ {
+            if (socketAttempt.get() != attempt || webSocket !== socket) return@failed
             val wasActive = state.role != Role.IDLE
             if (!manualDisconnect && wasActive && httpCode != 401 && httpCode != 403 && httpCode != 429 && scheduleReconnect(app)) {
-              return@post
+              return@failed
             }
             disconnectInternal(notifyPeer = false, announce = false)
             if (wasActive) {
@@ -562,8 +604,9 @@ object RemoteControlManager {
             }
           }
         }
-      })
-      webSocket = ws
+        })
+        webSocket = ws
+      }
     }.start()
   }
 
@@ -1219,6 +1262,7 @@ object RemoteControlManager {
   }
 
   private fun disconnectInternal(notifyPeer: Boolean, announce: Boolean, keepReconnectTarget: Boolean = false) {
+    socketAttempt.incrementAndGet()
     invalidateFileSession()
     val ws = webSocket
     webSocket = null

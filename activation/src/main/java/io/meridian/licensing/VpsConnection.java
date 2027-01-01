@@ -43,13 +43,21 @@ public final class VpsConnection {
   }
 
   public VpsConnection(Context context) throws Exception {
+    this(context, false);
+  }
+
+  public static VpsConnection forExistingDevice(Context context) throws Exception {
+    return new VpsConnection(context, true);
+  }
+
+  private VpsConnection(Context context, boolean existingDeviceOnly) throws Exception {
     try (InputStream input = context.getAssets().open("meridian-service.json")) {
       JSONObject data = new JSONObject(read(input, 4096));
       String url = new JSONObject(EndpointCodec.decode(data.getString("payload"), data.getInt("seed")))
           .optString("origin");
       origin = validate(url);
     }
-    keys = pair(this);
+    keys = pair(existingDeviceOnly ? null : this);
   }
 
   static String validate(String value) throws Exception {

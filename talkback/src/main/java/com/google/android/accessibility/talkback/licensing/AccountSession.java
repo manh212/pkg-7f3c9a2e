@@ -1206,6 +1206,50 @@ public final class AccountSession {
     }
   }
 
+  public static final class RemotePermissionDenied extends IOException {
+    RemotePermissionDenied() { super("Bạn cần đăng nhập tài khoản Meridian còn hạn dùng thử hoặc bản quyền."); }
+  }
+
+  public static final class RemoteServerUnsupported extends IOException {
+    RemoteServerUnsupported() { super("Máy chủ chưa hỗ trợ phiên điều khiển từ xa mới."); }
+  }
+
+  public static final class RemoteCredential {
+    private final String token;
+    private final SessionIdentity identity;
+
+    RemoteCredential(String token, SessionIdentity identity) {
+      this.token = token;
+      this.identity = identity;
+    }
+
+    public String getToken() { return token; }
+
+    public boolean isCurrent(Context context) {
+      return AccountSession.isCurrent(context, identity);
+    }
+  }
+
+  public static RemoteCredential remoteBearer(Context context) throws IOException {
+    if (Looper.myLooper() == Looper.getMainLooper()) throw new IOException("Yêu cầu phải chạy nền.");
+    Context app = context.getApplicationContext();
+    if (!ApkSignatureVerifier.isOfficial(app)) throw new RemotePermissionDenied();
+    SessionIdentity target = identity(app);
+    if (target.device.isEmpty()) throw new RemotePermissionDenied();
+    try {
+      VpsConnection connection = VpsConnection.forExistingDevice(app);
+      String token = RemoteSessionAuthorization.request(target.device, connection::post,
+          connection::proof, VpsDistribution::verifySessionProof, () -> isCurrent(app, target));
+      return new RemoteCredential(token, target);
+    } catch (VpsStore.AuthenticationExpired | VpsStore.PermissionDenied e) {
+      throw new RemotePermissionDenied();
+    } catch (IOException e) {
+      throw e;
+    } catch (Exception e) {
+      throw new IOException("Không xác minh được phiên điều khiển từ xa.", e);
+    }
+  }
+
   public static String distributionBearer(Context context) throws IOException {
     if (Looper.myLooper() == Looper.getMainLooper()) throw new IOException("Yêu cầu tải phải chạy nền.");
     if (!ApkSignatureVerifier.isOfficial(context)) throw new DownloadPermissionDenied();
