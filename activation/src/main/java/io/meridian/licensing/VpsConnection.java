@@ -24,7 +24,7 @@ import org.json.JSONObject;
 public final class VpsConnection {
   private final String origin;
   private final KeyPair keys;
-  private boolean enrollmentPrepared;
+  private EnrollmentPreparation enrollmentPreparation;
   private volatile boolean cancelled;
   private volatile HttpsURLConnection current;
 
@@ -154,7 +154,7 @@ public final class VpsConnection {
           } catch (Exception ignored) {
           }
         } else {
-          client.enrollmentPrepared = true;
+          client.enrollmentPreparation = EnrollmentPreparation.UNAVAILABLE;
         }
         return generated;
       }
@@ -211,15 +211,26 @@ public final class VpsConnection {
         .put("signature", signRenewal(pair, message));
   }
 
-  public void prepareEnrollment() throws Exception {
-    prepareEnrollment(keys);
+  public enum EnrollmentPreparation { UNAVAILABLE, CLAIMED, RENEWAL_READY }
+
+  public EnrollmentPreparation prepareEnrollment() throws Exception {
+    return prepareEnrollment(keys);
   }
 
-  private synchronized void prepareEnrollment(KeyPair pair) throws Exception {
-    if (enrollmentPrepared) return;
+  private synchronized EnrollmentPreparation prepareEnrollment(KeyPair pair) throws Exception {
+    if (enrollmentPreparation != null) return enrollmentPreparation;
     JSONArray chain = attestationChain();
-    if (chain != null) post("accounts/challenge", enrollmentClaim(pair, chain), null);
-    enrollmentPrepared = true;
+    JSONObject reply = chain == null ? null : post("accounts/challenge", enrollmentClaim(pair, chain), null);
+    if (reply == null) {
+      enrollmentPreparation = EnrollmentPreparation.UNAVAILABLE;
+    } else if (reply.optBoolean("claimed")) {
+      enrollmentPreparation = EnrollmentPreparation.CLAIMED;
+    } else if (reply.optBoolean("renew_attestation")) {
+      enrollmentPreparation = EnrollmentPreparation.RENEWAL_READY;
+    } else {
+      enrollmentPreparation = EnrollmentPreparation.UNAVAILABLE;
+    }
+    return enrollmentPreparation;
   }
 
   private static String signRenewal(KeyPair pair, byte[] message) throws Exception {

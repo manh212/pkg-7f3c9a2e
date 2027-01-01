@@ -832,7 +832,58 @@ public final class AccountSession {
     return !refresh || !sent || requested;
   }
 
-  static synchronized void submit(Context context, String action, String name, String password, Consumer<String> callback) {
+  interface EnrollmentPreflight {
+    VpsConnection.EnrollmentPreparation prepare() throws Exception;
+  }
+
+  interface SessionChallengeRequest {
+    JSONObject request() throws Exception;
+  }
+
+  static final class SessionChallengeAttempt {
+    final JSONObject challenge;
+    final boolean sendClaimedAttestation;
+
+    SessionChallengeAttempt(JSONObject challenge, boolean sendClaimedAttestation) {
+      this.challenge = challenge;
+      this.sendClaimedAttestation = sendClaimedAttestation;
+    }
+  }
+
+  static SessionChallengeAttempt recoverEnrollmentChallenge(
+      JSONObject challenge, boolean explicitCheck, java.util.function.BooleanSupplier current,
+      EnrollmentPreflight preflight, SessionChallengeRequest replacement) throws IOException {
+    SessionChallengeAttempt unchanged = new SessionChallengeAttempt(challenge, false);
+    if (!explicitCheck || !challenge.optBoolean("prepare_enrollment")
+        || challenge.optBoolean("renew_attestation")) return unchanged;
+    if (!current.getAsBoolean()) throw new StaleSession();
+    VpsConnection.EnrollmentPreparation result;
+    try {
+      result = preflight.prepare();
+    } catch (Exception ignored) {
+      return unchanged;
+    }
+    if (!current.getAsBoolean()) throw new StaleSession();
+    if (result == VpsConnection.EnrollmentPreparation.CLAIMED) {
+      return new SessionChallengeAttempt(challenge, true);
+    }
+    if (result != VpsConnection.EnrollmentPreparation.RENEWAL_READY) return unchanged;
+    JSONObject renewed;
+    try {
+      renewed = replacement.request();
+    } catch (Exception ignored) {
+      return unchanged;
+    }
+    if (!current.getAsBoolean()) throw new StaleSession();
+    return new SessionChallengeAttempt(renewed, false);
+  }
+
+  static void submit(Context context, String action, String name, String password, Consumer<String> callback) {
+    submit(context, action, name, password, false, callback);
+  }
+
+  static synchronized void submit(Context context, String action, String name, String password,
+      boolean explicitEnrollmentCheck, Consumer<String> callback) {
     Context app = context.getApplicationContext();
     final boolean refreshRequest = "session".equals(action);
     if (!refreshRequest) {
@@ -862,12 +913,25 @@ public final class AccountSession {
           data.put("username", name).put("public_key", c.publicKey()).put("action", action)
               .put("android_id", String.format(Locale.ROOT, "%16s", androidId).replace(' ', '0'));
         }
+        boolean cachedEnrollmentFailure =
+            refresh && "hw_attestation_required".equals(inactiveReason(app));
+        VpsConnection.EnrollmentPreparation prepared = VpsConnection.EnrollmentPreparation.UNAVAILABLE;
         if ("register".equals(action)) {
           c.prepareEnrollment();
-        } else if ("login".equals(action) || (refresh && "hw_attestation_required".equals(inactiveReason(app)))) {
-          try { c.prepareEnrollment(); } catch (Exception ignored) {}
+        } else if ("login".equals(action) || cachedEnrollmentFailure) {
+          try { prepared = c.prepareEnrollment(); } catch (Exception ignored) {}
         }
         JSONObject challenge = c.post(challengePath, data, null);
+        boolean sendClaimedAttestation =
+            refresh && prepared == VpsConnection.EnrollmentPreparation.CLAIMED;
+        if (refresh && explicitEnrollmentCheck && !cachedEnrollmentFailure) {
+          SessionChallengeAttempt attempt = recoverEnrollmentChallenge(
+              challenge, true, () -> isCurrent(app, target), c::prepareEnrollment,
+              () -> c.post("accounts/session/challenge", data, null));
+          challenge = attempt.challenge;
+          sendClaimedAttestation = attempt.sendClaimedAttestation;
+        }
+        if (refresh && !isCurrent(app, target)) throw new StaleSession();
         c.proof(data, challenge, "account-" + action);
         data.put("download_proof", true).put("action_proof", true);
         boolean attemptedAttestation = false;
@@ -881,7 +945,8 @@ public final class AccountSession {
             JSONArray original = c.attestationChain();
             if (original != null) data.put("attestation_chain", original);
           }
-        } else if (shouldSendAttestation(refresh, attestationSent, challenge.optBoolean("request_attestation"))) {
+        } else if (shouldSendAttestation(
+            refresh, attestationSent, challenge.optBoolean("request_attestation") || sendClaimedAttestation)) {
           attemptedAttestation = true;
           if (refresh) data.put("attestation_attempted", true);
           JSONArray chain = c.attestationChain();

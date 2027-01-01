@@ -40,7 +40,7 @@ public final class ActivationActivity extends Activity {
     password = field("Mật khẩu", InputType.TYPE_TEXT_VARIATION_PASSWORD);
     login = button("Đăng nhập", v -> submit("login"));
     register = button("Tạo tài khoản", v -> submit("register"));
-    check = button("Kiểm tra kích hoạt", v -> submit("session"));
+    check = button("Kiểm tra kích hoạt", v -> submit("session", true));
     button("Hỗ trợ", v -> startActivity(new Intent(this, SupportActivity.class)));
     username.requestFocus();
     syncAuthButtons();
@@ -85,6 +85,10 @@ public final class ActivationActivity extends Activity {
   }
 
   private void submit(String action) {
+    submit(action, false);
+  }
+
+  private void submit(String action, boolean explicitEnrollmentCheck) {
     if (busy) return;
     String name = username.getText().toString().trim().toLowerCase(Locale.ROOT);
     String secret = password.getText().toString();
@@ -107,7 +111,7 @@ public final class ActivationActivity extends Activity {
     }
     pending(true);
     status.setText("Đang xác thực…");
-    AccountSession.submit(this, action, name, action.equals("session") ? "" : secret, message -> {
+    AccountSession.submit(this, action, name, action.equals("session") ? "" : secret, explicitEnrollmentCheck, message -> {
       if (isDestroyed() || isFinishing()) return;
       pending(false);
       status.setText(message);
