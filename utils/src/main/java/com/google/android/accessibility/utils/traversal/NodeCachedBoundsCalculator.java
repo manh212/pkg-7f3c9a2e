@@ -95,10 +95,7 @@ public class NodeCachedBoundsCalculator {
       TraversalBudget.check();
       AccessibilityNodeInfoCompat child =
           (i == 0 && prefetchSiblings)
-              ? node.getChild(
-                  0,
-                  AccessibilityNodeInfoCompat.FLAG_PREFETCH_SIBLINGS
-                      | AccessibilityNodeInfoCompat.FLAG_PREFETCH_DESCENDANTS_HYBRID)
+              ? node.getChild(0, AccessibilityNodeInfoCompat.FLAG_PREFETCH_SIBLINGS)
               : node.getChild(i);
       if (child != null) {
         children.add(child);

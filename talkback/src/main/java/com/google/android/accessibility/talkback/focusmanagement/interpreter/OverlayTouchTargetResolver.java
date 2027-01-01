@@ -8,6 +8,7 @@ import androidx.annotation.Nullable;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.accessibility.talkback.TouchInteractionMonitor;
 import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils;
+import com.google.android.accessibility.utils.BuildVersionUtils;
 import com.google.android.accessibility.utils.Role;
 import com.google.android.accessibility.utils.TikTokAccessibilityHelper;
 import com.google.android.accessibility.utils.UniversalAccessibilityHelper;
@@ -313,18 +314,22 @@ final class OverlayTouchTargetResolver {
                 < (long) windowBounds.width() * windowBounds.height() * 3)) {
       return null;
     }
-    AccessibilityNodeInfoCompat found = smallestDescendantAt(window.getRoot(), touched, x, y);
-    return found != null ? found : smallestDescendantAt(touched, touched, x, y);
+    long deadline = SystemClock.uptimeMillis() + 18L;
+    AccessibilityNodeInfoCompat root = window.getRoot();
+    AccessibilityNodeInfoCompat found = smallestDescendantAt(root, touched, x, y, deadline);
+    if (found != null || touched.equals(root) || SystemClock.uptimeMillis() >= deadline) {
+      return found;
+    }
+    return smallestDescendantAt(touched, touched, x, y, deadline);
   }
 
   private static @Nullable AccessibilityNodeInfoCompat smallestDescendantAt(
       @Nullable AccessibilityNodeInfoCompat root, AccessibilityNodeInfoCompat touched,
-      int x, int y) {
+      int x, int y, long deadline) {
     if (root == null) return null;
     ArrayDeque<AccessibilityNodeInfoCompat> pending = new ArrayDeque<>();
     pending.add(root);
     int reads = MAX_SIBLING_NODES_SCANNED;
-    long deadline = SystemClock.uptimeMillis() + 20;
     CachedTarget best = null;
     Rect bounds = new Rect();
     while (!pending.isEmpty() && SystemClock.uptimeMillis() < deadline) {
@@ -337,9 +342,14 @@ final class OverlayTouchTargetResolver {
         CachedTarget hit = new CachedTarget(node, bounds);
         if (best == null || hit.area < best.area) best = hit;
       }
-      for (int index = 0; index < node.getChildCount() && reads > 0
+      int childCount = node.getChildCount();
+      boolean prefetchSiblings = BuildVersionUtils.isAtLeastT() && childCount > 1;
+      for (int index = 0; index < childCount && reads > 0
           && SystemClock.uptimeMillis() < deadline; index++, reads--) {
-        AccessibilityNodeInfoCompat child = node.getChild(index);
+        AccessibilityNodeInfoCompat child =
+            (index == 0 && prefetchSiblings)
+                ? node.getChild(0, AccessibilityNodeInfoCompat.FLAG_PREFETCH_SIBLINGS)
+                : node.getChild(index);
         if (child != null) pending.addLast(child);
       }
     }
