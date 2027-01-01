@@ -28,9 +28,9 @@ internal object CloneTrials {
     fun schedule(sources: Int): List<Option> {
         require(sources in 1..LIMIT)
         val profiles = listOf(
-            Triple(10, 0.55f, 0.95f) to 1.00f,
-            Triple(8, 0.45f, 0.95f) to 1.00f,
-            Triple(10, 0.55f, 0.95f) to 1.08f,
+            Triple(10, 0.55f, 0.95f) to 1.12f,
+            Triple(8, 0.45f, 0.95f) to 1.12f,
+            Triple(10, 0.55f, 0.95f) to 1.18f,
         )
         val choices = linkedSetOf<Option>()
         for (style in listOf(16, 17)) {
@@ -82,7 +82,7 @@ internal object CloneTrials {
                     topK = raw.topK.coerceIn(4, 32),
                     temperature = raw.temperature.coerceIn(0.25f, 0.85f),
                     topP = raw.topP.coerceIn(0.85f, 1.0f),
-                    penalty = raw.penalty.coerceIn(1.00f, 1.30f),
+                    penalty = raw.penalty.coerceIn(1.10f, 1.30f),
                     useReference = true,
                 )
                 choices.add(item.option.copy(sampling = adjusted))

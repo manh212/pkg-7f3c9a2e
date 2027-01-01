@@ -22,7 +22,7 @@ class CloneTrialsTest {
                 assertTrue(choice.sampling.useReference)
                 assertTrue(choice.sampling.style in listOf(16, 17))
                 assertEquals(0.95f, choice.sampling.topP)
-                assertTrue(choice.sampling.penalty in 1.0f..1.08f)
+                assertTrue(choice.sampling.penalty in 1.10f..1.20f)
                 val stored = JSONObject().put("tuning", CloneTrials.tuning(choice.sampling))
                 assertEquals(choice.sampling, VoiceTuning.parse(stored)?.normal)
             }
