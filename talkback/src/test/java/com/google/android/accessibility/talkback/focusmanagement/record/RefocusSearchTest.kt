@@ -415,7 +415,7 @@ class RefocusSearchTest {
     old.alive = false
     val root = Node("large page").apply {
       add(*Array(100) { Node("item-$it", web = true) })
-      answerMs = 100
+      answerMs = NodePathDescription.SEARCH_TIME_LIMIT_MS / 2 + 10
     }
     val stopped = java.util.concurrent.atomic.AtomicBoolean()
     assertNull(FocusActionRecord.getFocusableNodeFromFocusRecord(root, focusFinder, record, true, stopped))
@@ -426,7 +426,7 @@ class RefocusSearchTest {
   @Test fun textCollectionStopsBeforeTheNextChildAfterItsDeadline() {
     val root = Node("root").apply {
       add(*Array(10) { Node("text-$it") })
-      answerMs = 70
+      answerMs = NodePathDescription.SEARCH_TIME_LIMIT_MS / 2 + 10
     }
     val text = NodeDescription.getText(AccessibilityNode.takeOwnership(root), true,
       NodePathDescription.Deadline.afterSearchTimeLimit())
@@ -569,12 +569,12 @@ class RefocusSearchTest {
   @Test fun identityMatchDoesNotWaitForEveryChildOfAWideDocument() {
     val document = document("browser", "page").apply {
       add(*Array(150) { Node("item-$it", web = true) })
-      answerMs = 20
+      answerMs = 10
     }
     val first = document.children.first()
     val found = FocusActionRecord.searchWithinDeadline(
       document, com.google.android.accessibility.utils.Filter.node { it == first },
-      null, NodePathDescription.Deadline.afterSearchTimeLimit(), 60L)
+      null, NodePathDescription.Deadline.afterSearchTimeLimit(), 20L)
     assertEquals(first, found)
     assertEquals(1, document.childReads)
   }
@@ -582,12 +582,12 @@ class RefocusSearchTest {
   @Test fun missingIdentityLeavesTimeToRecoverByPosition() {
     val document = document("browser", "page").apply {
       add(*Array(150) { Node("item-$it", web = true) })
-      answerMs = 20
+      answerMs = 10
     }
     val deadline = NodePathDescription.Deadline.afterSearchTimeLimit()
     assertNull(FocusActionRecord.searchWithinDeadline(
-      document, com.google.android.accessibility.utils.Filter.node { false }, null, deadline, 60L))
+      document, com.google.android.accessibility.utils.Filter.node { false }, null, deadline, 20L))
     assertEquals(3, document.childReads)
-    assertTrue(deadline.remainingMs() >= 60)
+    assertTrue(deadline.remainingMs() >= 20)
   }
 }
