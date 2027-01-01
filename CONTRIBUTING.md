@@ -33,6 +33,21 @@ exceptions.
 6. **Interface work.** Any change that adds or alters user interface must also
    follow [docs/ux-guidelines.md](docs/ux-guidelines.md).
 
+## Release notes and commit descriptions
+
+- For every user-facing change in this repository, write a new UTF-8
+  `release-notes/<date>-<slug>.txt` entry during the work, before committing.
+  Describe the observable change accurately in concise, approachable Vietnamese:
+  what is new, what changed, or what existing problem was fixed. Omit internal
+  implementation details, tests, and regressions introduced and fixed during
+  the same work. Never reuse or edit the ID of a published note.
+- Keep commit messages in English. A short subject is fine. Include a concise
+  description in the commit body when the subject alone does not explain the
+  change and its user impact sufficiently for AI to prepare release notes.
+- These are working agreements for the host application repository only. Do
+  not add a GitHub Actions check or publication gate for missing release notes.
+  The existing server-side AI summarization remains a fallback.
+
 ## Feature clarification and approval
 
 Before implementing a feature requested by the owner, investigate the existing
