@@ -47,15 +47,7 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
   private @Nullable EdgeGestureInput edgeInput;
   private final Runnable claimEdge = this::claimEdge;
   private final Handler handler;
-  private static final int LOW_LATENCY_STATIONARY_THRESHOLD_MS = 100;
-  private static final float EARLY_MOTION_SLOP_RATIO = 0.38f;
-  private static final float EARLY_VELOCITY_MIN_DISPLACEMENT_RATIO = 0.15f;
-  private static final float EARLY_MOTION_VELOCITY_DP_PER_SEC = 70f;
-  private static final long EARLY_MOTION_GRACE_MS = 65L;
-
   private final float dragSlop;
-  private final float doubleTapSlop;
-  private final float earlyMotionVelocityPxPerMs;
   private int dragPointerId = -1;
   private int otherPointerId = -1;
   private float dragStartX;
@@ -93,14 +85,6 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
   private int lastPointerX = Integer.MIN_VALUE;
   private int lastPointerY = Integer.MIN_VALUE;
   private boolean stationaryExplorationPending;
-  private boolean lowLatencyTouchActive;
-  private boolean earlyMotionDeferred;
-  private float lastStationaryMoveX;
-  private float lastStationaryMoveY;
-  private long lastStationaryMoveTimeMs;
-  private long lastSingleTapUpTimeMs = -1L;
-  private float lastSingleTapUpX;
-  private float lastSingleTapUpY;
   private boolean kbTwoFingerActive;
   private boolean kbTwoFingerMoved;
   private float kbTwoFingerStartX;
@@ -170,12 +154,7 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
                     Display.DEFAULT_DISPLAY, java.util.Collections.emptyList())),
             this::onPinch);
     handler = new Handler(service.getMainLooper());
-    ViewConfiguration viewConfiguration = ViewConfiguration.get(service);
     dragSlop = touchSlop;
-    doubleTapSlop = viewConfiguration.getScaledDoubleTapSlop();
-    earlyMotionVelocityPxPerMs =
-        (EARLY_MOTION_VELOCITY_DP_PER_SEC * service.getResources().getDisplayMetrics().density)
-            / 1000f;
     controller = service.getTouchInteractionController(Display.DEFAULT_DISPLAY);
     if (controller == null) throw new IllegalStateException("No touch controller");
     detector = new GestureManifold(service, this, new GestureManifold.GestureConfigProvider() {
@@ -412,28 +391,14 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
         LatencyExperiments.onTouchControllerContact(false);
         service.onGestureFingerReleased();
       }
-      if (stationaryExplorationPending) {
-        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL
-            || (action == MotionEvent.ACTION_MOVE && movedBeyondTouchSlop(event))) {
-          cancelStationaryTouchExploration();
-          if (action == MotionEvent.ACTION_UP) {
-            handler.postDelayed(explore, GestureConfiguration.DOUBLE_TAP_TIMEOUT_MS);
-          } else if (action == MotionEvent.ACTION_MOVE) {
-            handler.postAtTime(explore, movingTouchExplorationAt);
-          }
-        } else if (action == MotionEvent.ACTION_MOVE && lowLatencyTouchActive) {
-          if (!earlyMotionDeferred && hasEarlySwipeMotion(event)) {
-            earlyMotionDeferred = true;
-            long deferredAt = Math.min(
-                movingTouchExplorationAt, SystemClock.uptimeMillis() + EARLY_MOTION_GRACE_MS);
-            handler.removeCallbacks(exploreStationaryTouch);
-            handler.postAtTime(exploreStationaryTouch, deferredAt);
-          }
-          if (event.getPointerCount() == 1) {
-            lastStationaryMoveX = event.getX();
-            lastStationaryMoveY = event.getY();
-            lastStationaryMoveTimeMs = event.getEventTime();
-          }
+      if (stationaryExplorationPending
+          && (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL
+              || (action == MotionEvent.ACTION_MOVE && movedBeyondTouchSlop(event)))) {
+        cancelStationaryTouchExploration();
+        if (action == MotionEvent.ACTION_UP) {
+          handler.postDelayed(explore, GestureConfiguration.DOUBLE_TAP_TIMEOUT_MS);
+        } else if (action == MotionEvent.ACTION_MOVE) {
+          handler.postAtTime(explore, movingTouchExplorationAt);
         }
       }
       if (edgeInput != null && (firstPointerOnly || edgeInput.isTrackingTap())
@@ -468,16 +433,12 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
           detector.clear();
           gestureStarted = completedInteraction = false;
         }
-        boolean potentialFollowUpTap = isPotentialFollowUpTap(event);
         recordPointerDown(event.getPointerId(0), event.getX(), event.getY());
-        lastStationaryMoveX = event.getX();
-        lastStationaryMoveY = event.getY();
-        lastStationaryMoveTimeMs = event.getEventTime();
         if (edgeInput != null && canDetectGesture()) {
           edgeInput.down(event);
         }
         if (!gestureStarted) {
-          scheduleExploration(potentialFollowUpTap);
+          scheduleExploration();
         }
       } else if (action == MotionEvent.ACTION_POINTER_DOWN) {
         if (edgeInput != null && (!canDetectGesture() || !edgeInput.onPointerDown(event))) {
@@ -592,18 +553,11 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
       if (event.getActionMasked() == MotionEvent.ACTION_POINTER_UP) {
         twoFingerTracking = false;
       }
-      if (action == MotionEvent.ACTION_UP && firstPointerOnly && !gestureStarted
-          && !completedInteraction && event.getPointerCount() == 1) {
-        lastSingleTapUpTimeMs = event.getEventTime();
-        lastSingleTapUpX = event.getX();
-        lastSingleTapUpY = event.getY();
-      }
       if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
         firstPointerOnly = false;
         resetTwoFingerTracking();
       }
       if (event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
-        lastSingleTapUpTimeMs = -1L;
         resetEdge();
         LatencyExperiments.resetTouchControllerContact();
         detector.clear();
@@ -622,20 +576,15 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
         || state == TouchInteractionController.STATE_CLEAR;
   }
 
-  private void scheduleExploration(boolean potentialFollowUpTap) {
+  private void scheduleExploration() {
     handler.removeCallbacks(explore);
     int selectedDelayMs = LatencyExperiments.stationaryTouchDelayMs();
     if (edgeInput != null && edgeInput.isTrackingTap()) {
       selectedDelayMs = Math.max(selectedDelayMs, (int) EdgeTapTracker.MAX_TAP_HOLD_MS);
     }
-    if (potentialFollowUpTap && selectedDelayMs < LOW_LATENCY_STATIONARY_THRESHOLD_MS) {
-      selectedDelayMs = LOW_LATENCY_STATIONARY_THRESHOLD_MS;
-    }
     long now = SystemClock.uptimeMillis();
     movingTouchExplorationAt = now + Math.max(150, GestureConfiguration.DOUBLE_TAP_TIMEOUT_MS);
     stationaryExplorationPending = true;
-    lowLatencyTouchActive = selectedDelayMs < LOW_LATENCY_STATIONARY_THRESHOLD_MS;
-    earlyMotionDeferred = false;
     minimumTouchExplorationMoveTimeMs = selectedDelayMs;
     handler.postAtTime(exploreStationaryTouch, now + selectedDelayMs);
   }
@@ -643,67 +592,9 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
   private void cancelStationaryTouchExploration() {
     if (stationaryExplorationPending) {
       stationaryExplorationPending = false;
-      lowLatencyTouchActive = false;
-      earlyMotionDeferred = false;
       minimumTouchExplorationMoveTimeMs = 0;
       handler.removeCallbacks(exploreStationaryTouch);
     }
-  }
-
-  private boolean isPotentialFollowUpTap(MotionEvent event) {
-    if (lastSingleTapUpTimeMs < 0L || event.getPointerCount() != 1) {
-      return false;
-    }
-    long elapsed = event.getEventTime() - lastSingleTapUpTimeMs;
-    if (elapsed < 0L || elapsed > GestureConfiguration.DOUBLE_TAP_TIMEOUT_MS) {
-      return false;
-    }
-    return Math.hypot(event.getX() - lastSingleTapUpX, event.getY() - lastSingleTapUpY)
-        <= doubleTapSlop;
-  }
-
-  private boolean hasEarlySwipeMotion(MotionEvent event) {
-    if (event.getPointerCount() != 1) {
-      return true;
-    }
-    int pointerId = event.getPointerId(0);
-    if (!isValidPointerId(pointerId)) {
-      return true;
-    }
-    float startX = downX[pointerId];
-    float startY = downY[pointerId];
-    float earlySlop = dragSlop * EARLY_MOTION_SLOP_RATIO;
-    float minVelocityDisp = dragSlop * EARLY_VELOCITY_MIN_DISPLACEMENT_RATIO;
-    float prevX = lastStationaryMoveX;
-    float prevY = lastStationaryMoveY;
-    long prevTime = lastStationaryMoveTimeMs;
-    for (int i = 0; i < event.getHistorySize(); i++) {
-      float x = event.getHistoricalX(i);
-      float y = event.getHistoricalY(i);
-      long t = event.getHistoricalEventTime(i);
-      double disp = Math.hypot(x - startX, y - startY);
-      if (disp > earlySlop) {
-        return true;
-      }
-      long dt = t - prevTime;
-      if (dt > 0L && disp > minVelocityDisp
-          && Math.hypot(x - prevX, y - prevY) / dt >= earlyMotionVelocityPxPerMs) {
-        return true;
-      }
-      prevX = x;
-      prevY = y;
-      prevTime = t;
-    }
-    float x = event.getX();
-    float y = event.getY();
-    long t = event.getEventTime();
-    double disp = Math.hypot(x - startX, y - startY);
-    if (disp > earlySlop) {
-      return true;
-    }
-    long dt = t - prevTime;
-    return dt > 0L && disp > minVelocityDisp
-        && Math.hypot(x - prevX, y - prevY) / dt >= earlyMotionVelocityPxPerMs;
   }
 
   private void recordPointerDown(int pointerId, float x, float y) {
@@ -841,7 +732,6 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
       return;
     }
     completedInteraction = true;
-    lastSingleTapUpTimeMs = -1L;
     if (id == AccessibilityService.GESTURE_DOUBLE_TAP) {
       AccessibilityServiceInfo info = service.getServiceInfo();
       if (fastDoubleTapEnabled
