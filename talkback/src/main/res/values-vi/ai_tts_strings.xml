@@ -46,6 +46,7 @@
   <string name="ai_tts_clone_export_failed">Không xuất được giọng nói. Hãy kiểm tra quyền ghi và dung lượng trống.</string>
   <string name="ai_tts_clone_import_failed">Không nhập được tệp giọng nói.</string>
   <string name="ai_tts_clone_file_too_large">Tệp giọng nói quá lớn.</string>
+  <string name="ai_tts_community_screen_title">Tải giọng nói</string>
   <string name="ai_tts_community_download_title">Tải giọng nói mới</string>
   <string name="ai_tts_community_download_summary">Nghe thử và tải các giọng nói AI do người dùng chia sẻ</string>
   <string name="ai_tts_community_refresh">Làm mới danh sách</string>

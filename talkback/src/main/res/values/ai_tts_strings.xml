@@ -46,6 +46,7 @@
   <string name="ai_tts_clone_export_failed">Could not export voices. Check write permission and free storage.</string>
   <string name="ai_tts_clone_import_failed">Could not import voice file.</string>
   <string name="ai_tts_clone_file_too_large">Voice file is too large.</string>
+  <string name="ai_tts_community_screen_title">Download voices</string>
   <string name="ai_tts_community_download_title">Download new voices</string>
   <string name="ai_tts_community_download_summary">Preview and download AI voices shared by users</string>
   <string name="ai_tts_community_refresh">Refresh list</string>

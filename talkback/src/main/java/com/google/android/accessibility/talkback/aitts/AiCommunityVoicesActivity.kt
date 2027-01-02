@@ -2,13 +2,20 @@ package com.google.android.accessibility.talkback.aitts
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.graphics.Typeface
 import android.media.AudioManager
 import android.os.Bundle
+import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
+import android.widget.BaseAdapter
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ListView
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import com.google.android.accessibility.talkback.R
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
@@ -23,19 +30,14 @@ class AiCommunityVoicesActivity : Activity() {
   private var pendingPreview: (() -> Unit)? = null
   private var voices: List<CommunityVoiceClient.CommunityVoiceItem> = emptyList()
 
-  private lateinit var statusView: TextView
-  private lateinit var refreshButton: Button
-  private lateinit var listContainer: LinearLayout
+  private lateinit var listView: ListView
+  private lateinit var emptyView: TextView
+  private lateinit var adapter: VoiceListAdapter
 
   private val ttsListener: (AiVoiceModels.DownloadState) -> Unit = { state ->
     runOnUiThread {
       if (destroyed.get() || isFinishing) return@runOnUiThread
       when (state) {
-        is AiVoiceModels.DownloadState.Downloading -> {
-          if (pendingPreview != null) {
-            setStatus(getString(R.string.ai_tts_downloading_model, state.percent))
-          }
-        }
         is AiVoiceModels.DownloadState.Ready -> {
           val next = pendingPreview
           pendingPreview = null
@@ -44,7 +46,11 @@ class AiCommunityVoicesActivity : Activity() {
         is AiVoiceModels.DownloadState.Failed -> {
           if (pendingPreview != null) {
             pendingPreview = null
-            setStatus(getString(R.string.ai_tts_download_failed, state.message))
+            Toast.makeText(
+              this,
+              getString(R.string.ai_tts_download_failed, state.message),
+              Toast.LENGTH_SHORT,
+            ).show()
           }
         }
         else -> Unit
@@ -54,41 +60,45 @@ class AiCommunityVoicesActivity : Activity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
-    title = getString(R.string.ai_tts_community_download_title)
+    title = getString(R.string.ai_tts_community_screen_title)
     val dp = resources.displayMetrics.density
     val pad = (16 * dp).toInt()
 
-    val root = LinearLayout(this).apply {
-      orientation = LinearLayout.VERTICAL
-      setPadding(pad, pad, pad, pad)
-    }
+    val root = FrameLayout(this)
 
-    statusView = TextView(this).apply {
+    listView = ListView(this).apply {
+      isFocusable = true
+    }
+    adapter = VoiceListAdapter()
+    listView.adapter = adapter
+    listView.setOnItemClickListener { _, _, position, _ ->
+      val item = voices.getOrNull(position) ?: return@setOnItemClickListener
+      showVoiceDetailDialog(item)
+    }
+    root.addView(
+      listView,
+      FrameLayout.LayoutParams(
+        FrameLayout.LayoutParams.MATCH_PARENT,
+        FrameLayout.LayoutParams.MATCH_PARENT,
+      ),
+    )
+
+    emptyView = TextView(this).apply {
       textSize = 15f
-      accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-      setPadding(0, 0, 0, (12 * dp).toInt())
+      gravity = Gravity.CENTER
+      setPadding(pad, pad, pad, pad)
+      text = getString(R.string.ai_tts_community_loading)
     }
-    root.addView(statusView, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+    root.addView(
+      emptyView,
+      FrameLayout.LayoutParams(
+        FrameLayout.LayoutParams.MATCH_PARENT,
+        FrameLayout.LayoutParams.MATCH_PARENT,
+      ),
+    )
+    listView.emptyView = emptyView
 
-    refreshButton = Button(this).apply {
-      text = getString(R.string.ai_tts_community_refresh)
-      isAllCaps = false
-      setOnClickListener { loadVoices() }
-    }
-    root.addView(refreshButton, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-
-    listContainer = LinearLayout(this).apply {
-      orientation = LinearLayout.VERTICAL
-      setPadding(0, (12 * dp).toInt(), 0, 0)
-    }
-    root.addView(listContainer, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-
-    val scroll = ScrollView(this).apply {
-      isFillViewport = true
-      addView(root, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-    }
-    setContentView(scroll)
-
+    setContentView(root)
     AiVoiceModels.addTtsListener(ttsListener)
     loadVoices()
   }
@@ -106,30 +116,25 @@ class AiCommunityVoicesActivity : Activity() {
     super.onDestroy()
   }
 
-  private fun setStatus(text: String) {
-    statusView.text = text
-  }
-
   private fun loadVoices() {
     stopPreview()
-    refreshButton.isEnabled = false
-    setStatus(getString(R.string.ai_tts_community_loading))
+    emptyView.text = getString(R.string.ai_tts_community_loading)
     val app = applicationContext
     Thread({
       val result = runCatching { CommunityVoiceClient.listVoices(app) }
       runOnUiThread {
         if (destroyed.get() || isFinishing) return@runOnUiThread
-        refreshButton.isEnabled = true
         result.onSuccess { list ->
           voices = list
-          renderVoices(list)
+          adapter.notifyDataSetChanged()
           if (list.isEmpty()) {
-            setStatus(getString(R.string.ai_tts_community_empty))
-          } else {
-            setStatus(getString(R.string.ai_tts_community_loaded_count, list.size))
+            emptyView.text = getString(R.string.ai_tts_community_empty)
           }
         }.onFailure { err ->
-          setStatus(err.message?.takeIf { it.isNotBlank() } ?: getString(R.string.ai_tts_community_load_failed))
+          voices = emptyList()
+          adapter.notifyDataSetChanged()
+          emptyView.text = err.message?.takeIf { it.isNotBlank() }
+            ?: getString(R.string.ai_tts_community_load_failed)
         }
       }
     }, "ai-community-voices-list").start()
@@ -155,36 +160,60 @@ class AiCommunityVoicesActivity : Activity() {
     return parts.joinToString(" • ")
   }
 
-  private fun renderVoices(list: List<CommunityVoiceClient.CommunityVoiceItem>) {
-    listContainer.removeAllViews()
-    val dp = resources.displayMetrics.density
-    for (item in list) {
-      val lines = ArrayList<String>(4)
-      lines.add(item.name)
-      val desc = item.description.ifBlank { getString(R.string.ai_tts_community_no_description) }
-      lines.add(desc)
-      val traits = formatTraits(item)
-      if (traits.isNotBlank()) {
-        lines.add(traits)
+  private fun formatSummary(item: CommunityVoiceClient.CommunityVoiceItem): String {
+    val lines = ArrayList<String>(3)
+    lines.add(item.description.ifBlank { getString(R.string.ai_tts_community_no_description) })
+    val traits = formatTraits(item)
+    if (traits.isNotBlank()) {
+      lines.add(traits)
+    }
+    val footerParts = ArrayList<String>(2)
+    if (item.authorName.isNotBlank()) {
+      footerParts.add(getString(R.string.ai_tts_community_author, item.authorName))
+    }
+    footerParts.add(getString(R.string.ai_tts_community_downloads_count, item.downloads))
+    lines.add(footerParts.joinToString(" • "))
+    return lines.joinToString("\n")
+  }
+
+  private inner class VoiceListAdapter : BaseAdapter() {
+    override fun getCount(): Int = voices.size
+
+    override fun getItem(position: Int): CommunityVoiceClient.CommunityVoiceItem = voices[position]
+
+    override fun getItemId(position: Int): Long = position.toLong()
+
+    override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+      val dp = resources.displayMetrics.density
+      val hPad = (16 * dp).toInt()
+      val vPad = (12 * dp).toInt()
+      val row: LinearLayout
+      val titleView: TextView
+      val summaryView: TextView
+      if (convertView is LinearLayout && convertView.childCount == 2) {
+        row = convertView
+        titleView = convertView.getChildAt(0) as TextView
+        summaryView = convertView.getChildAt(1) as TextView
+      } else {
+        row = LinearLayout(this@AiCommunityVoicesActivity).apply {
+          orientation = LinearLayout.VERTICAL
+          setPadding(hPad, vPad, hPad, vPad)
+        }
+        titleView = TextView(this@AiCommunityVoicesActivity).apply {
+          textSize = 16f
+          setTypeface(typeface, Typeface.BOLD)
+        }
+        summaryView = TextView(this@AiCommunityVoicesActivity).apply {
+          textSize = 14f
+          setPadding(0, (4 * dp).toInt(), 0, 0)
+        }
+        row.addView(titleView, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        row.addView(summaryView, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
       }
-      val footerParts = ArrayList<String>(2)
-      if (item.authorName.isNotBlank()) {
-        footerParts.add(getString(R.string.ai_tts_community_author, item.authorName))
-      }
-      footerParts.add(getString(R.string.ai_tts_community_downloads_count, item.downloads))
-      lines.add(footerParts.joinToString(" • "))
-      val button = Button(this).apply {
-        isAllCaps = false
-        text = lines.joinToString("\n")
-        setOnClickListener { showVoiceDetailDialog(item) }
-      }
-      val lp = LinearLayout.LayoutParams(
-        LinearLayout.LayoutParams.MATCH_PARENT,
-        LinearLayout.LayoutParams.WRAP_CONTENT,
-      ).apply {
-        bottomMargin = (8 * dp).toInt()
-      }
-      listContainer.addView(button, lp)
+      val item = voices[position]
+      titleView.text = item.name
+      summaryView.text = formatSummary(item)
+      return row
     }
   }
 
@@ -198,16 +227,10 @@ class AiCommunityVoicesActivity : Activity() {
       setPadding(pad, (8 * dp).toInt(), pad, pad)
     }
 
-    val descriptionHeading = TextView(this).apply {
-      text = getString(R.string.ai_tts_community_description_label)
-      textSize = 14f
-    }
-    container.addView(descriptionHeading)
-
     val descriptionText = TextView(this).apply {
       text = item.description.ifBlank { getString(R.string.ai_tts_community_no_description) }
       textSize = 16f
-      setPadding(0, (4 * dp).toInt(), 0, (12 * dp).toInt())
+      setPadding(0, 0, 0, (12 * dp).toInt())
     }
     container.addView(descriptionText)
 
@@ -235,7 +258,7 @@ class AiCommunityVoicesActivity : Activity() {
 
     val dialogStatus = TextView(this).apply {
       textSize = 14f
-      accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+      visibility = View.GONE
       setPadding(0, 0, 0, (8 * dp).toInt())
     }
     container.addView(dialogStatus)
@@ -264,6 +287,11 @@ class AiCommunityVoicesActivity : Activity() {
 
     dialog.setOnDismissListener { stopPreview() }
 
+    fun setDialogStatus(msg: String) {
+      dialogStatus.text = msg
+      dialogStatus.visibility = if (msg.isBlank()) View.GONE else View.VISIBLE
+    }
+
     previewButton.setOnClickListener {
       if (previewing) {
         stopPreview()
@@ -271,18 +299,20 @@ class AiCommunityVoicesActivity : Activity() {
         return@setOnClickListener
       }
       previewButton.isEnabled = false
-      dialogStatus.text = getString(R.string.ai_tts_community_preparing_preview)
+      setDialogStatus(getString(R.string.ai_tts_community_preparing_preview))
       fetchVoiceJsonAsync(item.id) { result ->
         if (destroyed.get() || isFinishing || !dialog.isShowing) return@fetchVoiceJsonAsync
         previewButton.isEnabled = true
         result.onSuccess { json ->
-          previewWhenReady(dialogStatus) {
+          previewWhenReady(::setDialogStatus) {
             if (destroyed.get() || isFinishing || !dialog.isShowing) return@previewWhenReady
-            playCommunityPreview(json, previewButton, dialogStatus)
+            playCommunityPreview(json, previewButton, ::setDialogStatus)
           }
         }.onFailure { err ->
-          dialogStatus.text = err.message?.takeIf { it.isNotBlank() }
-            ?: getString(R.string.ai_tts_community_preview_failed)
+          setDialogStatus(
+            err.message?.takeIf { it.isNotBlank() }
+              ?: getString(R.string.ai_tts_community_preview_failed),
+          )
         }
       }
     }
@@ -291,7 +321,7 @@ class AiCommunityVoicesActivity : Activity() {
       stopPreview()
       downloadButton.isEnabled = false
       previewButton.isEnabled = false
-      dialogStatus.text = getString(R.string.ai_tts_community_downloading_voice)
+      setDialogStatus(getString(R.string.ai_tts_community_downloading_voice))
       fetchVoiceJsonAsync(item.id) { result ->
         if (destroyed.get() || isFinishing) return@fetchVoiceJsonAsync
         result.onSuccess { json ->
@@ -304,20 +334,23 @@ class AiCommunityVoicesActivity : Activity() {
               previewButton.isEnabled = true
               importResult.onSuccess {
                 val msg = getString(R.string.ai_tts_community_downloaded_voice, item.name)
-                setStatus(msg)
-                dialogStatus.text = msg
+                Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
                 dialog.dismiss()
               }.onFailure { err ->
-                dialogStatus.text = err.message?.takeIf { it.isNotBlank() }
-                  ?: getString(R.string.ai_tts_community_download_failed)
+                setDialogStatus(
+                  err.message?.takeIf { it.isNotBlank() }
+                    ?: getString(R.string.ai_tts_community_download_failed),
+                )
               }
             }
           }, "ai-community-voice-import").start()
         }.onFailure { err ->
           downloadButton.isEnabled = true
           previewButton.isEnabled = true
-          dialogStatus.text = err.message?.takeIf { it.isNotBlank() }
-            ?: getString(R.string.ai_tts_community_download_failed)
+          setDialogStatus(
+            err.message?.takeIf { it.isNotBlank() }
+              ?: getString(R.string.ai_tts_community_download_failed),
+          )
         }
       }
     }
@@ -338,30 +371,36 @@ class AiCommunityVoicesActivity : Activity() {
     }, "ai-community-voice-fetch").start()
   }
 
-  private fun previewWhenReady(dialogStatus: TextView, action: () -> Unit) {
+  private fun previewWhenReady(setStatus: (String) -> Unit, action: () -> Unit) {
     if (AiVoiceModels.isQualityInstalled(this, AiVoiceModels.CLONE_QUALITY)) {
       action()
     } else {
       pendingPreview = action
       AiVoiceModels.ensureQualityDownloading(this, AiVoiceModels.CLONE_QUALITY)
-      dialogStatus.text = getString(R.string.ai_tts_clone_waiting_tts)
+      setStatus(getString(R.string.ai_tts_clone_waiting_tts))
     }
   }
 
-  private fun playCommunityPreview(json: String, previewButton: Button, dialogStatus: TextView) {
+  private fun playCommunityPreview(
+    json: String,
+    previewButton: Button,
+    setStatus: (String) -> Unit,
+  ) {
     stopPreview()
     val draftId = try {
       AiVoiceRegistry.createPreviewDraftFromExportJson(this, json)
     } catch (e: Exception) {
-      dialogStatus.text = e.message?.takeIf { it.isNotBlank() }
-        ?: getString(R.string.ai_tts_community_preview_failed)
+      setStatus(
+        e.message?.takeIf { it.isNotBlank() }
+          ?: getString(R.string.ai_tts_community_preview_failed),
+      )
       return
     }
     currentPreviewDraftId = draftId
     val version = ++previewVersion
     previewing = true
     previewButton.text = getString(R.string.ai_tts_clone_preview_stop)
-    dialogStatus.text = ""
+    setStatus("")
     AiTtsEngine.speakWithVoiceId(
       this,
       getString(R.string.ai_tts_community_preview_sample),
@@ -375,7 +414,7 @@ class AiCommunityVoicesActivity : Activity() {
           previewButton.text = getString(R.string.ai_tts_clone_preview_play)
           discardPreviewDraft()
           if (!success) {
-            dialogStatus.text = getString(R.string.ai_tts_community_preview_failed)
+            setStatus(getString(R.string.ai_tts_community_preview_failed))
           }
         }
       }
