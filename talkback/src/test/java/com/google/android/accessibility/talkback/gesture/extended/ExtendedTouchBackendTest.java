@@ -917,8 +917,9 @@ public class ExtendedTouchBackendTest {
     motionAt(MotionEvent.ACTION_DOWN, 402, 402);
     Shadows.shadowOf(Looper.getMainLooper()).idleFor(60L, TimeUnit.MILLISECONDS);
     assertEquals(0, touch.explorationRequests);
-    Shadows.shadowOf(Looper.getMainLooper()).idleFor(50L, TimeUnit.MILLISECONDS);
-    assertEquals(1, touch.explorationRequests);
+    motionAt(MotionEvent.ACTION_UP, 402, 402);
+    assertEquals(1, touch.clicks);
+    assertEquals(0, touch.explorationRequests);
   }
 
   private void dragMotion(int action, int count, float x, float y) {
