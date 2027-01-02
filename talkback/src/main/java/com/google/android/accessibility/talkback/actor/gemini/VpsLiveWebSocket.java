@@ -25,7 +25,7 @@ public final class VpsLiveWebSocket {
 
   public static final class SessionException extends IOException {
     public SessionException() {
-      super("meridian_session");
+      super("Không xác thực được phiên Meridian. Hãy kiểm tra tài khoản và thử lại.");
     }
   }
 
