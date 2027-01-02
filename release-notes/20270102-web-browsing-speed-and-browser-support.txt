@@ -1,0 +1,6 @@
+Cải thiện tốc độ duyệt web và hỗ trợ thêm trình duyệt:
+- Giảm độ trễ chuẩn bị âm thanh trước cho mục kế tiếp và mục phía trước trên trang web, hỗ trợ đọc qua tối đa 2 lớp thẻ bọc đơn và nội dung gồm 1-2 phần tử con đơn giản.
+- Chuẩn bị ngay nội dung mục kế tiếp khi bắt đầu vuốt ngang trên trang web (khi bật chuẩn bị trước theo chuyển động và âm thanh liền kề).
+- Đọc sớm mục web mới khi phát hiện tiêu điểm web từ cơ chế thăm dò điều hướng, đồng thời tránh đọc lặp khi sự kiện tiêu điểm từ trình duyệt gửi về ngay sau đó.
+- Bỏ qua các sự kiện tiêu điểm cũ còn nằm trong hàng đợi khi đã có sự kiện tiêu điểm web mới hơn.
+- Nhận diện thanh địa chỉ của thêm nhiều trình duyệt: Cốc Cốc, Brave, Chrome Canary, Vivaldi, DuckDuckGo, Firefox Nightly, Firefox Focus và Kiwi Browser.

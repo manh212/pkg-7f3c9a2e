@@ -161,6 +161,19 @@ final class NavigationProbe {
         if (token == generation) {
           warmed.incrementAndGet();
           webWarmTotalMs.addAndGet((int) Math.max(0L, SystemClock.uptimeMillis() - started));
+          if (waitingForWeb) {
+            AccessibilityNodeInfoCompat readyNode = AccessibilityNodeInfoCompat.obtain(
+                AccessibilityNodeInfoCompat.wrap(focus));
+            main.post(() -> {
+              try {
+                if (token == generation && waitingForWeb) {
+                  service.speakWebFocusFromProbe(readyNode, started);
+                }
+              } finally {
+                readyNode.recycle();
+              }
+            });
+          }
         } else {
           webCancelled.incrementAndGet();
         }

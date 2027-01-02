@@ -783,8 +783,12 @@ public class Compositor {
   }
 
   void prepareWebText(String text, long generation) {
+    prepareWebText(text, generation, false);
+  }
+
+  void prepareWebText(String text, long generation, boolean urgent) {
     if (TranslationSettings.INSTANCE.auto(SharedPreferencesUtils.getSharedPreferences(mContext))) return;
-    prepareText(text, 1f, 0, generation, true, false, false);
+    prepareText(text, 1f, 0, generation, true, urgent, urgent);
   }
 
   private void prepareText(

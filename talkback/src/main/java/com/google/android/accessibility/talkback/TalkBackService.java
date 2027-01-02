@@ -3112,6 +3112,15 @@ public class TalkBackService extends AccessibilityServiceCompat
     }
   }
 
+  boolean speakWebFocusFromProbe(AccessibilityNodeInfoCompat node, long actionTime) {
+    return eventFilter != null
+        && isServiceActive()
+        && !PauseController.isPaused()
+        && !yieldingToOtherScreenReader
+        && canReadScreenMonitor()
+        && eventFilter.speakWebFocusFromProbe(node, actionTime);
+  }
+
   public void playNavigationCue(@Nullable EventId eventId) {
     Performance performance = Performance.getInstance();
     if (feedbackController == null || !feedbackController.navigationFeedbackEnabled()
