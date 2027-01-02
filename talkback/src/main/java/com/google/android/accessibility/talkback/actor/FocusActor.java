@@ -249,6 +249,9 @@ public class FocusActor implements UserInputEventListener {
 
   private boolean recordClick(@Nullable AccessibilityNodeInfoCompat target, boolean activated) {
     if (activated && target != null) {
+      if (focusManagerInternal != null) {
+        focusManagerInternal.recordUserIntentClick(target);
+      }
       if (WebInterfaceUtils.supportsWebActions(target)) {
         history.reader.onWebActivation(target.getWindowId(), SystemClock.uptimeMillis());
       }

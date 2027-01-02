@@ -135,9 +135,14 @@ public class FocusManagerInternal {
   private int sameItemRestores = 0;
 
   @VisibleForTesting static final long USER_INTENT_FOCUS_GUARD_MS = 500L;
+  @VisibleForTesting static final long USER_INTENT_CLICK_GUARD_MS = 800L;
   private long lastUserIntentFocusUptimeMs = 0L;
   private int lastUserIntentWindowId = AccessibilityWindowInfoUtils.WINDOW_ID_NONE;
   private @Nullable AccessibilityNodeInfoCompat lastUserIntentFocusedNode;
+  private boolean lastUserIntentFocusInImeWindow = false;
+  private long lastUserIntentClickUptimeMs = 0L;
+  private int lastUserIntentClickWindowId = AccessibilityWindowInfoUtils.WINDOW_ID_NONE;
+  private @Nullable AccessibilityNodeInfoCompat lastUserIntentClickedNode;
 
   ////////////////////////////////////////////////////////////////////////////////////////////////
   // Construction methods
@@ -1624,9 +1629,31 @@ public class FocusManagerInternal {
     return result;
   }
 
+  public void recordUserIntentClick(@Nullable AccessibilityNodeInfoCompat target) {
+    recordUserIntentClick(target, SystemClock.uptimeMillis());
+  }
+
+  @VisibleForTesting
+  void recordUserIntentClick(@Nullable AccessibilityNodeInfoCompat target, long clickTimeMs) {
+    if (target == null
+        || target.isEditable()
+        || Role.getRole(target) == Role.ROLE_EDIT_TEXT) {
+      return;
+    }
+    lastUserIntentClickUptimeMs = clickTimeMs;
+    lastUserIntentClickWindowId = target.getWindowId();
+    lastUserIntentClickedNode = target;
+  }
+
   @VisibleForTesting
   boolean shouldSuppressInputFocusSyncForUserIntent(
       @NonNull AccessibilityNodeInfoCompat node, long nowUptimeMs) {
+    if (shouldSuppressInputFocusSyncWhileImeFocused(node)) {
+      return true;
+    }
+    if (shouldSuppressInputFocusSyncAfterUserClick(node, nowUptimeMs)) {
+      return true;
+    }
     if (lastUserIntentFocusUptimeMs <= 0L
         || lastUserIntentWindowId == AccessibilityWindowInfoUtils.WINDOW_ID_NONE
         || node.getWindowId() != lastUserIntentWindowId) {
@@ -1641,6 +1668,36 @@ public class FocusManagerInternal {
     return elapsed >= 0L && elapsed <= USER_INTENT_FOCUS_GUARD_MS;
   }
 
+  private boolean shouldSuppressInputFocusSyncWhileImeFocused(
+      @NonNull AccessibilityNodeInfoCompat node) {
+    if (FormFactorUtils.isAndroidTv() || isKeyboardInput() || !lastUserIntentFocusInImeWindow) {
+      return false;
+    }
+    if (AccessibilityWindowInfoUtils.isImeWindow(AccessibilityNodeInfoUtils.getWindow(node))) {
+      return false;
+    }
+    return AccessibilityServiceCompatUtils.isInputWindowOnScreen(service);
+  }
+
+  private boolean shouldSuppressInputFocusSyncAfterUserClick(
+      @NonNull AccessibilityNodeInfoCompat node, long nowUptimeMs) {
+    if (FormFactorUtils.isAndroidTv() || isKeyboardInput()) {
+      return false;
+    }
+    if (lastUserIntentClickUptimeMs <= 0L
+        || lastUserIntentClickWindowId == AccessibilityWindowInfoUtils.WINDOW_ID_NONE
+        || node.getWindowId() != lastUserIntentClickWindowId
+        || lastUserIntentClickedNode == null
+        || lastUserIntentClickedNode.equals(node)) {
+      return false;
+    }
+    long elapsed = nowUptimeMs - lastUserIntentClickUptimeMs;
+    if (elapsed < 0L || elapsed > USER_INTENT_CLICK_GUARD_MS) {
+      return false;
+    }
+    return safeRefresh(lastUserIntentClickedNode) && lastUserIntentClickedNode.isVisibleToUser();
+  }
+
   private void recordUserIntentFocusIfApplicable(
       @NonNull AccessibilityNodeInfoCompat node,
       @NonNull FocusActionInfo focusActionInfo,
@@ -1650,10 +1707,16 @@ public class FocusManagerInternal {
       lastUserIntentFocusUptimeMs = actionTimeMs;
       lastUserIntentWindowId = node.getWindowId();
       lastUserIntentFocusedNode = AccessibilityNodeInfoCompat.obtain(node);
+      lastUserIntentFocusInImeWindow =
+          AccessibilityWindowInfoUtils.isImeWindow(AccessibilityNodeInfoUtils.getWindow(node));
     } else if (focusActionInfo.sourceAction == FocusActionInfo.SCREEN_STATE_CHANGE) {
       lastUserIntentFocusUptimeMs = 0L;
       lastUserIntentWindowId = AccessibilityWindowInfoUtils.WINDOW_ID_NONE;
       lastUserIntentFocusedNode = null;
+      lastUserIntentFocusInImeWindow = false;
+      lastUserIntentClickUptimeMs = 0L;
+      lastUserIntentClickWindowId = AccessibilityWindowInfoUtils.WINDOW_ID_NONE;
+      lastUserIntentClickedNode = null;
     }
   }
 
