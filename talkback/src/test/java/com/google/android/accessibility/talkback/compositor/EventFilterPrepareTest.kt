@@ -234,14 +234,59 @@ class EventFilterPrepareTest {
     focused.isEditable = true
     assertNull(EventFilter.adjacentWebText(prev, 1) { false })
     focused.isEditable = false
-    focused.isClickable = true
+    focused.isCheckable = true
     assertNull(EventFilter.adjacentWebText(prev, 1) { false })
+    focused.isCheckable = false
+    focused.isClickable = true
+    assertEquals("Focused item", EventFilter.adjacentWebText(prev, 1) { false })
     focused.isClickable = false
+    focused.isHeading = true
+    assertEquals("Focused item", EventFilter.adjacentWebText(prev, 1) { false })
+    focused.isHeading = false
+    focused.isSelected = true
+    assertEquals("Focused item", EventFilter.adjacentWebText(prev, 1) { false })
+    focused.isSelected = false
     focused.isVisibleToUser = false
     assertNull(EventFilter.adjacentWebText(prev, 1) { false })
     focused.isVisibleToUser = true
     focused.packageName = "other.app"
     assertNull(EventFilter.adjacentWebText(prev, 1) { false })
+  }
+
+  @Test
+  fun webAudioSupportsUpToTwentyFourSiblings() {
+    val window = AccessibilityWindowInfo()
+    shadowOf(window).apply {
+      setId(WINDOW_ID)
+      setType(AccessibilityWindowInfo.TYPE_APPLICATION)
+      setActive(true)
+      setFocused(true)
+      setBoundsInScreen(Rect(0, 0, 1080, 2340))
+    }
+    fun buildList(count: Int): AccessibilityNodeInfoCompat {
+      val container = AccessibilityNodeInfo.obtain(View(context)).apply {
+        packageName = APP_PACKAGE
+        className = "android.widget.LinearLayout"
+        isVisibleToUser = true
+        setBoundsInScreen(Rect(0, 0, 1080, 2340))
+        ReflectionHelpers.setField(this, "mSourceNodeId", nextId++)
+        ReflectionHelpers.setField(this, "mWindowId", WINDOW_ID)
+        shadowOf(this).setAccessibilityWindowInfo(window)
+      }
+      var firstChild: AccessibilityNodeInfoCompat? = null
+      for (i in 0 until count) {
+        val item = child(window, container, "Item $i", Rect(0, i * 40, 1080, (i + 1) * 40)).apply {
+          addAction(AccessibilityNodeInfo.ACTION_NEXT_HTML_ELEMENT)
+          addAction(AccessibilityNodeInfo.ACTION_PREVIOUS_HTML_ELEMENT)
+          className = "android.widget.TextView"
+          isClickable = true
+        }
+        if (i == 0) firstChild = item
+      }
+      return firstChild!!
+    }
+    assertEquals("Item 1", EventFilter.adjacentWebText(buildList(24), 1) { false })
+    assertNull(EventFilter.adjacentWebText(buildList(25), 1) { false })
   }
 
   private fun startWebPlan() {

@@ -1,0 +1,4 @@
+- Sửa lỗi khiến chế độ chuẩn bị trước theo hướng vuốt (Mức 1) bị hủy khi ngón tay vẫn đang lướt; giữ cả Mức 1 và Mức 2 tắt mặc định trong Cài đặt nhà phát triển để người dùng chủ động bật thử nghiệm.
+- Tối ưu bộ đệm âm thanh điều hướng (PCM): bỏ ghi/xóa tệp tạm trên Android 11+ bằng `/dev/null`, chờ ngắn để tận dụng âm thanh đang tổng hợp dở khi vuốt nhanh và giảm thời gian nhường cho mục liền kề.
+- Mở rộng chuẩn bị trước âm thanh khi lướt web để hỗ trợ cả các mục văn bản, tiêu đề, liên kết và nút bấm đơn giản trong danh sách tới 24 mục con.
+- Thêm công tắc thử nghiệm "Đặt tiêu điểm bất đồng bộ khi đọc sớm" (mặc định tắt) trong Cài đặt nhà phát triển.

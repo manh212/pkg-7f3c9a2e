@@ -185,4 +185,22 @@ class NavigationPcmCachePassiveCaptureTest {
     assertFalse(NavigationPcmCache.validPending(5, 5, 1201))
     assertFalse(NavigationPcmCache.validPending(5, 5, -1))
   }
+
+  @Test fun urgentPreparationDoesNotYieldWhileTouching() {
+    LatencyExperiments.onTouch(true)
+    try {
+      assertFalse(cache.shouldYieldFor(urgent = true, adjacent = true))
+      assertTrue(cache.shouldYieldFor(urgent = false, adjacent = true))
+      assertTrue(cache.shouldYieldFor(urgent = false, adjacent = false))
+    } finally {
+      LatencyExperiments.onTouch(false)
+    }
+  }
+
+  @Test fun experimentalSwipeAndAsyncFocusFlagsDefaultOff() {
+    assertFalse(LatencyExperiments.Feature.MOTION_PREPREPARE.defaultEnabled)
+    assertFalse(LatencyExperiments.Feature.PREDICTIVE_SWIPE.defaultEnabled)
+    assertFalse(LatencyExperiments.Feature.ASYNC_FOCUS_ACTION.defaultEnabled)
+    assertEquals(40L, NavigationPcmCache.IN_FLIGHT_WAIT_MS)
+  }
 }

@@ -1024,7 +1024,14 @@ public class FocusManagerInternal {
         thread.setDaemon(true);
         return thread;
       });
+  private static final ExecutorService ASYNC_FOCUS_EXECUTOR =
+      Executors.newSingleThreadExecutor(r -> {
+        Thread thread = new Thread(r, "AsyncFocusAction");
+        thread.setDaemon(true);
+        return thread;
+      });
   private final Handler paneCheckHandler = new Handler(Looper.getMainLooper());
+  private final Handler asyncFocusHandler = new Handler(Looper.getMainLooper());
   private long paneCheckGeneration;
   private boolean paneCheckInFlight;
   private long lastSamePaneCheckUptimeMs;
@@ -1544,6 +1551,41 @@ public class FocusManagerInternal {
             && !shouldMuteFeedbackForMicroGranularityNavigation(focusActionInfo, node)
             && (history == null || !history.lastAccessibilityFocusedNodeEquals(node))
             && focusSetListener.beforeAccessibilityFocusSet(node, focusActionInfo, eventId);
+    if (spokenFirst && LatencyExperiments.Feature.ASYNC_FOCUS_ACTION.enabled()) {
+      focusActionInfo = updateFocusActionInfoIfNecessary(focusActionInfo, node);
+      if (focusSetListener != null) {
+        focusSetListener.onAccessibilityFocusSet(node, focusActionInfo, eventId, currentTime);
+      }
+      recordUserIntentFocusIfApplicable(node, focusActionInfo, currentTime);
+      history.recordAfterFeedback(
+          node, focusActionInfo, currentTime, screenState.getStableScreenState(), eventId);
+      AccessibilityNodeInfoCompat actionNode = AccessibilityNodeInfoCompat.obtain(node);
+      AccessibilityNodeInfoCompat callbackNode = AccessibilityNodeInfoCompat.obtain(node);
+      FocusSetListener listener = focusSetListener;
+      ASYNC_FOCUS_EXECUTOR.execute(
+          () -> {
+            boolean performed;
+            try {
+              performed =
+                  actionNode.performAction(AccessibilityNodeInfoCompat.ACTION_ACCESSIBILITY_FOCUS);
+              if (!performed && actionNode.refresh() && actionNode.isAccessibilityFocused()) {
+                performed = true;
+              }
+            } finally {
+              actionNode.recycle();
+            }
+            if (!performed) {
+              asyncFocusHandler.post(
+                  () -> {
+                    pipeline.returnFeedback(eventId, Feedback.part().setInterruptAllFeedback(true));
+                    if (listener != null) {
+                      listener.onAccessibilityFocusNotSet(callbackNode);
+                    }
+                  });
+            }
+          });
+      return true;
+    }
     boolean result =
         pipeline.returnFeedback(
             eventId,

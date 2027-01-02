@@ -1250,7 +1250,7 @@ public class EventFilter {
     if (parent == null || excludedWebNode(parent) || parent.getWindowId() != pivot.getWindowId()
         || !TextUtils.equals(pivot.getPackageName(), parent.getPackageName())) return null;
     int count = parent.getChildCount();
-    if (count < 2 || count > 8) return null;
+    if (count < 2 || count > 24) return null;
     boolean found = false;
     for (int i = step > 0 ? 0 : count - 1; i >= 0 && i < count; i += step) {
       if (cancelled.getAsBoolean()) return null;
@@ -1266,8 +1266,8 @@ public class EventFilter {
       if (excludedWebNode(node) || node.equals(pivot) || !node.isVisibleToUser()
           || node.getWindowId() != pivot.getWindowId() || node.getChildCount() != 0
           || !TextUtils.equals(pivot.getPackageName(), node.getPackageName())
-          || !WebInterfaceUtils.supportsWebActions(node) || node.isClickable() || node.isCheckable()
-          || node.isSelected() || node.isHeading() || !node.isEnabled()
+          || !WebInterfaceUtils.supportsWebActions(node) || node.isCheckable()
+          || !node.isEnabled()
           || !TextUtils.isEmpty(node.getStateDescription()) || isDynamicTimestampOrProgressNode(node)) {
         countWeb(PreparedSpeechWork.WEB_FILTERED);
         return null;
@@ -1631,10 +1631,11 @@ public class EventFilter {
     PreparedFocusSpeech.Prepared cached =
         storePreparedSpeech ? PreparedFocusSpeech.peekCurrent(target, targetType, preparationOrigin()) : null;
     if (cached == null) {
-      prepareSwipeTarget(pivot, target, direction, targetType, prepareAudio, storePreparedSpeech, true);
+      prepareSwipeTarget(
+          pivot, target, direction, targetType, prepareAudio, storePreparedSpeech, true, true);
     } else if (prepareAudio) {
       compositor.prepareNavigationFeedback(cached.getFeedback(), preparationGeneration,
-          canPrepareOffline(target));
+          canPrepareOffline(target), true);
     }
   }
 
@@ -1648,6 +1649,14 @@ public class EventFilter {
       AccessibilityNodeInfoCompat pivot, AccessibilityNodeInfoCompat target,
       int direction, int targetType, boolean prepareAudio, boolean storePreparedSpeech,
       boolean adjacent) {
+    prepareSwipeTarget(
+        pivot, target, direction, targetType, prepareAudio, storePreparedSpeech, adjacent, false);
+  }
+
+  private void prepareSwipeTarget(
+      AccessibilityNodeInfoCompat pivot, AccessibilityNodeInfoCompat target,
+      int direction, int targetType, boolean prepareAudio, boolean storePreparedSpeech,
+      boolean adjacent, boolean duringMotion) {
     if (!prepareAudio && !storePreparedSpeech) return;
     if (target.isPassword() || target.isEditable() || TelegramChatCell.isDescribedOnFocus(target)
         || (isDynamicTimestampOrProgressNode(target)
@@ -1677,7 +1686,7 @@ public class EventFilter {
       }
       handler.post(() -> {
         if (generation != preparationGeneration || !preparationEnabled()
-            || LatencyExperiments.preparationTouchActive(fingerDown.getAsBoolean())) {
+            || (!duringMotion && LatencyExperiments.preparationTouchActive(fingerDown.getAsBoolean()))) {
           Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.PREDICTION_SUPERSEDED);
           return;
         }
@@ -1685,7 +1694,8 @@ public class EventFilter {
             pivot, node, direction == TraversalStrategy.SEARCH_FOCUS_FORWARD,
             WindowUtils.isScreenLayoutRTL(context));
         prepareFocusSpeech(
-            node, targetType, prepareAudio, storePreparedSpeech, columnWrap, changes, snapshot, adjacent);
+            node, targetType, prepareAudio, storePreparedSpeech, columnWrap, changes, snapshot,
+            adjacent, duringMotion);
       });
     });
   }
@@ -1715,6 +1725,15 @@ public class EventFilter {
       AccessibilityNodeInfoCompat node, @TargetType int targetType, boolean prepareAudio,
       boolean storePreparedSpeech, int columnWrap, long changesAtRead,
       @Nullable List<Object> snapshot, boolean adjacent) {
+    prepareFocusSpeech(
+        node, targetType, prepareAudio, storePreparedSpeech, columnWrap, changesAtRead, snapshot,
+        adjacent, false);
+  }
+
+  private void prepareFocusSpeech(
+      AccessibilityNodeInfoCompat node, @TargetType int targetType, boolean prepareAudio,
+      boolean storePreparedSpeech, int columnWrap, long changesAtRead,
+      @Nullable List<Object> snapshot, boolean adjacent, boolean urgent) {
     boolean dynamic = isDynamicTimestampOrProgressNode(node);
     if (node.isPassword() || node.isEditable() || (dynamic && !(prepareAudio && chatAudioOnly(node)))) {
       Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.SKIPPED_DYNAMIC);
@@ -1754,7 +1773,7 @@ public class EventFilter {
       }
       if (prepareAudio) {
         compositor.prepareNavigationFeedback(feedback, preparationGeneration,
-            adjacent && canPrepareOffline(node));
+            adjacent && canPrepareOffline(node), urgent);
       }
     } else {
       Performance.getInstance().onPreparedSpeechWork(PreparedSpeechWork.EMPTY_SPEECH);

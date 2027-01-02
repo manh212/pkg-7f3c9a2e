@@ -74,7 +74,8 @@ public final class LatencyExperiments {
     AUDIO_RESAMPLE("audio_resample", true),
     AUDIO_KEEP_WARM("audio_keep_warm", true),
     MOTION_PREPREPARE("motion_preprepare"),
-    PREDICTIVE_SWIPE("predictive_swipe");
+    PREDICTIVE_SWIPE("predictive_swipe"),
+    ASYNC_FOCUS_ACTION("async_focus_action");
 
     public final String key;
     public final boolean defaultEnabled;
