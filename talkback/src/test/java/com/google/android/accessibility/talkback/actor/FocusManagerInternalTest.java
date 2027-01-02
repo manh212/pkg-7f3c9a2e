@@ -79,6 +79,13 @@ public class FocusManagerInternalTest {
 
   /** Minimal service for Robolectric to instantiate the collaborators against. */
   public static class TestService extends AccessibilityService {
+    java.util.List<AccessibilityWindowInfo> windows = new java.util.ArrayList<>();
+
+    @Override
+    public java.util.List<AccessibilityWindowInfo> getWindows() {
+      return new java.util.ArrayList<>(windows);
+    }
+
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {}
 
@@ -941,5 +948,90 @@ public class FocusManagerInternalTest {
     assertTrue(focusManager.ensureAccessibilityFocusOnScreen(null));
     assertEquals(2, emitted.size());
     assertTrue(emitted.get(1).forceMuteFeedback);
+  }
+
+  @Test
+  public void userIntentFocusGuard_suppressesAppEditTextSyncWhileFocusRemainsInOnscreenIme() {
+    AccessibilityWindowInfo imeWindow = new AccessibilityWindowInfo();
+    shadowOf(imeWindow).setId(25);
+    shadowOf(imeWindow).setType(AccessibilityWindowInfo.TYPE_INPUT_METHOD);
+    shadowOf(imeWindow).setBoundsInScreen(new Rect(0, 1400, 1080, 2340));
+
+    AccessibilityNodeInfo imeKeyInfo = AccessibilityNodeInfo.obtain();
+    imeKeyInfo.setPackageName("com.google.android.inputmethod.latin");
+    imeKeyInfo.setClassName("android.widget.Button");
+    imeKeyInfo.setText("1");
+    imeKeyInfo.setVisibleToUser(true);
+    shadowOf(imeKeyInfo).setAccessibilityWindowInfo(imeWindow);
+    AccessibilityNodeInfoCompat imeKey = AccessibilityNodeInfoCompat.wrap(imeKeyInfo);
+
+    AccessibilityWindowInfo appWindow = new AccessibilityWindowInfo();
+    shadowOf(appWindow).setId(7);
+    shadowOf(appWindow).setType(AccessibilityWindowInfo.TYPE_APPLICATION);
+    shadowOf(appWindow).setBoundsInScreen(new Rect(0, 0, 1080, 1400));
+
+    AccessibilityNodeInfo pinBox2Info = AccessibilityNodeInfo.obtain();
+    pinBox2Info.setPackageName("com.bplus.vtpay");
+    pinBox2Info.setClassName("android.widget.EditText");
+    pinBox2Info.setEditable(true);
+    pinBox2Info.setFocused(true);
+    shadowOf(pinBox2Info).setAccessibilityWindowInfo(appWindow);
+    AccessibilityNodeInfoCompat pinBox2 = AccessibilityNodeInfoCompat.wrap(pinBox2Info);
+
+    service.windows = java.util.Arrays.asList(appWindow, imeWindow);
+    long t0 = SystemClock.uptimeMillis();
+    assertTrue(
+        focusManager.performAccessibilityFocusActionInternal(
+            imeKey,
+            FocusActionInfo.builder().setSourceAction(FocusActionInfo.TOUCH_EXPLORATION).build(),
+            null));
+
+    assertTrue(
+        focusManager.shouldSuppressInputFocusSyncForUserIntent(
+            pinBox2, t0 + FocusManagerInternal.USER_INTENT_FOCUS_GUARD_MS + 2000L));
+
+    service.windows = java.util.Collections.singletonList(appWindow);
+    assertFalse(
+        focusManager.shouldSuppressInputFocusSyncForUserIntent(
+            pinBox2, t0 + FocusManagerInternal.USER_INTENT_FOCUS_GUARD_MS + 2500L));
+  }
+
+  @Test
+  public void userIntentClickGuard_suppressesSameWindowEditTextSyncWhileClickedKeyStaysVisible() {
+    AccessibilityWindowInfo appWindow = new AccessibilityWindowInfo();
+    shadowOf(appWindow).setId(7);
+    shadowOf(appWindow).setType(AccessibilityWindowInfo.TYPE_APPLICATION);
+
+    AccessibilityNodeInfo key1Info = AccessibilityNodeInfo.obtain();
+    key1Info.setPackageName("com.bplus.vtpay");
+    key1Info.setClassName("android.widget.Button");
+    key1Info.setText("1");
+    key1Info.setVisibleToUser(true);
+    key1Info.setClickable(true);
+    shadowOf(key1Info).setAccessibilityWindowInfo(appWindow);
+    shadowOf(key1Info).setRefreshReturnValue(true);
+    AccessibilityNodeInfoCompat key1 = AccessibilityNodeInfoCompat.wrap(key1Info);
+
+    AccessibilityNodeInfo pinBox2Info = AccessibilityNodeInfo.obtain();
+    pinBox2Info.setPackageName("com.bplus.vtpay");
+    pinBox2Info.setClassName("android.widget.EditText");
+    pinBox2Info.setEditable(true);
+    pinBox2Info.setFocused(true);
+    shadowOf(pinBox2Info).setAccessibilityWindowInfo(appWindow);
+    AccessibilityNodeInfoCompat pinBox2 = AccessibilityNodeInfoCompat.wrap(pinBox2Info);
+
+    long t0 = SystemClock.uptimeMillis();
+    focusManager.recordUserIntentClick(key1, t0);
+
+    assertTrue(focusManager.shouldSuppressInputFocusSyncForUserIntent(pinBox2, t0 + 200L));
+    assertTrue(
+        focusManager.shouldSuppressInputFocusSyncForUserIntent(
+            pinBox2, t0 + FocusManagerInternal.USER_INTENT_CLICK_GUARD_MS));
+    assertFalse(
+        focusManager.shouldSuppressInputFocusSyncForUserIntent(
+            pinBox2, t0 + FocusManagerInternal.USER_INTENT_CLICK_GUARD_MS + 1L));
+
+    shadowOf(key1Info).setRefreshReturnValue(false);
+    assertFalse(focusManager.shouldSuppressInputFocusSyncForUserIntent(pinBox2, t0 + 200L));
   }
 }

@@ -16,6 +16,7 @@
 
 package com.google.android.accessibility.talkback.interpreters;
 
+import static android.view.accessibility.AccessibilityNodeInfo.FOCUS_ACCESSIBILITY;
 import static android.view.accessibility.AccessibilityNodeInfo.FOCUS_INPUT;
 
 import android.view.accessibility.AccessibilityEvent;
@@ -221,11 +222,19 @@ public class InputFocusInterpreter
           && (!inImeWindow || FormFactorUtils.isAndroidTv())
           && followsInputFocus(event)
           && (FormFactorUtils.isAndroidTv()
-              || isEditField(a11yFocusableNode)
-              || isRecentHardwareKeyInput(event))) {
+              || isRecentHardwareKeyInput(event)
+              || (isEditField(a11yFocusableNode) && !isAccessibilityFocusInImeWindow()))) {
         targetViewChangeListener.onViewTargeted(eventId, event, a11yFocusableNode);
       }
     }
+  }
+
+  private boolean isAccessibilityFocusInImeWindow() {
+    AccessibilityNodeInfoCompat currentA11yFocus =
+        focusFinder.findFocusCompat(FOCUS_ACCESSIBILITY);
+    return currentA11yFocus != null
+        && AccessibilityWindowInfoUtils.isImeWindow(
+            AccessibilityNodeInfoUtils.getWindow(currentA11yFocus));
   }
 
   private static boolean isRecentHardwareKeyInput(AccessibilityEvent event) {
@@ -326,8 +335,8 @@ public class InputFocusInterpreter
             || FormFactorUtils.isAndroidTv())
         && followsInputFocus(event)
         && (FormFactorUtils.isAndroidTv()
-            || isEditField(selectedNode)
-            || isRecentHardwareKeyInput(event))) {
+            || isRecentHardwareKeyInput(event)
+            || (isEditField(selectedNode) && !isAccessibilityFocusInImeWindow()))) {
       targetViewChangeListener.onViewTargeted(eventId, event, selectedNode);
     }
   }

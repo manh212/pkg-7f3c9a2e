@@ -42,6 +42,7 @@ public class InputFocusInterpreterTest {
 
   private InputFocusInterpreter interpreter;
   private List<AccessibilityNodeInfoCompat> targeted;
+  private AccessibilityNodeInfoCompat currentAccessibilityFocus;
 
   @Before
   public void setUp() {
@@ -52,9 +53,20 @@ public class InputFocusInterpreterTest {
     targeted = new ArrayList<>();
     AccessibilityFocusActionHistory history = new AccessibilityFocusActionHistory(service);
     GlobalVariables globalVariables = new GlobalVariables(service, null, null, null);
+    currentAccessibilityFocus = null;
+    FocusFinder focusFinder =
+        new FocusFinder(service) {
+          @Override
+          public AccessibilityNodeInfoCompat findFocusCompat(int focusType) {
+            if (focusType == AccessibilityNodeInfo.FOCUS_ACCESSIBILITY) {
+              return currentAccessibilityFocus;
+            }
+            return super.findFocusCompat(focusType);
+          }
+        };
     interpreter =
         new InputFocusInterpreter(
-            (eventId, event, node) -> targeted.add(node), new FocusFinder(service), globalVariables);
+            (eventId, event, node) -> targeted.add(node), focusFinder, globalVariables);
     interpreter.setActorState(
         new ActorState(
             new ActorStateWritable(
@@ -119,6 +131,38 @@ public class InputFocusInterpreterTest {
 
     InputFocusInterpreter.setLastKeyDownTime(now + 100L);
     interpreter.onAccessibilityEvent(viewFocusedEvent(button, now + 200L), null);
+    assertEquals(2, targeted.size());
+  }
+
+  @Test
+  public void phoneIgnoresAppEditTextInputFocusWhileAccessibilityFocusIsInImeWindow() {
+    long now = SystemClock.uptimeMillis();
+    AccessibilityNodeInfo imeKeyInfo = AccessibilityNodeInfo.obtain();
+    imeKeyInfo.setPackageName("com.google.android.inputmethod.latin");
+    imeKeyInfo.setClassName("android.widget.Button");
+    imeKeyInfo.setText("1");
+    imeKeyInfo.setVisibleToUser(true);
+    imeKeyInfo.setEnabled(true);
+    imeKeyInfo.setFocusable(true);
+    imeKeyInfo.setClickable(true);
+    imeKeyInfo.setBoundsInScreen(new Rect(0, 1500, 300, 1700));
+    AccessibilityWindowInfo imeWindow = new AccessibilityWindowInfo();
+    shadowOf(imeWindow).setId(25);
+    shadowOf(imeWindow).setType(AccessibilityWindowInfo.TYPE_INPUT_METHOD);
+    shadowOf(imeKeyInfo).setAccessibilityWindowInfo(imeWindow);
+    currentAccessibilityFocus = AccessibilityNodeInfoCompat.wrap(imeKeyInfo);
+
+    AccessibilityNodeInfoCompat pinBox2 = makeNode("android.widget.EditText", true);
+    interpreter.onAccessibilityEvent(viewFocusedEvent(pinBox2, now), null);
+    assertEquals(0, targeted.size());
+
+    InputFocusInterpreter.setLastKeyDownTime(now + 50L);
+    interpreter.onAccessibilityEvent(viewFocusedEvent(pinBox2, now + 100L), null);
+    assertEquals(1, targeted.size());
+
+    InputFocusInterpreter.setLastKeyDownTime(0L);
+    currentAccessibilityFocus = makeNode("android.widget.Button", false);
+    interpreter.onAccessibilityEvent(viewFocusedEvent(pinBox2, now + 200L), null);
     assertEquals(2, targeted.size());
   }
 }
