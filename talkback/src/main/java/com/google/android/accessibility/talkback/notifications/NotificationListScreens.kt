@@ -585,9 +585,8 @@ class NotificationAppsFragment : NotificationCodeFragment(R.string.notification_
         pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
           .map { it.activityInfo.packageName }
       val list =
-        (launchable + known)
+        (launchable + known + appContext.packageName)
           .distinct()
-          .filter { it != appContext.packageName }
           .map { it to NotificationReader.appName(appContext, it) }
           .sortedBy { it.second.lowercase() }
       activity?.runOnUiThread {

@@ -6,6 +6,8 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.media.AudioAttributes;
+import android.media.RingtoneManager;
 import android.os.Build;
 import java.text.NumberFormat;
 import java.util.Locale;
@@ -90,6 +92,14 @@ final class RoleNotifications {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
       NotificationChannel ch = new NotificationChannel(
           CHANNEL_ID, "Thông báo vai trò & tài khoản", NotificationManager.IMPORTANCE_HIGH);
+      AudioAttributes audio =
+          new AudioAttributes.Builder()
+              .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+              .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+              .build();
+      ch.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION), audio);
+      ch.enableVibration(true);
+      ch.setShowBadge(true);
       nm.createNotificationChannel(ch);
     }
     Intent open = new Intent(context, AccountCenterActivity.class);

@@ -11,8 +11,15 @@ import org.junit.runners.JUnit4;
 @RunWith(JUnit4.class)
 public final class InboxPushClientTest {
   @Test
+  public void channelUsesHighPriorityAlertId() {
+    assertEquals("meridian_inbox_alerts", InboxPushClient.CHANNEL_ID);
+  }
+
+  @Test
   public void shouldNotifyFiltersOnlyRelevantNewEvents() {
     assertTrue(InboxPushClient.shouldNotify(10L, 5L, "owner_chat"));
+    assertTrue(InboxPushClient.shouldNotify(10L, 5L, "support_new"));
+    assertTrue(InboxPushClient.shouldNotify(10L, 5L, "support_ticket"));
     assertTrue(InboxPushClient.shouldNotify(10L, 5L, "support_reply"));
     assertTrue(InboxPushClient.shouldNotify(10L, 5L, "support_status"));
     assertTrue(InboxPushClient.shouldNotify(10L, 5L, "forum_notice"));

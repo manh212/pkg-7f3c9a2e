@@ -1,0 +1,1 @@
+Nâng thông báo hộp thư, hỗ trợ, tin nhắn và diễn đàn lên mức ưu tiên cao kèm âm thanh và rung mặc định; đồng thời hiển thị Meridian trong danh sách ứng dụng Đọc thông báo để cho phép tự đọc thông báo của chính ứng dụng.
