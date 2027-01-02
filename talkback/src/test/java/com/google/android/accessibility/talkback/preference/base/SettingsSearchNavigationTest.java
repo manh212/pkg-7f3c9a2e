@@ -9,7 +9,7 @@ import static org.robolectric.Shadows.shadowOf;
 import android.content.res.XmlResourceParser;
 import android.os.Looper;
 import android.widget.LinearLayout;
-import android.widget.SearchView;
+import android.view.View;
 import androidx.fragment.app.Fragment;
 import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.talkback.commands.CommandsFragment;
@@ -50,12 +50,12 @@ public class SettingsSearchNavigationTest {
       SettingsSearchController searchController = org.robolectric.util.ReflectionHelpers.getField(main, "settingsSearch");
       SettingsSearchIndex.Builder builder = org.robolectric.util.ReflectionHelpers.getField(searchController, "builder");
       assertTrue(builder.entries().isEmpty());
-      SearchView search = (SearchView) ((LinearLayout) main.requireView()).getChildAt(0);
-      search.setQuery("âm lượng", false);
-      search.setQuery("", false);
+      AccessibleSearchBar search = (AccessibleSearchBar) ((LinearLayout) main.requireView()).getChildAt(0);
+      search.setQuery("âm lượng");
+      search.setQuery("");
       shadowOf(Looper.getMainLooper()).idle();
       assertTrue(builder.entries().isEmpty());
-      search.setQuery("âm lượng", false);
+      search.setQuery("âm lượng");
       shadowOf(Looper.getMainLooper()).idle();
       assertFalse(builder.entries().isEmpty());
       assertTrue(main.getPreferenceScreen().getPreferenceCount() > 0);
@@ -76,13 +76,12 @@ public class SettingsSearchNavigationTest {
       shadowOf(Looper.getMainLooper()).idle();
       TalkBackPreferenceFragment main = (TalkBackPreferenceFragment) current(activity);
       LinearLayout layout = (LinearLayout) main.requireView();
-      assertTrue(layout.getChildAt(0) instanceof SearchView);
-      SearchView search = (SearchView) layout.getChildAt(0);
-      assertTrue(search.isIconified());
-      search.setIconified(false);
-      assertFalse(search.isIconified());
+      assertTrue(layout.getChildAt(0) instanceof AccessibleSearchBar);
+      AccessibleSearchBar search = (AccessibleSearchBar) layout.getChildAt(0);
+      assertEquals(View.GONE, search.getClearButton().getVisibility());
       int originalCount = main.getPreferenceScreen().getPreferenceCount();
-      search.setQuery("dao nguoc", false);
+      search.setQuery("dao nguoc");
+      assertEquals(View.VISIBLE, search.getClearButton().getVisibility());
       shadowOf(Looper.getMainLooper()).idle();
       assertTrue(main.getPreferenceScreen().getPreferenceCount() > 0);
       main.getPreferenceScreen().getPreference(0).performClick();
@@ -93,10 +92,11 @@ public class SettingsSearchNavigationTest {
       activity.getSupportFragmentManager().popBackStackImmediate();
       shadowOf(Looper.getMainLooper()).idle();
       main = (TalkBackPreferenceFragment) current(activity);
-      search = (SearchView) ((LinearLayout) main.requireView()).getChildAt(0);
-      assertEquals("dao nguoc", search.getQuery().toString());
-      assertTrue(search.isIconified());
-      search.setQuery("", false);
+      search = (AccessibleSearchBar) ((LinearLayout) main.requireView()).getChildAt(0);
+      assertEquals("dao nguoc", search.getQuery());
+      search.getClearButton().performClick();
+      assertEquals("", search.getQuery());
+      assertEquals(View.GONE, search.getClearButton().getVisibility());
       assertEquals(originalCount, main.getPreferenceScreen().getPreferenceCount());
     } finally {
       controller.pause().stop().destroy();
@@ -114,14 +114,13 @@ public class SettingsSearchNavigationTest {
     controller.setup();
     try {
       TalkBackPreferenceFragment main = (TalkBackPreferenceFragment) current(activity);
-      SearchView search = (SearchView) ((LinearLayout) main.requireView()).getChildAt(0);
-      search.setIconified(false);
-      search.setQuery("khongco-ketqua-123456", false);
+      AccessibleSearchBar search = (AccessibleSearchBar) ((LinearLayout) main.requireView()).getChildAt(0);
+      search.setQuery("khongco-ketqua-123456");
       String label = activity.getString(R.string.shortcut_take_screenshot);
       String query = "lenh " + SearchMatcher.normalize(label);
-      search.setQuery(query, false);
+      search.setQuery(query);
       shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(3));
-      assertEquals(query, search.getQuery().toString());
+      assertEquals(query, search.getQuery());
       androidx.preference.Preference row = null;
       for (int i = 0; i < main.getPreferenceScreen().getPreferenceCount(); i++) {
         androidx.preference.Preference candidate = main.getPreferenceScreen().getPreference(i);
@@ -143,8 +142,8 @@ public class SettingsSearchNavigationTest {
       activity.getSupportFragmentManager().popBackStackImmediate();
       shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(3));
       main = (TalkBackPreferenceFragment) current(activity);
-      search = (SearchView) ((LinearLayout) main.requireView()).getChildAt(0);
-      assertEquals(query, search.getQuery().toString());
+      search = (AccessibleSearchBar) ((LinearLayout) main.requireView()).getChildAt(0);
+      assertEquals(query, search.getQuery());
       assertFalse(main.getPreferenceScreen().getPreference(0).getTitle()
           .equals(activity.getString(R.string.settings_search_empty)));
     } finally {

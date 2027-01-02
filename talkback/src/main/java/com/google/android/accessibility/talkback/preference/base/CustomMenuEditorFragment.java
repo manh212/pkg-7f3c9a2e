@@ -7,7 +7,6 @@ import android.text.InputType;
 import android.widget.ArrayAdapter;
 import android.widget.LinearLayout;
 import android.widget.ListView;
-import android.widget.SearchView;
 import android.widget.TextView;
 import android.view.View;
 import android.view.ViewGroup;
@@ -177,9 +176,8 @@ public final class CustomMenuEditorFragment extends TalkbackBaseFragment {
     content.setOrientation(LinearLayout.VERTICAL);
     content.setFocusableInTouchMode(true);
     content.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-    SearchView search = new SearchView(context);
-    search.setIconifiedByDefault(false);
-    search.setQueryHint(context.getString(R.string.gesture_search_actions));
+    AccessibleSearchBar search = new AccessibleSearchBar(context);
+    search.setHint(context.getString(R.string.gesture_search_actions));
     TextView empty = new TextView(context);
     empty.setText(R.string.command_search_empty);
     empty.setVisibility(View.GONE);
@@ -200,26 +198,31 @@ public final class CustomMenuEditorFragment extends TalkbackBaseFragment {
       dialog.dismiss();
       select.accept(selected);
     });
-    search.setOnQueryTextListener(new SearchView.OnQueryTextListener() {
+    search.setListener(new AccessibleSearchBar.Listener() {
       @Override
-      public boolean onQueryTextSubmit(String query) {
-        search.clearFocus();
-        return true;
+      public void onQuerySubmitted(String query) {
+        search.dismissKeyboard();
       }
 
       @Override
-      public boolean onQueryTextChange(String query) {
-        visible.clear();
-        adapter.setNotifyOnChange(false);
-        adapter.clear();
+      public void onQueryChanged(String query) {
+        List<Integer> nextVisible = new ArrayList<>();
         for (int i = 0; i < titles.size(); i++) {
           if (SearchMatcher.matches(query, titles.get(i))) {
-            visible.add(i);
-            adapter.add(titles.get(i));
+            nextVisible.add(i);
           }
         }
+        if (nextVisible.equals(visible)) {
+          return;
+        }
+        visible.clear();
+        visible.addAll(nextVisible);
+        adapter.setNotifyOnChange(false);
+        adapter.clear();
+        for (int idx : nextVisible) {
+          adapter.add(titles.get(idx));
+        }
         adapter.notifyDataSetChanged();
-        return true;
       }
     });
     dialog.setOnShowListener(shown -> {

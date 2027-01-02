@@ -5,15 +5,18 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.inputmethod.InputMethodManager;
 import android.widget.LinearLayout;
-import android.widget.SearchView;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceScreen;
 import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.talkback.preference.TalkBackPreferencesActivity;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 final class SettingsSearchController {
   private final TalkBackPreferenceFragment fragment;
@@ -21,13 +24,15 @@ final class SettingsSearchController {
   private final Handler handler = new Handler(Looper.getMainLooper());
   private final SettingsSearchIndex.Builder builder;
   private final PreferenceScreen results;
+  private final Map<String, Preference> activeRows = new LinkedHashMap<>();
+  private Preference statusRow;
   private List<SettingsSearchIndex.Entry> entries = new ArrayList<>();
   private List<SettingsSearchIndex.Entry> shownEntries;
   private boolean indexed;
   private boolean indexing;
   private boolean shownIndexed;
   private String query;
-  private SearchView search;
+  private AccessibleSearchBar search;
   private boolean stopped;
 
   SettingsSearchController(TalkBackPreferenceFragment fragment, String query) {
@@ -42,30 +47,32 @@ final class SettingsSearchController {
     Context context = fragment.requireContext();
     LinearLayout layout = new LinearLayout(context);
     layout.setOrientation(LinearLayout.VERTICAL);
-    search = new SearchView(context);
-    search.setIconifiedByDefault(true);
-    search.setQueryHint(context.getString(R.string.settings_search_title));
+    search = new AccessibleSearchBar(context);
+    search.setHint(context.getString(R.string.settings_search_title));
     search.setSaveFromParentEnabled(false);
     search.setQuery(query, false);
     search.clearFocus();
-    search.setOnQueryTextListener(
-        new SearchView.OnQueryTextListener() {
+    search.setListener(
+        new AccessibleSearchBar.Listener() {
           @Override
-          public boolean onQueryTextSubmit(String text) {
+          public void onQuerySubmitted(String text) {
             dismissKeyboard();
-            return true;
           }
 
           @Override
-          public boolean onQueryTextChange(String text) {
+          public void onQueryChanged(String text) {
             query = text;
             startIndexing();
             showResults();
-            return true;
           }
         });
-    layout.addView(search, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-    layout.addView(preferences, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+    layout.addView(
+        search,
+        new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    layout.addView(
+        preferences,
+        new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
     startIndexing();
     showResults();
     return layout;
@@ -77,7 +84,7 @@ final class SettingsSearchController {
 
   void stop() {
     stopped = true;
-    search.setOnQueryTextListener(null);
+    search.setListener(null);
     handler.removeCallbacksAndMessages(null);
   }
 
@@ -121,48 +128,90 @@ final class SettingsSearchController {
     shownEntries = matches;
     shownIndexed = indexed;
     Context context = fragment.requireContext();
-    results.removeAll();
+
+    Set<String> desiredIds = new HashSet<>(matches.size());
     for (SettingsSearchIndex.Entry entry : matches) {
-      Preference row = new Preference(context);
-      row.setTitle(entry.title);
-      row.setSingleLineTitle(false);
-      row.setIconSpaceReserved(false);
-      if (!entry.path.isEmpty()) {
-        row.setSummary(entry.path);
+      desiredIds.add(entryId(entry));
+    }
+
+    Iterator<Map.Entry<String, Preference>> it = activeRows.entrySet().iterator();
+    while (it.hasNext()) {
+      Map.Entry<String, Preference> existing = it.next();
+      if (!desiredIds.contains(existing.getKey())) {
+        results.removePreference(existing.getValue());
+        it.remove();
       }
-      row.setOnPreferenceClickListener(
-          preference -> {
-            dismissKeyboard();
-            ((TalkBackPreferencesActivity) fragment.requireActivity())
-                .openSearchResult(entry);
-            return true;
-          });
-      results.addPreference(row);
     }
+
+    for (int i = 0; i < matches.size(); i++) {
+      SettingsSearchIndex.Entry entry = matches.get(i);
+      String id = entryId(entry);
+      Preference row = activeRows.get(id);
+      if (row == null) {
+        row = new Preference(context);
+        row.setKey("settings_search_row_" + id.hashCode() + "_" + i);
+        row.setTitle(entry.title);
+        row.setSingleLineTitle(false);
+        row.setIconSpaceReserved(false);
+        if (!entry.path.isEmpty()) {
+          row.setSummary(entry.path);
+        }
+        row.setOnPreferenceClickListener(
+            preference -> {
+              dismissKeyboard();
+              ((TalkBackPreferencesActivity) fragment.requireActivity()).openSearchResult(entry);
+              return true;
+            });
+        row.setOrder(i);
+        results.addPreference(row);
+        activeRows.put(id, row);
+      } else if (row.getOrder() != i) {
+        row.setOrder(i);
+      }
+    }
+
+    int statusTitle = 0;
     if (!indexed) {
-      addMessage(results, R.string.settings_search_loading);
+      statusTitle = R.string.settings_search_loading;
     } else if (matches.isEmpty()) {
-      addMessage(results, R.string.settings_search_empty);
+      statusTitle = R.string.settings_search_empty;
     }
+
+    if (statusTitle == 0) {
+      if (statusRow != null) {
+        results.removePreference(statusRow);
+        statusRow = null;
+      }
+    } else {
+      if (statusRow == null) {
+        statusRow = new Preference(context);
+        statusRow.setKey("settings_search_status");
+        statusRow.setSelectable(false);
+        statusRow.setIconSpaceReserved(false);
+        statusRow.setOrder(matches.size());
+        statusRow.setTitle(statusTitle);
+        results.addPreference(statusRow);
+      } else {
+        if (statusRow.getOrder() != matches.size()) {
+          statusRow.setOrder(matches.size());
+        }
+        CharSequence desired = context.getText(statusTitle);
+        if (!desired.equals(statusRow.getTitle())) {
+          statusRow.setTitle(desired);
+        }
+      }
+    }
+
     if (fragment.getPreferenceScreen() != results) {
       fragment.setPreferenceScreen(results);
     }
   }
 
-  private void addMessage(PreferenceScreen screen, int title) {
-    Preference message = new Preference(fragment.requireContext());
-    message.setTitle(title);
-    message.setSelectable(false);
-    message.setIconSpaceReserved(false);
-    screen.addPreference(message);
+  private static String entryId(SettingsSearchIndex.Entry entry) {
+    return entry.fragment + "\n" + entry.key + "\n" + entry.title + "\n" + entry.arguments;
   }
 
   private void dismissKeyboard() {
-    search.clearFocus();
-    InputMethodManager keyboard =
-        (InputMethodManager) fragment.requireContext().getSystemService(Context.INPUT_METHOD_SERVICE);
-    if (keyboard != null) {
-      keyboard.hideSoftInputFromWindow(search.getWindowToken(), 0);
-    }
+    search.dismissKeyboard();
   }
 }

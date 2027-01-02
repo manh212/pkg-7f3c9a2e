@@ -1,0 +1,1 @@
+Nâng cấp thanh tìm kiếm trong Cài đặt, Lệnh, Danh sách mục, Cửa hàng ứng dụng và hộp thoại Tìm lệnh sang ô nhập an toàn cho bộ gõ (KeyboardSafeEditText) kèm nút Xóa tìm kiếm tách biệt, giữ ổn định danh sách kết quả khi đang duyệt và đăng ký hộp thoại Tìm lệnh với dịch vụ trợ năng.

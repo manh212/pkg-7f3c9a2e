@@ -7,19 +7,15 @@ import android.content.SharedPreferences
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.text.Editable
-import android.text.TextWatcher
 import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
-import android.view.inputmethod.EditorInfo
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.CheckBox
-import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.Spinner
@@ -34,6 +30,7 @@ import com.google.android.accessibility.talkback.appstore.PluginAppActivity
 import com.google.android.accessibility.talkback.appstore.PluginManager
 import com.google.android.accessibility.talkback.appstore.PluginStateCleaner
 import com.google.android.accessibility.talkback.preference.TalkBackPreferencesActivity
+import com.google.android.accessibility.talkback.preference.base.AccessibleSearchBar
 import com.google.android.accessibility.talkback.preference.base.SearchMatcher
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 import com.google.android.accessibility.utils.material.MaterialComponentUtils
@@ -110,10 +107,8 @@ object CommandSearchOverlay {
     val verticalPad = (8 * density).toInt()
 
     val searchInput =
-      EditText(themed).apply {
-        hint = themed.getString(R.string.command_search_hint)
-        isSingleLine = true
-        imeOptions = EditorInfo.IME_ACTION_SEARCH
+      AccessibleSearchBar(themed).apply {
+        setHint(themed.getString(R.string.command_search_hint))
       }
 
     val groupFilterButton =
@@ -210,9 +205,10 @@ object CommandSearchOverlay {
       sortButton.text = "$sortLabel: $sortChoiceLabel"
     }
 
+    var lastDisplayedKeys: List<String>? = null
     refreshList = {
       val recent = CommandSearchState.getRecentCommands(prefs)
-      displayedItems =
+      val nextItems =
         CommandSearchState.filterAndSort(
           items = items,
           query = searchQuery,
@@ -223,24 +219,31 @@ object CommandSearchOverlay {
           recentOrder = recent,
           externalKeyboardEnabled = externalKeyboardEnabled,
         )
-      adapter.clear()
-      adapter.addAll(displayedItems)
-      adapter.notifyDataSetChanged()
+      val nextKeys = nextItems.map { it.command.value + "|" + it.bindingsSummary }
+      displayedItems = nextItems
+      if (nextKeys != lastDisplayedKeys) {
+        lastDisplayedKeys = nextKeys
+        adapter.clear()
+        adapter.addAll(displayedItems)
+        adapter.notifyDataSetChanged()
+      }
       emptyView.visibility = if (displayedItems.isEmpty()) View.VISIBLE else View.GONE
       listView.visibility = if (displayedItems.isEmpty()) View.GONE else View.VISIBLE
       updateFilterButtons()
     }
 
-    searchInput.addTextChangedListener(
-      object : TextWatcher {
-        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-
-        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-          searchQuery = s?.toString().orEmpty()
-          refreshList()
+    searchInput.setListener(
+      object : AccessibleSearchBar.Listener {
+        override fun onQuerySubmitted(query: String) {
+          searchInput.dismissKeyboard()
         }
 
-        override fun afterTextChanged(s: Editable?) {}
+        override fun onQueryChanged(query: String) {
+          if (searchQuery != query) {
+            searchQuery = query
+            refreshList()
+          }
+        }
       }
     )
 
@@ -378,7 +381,9 @@ object CommandSearchOverlay {
         .setNegativeButton(R.string.command_search_close, null)
         .create()
 
+    val talkBack = (context as? TalkBackService) ?: TalkBackService.getInstance()
     dialog.setOnDismissListener {
+      talkBack?.unregisterDialog(dialog)
       if (activeSearchDialog === dialog) {
         activeSearchDialog = null
       }
@@ -387,9 +392,11 @@ object CommandSearchOverlay {
     }
 
     activeSearchDialog = dialog
+    talkBack?.registerDialog(dialog, true)
     dialog.window?.setType(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY)
     val shown = runCatching { dialog.show() }.isSuccess
     if (!shown) {
+      talkBack?.unregisterDialog(dialog)
       activeSearchDialog = null
       return
     }

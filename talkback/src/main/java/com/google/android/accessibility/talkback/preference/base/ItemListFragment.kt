@@ -22,7 +22,6 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import android.widget.LinearLayout
-import android.widget.SearchView
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.annotation.StringRes
@@ -71,7 +70,7 @@ abstract class ItemListFragment(xmlResId: Int) : TalkbackBaseFragment(xmlResId) 
   private lateinit var currentCategory: AccessibilitySuitePreferenceCategory
   private val groups = ArrayList<AccessibilitySuitePreferenceCategory>()
   private var searchQuery = ""
-  private var searchView: SearchView? = null
+  private var searchView: AccessibleSearchBar? = null
 
   override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
     super.onCreatePreferences(savedInstanceState, rootKey)
@@ -201,22 +200,21 @@ abstract class ItemListFragment(xmlResId: Int) : TalkbackBaseFragment(xmlResId) 
     searchQuery = savedInstanceState?.getString("menu_item_search_query") ?: searchQuery
     val wrapper = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
     val search =
-      SearchView(requireContext()).apply {
-        isIconifiedByDefault = false
-        queryHint = getString(R.string.menu_item_search_hint)
+      AccessibleSearchBar(requireContext()).apply {
+        setHint(getString(R.string.menu_item_search_hint))
         setQuery(searchQuery, false)
         clearFocus()
-        setOnQueryTextListener(
-          object : SearchView.OnQueryTextListener {
-            override fun onQueryTextSubmit(query: String): Boolean {
-              clearFocus()
-              return true
+        setListener(
+          object : AccessibleSearchBar.Listener {
+            override fun onQuerySubmitted(query: String) {
+              dismissKeyboard()
             }
 
-            override fun onQueryTextChange(query: String): Boolean {
-              searchQuery = query
-              filterItems()
-              return true
+            override fun onQueryChanged(query: String) {
+              if (searchQuery != query) {
+                searchQuery = query
+                filterItems()
+              }
             }
           }
         )
@@ -240,6 +238,7 @@ abstract class ItemListFragment(xmlResId: Int) : TalkbackBaseFragment(xmlResId) 
   }
 
   override fun onDestroyView() {
+    searchView?.setListener(null)
     searchView = null
     super.onDestroyView()
   }
