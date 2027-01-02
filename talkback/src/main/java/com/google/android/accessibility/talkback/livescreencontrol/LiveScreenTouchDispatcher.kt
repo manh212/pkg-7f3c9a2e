@@ -549,7 +549,7 @@ internal class LiveScreenTouchDispatcher(
             }
         }
 
-        val waitMs = (durationMs + 2_500L).coerceIn(1_500L, 6_000L)
+        val waitMs = (durationMs * 2 + 2_500L).coerceIn(2_000L, 7_000L)
         return try {
             if (!latch.await(waitMs, TimeUnit.MILLISECONDS)) reject("touch_timeout")
             else completed.get() && valid()
