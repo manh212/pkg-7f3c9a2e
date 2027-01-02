@@ -90,12 +90,15 @@ class VoiceSettingsScreensStructureTest {
     ) {
       val quality = profile.findPreference<Preference>(qualityKey)!!
       val clone = profile.findPreference<Preference>("ai_voice_clone_action")!!
+      val community = profile.findPreference<Preference>("ai_voice_community_download_action")!!
       assertFalse(quality.isVisible)
       assertFalse(clone.isVisible)
+      assertFalse(community.isVisible)
       assertEquals(voice.order + 1, quality.order)
       assertEquals(quality.order + 1, clone.order)
+      assertEquals(clone.order + 1, community.order)
       if (stream != null) {
-        assertEquals(clone.order + 1, stream.order)
+        assertEquals(community.order + 1, stream.order)
       }
     }
     assertNull(
