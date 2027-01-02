@@ -1,0 +1,3 @@
+Meridian giữ nguyên đường phát giọng nói khi có thông báo, nhạc chuông, báo thức hoặc ứng dụng khác phát âm thanh.
+Cải thiện khả năng tự khôi phục giọng đọc sau lỗi âm thanh, hạn chế trường hợp giọng bị nhỏ kéo dài đến khi tắt và bật lại Meridian.
+Sửa lỗi giọng đọc có thể dùng nhầm âm lượng trợ năng khi đã chọn âm lượng nhạc chuông.

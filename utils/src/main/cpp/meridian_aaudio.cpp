@@ -136,7 +136,7 @@ int32_t clampBufferFramesForDevice(
 }
 
 // Maps android.media.AudioAttributes.USAGE_* constants to AAudio usage values.
-aaudio_usage_t mapAudioUsage(jint androidUsage) {
+constexpr aaudio_usage_t mapAudioUsage(jint androidUsage) {
   switch (androidUsage) {
     case 1:  // USAGE_MEDIA
       return AAUDIO_USAGE_MEDIA;
@@ -146,6 +146,8 @@ aaudio_usage_t mapAudioUsage(jint androidUsage) {
       return AAUDIO_USAGE_ALARM;
     case 5:  // USAGE_NOTIFICATION
       return AAUDIO_USAGE_NOTIFICATION;
+    case 6:
+      return AAUDIO_USAGE_NOTIFICATION_RINGTONE;
     case 11:  // USAGE_ASSISTANCE_ACCESSIBILITY
       return AAUDIO_USAGE_ASSISTANCE_ACCESSIBILITY;
     case 12:  // USAGE_ASSISTANCE_NAVIGATION_GUIDANCE
@@ -158,6 +160,9 @@ aaudio_usage_t mapAudioUsage(jint androidUsage) {
       return AAUDIO_USAGE_ASSISTANCE_ACCESSIBILITY;
   }
 }
+
+static_assert(mapAudioUsage(6) == AAUDIO_USAGE_NOTIFICATION_RINGTONE);
+static_assert(mapAudioUsage(11) == AAUDIO_USAGE_ASSISTANCE_ACCESSIBILITY);
 
 uint64_t nextPowerOfTwo(uint64_t value) {
   uint64_t p = 1;

@@ -35,7 +35,8 @@ internal class NativeAAudioOutput private constructor(@Volatile private var hand
   val sampleRate: Int = nativeGetSampleRate(handle)
   val framesPerBurst: Int = nativeGetFramesPerBurst(handle)
   val isMMapUsed: Boolean = nativeIsMMapUsed(handle)
-  val deviceId: Int = nativeGetDeviceId(handle)
+  val deviceId: Int
+    get() = withHandle(0) { nativeGetDeviceId(it) }
   val profileId: Int = nativeGetProfileId(handle)
 
   private inline fun <T> withHandle(defaultValue: T, block: (Long) -> T): T {

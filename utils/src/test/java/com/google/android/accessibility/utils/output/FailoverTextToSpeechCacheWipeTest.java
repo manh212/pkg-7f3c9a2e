@@ -368,7 +368,20 @@ public class FailoverTextToSpeechCacheWipeTest {
   }
 
   @Test
-  public void lowLatencyCooldownEscalatesAndRecoversUntilMaxStrikes() {
+  public void repeatedFailuresAlwaysAllowAnotherPcmAttempt() {
+    FailoverTextToSpeech tts = engineWithCache();
+    long now = 1000L;
+    for (long pause : new long[] {30_000L, 60_000L, 120_000L, 120_000L}) {
+      tts.stopUsingLowLatencyAudioAt("engine", "test", now);
+      assertTrue(tts.isEngineLowLatencyBlocked("engine", now + pause - 1));
+      assertFalse(tts.isEngineLowLatencyBlocked("other", now));
+      now += pause;
+      assertFalse(tts.isEngineLowLatencyBlocked("engine", now));
+    }
+  }
+
+  @Test
+  public void lowLatencyCooldownEscalatesAndCaps() {
     assertEquals(30_000L, FailoverTextToSpeech.computeLowLatencyCooldownMs(1));
     assertEquals(60_000L, FailoverTextToSpeech.computeLowLatencyCooldownMs(2));
     assertEquals(120_000L, FailoverTextToSpeech.computeLowLatencyCooldownMs(3));

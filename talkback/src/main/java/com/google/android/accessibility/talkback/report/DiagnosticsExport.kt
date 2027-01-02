@@ -602,6 +602,12 @@ object DiagnosticsExport {
       "System output frames per buffer: " +
         "${audioManager?.getProperty(AudioManager.PROPERTY_OUTPUT_FRAMES_PER_BUFFER) ?: "unknown"}\n"
     )
+    runCatching {
+      val stream = FailoverTextToSpeech.getSpeechAudioStream(context)
+      val level = audioManager?.getStreamVolume(stream)
+      val maximum = audioManager?.getStreamMaxVolume(stream)
+      out.append("Speech stream: $stream, level: $level/$maximum\n")
+    }
     val players = LowLatencyAudio.players()
     if (players.isEmpty()) {
       out.append("Low-latency player: inactive\n")
@@ -615,6 +621,10 @@ object DiagnosticsExport {
         out.append("  System burst: ${snapshot.systemBurstFrames} frames\n")
         out.append("  Fast path: ${if (snapshot.fastPath) "yes" else "no"}\n")
         out.append("  AAudio: ${snapshot.aaudioStatus}\n")
+        out.append("  Last PCM speech gain: ${snapshot.speechGain}\n")
+        if (snapshot.recoveryProfile > 0) {
+          out.append("  Recovery target: p${snapshot.recoveryProfile}, retry in ${snapshot.retryInMs} ms\n")
+        }
         out.append("  Resumed PCM shortages: ${snapshot.resumedShortages}\n")
         out.append("  End-of-stream PCM waits: ${snapshot.tailWaits}\n")
         out.append("  Interrupted PCM shortages: ${snapshot.interruptedShortages}\n")

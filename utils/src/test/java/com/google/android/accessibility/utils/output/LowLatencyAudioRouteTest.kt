@@ -16,6 +16,7 @@
 
 package com.google.android.accessibility.utils.output
 
+import android.media.AudioAttributes
 import android.media.AudioDeviceInfo.TYPE_BLE_HEADSET
 import android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
 import android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO
@@ -45,6 +46,69 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class LowLatencyAudioRouteTest {
+  @Test
+  fun notificationBurstsDoNotDelayCalibrationAfterMusic() {
+    val state = ExternalPlaybackState()
+    fun playing(vararg usages: Int) =
+      LowLatencyAudio.hasExternalPlayback(usages.toList(), emptyList(), MODE_NORMAL)
+    val note = AudioAttributes.USAGE_NOTIFICATION
+    for (usage in listOf(note, 7, 8, 9, AudioAttributes.USAGE_NOTIFICATION_EVENT)) {
+      assertFalse(playing(usage, note, AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY))
+    }
+    val media = AudioAttributes.USAGE_MEDIA
+    assertFalse(LowLatencyAudio.hasExternalPlayback(listOf(note, media), listOf(media), MODE_NORMAL))
+    assertFalse(state.observe(playing(note), 0L))
+    assertFalse(state.observe(playing(note, note), 900L))
+    assertFalse(state.active)
+    val music = AudioAttributes.USAGE_MEDIA
+    state.observe(playing(note, music), 1000L)
+    state.observe(playing(note, music), 1180L)
+    assertTrue(state.active)
+    assertFalse(state.observe(playing(note), 1200L))
+    assertTrue(state.observe(playing(note), 1550L))
+    assertFalse(state.active)
+    assertTrue(playing(note, AudioAttributes.USAGE_ALARM))
+    assertTrue(playing(note, AudioAttributes.USAGE_NOTIFICATION_RINGTONE))
+    assertTrue(LowLatencyAudio.hasExternalPlayback(listOf(note), emptyList(), MODE_IN_CALL))
+    assertTrue(LowLatencyAudio.hasExternalPlayback(listOf(note), emptyList(), MODE_IN_COMMUNICATION))
+  }
+
+  @Test
+  fun stalledOutputWaitsForDeadlineAndRestoresExactMmapProfile() {
+    val target = NativeOutputRecovery()
+    target.remember(7, true)
+    target.remember(1, false)
+    assertTrue(target.profile == 7)
+    assertTrue(target.opened(0, false, 1000L, 61000L) == 61000L)
+    assertFalse(target.claim(60999L))
+    assertTrue(target.claim(61000L))
+    assertFalse(target.claim(61000L))
+    assertTrue(target.opened(7, false, 61000L, 0L) == 71000L)
+    assertTrue(target.claim(71000L))
+    assertTrue(target.opened(1, true, 71000L, 0L) == 131000L)
+    assertTrue(target.claim(131000L))
+    assertTrue(target.opened(7, true, 131000L, 0L) == null)
+    assertFalse(target.pending)
+    assertFalse(target.claim(300000L))
+  }
+
+  @Test
+  fun automaticRetriesStopButNextUseCanRecoverAndManualSelectionCancels() {
+    val target = NativeOutputRecovery()
+    target.remember(2, false)
+    var now = 0L
+    repeat(3) {
+      now = requireNotNull(target.opened(0, false, now, 0L))
+      assertTrue(target.claim(now))
+    }
+    assertTrue(target.opened(0, false, now, 0L) == null)
+    assertTrue(target.claim(now + 60000L))
+    target.opened(0, false, now + 60000L, 0L)
+    target.clear()
+    assertFalse(target.pending)
+    assertFalse(target.claim(now + 120000L))
+  }
+
   @Test
   fun earpieceAfterCallWithEarbuds_goesToEarbuds() {
     assertTrue(sendToMedia(MODE_NORMAL, TYPE_BUILTIN_EARPIECE, null, TYPE_BLUETOOTH_A2DP, false))
@@ -93,7 +157,7 @@ class LowLatencyAudioRouteTest {
   }
 
   @Test
-  fun recoveryBackoff_waitsExponentiallyAndStopsAtCapUnlessForced() {
+  fun recoveryBackoff_capsDelayWithoutDisablingLaterAttempts() {
     // First giveUp: 10s cooldown
     assertFalse(shouldAttemptRecovery(brokenAtMs = 1_000L, nowMs = 10_999L, consecutiveGiveUps = 1, force = false))
     assertTrue(shouldAttemptRecovery(brokenAtMs = 1_000L, nowMs = 11_000L, consecutiveGiveUps = 1, force = false))
@@ -103,8 +167,8 @@ class LowLatencyAudioRouteTest {
     // Fourth giveUp: capped at 60s
     assertFalse(shouldAttemptRecovery(brokenAtMs = 1_000L, nowMs = 60_999L, consecutiveGiveUps = 4, force = false))
     assertTrue(shouldAttemptRecovery(brokenAtMs = 1_000L, nowMs = 61_000L, consecutiveGiveUps = 4, force = false))
-    // Beyond max consecutive failures: time-based retries stop, but explicit route/call recovery still works
-    assertFalse(shouldAttemptRecovery(brokenAtMs = 1_000L, nowMs = 600_000L, consecutiveGiveUps = 6, force = false))
+    assertFalse(shouldAttemptRecovery(brokenAtMs = 1_000L, nowMs = 60_999L, consecutiveGiveUps = 6, force = false))
+    assertTrue(shouldAttemptRecovery(brokenAtMs = 1_000L, nowMs = 61_000L, consecutiveGiveUps = 6, force = false))
     assertTrue(shouldAttemptRecovery(brokenAtMs = 1_000L, nowMs = 1_001L, consecutiveGiveUps = 6, force = true))
   }
 
@@ -165,7 +229,6 @@ class LowLatencyAudioRouteTest {
         yieldingForExternalAudio = false,
       )
     )
-    // Returning from Bluetooth/earpiece to speaker without fast path SHOULD recreate once
     assertTrue(
       shouldRecreateForSpeakerFastPath(
         fastPath = false,
@@ -178,7 +241,7 @@ class LowLatencyAudioRouteTest {
   }
 
   @Test
-  fun headphoneDeviceTypes_routeToAudioTrackInsteadOfAAudio() {
+  fun headphoneDeviceTypes_excludeRestrictedSpeakers() {
     assertTrue(isHeadphoneDeviceType(TYPE_WIRED_HEADSET))
     assertTrue(isHeadphoneDeviceType(TYPE_WIRED_HEADPHONES))
     assertTrue(isHeadphoneDeviceType(TYPE_USB_HEADSET))
@@ -194,9 +257,12 @@ class LowLatencyAudioRouteTest {
   }
 
   @Test
-  fun callMode_yieldsAAudioDuringCallAndRestoresWhenNormal() {
-    assertTrue(LowLatencyAudio.shouldYieldAAudioForCall(MODE_IN_CALL))
-    assertTrue(LowLatencyAudio.shouldYieldAAudioForCall(MODE_IN_COMMUNICATION))
-    assertFalse(LowLatencyAudio.shouldYieldAAudioForCall(MODE_NORMAL))
+  fun restrictedSpeakerTransitionsNeverReplaceThePlayer() {
+    for (type in listOf(TYPE_BUILTIN_EARPIECE, TYPE_BUILTIN_SPEAKER_SAFE)) {
+      assertFalse(shouldRecreateForSpeakerFastPath(false, true, type, TYPE_BUILTIN_SPEAKER, false))
+    }
+    assertTrue(LowLatencyAudio.isCallMode(MODE_IN_CALL))
+    assertTrue(LowLatencyAudio.isCallMode(MODE_IN_COMMUNICATION))
+    assertFalse(LowLatencyAudio.isCallMode(MODE_NORMAL))
   }
 }

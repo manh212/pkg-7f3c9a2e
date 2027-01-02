@@ -140,14 +140,10 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
   @Volatile private var nativeOutput: NativeAAudioOutput? = null
   @Volatile private var aaudioStatus: String = "unattempted"
   @Volatile private var preferredAAudioProfile: Int = NativeAAudioOutput.PROFILE_UNSET
-  @Volatile private var yieldedForExternalPlayback = false
-  @Volatile private var yieldedForCall = false
   @Volatile private var calibrationDeferredForExternalPlayback = false
   @Volatile private var manualProfileMode: Boolean = false
   @Volatile private var audioProbeSummary: String = ""
   @Volatile private var calibratingAudioPath = false
-  @Volatile private var aaudioPermanentlyUnavailable = false
-  @Volatile private var pendingAAudioRestore = false
   @Volatile private var everHadFastPath = false
   @Volatile private var lastRoutedDeviceType: Int? = null
   @Volatile private var track: AudioTrack? = null
@@ -190,6 +186,13 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
   private var detouredForEarpiece = false
   // When the track was last sent to the media output again after it went to the earpiece.
   private var lastResend = 0L
+  private val recheckToken = Any()
+  private val retryToken = Any()
+  private var routeChecksLeft = 0
+  @Volatile private var lastSpeechGain = 1f
+  @Volatile private var nativeRouteOverride: Int? = null
+  private val recovery = NativeOutputRecovery()
+  private val retryQueued = AtomicBoolean(false)
   private var speechBuffer: FloatArray
   private var silentBurst: FloatArray
   private val speechDeclicker: SpeechDeclicker
@@ -732,10 +735,11 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
   ): SpeechStream? {
     synchronized(lock) {
       if (released || broken || microphoneInUse) return null
+      lastSpeechGain = if (volume.isFinite()) volume.coerceIn(0f, VoiceProfiles.MAX_VOLUME / 100f) else 0f
       val stream =
         SpeechStream(
           id,
-          if (volume.isFinite()) volume.coerceIn(0f, VoiceProfiles.MAX_VOLUME / 100f) else 0f,
+          lastSpeechGain,
           if (pan.isFinite()) pan.coerceIn(-1f, 1f) else 0f,
           equalizer,
           compressor,
@@ -792,6 +796,8 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     synchronized(lock) {
       if (released) return
       released = true
+      cancelRecovery()
+      routeHandler.removeCallbacksAndMessages(recheckToken)
       held = false
       clips.clear()
       while (streams.isNotEmpty()) streams.removeFirst().finish(completed = false)
@@ -834,6 +840,9 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     val confirmedGaps: Int = 0,
     val increases: Int = 0,
     val decreases: Int = 0,
+    val speechGain: Float = 1f,
+    val recoveryProfile: Int = 0,
+    val retryInMs: Long = 0L,
   )
 
   /** This player's state now, for diagnostics. */
@@ -891,6 +900,9 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
         confirmedGaps = tuner?.confirmedGaps ?: 0,
         increases = tuner?.increases ?: 0,
         decreases = tuner?.decreases ?: 0,
+        speechGain = lastSpeechGain,
+        recoveryProfile = recovery.profile,
+        retryInMs = (recovery.retryAt - SystemClock.uptimeMillis()).coerceAtLeast(0L),
         broken = broken,
         released = released,
         audioThreadRunning = thread != null,
@@ -1001,7 +1013,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
         if (nativeOutput?.isMMapUsed == true) {
           consecutiveMMapStalls++
           lastMMapStallUptime = now
-          if (consecutiveMMapStalls >= 2) {
+          if (consecutiveMMapStalls >= 2 && !manualProfileMode) {
             LogUtils.w(
               TAG,
               "AAudio MMAP stalled %d times in a row (%d ms); falling back dynamically to AudioTrack for 60s",
@@ -1009,6 +1021,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
               stuckFor,
             )
             consecutiveMMapStalls = 0
+            nativeOutput?.let { recovery.remember(it.profileId, it.isMMapUsed) }
             mmapStallFallbackUntilUptime = now + 60_000L
           }
         } else {
@@ -1033,144 +1046,59 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     return nativePlaying || trackPlaying
   }
 
-  /** Returns whether this player is currently using a VERY_FAST (MMAP) AAudio profile. */
-  internal fun isVeryFastAudioActive(): Boolean {
-    if (manualProfileMode) return false
-    val current = nativeOutput
-    if (current != null) return current.isMMapUsed
-    val profileId = preferredAAudioProfile
-    if (profileId <= 0) return false
-    val probed = NativeAAudioOutput.parseProbeSummary(audioProbeSummary)
-    return probed.firstOrNull { it.profileId == profileId }?.speedTier ==
-      NativeAAudioOutput.Companion.SpeedTier.VERY_FAST
+  private fun resumeCalibration() {
+    if (released || manualProfileMode || externalPlayback.active || calibratingAudioPath ||
+      !calibrationDeferredForExternalPlayback) return
+    calibrationDeferredForExternalPlayback = false
+    calibratingAudioPath = true
+    scheduleAudioPathCalibration()
   }
 
-  /** Temporarily yields any native AAudio stream (MMAP or non-MMAP) to AudioTrack during a call. */
-  private fun yieldAAudioForCall() {
-    val needsOffThreadRemake =
-      synchronized(lock) {
-        pendingAAudioRestore = false
-        if (released || broken || yieldedForCall) {
-          return
-        }
-        yieldedForCall = true
-        if (nativeOutput == null) {
-          return
-        }
-        if (thread != null) {
-          remakeTrack = true
-          interrupt(nativeOutput, track)
-          lock.notifyAll()
-          false
-        } else {
-          true
-        }
-      }
-    if (needsOffThreadRemake) {
-      ROUTES.execute {
-        if (inCall) remake()
-      }
+  private fun cancelRecovery() {
+    routeHandler.removeCallbacksAndMessages(retryToken)
+    recovery.clear()
+    mmapStallFallbackUntilUptime = 0L
+  }
+
+  private fun scheduleRetry(at: Long) {
+    routeHandler.removeCallbacksAndMessages(retryToken)
+    if (!released && !manualProfileMode) {
+      routeHandler.postAtTime({ retryWhenIdle() }, retryToken, at)
     }
   }
 
-  private fun clearCallYield() {
-    synchronized(lock) {
-      yieldedForCall = false
-    }
-  }
-
-  /** Temporarily yields AAudio MMAP to AudioTrack while external audio is playing. */
-  private fun yieldMMapForExternalPlayback() {
-    val needsOffThreadRemake =
-      synchronized(lock) {
-        pendingAAudioRestore = false
-        if (manualProfileMode || released || broken || remakeTrack ||
-          nativeOutput?.isMMapUsed != true || yieldedForExternalPlayback) {
-          return
+  private fun retryWhenIdle() {
+    if (!recovery.pending || released || manualProfileMode || !retryQueued.compareAndSet(false, true)) return
+    ROUTES.execute {
+      try {
+        synchronized(lock) {
+          if (released || broken || manualProfileMode || !recovery.pending || calibratingAudioPath) return@synchronized
+          val now = SystemClock.uptimeMillis()
+          if (remakeTrack || inCall || microphoneInUse || externalPlayback.active ||
+            clips.isNotEmpty() || streams.isNotEmpty() || (thread != null && primed)) {
+            if (recovery.retryAt > 0L) scheduleRetry(maxOf(now + 2_000L, recovery.retryAt))
+          } else if (recovery.claim(now)) {
+            LogUtils.i(TAG, "Retrying AAudio p%d for usage=%d", recovery.profile, attributes.usage)
+            remake()
+          }
         }
-        yieldedForExternalPlayback = true
-        if (thread != null) {
-          remakeTrack = true
-          interrupt(nativeOutput, track)
-          lock.notifyAll()
-          false
-        } else {
-          true
-        }
-      }
-    if (needsOffThreadRemake) {
-      ROUTES.execute {
-        if (externalPlayback.active && !manualProfileMode) remake()
+      } finally {
+        retryQueued.set(false)
       }
     }
   }
 
-  private fun resumeAfterExternalPlayback() {
-    if (released || manualProfileMode || externalPlayback.active) return
-    if (calibrationDeferredForExternalPlayback) {
-      if (calibratingAudioPath) return
-      calibrationDeferredForExternalPlayback = false
-      calibratingAudioPath = true
-      scheduleAudioPathCalibration()
-    } else if (yieldedForExternalPlayback) {
-      restoreAAudioAfterExternalAudio()
-    }
-  }
-
-  /** Restores AAudio MMAP once external audio has finished. */
-  internal fun restoreAAudioAfterExternalAudio() {
-    if (manualProfileMode || externalPlayback.active || isHeadphoneOutputActive()) return
-    val needsOffThreadRemake =
-      synchronized(lock) {
-        if (released || broken || aaudioPermanentlyUnavailable ||
-          preferredAAudioProfile == NativeAAudioOutput.PROFILE_USE_AUDIOTRACK) return
-        if (nativeOutput != null) {
-          yieldedForExternalPlayback = false
-          return
-        }
-        if (thread == null) {
-          pendingAAudioRestore = false
-          true
-        } else if (clips.isEmpty() && (streams.isEmpty() || held)) {
-          pendingAAudioRestore = false
-          remakeTrack = true
-          lock.notifyAll()
-          false
-        } else {
-          // Finish the current utterance cleanly on AudioTrack, then switch back as soon as idle.
-          pendingAAudioRestore = true
-          false
-        }
-      }
-    if (needsOffThreadRemake) {
-      ROUTES.execute {
-        if (!externalPlayback.active && !manualProfileMode) remake()
-      }
-    }
-  }
-
-  /**
-   * Swaps an active AudioTrack back to native AAudio while [lock] is held. Returns true if a
-   * backend swap was attempted (caller should re-enter the main loop to inspect updated state).
-   */
-  private fun tryRestoreAAudioLocked(): Boolean {
-    if (!pendingAAudioRestore ||
-      nativeOutput != null ||
-      externalPlayback.active ||
-      aaudioPermanentlyUnavailable ||
-      isHeadphoneOutputActive()) {
-      return false
-    }
-    pendingAAudioRestore = false
-    val oldTrack = track
-    track = null
-    primed = false
-    oldTrack?.release()
-    if (!openOutput()) {
-      giveUp()
-      end(nativeOutput, track)
-    }
-    return true
+  private fun checkRecovery(opened: NativeAAudioOutput?) {
+    if (released || manualProfileMode || !recovery.pending) return
+    val deadline = recovery.opened(
+      opened?.profileId ?: 0, opened?.isMMapUsed == true,
+      SystemClock.uptimeMillis(), mmapStallFallbackUntilUptime,
+    )
+    LogUtils.i(
+      TAG, "Audio recovery usage=%d profile=%d mmap=%b target=%d retryAt=%d",
+      attributes.usage, opened?.profileId ?: 0, opened?.isMMapUsed == true, recovery.profile, recovery.retryAt,
+    )
+    if (deadline != null) scheduleRetry(deadline)
   }
 
   private fun remake() {
@@ -1292,18 +1220,6 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
           end(currentNative, output)
           return
         }
-        if ((idle || !primed) &&
-          pendingAAudioRestore &&
-          nativeOutput == null &&
-          !externalPlayback.active &&
-          !aaudioPermanentlyUnavailable) {
-          pauseOutputLocked(currentNative, output)
-          if (tryRestoreAAudioLocked()) {
-            lastWrite = SystemClock.uptimeMillis()
-            idleFrames = if (idle) idleLimit() else 0
-            continue
-          }
-        }
         if (idle && idleFrames >= idleLimit()) {
           pauseOutputLocked(currentNative, output)
           watchdog?.cancel(false)
@@ -1358,11 +1274,6 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
           if (primed && !audible && silentFrames >= output.bufferSizeInFrames) pauseAndFlush(output)
           if (!primed && !readyToStart(output)) {
             if (idle) {
-              if (tryRestoreAAudioLocked()) {
-                lastWrite = SystemClock.uptimeMillis()
-                idleFrames = idleLimit()
-                continue
-              }
               end(null, output)
               return
             }
@@ -1425,11 +1336,11 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
         lastWrite = SystemClock.uptimeMillis()
         waking = true
       }
+      if (currentNative != null && !remakeTrack && !manualProfileMode) {
+        recovery.remember(currentNative.profileId, currentNative.isMMapUsed)
+      }
       currentNative?.close()
       output?.release()
-      if (currentNative != null) {
-        refreshExternalPlaybackNow(audioManager)
-      }
       val reopened = openOutput()
       synchronized(lock) {
         remakeTrack = false
@@ -1574,22 +1485,14 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     val manual = manualProfileMode
     if (calibratingAudioPath || (!manual && calibrationDeferredForExternalPlayback)) {
       aaudioStatus = "calibrating_audio_paths"
-    } else if (inCall) {
-      yieldedForCall = true
-      aaudioStatus = "yielded_for_call"
-    } else if (!manual && externalPlayback.active &&
-      (yieldedForExternalPlayback || isVeryFastAudioActive())) {
-      yieldedForExternalPlayback = true
-      aaudioStatus = "yielded_for_external_audio"
     } else if (!manual && SystemClock.uptimeMillis() < mmapStallFallbackUntilUptime) {
       aaudioStatus = "audiotrack_after_mmap_stalls"
-    } else if (!manual && isHeadphoneOutputActive()) {
-      aaudioStatus = "audiotrack_for_headphones"
     } else if (preferredAAudioProfile == NativeAAudioOutput.PROFILE_USE_AUDIOTRACK) {
       aaudioStatus = if (manual) "manual_audiotrack" else "calibrated_audiotrack"
     } else {
       val requestedProfile =
-        if (manual) preferredAAudioProfile else learnedProfile(preferredAAudioProfile)
+        if (manual) preferredAAudioProfile
+        else recovery.profile.takeIf { it > 0 } ?: learnedProfile(preferredAAudioProfile)
       var opened =
         NativeAAudioOutput.open(
           sampleRate = sampleRate,
@@ -1610,15 +1513,9 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
         aaudioStatus = "sample_rate_mismatch(got=${opened.sampleRate},want=$sampleRate)"
         opened.close()
         opened = null
-        if (!manual) {
-          aaudioPermanentlyUnavailable = true
-        }
       }
-      if (opened != null && opened.isMMapUsed && !manual && externalPlayback.active) {
-        opened.close()
-        opened = null
-        yieldedForExternalPlayback = true
-        aaudioStatus = "yielded_for_external_audio"
+      if (!manual && NativeAAudioOutput.isAvailable && opened?.profileId != requestedProfile) {
+        recovery.remember(requestedProfile, false)
       }
       if (opened == null && manual && requestedProfile > 0) {
         nativeOutput = null
@@ -1630,13 +1527,11 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
         return false
       }
       if (opened != null) {
-        yieldedForExternalPlayback = false
-        yieldedForCall = false
-        aaudioPermanentlyUnavailable = false
         setMixBlock(opened.framesPerBurst.takeIf { it > 0 } ?: systemBurstFrames)
         fitNative(opened)
         nativeOutput = opened
         track = null
+        checkRecovery(opened)
         fastPath = true
         everHadFastPath = true
         BatteryUsageTracker.onAudioBackendSelected(
@@ -1653,8 +1548,6 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
           opened.isMMapUsed,
         )
         return true
-      } else if (!NativeAAudioOutput.isAvailable) {
-        aaudioPermanentlyUnavailable = true
       }
     }
     setMixBlock(systemBurstFrames)
@@ -1663,6 +1556,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     nativeOutput = null
     track = fallback
     if (fallback != null) {
+      checkRecovery(null)
       LogUtils.d(TAG, "Using AudioTrack: usage=%d, reason=%s", attributes.usage, aaudioStatus)
       BatteryUsageTracker.onAudioBackendSelected(
         if (fastPath) "AudioTrack Fast" else "AudioTrack Slow"
@@ -1742,6 +1636,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
           )
         if (released || manualProfileMode) return@execute
         val summary = NativeAAudioOutput.lastProbeSummary
+        cancelRecovery()
         preferredAAudioProfile = bestProfile
         audioProbeSummary = summary
         runCatching {
@@ -1783,7 +1678,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
         synchronized(calibratingKeys) { calibratingKeys.remove(usageKey) }
         calibratingAudioPath = false
         if (calibrationDeferredForExternalPlayback) {
-          routeHandler.post { resumeAfterExternalPlayback() }
+          routeHandler.post { resumeCalibration() }
         }
       }
     }
@@ -2034,7 +1929,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
                     previousRoutedType = previousRoutedType,
                     routedType = routedType,
                     yieldingForExternalAudio =
-                      (externalPlayback.active && yieldedForExternalPlayback) || inCall || yieldedForCall,
+                      externalPlayback.active || inCall || recovery.pending,
                   ) &&
                   track === audioTrack &&
                   !released &&
@@ -2079,7 +1974,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
   }
 
   private fun rememberBuffer(controller: AdaptiveAudioBuffer, frames: Int, unstable: Boolean) {
-    if (controller.key.isEmpty() || inCall || yieldedForExternalPlayback || calibratingAudioPath) return
+    if (controller.key.isEmpty() || inCall || recovery.pending || calibratingAudioPath) return
     ROUTES.execute {
       if (controller !== tuner || released || calibratingAudioPath) return@execute
       val editor = tuningPrefs.edit()
@@ -2160,7 +2055,9 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     try {
       val ours = am.getAudioDevicesForAttributes(attributes).firstOrNull()?.type
       val media = am.getAudioDevicesForAttributes(MEDIA_ATTRIBUTES).firstOrNull()
-      val send = sendToMedia(am.mode, ours, null, media?.type, stickyDetour, detouredForEarpiece)
+      val routed = nativeRouteOverride
+      nativeRouteOverride = null
+      val send = sendToMedia(am.mode, ours, routed, media?.type, stickyDetour, detouredForEarpiece)
       val earpieceRoute = ours == AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
       stickyDetour =
         send && !isRestrictedSpeaker(ours) && ours != media?.type && (earpieceRoute || stickyDetour)
@@ -2171,60 +2068,14 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     }
   }
 
-  /**
-   * Returns whether audio is currently routed to headphones or a headset (wired, USB, Bluetooth,
-   * BLE headset, or hearing aid). Headphones use [AudioTrack] rather than native AAudio MMAP to
-   * avoid gain/volume jumps against Android's AudioFlinger path.
-   */
-  private fun isHeadphoneOutputActive(): Boolean {
-    if (isHeadphoneDeviceType(detour?.type)) return true
-    val am = audioManager ?: return false
-    return try {
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        val ours = am.getAudioDevicesForAttributes(attributes)
-        val media = am.getAudioDevicesForAttributes(MEDIA_ATTRIBUTES)
-        if (ours.isNotEmpty() || media.isNotEmpty()) {
-          return ours.any { isHeadphoneDeviceType(it.type) } ||
-            media.any { isHeadphoneDeviceType(it.type) }
-        }
-      }
-      am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { isHeadphoneDeviceType(it.type) }
-    } catch (_: RuntimeException) {
-      false
-    }
-  }
-
-  /** Switches between AAudio and AudioTrack when headphones are connected or disconnected. */
-  private fun syncHeadphoneAudioBackend() {
-    if (released || broken || manualProfileMode) return
-    val headphones = isHeadphoneOutputActive()
-    val shouldSwitchToTrack: Boolean
-    val shouldRestoreAAudio: Boolean
-    synchronized(lock) {
-      shouldSwitchToTrack = headphones && nativeOutput != null && !remakeTrack
-      shouldRestoreAAudio =
-        !headphones &&
-          nativeOutput == null &&
-          track != null &&
-          !aaudioPermanentlyUnavailable &&
-          preferredAAudioProfile != NativeAAudioOutput.PROFILE_USE_AUDIOTRACK
-      if (shouldRestoreAAudio && externalPlayback.active) {
-        yieldedForExternalPlayback = true
-      }
-    }
-    if (shouldSwitchToTrack) {
-      LogUtils.d(TAG, "Headphones active; switching AAudio to AudioTrack")
-      remake()
-    } else if (shouldRestoreAAudio && !externalPlayback.active) {
-      LogUtils.d(TAG, "Headphones disconnected; restoring AAudio")
-      restoreAAudioAfterExternalAudio()
-    }
-  }
-
   private fun followMedia() {
     val am = audioManager ?: return
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || released || broken) return
-    val output = track ?: return
+    val output = track
+    if (output == null) {
+      verifyNativeRoute(am)
+      return
+    }
     val target =
       try {
         val ours = am.getAudioDevicesForAttributes(attributes).firstOrNull()?.type
@@ -2245,6 +2096,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       }
     detour = target
     try {
+      if (track !== output) return
       if (output.preferredDevice?.id == target?.id) {
         if (target == null || !isRestrictedSpeaker(output.routedDevice?.type)) {
           return
@@ -2269,9 +2121,40 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
           describe(target),
         )
       }
-      output.setPreferredDevice(target)
+      val accepted = output.setPreferredDevice(target)
+      LogUtils.d(TAG, "AudioTrack route usage=%d target=%d accepted=%b actual=%d",
+        attributes.usage, target?.type ?: -1, accepted, output.routedDevice?.type ?: -1)
+      if (target != null && routeChecksLeft > 0) {
+        routeChecksLeft--
+        recheckRoute(SystemClock.uptimeMillis() + ROUTE_SETTLE_MS)
+      }
     } catch (e: IllegalStateException) {
       // Released already.
+    }
+  }
+
+  private fun verifyNativeRoute(am: AudioManager) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+      routeChecksLeft <= 0 || inCall || microphoneInUse || externalPlayback.active ||
+      attributes.usage != AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY) return
+    val output = nativeOutput ?: return
+    val routed = runCatching {
+      val id = output.deviceId
+      am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull { it.id == id }?.type
+    }.getOrNull()
+    LogUtils.d(TAG, "AAudio route usage=%d profile=%d actual=%d", attributes.usage, output.profileId, routed ?: -1)
+    if (!isRestrictedSpeaker(routed)) return
+    val media = runCatching { am.getAudioDevicesForAttributes(MEDIA_ATTRIBUTES).firstOrNull() }.getOrNull()
+    val mode = runCatching { am.mode }.getOrNull() ?: return
+    if (!sendToMedia(mode, null, routed, media?.type, false)) return
+    synchronized(lock) {
+      if (released || broken || output !== nativeOutput || remakeTrack) return
+      if (streams.isEmpty() && clips.isEmpty() && (thread == null || !primed)) {
+        routeChecksLeft--
+        nativeRouteOverride = routed
+        remake()
+      }
+      if (routeChecksLeft > 0) recheckRoute(SystemClock.uptimeMillis() + ROUTE_SETTLE_MS)
     }
   }
 
@@ -2280,8 +2163,6 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     routeHandler.removeCallbacksAndMessages(recheckToken)
     routeHandler.postAtTime({ ROUTES.execute { followMedia() } }, recheckToken, uptime)
   }
-
-  private val recheckToken = Any()
 
   /**
    * Eliminates clicks and pops on the speech bus caused by abrupt stream cuts (interrupt/stop/
@@ -2592,14 +2473,6 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
 
     private val ROUTES = singleThreadExecutor("LowLatencyAudio routes")
 
-    /**
-     * Whether a track should play on the media output, of type [mediaOutput], rather than where
-     * Android routes it: outside a call, while Android routes accessibility audio ([ours]) or the
-     * track itself ([routed]) to the earpiece. [sticky] keeps it there after the track went to the
-     * earpiece, until a call starts or the media output goes. A track already sent there
-     * ([detoured]) stays while Android routes accessibility audio to the media output as well.
-     */
-    /** Returns whether [type] is a headphone or headset output that should use [AudioTrack]. */
     @VisibleForTesting
     @JvmStatic
     fun isHeadphoneDeviceType(type: Int?): Boolean =
@@ -2698,35 +2571,6 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     @JvmStatic
     fun players(): List<LowLatencyAudio> = synchronized(instances) { instances.values.toList() }
 
-    @JvmStatic
-    fun remakeTracks() {
-      inCall = false
-      val players = synchronized(instances) { instances.values.toList() }
-      LogUtils.d(TAG, "A call ended, making %d low-latency tracks again", players.size)
-      for (player in players) {
-        player.clearCallYield()
-        if (player.broken) {
-          ROUTES.execute { player.recoverAfterRouteChange() }
-        } else {
-          ROUTES.execute { player.remake() }
-        }
-      }
-    }
-
-    private fun yieldAllForCall() {
-      val players = synchronized(instances) { instances.values.toList() }
-      val toYield = players.filter { !it.yieldedForCall && !it.released && !it.broken }
-      if (toYield.isEmpty()) return
-      LogUtils.d(TAG, "A call started, yielding AAudio on %d low-latency tracks", toYield.size)
-      for (player in toYield) {
-        player.yieldAAudioForCall()
-      }
-    }
-
-    private fun hasYieldedForCall(): Boolean = players().any { it.yieldedForCall }
-
-    @JvmStatic fun isAvoidingEarpiece(): Boolean = players().any { it.detour != null }
-
     /** Stops every speech stream of every player made so far, without making new ones. */
     @JvmStatic
     fun stopAllStreams() {
@@ -2756,7 +2600,6 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
                 player.recoverAfterRouteChange()
               }
             } else {
-              player.syncHeadphoneAudioBackend()
               player.followMedia()
             }
           }
@@ -2786,14 +2629,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       inCall = isCallMode(audioManager.mode)
       val modeListener =
         AudioManager.OnModeChangedListener { mode ->
-          val wasInCall = inCall
-          val nowInCall = isCallMode(mode)
-          inCall = nowInCall
-          if (nowInCall && !wasInCall) {
-            yieldAllForCall()
-          } else if (!nowInCall && mode == AudioManager.MODE_NORMAL && (wasInCall || hasYieldedForCall())) {
-            remakeTracks()
-          }
+          inCall = isCallMode(mode)
           routeHandler.post { playbackWatcher?.let(::updateExternalPlayback) }
           followMediaAll()
         }
@@ -2834,10 +2670,6 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     fun isCallMode(mode: Int): Boolean =
       mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION
 
-    @VisibleForTesting
-    @JvmStatic
-    fun shouldYieldAAudioForCall(mode: Int): Boolean = isCallMode(mode)
-
     private val AAUDIO_RECHECK_TOKEN = Any()
     private val externalPlayback = ExternalPlaybackState()
     @Volatile private var probingAudioUsage: Int? = null
@@ -2859,14 +2691,23 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     private class PlaybackWatcher(
       val audioManager: AudioManager,
       val callback: AudioManager.AudioPlaybackCallback,
-    )
+    ) {
+      var notifying = false
+    }
 
     @Volatile private var playbackWatcher: PlaybackWatcher? = null
 
-    /**
-     * Returns whether any non-accessibility audio playback (ringtone, alarm, notification, media,
-     * game, call, etc.) is active outside Meridian's own playing tracks.
-     */
+    @Suppress("DEPRECATION")
+    private fun isNotification(usage: Int): Boolean =
+      when (usage) {
+        AudioAttributes.USAGE_NOTIFICATION,
+        AudioAttributes.USAGE_NOTIFICATION_EVENT,
+        AudioAttributes.USAGE_NOTIFICATION_COMMUNICATION_REQUEST,
+        AudioAttributes.USAGE_NOTIFICATION_COMMUNICATION_INSTANT,
+        AudioAttributes.USAGE_NOTIFICATION_COMMUNICATION_DELAYED -> true
+        else -> false
+      }
+
     @VisibleForTesting
     @JvmStatic
     fun hasExternalPlayback(
@@ -2882,7 +2723,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       if (activeUsages.isEmpty()) return false
       val counts = HashMap<Int, Int>()
       for (usage in activeUsages) {
-        if (usage == AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY ||
+        if (isNotification(usage) || usage == AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY ||
           usage == AudioAttributes.USAGE_ASSISTANCE_SONIFICATION) {
           continue
         }
@@ -2896,12 +2737,14 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       return counts.isNotEmpty()
     }
 
-    private fun hasExternalPlaybackNow(am: AudioManager): Boolean {
-      val usages = try {
+    private fun playbackUsages(am: AudioManager): List<Int> =
+      try {
         am.activePlaybackConfigurations.map { it.audioAttributes.usage }
       } catch (_: RuntimeException) {
         emptyList()
       }
+
+    private fun hasExternalPlaybackNow(am: AudioManager, usages: List<Int> = playbackUsages(am)): Boolean {
       val ownUsages = players().mapNotNull { player ->
         val usage = player.attributes.usage
         usage.takeIf {
@@ -2914,7 +2757,8 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       val internalUsages = if (probe == null) ownUsages else ownUsages + probe
       val mode = try { am.mode } catch (_: RuntimeException) { AudioManager.MODE_NORMAL }
       if (hasExternalPlayback(usages, internalUsages, mode)) return true
-      return internalUsages.none { it == AudioAttributes.USAGE_MEDIA || it == AudioAttributes.USAGE_GAME } &&
+      return usages.none(::isNotification) &&
+        internalUsages.none { it == AudioAttributes.USAGE_MEDIA || it == AudioAttributes.USAGE_GAME } &&
         try { am.isMusicActive } catch (_: RuntimeException) { false }
     }
 
@@ -2922,28 +2766,20 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       if (playbackWatcher !== watcher) return
       val now = SystemClock.uptimeMillis()
       val mode = try { watcher.audioManager.mode } catch (_: RuntimeException) { AudioManager.MODE_NORMAL }
-      val wasInCall = inCall
-      val nowInCall = isCallMode(mode)
-      if (nowInCall != wasInCall) {
-        inCall = nowInCall
-        if (nowInCall) {
-          yieldAllForCall()
-        } else if (mode == AudioManager.MODE_NORMAL) {
-          remakeTracks()
-        }
-      } else if (nowInCall) {
-        yieldAllForCall()
-      } else if (mode == AudioManager.MODE_NORMAL && hasYieldedForCall()) {
-        remakeTracks()
+      inCall = isCallMode(mode)
+      val usages = playbackUsages(watcher.audioManager)
+      val notifying = usages.any(::isNotification)
+      if (watcher.notifying && !notifying) {
+        checkRoutesAfterPlayback()
       }
-      val ended = externalPlayback.observe(hasExternalPlaybackNow(watcher.audioManager), now)
+      watcher.notifying = notifying
+      val ended = externalPlayback.observe(hasExternalPlaybackNow(watcher.audioManager, usages), now)
       if (ended) {
-        for (player in players()) player.resumeAfterExternalPlayback()
-      } else if (externalPlayback.active) {
-        for (player in players()) player.yieldMMapForExternalPlayback()
+        for (player in players()) player.resumeCalibration()
+        checkRoutesAfterPlayback()
       }
       routeHandler.removeCallbacksAndMessages(AAUDIO_RECHECK_TOKEN)
-      val delay = externalPlayback.nextCheckDelayMs(now) ?: return
+      val delay = externalPlayback.nextCheckDelayMs(now) ?: if (notifying) 500L else return
       routeHandler.postAtTime(
         { updateExternalPlayback(watcher) },
         AAUDIO_RECHECK_TOKEN,
@@ -2951,11 +2787,13 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       )
     }
 
-    private fun refreshExternalPlaybackNow(am: AudioManager?) {
-      val watcher = playbackWatcher ?: return
-      if (am != null && hasExternalPlaybackNow(am)) {
-        externalPlayback.observe(true, SystemClock.uptimeMillis())
-        routeHandler.post { updateExternalPlayback(watcher) }
+    private fun checkRoutesAfterPlayback() {
+      ROUTES.execute {
+        for (player in players()) {
+          if (player.released) continue
+          player.routeChecksLeft = 2
+          player.recheckRoute(SystemClock.uptimeMillis() + ROUTE_SETTLE_MS)
+        }
       }
     }
 
@@ -3120,9 +2958,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       for (player in players()) {
         player.manualProfileMode = true
         player.preferredAAudioProfile = profileId
-        player.aaudioPermanentlyUnavailable = false
-        player.pendingAAudioRestore = false
-        player.yieldedForExternalPlayback = false
+        player.cancelRecovery()
         player.calibrationDeferredForExternalPlayback = false
         player.calibratingAudioPath = false
         if (player.attributes.usage != AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY) {
@@ -3212,6 +3048,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       val activePlayers = players()
       if (activePlayers.isNotEmpty()) {
         for (player in activePlayers) {
+          player.cancelRecovery()
           player.manualProfileMode = false
           player.preferredAAudioProfile = NativeAAudioOutput.PROFILE_UNSET
           player.audioProbeSummary = ""
@@ -3274,11 +3111,6 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       return savedProfile == NativeAAudioOutput.PROFILE_UNSET
     }
 
-    /**
-     * Returns whether a slow [AudioTrack] on the built-in speaker should be recreated to regain
-     * the fast path. Only triggers when actually returning from a non-speaker route (e.g.
-     * Bluetooth or earpiece) and never while intentionally yielded for external media playback.
-     */
     @VisibleForTesting
     @JvmStatic
     fun shouldRecreateForSpeakerFastPath(
@@ -3292,19 +3124,11 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
         everHadFastPath &&
         !yieldingForExternalAudio &&
         routedType == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER &&
-        previousRoutedType != null &&
-        previousRoutedType != AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+        isHeadphoneDeviceType(previousRoutedType)
 
     private const val RECOVERY_COOLDOWN_MS = 10_000L
     private const val MAX_RECOVERY_COOLDOWN_MS = 60_000L
-    private const val MAX_CONSECUTIVE_GIVE_UPS = 5
 
-    /**
-     * Returns whether a player that previously gave up should attempt automatic recovery at
-     * [nowMs]. Uses exponential backoff capped at [MAX_RECOVERY_COOLDOWN_MS] and stops time-based
-     * retries after [MAX_CONSECUTIVE_GIVE_UPS] consecutive failures unless [force] is true (e.g.,
-     * after a phone call ends or audio output device changes).
-     */
     @VisibleForTesting
     @JvmStatic
     fun shouldAttemptRecovery(
@@ -3318,7 +3142,6 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       if (recording) return false
       if (force || afterRecording) return true
       if (consecutiveGiveUps <= 0) return true
-      if (consecutiveGiveUps > MAX_CONSECUTIVE_GIVE_UPS) return false
       val shift = (consecutiveGiveUps - 1).coerceIn(0, 4)
       val cooldownMs = minOf(RECOVERY_COOLDOWN_MS shl shift, MAX_RECOVERY_COOLDOWN_MS)
       return (nowMs - brokenAtMs) >= cooldownMs
@@ -3346,6 +3169,8 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
           !player.recoveryInFlight.get()) {
           ROUTES.execute { player.tryRecover(force = false) }
         }
+        val retry = player.recovery.retryAt
+        if (retry > 0L && !player.broken && SystemClock.uptimeMillis() >= retry) player.retryWhenIdle()
         player.takeIf { !microphoneInUse && it.hasOutput() && !it.broken }
       }
 

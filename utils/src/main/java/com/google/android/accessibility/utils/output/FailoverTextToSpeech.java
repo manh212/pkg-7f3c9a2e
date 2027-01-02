@@ -460,9 +460,6 @@ public class FailoverTextToSpeech {
     return isLowLatencyOffForCurrentEngine() ? lowLatencyOffReason : null;
   }
 
-  /** Engines permanently disabled from file-audio low latency after repeated cooldown failures. */
-  private final Set<String> enginesWithoutFileAudio = ConcurrentHashMap.newKeySet();
-
   /** Temporary cooldown deadlines (uptime ms) before retrying low-latency playback on an engine. */
   private final Map<String, Long> engineLowLatencyCooldownUntilMs = new ConcurrentHashMap<>();
 
@@ -471,12 +468,11 @@ public class FailoverTextToSpeech {
 
   static final long LOW_LATENCY_COOLDOWN_BASE_MS = 30_000L;
   static final long LOW_LATENCY_COOLDOWN_MAX_MS = 120_000L;
-  static final int MAX_LOW_LATENCY_STRIKES = 3;
+  private static final int MAX_COOLDOWN_STEP = 3;
   static final long ENGINE_PROBE_TIMEOUT_MS = 250L;
 
   boolean isEngineLowLatencyBlocked(@Nullable String engine, long nowMs) {
     if (engine == null) return false;
-    if (enginesWithoutFileAudio.contains(engine)) return true;
     @Nullable Long until = engineLowLatencyCooldownUntilMs.get(engine);
     if (until == null) return false;
     if (nowMs < until) return true;
@@ -588,19 +584,11 @@ public class FailoverTextToSpeech {
         });
   }
 
-  /**
-   * How long speech plays the usual way after the audio mode changes, such as when a call starts or
-   * ends. Engines can delay the first speech after the mode changes.
-   */
-  private static final long AUDIO_MODE_SETTLE_MS = 10_000;
-
   /** The audio mode last seen. */
   private volatile int lastAudioMode;
   private volatile boolean audioModeListenerRegistered;
   private @Nullable Object audioModeChangedListener;
 
-  /** When the audio mode was last seen to change, or 0 if it hasn't changed. */
-  private volatile long audioModeChangedAt;
   private @Nullable SpeechOutput lastLoggedSpeechOutput;
 
   private record SpeechOutput(
@@ -651,7 +639,6 @@ public class FailoverTextToSpeech {
             turnOffLowLatencyAudio();
           } else if (!wasOn && lowLatencyAudio) {
             // Turned on again: engines that failed it before get another chance.
-            enginesWithoutFileAudio.clear();
             engineLowLatencyCooldownUntilMs.clear();
             engineLowLatencyStrikes.clear();
           }
@@ -2777,7 +2764,8 @@ public class FailoverTextToSpeech {
     } catch (RuntimeException ignored) {
     }
     String reason = pcm ? "pcm" : LowLatencyAudio.isMicrophoneInUse() ? "recording"
-        : inCall() ? "call" : "engine_or_pcm_unavailable";
+        : isLowLatencyOffForCurrentEngine() ? "engine_cooldown"
+        : "engine_or_pcm_unavailable";
     SpeechOutput output = new SpeechOutput(stream, level, requested, applied, pcm, reason,
         equalizerGains != null, compressorSettings != null);
     if (output.equals(lastLoggedSpeechOutput)) return;
@@ -2793,13 +2781,7 @@ public class FailoverTextToSpeech {
       return;
     }
     try {
-      AudioManager.OnModeChangedListener listener =
-          mode -> {
-            if (mode != lastAudioMode) {
-              lastAudioMode = mode;
-              audioModeChangedAt = SystemClock.uptimeMillis();
-            }
-          };
+      AudioManager.OnModeChangedListener listener = mode -> lastAudioMode = mode;
       audioManager.addOnModeChangedListener(Runnable::run, listener);
       audioModeChangedListener = listener;
       audioModeListenerRegistered = true;
@@ -2838,32 +2820,6 @@ public class FailoverTextToSpeech {
     return mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION;
   }
 
-  /**
-   * Notes the time if the audio mode changed since it was last seen. A change that happened while
-   * Meridian wasn't looking counts from now.
-   */
-  private void checkAudioMode() {
-    int mode = getCachedAudioMode();
-    if (mode != lastAudioMode) {
-      boolean callEnded =
-          (lastAudioMode == AudioManager.MODE_IN_CALL
-                  || lastAudioMode == AudioManager.MODE_IN_COMMUNICATION)
-              && mode == AudioManager.MODE_NORMAL;
-      lastAudioMode = mode;
-      if (callEnded && android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) {
-        LowLatencyAudio.remakeTracks();
-      }
-      audioModeChangedAt = SystemClock.uptimeMillis();
-    }
-  }
-
-  /** Whether the audio mode changed less than {@link #AUDIO_MODE_SETTLE_MS} ago. */
-  private boolean audioModeSettling() {
-    checkAudioMode();
-    long changedAt = audioModeChangedAt;
-    return changedAt != 0 && SystemClock.uptimeMillis() - changedAt < AUDIO_MODE_SETTLE_MS;
-  }
-
   /** The player for speech, or null if speech should play the usual way. */
   private @Nullable LowLatencyAudio lowLatencyPlayer() {
     return lowLatencyPlayer(false, getSpeechAudioStream(context));
@@ -2872,8 +2828,6 @@ public class FailoverTextToSpeech {
   private @Nullable LowLatencyAudio lowLatencyPlayer(boolean amplify, int stream) {
     if ((!lowLatencyAudio && !(amplify && speechAmplificationAllowed))
         || LowLatencyAudio.isMicrophoneInUse()
-        || inCall()
-        || (audioModeSettling() && !amplify && !LowLatencyAudio.isAvoidingEarpiece())
         || android.os.Build.VERSION.SDK_INT
             < (amplify ? android.os.Build.VERSION_CODES.O : android.os.Build.VERSION_CODES.R)
         || isEngineLowLatencyBlocked(ttsEngine, SystemClock.uptimeMillis())) {
@@ -3292,7 +3246,6 @@ public class FailoverTextToSpeech {
     }
   }
 
-  /** Temporarily cools down low-latency playback for the current engine, disabling permanently after repeated strikes. */
   void stopUsingLowLatencyAudio(String reason) {
     stopUsingLowLatencyAudioAt(ttsEngine, reason, SystemClock.uptimeMillis());
   }
@@ -3300,28 +3253,18 @@ public class FailoverTextToSpeech {
   void stopUsingLowLatencyAudioAt(@Nullable String engine, String reason, long nowMs) {
     lowLatencyOffReason = reason;
     if (engine != null) {
-      int strikes = engineLowLatencyStrikes.merge(engine, 1, Integer::sum);
-      if (strikes >= MAX_LOW_LATENCY_STRIKES) {
-        engineLowLatencyCooldownUntilMs.remove(engine);
-        enginesWithoutFileAudio.add(engine);
-        LogUtils.e(
-            TAG,
-            "Low-latency playback off permanently for %s after %d strikes: %s",
-            engine,
-            strikes,
-            reason);
-      } else {
-        long cooldownMs = computeLowLatencyCooldownMs(strikes);
-        engineLowLatencyCooldownUntilMs.put(engine, nowMs + cooldownMs);
-        LogUtils.w(
-            TAG,
-            "Low-latency playback paused for %s for %d ms (strike %d/%d): %s",
-            engine,
-            cooldownMs,
-            strikes,
-            MAX_LOW_LATENCY_STRIKES,
-            reason);
-      }
+      int step =
+          engineLowLatencyStrikes.merge(
+              engine, 1, (old, delta) -> Math.min(old + delta, MAX_COOLDOWN_STEP));
+      long cooldownMs = computeLowLatencyCooldownMs(step);
+      engineLowLatencyCooldownUntilMs.put(engine, nowMs + cooldownMs);
+      LogUtils.w(
+          TAG,
+          "Low-latency playback paused for %s for %d ms (step %d): %s",
+          engine,
+          cooldownMs,
+          step,
+          reason);
     } else {
       LogUtils.e(TAG, "Low-latency playback off: %s", reason);
     }
