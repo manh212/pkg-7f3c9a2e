@@ -18,7 +18,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 object CommunityVoiceClient {
-  const val MIN_DESCRIPTION_LENGTH = 50
+  const val MIN_DESCRIPTION_LENGTH = 10
   const val MAX_DESCRIPTION_LENGTH = 500
   const val GENDER_MALE = "male"
   const val GENDER_FEMALE = "female"

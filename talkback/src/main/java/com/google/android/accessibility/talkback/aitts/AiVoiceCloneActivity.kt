@@ -875,6 +875,9 @@ class AiVoiceCloneActivity : Activity() {
       override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
       override fun afterTextChanged(s: Editable?) {
         val len = s?.toString()?.trim()?.length ?: 0
+        if (input.error != null && len >= CommunityVoiceClient.MIN_DESCRIPTION_LENGTH) {
+          input.error = null
+        }
         counterView.text = getString(
           R.string.ai_tts_community_description_counter,
           len,
@@ -936,6 +939,7 @@ class AiVoiceCloneActivity : Activity() {
         input.requestFocus()
         return@setOnClickListener
       }
+      input.error = null
       errorView.text = ""
       dialog.dismiss()
       message(getString(R.string.ai_tts_community_uploading, entry.label))

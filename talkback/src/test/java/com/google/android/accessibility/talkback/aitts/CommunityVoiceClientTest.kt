@@ -35,9 +35,9 @@ class CommunityVoiceClientTest {
   @Test
   fun validateDescriptionRejectsTooShortAndTooLong() {
     assertThrowsIo { CommunityVoiceClient.validateDescription("Quá ngắn") }
-    assertThrowsIo { CommunityVoiceClient.validateDescription("   " + "a".repeat(49) + "   ") }
+    assertThrowsIo { CommunityVoiceClient.validateDescription("   " + "a".repeat(9) + "   ") }
     assertThrowsIo { CommunityVoiceClient.validateDescription("a".repeat(501)) }
-    val valid = "a".repeat(50)
+    val valid = "a".repeat(10)
     assertEquals(valid, CommunityVoiceClient.validateDescription("  $valid  "))
   }
 
