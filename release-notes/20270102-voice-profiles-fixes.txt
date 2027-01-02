@@ -1,0 +1,5 @@
+Sửa lỗi tốc độ và cao độ giọng nói chưa cập nhật ngay khi chuyển đổi hồ sơ giọng nói.
+Sửa lỗi thông báo, cuộc gọi và hẹn giờ bỏ qua chất lượng giọng AI, kênh âm thanh và mức âm lượng khuếch đại trên 100% của hồ sơ giọng nói.
+Làm mới ngay bộ đệm giọng AI khi đổi chất lượng giọng trên hồ sơ đang dùng.
+Sửa lỗi sót hồ sơ đồng hồ bấm giờ khi sao lưu và dọn sạch khóa chất lượng AI khi xóa hồ sơ giọng nói.
+Cải thiện đồng bộ lựa chọn và độ ổn định hộp thoại tải giọng trong màn hình chi tiết hồ sơ giọng nói.

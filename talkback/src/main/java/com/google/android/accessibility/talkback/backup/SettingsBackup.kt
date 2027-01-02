@@ -1749,6 +1749,7 @@ object SettingsBackup {
           key == "pref_notification_voice_profile" ||
           key == "pref_call_voice_profile" ||
           key == "pref_timer_voice_profile" ||
+          key == "pref_stopwatch_voice_profile" ||
           key == "pref_countdown_alarm_voice_profile"
       BackupItem.SPEECH_DICTIONARY -> key == "pref_speech_dictionary"
       BackupItem.KEYBOARD_SHORTCUTS ->

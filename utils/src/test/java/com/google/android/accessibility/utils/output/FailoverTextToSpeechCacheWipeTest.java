@@ -356,6 +356,18 @@ public class FailoverTextToSpeechCacheWipeTest {
   }
 
   @Test
+  public void changedAiQualityOnActiveProfileDropsPreparedSpeech() {
+    String id = createActiveProfile(InternalAiTts.ENGINE_ID);
+    InternalAiTts.setProfileQuality(prefs, id, InternalAiTts.QUALITY_LOW);
+    engineWithCache();
+    readVoiceProfile();
+    long wipes = wipeCount();
+    InternalAiTts.setProfileQuality(prefs, id, InternalAiTts.QUALITY_HIGH);
+    readVoiceProfile();
+    assertEquals(wipes + 1, wipeCount());
+  }
+
+  @Test
   public void lowLatencyCooldownEscalatesAndRecoversUntilMaxStrikes() {
     assertEquals(30_000L, FailoverTextToSpeech.computeLowLatencyCooldownMs(1));
     assertEquals(60_000L, FailoverTextToSpeech.computeLowLatencyCooldownMs(2));

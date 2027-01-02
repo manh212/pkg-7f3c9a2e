@@ -2027,12 +2027,19 @@ public class FailoverTextToSpeech {
   private void readVoiceProfile(SharedPreferences prefs) {
     VoiceProfile previous = VoiceProfiles.active();
     VoiceProfile profile = VoiceProfiles.readActive(prefs);
-    boolean changed = profile == null ? previous != null : previous == null
-        || !profile.id().equals(previous.id()) || !profile.sameVoiceAs(previous);
+    boolean qualityChanged = profile != null && previous != null
+        && profile.id().equals(previous.id())
+        && profile.aiQuality() != previous.aiQuality();
+    boolean changed = (profile == null ? previous != null : previous == null
+        || !profile.id().equals(previous.id()) || !profile.sameVoiceAs(previous))
+        || qualityChanged;
     if (changed) InternalAiTts.clearReaderCache();
     VoiceProfiles.setActive(profile);
     if (changed && InternalAiTts.isAiEngine(profile == null ? getTargetEngine() : profile.engine())) {
       InternalAiTts.ensureTtsModelDownloading(context);
+    }
+    if (qualityChanged && navigationPcmCache != null) {
+      navigationPcmCache.invalidate();
     }
     if (profile == null ? previous == null : profile.sameVoiceAs(previous)) {
       return;
