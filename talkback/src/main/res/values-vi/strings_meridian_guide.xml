@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="meridian_guide_title">Hướng dẫn sử dụng Meridian</string>
+  <string name="meridian_guide_search_hint">Tìm chủ đề hoặc tính năng</string>
+  <string name="meridian_guide_clear_search">Xóa tìm kiếm</string>
+  <string name="meridian_guide_search_results_count">Tìm thấy %1$d bài hướng dẫn</string>
+  <string name="meridian_guide_search_empty">Không tìm thấy bài phù hợp</string>
+  <string name="meridian_guide_search_item">%1$s (%2$s)</string>
+  <string name="meridian_guide_topic_item">%1$s (%2$d bài)</string>
+  <string name="meridian_guide_article_item">%1$d. %2$s</string>
+  <string name="meridian_guide_back">Quay lại</string>
+  <string name="meridian_guide_prev_article">Bài trước</string>
+  <string name="meridian_guide_next_article">Bài tiếp theo</string>
+</resources>

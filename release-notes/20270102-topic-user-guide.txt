@@ -1,0 +1,2 @@
+Thay thế màn hình hướng dẫn 15 chặng cũ bằng bộ Hướng dẫn sử dụng Meridian mới gồm 11 chủ đề lớn và 68 bài nhỏ dành cho người dùng cuối.
+Khi mở Hướng dẫn, ứng dụng hiển thị thẳng danh sách 11 chủ đề kèm ô tìm kiếm tiếng Việt không dấu, hỗ trợ đọc từng bài rõ ràng với trình đọc màn hình, chuyển bài trước hoặc bài tiếp theo và trả lại đúng vị trí tiêu điểm khi quay lại.

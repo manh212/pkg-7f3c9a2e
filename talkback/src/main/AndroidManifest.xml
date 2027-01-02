@@ -870,7 +870,7 @@
         <activity
             android:name="com.google.android.accessibility.talkback.tutorial.MeridianTutorialActivity"
             android:exported="false"
-            android:label="@string/mtut_map_title"
+            android:label="@string/meridian_guide_title"
             android:theme="@style/NotificationListTheme" />
 
         <!-- Granular editing: the focused text split into pieces to edit one at a time. -->
