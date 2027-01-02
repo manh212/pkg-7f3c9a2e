@@ -39,6 +39,7 @@ public final class MenuGestureActions {
       new Entry(R.id.language_menu, R.string.menu_gesture_language_menu, "language_menu", R.string.shortcut_value_show_language_options),
       new Entry(R.id.voice_profile_menu, R.string.menu_gesture_voice_profile_menu, "voice_profile_menu", R.string.shortcut_value_voice_profiles),
       new Entry(R.id.screen_search, R.string.menu_gesture_screen_search, "screen_search", R.string.shortcut_value_screen_search),
+      new Entry(R.id.command_search, R.string.command_search_title, "command_search", R.string.shortcut_value_command_search),
       new Entry(R.id.enable_dimming, R.string.menu_gesture_enable_dimming, "enable_dimming", R.string.shortcut_value_show_hide_screen),
       new Entry(R.id.disable_dimming, R.string.menu_gesture_disable_dimming, "disable_dimming", R.string.shortcut_value_show_hide_screen),
       new Entry(R.id.voice_commands, R.string.assistant_start_offline, "voice_commands", R.string.shortcut_value_voice_commands),
