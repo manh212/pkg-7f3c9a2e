@@ -5,6 +5,7 @@ import android.app.AlertDialog
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
+import com.google.android.accessibility.talkback.notifications.NotificationReader
 import java.util.Locale
 import java.util.concurrent.Executors
 
@@ -83,20 +84,20 @@ object OnDemandAssetPrompt {
         main.post {
           if (activity.isFinishing || activity.isDestroyed) return@post
           if (result.isSuccess) onReady.run()
-          else Toast.makeText(activity, "Không thể khôi phục dữ liệu $featureTitle.", Toast.LENGTH_LONG).show()
+          else showToast(activity, "Không thể khôi phục dữ liệu $featureTitle.", Toast.LENGTH_LONG)
         }
       }
       return
     }
     if (!DeviceLicenseManager.allowsPlugin(app, feature, null)) {
-      Toast.makeText(
+      showToast(
         activity,
         "Tài khoản chưa kích hoạt hoặc đã hết hạn bản quyền để tải $featureTitle.",
         Toast.LENGTH_LONG,
-      ).show()
+      )
       return
     }
-    Toast.makeText(activity, "Đang tải $featureTitle...", Toast.LENGTH_SHORT).show()
+    showToast(activity, "Đang tải $featureTitle...", Toast.LENGTH_SHORT)
     worker.execute {
       val err = try {
         ServerAssetVault.downloadToVault(app, category, fileName, feature)
@@ -109,7 +110,7 @@ object OnDemandAssetPrompt {
         if (err == null) {
           onReady.run()
         } else {
-          Toast.makeText(activity, err, Toast.LENGTH_LONG).show()
+          showToast(activity, err, Toast.LENGTH_LONG)
         }
       }
     }
@@ -153,17 +154,17 @@ object OnDemandAssetPrompt {
         main.post {
           if (activity.isFinishing || activity.isDestroyed) return@post
           if (result.isSuccess) onReady.run()
-          else Toast.makeText(activity, "Không thể khôi phục dữ liệu $featureTitle.", Toast.LENGTH_LONG).show()
+          else showToast(activity, "Không thể khôi phục dữ liệu $featureTitle.", Toast.LENGTH_LONG)
         }
       }
       return
     }
     if (!DeviceLicenseManager.allowsPlugin(app, feature, null)) {
-      Toast.makeText(
+      showToast(
         activity,
         "Tài khoản chưa kích hoạt hoặc đã hết hạn bản quyền để tải $featureTitle.",
         Toast.LENGTH_LONG,
-      ).show()
+      )
       return
     }
 
@@ -176,7 +177,7 @@ object OnDemandAssetPrompt {
       )
       .setNegativeButton("Để sau", null)
       .setPositiveButton("Tải xuống") { _, _ ->
-        Toast.makeText(activity, "Đang tải dữ liệu $featureTitle...", Toast.LENGTH_SHORT).show()
+        showToast(activity, "Đang tải dữ liệu $featureTitle...", Toast.LENGTH_SHORT)
         worker.execute {
           val err = try {
             ServerAssetVault.downloadToVault(app, category, fileName, feature)
@@ -187,10 +188,10 @@ object OnDemandAssetPrompt {
           main.post {
             if (activity.isFinishing || activity.isDestroyed) return@post
             if (err == null) {
-              Toast.makeText(activity, "Đã tải xong dữ liệu $featureTitle.", Toast.LENGTH_SHORT).show()
+              showToast(activity, "Đã tải xong dữ liệu $featureTitle.", Toast.LENGTH_SHORT)
               onReady.run()
             } else {
-              Toast.makeText(activity, err, Toast.LENGTH_LONG).show()
+              showToast(activity, err, Toast.LENGTH_LONG)
             }
           }
         }
@@ -219,6 +220,11 @@ object OnDemandAssetPrompt {
   fun approxAiTtsSizeMb(quality: Int): Double = when (quality) {
     2 -> 220.0
     else -> 85.0
+  }
+
+  private fun showToast(activity: Activity, message: String, duration: Int) {
+    NotificationReader.announceOwnToast(activity, message)
+    Toast.makeText(activity, message, duration).show()
   }
 
   private fun formatMb(mb: Double): String =

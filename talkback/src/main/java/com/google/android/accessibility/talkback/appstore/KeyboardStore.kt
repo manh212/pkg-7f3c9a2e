@@ -7,6 +7,7 @@ import android.widget.Toast
 import androidx.annotation.WorkerThread
 import androidx.lifecycle.MutableLiveData
 import com.google.android.accessibility.talkback.R
+import com.google.android.accessibility.talkback.notifications.NotificationReader
 import java.io.IOException
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -413,16 +414,15 @@ internal object KeyboardStore {
       )
     if (success) refresh(context)
     if (!success) {
-      Toast.makeText(context, R.string.keyboard_store_failed, Toast.LENGTH_LONG).show()
+      val message = context.getString(R.string.keyboard_store_failed)
+      NotificationReader.announceOwnToast(context, message)
+      Toast.makeText(context, message, Toast.LENGTH_LONG).show()
     } else if (!displayName.isNullOrEmpty()) {
       val msgRes =
         if (removed) R.string.keyboard_store_done_removed else R.string.keyboard_store_done_installed
-      Toast.makeText(
-          context,
-          context.getString(msgRes, displayName),
-          Toast.LENGTH_SHORT,
-        )
-        .show()
+      val message = context.getString(msgRes, displayName)
+      NotificationReader.announceOwnToast(context, message)
+      Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
     }
   }
 }

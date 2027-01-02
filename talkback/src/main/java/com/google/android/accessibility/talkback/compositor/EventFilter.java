@@ -539,6 +539,14 @@ public class EventFilter {
         LogUtils.d(TAG, "Do not announce the toast: Voice recognition is active.");
         return;
       }
+      if ((notification == null) && (Role.getSourceRole(event) == Role.ROLE_TOAST)) {
+        CharSequence toastText =
+            AccessibilityEventFeedbackUtils.getEventContentDescriptionOrEventAggregateText(
+                event, globalVariables.getUserPreferredLocale());
+        if (NotificationReader.handleToast(event, toastText, touching, dnd)) {
+          return;
+        }
+      }
     } else if (eventType == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED
         || eventType == AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED
         || eventType == AccessibilityEvent.TYPE_VIEW_TEXT_TRAVERSED_AT_MOVEMENT_GRANULARITY) {

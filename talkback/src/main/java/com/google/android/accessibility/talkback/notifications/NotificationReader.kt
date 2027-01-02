@@ -39,6 +39,7 @@ import android.util.LruCache
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import androidx.annotation.MainThread
+import androidx.annotation.VisibleForTesting
 import androidx.core.content.ContextCompat
 import com.google.android.accessibility.talkback.Feedback
 import com.google.android.accessibility.talkback.Pipeline
@@ -106,6 +107,8 @@ object NotificationReader {
   /** How long a notification's accessibility event is remembered, and how many. */
   private const val EVENT_MEMORY_MS = 10_000L
   private const val MAX_RECENT_EVENTS = 50
+  private const val TOAST_DEDUPE_MS = 3_500L
+  private const val MAX_RECENT_TOASTS = 50
   /** How long after a touch ends the notifications that arrived during it are read. */
   private const val AFTER_TOUCH_MS = 500L
   /**
@@ -368,6 +371,7 @@ object NotificationReader {
     feedback = null
     stopSpeech = null
     stopSpeechItem = null
+    recentToasts.clear()
     context = null
   }
 
@@ -458,6 +462,176 @@ object NotificationReader {
     }
     noteEvent(packageName, notification)
     return handle(packageName, event, notification, touching, dnd)
+  }
+
+  private val recentToasts = ArrayDeque<Pair<String, Long>>()
+
+  private fun toastKey(packageName: String, text: String): String = "$packageName\u0000$text"
+
+  private fun pruneRecentToasts(nowMs: Long) {
+    while (recentToasts.isNotEmpty() && nowMs - recentToasts.first().second >= TOAST_DEDUPE_MS) {
+      recentToasts.removeFirst()
+    }
+  }
+
+  @VisibleForTesting
+  internal fun isDuplicateToast(packageName: String, text: String, nowMs: Long): Boolean =
+    synchronized(recentToasts) {
+      pruneRecentToasts(nowMs)
+      val key = toastKey(packageName, text)
+      recentToasts.any { it.first == key }
+    }
+
+  @VisibleForTesting
+  internal fun recordRecentToast(packageName: String, text: String, nowMs: Long) {
+    synchronized(recentToasts) {
+      pruneRecentToasts(nowMs)
+      while (recentToasts.size >= MAX_RECENT_TOASTS) {
+        recentToasts.removeFirst()
+      }
+      recentToasts.addLast(toastKey(packageName, text) to nowMs)
+    }
+  }
+
+  @VisibleForTesting
+  internal fun clearRecentToasts() {
+    synchronized(recentToasts) {
+      recentToasts.clear()
+    }
+  }
+
+  @JvmStatic
+  fun announceOwnToast(context: Context, text: CharSequence): Boolean {
+    val cleanText = text.toString().trim()
+    if (cleanText.isEmpty()) return false
+    if (Looper.myLooper() != Looper.getMainLooper()) {
+      if (!TalkBackService.isServiceActive() || this.context == null || feedback == null) {
+        return false
+      }
+      val app = context.applicationContext
+      handler.post { announceOwnToast(app, cleanText) }
+      return true
+    }
+    val appContext = this.context ?: return false
+    if (!TalkBackService.isServiceActive() || feedback == null) return false
+    val pkg = context.packageName
+    val nowWall = System.currentTimeMillis()
+    recordRecentToast(pkg, cleanText, SystemClock.uptimeMillis())
+    val settings = settings(appContext)
+    val info =
+      NotificationInfo(
+        packageName = pkg,
+        appName = appName(appContext, pkg),
+        text = cleanText,
+        postedAtMillis = nowWall,
+      )
+    val decision = Decision(Outcome.READ, cleanText)
+    if (settings.history) {
+      NotificationHistory.add(
+        NotificationHistory.Entry(info, nowWall, Outcome.WAITING, cleanText, emptyList())
+      )
+    }
+    val readout =
+      Readout(info, decision, cleanText, settings, recorded = settings.history, automatic = false)
+    speak(readout)
+    return true
+  }
+
+  @JvmStatic
+  @MainThread
+  fun handleToast(
+    event: AccessibilityEvent,
+    text: CharSequence,
+    touching: Boolean,
+    dnd: Boolean,
+  ): Boolean {
+    val appContext = this.context ?: return false
+    val stateReader = this.stateReader ?: return false
+    if (!TalkBackService.isServiceActive() || feedback == null) return false
+    val cleanText = text.toString().trim()
+    if (cleanText.isEmpty()) return true
+    val packageName = event.packageName?.toString().orEmpty()
+    val nowUptime = SystemClock.uptimeMillis()
+    if (isDuplicateToast(packageName, cleanText, nowUptime)) return true
+    if (packageName == appContext.packageName) {
+      announceOwnToast(appContext, cleanText)
+      return true
+    }
+    recordRecentToast(packageName, cleanText, nowUptime)
+    val nowWall = System.currentTimeMillis()
+    val settings = settings(appContext)
+    val info =
+      NotificationInfo(
+        packageName = packageName,
+        appName = appName(appContext, packageName),
+        text = cleanText,
+        postedAtMillis = nowWall,
+      )
+    if (!settings.enabled) {
+      if (settings.history) {
+        NotificationHistory.add(
+          NotificationHistory.Entry(info, nowWall, Outcome.SPEECH_OFF, cleanText, emptyList())
+        )
+      }
+      return true
+    }
+    val touchBehavior = settings.touch
+    if (touching && touchBehavior == TouchBehavior.SKIP) {
+      if (settings.history) {
+        NotificationHistory.add(
+          NotificationHistory.Entry(info, nowWall, Outcome.TOUCHING, cleanText, emptyList())
+        )
+      }
+      return true
+    }
+    if (dnd && settings.dnd == DndMode.NONE) {
+      if (settings.history) {
+        NotificationHistory.add(
+          NotificationHistory.Entry(info, nowWall, Outcome.DO_NOT_DISTURB, cleanText, emptyList())
+        )
+      }
+      return true
+    }
+    val time = DateTimeUtils.formatTime(appContext, nowWall)
+    val decision = decider.decide(info, settings, stateReader.read(settings), nowWall, "", time)
+    var spokenText: CharSequence = decision.text
+    if (decision.read) {
+      Scripts.rewriteSpeech(
+          AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED, event, null, spokenText)
+        ?.let { spokenText = it }
+    }
+    if (settings.history) {
+      val outcome =
+        when {
+          !decision.read -> decision.outcome
+          spokenText.isBlank() -> Outcome.EMPTY
+          else -> Outcome.WAITING
+        }
+      NotificationHistory.add(
+        NotificationHistory.Entry(info, nowWall, outcome, spokenText.toString(), decision.rules)
+      )
+    }
+    if (!decision.read || spokenText.isBlank()) return true
+    if (!decision.priority && FullScreenMonitor.shouldDeferRegularNotifications(appContext)) {
+      return true
+    }
+    val hold = touching && touchBehavior == TouchBehavior.AFTER_TOUCH
+    val readout = Readout(info, decision, spokenText, settings, recorded = settings.history)
+    val next = { if (hold) holdForTouch(readout) else schedule(readout) }
+    val translated = {
+      if (decision.private) {
+        readout.translationChecked = true
+        next()
+      } else {
+        translate(appContext, readout, next)
+      }
+    }
+    if (settings.detectLanguage && !decision.private) {
+      detectLanguage(appContext, readout) { translated() }
+    } else {
+      translated()
+    }
+    return true
   }
 
   @JvmStatic

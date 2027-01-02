@@ -116,7 +116,7 @@ public class WindowEventInterpreter implements WindowsDelegate, DisplayStateChan
   // Delay between repeated event-interpretation events. 300ms delay is enough to prevent
   // transitional split-screen announcement on android-Q + pixel-2.
   // TODO: Add minimum-delay-time only for split-screen on older android.
-  private static final int DELAY_INCREMENT_MS = 10;
+  private static final int DELAY_INCREMENT_MS = 16;
 
   /** When the current delayed interpretation started waiting. */
   private long delayStartUptimeMs;
@@ -320,6 +320,7 @@ public class WindowEventInterpreter implements WindowsDelegate, DisplayStateChan
   // window's app. A window keeps its id until it closes, and no other window gets it. A root that
   // couldn't be fetched isn't kept.
   private final SparseArray<CharSequence> rootPackageNames = new SparseArray<>();
+  private final SparseArray<Boolean> readyRootByWindowId = new SparseArray<>();
   private final boolean isSplitScreenModeAvailable;
   private final HashMap<Integer, Window> windowIdToData = new HashMap<>();
   // Caches the window roles from last window transition for comparison.
@@ -395,6 +396,7 @@ public class WindowEventInterpreter implements WindowsDelegate, DisplayStateChan
   public void onSuspendInfrastructure() {
     displayMonitor.removeDisplayStateChangedListener(this);
     rootPackageNames.clear();
+    readyRootByWindowId.clear();
   }
 
   private void clearScreenState() {
@@ -481,6 +483,12 @@ public class WindowEventInterpreter implements WindowsDelegate, DisplayStateChan
       cachedWindowsTime = now;
     }
     return cachedWindowsOnAllDisplays;
+  }
+
+  @Override
+  public @Nullable List<AccessibilityWindowInfo> getWindows(int displayId) {
+    SparseArray<List<AccessibilityWindowInfo>> all = windowsOnAllDisplays();
+    return all == null ? null : all.get(displayId);
   }
 
   public boolean isSplitScreenModeAvailable() {
@@ -646,6 +654,9 @@ public class WindowEventInterpreter implements WindowsDelegate, DisplayStateChan
     long delayMs = calculateDelayMs(interpretation);
     if (delayMs > 0 && allowEvent && LatencyExperiments.Feature.FAST_WINDOW_TRANSITIONS.enabled()) {
       AccessibilityWindowInfo readyWindow = findReadyApplicationWindow(interpretation);
+      if (readyWindow == null) {
+        readyWindow = findReadyOtherActiveWindow(interpretation);
+      }
       if (readyWindow != null) {
         interpretation.readyApplicationWindow = readyWindow;
         delayMs = 0;
@@ -875,6 +886,7 @@ public class WindowEventInterpreter implements WindowsDelegate, DisplayStateChan
       EventInterpretation interpretation) {
     WindowInterpretation application = interpretation.getWindowA();
     int windowId = application.getId();
+    boolean imeDismissed = interpretation.getInputMethod().getId() == WINDOW_ID_NONE;
     if (interpretation.getDisplayId() != Display.DEFAULT_DISPLAY
         || !interpretation.getMainWindowsChanged()
         || windowId == WINDOW_ID_NONE
@@ -883,8 +895,8 @@ public class WindowEventInterpreter implements WindowsDelegate, DisplayStateChan
         || interpretation.getWindowB().getId() != WINDOW_ID_NONE
         || interpretation.getOtherActiveWindow().idOrTitleChanged()
         || interpretation.getOtherActiveWindow().getId() != WINDOW_ID_NONE
-        || interpretation.getInputMethodChanged()
-        || interpretation.getShouldAnnounceInputMethodChange()
+        || (interpretation.getInputMethodChanged() && !imeDismissed)
+        || (interpretation.getShouldAnnounceInputMethodChange() && !imeDismissed)
         || interpretation.getPicInPicChanged()
         || interpretation.getAnnouncement() != null
         || interpretation.isInterpretFirstTimeWhenWakeUp()
@@ -898,14 +910,35 @@ public class WindowEventInterpreter implements WindowsDelegate, DisplayStateChan
       return null;
     }
     interpretation.confirmedApplicationId = windowId;
-    AccessibilityNodeInfo root = AccessibilityWindowInfoUtils.getRoot(window);
-    if (root == null) {
+    return hasVisiblePopulatedRoot(window) ? window : null;
+  }
+
+  private @Nullable AccessibilityWindowInfo findReadyOtherActiveWindow(
+      EventInterpretation interpretation) {
+    WindowInterpretation other = interpretation.getOtherActiveWindow();
+    int otherId = other.getId();
+    if (interpretation.getDisplayId() != Display.DEFAULT_DISPLAY
+        || !other.idOrTitleChanged()
+        || otherId == WINDOW_ID_NONE
+        || interpretation.getPicInPicChanged()
+        || interpretation.getAnnouncement() != null
+        || interpretation.isInterpretFirstTimeWhenWakeUp()) {
       return null;
     }
+    AccessibilityWindowInfo window = findWindow(otherId);
+    if (window == null || !window.isActive() || !window.isFocused()) {
+      return null;
+    }
+    return hasVisiblePopulatedRoot(window) ? window : null;
+  }
+
+  private static boolean hasVisiblePopulatedRoot(AccessibilityWindowInfo window) {
+    AccessibilityNodeInfo root = AccessibilityWindowInfoUtils.getRoot(window);
+    if (root == null) {
+      return false;
+    }
     try {
-      return root.isVisibleToUser() && (root.getChildCount() > 0 || root.isFocusable())
-          ? window
-          : null;
+      return root.isVisibleToUser() && (root.getChildCount() > 0 || root.isFocusable());
     } finally {
       root.recycle();
     }
@@ -1191,11 +1224,33 @@ public class WindowEventInterpreter implements WindowsDelegate, DisplayStateChan
     if (previous == null || !sameWindowPicture(previous, newWindowRoles)) {
       return false;
     }
-    return windowHasWindowTitle(interpretation.getWindowA())
+    if (windowHasWindowTitle(interpretation.getWindowA())
         && windowHasWindowTitle(interpretation.getWindowB())
         && windowHasWindowTitle(interpretation.getOtherActiveWindow())
         && windowHasWindowTitle(interpretation.getPicInPic())
-        && windowHasWindowTitle(interpretation.getInputMethod());
+        && windowHasWindowTitle(interpretation.getInputMethod())) {
+      return true;
+    }
+    return hasReadyActiveWindow(interpretation);
+  }
+
+  private boolean hasReadyActiveWindow(EventInterpretation interpretation) {
+    int activeId = interpretation.getOtherActiveWindow().getId();
+    if (activeId == WINDOW_ID_NONE) {
+      activeId = interpretation.getWindowA().getId();
+    }
+    if (activeId == WINDOW_ID_NONE) {
+      return false;
+    }
+    AccessibilityWindowInfo window = findWindow(activeId);
+    if (window == null || !window.isActive() || !window.isFocused()) {
+      return false;
+    }
+    Boolean cached = readyRootByWindowId.get(activeId);
+    if (cached != null) {
+      return cached;
+    }
+    return hasVisiblePopulatedRoot(window);
   }
 
   /** Whether two checks saw the same windows in the same roles, with the same titles. */
@@ -1788,6 +1843,11 @@ public class WindowEventInterpreter implements WindowsDelegate, DisplayStateChan
     if (packageName == null) {
       AccessibilityNodeInfo rootNode = AccessibilityWindowInfoUtils.getRoot(window);
       packageName = (rootNode == null) ? null : rootNode.getPackageName();
+      if (rootNode != null) {
+        readyRootByWindowId.put(
+            windowId,
+            rootNode.isVisibleToUser() && (rootNode.getChildCount() > 0 || rootNode.isFocusable()));
+      }
       if (packageName != null) {
         rootPackageNames.put(windowId, packageName);
       }
@@ -1798,8 +1858,15 @@ public class WindowEventInterpreter implements WindowsDelegate, DisplayStateChan
   private void forgetRootPackagesOfClosedWindows() {
     SparseArray<List<AccessibilityWindowInfo>> windows = windowsOnAllDisplays();
     for (int i = rootPackageNames.size() - 1; i >= 0; i--) {
-      if (findWindow(windows, rootPackageNames.keyAt(i)) == null) {
+      int windowId = rootPackageNames.keyAt(i);
+      if (findWindow(windows, windowId) == null) {
         rootPackageNames.removeAt(i);
+        readyRootByWindowId.remove(windowId);
+      }
+    }
+    for (int i = readyRootByWindowId.size() - 1; i >= 0; i--) {
+      if (findWindow(windows, readyRootByWindowId.keyAt(i)) == null) {
+        readyRootByWindowId.removeAt(i);
       }
     }
   }

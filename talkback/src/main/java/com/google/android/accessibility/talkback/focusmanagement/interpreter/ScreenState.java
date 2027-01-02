@@ -22,6 +22,7 @@ import androidx.annotation.Nullable;
 import com.google.android.accessibility.utils.AccessibilityWindowInfoUtils;
 import com.google.android.accessibility.utils.StringBuilderUtils;
 import com.google.android.accessibility.utils.input.WindowsDelegate;
+import java.util.List;
 import java.util.Objects;
 
 /** A helper class to get the active window and window titles on the current screen. */
@@ -68,6 +69,11 @@ public final class ScreenState implements WindowsDelegate {
   @Override
   public boolean hasAccessibilityPane(int windowId) {
     return windowsDelegate.hasAccessibilityPane(windowId);
+  }
+
+  @Override
+  public @Nullable List<AccessibilityWindowInfo> getWindows(int displayId) {
+    return windowsDelegate == null ? null : windowsDelegate.getWindows(displayId);
   }
 
   /** Returns the current active window. */

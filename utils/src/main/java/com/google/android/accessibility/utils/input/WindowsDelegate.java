@@ -16,6 +16,10 @@
 
 package com.google.android.accessibility.utils.input;
 
+import android.view.accessibility.AccessibilityWindowInfo;
+import androidx.annotation.Nullable;
+import java.util.List;
+
 /** Gets information about the window on the screen. */
 public interface WindowsDelegate {
 
@@ -37,4 +41,8 @@ public interface WindowsDelegate {
    * @param windowId the ID of the window info
    */
   boolean hasAccessibilityPane(int windowId);
+
+  default @Nullable List<AccessibilityWindowInfo> getWindows(int displayId) {
+    return null;
+  }
 }
