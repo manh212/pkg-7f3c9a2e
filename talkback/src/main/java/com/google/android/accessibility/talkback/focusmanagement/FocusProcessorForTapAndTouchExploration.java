@@ -340,10 +340,10 @@ public class FocusProcessorForTapAndTouchExploration {
 
   /** Resets the cached information of the current touch interaction. */
   private void reset() {
+    postDelayHandler.cancelEarlyTouchEnd();
+    postDelayHandler.cancelLongPress();
+    postDelayHandler.cancelRefocusTimeout();
     if (typingMethod == SINGLE_TAP_TO_TYPE) {
-      postDelayHandler.cancelEarlyTouchEnd();
-      postDelayHandler.cancelLongPress();
-      postDelayHandler.cancelRefocusTimeout();
       directTouchStart = -1;
       directImeWindowId = -1;
       directKeyboardTarget = false;

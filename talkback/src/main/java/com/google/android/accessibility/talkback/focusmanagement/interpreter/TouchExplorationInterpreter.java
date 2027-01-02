@@ -253,6 +253,17 @@ public class TouchExplorationInterpreter implements AccessibilityEventListener {
     }
   }
 
+  public void shutdown() {
+    discardPendingHover();
+    postDelayHandler.removeCallbacksAndMessages(null);
+    mainHandler.removeCallbacksAndMessages(null);
+    setLastTouchedNode(null);
+    lastTouchedFocusableNode = null;
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      TouchInteractionMonitor.setTouchMoveListener(null);
+    }
+  }
+
   public void addTouchExplorationActionListener(TouchExplorationActionListener listener) {
     if (listener == null) {
       throw new IllegalArgumentException("Listener must not be null.");
@@ -576,15 +587,17 @@ public class TouchExplorationInterpreter implements AccessibilityEventListener {
           dispatchPendingActionImmediately && hasMessages(MSG_EMPTY_TOUCH_ACTION);
       removeMessages(MSG_EMPTY_TOUCH_ACTION);
       if (shouldDispatchEmptyTouchAction) {
-        LogUtils.v(
-            TAG,
-            "cancelPendingEmptyTouchAction: shouldDispatchEmptyTouchAction, HOVER_ENTER,"
-                + " touchedFocusableNode=null");
-        getParent()
-            .dispatchTouchExplorationAction(
-                new TouchExplorationAction(
-                    TouchExplorationAction.HOVER_ENTER, /* touchedFocusableNode= */ null),
-                /* eventId= */ null);
+        TouchExplorationInterpreter parent = getParent();
+        if (parent != null) {
+          LogUtils.v(
+              TAG,
+              "cancelPendingEmptyTouchAction: shouldDispatchEmptyTouchAction, HOVER_ENTER,"
+                  + " touchedFocusableNode=null");
+          parent.dispatchTouchExplorationAction(
+              new TouchExplorationAction(
+                  TouchExplorationAction.HOVER_ENTER, /* touchedFocusableNode= */ null),
+              /* eventId= */ null);
+        }
       }
     }
 

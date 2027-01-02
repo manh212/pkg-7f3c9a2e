@@ -1281,6 +1281,11 @@ public class TalkBackService extends AccessibilityServiceCompat
       audioDeviceRouter = null;
     }
 
+    if (touchExplorationInterpreter != null) {
+      touchExplorationInterpreter.shutdown();
+      touchExplorationInterpreter = null;
+    }
+
     if (passThroughModeActor != null) {
       passThroughModeActor.onDestroy();
     }
@@ -6063,7 +6068,9 @@ public class TalkBackService extends AccessibilityServiceCompat
         }
       }
     } else {
-      if (VERSION.SDK_INT >= Build.VERSION_CODES.R && getServiceInfo() != null) {
+      if (passThroughModeActor != null && FeatureSupport.supportPassthrough()) {
+        resetTouchExplorePassThrough();
+      } else if (VERSION.SDK_INT >= Build.VERSION_CODES.R && getServiceInfo() != null) {
         try {
           setTouchExplorationPassthroughRegion(Display.DEFAULT_DISPLAY, new Region());
           setGestureDetectionPassthroughRegion(Display.DEFAULT_DISPLAY, new Region());

@@ -1,0 +1,4 @@
+Khắc phục lỗi tràn chỉ số ngón tay có thể làm tắt đột ngột bộ điều khiển cảm ứng mở rộng.
+Hủy đầy đủ bộ đếm nhấn giữ và lấy lại tiêu điểm khi bắt đầu thao tác chạm mới ở mọi chế độ gõ.
+Khôi phục lại vùng chạm trực tiếp sau khi tắt điều khiển chạm từ xa.
+Tránh gửi trùng tọa độ di chuyển trên lớp phủ ảo, xóa tọa độ chạm cũ khi dừng và dọn sạch bộ lắng nghe khi tắt dịch vụ.

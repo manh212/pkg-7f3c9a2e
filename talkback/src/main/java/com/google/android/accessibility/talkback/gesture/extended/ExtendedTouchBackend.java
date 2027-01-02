@@ -228,6 +228,8 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
   private void resetTouchInteraction(boolean preserveEdgeTaps) {
     LatencyExperiments.resetTouchControllerContact();
     endVirtualOverlayExploration();
+    lastPointerX = Integer.MIN_VALUE;
+    lastPointerY = Integer.MIN_VALUE;
     firstPointerOnly = false;
     touchPointerCount = 0;
     singlePointerContact = false;
@@ -328,7 +330,9 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
         && (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE)) {
       lastPointerX = Math.round(event.getRawX());
       lastPointerY = Math.round(event.getRawY());
-      TouchInteractionMonitor.recordObservedMotionEvent(event);
+      if (!virtualOverlayExploration || action != MotionEvent.ACTION_MOVE) {
+        TouchInteractionMonitor.recordObservedMotionEvent(event);
+      }
     }
     if (virtualOverlayExploration) {
       if (action == MotionEvent.ACTION_MOVE && event.getPointerCount() == 1) {
@@ -429,8 +433,7 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
           detector.clear();
           gestureStarted = completedInteraction = false;
         }
-        downY[event.getPointerId(0)] = event.getY();
-        downX[event.getPointerId(0)] = event.getX();
+        recordPointerDown(event.getPointerId(0), event.getX(), event.getY());
         if (edgeInput != null && canDetectGesture()) {
           edgeInput.down(event);
         }
@@ -445,8 +448,7 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
         int index = event.getActionIndex();
         handler.removeCallbacks(explore);
         cancelStationaryTouchExploration();
-        downY[event.getPointerId(index)] = event.getY(index);
-        downX[event.getPointerId(index)] = event.getX(index);
+        recordPointerDown(event.getPointerId(index), event.getX(index), event.getY(index));
         if (state == TouchInteractionController.STATE_TOUCH_EXPLORING
             && !preserveExplorationGesture) detector.clear();
         if (event.getPointerCount() == 2) {
@@ -595,11 +597,25 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
     }
   }
 
+  private void recordPointerDown(int pointerId, float x, float y) {
+    if (isValidPointerId(pointerId)) {
+      downX[pointerId] = x;
+      downY[pointerId] = y;
+    }
+  }
+
+  private boolean isValidPointerId(int pointerId) {
+    return pointerId >= 0 && pointerId < downX.length;
+  }
+
   private boolean movedBeyondTouchSlop(MotionEvent event) {
     if (event.getPointerCount() != 1) {
       return true;
     }
     int pointerId = event.getPointerId(0);
+    if (!isValidPointerId(pointerId)) {
+      return true;
+    }
     float startX = downX[pointerId];
     float startY = downY[pointerId];
     for (int i = 0; i < event.getHistorySize(); i++) {
@@ -667,9 +683,8 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
             gestureStarted = false;
             completedInteraction = false;
             if (sequenceDown != null) {
-              int pointerId = sequenceDown.getPointerId(0);
-              downX[pointerId] = sequenceDown.getX();
-              downY[pointerId] = sequenceDown.getY();
+              recordPointerDown(
+                  sequenceDown.getPointerId(0), sequenceDown.getX(), sequenceDown.getY());
               detector.onMotionEvent(Performance.EVENT_ID_UNTRACKED, sequenceDown);
             }
             multiplePointers = true;
@@ -870,7 +885,8 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
     if (!active || transitionPending
         || controllerState() != TouchInteractionController.STATE_TOUCH_INTERACTING) return;
     handler.removeCallbacks(explore);
-    if (lastPointerX != Integer.MIN_VALUE
+    if (firstPointerOnly
+        && lastPointerX != Integer.MIN_VALUE
         && lastPointerY != Integer.MIN_VALUE
         && service.tryStartVirtualOverlayExploration(lastPointerX, lastPointerY)) {
       cancelStationaryTouchExploration();
@@ -970,6 +986,9 @@ final class ExtendedTouchBackend implements TouchInteractionController.Callback,
 
   private boolean distorted(MotionEvent event) {
     int a = event.getPointerId(0), b = event.getPointerId(1);
+    if (!isValidPointerId(a) || !isValidPointerId(b)) {
+      return false;
+    }
     float dx = downX[b] - downX[a], dy = downY[b] - downY[a];
     float currentX = event.getX(1) - event.getX(0), currentY = event.getY(1) - event.getY(0);
     float initial = (float) Math.hypot(dx, dy), current = (float) Math.hypot(currentX, currentY);

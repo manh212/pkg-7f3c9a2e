@@ -96,5 +96,8 @@ public class TouchInteractionMonitorTest {
 
     assertFalse(TouchInteractionMonitor.isTouchPassedToApp());
     assertNull(touch.callback);
+    org.junit.Assert.assertEquals(Integer.MIN_VALUE, TouchInteractionMonitor.getLastTouchX());
+    org.junit.Assert.assertEquals(Integer.MIN_VALUE, TouchInteractionMonitor.getLastTouchY());
+    org.junit.Assert.assertEquals(0L, TouchInteractionMonitor.getLastTouchUptimeMs());
   }
 }
