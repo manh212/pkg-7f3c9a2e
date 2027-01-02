@@ -1,38 +1,42 @@
 package com.google.android.accessibility.talkback.aitts
 
 import android.content.Context
-import androidx.test.core.app.ApplicationProvider
 import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class CommunityVoiceClientTest {
   private lateinit var context: Context
 
   @Before
   fun setUp() {
-    context = ApplicationProvider.getApplicationContext()
+    context = RuntimeEnvironment.getApplication()
     CommunityVoiceClient.clearUploadedMapping(context, "custom_voice_1")
+  }
+
+  private fun assertThrowsIo(block: () -> Unit) {
+    try {
+      block()
+      fail("Expected IOException")
+    } catch (_: IOException) {
+    }
   }
 
   @Test
   fun validateDescriptionRejectsTooShortAndTooLong() {
-    assertThrows(IOException::class.java) {
-      CommunityVoiceClient.validateDescription("Quá ngắn")
-    }
-    assertThrows(IOException::class.java) {
-      CommunityVoiceClient.validateDescription("   " + "a".repeat(49) + "   ")
-    }
-    assertThrows(IOException::class.java) {
-      CommunityVoiceClient.validateDescription("a".repeat(501))
-    }
+    assertThrowsIo { CommunityVoiceClient.validateDescription("Quá ngắn") }
+    assertThrowsIo { CommunityVoiceClient.validateDescription("   " + "a".repeat(49) + "   ") }
+    assertThrowsIo { CommunityVoiceClient.validateDescription("a".repeat(501)) }
     val valid = "a".repeat(50)
     assertEquals(valid, CommunityVoiceClient.validateDescription("  $valid  "))
   }
@@ -41,14 +45,14 @@ class CommunityVoiceClientTest {
   fun validateGenderAndRegionAcceptOnlyAllowedValues() {
     assertEquals("male", CommunityVoiceClient.validateGender("MALE"))
     assertEquals("female", CommunityVoiceClient.validateGender(" female "))
-    assertThrows(IOException::class.java) { CommunityVoiceClient.validateGender("") }
-    assertThrows(IOException::class.java) { CommunityVoiceClient.validateGender("other") }
+    assertThrowsIo { CommunityVoiceClient.validateGender("") }
+    assertThrowsIo { CommunityVoiceClient.validateGender("other") }
 
     assertEquals("north", CommunityVoiceClient.validateRegion("North"))
     assertEquals("central", CommunityVoiceClient.validateRegion("central"))
     assertEquals("south", CommunityVoiceClient.validateRegion(" SOUTH "))
-    assertThrows(IOException::class.java) { CommunityVoiceClient.validateRegion("") }
-    assertThrows(IOException::class.java) { CommunityVoiceClient.validateRegion("west") }
+    assertThrowsIo { CommunityVoiceClient.validateRegion("") }
+    assertThrowsIo { CommunityVoiceClient.validateRegion("west") }
   }
 
   @Test
