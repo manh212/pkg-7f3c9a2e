@@ -404,7 +404,7 @@ class KeyboardStoreFragment : Fragment() {
         buildString {
           append(state.workingPluginId.orEmpty())
           append('|')
-          append(state.workingMessage.orEmpty())
+          append(state.fetching)
           for (entry in finalEntries) {
             append('|')
             append(entry.id)
