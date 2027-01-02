@@ -6141,6 +6141,23 @@ public class TalkBackService extends AccessibilityServiceCompat
     }
   }
 
+  public boolean rebindTouchInteractionController() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
+        || !isServiceActive()
+        || yieldingToOtherScreenReader
+        || PauseController.isPaused()
+        || !Boolean.TRUE.equals(isTouchExplorationEnabled())) {
+      return false;
+    }
+    if (extendedGesturesController == null || !extendedGesturesController.isActive()) {
+      return false;
+    }
+    stopTouchInteractionMonitor();
+    boolean rebound = extendedGesturesController.rebind(true);
+    updateTouchInteractionMonitor();
+    return rebound && TouchInteractionMonitor.isActive();
+  }
+
   /** Turns off, or back on, what pausing Meridian turns off besides events and feedback. */
   private void onPauseChanged(boolean paused) {
     com.google.android.accessibility.talkback.taskassistant.AssistantAvailability.changed(this);
