@@ -25,8 +25,8 @@ class MeridianUserGuideTest {
     val topics = MeridianUserGuide.load(context)
     assertEquals(11, topics.size)
     val allArticles = topics.flatMap { it.articles }
-    assertEquals(68, allArticles.size)
-    assertEquals((1..68).toList(), allArticles.map { it.number })
+    assertEquals(69, allArticles.size)
+    assertEquals((1..69).toList(), allArticles.map { it.number })
 
     val forbidden =
       listOf(

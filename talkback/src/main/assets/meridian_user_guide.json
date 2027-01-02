@@ -359,7 +359,10 @@
                 "Rất hữu ích khi máy vừa đọc một mã số, tên đường hay tên người nhưng bạn chưa kịp nhớ — mở Lịch sử câu đã nói, chạm vào dòng đó để sao chép ngay vào bộ nhớ tạm.",
                 "4. Lưu sẵn câu mẫu với Mục yêu thích:",
                 "Mở Mục yêu thích để lưu các đoạn hay dùng nhiều lần (địa chỉ giao hàng, số tài khoản, mẫu tin nhắn chào hỏi, chữ ký...).",
-                "Hỗ trợ thêm mới, tìm kiếm, chọn nhiều để xóa, sao chép hoặc dán nhanh vào ô nhập liệu."
+                "Hỗ trợ thêm mới, tìm kiếm, chọn nhiều để xóa, sao chép hoặc dán nhanh vào ô nhập liệu.",
+                "5. Nối thêm nhiều đoạn liên tiếp vào bộ nhớ tạm:",
+                "Khi cần gom nhiều thông tin nằm rải rác trên màn hình (ví dụ: tên người nhận, số tài khoản, tên ngân hàng rồi đến nội dung chuyển khoản) để dán một lần, hãy đứng ở mục đầu tiên và sao chép như thường, sau đó đứng ở từng mục tiếp theo rồi chạm 3 lần và giữ bằng 2 ngón tay (lệnh Nối thêm vào bộ nhớ tạm).",
+                "Meridian sẽ tự ghép nối phần chữ mới vào ngay sau nội dung đang có trong bộ nhớ tạm thay vì ghi đè mất đoạn cũ."
               ]
             },
             {
@@ -730,7 +733,13 @@
                 "Vào Lệnh và đầu vào → Hồ sơ cử chỉ để tạo các bộ cử chỉ riêng (ví dụ: Bộ thao tác một tay, Bộ đọc sách, Bộ chơi game/nghe nhạc).",
                 "Bạn có thể đổi hồ sơ cử chỉ ngay từ Bộ điều khiển đọc.",
                 "5. Gán lệnh theo ứng dụng:",
-                "Vào Lệnh và đầu vào → Gán lệnh theo ứng dụng, chọn một ứng dụng cụ thể (như YouTube, Zalo, Radio Meridian) rồi chỉ đổi những cử chỉ bạn muốn dùng riêng trong ứng dụng đó."
+                "Vào Lệnh và đầu vào → Gán lệnh theo ứng dụng, chọn một ứng dụng cụ thể (như YouTube, Zalo, Radio Meridian) rồi chỉ đổi những cử chỉ bạn muốn dùng riêng trong ứng dụng đó.",
+                "6. Các lệnh tiện ích nâng cao rất nên gán cử chỉ:",
+                "Bỏ qua cử chỉ Meridian để dùng cử chỉ hệ thống: truyền đúng 1 thao tác chạm, vuốt hoặc kéo kế tiếp thẳng xuống ứng dụng bên dưới (cực tiện khi kéo thanh trượt khó, bản đồ, xác nhận trượt hoặc trò chơi). Ngay sau 1 thao tác đó, Meridian tự quay lại hoạt động bình thường mà bạn không cần bật/tắt Chạm trực tiếp.",
+                "Khóa màn hình: khóa nhanh màn hình bằng cử chỉ để đỡ bấm nút nguồn cứng.",
+                "Bật hoặc tắt giọng nói: tắt nhanh tiếng đọc của Meridian khi cần yên lặng mà vẫn giữ nguyên cử chỉ điều hướng.",
+                "Hồ sơ giọng nói trước / Hồ sơ giọng nói tiếp theo: đổi nhanh giữa giọng điều hướng nhanh hằng ngày và giọng AI nghe báo chỉ bằng một cử chỉ.",
+                "Sao chép chi tiết mục và Bật hoặc tắt tất cả tập lệnh: dùng khi cần kiểm tra thông tin kỹ thuật của một nút bấm để báo lỗi hoặc tạm tắt nhanh kịch bản tối ưu giao diện của ứng dụng."
               ]
             },
             {
@@ -1068,6 +1077,7 @@
                 "Mở Nhãn tùy chỉnh để xem lại, sửa hoặc xóa các nhãn nút bạn đã tự đặt tên.",
                 "3. Gán nhãn cho nút không tên:",
                 "Đứng ở nút thiếu nhãn → mở Menu Meridian → Thêm hoặc chỉnh sửa nhãn → nhập tên tiếng Việt dễ hiểu (ví dụ: Gửi ảnh, Lưu bài). Lần sau mở lại ứng dụng đó, Meridian sẽ đọc đúng tên bạn đặt.",
+                "Quản lý, xuất và nhập bộ nhãn tùy chỉnh: vào Cài đặt cách đọc → Thông tin về mục → Nhãn tùy chỉnh để xem theo từng ứng dụng, chỉnh sửa, xóa, xuất tệp nhãn ra máy để chia sẻ cho người dùng Meridian khác, hoặc nhập lại bộ nhãn đã có sẵn khi đổi điện thoại.",
                 "4. Tinh chỉnh cách đọc văn bản trong Đọc chữ và ký hiệu:",
                 "Chữ cái viết hoa (báo cao giọng, nói chữ hoa hay không báo).",
                 "Đọc dấu câu và ký hiệu (chọn mức đọc khi lập trình, đọc thơ hay đọc tin tức).",
@@ -1841,52 +1851,61 @@
           "id": "35-doc-phu-de-truc-tiep-va-theo-doi-toan-man-hinh",
           "number": 35,
           "localNumber": 6,
-          "title": "Đọc phụ đề trực tiếp và theo dõi toàn màn hình",
-          "intro": "Hai tính năng này giúp bạn xem phim ngoại ngữ, theo dõi video có chữ in cứng hoặc nghe bình luận livestream trôi liên tục mà không bị sót thông tin.",
+          "title": "Đọc phụ đề trực tiếp, dịch âm thanh và giám sát màn hình",
+          "intro": "Nhóm tính năng này giúp bạn xem phim ngoại ngữ (cả phim có phụ đề in cứng lẫn video không có phụ đề nhờ dịch trực tiếp âm thanh trong máy), theo dõi bình luận livestream có lọc rác tự động và giám sát từng ô nội dung thay đổi theo thời gian thực.",
           "sections": [
             {
               "heading": "Cần chuẩn bị",
               "blocks": [
-                "Để đọc phụ đề in cứng trên video không cần mạng: cài gói Đọc chữ tiếng Việt ngoại tuyến (OCR) từ Kho ứng dụng (tải dữ liệu OCR ngay từ dòng tải trong màn hình cài đặt phụ đề).",
-                "Nếu muốn dịch phụ đề trực tiếp bằng giọng AI online: cần Internet và cấu hình dịch vụ AI tại Nhận dạng và AI → Nhà cung cấp AI."
+                "Để đọc phụ đề in cứng trên video không cần mạng (chế độ Ngoại tuyến): cài gói Đọc chữ tiếng Việt ngoại tuyến (OCR) từ Kho ứng dụng (hoặc tải dữ liệu OCR ngay từ dòng tải trong màn hình cài đặt phụ đề).",
+                "Để dịch trực tiếp âm thanh phát ra trong máy (chế độ Trực tuyến — Gemini Live): cần kết nối Internet, cấu hình dịch vụ AI tại Nhận dạng và AI → Nhà cung cấp AI, và cấp quyền ghi/thu âm thanh màn hình khi hệ thống hỏi."
               ]
             },
             {
               "heading": "Đường dẫn mở tính năng",
               "blocks": [
-                "Phụ đề: Menu Meridian → Cài đặt Meridian → Nhận dạng và AI → Nhận dạng và dịch phụ đề.",
-                "Bật/tắt nhanh phụ đề: Menu Meridian → Bật hoặc tắt đọc phụ đề / Tìm lại vùng phụ đề.",
-                "Theo dõi bình luận / màn hình thay đổi: Menu Meridian → Cài đặt Meridian → Công cụ → Giám sát toàn màn hình."
+                "Cài đặt phụ đề và dịch âm thanh: Menu Meridian → Cài đặt Meridian → Nhận dạng và AI → Nhận dạng và dịch phụ đề.",
+                "Bật/tắt nhanh khi đang xem phim: Menu Meridian → Bật hoặc tắt đọc phụ đề / Tìm lại vùng phụ đề.",
+                "Giám sát toàn màn hình (livestream, bảng tin): Menu Meridian → Cài đặt Meridian → Công cụ → Giám sát toàn màn hình.",
+                "Giám sát đúng một ô đang chọn: gán lệnh Giám sát mục đang chọn trong Tìm lệnh / Lệnh và đầu vào (hoặc mở từ Menu Meridian)."
               ]
             },
             {
               "heading": "Cách sử dụng thực tế",
               "blocks": [
-                "1. Đọc phụ đề phim và video:",
-                "Mở Nhận dạng và AI → Nhận dạng và dịch phụ đề.",
-                "Chọn Công cụ nhận dạng phụ đề (nhận dạng chữ ngoại tuyến hoặc AI trực tuyến).",
-                "Thiết lập Vùng nhận dạng phụ đề (hoặc chỉnh phần trăm cạnh trái, trên, phải, dưới nếu chỉ muốn quét đúng dải đáy màn hình video cho nhanh và không đọc nhầm nút bấm).",
-                "Chọn Khoảng thời gian quét và cách xử lý Khi có phụ đề mới trong lúc đang đọc (ngắt câu cũ để theo kịp phim nhanh, hoặc đọc hết câu).",
-                "Nếu dịch sang tiếng Việt, chọn Giọng nói bản dịch, Kênh âm lượng của giọng dịch, bật Tự giảm âm thanh gốc khi đọc bản dịch, và thêm từ vựng đặc thù ở Thuật ngữ và hướng dẫn dịch.",
-                "Mở video, bật Bật hoặc tắt đọc phụ đề từ Menu Meridian (hoặc cử chỉ đã gán); khi đổi phim mà phụ đề nằm lệch chỗ, bấm Tìm lại vùng phụ đề.",
-                "2. Giám sát toàn màn hình (livestream, bảng tin thay đổi liên tục):",
-                "Mở Công cụ → Giám sát toàn màn hình để chọn vùng/chế độ theo dõi và từ khóa ưu tiên (ví dụ tên bạn hoặc từ “chốt đơn”).",
-                "Khi có bình luận hoặc dòng chữ mới thay đổi trong vùng đó, Meridian sẽ tự đọc lên và lưu lại lịch sử để bạn xem lại."
+                "1. Đọc phụ đề in cứng trên phim/video (chế độ Ngoại tuyến — OCR):",
+                "Mở Nhận dạng và AI → Nhận dạng và dịch phụ đề, chọn Công cụ nhận dạng phụ đề → Ngoại tuyến.",
+                "Chọn Vùng nhận dạng phụ đề phù hợp: Tự động tìm và giữ vùng phụ đề, Phía trên / Giữa / Phía dưới màn hình, Mục đang chọn hiện tại, Toàn màn hình hoặc Vùng tùy chỉnh (chỉnh phần trăm cạnh trái, trên, phải, dưới để quét đúng dải chữ, không đọc nhầm logo hay nút bấm).",
+                "Chọn Khoảng thời gian quét (từ 0,5 giây đến 2 giây) và cách xử lý Khi có phụ đề mới trong lúc đang đọc (đọc hết câu cũ hay ngắt ngay để theo kịp phim nhanh).",
+                "Khi đang xem video, chạy Bật hoặc tắt đọc phụ đề từ Menu Meridian (hoặc cử chỉ đã gán). Nếu đổi phim làm phụ đề lệch vị trí, chạy Tìm lại vùng phụ đề.",
+                "2. Dịch trực tiếp âm thanh nội bộ trong máy (chế độ Trực tuyến — thuyết minh video không cần phụ đề):",
+                "Trong Nhận dạng và dịch phụ đề, chọn Công cụ nhận dạng phụ đề → Trực tuyến. Ở chế độ này, Meridian thu trực tiếp âm thanh phát ra bên trong điện thoại và gửi tới Gemini Live để dịch và đọc thuyết minh tức thì, dùng được cho cả video, livestream hoặc bài giảng nước ngoài không hề có chữ phụ đề.",
+                "Chọn Giọng nói bản dịch: Giọng trực tuyến (tự nhiên, có thể nghe thử trước) hoặc Giọng đọc màn hình Meridian.",
+                "Chọn Kênh âm lượng của giọng dịch (Âm lượng phương tiện hoặc Âm lượng trợ năng), bật Tự giảm âm thanh gốc khi đọc bản dịch để nghe rõ lời dịch mà vẫn giữ không khí phim.",
+                "Nếu xem nội dung chuyên ngành hoặc phim có tên nhân vật đặc thù, điền vào mục Thuật ngữ và hướng dẫn dịch để AI dịch nhất quán.",
+                "3. Giám sát toàn màn hình và lọc rác bình luận livestream:",
+                "Mở Công cụ → Giám sát toàn màn hình để chọn vùng theo dõi, chế độ giám sát và thêm từ khóa ưu tiên (ví dụ tên bạn, mã sản phẩm hoặc từ “chốt đơn”).",
+                "Meridian tích hợp bộ lọc bình luận livestream tự động bỏ qua các dòng rác lặp lại (như nút Thích, Trả lời, Đang follow, Quảng cáo, Đã ghim) để chỉ đọc bình luận thực sự của người xem và lưu vào nhật ký.",
+                "Có thể gán nhanh 4 lệnh trong Tìm lệnh: Bật hoặc tắt giám sát toàn màn hình tạm thời, Mở nhật ký giám sát toàn màn hình, Chuyển chế độ giám sát toàn màn hình và Chuyển vùng giám sát toàn màn hình.",
+                "4. Giám sát mục đang chọn (theo dõi đúng 1 ô cụ thể):",
+                "Đứng trên đúng 1 ô văn bản thường xuyên thay đổi (ví dụ đồng hồ đếm ngược, phần trăm tải tệp, tỷ số trận đấu hoặc giá đang nhảy), rồi chạy lệnh Giám sát mục đang chọn.",
+                "Meridian chỉ đọc khi nội dung của riêng ô đó thay đổi — gọn nhẹ, tiết kiệm pin và không bị nhiễu bởi phần còn lại của màn hình. Chạy lại lệnh lần nữa để dừng."
               ]
             },
             {
               "heading": "Đường dây mối nối với các tính năng khác",
               "blocks": [
                 "Dữ liệu OCR ngoại tuyến dùng chung với Nhận dạng và AI → Mô tả ảnh và biểu tượng tự động.",
-                "Nếu có cài Trợ lý giọng nói Meridian, bạn có thể ra lệnh bằng giọng nói để đổi chế độ/vùng giám sát màn hình, thêm/xóa từ khóa ưu tiên và đọc lại nhật ký giám sát (1 đến 20 mục mới nhất).",
-                "Tự giảm âm thanh gốc giúp bạn nghe rõ giọng dịch phụ đề mà không mất hẳn cảm xúc của video đang xem."
+                "Dịch âm thanh trực tuyến dùng chung khóa API và cấu hình AI tại Nhận dạng và AI → Nhà cung cấp AI.",
+                "Nếu có cài Trợ lý giọng nói Meridian, bạn có thể ra lệnh bằng giọng nói để đổi chế độ/vùng giám sát màn hình, thêm/xóa từ khóa ưu tiên và đọc lại nhật ký giám sát (1 đến 20 mục mới nhất)."
               ]
             },
             {
               "heading": "Mẹo nhanh và lưu ý",
               "blocks": [
-                "Khi xem video màn hình ngang, hãy quét lại hoặc đặt đúng Vùng nhận dạng phụ đề ở dải dưới màn hình để không bị đọc lẫn phụ đề với logo hay đồng hồ video.",
-                "Khoảng thời gian quét quá dày sẽ tốn pin nhanh hơn; chỉ nên để nhanh khi xem phim hội thoại dồn dập."
+                "Nên đeo tai nghe khi dùng chế độ Trực tuyến dịch âm thanh nội bộ để nghe rõ giọng thuyết minh tách biệt với tiếng gốc.",
+                "Khi xem phim màn hình ngang bằng chế độ Ngoại tuyến (OCR), hãy đặt Vùng nhận dạng phụ đề ở Phía dưới màn hình hoặc Vùng tùy chỉnh để tốc độ quét nhanh và ít tốn pin nhất.",
+                "Nếu chỉ cần theo dõi 1 con số hoặc 1 dòng trạng thái cố định, ưu tiên dùng Giám sát mục đang chọn thay vì Giám sát toàn màn hình."
               ]
             }
           ]
@@ -3252,7 +3271,7 @@
           "number": 60,
           "localNumber": 8,
           "title": "Meridian Music",
-          "intro": "Meridian Music là trình nghe nhạc toàn diện cho người dùng trình đọc màn hình: phát hầu hết định dạng nhạc chất lượng cao ngoại tuyến, tìm nhạc trực tuyến, quản lý thư mục/thẻ nhớ/USB OTG, đặt dấu trang vị trí nghe, chỉnh âm 10 băng, hiệu ứng không gian 3D/8D và tách nhạc/giọng.",
+          "intro": "Meridian Music là trình nghe nhạc toàn diện cho người dùng trình đọc màn hình: phát hầu hết định dạng nhạc chất lượng cao ngoại tuyến, tìm nhạc trực tuyến, quản lý thư mục/thẻ nhớ/USB OTG, đặt dấu trang vị trí nghe, chỉnh âm 10 băng, phòng âm thanh không gian 3D HRTF có theo dõi đầu, tách nhạc/giọng AI (Stem) và phân tích chất lượng âm thanh.",
           "sections": [
             {
               "heading": "Cần chuẩn bị",
@@ -3277,9 +3296,18 @@
                 "Phát được rất nhiều định dạng gồm MP3, FLAC, APE, DSD, WavPack và cả phần tiếng tách từ tệp video.",
                 "Tìm và nghe nhạc trực tuyến ngay trong tab Tìm kiếm trực tuyến.",
                 "3. Chỉnh âm thanh chuyên sâu:",
-                "Bộ chỉnh âm 10 băng kèm cấu hình tai nghe, cân bằng âm lượng tự động giữa các bài (ReplayGain), nối bài mượt (Crossfade), chỉnh tốc độ và cao độ, bảo vệ âm lượng/tiếng rít.",
-                "Thử hiệu ứng âm thanh không gian 3D / 8D và tính năng tách nhạc nền / giọng hát khi muốn nghe karaoke hoặc nghe rõ lời ca sĩ.",
-                "4. Dấu trang và hẹn giờ thông minh (rất hợp nghe sách nói, podcast dài):",
+                "Bộ chỉnh âm 10 băng kèm cấu hình tai nghe (AutoEQ/Headphone EQ), cân bằng âm lượng tự động giữa các bài (ReplayGain), nối bài mượt (Crossfade), chỉnh tốc độ và cao độ, bảo vệ âm lượng/tiếng rít.",
+                "4. Âm thanh không gian 3D (HRTF, phòng âm học và theo dõi chuyển động đầu):",
+                "Mở khu vực Âm thanh không gian khi đeo tai nghe để trải nghiệm sân khấu 3D thực tế thay vì âm thanh phẳng trong đầu.",
+                "Chọn và hiệu chuẩn cấu hình HRTF (hồ sơ cộng hưởng tai) phù hợp với tai nghe của bạn trong thư viện HRTF để xác định rõ vị trí trước/sau và trái/phải.",
+                "Tùy chỉnh chế độ Phòng âm học 3D: chọn loại phòng, vật liệu tường/phản xạ âm, bố cục loa (loa stereo, loa vòm) và khoảng cách người nghe; hỗ trợ lưu cấu hình phòng yêu thích.",
+                "Bật Theo dõi đầu (Head Tracking) nếu thiết bị/tai nghe hỗ trợ để sân khấu âm thanh giữ cố định phía trước khi bạn xoay đầu.",
+                "Hỗ trợ xuất bản âm thanh không gian 3D đã xử lý ra tệp riêng để nghe lại trên bất kỳ thiết bị nào.",
+                "5. Tách nhạc nền / giọng hát bằng AI (Stem) và Phân tích âm thanh:",
+                "Mở công cụ Tách nhạc AI (Stem) để tách riêng giọng hát, nhạc nền hoặc từng lớp nhạc cụ (trống, bass, giọng, nhạc cụ khác) trực tiếp trên máy bằng mô hình AI — rất tiện để tập hát karaoke, nghe rõ lời ca sĩ hoặc lấy beat.",
+                "Sau khi tách, bạn có thể nghe thử phối trộn từng lớp (tăng/giảm hoặc tắt riêng từng kênh) rồi xuất lưu tệp kết quả.",
+                "Dùng công cụ Phân tích âm thanh (Audio Analyzer) để kiểm tra thông số kỹ thuật của tệp nhạc (độ lớn, đỉnh âm lượng True Peak, dải tần, độ méo) và xem báo cáo chi tiết.",
+                "6. Dấu trang và hẹn giờ thông minh (rất hợp nghe sách nói, podcast dài):",
                 "Đặt dấu trang tại đúng giây phút đang nghe dở để lần sau nhảy lại đúng chỗ.",
                 "Hẹn giờ tắt theo số phút, theo số bài hoặc khi hết thư mục; có thể lắc máy để gia hạn thêm 10 phút.",
                 "Tự đọc tên bài khi chuyển bài, tự phát lại khi cắm tai nghe/Bluetooth hoặc sau khi kết thúc cuộc gọi."
@@ -3711,6 +3739,58 @@
                 "Không tự ý gửi các tệp riêng tư hoặc ảnh chụp có mật khẩu, mã PIN, thông tin ngân hàng trong phiếu hỗ trợ.",
                 "Gửi báo lỗi ngay sau khi lỗi vừa xảy ra (kèm đính kèm nhật ký nếu có) sẽ giúp việc dò lỗi nhanh hơn gấp nhiều lần.",
                 "Nếu bạn chỉ cần hỏi mẹo sử dụng hay thắc mắc cách cấu hình, hỏi ở Diễn đàn cộng đồng thường sẽ nhận được câu trả lời nhanh hơn."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "69-shizuku-va-cap-quyen-nang-cao",
+          "number": 69,
+          "localNumber": 5,
+          "title": "Shizuku và cấp quyền nâng cao không cần máy tính",
+          "intro": "Shizuku giúp bạn cấp một số quyền hệ thống nâng cao cho Meridian ngay trên điện thoại Android (từ Android 11 trở lên qua Gỡ lỗi không dây) mà không cần root máy hay cắm cáp vào máy tính.",
+          "sections": [
+            {
+              "heading": "Cần chuẩn bị",
+              "blocks": [
+                "Điện thoại chạy Android 11 trở lên có kết nối Wi-Fi (nếu dùng Android thấp hơn, vẫn có thể kích hoạt Shizuku qua máy tính bằng ADB).",
+                "Cài ứng dụng Shizuku (từ CH Play hoặc GitHub chính thức)."
+              ]
+            },
+            {
+              "heading": "Đường dẫn mở tính năng",
+              "blocks": [
+                "Bật Gỡ lỗi không dây: Cài đặt Android → Tùy chọn nhà phát triển → Gỡ lỗi không dây.",
+                "Kích hoạt và cấp quyền: mở ứng dụng Shizuku → Khởi chạy bằng Gỡ lỗi không dây → vào mục Ứng dụng được ủy quyền và bật cho Meridian."
+              ]
+            },
+            {
+              "heading": "Cách sử dụng thực tế",
+              "blocks": [
+                "1. Bật Tùy chọn nhà phát triển trên Android (nếu chưa bật):",
+                "Vào Cài đặt Android → Giới thiệu điện thoại → chạm nhiều lần (thường 7 lần) vào Số bản dựng cho tới khi máy báo bạn đã là nhà phát triển.",
+                "2. Ghép nối và chạy Shizuku qua Wi-Fi:",
+                "Mở Shizuku → chọn Ghép nối → mở Tùy chọn nhà phát triển → bật Gỡ lỗi không dây → chọn Ghép nối thiết bị bằng mã ghép nối để lấy mã 6 số.",
+                "Kéo thanh thông báo xuống, nhập mã 6 số vào ô của Shizuku để hoàn tất ghép nối, sau đó quay lại Shizuku và bấm Bắt đầu.",
+                "3. Cấp quyền cho Meridian:",
+                "Khi Shizuku báo đang chạy, mở mục Ứng dụng được ủy quyền trong Shizuku và bật cho Meridian (hoặc bấm Cho phép khi Meridian hiện hộp thoại hỏi quyền Shizuku).",
+                "4. Những gì Meridian tự mở khóa khi có Shizuku:",
+                "Tự động cấp các quyền hệ thống nâng cao (WRITE_SECURE_SETTINGS, DUMP, PACKAGE_USAGE_STATS) giúp Meridian thao tác sâu hơn với cài đặt hệ thống và bộ nhớ tạm.",
+                "Hỗ trợ ghi âm ổn định hơn trên một số dòng máy trong Meridian Recorder và cải thiện độ ổn định của phím tắt bàn phím vật lý cũng như các ô bật/tắt nhanh trong Bảng cài đặt nhanh."
+              ]
+            },
+            {
+              "heading": "Đường dây mối nối với các tính năng khác",
+              "blocks": [
+                "Liên kết trực tiếp với Bài 1.1 (Cấp quyền ban đầu), Bài 3.6 (Bàn phím vật lý), Bài 3.2 (Bảng cài đặt nhanh) và Bài 10.6 (Meridian Recorder).",
+                "Không bắt buộc: nếu bạn không dùng các tính năng nâng cao đòi hỏi quyền hệ thống, Meridian vẫn hoạt động đầy đủ mọi chức năng đọc màn hình hằng ngày mà không cần cài Shizuku."
+              ]
+            },
+            {
+              "heading": "Mẹo nhanh và lưu ý",
+              "blocks": [
+                "Mỗi khi bạn khởi động lại điện thoại, dịch vụ Shizuku sẽ dừng; chỉ cần kết nối Wi-Fi, mở Shizuku và bấm Bắt đầu lại (không cần ghép nối lại mã 6 số).",
+                "Sau khi Meridian đã nhận đủ các quyền nâng cao một lần (như WRITE_SECURE_SETTINGS), hầu hết các quyền đó vẫn được Android giữ lại ngay cả khi bạn tắt Shizuku."
               ]
             }
           ]
