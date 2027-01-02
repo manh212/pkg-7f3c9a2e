@@ -159,4 +159,14 @@ class LowLatencyAudioHardwareDelayTest {
     assertEquals(900, LowLatencyAudio.computeGrowTargetFrames(768, 256, 900))
     assertEquals(0, LowLatencyAudio.computeGrowTargetFrames(900, 256, 900))
   }
+
+  @Test
+  fun mmapBaselineEnforcesSafeFloorAndRejectsSmallerLearnedSizes() {
+    assertEquals(768, LowLatencyAudio.initialFastFrames(96, small = false, mmapUsed = true))
+    assertEquals(768, LowLatencyAudio.initialFastFrames(192, small = false, mmapUsed = true))
+    assertEquals(720, LowLatencyAudio.initialFastFrames(240, small = false, mmapUsed = true))
+    assertEquals(96, LowLatencyAudio.initialFastFrames(96, small = true, mmapUsed = true))
+    assertEquals(768, AdaptiveAudioBuffer.initial(768, 192, 768, 1152))
+    assertEquals(960, AdaptiveAudioBuffer.initial(768, 960, 768, 1152))
+  }
 }

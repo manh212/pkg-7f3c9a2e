@@ -71,6 +71,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
   private val systemBurstFrames: Int
   private var burstFrames: Int
   @Volatile private var tuner: AdaptiveAudioBuffer? = null
+  @Volatile private var pendingNativeShrinkFrames: Int = 0
   @Volatile private var mixedSource: Any? = null
   private val appContext = context.applicationContext
   private val tuningPrefs by lazy {
@@ -1464,6 +1465,19 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     if (nativeOut != null) {
       primed = false
       nativeOut.pauseAndFlush()
+      val pending = pendingNativeShrinkFrames
+      if (pending > 0) {
+        pendingNativeShrinkFrames = 0
+        val current = tuner
+        if (current != null && !remakeTrack && !released) {
+          val before = nativeOut.bufferSizeInFrames
+          if (before > pending) {
+            val actual = nativeOut.setBufferSizeInFrames(pending)
+            current.resized(SystemClock.uptimeMillis(), before, pending, actual)
+            LogUtils.d(TAG, "Audio buffer %d -> %d frames, gaps=%d", before, actual, current.confirmedGaps)
+          }
+        }
+      }
     } else if (output != null) {
       pauseAndFlush(output)
     }
@@ -1493,7 +1507,13 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     if (!ok) return false
     lastWrite = SystemClock.uptimeMillis()
     waking = false
-    adaptBuffer(output.gapCounts, output.bufferSizeInFrames, buffer, audible) {
+    adaptBuffer(
+      output.gapCounts,
+      output.bufferSizeInFrames,
+      buffer,
+      audible,
+      deferShrink = output.isMMapUsed,
+    ) {
       output.setBufferSizeInFrames(it)
     }
     return true
@@ -1504,10 +1524,12 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     size: Int,
     samples: FloatArray,
     audible: Boolean,
+    deferShrink: Boolean = false,
     resize: (Int) -> Int,
   ) {
     val current = tuner ?: return
     val now = lastWrite
+    val prevGaps = current.confirmedGaps
     val source = if (audible && !remakeTrack) mixedSource else null
     val target = current.next(
       now, counts.toInt(), size, source,
@@ -1515,7 +1537,15 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
       source != null && AdaptiveAudioBuffer.edge(samples, maxOf(0, samples.size - 16)),
       (counts ushr 32).toInt(),
     )
+    if (current.confirmedGaps > prevGaps) {
+      pendingNativeShrinkFrames = 0
+    }
     if (target <= 0 || current !== tuner || remakeTrack || released) return
+    if (deferShrink && target < size) {
+      pendingNativeShrinkFrames = target
+      return
+    }
+    pendingNativeShrinkFrames = 0
     val actual = resize(target)
     current.resized(now, size, target, actual)
     LogUtils.d(TAG, "Audio buffer %d -> %d frames, gaps=%d", size, actual, current.confirmedGaps)
@@ -2066,23 +2096,25 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     fast: Boolean,
     capacity: Int,
     resize: (Int) -> Int,
+    mmapUsed: Boolean = false,
   ) {
     val route = routeKey(device)
     val block = burstFrames
     val key = if (route == null) "" else "$route:$backend:$profile:$block:$capacity"
     val slow = sampleRate * SLOW_BUFFER_MS / 1000
     val step = if (fast) block else slowBufferStepFrames(block, slow)
-    val limit = if (fast) minOf(capacity, maxOf(block * 2, sampleRate * MAX_FAST_BUFFER_MS / 1000))
+    val default = if (fast) initialFastFrames(block, smallBufferEnabled, mmapUsed) else slow
+    val limit = if (fast) minOf(capacity, maxOf(default, block * 2, sampleRate * MAX_FAST_BUFFER_MS / 1000))
                 else capacity
     if (limit <= 0) return
-    val floor = minOf(block, limit)
-    val default = if (fast) initialFastFrames(block, smallBufferEnabled) else slow
+    val floor = minOf(if (fast) default else block, limit)
     val learned = if (key.isEmpty()) 0 else tuningPrefs.getInt(key, 0)
     val target = AdaptiveAudioBuffer.initial(default, learned, floor, limit)
     val controller = AdaptiveAudioBuffer(
       key, if (route != null && profile > 0) "$route:p$profile" else null,
       floor, step, limit, sampleRate, block, ::rememberBuffer,
     )
+    pendingNativeShrinkFrames = 0
     tuner = null
     val actual = resize(target)
     controller.restart(if (actual > 0) actual else target)
@@ -2093,6 +2125,7 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
     configureBuffer(
       currentDevice(output.deviceId), if (output.isMMapUsed) "mmap" else "aaudio",
       output.profileId, true, output.bufferCapacityInFrames, output::setBufferSizeInFrames,
+      mmapUsed = output.isMMapUsed,
     )
   }
 
@@ -2485,8 +2518,22 @@ class LowLatencyAudio private constructor(context: Context, private val attribut
         field = value
         for (player in players()) player.refitBuffer()
       }
-    internal fun initialFastFrames(burst: Int, small: Boolean): Int =
-      maxOf(1, burst) * if (small) 1 else QUEUED_BURSTS
+    internal const val MMAP_MIN_BASELINE_FRAMES = 700
+
+    internal fun nativeBaselineFrames(burstFrames: Int, mmapUsed: Boolean): Int {
+      val step = maxOf(1, burstFrames)
+      val defaultBaseline = step * QUEUED_BURSTS
+      if (!mmapUsed) return defaultBaseline
+      val mmapFloor = ((MMAP_MIN_BASELINE_FRAMES + step - 1) / step) * step
+      return maxOf(defaultBaseline, mmapFloor)
+    }
+
+    internal fun initialFastFrames(
+      burst: Int,
+      small: Boolean,
+      mmapUsed: Boolean = false,
+    ): Int =
+      if (small) maxOf(1, burst) else nativeBaselineFrames(burst, mmapUsed)
 
     private const val SLOW_BUFFER_MS = 40
     private const val MAX_FAST_BUFFER_MS = 24

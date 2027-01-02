@@ -700,7 +700,12 @@ std::shared_ptr<StreamHandle> tryOpenProfile(
     mmapUsed = isMMap(stream);
   }
   const int32_t capacity = std::max(burst, AAudioStream_getBufferCapacityInFrames(stream));
-  const int32_t targetFrames = burst * std::max(1, static_cast<int32_t>(initialBursts));
+  int32_t targetFrames = burst * std::max(1, static_cast<int32_t>(initialBursts));
+  if (mmapUsed && initialBursts >= 2) {
+    constexpr int32_t kMmapMinBaselineFrames = 700;
+    const int32_t mmapFloor = ((kMmapMinBaselineFrames + burst - 1) / burst) * burst;
+    targetFrames = std::max(targetFrames, mmapFloor);
+  }
   const int32_t requested = clampBufferFramesForDevice(
       targetFrames,
       burst,
@@ -725,7 +730,7 @@ std::shared_ptr<StreamHandle> tryOpenProfile(
     handle->ring.assign(static_cast<size_t>(handle->ringCapacityFrames) * kChannelCount, 0.0f);
     const int32_t maxRingQueue = static_cast<int32_t>(
         std::min<uint64_t>(static_cast<uint64_t>(INT32_MAX), handle->ringCapacityFrames - burst));
-    const int32_t minRingQueue = burst;
+    const int32_t minRingQueue = std::min(std::max(burst, maxRingQueue), burst * 2);
     handle->maxQueuedFrames.store(std::clamp(actualBuf, minRingQueue, std::max(minRingQueue, maxRingQueue)),
                                   std::memory_order_relaxed);
   }
@@ -1103,7 +1108,7 @@ Java_com_google_android_accessibility_utils_output_NativeAAudioOutput_nativeSetB
   if (h->useCallback && actual > 0 && h->ringCapacityFrames > static_cast<uint64_t>(burst)) {
     const int32_t maxRingQueue = static_cast<int32_t>(
         std::min<uint64_t>(static_cast<uint64_t>(INT32_MAX), h->ringCapacityFrames - burst));
-    const int32_t minRingQueue = burst;
+    const int32_t minRingQueue = std::min(std::max(burst, maxRingQueue), burst * 2);
     h->maxQueuedFrames.store(
         std::clamp(actual, minRingQueue, std::max(minRingQueue, maxRingQueue)),
         std::memory_order_relaxed);
