@@ -1,0 +1,4 @@
+Cải thiện nhận diện cử chỉ khi đặt độ trễ chạm đứng yên dưới 100 mili giây:
+- Giữ nguyên hành vi mặc định khi đặt độ trễ từ 100 mili giây trở lên.
+- Khi đặt dưới 100 mili giây, tự động gia hạn nhẹ trước khi vào khám phá bằng cách chạm nếu phát hiện ngón tay bắt đầu trượt sớm hoặc có vận tốc vuốt, giúp cử chỉ vuốt không bị cắt ngang.
+- Bảo vệ cú chạm thứ hai trong thao tác chạm hai lần khỏi bị chuyển sớm sang khám phá bằng cách chạm.

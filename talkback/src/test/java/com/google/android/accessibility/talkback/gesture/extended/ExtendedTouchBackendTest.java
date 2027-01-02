@@ -888,6 +888,39 @@ public class ExtendedTouchBackendTest {
     assertTrue(service.gestures.isEmpty());
   }
 
+
+  @Test public void lowLatencyTouchDefersExplorationOnEarlySwipeMotion() {
+    setStationaryTouchDelay(50);
+    float slop = ViewConfiguration.get(service).getScaledTouchSlop();
+    motionAt(MotionEvent.ACTION_DOWN, 400, 400);
+    motionAt(MotionEvent.ACTION_MOVE, 400 + slop * 0.45f, 400);
+    Shadows.shadowOf(Looper.getMainLooper()).idleFor(55L, TimeUnit.MILLISECONDS);
+    assertEquals(0, touch.explorationRequests);
+    Shadows.shadowOf(Looper.getMainLooper()).idleFor(80L, TimeUnit.MILLISECONDS);
+    assertEquals(1, touch.explorationRequests);
+  }
+
+  @Test public void defaultLatencyTouchKeepsOriginalStationaryTimingOnSmallMotion() {
+    setStationaryTouchDelay(100);
+    float slop = ViewConfiguration.get(service).getScaledTouchSlop();
+    motionAt(MotionEvent.ACTION_DOWN, 400, 400);
+    motionAt(MotionEvent.ACTION_MOVE, 400 + slop * 0.45f, 400);
+    Shadows.shadowOf(Looper.getMainLooper()).idleFor(105L, TimeUnit.MILLISECONDS);
+    assertEquals(1, touch.explorationRequests);
+  }
+
+  @Test public void lowLatencyTouchProtectsSecondTapOfDoubleTapFromEarlyExploration() {
+    setStationaryTouchDelay(50);
+    motionAt(MotionEvent.ACTION_DOWN, 400, 400);
+    motionAt(MotionEvent.ACTION_UP, 400, 400);
+    Shadows.shadowOf(Looper.getMainLooper()).idleFor(40L, TimeUnit.MILLISECONDS);
+    motionAt(MotionEvent.ACTION_DOWN, 402, 402);
+    Shadows.shadowOf(Looper.getMainLooper()).idleFor(60L, TimeUnit.MILLISECONDS);
+    assertEquals(0, touch.explorationRequests);
+    Shadows.shadowOf(Looper.getMainLooper()).idleFor(50L, TimeUnit.MILLISECONDS);
+    assertEquals(1, touch.explorationRequests);
+  }
+
   private void dragMotion(int action, int count, float x, float y) {
     MotionEvent.PointerProperties[] properties = new MotionEvent.PointerProperties[count];
     MotionEvent.PointerCoords[] coords = new MotionEvent.PointerCoords[count];
