@@ -38,6 +38,20 @@ class CommunityVoiceClientTest {
   }
 
   @Test
+  fun validateGenderAndRegionAcceptOnlyAllowedValues() {
+    assertEquals("male", CommunityVoiceClient.validateGender("MALE"))
+    assertEquals("female", CommunityVoiceClient.validateGender(" female "))
+    assertThrows(IOException::class.java) { CommunityVoiceClient.validateGender("") }
+    assertThrows(IOException::class.java) { CommunityVoiceClient.validateGender("other") }
+
+    assertEquals("north", CommunityVoiceClient.validateRegion("North"))
+    assertEquals("central", CommunityVoiceClient.validateRegion("central"))
+    assertEquals("south", CommunityVoiceClient.validateRegion(" SOUTH "))
+    assertThrows(IOException::class.java) { CommunityVoiceClient.validateRegion("") }
+    assertThrows(IOException::class.java) { CommunityVoiceClient.validateRegion("west") }
+  }
+
+  @Test
   fun parseVoiceListReadsCommunityEntries() {
     val json = """
       {
@@ -45,6 +59,8 @@ class CommunityVoiceClientTest {
           {
             "id": "cv_123",
             "name": "Giọng Nam Miền Bắc",
+            "gender": "male",
+            "region": "north",
             "description": "Giọng đọc trầm ấm, rõ ràng, phù hợp đọc sách và tin tức hằng ngày.",
             "author_name": "Minh",
             "downloads": 42,
@@ -63,6 +79,8 @@ class CommunityVoiceClientTest {
     val item = list[0]
     assertEquals("cv_123", item.id)
     assertEquals("Giọng Nam Miền Bắc", item.name)
+    assertEquals("male", item.gender)
+    assertEquals("north", item.region)
     assertEquals("Minh", item.authorName)
     assertEquals(42, item.downloads)
     assertTrue(item.isOwner)

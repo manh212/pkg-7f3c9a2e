@@ -784,14 +784,69 @@ class AiVoiceCloneActivity : Activity() {
     val pad = (16 * dp).toInt()
     val container = LinearLayout(this).apply {
       orientation = LinearLayout.VERTICAL
-      setPadding(pad, (8 * dp).toInt(), pad, 0)
+      setPadding(pad, (8 * dp).toInt(), pad, pad)
     }
     val nameView = TextView(this).apply {
       text = getString(R.string.ai_tts_community_upload_voice_name, entry.label)
       textSize = 15f
-      setPadding(0, 0, 0, (8 * dp).toInt())
+      setPadding(0, 0, 0, (10 * dp).toInt())
     }
     container.addView(nameView)
+
+    val genderLabel = TextView(this).apply {
+      text = getString(R.string.ai_tts_community_gender_label)
+      textSize = 14f
+    }
+    container.addView(genderLabel)
+
+    val genderGroup = RadioGroup(this).apply {
+      orientation = RadioGroup.HORIZONTAL
+      setPadding(0, (4 * dp).toInt(), 0, (10 * dp).toInt())
+    }
+    val maleRadio = RadioButton(this).apply {
+      id = View.generateViewId()
+      text = getString(R.string.ai_tts_community_gender_male)
+    }
+    val femaleRadio = RadioButton(this).apply {
+      id = View.generateViewId()
+      text = getString(R.string.ai_tts_community_gender_female)
+    }
+    genderGroup.addView(maleRadio)
+    genderGroup.addView(femaleRadio)
+    container.addView(genderGroup)
+
+    val regionLabel = TextView(this).apply {
+      text = getString(R.string.ai_tts_community_region_label)
+      textSize = 14f
+    }
+    container.addView(regionLabel)
+
+    val regionGroup = RadioGroup(this).apply {
+      orientation = RadioGroup.VERTICAL
+      setPadding(0, (4 * dp).toInt(), 0, (10 * dp).toInt())
+    }
+    val northRadio = RadioButton(this).apply {
+      id = View.generateViewId()
+      text = getString(R.string.ai_tts_community_region_north)
+    }
+    val centralRadio = RadioButton(this).apply {
+      id = View.generateViewId()
+      text = getString(R.string.ai_tts_community_region_central)
+    }
+    val southRadio = RadioButton(this).apply {
+      id = View.generateViewId()
+      text = getString(R.string.ai_tts_community_region_south)
+    }
+    regionGroup.addView(northRadio)
+    regionGroup.addView(centralRadio)
+    regionGroup.addView(southRadio)
+    container.addView(regionGroup)
+
+    val descriptionHeading = TextView(this).apply {
+      text = getString(R.string.ai_tts_community_description_label)
+      textSize = 14f
+    }
+    container.addView(descriptionHeading)
 
     val counterView = TextView(this).apply {
       text = getString(
@@ -801,7 +856,7 @@ class AiVoiceCloneActivity : Activity() {
         CommunityVoiceClient.MAX_DESCRIPTION_LENGTH,
       )
       textSize = 13f
-      setPadding(0, 0, 0, (6 * dp).toInt())
+      setPadding(0, (2 * dp).toInt(), 0, (6 * dp).toInt())
     }
     container.addView(counterView)
 
@@ -830,28 +885,73 @@ class AiVoiceCloneActivity : Activity() {
     })
     container.addView(input, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
 
+    val errorView = TextView(this).apply {
+      textSize = 13f
+      accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+      setPadding(0, (6 * dp).toInt(), 0, 0)
+    }
+    container.addView(errorView)
+
+    val scroll = ScrollView(this).apply {
+      addView(container, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+    }
+
     val dialog = AlertDialog.Builder(this)
       .setTitle(R.string.ai_tts_community_upload_action)
-      .setView(container)
+      .setView(scroll)
       .setPositiveButton(R.string.ai_tts_community_upload_save, null)
       .setNegativeButton(android.R.string.cancel, null)
       .show()
-    input.requestFocus()
     dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+      val selectedGender = when (genderGroup.checkedRadioButtonId) {
+        maleRadio.id -> CommunityVoiceClient.GENDER_MALE
+        femaleRadio.id -> CommunityVoiceClient.GENDER_FEMALE
+        else -> ""
+      }
+      val selectedRegion = when (regionGroup.checkedRadioButtonId) {
+        northRadio.id -> CommunityVoiceClient.REGION_NORTH
+        centralRadio.id -> CommunityVoiceClient.REGION_CENTRAL
+        southRadio.id -> CommunityVoiceClient.REGION_SOUTH
+        else -> ""
+      }
+      val gender = try {
+        CommunityVoiceClient.validateGender(selectedGender)
+      } catch (e: IOException) {
+        errorView.text = e.message
+        maleRadio.requestFocus()
+        return@setOnClickListener
+      }
+      val region = try {
+        CommunityVoiceClient.validateRegion(selectedRegion)
+      } catch (e: IOException) {
+        errorView.text = e.message
+        northRadio.requestFocus()
+        return@setOnClickListener
+      }
       val description = try {
         CommunityVoiceClient.validateDescription(input.text.toString())
       } catch (e: IOException) {
+        errorView.text = e.message
         input.error = e.message
         input.requestFocus()
         return@setOnClickListener
       }
+      errorView.text = ""
       dialog.dismiss()
       message(getString(R.string.ai_tts_community_uploading, entry.label))
       val app = applicationContext
       Thread({
         val result = runCatching {
           val json = AiVoiceRegistry.exportClonedVoiceJson(app, entry.id)
-          CommunityVoiceClient.uploadVoice(app, entry.id, entry.label, description, json)
+          CommunityVoiceClient.uploadVoice(
+            app,
+            entry.id,
+            entry.label,
+            gender,
+            region,
+            description,
+            json,
+          )
         }
         runOnUiThread {
           if (destroyed.get() || isFinishing) return@runOnUiThread

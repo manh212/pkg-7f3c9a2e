@@ -20,6 +20,13 @@ import org.json.JSONObject
 object CommunityVoiceClient {
   const val MIN_DESCRIPTION_LENGTH = 50
   const val MAX_DESCRIPTION_LENGTH = 500
+  const val GENDER_MALE = "male"
+  const val GENDER_FEMALE = "female"
+  const val REGION_NORTH = "north"
+  const val REGION_CENTRAL = "central"
+  const val REGION_SOUTH = "south"
+  private val VALID_GENDERS = setOf(GENDER_MALE, GENDER_FEMALE)
+  private val VALID_REGIONS = setOf(REGION_NORTH, REGION_CENTRAL, REGION_SOUTH)
   const val MAX_VOICE_JSON_BYTES = 1024 * 1024
   private const val CONNECT_TIMEOUT_MS = 20_000
   private const val READ_TIMEOUT_MS = 60_000
@@ -30,12 +37,32 @@ object CommunityVoiceClient {
   data class CommunityVoiceItem(
     val id: String,
     val name: String,
+    val gender: String,
+    val region: String,
     val description: String,
     val authorName: String,
     val downloads: Int,
     val createdAt: Long,
     val isOwner: Boolean,
   )
+
+  @Throws(IOException::class)
+  fun validateGender(gender: String): String {
+    val clean = gender.trim().lowercase()
+    if (clean !in VALID_GENDERS) {
+      throw IOException("Hãy chọn giới tính Nam hoặc Nữ.")
+    }
+    return clean
+  }
+
+  @Throws(IOException::class)
+  fun validateRegion(region: String): String {
+    val clean = region.trim().lowercase()
+    if (clean !in VALID_REGIONS) {
+      throw IOException("Hãy chọn vùng miền: Miền Bắc, Miền Trung hoặc Miền Nam.")
+    }
+    return clean
+  }
 
   @Throws(IOException::class)
   fun validateDescription(raw: String): String {
@@ -131,6 +158,8 @@ object CommunityVoiceClient {
     context: Context,
     localVoiceId: String,
     name: String,
+    gender: String,
+    region: String,
     description: String,
     voiceJson: String,
   ): CommunityVoiceItem {
@@ -138,6 +167,8 @@ object CommunityVoiceClient {
     if (cleanName.isEmpty()) {
       throw IOException("Tên giọng nói không hợp lệ.")
     }
+    val cleanGender = validateGender(gender)
+    val cleanRegion = validateRegion(region)
     val cleanDescription = validateDescription(description)
     val jsonBytes = voiceJson.toByteArray(Charsets.UTF_8)
     if (jsonBytes.isEmpty() || jsonBytes.size > MAX_VOICE_JSON_BYTES) {
@@ -146,6 +177,8 @@ object CommunityVoiceClient {
     val compressed = gzip(jsonBytes)
     val payload = JSONObject().apply {
       put("name", cleanName)
+      put("gender", cleanGender)
+      put("region", cleanRegion)
       put("description", cleanDescription)
       put("voice_json_gzip_base64", Base64.encodeToString(compressed, Base64.NO_WRAP))
     }.toString().toByteArray(Charsets.UTF_8)
@@ -232,6 +265,8 @@ object CommunityVoiceClient {
     CommunityVoiceItem(
       id = obj.optString("id", "").trim(),
       name = obj.optString("name", "").trim(),
+      gender = obj.optString("gender", "").trim().lowercase(),
+      region = obj.optString("region", "").trim().lowercase(),
       description = obj.optString("description", "").trim(),
       authorName = obj.optString("author_name", obj.optString("author", "")).trim(),
       downloads = obj.optInt("downloads", 0).coerceAtLeast(0),

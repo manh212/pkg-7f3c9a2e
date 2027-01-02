@@ -77,4 +77,11 @@
   <string name="ai_tts_community_deleting_server">Deleting voice %1$s from server…</string>
   <string name="ai_tts_community_deleted_server">Deleted voice %1$s from server.</string>
   <string name="ai_tts_community_delete_server_failed">Could not delete voice from server.</string>
+  <string name="ai_tts_community_gender_label">Gender</string>
+  <string name="ai_tts_community_gender_male">Male</string>
+  <string name="ai_tts_community_gender_female">Female</string>
+  <string name="ai_tts_community_region_label">Region</string>
+  <string name="ai_tts_community_region_north">North</string>
+  <string name="ai_tts_community_region_central">Central</string>
+  <string name="ai_tts_community_region_south">South</string>
 </resources>

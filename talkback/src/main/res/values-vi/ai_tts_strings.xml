@@ -77,4 +77,11 @@
   <string name="ai_tts_community_deleting_server">Đang xóa giọng %1$s khỏi máy chủ…</string>
   <string name="ai_tts_community_deleted_server">Đã xóa giọng %1$s khỏi máy chủ.</string>
   <string name="ai_tts_community_delete_server_failed">Không xóa được giọng nói trên máy chủ.</string>
+  <string name="ai_tts_community_gender_label">Giới tính</string>
+  <string name="ai_tts_community_gender_male">Nam</string>
+  <string name="ai_tts_community_gender_female">Nữ</string>
+  <string name="ai_tts_community_region_label">Vùng miền</string>
+  <string name="ai_tts_community_region_north">Miền Bắc</string>
+  <string name="ai_tts_community_region_central">Miền Trung</string>
+  <string name="ai_tts_community_region_south">Miền Nam</string>
 </resources>

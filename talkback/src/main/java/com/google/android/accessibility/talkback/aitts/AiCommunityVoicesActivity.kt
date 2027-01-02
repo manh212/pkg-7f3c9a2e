@@ -135,18 +135,47 @@ class AiCommunityVoicesActivity : Activity() {
     }, "ai-community-voices-list").start()
   }
 
+  private fun formatGender(gender: String): String = when (gender) {
+    CommunityVoiceClient.GENDER_MALE -> getString(R.string.ai_tts_community_gender_male)
+    CommunityVoiceClient.GENDER_FEMALE -> getString(R.string.ai_tts_community_gender_female)
+    else -> ""
+  }
+
+  private fun formatRegion(region: String): String = when (region) {
+    CommunityVoiceClient.REGION_NORTH -> getString(R.string.ai_tts_community_region_north)
+    CommunityVoiceClient.REGION_CENTRAL -> getString(R.string.ai_tts_community_region_central)
+    CommunityVoiceClient.REGION_SOUTH -> getString(R.string.ai_tts_community_region_south)
+    else -> ""
+  }
+
+  private fun formatTraits(item: CommunityVoiceClient.CommunityVoiceItem): String {
+    val parts = ArrayList<String>(2)
+    formatGender(item.gender).takeIf { it.isNotBlank() }?.let { parts.add(it) }
+    formatRegion(item.region).takeIf { it.isNotBlank() }?.let { parts.add(it) }
+    return parts.joinToString(" • ")
+  }
+
   private fun renderVoices(list: List<CommunityVoiceClient.CommunityVoiceItem>) {
     listContainer.removeAllViews()
     val dp = resources.displayMetrics.density
     for (item in list) {
-      val subtitleParts = ArrayList<String>(2)
-      if (item.authorName.isNotBlank()) {
-        subtitleParts.add(getString(R.string.ai_tts_community_author, item.authorName))
+      val lines = ArrayList<String>(4)
+      lines.add(item.name)
+      val desc = item.description.ifBlank { getString(R.string.ai_tts_community_no_description) }
+      lines.add(desc)
+      val traits = formatTraits(item)
+      if (traits.isNotBlank()) {
+        lines.add(traits)
       }
-      subtitleParts.add(getString(R.string.ai_tts_community_downloads_count, item.downloads))
+      val footerParts = ArrayList<String>(2)
+      if (item.authorName.isNotBlank()) {
+        footerParts.add(getString(R.string.ai_tts_community_author, item.authorName))
+      }
+      footerParts.add(getString(R.string.ai_tts_community_downloads_count, item.downloads))
+      lines.add(footerParts.joinToString(" • "))
       val button = Button(this).apply {
         isAllCaps = false
-        text = "${item.name}\n${subtitleParts.joinToString(" • ")}"
+        text = lines.joinToString("\n")
         setOnClickListener { showVoiceDetailDialog(item) }
       }
       val lp = LinearLayout.LayoutParams(
@@ -181,6 +210,16 @@ class AiCommunityVoicesActivity : Activity() {
       setPadding(0, (4 * dp).toInt(), 0, (12 * dp).toInt())
     }
     container.addView(descriptionText)
+
+    val traits = formatTraits(item)
+    if (traits.isNotBlank()) {
+      val traitsView = TextView(this).apply {
+        text = traits
+        textSize = 14f
+        setPadding(0, 0, 0, (6 * dp).toInt())
+      }
+      container.addView(traitsView)
+    }
 
     val metaParts = ArrayList<String>(2)
     if (item.authorName.isNotBlank()) {
