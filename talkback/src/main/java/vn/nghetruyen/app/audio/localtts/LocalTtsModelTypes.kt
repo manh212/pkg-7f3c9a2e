@@ -555,6 +555,22 @@ internal object ClonedVoiceStore {
     }
 
     @Throws(IOException::class)
+    fun createPreviewDraftFromExportJson(
+        context: Context,
+        json: String,
+        expectedRevision: String = UPSTREAM_REVISION,
+    ): String = synchronized(monitor) {
+        val validated = parseExportedVoices(json, expectedRevision, emptySet(), emptyList())
+        val copy = JSONObject(validated.first().toString())
+        val id = "custom_" + UUID.randomUUID().toString().replace("-", "")
+        copy.put("id", id)
+        copy.put("saved", false)
+        copy.put("name", "")
+        write(context, id, copy)
+        id
+    }
+
+    @Throws(IOException::class)
     fun importVoicesJson(
         context: Context,
         json: String,

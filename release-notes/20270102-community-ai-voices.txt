@@ -1,0 +1,3 @@
+Thêm kho tải và chia sẻ giọng nói AI lên máy chủ:
+- Thêm mục Tải giọng nói mới ngay sau Quản lý nhân bản giọng nói khi chọn Giọng nói AI, cho phép xem mô tả ở đầu, nghe thử và tải xuống giọng người dùng khác chia sẻ.
+- Trong danh sách giọng đã nhân bản, thêm nút Tải giọng nói lên máy chủ (tự lấy tên giọng đã lưu, yêu cầu nhập mô tả tối thiểu 50 ký tự và công khai ngay khi lưu) và nút Xóa giọng này trên máy chủ nếu giọng đã được tải lên.

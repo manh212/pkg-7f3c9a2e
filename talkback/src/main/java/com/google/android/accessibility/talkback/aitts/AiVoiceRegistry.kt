@@ -157,6 +157,11 @@ object AiVoiceRegistry {
 
   @Synchronized
   @Throws(IOException::class)
+  fun createPreviewDraftFromExportJson(context: Context, json: String): String =
+    TurboLocalTtsBridge.createPreviewDraftFromExportJson(context, json)
+
+  @Synchronized
+  @Throws(IOException::class)
   fun importClonedVoicesJson(context: Context, json: String): vn.nghetruyen.app.audio.localtts.ClonedVoiceImportResult {
     val reserved = builtInVoices(context).flatMap { listOf(it.id, it.label) }.toSet()
     val result = TurboLocalTtsBridge.importClonedVoicesJson(context, json, reservedNames = reserved)

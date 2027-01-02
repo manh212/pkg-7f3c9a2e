@@ -9,6 +9,9 @@ import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Bundle
 import android.text.InputFilter
+import android.text.Editable
+import android.text.InputType
+import android.text.TextWatcher
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
@@ -17,6 +20,7 @@ import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.ScrollView
+import android.widget.TextView
 import android.widget.Toast
 import com.google.android.accessibility.talkback.R
 import java.io.IOException
@@ -743,10 +747,17 @@ class AiVoiceCloneActivity : Activity() {
   }
 
   private fun showVoiceActionsDialog(entry: AiVoiceRegistry.VoiceEntry) {
+    val uploadedServerId = CommunityVoiceClient.getUploadedServerId(this, entry.id)
+    val serverActionLabel = if (uploadedServerId == null) {
+      getString(R.string.ai_tts_community_upload_action)
+    } else {
+      getString(R.string.ai_tts_community_delete_server_action)
+    }
     val actions = arrayOf(
       getString(R.string.ai_tts_clone_preview_play),
       getString(R.string.ai_tts_clone_rename),
       getString(R.string.ai_tts_clone_export_one),
+      serverActionLabel,
       getString(R.string.ai_tts_clone_delete),
     )
     AlertDialog.Builder(this)
@@ -756,8 +767,126 @@ class AiVoiceCloneActivity : Activity() {
           0 -> previewWhenReady { playPreview(entry.id) }
           1 -> showRenameDialog(entry)
           2 -> onExportSingleClicked(entry)
-          3 -> showDeleteDialog(entry)
+          3 -> if (uploadedServerId == null) {
+            showUploadToServerDialog(entry)
+          } else {
+            showDeleteFromServerDialog(entry, uploadedServerId)
+          }
+          4 -> showDeleteDialog(entry)
         }
+      }
+      .setNegativeButton(android.R.string.cancel, null)
+      .show()
+  }
+
+  private fun showUploadToServerDialog(entry: AiVoiceRegistry.VoiceEntry) {
+    val dp = resources.displayMetrics.density
+    val pad = (16 * dp).toInt()
+    val container = LinearLayout(this).apply {
+      orientation = LinearLayout.VERTICAL
+      setPadding(pad, (8 * dp).toInt(), pad, 0)
+    }
+    val nameView = TextView(this).apply {
+      text = getString(R.string.ai_tts_community_upload_voice_name, entry.label)
+      textSize = 15f
+      setPadding(0, 0, 0, (8 * dp).toInt())
+    }
+    container.addView(nameView)
+
+    val counterView = TextView(this).apply {
+      text = getString(
+        R.string.ai_tts_community_description_counter,
+        0,
+        CommunityVoiceClient.MIN_DESCRIPTION_LENGTH,
+        CommunityVoiceClient.MAX_DESCRIPTION_LENGTH,
+      )
+      textSize = 13f
+      setPadding(0, 0, 0, (6 * dp).toInt())
+    }
+    container.addView(counterView)
+
+    val input = EditText(this).apply {
+      hint = getString(
+        R.string.ai_tts_community_description_hint,
+        CommunityVoiceClient.MIN_DESCRIPTION_LENGTH,
+      )
+      inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+      minLines = 3
+      maxLines = 6
+      filters = arrayOf(InputFilter.LengthFilter(CommunityVoiceClient.MAX_DESCRIPTION_LENGTH))
+    }
+    input.addTextChangedListener(object : TextWatcher {
+      override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+      override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+      override fun afterTextChanged(s: Editable?) {
+        val len = s?.toString()?.trim()?.length ?: 0
+        counterView.text = getString(
+          R.string.ai_tts_community_description_counter,
+          len,
+          CommunityVoiceClient.MIN_DESCRIPTION_LENGTH,
+          CommunityVoiceClient.MAX_DESCRIPTION_LENGTH,
+        )
+      }
+    })
+    container.addView(input, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+
+    val dialog = AlertDialog.Builder(this)
+      .setTitle(R.string.ai_tts_community_upload_action)
+      .setView(container)
+      .setPositiveButton(R.string.ai_tts_community_upload_save, null)
+      .setNegativeButton(android.R.string.cancel, null)
+      .show()
+    input.requestFocus()
+    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+      val description = try {
+        CommunityVoiceClient.validateDescription(input.text.toString())
+      } catch (e: IOException) {
+        input.error = e.message
+        input.requestFocus()
+        return@setOnClickListener
+      }
+      dialog.dismiss()
+      message(getString(R.string.ai_tts_community_uploading, entry.label))
+      val app = applicationContext
+      Thread({
+        val result = runCatching {
+          val json = AiVoiceRegistry.exportClonedVoiceJson(app, entry.id)
+          CommunityVoiceClient.uploadVoice(app, entry.id, entry.label, description, json)
+        }
+        runOnUiThread {
+          if (destroyed.get() || isFinishing) return@runOnUiThread
+          result.onSuccess {
+            message(getString(R.string.ai_tts_community_uploaded, entry.label))
+          }.onFailure { err ->
+            message(err.message?.takeIf { it.isNotBlank() }
+              ?: getString(R.string.ai_tts_community_upload_failed))
+          }
+        }
+      }, "ai-community-voice-upload").start()
+    }
+  }
+
+  private fun showDeleteFromServerDialog(entry: AiVoiceRegistry.VoiceEntry, serverId: String) {
+    AlertDialog.Builder(this)
+      .setTitle(R.string.ai_tts_community_delete_server_action)
+      .setMessage(getString(R.string.ai_tts_community_delete_server_confirm, entry.label))
+      .setPositiveButton(android.R.string.ok) { _, _ ->
+        message(getString(R.string.ai_tts_community_deleting_server, entry.label))
+        val app = applicationContext
+        Thread({
+          val result = runCatching {
+            CommunityVoiceClient.deleteUploadedVoice(app, entry.id, serverId)
+          }
+          runOnUiThread {
+            if (destroyed.get() || isFinishing) return@runOnUiThread
+            result.onSuccess {
+              message(getString(R.string.ai_tts_community_deleted_server, entry.label))
+            }.onFailure { err ->
+              message(err.message?.takeIf { it.isNotBlank() }
+                ?: getString(R.string.ai_tts_community_delete_server_failed))
+            }
+          }
+        }, "ai-community-voice-delete").start()
       }
       .setNegativeButton(android.R.string.cancel, null)
       .show()

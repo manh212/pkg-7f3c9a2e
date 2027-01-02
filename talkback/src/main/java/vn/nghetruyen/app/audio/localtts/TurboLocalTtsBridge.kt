@@ -152,6 +152,10 @@ object TurboLocalTtsBridge {
         ClonedVoiceStore.exportAllJson(context)
 
     @Throws(IOException::class)
+    @Throws(IOException::class)
+    fun createPreviewDraftFromExportJson(context: Context, json: String): String =
+        ClonedVoiceStore.createPreviewDraftFromExportJson(context, json)
+
     fun importClonedVoicesJson(
         context: Context,
         json: String,

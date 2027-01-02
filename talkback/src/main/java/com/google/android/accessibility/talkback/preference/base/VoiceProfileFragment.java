@@ -36,6 +36,7 @@ import com.google.android.accessibility.material.preference.AccessibilitySuiteLi
 import com.google.android.accessibility.material.preference.AccessibilitySuitePreference;
 import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.talkback.aitts.AiVoiceCloneActivity;
+import com.google.android.accessibility.talkback.aitts.AiCommunityVoicesActivity;
 import com.google.android.accessibility.talkback.actor.SpeechRateAndPitchActor;
 import com.google.android.accessibility.talkback.speech.VoiceProfileNames;
 import com.google.android.accessibility.utils.FormFactorUtils;
@@ -90,6 +91,7 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
 
   private @Nullable ListPreference languagePref;
   private @Nullable Preference cloneVoicePref;
+  private @Nullable Preference communityVoicesPref;
   private @Nullable ListPreference enginePrefRef;
   private @Nullable ListPreference aiQualityPref;
   private @Nullable ListPreference streamPref;
@@ -309,6 +311,20 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
           return true;
         });
     screen.addPreference(cloneVoicePref);
+
+    communityVoicesPref = new AccessibilitySuitePreference(context);
+    communityVoicesPref.setKey("ai_voice_community_download_action");
+    communityVoicesPref.setTitle(R.string.ai_tts_community_download_title);
+    communityVoicesPref.setSummary(R.string.ai_tts_community_download_summary);
+    communityVoicesPref.setPersistent(false);
+    communityVoicesPref.setIconSpaceReserved(false);
+    communityVoicesPref.setVisible(false);
+    communityVoicesPref.setOnPreferenceClickListener(
+        preference -> {
+          startActivity(new Intent(requireContext(), AiCommunityVoicesActivity.class));
+          return true;
+        });
+    screen.addPreference(communityVoicesPref);
 
     if (!isDefault()) {
       streamPref = addList(
@@ -746,6 +762,9 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
     }
     if (cloneVoicePref != null) {
       cloneVoicePref.setVisible(isAi);
+    }
+    if (communityVoicesPref != null) {
+      communityVoicesPref.setVisible(isAi);
     }
     if (isAi) {
       updateAiEngineProgressSummary(
