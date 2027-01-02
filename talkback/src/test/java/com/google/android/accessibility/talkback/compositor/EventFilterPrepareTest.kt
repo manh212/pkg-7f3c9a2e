@@ -83,6 +83,7 @@ class EventFilterPrepareTest {
 
   private lateinit var context: Context
   private lateinit var globalVariables: GlobalVariables
+  private lateinit var compositor: Compositor
   private lateinit var eventFilter: EventFilter
   private lateinit var root: AccessibilityNodeInfoCompat
   private lateinit var prev: AccessibilityNodeInfoCompat
@@ -159,7 +160,7 @@ class EventFilterPrepareTest {
     FormFactorUtils.initialize(context)
     val service = Robolectric.setupService(TestService::class.java)
     globalVariables = GlobalVariables(service, null, CollectionState(), null)
-    val compositor =
+    compositor =
       Compositor(
         context,
         null,
@@ -234,14 +235,59 @@ class EventFilterPrepareTest {
     focused.isEditable = true
     assertNull(EventFilter.adjacentWebText(prev, 1) { false })
     focused.isEditable = false
-    focused.isClickable = true
+    focused.isCheckable = true
     assertNull(EventFilter.adjacentWebText(prev, 1) { false })
+    focused.isCheckable = false
+    focused.isClickable = true
+    assertEquals("Focused item", EventFilter.adjacentWebText(prev, 1) { false })
     focused.isClickable = false
+    focused.isHeading = true
+    assertEquals("Focused item", EventFilter.adjacentWebText(prev, 1) { false })
+    focused.isHeading = false
+    focused.isSelected = true
+    assertEquals("Focused item", EventFilter.adjacentWebText(prev, 1) { false })
+    focused.isSelected = false
     focused.isVisibleToUser = false
     assertNull(EventFilter.adjacentWebText(prev, 1) { false })
     focused.isVisibleToUser = true
     focused.packageName = "other.app"
     assertNull(EventFilter.adjacentWebText(prev, 1) { false })
+  }
+
+  @Test
+  fun webAudioSupportsUpToTwentyFourSiblings() {
+    val window = AccessibilityWindowInfo()
+    shadowOf(window).apply {
+      setId(WINDOW_ID)
+      setType(AccessibilityWindowInfo.TYPE_APPLICATION)
+      setActive(true)
+      setFocused(true)
+      setBoundsInScreen(Rect(0, 0, 1080, 2340))
+    }
+    fun buildList(count: Int): AccessibilityNodeInfoCompat {
+      val container = AccessibilityNodeInfo.obtain(View(context)).apply {
+        packageName = APP_PACKAGE
+        className = "android.widget.LinearLayout"
+        isVisibleToUser = true
+        setBoundsInScreen(Rect(0, 0, 1080, 2340))
+        ReflectionHelpers.setField(this, "mSourceNodeId", nextId++)
+        ReflectionHelpers.setField(this, "mWindowId", WINDOW_ID)
+        shadowOf(this).setAccessibilityWindowInfo(window)
+      }
+      var firstChild: AccessibilityNodeInfoCompat? = null
+      for (i in 0 until count) {
+        val item = child(window, container, "Item $i", Rect(0, i * 40, 1080, (i + 1) * 40)).apply {
+          addAction(AccessibilityNodeInfo.ACTION_NEXT_HTML_ELEMENT)
+          addAction(AccessibilityNodeInfo.ACTION_PREVIOUS_HTML_ELEMENT)
+          className = "android.widget.TextView"
+          isClickable = true
+        }
+        if (i == 0) firstChild = item
+      }
+      return firstChild!!
+    }
+    assertEquals("Item 1", EventFilter.adjacentWebText(buildList(24), 1) { false })
+    assertNull(EventFilter.adjacentWebText(buildList(25), 1) { false })
   }
 
   private fun startWebPlan() {
@@ -624,5 +670,118 @@ class EventFilterPrepareTest {
     node.text = "Chào bạn 14:05"
     node.packageName = "example.player"
     assertEquals(false, EventFilter.chatAudioOnly(node))
+  }
+
+  @Test fun webAudioClimbsSingleChildWrappersAndReadsSimpleChildNodes() {
+    val window = AccessibilityWindowInfo()
+    shadowOf(window).apply {
+      setId(WINDOW_ID)
+      setType(AccessibilityWindowInfo.TYPE_APPLICATION)
+      setActive(true)
+      setFocused(true)
+      setBoundsInScreen(Rect(0, 0, 1080, 2340))
+    }
+    fun webNode(parent: AccessibilityNodeInfo?, text: String? = null): AccessibilityNodeInfoCompat {
+      val info = AccessibilityNodeInfo.obtain(View(context)).apply {
+        packageName = APP_PACKAGE
+        className = "android.view.View"
+        this.text = text
+        isVisibleToUser = true
+        isEnabled = true
+        setBoundsInScreen(Rect(0, 0, 1080, 200))
+        addAction(AccessibilityNodeInfo.ACTION_NEXT_HTML_ELEMENT)
+        addAction(AccessibilityNodeInfo.ACTION_PREVIOUS_HTML_ELEMENT)
+        ReflectionHelpers.setField(this, "mSourceNodeId", nextId++)
+        ReflectionHelpers.setField(this, "mWindowId", WINDOW_ID)
+        shadowOf(this).setAccessibilityWindowInfo(window)
+        shadowOf(this).setRefreshReturnValue(true)
+      }
+      if (parent != null) {
+        shadowOf(parent).addChild(info)
+      }
+      return AccessibilityNodeInfoCompat.wrap(info)
+    }
+
+    val container = webNode(null)
+    val leftOuter = webNode(container.unwrap())
+    val leftInner = webNode(leftOuter.unwrap())
+    val pivot = webNode(leftInner.unwrap(), "Current item")
+    val rightOuter = webNode(container.unwrap())
+    val rightInner = webNode(rightOuter.unwrap())
+    webNode(rightInner.unwrap(), "Next wrapped")
+    assertEquals("Next wrapped", EventFilter.adjacentWebText(pivot, 1) { false })
+
+    val tooDeepContainer = webNode(null)
+    val deepLeft1 = webNode(tooDeepContainer.unwrap())
+    val deepLeft2 = webNode(deepLeft1.unwrap())
+    val deepLeft3 = webNode(deepLeft2.unwrap())
+    val deepPivot = webNode(deepLeft3.unwrap(), "Deep pivot")
+    webNode(tooDeepContainer.unwrap(), "Too far")
+    assertNull(EventFilter.adjacentWebText(deepPivot, 1) { false })
+
+    val list = webNode(null)
+    val listPivot = webNode(list.unwrap(), "Anchor")
+    val twoLeaf = webNode(list.unwrap())
+    webNode(twoLeaf.unwrap(), "Heading")
+    webNode(twoLeaf.unwrap(), "Summary")
+    assertEquals("Heading, Summary", EventFilter.adjacentWebText(listPivot, 1) { false })
+
+    val threeLeafList = webNode(null)
+    val threePivot = webNode(threeLeafList.unwrap(), "Anchor")
+    val threeLeaf = webNode(threeLeafList.unwrap())
+    webNode(threeLeaf.unwrap(), "One")
+    webNode(threeLeaf.unwrap(), "Two")
+    webNode(threeLeaf.unwrap(), "Three")
+    assertNull(EventFilter.adjacentWebText(threePivot, 1) { false })
+
+    val secretList = webNode(null)
+    val secretPivot = webNode(secretList.unwrap(), "Anchor")
+    val secretParent = webNode(secretList.unwrap())
+    webNode(secretParent.unwrap(), "Label")
+    webNode(secretParent.unwrap(), "Secret").isPassword = true
+    assertNull(EventFilter.adjacentWebText(secretPivot, 1) { false })
+  }
+
+  @Test fun speakWebFocusFromProbeSpeaksOnceAndSuppressesDuplicateFocusEvent() {
+    val spoken = mutableListOf<String>()
+    compositor.setSpeaker(object : Compositor.Speaker {
+      override fun speak(
+        text: CharSequence,
+        eventId: com.google.android.accessibility.utils.Performance.EventId?,
+        options: com.google.android.accessibility.utils.output.SpeechController.SpeakOptions,
+      ) {
+        spoken.add(text.toString())
+      }
+
+      override fun addSpeech(
+        text: CharSequence,
+        eventId: com.google.android.accessibility.utils.Performance.EventId?,
+        speechParams: android.os.Bundle,
+        statusNotifier: com.google.android.accessibility.utils.output.SpeechCacheManager.LoadSpeechResultNotifier,
+      ) {}
+    })
+    webTextRow()
+    val webNode = next.apply {
+      text = "Web heading"
+      isVisibleToUser = true
+      isEnabled = true
+    }
+    val actionTime = android.os.SystemClock.uptimeMillis()
+    assertTrue(eventFilter.speakWebFocusFromProbe(webNode, actionTime))
+    assertEquals(1, spoken.size)
+    assertEquals(false, eventFilter.speakWebFocusFromProbe(webNode, actionTime))
+    assertEquals(1, spoken.size)
+
+    val event = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED).apply {
+      eventTime = actionTime + 5
+      packageName = APP_PACKAGE
+      className = webNode.className
+      text.add(webNode.text)
+    }
+    shadowOf(event).setWindowId(WINDOW_ID)
+    com.google.android.accessibility.talkback.FocusEventSource.dispatch(event, webNode) {
+      eventFilter.sendEvent(event, null, webNode)
+    }
+    assertEquals(1, spoken.size)
   }
 }

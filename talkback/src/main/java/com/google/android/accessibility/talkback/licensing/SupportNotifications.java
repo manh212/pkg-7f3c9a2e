@@ -7,6 +7,8 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.media.AudioAttributes;
+import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
@@ -204,8 +206,17 @@ public final class SupportNotifications {
   static void notifyUpdate(Context context, String ticket, String subject, String text, String identity) {
     NotificationManager manager = context.getSystemService(NotificationManager.class);
     if (manager == null) return;
-    manager.createNotificationChannel(new NotificationChannel(CHANNEL,
-        "Cập nhật yêu cầu hỗ trợ", NotificationManager.IMPORTANCE_HIGH));
+    NotificationChannel channel = new NotificationChannel(CHANNEL,
+        "Cập nhật yêu cầu hỗ trợ", NotificationManager.IMPORTANCE_HIGH);
+    AudioAttributes audio =
+        new AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build();
+    channel.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION), audio);
+    channel.enableVibration(true);
+    channel.setShowBadge(true);
+    manager.createNotificationChannel(channel);
     Intent open = new Intent(context, SupportActivity.class).putExtra(TICKET, ticket)
         .setData(Uri.parse("meridian://support/" + ticket))
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);

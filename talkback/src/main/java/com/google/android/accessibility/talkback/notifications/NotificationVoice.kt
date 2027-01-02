@@ -33,6 +33,7 @@ import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.utils.SharedPreferencesUtils
 import com.google.android.accessibility.utils.output.FailoverTextToSpeech
 import com.google.android.accessibility.utils.output.InternalAiTts
+import com.google.android.accessibility.utils.output.VoiceProfiles
 import com.google.android.accessibility.utils.output.VoiceProfiles.VoiceProfile
 import com.google.android.libraries.accessibility.utils.log.LogUtils
 import java.util.Locale
@@ -133,7 +134,29 @@ class NotificationVoice(
       if (pending.isNotEmpty()) connect()
     } else if (ready) {
       applyVoice()
+      if (audioStream == null && previous?.stream != profile.stream) {
+        tts?.let(::applyAudioAttributes)
+      }
     }
+  }
+
+  private fun resolvedAudioStream(): Int {
+    audioStream?.let { return it }
+    val prefs = SharedPreferencesUtils.getSharedPreferences(context)
+    val profileStream = profile?.stream.orEmpty()
+    val value = profileStream.ifEmpty { FailoverTextToSpeech.chosenSpeechStream(prefs) }
+    return FailoverTextToSpeech.audioStreamForValue(value)
+  }
+
+  private fun applyAudioAttributes(tts: TextToSpeech) {
+    val stream = resolvedAudioStream()
+    val attributes = AudioAttributes.Builder().setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+    if (stream == AudioManager.STREAM_RING) {
+      attributes.setLegacyStreamType(AudioManager.STREAM_RING)
+    } else {
+      attributes.setUsage(FailoverTextToSpeech.audioUsageForStream(stream))
+    }
+    tts.setAudioAttributes(attributes.build())
   }
 
   private fun isUsingAi(): Boolean = InternalAiTts.isAiEngine(profile?.engine)
@@ -214,16 +237,7 @@ class NotificationVoice(
       return
     }
     ready = true
-    val attributes = AudioAttributes.Builder().setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-    if (audioStream == AudioManager.STREAM_RING) {
-      attributes.setLegacyStreamType(AudioManager.STREAM_RING)
-    } else {
-      attributes.setUsage(
-        audioStream?.let(FailoverTextToSpeech::audioUsageForStream)
-          ?: FailoverTextToSpeech.speechUsage(context),
-      )
-    }
-    tts.setAudioAttributes(attributes.build())
+    applyAudioAttributes(tts)
     tts.setOnUtteranceProgressListener(
       object : UtteranceProgressListener() {
         override fun onStart(utteranceId: String) {
@@ -490,8 +504,7 @@ class NotificationVoice(
       val defaultPitch = Settings.Secure.getInt(resolver, Settings.Secure.TTS_DEFAULT_PITCH, 100) / 100f
       val minVolume = context.resources.getInteger(R.integer.pref_speech_volume_min)
       val volume = maxOf(profile.volume, minVolume) / 100f
-      val stream = audioStream ?: FailoverTextToSpeech.audioStreamForValue(
-        FailoverTextToSpeech.chosenSpeechStream(SharedPreferencesUtils.getSharedPreferences(context)))
+      val stream = resolvedAudioStream()
       request.listener?.let { listeners[request.id] = it }
       unstarted[request.id] = request
       syncSpeechState()
@@ -502,9 +515,10 @@ class NotificationVoice(
         profile.voice,
         (profile.rate * defaultRate).coerceIn(0.5f, 3.0f),
         (profile.pitch * defaultPitch).coerceIn(0.8f, 1.25f),
-        volume.coerceIn(0f, 1f),
+        volume.coerceIn(0f, VoiceProfiles.MAX_VOLUME / 100f),
         stream,
         request.flush,
+        profile.aiQuality,
         request.id,
         object : InternalAiTts.UtteranceCallback {
           override fun onStart(utteranceId: String?) {

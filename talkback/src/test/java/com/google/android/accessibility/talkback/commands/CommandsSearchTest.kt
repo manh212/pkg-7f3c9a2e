@@ -3,13 +3,14 @@ package com.google.android.accessibility.talkback.commands
 import android.os.Looper
 import android.widget.Button
 import android.widget.LinearLayout
-import android.widget.SearchView
+import android.view.View
 import android.widget.Spinner
 import androidx.fragment.app.FragmentActivity
 import androidx.preference.Preference
 import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.gesture.extended.EdgeGesture
 import com.google.android.accessibility.talkback.preference.base.GestureListPreference
+import com.google.android.accessibility.talkback.preference.base.AccessibleSearchBar
 import com.google.android.accessibility.talkback.preference.base.SearchMatcher
 import com.google.android.accessibility.utils.FormFactorUtils
 import com.google.android.accessibility.utils.SharedPreferencesUtils
@@ -61,7 +62,7 @@ class CommandsSearchTest {
   @Test
   fun topHeaderOrderIsSearchMoreOptionsAndGroupFilterSpinner() {
     val root = fragment().requireView() as LinearLayout
-    assertTrue(root.getChildAt(0) is SearchView)
+    assertTrue(root.getChildAt(0) is AccessibleSearchBar)
     assertTrue(root.getChildAt(1) is Button)
     val spinner = root.getChildAt(2) as Spinner
     assertTrue(spinner.count > 1)
@@ -74,7 +75,7 @@ class CommandsSearchTest {
     val buttons = (0 until root.childCount).map { root.getChildAt(it) }.filterIsInstance<Button>()
     val button = buttons.single()
     assertEquals(5, root.childCount)
-    assertTrue(root.getChildAt(0) is SearchView)
+    assertTrue(root.getChildAt(0) is AccessibleSearchBar)
     assertEquals(root.getChildAt(1), button)
     assertTrue(root.getChildAt(2) is Spinner)
     assertTrue(root.getChildAt(3) is Spinner)
@@ -97,7 +98,7 @@ class CommandsSearchTest {
     val matches = Commands.searchForLauncher(context, "cai dat tro nang")
     assertEquals(1, matches.count { it.value == command.value })
     assertEquals(context.getString(command.label), matches.single { it.value == command.value }.label)
-    search().setQuery("cai dat tro nang", false)
+    search().setQuery("cai dat tro nang")
     assertTrue(isCommandVisible(command.value))
     assertTrue(Commands.searchForLauncher(context, " ").isEmpty())
   }
@@ -107,22 +108,25 @@ class CommandsSearchTest {
     val fragment = fragment()
     val search = search()
     val label = controller.get().getString(R.string.shortcut_take_screenshot)
-    search.setIconified(false)
-    search.setQuery(SearchMatcher.normalize(label).split(" ").reversed().joinToString(" "), false)
+    assertEquals(View.GONE, search.clearButton.visibility)
+    search.setQuery(SearchMatcher.normalize(label).split(" ").reversed().joinToString(" "))
+    assertEquals(View.VISIBLE, search.clearButton.visibility)
     assertTrue(isCommandVisible(value))
     val composing = Normalizer.normalize(label, Normalizer.Form.NFD)
-    search.setQuery(composing, false)
+    search.setQuery(composing)
     assertTrue(isCommandVisible(value))
     shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3))
     assertTrue(isCommandVisible(value))
-    assertEquals(composing, search.query.toString())
-    search.setQuery("khongco-ketqua-123456", false)
+    assertEquals(composing, search.getQuery())
+    search.setQuery("khongco-ketqua-123456")
     assertTrue(requireNotNull(fragment.findPreference<Preference>("pref_commands_no_results")).isVisible)
     assertFalse(isCommandVisible(value))
-    search.setQuery(SearchMatcher.normalize(label), false)
+    search.setQuery(SearchMatcher.normalize(label))
     assertNull(fragment.findPreference<Preference>("pref_commands_no_results"))
     assertTrue(isCommandVisible(value))
-    search.setQuery("", false)
+    search.clearButton.performClick()
+    assertEquals("", search.getQuery())
+    assertEquals(View.GONE, search.clearButton.visibility)
     assertNotNull(fragment.findPreference<Preference>("pref_commands_results"))
     assertTrue(isCommandVisible(value))
   }
@@ -130,12 +134,12 @@ class CommandsSearchTest {
   @Test
   fun queryAndAssignedFilterSurviveActivityRecreation() {
     val query = SearchMatcher.normalize(controller.get().getString(R.string.shortcut_take_screenshot))
-    search().setQuery(query, false)
+    search().setQuery(query)
     fragment().setShowAssignedOnlyForTest(true)
     assertTrue(isCommandVisible(value))
     controller.recreate()
     shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3))
-    assertEquals(query, search().query.toString())
+    assertEquals(query, search().getQuery())
     assertEquals(true, fragment().showAssignedOnly)
     assertTrue(isCommandVisible(value))
   }
@@ -146,7 +150,7 @@ class CommandsSearchTest {
       "noi them vao bo nho tam" to listOf(controller.get().getString(R.string.shortcut_value_add_to_clipboard)),
       "doc ngay va gio hien tai" to listOf(controller.get().getString(R.string.shortcut_value_announce_current_time_and_date)),
     )) {
-      search().setQuery(query, false)
+      search().setQuery(query)
       for (command in commands) {
         assertTrue("Command is not visible for query $query: $command", isCommandVisible(command))
       }
@@ -159,7 +163,7 @@ class CommandsSearchTest {
   private fun fragment(): CommandsFragment =
     controller.get().supportFragmentManager.findFragmentByTag("commands") as CommandsFragment
 
-  private fun search(): SearchView = (fragment().requireView() as LinearLayout).getChildAt(0) as SearchView
+  private fun search(): AccessibleSearchBar = (fragment().requireView() as LinearLayout).getChildAt(0) as AccessibleSearchBar
 }
 
 class CommandsSearchActivity : FragmentActivity() {

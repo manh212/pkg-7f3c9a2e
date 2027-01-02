@@ -28,7 +28,6 @@ import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.PopupMenu
-import android.widget.SearchView
 import android.widget.Spinner
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
@@ -55,6 +54,7 @@ import com.google.android.accessibility.talkback.gesture.extended.EdgeGesture
 import com.google.android.accessibility.talkback.keyboard.KeyComboManager
 import com.google.android.accessibility.talkback.preference.PreferencesActivityUtils
 import com.google.android.accessibility.talkback.preference.base.KeyboardShortcutDialogPreference
+import com.google.android.accessibility.talkback.preference.base.AccessibleSearchBar
 import com.google.android.accessibility.talkback.preference.base.SearchMatcher
 import com.google.android.accessibility.talkback.preference.base.TalkBackGestureShortcutPreferenceFragment
 import com.google.android.accessibility.talkback.preference.base.TalkbackBaseFragment
@@ -90,7 +90,7 @@ class CommandsFragment : TalkbackBaseFragment() {
 
   private var selectedFilterId: String = FILTER_ALL_KEY
   private var selectedTargetFilterId: String = TARGET_FILTER_ALL
-  private var search: SearchView? = null
+  private var search: AccessibleSearchBar? = null
   private var moreOptionsButton: Button? = null
   private var groupFilterSpinner: Spinner? = null
   private var targetFilterSpinner: Spinner? = null
@@ -145,33 +145,29 @@ class CommandsFragment : TalkbackBaseFragment() {
     val horizontalPad = (16 * context.resources.displayMetrics.density).toInt()
     val verticalPad = (6 * context.resources.displayMetrics.density).toInt()
 
-    // 1. Search (first)
     val searchView =
-      SearchView(context).apply {
-        setIconifiedByDefault(true)
-        setQueryHint(getString(R.string.commands_search_title))
+      AccessibleSearchBar(context).apply {
+        setHint(getString(R.string.commands_search_title))
         isSaveFromParentEnabled = false
         setQuery(searchQuery, false)
         clearFocus()
-        setOnQueryTextListener(
-          object : SearchView.OnQueryTextListener {
-            override fun onQueryTextSubmit(query: String): Boolean {
+        setListener(
+          object : AccessibleSearchBar.Listener {
+            override fun onQuerySubmitted(query: String) {
               if (searchQuery != query) {
                 searchQuery = query
                 selectedCommandValue = null
               }
               renderCommands()
               dismissKeyboard()
-              return true
             }
 
-            override fun onQueryTextChange(query: String): Boolean {
+            override fun onQueryChanged(query: String) {
               if (searchQuery != query) {
                 searchQuery = query
                 selectedCommandValue = null
                 renderCommands()
               }
-              return true
             }
           }
         )
@@ -290,7 +286,7 @@ class CommandsFragment : TalkbackBaseFragment() {
   }
 
   override fun onDestroyView() {
-    search?.setOnQueryTextListener(null)
+    search?.setListener(null)
     search = null
     moreOptionsButton?.setOnClickListener(null)
     moreOptionsButton = null
@@ -836,10 +832,7 @@ class CommandsFragment : TalkbackBaseFragment() {
   }
 
   private fun dismissKeyboard() {
-    val searchView = search ?: return
-    searchView.clearFocus()
-    val keyboard = requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
-    keyboard?.hideSoftInputFromWindow(searchView.windowToken, 0)
+    search?.dismissKeyboard()
   }
 
   companion object {

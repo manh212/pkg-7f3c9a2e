@@ -126,7 +126,7 @@ public class AccessibilityFocusInterpreterTest {
     touchMonitor.onAccessibilityEvent(
         AccessibilityEvent.obtain(AccessibilityEvent.TYPE_TOUCH_INTERACTION_END));
     interpreter.onTouchInteractionEnded();
-    shadowOf(Looper.getMainLooper()).idleFor(63, TimeUnit.MILLISECONDS);
+    shadowOf(Looper.getMainLooper()).idleFor(31, TimeUnit.MILLISECONDS);
     assertTrue(receiver.interpretations.isEmpty());
     shadowOf(Looper.getMainLooper()).idleFor(1, TimeUnit.MILLISECONDS);
     assertEquals(1, receiver.interpretations.size());
@@ -145,7 +145,7 @@ public class AccessibilityFocusInterpreterTest {
     interpreter.onManualScroll(interpretation);
     assertTrue(interpreter.isManualScrollPending());
 
-    shadowOf(Looper.getMainLooper()).idleFor(179, TimeUnit.MILLISECONDS);
+    shadowOf(Looper.getMainLooper()).idleFor(89, TimeUnit.MILLISECONDS);
     assertTrue(receiver.interpretations.isEmpty());
     assertTrue(interpreter.isManualScrollPending());
 
@@ -218,5 +218,18 @@ public class AccessibilityFocusInterpreterTest {
     assertTrue(!AccessibilityFocusInterpreter.isDecorativeWebMarker(node));
     node.setText(".");
     assertTrue(!AccessibilityFocusInterpreter.isDecorativeWebMarker(node));
+  }
+
+  @Test
+  public void isAutoScrollBlockingManualTouch_respectsNewTouchAndWindow() {
+    assertTrue(AccessibilityFocusInterpreter.isAutoScrollBlockingManualTouch(1000L, 900L, 1200L, 500L));
+    assertTrue(
+        AccessibilityFocusInterpreter.isAutoScrollBlockingManualTouch(1000L, 1000L, 1499L, 500L));
+    assertFalse(
+        AccessibilityFocusInterpreter.isAutoScrollBlockingManualTouch(1000L, 1001L, 1200L, 500L));
+    assertFalse(
+        AccessibilityFocusInterpreter.isAutoScrollBlockingManualTouch(1000L, 900L, 1500L, 500L));
+    assertFalse(
+        AccessibilityFocusInterpreter.isAutoScrollBlockingManualTouch(0L, 0L, 100L, 500L));
   }
 }

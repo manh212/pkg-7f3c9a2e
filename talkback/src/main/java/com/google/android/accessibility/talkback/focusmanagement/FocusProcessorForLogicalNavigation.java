@@ -684,27 +684,38 @@ public class FocusProcessorForLogicalNavigation {
     }
     Rect itemBounds = new Rect();
     (item != null ? item : focused).getBoundsInScreen(itemBounds);
-    // Another item on screen past this one: the next swipe needn't scroll. Checked first, as it
-    // reads no more than the list's children.
-    if (item != null && hasItemBeyond(list, item, itemBounds, forward)) {
+    Rect listBounds = new Rect();
+    list.getBoundsInScreen(listBounds);
+    int page = learnedPage(list);
+    if (page > listBounds.height()) {
+      LogUtils.d(TAG, "Forgetting a page of %d px, taller than the list.", page);
+      forgetPage(list);
+      page = 0;
+    }
+    int beyondCount = item != null ? countItemsBeyond(list, item, itemBounds, forward) : 0;
+    boolean penultimateReady =
+        tallClippedPages == 0
+            && beyondCount == 1
+            && staysAfterPage(itemBounds, listBounds, page, minRemainPx, forward);
+    if (beyondCount > 0 && !penultimateReady) {
       nextShown[0] = true;
       return null;
     }
-    // The next item as a swipe would find it in the list: if it is on screen, a swipe needn't
-    // scroll.
-    TraversalStrategy localTraversalStrategy =
-        buildBoundedLogicalStrategy(list, searchDirection, ORDER_BUILD_FOREGROUND_BUDGET_MS);
-    Filter<AccessibilityNodeInfoCompat> nodeFilter =
-        CollapseEngine.composeNodeFilter(
-            service,
-            NavigationTarget.createNodeFilter(
-                NavigationTarget.TARGET_DEFAULT, localTraversalStrategy.getSpeakingNodesCache()));
-    AccessibilityNodeInfoCompat next =
-        TraversalStrategyUtils.searchFocus(
-            localTraversalStrategy, focused, searchDirection, nodeFilter);
-    if (next != null && AccessibilityNodeInfoUtils.isVisible(next)) {
-      nextShown[0] = true;
-      return null;
+    if (!penultimateReady) {
+      TraversalStrategy localTraversalStrategy =
+          buildBoundedLogicalStrategy(list, searchDirection, ORDER_BUILD_FOREGROUND_BUDGET_MS);
+      Filter<AccessibilityNodeInfoCompat> nodeFilter =
+          CollapseEngine.composeNodeFilter(
+              service,
+              NavigationTarget.createNodeFilter(
+                  NavigationTarget.TARGET_DEFAULT, localTraversalStrategy.getSpeakingNodesCache()));
+      AccessibilityNodeInfoCompat next =
+          TraversalStrategyUtils.searchFocus(
+              localTraversalStrategy, focused, searchDirection, nodeFilter);
+      if (next != null && AccessibilityNodeInfoUtils.isVisible(next)) {
+        nextShown[0] = true;
+        return null;
+      }
     }
     Integer direction =
         scrollableNodeInfo.getSupportedScrollDirection(searchDirection);
@@ -720,14 +731,6 @@ public class FocusProcessorForLogicalNavigation {
         : scrollAction != AccessibilityNodeInfoCompat.ACTION_SCROLL_BACKWARD
             && scrollAction != AccessibilityActionCompat.ACTION_SCROLL_UP.getId()) {
       return null;
-    }
-    Rect listBounds = new Rect();
-    list.getBoundsInScreen(listBounds);
-    int page = learnedPage(list);
-    if (page > listBounds.height()) {
-      LogUtils.d(TAG, "Forgetting a page of %d px, taller than the list.", page);
-      forgetPage(list);
-      page = 0;
     }
     Rect itemParentBounds = new Rect();
     if (allowTallClipped) {
@@ -869,14 +872,22 @@ public class FocusProcessorForLogicalNavigation {
             || className.toString().endsWith("ListView"));
   }
 
-  /** Whether another item of {@code list} on screen lies past {@code item} going that way. */
   private static boolean hasItemBeyond(
+      AccessibilityNodeInfoCompat list,
+      AccessibilityNodeInfoCompat item,
+      Rect itemBounds,
+      boolean forward) {
+    return countItemsBeyond(list, item, itemBounds, forward) > 0;
+  }
+
+  private static int countItemsBeyond(
       AccessibilityNodeInfoCompat list,
       AccessibilityNodeInfoCompat item,
       Rect itemBounds,
       boolean forward) {
     int children = Math.min(list.getChildCount(), MAX_LIST_CHILDREN_CHECKED);
     Rect bounds = new Rect();
+    int count = 0;
     for (int i = 0; i < children; i++) {
       AccessibilityNodeInfoCompat child = list.getChild(i);
       if (child == null
@@ -887,10 +898,13 @@ public class FocusProcessorForLogicalNavigation {
       }
       child.getBoundsInScreen(bounds);
       if (forward ? bounds.bottom > itemBounds.bottom : bounds.top < itemBounds.top) {
-        return true;
+        count++;
+        if (count >= 2) {
+          return count;
+        }
       }
     }
-    return false;
+    return count;
   }
 
   private static final int MAX_LIST_CHILDREN_CHECKED = 30;
@@ -5675,11 +5689,14 @@ public class FocusProcessorForLogicalNavigation {
             && navigationAction.targetType == NavigationTarget.TARGET_DEFAULT
             && (contentUp || contentDown)
         ? nativeScrollFinish(scrollable, pivot, contentUp) : null;
-    // Use SCROLL_TIMEOUT_LONG_MS since auto scroll may find some scrollable containers that request
-    // a longer time to finish the scrolling action(like home screen), a short timeout will make
-    // TalkBack detects the scroll action always fail, even through it's actually success.
     Performance.getInstance().onNavigationDetail(
         eventId, "scroll_attempt", navigationAction.autoScrollAttempt + 1);
+    ScrollTimeout scrollTimeout =
+        AccessibilityNodeInfoUtils.isStandardScrollableContainer(scrollable)
+                && !isPager(scrollable)
+                && !HomeScreenPages.isWorkspace(service, scrollable)
+            ? ScrollTimeout.SCROLL_TIMEOUT_SHORT
+            : ScrollTimeout.SCROLL_TIMEOUT_LONG;
     boolean scrolled =
         performScrollActionInternal(
             ScrollActionRecord.ACTION_AUTO_SCROLL,
@@ -5687,7 +5704,7 @@ public class FocusProcessorForLogicalNavigation {
             pivot,
             scrollAction,
             navigationAction,
-            ScrollTimeout.SCROLL_TIMEOUT_LONG,
+            scrollTimeout,
             autoScrollChecker,
             eventId);
     if (scrolled

@@ -26,16 +26,19 @@ class NotificationListenerPolicyTest {
       .build()
 
   @Test
-  fun onlyIncomingSmsChannelsAndMessageCategoryAdmitHostPosts() {
+  fun incomingSmsAndMeridianAlertChannelsAdmitHostPosts() {
     for (channel in listOf("tin_moi", "tin_moi_am_rieng")) {
       assertTrue(policy.accepts(true, post(channel), high))
       assertFalse(policy.accepts(true, post(channel, Notification.CATEGORY_SERVICE), high))
     }
-    for (channel in listOf("tin_moi_other", "thong_tin", "meridian_support_updates", "meridian_forum", "recorder")) {
+    for (channel in listOf("meridian_inbox_alerts", "meridian_support_updates", "meridian_forum_alerts", "meridian_role_updates")) {
+      assertTrue(policy.accepts(true, post(channel), high))
+    }
+    assertTrue(policy.accepts(true, post("meridian_forum_alerts", Notification.CATEGORY_SOCIAL), high))
+    for (channel in listOf("tin_moi_other", "thong_tin", "meridian_inbox_quiet", "meridian_forum", "recorder")) {
       assertFalse(policy.accepts(true, post(channel), high))
       assertTrue(policy.accepts(false, post(channel), high))
     }
-    assertFalse(policy.accepts(true, post("meridian_forum", Notification.CATEGORY_SOCIAL), high))
     assertFalse(policy.accepts(true, post("recorder", Notification.CATEGORY_SERVICE), high))
   }
 

@@ -384,6 +384,21 @@ public class VoiceProfilesTest {
     assertFalse(prefs.values.containsKey(SpeechEqualizer.onKey(id)));
   }
 
+  @Test
+  public void readIncludesAiQualityAndStreamAndDeleteRemovesAiQuality() {
+    String id = create("AI Reader", InternalAiTts.ENGINE_ID);
+    InternalAiTts.setProfileQuality(prefs, id, InternalAiTts.QUALITY_HIGH);
+    prefs.edit().putString(VoiceProfiles.key(id, VoiceProfiles.STREAM), "media").apply();
+
+    VoiceProfile profile = VoiceProfiles.read(prefs, id);
+    assertEquals(InternalAiTts.QUALITY_HIGH, profile.aiQuality());
+    assertEquals("media", profile.stream());
+
+    VoiceProfiles.delete(prefs, id);
+    assertFalse(
+        prefs.values.containsKey(VoiceProfiles.key(id, InternalAiTts.PROFILE_FIELD_AI_QUALITY)));
+  }
+
   private String create(String name, String engine) {
     return VoiceProfiles.create(prefs, name, engine, "80", "1.5", "0.9", true, "", true);
   }

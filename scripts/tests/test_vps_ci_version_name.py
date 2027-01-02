@@ -38,13 +38,23 @@ class HostVersionPublicationTests(unittest.TestCase):
                     "source_commit": commit,
                     "host_api": 3,
                 }))
-            with patch.dict(os.environ, GITHUB_SHA=commit), patch.object(vps_ci, "batch") as send:
+            with patch.dict(os.environ, GITHUB_SHA=commit), \
+                    patch.object(vps_ci, "previous_published_commit", return_value="c" * 40) as previous, \
+                    patch.object(vps_ci, "collect_stable_release_inputs", return_value=(
+                        [{"id": "new", "text": "Sửa lỗi"}],
+                        ["Title: Fix input Description: Restore keyboard focus."]
+                    )) as inputs, patch.object(vps_ci, "batch") as send:
                 vps_ci.publish_host(root, 100004421, "2027.1")
                 role, files, metadata = send.call_args.args
                 self.assertEqual("host", role)
                 self.assertEqual(apk, files["meridian.apk"])
                 self.assertEqual("2027.1", metadata["version_name"])
                 self.assertEqual(100004421, metadata["version"])
+                previous.assert_called_once_with(beta=False)
+                inputs.assert_called_once_with("c" * 40)
+                self.assertEqual(metadata["release_notes"], [{"id": "new", "text": "Sửa lỗi"}])
+                self.assertEqual(metadata["commit_summaries"],
+                                 ["Title: Fix input Description: Restore keyboard focus."])
                 with self.assertRaises(ValueError):
                     vps_ci.publish_host(root, 100004421, "2027.1-dev.2")
                 self.assertEqual(1, send.call_count)

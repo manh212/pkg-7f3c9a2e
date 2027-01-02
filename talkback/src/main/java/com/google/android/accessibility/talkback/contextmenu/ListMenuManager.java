@@ -456,7 +456,7 @@ public class ListMenuManager implements WindowEventHandler, AccessibilityEventLi
     // Perform the action last (i.e. we want to make it almost like we're performing the
     // deferred action with a 0-ms delay).
     if (deferredAction == null) {
-      if (menuItem.getItemId() == R.id.speech_history && dialogShowing) {
+      if ((menuItem.getItemId() == R.id.speech_history || menuItem.getItemId() == R.id.command_search) && dialogShowing) {
         new Handler(Looper.getMainLooper())
             .post(
                 () -> {

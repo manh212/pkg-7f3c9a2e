@@ -7,13 +7,16 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.media.AudioAttributes;
+import android.media.RingtoneManager;
 import android.net.Uri;
 import io.meridian.licensing.VpsStore;
 import io.meridian.licensing.ForumProtocol;
 import org.json.JSONObject;
 
 public final class ForumNotifications {
-  private static final String CHANNEL = "meridian_forum";
+  public static final String CHANNEL = "meridian_forum_alerts";
+  private static final String LEGACY_CHANNEL = "meridian_forum";
   private static Monitor monitor;
 
   private ForumNotifications() {}
@@ -118,8 +121,18 @@ public final class ForumNotifications {
       Class<?> activity, String topic) {
     NotificationManager manager = context.getSystemService(NotificationManager.class);
     if (manager == null || !manager.areNotificationsEnabled()) return;
-    manager.createNotificationChannel(new NotificationChannel(CHANNEL,
-        "Thông báo Meridian", NotificationManager.IMPORTANCE_DEFAULT));
+    manager.deleteNotificationChannel(LEGACY_CHANNEL);
+    NotificationChannel channel = new NotificationChannel(CHANNEL,
+        "Thông báo Meridian", NotificationManager.IMPORTANCE_HIGH);
+    AudioAttributes audio =
+        new AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build();
+    channel.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION), audio);
+    channel.enableVibration(true);
+    channel.setShowBadge(true);
+    manager.createNotificationChannel(channel);
     Intent intent = new Intent(context, activity).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
         | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
     if (!topic.isEmpty()) intent.putExtra("forumTopic", topic);

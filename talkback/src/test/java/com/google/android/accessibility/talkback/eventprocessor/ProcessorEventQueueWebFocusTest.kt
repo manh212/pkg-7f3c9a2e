@@ -97,14 +97,13 @@ class ProcessorEventQueueWebFocusTest {
 
     send(focus("web", web = true))
 
-    assertEquals(listOf("window", "announcement", "notification", "native", "web"), handled)
+    assertEquals(listOf("window", "announcement", "notification", "web"), handled)
     runQueue()
     assertEquals(
       listOf(
         "window",
         "announcement",
         "notification",
-        "native",
         "web",
         "content-1",
         "scrolled",
@@ -165,6 +164,6 @@ class ProcessorEventQueueWebFocusTest {
 
     runQueue()
 
-    assertEquals(listOf("native-1", "native-2", "web", "native-3", "native-4"), handled)
+    assertEquals(listOf("web", "native-3", "native-4"), handled)
   }
 }

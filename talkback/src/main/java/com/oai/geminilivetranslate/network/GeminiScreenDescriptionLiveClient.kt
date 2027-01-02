@@ -1,6 +1,8 @@
 package com.oai.geminilivetranslate.network
 
+import com.google.android.accessibility.talkback.actor.gemini.VpsLiveWebSocket
 import com.google.android.accessibility.talkback.livescreencontrol.LiveControlTrace
+import com.google.android.accessibility.talkback.livescreencontrol.LiveFailure
 import com.google.android.accessibility.talkback.livescreencontrol.ServerEventTrace
 import android.os.SystemClock
 import com.oai.geminilivetranslate.core.ScreenControlProtocol
@@ -128,13 +130,14 @@ class GeminiScreenDescriptionLiveClient(
                     val wasReady = setupComplete.getAndSet(false)
                     turnInFlight.set(false)
                     if (explicitlyClosed.get()) return
-                    if (goAwayRequested.get()) {
+                    val failure = LiveFailure.classify(code, reason)
+                    if (failure.recoverable && goAwayRequested.get()) {
                         reconnectFromGoAway("server-closed-after-goaway")
                         return
                     }
                     LiveControlTrace.event("bidi socket_closed code=$code ready=$wasReady")
-                    if (!wasReady && currentUsedResumption && recoverWithoutResumption("close_$code")) return
-                    if (wasReady && recoverableClose(code) && recoverConnection()) return
+                    if (failure.recoverable && !wasReady && currentUsedResumption && recoverWithoutResumption("close_$code")) return
+                    if (failure.recoverable && wasReady && recoverableClose(code) && recoverConnection()) return
                     if (terminalDelivered.compareAndSet(false, true)) {
                         listener.onClosed("$code: $reason")
                     }
@@ -145,20 +148,28 @@ class GeminiScreenDescriptionLiveClient(
                     val wasReady = setupComplete.getAndSet(false)
                     turnInFlight.set(false)
                     if (explicitlyClosed.get()) return
-                    if (goAwayRequested.get()) {
+                    val error = when {
+                        response != null -> GeminiLiveClient.GeminiApiException(
+                            response.code(),
+                            handshakeDetail(response.code(), response.header("X-Meridian-Live-Error")),
+                        )
+                        t is VpsLiveWebSocket.SessionException ->
+                            GeminiLiveClient.GeminiApiException(403, "meridian_session")
+                        t is javax.net.ssl.SSLException ->
+                            GeminiLiveClient.GeminiApiException(0, "meridian_tls")
+                        else -> t
+                    }
+                    val failure = LiveFailure.classify(
+                        (error as? GeminiLiveClient.GeminiApiException)?.code ?: 0,
+                        error.message.orEmpty(),
+                        error is java.io.IOException,
+                    )
+                    if (failure.recoverable && goAwayRequested.get()) {
                         reconnectFromGoAway("failure-after-goaway")
                         return
                     }
-                    if (!wasReady && currentUsedResumption && recoverWithoutResumption("failure_${t.javaClass.simpleName}")) return
-                    if (wasReady && response == null && t is java.io.IOException && recoverConnection()) return
-                    val error = if (response != null) {
-                        GeminiLiveClient.GeminiApiException(
-                            response.code(),
-                            response.message().ifBlank { t.message.orEmpty() },
-                        )
-                    } else {
-                        t
-                    }
+                    if (failure.recoverable && !wasReady && currentUsedResumption && recoverWithoutResumption("failure_${t.javaClass.simpleName}")) return
+                    if (failure.recoverable && wasReady && response == null && t is java.io.IOException && recoverConnection()) return
                     deliverError(error)
                 }
             })
@@ -436,6 +447,16 @@ class GeminiScreenDescriptionLiveClient(
             }
 
         internal fun recoverableClose(code: Int) = code in setOf(1000, 1001, 1011, 1012, 1013, 1014)
+
+        internal fun handshakeDetail(code: Int, marker: String?): String = when {
+            marker != null && marker in setOf(
+                "meridian_session", "meridian_access_denied", "meridian_rate_limited",
+                "meridian_capacity", "api_key_invalid_or_unauthenticated",
+            ) -> marker
+            code == 401 || code == 403 -> "meridian_session"
+            code == 429 -> "meridian_rate_limited"
+            else -> "http_handshake"
+        }
 
         internal fun streamsContinuously(control: Boolean, proactive: Boolean) = control || proactive
 

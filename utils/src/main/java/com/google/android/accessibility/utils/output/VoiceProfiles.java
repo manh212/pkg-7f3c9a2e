@@ -104,7 +104,33 @@ public final class VoiceProfiles {
       int volume,
       float rate,
       float pitch,
-      boolean phrases) {
+      boolean phrases,
+      int aiQuality,
+      String stream) {
+
+    public VoiceProfile(
+        String id,
+        String name,
+        String engine,
+        String language,
+        String voice,
+        int volume,
+        float rate,
+        float pitch,
+        boolean phrases) {
+      this(
+          id,
+          name,
+          engine,
+          language,
+          voice,
+          volume,
+          rate,
+          pitch,
+          phrases,
+          InternalAiTts.QUALITY_DEFAULT,
+          "");
+    }
 
     /** Whether this profile has the same engine, language and voice as {@code other}. */
     boolean sameVoiceAs(@Nullable VoiceProfile other) {
@@ -207,13 +233,19 @@ public final class VoiceProfiles {
         clamp(parseFloat(getString(prefs, key(id, RATE), DEFAULT_RATE), 1f), MIN_RATE, MAX_RATE),
         clamp(
             parseFloat(getString(prefs, key(id, PITCH), DEFAULT_PITCH), 1f), MIN_PITCH, MAX_PITCH),
-        getBoolean(prefs, key(id, PHRASES), false));
+        getBoolean(prefs, key(id, PHRASES), false),
+        InternalAiTts.getProfileQuality(prefs, id),
+        readStream(prefs, id));
+  }
+
+  private static String readStream(SharedPreferences prefs, String id) {
+    String value = getString(prefs, key(id, STREAM), "");
+    return FailoverTextToSpeech.STREAM_VALUES.contains(value) ? value : "";
   }
 
   public static String stream(SharedPreferences prefs, String id) {
     if (id == null || id.isEmpty() || !ids(prefs).contains(id)) return "";
-    String value = getString(prefs, key(id, STREAM), "");
-    return FailoverTextToSpeech.STREAM_VALUES.contains(value) ? value : "";
+    return readStream(prefs, id);
   }
 
   public static String create(
@@ -443,7 +475,7 @@ public final class VoiceProfiles {
     for (String field :
         new String[] {
           NAME, ENGINE, LANGUAGE, VOICE, VOLUME, RATE, PITCH, PHRASES, STREAM, EQUALIZER, EQUALIZER_ON,
-          COMPRESSOR, COMPRESSOR_ON
+          COMPRESSOR, COMPRESSOR_ON, InternalAiTts.PROFILE_FIELD_AI_QUALITY
         }) {
       editor.remove(key(id, field));
     }

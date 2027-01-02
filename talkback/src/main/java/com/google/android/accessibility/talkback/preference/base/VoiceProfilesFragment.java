@@ -418,15 +418,6 @@ public class VoiceProfilesFragment extends TalkbackBaseFragment {
       notifyDataSetChanged();
     }
 
-    void remove(String id) {
-      int position = rows.indexOf(id);
-      if (position >= 0) {
-        rows.remove(position);
-        notifyItemRemoved(position);
-        updateActions();
-      }
-    }
-
     /** Moves the profile at {@code from} to {@code to}, and says where it went. */
     void move(int from, int to, View announcer) {
       String id = rows.remove(from);

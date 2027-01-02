@@ -1029,7 +1029,14 @@ public class FocusManagerInternal {
         thread.setDaemon(true);
         return thread;
       });
+  private static final ExecutorService ASYNC_FOCUS_EXECUTOR =
+      Executors.newSingleThreadExecutor(r -> {
+        Thread thread = new Thread(r, "AsyncFocusAction");
+        thread.setDaemon(true);
+        return thread;
+      });
   private final Handler paneCheckHandler = new Handler(Looper.getMainLooper());
+  private final Handler asyncFocusHandler = new Handler(Looper.getMainLooper());
   private long paneCheckGeneration;
   private boolean paneCheckInFlight;
   private long lastSamePaneCheckUptimeMs;
@@ -1064,6 +1071,47 @@ public class FocusManagerInternal {
     }
     return true;
   }
+  @VisibleForTesting
+  static boolean isSelectedTabNode(@Nullable AccessibilityNodeInfoCompat node) {
+    if (node == null || !node.isSelected()) {
+      return false;
+    }
+    return isTabClassName(node) || isInsideTabBar(node);
+  }
+
+  private static boolean isTabClassName(@NonNull AccessibilityNodeInfoCompat node) {
+    CharSequence className = node.getClassName();
+    if (className == null) {
+      return false;
+    }
+    String name = className.toString();
+    return name.contains("TabView")
+        || name.contains("TabLayout$Tab")
+        || name.contains("BottomNavigationItemView")
+        || name.contains("NavigationBarItemView");
+  }
+
+  private static boolean isInsideTabBar(@NonNull AccessibilityNodeInfoCompat node) {
+    AccessibilityNodeInfoCompat cursor = node.getParent();
+    for (int depth = 0; cursor != null && depth < 3; depth++) {
+      if (Role.getRole(cursor) == Role.ROLE_TAB_BAR) {
+        return true;
+      }
+      CharSequence className = cursor.getClassName();
+      if (className != null) {
+        String name = className.toString();
+        if (name.contains("TabLayout")
+            || name.contains("TabWidget")
+            || name.contains("BottomNavigation")
+            || name.contains("NavigationBar")) {
+          return true;
+        }
+      }
+      cursor = cursor.getParent();
+    }
+    return false;
+  }
+
   private void schedulePaneRestoreIfNeeded(
       ScreenState state, AccessibilityNodeInfoCompat currentFocus, EventId eventId) {
     if (!FocusProcessorForScreenStateChange.focusesNewWindows()) {
@@ -1085,13 +1133,11 @@ public class FocusManagerInternal {
     WindowIdentifier currentPane = WindowIdentifier.create(activeWindow.getId(), state);
     long nowMs = SystemClock.uptimeMillis();
     boolean hasPendingSemanticRestore = history.getRestoreCoordinator().hasPendingRestore(nowMs);
-    // Do not hijack focus with a pane-change restore when the user explicitly swiped or touched
-    // onto the current node (including pending immediate records not yet flushed to history) or
-    // just navigated within the same pane with no pending window restore active.
     if (!hasPendingSemanticRestore
         && (WebInterfaceUtils.supportsWebActions(currentFocus)
             || WebInterfaceUtils.isWebDocumentRoot(currentFocus)
-            || isOwnPackageNode(currentFocus))) {
+            || isOwnPackageNode(currentFocus)
+            || isSelectedTabNode(currentFocus))) {
       rememberPaneCheck(state, currentPane, currentFocus, nowMs);
       return;
     }
@@ -1510,6 +1556,41 @@ public class FocusManagerInternal {
             && !shouldMuteFeedbackForMicroGranularityNavigation(focusActionInfo, node)
             && (history == null || !history.lastAccessibilityFocusedNodeEquals(node))
             && focusSetListener.beforeAccessibilityFocusSet(node, focusActionInfo, eventId);
+    if (spokenFirst && LatencyExperiments.Feature.ASYNC_FOCUS_ACTION.enabled()) {
+      focusActionInfo = updateFocusActionInfoIfNecessary(focusActionInfo, node);
+      if (focusSetListener != null) {
+        focusSetListener.onAccessibilityFocusSet(node, focusActionInfo, eventId, currentTime);
+      }
+      recordUserIntentFocusIfApplicable(node, focusActionInfo, currentTime);
+      history.recordAfterFeedback(
+          node, focusActionInfo, currentTime, screenState.getStableScreenState(), eventId);
+      AccessibilityNodeInfoCompat actionNode = AccessibilityNodeInfoCompat.obtain(node);
+      AccessibilityNodeInfoCompat callbackNode = AccessibilityNodeInfoCompat.obtain(node);
+      FocusSetListener listener = focusSetListener;
+      ASYNC_FOCUS_EXECUTOR.execute(
+          () -> {
+            boolean performed;
+            try {
+              performed =
+                  actionNode.performAction(AccessibilityNodeInfoCompat.ACTION_ACCESSIBILITY_FOCUS);
+              if (!performed && actionNode.refresh() && actionNode.isAccessibilityFocused()) {
+                performed = true;
+              }
+            } finally {
+              actionNode.recycle();
+            }
+            if (!performed) {
+              asyncFocusHandler.post(
+                  () -> {
+                    pipeline.returnFeedback(eventId, Feedback.part().setInterruptAllFeedback(true));
+                    if (listener != null) {
+                      listener.onAccessibilityFocusNotSet(callbackNode);
+                    }
+                  });
+            }
+          });
+      return true;
+    }
     boolean result =
         pipeline.returnFeedback(
             eventId,

@@ -73,8 +73,5 @@ public class NavigationPrefFragment extends VerbosityPrefFragment {
       PreferenceSettingsUtils.hidePreference(
           getContext(), getPreferenceScreen(), R.string.pref_smart_browse_mode_key);
     }
-    if (!FeatureFlagReader.enableBrowseMode(getContext()) && remember != null) {
-      remember.setVisible(false);
-    }
   }
 }

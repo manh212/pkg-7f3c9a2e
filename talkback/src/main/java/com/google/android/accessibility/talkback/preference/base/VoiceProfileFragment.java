@@ -92,6 +92,7 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
   private @Nullable Preference cloneVoicePref;
   private @Nullable ListPreference enginePrefRef;
   private @Nullable ListPreference aiQualityPref;
+  private @Nullable ListPreference streamPref;
   private String activeEngineForVoices = "";
   private final InternalAiTts.DownloadListener aiDownloadListener =
       (statusText, percent, ready, failed) -> {
@@ -118,19 +119,65 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
         if (key != null && isRelevantKey(key)) {
           updateSeekBars();
           updateEqualizerSummary();
+          syncSelections(key);
         }
       };
 
-  /** Whether a changed preference affects this profile's sliders or adjustment summary. */
   private boolean isRelevantKey(String key) {
     if (isDefault()) {
       return key.equals(getString(R.string.pref_speech_volume_key))
           || key.equals(getString(R.string.pref_speech_rate_key))
           || key.equals(getString(R.string.pref_speech_pitch_key))
+          || key.equals(getString(R.string.pref_tts_engine_key))
+          || key.equals(InternalAiTts.PREF_AI_QUALITY)
           || SpeechEqualizer.isKey(key)
           || SpeechCompressor.isKey(key);
     }
     return key.startsWith(VoiceProfiles.key(id, ""));
+  }
+
+  private void syncSelections(String key) {
+    if (!isAdded()) return;
+    if (isDefault()) {
+      if (key.equals(getString(R.string.pref_tts_engine_key))) {
+        String engine = prefs.getString(key, "");
+        if (engine == null) engine = "";
+        if (!engine.equals(defaultEngine)) {
+          defaultEngine = engine;
+          if (enginePrefRef != null) enginePrefRef.setValue(engine);
+          loadVoices(engine);
+        }
+      } else if (key.equals(InternalAiTts.PREF_AI_QUALITY) && aiQualityPref != null) {
+        aiQualityPref.setValue(String.valueOf(InternalAiTts.getProfileQuality(prefs, null)));
+      }
+      return;
+    }
+    VoiceProfile current = profile();
+    if (key.equals(VoiceProfiles.key(id, VoiceProfiles.ENGINE))) {
+      if (enginePrefRef != null && !current.engine().equals(enginePrefRef.getValue())) {
+        enginePrefRef.setValue(current.engine());
+      }
+      if (!current.engine().equals(activeEngineForVoices)) {
+        loadVoices(current.engine());
+      }
+    } else if (key.equals(VoiceProfiles.key(id, VoiceProfiles.LANGUAGE))) {
+      if (languagePref != null && !current.language().equals(languagePref.getValue())) {
+        languagePref.setValue(current.language());
+        updateVoiceLists(current.language());
+      }
+    } else if (key.equals(VoiceProfiles.key(id, VoiceProfiles.VOICE))) {
+      if (voicePref != null && !current.voice().equals(voicePref.getValue())) {
+        voicePref.setValue(current.voice());
+      }
+    } else if (key.equals(VoiceProfiles.key(id, InternalAiTts.PROFILE_FIELD_AI_QUALITY))) {
+      if (aiQualityPref != null) {
+        aiQualityPref.setValue(String.valueOf(current.aiQuality()));
+      }
+    } else if (key.equals(VoiceProfiles.key(id, VoiceProfiles.STREAM))) {
+      if (streamPref != null && !current.stream().equals(streamPref.getValue())) {
+        streamPref.setValue(current.stream());
+      }
+    }
   }
 
   @Override
@@ -233,6 +280,7 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
                   "Giọng đọc AI",
                   com.google.android.accessibility.talkback.licensing.OnDemandAssetPrompt.approxAiTtsSizeMb(q),
                   () -> {
+                    if (!isAdded()) return;
                     InternalAiTts.setProfileQuality(prefs, isDefault() ? null : id, q);
                     InternalAiTts.ensureTtsModelDownloading(requireContext(), q);
                     aiQualityPref.setValue(String.valueOf(InternalAiTts.clampQuality(q)));
@@ -263,14 +311,14 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
     screen.addPreference(cloneVoicePref);
 
     if (!isDefault()) {
-      ListPreference stream = addList(
+      streamPref = addList(
           context,
           screen,
           VoiceProfiles.key(id, VoiceProfiles.STREAM),
           R.string.title_pref_speech_stream);
-      stream.setEntries(R.array.feature_speech_stream_entries);
-      stream.setEntryValues(R.array.feature_speech_stream_values);
-      stream.setValue(VoiceProfiles.stream(prefs, id));
+      streamPref.setEntries(R.array.feature_speech_stream_entries);
+      streamPref.setEntryValues(R.array.feature_speech_stream_values);
+      streamPref.setValue(VoiceProfiles.stream(prefs, id));
     }
 
     addSeekBar(
@@ -539,6 +587,7 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
                     "Giọng đọc AI",
                     com.google.android.accessibility.talkback.licensing.OnDemandAssetPrompt.approxAiTtsSizeMb(q),
                     () -> {
+                      if (!isAdded()) return;
                       defaultEngine = engine;
                       prefs.edit().putString(settingKey(VoiceProfiles.ENGINE), engine).apply();
                       enginePref.setValue(engine);
@@ -582,6 +631,7 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
                   "Giọng đọc AI",
                   com.google.android.accessibility.talkback.licensing.OnDemandAssetPrompt.approxAiTtsSizeMb(q),
                   () -> {
+                    if (!isAdded()) return;
                     InternalAiTts.ensureTtsModelDownloading(requireContext(), q);
                     applyEngine.run();
                   });
@@ -827,7 +877,7 @@ public class VoiceProfileFragment extends TalkbackBaseFragment {
       for (Voice voice : voices) {
         languages.put(voice.getLocale().toLanguageTag(), voice.getLocale().getDisplayName());
       }
-      String currentLanguage = profile().language();
+      String currentLanguage = (language == null) ? "" : language;
       if (!languages.containsKey(currentLanguage)) {
         languages.put(
             currentLanguage,

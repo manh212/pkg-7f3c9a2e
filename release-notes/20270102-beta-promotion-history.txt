@@ -1,0 +1,1 @@
+Cải thiện nhật ký cập nhật chính thức để ghi nhớ riêng lần gộp bản thử nghiệm gần nhất. Khi có bản vá chính thức xen giữa các bản thử nghiệm, các thay đổi thử nghiệm chưa phát hành vẫn được tổng hợp đầy đủ, không lặp lại nội dung của bản vá đã phát hành.

@@ -123,6 +123,12 @@ internal class VisualConversation(
   }
 
   private fun open(retrying: Boolean = false) {
+    if (keys.key.isBlank()) {
+      val cause = keys.initialFailure
+      if (cause != null) keys.retryDelay(cause, 0)
+      main.post { fail(cause?.description ?: "Chưa thiết lập khóa Gemini API.") }
+      return
+    }
     if (!retrying) main.postDelayed(timeout, 20000)
     val request = Request.Builder().url(VisualWire.URL)
       .header("x-goog-api-key", keys.key).build()

@@ -84,6 +84,7 @@ class KeyboardStoreFragment : Fragment() {
   private var sortMode = SortMode.DEFAULT
   private var selectedCategory: String? = null
   private var searchVisible = false
+  private var lastRenderedListSignature: String? = null
   private var searchQuery = ""
 
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -186,6 +187,7 @@ class KeyboardStoreFragment : Fragment() {
         Lifecycle.State.RESUMED,
       )
 
+    lastRenderedListSignature = null
     KeyboardStore.clearFeedback()
     KeyboardStore.state.observe(viewLifecycleOwner) { render(it) }
   }
@@ -386,20 +388,47 @@ class KeyboardStoreFragment : Fragment() {
         searchFiltered
       }
 
+    val emptyMessageRes =
+      when {
+        devName != null -> R.string.keyboard_store_empty_developer
+        searchQuery.isNotEmpty() -> R.string.keyboard_store_search_empty
+        activeTab == Tab.MY_APPS -> R.string.keyboard_store_empty_my_apps
+        activeTab == Tab.INSTALLED -> R.string.keyboard_store_empty_installed
+        activeTab == Tab.UTILITIES -> R.string.keyboard_store_empty_utilities
+        else -> R.string.keyboard_store_empty_available
+      }
+    val renderSignature =
+      if (finalEntries.isEmpty()) {
+        "empty:$emptyMessageRes"
+      } else {
+        buildString {
+          append(state.workingPluginId.orEmpty())
+          append('|')
+          append(state.fetching)
+          for (entry in finalEntries) {
+            append('|')
+            append(entry.id)
+            append(':')
+            append(isInstalled(context, entry))
+            append(':')
+            append(entry.release?.revision ?: -1)
+            append(':')
+            append(installedRevision(context, entry))
+            append(':')
+            append(state.feedback[entry.id]?.popularity ?: 0L)
+          }
+        }
+      }
+    if (renderSignature == lastRenderedListSignature) {
+      return
+    }
+    lastRenderedListSignature = renderSignature
+
     listContainer.removeAllViews()
     if (finalEntries.isEmpty()) {
       listContainer.visibility = View.GONE
       emptyBox.visibility = View.VISIBLE
-      emptyText.setText(
-        when {
-          devName != null -> R.string.keyboard_store_empty_developer
-          searchQuery.isNotEmpty() -> R.string.keyboard_store_search_empty
-          activeTab == Tab.MY_APPS -> R.string.keyboard_store_empty_my_apps
-          activeTab == Tab.INSTALLED -> R.string.keyboard_store_empty_installed
-          activeTab == Tab.UTILITIES -> R.string.keyboard_store_empty_utilities
-          else -> R.string.keyboard_store_empty_available
-        }
-      )
+      emptyText.setText(emptyMessageRes)
       emptyCheckButton.visibility = View.GONE
       return
     }

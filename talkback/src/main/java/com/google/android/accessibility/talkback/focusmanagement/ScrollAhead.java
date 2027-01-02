@@ -44,7 +44,7 @@ public final class ScrollAhead {
   private static final long CHECK_MS = 16;
 
   /** A list counts as stopped once it has sent no scroll event for this long. */
-  @VisibleForTesting static final long QUIET_MS = 100;
+  @VisibleForTesting static final long QUIET_MS = 60;
 
   /** The longest wait for a list to stop before scrolling ahead gives up. */
   private static final long MAX_WAIT_MS = 1000;
@@ -311,9 +311,9 @@ public final class ScrollAhead {
       consecutiveFocusLosses = 1;
     }
     lastFocusLossUptime = now;
-    if (consecutiveFocusLosses >= 2) {
-      throttledWindowUntilUptime = now + 15_000L;
-      LogUtils.w(TAG, "Throttling scroll-ahead for window %d for 15s after %d consecutive focus losses.",
+    if (consecutiveFocusLosses >= 3) {
+      throttledWindowUntilUptime = now + 6_000L;
+      LogUtils.w(TAG, "Throttling scroll-ahead for window %d for 6s after %d consecutive focus losses.",
           winId, consecutiveFocusLosses);
     }
     FocusProcessorForLogicalNavigation.distrustPage(list);

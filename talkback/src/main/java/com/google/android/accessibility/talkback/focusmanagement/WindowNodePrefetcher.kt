@@ -153,6 +153,37 @@ object WindowNodePrefetcher {
     }
   }
 
+  @JvmStatic
+  fun prefetchForBackgroundBuild(root: AccessibilityNodeInfoCompat, deadlineMs: Long) {
+    if (!enabled || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+      return
+    }
+    val remainingMs = deadlineMs - SystemClock.uptimeMillis()
+    if (remainingMs <= 0L) {
+      return
+    }
+    val background = backgroundRead
+    if (background != null && background.windowId == root.windowId) {
+      try {
+        background.finished.await(minOf(MAX_WAIT_MS, remainingMs), TimeUnit.MILLISECONDS)
+      } catch (e: InterruptedException) {
+        Thread.currentThread().interrupt()
+      }
+      return
+    }
+    if (running.get() >= THREADS) {
+      return
+    }
+    val start = SystemClock.uptimeMillis()
+    val walkDeadline = minOf(start + MAX_WAIT_MS, deadlineMs)
+    val walk = Walk(walkDeadline)
+    walk.submit(root.unwrap(), inLongItem = LongItem.isInLongItem(root) || LongItem.isLongItem(root))
+    walk.await()
+    if (LogUtils.shouldLog(Log.DEBUG)) {
+      Log.d(TAG, "Background build read ${walk.nodes.get()} nodes in ${SystemClock.uptimeMillis() - start} ms")
+    }
+  }
+
   /**
    * Reads the nodes below the root that [rootSupplier] returns into Android's node cache without
    * waiting for them, so that a reading order built soon after finds them already read. The

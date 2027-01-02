@@ -1,0 +1,3 @@
+- Đưa toàn bộ thông báo bật lên (Toast) qua bộ đọc thông báo để tuân thủ cài đặt thông báo; các phản hồi của Meridian (như kiểm tra cập nhật) được đọc ngay lập tức, không bị chậm hàng đợi hệ thống và không đọc lặp.
+- Giới hạn thời gian chờ khi kiểm tra các nguồn cập nhật phụ để tránh treo lâu.
+- Tăng tốc chuyển cửa sổ cho hộp thoại, bảng chọn, khi đóng bàn phím và ứng dụng không có tiêu đề cửa sổ, đồng thời dùng chung ảnh chụp cửa sổ để giảm độ trễ.

@@ -398,10 +398,13 @@ abstract class NotificationCodeFragment(@StringRes private val title: Int) : Tal
   }
 
   protected fun toast(@StringRes text: Int) {
-    com.google.android.accessibility.talkback.preference.PreferencesActivityUtils.announceText(
-      text,
-      requireContext(),
-    )
+    val ctx = requireContext()
+    if (!NotificationReader.announceOwnToast(ctx, ctx.getString(text))) {
+      com.google.android.accessibility.talkback.preference.PreferencesActivityUtils.announceText(
+        text,
+        ctx,
+      )
+    }
   }
 
   protected fun saveApps(apps: Map<String, AppSettings>) {
@@ -582,9 +585,8 @@ class NotificationAppsFragment : NotificationCodeFragment(R.string.notification_
         pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
           .map { it.activityInfo.packageName }
       val list =
-        (launchable + known)
+        (launchable + known + appContext.packageName)
           .distinct()
-          .filter { it != appContext.packageName }
           .map { it to NotificationReader.appName(appContext, it) }
           .sortedBy { it.second.lowercase() }
       activity?.runOnUiThread {

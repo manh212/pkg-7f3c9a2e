@@ -159,6 +159,7 @@ public class SpeechRateAndPitchActor {
   }
 
   public int getSpeechRatePercentage() {
+    speechRatePercent = (int) (getCurrentOrDefaultSpeechRate(/* isCurrent= */ true) * 100);
     return speechRatePercent;
   }
 
@@ -216,6 +217,7 @@ public class SpeechRateAndPitchActor {
   }
 
   public float getSpeechPitch() {
+    speechPitch = getCurrentOrDefaultSpeechPitch(/* isCurrent= */ true);
     return speechPitch;
   }
 

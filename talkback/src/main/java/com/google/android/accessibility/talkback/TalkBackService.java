@@ -1281,6 +1281,11 @@ public class TalkBackService extends AccessibilityServiceCompat
       audioDeviceRouter = null;
     }
 
+    if (touchExplorationInterpreter != null) {
+      touchExplorationInterpreter.shutdown();
+      touchExplorationInterpreter = null;
+    }
+
     if (passThroughModeActor != null) {
       passThroughModeActor.onDestroy();
     }
@@ -3105,6 +3110,15 @@ public class TalkBackService extends AccessibilityServiceCompat
         && pivot.getWindowId() >= 0 && !pivot.isPassword() && !pivot.isEditable()) {
       navigationProbe.web(this, pivot);
     }
+  }
+
+  boolean speakWebFocusFromProbe(AccessibilityNodeInfoCompat node, long actionTime) {
+    return eventFilter != null
+        && isServiceActive()
+        && !PauseController.isPaused()
+        && !yieldingToOtherScreenReader
+        && canReadScreenMonitor()
+        && eventFilter.speakWebFocusFromProbe(node, actionTime);
   }
 
   public void playNavigationCue(@Nullable EventId eventId) {
@@ -6063,7 +6077,9 @@ public class TalkBackService extends AccessibilityServiceCompat
         }
       }
     } else {
-      if (VERSION.SDK_INT >= Build.VERSION_CODES.R && getServiceInfo() != null) {
+      if (passThroughModeActor != null && FeatureSupport.supportPassthrough()) {
+        resetTouchExplorePassThrough();
+      } else if (VERSION.SDK_INT >= Build.VERSION_CODES.R && getServiceInfo() != null) {
         try {
           setTouchExplorationPassthroughRegion(Display.DEFAULT_DISPLAY, new Region());
           setGestureDetectionPassthroughRegion(Display.DEFAULT_DISPLAY, new Region());
@@ -6569,11 +6585,7 @@ public class TalkBackService extends AccessibilityServiceCompat
                       eventFilter.preparePredictedDirection(searchDirection);
                     }
                   };
-              if (Looper.myLooper() == Looper.getMainLooper()) {
-                task.run();
-              } else {
-                predictiveHandler.post(task);
-              }
+              predictiveHandler.post(task);
             }
 
             @Override

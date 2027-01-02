@@ -72,4 +72,19 @@
     <string translatable="false" name="commands_pin_shortcut_service_inactive">Meridian chưa được bật.</string>
     <string translatable="false" name="plugin_command_open_app_fmt">Mở %1$s</string>
     <string translatable="false" name="plugin_app_load_failed">Không thể mở ứng dụng mở rộng này.</string>
+    <string translatable="false" name="shortcut_value_command_search">EXTENDED_COMMAND_SEARCH</string>
+    <string translatable="false" name="command_search_title">Tìm lệnh</string>
+    <string translatable="false" name="command_search_hint">Nhập tên lệnh hoặc tên cử chỉ</string>
+    <string translatable="false" name="command_search_group_filter_label">Lọc theo nhóm</string>
+    <string translatable="false" name="command_search_target_filter_label">Lọc theo cử chỉ</string>
+    <string translatable="false" name="command_search_target_filter_all">Tất cả cử chỉ</string>
+    <string translatable="false" name="command_search_sort_label">Sắp xếp</string>
+    <string translatable="false" name="command_search_sort_recent">Dùng gần đây</string>
+    <string translatable="false" name="command_search_sort_default">Sắp xếp mặc định</string>
+    <string translatable="false" name="command_search_action_run">Chạy lệnh này</string>
+    <string translatable="false" name="command_search_action_assign">Gán cử chỉ hoặc phím tắt</string>
+    <string translatable="false" name="command_search_remember_choice">Nhớ lựa chọn này</string>
+    <string translatable="false" name="command_search_reset_remembered">Đặt lại lựa chọn đã nhớ</string>
+    <string translatable="false" name="command_search_close">Đóng</string>
+    <string translatable="false" name="command_search_service_inactive">Meridian chưa được bật.</string>
 </resources>

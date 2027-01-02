@@ -1,9 +1,11 @@
 package com.google.android.accessibility.utils.output
 
 import android.content.Context
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
@@ -21,13 +23,15 @@ import java.nio.ByteBuffer
 import java.util.ArrayDeque
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicLongArray
 
 class NavigationPcmCache(context: Context) {
   class PreparationNotifier @JvmOverloads constructor(
     val flags: Int, val generation: Long, val localOnly: Boolean = false,
-    val adjacent: Boolean = false,
+    val adjacent: Boolean = false, val urgent: Boolean = false,
   ) : SpeechCacheManager.LoadSpeechResultNotifier {
     override fun onFinished(speechInfo: SpeechCachePlayer.SpeechInfo?, success: Boolean?) {}
   }
@@ -50,11 +54,15 @@ class NavigationPcmCache(context: Context) {
     val key: Key, val voice: Voice, val params: Bundle,
     val foreground: TextToSpeech, val epoch: Long, val generation: Long,
     val origin: PreparedPcmStore.Origin,
+    val adjacent: Boolean = false,
+    val urgent: Boolean = false,
   ) {
     val id = "nav_pcm_" + nextId.incrementAndGet()
     val queuedAt = SystemClock.uptimeMillis()
     val bytes = ByteArrayOutputStream()
+    val completed = CountDownLatch(1)
     var file: File? = null
+    var pfd: ParcelFileDescriptor? = null
     var timeout: Runnable? = null
     var startedAt = 0L
     var lastProgressRefreshAt = 0L
@@ -94,6 +102,7 @@ class NavigationPcmCache(context: Context) {
   @Volatile private var pendingGeneration = Long.MIN_VALUE
   private val latestGeneration = AtomicLong(0L)
   @Volatile private var active: Request? = null
+  @Volatile private var awaitingKey: Key? = null
   private val failures = AtomicLong()
   private var consecutiveTimeouts = 0
   private var consecutiveSynthFailures = 0
@@ -159,7 +168,8 @@ class NavigationPcmCache(context: Context) {
   @JvmOverloads
   fun prepare(
     foreground: TextToSpeech, engineName: String, text: CharSequence,
-    locale: Locale, params: Bundle, outputRate: Int, generation: Long, localOnly: Boolean = false,
+    locale: Locale, params: Bundle, outputRate: Int, generation: Long,
+    localOnly: Boolean = false, adjacent: Boolean = false, urgent: Boolean = false,
   ) {
     if (closed || !LatencyExperiments.preparePcm() || text.isEmpty() || text.length > 1200
       || isMaskedSensitiveText(text)) {
@@ -242,11 +252,21 @@ class NavigationPcmCache(context: Context) {
       }
       if (SpeechArchive.eligible(key.text)) restore(key, archive(key))
       if (queue.size >= MAX_QUEUE_SIZE) {
-        note(Work.QUEUE_FULL)
-        return@post
+        if (urgent) {
+          queue.removeLast()
+        } else {
+          note(Work.QUEUE_FULL)
+          return@post
+        }
       }
       val origin = if (localOnly) PreparedPcmStore.Origin.WEB else PreparedPcmStore.Origin.PREDICTED
-      queue.addLast(Request(key, voice, parameters, foreground, requestedEpoch, generation, origin))
+      val request =
+        Request(key, voice, parameters, foreground, requestedEpoch, generation, origin, adjacent, urgent)
+      if (urgent) {
+        queue.addFirst(request)
+      } else {
+        queue.addLast(request)
+      }
       // Q11a: remember that this key was queued, so a later TEXT_MISS can say whether
       // its text was ever prepared. Bounded by MAX_EVER_QUEUED_KEYS (see everQueuedKeys).
       if (everQueuedKeys.size >= MAX_EVER_QUEUED_KEYS) everQueuedKeys.clear()
@@ -282,7 +302,23 @@ class NavigationPcmCache(context: Context) {
       return null
     }
     val key = Key(current, text.toString(), params.getInt("pitch", 100), params.getInt("rate", 100))
-    val result = cache.lookup(key)
+    var result = cache.lookup(key)
+    if (result == null) {
+      val running = active
+      if (running != null && running.key == key && running.epoch == epoch.get()) {
+        awaitingKey = key
+        try {
+          running.completed.await(IN_FLIGHT_WAIT_MS, TimeUnit.MILLISECONDS)
+        } catch (_: InterruptedException) {
+          Thread.currentThread().interrupt()
+        } finally {
+          if (awaitingKey == key) {
+            awaitingKey = null
+          }
+        }
+        result = cache.lookup(key)
+      }
+    }
     if (result == null) {
       misses.incrementAndGet()
       note(if (everQueuedKeys.contains(key.hashCode())) Work.MISS_REQUESTED
@@ -328,7 +364,9 @@ class NavigationPcmCache(context: Context) {
       }
     }
     val running = active
-    if (running != null && running.generation < generation) {
+    if (running != null && running.generation < generation
+        && running.key != awaitingKey
+        && !(running.urgent && running.generation == generation)) {
       note(Work.SUPERSEDED)
       cancelActiveRequest()
     }
@@ -514,8 +552,24 @@ class NavigationPcmCache(context: Context) {
     return (quiet - (now - current.start)).coerceIn(0L, quiet)
   }
 
-  private fun shouldYield(): Boolean =
-    LatencyExperiments.preparationInputIsActive(INPUT_QUIET_MS) || foregroundWait(SystemClock.uptimeMillis()) > 0
+  internal fun shouldYieldFor(urgent: Boolean, adjacent: Boolean): Boolean {
+    if (urgent) return false
+    val quietMs = if (adjacent) ADJACENT_INPUT_QUIET_MS else INPUT_QUIET_MS
+    return LatencyExperiments.preparationInputIsActive(quietMs)
+        || foregroundWait(SystemClock.uptimeMillis()) > 0
+  }
+
+  private fun shouldYield(request: Request): Boolean = shouldYieldFor(request.urgent, request.adjacent)
+
+  private fun releaseSink(request: Request) {
+    val pfd = request.pfd
+    request.pfd = null
+    if (pfd != null) {
+      runCatching { pfd.close() }
+    }
+    request.file?.delete()
+    request.file = null
+  }
 
   private fun cancelActiveRequest() {
     val request = active ?: return
@@ -524,7 +578,8 @@ class NavigationPcmCache(context: Context) {
     BatteryUsageTracker.onPcmPrefetchWasted("cancelled")
     runCatching { engine?.stop() }
     request.timeout?.let { handler.removeCallbacks(it) }
-    request.file?.delete()
+    releaseSink(request)
+    request.completed.countDown()
   }
 
   private fun cancelPreparation() {
@@ -557,9 +612,13 @@ class NavigationPcmCache(context: Context) {
       handler.removeCallbacks(pump)
       initTimeout?.let { handler.removeCallbacks(it) }
       initTimeout = null
-      active?.timeout?.let { handler.removeCallbacks(it) }
-      active?.file?.delete()
+      active?.let {
+        it.timeout?.let { timeout -> handler.removeCallbacks(timeout) }
+        releaseSink(it)
+        it.completed.countDown()
+      }
       active = null
+      queue.forEach { it.completed.countDown() }
       queue.clear()
       runCatching { engine?.stop() }
       runCatching { engine?.shutdown() }
@@ -610,7 +669,7 @@ class NavigationPcmCache(context: Context) {
       } else break
     }
     val request = queue.peekFirst() ?: return
-    if (shouldYield()) {
+    if (shouldYield(request)) {
       note(Work.WAITING_FOR_INPUT)
       val fgRemaining = foregroundWait(now)
       val baseDelay = if (LatencyExperiments.inputIsActive(0)) RETRY_TOUCH_MS else RETRY_MS
@@ -660,7 +719,7 @@ class NavigationPcmCache(context: Context) {
       return
     }
     if (!ready) return
-    if (shouldYield()) {
+    if (shouldYield(request)) {
       schedule(RETRY_MS)
       return
     }
@@ -675,6 +734,7 @@ class NavigationPcmCache(context: Context) {
         note(Work.FAILURE_SYNTH)
         failures.incrementAndGet()
         recordSynthFailure()
+        request.completed.countDown()
         if (SystemClock.uptimeMillis() >= disabledUntil) {
           schedule(0)
         }
@@ -682,24 +742,39 @@ class NavigationPcmCache(context: Context) {
       }
     }
     selectedVoice = request.voice
-    val file = try { File.createTempFile("nav-pcm-", ".wav", appContext.cacheDir) }
-      catch (failure: java.io.IOException) { schedule(0); return }
-    request.file = file
+    val sinkPfd =
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        runCatching {
+          ParcelFileDescriptor.open(File("/dev/null"), ParcelFileDescriptor.MODE_WRITE_ONLY)
+        }.getOrNull()
+      } else {
+        null
+      }
+    if (sinkPfd != null) {
+      request.pfd = sinkPfd
+    } else {
+      val file = try { File.createTempFile("nav-pcm-", ".wav", appContext.cacheDir) }
+        catch (failure: java.io.IOException) {
+          request.completed.countDown()
+          schedule(0)
+          return
+        }
+      request.file = file
+    }
     active = request
     if (closed || request.epoch != epoch.get() || request.generation < latestGeneration.get()) {
       active = null
-      request.file?.delete()
-      request.file = null
+      releaseSink(request)
+      request.completed.countDown()
       if (!closed) {
         note(Work.EXPIRED)
         schedule(0)
       }
       return
     }
-    if (shouldYield()) {
+    if (shouldYield(request)) {
       active = null
-      request.file?.delete()
-      request.file = null
+      releaseSink(request)
       queue.addFirst(request)
       schedule(RETRY_MS)
       return
@@ -710,7 +785,17 @@ class NavigationPcmCache(context: Context) {
     request.startedAt = SystemClock.uptimeMillis()
     request.lastProgressRefreshAt = request.startedAt
     val result = try {
-      engine?.synthesizeToFile(request.key.text, params, file, request.id)
+      val pfd = request.pfd
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && pfd != null) {
+        engine?.synthesizeToFile(request.key.text, params, pfd, request.id)
+      } else {
+        val targetFile = request.file
+        if (targetFile != null) {
+          engine?.synthesizeToFile(request.key.text, params, targetFile, request.id)
+        } else {
+          TextToSpeech.ERROR
+        }
+      }
     } catch (failure: RuntimeException) {
       finish(request.id, false, Work.FAILURE_EXCEPTION)
       return
@@ -791,7 +876,8 @@ class NavigationPcmCache(context: Context) {
       cancelled.incrementAndGet()
       consecutiveTimeouts = 0
       BatteryUsageTracker.onPcmPrefetchWasted("cancelled")
-      request.file?.delete()
+      releaseSink(request)
+      request.completed.countDown()
       if (!closed) schedule(INPUT_QUIET_MS)
       return
     }
@@ -847,7 +933,8 @@ class NavigationPcmCache(context: Context) {
       failures.incrementAndGet()
       note(Work.FAILURE_EXCEPTION)
     } finally {
-      request.file?.delete()
+      releaseSink(request)
+      request.completed.countDown()
       schedule(0)
     }
   }
@@ -874,6 +961,8 @@ class NavigationPcmCache(context: Context) {
     // Khởi chạy tổng hợp PCM nền sớm hơn ngay sau khi dừng ngón tay để giảm WAITING_FOR_INPUT
     // và tăng tỷ lệ trúng cache PCM (rút ngắn COMPOSED -> FIRST_PCM về ~2-5 ms khi trúng cache).
     private const val INPUT_QUIET_MS = 4L
+    private const val ADJACENT_INPUT_QUIET_MS = 2L
+    internal const val IN_FLIGHT_WAIT_MS = 40L
     private const val RETRY_MS = 2L
     private const val RETRY_TOUCH_MS = 8L
 

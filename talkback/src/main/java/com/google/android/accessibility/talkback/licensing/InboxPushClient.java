@@ -7,6 +7,8 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.media.AudioAttributes;
+import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
 import androidx.core.os.UserManagerCompat;
@@ -31,7 +33,8 @@ import okhttp3.WebSocketListener;
 import org.json.JSONObject;
 
 public final class InboxPushClient {
-  public static final String CHANNEL_ID = "meridian_inbox_quiet";
+  public static final String CHANNEL_ID = "meridian_inbox_alerts";
+  private static final String LEGACY_QUIET_CHANNEL_ID = "meridian_inbox_quiet";
   private static final String PREFS = "meridian.inbox.push";
   private static final Set<String> ALLOWED_KINDS =
       new HashSet<>(
@@ -360,7 +363,7 @@ public final class InboxPushClient {
         AccountSession.forceRecheck(app, target);
       }
       recordUnread(app, eventId, kind, ref);
-      postQuietNotification(app, eventId, kind, ref, title, body);
+      postNotification(app, eventId, kind, ref, title, body);
     } catch (Exception ignored) {
     }
   }
@@ -438,18 +441,24 @@ public final class InboxPushClient {
     }
   }
 
-  private static void postQuietNotification(
+  private static void postNotification(
       Context app, long eventId, String kind, String ref, String title, String body) {
     NotificationManager nm = app.getSystemService(NotificationManager.class);
     if (nm == null || !nm.areNotificationsEnabled()) {
       return;
     }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      nm.deleteNotificationChannel(LEGACY_QUIET_CHANNEL_ID);
       NotificationChannel channel =
           new NotificationChannel(
-              CHANNEL_ID, "Thông báo hộp thư Meridian", NotificationManager.IMPORTANCE_LOW);
-      channel.setSound(null, null);
-      channel.enableVibration(false);
+              CHANNEL_ID, "Thông báo hộp thư Meridian", NotificationManager.IMPORTANCE_HIGH);
+      AudioAttributes audio =
+          new AudioAttributes.Builder()
+              .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+              .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+              .build();
+      channel.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION), audio);
+      channel.enableVibration(true);
       channel.setShowBadge(true);
       nm.createNotificationChannel(channel);
     }
@@ -464,6 +473,9 @@ public final class InboxPushClient {
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
             ? new Notification.Builder(app, CHANNEL_ID)
             : new Notification.Builder(app);
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+      builder.setDefaults(Notification.DEFAULT_ALL);
+    }
     builder
         .setSmallIcon(android.R.drawable.ic_dialog_email)
         .setContentTitle(title)

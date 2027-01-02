@@ -1,0 +1,1 @@
+Nhật ký cập nhật chính thức chỉ tổng hợp các thay đổi mới kể từ phiên bản chính thức trước đó, không lặp lại nội dung đã phát hành. Nội dung được tổng hợp từ cả tiêu đề và mô tả chi tiết của những thay đổi mới, cùng với nhật ký tiếng Việt đã viết.

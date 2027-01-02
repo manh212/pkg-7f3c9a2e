@@ -51,6 +51,7 @@ import com.google.android.accessibility.talkback.R
 import com.google.android.accessibility.talkback.appstore.KeyboardStore
 import com.google.android.accessibility.talkback.appstore.PendingPluginUpdates
 import com.google.android.accessibility.talkback.migration.AppIdMove
+import com.google.android.accessibility.talkback.notifications.NotificationReader
 import com.google.android.accessibility.talkback.preference.TalkBackPreferencesActivity
 import com.google.android.accessibility.utils.preference.BasePreferencesActivity
 import com.google.android.accessibility.talkback.utils.NotificationUtils
@@ -66,6 +67,7 @@ import java.net.HttpURLConnection
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -456,11 +458,34 @@ object Updater {
     val appResult = runCatching { UpdateChecker.check(context) }
     val appMs = android.os.SystemClock.elapsedRealtime() - appStart
     val (storeResult, storeMs) =
-      runCatching { storeFuture.get() }.getOrElse { Result.failure<List<KeyboardStore.StoreUpdate>>(it) to 0L }
+      try {
+        storeFuture.get(10, TimeUnit.SECONDS)
+      } catch (e: TimeoutException) {
+        storeFuture.cancel(true)
+        Result.failure<List<KeyboardStore.StoreUpdate>>(e) to 0L
+      } catch (e: Exception) {
+        Result.failure<List<KeyboardStore.StoreUpdate>>(e) to 0L
+      }
     roleFuture?.let { /* let parallel role refresh complete without blocking UI result */ }
-    val assetResult = runCatching { assetFuture.get() }.getOrElse { Result.failure(it) }
+    val assetResult =
+      try {
+        assetFuture.get(10, TimeUnit.SECONDS)
+      } catch (e: TimeoutException) {
+        assetFuture.cancel(true)
+        Result.failure(e)
+      } catch (e: Exception) {
+        Result.failure(e)
+      }
     val assets = assetResult.getOrDefault(emptyList())
-    val voiceResult = runCatching { voiceFuture.get() }.getOrElse { Result.failure(it) }
+    val voiceResult =
+      try {
+        voiceFuture.get(10, TimeUnit.SECONDS)
+      } catch (e: TimeoutException) {
+        voiceFuture.cancel(true)
+        Result.failure(e)
+      } catch (e: Exception) {
+        Result.failure(e)
+      }
     val voices = voiceResult.getOrDefault(emptyList())
     val storeAccessDenied = storeResult.exceptionOrNull() is VpsDistribution.AccessDenied
     LogUtils.i(
@@ -622,10 +647,8 @@ object Updater {
       mainHandler.post {
         cancelPendingCheckingToast()
         when {
-          available.isEmpty && available.denialReason != null -> {
-            cancelActiveToast()
-            activeToast = Toast.makeText(context, available.denialReason, Toast.LENGTH_LONG).also { it.show() }
-          }
+          available.isEmpty && available.denialReason != null ->
+            toastText(context, available.denialReason, Toast.LENGTH_LONG)
           available.isEmpty && available.storeAccessDenied ->
             toast(context, R.string.plugin_update_sign_in_required, Toast.LENGTH_LONG)
           available.isEmpty -> toast(context, R.string.update_up_to_date)
@@ -1031,7 +1054,7 @@ object Updater {
         if (appUpdate != null) {
           if (failed != 0) {
             mainHandler.post {
-              Toast.makeText(appContext, "Một số thành phần chưa cập nhật được. Hãy kiểm tra lại.", Toast.LENGTH_LONG).show()
+              toastText(appContext, "Một số thành phần chưa cập nhật được. Hãy kiểm tra lại.", Toast.LENGTH_LONG)
             }
             return@execute
           }
@@ -1085,26 +1108,24 @@ object Updater {
           mainHandler.post {
             when {
               failed == 0 ->
-                Toast.makeText(
-                    appContext,
-                    appContext.getString(R.string.update_batch_done, succeeded),
-                    Toast.LENGTH_SHORT,
-                  )
-                  .show()
+                toastText(
+                  appContext,
+                  appContext.getString(R.string.update_batch_done, succeeded),
+                  Toast.LENGTH_SHORT,
+                )
               succeeded == 0 -> toast(appContext, R.string.update_batch_all_failed, Toast.LENGTH_LONG)
               else ->
-                Toast.makeText(
-                    appContext,
-                    appContext.getString(R.string.update_batch_done_partial, succeeded, totalSteps, failed),
-                    Toast.LENGTH_LONG,
-                  )
-                  .show()
+                toastText(
+                  appContext,
+                  appContext.getString(R.string.update_batch_done_partial, succeeded, totalSteps, failed),
+                  Toast.LENGTH_LONG,
+                )
             }
           }
         }
       } catch (e: ChangedUpdateException) {
         mainHandler.post {
-          Toast.makeText(appContext, "Bản cập nhật đã thay đổi. Hãy kiểm tra lại.", Toast.LENGTH_LONG).show()
+          toastText(appContext, "Bản cập nhật đã thay đổi. Hãy kiểm tra lại.", Toast.LENGTH_LONG)
         }
       } catch (e: WrongPackageException) {
         LogUtils.e(TAG, "Refused the update: %s", e.message)
@@ -1184,7 +1205,7 @@ object Updater {
         }
       } catch (e: ChangedUpdateException) {
         mainHandler.post {
-          Toast.makeText(appContext, "Bản cập nhật đã thay đổi. Hãy kiểm tra lại.", Toast.LENGTH_LONG).show()
+          toastText(appContext, "Bản cập nhật đã thay đổi. Hãy kiểm tra lại.", Toast.LENGTH_LONG)
         }
       } catch (e: WrongPackageException) {
         LogUtils.e(TAG, "Refused the update: %s", e.message)
@@ -1562,7 +1583,16 @@ object Updater {
   }
 
   private fun toast(context: Context, @StringRes message: Int, duration: Int = Toast.LENGTH_SHORT) {
+    toastText(context, context.getString(message), duration)
+  }
+
+  private fun toastText(
+    context: Context,
+    message: CharSequence,
+    duration: Int = Toast.LENGTH_SHORT,
+  ) {
     cancelActiveToast()
+    NotificationReader.announceOwnToast(context, message)
     activeToast = Toast.makeText(context, message, duration).also { it.show() }
   }
 }

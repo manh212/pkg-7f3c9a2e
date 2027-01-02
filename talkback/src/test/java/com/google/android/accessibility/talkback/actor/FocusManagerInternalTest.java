@@ -1033,5 +1033,34 @@ public class FocusManagerInternalTest {
 
     shadowOf(key1Info).setRefreshReturnValue(false);
     assertFalse(focusManager.shouldSuppressInputFocusSyncForUserIntent(pinBox2, t0 + 200L));
+    }
+  
+      @Test
+    public void isSelectedTabNode_matchesOnlySelectedTabViewsOrChildrenInsideTabBars() {
+    AccessibilityNodeInfo tabView = AccessibilityNodeInfo.obtain();
+    tabView.setClassName("com.google.android.material.tabs.TabLayout$TabView");
+    tabView.setSelected(true);
+    assertTrue(FocusManagerInternal.isSelectedTabNode(AccessibilityNodeInfoCompat.wrap(tabView)));
+
+    tabView.setSelected(false);
+    assertFalse(FocusManagerInternal.isSelectedTabNode(AccessibilityNodeInfoCompat.wrap(tabView)));
+
+    AccessibilityNodeInfo tabLayout = AccessibilityNodeInfo.obtain();
+    tabLayout.setClassName("com.google.android.material.tabs.TabLayout");
+    AccessibilityNodeInfo tabChild = AccessibilityNodeInfo.obtain();
+    tabChild.setClassName("android.widget.TextView");
+    tabChild.setSelected(true);
+    shadowOf(tabLayout).addChild(tabChild);
+    assertTrue(FocusManagerInternal.isSelectedTabNode(AccessibilityNodeInfoCompat.wrap(tabChild)));
+
+    AccessibilityNodeInfo container = AccessibilityNodeInfo.obtain();
+    container.setClassName("android.widget.LinearLayout");
+    AccessibilityNodeInfo regularText = AccessibilityNodeInfo.obtain();
+    regularText.setClassName("android.widget.TextView");
+    regularText.setSelected(true);
+    shadowOf(container).addChild(regularText);
+    assertFalse(
+        FocusManagerInternal.isSelectedTabNode(AccessibilityNodeInfoCompat.wrap(regularText)));
+    assertFalse(FocusManagerInternal.isSelectedTabNode(null));
   }
 }

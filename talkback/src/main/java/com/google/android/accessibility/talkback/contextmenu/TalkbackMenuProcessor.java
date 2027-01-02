@@ -298,6 +298,7 @@ public class TalkbackMenuProcessor {
     setSkipRefocusAndWindowAnnounce(menu, R.id.spell_last_utterance, true);
     setSkipRefocusAndWindowAnnounce(menu, R.id.repeat_last_utterance, true);
     setSkipRefocusAndWindowAnnounce(menu, R.id.translate_last_utterance, true);
+    setSkipRefocusAndWindowAnnounce(menu, R.id.command_search, true);
     setSkipRefocusAndWindowAnnounce(menu, R.id.speech_history, true);
     setSkipRefocusAndWindowAnnounce(menu, R.id.clipboard_history, true);
     setSkipRefocusAndWindowAnnounce(menu, R.id.favorites, true);
@@ -339,7 +340,10 @@ public class TalkbackMenuProcessor {
       setSkipRefocusAndWindowAnnounce(menu, mId, true);
     }
 
-        if (!showMenuItem(R.string.pref_show_context_menu_speech_history_key, R.bool.pref_show_context_menu_extra_default)) {
+    if (!showMenuItem(R.string.pref_show_context_menu_command_search_key, R.bool.pref_show_context_menu_extra_default)) {
+      menu.removeItem(R.id.command_search);
+    }
+    if (!showMenuItem(R.string.pref_show_context_menu_speech_history_key, R.bool.pref_show_context_menu_extra_default)) {
       menu.removeItem(R.id.speech_history);
     }
     if (!showMenuItem(R.string.pref_show_context_menu_favorites_key, R.bool.pref_show_context_menu_extra_default)) {
@@ -459,6 +463,7 @@ public class TalkbackMenuProcessor {
     {R.string.pref_show_context_menu_sound_feedback_setting_key, R.id.sound_feedback},
     {R.string.pref_show_context_menu_vibration_feedback_setting_key, R.id.vibration_feedback},
     {R.string.pref_show_context_menu_find_on_screen_setting_key, R.id.screen_search},
+    {R.string.pref_show_context_menu_command_search_key, R.id.command_search},
     {
       R.string.pref_show_context_menu_dim_or_brighten_setting_key,
       R.id.enable_dimming,

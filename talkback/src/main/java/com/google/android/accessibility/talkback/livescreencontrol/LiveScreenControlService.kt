@@ -253,7 +253,13 @@ class LiveScreenControlService : Service() {
         val keys = LiveSessionKeys(prefs, BuildConfig.GEMINI_API_KEY)
         if (keys.key.isBlank()) {
             clearPendingStart()
-            failSession("missing_api_key", "Chưa thiết lập khóa Gemini API dùng chung của trình đọc màn hình")
+            val failure = keys.initialFailure
+            if (failure != null) {
+                LiveControlTrace.connectionFailure(failure, 0, false, 0)
+                failSession("live_${failure.name}_0", failure.description)
+            } else {
+                failSession("missing_api_key", "Chưa thiết lập khóa Gemini API dùng chung của trình đọc màn hình")
+            }
             return
         }
 

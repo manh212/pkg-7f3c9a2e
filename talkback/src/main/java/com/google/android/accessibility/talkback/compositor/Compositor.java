@@ -770,25 +770,35 @@ public class Compositor {
   }
 
   void prepareNavigationFeedback(EventFeedback feedback, long preparationGeneration, boolean adjacent) {
+    prepareNavigationFeedback(feedback, preparationGeneration, adjacent, false);
+  }
+
+  void prepareNavigationFeedback(
+      EventFeedback feedback, long preparationGeneration, boolean adjacent, boolean urgent) {
     if (TranslationSettings.INSTANCE.auto(SharedPreferencesUtils.getSharedPreferences(mContext))) return;
     CharSequence text = feedback.ttsOutput().orElse(null);
     if (TextUtils.isEmpty(text)) return;
     prepareText(text, (float) feedback.ttsPitch(), feedback.getOutputSpeechFlags(),
-        preparationGeneration, false, adjacent);
+        preparationGeneration, false, adjacent, urgent);
   }
 
   void prepareWebText(String text, long generation) {
+    prepareWebText(text, generation, false);
+  }
+
+  void prepareWebText(String text, long generation, boolean urgent) {
     if (TranslationSettings.INSTANCE.auto(SharedPreferencesUtils.getSharedPreferences(mContext))) return;
-    prepareText(text, 1f, 0, generation, true, false);
+    prepareText(text, 1f, 0, generation, true, urgent, urgent);
   }
 
   private void prepareText(
-      CharSequence text, float pitch, int flags, long generation, boolean localOnly, boolean adjacent) {
+      CharSequence text, float pitch, int flags, long generation, boolean localOnly,
+      boolean adjacent, boolean urgent) {
     Bundle params = new Bundle();
     params.putFloat(SpeechParam.PITCH, pitch);
     addSpeech(SpeechCleanupUtils.cleanUp(mContext, text), null, params,
         new com.google.android.accessibility.utils.output.NavigationPcmCache.PreparationNotifier(
-            flags, generation, localOnly, adjacent));
+            flags, generation, localOnly, adjacent, urgent));
   }
 
   private void addSpeech(

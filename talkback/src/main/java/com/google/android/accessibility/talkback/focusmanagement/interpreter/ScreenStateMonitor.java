@@ -17,6 +17,7 @@
 package com.google.android.accessibility.talkback.focusmanagement.interpreter;
 
 import android.accessibilityservice.AccessibilityService;
+import android.view.Display;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityWindowInfo;
 import com.google.android.accessibility.talkback.focusmanagement.record.AccessibilityFocusActionHistory;
@@ -131,9 +132,13 @@ public class ScreenStateMonitor implements WindowEventHandler {
     }
   }
 
-  private static @Nullable AccessibilityWindowInfo findActiveWindow(
+  private @Nullable AccessibilityWindowInfo findActiveWindow(
       @NonNull AccessibilityService service) {
-    List<AccessibilityWindowInfo> windows = AccessibilityServiceCompatUtils.getWindows(service);
+    List<AccessibilityWindowInfo> windows =
+        windowsDelegate == null ? null : windowsDelegate.getWindows(Display.DEFAULT_DISPLAY);
+    if (windows == null || windows.isEmpty()) {
+      windows = AccessibilityServiceCompatUtils.getWindows(service);
+    }
     if (windows == null || windows.isEmpty()) {
       return AccessibilityServiceCompatUtils.getActiveWidow(service);
     }

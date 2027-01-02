@@ -2,6 +2,12 @@ package com.google.android.accessibility.talkback.recognition
 
 import android.os.Looper
 import android.util.Base64
+import com.google.android.accessibility.talkback.actor.gemini.AiApiKeyPool
+import com.google.android.accessibility.talkback.actor.gemini.AiProvider
+import com.google.android.accessibility.talkback.actor.gemini.GeminiFailure
+import com.google.android.accessibility.talkback.livescreencontrol.LiveControlTrace
+import com.google.android.accessibility.talkback.livescreencontrol.LiveFailure
+import com.google.android.accessibility.utils.SharedPreferencesUtils
 import java.time.Duration
 import okhttp3.Protocol
 import okhttp3.Request
@@ -107,6 +113,25 @@ class VisualConversationTest {
     assertEquals(sent, socket.sent.size)
     assertEquals("interaction.complete", socket.sent.last().getString("event_type"))
     assertTrue(errors.isEmpty())
+  }
+
+  @Test fun anExhaustedKeyDoesNotOpenAnEmptyOrRepeatedConnection() {
+    val context = RuntimeEnvironment.getApplication()
+    val prefs = SharedPreferencesUtils.getSharedPreferences(context)
+    val errors = mutableListOf<String>()
+    AiApiKeyPool.clearRuntimeState()
+    try {
+      AiApiKeyPool.reportFailure(prefs, AiProvider.GEMINI, "test-key", GeminiFailure.Kind.QUOTA)
+      val conversation = VisualConversation(context, "test-key", false,
+        DescriptionOutput(context, DescriptionSettings()), false, { true }, {}, {},
+        {}, errors::add) { _, _ -> throw AssertionError("A cooling-down key must not reconnect.") }
+      shadowOf(Looper.getMainLooper()).idle()
+      assertEquals(listOf(LiveFailure.QUOTA.description), errors)
+      conversation.close()
+    } finally {
+      AiApiKeyPool.clearRuntimeState()
+      LiveControlTrace.clear()
+    }
   }
 
   @Test fun overlappingUserWordsAreNeverReadAsModelReplies() {

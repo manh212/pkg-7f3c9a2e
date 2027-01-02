@@ -50,9 +50,51 @@ final class ReadingControlMemory {
     scope = "";
   }
 
+  boolean ensureScope(String nextMode, String app) {
+    if (!scope.isEmpty() && mode.equals(nextMode) && (isSharedScope() || currentApp.equals(app))) {
+      return true;
+    }
+    if (BrowseModeApps.NONE.equals(nextMode)) {
+      mode = nextMode;
+      scope = "";
+      return false;
+    }
+    if (BrowseModeApps.PER_APP.equals(nextMode)) {
+      if (app == null || app.isEmpty()) {
+        return false;
+      }
+      currentApp = app;
+      mode = nextMode;
+      scope = "selector.app." + app + "/";
+      return true;
+    }
+    mode = nextMode;
+    scope = "selector.shared/";
+    return true;
+  }
+
+  boolean isSharedScope() {
+    return "selector.shared/".equals(scope);
+  }
+
+  boolean hasSavedGroup() {
+    return !scope.isEmpty() && !preferences.getString(scope + "group", "").isEmpty();
+  }
+
   void save(String group, String item) {
     waitingForPage = false;
     if (scope.isEmpty() || item.isEmpty()) {
+      return;
+    }
+    preferences.edit()
+        .putString(scope + "group", group)
+        .putString(scope + "item/" + group, item)
+        .apply();
+  }
+
+  void save(String nextMode, String app, String group, String item) {
+    waitingForPage = false;
+    if (item.isEmpty() || !ensureScope(nextMode, app)) {
       return;
     }
     preferences.edit()
@@ -68,6 +110,17 @@ final class ReadingControlMemory {
   String item(String group, List<String> available) {
     String saved = preferred(group, "");
     return available.contains(saved) ? saved : available.get(0);
+  }
+
+  String itemOrDefault(String group, List<String> available, String preferredDefault) {
+    String saved = preferred(group, "");
+    if (available.contains(saved)) {
+      return saved;
+    }
+    if (preferredDefault != null && available.contains(preferredDefault)) {
+      return preferredDefault;
+    }
+    return available.get(0);
   }
 
   boolean hasSavedChoice() {

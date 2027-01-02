@@ -165,6 +165,10 @@ public class ProcessorEventQueue implements AccessibilityEventListener {
                       queued, MASK_SPOKEN_BEFORE_WEB_FOCUS));
     }
     for (AccessibilityEvent earlierEvent : earlier) {
+      if (earlierEvent.getEventType() == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED) {
+        earlierEvent.recycle();
+        continue;
+      }
       long startedAt = SystemClock.uptimeMillis();
       try {
         processEvent(earlierEvent, Performance.getInstance().toEventId(earlierEvent));

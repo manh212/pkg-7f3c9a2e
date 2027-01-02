@@ -27,6 +27,7 @@ import android.accessibilityservice.AccessibilityService;
 import android.graphics.Rect;
 import android.os.SystemClock;
 import android.text.TextUtils;
+import android.view.Display;
 import android.view.accessibility.AccessibilityWindowInfo;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.accessibility.talkback.ActorState;
@@ -180,7 +181,11 @@ public class FocusActorForScreenStateChange {
     AccessibilityWindowInfo currentActiveWindow = screenState.getActiveWindow();
     AccessibilityFocusActionHistory.Reader history = actorState.getFocusHistory();
     // When locating the last focused node, TalkBack prefers to the one in the latest active window.
-    List<AccessibilityWindowInfo> windows = service.getWindows();
+    List<AccessibilityWindowInfo> windows =
+        screenState == null ? null : screenState.getWindows(Display.DEFAULT_DISPLAY);
+    if (windows == null || windows.isEmpty()) {
+      windows = service.getWindows();
+    }
     FocusActionRecord lastFocusAction = null;
     long latestTime = 0;
 

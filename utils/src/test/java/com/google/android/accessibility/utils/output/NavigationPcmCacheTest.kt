@@ -127,4 +127,13 @@ class NavigationPcmCacheTest {
     assertEquals(120_000L, NavigationPcmCache.synthFailureBackoffMs(2))
     assertEquals(300_000L, NavigationPcmCache.synthFailureBackoffMs(Int.MAX_VALUE))
   }
+
+  @Test
+  fun preparationNotifierCarriesUrgentFlag() {
+    val normal = NavigationPcmCache.PreparationNotifier(0, 1L, false, true)
+    val urgent = NavigationPcmCache.PreparationNotifier(0, 2L, false, true, true)
+    assertEquals(false, normal.urgent)
+    assertEquals(true, urgent.urgent)
+    assertEquals(true, urgent.adjacent)
+  }
 }

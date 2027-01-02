@@ -124,6 +124,9 @@ public class TouchInteractionMonitor implements TouchInteractionController.Callb
     syntheticToken = 0L;
     touchPassedToApp = false;
     exploringTouch = false;
+    lastTouchX = Integer.MIN_VALUE;
+    lastTouchY = Integer.MIN_VALUE;
+    lastTouchUptimeMs = 0L;
   }
 
   /** Returns whether this monitor is currently registered on TouchInteractionController. */

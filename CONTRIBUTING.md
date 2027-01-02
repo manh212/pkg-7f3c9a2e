@@ -47,7 +47,20 @@ exceptions.
   for AI to prepare release notes.
 - These are working agreements for the host application repository only. Do
   not add a GitHub Actions check or publication gate for missing release notes.
-  The existing server-side AI summarization remains a fallback.
+  Stable releases maintain two independent baselines: the last VPS-confirmed
+  stable commit and the last beta promotion contained in that confirmed commit.
+  Before syncing main back to beta, the sync workflow records the observed
+  promotion (or absence of a promotion) in an immutable Git tag keyed by the
+  pushed main commit. A failed or unconfirmed publication cannot advance the
+  confirmed promotion baseline, and direct main hotfixes do not move it.
+  Preserve Git ancestry when promoting beta (fast-forward or true merge; do
+  not squash or rebase the promoted commits). The publisher sends newly added
+  note files and the subject and body of new non-merge commits, excluding
+  commits already included in any previous stable publication, including
+  hotfixes. If promotion records are unavailable, use the verified stable Git
+  range, never guessed history. If the stable baseline cannot be verified, no
+  historical content is sent. The server uses the new written Vietnamese notes
+  if AI fails.
 
 ## Feature clarification and approval
 

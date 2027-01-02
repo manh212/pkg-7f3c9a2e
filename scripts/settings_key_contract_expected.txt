@@ -375,6 +375,7 @@ pref_keep_screen_on_while_speaking
 pref_keyboard_scheme_editor
 pref_keyboard_store
 pref_keymap_category
+pref_latency_async_focus_action
 pref_latency_async_order
 pref_latency_audio_keep_warm
 pref_latency_audio_resample

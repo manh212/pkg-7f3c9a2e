@@ -856,6 +856,16 @@ public class SelectorController implements UserInputEventListener {
             lastFocusedNode = null;
             modeTwoActions.clear();
             readingMemory.invalidate();
+            if (TextUtils.equals(key, NavigationMode.PREF_KEY)
+                && NavigationMode.isModeTwo(context)) {
+              String defaultItemId =
+                  SelectorGroupManager.itemId(context, Setting.GRANULARITY_DEFAULT);
+              String defaultGroupId =
+                  SelectorGroupManager.isSupported()
+                      ? SelectorGroupManager.enabledGroupContaining(context, defaultItemId)
+                      : "";
+              saveReadingMemory(defaultGroupId == null ? "" : defaultGroupId, defaultItemId);
+            }
             syncReadingControlForAppTransition(accessibilityFocusMonitor.getAccessibilityFocus(false));
           }
           if (TextUtils.equals(key, context.getString(R.string.pref_selector_smart_context_key))
@@ -1886,7 +1896,7 @@ public class SelectorController implements UserInputEventListener {
       }
       suspendedGroupItem = null;
       if (!step.jumpedToActions) {
-        readingMemory.save("", currentItemId());
+        saveReadingMemory("", currentItemId());
       }
       return true;
     }
@@ -1920,7 +1930,7 @@ public class SelectorController implements UserInputEventListener {
           eventId, controls.get(index - settings.size()), announceType, showOverlay);
     }
     suspendedGroupItem = null;
-    readingMemory.save("", currentItemId());
+    saveReadingMemory("", currentItemId());
     return true;
   }
 
@@ -2101,7 +2111,7 @@ public class SelectorController implements UserInputEventListener {
     boolean selected = applyGroupItem(eventId, itemId, announceType, showOverlay, userInitiated);
     if (selected && userInitiated) {
       suspendedGroupItem = null;
-      readingMemory.save(group.id, itemId);
+      saveReadingMemory(group.id, itemId);
     }
     return selected;
   }
@@ -2474,10 +2484,23 @@ public class SelectorController implements UserInputEventListener {
     smartContextAutomaticallySelected = false;
     smartContextSuspendedByElementSetting = false;
     lastUserReadingControl = setting;
-    readingMemory.save(group, item);
+    saveReadingMemory(group, item);
     if (!group.isEmpty() && !group.equals(SelectorGroupManager.currentGroupId(context))) {
       SelectorGroupManager.setCurrentGroup(context, group);
     }
+  }
+
+  private void saveReadingMemory(String group, String item) {
+    String app = "";
+    AccessibilityNodeInfoCompat focused = accessibilityFocusMonitor.getAccessibilityFocus(false);
+    if (focused != null && !TextUtils.isEmpty(focused.getPackageName())) {
+      app = focused.getPackageName().toString();
+      if (app.equals(context.getPackageName())) {
+        String plugin = readingWindows.appForWindow(focused.getWindowId());
+        app = plugin.isEmpty() ? "" : app + ":" + plugin;
+      }
+    }
+    readingMemory.save(BrowseModeApps.mode(context), app, group, item);
   }
 
   private void syncReadingControlForAppTransition(@Nullable AccessibilityNodeInfoCompat node) {
@@ -2505,7 +2528,13 @@ public class SelectorController implements UserInputEventListener {
         && accessibilityFocusMonitor.getEditingNodeFromFocusedKeyboard(node) != null) {
       return;
     }
-    if (!readingMemory.enter(app, BrowseModeApps.mode(context))) return;
+    String rememberMode = BrowseModeApps.mode(context);
+    if (!readingMemory.enter(app, rememberMode)) return;
+    if (BrowseModeApps.ALWAYS.equals(rememberMode) && !readingMemory.hasSavedChoice()) {
+      String seedGroup =
+          SelectorGroupManager.isSupported() ? SelectorGroupManager.currentGroupId(context) : "";
+      readingMemory.save(rememberMode, app, seedGroup, currentItemId());
+    }
     restoredFocus = node.unwrap();
     handler.removeCallbacks(switchAfterTouch);
     lastFocusedNode = null;
@@ -2517,13 +2546,35 @@ public class SelectorController implements UserInputEventListener {
     smartContextAutomaticallySelected = false;
     smartContextSuspendedByElementSetting = false;
     clearSmartContextSuppression();
+    String defaultItemId = SelectorGroupManager.itemId(context, Setting.GRANULARITY_DEFAULT);
     if (SelectorGroupManager.isSupported()) {
       String current = SelectorGroupManager.currentGroupId(context);
-      String preferred = readingMemory.group(current);
       List<SelectorGroupManager.Group> groups = SelectorGroupManager.getGroups(context);
+      String defaultGroupId = current;
+      String firstEnabledGroupId = "";
+      for (SelectorGroupManager.Group group : groups) {
+        if (!group.enabled) continue;
+        if (firstEnabledGroupId.isEmpty()) {
+          firstEnabledGroupId = group.id;
+        }
+        if (group.items.contains(defaultItemId)) {
+          defaultGroupId = group.id;
+          break;
+        }
+      }
+      if (defaultGroupId.isEmpty()) {
+        defaultGroupId = firstEnabledGroupId;
+      }
+      boolean shouldResetToDefault =
+          BrowseModeApps.NONE.equals(rememberMode)
+              || (BrowseModeApps.PER_APP.equals(rememberMode) && !readingMemory.hasSavedGroup());
+      String preferred = shouldResetToDefault ? defaultGroupId : readingMemory.group(current);
       for (int pass = 0; pass < 3; pass++) {
         for (SelectorGroupManager.Group group : groups) {
-          int priority = group.id.equals(preferred) ? 0 : group.id.equals(current) ? 1 : 2;
+          int priority =
+              group.id.equals(preferred)
+                  ? 0
+                  : group.id.equals(defaultGroupId) ? 1 : 2;
           if (!group.enabled || priority != pass) continue;
           List<String> items = availableGroupItems(group, node);
           if (pass == 0 && !group.items.isEmpty()) {
@@ -2531,7 +2582,7 @@ public class SelectorController implements UserInputEventListener {
             if (group.items.contains(wanted)) deferWebSelection(wanted, items, node);
           }
           if (items.isEmpty()) continue;
-          String item = readingMemory.item(group.id, items);
+          String item = readingMemory.itemOrDefault(group.id, items, defaultItemId);
           if (!group.id.equals(current)) {
             SelectorGroupManager.setCurrentGroup(context, group.id);
           }
@@ -2551,7 +2602,12 @@ public class SelectorController implements UserInputEventListener {
     }
     if (!items.isEmpty()) {
       deferWebSelection(readingMemory.preferred("", ""), items, node);
-      applyGroupItem(EVENT_ID_UNTRACKED, readingMemory.item("", items), AnnounceType.SILENCE, false, false);
+      applyGroupItem(
+          EVENT_ID_UNTRACKED,
+          readingMemory.itemOrDefault("", items, defaultItemId),
+          AnnounceType.SILENCE,
+          false,
+          false);
     } else {
       readingMemory.invalidate();
     }
@@ -2561,12 +2617,41 @@ public class SelectorController implements UserInputEventListener {
       String wanted, List<String> items, AccessibilityNodeInfoCompat node) {
     if (items.contains(wanted)) return;
     Setting setting = SelectorGroupManager.settingForItem(context, wanted);
-    if ((setting == Setting.GRANULARITY_LINKS
-            || setting == Setting.GRANULARITY_HEADINGS
-            || setting == Setting.GRANULARITY_CONTROLS)
-        && !WebInterfaceUtils.hasNavigableWebContent(node)) {
+    if (isWebReadingControlSetting(setting) && !WebInterfaceUtils.hasNavigableWebContent(node)) {
       readingMemory.deferUntilPage();
     }
+  }
+
+  private static boolean isWebReadingControlSetting(@Nullable Setting setting) {
+    if (setting == null) {
+      return false;
+    }
+    return switch (setting) {
+      case GRANULARITY_LINKS,
+          GRANULARITY_HEADINGS,
+          GRANULARITY_CONTROLS,
+          GRANULARITY_WEB_LANDMARKS,
+          GRANULARITY_WEB_BUTTONS,
+          GRANULARITY_WEB_CHECKBOXES,
+          GRANULARITY_WEB_EDITFIELDS,
+          GRANULARITY_WEB_FOCUSABLES,
+          GRANULARITY_WEB_H1,
+          GRANULARITY_WEB_H2,
+          GRANULARITY_WEB_H3,
+          GRANULARITY_WEB_H4,
+          GRANULARITY_WEB_H5,
+          GRANULARITY_WEB_H6,
+          GRANULARITY_WEB_GRAPHICS,
+          GRANULARITY_WEB_LISTS,
+          GRANULARITY_WEB_LISTITEMS,
+          GRANULARITY_WEB_TABLES,
+          GRANULARITY_WEB_COMBOBOXES,
+          GRANULARITY_WEB_VISITED_LINKS,
+          GRANULARITY_WEB_UNVISITED_LINKS,
+          GRANULARITY_WEB_RADIOS ->
+          true;
+      default -> false;
+    };
   }
 
   private static boolean isTextReadingControl(Setting setting) {
@@ -2628,7 +2713,7 @@ public class SelectorController implements UserInputEventListener {
         setCurrentSetting(EVENT_ID_UNTRACKED, setting, AnnounceType.SILENCE, false);
         if (announceType != AnnounceType.SILENCE) {
           suspendedGroupItem = null;
-          readingMemory.save(groupId, itemId);
+          saveReadingMemory(groupId, itemId);
           announceGroupItem(EVENT_ID_UNTRACKED, groupId, itemId);
           if (showOverlay) {
             showQuickMenuOverlay(EVENT_ID_UNTRACKED, groupItemAnnouncement(groupId, itemId));
@@ -2641,7 +2726,7 @@ public class SelectorController implements UserInputEventListener {
     setCurrentSetting(EVENT_ID_UNTRACKED, setting, announceType, showOverlay);
     if (announceType != AnnounceType.SILENCE) {
       suspendedGroupItem = null;
-      readingMemory.save(
+      saveReadingMemory(
           SelectorGroupManager.isSupported() ? SelectorGroupManager.currentGroupId(context) : "",
           currentItemId());
     }

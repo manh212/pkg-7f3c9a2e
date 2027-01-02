@@ -217,6 +217,15 @@ public class WebInterfaceUtils {
           Map.entry("com.android.chrome", ImmutableList.of("com.android.chrome:id/url_bar")),
           Map.entry("com.chrome.beta", ImmutableList.of("com.chrome.beta:id/url_bar")),
           Map.entry("com.chrome.dev", ImmutableList.of("com.chrome.dev:id/url_bar")),
+          Map.entry("com.chrome.canary", ImmutableList.of("com.chrome.canary:id/url_bar")),
+          Map.entry("com.coccoc.trinhduyet", ImmutableList.of("com.coccoc.trinhduyet:id/url_bar")),
+          Map.entry("com.brave.browser", ImmutableList.of("com.brave.browser:id/url_bar")),
+          Map.entry("com.vivaldi.browser", ImmutableList.of("com.vivaldi.browser:id/url_bar")),
+          Map.entry(
+              "com.duckduckgo.mobile.android",
+              ImmutableList.of("com.duckduckgo.mobile.android:id/omnibarTextInput")),
+          Map.entry(
+              "com.kiwibrowser.browser", ImmutableList.of("com.kiwibrowser.browser:id/url_bar")),
           Map.entry(
               "org.mozilla.firefox",
               ImmutableList.of(
@@ -233,6 +242,16 @@ public class WebInterfaceUtils {
                   "org.mozilla.firefox_beta:id/url_edit_text",
                   "org.mozilla.firefox_beta:id/mozac_browser_toolbar_url_view",
                   "org.mozilla.firefox_beta:id/mozac_browser_toolbar_edit_url_view")),
+          Map.entry(
+              "org.mozilla.fenix",
+              ImmutableList.of(
+                  "org.mozilla.fenix:id/mozac_browser_toolbar_url_view",
+                  "org.mozilla.fenix:id/mozac_browser_toolbar_edit_url_view")),
+          Map.entry(
+              "org.mozilla.focus",
+              ImmutableList.of(
+                  "org.mozilla.focus:id/mozac_browser_toolbar_url_view",
+                  "org.mozilla.focus:id/mozac_browser_toolbar_edit_url_view")),
           Map.entry(
               "com.sec.android.app.sbrowser",
               ImmutableList.of("com.sec.android.app.sbrowser:id/location_bar_edit_text")),
