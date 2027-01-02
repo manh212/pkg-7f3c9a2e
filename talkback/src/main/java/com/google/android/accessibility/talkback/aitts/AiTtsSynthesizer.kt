@@ -121,8 +121,8 @@ class AiTtsSynthesizer(private val context: Context) {
   }
 
   private fun expireVoices() {
+    var obsolete: TurboLocalTtsBridge.RuntimeHandle? = null
     synchronized(runtimeLock) {
-      var obsolete: TurboLocalTtsBridge.RuntimeHandle? = null
       idle.expire { expired, retained ->
         for (key in expired) cache.forget(key.voice, key.model, key.revision)
         val handle = activeRuntime ?: return@expire
@@ -133,8 +133,8 @@ class AiTtsSynthesizer(private val context: Context) {
           for (key in expired) if (key.matches(handle)) handle.forgetVoice(key.voice)
         }
       }
-      runCatching { obsolete?.close() }
     }
+    runCatching { obsolete?.close() }
   }
 
   internal fun forgetVoice(voiceId: String) {
@@ -143,6 +143,11 @@ class AiTtsSynthesizer(private val context: Context) {
       activeRuntime?.forgetVoice(voiceId)
     }
   }
+
+  internal fun hasLoadedRuntime(): Boolean = activeRuntime != null
+
+  internal fun loadedModelKey(): Pair<String, String>? =
+    activeRuntime?.let { it.modelId to it.revision }
 
   internal fun loaded(model: LocalTtsModel): Boolean =
     activeRuntime?.let { it.modelId == model.id && it.revision == model.revision } == true
@@ -293,6 +298,10 @@ class AiTtsSynthesizer(private val context: Context) {
         } catch (error: OrtException) {
           if (!isActive()) return null
           if (runtime.profile.backend != LocalTtsRuntimeBackend.XNNPACK && runtime.profile.backend != LocalTtsRuntimeBackend.HYBRID_CPU_XNNPACK) throw error
+          if ((stream?.sent ?: 0) > 0) {
+            trace?.mark("backend_fallback_aborted", "sent=${stream?.sent ?: 0} reason=inference_${error.code}")
+            return null
+          }
           runtime = obtainRuntime(model, trace, "inference_${error.code}")
           render(null)
         }

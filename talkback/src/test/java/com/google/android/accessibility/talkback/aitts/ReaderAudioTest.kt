@@ -668,5 +668,21 @@ class ReaderAudioTest {
     assertTrue(shouldTreatEmptyPcmAsSuccess(noSpeakableContent = true, synthesisFailed = false))
     assertFalse(shouldTreatEmptyPcmAsSuccess(noSpeakableContent = false, synthesisFailed = false))
     assertFalse(shouldTreatEmptyPcmAsSuccess(noSpeakableContent = true, synthesisFailed = true))
+    assertFalse(hasSpeakableChars("..."))
+    assertFalse(hasSpeakableChars("--- •••"))
+    assertTrue(hasSpeakableChars("Xin chào"))
+    assertTrue(hasSpeakableChars("123"))
+    assertEquals(
+      "vieneu-turbo-int4",
+      AiTtsService.selectWavModelId("vieneu-turbo-int4", 2, "vieneu-turbo-fp32"),
+    )
+    assertEquals(
+      "vieneu-turbo-fp32",
+      AiTtsService.selectWavModelId(null, 2, "vieneu-turbo-fp32"),
+    )
+    assertEquals(
+      "vieneu-turbo-int4",
+      AiTtsService.selectWavModelId("", 0, "vieneu-turbo-int4"),
+    )
   }
 }

@@ -207,6 +207,29 @@ object AiVoiceModels {
   private val unknownNetwork = Any()
   private val watching = java.util.concurrent.atomic.AtomicBoolean(false)
 
+  private val localAllowedTicket = VoicePackGate.Ticket.completed(true)
+  private val deniedTicket = VoicePackGate.Ticket.completed(false)
+  private val startupRefreshDone = java.util.concurrent.atomic.AtomicBoolean(false)
+  private val backgroundRefreshing = java.util.concurrent.atomic.AtomicBoolean(false)
+
+  private fun refreshInBackground(app: Context) {
+    if (!backgroundRefreshing.compareAndSet(false, true)) return
+    packWorker.execute {
+      try {
+        if (!androidx.core.os.UserManagerCompat.isUserUnlocked(app) ||
+          !com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.isLicensed(app)) {
+          return@execute
+        }
+        val changed = runCatching { DefaultVoicePack.refresh(app) }.getOrNull().orEmpty()
+        if (changed.isNotEmpty()) {
+          changed.forEach { AiTtsEngine.forgetVoice(it) }
+        }
+      } finally {
+        backgroundRefreshing.set(false)
+      }
+    }
+  }
+
   private fun network(app: Context): Any? {
     val manager = app.getSystemService(ConnectivityManager::class.java) ?: return unknownNetwork
     return runCatching<Any?> { manager.activeNetwork }.getOrDefault(unknownNetwork)
@@ -219,18 +242,23 @@ object AiVoiceModels {
       private val state = VoicePackNetworkState<Network>()
 
       override fun onAvailable(network: Network) {
-        checkVoicePack(app)
+        if (!DefaultVoicePack.hasLocalPack(app)) {
+          checkVoicePack(app)
+        }
       }
 
       override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
-        if (state.changed(network, capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))) {
+        if (!DefaultVoicePack.hasLocalPack(app) &&
+          state.changed(network, capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))) {
           checkVoicePack(app)
         }
       }
 
       override fun onLost(network: Network) {
         state.changed(network, false)
-        checkVoicePack(app)
+        if (!DefaultVoicePack.hasLocalPack(app)) {
+          checkVoicePack(app)
+        }
       }
     }
     runCatching { manager.registerDefaultNetworkCallback(watcher) }.onFailure { watching.set(false) }
@@ -248,6 +276,24 @@ object AiVoiceModels {
 
   internal fun checkVoicePack(context: Context, immediate: Boolean = false): VoicePackGate.Ticket {
     val app = context.applicationContext
+    if (!androidx.core.os.UserManagerCompat.isUserUnlocked(app) ||
+      !com.google.android.accessibility.talkback.licensing.DeviceLicenseManager.isLicensed(app)) {
+      return deniedTicket
+    }
+    if (!DefaultVoicePack.hasLocalPack(app)) {
+      resolveModel(app, InternalAiTts.QUALITY_LOW)?.let { model ->
+        runCatching {
+          DefaultVoicePack.migrate(app, vn.nghetruyen.app.audio.localtts.LocalTtsCatalog.directory(app, model))
+        }
+      }
+    }
+    if (DefaultVoicePack.hasLocalPack(app)) {
+      val shouldRefresh = startupRefreshDone.compareAndSet(false, true) || immediate
+      if (shouldRefresh && network(app) != null) {
+        refreshInBackground(app)
+      }
+      return localAllowedTicket
+    }
     val connection = network(app)
     return packGate.request(connection, immediate) {
       if (!androidx.core.os.UserManagerCompat.isUserUnlocked(app) ||
@@ -258,14 +304,15 @@ object AiVoiceModels {
           DefaultVoicePack.migrate(app, vn.nghetruyen.app.audio.localtts.LocalTtsCatalog.directory(app, model))
         }
       } else {
-        val changed = DefaultVoicePack.refresh(app)
+        val changed = runCatching { DefaultVoicePack.refresh(app) }.getOrNull().orEmpty()
         changed.forEach { AiTtsEngine.forgetVoice(it) }
       }
-      DefaultVoicePack.hasLocalPack(app) && network(app) == connection
+      DefaultVoicePack.hasLocalPack(app)
     }
   }
 
-  internal fun permits(ticket: VoicePackGate.Ticket): Boolean = packGate.permits(ticket)
+  internal fun permits(ticket: VoicePackGate.Ticket): Boolean =
+    ticket === localAllowedTicket || packGate.permits(ticket)
 
   internal fun awaitVoicePack(context: Context, opening: Boolean = false): Boolean {
     val ticket = checkVoicePack(context, opening)

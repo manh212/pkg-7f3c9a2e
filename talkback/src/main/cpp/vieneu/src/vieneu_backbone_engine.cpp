@@ -2835,6 +2835,22 @@ bool NativeBackboneEngine::prefill(const float* prompt_embeds, int prompt_len, f
 
     kv_len_ = prompt_len;
     rms_norm(scr_x_.data() + static_cast<size_t>(prompt_len - 1) * kHidden, final_norm_, out_last_hidden, kHidden, kEps);
+    if (prompt_len > 256) {
+        std::vector<float>().swap(scr_x_);
+        std::vector<float>().swap(scr_norm_);
+        std::vector<uint16_t>().swap(scr_xh_h_);
+        std::vector<uint16_t>().swap(scr_xh_i_);
+        std::vector<int8_t>().swap(scr_qx_h_);
+        std::vector<int8_t>().swap(scr_qx_i_);
+        std::vector<int8_t>().swap(scr_xpack_);
+        std::vector<float>().swap(scr_xscales_);
+        std::vector<int32_t>().swap(scr_xsums_);
+        std::vector<float>().swap(scr_qkv_);
+        std::vector<float>().swap(scr_attn_);
+        std::vector<float>().swap(scr_proj_);
+        std::vector<float>().swap(scr_gate_);
+        std::vector<float>().swap(scr_up_);
+    }
     return true;
 }
 

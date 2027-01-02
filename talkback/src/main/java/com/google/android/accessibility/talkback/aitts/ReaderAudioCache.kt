@@ -3,7 +3,7 @@ package com.google.android.accessibility.talkback.aitts
 import vn.nghetruyen.app.audio.localtts.LocalTtsRuntimeBackend
 import vn.nghetruyen.app.audio.localtts.TurboLocalTtsBridge.SpeechPiece
 
-internal class ReaderAudioCache(private val maximumBytes: Int = 50 * 1024 * 1024) {
+internal class ReaderAudioCache(private val maximumBytes: Int = 16 * 1024 * 1024) {
   data class Voice(val profile: String, val voice: String, val model: String, val revision: String)
   class Session(val voice: Voice) {
     @Volatile var archive: com.google.android.accessibility.utils.output.SpeechArchive? = null

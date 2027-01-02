@@ -71,4 +71,24 @@ class VoicePackGateTest {
     assertFalse(DefaultVoicePack.matches(31L, digest, manifest))
     assertFalse(DefaultVoicePack.matches(30L, "a".repeat(64), manifest))
   }
+
+  @Test fun errorDuringVerificationReleasesWaitersAsDenied() {
+    val ticket = gate.request("wifi", true) { throw OutOfMemoryError("boom") }
+    val results = mutableListOf<Boolean>()
+    ticket.whenReady { results.add(it) }
+    tasks.removeFirst().run()
+    assertTrue(ticket.finished)
+    assertFalse(ticket.await())
+    assertFalse(gate.permits(ticket))
+    assertEquals(listOf(false), results)
+  }
+
+  @Test fun completedTicketIsImmediatelyReady() {
+    val allowed = VoicePackGate.Ticket.completed(true)
+    val denied = VoicePackGate.Ticket.completed(false)
+    assertTrue(allowed.finished)
+    assertTrue(allowed.await())
+    assertTrue(denied.finished)
+    assertFalse(denied.await())
+  }
 }

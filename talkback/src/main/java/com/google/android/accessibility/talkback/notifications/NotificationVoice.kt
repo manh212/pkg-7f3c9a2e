@@ -89,6 +89,8 @@ class NotificationVoice(
   private val pieces = HashMap<String, Piece>()
   private val unstarted = LinkedHashMap<String, Request>()
   private val speaking = HashSet<String>()
+  private val cancelledIds = HashSet<String>()
+  private val aiOwner: String get() = if (parallelSpeech) "bilingual" else "notification"
   private var waitingSince = 0L
   private var quietSince = 0L
   private var nextId = 0
@@ -193,12 +195,13 @@ class NotificationVoice(
     handler.removeCallbacks(startTimeout)
     handler.removeCallbacks(speakingCheck)
     val sent = listeners.values.toList()
+    cancelledIds.addAll(listeners.keys)
     listeners.clear()
     pieces.clear()
     unstarted.clear()
     speaking.clear()
     syncSpeechState()
-    if (isUsingAi()) InternalAiTts.stop()
+    if (isUsingAi()) InternalAiTts.stop(aiOwner)
     runCatching { tts?.shutdown() }
     tts = null
     ready = false
@@ -509,18 +512,22 @@ class NotificationVoice(
       unstarted[request.id] = request
       syncSpeechState()
       val text = request.text.let { if (it.length > MAX_LENGTH) it.subSequence(0, MAX_LENGTH) else it }
+      if (request.flush) cancelledIds.addAll(listeners.keys - request.id)
+      cancelledIds.remove(request.id)
       InternalAiTts.speak(
         context,
         text.toString(),
         profile.voice,
         (profile.rate * defaultRate).coerceIn(0.5f, 3.0f),
-        (profile.pitch * defaultPitch).coerceIn(0.8f, 1.25f),
+        (profile.pitch * defaultPitch).coerceIn(0.5f, 2.0f),
         volume.coerceIn(0f, VoiceProfiles.MAX_VOLUME / 100f),
         stream,
         request.flush,
         profile.aiQuality,
         request.id,
         object : InternalAiTts.UtteranceCallback {
+          override fun owner(): String = aiOwner
+
           override fun onStart(utteranceId: String?) {
             handler.post {
               unstarted.remove(request.id)
@@ -535,7 +542,13 @@ class NotificationVoice(
             handler.post {
               unstarted.remove(request.id)
               speaking.remove(request.id)
-              listeners.remove(request.id)?.onDone(success)
+              val wasCancelled = cancelledIds.remove(request.id)
+              val cb = listeners.remove(request.id)
+              if (!success && !wasCancelled) {
+                cb?.onUnavailable()
+              } else {
+                cb?.onDone(success)
+              }
               watchStart()
               releaseWhenIdle()
             }
@@ -617,11 +630,13 @@ class NotificationVoice(
     waitingForSpeech.clear()
     handler.removeCallbacks(releaseWaiting)
     dropped.forEach {
+      cancelledIds.add(it.id)
       forget(it.id)
       it.listener?.onDone(false)
     }
+    cancelledIds.addAll(listeners.keys)
     handler.removeCallbacks(startTimeout)
-    if (isUsingAi()) InternalAiTts.stop() else if (ready) runCatching { tts?.stop() }
+    if (isUsingAi()) InternalAiTts.stop(aiOwner) else if (ready) runCatching { tts?.stop() }
     releaseWhenIdle()
   }
 
@@ -650,9 +665,10 @@ class NotificationVoice(
       unstarted.values
         .filter { it.id != id }
         .map { Request("notification_${nextId++}", it.text, false, it.locale, it.listener) }
+    cancelledIds.add(id)
     (unstarted.keys.toList() + id).forEach(::forget)
     handler.removeCallbacks(startTimeout)
-    if (isUsingAi()) InternalAiTts.stop() else if (ready) runCatching { tts?.stop() }
+    if (isUsingAi()) InternalAiTts.stop(aiOwner) else if (ready) runCatching { tts?.stop() }
     listener.onDone(false)
     again.forEach(::speakNow)
     releaseWhenIdle()

@@ -566,6 +566,49 @@ public class FailoverTextToSpeech {
   /** The text of recent utterances, by ID, to match a resumed utterance with its held speech. */
   private final Map<String, CharSequence> utteranceTexts = recentMap();
 
+  private static final class PendingAiFallback {
+    final CharSequence text;
+    final @Nullable Locale locale;
+    final float pitch;
+    final float rate;
+    final Map<String, String> params;
+    final int stream;
+    final float volume;
+    final boolean flush;
+    final @Nullable String utteranceId;
+    boolean retried;
+
+    PendingAiFallback(
+        CharSequence text,
+        @Nullable Locale locale,
+        float pitch,
+        float rate,
+        Map<String, String> params,
+        int stream,
+        float volume,
+        boolean flush,
+        @Nullable String utteranceId) {
+      this.text = text;
+      this.locale = locale;
+      this.pitch = pitch;
+      this.rate = rate;
+      this.params = params;
+      this.stream = stream;
+      this.volume = volume;
+      this.flush = flush;
+      this.utteranceId = utteranceId;
+    }
+  }
+
+  private final Map<String, PendingAiFallback> pendingAiUtterances =
+      new java.util.concurrent.ConcurrentHashMap<>();
+  private final java.util.Set<String> cancelledAiUtterances =
+      java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<>());
+  private @Nullable TextToSpeech aiFallbackTts;
+  private @Nullable String aiFallbackEngine;
+  private boolean aiFallbackReady;
+  private final List<Runnable> aiFallbackQueue = new ArrayList<>();
+
   /**
    * How far into its text a resumed utterance's held speech carried on, by utterance ID, for recent
    * utterances. Meridian resumes with the rest of the text, so word positions in the held speech
@@ -659,6 +702,8 @@ public class FailoverTextToSpeech {
           synchronized (ttsLock) {
             localeInUse = ensureSupportedLocale();
           }
+        } else if (InternalAiTts.PREF_AI_QUALITY.equals(key)) {
+          InternalAiTts.clearReaderCache();
         } else if (SpeechEqualizer.isKey(key)) {
           equalizerGains = SpeechEqualizer.inUse(sharedPrefs);
         } else if (SpeechCompressor.isKey(key)) {
@@ -1092,7 +1137,8 @@ public class FailoverTextToSpeech {
       return;
     }
     PassiveMicrophoneCapture.pauseForSpeech();
-    text = withSpanTextWritten(utteranceId, text);
+    String profileId = params.get(SpeechControllerImpl.SPEECH_PARAM_VOICE_PROFILE);
+    text = withSpanTextWritten(utteranceId, text, profileId);
 
     LogUtils.i(TAG, "Speak: %s", text);
     BatteryUsageTracker.onTtsSpeakRequest(ttsEngine, text.length(), /* fromCache= */ false);
@@ -1170,7 +1216,20 @@ public class FailoverTextToSpeech {
    * of its text reports positions from the start of the rest, so the rest's own positions map them.
    */
   private CharSequence withSpanTextWritten(@Nullable String utteranceId, CharSequence text) {
-    if (isGoogleTtsEngine(ttsEngine)) {
+    return withSpanTextWritten(utteranceId, text, null);
+  }
+
+  private CharSequence withSpanTextWritten(
+      @Nullable String utteranceId, CharSequence text, @Nullable String profileId) {
+    boolean targetAi = InternalAiTts.isAiEngine(ttsEngine);
+    if (!targetAi && profileId != null && !profileId.isEmpty()) {
+      SharedPreferences prefs = SharedPreferencesUtils.getSharedPreferences(context);
+      if (VoiceProfiles.ids(prefs).contains(profileId)) {
+        VoiceProfile p = VoiceProfiles.read(prefs, profileId);
+        targetAi = InternalAiTts.isAiEngine(engineToUse(p.engine()));
+      }
+    }
+    if (!targetAi && isGoogleTtsEngine(ttsEngine)) {
       if (utteranceId != null) {
         flattenedTexts.remove(utteranceId);
       }
@@ -1211,7 +1270,8 @@ public class FailoverTextToSpeech {
         }
         dropHeldSpeech();
       }
-      if (flush) {
+      boolean isParallel = params.containsKey(SpeechControllerImpl.SPEECH_PARAM_BILINGUAL_SEGMENT);
+      if (flush && !isParallel) {
         stopLowLatencySpeech();
         if (tts != null) {
           try { tts.stop(); } catch (Exception ignored) {}
@@ -1226,11 +1286,16 @@ public class FailoverTextToSpeech {
           directProfile.pitch(),
           directProfile.volume() / 100f,
           stream,
-          flush,
+          flush && !isParallel,
           InternalAiTts.getProfileQuality(
               SharedPreferencesUtils.getSharedPreferences(context), id),
           utteranceId,
           new InternalAiTts.UtteranceCallback() {
+            @Override
+            public String owner() {
+              return "bilingual";
+            }
+
             @Override
             public long navigationUptimeMs() {
               return Performance.getInstance().navigationOriginUptimeMs(eventId);
@@ -1242,13 +1307,18 @@ public class FailoverTextToSpeech {
             }
 
             @Override
+            public void onRangeStart(@Nullable String uid, int start, int end) {
+              notifyAiUtteranceRange(uid, start, end);
+            }
+
+            @Override
             public void onStart(@Nullable String uid) {
-              if (uid != null) mHandler.onUtteranceStarted(uid);
+              notifyAiUtteranceStarted(uid);
             }
 
             @Override
             public void onDone(@Nullable String uid, boolean success) {
-              if (uid != null) mHandler.onUtteranceCompleted(uid, success);
+              notifyAiUtteranceCompleted(uid, success);
             }
           });
       return;
@@ -1517,6 +1587,14 @@ public class FailoverTextToSpeech {
   public void stopAll() {
     speechGeneration.incrementAndGet();
     InternalAiTts.stop();
+    cancelledAiUtterances.addAll(pendingAiUtterances.keySet());
+    pendingAiUtterances.clear();
+    synchronized (aiFallbackQueue) {
+      aiFallbackQueue.clear();
+    }
+    if (aiFallbackTts != null) {
+      try { aiFallbackTts.stop(); } catch (Exception ignored) {}
+    }
     stopBilingualSpeech();
     dropAfterCallSpeech();
     dropHeldSpeech();
@@ -1534,7 +1612,15 @@ public class FailoverTextToSpeech {
 
   /** Stops all speech that originated from TalkBack. No utterance callbacks will be sent. */
   public void stopFromTalkBack() {
-    InternalAiTts.stop();
+    cancelledAiUtterances.addAll(pendingAiUtterances.keySet());
+    pendingAiUtterances.clear();
+    synchronized (aiFallbackQueue) {
+      aiFallbackQueue.clear();
+    }
+    if (aiFallbackTts != null) {
+      try { aiFallbackTts.stop(); } catch (Exception ignored) {}
+    }
+    InternalAiTts.stop("talkback");
     stopBilingualSpeech();
     dropAfterCallSpeech();
     boolean hadActiveSpeech = hasActiveLowLatencyStream() || !unfinishedUtterances.isEmpty();
@@ -1565,7 +1651,16 @@ public class FailoverTextToSpeech {
    * made to this object after calling this method.
    */
   public void shutdown() {
-    if (InternalAiTts.isAiEngine(ttsEngine)) InternalAiTts.clearReaderCache();
+    pendingAiUtterances.clear();
+    cancelledAiUtterances.clear();
+    aiFallbackQueue.clear();
+    if (aiFallbackTts != null) {
+      TextToSpeechUtils.attemptTtsShutdown(aiFallbackTts);
+      aiFallbackTts = null;
+      aiFallbackEngine = null;
+      aiFallbackReady = false;
+    }
+    InternalAiTts.release();
     if (navigationPcmCache != null) navigationPcmCache.shutdown();
     navigationPcmCache = null;
     LatencyExperiments.setInputListener(null);
@@ -1665,26 +1760,11 @@ public class FailoverTextToSpeech {
       boolean flushGlobalTtsQueue,
       EventId eventId) {
     if (InternalAiTts.isAiEngine(ttsEngine)) {
-      if (!UserManagerCompat.isUserUnlocked(context) || !InternalAiTts.isLicensed(context)) {
-        String fallback = null;
-        for (String candidate : installedTtsEngines) {
-          if (candidate != null && !InternalAiTts.isAiEngine(candidate)) {
-            fallback = candidate;
-            break;
-          }
-        }
-        if (fallback == null && systemTtsEngine != null && !InternalAiTts.isAiEngine(systemTtsEngine)) {
-          fallback = systemTtsEngine;
-        }
-        if (fallback != null) {
-          setTtsEngine(fallback, false);
-        }
-        return TextToSpeech.ERROR;
-      }
       float aiRate = (customFlags.containsKey(RATE_PARAMETER_TYPE)
           && customFlags.get(RATE_PARAMETER_TYPE) == ABSOLUTE)
           ? rate
           : (rate * defaultRate);
+      float aiPitch = pitch * defaultPitch;
       requestRate = aiRate;
       String utteranceId = params.get(Engine.KEY_PARAM_UTTERANCE_ID);
       if (heldUtteranceId != null) {
@@ -1692,6 +1772,23 @@ public class FailoverTextToSpeech {
           return TextToSpeech.SUCCESS;
         }
         dropHeldSpeech();
+      }
+      PendingAiFallback fallbackReq = new PendingAiFallback(
+          text, locale, aiPitch, aiRate, new HashMap<>(params), stream, volume,
+          flushGlobalTtsQueue, utteranceId);
+      if (!UserManagerCompat.isUserUnlocked(context) || !InternalAiTts.isLicensed(context)) {
+        speakWithAiFallbackSystemTts(fallbackReq);
+        return TextToSpeech.SUCCESS;
+      }
+      if (utteranceId != null) {
+        utteranceTexts.put(utteranceId, text);
+        progressEstimator.onQueued(utteranceId, text, aiRate, InternalAiTts.ENGINE_ID);
+        if (flushGlobalTtsQueue) {
+          cancelledAiUtterances.addAll(pendingAiUtterances.keySet());
+          pendingAiUtterances.clear();
+        }
+        cancelledAiUtterances.remove(utteranceId);
+        pendingAiUtterances.put(utteranceId, fallbackReq);
       }
       SharedPreferences aiPrefs = SharedPreferencesUtils.getSharedPreferences(context);
       VoiceProfile activeProfile = VoiceProfiles.active();
@@ -1706,13 +1803,18 @@ public class FailoverTextToSpeech {
           text.toString(),
           chosenVoice,
           aiRate,
-          pitch,
+          aiPitch,
           volume,
           stream,
           flushGlobalTtsQueue,
           aiQuality,
           utteranceId,
           new InternalAiTts.UtteranceCallback() {
+            @Override
+            public String owner() {
+              return "talkback";
+            }
+
             @Override
             public String readerProfileId() {
               return activeProfile == null ? "" : activeProfile.id();
@@ -1729,13 +1831,31 @@ public class FailoverTextToSpeech {
             }
 
             @Override
+            public void onRangeStart(@Nullable String uid, int start, int end) {
+              notifyAiUtteranceRange(uid, start, end);
+            }
+
+            @Override
             public void onStart(@Nullable String uid) {
-              if (uid != null) mHandler.onUtteranceStarted(uid);
+              notifyAiUtteranceStarted(uid);
             }
 
             @Override
             public void onDone(@Nullable String uid, boolean success) {
-              if (uid != null) mHandler.onUtteranceCompleted(uid, success);
+              if (uid != null) {
+                PendingAiFallback pending = pendingAiUtterances.remove(uid);
+                boolean cancelled = cancelledAiUtterances.remove(uid);
+                if (!success && !cancelled && pending != null && !pending.retried) {
+                  pending.retried = true;
+                  if (shouldHandleTtsCallbackInHandlerThread) {
+                    mHandler.post(() -> speakWithAiFallbackSystemTts(pending));
+                  } else {
+                    speakWithAiFallbackSystemTts(pending);
+                  }
+                  return;
+                }
+              }
+              notifyAiUtteranceCompleted(uid, success);
             }
           });
       return TextToSpeech.SUCCESS;
@@ -3613,10 +3733,12 @@ public class FailoverTextToSpeech {
       }
       ttsEngine = InternalAiTts.ENGINE_ID;
       synchronized (ttsLock) {
-        cachedTtsLocale = new Locale("vi", "VN");
+        Locale viLocale = new Locale("vi", "VN");
+        cachedTtsLocale = viLocale;
         mLastUtteranceLocale = null;
         engineVoices = new java.util.HashSet<>(InternalAiTts.getVoices(context));
         missingVoice = null;
+        LanguageSwitch.setVoiceLanguage(viLocale);
       }
       mHandler.post(() -> {
         for (FailoverTtsListener listener : listeners) {
@@ -3884,6 +4006,141 @@ public class FailoverTextToSpeech {
     flattenedTexts.remove(utteranceId);
     for (FailoverTtsListener mListener : listeners) {
       mListener.onUtteranceCompleted(utteranceId, success);
+    }
+  }
+
+  private void notifyAiUtteranceStarted(@Nullable String uid) {
+    if (uid == null) return;
+    if (shouldHandleTtsCallbackInHandlerThread) {
+      mHandler.onUtteranceStarted(uid);
+    } else {
+      handleUtteranceStarted(uid, 0L);
+    }
+  }
+
+  private void notifyAiUtteranceRange(@Nullable String uid, int start, int end) {
+    if (uid == null) return;
+    if (shouldHandleTtsCallbackInHandlerThread) {
+      mHandler.onUtteranceRangeStarted(uid, start, end);
+    } else {
+      handleUtteranceRangeStarted(uid, start, end);
+    }
+  }
+
+  private void notifyAiUtteranceCompleted(@Nullable String uid, boolean success) {
+    if (uid == null) return;
+    if (shouldHandleTtsCallbackInHandlerThread) {
+      mHandler.onUtteranceCompleted(uid, success);
+    } else {
+      handleUtteranceCompleted(uid, success);
+    }
+  }
+
+  private @Nullable String resolveFallbackSystemEngine() {
+    for (String candidate : installedTtsEngines) {
+      if (candidate != null && !InternalAiTts.isAiEngine(candidate)) {
+        return candidate;
+      }
+    }
+    if (systemTtsEngine != null && !InternalAiTts.isAiEngine(systemTtsEngine)) {
+      return systemTtsEngine;
+    }
+    return null;
+  }
+
+  private void speakWithAiFallbackSystemTts(PendingAiFallback req) {
+    String fallbackEngine = resolveFallbackSystemEngine();
+    if (fallbackEngine == null) {
+      notifyAiUtteranceCompleted(req.utteranceId, false);
+      return;
+    }
+    if (aiFallbackTts != null && aiFallbackReady && TextUtils.equals(aiFallbackEngine, fallbackEngine)) {
+      dispatchAiFallbackNow(aiFallbackTts, req);
+      return;
+    }
+    synchronized (aiFallbackQueue) {
+      if (req.flush) {
+        aiFallbackQueue.clear();
+      }
+      aiFallbackQueue.add(() -> {
+        TextToSpeech engine = aiFallbackTts;
+        if (engine != null && aiFallbackReady) {
+          dispatchAiFallbackNow(engine, req);
+        } else {
+          notifyAiUtteranceCompleted(req.utteranceId, false);
+        }
+      });
+      if (aiFallbackTts != null && TextUtils.equals(aiFallbackEngine, fallbackEngine)) {
+        return;
+      }
+      if (aiFallbackTts != null) {
+        TextToSpeechUtils.attemptTtsShutdown(aiFallbackTts);
+      }
+      aiFallbackReady = false;
+      aiFallbackEngine = fallbackEngine;
+      TextToSpeech[] holder = new TextToSpeech[1];
+      holder[0] = new TextToSpeech(
+          context,
+          status -> {
+            List<Runnable> pending;
+            synchronized (aiFallbackQueue) {
+              if (aiFallbackTts != holder[0]) {
+                TextToSpeechUtils.attemptTtsShutdown(holder[0]);
+                return;
+              }
+              aiFallbackReady = (status == TextToSpeech.SUCCESS);
+              if (aiFallbackReady) {
+                holder[0].setOnUtteranceProgressListener(
+                    new android.speech.tts.UtteranceProgressListener() {
+                      @Override
+                      public void onStart(String utteranceId) {
+                        notifyAiUtteranceStarted(utteranceId);
+                      }
+
+                      @Override
+                      public void onDone(String utteranceId) {
+                        notifyAiUtteranceCompleted(utteranceId, true);
+                      }
+
+                      @Override
+                      public void onError(String utteranceId) {
+                        notifyAiUtteranceCompleted(utteranceId, false);
+                      }
+                    });
+              }
+              pending = new ArrayList<>(aiFallbackQueue);
+              aiFallbackQueue.clear();
+            }
+            for (Runnable action : pending) {
+              action.run();
+            }
+          },
+          fallbackEngine);
+      aiFallbackTts = holder[0];
+    }
+  }
+
+  private void dispatchAiFallbackNow(TextToSpeech engine, PendingAiFallback req) {
+    try {
+      Locale target = req.locale != null ? req.locale : (mDefaultLocale != null ? mDefaultLocale : Locale.getDefault());
+      if (target != null && engine.isLanguageAvailable(target) >= TextToSpeech.LANG_AVAILABLE) {
+        engine.setLanguage(target);
+      }
+      engine.setSpeechRate(req.rate > 0f ? req.rate : 1.0f);
+      engine.setPitch(req.pitch > 0f ? req.pitch : 1.0f);
+      Bundle bundle = new Bundle();
+      bundle.putInt(Engine.KEY_PARAM_STREAM, req.stream);
+      bundle.putFloat(Engine.KEY_PARAM_VOLUME, req.volume);
+      if (req.utteranceId != null) {
+        bundle.putString(Engine.KEY_PARAM_UTTERANCE_ID, req.utteranceId);
+      }
+      int queueMode = req.flush ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD;
+      int res = engine.speak(req.text, queueMode, bundle, req.utteranceId);
+      if (res != TextToSpeech.SUCCESS) {
+        notifyAiUtteranceCompleted(req.utteranceId, false);
+      }
+    } catch (Exception e) {
+      notifyAiUtteranceCompleted(req.utteranceId, false);
     }
   }
 

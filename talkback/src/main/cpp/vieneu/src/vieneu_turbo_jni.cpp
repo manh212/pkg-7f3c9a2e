@@ -303,8 +303,14 @@ Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeCreateHeadBank(
     if (env->GetDirectBufferCapacity(text_emb_buf) < text_need) return 0;
     if (env->GetDirectBufferCapacity(audio_emb_buf) < audio_need) return 0;
 
-    auto* bank = new meridian_vieneu::NativeHeadBank(text_emb, audio_emb, text_vocab, audio_vocab, codebooks, hidden);
-    if (!bank->valid()) {
+    auto* bank = [&]() -> meridian_vieneu::NativeHeadBank* {
+        try {
+            return new meridian_vieneu::NativeHeadBank(text_emb, audio_emb, text_vocab, audio_vocab, codebooks, hidden);
+        } catch (...) {
+            return nullptr;
+        }
+    }();
+    if (!bank || !bank->valid()) {
         delete bank;
         return 0;
     }
@@ -348,7 +354,12 @@ Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeProjectAndSampleAudi
         if (history) env->ReleaseIntArrayElements(history_arr, history, JNI_ABORT);
         return -1;
     }
-    const int token = bank->project_and_sample_audio(channel, hidden, history, draw, penalty, temp, top_k, top_p);
+    int token = -1;
+    try {
+        token = bank->project_and_sample_audio(channel, hidden, history, draw, penalty, temp, top_k, top_p);
+    } catch (...) {
+        token = -1;
+    }
     env->ReleaseIntArrayElements(history_arr, history, JNI_ABORT);
     env->ReleaseFloatArrayElements(hidden_arr, hidden, JNI_ABORT);
     return token;
@@ -377,7 +388,12 @@ Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeIsSpeechEnd(
 
     jfloat* slot = env->GetFloatArrayElements(slot_arr, nullptr);
     if (!slot) return JNI_FALSE;
-    const bool ended = bank->is_speech_end(slot, text_emb_fp32, speech_end_id);
+    bool ended = false;
+    try {
+        ended = bank->is_speech_end(slot, text_emb_fp32, speech_end_id);
+    } catch (...) {
+        ended = false;
+    }
     env->ReleaseFloatArrayElements(slot_arr, slot, JNI_ABORT);
     return ended ? JNI_TRUE : JNI_FALSE;
 }
@@ -393,8 +409,13 @@ Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeCreateAcousticEngine
     if (!raw) return 0;
     std::string path(raw);
     env->ReleaseStringUTFChars(onnx_path_jstr, raw);
-    auto* engine = new meridian_vieneu::NativeAcousticEngine(path);
-    if (!engine->valid()) {
+    meridian_vieneu::NativeAcousticEngine* engine = nullptr;
+    try {
+        engine = new meridian_vieneu::NativeAcousticEngine(path);
+    } catch (...) {
+        engine = nullptr;
+    }
+    if (!engine || !engine->valid()) {
         delete engine;
         return 0;
     }
@@ -482,28 +503,33 @@ Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeGenerateFrame(
     jint result = -1;
     if (global_hidden && speech_start && draws && histories_flat && ring_buf_flat && ring_pos && ring_size && out_codes) {
         bool ended = false;
-        const bool ok = acoustic->generate_frame(
-            *bank,
-            global_hidden,
-            speech_start,
-            audio_emb,
-            text_emb,
-            speech_end_id,
-            audio_vocab,
-            codebooks,
-            draws,
-            histories_flat,
-            ring_buf_flat,
-            ring_pos,
-            ring_size,
-            penalty,
-            temp,
-            top_k,
-            top_p,
-            tuned == JNI_TRUE,
-            out_codes,
-            &ended
-        );
+        bool ok = false;
+        try {
+            ok = acoustic->generate_frame(
+                *bank,
+                global_hidden,
+                speech_start,
+                audio_emb,
+                text_emb,
+                speech_end_id,
+                audio_vocab,
+                codebooks,
+                draws,
+                histories_flat,
+                ring_buf_flat,
+                ring_pos,
+                ring_size,
+                penalty,
+                temp,
+                top_k,
+                top_p,
+                tuned == JNI_TRUE,
+                out_codes,
+                &ended
+            );
+        } catch (...) {
+            ok = false;
+        }
         if (ok) result = ended ? 1 : 0;
     }
 
@@ -562,8 +588,13 @@ Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeCreateBackboneEngine
             env->ReleaseStringUTFChars(shared_data_jstr, raw_data);
         }
     }
-    auto* engine = new meridian_vieneu::NativeBackboneEngine(onnx_path, data_path);
-    if (!engine->valid()) {
+    meridian_vieneu::NativeBackboneEngine* engine = nullptr;
+    try {
+        engine = new meridian_vieneu::NativeBackboneEngine(onnx_path, data_path);
+    } catch (...) {
+        engine = nullptr;
+    }
+    if (!engine || !engine->valid()) {
         delete engine;
         return 0;
     }
@@ -615,7 +646,11 @@ Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeBackbonePrefill(
     jfloat* out = env->GetFloatArrayElements(out_hidden_arr, nullptr);
     bool ok = false;
     if (prompt && out) {
-        ok = engine->prefill(prompt, prompt_len, out);
+        try {
+            ok = engine->prefill(prompt, prompt_len, out);
+        } catch (...) {
+            ok = false;
+        }
     }
     if (out) env->ReleaseFloatArrayElements(out_hidden_arr, out, ok ? 0 : JNI_ABORT);
     if (prompt) env->ReleaseFloatArrayElements(prompt_arr, prompt, JNI_ABORT);
@@ -640,7 +675,11 @@ Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeBackboneDecodeStep(
     jfloat* out = env->GetFloatArrayElements(out_hidden_arr, nullptr);
     bool ok = false;
     if (tok && out) {
-        ok = engine->decode_step(tok, pos, out);
+        try {
+            ok = engine->decode_step(tok, pos, out);
+        } catch (...) {
+            ok = false;
+        }
     }
     if (out) env->ReleaseFloatArrayElements(out_hidden_arr, out, ok ? 0 : JNI_ABORT);
     if (tok) env->ReleaseFloatArrayElements(token_arr, tok, JNI_ABORT);
@@ -710,8 +749,13 @@ Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeCreateCodecEngine(
     if (!raw) return 0;
     std::string path(raw);
     env->ReleaseStringUTFChars(onnx_path, raw);
-    auto* eng = new meridian_vieneu::NativeCodecEngine(path);
-    if (!eng->valid()) {
+    meridian_vieneu::NativeCodecEngine* eng = nullptr;
+    try {
+        eng = new meridian_vieneu::NativeCodecEngine(path);
+    } catch (...) {
+        eng = nullptr;
+    }
+    if (!eng || !eng->valid()) {
         delete eng;
         return 0;
     }
@@ -765,12 +809,17 @@ Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeCodecDecode(
         if (o_ptr) env->ReleaseFloatArrayElements(out_mono, o_ptr, JNI_ABORT);
         return JNI_FALSE;
     }
-    bool ok = eng->decode(
-        reinterpret_cast<const int32_t*>(c_ptr),
-        static_cast<int32_t>(num_frames),
-        static_cast<int32_t>(codebooks),
-        o_ptr,
-        static_cast<int32_t>(out_len));
+    bool ok = false;
+    try {
+        ok = eng->decode(
+            reinterpret_cast<const int32_t*>(c_ptr),
+            static_cast<int32_t>(num_frames),
+            static_cast<int32_t>(codebooks),
+            o_ptr,
+            static_cast<int32_t>(out_len));
+    } catch (...) {
+        ok = false;
+    }
     env->ReleaseIntArrayElements(codes, c_ptr, JNI_ABORT);
     env->ReleaseFloatArrayElements(out_mono, o_ptr, ok ? 0 : JNI_ABORT);
     return ok ? JNI_TRUE : JNI_FALSE;
@@ -808,13 +857,18 @@ Java_vn_nghetruyen_app_audio_localtts_VieNeuNativeOps_nativeCodecDecodeStream(
         if (o_ptr) env->ReleaseFloatArrayElements(out_mono, o_ptr, JNI_ABORT);
         return JNI_FALSE;
     }
-    bool ok = eng->decode_stream(
-        reinterpret_cast<const int32_t*>(c_ptr),
-        static_cast<int32_t>(num_frames),
-        static_cast<int32_t>(codebooks),
-        o_ptr,
-        static_cast<int32_t>(out_len),
-        use_fast_pool == JNI_TRUE);
+    bool ok = false;
+    try {
+        ok = eng->decode_stream(
+            reinterpret_cast<const int32_t*>(c_ptr),
+            static_cast<int32_t>(num_frames),
+            static_cast<int32_t>(codebooks),
+            o_ptr,
+            static_cast<int32_t>(out_len),
+            use_fast_pool == JNI_TRUE);
+    } catch (...) {
+        ok = false;
+    }
     env->ReleaseIntArrayElements(codes, c_ptr, JNI_ABORT);
     env->ReleaseFloatArrayElements(out_mono, o_ptr, ok ? 0 : JNI_ABORT);
     return ok ? JNI_TRUE : JNI_FALSE;

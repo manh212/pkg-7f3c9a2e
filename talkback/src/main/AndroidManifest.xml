@@ -227,6 +227,7 @@
     </queries>
 
     <application
+        android:largeHeap="true"
         android:supportsRtl="true"
         android:usesCleartextTraffic="false"
         android:networkSecurityConfig="@xml/network_security_config"
@@ -605,6 +606,11 @@
             android:name="com.google.android.accessibility.talkback.dictation.SodaService"
             android:exported="false"
             android:process=":soda" />
+
+        <service
+            android:name="com.google.android.accessibility.talkback.aitts.AiTtsService"
+            android:exported="false"
+            android:process=":aitts" />
 
         <receiver
             android:name="com.google.android.accessibility.talkback.recognition.LotteryCheckReceiver"

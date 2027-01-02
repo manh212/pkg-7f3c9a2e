@@ -55,6 +55,12 @@ public final class InternalAiTts {
       return "explicit";
     }
 
+    default String owner() {
+      return "talkback";
+    }
+
+    default void onRangeStart(@Nullable String utteranceId, int start, int end) {}
+
     void onStart(@Nullable String utteranceId);
 
     void onDone(@Nullable String utteranceId, boolean success);
@@ -106,6 +112,12 @@ public final class InternalAiTts {
     default void clearReaderCache() {}
 
     void stop();
+
+    default void stop(@Nullable String owner) {
+      stop();
+    }
+
+    default void release() {}
 
     boolean isSpeaking();
 
@@ -312,6 +324,20 @@ public final class InternalAiTts {
     Provider p = provider;
     if (p != null) {
       p.stop();
+    }
+  }
+
+  public static void stop(@Nullable String owner) {
+    Provider p = provider;
+    if (p != null) {
+      p.stop(owner);
+    }
+  }
+
+  public static void release() {
+    Provider p = provider;
+    if (p != null) {
+      p.release();
     }
   }
 

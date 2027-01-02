@@ -161,6 +161,12 @@ internal object DefaultVoicePack {
 
     fun hasLocalPack(context: Context): Boolean = current(context) != null
 
+    fun clearCache() {
+        synchronized(this) {
+            loaded = null
+        }
+    }
+
     private fun latest(context: Context): JSONObject =
         VpsDistribution.verifyEnvelope(read(context, "pack/aitts/defaults-$CHANNEL.json", 16384).toString(Charsets.UTF_8))
 

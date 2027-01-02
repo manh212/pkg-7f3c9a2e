@@ -34,6 +34,10 @@ internal class VoicePackGate(private val worker: Executor, private val invalidat
       latch.countDown()
       listeners.toList().also { listeners.clear() }
     }
+
+    companion object {
+      fun completed(allowed: Boolean): Ticket = Ticket().also { it.finish(allowed) }
+    }
   }
 
   private class Attempt(val network: Any?, val ticket: Ticket)
@@ -58,7 +62,7 @@ internal class VoicePackGate(private val worker: Executor, private val invalidat
       if (current !== attempt) return@execute
       val ok = try {
         verify()
-      } catch (_: Exception) {
+      } catch (_: Throwable) {
         false
       }
       val listeners = synchronized(this) {

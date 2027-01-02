@@ -2247,7 +2247,24 @@ void NativeCodecEngine::reset_stream() {
     for (auto& st : stages_) {
         st.stream_pos = 0;
         st.cache_len = 0;
+        if (st.kv_cap > st.local_window + 1024) {
+            for (auto& ly : st.layers) {
+                std::vector<uint16_t>().swap(ly.k_cache);
+                std::vector<uint16_t>().swap(ly.v_cache);
+            }
+            st.kv_cap = 0;
+        }
     }
+    constexpr size_t kMaxScratch = 512 * 1024;
+    if (buf_a_.capacity() > kMaxScratch) std::vector<float>().swap(buf_a_);
+    if (buf_b_.capacity() > kMaxScratch) std::vector<float>().swap(buf_b_);
+    if (buf_norm_.capacity() > kMaxScratch) std::vector<float>().swap(buf_norm_);
+    if (buf_qkv_.capacity() > kMaxScratch) std::vector<float>().swap(buf_qkv_);
+    if (buf_q_.capacity() > kMaxScratch) std::vector<float>().swap(buf_q_);
+    if (buf_attn_.capacity() > kMaxScratch) std::vector<float>().swap(buf_attn_);
+    if (buf_ffn_.capacity() > kMaxScratch) std::vector<float>().swap(buf_ffn_);
+    if (buf_qi8_.capacity() > kMaxScratch) std::vector<int8_t>().swap(buf_qi8_);
+    if (buf_f16_.capacity() > kMaxScratch) std::vector<uint16_t>().swap(buf_f16_);
 }
 
 bool NativeCodecEngine::decode_stream(
