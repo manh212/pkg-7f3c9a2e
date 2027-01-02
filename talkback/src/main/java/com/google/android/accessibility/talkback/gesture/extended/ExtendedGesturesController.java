@@ -84,6 +84,13 @@ public final class ExtendedGesturesController {
     return Build.VERSION.SDK_INT >= 33 && backend != null;
   }
 
+  public boolean rebind(boolean active) {
+    if (Build.VERSION.SDK_INT < 33 || backend == null) return false;
+    stop();
+    update(active);
+    return backend != null;
+  }
+
   public void stop() {
     if (Build.VERSION.SDK_INT >= 33 && backend != null) {
       backend.stop();

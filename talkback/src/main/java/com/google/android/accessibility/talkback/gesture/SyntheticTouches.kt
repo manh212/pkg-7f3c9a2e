@@ -22,6 +22,8 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import androidx.annotation.VisibleForTesting
+import com.google.android.accessibility.talkback.TalkBackService
 import com.google.android.accessibility.talkback.TouchInteractionMonitor
 import com.google.android.accessibility.utils.FeatureSupport
 
@@ -67,6 +69,16 @@ object SyntheticTouches {
       FeatureSupport.supportGestureDetection() &&
       TouchInteractionMonitor.isActive()
 
+  @VisibleForTesting internal var rebindHandler: ((AccessibilityService) -> Boolean)? = null
+  @VisibleForTesting internal var rebindRetryDelayMs: Long = DEFAULT_REBIND_RETRY_DELAY_MS
+
+  private fun rebindTouchInteraction(service: AccessibilityService): Boolean {
+    val custom = rebindHandler
+    if (custom != null) return runCatching { custom(service) }.getOrDefault(false)
+    val talkBack = service as? TalkBackService ?: return false
+    return runCatching { talkBack.rebindTouchInteractionController() }.getOrDefault(false)
+  }
+
   /**
    * Sends [gesture], which lasts [durationMs], to the app under it, and runs [onEnd] when it ends
    * or is cancelled. Returns false when it couldn't be sent.
@@ -77,7 +89,7 @@ object SyntheticTouches {
     gesture: GestureDescription,
     durationMs: Long,
     onEnd: Runnable? = null,
-  ): Boolean = send(service, gesture, durationMs, false) { onEnd?.run() }
+  ): Boolean = send(service, gesture, durationMs, false, true) { onEnd?.run() }
 
   enum class Outcome { DELIVERED, CANCELLED, SUPERSEDED, NOT_DELEGATED, UNAVAILABLE }
 
@@ -86,13 +98,14 @@ object SyntheticTouches {
     gesture: GestureDescription,
     durationMs: Long,
     result: (Outcome) -> Unit,
-  ): Boolean = send(service, gesture, durationMs, true, result)
+  ): Boolean = send(service, gesture, durationMs, true, true, result)
 
   private fun send(
     service: AccessibilityService,
     gesture: GestureDescription,
     durationMs: Long,
     direct: Boolean,
+    allowRebindRetry: Boolean,
     result: (Outcome) -> Unit,
   ): Boolean {
     val token = synchronized(this) {
@@ -116,7 +129,19 @@ object SyntheticTouches {
     val callback =
       object : AccessibilityService.GestureResultCallback() {
         override fun onCompleted(description: GestureDescription) {
-          result(finish(true))
+          val outcome = finish(true)
+          if (outcome == Outcome.NOT_DELEGATED && allowRebindRetry && rebindTouchInteraction(service)) {
+            handler.postDelayed(
+              {
+                if (!send(service, gesture, durationMs, direct, false, result)) {
+                  result(Outcome.NOT_DELEGATED)
+                }
+              },
+              rebindRetryDelayMs.coerceAtLeast(0L),
+            )
+            return
+          }
+          result(outcome)
         }
 
         override fun onCancelled(description: GestureDescription) {
@@ -146,6 +171,7 @@ object SyntheticTouches {
 
   /** How long after the gesture is sent its touch may still go down. */
   private const val START_MARGIN_MS = 500L
+  private const val DEFAULT_REBIND_RETRY_DELAY_MS = 80L
 }
 
 internal class DirectTouchReceipt {
