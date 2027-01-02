@@ -1,0 +1,1 @@
+Trợ lý trực tuyến thông báo đúng khi Gemini hết hạn mức, khóa API bị từ chối, phiên tài khoản hết hiệu lực, máy chủ gặp lỗi hoặc mất kết nối mạng. Nếu có khóa API dự phòng còn khả dụng, Meridian tự chuyển khóa khi khởi tạo trợ lý; không liên tục kết nối lại bằng khóa vừa hết hạn mức. Nhật ký chẩn đoán ghi nguyên nhân lỗi mà không chứa khóa API.

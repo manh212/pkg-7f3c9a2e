@@ -23,6 +23,12 @@ public final class VpsLiveWebSocket {
 
   private VpsLiveWebSocket() {}
 
+  public static final class SessionException extends IOException {
+    public SessionException() {
+      super("meridian_session");
+    }
+  }
+
   public static void init(Context context) {
     if (context != null) {
       appContext = context.getApplicationContext();
@@ -63,14 +69,19 @@ public final class VpsLiveWebSocket {
       try {
         if (deferred.isCancelledOrClosed()) return;
         if (ctx == null) {
-          throw new IOException("Không có ngữ cảnh ứng dụng để xác thực.");
+          throw new SessionException();
         }
         if (!DeviceLicenseManager.allows(ctx, "ai")) {
-          throw new IOException("Giấy phép hiện tại không có tính năng trí tuệ nhân tạo.");
+          throw new SessionException();
         }
         String origin = VpsConnection.resolveOrigin(ctx);
         String wsUrl = origin.replaceFirst("^https://", "wss://") + "/api/v1/ai/live";
-        String bearer = AccountSession.distributionBearer(ctx);
+        String bearer;
+        try {
+          bearer = AccountSession.distributionBearer(ctx);
+        } catch (AccountSession.DownloadPermissionDenied e) {
+          throw new SessionException();
+        }
         if (deferred.isCancelledOrClosed()) return;
         Request request =
             new Request.Builder()

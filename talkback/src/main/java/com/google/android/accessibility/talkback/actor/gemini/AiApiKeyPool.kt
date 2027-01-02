@@ -325,6 +325,17 @@ object AiApiKeyPool {
     }
   }
 
+  @JvmStatic
+  fun healthOfCandidate(prefs: SharedPreferences, provider: AiProvider, apiKey: String): KeyHealth =
+    synchronized(lock) {
+      val entries = list(prefs, provider)
+      val matched = entries.firstOrNull { it.key == apiKey }
+        ?: if (provider == AiProvider.GEMINI && entries.none { it.enabled } && apiKey.isNotBlank()) {
+          ApiKeyEntry(BUILT_IN_ID, apiKey)
+        } else return@synchronized KeyHealth.Disabled
+      healthOf(provider, matched)
+    }
+
   /** Returns the single best key currently available without advancing round-robin cursor. */
   @JvmStatic
   @JvmOverloads
@@ -339,7 +350,13 @@ object AiApiKeyPool {
     if (provider == AiProvider.NONE || apiKey.isEmpty()) return
     synchronized(lock) {
       val entries = list(prefs, provider)
-      val matched = entries.firstOrNull { it.key == apiKey } ?: return
+      val matched = entries.firstOrNull { it.key == apiKey }
+      if (matched == null) {
+        if (provider == AiProvider.GEMINI && entries.none { it.enabled }) {
+          runtimeStates.remove(runtimeKey(provider, BUILT_IN_ID))
+        }
+        return
+      }
       runtimeStates.remove(runtimeKey(provider, matched.id))
       if (rotationMode(prefs, provider) == RotationMode.ON_ERROR) {
         saveLocked(prefs, provider, entries, matched.id)
@@ -360,7 +377,10 @@ object AiApiKeyPool {
     if (kind != GeminiFailure.Kind.QUOTA && kind != GeminiFailure.Kind.API_KEY) return
     synchronized(lock) {
       val entries = list(prefs, provider)
-      val matched = entries.firstOrNull { it.key == apiKey } ?: return
+      val matched = entries.firstOrNull { it.key == apiKey }
+        ?: if (provider == AiProvider.GEMINI && entries.none { it.enabled }) {
+          ApiKeyEntry(BUILT_IN_ID, apiKey)
+        } else return
       val rKey = runtimeKey(provider, matched.id)
       if (kind == GeminiFailure.Kind.QUOTA) {
         val delay = (retryAfterMs ?: DEFAULT_COOLDOWN_MS).coerceAtLeast(1_000L)

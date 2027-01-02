@@ -12,6 +12,7 @@ import java.util.concurrent.atomic.AtomicLong
 object LiveControlTrace {
     private const val MAX_LINES = 2500
     private val lines = ArrayDeque<String>()
+    private val connectionFailures = ArrayDeque<String>()
     private val sequence = AtomicLong()
     private val clock by lazy { SimpleDateFormat("HH:mm:ss.SSS", Locale.ROOT) }
     private val secretPattern = Regex(
@@ -48,13 +49,25 @@ object LiveControlTrace {
         LogUtils.i("LiveScreenControl", "%s", detail)
     }
 
-    @Synchronized internal fun snapshot(): String {
-        if (!LogUtils.isEnabled() || lines.isEmpty()) return ""
-        return lines.joinToString("\n", "\n== Live screen control ==\n", "\n")
+    @Synchronized internal fun connectionFailure(failure: LiveFailure, code: Int, accepted: Boolean, candidate: Int) {
+        val detail = "live failure=$failure code=$code accepted=$accepted candidate=$candidate"
+        if (connectionFailures.size >= 32) connectionFailures.removeFirst()
+        connectionFailures.addLast("${clock.format(Date())} $detail")
+        if (LogUtils.isEnabled()) LogUtils.i("LiveScreenControl", "%s", detail)
+    }
+
+    @Synchronized internal fun snapshot(): String = buildString {
+        if (connectionFailures.isNotEmpty()) {
+            append(connectionFailures.joinToString("\n", "\n== Live connection failures ==\n", "\n"))
+        }
+        if (LogUtils.isEnabled() && lines.isNotEmpty()) {
+            append(lines.joinToString("\n", "\n== Live screen control ==\n", "\n"))
+        }
     }
 
     @JvmStatic @Synchronized fun clear() {
         lines.clear()
+        connectionFailures.clear()
     }
 }
 
