@@ -31,7 +31,7 @@
               "heading": "Cách sử dụng thực tế",
               "blocks": [
                 "1. Mở Cài đặt Android → Trợ năng → Meridian, sau đó gạt bật dịch vụ Meridian.",
-                "2. Mở Menu Meridian (chạm 3 ngón hoặc vuốt xuống rồi sang phải thành một nét) → Cài đặt Meridian → Trung tâm trợ giúp → Thiết lập ban đầu.",
+                "2. Mở Menu Meridian (vuốt xuống rồi sang phải thành một nét) → Cài đặt Meridian → Trung tâm trợ giúp → Thiết lập ban đầu.",
                 "3. Đi lần lượt từng mục quyền trong danh sách:",
                 "Quyền thông báo để Meridian đọc và quản lý thông báo đến.",
                 "Quyền điện thoại và danh bạ để đọc tên người gọi và theo dõi thời lượng cuộc gọi.",
@@ -120,7 +120,7 @@
               "heading": "Đường dẫn mở tính năng",
               "blocks": [
                 "Mọi thao tác chạm/vuốt hoạt động ngay khi bật Meridian trong Cài đặt Android → Trợ năng → Meridian.",
-                "Tạm dừng Meridian: Menu Meridian → Tạm dừng Meridian (hoặc gán cử chỉ/phím tắt trong Lệnh và đầu vào)."
+                "Tạm dừng hoặc bật lại Meridian: nhấn giữ một phím âm lượng rồi nhấn phím âm lượng còn lại, chọn Menu Meridian → Tạm dừng Meridian, chạm 3 lần bằng 4 ngón tay, hoặc gán phím tắt trong Lệnh và đầu vào."
               ]
             },
             {
@@ -135,21 +135,25 @@
                 "Chạm một lần bằng 2 ngón tay để ngắt ngay lời đọc đang nói (hoặc tạm dừng rồi tiếp tục).",
                 "Chạm hai lần bằng 2 ngón tay để phát/tạm dừng nhạc hoặc video, hay nhấc/kết thúc cuộc gọi đang chờ.",
                 "Chạm ba lần bằng 2 ngón tay để nghe nhanh giờ, pin và sóng.",
-                "3. Cuộn danh sách và điều hướng hệ thống:",
+                "3. Cuộn danh sách và điều hướng hệ thống (mặc định của Meridian):",
                 "Vuốt 2 ngón tay lên/xuống để cuộn dọc, vuốt 2 ngón trái/phải để cuộn ngang.",
-                "Quay lại: vuốt xuống rồi sang trái thành một nét (hoặc chạm 1 lần bằng 4 ngón).",
-                "Màn hình chính: vuốt lên rồi sang trái (hoặc chạm 2 lần bằng 4 ngón).",
-                "Ứng dụng gần đây: vuốt trái rồi lên (hoặc chạm 3 lần bằng 4 ngón).",
-                "Mở Bảng thông báo: vuốt phải rồi xuống.",
-                "Mở Menu Meridian: chạm 1 lần bằng 3 ngón (hoặc vuốt xuống rồi sang phải).",
-                "4. Các phím tắt 3 ngón cực tiện:",
-                "Chạm 2 lần bằng 3 ngón: bật hoặc tắt giọng đọc Meridian tạm thời.",
-                "Chạm 3 lần bằng 3 ngón: sao chép câu vừa đọc gần đây nhất vào bộ nhớ tạm.",
-                "Chạm 4 lần bằng 3 ngón: bật hoặc tắt màn hình riêng tư (làm tối màn hình).",
-                "Chạm giữ 3 ngón: truyền đúng 1 cử chỉ tiếp theo thẳng cho ứng dụng bên dưới.",
+                "Quay lại: vuốt xuống rồi sang trái thành một nét (hoặc chà 2 ngón tay qua lại).",
+                "Màn hình chính: vuốt trái rồi xuống thành một nét (hoặc vuốt từ cạnh dưới lên).",
+                "Ứng dụng gần đây: vuốt trái rồi lên thành một nét (hoặc vuốt dài từ cạnh dưới lên).",
+                "Mở Menu Meridian: vuốt xuống rồi sang phải thành một nét.",
+                "Mở Cài đặt nhanh: vuốt phải rồi trái thành một nét (hoặc vuốt từ cạnh trên bên phải xuống). Mở Bảng thông báo: vuốt từ cạnh trên bên trái xuống.",
+                "Một số cử chỉ 1 ngón 2 nét tiện khác: vuốt phải rồi xuống để sao chép mục đang chọn, vuốt phải rồi lên để dán, vuốt lên rồi trái để đọc chính tả, vuốt lên rồi phải để mở lệnh thoại, vuốt trái rồi phải để dịch câu vừa đọc.",
+                "4. Các phím tắt 3 ngón và 4 ngón mặc định của Meridian:",
+                "Chạm 1 lần bằng 3 ngón: bật hoặc tắt Dịch tự động.",
+                "Chạm 2 lần bằng 3 ngón: đọc liên tục từ mục đang chọn.",
+                "Chạm 2 lần và giữ bằng 3 ngón: sao chép câu vừa đọc gần đây nhất vào bộ nhớ tạm.",
+                "Chạm 3 lần bằng 3 ngón: đọc thông báo gần nhất.",
+                "Chạm giữ 3 ngón (hoặc chạm 4 lần bằng 3 ngón): bật hoặc tắt màn hình riêng tư (ẩn/hiện màn hình).",
+                "Vuốt 3 ngón lên/xuống: tăng hoặc giảm tốc độ nói; vuốt 3 ngón trái/phải: chuyển Nhóm bộ điều khiển đọc.",
+                "Chạm 1 lần bằng 4 ngón: mở Nhận dạng trực tiếp; chạm 2 lần bằng 4 ngón: Mô tả hình ảnh; chạm 3 lần bằng 4 ngón: Tạm dừng Meridian.",
                 "5. Tạm dừng và bật lại Meridian khi đưa máy cho người khác:",
-                "Chạy Tạm dừng Meridian từ Menu Meridian. Trình đọc màn hình tạm ngừng đọc và trả màn hình về chế độ chạm thường nhưng không ngắt kết nối trợ năng.",
-                "Khi muốn bật lại, bạn có 4 cách: chạm vào thông báo Meridian đang chạy trên thanh thông báo, bấm nút Giảm âm lượng 3 lần liên tiếp, dùng phím tắt đã gán, hoặc khóa rồi mở lại màn hình (nếu bật Tự bật lại Meridian và duyệt bằng cách chạm ở Cài đặt nâng cao)."
+                "Nhấn giữ một phím âm lượng rồi nhấn phím âm lượng còn lại (hoặc chạy Tạm dừng Meridian từ Menu Meridian / chạm 3 lần bằng 4 ngón). Trình đọc màn hình tạm ngừng đọc và trả màn hình về chế độ chạm thường nhưng không ngắt kết nối trợ năng.",
+                "Khi muốn bật lại, bạn có 4 cách: nhấn giữ một phím âm lượng rồi nhấn phím âm lượng còn lại, chạm vào thông báo Meridian đang chạy trên thanh thông báo, dùng phím tắt đã gán, hoặc khóa rồi mở lại màn hình (nếu bật Tự bật lại Meridian và duyệt bằng cách chạm ở Cài đặt nâng cao)."
               ]
             },
             {
@@ -163,8 +167,8 @@
             {
               "heading": "Mẹo nhanh và lưu ý",
               "blocks": [
-                "Nếu bạn đưa máy cho người thân sáng mắt xem giúp mà quên tắt màn hình riêng tư, nhớ bấm chạm 4 lần bằng 3 ngón để màn hình sáng lại trước khi tạm dừng Meridian.",
-                "Với người mới hoàn toàn, hãy quen 5 thao tác này trước rồi mới học các cử chỉ mở rộng: vuốt trái/phải, chạm đúp, chạm 2 ngón dừng đọc, cuộn 2 ngón và chạm 3 ngón mở Menu Meridian."
+                "Nếu bạn đưa máy cho người thân sáng mắt xem giúp mà quên tắt màn hình riêng tư, nhớ bấm chạm 4 lần bằng 3 ngón (hoặc chạm giữ 3 ngón) để màn hình sáng lại trước khi tạm dừng Meridian.",
+                "Với người mới hoàn toàn, hãy quen 5 thao tác này trước rồi mới học các cử chỉ mở rộng: vuốt trái/phải, chạm đúp, chạm 2 ngón dừng đọc, cuộn 2 ngón và vuốt xuống rồi sang phải mở Menu Meridian."
               ]
             }
           ]
@@ -335,7 +339,7 @@
               "heading": "Đường dẫn mở tính năng",
               "blocks": [
                 "Đọc liên tục: Menu Meridian → Đọc từ trên cùng hoặc Đọc từ mục đang chọn.",
-                "Tìm trên màn hình: Menu Meridian → Tìm kiếm trên màn hình (hoặc vuốt trái rồi xuống thành một nét).",
+                "Tìm trên màn hình: Menu Meridian → Tìm kiếm trên màn hình (hoặc mở qua Tìm lệnh / gán cử chỉ riêng ở Lệnh và đầu vào).",
                 "Lịch sử câu đã nói: Menu Meridian → Lịch sử câu đã nói (hoặc tìm qua Tìm lệnh).",
                 "Mục yêu thích: Menu Meridian → Mục yêu thích (hoặc tìm qua Tìm lệnh)."
               ]
@@ -369,7 +373,7 @@
             {
               "heading": "Mẹo nhanh và lưu ý",
               "blocks": [
-                "Khi muốn sao chép ngay câu vừa nghe cuối cùng mà không cần mở danh sách, chỉ cần chạm 3 lần bằng 3 ngón tay.",
+                "Khi muốn sao chép ngay câu vừa nghe cuối cùng mà không cần mở danh sách, chỉ cần chạm 2 lần và giữ bằng 3 ngón tay.",
                 "Mục Tìm kiếm trên màn hình cũng có thể xoay nhanh trong Bộ điều khiển đọc để nhảy tới kết quả kế tiếp/trước đó."
               ]
             }
@@ -385,7 +389,7 @@
             {
               "heading": "Đường dẫn mở tính năng",
               "blocks": [
-                "Dùng ngay trên màn hình: vuốt 3 ngón tay sang trái hoặc phải để đổi mục điều khiển, sau đó vuốt 1 ngón tay lên hoặc xuống để thao tác.",
+                "Dùng ngay trên màn hình: vuốt 1 ngón lên rồi xuống / xuống rồi lên thành một nét (hoặc xoay 2 ngón tay) để đổi mục điều khiển trong nhóm; vuốt 3 ngón tay sang trái hoặc phải để đổi sang Nhóm điều hướng khác; sau đó vuốt 1 ngón tay lên hoặc xuống để thao tác.",
                 "Tùy chỉnh mục và chia nhóm: Menu Meridian → Cài đặt Meridian → Điều hướng → Nhóm điều hướng và menu."
               ]
             },
@@ -393,7 +397,7 @@
               "heading": "Cách sử dụng thực tế",
               "blocks": [
                 "1. Chuyển đổi nhanh khi đọc:",
-                "Vuốt 3 ngón sang trái hoặc phải (hoặc vuốt lên rồi xuống / xuống rồi lên thành một nét nếu dùng một ngón) để chọn mục như Từ, Dòng, Đoạn văn, Tiêu đề, Liên kết, Thao tác, Tốc độ lời nói, Hồ sơ giọng nói, Âm lượng nội dung nghe nhìn...",
+                "Vuốt lên rồi xuống / xuống rồi lên thành một nét (hoặc xoay 2 ngón tay) để chọn từng mục như Từ, Dòng, Đoạn văn, Tiêu đề, Liên kết, Thao tác, Tốc độ lời nói, Hồ sơ giọng nói, Âm lượng nội dung nghe nhìn... Khi đã chia nhiều nhóm, vuốt 3 ngón sang trái hoặc phải để nhảy nhanh giữa các nhóm.",
                 "Vuốt 1 ngón lên hoặc xuống để nhảy tới/lùi hoặc tăng/giảm giá trị tương ứng.",
                 "2. Chia thành nhiều Nhóm điều hướng để không phải vuốt qua quá nhiều mục:",
                 "Mở Điều hướng → Nhóm điều hướng và menu.",
@@ -656,7 +660,7 @@
             {
               "heading": "Đường dẫn mở tính năng",
               "blocks": [
-                "Mở Menu Meridian: chạm 3 ngón tay (hoặc vuốt xuống rồi sang phải thành một nét liền).",
+                "Mở Menu Meridian: vuốt xuống rồi sang phải thành một nét liền.",
                 "Tùy chỉnh Menu Meridian: Menu Meridian → Cài đặt Meridian → Điều hướng → Nhóm điều hướng và menu → Menu Meridian.",
                 "Tạo menu riêng: cùng màn hình trên, chọn Menu tùy chỉnh.",
                 "Bật và sắp xếp Bảng cài đặt nhanh: cùng màn hình trên, chọn Bảng cài đặt nhanh."
@@ -699,7 +703,7 @@
           "number": 14,
           "localNumber": 3,
           "title": "Cử chỉ chạm mở rộng, gõ mặt lưng, cạnh màn hình và hồ sơ cử chỉ",
-          "intro": "Ngoài các cử chỉ vuốt 1 đến 4 ngón quen thuộc, Meridian cho phép bạn điều khiển bằng cách gõ mặt lưng máy, vuốt ở cạnh màn hình, dùng cử chỉ 2 ngón mở rộng và lưu nhiều bộ cử chỉ riêng cho từng tình huống hoặc từng ứng dụng.",
+          "intro": "Ngoài các cử chỉ vuốt 1 đến 4 ngón quen thuộc, Meridian cho phép bạn điều khiển bằng cách gõ mặt lưng máy, vuốt ở cạnh màn hình, dùng cử chỉ mở rộng 3 ngón và 4 ngón và lưu nhiều bộ cử chỉ riêng cho từng tình huống hoặc từng ứng dụng.",
           "sections": [
             {
               "heading": "Đường dẫn mở tính năng",
@@ -711,9 +715,9 @@
             {
               "heading": "Cách sử dụng thực tế",
               "blocks": [
-                "1. Cử chỉ cảm ứng và cử chỉ 2 ngón mở rộng:",
+                "1. Cử chỉ cảm ứng và cử chỉ mở rộng 3 ngón, 4 ngón:",
                 "Mở Cử chỉ cảm ứng để xem và đổi lệnh của từng cử chỉ 1, 2, 3, 4 ngón.",
-                "Nếu máy và tay bạn quen thao tác nhanh, có thể bật phần cử chỉ 2 ngón mở rộng để có thêm tổ hợp gán cho các lệnh như Nhận dạng màn hình, Trợ lý giọng nói, Tắt tiếng hoặc Đọc phụ đề.",
+                "Nếu máy và tay bạn quen thao tác nhanh, có thể bật Cử chỉ mở rộng 3 ngón và Cử chỉ mở rộng 4 ngón (vuốt hai nét) để có thêm tổ hợp gán cho các lệnh như Nhận dạng màn hình, Trợ lý giọng nói, Tắt tiếng hoặc Đọc phụ đề.",
                 "2. Cử chỉ cạnh màn hình:",
                 "Vào Lệnh và đầu vào → Cạnh màn hình, bật Bật cử chỉ cạnh.",
                 "Chỉnh Độ rộng vùng nhận cử chỉ (dp) và Quãng vuốt tối thiểu (dp) sao cho dễ vuốt bằng ngón cái mà không chạm nhầm khi cầm máy.",
@@ -732,7 +736,7 @@
             {
               "heading": "Đường dây mối nối với các tính năng khác",
               "blocks": [
-                "Các cử chỉ cạnh màn hình, gõ mặt lưng và cử chỉ 2 ngón đều lấy lệnh từ cùng một kho Lệnh hợp nhất, bao gồm cả lệnh Tự nhấn trên màn hình (bài 16), Cử chỉ ngữ cảnh thông minh (bài 12), lệnh của Meridian Recorder, Điện thoại, Radio, Music và macro của Meridian Launcher.",
+                "Các cử chỉ cạnh màn hình, gõ mặt lưng và cử chỉ mở rộng 3 ngón, 4 ngón đều lấy lệnh từ cùng một kho Lệnh hợp nhất, bao gồm cả lệnh Tự nhấn trên màn hình (bài 16), Cử chỉ ngữ cảnh thông minh (bài 12), lệnh của Meridian Recorder, Điện thoại, Radio, Music và macro của Meridian Launcher.",
                 "Hồ sơ cử chỉ có thể đưa thẳng vào Bộ điều khiển đọc để chuyển đổi trong 1 giây.",
                 "Nếu lỡ đổi cử chỉ khiến không mở được Menu Meridian, hãy dùng Tìm lệnh hoặc đặt lại riêng phạm vi cử chỉ trong Cài đặt nâng cao → Sao lưu và đặt lại."
               ]
@@ -928,7 +932,7 @@
           "number": 18,
           "localNumber": 1,
           "title": "Hồ sơ giọng nói, giọng AI ngoại tuyến và nhân bản giọng",
-          "intro": "Meridian cho phép bạn lưu nhiều Hồ sơ giọng nói khác nhau (tốc độ, cao độ, âm lượng khuếch đại trên 100%, chất lượng giọng AI) và dùng cả bộ 6 giọng vnSpeak lẫn giọng AI ngoại tuyến chạy trực tiếp trên máy.",
+          "intro": "Meridian cho phép bạn lưu nhiều Hồ sơ giọng nói khác nhau (tốc độ, cao độ, âm lượng khuếch đại trên 100%, chất lượng giọng AI), dùng bộ 6 giọng vnSpeak, giọng AI ngoại tuyến chạy trực tiếp trên máy, tự nhân bản giọng nói và tải thêm giọng AI do cộng đồng chia sẻ.",
           "sections": [
             {
               "heading": "Cần chuẩn bị",
@@ -942,7 +946,8 @@
               "blocks": [
                 "Hồ sơ giọng nói: Menu Meridian → Cài đặt Meridian → Giọng đọc → Hồ sơ giọng nói.",
                 "Công cụ đọc hệ thống: Cài đặt Meridian → Giọng đọc → Cài đặt chuyển văn bản sang lời nói của hệ thống.",
-                "Kênh âm lượng và độ cao: Cài đặt Meridian → Giọng đọc → Kênh giọng nói, Sử dụng các thay đổi độ cao, Giữ màn hình bật khi đang đọc."
+                "Kênh âm lượng và độ cao: Cài đặt Meridian → Giọng đọc → Kênh giọng nói, Sử dụng các thay đổi độ cao, Giữ màn hình bật khi đang đọc.",
+                "Kho giọng nói AI cộng đồng: Giọng đọc → Hồ sơ giọng nói → Tải giọng nói mới (để tải giọng) hoặc trong màn hình Nhân bản giọng nói → Tải giọng nói lên máy chủ (để chia sẻ giọng)."
               ]
             },
             {
@@ -958,7 +963,10 @@
                 "3. Chuyển đổi nhanh giữa các hồ sơ:",
                 "Xoay Bộ điều khiển đọc tới mục Hồ sơ giọng nói, vuốt lên hoặc xuống để đổi ngay tức thì mà không phải mở Cài đặt.",
                 "4. Nhân bản giọng nói:",
-                "Thu một mẫu giọng ngắn rõ ràng trong môi trường yên tĩnh theo hướng dẫn trên màn hình để tạo giọng đọc cá nhân hóa chạy ngoại tuyến trên máy."
+                "Thu một mẫu giọng ngắn rõ ràng trong môi trường yên tĩnh theo hướng dẫn trên màn hình để tạo giọng đọc cá nhân hóa chạy ngoại tuyến trên máy.",
+                "5. Tải và chia sẻ giọng trong Kho giọng nói AI cộng đồng:",
+                "Để tải giọng mới: vào Giọng đọc → Hồ sơ giọng nói → Tải giọng nói mới. Màn hình Tải giọng nói hiện danh sách giọng theo thứ tự tên giọng, mô tả và tên người tải lên; chạm đúp vào giọng muốn dùng để tải về máy.",
+                "Để chia sẻ giọng bạn đã nhân bản: mở màn hình Nhân bản giọng nói, chọn Tải giọng nói lên máy chủ, chọn giới tính (Nam/Nữ), vùng miền (Miền Bắc/Miền Trung/Miền Nam) và nhập mô tả (tối thiểu 10 ký tự) rồi lưu. Nếu muốn gỡ giọng đã chia sẻ, chọn Xóa giọng này trên máy chủ."
               ]
             },
             {
@@ -3609,8 +3617,8 @@
           "id": "67-hop-thu-dien-dan-va-nhan-tin-voi-chu-so-huu",
           "number": 67,
           "localNumber": 3,
-          "title": "Hộp thư, diễn đàn cộng đồng và nhắn tin với chủ sở hữu",
-          "intro": "Đây là nơi bạn nhận thông báo chính thức từ Meridian, trao đổi mẹo sử dụng với những người dùng khác trong cộng đồng và nhắn tin trực tiếp với chủ sở hữu khi cần trao đổi riêng.",
+          "title": "Hộp thư, diễn đàn cộng đồng và nhắn tin với nhà phát triển",
+          "intro": "Đây là nơi bạn nhận thông báo chính thức từ Meridian, trao đổi mẹo sử dụng với những người dùng khác trong cộng đồng và nhắn tin trực tiếp với nhà phát triển khi cần trao đổi riêng.",
           "sections": [
             {
               "heading": "Cần chuẩn bị",
@@ -3624,7 +3632,7 @@
               "blocks": [
                 "Hộp thư tài khoản: Menu Meridian → Cài đặt Meridian → Trung tâm tài khoản → Hộp thư.",
                 "Diễn đàn cộng đồng: Menu Meridian → Cài đặt Meridian → Trung tâm trợ giúp → Diễn đàn cộng đồng.",
-                "Nhắn tin riêng với chủ sở hữu: mở ngay trong khu vực Trung tâm trợ giúp / Diễn đàn."
+                "Nhắn tin với nhà phát triển: Menu Meridian → Cài đặt Meridian → Trung tâm trợ giúp → Nhắn tin với nhà phát triển."
               ]
             },
             {
@@ -3635,7 +3643,7 @@
                 "2. Tham gia Diễn đàn cộng đồng:",
                 "Diễn đàn chia thành 5 chuyên mục (bao gồm cả mục chia sẻ hướng dẫn sử dụng).",
                 "Bạn có thể tạo chủ đề mới để hỏi đáp, bình luận, trả lời người khác, nhấn thích, tham gia bình chọn hoặc báo cáo nếu thấy bài viết vi phạm/quảng cáo rác.",
-                "3. Nhắn tin riêng với chủ sở hữu:",
+                "3. Nhắn tin với nhà phát triển:",
                 "Dùng kênh nhắn tin riêng khi bạn có câu hỏi cá nhân về tài khoản, góp ý riêng hoặc cần trao đổi chi tiết không tiện đăng công khai lên diễn đàn."
               ]
             },
