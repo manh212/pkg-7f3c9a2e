@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import textwrap
 import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
@@ -281,11 +282,12 @@ def validated_version_name(name,beta=False):
         raise ValueError("Invalid APK version name")
     return name
 
-def collect_release_notes(root=None):
+def collect_release_notes(root=None, names=None):
     root = root or Path(__file__).resolve().parents[1] / "release-notes"
     notes = []
     size = 0
-    for path in sorted(root.glob("*.txt")):
+    paths = root.glob("*.txt") if names is None else (root / name for name in names)
+    for path in sorted(paths):
         if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,79}", path.stem) or path.is_symlink():
             raise ValueError("Invalid release note filename")
         text = path.read_text(encoding="utf-8").strip()
@@ -336,6 +338,66 @@ def collect_commit_summaries(previous_commit=None, repo_root=None):
         return []
     return filter_commit_summaries(proc.stdout.splitlines())
 
+def pack_commit_details(messages):
+    result = []
+    for subject, body in messages:
+        subject = " ".join(subject.split())
+        body = " ".join(body.split())
+        if not subject:
+            continue
+        text = "Title: " + subject
+        if body:
+            text += "\nDescription: " + body
+        result.extend(textwrap.wrap(text, width=500, break_on_hyphens=False))
+    if len(result) > 200:
+        print("Release notes: commit details exceed the VPS limit; using new written notes only.", file=sys.stderr)
+        return []
+    return result
+
+
+def collect_stable_release_inputs(previous_commit, repo_root=None):
+    cwd = repo_root or Path(__file__).resolve().parents[1]
+    if not isinstance(previous_commit, str) or not re.fullmatch(r"[a-f0-9]{40}", previous_commit):
+        print("Release notes: no verified stable publication baseline; no historical content sent.", file=sys.stderr)
+        return [], []
+    check = subprocess.run(
+        ["git", "merge-base", "--is-ancestor", previous_commit, "HEAD"],
+        cwd=cwd, capture_output=True, text=True, check=False,
+    )
+    if check.returncode != 0:
+        print("Release notes: stable publication baseline is not an ancestor; no historical content sent.", file=sys.stderr)
+        return [], []
+    rev = f"{previous_commit}..HEAD"
+    changes = subprocess.run(
+        ["git", "diff", "--name-only", "--no-renames", "--diff-filter=A", "-z", previous_commit, "HEAD", "--", "release-notes/"],
+        cwd=cwd, capture_output=True, text=True, check=False,
+    )
+    if changes.returncode != 0:
+        print("Release notes: cannot determine new note files; no historical content sent.", file=sys.stderr)
+        return [], []
+    names = []
+    for raw in changes.stdout.split("\0"):
+        path = Path(raw)
+        if path.parent == Path("release-notes") and path.suffix == ".txt":
+            names.append(path.name)
+    notes = collect_release_notes(cwd / "release-notes", names=names)
+    log = subprocess.run(
+        ["git", "log", "--reverse", "--topo-order", "--no-merges", "-z", "--format=%s%x00%b", rev],
+        cwd=cwd, capture_output=True, text=True, check=False,
+    )
+    if log.returncode != 0:
+        print("Release notes: cannot read new commit details; using new written notes only.", file=sys.stderr)
+        return notes, []
+    fields = log.stdout.split("\0")
+    if fields[-1] == "":
+        fields.pop()
+    if len(fields) % 2:
+        print("Release notes: invalid commit details; using new written notes only.", file=sys.stderr)
+        return notes, []
+    summaries = pack_commit_details(zip(fields[::2], fields[1::2]))
+    return notes, summaries
+
+
 def previous_published_commit(beta=False):
     try:
         channel = "host_beta" if beta else "host"
@@ -364,10 +426,10 @@ def publish_host(directory,version,version_name):
         contract=json.loads(z.read("contract.json"))
     if contract["apk_sha256"]!=digest(apk) or contract["source_commit"]!=os.environ["GITHUB_SHA"]:
         raise ValueError("APK and SDK mismatch")
+    notes, summaries = collect_stable_release_inputs(previous_published_commit(beta=False))
     batch("host",files,{"version":version,"version_name":validated_version_name(version_name),"host_api":int(contract["host_api"]),
                       "apk_certificate_sha256":CERT,"catalog_sha256":(directory/"catalog-sha256.txt").read_text().strip(),
-                      "release_notes":collect_release_notes(),
-                      "commit_summaries":collect_commit_summaries(previous_published_commit(beta=False))})
+                      "release_notes":notes,"commit_summaries":summaries})
 
 def publish_host_beta(apk,version,host_api,version_name):
     notes=collect_release_notes()

@@ -47,7 +47,12 @@ exceptions.
   for AI to prepare release notes.
 - These are working agreements for the host application repository only. Do
   not add a GitHub Actions check or publication gate for missing release notes.
-  The existing server-side AI summarization remains a fallback.
+  For stable releases, the publisher uses the last VPS-confirmed stable commit
+  as its baseline and sends only newly added note files and the subject and
+  body of non-merge commits in that release's Git range to the server-side AI.
+  It never guesses a baseline from recent commit history or resends notes from
+  earlier stable releases. If the baseline cannot be verified, no historical
+  content is sent. The server uses the new written Vietnamese notes if AI fails.
 
 ## Feature clarification and approval
 

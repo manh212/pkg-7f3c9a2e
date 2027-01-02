@@ -25,8 +25,11 @@ CI results and owner observations separate.
   Do not include internal refactors, test details, credentials, or fixes to regressions introduced
   only within the same development work. Never edit or reuse a published note ID; add a new note
   for a new change. GitHub Actions aggregates the entries from the checked-out revision and
-  sends them only with a verified publication. The server groups and deduplicates them by release
-  version and channel. Administrators can revise the displayed text without changing source history.
+  sends them only with a verified publication. Official releases include only new note files and
+  English commit subjects and bodies after the last VPS-confirmed stable commit; do not resend
+  earlier release content. Every commit must have a descriptive English body. The server groups
+  and deduplicates notes by release version and channel. Administrators can revise the displayed
+  text without changing source history.
 
 
 - Before implementing any requested feature, clarify its related behavior with
