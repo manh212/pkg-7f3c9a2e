@@ -803,6 +803,9 @@ jobs:
               --vps --proof-cache "$RUNNER_TEMP/store-compatibility-proofs" --report "$input/report.json"
             cp "$input/catalog-sha256.txt" "$dir/catalog-sha256.txt"
           fi
+          if ! git fetch origin --tags; then
+            echo "::warning::Could not refresh promotion records; using the checked-out records and verified stable history."
+          fi
           python3 scripts/vps_ci.py host "$dir" "$version" "$version_name"
 
       - name: Publish beta APK to developer channel on VPS

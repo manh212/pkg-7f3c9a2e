@@ -39,6 +39,7 @@ Tài liệu này mô tả đầy đủ kiến trúc, nhánh phát triển, quy t
   - Cache CMake 3.22.1, `.cxx`, Gradle (`--build-cache --parallel`).
   - Chạy `tests` song song cho các phần bị ảnh hưởng bởi thay đổi.
   - Chỉ gửi `meridian-beta.apk` trực tiếp từ máy biên dịch lên VPS (role `host_beta`) sau khi biên dịch và các bài kiểm tra được chọn đạt; bỏ qua bài kiểm tra Android chỉ khi kế hoạch CI xác nhận không có bài nào cần chạy.
+- Nhật ký chính thức giữ hai mốc độc lập: mã commit chính thức đã được VPS xác nhận và mốc beta đã gộp gần nhất nằm trong lịch sử của bản đó. Workflow đồng bộ ghi dấu Git trước khi gộp main ngược vào beta; bản vá trực tiếp trên main không xóa mốc beta. Chỉ gộp beta theo fast-forward hoặc merge giữ nguyên lịch sử commit, không squash/rebase. AI chỉ nhận tiêu đề, mô tả tiếng Anh và tệp nhật ký tiếng Việt mới chưa từng nằm trong bản chính thức; nếu thiếu dấu gộp thì dùng phạm vi Git của bản chính thức đã xác minh.
 - Kiểm thử định kỳ trên `main` chạy đầy đủ kiểm thử và Lint, không tạo APK hay truy cập API phát hành VPS.
 - Hai kênh vẫn biên dịch và chạy kiểm tra song song, giữ APK trên máy biên dịch và không lưu APK trong GitHub Actions công khai.
 

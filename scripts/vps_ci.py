@@ -21,6 +21,9 @@ BASE = "https://103.161.173.225/api/v1/publish"
 BRANCHES = ("refs/heads/main", "refs/heads/beta")
 CERT = "7fde506fa8d1652fb21f1bc8f9fd98666f7a92187636340f4b95672d4068f3f8"
 NAME = re.compile(r"[A-Za-z0-9._-]{1,160}")
+COMMIT_SHA = re.compile(r"[a-f0-9]{40}")
+PROMOTION_REF = "refs/tags/meridian-beta-promotion/"
+NO_PROMOTION_REF = "refs/tags/meridian-beta-no-promotion/"
 
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
@@ -355,6 +358,73 @@ def pack_commit_details(messages):
     return result
 
 
+def git_output(root, *args):
+    return subprocess.check_output(["git", *args], cwd=root, text=True, stderr=subprocess.PIPE).strip()
+
+
+def is_git_ancestor(root, ancestor, descendant):
+    check = subprocess.run(
+        ["git", "merge-base", "--is-ancestor", ancestor, descendant],
+        cwd=root, capture_output=True, check=False,
+    )
+    if check.returncode not in (0, 1):
+        raise subprocess.CalledProcessError(check.returncode, check.args)
+    return check.returncode == 0
+
+
+def beta_promotion_candidate(before, after, beta_ref, repo_root=None):
+    root = repo_root or Path(__file__).resolve().parents[1]
+    if not COMMIT_SHA.fullmatch(before) or not COMMIT_SHA.fullmatch(after):
+        return None
+    if not is_git_ancestor(root, before, after):
+        return None
+    main_history = set(git_output(root, "rev-list", after).splitlines())
+    candidate = next((sha for sha in git_output(root, "rev-list", "--first-parent", beta_ref).splitlines()
+                      if sha in main_history), None)
+    if candidate and not is_git_ancestor(root, candidate, before):
+        return candidate
+    return None
+
+
+def record_beta_promotion(before, after, beta_ref, repo_root=None):
+    root = repo_root or Path(__file__).resolve().parents[1]
+    if not COMMIT_SHA.fullmatch(before) or not COMMIT_SHA.fullmatch(after) or before == "0" * 40:
+        raise ValueError("Invalid main push commits")
+    promotion = PROMOTION_REF + after
+    no_promotion = NO_PROMOTION_REF + after
+    if git_output(root, "ls-remote", "--refs", "origin", promotion, no_promotion):
+        print("Release notes: main push already observed.")
+        return
+    candidate = beta_promotion_candidate(before, after, beta_ref, root)
+    target, ref = (candidate, promotion) if candidate else (before, no_promotion)
+    git_output(root, "push", "origin", target + ":" + ref)
+    if candidate:
+        print(f"Release notes: observed beta promotion {candidate} in main {after}.")
+    else:
+        print(f"Release notes: main push {after} did not promote new beta commits.")
+
+
+def latest_beta_promotion(stable_commit, repo_root=None):
+    root = repo_root or Path(__file__).resolve().parents[1]
+    try:
+        refs = git_output(root, "for-each-ref", "--format=%(refname) %(objectname)", PROMOTION_REF)
+        if not refs:
+            return None
+        records = {}
+        for line in refs.splitlines():
+            ref, target = line.split(" ", 1)
+            main_commit = ref.removeprefix(PROMOTION_REF)
+            if COMMIT_SHA.fullmatch(main_commit) and COMMIT_SHA.fullmatch(target):
+                records[main_commit] = target
+        for main_commit in git_output(root, "rev-list", "--topo-order", stable_commit).splitlines():
+            target = records.get(main_commit)
+            if target and is_git_ancestor(root, target, main_commit):
+                return target
+    except (OSError, ValueError, subprocess.CalledProcessError):
+        print("Release notes: beta promotion records unavailable; using verified stable history.", file=sys.stderr)
+    return None
+
+
 def collect_stable_release_inputs(previous_commit, repo_root=None):
     cwd = repo_root or Path(__file__).resolve().parents[1]
     if not isinstance(previous_commit, str) or not re.fullmatch(r"[a-f0-9]{40}", previous_commit):
@@ -367,7 +437,15 @@ def collect_stable_release_inputs(previous_commit, repo_root=None):
     if check.returncode != 0:
         print("Release notes: stable publication baseline is not an ancestor; no historical content sent.", file=sys.stderr)
         return [], []
-    rev = f"{previous_commit}..HEAD"
+    previous_beta = latest_beta_promotion(previous_commit, cwd)
+    current_beta = latest_beta_promotion("HEAD", cwd)
+    if previous_beta:
+        print(f"Release notes: last published beta promotion {previous_beta}.")
+    if current_beta and current_beta != previous_beta:
+        print(f"Release notes: beta promotion in this release {current_beta}.")
+    rev = ["HEAD", "^" + previous_commit]
+    if previous_beta:
+        rev.append("^" + previous_beta)
     changes = subprocess.run(
         ["git", "diff", "--name-only", "--no-renames", "--diff-filter=A", "-z", previous_commit, "HEAD", "--", "release-notes/"],
         cwd=cwd, capture_output=True, text=True, check=False,
@@ -382,7 +460,7 @@ def collect_stable_release_inputs(previous_commit, repo_root=None):
             names.append(path.name)
     notes = collect_release_notes(cwd / "release-notes", names=names)
     log = subprocess.run(
-        ["git", "log", "--reverse", "--topo-order", "--no-merges", "-z", "--format=%s%x00%b", rev],
+        ["git", "log", "--reverse", "--topo-order", "--no-merges", "-z", "--format=%s%x00%b", *rev],
         cwd=cwd, capture_output=True, text=True, check=False,
     )
     if log.returncode != 0:
@@ -459,6 +537,7 @@ def main():
     sub=p.add_subparsers(dest="action",required=True)
     sub.add_parser("ready")
     sub.add_parser("baseline")
+    observe=sub.add_parser("observe-beta-promotion");observe.add_argument("before");observe.add_argument("after");observe.add_argument("beta_ref")
     g=sub.add_parser("get");g.add_argument("name");g.add_argument("directory",type=Path)
     cs=sub.add_parser("catalog-snapshot");cs.add_argument("directory",type=Path)
     g=sub.add_parser("catalog-packages");g.add_argument("directory",type=Path);g.add_argument("host_api",type=int)
@@ -469,6 +548,7 @@ def main():
     try:
         if a.action=="ready": print("true" if ready() else "false")
         elif a.action=="baseline": print(baseline())
+        elif a.action=="observe-beta-promotion": record_beta_promotion(a.before,a.after,a.beta_ref)
         elif a.action=="get": download(a.name,a.directory)
         elif a.action=="catalog-snapshot": catalog_snapshot(a.directory)
         elif a.action=="catalog-packages": catalog_packages(a.directory,a.host_api)
