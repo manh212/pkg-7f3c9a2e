@@ -295,9 +295,15 @@ object AsyncTraversalOrder {
         root?.takeIf {
           it.windowId == job.windowId && !job.obsolete()
         }?.let { value ->
-          TraversalBudget.run(started + budgetMs, { job.obsolete() }, Supplier {
-            OrderedTraversalStrategy(value)
-          })
+          val deadlineMs = started + budgetMs
+          WindowNodePrefetcher.prefetchForBackgroundBuild(value, deadlineMs)
+          if (job.obsolete()) {
+            null
+          } else {
+            TraversalBudget.run(deadlineMs, { job.obsolete() }, Supplier {
+              OrderedTraversalStrategy(value)
+            })
+          }
         }
       } catch (exhausted: java.util.concurrent.CancellationException) {
         budgetExceeded = true

@@ -1,0 +1,3 @@
+Cải thiện bộ đệm thứ tự điều hướng và cơ chế chuẩn bị trước theo hướng vuốt (Mức 1):
+- Tải trước cây phần tử song song ở luồng nền trước khi dựng bộ đệm thứ tự điều hướng, giúp giảm thời gian dựng nền và giảm tình trạng bản dựng bị hủy giữa chừng.
+- Tránh chặn luồng chính khi bật chuẩn bị trước theo hướng vuốt (Mức 1) và bỏ qua việc tổng hợp lại nếu lời đọc mục kế tiếp đã có sẵn trong bộ đệm.

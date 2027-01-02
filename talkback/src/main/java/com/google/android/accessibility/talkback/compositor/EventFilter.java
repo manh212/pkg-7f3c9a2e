@@ -1754,7 +1754,9 @@ public class EventFilter {
       return;
     }
     TargetPredictor predictor = targetPredictor;
-    if (predictor == null || TraversalTreeCache.shouldUseLiveTraversal(pivot.getWindowId())) {
+    if (predictor == null
+        || TraversalTreeCache.shouldUseLiveTraversal(pivot.getWindowId())
+        || TraversalTreeCache.orderForPrediction(pivot) == null) {
       return;
     }
     int targetType = predictor.currentTargetType();
@@ -1776,13 +1778,11 @@ public class EventFilter {
     }
     PreparedFocusSpeech.Prepared cached =
         storePreparedSpeech ? PreparedFocusSpeech.peekCurrent(target, targetType, preparationOrigin()) : null;
-    if (cached == null) {
-      prepareSwipeTarget(
-          pivot, target, direction, targetType, prepareAudio, storePreparedSpeech, true, true);
-    } else if (prepareAudio) {
-      compositor.prepareNavigationFeedback(cached.getFeedback(), preparationGeneration,
-          canPrepareOffline(target), true);
+    if (cached != null) {
+      return;
     }
+    prepareSwipeTarget(
+        pivot, target, direction, targetType, prepareAudio, storePreparedSpeech, true, true);
   }
 
   private static boolean canPrepareOffline(AccessibilityNodeInfoCompat node) {

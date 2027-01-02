@@ -6585,11 +6585,7 @@ public class TalkBackService extends AccessibilityServiceCompat
                       eventFilter.preparePredictedDirection(searchDirection);
                     }
                   };
-              if (Looper.myLooper() == Looper.getMainLooper()) {
-                task.run();
-              } else {
-                predictiveHandler.post(task);
-              }
+              predictiveHandler.post(task);
             }
 
             @Override
