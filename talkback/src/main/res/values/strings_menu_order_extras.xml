@@ -25,4 +25,5 @@
   <string name="pref_show_context_menu_task_assistant_key" translatable="false">pref_show_context_menu_task_assistant</string>
   <string name="pref_show_context_menu_screen_recognition_key" translatable="false">pref_show_context_menu_screen_recognition</string>
   <string name="pref_show_context_menu_read_captcha_key" translatable="false">pref_show_context_menu_read_captcha</string>
+  <string name="pref_show_context_menu_command_search_key" translatable="false">pref_show_context_menu_command_search</string>
 </resources>

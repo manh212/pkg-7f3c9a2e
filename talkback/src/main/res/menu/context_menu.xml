@@ -58,6 +58,10 @@
       android:orderInCategory="25"
       android:title="@string/title_show_screen_search" />
   <item
+      android:id="@+id/command_search"
+      android:orderInCategory="26"
+      android:title="@string/command_search_title" />
+  <item
       android:id="@+id/voice_commands"
       android:orderInCategory="33"
       android:title="@string/title_pref_offline_assistant" />

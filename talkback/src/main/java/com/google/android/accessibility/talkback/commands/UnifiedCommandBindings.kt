@@ -202,6 +202,11 @@ object UnifiedCommandBindings {
         R.bool.pref_show_context_menu_extra_hidden_default,
       ),
       BuiltinMenuMapping(
+        R.string.shortcut_value_command_search,
+        R.string.pref_show_context_menu_command_search_key,
+        R.bool.pref_show_context_menu_extra_default,
+      ),
+      BuiltinMenuMapping(
         R.string.shortcut_value_speech_history,
         R.string.pref_show_context_menu_speech_history_key,
         R.bool.pref_show_context_menu_extra_default,

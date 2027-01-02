@@ -68,6 +68,7 @@ class CommandCatalogCoverageTest {
       add(ExtendedCommandActions.ACTION_OPEN_NOTIFICATION_HISTORY)
       add(ExtendedCommandActions.ACTION_TOGGLE_BACK_TAP)
       add(ExtendedCommandActions.ACTION_MANUAL_TRANSLATION)
+      add(ExtendedCommandActions.ACTION_COMMAND_SEARCH)
       remove(context.getString(R.string.shortcut_value_unassigned))
     }
     assertTrue("Missing commands: ${expected - values}", values.containsAll(expected))

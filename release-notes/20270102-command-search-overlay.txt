@@ -1,0 +1,1 @@
+Thêm hộp thoại Tìm lệnh phủ đè lên màn hình hiện tại (có sẵn trong Menu Meridian và có thể gán cử chỉ hoặc phím tắt trong mục Lệnh): hỗ trợ nhập từ khóa, lọc theo nhóm, lọc theo cử chỉ, sắp xếp theo dùng gần đây hoặc mặc định, cùng tùy chọn chạy lệnh ngay, gán cử chỉ/phím tắt và ghi nhớ lựa chọn.

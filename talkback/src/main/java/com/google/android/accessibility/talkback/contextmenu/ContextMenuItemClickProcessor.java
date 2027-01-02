@@ -43,6 +43,7 @@ import com.google.android.accessibility.talkback.Feedback;
 import com.google.android.accessibility.talkback.Feedback.TriggerIntent.Action;
 import com.google.android.accessibility.talkback.Pipeline;
 import com.google.android.accessibility.talkback.R;
+import com.google.android.accessibility.talkback.commands.CommandSearchOverlay;
 import com.google.android.accessibility.talkback.appstore.PluginManager;
 import com.google.android.accessibility.talkback.appstore.RecorderHostBridge;
 import com.google.android.accessibility.talkback.TalkBackService;
@@ -112,6 +113,7 @@ public class ContextMenuItemClickProcessor {
         || (itemId == R.id.enable_telling_time)
         || (itemId == R.id.disable_telling_time)
         || (itemId == R.id.screen_search)
+        || (itemId == R.id.command_search)
         || (itemId == R.id.voice_commands)
         || (itemId == R.id.show_keyboard_shortcuts);
   }
@@ -214,6 +216,8 @@ public class ContextMenuItemClickProcessor {
           prefs, service.getResources(), R.string.pref_speak_time_key, false);
     } else if (itemId == R.id.show_keyboard_shortcuts) {
       pipeline.returnFeedback(eventId, Feedback.keyboard(SHOW_KEYBOARD_SHORTCUTS_DIALOG));
+    } else if (itemId == R.id.command_search) {
+      CommandSearchOverlay.show(service);
     }
 
     return true;

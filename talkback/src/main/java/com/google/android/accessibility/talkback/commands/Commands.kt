@@ -1033,6 +1033,13 @@ object Commands {
           R.string.shortcut_talkback_breakout,
           Key.SHOW_GLOBAL_CONTEXT_MENU,
         )
+        commands.add(
+          Command(
+            ExtendedCommandActions.ACTION_COMMAND_SEARCH,
+            context.getString(R.string.command_search_title),
+            keyboardAction = null,
+          )
+        )
         // Meridian AI names its own command, so its label is only in builds that include it.
         SandflyAi.features?.let {
           val value = context.getString(R.string.shortcut_value_ai_agent)
