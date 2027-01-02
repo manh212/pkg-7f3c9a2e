@@ -3,6 +3,10 @@ package com.google.android.accessibility.talkback.aitts
 import android.app.Activity
 import android.app.AlertDialog
 import android.graphics.Typeface
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.RelativeSizeSpan
+import android.text.style.StyleSpan
 import android.media.AudioManager
 import android.os.Bundle
 import android.view.Gravity
@@ -64,7 +68,9 @@ class AiCommunityVoicesActivity : Activity() {
     val dp = resources.displayMetrics.density
     val pad = (16 * dp).toInt()
 
-    val root = FrameLayout(this)
+    val root = FrameLayout(this).apply {
+      fitsSystemWindows = true
+    }
 
     listView = ListView(this).apply {
       isFocusable = true
@@ -187,32 +193,21 @@ class AiCommunityVoicesActivity : Activity() {
       val dp = resources.displayMetrics.density
       val hPad = (16 * dp).toInt()
       val vPad = (12 * dp).toInt()
-      val row: LinearLayout
-      val titleView: TextView
-      val summaryView: TextView
-      if (convertView is LinearLayout && convertView.childCount == 2) {
-        row = convertView
-        titleView = convertView.getChildAt(0) as TextView
-        summaryView = convertView.getChildAt(1) as TextView
-      } else {
-        row = LinearLayout(this@AiCommunityVoicesActivity).apply {
-          orientation = LinearLayout.VERTICAL
-          setPadding(hPad, vPad, hPad, vPad)
-        }
-        titleView = TextView(this@AiCommunityVoicesActivity).apply {
-          textSize = 16f
-          setTypeface(typeface, Typeface.BOLD)
-        }
-        summaryView = TextView(this@AiCommunityVoicesActivity).apply {
-          textSize = 14f
-          setPadding(0, (4 * dp).toInt(), 0, 0)
-        }
-        row.addView(titleView, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-        row.addView(summaryView, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+      val row = (convertView as? TextView) ?: TextView(this@AiCommunityVoicesActivity).apply {
+        textSize = 15f
+        setPadding(hPad, vPad, hPad, vPad)
+        setLineSpacing(2 * dp, 1.0f)
       }
       val item = voices[position]
-      titleView.text = item.name
-      summaryView.text = formatSummary(item)
+      val summary = formatSummary(item)
+      val text = SpannableStringBuilder(item.name)
+      text.setSpan(StyleSpan(Typeface.BOLD), 0, item.name.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+      text.setSpan(RelativeSizeSpan(1.08f), 0, item.name.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+      if (summary.isNotBlank()) {
+        text.append("\n")
+        text.append(summary)
+      }
+      row.text = text
       return row
     }
   }
