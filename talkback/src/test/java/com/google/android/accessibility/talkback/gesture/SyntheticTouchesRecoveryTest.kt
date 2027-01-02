@@ -23,22 +23,33 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.ShadowAccessibilityService
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], shadows = [SyntheticTouchesRecoveryTest.TouchShadow::class])
+@Config(
+  sdk = [34],
+  shadows = [
+    SyntheticTouchesRecoveryTest.TouchShadow::class,
+    SyntheticTouchesRecoveryTest.GestureServiceShadow::class,
+  ],
+)
 class SyntheticTouchesRecoveryTest {
 
   class FakeAccessibilityService : AccessibilityService() {
-    var dispatchCount = 0
-    var onDispatch: ((Int, GestureResultCallback?) -> Unit)? = null
-
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
 
     override fun onInterrupt() {}
+  }
 
+  @Implements(AccessibilityService::class)
+  class GestureServiceShadow : ShadowAccessibilityService() {
+    var dispatchCount = 0
+    var onDispatch: ((Int, AccessibilityService.GestureResultCallback?) -> Unit)? = null
+
+    @Implementation
     override fun dispatchGesture(
       gesture: GestureDescription,
-      callback: GestureResultCallback?,
+      callback: AccessibilityService.GestureResultCallback?,
       handler: Handler?,
     ): Boolean {
       dispatchCount++
@@ -67,12 +78,14 @@ class SyntheticTouchesRecoveryTest {
   }
 
   private lateinit var service: FakeAccessibilityService
+  private lateinit var serviceShadow: GestureServiceShadow
   private lateinit var monitor: TouchInteractionMonitor
   private lateinit var touch: TouchShadow
 
   @Before
   fun setUp() {
     service = Robolectric.setupService(FakeAccessibilityService::class.java)
+    serviceShadow = Shadow.extract(service)
     touch = Shadow.extract(service.getTouchInteractionController(Display.DEFAULT_DISPLAY))
     monitor = TouchInteractionMonitor(service)
     monitor.start()
@@ -100,7 +113,7 @@ class SyntheticTouchesRecoveryTest {
       rebindCalls++
       true
     }
-    service.onDispatch = { _, callback ->
+    serviceShadow.onDispatch = { _, callback ->
       val token = SyntheticTouches.takeExpectedToken()
       SyntheticTouches.delegated(token)
       callback?.onCompleted(sampleGesture())
@@ -110,7 +123,7 @@ class SyntheticTouchesRecoveryTest {
     assertTrue(SyntheticTouches.dispatchWithResult(service, sampleGesture(), 45L) { outcome = it })
 
     assertEquals(SyntheticTouches.Outcome.DELIVERED, outcome)
-    assertEquals(1, service.dispatchCount)
+    assertEquals(1, serviceShadow.dispatchCount)
     assertEquals(0, rebindCalls)
   }
 
@@ -121,7 +134,7 @@ class SyntheticTouchesRecoveryTest {
       rebindCalls++
       true
     }
-    service.onDispatch = { attempt, callback ->
+    serviceShadow.onDispatch = { attempt, callback ->
       if (attempt == 2) {
         val token = SyntheticTouches.takeExpectedToken()
         SyntheticTouches.delegated(token)
@@ -134,7 +147,7 @@ class SyntheticTouchesRecoveryTest {
     shadowOf(Looper.getMainLooper()).idle()
 
     assertEquals(SyntheticTouches.Outcome.DELIVERED, outcome)
-    assertEquals(2, service.dispatchCount)
+    assertEquals(2, serviceShadow.dispatchCount)
     assertEquals(1, rebindCalls)
   }
 
@@ -145,7 +158,7 @@ class SyntheticTouchesRecoveryTest {
       rebindCalls++
       true
     }
-    service.onDispatch = { _, callback ->
+    serviceShadow.onDispatch = { _, callback ->
       callback?.onCompleted(sampleGesture())
     }
 
@@ -154,7 +167,7 @@ class SyntheticTouchesRecoveryTest {
     shadowOf(Looper.getMainLooper()).idle()
 
     assertEquals(SyntheticTouches.Outcome.NOT_DELEGATED, outcome)
-    assertEquals(2, service.dispatchCount)
+    assertEquals(2, serviceShadow.dispatchCount)
     assertEquals(1, rebindCalls)
   }
 
@@ -165,7 +178,7 @@ class SyntheticTouchesRecoveryTest {
       rebindCalls++
       false
     }
-    service.onDispatch = { _, callback ->
+    serviceShadow.onDispatch = { _, callback ->
       callback?.onCompleted(sampleGesture())
     }
 
@@ -174,7 +187,7 @@ class SyntheticTouchesRecoveryTest {
     shadowOf(Looper.getMainLooper()).idle()
 
     assertEquals(SyntheticTouches.Outcome.NOT_DELEGATED, outcome)
-    assertEquals(1, service.dispatchCount)
+    assertEquals(1, serviceShadow.dispatchCount)
     assertEquals(1, rebindCalls)
   }
 
@@ -185,7 +198,7 @@ class SyntheticTouchesRecoveryTest {
       rebindCalls++
       true
     }
-    service.onDispatch = { _, callback ->
+    serviceShadow.onDispatch = { _, callback ->
       callback?.onCancelled(sampleGesture())
     }
 
@@ -194,7 +207,7 @@ class SyntheticTouchesRecoveryTest {
     shadowOf(Looper.getMainLooper()).idle()
 
     assertEquals(SyntheticTouches.Outcome.CANCELLED, outcome)
-    assertEquals(1, service.dispatchCount)
+    assertEquals(1, serviceShadow.dispatchCount)
     assertEquals(0, rebindCalls)
   }
 }
